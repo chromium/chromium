@@ -81,6 +81,7 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) HostResolver
   void OnResolveHostComplete(ResolveHostRequest* request, int error);
   void OnMdnsListenerCancelled(HostResolverMdnsListener* listener);
   void OnConnectionError();
+  void ClearRequests();
 
   mojo::Receiver<mojom::HostResolver> receiver_;
   mojo::PendingReceiver<mojom::HostResolver> pending_receiver_;

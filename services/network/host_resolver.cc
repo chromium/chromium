@@ -4,6 +4,7 @@
 
 #include "services/network/host_resolver.h"
 
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -98,6 +99,7 @@ HostResolver::HostResolver(net::HostResolver* internal_resolver,
 
 HostResolver::~HostResolver() {
   receiver_.reset();
+  ClearRequests();
 }
 
 void HostResolver::ResolveHost(
@@ -190,7 +192,10 @@ void HostResolver::OnResolveHostComplete(ResolveHostRequest* request,
 
   auto found_request = requests_.find(request);
   CHECK(found_request != requests_.end());
-  requests_.erase(found_request);
+  // Remove the request from `requests_` before destroying it, since destroying
+  // a ResolveHostRequest may synchronously complete other requests (e.g., when
+  // using DoH over H2/H3), re-entering OnResolveHostComplete().
+  auto request_to_delete = requests_.extract(found_request);
 }
 
 void HostResolver::OnMdnsListenerCancelled(HostResolverMdnsListener* listener) {
@@ -202,10 +207,21 @@ void HostResolver::OnMdnsListenerCancelled(HostResolverMdnsListener* listener) {
 void HostResolver::OnConnectionError() {
   DCHECK(connection_shutdown_callback_);
 
-  requests_.clear();
+  ClearRequests();
 
   // Invoke last as callback may delete |this|.
   std::move(connection_shutdown_callback_).Run(this);
+}
+
+void HostResolver::ClearRequests() {
+  // Destroy requests one at a time, rather than clearing or destroying
+  // `requests_` in-place, since destroying a ResolveHostRequest may
+  // synchronously complete other requests (e.g., when tearing down a shared
+  // DNS-over-HTTPS session over H2/H3), which then call
+  // OnResolveHostComplete() on themselves.
+  while (!requests_.empty()) {
+    auto request_to_delete = requests_.extract(requests_.begin());
+  }
 }
 
 }  // namespace network

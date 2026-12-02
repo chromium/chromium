@@ -5,11 +5,17 @@
 #include "services/network/host_resolver.h"
 
 #include <map>
+#include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
+#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
@@ -1764,6 +1770,309 @@ TEST_F(HostResolverTest, MdnsListener_UnhandledResult) {
   EXPECT_THAT(response_client.hostname_results(), testing::IsEmpty());
 }
 #endif  // BUILDFLAG(ENABLE_MDNS)
+
+// MockHostResolver that can run a callback when a request is destroyed, right
+// after the underlying request is destroyed. Used to simulate destroying one
+// request synchronously completing another, which the network stack can do
+// (e.g., when tearing down a shared DNS-over-HTTPS session).
+class DestructionHookHostResolver : public net::MockHostResolver {
+ public:
+  DestructionHookHostResolver() = default;
+  ~DestructionHookHostResolver() override = default;
+
+  // `hook` will be invoked when the next request is destroyed, right after the
+  // underlying request is destroyed.
+  void set_destruction_hook(base::OnceClosure hook) {
+    destruction_hook_ = std::move(hook);
+  }
+
+  // net::MockHostResolver implementation:
+  using net::MockHostResolver::CreateRequest;
+  std::unique_ptr<ResolveHostRequest> CreateRequest(
+      const net::HostPortPair& host,
+      const net::NetworkAnonymizationKey& network_anonymization_key,
+      net::handles::NetworkHandle target_network,
+      const net::NetLogWithSource& net_log,
+      const std::optional<ResolveHostParameters>& optional_parameters)
+      override {
+    return std::make_unique<RequestWrapper>(
+        this, net::MockHostResolver::CreateRequest(
+                  host, network_anonymization_key, target_network, net_log,
+                  optional_parameters));
+  }
+
+ private:
+  class RequestWrapper : public ResolveHostRequest {
+   public:
+    RequestWrapper(DestructionHookHostResolver* resolver,
+                   std::unique_ptr<ResolveHostRequest> request)
+        : resolver_(resolver), request_(std::move(request)) {}
+
+    ~RequestWrapper() override {
+      request_.reset();
+      if (resolver_->destruction_hook_) {
+        std::move(resolver_->destruction_hook_).Run();
+      }
+    }
+
+    int Start(net::CompletionOnceCallback callback) override {
+      return request_->Start(std::move(callback));
+    }
+    const net::AddressList& GetAddressResults() const override {
+      return request_->GetAddressResults();
+    }
+    base::span<const net::HostResolverEndpointResult> GetEndpointResults()
+        const override {
+      return request_->GetEndpointResults();
+    }
+    base::span<const std::string> GetTextResults() const override {
+      return request_->GetTextResults();
+    }
+    base::span<const net::HostPortPair> GetHostnameResults() const override {
+      return request_->GetHostnameResults();
+    }
+    const base::flat_set<std::string>& GetDnsAliasResults() const override {
+      return request_->GetDnsAliasResults();
+    }
+    net::ResolveErrorInfo GetResolveErrorInfo() const override {
+      return request_->GetResolveErrorInfo();
+    }
+    const std::optional<net::HostCache::EntryStaleness>& GetStaleInfo()
+        const override {
+      return request_->GetStaleInfo();
+    }
+    std::optional<net::ResolutionDetails> GetResolutionDetails()
+        const override {
+      return request_->GetResolutionDetails();
+    }
+
+   private:
+    const raw_ptr<DestructionHookHostResolver> resolver_;
+    std::unique_ptr<ResolveHostRequest> request_;
+  };
+
+  base::OnceClosure destruction_hook_;
+};
+
+// Tests destroying the HostResolver when destroying one pending request
+// synchronously completes another (e.g., when they share a DNS-over-HTTPS
+// session), which results in the completed request removing itself while the
+// HostResolver is tearing down pending requests.
+TEST_F(HostResolverTest,
+       DestroyResolverWithRequestDestructionCompletingOtherRequest) {
+  DestructionHookHostResolver inner_resolver;
+  inner_resolver.set_ondemand_mode(true);
+  inner_resolver.rules()->AddRule("example.com", "1.2.3.4");
+  inner_resolver.rules()->AddRule("chromium.org", "8.8.8.8");
+
+  auto resolver =
+      std::make_unique<HostResolver>(&inner_resolver, net::NetLog::Get());
+
+  base::RunLoop run_loop1;
+  mojo::PendingRemote<mojom::ResolveHostClient> pending_response_client1;
+  TestResolveHostClient response_client1(&pending_response_client1, &run_loop1);
+  resolver->ResolveHost(network::mojom::HostResolverHost::NewHostPortPair(
+                            net::HostPortPair("example.com", 80)),
+                        net::NetworkAnonymizationKey(), nullptr,
+                        std::move(pending_response_client1));
+
+  base::RunLoop run_loop2;
+  mojo::PendingRemote<mojom::ResolveHostClient> pending_response_client2;
+  TestResolveHostClient response_client2(&pending_response_client2, &run_loop2);
+  resolver->ResolveHost(network::mojom::HostResolverHost::NewHostPortPair(
+                            net::HostPortPair("chromium.org", 80)),
+                        net::NetworkAnonymizationKey(), nullptr,
+                        std::move(pending_response_client2));
+  ASSERT_EQ(2u, inner_resolver.num_resolve());
+
+  // When whichever request is destroyed first is cancelled, synchronously
+  // complete the remaining pending request.
+  inner_resolver.set_destruction_hook(
+      base::BindOnce(&net::MockHostResolver::ResolveOnlyRequestNow,
+                     base::Unretained(&inner_resolver)));
+  resolver.reset();
+
+  run_loop1.Run();
+  run_loop2.Run();
+
+  EXPECT_FALSE(inner_resolver.has_pending_requests());
+  if (response_client1.result_error() == net::OK) {
+    EXPECT_THAT(response_client1.result_addresses().endpoints(),
+                testing::ElementsAre(CreateExpectedEndPoint("1.2.3.4", 80)));
+    EXPECT_THAT(response_client2.result_error(),
+                net::test::IsError(net::ERR_FAILED));
+    EXPECT_THAT(response_client2.result_addresses(), testing::IsEmpty());
+  } else {
+    EXPECT_THAT(response_client1.result_error(),
+                net::test::IsError(net::ERR_FAILED));
+    EXPECT_THAT(response_client1.result_addresses(), testing::IsEmpty());
+    EXPECT_THAT(response_client2.result_error(), net::test::IsOk());
+    EXPECT_THAT(response_client2.result_addresses().endpoints(),
+                testing::ElementsAre(CreateExpectedEndPoint("8.8.8.8", 80)));
+  }
+}
+
+// Similar to DestroyResolverWithRequestDestructionCompletingOtherRequest, but
+// triggered by closing the mojom::HostResolver pipe (`OnConnectionError()`).
+TEST_F(HostResolverTest,
+       CloseBindingWithRequestDestructionCompletingOtherRequest) {
+  mojo::Remote<mojom::HostResolver> resolver_remote;
+  HostResolver* shutdown_resolver = nullptr;
+  HostResolver::ConnectionShutdownCallback shutdown_callback =
+      base::BindLambdaForTesting(
+          [&](HostResolver* resolver) { shutdown_resolver = resolver; });
+
+  DestructionHookHostResolver inner_resolver;
+  inner_resolver.set_ondemand_mode(true);
+  inner_resolver.rules()->AddRule("example.com", "1.2.3.4");
+  inner_resolver.rules()->AddRule("chromium.org", "8.8.8.8");
+
+  HostResolver resolver(resolver_remote.BindNewPipeAndPassReceiver(),
+                        std::move(shutdown_callback), &inner_resolver,
+                        /*owned_internal_resolver=*/nullptr,
+                        net::NetLog::Get());
+
+  base::RunLoop run_loop1;
+  mojo::PendingRemote<mojom::ResolveHostClient> pending_response_client1;
+  TestResolveHostClient response_client1(&pending_response_client1, &run_loop1);
+  resolver_remote->ResolveHost(
+      network::mojom::HostResolverHost::NewHostPortPair(
+          net::HostPortPair("example.com", 80)),
+      net::NetworkAnonymizationKey(), nullptr,
+      std::move(pending_response_client1));
+
+  base::RunLoop run_loop2;
+  mojo::PendingRemote<mojom::ResolveHostClient> pending_response_client2;
+  TestResolveHostClient response_client2(&pending_response_client2, &run_loop2);
+  resolver_remote->ResolveHost(
+      network::mojom::HostResolverHost::NewHostPortPair(
+          net::HostPortPair("chromium.org", 80)),
+      net::NetworkAnonymizationKey(), nullptr,
+      std::move(pending_response_client2));
+
+  resolver_remote.FlushForTesting();
+  ASSERT_EQ(2u, inner_resolver.num_resolve());
+
+  // When whichever request is destroyed first is cancelled, synchronously
+  // complete the remaining pending request.
+  inner_resolver.set_destruction_hook(
+      base::BindOnce(&net::MockHostResolver::ResolveOnlyRequestNow,
+                     base::Unretained(&inner_resolver)));
+
+  resolver_remote.reset();
+  run_loop1.Run();
+  run_loop2.Run();
+
+  EXPECT_FALSE(inner_resolver.has_pending_requests());
+  if (response_client1.result_error() == net::OK) {
+    EXPECT_THAT(response_client1.result_addresses().endpoints(),
+                testing::ElementsAre(CreateExpectedEndPoint("1.2.3.4", 80)));
+    EXPECT_THAT(response_client2.result_error(),
+                net::test::IsError(net::ERR_FAILED));
+    EXPECT_THAT(response_client2.result_addresses(), testing::IsEmpty());
+  } else {
+    EXPECT_THAT(response_client1.result_error(),
+                net::test::IsError(net::ERR_FAILED));
+    EXPECT_THAT(response_client1.result_addresses(), testing::IsEmpty());
+    EXPECT_THAT(response_client2.result_error(), net::test::IsOk());
+    EXPECT_THAT(response_client2.result_addresses().endpoints(),
+                testing::ElementsAre(CreateExpectedEndPoint("8.8.8.8", 80)));
+  }
+  EXPECT_EQ(0u, resolver.GetNumOutstandingRequestsForTesting());
+  EXPECT_EQ(&resolver, shutdown_resolver);
+}
+
+// Similar to the above tests, but the "chromium.org" request is cancelled
+// because its client disconnected, and cancelling its underlying request
+// synchronously completes the "example.com" request.
+TEST_F(HostResolverTest,
+       CloseClientWithRequestDestructionCompletingOtherRequest) {
+  DestructionHookHostResolver inner_resolver;
+  inner_resolver.set_ondemand_mode(true);
+  inner_resolver.rules()->AddRule("example.com", "1.2.3.4");
+  inner_resolver.rules()->AddRule("chromium.org", "8.8.8.8");
+
+  HostResolver resolver(&inner_resolver, net::NetLog::Get());
+
+  base::RunLoop run_loop1;
+  mojo::PendingRemote<mojom::ResolveHostClient> pending_response_client1;
+  TestResolveHostClient response_client1(&pending_response_client1, &run_loop1);
+  resolver.ResolveHost(network::mojom::HostResolverHost::NewHostPortPair(
+                           net::HostPortPair("example.com", 80)),
+                       net::NetworkAnonymizationKey(), nullptr,
+                       std::move(pending_response_client1));
+  ASSERT_EQ(1u, inner_resolver.num_resolve());
+
+  mojo::PendingRemote<mojom::ResolveHostClient> pending_response_client2;
+  TestResolveHostClient response_client2(&pending_response_client2, nullptr);
+  resolver.ResolveHost(network::mojom::HostResolverHost::NewHostPortPair(
+                           net::HostPortPair("chromium.org", 80)),
+                       net::NetworkAnonymizationKey(), nullptr,
+                       std::move(pending_response_client2));
+  ASSERT_EQ(2u, inner_resolver.num_resolve());
+
+  inner_resolver.set_destruction_hook(
+      base::BindOnce(&net::MockHostResolver::ResolveOnlyRequestNow,
+                     base::Unretained(&inner_resolver)));
+
+  response_client2.CloseReceiver();
+  run_loop1.Run();
+
+  EXPECT_FALSE(inner_resolver.has_pending_requests());
+  EXPECT_FALSE(response_client2.complete());
+  EXPECT_THAT(response_client1.result_error(), net::test::IsOk());
+  EXPECT_THAT(response_client1.result_addresses().endpoints(),
+              testing::ElementsAre(CreateExpectedEndPoint("1.2.3.4", 80)));
+  EXPECT_EQ(0u, resolver.GetNumOutstandingRequestsForTesting());
+}
+
+// Tests when completing one request destroys its underlying request inside
+// OnResolveHostComplete(), and that destruction synchronously completes
+// another pending request, re-entering OnResolveHostComplete().
+TEST_F(HostResolverTest, CompleteWithRequestDestructionCompletingOtherRequest) {
+  DestructionHookHostResolver inner_resolver;
+  inner_resolver.set_ondemand_mode(true);
+  inner_resolver.rules()->AddRule("example.com", "1.2.3.4");
+  inner_resolver.rules()->AddRule("chromium.org", "8.8.8.8");
+
+  HostResolver resolver(&inner_resolver, net::NetLog::Get());
+
+  base::RunLoop run_loop1;
+  mojo::PendingRemote<mojom::ResolveHostClient> pending_response_client1;
+  TestResolveHostClient response_client1(&pending_response_client1, &run_loop1);
+  resolver.ResolveHost(network::mojom::HostResolverHost::NewHostPortPair(
+                           net::HostPortPair("example.com", 80)),
+                       net::NetworkAnonymizationKey(), nullptr,
+                       std::move(pending_response_client1));
+  ASSERT_EQ(1u, inner_resolver.num_resolve());
+
+  base::RunLoop run_loop2;
+  mojo::PendingRemote<mojom::ResolveHostClient> pending_response_client2;
+  TestResolveHostClient response_client2(&pending_response_client2, &run_loop2);
+  resolver.ResolveHost(network::mojom::HostResolverHost::NewHostPortPair(
+                           net::HostPortPair("chromium.org", 80)),
+                       net::NetworkAnonymizationKey(), nullptr,
+                       std::move(pending_response_client2));
+  ASSERT_EQ(2u, inner_resolver.num_resolve());
+  const size_t request2_id = inner_resolver.last_id();
+
+  inner_resolver.set_destruction_hook(
+      base::BindOnce(&net::MockHostResolver::ResolveOnlyRequestNow,
+                     base::Unretained(&inner_resolver)));
+
+  inner_resolver.ResolveNow(request2_id);
+  run_loop1.Run();
+  run_loop2.Run();
+
+  EXPECT_FALSE(inner_resolver.has_pending_requests());
+  EXPECT_THAT(response_client1.result_error(), net::test::IsOk());
+  EXPECT_THAT(response_client1.result_addresses().endpoints(),
+              testing::ElementsAre(CreateExpectedEndPoint("1.2.3.4", 80)));
+  EXPECT_THAT(response_client2.result_error(), net::test::IsOk());
+  EXPECT_THAT(response_client2.result_addresses().endpoints(),
+              testing::ElementsAre(CreateExpectedEndPoint("8.8.8.8", 80)));
+  EXPECT_EQ(0u, resolver.GetNumOutstandingRequestsForTesting());
+}
 
 }  // namespace
 }  // namespace network
