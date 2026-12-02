@@ -67,23 +67,24 @@
   self.contentNeedsAuthentication = require;
 
   if (require) {
-    // If the blocking view is already installed, early return.
-    if ([_blockingView superview]) {
-      return;
+    if (![_blockingView superview]) {
+      if (!_blockingView) {
+        _blockingView = [self createBlockingView];
+      }
+
+      [self.view addSubview:_blockingView];
+      _blockingView.hidden = NO;
+      _blockingView.alpha = 1;
+      AddSameConstraints(self.collectionView.frameLayoutGuide, _blockingView);
+
+      // Dismiss modals related to this view controller.
+      [self.incognitoGridHandler dismissIncognitoGridModals];
     }
-
-    if (!_blockingView) {
-      _blockingView = [self createBlockingView];
-    }
-
-    [self.view addSubview:_blockingView];
-    _blockingView.hidden = NO;
-    _blockingView.alpha = 1;
-    AddSameConstraints(self.collectionView.frameLayoutGuide, _blockingView);
-
-    // Dismiss modals related to this view controller.
-    [self.incognitoGridHandler dismissIncognitoGridModals];
+    // `_blockingView` is a subview of `self.collectionView`, so disable
+    // scrolling to prevent vertical drags from scrolling the grid behind it.
+    self.collectionView.scrollEnabled = NO;
   } else {
+    self.collectionView.scrollEnabled = YES;
     __weak IncognitoGridViewController* weakSelf = self;
     [UIView animateWithDuration:kMaterialDuration1
         animations:^{
