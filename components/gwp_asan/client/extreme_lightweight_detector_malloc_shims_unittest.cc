@@ -91,11 +91,21 @@ MULTIPROCESS_TEST_MAIN_WITH_SETUP(
       // called. However, `operator delete` doesn't defer the deallocation. It
       // calls `malloc_zone_free` in sync (As of Jan 2024). So, new/delete is
       // used instead of malloc/free here.
+      // This test intentionally inspects `ptr` after `delete` to verify ELUD
+      // quarantine and zapped metadata.
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunknown-warning-option"
+#pragma clang diagnostic ignored "-Wlifetime-safety-use-after-free"
+#endif
       ObjectType* ptr = new ObjectType();
       delete ptr;
       if (quarantine_branch.IsQuarantinedForTesting(ptr)) {
         return ptr;
       }
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
     }
     return nullptr;
   };
