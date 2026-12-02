@@ -72,11 +72,13 @@ AllPasswordsBottomSheetController::AllPasswordsBottomSheetController(
   CHECK(web_contents_);
   CHECK(profile_store);
   CHECK(dismissal_callback_);
-  auto* focused_frame = web_contents->GetFocusedFrame();
+  content::RenderFrameHost* focused_frame = web_contents->GetFocusedFrame();
+  CHECK(focused_frame);
   CHECK(focused_frame->IsRenderFrameLive());
   password_manager::ContentPasswordManagerDriver* driver =
       password_manager::ContentPasswordManagerDriver::GetForRenderFrameHost(
           focused_frame);
+  CHECK(driver);
   driver_ = driver->AsWeakPtr();
   frame_origin_ = driver_->GetLastCommittedOrigin();
   client_ = ChromePasswordManagerClient::FromWebContents(web_contents_);

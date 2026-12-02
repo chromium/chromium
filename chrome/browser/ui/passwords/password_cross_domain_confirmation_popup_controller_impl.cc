@@ -10,6 +10,8 @@
 #include "chrome/browser/ui/passwords/password_cross_domain_confirmation_popup_view.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/autofill/core/browser/ui/popup_open_enums.h"
+#include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -39,6 +41,12 @@ void PasswordCrossDomainConfirmationPopupControllerImpl::Show(
     HideImpl(CrossDomainPasswordFillingConfirmation::kIgnored);
   }
 
+  content::RenderFrameHost* rfh = web_contents()->GetFocusedFrame();
+  if (!rfh) {
+    return;
+  }
+  const content::GlobalRenderFrameHostId rfh_id = rfh->GetGlobalId();
+
   element_bounds_ = element_bounds;
   text_direction_ = text_direction;
   domain_ = domain;
@@ -60,9 +68,8 @@ void PasswordCrossDomainConfirmationPopupControllerImpl::Show(
                     weak_ptr_factory_.GetWeakPtr(), domain, password_hostname_,
                     std::move(on_view_confirm), std::move(on_view_cancel));
 
-  content::RenderFrameHost* rfh = web_contents()->GetFocusedFrame();
   popup_hide_helper_.emplace(
-      web_contents(), rfh->GetGlobalId(),
+      web_contents(), rfh_id,
       autofill::AutofillPopupHideHelper::HidingParams{
           .hide_on_web_contents_lost_focus = false,
       },

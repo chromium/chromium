@@ -712,7 +712,8 @@ void PasswordAccessoryControllerImpl::ShowAllPasswords() {
   // RenderFrame so that it can use the password manager driver.
   // TODO(crbug.com/40815830): Investigate if focused frame really needs
   // to return RenderFrameHosts with non-live RenderFrames.
-  if (!GetWebContents().GetFocusedFrame()->IsRenderFrameLive()) {
+  content::RenderFrameHost* focused_frame = GetWebContents().GetFocusedFrame();
+  if (!focused_frame || !focused_frame->IsRenderFrameLive()) {
     return;
   }
 
