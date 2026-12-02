@@ -557,6 +557,11 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       {"presetChipAriaLabel", IDS_NTP_PRESET_CHIP_ARIA_LABEL},
       {"presetMenuEditedLabel", IDS_NTP_PRESET_MENU_EDITED_LABEL},
       {"presetMenuManageAction", IDS_NTP_PRESET_MENU_MANAGE_ACTION},
+
+      // Widget platform focus mode toggle.
+      {"focusModeToggleAriaLabel", IDS_NTP_FOCUS_MODE_TOGGLE_ARIA_LABEL},
+      {"focusModeLabel", IDS_NTP_FOCUS_MODE_LABEL},
+      {"startModeLabel", IDS_NTP_START_MODE_LABEL},
   };
 
   for (const auto& str : kStrings) {

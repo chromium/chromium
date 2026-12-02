@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/new_tab_page/core/ntp_load_time_data.h"
 
 #include <optional>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/functional/bind.h"
@@ -142,6 +143,25 @@ TEST_F(NtpLoadTimeDataTest, PresetChipStringsPopulated) {
   EXPECT_NE(dict.FindString("presetChipAriaLabel"), nullptr);
   EXPECT_NE(dict.FindString("presetMenuEditedLabel"), nullptr);
   EXPECT_NE(dict.FindString("presetMenuManageAction"), nullptr);
+}
+
+TEST_F(NtpLoadTimeDataTest, FocusModeToggleStringsPopulated) {
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  const std::optional<std::string_view> aria_label =
+      dict.FindStr("focusModeToggleAriaLabel");
+  ASSERT_TRUE(aria_label.has_value());
+  EXPECT_FALSE(aria_label->empty());
+
+  const std::optional<std::string_view> focus_label =
+      dict.FindStr("focusModeLabel");
+  ASSERT_TRUE(focus_label.has_value());
+  EXPECT_FALSE(focus_label->empty());
+
+  const std::optional<std::string_view> start_label =
+      dict.FindStr("startModeLabel");
+  ASSERT_TRUE(start_label.has_value());
+  EXPECT_FALSE(start_label->empty());
 }
 
 TEST_F(NtpLoadTimeDataTest, WidgetPlatformDisabledByDefault) {

@@ -8605,6 +8605,17 @@ Keep your key file in a safe place. You will need it to create new versions of y
         Manage presets…
       </message>
 
+      <!-- NTP Widget Platform Focus Mode Toggle -->
+      <message name="IDS_NTP_FOCUS_MODE_TOGGLE_ARIA_LABEL" translateable="false" desc="Accessibility label for the mode switcher tablist on the New Tab Page that switches between Focus mode and Start mode.">
+        New Tab modes
+      </message>
+      <message name="IDS_NTP_FOCUS_MODE_LABEL" translateable="false" desc="Label and tooltip for the Focus mode option on the New Tab Page mode switcher, which hides widgets.">
+        Focus
+      </message>
+      <message name="IDS_NTP_START_MODE_LABEL" translateable="false" desc="Label and tooltip for the Start mode option on the New Tab Page mode switcher, which shows widgets.">
+        Start
+      </message>
+
       <!-- Mobile NTP Middle Slot Promo -->
       <message name="IDS_NTP_MOBILE_PROMO_HEADER" desc="Header for a promo that shows on the Desktop NTP prompting user to scan a QR code with their mobile device">
         Get Chrome on your mobile device
