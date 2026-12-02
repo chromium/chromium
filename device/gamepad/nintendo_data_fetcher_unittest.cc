@@ -4,6 +4,11 @@
 
 #include "device/gamepad/nintendo_data_fetcher.h"
 
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
@@ -14,6 +19,7 @@
 #include "base/threading/thread.h"
 #include "build/build_config.h"
 #include "device/gamepad/gamepad_service.h"
+#include "device/gamepad/nintendo_controller.h"
 #include "services/device/device_service_test_base.h"
 #include "services/device/hid/hid_manager_impl.h"
 #include "services/device/public/cpp/test/mock_hid_service.h"
@@ -172,6 +178,87 @@ TEST_F(NintendoDataFetcherTest, AddAndRemoveSwitchPro) {
 
   // Check that the device was removed.
   EXPECT_TRUE(fetcher_->GetControllersForTesting().empty());
+}
+
+namespace {
+
+mojom::HidDeviceInfoPtr CreateMojomDeviceInfo(uint16_t vendor_id,
+                                              uint16_t product_id,
+                                              std::string_view product_name,
+                                              mojom::HidBusType bus_type,
+                                              uint64_t max_output_report_size) {
+  auto info = mojom::HidDeviceInfo::New();
+  info->guid = "test-guid";
+  info->vendor_id = vendor_id;
+  info->product_id = product_id;
+  info->product_name = std::string(product_name);
+  info->bus_type = bus_type;
+  info->max_input_report_size = 64;
+  info->max_output_report_size = max_output_report_size;
+  return info;
+}
+
+struct DeviceSizeTestCase {
+  uint16_t vendor_id;
+  uint16_t product_id;
+  std::string_view product_name;
+  mojom::HidBusType bus_type;
+  uint64_t max_output_report_size;
+};
+
+}  // namespace
+
+TEST(NintendoControllerTest, CreateRejectsShortOutputReportSizes) {
+  constexpr auto kInvalidCases = std::to_array<DeviceSizeTestCase>({
+      // PowerA Lic Pro Controller with 0-byte, 12-byte, and boundary (43-byte)
+      // output reports.
+      {0x0000, 0x0000, "Lic Pro Controller",
+       mojom::HidBusType::kHIDBusTypeBluetooth, 0},
+      {0x0000, 0x0000, "Lic Pro Controller",
+       mojom::HidBusType::kHIDBusTypeBluetooth, 12},
+      {0x0000, 0x0000, "Lic Pro Controller",
+       mojom::HidBusType::kHIDBusTypeBluetooth, 43},
+  });
+
+  for (const auto& test_case : kInvalidCases) {
+    mojom::HidDeviceInfoPtr device_info = CreateMojomDeviceInfo(
+        test_case.vendor_id, test_case.product_id, test_case.product_name,
+        test_case.bus_type, test_case.max_output_report_size);
+    std::unique_ptr<NintendoController> controller = NintendoController::Create(
+        /*source_id=*/1, std::move(device_info), /*hid_manager=*/nullptr);
+    EXPECT_EQ(controller, nullptr)
+        << "Expected device " << test_case.product_name
+        << " with max_output_report_size=" << test_case.max_output_report_size
+        << " to be rejected";
+    if (controller) {
+      controller->Shutdown();
+    }
+  }
+}
+
+TEST(NintendoControllerTest, CreateAcceptsValidOutputReportSizes) {
+  constexpr auto kValidCases = std::to_array<DeviceSizeTestCase>({
+      {0x0000, 0x0000, "Lic Pro Controller",
+       mojom::HidBusType::kHIDBusTypeBluetooth, 44},
+      {0x057e, 0x2009, "Pro Controller",
+       mojom::HidBusType::kHIDBusTypeBluetooth, 48},
+      {0x057e, 0x2009, "Pro Controller", mojom::HidBusType::kHIDBusTypeUSB, 63},
+  });
+
+  for (const auto& test_case : kValidCases) {
+    mojom::HidDeviceInfoPtr device_info = CreateMojomDeviceInfo(
+        test_case.vendor_id, test_case.product_id, test_case.product_name,
+        test_case.bus_type, test_case.max_output_report_size);
+    std::unique_ptr<NintendoController> controller = NintendoController::Create(
+        /*source_id=*/1, std::move(device_info), /*hid_manager=*/nullptr);
+    EXPECT_NE(controller, nullptr)
+        << "Expected device " << test_case.product_name
+        << " with max_output_report_size=" << test_case.max_output_report_size
+        << " to be accepted";
+    if (controller) {
+      controller->Shutdown();
+    }
+  }
 }
 
 }  // namespace device
