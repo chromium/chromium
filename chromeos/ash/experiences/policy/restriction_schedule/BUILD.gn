@@ -6,6 +6,10 @@ assert(is_chromeos)
 
 static_library("restriction_schedule") {
   sources = [
+    "notification_utils.cc",
+    "notification_utils.h",
+    "post_logout_notification_controller.cc",
+    "post_logout_notification_controller.h",
     "upcoming_logout_notification_controller.cc",
     "upcoming_logout_notification_controller.h",
   ]
@@ -19,11 +23,15 @@ static_library("restriction_schedule") {
     "//ash/constants",
     "//ash/public/cpp",
     "//base:i18n",
+    "//chromeos/ash/components/install_attributes",
+    "//chromeos/constants",
     "//chromeos/resources:strings",
+    "//components/prefs",
     "//components/session_manager/core",
     "//components/vector_icons",
     "//ui/base",
     "//ui/base:features",
+    "//ui/chromeos",
     "//ui/message_center",
     "//ui/message_center/public/cpp",
   ]
@@ -32,12 +40,16 @@ static_library("restriction_schedule") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = [ "upcoming_logout_notification_controller_unittest.cc" ]
+  sources = [
+    "post_logout_notification_controller_unittest.cc",
+    "upcoming_logout_notification_controller_unittest.cc",
+  ]
 
   deps = [
     ":restriction_schedule",
     "//base",
     "//base/test:test_support",
+    "//chromeos/ash/components/install_attributes:test_support",
     "//chromeos/ash/components/policy",
     "//chromeos/ash/components/policy/weekly_time",
     "//chromeos/ash/components/policy/weekly_time:test_support",

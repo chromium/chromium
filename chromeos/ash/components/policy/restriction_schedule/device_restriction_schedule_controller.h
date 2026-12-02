@@ -28,17 +28,6 @@ namespace policy {
 class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_POLICY)
     DeviceRestrictionScheduleController {
  public:
-  class Delegate {
-   public:
-    virtual ~Delegate() = default;
-
-    // Checks if a user is logged in.
-    virtual bool IsUserLoggedIn() const = 0;
-
-    // Shows a login-screen notification after the forced logout.
-    virtual void ShowPostLogoutNotification() = 0;
-  };
-
   class Observer : public base::CheckedObserver {
    public:
     ~Observer() override = default;
@@ -53,9 +42,6 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_POLICY)
 
   static std::unique_ptr<DeviceRestrictionScheduleController> Create(
       PrefService& local_state);
-  static std::unique_ptr<DeviceRestrictionScheduleController>
-  CreateWithDelegate(std::unique_ptr<Delegate> delegate,
-                     PrefService& local_state);
 
   static void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
 

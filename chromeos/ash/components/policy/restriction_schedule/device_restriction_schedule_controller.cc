@@ -19,7 +19,6 @@
 #include "base/time/time.h"
 #include "base/timer/wall_clock_timer.h"
 #include "base/values.h"
-#include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_controller_delegate_impl.h"
 #include "chromeos/ash/components/policy/weekly_time/checked_util.h"
 #include "chromeos/ash/components/policy/weekly_time/weekly_time_checked.h"
 #include "chromeos/ash/components/policy/weekly_time/weekly_time_interval_checked.h"
@@ -65,8 +64,7 @@ int GetDayOfWeekStringId(Day day_of_week) {
 class DeviceRestrictionScheduleControllerImpl
     : public DeviceRestrictionScheduleController {
  public:
-  DeviceRestrictionScheduleControllerImpl(std::unique_ptr<Delegate> delegate,
-                                          PrefService& local_state);
+  explicit DeviceRestrictionScheduleControllerImpl(PrefService& local_state);
 
   DeviceRestrictionScheduleControllerImpl(
       const DeviceRestrictionScheduleControllerImpl&) = delete;
@@ -90,7 +88,6 @@ class DeviceRestrictionScheduleControllerImpl
   void OnPolicyUpdated();
   void Run();
 
-  void MaybeShowPostLogoutNotification();
   void RestrictionScheduleMessageChanged();
 
   std::optional<base::Time> GetNextRunTime(base::Time current_time) const;
@@ -100,7 +97,6 @@ class DeviceRestrictionScheduleControllerImpl
   void StartRunTimer(base::Time next_run_time);
   void StartMessageUpdateTimer(base::Time current_time);
 
-  std::unique_ptr<Delegate> delegate_;
   PrefChangeRegistrar registrar_;
   base::ObserverList<Observer> observers_;
   raw_ref<const base::Clock> clock_{*base::DefaultClock::GetInstance()};
@@ -115,9 +111,7 @@ class DeviceRestrictionScheduleControllerImpl
 };
 
 DeviceRestrictionScheduleControllerImpl::
-    DeviceRestrictionScheduleControllerImpl(std::unique_ptr<Delegate> delegate,
-                                            PrefService& local_state)
-    : delegate_(std::move(delegate)) {
+    DeviceRestrictionScheduleControllerImpl(PrefService& local_state) {
   registrar_.Init(&local_state);
   // `base::Unretained` is safe here because `this` outlives `registrar_` which
   // unregisters the observer when it is destroyed.
@@ -126,7 +120,6 @@ DeviceRestrictionScheduleControllerImpl::
                      &DeviceRestrictionScheduleControllerImpl::OnPolicyUpdated,
                      base::Unretained(this)));
 
-  MaybeShowPostLogoutNotification();
   OnPolicyUpdated();
 }
 
@@ -231,29 +224,10 @@ void DeviceRestrictionScheduleControllerImpl::Run() {
     StartRunTimer(next_run_time_.value());
   }
 
-  // Schedule a post-logout notification if necessary.
-  if (state_ == State::kRestricted && delegate_->IsUserLoggedIn()) {
-    registrar_.prefs()->SetBoolean(
-        chromeos::prefs::kDeviceRestrictionScheduleShowPostLogoutNotification,
-        true);
-  }
-
   // Block or unblock login. This needs to be the last statement since it could
   // cause a restart to the login-screen.
   observers_.Notify(&Observer::OnRestrictionScheduleStateChanged,
                     state_ == State::kRestricted);
-}
-
-void DeviceRestrictionScheduleControllerImpl::
-    MaybeShowPostLogoutNotification() {
-  if (registrar_.prefs()->GetBoolean(
-          chromeos::prefs::
-              kDeviceRestrictionScheduleShowPostLogoutNotification)) {
-    registrar_.prefs()->SetBoolean(
-        chromeos::prefs::kDeviceRestrictionScheduleShowPostLogoutNotification,
-        false);
-    delegate_->ShowPostLogoutNotification();
-  }
 }
 
 void DeviceRestrictionScheduleControllerImpl::
@@ -359,28 +333,13 @@ void DeviceRestrictionScheduleControllerImpl::StartMessageUpdateTimer(
 // static
 std::unique_ptr<DeviceRestrictionScheduleController>
 DeviceRestrictionScheduleController::Create(PrefService& local_state) {
-  return CreateWithDelegate(
-      std::make_unique<
-          policy::DeviceRestrictionScheduleControllerDelegateImpl>(),
-      local_state);
-}
-
-// static
-std::unique_ptr<DeviceRestrictionScheduleController>
-DeviceRestrictionScheduleController::CreateWithDelegate(
-    std::unique_ptr<Delegate> delegate,
-    PrefService& local_state) {
-  return std::make_unique<DeviceRestrictionScheduleControllerImpl>(
-      std::move(delegate), local_state);
+  return std::make_unique<DeviceRestrictionScheduleControllerImpl>(local_state);
 }
 
 // static
 void DeviceRestrictionScheduleController::RegisterLocalStatePrefs(
     PrefRegistrySimple* registry) {
   registry->RegisterListPref(chromeos::prefs::kDeviceRestrictionSchedule);
-  registry->RegisterBooleanPref(
-      chromeos::prefs::kDeviceRestrictionScheduleShowPostLogoutNotification,
-      false);
 }
 
 }  // namespace policy

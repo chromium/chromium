@@ -342,6 +342,7 @@ source_set("impl") {
       "//chromeos/ash/components/scheduler_config",
       "//chromeos/ash/components/timezone",
       "//chromeos/ash/experiences/arc:prefs",
+      "//chromeos/ash/experiences/policy/restriction_schedule",
       "//chromeos/ash/services/assistant/public/cpp",
       "//chromeos/ash/services/auth_factor_config",
       "//chromeos/ash/services/bluetooth_config",

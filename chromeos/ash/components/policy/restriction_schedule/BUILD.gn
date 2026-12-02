@@ -13,14 +13,10 @@ source_set("restriction_schedule") {
 
   public = [
     "device_restriction_schedule_controller.h",
-    "device_restriction_schedule_controller_delegate_impl.h",
     "device_restriction_schedule_notification_constants.h",
   ]
 
-  sources = [
-    "device_restriction_schedule_controller.cc",
-    "device_restriction_schedule_controller_delegate_impl.cc",
-  ]
+  sources = [ "device_restriction_schedule_controller.cc" ]
 
   public_deps = [
     "//base",
@@ -29,17 +25,10 @@ source_set("restriction_schedule") {
   ]
 
   deps = [
-    "//ash/public/cpp",
     "//base:i18n",
-    "//chromeos/ash/components/install_attributes",
     "//chromeos/ash/components/policy/weekly_time",
     "//chromeos/constants",
-    "//components/user_manager",
-    "//components/vector_icons",
     "//ui/base",
-    "//ui/chromeos",
-    "//ui/message_center",
-    "//url",
   ]
 }
 

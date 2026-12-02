@@ -51,6 +51,7 @@ class LockToSingleUserManager;
 class QuirksPolicyController;
 
 namespace restriction_schedule {
+class PostLogoutNotificationController;
 class UpcomingLogoutNotificationController;
 }  // namespace restriction_schedule
 }  // namespace policy
@@ -369,6 +370,9 @@ class ChromeBrowserMainPartsAsh : public ChromeBrowserMainPartsLinux {
   std::unique_ptr<
       policy::restriction_schedule::UpcomingLogoutNotificationController>
       restriction_schedule_upcoming_logout_notification_controller_;
+  std::unique_ptr<
+      policy::restriction_schedule::PostLogoutNotificationController>
+      restriction_schedule_post_logout_notification_controller_;
 
   base::WeakPtrFactory<ChromeBrowserMainPartsAsh> weak_ptr_factory_{this};
 };

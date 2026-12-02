@@ -263,6 +263,7 @@
 #include "chromeos/ash/experiences/arc/arc_platform_support_impl.h"
 #include "chromeos/ash/experiences/arc/arc_util.h"
 #include "chromeos/ash/experiences/policy/handlers/quirks/quirks_policy_controller.h"
+#include "chromeos/ash/experiences/policy/restriction_schedule/post_logout_notification_controller.h"
 #include "chromeos/ash/experiences/policy/restriction_schedule/upcoming_logout_notification_controller.h"
 #include "chromeos/ash/services/cros_healthd/private/cpp/data_collector.h"
 #include "chromeos/ash/services/cros_healthd/public/cpp/service_connection.h"
@@ -1451,6 +1452,20 @@ void ChromeBrowserMainPartsAsh::PostProfileInit(Profile* profile,
             g_browser_process->platform_part()
                 ->device_restriction_schedule_controller());
 
+    // Must be created (and registered as an observer of
+    // `DeviceRestrictionScheduleController`) before `DeviceDisablingManager` so
+    // that `kDeviceRestrictionScheduleShowPostLogoutNotification` is set before
+    // `DeviceDisablingManager` triggers `RestartToLoginScreen()` (which commits
+    // local state before exiting).
+    restriction_schedule_post_logout_notification_controller_ =
+        std::make_unique<
+            policy::restriction_schedule::PostLogoutNotificationController>(
+            g_browser_process->local_state(),
+            session_manager::SessionManager::Get(),
+            message_center::MessageCenter::Get(),
+            g_browser_process->platform_part()
+                ->device_restriction_schedule_controller());
+
     parent_access_service_ =
         std::make_unique<parent_access::ParentAccessService>(
             g_browser_process->local_state());
@@ -1826,14 +1841,15 @@ void ChromeBrowserMainPartsAsh::PostMainMessageLoopRun() {
   // CrosSettings singleton before it is destroyed.
   g_browser_process->platform_part()->ShutdownDeviceDisablingManager();
 
+  // `PostLogoutNotificationController` and
   // `UpcomingLogoutNotificationController` must be destroyed before
   // `ShutdownDeviceRestrictionScheduleController()`, before
   // `ChromeBrowserMainPartsLinux::PostMainMessageLoopRun()` destroys `Shell`
   // (`MessageCenter`), and before `ShutdownSessionManager()`.
   // `ShutdownDeviceRestrictionScheduleController()` must run after
-  // `ShutdownDeviceDisablingManager()` and
-  // `restriction_schedule_upcoming_logout_notification_controller_.reset()`,
-  // which both observe it.
+  // `ShutdownDeviceDisablingManager()` and both notification controllers, which
+  // observe it.
+  restriction_schedule_post_logout_notification_controller_.reset();
   restriction_schedule_upcoming_logout_notification_controller_.reset();
   g_browser_process->platform_part()
       ->ShutdownDeviceRestrictionScheduleController();
