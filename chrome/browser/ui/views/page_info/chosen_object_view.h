@@ -36,6 +36,7 @@ class ChosenObjectView : public views::View {
   ~ChosenObjectView() override;
 
   void AddObserver(ChosenObjectViewObserver* observer);
+  bool CanBeDeleted() const;
   void ResetPermission();
 
   std::u16string_view GetObjectNameForTesting() const;

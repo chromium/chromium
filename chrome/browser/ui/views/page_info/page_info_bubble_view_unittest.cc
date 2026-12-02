@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/values_test_util.h"
 #include "build/build_config.h"
@@ -57,6 +58,7 @@
 #include "components/permissions/permission_util.h"
 #include "components/permissions/permissions_client.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/ukm/test_ukm_recorder.h"
@@ -899,12 +901,95 @@ TEST_F(PageInfoBubbleViewTest, SetPermissionInfoWithPolicyUsbDevices) {
       GetChosenObjectDescriptionLabel(chosen_object_children);
   EXPECT_EQ(u"USB device allowed by your administrator", desc_label->GetText());
 
+  // Policy-only USB permissions cannot be reset, so the reset button must stay
+  // hidden and disabled.
+  EXPECT_FALSE(api_->reset_permissions_button()->GetVisible());
+  EXPECT_FALSE(api_->reset_permissions_button()->GetEnabled());
+
   // Policy granted USB permissions should not be able to be deleted.
   const ui::MouseEvent event(ui::EventType::kMousePressed, gfx::Point(),
                              gfx::Point(), ui::EventTimeForNow(), 0, 0);
   views::test::ButtonTestApi(button).NotifyClick(event);
   api_->SetPermissionInfo(list);
   EXPECT_EQ(kExpectedChildren + 1, api_->GetPermissionsCount());
+}
+
+TEST_F(PageInfoBubbleViewTest,
+       ResetPermissionsWithUserAndPolicyUsbDevicesDisablesResetButton) {
+  EXPECT_CALL(*mock_sentiment_service_, InteractedWithPageInfo).Times(2);
+  const auto origin = url::Origin::Create(GURL(kUrl));
+
+  Profile* profile = web_contents_helper_->profile();
+  profile->GetPrefs()->Set(prefs::kManagedWebUsbAllowDevicesForUrls,
+                           ParseJson(kWebUsbPolicySetting));
+
+  device::FakeUsbDeviceManager usb_device_manager;
+  mojo::PendingRemote<device::mojom::UsbDeviceManager> device_manager;
+  usb_device_manager.AddReceiver(
+      device_manager.InitWithNewPipeAndPassReceiver());
+  UsbChooserContext* store = UsbChooserContextFactory::GetForProfile(profile);
+  store->SetDeviceManagerForTesting(std::move(device_manager));
+
+  auto device_info = usb_device_manager.CreateAndAddDevice(
+      0, 0, "Google", "Gizmo", "1234567890");
+  store->GrantDevicePermission(origin, *device_info);
+
+  PermissionInfoList list;
+  api_->SetPermissionInfo(list);
+  ASSERT_EQ(2u, api_->GetPermissionsCount());
+  ASSERT_TRUE(api_->reset_permissions_button()->GetVisible());
+  ASSERT_TRUE(api_->reset_permissions_button()->GetEnabled());
+  EXPECT_EQ(u"Reset permissions", api_->reset_permissions_button()->GetText());
+
+  const ui::MouseEvent event(ui::EventType::kMousePressed, gfx::Point(),
+                             gfx::Point(), ui::EventTimeForNow(), 0, 0);
+  views::test::ButtonTestApi(api_->reset_permissions_button())
+      .NotifyClick(event);
+
+  EXPECT_FALSE(store->HasDevicePermission(origin, *device_info));
+  EXPECT_EQ(1u, store->GetGrantedObjects(origin).size());
+  EXPECT_TRUE(api_->reset_permissions_button()->GetVisible());
+  EXPECT_FALSE(api_->reset_permissions_button()->GetEnabled());
+}
+
+TEST_F(PageInfoBubbleViewTest, ResetPermissionsSkipsPolicyManagedRows) {
+  EXPECT_CALL(*mock_sentiment_service_, InteractedWithPageInfo).Times(2);
+  TestingProfile* profile =
+      web_contents_helper_->profile()->AsTestingProfile();
+  ASSERT_TRUE(profile);
+  profile->GetTestingPrefService()->SetManagedPref(
+      prefs::kManagedDefaultNotificationsSetting,
+      base::Value(CONTENT_SETTING_BLOCK));
+
+  HostContentSettingsMapFactory::GetForProfile(profile)
+      ->SetContentSettingDefaultScope(GURL(kUrl), GURL(kUrl),
+                                      ContentSettingsType::SOUND,
+                                      CONTENT_SETTING_BLOCK);
+
+  api_->CreateView();
+  ASSERT_EQ(2u, api_->GetPermissionsCount());
+  EXPECT_EQ(nullptr, api_->GetToggleViewAt(0));
+  ASSERT_NE(nullptr, api_->GetToggleViewAt(1));
+  EXPECT_FALSE(api_->GetPermissionToggleIsOnAt(1));
+  ASSERT_TRUE(api_->reset_permissions_button()->GetVisible());
+  ASSERT_TRUE(api_->reset_permissions_button()->GetEnabled());
+
+  base::HistogramTester histograms;
+  const ui::MouseEvent event(ui::EventType::kMousePressed, gfx::Point(),
+                             gfx::Point(), ui::EventTimeForNow(), 0, 0);
+  views::test::ButtonTestApi(api_->reset_permissions_button())
+      .NotifyClick(event);
+
+  EXPECT_TRUE(api_->GetPermissionToggleIsOnAt(1));
+  EXPECT_FALSE(api_->reset_permissions_button()->GetEnabled());
+  histograms.ExpectUniqueSample(
+      "WebsiteSettings.OriginInfo.PermissionChanged",
+      content_settings_uma_util::ContentSettingTypeToHistogramValue(
+          ContentSettingsType::SOUND),
+      1);
+
+  api_->current_view()->GetWidget()->CloseNow();
+  EXPECT_FALSE(api_->reload_prompt());
 }
 
 // Test UI construction and reconstruction with both user and policy USB

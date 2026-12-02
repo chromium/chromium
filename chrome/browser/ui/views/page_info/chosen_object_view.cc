@@ -45,8 +45,7 @@ ChosenObjectView::ChosenObjectView(
   // Disable the delete button for policy controlled objects and display the
   // allowed by policy string below for |secondary_label|.
   std::unique_ptr<views::Label> secondary_label;
-  if (info_->chooser_object->source ==
-      content_settings::SettingSource::kPolicy) {
+  if (!CanBeDeleted()) {
     delete_button->SetEnabled(false);
     row_view_->AddSecondaryLabel(l10n_util::GetStringUTF16(
         info_->ui_info->allowed_by_policy_description_string_id));
@@ -79,8 +78,13 @@ void ChosenObjectView::AddObserver(ChosenObjectViewObserver* observer) {
 
 ChosenObjectView::~ChosenObjectView() = default;
 
+bool ChosenObjectView::CanBeDeleted() const {
+  return info_->chooser_object->source !=
+         content_settings::SettingSource::kPolicy;
+}
+
 void ChosenObjectView::ResetPermission() {
-  if (delete_button_->GetVisible()) {
+  if (CanBeDeleted() && delete_button_->GetVisible()) {
     ExecuteDeleteCommand();
   }
 }
@@ -89,8 +93,7 @@ void ChosenObjectView::ExecuteDeleteCommand() {
   // Policy-managed permissions cannot be deleted. This isn't normally
   // reachable but views::test::ButtonTestApi::NotifyClick doesn't check
   // before executing the PressedCallback.
-  if (info_->chooser_object->source ==
-      content_settings::SettingSource::kPolicy) {
+  if (!CanBeDeleted()) {
     return;
   }
 

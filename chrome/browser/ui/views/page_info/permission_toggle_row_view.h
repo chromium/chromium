@@ -77,6 +77,7 @@ class PermissionToggleRowView : public views::View {
                          const std::u16string& toggle_accessible_name);
   void InitForManagedSource(ChromePageInfoUiDelegate* delegate);
   void UpdateUiOnPermissionChanged();
+  bool CanBeReset() const;
 
   PageInfo::PermissionInfo permission_;
   bool permission_blocked_on_system_level_ = false;

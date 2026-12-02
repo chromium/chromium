@@ -420,7 +420,6 @@ void PageInfoMainView::SetPermissionInfo(
             for (size_t i = 0; i < view->chosen_object_rows_.size(); ++i) {
               view->chosen_object_rows_[i]->ResetPermission();
             }
-            view->chosen_object_rows_.clear();
             view->PreferredSizeChanged();
             view->presenter_->RecordPageInfoAction(
                 page_info::PAGE_INFO_PERMISSIONS_CLEARED);
@@ -469,8 +468,10 @@ void PageInfoMainView::UpdateResetButton(
   }
   for (ChosenObjectView* object_view : chosen_object_rows_) {
     if (object_view->GetVisible()) {
-      reset_button_->SetEnabled(true);
-      reset_button_->SetVisible(true);
+      if (object_view->CanBeDeleted()) {
+        reset_button_->SetEnabled(true);
+        reset_button_->SetVisible(true);
+      }
       num_permissions++;
     }
   }

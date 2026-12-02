@@ -342,7 +342,17 @@ void PermissionToggleRowView::UpdateUiOnPermissionChanged() {
   }
 }
 
+bool PermissionToggleRowView::CanBeReset() const {
+  return permission_.source == SettingSource::kUser &&
+         (delegate_->ShouldShowAllow(permission_.type) ||
+          delegate_->ShouldShowAsk(permission_.type)) &&
+         permission_.setting.has_value();
+}
+
 void PermissionToggleRowView::ResetPermission() {
+  if (!CanBeReset()) {
+    return;
+  }
   permission_.setting.reset();
   permission_.is_one_time = false;
   permission_.is_in_use = false;
