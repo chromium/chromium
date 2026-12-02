@@ -3473,10 +3473,6 @@ auto GraphBuilderTflite::SerializeBuffer(base::span<const uint8_t> buffer)
     buffers_.emplace_back(::tflite::CreateBuffer(
         builder_, builder_.CreateVector(buffer.data(), buffer.size())));
   } else {
-    // base::File can only write up to INT_MAX bytes at a time.
-    if (!base::IsValueInRangeForNumericType<int>(buffer.size())) {
-      return base::unexpected("Buffer size is over weights file write limit.");
-    }
     const size_t buffer_size =
         base::checked_cast<size_t>(weights_file_.GetLength());
     size_t offset = base::bits::AlignUp(buffer_size, kWeightsAlignment);
@@ -8589,25 +8585,12 @@ auto GraphBuilderTflite::GetInitialHiddenAndCellState(
     state_tensor_index = state_tensor_info.index;
   } else {
     CHECK_EQ(state_dimensions.size(), 3u);
+    const std::vector<float> initial_hidden_state_value(
+        std::accumulate(state_dimensions.begin(), state_dimensions.end(), 1,
+                        std::multiplies()));
     ASSIGN_OR_RETURN(state_tensor_index,
-                     SerializeTemporaryTensorWithByteSizeCheck(
-                         state_dimensions, ::tflite::TensorType_FLOAT32));
-    ASSIGN_OR_RETURN(const TensorIndex zero_tensor_index,
                      SerializeTensorWithBuffer<float>(
-                         /*buffer=*/std::array<float, 1>{0.0f},
-                         /*dimensions=*/{}));
-    ASSIGN_OR_RETURN(const TensorIndex shape_tensor_index,
-                     SerializeTensorWithBuffer<int32_t>(
-                         state_dimensions, std::array<int32_t, 1>{3}));
-    const OperatorCodeIndex operator_code_index =
-        GetOperatorCodeIndex(::tflite::BuiltinOperator_FILL);
-    const std::array<TensorIndex, 2> op_inputs = {shape_tensor_index,
-                                                  zero_tensor_index};
-    const std::array<TensorIndex, 1> op_outputs = {state_tensor_index};
-    operators_.emplace_back(::tflite::CreateOperator(
-        builder_, operator_code_index,
-        builder_.CreateVector<TensorIndex>(op_inputs),
-        builder_.CreateVector<TensorIndex>(op_outputs)));
+                         initial_hidden_state_value, state_dimensions));
   }
   return state_tensor_index;
 }
