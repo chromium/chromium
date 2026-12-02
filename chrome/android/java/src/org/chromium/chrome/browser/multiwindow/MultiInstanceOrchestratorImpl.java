@@ -140,58 +140,29 @@ import java.util.function.Supplier;
     @Override
     public boolean createNewWindow(
             Activity sourceActivity,
-            boolean isIncognito,
-            @Nullable Bundle additionalIntentExtras,
-            @Nullable Bundle startActivityOptions,
-            @NewWindowAppSource int source) {
-        return createNewWindowInternal(
-                sourceActivity,
-                /* profile= */ null,
-                isIncognito,
-                additionalIntentExtras,
-                startActivityOptions,
-                source);
-    }
-
-    @Override
-    public boolean createNewWindowForTesting(
-            Activity sourceActivity,
-            Profile profile,
-            @Nullable Bundle additionalIntentExtras,
-            @Nullable Bundle startActivityOptions,
-            @NewWindowAppSource int source) {
-        if (!MultiWindowUtils.isMultiInstanceApi31Enabled()
-                || !ChromeFeatureList.sAndroidMultiprofile.isEnabled()) {
-            return false;
-        }
-        boolean isIncognito = profile.isOffTheRecord();
-        // Non-primary OTR profiles (e.g. Ephemeral CCT) do not support opening their own windows.
-        assert !isIncognito || profile.isPrimaryOtrProfile();
-        Profile originalProfile = isIncognito ? profile.getOriginalProfile() : profile;
-        return createNewWindowInternal(
-                sourceActivity,
-                originalProfile,
-                isIncognito,
-                additionalIntentExtras,
-                startActivityOptions,
-                source);
-    }
-
-    private boolean createNewWindowInternal(
-            Activity sourceActivity,
             @Nullable Profile profile,
-            boolean isIncognito,
             @Nullable Bundle additionalIntentExtras,
             @Nullable Bundle startActivityOptions,
             @NewWindowAppSource int source) {
+        boolean isIncognito = false;
+        if (profile != null && profile.isOffTheRecord()) {
+            // Non-primary OTR profiles (e.g. Ephemeral CCT) do not support opening their own
+            // windows.
+            assert profile.isPrimaryOtrProfile();
+            isIncognito = true;
+        }
+
         Intent intent = MultiWindowUtils.createNewWindowIntent(sourceActivity, isIncognito, source);
         if (intent == null) return false;
 
         if (additionalIntentExtras != null) {
             intent.putExtras(additionalIntentExtras);
         }
-        if (profile != null) {
-            ProfileTokenUtils.addProfileToIntent(profile, intent);
+        if (profile != null
+                && MultiWindowUtils.isMultiInstanceApi31Enabled()
+                && ChromeFeatureList.sAndroidMultiprofile.isEnabled()) {
+            Profile originalProfile = isIncognito ? profile.getOriginalProfile() : profile;
+            ProfileTokenUtils.addProfileToIntent(originalProfile, intent);
         }
 
         MultiInstanceManager.onMultiInstanceModeStarted();

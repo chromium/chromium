@@ -198,7 +198,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
         boolean result =
                 mMultiInstanceOrchestrator.createNewWindow(
                         mActivity,
-                        /* isIncognito= */ false,
+                        /* profile= */ null,
                         /* additionalIntentExtras= */ null,
                         /* startActivityOptions= */ null,
                         NewWindowAppSource.UNKNOWN);
@@ -219,7 +219,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
         boolean result =
                 mMultiInstanceOrchestrator.createNewWindow(
                         mActivity,
-                        /* isIncognito= */ false,
+                        /* profile= */ null,
                         extrasBundle,
                         /* startActivityOptions= */ null,
                         NewWindowAppSource.BROWSER_WINDOW_CREATOR);
@@ -244,7 +244,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
         boolean result =
                 mMultiInstanceOrchestrator.createNewWindow(
                         mActivity,
-                        /* isIncognito= */ false,
+                        /* profile= */ null,
                         /* additionalIntentExtras= */ null,
                         startActivityBundle,
                         NewWindowAppSource.BROWSER_WINDOW_CREATOR);
@@ -269,7 +269,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
         boolean result =
                 mMultiInstanceOrchestrator.createNewWindow(
                         mActivity,
-                        /* isIncognito= */ false,
+                        /* profile= */ null,
                         /* additionalIntentExtras= */ null,
                         /* startActivityOptions= */ null,
                         NewWindowAppSource.BROWSER_WINDOW_CREATOR);
@@ -280,7 +280,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
-    public void testCreateNewWindowForTesting_withProfile_attachesProfileToken() {
+    public void testCreateNewWindow_withProfile_attachesProfileToken() {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
         Profile profile = mock(Profile.class);
         ProfileResolver.Natives resolverNatives = mock(ProfileResolver.Natives.class);
@@ -289,7 +289,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
         when(resolverNatives.tokenizeProfileToBytes(profile)).thenReturn(tokenBytes);
 
         assertTrue(
-                mMultiInstanceOrchestrator.createNewWindowForTesting(
+                mMultiInstanceOrchestrator.createNewWindow(
                         mActivity,
                         profile,
                         /* additionalIntentExtras= */ null,
@@ -308,7 +308,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
-    public void testCreateNewWindowForTesting_withOtrProfile_setsIncognito() {
+    public void testCreateNewWindow_withOtrProfile_setsIncognito() {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
         Profile originalProfile = mock(Profile.class);
         Profile otrProfile = mock(Profile.class);
@@ -321,7 +321,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
         when(resolverNatives.tokenizeProfileToBytes(originalProfile)).thenReturn(tokenBytes);
 
         assertTrue(
-                mMultiInstanceOrchestrator.createNewWindowForTesting(
+                mMultiInstanceOrchestrator.createNewWindow(
                         mActivity,
                         otrProfile,
                         /* additionalIntentExtras= */ null,
@@ -340,34 +340,60 @@ public class MultiInstanceOrchestratorImplUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
-    public void testCreateNewWindowForTesting_withProfile_api31Disabled() {
+    public void testCreateNewWindow_withProfile_api31Disabled_omitsProfileToken() {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(false);
+        Shadows.shadowOf(mTabbedActivity1).setInMultiWindowMode(true);
         Profile profile = mock(Profile.class);
 
-        assertFalse(
-                mMultiInstanceOrchestrator.createNewWindowForTesting(
-                        mActivity,
+        assertTrue(
+                mMultiInstanceOrchestrator.createNewWindow(
+                        mTabbedActivity1,
                         profile,
                         /* additionalIntentExtras= */ null,
                         /* startActivityOptions= */ null,
                         NewWindowAppSource.ACCOUNT_MENU));
-        assertNull(Shadows.shadowOf(mActivity).getNextStartedActivity());
+        Intent intent = Shadows.shadowOf(mTabbedActivity1).getNextStartedActivity();
+        assertNotNull(intent);
+        assertFalse(ProfileTokenUtils.hasProfileToken(intent));
     }
 
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
-    public void testCreateNewWindowForTesting_withProfile_featureDisabled() {
+    public void testCreateNewWindow_withProfile_featureDisabled_omitsProfileToken() {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
         Profile profile = mock(Profile.class);
 
-        assertFalse(
-                mMultiInstanceOrchestrator.createNewWindowForTesting(
+        assertTrue(
+                mMultiInstanceOrchestrator.createNewWindow(
                         mActivity,
                         profile,
                         /* additionalIntentExtras= */ null,
                         /* startActivityOptions= */ null,
                         NewWindowAppSource.ACCOUNT_MENU));
-        assertNull(Shadows.shadowOf(mActivity).getNextStartedActivity());
+        Intent intent = Shadows.shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertFalse(ProfileTokenUtils.hasProfileToken(intent));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testCreateNewWindow_withOtrProfile_featureDisabled_omitsProfileToken() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        Profile otrProfile = mock(Profile.class);
+        when(otrProfile.isOffTheRecord()).thenReturn(true);
+        when(otrProfile.isPrimaryOtrProfile()).thenReturn(true);
+
+        assertTrue(
+                mMultiInstanceOrchestrator.createNewWindow(
+                        mActivity,
+                        otrProfile,
+                        /* additionalIntentExtras= */ null,
+                        /* startActivityOptions= */ null,
+                        NewWindowAppSource.ACCOUNT_MENU));
+        Intent intent = Shadows.shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertTrue(intent.getBooleanExtra(IntentHandler.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
+        assertFalse(ProfileTokenUtils.hasProfileToken(intent));
     }
 
     @Test

@@ -57,14 +57,15 @@ public class MultiInstanceManagerImplUnitTest {
     @Mock private TabModelSelectorBase mTabModelSelector;
     @Mock private TabModel mTabModel;
     @Mock private Profile mProfile;
+    @Mock private Profile mIncognitoProfile;
     @Mock private IncognitoUtils.Natives mIncognitoUtilsJniMock;
     @Mock private MultiInstanceOrchestrator mMockMultiInstanceOrchestrator;
     @Mock private TabModelOrchestrator mTabModelOrchestrator;
 
     private Activity mActivity;
 
-    private final SettableMonotonicObservableSupplier<TabModelOrchestrator> mTabModelOrchestratorSupplier =
-            ObservableSuppliers.createMonotonic();
+    private final SettableMonotonicObservableSupplier<TabModelOrchestrator>
+            mTabModelOrchestratorSupplier = ObservableSuppliers.createMonotonic();
 
     @Before
     public void setUp() {
@@ -81,6 +82,7 @@ public class MultiInstanceManagerImplUnitTest {
         when(mTabModelOrchestrator.getTabModelSelector()).thenReturn(mTabModelSelector);
         when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
         when(mTabModel.getProfile()).thenReturn(mProfile);
+        when(mProfile.getOrCreatePrimaryOtrProfile()).thenReturn(mIncognitoProfile);
         mTabModelOrchestratorSupplier.set(mTabModelOrchestrator);
 
         MultiInstanceManagerImpl multiInstanceManager = createMultiInstanceManager();
@@ -90,7 +92,7 @@ public class MultiInstanceManagerImplUnitTest {
         verify(mMockMultiInstanceOrchestrator)
                 .createNewWindow(
                         eq(mActivity),
-                        /* isIncognito= */ eq(true),
+                        /* profile= */ eq(mIncognitoProfile),
                         /* additionalIntentExtras= */ isNull(),
                         /* startActivityOptions= */ isNull(),
                         /* source= */ eq(NewWindowAppSource.MENU));

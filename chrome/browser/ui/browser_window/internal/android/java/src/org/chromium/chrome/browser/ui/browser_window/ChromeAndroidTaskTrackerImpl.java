@@ -384,7 +384,7 @@ final class ChromeAndroidTaskTrackerImpl implements ChromeAndroidTaskTracker {
         return MultiInstanceOrchestratorFactory.getInstance()
                 .createNewWindow(
                         sourceActivity,
-                        createParams.getProfile().isOffTheRecord(),
+                        createParams.getProfile(),
                         extrasBundle,
                         options != null ? options.toBundle() : null,
                         NewWindowAppSource.BROWSER_WINDOW_CREATOR);

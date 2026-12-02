@@ -455,7 +455,7 @@ public class AccountMenuMediator
                 MultiInstanceOrchestratorFactory.getInstance()
                         .createNewWindow(
                                 activity,
-                                /* isIncognito= */ true,
+                                mProfile.getOrCreatePrimaryOtrProfile(),
                                 /* additionalIntentExtras= */ null,
                                 /* startActivityOptions= */ null,
                                 NewWindowAppSource.ACCOUNT_MENU);

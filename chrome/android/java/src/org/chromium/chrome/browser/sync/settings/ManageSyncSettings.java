@@ -570,7 +570,7 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
             MultiInstanceOrchestratorFactory.getInstance()
                     .createNewWindow(
                             requireActivity(),
-                            /* isIncognito= */ true,
+                            getProfile().getOrCreatePrimaryOtrProfile(),
                             /* additionalIntentExtras= */ null,
                             /* startActivityOptions= */ null,
                             NewWindowAppSource.SETTINGS);

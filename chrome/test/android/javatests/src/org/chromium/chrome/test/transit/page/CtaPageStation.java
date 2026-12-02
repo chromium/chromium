@@ -284,14 +284,14 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
                                         }
                                         boolean launched =
                                                 MultiInstanceOrchestratorFactory.getInstance()
-                                                        .createNewWindowForTesting(
+                                                        .createNewWindow(
                                                                 activity,
                                                                 profile,
                                                                 /* additionalIntentExtras= */ null,
                                                                 /* startActivityOptions= */ null,
                                                                 NewWindowAppSource.ACCOUNT_MENU);
                                         if (!launched) {
-                                            error.set("createNewWindowForTesting returned false");
+                                            error.set("createNewWindow returned false");
                                             return;
                                         }
                                         created.set(profile);

@@ -371,10 +371,17 @@ public class MultiInstanceManagerImpl extends MultiInstanceManager
                 return true;
             }
 
-            boolean isIncognito = profile != null && IncognitoUtils.isIncognitoModeForced(profile);
+            Profile targetProfile = profile;
+            if (targetProfile != null) {
+                if (IncognitoUtils.isIncognitoModeForced(targetProfile)) {
+                    targetProfile = targetProfile.getOrCreatePrimaryOtrProfile();
+                } else if (targetProfile.isOffTheRecord()) {
+                    targetProfile = targetProfile.getOriginalProfile();
+                }
+            }
             mMultiInstanceOrchestrator.createNewWindow(
                     mActivity,
-                    isIncognito,
+                    targetProfile,
                     /* additionalIntentExtras= */ null,
                     /* startActivityOptions= */ null,
                     appSource);

@@ -113,6 +113,7 @@ public class AccountMenuMediatorTest {
 
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private @Nullable Profile mProfile;
+    @Mock private Profile mIncognitoProfile;
     @Mock private TabCreator mIncognitoTabCreator;
     @Mock private TabCreator mRegularTabCreator;
     @Mock private TabModelSelector mTabModelSelector;
@@ -259,6 +260,7 @@ public class AccountMenuMediatorTest {
         mMediator.updateMenuItems(/* recordShownMetrics= */ false);
 
         doReturn(new WeakReference<>(mActivity)).when(mWindowAndroid).getActivity();
+        doReturn(mIncognitoProfile).when(mProfile).getOrCreatePrimaryOtrProfile();
 
         assertEquals(4, mModelList.size());
         assertEquals(ItemType.DIVIDER, mModelList.get(2).type);
@@ -274,7 +276,7 @@ public class AccountMenuMediatorTest {
         verify(mOrchestrator)
                 .createNewWindow(
                         eq(mActivity),
-                        eq(true),
+                        eq(mIncognitoProfile),
                         isNull(),
                         isNull(),
                         eq(NewWindowAppSource.ACCOUNT_MENU));

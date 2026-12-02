@@ -173,8 +173,7 @@ public class ChromeAndroidTaskTrackerImplUnitTest {
                 ChromeAndroidTaskUnitTestSupport.createMockAndroidBrowserWindowCreateParams(
                         BrowserWindowType.NORMAL);
         JniOnceCallback<Long> mockCallback = mock();
-        when(mMultiInstanceOrchestrator.createNewWindow(
-                        any(), anyBoolean(), any(), any(), anyInt()))
+        when(mMultiInstanceOrchestrator.createNewWindow(any(), any(), any(), any(), anyInt()))
                 .thenReturn(false);
 
         // Act.
@@ -231,10 +230,11 @@ public class ChromeAndroidTaskTrackerImplUnitTest {
         assertNotNull(pendingTask);
 
         var intentExtrasBundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+        var expectedProfile = mockParams.getProfile();
         verify(mMultiInstanceOrchestrator)
                 .createNewWindow(
                         any(),
-                        eq(false),
+                        eq(expectedProfile),
                         intentExtrasBundleCaptor.capture(),
                         any(),
                         eq(NewWindowAppSource.BROWSER_WINDOW_CREATOR));
@@ -259,10 +259,11 @@ public class ChromeAndroidTaskTrackerImplUnitTest {
 
         // Assert.
         var bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+        var expectedProfile = mockParams.getProfile();
         verify(mMultiInstanceOrchestrator)
                 .createNewWindow(
                         any(),
-                        eq(false),
+                        eq(expectedProfile),
                         any(),
                         bundleCaptor.capture(),
                         eq(NewWindowAppSource.BROWSER_WINDOW_CREATOR));
@@ -291,10 +292,11 @@ public class ChromeAndroidTaskTrackerImplUnitTest {
 
         // Assert.
         var bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+        var expectedProfile = mockParams.getProfile();
         verify(mMultiInstanceOrchestrator)
                 .createNewWindow(
                         any(),
-                        eq(false),
+                        eq(expectedProfile),
                         any(),
                         bundleCaptor.capture(),
                         eq(NewWindowAppSource.BROWSER_WINDOW_CREATOR));
@@ -326,10 +328,11 @@ public class ChromeAndroidTaskTrackerImplUnitTest {
 
         // Assert: The launch bounds are the source Activity's maximized bounds.
         var bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+        var expectedProfile = mockParams.getProfile();
         verify(mMultiInstanceOrchestrator)
                 .createNewWindow(
                         any(),
-                        eq(false),
+                        eq(expectedProfile),
                         any(),
                         bundleCaptor.capture(),
                         eq(NewWindowAppSource.BROWSER_WINDOW_CREATOR));

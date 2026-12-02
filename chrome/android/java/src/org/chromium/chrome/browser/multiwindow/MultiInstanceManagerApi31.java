@@ -196,7 +196,7 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
             if (profile != null && IncognitoUtils.isIncognitoModeEnabled(profile)) {
                 mMultiInstanceOrchestrator.createNewWindow(
                         mActivity,
-                        /* isIncognito= */ true,
+                        profile.getOrCreatePrimaryOtrProfile(),
                         /* additionalIntentExtras= */ null,
                         /* startActivityOptions= */ null,
                         appSource);
@@ -244,9 +244,15 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
     @Override
     public void openNewWindow(boolean isIncognito) {
         RecordUserAction.record("Android.WindowManager.NewWindow");
+        Profile targetProfile = getProfile();
+        if (isIncognito) {
+            targetProfile = targetProfile.getOrCreatePrimaryOtrProfile();
+        } else if (targetProfile.isOffTheRecord()) {
+            targetProfile = targetProfile.getOriginalProfile();
+        }
         mMultiInstanceOrchestrator.createNewWindow(
                 mActivity,
-                isIncognito,
+                targetProfile,
                 /* additionalIntentExtras= */ null,
                 /* startActivityOptions= */ null,
                 NewWindowAppSource.WINDOW_MANAGER);
@@ -1180,8 +1186,7 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
                 MultiWindowUtils.getInstanceCount(
                         MultiInstanceManager.PersistedInstanceType.ANY, appTaskIds);
         int incognitoInstanceCount =
-                MultiWindowUtils.getInstanceCount(
-                        PersistedInstanceType.OFF_THE_RECORD, appTaskIds);
+                MultiWindowUtils.getInstanceCount(PersistedInstanceType.OFF_THE_RECORD, appTaskIds);
         if (instanceCount > maxCount) {
             ChromeMultiInstancePersistentStore.writeDailyMaxInstanceCount(instanceCount);
         }

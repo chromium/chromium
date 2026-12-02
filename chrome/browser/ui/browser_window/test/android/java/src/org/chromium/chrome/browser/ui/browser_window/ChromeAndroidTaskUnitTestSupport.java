@@ -637,8 +637,7 @@ public final class ChromeAndroidTaskUnitTestSupport {
     public static MultiInstanceOrchestrator mockMultiInstanceOrchestrator() {
         if (sMultiInstanceOrchestrator != null) return sMultiInstanceOrchestrator;
         sMultiInstanceOrchestrator = mock(MultiInstanceOrchestrator.class);
-        when(sMultiInstanceOrchestrator.createNewWindow(
-                        any(), anyBoolean(), any(), any(), anyInt()))
+        when(sMultiInstanceOrchestrator.createNewWindow(any(), any(), any(), any(), anyInt()))
                 .thenReturn(true);
         when(sMultiInstanceOrchestrator.createNewWindowFromWebContents(
                         any(), any(), any(), any(), any(), anyInt()))
