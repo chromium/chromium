@@ -25,8 +25,6 @@ bool CanActuateInBackground();
 // Returns whether `window_android` is backed by a visible, non-finishing,
 // non-Picture-in-Picture Android Activity. `window_android` may be null (in
 // which case this returns false) and is not retained.
-// TODO(crbug.com/591834433): Migrate
-// `GlicExperimentalTriggeringCoordinator::IsChromeInBackground()` to call this.
 bool IsWindowVisible(ui::WindowAndroid* window_android);
 
 // Overrides `IsWindowVisible()` for the lifetime of the returned

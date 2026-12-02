@@ -72,19 +72,12 @@
 #include "chrome/browser/ui/browser_commands.h"  // nogncheck
 #else
 #include "base/android/application_status_listener.h"
-#include "base/android/callback_android.h"  // IWYU pragma: keep (required by GlicHelper_jni.h)
-#include "base/android/jni_android.h"
 #include "base/callback_list.h"
 #include "base/timer/wall_clock_timer.h"
+#include "chrome/browser/glic/android/glic_helper_android.h"
 #include "chrome/browser/glic/experimental_triggering/glic_background_opt_in_notifier_android.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
-#include "ui/android/window_android.h"
 #include "ui/base/base_window.h"
-#endif
-
-// Must come after all headers that specialize FromJniType() / ToJniType().
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/glic/android/jni_headers/GlicHelper_jni.h"
 #endif
 
 namespace glic {
@@ -2565,7 +2558,8 @@ bool GlicExperimentalTriggeringCoordinator::IsChromeInBackground() const {
     return true;
   }
   BrowserWindowInterface* browser = GetBrowserWindow();
-  if (!browser || !browser->GetWindow()) {
+  ui::BaseWindow* window = browser ? browser->GetWindow() : nullptr;
+  if (!window) {
     return true;
   }
   TabListInterface* tab_list = TabListInterface::From(browser);
@@ -2577,9 +2571,7 @@ bool GlicExperimentalTriggeringCoordinator::IsChromeInBackground() const {
       (tab_model->IsSessionRestoreInProgress() && !tab_model->GetActiveTab())) {
     return true;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
-  return !Java_GlicHelper_isWindowVisible(
-      env, browser->GetWindow()->GetNativeWindow());
+  return !IsWindowVisible(window->GetNativeWindow());
 #else
   return false;
 #endif
