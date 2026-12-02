@@ -16,8 +16,6 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.ApiCompatibilityUtils;
-import org.chromium.base.IntentUtils;
-import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.UnownedUserDataHost;
@@ -48,8 +46,6 @@ import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.sync.BookmarksLimitExceededHelpClickedSource;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.UserActionableError;
-import org.chromium.components.trusted_vault.SecurityDomainId;
-import org.chromium.components.trusted_vault.TrustedVaultClient;
 import org.chromium.components.trusted_vault.TrustedVaultUserActionTriggerForUMA;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
@@ -73,12 +69,10 @@ public class SyncErrorMessage implements SyncService.SyncStateChangedListener {
     private final SyncService mSyncService;
     private final MessageDispatcher mMessageDispatcher;
     private final PropertyModel mModel;
-    private final TrustedVaultClient mTrustedVaultClient;
     private static @Nullable MessageDispatcher sMessageDispatcherForTesting;
 
     private static final UnownedUserDataKey<SyncErrorMessage> SYNC_ERROR_MESSAGE_KEY =
             new UnownedUserDataKey<>();
-    private static final String TAG = "SyncErrorMessage";
 
     @VisibleForTesting
     public static final long UNLOCK_VAULT_MESSAGE_DURATION =
@@ -138,7 +132,6 @@ public class SyncErrorMessage implements SyncService.SyncStateChangedListener {
         mIdentityManager = identityManager;
         mSyncService = assumeNonNull(SyncServiceFactory.getForProfile(mProfile));
         mSyncService.addSyncStateChangedListener(this);
-        mTrustedVaultClient = TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC);
 
         String errorMessage = getMessage(activity);
         String title = getTitle(activity);
@@ -193,12 +186,18 @@ public class SyncErrorMessage implements SyncService.SyncStateChangedListener {
     }
 
     private @PrimaryActionClickBehavior int onAccepted() {
+        @Nullable AccountInfo primaryAccountInfo = mIdentityManager.getPrimaryAccountInfo();
+        if (primaryAccountInfo == null) {
+            return PrimaryActionClickBehavior.DISMISS_IMMEDIATELY;
+        }
+
         switch (mError) {
             case UserActionableError.NONE:
                 assert false;
                 break;
             case UserActionableError.SIGN_IN_NEEDS_UPDATE:
-                startUpdateCredentialsFlow(mActivity);
+                AccountManagerFacadeProvider.getInstance()
+                        .updateCredentials(primaryAccountInfo.getId(), mActivity, null);
                 break;
             case UserActionableError.DEVICE_MANAGEMENT_ERROR:
                 SyncSettingsUtils.openDeviceManagementResolution(mActivity, mSyncService);
@@ -209,11 +208,17 @@ public class SyncErrorMessage implements SyncService.SyncStateChangedListener {
                 break;
             case UserActionableError.NEEDS_TRUSTED_VAULT_KEY_FOR_EVERYTHING:
             case UserActionableError.NEEDS_TRUSTED_VAULT_KEY_FOR_PASSWORDS:
-                openTrustedVaultKeyRetrievalActivity();
+                SyncSettingsUtils.openTrustedVaultKeyRetrievalDialog(
+                        mActivity,
+                        primaryAccountInfo,
+                        TrustedVaultUserActionTriggerForUMA.NEW_TAB_PAGE_INFOBAR);
                 break;
             case UserActionableError.TRUSTED_VAULT_RECOVERABILITY_DEGRADED_FOR_EVERYTHING:
             case UserActionableError.TRUSTED_VAULT_RECOVERABILITY_DEGRADED_FOR_PASSWORDS:
-                openTrustedVaultRecoverabilityDegradedActivity();
+                SyncSettingsUtils.openTrustedVaultRecoverabilityDegradedDialog(
+                        mActivity,
+                        primaryAccountInfo,
+                        TrustedVaultUserActionTriggerForUMA.NEW_TAB_PAGE_INFOBAR);
                 break;
             case UserActionableError.BOOKMARKS_LIMIT_EXCEEDED:
                 openBookmarkLimitHelpPage();
@@ -356,75 +361,10 @@ public class SyncErrorMessage implements SyncService.SyncStateChangedListener {
                 new CustomTabLauncherImpl());
     }
 
-    private void openTrustedVaultKeyRetrievalActivity() {
-        @Nullable AccountInfo primaryAccountInfo = mIdentityManager.getPrimaryAccountInfo();
-        if (primaryAccountInfo == null) {
-            return;
-        }
-        mTrustedVaultClient
-                .createKeyRetrievalIntent(primaryAccountInfo)
-                .then(
-                        (intent) -> {
-                            IntentUtils.safeStartActivity(
-                                    getApplicationContext(),
-                                    mTrustedVaultClient
-                                            .getProxyIntentFactory()
-                                            .createKeyRetrievalProxyIntent(
-                                                    intent,
-                                                    TrustedVaultUserActionTriggerForUMA
-                                                            .NEW_TAB_PAGE_INFOBAR,
-                                                    SecurityDomainId.CHROME_SYNC));
-                        },
-                        (exception) -> {
-                            var error = exception == null ? "unknown error." : exception;
-                            Log.w(
-                                    TAG,
-                                    "Error creating trusted vault key retrieval intent: ",
-                                    error);
-                        });
-    }
-
-    private void openTrustedVaultRecoverabilityDegradedActivity() {
-        @Nullable AccountInfo primaryAccountInfo = mIdentityManager.getPrimaryAccountInfo();
-        if (primaryAccountInfo == null) {
-            return;
-        }
-        mTrustedVaultClient
-                .createRecoverabilityDegradedIntent(primaryAccountInfo)
-                .then(
-                        (intent) -> {
-                            var action = TrustedVaultUserActionTriggerForUMA.NEW_TAB_PAGE_INFOBAR;
-                            var proxyIntent =
-                                    mTrustedVaultClient
-                                            .getProxyIntentFactory()
-                                            .createRecoverabilityDegradedProxyIntent(
-                                                    intent, action, SecurityDomainId.CHROME_SYNC);
-                            IntentUtils.safeStartActivity(getApplicationContext(), proxyIntent);
-                        },
-                        (exception) -> {
-                            var error = exception == null ? "unknown error." : exception;
-                            Log.w(
-                                    TAG,
-                                    "Error creating trusted vault recoverability intent: ",
-                                    error);
-                        });
-    }
-
     private void openSettings() {
         SettingsNavigation settingsNavigation =
                 SettingsNavigationFactory.createSettingsNavigation();
         settingsNavigation.startSettings(getApplicationContext(), ManageSyncSettings.class);
-    }
-
-    private void startUpdateCredentialsFlow(Activity activity) {
-        final @Nullable AccountInfo primaryAccountInfo = mIdentityManager.getPrimaryAccountInfo();
-        if (primaryAccountInfo == null) {
-            // Can happen in case of a race condition between a sign-out (because the primary
-            // account got removed from the device) and the user tapping the sync error message.
-            return;
-        }
-        AccountManagerFacadeProvider.getInstance()
-                .updateCredentials(primaryAccountInfo.getId(), activity, null);
     }
 
     private static @UserActionableError int getError(Profile profile) {

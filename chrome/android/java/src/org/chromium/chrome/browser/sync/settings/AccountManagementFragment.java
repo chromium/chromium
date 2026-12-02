@@ -64,8 +64,6 @@ import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.metrics.SignoutReason;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.UserActionableError;
-import org.chromium.components.trusted_vault.SecurityDomainId;
-import org.chromium.components.trusted_vault.TrustedVaultClient;
 import org.chromium.components.trusted_vault.TrustedVaultUserActionTriggerForUMA;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.UiUtils;
@@ -89,9 +87,6 @@ public class AccountManagementFragment extends ChromeBaseSettingsFragment
                 CustomDividerFragment,
                 IdentityErrorCardPreference.Listener,
                 PassphraseDialogFragment.Delegate {
-    private static final int REQUEST_CODE_TRUSTED_VAULT_KEY_RETRIEVAL = 1;
-    private static final int REQUEST_CODE_TRUSTED_VAULT_RECOVERABILITY_DEGRADED = 2;
-
     @VisibleForTesting public static final String FRAGMENT_ENTER_PASSPHRASE = "enter_passphase";
 
     /**
@@ -464,12 +459,16 @@ public class AccountManagementFragment extends ChromeBaseSettingsFragment
             case UserActionableError.NEEDS_TRUSTED_VAULT_KEY_FOR_EVERYTHING:
             case UserActionableError.NEEDS_TRUSTED_VAULT_KEY_FOR_PASSWORDS:
                 SyncSettingsUtils.openTrustedVaultKeyRetrievalDialog(
-                        this, mPrimaryAccount, REQUEST_CODE_TRUSTED_VAULT_KEY_RETRIEVAL);
+                        getContext(),
+                        mPrimaryAccount,
+                        TrustedVaultUserActionTriggerForUMA.SETTINGS);
                 return;
             case UserActionableError.TRUSTED_VAULT_RECOVERABILITY_DEGRADED_FOR_EVERYTHING:
             case UserActionableError.TRUSTED_VAULT_RECOVERABILITY_DEGRADED_FOR_PASSWORDS:
                 SyncSettingsUtils.openTrustedVaultRecoverabilityDegradedDialog(
-                        this, mPrimaryAccount, REQUEST_CODE_TRUSTED_VAULT_RECOVERABILITY_DEGRADED);
+                        getContext(),
+                        mPrimaryAccount,
+                        TrustedVaultUserActionTriggerForUMA.SETTINGS);
                 return;
             case UserActionableError.NONE:
             default:
@@ -480,29 +479,6 @@ public class AccountManagementFragment extends ChromeBaseSettingsFragment
     @Override
     public void onIdentityErrorCardVisibilityChanged() {
         notifyPreferencesUpdated();
-    }
-
-    /**
-     * Called upon completion of an activity started by a previous call to startActivityForResult()
-     * via SyncSettingsUtils.openTrustedVaultKeyRetrievalDialog() or
-     * SyncSettingsUtils.openTrustedVaultRecoverabilityDegradedDialog().
-     *
-     * @param requestCode Request code of the requested intent.
-     * @param resultCode Result code of the requested intent.
-     * @param data The data returned by the intent.
-     */
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        // Upon key retrieval completion, the keys in TrustedVaultClient could have changed. This is
-        // done even if the user cancelled the flow (i.e. resultCode != RESULT_OK) because it's
-        // harmless to issue a redundant notifyKeysChanged().
-        if (requestCode == REQUEST_CODE_TRUSTED_VAULT_KEY_RETRIEVAL) {
-            TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC)
-                    .notifyKeysChanged(TrustedVaultUserActionTriggerForUMA.SETTINGS);
-        }
-        if (requestCode == REQUEST_CODE_TRUSTED_VAULT_RECOVERABILITY_DEGRADED) {
-            TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC).notifyRecoverabilityChanged();
-        }
     }
 
     private void displayPassphraseDialog() {

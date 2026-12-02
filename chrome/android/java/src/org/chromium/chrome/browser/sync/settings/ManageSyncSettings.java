@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.sync.settings;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
 
-import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -83,8 +82,6 @@ import org.chromium.components.sync.BookmarksLimitExceededHelpClickedSource;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.UserActionableError;
 import org.chromium.components.sync.UserSelectableType;
-import org.chromium.components.trusted_vault.SecurityDomainId;
-import org.chromium.components.trusted_vault.TrustedVaultClient;
 import org.chromium.components.trusted_vault.TrustedVaultUserActionTriggerForUMA;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -199,14 +196,9 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
     @VisibleForTesting
     public static final String INCOGNITO_HELP_URL = "https://support.google.com/chrome?p=incognito";
 
-    private static final int REQUEST_CODE_TRUSTED_VAULT_KEY_RETRIEVAL = 1;
-    private static final int REQUEST_CODE_TRUSTED_VAULT_RECOVERABILITY_DEGRADED = 2;
-
     private @Nullable BatchUploadCardPreference mBatchUploadCardPreference;
     private @Nullable OneshotSupplier<SnackbarManager> mSnackbarManagerSupplier;
     private SyncService mSyncService;
-
-    private boolean mShouldUpdatePrefs;
 
     /** Maps {@link UserSelectableType} to the corresponding preference. */
     private SparseArray<ChromeSwitchPreference> mSyncTypeSwitchPreferencesMap = new SparseArray<>();
@@ -623,11 +615,6 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
 
         updateDataTypeState();
         updateEncryptionState();
-
-        if (mShouldUpdatePrefs) {
-            notifyPreferencesUpdated();
-            mShouldUpdatePrefs = false;
-        }
     }
 
     /** Gets the state from data type switches and saves this state into {@link SyncService}. */
@@ -851,7 +838,9 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
             AccountInfo primaryAccountInfo = getIdentityManager().getPrimaryAccountInfo();
             if (primaryAccountInfo != null) {
                 SyncSettingsUtils.openTrustedVaultKeyRetrievalDialog(
-                        this, primaryAccountInfo, REQUEST_CODE_TRUSTED_VAULT_KEY_RETRIEVAL);
+                        getContext(),
+                        primaryAccountInfo,
+                        TrustedVaultUserActionTriggerForUMA.SETTINGS);
             }
         } else {
             displayPassphraseTypeDialog();
@@ -909,32 +898,6 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
         }
     }
 
-    /**
-     * Called upon completion of an activity started by a previous call to startActivityForResult()
-     * via SyncSettingsUtils.openTrustedVaultKeyRetrievalDialog() or
-     * SyncSettingsUtils.openTrustedVaultRecoverabilityDegradedDialog().
-     *
-     * @param requestCode Request code of the requested intent.
-     * @param resultCode Result code of the requested intent.
-     * @param data The data returned by the intent.
-     */
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        // Upon key retrieval completion, the keys in TrustedVaultClient could have changed. This is
-        // done even if the user cancelled the flow (i.e. resultCode != RESULT_OK) because it's
-        // harmless to issue a redundant notifyKeysChanged().
-        if (requestCode == REQUEST_CODE_TRUSTED_VAULT_KEY_RETRIEVAL) {
-            TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC)
-                    .notifyKeysChanged(TrustedVaultUserActionTriggerForUMA.SETTINGS);
-            if (resultCode == Activity.RESULT_OK) {
-                mShouldUpdatePrefs = true;
-            }
-        }
-        if (requestCode == REQUEST_CODE_TRUSTED_VAULT_RECOVERABILITY_DEGRADED) {
-            TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC).notifyRecoverabilityChanged();
-        }
-    }
-
     @Override
     public void onIdentityErrorCardButtonClicked(@UserActionableError int error) {
         onErrorCardClicked(error);
@@ -971,14 +934,16 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
             case UserActionableError.NEEDS_TRUSTED_VAULT_KEY_FOR_EVERYTHING:
             case UserActionableError.NEEDS_TRUSTED_VAULT_KEY_FOR_PASSWORDS:
                 SyncSettingsUtils.openTrustedVaultKeyRetrievalDialog(
-                        this, primaryAccountInfo, REQUEST_CODE_TRUSTED_VAULT_KEY_RETRIEVAL);
+                        getContext(),
+                        primaryAccountInfo,
+                        TrustedVaultUserActionTriggerForUMA.SETTINGS);
                 return;
             case UserActionableError.TRUSTED_VAULT_RECOVERABILITY_DEGRADED_FOR_EVERYTHING:
             case UserActionableError.TRUSTED_VAULT_RECOVERABILITY_DEGRADED_FOR_PASSWORDS:
                 SyncSettingsUtils.openTrustedVaultRecoverabilityDegradedDialog(
-                        this,
+                        getContext(),
                         primaryAccountInfo,
-                        REQUEST_CODE_TRUSTED_VAULT_RECOVERABILITY_DEGRADED);
+                        TrustedVaultUserActionTriggerForUMA.SETTINGS);
                 return;
             case UserActionableError.NEEDS_UPM_BACKEND_UPGRADE:
                 GmsUpdateLauncher.launch(getContext());

@@ -4,6 +4,13 @@
 
 package org.chromium.chrome.browser.sync.settings;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -16,21 +23,26 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.Promise;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.sync.SyncSettingsUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
+import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.sync.BookmarksLimitExceededHelpClickedSource;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.UserActionableError;
+import org.chromium.components.trusted_vault.SecurityDomainId;
+import org.chromium.components.trusted_vault.TrustedVaultClient;
+import org.chromium.components.trusted_vault.TrustedVaultUserActionTriggerForUMA;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 import org.chromium.google_apis.gaia.DeviceManagementErrorDetails;
 import org.chromium.google_apis.gaia.GoogleServiceAuthError;
@@ -43,15 +55,19 @@ public class SyncSettingsUtilsTest {
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
+    @Mock private Context mContext;
     @Mock private Profile mProfile;
-
     @Mock private SyncService mSyncService;
-
     @Mock private CustomTabLauncher mCustomTabLauncher;
+    @Mock private TrustedVaultClient.Backend mTrustedVaultBackend;
+
+    private final PendingIntent mPendingIntent = createTestPendingIntent();
 
     @Before
     public void setUp() {
         NativeLibraryTestUtils.loadNativeLibraryAndInitBrowserProcess();
+        TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC)
+                .setBackendForTesting(mTrustedVaultBackend);
     }
 
     @Test
@@ -69,7 +85,7 @@ public class SyncSettingsUtilsTest {
     @SmallTest
     public void testGetSyncError_NonNullSyncService() {
         SyncServiceFactory.setInstanceForTesting(mSyncService);
-        Mockito.when(mSyncService.getUserActionableError())
+        when(mSyncService.getUserActionableError())
                 .thenReturn(UserActionableError.SIGN_IN_NEEDS_UPDATE);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -82,68 +98,156 @@ public class SyncSettingsUtilsTest {
     @Test
     @SmallTest
     public void testOpenBookmarkLimitHelpPage() {
-        Context context = Mockito.mock(Context.class);
-
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     SyncSettingsUtils.openBookmarkLimitHelpPage(
-                            context,
+                            mContext,
                             mSyncService,
                             BookmarksLimitExceededHelpClickedSource.SETTINGS,
                             mCustomTabLauncher);
                 });
 
-        Mockito.verify(mSyncService)
+        verify(mSyncService)
                 .acknowledgeBookmarksLimitExceededError(
                         BookmarksLimitExceededHelpClickedSource.SETTINGS);
-        Mockito.verify(mCustomTabLauncher)
-                .openUrlInCct(context, SyncSettingsUtils.BOOKMARKS_LIMIT_EXCEEDED_HELP_CENTER_URL);
+        verify(mCustomTabLauncher)
+                .openUrlInCct(mContext, SyncSettingsUtils.BOOKMARKS_LIMIT_EXCEEDED_HELP_CENTER_URL);
     }
 
     @Test
     @SmallTest
     public void testOpenDeviceManagementResolution() throws Exception {
-        Context context = Mockito.mock(Context.class);
-        PendingIntent pendingIntent =
-                PendingIntent.getActivity(
-                        ContextUtils.getApplicationContext(),
-                        0,
-                        new Intent(),
-                        PendingIntent.FLAG_IMMUTABLE);
-        Mockito.when(mSyncService.getAuthError())
+        when(mSyncService.getAuthError())
                 .thenReturn(
                         GoogleServiceAuthError.fromDeviceManagementError(
-                                new DeviceManagementErrorDetails(pendingIntent)));
+                                new DeviceManagementErrorDetails(mPendingIntent)));
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    SyncSettingsUtils.openDeviceManagementResolution(context, mSyncService);
+                    SyncSettingsUtils.openDeviceManagementResolution(mContext, mSyncService);
                 });
 
-        Mockito.verify(context)
+        verify(mContext)
                 .startIntentSender(
-                        Mockito.eq(pendingIntent.getIntentSender()),
-                        Mockito.isNull(),
-                        Mockito.eq(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        Mockito.eq(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        Mockito.eq(0),
-                        Mockito.any());
+                        eq(mPendingIntent.getIntentSender()),
+                        isNull(),
+                        eq(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        eq(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        eq(0),
+                        any());
     }
 
     @Test
     @SmallTest
     public void testOpenDeviceManagementResolutionWithNonDeviceManagementError() {
-        Context context = Mockito.mock(Context.class);
-        Mockito.when(mSyncService.getAuthError())
+        when(mSyncService.getAuthError())
                 .thenReturn(
                         new GoogleServiceAuthError(
                                 GoogleServiceAuthErrorState.INVALID_GAIA_CREDENTIALS));
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    SyncSettingsUtils.openDeviceManagementResolution(context, mSyncService);
+                    SyncSettingsUtils.openDeviceManagementResolution(mContext, mSyncService);
                 });
 
-        Mockito.verifyNoInteractions(context);
+        verifyNoInteractions(mContext);
+    }
+
+    @Test
+    @SmallTest
+    public void testOpenTrustedVaultKeyRetrievalDialog_Success() throws Exception {
+        CallbackHelper callbackHelper = new CallbackHelper();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    when(mTrustedVaultBackend.createKeyRetrievalIntent(TestAccounts.ACCOUNT1))
+                            .thenReturn(Promise.fulfilled(mPendingIntent));
+                    SyncSettingsUtils.openTrustedVaultKeyRetrievalDialog(
+                            mContext,
+                            TestAccounts.ACCOUNT1,
+                            TrustedVaultUserActionTriggerForUMA.SETTINGS);
+                    // Post notifyCalled so that it finishes after the posted task from
+                    // Promise.then() inside SyncSettingsUtils.
+                    ThreadUtils.getUiThreadHandler().post(callbackHelper::notifyCalled);
+                });
+        callbackHelper.waitForOnly();
+
+        verify(mTrustedVaultBackend).createKeyRetrievalIntent(TestAccounts.ACCOUNT1);
+        verify(mContext).startActivity(any(), isNull());
+    }
+
+    @Test
+    @SmallTest
+    public void testOpenTrustedVaultKeyRetrievalDialog_Rejected() throws Exception {
+        CallbackHelper callbackHelper = new CallbackHelper();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    when(mTrustedVaultBackend.createKeyRetrievalIntent(TestAccounts.ACCOUNT1))
+                            .thenReturn(Promise.rejected());
+                    SyncSettingsUtils.openTrustedVaultKeyRetrievalDialog(
+                            mContext,
+                            TestAccounts.ACCOUNT1,
+                            TrustedVaultUserActionTriggerForUMA.SETTINGS);
+                    // Post notifyCalled so that it finishes after the posted task from
+                    // Promise.then() inside SyncSettingsUtils.
+                    ThreadUtils.getUiThreadHandler().post(callbackHelper::notifyCalled);
+                });
+        callbackHelper.waitForOnly();
+
+        verify(mTrustedVaultBackend).createKeyRetrievalIntent(TestAccounts.ACCOUNT1);
+        verifyNoInteractions(mContext);
+    }
+
+    @Test
+    @SmallTest
+    public void testOpenTrustedVaultRecoverabilityDegradedDialog_Success() throws Exception {
+        CallbackHelper callbackHelper = new CallbackHelper();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    when(mTrustedVaultBackend.createRecoverabilityDegradedIntent(
+                                    TestAccounts.ACCOUNT1))
+                            .thenReturn(Promise.fulfilled(mPendingIntent));
+                    SyncSettingsUtils.openTrustedVaultRecoverabilityDegradedDialog(
+                            mContext,
+                            TestAccounts.ACCOUNT1,
+                            TrustedVaultUserActionTriggerForUMA.NEW_TAB_PAGE_INFOBAR);
+                    // Post notifyCalled so that it finishes after the posted task from
+                    // Promise.then() inside SyncSettingsUtils.
+                    ThreadUtils.getUiThreadHandler().post(callbackHelper::notifyCalled);
+                });
+        callbackHelper.waitForOnly();
+
+        verify(mTrustedVaultBackend).createRecoverabilityDegradedIntent(TestAccounts.ACCOUNT1);
+        verify(mContext).startActivity(any(), isNull());
+    }
+
+    @Test
+    @SmallTest
+    public void testOpenTrustedVaultRecoverabilityDegradedDialog_Rejected() throws Exception {
+        CallbackHelper callbackHelper = new CallbackHelper();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    when(mTrustedVaultBackend.createRecoverabilityDegradedIntent(
+                                    TestAccounts.ACCOUNT1))
+                            .thenReturn(Promise.rejected());
+                    SyncSettingsUtils.openTrustedVaultRecoverabilityDegradedDialog(
+                            mContext,
+                            TestAccounts.ACCOUNT1,
+                            TrustedVaultUserActionTriggerForUMA.NEW_TAB_PAGE_INFOBAR);
+                    // Post notifyCalled so that it finishes after the posted task from
+                    // Promise.then() inside SyncSettingsUtils.
+                    ThreadUtils.getUiThreadHandler().post(callbackHelper::notifyCalled);
+                });
+        callbackHelper.waitForOnly();
+
+        verify(mTrustedVaultBackend).createRecoverabilityDegradedIntent(TestAccounts.ACCOUNT1);
+        verifyNoInteractions(mContext);
+    }
+
+    private static PendingIntent createTestPendingIntent() {
+        return PendingIntent.getActivity(
+                ContextUtils.getApplicationContext(),
+                /* requestCode= */ 0,
+                new Intent(),
+                PendingIntent.FLAG_IMMUTABLE);
     }
 }

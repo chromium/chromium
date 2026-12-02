@@ -4,7 +4,6 @@
 package org.chromium.chrome.browser.sync;
 
 import static org.chromium.build.NullUtil.assertNonNull;
-import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.app.ActivityOptions;
 import android.app.PendingIntent;
@@ -14,13 +13,12 @@ import android.content.IntentSender;
 import android.text.TextUtils;
 
 import androidx.annotation.IntDef;
-import androidx.fragment.app.Fragment;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 
 import org.chromium.base.ApiCompatibilityUtils;
+import org.chromium.base.IntentUtils;
 import org.chromium.base.Log;
-import org.chromium.base.Promise;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -164,108 +162,77 @@ public class SyncSettingsUtils {
     }
 
     /**
-     * Upon promise completion, opens a dialog by starting the intent representing a user action
-     * required for managing a trusted vault.
-     *
-     * @param fragment Fragment to use when starting the dialog.
-     * @param requestCode Arbitrary request code that upon completion will be passed back via
-     *     Fragment.onActivityResult().
-     * @param pendingIntentPromise promise that provides the intent to be started.
-     */
-    private static void openTrustedVaultDialogForPendingIntent(
-            Fragment fragment, int requestCode, Promise<PendingIntent> pendingIntentPromise) {
-        pendingIntentPromise.then(
-                (pendingIntent) -> {
-                    try {
-                        // startIntentSenderForResult() will fail if the fragment is
-                        // already gone, see crbug.com/40864058.
-                        if (!fragment.isAdded()) {
-                            return;
-                        }
-
-                        fragment.startIntentSenderForResult(
-                                pendingIntent.getIntentSender(),
-                                requestCode,
-                                /* fillInIntent= */ null,
-                                /* flagsMask= */ 0,
-                                /* flagsValues= */ 0,
-                                /* extraFlags= */ 0,
-                                /* options= */ null);
-                    } catch (IntentSender.SendIntentException exception) {
-                        Log.w(
-                                TAG,
-                                "Error sending trusted vault intent for code ",
-                                requestCode,
-                                ": ",
-                                exception);
-                    }
-                },
-                (exception) -> {
-                    Log.e(
-                            TAG,
-                            "Error opening trusted vault dialog for code ",
-                            requestCode,
-                            ": ",
-                            assumeNonNull(exception));
-                });
-    }
-
-    /**
      * Displays a UI that allows the user to reauthenticate and retrieve the sync encryption keys
      * from a trusted vault.
      *
-     * @param fragment Fragment to use when starting the dialog.
+     * @param context {@link Context} to launch the dialog intent.
      * @param accountInfo Account representing the user.
-     * @param requestCode Arbitrary request code that upon completion will be passed back via
-     *     Fragment.onActivityResult().
+     * @param action {@link TrustedVaultUserActionTriggerForUMA} for uma recording.
      */
     public static void openTrustedVaultKeyRetrievalDialog(
-            Fragment fragment, CoreAccountInfo accountInfo, int requestCode) {
-        TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC)
-                .recordKeyRetrievalTrigger(TrustedVaultUserActionTriggerForUMA.SETTINGS);
-        openTrustedVaultDialogForPendingIntent(
-                fragment,
-                requestCode,
-                TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC)
-                        .createKeyRetrievalIntent(accountInfo));
+            Context context,
+            CoreAccountInfo accountInfo,
+            @TrustedVaultUserActionTriggerForUMA int action) {
+        TrustedVaultClient client = TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC);
+        client.createKeyRetrievalIntent(accountInfo)
+                .then(
+                        (intent) -> {
+                            var proxyIntent =
+                                    client.getProxyIntentFactory()
+                                            .createKeyRetrievalProxyIntent(
+                                                    intent, action, SecurityDomainId.CHROME_SYNC);
+                            IntentUtils.safeStartActivity(context, proxyIntent);
+                        },
+                        (exception) -> {
+                            if (exception != null) {
+                                Log.w(
+                                        TAG,
+                                        "Error creating trusted vault key retrieval intent",
+                                        exception);
+                            } else {
+                                Log.w(
+                                        TAG,
+                                        "Error creating trusted vault key retrieval intent: unknown"
+                                                + " error");
+                            }
+                        });
     }
 
     /**
      * Displays a UI that allows the user to improve recoverability of the trusted vault data,
      * typically involving reauthentication.
      *
-     * @param fragment Fragment to use when starting the dialog.
+     * @param context {@link Context} to launch the dialog intent.
      * @param accountInfo Account representing the user.
-     * @param requestCode Arbitrary request code that upon completion will be passed back via
-     *     Fragment.onActivityResult().
+     * @param action {@link TrustedVaultUserActionTriggerForUMA} for uma recording.
      */
     public static void openTrustedVaultRecoverabilityDegradedDialog(
-            Fragment fragment, CoreAccountInfo accountInfo, int requestCode) {
-        TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC)
-                .recordRecoverabilityDegradedFixTrigger(
-                        TrustedVaultUserActionTriggerForUMA.SETTINGS);
-        openTrustedVaultDialogForPendingIntent(
-                fragment,
-                requestCode,
-                TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC)
-                        .createRecoverabilityDegradedIntent(accountInfo));
-    }
-
-    /**
-     * Displays a UI that allows the user to opt in into the trusted vault passphrase type.
-     *
-     * @param fragment Fragment to use when starting the dialog.
-     * @param accountInfo Account representing the user.
-     * @param requestCode Arbitrary request code that upon completion will be passed back via
-     *     Fragment.onActivityResult().
-     */
-    public static void openTrustedVaultOptInDialog(
-            Fragment fragment, CoreAccountInfo accountInfo, int requestCode) {
-        openTrustedVaultDialogForPendingIntent(
-                fragment,
-                requestCode,
-                TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC)
-                        .createOptInIntent(accountInfo));
+            Context context,
+            CoreAccountInfo accountInfo,
+            @TrustedVaultUserActionTriggerForUMA int action) {
+        TrustedVaultClient client = TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC);
+        client.createRecoverabilityDegradedIntent(accountInfo)
+                .then(
+                        (intent) -> {
+                            var proxyIntent =
+                                    client.getProxyIntentFactory()
+                                            .createRecoverabilityDegradedProxyIntent(
+                                                    intent, action, SecurityDomainId.CHROME_SYNC);
+                            IntentUtils.safeStartActivity(context, proxyIntent);
+                        },
+                        (exception) -> {
+                            if (exception != null) {
+                                Log.w(
+                                        TAG,
+                                        "Error creating trusted vault recoverability intent",
+                                        exception);
+                            } else {
+                                Log.w(
+                                        TAG,
+                                        "Error creating trusted vault recoverability intent:"
+                                                + " unknown error");
+                            }
+                        });
     }
 
     /**
