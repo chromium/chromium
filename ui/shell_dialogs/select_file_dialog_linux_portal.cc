@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "base/check.h"
+#include "base/environment.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -61,6 +62,8 @@ constexpr char kFileChooserOptionModal[] = "modal";
 constexpr uint32_t kFileChooserFilterKindGlob = 0;
 
 constexpr char kFileUriPrefix[] = "file://";
+
+constexpr char kNoPortalFileDialogEnvVar[] = "NO_CHROME_XDG_PORTAL_FILE_DIALOG";
 
 std::vector<uint8_t> PathToByteArray(const base::FilePath& path) {
   std::vector<uint8_t> bytes(path.value().begin(), path.value().end());
@@ -154,6 +157,16 @@ void SelectFileDialogLinuxPortal::SelectFileImpl(
   std::optional<GURL> caller_copy;
   if (caller) {
     caller_copy = *caller;
+  }
+
+  // Lets users of desktops with a broken portal use the in-process dialog.
+  if (base::Environment::Create()->HasVar(kNoPortalFileDialogEnvVar)) {
+    title_ = title;
+    default_path_ = default_path;
+    default_extension_ = default_extension;
+    caller_ = std::move(caller_copy);
+    ShowFallbackDialog();
+    return;
   }
 
   // Defer the dialog until Enter and Space are released so that a held key
