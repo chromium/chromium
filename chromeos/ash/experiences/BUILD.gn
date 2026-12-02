@@ -25,6 +25,7 @@ test("ash_components_unittests") {
     "//chromeos/ash/experiences/camera:unit_tests",
     "//chromeos/ash/experiences/extensions:unit_tests",
     "//chromeos/ash/experiences/frozen_update:unit_tests",
+    "//chromeos/ash/experiences/policy/restriction_schedule:unit_tests",
     "//mojo/core/embedder",
 
     # TODO(crbug.com/386148857): Temporarily refer chromeos/ash/experiences

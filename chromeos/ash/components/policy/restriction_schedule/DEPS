@@ -1,6 +1,5 @@
 include_rules = [
   "+chromeos/ash/components/install_attributes",
-  "+chromeos/ash/components/login/login_state",
   "+components/user_manager",
   "+components/vector_icons",
   "+ui/base/l10n",

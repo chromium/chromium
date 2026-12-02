@@ -82,5 +82,7 @@ specific_include_rules = {
 
     # To bridge Chrome's termination notification to Ash system.
     "+chrome/browser/lifetime/termination_notification.h",
+
+    "+ui/message_center/message_center.h",
   ]
 }

@@ -149,6 +149,7 @@ static_library("main_parts") {
     "//chromeos/ash/components/wifi_p2p",
     "//chromeos/ash/experiences/arc",
     "//chromeos/ash/experiences/policy/handlers/quirks",
+    "//chromeos/ash/experiences/policy/restriction_schedule",
     "//chromeos/ash/services/cros_healthd/private/cpp",
     "//chromeos/ash/services/cros_healthd/public/cpp",
     "//chromeos/components/sensors",
@@ -184,6 +185,7 @@ static_library("main_parts") {
     "//ui/base/ime/ash",
     "//ui/events",
     "//ui/events/ash",
+    "//ui/message_center",
 
     # TODO(crbug.com/556482973): Use //chrome/browser instead after fixing
     # cyclic dependency.

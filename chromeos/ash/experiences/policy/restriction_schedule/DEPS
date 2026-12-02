@@ -1,0 +1,11 @@
+include_rules = [
+  "+ash/public/cpp/notification_utils.h",
+  "+components/user_manager",
+  "+components/vector_icons",
+]
+
+specific_include_rules = {
+  "upcoming_logout_notification_controller_unittest\\.cc": [
+    "+components/session_manager/test/user_session_test_environment.h",
+  ],
+}

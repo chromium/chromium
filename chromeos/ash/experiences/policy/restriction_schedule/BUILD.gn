@@ -1,0 +1,55 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+assert(is_chromeos)
+
+static_library("restriction_schedule") {
+  sources = [
+    "upcoming_logout_notification_controller.cc",
+    "upcoming_logout_notification_controller.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//chromeos/ash/components/login/login_state",
+    "//chromeos/ash/components/policy",
+  ]
+
+  deps = [
+    "//ash/constants",
+    "//ash/public/cpp",
+    "//base:i18n",
+    "//chromeos/resources:strings",
+    "//components/user_manager",
+    "//components/vector_icons",
+    "//ui/base",
+    "//ui/base:features",
+    "//ui/message_center",
+    "//ui/message_center/public/cpp",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+
+  sources = [ "upcoming_logout_notification_controller_unittest.cc" ]
+
+  deps = [
+    ":restriction_schedule",
+    "//base",
+    "//base/test:test_support",
+    "//chromeos/ash/components/login/login_state",
+    "//chromeos/ash/components/policy",
+    "//chromeos/ash/components/policy/weekly_time",
+    "//chromeos/ash/components/policy/weekly_time:test_support",
+    "//chromeos/constants",
+    "//components/account_id",
+    "//components/prefs:test_support",
+    "//components/session_manager/test:test_support",
+    "//components/user_manager",
+    "//google_apis",
+    "//testing/gtest",
+    "//ui/message_center:test_support",
+  ]
+}

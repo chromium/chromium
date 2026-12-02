@@ -263,6 +263,7 @@
 #include "chromeos/ash/experiences/arc/arc_platform_support_impl.h"
 #include "chromeos/ash/experiences/arc/arc_util.h"
 #include "chromeos/ash/experiences/policy/handlers/quirks/quirks_policy_controller.h"
+#include "chromeos/ash/experiences/policy/restriction_schedule/upcoming_logout_notification_controller.h"
 #include "chromeos/ash/services/cros_healthd/private/cpp/data_collector.h"
 #include "chromeos/ash/services/cros_healthd/public/cpp/service_connection.h"
 #include "chromeos/components/sensors/ash/sensor_hal_dispatcher.h"
@@ -323,6 +324,7 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/events/ash/pref_names.h"
 #include "ui/events/event_utils.h"
+#include "ui/message_center/message_center.h"
 
 #if BUILDFLAG(PLATFORM_CFM)
 #include "chrome/browser/ash/chromebox_for_meetings/cfm_chrome_services.h"
@@ -1441,6 +1443,13 @@ void ChromeBrowserMainPartsAsh::PostProfileInit(Profile* profile,
     g_browser_process->platform_part()
         ->InitializeDeviceRestrictionScheduleController();
 
+    restriction_schedule_upcoming_logout_notification_controller_ =
+        std::make_unique<
+            policy::restriction_schedule::UpcomingLogoutNotificationController>(
+            message_center::MessageCenter::Get(),
+            g_browser_process->platform_part()
+                ->device_restriction_schedule_controller());
+
     parent_access_service_ =
         std::make_unique<parent_access::ParentAccessService>(
             g_browser_process->local_state());
@@ -1815,6 +1824,16 @@ void ChromeBrowserMainPartsAsh::PostMainMessageLoopRun() {
   // Let the DeviceDisablingManager unregister itself as an observer of the
   // CrosSettings singleton before it is destroyed.
   g_browser_process->platform_part()->ShutdownDeviceDisablingManager();
+
+  // `UpcomingLogoutNotificationController` must be destroyed before
+  // `ShutdownDeviceRestrictionScheduleController()` and before
+  // `ChromeBrowserMainPartsLinux::PostMainMessageLoopRun()` destroys `Shell`
+  // (`MessageCenter`).
+  // `ShutdownDeviceRestrictionScheduleController()` must run after
+  // `ShutdownDeviceDisablingManager()` and
+  // `restriction_schedule_upcoming_logout_notification_controller_.reset()`,
+  // which both observe it.
+  restriction_schedule_upcoming_logout_notification_controller_.reset();
   g_browser_process->platform_part()
       ->ShutdownDeviceRestrictionScheduleController();
 

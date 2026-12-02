@@ -18,7 +18,6 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_POLICY)
 
   // DeviceRestrictionScheduleController::Delegate:
   bool IsUserLoggedIn() const override;
-  void ShowUpcomingLogoutNotification(base::Time logout_time) override;
   void ShowPostLogoutNotification() override;
 };
 

@@ -6,6 +6,7 @@
 #define CHROMEOS_ASH_COMPONENTS_POLICY_RESTRICTION_SCHEDULE_DEVICE_RESTRICTION_SCHEDULE_CONTROLLER_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/component_export.h"
@@ -33,9 +34,6 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_POLICY)
 
     // Checks if a user is logged in.
     virtual bool IsUserLoggedIn() const = 0;
-
-    // Shows an in-session notification about upcoming forced logout.
-    virtual void ShowUpcomingLogoutNotification(base::Time logout_time) = 0;
 
     // Shows a login-screen notification after the forced logout.
     virtual void ShowPostLogoutNotification() = 0;
@@ -66,6 +64,11 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_POLICY)
   virtual bool RestrictionScheduleEnabled() const = 0;
   virtual std::u16string RestrictionScheduleEndDay() const = 0;
   virtual std::u16string RestrictionScheduleEndTime() const = 0;
+
+  // Returns the start time of the next restriction schedule interval if a
+  // schedule is set and not currently active, or `std::nullopt` otherwise.
+  virtual std::optional<base::Time> NextRestrictionScheduleStartTime()
+      const = 0;
 
   virtual void SetClockForTesting(const base::Clock& clock) = 0;
   virtual void SetMessageUpdateTimerForTesting(

@@ -21,7 +21,6 @@
 #include "chrome/browser/browser_process_platform_part.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chromeos/ash/components/dbus/session_manager/fake_session_manager_client.h"
-#include "chromeos/ash/components/login/login_state/login_state.h"
 #include "chromeos/ash/components/policy/device_policy/device_policy_builder.h"
 #include "chromeos/ash/components/system/fake_statistics_provider.h"
 #include "components/account_id/account_id.h"
@@ -106,8 +105,6 @@ void DeviceDisablingManagerTestBase::SetUp() {
   ASSERT_TRUE(user_session_test_environment_->AddRegularUser(
       AccountId::FromUserEmailGaiaId(kTestUser, GaiaId(kTestGaiaId))));
 
-  // DeviceRestrictionScheduleController depends on LoginState.
-  LoginState::Initialize();
   // DeviceDisablingManager depends on DeviceRestrictionScheduleController.
   TestingBrowserProcess::GetGlobal()
       ->platform_part()
@@ -120,7 +117,6 @@ void DeviceDisablingManagerTestBase::TearDown() {
   TestingBrowserProcess::GetGlobal()
       ->platform_part()
       ->ShutdownDeviceRestrictionScheduleController();
-  LoginState::Shutdown();
   user_session_test_environment_.reset();
 }
 

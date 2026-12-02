@@ -4,7 +4,6 @@
 
 #include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_controller.h"
 
-#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -15,13 +14,11 @@
 #include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/observer_list.h"
-#include "base/scoped_observation.h"
 #include "base/time/clock.h"
 #include "base/time/default_clock.h"
 #include "base/time/time.h"
 #include "base/timer/wall_clock_timer.h"
 #include "base/values.h"
-#include "chromeos/ash/components/login/login_state/login_state.h"
 #include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_controller_delegate_impl.h"
 #include "chromeos/ash/components/policy/weekly_time/checked_util.h"
 #include "chromeos/ash/components/policy/weekly_time/weekly_time_checked.h"
@@ -36,9 +33,6 @@
 namespace policy {
 
 namespace {
-
-// Display a notification about approaching session end this long in advance.
-constexpr base::TimeDelta kNotificationLeadTime = base::Minutes(30);
 
 using ::policy::weekly_time::AddOffsetInLocalTime;
 using ::policy::weekly_time::ExtractIntervalsFromList;
@@ -69,8 +63,7 @@ int GetDayOfWeekStringId(Day day_of_week) {
 }
 
 class DeviceRestrictionScheduleControllerImpl
-    : public DeviceRestrictionScheduleController,
-      public ash::LoginState::Observer {
+    : public DeviceRestrictionScheduleController {
  public:
   DeviceRestrictionScheduleControllerImpl(std::unique_ptr<Delegate> delegate,
                                           PrefService& local_state);
@@ -83,6 +76,7 @@ class DeviceRestrictionScheduleControllerImpl
   bool RestrictionScheduleEnabled() const override;
   std::u16string RestrictionScheduleEndDay() const override;
   std::u16string RestrictionScheduleEndTime() const override;
+  std::optional<base::Time> NextRestrictionScheduleStartTime() const override;
 
   void SetClockForTesting(const base::Clock& clock) override;
   void SetMessageUpdateTimerForTesting(
@@ -93,13 +87,9 @@ class DeviceRestrictionScheduleControllerImpl
   void RemoveObserver(Observer* observer) override;
 
  private:
-  // ash::LoginState::Observer:
-  void LoggedInStateChanged() override;
-
   void OnPolicyUpdated();
   void Run();
 
-  void MaybeShowUpcomingLogoutNotification(base::Time logout_time);
   void MaybeShowPostLogoutNotification();
   void RestrictionScheduleMessageChanged();
 
@@ -107,7 +97,6 @@ class DeviceRestrictionScheduleControllerImpl
   State GetCurrentState(base::Time current_time) const;
   bool UpdateIntervalsIfChanged(const base::ListValue& policy_value);
 
-  void StartNotificationTimer(base::Time current_time, base::Time logout_time);
   void StartRunTimer(base::Time next_run_time);
   void StartMessageUpdateTimer(base::Time current_time);
 
@@ -115,15 +104,12 @@ class DeviceRestrictionScheduleControllerImpl
   PrefChangeRegistrar registrar_;
   base::ObserverList<Observer> observers_;
   raw_ref<const base::Clock> clock_{*base::DefaultClock::GetInstance()};
-  base::ScopedObservation<ash::LoginState, ash::LoginState::Observer>
-      login_state_observation_{this};
 
   std::vector<WeeklyTimeIntervalChecked> intervals_;
   State state_ = State::kRegular;
   std::optional<base::Time> next_run_time_;
 
   base::WallClockTimer run_timer_;
-  base::WallClockTimer notification_timer_;
   std::unique_ptr<base::WallClockTimer> message_update_timer_ =
       std::make_unique<base::WallClockTimer>();
 };
@@ -139,8 +125,6 @@ DeviceRestrictionScheduleControllerImpl::
                  base::BindRepeating(
                      &DeviceRestrictionScheduleControllerImpl::OnPolicyUpdated,
                      base::Unretained(this)));
-
-  login_state_observation_.Observe(ash::LoginState::Get());
 
   MaybeShowPostLogoutNotification();
   OnPolicyUpdated();
@@ -187,6 +171,15 @@ DeviceRestrictionScheduleControllerImpl::RestrictionScheduleEndTime() const {
   return base::TimeFormatTimeOfDay(next_run_time_.value());
 }
 
+std::optional<base::Time>
+DeviceRestrictionScheduleControllerImpl::NextRestrictionScheduleStartTime()
+    const {
+  if (state_ == State::kRestricted) {
+    return std::nullopt;
+  }
+  return next_run_time_;
+}
+
 void DeviceRestrictionScheduleControllerImpl::SetClockForTesting(
     const base::Clock& clock) {
   clock_ = clock;
@@ -206,15 +199,6 @@ void DeviceRestrictionScheduleControllerImpl::RemoveObserver(
   observers_.RemoveObserver(observer);
 }
 
-void DeviceRestrictionScheduleControllerImpl::LoggedInStateChanged() {
-  if (intervals_.empty()) {
-    // Do nothing if the policy isn't set.
-    return;
-  }
-  // Re-run the logic when a login event happens.
-  Run();
-}
-
 void DeviceRestrictionScheduleControllerImpl::OnPolicyUpdated() {
   const base::ListValue& policy_value =
       registrar_.prefs()->GetList(chromeos::prefs::kDeviceRestrictionSchedule);
@@ -229,7 +213,6 @@ void DeviceRestrictionScheduleControllerImpl::OnPolicyUpdated() {
 void DeviceRestrictionScheduleControllerImpl::Run() {
   // Reset any potentially running timers.
   run_timer_.Stop();
-  notification_timer_.Stop();
   message_update_timer_->Stop();
 
   // Update state.
@@ -239,11 +222,6 @@ void DeviceRestrictionScheduleControllerImpl::Run() {
 
   // Set up timers if there's a schedule (`intervals_` isn't empty).
   if (next_run_time_.has_value()) {
-    // Show end session notification in regular state.
-    if (state_ == State::kRegular) {
-      StartNotificationTimer(current_time, next_run_time_.value());
-    }
-
     // Update restriction schedule banner message on day change.
     if (state_ == State::kRestricted) {
       StartMessageUpdateTimer(current_time);
@@ -264,13 +242,6 @@ void DeviceRestrictionScheduleControllerImpl::Run() {
   // cause a restart to the login-screen.
   observers_.Notify(&Observer::OnRestrictionScheduleStateChanged,
                     state_ == State::kRestricted);
-}
-
-void DeviceRestrictionScheduleControllerImpl::
-    MaybeShowUpcomingLogoutNotification(base::Time logout_time) {
-  if (delegate_->IsUserLoggedIn()) {
-    delegate_->ShowUpcomingLogoutNotification(logout_time);
-  }
 }
 
 void DeviceRestrictionScheduleControllerImpl::
@@ -336,21 +307,6 @@ bool DeviceRestrictionScheduleControllerImpl::UpdateIntervalsIfChanged(
   }
   intervals_ = std::move(new_intervals);
   return true;
-}
-
-void DeviceRestrictionScheduleControllerImpl::StartNotificationTimer(
-    base::Time current_time,
-    base::Time logout_time) {
-  // Clamp past times to current time.
-  const base::Time notification_time =
-      std::max(logout_time - kNotificationLeadTime, current_time);
-
-  // `this` outlives `notification_timer_`.
-  notification_timer_.Start(
-      FROM_HERE, notification_time,
-      base::BindOnce(&DeviceRestrictionScheduleControllerImpl::
-                         MaybeShowUpcomingLogoutNotification,
-                     base::Unretained(this), logout_time));
 }
 
 void DeviceRestrictionScheduleControllerImpl::StartRunTimer(
