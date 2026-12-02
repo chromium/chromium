@@ -863,7 +863,6 @@ crbug.com/446941342 [ android android-pixel-10 ] conformance2/query/occlusion-qu
 crbug.com/446941342 [ android android-pixel-10 ] conformance2/query/occlusion-query-scissor.html [ RetryOnFailure ]
 crbug.com/40167875 [ android android-pixel-10 ] conformance2/reading/read-pixels-from-fbo-test.html [ Failure ]
 crbug.com/446941342 [ android android-pixel-10 ] conformance2/rendering/read-draw-when-missing-image.html [ Failure ]
-crbug.com/446941342 [ android android-pixel-10 ] conformance2/textures/misc/compressed-tex-image.html [ Failure ]
 crbug.com/568282113 [ android android-pixel-10 ] conformance2/textures/misc/texel-fetch-undefined.html [ Failure ]
 crbug.com/551573368 [ android android-pixel-10 ] deqp/functional/gles3/integerstatequery.html [ Failure ]
 crbug.com/446941342 [ android android-pixel-10 ] deqp/functional/gles3/shaderstruct.html [ Failure ]
