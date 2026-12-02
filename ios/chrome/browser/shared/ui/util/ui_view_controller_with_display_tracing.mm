@@ -395,7 +395,7 @@ base::TimeTicks g_possibleGestureTimestamp;
 - (void)handleUpdatePhase:(UIUpdatePhase)phaseId {
   [self endCurrentPhaseIfNeeded];
 
-  const char* phaseName = nullptr;
+  perfetto::StaticString phaseName = nullptr;
   switch (phaseId) {
     case UIUpdatePhase::kBeforeEventDispatch:
       phaseName = "EventDispatch";
@@ -422,7 +422,7 @@ base::TimeTicks g_possibleGestureTimestamp;
   }
 
   if (phaseName) {
-    TRACE_EVENT_BEGIN("ui", perfetto::DynamicString(phaseName),
+    TRACE_EVENT_BEGIN("ui", phaseName,
                       perfetto::Flow::ProcessScoped([self ensureFlowID]),
                       "controller", _className);
     _phaseActive = YES;

@@ -13,6 +13,7 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
+#import "base/test/tracing/test_trace_processor.h"
 #import "base/test/tracing/trace_test_utils.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -565,6 +566,49 @@ TEST_F(UIViewControllerWithDisplayTracingFeatureTest,
   NSUInteger options = [[viewController valueForKey:@"displayTracingOptions"]
       unsignedIntegerValue];
   EXPECT_EQ(options, UIViewControllerDisplayTracingOptionNone);
+}
+
+// Verifies that UI update phase slices are emitted with static names so they
+// are not scrubbed to "FILTERED" when privacy filtering is enabled.
+TEST_F(UIViewControllerWithDisplayTracingFeatureTest,
+       UpdatePhasesPreservedWithPrivacyFiltering) {
+  base::test::TaskEnvironment task_environment;
+  base::test::TracingEnvironment tracing_environment;
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kDisplayTracing);
+
+  TestUIViewControllerWithDisplayTracing* viewController =
+      [[TestUIViewControllerWithDisplayTracing alloc]
+          initWithDisplayTracingOptions:
+              UIViewControllerDisplayTracingOptionAllTraces];
+
+  base::test::TestTraceProcessor ttp;
+  ttp.StartTrace("ui", /*privacy_filtering=*/true);
+
+  // Trigger each traced UIUpdatePhase (enum indices in
+  // ui_view_controller_with_display_tracing.mm) and end the final slice.
+  [viewController handleUpdatePhase:0];  // kBeforeEventDispatch
+  [viewController handleUpdatePhase:2];  // kBeforeCADisplayLinkDispatch
+  [viewController handleUpdatePhase:4];  // kBeforeCATransactionCommit
+  [viewController handleUpdatePhase:5];  // kBeforeLowLatencyEventDispatch
+  [viewController handleUpdatePhase:7];  // kBeforeLowLatencyCATransactionCommit
+  [viewController handleUpdatePhase:1];  // kAfterEventDispatch (ends slice)
+
+  auto status = ttp.StopAndParseTrace();
+  ASSERT_TRUE(status.ok()) << status.message();
+
+  auto result = ttp.RunQuery(
+      "SELECT DISTINCT name FROM slice WHERE category = 'ui' ORDER BY name");
+  ASSERT_TRUE(result.has_value()) << result.error();
+  const base::test::TestTraceProcessor::QueryResult expected = {
+      {"name"},
+      {"CADisplayLinkDispatch"},
+      {"CATransactionCommit"},
+      {"EventDispatch"},
+      {"LowLatencyCATransactionCommit"},
+      {"LowLatencyEventDispatch"},
+  };
+  EXPECT_EQ(result.value(), expected);
 }
 
 }  // namespace
