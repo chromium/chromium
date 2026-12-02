@@ -934,7 +934,6 @@ if (_is_default_toolchain) {
       sources += [
         "java/src/org/chromium/chrome/browser/printing/PrintHelper.java",
         "java/src/org/chromium/chrome/browser/printing/PrintingDelegateImpl.java",
-        "java/src/org/chromium/chrome/browser/printing/TabPrinter.java",
       ]
       deps += [
         "//chrome/browser/printing/android:impl_java",
@@ -2978,11 +2977,6 @@ if (_is_default_toolchain) {
       "java/src/org/chromium/chrome/browser/webapps/WebappRegistry.java",
       "java/src/org/chromium/chrome/browser/xr/scenecore/XrModuleBridge.java",
     ]
-
-    if (enable_printing) {
-      sources +=
-          [ "java/src/org/chromium/chrome/browser/printing/TabPrinter.java" ]
-    }
 
     if (enable_screen_capture) {
       sources += [

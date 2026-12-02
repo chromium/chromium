@@ -4,7 +4,6 @@
 
 import("//build/config/android/config.gni")
 import("//chrome/android/feed/feed_java_sources.gni")
-import("//printing/buildflags/buildflags.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
 testonly = true
@@ -1859,12 +1858,6 @@ if (is_android) {
       "//ui/accessibility:ui_accessibility_test_support_java",
       "//ui/android:ui_android_features_java",
     ]
-
-    if (enable_printing) {
-      sources +=
-          [ "src/org/chromium/chrome/browser/printing/TabPrinterUnitTest.java" ]
-      deps += [ "//chrome/browser/printing/android:impl_java" ]
-    }
   }
 
   robolectric_library(

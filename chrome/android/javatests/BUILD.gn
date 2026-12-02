@@ -1921,12 +1921,6 @@ android_library("chrome_test_java_various") {
     "src/org/chromium/chrome/test/transit/AutoResetCtaTransitTestRuleTest.java",
   ]
 
-  if (enable_printing) {
-    sources += [
-      "src/org/chromium/chrome/browser/printing/PrintingControllerTest.java",
-    ]
-  }
-
   data = [ "//chrome/test/data/click.html" ]
 
   deps = [
@@ -1972,6 +1966,13 @@ android_library("chrome_test_java_various") {
     "//ui/android:ui_java",
     "//ui/android:ui_java_test_support",
   ]
+
+  if (enable_printing) {
+    sources += [
+      "src/org/chromium/chrome/browser/printing/PrintingControllerTest.java",
+    ]
+    deps += [ "//chrome/browser/printing/android:impl_java" ]
+  }
 }
 
 java_group("common_unit_test_deps_java") {

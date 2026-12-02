@@ -35,7 +35,7 @@
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
-#include "chrome/android/chrome_jni_headers/TabPrinter_jni.h"  // nogncheck
+#include "chrome/browser/printing/android/jni_headers/TabPrinter_jni.h"
 
 namespace {
 

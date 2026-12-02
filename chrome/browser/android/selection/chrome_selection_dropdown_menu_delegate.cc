@@ -33,9 +33,9 @@
 
 #if BUILDFLAG(ENABLE_PRINTING)
 #include "base/metrics/user_metrics.h"
-#include "chrome/android/chrome_jni_headers/TabPrinter_jni.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
+#include "chrome/browser/printing/android/jni_headers/TabPrinter_jni.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "third_party/blink/public/mojom/forms/form_control_type.mojom-shared.h"
