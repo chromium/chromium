@@ -223,7 +223,10 @@ _rebaseline_builder(
     branch_selector = branches.selector.WINDOWS_BRANCHES,
     builder_spec = _rebaseline_builder_spec(target_platform = builder_config.target_platform.WIN),
     builder_config_settings = builder_config.try_settings(
-        retry_failed_shards = True,
+        # Disabled to avoid timeouts caused by retrying pre-existing Win11 24H2
+        # test failures (crbug.com/439887316, crbug.com/508301696), matching
+        # other *-blink-rel rebaseline builders.
+        retry_failed_shards = False,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -246,6 +249,7 @@ _rebaseline_builder(
         ],
     ),
     os = os.WINDOWS_ANY,
+    siso_remote_linking = True,
 )
 
 _mac_rebaseline_builder(
