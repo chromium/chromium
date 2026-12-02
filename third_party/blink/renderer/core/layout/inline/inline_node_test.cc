@@ -762,16 +762,19 @@ TEST_F(InlineNodeTest, NeedsCollectInlinesOnSetText) {
   EXPECT_FALSE(next->GetLayoutObject()->NeedsCollectInlines());
 }
 
-// crbug.com/325306591
-// We had a crash in OffsetMapping building during SetTextWithOffset().
+// crbug.com/325306591, crbug.com/591244133
+// We had a crash in OffsetMapping building during SetTextWithOffset(), and
+// SetTextWithOffset() must not clear InlineNodeData when bailing out.
 TEST_F(InlineNodeTest, SetTextWithOffsetWithTextTransform) {
   SetBodyInnerHTML(R"HTML(
     <div id="container" style="text-transform:uppercase">&#xdf;X</div>)HTML");
 
   Element* container = GetElementById("container");
+  auto* block_flow = To<LayoutBlockFlow>(container->GetLayoutObject());
   auto* text = To<Text>(container->firstChild());
 
   text->deleteData(1, 1, ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(block_flow->GetInlineNodeData());
   UpdateAllLifecyclePhasesForTest();
   // Pass if no crash in InlineItemsBuilder.
 }
