@@ -328,7 +328,8 @@ export class SettingsContactInfoPageElement extends
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('save-address', this.saveAddress_);
   }
 

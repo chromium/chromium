@@ -172,7 +172,8 @@ export class ReadingListAppElement extends ReadingListAppElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.registerHelpBubble(
         ADD_CURRENT_TAB_ELEMENT_ID, '#currentPageActionButton');
 

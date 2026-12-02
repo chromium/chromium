@@ -74,7 +74,8 @@ export class SettingsRadioGroupElement extends SettingsRadioGroupElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.setAttribute('role', 'none');
   }
 

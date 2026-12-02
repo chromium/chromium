@@ -26,6 +26,7 @@ import type {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_
 import type {CrLazyRenderLitElement} from 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {loadTimeData} from '../../i18n_setup.js';
 import {SettingsViewMixinLit} from '../../settings_page/settings_view_mixin_lit.js';
@@ -97,7 +98,8 @@ export class SettingsPasskeysPageElement extends
   private browserProxy_: PasskeysBrowserProxy =
       PasskeysBrowserProxyImpl.getInstance();
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.browserProxy_.enumerate().then(this.onEnumerateComplete_.bind(this));
   }
 

@@ -141,7 +141,8 @@ export class SettingsUiElement extends SettingsUiElementBase {
     this.searchMetricsRecorder_.stop();
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     // Lazy-create the drawer the first time it is opened or swiped into view.
     listenOnce(this.$.drawer, 'cr-drawer-opening', () => {
       this.$.drawerMenu.get();

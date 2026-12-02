@@ -11,6 +11,7 @@ import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import './privacy_guide_page.js';
 
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './privacy_guide_dialog.css.js';
 import {getHtml} from './privacy_guide_dialog.html.js';
@@ -35,7 +36,8 @@ export class SettingsPrivacyGuideDialogElement extends CrLitElement {
     return getHtml.bind(this)();
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.$.dialog.showModal();
     this.$.backToSettingsButton.focus();
   }

@@ -248,7 +248,8 @@ export class SkillsDialogAppElement extends CrLitElement {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.attachTextareaResizeObserver_();
   }
 

@@ -160,7 +160,8 @@ export class AppRefreshElement extends AppRefreshElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     const metrics = this.getScrollMetrics_();
     const isPageScrollable = metrics.scrollHeight > metrics.clientHeight;
 

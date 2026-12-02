@@ -10,6 +10,7 @@
 import '//resources/cr_elements/cr_shared_vars.css.js';
 
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './sp_footer.css.js';
 import {getHtml} from './sp_footer.html.js';
@@ -38,7 +39,8 @@ export class SpFooterElement extends CrLitElement {
 
   accessor pinned: boolean = false;
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.setAttribute('role', 'toolbar');
   }
 }

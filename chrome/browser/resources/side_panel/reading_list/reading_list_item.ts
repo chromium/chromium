@@ -13,6 +13,7 @@ import {MouseHoverableMixinLit} from 'chrome://resources/cr_elements/mouse_hover
 import {assertNotReached} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {BrowserProxy, ReadLaterEntry} from './reading_list.mojom-webui.js';
 import {browserProxyFactory} from './reading_list.mojom-webui.js';
@@ -66,7 +67,8 @@ export class ReadingListItemElement extends ReadingListItemElementBase {
   accessor buttonRipples: boolean = false;
   private apiProxy_: BrowserProxy = browserProxyFactory.getInstance();
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('click', this.onClick_);
     this.addEventListener('auxclick', this.onAuxClick_.bind(this));
     this.addEventListener('contextmenu', this.onContextMenu_.bind(this));

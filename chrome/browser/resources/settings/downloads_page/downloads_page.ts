@@ -14,6 +14,7 @@ import '../settings_page/settings_section.js';
 
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {loadTimeData} from '../i18n_setup.js';
 import {getSearchManager} from '../search_settings.js';
@@ -100,7 +101,8 @@ export class SettingsDownloadsPageElement extends
     // </if>
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addWebUiListener(
         'auto-open-downloads-changed', (autoOpen: boolean) => {
           this.autoOpenDownloads_ = autoOpen;

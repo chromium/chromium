@@ -135,7 +135,8 @@ export class CategoriesElement extends CategoriesElementBase {
         this.selectedCategory_.type === CategoryType.WALLPAPER_SEARCH;
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.registerHelpBubble(
         CHANGE_CHROME_THEME_CLASSIC_ELEMENT_ID, '#classicChromeTile');
   }

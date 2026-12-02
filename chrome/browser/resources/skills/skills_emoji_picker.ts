@@ -8,6 +8,7 @@ import 'chrome://resources/cr_elements/cr_input/cr_input.js';
 import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
 import {debounceEnd} from 'chrome://resources/js/util.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {emojiData as rawEmojiData} from './emoji_data.js';
 import {getCss} from './skills_emoji_picker.css.js';
@@ -127,7 +128,8 @@ export class SkillsEmojiPickerElement extends CrLitElement {
     document.removeEventListener('click', this.documentClickListener_);
   }
 
-  protected override firstUpdated() {
+  protected override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.$.searchInput.focus();
   }
 

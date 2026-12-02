@@ -110,7 +110,8 @@ export class ThemesElement extends ThemesElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.registerHelpBubble(
         CHROME_THEME_BACK_ELEMENT_ID, this.$.heading.getBackButton());
   }
