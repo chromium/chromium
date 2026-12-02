@@ -48,10 +48,12 @@
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/config/gpu_info.h"
 #include "gpu/ipc/client/gpu_channel_host.h"
+#include "media/base/color_plane_layout.h"
 #include "media/base/format_utils.h"
 #include "media/base/media_switches.h"
 #include "media/base/video_frame.h"
 #include "media/base/video_frame_converter.h"
+#include "media/base/video_frame_layout.h"
 #include "media/base/video_util.h"
 #include "media/capture/content/capture_resolution_chooser.h"
 #include "media/webrtc/webrtc_features.h"
@@ -841,14 +843,11 @@ void DesktopCaptureDevice::Core::OnCaptureResultZeroCopy(
 
     const gfx::Size src_size(frame->size().width(), frame->size().height());
     // A negative stride means the frame is inverted (bottom-to-top). We handle
-    // unpacked or inverted frames by making a fallback copy. CopyPixelsFrom
-    // will properly invert the frame and remove padding.
+    // inverted frames by making a fallback copy. CopyPixelsFrom will properly
+    // invert the frame and remove padding.
     // Ideally WebRTC would return frames in a consistent pixel order.
     int32_t src_stride = frame->stride();
-    base::span<const uint8_t> src_data;
-
-    // TODO(bugs.webrtc.org/519632883): Add span accessors for
-    // webrtc::DesktopFrame and friends.
+    const uint8_t* src_pixels = frame->data();
     if (src_stride < 0) {
       if (!unpacked_frame_ || !unpacked_frame_->size().equals(frame->size())) {
         unpacked_frame_ = std::make_unique<webrtc::BasicDesktopFrame>(
@@ -858,32 +857,46 @@ void DesktopCaptureDevice::Core::OnCaptureResultZeroCopy(
           *frame, webrtc::DesktopVector(),
           webrtc::DesktopRect::MakeSize(frame->size()));
       src_stride = unpacked_frame_->stride();
-      // SAFETY: unpacked_frame_ is guaranteed to have a positive stride and
-      // hold stride * height bytes.
-      src_data = UNSAFE_BUFFERS(base::span<const uint8_t>(
-          unpacked_frame_->data(),
-          base::checked_cast<size_t>(src_stride * src_size.height())));
-    } else {
-      // SAFETY: frame has a positive stride and holds stride * height bytes.
-      src_data = UNSAFE_BUFFERS(base::span<const uint8_t>(
-          frame->data(),
-          base::checked_cast<size_t>(src_stride * src_size.height())));
+      src_pixels = unpacked_frame_->data();
     }
 
+    // Cropped frames, for example from CroppingWindowCapturer, point into a
+    // larger parent buffer and keep the parent's stride. When the crop reaches
+    // the bottom of the parent, fewer than `stride` bytes follow the start of
+    // the last row. Only claim the bytes the pixels actually use.
+    const size_t row_bytes = base::checked_cast<size_t>(src_size.width()) *
+                             webrtc::DesktopFrame::kBytesPerPixel;
+    size_t src_data_size = 0;
+    const bool src_data_size_valid =
+        (base::CheckMul(base::checked_cast<size_t>(src_stride),
+                        base::checked_cast<size_t>(src_size.height() - 1)) +
+         row_bytes)
+            .AssignIfValid(&src_data_size);
+
     scoped_refptr<media::VideoFrame> src_frame;
-    if (src_stride == src_size.width() * webrtc::DesktopFrame::kBytesPerPixel) {
-      src_frame = media::VideoFrame::WrapExternalData(
-          FourCCToVideoPixelFormat(frame->pixel_format()), src_size,
-          gfx::Rect(src_size), src_size, src_data, base::TimeDelta());
-    } else {
-      const std::optional<media::VideoFrameLayout> layout =
-          media::VideoFrameLayout::CreateWithStrides(
-              FourCCToVideoPixelFormat(frame->pixel_format()), src_size,
-              {base::checked_cast<size_t>(src_stride)});
-      if (layout) {
-        src_frame = media::VideoFrame::WrapExternalDataWithLayout(
-            *layout, gfx::Rect(src_size), src_size, src_data,
-            base::TimeDelta());
+    if (src_data_size_valid) {
+      // TODO(bugs.webrtc.org/519632883): Add span accessors for
+      // webrtc::DesktopFrame and friends.
+      // SAFETY: `src_pixels` points to `src_size.height()` rows that are
+      // `src_stride` bytes apart, and each row holds `row_bytes` bytes of
+      // pixels, so (height - 1) * stride + row_bytes bytes are readable.
+      const base::span<const uint8_t> src_data =
+          UNSAFE_BUFFERS(base::span<const uint8_t>(src_pixels, src_data_size));
+      if (base::checked_cast<size_t>(src_stride) == row_bytes) {
+        src_frame = media::VideoFrame::WrapExternalData(
+            FourCCToVideoPixelFormat(frame->pixel_format()), src_size,
+            gfx::Rect(src_size), src_size, src_data, base::TimeDelta());
+      } else {
+        const std::optional<media::VideoFrameLayout> layout =
+            media::VideoFrameLayout::CreateWithPlanes(
+                FourCCToVideoPixelFormat(frame->pixel_format()), src_size,
+                {media::ColorPlaneLayout(base::checked_cast<size_t>(src_stride),
+                                         /*offset=*/0, src_data_size)});
+        if (layout) {
+          src_frame = media::VideoFrame::WrapExternalDataWithLayout(
+              *layout, gfx::Rect(src_size), src_size, src_data,
+              base::TimeDelta());
+        }
       }
     }
 

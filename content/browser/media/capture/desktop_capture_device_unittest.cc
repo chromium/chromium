@@ -50,6 +50,7 @@
 #include "third_party/skia/include/core/SkColorSpace.h"
 #include "third_party/skia/include/core/SkData.h"
 #include "third_party/skia/include/encode/SkICC.h"
+#include "third_party/webrtc/modules/desktop_capture/cropped_desktop_frame.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capture_options.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_frame.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_geometry.h"
@@ -106,6 +107,12 @@ const uint8_t kFakePixelValue = 1;
 // Use a special value for the first pixel to verify the result in the inverted
 // frame test.
 const uint8_t kFakePixelValueFirst = 2;
+
+// Offset of a bottom-right cropped frame inside its larger parent frame.
+const int kCropOffset = 16;
+
+// Fill value for cropped frames, so a black output frame shows up as a failure.
+const uint8_t kWhitePixelValue = 0xFF;
 
 const char kFrameIsRefresh[] = "WebRTC.DesktopCapture.FrameIsRefresh.Screen";
 const char kFrameProcessingTime[] =
@@ -202,6 +209,13 @@ class FakeScreenCapturer : public webrtc::DesktopCapturer {
     generate_cropped_frames_ = generate_cropped_frames;
   }
 
+  // Crops each frame out of the bottom-right corner of a larger white frame,
+  // the way CroppingWindowCapturer does, so the frame keeps the parent's
+  // stride and the last row ends exactly at the end of the parent buffer.
+  void set_generate_bottom_cropped_frames(bool generate_bottom_cropped_frames) {
+    generate_bottom_cropped_frames_ = generate_bottom_cropped_frames;
+  }
+
   void set_run_callback_asynchronously(bool run_callback_asynchronously) {
     run_callback_asynchronously_ = run_callback_asynchronously;
   }
@@ -234,8 +248,23 @@ class FakeScreenCapturer : public webrtc::DesktopCapturer {
     }
     captured_frames_++;
 
-    std::unique_ptr<webrtc::DesktopFrame> frame =
-        CreateBasicFrame(size, pixel_format_);
+    std::unique_ptr<webrtc::DesktopFrame> frame;
+    if (generate_bottom_cropped_frames_) {
+      auto parent = std::make_unique<webrtc::BasicDesktopFrame>(
+          webrtc::DesktopSize(size.width() + kCropOffset,
+                              size.height() + kCropOffset),
+          pixel_format_);
+      UNSAFE_TODO(memset(parent->data(), kWhitePixelValue,
+                         parent->stride() * parent->size().height()));
+      frame = webrtc::CreateCroppedDesktopFrame(
+          std::move(parent),
+          webrtc::DesktopRect::MakeXYWH(kCropOffset, kCropOffset, size.width(),
+                                        size.height()));
+      frame->mutable_updated_region()->SetRect(
+          webrtc::DesktopRect::MakeSize(size));
+    } else {
+      frame = CreateBasicFrame(size, pixel_format_);
+    }
     frame->set_device_scale_factor(2.0f);
     if (!icc_profile_.empty()) {
       frame->set_icc_profile(icc_profile_);
@@ -281,6 +310,7 @@ class FakeScreenCapturer : public webrtc::DesktopCapturer {
   int captured_frames_ = 0;
   bool generate_inverted_frames_ = false;
   bool generate_cropped_frames_ = false;
+  bool generate_bottom_cropped_frames_ = false;
   bool run_callback_asynchronously_ = false;
   // Every |no_update_period_| frame will have an empty updated region if
   // this member is true.
@@ -754,6 +784,44 @@ TEST_P(DesktopCaptureDeviceTest, UnpackedFrame) {
   EXPECT_TRUE(done_event.TimedWait(TestTimeouts::action_max_timeout()));
   done_event.Reset();
   capture_device_->StopAndDeAllocate();
+}
+
+// The test verifies that a frame cropped from the bottom-right corner of a
+// larger buffer is captured without reading past the end of that buffer. The
+// last row of such a frame is followed by fewer than `stride` bytes.
+TEST_P(DesktopCaptureDeviceTest, BottomCroppedFrame) {
+  auto mock_capturer = std::make_unique<FakeScreenCapturer>();
+  mock_capturer->set_generate_bottom_cropped_frames(true);
+  CreateScreenCaptureDevice(std::move(mock_capturer));
+
+  base::WaitableEvent done_event(
+      base::WaitableEvent::ResetPolicy::AUTOMATIC,
+      base::WaitableEvent::InitialState::NOT_SIGNALED);
+
+  output_frame_ = std::make_unique<webrtc::BasicDesktopFrame>(
+      webrtc::DesktopSize(kTestFrameWidth1, kTestFrameHeight1),
+      GetParam() ? webrtc::FOURCC_I420 : webrtc::FOURCC_ARGB);
+
+  std::unique_ptr<media::MockVideoCaptureDeviceClient> client(
+      CreateMockVideoCaptureDeviceClient());
+  EXPECT_CALL(*client, OnError).Times(0);
+  EXPECT_CALL(*client, OnStarted);
+  ExpectCaptureCopyFrame(client.get(), &done_event);
+
+  media::VideoCaptureParams capture_params;
+  capture_params.requested_format.frame_size.SetSize(kTestFrameWidth1,
+                                                     kTestFrameHeight1);
+  capture_params.requested_format.frame_rate = kFrameRate;
+  capture_params.requested_format.pixel_format = media::PIXEL_FORMAT_I420;
+
+  capture_device_->AllocateAndStart(capture_params, std::move(client));
+
+  EXPECT_TRUE(done_event.TimedWait(TestTimeouts::action_max_timeout()));
+  capture_device_->StopAndDeAllocate();
+
+  // The white source must reach the output instead of a black frame. The first
+  // byte is the first luma sample for I420 and the first channel for ARGB.
+  EXPECT_GE(*output_frame_->data(), 200);
 }
 
 // The test verifies that a bottom-to-top frame is converted to top-to-bottom.
