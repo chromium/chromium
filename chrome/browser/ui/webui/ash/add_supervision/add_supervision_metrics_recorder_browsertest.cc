@@ -64,11 +64,10 @@ class AddSupervisionMetricsRecorderTest : public InProcessBrowserTest {
   void NotifySupervisionEnabled() {
     mojo::PendingReceiver<add_supervision::mojom::AddSupervisionHandler>
         receiver;
-    AddSupervisionUI add_supervision_ui(
-        &test_web_ui_, std::string(g_browser_process->GetFeatures()
-                                       ->application_locale_storage()
-                                       ->GetTag()
-                                       .tag_string()));
+    AddSupervisionUI add_supervision_ui(&test_web_ui_,
+                                        g_browser_process->GetFeatures()
+                                            ->application_locale_storage()
+                                            ->GetTag());
     const AccountId& account_id = session_manager::SessionManager::Get()
                                       ->GetPrimarySession()
                                       ->account_id();

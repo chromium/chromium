@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_UI_WEBUI_ASH_ADD_SUPERVISION_ADD_SUPERVISION_UI_H_
 
 #include <memory>
-#include <string>
 
 #include "ash/constants/webui_url_constants.h"
 #include "base/memory/raw_ref.h"
@@ -24,6 +23,10 @@
 #include "url/gurl.h"
 
 class ApplicationLocaleStorage;
+
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
 
 namespace ash {
 
@@ -98,7 +101,8 @@ class AddSupervisionUIConfig : public content::WebUIConfig {
 class AddSupervisionUI : public ui::MojoWebUIController,
                          public AddSupervisionHandler::Delegate {
  public:
-  AddSupervisionUI(content::WebUI* web_ui, const std::string& app_locale);
+  AddSupervisionUI(content::WebUI* web_ui,
+                   const base::i18n::LanguageTag& app_locale);
 
   AddSupervisionUI(const AddSupervisionUI&) = delete;
   AddSupervisionUI& operator=(const AddSupervisionUI&) = delete;
@@ -116,7 +120,7 @@ class AddSupervisionUI : public ui::MojoWebUIController,
           receiver);
 
  private:
-  void SetUpResources(const std::string& app_locale);
+  void SetUpResources(const base::i18n::LanguageTag& app_locale);
   GURL GetAddSupervisionURL();
 
   std::unique_ptr<add_supervision::mojom::AddSupervisionHandler>

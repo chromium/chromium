@@ -13,6 +13,7 @@
 #include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/system/sys_info.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/ash/add_supervision/add_supervision.mojom.h"
@@ -177,13 +178,13 @@ std::unique_ptr<content::WebUIController>
 AddSupervisionUIConfig::CreateWebUIController(content::WebUI* web_ui,
                                               const GURL& url) {
   return std::make_unique<AddSupervisionUI>(
-      web_ui, std::string(application_locale_storage_->GetTag().tag_string()));
+      web_ui, application_locale_storage_->GetTag());
 }
 
 // AddSupervisionUI implementations.
 
 AddSupervisionUI::AddSupervisionUI(content::WebUI* web_ui,
-                                   const std::string& app_locale)
+                                   const base::i18n::LanguageTag& app_locale)
     : ui::MojoWebUIController(web_ui) {
   // Set up the basic page framework.
   SetUpResources(app_locale);
@@ -225,7 +226,8 @@ void AddSupervisionUI::BindInterface(
       app_service, this);
 }
 
-void AddSupervisionUI::SetUpResources(const std::string& app_locale) {
+void AddSupervisionUI::SetUpResources(
+    const base::i18n::LanguageTag& app_locale) {
   Profile* profile = Profile::FromWebUI(web_ui());
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
       profile, ash::kChromeUIAddSupervisionHost);
@@ -264,7 +266,8 @@ void AddSupervisionUI::SetUpResources(const std::string& app_locale) {
   source->AddString("flowType", kAddSupervisionFlowType);
 
   // Forward the browser language code.
-  source->AddString("languageCode", google_util::GetGoogleLocale(app_locale));
+  source->AddString("languageCode",
+                    google_util::GetGoogleLocale(app_locale).tag_string());
 }
 
 // Returns the URL of the Add Supervision flow from the command-line switch,

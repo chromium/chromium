@@ -43,6 +43,7 @@ static_library("add_supervision") {
   ]
   deps = [
     "//ash/strings",
+    "//base/i18n:language_tag",
     "//chrome/browser:resources",
     "//chrome/browser:resources_grit",
     "//chrome/browser/ash/app_list/arc",
