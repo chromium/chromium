@@ -9,10 +9,10 @@ ______________________________________________________________________
 
 The **Switch** (toggle button) component is a binary on/off control on Chrome
 Desktop used to immediately activate or deactivate a setting or feature state.
-It consists of a pill-shaped `26px × 16px` track and a sliding circular handle
-(thumb) that expands from `8px` when unselected (`Off`) to `12px` when selected
-(`On`), supporting `Default`, `Disabled`, `Hovered`, `Pressed`, and keyboard
-focus states across C++ Views (`views::ToggleButton`) and WebUI (`<cr-toggle>`).
+It consists of a pill-shaped track and a sliding circular handle (thumb) that
+grows when selected (`On`), supporting `Default`, `Disabled`, `Hovered`,
+`Pressed`, and keyboard focus states across C++ Views (`views::ToggleButton`)
+and WebUI (`<cr-toggle>`).
 
 ______________________________________________________________________
 

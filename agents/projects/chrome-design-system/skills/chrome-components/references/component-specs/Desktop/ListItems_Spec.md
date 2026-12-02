@@ -34,8 +34,10 @@ ______________________________________________________________________
 Figma variant axes:
 
 - `List Items`: `Size` (Large | Medium | Compact) × `Type` (Website | Folder) ×
-  `Has Image?` (Yes | No) × `Has Chips?` (Yes | No) × `Theme` (Light) × `State`
-  (Default | Hovered). The set is sparse and contains 11 Default/Hovered pairs:
+  `Has Image?` (Yes | No) × `Has Chips?` (Yes | No) × `State` (Default |
+  Hovered). The component set also has a `Theme` (Light) axis. It is redundant,
+  because Figma handles theming through variable modes, and should be removed.
+  The set is sparse and contains 11 Default/Hovered pairs:
   - Large: Website (Image No/Yes × Chips No/Yes), Folder (Image No/Yes, Chips
     No)
   - Medium: Website (Image No/Yes, Chips No)
@@ -64,7 +66,6 @@ Figma variant axes:
 | **Hovered state**                      | `State=Hovered`                                  | `:host(.hovered)` (`MouseHoverableMixinLit`) or `force-hover` attribute                                                                    |
 | **Pressed / Active**                   | *(Not modeled in Figma)*                         | `:host(.active)` (toggled on `pointerdown`/`pointerup`)                                                                                    |
 | **Keyboard focus**                     | *(Not modeled in Figma)*                         | `:host-context(.focus-outline-visible):host(:focus-within)` (background fill. There is no outline ring except in forced-colors mode.)      |
-| **Dark theme**                         | *(Only `Theme=Light` modeled)*                   | Resolved via `--color-*` variables. `@media (prefers-color-scheme: dark)` swaps hardcoded image borders.                                   |
 | **Leading prefix (e.g. checkbox)**     | *(Not modeled in Figma)*                         | `slot="prefix"` (used by Power Bookmarks edit mode)                                                                                        |
 | **Custom content (e.g. rename input)** | *(Not modeled in Figma)*                         | `slot="content"` (hides `.metadata`)                                                                                                       |
 | **Link vs. button semantics**          | *(Not modeled in Figma)*                         | `asAnchor` / `asAnchorTarget` (native `<a>`), otherwise `<button>`                                                                         |
@@ -85,7 +86,7 @@ Color-ID mappings come from
 
 | Design Attribute                   | Figma Design Token                                                    | WebUI (Desktop)                                                                                                                                                                | Status                     |
 | :--------------------------------- | :-------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------- |
-| **Row background (Default)**       | `--desktop/sys/base-colors/base-container-elevated` (`#ffffff`)       | None. Host is transparent and inherits from the container. The side panel uses `kColorSidePanelContentBackground` → `kColorSysBaseContainer`, **not** `BaseContainerElevated`. | ❌ Mismatch (implicit)     |
+| **Row background (Default)**       | `--desktop/sys/base-colors/base-container-elevated` (`#ffffff`)       | None. Host is transparent and inherits from the container. Side panels place rows inside `.sp-card` (`--color-side-panel-card-background` → `kColorSysBaseContainerElevated`). | ✅ Via container           |
 | **Row background (Hovered)**       | Unchanged `base-container-elevated`. No hover overlay token exported. | `--cr-hover-background-color` → `--color-sys-state-hover` (fallback on-surface @ 8%)                                                                                           | ❌ Mismatch                |
 | **Row background (Pressed/Focus)** | *(Not modeled)*                                                       | `--cr-active-background-color` → `--color-sys-state-pressed` (fallback on-surface @ 12%)                                                                                       | ⚠️ Not in Figma            |
 | **Title text**                     | `--desktop/sys/surface-colors/on-surface` (`#1f1f1f`)                 | `--cr-primary-text-color` → `--color-primary-foreground` (`kColorPrimaryForeground` → `kColorSysOnSurface`)                                                                    | ✅                         |
@@ -95,7 +96,7 @@ Color-ID mappings come from
 | **Folder icon / count foreground** | `--desktop/sys/container-colors/on-tonal-container` (`#041e49`)       | `--color-list-item-folder-icon-foreground` (`kColorListItemFolderIconForeground` → `kColorSysOnTonalContainer`)                                                                | ✅                         |
 | **Folder mosaic separators**       | `base-container-elevated` behind images (gaps)                        | Hardcoded `2px solid white` (`black` in dark mode)                                                                                                                             | ❌ Hardcoded               |
 | **Image overlay**                  | *(None)*                                                              | `.image-container { background: black }` + `img { opacity: 95% }` (light mode only)                                                                                            | ⚠️ Code-only               |
-| **Trailing icon (more_vert)**      | `--desktop/sys/surface-colors/on-surface-subtle`                      | `<cr-icon-button>` default icon color (`--cr-icon-button-fill-color`). Not set by the list item.                                                                               | ⚠️ Not verified            |
+| **Trailing icon (more_vert)**      | `--desktop/sys/surface-colors/on-surface-subtle`                      | `.suffix { color: var(--cr-secondary-text-color) }` → `--color-secondary-foreground` (`→ kColorSysOnSurfaceSubtle`); `<cr-icon-button>` fill is `currentColor`.                | ✅                         |
 | **Badge background (neutral)**     | `--desktop/sys/container-colors/neutral-container`                    | `--color-side-panel-badge-background` (`kColorSidePanelBadgeBackground` → `kColorSysNeutralContainer`)                                                                         | ✅                         |
 | **Badge foreground (neutral)**     | `--desktop/sys/surface-colors/on-surface-subtle`                      | `--color-side-panel-badge-foreground` (`kColorSidePanelBadgeForeground` → `kColorSysOnSurfaceVariant`)                                                                         | ❌ Token differs           |
 | **Badge background (updated)**     | `--desktop/sys/tertiary-colors/tertiary-container` (`#c4eed0`)        | `--color-side-panel-badge-background-updated` (`→ kColorSysTertiaryContainer`)                                                                                                 | ✅                         |
@@ -148,9 +149,10 @@ ______________________________________________________________________
   their own badge.
 - **Row background is implicit.** Figma paints `base-container-elevated` on each
   row. Code leaves the host transparent, so the row takes whatever surface it is
-  placed on. In the side panel that is `kColorSysBaseContainer`
-  (`kColorSidePanelContentBackground`), which differs from Figma's elevated
-  token.
+  placed on. Side panels put rows in `.sp-card` containers
+  (`kColorSidePanelCardBackground` → `kColorSysBaseContainerElevated`), which
+  matches Figma. Outside a card (e.g. directly on
+  `kColorSidePanelContentBackground` → `kColorSysBaseContainer`) it won't.
 - **Hardcoded values.** The mosaic separators use `2px solid white/black`.
   Corner radii (4/8px), sizes and font sizes are literal values in CSS instead
   of `--cr-*` tokens. The image container also has an intentional 1px
@@ -175,7 +177,10 @@ ______________________________________________________________________
 - **Pressed / focus states are missing in Figma.** Code applies the
   `sys-state-pressed` fill for `.active` and for keyboard `:focus-within`. It
   draws no outline ring (`outline: 0`) except in forced-colors mode.
-- **Dark theme:** Only `Theme=Light` is modeled.
+- **Redundant `Theme` variant:** The `Theme` axis (only `Light`) is redundant.
+  Figma handles light and dark theming through variable modes, matching how the
+  code resolves colors through `--color-*` variables, so the `Theme` variant
+  should be removed.
 - **Sparse variant matrix:** Figma has no Medium folder, Medium with chips, or
   Compact with image. In code:
   - Compact ignores `imageUrls`, which matches Figma.
@@ -205,7 +210,10 @@ ______________________________________________________________________
   - `Large` for image-rich lists that show price chips (shopping/bookmarks).
   - `Medium` for standard URL lists with a secondary URL line.
   - `Compact` for dense, single-line lists (e.g. folder trees).
-- Use the same size within a list. Mixing sizes breaks vertical rhythm.
+- Use the same size within a list. Mixing sizes breaks vertical rhythm. URL list
+  items are often children of `<cr-lazy-list>` or `<cr-infinite-list>`, which
+  assume every item has the same height; mixed heights may break lazy rendering
+  or infinite-loading calculations.
 - Keep the title short and meaningful (page title or folder name). Put the
   URL/domain or the item count (e.g. "23 bookmarks") in the description.
 - Limit chips to short status or price information. Use the updated/discounted
@@ -258,7 +266,6 @@ ______________________________________________________________________
   variants were inferred from the frame screenshot.
 - Not checked:
   - Views analogues (`HoverButton`, `RichHoverButton`)
-  - `cr-icon-button` icon color resolution
   - Actual rendered line-heights in side-panel hosts
   - Folder SVG glyph shapes
   - Dark-mode token values

@@ -18,10 +18,10 @@ ______________________________________________________________________
 
 ## 1. Component Metadata & Source Files
 
-| Feature            | Figma Component                                                                                                                                                       | C++ Views (Desktop)                                                                                                                                                                                                          | WebUI (Desktop)                                                                                                      |
-| :----------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
-| **Component Name** | `Buttons` (component set, 64 variants)                                                                                                                                | `views::MdTextButton`<br>`views::MdTextButtonWithDownArrow`                                                                                                                                                                  | `<cr-button>`                                                                                                        |
-| **Source Files**   | [Figma Link: `Buttons` (`20268:1070`)](https://www.figma.com/design/qj3RvxSvSMVdw4tcH8GVMX/Chrome-Desktop--Core--Design-Kit?node-id=20268-1070&t=qMCYxiacE3YGFLSY-11) | [ui/views/controls/button/md_text_button.h](//src/ui/views/controls/button/md_text_button.h)<br>[ui/views/controls/button/md_text_button_with_down_arrow.h](//src/ui/views/controls/button/md_text_button_with_down_arrow.h) | [ui/webui/resources/cr_elements/cr_button/cr_button.ts](//src/ui/webui/resources/cr_elements/cr_button/cr_button.ts) |
+| Feature            | Figma Component                                                                                                                                                       | C++ Views (Desktop)                                                                          | WebUI (Desktop)                                                                                                      |
+| :----------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
+| **Component Name** | `Buttons` (component set, 64 variants)                                                                                                                                | `views::MdTextButton`                                                                        | `<cr-button>`                                                                                                        |
+| **Source Files**   | [Figma Link: `Buttons` (`20268:1070`)](https://www.figma.com/design/qj3RvxSvSMVdw4tcH8GVMX/Chrome-Desktop--Core--Design-Kit?node-id=20268-1070&t=qMCYxiacE3YGFLSY-11) | [ui/views/controls/button/md_text_button.h](//src/ui/views/controls/button/md_text_button.h) | [ui/webui/resources/cr_elements/cr_button/cr_button.ts](//src/ui/webui/resources/cr_elements/cr_button/cr_button.ts) |
 
 ______________________________________________________________________
 
@@ -31,21 +31,21 @@ Figma variant axes: `Variant` (Primary | Tonal | Outlined | Text) × `Icons`
 (None | Leading | Trailing | Leading and Trailing) × `State` (Default | Hovered
 | Pressed | Disabled).
 
-| Feature / Variant              | Figma Component              | C++ Views (Desktop)                                                                                        | WebUI (Desktop)                                                                             |
-| :----------------------------- | :--------------------------- | :--------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------ |
-| **Primary Style**              | `Variant=Primary`            | `MdTextButton::SetStyle(ui::ButtonStyle::kProminent)`                                                      | `<cr-button class="action-button">`                                                         |
-| **Tonal Style**                | `Variant=Tonal`              | `MdTextButton::SetStyle(ui::ButtonStyle::kTonal)`                                                          | `<cr-button class="tonal-button">`                                                          |
-| **Outlined Style**             | `Variant=Outlined`           | `MdTextButton::SetStyle(ui::ButtonStyle::kDefault)` *(default)*                                            | `<cr-button>` *(default)*                                                                   |
-| **Text Style**                 | `Variant=Text`               | `MdTextButton::SetStyle(ui::ButtonStyle::kText)`                                                           | No built-in class; consumer must set `--cr-button-border: none`                             |
-| **No Icons**                   | `Icons=None`                 | Text-only `MdTextButton`                                                                                   | `<cr-button>` with no slotted icons                                                         |
-| **Leading Icon**               | `Icons=Leading`              | `MdTextButton::SetImageModel()` (image laid out before label by default)                                   | `<slot name="prefix-icon">` (sets `[has-prefix-icon_]`)                                     |
-| **Trailing Icon**              | `Icons=Trailing`             | `views::MdTextButtonWithDownArrow` (drop-down arrow), or `SetHorizontalAlignment(gfx::ALIGN_RIGHT)`        | `<slot name="suffix-icon">` (sets `[has-suffix-icon_]`)                                     |
-| **Leading and Trailing Icons** | `Icons=Leading and Trailing` | No built-in support; requires custom `LabelButtonImageContainer` passed to the `MdTextButton` constructor  | `prefix-icon` + `suffix-icon` slots together                                                |
-| **Default State**              | `State=Default`              | `Button::STATE_NORMAL`                                                                                     | No state attribute / pseudo-class                                                           |
-| **Hovered State**              | `State=Hovered`              | `Button::STATE_HOVERED` (ink drop highlight via `MdTextButton::GetHoverColor()`)                           | `:host(:hover) #hoverBackground`                                                            |
-| **Pressed State**              | `State=Pressed`              | `Button::STATE_PRESSED` (`FloodFillInkDropRipple` + `NativeTheme::GetSystemButtonPressedColor()` on bg)    | `<cr-ripple id="ink">` (`--cr-button-ripple-color`)                                         |
-| **Disabled State**             | `State=Disabled`             | `Button::STATE_DISABLED` (`View::SetEnabled(false)`)                                                       | `<cr-button disabled>` (`aria-disabled="true"`, `tabindex="-1"`)                            |
-| **Focused State**              | *(Not modeled in Figma)*     | `views::FocusRing` (`SetInstallFocusRingOnFocus(true)`) + `kColorButtonBackground{Prominent,Tonal}Focused` | `:host-context(.focus-outline-visible):host(:focus)` → `2px solid --cr-focus-outline-color` |
+| Feature / Variant              | Figma Component              | C++ Views (Desktop)                                                                                        | WebUI (Desktop)                                                                                                                                                        |
+| :----------------------------- | :--------------------------- | :--------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Primary Style**              | `Variant=Primary`            | `MdTextButton::SetStyle(ui::ButtonStyle::kProminent)`                                                      | `<cr-button class="action-button">`                                                                                                                                    |
+| **Tonal Style**                | `Variant=Tonal`              | `MdTextButton::SetStyle(ui::ButtonStyle::kTonal)`                                                          | `<cr-button class="tonal-button">`                                                                                                                                     |
+| **Outlined Style**             | `Variant=Outlined`           | `MdTextButton::SetStyle(ui::ButtonStyle::kDefault)` *(default)*                                            | `<cr-button>` *(default)*                                                                                                                                              |
+| **Text Style**                 | `Variant=Text`               | `MdTextButton::SetStyle(ui::ButtonStyle::kText)`                                                           | No built-in class; consumer must set `--cr-button-border: none` and `--cr-button-disabled-border: none`                                                                |
+| **No Icons**                   | `Icons=None`                 | Text-only `MdTextButton`                                                                                   | `<cr-button>` with no slotted icons                                                                                                                                    |
+| **Leading Icon**               | `Icons=Leading`              | `MdTextButton::SetImageModel()` (image laid out before label by default)                                   | `<slot name="prefix-icon">` (sets `[has-prefix-icon_]`)                                                                                                                |
+| **Trailing Icon**              | `Icons=Trailing`             | `views::MdTextButtonWithDownArrow` (drop-down arrow), or `SetHorizontalAlignment(gfx::ALIGN_RIGHT)`        | `<slot name="suffix-icon">` (sets `[has-suffix-icon_]`)                                                                                                                |
+| **Leading and Trailing Icons** | `Icons=Leading and Trailing` | No built-in support; requires custom `LabelButtonImageContainer` passed to the `MdTextButton` constructor  | `prefix-icon` + `suffix-icon` slots together                                                                                                                           |
+| **Default State**              | `State=Default`              | `Button::STATE_NORMAL`                                                                                     | No state attribute / pseudo-class                                                                                                                                      |
+| **Hovered State**              | `State=Hovered`              | `Button::STATE_HOVERED` (ink drop highlight via `MdTextButton::GetHoverColor()`)                           | `:host(:hover) #hoverBackground`                                                                                                                                       |
+| **Pressed State**              | `State=Pressed`              | `Button::STATE_PRESSED` (`FloodFillInkDropRipple` + `NativeTheme::GetSystemButtonPressedColor()` on bg)    | `<cr-ripple id="ink">` (`--cr-button-ripple-color`)                                                                                                                    |
+| **Disabled State**             | `State=Disabled`             | `Button::STATE_DISABLED` (`View::SetEnabled(false)`)                                                       | `<cr-button disabled>` (`aria-disabled="true"`, `tabindex="-1"`)                                                                                                       |
+| **Focused State**              | *(Not modeled in Figma)*     | `views::FocusRing` (`SetInstallFocusRingOnFocus(true)`) + `kColorButtonBackground{Prominent,Tonal}Focused` | `:host-context(.focus-outline-visible):host(:focus)` → `2px solid --cr-focus-outline-color` (→ `--color-sys-state-focus-ring`, fallback `--cr-fallback-color-primary`) |
 
 ______________________________________________________________________
 
@@ -55,14 +55,14 @@ ______________________________________________________________________
 | :-------------------------------------- | :---------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Primary Container Background**        | `--desktop/sys/primary-colors/primary` (`#0b57d0`)                            | `ui::kColorButtonBackgroundProminent`                                                     | `--color-button-background-prominent` (fallback `--cr-fallback-color-primary`)                                                                                    |
 | **On-Primary Foreground**               | `--desktop/sys/primary-colors/on-primary` (`#ffffff`)                         | `ui::kColorButtonForegroundProminent` (`style::STYLE_DIALOG_BUTTON_DEFAULT`)              | `--color-button-foreground-prominent` (fallback `--cr-fallback-color-on-primary`)                                                                                 |
-| **Tonal Container Background**          | `--desktop/sys/container-colors/tonal-container` (`#d3e3fd`)                  | `ui::kColorButtonBackgroundTonal`                                                         | `--color-button-background-tonal` (fallback `--cr-fallback-color-secondary-container`)                                                                            |
+| **Tonal Container Background**          | `--desktop/sys/container-colors/tonal-container` (`#d3e3fd`)                  | `ui::kColorButtonBackgroundTonal`                                                         | `--color-button-background-tonal` (fallback `--cr-fallback-color-secondary-container`) ⚠️                                                                         |
 | **On-Tonal Foreground**                 | `--desktop/sys/container-colors/on-tonal-container` (`#041e49`)               | `ui::kColorButtonForegroundTonal` (`style::STYLE_DIALOG_BUTTON_TONAL`)                    | `--color-button-foreground-tonal` (fallback `--cr-fallback-color-on-tonal-container`)                                                                             |
 | **Outlined / Text Foreground**          | `--desktop/sys/primary-colors/primary` (`#0b57d0`)                            | `ui::kColorButtonForeground` (`style::STYLE_PRIMARY`)                                     | `--color-button-foreground` (fallback `--cr-fallback-color-primary`)                                                                                              |
 | **Outlined Border**                     | `--desktop/sys/outline-colors/tonal-outline` (`#a8c7fa`, `1px` solid)         | `ui::kColorButtonBorder` (`Painter::CreateRoundRectWith1PxBorderPainter`)                 | `--color-button-border` (fallback `--cr-fallback-color-tonal-outline`), `1px solid`                                                                               |
-| **Disabled Container Background**       | `--desktop/sys/state-colors/state-disabled-container` (`rgba(31,31,31,0.12)`) | `ui::kColorButtonBackgroundProminentDisabled` / `ui::kColorButtonBackgroundTonalDisabled` | `--color-button-background-prominent-disabled` / `--color-button-background-tonal-disabled`                                                                       |
+| **Disabled Container Background**       | `--desktop/sys/state-colors/state-disabled-container` (`rgba(31,31,31,0.12)`) | `ui::kColorButtonBackgroundProminentDisabled` / `ui::kColorButtonBackgroundTonalDisabled` | `--color-button-background-prominent-disabled` / `--color-button-background-tonal-disabled` (both fallback `--cr-fallback-color-disabled-background`)             |
 | **Disabled Outlined Border**            | `--desktop/sys/state-colors/state-disabled-container` (`rgba(31,31,31,0.12)`) | `ui::kColorButtonBorderDisabled`                                                          | `--color-button-border-disabled` (fallback `--cr-fallback-color-disabled-background`)                                                                             |
 | **Disabled Foreground**                 | `--desktop/sys/state-colors/state-disabled` (`rgba(31,31,31,0.38)`)           | `ui::kColorButtonForegroundDisabled` (`style::STYLE_DISABLED`)                            | `--color-button-foreground-disabled` (fallback `--cr-fallback-color-disabled-foreground`)                                                                         |
-| **Hover Overlay (Primary)**             | `--desktop/sys/state-colors/state-hover-on-prominent` (`#fdfcfb1a`)           | `ui::kColorSysStateHoverOnProminent` (`GetHoverColor`)                                    | `--cr-hover-on-prominent-background-color` → `--color-sys-state-hover-on-prominent`                                                                               |
+| **Hover Overlay (Primary)**             | `--desktop/sys/state-colors/state-hover-on-prominent` (`#fdfcfb1a`)           | `ui::kColorSysStateHoverOnProminent` (`GetHoverColor`)                                    | `--cr-hover-on-prominent-background-color` → `--color-sys-state-hover-on-prominent` (fallback `--cr-fallback-color-state-hover-on-prominent_`)                    |
 | **Hover Overlay (Tonal/Outlined/Text)** | `--desktop/sys/state-colors/state-hover-on-subtle` (`#1f1f1f0f`, 6%)          | `ui::kColorSysStateHoverOnSubtle` (`GetHoverColor`)                                       | `--cr-hover-background-color` → `--color-sys-state-hover` (fallback on-surface 8%) ⚠️                                                                             |
 | **Pressed Ripple (Primary & Tonal)**    | `--desktop/sys/state-colors/state-ripple-primary` (`#7cacf852`)               | Ink drop base color = `GetHoverColor()`; bg darkened via `GetSystemButtonPressedColor()`  | Primary: `--cr-active-on-primary-background-color` → `--color-sys-state-ripple-primary`<br>Tonal: `--cr-active-background-color` → `--color-sys-state-pressed` ⚠️ |
 | **Pressed Ripple (Outlined & Text)**    | `--desktop/sys/state-colors/state-ripple-neutral-on-subtle` (`#1f1f1f14`)     | Ink drop base color = `ui::kColorSysStateHoverOnSubtle`                                   | `--cr-active-background-color` → `--color-sys-state-pressed` (fallback on-surface 12%)                                                                            |
@@ -78,6 +78,16 @@ ______________________________________________________________________
 | **Icon Size**                           | `20px` × `20px` (Google Symbols)                                              | Size passed to `ui::ImageModel::FromVectorIcon()`                                         | `--iron-icon-height/width: 20px`                                                                                                                                  |
 | **Icon-to-Label Gap**                   | `--desktop/spacing/8` (`8px`)                                                 | `kImageSpacing = 8` (`SetImageLabelSpacing`)                                              | `gap: 8px` (only when an icon is slotted)                                                                                                                         |
 | **Corner Radius**                       | `--desktop/corner-radius/fully-rounded` (`999px`)                             | `ShapeContextTokens::kButtonRadius` (resolved from bounds)                                | `border-radius: 100px` (hardcoded)                                                                                                                                |
+
+> [!NOTE] The WebUI column lists the default `--color-*` tokens. `<cr-button>`
+> reads them through its own `--cr-button-*` variables
+> (`--cr-button-background-color`, `--cr-button-text-color`,
+> `--cr-button-border-color`, `--cr-button-border`, `--cr-button-ripple-color`,
+> `--cr-button-ripple-opacity`, `--cr-button-height` and the
+> `--cr-button-disabled-*` variants). A consumer that sets a `--cr-button-*`
+> variable overrides the token for that button. For example,
+> `--cr-button-background-color` replaces `--color-button-background-prominent`
+> on an `.action-button`.
 
 ______________________________________________________________________
 
@@ -100,6 +110,13 @@ Figma encodes light-mode baseline values. Both Views (`ui::ColorProvider`,
 resolve colors dynamically, supporting dark mode, custom themes and forced
 colors.
 
+The WebUI `--cr-fallback-color-*` values are only used by WebUIs that don't get
+theming from the color pipeline. One of them doesn't match the token it stands
+in for: the tonal background falls back to
+`--cr-fallback-color-secondary-container` (`rgb(194, 231, 255)`), not
+`--cr-fallback-color-tonal-container` (`rgb(211, 227, 253)`, which matches
+Figma's `tonal-container`).
+
 ### 3. Hover / Pressed Token Drift in WebUI
 
 - Subtle hover in WebUI uses `--color-sys-state-hover` (fallback on-surface 8%),
@@ -115,6 +132,9 @@ colors.
 `:host(.action-button)` and `:host(.cancel-button)` override `line-height` to
 `154%` (≈`20px` only at `13px`), whereas Figma uses a fixed `20px` everywhere.
 WebUI also doesn't set `font-size`, so the `13px` size depends on the host page.
+In practice the line-height difference isn't visible: `<cr-button>` has a fixed
+height (`--cr-button-height`) and vertically centers its label
+(`display: inline-flex; align-items: center`).
 
 ### 5. Asymmetric Icon Padding
 
@@ -135,7 +155,8 @@ ______________________________________________________________________
 
 Views supports `ui::ButtonStyle::kText` (transparent stroke). `<cr-button>` has
 `.action-button` and `.tonal-button` but no `.text-button`; consumers must set
-`--cr-button-border: none`.
+`--cr-button-border: none` and, because disabled borders use a separate
+variable, `--cr-button-disabled-border: none`.
 
 ### 2. `Icons=Leading and Trailing`
 
@@ -158,6 +179,15 @@ Figma shows `Pressed` as a hover overlay plus a ripple circle anchored near the
 trailing edge. Code draws a ripple from the pointer location (Views
 `FloodFillInkDropRipple`, WebUI `<cr-ripple>`), so the static Figma frame is
 only an approximation.
+
+### 5. `floating-button` Variant Missing in Figma
+
+WebUI has a `<cr-button class="floating-button">` variant, used mostly in side
+panels (e.g. Bookmarks, Reading List, Customize Chrome). It uses the tonal
+colors with an `8px` corner radius, `40px` height and a `--cr-elevation-3`
+shadow on hover. The Figma `Buttons` component set has no matching variant: its
+`Variant` axis only has `Primary`, `Tonal`, `Outlined` and `Text`. There is no
+Views equivalent either.
 
 ______________________________________________________________________
 

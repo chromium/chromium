@@ -8,13 +8,13 @@ ______________________________________________________________________
 ## Overview
 
 The **Dialog Bubble** ("Bubble Template" in Figma) is the anchored, non-modal
-dialog surface on Chrome Desktop: a `12px`-radius elevated `surface` card with a
+dialog surface on Chrome Desktop: a rounded, elevated `surface` card with a
 header (title, optional subtitle, optional back arrow, close button), a
 free-form content area and a trailing button bar. Figma models three widths
-(Small `320` / Medium `448` / Large `512`) × three layouts (Basic, Subhead +
-Divider, Illustration header); it is implemented by
-`views::BubbleDialogDelegate(View)` rendered inside `views::BubbleFrameView`
-(C++ Views only — the Figma doc marks **WebUI as not supported**).
+(Small, Medium, Large) × three layouts (Basic, Subhead + Divider, Illustration
+header); it is implemented by `views::BubbleDialogDelegate(View)` rendered
+inside `views::BubbleFrameView` (C++ Views only — the Figma doc marks **WebUI as
+not supported**).
 
 ______________________________________________________________________
 
@@ -43,7 +43,7 @@ properties. The documentation frame lays out two implicit axes:
 - `Bubble Header` (instance, sub-component): Title only | Back arrow + Title +
   Subhead (both with trailing `close` `Icon Buttons`).
 - `Buttons` (instance): `Variant` (Primary | Tonal | Outlined) × `Icons` (None)
-  × `State` (Default) — see [Buttons spec](./Buttons_Spec_Desktop.md).
+  × `State` (Default) — see [Buttons spec](./Buttons_Spec.md).
 
 | Feature / Variant             | Figma Component                                         | C++ Views (Desktop)                                                                                                                                                         | WebUI (Desktop) |
 | :---------------------------- | :------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------- |
@@ -65,7 +65,6 @@ properties. The documentation frame lays out two implicit axes:
 | **Title icon / main image**   | *(Not modeled in Figma)*                                | `WidgetDelegate::SetIcon()` + `ShowIcon`; `BubbleDialogDelegate::SetMainImage()`                                                                                            | N/A             |
 | **Minimize / progress**       | *(Not modeled in Figma)*                                | `BubbleFrameView` minimize button (`CanMinimize()`), `SetProgress()`                                                                                                        | N/A             |
 | **Arrow / anchoring**         | *(Not modeled in Figma)*                                | `BubbleBorder::Arrow`, `SetAnchorView()`, `SetDisplayVisibleArrow()`                                                                                                        | N/A             |
-| **Dark theme**                | *(Not modeled in Figma)*                                | Resolved dynamically via `ui::ColorProvider`                                                                                                                                | N/A             |
 
 ______________________________________________________________________
 
@@ -94,7 +93,7 @@ ______________________________________________________________________
 | **Illustration Header**          | `120px` tall, `--desktop/sys/container-colors/tonal-container` (`#d3e3fd`), clipped to top corners                            | `SetHeaderView()` (height = `header_view->GetHeightForWidth()`); client-view layer clipped via `GetClientCornerRadii()`                                                               | N/A             |
 | **Close on Illustration**        | `20px` from top & right edge                                                                                                  | `ButtonsPositioning::kOnFrameEdge`: `DISTANCE_CLOSE_BUTTON_MARGIN` = `20`                                                                                                             | N/A             |
 | **Title below Illustration**     | `pt-8`, `px-20`, `pb-8`                                                                                                       | `title_margins_.top()` (`20`) added below `header_height`                                                                                                                             | N/A             |
-| **Button Typography / Colors**   | `desktop/special/button` 13/20 Medium; Primary/Tonal/Outlined tokens                                                          | See [Buttons_Spec_Desktop.md](./Buttons_Spec_Desktop.md) (`views::MdTextButton`)                                                                                                      | N/A             |
+| **Button Typography / Colors**   | `desktop/special/button` 13/20 Medium; Primary/Tonal/Outlined tokens                                                          | See [Buttons_Spec.md](./Buttons_Spec.md) (`views::MdTextButton`)                                                                                                                      | N/A             |
 | **Content placeholder fill**     | `--desktop/sys/container-colors/neutral-container` (`#f2f2f2`) — placeholder only                                             | N/A (client content)                                                                                                                                                                  | N/A             |
 
 ______________________________________________________________________
@@ -176,8 +175,8 @@ The leading `Outlined` button is not a dialog button; it maps to
 
 Footnote (`SetFootnoteView`, `kColorBubbleFooterBackground` →
 `kColorSysNeutralContainer`), title icon, main image (`SetMainImage`), minimize
-button, progress indicator, visible arrow, anchor highlighting and dark theme
-are not modeled in Figma.
+button, progress indicator, visible arrow and anchor highlighting are not
+modeled in Figma.
 
 ### 5. Close / back icon-button states
 

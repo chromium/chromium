@@ -9,11 +9,11 @@ ______________________________________________________________________
 
 **Radio Buttons** are mutually exclusive selection controls on Chrome Desktop
 that let users choose exactly one option from a related set. The Figma component
-models a standalone 20px indicator with `Selected?` (Yes | No) and four
-interactive states (`Default`, `Hovered`, `Pressed`, `Disabled`); in code it is
-implemented by `views::RadioButton` (C++ Views) and `<cr-radio-button>` (WebUI,
-grouped via `<cr-radio-group>`), both of which add an integrated label and
-keyboard focus ring.
+models a standalone indicator with `Selected?` (Yes | No) and four interactive
+states (`Default`, `Hovered`, `Pressed`, `Disabled`); in code it is implemented
+by `views::RadioButton` (C++ Views) and `<cr-radio-button>` (WebUI, grouped via
+`<cr-radio-group>`), both of which add an integrated label and keyboard focus
+ring.
 
 ______________________________________________________________________
 
@@ -66,6 +66,9 @@ ______________________________________________________________________
 
 ## 4. Visual & Token Discrepancies
 
+- **Group padding (WebUI)**: `<cr-radio-button>` inside a `<cr-radio-group>`
+  gets `padding: var(--cr-radio-group-item-padding, 12px)` on each button from
+  the group. Figma doesn't model group spacing.
 - **Disabled color (Views)**: Figma uses `state-disabled` (on-surface ~38%
   alpha), but Views reuses checkbox colors and resolves disabled to
   `kColorSysStateDisabledContainer` (on-surface ~12% alpha), so disabled radio

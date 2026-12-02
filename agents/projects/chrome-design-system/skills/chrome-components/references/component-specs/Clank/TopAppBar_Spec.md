@@ -10,8 +10,8 @@ ______________________________________________________________________
 The **Top App Bar** shows the title, navigation and actions for the current
 screen. It uses a flat `surface` fill rather than a drop shadow, and can show a
 bottom divider when content scrolls under it (per the Figma guidance). Figma
-models it as one 56px non-variant component with boolean slots (leading back
-icon, tab group color dot, up to 4 trailing icons, dividers). Code has no single
+models it as one non-variant component with boolean slots (leading back icon,
+tab group color dot, up to 4 trailing icons, dividers). Code has no single
 Chromium widget for it. It's built from the Material `MaterialToolbar`
 (Settings), the Chromium `SelectableListToolbar` (History, Bookmarks, Downloads,
 pickers), and the custom `TabGridDialogToolbarView` (tab group dialog).

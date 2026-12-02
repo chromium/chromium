@@ -209,6 +209,19 @@ rules:
       theme overlays, or CSS classes (e.g., `@style/FilledButton`,
       `FilledButton.Tonal.ThemeOverlay.*`, `.action-button`) in these columns;
       document those in the variant and token sections instead.
+- Keep the **Overview** section general. Describe what the component is, its
+  variants, states and code mappings, but don't include specific metrics. Put
+  those values only in the token and metrics tables.
+- Don't treat light/dark theming as a variant or a gap. Figma handles theming
+  through variable modes, and code resolves colors dynamically (e.g., via
+  `ui::ColorProvider` or `--color-*` variables), so light/dark mode is implicit:
+  - Don't add a "Dark theme" or "Light / Dark Theme" row to the variants table,
+    and don't say dark theme is "not modeled in Figma" or list it among features
+    missing from Figma.
+  - If the Figma component has a `Theme` variant axis (e.g., `Theme=Light`),
+    still list it in the "Figma variant axes" summary, but note that it is
+    redundant and should be removed, because Figma handles theming through
+    variable modes.
 - Make the file viewable as an artifact.
 - In section 2, always start with a **"Figma variant axes"** summary listing
   every variant property of each Figma component and its possible values (e.g.,

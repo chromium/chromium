@@ -26,7 +26,7 @@ ______________________________________________________________________
 > Source page:
 > [`↳ Spinner + Progress Indicator` (`38310:633`)](https://www.figma.com/design/PQmS9rgYHrRTXaLTy0u0O2/Chrome-Android--Clank--Design-Kit?node-id=38310-633).
 > The circular indicator on the same page has its own spec:
-> [Spinner_Spec_Clank.md](./Spinner_Spec_Clank.md).
+> [Spinner_Spec.md](./Spinner_Spec.md).
 >
 > **The main `Progress Indicator` component couldn't be resolved.** The page
 > only has 12 `Progress Indicator` instances (6 progress values × light/dark,
@@ -136,7 +136,7 @@ ______________________________________________________________________
 
 - Use the linear indicator when progress is measurable (downloads, exports,
   multi-step flows), or for page-load progress. Use the
-  [Spinner](./Spinner_Spec_Clank.md) for unknown waits in small areas.
+  [Spinner](./Spinner_Spec.md) for unknown waits in small areas.
 - Use `MaterialProgressBar` for in-content progress, at `4dp` height, full
   width. Don't style it with ad-hoc colors. The defaults map to `primary` /
   `secondaryContainer`.

@@ -10,9 +10,9 @@ ______________________________________________________________________
 A **Snackbar** is a short, temporary message anchored to the bottom of the
 screen, with at most one optional text action (never "Dismiss" or "Cancel").
 It's a Chrome-drawn element that mimics System UI. Figma models one look: a
-`surface-container-high` card with a 16dp corner radius, one line of
-`textMedium` text, and an optional `Button` (`Type=Text`). In code, a `Snackbar`
-data object is queued by `SnackbarManager` and rendered by `SnackbarView`
+`surface-container-high` card with rounded corners, one line of `textMedium`
+text, and an optional `Button` (`Type=Text`). In code, a `Snackbar` data object
+is queued by `SnackbarManager` and rendered by `SnackbarView`
 (`floating_snackbar.xml`).
 
 ______________________________________________________________________
@@ -32,7 +32,7 @@ ______________________________________________________________________
 > is on the `↳ Core components` page.
 >
 > The nested action is an instance of `Button` (`7015:48330`), which is covered
-> by [Button_Spec_Clank.md](./Button_Spec_Clank.md).
+> by [Button_Spec.md](./Button_Spec.md).
 >
 > Supporting code: layout
 > [floating_snackbar.xml](//src/chrome/browser/ui/messages/android/java/res/layout/floating_snackbar.xml),
@@ -69,7 +69,7 @@ Figma variant axes:
 | **Custom background / text style** | *(Not modeled)*                                                                                                   | `Snackbar#setBackgroundColor(int)` / `Snackbar#setTextAppearance(int)` (BASIC theme only)                                                                 |
 | **Type / priority**                | *(Not modeled)*                                                                                                   | `TYPE_ACTION`, `TYPE_NOTIFICATION`, `TYPE_PERSISTENT` (queued by `SnackbarCollection`)                                                                    |
 | **Duration**                       | *(Not modeled)*                                                                                                   | `DEFAULT_SNACKBAR_DURATION_MS` 3000, `DEFAULT_SNACKBAR_DURATION_LONG_MS` 8000, `DEFAULT_TYPE_ACTION_SNACKBAR_DURATION_MS` 10000, a11y mode 30000          |
-| **Action button states**           | `Button` `State` (Enabled, Hover, Focused, Pressed, Disabled, Focused talkback), fixed to `Enabled` in `Snackbar` | `ButtonCompat` ripple and focus states (see [Button_Spec_Clank.md](./Button_Spec_Clank.md))                                                               |
+| **Action button states**           | `Button` `State` (Enabled, Hover, Focused, Pressed, Disabled, Focused talkback), fixed to `Enabled` in `Snackbar` | `ButtonCompat` ripple and focus states (see [Button_Spec.md](./Button_Spec.md))                                                                           |
 
 ______________________________________________________________________
 

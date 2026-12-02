@@ -9,8 +9,8 @@ ______________________________________________________________________
 
 The **Context Menu** is the long-press menu shown for web content (links,
 images, videos). Figma models a single fixed example: an image context menu with
-a header (60px image preview + image name), a full-width divider, and six
-single-line text menu items, on a 24px-radius `surfaceBright` popup. In code,
+a header (image preview + image name), a full-width divider, and six single-line
+text menu items, on a rounded `surfaceBright` popup. In code,
 `ContextMenuCoordinator` builds a `ModelList` of a `HEADER` item, section
 dividers and `context_menu_row` items, renders it in a `ContextMenuListView`
 inside `context_menu.xml`, and shows it in a `ContextMenuDialog` (full-screen

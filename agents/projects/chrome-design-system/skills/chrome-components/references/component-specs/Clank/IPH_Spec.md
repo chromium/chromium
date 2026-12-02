@@ -27,8 +27,7 @@ ______________________________________________________________________
 > Source page:
 > [`↳ IPH + New Label` (`6371:41111`)](https://www.figma.com/design/PQmS9rgYHrRTXaLTy0u0O2/Chrome-Android--Clank--Design-Kit?node-id=6371-41111)
 > is a documentation canvas with a guidance card and component showcase
-> instances (`43247:58395`, `63174:48359`). The same page also documents
-> `New-label` (see [NewLabel_Spec_Clank.md](./NewLabel_Spec_Clank.md)).
+> instances (`43247:58395`, `63174:48359`).
 >
 > The Figma component description says: "Code reference: TextBubble. Circle
 > highlight is not required."

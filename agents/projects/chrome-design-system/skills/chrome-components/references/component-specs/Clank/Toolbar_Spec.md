@@ -10,12 +10,12 @@ ______________________________________________________________________
 The **Toolbar** is Chrome's top browser toolbar. It holds the omnibox (location
 bar) and the main browser actions: home, back/forward/refresh on tablet, new tab
 ("magic"/adaptive button), tab switcher and the app menu. Figma models it as two
-component sets: `Toolbar-mobile` (412×56, with page-context variants such as
-Default, Incognito, NTP, CCT, Tab switcher) and `Toolbar-tablet` (1280×56,
-`Tablet` and `AL` (Android desktop) variants). In code these map to
-`ToolbarPhone` and `ToolbarTablet` (both subclasses of `ToolbarLayout`). The
-CCT, Tab switcher and Bookmarks variants are separate surfaces in code
-(`CustomTabToolbar`, `HubToolbarView`, `SelectableListToolbar`).
+component sets: `Toolbar-mobile` (with page-context variants such as Default,
+Incognito, NTP, CCT, Tab switcher) and `Toolbar-tablet` (`Tablet` and `AL`
+(Android desktop) variants). In code these map to `ToolbarPhone` and
+`ToolbarTablet` (both subclasses of `ToolbarLayout`). The CCT, Tab switcher and
+Bookmarks variants are separate surfaces in code (`CustomTabToolbar`,
+`HubToolbarView`, `SelectableListToolbar`).
 
 ______________________________________________________________________
 
@@ -75,7 +75,7 @@ Figma variant axes:
 | **Search**                            | `Toolbar Type=Search` (`32199:15173`)                                   | Focused omnibox state (`urlHasFocus()`) in `ToolbarPhone`                                                                                                                                     |
 | **CCT**                               | `Toolbar Type=CCT` (`43133:33278`)                                      | `CustomTabToolbar` (`new_custom_tab_toolbar.xml`)                                                                                                                                             |
 | **Tab switcher**                      | `Toolbar Type=Tab switcher` (`41896:11924`)                             | `HubToolbarView` (`hub_toolbar_layout.xml`: action button, `pane_switcher_card`, menu)                                                                                                        |
-| **Bookmarks**                         | `Toolbar Type=Bookmarks` (`43133:34071`)                                | `SelectableListToolbar` (see [Top App Bar](./TopAppBar_Spec_Clank.md))                                                                                                                        |
+| **Bookmarks**                         | `Toolbar Type=Bookmarks` (`43133:34071`)                                | `SelectableListToolbar` (see [Top App Bar](./TopAppBar_Spec.md))                                                                                                                              |
 | **DEPRECATED**                        | `Toolbar Type=DEPRECATED` (`7214:51597`)                                | N/A (deprecated in Figma)                                                                                                                                                                     |
 | **Tablet**                            | `Toolbar-tablet` · `Device=Tablet` (`29340:8664`)                       | `ToolbarTablet` (`toolbar_tablet.xml`) with `LocationBarTablet`                                                                                                                               |
 | **AL (Android desktop)**              | `Device=AL` (`80761:54036`)                                             | `ToolbarTablet` with `ToolbarHoverableButton.AdaptiveDensity` + `*_desktop` dimens and `extensions_toolbar_container_stub`                                                                    |

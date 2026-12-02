@@ -39,9 +39,8 @@ ______________________________________________________________________
 > [modern_list_item_view.xml](//src/components/browser_ui/widget/android/java/res/layout/modern_list_item_view.xml),
 > [title_and_description_layout.xml](//src/components/browser_ui/widget/android/java/res/layout/title_and_description_layout.xml).
 > Rows with an LHS radio map to `RadioButtonWithDescription` (see
-> [RadioButtons_Spec_Clank.md](./RadioButtons_Spec_Clank.md)); rows with an LHS
-> checkbox map to `CheckBoxWithDescription` (see
-> [Checkbox_Spec_Clank.md](./Checkbox_Spec_Clank.md)).
+> [RadioButtons_Spec.md](./RadioButtons_Spec.md)); rows with an LHS checkbox map
+> to `CheckBoxWithDescription` (see [Checkbox_Spec.md](./Checkbox_Spec.md)).
 
 ______________________________________________________________________
 
@@ -159,7 +158,7 @@ so you don't need separate assets.
 ### 3. Switch sizing
 
 Figma's nested `Switch` is `42×26`. Code uses the M3 `MaterialSwitch`
-(`Widget.BrowserUI.Switch`). See [Switch_Spec_Clank.md](./Switch_Spec_Clank.md).
+(`Widget.BrowserUI.Switch`). See [Switch_Spec.md](./Switch_Spec.md).
 
 ### 4. Touch target
 

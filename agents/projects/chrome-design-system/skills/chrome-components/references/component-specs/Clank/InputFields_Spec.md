@@ -8,7 +8,7 @@ ______________________________________________________________________
 ## Overview
 
 **Input Fields** is Clank's legacy "underline" text input: a small label above a
-single line of input text, a 2px divider underneath, and an optional "required"
+single line of input text, a divider underneath, and an optional "required"
 error message. Figma models three states (`Default`, `Default Filled/Focused`,
 `Error Filled`) plus toggles for the label, input text, cursor, a dropdown arrow
 and highlighted text. In code this is the app-wide default `TextInputLayout`
@@ -29,8 +29,8 @@ ______________________________________________________________________
 > — documentation frame
 > [`Input Fields` (`46765:113`)](https://www.figma.com/design/PQmS9rgYHrRTXaLTy0u0O2/Chrome-Android--Clank--Design-Kit?node-id=46765-113)
 > with light and dark showcases. The same page also has a separate
-> [`Text field`](./TextField_Spec_Clank.md) component (M3 outlined/filled),
-> which has its own spec.
+> [`Text field`](./TextField_Spec.md) component (M3 outlined/filled), which has
+> its own spec.
 >
 > `TextInputLayout` / `TextInputEditText` come from Material Components
 > (`com.google.android.material:material` 1.14.0), not Chromium. The app theme
@@ -104,8 +104,8 @@ ______________________________________________________________________
   `Widget.Design.TextInputLayout` (`TODO(crbug.com/40764906)`). Settings screens
   (autofill editors via `ThemeOverlay.Chromium.Settings.InputFields`) and
   bookmark editors use the M3 outlined box instead, which is the separate
-  [`Text field`](./TextField_Spec_Clank.md) component. The two styles are mixed
-  across the app.
+  [`Text field`](./TextField_Spec.md) component. The two styles are mixed across
+  the app.
 
 ### 2. Unfocused divider color
 
@@ -168,8 +168,8 @@ ______________________________________________________________________
 - Use for single-line text entry in dialogs (for example HTTP auth, password
   edit, add-username, bookmark folder name) that use the default app theme.
 - For new Settings-style forms, check whether the M3
-  [`Text field`](./TextField_Spec_Clank.md) (outlined) is expected instead;
-  don't mix both styles on one screen.
+  [`Text field`](./TextField_Spec.md) (outlined) is expected instead; don't mix
+  both styles on one screen.
 - **Labeling**: Use a short sentence-case label. Error messages should say
   what's wrong (for example "[Label] required").
 

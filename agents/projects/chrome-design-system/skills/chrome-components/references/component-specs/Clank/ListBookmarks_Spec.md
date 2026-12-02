@@ -8,8 +8,8 @@ ______________________________________________________________________
 ## Overview
 
 **Bookmark list rows** show bookmarks and folders in the Bookmarks manager in
-two densities: a **compact** row (48px circular icon, title, overflow menu) and
-a **visual/thumbnail** row (80px folder or image thumbnail, title, metadata,
+two densities: a **compact** row (circular icon, title, overflow menu) and a
+**visual/thumbnail** row (folder or image thumbnail, title, metadata,
 price-tracking chip, overflow menu or selection check). In Clank both are
 implemented by `ImprovedBookmarkRow` (inflated from
 `improved_bookmark_row_layout.xml` or `improved_bookmark_row_layout_visual.xml`

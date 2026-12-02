@@ -8,12 +8,12 @@ ______________________________________________________________________
 ## Overview
 
 The **Context Menu** is a transient, elevated popup listing commands for the
-current target, such as a bookmark or a tab. Rows can have a leading checkmark
-or icon, a trailing accelerator, and a submenu chevron. Rows support hover and
-disabled states, and groups are separated by full-bleed dividers. On Windows,
-Linux and ChromeOS, Chrome renders it with C++ Views (`views::MenuRunner` →
-`views::MenuItemView`). On macOS, top-level context menus are native `NSMenu`s.
-The Figma doc frame marks the component **Views ✓ / WebUI ✗**.
+current selection. Rows can have a leading checkmark or icon, a trailing
+accelerator, and a submenu chevron. Rows support hover and disabled states, and
+groups are separated by full-bleed dividers. On Windows, Linux and ChromeOS,
+Chrome renders it with C++ Views (`views::MenuRunner` → `views::MenuItemView`).
+On macOS, top-level context menus are native `NSMenu`s. The Figma doc frame
+marks the component **Views ✓ / WebUI ✗**.
 
 ______________________________________________________________________
 
@@ -58,7 +58,6 @@ Figma variant axes:
 | **Secondary title / New badge / Alerted**               | *(Not modeled in Figma)*                                         | `SetSecondaryTitle()`, `SetNewBadgeType()`, `SetAlerted()`                                                             | —                                                                      |
 | **Focused (keyboard) row**                              | *(Not modeled in Figma)*                                         | Same as selected/hover (keyboard navigation moves selection)                                                           | `:focus` → same as hover                                               |
 | **macOS context menu**                                  | `Mac Context Menu` + `Menu Item`                                 | `MenuRunnerImplMac` → `MenuRunnerImplCocoa` (native `NSMenu`) for `MenuRunner::CONTEXT_MENU` without `IS_NESTED`       | —                                                                      |
-| **Dark theme**                                          | *(Not modeled in Figma)*                                         | Resolved dynamically via `ui::ColorProvider`                                                                           | `--color-menu-*` variables                                             |
 
 ______________________________________________________________________
 
@@ -161,6 +160,27 @@ pixel-for-pixel.
   (`IS_NESTED`) still use Views. The Mac frame uses hardcoded values (SF Pro,
   `rgba` colors), not design tokens.
 
+### 8. WebUI context menus reuse `<cr-action-menu>`
+
+WebUI has no context menu component. Surfaces that need one retrofit
+[`<cr-action-menu>`](//src/ui/webui/resources/cr_elements/cr_action_menu/cr_action_menu.ts),
+which was built for three-dot (overflow) menus and is styled for them (see
+§5.5). Its styling is shared, so changing `<cr-action-menu>` to look like this
+spec would also restyle every three-dot menu. Matching the Figma context menu in
+WebUI therefore needs one of these:
+
+- Accept that three-dot menus take on the context menu look.
+- Split out a separate context menu component, or a context-menu mode of
+  `<cr-action-menu>`.
+
+Until then, the closest WebUI match is Reading Mode (Read Anything), which wraps
+`<cr-action-menu>` in its own menu components
+([read_anything/menus/](//src/chrome/browser/resources/side_panel/read_anything/menus/)).
+It overrides the dialog's corner radius (`--cornerRadii-medium-small`) and text
+color through `cr-action-menu::part(dialog)`, sets `--cr-action-menu-padding`,
+and restyles rows with its own padding, `20px` icons and an icon-to-label gap.
+Use it as a reference, not as a shared component.
+
 ______________________________________________________________________
 
 ## 5. Styling, Variants, Features and States Mismatches
@@ -172,7 +192,7 @@ ______________________________________________________________________
   same painting as hover.
 - Not modeled: radio rows, title rows, highlighted footnote rows, actionable
   submenus (split row with a `VerticalSeparator`), secondary titles, "New"
-  badges, alerted rows, minor icons, touchable menus, and dark theme.
+  badges, alerted rows, minor icons, and touchable menus.
 
 ### 2. Leading slot reservation
 
@@ -202,7 +222,7 @@ The Figma doc frame marks WebUI ✗. `<cr-action-menu>` uses a `4px` radius,
 `--cr-elevation-2`, `32px` rows with `8px 24px` padding, and opacity-based
 disabled styling. It has no accelerator, submenu or check support. Treat it as a
 separate component (a dropdown/action menu), not as an implementation of this
-spec.
+spec. See §4.8 for how WebUI context menus use it today.
 
 ______________________________________________________________________
 

@@ -27,7 +27,7 @@ ______________________________________________________________________
 > [`↳ Spinner + Progress Indicator` (`38310:633`)](https://www.figma.com/design/PQmS9rgYHrRTXaLTy0u0O2/Chrome-Android--Clank--Design-Kit?node-id=38310-633),
 > frame `Components/Spinner` (`43256:16230`). The page shows one light and one
 > dark instance. The linear indicator on the same page has its own spec:
-> [ProgressIndicator_Spec_Clank.md](./ProgressIndicator_Spec_Clank.md).
+> [ProgressIndicator_Spec.md](./ProgressIndicator_Spec.md).
 >
 > `Spinner` is a single `COMPONENT` (not a set). Its only child,
 > `circular-determinate progress indicator` (`54070:15518`), is a nested
@@ -130,7 +130,7 @@ ______________________________________________________________________
 
 - Use a spinner when the wait time is unknown, or the area is too small for a
   linear indicator. For page-level or measurable progress, use the
-  [Progress Indicator](./ProgressIndicator_Spec_Clank.md).
+  [Progress Indicator](./ProgressIndicator_Spec.md).
 - Prefer `LoadingView` with `showLoadingUi()` / `hideLoadingUi()` so short loads
   don't flash the spinner.
 - To match Figma (track and gap), use `CircularProgressIndicator` with

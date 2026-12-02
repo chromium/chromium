@@ -8,11 +8,11 @@ ______________________________________________________________________
 ## Overview
 
 A **Radio button** marks a selection where only one item in a set can be
-selected (per the Figma description). Figma models only the 24px glyph, with
-`Type` On / Off × Enabled / Disabled. In code, Chrome uses the Material 3
-`RadioButton` (`MaterialRadioButton`), styled app-wide by
-`Widget.BrowserUI.RadioButton`, and usually wraps it in
-`RadioButtonWithDescription` rows grouped by `RadioButtonWithDescriptionLayout`.
+selected (per the Figma description). Figma models only the glyph, with `Type`
+On / Off × Enabled / Disabled. In code, Chrome uses the Material 3 `RadioButton`
+(`MaterialRadioButton`), styled app-wide by `Widget.BrowserUI.RadioButton`, and
+usually wraps it in `RadioButtonWithDescription` rows grouped by
+`RadioButtonWithDescriptionLayout`.
 
 ______________________________________________________________________
 

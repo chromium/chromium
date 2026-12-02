@@ -26,8 +26,10 @@ ______________________________________________________________________
 
 ## 2. Variants & Properties
 
-Figma variant axes: `Selected?` (Yes | No) × `Theme` (Light) × `State` (Default
-| Hovered | Pressed | Disabled).
+Figma variant axes: `Selected?` (Yes | No) × `State` (Default | Hovered |
+Pressed | Disabled). The component set also has a `Theme` (Light) axis. It is
+redundant, because Figma handles theming through variable modes, and should be
+removed.
 
 | Feature / Variant         | Figma Component                      | C++ Views (Desktop)                                                                                                | WebUI (Desktop)                                                                            |
 | :------------------------ | :----------------------------------- | :----------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------- |
@@ -38,8 +40,6 @@ Figma variant axes: `Selected?` (Yes | No) × `Theme` (Light) × `State` (Defaul
 | **Pressed State**         | `State=Pressed`                      | `Button::STATE_PRESSED` (`CreateSquareRipple()` on `image_container_view()` and on the `Checkbox` host)            | `<cr-ripple id="ink">` shown on `pointerdown` (`CrRippleMixin`)                            |
 | **Disabled State**        | `State=Disabled`                     | `Button::STATE_DISABLED` (`View::SetEnabled(false)`)                                                               | `<cr-checkbox disabled>` (`aria-disabled="true"`, `tabindex="-1"`, `pointer-events: none`) |
 | **Focused State**         | *(Not modeled in Figma)*             | `views::FocusRing` (`SetInstallFocusRingOnFocus(true)` + `FocusRingHighlightPathGenerator` around the icon bounds) | `#checkbox:focus-visible` (`2px solid --cr-focus-outline-color`, `outline-offset: 2px`)    |
-| **Light Theme**           | `Theme=Light`                        | Resolved dynamically via `ui::ColorProvider`                                                                       | Resolved dynamically via `--color-*` variables / `@media (prefers-color-scheme: dark)`     |
-| **Dark Theme**            | *(Not modeled in Figma)*             | Resolved dynamically via `ui::ColorProvider`                                                                       | Resolved dynamically via `--color-*` variables / `@media (prefers-color-scheme: dark)`     |
 | **Trailing Label**        | *(Not modeled in Figma)*             | `Checkbox(const std::u16string& label, ...)` (from `views::LabelButton`, `gfx::ALIGN_LEFT`)                        | Default `<slot>` inside `#labelContainer`                                                  |
 | **Leading Label**         | *(Not modeled in Figma)*             | No built-in support                                                                                                | `<cr-checkbox class="label-first">`                                                        |
 | **Standalone (No Label)** | Standalone `16px` box (all variants) | `Checkbox(std::u16string())` (empty label)                                                                         | `<cr-checkbox class="no-label">`                                                           |
@@ -146,12 +146,15 @@ other, with no Figma reference.
 Neither Figma nor code supports a tri-state / `aria-checked="mixed"` variant;
 both implementations model `checked` as `bool`.
 
-### 3. Missing Focused state & Dark theme in Figma
+### 3. Missing Focused state & redundant `Theme` variant in Figma
 
 `State` has no `Focused` value even though both implementations render a focus
 ring (Views: rectangle around icon bounds via `GetFocusRingPath()`; WebUI: `2px`
-outline with `2px` offset, `--cr-focus-outline-hcm` in forced-colors). `Theme`
-only offers `Light`.
+outline with `2px` offset, `--cr-focus-outline-hcm` in forced-colors).
+
+The `Theme` variant axis (only `Light`) is redundant. Figma handles light and
+dark theming through variable modes, matching how both code paths resolve colors
+through the color pipeline, so the `Theme` variant should be removed.
 
 ______________________________________________________________________
 
@@ -162,7 +165,8 @@ ______________________________________________________________________
 - Use checkboxes for selecting zero or more independent options, or for a single
   opt-in setting confirmed by another action. Use radio buttons
   (`views::RadioButton` / `<cr-radio-button>`) for mutually exclusive choices,
-  and prefer a toggle (`<cr-toggle>`) for settings that apply immediately.
+  and prefer a switch (`views::ToggleButton` / `<cr-toggle>`; see
+  [Switch](Switch_Spec.md)) for settings that apply immediately.
 - Label with a clear, positive statement of what checking does (avoid negated
   labels such as "Don't send…"); use sentence case.
 

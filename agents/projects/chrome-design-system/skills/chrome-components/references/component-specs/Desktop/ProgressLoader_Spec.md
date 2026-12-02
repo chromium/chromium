@@ -8,10 +8,10 @@ ______________________________________________________________________
 ## Overview
 
 The **Progress Loader** communicates that work is in progress on Chrome Desktop.
-It has three variants: a `200px × 4px` linear **Progress Indicator** bar, a
-`28px` circular **Spinner** (throbber), and a **Spinner Button**, which is a
-filled primary pill button showing a `16px` spinner in place of its label. None
-of them are interactive except the Spinner Button. C++ Views implements these as
+It has three variants: a linear **Progress Indicator** bar, a circular
+**Spinner** (throbber), and a **Spinner Button**, which is a filled primary pill
+button showing a small spinner in place of its label. None of them are
+interactive except the Spinner Button. C++ Views implements these as
 `views::ProgressBar`, `views::Throbber` / `views::SmoothedThrobber` and
 `views::MdTextButtonWithSpinner`, and WebUI uses `<cr-progress>` and the shared
 `.spinner` CSS class.

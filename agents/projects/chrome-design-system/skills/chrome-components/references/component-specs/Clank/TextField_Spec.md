@@ -29,8 +29,8 @@ ______________________________________________________________________
 > [`Text Fields` (`66658:44337`)](https://www.figma.com/design/PQmS9rgYHrRTXaLTy0u0O2/Chrome-Android--Clank--Design-Kit?node-id=66658-44337)
 > with light and dark showcases. The Figma component description links to the
 > GDP / GM3 Design System text field. The same page also has the legacy
-> underline [`Input Fields`](./InputFields_Spec_Clank.md) component, which has
-> its own spec.
+> underline [`Input Fields`](./InputFields_Spec.md) component, which has its own
+> spec.
 >
 > `TextInputLayout` / `TextInputEditText` come from Material Components
 > (`com.google.android.material:material` 1.14.0), not Chromium. How it's
@@ -166,10 +166,10 @@ M3 fields are outlined.
 ### 2. Inconsistent styles across the app
 
 The default app `textInputStyle` is still the legacy underline
-`Widget.BrowserUI.TextInputLayout`
-([`Input Fields`](./InputFields_Spec_Clank.md)). This component only applies
-where features opt in (Settings editors, bookmark editors), and one surface
-(IBAN save sheet) uses the M2 `MaterialComponents` outlined style.
+`Widget.BrowserUI.TextInputLayout` ([`Input Fields`](./InputFields_Spec.md)).
+This component only applies where features opt in (Settings editors, bookmark
+editors), and one surface (IBAN save sheet) uses the M2 `MaterialComponents`
+outlined style.
 
 ### 3. Missing interactive states in Figma
 

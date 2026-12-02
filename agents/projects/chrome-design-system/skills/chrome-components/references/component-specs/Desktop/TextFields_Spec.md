@@ -11,9 +11,9 @@ ______________________________________________________________________
 **Text Fields** are single-line text inputs on Chrome Desktop. Each platform has
 its own Figma component:
 
-- **`Text Fields (Views)`** is an outlined, fully rounded (`8px`) field. It
-  shows `Default`, `Selected` (focused, with a text-selection highlight) and
-  `Disabled` states and is implemented by `views::Textfield`.
+- **`Text Fields (Views)`** is an outlined, rounded field. It shows `Default`,
+  `Selected` (focused, with a text-selection highlight) and `Disabled` states
+  and is implemented by `views::Textfield`.
 - **`Text Fields (WebUI)`** is a filled field with a label, top-rounded corners
   and an underline. It shows `Default`, `Selected`, `Disabled` and `Error`
   states and is implemented by `<cr-input>`.
@@ -29,7 +29,17 @@ ______________________________________________________________________
 
 Figma-to-code mapping:
 
-- `Text Fields (Views)` → `views::Textfield`.
+- `Text Fields (Views)` → `views::Textfield`. `views::Textfield` is single-line
+  only; multi-line input uses the separate `views::Textarea`.
+  - `views::Textarea` is not well developed or tested, and it's rarely used. It
+    is a thin `Textfield` subclass (~130 lines) with only a few production users
+    (e.g. the password note in `manage_passwords_details_view.cc` and the
+    enterprise content-analysis bypass justification). It has 12 unit tests,
+    compared with over 160 for `Textfield`. Known shortcomings: no built-in
+    scrollbar (scrolling is mouse-wheel only), no row count or auto-grow API,
+    and `Enter` always inserts a newline, so it never activates a dialog's
+    default button. For multi-line input, Chrome generally uses WebUI
+    `<cr-textarea>` instead.
 - `Text Fields (WebUI)` → `<cr-input>`.
 
 The two designs are visually different (outlined vs. filled), so they don't map
@@ -80,7 +90,6 @@ Structure of each Figma component:
 | **Placeholder**              | *(Not modeled in Figma)*                  | `Textfield::SetPlaceholderText()`. Color comes from `CONTEXT_TEXTFIELD_PLACEHOLDER` (`kColorTextfieldForegroundPlaceholder`) or `SetPlaceholderTextColorId()` |
 | **Label**                    | *(Not modeled in Figma)*                  | No built-in label. Pair it with a `views::Label` and set the accessible name                                                                                  |
 | **Custom border / insets**   | *(Not modeled in Figma)*                  | `SetBorder()` (removes the `FocusRing`), `SetUseDefaultBorder()`, `SetExtraInsets()`, `SetCornerRadius()`                                                     |
-| **Dark Theme**               | *(Not modeled in Figma)*                  | Resolved dynamically through `ui::ColorProvider`                                                                                                              |
 
 ### 2b. WebUI — `Text Fields (WebUI)` ↔ `<cr-input>`
 
@@ -99,7 +108,6 @@ Structure of each Figma component:
 | **Stroked (Outlined) Style** | *(Not modeled in WebUI Figma)* | `<cr-input class="stroked">`: 1px border, `8px` radius, `36px` min height, 2px focus border (visually close to `Text Fields (Views)`) |
 | **Error message text**       | *(Not modeled in Figma)*       | `#error` (`role="alert"`, `aria-live="assertive"`). Space is reserved even when valid unless `--cr-input-error-display: none`         |
 | **Force underline**          | *(Not modeled in Figma)*       | The `force-underline` attribute shows the focused underline without focus                                                             |
-| **Dark Theme**               | *(Not modeled in Figma)*       | Resolved dynamically through `--color-textfield-*` variables (or the `@media (prefers-color-scheme: dark)` fallbacks)                 |
 
 ______________________________________________________________________
 
@@ -281,7 +289,7 @@ ______________________________________________________________________
 ### C++ Views
 
 - **States in code that Figma doesn't model**: hover (InkDrop), invalid (red
-  border and ring), read-only, placeholder, and dark theme.
+  border and ring), read-only and placeholder.
 - **No label or icon slots**: the Views Figma component is a bare field.
   `views::Textfield` has no built-in label. Callers compose a `views::Label` and
   set the accessible name.
@@ -291,7 +299,7 @@ ______________________________________________________________________
 ### WebUI
 
 - **States in code that Figma doesn't model**: hover, read-only, the `.stroked`
-  style, Focused + Error together (the error color wins), and dark theme.
+  style, Focused + Error together (the error color wins).
 - **Error message**: the Figma `Error` variant changes only colors. `<cr-input>`
   also renders `error-message` text below the field and reserves its space even
   when valid, unless `--cr-input-error-display: none` is set.
@@ -308,9 +316,9 @@ ______________________________________________________________________
 
 ### 1. General Principles & Best Practices
 
-- Use `views::Textfield` in native Views UI and `<cr-input>` in WebUI. Use
-  `<cr-textarea>` / `views::Textarea` for multi-line input and
-  `<cr-search-field>` for search.
+- Use `views::Textfield` in native Views UI and `<cr-input>` in WebUI. For
+  multi-line input, prefer WebUI `<cr-textarea>` over `views::Textarea` (see
+  §1). Use `<cr-search-field>` for search.
 - Always provide a visible label. In Views, place a `views::Label` next to the
   field; in WebUI, set `label`. Use placeholder text only for example input.
 - Explain errors with text. In WebUI, set `error-message` with `invalid`. In

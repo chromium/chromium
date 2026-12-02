@@ -9,8 +9,8 @@ ______________________________________________________________________
 
 The **Checkbox** marks a selection for a specific item or question, and more
 than one can be selected at once (per the Figma description). Figma models only
-the 24px glyph, with `Type` On / Off × Enabled / Disabled. In code, Chrome uses
-the Material 3 `CheckBox` (`MaterialCheckBox`), styled app-wide by
+the glyph, with `Type` On / Off × Enabled / Disabled. In code, Chrome uses the
+Material 3 `CheckBox` (`MaterialCheckBox`), styled app-wide by
 `Widget.BrowserUI.CheckBox`, and usually wraps it in the Chromium row widget
 `CheckBoxWithDescription`.
 

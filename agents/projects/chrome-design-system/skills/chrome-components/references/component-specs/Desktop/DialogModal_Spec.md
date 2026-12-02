@@ -7,16 +7,16 @@ ______________________________________________________________________
 
 ## Overview
 
-The **Dialog Modal** is an elevated, `12px`-rounded surface that interrupts the
-current workflow to confirm an action, show critical information, or collect
-focused input. Figma defines it as a frame-based template with two layouts
-(`Default` and `With Illustration`). Each layout has a headline title, a
-flexible content area, and a button bar: an `Outlined` extra button on the
-leading side and a `Tonal` + `Primary` pair on the trailing side. The canonical
-implementation is C++ Views (`views::DialogDelegate` /
-`views::BubbleDialogModelHost`). The Figma documentation header flags **WebUI as
-not supported** (`WEBUI` chip with a `cancel` icon); `<cr-dialog>` is listed
-below for reference only.
+The **Dialog Modal** is an elevated, rounded surface that interrupts the current
+workflow to confirm an action, show critical information, or collect focused
+input. Figma defines it as a frame-based template with two layouts (`Default`
+and `With Illustration`). Each layout has a headline title, a flexible content
+area, and a button bar: an `Outlined` extra button on the leading side and a
+`Tonal` + `Primary` pair on the trailing side. The order within that pair
+depends on the platform (see §5.1). The canonical implementation is C++ Views
+(`views::DialogDelegate` / `views::BubbleDialogModelHost`). The Figma
+documentation header flags **WebUI as not supported** (`WEBUI` chip with a
+`cancel` icon); `<cr-dialog>` is listed below for reference only.
 
 ______________________________________________________________________
 
@@ -42,22 +42,27 @@ Figma variant axes:
   subheaders: `DEFAULT` | `WITH ILLUSTRATION`.
 - Nested `Buttons` instances in the `Button Bar`: `Variant` (Primary | Tonal |
   Outlined) × `Icons` (None) × `State` (Default). See
-  [Buttons_Spec_Desktop.md](./Buttons_Spec_Desktop.md).
+  [Buttons_Spec.md](./Buttons_Spec.md).
 
-| Feature / Variant              | Figma Component                                                                            | C++ Views (Desktop)                                                                                                                                           | WebUI (Desktop)                                        |
-| :----------------------------- | :----------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------- |
-| **Default layout**             | `Dialog` (`DEFAULT`, `323:21350`)                                                          | `views::BubbleDialogModelHost::CreateModal()` or a `views::DialogDelegate` subclass (`BubbleFrameView` + `DialogClientView`)                                  | `<cr-dialog>` wrapping native `<dialog>`               |
-| **With Illustration layout**   | `Dialog` (`WITH ILLUSTRATION`, `5987:2854`): `Illustration` frame `408×120` above `Header` | `ui::DialogModel::Builder::SetBannerImage(banner, dark_mode_banner)` → `BubbleFrameView::SetHeaderView()` (`ThemeTrackingImageView`)                          | `<slot name="header">`, rendered *below* the title row |
-| **Title**                      | `Header` → `Title` (`Modal title`)                                                         | `ui::DialogModel::Builder::SetTitle()` / `WidgetDelegate::SetTitle()` → `BubbleFrameView::default_title_`                                                     | `<div slot="title">`                                   |
-| **Subtitle**                   | *(Not modeled in Figma)*                                                                   | `ui::DialogModel::Builder::SetSubtitle()`                                                                                                                     | Custom element in `header`/`body` slot                 |
-| **Content area**               | `Content Area` (`neutral-container` placeholder)                                           | DialogModel fields / `SetContentsView()`                                                                                                                      | `<div slot="body">` (`.body-container.cr-scrollable`)  |
-| **Button bar**                 | `Button Bar` (`justify-between`, `pt` 16)                                                  | `DialogClientView` button row (`views::TableLayout`: `[extra] … [cancel][ok]`)                                                                                | `<div slot="button-container">`                        |
-| **Primary (trailing)**         | `Buttons` `Variant=Primary`                                                                | `ui::mojom::DialogButton::kOk` → default style `ui::ButtonStyle::kProminent`                                                                                  | `<cr-button class="action-button">`                    |
-| **Tonal (trailing)**           | `Buttons` `Variant=Tonal`                                                                  | `ui::mojom::DialogButton::kCancel` → default style `ui::ButtonStyle::kTonal` (non-default buttons)                                                            | `<cr-button class="tonal-button">` / `.cancel-button`  |
-| **Outlined (leading / extra)** | `Buttons` `Variant=Outlined`                                                               | `ui::DialogModel::Builder::AddExtraButton()` / `DialogDelegate::SetExtraView()`. `views::MdTextButton` uses `ui::ButtonStyle::kDefault` unless a style is set | Leading `<cr-button>` in `button-container`            |
-| **Close (X) button**           | *(Not modeled; omitted on modal)*                                                          | Hidden by default for modals (`SetShowCloseButton(!IsModalDialog())`); `OverrideShowCloseButton()`                                                            | `show-close-button` attribute                          |
-| **Footnote**                   | *(Not modeled)*                                                                            | `ui::DialogModel::Builder::SetFootnote()` / `SetFootnoteView()`                                                                                               | `<div slot="footer">`                                  |
-| **Alert dialog**               | *(Not modeled)*                                                                            | `ui::DialogModel::Builder::SetIsAlertDialog()` (`kAlertDialog`; `kAlert` on Windows)                                                                          | n/a                                                    |
+| Feature / Variant              | Figma Component                                                                            | C++ Views (Desktop)                                                                                                                                           | WebUI (Desktop)                                                                                                   |
+| :----------------------------- | :----------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------- |
+| **Default layout**             | `Dialog` (`DEFAULT`, `323:21350`)                                                          | `views::BubbleDialogModelHost::CreateModal()` or a `views::DialogDelegate` subclass (`BubbleFrameView` + `DialogClientView`)                                  | `<cr-dialog>` wrapping native `<dialog>`                                                                          |
+| **With Illustration layout**   | `Dialog` (`WITH ILLUSTRATION`, `5987:2854`): `Illustration` frame `408×120` above `Header` | `ui::DialogModel::Builder::SetBannerImage(banner, dark_mode_banner)` → `BubbleFrameView::SetHeaderView()` (`ThemeTrackingImageView`)                          | `<slot name="header">`, rendered *below* the title row                                                            |
+| **Title**                      | `Header` → `Title` (`Modal title`)                                                         | `ui::DialogModel::Builder::SetTitle()` / `WidgetDelegate::SetTitle()` → `BubbleFrameView::default_title_`                                                     | `<div slot="title">`                                                                                              |
+| **Subtitle**                   | *(Not modeled in Figma)*                                                                   | `ui::DialogModel::Builder::SetSubtitle()`                                                                                                                     | Custom element in `header`/`body` slot                                                                            |
+| **Content area**               | `Content Area` (`neutral-container` placeholder)                                           | DialogModel fields / `SetContentsView()`                                                                                                                      | `<div slot="body">`                                                                                               |
+| **Button bar**                 | `Button Bar` (`justify-between`, `pt` 16)                                                  | `DialogClientView` button row (`views::TableLayout`: `[extra] … [cancel][ok]`, or `[extra] … [ok][cancel]` on Windows)                                        | `<div slot="button-container">`                                                                                   |
+| **Primary (trailing pair)**    | `Buttons` `Variant=Primary`                                                                | `ui::mojom::DialogButton::kOk` → default style `ui::ButtonStyle::kProminent`                                                                                  | `<cr-button class="action-button">`                                                                               |
+| **Tonal (trailing pair)**      | `Buttons` `Variant=Tonal`                                                                  | `ui::mojom::DialogButton::kCancel` → default style `ui::ButtonStyle::kTonal` (non-default buttons)                                                            | `<cr-button class="tonal-button">` / `.cancel-button`                                                             |
+| **Outlined (leading / extra)** | `Buttons` `Variant=Outlined`                                                               | `ui::DialogModel::Builder::AddExtraButton()` / `DialogDelegate::SetExtraView()`. `views::MdTextButton` uses `ui::ButtonStyle::kDefault` unless a style is set | Leading `<cr-button>` in `button-container`, pushed to the leading edge manually (e.g. `margin-inline-end: auto`) |
+| **Close (X) button**           | *(Not modeled; omitted on modal)*                                                          | Hidden by default for modals (`SetShowCloseButton(!IsModalDialog())`); `OverrideShowCloseButton()`                                                            | `show-close-button` attribute                                                                                     |
+| **Footnote**                   | *(Not modeled)*                                                                            | `ui::DialogModel::Builder::SetFootnote()` / `SetFootnoteView()`                                                                                               | `<div slot="footer">`                                                                                             |
+| **Alert dialog**               | *(Not modeled)*                                                                            | `ui::DialogModel::Builder::SetIsAlertDialog()` (`kAlertDialog`; `kAlert` on Windows)                                                                          | n/a                                                                                                               |
+
+> [!NOTE] `<cr-dialog>` has no opinion on its buttons. It applies no styling to
+> slotted buttons and has no equivalent of the Views dialog buttons
+> (`kOk`/`kCancel`). The WebUI classes above are regular `<cr-button>` styles
+> that the consumer chooses.
 
 ______________________________________________________________________
 
@@ -131,11 +136,25 @@ ______________________________________________________________________
 
 ### 1. Button order is platform-dependent
 
-Figma shows `[Outlined] … [Tonal][Primary]`.
-`DialogClientView::GetButtonRowViews()` swaps OK and Cancel when
-`PlatformStyle::kIsOkButtonLeading` is true (Windows), which gives
-`[extra] … [OK][Cancel]`. Also, `PlatformStyle::kDialogDefaultButtonCanBeCancel`
-is `false` on macOS.
+Figma shows one fixed order, `[Outlined] … [Tonal][Primary]`, with the primary
+button on the far right. That isn't a rule: the order of the trailing pair
+follows the platform's convention.
+
+- **Windows** puts the default (prominent) action first, reading left to right:
+  `[extra] … [OK][Cancel]`.
+- **macOS** reverses this and puts the safe option first:
+  `[extra] … [Cancel][OK]`. Linux and ChromeOS use the same order as macOS.
+
+Views dialogs (`ui::DialogModel` / `views::DialogDelegate`) declare their
+buttons semantically (`kOk`, `kCancel`), and `DialogClientView` puts them in
+order for the platform the code is built for.
+`DialogClientView::GetButtonRowViews()` and `UpdateButtonsFromModel()` swap OK
+and Cancel when `PlatformStyle::kIsOkButtonLeading` (`BUILDFLAG(IS_WIN)`) is
+true. Also, `PlatformStyle::kDialogDefaultButtonCanBeCancel` is `false` on
+macOS. Callers shouldn't build their own button order.
+
+WebUI `<cr-dialog>` doesn't reorder buttons. They appear in markup order on
+every platform (by convention `[Cancel][Action]`).
 
 ### 2. Linked button widths
 
@@ -168,6 +187,9 @@ ______________________________________________________________________
   example "Delete" or "Turn on"). Use `kCancel` (`kTonal`) for the dismissive
   action. Use the leading extra button (`kDefault` / Outlined) sparingly, for
   one secondary flow such as "Learn more".
+- Don't design or code a fixed left/right position for the primary button.
+  Declare `kOk` / `kCancel` and let `DialogClientView` order them for the
+  platform (see §5.1).
 - For the `With Illustration` layout, provide both light and dark assets with
   `SetBannerImage(banner, dark_mode_banner)`.
 
@@ -205,4 +227,5 @@ ______________________________________________________________________
 > **Not verified**: rendered pixels or screenshots; the exact macOS native
 > shadow; `--color-webui-dialog-background` resolution; `kColorShadowBase` under
 > every theme; body text typography in real dialogs; final resolved
-> `main_image_` size; the dark theme (Figma only shows light).
+> `main_image_` size; dark-mode color values (only light-mode variable values
+> were read from Figma).
