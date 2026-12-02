@@ -25,7 +25,7 @@ ${this.recordReplayEnabled_ ? html`
         </button>
         <button id="start-recording" class="icon-btn" type="button"
             aria-label="Start new recording" title="Start new recording"
-            ?disabled="${this.isRecording_}"
+            ?disabled="${this.isRecording_ || this.isCompiling_}"
             @click="${this.onStartRecordingClick_}">
           <cr-icon class="g-icon" icon="context-hub:edit-square"
               aria-hidden="true">
@@ -190,6 +190,50 @@ ${this.recordReplayEnabled_ ? html`
           ` : ''}
         </div>
       </div>
+
+      ${this.hasRecordedArtifacts_() ? html`
+        <div class="saved-module">
+          <div class="skill-card">
+            <div class="dialog-header">
+              <h2>Ready to create your skill</h2>
+            </div>
+            <div class="dialog-content">
+              <p class="skill-card-desc">
+                Turn your recorded actions and voice instructions into a
+                reusable Gemini skill.
+              </p>
+              <div class="sp-compiled-data">
+                <button id="toggle-compiled-prompt"
+                    type="button" aria-expanded="${this.showCompiledPrompt_}"
+                    @click="${this.onToggleCompiledPromptClick_}">
+                  <span>Compiled Context Prompt</span>
+                  <span class="toggle-label">
+                    ${this.showCompiledPrompt_ ? 'Hide' : 'Show'}
+                  </span>
+                </button>
+                ${this.showCompiledPrompt_ ? html`
+                  <textarea class="sp-compiled-prompt" readonly
+                      aria-label="Compiled Context Prompt"
+                      .value="${this.sessionData_?.compiledPromptPreview ?? ''}"
+                      ></textarea>
+                ` : ''}
+              </div>
+              <div class="dialog-footer">
+                <button id="create-skill" class="btn tonal full" type="button"
+                    ?disabled="${this.isCompiling_}"
+                    @click="${this.onCreateSkillClick_}">
+                  ${this.isCompiling_ ?
+                      'Compiling Skill...' :
+                      'Create Skill with Gemini'}
+                </button>
+              </div>
+              ${this.mesResponse_ ? html`
+                <pre class="mes-response">${this.mesResponse_}</pre>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      ` : ''}
     </div>
 
     <div class="input-wrapper">
@@ -219,6 +263,7 @@ ${this.recordReplayEnabled_ ? html`
             <button id="record-toggle"
                 class="send-btn ${this.isRecording_ ? 'is-live' : ''}"
                 type="button"
+                ?disabled="${this.isCompiling_}"
                 aria-label="${this.isRecording_ ?
                     'Stop recording' :
                     'Start recording'}"

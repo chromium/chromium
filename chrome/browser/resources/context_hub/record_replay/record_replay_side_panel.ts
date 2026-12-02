@@ -15,10 +15,11 @@ import type {SkillRecordingAction, SkillRecordingSessionData} from '../context_h
 
 import {getCss} from './record_replay_side_panel.css.js';
 import {getHtml} from './record_replay_side_panel.html.js';
-import {applyActionUpdate, applyTranscriptUpdate, getSafeScreenshotDataUrl, isRecordReplayEnabled, rehydrateRecordingState} from './record_replay_utils.js';
+import {applyActionUpdate, applyTranscriptUpdate, getSafeScreenshotDataUrl, hasRecordedArtifacts, isRecordReplayEnabled, rehydrateRecordingState} from './record_replay_utils.js';
 import type {LiveActionEntry, TranscriptEntry} from './record_replay_utils.js';
 
 const AUTO_SCROLL_THRESHOLD_PX = 48;
+const NO_MES_RESPONSE_FALLBACK = 'No response returned from MES.';
 
 interface RenderedStep {
   index: number;
@@ -48,23 +49,32 @@ export class RecordReplaySidePanelElement extends CrLitElement {
   static override get properties() {
     return {
       collapsedStepIndices_: {type: Object, state: true},
+      isCompiling_: {type: Boolean, state: true},
       isRecording_: {type: Boolean, state: true},
       liveActions_: {type: Array, state: true},
+      mesResponse_: {type: String, state: true},
       preStepTranscriptText_: {type: String, state: true},
       renderedSteps_: {type: Array, state: true},
+      sessionData_: {type: Object, state: true},
+      showCompiledPrompt_: {type: Boolean, state: true},
       stepsCollapsed_: {type: Boolean, state: true},
       transcripts_: {type: Array, state: true},
     };
   }
 
   private accessor collapsedStepIndices_: Set<number> = new Set();
+  protected accessor isCompiling_: boolean = false;
   protected accessor isRecording_: boolean = false;
   private accessor liveActions_: LiveActionEntry[] = [];
+  protected accessor mesResponse_: string = '';
   protected accessor preStepTranscriptText_: string = '';
   protected accessor renderedSteps_: RenderedStep[] = [];
+  protected accessor sessionData_: SkillRecordingSessionData|null = null;
+  protected accessor showCompiledPrompt_: boolean = false;
   protected accessor stepsCollapsed_: boolean = false;
   private accessor transcripts_: TranscriptEntry[] = [];
 
+  private compileRequestId_: number = 0;
   // True while the initial `getSkillRecordingState()` fetch is in flight so
   // live action/transcript updates are buffered instead of dropped.
   private isRehydrating_: boolean = false;
@@ -144,6 +154,8 @@ export class RecordReplaySidePanelElement extends CrLitElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     ++this.recordingSessionId_;
+    ++this.compileRequestId_;
+    this.isCompiling_ = false;
     this.isRecording_ = false;
     this.isRehydrating_ = false;
     this.pendingActions_ = [];
@@ -183,10 +195,15 @@ export class RecordReplaySidePanelElement extends CrLitElement {
       if (!this.isConnected || sessionId !== this.recordingSessionId_) {
         return;
       }
+      ++this.compileRequestId_;
+      this.isCompiling_ = false;
+      this.mesResponse_ = '';
+      this.showCompiledPrompt_ = false;
       if (state.isRecording) {
         const {liveActions, transcripts} = rehydrateRecordingState(
             state, this.pendingActions_, this.pendingTranscripts_);
         this.isRecording_ = true;
+        this.sessionData_ = null;
         this.liveActions_ = liveActions;
         this.transcripts_ = transcripts;
         this.collapsedStepIndices_ = new Set();
@@ -197,12 +214,18 @@ export class RecordReplaySidePanelElement extends CrLitElement {
         const {liveActions, transcripts} =
             rehydrateRecordingState(state, [], []);
         this.isRecording_ = false;
+        this.sessionData_ = {
+          actions: state.actions,
+          transcripts: state.transcripts,
+          compiledPromptPreview: state.compiledPromptPreview,
+        };
         this.liveActions_ = liveActions;
         this.transcripts_ = transcripts;
         this.collapsedStepIndices_ = new Set();
         void this.scrollToBottom_();
       } else {
         this.isRecording_ = false;
+        this.sessionData_ = null;
         this.liveActions_ = [];
         this.transcripts_ = [];
         this.collapsedStepIndices_ = new Set();
@@ -222,17 +245,28 @@ export class RecordReplaySidePanelElement extends CrLitElement {
 
   private resetForNewSession_() {
     ++this.recordingSessionId_;
+    ++this.compileRequestId_;
     this.isRehydrating_ = false;
     this.pendingActions_ = [];
     this.pendingTranscripts_ = [];
+    this.isCompiling_ = false;
     this.isRecording_ = true;
+    this.sessionData_ = null;
     this.liveActions_ = [];
     this.transcripts_ = [];
+    this.mesResponse_ = '';
+    this.showCompiledPrompt_ = false;
     this.stepsCollapsed_ = false;
     this.collapsedStepIndices_ = new Set();
   }
 
   private finalizeSession_(data: SkillRecordingSessionData) {
+    const wasNearBottom = this.isNearBottom_();
+    ++this.compileRequestId_;
+    this.isCompiling_ = false;
+    this.mesResponse_ = '';
+    this.showCompiledPrompt_ = false;
+    this.sessionData_ = data;
     const {liveActions, transcripts} = rehydrateRecordingState(
         {
           isRecording: false,
@@ -244,10 +278,13 @@ export class RecordReplaySidePanelElement extends CrLitElement {
     this.liveActions_ = liveActions;
     this.transcripts_ = transcripts;
     this.isRecording_ = false;
+    if (wasNearBottom && this.hasRecordedArtifacts_()) {
+      void this.scrollToBottom_();
+    }
   }
 
   protected onStartRecordingClick_() {
-    if (!this.recordReplayEnabled_ || this.isRecording_) {
+    if (!this.recordReplayEnabled_ || this.isRecording_ || this.isCompiling_) {
       return;
     }
 
@@ -278,6 +315,10 @@ export class RecordReplaySidePanelElement extends CrLitElement {
     browserProxyFactory.getInstance().handler.closeRecordReplaySidePanel();
   }
 
+  protected onToggleCompiledPromptClick_() {
+    this.showCompiledPrompt_ = !this.showCompiledPrompt_;
+  }
+
   protected onToggleStepsClick_() {
     this.stepsCollapsed_ = !this.stepsCollapsed_;
   }
@@ -304,6 +345,11 @@ export class RecordReplaySidePanelElement extends CrLitElement {
   protected hasRecordedContent_(): boolean {
     return this.renderedSteps_.length > 0 ||
         this.preStepTranscriptText_.length > 0;
+  }
+
+  protected hasRecordedArtifacts_(): boolean {
+    return hasRecordedArtifacts(
+        this.isRecording_, this.sessionData_, this.transcripts_);
   }
 
   protected getWorklogHeaderLabel_(): string {
@@ -388,6 +434,40 @@ export class RecordReplaySidePanelElement extends CrLitElement {
     const feed = this.shadowRoot.querySelector<HTMLElement>('#live-feed');
     if (feed) {
       feed.scrollTop = feed.scrollHeight;
+    }
+  }
+
+  protected async onCreateSkillClick_() {
+    if (!this.hasRecordedArtifacts_() || this.isCompiling_ ||
+        this.isRehydrating_) {
+      return;
+    }
+
+    const requestId = ++this.compileRequestId_;
+    this.isCompiling_ = true;
+    this.mesResponse_ = '';
+    let response = NO_MES_RESPONSE_FALLBACK;
+    try {
+      const {skillInstructions} = await browserProxyFactory.getInstance()
+                                      .handler.generateSkillFromRecording();
+      if (requestId !== this.compileRequestId_) {
+        return;
+      }
+      response = skillInstructions || NO_MES_RESPONSE_FALLBACK;
+    } catch (e) {
+      if (requestId !== this.compileRequestId_) {
+        return;
+      }
+      console.error('Failed to generate skill from recording:', e);
+    } finally {
+      if (requestId === this.compileRequestId_) {
+        this.isCompiling_ = false;
+      }
+    }
+    const wasNearBottom = this.isNearBottom_();
+    this.mesResponse_ = response;
+    if (wasNearBottom) {
+      void this.scrollToBottom_();
     }
   }
 }

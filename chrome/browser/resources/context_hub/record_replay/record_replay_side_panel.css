@@ -18,6 +18,7 @@
   --gem-badge: var(
       --color-sys-secondary-container,
       var(--cr-fallback-color-secondary-container));
+  --gem-blue: var(--color-sys-primary, var(--cr-fallback-color-primary));
   --gem-bubble: var(
       --color-sys-neutral-container,
       var(--cr-fallback-color-neutral-container));
@@ -564,6 +565,110 @@
   }
 }
 
+.saved-module {
+  animation: step-in 240ms cubic-bezier(0.2, 0, 0, 1) both;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 16px 16px;
+}
+
+.skill-card {
+  background: var(--gem-plate);
+  border: 1px solid var(--gem-outline);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+  padding: 16px;
+  width: 100%;
+}
+
+.dialog-header h2 {
+  color: var(--gem-text);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  margin: 0;
+}
+
+.dialog-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skill-card-desc {
+  color: var(--gem-muted);
+  font-size: 13px;
+  line-height: 18px;
+  margin: 0;
+}
+
+.sp-compiled-data {
+  border-top: 1px solid var(--gem-outline);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+#toggle-compiled-prompt {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--gem-muted);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  justify-content: space-between;
+  padding: 2px 0;
+  width: 100%;
+}
+
+#toggle-compiled-prompt:hover {
+  color: var(--gem-text);
+}
+
+.toggle-label {
+  color: var(--gem-blue);
+  font-size: 12px;
+}
+
+.sp-compiled-prompt {
+  background-color: var(--gem-surface-subtle);
+  border: 1px solid var(--gem-outline);
+  border-radius: 10px;
+  color: var(--gem-text);
+  font-family: monospace;
+  font-size: 11px;
+  height: 120px;
+  padding: 8px 10px;
+  resize: vertical;
+  width: 100%;
+}
+
+.mes-response {
+  background-color: var(--gem-surface-subtle);
+  border: 1px solid var(--gem-outline);
+  border-radius: 10px;
+  color: var(--gem-text);
+  font-size: 12px;
+  line-height: 18px;
+  margin: 0;
+  overflow-wrap: break-word;
+  padding: 12px;
+  white-space: pre-wrap;
+}
+
+.dialog-footer {
+  display: flex;
+  gap: 8px;
+}
+
 .btn {
   align-items: center;
   border: 0;
@@ -585,6 +690,10 @@
 .btn:disabled {
   cursor: default;
   opacity: var(--cr-disabled-opacity);
+}
+
+.btn.full {
+  flex: 1;
 }
 
 .btn.tonal {
@@ -716,6 +825,7 @@
 @media (prefers-reduced-motion: reduce) {
   .wl-avatar.is-thinking .gem-spark,
   .rl-snap.is-loading,
+  .saved-module,
   .wl-step {
     animation: none;
   }

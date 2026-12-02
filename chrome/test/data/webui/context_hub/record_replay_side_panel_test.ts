@@ -272,6 +272,163 @@ suite('RecordReplaySidePanel', () => {
         element.shadowRoot.querySelector<HTMLButtonElement>('.wl-toggle');
     assertTrue(!!worklogToggle);
     assertTrue(worklogToggle.textContent.includes('Observed 2 steps'));
+    assertTrue(!!element.shadowRoot.querySelector('.skill-card'));
+  });
+
+  test(
+      'shows skill creation card, toggles prompt preview, and compiles skill',
+      async () => {
+        // Not shown when idle with no artifacts.
+        assertNull(element.shadowRoot.querySelector('.skill-card'));
+
+        callbackRemote.onSkillRecordingStarted();
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertNull(element.shadowRoot.querySelector('.skill-card'));
+
+        // Stopping with recorded actions reveals the skill creation card.
+        callbackRemote.onSkillRecordingStopped({
+          actions: [makeAction('Click Save', 100000n)],
+          transcripts: [],
+          compiledPromptPreview: 'Step 1: Click Save',
+        });
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        assertTrue(!!element.shadowRoot.querySelector('.skill-card'));
+        const togglePromptBtn =
+            element.shadowRoot.querySelector<HTMLButtonElement>(
+                '#toggle-compiled-prompt');
+        assertTrue(!!togglePromptBtn);
+        assertEquals('false', togglePromptBtn.getAttribute('aria-expanded'));
+        assertNull(element.shadowRoot.querySelector('.sp-compiled-prompt'));
+
+        togglePromptBtn.click();
+        await microtasksFinished();
+        assertEquals('true', togglePromptBtn.getAttribute('aria-expanded'));
+        const promptTextarea =
+            element.shadowRoot.querySelector<HTMLTextAreaElement>(
+                '.sp-compiled-prompt');
+        assertTrue(!!promptTextarea);
+        assertEquals('Step 1: Click Save', promptTextarea.value);
+
+        togglePromptBtn.click();
+        await microtasksFinished();
+        assertEquals('false', togglePromptBtn.getAttribute('aria-expanded'));
+        assertNull(element.shadowRoot.querySelector('.sp-compiled-prompt'));
+
+        // Creating a skill disables recording controls while in flight.
+        const compileResolver =
+            new PromiseResolver<{skillInstructions: string}>();
+        handler.setResultFor(
+            'generateSkillFromRecording', compileResolver.promise);
+
+        const startBtn = element.shadowRoot.querySelector<HTMLButtonElement>(
+            '#start-recording');
+        const toggleBtn = element.shadowRoot.querySelector<HTMLButtonElement>(
+            '#record-toggle');
+        const createBtn = element.shadowRoot.querySelector<HTMLButtonElement>(
+            '#create-skill');
+        assertTrue(!!startBtn);
+        assertTrue(!!toggleBtn);
+        assertTrue(!!createBtn);
+
+        createBtn.click();
+        await microtasksFinished();
+        assertEquals(1, handler.getCallCount('generateSkillFromRecording'));
+        assertTrue(createBtn.disabled);
+        assertTrue(startBtn.disabled);
+        assertTrue(toggleBtn.disabled);
+        assertTrue(createBtn.textContent.includes('Compiling Skill...'));
+
+        compileResolver.resolve({skillInstructions: 'Compiled instructions'});
+        await microtasksFinished();
+
+        assertFalse(createBtn.disabled);
+        assertFalse(startBtn.disabled);
+        assertFalse(toggleBtn.disabled);
+        const mesResponse = element.shadowRoot.querySelector('.mes-response');
+        assertTrue(!!mesResponse);
+        assertEquals('Compiled instructions', mesResponse.textContent);
+      });
+
+  test('shows MES fallback on empty response or error', async () => {
+    callbackRemote.onSkillRecordingStopped({
+      actions: [makeAction('Click Save', 100000n)],
+      transcripts: [],
+      compiledPromptPreview: 'preview',
+    });
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    const createBtn =
+        element.shadowRoot.querySelector<HTMLButtonElement>('#create-skill');
+    assertTrue(!!createBtn);
+
+    handler.setResultFor(
+        'generateSkillFromRecording', Promise.resolve({skillInstructions: ''}));
+    createBtn.click();
+    await microtasksFinished();
+
+    let mesResponse = element.shadowRoot.querySelector('.mes-response');
+    assertTrue(!!mesResponse);
+    assertEquals('No response returned from MES.', mesResponse.textContent);
+
+    handler.setResultFor(
+        'generateSkillFromRecording', Promise.reject(new Error('MES error')));
+    createBtn.click();
+    await microtasksFinished();
+
+    mesResponse = element.shadowRoot.querySelector('.mes-response');
+    assertTrue(!!mesResponse);
+    assertEquals('No response returned from MES.', mesResponse.textContent);
+  });
+
+  test('starting new recording cancels in-flight compilation', async () => {
+    const compileResolver = new PromiseResolver<{skillInstructions: string}>();
+    handler.setResultFor('generateSkillFromRecording', compileResolver.promise);
+
+    callbackRemote.onSkillRecordingStopped({
+      actions: [makeAction('Click Save', 100000n)],
+      transcripts: [],
+      compiledPromptPreview: 'preview',
+    });
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    const createBtn =
+        element.shadowRoot.querySelector<HTMLButtonElement>('#create-skill');
+    const toggleBtn =
+        element.shadowRoot.querySelector<HTMLButtonElement>('#record-toggle');
+    assertTrue(!!createBtn);
+    assertTrue(!!toggleBtn);
+    createBtn.click();
+    await microtasksFinished();
+    assertTrue(createBtn.disabled);
+
+    // Starting a new recording resets compilation state and hides the card.
+    callbackRemote.onSkillRecordingStarted();
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertNull(element.shadowRoot.querySelector('.skill-card'));
+    assertFalse(toggleBtn.disabled);
+
+    // Finish the new recording so `.skill-card` is mounted again before
+    // resolving the stale compilation promise, verifying the stale-reply guard.
+    callbackRemote.onSkillRecordingStopped({
+      actions: [makeAction('Click Next', 200000n)],
+      transcripts: [],
+      compiledPromptPreview: 'new preview',
+    });
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertTrue(!!element.shadowRoot.querySelector('.skill-card'));
+
+    // Resolving the stale compilation promise has no effect.
+    compileResolver.resolve({skillInstructions: 'Stale instructions'});
+    await microtasksFinished();
+    assertTrue(!!element.shadowRoot.querySelector('.skill-card'));
+    assertNull(element.shadowRoot.querySelector('.mes-response'));
   });
 
   test(
