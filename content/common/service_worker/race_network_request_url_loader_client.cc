@@ -35,7 +35,7 @@ namespace content {
 // ServiceWorkerRaceNetworkRequestURLLoaderClient when the fetch handler
 // responds first for Static Routing race requests.
 BASE_FEATURE(kServiceWorkerRaceNetworkRequestDeprecateTwoPhaseWrite,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Kill switch for crbug.com/559592113.
 BASE_FEATURE(kServiceWorkerAutoPreloadFixRedirectHang,
