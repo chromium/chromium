@@ -74,6 +74,7 @@ source_set("provider") {
   ]
   public_deps = [
     "//base",
+    "//chrome/browser/glic:glic_provider_feature_mojom_shared",
     "//chrome/browser/glic/gemini_enterprise:guest_url",
     "//url",
   ]

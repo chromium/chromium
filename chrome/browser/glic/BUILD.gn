@@ -998,6 +998,11 @@ source_set("impl") {
   }
 }
 
+mojom("glic_provider_feature_mojom") {
+  sources = [ "host/glic_provider_feature.mojom" ]
+  webui_module_path = "/"
+}
+
 mojom("mojo_bindings") {
   sources = [
     "experimental_opt_in/glic_experimental_opt_in.mojom",
@@ -1011,6 +1016,7 @@ mojom("mojo_bindings") {
   webui_module_path = "/"
 
   public_deps = [
+    ":glic_provider_feature_mojom",
     "//chrome/browser/ui/webui/ai_overlay_dialog/tools:mojo_bindings",
     "//chrome/common:actor_webui_mojom",
     "//chrome/common:glic_enums_mojom",

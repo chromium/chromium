@@ -32,6 +32,7 @@ import type {                                   //
              InternalsDataPayload,              //
              TriggerInvokeFromInternalsOptions, //
 } from '../glic_internals.mojom-webui.js';
+import type {GlicFeature} from '../glic_provider_feature.mojom-webui.js';
 
 import {getCss} from './glic_internals_app.css.js';
 import {getHtml} from './glic_internals_app.html.js';
@@ -1282,6 +1283,12 @@ export class GlicInternalsAppElement extends CrLitElement {
 
   protected getProviderName_(): string {
     return this.isGeminiEnterprise_() ? 'Gemini Enterprise' : 'Gemini';
+  }
+
+  // Whether the profile's provider supports `feature`. False until the data
+  // loads.
+  protected supportsFeature_(feature: GlicFeature): boolean {
+    return !!this.data_?.supportedFeatures.includes(feature);
   }
 
   protected getDebugSettingsData_():

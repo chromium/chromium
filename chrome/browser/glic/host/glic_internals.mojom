@@ -4,6 +4,7 @@
 
 module glic.mojom;
 
+import "chrome/browser/glic/host/glic_provider_feature.mojom";
 import "chrome/common/glic_enums.mojom";
 import "mojo/public/mojom/base/time.mojom";
 import "url/mojom/url.mojom";
@@ -163,7 +164,9 @@ struct InternalsDataPayload {
   ProfileEnablement enablement;
   ConfigInfo config;
   bool show_error_allowed;
-  bool experimental_triggering_enabled;
+  // The features that the profile's provider supports
+  // (`GlicProviderSpec::SupportsFeature()`).
+  array<GlicFeature> supported_features;
   InternalsDebugInfo debug_info;
   TieredRolloutInfo tiered_rollout_info;
   bool hotkey_global_scope_migrated_v2;

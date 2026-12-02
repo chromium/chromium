@@ -3,7 +3,9 @@
 // found in the LICENSE file.
 
 #include <utility>
+#include <vector>
 
+#include "base/containers/enum_set.h"
 #include "base/run_loop.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -23,6 +25,7 @@
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_fre_store.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
@@ -90,6 +93,19 @@ mojom::InternalsDataPayloadPtr GetInternalsData(
   base::test::TestFuture<mojom::InternalsDataPayloadPtr> future;
   remote->GetInternalsDataPayload(future.GetCallback());
   return future.Take();
+}
+
+// Returns the features that the provider spec of `profile` supports, as the
+// page handler should report them.
+std::vector<mojom::GlicFeature> GetExpectedSupportedFeatures(Profile* profile) {
+  const GlicProviderSpec& spec = GetGlicProviderSpec(profile);
+  std::vector<mojom::GlicFeature> features;
+  for (GlicFeature feature : base::EnumSet<GlicFeature>::All()) {
+    if (spec.SupportsFeature(feature)) {
+      features.push_back(feature);
+    }
+  }
+  return features;
 }
 
 }  // namespace
@@ -166,6 +182,8 @@ IN_PROC_BROWSER_TEST_F(GlicInternalsBrowserTest, ReportsGeminiProvider) {
 
   EXPECT_EQ(data->provider, mojom::GlicProviderType::kGemini);
   EXPECT_TRUE(data->enablement->gemini_account_eligibility_checked);
+  EXPECT_EQ(data->supported_features,
+            GetExpectedSupportedFeatures(chrome_test_utils::GetProfile(this)));
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInternalsGeicBrowserTest, ReportsGeicProvider) {
@@ -181,6 +199,7 @@ IN_PROC_BROWSER_TEST_F(GlicInternalsGeicBrowserTest, ReportsGeicProvider) {
             mojom::ActuationEligibility::kProviderUnsupported);
   EXPECT_EQ(data->enablement->glic_api_actuation_eligibility,
             mojom::ActuationEligibility::kProviderUnsupported);
+  EXPECT_EQ(data->supported_features, GetExpectedSupportedFeatures(profile));
 
   // `fre_is_consented` reads the GEiC FRE.
   EXPECT_FALSE(data->enablement->fre_is_consented);

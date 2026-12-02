@@ -55,10 +55,12 @@ build_webui("build") {
   extra_grdp_files = [ "$target_gen_dir/glic_api_injection.grdp" ]
 
   mojo_files_deps = [
+    "//chrome/browser/glic:glic_provider_feature_mojom_ts__generator",
     "//chrome/browser/glic:mojo_bindings_ts__generator",
     "//chrome/common:glic_enums_mojom_ts__generator",
   ]
   mojo_files = [
+    "$root_gen_dir/chrome/browser/glic/host/glic_provider_feature.mojom-webui.ts",
     "$root_gen_dir/chrome/browser/glic/host/glic_internals.mojom-webui.ts",
     "$root_gen_dir/chrome/browser/glic/host/glic_overlay.mojom-webui.ts",
     "$root_gen_dir/chrome/browser/glic/host/glic_webui.mojom-webui.ts",

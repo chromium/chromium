@@ -5,6 +5,7 @@
 import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {InvocationSource} from '../glic_enums.mojom-webui.js';
+import {GlicFeature} from '../glic_provider_feature.mojom-webui.js';
 
 import type {GlicInternalsAppElement} from './glic_internals_app.js';
 
@@ -938,7 +939,7 @@ export function getHtml(this: GlicInternalsAppElement) {
             @change="${this.onHotkeyGlobalScopeMigratedChange_}">
           Hotkey Global Scope Migrated V2
         </cr-checkbox>
-        ${this.data_?.experimentalTriggeringEnabled ? html`
+        ${this.supportsFeature_(GlicFeature.kExperimentalTriggering) ? html`
           <cr-checkbox ?checked="${this.isExperimentalOptInConsentMet_()}"
               ?disabled="${!this.isExperimentalOptInConsentMet_()}"
               @change="${this.onExperimentalConsentChange_}">
