@@ -19,6 +19,9 @@ class PanelVisibilityDependentHotkeyManagerBrowserTest
 IN_PROC_BROWSER_TEST_F(PanelVisibilityDependentHotkeyManagerBrowserTest,
                        FocusToggleTogglesFocus) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  // With the native loading placeholder, there are no contents to focus until
+  // the client loads.
+  ASSERT_OK(WaitForGlicClient(instance));
 
   // Glic should have focus.
   ASSERT_OK(FocusGlic(instance));

@@ -235,6 +235,7 @@ class GlicInteractiveContextMenuTestBase
     if (glic::GlicKeyedService::IsNoWebviewEnabled(browser()->GetProfile())) {
       return Steps(UninstrumentWebContents(glic::kGlicContentsElementId, false),
                    UninstrumentWebContents(glic::kGlicHostElementId, false),
+                   WaitForGlicViewWebContents(),
                    InAnyContext(Steps(
                        InstrumentNonTabWebView(glic::kGlicContentsElementId,
                                                kGlicViewElementId),

@@ -888,10 +888,15 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithSendTabToSelf,
 class GlicApiTestForNoWebUiLoader : public GlicApiTest {
  public:
   GlicApiTestForNoWebUiLoader() {
+    // The native loading placeholder also skips the WebUI loader, so disable it
+    // to test kGlicNoWebUiLoader on its own.
     if (GetParam().enable_no_web_ui_loader) {
-      feature_list_.InitWithFeatures({features::kGlicNoWebUiLoader}, {});
+      feature_list_.InitWithFeatures({features::kGlicNoWebUiLoader},
+                                     {features::kGlicNativeLoadingPlaceholder});
     } else {
-      feature_list_.InitWithFeatures({}, {features::kGlicNoWebUiLoader});
+      feature_list_.InitWithFeatures({},
+                                     {features::kGlicNoWebUiLoader,
+                                      features::kGlicNativeLoadingPlaceholder});
     }
   }
 
@@ -929,7 +934,9 @@ class GlicApiTestForShowLoaderUntilMainPageOnload : public GlicApiTest {
         {features::kGlicWebClientLoadTimes,
          {{features::kGlicPreLoadingTimeMs.name, "0"},
           {features::kGlicMinLoadingTimeMs.name, "50"}}}};
-    std::vector<base::test::FeatureRef> disabled_features;
+    std::vector<base::test::FeatureRef> disabled_features = {
+        // The native loading placeholder skips the WebUI loader this checks.
+        features::kGlicNativeLoadingPlaceholder};
     if (GetParam().enable_show_loader_until_main_page_onload) {
       enabled_features.push_back(
           {features::kGlicSsr,
@@ -3311,7 +3318,9 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testSorryPageBeforeInitialize) {
   }));
   if (ExpectsNoWebview()) {
     ASSERT_OK(WaitForDisplayState(
-        GlicNoWebviewContentsManager::DisplayState::kShowingOverlay));
+        features::IsGlicNativeLoadingPlaceholderEnabled()
+            ? GlicNoWebviewContentsManager::DisplayState::kShowingNativeLoading
+            : GlicNoWebviewContentsManager::DisplayState::kShowingOverlay));
   } else {
     ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kFinishLoading));
   }
@@ -3358,7 +3367,9 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testSorryPageAfterInitialize) {
   })) << "Glic guest frame never changed.";
   if (ExpectsNoWebview()) {
     ASSERT_OK(WaitForDisplayState(
-        GlicNoWebviewContentsManager::DisplayState::kShowingOverlay));
+        features::IsGlicNativeLoadingPlaceholderEnabled()
+            ? GlicNoWebviewContentsManager::DisplayState::kShowingNativeLoading
+            : GlicNoWebviewContentsManager::DisplayState::kShowingOverlay));
   } else {
     ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kFinishLoading));
   }
@@ -3838,16 +3849,21 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testInitializeFails) {
                 BucketsAre(Bucket(6 /*CLIENT_ERROR*/, 1)));
 
     // Verify WebUiState transitions and error metrics update immediately during
-    // the session before the panel closes.
+    // the session before the panel closes. The native loading placeholder
+    // skips kShowLoading and goes straight to kFinishLoading.
+    std::vector<Bucket> expected_states = {
+        Bucket(mojom::WebUiState::kBeginLoad, 1),
+        Bucket(mojom::WebUiState::kFinishLoading, 1),
+        Bucket(mojom::WebUiState::kWarmed, 1),
+        Bucket(mojom::WebUiState::kError, 1)};
+    if (!features::IsGlicNativeLoadingPlaceholderEnabled()) {
+      expected_states.push_back(Bucket(mojom::WebUiState::kShowLoading, 1));
+    }
     EXPECT_THAT(
         histogram_tester.GetAllSamplesForPrefix("Glic.Fre.PanelWebUiState"),
         UnorderedElementsAre(
             Pair("Glic.Fre.PanelWebUiState",
-                 BucketsAre(Bucket(mojom::WebUiState::kBeginLoad, 1),
-                            Bucket(mojom::WebUiState::kShowLoading, 1),
-                            Bucket(mojom::WebUiState::kFinishLoading, 1),
-                            Bucket(mojom::WebUiState::kWarmed, 1),
-                            Bucket(mojom::WebUiState::kError, 1))),
+                 testing::UnorderedElementsAreArray(expected_states)),
             Pair("Glic.Fre.PanelWebUiState.Error",
                  BucketsAre(Bucket(6 /*CLIENT_ERROR*/, 1)))));
 

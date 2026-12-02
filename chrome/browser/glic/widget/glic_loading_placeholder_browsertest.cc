@@ -53,9 +53,11 @@ class GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest
  public:
   GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest() {
     SetGlicPagePath("/glic/test_data/page.html");
+    // These tests check the placeholder while the guest is loading. kGlicSsr
+    // ends loading at guest onload, so disable it.
     feature_list_.InitWithFeatures(
         {features::kGlicNoWebview, features::kGlicNativeLoadingPlaceholder},
-        {});
+        {features::kGlicSsr});
   }
 
  private:
@@ -258,10 +260,12 @@ class GlicNoWebviewNoWebUiLoaderDesktopBrowserTest : public GlicBrowserTest {
  public:
   GlicNoWebviewNoWebUiLoaderDesktopBrowserTest() {
     SetGlicPagePath("/glic/test_data/page.html");
+    // kGlicSsr would also hide the placeholder at guest onload, which could
+    // make these checks pass without kGlicNoWebUiLoader.
     feature_list_.InitWithFeatures(
         {features::kGlicNoWebview, features::kGlicNativeLoadingPlaceholder,
          features::kGlicNoWebUiLoader},
-        {});
+        {features::kGlicSsr});
   }
 
  private:
@@ -330,13 +334,14 @@ class GlicLegacyWebviewTimeoutDesktopBrowserTest : public GlicBrowserTest {
  public:
   GlicLegacyWebviewTimeoutDesktopBrowserTest() {
     SetGlicPagePath("/glic/test_data/page.html");
+    // kGlicSsr would hide the placeholder at guest onload, before the timeout.
     feature_list_.InitWithFeaturesAndParameters(
         {{features::kGlicNativeLoadingPlaceholder, {}},
          {features::kGlicWebClientLoadTimes,
           {{features::kGlicPreLoadingTimeMs.name, "0"},
            {features::kGlicMinLoadingTimeMs.name, "10"},
            {features::kGlicMaxLoadingTimeMs.name, "100"}}}},
-        {features::kGlicNoWebview});
+        {features::kGlicNoWebview, features::kGlicSsr});
   }
 
  private:

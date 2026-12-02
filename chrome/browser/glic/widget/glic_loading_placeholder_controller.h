@@ -52,6 +52,8 @@ class GlicLoadingPlaceholderController {
  private:
   void EnsurePlaceholderView();
   void UpdateLoadingCapturer();
+  // Hands focus from the placeholder to `web_contents`.
+  void RestoreFocusToWebContents(content::WebContents* web_contents);
 
   const raw_ref<GlicView> glic_view_;
   GlicLoadingPlaceholderView::Mode mode_ =

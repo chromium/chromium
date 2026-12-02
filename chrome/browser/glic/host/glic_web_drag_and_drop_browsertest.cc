@@ -407,6 +407,9 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * glic_instance,
                        OpenGlicForActiveTab());
+  // With kGlicNativeLoadingPlaceholder, `webui_contents()` is null while the
+  // native placeholder covers the panel, so wait for the client first.
+  ASSERT_OK(WaitForGlicClient());
   content::WebContents* glic_webui = glic_instance->host().webui_contents();
   ASSERT_TRUE(glic_webui);
 

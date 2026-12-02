@@ -70,7 +70,9 @@
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/interactive_test.h"
 #include "ui/events/test/event_generator.h"
+#include "ui/views/controls/webview/webview.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/view_utils.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -228,6 +230,7 @@ class InteractiveGlicTestMixin : public T {
           steps = Api::Steps(
               Api::UninstrumentWebContents(kGlicContentsElementId, false),
               Api::UninstrumentWebContents(kGlicHostElementId, false),
+              WaitForGlicViewWebContents(),
               Api::InAnyContext(Api::Steps(
                   Api::InstrumentNonTabWebView(kGlicContentsElementId,
                                                kGlicViewElementId),
@@ -342,6 +345,7 @@ class InteractiveGlicTestMixin : public T {
               Api::ObserveState(internal::kGlicInstanceCoordinatorState,
                                 std::ref(window_controller),
                                 std::move(active_tab)),
+              WaitForGlicViewWebContents(),
               Api::InAnyContext(Api::Steps(
                   Api::InstrumentNonTabWebView(kGlicContentsElementId,
                                                kGlicViewElementId),
@@ -378,6 +382,7 @@ class InteractiveGlicTestMixin : public T {
             Api::ObserveState(internal::kGlicInstanceCoordinatorState,
                               std::ref(window_controller),
                               std::move(active_tab)),
+            WaitForGlicViewWebContents(),
             Api::InAnyContext(Api::InstrumentNonTabWebView(kGlicHostElementId,
                                                            kGlicViewElementId)),
             Api::WaitForState(internal::kGlicInstanceCoordinatorState,
@@ -479,6 +484,28 @@ class InteractiveGlicTestMixin : public T {
         description, base::OwnedRef(std::optional<std::string>()),
         base::OwnedRef(std::optional<base::TimeTicks>()));
     return Api::PollUntil(callback, description);
+  }
+
+  // Waits until a visible GlicView holds WebContents. With
+  // kGlicNativeLoadingPlaceholder, GlicView shows a native placeholder and has
+  // no WebContents until the web client loads, but InstrumentNonTabWebView()
+  // CHECKs that the WebView already has WebContents. This looks up GlicView by
+  // element identifier so it does not depend on `instance_tracker_`.
+  auto WaitForGlicViewWebContents() {
+    return Api::PollUntil(
+        []() {
+          for (views::View* view : views::ElementTrackerViews::GetInstance()
+                                       ->GetAllMatchingViewsInAnyContext(
+                                           kGlicViewElementId,
+                                           /*require_visible=*/true)) {
+            auto* web_view = views::AsViewClass<views::WebView>(view);
+            if (web_view && web_view->web_contents()) {
+              return true;
+            }
+          }
+          return false;
+        },
+        "WaitForGlicViewWebContents");
   }
 
   auto WaitForGlicOpen() {

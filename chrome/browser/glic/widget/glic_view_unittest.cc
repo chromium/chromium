@@ -5,8 +5,10 @@
 #include "chrome/browser/glic/widget/glic_view.h"
 
 #include <memory>
+#include <vector>
 
 #include "base/i18n/rtl.h"
+#include "base/memory/raw_ptr.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/icu_test_util.h"
@@ -35,6 +37,7 @@
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/drop_data.h"
 #include "content/public/test/test_renderer_host.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/page/drag_operation.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
@@ -1237,6 +1240,142 @@ TEST_F(GlicViewTest,
   EXPECT_NE(view->GetFocusBehavior(), views::View::FocusBehavior::NEVER);
   EXPECT_TRUE(view->GetViewAccessibility().IsAccessibilityFocusable());
   EXPECT_EQ(focus_manager->GetStoredFocusView(), view);
+
+  view->SetWebContents(nullptr);
+}
+
+// When the placeholder hides before the guest WebContents attaches, focus is
+// handed to the contents on attach, but only if the Glic widget is still
+// active. Otherwise focusing would pull focus back from the window the user
+// switched to.
+TEST_F(GlicViewTest,
+       LoadingPlaceholder_DeferredFocusRestoreOnlyWhenWidgetActive) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+
+  for (const bool glic_still_active : {true, false}) {
+    SCOPED_TRACE(testing::Message()
+                 << "glic_still_active=" << glic_still_active);
+    auto detached_view =
+        std::make_unique<GlicView>(profile(), gfx::Size(400, 500), nullptr);
+    GlicView* view = detached_view.get();
+    view->ConfigureLoadingPlaceholder(
+        GlicLoadingPlaceholderView::Mode::kFloating, base::DoNothing());
+    view->SetShowingLoadingPlaceholder(true);
+
+    auto delegate =
+        GlicWidget::CreateWidgetDelegate(std::move(detached_view), false);
+    auto widget =
+        GlicWidget::Create(delegate.get(), profile(),
+                           gfx::Rect(10, 10, 400, 500), false, GetContext());
+    widget->Show();
+    widget->Activate();
+    views::FocusManager* focus_manager = widget->GetFocusManager();
+    ASSERT_NE(focus_manager, nullptr);
+
+    view->RequestFocus();
+    ASSERT_EQ(focus_manager->GetFocusedView(),
+              view->loading_placeholder_view_for_testing());
+
+    // Loading ends while the placeholder has focus, but the guest WebContents
+    // isn't attached yet, so the focus handoff is deferred.
+    view->SetShowingLoadingPlaceholder(false);
+
+    // The user switches to another window before the contents attach.
+    std::unique_ptr<views::Widget> other_widget;
+    if (!glic_still_active) {
+      other_widget =
+          CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+      other_widget->Show();
+      other_widget->Activate();
+      ASSERT_FALSE(widget->IsActive());
+    }
+
+    auto web_contents = content::WebContents::Create(
+        content::WebContents::CreateParams(profile()));
+    view->SetWebContents(web_contents.get());
+
+    if (glic_still_active) {
+      EXPECT_TRUE(view->HasFocus());
+    } else {
+      // Glic doesn't take focus back; it focuses the contents when the user
+      // returns to it.
+      EXPECT_FALSE(view->HasFocus());
+      EXPECT_FALSE(widget->IsActive());
+      EXPECT_TRUE(other_widget->IsActive());
+      EXPECT_EQ(focus_manager->GetStoredFocusView(), view);
+    }
+
+    view->SetWebContents(nullptr);
+  }
+}
+
+namespace {
+
+// Records the FocusManager's focus change reason for each focus change.
+class FocusChangeReasonRecorder : public views::FocusChangeListener {
+ public:
+  explicit FocusChangeReasonRecorder(views::FocusManager* focus_manager)
+      : focus_manager_(focus_manager) {
+    focus_manager_->AddFocusChangeListener(this);
+  }
+  ~FocusChangeReasonRecorder() override {
+    focus_manager_->RemoveFocusChangeListener(this);
+  }
+
+  void OnWillChangeFocus(views::View* focused_before,
+                         views::View* focused_now) override {
+    reasons_.push_back(focus_manager_->focus_change_reason());
+  }
+
+  const std::vector<views::FocusManager::FocusChangeReason>& reasons() const {
+    return reasons_;
+  }
+
+ private:
+  raw_ptr<views::FocusManager> focus_manager_;
+  std::vector<views::FocusManager::FocusChangeReason> reasons_;
+};
+
+}  // namespace
+
+// Hiding a focused placeholder must hand focus to the contents directly rather
+// than by tab traversal, which would ask the page for its initial focus. If the
+// page has nothing focusable, the renderer then replies with TakeFocus, which
+// can re-activate Glic after the user has switched away.
+TEST_F(GlicViewTest, LoadingPlaceholder_HideWithFocusDoesNotTraverseFocus) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+
+  auto detached_view =
+      std::make_unique<GlicView>(profile(), gfx::Size(400, 500), nullptr);
+  GlicView* view = detached_view.get();
+  view->ConfigureLoadingPlaceholder(GlicLoadingPlaceholderView::Mode::kFloating,
+                                    base::DoNothing());
+  view->SetShowingLoadingPlaceholder(true);
+  auto web_contents = content::WebContents::Create(
+      content::WebContents::CreateParams(profile()));
+  view->SetWebContents(web_contents.get());
+
+  auto delegate =
+      GlicWidget::CreateWidgetDelegate(std::move(detached_view), false);
+  auto widget =
+      GlicWidget::Create(delegate.get(), profile(), gfx::Rect(10, 10, 400, 500),
+                         false, GetContext());
+  widget->Show();
+  widget->Activate();
+  views::FocusManager* focus_manager = widget->GetFocusManager();
+  ASSERT_NE(focus_manager, nullptr);
+
+  view->RequestFocus();
+  ASSERT_EQ(focus_manager->GetFocusedView(),
+            view->loading_placeholder_view_for_testing());
+
+  FocusChangeReasonRecorder recorder(focus_manager);
+  view->SetShowingLoadingPlaceholder(false);
+
+  EXPECT_EQ(focus_manager->GetFocusedView(), view);
+  EXPECT_THAT(recorder.reasons(),
+              testing::Not(testing::Contains(
+                  views::FocusManager::FocusChangeReason::kFocusTraversal)));
 
   view->SetWebContents(nullptr);
 }

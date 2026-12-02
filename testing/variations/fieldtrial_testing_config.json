@@ -10474,6 +10474,40 @@
             ]
         }
     ],
+    "GlicNativeLoadingPlaceholder": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "GlicNativeLoadingPlaceholder"
+                    ]
+                }
+            ]
+        }
+    ],
+    "GlicNativeLoadingPlaceholderAndroid": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "GlicNativeLoadingPlaceholder"
+                    ]
+                }
+            ]
+        }
+    ],
     "GlicNoWebview": [
         {
             "platforms": [
@@ -10577,6 +10611,46 @@
                     "name": "Enabled_20260106",
                     "enable_features": [
                         "GlicShareImage"
+                    ]
+                }
+            ]
+        }
+    ],
+    "GlicSsr": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "show_loader_until_main_page_onload": "true"
+                    },
+                    "enable_features": [
+                        "GlicSsr"
+                    ]
+                }
+            ]
+        }
+    ],
+    "GlicSsrAndroid": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "show_loader_until_main_page_onload": "true"
+                    },
+                    "enable_features": [
+                        "GlicSsr"
                     ]
                 }
             ]

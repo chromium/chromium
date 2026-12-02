@@ -1215,22 +1215,45 @@ IN_PROC_BROWSER_TEST_P(GlicInternalContextMenuBrowserTest,
   observer.CloseAllSync();
 }
 
-class GlicNoWebviewOverlayContextMenuBrowserTest : public GlicBrowserTest {
+// Runs with the native loading placeholder disabled and enabled. With the
+// placeholder, the overlay only exists while it shows an error or another
+// state.
+class GlicNoWebviewOverlayContextMenuBrowserTest
+    : public GlicBrowserTest,
+      public testing::WithParamInterface<bool> {
  public:
   GlicNoWebviewOverlayContextMenuBrowserTest() {
-    scoped_feature_list_.InitWithFeatures(
-        {features::kGlic, features::kGlicNoWebview}, {});
+    scoped_feature_list_.InitWithFeatureStates(
+        {{features::kGlic, true},
+         {features::kGlicNoWebview, true},
+         {features::kGlicNativeLoadingPlaceholder, GetParam()},
+         {features::kGlicSsr, false}});
   }
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayContextMenuBrowserTest,
+INSTANTIATE_TEST_SUITE_P(,
+                         GlicNoWebviewOverlayContextMenuBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "NativePlaceholder"
+                                             : "WebUiLoader";
+                         });
+
+IN_PROC_BROWSER_TEST_P(GlicNoWebviewOverlayContextMenuBrowserTest,
                        OverlayContextMenuShowsReloadAndSuppressesPageItems) {
   GlicNoWebviewContentsManager manager(GetProfile(), &service()->enabling(),
                                        /*initially_hidden=*/false);
   manager.SetVisibility(content::Visibility::VISIBLE);
+  if (GetParam()) {
+    // The native placeholder replaces the loading overlay, so show an error.
+    manager.SetErrorState(mojom::ErrorPanelType::kError,
+                          ClientLoadErrorReason::kClientError);
+  }
+  ASSERT_EQ(manager.state(),
+            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
   content::WebContents* overlay = manager.overlay_contents();
   ASSERT_TRUE(overlay);
 
