@@ -205,10 +205,11 @@ def _ConvertModule(mojom_node, filename: str) -> dict:
     }
 
 
-def ParseAst(mojom_abspath: str) -> dict:
+def ParseAst(mojom_abspath: str, mojom_relpath: str) -> dict:
     with open(mojom_abspath, encoding='utf-8') as f:
-        tree = parser.Parse(f.read(), mojom_abspath, with_comments=True)
-        return _ConvertModule(tree, mojom_abspath)
+        # Use repo-relative path so mojom_ast.json stays checkout-independent.
+        tree = parser.Parse(f.read(), mojom_relpath, with_comments=True)
+        return _ConvertModule(tree, mojom_relpath)
 
 
 def Main():
@@ -221,7 +222,7 @@ def Main():
     modules = []
     for f in INPUT_MOJOM_FILES:
         abspath = os.path.join(SOURCE_DIR, f)
-        modules.append(ParseAst(abspath))
+        modules.append(ParseAst(abspath, f))
 
     ast_dict = {'modules': modules}
 
