@@ -1271,10 +1271,11 @@ void SigninViewController::ShowDiceSigninTab(
   // loaded. Note that we need to check the original URL, being mindful of
   // possible redirects, but also the navigation hasn't happened yet.
   CHECK(active_contents, base::NotFatalUntil::M162);
-  CHECK_EQ(
+  // TODO(crbug.com/591983579): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_EQ(
       signin_url,
-      active_contents->GetController().GetVisibleEntry()->GetUserTypedURL(),
-      base::NotFatalUntil::M162);
+      active_contents->GetController().GetVisibleEntry()->GetUserTypedURL());
   DiceTabHelper::CreateForWebContents(active_contents);
   DiceTabHelper* tab_helper = DiceTabHelper::FromWebContents(active_contents);
 
