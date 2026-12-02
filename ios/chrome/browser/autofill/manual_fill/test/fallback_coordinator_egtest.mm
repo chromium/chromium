@@ -113,15 +113,12 @@ void OpenAddressManualFillView() {
   OpenAddressManualFillView();
 
   // Tap on a point outside of the popover.
-  // The way EarlGrey taps doesn't go through the window hierarchy. Because of
-  // this, the tap needs to be done in the same window as the popover.
-  [[EarlGrey
-      selectElementWithMatcher:manual_fill::ProfileTableViewWindowMatcher()]
-      performAction:grey_tapAtPoint(CGPointMake(0, 0))];
+  [ChromeEarlGreyUI
+      tapOutsideElementWithMatcher:manual_fill::ProfilesTableViewMatcher()];
 
   // Verify the profiles controller table view is NOT visible.
-  [[EarlGrey selectElementWithMatcher:manual_fill::ProfilesTableViewMatcher()]
-      assertWithMatcher:grey_notVisible()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
+                      manual_fill::ProfilesTableViewMatcher()];
 
   // Tap on the suggestion.
   [[EarlGrey selectElementWithMatcher:AutofillSuggestionViewMatcher()]
