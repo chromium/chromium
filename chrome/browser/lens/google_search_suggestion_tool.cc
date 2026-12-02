@@ -87,6 +87,11 @@ GoogleSearchSuggestionTool::ToolId GoogleSearchSuggestionTool::GetToolId()
   return optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH;
 }
 
+bool GoogleSearchSuggestionTool::IsAllowedForEndpoint(
+    ::selection::mojom::PromptEndpointId endpoint_id) const {
+  return endpoint_id == ::selection::mojom::PromptEndpointId::kGoogleSearch;
+}
+
 std::unique_ptr<::selection::Suggestion>
 GoogleSearchSuggestionTool::CreateSuggestion(
     const ::selection::PageContextWithSelection& context,

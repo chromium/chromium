@@ -4,6 +4,7 @@
 
 #include "chrome/browser/selection/suggestion_service.h"
 
+#include <initializer_list>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -94,6 +95,7 @@ using ::testing::MockFunction;
 using ::testing::Pointee;
 using ::testing::Property;
 using ::testing::Return;
+using ::testing::UnorderedElementsAre;
 
 using SuggestionsFuture =
     TestFuture<std::vector<std::unique_ptr<Suggestion>>, FeedbackZipBuilder>;
@@ -138,6 +140,11 @@ auto SuggestionWithLabel(std::u16string_view label) {
   return Pointee(Property(&Suggestion::GetLabel, label));
 }
 
+auto SuggestionWith(Suggestion::ToolId tool_id, std::u16string label) {
+  return Pointee(AllOf(Property(&Suggestion::GetToolId, tool_id),
+                       Property(&Suggestion::GetLabel, std::move(label))));
+}
+
 auto ToolWithCapabilities(
     optimization_guide::proto::SmartSelectionToolId tool_id,
     auto capabilities_matcher) {
@@ -155,14 +162,16 @@ auto ToolWithCapabilities(
 
 class TestSuggestion : public Suggestion {
  public:
-  explicit TestSuggestion(std::u16string label) : label_(std::move(label)) {}
+  explicit TestSuggestion(
+      std::u16string label,
+      ToolId tool_id =
+          optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME)
+      : label_(std::move(label)), tool_id_(tool_id) {}
   ~TestSuggestion() override = default;
 
   // Suggestion:
   const std::u16string& GetLabel() const override { return label_; }
-  ToolId GetToolId() const override {
-    return optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME;
-  }
+  ToolId GetToolId() const override { return tool_id_; }
   void OnSuggestionPresented() override {}
   void OnSuggestionExecuted() override {}
   mojom::ActionPtr GetAction() const override {
@@ -171,6 +180,7 @@ class TestSuggestion : public Suggestion {
 
  private:
   std::u16string label_;
+  ToolId tool_id_;
 };
 
 class CustomTestTool : public SuggestionTool {
@@ -178,14 +188,22 @@ class CustomTestTool : public SuggestionTool {
   explicit CustomTestTool(
       ToolId tool_id =
           optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
-      std::vector<std::string> capabilities = {})
-      : tool_id_(tool_id), capabilities_(std::move(capabilities)) {}
+      std::vector<std::string> capabilities = {},
+      std::optional<mojom::PromptEndpointId> allowed_endpoint = std::nullopt)
+      : tool_id_(tool_id),
+        capabilities_(std::move(capabilities)),
+        allowed_endpoint_(allowed_endpoint) {}
   ~CustomTestTool() override = default;
 
   ToolId GetToolId() const override { return tool_id_; }
 
   std::vector<std::string> GetCapabilities() const override {
     return capabilities_;
+  }
+
+  bool IsAllowedForEndpoint(
+      mojom::PromptEndpointId endpoint_id) const override {
+    return !allowed_endpoint_.has_value() || *allowed_endpoint_ == endpoint_id;
   }
 
   std::unique_ptr<Suggestion> CreateSuggestion(
@@ -196,12 +214,13 @@ class CustomTestTool : public SuggestionTool {
       return nullptr;
     }
     return std::make_unique<TestSuggestion>(
-        base::UTF8ToUTF16(server_suggestion.label()));
+        base::UTF8ToUTF16(server_suggestion.label()), tool_id_);
   }
 
  private:
   const ToolId tool_id_;
   const std::vector<std::string> capabilities_;
+  const std::optional<mojom::PromptEndpointId> allowed_endpoint_;
 };
 
 class FakePageContextEligibilityHelper
@@ -534,6 +553,189 @@ TEST_F(SuggestionServiceUnitTest, RequestSuggestionsWithServerSuggestions) {
               ElementsAre(SuggestionWithLabel(u"Server Gemini Action")));
 
   service().UnregisterTool(&gemini_tool);
+}
+
+// Fixture for testing prompt-endpoint-dependent tool filtering with server
+// suggestions enabled.
+class SuggestionServiceEndpointUnitTest : public SuggestionServiceUnitTest {
+ public:
+  struct RequestResult {
+    optimization_guide::proto::SmartSelectionSuggestionsRequest request;
+    std::vector<std::unique_ptr<Suggestion>> suggestions;
+  };
+
+  SuggestionServiceEndpointUnitTest() = default;
+  ~SuggestionServiceEndpointUnitTest() override {
+    for (const auto& tool : registered_tools_) {
+      service().UnregisterTool(tool.get());
+    }
+  }
+
+ protected:
+  void RegisterTool(
+      SuggestionTool::ToolId tool_id,
+      std::vector<std::string> capabilities = {},
+      std::optional<mojom::PromptEndpointId> allowed_endpoint = std::nullopt) {
+    auto tool = std::make_unique<CustomTestTool>(
+        tool_id, std::move(capabilities), allowed_endpoint);
+    service().RegisterTool(tool.get());
+    registered_tools_.push_back(std::move(tool));
+  }
+
+  RequestResult ExecuteRequest(
+      std::optional<mojom::PromptEndpointId> active_endpoint_id,
+      std::initializer_list<std::pair<SuggestionTool::ToolId, std::string_view>>
+          server_suggestions) {
+    optimization_guide::proto::SmartSelectionSuggestionsResponse response;
+    for (const auto& [tool_id, label] : server_suggestions) {
+      auto* suggestion = response.add_suggestions();
+      suggestion->set_tool(tool_id);
+      suggestion->set_label(std::string(label));
+    }
+
+    optimization_guide::proto::SmartSelectionSuggestionsRequest
+        captured_request;
+    EXPECT_CALL(mock_model_executor(),
+                ExecuteModel(optimization_guide::ModelBasedCapabilityKey::
+                                 kSmartSelectionSuggestions,
+                             _, _, _))
+        .WillOnce(DoAll(
+            testing::WithArg<1>(
+                [&](const google::protobuf::MessageLite& request_metadata) {
+                  captured_request =
+                      static_cast<const optimization_guide::proto::
+                                      SmartSelectionSuggestionsRequest&>(
+                          request_metadata);
+                }),
+            RunOnceCallback<3>(
+                optimization_guide::OptimizationGuideModelExecutionResult(
+                    base::ok(optimization_guide::AnyWrapProto(response)),
+                    /*execution_info=*/nullptr),
+                /*log_entry=*/nullptr)));
+
+    SuggestionsFuture future;
+    service().RequestSuggestions(PageContextWithSelection(), active_endpoint_id,
+                                 future.GetCallback());
+    std::vector<std::unique_ptr<Suggestion>> suggestions =
+        std::get<0>(future.Take());
+    return {std::move(captured_request), std::move(suggestions)};
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_{kSmartSelectionServerSuggestions};
+  std::vector<std::unique_ptr<CustomTestTool>> registered_tools_;
+};
+
+// Tests that the Google Search endpoint omits GEMINI_IN_CHROME from the request
+// and drops any GEMINI_IN_CHROME suggestions returned by MES while preserving
+// GOOGLE_SEARCH, GOOGLE_LENS, and QUICK_ANSWERS.
+TEST_F(SuggestionServiceEndpointUnitTest, GoogleSearchFiltersOutGeminiTool) {
+  RegisterTool(optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
+               /*capabilities=*/{"calendar_mcp"},
+               mojom::PromptEndpointId::kGemini);
+  RegisterTool(optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
+               /*capabilities=*/{}, mojom::PromptEndpointId::kGoogleSearch);
+  RegisterTool(optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_LENS);
+  RegisterTool(optimization_guide::proto::SMART_SELECTION_TOOL_QUICK_ANSWERS);
+
+  RequestResult result = ExecuteRequest(
+      mojom::PromptEndpointId::kGoogleSearch,
+      {{optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
+        "Search this equation"},
+       {optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
+        "Ignored Gemini Action"},
+       {optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_LENS,
+        "Search with Google Lens"},
+       {optimization_guide::proto::SMART_SELECTION_TOOL_QUICK_ANSWERS,
+        "Explain"}});
+
+  EXPECT_THAT(
+      result.request.client_capabilities().available_tools(),
+      UnorderedElementsAre(
+          ToolWithCapabilities(
+              optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
+              IsEmpty()),
+          ToolWithCapabilities(
+              optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_LENS,
+              IsEmpty()),
+          ToolWithCapabilities(
+              optimization_guide::proto::SMART_SELECTION_TOOL_QUICK_ANSWERS,
+              IsEmpty())));
+  EXPECT_THAT(
+      result.suggestions,
+      ElementsAre(
+          SuggestionWith(
+              optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
+              u"Search this equation"),
+          SuggestionWith(
+              optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_LENS,
+              u"Search with Google Lens"),
+          SuggestionWith(
+              optimization_guide::proto::SMART_SELECTION_TOOL_QUICK_ANSWERS,
+              u"Explain")));
+}
+
+// Tests that requesting suggestions for Google Search skips the MES call when
+// only GEMINI_IN_CHROME is registered (leaving no applicable tools).
+TEST_F(SuggestionServiceEndpointUnitTest,
+       GoogleSearchWithoutApplicableToolsSkipsServer) {
+  RegisterTool(optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
+               /*capabilities=*/{}, mojom::PromptEndpointId::kGemini);
+
+  EXPECT_CALL(mock_model_executor(), ExecuteModel).Times(0);
+
+  SuggestionsFuture future;
+  service().RequestSuggestions(PageContextWithSelection(),
+                               mojom::PromptEndpointId::kGoogleSearch,
+                               future.GetCallback());
+
+  EXPECT_THAT(std::get<0>(future.Take()), IsEmpty());
+}
+
+// Tests that the Gemini endpoint omits GOOGLE_SEARCH from the request, keeps
+// GiC tool capabilities, and drops any GOOGLE_SEARCH suggestions returned by
+// MES.
+TEST_F(SuggestionServiceEndpointUnitTest, GeminiFiltersOutGoogleSearchTool) {
+  RegisterTool(optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
+               /*capabilities=*/{"calendar_mcp"},
+               mojom::PromptEndpointId::kGemini);
+  RegisterTool(optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
+               /*capabilities=*/{}, mojom::PromptEndpointId::kGoogleSearch);
+
+  RequestResult result = ExecuteRequest(
+      mojom::PromptEndpointId::kGemini,
+      {{optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
+        "Add to calendar"},
+       {optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
+        "Ignored Search Action"}});
+
+  EXPECT_THAT(
+      result.request.client_capabilities().available_tools(),
+      ElementsAre(ToolWithCapabilities(
+          optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
+          ElementsAre("calendar_mcp"))));
+  EXPECT_THAT(
+      result.suggestions,
+      ElementsAre(SuggestionWith(
+          optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
+          u"Add to calendar")));
+}
+
+// Tests that requesting suggestions for Gemini skips the MES call when only
+// GOOGLE_SEARCH is registered (leaving no applicable tools).
+TEST_F(SuggestionServiceEndpointUnitTest,
+       GeminiWithoutApplicableToolsSkipsServer) {
+  RegisterTool(optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
+               /*capabilities=*/{}, mojom::PromptEndpointId::kGoogleSearch);
+
+  EXPECT_CALL(mock_model_executor(), ExecuteModel).Times(0);
+
+  SuggestionsFuture future;
+  service().RequestSuggestions(PageContextWithSelection(),
+                               mojom::PromptEndpointId::kGemini,
+                               future.GetCallback());
+
+  EXPECT_THAT(std::get<0>(future.Take()), IsEmpty());
 }
 
 // Tests that screenshots are encoded as JPEG when

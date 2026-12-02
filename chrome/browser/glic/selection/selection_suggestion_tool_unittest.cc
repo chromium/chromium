@@ -14,6 +14,7 @@
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/selection/selection_suggestion.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_prefs.h"
+#include "chrome/browser/selection/mojom/action.mojom-shared.h"
 #include "chrome/browser/selection/page_context.h"
 #include "chrome/browser/selection/suggestion.h"
 #include "chrome/browser/selection/suggestion_service.h"
@@ -64,6 +65,14 @@ class SelectionSuggestionToolTest : public testing::Test {
 TEST_F(SelectionSuggestionToolTest, GetToolId) {
   EXPECT_EQ(tool().GetToolId(),
             optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME);
+}
+
+// Tests that SelectionSuggestionTool is only allowed for the Gemini endpoint.
+TEST_F(SelectionSuggestionToolTest, IsAllowedForEndpoint) {
+  EXPECT_TRUE(tool().IsAllowedForEndpoint(
+      ::selection::mojom::PromptEndpointId::kGemini));
+  EXPECT_FALSE(tool().IsAllowedForEndpoint(
+      ::selection::mojom::PromptEndpointId::kGoogleSearch));
 }
 
 // Tests that GetCapabilities returns empty when no supported tools are cached.

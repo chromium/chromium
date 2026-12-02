@@ -119,6 +119,14 @@ class QuickAnswersToolNoServiceTest : public QuickAnswersToolTest {
   }
 };
 
+TEST_F(QuickAnswersToolTest, IsAllowedForEndpoint) {
+  QuickAnswersTool tool(mock_tab_);
+  EXPECT_TRUE(
+      tool.IsAllowedForEndpoint(::selection::mojom::PromptEndpointId::kGemini));
+  EXPECT_TRUE(tool.IsAllowedForEndpoint(
+      ::selection::mojom::PromptEndpointId::kGoogleSearch));
+}
+
 TEST_F(QuickAnswersToolTest, ExecutesQuickAnswersModelWithExpectedRequest) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("https://example.com/article"));

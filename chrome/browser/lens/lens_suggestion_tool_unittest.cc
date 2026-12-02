@@ -83,6 +83,13 @@ TEST_F(LensSuggestionToolTest, GetToolId) {
             optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_LENS);
 }
 
+TEST_F(LensSuggestionToolTest, IsAllowedForEndpoint) {
+  EXPECT_TRUE(tool().IsAllowedForEndpoint(
+      ::selection::mojom::PromptEndpointId::kGemini));
+  EXPECT_TRUE(tool().IsAllowedForEndpoint(
+      ::selection::mojom::PromptEndpointId::kGoogleSearch));
+}
+
 TEST_F(LensSuggestionToolTest, RegistersAndUnregistersWithService) {
   ui::UnownedUserDataHost other_host;
   tabs::MockTabInterface other_tab;

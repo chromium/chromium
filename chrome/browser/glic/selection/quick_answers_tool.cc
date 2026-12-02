@@ -114,6 +114,11 @@ QuickAnswersTool::ToolId QuickAnswersTool::GetToolId() const {
   return optimization_guide::proto::SMART_SELECTION_TOOL_QUICK_ANSWERS;
 }
 
+bool QuickAnswersTool::IsAllowedForEndpoint(
+    ::selection::mojom::PromptEndpointId endpoint_id) const {
+  return true;
+}
+
 std::unique_ptr<::selection::Suggestion> QuickAnswersTool::CreateSuggestion(
     const ::selection::PageContextWithSelection& context,
     const optimization_guide::proto::SmartSelectionSuggestion&

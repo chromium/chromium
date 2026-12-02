@@ -824,6 +824,10 @@ class FakeSelectionSuggestionTool : public ::selection::SuggestionTool {
   ~FakeSelectionSuggestionTool() override = default;
 
   ToolId GetToolId() const override { return tool_id_; }
+  bool IsAllowedForEndpoint(
+      ::selection::mojom::PromptEndpointId) const override {
+    return true;
+  }
 
   std::unique_ptr<::selection::Suggestion> CreateSuggestion(
       const ::selection::PageContextWithSelection& context,
@@ -2057,6 +2061,11 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return controller->HasPageContextForTesting(); }));
 
+  auto* handler =
+      static_cast<selection::SelectionOverlayPageHandler*>(controller);
+  handler->SetActivePromptEndpoint(
+      ::selection::mojom::PromptEndpointId::kGoogleSearch);
+
   TestSuggestedActionsListener listener;
   controller->GetSuggestedActionsForTesting(listener.GetCallback());
   listener.WaitForBatches(1);
@@ -2066,8 +2075,6 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(actions[0]->icon, selection::SuggestedActionIcon::kNone);
   ASSERT_TRUE(actions[0]->action->is_handoff());
 
-  auto* handler =
-      static_cast<selection::SelectionOverlayPageHandler*>(controller);
   handler->ExecuteSuggestedAction(actions[0]->id,
                                   mojo::GenericPendingAssociatedReceiver());
 
@@ -2884,6 +2891,10 @@ class CountingSelectionSuggestionTool : public ::selection::SuggestionTool {
   ToolId GetToolId() const override {
     return optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME;
   }
+  bool IsAllowedForEndpoint(
+      ::selection::mojom::PromptEndpointId) const override {
+    return true;
+  }
 
   std::unique_ptr<::selection::Suggestion> CreateSuggestion(
       const ::selection::PageContextWithSelection& context,
@@ -3255,6 +3266,10 @@ class FakePromptSuggestionTool : public ::selection::SuggestionTool {
   ToolId GetToolId() const override {
     return optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME;
   }
+  bool IsAllowedForEndpoint(
+      ::selection::mojom::PromptEndpointId) const override {
+    return true;
+  }
 
   std::unique_ptr<::selection::Suggestion> CreateSuggestion(
       const ::selection::PageContextWithSelection& context,
@@ -3317,6 +3332,10 @@ class FakeInlineSuggestionTool : public ::selection::SuggestionTool {
 
   ToolId GetToolId() const override {
     return optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME;
+  }
+  bool IsAllowedForEndpoint(
+      ::selection::mojom::PromptEndpointId) const override {
+    return true;
   }
 
   std::unique_ptr<::selection::Suggestion> CreateSuggestion(

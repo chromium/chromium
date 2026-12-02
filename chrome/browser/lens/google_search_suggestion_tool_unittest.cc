@@ -62,6 +62,13 @@ TEST_F(GoogleSearchSuggestionToolTest, GetToolId) {
             optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH);
 }
 
+TEST_F(GoogleSearchSuggestionToolTest, IsAllowedForEndpoint) {
+  EXPECT_TRUE(tool().IsAllowedForEndpoint(
+      ::selection::mojom::PromptEndpointId::kGoogleSearch));
+  EXPECT_FALSE(tool().IsAllowedForEndpoint(
+      ::selection::mojom::PromptEndpointId::kGemini));
+}
+
 TEST_F(GoogleSearchSuggestionToolTest, GetCapabilitiesDefaultEmpty) {
   EXPECT_THAT(tool().GetCapabilities(), IsEmpty());
 }

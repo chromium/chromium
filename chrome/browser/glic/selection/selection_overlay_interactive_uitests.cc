@@ -335,6 +335,10 @@ class FakePromptSuggestionTool : public ::selection::SuggestionTool {
   ToolId GetToolId() const override {
     return optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME;
   }
+  bool IsAllowedForEndpoint(
+      ::selection::mojom::PromptEndpointId) const override {
+    return true;
+  }
 
   std::unique_ptr<::selection::Suggestion> CreateSuggestion(
       const ::selection::PageContextWithSelection& context,
@@ -3399,6 +3403,10 @@ class FakeExplainSuggestionTool : public ::selection::SuggestionTool {
 
   ToolId GetToolId() const override {
     return optimization_guide::proto::SMART_SELECTION_TOOL_QUICK_ANSWERS;
+  }
+  bool IsAllowedForEndpoint(
+      ::selection::mojom::PromptEndpointId) const override {
+    return true;
   }
 
   std::unique_ptr<::selection::Suggestion> CreateSuggestion(

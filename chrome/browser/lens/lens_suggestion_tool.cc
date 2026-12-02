@@ -123,6 +123,11 @@ LensSuggestionTool::ToolId LensSuggestionTool::GetToolId() const {
   return optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_LENS;
 }
 
+bool LensSuggestionTool::IsAllowedForEndpoint(
+    ::selection::mojom::PromptEndpointId endpoint_id) const {
+  return true;
+}
+
 std::unique_ptr<::selection::Suggestion> LensSuggestionTool::CreateSuggestion(
     const ::selection::PageContextWithSelection& context,
     const optimization_guide::proto::SmartSelectionSuggestion&
