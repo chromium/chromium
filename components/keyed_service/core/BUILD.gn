@@ -91,13 +91,13 @@ buildflag_header("features") {
   # and `Disassociate` methods.
   has_deprecated_associate_api = use_blink
 
-  # If this flag is set to `true`, then `KeyedServiceTemplatedFactory` will
-  # detect and fail hard if a recursive call to GetServiceForContext(...)
-  # is detected.
+  # If this flag is set to `false`, then `KeyedServiceTemplatedFactory`
+  # will detect and CHECK (non-fatal until M165) if a re-entrant call to
+  # GetServiceForContext(...) is detected.
   #
   # TODO(crbug.com/587837744): remove this flag when set to `false` for all
   # embedders. This will requires fixing all factories and tests.
-  has_reentrant_get_service_for_context_calls = use_blink
+  has_reentrant_get_service_for_context_calls = false
 
   # has_tight_context_initialization requires has_tight_factory_registration
   # to be true and has_deprecated_associate_api to be false. Assert this.
