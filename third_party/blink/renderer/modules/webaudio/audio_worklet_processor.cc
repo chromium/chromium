@@ -29,6 +29,9 @@ namespace {
 using BackingArrayBuffers =
     HeapVector<HeapVector<TraceWrapperV8Reference<v8::ArrayBuffer>>>;
 
+constexpr char kPrepareArgumentsError[] =
+    "Internal error while preparing process() arguments.";
+
 // An AudioPort is an array of one or more AudioBus objects, which is
 // represented by:
 // Vector<scoped_refptr<AudioBus>> or TraceWrapperV8Reference<v8::Array>.
@@ -465,13 +468,18 @@ bool AudioWorkletProcessor::Process(
   v8::Local<v8::Context> context = script_state->GetContext();
   V8DoNotRunMicrotasksScope microtasks_scope(script_state);
 
+  // Every early-return failure path in this function must call
+  // SetErrorDetails() before returning false; AudioWorkletHandler::Process()
+  // relies on error_details() to silence outputs and stop the processor.
+
   // 1st JS arg `inputs_`. Compare `inputs` and `inputs_`. Then allocates the
   // data container if necessary.
   if (!PortTopologyMatches(isolate, context, inputs, inputs_)) {
-    bool inputs_cloned_successfully = ClonePortTopology(
-        isolate, context, inputs, inputs_, input_array_buffers_);
-    DCHECK(inputs_cloned_successfully);
-    if (!inputs_cloned_successfully) {
+    if (!ClonePortTopology(isolate, context, inputs, inputs_,
+                           input_array_buffers_)) {
+      SetErrorDetails(AudioWorkletProcessorErrorDetails::Create(
+          AudioWorkletProcessorErrorState::kProcessError, name_,
+          kPrepareArgumentsError));
       return false;
     }
   }
@@ -486,10 +494,11 @@ bool AudioWorkletProcessor::Process(
   // 2nd JS arg `outputs_`. Compare `outputs` and `outputs_`. Then allocates the
   // data container if necessary.
   if (!PortTopologyMatches(isolate, context, outputs, outputs_)) {
-    bool outputs_cloned_successfully = ClonePortTopology(
-        isolate, context, outputs, outputs_, output_array_buffers_);
-    DCHECK(outputs_cloned_successfully);
-    if (!outputs_cloned_successfully) {
+    if (!ClonePortTopology(isolate, context, outputs, outputs_,
+                           output_array_buffers_)) {
+      SetErrorDetails(AudioWorkletProcessorErrorDetails::Create(
+          AudioWorkletProcessorErrorState::kProcessError, name_,
+          kPrepareArgumentsError));
       return false;
     }
   } else {
@@ -506,10 +515,11 @@ bool AudioWorkletProcessor::Process(
   // allocates the data container if necessary.
   if (!ParamValueMapMatchesToParamsObject(isolate, context, param_value_map,
                                           params_)) {
-    bool params_cloned_successfully =
-        CloneParamValueMapToObject(isolate, context, param_value_map, params_);
-    DCHECK(params_cloned_successfully);
-    if (!params_cloned_successfully) {
+    if (!CloneParamValueMapToObject(isolate, context, param_value_map,
+                                    params_)) {
+      SetErrorDetails(AudioWorkletProcessorErrorDetails::Create(
+          AudioWorkletProcessorErrorState::kProcessError, name_,
+          kPrepareArgumentsError));
       return false;
     }
   }

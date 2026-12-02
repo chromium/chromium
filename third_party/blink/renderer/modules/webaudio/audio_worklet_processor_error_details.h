@@ -21,8 +21,8 @@ enum class AudioWorkletProcessorErrorState {
   // the constructor threw, or it did not return an AudioWorkletProcessor.
   kConstructionError,
 
-  // Rendering failed: process() or its property getter threw, or the parameter
-  // data could not be prepared.
+  // Rendering failed: process() or its property getter threw, or the input,
+  // output, or parameter data could not be prepared.
   kProcessError,
 
   // The process property is missing or not callable (e.g. a non-function data

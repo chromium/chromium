@@ -129,11 +129,7 @@ void AudioWorkletHandler::Process(uint32_t frames_to_process) {
   // The associated processor is not ready, finished, or might be in an error
   // state. If so, silence the connected outputs and return.
   if (!processor_ || processor_->error_details()) {
-    for (unsigned i = 0; i < NumberOfOutputs(); ++i) {
-      if (Output(i).IsConnectedDuringRendering()) {
-        Output(i).Bus()->Zero();
-      }
-    }
+    SilenceOutputs();
     return;
   }
 
@@ -166,6 +162,7 @@ void AudioWorkletHandler::Process(uint32_t frames_to_process) {
   }
 
   if (allocation_failed) {
+    SilenceOutputs();
     PostCrossThreadTask(
         *main_thread_task_runner_, FROM_HERE,
         CrossThreadBindOnce(
@@ -199,6 +196,10 @@ void AudioWorkletHandler::Process(uint32_t frames_to_process) {
   if ((!is_active_source_ && !has_connected_inputs) ||
       processor_->error_details()) {
     if (const auto& error_details = processor_->error_details()) {
+      // Outputs are silent from the render quantum in which the processor
+      // fails.
+      SilenceOutputs();
+
       // If the user-supplied code is not runnable (i.e. threw an exception)
       // anymore after the process() call above. Invoke error on the main
       // thread.
