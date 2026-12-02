@@ -147,6 +147,14 @@ using AccessStreamSet = base::EnumSet<SharedImageAccessStream,
 // (especially for internal images like Render Passes) could lead to performance
 // regressions, so this transient approach provides safety without unnecessary
 // overhead.
+//
+// 4. Shared memory with GPU usage shared between threads: when the GPU usage
+// of a shared memory backing is shared between threads (e.g. DISPLAY_* under
+// DrDC), its GPU backing is created thread-safe, and at creation time on the
+// GPU main thread rather than lazily, since backing factories can't be used on
+// the display compositor thread. CPU uploads and readbacks between the shared
+// memory backing and the GPU backing run under this container's lock on the
+// accessing thread; the GPU backing uses that thread's context.
 class GPU_GLES2_EXPORT CompoundImageBacking
     : public ClearTrackingSharedImageBacking {
  public:
@@ -344,6 +352,7 @@ class GPU_GLES2_EXPORT CompoundImageBacking
       gfx::GpuMemoryBufferHandle handle,
       std::optional<gfx::BufferUsage> buffer_usage,
       base::WeakPtr<SharedImageBackingFactory> gpu_backing_factory,
+      bool gpu_backing_is_thread_safe,
       scoped_refptr<SharedImageCopyManager> copy_manager,
       scoped_refptr<SharedImageFactoryRef> shared_image_factory);
 
@@ -393,9 +402,13 @@ class GPU_GLES2_EXPORT CompoundImageBacking
       scoped_refptr<SharedImageFactoryRef> shared_image_factory,
       std::optional<gfx::BufferUsage> buffer_usage);
 
-  void AddLazyGpuElement(
+  // Adds a GPU element serving all streams except kMemory. Created lazily on
+  // first use unless `is_thread_safe` is true, in which case it is allocated
+  // eagerly on the creating thread (returns false if allocation fails).
+  bool AddGpuElement(
       base::WeakPtr<SharedImageBackingFactory> gpu_backing_factory,
       SharedImageUsageSet gpu_usage,
+      bool is_thread_safe,
       std::string debug_label);
 
   base::trace_event::MemoryAllocatorDump* OnMemoryDump(
@@ -450,6 +463,7 @@ class GPU_GLES2_EXPORT CompoundImageBacking
       std::string debug_label,
       SharedImageUsageSet usage,
       viz::SharedImageFormat backing_format,
+      bool is_thread_safe,
       std::unique_ptr<SharedImageBacking>& backing);
 
   // Method used for lazy backing creation. It will use

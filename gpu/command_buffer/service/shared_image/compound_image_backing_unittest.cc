@@ -4,6 +4,7 @@
 
 #include "gpu/command_buffer/service/shared_image/compound_image_backing.h"
 
+#include <atomic>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -11,8 +12,12 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/run_loop.h"
+#include "base/synchronization/waitable_event.h"
+#include "base/task/thread_pool.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "components/viz/common/resources/shared_image_format_utils.h"
@@ -99,8 +104,47 @@ class TestImageBackingWithUnsupportedStream : public TestImageBacking {
                                                           : nullptr);
   }
 
+  void SetVerifyMemoryTransfers(bool verify) {
+    verify_memory_transfers_ = verify;
+  }
+
+  bool UploadFromMemory(const std::vector<SkPixmap>& pixmaps) override {
+    if (verify_memory_transfers_) {
+      EXPECT_EQ(in_flight_transfers_.fetch_add(1, std::memory_order_relaxed),
+                0);
+      const SkPixmap& pixmap = pixmaps[0];
+      const uint32_t expected = *pixmap.addr32(0, 0);
+      for (int y = 0; y < pixmap.height(); ++y) {
+        for (int x = 0; x < pixmap.width(); ++x) {
+          EXPECT_EQ(*pixmap.addr32(x, y), expected);
+        }
+      }
+      in_flight_transfers_.fetch_sub(1, std::memory_order_relaxed);
+    }
+    return TestImageBacking::UploadFromMemory(pixmaps);
+  }
+
+  bool ReadbackToMemory(const std::vector<SkPixmap>& pixmaps) override {
+    if (verify_memory_transfers_) {
+      EXPECT_EQ(in_flight_transfers_.fetch_add(1, std::memory_order_relaxed),
+                0);
+      const uint32_t fill_color = ++next_fill_color_;
+      const SkPixmap& pixmap = pixmaps[0];
+      for (int y = 0; y < pixmap.height(); ++y) {
+        for (int x = 0; x < pixmap.width(); ++x) {
+          *pixmap.writable_addr32(x, y) = fill_color;
+        }
+      }
+      in_flight_transfers_.fetch_sub(1, std::memory_order_relaxed);
+    }
+    return TestImageBacking::ReadbackToMemory(pixmaps);
+  }
+
  private:
   const std::optional<SharedImageAccessStream> unsupported_;
+  bool verify_memory_transfers_ = false;
+  std::atomic<int> in_flight_transfers_{0};
+  uint32_t next_fill_color_ = 0xFF000000u;
 };
 
 class TestSharedImageBackingFactory : public SharedImageBackingFactory {
@@ -116,6 +160,7 @@ class TestSharedImageBackingFactory : public SharedImageBackingFactory {
     if (allocations_should_fail_)
       return nullptr;
 
+    created_thread_safe_.push_back(is_thread_safe);
     auto unsupported =
         std::exchange(unsupported_stream_for_next_backing_, std::nullopt);
     return std::make_unique<TestImageBackingWithUnsupportedStream>(
@@ -161,9 +206,15 @@ class TestSharedImageBackingFactory : public SharedImageBackingFactory {
     unsupported_stream_for_next_backing_ = stream;
   }
 
+  // `is_thread_safe` of every backing created, in order.
+  const std::vector<bool>& created_thread_safe() const {
+    return created_thread_safe_;
+  }
+
  private:
   bool allocations_should_fail_ = false;
   std::optional<SharedImageAccessStream> unsupported_stream_for_next_backing_;
+  std::vector<bool> created_thread_safe_;
 };
 
 // Copies between two test (GPU) backings. Pixel contents aren't modeled, so a
@@ -406,6 +457,19 @@ class CompoundImageBackingTest : public testing::Test {
             {SHARED_IMAGE_USAGE_DISPLAY_READ, SHARED_IMAGE_USAGE_SCANOUT},
             "TestLabel"),
         buffer_usage);
+  }
+
+  // Exposes CompoundImageBacking::CreateSharedMemory() directly to tests so
+  // they exercise GetGpuSharedImageUsage() and IsSharedBetweenThreads().
+  std::unique_ptr<SharedImageBacking> CreateSharedMemory(
+      SharedImageFactory* factory,
+      SharedImageUsageSet usage) {
+    return CompoundImageBacking::CreateSharedMemory(
+        factory, Mailbox::Generate(),
+        SharedImageInfo(viz::SinglePlaneFormat::kRGBA_8888, gfx::Size(100, 100),
+                        gfx::ColorSpace(), kTopLeft_GrSurfaceOrigin,
+                        kOpaque_SkAlphaType, usage, "TestLabel"),
+        gfx::GpuMemoryBufferHandle(), gfx::BufferUsage::SCANOUT_CPU_READ_WRITE);
   }
 
  protected:
@@ -1985,6 +2049,145 @@ TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
   EXPECT_TRUE(ElementHasAccessStream(shm_compound_ptr,
                                      GetShmImageBacking(shm_compound_ptr),
                                      SharedImageAccessStream::kExternal));
+}
+
+// Fixture for shared memory compound backings whose GPU usage is shared
+// between threads, e.g. DISPLAY_* usage under DrDC.
+class CompoundImageBackingSharedBetweenThreadsTest
+    : public CompoundImageBackingTest {
+ protected:
+  CompoundImageBackingSharedBetweenThreadsTest()
+      : thread_safe_manager_(/*thread_safe=*/true,
+                             /*display_context_on_another_thread=*/true),
+        factory_(GpuPreferences(),
+                 GpuDriverBugWorkarounds(),
+                 GpuFeatureInfo(),
+                 /*context_state=*/nullptr,
+                 &thread_safe_manager_,
+                 memory_tracker_,
+                 /*is_for_display_compositor=*/false) {
+    factory_.RegisterSharedImageBackingFactoryForTesting(&test_factory_);
+  }
+
+  std::unique_ptr<SharedImageBacking> CreateSharedBetweenThreadsBacking(
+      SharedImageUsageSet usage) {
+    return CreateSharedMemory(&factory_, usage);
+  }
+
+  base::test::TaskEnvironment task_environment_;
+  ScopedGLDisabled gl_disabled_;
+  SharedImageManager thread_safe_manager_;
+  SharedImageFactory factory_;
+};
+
+TEST_F(CompoundImageBackingSharedBetweenThreadsTest,
+       GpuBackingIsThreadSafeAndCreatedEagerly) {
+  auto backing = CreateSharedBetweenThreadsBacking(
+      {SHARED_IMAGE_USAGE_RASTER_WRITE, SHARED_IMAGE_USAGE_DISPLAY_READ});
+  ASSERT_TRUE(backing);
+  auto* compound_backing = static_cast<CompoundImageBacking*>(backing.get());
+  EXPECT_TRUE(compound_backing->is_thread_safe());
+
+  // The GPU backing is created now, on the creating thread, rather than on
+  // first access, which may happen on the display compositor thread.
+  EXPECT_TRUE(HasGpuBacking(compound_backing));
+  EXPECT_FALSE(HasGpuCreateBackingCallback(compound_backing));
+  EXPECT_EQ(test_factory_.created_thread_safe(), std::vector<bool>({true}));
+}
+
+TEST_F(CompoundImageBackingSharedBetweenThreadsTest,
+       FailsIfGpuBackingCreationFails) {
+  base::HistogramTester histograms;
+  test_factory_.SetAllocationsShouldFail(true);
+  EXPECT_FALSE(CreateSharedBetweenThreadsBacking(
+      {SHARED_IMAGE_USAGE_RASTER_WRITE, SHARED_IMAGE_USAGE_DISPLAY_READ}));
+  // Failed eager allocation must not inflate TotalElementsAllocated to 2.
+  histograms.ExpectUniqueSample(
+      "GPU.CompoundImageBacking.TotalElementsAllocated", 1, 1);
+}
+
+TEST_F(CompoundImageBackingSharedBetweenThreadsTest,
+       UploadFromSharedMemoryOnAnotherThread) {
+  auto backing = CreateSharedBetweenThreadsBacking(
+      {SHARED_IMAGE_USAGE_RASTER_WRITE, SHARED_IMAGE_USAGE_DISPLAY_READ});
+  ASSERT_TRUE(backing);
+  auto* compound_backing = static_cast<CompoundImageBacking*>(backing.get());
+  ASSERT_TRUE(compound_backing->is_thread_safe());
+  TestImageBacking* gpu_backing = GetGpuBacking(compound_backing);
+  ASSERT_TRUE(gpu_backing);
+
+  // The client writes shared memory on this thread; the display compositor
+  // thread then reads the GPU backing, which uploads from shared memory there.
+  compound_backing->Update(gfx::GpuFenceHandle());
+  base::RunLoop run_loop;
+  base::ThreadPool::PostTaskAndReply(
+      FROM_HERE, base::BindLambdaForTesting([&] {
+        ASSERT_TRUE(compound_backing->NotifyBeginAccess(
+            gpu_backing, RepresentationAccessMode::kRead,
+            SharedImageAccessStream::kSkia));
+        compound_backing->NotifyEndAccess(gpu_backing,
+                                          RepresentationAccessMode::kRead);
+      }),
+      run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_TRUE(gpu_backing->GetUploadFromMemoryCalledAndReset());
+  EXPECT_TRUE(GetGpuHasLatestContent(compound_backing));
+}
+
+TEST_F(CompoundImageBackingSharedBetweenThreadsTest,
+       ConcurrentSharedMemoryUpdateAndGpuAccess) {
+  auto backing = CreateSharedBetweenThreadsBacking(
+      {SHARED_IMAGE_USAGE_RASTER_WRITE, SHARED_IMAGE_USAGE_DISPLAY_READ});
+  ASSERT_TRUE(backing);
+  auto* compound_backing = static_cast<CompoundImageBacking*>(backing.get());
+  ASSERT_TRUE(compound_backing->is_thread_safe());
+  auto* gpu_backing = static_cast<TestImageBackingWithUnsupportedStream*>(
+      GetGpuBacking(compound_backing));
+  ASSERT_TRUE(gpu_backing);
+  gpu_backing->SetVerifyMemoryTransfers(true);
+
+  constexpr int kIterations = 100;
+  base::WaitableEvent worker_ready;
+  base::WaitableEvent start;
+  base::WaitableEvent worker_done;
+
+  base::ThreadPool::PostTask(
+      FROM_HERE, {base::WithBaseSyncPrimitives()},
+      base::BindLambdaForTesting([&] {
+        worker_ready.Signal();
+        start.Wait();
+        for (int i = 0; i < kIterations; ++i) {
+          ASSERT_TRUE(compound_backing->NotifyBeginAccess(
+              gpu_backing, RepresentationAccessMode::kRead,
+              SharedImageAccessStream::kSkia));
+          compound_backing->NotifyEndAccess(gpu_backing,
+                                            RepresentationAccessMode::kRead);
+          ASSERT_TRUE(compound_backing->NotifyBeginAccess(
+              gpu_backing, RepresentationAccessMode::kWrite,
+              SharedImageAccessStream::kSkia));
+          compound_backing->NotifyEndAccess(gpu_backing,
+                                            RepresentationAccessMode::kWrite);
+        }
+        worker_done.Signal();
+      }));
+
+  worker_ready.Wait();
+  start.Signal();
+  for (int i = 0; i < kIterations; ++i) {
+    compound_backing->Update(gfx::GpuFenceHandle());
+    if (i % 2 == 0) {
+      EXPECT_TRUE(compound_backing->CopyToGpuMemoryBuffer());
+    } else {
+      bool callback_ran = false;
+      compound_backing->CopyToGpuMemoryBufferAsync(
+          base::BindLambdaForTesting([&](bool success) {
+            callback_ran = true;
+            EXPECT_TRUE(success);
+          }));
+      EXPECT_TRUE(callback_ran);
+    }
+  }
+  worker_done.Wait();
 }
 
 }  // namespace gpu
