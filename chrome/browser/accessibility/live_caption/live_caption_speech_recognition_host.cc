@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/feature_list.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/legacy_language_tag_helpers.h"
 #include "base/memory/self_deleting.h"
 #include "base/metrics/histogram_functions.h"
@@ -514,11 +515,10 @@ void LiveCaptionSpeechRecognitionHost::StopTranslationGate() {
 }
 
 bool LiveCaptionSpeechRecognitionHost::IsLiveTranslateActive() const {
-  std::string target_language =
-      prefs_->GetString(prefs::kLiveTranslateTargetLanguageCode);
   return media::IsLiveTranslateEnabled() &&
          prefs_->GetBoolean(prefs::kLiveTranslateEnabled) &&
-         base::i18n::GetLanguageSubtagUsingLanguageTag(target_language) !=
+         prefs_->GetLanguageTag(prefs::kLiveTranslateTargetLanguageCode)
+                 .language_subtag() !=
              base::i18n::GetLanguageSubtagUsingLanguageTag(source_language_);
 }
 
