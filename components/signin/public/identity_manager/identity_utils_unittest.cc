@@ -303,4 +303,60 @@ TEST_F(IdentityUtilsTest,
 }
 
 
+// Verifies `GetSignedInState()` across null `IdentityManager`, signed-out,
+// web-only signed-in, signed-in, and sign-in-pending states.
+TEST_F(IdentityUtilsTest, GetSignedInStateSigninAndWebStates) {
+  EXPECT_EQ(GetSignedInState(/*identity_manager=*/nullptr),
+            SignedInState::kSignedOut);
+  EXPECT_EQ(GetSignedInState(identity_manager()), SignedInState::kSignedOut);
+
+  // Secondary account with refresh token (no primary account) maps to
+  // `kWebOnlySignedIn`.
+  AccountInfo account =
+      identity_test_env()->MakeAccountAvailable("test@example.com");
+  EXPECT_EQ(GetSignedInState(identity_manager()),
+            SignedInState::kWebOnlySignedIn);
+
+  // Promoting to `ConsentLevel::kSignin` maps to `kSignedIn`, and a persistent
+  // refresh-token error maps to `kSignInPending`.
+  identity_test_env()->SetPrimaryAccount(account.GetEmail(),
+                                         ConsentLevel::kSignin);
+  EXPECT_EQ(GetSignedInState(identity_manager()), SignedInState::kSignedIn);
+
+  identity_test_env()->SetInvalidRefreshTokenForPrimaryAccount();
+  EXPECT_EQ(GetSignedInState(identity_manager()),
+            SignedInState::kSignInPending);
+
+  identity_test_env()->SetRefreshTokenForPrimaryAccount();
+  EXPECT_EQ(GetSignedInState(identity_manager()), SignedInState::kSignedIn);
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  identity_test_env()->ClearPrimaryAccount();
+  EXPECT_EQ(GetSignedInState(identity_manager()), SignedInState::kSignedOut);
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+}
+
+// Verifies `GetSignedInState()` for `ConsentLevel::kSync` primary accounts
+// with valid and persistent-error refresh tokens.
+TEST_F(IdentityUtilsTest, GetSignedInStateSyncingAndPausedStates) {
+  identity_test_env()->MakePrimaryAccountAvailable("sync@example.com",
+                                                   ConsentLevel::kSync);
+  EXPECT_EQ(GetSignedInState(identity_manager()), SignedInState::kSyncing);
+
+  identity_test_env()->SetInvalidRefreshTokenForPrimaryAccount();
+  EXPECT_EQ(GetSignedInState(identity_manager()), SignedInState::kSyncPaused);
+}
+
+// Verifies `SignedInStateToString()` for every `SignedInState` enumerator.
+TEST_F(IdentityUtilsTest, SignedInStateToString) {
+  EXPECT_EQ(SignedInStateToString(SignedInState::kSignedOut), "Signed Out");
+  EXPECT_EQ(SignedInStateToString(SignedInState::kSignedIn), "Signed In");
+  EXPECT_EQ(SignedInStateToString(SignedInState::kSyncing), "Syncing");
+  EXPECT_EQ(SignedInStateToString(SignedInState::kSignInPending),
+            "Sign-in Pending");
+  EXPECT_EQ(SignedInStateToString(SignedInState::kWebOnlySignedIn),
+            "Web Only Signed In");
+  EXPECT_EQ(SignedInStateToString(SignedInState::kSyncPaused), "Sync Paused");
+}
+
 }  // namespace signin

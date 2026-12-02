@@ -29,7 +29,6 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/signin/signin_promo_util.h"
-#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
@@ -48,6 +47,7 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/sync/base/command_line_switches.h"
 #include "components/sync/base/data_type.h"
@@ -1114,8 +1114,8 @@ TEST_F(AvatarButtonPromoManagerTest,
       /*max_used_count=*/2);
   // Signed out state.
   {
-    ASSERT_EQ(signin_util::GetSignedInState(identity_manager()),
-              signin_util::SignedInState::kSignedOut);
+    ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+              signin::SignedInState::kSignedOut);
 
     // Exhaust max used count for the signed out profile.
     for (int i = 0; i < max_shown_count; ++i) {
@@ -1136,8 +1136,8 @@ TEST_F(AvatarButtonPromoManagerTest,
         AccountAvailabilityOptionsBuilder(test_url_loader_factory())
             .WithCookie()
             .Build(email1));
-    ASSERT_EQ(signin_util::GetSignedInState(identity_manager()),
-              signin_util::SignedInState::kWebOnlySignedIn);
+    ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+              signin::SignedInState::kWebOnlySignedIn);
 
     // Web signed in count should be counted separately, therefore we should be
     // able to reach the maximum in the same manner as the signed out profile.
@@ -1163,8 +1163,8 @@ TEST_F(AvatarButtonPromoManagerTest,
                                    /*max_shown_count=*/3, max_used_count);
   // Signed out state.
   {
-    ASSERT_EQ(signin_util::GetSignedInState(identity_manager()),
-              signin_util::SignedInState::kSignedOut);
+    ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+              signin::SignedInState::kSignedOut);
 
     // Exhaust max used count for the signed out profile.
     for (int i = 0; i < max_used_count; ++i) {
@@ -1184,8 +1184,8 @@ TEST_F(AvatarButtonPromoManagerTest,
         AccountAvailabilityOptionsBuilder(test_url_loader_factory())
             .WithCookie()
             .Build(email1));
-    ASSERT_EQ(signin_util::GetSignedInState(identity_manager()),
-              signin_util::SignedInState::kWebOnlySignedIn);
+    ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+              signin::SignedInState::kWebOnlySignedIn);
 
     // Web signed in count should be counted separately, therefore we should be
     // able to reach the maximum in the same manner as the signed out profile.
@@ -1208,8 +1208,8 @@ TEST_F(AvatarButtonPromoManagerTest,
       batch_upload_service(), &pref_service(), /*max_shown_count=*/3,
       /*max_used_count=*/2);
 
-  ASSERT_EQ(signin_util::GetSignedInState(identity_manager()),
-            signin_util::SignedInState::kSignedOut);
+  ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kSignedOut);
 
   ASSERT_TRUE(manager.ShouldShowPromo(signin_promo_type));
   manager.RecordPromoShown(signin_promo_type);
@@ -1245,8 +1245,8 @@ TEST_F(AvatarButtonPromoManagerTest,
       AccountAvailabilityOptionsBuilder(test_url_loader_factory())
           .WithCookie()
           .Build("test1@email.com"));
-  ASSERT_EQ(signin_util::GetSignedInState(identity_manager()),
-            signin_util::SignedInState::kWebOnlySignedIn);
+  ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kWebOnlySignedIn);
 
   ASSERT_TRUE(manager.ShouldShowPromo(signin_promo_type));
   manager.RecordPromoShown(signin_promo_type);
@@ -1281,8 +1281,8 @@ TEST_F(AvatarButtonPromoManagerTest, SigninPromoHasLastExternalEventTimeCheck) {
       AccountAvailabilityOptionsBuilder(test_url_loader_factory())
           .WithCookie()
           .Build("test1@email.com"));
-  ASSERT_EQ(signin_util::GetSignedInState(identity_manager()),
-            signin_util::SignedInState::kWebOnlySignedIn);
+  ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kWebOnlySignedIn);
 
   ASSERT_TRUE(manager.ShouldShowPromo(signin_promo_type));
 
@@ -1492,8 +1492,8 @@ TEST_F(AvatarButtonPromoManagerTest,
       batch_upload_service(), &pref_service(), /*max_shown_count=*/10,
       /*max_used_count=*/5);
 
-  ASSERT_EQ(signin_util::GetSignedInState(identity_manager()),
-            signin_util::SignedInState::kSignedOut);
+  ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kSignedOut);
 
   const base::Time before_shown = base::Time::Now();
   manager.RecordPromoShown(

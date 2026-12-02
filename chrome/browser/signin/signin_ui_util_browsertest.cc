@@ -50,6 +50,7 @@
 #include "components/signin/public/identity_manager/accounts_mutator.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/test/test_sync_service.h"
@@ -829,8 +830,8 @@ IN_PROC_BROWSER_TEST_F(SigninUiUtilTest_HistorySyncOptinTest,
       syncer::UserSelectableType::kTabs));
   ASSERT_FALSE(sync_service()->GetUserSettings()->GetSelectedTypes().Has(
       syncer::UserSelectableType::kSavedTabGroups));
-  ASSERT_EQ(signin_util::SignedInState::kSignInPending,
-            signin_util::GetSignedInState(identity_manager()));
+  ASSERT_EQ(signin::SignedInState::kSignInPending,
+            signin::GetSignedInState(identity_manager()));
 
   // A regular reauth tab is expected to be shown.
   EXPECT_CALL(

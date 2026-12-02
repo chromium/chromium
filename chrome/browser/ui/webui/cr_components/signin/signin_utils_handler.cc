@@ -12,12 +12,12 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_error_controller_factory.h"
 #include "chrome/browser/signin/signin_ui_util.h"
-#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/core/browser/signin_error_controller.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/sync/service/sync_service.h"
 #include "google_apis/gaia/gaia_auth_util.h"
@@ -71,10 +71,9 @@ void SigninUtilsHandler::StartSignin(
 
   // Should only be called if the user is not already signed in, has a auth
   // error, or a unrecoverable sync error requiring re-auth.
-  signin_util::SignedInState state =
-      signin_util::GetSignedInState(identity_manager);
-  CHECK(state != signin_util::SignedInState::kSignedIn &&
-        state != signin_util::SignedInState::kSyncing);
+  signin::SignedInState state = signin::GetSignedInState(identity_manager);
+  CHECK(state != signin::SignedInState::kSignedIn &&
+        state != signin::SignedInState::kSyncing);
 
   syncer::SyncService* service = SyncServiceFactory::GetForProfile(profile_);
 
@@ -90,8 +89,8 @@ void SigninUtilsHandler::StartSignin(
   // If the identity manager already has a primary account, this is a
   // re-auth scenario, and we need to ensure that the user signs in with the
   // same email address.
-  if (state == signin_util::SignedInState::kSyncPaused ||
-      state == signin_util::SignedInState::kSignInPending) {
+  if (state == signin::SignedInState::kSyncPaused ||
+      state == signin::SignedInState::kSignInPending) {
     SigninErrorController* error_controller =
         SigninErrorControllerFactory::GetForProfile(profile_);
     CHECK(error_controller->HasError());
@@ -117,9 +116,8 @@ void SigninUtilsHandler::SigninWithAccount(
 
   auto* identity_manager = IdentityManagerFactory::GetForProfile(profile_);
 
-  signin_util::SignedInState state =
-      signin_util::GetSignedInState(identity_manager);
-  CHECK(state == signin_util::SignedInState::kWebOnlySignedIn);
+  signin::SignedInState state = signin::GetSignedInState(identity_manager);
+  CHECK(state == signin::SignedInState::kWebOnlySignedIn);
 
   const AccountInfo maybe_account =
       identity_manager->FindExtendedAccountInfoByEmailAddress(email);

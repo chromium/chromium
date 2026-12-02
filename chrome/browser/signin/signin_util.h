@@ -54,24 +54,14 @@ enum class ProfileSeparationPolicyState {
   kMaxValue = kKeepsBrowsingData
 };
 
-// Enum used to share the sign in state with the WebUI.
-enum class SignedInState {
-  kSignedOut = 0,
-  kSignedIn = 1,
-  kSyncing = 2,
-  kSignInPending = 3,
-  kWebOnlySignedIn = 4,
-  kSyncPaused = 5,
-};
-
 // Enum used to indicate if the history sync optin screen
 // should be shown or skipped.
 enum class ShouldShowHistorySyncOptinResult : int {
   // The screen needs to be shown.
   kShow = 0,
   // The screen is skipped because there is no primary account in
-  // error-free state (this includes any SignedInState that is different
-  // from SignedInState::kSignedIn).
+  // error-free state (this includes any `signin::SignedInState` that is
+  // different from `signin::SignedInState::kSignedIn`).
   kSkipUserNotSignedIn = 1,
   // The screen is skipped because syncing is disabled: this
   // includes a null Sync service, a service disabled due to policies
@@ -165,12 +155,6 @@ PrimaryAccountError SetPrimaryAccountWithInvalidToken(
 // persistent error state. Always return false for Syncing users, even if in
 // error state.
 bool IsSigninPending(signin::IdentityManager* identity_manager);
-
-// Returns the current state of the primary account that is used in Chrome.
-SignedInState GetSignedInState(const signin::IdentityManager* identity_manager);
-
-// Returns a string representation of `SignedInState`.
-std::string SignedInStateToString(SignedInState state);
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 // True if the user has explicitly disabled syncing history, tabs or saved tab

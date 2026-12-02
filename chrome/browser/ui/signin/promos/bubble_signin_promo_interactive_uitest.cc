@@ -444,8 +444,8 @@ bool BubbleSignInPromoInteractiveUITest::IsSignInURL() {
 }
 
 bool BubbleSignInPromoInteractiveUITest::IsSignedIn() {
-  return signin_util::GetSignedInState(identity_manager()) ==
-         signin_util::SignedInState::kSignedIn;
+  return signin::GetSignedInState(identity_manager()) ==
+         signin::SignedInState::kSignedIn;
 }
 
 void BubbleSignInPromoInteractiveUITest::ExtendAccountInfo(AccountInfo& info) {

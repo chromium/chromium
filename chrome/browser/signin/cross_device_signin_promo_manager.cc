@@ -28,7 +28,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_ui_util.h"
-#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -36,6 +35,7 @@
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_user_settings.h"
@@ -219,10 +219,9 @@ CrossDeviceSigninPromoShouldShowResult CheckDismissiblePromoLimits(
 bool IsUserSignedInWithNoError(Profile* profile) {
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile);
-  signin_util::SignedInState state =
-      signin_util::GetSignedInState(identity_manager);
-  return state == signin_util::SignedInState::kSignedIn ||
-         state == signin_util::SignedInState::kSyncing;
+  signin::SignedInState state = signin::GetSignedInState(identity_manager);
+  return state == signin::SignedInState::kSignedIn ||
+         state == signin::SignedInState::kSyncing;
 }
 
 bool HasMobileDevice(Profile* profile) {

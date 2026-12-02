@@ -22,6 +22,7 @@
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/tribool.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/base/user_selectable_type.h"
@@ -308,8 +309,8 @@ void HistorySyncOptinService::OnPrimaryAccountChanged(
         }
 
         // Don't do anything if the user is not signed in.
-        if (signin_util::GetSignedInState(IdentityManagerFactory::GetForProfile(
-                profile)) != signin_util::SignedInState::kSignedIn) {
+        if (signin::GetSignedInState(IdentityManagerFactory::GetForProfile(
+                profile)) != signin::SignedInState::kSignedIn) {
           return;
         }
 

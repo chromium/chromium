@@ -52,6 +52,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/sync/service/sync_service.h"
 #include "third_party/re2/src/re2/re2.h"
@@ -538,9 +539,9 @@ void SignInAndEnableHistorySync(BrowserWindowInterface* browser,
       },
       base::Unretained(profile), base::Unretained(sync_service), access_point);
 
-  switch (signin_util::GetSignedInState(identity_manager)) {
-    case signin_util::SignedInState::kSignInPending:
-    case signin_util::SignedInState::kSignedIn:
+  switch (signin::GetSignedInState(identity_manager)) {
+    case signin::SignedInState::kSignInPending:
+    case signin::SignedInState::kSignedIn:
       // If the sign in was already successful, enable history sync directly. In
       // case of kSignInPending, the datatype is enabled immediately before the
       // reauth completes.
@@ -549,11 +550,11 @@ void SignInAndEnableHistorySync(BrowserWindowInterface* browser,
       return;
     // These states require a sign in tab to be displayed. A tab helper attached
     // to the tab will take care of turning on history sync once signed in.
-    case signin_util::SignedInState::kSignedOut:
-    case signin_util::SignedInState::kSyncPaused:
+    case signin::SignedInState::kSignedOut:
+    case signin::SignedInState::kSyncPaused:
       break;
-    case signin_util::SignedInState::kSyncing:
-    case signin_util::SignedInState::kWebOnlySignedIn:
+    case signin::SignedInState::kSyncing:
+    case signin::SignedInState::kWebOnlySignedIn:
       return;
   }
 

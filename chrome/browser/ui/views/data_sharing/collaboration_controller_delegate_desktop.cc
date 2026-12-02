@@ -466,7 +466,7 @@ void CollaborationControllerDelegateDesktop::
     return;
   }
 
-  // This function uses `signin_util::GetSignedInState()` rather than
+  // This function uses `signin::GetSignedInState()` rather than
   // `status.signin_status`. We cannot currently use `status.signin_status`, as
   // it may not update in time after `SignInFromSingleAccountPromo` sets the
   // primary account.

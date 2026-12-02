@@ -45,6 +45,7 @@
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/subscription_eligibility/ai_subscription_tier_names.h"
 #include "components/sync/base/features.h"
 #include "components/sync/service/sync_service.h"
@@ -327,8 +328,8 @@ bool ProfileDynamicMenu::BuildSyncSectionImpl(actions::BaseAction* parent_item,
 
   // If there is no sync error, show either "Sync is on", a Sign-in promo, or
   // "Turn on sync".
-  if (signin_util::GetSignedInState(identity_manager) ==
-      signin_util::SignedInState::kSyncing) {
+  if (signin::GetSignedInState(identity_manager) ==
+      signin::SignedInState::kSyncing) {
     // Sync is enabled and operating normally.
     parent_item->AddChild(AppMenuActionItem::CreateIndirect(
         kActionShowSyncSettings,

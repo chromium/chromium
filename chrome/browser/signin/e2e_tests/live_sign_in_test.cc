@@ -27,7 +27,6 @@
 #include "chrome/browser/signin/e2e_tests/sign_in_test_observer.h"
 #include "chrome/browser/signin/e2e_tests/signin_util.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
@@ -47,6 +46,7 @@
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/test_accounts.h"
 #include "components/signin/public/identity_manager/tribool.h"
 #include "components/sync/base/user_selectable_type.h"
@@ -220,8 +220,8 @@ IN_PROC_BROWSER_TEST_F(LiveSignInTest, MANUAL_WebSignOut) {
   EXPECT_TRUE(
       identity_manager()->HasAccountWithRefreshTokenInPersistentErrorState(
           primary_account.account_id));
-  EXPECT_EQ(signin_util::GetSignedInState(identity_manager()),
-            signin_util::SignedInState::kSignInPending);
+  EXPECT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kSignInPending);
 #if !BUILDFLAG(IS_CHROMEOS)
   EXPECT_EQ(sync_service()->GetUserActionableError(),
             syncer::SyncService::UserActionableError::kSignInNeedsUpdate);
@@ -309,8 +309,8 @@ IN_PROC_BROWSER_TEST_F(LiveSignInTest, MANUAL_ChromeSignOutWhenPending) {
   EXPECT_TRUE(
       identity_manager()->HasAccountWithRefreshTokenInPersistentErrorState(
           primary_account.account_id));
-  EXPECT_EQ(signin_util::GetSignedInState(identity_manager()),
-            signin_util::SignedInState::kSignInPending);
+  EXPECT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kSignInPending);
 
   sign_in_functions.SignOut();
   EXPECT_FALSE(
@@ -880,8 +880,8 @@ IN_PROC_BROWSER_TEST_F(LiveSignInReauthSkipIdentifierPageTest,
   ASSERT_FALSE(primary_account.IsEmpty());
 
   sign_in_functions.SignOutFromWeb();
-  ASSERT_EQ(signin_util::GetSignedInState(identity_manager()),
-            signin_util::SignedInState::kSignInPending);
+  ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kSignInPending);
   ASSERT_EQ(1u, identity_manager()
                     ->GetAccountsInCookieJar()
                     .GetSignedOutAccounts()
@@ -916,8 +916,8 @@ IN_PROC_BROWSER_TEST_F(LiveSignInReauthSkipIdentifierPageTest,
   EXPECT_FALSE(
       identity_manager()->HasAccountWithRefreshTokenInPersistentErrorState(
           primary_account.account_id));
-  EXPECT_EQ(signin_util::GetSignedInState(identity_manager()),
-            signin_util::SignedInState::kSignedIn);
+  EXPECT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kSignedIn);
   const AccountsInCookieJarInfo& cookies_after_reauth =
       identity_manager()->GetAccountsInCookieJar();
   EXPECT_TRUE(cookies_after_reauth.AreAccountsFresh());
@@ -947,8 +947,8 @@ IN_PROC_BROWSER_TEST_F(LiveSignInReauthSkipIdentifierPageTest,
 
   sign_in_functions.SignOutFromWeb();
   ClearGoogleCookiesAndWaitForUpdate();
-  ASSERT_EQ(signin_util::GetSignedInState(identity_manager()),
-            signin_util::SignedInState::kSignInPending);
+  ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kSignInPending);
 
   content::WebContents* reauth_tab = OpenReauthTabForPrimaryAccount();
   DiceTabHelper* dice_tab_helper = DiceTabHelper::FromWebContents(reauth_tab);
@@ -987,8 +987,8 @@ IN_PROC_BROWSER_TEST_F(LiveSignInReauthSkipIdentifierPageTest,
   EXPECT_FALSE(
       identity_manager()->HasAccountWithRefreshTokenInPersistentErrorState(
           primary_account.account_id));
-  EXPECT_EQ(signin_util::GetSignedInState(identity_manager()),
-            signin_util::SignedInState::kSignedIn);
+  EXPECT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kSignedIn);
 }
 
 // Signs in an account and invalidates Chrome's refresh token while keeping the
@@ -1018,8 +1018,8 @@ IN_PROC_BROWSER_TEST_F(LiveSignInReauthSkipIdentifierPageTest,
       GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
           GoogleServiceAuthError::InvalidGaiaCredentialsReason::
               CREDENTIALS_REJECTED_BY_SERVER));
-  ASSERT_EQ(signin_util::GetSignedInState(identity_manager()),
-            signin_util::SignedInState::kSignInPending);
+  ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kSignInPending);
 
   content::WebContents* reauth_tab = OpenReauthTabForPrimaryAccount();
   DiceTabHelper* dice_tab_helper = DiceTabHelper::FromWebContents(reauth_tab);
@@ -1040,8 +1040,8 @@ IN_PROC_BROWSER_TEST_F(LiveSignInReauthSkipIdentifierPageTest,
   EXPECT_FALSE(
       identity_manager()->HasAccountWithRefreshTokenInPersistentErrorState(
           primary_account.account_id));
-  EXPECT_EQ(signin_util::GetSignedInState(identity_manager()),
-            signin_util::SignedInState::kSignedIn);
+  EXPECT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kSignedIn);
 }
 
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)

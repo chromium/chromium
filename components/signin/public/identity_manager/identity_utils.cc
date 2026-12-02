@@ -11,6 +11,7 @@
 #include "base/check.h"
 #include "base/containers/to_vector.h"
 #include "base/logging.h"
+#include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/prefs/pref_service.h"
@@ -61,6 +62,50 @@ bool MatchesUsername(std::string_view username, icu::RegexMatcher& matcher) {
 }
 
 }  // namespace
+
+SignedInState GetSignedInState(const IdentityManager* identity_manager) {
+  if (!identity_manager) {
+    return SignedInState::kSignedOut;
+  }
+
+  if (identity_manager->HasPrimaryAccount(ConsentLevel::kSync)) {
+    return identity_manager->HasAccountWithRefreshTokenInPersistentErrorState(
+               identity_manager->GetPrimaryAccountId(ConsentLevel::kSync))
+               ? SignedInState::kSyncPaused
+               : SignedInState::kSyncing;
+  }
+
+  if (identity_manager->HasPrimaryAccount(ConsentLevel::kSignin)) {
+    return identity_manager->HasAccountWithRefreshTokenInPersistentErrorState(
+               identity_manager->GetPrimaryAccountId(ConsentLevel::kSignin))
+               ? SignedInState::kSignInPending
+               : SignedInState::kSignedIn;
+  }
+
+  if (!identity_manager->GetAccountsWithRefreshTokens().empty()) {
+    return SignedInState::kWebOnlySignedIn;
+  }
+
+  return SignedInState::kSignedOut;
+}
+
+std::string SignedInStateToString(SignedInState state) {
+  switch (state) {
+    case SignedInState::kSignedOut:
+      return "Signed Out";
+    case SignedInState::kSignedIn:
+      return "Signed In";
+    case SignedInState::kSyncing:
+      return "Syncing";
+    case SignedInState::kSignInPending:
+      return "Sign-in Pending";
+    case SignedInState::kWebOnlySignedIn:
+      return "Web Only Signed In";
+    case SignedInState::kSyncPaused:
+      return "Sync Paused";
+  }
+  NOTREACHED();
+}
 
 bool IsUsernameAllowedByPattern(std::string_view username,
                                 std::string_view pattern) {

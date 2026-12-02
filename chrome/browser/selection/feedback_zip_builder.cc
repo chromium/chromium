@@ -35,11 +35,11 @@
 #include "chrome/browser/selection/suggestion.h"
 #include "chrome/browser/selection/suggestion_service.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/common/channel_info.h"
 #include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/variations/active_field_trials.h"
 #include "components/variations/net/variations_command_line.h"
@@ -70,8 +70,7 @@ std::string_view PageContextEligibilityToString(
 
 struct TabMetadata {
   std::string page_url;
-  signin_util::SignedInState signed_in_state =
-      signin_util::SignedInState::kSignedOut;
+  signin::SignedInState signed_in_state = signin::SignedInState::kSignedOut;
   bool is_signed_in = false;
   bool is_google_internal_account = false;
   std::optional<bool> server_suggestions_enabled;
@@ -107,7 +106,7 @@ std::string BuildMetadataJson(const TabMetadata& tab_metadata,
   auto get_account_dict = [&]() {
     return base::DictValue()
         .Set("state",
-             signin_util::SignedInStateToString(tab_metadata.signed_in_state))
+             signin::SignedInStateToString(tab_metadata.signed_in_state))
         .Set("is_signed_in", tab_metadata.is_signed_in)
         .Set("is_google_internal_account",
              tab_metadata.is_google_internal_account);
@@ -285,8 +284,8 @@ void FeedbackZipBuilder::SetTab(tabs::TabInterface& tab,
   }
   signin::IdentityManager* identity_manager =
       profile ? IdentityManagerFactory::GetForProfile(profile) : nullptr;
-  const signin_util::SignedInState signed_in_state =
-      signin_util::GetSignedInState(identity_manager);
+  const signin::SignedInState signed_in_state =
+      signin::GetSignedInState(identity_manager);
   const bool is_signed_in =
       identity_manager &&
       identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin);

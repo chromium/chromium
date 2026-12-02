@@ -275,70 +275,20 @@ bool IsSigninPending(signin::IdentityManager* identity_manager) {
                  signin::ConsentLevel::kSignin));
 }
 
-SignedInState GetSignedInState(
-    const signin::IdentityManager* identity_manager) {
-  if (!identity_manager) {
-    return SignedInState::kSignedOut;
-  }
-
-  if (identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSync)) {
-    if (identity_manager->HasAccountWithRefreshTokenInPersistentErrorState(
-            identity_manager->GetPrimaryAccountId(
-                signin::ConsentLevel::kSync))) {
-      return SignedInState::kSyncPaused;
-    }
-    return SignedInState::kSyncing;
-  }
-
-  if (identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
-    return identity_manager->HasAccountWithRefreshTokenInPersistentErrorState(
-               identity_manager->GetPrimaryAccountId(
-                   signin::ConsentLevel::kSignin))
-               ? SignedInState::kSignInPending
-               : SignedInState::kSignedIn;
-  }
-
-  // Not signed, but at least one account is signed in on the web.
-  if (!identity_manager->GetAccountsWithRefreshTokens().empty()) {
-    return SignedInState::kWebOnlySignedIn;
-  }
-
-  return SignedInState::kSignedOut;
-}
-
-std::string SignedInStateToString(SignedInState state) {
-  switch (state) {
-    case SignedInState::kSignedOut:
-      return "Signed Out";
-    case SignedInState::kSignedIn:
-      return "Signed In";
-    case SignedInState::kSyncing:
-      return "Syncing";
-    case SignedInState::kSignInPending:
-      return "Sign-in Pending";
-    case SignedInState::kWebOnlySignedIn:
-      return "Web Only Signed In";
-    case SignedInState::kSyncPaused:
-      return "Sync Paused";
-    default:
-      NOTREACHED();
-  }
-}
-
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 bool HasExplicitlyDisabledHistorySync(
     const syncer::SyncService* sync_service,
     const signin::IdentityManager* identity_manager) {
-  switch (GetSignedInState(identity_manager)) {
-    case SignedInState::kSignedOut:
-    case SignedInState::kWebOnlySignedIn:
+  switch (signin::GetSignedInState(identity_manager)) {
+    case signin::SignedInState::kSignedOut:
+    case signin::SignedInState::kWebOnlySignedIn:
       // If the user is signed out, we cannot know if the toggles were
       // interacted with or not.
       NOTREACHED();
-    case SignedInState::kSignedIn:
-    case SignedInState::kSyncing:
-    case SignedInState::kSignInPending:
-    case SignedInState::kSyncPaused:
+    case signin::SignedInState::kSignedIn:
+    case signin::SignedInState::kSyncing:
+    case signin::SignedInState::kSignInPending:
+    case signin::SignedInState::kSyncPaused:
       break;
   }
 
@@ -360,8 +310,8 @@ bool HasExplicitlyDisabledHistorySync(
 
 ShouldShowHistorySyncOptinResult ShouldShowHistorySyncOptinScreen(
     Profile& profile) {
-  if (GetSignedInState(IdentityManagerFactory::GetForProfile(&profile)) !=
-      signin_util::SignedInState::kSignedIn) {
+  if (signin::GetSignedInState(IdentityManagerFactory::GetForProfile(
+          &profile)) != signin::SignedInState::kSignedIn) {
     return ShouldShowHistorySyncOptinResult::kSkipUserNotSignedIn;
   }
 

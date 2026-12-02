@@ -64,6 +64,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_mutator.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/base/passphrase_enums.h"
@@ -1251,13 +1252,13 @@ base::DictValue PeopleHandler::GetSyncStatusDictionary() const {
   // `syncStatus.hasError: true` as well.
   // TODO(b/336510160): Look into integrating kSyncPaused value, potentially by
   // merging it with the `hasError` message.
-  signin_util::SignedInState signed_in_state =
-      signin_util::GetSignedInState(identity_manager);
-  sync_status.Set("signedInState",
-                  static_cast<int>(
-                      signed_in_state == signin_util::SignedInState::kSyncPaused
-                          ? signin_util::SignedInState::kSyncing
-                          : signed_in_state));
+  signin::SignedInState signed_in_state =
+      signin::GetSignedInState(identity_manager);
+  sync_status.Set(
+      "signedInState",
+      static_cast<int>(signed_in_state == signin::SignedInState::kSyncPaused
+                           ? signin::SignedInState::kSyncing
+                           : signed_in_state));
   sync_status.Set("signedInUsername",
                   signin_ui_util::GetAuthenticatedUsername(profile_));
   sync_status.Set("hasUnrecoverableError",

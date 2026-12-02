@@ -43,7 +43,6 @@
 #include "chrome/browser/signin/signin_hats_util.h"
 #include "chrome/browser/signin/signin_promo_util.h"
 #include "chrome/browser/signin/signin_ui_util.h"
-#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/sync/sync_ui_util.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -85,6 +84,7 @@
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/subscription_eligibility/ai_subscription_tier_names.h"
 #include "components/sync/service/sync_service.h"
@@ -584,9 +584,9 @@ void ProfileMenuView::SetMenuTitleForAccessibility() {
   AccountInfo account_info =
       identity_manager->FindExtendedAccountInfo(core_account_info);
 
-  switch (signin_util::GetSignedInState(identity_manager)) {
-    case signin_util::SignedInState::kSignedOut:
-    case signin_util::SignedInState::kWebOnlySignedIn: {
+  switch (signin::GetSignedInState(identity_manager)) {
+    case signin::SignedInState::kSignedOut:
+    case signin::SignedInState::kWebOnlySignedIn: {
       std::string profile_user_display_name, profile_user_email;
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
       profile_user_display_name = profile().GetPrefs()->GetString(
@@ -600,14 +600,14 @@ void ProfileMenuView::SetMenuTitleForAccessibility() {
               : base::UTF8ToUTF16(profile_user_display_name);
       menu_subtitle_ = base::UTF8ToUTF16(profile_user_email);  // Often empty.
     } break;
-    case signin_util::SignedInState::kSyncPaused:
-    case signin_util::SignedInState::kSignInPending:
+    case signin::SignedInState::kSyncPaused:
+    case signin::SignedInState::kSignInPending:
       menu_title_ = base::UTF8ToUTF16(account_info.GetFullName().value_or(""));
       menu_subtitle_ =
           l10n_util::GetStringUTF16(IDS_PROFILES_LOCAL_PROFILE_STATE);
       break;
-    case signin_util::SignedInState::kSyncing:
-    case signin_util::SignedInState::kSignedIn:
+    case signin::SignedInState::kSyncing:
+    case signin::SignedInState::kSignedIn:
       menu_title_ = base::UTF8ToUTF16(account_info.GetFullName().value_or(""));
       menu_subtitle_ = base::UTF8ToUTF16(account_info.GetEmail());
       break;
@@ -751,9 +751,9 @@ ProfileMenuView::GetIdentitySectionParams(const ProfileAttributesEntry& entry) {
   ActionableItem button_type = ActionableItem::kSigninAccountButton;
   signin_metrics::AccessPoint access_point =
       signin_metrics::AccessPoint::kProfileMenuPrimaryButton;
-  switch (signin_util::GetSignedInState(identity_manager)) {
-    case signin_util::SignedInState::kSignedOut:
-    case signin_util::SignedInState::kWebOnlySignedIn: {
+  switch (signin::GetSignedInState(identity_manager)) {
+    case signin::SignedInState::kSignedOut:
+    case signin::SignedInState::kWebOnlySignedIn: {
       if (!signin::CanOfferSignInForPromos(profile())) {
         break;
       }
@@ -837,7 +837,7 @@ ProfileMenuView::GetIdentitySectionParams(const ProfileAttributesEntry& entry) {
               /*height=*/kIdentityImageSizeForButton, profiles::SHAPE_CIRCLE));
       break;
     }
-    case signin_util::SignedInState::kSignedIn:
+    case signin::SignedInState::kSignedIn:
       if (promo_info_.type.has_value()) {
         switch (promo_info_.type.value()) {
           case signin::ProfileMenuAvatarButtonPromoInfo::Type::
@@ -903,14 +903,14 @@ ProfileMenuView::GetIdentitySectionParams(const ProfileAttributesEntry& entry) {
         params.email_subtitle = base::UTF8ToUTF16(primary_account_info.email);
       }
       break;
-    case signin_util::SignedInState::kSyncing:
+    case signin::SignedInState::kSyncing:
       // No button.
       params.email_subtitle = base::UTF8ToUTF16(primary_account_info.email);
       break;
-    case signin_util::SignedInState::kSignInPending:
+    case signin::SignedInState::kSignInPending:
     // Only reachable when the sync service is not available, so it is treated
     // as `kSignInPending`.
-    case signin_util::SignedInState::kSyncPaused:
+    case signin::SignedInState::kSyncPaused:
       button_type = ActionableItem::kSigninReauthButton;
       params.subtitle = l10n_util::GetStringFUTF16(
           IDS_SETTINGS_PENDING_STATE_DESCRIPTION,
@@ -999,14 +999,14 @@ void ProfileMenuView::MaybeBuildChromeAccountSettingsButton() {
   }
 
   // Show the settings button only when signed in to Chrome or pending sign in.
-  switch (signin_util::GetSignedInState(identity_manager)) {
-    case signin_util::SignedInState::kSignInPending:
-    case signin_util::SignedInState::kSignedIn:
+  switch (signin::GetSignedInState(identity_manager)) {
+    case signin::SignedInState::kSignInPending:
+    case signin::SignedInState::kSignedIn:
       break;
-    case signin_util::SignedInState::kSyncPaused:
-    case signin_util::SignedInState::kSignedOut:
-    case signin_util::SignedInState::kWebOnlySignedIn:
-    case signin_util::SignedInState::kSyncing:
+    case signin::SignedInState::kSyncPaused:
+    case signin::SignedInState::kSignedOut:
+    case signin::SignedInState::kWebOnlySignedIn:
+    case signin::SignedInState::kSyncing:
       return;
   }
 
@@ -1044,8 +1044,8 @@ void ProfileMenuView::MaybeBuildChromeAccountSettingsButtonWithSync() {
       &(features::IsRoundedIconsEnabled()
             ? vector_icons::kSettingsIcon
             : vector_icons::kSettingsChromeRefreshOldIcon);
-  if (signin_util::GetSignedInState(identity_manager) ==
-      signin_util::SignedInState::kSyncing) {
+  if (signin::GetSignedInState(identity_manager) ==
+      signin::SignedInState::kSyncing) {
     // Indicates clearly that Sync is ON.
     message_id = IDS_PROFILES_OPEN_SYNC_SETTINGS_BUTTON;
     icon = &(features::IsRoundedIconsEnabled() ? vector_icons::kSyncIcon
@@ -1091,15 +1091,15 @@ void ProfileMenuView::MaybeBuildManageGoogleAccountButton() {
     return;
   }
 
-  switch (signin_util::GetSignedInState(identity_manager)) {
-    case signin_util::SignedInState::kSignInPending:
-    case signin_util::SignedInState::kSyncPaused:
-    case signin_util::SignedInState::kSignedOut:
-    case signin_util::SignedInState::kWebOnlySignedIn:
+  switch (signin::GetSignedInState(identity_manager)) {
+    case signin::SignedInState::kSignInPending:
+    case signin::SignedInState::kSyncPaused:
+    case signin::SignedInState::kSignedOut:
+    case signin::SignedInState::kWebOnlySignedIn:
       // Do not show the button.
       return;
-    case signin_util::SignedInState::kSignedIn:
-    case signin_util::SignedInState::kSyncing:
+    case signin::SignedInState::kSignedIn:
+    case signin::SignedInState::kSyncing:
       // Show the button.
       break;
   }

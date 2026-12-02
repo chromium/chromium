@@ -9,9 +9,9 @@
 #include "base/check.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/ui/signin/promos/bubble_signin_promo_delegate.h"
 #include "chrome/browser/ui/signin/promos/bubble_signin_promo_view.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
@@ -42,15 +42,15 @@ BubbleSignInPromoDialogView::BubbleSignInPromoDialogView(
           ->GetOriginalProfile();
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile);
-  const signin_util::SignedInState signed_in_state =
-      signin_util::GetSignedInState(identity_manager);
+  const signin::SignedInState signed_in_state =
+      signin::GetSignedInState(identity_manager);
   // `kSyncPaused` is only reachable from `SendTabToSelfSignInPromoBubbleView`
   // (for legacy syncing users in a persistent auth error state); other
   // `BubbleSignInPromoDialogView` subclasses do not trigger when sync is
   // paused.
   const bool is_verify_state =
-      signed_in_state == signin_util::SignedInState::kSignInPending ||
-      signed_in_state == signin_util::SignedInState::kSyncPaused;
+      signed_in_state == signin::SignedInState::kSignInPending ||
+      signed_in_state == signin::SignedInState::kSyncPaused;
 
   SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
   SetShowCloseButton(true);

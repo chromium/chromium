@@ -75,7 +75,6 @@
 
 using signin_util::ProfileSeparationPolicyState;
 using signin_util::ProfileSeparationPolicyStateSet;
-using signin_util::SignedInState;
 
 namespace {
 
@@ -646,54 +645,6 @@ INSTANTIATE_TEST_SUITE_P(All,
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-TEST(SignedInStatesTest, SignedInStates) {
-  base::test::SingleThreadTaskEnvironment task_environment;
-  signin::IdentityTestEnvironment identity_test_env;
-  signin::IdentityManager* identity_manager =
-      identity_test_env.identity_manager();
-
-  // No Account present.
-  EXPECT_EQ(SignedInState::kSignedOut,
-            signin_util::GetSignedInState(identity_manager));
-
-  // Web signed in.
-  identity_test_env.MakeAccountAvailable("test@email.com",
-                                         {.set_cookie = true});
-  EXPECT_EQ(SignedInState::kWebOnlySignedIn,
-            signin_util::GetSignedInState(identity_manager));
-
-  // Syncing.
-  AccountInfo info = identity_test_env.MakePrimaryAccountAvailable(
-      "test@email.com", signin::ConsentLevel::kSync);
-  EXPECT_EQ(SignedInState::kSyncing,
-            signin_util::GetSignedInState(identity_manager));
-
-  // Sync paused state.
-  identity_test_env.SetInvalidRefreshTokenForPrimaryAccount();
-  EXPECT_EQ(SignedInState::kSyncPaused,
-            signin_util::GetSignedInState(identity_manager));
-
-  // Remove account.
-  identity_test_env.ClearPrimaryAccount();
-  EXPECT_EQ(SignedInState::kSignedOut,
-            signin_util::GetSignedInState(identity_manager));
-
-  // In incognito mode, there would be no identity manager.
-  EXPECT_EQ(SignedInState::kSignedOut, signin_util::GetSignedInState(nullptr));
-
-  // Signed in.
-  info = identity_test_env.MakePrimaryAccountAvailable(
-      "test@email.com", signin::ConsentLevel::kSignin);
-  EXPECT_EQ(SignedInState::kSignedIn,
-            signin_util::GetSignedInState(identity_manager));
-
-  // When explicit browser signin is enabled, being signed in with an invalid
-  // refresh token is equivalent to the sign in pending state.
-  identity_test_env.SetInvalidRefreshTokenForPrimaryAccount();
-  EXPECT_EQ(SignedInState::kSignInPending,
-            signin_util::GetSignedInState(identity_manager));
-}
-
 using signin_util::SwitchPrimaryAccountWithinProfile;
 using signin_util::SwitchPrimaryAccountWithinProfileResult;
 

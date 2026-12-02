@@ -33,6 +33,7 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/sync_bookmarks/switches.h"
 #include "extensions/buildflags/buildflags.h"
@@ -73,7 +74,6 @@ namespace {
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 using signin::SignInPromoType;
-using signin_util::SignedInState;
 
 constexpr int kSigninPromoShownThreshold = 5;
 constexpr int kSigninPromoDismissedThreshold = 2;
@@ -658,20 +658,20 @@ bool ShouldShowSignInPromoCommon(Profile& profile, SignInPromoType type) {
     return false;
   }
 
-  SignedInState signed_in_state = signin_util::GetSignedInState(
-      IdentityManagerFactory::GetForProfile(&profile));
+  SignedInState signed_in_state =
+      signin::GetSignedInState(IdentityManagerFactory::GetForProfile(&profile));
 
   switch (signed_in_state) {
-    case signin_util::SignedInState::kSignedIn:
-    case signin_util::SignedInState::kSyncing:
-    case signin_util::SignedInState::kSyncPaused:
+    case signin::SignedInState::kSignedIn:
+    case signin::SignedInState::kSyncing:
+    case signin::SignedInState::kSyncPaused:
       // Don't show the promo if the user is already signed in or syncing.
       return false;
-    case signin_util::SignedInState::kSignInPending:
+    case signin::SignedInState::kSignInPending:
       // Always show the promo in sign in pending state.
       return true;
-    case signin_util::SignedInState::kSignedOut:
-    case signin_util::SignedInState::kWebOnlySignedIn:
+    case signin::SignedInState::kSignedOut:
+    case signin::SignedInState::kWebOnlySignedIn:
       break;
   }
 
@@ -1153,18 +1153,18 @@ bool AvatarButtonPromoManager::ArePromotionsEnabled() const {
 
 bool AvatarButtonPromoManager::IsSigninStateAlignedWithPromoType(
     ProfileMenuAvatarButtonPromoInfo::Type promo_type) const {
-  signin_util::SignedInState signed_in_state =
-      signin_util::GetSignedInState(identity_manager_);
+  signin::SignedInState signed_in_state =
+      signin::GetSignedInState(identity_manager_);
   switch (promo_type) {
     case ProfileMenuAvatarButtonPromoInfo::Type::kHistorySyncPromo:
     case ProfileMenuAvatarButtonPromoInfo::Type::kBatchUploadPromo:
     case ProfileMenuAvatarButtonPromoInfo::Type::kBatchUploadBookmarksPromo:
     case ProfileMenuAvatarButtonPromoInfo::Type::
         kBatchUploadWindows10DepreciationPromo:
-      return signed_in_state == signin_util::SignedInState::kSignedIn;
+      return signed_in_state == signin::SignedInState::kSignedIn;
     case ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo:
-      return signed_in_state == signin_util::SignedInState::kSignedOut ||
-             signed_in_state == signin_util::SignedInState::kWebOnlySignedIn;
+      return signed_in_state == signin::SignedInState::kSignedOut ||
+             signed_in_state == signin::SignedInState::kWebOnlySignedIn;
   }
 }
 

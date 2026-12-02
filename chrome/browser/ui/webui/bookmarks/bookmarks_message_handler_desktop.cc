@@ -16,7 +16,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/bookmarks/bookmark_utils_desktop.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -29,6 +28,7 @@
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/service/sync_service.h"
 #include "components/tabs/public/tab_interface.h"
@@ -210,8 +210,8 @@ bool BookmarksMessageHandlerDesktop::CanUploadBookmarkToAccountStorage(
   // Identity manager should always be valid since Incognito and Guest mode are
   // filtered out above.
   // Only signed in users may see the upload button.
-  if (signin_util::GetSignedInState(IdentityManagerFactory::GetForProfile(
-          profile)) != signin_util::SignedInState::kSignedIn) {
+  if (signin::GetSignedInState(IdentityManagerFactory::GetForProfile(
+          profile)) != signin::SignedInState::kSignedIn) {
     return false;
   }
 

@@ -8,6 +8,7 @@
 #include "base/functional/callback_helpers.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_utils.h"
@@ -76,19 +77,19 @@ void HistoryIdentityStateWatcher::OnSyncShutdown(syncer::SyncService* sync) {
 
 HistoryIdentityState::SignIn
 HistoryIdentityStateWatcher::GetHistorySignInState() const {
-  switch (signin_util::GetSignedInState(identity_manager_)) {
-    case signin_util::SignedInState::kSignedOut:
+  switch (signin::GetSignedInState(identity_manager_)) {
+    case signin::SignedInState::kSignedOut:
       return HistoryIdentityState::SignIn::kSignedOut;
 
-    case signin_util::SignedInState::kWebOnlySignedIn:
+    case signin::SignedInState::kWebOnlySignedIn:
       return HistoryIdentityState::SignIn::kWebOnlySignedIn;
 
-    case signin_util::SignedInState::kSignInPending:
+    case signin::SignedInState::kSignInPending:
       return HistoryIdentityState::SignIn::kSignInPending;
 
-    case signin_util::SignedInState::kSignedIn:
-    case signin_util::SignedInState::kSyncing:
-    case signin_util::SignedInState::kSyncPaused:
+    case signin::SignedInState::kSignedIn:
+    case signin::SignedInState::kSyncing:
+    case signin::SignedInState::kSyncPaused:
       return HistoryIdentityState::SignIn::kSignedIn;
   }
 }
@@ -102,13 +103,13 @@ HistoryIdentityStateWatcher::GetSyncStateForType(
           sync_service_, syncer::UserSelectableTypeSet({type}))) {
     return HistoryIdentityState::SyncState::kDisabled;
   }
-  const signin_util::SignedInState signed_in_state =
-      signin_util::GetSignedInState(identity_manager_);
+  const signin::SignedInState signed_in_state =
+      signin::GetSignedInState(identity_manager_);
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   // if the promo is related to history type, we need to check if any of the
   // History-related types is explicitly disabled via the toggles.
   if (type == syncer::UserSelectableType::kHistory &&
-      signed_in_state == signin_util::SignedInState::kSignedIn &&
+      signed_in_state == signin::SignedInState::kSignedIn &&
       signin_util::HasExplicitlyDisabledHistorySync(sync_service_,
                                                     identity_manager_)) {
     return HistoryIdentityState::SyncState::kDisabled;
@@ -119,8 +120,8 @@ HistoryIdentityStateWatcher::GetSyncStateForType(
     return HistoryIdentityState::SyncState::kTurnedOn;
   }
   // sync feature is enabled, but the specific type's sync is disabled.
-  if (signed_in_state == signin_util::SignedInState::kSyncing ||
-      signed_in_state == signin_util::SignedInState::kSyncPaused) {
+  if (signed_in_state == signin::SignedInState::kSyncing ||
+      signed_in_state == signin::SignedInState::kSyncPaused) {
     return HistoryIdentityState::SyncState::kDisabled;
   }
   return HistoryIdentityState::SyncState::kTurnedOff;

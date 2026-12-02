@@ -17,6 +17,25 @@ namespace signin {
 class AccountsInCookieJarInfo;
 class IdentityManager;
 
+// High-level sign-in state of the primary account in `IdentityManager`.
+// Explicit integer values are serialized to WebUI (`sync_browser_proxy.ts`)
+// and must not be renumbered.
+enum class SignedInState {
+  kSignedOut = 0,
+  kSignedIn = 1,
+  kSyncing = 2,
+  kSignInPending = 3,
+  kWebOnlySignedIn = 4,
+  kSyncPaused = 5,
+};
+
+// Returns the current `SignedInState` for `identity_manager` (or
+// `SignedInState::kSignedOut` if `identity_manager` is null).
+SignedInState GetSignedInState(const IdentityManager* identity_manager);
+
+// Returns a human-readable string representation of `state`.
+std::string SignedInStateToString(SignedInState state);
+
 // Returns true if the username matches the pattern.
 // The pattern is a RE2 pattern. If the pattern is empty, all usernames are
 // allowed. If the pattern is invalid, no usernames are allowed.

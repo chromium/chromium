@@ -28,7 +28,6 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_window.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/hats/hats_service.h"
@@ -39,6 +38,7 @@
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 
 namespace {
 
@@ -101,9 +101,8 @@ SurveyStringData GetSurveyStringData(
                    ? "5+"
                    : base::NumberToString(num_google_accounts));
 
-  data.emplace(kIdentityState,
-               signin_util::SignedInStateToString(
-                   signin_util::GetSignedInState(identity_manager)));
+  data.emplace(kIdentityState, signin::SignedInStateToString(
+                                   signin::GetSignedInState(identity_manager)));
 
   return data;
 }

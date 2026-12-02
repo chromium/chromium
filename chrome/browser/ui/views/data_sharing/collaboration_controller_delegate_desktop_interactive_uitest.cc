@@ -14,7 +14,6 @@
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
 #include "chrome/browser/signin/dice_tab_helper.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -36,6 +35,7 @@
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/sync/base/collaboration_id.h"
 #include "components/sync/base/features.h"
 #include "components/sync/base/user_selectable_type.h"
@@ -548,8 +548,8 @@ class
   }
 
   bool IsSignedIn() {
-    return signin_util::GetSignedInState(identity_manager()) ==
-           signin_util::SignedInState::kSignedIn;
+    return signin::GetSignedInState(identity_manager()) ==
+           signin::SignedInState::kSignedIn;
   }
 
   void SetHistorySyncStatus(bool enabled) {
