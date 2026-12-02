@@ -9,11 +9,15 @@
 #include "chrome/browser/webauthn/passkey_unlock_manager.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/password_manager/core/browser/features/password_features.h"
+#include "components/sync/service/sync_service.h"
+#include "device/fido/public/features.h"
 #include "ui/base/l10n/l10n_util.h"
 
 PasskeyUnlockPromo::PasskeyUnlockPromo(
-    webauthn::PasskeyUnlockManager* passkey_unlock_manager)
-    : passkey_unlock_manager_(passkey_unlock_manager) {}
+    webauthn::PasskeyUnlockManager* passkey_unlock_manager,
+    syncer::SyncService* sync_service)
+    : passkey_unlock_manager_(passkey_unlock_manager),
+      sync_service_(sync_service) {}
 
 PasskeyUnlockPromo::~PasskeyUnlockPromo() = default;
 
@@ -28,8 +32,14 @@ PasskeyUnlockPromo::GetNotificationCardType() const {
 
 bool PasskeyUnlockPromo::ShouldShowCard(
     const password_manager::NotificationCardPrefState& pref_state) const {
-  if (!passkey_unlock_manager_ ||
-      !passkey_unlock_manager_->ShouldDisplayErrorUi()) {
+  if (base::FeatureList::IsEnabled(device::kPasskeyUnlockIdentityErrorUi)) {
+    if (!sync_service_ ||
+        sync_service_->GetUserActionableError() !=
+            syncer::SyncService::UserActionableError::kPasskeysLocked) {
+      return false;
+    }
+  } else if (!passkey_unlock_manager_ ||
+             !passkey_unlock_manager_->ShouldDisplayErrorUi()) {
     return false;
   }
 

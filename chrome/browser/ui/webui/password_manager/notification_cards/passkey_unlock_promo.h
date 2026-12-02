@@ -10,6 +10,10 @@
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/webui/password_manager/notification_card.h"
 
+namespace syncer {
+class SyncService;
+}
+
 namespace webauthn {
 class PasskeyUnlockManager;
 }
@@ -19,8 +23,10 @@ class PasskeyUnlockManager;
 class PasskeyUnlockPromo
     : public password_manager::PasswordNotificationCardBase {
  public:
-  explicit PasskeyUnlockPromo(
-      webauthn::PasskeyUnlockManager* passkey_unlock_manager);
+  // `passkey_unlock_manager` and `sync_service` may be null. If non-null, they
+  // must outlive this object.
+  PasskeyUnlockPromo(webauthn::PasskeyUnlockManager* passkey_unlock_manager,
+                     syncer::SyncService* sync_service);
   ~PasskeyUnlockPromo() override;
 
   // PasswordNotificationCardBase implementation.
@@ -35,6 +41,7 @@ class PasskeyUnlockPromo
 
  private:
   raw_ptr<webauthn::PasskeyUnlockManager> passkey_unlock_manager_ = nullptr;
+  raw_ptr<syncer::SyncService> sync_service_ = nullptr;
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_PASSWORD_MANAGER_NOTIFICATION_CARDS_PASSKEY_UNLOCK_PROMO_H_

@@ -210,7 +210,8 @@ NotificationCardsHandler::NotificationCardsHandler(Profile* profile)
           .get()));
 #endif
   notification_cards_.push_back(std::make_unique<PasskeyUnlockPromo>(
-      webauthn::PasskeyUnlockManagerFactory::GetForProfile(profile)));
+      webauthn::PasskeyUnlockManagerFactory::GetForProfile(profile),
+      SyncServiceFactory::GetForProfile(profile)));
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
   notification_cards_.push_back(
       std::make_unique<AccountAwarePasswordSigninPromo>(profile));
