@@ -20841,6 +20841,26 @@
             ]
         }
     ],
+    "UserEdFramework": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_AggressivelyCooldownIphs_20261201",
+                    "enable_features": [
+                        "UserEducationAggressivelyCooldownIphs",
+                        "UserEducationBlueBubbleCooldownGroup",
+                        "UserEducationEnterprisePolicy",
+                        "UserEducationFramework",
+                        "UserEducationInterruptiveCooldownGroup"
+                    ]
+                }
+            ]
+        }
+    ],
     "UtfConversionAsciiFastPath": [
         {
             "platforms": [
