@@ -562,7 +562,9 @@ class CONTENT_EXPORT ChildProcessSecurityPolicyImpl
   // Whenever the browser processes commands the child process to commit a URL,
   // it should call this method to grant the child process the capability to
   // commit anything from the URL's origin, along with permission to request all
-  // URLs of the same scheme.
+  // URLs of the same scheme (unless the scheme enforces narrower per-URL
+  // grants). For `blob:` and `filesystem:` URLs, this delegates to the embedded
+  // inner origin URL.
   void GrantCommitURL(int child_id, const GURL& url);
 
   // Whenever the browser process drops a file icon on a tab, it should call
