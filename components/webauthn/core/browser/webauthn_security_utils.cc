@@ -133,6 +133,13 @@ std::optional<GURL> GetRemoteValidationUrl(
     // The RP ID must look like a hostname, e.g. not an IP address.
     return std::nullopt;
   }
+  if (base::FeatureList::IsEnabled(
+          features::kWebAuthnRejectNonCanonicalRpIds) &&
+      canonicalized_domain != relying_party_id) {
+    // Non-canonical RP IDs are not allowed and should not trigger a related
+    // origins request.
+    return std::nullopt;
+  }
 
   constexpr char well_known_url_template[] =
       "https://domain.com/.well-known/webauthn";

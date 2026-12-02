@@ -66,8 +66,9 @@ bool OriginIsAllowedToClaimRelyingPartyId(
 
 // Returns the URL used for remote validation.
 //
-// This method returns a nullopt if the remote validation URL resembles an IP
-// address.
+// Returns std::nullopt if `relying_party_id` does not look like a compliant
+// hostname (e.g. an IP address), or if it is not in canonical host form and
+// `features::kWebAuthnRejectNonCanonicalRpIds` is enabled.
 std::optional<GURL> GetRemoteValidationUrl(const std::string& relying_party_id);
 
 // Returns how `relying_party_id` compares to its canonical form.

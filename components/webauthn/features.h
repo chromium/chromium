@@ -49,6 +49,10 @@ BASE_DECLARE_FEATURE(kDeleteOldHiddenPasskeys);
 // Reject RP IDs inside the caller's public suffix.
 BASE_DECLARE_FEATURE(kRejectRpIdsInsideCallersPublicSuffix);
 
+// Rejects WebAuthn requests whose RP ID is not already in canonical host form
+// (e.g. Unicode or uppercase RP IDs).
+BASE_DECLARE_FEATURE(kWebAuthnRejectNonCanonicalRpIds);
+
 // Gives GPM passkeys a 5-minute recency tolerance when deduplicating against
 // passwords for the same account.
 BASE_DECLARE_FEATURE(kWebAuthnGpmPasskeyRecencyTolerance);

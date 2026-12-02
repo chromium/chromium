@@ -150,6 +150,24 @@ TEST(WebAuthnSecurityUtilsTest, GetRpIdCanonicalForm) {
   }
 }
 
+TEST(WebAuthnSecurityUtilsTest, GetRemoteValidationUrlRejectsNonCanonical) {
+  for (bool reject_non_canonical : {false, true}) {
+    SCOPED_TRACE(reject_non_canonical);
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatureState(
+        features::kWebAuthnRejectNonCanonicalRpIds, reject_non_canonical);
+
+    const GURL expected_url("https://xn--cigea-rta9e.com/.well-known/webauthn");
+    EXPECT_EQ(GetRemoteValidationUrl("xn--cigea-rta9e.com"), expected_url);
+    EXPECT_EQ(
+        GetRemoteValidationUrl("XN--CIGEA-RTA9E.COM"),
+        reject_non_canonical ? std::nullopt : std::optional(expected_url));
+    EXPECT_EQ(
+        GetRemoteValidationUrl("cig\u00fce\u00f1a.com"),
+        reject_non_canonical ? std::nullopt : std::optional(expected_url));
+  }
+}
+
 }  // namespace
 
 }  // namespace webauthn
