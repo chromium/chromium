@@ -91,13 +91,13 @@ class HRTFPanner final : public Panner {
 
   CrossfadeSelection crossfade_selection_ = kCrossfadeSelection1;
 
-  // azimuth/elevation for CrossfadeSelection1.
+  // azimuth/elevation indices for CrossfadeSelection1.
   int azimuth_index1_;
-  double elevation1_ = 0.0;
+  unsigned elevation_index1_ = 0;
 
-  // azimuth/elevation for CrossfadeSelection2.
+  // azimuth/elevation indices for CrossfadeSelection2.
   int azimuth_index2_;
-  double elevation2_ = 0.0;
+  unsigned elevation_index2_ = 0;
 
   // A crossfade value 0 <= m_crossfadeX <= 1.
   float crossfade_x_ = 0.0;

@@ -55,8 +55,9 @@ constexpr unsigned kInterpolationFactor = 1;
 constexpr unsigned kNumberOfTotalElevations =
     kNumberOfRawElevations * kInterpolationFactor;
 
-// Returns the index for the correct HRTFElevation given the elevation angle.
-unsigned IndexFromElevationAngle(double elevation_angle) {
+}  // namespace
+
+unsigned HRTFDatabase::IndexFromElevationAngle(double elevation_angle) {
   // Clamp to allowed range.
   elevation_angle =
       ClampTo<double, double>(elevation_angle, kMinElevation, kMaxElevation);
@@ -66,8 +67,6 @@ unsigned IndexFromElevationAngle(double elevation_angle) {
       kRawElevationAngleSpacing);
   return elevation_index;
 }
-
-}  // namespace
 
 HRTFDatabase::HRTFDatabase(float sample_rate)
     : elevations_(kNumberOfTotalElevations) {
@@ -114,12 +113,11 @@ unsigned HRTFDatabase::NumberOfRawElevations() {
 
 void HRTFDatabase::GetKernelsFromAzimuthElevation(double azimuth_blend,
                                                   unsigned azimuth_index,
-                                                  double elevation_angle,
+                                                  unsigned elevation_index,
                                                   HRTFKernel*& kernel_l,
                                                   HRTFKernel*& kernel_r,
                                                   double& frame_delay_l,
                                                   double& frame_delay_r) const {
-  unsigned elevation_index = IndexFromElevationAngle(elevation_angle);
   SECURITY_DCHECK(elevation_index < elevations_.size());
   SECURITY_DCHECK(!elevations_.empty());
 

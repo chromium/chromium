@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>
+      HRTF panner: elevation changes within one HRTF elevation bin
+    </title>
+    <script src="../../resources/testharness.js"></script>
+    <script src="../../resources/testharnessreport.js"></script>
+  </head>
+  <body>
+    <script>
+      // The HRTF database stores kernels every 15 degrees of elevation. An
+      // elevation change that stays inside one of those bins selects the same
+      // kernels, so it must not change the output (in particular, it must not
+      // start a cross-fade to the second set of convolvers).
+      const sampleRate = 48000;
+      const renderFrames = 4096;
+
+      function createPanner(context) {
+        const panner = new PannerNode(context, {
+          panningModel: 'HRTF',
+          // No distance attenuation, so moving the source vertically only
+          // changes its elevation.
+          rolloffFactor: 0,
+          positionX: 1,
+          positionY: 0.1,
+          positionZ: 0,
+        });
+        panner.positionX.automationRate = 'k-rate';
+        panner.positionY.automationRate = 'k-rate';
+        panner.positionZ.automationRate = 'k-rate';
+        return panner;
+      }
+
+      promise_test(async () => {
+        // Channels 0-1: static source. Channels 2-3: source whose elevation
+        // moves from about 5.7 to about 11.3 degrees, all inside the
+        // [0, 15) degree bin.
+        const context = new OfflineAudioContext(
+            {numberOfChannels: 4, length: renderFrames, sampleRate});
+        const merger = new ChannelMergerNode(context, {numberOfInputs: 4});
+        merger.connect(context.destination);
+
+        const noise = new AudioBuffer(
+            {numberOfChannels: 1, length: renderFrames, sampleRate});
+        const data = noise.getChannelData(0);
+        let seed = 1;
+        for (let k = 0; k < data.length; ++k) {
+          seed = (seed * 16807) % 2147483647;
+          data[k] = seed / 2147483647 * 2 - 1;
+        }
+        const source = new AudioBufferSourceNode(context, {buffer: noise});
+
+        const staticPanner = createPanner(context);
+        const movingPanner = createPanner(context);
+        for (let k = 1; k <= 10; ++k) {
+          movingPanner.positionY.setValueAtTime(
+              0.1 + 0.01 * k, (384 * k) / sampleRate);
+        }
+
+        source.connect(staticPanner);
+        source.connect(movingPanner);
+        const staticSplitter = new ChannelSplitterNode(
+            context, {numberOfOutputs: 2});
+        const movingSplitter = new ChannelSplitterNode(
+            context, {numberOfOutputs: 2});
+        staticPanner.connect(staticSplitter);
+        movingPanner.connect(movingSplitter);
+        staticSplitter.connect(merger, 0, 0);
+        staticSplitter.connect(merger, 1, 1);
+        movingSplitter.connect(merger, 0, 2);
+        movingSplitter.connect(merger, 1, 3);
+        source.start();
+
+        const result = await context.startRendering();
+        assert_array_equals(
+            result.getChannelData(2), result.getChannelData(0),
+            'left channel of moving source equals static source');
+        assert_array_equals(
+            result.getChannelData(3), result.getChannelData(1),
+            'right channel of moving source equals static source');
+      }, 'Elevation changes within one HRTF elevation bin do not change the ' +
+          'output');
+    </script>
+  </body>
+</html>

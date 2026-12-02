@@ -54,6 +54,11 @@ class HRTFDatabase final {
   // Returns the number of elevations loaded from resource.
   static unsigned NumberOfRawElevations();
 
+  // Returns the index of the elevation whose kernels are used for
+  // `elevation_angle`. Angles that map to the same index select the same
+  // kernels.
+  static unsigned IndexFromElevationAngle(double elevation_angle);
+
   // getKernelsFromAzimuthElevation() returns a left and right ear kernel, and
   // an interpolated left and right frame delay for the given azimuth and
   // elevation.
@@ -61,10 +66,11 @@ class HRTFDatabase final {
   // Valid values for azimuthIndex are
   //     0 -> HRTFElevation::NumberOfTotalAzimuths - 1
   //     (corresponding to angles of 0 -> 360).
-  // Valid values for elevationAngle are MinElevation -> MaxElevation.
+  // Valid values for elevation_index are those returned by
+  // IndexFromElevationAngle().
   void GetKernelsFromAzimuthElevation(double azimuth_blend,
                                       unsigned azimuth_index,
-                                      double elevation_angle,
+                                      unsigned elevation_index,
                                       HRTFKernel*& kernel_l,
                                       HRTFKernel*& kernel_r,
                                       double& frame_delay_l,

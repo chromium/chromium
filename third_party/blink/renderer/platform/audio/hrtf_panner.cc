@@ -191,15 +191,17 @@ void HRTFPanner::Pan(double desired_azimuth,
   double azimuth_blend = 0.0;
   const int desired_azimuth_index =
       CalculateDesiredAzimuthIndexAndBlend(azimuth, azimuth_blend);
+  const unsigned desired_elevation_index =
+      HRTFDatabase::IndexFromElevationAngle(elevation);
 
   // Initially snap azimuth and elevation values to first values encountered.
   if (azimuth_index1_ == kUninitializedAzimuth) {
     azimuth_index1_ = desired_azimuth_index;
-    elevation1_ = elevation;
+    elevation_index1_ = desired_elevation_index;
   }
   if (azimuth_index2_ == kUninitializedAzimuth) {
     azimuth_index2_ = desired_azimuth_index;
-    elevation2_ = elevation;
+    elevation_index2_ = desired_elevation_index;
   }
 
   // Cross-fade / transition over a period of around 45 milliseconds.
@@ -208,21 +210,28 @@ void HRTFPanner::Pan(double desired_azimuth,
   const double fade_frames = SampleRate() <= 48000 ? 2048 : 4096;
 
   // Check for azimuth and elevation changes, initiating a cross-fade if needed.
-  if (!crossfade_x_ && crossfade_selection_ == kCrossfadeSelection1) {
-    if (desired_azimuth_index != azimuth_index1_ || elevation != elevation1_) {
-      // Cross-fade from 1 -> 2
-      crossfade_incr_ = 1 / fade_frames;
-      azimuth_index2_ = desired_azimuth_index;
-      elevation2_ = elevation;
-    }
-  }
-  if (crossfade_x_ == 1 && crossfade_selection_ == kCrossfadeSelection2) {
-    if (desired_azimuth_index != azimuth_index2_ || elevation != elevation2_) {
-      // Cross-fade from 2 -> 1
-      crossfade_incr_ = -1 / fade_frames;
-      azimuth_index1_ = desired_azimuth_index;
-      elevation1_ = elevation;
-    }
+  // Elevation is compared by HRTF elevation bin, not by angle: angles in the
+  // same bin select the same kernels, so cross-fading between them only adds
+  // work.
+  const bool is_settled_on_1 =
+      crossfade_x_ == 0 && crossfade_selection_ == kCrossfadeSelection1;
+  const bool is_settled_on_2 =
+      crossfade_x_ == 1 && crossfade_selection_ == kCrossfadeSelection2;
+  const bool kernels_1_changed = desired_azimuth_index != azimuth_index1_ ||
+                                 desired_elevation_index != elevation_index1_;
+  const bool kernels_2_changed = desired_azimuth_index != azimuth_index2_ ||
+                                 desired_elevation_index != elevation_index2_;
+
+  if (is_settled_on_1 && kernels_1_changed) {
+    // Cross-fade from 1 -> 2
+    crossfade_incr_ = 1 / fade_frames;
+    azimuth_index2_ = desired_azimuth_index;
+    elevation_index2_ = desired_elevation_index;
+  } else if (is_settled_on_2 && kernels_2_changed) {
+    // Cross-fade from 2 -> 1
+    crossfade_incr_ = -1 / fade_frames;
+    azimuth_index1_ = desired_azimuth_index;
+    elevation_index1_ = desired_elevation_index;
   }
 
   const unsigned kFramesPerSegment = RenderQuantumFrames();
@@ -240,12 +249,12 @@ void HRTFPanner::Pan(double desired_azimuth,
     double frame_delay_r1 = 0.0;
     double frame_delay_l2 = 0.0;
     double frame_delay_r2 = 0.0;
-    database->GetKernelsFromAzimuthElevation(azimuth_blend, azimuth_index1_,
-                                             elevation1_, kernel_l1, kernel_r1,
-                                             frame_delay_l1, frame_delay_r1);
-    database->GetKernelsFromAzimuthElevation(azimuth_blend, azimuth_index2_,
-                                             elevation2_, kernel_l2, kernel_r2,
-                                             frame_delay_l2, frame_delay_r2);
+    database->GetKernelsFromAzimuthElevation(
+        azimuth_blend, azimuth_index1_, elevation_index1_, kernel_l1, kernel_r1,
+        frame_delay_l1, frame_delay_r1);
+    database->GetKernelsFromAzimuthElevation(
+        azimuth_blend, azimuth_index2_, elevation_index2_, kernel_l2, kernel_r2,
+        frame_delay_l2, frame_delay_r2);
 
     DCHECK(kernel_l1);
     DCHECK(kernel_r1);
