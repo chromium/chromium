@@ -129,22 +129,22 @@ void GetScreenshotTool::OnScreenshotFetched(
   page_context_fetcher_.reset();
 
   if (std::optional<mojom::ActionResultCode> error = CheckTargetPage()) {
-    PostResponseTask(std::move(callback), ToolResult::Error(ToolError(*error)));
+    PostResponseTask(std::move(callback), ToolResult(ToolError(*error)));
     return;
   }
 
   if (!result.has_value()) {
-    PostResponseTask(std::move(callback),
-                     ToolResult::Error(ToolError(
-                         ToActionResultCode(result.error().error_code),
-                         result.error().message)));
+    PostResponseTask(
+        std::move(callback),
+        ToolResult(ToolError(ToActionResultCode(result.error().error_code),
+                             result.error().message)));
     return;
   }
 
   CHECK(result.value());
   if (!result.value()->screenshot_result.has_value()) {
     PostResponseTask(std::move(callback),
-                     ToolResult::Error(ToolError(
+                     ToolResult(ToolError(
                          mojom::ActionResultCode::kScreenshotCaptureFailed,
                          result.value()->screenshot_result.error().message)));
     return;
@@ -153,14 +153,14 @@ void GetScreenshotTool::OnScreenshotFetched(
   page_content_annotations::ScreenshotResult& screenshot_result =
       *result.value()->screenshot_result;
   if (screenshot_result.screenshot_data.empty()) {
-    PostResponseTask(std::move(callback),
-                     ToolResult::Error(ToolError(
-                         mojom::ActionResultCode::kScreenshotCaptureFailed,
-                         "Captured screenshot data is empty")));
+    PostResponseTask(
+        std::move(callback),
+        ToolResult(ToolError(mojom::ActionResultCode::kScreenshotCaptureFailed,
+                             "Captured screenshot data is empty")));
     return;
   }
 
-  ToolResult tool_result = ToolResult::Success(GetScreenshotToolResult(
+  ToolResult tool_result(GetScreenshotToolResult(
       std::move(screenshot_result.screenshot_data),
       std::move(screenshot_result.mime_type), screenshot_result.dimensions));
   tool_result.deprecated_action_result()->requires_page_stabilization = false;

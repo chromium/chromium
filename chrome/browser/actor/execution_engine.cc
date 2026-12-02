@@ -581,7 +581,7 @@ class BaseDispatcher : public ExecutionEngineDispatcher {
       // results inside the ToolResult's data.
       return ToolResultWithLatencyInfo(
           start, end,
-          ToolResult::Success(BaseDispatcherToolResult(std::move(results_))));
+          ToolResult(BaseDispatcherToolResult(std::move(results_))));
     }
     std::unique_ptr<ToolRequest> next = std::move(requests_[next_index_++]);
     last_request_was_followup_ = next->IsFollowup();

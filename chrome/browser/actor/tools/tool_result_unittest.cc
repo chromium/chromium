@@ -47,18 +47,6 @@ TEST(ToolResultTest, EmptySuccess) {
   EXPECT_EQ(result.data(), nullptr);
 }
 
-TEST(ToolResultTest, SuccessWithActionResult) {
-  ToolResult result = ToolResult::Success(MakeOkResultWithMessage(false, "ok"));
-  EXPECT_TRUE(result.Ok());
-  EXPECT_FALSE(result.error().has_value());
-  ASSERT_TRUE(result.deprecated_action_result());
-  EXPECT_EQ(result.deprecated_action_result()->code,
-            mojom::ActionResultCode::kOk);
-  EXPECT_FALSE(result.deprecated_action_result()->requires_page_stabilization);
-  EXPECT_EQ(result.deprecated_action_result()->message, "ok");
-  EXPECT_EQ(result.data(), nullptr);
-}
-
 TEST(ToolResultTest, FromDeprecatedActionResult) {
   ToolResult ok_result = ToolResult::FromDeprecatedActionResult(
       MakeOkResultWithMessage(false, "ok"));
@@ -70,6 +58,7 @@ TEST(ToolResultTest, FromDeprecatedActionResult) {
   EXPECT_FALSE(
       ok_result.deprecated_action_result()->requires_page_stabilization);
   EXPECT_EQ(ok_result.deprecated_action_result()->message, "ok");
+  EXPECT_EQ(ok_result.data(), nullptr);
 
   ToolResult error_result = ToolResult::FromDeprecatedActionResult(
       MakeResult(mojom::ActionResultCode::kTabWentAway,
@@ -90,7 +79,7 @@ TEST(ToolResultTest, TypedSuccess) {
   payload.tab_id = 42;
   payload.title = "Example Tab";
 
-  ToolResult result = ToolResult::Success(std::move(payload));
+  ToolResult result(std::move(payload));
   EXPECT_TRUE(result.Ok());
   EXPECT_FALSE(result.error().has_value());
   ASSERT_TRUE(result.deprecated_action_result());
@@ -114,7 +103,7 @@ TEST(ToolResultTest, ClonePreservesTypedDataAndError) {
   payload.tab_id = 42;
   payload.title = "Example Tab";
 
-  ToolResult result = ToolResult::Success(std::move(payload));
+  ToolResult result(std::move(payload));
   result.set_deprecated_action_result(MakeOkResultWithMessage(false, "ok"));
 
   ToolResult cloned = result.Clone();
@@ -128,7 +117,7 @@ TEST(ToolResultTest, ClonePreservesTypedDataAndError) {
   EXPECT_EQ(typed->tab_id, 42);
   EXPECT_EQ(typed->title, "Example Tab");
 
-  ToolResult error_result = ToolResult::Error(
+  ToolResult error_result(
       ToolError(mojom::ActionResultCode::kTabWentAway, "No matching tab"));
   ToolResult cloned_error = error_result.Clone();
   EXPECT_FALSE(cloned_error.Ok());
@@ -143,7 +132,7 @@ TEST(ToolResultTest, ClonePreservesTypedDataAndError) {
 }
 
 TEST(ToolResultTest, ErrorWithMessage) {
-  ToolResult result = ToolResult::Error(
+  ToolResult result(
       ToolError(mojom::ActionResultCode::kTabWentAway, "No matching tab"));
   EXPECT_FALSE(result.Ok());
   EXPECT_EQ(result.data(), nullptr);
@@ -158,8 +147,7 @@ TEST(ToolResultTest, ErrorWithMessage) {
 }
 
 TEST(ToolResultTest, ErrorWithoutMessage) {
-  ToolResult result =
-      ToolResult::Error(ToolError(mojom::ActionResultCode::kUrlBlocked));
+  ToolResult result{ToolError(mojom::ActionResultCode::kUrlBlocked)};
   EXPECT_FALSE(result.Ok());
   EXPECT_EQ(result.data(), nullptr);
   ASSERT_TRUE(result.error().has_value());
@@ -180,7 +168,7 @@ TEST(ToolResultTest, ToolResultWithLatencyInfoAndClone) {
   payload.title = "Active Tab";
 
   ToolResultWithLatencyInfo info(start_time, end_time,
-                                 ToolResult::Success(std::move(payload)));
+                                 ToolResult(std::move(payload)));
   EXPECT_EQ(info.start_time, start_time);
   EXPECT_EQ(info.end_time, end_time);
   EXPECT_TRUE(info.tool_result.Ok());

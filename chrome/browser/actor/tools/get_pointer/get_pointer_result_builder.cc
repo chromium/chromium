@@ -246,7 +246,7 @@ ToolResult BuildGetPointerResult(const PointerContext& context,
                 1 / context.scale_factor)
           : gfx::Size();
   if (viewport.IsEmpty()) {
-    return ToolResult::Error(
+    return ToolResult(
         ToolError(mojom::ActionResultCode::kScreenshotCaptureFailed,
                   "The screenshot could not be read"));
   }
@@ -270,10 +270,10 @@ ToolResult BuildGetPointerResult(const PointerContext& context,
     if (options.use_selection) {
       if (std::optional<GetPointerToolResult> result =
               BuildSelectionResult(context, screenshot, viewport)) {
-        return ToolResult::Success(std::move(*result));
+        return ToolResult(std::move(*result));
       }
     }
-    return ToolResult::Success(GetPointerToolResult(
+    return ToolResult(GetPointerToolResult(
         base::DictValue().Set("status", "no_active_pointer"),
         /*image_data=*/{}));
   }
@@ -282,7 +282,7 @@ ToolResult BuildGetPointerResult(const PointerContext& context,
   std::optional<std::vector<uint8_t>> jpeg =
       AnnotatePointerImage(screenshot, crop, points, context.scale_factor);
   if (!jpeg) {
-    return ToolResult::Error(
+    return ToolResult(
         ToolError(mojom::ActionResultCode::kScreenshotCaptureFailed,
                   "The image of the pointer could not be made"));
   }
@@ -309,7 +309,7 @@ ToolResult BuildGetPointerResult(const PointerContext& context,
     point_list.Append(std::move(point));
   }
 
-  return ToolResult::Success(GetPointerToolResult(
+  return ToolResult(GetPointerToolResult(
       base::DictValue()
           .Set("status", "ok")
           .Set("points", std::move(point_list))

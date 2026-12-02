@@ -58,7 +58,7 @@ TEST(GetScreenshotToolResultTest, Clone) {
 
 TEST(GetScreenshotToolResultTest, ToolResultSuccessAndClone) {
   const std::vector<uint8_t> image_bytes = {0xAA, 0xBB, 0xCC};
-  ToolResult tool_result = ToolResult::Success(
+  ToolResult tool_result(
       GetScreenshotToolResult(image_bytes, "image/jpeg", gfx::Size(640, 480)));
 
   EXPECT_TRUE(tool_result.Ok());

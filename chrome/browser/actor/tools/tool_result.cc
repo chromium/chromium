@@ -23,26 +23,16 @@ ToolResult ToolResult::Success() {
 }
 
 // static
-ToolResult ToolResult::Success(mojom::ActionResultPtr action_result) {
-  return ToolResult(std::move(action_result));
-}
-
-// static
 ToolResult ToolResult::FromDeprecatedActionResult(
     mojom::ActionResultPtr action_result) {
   CHECK(action_result);
   if (IsOk(*action_result)) {
-    return ToolResult::Success(std::move(action_result));
+    return ToolResult(std::move(action_result));
   }
   ToolResult tool_result(std::move(action_result));
   tool_result.error_.emplace(tool_result.deprecated_action_result_->code,
                              tool_result.deprecated_action_result_->message);
   return tool_result;
-}
-
-// static
-ToolResult ToolResult::Error(ToolError error) {
-  return ToolResult(std::move(error));
 }
 
 ToolResult::ToolResult() : deprecated_action_result_(MakeOkResult()) {}

@@ -1795,7 +1795,7 @@ struct TestToolData : public ToolResultData {
 
 TEST_F(ExecutionEngineTest, ToolResultSuccessWithData) {
   std::unique_ptr<ToolRequest> action =
-      std::make_unique<FakeToolRequest>(ToolResult::Success(TestToolData(42)));
+      std::make_unique<FakeToolRequest>(ToolResult(TestToolData(42)));
 
   ActResultFuture result;
   task_->Act(ToRequestList(action), result.GetCallback());
@@ -1815,7 +1815,7 @@ TEST_F(ExecutionEngineTest, ToolResultSuccessWithData) {
 
 TEST_F(ExecutionEngineTest, ToolResultError) {
   std::unique_ptr<ToolRequest> action =
-      std::make_unique<FakeToolRequest>(ToolResult::Error(
+      std::make_unique<FakeToolRequest>(ToolResult(
           ToolError(mojom::ActionResultCode::kTabWentAway, "No matching tab")));
 
   ActResultFuture result;
@@ -1985,7 +1985,7 @@ TEST_F(ExecutionEngineTest, NoDelegateToolValidationRunsTool) {
                                   ActorTaskOptions());
 
   std::unique_ptr<ToolRequest> action =
-      std::make_unique<FakeToolRequest>(ToolResult::Success(TestToolData(42)));
+      std::make_unique<FakeToolRequest>(ToolResult(TestToolData(42)));
   ActResultFuture result;
   task_without_delegate->Act(ToRequestList(action), result.GetCallback());
   ASSERT_TRUE(result.Wait());

@@ -78,7 +78,7 @@ void SwitchTabTool::Invoke(ToolResultCallback callback) {
       browser ? ResolveTabInWindow(*match_, browser) : nullptr;
   if (!tab) {
     PostResponseTask(std::move(callback),
-                     ToolResult::Error(ToolError(
+                     ToolResult(ToolError(
                          mojom::ActionResultCode::kPageSearchNoMatch,
                          "The matched tab is no longer open in this window.")));
     return;

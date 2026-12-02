@@ -210,7 +210,7 @@ TEST(CompositeToolDispatcherTest, EarlyTerminationAndAdoptedResult) {
                 [](ToolDelegate&) -> CompositeToolDispatcher::StepResult {
                   // Because this is a unit test the tool is never run; the
                   // result comes from the manual OnToolCompleted() call below.
-                  return std::make_unique<FakeToolRequest>(ToolResult::Error(
+                  return std::make_unique<FakeToolRequest>(ToolResult(
                       ToolError(mojom::ActionResultCode::kTabWentAway)));
                 }),
             base::BindOnce(

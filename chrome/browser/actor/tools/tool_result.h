@@ -30,11 +30,6 @@ class ToolResult {
   // Creates a successful result with no data.
   static ToolResult Success();
 
-  // Creates a successful result with an ActionResult.
-  // TODO(crbug.com/574534362): Remove once all tools migrate off
-  // mojom::ActionResult.
-  static ToolResult Success(mojom::ActionResultPtr action_result);
-
   // Creates a result from an ActionResult.
   // TODO(crbug.com/574534362): Remove once all tools migrate off
   // mojom::ActionResult.
@@ -45,12 +40,11 @@ class ToolResult {
   template <typename T>
     requires(std::derived_from<T, ToolResultData> &&
              !std::same_as<T, ToolResultData>)
-  static ToolResult Success(T data) {
-    return ToolResult(std::make_unique<T>(std::move(data)));
-  }
+  explicit ToolResult(T data)
+      : ToolResult(std::make_unique<T>(std::move(data))) {}
 
   // Creates an error result.
-  static ToolResult Error(ToolError error);
+  explicit ToolResult(ToolError error);
 
   ToolResult(ToolResult&&) noexcept;
   ToolResult& operator=(ToolResult&&) noexcept;
@@ -91,7 +85,6 @@ class ToolResult {
   ToolResult();
   explicit ToolResult(mojom::ActionResultPtr action_result);
   explicit ToolResult(std::unique_ptr<ToolResultData> data);
-  explicit ToolResult(ToolError error);
 
   mojom::ActionResultPtr deprecated_action_result_;
   std::unique_ptr<ToolResultData> data_;

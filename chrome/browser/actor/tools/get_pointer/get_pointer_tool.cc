@@ -92,7 +92,7 @@ void GetPointerTool::OnCaptured(base::ElapsedTimer capture_timer,
                                 PointerContextCapturer::Result context) {
   if (!context.has_value()) {
     PostResponseTask(std::move(callback),
-                     ToolResult::Error(std::move(context).error()));
+                     ToolResult(std::move(context).error()));
     return;
   }
   base::UmaHistogramTimes(kGetPointerCaptureLatencyHistogram,
@@ -111,7 +111,7 @@ void GetPointerTool::OnResultBuilt(ToolResultCallback callback,
                                    ToolResult result) {
   // The tab may have crashed or gone to another page since the capture.
   if (std::optional<mojom::ActionResultCode> error = CheckTargetPage()) {
-    result = ToolResult::Error(ToolError(*error));
+    result = ToolResult(ToolError(*error));
   } else if (result.Ok()) {
     result.deprecated_action_result()->requires_page_stabilization = false;
     if (std::optional<ToolResultImage> image = result.data()->GetImage()) {
