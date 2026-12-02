@@ -10,11 +10,6 @@
 
 #include "base/numerics/safe_conversions.h"
 #include "base/process/process.h"
-#include "chrome/browser/browser_process.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/profiles/profile_attributes_entry.h"
-#include "chrome/browser/profiles/profile_attributes_storage.h"
-#include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/task_manager/providers/task_provider_observer.h"
 #include "chrome/browser/task_manager/task_manager_observer.h"
 #include "components/sessions/core/session_id.h"
@@ -48,17 +43,6 @@ Task::Task(const std::u16string& title,
       process_id_(DetermineProcessId(handle, process_id)) {}
 
 Task::~Task() = default;
-
-// static
-std::u16string Task::GetProfileNameFromProfile(Profile* profile) {
-  CHECK(profile, base::NotFatalUntil::M162);
-  ProfileAttributesEntry* entry =
-      g_browser_process->profile_manager()
-          ->GetProfileAttributesStorage()
-          .GetProfileAttributesWithPath(
-              profile->GetOriginalProfile()->GetPath());
-  return entry ? entry->GetName() : std::u16string();
-}
 
 void Task::Activate() {}
 

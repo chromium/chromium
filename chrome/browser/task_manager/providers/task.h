@@ -20,8 +20,6 @@
 #include "third_party/blink/public/common/web_cache/web_cache_resource_type_stats.h"
 #include "ui/gfx/image/image_skia.h"
 
-class Profile;
-
 namespace task_manager {
 
 class TaskProviderObserver;
@@ -79,9 +77,6 @@ class Task {
   Task(const Task&) = delete;
   Task& operator=(const Task&) = delete;
   virtual ~Task();
-
-  // Gets the name of the given |profile| from the ProfileAttributesStorage.
-  static std::u16string GetProfileNameFromProfile(Profile* profile);
 
   // Activates this TaskManager's task by bringing its container to the front
   // (if possible).
