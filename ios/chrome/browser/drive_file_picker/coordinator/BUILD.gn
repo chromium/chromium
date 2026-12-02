@@ -74,11 +74,14 @@ source_set("unit_tests") {
   ]
   deps = [
     ":coordinator",
+    ":metrics_constants",
     ":test_support",
     "//base/test:test_support",
     "//components/image_fetcher/core",
     "//components/signin/public/identity_manager:test_support",
     "//components/sync:test_support",
+    "//ios/chrome/browser/authentication/ui_bundled/signin:constants",
+    "//ios/chrome/browser/authentication/ui_bundled/signin:signin_headers",
     "//ios/chrome/browser/drive/model:drive_list",
     "//ios/chrome/browser/drive/model:drive_service_factory",
     "//ios/chrome/browser/drive/model:test_support",
@@ -89,6 +92,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/public/commands",
+    "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/signin/model",
     "//ios/chrome/browser/signin/model:authentication_service",
     "//ios/chrome/browser/signin/model:authentication_service_factory",
@@ -105,6 +109,7 @@ source_set("unit_tests") {
     "//services/network:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//third_party/ocmock",
   ]
 }
 

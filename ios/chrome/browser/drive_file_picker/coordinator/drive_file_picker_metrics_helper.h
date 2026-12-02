@@ -70,11 +70,11 @@ enum class DriveFilePickerSearchState {
                           isAccountNew:(BOOL)isAccountNew;
 
 // Reports the sign-in status at the start of the flow.
-- (void)reportDriveSignInStatus:(BOOL)signedIn
++ (void)reportDriveSignInStatus:(BOOL)signedIn
              hasAccountOnDevice:(BOOL)hasAccountOnDevice;
 
 // Reports the sign-in result after the sign-in flow completes.
-- (void)reportDriveSignInResult:(SigninCoordinatorResultOrIdentity)result;
++ (void)reportDriveSignInResult:(SigninCoordinatorResultOrIdentity)result;
 
 @end
 

@@ -147,7 +147,7 @@ enum class FilePickerFilterChange {
                 : FilePickerIdentityChange::kAddAccountFailure);
 }
 
-- (void)reportDriveSignInStatus:(BOOL)signedIn
++ (void)reportDriveSignInStatus:(BOOL)signedIn
              hasAccountOnDevice:(BOOL)hasAccountOnDevice {
   if (signedIn) {
     base::UmaHistogramEnumeration("IOS.FilePicker.Drive.SignIn.Status",
@@ -163,7 +163,7 @@ enum class FilePickerFilterChange {
   }
 }
 
-- (void)reportDriveSignInResult:(SigninCoordinatorResultOrIdentity)result {
++ (void)reportDriveSignInResult:(SigninCoordinatorResultOrIdentity)result {
   if (result.has_value()) {
     base::UmaHistogramEnumeration("IOS.FilePicker.Drive.SignIn.Result",
                                   FilePickerDriveSignInResult::kSignInSuccess);

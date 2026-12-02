@@ -5,10 +5,15 @@
 #import "ios/chrome/browser/drive_file_picker/coordinator/root_drive_file_picker_coordinator.h"
 
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
+#import "base/types/expected.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/sync/test/test_sync_service.h"
+#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
+#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_coordinator.h"
 #import "ios/chrome/browser/drive/model/drive_list.h"
+#import "ios/chrome/browser/drive_file_picker/coordinator/drive_file_picker_metrics_constants.h"
 #import "ios/chrome/browser/drive_file_picker/coordinator/fake_drive_file_picker_handler.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
@@ -16,6 +21,8 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/drive_file_picker_commands.h"
+#import "ios/chrome/browser/shared/public/commands/show_signin_command.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
@@ -28,6 +35,8 @@
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 // Test fixture for testing `RootDriveFilePickerCoordinator` class.
 class RootDriveFilePickerCoordinatorTest : public PlatformTest {
@@ -83,9 +92,38 @@ class RootDriveFilePickerCoordinatorTest : public PlatformTest {
                          signin_metrics::AccessPoint::kStartPage);
   }
 
+  // Stubs `[SigninCoordinator signinCoordinatorWithCommand:...]` and returns
+  // the captured `ShowSigninCommand` after starting `coordinator_` while signed
+  // out.
+  ShowSigninCommand* StartSignedOutAndCaptureSigninCommand() {
+    mock_signin_coordinator_ = OCMClassMock([SigninCoordinator class]);
+    __block ShowSigninCommand* captured_command = nil;
+    OCMExpect(
+        [mock_signin_coordinator_
+            signinCoordinatorWithCommand:[OCMArg
+                                             checkWithBlock:^BOOL(
+                                                 ShowSigninCommand* command) {
+                                               captured_command = command;
+                                               return command != nil;
+                                             }]
+                                 browser:browser_.get()
+                      baseViewController:base_view_controller_])
+        .andReturn(mock_signin_coordinator_);
+    SigninCoordinator* signin_coordinator = mock_signin_coordinator_;
+    OCMExpect([signin_coordinator start]);
+    OCMExpect([signin_coordinator stop]);
+    [coordinator_ start];
+    return captured_command;
+  }
+
   void TearDown() final {
     [coordinator_ stop];
     coordinator_ = nil;
+    if (mock_signin_coordinator_) {
+      EXPECT_OCMOCK_VERIFY(mock_signin_coordinator_);
+      [mock_signin_coordinator_ stopMocking];
+      mock_signin_coordinator_ = nil;
+    }
     handler_ = nil;
     base_view_controller_ = nil;
     fake_web_state_.reset();
@@ -103,6 +141,7 @@ class RootDriveFilePickerCoordinatorTest : public PlatformTest {
   std::unique_ptr<web::FakeWebState> fake_web_state_;
   FakeDriveFilePickerHandler* handler_;
   RootDriveFilePickerCoordinator* coordinator_;
+  id mock_signin_coordinator_;
 };
 
 TEST_F(RootDriveFilePickerCoordinatorTest, StartCoordinator) {
@@ -147,8 +186,11 @@ TEST_F(RootDriveFilePickerCoordinatorTest, IdentityChange) {
 @end
 
 // Tests that stopping the coordinator for composebox before picking items calls
-// driveFilePickerDidCancel on the response handler.
+// `driveFilePickerDidCancel` on the response handler and does not record web
+// file picker metrics.
 TEST_F(RootDriveFilePickerCoordinatorTest, StopForComposeboxCallsDidCancel) {
+  base::test::ScopedFeatureList feature_list(kIOSChooseFromDriveSignedOut);
+  base::HistogramTester histogram_tester;
   SignIn();
   RootDriveFilePickerCoordinator* composebox_coordinator =
       [[RootDriveFilePickerCoordinator alloc]
@@ -165,4 +207,66 @@ TEST_F(RootDriveFilePickerCoordinatorTest, StopForComposeboxCallsDidCancel) {
 
   [composebox_coordinator stop];
   EXPECT_TRUE(response_handler.didCancelCalled);
+  histogram_tester.ExpectTotalCount("IOS.FilePicker.Drive.SignIn.Status", 0);
+  histogram_tester.ExpectTotalCount("IOS.FilePicker.Drive.Outcome", 0);
+  histogram_tester.ExpectTotalCount("IOS.FilePicker.Drive.SearchOutcome", 0);
+  histogram_tester.ExpectTotalCount(
+      "IOS.FilePicker.Drive.NumberOfSubmittedFiles", 0);
+}
+
+// Tests that cancelling sign-in while signed out does not record file picker
+// outcome metrics.
+TEST_F(RootDriveFilePickerCoordinatorTest,
+       SignedOutSignInCancelledDoesNotRecordOutcome) {
+  base::test::ScopedFeatureList feature_list(kIOSChooseFromDriveSignedOut);
+  base::HistogramTester histogram_tester;
+
+  ShowSigninCommand* command = StartSignedOutAndCaptureSigninCommand();
+  ASSERT_TRUE(command);
+  ASSERT_TRUE(command.completion);
+
+  command.completion(mock_signin_coordinator_,
+                     base::unexpected(SigninCoordinatorResultCanceledByUser));
+  [coordinator_ stop];
+
+  histogram_tester.ExpectUniqueSample(
+      "IOS.FilePicker.Drive.SignIn.Status",
+      FilePickerDriveSignInStatus::kSignedOutWithoutAccountOnDevice, 1);
+  histogram_tester.ExpectUniqueSample(
+      "IOS.FilePicker.Drive.SignIn.Result",
+      FilePickerDriveSignInResult::kSignInCanceled, 1);
+  histogram_tester.ExpectTotalCount("IOS.FilePicker.Drive.Outcome", 0);
+  histogram_tester.ExpectTotalCount("IOS.FilePicker.Drive.SearchOutcome", 0);
+  histogram_tester.ExpectTotalCount(
+      "IOS.FilePicker.Drive.NumberOfSubmittedFiles", 0);
+}
+
+// Tests that completing sign-in while signed out starts the file picker and
+// records outcome metrics when stopped.
+TEST_F(RootDriveFilePickerCoordinatorTest,
+       SignedOutSignInSuccessRecordsOutcomeOnStop) {
+  base::test::ScopedFeatureList feature_list(kIOSChooseFromDriveSignedOut);
+  base::HistogramTester histogram_tester;
+
+  ShowSigninCommand* command = StartSignedOutAndCaptureSigninCommand();
+  ASSERT_TRUE(command);
+  ASSERT_TRUE(command.completion);
+
+  SignIn();
+  command.completion(mock_signin_coordinator_,
+                     [FakeSystemIdentity fakeIdentity1]);
+  [coordinator_ stop];
+  // Calling `-stop` a second time must not double-record outcome metrics.
+  [coordinator_ stop];
+
+  histogram_tester.ExpectUniqueSample(
+      "IOS.FilePicker.Drive.SignIn.Status",
+      FilePickerDriveSignInStatus::kSignedOutWithoutAccountOnDevice, 1);
+  histogram_tester.ExpectUniqueSample(
+      "IOS.FilePicker.Drive.SignIn.Result",
+      FilePickerDriveSignInResult::kSignInSuccess, 1);
+  histogram_tester.ExpectTotalCount("IOS.FilePicker.Drive.Outcome", 1);
+  histogram_tester.ExpectTotalCount("IOS.FilePicker.Drive.SearchOutcome", 1);
+  histogram_tester.ExpectTotalCount(
+      "IOS.FilePicker.Drive.NumberOfSubmittedFiles", 1);
 }

@@ -160,8 +160,8 @@ void ConfirmChangeProfileWithCompletion(
       ChromeAccountManagerServiceFactory::GetForProfile(profile);
   _mediator.imageFetcher = _imageFetcher.get();
   _mediator.maxAttachmentCount = _maxAttachmentCount;
-  _metricsHelper = [[DriveFilePickerMetricsHelper alloc] init];
-  if (base::FeatureList::IsEnabled(kIOSChooseFromDriveSignedOut)) {
+  if (!_forComposebox &&
+      base::FeatureList::IsEnabled(kIOSChooseFromDriveSignedOut)) {
     signin::IdentityManager* identity_manager =
         IdentityManagerFactory::GetForProfile(
             self.profile->GetOriginalProfile());
@@ -170,8 +170,9 @@ void ConfirmChangeProfileWithCompletion(
     BOOL hasIdentitiesOnDevice =
         [signin::GetIdentitiesOnDevice(
             identity_manager, _mediator.accountManagerService) count] > 0;
-    [_metricsHelper reportDriveSignInStatus:signedIn
-                         hasAccountOnDevice:hasIdentitiesOnDevice];
+    [DriveFilePickerMetricsHelper
+        reportDriveSignInStatus:signedIn
+             hasAccountOnDevice:hasIdentitiesOnDevice];
     if (!signedIn) {
       [self showSignIn];
       return;
@@ -189,6 +190,7 @@ void ConfirmChangeProfileWithCompletion(
   [_alertController dismissViewControllerAnimated:NO completion:nil];
   _alertController = nil;
   [_metricsHelper reportOutcomeMetrics];
+  _metricsHelper = nil;
   [self.baseViewController.view.window
       removeGestureRecognizer:_tapToDismissGestureRecognizer];
   [_mediator disconnect];
@@ -389,9 +391,9 @@ void ConfirmChangeProfileWithCompletion(
       setCollection:DriveFilePickerCollection::GetRoot(_currentIdentity)];
   _mediator.consumer = _viewController;
   // Since the Composebox flow bypasses local downloads completely and records
-  // its own native metrics, the mediator does not need the metrics helper in
-  // Composebox mode.
+  // its own native metrics, it does not need the metrics helper.
   if (!_forComposebox) {
+    _metricsHelper = [[DriveFilePickerMetricsHelper alloc] init];
     _mediator.metricsHelper = _metricsHelper;
   }
 
@@ -487,7 +489,7 @@ void ConfirmChangeProfileWithCompletion(
 - (void)handleSignInResult:(SigninCoordinatorResultOrIdentity)result {
   [_signinCoordinator stop];
   _signinCoordinator = nil;
-  [_metricsHelper reportDriveSignInResult:result];
+  [DriveFilePickerMetricsHelper reportDriveSignInResult:result];
   if (result.has_value()) {
     [self startRootFilePicker];
     return;
