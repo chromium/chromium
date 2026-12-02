@@ -100,6 +100,7 @@ cast_source_set("browser") {
     "//base",
     "//chromecast/cast_core:cast_core_switches",
     "//chromecast/common:cors_exempt_headers",
+    "//components/prefs",
     "//components/url_rewrite/browser",
     "//components/url_rewrite/common",
     "//content/public/browser",
@@ -155,6 +156,7 @@ cast_source_set("unit_tests") {
     "cast_runtime_metrics_test_helpers.h",
     "core_streaming_config_manager_unittest.cc",
     "runtime_application_service_impl_unittest.cc",
+    "runtime_service_impl_unittest.cc",
   ]
 
   deps = [

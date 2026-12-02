@@ -9,6 +9,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/memory/ref_counted.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
@@ -26,17 +27,50 @@ namespace chromecast {
 namespace {
 
 constexpr base::TimeDelta kDefaultMetricsReportInterval = base::Seconds(60);
+// Bounded below Cast Core's RPC deadlines (5 s for StopMetricsRecorder,
+// 10 s for StopApplication) so a slow flush never trips a gRPC timeout.
+constexpr base::TimeDelta kFlushPersistentStateTimeout =
+    base::Milliseconds(1500);
+
+class OnceClosureGate : public base::RefCounted<OnceClosureGate> {
+ public:
+  explicit OnceClosureGate(base::OnceClosure callback)
+      : callback_(std::move(callback)) {}
+
+  void Run() {
+    if (callback_) {
+      std::move(callback_).Run();
+    }
+  }
+
+  void OnTimeout() {
+    if (callback_) {
+      LOG(WARNING) << "Timed out after "
+                   << kFlushPersistentStateTimeout.InMilliseconds()
+                   << " ms waiting for persistent state flush";
+      std::move(callback_).Run();
+    }
+  }
+
+ private:
+  friend class base::RefCounted<OnceClosureGate>;
+  ~OnceClosureGate() = default;
+
+  base::OnceClosure callback_;
+};
 
 }  // namespace
 
 RuntimeServiceImpl::RuntimeServiceImpl(
     cast_receiver::ContentBrowserClientMixins& browser_mixins,
-    CastWebService& web_service)
+    CastWebService& web_service,
+    Delegate* delegate)
     : application_dispatcher_(
           browser_mixins
               .CreateApplicationDispatcher<RuntimeApplicationServiceImpl>()),
       task_runner_(base::SequencedTaskRunner::GetCurrentDefault()),
       web_service_(web_service),
+      delegate_(delegate),
       metrics_recorder_(this) {
   heartbeat_timer_.SetTaskRunner(task_runner_);
   metrics_recorder_service_.emplace(
@@ -193,8 +227,17 @@ cast_receiver::Status RuntimeServiceImpl::Stop() {
     grpc_server_.reset();
   }
 
+  weak_factory_.InvalidateWeakPtrs();
+
   LOG(INFO) << "Runtime service stopped";
   return cast_receiver::OkStatus();
+}
+
+void RuntimeServiceImpl::SetApplicationDispatcherForTesting(
+    std::unique_ptr<cast_receiver::RuntimeApplicationDispatcher<
+        RuntimeApplicationServiceImpl>> application_dispatcher) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  application_dispatcher_ = std::move(application_dispatcher);
 }
 
 std::unique_ptr<CastEventBuilder> RuntimeServiceImpl::CreateEventBuilder() {
@@ -402,9 +445,13 @@ void RuntimeServiceImpl::HandleStopMetricsRecorder(
   }
 
   LOG(INFO) << "Stopped recording metrics";
-  // Just reset the MetricsRecorder stub to stop sending metrics to Core.
+  // Reset the stub, then flush persistent browser state before replying because
+  // the host may terminate this process upon receiving the response. Runtimes
+  // that skip StopMetricsRecorder do not get this pre-termination fence.
   metrics_recorder_stub_.reset();
-  reactor->Write(cast::runtime::StopMetricsRecorderResponse());
+  FlushPersistentState(
+      base::BindOnce(&RuntimeServiceImpl::OnStopMetricsRecorderFlushed,
+                     weak_factory_.GetWeakPtr(), reactor));
 }
 
 void RuntimeServiceImpl::OnApplicationLoaded(
@@ -477,12 +524,53 @@ void RuntimeServiceImpl::OnApplicationStopping(
 
   auto platform_app = application_dispatcher_->DestroyApplication(session_id);
   DCHECK(platform_app);
+  std::string app_id = platform_app->app_id();
+  platform_app.reset();
 
-  // Reset the app only after the response is constructed.
+  FlushPersistentState(base::BindOnce(
+      &RuntimeServiceImpl::OnApplicationStopFlushed, weak_factory_.GetWeakPtr(),
+      std::move(session_id), std::move(app_id), reactor));
+}
+
+void RuntimeServiceImpl::OnApplicationStopFlushed(
+    std::string session_id,
+    std::string app_id,
+    cast::runtime::RuntimeServiceHandler::StopApplication::Reactor* reactor) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!grpc_server_) {
+    return;
+  }
+
   cast::runtime::StopApplicationResponse response;
-  response.set_app_id(platform_app->app_id());
-  response.set_cast_session_id(session_id);
+  response.set_app_id(std::move(app_id));
+  response.set_cast_session_id(std::move(session_id));
   reactor->Write(std::move(response));
+}
+
+void RuntimeServiceImpl::OnStopMetricsRecorderFlushed(
+    cast::runtime::RuntimeServiceHandler::StopMetricsRecorder::Reactor*
+        reactor) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!grpc_server_) {
+    return;
+  }
+
+  reactor->Write(cast::runtime::StopMetricsRecorderResponse());
+}
+
+void RuntimeServiceImpl::FlushPersistentState(base::OnceClosure on_flushed) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!delegate_) {
+    std::move(on_flushed).Run();
+    return;
+  }
+
+  auto gate = base::MakeRefCounted<OnceClosureGate>(std::move(on_flushed));
+  task_runner_->PostDelayedTask(
+      FROM_HERE, base::BindOnce(&OnceClosureGate::OnTimeout, gate),
+      kFlushPersistentStateTimeout);
+  delegate_->FlushPersistentState(base::BindPostTask(
+      task_runner_, base::BindOnce(&OnceClosureGate::Run, gate)));
 }
 
 void RuntimeServiceImpl::SendHeartbeat() {

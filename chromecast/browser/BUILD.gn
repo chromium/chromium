@@ -552,6 +552,7 @@ cast_source_set("unittests") {
     "cast_permission_manager_unittest.cc",
     "cast_resource_bundle_unittest.cc",
     "cast_session_id_map_unittest.cc",
+    "cast_web_service_unittest.cc",
     "cast_web_view_default_unittest.cc",
     "devtools/cast_devtools_manager_delegate_unittest.cc",
     "lru_renderer_cache_test.cc",

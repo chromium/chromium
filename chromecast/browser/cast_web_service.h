@@ -55,8 +55,7 @@ class CastWebService : public mojom::CastWebService {
   // These are temporary methods to allow in-process embedders to directly own
   // the CastWebView. This will be removed once the lifetime of CastWebview is
   // scoped by the CastWebContents mojo::Remote.
-  CastWebView::Scoped CreateWebViewInternal(
-      mojom::CastWebViewParamsPtr params);
+  CastWebView::Scoped CreateWebViewInternal(mojom::CastWebViewParamsPtr params);
 
   // This implementation varies by platform (Aura vs Android).
   std::unique_ptr<CastContentWindow> CreateWindow(
@@ -79,6 +78,12 @@ class CastWebService : public mojom::CastWebService {
                            const std::vector<std::string>& hosts) override;
   void FlushDomLocalStorage() override;
   void ClearLocalStorage(ClearLocalStorageCallback callback) override;
+
+  // Flushes DOM storage and persistent cookie stores across all loaded
+  // StoragePartitions, invoking `callback` once cookie store commits and the
+  // localStorage flush fence complete. Other storage backends flushed via
+  // StoragePartition::Flush() without a completion signal remain best-effort.
+  void FlushPersistentStorage(base::OnceClosure callback);
 
   // Immediately deletes all owned CastWebViews. This should happen before
   // CastWebService is deleted, to prevent UAF of shared browser objects.

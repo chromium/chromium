@@ -17,6 +17,7 @@ include_rules = [
   "+components/cast_streaming/public",
   "+components/guest_view/browser",
   "+components/media_control/browser",
+  "+components/prefs",
   "+components/url_rewrite",
   "+content/public/browser",
   "+content/public/common",

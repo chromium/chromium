@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/barrier_closure.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
@@ -22,11 +23,14 @@
 #include "chromecast/browser/webui/constants.h"
 #include "chromecast/chromecast_buildflags.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/dom_storage_context.h"
 #include "content/public/browser/media_session.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/browser/storage_usage_info.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui_controller_factory.h"
 #include "content/public/common/url_constants.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 
 namespace chromecast {
@@ -99,6 +103,51 @@ void CastWebService::FlushDomLocalStorage() {
       &content::StoragePartition::Flush);
 }
 
+void CastWebService::FlushPersistentStorage(base::OnceClosure callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  std::vector<content::StoragePartition*> partitions;
+  browser_context_->ForEachLoadedStoragePartition(
+      [&partitions](content::StoragePartition* partition) {
+        partitions.push_back(partition);
+      });
+  if (partitions.empty()) {
+    std::move(callback).Run();
+    return;
+  }
+
+  // Wait for both CookieManager::FlushCookieStore() and a DOM localStorage
+  // GetLocalStorageUsage() fence queued behind StoragePartition::Flush() on
+  // the same LocalStorageControl pipe and LevelDB database sequence. Wrap both
+  // replies so a disconnected Mojo pipe cannot stall the barrier.
+  base::RepeatingClosure barrier =
+      base::BarrierClosure(partitions.size() * 2, std::move(callback));
+  for (content::StoragePartition* partition : partitions) {
+    partition->Flush();
+    if (network::mojom::CookieManager* cookie_manager =
+            partition->GetCookieManagerForBrowserProcess()) {
+      cookie_manager->FlushCookieStore(
+          mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+              base::OnceClosure(barrier)));
+    } else {
+      barrier.Run();
+    }
+    if (content::DOMStorageContext* dom_storage_context =
+            partition->GetDOMStorageContext()) {
+      dom_storage_context->GetLocalStorageUsage(
+          mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+              base::BindOnce(
+                  [](base::OnceClosure done,
+                     const std::vector<content::StorageUsageInfo>&) {
+                    std::move(done).Run();
+                  },
+                  base::OnceClosure(barrier)),
+              std::vector<content::StorageUsageInfo>()));
+    } else {
+      barrier.Run();
+    }
+  }
+}
+
 void CastWebService::ClearLocalStorage(ClearLocalStorageCallback callback) {
   // TODO(crbug.com/40944952): Only the first StoragePartition gets a
   // non-null `callback`; the subsequent ones all get a null callback, so this
@@ -162,8 +211,9 @@ void CastWebService::OwnerDestroyed(CastWebView* web_view) {
         ->Suspend(content::MediaSession::SuspendType::kSystem);
   }
   if (!std::ranges::contains(web_views_, web_view,
-                             &std::unique_ptr<CastWebView>::get))
+                             &std::unique_ptr<CastWebView>::get)) {
     web_views_.emplace(web_view);
+  }
   auto delay = web_view->shutdown_delay();
   if (delay <= base::TimeDelta() || immediately_delete_webviews_) {
     LOG(INFO) << "Immediately deleting CastWebView for " << url;

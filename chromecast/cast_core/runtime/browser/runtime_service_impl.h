@@ -9,6 +9,8 @@
 #include <optional>
 #include <string_view>
 
+#include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
@@ -38,10 +40,21 @@ class CastWebService;
 class RuntimeServiceImpl final
     : public CastRuntimeMetricsRecorder::EventBuilderFactory {
  public:
-  // |application_client| and |web_service| are expected to persist for the
-  // lifetime of this instance.
+  class Delegate {
+   public:
+    virtual ~Delegate() = default;
+
+    // Flushes persistent browser state (cookies, DOM localStorage,
+    // preferences) to disk and invokes `on_flushed` once the awaited commits
+    // complete.
+    virtual void FlushPersistentState(base::OnceClosure on_flushed) = 0;
+  };
+
+  // |browser_mixins|, |web_service|, and |delegate| (if non-null) are expected
+  // to persist for the lifetime of this instance.
   RuntimeServiceImpl(cast_receiver::ContentBrowserClientMixins& browser_mixins,
-                     CastWebService& web_service);
+                     CastWebService& web_service,
+                     Delegate* delegate = nullptr);
   ~RuntimeServiceImpl() override;
 
   // Starts and stops the runtime service, including the gRPC completion queue.
@@ -49,6 +62,10 @@ class RuntimeServiceImpl final
   cast_receiver::Status Start(std::string_view runtime_id,
                               std::string_view runtime_service_endpoint);
   cast_receiver::Status Stop();
+
+  void SetApplicationDispatcherForTesting(
+      std::unique_ptr<cast_receiver::RuntimeApplicationDispatcher<
+          RuntimeApplicationServiceImpl>> application_dispatcher);
 
   // CastRuntimeMetricsRecorder::EventBuilderFactory overrides:
   std::unique_ptr<CastEventBuilder> CreateEventBuilder() override;
@@ -91,6 +108,14 @@ class RuntimeServiceImpl final
       std::string session_id,
       cast::runtime::RuntimeServiceHandler::StopApplication::Reactor* reactor,
       cast_receiver::Status status);
+  void OnApplicationStopFlushed(
+      std::string session_id,
+      std::string app_id,
+      cast::runtime::RuntimeServiceHandler::StopApplication::Reactor* reactor);
+  void OnStopMetricsRecorderFlushed(
+      cast::runtime::RuntimeServiceHandler::StopMetricsRecorder::Reactor*
+          reactor);
+  void FlushPersistentState(base::OnceClosure on_flushed);
   void SendHeartbeat();
   void OnHeartbeatSent(
       grpc::Status status,
@@ -124,6 +149,7 @@ class RuntimeServiceImpl final
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
 
   raw_ref<CastWebService> const web_service_;
+  raw_ptr<Delegate> const delegate_;
 
   // Allows metrics, histogram, action recording, which can be reported by
   // CastRuntimeMetricsRecorderService if Cast Core starts it.
