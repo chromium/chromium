@@ -156,6 +156,38 @@ class MetricsPresubmitTest(unittest.TestCase):
       ' fix the reported errors.',
     )
 
+  def testCheckHistogramFormattingTriggersValidateFormatForVariantsXml(self):
+    bad_variants_xml = (
+      '<histogram-configuration>\n'
+      '<variants name="TestVariants">\n'
+      '  <variant name="Bad&#10;Variant" summary="bad"/>\n'
+      '</variants>\n'
+      '</histogram-configuration>\n'
+    )
+    with tempfile.TemporaryDirectory() as tmp_dir:
+      variants_path = os.path.join(tmp_dir, 'variants.xml')
+      with open(variants_path, 'w') as f:
+        f.write(bad_variants_xml)
+
+      mock_input_api = _MockInputFromString(
+        os.path.join(_BASE_DIR, 'variants.xml'),
+        bad_variants_xml,
+      )
+      results = PRESUBMIT.ExecuteCheckHistogramFormatting(
+        mock_input_api,
+        PRESUBMIT_test_mocks.MockOutputApi(),
+        allow_test_paths=False,
+        xml_paths_override=[variants_path],
+      )
+
+    self.assertEqual(len(results), 1)
+    self.assertEqual(results[0].type, 'error')
+    self.assertRegex(
+      results[0].message,
+      'Histograms are not well-formatted; please run .*validate_format.py and'
+      ' fix the reported errors.',
+    )
+
   def testCheckWebViewHistogramsAllowlistOnUploadFailureIsDetected(self):
     valid_enums_path = _BASE_DIR + '/test_data/example_valid_enums.xml'
     example_allowlist_path = _BASE_DIR + '/test_data/AllowlistExample.java'

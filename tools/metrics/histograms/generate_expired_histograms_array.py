@@ -37,6 +37,11 @@ _EXPIRE_GRACE_WEEKS = _EXPIRE_GRACE_MSTONES * _WEEKS_PER_MSTONE + 2
 _DATE_FILE_RE = re.compile(r'.*MAJOR_BRANCH_DATE=(.+).*')
 _CURRENT_MILESTONE_RE = re.compile(r'MAJOR=([0-9]{2,3})\n')
 _MILESTONE_EXPIRY_RE = re.compile(r'\AM([0-9]{2,3})')
+# Restrict characters written into generated C++ // comments to prevent comment
+# breakout (control characters/newlines), line splicing (backslashes/trigraphs),
+# and C++ token injection. Expanded histogram names omit {...} placeholders and
+# may contain spaces from variants (empty names are rejected separately below).
+_VALID_HISTOGRAM_NAME_RE = re.compile(extract_histograms.VARIANT_NAME_RE)
 
 _SCRIPT_NAME = 'generate_expired_histograms_array.py'
 _HASH_DATATYPE = 'uint32_t'
@@ -192,12 +197,16 @@ def _GenerateHeaderFileContent(header_filename, namespace, histograms_map):
   if not histograms_map:
     # Some platforms don't allow creating empty arrays.
     histograms_map['0x00000000'] = 'Dummy.Histogram'
-  hashes = '\n'.join(
-    [
-      '  {hash},  // {name}'.format(hash=value, name=histograms_map[value])
-      for value in sorted(histograms_map.keys())
-    ]
-  )
+  hash_lines = []
+  for value in sorted(histograms_map.keys()):
+    name = histograms_map[value]
+    if not name or not _VALID_HISTOGRAM_NAME_RE.match(name):
+      raise Error(
+        f'Histogram name {name!r} contains characters not allowed in '
+        'generated C++ comments.'
+      )
+    hash_lines.append('  {hash},  // {name}'.format(hash=value, name=name))
+  hashes = '\n'.join(hash_lines)
   return _HEADER.format(
     script_name=_SCRIPT_NAME,
     include_guard=include_guard,

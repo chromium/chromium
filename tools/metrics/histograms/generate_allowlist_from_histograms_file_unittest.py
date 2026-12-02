@@ -104,6 +104,82 @@ class VariantAllowListTest(unittest.TestCase):
         histograms, 'enum', allow_list_name
       )
 
+  def testGenerateSourceFileFromEnumsIncludesNegativeValues(self):
+    enum_xml = ET.fromstring(
+      '<enum name="SignedValues">'
+      '<int value="-1" label="negative"/>'
+      '<int value="0" label="zero"/>'
+      '<int value="42" label="positive"/>'
+      '</enum>'
+    )
+    values = generate_allowlist_from_histograms_file._GenerateValueList(
+      enum_xml, 'enum', 'SignedValues'
+    )
+    content = generate_allowlist_from_histograms_file._GenerateStaticFile(
+      'test/test.h', 'test_namespace', values, 'SignedValues'
+    )
+    self.assertIn('  "-1",', content)
+    self.assertIn('  "0",', content)
+    self.assertIn('  "42",', content)
+
+  def testGenerateSourceFileAllowsValidSpecialVariantValues(self):
+    content = generate_allowlist_from_histograms_file._GenerateStaticFile(
+      'test/test.h',
+      'test_namespace',
+      ['', '.14+MP', 'Foo::Bar~Baz', 'With Space'],
+      'SpecialValues',
+    )
+    self.assertIn('  "",', content)
+    self.assertIn('  ".14+MP",', content)
+    self.assertIn('  "Foo::Bar~Baz",', content)
+    self.assertIn('  "With Space",', content)
+
+  def testGenerateSourceFileRejectsUnsafeValues(self):
+    unsafe_values = [
+      'Bad"Quote',
+      'Bad\\Backslash',
+      'Bad\nNewline',
+      'BadTrailingNewline\n',
+      'Bad\x00Null',
+      'Bad<%Digraph%>',
+      'Bad??/Trigraph',
+    ]
+    for unsafe_value in unsafe_values:
+      with self.subTest(unsafe_value=unsafe_value):
+        with self.assertRaisesRegex(
+          generate_allowlist_from_histograms_file.Error,
+          'contains characters not allowed',
+        ):
+          generate_allowlist_from_histograms_file._GenerateStaticFile(
+            'test/test.h', 'test_namespace', [unsafe_value], 'TestName'
+          )
+
+  def testGenerateFromXmlRejectsInjectedVariant(self):
+    cases = [
+      ('quote', 'Bad&quot;, injected, &quot;'),
+      ('double_escaped_newline', 'Bad&amp;#10;injected'),
+      ('backslash', 'Bad\\injected'),
+      ('trigraph', 'Bad??/injected'),
+    ]
+    for case_name, bad_name in cases:
+      with self.subTest(case=case_name):
+        malicious_xml = ET.fromstring(
+          '<variants name="BubbleName">'
+          '<variant name="Good"/>'
+          f'<variant name="{bad_name}"/>'
+          '</variants>'
+        )
+        variants = generate_allowlist_from_histograms_file._GenerateValueList(
+          malicious_xml, 'variant', 'BubbleName'
+        )
+        with self.assertRaisesRegex(
+          generate_allowlist_from_histograms_file.Error,
+          'contains characters not allowed',
+        ):
+          generate_allowlist_from_histograms_file._GenerateStaticFile(
+            'test/test.h', 'test_namespace', variants, 'BubbleName'
+          )
+
 
 if __name__ == '__main__':
   unittest.main()

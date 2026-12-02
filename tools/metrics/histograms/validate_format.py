@@ -170,6 +170,24 @@ def _CheckNoUnusedEnums(
   return has_errors
 
 
+def _CheckAttributeNames(trees: dict[str, ET.Element]) -> bool:
+  """Checks histogram, variant, variants, token, and enum attribute names."""
+  has_errors = False
+  for path, tree in trees.items():
+    if tree.tag != 'histogram-configuration':
+      logging.error(
+        'Root tag <%s> must be <histogram-configuration>. (in %s)',
+        tree.tag,
+        path,
+      )
+      has_errors = True
+      continue
+    for error in extract_histograms.ValidateAttributeNames(tree):
+      logging.error('%s (in %s)', error, path)
+      has_errors = True
+  return has_errors
+
+
 def main():
   parser = argparse.ArgumentParser()
   parser.add_argument(
@@ -184,6 +202,9 @@ def main():
 
   # Parse and create a tree once as this is same for all checks below.
   trees = {path: ET.parse(path).getroot() for path in paths_to_check}
+
+  if _CheckAttributeNames(trees):
+    sys.exit(True)
 
   # Use ElementTree directly to avoid minidom round-trips (crbug.com/531790306).
   merged = merge_xml.MergeTrees(

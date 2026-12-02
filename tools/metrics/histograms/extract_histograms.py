@@ -28,6 +28,28 @@ BASIC_EMAIL_REGEXP = r'^[\w\-\+\%\.]+\@[\w\-\+\%\.]+$'
 EXPIRY_DATE_PATTERN = '%Y-%m-%d'
 EXPIRY_MILESTONE_RE = re.compile(r'M[0-9]{2,3}\Z')
 
+# Anchored with \A...\Z rather than ^...$ so trailing newlines are rejected.
+# Dots are excluded inside {...} placeholders and <token key> to prevent Python
+# str.format attribute traversal (such as {a.__doc__}) during token expansion.
+_TOKEN_KEY_CHARS = r'[A-Za-z0-9_\-]'
+HISTOGRAM_NAME_RE = rf'\A(?:[A-Za-z0-9_.\-:~+]|\{{{_TOKEN_KEY_CHARS}+\}})+\Z'
+VARIANT_NAME_RE = r'\A[A-Za-z0-9_.\-:~+ ]*\Z'
+VARIANTS_NAME_RE = r'\A[A-Za-z0-9_.\-]+\Z'
+TOKEN_KEY_RE = rf'\A{_TOKEN_KEY_CHARS}+\Z'
+TOKEN_VARIANTS_RE = r'\A[A-Za-z0-9_.\-]*\Z'
+ENUM_NAME_RE = r'\A[A-Za-z0-9_.]+\Z'
+HISTOGRAM_ENUM_RE = r'\A[A-Za-z0-9_.]*\Z'
+
+_ATTRIBUTE_NAME_RULES: tuple[tuple[str, str, re.Pattern[str], bool], ...] = (
+  ('histogram', 'name', re.compile(HISTOGRAM_NAME_RE), True),
+  ('variant', 'name', re.compile(VARIANT_NAME_RE), True),
+  ('variants', 'name', re.compile(VARIANTS_NAME_RE), True),
+  ('token', 'key', re.compile(TOKEN_KEY_RE), True),
+  ('token', 'variants', re.compile(TOKEN_VARIANTS_RE), False),
+  ('enum', 'name', re.compile(ENUM_NAME_RE), True),
+  ('histogram', 'enum', re.compile(HISTOGRAM_ENUM_RE), False),
+)
+
 IMPROVEMENT_DIRECTION_HIGHER_IS_BETTER = 'HIGHER_IS_BETTER'
 IMPROVEMENT_DIRECTION_LOWER_IS_BETTER = 'LOWER_IS_BETTER'
 IMPROVEMENT_DIRECTION_NEITHER_IS_BETTER = 'NEITHER_IS_BETTER'
@@ -110,6 +132,25 @@ def _XmlToET(tree: xml.dom.minidom.Node | ET.Element) -> ET.Element:
   if isinstance(tree, ET.Element):
     return tree
   return ET.fromstring(tree.toxml())
+
+
+def ValidateAttributeNames(tree: ET.Element) -> list[str]:
+  """Validates histogram, variant, variants, token, and enum attribute names."""
+  if tree.tag != 'histogram-configuration':
+    return []
+  errors: list[str] = []
+  for tag, attr, pattern, required in _ATTRIBUTE_NAME_RULES:
+    for elem in tree.iter(tag):
+      value = elem.get(attr)
+      if value is None:
+        if required:
+          errors.append(f'<{tag}> is missing required attribute {attr!r}.')
+        continue
+      if not pattern.match(value):
+        errors.append(
+          f'<{tag} {attr}={value!r}> does not match regex {pattern.pattern!r}.'
+        )
+  return errors
 
 
 def ExtractEnumsFromXmlTree(

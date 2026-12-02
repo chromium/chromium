@@ -6,6 +6,7 @@
 import argparse
 import collections.abc
 import pathlib
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -16,6 +17,9 @@ import chromium_src.tools.metrics.histograms.extract_histograms as extract_histo
 
 
 _SCRIPT_NAME = 'generate_allowlist_from_histograms_file.py'
+# Restrict characters written into generated C++ string literals to prevent
+# string breakout (quotes, backslashes, control characters/newlines).
+_VALID_VALUE_RE = re.compile(extract_histograms.VARIANT_NAME_RE)
 _FILE = """// Generated from {script_name}. Do not edit!
 
 #ifndef {include_guard}
@@ -64,9 +68,16 @@ def _GenerateStaticFile(file_path, namespace, values, allow_list_name):
     + '_'
   )
 
-  values_string = '\n'.join(
-    ['  "{name}",'.format(name=value) for value in values]
-  )
+  value_lines = []
+  for value in values:
+    value_str = str(value)
+    if not _VALID_VALUE_RE.match(value_str):
+      raise Error(
+        f'Allowlist value {value_str!r} contains characters not allowed in '
+        'generated C++ string literals.'
+      )
+    value_lines.append('  "{name}",'.format(name=value_str))
+  values_string = '\n'.join(value_lines)
   return _FILE.format(
     script_name=_SCRIPT_NAME,
     include_guard=include_guard,

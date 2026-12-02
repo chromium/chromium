@@ -166,7 +166,7 @@ def _GetValidateHistogramsIndexError(
 def ValidateSingleFile(
   input_api, output_api, file_obj, cwd, results, allow_test_paths
 ):
-  """Does corresponding validations if histograms.xml or enums.xml is changed.
+  """Validates a changed histograms.xml, enums.xml, or variants.xml file.
 
   Args:
     input_api: An input_api instance that contains information about changes.
@@ -183,7 +183,8 @@ def ValidateSingleFile(
       want "production" checks to trip over those mistakes.
 
   Returns:
-    A boolean that True if a histograms.xml or enums.xml file is changed.
+    A boolean that is True if a histograms.xml, enums.xml, or variants.xml file
+    is changed.
   """
   p = file_obj.AbsoluteLocalPath()
   # Only do PRESUBMIT checks when |p| is under |cwd|.
@@ -203,6 +204,10 @@ def ValidateSingleFile(
   # If the changed file is enums.xml, pretty-print it.
   elif 'enums.xml' in filepath:
     GetPrettyPrintErrors(input_api, output_api, cwd, filepath, results)
+    return True
+
+  # If the changed file is variants.xml, trigger validate_format.py.
+  elif 'variants.xml' in filepath:
     return True
 
   return False
@@ -249,7 +254,7 @@ def ExecuteCheckHistogramFormatting(
   xml_changed = False
 
   # Only for changed files, do corresponding checks if the file is
-  # histograms.xml or enums.xml.
+  # histograms.xml, enums.xml, or variants.xml.
   for file_obj in input_api.AffectedFiles(include_deletes=False):
     is_changed = ValidateSingleFile(
       input_api, output_api, file_obj, cwd, results, allow_test_paths

@@ -6,6 +6,7 @@
 import datetime
 import unittest
 import xml.dom.minidom
+import xml.etree.ElementTree as ET
 
 import setup_modules  # pylint: disable=unused-import
 
@@ -196,6 +197,93 @@ class ExpiredHistogramsTest(unittest.TestCase):
       ),
       content,
     )
+
+  def testGenerateHeaderFileContentAllowsValidSpecialCharacters(self):
+    histogram_map = generate_expired_histograms_array._GetHashToNameMap(
+      [
+        'Accessibility.Foo::~Foo',
+        'Blink.DecodedImage.AvifDensity.Count.14+MP',
+        'OptimizationGuide.Deprecated PageEntities',
+      ]
+    )
+    content = generate_expired_histograms_array._GenerateHeaderFileContent(
+      'test/test.h', 'some_namespace', histogram_map
+    )
+    self.assertIn('// Accessibility.Foo::~Foo', content)
+    self.assertIn('// Blink.DecodedImage.AvifDensity.Count.14+MP', content)
+    self.assertIn('// OptimizationGuide.Deprecated PageEntities', content)
+
+  def testGenerateHeaderFileContentRejectsUnsafeNames(self):
+    unsafe_names = [
+      '',
+      'Foo\nint injected = 1;',
+      'Foo\n',
+      'Foo\rBar',
+      'Foo\\',
+      'Foo\x00Bar',
+      'Foo\tBar',
+      'Foo\u2028Bar',
+      'Foo<%int x;%>',
+      'Foo??/',
+      'Foo"Bar',
+      'Foo&#10;Bar',
+    ]
+    for unsafe_name in unsafe_names:
+      with self.subTest(unsafe_name=unsafe_name):
+        with self.assertRaisesRegex(
+          generate_expired_histograms_array.Error,
+          'contains characters not allowed',
+        ):
+          generate_expired_histograms_array._GenerateHeaderFileContent(
+            'test/test.h',
+            'some_namespace',
+            {'0x12345678': unsafe_name},
+          )
+
+  def testGenerateFileRejectsInjectionPayloadsFromXml(self):
+    xml_template = (
+      '<histogram-configuration><histograms>'
+      '<histogram name="{name}" expires_after="2010-01-01" units="units">'
+      '<owner>me@chromium.org</owner><summary>Summary.</summary>{extra}'
+      '</histogram>'
+      '</histograms></histogram-configuration>'
+    )
+    payloads = [
+      # Double-escaped newline and C++ digraph payload (crbug.com/592201798).
+      (
+        'double_escaped_newline_and_digraph',
+        'Bad&amp;#10;int x = 0;&amp;#10;&lt;%%&gt;',
+        '',
+      ),
+      # Trailing backslash C++ line-splicing payload.
+      ('trailing_backslash', 'Bad\\', ''),
+      # Injection via expanded variant name.
+      (
+        'expanded_variant_injection',
+        'Bad.{Tok}',
+        '<token key="Tok"><variant name="Val&amp;#10;injected\\"/></token>',
+      ),
+    ]
+    branch_data = 'MAJOR_BRANCH_DATE=2011-01-01\n'
+    mstone_data = 'MAJOR=63\n'
+    for case_name, name, extra in payloads:
+      xml_str = xml_template.format(name=name, extra=extra)
+      for parser_name, tree in (
+        ('et', ET.fromstring(xml_str)),
+        ('minidom', xml.dom.minidom.parseString(xml_str)),
+      ):
+        with self.subTest(case=case_name, parser=parser_name):
+          with self.assertRaisesRegex(
+            generate_expired_histograms_array.Error,
+            'contains characters not allowed',
+          ):
+            generate_expired_histograms_array._GenerateFileContent(
+              tree,
+              branch_data,
+              mstone_data,
+              'header.h',
+              'uma',
+            )
 
   def testCheckUnsyncedHistograms(self) -> None:
     all_inputs = (

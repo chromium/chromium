@@ -183,6 +183,12 @@ TEST_HISTOGRAM_WITH_MIXED_VARIANTS = """
 
 
 class ExtractHistogramsTest(unittest.TestCase):
+  def testValidateAttributeNamesIgnoresNonHistogramRoot(self):
+    tree = ET.fromstring(
+      '<actions><action name="Foo"/><variant name="Bad&#10;"/></actions>'
+    )
+    self.assertEqual(extract_histograms.ValidateAttributeNames(tree), [])
+
   def testExpiryFormat(self):
     chrome_histogram_pattern = """<histogram-configuration>
 

@@ -61,19 +61,13 @@ def GetTagSubTree(
 def NormalizeString(text: str) -> str:
   r"""Replaces all white space sequences with a single space.
 
-  Also, unescapes any HTML escaped characters, e.g. &quot; or &gt;.
-
   Args:
-    text: The string to normalize, '\n\n a \n b&gt;c  '.
+    text: The string to normalize, '\n\n a \n b  '.
 
   Returns:
-    The normalized string 'a b>c'.
+    The normalized string 'a b'.
   """
-  line = ' '.join(text.split())
-
-  # Unescape using default ASCII encoding. Unescapes any HTML escaped character
-  # like &quot; etc.
-  return html.unescape(line)
+  return ' '.join(text.split())
 
 
 def NormalizeParagraphs(text: str) -> str:
@@ -137,7 +131,7 @@ def _GetTextFromChildNodesLegacyMinidom(node: DomTree) -> str:
 
   for child in node.childNodes:
     if child.nodeType != minidom.Node.COMMENT_NODE:
-      child_text = child.toxml()
+      child_text = html.unescape(child.toxml())
       if not child_text:
         continue
 
@@ -192,7 +186,7 @@ def _GetTextFromChild(child: ET.Element) -> list[str]:
     return text_parts
 
   tail = child.tail
-  child_text = ToStringWithoutTail(child)
+  child_text = html.unescape(ToStringWithoutTail(child))
 
   norm_child = NormalizeParagraphs(child_text)
   if norm_child:
