@@ -151,6 +151,44 @@ TEST_F(SpeechRecognizerImplAndroidTest,
 }
 
 TEST_F(SpeechRecognizerImplAndroidTest,
+       AbortRecognitionBeforeStartEndsRecognitionOnce) {
+  base::test::TestFuture<void> ended_future;
+  auto quit_on_ui =
+      base::BindPostTaskToCurrentDefault(ended_future.GetCallback());
+  EXPECT_CALL(listener_, OnRecognitionEnd(kSessionId))
+      .Times(1)
+      .WillOnce([quit_on_ui = std::move(quit_on_ui)](int) mutable {
+        std::move(quit_on_ui).Run();
+      });
+
+  // Calling AbortRecognition() before UiPeer::StartRecognition() creates
+  // `j_recognition_` must still end the session once, and subsequent aborts
+  // must not clobber STATE_ENDED or emit duplicate OnRecognitionEnd calls.
+  GetIOThreadTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce(&SpeechRecognizerImplAndroid::AbortRecognition,
+                                base::Unretained(recognizer())));
+  GetIOThreadTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce(&SpeechRecognizerImplAndroid::AbortRecognition,
+                                base::Unretained(recognizer())));
+  ASSERT_TRUE(ended_future.Wait());
+
+  base::test::TestFuture<bool> active_future;
+  GetIOThreadTaskRunner({})->PostTaskAndReplyWithResult(
+      FROM_HERE,
+      base::BindOnce(
+          [](SpeechRecognizerImplAndroid* recognizer) {
+            recognizer->AbortRecognition();
+            return recognizer->IsActive();
+          },
+          base::Unretained(recognizer())),
+      active_future.GetCallback());
+  EXPECT_FALSE(active_future.Get());
+
+  // Ensure any trailing UI->IO hop would have executed before verifying mock.
+  FlushIOThread();
+}
+
+TEST_F(SpeechRecognizerImplAndroidTest,
        StopAudioCaptureWhileAwaitingFinalResultIgnored) {
   EXPECT_CALL(listener_, OnAudioStart(kSessionId)).Times(1);
   EXPECT_CALL(listener_, OnAudioEnd(kSessionId)).Times(1);

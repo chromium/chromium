@@ -84,7 +84,9 @@ class SpeechRecognizerImplAndroid::UiPeer {
     if (!j_recognition_.is_null()) {
       Java_SpeechRecognitionImpl_abortRecognition(AttachCurrentThread(),
                                                   j_recognition_);
+      return;
     }
+    OnRecognitionEnd(nullptr);
   }
 
   void StopAudioCapture() {
@@ -232,6 +234,9 @@ void SpeechRecognizerImplAndroid::UpdateRecognitionContext(
 
 void SpeechRecognizerImplAndroid::AbortRecognition() {
   if (BrowserThread::CurrentlyOn(BrowserThread::IO)) {
+    if (state_ == STATE_ENDED) {
+      return;
+    }
     state_ = STATE_IDLE;
     GetUIThreadTaskRunner({})->PostTask(
         FROM_HERE, base::BindOnce(&UiPeer::AbortRecognition,
