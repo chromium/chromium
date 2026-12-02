@@ -300,17 +300,6 @@ public class ProfileDataCache
     }
 
     /**
-     * Creates the background of the AI tier pill shown next to the AI tier ring. Like the ring, the
-     * pill is plain in builds without branding.
-     *
-     * <p>Must only be called on caches created with {@link #createWithAiTierRing}.
-     */
-    public Drawable createAiTierPillDrawable() {
-        assert mAiTierRingEnabled : "Only caches with the AI tier ring draw the AI tier pill";
-        return new AiTierPillDrawable(mContext, mBrandingDelegate);
-    }
-
-    /**
      * @return The space, in pixels, between each edge of the generated images and the avatar, which
      *     is left for the AI tier ring and its spacing, or 0 if this cache was created without the
      *     AI tier ring. Views can use it to keep the avatar where it would be without the ring.

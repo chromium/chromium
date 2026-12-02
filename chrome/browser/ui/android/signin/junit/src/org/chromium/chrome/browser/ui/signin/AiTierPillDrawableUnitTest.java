@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.chrome.browser.signin.services;
+package org.chromium.chrome.browser.ui.signin;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -30,6 +30,7 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
 import android.view.ContextThemeWrapper;
 
 import org.junit.Before;
@@ -42,7 +43,9 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.RuntimeEnvironment;
 
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.signin.services.SubscriptionTierBrandingDelegate;
 
 /** Unit tests for {@link AiTierPillDrawable}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -76,6 +79,36 @@ public class AiTierPillDrawableUnitTest {
         verify(mBrandingDelegate).getTierPillWaveShader(eq(pillBounds));
         verify(mBrandingDelegate).getTierPillWavePath(eq(pillBounds));
         verify(mBrandingDelegate).getTierPillShadowColor();
+    }
+
+    @Test
+    public void testCreateUsesBuildBrandingDelegate() {
+        ServiceLoaderUtil.setInstanceForTesting(
+                SubscriptionTierBrandingDelegate.class, mBrandingDelegate);
+        Drawable drawable =
+                AiTierPillDrawable.create(
+                        new ContextThemeWrapper(
+                                RuntimeEnvironment.getApplication(),
+                                R.style.Theme_BrowserUI_DayNight));
+
+        drawable.setBounds(0, 0, 100, 22);
+
+        verify(mBrandingDelegate).getTierPillShadowColor();
+    }
+
+    @Test
+    public void testCreateWithoutBrandingDelegate() {
+        // E.g. Chromium builds, which draw only the fill.
+        Drawable drawable =
+                AiTierPillDrawable.create(
+                        new ContextThemeWrapper(
+                                RuntimeEnvironment.getApplication(),
+                                R.style.Theme_BrowserUI_DayNight));
+        drawable.setBounds(0, 0, 100, 22);
+
+        drawable.draw(mCanvas);
+
+        verify(mCanvas).drawBitmap(any(Bitmap.class), eq(0f), eq(0f), any(Paint.class));
     }
 
     @Test

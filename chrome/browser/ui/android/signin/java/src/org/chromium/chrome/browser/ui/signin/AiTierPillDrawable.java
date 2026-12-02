@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.chrome.browser.signin.services;
+package org.chromium.chrome.browser.ui.signin;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -19,18 +19,22 @@ import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.ColorInt;
+import androidx.annotation.VisibleForTesting;
 
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.signin.services.SubscriptionTierBrandingDelegate;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 
 /**
  * Background of the AI tier pill: a fully rounded fill with a blurred wave at the bottom and an
  * inner shadow. {@link SubscriptionTierBrandingDelegate} provides the wave and the shadow color;
- * without them, e.g. in builds without branding, only the fill is drawn.
+ * without them, e.g. in builds without branding, only the fill is drawn. See {@link
+ * AiTierPillUtils}.
  */
 @NullMarked
-class AiTierPillDrawable extends Drawable {
+final class AiTierPillDrawable extends Drawable {
     private static final float WAVE_BLUR_RADIUS_DP = 3f;
     private static final float SHADOW_BLUR_RADIUS_DP = 5f;
     private static final float SHADOW_DX_DP = 0.6f;
@@ -50,10 +54,23 @@ class AiTierPillDrawable extends Drawable {
     private @Nullable Bitmap mBitmap;
 
     /**
+     * Creates the background of an AI tier pill, with the branding of the build if it has one. Each
+     * view needs its own instance, since a drawable can't be shared by views shown at the same
+     * time.
+     *
+     * @param context The context of the view, to get the fill color and the display density from.
+     */
+    static Drawable create(Context context) {
+        return new AiTierPillDrawable(
+                context, ServiceLoaderUtil.maybeCreate(SubscriptionTierBrandingDelegate.class));
+    }
+
+    /**
      * @param context The context to get the fill color and the display density from.
      * @param brandingDelegate Provides the wave and the shadow color. Null in builds without
      *     branding, which draw only the fill.
      */
+    @VisibleForTesting
     AiTierPillDrawable(
             Context context, @Nullable SubscriptionTierBrandingDelegate brandingDelegate) {
         mBrandingDelegate = brandingDelegate;
