@@ -171,6 +171,31 @@ class ContextualCueingTabHelper
   // Records that a contextual cue was clicked by the user.
   void RecordCueClicked();
 
+  // Records that the user opened the contextual cue settings sheet from the
+  // cue. The cue goes away before the sheet opens, so this ends the cue
+  // presentation the same way as `RecordCueTimedOut()`. Only the metrics state
+  // of the presentation is kept, so that what the user does in the sheet can be
+  // recorded as the interaction of that presentation.
+  void RecordCueSettingsSheetOpened();
+
+  // Records how the user left the contextual cue settings sheet ("Edit prompt",
+  // "Manage suggestions", or dismissing the sheet) as the interaction of the
+  // cue presentation the sheet was opened from. These only record metrics, at
+  // most once per sheet. No-op if `RecordCueSettingsSheetOpened()` did not end
+  // a cue presentation.
+  void RecordCueEditPrompt();
+  void RecordCueSuggestionsSettings();
+  void RecordCueSettingsSheetDismissed();
+
+  // Drops the metrics state kept by `RecordCueSettingsSheetOpened()`. Called
+  // when the settings sheet goes away without the user acting on it, so that
+  // nothing is recorded later for that cue presentation.
+  void ResetCueSettingsSheetState();
+
+  // Returns true if a contextual cue presentation recorded by
+  // `RecordCueShown()` is still active and has not yet ended.
+  bool HasActiveCuePresentationForTesting() const;
+
   // Sets the contextual cue directly for testing purposes.
   void SetContextualCueForTesting(optimization_guide::proto::ContextualCue cue);
 
@@ -332,6 +357,10 @@ class ContextualCueingTabHelper
   // Records the dismissal interaction only if `record_interaction` is true.
   void EndCuePresentationAsDismissed(bool record_interaction);
 
+  // Consumes `settings_sheet_metrics_state_` and records `interaction` for
+  // the cue presentation the settings sheet was opened from.
+  void RecordSettingsSheetInteraction(ContextualCueingInteraction interaction);
+
   raw_ptr<web::WebState> web_state_ = nullptr;
   raw_ptr<Delegate> delegate_ = nullptr;
   GURL current_url_;
@@ -381,6 +410,11 @@ class ContextualCueingTabHelper
   // Metrics state for the currently active cue presentation, set by
   // `RecordCueShown()` and consumed on the first terminal interaction.
   std::optional<ShownCueMetricsState> shown_cue_metrics_state_;
+  // Metrics state of the cue presentation that ended when the user opened the
+  // settings sheet from it, consumed by the first action taken in the sheet.
+  // Dropped if the sheet goes away without an action, on navigation to a new
+  // page, or when the user is no longer eligible for suggestions.
+  std::optional<ShownCueMetricsState> settings_sheet_metrics_state_;
   // Timestamp when page classification started on a visible tab, used to
   // compute end-to-end latency to `RecordCueShown()`.
   base::TimeTicks classification_start_time_;

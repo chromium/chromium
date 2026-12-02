@@ -314,6 +314,35 @@ TEST_F(ContextualCueInfobarDelegateTest, TestAcceptDoesNotRecordDismiss) {
   delegate->InfoBarDismissed();
 }
 
+// Tests that opening the settings sheet ends the cue presentation once,
+// without recording an interaction, and that the later `InfoBarDismissed()` is
+// ignored.
+TEST_F(ContextualCueInfobarDelegateTest,
+       TestSettingsSheetOpenedEndsCuePresentation) {
+  base::HistogramTester histogram_tester;
+  SetUpCue("Summarize Page", "Summarize", "Summarize this page");
+
+  EXPECT_TRUE(ContextualCueInfobarDelegate::Create(web_state_.get(),
+                                                   mock_gemini_handler_));
+  ContextualCueInfobarDelegate* delegate = GetDelegate();
+  ASSERT_NE(delegate, nullptr);
+  ContextualCueingTabHelper* tab_helper =
+      ContextualCueingTabHelper::FromWebState(web_state_.get());
+  ASSERT_TRUE(tab_helper->HasActiveCuePresentationForTesting());
+
+  EXPECT_CALL(*mock_tracker_,
+              Dismissed(testing::Ref(
+                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
+      .Times(1);
+
+  delegate->OnSettingsSheetOpened();
+  delegate->InfoBarDismissed();
+
+  EXPECT_FALSE(tab_helper->HasActiveCuePresentationForTesting());
+  histogram_tester.ExpectTotalCount(kContextualCueInteractionHistogram, 0);
+  testing::Mock::VerifyAndClearExpectations(mock_tracker_);
+}
+
 // Test that ShowContextualCueInfobar on ContextualCueingTabHelper displays the
 // infobar.
 TEST_F(ContextualCueInfobarDelegateTest,

@@ -3860,4 +3860,124 @@ TEST_F(ContextualCueingTabHelperTest,
                                     0);
 }
 
+// Tests that opening the settings sheet from a banner ends the cue
+// presentation as a cap dismissal without recording an interaction, and that
+// "Edit prompt" is then recorded once as the interaction of that presentation,
+// without counting as a click.
+TEST_F(ContextualCueingTabHelperTest,
+       SettingsSheetEditPromptRecordsInteractionOnly) {
+  base::HistogramTester histogram_tester;
+
+  web_state_->SetCurrentURL(GURL("https://example.com/study"));
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  tab_helper->SetContextualCueForTesting(CreatePresentableCue());
+  SetCueState(tab_helper, ContextualCueUiType::kMessage,
+              page_content_annotations::CategoryType::kEducation);
+  ASSERT_TRUE(tab_helper->RecordCueShown());
+
+  EXPECT_CALL(
+      *mock_tracker_,
+      NotifyEvent(feature_engagement::events::kIOSGeminiContextualCueChipUsed))
+      .Times(0);
+  EXPECT_CALL(*mock_tracker_,
+              Dismissed(testing::Ref(
+                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
+      .Times(1);
+
+  tab_helper->RecordCueSettingsSheetOpened();
+
+  EXPECT_FALSE(tab_helper->HasActiveCuePresentationForTesting());
+  histogram_tester.ExpectTotalCount(kContextualCueInteractionHistogram, 0);
+  ContextualCueingCapTrackerService* cap_service =
+      ContextualCueingCapTrackerServiceFactory::GetForProfile(profile_.get());
+  EXPECT_EQ(cap_service->GetCueUiTypeForCategory(
+                page_content_annotations::CategoryType::kEducation),
+            ContextualCueUiType::kOmniboxChip);
+
+  // Only the first action taken in the sheet is recorded.
+  tab_helper->RecordCueEditPrompt();
+  tab_helper->RecordCueEditPrompt();
+  tab_helper->RecordCueSettingsSheetDismissed();
+
+  histogram_tester.ExpectUniqueSample(
+      kContextualCueInteractionHistogram,
+      ContextualCueingInteraction::kCueEditPrompt, 1);
+  histogram_tester.ExpectUniqueSample(
+      kContextualCueInteractionInfobarHistogram,
+      ContextualCueingInteraction::kCueEditPrompt, 1);
+  histogram_tester.ExpectUniqueSample(
+      kContextualCueInteractionEducationHistogram,
+      ContextualCueingInteraction::kCueEditPrompt, 1);
+}
+
+// Tests that "Manage suggestions" and dismissing the settings sheet are
+// recorded as the interaction of the cue presentation the sheet was opened
+// from.
+TEST_F(ContextualCueingTabHelperTest,
+       SettingsSheetOutcomeRecordsInteractionForOpeningCue) {
+  web_state_->SetCurrentURL(GURL("https://example.com/product"));
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  tab_helper->SetContextualCueForTesting(CreatePresentableCue());
+  SetCueState(tab_helper, ContextualCueUiType::kMessage,
+              page_content_annotations::CategoryType::kShopping);
+
+  {
+    base::HistogramTester histogram_tester;
+    ASSERT_TRUE(tab_helper->RecordCueShown());
+    tab_helper->RecordCueSettingsSheetOpened();
+    tab_helper->RecordCueSuggestionsSettings();
+
+    histogram_tester.ExpectUniqueSample(
+        kContextualCueInteractionInfobarHistogram,
+        ContextualCueingInteraction::kCueSuggestionsSettings, 1);
+    histogram_tester.ExpectUniqueSample(
+        kContextualCueInteractionShoppingHistogram,
+        ContextualCueingInteraction::kCueSuggestionsSettings, 1);
+  }
+
+  {
+    base::HistogramTester histogram_tester;
+    ASSERT_TRUE(tab_helper->RecordCueShown());
+    tab_helper->RecordCueSettingsSheetOpened();
+    tab_helper->RecordCueSettingsSheetDismissed();
+
+    histogram_tester.ExpectUniqueSample(
+        kContextualCueInteractionInfobarHistogram,
+        ContextualCueingInteraction::kCueDismissed, 1);
+  }
+}
+
+// Tests that settings sheet outcomes record nothing when the sheet was not
+// opened from an active cue presentation, when a new cue was shown since, or
+// when the sheet went away without the user acting on it.
+TEST_F(ContextualCueingTabHelperTest,
+       SettingsSheetOutcomeWithoutOpeningCueIsNotRecorded) {
+  base::HistogramTester histogram_tester;
+
+  web_state_->SetCurrentURL(GURL("https://example.com/product"));
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  tab_helper->SetContextualCueForTesting(CreatePresentableCue());
+  SetCueState(tab_helper, ContextualCueUiType::kMessage,
+              page_content_annotations::CategoryType::kShopping);
+
+  tab_helper->RecordCueSettingsSheetOpened();
+  tab_helper->RecordCueSuggestionsSettings();
+
+  ASSERT_TRUE(tab_helper->RecordCueShown());
+  tab_helper->RecordCueSettingsSheetOpened();
+  ASSERT_TRUE(tab_helper->RecordCueShown());
+  tab_helper->RecordCueEditPrompt();
+  tab_helper->RecordCueSettingsSheetDismissed();
+
+  // The sheet went away without the user acting on it.
+  tab_helper->RecordCueSettingsSheetOpened();
+  tab_helper->ResetCueSettingsSheetState();
+  tab_helper->RecordCueSettingsSheetDismissed();
+
+  histogram_tester.ExpectTotalCount(kContextualCueInteractionHistogram, 0);
+}
+
 }  // namespace contextual_cueing

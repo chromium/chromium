@@ -19,6 +19,8 @@
   __weak id<GeminiCommands> _geminiHandler;
   // Handler for Settings commands.
   __weak id<SettingsCommands> _settingsHandler;
+  // Ensures at most one sheet action or dismissal is handled per presentation.
+  BOOL _hasHandledAction;
 }
 
 - (instancetype)initWithWebState:(web::WebState*)webState
@@ -44,6 +46,14 @@
 }
 
 - (void)disconnect {
+  if (!_hasHandledAction) {
+    // The sheet is going away without the user acting on it (e.g. on scene
+    // shutdown), so nothing is recorded for the cue it was opened from.
+    if (contextual_cueing::ContextualCueingTabHelper* tabHelper =
+            [self tabHelper]) {
+      tabHelper->ResetCueSettingsSheetState();
+    }
+  }
   _webState = nullptr;
   _geminiHandler = nil;
   _settingsHandler = nil;
@@ -51,9 +61,31 @@
   _delegate = nil;
 }
 
+- (void)didDismissSheet {
+  if (_hasHandledAction) {
+    return;
+  }
+  _hasHandledAction = YES;
+
+  if (contextual_cueing::ContextualCueingTabHelper* tabHelper =
+          [self tabHelper]) {
+    tabHelper->RecordCueSettingsSheetDismissed();
+  }
+  [self.delegate geminiContextualCueSettingsMediatorDidDismiss:self];
+}
+
 #pragma mark - GeminiContextualCueSettingsMutator
 
 - (void)didTapManageSuggestions {
+  if (_hasHandledAction) {
+    return;
+  }
+  _hasHandledAction = YES;
+
+  if (contextual_cueing::ContextualCueingTabHelper* tabHelper =
+          [self tabHelper]) {
+    tabHelper->RecordCueSuggestionsSettings();
+  }
   id<SettingsCommands> settingsHandler = _settingsHandler;
   [self.delegate geminiContextualCueSettingsMediator:self
                        dismissSettingsWithCompletion:^{
@@ -62,11 +94,21 @@
 }
 
 - (void)didTapEditPrompt {
+  if (_hasHandledAction) {
+    return;
+  }
+  _hasHandledAction = YES;
+
   id<GeminiCommands> geminiHandler = _geminiHandler;
   GeminiStartupState* state = [[GeminiStartupState alloc]
-      initWithEntryPoint:gemini::EntryPoint::ContextualCueInfobar];
+      initWithEntryPoint:gemini::EntryPoint::ContextualCueEditPrompt];
   state.prepopulatedPrompt = [self currentPrompt];
   state.shouldAutoSubmit = NO;
+
+  if (contextual_cueing::ContextualCueingTabHelper* tabHelper =
+          [self tabHelper]) {
+    tabHelper->RecordCueEditPrompt();
+  }
 
   [self.delegate geminiContextualCueSettingsMediator:self
                        dismissSettingsWithCompletion:^{
@@ -80,14 +122,19 @@
 
 #pragma mark - Private
 
+// Returns the `ContextualCueingTabHelper` for `_webState`, or nullptr if
+// unavailable.
+- (contextual_cueing::ContextualCueingTabHelper*)tabHelper {
+  if (!_webState) {
+    return nullptr;
+  }
+  return contextual_cueing::ContextualCueingTabHelper::FromWebState(
+      _webState.get());
+}
+
 // Returns the contextual cue prompt for `_webState`, or nil if unavailable.
 - (NSString*)currentPrompt {
-  if (!_webState) {
-    return nil;
-  }
-  contextual_cueing::ContextualCueingTabHelper* tabHelper =
-      contextual_cueing::ContextualCueingTabHelper::FromWebState(
-          _webState.get());
+  contextual_cueing::ContextualCueingTabHelper* tabHelper = [self tabHelper];
   if (!tabHelper) {
     return nil;
   }

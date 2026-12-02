@@ -85,6 +85,14 @@
 
 - (void)presentInfobarModalFromBanner {
   id<GeminiCommands> geminiHandler = self.geminiHandler;
+  if (geminiHandler) {
+    if (contextual_cueing::ContextualCueInfobarDelegate* delegate =
+            self.contextualCueDelegate) {
+      // The banner goes away before the settings sheet opens, which ends the
+      // cue presentation.
+      delegate->OnSettingsSheetOpened();
+    }
+  }
   [self dismissOverlay];
   [geminiHandler showGeminiContextualCueSettingsModal];
 }

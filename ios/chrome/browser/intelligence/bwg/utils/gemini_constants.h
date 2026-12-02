@@ -46,6 +46,8 @@ enum class EntryPoint {
   ContextualCueChip = 15,
   // Gemini was opened from the contextual cue infobar banner.
   ContextualCueInfobar = 16,
+  // Gemini was opened via "Edit prompt" in the contextual cue settings sheet.
+  ContextualCueEditPrompt = 17,
   // The entry point is unknown.
   Unknown = 100,
   kMaxValue = Unknown,
