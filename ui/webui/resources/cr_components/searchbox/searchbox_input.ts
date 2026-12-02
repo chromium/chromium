@@ -6,13 +6,14 @@ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import './searchbox_icon.js';
 
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
-import {assert} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {MetricsReporterImpl} from '//resources/js/metrics_reporter/metrics_reporter.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import {KeywordType, UrlDeemphasisMode} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import type {AutocompleteMatch, InputKeywordModel, UrlEmphasis} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import type {Range as MojomRange} from '//resources/mojo/ui/gfx/range/mojom/range.mojom-webui.js';
 
 import type {SearchboxIconElement} from './searchbox_icon.js';
 import {getCss} from './searchbox_input.css.js';
@@ -50,6 +51,105 @@ export interface InputUpdate {
   moveCursorToEnd?: boolean;
   isDeletingInput?: boolean;
   isMatchPreview?: boolean;
+}
+
+/**
+ * Adjusts `range` for an edit spanning `[editStart, editEnd)` with
+ * `lengthChange`, or returns null if the edit invalidates it. When
+ * `allowResize` is true (for `hostRange`), edits contained inside `range` grow
+ * or shrink `range.end` by `lengthChange`; otherwise (for `schemeRange`),
+ * overlapping edits return null.
+ */
+function adjustRangeForEdit(
+    range: MojomRange|null, editStart: number, editEnd: number,
+    lengthChange: number, allowResize: boolean): MojomRange|null {
+  if (!range) {
+    return null;
+  }
+  // Edit is contained within `range`.
+  if (allowResize && editStart >= range.start && editEnd <= range.end) {
+    const newEnd = range.end + lengthChange;
+    return newEnd > range.start ? {start: range.start, end: newEnd} : null;
+  }
+  // Edit is strictly before `range`.
+  if (editEnd <= range.start) {
+    return {start: range.start + lengthChange, end: range.end + lengthChange};
+  }
+  // Edit is strictly after `range`.
+  if (editStart >= range.end) {
+    return range;
+  }
+  // Edit overlaps `range`.
+  return null;
+}
+
+/**
+ * Adjusts `emphasis`, originally computed by the browser for `oldText`, to
+ * reflect `newText`. This bridges the async gap until the browser sends the
+ * emphasis for `newText`.
+ */
+export function adjustUrlEmphasisForEdit(
+    emphasis: UrlEmphasis|null, oldText: string, newText: string): UrlEmphasis|
+    null {
+  if (oldText === newText) {
+    return emphasis;
+  }
+  // Only URLs get emphasis.
+  if (!emphasis?.textIsUrl) {
+    return null;
+  }
+
+  // Compute the edit position in terms of the `oldText` indexes.
+  const minLength = Math.min(oldText.length, newText.length);
+  let editStart = 0;
+  while (editStart < minLength && oldText[editStart] === newText[editStart]) {
+    editStart++;
+  }
+  const lengthChange = newText.length - oldText.length;
+  let editEnd = oldText.length;
+  while (editEnd > editStart && editEnd + lengthChange > editStart &&
+         oldText[editEnd - 1] === newText[editEnd + lengthChange - 1]) {
+    editEnd--;
+  }
+
+  // Editing scheme will possibly invalidate it, so `allowResize` is false.
+  const schemeRange = adjustRangeForEdit(
+      emphasis.schemeRange, editStart, editEnd, lengthChange,
+      /*allowResize=*/ false);
+  // Editing host will not invalidate it, so `allowResize` is true.
+  const hostRange = adjustRangeForEdit(
+      emphasis.hostRange, editStart, editEnd, lengthChange,
+      /*allowResize=*/ true);
+
+  // Bail if the edit invalidated the component that `deemphasisMode` depends
+  // on. Otherwise `updateMirror_()` would apply base deemphasis to the whole
+  // text.
+  switch (emphasis.deemphasisMode) {
+    case UrlDeemphasisMode.kAllButScheme:
+    case UrlDeemphasisMode.kEverything:
+      if (!schemeRange) {
+        return null;
+      }
+      break;
+    case UrlDeemphasisMode.kAllButHost:
+      if (!hostRange) {
+        return null;
+      }
+      break;
+    case UrlDeemphasisMode.kNothing:
+      break;
+    default:
+      assertNotReachedCase(emphasis.deemphasisMode);
+  }
+
+  return {
+    ...emphasis,
+    schemeRange,
+    hostRange,
+    // Security styling isn't shown on user edited text.
+    schemeStrikeThrough: false,
+    schemeDangerous: false,
+  };
 }
 
 const SearchboxInputElementBase = I18nMixinLit(CrLitElement);
@@ -636,7 +736,12 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
         (lastInputValue.length > newInputValue.length &&
          lastInputValue.startsWith(newInputValue));
     if (newInputValue !== lastInputValue) {
-      this.urlEmphasis = null;
+      // The browser recomputes the emphasis asynchronously (see
+      // `onAutocompleteResultChanged()`). Until then, try to carry over the
+      // previous emphasis, to avoid flickering between null and proper
+      // emphasis.
+      this.urlEmphasis = adjustUrlEmphasisForEdit(
+          this.urlEmphasis, lastInputValue, newInputValue);
     }
     this.setLastInput_(newInput);
     // Unlike `text` and `inline`, which `update` only overrides if it sets
