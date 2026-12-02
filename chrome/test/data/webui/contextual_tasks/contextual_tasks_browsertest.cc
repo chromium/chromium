@@ -294,23 +294,37 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
           "NlmAndOnboardingTooltip')");
 }
 
-// TODO(crbug.com/480689282): Re-enable the test.
-// TODO(crbug.com/527559266): Flaky on ChromeOS.
-IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, DISABLED_Composebox) {
-  RunTest("contextual_tasks/composebox_test.js", "mocha.run();");
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_LayoutTooltipsAndNavigation) {
+  RunTest("contextual_tasks/composebox_test.js",
+          "runMochaSuite('ContextualTasksComposeboxTest "
+          "LayoutTooltipsAndNavigation')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_AutocompleteFocusAndOffline) {
+  RunTest("contextual_tasks/composebox_test.js",
+          "runMochaSuite('ContextualTasksComposeboxTest "
+          "AutocompleteFocusAndOffline')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_CanvasAndAutoSuggestedTabs) {
+  RunTest("contextual_tasks/composebox_test.js",
+          "runMochaSuite('ContextualTasksComposeboxTest "
+          "CanvasAndAutoSuggestedTabs')");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_AutoSuggestedTabContextUploadMode) {
+  RunTest("contextual_tasks/composebox_test.js",
+          "runMochaSuite('ContextualTasksComposeboxTest "
+          "AutoSuggestedTabContextUploadMode')");
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, Composebox_Smoke) {
   RunTest("contextual_tasks/composebox_test.js",
           "runMochaSuite('ContextualTasksComposeboxForkSmokeTest')");
-}
-
-IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
-                       Composebox_HiddenDuringNavigationToZeroState) {
-  RunTest("contextual_tasks/composebox_test.js",
-          "runMochaTest('ContextualTasksComposeboxTest', "
-          "'composebox is hidden during subsequent navigation to zero-state "
-          "until DOM loads')");
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, Composebox_BasicInput) {
