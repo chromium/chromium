@@ -1,0 +1,28 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Edit with caution: These files are referenced by comments in
+# build/strict_deps_failures.gni to identify a build config that reproduces each
+# failure. Edits to this file are only allowed if they do not remove or replace
+# any targets in the build graph. If additional coverage is needed and existing
+# targets would be affected, add a new .gn file instead.
+
+import("//agents/skills/enable-check-includes-strict/args/common.gni")
+
+target_os = "linux"
+target_cpu = "x64"
+
+# Maximize target coverage
+proprietary_codecs = true
+ffmpeg_branding = "ChromeOS"
+ozone_platform_wayland = true
+use_libfuzzer = true
+optimize_for_fuzzing = true
+tint_build_mesa = true
+use_bundled_weston = true
+use_bundled_mutter = true
+v8_enable_generated_code_validator = true
+enable_linux_installer = true
+use_v4l2_codec = true
+enable_platform_dts_audio = true

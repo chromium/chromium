@@ -1,0 +1,28 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+is_debug = false
+dcheck_always_on = true
+symbol_level = 0
+use_remoteexec = true
+
+# Shared GN args for maximizing check_includes_strict target coverage across all
+# platforms.
+is_component_build = false
+enable_mojom_fuzzer = true
+pdf_enable_xfa = true
+pdf_enable_rust_bmp = true
+pdf_enable_rust_jpeg = true
+tint_build_fuzzer_vulkan_support = true
+tint_build_cmds = true
+tint_build_fuzztest = true
+build_with_internal_optimization_guide = true
+build_with_internal_shape_detection = true
+enable_print_media_l10n = true
+enable_qr_print = true
+use_blink_extensions_webview = true
+build_angle_deqp_tests = true
+build_angle_end2end_tests_library = true
+dawn_enable_webgpu_on_webgpu = true
+enable_rust_clippy = true

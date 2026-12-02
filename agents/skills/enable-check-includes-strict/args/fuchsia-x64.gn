@@ -1,0 +1,18 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Edit with caution: These files are referenced by comments in
+# build/strict_deps_failures.gni to identify a build config that reproduces each
+# failure. Edits to this file are only allowed if they do not remove or replace
+# any targets in the build graph. If additional coverage is needed and existing
+# targets would be affected, add a new .gn file instead.
+
+import("//agents/skills/enable-check-includes-strict/args/common.gni")
+import("//build/config/fuchsia/size_optimized_cast_receiver_args.gn")
+
+target_os = "fuchsia"
+target_cpu = "x64"
+
+# Maximize target coverage
+optimize_for_fuzzing = true

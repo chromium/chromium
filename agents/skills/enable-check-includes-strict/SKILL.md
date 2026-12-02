@@ -36,21 +36,18 @@ Bug: 555455099
 
 ## Preparing output directories
 
-If the output directories do not yet exist, you will need to prepare them. The
-recommended output directories are:
+If the output directories do not yet exist, set up `.gclient` and the output
+directories from [args/](//agents/skills/enable-check-includes-strict/args):
 
-```sh
-python3 tools/mb/mb.py gen -m tryserver.chromium.linux -b linux-libfuzzer-asan-rel //out/linux-libfuzzer-asan-rel
-python3 tools/mb/mb.py gen -m tryserver.chromium.mac -b mac-rel //out/mac-rel
-python3 tools/mb/mb.py gen -m tryserver.chromium.win -b win_chromium_compile_rel_ng //out/win_chromium_compile_rel_ng
-python3 tools/mb/mb.py gen -m tryserver.chromium.android -b android-cronet-arm-rel //out/android-cronet-arm-rel
-python3 tools/mb/mb.py gen -m tryserver.chromium.fuchsia -b fuchsia-x64-cast-receiver-rel //out/fuchsia-x64-cast-receiver-rel
-python3 tools/mb/mb.py gen -m tryserver.chromium.chromiumos -b linux-chromeos-rel //out/linux-chromeos-rel
-```
+1. Symlink `.gclient` (next to `src/`) to
+   `src/agents/skills/enable-check-includes-strict/args/.gclient` and run
+   `gclient sync`.
 
-Also add `target_os = ["android", "chromeos", "fuchsia", "mac", "win"]` and
-`"custom_vars": { "checkout_src_internal": True }` to your `.gclient` and run
-`gclient sync`.
+2. For each `args/<name>.gn`, create `out/<name>/args.gn` containing:
+
+   ```gn
+   import("//agents/skills/enable-check-includes-strict/args/<name>.gn")
+   ```
 
 To verify that they work, run `gn gen` on each of these output directories until
 they are all passing.
@@ -81,8 +78,6 @@ When onboarding a new directory (e.g., `//base/*`):
 4. **Fix failures**:
 
    - Run `gn check --fix --error-limit=-1 $OUT_DIR` on each output directory
-   - Run in the order specified above in the "preparing output directories"
-     section.
    - Run it iteratively until there are no failures for that output directory,
      then move on to the next output directory.
      - It may produce errors that require manual intervention or decisions to be
