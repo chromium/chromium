@@ -7,6 +7,8 @@
 
 #import <UIKit/UIKit.h>
 
+#import <set>
+#import <string>
 #import <string_view>
 #import <vector>
 
@@ -59,29 +61,29 @@ class ChromeAccountManagerService : public KeyedService,
    public:
     Observer(const Observer&) = delete;
     Observer& operator=(const Observer&) = delete;
-    ~Observer() override {}
+    ~Observer() override;
 
     // Handles change events for per-profile identity list.
     // Notifications with no account list update are possible, this has to be
     // handled by the observer.
-    virtual void OnIdentitiesInProfileChanged() {}
+    virtual void OnIdentitiesInProfileChanged();
 
     // Handles change events for on-device identity list.
     // Notifications with no account list update are possible, this has to be
     // handled by the observer.
-    virtual void OnIdentitiesOnDeviceChanged() {}
+    virtual void OnIdentitiesOnDeviceChanged();
 
     // Called when an identity in this profile is updated.
-    virtual void OnIdentityInProfileUpdated(id<SystemIdentity> identity) {}
+    virtual void OnIdentityInProfileUpdated(id<SystemIdentity> identity);
 
     // Called when an identity on this device is updated.
     // TODO(crbug.com/576575308): Currently `identity` can be an account on the
     // device that is filtered by `kRestrictAccountsToPatterns`.
-    virtual void OnIdentityOnDeviceUpdated(id<SystemIdentity> identity) {}
+    virtual void OnIdentityOnDeviceUpdated(id<SystemIdentity> identity);
 
     // Handles refresh token updated events.
     // `identity` is the identity for which the refresh token was updated.
-    virtual void OnRefreshTokenUpdated(id<SystemIdentity> identity) {}
+    virtual void OnRefreshTokenUpdated(id<SystemIdentity> identity);
 
     // Handles access token refresh failed events.
     // `identity` is the identity for which the access token refresh failed.
@@ -89,7 +91,11 @@ class ChromeAccountManagerService : public KeyedService,
     virtual void OnAccessTokenRefreshFailed(
         id<SystemIdentity> identity,
         id<RefreshAccessTokenError> error,
-        const std::set<std::string>& scopes) {}
+        const std::set<std::string>& scopes);
+
+    // Called when the `kRestrictAccountsToPatterns` account restriction policy
+    // changes.
+    virtual void OnAccountRestrictionChanged();
 
    private:
     // Only internal signin classes may observe `ChromeAccountManagerService`.

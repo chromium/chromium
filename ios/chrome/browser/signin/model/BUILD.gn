@@ -120,6 +120,7 @@ source_set("authentication_service") {
   sources = [
     "authentication_service.h",
     "authentication_service.mm",
+    "authentication_service_observer.cc",
     "authentication_service_observer.h",
     "authentication_service_observer_bridge.h",
     "authentication_service_observer_bridge.mm",
@@ -493,6 +494,7 @@ source_set("unit_tests") {
     "//components/prefs:test_support",
     "//components/signin/internal/identity_manager",
     "//components/signin/ios/browser:features",
+    "//components/signin/public/base",
     "//components/signin/public/base:signin_switches",
     "//components/signin/public/base:test_support",
     "//components/signin/public/identity_manager",

@@ -200,6 +200,28 @@ PatternAccountRestriction PatternAccountRestrictionFromPreference(
 
 }  // anonymous namespace.
 
+ChromeAccountManagerService::Observer::~Observer() = default;
+
+void ChromeAccountManagerService::Observer::OnIdentitiesInProfileChanged() {}
+
+void ChromeAccountManagerService::Observer::OnIdentitiesOnDeviceChanged() {}
+
+void ChromeAccountManagerService::Observer::OnIdentityInProfileUpdated(
+    id<SystemIdentity> identity) {}
+
+void ChromeAccountManagerService::Observer::OnIdentityOnDeviceUpdated(
+    id<SystemIdentity> identity) {}
+
+void ChromeAccountManagerService::Observer::OnRefreshTokenUpdated(
+    id<SystemIdentity> identity) {}
+
+void ChromeAccountManagerService::Observer::OnAccessTokenRefreshFailed(
+    id<SystemIdentity> identity,
+    id<RefreshAccessTokenError> error,
+    const std::set<std::string>& scopes) {}
+
+void ChromeAccountManagerService::Observer::OnAccountRestrictionChanged() {}
+
 ChromeAccountManagerService::ChromeAccountManagerService(
     PrefService* local_state,
     std::string_view profile_name)
@@ -398,5 +420,8 @@ ChromeAccountManagerService::GetWeakPtr() {
 void ChromeAccountManagerService::UpdateRestriction() {
   restriction_ = PatternAccountRestrictionFromPreference(local_state_);
   OnIdentitiesInProfileChanged();
+  for (auto& observer : observer_list_) {
+    observer.OnAccountRestrictionChanged();
+  }
   // TODO(crbug.com/576575308): Also call `OnIdentitiesOnDeviceChanged()`.
 }

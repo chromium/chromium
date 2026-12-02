@@ -20,3 +20,9 @@ void AuthenticationServiceObserverBridge::OnServiceStatusChanged() {
     [observer_ onServiceStatusChanged];
   }
 }
+
+void AuthenticationServiceObserverBridge::OnAccountRestrictionChanged() {
+  if ([observer_ respondsToSelector:@selector(onAccountRestrictionChanged)]) {
+    [observer_ onAccountRestrictionChanged];
+  }
+}

@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/signin/model/authentication_service_observer_bridge.h"
 
+#import <Foundation/Foundation.h>
+
 #import "base/memory/raw_ptr.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -11,6 +13,7 @@
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -46,5 +49,18 @@ TEST_F(AuthenticationServiceObserverBridgeTest, TestOnServiceStatusChanged) {
 
   OCMExpect([observer_delegate onServiceStatusChanged]);
   bridge.OnServiceStatusChanged();
+  EXPECT_OCMOCK_VERIFY(observer_delegate);
+}
+
+// Tests that `OnAccountRestrictionChanged()` is forwarded to the observer.
+TEST_F(AuthenticationServiceObserverBridgeTest,
+       TestOnAccountRestrictionChanged) {
+  id<AuthenticationServiceObserving> observer_delegate =
+      OCMStrictProtocolMock(@protocol(AuthenticationServiceObserving));
+  AuthenticationServiceObserverBridge bridge(GetAuthenticationService(),
+                                             observer_delegate);
+
+  OCMExpect([observer_delegate onAccountRestrictionChanged]);
+  bridge.OnAccountRestrictionChanged();
   EXPECT_OCMOCK_VERIFY(observer_delegate);
 }

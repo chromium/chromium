@@ -14,11 +14,15 @@ class AuthenticationServiceObserver : public base::CheckedObserver {
 
   // Called when the primary account is filtered out due to an
   // enterprise restriction.
-  virtual void OnPrimaryAccountRestricted() {}
+  virtual void OnPrimaryAccountRestricted();
 
   // Called when the AuthenticationService::GetServiceStatus() value changes.
   // This method might be called with no changes.
-  virtual void OnServiceStatusChanged() {}
+  virtual void OnServiceStatusChanged();
+
+  // Called when the `kRestrictAccountsToPatterns` account restriction policy
+  // changes.
+  virtual void OnAccountRestrictionChanged();
 };
 
 #endif  // IOS_CHROME_BROWSER_SIGNIN_MODEL_AUTHENTICATION_SERVICE_OBSERVER_H_

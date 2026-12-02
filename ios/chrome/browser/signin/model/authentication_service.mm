@@ -656,6 +656,12 @@ void AuthenticationService::OnAccessTokenRefreshFailed(
   HandleMDMError(identity, error);
 }
 
+void AuthenticationService::OnAccountRestrictionChanged() {
+  for (auto& observer : observer_list_) {
+    observer.OnAccountRestrictionChanged();
+  }
+}
+
 void AuthenticationService::HandleForgottenIdentity(bool device_restore) {
   if (!identity_manager_->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
     // User is not signed in. Nothing to do here.

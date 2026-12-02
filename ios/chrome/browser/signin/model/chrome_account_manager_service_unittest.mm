@@ -18,6 +18,7 @@
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
 namespace {
@@ -71,6 +72,7 @@ class ChromeAccountManagerServiceTest : public PlatformTest {
   class ChromeAccountManagerServiceObserver
       : public ChromeAccountManagerService::Observer {
    public:
+    // ChromeAccountManagerService::Observer:
     void OnIdentitiesInProfileChanged() final {
       on_identities_in_profile_changed_called_count += 1;
     }
@@ -82,10 +84,14 @@ class ChromeAccountManagerServiceTest : public PlatformTest {
                                     const std::set<std::string>& scopes) final {
       on_access_token_refresh_failed_called_count += 1;
     }
+    void OnAccountRestrictionChanged() final {
+      on_account_restriction_changed_called_count += 1;
+    }
 
     int on_identities_in_profile_changed_called_count = 0;
     int on_identity_in_profile_updated_called_count = 0;
     int on_access_token_refresh_failed_called_count = 0;
+    int on_account_restriction_changed_called_count = 0;
   };
 
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
@@ -206,4 +212,21 @@ TEST_F(ChromeAccountManagerServiceTest, TestFilterIdentityUpdate) {
   EXPECT_EQ(observer.on_access_token_refresh_failed_called_count, 1);
 
   account_manager_->RemoveObserver(&observer);
+}
+
+// Tests that `OnAccountRestrictionChanged()` is called when
+// `kRestrictAccountsToPatterns` changes until the observer is removed.
+TEST_F(ChromeAccountManagerServiceTest, TestOnAccountRestrictionChanged) {
+  ChromeAccountManagerServiceObserver observer;
+  account_manager_->AddObserver(&observer);
+  EXPECT_EQ(observer.on_account_restriction_changed_called_count, 0);
+
+  SetPattern("*@example.com");
+  EXPECT_EQ(observer.on_account_restriction_changed_called_count, 1);
+  EXPECT_TRUE(account_manager_->IsEmailRestricted("foo1@gmail.com"));
+  EXPECT_FALSE(account_manager_->IsEmailRestricted("foo1@example.com"));
+
+  account_manager_->RemoveObserver(&observer);
+  SetPattern("*@gmail.com");
+  EXPECT_EQ(observer.on_account_restriction_changed_called_count, 1);
 }

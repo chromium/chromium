@@ -13,7 +13,11 @@
 
 // Objective-C protocol mirroring AuthenticationService::Observer.
 @protocol AuthenticationServiceObserving <NSObject>
+@optional
 - (void)onServiceStatusChanged;
+// Called when the `kRestrictAccountsToPatterns` account restriction policy
+// changes.
+- (void)onAccountRestrictionChanged;
 @end
 
 // Simple observer bridge that forwards all events to its delegate observer.
@@ -25,8 +29,9 @@ class AuthenticationServiceObserverBridge
       id<AuthenticationServiceObserving> observer);
   ~AuthenticationServiceObserverBridge() override;
 
-  // AuthenticationServiceObserver implementation.
+  // AuthenticationServiceObserver:
   void OnServiceStatusChanged() override;
+  void OnAccountRestrictionChanged() override;
 
  private:
   __weak id<AuthenticationServiceObserving> observer_ = nil;

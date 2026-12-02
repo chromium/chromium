@@ -76,25 +76,33 @@ CoreAccountId GetAccountId(id<SystemIdentity> identity) {
 
 class AuthenticationServiceObserverTest : public AuthenticationServiceObserver {
  public:
-  void OnPrimaryAccountRestricted() override {
-    ++on_primary_account_restricted_counter_;
-  }
-
-  int GetOnPrimaryAccountRestrictedCounter() {
+  int GetOnPrimaryAccountRestrictedCounter() const {
     return on_primary_account_restricted_counter_;
   }
 
+  int GetOnServiceStatusChangedCounter() const {
+    return on_service_status_changed_counter_;
+  }
+
+  int GetOnAccountRestrictionChangedCounter() const {
+    return on_account_restriction_changed_counter_;
+  }
+
+  // AuthenticationServiceObserver:
+  void OnPrimaryAccountRestricted() override {
+    ++on_primary_account_restricted_counter_;
+  }
   void OnServiceStatusChanged() override {
     ++on_service_status_changed_counter_;
   }
-
-  int GetOnServiceStatusChangedCounter() {
-    return on_service_status_changed_counter_;
+  void OnAccountRestrictionChanged() override {
+    ++on_account_restriction_changed_counter_;
   }
 
  private:
   int on_primary_account_restricted_counter_ = 0;
   int on_service_status_changed_counter_ = 0;
+  int on_account_restriction_changed_counter_ = 0;
 };
 
 class AuthenticationServiceTest : public PlatformTest {
@@ -998,4 +1006,19 @@ TEST_F(AuthenticationServiceTest,
 
   EXPECT_TRUE(HasConsent());
   EXPECT_TRUE(HasPermanentConsent());
+}
+
+// Tests that `OnAccountRestrictionChanged()` is called when
+// `kRestrictAccountsToPatterns` changes until the observer is removed.
+TEST_F(AuthenticationServiceTest, TestOnAccountRestrictionChanged) {
+  AuthenticationServiceObserverTest observer_test;
+  authentication_service()->AddObserver(&observer_test);
+  EXPECT_EQ(0, observer_test.GetOnAccountRestrictionChangedCounter());
+
+  SetPattern("*@example.com");
+  EXPECT_EQ(1, observer_test.GetOnAccountRestrictionChangedCounter());
+
+  authentication_service()->RemoveObserver(&observer_test);
+  SetPattern("*@gmail.com");
+  EXPECT_EQ(1, observer_test.GetOnAccountRestrictionChangedCounter());
 }
