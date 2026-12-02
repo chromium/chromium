@@ -22,6 +22,7 @@ static_library("safe_browsing") {
   ]
 
   public_deps = [
+    "//base",
     "//chrome/browser/metrics",
     "//chrome/browser/notifications",
   ]
@@ -1455,6 +1456,9 @@ source_set("browser_tests") {
       "//chrome/browser/ui/hats:test_support",
       "//chrome/browser/ui/navigator",
       "//chrome/browser/ui/toasts:test_support",
+      "//chrome/browser/ui/views/frame:browser_view_header",
+      "//chrome/browser/ui/web_applications/test:test_support_ui",
+      "//chrome/browser/web_applications:web_applications_test_support",
       "//chrome/common:constants",
       "//chrome/test:test_support",
       "//chrome/test/base:chrome_test_scoped_utils",
@@ -1494,12 +1498,14 @@ source_set("browser_tests") {
       "//components/safe_browsing/core/common/proto:csd_proto",
       "//components/search_engines",
       "//components/user_manager",
+      "//components/webapps/common",
       "//components/webui/chrome_urls",
       "//content/public/browser",
       "//content/test:browsertest_support",
       "//net",
       "//net:test_support",
       "//testing/gtest",
+      "//ui/views",
     ]
   }
 }
