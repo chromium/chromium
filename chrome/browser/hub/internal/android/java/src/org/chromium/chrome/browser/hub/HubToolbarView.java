@@ -29,11 +29,13 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.Px;
@@ -76,7 +78,7 @@ public class HubToolbarView extends LinearLayout {
     private ImageButton mMenuButton;
     private MenuButton mMenuButtonWrapper;
     private View mSearchBoxLayout;
-    private EditText mSearchBoxTextView;
+    private TextView mSearchBoxTextView;
     private ImageView mSearchLoupeView;
     private ImageView mHairline;
     private FrameLayout mPaneSwitcherCard;
@@ -126,6 +128,15 @@ public class HubToolbarView extends LinearLayout {
 
         // SearchBoxLayout is GONE by default, and enabled via the mediator.
         mSearchBoxLayout = findViewById(R.id.search_box);
+        mSearchBoxLayout.setAccessibilityDelegate(
+                new View.AccessibilityDelegate() {
+                    @Override
+                    public void onInitializeAccessibilityNodeInfo(
+                            View host, AccessibilityNodeInfo info) {
+                        super.onInitializeAccessibilityNodeInfo(host, info);
+                        info.setClassName(Button.class.getName());
+                    }
+                });
         mSearchBoxTextView = findViewById(R.id.search_box_text);
         mSearchLoupeView = findViewById(R.id.search_loupe);
         mHairline = findViewById(R.id.toolbar_bottom_hairline);
@@ -642,7 +653,6 @@ public class HubToolbarView extends LinearLayout {
 
     void setSearchListener(Runnable searchBarListener) {
         mSearchBoxLayout.setOnClickListener(v -> searchBarListener.run());
-        mSearchBoxTextView.setOnClickListener(v -> searchBarListener.run());
         mSearchLoupeView.setOnClickListener(v -> searchBarListener.run());
     }
 
@@ -697,7 +707,9 @@ public class HubToolbarView extends LinearLayout {
                 isIncognito
                         ? R.string.hub_search_empty_hint_incognito
                         : R.string.hub_search_empty_hint;
-        mSearchBoxTextView.setHint(getContext().getString(emptyHintRes));
+        String hint = getContext().getString(emptyHintRes);
+        mSearchBoxTextView.setHint(hint);
+        mSearchBoxLayout.setContentDescription(hint);
     }
 
     void setSearchBoxTransitionIsIncognito(@Nullable Boolean isIncognito) {

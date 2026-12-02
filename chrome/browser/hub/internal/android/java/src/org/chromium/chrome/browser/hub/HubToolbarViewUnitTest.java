@@ -49,11 +49,12 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.View.MeasureSpec;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.ColorInt;
 import androidx.core.content.ContextCompat;
@@ -141,7 +142,7 @@ public class HubToolbarViewUnitTest {
     private MenuButton mMenuButtonWrapper;
     private View mSearchBox;
     private View mSearchLoupe;
-    private EditText mSearchBoxText;
+    private TextView mSearchBoxText;
     private ImageView mHairline;
     private PropertyModel mPropertyModel;
     private HubColorMixer mColorMixer;
@@ -441,6 +442,31 @@ public class HubToolbarViewUnitTest {
         assertEquals(1, callbackHelper.getCallCount());
         mSearchLoupe.performClick();
         assertEquals(2, callbackHelper.getCallCount());
+    }
+
+    @Test
+    public void testSearchBoxAccessibility_singleButtonLauncher() {
+        mPropertyModel.set(SEARCH_LISTENER, () -> {});
+        mPropertyModel.set(IS_INCOGNITO, false);
+
+        AccessibilityNodeInfo nodeInfo = mSearchBox.createAccessibilityNodeInfo();
+        assertEquals(Button.class.getName(), nodeInfo.getClassName());
+        assertEquals(
+                mActivity.getString(R.string.hub_search_empty_hint),
+                mSearchBox.getContentDescription());
+        assertFalse(mSearchBoxText.isClickable());
+        assertFalse(mSearchBoxText.isLongClickable());
+        assertFalse(mSearchBoxText.isFocusable());
+        assertFalse(mSearchBoxText.isFocusableInTouchMode());
+        assertNull(mSearchBoxText.getKeyListener());
+        assertNull(mSearchBoxText.getMovementMethod());
+        assertEquals(
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO, mSearchBoxText.getImportantForAccessibility());
+
+        mPropertyModel.set(IS_INCOGNITO, true);
+        assertEquals(
+                mActivity.getString(R.string.hub_search_empty_hint_incognito),
+                mSearchBox.getContentDescription());
     }
 
     @Test

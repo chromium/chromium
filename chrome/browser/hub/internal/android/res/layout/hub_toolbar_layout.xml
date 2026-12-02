@@ -138,18 +138,14 @@ found in the LICENSE file.
       android:gravity="center_vertical"
       android:background="@drawable/hub_search_box_background">
 
-      <EditText
-        tools:ignore="Autofill,LabelFor"
+      <TextView
         style="@style/TextAppearance.TextLarge.Primary"
         android:id="@+id/search_box_text"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@null"
         android:ellipsize="end"
-        android:focusableInTouchMode="false"
-        android:focusable="false"
-        android:longClickable="false"
-        android:inputType="text"
+        android:gravity="center_vertical"
+        android:importantForAccessibility="no"
         android:singleLine="true" />
     </LinearLayout>
 
