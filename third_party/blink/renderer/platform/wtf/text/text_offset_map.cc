@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/platform/wtf/text/text_offset_map.h"
 
+#include <algorithm>
+
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink {
@@ -149,7 +151,10 @@ wtf_size_t TextOffsetMap::MapOffset(wtf_size_t offset) const {
   const Entry* last_entry = nullptr;
   for (const Entry& entry : entries_) {
     if (entry.source > offset) {
-      break;
+      const wtf_size_t mapped =
+          last_entry ? offset + last_entry->target - last_entry->source
+                     : offset;
+      return std::min(mapped, entry.target);
     }
     last_entry = &entry;
   }
@@ -163,7 +168,10 @@ wtf_size_t TextOffsetMap::InverseMapOffset(wtf_size_t offset) const {
   const Entry* last_entry = nullptr;
   for (const Entry& entry : entries_) {
     if (entry.target > offset) {
-      break;
+      const wtf_size_t mapped =
+          last_entry ? offset + last_entry->source - last_entry->target
+                     : offset;
+      return std::min(mapped, entry.source);
     }
     last_entry = &entry;
   }

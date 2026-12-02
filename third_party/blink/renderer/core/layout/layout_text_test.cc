@@ -784,6 +784,77 @@ TEST_F(LayoutTextTest, GetTextBoxInfoWithEllipsisForPseudoAfter) {
   EXPECT_EQ(PhysicalRect(30, 0, 10, 10), boxes[0].local_rect);
 }
 
+TEST_F(LayoutTextTest, GetTextBoxInfoWithFirstLineTextTransformExpansion) {
+  LoadAhem();
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #p { font: 10px/1 Ahem; }
+      #p::first-line { text-transform: uppercase; }
+      #g::before { content: 'x'; }
+      #p::after { content: ''; display: inline-block; width: 60px; height: 9px; }
+    </style>
+    <div id="p"><span id="s">&#xdf;</span><i id="g"></i></div>
+  )HTML");
+  const LayoutText& layout_text_eszett = *GetLayoutTextById("s");
+  auto boxes_eszett = layout_text_eszett.GetTextBoxInfo();
+  ASSERT_EQ(1u, boxes_eszett.size());
+  EXPECT_EQ(0u, boxes_eszett[0].dom_start_offset);
+  EXPECT_EQ(1u, boxes_eszett[0].dom_length);
+  EXPECT_EQ(PhysicalRect(0, 1, 20, 10), boxes_eszett[0].local_rect);
+
+  const Element& before =
+      *GetElementById("g")->GetPseudoElement(kPseudoIdBefore);
+  const auto& layout_text_before =
+      *To<LayoutText>(before.GetLayoutObject()->SlowFirstChild());
+  auto boxes_before = layout_text_before.GetTextBoxInfo();
+  ASSERT_EQ(1u, boxes_before.size());
+  EXPECT_EQ(0u, boxes_before[0].dom_start_offset);
+  EXPECT_EQ(1u, boxes_before[0].dom_length);
+  EXPECT_EQ(PhysicalRect(20, 1, 10, 10), boxes_before[0].local_rect);
+  EXPECT_EQ("x", layout_text_before.PlainText());
+}
+
+TEST_F(LayoutTextTest,
+       GetTextBoxInfoWithFirstLineTextTransformShrinkAcrossElements) {
+  LoadAhem();
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #p { font: 10px/1 Ahem; }
+      #p::first-line { text-transform: uppercase; }
+    </style>
+    <div id="p" lang="lt"><span id="s1">i</span><span id="s2">&#x0307;</span><span id="s3">a</span></div>
+  )HTML");
+  const LayoutText& s1 = *GetLayoutTextById("s1");
+  auto boxes_s1 = s1.GetTextBoxInfo();
+  ASSERT_EQ(1u, boxes_s1.size());
+  EXPECT_EQ(0u, boxes_s1[0].dom_start_offset);
+  EXPECT_EQ(1u, boxes_s1[0].dom_length);
+
+  const LayoutText& s3 = *GetLayoutTextById("s3");
+  auto boxes_s3 = s3.GetTextBoxInfo();
+  ASSERT_EQ(1u, boxes_s3.size());
+  EXPECT_EQ(0u, boxes_s3[0].dom_start_offset);
+  EXPECT_EQ(1u, boxes_s3[0].dom_length);
+}
+
+TEST_F(LayoutTextTest,
+       GetTextBoxInfoWithFirstLineTextTransformBreakMidExpansion) {
+  LoadAhem();
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #p { font: 10px/1 Ahem; width: 2ch; word-break: break-all; }
+      #p::first-line { text-transform: uppercase; }
+    </style>
+    <div id="p"><span id="s1">&#xfb03;</span><span id="s2">a</span></div>
+  )HTML");
+  const LayoutText& s1 = *GetLayoutTextById("s1");
+  auto boxes_s1 = s1.GetTextBoxInfo();
+  ASSERT_EQ(1u, boxes_s1.size());
+  EXPECT_EQ(0u, boxes_s1[0].dom_start_offset);
+  EXPECT_EQ(1u, boxes_s1[0].dom_length);
+  EXPECT_EQ(PhysicalRect(0, 0, 20, 10), boxes_s1[0].local_rect);
+}
+
 // Test the specialized code path in |PlainText| for when |!GetNode()|.
 TEST_F(LayoutTextTest, PlainTextInPseudo) {
   SetBodyInnerHTML(String(R"HTML(

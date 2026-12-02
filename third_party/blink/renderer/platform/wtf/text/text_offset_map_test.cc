@@ -130,6 +130,50 @@ TEST(TextOffsetMapTest, MapOffset) {
   EXPECT_EQ(5u, map.MapOffset(4));
   EXPECT_EQ(7u, map.MapOffset(5));
   EXPECT_EQ(8u, map.MapOffset(6));
+
+  // Shrinking: source [0, 3) -> target [0, 1).
+  TextOffsetMap shrink_map;
+  shrink_map.Append(3, 1);
+  EXPECT_EQ(0u, shrink_map.MapOffset(0));
+  EXPECT_EQ(1u, shrink_map.MapOffset(1));
+  EXPECT_EQ(1u, shrink_map.MapOffset(2));
+  EXPECT_EQ(1u, shrink_map.MapOffset(3));
+  EXPECT_EQ(2u, shrink_map.MapOffset(4));
+}
+
+TEST(TextOffsetMapTest, InverseMapOffset) {
+  TextOffsetMap empty_map;
+  EXPECT_EQ(0u, empty_map.InverseMapOffset(0));
+  EXPECT_EQ(10u, empty_map.InverseMapOffset(10));
+
+  // Expansion: source [0, 1) -> target [0, 3) (e.g. U+FB03 -> "FFI").
+  TextOffsetMap expand_map;
+  expand_map.Append(1, 3);
+  EXPECT_EQ(0u, expand_map.InverseMapOffset(0));
+  EXPECT_EQ(1u, expand_map.InverseMapOffset(1));
+  EXPECT_EQ(1u, expand_map.InverseMapOffset(2));
+  EXPECT_EQ(1u, expand_map.InverseMapOffset(3));
+  EXPECT_EQ(2u, expand_map.InverseMapOffset(4));
+
+  TextOffsetMap map;
+  map.Append(3, 4);
+  map.Append(5, 7);
+  EXPECT_EQ(0u, map.InverseMapOffset(0));
+  EXPECT_EQ(1u, map.InverseMapOffset(1));
+  EXPECT_EQ(2u, map.InverseMapOffset(2));
+  EXPECT_EQ(3u, map.InverseMapOffset(3));
+  EXPECT_EQ(3u, map.InverseMapOffset(4));
+  EXPECT_EQ(4u, map.InverseMapOffset(5));
+  EXPECT_EQ(5u, map.InverseMapOffset(6));
+  EXPECT_EQ(5u, map.InverseMapOffset(7));
+  EXPECT_EQ(6u, map.InverseMapOffset(8));
+
+  // Shrinking: source [0, 3) -> target [0, 1).
+  TextOffsetMap shrink_map;
+  shrink_map.Append(3, 1);
+  EXPECT_EQ(0u, shrink_map.InverseMapOffset(0));
+  EXPECT_EQ(3u, shrink_map.InverseMapOffset(1));
+  EXPECT_EQ(4u, shrink_map.InverseMapOffset(2));
 }
 
 }  // namespace blink
