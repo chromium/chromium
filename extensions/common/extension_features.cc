@@ -32,6 +32,25 @@ BASE_FEATURE(kApiContextualTasksPrivateAba, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kApiGlicPrivate, base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kApiGlicPrivateTabSharing, base::FEATURE_DISABLED_BY_DEFAULT);
+
+const base::FeatureParam<std::string> kGlicTabSharingUploadGrpcUrlParam(
+    &kApiGlicPrivateTabSharing,
+    /*name=*/"upload_grpc_url",
+    /*default_value=*/
+    "https://geminiweb-pa.googleapis.com/$rpc/"
+    "assistant.lamda.bard.GeminiWebService/ProcessFile");
+
+const base::FeatureParam<std::string> kGlicTabSharingUploadScottyUrlParam(
+    &kApiGlicPrivateTabSharing,
+    /*name=*/"upload_scotty_url",
+    /*default_value=*/"https://push.clients6.google.com/upload/");
+
+const base::FeatureParam<std::string> kGlicTabSharingUploadOAuth2ScopeParam(
+    &kApiGlicPrivateTabSharing,
+    /*name=*/"upload_oauth2_scope",
+    /*default_value=*/"https://www.googleapis.com/auth/gemini");
+
 BASE_FEATURE(kApiEnterpriseReportingPrivateOnDataMaskingRulesTriggered,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

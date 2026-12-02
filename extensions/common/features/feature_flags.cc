@@ -27,6 +27,7 @@ const base::Feature* kFeatureFlags[] = {
     &extensions_features::kApiGlicAccessFromGoogleWebpage,
     &extensions_features::kApiMimeHandler,
     &extensions_features::kApiGlicPrivate,
+    &extensions_features::kApiGlicPrivateTabSharing,
     &extensions_features::kApiContextualTasksPrivate,
     &extensions_features::kApiContextualTasksPrivateAba,
     &extensions_features::kApiOdfsConfigPrivate,
