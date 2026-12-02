@@ -4,14 +4,17 @@
 
 #include "third_party/blink/renderer/platform/loader/fetch/response_body_loader.h"
 
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
@@ -2259,6 +2262,187 @@ TEST_F(
   EXPECT_TRUE(client->LoadingIsFinished());
   EXPECT_FALSE(client->LoadingIsFailed());
   EXPECT_FALSE(client->LoadingIsCancelled());
+}
+
+TEST_P(ResponseBodyLoaderLoadingTasksUnfreezableTest,
+       ReentrantBufferingDuringDispatchChunkExpandsDeque) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+  for (bool prevent_reentrant_state_change : {false, true}) {
+    SCOPED_TRACE(prevent_reentrant_state_change);
+    base::test::ScopedFeatureList scoped_feature_list;
+    if (!prevent_reentrant_state_change) {
+      scoped_feature_list.InitFromCommandLine(
+          /*enable_features=*/"",
+          /*disable_features=*/"PreventReentrantResponseBodyLoaderStateChange");
+    }
+
+    auto task_runner = base::MakeRefCounted<scheduler::FakeTaskRunner>();
+    auto* consumer = MakeGarbageCollected<ReplayingBytesConsumer>(task_runner);
+    std::string expected = "chunk0|chunk1|";
+    bool reentered = false;
+    ResponseBodyLoader* body_loader = nullptr;
+    CallbackResponseBodyLoaderClient* client = nullptr;
+    client = MakeGarbageCollected<CallbackResponseBodyLoaderClient>(
+        base::BindLambdaForTesting([&](base::span<const char> data) {
+          if (reentered) {
+            return;
+          }
+          reentered = true;
+          EXPECT_EQ("chunk0|", std::string_view(data.data(), data.size()));
+
+          // Re-suspend for back-forward cache and buffer enough chunks inside
+          // a nested loop to reallocate the internal deque backing buffer.
+          body_loader->Suspend(LoaderFreezeMode::kBufferIncoming);
+          for (int i = 2; i < 66; ++i) {
+            std::string chunk = "chunk" + base::NumberToString(i) + "|";
+            expected += chunk;
+            consumer->Add(Command(Command::kData, chunk));
+          }
+          consumer->Add(Command(Command::kDone));
+          consumer->TriggerOnStateChange();
+          task_runner->RunUntilIdle();
+
+          EXPECT_EQ(!prevent_reentrant_state_change,
+                    consumer->IsCommandsEmpty());
+          EXPECT_EQ(0, client->FinishCount());
+          // The dispatched span must stay intact across deque reallocation.
+          EXPECT_EQ("chunk0|", std::string_view(data.data(), data.size()));
+        }));
+    body_loader = MakeResponseBodyLoader(*consumer, *client, task_runner);
+
+    body_loader->Start();
+    body_loader->Suspend(LoaderFreezeMode::kBufferIncoming);
+    consumer->Add(Command(Command::kData, "chunk0|"));
+    consumer->Add(Command(Command::kData, "chunk1|"));
+    consumer->TriggerOnStateChange();
+    task_runner->RunUntilIdle();
+    ASSERT_TRUE(consumer->IsCommandsEmpty());
+    ASSERT_EQ("", client->GetReceivedData());
+
+    body_loader->Resume();
+    task_runner->RunUntilIdle();
+    body_loader->Resume();
+    task_runner->RunUntilIdle();
+
+    EXPECT_TRUE(reentered);
+    EXPECT_EQ(expected, client->GetReceivedData());
+    EXPECT_EQ(1, client->FinishCount());
+    EXPECT_EQ(0, client->FailCount());
+  }
+}
+
+TEST_P(ResponseBodyLoaderLoadingTasksUnfreezableTest,
+       ReentrantBufferingDuringPartialDispatchChunk) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+  const size_t kMax = network::kMaxNumConsumedBytesInTask;
+  for (bool prevent_reentrant_state_change : {false, true}) {
+    SCOPED_TRACE(prevent_reentrant_state_change);
+    base::test::ScopedFeatureList scoped_feature_list;
+    if (!prevent_reentrant_state_change) {
+      scoped_feature_list.InitFromCommandLine(
+          /*enable_features=*/"",
+          /*disable_features=*/"PreventReentrantResponseBodyLoaderStateChange");
+    }
+
+    auto task_runner = base::MakeRefCounted<scheduler::FakeTaskRunner>();
+    auto* consumer = MakeGarbageCollected<ReplayingBytesConsumer>(task_runner);
+    const std::string first_chunk(kMax - 4, 'a');
+    const std::string straddling_chunk = "bcdefghij";
+    std::string expected = first_chunk + straddling_chunk;
+    int callback_count = 0;
+    bool verified_tail = false;
+    ResponseBodyLoader* body_loader = nullptr;
+    CallbackResponseBodyLoaderClient* client = nullptr;
+    client = MakeGarbageCollected<CallbackResponseBodyLoaderClient>(
+        base::BindLambdaForTesting([&](base::span<const char> data) {
+          ++callback_count;
+          if (callback_count == 3) {
+            EXPECT_EQ("fghij", std::string_view(data.data(), data.size()));
+            verified_tail = true;
+            return;
+          }
+          if (callback_count != 2) {
+            return;
+          }
+          EXPECT_EQ("bcde", std::string_view(data.data(), data.size()));
+          body_loader->Suspend(LoaderFreezeMode::kBufferIncoming);
+          for (int i = 0; i < 64; ++i) {
+            std::string chunk = "tail" + base::NumberToString(i) + "|";
+            expected += chunk;
+            consumer->Add(Command(Command::kData, chunk));
+          }
+          consumer->Add(Command(Command::kDone));
+          consumer->TriggerOnStateChange();
+          task_runner->RunUntilIdle();
+
+          EXPECT_EQ(!prevent_reentrant_state_change,
+                    consumer->IsCommandsEmpty());
+          EXPECT_EQ(0, client->FinishCount());
+          EXPECT_EQ("bcde", std::string_view(data.data(), data.size()));
+        }));
+    body_loader = MakeResponseBodyLoader(*consumer, *client, task_runner);
+
+    body_loader->Start();
+    body_loader->Suspend(LoaderFreezeMode::kBufferIncoming);
+    consumer->Add(Command(Command::kData, first_chunk));
+    consumer->Add(Command(Command::kWait));
+    consumer->Add(Command(Command::kData, straddling_chunk));
+    consumer->TriggerOnStateChange();
+    task_runner->RunUntilIdle();
+    ASSERT_TRUE(consumer->IsCommandsEmpty());
+
+    body_loader->Resume();
+    task_runner->RunUntilIdle();
+    body_loader->Resume();
+    task_runner->RunUntilIdle();
+
+    EXPECT_TRUE(verified_tail);
+    EXPECT_EQ(expected, client->GetReceivedData());
+    EXPECT_EQ(1, client->FinishCount());
+    EXPECT_EQ(0, client->FailCount());
+  }
+}
+
+TEST_P(ResponseBodyLoaderLoadingTasksUnfreezableTest,
+       AbortDuringBufferedDispatchKeepsSpanValidAndStopsDraining) {
+  if (!DeferWithBackForwardCacheEnabled()) {
+    return;
+  }
+  auto task_runner = base::MakeRefCounted<scheduler::FakeTaskRunner>();
+  auto* consumer = MakeGarbageCollected<ReplayingBytesConsumer>(task_runner);
+  bool aborted_in_callback = false;
+  ResponseBodyLoader* body_loader = nullptr;
+  auto* client = MakeGarbageCollected<CallbackResponseBodyLoaderClient>(
+      base::BindLambdaForTesting([&](base::span<const char> data) {
+        aborted_in_callback = true;
+        body_loader->Abort();
+        // Span must stay valid for the remainder of DidReceiveData().
+        EXPECT_EQ("first_chunk", std::string_view(data.data(), data.size()));
+      }));
+  body_loader = MakeResponseBodyLoader(*consumer, *client, task_runner);
+
+  body_loader->Start();
+  body_loader->Suspend(LoaderFreezeMode::kBufferIncoming);
+  consumer->Add(Command(Command::kData, "first_chunk"));
+  consumer->Add(Command(Command::kData, "second_chunk"));
+  consumer->Add(Command(Command::kDone));
+  consumer->TriggerOnStateChange();
+  task_runner->RunUntilIdle();
+  ASSERT_TRUE(consumer->IsCommandsEmpty());
+
+  body_loader->Resume();
+  task_runner->RunUntilIdle();
+
+  EXPECT_TRUE(aborted_in_callback);
+  EXPECT_TRUE(body_loader->IsAborted());
+  EXPECT_TRUE(consumer->IsCancelled());
+  EXPECT_EQ("first_chunk", client->GetReceivedData());
+  EXPECT_EQ(0, client->FinishCount());
+  EXPECT_EQ(0, client->FailCount());
 }
 
 }  // namespace

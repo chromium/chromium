@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/auto_reset.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/task/single_thread_task_runner.h"
@@ -488,8 +489,16 @@ class ResponseBodyLoader::Buffer final
 
   bool IsEmpty() const { return buffered_data_.empty(); }
 
+  void Clear() {
+    buffered_data_.clear();
+    offset_in_current_chunk_ = 0;
+  }
+
   // Add |buffer| to |buffered_data_|.
   void AddChunk(base::span<const char> buffer) {
+    if (buffer.empty()) {
+      return;
+    }
     TRACE_EVENT2("loading", "ResponseBodyLoader::Buffer::AddChunk",
                  "total_bytes_read", static_cast<int>(total_bytes_read_),
                  "added_bytes", static_cast<int>(buffer.size()));
@@ -501,9 +510,11 @@ class ResponseBodyLoader::Buffer final
   // Dispatches the frontmost chunk in |buffered_data_|. Returns the size of
   // the data that got dispatched.
   size_t DispatchChunk(size_t max_chunk_size) {
+    CHECK(!buffered_data_.empty());
+    CHECK_GT(max_chunk_size, 0u);
     // Detach or copy the bytes to dispatch before notifying the owner.
     const Vector<char>& front_chunk = buffered_data_.front();
-    DCHECK_LT(offset_in_current_chunk_, front_chunk.size());
+    CHECK_LT(offset_in_current_chunk_, front_chunk.size());
     const size_t remaining_size = front_chunk.size() - offset_in_current_chunk_;
     // Send as much of the chunk as possible without exceeding |max_chunk_size|.
     const size_t sent_size = std::min(remaining_size, max_chunk_size);
@@ -716,6 +727,10 @@ void ResponseBodyLoader::Abort() {
     return;
 
   aborted_ = true;
+
+  if (body_buffer_) {
+    body_buffer_->Clear();
+  }
 
   if (bytes_consumer_ && !in_two_phase_read_) {
     bytes_consumer_->Cancel();
