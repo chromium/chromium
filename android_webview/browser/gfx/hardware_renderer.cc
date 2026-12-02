@@ -82,24 +82,43 @@ class ScopedAcquireExternalContext {
                                gl::GLSurface* surface,
                                bool is_angle)
       : state_(state), surface_(surface), is_angle_(is_angle) {
+    // Avoid acquiring or making GL/ANGLE calls if the context was already
+    // marked lost (e.g., by an earlier failure or another WebView sharing
+    // `state_`).
+    if (state_->context_lost()) {
+      return;
+    }
+
     if (is_angle_) {
       // When using ANGLE, need to make sure ANGLE's internals are in sync
       // with the external context.
 
       // If the context has changed, make sure it gets current now.
       if (!state_->context()->IsCurrent(surface_)) {
-        state_->MakeCurrent(surface_);
+        if (!state_->MakeCurrent(surface_)) {
+          return;
+        }
+      } else if (state_->CheckResetStatus(/*needs_gl=*/false)) {
+        // Even if ANGLE considers `surface_` current, poll reset status so a
+        // driver reset or GL_OUT_OF_MEMORY since the last draw is detected
+        // before acquiring the external context.
+        return;
       }
 
       eglAcquireExternalContextANGLE(state_->display()->GetDisplay(),
                                      surface_->GetHandle());
+      acquired_ = true;
     } else {
       // When not using ANGLE, fake context and surface are used, so the
       // MakeCurrent calls are cheap.
-      state_->MakeCurrent(surface_);
+      acquired_ = state_->MakeCurrent(surface_);
     }
   }
   ~ScopedAcquireExternalContext() {
+    // Only release if context acquisition succeeded.
+    if (!acquired_) {
+      return;
+    }
     if (is_angle_) {
       eglReleaseExternalContextANGLE(state_->display()->GetDisplay());
     } else {
@@ -107,10 +126,15 @@ class ScopedAcquireExternalContext {
     }
   }
 
+  // Returns true if the context is healthy and acquired; callers must check
+  // this before dispatching GPU or Viz work.
+  bool acquired() const { return acquired_; }
+
  private:
   const raw_ptr<gpu::SharedContextState> state_;
   raw_ptr<gl::GLSurface> surface_;
   const bool is_angle_;
+  bool acquired_ = false;
 };
 
 void MoveCopyRequests(CopyOutputRequestQueue* from,
@@ -764,6 +788,15 @@ void HardwareRenderer::DrawAndSwap(
     scoped_acquire.emplace(
         output_surface_provider_.shared_context_state().get(),
         output_surface_provider_.gl_surface().get(), IsUsingANGLEOverGL());
+    if (!scoped_acquire->acquired()) {
+      // MakeCurrent()/CheckResetStatus() detecting context loss posts
+      // SkiaOutputSurfaceImpl::ContextLost() to Viz, which clears
+      // `gr_context_thread_safe_`. Handle context loss on RenderThread before
+      // dispatching DrawAndSwapOnViz behind it to avoid crashing Viz on a null
+      // GrContextThreadSafeProxy.
+      CrashOnContextLoss();
+      return;
+    }
   }
 
   viz::FrameTimingDetailsMap timing_details;
