@@ -78,16 +78,32 @@ std::unique_ptr<net::test_server::HttpResponse> HandleCoopGuestRequest(
   response->set_content(R"html(<!DOCTYPE html>
 <html>
 <head>
+  <script id="glic-api-script" async src="chrome__glic_api.js"></script>
   <link rel="modulepreload" href="./minimal_client.js">
   <link rel="modulepreload" href="../api_boot.js">
   <script>
+    const recordScreenHeight = () => {
+      if (typeof window.screenHeightAtBootstrap !== 'number') {
+        window.screenHeightAtBootstrap = window.screen.height;
+      }
+    };
     window.addEventListener('message', function onBootstrap(event) {
       if (event.origin === 'chrome://glic' &&
           event.data?.type === 'glic-bootstrap') {
         window.removeEventListener('message', onBootstrap);
-        window.screenHeightAtBootstrap = window.screen.height;
+        recordScreenHeight();
       }
     });
+    const apiScript = document.getElementById('glic-api-script');
+    if (window.internalAutoGlicBoot) {
+      recordScreenHeight();
+    } else if (apiScript) {
+      apiScript.addEventListener('load', () => {
+        if (window.internalAutoGlicBoot) {
+          recordScreenHeight();
+        }
+      }, {once: true});
+    }
   </script>
 </head>
 <body>

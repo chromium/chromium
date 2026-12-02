@@ -2087,6 +2087,7 @@ class GlicNoWebviewGuestInitialSizeBrowserTest
           response->set_content(R"html(<!DOCTYPE html>
 <html>
 <head>
+  <script id="glic-api-script" async src="chrome__glic_api.js"></script>
   <script>
     window.__glicViewportHistory = [];
     const recordViewport = (phase) => {
