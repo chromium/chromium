@@ -163,6 +163,7 @@ class GlicApiBundleResourceBrowserTest
             /*disabled_features=*/{features::kGeicApiBundleResource}) {}
 };
 
+#if !BUILDFLAG(IS_ANDROID)
 class GlicApiBundleWebviewUnchangedBrowserTest
     : public GlicApiBundleResourceBrowserTestBase {
  public:
@@ -171,6 +172,7 @@ class GlicApiBundleWebviewUnchangedBrowserTest
             /*enabled_features=*/{features::kGlicApiBundleResource},
             /*disabled_features=*/{features::kGlicNoWebview}) {}
 };
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 class GlicApiBundleV8CodeCacheBrowserTest
     : public GlicApiBundleResourceBrowserTestBase {
@@ -318,6 +320,7 @@ IN_PROC_BROWSER_TEST_F(GlicApiBundleResourceBrowserTest,
   EXPECT_EQ(bundle_server_hits(), 3);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(
     GlicApiBundleWebviewUnchangedBrowserTest,
     WebviewModeUsesBootstrapPostMessageWithoutInterceptingResource) {
@@ -335,6 +338,7 @@ IN_PROC_BROWSER_TEST_F(
       typeof window.internalAutoGlicBoot
     )js"));
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // TODO(crbug.com/589944155): flaky on Mac CI/CQ
 #if BUILDFLAG(IS_MAC)

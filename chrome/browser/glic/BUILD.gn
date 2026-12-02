@@ -908,10 +908,6 @@ source_set("impl") {
     }
   }
 
-  if (!enable_extensions_core) {
-    deps += [ "//components/guest_view/browser/slim_web_view" ]
-  }
-
   if (is_mac) {
     deps += [ "//ui/accelerated_widget_mac" ]
   }

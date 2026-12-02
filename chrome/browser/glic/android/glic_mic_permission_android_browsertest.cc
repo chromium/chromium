@@ -74,23 +74,12 @@ class FakeMicPermissionUi : public MicPermissionUi {
 
 // Exercises the microphone permission flow end to end, from getUserMedia() in
 // the Glic client through Chrome's dialog and the Android permission.
-// Parameterized on GlicNoWebview.
-class GlicMicPermissionAndroidBrowserTest
-    : public GlicApiBrowserTest,
-      public testing::WithParamInterface<bool> {
+class GlicMicPermissionAndroidBrowserTest : public GlicApiBrowserTest {
  public:
   GlicMicPermissionAndroidBrowserTest()
       : GlicApiBrowserTest(
             GlicTestJsPath("./glic_mic_permission_android_browsertest.js")) {
-    if (GetParam()) {
-      scoped_feature_list_.InitWithFeatures(
-          /*enabled_features=*/{features::kGlicNoWebview, features::kGlicVoice},
-          /*disabled_features=*/{});
-    } else {
-      scoped_feature_list_.InitWithFeatures(
-          /*enabled_features=*/{features::kGlicVoice},
-          /*disabled_features=*/{features::kGlicNoWebview});
-    }
+    scoped_feature_list_.InitAndEnableFeature(features::kGlicVoice);
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
@@ -122,7 +111,7 @@ class GlicMicPermissionAndroidBrowserTest
 };
 
 // Android permission granted: the mic works without any prompt.
-IN_PROC_BROWSER_TEST_P(GlicMicPermissionAndroidBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicMicPermissionAndroidBrowserTest,
                        testMicAllowedWithOsPermission) {
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
@@ -132,7 +121,7 @@ IN_PROC_BROWSER_TEST_P(GlicMicPermissionAndroidBrowserTest,
 }
 
 // Android permission missing: Chrome's dialog, then the Android prompt.
-IN_PROC_BROWSER_TEST_P(GlicMicPermissionAndroidBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicMicPermissionAndroidBrowserTest,
                        testMicAllowedAfterDialogAndOsPromptAccepted) {
   mic_permission_ui().set_has_os_permission(false);
   ASSERT_OK(OpenGlicForActiveTab());
@@ -144,7 +133,7 @@ IN_PROC_BROWSER_TEST_P(GlicMicPermissionAndroidBrowserTest,
 }
 
 // Declining Chrome's dialog fails the request without the Android prompt.
-IN_PROC_BROWSER_TEST_P(GlicMicPermissionAndroidBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicMicPermissionAndroidBrowserTest,
                        testMicDeniedAfterDialogDeclined) {
   mic_permission_ui().set_has_os_permission(false);
   mic_permission_ui().set_dialog_result(false);
@@ -156,7 +145,7 @@ IN_PROC_BROWSER_TEST_P(GlicMicPermissionAndroidBrowserTest,
 }
 
 // Denying the Android prompt fails the request and shows the snackbar.
-IN_PROC_BROWSER_TEST_P(GlicMicPermissionAndroidBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicMicPermissionAndroidBrowserTest,
                        testMicDeniedAfterOsPromptDenied) {
   mic_permission_ui().set_has_os_permission(false);
   mic_permission_ui().set_os_prompt_result(false);
@@ -170,7 +159,7 @@ IN_PROC_BROWSER_TEST_P(GlicMicPermissionAndroidBrowserTest,
 
 // Glic microphone setting off, Android permission granted: Chrome's dialog is
 // shown, the Android prompt is skipped, and the setting is turned on.
-IN_PROC_BROWSER_TEST_P(GlicMicPermissionAndroidBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicMicPermissionAndroidBrowserTest,
                        testMicAllowedAfterDialogWhenSettingDisabled) {
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicMicrophoneEnabled, false);
   ASSERT_OK(OpenGlicForActiveTab());
@@ -185,7 +174,7 @@ IN_PROC_BROWSER_TEST_P(GlicMicPermissionAndroidBrowserTest,
 
 // Glic microphone setting off: declining Chrome's dialog fails the request and
 // leaves the setting off.
-IN_PROC_BROWSER_TEST_P(GlicMicPermissionAndroidBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicMicPermissionAndroidBrowserTest,
                        testMicDeniedAfterDialogDeclinedWhenSettingDisabled) {
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicMicrophoneEnabled, false);
   mic_permission_ui().set_dialog_result(false);
@@ -197,13 +186,6 @@ IN_PROC_BROWSER_TEST_P(GlicMicPermissionAndroidBrowserTest,
   EXPECT_FALSE(
       GetProfile()->GetPrefs()->GetBoolean(prefs::kGlicMicrophoneEnabled));
 }
-
-INSTANTIATE_TEST_SUITE_P(,
-                         GlicMicPermissionAndroidBrowserTest,
-                         testing::Bool(),
-                         [](const testing::TestParamInfo<bool>& info) {
-                           return info.param ? "NoWebview" : "Webview";
-                         });
 
 }  // namespace
 

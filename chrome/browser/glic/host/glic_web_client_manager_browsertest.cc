@@ -651,7 +651,11 @@ IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest, TimeToSubmittable) {
 
 INSTANTIATE_TEST_SUITE_P(All,
                          GlicWebClientManagerBrowserTest,
+#if BUILDFLAG(IS_ANDROID)
+                         testing::Values(true),
+#else
                          testing::Bool(),
+#endif
                          [](const testing::TestParamInfo<bool>& info) {
                            return info.param ? "NoWebview" : "Webview";
                          });

@@ -15,6 +15,7 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/storage_partition_config.h"
+#include "extensions/buildflags/buildflags.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom-forward.h"
 #include "ui/base/device_form_factor.h"
@@ -151,9 +152,11 @@ bool IsProcessHostForGlic(content::RenderProcessHost* process_host);
 content::WebContents* GetGlicGuestWebContents(
     content::WebContents* web_contents);
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 // If `guest_contents` is the glic guest, do glic-specific setup and return
 // true, otherwise return false.
 bool OnGuestAdded(content::WebContents* guest_contents);
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 // Returns true if the media request ID belongs to any Glic instance.
 bool IsMediaRequestFromGlic(content::BrowserContext* browser_context,

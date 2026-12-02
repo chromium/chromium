@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <tuple>
-
 #include "base/android/android_info.h"
 #include "base/android/device_info.h"
 #include "base/files/file_path.h"
@@ -11,7 +9,6 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
 #include "base/strings/escape.h"
-#include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -460,13 +457,12 @@ IN_PROC_BROWSER_TEST_F(GlicAndroidMojoBrowserTest,
 
 class GlicAndroidReloadFocusBrowserTest
     : public GlicAndroidMojoBrowserTest,
-      public testing::WithParamInterface<std::tuple<bool, bool>> {
+      public testing::WithParamInterface<bool> {
  public:
   GlicAndroidReloadFocusBrowserTest() {
-    const auto [no_webview, native_placeholder] = GetParam();
+    const bool native_placeholder = GetParam();
     scoped_feature_list_.InitWithFeatureStates(
-        {{features::kGlicNoWebview, no_webview},
-         {features::kGlicNativeLoadingPlaceholder, native_placeholder}});
+        {{features::kGlicNativeLoadingPlaceholder, native_placeholder}});
   }
 
  private:
@@ -561,15 +557,13 @@ IN_PROC_BROWSER_TEST_P(GlicAndroidReloadFocusBrowserTest,
   EXPECT_FALSE(instance->HasFocus());
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    GlicAndroidReloadFocusBrowserTest,
-    testing::Combine(testing::Bool(), testing::Bool()),
-    [](const testing::TestParamInfo<std::tuple<bool, bool>>& info) {
-      return base::StrCat(
-          {std::get<0>(info.param) ? "NoWebview" : "Webview", "_",
-           std::get<1>(info.param) ? "NativePlaceholder" : "WebUiLoader"});
-    });
+INSTANTIATE_TEST_SUITE_P(All,
+                         GlicAndroidReloadFocusBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "NativePlaceholder"
+                                             : "WebUiLoader";
+                         });
 
 }  // namespace
 

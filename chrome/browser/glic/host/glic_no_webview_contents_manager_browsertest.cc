@@ -2286,6 +2286,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_OK(RunUntilNull([&]() { return manager->overlay_contents(); }));
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 class GlicLegacyWebviewNativeLoadingPlaceholderBrowserTest
     : public GlicBrowserTest {
  public:
@@ -2334,17 +2335,9 @@ class GlicLegacyWebviewNativeLoadingTimeoutBrowserTest
   base::test::ScopedFeatureList feature_list_;
 };
 
-// TODO(crbug.com/585125049): Flaky/failing on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_ClientLoadTimeoutTransitionsToErrorAndHidesNativePlaceholder \
-  DISABLED_ClientLoadTimeoutTransitionsToErrorAndHidesNativePlaceholder
-#else
-#define MAYBE_ClientLoadTimeoutTransitionsToErrorAndHidesNativePlaceholder \
-  ClientLoadTimeoutTransitionsToErrorAndHidesNativePlaceholder
-#endif
 IN_PROC_BROWSER_TEST_F(
     GlicLegacyWebviewNativeLoadingTimeoutBrowserTest,
-    MAYBE_ClientLoadTimeoutTransitionsToErrorAndHidesNativePlaceholder) {
+    ClientLoadTimeoutTransitionsToErrorAndHidesNativePlaceholder) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
 
   // Because /glic/test_data/page.html never initializes a Glic web client,
@@ -2500,6 +2493,7 @@ IN_PROC_BROWSER_TEST_F(GlicLegacyWebviewWarmedNativeLoadingBrowserTest,
   ASSERT_OK(WaitForGlicClient(instance));
   EXPECT_FALSE(instance->host().IsShowingNativeLoading());
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 class GlicNoWebviewNativeLoadingPlaceholderBrowserTest
     : public GlicNoWebviewContentsManagerBrowserTest {

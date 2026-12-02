@@ -213,8 +213,13 @@ GlicKeyedService::GlicKeyedService(
                     profile_,
                     actor_keyed_service)),
       is_no_webview_enabled_(
+#if BUILDFLAG(IS_ANDROID)
+          true
+#else
           base::FeatureList::IsEnabled(features::kGlicNoWebview) ||
-          provider_spec().RequiresNoWebview()),
+          provider_spec().RequiresNoWebview()
+#endif
+          ),
       auth_controller_(
           is_no_webview_enabled_
               ? nullptr
@@ -319,9 +324,13 @@ bool GlicKeyedService::IsNoWebviewEnabled(content::BrowserContext* context) {
   // GlicKeyedService; fall back to checking the feature flag for regular
   // profiles.
   Profile* profile = Profile::FromBrowserContext(context);
+#if BUILDFLAG(IS_ANDROID)
+  return profile && profile->IsRegularProfile();
+#else
   return profile && profile->IsRegularProfile() &&
          (base::FeatureList::IsEnabled(features::kGlicNoWebview) ||
           base::FeatureList::IsEnabled(features::kGlicCic));
+#endif
 }
 
 bool GlicKeyedService::IsNoWebviewEnabled() const {

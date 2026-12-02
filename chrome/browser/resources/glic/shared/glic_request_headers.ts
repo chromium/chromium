@@ -2,13 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// <if expr="not enable_extensions_core">
-import {OnBeforeSendHeadersParams} from '/shared/guest_view/request_throttlers.js';
-// </if>
 import type {ChromeEvent} from '/tools/typescript/definitions/chrome_event.js';
-
-import {isFullWebView} from '../shared/web_view_type.js';
-import type {WebViewType} from '../shared/web_view_type.js';
 
 // Attaches the X-Glic headers to all main-frame requests.
 // X-Glic: 1
@@ -19,33 +13,25 @@ import type {WebViewType} from '../shared/web_view_type.js';
 export class GlicRequestHeaderInjector {
   private onDestroy: () => void = () => {};
   constructor(
-      webview: WebViewType, private chromeVersion: string,
+      webview: chrome.webviewTag.WebView, private chromeVersion: string,
       private chromeChannel: string, private glicSsr: boolean,
       private onboardingCompleted: boolean, private onboardingArm: string,
       requestTypes: string) {
     if (requestTypes === '') {
       return;
     }
-    if (isFullWebView(webview)) {
-      const onBeforeSendHeaders = this.onBeforeSendHeaders.bind(this);
-      webview.request.onBeforeSendHeaders.addListener(
-          onBeforeSendHeaders, {
-            // These should be valid values from web_request.d.ts.
-            types: requestTypes.split(',') as chrome.webRequest.ResourceType[],
-            urls: ['<all_urls>'],
-          },
-          ['blocking', 'requestHeaders', 'extraHeaders']);
+    const onBeforeSendHeaders = this.onBeforeSendHeaders.bind(this);
+    webview.request.onBeforeSendHeaders.addListener(
+        onBeforeSendHeaders, {
+          // These should be valid values from web_request.d.ts.
+          types: requestTypes.split(',') as chrome.webRequest.ResourceType[],
+          urls: ['<all_urls>'],
+        },
+        ['blocking', 'requestHeaders', 'extraHeaders']);
 
-      this.onDestroy = () => {
-        webview.request.onBeforeSendHeaders.removeListener(onBeforeSendHeaders);
-      };
-    } else {
-      // <if expr="not enable_extensions_core">
-      webview.onBeforeSendHeadersParams = new OnBeforeSendHeadersParams(
-          requestTypes.split(','),
-          /* includeSubFrameRequests= */ false, this.headers());
-      // </if>
-    }
+    this.onDestroy = () => {
+      webview.request.onBeforeSendHeaders.removeListener(onBeforeSendHeaders);
+    };
   }
 
   destroy() {

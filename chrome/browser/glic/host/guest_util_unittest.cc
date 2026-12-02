@@ -233,6 +233,7 @@ TEST_F(GuestUtilMultiInstanceTest, GetGlicGuestURLs) {
             GetGuestURL(CreateTestingProfile()));
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 TEST_F(GuestUtilMultiInstanceTest,
        GetGlicGuestURLWithSignedInAccount_NoWebviewDisabled) {
   ScopedBrowserLocale scoped_locale("en");
@@ -243,6 +244,7 @@ TEST_F(GuestUtilMultiInstanceTest,
       CreateTestingProfileWithPrimaryAccount("user@gmail.com");
   EXPECT_EQ(GURL("https://www.example.com/glic?hl=en"), GetGuestURL(profile));
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(GuestUtilMultiInstanceTest,
        GetGlicGuestURLWithSignedInAccount_SessionIndex0_NoWebviewEnabled) {
@@ -712,6 +714,7 @@ TEST_F(GuestUtilMultiInstanceTest,
 #endif
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 TEST_F(GuestUtilMultiInstanceTest,
        PopulateGlobalClientInitialState_NoWebviewDisabled) {
   base::test::ScopedFeatureList feature_list;
@@ -724,6 +727,7 @@ TEST_F(GuestUtilMultiInstanceTest,
   EXPECT_THAT(state->host_capabilities,
               Not(Contains(mojom::HostCapability::kNoWebview)));
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(GuestUtilMultiInstanceTest,
        PopulateGlobalClientInitialState_NoWebviewEnabled) {

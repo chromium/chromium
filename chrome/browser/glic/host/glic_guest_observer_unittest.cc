@@ -13,6 +13,7 @@
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/glic/host/glic_pwc_policy_delegate.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/features.h"
@@ -187,6 +188,7 @@ TEST_F(GlicGuestObserverTest, RecordsMetricsWhenNoWebviewEnabled) {
   histogram_tester.ExpectTotalCount("Glic.Contents.LoadCompleteTime", 1);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 TEST_F(GlicGuestObserverTest, DoesNotRecordMetricsWhenNoWebviewDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(features::kGlicNoWebview);
@@ -200,6 +202,7 @@ TEST_F(GlicGuestObserverTest, DoesNotRecordMetricsWhenNoWebviewDisabled) {
   histogram_tester.ExpectTotalCount("Glic.Contents.NavigationCommitTime", 0);
   histogram_tester.ExpectTotalCount("Glic.Contents.LoadCompleteTime", 0);
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(GlicGuestObserverTest, DoesNotRecordMetricsForSubframeNavigation) {
   base::test::ScopedFeatureList feature_list(features::kGlicNoWebview);
@@ -386,6 +389,7 @@ TEST_F(GlicGuestObserverTest,
         pwc->web_contents()->GetPrimaryMainFrame()->GetProcess()));
   }
 
+#if !BUILDFLAG(IS_ANDROID)
   // In <webview> mode, only IsForGuestsOnly() processes are tagged by
   // PrepareGlicGuestWebContents().
   {
@@ -406,6 +410,7 @@ TEST_F(GlicGuestObserverTest,
     EXPECT_TRUE(
         IsProcessHostForGlic(guest_wc->GetPrimaryMainFrame()->GetProcess()));
   }
+#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 }  // namespace

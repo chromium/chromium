@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "base/test/test_future.h"
+#include "build/build_config.h"
 #include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/tools/one_time_token/attempt_otp_filling_tool_request.h"
@@ -1305,6 +1306,7 @@ IN_PROC_BROWSER_TEST_P(GlicActorTaskLifecyclePriorityBrowserTest,
       GlicSidePanelCoordinator::GetForTab(active_tab());
   bool supports_peek = coordinator && coordinator->SupportsPeek();
 
+#if !BUILDFLAG(IS_ANDROID)
   const bool is_no_webview = IsNoWebviewEnabled();
   content::WebContents* webui_contents = nullptr;
   content::RenderProcessHost* webui_rph = nullptr;
@@ -1313,6 +1315,7 @@ IN_PROC_BROWSER_TEST_P(GlicActorTaskLifecyclePriorityBrowserTest,
     ASSERT_TRUE(webui_contents);
     webui_rph = webui_contents->GetPrimaryMainFrame()->GetProcess();
   }
+#endif
   content::WebContents* guest_contents = instance->host().web_client_contents();
   ASSERT_TRUE(guest_contents);
   content::RenderProcessHost* guest_rph =
@@ -1340,15 +1343,7 @@ IN_PROC_BROWSER_TEST_P(GlicActorTaskLifecyclePriorityBrowserTest,
       IsProtectRecentlyVisibleTabEnabled()
           ? content::ChildProcessImportance::NOT_PERCEPTIBLE
           : content::ChildProcessImportance::NORMAL;
-
-  if (!is_no_webview) {
-    EXPECT_OK(RunUntilImportanceIs(webui_rph, expected_importance_when_hidden));
-    // TODO(crbug.com/525435394): Ensure the guest process is not protected.
-    EXPECT_OK(RunUntilImportanceIs(
-        guest_rph, content::ChildProcessImportance::NOT_PERCEPTIBLE));
-  } else {
-    EXPECT_OK(RunUntilImportanceIs(guest_rph, expected_importance_when_hidden));
-  }
+  EXPECT_OK(RunUntilImportanceIs(guest_rph, expected_importance_when_hidden));
 #endif
   ExecuteJsTest();
 
@@ -1365,9 +1360,11 @@ IN_PROC_BROWSER_TEST_P(GlicActorTaskLifecyclePriorityBrowserTest,
         WaitForWebUiContentsVisibility(instance, content::Visibility::HIDDEN));
     EXPECT_EQ(guest_contents->GetVisibility(), content::Visibility::HIDDEN);
   } else {
+#if !BUILDFLAG(IS_ANDROID)
     if (!is_no_webview) {
       EXPECT_EQ(webui_contents->GetVisibility(), content::Visibility::HIDDEN);
     }
+#endif
     EXPECT_EQ(guest_contents->GetVisibility(), content::Visibility::HIDDEN);
   }
 
@@ -1379,10 +1376,6 @@ IN_PROC_BROWSER_TEST_P(GlicActorTaskLifecyclePriorityBrowserTest,
   EXPECT_OK(
       RunUntilPriorityIs(guest_rph, base::Process::Priority::kUserBlocking));
 #else
-  if (!is_no_webview) {
-    EXPECT_OK(RunUntilImportanceIs(webui_rph,
-                                   content::ChildProcessImportance::IMPORTANT));
-  }
   EXPECT_OK(RunUntilImportanceIs(guest_rph,
                                  content::ChildProcessImportance::IMPORTANT));
 #endif
@@ -1403,10 +1396,6 @@ IN_PROC_BROWSER_TEST_P(GlicActorTaskLifecyclePriorityBrowserTest,
   EXPECT_OK(
       RunUntilPriorityIs(guest_rph, base::Process::Priority::kUserVisible));
 #else
-  if (!is_no_webview) {
-    EXPECT_OK(RunUntilImportanceIs(webui_rph,
-                                   content::ChildProcessImportance::MODERATE));
-  }
   EXPECT_OK(RunUntilImportanceIs(guest_rph,
                                  content::ChildProcessImportance::MODERATE));
 #endif
@@ -1424,21 +1413,18 @@ IN_PROC_BROWSER_TEST_P(GlicActorTaskLifecyclePriorityBrowserTest,
   EXPECT_OK(
       RunUntilPriorityIs(guest_rph, base::Process::Priority::kBestEffort));
 #else
-  if (!is_no_webview) {
-    EXPECT_OK(RunUntilImportanceIs(webui_rph, expected_importance_when_hidden));
-    // TODO(crbug.com/525435394): Ensure the guest process is not protected.
-    EXPECT_OK(RunUntilImportanceIs(
-        guest_rph, content::ChildProcessImportance::NOT_PERCEPTIBLE));
-  } else {
-    EXPECT_OK(RunUntilImportanceIs(guest_rph, expected_importance_when_hidden));
-  }
+  EXPECT_OK(RunUntilImportanceIs(guest_rph, expected_importance_when_hidden));
 #endif
 }
 
 INSTANTIATE_TEST_SUITE_P(
     /* no prefix */,
     GlicActorTaskLifecyclePriorityBrowserTest,
+#if BUILDFLAG(IS_ANDROID)
+    ::testing::Values(true),
+#else
     ::testing::Bool(),
+#endif
     [](const testing::TestParamInfo<bool>& info) {
       return info.param ? "NoWebview" : "Webview";
     });

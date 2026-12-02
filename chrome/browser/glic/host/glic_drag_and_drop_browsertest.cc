@@ -5,6 +5,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/test/run_until.h"
 #include "base/threading/thread_restrictions.h"
+#include "build/build_config.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
@@ -128,7 +129,11 @@ IN_PROC_BROWSER_TEST_P(GlicDragAndDropBrowserTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          GlicDragAndDropBrowserTest,
+#if BUILDFLAG(IS_ANDROID)
+                         testing::Values(true),
+#else
                          testing::Bool(),
+#endif
                          [](const testing::TestParamInfo<bool>& info) {
                            return info.param ? "NoWebview" : "Webview";
                          });

@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <string>
 
-#include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
@@ -13,7 +12,6 @@
 #include "chrome/browser/glic/experimental_triggering/glic_experimental_triggering_coordinator.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
-#include "chrome/browser/glic/host/glic_ui.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_instance.h"
@@ -33,6 +31,8 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/functional/callback_helpers.h"
+#include "base/strings/string_number_conversions.h"
+#include "chrome/browser/glic/host/glic_ui.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
@@ -130,6 +130,7 @@ CreateTriggerActuationProto(const std::string& context_id) {
 
 }  // namespace
 
+#if !BUILDFLAG(IS_ANDROID)
 // End-to-end integration test driving `GlicExperimentalTriggeringCoordinator`
 // through the real `GlicKeyedService`, `GlicInvokeHandler`, `Host`, and
 // `chrome://glic` WebUI (`glic_app_controller.ts`) when offline.
@@ -203,13 +204,13 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_GE(panel_open_ms, 0);
   EXPECT_GE(terminal_ms, panel_open_ms);
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // End-to-end integration test driving `GlicExperimentalTriggeringCoordinator`
-// through the real `GlicInvokeHandler` and `chrome://glic` WebUI on a
-// background tab whose panel is hidden (`!instance->IsShowing()`), verifying
-// that a hidden sign-in load failure fails immediately with
-// `GLIC_CLIENT_LOAD_ERROR` and `panel_opened = "0"` rather than stalling on
-// the 5-minute invocation timeout.
+// through the real `GlicInvokeHandler` on a background tab whose panel is
+// hidden (`!instance->IsShowing()`), verifying that a hidden sign-in load
+// failure fails immediately with `GLIC_CLIENT_LOAD_ERROR` and
+// `panel_opened = "0"` rather than stalling on the 5-minute invocation timeout.
 class GlicExperimentalTriggeringSignInWebUiBrowserTest
     : public GlicBrowserTest {
  public:
@@ -218,8 +219,11 @@ class GlicExperimentalTriggeringSignInWebUiBrowserTest
         /*enabled_features=*/{features::kGlicActor,
                               features::kGlicExperimentalTriggering,
                               features::kGlicActorPolicyControlExemption},
-        /*disabled_features=*/{features::kGlicNoWebview,
-                               ::features::kGlicBackgroundTriggering});
+        /*disabled_features=*/{
+#if !BUILDFLAG(IS_ANDROID)
+            features::kGlicNoWebview,
+#endif
+            ::features::kGlicBackgroundTriggering});
   }
 
  private:

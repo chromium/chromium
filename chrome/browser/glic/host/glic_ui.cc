@@ -60,10 +60,6 @@
 #include "ui/webui/webui_allowlist.h"
 #include "ui/webui/webui_util.h"
 
-#if !BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-#include "chrome/grit/guest_view_shared_resources_map.h"  // nogncheck
-#endif  // !BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-
 #if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/ui/webui/theme_source.h"  // nogncheck
 #endif
@@ -285,13 +281,6 @@ GlicUI::GlicUI(content::WebUI* web_ui)
                     base::FeatureList::IsEnabled(features::kGlicHeader)
                         ? features::kGlicHeaderRequestTypes.Get()
                         : "");
-
-#if !BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-  auto bindings = web_ui->GetBindings();
-  bindings.Put(content::BindingsPolicyValue::kSlimWebView);
-  web_ui->SetBindings(bindings);
-  source->AddResourcePaths(kGuestViewSharedResources);
-#endif  // !BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
   // Setup chrome://glic/internals debug UI.
   source->AddResourcePath("internals/", IDR_GLIC_INTERNALS_GLIC_INTERNALS_HTML);

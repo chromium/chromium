@@ -154,7 +154,11 @@ IN_PROC_BROWSER_TEST_P(GlicPermissionEnforcementBrowserTest,
 INSTANTIATE_TEST_SUITE_P(
     /* no prefix */,
     GlicPermissionEnforcementBrowserTest,
+#if BUILDFLAG(IS_ANDROID)
+    ::testing::Values(true),
+#else
     ::testing::Bool(),
+#endif
     [](const testing::TestParamInfo<bool>& info) {
       return info.param ? "NoWebview" : "Webview";
     });

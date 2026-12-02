@@ -87,7 +87,6 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/clipboard_types.h"
-#include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/media_session.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
@@ -105,7 +104,6 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/common/features.h"
-#include "third_party/blink/public/common/page/page_zoom.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/blink/public/mojom/autoplay/autoplay.mojom.h"
 #include "third_party/blink/public/mojom/page/draggable_region.mojom.h"
@@ -135,8 +133,6 @@
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
-#else
-#include "components/guest_view/browser/slim_web_view/slim_web_view_guest.h"  // nogncheck
 #endif
 
 #if BUILDFLAG(ENABLE_PDF)
@@ -289,33 +285,6 @@ class CachedOriginMatcher {
   origin_matcher::OriginMatcher matcher_;
 };
 
-void ConfigureGuestZoom(content::WebContents& guest_contents) {
-#if BUILDFLAG(IS_ANDROID)
-  // Apply the persisted zoom level to the guest WebContents.
-  if (Profile* profile =
-          Profile::FromBrowserContext(guest_contents.GetBrowserContext())) {
-    double zoom_factor = GetZoomFactor(profile->GetPrefs());
-    double zoom_level = blink::ZoomFactorToZoomLevel(zoom_factor);
-    content::HostZoomMap::SetZoomLevel(&guest_contents, zoom_level);
-    // Glic's zoom is its own (see prefs::kGlicZoomLevel), not the embedder's.
-    // Setting it on the <webview> guest marks it as explicit, so the guest
-    // doesn't take the embedder's zoom instead (e.g. after it navigates; see
-    // guest_view::kGuestViewMatchEmbedderZoomAfterNavigation).
-#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-    if (auto* guest =
-            extensions::WebViewGuest::FromWebContents(&guest_contents)) {
-      guest->SetZoom(zoom_factor);
-    }
-#else
-    if (auto* guest =
-            guest_view::SlimWebViewGuest::FromWebContents(&guest_contents)) {
-      guest->SetZoom(zoom_factor);
-    }
-#endif
-  }
-#endif
-}
-
 }  // namespace
 
 void PrepareGlicGuestWebContents(content::WebContents& guest_contents,
@@ -335,7 +304,6 @@ void PrepareGlicGuestWebContents(content::WebContents& guest_contents,
   }
 
   PrefsTabHelper::CreateForWebContents(&guest_contents);
-  ConfigureGuestZoom(guest_contents);
 #if BUILDFLAG(IS_ANDROID)
   ConfigureGlicDragAndDropForWebContents(&guest_contents);
 #endif
@@ -970,18 +938,13 @@ Host* GetGlicHostForGuest(content::WebContents* guest_contents) {
   return glic_ui ? glic_ui->host() : nullptr;
 }
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 // Called by Chrome's GuestView subsystem when a `<webview>` guest is created.
 // Not used in NoWebview mode, where PrivilegedWebContents is used instead.
 bool OnGuestAdded(content::WebContents* guest_contents) {
-#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   if (!extensions::WebViewGuest::FromWebContents(guest_contents)) {
     return false;
   }
-#else
-  if (!guest_view::SlimWebViewGuest::FromWebContents(guest_contents)) {
-    return false;
-  }
-#endif
   if (guest_contents->HasLiveOriginalOpenerChain()) {
     return false;
   }
@@ -1013,6 +976,7 @@ bool OnGuestAdded(content::WebContents* guest_contents) {
   }
   return true;
 }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(IS_ANDROID)
 void ConfigureGlicDragAndDropForWebContents(

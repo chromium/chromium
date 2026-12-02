@@ -712,15 +712,6 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest, InvokeWithAutoSubmitHidden) {
 #if BUILDFLAG(IS_ANDROID)
 namespace {
 
-// Returns the WebContents that offscreen rendering targets: the guest contents
-// in NoWebview mode, or the WebUI contents otherwise.
-content::WebContents* GetOffscreenRenderingContents(
-    GlicKeyedService& service,
-    GlicInstanceImpl& instance) {
-  return service.IsNoWebviewEnabled() ? instance.host().web_client_contents()
-                                      : instance.host().webui_contents();
-}
-
 // Invokes Glic with auto-submit on `tab` without showing the panel, and returns
 // the instance. The client stays in hidden initialization, so offscreen
 // rendering is active.
@@ -741,12 +732,10 @@ GlicInstanceImpl* InvokeHidden(GlicInstanceCoordinatorImpl& coordinator,
 // stops hidden initialization and checks that the new contents are detached
 // from the offscreen window before showing the panel.
 void ExpectReloadMovesOffscreenRenderingToNewContents(
-    GlicKeyedService& service,
     GlicInstanceImpl& instance,
     tabs::TabInterface& tab) {
   ASSERT_TRUE(instance.is_offscreen_rendering_active_for_testing());
-  content::WebContents* old_contents =
-      GetOffscreenRenderingContents(service, instance);
+  content::WebContents* old_contents = instance.host().web_client_contents();
   ASSERT_TRUE(old_contents);
   content::WebContentsDestroyedWatcher old_contents_watcher(old_contents);
 
@@ -754,8 +743,7 @@ void ExpectReloadMovesOffscreenRenderingToNewContents(
   EXPECT_TRUE(old_contents_watcher.IsDestroyed());
 
   EXPECT_TRUE(instance.is_offscreen_rendering_active_for_testing());
-  content::WebContents* new_contents =
-      GetOffscreenRenderingContents(service, instance);
+  content::WebContents* new_contents = instance.host().web_client_contents();
   ASSERT_TRUE(new_contents);
   gfx::NativeWindow offscreen_window = new_contents->GetTopLevelNativeWindow();
   ASSERT_TRUE(offscreen_window);
@@ -772,12 +760,10 @@ void ExpectReloadMovesOffscreenRenderingToNewContents(
 // Destroys the host contents while offscreen rendering is active, then shows
 // the panel. Offscreen rendering must stop with the destroyed contents and
 // must not stay attached to the contents created for the panel.
-void ExpectHibernateThenShowStopsOffscreenRendering(GlicKeyedService& service,
-                                                    GlicInstanceImpl& instance,
+void ExpectHibernateThenShowStopsOffscreenRendering(GlicInstanceImpl& instance,
                                                     tabs::TabInterface& tab) {
   ASSERT_TRUE(instance.is_offscreen_rendering_active_for_testing());
-  content::WebContents* old_contents =
-      GetOffscreenRenderingContents(service, instance);
+  content::WebContents* old_contents = instance.host().web_client_contents();
   ASSERT_TRUE(old_contents);
   content::WebContentsDestroyedWatcher old_contents_watcher(old_contents);
 
@@ -788,73 +774,10 @@ void ExpectHibernateThenShowStopsOffscreenRendering(GlicKeyedService& service,
   instance.Show(ShowOptions::ForSidePanel(tab));
   EXPECT_FALSE(instance.is_offscreen_rendering_active_for_testing());
   EXPECT_TRUE(instance.IsShowing());
-  ASSERT_TRUE(GetOffscreenRenderingContents(service, instance));
+  ASSERT_TRUE(instance.host().web_client_contents());
 }
 
 }  // namespace
-
-class GlicInvokeOffscreenRenderingBrowserTest : public GlicInvokeBrowserTest {
- public:
-  GlicInvokeOffscreenRenderingBrowserTest() {
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{features::kGlicAndroidOffscreenRendering},
-        /*disabled_features=*/{features::kGlicNoWebview});
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingBrowserTest,
-                       InvokeWithAutoSubmitHiddenAttachesOffscreenRendering) {
-  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
-  base::test::TestFuture<void> success_future;
-  base::test::TestFuture<std::string> conversation_id_future;
-
-  GlicInvokeOptions options(glic::Target(*tab),
-                            mojom::InvocationSource::kOsButton);
-  options.on_success = success_future.GetCallback();
-
-  GlicInvokeWithAutoSubmitOptions auto_submit_options;
-  auto_submit_options.on_conversation_id_ready =
-      conversation_id_future.GetCallback();
-  auto_submit_options.show_panel = false;
-
-  coordinator().InvokeWithAutoSubmit(GetPassKey(), std::move(options),
-                                     std::move(auto_submit_options));
-
-  GlicInstanceImpl* instance = coordinator().GetInstanceImplForTab(tab);
-  ASSERT_TRUE(instance);
-
-  // While hidden invocation is warming up, offscreen rendering should be
-  // active, with its target WebContents attached to the offscreen window.
-  EXPECT_TRUE(instance->is_offscreen_rendering_active_for_testing());
-  content::WebContents* contents =
-      GetOffscreenRenderingContents(*service(), *instance);
-  ASSERT_TRUE(contents);
-  EXPECT_TRUE(contents->GetTopLevelNativeWindow());
-
-  // Showing the instance onscreen must immediately stop offscreen rendering.
-  instance->Show(ShowOptions::ForSidePanel(*tab));
-  EXPECT_FALSE(instance->is_offscreen_rendering_active_for_testing());
-  EXPECT_TRUE(instance->IsShowing());
-}
-
-IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingBrowserTest,
-                       ReloadMovesOffscreenRenderingToNewContents) {
-  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
-  GlicInstanceImpl* instance = InvokeHidden(coordinator(), *tab, GetPassKey());
-  ASSERT_TRUE(instance);
-  ExpectReloadMovesOffscreenRenderingToNewContents(*service(), *instance, *tab);
-}
-
-IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingBrowserTest,
-                       HibernateThenShowStopsOffscreenRendering) {
-  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
-  GlicInstanceImpl* instance = InvokeHidden(coordinator(), *tab, GetPassKey());
-  ASSERT_TRUE(instance);
-  ExpectHibernateThenShowStopsOffscreenRendering(*service(), *instance, *tab);
-}
 
 class GlicInvokeOffscreenRenderingDisabledBrowserTest
     : public GlicInvokeBrowserTest {
@@ -889,31 +812,26 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingDisabledBrowserTest,
   GlicInstanceImpl* instance = coordinator().GetInstanceImplForTab(tab);
   ASSERT_TRUE(instance);
   EXPECT_FALSE(instance->is_offscreen_rendering_active_for_testing());
-  content::WebContents* contents =
-      GetOffscreenRenderingContents(*service(), *instance);
+  content::WebContents* contents = instance->host().web_client_contents();
   ASSERT_TRUE(contents);
   EXPECT_FALSE(contents->GetTopLevelNativeWindow());
 }
 
-class GlicInvokeNoWebviewOffscreenRenderingBrowserTest
-    : public GlicInvokeBrowserTest {
+class GlicInvokeOffscreenRenderingBrowserTest : public GlicInvokeBrowserTest {
  public:
-  GlicInvokeNoWebviewOffscreenRenderingBrowserTest() {
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{features::kGlicAndroidOffscreenRendering,
-                              features::kGlicNoWebview},
-        /*disabled_features=*/{});
+  GlicInvokeOffscreenRenderingBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kGlicAndroidOffscreenRendering);
   }
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-// In NoWebview mode, the hidden invoke forces the contents visible while the
-// client initializes, so the displayed contents may be the loading overlay.
-// Offscreen rendering must target the guest WebContents that hosts the web
-// client instead.
-IN_PROC_BROWSER_TEST_F(GlicInvokeNoWebviewOffscreenRenderingBrowserTest,
+// The hidden invoke forces the contents visible while the client initializes,
+// so the displayed contents may be the loading overlay. Offscreen rendering
+// must target the guest WebContents that hosts the web client instead.
+IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingBrowserTest,
                        InvokeWithAutoSubmitHiddenAttachesToGuestContents) {
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
   base::test::TestFuture<void> success_future;
@@ -946,20 +864,20 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNoWebviewOffscreenRenderingBrowserTest,
   EXPECT_TRUE(instance->IsShowing());
 }
 
-IN_PROC_BROWSER_TEST_F(GlicInvokeNoWebviewOffscreenRenderingBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingBrowserTest,
                        ReloadMovesOffscreenRenderingToNewGuestContents) {
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
   GlicInstanceImpl* instance = InvokeHidden(coordinator(), *tab, GetPassKey());
   ASSERT_TRUE(instance);
-  ExpectReloadMovesOffscreenRenderingToNewContents(*service(), *instance, *tab);
+  ExpectReloadMovesOffscreenRenderingToNewContents(*instance, *tab);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicInvokeNoWebviewOffscreenRenderingBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInvokeOffscreenRenderingBrowserTest,
                        HibernateThenShowStopsOffscreenRendering) {
   tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
   GlicInstanceImpl* instance = InvokeHidden(coordinator(), *tab, GetPassKey());
   ASSERT_TRUE(instance);
-  ExpectHibernateThenShowStopsOffscreenRendering(*service(), *instance, *tab);
+  ExpectHibernateThenShowStopsOffscreenRendering(*instance, *tab);
 }
 #endif
 
@@ -3888,6 +3806,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
                                       GlicInvokeResult::kSuccess, 1);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 class GlicInvokeWebUiBrowserTest : public GlicInvokeBrowserTest {
  public:
   GlicInvokeWebUiBrowserTest() {
@@ -4046,6 +3965,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeWebUiBrowserTest,
 
   EXPECT_EQ(error_future.Get(), GlicInvokeError::kInstanceDestroyedShutdown);
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
                        ShutdownWhileWaitingForLoadCancelsCleanly) {
@@ -4474,6 +4394,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeSlowClientBrowserTest,
 // The offline simulation is implemented by the chrome://glic page, which does
 // not exist in NoWebview mode, so that mode is turned off explicitly; the field
 // trial testing config turns it on otherwise.
+#if !BUILDFLAG(IS_ANDROID)
 class GlicInvokeOfflineBrowserTest : public GlicInvokeBrowserTest {
  public:
   GlicInvokeOfflineBrowserTest() {
@@ -4748,6 +4669,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(host.client_load_state(), ClientLoadState::kLoading);
   EXPECT_EQ(host.client_load_error_reason(), std::nullopt);
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
 IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,

@@ -365,7 +365,11 @@ class WithTestParams : public testing::WithParamInterface<TestParams> {
   // either because `features::kGlicNoWebview` is enabled or because the
   // provider requires it (GEiC).
   bool ExpectsNoWebview() const {
+#if BUILDFLAG(IS_ANDROID)
+    return true;
+#else
     return GetParam().no_webview || GetParam().geic;
+#endif
   }
 
   // Checks that `service`'s profile is latched to the provider selected by the
@@ -880,6 +884,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithSendTabToSelf,
   ExecuteJsTest();
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 class GlicApiTestForNoWebUiLoader : public GlicApiTest {
  public:
   GlicApiTestForNoWebUiLoader() {
@@ -916,7 +921,6 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestForNoWebUiLoader, testNoWebUiLoader) {
   ExecuteJsTest();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 class GlicApiTestForShowLoaderUntilMainPageOnload : public GlicApiTest {
  public:
   GlicApiTestForShowLoaderUntilMainPageOnload() {
@@ -1160,11 +1164,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetPinCandidatesSingleTab) {
 }
 
 // Flaky on MSan.
-// TODO(crbug.com/554636751): On Android, SlimWebView's non-associated
-// PageHandler::CreateGuest pipe can race ahead of the channel-associated
-// GuestViewHost::ViewCreated pipe, failing with "View was not registered".
-// Re-enable on Android once kGlicNoWebview (b/534807813) launches.
-#if BUILDFLAG(IS_ANDROID) || defined(MEMORY_SANITIZER)
+#if defined(MEMORY_SANITIZER)
 #define MAYBE_testGetPinCandidatesWithPanelClosed \
   DISABLED_testGetPinCandidatesWithPanelClosed
 #else
@@ -1340,16 +1340,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest,
       {second_tab->GetHandle()});
   ContinueJsTest();
 }
-// TODO(crbug.com/554315364): On Android, SlimWebView's non-associated
-// PageHandler::CreateGuest pipe can race ahead of the channel-associated
-// GuestViewHost::ViewCreated pipe, failing with "View was not registered".
-// Re-enable on Android once kGlicNoWebview (b/534807813) launches.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_testGetZoomLevel DISABLED_testGetZoomLevel
-#else
-#define MAYBE_testGetZoomLevel testGetZoomLevel
-#endif
-IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testGetZoomLevel) {
+IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetZoomLevel) {
   // Confirm that the observer is notified through getZoomLevel of the initial
   // state, i.e. zoom level of 1.0.
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
@@ -6296,17 +6287,26 @@ IN_PROC_BROWSER_TEST_P(GlicApiActorTest, testGetActuationLocalityState) {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 // Runs each test against consumer Gemini, with and without NoWebview, and
-// against Gemini Enterprise in Chrome (GEiC).
+// against Gemini Enterprise in Chrome (GEiC). Android always uses NoWebview.
 auto DefaultTestParamSet() {
+#if BUILDFLAG(IS_ANDROID)
+  return testing::Values(TestParams{.no_webview = true},
+                         TestParams{.geic = true});
+#else
   return testing::Values(TestParams{}, TestParams{.no_webview = true},
                          TestParams{.geic = true});
+#endif
 }
 
 // For suites that test consumer-only behavior, which GEiC doesn't support or
 // covers elsewhere: the Gemini account user status check, actuation, and the
 // consumer FRE.
 auto ConsumerOnlyTestParamSet() {
+#if BUILDFLAG(IS_ANDROID)
+  return testing::Values(TestParams{.no_webview = true});
+#else
   return testing::Values(TestParams{}, TestParams{.no_webview = true});
+#endif
 }
 
 INSTANTIATE_TEST_SUITE_P(,
@@ -6323,30 +6323,34 @@ INSTANTIATE_TEST_SUITE_P(,
 
 INSTANTIATE_TEST_SUITE_P(,
                          GlicApiTestWithRequestMonitor,
-                         testing::Values(TestParams{},
-                                         TestParams{.enable_ssr = true},
-                                         TestParams{.no_webview = true},
-                                         TestParams{.no_webview = true,
-                                                    .enable_ssr = true},
-                                         TestParams{.geic = true}),
+                         testing::Values(
+#if !BUILDFLAG(IS_ANDROID)
+                             TestParams{},
+                             TestParams{.enable_ssr = true},
+#endif
+                             TestParams{.no_webview = true},
+                             TestParams{.no_webview = true, .enable_ssr = true},
+                             TestParams{.geic = true}),
                          &WithTestParams::PrintTestVariant);
 
 INSTANTIATE_TEST_SUITE_P(
     ,
     GlicGetHostCapabilityApiTest,
-    testing::Values(TestParams{},
-                    TestParams{.enable_scroll_to_pdf = true},
-                    TestParams{.trust_first_onboarding_arm2 = true},
-                    TestParams{.trust_first_onboarding_arm2 = true,
-                               .auto_open_pdf = true},
-                    TestParams{.skills_v2 = true},
-                    TestParams{.enable_embedded_pdf_bytes_extraction = true},
-                    TestParams{.enable_execute_js = true},
-                    TestParams{.enable_execute_js = true, .geic = true},
-                    TestParams{.enable_drive_picker = true},
-                    TestParams{.enable_drive_picker = true, .geic = true},
-                    TestParams{.no_webview = true},
-                    TestParams{.geic = true}),
+    testing::Values(
+#if !BUILDFLAG(IS_ANDROID)
+        TestParams{},
+#endif
+        TestParams{.enable_scroll_to_pdf = true},
+        TestParams{.trust_first_onboarding_arm2 = true},
+        TestParams{.trust_first_onboarding_arm2 = true, .auto_open_pdf = true},
+        TestParams{.skills_v2 = true},
+        TestParams{.enable_embedded_pdf_bytes_extraction = true},
+        TestParams{.enable_execute_js = true},
+        TestParams{.enable_execute_js = true, .geic = true},
+        TestParams{.enable_drive_picker = true},
+        TestParams{.enable_drive_picker = true, .geic = true},
+        TestParams{.no_webview = true},
+        TestParams{.geic = true}),
     &WithTestParams::PrintTestVariant);
 
 INSTANTIATE_TEST_SUITE_P(,
@@ -6451,6 +6455,7 @@ INSTANTIATE_TEST_SUITE_P(,
                          DefaultTestParamSet(),
                          &WithTestParams::PrintTestVariant);
 
+#if !BUILDFLAG(IS_ANDROID)
 INSTANTIATE_TEST_SUITE_P(
     ,
     GlicApiTestForNoWebUiLoader,
@@ -6458,7 +6463,6 @@ INSTANTIATE_TEST_SUITE_P(
                     TestParams{.enable_no_web_ui_loader = true}),
     &WithTestParams::PrintTestVariant);
 
-#if !BUILDFLAG(IS_ANDROID)
 INSTANTIATE_TEST_SUITE_P(
     ,
     GlicApiTestForShowLoaderUntilMainPageOnload,

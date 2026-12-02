@@ -620,10 +620,13 @@ IN_PROC_BROWSER_TEST_P(GlicInitializationBenchmark, MeasureInitializationTime) {
 INSTANTIATE_TEST_SUITE_P(
     All,
     GlicInitializationBenchmark,
-    testing::Values(BenchmarkParams{.is_no_webview = false, .is_warmed = false},
-                    BenchmarkParams{.is_no_webview = false, .is_warmed = true},
-                    BenchmarkParams{.is_no_webview = true, .is_warmed = false},
-                    BenchmarkParams{.is_no_webview = true, .is_warmed = true}),
+    testing::Values(
+#if !BUILDFLAG(IS_ANDROID)
+        BenchmarkParams{.is_no_webview = false, .is_warmed = false},
+        BenchmarkParams{.is_no_webview = false, .is_warmed = true},
+#endif
+        BenchmarkParams{.is_no_webview = true, .is_warmed = false},
+        BenchmarkParams{.is_no_webview = true, .is_warmed = true}),
     [](const testing::TestParamInfo<BenchmarkParams>& info) {
       return base::StrCat({info.param.is_no_webview ? "NoWebview" : "Webview",
                            "_", info.param.is_warmed ? "Warmed" : "Cold"});

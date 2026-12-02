@@ -12,15 +12,10 @@
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/webui_config.h"
 #include "content/public/common/url_constants.h"
-#include "extensions/buildflags/buildflags.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "ui/webui/mojo_web_ui_controller.h"
-
-#if !BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-#include "components/guest_view/browser/slim_web_view/slim_web_view_page_handler_factory.h"  // nogncheck
-#endif
 
 namespace glic {
 class GlicPreloadHandler;
@@ -40,9 +35,6 @@ class GlicUIConfig : public content::DefaultWebUIConfig<GlicUI> {
 
 // The WebUI for chrome://glic
 class GlicUI : public ui::MojoWebUIController,
-#if !BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-               public guest_view::SlimWebViewPageHandlerFactory,
-#endif
                public glic::mojom::PageHandlerFactory,
                public glic::mojom::InternalsPageHandlerFactory,
                public glic::mojom::GlicPreloadHandlerFactory {
@@ -53,10 +45,6 @@ class GlicUI : public ui::MojoWebUIController,
   // Returns the GlicUI controller for the given WebContents, or nullptr if it
   // doesn't exist or is not a GlicUI.
   static GlicUI* From(content::WebContents* web_contents);
-
-#if !BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-  using SlimWebViewPageHandlerFactory::BindInterface;
-#endif
 
   void BindInterface(
       mojo::PendingReceiver<glic::mojom::PageHandlerFactory> receiver);
@@ -82,10 +70,6 @@ class GlicUI : public ui::MojoWebUIController,
 
 
  private:
-#if !BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-  using SlimWebViewPageHandlerFactory::CreatePageHandler;
-#endif
-
   bool IsProfileEligible();
 
   void CreatePageHandler(

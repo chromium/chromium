@@ -6,6 +6,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/glic/common/local_hotkey_manager.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic_page_handler.h"
@@ -381,7 +382,11 @@ IN_PROC_BROWSER_TEST_P(GlicZoomBrowserTest, InitialZoomAppliedOnLoad) {
 INSTANTIATE_TEST_SUITE_P(
     /* no prefix */,
     GlicZoomBrowserTest,
+#if BUILDFLAG(IS_ANDROID)
+    ::testing::Values(true),
+#else
     ::testing::Bool(),
+#endif
     [](const testing::TestParamInfo<bool>& info) {
       return info.param ? "NoWebview" : "Webview";
     });

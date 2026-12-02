@@ -147,7 +147,11 @@ IN_PROC_BROWSER_TEST_P(GlicFilePickerBrowserTest, InputFilePickerInSidePanel) {
 
 INSTANTIATE_TEST_SUITE_P(All,
                          GlicFilePickerBrowserTest,
+#if BUILDFLAG(IS_ANDROID)
+                         testing::Values(true),
+#else
                          testing::Bool(),
+#endif
                          [](const testing::TestParamInfo<bool>& info) {
                            return info.param ? "NoWebview" : "Webview";
                          });
