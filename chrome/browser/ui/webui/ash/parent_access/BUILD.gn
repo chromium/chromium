@@ -50,6 +50,7 @@ static_library("parent_access") {
     "//ash/public/cpp",
     "//ash/strings",
     "//ash/webui/common:trusted_types_util",
+    "//base/i18n:language_tag",
     "//chrome/browser:resources",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/chromeos/parent_access:resources",

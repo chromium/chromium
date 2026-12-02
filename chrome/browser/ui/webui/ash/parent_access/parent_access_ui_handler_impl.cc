@@ -11,9 +11,10 @@
 #include "base/base64.h"
 #include "base/check_deref.h"
 #include "base/command_line.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
-#include "base/strings/stringprintf.h"
+#include "base/strings/strcat.h"
 #include "base/system/sys_info.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/webui/ash/parent_access/parent_access_dialog.h"
@@ -205,8 +206,8 @@ void ParentAccessUiHandlerImpl::GetParentAccessUrl(
   }
 
   std::string platform_version = base::SysInfo::OperatingSystemVersion();
-  std::string language_code = google_util::GetGoogleLocale(
-      std::string(application_locale_storage_->GetTag().tag_string()));
+  base::i18n::LanguageTag language_code =
+      google_util::GetGoogleLocale(application_locale_storage_->GetTag());
 
   std::string url;
   base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
@@ -219,11 +220,10 @@ void ParentAccessUiHandlerImpl::GetParentAccessUrl(
 
   const GURL base_url(url);
   GURL::Replacements replacements;
-  std::string query_string = base::StringPrintf(
-      "callerid=%s&hl=%s&platform_version=%s&cros-origin=chrome://"
-      "parent-access",
-      GetCallerId(params_->flow_type).c_str(), language_code.c_str(),
-      platform_version.c_str());
+  std::string query_string =
+      base::StrCat({"callerid=", GetCallerId(params_->flow_type),
+                    "&hl=", language_code.tag_string(), "&platform_version=",
+                    platform_version, "&cros-origin=chrome://parent-access"});
   replacements.SetQueryStr(query_string);
   const GURL result = base_url.ReplaceComponents(replacements);
   DCHECK(result.is_valid()) << "Invalid URL \"" << url << "\" for switch \""
