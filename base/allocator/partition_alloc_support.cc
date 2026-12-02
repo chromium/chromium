@@ -930,11 +930,6 @@ void ReconfigurePartitionForKnownProcess(std::string_view process_type) {
   // experiments.
 }
 
-#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
-BASE_FEATURE(kPartitionAllocMakeSchedulerLoopQuarantinePurgeNoOp,
-             FEATURE_ENABLED_BY_DEFAULT);
-#endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
-
 void MakeFreeNoOp() {
   // Ignoring `free()` during Shutdown would allow developers to introduce new
   // dangling pointers. So we want to avoid ignoring free when it is enabled.
@@ -952,11 +947,8 @@ void MakeFreeNoOp() {
 #endif  // PA_BUILDFLAG(USE_ALLOCATOR_SHIM)
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
-  if (base::FeatureList::IsEnabled(
-          kPartitionAllocMakeSchedulerLoopQuarantinePurgeNoOp)) {
-    partition_alloc::internal::ThreadBoundSchedulerLoopQuarantineBranch::
-        DangerouslyDisablePurge();
-  }
+  partition_alloc::internal::ThreadBoundSchedulerLoopQuarantineBranch::
+      DangerouslyDisablePurge();
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 }
 
