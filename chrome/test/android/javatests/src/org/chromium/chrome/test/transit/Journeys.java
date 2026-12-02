@@ -43,8 +43,10 @@ import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /* Helper class for extended multi-stage Trips. */
@@ -524,31 +526,51 @@ public class Journeys {
     }
 
     /**
-     * Merges {@code sourceTab} (or its whole tab group) into {@code destinationTab}'s tab group
-     * programmatically, without going through the UI, and waits for the merged group to exist.
+     * Same as {@link #mergeTabsToGroupProgrammatically(CtaPageStation, List)}, merging {@code
+     * sourceTab} (or its whole tab group) into {@code destinationTab}'s tab group.
+     */
+    public static void mergeTabsToGroupProgrammatically(
+            CtaPageStation page, Tab sourceTab, Tab destinationTab) {
+        mergeTabsToGroupProgrammatically(page, List.of(destinationTab, sourceTab));
+    }
+
+    /**
+     * Merges {@code tabs} (and any tab groups they belong to) into the first tab's group
+     * programmatically, without going through the UI or showing an undo snackbar, and waits for the
+     * merged group to exist.
+     *
+     * <p>Passing a single-element list creates a single-tab group containing that tab.
      *
      * <p>Use this for tests where grouping tabs is only setup. Use {@link
      * #mergeTabsToNewGroup(TabSwitcherStation, List)} to group tabs through the tab switcher UI.
      *
      * @param page The current active station.
-     * @param sourceTab Source tab (or group) to merge.
-     * @param destinationTab Destination tab (or group) to merge into.
+     * @param tabs Non-empty list of tabs (or groups) to merge into {@code tabs.get(0)}'s group.
      */
-    public static void mergeTabsToGroupProgrammatically(
-            CtaPageStation page, Tab sourceTab, Tab destinationTab) {
-        assert sourceTab.isIncognitoBranded() == destinationTab.isIncognitoBranded();
+    public static void mergeTabsToGroupProgrammatically(CtaPageStation page, List<Tab> tabs) {
+        assert !tabs.isEmpty();
+        Tab destinationTab = tabs.get(0);
+        assert destinationTab.isIncognitoBranded() == page.isIncognito();
+        for (int i = 1; i < tabs.size(); i++) {
+            assert tabs.get(i).isIncognitoBranded() == destinationTab.isIncognitoBranded();
+        }
         TabModel tabModel = page.getTabModel();
-        List<Tab> tabsToMerge =
-                runOnUiThreadBlocking(() -> getTabsInGroupOrSelf(tabModel, sourceTab));
-        List<Tab> destinationTabs =
-                runOnUiThreadBlocking(() -> getTabsInGroupOrSelf(tabModel, destinationTab));
-        List<Integer> expectedTabIds = new ArrayList<>();
-        for (Tab tab : tabsToMerge) {
-            expectedTabIds.add(tab.getId());
-        }
-        for (Tab tab : destinationTabs) {
-            expectedTabIds.add(tab.getId());
-        }
+        List<Tab> tabsToMerge = new ArrayList<>();
+        Set<Integer> expectedTabIdSet = new HashSet<>();
+        runOnUiThreadBlocking(
+                () -> {
+                    for (Tab tab : getTabsInGroupOrSelf(tabModel, destinationTab)) {
+                        expectedTabIdSet.add(tab.getId());
+                    }
+                    for (int i = 1; i < tabs.size(); i++) {
+                        for (Tab tab : getTabsInGroupOrSelf(tabModel, tabs.get(i))) {
+                            if (expectedTabIdSet.add(tab.getId())) {
+                                tabsToMerge.add(tab);
+                            }
+                        }
+                    }
+                });
+        List<Integer> expectedTabIds = new ArrayList<>(expectedTabIdSet);
         Collections.sort(expectedTabIds);
 
         page.runOnUiThreadTo(
@@ -556,7 +578,7 @@ public class Journeys {
                                 tabModel.mergeListOfTabsToGroup(
                                         tabsToMerge,
                                         destinationTab,
-                                        TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP))
+                                        TabGroupMergeNotificationType.DONT_NOTIFY))
                 .waitFor(new TabGroupExistsCondition(page.tabModelElement, expectedTabIds));
     }
 

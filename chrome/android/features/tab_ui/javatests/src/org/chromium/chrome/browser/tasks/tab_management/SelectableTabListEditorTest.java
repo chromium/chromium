@@ -76,7 +76,6 @@ import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab_ui.RecyclerViewPosition;
-import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorAction.ButtonType;
@@ -299,25 +298,24 @@ public class SelectableTabListEditorTest {
     }
 
     private void prepareTabGroupWithUrls(ArrayList<String> urls) {
+        assert !urls.isEmpty();
         mPage =
                 Journeys.createTabsFast(
                         mPage, urls, /* isIncognito= */ false, WebPageStation::newBuilder);
 
-        // TODO(crbug.com/428030649): Wait for the group to exist, e.g. with a
-        // Journeys.mergeTabsToGroupProgrammatically() variant that takes the notification type.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    ArrayList<Tab> tabs = new ArrayList<>();
-                    TabModel tabModel = mTabModelSelector.getCurrentModel();
-                    for (int i = tabModel.getCount() - urls.size(); i < tabModel.getCount(); i++) {
-                        tabs.add(tabModel.getTabAt(i));
-                    }
-                    // Don't notify to avoid snackbar appearing.
-                    tabModel.mergeListOfTabsToGroup(
-                            tabs.subList(1, tabs.size()),
-                            tabs.get(0),
-                            /* notify= */ TabGroupMergeNotificationType.DONT_NOTIFY);
-                });
+        List<Tab> tabs =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            List<Tab> result = new ArrayList<>(urls.size());
+                            TabModel tabModel = mPage.getTabModel();
+                            for (int i = tabModel.getCount() - urls.size();
+                                    i < tabModel.getCount();
+                                    i++) {
+                                result.add(tabModel.getTabAt(i));
+                            }
+                            return result;
+                        });
+        Journeys.mergeTabsToGroupProgrammatically(mPage, tabs);
     }
 
     @Test
