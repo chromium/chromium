@@ -242,6 +242,45 @@ TEST_F(NativeThemeGtkTest, SetDarkThemeSkipsRedundantUpdates) {
   EXPECT_EQ(GtkThemeScheme(), PreferredColorScheme::kLight);
 }
 
+// Regression test for b/592123481: GTK 4.20+ restyles the theme when
+// `gtk-interface-color-scheme` (the portal color-scheme) changes, without
+// notifying `gtk-theme-name` or `gtk-application-prefer-dark-theme`. `GtkUi`
+// must still refresh the cached GTK colors and the color scheme.
+TEST_F(NativeThemeGtkTest, FollowsInterfaceColorScheme) {
+  constexpr char kColorScheme[] = "gtk-interface-color-scheme";
+  if (!g_object_class_find_property(G_OBJECT_GET_CLASS(settings_.get()),
+                                    kColorScheme)) {
+    GTEST_SKIP() << "Requires GTK 4.20+";
+  }
+  // Values of `GtkInterfaceColorScheme`.
+  constexpr int kDark = 2;
+  constexpr int kLight = 3;
+  int original_color_scheme = 0;
+  g_object_get(settings_, kColorScheme, &original_color_scheme, nullptr);
+
+  // GTK resolves "Adwaita-dark" to its built-in theme, whose CSS selects the
+  // light or dark colors with `prefers-color-scheme` media queries.
+  g_object_set(settings_, kColorScheme, kDark, nullptr);
+  g_object_set(settings_, "gtk-theme-name", "Adwaita-dark",
+               "gtk-application-prefer-dark-theme", FALSE, nullptr);
+
+  StubLinuxUiDelegate delegate;
+  std::unique_ptr<ui::LinuxUiAndTheme> gtk_ui = BuildGtkUi();
+  ScopedColorProviderManagerReset reset_color_provider_manager;
+  ASSERT_TRUE(gtk_ui->Initialize());
+  ClearStyleColorCache();
+  provider_.OnThemeChanged();
+  ASSERT_EQ(GtkThemeScheme(), PreferredColorScheme::kDark);
+
+  g_object_set(settings_, kColorScheme, kLight, nullptr);
+  EXPECT_EQ(GtkThemeScheme(), PreferredColorScheme::kLight);
+
+  g_object_set(settings_, kColorScheme, kDark, nullptr);
+  EXPECT_EQ(GtkThemeScheme(), PreferredColorScheme::kDark);
+
+  g_object_set(settings_, kColorScheme, original_color_scheme, nullptr);
+}
+
 // `GtkUi` should not initialize a `SystemTheme::kGtk` `ColorProvider` during
 // `Initialize()` or `OnThemeChanged()`, and should instead query and cache it
 // on demand when a GTK color getter is called.

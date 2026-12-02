@@ -7,6 +7,7 @@
 
 #include <map>
 #include <optional>
+#include <vector>
 
 #include "base/component_export.h"
 #include "base/gtest_prod_util.h"
@@ -93,8 +94,7 @@ class COMPONENT_EXPORT(GTK) WindowFrameProviderGtk
   std::map<float, Asset> assets_;
 
   // These signals invalidate the cache on change.
-  ScopedGSignal theme_name_signal_;
-  ScopedGSignal prefer_dark_signal_;
+  std::vector<ScopedGSignal> theme_signals_;
 };
 
 }  // namespace gtk

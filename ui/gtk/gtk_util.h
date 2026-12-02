@@ -198,6 +198,13 @@ COMPONENT_EXPORT(GTK) SkColor GetThemeAccentColor();
 std::string GetGtkSettingsStringProperty(GtkSettings* settings,
                                          const gchar* prop_name);
 
+// Returns the detailed `notify::` signals of `settings` that are emitted when
+// the theme's CSS may have changed: `gtk-theme-name` and
+// `gtk-application-prefer-dark-theme`, plus `gtk-interface-color-scheme` and
+// `gtk-interface-contrast` on GTK 4.20+, where the theme's media queries
+// follow the desktop preferences without either of the former changing.
+std::vector<std::string> GetThemeChangedSignals(GtkSettings* settings);
+
 GtkIconTheme* GetDefaultIconTheme();
 
 // Prepends `path` to the default icon theme's search path on GTK3. Returns a
