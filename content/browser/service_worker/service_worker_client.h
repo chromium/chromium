@@ -422,6 +422,7 @@ class CONTENT_EXPORT ServiceWorkerClient final
     return context_;
   }
   ServiceWorkerClientOwner& owner() { return *owner_; }
+  const ServiceWorkerClientOwner& owner() const { return *owner_; }
 
   // Implements blink::mojom::ServiceWorkerContainerHost and called from
   // ServiceWorkerContainerHostForClient.

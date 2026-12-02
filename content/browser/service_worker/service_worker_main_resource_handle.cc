@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "content/browser/preloading/prefetch/prefetch_features.h"
 #include "content/browser/renderer_host/policy_container_host.h"
@@ -111,6 +112,7 @@ bool ServiceWorkerMainResourceHandle::InitializeForRequest(
     CHECK(base::FeatureList::IsEnabled(features::kPrefetchServiceWorker));
     CHECK(service_worker_client()->IsContainerForWindowClient());
     CHECK(client_for_prefetch->IsContainerForWindowClient());
+    CHECK_EQ(&client_for_prefetch->owner(), &service_worker_client()->owner());
     // If top_frame_origin/key don't match, do not use the prefetch result.
     // `this` remains unmodified, and `InitializeForRequest` will be called
     // later in the non-prefetch code path.
