@@ -116,6 +116,10 @@ ExternalAppResolutionCommand::ExternalAppResolutionCommand(
       installed_placeholder_app_id_(std::move(installed_placeholder_app_id)),
       install_surface_(ConvertExternalInstallSourceToInstallSource(
           install_options_.install_source)) {
+  CHECK(!install_options_.install_placeholder ||
+        kSourcesWithPlaceholder.Has(ConvertExternalInstallSourceToSource(
+            install_options_.install_source)))
+      << base::ToString(install_options_.install_source);
   GetMutableDebugValue().Set("external_install_options",
                              install_options_.AsDebugValue());
   GetMutableDebugValue().Set(

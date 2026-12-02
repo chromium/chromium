@@ -18,6 +18,7 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/test_future.h"
@@ -1369,6 +1370,20 @@ TEST_F(ExternalAppResolutionCommandTest, CrossOriginCommittedOriginRejected) {
   EXPECT_THAT(tester.GetAllSamples("WebApp.Install.Source.Failure"),
               BucketsAre(base::Bucket(
                   webapps::WebappInstallSource::EXTERNAL_POLICY, 1)));
+}
+
+using ExternalAppResolutionCommandDeathTest = ExternalAppResolutionCommandTest;
+
+TEST_F(ExternalAppResolutionCommandDeathTest,
+       InstallPlaceholderDisallowedSourceChecks) {
+  ExternalInstallOptions install_options(
+      kWebAppUrl, mojom::UserDisplayMode::kStandalone,
+      ExternalInstallSource::kInternalDefault);
+  install_options.install_placeholder = true;
+
+  EXPECT_CHECK_DEATH(ExternalAppResolutionCommand(
+      *profile(), install_options,
+      /*placeholder_app_id=*/std::nullopt, base::DoNothing()));
 }
 
 }  // namespace
