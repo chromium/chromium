@@ -184,6 +184,10 @@ public class TabBottomSheetCoordinator {
             // 2) The bottom sheet is null.
             // 3) If its being shown, or is in queue but not currently shown.
             // 4) If a sheet of higher priority came up.
+            // Remove the content from BottomSheetController's queue before
+            // cleanupSheetResources() destroys and nulls mSheetContent.
+            mBottomSheetController.hideContent(
+                    mSheetContent, /* animate= */ false, StateChangeReason.NONE);
             cleanupSheetResources();
             return false;
         }
@@ -221,10 +225,9 @@ public class TabBottomSheetCoordinator {
     }
 
     void destroy() {
-        if (mIsShowingTabBottomSheet && mSheetContent != null) {
+        if (mSheetContent != null) {
             mBottomSheetController.hideContent(mSheetContent, false, StateChangeReason.NONE);
         }
-        // Inside else block since this will be called when the bottom sheet is hidden.
         cleanupSheetResources();
     }
 

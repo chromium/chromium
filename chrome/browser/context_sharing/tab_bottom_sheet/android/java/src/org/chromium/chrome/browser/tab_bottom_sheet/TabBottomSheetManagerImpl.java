@@ -213,8 +213,8 @@ public class TabBottomSheetManagerImpl implements TabBottomSheetManager {
             mState = SheetState.SHOWING;
             return true;
         }
-        // Failed to show bottom sheet, remove it from queue.
-        mTabBottomSheetCoordinator.closeBottomSheet(/* animate= */ false);
+        mTabBottomSheetCoordinator.destroy();
+        mTabBottomSheetCoordinator = null;
         return false;
     }
 
