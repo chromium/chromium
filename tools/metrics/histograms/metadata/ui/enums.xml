@@ -1063,6 +1063,7 @@ chromium-metrics-reviews@google.com.
   <int value="-2353438" label="chrome://sim-unlock/"/>
   <int value="1377205" label="chrome://history-frame/"/>
   <int value="6575726" label="chrome://app-settings/"/>
+  <int value="8381245" label="chrome://ttc-internals/"/>
   <int value="9727114" label="chrome://favicon/"/>
   <int value="14651785" label="chrome://download-internals/"/>
   <int value="30059183" label="chrome://kerberos-in-browser/"/>

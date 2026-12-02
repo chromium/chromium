@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import("//chrome/android/features/dev_ui/dev_ui_module.gni")
+import("//chrome/browser/ttc/core/buildflags.gni")
 
 if (is_android && dfmify_dev_ui) {
   source_set("dev_ui") {
@@ -27,6 +28,7 @@ if (is_android && dfmify_dev_ui) {
       "//chrome/android/modules/dev_ui/provider:native",
       "//chrome/browser:resources",
       "//chrome/browser/browser_actuator/internals",
+      "//chrome/browser/ttc/core:buildflags",
       "//chrome/common",
       "//components/commerce/core:commerce_constants",
       "//components/history_clusters/history_clusters_internals/webui:constants",
@@ -42,6 +44,10 @@ if (is_android && dfmify_dev_ui) {
       "//ui/strings:ui_strings_grit",
       "//url",
     ]
+
+    if (enable_ttc_debug_tools) {
+      deps += [ "//chrome/browser/ttc/debug:webui" ]
+    }
   }
 
   source_set("unit_tests") {

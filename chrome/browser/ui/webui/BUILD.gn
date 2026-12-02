@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//chrome/browser/ttc/core/buildflags.gni")
 import("//chrome/common/features.gni")
 import("//chrome/test/include_js_tests.gni")
 import("//chromeos/dbus/config/use_real_dbus_clients.gni")
@@ -53,6 +54,7 @@ source_set("configs") {
     "//chrome/browser/browser_actuator/internals",
     "//chrome/browser/contextual_tasks:ui",
     "//chrome/browser/glic",
+    "//chrome/browser/ttc/core:buildflags",
     "//chrome/browser/ui/webui/about",
     "//chrome/browser/ui/webui/accessibility",
     "//chrome/browser/ui/webui/actor_internals",
@@ -114,6 +116,10 @@ source_set("configs") {
 
   if (!is_android || is_desktop_android) {
     deps += [ "//chrome/browser/ui/webui/ai_overlay_dialog" ]
+  }
+
+  if (enable_ttc_debug_tools) {
+    deps += [ "//chrome/browser/ttc/debug:webui" ]
   }
 
   if (!is_android) {
@@ -1071,6 +1077,7 @@ if (!is_android) {
       deps += [
         ":theme_source",
         "//chrome/browser/contextual_cueing",
+        "//chrome/browser/ttc/core:buildflags",
         "//chrome/browser/ui:ui_features",
         "//chrome/browser/ui/tabs/organizer",
         "//chrome/browser/ui/webui/iwa_dev",
@@ -1094,6 +1101,10 @@ if (!is_android) {
 
       if (enable_bidi_mapper) {
         deps += [ "//components/bidi_mapper/host:features" ]
+      }
+
+      if (enable_ttc_debug_tools) {
+        deps += [ "//chrome/browser/ttc/core:features" ]
       }
 
       if (is_chromeos) {

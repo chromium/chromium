@@ -930,6 +930,10 @@
     "META": {"sizes": {"includes": [50]}},
     "includes": [5370],
   },
+  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/ttc/debug/resources/resources.grd": {
+    "META": {"sizes": {"includes": [10]}},
+    "includes": [5420],
+  },
   # END chrome/ WebUI resources section
 
   # START chrome/ miscellaneous section.

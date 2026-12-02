@@ -21,12 +21,14 @@
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ttc/debug/ttc_debug_session.h"
 #include "chrome/browser/ttc/debug/ttc_debug_tools_service.h"
+#include "chrome/browser/ttc/debug/ttc_internals_ui.h"
 #include "chrome/browser/ttc/debug/ttc_session_audio_recorder.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/optimization_guide/proto/features/streaming/ttc.pb.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/webui_config_map.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "media/base/audio_parameters.h"
@@ -299,8 +301,8 @@ IN_PROC_BROWSER_TEST_F(TtcDebugPipelineFlagOffBrowserTest, NothingRecorded) {
   EXPECT_FALSE(TtcDebugToolsService::Get(profile()));
 }
 
-// The debug tools need TTC itself: with only the debug tools flag on, the
-// service doesn't exist.
+// The debug tools need TTC itself: with only the debug tools flag on, neither
+// the service nor chrome://ttc-internals exist.
 class TtcDebugPipelineTtcOffBrowserTest : public PlatformBrowserTest {
  public:
   TtcDebugPipelineTtcOffBrowserTest() {
@@ -314,6 +316,10 @@ class TtcDebugPipelineTtcOffBrowserTest : public PlatformBrowserTest {
 IN_PROC_BROWSER_TEST_F(TtcDebugPipelineTtcOffBrowserTest, NoDebugTools) {
   Profile* profile = chrome_test_utils::GetProfile(this);
   EXPECT_FALSE(TtcDebugToolsService::Get(profile));
+  // The registered config, rather than a new one: an internal WebUI config
+  // unregisters its host when it's destroyed.
+  EXPECT_FALSE(content::WebUIConfigMap::GetInstance().GetConfig(
+      profile, GURL(kTtcInternalsURL)));
 }
 
 }  // namespace

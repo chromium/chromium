@@ -45,6 +45,21 @@ source_set("debug") {
   ]
 }
 
+# chrome://ttc-internals.
+source_set("webui") {
+  sources = [
+    "ttc_internals_ui.cc",
+    "ttc_internals_ui.h",
+  ]
+  public_deps = [ "//content/public/browser" ]
+  deps = [
+    ":debug",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ttc/debug/resources",
+    "//ui/webui",
+  ]
+}
+
 if (!is_android) {
   source_set("browser_tests") {
     testonly = true
@@ -52,6 +67,7 @@ if (!is_android) {
     sources = [ "ttc_debug_pipeline_browsertest.cc" ]
     deps = [
       ":debug",
+      ":webui",
       "//base/test:test_support",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/tab_list",

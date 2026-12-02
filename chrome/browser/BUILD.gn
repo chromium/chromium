@@ -13,6 +13,7 @@ import("//build/config/python.gni")
 import("//build/config/ui.gni")
 import("//chrome/browser/buildflags.gni")
 import("//chrome/browser/downgrade/buildflags.gni")
+import("//chrome/browser/ttc/core/buildflags.gni")
 import("//chrome/common/features.gni")
 import("//chrome/common/request_header_integrity/buildflags.gni")
 import("//chrome/services/speech/buildflags/buildflags.gni")
@@ -1682,6 +1683,10 @@ source_set("core") {
       "//chrome/browser/ui/webui/ai_overlay_dialog",
       "//chrome/browser/ui/webui/discards",
     ]
+  }
+
+  if (enable_ttc_debug_tools) {
+    deps += [ "//chrome/browser/ttc/debug:webui" ]
   }
 
   if (enable_dice_support) {

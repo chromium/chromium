@@ -9,6 +9,7 @@
 #include "base/containers/span.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
+#include "chrome/browser/ttc/core/buildflags.h"
 #include "components/bidi_mapper/buildflags.h"
 #include "components/on_device_translation/buildflags/buildflags.h"
 #include "components/signin/public/base/signin_buildflags.h"
@@ -186,6 +187,9 @@ base::span<const std::string_view> GetChromeUrlsForTest() {
       "chrome://traces-internals",
       "chrome://tracing",
       "chrome://translate-internals",
+#if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
+      "chrome://ttc-internals",
+#endif
       "chrome://ukm",
       "chrome://usb-internals",
       "chrome://user-actions",

@@ -4,6 +4,7 @@
 
 import("//build/config/chrome_build.gni")
 import("//chrome/browser/buildflags.gni")
+import("//chrome/browser/ttc/core/buildflags.gni")
 import("//chrome/common/features.gni")
 import("//components/compose/features.gni")
 import("//components/enterprise/buildflags/buildflags.gni")
@@ -605,5 +606,10 @@ repack("dev_ui_paks") {
     # Put this here instead of in :dev_ui_resources so that //chrome/browser
     # C++ compiles don't unnecessarily wait on building devtools_resources.
     deps += [ "//content/browser/devtools:devtools_resources" ]
+  }
+
+  if (enable_ttc_debug_tools) {
+    sources += [ "$root_gen_dir/chrome/ttc_debug_resources.pak" ]
+    deps += [ "//chrome/browser/ttc/debug/resources" ]
   }
 }
