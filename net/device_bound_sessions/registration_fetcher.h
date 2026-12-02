@@ -126,6 +126,17 @@ class NET_EXPORT RegistrationFetcher {
 
   virtual base::WeakPtr<RegistrationFetcher> AsWeakPtr() = 0;
 
+  // Raises the priority of this fetcher to `priority` if it is higher. Never
+  // lowers it. Later key operations and network requests use the new priority.
+  // Raising it to `kUserBlocking` also raises the in-flight network request (if
+  // any) to `net::HIGHEST` and makes it time out no later than the interactive
+  // timeout from now.
+  // TODO(crbug.com/591070725): Also reprioritize key operations already queued
+  // in the unexportable key service, once BackgroundLongTaskScheduler supports
+  // dynamic priorities.
+  virtual void MaybeRaisePriority(
+      unexportable_keys::BackgroundTaskPriority priority) = 0;
+
   // Helper function for generating a new binding key and a registration token
   // to bind the key on the server. unexportable_key_service must outlive the
   // callback result

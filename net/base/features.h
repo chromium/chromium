@@ -637,9 +637,11 @@ NET_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionsDrainDeferredOnAllCanceled);
 NET_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionsConcurrentKeyRestore);
 
 // Controls changes that make proactive DBSC refreshes more effective, which are
-// evaluated together in one experiment. With this, a proactive refresh can
-// restore a session's binding key from the SessionStore when the key is
-// kKeyNotReady, e.g. after a browser restart.
+// evaluated together in one experiment. With this:
+// - A proactive refresh can restore a session's binding key from the
+//   SessionStore when the key is kKeyNotReady, e.g. after a browser restart.
+// - An in-flight proactive or prewarm refresh is upgraded to user-blocking
+//   priority and the interactive timeout when a deferred request joins it.
 // TODO(crbug.com/591070118): Remove once the experiment has concluded.
 NET_EXPORT BASE_DECLARE_FEATURE(
     kDeviceBoundSessionsProactiveRefreshImprovements);

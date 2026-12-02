@@ -49,6 +49,16 @@ class NET_EXPORT URLFetcher : public URLRequest::Delegate {
   void SetShouldFollowRedirectCallback(ShouldFollowRedirectCallback callback);
 
   void Start(base::OnceClosure complete_callback);
+
+  // Raises the request priority to `priority`. Never lowers it.
+  void MaybeRaisePriority(net::RequestPriority priority);
+
+  // Makes the watchdog fire no later than `timeout` from now. Never extends the
+  // current deadline. Before `Start()`, shortens the timeout that `Start()`
+  // uses. Has no effect if `timeout` is not positive, if the watchdog is
+  // disabled, or after completion.
+  void MaybeShortenTimeout(base::TimeDelta timeout);
+
   std::string TakeDataReceived();
 
   URLRequest& request() { return *request_; }
@@ -98,7 +108,7 @@ class NET_EXPORT URLFetcher : public URLRequest::Delegate {
   base::OnceClosure callback_;
   ShouldFollowRedirectCallback should_follow_redirect_callback_;
   const url::Origin referring_origin_;
-  const base::TimeDelta timeout_;
+  base::TimeDelta timeout_;
   base::OneShotTimer watchdog_timer_;
 
   base::WeakPtrFactory<URLFetcher> weak_factory_{this};

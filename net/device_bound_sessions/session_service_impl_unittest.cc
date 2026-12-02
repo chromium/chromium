@@ -468,6 +468,28 @@ void ExhaustProviderSigningQuota(SessionServiceImpl& service,
       service.TryConsumeSigningQuota(site, SigningQuotaOperation::kRefresh));
 }
 
+// Serves a refresh job that never completes, reporting each intercepted
+// request to `on_intercept`. The request stays pending until its owner cancels
+// it, e.g. when the fetcher's watchdog fires.
+class HungRefreshCapturingInterceptor : public URLRequestInterceptor {
+ public:
+  explicit HungRefreshCapturingInterceptor(
+      base::RepeatingCallback<void(URLRequest*)> on_intercept)
+      : on_intercept_(std::move(on_intercept)) {}
+
+  ~HungRefreshCapturingInterceptor() override = default;
+
+  std::unique_ptr<URLRequestJob> MaybeInterceptRequest(
+      URLRequest* request) const override {
+    on_intercept_.Run(request);
+    return std::make_unique<URLRequestFailedJob>(
+        request, URLRequestFailedJob::START, ERR_IO_PENDING);
+  }
+
+ private:
+  base::RepeatingCallback<void(URLRequest*)> on_intercept_;
+};
+
 class SessionServiceImplTest : public ::testing::Test,
                                public WithTaskEnvironment {
  public:
@@ -528,6 +550,44 @@ class SessionServiceImplTest : public ::testing::Test,
           SiteForCookies(), NetLogWithSource(),
           /*original_request_initiator=*/std::nullopt);
     }
+  }
+
+  // Starts a proactive refresh for `kSessionId` whose network request never
+  // completes, then defers a request that joins it. Stores the priority of the
+  // refresh request after the join in `refresh_request_priority`. Use with
+  // `ASSERT_NO_FATAL_FAILURE()`.
+  void JoinHungProactiveRefresh(RequestPriority* refresh_request_priority) {
+    AddSessionsForTesting({{kSessionId, kRefreshUrlString, kOrigin}});
+    base::test::TestFuture<URLRequest*> intercept_future;
+    URLRequestFilter::GetInstance()->AddUrlInterceptor(
+        kTestRefreshUrl, std::make_unique<HungRefreshCapturingInterceptor>(
+                             intercept_future.GetRepeatingCallback()));
+
+    // A request with a soon-to-expire bound cookie starts a proactive refresh,
+    // which has `IDLE` priority.
+    std::unique_ptr<URLRequest> request =
+        CreateAllowedRequest(context(), kTestUrl);
+    std::unique_ptr<CanonicalCookie> cookie = CanonicalCookie::CreateForTesting(
+        kTestUrl, "test_cookie=v; Secure; Max-Age=1", base::Time::Now(),
+        CookieSourceType::kHTTP);
+    ASSERT_TRUE(cookie);
+    request->set_maybe_sent_cookies({{*cookie, CookieAccessResult()}});
+    DbscRequest dbsc_request(request.get());
+    HttpRequestHeaders extra_headers;
+    EXPECT_FALSE(service().ShouldDefer(dbsc_request, &extra_headers));
+    ASSERT_TRUE(intercept_future.IsReady());
+    URLRequest* refresh_request = intercept_future.Take();
+    ASSERT_TRUE(refresh_request);
+    EXPECT_EQ(refresh_request->priority(), IDLE);
+
+    std::unique_ptr<URLRequest> deferred_request =
+        CreateAllowedRequest(context(), kTestUrl);
+    DbscRequest deferred_dbsc_request(deferred_request.get());
+    service().DeferRequestForRefresh(
+        deferred_dbsc_request,
+        SessionService::DeferralParams(Session::Id(kSessionId)),
+        base::DoNothing());
+    *refresh_request_priority = refresh_request->priority();
   }
 
   void SetService(std::unique_ptr<SessionServiceImpl> service) {
@@ -3441,6 +3501,50 @@ class SessionServiceImplWithStoreTest : public TestWithTaskEnvironment {
         future.GetCallback());
   }
 
+  // Loads a session whose key has not been restored and prewarms it. While the
+  // key is being restored, defers a request that joins the prewarm refresh.
+  // Then restores the key, which starts the refresh, and stores the priority of
+  // its network request in `refresh_request_priority`. Use with
+  // `ASSERT_NO_FATAL_FAILURE()`.
+  void JoinPrewarmDuringKeyRestore(RequestPriority* refresh_request_priority) {
+    // Without concurrent key restore, the fetcher is created once the key is
+    // restored.
+    AddScopedFeatureList().InitAndDisableFeature(
+        features::kDeviceBoundSessionsConcurrentKeyRestore);
+    // Prewarm restores the key at no lower than `kUserVisible`.
+    SessionStore::RestoreSessionBindingKeyCallback restore_key_callback;
+    ASSERT_NO_FATAL_FAILURE(LoadSessionWithUnrestoredKey(
+        &restore_key_callback, kRefreshUrlString,
+        unexportable_keys::BackgroundTaskPriority::kUserVisible));
+    service().PrewarmSessionsForUrl(kTestUrl, base::DoNothing());
+    ASSERT_TRUE(restore_key_callback);
+
+    std::unique_ptr<URLRequest> request =
+        CreateAllowedRequest(context(), kTestUrl);
+    DbscRequest dbsc_request(request.get());
+    service().DeferRequestForRefresh(
+        dbsc_request, SessionService::DeferralParams(Session::Id(kSessionId)),
+        base::DoNothing());
+
+    // Restoring the key starts the refresh, whose request is intercepted
+    // synchronously. The session has no cached challenge, so the request is
+    // unsigned and any key ID works.
+    base::test::TestFuture<RequestPriority> priority_future;
+    AddHttpResponseHandler(
+        kTestRefreshUrl,
+        base::BindRepeating(
+            [](base::RepeatingCallback<void(RequestPriority)> on_request,
+               const URLRequest& refresh_request) {
+              on_request.Run(refresh_request.priority());
+              return TestHttpResponse{};
+            },
+            priority_future.GetRepeatingCallback()));
+    std::move(restore_key_callback)
+        .Run(unexportable_keys::UnexportableSigningKeyId());
+    ASSERT_TRUE(priority_future.IsReady());
+    *refresh_request_priority = priority_future.Take();
+  }
+
   // Loads sessions "session_1" and "session_2" for `kTestUrl`, along with
   // `other_sessions`, then defers `request` on "session_1", whose key restore
   // is left pending. Like `URLRequestHttpJob`, the request is re-evaluated
@@ -4574,6 +4678,65 @@ TEST_F(ConcurrentKeyRestoreTest, CrossSiteRefreshAllowedRestoresKeyFirst) {
   EXPECT_TRUE(fetch_callback);
 }
 
+// Without a cached challenge, a prewarm refresh sends its unsigned request
+// before the session key is restored. A deferred request that joins it upgrades
+// that in-flight request, and doesn't restore the key again.
+TEST_F(ConcurrentKeyRestoreTest, JoinUpgradesFetcherStartedBeforeKeyRestore) {
+  // Not `AddScopedFeatureList()`: this list must be destroyed before the
+  // fixture's `feature_list_`.
+  base::test::ScopedFeatureList feature_list(
+      features::kDeviceBoundSessionsProactiveRefreshImprovements);
+
+  // Prewarm unwraps the key at no lower than `kUserVisible`. `store()` is a
+  // strict mock, so this also checks that the join doesn't restore the key
+  // again.
+  SessionStore::RestoreSessionBindingKeyCallback restore_key_callback;
+  ASSERT_NO_FATAL_FAILURE(LoadSessionWithUnrestoredKey(
+      &restore_key_callback, kRefreshUrlString,
+      unexportable_keys::BackgroundTaskPriority::kUserVisible));
+
+  // The refresh endpoint never answers, so the refresh request stays in flight.
+  base::test::TestFuture<URLRequest*> intercept_future;
+  net::URLRequestFilter::GetInstance()->AddUrlInterceptor(
+      kTestRefreshUrl, std::make_unique<HungRefreshCapturingInterceptor>(
+                           intercept_future.GetRepeatingCallback()));
+
+  // The cookie lookup and the start of the refresh are synchronous.
+  service().PrewarmSessionsForUrl(kTestUrl, base::DoNothing());
+  ASSERT_TRUE(intercept_future.IsReady());
+  URLRequest* refresh_request = intercept_future.Take();
+  ASSERT_TRUE(refresh_request);
+  EXPECT_EQ(refresh_request->priority(), IDLE);
+  ASSERT_TRUE(restore_key_callback);
+  EXPECT_EQ(GetOngoingRegistrationFetchesCount(), 1u);
+
+  // A deferred request joins the refresh while the key is being restored.
+  base::test::TestFuture<RefreshResult> future;
+  DeferRefreshRequest(future);
+  EXPECT_EQ(refresh_request->priority(), HIGHEST);
+  EXPECT_EQ(GetOngoingRegistrationFetchesCount(), 1u);
+}
+
+TEST_F(SessionServiceImplWithStoreTest,
+       UpgradesJoinedPrewarmDuringKeyRestoreWhenEnabled) {
+  AddScopedFeatureList().InitAndEnableFeature(
+      features::kDeviceBoundSessionsProactiveRefreshImprovements);
+  RequestPriority refresh_request_priority = DEFAULT_PRIORITY;
+  ASSERT_NO_FATAL_FAILURE(
+      JoinPrewarmDuringKeyRestore(&refresh_request_priority));
+  EXPECT_EQ(refresh_request_priority, HIGHEST);
+}
+
+TEST_F(SessionServiceImplWithStoreTest,
+       DoesNotUpgradeJoinedPrewarmDuringKeyRestoreWhenDisabled) {
+  AddScopedFeatureList().InitAndDisableFeature(
+      features::kDeviceBoundSessionsProactiveRefreshImprovements);
+  RequestPriority refresh_request_priority = DEFAULT_PRIORITY;
+  ASSERT_NO_FATAL_FAILURE(
+      JoinPrewarmDuringKeyRestore(&refresh_request_priority));
+  EXPECT_EQ(refresh_request_priority, IDLE);
+}
+
 TEST_F(SessionServiceImplWithStoreTest, RecoveryFromTransientSigningError) {
   // Start loading
   EXPECT_CALL(store(), LoadSessions).Times(1);
@@ -5475,6 +5638,23 @@ TEST_F(SessionServiceImplTest, ProactiveRefreshBlocksDeferring) {
   histograms.ExpectUniqueSample(
       "Net.DeviceBoundSessions.ProactiveRefreshAttempt",
       SessionServiceImpl::ProactiveRefreshAttempt::kAttempted, 1);
+}
+
+TEST_F(SessionServiceImplTest, UpgradesJoinedProactiveRefreshWhenEnabled) {
+  AddScopedFeatureList().InitAndEnableFeature(
+      features::kDeviceBoundSessionsProactiveRefreshImprovements);
+  RequestPriority refresh_request_priority = DEFAULT_PRIORITY;
+  ASSERT_NO_FATAL_FAILURE(JoinHungProactiveRefresh(&refresh_request_priority));
+  EXPECT_EQ(refresh_request_priority, HIGHEST);
+}
+
+TEST_F(SessionServiceImplTest,
+       DoesNotUpgradeJoinedProactiveRefreshWhenDisabled) {
+  AddScopedFeatureList().InitAndDisableFeature(
+      features::kDeviceBoundSessionsProactiveRefreshImprovements);
+  RequestPriority refresh_request_priority = DEFAULT_PRIORITY;
+  ASSERT_NO_FATAL_FAILURE(JoinHungProactiveRefresh(&refresh_request_priority));
+  EXPECT_EQ(refresh_request_priority, IDLE);
 }
 
 // A proactive refresh started from ShouldDefer() can complete synchronously
@@ -8671,4 +8851,5 @@ TEST_F(SessionServiceImplWithStoreSingleSignOnTest,
               ValueIs(aik_id));
   EXPECT_FALSE(sso_key_manager().HasPreProvisionedKeysForTesting());
 }
+
 }  // namespace net::device_bound_sessions

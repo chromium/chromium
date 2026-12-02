@@ -661,6 +661,19 @@ class RegistrationFetcherImpl : public RegistrationFetcher {
     return weak_ptr_factory_.GetWeakPtr();
   }
 
+  void MaybeRaisePriority(
+      unexportable_keys::BackgroundTaskPriority priority) override {
+    if (priority <= priority_) {
+      return;
+    }
+    priority_ = priority;
+    if (url_fetcher_) {
+      url_fetcher_->MaybeShortenTimeout(GetTimeout());
+      // Do this last: changing a request's priority may re-enter.
+      url_fetcher_->MaybeRaisePriority(GetRequestPriority());
+    }
+  }
+
  private:
   void StartFetchWithOptionalKey(
       RegistrationRequestParam& request_params,
@@ -1382,7 +1395,7 @@ class RegistrationFetcherImpl : public RegistrationFetcher {
   net::SiteForCookies site_for_cookies_;
   std::optional<net::NetLogSource> net_log_source_;
   std::optional<url::Origin> original_request_initiator_;
-  const unexportable_keys::BackgroundTaskPriority priority_ =
+  unexportable_keys::BackgroundTaskPriority priority_ =
       unexportable_keys::BackgroundTaskPriority::kBestEffort;
   // This is called once the registration or refresh request completes, whether
   // or not it was successful.

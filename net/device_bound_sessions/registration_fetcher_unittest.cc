@@ -20,6 +20,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
@@ -71,6 +72,8 @@
 #include "net/url_request/url_request_context.h"
 #include "net/url_request/url_request_context_builder.h"
 #include "net/url_request/url_request_filter.h"
+#include "net/url_request/url_request_interceptor.h"
+#include "net/url_request/url_request_job.h"
 #include "net/url_request/url_request_test_util.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -5407,8 +5410,30 @@ TEST_F(RegistrationRefreshTest, CrossOriginScopeWithoutIncludeSiteRejected) {
   ExpectRefreshNetLogStatus("session_ended");
 }
 
+// Serves a job that never completes, reporting each intercepted request to
+// `on_intercept` so tests can inspect it.
+class HungRequestInterceptor : public URLRequestInterceptor {
+ public:
+  explicit HungRequestInterceptor(
+      base::RepeatingCallback<void(URLRequest*)> on_intercept)
+      : on_intercept_(std::move(on_intercept)) {}
+  ~HungRequestInterceptor() override = default;
+
+  std::unique_ptr<URLRequestJob> MaybeInterceptRequest(
+      URLRequest* request) const override {
+    on_intercept_.Run(request);
+    return std::make_unique<URLRequestFailedJob>(
+        request, URLRequestFailedJob::START, ERR_IO_PENDING);
+  }
+
+ private:
+  base::RepeatingCallback<void(URLRequest*)> on_intercept_;
+};
+
 class RegistrationTimeoutTest : public TestWithTaskEnvironment {
  protected:
+  static constexpr char kHungRefreshUrl[] = "https://a.test/refresh";
+
   RegistrationTimeoutTest()
       : TestWithTaskEnvironment(
             base::test::TaskEnvironment::TimeSource::MOCK_TIME),
@@ -5435,6 +5460,55 @@ class RegistrationTimeoutTest : public TestWithTaskEnvironment {
     return *future.Take();
   }
 
+  // Makes requests to `kHungRefreshUrl` hang forever, recording the most recent
+  // one for `hung_request()`.
+  void InterceptHungRefreshRequests() {
+    net::URLRequestFilter::GetInstance()->AddUrlInterceptor(
+        GURL(kHungRefreshUrl),
+        std::make_unique<HungRequestInterceptor>(
+            base::BindLambdaForTesting([this](URLRequest* request) {
+              hung_request_ = request->GetWeakPtr();
+            })));
+  }
+
+  // Returns the most recent request intercepted by
+  // `InterceptHungRefreshRequests()`, or null if there is none or it has been
+  // destroyed.
+  URLRequest* hung_request() const { return hung_request_.get(); }
+
+  // Starts a refresh fetcher whose requests hang, using a new signing key.
+  std::unique_ptr<RegistrationFetcher> StartHungRefreshFetcher(
+      unexportable_keys::BackgroundTaskPriority priority,
+      TestRegistrationCallback& callback) {
+    InterceptHungRefreshRequests();
+    auto param = RegistrationRequestParam::CreateForTesting(
+        GURL(kHungRefreshUrl), kSessionIdentifier, kChallenge,
+        /*authorization=*/std::nullopt);
+    std::unique_ptr<RegistrationFetcher> fetcher =
+        RegistrationFetcher::CreateFetcher(
+            param, session_service(), unexportable_key_service(), context(),
+            IsolationInfo::CreateTransient(/*nonce=*/std::nullopt),
+            SiteForCookies(),
+            /*net_log_source=*/std::nullopt,
+            /*original_request_initiator=*/std::nullopt, priority);
+    fetcher->StartFetchWithExistingKey(param, CreateSigningKey(),
+                                       callback.callback());
+    return fetcher;
+  }
+
+  // Fast-forwards by `delta`, then expects `callback` to have timed out.
+  void FastForwardAndExpectTimeout(base::TimeDelta delta,
+                                   TestRegistrationCallback& callback) {
+    FastForwardBy(delta);
+    ASSERT_TRUE(callback.has_called());
+    EXPECT_THAT(callback.outcome(), IsErrorRegistrationResult());
+    const SessionError* error = callback.outcome().SessionErrorForTesting();
+    ASSERT_TRUE(error);
+    EXPECT_EQ(error->type, SessionError::kNetError);
+    ASSERT_TRUE(error->failed_request.has_value());
+    EXPECT_EQ(error->failed_request->net_error, net::ERR_TIMED_OUT);
+  }
+
  private:
   testing::NiceMock<SessionServiceMock> session_service_;
   std::unique_ptr<URLRequestContext> context_;
@@ -5442,6 +5516,7 @@ class RegistrationTimeoutTest : public TestWithTaskEnvironment {
   unexportable_keys::UnexportableKeyTaskManager task_manager_;
   unexportable_keys::UnexportableKeyServiceImpl unexportable_key_service_{
       task_manager_, kTaskOrigin, crypto::UnexportableKeyProvider::Config()};
+  base::WeakPtr<URLRequest> hung_request_;
 };
 
 TEST_F(RegistrationTimeoutTest, RefreshTimeout) {
@@ -5465,15 +5540,7 @@ TEST_F(RegistrationTimeoutTest, RefreshTimeout) {
 
   fetcher->StartFetchWithExistingKey(param, CreateSigningKey(),
                                      callback.callback());
-  FastForwardBy(base::Seconds(20));
-  callback.WaitForCall();
-
-  EXPECT_THAT(callback.outcome(), IsErrorRegistrationResult());
-  const SessionError* error = callback.outcome().SessionErrorForTesting();
-  ASSERT_TRUE(error);
-  EXPECT_EQ(error->type, SessionError::kNetError);
-  ASSERT_TRUE(error->failed_request.has_value());
-  EXPECT_EQ(error->failed_request->net_error, net::ERR_TIMED_OUT);
+  FastForwardAndExpectTimeout(base::Seconds(20), callback);
 
   histogram_tester.ExpectUniqueSample(
       "Net.DeviceBoundSessions.Refresh.Network.Result", net::ERR_TIMED_OUT, 1);
@@ -5503,19 +5570,72 @@ TEST_F(RegistrationTimeoutTest, RegistrationTimeout) {
                                     callback.callback());
   FastForwardBy(base::Seconds(20));
   EXPECT_FALSE(callback.has_called());
-  FastForwardBy(base::Seconds(10));
-  callback.WaitForCall();
-
-  EXPECT_THAT(callback.outcome(), IsErrorRegistrationResult());
-  const SessionError* error = callback.outcome().SessionErrorForTesting();
-  ASSERT_TRUE(error);
-  EXPECT_EQ(error->type, SessionError::kNetError);
-  ASSERT_TRUE(error->failed_request.has_value());
-  EXPECT_EQ(error->failed_request->net_error, net::ERR_TIMED_OUT);
+  FastForwardAndExpectTimeout(base::Seconds(10), callback);
 
   histogram_tester.ExpectUniqueSample(
       "Net.DeviceBoundSessions.Registration.Network.Result", net::ERR_TIMED_OUT,
       1);
+}
+
+TEST_F(RegistrationTimeoutTest,
+       MaybeRaisePriorityRaisesPriorityAndShortensTimeout) {
+  base::HistogramTester histogram_tester;
+  TestRegistrationCallback callback;
+  std::unique_ptr<RegistrationFetcher> fetcher = StartHungRefreshFetcher(
+      unexportable_keys::BackgroundTaskPriority::kBestEffort, callback);
+  FastForwardBy(base::Seconds(5));
+  ASSERT_TRUE(hung_request());
+  EXPECT_EQ(hung_request()->priority(), IDLE);
+  EXPECT_FALSE(callback.has_called());
+
+  fetcher->MaybeRaisePriority(
+      unexportable_keys::BackgroundTaskPriority::kUserBlocking);
+  EXPECT_EQ(hung_request()->priority(), HIGHEST);
+
+  // The 20s interactive timeout is measured from the upgrade, which is earlier
+  // than the original 30s background deadline.
+  FastForwardBy(base::Seconds(19));
+  EXPECT_FALSE(callback.has_called());
+  FastForwardAndExpectTimeout(base::Seconds(1), callback);
+
+  histogram_tester.ExpectUniqueSample(
+      "Net.DeviceBoundSessions.Refresh.Network.Result", net::ERR_TIMED_OUT, 1);
+}
+
+TEST_F(RegistrationTimeoutTest, MaybeRaisePriorityBeforeRequestStarts) {
+  TestRegistrationCallback callback;
+  std::unique_ptr<RegistrationFetcher> fetcher = StartHungRefreshFetcher(
+      unexportable_keys::BackgroundTaskPriority::kBestEffort, callback);
+  // Challenge signing is still in progress, so no request has been made yet.
+  EXPECT_FALSE(hung_request());
+
+  fetcher->MaybeRaisePriority(
+      unexportable_keys::BackgroundTaskPriority::kUserBlocking);
+
+  // The request made after signing uses the upgraded priority and timeout.
+  FastForwardBy(base::Seconds(19));
+  ASSERT_TRUE(hung_request());
+  EXPECT_EQ(hung_request()->priority(), HIGHEST);
+  EXPECT_FALSE(callback.has_called());
+  FastForwardAndExpectTimeout(base::Seconds(1), callback);
+}
+
+TEST_F(RegistrationTimeoutTest, MaybeRaisePriorityDoesNotLowerPriority) {
+  TestRegistrationCallback callback;
+  std::unique_ptr<RegistrationFetcher> fetcher = StartHungRefreshFetcher(
+      unexportable_keys::BackgroundTaskPriority::kUserBlocking, callback);
+  FastForwardBy(base::Seconds(5));
+  ASSERT_TRUE(hung_request());
+  EXPECT_EQ(hung_request()->priority(), HIGHEST);
+
+  fetcher->MaybeRaisePriority(
+      unexportable_keys::BackgroundTaskPriority::kBestEffort);
+  EXPECT_EQ(hung_request()->priority(), HIGHEST);
+
+  // The original 20s interactive timeout still applies.
+  FastForwardBy(base::Seconds(14));
+  EXPECT_FALSE(callback.has_called());
+  FastForwardAndExpectTimeout(base::Seconds(1), callback);
 }
 
 class RegistrationTokenHelperTest : public testing::Test {

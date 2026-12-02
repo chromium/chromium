@@ -198,6 +198,11 @@ class NET_EXPORT SessionServiceImpl : public SessionService {
   struct ProactiveRefresh {
     std::vector<base::OnceCallback<void(PrewarmResult)>> completion_callbacks;
     base::ElapsedTimer timer;
+    // The fetcher performing the refresh, which `DeferRequestForRefresh()`
+    // raises to user-blocking priority when a deferred request joins while the
+    // fetch is in flight. Null until the fetcher is created (which may wait for
+    // the session key to be restored) and after it is destroyed.
+    base::WeakPtr<RegistrationFetcher> fetcher;
   };
 
   // Parameters required to initiate a session refresh. Encapsulates trigger

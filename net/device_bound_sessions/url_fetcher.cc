@@ -112,6 +112,28 @@ void URLFetcher::Start(base::OnceClosure complete_callback) {
   request_->Start();
 }
 
+void URLFetcher::MaybeRaisePriority(net::RequestPriority priority) {
+  if (priority > request_->priority()) {
+    request_->SetPriority(priority);
+  }
+}
+
+void URLFetcher::MaybeShortenTimeout(base::TimeDelta timeout) {
+  // Never lengthen the timeout. This also keeps a disabled watchdog (with a
+  // non-positive `timeout_`) disabled.
+  if (!timeout.is_positive() || timeout >= timeout_) {
+    return;
+  }
+  timeout_ = timeout;
+  if (watchdog_timer_.IsRunning() &&
+      base::TimeTicks::Now() + timeout < watchdog_timer_.desired_run_time()) {
+    // SAFETY: `watchdog_timer_` is owned by `this` and destroyed before `this`.
+    watchdog_timer_.Start(
+        FROM_HERE, timeout,
+        base::BindOnce(&URLFetcher::OnTimeout, base::Unretained(this)));
+  }
+}
+
 void URLFetcher::OnTimeout() {
   Complete(net::ERR_TIMED_OUT);
 }

@@ -957,12 +957,28 @@ void SessionServiceImpl::DeferRequestForRefresh(
   if (deferred_request_refresh_in_progress) {
     return;
   }
+  auto proactive_it = proactive_requests_.find(session_key);
   bool proactive_refresh_in_progress =
-      proactive_requests_.find(session_key) != proactive_requests_.end();
+      proactive_it != proactive_requests_.end();
   base::UmaHistogramBoolean(
       "Net.DeviceBoundSessions.ProactiveRefreshAlreadyInProgressOnDeferAttempt",
       proactive_refresh_in_progress);
   if (proactive_refresh_in_progress) {
+    // This request joins the in-flight proactive refresh instead of starting a
+    // new one, so that refresh now blocks a user request and needs
+    // user-blocking priority and the interactive timeout:
+    // - If its fetcher exists, raise the fetcher's priority now. This also
+    //   shortens the timeout of its in-flight network request.
+    // - Otherwise the refresh is still waiting for the session key to be
+    //   restored. `OnSessionKeyRestoredForRefresh()` then starts the fetcher
+    //   at user-blocking priority, because this request is in
+    //   `deferred_requests_`.
+    if (base::FeatureList::IsEnabled(
+            features::kDeviceBoundSessionsProactiveRefreshImprovements) &&
+        proactive_it->second.fetcher) {
+      proactive_it->second.fetcher->MaybeRaisePriority(
+          unexportable_keys::BackgroundTaskPriority::kUserBlocking);
+    }
     return;
   }
 
@@ -1830,6 +1846,16 @@ void SessionServiceImpl::OnSessionKeyRestoredForRefresh(
     return;
   }
 
+  // A deferred request may have joined this proactive or prewarm refresh while
+  // the key was being restored, before there was a fetcher for
+  // `DeferRequestForRefresh()` to raise. Start the fetcher at user-blocking
+  // priority then. This is a no-op for a missing-cookie refresh, which already
+  // has that priority.
+  if (base::FeatureList::IsEnabled(
+          features::kDeviceBoundSessionsProactiveRefreshImprovements) &&
+      deferred_requests_.contains(session_key)) {
+    params.priority = unexportable_keys::BackgroundTaskPriority::kUserBlocking;
+  }
   RefreshSessionInternal(std::move(params), session_key, *key_id);
 }
 
@@ -1933,6 +1959,15 @@ base::WeakPtr<RegistrationFetcher> SessionServiceImpl::RefreshSessionInternal(
           net_log_source_for_refresh, params.initiator, params.priority);
   base::WeakPtr<RegistrationFetcher> weak_fetcher = fetcher->AsWeakPtr();
   registration_fetchers_.insert(std::move(fetcher));
+  // Let `DeferRequestForRefresh()` raise this fetcher's priority if a deferred
+  // request joins the proactive refresh while the fetch is in flight. Store the
+  // fetcher before starting the fetch, which can complete synchronously (e.g.
+  // when the signing quota is exceeded) and remove the `proactive_requests_`
+  // entry.
+  if (ProactiveRefresh* proactive_refresh =
+          base::FindOrNull(proactive_requests_, session_key)) {
+    proactive_refresh->fetcher = weak_fetcher;
+  }
   if (key_id) {
     weak_fetcher->StartFetchWithExistingKey(registration_param, *key_id,
                                             std::move(callback));
@@ -2067,7 +2102,9 @@ void SessionServiceImpl::MaybeStartProactiveRefresh(
   // Requests that are deferred while the restore is in flight join this
   // proactive refresh, so they wait on an unwrap at `kUserVisible` priority
   // (see `RestoreSessionKey()`) rather than starting their own at
-  // `kUserBlocking`.
+  // `kUserBlocking`. Joining doesn't raise the unwrap's priority
+  // (crbug.com/591070725), but it does raise the refresh's (see
+  // `DeferRequestForRefresh()`).
   const bool needs_key_restore = !session->unexportable_key_id().has_value();
   if (needs_key_restore) {
     // TODO(crbug.com/591070118): Clean up once
