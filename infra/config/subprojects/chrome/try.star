@@ -159,6 +159,10 @@ chrome_internal_verifier(
 )
 
 chrome_internal_verifier(
+    builder = "webview-arm64-pinlist",
+)
+
+chrome_internal_verifier(
     builder = "android-internal-binary-size",
 )
 
