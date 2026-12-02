@@ -14,7 +14,6 @@
 #include "components/enterprise/buildflags/buildflags.h"
 #include "components/enterprise/common/proto/synced/browser_events.pb.h"
 #include "components/enterprise/connectors/core/common.h"
-#include "components/enterprise/connectors/core/realtime_reporting_client_base.h"
 #include "components/enterprise/data_controls/core/browser/clipboard_context.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/safe_browsing/core/common/proto/csd.pb.h"
@@ -26,7 +25,13 @@
 #include "components/enterprise/data_controls/core/browser/verdict.h"
 #endif  // BUILDFLAG(ENTERPRISE_DATA_CONTROLS)
 
+namespace base {
+class DictValue;
+}  // namespace base
+
 namespace enterprise_connectors {
+
+class RealtimeReportingClientBase;
 
 // An event router that collects safe browsing events and then sends
 // events to reporting server.
