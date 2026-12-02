@@ -21,6 +21,7 @@ std::string ReferrerHeaderValueForNavigation(const GURL& destination,
       .spec();
 }
 
+// LINT.IfChange(PolicyForNavigation)
 net::ReferrerPolicy PolicyForNavigation(const GURL& destination,
                                         const web::Referrer& referrer) {
   // Based on the matching logic in
@@ -47,7 +48,9 @@ net::ReferrerPolicy PolicyForNavigation(const GURL& destination,
   }
   NOTREACHED();
 }
+// LINT.ThenChange(:ReferrerPolicyFromString)
 
+// LINT.IfChange(ReferrerPolicyFromString)
 ReferrerPolicy ReferrerPolicyFromString(std::string_view policy) {
   // https://w3c.github.io/webappsec-referrer-policy/#determine-policy-for-token
   if (policy == "never" || policy == "no-referrer") {
@@ -56,7 +59,7 @@ ReferrerPolicy ReferrerPolicyFromString(std::string_view policy) {
   if (policy == "origin") {
     return ReferrerPolicyOrigin;
   }
-  if (policy == "default" || policy == "no-referrer-when-downgrade") {
+  if (policy == "no-referrer-when-downgrade") {
     return ReferrerPolicyNoReferrerWhenDowngrade;
   }
   if (policy == "origin-when-cross-origin") {
@@ -71,10 +74,11 @@ ReferrerPolicy ReferrerPolicyFromString(std::string_view policy) {
   if (policy == "strict-origin") {
     return ReferrerPolicyStrictOrigin;
   }
-  if (policy == "strict-origin-when-cross-origin") {
+  if (policy == "default" || policy == "strict-origin-when-cross-origin") {
     return ReferrerPolicyStrictOriginWhenCrossOrigin;
   }
   return ReferrerPolicyDefault;
 }
+// LINT.ThenChange(:PolicyForNavigation)
 
 }  // namespace web

@@ -303,11 +303,13 @@ TEST_F(ReferrerUtilTest, PolicyFromString) {
           ReferrerPolicyAlways,
       },
 
-      // Per the spec, "default" maps to NoReferrerWhenDowngrade; the
-      // Default enum value is not actually a spec'd value.
+      // Per Blink's SecurityPolicy::ReferrerPolicyFromString() and the W3C
+      // default referrer policy, "default" maps to
+      // ReferrerPolicyStrictOriginWhenCrossOrigin; the Default enum value
+      // represents an unset or unrecognized policy.
       {
           "default",
-          ReferrerPolicyNoReferrerWhenDowngrade,
+          ReferrerPolicyStrictOriginWhenCrossOrigin,
       },
 
       // Invalid values maps to Default
