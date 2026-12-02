@@ -393,6 +393,8 @@ void CallStackProfileMetricsProvider::ReceiveProfile(
   }
 
   if (profile.trigger_event() != SampledProfile::PERIODIC_HEAP_COLLECTION &&
+      profile.trigger_event() !=
+          SampledProfile::PERIODIC_HEAP_CHURN_COLLECTION &&
       !SamplingProfilerReportingEnabled()) {
     return;
   }
@@ -463,10 +465,13 @@ void CallStackProfileMetricsProvider::ProvideCurrentSessionData(
 #endif
 
   for (auto& profile : profiles) {
-    // Only heap samples should ever be received if SamplingProfilerReporting is
-    // disabled.
+    // Only heap and heap churn samples should ever be received if
+    // SamplingProfilerReporting is disabled.
     DCHECK(SamplingProfilerReportingEnabled() ||
-           profile.trigger_event() == SampledProfile::PERIODIC_HEAP_COLLECTION);
+           profile.trigger_event() ==
+               SampledProfile::PERIODIC_HEAP_COLLECTION ||
+           profile.trigger_event() ==
+               SampledProfile::PERIODIC_HEAP_CHURN_COLLECTION);
     *uma_proto->add_sampled_profile() = std::move(profile);
   }
 }

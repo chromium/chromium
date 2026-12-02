@@ -296,6 +296,37 @@ TEST_F(CallStackProfileMetricsProviderTest, CpuProfileNotProvidedWithoutFinch) {
             uma_proto.sampled_profile(1).trigger_event());
 }
 
+// Checks that heap churn profiles are reported like heap profiles when sampling
+// CPU Finch is disabled.
+TEST_F(CallStackProfileMetricsProviderTest,
+       HeapChurnProfileProvidedWithoutFinch) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSamplingProfilerReporting);
+  CallStackProfileMetricsProvider provider;
+  base::TimeTicks profile_start_time = base::TimeTicks::Now();
+
+  SampledProfile churn_profile;
+  churn_profile.set_trigger_event(
+      SampledProfile::PERIODIC_HEAP_CHURN_COLLECTION);
+
+  // Unserialized profile.
+  CallStackProfileMetricsProvider::ReceiveProfile(profile_start_time,
+                                                  churn_profile);
+
+  // Serialized profile.
+  CallStackProfileMetricsProvider::ReceiveSerializedProfile(
+      profile_start_time, /*is_heap_profile=*/true,
+      SerializeProfile(churn_profile));
+
+  ChromeUserMetricsExtension uma_proto;
+  provider.ProvideCurrentSessionData(&uma_proto);
+  ASSERT_EQ(2, uma_proto.sampled_profile_size());
+  EXPECT_EQ(SampledProfile::PERIODIC_HEAP_CHURN_COLLECTION,
+            uma_proto.sampled_profile(0).trigger_event());
+  EXPECT_EQ(SampledProfile::PERIODIC_HEAP_CHURN_COLLECTION,
+            uma_proto.sampled_profile(1).trigger_event());
+}
+
 #if BUILDFLAG(IS_CHROMEOS)
 
 namespace {
