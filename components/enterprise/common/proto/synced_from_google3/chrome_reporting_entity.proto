@@ -202,4 +202,21 @@ message Profile {
   // At least one of Device.client_id or Profile.client_id is Required.
   // Client UUID identifying the current user session associated with `dm_token`
   string client_id = 5;
+
+  // Type of the Chrome profile. Mirrors `ClientMetadata.Profile.ProfileType` in
+  // Chromium `connectors.proto`.
+  enum ProfileType {
+    // Default value, e.g. set by a client that predates this field.
+    PROFILE_TYPE_UNSPECIFIED = 0;
+    // A regular profile.
+    REGULAR = 1;
+    // An enterprise isolated mode profile.
+    ISOLATED = 2;
+  }
+
+  // Optional. Indicates whether this profile is a regular or enterprise
+  // isolated mode profile.
+  ProfileType profile_type = 8;
+
+  reserved 6, 7;
 }
