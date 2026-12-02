@@ -1,7 +1,7 @@
 Name: libva-fake-driver
 URL: https://chromium.googlesource.com/chromiumos/platform/libva-fake-driver/
 Version: N/A
-Revision: 04f902b9ba9f8083b19d22e7b55591bbcaae31c0
+Revision: cde6b4b4f3df52bfcaa0e28b1991345e1c506d87
 Update Mechanism: Autoroll
 License: BSD-3-Clause
 License File: LICENSE
