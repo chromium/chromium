@@ -96,11 +96,14 @@ class CORE_EXPORT SelectionModifier {
   const LocalFrame& GetFrame() const { return *frame_; }
 
   static bool ShouldAlwaysUseDirectionalSelection(const LocalFrame&);
-  VisibleSelectionInFlatTree PrepareToModifySelection(
-      SelectionModifyAlteration,
-      SelectionModifyDirection) const;
+  VisibleSelectionInFlatTree PrepareToModifySelection(SelectionModifyAlteration,
+                                                      SelectionModifyDirection,
+                                                      TextGranularity) const;
   TextDirection DirectionOfEnclosingBlock() const;
   TextDirection LineDirectionOfFocus() const;
+  TextDirection LineBoundaryDirectionAt(
+      const VisiblePositionInFlatTree& position) const;
+  TextDirection DirectionForExtend(TextGranularity granularity) const;
   TextDirection TextDirectionOfFocus() const;
   VisiblePositionInFlatTree PositionForPlatform(bool is_get_start) const;
   VisiblePositionInFlatTree StartForPlatform() const;

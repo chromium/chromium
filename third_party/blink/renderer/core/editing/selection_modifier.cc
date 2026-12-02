@@ -213,11 +213,12 @@ std::optional<TextDirection> DirectionAt(
 
 // TODO(xiaochengh): Deduplicate code with |DirectionAt()|.
 std::optional<TextDirection> LineDirectionAt(
-    const PositionInFlatTreeWithAffinity& position) {
+    const PositionInFlatTreeWithAffinity& position,
+    EditingBoundaryCrossingRule rule = kCanCrossEditingBoundary) {
   if (position.IsNull())
     return std::nullopt;
   const PositionInFlatTreeWithAffinity adjusted =
-      ComputeInlineAdjustedPosition(position);
+      ComputeInlineAdjustedPosition(position, rule);
   if (adjusted.IsNull())
     return std::nullopt;
 
@@ -230,6 +231,15 @@ std::optional<TextDirection> LineDirectionAt(
   }
 
   return std::nullopt;
+}
+
+// Matches LogicalStartOfLineAlgorithm / LogicalEndOfLineAlgorithm: normalize
+// block-anchored positions without crossing editing boundaries so a position
+// like div@0 before a non-editable inline-flex stays in the outer inline
+// formatting context instead of resolving inside the nested box.
+std::optional<TextDirection> LineBoundaryBaseDirectionAt(
+    const PositionInFlatTreeWithAffinity& position) {
+  return LineDirectionAt(position, kCannotCrossEditingBoundary);
 }
 
 TextDirection DirectionOf(const VisibleSelectionInFlatTree& visible_selection) {
@@ -255,20 +265,57 @@ TextDirection SelectionModifier::LineDirectionOfFocus() const {
       .value_or(DirectionOfEnclosingBlockOf(selection_.Focus()));
 }
 
+TextDirection SelectionModifier::LineBoundaryDirectionAt(
+    const VisiblePositionInFlatTree& position) const {
+  if (!RuntimeEnabledFeatures::
+          SelectionLineBoundaryUsesLineDirectionEnabled()) {
+    return DirectionOfEnclosingBlock();
+  }
+  if (std::optional<TextDirection> line_direction =
+          LineBoundaryBaseDirectionAt(position.ToPositionWithAffinity())) {
+    return *line_direction;
+  }
+  return position.IsNotNull()
+             ? DirectionOfEnclosingBlockOf(position.DeepEquivalent())
+             : DirectionOfEnclosingBlock();
+}
+
+TextDirection SelectionModifier::DirectionForExtend(
+    TextGranularity granularity) const {
+  return granularity == TextGranularity::kLineBoundary
+             ? LineBoundaryDirectionAt(selection_.VisibleFocus())
+             : DirectionOfEnclosingBlock();
+}
+
 TextDirection SelectionModifier::TextDirectionOfFocus() const {
   return DirectionAt(selection_.VisibleFocus().ToPositionWithAffinity())
       .value_or(DirectionOfEnclosingBlockOf(selection_.Focus()));
 }
 
+static TextDirection DirectionForAnchorStart(
+    const VisibleSelectionInFlatTree& visible_selection,
+    TextGranularity granularity) {
+  if (granularity == TextGranularity::kLineBoundary &&
+      RuntimeEnabledFeatures::SelectionLineBoundaryUsesLineDirectionEnabled()) {
+    return LineBoundaryBaseDirectionAt(
+               visible_selection.VisibleFocus().ToPositionWithAffinity())
+        .value_or(DirectionOfEnclosingBlockOf(visible_selection.Focus()));
+  }
+  return DirectionOf(visible_selection);
+}
+
 static bool IsAnchorStart(const VisibleSelectionInFlatTree& visible_selection,
-                          SelectionModifyDirection direction) {
+                          SelectionModifyDirection direction,
+                          TextGranularity granularity) {
   switch (direction) {
     case SelectionModifyDirection::kRight:
-      return DirectionOf(visible_selection) == TextDirection::kLtr;
+      return DirectionForAnchorStart(visible_selection, granularity) ==
+             TextDirection::kLtr;
     case SelectionModifyDirection::kForward:
       return true;
     case SelectionModifyDirection::kLeft:
-      return DirectionOf(visible_selection) != TextDirection::kLtr;
+      return DirectionForAnchorStart(visible_selection, granularity) !=
+             TextDirection::kLtr;
     case SelectionModifyDirection::kBackward:
       return false;
   }
@@ -283,7 +330,8 @@ static bool IsAnchorStart(const VisibleSelectionInFlatTree& visible_selection,
 // |VisibleSelectionInFlatTree::validate()| for range selection.
 VisibleSelectionInFlatTree SelectionModifier::PrepareToModifySelection(
     SelectionModifyAlteration alter,
-    SelectionModifyDirection direction) const {
+    SelectionModifyDirection direction,
+    TextGranularity granularity) const {
   const VisibleSelectionInFlatTree& visible_selection =
       CreateVisibleSelection(current_selection_);
   if (alter != SelectionModifyAlteration::kExtend)
@@ -301,8 +349,9 @@ VisibleSelectionInFlatTree SelectionModifier::PrepareToModifySelection(
   // different positions than start and end (e.g. after a double-click to
   // select a word).
   const bool anchor_is_start =
-      selection_is_directional_ ? visible_selection.IsAnchorFirst()
-                                : IsAnchorStart(visible_selection, direction);
+      selection_is_directional_
+          ? visible_selection.IsAnchorFirst()
+          : IsAnchorStart(visible_selection, direction, granularity);
   if (anchor_is_start) {
     builder.SetAsForwardSelection(range);
   } else {
@@ -374,9 +423,9 @@ VisiblePositionInFlatTree SelectionModifier::ModifyExtendingRightInternal(
   // The difference between modifyExtendingRight and modifyExtendingForward is:
   // modifyExtendingForward always extends forward logically.
   // modifyExtendingRight behaves the same as modifyExtendingForward except for
-  // extending character or word, it extends forward logically if the enclosing
-  // block is LTR direction, but it extends backward logically if the enclosing
-  // block is RTL direction.
+  // extending character or word (enclosing block direction) or lineboundary
+  // (resolved line base direction), where it extends forward logically for LTR
+  // and backward logically for RTL.
   switch (granularity) {
     case TextGranularity::kCharacter:
       if (RuntimeEnabledFeatures::BidiVisualOrderCaretMovementEnabled()) {
@@ -404,8 +453,14 @@ VisiblePositionInFlatTree SelectionModifier::ModifyExtendingRightInternal(
       return CreateVisiblePosition(PreviousWordPosition(
           ComputeVisibleFocus(selection_).DeepEquivalent()));
     case TextGranularity::kLineBoundary:
-      if (DirectionOfEnclosingBlock() == TextDirection::kLtr)
+      // Uses the focus line's base direction to map right to forward/backward.
+      // On macOS, boundary extension always grows VisibleStart backward or
+      // VisibleEnd forward (never shrinks), so for a range spanning lines with
+      // opposite base directions this may grow the non-focus line.
+      if (LineBoundaryDirectionAt(selection_.VisibleFocus()) ==
+          TextDirection::kLtr) {
         return ModifyExtendingForwardInternal(granularity);
+      }
       return ModifyExtendingBackwardInternal(granularity);
     case TextGranularity::kSentence:
     case TextGranularity::kLine:
@@ -423,8 +478,9 @@ VisiblePositionInFlatTree SelectionModifier::ModifyExtendingRight(
     TextGranularity granularity) {
   const VisiblePositionInFlatTree& pos =
       ModifyExtendingRightInternal(granularity);
-  if (DirectionOfEnclosingBlock() == TextDirection::kLtr)
+  if (DirectionForExtend(granularity) == TextDirection::kLtr) {
     return AdjustForwardPositionForUserSelectAll(pos);
+  }
   return AdjustBackwardPositionForUserSelectAll(pos);
 }
 
@@ -534,9 +590,10 @@ VisiblePositionInFlatTree SelectionModifier::ModifyMovingRight(
       }
       // TODO(editing-dev): Implement all of the above.
       return ModifyMovingForward(granularity);
-    case TextGranularity::kLineBoundary:
-      return RightBoundaryOfLine(StartForPlatform(),
-                                 DirectionOfEnclosingBlock());
+    case TextGranularity::kLineBoundary: {
+      const VisiblePositionInFlatTree start = StartForPlatform();
+      return RightBoundaryOfLine(start, LineBoundaryDirectionAt(start));
+    }
   }
   NOTREACHED() << static_cast<int>(granularity);
 }
@@ -598,9 +655,9 @@ VisiblePositionInFlatTree SelectionModifier::ModifyExtendingLeftInternal(
   // The difference between modifyExtendingLeft and modifyExtendingBackward is:
   // modifyExtendingBackward always extends backward logically.
   // modifyExtendingLeft behaves the same as modifyExtendingBackward except for
-  // extending character or word, it extends backward logically if the enclosing
-  // block is LTR direction, but it extends forward logically if the enclosing
-  // block is RTL direction.
+  // extending character or word (enclosing block direction) or lineboundary
+  // (resolved line base direction), where it extends backward logically for LTR
+  // and forward logically for RTL.
   switch (granularity) {
     case TextGranularity::kCharacter:
       if (RuntimeEnabledFeatures::BidiVisualOrderCaretMovementEnabled()) {
@@ -628,8 +685,14 @@ VisiblePositionInFlatTree SelectionModifier::ModifyExtendingLeftInternal(
       return CreateVisiblePosition(NextWordPositionForPlatform(
           ComputeVisibleFocus(selection_).DeepEquivalent()));
     case TextGranularity::kLineBoundary:
-      if (DirectionOfEnclosingBlock() == TextDirection::kLtr)
+      // Uses the focus line's base direction to map left to backward/forward.
+      // On macOS, boundary extension always grows VisibleStart backward or
+      // VisibleEnd forward (never shrinks), so for a range spanning lines with
+      // opposite base directions this may grow the non-focus line.
+      if (LineBoundaryDirectionAt(selection_.VisibleFocus()) ==
+          TextDirection::kLtr) {
         return ModifyExtendingBackwardInternal(granularity);
+      }
       return ModifyExtendingForwardInternal(granularity);
     case TextGranularity::kSentence:
     case TextGranularity::kLine:
@@ -646,8 +709,9 @@ VisiblePositionInFlatTree SelectionModifier::ModifyExtendingLeft(
     TextGranularity granularity) {
   const VisiblePositionInFlatTree& pos =
       ModifyExtendingLeftInternal(granularity);
-  if (DirectionOfEnclosingBlock() == TextDirection::kLtr)
+  if (DirectionForExtend(granularity) == TextDirection::kLtr) {
     return AdjustBackwardPositionForUserSelectAll(pos);
+  }
   return AdjustForwardPositionForUserSelectAll(pos);
 }
 
@@ -756,9 +820,10 @@ VisiblePositionInFlatTree SelectionModifier::ModifyMovingLeft(
       }
       // FIXME: Implement all of the above.
       return ModifyMovingBackward(granularity);
-    case TextGranularity::kLineBoundary:
-      return LeftBoundaryOfLine(StartForPlatform(),
-                                DirectionOfEnclosingBlock());
+    case TextGranularity::kLineBoundary: {
+      const VisiblePositionInFlatTree start = StartForPlatform();
+      return LeftBoundaryOfLine(start, LineBoundaryDirectionAt(start));
+    }
   }
   NOTREACHED() << static_cast<int>(granularity);
 }
@@ -865,7 +930,7 @@ bool SelectionModifier::Modify(SelectionModifyAlteration alter,
   DocumentLifecycle::DisallowTransitionScope disallow_transition(
       GetFrame().GetDocument()->Lifecycle());
 
-  selection_ = PrepareToModifySelection(alter, direction);
+  selection_ = PrepareToModifySelection(alter, direction, granularity);
   if (selection_.IsNone())
     return false;
 
@@ -956,12 +1021,16 @@ bool SelectionModifier::Modify(SelectionModifyAlteration alter,
                                  .Extend(position.DeepEquivalent())
                                  .Build();
       } else {
-        TextDirection text_direction = DirectionOfEnclosingBlock();
-        if (direction == SelectionModifyDirection::kForward ||
-            (text_direction == TextDirection::kLtr &&
-             direction == SelectionModifyDirection::kRight) ||
-            (text_direction == TextDirection::kRtl &&
-             direction == SelectionModifyDirection::kLeft)) {
+        bool extend_forward = direction == SelectionModifyDirection::kForward;
+        if (!extend_forward &&
+            direction != SelectionModifyDirection::kBackward) {
+          const TextDirection text_direction = DirectionForExtend(granularity);
+          extend_forward = (text_direction == TextDirection::kLtr &&
+                            direction == SelectionModifyDirection::kRight) ||
+                           (text_direction == TextDirection::kRtl &&
+                            direction == SelectionModifyDirection::kLeft);
+        }
+        if (extend_forward) {
           current_selection_ =
               SelectionInFlatTree::Builder()
                   .Collapse(selection_.IsAnchorFirst()
@@ -1014,9 +1083,11 @@ bool SelectionModifier::ModifyWithPageGranularity(
       GetFrame().GetDocument()->Lifecycle());
 
   selection_ = PrepareToModifySelection(
-      alter, direction == SelectionModifyVerticalDirection::kUp
-                 ? SelectionModifyDirection::kBackward
-                 : SelectionModifyDirection::kForward);
+      alter,
+      direction == SelectionModifyVerticalDirection::kUp
+          ? SelectionModifyDirection::kBackward
+          : SelectionModifyDirection::kForward,
+      TextGranularity::kLine);
 
   VisiblePositionInFlatTree pos;
   LayoutUnit x_pos;

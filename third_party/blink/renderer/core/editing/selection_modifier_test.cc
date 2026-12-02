@@ -12,8 +12,10 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/html/forms/html_opt_group_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
 #include "third_party/blink/renderer/core/html/html_div_element.h"
 #include "third_party/blink/renderer/core/html/shadow/shadow_element_names.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 
 namespace blink {
 
@@ -614,6 +616,445 @@ TEST_F(SelectionModifierTest, MoveByLineSkipsInlineBlockPseudoElement) {
     EXPECT_EQ("<div>aaaaaaaa</div><div class=\"after\">b|</div>",
               GetSelectionTextFromBody(result));
   }
+}
+
+// https://crbug.com/590772371
+TEST_F(SelectionModifierTest, LineBoundaryPlaintextOppositeDirection) {
+  // LTR plaintext line inside dir="rtl".
+  {
+    const SelectionInDomTree selection = SetSelectionTextToBody(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">abc| def</p></div>");
+    SelectionModifier move_left(GetFrame(), selection);
+    move_left.Modify(SelectionModifyAlteration::kMove,
+                     SelectionModifyDirection::kLeft,
+                     TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">|abc def</p></div>",
+        GetSelectionTextFromBody(move_left.Selection().AsSelection()));
+
+    SelectionModifier move_right(GetFrame(), selection);
+    move_right.Modify(SelectionModifyAlteration::kMove,
+                      SelectionModifyDirection::kRight,
+                      TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">abc def|</p></div>",
+        GetSelectionTextFromBody(move_right.Selection().AsSelection()));
+
+    SelectionModifier extend_left(GetFrame(), selection);
+    extend_left.Modify(SelectionModifyAlteration::kExtend,
+                       SelectionModifyDirection::kLeft,
+                       TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">|abc^ def</p></div>",
+        GetSelectionTextFromBody(extend_left.Selection().AsSelection()));
+
+    SelectionModifier extend_right(GetFrame(), selection);
+    extend_right.Modify(SelectionModifyAlteration::kExtend,
+                        SelectionModifyDirection::kRight,
+                        TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">abc^ def|</p></div>",
+        GetSelectionTextFromBody(extend_right.Selection().AsSelection()));
+  }
+
+  // RTL plaintext line inside dir="ltr".
+  {
+    const SelectionInDomTree selection = SetSelectionTextToBody(
+        "<div contenteditable dir=\"ltr\">"
+        "<p style=\"unicode-bidi: plaintext\">"
+        "\xD7\x90\xD7\x91\xD7\x92| \xD7\x93\xD7\x94\xD7\x95</p></div>");
+    SelectionModifier move_left(GetFrame(), selection);
+    move_left.Modify(SelectionModifyAlteration::kMove,
+                     SelectionModifyDirection::kLeft,
+                     TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"ltr\">"
+        "<p style=\"unicode-bidi: plaintext\">"
+        "\xD7\x90\xD7\x91\xD7\x92 \xD7\x93\xD7\x94\xD7\x95|</p></div>",
+        GetSelectionTextFromBody(move_left.Selection().AsSelection()));
+
+    SelectionModifier move_right(GetFrame(), selection);
+    move_right.Modify(SelectionModifyAlteration::kMove,
+                      SelectionModifyDirection::kRight,
+                      TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"ltr\">"
+        "<p style=\"unicode-bidi: plaintext\">"
+        "|\xD7\x90\xD7\x91\xD7\x92 \xD7\x93\xD7\x94\xD7\x95</p></div>",
+        GetSelectionTextFromBody(move_right.Selection().AsSelection()));
+
+    SelectionModifier extend_left(GetFrame(), selection);
+    extend_left.Modify(SelectionModifyAlteration::kExtend,
+                       SelectionModifyDirection::kLeft,
+                       TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"ltr\">"
+        "<p style=\"unicode-bidi: plaintext\">"
+        "\xD7\x90\xD7\x91\xD7\x92^ \xD7\x93\xD7\x94\xD7\x95|</p></div>",
+        GetSelectionTextFromBody(extend_left.Selection().AsSelection()));
+
+    SelectionModifier extend_right(GetFrame(), selection);
+    extend_right.Modify(SelectionModifyAlteration::kExtend,
+                        SelectionModifyDirection::kRight,
+                        TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"ltr\">"
+        "<p style=\"unicode-bidi: plaintext\">"
+        "|\xD7\x90\xD7\x91\xD7\x92^ \xD7\x93\xD7\x94\xD7\x95</p></div>",
+        GetSelectionTextFromBody(extend_right.Selection().AsSelection()));
+  }
+
+  // Without unicode-bidi: plaintext, base direction stays dir="rtl".
+  {
+    const SelectionInDomTree selection = SetSelectionTextToBody(
+        "<div contenteditable dir=\"rtl\"><p>abc| def</p></div>");
+    SelectionModifier move_left(GetFrame(), selection);
+    move_left.Modify(SelectionModifyAlteration::kMove,
+                     SelectionModifyDirection::kLeft,
+                     TextGranularity::kLineBoundary);
+    EXPECT_EQ("<div contenteditable dir=\"rtl\"><p>abc def|</p></div>",
+              GetSelectionTextFromBody(move_left.Selection().AsSelection()));
+  }
+
+  // Kill switch disabled preserves legacy enclosing-block behavior.
+  {
+    ScopedSelectionLineBoundaryUsesLineDirectionForTest disabled(false);
+    const SelectionInDomTree selection = SetSelectionTextToBody(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">abc| def</p></div>");
+    SelectionModifier move_left(GetFrame(), selection);
+    move_left.Modify(SelectionModifyAlteration::kMove,
+                     SelectionModifyDirection::kLeft,
+                     TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">abc def|</p></div>",
+        GetSelectionTextFromBody(move_left.Selection().AsSelection()));
+
+    SelectionModifier extend_left(GetFrame(), selection);
+    extend_left.Modify(SelectionModifyAlteration::kExtend,
+                       SelectionModifyDirection::kLeft,
+                       TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">abc^ def|</p></div>",
+        GetSelectionTextFromBody(extend_left.Selection().AsSelection()));
+  }
+}
+
+// https://crbug.com/590772371
+TEST_F(SelectionModifierTest, LineBoundaryInlineRtlEditingHost) {
+  const SelectionInDomTree selection = SetSelectionTextToBody(
+      "<div dir=\"rtl\"><span contenteditable>"
+      "\xD7\x90\xD7\x91\xD7\x92| \xD7\x93\xD7\x94\xD7\x95</span></div>");
+  SelectionModifier move_left(GetFrame(), selection);
+  move_left.Modify(SelectionModifyAlteration::kMove,
+                   SelectionModifyDirection::kLeft,
+                   TextGranularity::kLineBoundary);
+  EXPECT_EQ(
+      "<div dir=\"rtl\"><span contenteditable>"
+      "\xD7\x90\xD7\x91\xD7\x92 \xD7\x93\xD7\x94\xD7\x95|</span></div>",
+      GetSelectionTextFromBody(move_left.Selection().AsSelection()));
+
+  SelectionModifier move_right(GetFrame(), selection);
+  move_right.Modify(SelectionModifyAlteration::kMove,
+                    SelectionModifyDirection::kRight,
+                    TextGranularity::kLineBoundary);
+  EXPECT_EQ(
+      "<div dir=\"rtl\"><span contenteditable>"
+      "|\xD7\x90\xD7\x91\xD7\x92 \xD7\x93\xD7\x94\xD7\x95</span></div>",
+      GetSelectionTextFromBody(move_right.Selection().AsSelection()));
+}
+
+// https://crbug.com/590772371
+TEST_F(SelectionModifierTest, LineBoundaryTextareaDirAutoSecondParagraph) {
+  SetBodyContent(
+      "<textarea dir=\"auto\">"
+      "\xD7\x90\xD7\x91\xD7\x92 \xD7\x93\xD7\x94\xD7\x95\n"
+      "abc def</textarea>");
+  auto* textarea = To<HTMLTextAreaElement>(QuerySelector("textarea"));
+  textarea->Focus();
+  // Line 1 is 7 UTF-16 code units + '\n' = offset 8; offset 11 is "abc| def".
+  textarea->SetSelectionRange(11, 11);
+  Selection().Modify(SelectionModifyAlteration::kMove,
+                     SelectionModifyDirection::kLeft,
+                     TextGranularity::kLineBoundary, SetSelectionBy::kUser);
+  EXPECT_EQ(8u, textarea->selectionStart());
+  EXPECT_EQ(8u, textarea->selectionEnd());
+
+  textarea->SetSelectionRange(11, 11);
+  Selection().Modify(SelectionModifyAlteration::kMove,
+                     SelectionModifyDirection::kRight,
+                     TextGranularity::kLineBoundary, SetSelectionBy::kUser);
+  EXPECT_EQ(15u, textarea->selectionStart());
+  EXPECT_EQ(15u, textarea->selectionEnd());
+
+  textarea->SetSelectionRange(11, 11);
+  Selection().Modify(SelectionModifyAlteration::kExtend,
+                     SelectionModifyDirection::kLeft,
+                     TextGranularity::kLineBoundary, SetSelectionBy::kUser);
+  EXPECT_EQ(8u, textarea->selectionStart());
+  EXPECT_EQ(11u, textarea->selectionEnd());
+
+  textarea->SetSelectionRange(11, 11);
+  Selection().Modify(SelectionModifyAlteration::kExtend,
+                     SelectionModifyDirection::kRight,
+                     TextGranularity::kLineBoundary, SetSelectionBy::kUser);
+  EXPECT_EQ(11u, textarea->selectionStart());
+  EXPECT_EQ(15u, textarea->selectionEnd());
+}
+
+// https://crbug.com/590772371
+TEST_F(SelectionModifierTest, LineBoundaryPlaintextMacGrowSelection) {
+  GetFrame().GetSettings()->SetEditingBehaviorType(
+      mojom::EditingBehavior::kEditingMacBehavior);
+  // Forward range in an LTR plaintext line inside dir="rtl".
+  {
+    const SelectionInDomTree selection = SetSelectionTextToBody(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">abc ^def| ghi</p></div>");
+    SelectionModifier extend_left(GetFrame(), selection);
+    extend_left.SetSelectionIsDirectional(true);
+    extend_left.Modify(SelectionModifyAlteration::kExtend,
+                       SelectionModifyDirection::kLeft,
+                       TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">^abc def| ghi</p></div>",
+        GetSelectionTextFromBody(extend_left.Selection().AsSelection()));
+
+    SelectionModifier extend_right(GetFrame(), selection);
+    extend_right.SetSelectionIsDirectional(true);
+    extend_right.Modify(SelectionModifyAlteration::kExtend,
+                        SelectionModifyDirection::kRight,
+                        TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">abc ^def ghi|</p></div>",
+        GetSelectionTextFromBody(extend_right.Selection().AsSelection()));
+  }
+
+  // Backward range in an LTR plaintext line inside dir="rtl".
+  {
+    const SelectionInDomTree selection = SetSelectionTextToBody(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">abc |def^ ghi</p></div>");
+    SelectionModifier extend_left(GetFrame(), selection);
+    extend_left.SetSelectionIsDirectional(true);
+    extend_left.Modify(SelectionModifyAlteration::kExtend,
+                       SelectionModifyDirection::kLeft,
+                       TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">|abc def^ ghi</p></div>",
+        GetSelectionTextFromBody(extend_left.Selection().AsSelection()));
+
+    SelectionModifier extend_right(GetFrame(), selection);
+    extend_right.SetSelectionIsDirectional(true);
+    extend_right.Modify(SelectionModifyAlteration::kExtend,
+                        SelectionModifyDirection::kRight,
+                        TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">abc |def ghi^</p></div>",
+        GetSelectionTextFromBody(extend_right.Selection().AsSelection()));
+  }
+
+  // Non-directional range (default macOS state after mouse/double-click).
+  {
+    const SelectionInDomTree selection = SetSelectionTextToBody(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">abc ^def| ghi</p></div>");
+    SelectionModifier extend_left(GetFrame(), selection);
+    extend_left.Modify(SelectionModifyAlteration::kExtend,
+                       SelectionModifyDirection::kLeft,
+                       TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">|abc def^ ghi</p></div>",
+        GetSelectionTextFromBody(extend_left.Selection().AsSelection()));
+
+    SelectionModifier extend_right(GetFrame(), selection);
+    extend_right.Modify(SelectionModifyAlteration::kExtend,
+                        SelectionModifyDirection::kRight,
+                        TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">abc ^def ghi|</p></div>",
+        GetSelectionTextFromBody(extend_right.Selection().AsSelection()));
+  }
+
+  // Non-directional range whose endpoint text directions differ from the line
+  // base direction (embedded RTL run inside LTR plaintext line).
+  {
+    const SelectionInDomTree selection = SetSelectionTextToBody(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">"
+        "abc ^\xD7\x90\xD7\x91\xD7\x92 def| ghi</p></div>");
+    SelectionModifier extend_right(GetFrame(), selection);
+    extend_right.Modify(SelectionModifyAlteration::kExtend,
+                        SelectionModifyDirection::kRight,
+                        TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">"
+        "abc ^\xD7\x90\xD7\x91\xD7\x92 def ghi|</p></div>",
+        GetSelectionTextFromBody(extend_right.Selection().AsSelection()));
+
+    SelectionModifier extend_left(GetFrame(), selection);
+    extend_left.Modify(SelectionModifyAlteration::kExtend,
+                       SelectionModifyDirection::kLeft,
+                       TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">"
+        "|abc \xD7\x90\xD7\x91\xD7\x92 def^ ghi</p></div>",
+        GetSelectionTextFromBody(extend_left.Selection().AsSelection()));
+  }
+
+  // Non-directional range spanning only an embedded RTL run inside LTR
+  // plaintext line.
+  {
+    const SelectionInDomTree selection = SetSelectionTextToBody(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">"
+        "abc ^\xD7\x90\xD7\x91\xD7\x92| ghi</p></div>");
+    SelectionModifier extend_right(GetFrame(), selection);
+    extend_right.Modify(SelectionModifyAlteration::kExtend,
+                        SelectionModifyDirection::kRight,
+                        TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div contenteditable dir=\"rtl\">"
+        "<p style=\"unicode-bidi: plaintext\">"
+        "abc ^\xD7\x90\xD7\x91\xD7\x92 ghi|</p></div>",
+        GetSelectionTextFromBody(extend_right.Selection().AsSelection()));
+  }
+
+  // Non-directional mixed-run range inside an inline RTL editing host where
+  // DirectionOfEnclosingBlockOf() stops at the inline host.
+  {
+    const SelectionInDomTree selection = SetSelectionTextToBody(
+        "<div dir=\"rtl\"><span contenteditable>"
+        "^\xD7\x90\xD7\x91\xD7\x92 abc| \xD7\x93\xD7\x94\xD7\x95"
+        "</span></div>");
+    SelectionModifier extend_right(GetFrame(), selection);
+    extend_right.Modify(SelectionModifyAlteration::kExtend,
+                        SelectionModifyDirection::kRight,
+                        TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div dir=\"rtl\"><span contenteditable>"
+        "|\xD7\x90\xD7\x91\xD7\x92 abc^ \xD7\x93\xD7\x94\xD7\x95"
+        "</span></div>",
+        GetSelectionTextFromBody(extend_right.Selection().AsSelection()));
+
+    SelectionModifier extend_left(GetFrame(), selection);
+    extend_left.Modify(SelectionModifyAlteration::kExtend,
+                       SelectionModifyDirection::kLeft,
+                       TextGranularity::kLineBoundary);
+    EXPECT_EQ(
+        "<div dir=\"rtl\"><span contenteditable>"
+        "^\xD7\x90\xD7\x91\xD7\x92 abc \xD7\x93\xD7\x94\xD7\x95|"
+        "</span></div>",
+        GetSelectionTextFromBody(extend_left.Selection().AsSelection()));
+  }
+}
+
+// https://crbug.com/590772371
+TEST_F(SelectionModifierTest, LineBoundaryBlockAnchoredBeforeAtomicInlineFlex) {
+  SetBodyContent(
+      "<div id=\"editable\" contenteditable style=\"unicode-bidi: plaintext\">"
+      "<wbr><span style=\"display:inline-flex\" contenteditable=\"false\">1"
+      "</span>"
+      "<span style=\"display:inline-flex\" contenteditable=\"false\">2</span>"
+      "\xD7\x90\xD7\x91\xD7\x92</div>");
+  const Element& editable = *GetElementById("editable");
+  const Position before_wbr = Position::BeforeNode(*editable.firstChild());
+  const SelectionInDomTree selection =
+      SelectionInDomTree::Builder().Collapse(before_wbr).Build();
+
+  // Outer plaintext line resolves RTL (first strong char is Hebrew), so Left
+  // goes to the visual left end (after Hebrew text) and Right stays at start.
+  SelectionModifier move_left(GetFrame(), selection);
+  move_left.Modify(SelectionModifyAlteration::kMove,
+                   SelectionModifyDirection::kLeft,
+                   TextGranularity::kLineBoundary);
+  EXPECT_EQ(
+      "<div contenteditable id=\"editable\" style=\"unicode-bidi: plaintext\">"
+      "<wbr><span contenteditable=\"false\" style=\"display:inline-flex\">1"
+      "</span>"
+      "<span contenteditable=\"false\" style=\"display:inline-flex\">2</span>"
+      "\xD7\x90\xD7\x91\xD7\x92|</div>",
+      GetSelectionTextFromBody(move_left.Selection().AsSelection()));
+
+  SelectionModifier move_right(GetFrame(), selection);
+  move_right.Modify(SelectionModifyAlteration::kMove,
+                    SelectionModifyDirection::kRight,
+                    TextGranularity::kLineBoundary);
+  EXPECT_EQ(
+      "<div contenteditable id=\"editable\" style=\"unicode-bidi: plaintext\">"
+      "|<wbr><span contenteditable=\"false\" style=\"display:inline-flex\">1"
+      "</span>"
+      "<span contenteditable=\"false\" style=\"display:inline-flex\">2</span>"
+      "\xD7\x90\xD7\x91\xD7\x92</div>",
+      GetSelectionTextFromBody(move_right.Selection().AsSelection()));
+
+  SelectionModifier extend_left(GetFrame(), selection);
+  extend_left.Modify(SelectionModifyAlteration::kExtend,
+                     SelectionModifyDirection::kLeft,
+                     TextGranularity::kLineBoundary);
+  SelectionModifier extend_forward(GetFrame(), selection);
+  extend_forward.Modify(SelectionModifyAlteration::kExtend,
+                        SelectionModifyDirection::kForward,
+                        TextGranularity::kLineBoundary);
+  EXPECT_EQ(GetSelectionTextFromBody(extend_forward.Selection().AsSelection()),
+            GetSelectionTextFromBody(extend_left.Selection().AsSelection()));
+  EXPECT_EQ(move_left.Selection().Focus(), extend_left.Selection().Focus());
+
+  // Mirror: dir="rtl" container with RTL inner inline-flex spans and LTR outer
+  // plaintext line (first strong char is 'a'). Both CSS dir and inner boxes are
+  // RTL, so only the outer line resolves LTR.
+  SetBodyContent(
+      "<div id=\"editable_ltr\" contenteditable dir=\"rtl\" "
+      "style=\"unicode-bidi: plaintext\">"
+      "<wbr><span contenteditable=\"false\" style=\"display:inline-flex\">"
+      "\xD7\x90</span>"
+      "<span contenteditable=\"false\" style=\"display:inline-flex\">"
+      "\xD7\x91</span>abc</div>");
+  const Element& editable_ltr = *GetElementById("editable_ltr");
+  const SelectionInDomTree ltr_selection =
+      SelectionInDomTree::Builder()
+          .Collapse(Position::BeforeNode(*editable_ltr.firstChild()))
+          .Build();
+  SelectionModifier ltr_right(GetFrame(), ltr_selection);
+  ltr_right.Modify(SelectionModifyAlteration::kMove,
+                   SelectionModifyDirection::kRight,
+                   TextGranularity::kLineBoundary);
+  EXPECT_EQ(
+      "<div contenteditable dir=\"rtl\" id=\"editable_ltr\" "
+      "style=\"unicode-bidi: plaintext\">"
+      "<wbr><span contenteditable=\"false\" style=\"display:inline-flex\">"
+      "\xD7\x90</span>"
+      "<span contenteditable=\"false\" style=\"display:inline-flex\">"
+      "\xD7\x91</span>abc|</div>",
+      GetSelectionTextFromBody(ltr_right.Selection().AsSelection()));
+
+  SelectionModifier ltr_left(GetFrame(), ltr_selection);
+  ltr_left.Modify(SelectionModifyAlteration::kMove,
+                  SelectionModifyDirection::kLeft,
+                  TextGranularity::kLineBoundary);
+  EXPECT_EQ(
+      "<div contenteditable dir=\"rtl\" id=\"editable_ltr\" "
+      "style=\"unicode-bidi: plaintext\">"
+      "|<wbr><span contenteditable=\"false\" style=\"display:inline-flex\">"
+      "\xD7\x90</span>"
+      "<span contenteditable=\"false\" style=\"display:inline-flex\">"
+      "\xD7\x91</span>abc</div>",
+      GetSelectionTextFromBody(ltr_left.Selection().AsSelection()));
 }
 
 }  // namespace blink

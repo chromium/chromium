@@ -6444,6 +6444,14 @@
       status: "stable",
     },
     {
+      // Uses the line's resolved base direction (e.g. from unicode-bidi:
+      // plaintext) instead of the enclosing block's CSS direction for left and
+      // right line-boundary movement and extension.
+      // See https://crbug.com/590772371
+      name: "SelectionLineBoundaryUsesLineDirection",
+      status: "stable",
+    },
+    {
       // Skip pseudo-element inline leaves in AbstractLineBox::PositionForPoint.
       // See https://crbug.com/589812279
       name: "SelectionLineSkipPseudoElement",
