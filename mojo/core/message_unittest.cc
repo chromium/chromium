@@ -496,6 +496,37 @@ TEST_F(MessageTest, GetMessageDataWithHandles) {
   EXPECT_EQ(MOJO_RESULT_OK, MojoClose(h[1]));
 }
 
+TEST_F(MessageTest, GetMessageDataWithNoHandles) {
+  MojoHandle a, b;
+  CreateMessagePipe(&a, &b);
+  MojoTestBase::WriteMessage(a, "hello");
+  EXPECT_EQ(MOJO_RESULT_OK, WaitForSignals(b, MOJO_HANDLE_SIGNAL_READABLE));
+
+  MojoMessageHandle message_handle;
+  EXPECT_EQ(MOJO_RESULT_OK, MojoReadMessage(b, nullptr, &message_handle));
+
+  // Ask for the handles with room for 2 (there should be 0).
+  void* buffer;
+  uint32_t num_bytes;
+  std::array<MojoHandle, 2> handles = {};
+  uint32_t num_handles = 2;
+  EXPECT_EQ(MOJO_RESULT_OK,
+            MojoGetMessageData(message_handle, nullptr, &buffer, &num_bytes,
+                               handles.data(), &num_handles));
+  EXPECT_EQ(0u, num_handles);
+
+  // A message which never had any handles can be asked for them again.
+  num_handles = 2;
+  EXPECT_EQ(MOJO_RESULT_OK,
+            MojoGetMessageData(message_handle, nullptr, &buffer, &num_bytes,
+                               handles.data(), &num_handles));
+  EXPECT_EQ(0u, num_handles);
+
+  EXPECT_EQ(MOJO_RESULT_OK, MojoDestroyMessage(message_handle));
+  MojoClose(a);
+  MojoClose(b);
+}
+
 TEST_F(MessageTest, ReadMessageWithContextAsSerializedMessage) {
   bool message_was_destroyed = false;
   std::unique_ptr<TestMessageBase> message =

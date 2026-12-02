@@ -78,6 +78,36 @@ fn test_message_pipe() {
     // Everything else is automatically dropped and closed.
 }
 
+#[gtest(RustSystemAPITestSuite, MojoGetMessageDataNoHandlesTest)]
+fn test_get_message_data_no_handles() {
+    let (handle0, handle1) = mojo_ffi::message_pipe::MojoCreateMessagePipe().unwrap();
+
+    // Send a message which has a payload but no handles.
+    let mut message =
+        mojo_ffi::message::MojoCreateMessage(mojo_ffi::message::CreateMessageFlags::empty());
+    let message_bytes = 42424242u64.to_ne_bytes();
+    mojo_ffi::message::MojoAppendMessageData(
+        &mut message,
+        mojo_ffi::message::AppendMessageDataFlags::COMMIT_SIZE,
+        &message_bytes,
+        vec![],
+    )
+    .unwrap();
+    mojo_ffi::message_pipe::MojoWriteMessage(&handle0, message).unwrap();
+    let read_message = mojo_ffi::message_pipe::MojoReadMessage(&handle1).unwrap();
+
+    // Ask for the handles, although the message has none.
+    let mut read_handles = [std::mem::MaybeUninit::<mojo_ffi::UntypedHandle>::zeroed()];
+    let data_status = mojo_ffi::message::MojoGetMessageData(&read_message, Some(&mut read_handles));
+    let mojo_ffi::message::GetMessageDataStatus::Success { bytes, num_handles_written } =
+        data_status
+    else {
+        panic!("MojoGetMessageData failed");
+    };
+    expect_eq!(bytes, message_bytes.as_slice());
+    expect_eq!(num_handles_written, 0);
+}
+
 #[gtest(RustSystemAPITestSuite, MojoSharedBufferTest)]
 fn test_shared_buffer() {
     let num_bytes: u64 = 1024;

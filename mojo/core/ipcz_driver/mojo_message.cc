@@ -250,7 +250,7 @@ IpczResult MojoMessage::GetData(void** buffer,
     *num_bytes = base::checked_cast<uint32_t>(data_.size());
   }
 
-  if (!consume_handles || handles_.empty()) {
+  if (!consume_handles) {
     return MOJO_RESULT_OK;
   }
 
@@ -258,6 +258,9 @@ IpczResult MojoMessage::GetData(void** buffer,
   uint32_t required_capacity = base::checked_cast<uint32_t>(handles_.size());
   if (num_handles) {
     *num_handles = required_capacity;
+  }
+  if (handles_.empty()) {
+    return MOJO_RESULT_OK;
   }
   if (!handles || capacity < required_capacity) {
     return MOJO_RESULT_RESOURCE_EXHAUSTED;
