@@ -14,7 +14,7 @@ rust_static_library("wrapper") {
 
   cxx_bindings = [ "lib.rs" ]
 
-  public_deps = [ ":wrapper_functions" ]
+  cxx_public_deps = [ ":wrapper_functions" ]
   deps = [
     "//third_party/rust/serde/v1:lib",
     "//third_party/rust/serde_json_lenient/v0_2:lib",

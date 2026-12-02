@@ -26,7 +26,7 @@ rust_static_library("system") {
     "//third_party/rust/cxx/v1:lib",
   ]
   cxx_deps = [ "//base" ]
-  public_deps = [ ":scoped_handle_interop_cc" ]
+  cxx_public_deps = [ ":scoped_handle_interop_cc" ]
 }
 
 source_set("scoped_handle_interop_cc") {

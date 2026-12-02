@@ -96,7 +96,7 @@ rust_static_library("dmg_ffi_bridge") {
   cxx_bindings = [ "rust/ffi.rs" ]
 
   deps = [ ":dmg_parser" ]
-  public_deps = [ ":read_stream_bridge_hdr" ]
+  cxx_public_deps = [ ":read_stream_bridge_hdr" ]
 }
 
 config("dmg_public_config") {

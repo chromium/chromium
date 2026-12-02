@@ -119,6 +119,12 @@ import("//build/rust/gni_impl/rust_target.gni")
 #     from `deps` means that `rustc`, Clippy, and Crubit don't need to wait
 #     until these C++ targets are built.
 #
+#   cxx_public_deps (optional)
+#     C++ targets that only the C++ side of `cxx_bindings` needs and that must
+#     be in `public_deps` of the generated C++ bindings target (e.g. when C++
+#     consumers need those headers for `gn check`).  Like `cxx_deps`, these are
+#     not dependencies of the Rust crate.
+#
 #   cpp_api_from_rust (optional)
 #     A dictionary that (if present) opts-into using Crubit's
 #     `cpp_api_from_rust` (aka `cc_bindings_from_rs`) tool to generate a C++

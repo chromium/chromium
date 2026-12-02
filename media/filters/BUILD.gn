@@ -43,7 +43,7 @@ if (media_use_symphonia_demuxer) {
     cxx_bindings = [ "symphonia_demuxer_bridge.rs" ]
     visibility = [ ":*" ]
     deps = [ "//third_party/rust/symphonia/v0_6:lib" ]
-    public_deps = [ ":symphonia_source_bridge" ]
+    cxx_public_deps = [ ":symphonia_source_bridge" ]
   }
 }
 

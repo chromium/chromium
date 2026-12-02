@@ -431,7 +431,7 @@ rust_static_library("url_rust") {
     "url.rs",
   ]
   allow_unsafe = true
-  public_deps = [
+  cxx_public_deps = [
     ":url",
     ":url_shim",
   ]

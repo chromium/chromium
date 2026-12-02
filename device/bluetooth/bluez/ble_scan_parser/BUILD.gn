@@ -22,7 +22,7 @@ rust_static_library("lib") {
 
   allow_unsafe = true
   cxx_bindings = [ "cxx.rs" ]
-  public_deps = [ ":wrapper_functions" ]
+  cxx_public_deps = [ ":wrapper_functions" ]
 }
 
 # C++ FFI glue for the Rust parser.

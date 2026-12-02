@@ -37,6 +37,10 @@ set_defaults("rust_cxx") {
 #   C++ targets on which the headers depend in order to build
 #   successfully.
 #
+# public_deps (optional)
+#   C++ targets whose headers are exposed to consumers of the generated
+#   C++ bindings target (e.g. for `gn check`).
+#
 # export_symbols
 #   Whether the C++ side of the bindings should be exported
 #   from any shared objects in which it finds itself.
@@ -169,6 +173,7 @@ template("rust_cxx") {
     forward_variables_from(invoker,
                            [
                              "deps",
+                             "public_deps",
                              "allow_circular_includes_from",
                            ])
 
@@ -177,7 +182,10 @@ template("rust_cxx") {
       visibility = invoker.visibility
     }
     sources = get_target_outputs(":${target_name}_gen")
-    public_deps = [ ":${target_name}_gen" ]
+    if (!defined(public_deps)) {
+      public_deps = []
+    }
+    public_deps += [ ":${target_name}_gen" ]
     if (!defined(deps)) {
       deps = []
     }

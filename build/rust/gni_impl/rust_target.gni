@@ -464,6 +464,11 @@ template("rust_target") {
       assert(_cxx_bindings != [], "`cxx_deps` requires `cxx_bindings`")
       _cxx_deps += invoker.cxx_deps
     }
+    _cxx_public_deps = []
+    if (defined(invoker.cxx_public_deps)) {
+      assert(_cxx_bindings != [], "`cxx_public_deps` requires `cxx_bindings`")
+      _cxx_public_deps = invoker.cxx_public_deps
+    }
 
     # Include the `chromium` crate in all first-party code. Third-party code
     # (and the `chromium` crate itself) opts out by setting
@@ -582,6 +587,7 @@ template("rust_target") {
                                    "allow_circular_includes_from",
                                    "configs",
                                    "cxx_deps",
+                                   "cxx_public_deps",
                                    "deps",
                                    "features",
                                    "inputs",
@@ -671,6 +677,7 @@ template("rust_target") {
         }
         sources = _cxx_bindings
         deps = _cxx_deps + _public_deps
+        public_deps = _cxx_public_deps
         configs = _configs
 
         forward_variables_from(invoker, [ "allow_circular_includes_from" ])
@@ -682,7 +689,10 @@ template("rust_target") {
     } else {
       assert(!defined(invoker.allow_circular_includes_from),
              "`allow_circular_includes_from` requires `cxx_bindings`")
-      not_needed([ "_cxx_deps" ])
+      not_needed([
+                   "_cxx_deps",
+                   "_cxx_public_deps",
+                 ])
     }
 
     if (_enable_clippy_for_this_target ||
