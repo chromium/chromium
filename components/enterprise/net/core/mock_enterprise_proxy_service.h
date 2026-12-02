@@ -5,7 +5,6 @@
 #ifndef COMPONENTS_ENTERPRISE_NET_CORE_MOCK_ENTERPRISE_PROXY_SERVICE_H_
 #define COMPONENTS_ENTERPRISE_NET_CORE_MOCK_ENTERPRISE_PROXY_SERVICE_H_
 
-#include "base/observer_list.h"
 #include "components/enterprise/net/core/enterprise_proxy_service.h"
 #include "net/proxy_resolution/proxy_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -16,9 +15,6 @@ class MockEnterpriseProxyService : public EnterpriseProxyService {
  public:
   MockEnterpriseProxyService();
   ~MockEnterpriseProxyService() override;
-
-  void AddObserver(Observer* observer) override;
-  void RemoveObserver(Observer* observer) override;
 
   void NotifyObservers();
 
@@ -31,9 +27,6 @@ class MockEnterpriseProxyService : public EnterpriseProxyService {
 
   MOCK_METHOD(void, ForceRefreshAllConfigs, (), (override));
   MOCK_METHOD(bool, IsRefreshInProgress, (), (const, override));
-
- private:
-  base::ObserverList<Observer> observers_;
 };
 
 }  // namespace enterprise_net

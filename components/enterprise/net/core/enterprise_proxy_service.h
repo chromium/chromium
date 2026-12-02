@@ -26,6 +26,7 @@
 #include "components/enterprise/net/core/types.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/pref_change_registrar.h"
+#include "components/proxy_config/dynamic_routing_overlay_provider.h"
 #include "net/base/auth.h"
 #include "net/base/network_change_notifier.h"
 #include "net/http/http_response_headers.h"
@@ -53,6 +54,7 @@ namespace enterprise_net {
 // configurations fetched from their configured Provisioning Domain (PvD).
 class EnterpriseProxyService
     : public KeyedService,
+      public proxy_config::DynamicRoutingOverlayProvider,
       public ProxyProvisioningDomainManager::Observer,
       public net::NetworkChangeNotifier::NetworkChangeObserver,
       public EnterpriseNetworkAuthService::Observer {
@@ -63,9 +65,9 @@ class EnterpriseProxyService
     // completes, or dynamic routing rules update).
     virtual void OnDynamicProxyConfigsStatusChanged() = 0;
 
-    // Called during Shutdown(), used by non-keyed service classes (e.g.
-    // PrefProxyConfigTrackerImpl) to maintain lifetime and reset their
-    // ScopedObservation before the service is destroyed.
+    // Called during `Shutdown()` or destruction, used by non-keyed service
+    // classes to maintain lifetime and reset their `base::ScopedObservation`
+    // before the service is destroyed.
     virtual void OnEnterpriseProxyServiceDestroyed() {}
   };
 
@@ -169,12 +171,6 @@ class EnterpriseProxyService
   FindMatchingProxyEndpoint(const GURL& destination_url,
                             const net::ProxyChain& proxy_chain) const;
 
-  // Returns the `net::ProxyConfig::DynamicRoutingConfig` concatenated
-  // from all valid active Provisioning Domain configs, with ordering strictly
-  // preserved and all browser-side PvD metadata removed.
-  virtual net::ProxyConfig::DynamicRoutingConfig GetDynamicRoutingConfig()
-      const;
-
   // Returns a dictionary containing detailed debugging information for all
   // managed Provisioning Domains and active fetch states.
   virtual base::DictValue GetDebugInfo() const;
@@ -207,13 +203,22 @@ class EnterpriseProxyService
   virtual void FetchProxyAuthCredentials(ProxyAuthChallengeMatch match,
                                          ProxyAuthChallengeCallback callback);
 
- protected:
-  // Protected constructor for test doubles (e.g. MockEnterpriseProxyService).
-  EnterpriseProxyService();
+  // Forces a new fetch for all managed Provisioning Domains.
+  virtual void ForceRefreshAllConfigs();
 
- public:
   // KeyedService:
   void Shutdown() override;
+
+  // proxy_config::DynamicRoutingOverlayProvider:
+  void AddDynamicRoutingOverlayObserver(
+      proxy_config::DynamicRoutingOverlayProvider::Observer* observer) override;
+  void RemoveDynamicRoutingOverlayObserver(
+      proxy_config::DynamicRoutingOverlayProvider::Observer* observer) override;
+  // Returns the `net::ProxyConfig::DynamicRoutingConfig` concatenated from all
+  // valid active Provisioning Domain configs, with ordering strictly preserved
+  // and all browser-side PvD metadata removed.
+  net::ProxyConfig::DynamicRoutingConfig GetDynamicRoutingConfig()
+      const override;
 
   // ProxyProvisioningDomainManager::Observer:
   void OnProvisioningDomainStateChanged(
@@ -226,8 +231,11 @@ class EnterpriseProxyService
   // EnterpriseNetworkAuthService::Observer:
   void OnAccountStateChanged() override;
 
-  // Forces a new fetch for all managed Provisioning Domains.
-  virtual void ForceRefreshAllConfigs();
+ protected:
+  // Protected constructor and helper for test doubles (e.g.
+  // `MockEnterpriseProxyService`).
+  EnterpriseProxyService();
+  void NotifyDynamicRoutingStatusChanged();
 
  private:
   friend class EnterpriseProxyServiceTest;
@@ -273,6 +281,8 @@ class EnterpriseProxyService
   void OnProxyAuthTokenFetched(PendingAuthRequest* request,
                                AccessTokenResult token_result);
 
+  void NotifyObserversOfDestruction();
+
   const raw_ptr<PrefService> pref_service_;
   const raw_ptr<EnterpriseNetworkAuthService> auth_service_;
 
@@ -289,6 +299,9 @@ class EnterpriseProxyService
 
   PrefChangeRegistrar pref_change_registrar_;
   base::ObserverList<Observer> observers_;
+  base::ObserverList<proxy_config::DynamicRoutingOverlayProvider::Observer,
+                     /*check_empty=*/true>
+      dynamic_routing_overlay_observers_;
 
   // In-memory list of provisioning domain state machines matching policy.
   std::vector<std::unique_ptr<ProxyProvisioningDomainManager>>

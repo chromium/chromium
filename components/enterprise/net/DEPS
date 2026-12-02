@@ -1,5 +1,6 @@
 include_rules = [
   "+components/error_page/common",
+  "+components/proxy_config/dynamic_routing_overlay_provider.h",
   "+components/tabs/public",
   "+content/public/browser",
   "+content/public/test",

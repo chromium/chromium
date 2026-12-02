@@ -55,7 +55,8 @@ ProxyServiceFactory::CreatePrefProxyConfigTrackerOfProfile(
     PrefService* profile_prefs,
     PrefService* local_state_prefs,
     policy::PolicyService* policy_service,
-    enterprise_net::EnterpriseProxyService* enterprise_proxy_service,
+    proxy_config::DynamicRoutingOverlayProvider*
+        dynamic_routing_overlay_provider,
     bool record_affiliation_metrics) {
 #if BUILDFLAG(IS_CHROMEOS)
   return std::make_unique<ash::ProxyConfigServiceImpl>(
@@ -63,7 +64,8 @@ ProxyServiceFactory::CreatePrefProxyConfigTrackerOfProfile(
 #else
   return std::make_unique<PrefProxyConfigTrackerImpl>(
       profile_prefs, /*proxy_config_service_task_runner=*/nullptr,
-      policy_service, enterprise_proxy_service, record_affiliation_metrics);
+      policy_service, dynamic_routing_overlay_provider,
+      record_affiliation_metrics);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 }
 

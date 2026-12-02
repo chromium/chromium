@@ -15,6 +15,7 @@
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/enterprise/buildflags/buildflags.h"
+#include "components/proxy_config/dynamic_routing_overlay_provider.h"
 #include "components/proxy_config/pref_proxy_config_tracker_impl.h"
 #include "content/public/browser/browser_thread.h"
 #include "extensions/buildflags/buildflags.h"
@@ -23,6 +24,7 @@
 
 #if BUILDFLAG(ENTERPRISE_PROXY)
 #include "chrome/browser/enterprise/net/enterprise_proxy_service_factory.h"
+#include "components/enterprise/net/core/enterprise_proxy_service.h"
 #endif  // BUILDFLAG(ENTERPRISE_PROXY)
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -56,16 +58,17 @@ ProxyConfigMonitor::ProxyConfigMonitor(Profile* profile,
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   if (!pref_proxy_config_tracker_) {
-    enterprise_net::EnterpriseProxyService* enterprise_proxy_service = nullptr;
+    proxy_config::DynamicRoutingOverlayProvider*
+        dynamic_routing_overlay_provider = nullptr;
 #if BUILDFLAG(ENTERPRISE_PROXY)
-    enterprise_proxy_service =
+    dynamic_routing_overlay_provider =
         EnterpriseProxyServiceFactory::GetForProfile(profile);
 #endif  // BUILDFLAG(ENTERPRISE_PROXY)
     pref_proxy_config_tracker_ =
         ProxyServiceFactory::CreatePrefProxyConfigTrackerOfProfile(
             profile->GetPrefs(), g_browser_process->local_state(),
             profile->GetProfilePolicyConnector()->policy_service(),
-            enterprise_proxy_service, record_affiliation_metrics);
+            dynamic_routing_overlay_provider, record_affiliation_metrics);
   }
 
   proxy_config_service_ = ProxyServiceFactory::CreateProxyConfigService(

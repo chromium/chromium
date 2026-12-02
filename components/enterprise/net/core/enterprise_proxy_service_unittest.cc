@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -29,6 +30,7 @@
 #include "components/policy/core/common/policy_logger.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/proxy_config/dynamic_routing_overlay_provider.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/version_info/channel.h"
 #include "net/base/mock_network_change_notifier.h"
@@ -58,6 +60,32 @@ class MockObserver : public EnterpriseProxyService::Observer {
   ~MockObserver() override = default;
 
   MOCK_METHOD(void, OnDynamicProxyConfigsStatusChanged, (), (override));
+};
+
+class MockDynamicRoutingOverlayObserver
+    : public proxy_config::DynamicRoutingOverlayProvider::Observer {
+ public:
+  explicit MockDynamicRoutingOverlayObserver(
+      proxy_config::DynamicRoutingOverlayProvider* provider) {
+    observation_.Observe(provider);
+  }
+  ~MockDynamicRoutingOverlayObserver() override = default;
+
+  bool IsObserving() const { return observation_.IsObserving(); }
+  int destroyed_count() const { return destroyed_count_; }
+
+  // proxy_config::DynamicRoutingOverlayProvider::Observer:
+  MOCK_METHOD(void, OnDynamicRoutingOverlayChanged, (), (override));
+  void OnDynamicRoutingOverlayProviderDestroyed() override {
+    ++destroyed_count_;
+    observation_.Reset();
+  }
+
+ private:
+  int destroyed_count_ = 0;
+  base::ScopedObservation<proxy_config::DynamicRoutingOverlayProvider,
+                          proxy_config::DynamicRoutingOverlayProvider::Observer>
+      observation_{this};
 };
 
 constexpr char kTestDomain1[] = "domain1.example.com";
@@ -2028,6 +2056,85 @@ TEST_F(EnterpriseProxyServiceUserAgentTest, CredentialsReplacePvdUserAgent) {
   ASSERT_TRUE(future.Get<1>().has_value());
   EXPECT_EQ(u"x-user-agent=Mozilla%2F5.0+(iPhone%3B+CPU)+CriOS%2F1.0",
             future.Get<1>()->username());
+}
+
+TEST_F(EnterpriseProxyServiceTest, DynamicRoutingOverlayProviderLifecycle) {
+  CreateService();
+  proxy_config::DynamicRoutingOverlayProvider* provider = service_.get();
+  MockDynamicRoutingOverlayObserver overlay_observer(provider);
+
+  testing::InSequence seq;
+  EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged())
+      .WillOnce([&] {
+        EXPECT_TRUE(provider->GetDynamicRoutingConfig().is_update_in_progress);
+      })
+      .WillOnce([&] {
+        const net::ProxyConfig::DynamicRoutingConfig cfg =
+            provider->GetDynamicRoutingConfig();
+        EXPECT_FALSE(cfg.is_update_in_progress);
+        EXPECT_EQ(1u, cfg.routing_rules.size());
+      })
+      .WillOnce([&] {
+        const net::ProxyConfig::DynamicRoutingConfig cfg =
+            provider->GetDynamicRoutingConfig();
+        EXPECT_FALSE(cfg.is_update_in_progress);
+        EXPECT_TRUE(cfg.routing_rules.empty());
+      });
+
+  SetPolicyDomains({kTestDomain2});
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return service_->IsRefreshInProgress(); }));
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  test_url_loader_factory_.SimulateResponseForPendingRequest(
+      "https://domain2.example.com/.well-known/pvd", kValidPvdJson2);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !service_->IsRefreshInProgress(); }));
+
+  SetPolicyDomains({});
+
+  EXPECT_TRUE(overlay_observer.IsObserving());
+  service_->Shutdown();
+  EXPECT_EQ(1, overlay_observer.destroyed_count());
+  EXPECT_FALSE(overlay_observer.IsObserving());
+
+  // Destroying the service after Shutdown() must not double-notify.
+  service_.reset();
+  EXPECT_EQ(1, overlay_observer.destroyed_count());
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       ObserversNotifiedOnDestructionWithoutShutdown) {
+  class ServiceDestructionObserver : public EnterpriseProxyService::Observer {
+   public:
+    explicit ServiceDestructionObserver(EnterpriseProxyService* service) {
+      observation_.Observe(service);
+    }
+    bool IsObserving() const { return observation_.IsObserving(); }
+    bool destroyed_called() const { return destroyed_called_; }
+    void OnDynamicProxyConfigsStatusChanged() override {}
+    void OnEnterpriseProxyServiceDestroyed() override {
+      destroyed_called_ = true;
+      observation_.Reset();
+    }
+
+   private:
+    bool destroyed_called_ = false;
+    base::ScopedObservation<EnterpriseProxyService,
+                            EnterpriseProxyService::Observer>
+        observation_{this};
+  };
+
+  CreateService();
+  ServiceDestructionObserver service_observer(service_.get());
+  MockDynamicRoutingOverlayObserver overlay_observer(service_.get());
+
+  EXPECT_TRUE(service_observer.IsObserving());
+  EXPECT_TRUE(overlay_observer.IsObserving());
+  service_.reset();
+  EXPECT_TRUE(service_observer.destroyed_called());
+  EXPECT_FALSE(service_observer.IsObserving());
+  EXPECT_EQ(1, overlay_observer.destroyed_count());
+  EXPECT_FALSE(overlay_observer.IsObserving());
 }
 
 }  // namespace

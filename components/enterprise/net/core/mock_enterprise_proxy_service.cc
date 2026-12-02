@@ -10,16 +10,8 @@ MockEnterpriseProxyService::MockEnterpriseProxyService() = default;
 
 MockEnterpriseProxyService::~MockEnterpriseProxyService() = default;
 
-void MockEnterpriseProxyService::AddObserver(Observer* observer) {
-  observers_.AddObserver(observer);
-}
-
-void MockEnterpriseProxyService::RemoveObserver(Observer* observer) {
-  observers_.RemoveObserver(observer);
-}
-
 void MockEnterpriseProxyService::NotifyObservers() {
-  observers_.Notify(&Observer::OnDynamicProxyConfigsStatusChanged);
+  NotifyDynamicRoutingStatusChanged();
 }
 
 }  // namespace enterprise_net

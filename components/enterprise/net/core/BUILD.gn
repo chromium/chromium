@@ -54,7 +54,10 @@ static_library("core") {
       "types.cc",
       "utils.cc",
     ]
-    public_deps += [ "//components/policy/core/browser" ]
+    public_deps += [
+      "//components/policy/core/browser",
+      "//components/proxy_config:dynamic_routing_overlay_provider",
+    ]
     deps = [
       "//components/enterprise/browser/identifiers",
       "//components/error_page/common",

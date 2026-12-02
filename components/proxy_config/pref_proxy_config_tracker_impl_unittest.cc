@@ -14,19 +14,21 @@
 #include "base/functional/function_ref.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/observer_list.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "build/buildflag.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "components/policy/core/common/mock_policy_service.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_service.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/proxy_config/dynamic_routing_overlay_provider.h"
 #include "components/proxy_config/proxy_config_dictionary.h"
 #include "components/proxy_config/proxy_config_pref_names.h"
 #include "net/base/host_port_pair.h"
@@ -40,11 +42,6 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
-
-#if BUILDFLAG(ENTERPRISE_PROXY)
-#include "components/enterprise/net/core/enterprise_proxy_service.h"
-#include "components/enterprise/net/core/mock_enterprise_proxy_service.h"
-#endif  // BUILDFLAG(ENTERPRISE_PROXY)
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
     BUILDFLAG(IS_ANDROID)
@@ -60,10 +57,6 @@
 
 using testing::_;
 using testing::Mock;
-
-#if BUILDFLAG(ENTERPRISE_PROXY)
-using enterprise_net::MockEnterpriseProxyService;
-#endif  // BUILDFLAG(ENTERPRISE_PROXY)
 
 namespace {
 
@@ -115,6 +108,44 @@ class MockObserver : public net::ProxyConfigService::Observer {
                     net::ProxyConfigService::ConfigAvailability));
 };
 
+class TestDynamicRoutingOverlayProvider
+    : public proxy_config::DynamicRoutingOverlayProvider {
+ public:
+  TestDynamicRoutingOverlayProvider() = default;
+  ~TestDynamicRoutingOverlayProvider() override { NotifyProviderDestroyed(); }
+
+  void SetDynamicRoutingConfig(
+      net::ProxyConfig::DynamicRoutingConfig dynamic_config,
+      bool notify = true) {
+    dynamic_config_ = std::move(dynamic_config);
+    if (notify) {
+      observers_.Notify(&Observer::OnDynamicRoutingOverlayChanged);
+    }
+  }
+
+  void NotifyProviderDestroyed() {
+    observers_.Notify(&Observer::OnDynamicRoutingOverlayProviderDestroyed);
+  }
+
+  bool HasObservers() const { return !observers_.empty(); }
+
+  // proxy_config::DynamicRoutingOverlayProvider:
+  void AddDynamicRoutingOverlayObserver(Observer* observer) override {
+    observers_.AddObserver(observer);
+  }
+  void RemoveDynamicRoutingOverlayObserver(Observer* observer) override {
+    observers_.RemoveObserver(observer);
+  }
+  net::ProxyConfig::DynamicRoutingConfig GetDynamicRoutingConfig()
+      const override {
+    return dynamic_config_;
+  }
+
+ private:
+  net::ProxyConfig::DynamicRoutingConfig dynamic_config_;
+  base::ObserverList<Observer> observers_;
+};
+
 class PrefProxyConfigTrackerImplTest : public testing::Test {
  protected:
   PrefProxyConfigTrackerImplTest() {
@@ -145,11 +176,7 @@ class PrefProxyConfigTrackerImplTest : public testing::Test {
         new TestProxyConfigService(fixed_config_, delegate_config_availability);
     proxy_config_tracker_ = std::make_unique<PrefProxyConfigTrackerImpl>(
         pref_service_.get(), base::SingleThreadTaskRunner::GetCurrentDefault(),
-        policy_service_,
-#if BUILDFLAG(ENTERPRISE_PROXY)
-        enterprise_proxy_service_,
-#endif  // BUILDFLAG(ENTERPRISE_PROXY)
-        record_affiliation_metrics);
+        policy_service_, &test_overlay_provider_, record_affiliation_metrics);
     proxy_config_service_ =
         proxy_config_tracker_->CreateTrackingProxyConfigService(
             std::unique_ptr<net::ProxyConfigService>(delegate_service_));
@@ -222,20 +249,11 @@ class PrefProxyConfigTrackerImplTest : public testing::Test {
   std::unique_ptr<net::ProxyConfigService> proxy_config_service_;
   net::ProxyConfigWithAnnotation fixed_config_;
   std::unique_ptr<PrefProxyConfigTrackerImpl> proxy_config_tracker_;
-#if BUILDFLAG(ENTERPRISE_PROXY)
-  testing::NiceMock<MockEnterpriseProxyService> mock_enterprise_proxy_service_;
-  raw_ptr<enterprise_net::EnterpriseProxyService> enterprise_proxy_service_ =
-      &mock_enterprise_proxy_service_;
+  TestDynamicRoutingOverlayProvider test_overlay_provider_;
   void SetActiveDynamicRoutingConfig(
       const net::ProxyConfig::DynamicRoutingConfig& config) {
-    EXPECT_CALL(mock_enterprise_proxy_service_, GetDynamicRoutingConfig())
-        .WillRepeatedly(testing::Return(config));
-    mock_enterprise_proxy_service_.NotifyObservers();
+    test_overlay_provider_.SetDynamicRoutingConfig(config);
   }
-#else
-  void SetActiveDynamicRoutingConfig(
-      const net::ProxyConfig::DynamicRoutingConfig& config) {}
-#endif  // BUILDFLAG(ENTERPRISE_PROXY)
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
     BUILDFLAG(IS_ANDROID)
@@ -1220,11 +1238,7 @@ class PrefProxyConfigOverrideRulesAffiliationMetricsTest
         fixed_config_, net::ProxyConfigService::CONFIG_UNSET);
     proxy_config_tracker_ = std::make_unique<PrefProxyConfigTrackerImpl>(
         pref_service_.get(), base::SingleThreadTaskRunner::GetCurrentDefault(),
-        policy_service_,
-#if BUILDFLAG(ENTERPRISE_PROXY)
-        enterprise_proxy_service_,
-#endif  // BUILDFLAG(ENTERPRISE_PROXY)
-        record_affiliation_metrics);
+        policy_service_, &test_overlay_provider_, record_affiliation_metrics);
     proxy_config_service_ =
         proxy_config_tracker_->CreateTrackingProxyConfigService(
             std::unique_ptr<net::ProxyConfigService>(delegate_service_));
@@ -1462,7 +1476,6 @@ TEST_F(PrefProxyConfigOverrideRulesAffiliationMetricsTest,
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
         // BUILDFLAG(IS_ANDROID)
 
-#if BUILDFLAG(ENTERPRISE_PROXY)
 TEST_F(PrefProxyConfigTrackerImplTest, DynamicRoutingConfigStatusChanged) {
   InitConfigService(net::ProxyConfigService::CONFIG_UNSET);
 
@@ -1542,16 +1555,30 @@ TEST_F(PrefProxyConfigTrackerImplTest, DynamicRoutingConfigStatusChanged) {
         captured_config.value().dynamic_routing_config().routing_rules.size());
   }
 
+  // Provider shutdown/destruction detaches cleanly without UAF, and subsequent
+  // provider updates are ignored.
+  EXPECT_TRUE(test_overlay_provider_.HasObservers());
+  EXPECT_CALL(observer, OnProxyConfigChanged(_, _)).Times(0);
+  test_overlay_provider_.NotifyProviderDestroyed();
+  EXPECT_FALSE(test_overlay_provider_.HasObservers());
+  test_overlay_provider_.SetDynamicRoutingConfig(in_progress_config);
+  {
+    base::RunLoop run_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+  Mock::VerifyAndClearExpectations(&observer);
+
   proxy_config_service_->RemoveObserver(&observer);
 }
 
-// Verifies that if EnterpriseProxyService already has an active dynamic routing
-// state before PrefProxyConfigTrackerImpl is constructed, that initial state is
-// immediately propagated to ProxyConfigService without needing a subsequent
-// OnDynamicProxyConfigsStatusChanged() notification.
+// Verifies that if the overlay provider already has an active dynamic routing
+// state before `PrefProxyConfigTrackerImpl` is constructed, that initial state
+// is immediately propagated to `ProxyConfigService` without needing a
+// subsequent `OnDynamicRoutingOverlayChanged()` notification, whereas a null
+// provider leaves dynamic routing empty.
 TEST_F(PrefProxyConfigTrackerImplTest, DynamicRoutingConfigInitialState) {
-  // Simulate EnterpriseProxyService already having an in-progress refresh and
-  // cached routing rules prior to tracker construction.
   net::ProxyConfig::DynamicRoutingConfig initial_dynamic_config;
   initial_dynamic_config.is_update_in_progress = true;
   net::ProxyConfig::DynamicRoutingRule rule;
@@ -1559,13 +1586,14 @@ TEST_F(PrefProxyConfigTrackerImplTest, DynamicRoutingConfigInitialState) {
       "https://proxy.example.com:443", net::ProxyServer::SCHEME_HTTPS));
   initial_dynamic_config.routing_rules.push_back(rule);
 
-  EXPECT_CALL(mock_enterprise_proxy_service_, GetDynamicRoutingConfig())
-      .WillRepeatedly(testing::Return(initial_dynamic_config));
+  test_overlay_provider_.SetDynamicRoutingConfig(initial_dynamic_config,
+                                                 /*notify=*/false);
 
   InitConfigService(net::ProxyConfigService::CONFIG_UNSET);
 
-  // Without firing NotifyObservers(), GetLatestProxyConfig() should already
-  // return CONFIG_VALID with the initial dynamic routing config attached.
+  // Without firing OnDynamicRoutingOverlayChanged(), GetLatestProxyConfig()
+  // should already return CONFIG_VALID with the initial dynamic routing config
+  // attached.
   net::ProxyConfigWithAnnotation actual_config;
   EXPECT_EQ(net::ProxyConfigService::CONFIG_VALID,
             proxy_config_service_->GetLatestProxyConfig(&actual_config));
@@ -1573,7 +1601,27 @@ TEST_F(PrefProxyConfigTrackerImplTest, DynamicRoutingConfigInitialState) {
       actual_config.value().dynamic_routing_config().is_update_in_progress);
   EXPECT_EQ(
       1u, actual_config.value().dynamic_routing_config().routing_rules.size());
+
+  // Constructing with a null provider leaves dynamic routing unpopulated.
+  TestingPrefServiceSimple null_provider_prefs;
+  PrefProxyConfigTrackerImpl::RegisterPrefs(null_provider_prefs.registry());
+  PrefProxyConfigTrackerImpl null_provider_tracker(
+      &null_provider_prefs, base::SingleThreadTaskRunner::GetCurrentDefault(),
+      policy_service_, /*dynamic_routing_overlay_provider=*/nullptr);
+  std::unique_ptr<net::ProxyConfigService> null_provider_service =
+      null_provider_tracker.CreateTrackingProxyConfigService(
+          std::make_unique<TestProxyConfigService>(
+              fixed_config_, net::ProxyConfigService::CONFIG_UNSET));
+  net::ProxyConfigWithAnnotation null_provider_config;
+  EXPECT_EQ(net::ProxyConfigService::CONFIG_VALID,
+            null_provider_service->GetLatestProxyConfig(&null_provider_config));
+  EXPECT_FALSE(null_provider_config.value()
+                   .dynamic_routing_config()
+                   .is_update_in_progress);
+  EXPECT_TRUE(null_provider_config.value()
+                  .dynamic_routing_config()
+                  .routing_rules.empty());
+  null_provider_tracker.DetachFromPrefService();
 }
-#endif
 
 }  // namespace

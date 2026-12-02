@@ -2,6 +2,14 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+source_set("dynamic_routing_overlay_provider") {
+  public = [ "dynamic_routing_overlay_provider.h" ]
+  public_deps = [
+    "//base",
+    "//net",
+  ]
+}
+
 component("proxy_config") {
   sources = [
     "pref_proxy_config_tracker.cc",
@@ -19,6 +27,8 @@ component("proxy_config") {
   ]
 
   defines = [ "PROXY_CONFIG_IMPLEMENTATION" ]
+
+  public_deps = [ ":dynamic_routing_overlay_provider" ]
 
   deps = [
     "//base",
@@ -69,9 +79,7 @@ source_set("unit_tests") {
     ":proxy_config",
     "//base",
     "//base/test:test_support",
-    "//components/enterprise/buildflags",
     "//components/enterprise/net/core",
-    "//components/enterprise/net/core:test_support",
     "//components/policy:generated",
     "//components/policy/core/browser",
     "//components/policy/core/browser:test_support",

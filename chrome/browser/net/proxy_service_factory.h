@@ -19,8 +19,8 @@ namespace policy {
 class PolicyService;
 }
 
-namespace enterprise_net {
-class EnterpriseProxyService;
+namespace proxy_config {
+class DynamicRoutingOverlayProvider;
 }
 
 class ProxyServiceFactory {
@@ -44,7 +44,8 @@ class ProxyServiceFactory {
       PrefService* profile_prefs,
       PrefService* local_state_prefs,
       policy::PolicyService* policy_service,
-      enterprise_net::EnterpriseProxyService* enterprise_proxy_service,
+      proxy_config::DynamicRoutingOverlayProvider*
+          dynamic_routing_overlay_provider,
       bool record_affiliation_metrics = false);
 
   // Creates a PrefProxyConfigTracker that tracks local state only. This tracker
