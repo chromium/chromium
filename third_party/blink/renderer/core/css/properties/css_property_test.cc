@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/css/properties/css_property.h"
 
 #include "base/memory/values_equivalent.h"
+#include "base/synchronization/waitable_event.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/origin_trials/origin_trial_feature.mojom-shared.h"
 #include "third_party/blink/renderer/core/css/anchor_evaluator.h"
@@ -23,7 +24,10 @@
 #include "third_party/blink/renderer/core/origin_trials/origin_trial_context.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/scheduler/public/non_main_thread.h"
+#include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 
 namespace blink {
 
@@ -627,6 +631,47 @@ TEST_P(DirectionAwareConverterTest, TestConvertsEquality) {
   EXPECT_EQ(static_cast<int>(physical.PropertyID()),
             static_cast<int>(
                 logical.ToPhysical(property_data.writing_mode).PropertyID()));
+}
+
+TEST_F(CSSPropertyTest, InitialValueIsThreadLocal) {
+  Vector<std::pair<CSSPropertyID, const void*>> main_thread_values;
+  for (CSSPropertyID property_id : CSSPropertyIDList()) {
+    const CSSProperty& property = CSSProperty::Get(property_id);
+    if (const auto* longhand = DynamicTo<Longhand>(property)) {
+      main_thread_values.emplace_back(property_id, longhand->InitialValue());
+    }
+  }
+
+  std::unique_ptr<NonMainThread> thread = NonMainThread::CreateThread(
+      ThreadCreationParams(ThreadType::kTestThread).SetSupportsGC(true));
+  Vector<std::pair<CSSPropertyID, const void*>> worker_thread_values;
+  base::WaitableEvent done;
+  PostCrossThreadTask(
+      *thread->GetTaskRunner(), FROM_HERE,
+      CrossThreadBindOnce(
+          [](Vector<std::pair<CSSPropertyID, const void*>>* out,
+             base::WaitableEvent* done) {
+            for (CSSPropertyID property_id : CSSPropertyIDList()) {
+              const CSSProperty& property = CSSProperty::Get(property_id);
+              if (const auto* longhand = DynamicTo<Longhand>(property)) {
+                out->emplace_back(property_id, longhand->InitialValue());
+              }
+            }
+            done->Signal();
+          },
+          CrossThreadUnretained(&worker_thread_values),
+          CrossThreadUnretained(&done)));
+  done.Wait();
+  thread.reset();
+
+  ASSERT_EQ(main_thread_values.size(), worker_thread_values.size());
+  for (wtf_size_t i = 0; i < main_thread_values.size(); ++i) {
+    EXPECT_EQ(main_thread_values[i].first, worker_thread_values[i].first);
+    EXPECT_NE(main_thread_values[i].second, worker_thread_values[i].second)
+        << "Longhand "
+        << CSSProperty::Get(main_thread_values[i].first).GetPropertyNameString()
+        << " returned the same InitialValue() object across threads";
+  }
 }
 
 }  // namespace blink

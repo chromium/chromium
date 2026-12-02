@@ -106,6 +106,13 @@ class CORE_EXPORT CSSValuePool final : public GarbageCollected<CSSValuePool> {
     return mixin_parameter_value_.Get();
   }
 
+  // Lazily-created composite initial values.
+  const CSSValue* RepeatStyleInitialValue();
+  const CSSValue* BorderImageOutsetInitialValue();
+  const CSSValue* BorderImageRepeatInitialValue();
+  const CSSValue* BorderImageSliceInitialValue();
+  const CSSValue* BorderImageWidthInitialValue();
+
   // Vector caches.
   CSSIdentifierValue* IdentifierCacheValue(CSSValueID ident) {
     return identifier_value_cache_[static_cast<int>(ident)].Get();
@@ -140,6 +147,14 @@ class CORE_EXPORT CSSValuePool final : public GarbageCollected<CSSValuePool> {
       int int_value,
       CSSNumericLiteralValue* css_value) {
     number_value_cache_[int_value] = css_value;
+    return css_value;
+  }
+  CSSNumericLiteralValue* ZeroSecondsCacheValue() {
+    return zero_seconds_value_.Get();
+  }
+  CSSNumericLiteralValue* SetZeroSecondsCacheValue(
+      CSSNumericLiteralValue* css_value) {
+    zero_seconds_value_ = css_value;
     return css_value;
   }
 
@@ -197,6 +212,12 @@ class CORE_EXPORT CSSValuePool final : public GarbageCollected<CSSValuePool> {
   Member<CSSColor> color_transparent_;
   Member<CSSColor> color_white_;
   Member<CSSColor> color_black_;
+  Member<const CSSValue> repeat_style_initial_value_;
+  Member<const CSSValue> border_image_outset_initial_value_;
+  Member<const CSSValue> border_image_repeat_initial_value_;
+  Member<const CSSValue> border_image_slice_initial_value_;
+  Member<const CSSValue> border_image_width_initial_value_;
+  Member<CSSNumericLiteralValue> zero_seconds_value_;
 
   // Vector caches.
   HeapVector<Member<CSSIdentifierValue>, kNumCSSValueKeywords>

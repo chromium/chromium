@@ -76,6 +76,16 @@ CSSNumericLiteralValue* CSSNumericLiteralValue::Create(double value,
                            value, CSSPrimitiveValue::UnitType::kInteger));
       }
       return result;
+    case CSSPrimitiveValue::UnitType::kSeconds:
+      if (int_value == 0) {
+        result = pool.ZeroSecondsCacheValue();
+        if (!result) {
+          result = pool.SetZeroSecondsCacheValue(
+              MakeGarbageCollected<CSSNumericLiteralValue>(value, type));
+        }
+        return result;
+      }
+      return MakeGarbageCollected<CSSNumericLiteralValue>(value, type);
     default:
       return MakeGarbageCollected<CSSNumericLiteralValue>(value, type);
   }

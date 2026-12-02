@@ -57,6 +57,9 @@ class Longhand : public CSSProperty {
       bool* is_current_color = nullptr) const {
     NOTREACHED();
   }
+  // Must not cache the returned CSSValue in process-wide statics, as
+  // CSSValues belong to a thread-local Oilpan heap (use CssValuePool()
+  // instead).
   virtual const CSSValue* InitialValue() const {
     return CSSInitialValue::Create();
   }
