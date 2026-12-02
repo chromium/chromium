@@ -206,6 +206,17 @@ class ReadAnythingOmniboxControllerTestBase
     }));
   }
 
+  // Waits until the IPH promo has shown and its response timer has started.
+  // `MaybeShowFeaturePromo()` is asynchronous and may wait on promo
+  // preconditions (e.g., window activation) even after the page action itself
+  // is showing.
+  void WaitForIphResponseTimerRunning() {
+    ReadAnythingOmniboxController* omnibox_controller = GetOmniboxController();
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return omnibox_controller->GetIphResponseTimerForTesting().IsRunning();
+    }));
+  }
+
   void ShowPageAction() {
     tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
     page_actions::PageActionController::From(tab)->Show(
@@ -777,6 +788,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   NavigateToDistillablePage();
   FireDebounceTimer();
   WaitForPageActionShowing(true);
+  WaitForIphResponseTimerRunning();
 
   EXPECT_TRUE(NavigateToURL(browser(), GURL("https://www.youtube.com")));
   WaitForPageActionShowing(false);
@@ -934,6 +946,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   NavigateToDistillablePage();
   FireDebounceTimer();
   WaitForPageActionShowing(true);
+  WaitForIphResponseTimerRunning();
 
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   browser()->GetTabStripModel()->ActivateTabAt(1);
@@ -1143,6 +1156,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   NavigateToDistillablePage();
   FireDebounceTimer();
   WaitForPageActionShowing(true);
+  WaitForIphResponseTimerRunning();
 
   browser()->GetTabStripModel()->GetActiveTab()->Close();
 
@@ -1159,10 +1173,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
 
   // The IPH should show once the page action shows.
   WaitForPageActionShowing(true);
-  auto* omnibox_controller = GetOmniboxController();
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return omnibox_controller->GetIphResponseTimerForTesting().IsRunning();
-  }));
+  ASSERT_NO_FATAL_FAILURE(WaitForIphResponseTimerRunning());
+  ReadAnythingOmniboxController* omnibox_controller = GetOmniboxController();
   EXPECT_EQ(
       omnibox_controller->GetIphResponseTimerForTesting().GetCurrentDelay(),
       ReadAnythingOmniboxController::kIphResponseTimeout);
@@ -1183,6 +1195,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   NavigateToDistillablePage();
   FireDebounceTimer();
   WaitForPageActionShowing(true);
+  WaitForIphResponseTimerRunning();
 
   OpenRMWithOmnibox();
   VerifyUIState();
