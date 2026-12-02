@@ -256,12 +256,44 @@ bool ContainsExtension(const std::string& extension_list,
   return false;
 }
 
+// Returns whether it's safe to expose the full download URL to the renderer.
+// This is true when the renderer's origin already knows the URL.
+bool CanExposeDownloadUrlToFrame(const content::RenderFrameHost* rfh,
+                                 const download::DownloadItem* item) {
+  const url::Origin& frame_origin = rfh->GetLastCommittedOrigin();
+  // Forward/back, reload, and restore navigations have a request initiator
+  // equal to the target frame, even though the target URL comes from session
+  // history rather than being supplied by the renderer.
+  const bool is_url_from_history =
+      !ui::PageTransitionIsNewNavigation(item->GetTransitionType());
+  bool origin_chose_download_url =
+      !is_url_from_history &&
+      // Browser-initiated navigations have no initiator origin, so the URL was
+      // chosen by the browser, not the renderer.
+      item->GetRequestInitiator() &&
+      frame_origin.IsSameOriginWith(*item->GetRequestInitiator());
+
+  // If the download's redirect chain contains any cross-origin hops before the
+  // final target URL, then the frame origin did not completely determine the
+  // download URL.
+  const std::vector<GURL>& redirect_chain = item->GetUrlChain();
+  CHECK(!redirect_chain.empty());
+  for (size_t i = 0; i < redirect_chain.size() - 1; ++i) {
+    if (!frame_origin.IsSameOriginWith(redirect_chain[i])) {
+      origin_chose_download_url = false;
+      break;
+    }
+  }
+  return origin_chose_download_url ||
+         frame_origin.IsSameOriginWith(item->GetURL());
+}
+
 // Just print a descriptive message to the console about the blocked download.
 // |is_blocked| indicates whether this download will be blocked now.
 void PrintConsoleMessage(const InsecureDownloadData& data) {
   content::RenderFrameHost* rfh =
       content::DownloadItemUtils::GetRenderFrameHost(data.item_);
-  if (!rfh) {
+  if (!rfh || !CanExposeDownloadUrlToFrame(rfh, data.item_)) {
     return;
   }
 
