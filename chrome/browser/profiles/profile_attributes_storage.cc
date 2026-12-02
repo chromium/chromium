@@ -1012,7 +1012,9 @@ void ProfileAttributesStorage::NotifyProfileAiSubscriptionTierUpdated(
 
 std::string ProfileAttributesStorage::StorageKeyFromProfilePath(
     const base::FilePath& profile_path) const {
-  CHECK_EQ(user_data_dir_, profile_path.DirName(), base::NotFatalUntil::M162);
+  // TODO(crbug.com/591015591): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_EQ(user_data_dir_, profile_path.DirName());
   return profile_path.BaseName().AsUTF8Unsafe();
 }
 
