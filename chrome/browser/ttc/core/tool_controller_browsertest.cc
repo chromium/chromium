@@ -321,6 +321,54 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SiteBasedSearchOtherSite) {
       embedded_https_test_server().GetURL("b.com", "/title2.html?q=kittens"));
 }
 
+// When the site has no usable search engine, `site_based_search` falls back
+// to the default search engine, on a different origin than the site.
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       SiteBasedSearchFallsBackToDefaultSearch) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("a.com", "/title1.html")));
+
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(template_url_service);
+  search_test_utils::WaitForTemplateURLServiceToLoad(template_url_service);
+
+  TemplateURLData data;
+  data.SetShortName(u"default");
+  data.SetKeyword(u"default");
+  data.SetURL(embedded_https_test_server()
+                  .GetURL("c.com", "/title2.html?q={searchTerms}")
+                  .spec());
+  TemplateURL* default_search =
+      template_url_service->Add(std::make_unique<TemplateURL>(data));
+  ASSERT_TRUE(default_search);
+  template_url_service->SetUserSelectedDefaultSearchProvider(default_search);
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name =
+      std::string(actor::SiteBasedSearchToolRequest::kModelFacingName);
+  tool_request.arguments.Set(
+      actor::SiteBasedSearchToolRequest::kUrlParam,
+      embedded_https_test_server().GetURL("b.com", "/").spec());
+  tool_request.arguments.Set(actor::SiteBasedSearchToolRequest::kQueryParam,
+                             "kittens");
+
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  EXPECT_TRUE(future.Take().Ok());
+  EXPECT_EQ(
+      web_contents()->GetLastCommittedURL(),
+      default_search->GenerateSearchURL(
+          template_url_service->search_terms_data(), u"kittens site:b.com"));
+}
+
 IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SiteBasedSearchMissingUrl) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();

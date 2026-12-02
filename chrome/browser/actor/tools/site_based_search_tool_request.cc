@@ -16,6 +16,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/types/expected.h"
 #include "chrome/browser/actor/tools/navigate_tool_request.h"
+#include "chrome/browser/actor/tools/perform_search_tool_request.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 #include "chrome/browser/actor/tools/registry/tool_schema_builder.h"
@@ -50,33 +51,27 @@ constexpr std::string_view kUrlParamDescription =
 constexpr std::string_view kQueryParamDescription =
     "Search terms to search for on the website.";
 
-// Returns the search results URL for `query` on the site at `site_url`, using
-// a search TemplateURL registered for that site (looked up by the site's
-// generated keyword, then by host with and without a "www." prefix). Only HTTPS
-// search URLs on the same site as `site_url` (same eTLD+1, including private
-// registries) are used; registered template URLs aren't guaranteed to be https,
+// Returns the registrable domain of `site_url` (eTLD+1, with private registries
+// such as github.io treated as public suffixes), or an empty string for hosts
+// that don't have one (IP literals, localhost, single-label hosts), which can't
+// be matched safely.
+std::string GetSiteDomain(const GURL& site_url) {
+  return net::registry_controlled_domains::GetDomainAndRegistry(
+      site_url, net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
+}
+
+// Returns the search results URL for `query` on the site at `site_url`, whose
+// registrable domain is `site_domain`, using a search TemplateURL registered
+// for that site (looked up by the site's generated keyword, then by host with
+// and without a "www." prefix). Only HTTPS search URLs on the same site as
+// `site_url` are used; registered template URLs aren't guaranteed to be https,
 // and keywords can be user-defined and may not match the URL they map to.
-// Returns nullopt if there is no such TemplateURL, or if `site_url` has no
-// registrable domain (e.g. an IP literal).
+// Returns nullopt if there is no such TemplateURL.
 std::optional<GURL> FindSiteSearchUrl(
     const TemplateURLService& template_url_service,
     const GURL& site_url,
+    std::string_view site_domain,
     std::string_view query) {
-  if (!site_url.is_valid() || !site_url.SchemeIsHTTPOrHTTPS()) {
-    return std::nullopt;
-  }
-
-  // The site's registrable domain (eTLD+1, with private registries such as
-  // github.io treated as public suffixes). Hosts without one (IP literals,
-  // localhost, single-label hosts) can't be matched safely.
-  const std::string site_domain =
-      net::registry_controlled_domains::GetDomainAndRegistry(
-          site_url,
-          net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
-  if (site_domain.empty()) {
-    return std::nullopt;
-  }
-
   const std::string host(site_url.host());
   std::vector<const TemplateURL*> candidates;
   const std::u16string keyword = TemplateURL::GenerateKeyword(site_url);
@@ -154,7 +149,7 @@ bool SiteBasedSearchToolRequest::RequiresUrlCheckInCurrentTab() const {
 }
 
 base::expected<GURL, mojom::ActionResultPtr>
-SiteBasedSearchToolRequest::ResolveSiteSearchUrl(Profile& profile) const {
+SiteBasedSearchToolRequest::ResolveSearchUrl(Profile& profile) const {
   if (query_.empty()) {
     return base::unexpected(MakeResult(
         mojom::ActionResultCode::kArgumentsInvalid,
@@ -167,6 +162,15 @@ SiteBasedSearchToolRequest::ResolveSiteSearchUrl(Profile& profile) const {
         MakeResult(mojom::ActionResultCode::kArgumentsInvalid,
                    /*requires_page_stabilization=*/false,
                    "Site URL must be a valid http(s) URL."));
+  }
+
+  const std::string site_domain = GetSiteDomain(site_url_);
+  if (site_domain.empty()) {
+    return base::unexpected(
+        MakeResult(mojom::ActionResultCode::kSiteBasedSearchNotAvailable,
+                   /*requires_page_stabilization=*/false,
+                   base::StrCat({"Can't search ", site_url_.host(),
+                                 " because it has no registrable domain."})));
   }
 
   TemplateURLService* template_url_service =
@@ -185,17 +189,15 @@ SiteBasedSearchToolRequest::ResolveSiteSearchUrl(Profile& profile) const {
                    "Search engines haven't loaded yet."));
   }
 
-  std::optional<GURL> search_url =
-      FindSiteSearchUrl(*template_url_service, site_url_, query_);
-  if (!search_url) {
-    return base::unexpected(
-        MakeResult(mojom::ActionResultCode::kSiteBasedSearchNotAvailable,
-                   /*requires_page_stabilization=*/false,
-                   base::StrCat({"No search engine is registered for ",
-                                 site_url_.host(), "."})));
+  if (std::optional<GURL> search_url = FindSiteSearchUrl(
+          *template_url_service, site_url_, site_domain, query_)) {
+    return std::move(*search_url);
   }
 
-  return *search_url;
+  // No usable search engine for the site: search the default search engine
+  // for the query, restricted to the site.
+  return PerformSearchToolRequest::ResolveDefaultSearchUrl(
+      profile, base::StrCat({query_, " site:", site_domain}));
 }
 
 ToolRequest::CreateToolResult SiteBasedSearchToolRequest::CreateTool(
@@ -210,7 +212,7 @@ ToolRequest::CreateToolResult SiteBasedSearchToolRequest::CreateTool(
   }
 
   base::expected<GURL, mojom::ActionResultPtr> search_url =
-      ResolveSiteSearchUrl(tool_delegate.GetProfile());
+      ResolveSearchUrl(tool_delegate.GetProfile());
   if (!search_url.has_value()) {
     return {/*tool=*/nullptr, std::move(search_url.error())};
   }

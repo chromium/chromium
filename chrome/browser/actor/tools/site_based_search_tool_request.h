@@ -26,8 +26,8 @@ class ToolRequestVisitorFunctor;
 // Description Document (OSDD) or from searchable forms.
 //
 // If the profile has a search TemplateURL for the site, this navigates the tab
-// straight to the search results URL. Otherwise the search fails with
-// `kSiteBasedSearchNotAvailable`.
+// straight to the search results URL. Otherwise it searches the default search
+// engine for the query restricted to the site, e.g. "hats site:example.com".
 // TODO(b/586637613): Consider adding option to open the site in a new tab.
 class SiteBasedSearchToolRequest : public TabToolRequest {
  public:
@@ -64,8 +64,11 @@ class SiteBasedSearchToolRequest : public TabToolRequest {
   const std::string& query() const { return query_; }
 
  private:
-  // Resolves the search results URL synchronously.
-  base::expected<GURL, mojom::ActionResultPtr> ResolveSiteSearchUrl(
+  // Resolves the URL to navigate to, synchronously: the site's search results
+  // URL if the profile has a usable search engine for the site, otherwise a
+  // default search engine search for the query restricted to the site with
+  // `site:`.
+  base::expected<GURL, mojom::ActionResultPtr> ResolveSearchUrl(
       Profile& profile) const;
 
   GURL site_url_;
