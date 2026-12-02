@@ -789,6 +789,7 @@ test("ios_chrome_unittests") {
     "//ios/chrome/test/providers/signin:trusted_vault_provider",
     "//ios/testing:http_server_bundle_data",
     "//ios/testing/earl_grey:unit_tests",
+    "//ios/testing/earl_grey_mcp:unit_tests",
   ]
 
   if (target_environment != "catalyst") {
