@@ -9,12 +9,13 @@
  */
 import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '/shared/settings/controls/cr_policy_pref_indicator.js';
-import '../settings_shared.css.js';
 
 import {assert} from 'chrome://resources/js/assert.js';
-import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {getTemplate} from './site_details_permission_device_entry.html.js';
+import {ChooserType} from './constants.js';
+import {getCss} from './site_details_permission_device_entry.css.js';
+import {getHtml} from './site_details_permission_device_entry.html.js';
 import type {ChooserException, SiteException} from './site_settings_browser_proxy.js';
 import {SiteSettingsBrowserProxyImpl} from './site_settings_browser_proxy.js';
 
@@ -24,30 +25,39 @@ export interface SiteDetailsPermissionDeviceEntryElement {
   };
 }
 
-export class SiteDetailsPermissionDeviceEntryElement extends PolymerElement {
+export class SiteDetailsPermissionDeviceEntryElement extends CrLitElement {
   static get is() {
     return 'site-details-permission-device-entry';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return getCss();
   }
 
-  static get properties() {
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
     return {
       /**
        * The chooser exception to display in the widget.
        */
-      exception: Object,
+      exception: {type: Object},
     };
   }
 
-  declare exception: ChooserException;
+  accessor exception: ChooserException = {
+    chooserType: ChooserType.NONE,
+    displayName: '',
+    object: {},
+    sites: [],
+  };
 
   /**
    * Get the SiteException that is enforced from |this.exception.sites| if any.
    */
-  private getPolicyPref_(): SiteException|null {
+  private getPolicySite_(): SiteException|null {
     return this.exception.sites.find(site => {
       return site.enforcement === chrome.settingsPrivate.Enforcement.ENFORCED &&
           !!site.controlledBy;
@@ -55,15 +65,27 @@ export class SiteDetailsPermissionDeviceEntryElement extends PolymerElement {
         null;
   }
 
-  private shouldShowPolicyPrefIndicator_(): boolean {
-    return !!this.getPolicyPref_();
+  protected getPolicyPref_(): chrome.settingsPrivate.PrefObject {
+    const site = this.getPolicySite_();
+    assert(site);
+    return {
+      key: '',
+      type: chrome.settingsPrivate.PrefType.BOOLEAN,
+      value: false,
+      enforcement: site.enforcement!,
+      controlledBy: site.controlledBy,
+    };
   }
 
-  private onResetButtonClick_() {
-    assert(this.exception.sites.length > 0);
+  protected shouldShowPolicyPrefIndicator_(): boolean {
+    return !!this.getPolicySite_();
+  }
+
+  protected onResetButtonClick_() {
+    const site = this.exception.sites[0];
+    assert(site);
     SiteSettingsBrowserProxyImpl.getInstance().resetChooserExceptionForSite(
-        this.exception.chooserType, this.exception.sites[0].origin,
-        this.exception.object);
+        this.exception.chooserType, site.origin, this.exception.object);
   }
 }
 

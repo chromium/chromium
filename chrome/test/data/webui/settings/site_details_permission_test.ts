@@ -650,19 +650,19 @@ suite('SiteDetailsPermission', function() {
 
     // The first device entry is a user granted exception.
     const firstDeviceDisplayName =
-        deviceEntries[0]!.shadowRoot!.querySelector('.url-directionality');
+        deviceEntries[0]!.shadowRoot.querySelector('.url-directionality');
     assertTrue(!!firstDeviceDisplayName);
     assertEquals('Reader 1', firstDeviceDisplayName.textContent.trim());
-    assertFalse(!!deviceEntries[0]!.shadowRoot!.querySelector(
+    assertFalse(!!deviceEntries[0]!.shadowRoot.querySelector(
         'cr-policy-pref-indicator'));
     assertFalse(deviceEntries[0]!.$.resetSite.hidden);
 
     // The second device entry is a policy granted exception.
     const secondDeviceDisplayName =
-        deviceEntries[1]!.shadowRoot!.querySelector('.url-directionality');
+        deviceEntries[1]!.shadowRoot.querySelector('.url-directionality');
     assertTrue(!!secondDeviceDisplayName);
     assertEquals('All readers', secondDeviceDisplayName.textContent.trim());
-    assertTrue(!!deviceEntries[1]!.shadowRoot!.querySelector(
+    assertTrue(!!deviceEntries[1]!.shadowRoot.querySelector(
         'cr-policy-pref-indicator'));
     assertTrue(deviceEntries[1]!.$.resetSite.hidden);
   });
@@ -719,19 +719,19 @@ suite('SiteDetailsPermission', function() {
 
     // The first device entry is a user granted exception.
     const firstDeviceDisplayName =
-        deviceEntries[0]!.shadowRoot!.querySelector('.url-directionality');
+        deviceEntries[0]!.shadowRoot.querySelector('.url-directionality');
     assertTrue(!!firstDeviceDisplayName);
     assertEquals(firstDeviceDisplayName.textContent.trim(), 'Gadget');
-    assertFalse(!!deviceEntries[0]!.shadowRoot!.querySelector(
+    assertFalse(!!deviceEntries[0]!.shadowRoot.querySelector(
         'cr-policy-pref-indicator'));
     assertFalse(deviceEntries[0]!.$.resetSite.hidden);
 
     // The second device entry is a policy granted exception.
     const secondDeviceDisplayName =
-        deviceEntries[1]!.shadowRoot!.querySelector('.url-directionality');
+        deviceEntries[1]!.shadowRoot.querySelector('.url-directionality');
     assertTrue(!!secondDeviceDisplayName);
     assertEquals(secondDeviceDisplayName.textContent.trim(), 'Gizmo');
-    assertTrue(!!deviceEntries[1]!.shadowRoot!.querySelector(
+    assertTrue(!!deviceEntries[1]!.shadowRoot.querySelector(
         'cr-policy-pref-indicator'));
     assertTrue(deviceEntries[1]!.$.resetSite.hidden);
   });
@@ -822,13 +822,12 @@ suite('SiteDetailsPermission', function() {
         const deviceEntries = testElement.shadowRoot!.querySelectorAll(
             'site-details-permission-device-entry');
         assertEquals(deviceEntries.length, 1);
-        assertTrue(!!deviceEntries[0]);
         const deviceDisplayName =
-            deviceEntries[0].shadowRoot!.querySelector('.url-directionality');
+            deviceEntries[0]!.shadowRoot.querySelector('.url-directionality');
         assertTrue(!!deviceDisplayName);
         assertEquals(deviceDisplayName.textContent.trim(), 'Gadget');
-        assertFalse(!!deviceEntries[0].shadowRoot!.querySelector(
+        assertFalse(!!deviceEntries[0]!.shadowRoot.querySelector(
             'cr-policy-pref-indicator'));
-        assertFalse(deviceEntries[0].$.resetSite.hidden);
+        assertFalse(deviceEntries[0]!.$.resetSite.hidden);
       });
 });

@@ -806,6 +806,7 @@ build_webui("build") {
     "site_settings/recent_site_permissions.css",
     "site_settings/search_highlight_style.css",
     "site_settings/settings_category_default_radio_group.css",
+    "site_settings/site_details_permission_device_entry.css",
     "site_settings/site_entry.css",
     "site_settings/site_list.css",
     "site_settings/site_list_entry.css",

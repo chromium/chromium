@@ -2,17 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
 import 'chrome://webui-test/cr_elements/cr_policy_strings.js';
 
-import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import type {SiteDetailsPermissionDeviceEntryElement} from 'chrome://settings/lazy_load.js';
 import {ChooserType, SiteSettingsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestSiteSettingsBrowserProxy} from './test_site_settings_browser_proxy.js';
 import {createChooserException, createSiteException} from './test_util.js';
-// clang-format on
 
 /** @fileoverview Suite of tests for site-details-permission-device-entry. */
 suite('SiteDetailsPermissionDeviceEntry', function() {
@@ -41,13 +39,13 @@ suite('SiteDetailsPermissionDeviceEntry', function() {
       deviceName: string) {
     // The device display name is correct.
     const deviceDisplayName =
-        testElement.shadowRoot!.querySelector('.url-directionality');
+        testElement.shadowRoot.querySelector('.url-directionality');
     assertTrue(!!deviceDisplayName);
     assertEquals(deviceDisplayName.textContent.trim(), deviceName);
 
     // The reset button is not hidden.
     const resetButton = testElement.$.resetSite;
-    assertFalse(resetButton.hidden);
+    assertTrue(isVisible(resetButton));
     // Click the reset button trigger resetChooserExceptionForSite.
     resetButton.click();
     const [chooserType, actualOrigin, exception] =
@@ -58,8 +56,8 @@ suite('SiteDetailsPermissionDeviceEntry', function() {
 
     // The policy enforced indicator is hidden.
     const policyIndicator =
-        testElement.shadowRoot!.querySelector('cr-policy-pref-indicator');
-    assertFalse(!!policyIndicator);
+        testElement.shadowRoot.querySelector('cr-policy-pref-indicator');
+    assertNull(policyIndicator);
   }
 
   function assertPolicyGranted(
@@ -67,16 +65,16 @@ suite('SiteDetailsPermissionDeviceEntry', function() {
       deviceName: string) {
     // The device display name is correct.
     const deviceDisplayName =
-        testElement.shadowRoot!.querySelector('.url-directionality');
+        testElement.shadowRoot.querySelector('.url-directionality');
     assertTrue(!!deviceDisplayName);
     assertEquals(deviceDisplayName.textContent.trim(), deviceName);
 
     // The reset button is hidden.
-    assertTrue(testElement.$.resetSite.hidden);
+    assertFalse(isVisible(testElement.$.resetSite));
 
     // The policy enforced indicator is not hidden.
     const policyIndicator =
-        testElement.shadowRoot!.querySelector('cr-policy-pref-indicator');
+        testElement.shadowRoot.querySelector('cr-policy-pref-indicator');
     assertTrue(!!policyIndicator);
   }
 
@@ -88,13 +86,12 @@ suite('SiteDetailsPermissionDeviceEntry', function() {
         ],
         {displayName: 'Gadget', object: {name: 'Gadget'}});
 
-    // Flush the container to ensure that the container is populated.
-    flush();
+    await microtasksFinished();
 
     await assertUserGranted(testElement, 'https://foo.com', 'Gadget');
   });
 
-  test('Policy granted chooser exception', function() {
+  test('Policy granted chooser exception', async function() {
     testElement.exception = createChooserException(
         ChooserType.HID_DEVICES, [createSiteException('https://foo.com', {
           enforcement: chrome.settingsPrivate.Enforcement.ENFORCED,
@@ -102,8 +99,7 @@ suite('SiteDetailsPermissionDeviceEntry', function() {
         })],
         {displayName: 'Gadget', object: {name: 'Gadget'}});
 
-    // Flush the container to ensure that the container is populated.
-    flush();
+    await microtasksFinished();
 
     assertPolicyGranted(testElement, 'Gadget');
   });
@@ -111,7 +107,7 @@ suite('SiteDetailsPermissionDeviceEntry', function() {
   test(
       'Chooser exception with both policy and user granted should show as ' +
           'if policy granted',
-      function() {
+      async function() {
         testElement.exception = createChooserException(
             ChooserType.HID_DEVICES,
             [
@@ -123,8 +119,7 @@ suite('SiteDetailsPermissionDeviceEntry', function() {
             ],
             {displayName: 'Gadget', object: {name: 'Gadget'}});
 
-        // Flush the container to ensure that the container is populated.
-        flush();
+        await microtasksFinished();
 
         assertPolicyGranted(testElement, 'Gadget');
       });
