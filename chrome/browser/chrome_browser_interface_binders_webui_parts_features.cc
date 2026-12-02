@@ -12,6 +12,7 @@
 #include "chrome/browser/glic/host/glic_overlay_ui.h"
 #include "chrome/browser/glic/host/glic_ui.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/ttc/core/buildflags.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/private_ai_internals/private_ai_internals_ui.h"
 #include "chrome/common/buildflags.h"
@@ -31,7 +32,6 @@
 #include "mojo/public/cpp/bindings/binder_map.h"
 
 #if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
-#include "chrome/browser/ttc/core/buildflags.h"
 #if BUILDFLAG(ENABLE_TTC_WEBUI)
 #include "chrome/browser/ttc/core/eval_harness.mojom.h"
 #include "chrome/browser/ttc/core/switches.h"
@@ -39,6 +39,11 @@
 #include "chrome/browser/ui/webui/ai_overlay_dialog/ai_overlay_dialog.mojom.h"
 #include "chrome/browser/ui/webui/ai_overlay_dialog/ai_overlay_dialog_untrusted_ui.h"
 #endif  // !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
+
+#if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
+#include "chrome/browser/ttc/debug/ttc_debug.mojom.h"
+#include "chrome/browser/ttc/debug/ttc_internals_ui.h"
+#endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 
 #if BUILDFLAG(CHROME_ROOT_STORE_CERT_MANAGEMENT_UI)
 #include "chrome/browser/resources/certificate_manager/certificate_manager.mojom.h"
@@ -215,6 +220,11 @@ void PopulateChromeWebUIFrameBindersPartsFeatures(
   RegisterWebUIControllerInterfaceBinder<::mojom::ResetPasswordHandler,
                                          ResetPasswordUI>(map);
 #endif
+
+#if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
+  RegisterWebUIControllerInterfaceBinder<ttc_debug::mojom::PageHandlerFactory,
+                                         ttc::TtcInternalsUI>(map);
+#endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 }
 
 void PopulateChromeWebUIFrameInterfaceBrokersUntrustedPartsFeatures(

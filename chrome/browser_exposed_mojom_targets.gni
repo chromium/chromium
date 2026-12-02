@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 #
 
+import("//chrome/browser/ttc/core/buildflags.gni")
 import("//ui/webui/webui_features.gni")
 
 # This file represents global knowledge about all the mojom targets building
@@ -364,6 +365,11 @@ if (!is_android) {
 if (!is_chromeos) {
   browser_exposed_mojom_targets +=
       [ "//ui/webui/resources/cr_components/signin:mojo_bindings" ]
+}
+
+if (enable_ttc_debug_tools) {
+  browser_exposed_mojom_targets +=
+      [ "//chrome/browser/ttc/debug:mojo_bindings" ]
 }
 
 if (enable_webui_ntp) {

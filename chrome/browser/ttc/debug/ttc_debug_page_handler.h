@@ -1,0 +1,38 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef CHROME_BROWSER_TTC_DEBUG_TTC_DEBUG_PAGE_HANDLER_H_
+#define CHROME_BROWSER_TTC_DEBUG_TTC_DEBUG_PAGE_HANDLER_H_
+
+#include "base/memory/weak_ptr.h"
+#include "chrome/browser/ttc/debug/ttc_debug.mojom.h"
+#include "chrome/browser/ttc/debug/ttc_debug_tools_service.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
+
+namespace ttc {
+
+// Serves the debug data of the current (or last) TTC session to
+// chrome://ttc-internals.
+class TtcDebugPageHandler : public ttc_debug::mojom::PageHandler {
+ public:
+  TtcDebugPageHandler(
+      TtcDebugToolsService& service,
+      mojo::PendingRemote<ttc_debug::mojom::Page> page,
+      mojo::PendingReceiver<ttc_debug::mojom::PageHandler> receiver);
+  TtcDebugPageHandler(const TtcDebugPageHandler&) = delete;
+  TtcDebugPageHandler& operator=(const TtcDebugPageHandler&) = delete;
+  ~TtcDebugPageHandler() override;
+
+ private:
+  base::WeakPtr<TtcDebugToolsService> service_;
+  mojo::Remote<ttc_debug::mojom::Page> page_;
+  mojo::Receiver<ttc_debug::mojom::PageHandler> receiver_;
+};
+
+}  // namespace ttc
+
+#endif  // CHROME_BROWSER_TTC_DEBUG_TTC_DEBUG_PAGE_HANDLER_H_

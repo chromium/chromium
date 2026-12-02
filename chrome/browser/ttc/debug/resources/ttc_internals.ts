@@ -4,5 +4,17 @@
 
 /**
  * @fileoverview chrome://ttc-internals: a live view of the current (or last)
- * TTC session. The page is static so far: it doesn't talk to the browser.
+ * TTC session. The page gets the session's data from the browser, but doesn't
+ * show it yet.
  */
+
+import {BrowserProxy} from './browser_proxy.js';
+
+// ---------------------------------------------------------------------------
+// Main
+
+function main() {
+  BrowserProxy.getInstance();
+}
+
+main();

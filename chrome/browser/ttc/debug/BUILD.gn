@@ -3,8 +3,15 @@
 # found in the LICENSE file.
 
 import("//chrome/browser/ttc/core/buildflags.gni")
+import("//mojo/public/tools/bindings/mojom.gni")
 
 assert(enable_ttc_debug_tools)
+
+# Data API between the browser and chrome://ttc-internals.
+mojom("mojo_bindings") {
+  sources = [ "ttc_debug.mojom" ]
+  webui_module_path = "/"
+}
 
 # Browser-side support for the TTC debug tools: the per-session debug record
 # (pipeline health, timeline, turns, tool calls, problems and audio). See
@@ -48,15 +55,22 @@ source_set("debug") {
 # chrome://ttc-internals.
 source_set("webui") {
   sources = [
+    "ttc_debug_page_handler.cc",
+    "ttc_debug_page_handler.h",
     "ttc_internals_ui.cc",
     "ttc_internals_ui.h",
   ]
-  public_deps = [ "//content/public/browser" ]
-  deps = [
+  public_deps = [
     ":debug",
+    ":mojo_bindings",
+    "//content/public/browser",
+    "//mojo/public/cpp/bindings",
+    "//ui/webui",
+  ]
+  deps = [
+    "//base",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ttc/debug/resources",
-    "//ui/webui",
   ]
 }
 

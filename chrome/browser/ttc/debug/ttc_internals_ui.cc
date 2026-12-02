@@ -4,7 +4,10 @@
 
 #include "chrome/browser/ttc/debug/ttc_internals_ui.h"
 
+#include <utility>
+
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ttc/debug/ttc_debug_page_handler.h"
 #include "chrome/browser/ttc/debug/ttc_debug_tools_service.h"
 #include "chrome/grit/ttc_debug_resources.h"
 #include "chrome/grit/ttc_debug_resources_map.h"
@@ -24,7 +27,7 @@ bool TtcInternalsUIConfig::IsWebUIEnabled(
 }
 
 TtcInternalsUI::TtcInternalsUI(content::WebUI* web_ui)
-    : content::WebUIController(web_ui) {
+    : ui::MojoWebUIController(web_ui) {
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
       Profile::FromWebUI(web_ui), kTtcInternalsHost);
   webui::SetupWebUIDataSource(source, kTtcDebugResources,
@@ -32,5 +35,27 @@ TtcInternalsUI::TtcInternalsUI(content::WebUI* web_ui)
 }
 
 TtcInternalsUI::~TtcInternalsUI() = default;
+
+WEB_UI_CONTROLLER_TYPE_IMPL(TtcInternalsUI)
+
+void TtcInternalsUI::BindInterface(
+    mojo::PendingReceiver<ttc_debug::mojom::PageHandlerFactory> receiver) {
+  factory_receiver_.reset();
+  factory_receiver_.Bind(std::move(receiver));
+}
+
+void TtcInternalsUI::CreatePageHandler(
+    mojo::PendingRemote<ttc_debug::mojom::Page> page,
+    mojo::PendingReceiver<ttc_debug::mojom::PageHandler> receiver) {
+  // IsWebUIEnabled() makes sure the service exists, but this is reachable from
+  // the renderer, so don't rely on it.
+  TtcDebugToolsService* service =
+      TtcDebugToolsService::Get(Profile::FromWebUI(web_ui()));
+  if (!service) {
+    return;
+  }
+  page_handler_ = std::make_unique<TtcDebugPageHandler>(
+      *service, std::move(page), std::move(receiver));
+}
 
 }  // namespace ttc
