@@ -30,6 +30,20 @@ class GlicInstance;
 class GlicInstanceImpl;
 class GlicMetricReporter;
 
+// Routing decision for whether an Android invocation uses the native FRE.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(GlicNativeFreSelection)
+enum class NativeFreSelectionOutcome {
+  kNative = 0,
+  kWebFreOverride = 1,
+  kWebSpecialCase = 2,
+  kWebIneligibleOrDisabled = 3,
+  kAlreadyConsented = 4,
+  kMaxValue = kAlreadyConsented,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicNativeFreSelection)
+
 // LINT.IfChange(GlicSwitchConversationTarget)
 enum class GlicSwitchConversationTarget {
   kUnknown = 0,
@@ -81,6 +95,10 @@ class GlicInstanceCoordinatorMetrics {
 
   // Called when activating a tab with a conversation to record candidate count.
   void RecordActivateTabCandidateTabCount(size_t count);
+
+  // Records the native FRE routing outcome of an invocation for a profile
+  // that has not consented. Android only.
+  void RecordNativeFreSelectionOutcome(NativeFreSelectionOutcome outcome);
 
   // Called on memory release events to record memory footprint metrics.
   void OnReleaseMemory(base::MemoryLimit memory_limit);

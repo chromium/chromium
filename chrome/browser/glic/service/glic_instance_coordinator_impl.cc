@@ -133,16 +133,26 @@ bool HasSpecialCaseWebFre(const GlicInvokeOptions& options) {
   }
 }
 
-// Returns whether an invocation should open in native FRE mode.
-// Unconsented, eligible profiles get the Android native FRE when no entry point
-// or experiment asked for a specific web FRE. An explicit `fre_override` (for
-// example kTrustFirstInline or kTrustFirstClick) is kept, so those entry
-// points keep their web FRE.
-bool CanUseNativeFre(const GlicInvokeOptions& options, Profile* profile) {
-  return options.fre_override == mojom::FreOverride::kUnspecified &&
-         !GlicEnabling::HasConsentedForProfile(profile) &&
-         !HasSpecialCaseWebFre(options) &&
-         GlicEnabling::IsProfileEligibleForNativeFre(profile);
+// Returns the Android native FRE routing outcome for an invocation.
+NativeFreSelectionOutcome GetNativeFreSelectionOutcome(
+    const GlicInvokeOptions& options,
+    Profile* profile) {
+  if (GlicEnabling::HasConsentedForProfile(profile)) {
+    return NativeFreSelectionOutcome::kAlreadyConsented;
+  }
+  if (options.fre_override == mojom::FreOverride::kNativeFre) {
+    return NativeFreSelectionOutcome::kNative;
+  }
+  if (options.fre_override != mojom::FreOverride::kUnspecified) {
+    return NativeFreSelectionOutcome::kWebFreOverride;
+  }
+  if (HasSpecialCaseWebFre(options)) {
+    return NativeFreSelectionOutcome::kWebSpecialCase;
+  }
+  if (!GlicEnabling::IsProfileEligibleForNativeFre(profile)) {
+    return NativeFreSelectionOutcome::kWebIneligibleOrDisabled;
+  }
+  return NativeFreSelectionOutcome::kNative;
 }
 
 constexpr base::MemoryConsumerTraits kGlicInstanceCoordinatorTraits(
@@ -976,11 +986,6 @@ base::WeakPtr<GlicInstanceImpl> GlicInstanceCoordinatorImpl::InvokeInternal(
     }
   }
 
-  // Route eligible profiles to Android native FRE.
-  if (CanUseNativeFre(options, profile_)) {
-    options.fre_override = mojom::FreOverride::kNativeFre;
-  }
-
   // Only invocations that send an invoke message to the web client conflict
   // with each other. Invocations that merely show the UI can safely run
   // simultaneously with any other invocation on the same instance. The toggle
@@ -1004,6 +1009,15 @@ base::WeakPtr<GlicInstanceImpl> GlicInstanceCoordinatorImpl::InvokeInternal(
         return nullptr;
       }
     }
+  }
+
+  // Route eligible profiles to Android native FRE. Keep after the rejections
+  // above: this logs, and can activate the Finch study.
+  const NativeFreSelectionOutcome fre_selection =
+      GetNativeFreSelectionOutcome(options, profile_);
+  metrics_.RecordNativeFreSelectionOutcome(fre_selection);
+  if (fre_selection == NativeFreSelectionOutcome::kNative) {
+    options.fre_override = mojom::FreOverride::kNativeFre;
   }
 
   auto handler = std::make_unique<GlicInvokeHandler>(
@@ -1840,10 +1854,11 @@ void GlicInstanceCoordinatorImpl::MaybeStopListeningFloaty(
 }
 
 // static
-bool GlicInstanceCoordinatorImpl::CanUseNativeFreForTesting(
+NativeFreSelectionOutcome
+GlicInstanceCoordinatorImpl::GetNativeFreSelectionOutcomeForTesting(
     const GlicInvokeOptions& options,
     Profile* profile) {
-  return CanUseNativeFre(options, profile);
+  return GetNativeFreSelectionOutcome(options, profile);
 }
 
 std::string GlicInstanceCoordinatorImpl::DescribeForTesting() {

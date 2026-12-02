@@ -21,6 +21,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "build/build_config.h"
 #include "chrome/browser/glic/glic_metrics.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
@@ -271,6 +272,12 @@ bool GlicInstanceMetrics::CanRecordOptInImpression() const {
 }
 
 void GlicInstanceMetrics::OnOptinImpression() {
+  // TODO(b/587079823): This misses impressions after a peek-expand, which
+  // resets `native_fre_state_`.
+  if (native_fre_state_ == NativeFreState::kWaitingForAccept &&
+      !GlicEnabling::HasConsentedForProfile(profile_)) {
+    base::RecordAction(base::UserMetricsAction("Glic.Fre.UnexpectedWebFre"));
+  }
   if (!CanRecordOptInImpression()) {
     return;
   }

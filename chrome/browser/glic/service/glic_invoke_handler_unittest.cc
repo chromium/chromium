@@ -30,6 +30,7 @@
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
+#include "chrome/browser/glic/service/metrics/glic_instance_coordinator_metrics.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/test/base/testing_profile.h"
@@ -199,7 +200,8 @@ TEST(GlicInvokeHandlerDiagnosticTest, FormatInvokeDiagnosticInfo) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-TEST(GlicInstanceCoordinatorNativeFreTest, CanUseNativeFre_QueriesFeatureLast) {
+TEST(GlicInstanceCoordinatorNativeFreTest,
+     GetNativeFreSelectionOutcome_PrecedenceAndTrialActivation) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeaturesAndParameters(
       {{features::kGlicNativeFreAndroid, {}}},
@@ -209,6 +211,8 @@ TEST(GlicInstanceCoordinatorNativeFreTest, CanUseNativeFre_QueriesFeatureLast) {
       ::switches::kGlicDev);
   content::BrowserTaskEnvironment task_environment;
   TestingProfile profile;
+  // Construct after `TestingProfile` so `GlicKeyedServiceFactory` does not
+  // create `GlicKeyedService` without a `ProfileManager`.
   GlicEnabling::ScopedBypassEnablementChecksForTesting bypass_enablement;
 
   base::FieldTrial* trial =
@@ -216,28 +220,67 @@ TEST(GlicInstanceCoordinatorNativeFreTest, CanUseNativeFre_QueriesFeatureLast) {
   ASSERT_TRUE(trial);
   ASSERT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
 
-  GlicInvokeOptions options(mojom::InvocationSource::kOsButton);
+  GlicInvokeOptions override_options(mojom::InvocationSource::kUniversalCart);
+  override_options.fre_override = mojom::FreOverride::kTrustFirstInline;
+
   profile.GetPrefs()->SetInteger(
       prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));
-  EXPECT_FALSE(GlicInstanceCoordinatorImpl::CanUseNativeFreForTesting(
-      options, &profile));
+  EXPECT_EQ(GlicInstanceCoordinatorImpl::GetNativeFreSelectionOutcomeForTesting(
+                override_options, &profile),
+            NativeFreSelectionOutcome::kAlreadyConsented);
   EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
 
   profile.GetPrefs()->SetInteger(
       prefs::kGlicCompletedFre,
       static_cast<int>(prefs::FreStatus::kNotStarted));
 
-  GlicInvokeOptions override_options(mojom::InvocationSource::kOsButton);
-  override_options.fre_override = mojom::FreOverride::kTrustFirstInline;
-  EXPECT_FALSE(GlicInstanceCoordinatorImpl::CanUseNativeFreForTesting(
-      override_options, &profile));
-  EXPECT_FALSE(GlicInstanceCoordinatorImpl::CanUseNativeFreForTesting(
-      GlicInvokeOptions(mojom::InvocationSource::kUniversalCart), &profile));
+  EXPECT_EQ(GlicInstanceCoordinatorImpl::GetNativeFreSelectionOutcomeForTesting(
+                override_options, &profile),
+            NativeFreSelectionOutcome::kWebFreOverride);
   EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
 
-  EXPECT_TRUE(GlicInstanceCoordinatorImpl::CanUseNativeFreForTesting(options,
-                                                                     &profile));
+  GlicInvokeOptions native_override_options(
+      mojom::InvocationSource::kUniversalCart);
+  native_override_options.fre_override = mojom::FreOverride::kNativeFre;
+  EXPECT_EQ(GlicInstanceCoordinatorImpl::GetNativeFreSelectionOutcomeForTesting(
+                native_override_options, &profile),
+            NativeFreSelectionOutcome::kNative);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  GlicInvokeOptions special_case_options(
+      mojom::InvocationSource::kUniversalCart);
+  EXPECT_EQ(GlicInstanceCoordinatorImpl::GetNativeFreSelectionOutcomeForTesting(
+                special_case_options, &profile),
+            NativeFreSelectionOutcome::kWebSpecialCase);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  GlicInvokeOptions default_options(mojom::InvocationSource::kOsButton);
+  EXPECT_EQ(GlicInstanceCoordinatorImpl::GetNativeFreSelectionOutcomeForTesting(
+                default_options, &profile),
+            NativeFreSelectionOutcome::kNative);
   EXPECT_TRUE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+}
+
+TEST(GlicInstanceCoordinatorNativeFreTest,
+     GetNativeFreSelectionOutcome_FeatureDisabled) {
+  base::test::ScopedFeatureList disabled_feature;
+  disabled_feature.InitWithFeatures(
+      {}, {features::kGlicNativeFreAndroid, features::kGlicMessageFirstFre,
+           features::kGlicActionFirstFRE});
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      ::switches::kGlicDev);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  // Construct after `TestingProfile` so `GlicKeyedServiceFactory` does not
+  // create `GlicKeyedService` without a `ProfileManager`.
+  GlicEnabling::ScopedBypassEnablementChecksForTesting bypass_enablement;
+  ASSERT_TRUE(GlicEnabling::IsReadyForProfile(&profile));
+
+  GlicInvokeOptions default_options(mojom::InvocationSource::kOsButton);
+  EXPECT_EQ(GlicInstanceCoordinatorImpl::GetNativeFreSelectionOutcomeForTesting(
+                default_options, &profile),
+            NativeFreSelectionOutcome::kWebIneligibleOrDisabled);
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 
