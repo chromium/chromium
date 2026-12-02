@@ -5,15 +5,19 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_WORKERS_DEDICATED_WORKER_TEST_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_WORKERS_DEDICATED_WORKER_TEST_H_
 
+#include <cstdint>
+
 #include "third_party/blink/renderer/core/messaging/blink_transferable_message.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/core/workers/global_scope_creation_params.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
 namespace blink {
 
 class DedicatedWorker;
+class DedicatedWorkerGlobalScope;
 class DedicatedWorkerThreadForTest;
 class DedicatedWorkerMessagingProxyForTest;
 
@@ -36,6 +40,17 @@ class DedicatedWorkerTest : public PageTestBase {
   void WaitUntilWorkerIsRunning();
 
   void RunOnWorkerThread(CrossThreadOnceFunction<void(ExecutionContext*)> task);
+
+  static void SetLastPendingErrorEventId(
+      DedicatedWorkerGlobalScope* global_scope,
+      uint64_t id);
+  static uint64_t GetLastPendingErrorEventId(
+      const DedicatedWorkerGlobalScope* global_scope);
+  static bool HasPendingErrorEvent(
+      const DedicatedWorkerGlobalScope* global_scope,
+      uint64_t id);
+  static wtf_size_t PendingErrorEventCount(
+      const DedicatedWorkerGlobalScope* global_scope);
 
  protected:
   Event* CreateAndDispatchEvent(

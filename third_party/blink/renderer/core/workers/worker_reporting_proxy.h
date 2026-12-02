@@ -60,7 +60,6 @@ class CORE_EXPORT WorkerReportingProxy {
   // by const reference.
   virtual void ReportException(const String& error_message,
                                const SourceLocation*,
-                               int exception_id,
                                SanitizeScriptErrors) {}
   virtual void ReportConsoleMessage(mojom::ConsoleMessageSource,
                                     mojom::ConsoleMessageLevel,

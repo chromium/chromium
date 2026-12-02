@@ -6,6 +6,8 @@
 
 #include <bitset>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -79,6 +81,7 @@
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
@@ -343,6 +346,10 @@ class DedicatedWorkerMessagingProxyForTest
 
   ~DedicatedWorkerMessagingProxyForTest() override = default;
 
+  // Clears `worker_object_` to simulate the parent Worker object having been
+  // garbage-collected before an error event is dispatched on the parent thread.
+  void ClearWorkerObjectForTesting() { worker_object_ = nullptr; }
+
   // Overrides the URL used to initialize the worker global scope. Use a local
   // scheme (e.g. blob:) to exercise the policy-container inheritance branch in
   // DedicatedWorkerGlobalScope::Initialize().
@@ -547,6 +554,32 @@ void DedicatedWorkerTest::RunOnWorkerThread(
           std::move(task), CrossThreadUnretained(GetWorkerThread())),
       CrossThreadOnceClosure(run_loop.QuitClosure()));
   run_loop.Run();
+}
+
+// static
+void DedicatedWorkerTest::SetLastPendingErrorEventId(
+    DedicatedWorkerGlobalScope* global_scope,
+    uint64_t id) {
+  global_scope->last_pending_error_event_id_ = id;
+}
+
+// static
+uint64_t DedicatedWorkerTest::GetLastPendingErrorEventId(
+    const DedicatedWorkerGlobalScope* global_scope) {
+  return global_scope->last_pending_error_event_id_;
+}
+
+// static
+bool DedicatedWorkerTest::HasPendingErrorEvent(
+    const DedicatedWorkerGlobalScope* global_scope,
+    uint64_t id) {
+  return global_scope->pending_error_events_.Contains(id);
+}
+
+// static
+wtf_size_t DedicatedWorkerTest::PendingErrorEventCount(
+    const DedicatedWorkerGlobalScope* global_scope) {
+  return global_scope->pending_error_events_.size();
 }
 
 void DedicatedWorkerTest::StartWorker(
@@ -1900,6 +1933,287 @@ TEST_F(DedicatedWorkerTest,
   ASSERT_EQ(events.size(), 2u);
   ExpectUnsanitizedErrorEvent(events[0]);
   ExpectSanitizedErrorEvent(events[1], script_state);
+}
+
+TEST_F(DedicatedWorkerTest,
+       PendingErrorEventIdAdvancesPast32BitAndWrapsSafely) {
+  StartWorker();
+  WaitUntilWorkerIsRunning();
+
+  auto flush_dom_manipulation_queue = [&]() {
+    base::RunLoop worker_flush;
+    PostCrossThreadTaskAndReply(
+        *GetWorkerThread()->GetTaskRunner(TaskType::kDOMManipulation),
+        FROM_HERE, CrossThreadBindOnce([]() {}),
+        CrossThreadOnceClosure(worker_flush.QuitClosure()));
+    worker_flush.Run();
+    test::RunPendingTasks();
+  };
+
+  auto get_pending_count = [&]() {
+    wtf_size_t count = 0;
+    RunOnWorkerThread(CrossThreadBindOnce(
+        [](wtf_size_t* out_count, ExecutionContext* execution_context) {
+          *out_count = DedicatedWorkerTest::PendingErrorEventCount(
+              To<DedicatedWorkerGlobalScope>(execution_context));
+        },
+        CrossThreadUnretained(&count)));
+    return count;
+  };
+
+  // Phase 1: Dispatch and finish a normal error so `pending_error_events_`
+  // contains a deleted bucket (tombstone) before testing boundary IDs.
+  {
+    base::RunLoop run_loop;
+    auto* window_collector =
+        MakeGarbageCollected<ErrorEventCollector>(1u, run_loop.QuitClosure());
+    GetFrame().DomWindow()->addEventListener(event_type_names::kError,
+                                             window_collector);
+    RunOnWorkerThread(
+        CrossThreadBindOnce(&DispatchErrorEventOnWorkerGlobalScope,
+                            SanitizeScriptErrors::kDoNotSanitize));
+    run_loop.Run();
+    flush_dom_manipulation_queue();
+    GetFrame().DomWindow()->removeEventListener(event_type_names::kError,
+                                                window_collector,
+                                                /*use_capture=*/false);
+    EXPECT_EQ(get_pending_count(), 0u);
+    ASSERT_EQ(GetPage().GetConsoleMessageStorage().size(), 1u);
+    EXPECT_EQ(GetPage().GetConsoleMessageStorage().at(0)->Message(),
+              kErrorEventMessage);
+  }
+
+  // Phase 2: Advance across the 32-bit unsigned boundary (0xFFFFFFFE ->
+  // 0xFFFFFFFF -> 0x100000000) and verify entries survive full Oilpan GC
+  // and complete round-trip delivery.
+  {
+    base::RunLoop run_loop;
+    auto* window_collector =
+        MakeGarbageCollected<ErrorEventCollector>(2u, run_loop.QuitClosure());
+    GetFrame().DomWindow()->addEventListener(event_type_names::kError,
+                                             window_collector);
+
+    uint64_t first_id = 0;
+    uint64_t second_id = 0;
+    bool first_survived_gc = false;
+    bool second_survived_gc = false;
+    bool first_in_map = false;
+    bool second_in_map = false;
+    RunOnWorkerThread(CrossThreadBindOnce(
+        [](uint64_t* out_first_id, uint64_t* out_second_id,
+           bool* out_first_survived, bool* out_second_survived,
+           bool* out_first_in_map, bool* out_second_in_map,
+           ExecutionContext* execution_context) {
+          auto* global_scope =
+              To<DedicatedWorkerGlobalScope>(execution_context);
+          constexpr uint64_t kSeed =
+              static_cast<uint64_t>(std::numeric_limits<uint32_t>::max()) - 1;
+          DedicatedWorkerTest::SetLastPendingErrorEventId(global_scope, kSeed);
+
+          WeakPersistent<ErrorEvent> weak1;
+          WeakPersistent<ErrorEvent> weak2;
+          {
+            ScriptState* script_state =
+                global_scope->ScriptController()->GetScriptState();
+            ScriptState::Scope scope(script_state);
+
+            ErrorEvent* event1 = CreateErrorEventWithLocation(script_state);
+            weak1 = event1;
+            global_scope->DispatchErrorEvent(
+                event1, SanitizeScriptErrors::kDoNotSanitize);
+            *out_first_id =
+                DedicatedWorkerTest::GetLastPendingErrorEventId(global_scope);
+
+            ErrorEvent* event2 = CreateErrorEventWithLocation(script_state);
+            weak2 = event2;
+            global_scope->DispatchErrorEvent(
+                event2, SanitizeScriptErrors::kDoNotSanitize);
+            *out_second_id =
+                DedicatedWorkerTest::GetLastPendingErrorEventId(global_scope);
+          }
+
+          ThreadState::Current()->CollectAllGarbageForTesting();
+          *out_first_survived = (weak1.Get() != nullptr);
+          *out_second_survived = (weak2.Get() != nullptr);
+          *out_first_in_map = DedicatedWorkerTest::HasPendingErrorEvent(
+              global_scope, *out_first_id);
+          *out_second_in_map = DedicatedWorkerTest::HasPendingErrorEvent(
+              global_scope, *out_second_id);
+        },
+        CrossThreadUnretained(&first_id), CrossThreadUnretained(&second_id),
+        CrossThreadUnretained(&first_survived_gc),
+        CrossThreadUnretained(&second_survived_gc),
+        CrossThreadUnretained(&first_in_map),
+        CrossThreadUnretained(&second_in_map)));
+
+    EXPECT_EQ(first_id,
+              static_cast<uint64_t>(std::numeric_limits<uint32_t>::max()));
+    EXPECT_EQ(second_id,
+              static_cast<uint64_t>(std::numeric_limits<uint32_t>::max()) + 1);
+    EXPECT_TRUE(
+        (HeapHashMap<uint64_t, Member<ErrorEvent>>::IsValidKey(first_id)));
+    EXPECT_TRUE(
+        (HeapHashMap<uint64_t, Member<ErrorEvent>>::IsValidKey(second_id)));
+    EXPECT_TRUE(first_survived_gc);
+    EXPECT_TRUE(second_survived_gc);
+    EXPECT_TRUE(first_in_map);
+    EXPECT_TRUE(second_in_map);
+
+    run_loop.Run();
+    flush_dom_manipulation_queue();
+    GetFrame().DomWindow()->removeEventListener(event_type_names::kError,
+                                                window_collector,
+                                                /*use_capture=*/false);
+    EXPECT_EQ(get_pending_count(), 0u);
+    EXPECT_EQ(GetPage().GetConsoleMessageStorage().size(), 3u);
+  }
+
+  // Phase 3: Wrap across the 64-bit boundary (UINT64_MAX - 1 -> wrap to 1,
+  // skipping reserved keys UINT64_MAX and 0, and skipping active ID 1 to
+  // assign 2), verifying Oilpan GC survival and normal round-trip delivery.
+  {
+    base::RunLoop run_loop;
+    auto* window_collector =
+        MakeGarbageCollected<ErrorEventCollector>(2u, run_loop.QuitClosure());
+    GetFrame().DomWindow()->addEventListener(event_type_names::kError,
+                                             window_collector);
+
+    uint64_t active_id = 0;
+    uint64_t wrapped_id = 0;
+    bool active_survived_gc = false;
+    bool wrapped_survived_gc = false;
+    wtf_size_t pending_count_before_reply = 0;
+    RunOnWorkerThread(CrossThreadBindOnce(
+        [](uint64_t* out_active_id, uint64_t* out_wrapped_id,
+           bool* out_active_survived, bool* out_wrapped_survived,
+           wtf_size_t* out_pending_count, ExecutionContext* execution_context) {
+          auto* global_scope =
+              To<DedicatedWorkerGlobalScope>(execution_context);
+
+          WeakPersistent<ErrorEvent> weak1;
+          WeakPersistent<ErrorEvent> weak2;
+          {
+            ScriptState* script_state =
+                global_scope->ScriptController()->GetScriptState();
+            ScriptState::Scope scope(script_state);
+
+            // Insert an active entry with ID 1.
+            DedicatedWorkerTest::SetLastPendingErrorEventId(global_scope, 0);
+            ErrorEvent* event1 = CreateErrorEventWithLocation(script_state);
+            weak1 = event1;
+            global_scope->DispatchErrorEvent(
+                event1, SanitizeScriptErrors::kDoNotSanitize);
+            *out_active_id =
+                DedicatedWorkerTest::GetLastPendingErrorEventId(global_scope);
+
+            // Advance to UINT64_MAX - 1; the next ID must skip UINT64_MAX, 0,
+            // and the still-pending ID 1, landing on 2.
+            DedicatedWorkerTest::SetLastPendingErrorEventId(
+                global_scope, std::numeric_limits<uint64_t>::max() - 1);
+            ErrorEvent* event2 = CreateErrorEventWithLocation(script_state);
+            weak2 = event2;
+            global_scope->DispatchErrorEvent(
+                event2, SanitizeScriptErrors::kDoNotSanitize);
+            *out_wrapped_id =
+                DedicatedWorkerTest::GetLastPendingErrorEventId(global_scope);
+          }
+
+          ThreadState::Current()->CollectAllGarbageForTesting();
+          *out_active_survived = (weak1.Get() != nullptr);
+          *out_wrapped_survived = (weak2.Get() != nullptr);
+          *out_pending_count =
+              DedicatedWorkerTest::PendingErrorEventCount(global_scope);
+        },
+        CrossThreadUnretained(&active_id), CrossThreadUnretained(&wrapped_id),
+        CrossThreadUnretained(&active_survived_gc),
+        CrossThreadUnretained(&wrapped_survived_gc),
+        CrossThreadUnretained(&pending_count_before_reply)));
+
+    EXPECT_EQ(active_id, 1u);
+    EXPECT_EQ(wrapped_id, 2u);
+    EXPECT_TRUE(
+        (HeapHashMap<uint64_t, Member<ErrorEvent>>::IsValidKey(active_id)));
+    EXPECT_TRUE(
+        (HeapHashMap<uint64_t, Member<ErrorEvent>>::IsValidKey(wrapped_id)));
+    EXPECT_TRUE(active_survived_gc);
+    EXPECT_TRUE(wrapped_survived_gc);
+    EXPECT_EQ(pending_count_before_reply, 2u);
+
+    run_loop.Run();
+    flush_dom_manipulation_queue();
+    GetFrame().DomWindow()->removeEventListener(event_type_names::kError,
+                                                window_collector,
+                                                /*use_capture=*/false);
+    EXPECT_EQ(get_pending_count(), 0u);
+    EXPECT_EQ(GetPage().GetConsoleMessageStorage().size(), 5u);
+  }
+}
+
+TEST_F(DedicatedWorkerTest, CanceledErrorEventClearedFromPendingErrorEvents) {
+  StartWorker();
+  WaitUntilWorkerIsRunning();
+
+  base::RunLoop run_loop;
+  auto* collector = MakeGarbageCollected<ErrorEventCollector>(
+      1u, run_loop.QuitClosure(), /*prevent_default=*/true);
+  WorkerObject()->addEventListener(event_type_names::kError, collector);
+
+  RunOnWorkerThread(CrossThreadBindOnce(&DispatchErrorEventOnWorkerGlobalScope,
+                                        SanitizeScriptErrors::kDoNotSanitize));
+  run_loop.Run();
+
+  // Flush the worker's DOMManipulation queue so ProcessHandledException runs.
+  base::RunLoop worker_flush;
+  PostCrossThreadTaskAndReply(
+      *GetWorkerThread()->GetTaskRunner(TaskType::kDOMManipulation), FROM_HERE,
+      CrossThreadBindOnce([]() {}),
+      CrossThreadOnceClosure(worker_flush.QuitClosure()));
+  worker_flush.Run();
+  test::RunPendingTasks();
+
+  wtf_size_t pending_count = 1;
+  RunOnWorkerThread(CrossThreadBindOnce(
+      [](wtf_size_t* out_count, ExecutionContext* execution_context) {
+        *out_count = DedicatedWorkerTest::PendingErrorEventCount(
+            To<DedicatedWorkerGlobalScope>(execution_context));
+      },
+      CrossThreadUnretained(&pending_count)));
+
+  EXPECT_EQ(collector->Events().size(), 1u);
+  EXPECT_EQ(pending_count, 0u);
+  EXPECT_EQ(GetPage().GetConsoleMessageStorage().size(), 0u);
+}
+
+TEST_F(DedicatedWorkerTest, MissingWorkerObjectClearsPendingErrorEvents) {
+  StartWorker();
+  WaitUntilWorkerIsRunning();
+
+  WorkerMessagingProxy()->ClearWorkerObjectForTesting();
+
+  RunOnWorkerThread(CrossThreadBindOnce(&DispatchErrorEventOnWorkerGlobalScope,
+                                        SanitizeScriptErrors::kDoNotSanitize));
+  // Run DedicatedWorkerMessagingProxy::DispatchErrorEvent on the parent thread.
+  test::RunPendingTasks();
+
+  // Flush the worker's DOMManipulation queue so ProcessHandledException runs.
+  base::RunLoop worker_flush;
+  PostCrossThreadTaskAndReply(
+      *GetWorkerThread()->GetTaskRunner(TaskType::kDOMManipulation), FROM_HERE,
+      CrossThreadBindOnce([]() {}),
+      CrossThreadOnceClosure(worker_flush.QuitClosure()));
+  worker_flush.Run();
+  test::RunPendingTasks();
+
+  wtf_size_t pending_count = 1;
+  RunOnWorkerThread(CrossThreadBindOnce(
+      [](wtf_size_t* out_count, ExecutionContext* execution_context) {
+        *out_count = DedicatedWorkerTest::PendingErrorEventCount(
+            To<DedicatedWorkerGlobalScope>(execution_context));
+      },
+      CrossThreadUnretained(&pending_count)));
+
+  EXPECT_EQ(pending_count, 0u);
+  EXPECT_EQ(GetPage().GetConsoleMessageStorage().size(), 0u);
 }
 
 namespace {
