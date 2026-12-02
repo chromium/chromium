@@ -10,6 +10,7 @@
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
@@ -28,6 +29,7 @@
 #include "ui/gfx/native_ui_types.h"
 #include "ui/gfx/x/connection.h"
 #include "ui/gfx/x/sync.h"
+#include "ui/gfx/x/wm_sync.h"
 #include "ui/gfx/x/xproto.h"
 #include "ui/ozone/test/mock_platform_window_delegate.h"
 #include "ui/platform_window/extensions/x11_extension_delegate.h"
@@ -1161,6 +1163,49 @@ TEST_F(X11WindowTest, ActivatingOverrideRedirectWindowDeactivatesOthers) {
   bubble.reset();
   dispatch_focus_event(x11_window, true);
   EXPECT_TRUE(delegate.active());
+
+  delegate.set_window(nullptr);
+}
+
+// A window restored to a workspace other than the current one must not be
+// activated, since that makes some window managers (e.g. xfwm4) move it to
+// the current workspace. https://crbug.com/41454453
+TEST_F(X11WindowTest, ShowOnOtherWorkspaceDoesNotActivate) {
+  auto* connection = x11::Connection::Get();
+  int32_t current_desktop = 0;
+  if (!GetCurrentDesktop(&current_desktop)) {
+    GTEST_SKIP() << "Requires a window manager with workspaces.";
+  }
+  const int32_t other_desktop = current_desktop == 0 ? 1 : 0;
+
+  TestPlatformWindowDelegate delegate;
+  PlatformWindowInitProperties init_params(gfx::Rect(10, 10, 100, 100));
+  init_params.workspace = base::NumberToString(other_desktop);
+  auto window = std::make_unique<X11Window>(&delegate);
+  delegate.set_window(window.get());
+  window->Initialize(std::move(init_params));
+  const auto x11_window = static_cast<x11::Window>(delegate.widget());
+
+  window->Show(/*inactive=*/false);
+  window->Activate();
+  {
+    base::RunLoop run_loop;
+    x11::WmSync wm_sync(connection, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  uint32_t user_time = 1;
+  EXPECT_TRUE(connection->GetPropertyAs(
+      x11_window, connection->GetAtom("_NET_WM_USER_TIME"), &user_time));
+  EXPECT_EQ(user_time, 0u);
+  int32_t desktop = -1;
+  EXPECT_TRUE(GetCurrentDesktop(&desktop));
+  EXPECT_EQ(desktop, current_desktop);
+  std::vector<x11::Atom> wm_state;
+  connection->GetArrayProperty(x11_window, connection->GetAtom("_NET_WM_STATE"),
+                               &wm_state);
+  EXPECT_FALSE(std::ranges::contains(
+      wm_state, connection->GetAtom("_NET_WM_STATE_DEMANDS_ATTENTION")));
 
   delegate.set_window(nullptr);
 }

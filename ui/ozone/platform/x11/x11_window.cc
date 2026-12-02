@@ -428,6 +428,7 @@ void X11Window::Initialize(PlatformWindowInitProperties properties) {
   } else if (!properties.workspace.empty()) {
     int32_t workspace;
     if (base::StringToInt(properties.workspace, &workspace)) {
+      initial_workspace_ = workspace;
       connection_->SetProperty(xwindow_,
                                connection_->GetAtom("_NET_WM_DESKTOP"),
                                x11::Atom::CARDINAL, workspace);
@@ -894,7 +895,7 @@ PlatformWindowState X11Window::GetPlatformWindowState() const {
 }
 
 void X11Window::Activate() {
-  if (!IsVisible() || !activatable_) {
+  if (!IsVisible() || !activatable_ || (map_pending_ && initial_workspace_)) {
     return;
   }
 
@@ -2281,6 +2282,16 @@ void X11Window::Map(bool inactive) {
   connection_->SetWmNormalHints(xwindow_, size_hints);
   static_gravity_ = true;
 
+  // A window on another workspace (e.g. from session restore) is mapped
+  // inactive; see `initial_workspace_`.
+  int32_t current_workspace;
+  if (initial_workspace_ && *initial_workspace_ != kAllWorkspaces &&
+      GetCurrentDesktop(&current_workspace) &&
+      current_workspace != *initial_workspace_) {
+    inactive = true;
+  } else {
+    initial_workspace_.reset();
+  }
   ignore_keyboard_input_ = inactive;
   auto wm_user_time_ms = ignore_keyboard_input_
                              ? x11::Time::CurrentTime
@@ -2777,6 +2788,7 @@ void X11Window::OnMapPending() {
 void X11Window::OnWindowMapped() {
   window_mapped_in_server_ = true;
   map_pending_ = false;
+  initial_workspace_.reset();
   // Use NorthWestGravity, like most X11 clients, so that moves requested by
   // other clients (e.g. xdotool) position the frame rather than the client
   // window. See https://crbug.com/338741570.

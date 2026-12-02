@@ -484,6 +484,13 @@ class X11Window : public PlatformWindow,
   // _NET_WM_DESKTOP is unset.
   std::optional<int> workspace_;
 
+  // The workspace requested in Initialize(), if it is not the current one.
+  // Reset in Map() otherwise, and on the first MapNotify, which the window
+  // manager sends once that workspace is shown.  Activating such a window
+  // makes some window managers (e.g. xfwm4) move it to the current workspace,
+  // so Activate() does nothing while its map is pending.
+  std::optional<int> initial_workspace_;
+
   // True if the window should stay on top of most other windows.
   bool is_always_on_top_ = false;
 
