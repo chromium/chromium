@@ -53,7 +53,6 @@
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/window_sizer/window_sizer.h"
-#include "chrome/browser/undo/bookmark_undo_service_factory.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/extensions/api/bookmark_manager_private.h"
 #include "chrome/common/extensions/extension_constants.h"
@@ -67,7 +66,6 @@
 #include "components/bookmarks/managed/managed_bookmark_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/undo/bookmark_undo_service.h"
 #include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_view_host.h"
@@ -779,28 +777,6 @@ BookmarkManagerPrivateRemoveTreesFunction::RunOnReady() {
     }
   }
 
-  return RespondNow(NoArguments());
-}
-
-ExtensionFunction::ResponseAction
-BookmarkManagerPrivateUndoFunction::RunOnReady() {
-  if (!EditBookmarksEnabled()) {
-    return RespondNow(Error(bookmarks_errors::kEditBookmarksDisabled));
-  }
-
-  BookmarkUndoServiceFactory::GetForProfile(GetProfile())->undo_manager()->
-      Undo();
-  return RespondNow(NoArguments());
-}
-
-ExtensionFunction::ResponseAction
-BookmarkManagerPrivateRedoFunction::RunOnReady() {
-  if (!EditBookmarksEnabled()) {
-    return RespondNow(Error(bookmarks_errors::kEditBookmarksDisabled));
-  }
-
-  BookmarkUndoServiceFactory::GetForProfile(GetProfile())->undo_manager()->
-      Redo();
   return RespondNow(NoArguments());
 }
 

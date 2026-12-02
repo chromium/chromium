@@ -15,10 +15,8 @@
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/extensions/api/bookmarks_core/bookmarks_function.h"
 #include "chrome/browser/ui/bookmarks/bookmark_tab_helper.h"
-#include "chrome/browser/undo/bookmark_undo_service_factory.h"
 #include "components/bookmarks/browser/base_bookmark_model_observer.h"
 #include "components/bookmarks/browser/bookmark_node_data.h"
-#include "components/undo/bookmark_undo_service.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "extensions/browser/browser_context_keyed_api_factory.h"
 #include "extensions/browser/event_router.h"
@@ -103,7 +101,6 @@ struct BrowserContextFactoryDependencies<BookmarkManagerPrivateAPI> {
   static void DeclareFactoryDependencies(
       BrowserContextKeyedAPIFactory<BookmarkManagerPrivateAPI>* factory) {
     factory->DependsOn(BookmarkModelFactory::GetInstance());
-    factory->DependsOn(BookmarkUndoServiceFactory::GetInstance());
     factory->DependsOn(EventRouterFactory::GetInstance());
   }
 };
@@ -296,32 +293,6 @@ class BookmarkManagerPrivateRemoveTreesFunction
 
  protected:
   ~BookmarkManagerPrivateRemoveTreesFunction() override = default;
-
-  // BookmarksFunction:
-  ResponseAction RunOnReady() override;
-};
-
-class BookmarkManagerPrivateUndoFunction
-    : public extensions::BookmarksFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("bookmarkManagerPrivate.undo",
-                             BOOKMARKMANAGERPRIVATE_UNDO)
-
- protected:
-  ~BookmarkManagerPrivateUndoFunction() override = default;
-
-  // BookmarksFunction:
-  ResponseAction RunOnReady() override;
-};
-
-class BookmarkManagerPrivateRedoFunction
-    : public extensions::BookmarksFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("bookmarkManagerPrivate.redo",
-                             BOOKMARKMANAGERPRIVATE_REDO)
-
- protected:
-  ~BookmarkManagerPrivateRedoFunction() override = default;
 
   // BookmarksFunction:
   ResponseAction RunOnReady() override;

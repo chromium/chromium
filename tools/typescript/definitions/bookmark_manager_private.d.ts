@@ -42,8 +42,6 @@ declare global {
       export function getSubtree(id: string, foldersOnly: boolean):
           Promise<chrome.bookmarks.BookmarkTreeNode[]>;
       export function removeTrees(idList: string[]): Promise<void>;
-      export function undo(): void;
-      export function redo(): void;
       export function openInNewTab(
           id: string, params?: OpenInNewTabParams): void;
       export function openInNewWindow(idList: string[], incognito: boolean):

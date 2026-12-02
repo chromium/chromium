@@ -1512,8 +1512,8 @@ Called by update_extension_histograms.py.-->
   <int value="651" label="VIRTUALKEYBOARDPRIVATE_LOCKKEYBOARD"/>
   <int value="652" label="DELETED_SCREENLOCKPRIVATE_SHOWCUSTOMICON"/>
   <int value="653" label="INPUT_IME_HIDEINPUTVIEW"/>
-  <int value="654" label="BOOKMARKMANAGERPRIVATE_UNDO"/>
-  <int value="655" label="BOOKMARKMANAGERPRIVATE_REDO"/>
+  <int value="654" label="DELETED_BOOKMARKMANAGERPRIVATE_UNDO"/>
+  <int value="655" label="DELETED_BOOKMARKMANAGERPRIVATE_REDO"/>
   <int value="656" label="BOOKMARKMANAGERPRIVATE_UNDOINFO"/>
   <int value="657" label="BOOKMARKMANAGERPRIVATE_REDOINFO"/>
   <int value="658" label="MEDIAGALLERIES_ADDUSERSELECTEDFOLDER"/>

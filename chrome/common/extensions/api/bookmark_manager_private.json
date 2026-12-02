@@ -273,18 +273,6 @@
         }
       },
       {
-        "name": "undo",
-        "type": "function",
-        "description": "Performs an undo of the last change to the bookmark model.",
-        "parameters": []
-      },
-      {
-        "name": "redo",
-        "type": "function",
-        "description": "Performs a redo of last undone change to the bookmark model.",
-        "parameters": []
-      },
-      {
         "name": "openInNewTab",
         "type": "function",
         "description": "Opens the given bookmark in a new tab.",
