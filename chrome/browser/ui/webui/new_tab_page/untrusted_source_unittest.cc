@@ -143,7 +143,7 @@ TEST_F(UntrustedSourceTest, OneGoogleBarRequest_DefaultABPAsyncParam) {
             "abp:1,fixed:0");
 }
 
-TEST_F(UntrustedSourceTest, OneGoogleBarRequest_ParamsEncoded) {
+TEST_F(UntrustedSourceTest, OneGoogleBarRequest_ParamsEncodedDropsUnknownKeys) {
   base::RunLoop run_loop;
   base::MockCallback<content::URLDataSource::GotDataCallback> callback;
   EXPECT_CALL(callback, Run(testing::_))
@@ -151,16 +151,17 @@ TEST_F(UntrustedSourceTest, OneGoogleBarRequest_ParamsEncoded) {
       .WillOnce([&run_loop](scoped_refptr<base::RefCountedMemory> memory) {
         run_loop.QuitClosure().Run();
       });
+  const std::string encoded_params =
+      base::Base64Encode("&async=fixed:1&hl=fr&authuser=1&INJECTED_PARAM=1");
   untrusted_source_->StartDataRequest(
       GURL(base::StrCat({"chrome-untrusted://new-tab-page/"
                          "one-google-bar?paramsencoded=",
-                         base::Base64Encode("&async=fixed:0")})),
+                         encoded_params})),
       test_web_contents_getter_, callback.Get());
   run_loop.Run();
-  ASSERT_EQ(one_google_bar_service()->additional_query_params().count("async"),
-            1u);
-  ASSERT_EQ(one_google_bar_service()->additional_query_params().at("async"),
-            "fixed:0");
+  EXPECT_THAT(one_google_bar_service()->additional_query_params(),
+              testing::ElementsAre(testing::Pair("async", "fixed:1"),
+                                   testing::Pair("hl", "fr")));
 }
 
 TEST_F(UntrustedSourceTest, BackgroundRequest_Valid) {
