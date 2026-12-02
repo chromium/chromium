@@ -7,6 +7,7 @@
 #include <algorithm>
 
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_utils.h"
 
 DEFINE_UI_CLASS_PROPERTY_TYPE(TabCollectionZOrderManager::ZOrderLevel)

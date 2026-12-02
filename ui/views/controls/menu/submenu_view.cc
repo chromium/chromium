@@ -36,6 +36,7 @@
 #include "ui/views/controls/menu/menu_scroll_view_container.h"
 #include "ui/views/controls/menu/menu_separator.h"
 #include "ui/views/rect_based_targeting_utils.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_targeter.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/root_view.h"

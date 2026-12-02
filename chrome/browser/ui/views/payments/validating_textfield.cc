@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 
 namespace payments {
 

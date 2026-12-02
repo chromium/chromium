@@ -65,6 +65,7 @@
 #include "ui/views/animation/animation_builder.h"
 #include "ui/views/animation/animation_sequence_block.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_observer.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"

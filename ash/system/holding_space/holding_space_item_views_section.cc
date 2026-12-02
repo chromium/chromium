@@ -24,6 +24,7 @@
 #include "ui/views/controls/focus_ring.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/layout/box_layout.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 
 namespace ash {
 

@@ -18,6 +18,7 @@
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/controls/native/native_view_host_wrapper.h"
 #include "ui/views/painter.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 

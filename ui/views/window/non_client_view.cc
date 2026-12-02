@@ -16,6 +16,7 @@
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/rect_based_targeting_utils.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_targeter.h"
 #include "ui/views/widget/root_view.h"
 #include "ui/views/widget/widget.h"

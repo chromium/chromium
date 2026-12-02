@@ -30,6 +30,7 @@
 #include "ui/views/controls/label.h"
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/style/typography.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/widget/widget.h"
 
 using base::UserMetricsAction;

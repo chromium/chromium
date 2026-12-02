@@ -71,6 +71,7 @@
 #include "ui/views/vector_icons.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_guard.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 

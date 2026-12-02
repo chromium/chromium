@@ -11,6 +11,7 @@
 #include "ui/events/scoped_target_handler.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/animation/ink_drop_state.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/widget/widget.h"
 
 namespace views {

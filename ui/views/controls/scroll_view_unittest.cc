@@ -45,6 +45,7 @@
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_observer.h"
 #include "ui/views/view_test_api.h"
 #include "ui/views/view_tracker.h"

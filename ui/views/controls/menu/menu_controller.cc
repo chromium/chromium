@@ -64,6 +64,7 @@
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_constants.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/views_delegate.h"

@@ -32,6 +32,7 @@
 #include "ui/views/controls/highlight_path_generator.h"
 #include "ui/views/property_effects.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_utils.h"
 
 DEFINE_UI_CLASS_PROPERTY_TYPE(views::FocusRing*)

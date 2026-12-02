@@ -58,6 +58,7 @@
 #include "ui/views/input_protection/default_input_protection_policy.h"
 #include "ui/views/input_protection/occluded_widget_input_protector.h"
 #include "ui/views/input_protection/window_activation_input_protection_policy.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/views_delegate.h"
 #include "ui/views/views_features.h"
 #include "ui/views/widget/any_widget_observer_singleton.h"

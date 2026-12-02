@@ -97,6 +97,7 @@
 #include "ui/views/property_effects.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_guard.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_observer.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"

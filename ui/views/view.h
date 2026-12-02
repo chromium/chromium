@@ -61,7 +61,6 @@
 #include "ui/views/layout/layout_manager.h"
 #include "ui/views/layout/layout_types.h"
 #include "ui/views/paint_info.h"
-#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_targeter.h"
 #include "ui/views/views_export.h"
 
@@ -123,6 +122,7 @@ class LayoutProvider;
 class ScrollView;
 class SizeBounds;
 class ViewAccessibility;
+struct ViewHierarchyChangedDetails;
 class ViewMaskLayer;
 class ViewObserver;
 class Widget;

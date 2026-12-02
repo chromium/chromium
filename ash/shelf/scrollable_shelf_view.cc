@@ -37,6 +37,7 @@
 #include "ui/gfx/geometry/vector2d_conversions.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/focus/focus_search.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_targeter_delegate.h"
 
 namespace ash {

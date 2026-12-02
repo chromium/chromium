@@ -32,6 +32,7 @@
 #include "ui/views/controls/webview/web_contents_delegate_views.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/view.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "url/gurl.h"
 
 namespace context_hub {

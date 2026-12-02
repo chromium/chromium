@@ -18,6 +18,7 @@
 #include "ui/views/property_effects.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 
 DEFINE_UI_CLASS_PROPERTY_TYPE(views::InkDropHost*)
 

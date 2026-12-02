@@ -52,6 +52,7 @@
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/views/vector_icons.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/widget/any_widget_observer.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"

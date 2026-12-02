@@ -21,6 +21,7 @@
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/accessibility/views_utilities_aura.h"
 #include "ui/views/view.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/views_delegate.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"

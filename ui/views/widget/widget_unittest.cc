@@ -74,6 +74,7 @@
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/test/widget_activation_waiter.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_test_api.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/views_features.h"
