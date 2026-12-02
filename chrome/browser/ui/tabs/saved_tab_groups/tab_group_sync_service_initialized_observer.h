@@ -35,6 +35,11 @@ class TabGroupSyncServiceInitializedObserver
       observer_{this};
 };
 
+// Waits until `service` has finished asynchronous initialization. Returns false
+// if `service` is null or times out before initialization completes.
+[[nodiscard]] bool WaitForTabGroupSyncServiceInitialized(
+    TabGroupSyncService* service);
+
 }  // namespace tab_groups
 
 #endif  // CHROME_BROWSER_UI_TABS_SAVED_TAB_GROUPS_TAB_GROUP_SYNC_SERVICE_INITIALIZED_OBSERVER_H_

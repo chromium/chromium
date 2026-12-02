@@ -21,6 +21,7 @@
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_metrics.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_action_context_desktop.h"
+#include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -50,7 +51,25 @@
 
 namespace tab_groups {
 
-class SavedTabGroupBarBrowserTest : public InProcessBrowserTest,
+class SavedTabGroupBarBrowserTestBase : public InProcessBrowserTest {
+ public:
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    ASSERT_TRUE(WaitForTabGroupSyncServiceInitialized(
+        TabGroupSyncServiceFactory::GetForProfile(browser()->GetProfile())));
+  }
+
+  void Wait() {
+    // Post a dummy task in the current thread and wait for its completion so
+    // that any already posted tasks are completed.
+    base::RunLoop run_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+};
+
+class SavedTabGroupBarBrowserTest : public SavedTabGroupBarBrowserTestBase,
                                     public ::testing::WithParamInterface<bool> {
  public:
   SavedTabGroupBarBrowserTest() {
@@ -65,14 +84,6 @@ class SavedTabGroupBarBrowserTest : public InProcessBrowserTest,
           {data_sharing::features::kDataSharingFeature,
            data_sharing::features::kDataSharingJoinOnly});
     }
-  }
-  void Wait() {
-    // Post a dummy task in the current thread and wait for its completion so
-    // that any already posted tasks are completed.
-    base::RunLoop run_loop;
-    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, run_loop.QuitClosure());
-    run_loop.Run();
   }
 
  private:
@@ -256,18 +267,12 @@ INSTANTIATE_TEST_SUITE_P(SavedTabGroupBar,
                          testing::Bool());
 
 class SavedTabGroupBarNtpSimplificationBrowserTest
-    : public InProcessBrowserTest {
+    : public SavedTabGroupBarBrowserTestBase {
  public:
   SavedTabGroupBarNtpSimplificationBrowserTest() {
     features_.InitWithFeatures({data_sharing::features::kDataSharingFeature,
                                 ntp_features::kNtpSimplificationBookmarkBar},
                                {data_sharing::features::kDataSharingJoinOnly});
-  }
-  void Wait() {
-    base::RunLoop run_loop;
-    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, run_loop.QuitClosure());
-    run_loop.Run();
   }
 
  private:

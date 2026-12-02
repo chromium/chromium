@@ -19,6 +19,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_metrics.h"
+#include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_group_deletion_dialog_controller.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
@@ -50,6 +51,11 @@ namespace tab_groups {
 class SavedTabGroupTabsMenuModelBrowserTest : public InProcessBrowserTest {
  public:
   SavedTabGroupTabsMenuModelBrowserTest() = default;
+
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    ASSERT_TRUE(WaitForTabGroupSyncServiceInitialized(GetSyncService()));
+  }
 
   int GetNextCommandId() { return next_command_id_++; }
 

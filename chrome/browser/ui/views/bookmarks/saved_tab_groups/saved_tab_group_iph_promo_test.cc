@@ -7,6 +7,7 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
+#include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/user_education/interactive_feature_promo_test.h"
 #include "chrome/test/user_education/interactive_feature_promo_test_common.h"
@@ -25,6 +26,13 @@ class SavedTabGroupV2PromoTest : public InteractiveFeaturePromoTest {
             {feature_engagement::kIPHTabGroupsSaveV2CloseGroupFeature})) {}
 
   ~SavedTabGroupV2PromoTest() override = default;
+
+  void SetUpOnMainThread() override {
+    InteractiveFeaturePromoTest::SetUpOnMainThread();
+    ASSERT_TRUE(tab_groups::WaitForTabGroupSyncServiceInitialized(
+        tab_groups::TabGroupSyncServiceFactory::GetForProfile(
+            browser()->GetProfile())));
+  }
 
   auto TriggerPromo() {
     auto steps = Steps(

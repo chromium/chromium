@@ -29,4 +29,12 @@ void TabGroupSyncServiceInitializedObserver::OnInitialized() {
   loaded_ = true;
 }
 
+bool WaitForTabGroupSyncServiceInitialized(TabGroupSyncService* service) {
+  if (!service) {
+    return false;
+  }
+  TabGroupSyncServiceInitializedObserver observer(service);
+  return observer.Wait();
+}
+
 }  // namespace tab_groups
