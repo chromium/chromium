@@ -684,14 +684,16 @@ PA_ALWAYS_INLINE void PartitionRoot::FreeNoHooksImmediateInternal(
     if (!ref_count->IsAliveWithNoKnownRefs()) [[unlikely]] {
       was_zapped = true;
       QuarantineForBrp(slot_span, slot_start);
-    }
 
-    if constexpr (ContainsFlags(flags, FreeFlags::kSchedulerLoopQuarantine)) {
-      // This flag is read in `FreeAfterBRPQuarantine()`. It must be set before
-      // calling ReleaseFromAllocator(); once allocator ownership is released,
-      // concurrent raw_ptr destructors may trigger FreeAfterBRPQuarantine and
-      // re-tag or re-allocate the slot immediately.
-      ref_count->SetQuarantineRequest();
+      if constexpr (ContainsFlags(flags, FreeFlags::kSchedulerLoopQuarantine)) {
+        // This flag is read in `FreeAfterBRPQuarantine()`, which only runs for
+        // slots that a raw_ptr still references at this point
+        // (`!ref_count->IsAliveWithNoKnownRefs()` above). It must be set before
+        // calling ReleaseFromAllocator(); once allocator ownership is released,
+        // concurrent raw_ptr destructors may trigger FreeAfterBRPQuarantine and
+        // re-tag or re-allocate the slot immediately.
+        ref_count->SetQuarantineRequest();
+      }
     }
 
     if (!(ref_count->ReleaseFromAllocator(slot_start.Untag(), slot_span)))
