@@ -150,7 +150,9 @@ void ProfileCustomizationHandler::HandleDone(const base::ListValue& args) {
   std::u16string profile_name = base::UTF8ToUTF16(args[0].GetString());
 
   base::TrimWhitespace(profile_name, base::TRIM_ALL, &profile_name);
-  CHECK(!profile_name.empty(), base::NotFatalUntil::M162);
+  // TODO(crbug.com/588916414): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!profile_name.empty());
 
   const GURL& url = web_ui()->GetWebContents()->GetVisibleURL();
   switch (GetProfileCustomizationStyle(url)) {
