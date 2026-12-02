@@ -95,6 +95,8 @@ UIButton* CloseButton(void (^handler)(UIAction*)) {
 
 }  // namespace
 
+NSString* const kBannerPromoBackgroundColor = @"banner_promo_background_color";
+
 @implementation BannerPromoView {
   // Label for the banner text.
   UILabel* _text;

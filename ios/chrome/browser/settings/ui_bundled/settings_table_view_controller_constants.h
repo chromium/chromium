@@ -50,6 +50,7 @@ typedef NS_ENUM(NSInteger, SettingsItemType) {
   SettingsItemTypeViewCatalog,
   SettingsItemTypeLottieCatalog,
   SettingsItemTypePromosManagerCatalog,
+  SettingsItemTypeDefaultBrowserPromoCatalog,
   SettingsItemTypeArticlesForYou,
   SettingsItemTypeManagedArticlesForYou,
   SettingsItemTypeSafetyCheck,

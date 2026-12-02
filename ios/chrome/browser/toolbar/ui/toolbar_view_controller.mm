@@ -1810,7 +1810,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   _bannerPromoBackground = [[UIView alloc] init];
   _bannerPromoBackground.translatesAutoresizingMaskIntoConstraints = NO;
   _bannerPromoBackground.backgroundColor =
-      [UIColor colorNamed:@"banner_promo_background_color"];
+      [UIColor colorNamed:kBannerPromoBackgroundColor];
   _bannerPromoBackground.clipsToBounds = YES;
   _bannerPromoBackground.alpha = 0;
   [self.view addSubview:_bannerPromoBackground];

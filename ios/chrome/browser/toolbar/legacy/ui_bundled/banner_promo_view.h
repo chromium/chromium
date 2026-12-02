@@ -7,6 +7,9 @@
 
 #import <UIKit/UIKit.h>
 
+// Name of the asset color used for the banner promo background.
+extern NSString* const kBannerPromoBackgroundColor;
+
 @class BannerPromoView;
 
 @protocol BannerPromoViewDelegate

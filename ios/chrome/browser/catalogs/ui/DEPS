@@ -19,6 +19,20 @@ include_rules = [
 ]
 
 specific_include_rules = {
+  "default_browser_promo_catalog_view_controller\\.mm": [
+    # keep-sorted start
+    "+ios/chrome/browser/content_suggestions/default_browser/ui/default_browser_config.h",
+    "+ios/chrome/browser/content_suggestions/magic_stack/ui/magic_stack_module_container.h",
+    "+ios/chrome/browser/default_browser/promo/contextual",
+    "+ios/chrome/browser/default_browser/promo/post_default_abandonment/ui/post_default_abandonment_promo_provider.h",
+    "+ios/chrome/browser/default_browser/promo/post_restore/coordinator/post_restore_default_browser_promo_provider.h",
+    "+ios/chrome/browser/default_browser/promo/tailored/ui",
+    "+ios/chrome/browser/first_run/default_browser/ui",
+    "+ios/chrome/browser/infobars/model/infobar_type.h",
+    "+ios/chrome/browser/infobars/ui_bundled/banners",
+    "+ios/chrome/browser/toolbar/legacy/ui_bundled/banner_promo_view.h",
+    # keep-sorted end
+  ],
   "promo_catalog_view_controller\\.mm": [
     # keep-sorted start
     "+ios/chrome/browser/default_browser/promo/ui/default_browser_instructions_view_controller.h",
