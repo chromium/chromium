@@ -7,6 +7,9 @@
 package org.chromium.foo;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
+
+import java.util.Map;
 
 /** Typed accessors for the features in kFeaturesExposedToJava. */
 @NullMarked
@@ -77,4 +80,16 @@ public final class SampleFeatures {
             return isFeatureEnabled(NAME);
         }
     }
+
+    /**
+     * The default value in tests of each feature, by feature name. Null because
+     * the field trial testing config doesn't exist.
+     */
+    public static final @Nullable Map<String, Boolean> FLAGS_DEFAULT_VALUES_IN_TESTS = null;
+
+    /**
+     * The default value in tests of each param, by feature name and param name.
+     * Null because the field trial testing config doesn't exist.
+     */
+    public static final @Nullable Map<String, Map<String, String>> PARAMS_DEFAULT_VALUES_IN_TESTS = null;
 }

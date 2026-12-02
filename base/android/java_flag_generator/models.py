@@ -180,6 +180,22 @@ class ResolvedParam:
 
 
 @dataclasses.dataclass(frozen=True)
+class DefaultValuesInTests:
+    """The default values in tests of features and params, from the field trial
+    testing config or from their default values in their definitions.
+    """
+
+    # The platform of the field trial testing config entries that were used,
+    # e.g. "android" or "android_webview".
+    platform: str
+    # Whether each feature is enabled, in the order of FeaturesClass.features.
+    features: Tuple[Tuple[ResolvedFeature, bool], ...]
+    # The value of each param, in the order of FeaturesClass.params, as the
+    # content of a Java string literal, i.e. with escape sequences.
+    params: Tuple[Tuple[ResolvedParam, str], ...]
+
+
+@dataclasses.dataclass(frozen=True)
 class FeaturesClass:
     """The complete model of the generated Java class."""
 
@@ -191,3 +207,6 @@ class FeaturesClass:
     params: Tuple[ResolvedParam, ...]
     # Source-absolute ("//...") paths of the C++ feature list files.
     source_paths: Tuple[str, ...]
+    # None when the field trial testing config doesn't exist, in which case the
+    # maps of default values in tests are null.
+    default_values_in_tests: Optional[DefaultValuesInTests] = None

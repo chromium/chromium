@@ -12,7 +12,14 @@ _JAVA_CLASS_NAME_RE = re.compile(r'^((?:[a-z_][A-Za-z0-9_]*\.)+)([A-Z]\w*)$')
 
 # Simple type names referenced by the generated code. A nested class with one
 # of these names would shadow it.
-_RESERVED_TYPE_NAMES = ('String', 'NullMarked')
+_RESERVED_TYPE_NAMES = (
+    'Boolean',
+    'BuildConfig',
+    'Map',
+    'NullMarked',
+    'Nullable',
+    'String',
+)
 
 # A feature or param, which gets a nested class in the generated class.
 _Resolved = Union[models.ResolvedFeature, models.ResolvedParam]

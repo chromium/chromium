@@ -12,6 +12,10 @@ kBooleanParamsExposedToJava, kIntParamsExposedToJava,
 kDoubleParamsExposedToJava or kStringParamsExposedToJava, it gets a nested
 class `Bar` with the param's NAME and a getValue() accessor. Feature and param
 names are read from their definitions (see README.md for more details).
+
+The generated class also gets maps of the default values in tests of the
+features and params, read from the field trial testing config or from their
+default values in their definitions.
 """
 
 import argparse
@@ -25,6 +29,7 @@ import cpp_parser
 import definition_files
 from codegen import features_java
 import feature_resolver
+import field_trial_testing_config
 import models
 import naming
 
@@ -180,12 +185,23 @@ def _build_model(args, cache: _FileCache) -> models.FeaturesClass:
             [f.feature_map for f in features] + [p.feature_map for p in params]
         )
     )
+    default_values_in_tests = (
+        field_trial_testing_config.default_values_in_tests(
+            args.fieldtrial_testing_config,
+            ctx.display(args.fieldtrial_testing_config),
+            args.is_desktop_android,
+            args.is_webview,
+            features,
+            params,
+        )
+    )
     features_class = models.FeaturesClass(
         java_class=output_class,
         feature_maps=tuple(feature_maps),
         features=tuple(features),
         params=tuple(params),
         source_paths=tuple(ctx.display(p) for p in args.sources),
+        default_values_in_tests=default_values_in_tests,
     )
     naming.validate(features_class)
     return features_class
@@ -227,6 +243,20 @@ def _parse_args(argv):
         '--is-desktop-android',
         action='store_true',
         help='Whether BUILDFLAG(IS_DESKTOP_ANDROID) is true in this build.',
+    )
+    parser.add_argument(
+        '--fieldtrial-testing-config',
+        required=True,
+        help='Path to fieldtrial_testing_config.json, which sets the default '
+        'values in tests. If it does not exist, the maps of default values in '
+        'tests are null.',
+    )
+    parser.add_argument(
+        '--is-webview',
+        action='store_true',
+        help='Whether the generated class is used by WebView, whose default '
+        'values in tests come from the "android_webview" entries of the field '
+        'trial testing config.',
     )
     parser.add_argument(
         'sources',

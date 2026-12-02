@@ -9,6 +9,10 @@ directory, which becomes the source root (//), and runs the generator on them
 the same way the java_flag_generator() GN template does. The generated Java
 class is compared with a golden file, or the reported errors are checked.
 
+Like in the source tree, the field trial testing config of a test is
+testing/variations/fieldtrial_testing_config.json in its data directory. When a
+test has none, the maps of default values in tests are null.
+
 Input files are checked in with an extra ".in" suffix (e.g. "foo.cc.in") so
 that presubmit checks and formatters for C++ ignore them. The suffix is removed
 when the files are copied.
@@ -44,6 +48,9 @@ _SOURCE_ROOT = '../..'
 _ROOT_GEN_DIR = 'gen'
 _OUTPUT_SRCJAR = 'gen/java_flags.srcjar'
 _DEPFILE = 'gen/java_flags.d'
+_FIELDTRIAL_TESTING_CONFIG = (
+    f'{_SOURCE_ROOT}/testing/variations/fieldtrial_testing_config.json'
+)
 
 _CLASS_NAME = 'org.chromium.foo.SampleFeatures'
 # Sources relative to the source root, and relative to the build directory as
@@ -111,6 +118,8 @@ class BaseTest(unittest.TestCase):
             _OUTPUT_SRCJAR,
             '--depfile',
             _DEPFILE,
+            '--fieldtrial-testing-config',
+            _FIELDTRIAL_TESTING_CONFIG,
         ]
         if feature_map_class_name:
             cmd += ['--feature-map-class-name', feature_map_class_name]

@@ -8,6 +8,7 @@ cpp_lexer.py
 cpp_parser.py
 definition_files.py
 feature_resolver.py
+field_trial_testing_config.py
 java_flag_generator.py
 models.py
 naming.py

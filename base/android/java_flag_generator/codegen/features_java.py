@@ -3,10 +3,17 @@
 # found in the LICENSE file.
 """Renders the generated <Prefix>Features.java source."""
 
-from typing import Dict
+import textwrap
+from typing import Dict, List, Optional
 
 import models
 import naming
+
+# The indentation of the entries of the maps of default values in tests.
+_ENTRY_INDENT = ' ' * 28
+_INNER_INDENT = ' ' * 36
+_INNER_ENTRY_INDENT = ' ' * 44
+_MAX_LINE_LENGTH = 80
 
 
 def _header(features_class: models.FeaturesClass, script_name: str) -> str:
@@ -21,11 +28,20 @@ def _header(features_class: models.FeaturesClass, script_name: str) -> str:
 
 
 def _imports(features_class: models.FeaturesClass) -> str:
-    imports = {'org.chromium.build.annotations.NullMarked'}
+    imports = {
+        'org.chromium.build.annotations.NullMarked',
+        'org.chromium.build.annotations.Nullable',
+    }
+    if features_class.default_values_in_tests is not None:
+        imports.add('org.chromium.build.BuildConfig')
     for feature_map in features_class.feature_maps:
         if feature_map.package != features_class.java_class.package:
             imports.add(feature_map.full_name)
-    return ''.join(f'import {i};\n' for i in sorted(imports))
+    # java.* imports come last, in their own group.
+    return (
+        ''.join(f'import {i};\n' for i in sorted(imports))
+        + '\nimport java.util.Map;\n'
+    )
 
 
 def _class_javadoc(features_class: models.FeaturesClass) -> str:
@@ -41,6 +57,33 @@ def _class_javadoc(features_class: models.FeaturesClass) -> str:
         ' * k*ParamsExposedToJava.\n'
         ' */\n'
     )
+
+
+def _member_javadoc(text: str) -> str:
+    prefix = '     * '
+    lines = textwrap.wrap(
+        text,
+        width=_MAX_LINE_LENGTH - len(prefix),
+        break_long_words=False,
+        break_on_hyphens=False,
+    )
+    return (
+        '    /**\n'
+        + ''.join(f'{prefix}{line}\n' for line in lines)
+        + '     */\n'
+    )
+
+
+def _feature_name_expression(
+    feature_name: str, feature_classes: Dict[str, str]
+) -> str:
+    """Returns the NAME of the nested class of a feature, or a string literal
+    of the feature name if the feature has no nested class.
+    """
+    feature_class = feature_classes.get(feature_name)
+    if feature_class is not None:
+        return f'{feature_class}.NAME'
+    return f'"{feature_name}"'
 
 
 def _helper_methods(features_class: models.FeaturesClass) -> str:
@@ -110,11 +153,7 @@ def _param_nested_class(
         param.param_type, param.feature_map, feature_maps
     )
     suffix = f' ({param.feature_map.name})' if len(feature_maps) > 1 else ''
-    feature_class = feature_classes.get(param.feature_name)
-    if feature_class is not None:
-        feature_name = f'{feature_class}.NAME'
-    else:
-        feature_name = f'"{param.feature_name}"'
+    feature_name = _feature_name_expression(param.feature_name, feature_classes)
     return f"""\
     /** {{@code {param.definition.qualified_name}}}{suffix} */
     public static final class {param.java_class_name} {{
@@ -125,6 +164,93 @@ def _param_nested_class(
         }}
     }}
 """
+
+
+def _map_definition(
+    java_type: str, name: str, javadoc: str, entries: Optional[List[str]]
+) -> str:
+    """Renders a map with the given Map.entry() expressions, which is null in
+    non-test builds, or a null map if `entries` is None.
+    """
+    declaration = f'    public static final @Nullable {java_type} {name} ='
+    if entries is None:
+        return f'{javadoc}{declaration} null;\n'
+    if entries:
+        joined = ',\n'.join(f'{_ENTRY_INDENT}{e}' for e in entries)
+        value = f'Map.ofEntries(\n{joined})'
+    else:
+        value = 'Map.of()'
+    return (
+        f'{javadoc}{declaration}\n'
+        f'            !BuildConfig.IS_FOR_TEST\n'
+        f'                    ? null\n'
+        f'                    : {value};\n'
+    )
+
+
+def _default_values_in_tests(
+    features_class: models.FeaturesClass, feature_classes: Dict[str, str]
+) -> str:
+    values = features_class.default_values_in_tests
+    if values is None:
+        features_entries = None
+        params_entries = None
+        features_javadoc = _member_javadoc(
+            'The default value in tests of each feature, by feature name. '
+            'Null because the field trial testing config doesn\'t exist.'
+        )
+        params_javadoc = _member_javadoc(
+            'The default value in tests of each param, by feature name and '
+            'param name. Null because the field trial testing config doesn\'t '
+            'exist.'
+        )
+    else:
+        features_entries = [
+            f'Map.entry({f.java_class_name}.NAME, {"true" if v else "false"})'
+            for f, v in values.features
+        ]
+        # Params grouped by feature name, in order of first appearance.
+        params_by_feature: Dict[str, List[str]] = {}
+        for p, v in values.params:
+            params_by_feature.setdefault(p.feature_name, []).append(
+                f'Map.entry({p.java_class_name}.NAME, "{v}")'
+            )
+        params_entries = []
+        for feature_name, entries in params_by_feature.items():
+            feature = _feature_name_expression(feature_name, feature_classes)
+            inner = ',\n'.join(f'{_INNER_ENTRY_INDENT}{e}' for e in entries)
+            params_entries.append(
+                f'Map.entry(\n'
+                f'{_INNER_INDENT}{feature},\n'
+                f'{_INNER_INDENT}Map.ofEntries(\n'
+                f'{inner}))'
+            )
+        features_javadoc = _member_javadoc(
+            f'The default value in tests of each feature, by feature name: its '
+            f'value in the field trial testing config for platform '
+            f'"{values.platform}", or else its default value in its C++ '
+            f'definition. Null in non-test builds.'
+        )
+        params_javadoc = _member_javadoc(
+            f'The default value in tests of each param, by feature name and '
+            f'param name: its value in the field trial testing config for '
+            f'platform "{values.platform}", or else its default value in its '
+            f'C++ definition. Null in non-test builds.'
+        )
+
+    features_field = _map_definition(
+        'Map<String, Boolean>',
+        'FLAGS_DEFAULT_VALUES_IN_TESTS',
+        features_javadoc,
+        features_entries,
+    )
+    params_field = _map_definition(
+        'Map<String, Map<String, String>>',
+        'PARAMS_DEFAULT_VALUES_IN_TESTS',
+        params_javadoc,
+        params_entries,
+    )
+    return f'{features_field}\n{params_field}'
 
 
 def generate(features_class: models.FeaturesClass, script_name: str) -> str:
@@ -143,7 +269,9 @@ def generate(features_class: models.FeaturesClass, script_name: str) -> str:
         _param_nested_class(p, features_class, feature_classes)
         for p in features_class.params
     )
-    body_text = '\n'.join(body)
+    body.append(_default_values_in_tests(features_class, feature_classes))
+    # There are no helper methods when there are no features and params.
+    body_text = '\n'.join(part for part in body if part)
     return (
         f'{_header(features_class, script_name)}\n'
         f'package {java_class.package};\n\n'

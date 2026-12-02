@@ -2,7 +2,7 @@
 
 Generates a Java class with typed accessors for the features and params that a
 C++ feature list exposes to Java through `kFeaturesExposedToJava` and
-`k<Type>ParamsExposedToJava`.
+`k<Type>ParamsExposedToJava`, as well as their default values in tests.
 
 ## Features
 
@@ -50,6 +50,53 @@ which is usually referenced through the feature's nested class. The type
 returned by `getValue()` (`boolean`, `int`, `double` or `String`) depends on the
 array listing the param.
 
+## Default values in tests
+
+The generated class also contains the default values in tests of its features
+and params:
+
+```java
+public static final @Nullable Map<String, Boolean> FLAGS_DEFAULT_VALUES_IN_TESTS;
+public static final @Nullable Map<String, Map<String, String>> PARAMS_DEFAULT_VALUES_IN_TESTS;
+```
+
+`FLAGS_DEFAULT_VALUES_IN_TESTS` maps the name of each feature to whether it is
+enabled. `PARAMS_DEFAULT_VALUES_IN_TESTS` maps the feature name to a map from
+the param name to its value, as a string. Both are null in non-test builds
+(when `BuildConfig.IS_FOR_TEST` is false).
+
+The default value in tests of a feature or param is its value in
+`//testing/variations/fieldtrial_testing_config.json` for the platform of the
+build, or else its default value in its C++ definition. The platform is:
+
+* `android_webview` if the `java_flag_generator()` target sets
+  `is_webview = true`.
+* Otherwise, `android_desktop` if the `is_desktop_android` GN arg is true.
+* Otherwise, `android`.
+
+The config is read the way Chrome applies it at runtime:
+
+* Each study applies the experiment of the first study config that lists the
+  platform and matches the device. The device is assumed to have the `desktop`
+  form factor if the `is_desktop_android` GN arg is true, including for WebView,
+  and the `phone` form factor otherwise. Other filters, such as
+  `is_low_end_device` and `min_os_version`, are ignored.
+* Studies are applied in order of their names. If a study's experiment enables
+  or disables a feature that an earlier study already enables or disables, the
+  experiment is skipped entirely, including its other features and its params.
+* A param only gets a value from the experiment that enables its feature, not
+  from one that disables it.
+
+The build fails if:
+
+* A feature or param has no value in the config, and its default value can't be
+  determined, e.g. `BASE_FEATURE(kFoo, kFooDefaultState)`. Default values are
+  known when they are written as a `base::FeatureState` such as
+  `base::FEATURE_ENABLED_BY_DEFAULT` for features, as a literal for params, or
+  as a conditional expression `condition ? a : b` whose condition is known.
+* The config sets a param to a value that can't be parsed as its type, e.g.
+  `"1.5"` for an `int` param or `"True"` for a `bool` param.
+
 ## Usage
 
 ```gn
@@ -78,6 +125,9 @@ others should depend on that library.
   sources. By default, each source's map is derived from its
   `JNI_<Name>_GetNativeMap` function and assumed to be in the package of
   `class_name`.
+* `is_webview` (optional): Whether the generated class is used by WebView. If
+  true, the default values in tests come from the `android_webview` entries of
+  the field trial testing config.
 * `deps` (optional): Must include the targets that generate any generated
   `FEATURE_DEFINITION_FILE`s.
 
@@ -165,6 +215,9 @@ it. `#if` blocks are supported inside `kFeaturesExposedToJava` and
   `$root_gen_dir` go under `out/Test/gen/` in that directory. Input files end
   with an extra `.in` (e.g. `foo_features.cc.in`) so that presubmit checks and
   formatters for C++ ignore them.
+* The field trial testing config of one of these tests is
+  `testing/variations/fieldtrial_testing_config.json.in` in its data directory.
+  Without it, the maps of default values in tests are null.
 * Unit tests for the C++ lexer and parser live in `test/parse_test.py`.
 * Both run as part of the presubmit checks of this directory (see
   `PRESUBMIT.py`).
