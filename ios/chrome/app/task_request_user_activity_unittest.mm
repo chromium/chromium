@@ -7,9 +7,12 @@
 #import <CoreSpotlight/CoreSpotlight.h>
 #import <Intents/Intents.h>
 
+#import "base/functional/callback_helpers.h"
+#import "base/ios/block_types.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
+#import "base/test/test_future.h"
 #import "components/handoff/handoff_utility.h"
 #import "components/search_engines/template_url.h"
 #import "components/search_engines/template_url_data.h"
@@ -58,6 +61,8 @@ constexpr char kTestSearchURL[] =
 @property(nonatomic, assign) TabOpeningPostOpeningAction recordedAction;
 // Whether a completion block was passed when opening the tab.
 @property(nonatomic, assign) BOOL hasCompletion;
+// The completion block passed when opening the tab.
+@property(nonatomic, copy) ProceduralBlock completion;
 @end
 
 @implementation TestTabOpener
@@ -70,6 +75,7 @@ constexpr char kTestSearchURL[] =
   _targetMode = targetMode;
   _dismissOmnibox = dismissOmnibox;
   _hasCompletion = completion != nil;
+  self.completion = completion;
 }
 
 - (ProceduralBlock)completionBlockForTriggeringAction:
@@ -167,7 +173,7 @@ class TaskRequestForUserActivityTest : public PlatformTest {
     histogram_tester.ExpectTotalCount(kAppLaunchSource, 0);
     histogram_tester.ExpectTotalCount(spotlight::kSpotlightActionsHistogram, 0);
 
-    [request execute];
+    [request executeWithCompletion:base::DoNothing()];
 
     histogram_tester.ExpectUniqueSample(kAppLaunchSource,
                                         AppLaunchSource::SPOTLIGHT_CHROME, 1);
@@ -204,7 +210,7 @@ class TaskRequestForUserActivityTest : public PlatformTest {
         [TaskRequestForUserActivity taskRequestWithUserActivity:user_activity
                                                      sceneState:scene_state_
                                                     isColdStart:NO];
-    [request execute];
+    [request executeWithCompletion:base::DoNothing()];
   }
 
   // Executes a `SearchInChromeIntent` with `search_phrase`.
@@ -310,6 +316,37 @@ TEST_F(TaskRequestForUserActivityTest, SpotlightActionSetDefaultBrowser) {
   [mock_application stopMocking];
 }
 
+// Tests that the execution of a Spotlight URL user activity completes once the
+// tab is opened.
+TEST_F(TaskRequestForUserActivityTest,
+       SpotlightURLExecutionCompletesOnceTabOpened) {
+  NSUserActivity* user_activity =
+      [[NSUserActivity alloc] initWithActivityType:CSSearchableItemActionType];
+  NSString* item_id =
+      [NSString stringWithFormat:@"%@.%@",
+                                 spotlight::StringFromSpotlightDomain(
+                                     spotlight::DOMAIN_BOOKMARKS),
+                                 @"bookmark_id"];
+  [user_activity addUserInfoEntriesFromDictionary:@{
+    CSSearchableItemActivityIdentifier : item_id
+  }];
+  user_activity.webpageURL = [NSURL URLWithString:@"https://www.chromium.org"];
+  TaskRequestForUserActivity* request =
+      [TaskRequestForUserActivity taskRequestWithUserActivity:user_activity
+                                                   sceneState:scene_state_
+                                                  isColdStart:NO];
+  base::test::TestFuture<void> future;
+
+  [request executeWithCompletion:future.GetCallback()];
+
+  EXPECT_EQ(test_tab_opener_.urlLoadParams.web_params.url,
+            GURL("https://www.chromium.org"));
+  EXPECT_FALSE(future.IsReady());
+  ASSERT_TRUE(test_tab_opener_.completion);
+  test_tab_opener_.completion();
+  EXPECT_TRUE(future.IsReady());
+}
+
 // Test that metrics for simple user activities are recorded during execute and
 // not initialization.
 TEST_F(TaskRequestForUserActivityTest,
@@ -325,7 +362,7 @@ TEST_F(TaskRequestForUserActivityTest,
                                                   isColdStart:NO];
   histogram_tester.ExpectTotalCount(kAppLaunchSource, 0);
 
-  [request execute];
+  [request executeWithCompletion:base::DoNothing()];
 
   histogram_tester.ExpectUniqueSample(kAppLaunchSource,
                                       AppLaunchSource::HANDOFF, 1);

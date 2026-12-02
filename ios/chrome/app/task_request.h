@@ -7,6 +7,8 @@
 
 #import <Foundation/Foundation.h>
 
+#import "base/functional/callback_forward.h"
+
 @class UIOpenURLContext;
 @class NSUserActivity;
 @class UIApplicationShortcutItem;
@@ -71,8 +73,12 @@ using ShortcutCompletionHandler = void (^)(BOOL succeeded);
                             handler:(ShortcutCompletionHandler)handler
                         isColdStart:(BOOL)isColdStart;
 
-// Executes the task.
-- (void)execute;
+// Whether `-executeWithCompletion:` was called.
+@property(nonatomic, readonly, getter=isExecuting) BOOL executing;
+
+// Executes the task. `completion` is called once the execution completes,
+// including its asynchronous steps, so the task no longer needs to be retained.
+- (void)executeWithCompletion:(base::OnceClosure)completion;
 
 @end
 

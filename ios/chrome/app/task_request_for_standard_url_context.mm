@@ -6,6 +6,8 @@
 
 #import <UIKit/UIKit.h>
 
+#import <utility>
+
 #import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
@@ -169,7 +171,7 @@ BOOL ShouldFetchAppSwitcherParam(NSString* source_app_id, PrefService* prefs) {
     return;
   }
   GURL virtualGURL;
-  ProceduralBlock postOpeningCompletion = nil;
+  base::OnceClosure postOpeningCompletion = base::DoNothing();
   ApplicationModeForTabOpening targetMode =
       ApplicationModeForTabOpening::UNDETERMINED;
 
@@ -195,36 +197,43 @@ BOOL ShouldFetchAppSwitcherParam(NSString* source_app_id, PrefService* prefs) {
         IsGoogleOneDeepLinkURL(externalGURL, &googleOneURL)) {
       externalGURL = GURL();
       __weak SceneState* weakSceneState = sceneState;
-      postOpeningCompletion = base::CallbackToBlock(
-          base::BindOnce(&ShowGoogleOneForURL, weakSceneState, googleOneURL));
+      postOpeningCompletion =
+          base::BindOnce(&ShowGoogleOneForURL, weakSceneState, googleOneURL);
     } else {
       ProfileIOS* profile = sceneState.profileState.profile;
       CHECK(profile);
       NSString* sourceAppID = self.URLContext.options.sourceApplication;
       if (ShouldFetchAppSwitcherParam(sourceAppID, profile->GetPrefs())) {
-        // The block retains `self` because `TaskOrchestrator` releases the
-        // request as soon as `-execute` returns, while `sceneState` is captured
-        // weakly to avoid retaining a scene that disconnects before the fetch
-        // completes.
+        // The execution completes once the tab is opened. The request is
+        // retained until then by its scene, so `self` and `sceneState` are
+        // captured weakly to avoid retaining them after a scene disconnects.
+        __weak __typeof(self) weakSelf = self;
         __weak SceneState* weakSceneState = sceneState;
         GURL URL = externalGURL;
         RequestAppSwitcherParams(
             URL, sourceAppID,
-            base::BindOnce(^(const AppSwitcherParams& params) {
-              [self openURL:URL
-                  withAppSwitcherParams:params
-                             sceneState:weakSceneState];
-            }));
+            base::BindOnce(
+                ^(base::OnceClosure executionCompletion,
+                  const AppSwitcherParams& params) {
+                  [weakSelf openURL:URL
+                      withAppSwitcherParams:params
+                                 sceneState:weakSceneState
+                        executionCompletion:std::move(executionCompletion)];
+                },
+                [self deferExecutionCompletion]));
         return;
       }
     }
   }
 
+  // The execution completes once the tab is opened.
   [self openTabWithSceneState:sceneState
                 urlLoadParams:UrlLoadParams::InNewTab(externalGURL, virtualGURL)
                    targetMode:targetMode
             postOpeningAction:TabOpeningPostOpeningAction::NO_ACTION
-        postOpeningCompletion:postOpeningCompletion];
+        postOpeningCompletion:base::CallbackToBlock(
+                                  std::move(postOpeningCompletion)
+                                      .Then([self deferExecutionCompletion]))];
 }
 
 - (NSString*)gaiaID {
@@ -263,9 +272,12 @@ BOOL ShouldFetchAppSwitcherParam(NSString* source_app_id, PrefService* prefs) {
 
 // Opens `URL` in `sceneState`, in the application mode requested by the App
 // Switcher `params`. Does nothing if the scene or its profile went away.
+// `executionCompletion` runs once the tab is opened, or when it is destroyed if
+// the tab isn't opened.
 - (void)openURL:(const GURL&)URL
     withAppSwitcherParams:(const AppSwitcherParams&)params
-               sceneState:(SceneState*)sceneState {
+               sceneState:(SceneState*)sceneState
+      executionCompletion:(base::OnceClosure)executionCompletion {
   ProfileIOS* profile = sceneState.profileState.profile;
   if (!profile) {
     // The scene was disconnected or its profile unloaded during the fetch.
@@ -289,7 +301,8 @@ BOOL ShouldFetchAppSwitcherParam(NSString* source_app_id, PrefService* prefs) {
                 urlLoadParams:UrlLoadParams::InNewTab(URL)
                    targetMode:targetMode
             postOpeningAction:TabOpeningPostOpeningAction::NO_ACTION
-        postOpeningCompletion:nil];
+        postOpeningCompletion:base::CallbackToBlock(
+                                  std::move(executionCompletion))];
 }
 
 @end

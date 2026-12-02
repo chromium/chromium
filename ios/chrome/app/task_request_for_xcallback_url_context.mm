@@ -10,9 +10,11 @@
 #import <memory>
 #import <optional>
 #import <string>
+#import <utility>
 
 #import "base/check.h"
 #import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/ios/block_types.h"
 #import "base/location.h"
 #import "base/metrics/histogram_functions.h"
@@ -23,6 +25,7 @@
 #import "ios/chrome/app/startup/app_group_command_payload.h"
 #import "ios/chrome/app/startup/app_launch_metrics.h"
 #import "ios/chrome/app/startup/app_startup_utils.h"
+#import "ios/chrome/app/task_request_private.h"
 #import "ios/chrome/app/task_request_url_context_private.h"
 #import "ios/chrome/app/task_request_utils.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_availability.h"
@@ -361,16 +364,23 @@ std::optional<AppGroupCommandTab> SearchTextTabForAppGroupCommand(
                                    sceneState:sceneState];
     return;
   }
-  // The block retains `self` until the image is resized for the search
-  // request, while `sceneState` is captured weakly to avoid retaining a scene
-  // that disconnects in the meantime.
+  // The execution completes once the search results tab is opened, after the
+  // image is resized. The request is retained until then by its scene, so
+  // `self` and `sceneState` are captured weakly to avoid retaining them after a
+  // scene disconnects.
+  __weak __typeof(self) weakSelf = self;
   __weak SceneState* weakSceneState = sceneState;
   ImageSearchParamGenerator::PrepareImageDataFromDataAsync(
-      imageData, base::BindOnce(^(NSData* resizedImageData) {
-        [self openImageSearchResultsForResizedImageData:resizedImageData
-                                             targetMode:targetMode
-                                             sceneState:weakSceneState];
-      }));
+      imageData,
+      base::BindOnce(
+          ^(base::OnceClosure executionCompletion, NSData* resizedImageData) {
+            [weakSelf openImageSearchResultsForResizedImageData:resizedImageData
+                                                     targetMode:targetMode
+                                                     sceneState:weakSceneState
+                                            executionCompletion:
+                                                std::move(executionCompletion)];
+          },
+          [self deferExecutionCompletion]));
 }
 
 // Returns whether images must be searched with Lens. Logs the Lens
@@ -381,14 +391,22 @@ std::optional<AppGroupCommandTab> SearchTextTabForAppGroupCommand(
       search_engines::SupportsSearchImageWithLens(templateURLService));
 }
 
-// Opens the NTP in `targetMode`, then searches `imageData` with Lens.
+// Opens the NTP in `targetMode`, then searches `imageData` with Lens. The
+// execution completes once the image is searched, as the search requires the
+// task.
 - (void)openNTPAndSearchImageWithLens:(NSData*)imageData
                            targetMode:(ApplicationModeForTabOpening)targetMode
                            sceneState:(SceneState*)sceneState {
+  __weak __typeof(self) weakSelf = self;
   __weak SceneState* weakSceneState = sceneState;
-  ProceduralBlock completion = ^{
-    [self transcodeAndSearchImageWithLens:imageData sceneState:weakSceneState];
-  };
+  ProceduralBlock completion = base::CallbackToBlock(base::BindOnce(
+      ^(base::OnceClosure executionCompletion) {
+        [weakSelf
+            transcodeAndSearchImageWithLens:imageData
+                                 sceneState:weakSceneState
+                        executionCompletion:std::move(executionCompletion)];
+      },
+      [self deferExecutionCompletion]));
   [self openImageSearchTabWithURLLoadParams:UrlLoadParams::InNewTab(
                                                 GURL(kChromeUINewTabURL))
                                  targetMode:targetMode
@@ -399,25 +417,28 @@ std::optional<AppGroupCommandTab> SearchTextTabForAppGroupCommand(
 // LINT.IfChange(ShareExtensionLensImageSearch)
 // Searches `imageData` with Lens in the current browser of `sceneState`, once
 // it is transcoded, as it comes from outside the app and can't be trusted.
-// `self` owns the transcoder and is retained by its callback until it replies,
-// so that the search outlives the request execution. A request searches at
+// `self` owns the transcoder and `executionCompletion` runs once it replies, so
+// the request stays retained by its scene until then. A request searches at
 // most one image.
 - (void)transcodeAndSearchImageWithLens:(NSData*)imageData
-                             sceneState:(SceneState*)sceneState {
+                             sceneState:(SceneState*)sceneState
+                    executionCompletion:(base::OnceClosure)executionCompletion {
   CHECK(!_imageTranscoder);
   if (!sceneState) {
     return;
   }
   _imageTranscoder = std::make_unique<web::JavaScriptImageTranscoder>();
+  __weak __typeof(self) weakSelf = self;
   __weak SceneState* weakSceneState = sceneState;
   // TODO(crbug.com/541315801): C2PA: Shared image could have C2PA metadata;
   // candidate to pass raw bytes.
   _imageTranscoder->TranscodeImage(
       imageData, kTranscodedImageType, nil, nil, nil,
       base::BindOnce(^(NSData* transcodedImageData, NSError* error) {
-        [self searchTranscodedImageWithLens:error ? nil : transcodedImageData
-                                 sceneState:weakSceneState];
-      }));
+        [weakSelf
+            searchTranscodedImageWithLens:error ? nil : transcodedImageData
+                               sceneState:weakSceneState];
+      }).Then(std::move(executionCompletion)));
 }
 
 // Searches the transcoded `imageData` with Lens in the current browser of
@@ -448,13 +469,16 @@ std::optional<AppGroupCommandTab> SearchTextTabForAppGroupCommand(
 }
 // LINT.ThenChange(//ios/chrome/browser/shared/coordinator/scene/scene_controller.mm:ShareExtensionLensImageSearch)
 
-// Opens the default search engine results for `resizedImageData`. Does nothing
-// if the scene or its profile went away, or if the default search engine
-// stopped supporting image search while the image was resized.
+// Opens the default search engine results for `resizedImageData`, then runs
+// `executionCompletion`. Does nothing if the scene or its profile went away, or
+// if the default search engine stopped supporting image search while the image
+// was resized.
 - (void)openImageSearchResultsForResizedImageData:(NSData*)resizedImageData
                                        targetMode:(ApplicationModeForTabOpening)
                                                       targetMode
-                                       sceneState:(SceneState*)sceneState {
+                                       sceneState:(SceneState*)sceneState
+                              executionCompletion:
+                                  (base::OnceClosure)executionCompletion {
   ProfileIOS* profile = sceneState.profileState.profile;
   if (!profile) {
     // The scene was disconnected or its profile unloaded during the resize.
@@ -474,7 +498,8 @@ std::optional<AppGroupCommandTab> SearchTextTabForAppGroupCommand(
           resizedImageData, GURL(), templateURLService);
   [self openImageSearchTabWithURLLoadParams:urlLoadParams
                                  targetMode:targetMode
-                      postOpeningCompletion:nil
+                      postOpeningCompletion:base::CallbackToBlock(
+                                                std::move(executionCompletion))
                                  sceneState:sceneState];
 }
 

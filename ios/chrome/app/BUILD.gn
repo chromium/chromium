@@ -91,7 +91,10 @@ source_set("tasks_handling_header") {
     "task_scheduling_outcome.h",
   ]
 
-  deps = [ ":app" ]
+  deps = [
+    ":app",
+    "//base",
+  ]
 
   frameworks = [ "Foundation.framework" ]
 }
@@ -197,6 +200,7 @@ source_set("tasks_handling") {
     "//ios/chrome/common/intents:intents_generate_source",
     "//ios/components/webui:url_constants",
     "//ios/web/public/js_image_transcoder",
+    "//mojo/public/cpp/bindings",
     "//net",
     "//ui/base",
     "//url",

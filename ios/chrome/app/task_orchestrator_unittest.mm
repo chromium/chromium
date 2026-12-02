@@ -7,8 +7,10 @@
 #import <UIKit/UIKit.h>
 
 #import <memory>
+#import <utility>
 
 #import "base/apple/foundation_util.h"
+#import "base/functional/callback_helpers.h"
 #import "base/ios/block_types.h"
 #import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -21,6 +23,7 @@
 #import "ios/chrome/app/change_profile_commands.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/app/task_request+testing.h"
+#import "ios/chrome/app/task_request_private.h"
 #import "ios/chrome/app/task_scheduling_outcome.h"
 #import "ios/chrome/app/test/fake_change_profile_commands.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_delegate.h"
@@ -121,9 +124,7 @@ TEST_F(TaskOrchestratorTest, TestAddTaskRequestExecuteImmediately) {
   [orchestrator_ addTaskRequest:task];
 
   EXPECT_TRUE(taskWasExecuted);
-  // TODO(crbug.com/493816082): Expect true once tasks stay pending until their
-  // execution completes.
-  EXPECT_FALSE(hasPendingIntentDuringExecution);
+  EXPECT_TRUE(hasPendingIntentDuringExecution);
   EXPECT_FALSE(scene_state.hasPendingIntent);
 }
 
@@ -157,6 +158,75 @@ TEST_F(TaskOrchestratorTest, TestAddTaskRequestQueueAndExecuteLater) {
   EXPECT_TRUE(taskWasExecuted);
   EXPECT_FALSE(scene_state.hasPendingIntent);
   EXPECT_EQ(0u, scene_state.pendingTasks.count);
+}
+
+// Tests that a task stays pending until its deferred execution completes, and
+// isn't executed again in the meantime.
+TEST_F(TaskOrchestratorTest, TestTaskStaysPendingUntilExecutionCompletes) {
+  SceneState* scene_state = CreateFakeSceneState(@"scene1");
+  __block int execution_count = 0;
+  __block __weak TaskRequest* weak_task = nil;
+  base::OnceClosure execution_completion;
+  base::OnceClosure* execution_completion_ptr = &execution_completion;
+  TaskRequest* task =
+      [TaskRequest taskForTestingWithScene:scene_state.scene
+                              executeBlock:^{
+                                ++execution_count;
+                                *execution_completion_ptr =
+                                    [weak_task deferExecutionCompletion];
+                              }];
+  weak_task = task;
+  task.minimumStage = TaskExecutionStage::TaskExecutionStageNone;
+
+  [orchestrator_ addTaskRequest:task];
+  [orchestrator_ updateToStage:TaskExecutionStage::TaskExecutionUIReady
+                      forScene:scene_state];
+
+  EXPECT_EQ(1, execution_count);
+  EXPECT_TRUE(task.executing);
+  EXPECT_NSEQ(@[ task ], scene_state.pendingTasks);
+  EXPECT_TRUE(scene_state.hasPendingIntent);
+
+  std::move(execution_completion).Run();
+
+  EXPECT_EQ(1, execution_count);
+  EXPECT_EQ(0u, scene_state.pendingTasks.count);
+  EXPECT_FALSE(scene_state.hasPendingIntent);
+}
+
+// Tests that a task isn't executed until the execution of the previous task
+// completes, and that it is executed once it does.
+TEST_F(TaskOrchestratorTest, TestTaskWaitsForPreviousTaskExecution) {
+  SceneState* scene_state = CreateFakeSceneState(@"scene1");
+  __block __weak TaskRequest* weak_first_task = nil;
+  base::OnceClosure first_task_completion;
+  base::OnceClosure* first_task_completion_ptr = &first_task_completion;
+  TaskRequest* first_task =
+      [TaskRequest taskForTestingWithScene:scene_state.scene
+                              executeBlock:^{
+                                *first_task_completion_ptr =
+                                    [weak_first_task deferExecutionCompletion];
+                              }];
+  weak_first_task = first_task;
+  base::test::TestFuture<void> future;
+  TaskRequest* second_task = [TaskRequest
+      taskForTestingWithScene:scene_state.scene
+                 executeBlock:base::CallbackToBlock(future.GetCallback())];
+
+  [orchestrator_ addTaskRequest:first_task];
+  [orchestrator_ addTaskRequest:second_task];
+  [orchestrator_ updateToStage:TaskExecutionStage::TaskExecutionUIReady
+                      forScene:scene_state];
+
+  EXPECT_TRUE(first_task.executing);
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_NSEQ((@[ first_task, second_task ]), scene_state.pendingTasks);
+
+  std::move(first_task_completion).Run();
+
+  EXPECT_NSEQ(@[ second_task ], scene_state.pendingTasks);
+  EXPECT_TRUE(future.Wait());
+  EXPECT_NSEQ(@[], scene_state.pendingTasks);
 }
 
 // Tests that tasks for different scenes are handled independently.

@@ -7,6 +7,8 @@
 #import <CoreSpotlight/CoreSpotlight.h>
 #import <Intents/Intents.h>
 
+#import <utility>
+
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/functional/callback_helpers.h"
@@ -633,11 +635,13 @@ std::vector<GURL> GetURLsFromOpenInChromeIntent(INIntent* intent) {
   return GURLVectorWithNSURLArray(base::apple::ObjCCast<NSArray>(intent_url));
 }
 
-// Open an URL coming from spotlight.
-void OpenSpotlightURL(NSURL* webpage_url,
-                      spotlight::Domain domain,
+// Open an URL coming from spotlight. `execution_completion` runs once the tab
+// is opened.
+void OpenSpotlightURL(spotlight::Domain domain,
                       ApplicationModeForTabOpening target_mode,
-                      SceneState* scene_state) {
+                      SceneState* scene_state,
+                      base::OnceClosure execution_completion,
+                      NSURL* webpage_url) {
   if (!scene_state || !webpage_url) {
     return;
   }
@@ -654,10 +658,13 @@ void OpenSpotlightURL(NSURL* webpage_url,
   params.from_external = YES;
 
   id<TabOpening> tab_opener = scene_state.controller;
-  [tab_opener dismissModalsAndMaybeOpenSelectedTabInMode:target_mode
-                                       withUrlLoadParams:params
-                                          dismissOmnibox:YES
-                                              completion:{}];
+  [tab_opener
+      dismissModalsAndMaybeOpenSelectedTabInMode:target_mode
+                               withUrlLoadParams:params
+                                  dismissOmnibox:YES
+                                      completion:
+                                          base::CallbackToBlock(
+                                              std::move(execution_completion))];
 }
 
 }  // namespace
@@ -1097,19 +1104,19 @@ void OpenSpotlightURL(NSURL* webpage_url,
                           sceneState:(SceneState*)sceneState {
   // If the URL is already in the activity, use it directly.
   if (NSURL* webpageURL = self.userActivity.webpageURL) {
-    OpenSpotlightURL(webpageURL, domain, self.targetMode, sceneState);
+    OpenSpotlightURL(domain, self.targetMode, sceneState,
+                     [self deferExecutionCompletion], webpageURL);
     return;
   }
-  // Fetch the URL asynchronously.
-  ApplicationModeForTabOpening targetMode = self.targetMode;
+  // Fetch the URL asynchronously. The execution completes once the tab is
+  // opened, after the URL is fetched.
   __weak SceneState* weakSceneState = sceneState;
   spotlight::GetURLForSpotlightItemID(
-      itemId, base::CallbackToBlock(base::BindPostTask(
-                  base::SequencedTaskRunner::GetCurrentDefault(),
-                  base::BindOnce(^(NSURL* webpage_url) {
-                    OpenSpotlightURL(webpage_url, domain, targetMode,
-                                     weakSceneState);
-                  }))));
+      itemId,
+      base::CallbackToBlock(base::BindPostTask(
+          base::SequencedTaskRunner::GetCurrentDefault(),
+          base::BindOnce(&OpenSpotlightURL, domain, self.targetMode,
+                         weakSceneState, [self deferExecutionCompletion]))));
 }
 
 @end

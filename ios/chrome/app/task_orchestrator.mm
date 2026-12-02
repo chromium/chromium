@@ -17,8 +17,10 @@
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
+#import "base/location.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/task/sequenced_task_runner.h"
 #import "components/signin/public/identity_manager/account_info.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "google_apis/gaia/gaia_id.h"
@@ -135,7 +137,7 @@ SceneState* GetSceneStateForScene(UIScene* scene) {
 
 - (NSString*)gaiaIDForScene:(SceneState*)sceneState {
   for (TaskRequest* pendingTask in sceneState.pendingTasks) {
-    if (pendingTask.gaiaID) {
+    if (!pendingTask.executing && pendingTask.gaiaID) {
       return pendingTask.gaiaID;
     }
   }
@@ -170,7 +172,8 @@ SceneState* GetSceneStateForScene(UIScene* scene) {
   SceneState* sceneState = GetSceneStateForScene(task.scene);
   for (TaskRequest* pendingTask in sceneState.pendingTasks) {
     NSString* pendingGaiaID = pendingTask.gaiaID;
-    if (pendingGaiaID && ![pendingGaiaID isEqualToString:taskGaiaID]) {
+    if (!pendingTask.executing && pendingGaiaID &&
+        ![pendingGaiaID isEqualToString:taskGaiaID]) {
       base::UmaHistogramEnumeration(
           "IOS.TaskOrchestrator.TaskSchedulingOutcome",
           TaskSchedulingOutcome::kDroppedGaiaMismatch);
@@ -184,7 +187,11 @@ SceneState* GetSceneStateForScene(UIScene* scene) {
 
 // Internal logic to filter and execute tasks based on the current stage.
 - (void)executeTasksForScene:(std::string_view)sceneKey {
-  SceneInfo& sceneInfo = _sceneInfos[sceneKey];
+  auto iter = _sceneInfos.find(sceneKey);
+  if (iter == _sceneInfos.end()) {
+    return;
+  }
+  SceneInfo& sceneInfo = iter->second;
   if (sceneInfo.is_switching) {
     return;
   }
@@ -197,19 +204,42 @@ SceneState* GetSceneStateForScene(UIScene* scene) {
   }
 
   SceneState* sceneState = GetSceneStateForScene(sceneInfo.scene);
-  // Executes the tasks in order, until the stage of a task isn't reached. The
-  // tasks requiring a profile or account switch can be executed too, as the
-  // switch, if any, is done above.
+  // Executes the tasks one by one in order, until a task is still executing or
+  // its stage isn't reached. The tasks requiring a profile or account switch
+  // can be executed too, as the switch, if any, is done above.
   while (TaskRequest* task = sceneState.pendingTasks.firstObject) {
-    if (task.minimumStage > sceneInfo.current_stage) {
+    if (task.executing || task.minimumStage > sceneInfo.current_stage) {
       break;
     }
-    [sceneState removePendingTask:task];
-    [task execute];
+    [self executeTask:task];
   }
   if (![self gaiaIDForScene:sceneState]) {
     sceneInfo.switched_gaia_id = nil;
   }
+}
+
+// Executes `task`, which stays pending until its execution completes.
+- (void)executeTask:(TaskRequest*)task {
+  __weak TaskOrchestrator* weakSelf = self;
+  __weak TaskRequest* weakTask = task;
+  [task executeWithCompletion:base::BindOnce(^{
+          [weakSelf onTaskExecutionCompleted:weakTask];
+        })];
+}
+
+// Removes `task` from its scene, then executes the next pending tasks of the
+// scene.
+- (void)onTaskExecutionCompleted:(TaskRequest*)task {
+  // A profile switch may have moved the task to a new `SceneState`.
+  [GetSceneStateForScene(task.scene) removePendingTask:task];
+  // The completion may be called synchronously from `-executeTasksForScene:`,
+  // so the next tasks are executed asynchronously to avoid re-entrant calls.
+  const std::string sceneKey = GetSceneIdentifier(task.scene);
+  __weak TaskOrchestrator* weakSelf = self;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(^{
+        [weakSelf executeTasksForScene:sceneKey];
+      }));
 }
 
 // Initiates a profile or account switch via `ChangeProfileCommands` if a
@@ -220,7 +250,7 @@ SceneState* GetSceneStateForScene(UIScene* scene) {
   SceneState* sceneState = GetSceneStateForScene(sceneInfo.scene);
   TaskRequest* gaiaTask = nil;
   for (TaskRequest* task in sceneState.pendingTasks) {
-    if (task.gaiaID.length > 0) {
+    if (!task.executing && task.gaiaID.length > 0) {
       gaiaTask = task;
       break;
     }
@@ -362,7 +392,7 @@ SceneState* GetSceneStateForScene(UIScene* scene) {
   // scene's current profile, right away if the scene already reached their
   // stage, as the stage updates received during the switch were ignored.
   [sceneState removeTasksWithBlock:^BOOL(TaskRequest* task) {
-    return task.gaiaID.length > 0;
+    return !task.executing && task.gaiaID.length > 0;
   }];
   [self executeTasksForScene:sceneKey];
 }
