@@ -398,6 +398,10 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
     _lastTrackingScrollDelta = delta;
   }
 
+  if (!_browserAgent->IsEnabled() || _browserAgent->IsForceFullscreen()) {
+    return;
+  }
+
   if (IsFullscreenEasedTransitionsEnabled() && _browserAgent->is_animating()) {
     return;
   }
@@ -780,8 +784,7 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
 
 // Exits fullscreen if content has shrunk smaller than the collapsed viewport.
 - (void)exitFullscreenIfContentFitsCollapsedViewport {
-  if (!_scrollViewProxy || !_browserAgent->IsEnabled() ||
-      _browserAgent->IsForceFullscreen() ||
+  if (!_scrollViewProxy || _browserAgent->IsForceFullscreen() ||
       _browserAgent->State() == FullscreenState::kUIExpanded) {
     return;
   }

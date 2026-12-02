@@ -1014,3 +1014,41 @@ TEST_F(FullscreenMediatorTest,
   histogram_tester.ExpectTotalCount(
       kExitFullscreenModeTransitionTriggerHistogram, 0);
 }
+
+// Tests that scrolling while fullscreen is disabled does not accumulate
+// `_scrollTotal` and cause an unexpected collapse snap once re-enabled.
+TEST_F(FullscreenMediatorTest, DoesNotAccumulateScrollTotalWhileDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kFullscreenEasedTransitions);
+
+  auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
+  id<CRWWebViewScrollViewProxyObserver> observer =
+      static_cast<id<CRWWebViewScrollViewProxyObserver>>(mediator_);
+
+  [mediator_ disableFullscreenAnimated:NO];
+  ASSERT_FALSE(agent_->IsEnabled());
+  ASSERT_EQ(agent_->State(), FullscreenState::kUIExpanded);
+
+  [observer webViewScrollViewWillBeginDragging:scroll_view_proxy];
+
+  // Scroll down well past `kFullscreenSnapThreshold` while disabled.
+  scroll_view.contentOffset = CGPointMake(
+      0, scroll_view.contentOffset.y + kFullscreenSnapThreshold * 3);
+  ASSERT_EQ(agent_->State(), FullscreenState::kUIExpanded);
+
+  // Re-enable fullscreen and scroll slightly (below `kFullscreenSnapThreshold`,
+  // keeping progress > 0.5). Ending the drag should snap back to expanded
+  // rather than collapsing from the earlier disabled scroll distance.
+  [mediator_ reenableFullscreen];
+  ASSERT_TRUE(agent_->IsEnabled());
+
+  constexpr CGFloat kSmallScrollDelta = 5.0;
+  scroll_view.contentOffset =
+      CGPointMake(0, scroll_view.contentOffset.y + kSmallScrollDelta);
+  ASSERT_EQ(agent_->State(), FullscreenState::kInProgress);
+  ASSERT_GT(agent_->top_progress(), 0.5);
+
+  [observer webViewScrollViewDidEndDragging:scroll_view_proxy
+                             willDecelerate:NO];
+  EXPECT_EQ(agent_->State(), FullscreenState::kUIExpanded);
+}
