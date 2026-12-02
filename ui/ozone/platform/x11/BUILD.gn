@@ -102,6 +102,8 @@ source_set("x11") {
       "linux_ui_delegate_x11.h",
       "x11_global_shortcut_listener_ozone.cc",
       "x11_global_shortcut_listener_ozone.h",
+      "x11_input_method_context.cc",
+      "x11_input_method_context.h",
     ]
     deps += [
       "//components/dbus",
@@ -188,8 +190,17 @@ source_set("x11_unittests") {
   ]
 
   if (!is_chromeos) {
-    sources += [ "test/os_exchange_data_provider_x11_unittest.cc" ]
-    deps += [ "//ui/base/clipboard:clipboard_types" ]
+    sources += [
+      "test/os_exchange_data_provider_x11_unittest.cc",
+      "x11_input_method_context_unittest.cc",
+    ]
+    deps += [
+      "//ui/base:test_support",
+      "//ui/base/clipboard:clipboard_types",
+      "//ui/base/ime",
+      "//ui/base/ime/linux",
+      "//url",
+    ]
 
     # ChromeOS uses a non-backed exchange data provider while the tests actually
     # expect to use a normal X11 provider. Running these tests with a non-backed

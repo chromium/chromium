@@ -59,8 +59,10 @@
 #include "ui/base/ime/ash/input_method_ash.h"
 #else
 #include "ui/base/ime/linux/input_method_auralinux.h"
+#include "ui/base/ime/linux/linux_input_method_context_factory.h"
 #include "ui/ozone/platform/x11/os_exchange_data_provider_x11.h"
 #include "ui/ozone/platform/x11/x11_global_shortcut_listener_ozone.h"
+#include "ui/ozone/platform/x11/x11_input_method_context.h"
 #endif
 
 namespace ui {
@@ -98,7 +100,11 @@ class OzonePlatformX11 : public OzonePlatform,
   OzonePlatformX11(const OzonePlatformX11&) = delete;
   OzonePlatformX11& operator=(const OzonePlatformX11&) = delete;
 
-  ~OzonePlatformX11() override = default;
+  ~OzonePlatformX11() override {
+#if !BUILDFLAG(IS_CHROMEOS)
+    GetInputMethodContextFactoryForOzone() = LinuxInputMethodContextFactory();
+#endif
+  }
 
   // OzonePlatform:
   ui::SurfaceFactoryOzone* GetSurfaceFactoryOzone() override {
@@ -276,6 +282,15 @@ class OzonePlatformX11 : public OzonePlatform,
 
 #if BUILDFLAG(USE_GTK)
     linux_ui_delegate_ = std::make_unique<LinuxUiDelegateX11>();
+#endif
+
+#if !BUILDFLAG(IS_CHROMEOS)
+    // Used when the toolkit (e.g. GTK) does not provide a context.
+    GetInputMethodContextFactoryForOzone() =
+        base::BindRepeating([](LinuxInputMethodContextDelegate* delegate)
+                                -> std::unique_ptr<LinuxInputMethodContext> {
+          return std::make_unique<X11InputMethodContext>(delegate);
+        });
 #endif
 
     menu_utils_ = std::make_unique<X11MenuUtils>();
