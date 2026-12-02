@@ -2909,7 +2909,6 @@ test("unit_tests") {
       "//chrome/browser/android/handoff:unit_tests",
       "//chrome/browser/android/httpclient:unittests",
       "//chrome/browser/android/locale:unit_tests",
-      "//chrome/browser/android/webapk:unit_tests",
       "//chrome/browser/auxiliary_search:unit_tests",
       "//chrome/browser/commerce/merchant_viewer:unit_tests",
       "//chrome/browser/enterprise/connectors/device_trust/attestation/android:unit_tests",

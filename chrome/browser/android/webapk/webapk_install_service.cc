@@ -68,36 +68,6 @@ void WebApkInstallService::InstallAsync(
                      shortcut_info, primary_icon));
 }
 
-void WebApkInstallService::InstallRestoreAsync(
-    content::WebContents* web_contents,
-    const webapps::ShortcutInfo& shortcut_info,
-    const SkBitmap& primary_icon,
-    webapps::WebappInstallSource install_source,
-    InstallFinishCallback finish_callback) {
-  if (IsInstallInProgress(shortcut_info.manifest_id)) {
-    std::move(finish_callback)
-        .Run(webapps::WebApkInstallResult::INSTALL_ALREADY_IN_PROGRESS);
-    return;
-  }
-
-  install_ids_.insert(shortcut_info.manifest_id);
-  webapps::InstallableMetrics::TrackInstallEvent(install_source);
-
-  ShowInstallInProgressNotification(
-      shortcut_info.manifest_id, shortcut_info.short_name, shortcut_info.url,
-      primary_icon, shortcut_info.is_primary_icon_maskable);
-
-  // We pass an weak ptr to a WebContents to the callback, since the
-  // installation may take more than 10 seconds so there is a chance that the
-  // WebContents has been destroyed before the install is finished.
-  WebApkInstaller::InstallAsync(
-      browser_context_, web_contents, shortcut_info, primary_icon,
-      install_source,
-      base::BindOnce(&WebApkInstallService::OnFinishedInstallRestore,
-                     weak_ptr_factory_.GetWeakPtr(), shortcut_info,
-                     primary_icon, std::move(finish_callback)));
-}
-
 void WebApkInstallService::UpdateAsync(
     const base::FilePath& update_request_path,
     FinishCallback finish_callback) {
@@ -159,23 +129,6 @@ void WebApkInstallService::OnFinishedInstall(
         is_same_origin ? web_contents.get() : nullptr, shortcut_info,
         primary_icon, webapps::InstallableStatusCode::WEBAPK_INSTALL_FAILED);
   }
-}
-
-void WebApkInstallService::OnFinishedInstallRestore(
-    const webapps::ShortcutInfo& shortcut_info,
-    const SkBitmap& primary_icon,
-    InstallFinishCallback finish_callback,
-    webapps::WebApkInstallResult result,
-    bool /* relax_updates */,
-    const std::string& webapk_package_name) {
-  install_ids_.erase(shortcut_info.manifest_id);
-  HandleFinishInstallNotificationsAndMaybeLaunch(
-      nullptr, shortcut_info.manifest_id, shortcut_info.url,
-      shortcut_info.scope, shortcut_info.short_name, primary_icon,
-      shortcut_info.is_primary_icon_maskable, result, webapk_package_name,
-      /* show_failure_notification= */ true);
-
-  std::move(finish_callback).Run(result);
 }
 
 void WebApkInstallService::HandleFinishInstallNotificationsAndMaybeLaunch(
