@@ -2,6 +2,14 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/buildflag_header.gni")
+import("//components/stream_transport/public/features.gni")
+
+buildflag_header("buildflags") {
+  header = "buildflags.h"
+  flags = [ "ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING=$enable_stream_transport_payload_decoding" ]
+}
+
 # Public interfaces of the multiplexed session channel and feature handlers.
 # Nothing here may depend on //components/browser_actuator or on the low-level
 # OnePlatform stream client

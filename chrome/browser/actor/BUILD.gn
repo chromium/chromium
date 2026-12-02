@@ -4,6 +4,7 @@
 import("//build/config/ui.gni")
 import("//chrome/browser/actor/task_ui/features.gni")
 import("//chrome/common/features.gni")
+import("//components/stream_transport/public/features.gni")
 
 if (is_android) {
   import("//build/config/android/rules.gni")
@@ -120,6 +121,7 @@ source_set("actor") {
     "//components/password_manager/core/browser/actor_login:common",
     "//components/policy/core/browser",
     "//components/stream_transport/public",
+    "//components/stream_transport/public:buildflags",
     "//components/tabs:public",
     "//content/public/browser",
     "//third_party/blink/public/mojom:mojom_platform_headers",
@@ -297,11 +299,11 @@ source_set("impl") {
     "tools/window_management_tool.h",
     "tools/window_management_tool_request.cc",
     "transport/actor_keyed_service_adapter.cc",
-    "transport/chrome_actuation_transport_handler_factory.cc",
   ]
   deps = [
     ":actor",
     ":actor_tab_data_impl",
+    ":chrome_actuation_transport_handler_factory_impl",
     ":variants",
     "//chrome/browser:browser_process",
     "//chrome/browser/actor/task_ui",
@@ -445,6 +447,28 @@ source_set("actor_tab_data_impl") {
     "//components/optimization_guide/proto:optimization_guide_proto_extras_equal",
     "//ui/base/metadata",
   ]
+}
+
+# chrome_actuation_transport_handler_factory.cc is split from :impl into an
+# internal source_set with public = [] to isolate the dependency on
+# proto_extras, matching :actor_tab_data_impl above.
+source_set("chrome_actuation_transport_handler_factory_impl") {
+  visibility = [ ":*" ]
+  public = []
+  sources = [ "transport/chrome_actuation_transport_handler_factory.cc" ]
+  deps = [
+    ":actor",
+    "//base",
+    "//components/actor/transport",
+    "//components/stream_transport/public",
+    "//components/stream_transport/public:buildflags",
+  ]
+  if (enable_stream_transport_payload_decoding) {
+    deps += [
+      "//components/actor/transport/proto:actuation_transport_proto",
+      "//components/actor/transport/proto:actuation_transport_proto_extras_to_value",
+    ]
+  }
 }
 
 source_set("variants") {
@@ -623,6 +647,7 @@ source_set("unit_tests") {
     "//components/password_manager/core/browser:test_support",
     "//components/policy/core/common:test_support",
     "//components/stream_transport/public",
+    "//components/stream_transport/public:buildflags",
     "//components/stream_transport/public:service",
     "//components/tabs:test_support",
     "//components/ukm:test_support",

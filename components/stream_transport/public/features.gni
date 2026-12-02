@@ -1,0 +1,17 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+declare_args() {
+  # Enables feature-specific `proto_extras` payload decoding in
+  # `TransportHandlerFactory::DecodePayloadForDiagnostics()` (e.g. actuation and
+  # Glic payloads for `chrome://browser-actuator-internals`;
+  # crbug.com/574938812). On Android this is limited to 64-bit non-official
+  # builds to avoid APK Base Module binary size growth from generated
+  # `ToValue()` code. Do not gate this on `android_channel`: official Android
+  # builds require `libchrome.so` to be identical across channels, and
+  # `is_official_build` is the same for every channel.
+  enable_stream_transport_payload_decoding =
+      !is_android ||
+      (!is_official_build && (current_cpu == "arm64" || current_cpu == "x64"))
+}

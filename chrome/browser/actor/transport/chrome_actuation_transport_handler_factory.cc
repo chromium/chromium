@@ -9,8 +9,66 @@
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/transport/actor_keyed_service_adapter.h"
 #include "components/actor/transport/actuation_transport_handler.h"
+#include "components/stream_transport/public/buildflags.h"
+#include "components/stream_transport/public/common.h"
+
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+#include <optional>
+#include <string_view>
+#include <type_traits>
+
+#include "base/values.h"
+#include "components/actor/transport/proto/actuation_transport.pb.h"
+#include "components/actor/transport/proto/actuation_transport.to_value.h"
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 namespace actor {
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+namespace {
+
+// TODO(crbug.com/590586946): Remove once `credit_card_opaque_token` is
+// annotated with `[debug_redact = true]` in `actions_data.proto`.
+void RedactSensitiveActuationFields(base::DictValue& dict) {
+  base::ListValue* actions =
+      dict.FindListByDottedPath("perform_actions.actions");
+  if (!actions) {
+    return;
+  }
+  for (base::Value& action_val : *actions) {
+    base::DictValue* action = action_val.GetIfDict();
+    if (!action) {
+      continue;
+    }
+    if (base::DictValue* form_filling =
+            action->FindDict("attempt_form_filling");
+        form_filling && form_filling->contains("credit_card_opaque_token")) {
+      static constexpr char kRedactedValue[] = "<redacted>";
+      form_filling->Set("credit_card_opaque_token", kRedactedValue);
+    }
+  }
+}
+
+template <typename ProtoType>
+std::optional<base::DictValue> DecodeActuationProto(
+    std::string_view type_url,
+    std::string_view serialized_payload) {
+  if (!stream_transport::MatchesTypeUrl(
+          type_url, ProtoType::default_instance().GetTypeName())) {
+    return std::nullopt;
+  }
+  ProtoType message;
+  if (!message.ParseFromString(serialized_payload)) {
+    return std::nullopt;
+  }
+  base::DictValue dict = proto::ToValue(message).TakeDict();
+  if constexpr (std::is_same_v<ProtoType, proto::ServerToBrowserPayload>) {
+    RedactSensitiveActuationFields(dict);
+  }
+  return dict;
+}
+
+}  // namespace
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 ChromeActuationTransportHandlerFactory::ChromeActuationTransportHandlerFactory(
     ActorKeyedService* actor_keyed_service)
@@ -40,5 +98,27 @@ ChromeActuationTransportHandlerFactory::OnNewSession(
       session, std::make_unique<ActorKeyedServiceAdapter>(
                    actor_keyed_service_, enterprise_policy_checker_.get()));
 }
+
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+std::optional<base::DictValue>
+ChromeActuationTransportHandlerFactory::DecodePayloadForDiagnostics(
+    stream_transport::PayloadType payload_type,
+    stream_transport::MessageDirection direction,
+    std::string_view type_url,
+    std::string_view serialized_payload) const {
+  if (payload_type != stream_transport::PayloadType::kActuation) {
+    return std::nullopt;
+  }
+  switch (direction) {
+    case stream_transport::MessageDirection::kDownstream:
+      return DecodeActuationProto<proto::ServerToBrowserPayload>(
+          type_url, serialized_payload);
+    case stream_transport::MessageDirection::kUpstream:
+      return DecodeActuationProto<proto::BrowserToServerPayload>(
+          type_url, serialized_payload);
+  }
+  return std::nullopt;
+}
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 }  // namespace actor

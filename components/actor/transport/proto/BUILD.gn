@@ -2,10 +2,36 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//components/proto_extras/proto_extras.gni")
+import("//components/stream_transport/public/features.gni")
 import("//third_party/protobuf/proto_library.gni")
 
 proto_library("actuation_transport_proto") {
   sources = [ "actuation_transport.proto" ]
   deps = [ "//components/optimization_guide/proto:optimization_guide_proto" ]
   proto_in_dir = "//"
+}
+
+# base::Value serialization for actuation transport payloads, used by
+# chrome://browser-actuator-internals to display decoded payloads.
+# Disabled on official and 32-bit Android builds to avoid APK binary size
+# growth in the base module from generated ToValue() code.
+if (enable_stream_transport_payload_decoding) {
+  proto_extras("actuation_transport_proto_extras") {
+    visibility = [
+      ":*",
+      "//chrome/browser/actor:*",
+    ]
+    sources = [ "actuation_transport.proto" ]
+    deps = [
+      ":actuation_transport_proto",
+      "//components/optimization_guide/proto:optimization_guide_proto",
+    ]
+    extras_deps = [
+      "//components/optimization_guide/proto:optimization_guide_proto_extras",
+    ]
+    proto_in_dir = "//"
+    omit_stream_operators = true
+    omit_equality = true
+  }
 }
