@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head><title>Desktop capture with a full buffer pool</title></head>
+<body>
+<canvas id="animation" width="640" height="360"></canvas>
+<script>
+// Keep the screen changing so the desktop capturer keeps delivering frames
+// instead of idling in 0 Hz mode.
+(() => {
+  const context = document.getElementById('animation').getContext('2d');
+  const draw = (time) => {
+    context.fillStyle = `hsl(${(time / 10) % 360}, 80%, 50%)`;
+    context.fillRect(0, 0, 640, 360);
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+})();
+
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+// Fills the browser's screen capture buffer pool the way a busy video call
+// does: two frames stay pinned by a script consumer while a loopback WebRTC
+// call encodes the same track. Screen capture must drop frames and keep
+// running instead of ending the track (crbug.com/523190052).
+// Resolves to "live" on success, or to a short description of the failure.
+async function runPoolExhaustionTest() {
+  const stream = await navigator.mediaDevices.getDisplayMedia({video: true});
+  const [track] = stream.getVideoTracks();
+  let ended = false;
+  track.onended = () => { ended = true; };
+
+  const reader =
+      new MediaStreamTrackProcessor({track}).readable.getReader();
+  const held = [];
+  for (let i = 0; i < 2; ++i) {
+    const {value, done} = await reader.read();
+    if (done) {
+      return 'ended before frames were held';
+    }
+    held.push(value);
+  }
+
+  const caller = new RTCPeerConnection();
+  const callee = new RTCPeerConnection();
+  caller.onicecandidate = (e) => e.candidate && callee.addIceCandidate(e.candidate);
+  callee.onicecandidate = (e) => e.candidate && caller.addIceCandidate(e.candidate);
+  const sender = caller.addTrack(track, stream);
+  const slowCodecs = RTCRtpSender.getCapabilities('video').codecs.filter(
+      (codec) => /AV1|VP9/.test(codec.mimeType));
+  if (slowCodecs.length) {
+    caller.getTransceivers()[0].setCodecPreferences(slowCodecs);
+  }
+  await caller.setLocalDescription();
+  await callee.setRemoteDescription(caller.localDescription);
+  await callee.setLocalDescription();
+  await caller.setRemoteDescription(callee.localDescription);
+  const parameters = sender.getParameters();
+  parameters.encodings[0].maxBitrate = 20_000_000;
+  parameters.degradationPreference = 'maintain-resolution';
+  await sender.setParameters(parameters);
+
+  // Before the fix, the track ended within a second of the call starting.
+  await sleep(4000);
+  if (ended || track.readyState !== 'live') {
+    return 'ended while the buffer pool was full';
+  }
+
+  // Release the pinned frames and make sure capture recovers. Keep exactly one
+  // read in flight so no frame is lost to an abandoned read.
+  held.forEach((frame) => frame.close());
+  let frames = 0;
+  let pending = reader.read();
+  const deadline = performance.now() + 5000;
+  while (frames < 10 && performance.now() < deadline) {
+    const result = await Promise.race([pending, sleep(1000)]);
+    if (!result) {
+      continue;
+    }
+    if (result.done) {
+      break;
+    }
+    result.value.close();
+    ++frames;
+    pending = reader.read();
+  }
+  caller.close();
+  callee.close();
+  track.stop();
+  if (ended) {
+    return 'ended after the buffers were released';
+  }
+  return frames >= 10 ? 'live' : `only ${frames} frames after release`;
+}
+</script>
+</body>
+</html>

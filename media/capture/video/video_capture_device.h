@@ -461,7 +461,8 @@ class CAPTURE_EXPORT VideoCaptureDevice
   static PowerLineFrequency GetPowerLineFrequencyForLocation();
 };
 
-VideoCaptureFrameDropReason ConvertReservationFailureToFrameDropReason(
+CAPTURE_EXPORT VideoCaptureFrameDropReason
+ConvertReservationFailureToFrameDropReason(
     VideoCaptureDevice::Client::ReserveResult reserve_result);
 
 }  // namespace media

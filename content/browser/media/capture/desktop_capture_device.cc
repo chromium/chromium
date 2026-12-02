@@ -776,9 +776,12 @@ void DesktopCaptureDevice::Core::OnCaptureResultZeroCopy(
       output_size, media::PIXEL_FORMAT_I420, 0, &buffer, nullptr, nullptr);
 
   if (reservation_result_code != Client::ReserveResult::kSucceeded) {
-    client_->OnError(media::VideoCaptureError::
-                         kDesktopCaptureDeviceWebrtcDesktopCapturerHasFailed,
-                     FROM_HERE, "Failed to reserve output buffer.");
+    // The buffer pool fills up when the consumer falls behind, for example a
+    // busy WebRTC encoder. Drop this frame and keep capturing, like
+    // OnIncomingCapturedData() does, instead of ending the capture session.
+    client_->OnFrameDropped(media::ConvertReservationFailureToFrameDropReason(
+        reservation_result_code));
+    ScheduleNextCaptureFrame();
     return;
   }
 

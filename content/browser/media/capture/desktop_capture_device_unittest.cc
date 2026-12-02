@@ -77,6 +77,7 @@ using ::testing::Expectation;
 using ::testing::Invoke;
 using ::testing::InvokeWithoutArgs;
 using ::testing::NiceMock;
+using ::testing::Return;
 using ::testing::SaveArg;
 using ::testing::WithArg;
 
@@ -1206,6 +1207,53 @@ TEST_P(DesktopCaptureDeviceTest, RecordsFrameProcessingTime) {
     }
     EXPECT_GE(processed, 1);
   }
+}
+
+// A full buffer pool is normal when the consumer falls behind, for example a
+// busy WebRTC encoder in a video call. The zero-copy path must drop the frame
+// and keep capturing, like OnIncomingCapturedData() does, instead of ending the
+// capture session (crbug.com/523190052).
+TEST_P(DesktopCaptureDeviceTest, DropsFrameWhenBufferPoolIsFull) {
+  if (!GetParam()) {
+    GTEST_SKIP() << "The legacy path reserves buffers inside "
+                    "OnIncomingCapturedData(), which the mock client stubs.";
+  }
+  CreateScreenCaptureDevice(std::make_unique<FakeScreenCapturer>());
+
+  base::WaitableEvent done_event(
+      base::WaitableEvent::ResetPolicy::AUTOMATIC,
+      base::WaitableEvent::InitialState::NOT_SIGNALED);
+
+  std::unique_ptr<media::MockVideoCaptureDeviceClient> client(
+      CreateMockVideoCaptureDeviceClient());
+  EXPECT_CALL(*client, OnError).Times(0);
+  EXPECT_CALL(*client, OnStarted);
+  // After the first two reservations fail, fall back to the default buffer
+  // allocator from CreateMockVideoCaptureDeviceClient().
+  EXPECT_CALL(*client, ReserveOutputBuffer).Times(AnyNumber());
+  EXPECT_CALL(*client, ReserveOutputBuffer)
+      .Times(2)
+      .WillRepeatedly(Return(media::VideoCaptureDevice::Client::ReserveResult::
+                                 kMaxBufferCountExceeded))
+      .RetiresOnSaturation();
+  EXPECT_CALL(*client, OnFrameDropped(media::VideoCaptureFrameDropReason::
+                                          kBufferPoolMaxBufferCountExceeded))
+      .Times(2);
+  EXPECT_CALL(*client, DoOnIncomingCapturedBufferExt)
+      .Times(AtLeast(1))
+      .WillRepeatedly(
+          InvokeWithoutArgs(&done_event, &base::WaitableEvent::Signal));
+
+  media::VideoCaptureParams capture_params;
+  capture_params.requested_format.frame_size.SetSize(kTestFrameWidth1,
+                                                     kTestFrameHeight1);
+  capture_params.requested_format.frame_rate = kFrameRate;
+  capture_params.requested_format.pixel_format = media::PIXEL_FORMAT_I420;
+  capture_device_->AllocateAndStart(capture_params, std::move(client));
+
+  // Capture keeps going after the dropped frames.
+  EXPECT_TRUE(done_event.TimedWait(TestTimeouts::action_max_timeout()));
+  capture_device_->StopAndDeAllocate();
 }
 
 class DesktopCaptureDeviceThrottledTest : public DesktopCaptureDeviceTest {

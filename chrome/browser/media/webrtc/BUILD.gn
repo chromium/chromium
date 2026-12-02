@@ -521,6 +521,16 @@ if (!is_android) {
       ]
     }
 
+    if (is_linux) {
+      # Captures the real screen with the X11 desktop capturer.
+      sources += [ "zero_copy_desktop_capture_browsertest.cc" ]
+      deps += [
+        "//chrome/test/base:chrome_test_utils",
+        "//media",
+        "//ui/ozone",
+      ]
+    }
+
     if (enterprise_screenshot_protection) {
       sources += [ "data_protection_tab_capture_handler_browsertest.cc" ]
       deps += [
