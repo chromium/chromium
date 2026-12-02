@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/functional/callback_helpers.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -118,6 +119,7 @@ TEST(SymphoniaAudioDecoderTest, FixedWidthPcmIgnoresSampleFormat) {
 
 TEST(SymphoniaAudioDecoderTest, BackToBackDecodeErrorsFail) {
   base::test::TaskEnvironment task_environment;
+  base::HistogramTester histogram_tester;
 
   NullMediaLog media_log;
   auto decoder = std::make_unique<SymphoniaAudioDecoder>(
@@ -143,6 +145,12 @@ TEST(SymphoniaAudioDecoderTest, BackToBackDecodeErrorsFail) {
     EXPECT_TRUE(decode_future.Get().is_ok());
   }
 
+  histogram_tester.ExpectUniqueSample(
+      "Media.Audio.Symphonia.DecodeError.Dropped.MP3",
+      SymphoniaDecodeStatus::DecodeError, 1);
+  histogram_tester.ExpectTotalCount(
+      "Media.Audio.Symphonia.DecodeError.Fatal.MP3", 0);
+
   // Second consecutive truncated buffer (back-to-back) must be treated as
   // fatal.
   {
@@ -152,6 +160,171 @@ TEST(SymphoniaAudioDecoderTest, BackToBackDecodeErrorsFail) {
     decoder->Decode(std::move(buffer), decode_future.GetCallback());
     EXPECT_FALSE(decode_future.Get().is_ok());
   }
+
+  histogram_tester.ExpectUniqueSample("Media.Audio.Symphonia.DecodeError",
+                                      SymphoniaDecodeStatus::DecodeError, 2);
+  histogram_tester.ExpectUniqueSample(
+      "Media.Audio.Symphonia.DecodeError.Dropped.MP3",
+      SymphoniaDecodeStatus::DecodeError, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Media.Audio.Symphonia.DecodeError.Fatal.MP3",
+      SymphoniaDecodeStatus::DecodeError, 1);
+}
+
+TEST(SymphoniaAudioDecoderTest, NonConsecutiveDecodeErrorsSucceed) {
+  base::test::TaskEnvironment task_environment;
+  base::HistogramTester histogram_tester;
+
+  NullMediaLog media_log;
+  auto decoder = std::make_unique<SymphoniaAudioDecoder>(
+      task_environment.GetMainThreadTaskRunner(), &media_log);
+
+  AudioDecoderConfig config(AudioCodec::kMP3, kSampleFormatF32,
+                            ChannelLayoutConfig::Mono(), 48000,
+                            EmptyExtraData(), EncryptionScheme::kUnencrypted);
+
+  base::test::TestFuture<DecoderStatus> init_future;
+  decoder->Initialize(config, nullptr, init_future.GetCallback(),
+                      base::DoNothing(), base::DoNothing());
+  ASSERT_TRUE(init_future.Get().is_ok());
+
+  const uint8_t truncated_mp3_data[] = {0xFF, 0xFB, 0x90, 0x00, 0x01, 0x02};
+  // Valid MP2 96kbps 48kHz Mono packet (288 bytes).
+  std::vector<uint8_t> valid_packet(288, 0);
+  valid_packet[0] = 0xFF;
+  valid_packet[1] = 0xFD;
+  valid_packet[2] = 0x64;
+  valid_packet[3] = 0xD0;
+
+  // First corrupt packet is dropped gracefully.
+  {
+    auto buffer = DecoderBuffer::CopyFrom(truncated_mp3_data);
+    buffer->set_timestamp(base::Microseconds(0));
+    base::test::TestFuture<DecoderStatus> decode_future;
+    decoder->Decode(std::move(buffer), decode_future.GetCallback());
+    EXPECT_TRUE(decode_future.Get().is_ok());
+  }
+
+  // Successful decode resets the consecutive error counter.
+  {
+    auto buffer = DecoderBuffer::CopyFrom(valid_packet);
+    buffer->set_timestamp(base::Microseconds(1000));
+    base::test::TestFuture<DecoderStatus> decode_future;
+    decoder->Decode(std::move(buffer), decode_future.GetCallback());
+    EXPECT_TRUE(decode_future.Get().is_ok());
+  }
+
+  // A second non-consecutive corrupt packet must also be dropped, not fatal.
+  {
+    auto buffer = DecoderBuffer::CopyFrom(truncated_mp3_data);
+    buffer->set_timestamp(base::Microseconds(25000));
+    base::test::TestFuture<DecoderStatus> decode_future;
+    decoder->Decode(std::move(buffer), decode_future.GetCallback());
+    EXPECT_TRUE(decode_future.Get().is_ok());
+  }
+
+  histogram_tester.ExpectUniqueSample(
+      "Media.Audio.Symphonia.DecodeError.Dropped.MP3",
+      SymphoniaDecodeStatus::DecodeError, 2);
+  histogram_tester.ExpectTotalCount(
+      "Media.Audio.Symphonia.DecodeError.Fatal.MP3", 0);
+}
+
+TEST(SymphoniaAudioDecoderTest, ReinitializeResetsConsecutiveErrorCount) {
+  base::test::TaskEnvironment task_environment;
+  base::HistogramTester histogram_tester;
+
+  NullMediaLog media_log;
+  auto decoder = std::make_unique<SymphoniaAudioDecoder>(
+      task_environment.GetMainThreadTaskRunner(), &media_log);
+
+  AudioDecoderConfig config(AudioCodec::kMP3, kSampleFormatF32,
+                            ChannelLayoutConfig::Stereo(), 48000,
+                            EmptyExtraData(), EncryptionScheme::kUnencrypted);
+
+  {
+    base::test::TestFuture<DecoderStatus> init_future;
+    decoder->Initialize(config, nullptr, init_future.GetCallback(),
+                        base::DoNothing(), base::DoNothing());
+    ASSERT_TRUE(init_future.Get().is_ok());
+  }
+
+  const uint8_t truncated_mp3_data[] = {0xFF, 0xFB, 0x90, 0x00, 0x01, 0x02};
+  {
+    auto buffer = DecoderBuffer::CopyFrom(truncated_mp3_data);
+    buffer->set_timestamp(base::Microseconds(0));
+    base::test::TestFuture<DecoderStatus> decode_future;
+    decoder->Decode(std::move(buffer), decode_future.GetCallback());
+    EXPECT_TRUE(decode_future.Get().is_ok());
+  }
+
+  // Re-initialize without calling Reset().
+  {
+    base::test::TestFuture<DecoderStatus> init_future;
+    decoder->Initialize(config, nullptr, init_future.GetCallback(),
+                        base::DoNothing(), base::DoNothing());
+    ASSERT_TRUE(init_future.Get().is_ok());
+  }
+
+  // A corrupt packet after re-initialization must be dropped, not fatal.
+  {
+    auto buffer = DecoderBuffer::CopyFrom(truncated_mp3_data);
+    buffer->set_timestamp(base::Microseconds(1000));
+    base::test::TestFuture<DecoderStatus> decode_future;
+    decoder->Decode(std::move(buffer), decode_future.GetCallback());
+    EXPECT_TRUE(decode_future.Get().is_ok());
+  }
+
+  histogram_tester.ExpectUniqueSample(
+      "Media.Audio.Symphonia.DecodeError.Dropped.MP3",
+      SymphoniaDecodeStatus::DecodeError, 2);
+  histogram_tester.ExpectTotalCount(
+      "Media.Audio.Symphonia.DecodeError.Fatal.MP3", 0);
+}
+
+TEST(SymphoniaAudioDecoderTest, RecordsDecodeErrorSplitByCodec) {
+  base::test::TaskEnvironment task_environment;
+  base::HistogramTester histogram_tester;
+
+  NullMediaLog media_log;
+  auto decoder = std::make_unique<SymphoniaAudioDecoder>(
+      task_environment.GetMainThreadTaskRunner(), &media_log);
+
+  // Valid 34-byte FLAC STREAMINFO: 4096 block size, 44.1 kHz, mono, 16-bit.
+  std::vector<uint8_t> flac_streaminfo(34, 0);
+  flac_streaminfo[0] = 0x10;
+  flac_streaminfo[2] = 0x10;
+  flac_streaminfo[10] = 0x0A;
+  flac_streaminfo[11] = 0xC4;
+  flac_streaminfo[12] = 0x40;
+  flac_streaminfo[13] = 0xF0;
+
+  AudioDecoderConfig config(AudioCodec::kFLAC, kSampleFormatS16,
+                            ChannelLayoutConfig::Mono(), 44100, flac_streaminfo,
+                            EncryptionScheme::kUnencrypted);
+
+  base::test::TestFuture<DecoderStatus> init_future;
+  decoder->Initialize(config, nullptr, init_future.GetCallback(),
+                      base::DoNothing(), base::DoNothing());
+  ASSERT_TRUE(init_future.Get().is_ok());
+
+  const uint8_t corrupt_flac_frame[] = {0x00, 0x01, 0x02, 0x03};
+  for (int i = 0; i < 2; ++i) {
+    auto buffer = DecoderBuffer::CopyFrom(corrupt_flac_frame);
+    buffer->set_timestamp(base::Milliseconds(i * 10));
+    base::test::TestFuture<DecoderStatus> decode_future;
+    decoder->Decode(std::move(buffer), decode_future.GetCallback());
+    EXPECT_EQ(decode_future.Get().is_ok(), i == 0);
+  }
+
+  histogram_tester.ExpectUniqueSample(
+      "Media.Audio.Symphonia.DecodeError.Dropped.FLAC",
+      SymphoniaDecodeStatus::UnexpectedEndOfStream, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Media.Audio.Symphonia.DecodeError.Fatal.FLAC",
+      SymphoniaDecodeStatus::UnexpectedEndOfStream, 1);
+  histogram_tester.ExpectTotalCount(
+      "Media.Audio.Symphonia.DecodeError.Dropped.MP3", 0);
 }
 
 TEST(SymphoniaAudioDecoderTest, PlanarF32ZeroCopyAudioBusAlignment) {

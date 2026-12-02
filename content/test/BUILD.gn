@@ -3129,6 +3129,7 @@ test("content_unittests") {
     "../renderer/content_security_policy_util_unittest.cc",
     "../renderer/lazy_shared_url_loader_factory_unittest.cc",
     "../renderer/local_resource_url_loader_factory_unittest.cc",
+    "../renderer/media/audio_decoder_unittest.cc",
     "../renderer/media/batching_media_log_unittest.cc",
     "../renderer/media/inspector_media_event_handler_unittest.cc",
     "../renderer/media/renderer_webaudiodevice_impl_unittest.cc",

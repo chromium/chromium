@@ -2733,8 +2733,35 @@ chromium-metrics-reviews@google.com.
   <owner>media-dev-uma@chromium.org</owner>
   <summary>
     Records the error code associated with a failed Symphonia audio decoder
-    decoding attempt.
+    decoding attempt. Recorded each time Symphonia returns a non-Ok decode
+    status.
   </summary>
+</histogram>
+
+<histogram name="Media.Audio.Symphonia.DecodeError.{Severity}.{Codec}"
+    enum="SymphoniaDecodeStatus" expires_after="2027-08-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <summary>
+    Records the error code associated with a {Severity} Symphonia audio decoder
+    error while decoding {Codec}. Recorded each time Symphonia returns a non-Ok
+    decode status.
+  </summary>
+  <token key="Severity">
+    <variant name="Dropped"
+        summary="non-fatal (single packet dropped, playback continued)"/>
+    <variant name="Fatal" summary="fatal (decoder entered error state)"/>
+  </token>
+<!-- LINT.IfChange(SymphoniaAudioDecoderCodec) -->
+
+  <token key="Codec">
+    <variant name="FLAC" summary="FLAC"/>
+    <variant name="MP3" summary="MP3"/>
+    <variant name="PCM" summary="PCM"/>
+    <variant name="Vorbis" summary="Vorbis"/>
+  </token>
+<!-- LINT.ThenChange(//media/filters/symphonia_audio_decoder.cc:SymphoniaAudioDecoderCodec) -->
+
 </histogram>
 
 <histogram name="Media.Audio.Symphonia.DemuxerFallbackContainer"
@@ -3950,13 +3977,22 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Media.ContentAudioDecoder.DecodeTimePerFrame" units="ms"
+<histogram name="Media.ContentAudioDecoder.DecodeSpeed" units="x realtime"
     expires_after="2027-08-01">
   <owner>jophba@chromium.org</owner>
   <owner>media-dev-uma@chromium.org</owner>
+  <improvement direction="HIGHER_IS_BETTER"/>
   <summary>
-    Records the average amount of time per frame required to decode an audio
-    file provided to the WebAudio API.
+    Records the decode speed for a DecodeAudioFileData() call as multiples of
+    real time (decoded audio duration divided by elapsed wall-clock decode time,
+    rounded down to an integer; bucket 0 means slower than real time). Recorded
+    once per successful DecodeAudioFileData() call when both the decoded
+    duration and elapsed decode time are positive. Note that this covers all
+    DecodeAudioFileData() callers, including WebAudio decodeAudioData(),
+    internal PannerNode HRTF database WAV loads, and LanguageModelPromptBuilder
+    audio decoding.
+
+    This histogram only records metrics on machines with high-resolution clocks.
   </summary>
 </histogram>
 

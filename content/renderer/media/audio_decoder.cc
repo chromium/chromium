@@ -12,6 +12,7 @@
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/to_string.h"
 #include "base/time/time.h"
@@ -99,9 +100,12 @@ std::unique_ptr<blink::WebAudioBus> DecodeAudioFileData(
   // behavior in the [0, 3] minute range (although the distribution tail is
   // likely to be cut off in this histogram scheme).
   base::UmaHistogramMediumTimes("Media.ContentAudioDecoder.Duration", duration);
-  base::UmaHistogramTimes(
-      "Media.ContentAudioDecoder.DecodeTimePerFrame",
-      (base::TimeTicks::Now() - start_time) / number_of_frames);
+  const base::TimeDelta elapsed = base::TimeTicks::Now() - start_time;
+  if (base::TimeTicks::IsHighResolution() && duration.is_positive() &&
+      elapsed.is_positive()) {
+    base::UmaHistogramCounts100000("Media.ContentAudioDecoder.DecodeSpeed",
+                                   base::ClampFloor<int>(duration / elapsed));
+  }
 
   if (number_of_frames > 0) {
     return out;

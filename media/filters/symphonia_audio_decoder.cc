@@ -8,6 +8,8 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
+#include <string_view>
 #include <vector>
 
 #include "base/check.h"
@@ -22,6 +24,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/rand_util.h"
+#include "base/strings/strcat.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
@@ -94,10 +97,38 @@ SymphoniaAudioCodec ToSymphoniaCodec(AudioCodec codec,
   }
 }
 
-bool IsPcm(AudioCodec codec) {
-  return codec == AudioCodec::kPCM || codec == AudioCodec::kPCM_MULAW ||
-         codec == AudioCodec::kPCM_S16BE || codec == AudioCodec::kPCM_S24BE ||
-         codec == AudioCodec::kPCM_ALAW;
+// LINT.IfChange(SymphoniaAudioDecoderCodec)
+std::optional<std::string_view> GetCodecNameForMetrics(AudioCodec codec) {
+  switch (codec) {
+    case AudioCodec::kFLAC:
+      return "FLAC";
+    case AudioCodec::kMP3:
+      return "MP3";
+    case AudioCodec::kPCM:
+    case AudioCodec::kPCM_S16BE:
+    case AudioCodec::kPCM_S24BE:
+    case AudioCodec::kPCM_ALAW:
+    case AudioCodec::kPCM_MULAW:
+      return "PCM";
+    case AudioCodec::kVorbis:
+      return "Vorbis";
+    default:
+      return std::nullopt;
+  }
+}
+// LINT.ThenChange(//tools/metrics/histograms/metadata/media/histograms.xml:SymphoniaAudioDecoderCodec)
+
+void RecordDecodeError(AudioCodec codec,
+                       bool is_fatal,
+                       SymphoniaDecodeStatus status) {
+  base::UmaHistogramEnumeration("Media.Audio.Symphonia.DecodeError", status);
+  const std::optional<std::string_view> codec_name =
+      GetCodecNameForMetrics(codec);
+  CHECK(codec_name.has_value());
+  base::UmaHistogramEnumeration(
+      base::StrCat({"Media.Audio.Symphonia.DecodeError.",
+                    is_fatal ? "Fatal." : "Dropped.", *codec_name}),
+      status);
 }
 
 constexpr int GetBytesPerSample(AudioCodec codec, SampleFormat sample_format) {
@@ -346,6 +377,7 @@ void SymphoniaAudioDecoder::Initialize(const AudioDecoderConfig& config,
   config_ = config;
   output_cb_ = BindCallbackIfNeeded(output_cb);
   state_ = DecoderState::kNormal;
+  consecutive_error_count_ = 0;
   std::move(bound_init_cb).Run(DecoderStatus::Codes::kOk);
   DVLOG(3) << __func__
            << ": successfully initialized Symphonia audio decoder...";
@@ -428,8 +460,7 @@ void SymphoniaAudioDecoder::Reset(base::OnceClosure closure) {
 
 // static
 bool SymphoniaAudioDecoder::IsCodecSupported(AudioCodec codec) {
-  return codec == AudioCodec::kFLAC || codec == AudioCodec::kMP3 ||
-         IsPcm(codec) || codec == AudioCodec::kVorbis;
+  return GetCodecNameForMetrics(codec).has_value();
 }
 
 DecoderStatus SymphoniaAudioDecoder::SymphoniaDecode(
@@ -458,14 +489,14 @@ DecoderStatus SymphoniaAudioDecoder::SymphoniaDecode(
       ToSymphoniaPacket(buffer, first_frame_timestamp_));
 
   if (result.status != SymphoniaDecodeStatus::Ok) {
-    base::UmaHistogramEnumeration("Media.Audio.Symphonia.DecodeError",
-                                  result.status);
     switch (result.status) {
       case SymphoniaDecodeStatus::DecodeError:
-      case SymphoniaDecodeStatus::UnexpectedEndOfStream:
+      case SymphoniaDecodeStatus::UnexpectedEndOfStream: {
         // Forbid back-to-back decode errors to prevent runaway packet drops and
         // excessive A/V desync.
-        if (++consecutive_error_count_ > 1) {
+        const bool is_fatal = ++consecutive_error_count_ > 1;
+        RecordDecodeError(config_.codec(), is_fatal, result.status);
+        if (is_fatal) {
           MEDIA_LOG(ERROR, media_log_)
               << "Stopping playback due to consecutive audio buffer decoding "
                  "failures: "
@@ -478,11 +509,15 @@ DecoderStatus SymphoniaAudioDecoder::SymphoniaDecode(
             << result.error_str.c_str() << ", at "
             << buffer.AsHumanReadableString();
         break;
+      }
       default:
+        RecordDecodeError(config_.codec(), /*is_fatal=*/true, result.status);
         MEDIA_LOG(ERROR, media_log_)
             << "Symphonia error occurred: " << result.error_str.c_str();
         return ToDecoderStatus(result);
     }
+  } else {
+    consecutive_error_count_ = 0;
   }
 
   // If 0 frames were decoded (either due to a non-fatal decode error or an
