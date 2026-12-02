@@ -5,6 +5,7 @@
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool.h"
 
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -19,6 +20,7 @@
 #include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/execution_engine.h"
+#include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_request.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_result.h"
 #include "chrome/browser/actor/tools/tool_result.h"
@@ -27,6 +29,7 @@
 #include "components/actor/core/actor_features.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -65,15 +68,56 @@ class ActorGetPointerToolBrowserTest : public ActorToolsTest {
     content::WaitForCopyableViewInWebContents(web_contents());
   }
 
+  // Shows a page with a paragraph, an image in a block of its own and another
+  // paragraph, and waits for the image to load. The image is drawn here, so
+  // that the test needs no image file.
+  void NavigateToPageWithImageBetweenParagraphs() {
+    static constexpr char kHtml[] = R"html(
+        <p id="before">Before</p>
+        <div><img id="image" alt="Green box" width="120" height="80"></div>
+        <p id="after">After</p>
+    )html";
+    static constexpr char kScript[] = R"js(
+        document.body.innerHTML = $1;
+        const canvas = document.createElement('canvas');
+        canvas.width = 120;
+        canvas.height = 80;
+        const context = canvas.getContext('2d');
+        context.fillStyle = 'green';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        const image = document.getElementById('image');
+        image.src = canvas.toDataURL();
+        image.decode();
+    )js";
+    ASSERT_TRUE(
+        content::NavigateToURL(web_contents(), GetUrl("/actor/blank.html")));
+    ASSERT_TRUE(
+        content::ExecJs(web_contents(), content::JsReplace(kScript, kHtml)));
+  }
+
   // Returns a request for the active tab. By default the user has pressed on
   // one place in it.
   std::unique_ptr<ToolRequest> MakeRequest(
       std::vector<PointerLocation> locations = {{.point = gfx::PointF(30, 18),
                                                  .is_press = true}},
+      GetPointerResultOptions options = {},
       base::TimeDelta capture_timeout = TestTimeouts::action_timeout()) {
     return std::make_unique<GetPointerToolRequest>(
         ActorSurfaceHandle::From(active_tab()->GetHandle()),
-        std::move(locations), GetPointerResultOptions(), capture_timeout);
+        std::move(locations), options, capture_timeout);
+  }
+
+  // Runs the tool for `request`, expects it to succeed and returns its answer,
+  // which `result` owns. Null if the tool failed.
+  const GetPointerToolResult* ActAndGetResult(
+      std::unique_ptr<ToolRequest> request,
+      ActResultFuture& result) {
+    actor_task().Act(ToRequestList(request), result.GetCallback());
+    ExpectOkResult(result);
+    const ToolResultData* data = result.Get().size() == 1u
+                                     ? result.Get()[0].tool_result.data()
+                                     : nullptr;
+    return data ? data->As<GetPointerToolResult>() : nullptr;
   }
 
  private:
@@ -86,19 +130,12 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest, GetPointer) {
   base::HistogramTester histograms;
   NavigateToPageWithButton();
 
-  std::unique_ptr<ToolRequest> request = MakeRequest();
   ActResultFuture result;
-  actor_task().Act(ToRequestList(request), result.GetCallback());
-  ExpectOkResult(result);
-
-  ASSERT_EQ(result.Get().size(), 1u);
-  const ToolResult& tool_result = result.Get()[0].tool_result;
-  EXPECT_FALSE(
-      tool_result.deprecated_action_result()->requires_page_stabilization);
-  ASSERT_NE(tool_result.data(), nullptr);
-  const GetPointerToolResult* pointer =
-      tool_result.data()->As<GetPointerToolResult>();
-  ASSERT_NE(pointer, nullptr);
+  const GetPointerToolResult* pointer = ActAndGetResult(MakeRequest(), result);
+  ASSERT_TRUE(pointer);
+  EXPECT_FALSE(result.Get()[0]
+                   .tool_result.deprecated_action_result()
+                   ->requires_page_stabilization);
 
   EXPECT_EQ(pointer->dict.FindStr("status"), "ok");
   const base::ListValue* points = pointer->dict.FindList("points");
@@ -126,6 +163,75 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest, NoActivePointer) {
 
   histograms.ExpectTotalCount(kGetPointerCaptureLatencyHistogram, 1);
   histograms.ExpectTotalCount(kGetPointerImageBytesHistogram, 0);
+}
+
+// A user who has dragged over an image, from the end of the text before it to
+// the start of the text after it, has selected the image and no text.
+IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest, SelectedImage) {
+  NavigateToPageWithImageBetweenParagraphs();
+  ASSERT_TRUE(content::ExecJs(web_contents(), R"js(
+      const before = document.getElementById('before').firstChild;
+      const after = document.getElementById('after').firstChild;
+      getSelection().setBaseAndExtent(before, before.length, after, 0);
+  )js"));
+
+  ActResultFuture result;
+  const GetPointerToolResult* pointer = ActAndGetResult(
+      MakeRequest(/*locations=*/{}, {.use_selection = true}), result);
+  ASSERT_TRUE(pointer);
+  const base::DictValue& dict = pointer->dict;
+  EXPECT_EQ(dict.FindStr("status"), "ok");
+  EXPECT_FALSE(dict.contains("points"));
+  EXPECT_FALSE(dict.FindStrByDottedPath("selection.text"));
+  const base::ListValue* nodes = dict.FindListByDottedPath("selection.nodes");
+  ASSERT_TRUE(nodes);
+  ASSERT_EQ(nodes->size(), 1u);
+  const base::DictValue& node = nodes->front().GetDict();
+  EXPECT_EQ(node.FindStr("type"), "image");
+  EXPECT_EQ(node.FindStr("text"), "Green box");
+  EXPECT_TRUE(dict.FindDictByDottedPath("selection.bounds"));
+  EXPECT_FALSE(gfx::JPEGCodec::Decode(pointer->image_data).isNull());
+}
+
+// A selection of text and an image is reported as its text only. The image is
+// within the selection's bounds, and so in the picture.
+IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
+                       SelectedTextAroundAnImage) {
+  NavigateToPageWithImageBetweenParagraphs();
+  ASSERT_TRUE(content::ExecJs(web_contents(), R"js(
+      const before = document.getElementById('before').firstChild;
+      const after = document.getElementById('after').firstChild;
+      getSelection().setBaseAndExtent(before, 0, after, after.length);
+  )js"));
+
+  ActResultFuture result;
+  const GetPointerToolResult* pointer = ActAndGetResult(
+      MakeRequest(/*locations=*/{}, {.use_selection = true}), result);
+  ASSERT_TRUE(pointer);
+  const base::DictValue& dict = pointer->dict;
+  const std::optional<std::string_view> text =
+      dict.FindStrByDottedPath("selection.text");
+  ASSERT_TRUE(text);
+  EXPECT_TRUE(text->starts_with("Before"));
+  EXPECT_TRUE(text->ends_with("After"));
+  EXPECT_FALSE(dict.FindListByDottedPath("selection.nodes"));
+  // From the first paragraph to the second, so taller than the image between
+  // them. How tall the image is in the viewport's DIPs depends on how the page
+  // is scaled.
+  const double image_height =
+      content::EvalJs(
+          web_contents(),
+          content::JsReplace(
+              "document.getElementById('image').getBoundingClientRect().height"
+              " * window.devicePixelRatio * visualViewport.scale / $1",
+              web_contents()
+                  ->GetRenderWidgetHostView()
+                  ->GetDeviceScaleFactor()))
+          .ExtractDouble();
+  EXPECT_GT(image_height, 0);
+  EXPECT_GT(dict.FindIntByDottedPath("selection.bounds.height").value_or(0),
+            image_height);
+  EXPECT_FALSE(pointer->image_data.empty());
 }
 
 // Like the actor's other tools, this one only runs on pages that the actor
@@ -186,7 +292,8 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest, CaptureTimesOut) {
 
   // No time at all: the capture cannot finish before the timer fires.
   std::unique_ptr<ToolRequest> request =
-      MakeRequest(/*locations=*/{}, /*capture_timeout=*/base::TimeDelta());
+      MakeRequest(/*locations=*/{}, /*options=*/{},
+                  /*capture_timeout=*/base::TimeDelta());
   ActResultFuture result;
   actor_task().Act(ToRequestList(request), result.GetCallback());
   ExpectErrorResult(result, mojom::ActionResultCode::kToolTimeout);
