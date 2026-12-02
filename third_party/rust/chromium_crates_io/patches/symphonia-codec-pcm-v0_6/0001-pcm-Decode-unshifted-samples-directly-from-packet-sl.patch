@@ -1,0 +1,217 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jordan Bayles <jophba@chromium.org>
+Date: Tue, 24 Nov 2026 22:54:21 +0000
+Subject: [PATCH] pcm: Decode unshifted interleaved PCM directly from packet slice
+
+When `self.shift == 0`, `PcmDecoder::decode_inner` previously decoded
+samples one at a time through `AudioBuffer::render_with` and
+`BufReader`, paying per-sample bounds checks and closure dispatch
+overhead.
+
+Dispatch `self.shift == 0` exhaustively on `&mut self.buf` into a
+`#[inline(never)]` `decode_interleaved` helper with specialized mono and
+stereo loops. Keeps `#![forbid(unsafe_code)]` and leaves the existing
+`shift != 0` path untouched.
+
+Upstream PR: https://github.com/pdeljanov/Symphonia/pull/632
+Chromium bug: https://issues.chromium.org/issues/550619039
+---
+ .../vendor/symphonia-codec-pcm-v0_6/src/lib.rs     | 168 ++++++++++++++++++++-
+ 1 file changed, 167 insertions(+), 1 deletion(-)
+
+diff --git a/third_party/rust/chromium_crates_io/vendor/symphonia-codec-pcm-v0_6/src/lib.rs b/third_party/rust/chromium_crates_io/vendor/symphonia-codec-pcm-v0_6/src/lib.rs
+index 5076d2b51bea1..8df93e2b6c42e 100644
+--- a/third_party/rust/chromium_crates_io/vendor/symphonia-codec-pcm-v0_6/src/lib.rs
++++ b/third_party/rust/chromium_crates_io/vendor/symphonia-codec-pcm-v0_6/src/lib.rs
+@@ -18,8 +18,10 @@ use symphonia_core::codecs::CodecInfo;
+ use symphonia_core::codecs::registry::{RegisterableAudioDecoder, SupportedAudioCodec};
+ use symphonia_core::support_audio_codec;
+ 
++use symphonia_core::audio::sample::{Sample, i24, u24};
+ use symphonia_core::audio::{
+-    AsGenericAudioBufferRef, AudioSpec, GenericAudioBuffer, GenericAudioBufferRef,
++    AsGenericAudioBufferRef, Audio, AudioBuffer, AudioMut, AudioSpec, GenericAudioBuffer,
++    GenericAudioBufferRef,
+ };
+ use symphonia_core::codecs::audio::{
+     AudioCodecId, AudioCodecParameters, AudioDecoder, AudioDecoderOptions, FinalizeResult,
+@@ -47,6 +49,73 @@ use symphonia_core::errors::{Result, decode_error, unsupported_error};
+ use symphonia_core::io::ReadBytes;
+ use symphonia_core::packet::PacketRef;
+ 
++#[inline(never)]
++fn decode_interleaved<S, const SAMPLE_BYTES: usize, F>(
++    buf: &mut AudioBuffer<S>,
++    data: &[u8],
++    num_frames: usize,
++    decode: F,
++) where
++    S: Sample,
++    F: Fn([u8; SAMPLE_BYTES]) -> S,
++{
++    buf.resize_uninit(num_frames);
++    let num_channels = buf.num_planes();
++    let frame_bytes = num_channels * SAMPLE_BYTES;
++    let payload = &data[..num_frames * frame_bytes];
++
++    match num_channels {
++        1 => {
++            let dst = buf.plane_mut(0).expect("mono buffer has plane 0");
++            for (out, chunk) in dst.iter_mut().zip(payload.chunks_exact(SAMPLE_BYTES)) {
++                *out = decode(chunk.try_into().expect("chunk matches SAMPLE_BYTES"));
++            }
++        }
++        2 => {
++            let (left, right) = buf.plane_pair_mut(0, 1).expect("stereo buffer has planes 0 and 1");
++            for ((l, r), chunk) in
++                left.iter_mut().zip(right.iter_mut()).zip(payload.chunks_exact(2 * SAMPLE_BYTES))
++            {
++                *l = decode(chunk[..SAMPLE_BYTES].try_into().expect("chunk matches SAMPLE_BYTES"));
++                *r = decode(chunk[SAMPLE_BYTES..].try_into().expect("chunk matches SAMPLE_BYTES"));
++            }
++        }
++        _ => {
++            for (ch, plane) in buf.iter_planes_mut().enumerate() {
++                let offset = ch * SAMPLE_BYTES;
++                for (out, frame) in plane.iter_mut().zip(payload.chunks_exact(frame_bytes)) {
++                    *out = decode(
++                        frame[offset..offset + SAMPLE_BYTES]
++                            .try_into()
++                            .expect("slice matches SAMPLE_BYTES"),
++                    );
++                }
++            }
++        }
++    }
++}
++
++#[inline(always)]
++fn decode_endian<S, const N: usize, Le, Be>(
++    buf: &mut AudioBuffer<S>,
++    data: &[u8],
++    num_frames: usize,
++    is_be: bool,
++    le: Le,
++    be: Be,
++) where
++    S: Sample,
++    Le: Fn([u8; N]) -> S,
++    Be: Fn([u8; N]) -> S,
++{
++    if is_be {
++        decode_interleaved::<S, N, _>(buf, data, num_frames, be);
++    }
++    else {
++        decode_interleaved::<S, N, _>(buf, data, num_frames, le);
++    }
++}
++
+ macro_rules! read_pcm_signed {
+     ($buf:expr, $fmt:tt, $read:expr, $width:expr, $shift:expr) => {
+         // Get buffer of the correct sample format.
+@@ -323,6 +392,103 @@ impl PcmDecoder {
+         self.buf.clear();
+         self.buf.grow_capacity(num_frames);
+ 
++        if self.shift == 0 {
++            let data = &packet.data;
++            let codec = self.params.codec;
++            let is_be = matches!(
++                codec,
++                CODEC_ID_PCM_S32BE
++                    | CODEC_ID_PCM_S24BE
++                    | CODEC_ID_PCM_S16BE
++                    | CODEC_ID_PCM_U32BE
++                    | CODEC_ID_PCM_U24BE
++                    | CODEC_ID_PCM_U16BE
++                    | CODEC_ID_PCM_F32BE
++                    | CODEC_ID_PCM_F64BE
++            );
++
++            match &mut self.buf {
++                GenericAudioBuffer::S16(buf) if codec == CODEC_ID_PCM_ALAW => {
++                    decode_interleaved::<_, 1, _>(buf, data, num_frames, |b| alaw_to_linear(b[0]));
++                }
++                GenericAudioBuffer::S16(buf) if codec == CODEC_ID_PCM_MULAW => {
++                    decode_interleaved::<_, 1, _>(buf, data, num_frames, |b| mulaw_to_linear(b[0]));
++                }
++                GenericAudioBuffer::U8(buf) => {
++                    decode_interleaved::<_, 1, _>(buf, data, num_frames, |b| b[0]);
++                }
++                GenericAudioBuffer::S8(buf) => {
++                    decode_interleaved::<_, 1, _>(buf, data, num_frames, |b| b[0] as i8);
++                }
++                GenericAudioBuffer::U16(buf) => decode_endian::<_, 2, _, _>(
++                    buf,
++                    data,
++                    num_frames,
++                    is_be,
++                    u16::from_le_bytes,
++                    u16::from_be_bytes,
++                ),
++                GenericAudioBuffer::S16(buf) => decode_endian::<_, 2, _, _>(
++                    buf,
++                    data,
++                    num_frames,
++                    is_be,
++                    i16::from_le_bytes,
++                    i16::from_be_bytes,
++                ),
++                GenericAudioBuffer::U24(buf) => decode_endian::<_, 3, _, _>(
++                    buf,
++                    data,
++                    num_frames,
++                    is_be,
++                    |b| u24(u32::from_le_bytes([b[0], b[1], b[2], 0])),
++                    |b| u24(u32::from_be_bytes([0, b[0], b[1], b[2]])),
++                ),
++                GenericAudioBuffer::S24(buf) => decode_endian::<_, 3, _, _>(
++                    buf,
++                    data,
++                    num_frames,
++                    is_be,
++                    |b| i24(i32::from_le_bytes([0, b[0], b[1], b[2]]) >> 8),
++                    |b| i24(i32::from_be_bytes([b[0], b[1], b[2], 0]) >> 8),
++                ),
++                GenericAudioBuffer::U32(buf) => decode_endian::<_, 4, _, _>(
++                    buf,
++                    data,
++                    num_frames,
++                    is_be,
++                    u32::from_le_bytes,
++                    u32::from_be_bytes,
++                ),
++                GenericAudioBuffer::S32(buf) => decode_endian::<_, 4, _, _>(
++                    buf,
++                    data,
++                    num_frames,
++                    is_be,
++                    i32::from_le_bytes,
++                    i32::from_be_bytes,
++                ),
++                GenericAudioBuffer::F32(buf) => decode_endian::<_, 4, _, _>(
++                    buf,
++                    data,
++                    num_frames,
++                    is_be,
++                    f32::from_le_bytes,
++                    f32::from_be_bytes,
++                ),
++                GenericAudioBuffer::F64(buf) => decode_endian::<_, 8, _, _>(
++                    buf,
++                    data,
++                    num_frames,
++                    is_be,
++                    f64::from_le_bytes,
++                    f64::from_be_bytes,
++                ),
++            }
++
++            return Ok(());
++        }
++
+         let mut reader = packet.as_buf_reader();
+ 
+         let _ = match self.params.codec {
+-- 
+2.56.1.839.g22a8290db9-goog

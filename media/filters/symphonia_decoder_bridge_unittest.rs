@@ -1216,3 +1216,356 @@ fn test_handles_overflowing_channel_mask() {
     expect_true!(result.is_ok());
     expect_eq!(result.unwrap().channel_mask, 0);
 }
+
+// Verify PcmDecoder's unshifted slice fast path decodes all 20 supported PCM
+// codecs accurately across mono, stereo, and multi-channel layouts.
+#[gtest(SymphoniaDecoderBridgeTest, PcmDecoderUnshiftedAllFormats)]
+fn test_pcm_decoder_unshifted_all_formats() {
+    use symphonia::core::audio::sample::{i24, u24};
+    use symphonia::core::audio::Audio;
+    use symphonia::core::codecs::audio::well_known::*;
+    use symphonia::core::codecs::audio::{
+        AudioCodecId, AudioCodecParameters, AudioDecoder, AudioDecoderOptions,
+    };
+    use symphonia::core::packet::PacketRef;
+    use symphonia::default::codecs::PcmDecoder;
+
+    fn verify_codec<S, E, X>(codec: AudioCodecId, pattern: &[S], encode: E, extract_plane: X)
+    where
+        S: Copy + PartialEq + std::fmt::Debug,
+        E: Fn(S) -> Vec<u8>,
+        X: Fn(&GenericAudioBufferRef<'_>, usize) -> Vec<S>,
+    {
+        for num_channels in [1usize, 2, 3] {
+            let mut params = AudioCodecParameters::new();
+            params
+                .for_codec(codec)
+                .with_sample_rate(48000)
+                .with_channels(Channels::Discrete(num_channels as u16));
+            let mut decoder = PcmDecoder::try_new(&params, &AudioDecoderOptions::default())
+                .expect("PcmDecoder::try_new should succeed");
+
+            // Rotate the sample pattern per channel so channel swaps or wrong
+            // strides fail immediately.
+            let num_frames = pattern.len();
+            let mut expected: Vec<Vec<S>> = Vec::with_capacity(num_channels);
+            for ch in 0..num_channels {
+                let mut plane = Vec::with_capacity(num_frames);
+                for frame in 0..num_frames {
+                    plane.push(pattern[(frame + ch) % num_frames]);
+                }
+                expected.push(plane);
+            }
+
+            let mut bytes = Vec::new();
+            for frame in 0..num_frames {
+                for ch_plane in &expected {
+                    bytes.extend_from_slice(&encode(ch_plane[frame]));
+                }
+            }
+
+            let packet = PacketRef::new(0, 0i64.into(), (num_frames as u64).into(), &bytes);
+            let decoded = decoder.decode_ref(&packet).expect("decode_ref should succeed");
+            expect_eq!(decoded.num_planes(), num_channels);
+            expect_eq!(decoded.frames(), num_frames);
+            for (ch, exp_plane) in expected.iter().enumerate() {
+                expect_eq!(
+                    extract_plane(&decoded, ch),
+                    *exp_plane,
+                    "codec={codec:?}, num_channels={num_channels}, ch={ch}"
+                );
+            }
+        }
+    }
+
+    let extract_s32 = |buf: &GenericAudioBufferRef<'_>, ch: usize| match buf {
+        GenericAudioBufferRef::S32(b) => b.plane(ch).unwrap().to_vec(),
+        other => panic!("expected S32, got {:?}", other.spec()),
+    };
+    let extract_s24 = |buf: &GenericAudioBufferRef<'_>, ch: usize| match buf {
+        GenericAudioBufferRef::S24(b) => b.plane(ch).unwrap().to_vec(),
+        other => panic!("expected S24, got {:?}", other.spec()),
+    };
+    let extract_s16 = |buf: &GenericAudioBufferRef<'_>, ch: usize| match buf {
+        GenericAudioBufferRef::S16(b) => b.plane(ch).unwrap().to_vec(),
+        other => panic!("expected S16, got {:?}", other.spec()),
+    };
+    let extract_s8 = |buf: &GenericAudioBufferRef<'_>, ch: usize| match buf {
+        GenericAudioBufferRef::S8(b) => b.plane(ch).unwrap().to_vec(),
+        other => panic!("expected S8, got {:?}", other.spec()),
+    };
+    let extract_u32 = |buf: &GenericAudioBufferRef<'_>, ch: usize| match buf {
+        GenericAudioBufferRef::U32(b) => b.plane(ch).unwrap().to_vec(),
+        other => panic!("expected U32, got {:?}", other.spec()),
+    };
+    let extract_u24 = |buf: &GenericAudioBufferRef<'_>, ch: usize| match buf {
+        GenericAudioBufferRef::U24(b) => b.plane(ch).unwrap().to_vec(),
+        other => panic!("expected U24, got {:?}", other.spec()),
+    };
+    let extract_u16 = |buf: &GenericAudioBufferRef<'_>, ch: usize| match buf {
+        GenericAudioBufferRef::U16(b) => b.plane(ch).unwrap().to_vec(),
+        other => panic!("expected U16, got {:?}", other.spec()),
+    };
+    let extract_u8 = |buf: &GenericAudioBufferRef<'_>, ch: usize| match buf {
+        GenericAudioBufferRef::U8(b) => b.plane(ch).unwrap().to_vec(),
+        other => panic!("expected U8, got {:?}", other.spec()),
+    };
+    let extract_f32 = |buf: &GenericAudioBufferRef<'_>, ch: usize| match buf {
+        GenericAudioBufferRef::F32(b) => b.plane(ch).unwrap().to_vec(),
+        other => panic!("expected F32, got {:?}", other.spec()),
+    };
+    let extract_f64 = |buf: &GenericAudioBufferRef<'_>, ch: usize| match buf {
+        GenericAudioBufferRef::F64(b) => b.plane(ch).unwrap().to_vec(),
+        other => panic!("expected F64, got {:?}", other.spec()),
+    };
+
+    let s32_samples = [0, 0x1234_5678, -0x1234_5678, i32::MIN, i32::MAX];
+    verify_codec(CODEC_ID_PCM_S32LE, &s32_samples, |s| s.to_le_bytes().to_vec(), extract_s32);
+    verify_codec(CODEC_ID_PCM_S32BE, &s32_samples, |s| s.to_be_bytes().to_vec(), extract_s32);
+
+    let s24_samples = [i24(0), i24(0x12_3456), i24(-0x12_3456), i24(-0x80_0000), i24(0x7F_FFFF)];
+    verify_codec(
+        CODEC_ID_PCM_S24LE,
+        &s24_samples,
+        |s| s.inner().to_le_bytes()[..3].to_vec(),
+        extract_s24,
+    );
+    verify_codec(
+        CODEC_ID_PCM_S24BE,
+        &s24_samples,
+        |s| s.inner().to_be_bytes()[1..].to_vec(),
+        extract_s24,
+    );
+
+    let s16_samples = [0, 0x1234, -0x1234, i16::MIN, i16::MAX];
+    verify_codec(CODEC_ID_PCM_S16LE, &s16_samples, |s| s.to_le_bytes().to_vec(), extract_s16);
+    verify_codec(CODEC_ID_PCM_S16BE, &s16_samples, |s| s.to_be_bytes().to_vec(), extract_s16);
+
+    let s8_samples = [0, 42, -42, i8::MIN, i8::MAX];
+    verify_codec(CODEC_ID_PCM_S8, &s8_samples, |s| vec![s as u8], extract_s8);
+
+    let u32_samples = [0, 0x1234_5678, 0x8000_0001, u32::MAX];
+    verify_codec(CODEC_ID_PCM_U32LE, &u32_samples, |s| s.to_le_bytes().to_vec(), extract_u32);
+    verify_codec(CODEC_ID_PCM_U32BE, &u32_samples, |s| s.to_be_bytes().to_vec(), extract_u32);
+
+    let u24_samples = [u24(0), u24(0x12_3456), u24(0x80_0001), u24(0xFF_FFFF)];
+    verify_codec(
+        CODEC_ID_PCM_U24LE,
+        &u24_samples,
+        |s| s.inner().to_le_bytes()[..3].to_vec(),
+        extract_u24,
+    );
+    verify_codec(
+        CODEC_ID_PCM_U24BE,
+        &u24_samples,
+        |s| s.inner().to_be_bytes()[1..].to_vec(),
+        extract_u24,
+    );
+
+    let u16_samples = [0, 0x1234, 0x8001, u16::MAX];
+    verify_codec(CODEC_ID_PCM_U16LE, &u16_samples, |s| s.to_le_bytes().to_vec(), extract_u16);
+    verify_codec(CODEC_ID_PCM_U16BE, &u16_samples, |s| s.to_be_bytes().to_vec(), extract_u16);
+
+    let u8_samples = [0, 0x12, 0x80, u8::MAX];
+    verify_codec(CODEC_ID_PCM_U8, &u8_samples, |s| vec![s], extract_u8);
+
+    let f32_samples = [0.0f32, 0.25, -0.75, 1.0, -1.0];
+    verify_codec(CODEC_ID_PCM_F32LE, &f32_samples, |s| s.to_le_bytes().to_vec(), extract_f32);
+    verify_codec(CODEC_ID_PCM_F32BE, &f32_samples, |s| s.to_be_bytes().to_vec(), extract_f32);
+
+    let f64_samples = [0.0f64, 0.25, -0.75, 1.0, -1.0];
+    verify_codec(CODEC_ID_PCM_F64LE, &f64_samples, |s| s.to_le_bytes().to_vec(), extract_f64);
+    verify_codec(CODEC_ID_PCM_F64BE, &f64_samples, |s| s.to_be_bytes().to_vec(), extract_f64);
+
+    // G.711 A-law and Mu-law transfer functions map coded u8 bytes to i16.
+    let alaw_pairs: &[(u8, i16)] =
+        &[(0xD5, 8), (0x55, -8), (0x2A, -32256), (0xAA, 32256), (0x00, -5504)];
+    let mulaw_pairs: &[(u8, i16)] =
+        &[(0xFF, 0), (0x7F, 0), (0x00, -32124), (0x80, 32124), (0xAA, 5372)];
+    for (codec, pairs) in [(CODEC_ID_PCM_ALAW, alaw_pairs), (CODEC_ID_PCM_MULAW, mulaw_pairs)] {
+        for num_channels in [1usize, 2, 3] {
+            let mut params = AudioCodecParameters::new();
+            params
+                .for_codec(codec)
+                .with_sample_rate(8000)
+                .with_channels(Channels::Discrete(num_channels as u16));
+            let mut decoder = PcmDecoder::try_new(&params, &AudioDecoderOptions::default())
+                .expect("PcmDecoder::try_new should succeed");
+
+            let num_frames = pairs.len();
+            let mut bytes = Vec::with_capacity(num_frames * num_channels);
+            let mut expected = vec![Vec::with_capacity(num_frames); num_channels];
+            for frame in 0..num_frames {
+                for (ch, ch_plane) in expected.iter_mut().enumerate() {
+                    let (coded, linear) = pairs[(frame + ch) % num_frames];
+                    bytes.push(coded);
+                    ch_plane.push(linear);
+                }
+            }
+
+            let packet = PacketRef::new(0, 0i64.into(), (num_frames as u64).into(), &bytes);
+            let decoded = decoder.decode_ref(&packet).expect("decode_ref should succeed");
+            expect_eq!(decoded.num_planes(), num_channels);
+            expect_eq!(decoded.frames(), num_frames);
+            for (ch, exp_plane) in expected.iter().enumerate() {
+                expect_eq!(extract_s16(&decoded, ch), *exp_plane);
+            }
+        }
+    }
+}
+
+// Verify PcmDecoder handles empty packets, trailing partial frames, sequential
+// packet resizing, and the shifted (shift != 0) fallback path.
+#[gtest(SymphoniaDecoderBridgeTest, PcmDecoderEdgeCasesAndShiftedFallback)]
+fn test_pcm_decoder_edge_cases_and_shifted_fallback() {
+    use symphonia::core::audio::Audio;
+    use symphonia::core::codecs::audio::well_known::CODEC_ID_PCM_S16LE;
+    use symphonia::core::codecs::audio::{AudioCodecParameters, AudioDecoder, AudioDecoderOptions};
+    use symphonia::core::packet::PacketRef;
+    use symphonia::default::codecs::PcmDecoder;
+
+    // Empty packets across mono, stereo, and 3-channel layouts.
+    for num_channels in [1u16, 2, 3] {
+        let mut params = AudioCodecParameters::new();
+        params
+            .for_codec(CODEC_ID_PCM_S16LE)
+            .with_sample_rate(48000)
+            .with_channels(Channels::Discrete(num_channels));
+        let mut decoder = PcmDecoder::try_new(&params, &AudioDecoderOptions::default()).unwrap();
+        let empty = PacketRef::new(0, 0i64.into(), 0u64.into(), &[]);
+        let decoded = decoder.decode_ref(&empty).unwrap();
+        expect_eq!(decoded.num_planes(), usize::from(num_channels));
+        expect_eq!(decoded.frames(), 0);
+    }
+
+    // Trailing partial frame bytes are ignored, and buffer reuse works across
+    // growing and shrinking packets.
+    let mut params = AudioCodecParameters::new();
+    params
+        .for_codec(CODEC_ID_PCM_S16LE)
+        .with_sample_rate(48000)
+        .with_channels(layouts::CHANNEL_LAYOUT_STEREO);
+    let mut decoder = PcmDecoder::try_new(&params, &AudioDecoderOptions::default()).unwrap();
+
+    // 2 complete stereo frames (8 bytes) + 3 stray trailing bytes.
+    let mut partial = Vec::new();
+    for s in [100i16, -200, 300, -400] {
+        partial.extend_from_slice(&s.to_le_bytes());
+    }
+    partial.extend_from_slice(&[0xDE, 0xAD, 0xBE]);
+    {
+        let decoded =
+            decoder.decode_ref(&PacketRef::new(0, 0i64.into(), 2u64.into(), &partial)).unwrap();
+        expect_eq!(decoded.frames(), 2);
+        let GenericAudioBufferRef::S16(buf) = decoded else {
+            panic!("expected S16");
+        };
+        expect_eq!(buf.plane(0).unwrap(), &[100, 300]);
+        expect_eq!(buf.plane(1).unwrap(), &[-200, -400]);
+    }
+
+    // Grow to 64 frames, then shrink back to 1 frame.
+    let large = vec![0u8; 64 * 4];
+    expect_eq!(
+        decoder.decode_ref(&PacketRef::new(0, 0i64.into(), 64u64.into(), &large)).unwrap().frames(),
+        64
+    );
+    let one_frame: Vec<u8> = [0x1111i16, -0x2222i16].iter().flat_map(|s| s.to_le_bytes()).collect();
+    {
+        let decoded =
+            decoder.decode_ref(&PacketRef::new(0, 0i64.into(), 1u64.into(), &one_frame)).unwrap();
+        expect_eq!(decoded.frames(), 1);
+        let GenericAudioBufferRef::S16(buf) = decoded else {
+            panic!("expected S16");
+        };
+        expect_eq!(buf.plane(0).unwrap(), &[0x1111]);
+        expect_eq!(buf.plane(1).unwrap(), &[-0x2222]);
+    }
+
+    // Shifted PCM (bits_per_coded_sample < bits_per_sample => shift = 4) uses
+    // the fallback path and shifts coded samples left by 4 bits.
+    let mut shifted_params = AudioCodecParameters::new();
+    shifted_params
+        .for_codec(CODEC_ID_PCM_S16LE)
+        .with_sample_rate(48000)
+        .with_channels(layouts::CHANNEL_LAYOUT_STEREO)
+        .with_bits_per_sample(16)
+        .with_bits_per_coded_sample(12);
+    let mut shifted_decoder =
+        PcmDecoder::try_new(&shifted_params, &AudioDecoderOptions::default()).unwrap();
+    let shifted_bytes: Vec<u8> = [0x0012i16, -0x0034i16, 0x0100i16, -0x0200i16]
+        .iter()
+        .flat_map(|s| s.to_le_bytes())
+        .collect();
+    let decoded = shifted_decoder
+        .decode_ref(&PacketRef::new(0, 0i64.into(), 2u64.into(), &shifted_bytes))
+        .unwrap();
+    expect_eq!(decoded.frames(), 2);
+    let GenericAudioBufferRef::S16(buf) = decoded else {
+        panic!("expected S16");
+    };
+    expect_eq!(buf.plane(0).unwrap(), &[0x0120, 0x1000]);
+    expect_eq!(buf.plane(1).unwrap(), &[-0x0340, -0x2000]);
+
+    // Shifted S24LE (20-bit coded in 24-bit container => shift = 4), including
+    // sign-bit wrap at -0x08_0000 -> -0x80_0000.
+    use symphonia::core::audio::sample::{i24, u24};
+    use symphonia::core::codecs::audio::well_known::{
+        CODEC_ID_PCM_S24LE, CODEC_ID_PCM_U24BE, CODEC_ID_PCM_U8,
+    };
+    let mut s24_params = AudioCodecParameters::new();
+    s24_params
+        .for_codec(CODEC_ID_PCM_S24LE)
+        .with_sample_rate(48000)
+        .with_channels(layouts::CHANNEL_LAYOUT_MONO)
+        .with_bits_per_sample(24)
+        .with_bits_per_coded_sample(20);
+    let mut s24_decoder =
+        PcmDecoder::try_new(&s24_params, &AudioDecoderOptions::default()).unwrap();
+    let s24_bytes: Vec<u8> = [0x01_2345i32, -0x01_2345i32, -0x08_0000i32]
+        .iter()
+        .flat_map(|s| s.to_le_bytes()[..3].to_vec())
+        .collect();
+    let decoded =
+        s24_decoder.decode_ref(&PacketRef::new(0, 0i64.into(), 3u64.into(), &s24_bytes)).unwrap();
+    let GenericAudioBufferRef::S24(buf) = decoded else {
+        panic!("expected S24");
+    };
+    expect_eq!(buf.plane(0).unwrap(), &[i24(0x12_3450), i24(-0x12_3450), i24(-0x80_0000)]);
+
+    // Shifted U24BE (20-bit coded in 24-bit container => shift = 4).
+    let mut u24_params = AudioCodecParameters::new();
+    u24_params
+        .for_codec(CODEC_ID_PCM_U24BE)
+        .with_sample_rate(48000)
+        .with_channels(layouts::CHANNEL_LAYOUT_MONO)
+        .with_bits_per_sample(24)
+        .with_bits_per_coded_sample(20);
+    let mut u24_decoder =
+        PcmDecoder::try_new(&u24_params, &AudioDecoderOptions::default()).unwrap();
+    let u24_bytes: Vec<u8> =
+        [0x01_2345u32, 0x0F_FFFFu32].iter().flat_map(|s| s.to_be_bytes()[1..].to_vec()).collect();
+    let decoded =
+        u24_decoder.decode_ref(&PacketRef::new(0, 0i64.into(), 2u64.into(), &u24_bytes)).unwrap();
+    let GenericAudioBufferRef::U24(buf) = decoded else {
+        panic!("expected U24");
+    };
+    expect_eq!(buf.plane(0).unwrap(), &[u24(0x12_3450), u24(0xFF_FFF0)]);
+
+    // Shifted U8 (4-bit coded in 8-bit container => shift = 4).
+    let mut u8_params = AudioCodecParameters::new();
+    u8_params
+        .for_codec(CODEC_ID_PCM_U8)
+        .with_sample_rate(48000)
+        .with_channels(layouts::CHANNEL_LAYOUT_MONO)
+        .with_bits_per_sample(8)
+        .with_bits_per_coded_sample(4);
+    let mut u8_decoder = PcmDecoder::try_new(&u8_params, &AudioDecoderOptions::default()).unwrap();
+    let decoded = u8_decoder
+        .decode_ref(&PacketRef::new(0, 0i64.into(), 3u64.into(), &[0x00, 0x05, 0x0F]))
+        .unwrap();
+    let GenericAudioBufferRef::U8(buf) = decoded else {
+        panic!("expected U8");
+    };
+    expect_eq!(buf.plane(0).unwrap(), &[0x00, 0x50, 0xF0]);
+}
