@@ -184,7 +184,6 @@ no_check_generated_targets_untriaged = [
   "//chrome/browser/resources/subresource_filter:resources",
   "//chrome/browser/resources/suggest_internals:resources",
   "//chrome/browser/resources/support_tool:resources",
-  "//chrome/browser/resources/tab_group_home:resources",
   "//chrome/browser/resources/tab_group_shared:resources",
   "//chrome/browser/resources/tab_search:resources",
   "//chrome/browser/resources/tab_strip_internals:resources",

@@ -1063,7 +1063,6 @@ chromium-metrics-reviews@google.com.
   <variant name=".sync-internals"/>
   <variant name=".sys-internals"/>
   <variant name=".system"/>
-  <variant name=".tab-group-home"/>
   <variant name=".tab-search.top-chrome"/>
   <variant name=".tab-strip.top-chrome"/>
   <variant name=".tabs-from-other-devices.top-chrome"/>

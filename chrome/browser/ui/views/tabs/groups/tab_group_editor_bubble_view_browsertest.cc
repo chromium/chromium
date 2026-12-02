@@ -11,7 +11,6 @@
 
 #include "base/containers/span.h"
 #include "base/numerics/safe_conversions.h"
-#include "base/strings/string_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
@@ -23,7 +22,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
-#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_metrics.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_group_deletion_dialog_controller.h"
@@ -737,59 +735,6 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_NE(nullptr, focus_button_view);
 }
 #endif
-
-class TabGroupEditorBubbleViewDialogBrowserTestWithTabGroupHome
-    : public TabGroupEditorBubbleViewDialogBrowserTest {
- public:
-  TabGroupEditorBubbleViewDialogBrowserTestWithTabGroupHome() {
-    scoped_feature_list_.InitAndEnableFeature(tabs::kTabGroupHome);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(
-    TabGroupEditorBubbleViewDialogBrowserTestWithTabGroupHome,
-    TabGroupHomeTrigger) {
-  base::HistogramTester histogram_tester;
-  ShowUi("SetUp");
-
-  views::Widget* editor_bubble = WaitForAndGetEditorBubbleWidget();
-  ASSERT_NE(nullptr, editor_bubble);
-
-  views::Button* const home_button =
-      views::Button::AsButton(editor_bubble->GetContentsView()->GetViewByID(
-          TabGroupEditorBubbleView::TAB_GROUP_HEADER_CXMENU_HOME));
-  EXPECT_NE(nullptr, home_button);
-
-  // Store the initial tab count.
-  int initial_tab_count = browser()->GetTabStripModel()->count();
-
-  ui::MouseEvent released_event(ui::EventType::kMouseReleased, gfx::PointF(),
-                                gfx::PointF(), base::TimeTicks(), 0, 0);
-  base::WeakPtr<views::Widget> weak_widget = editor_bubble->GetWeakPtr();
-  views::test::ButtonTestApi(home_button).NotifyClick(released_event);
-
-  // The bubble should close.
-  EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_widget; }));
-
-  // Verify that a new tab was opened.
-  EXPECT_EQ(browser()->GetTabStripModel()->count(), initial_tab_count + 1);
-
-  // Verify it is the active tab.
-  EXPECT_EQ(browser()->GetTabStripModel()->active_index(), initial_tab_count);
-
-  // Verify the URL.
-  content::WebContents* active_contents =
-      browser()->GetTabStripModel()->GetActiveWebContents();
-  ASSERT_NE(nullptr, active_contents);
-  EXPECT_EQ(active_contents->GetVisibleURL(), GURL("chrome://tab-group-home/"));
-  histogram_tester.ExpectUniqueSample(
-      "TabGroups.ContextMenu.EditorBubble.Action",
-      tab_groups::saved_tab_groups::metrics::TabGroupEditorBubbleAction::kHome,
-      1);
-}
 
 IN_PROC_BROWSER_TEST_F(TabGroupEditorBubbleViewDialogBrowserTest,
                        AdjustIfOffscreen) {

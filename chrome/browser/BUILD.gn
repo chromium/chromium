@@ -1249,7 +1249,6 @@ source_set("core") {
     "//chrome/browser/ui/select_file_policy",
     "//chrome/browser/ui/startup",
     "//chrome/browser/ui/tab_contents",
-    "//chrome/browser/ui/tabs/tab_group_home:constants",
     "//chrome/browser/ui/waap:waap_utils",
     "//chrome/browser/ui/webid",
     "//chrome/browser/ui/webui:chrome_web_ui_controller_factory",

@@ -9422,14 +9422,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "tab-group-home",
-    "owners": [
-      "mcadelago@chromium.org",
-      "chrome-ai-productivity-eng@google.com"
-    ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "tab-groups-focusing",
     "owners": [ "dpenning@google.com", "top-chrome-desktop-ui@google.com" ],
     "expiry_milestone": 163

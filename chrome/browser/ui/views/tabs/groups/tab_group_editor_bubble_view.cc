@@ -35,12 +35,10 @@
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/bookmarks/bookmark_utils_desktop.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
-#include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/chrome_pages.h"
-#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_metrics.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_pref_names.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
@@ -91,7 +89,6 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
-#include "ui/base/page_transition_types.h"
 #include "ui/base/pointer/touch_ui_controller.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/events/types/event_type.h"
@@ -568,9 +565,6 @@ void TabGroupEditorBubbleView::RebuildMenuContents() {
 
   if (!CanSaveGroups()) {
     simple_menu_items_.push_back(AddChildView(BuildNewTabInGroupButton()));
-    if (base::FeatureList::IsEnabled(tabs::kTabGroupHome)) {
-      simple_menu_items_.push_back(AddChildView(BuildHomeButton()));
-    }
     simple_menu_items_.push_back(
         AddChildView(BuildMoveGroupToNewWindowButton()));
     if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
@@ -592,9 +586,6 @@ void TabGroupEditorBubbleView::RebuildMenuContents() {
     simple_menu_items_.push_back(AddChildView(BuildCloseGroupButton()));
   } else {
     simple_menu_items_.push_back(AddChildView(BuildNewTabInGroupButton()));
-    if (base::FeatureList::IsEnabled(tabs::kTabGroupHome)) {
-      simple_menu_items_.push_back(AddChildView(BuildHomeButton()));
-    }
     simple_menu_items_.push_back(
         AddChildView(BuildMoveGroupToNewWindowButton()));
 
@@ -717,18 +708,6 @@ TabGroupEditorBubbleView::BuildNewTabInGroupButton() {
 
   menu_item->SetProperty(views::kElementIdentifierKey,
                          kTabGroupEditorBubbleNewTabInGroupButtonId);
-  return menu_item;
-}
-
-std::unique_ptr<views::LabelButton>
-TabGroupEditorBubbleView::BuildHomeButton() {
-  std::unique_ptr<views::LabelButton> menu_item = CreateMenuItem(
-      TAB_GROUP_HEADER_CXMENU_HOME,
-      l10n_util::GetStringUTF16(IDS_TAB_GROUP_HEADER_CXMENU_HOME),
-      base::BindRepeating(&TabGroupEditorBubbleView::HomePressed,
-                          base::Unretained(this)),
-      ui::ImageModel::FromVectorIcon(vector_icons::kHomeIcon,
-                                     ui::kColorMenuIcon, kDefaultIconSize));
   return menu_item;
 }
 
@@ -983,14 +962,6 @@ void TabGroupEditorBubbleView::NewTabInGroupPressed() {
   model->delegate()->AddTabAt(GURL(), tabs.end(), true, group_);
   // Close the widget to allow users to continue their work in their newly
   // created tab.
-  GetWidget()->Close();
-}
-
-void TabGroupEditorBubbleView::HomePressed() {
-  shared_tab_group_metrics::RecordTabGroupEditorBubbleAction(
-      shared_tab_group_metrics::TabGroupEditorBubbleAction::kHome);
-  chrome::AddSelectedTabWithURL(browser_, GURL("chrome://tab-group-home/"),
-                                ui::PAGE_TRANSITION_TYPED);
   GetWidget()->Close();
 }
 

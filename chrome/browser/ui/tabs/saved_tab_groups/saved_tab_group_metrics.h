@@ -72,7 +72,7 @@ enum class TabGroupEditorBubbleAction {
   kShareOrManageGroup = 7,
   kRecentActivity = 8,
   kAskGemini = 9,
-  kHome = 10,
+  // kHome = 10,  // Obsolete: Tab Group Home was never launched.
   kNameChanged = 11,
   kColorChanged = 12,
   kCopyLinks = 13,

@@ -345,7 +345,6 @@ base::span<const std::string_view> GetUntestedChromeUrlsForTest() {
       "chrome://signin-dice-web-intercept.top-chrome",
       "chrome://signin-error",
       "chrome://skills",
-      "chrome://tab-group-home",
       // TODO(crbug.com/40137562): Navigating to chrome://tab-strip and quickly
       // navigating away cause DCHECK failure.
       "chrome://tab-strip.top-chrome",

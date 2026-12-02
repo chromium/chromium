@@ -122,7 +122,6 @@ source_set("configs") {
       "//chrome/browser/contextual_cueing/internals",
       "//chrome/browser/glic/selection",
       "//chrome/browser/ui/lens",
-      "//chrome/browser/ui/tabs/tab_group_home",
       "//chrome/browser/ui/webui/access_code_cast",
       "//chrome/browser/ui/webui/app_service_internals",
       "//chrome/browser/ui/webui/autofill_ml_internals",

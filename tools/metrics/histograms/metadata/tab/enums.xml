@@ -493,7 +493,7 @@ chromium-metrics-reviews@google.com.
   <int value="7" label="Share or manage group"/>
   <int value="8" label="Recent activity"/>
   <int value="9" label="Ask Gemini"/>
-  <int value="10" label="Home"/>
+  <int value="10" label="(Obsolete) Home"/>
   <int value="11" label="Name changed"/>
   <int value="12" label="Color changed"/>
   <int value="13" label="Copy links"/>
