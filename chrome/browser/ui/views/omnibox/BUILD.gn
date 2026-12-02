@@ -422,6 +422,7 @@ if (!is_chromeos_device) {
     sources = [
       "inline_location_signaling_interactive_uitest.cc",
       "omnibox_aim_popup_interactive_uitest.cc",
+      "omnibox_latency_tracker_interactive_uitest.cc",
       "omnibox_popup_location_bar_host_interactive_uitest.cc",
       "omnibox_popup_view_views_interactive_uitest.cc",
       "omnibox_popup_view_webui_interactive_uitest.cc",
@@ -444,8 +445,10 @@ if (!is_chromeos_device) {
       "//chrome/browser/sync",
       "//chrome/browser/themes:test_support",
       "//chrome/browser/ui:browser_commands",
+      "//chrome/browser/ui:browser_tabstrip",
       "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui:ui_features",
+      "//chrome/browser/ui/browser_window:create_browser_window",
       "//chrome/browser/ui/hats:test_support",
       "//chrome/browser/ui/location_bar",
       "//chrome/browser/ui/omnibox",
@@ -479,6 +482,7 @@ if (!is_chromeos_device) {
       "//testing/gmock",
       "//testing/gtest",
       "//ui/events:test_support",
+      "//url",
     ]
 
     if (use_ozone) {
