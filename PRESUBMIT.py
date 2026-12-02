@@ -3040,6 +3040,7 @@ _GENERIC_PYDEPS_FILES = [
     'tools/grit/grit.pydeps',
     'tools/grit/pak_util.pydeps',
     'tools/grit/preprocess_if_expr.pydeps',
+    'tools/json_schema_compiler/compiler.pydeps',
     "tools/metrics/histograms/generate_allowlist_from_histograms_file.pydeps",
     'tools/perf/process_perf_results.pydeps',
     'tools/pgo/generate_profile.pydeps',

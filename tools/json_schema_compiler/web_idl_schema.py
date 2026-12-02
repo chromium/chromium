@@ -3,7 +3,6 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import importlib
 import itertools
 import json
 import linecache
@@ -24,19 +23,16 @@ from collections import OrderedDict
 # processors, but support for this processor will be added once it can start to
 # handle full API files.
 
-# idl_parser expects to be able to import certain files in its directory,
-# so let's set things up the way it wants.
-_idl_generators_path = os.path.join(
-  os.path.dirname(os.path.realpath(__file__)), os.pardir, os.pardir, 'tools'
+# Import via the "tools" namespace package because the top-level name
+# "idl_parser" is taken by ppapi/generators/idl_parser.py (see idl_schema.py).
+_src_root = os.path.join(
+  os.path.dirname(os.path.realpath(__file__)), os.pardir, os.pardir
 )
-sys.path.insert(0, _idl_generators_path)
+sys.path.insert(0, _src_root)
 try:
-  import idl_parser
-
-  importlib.reload(idl_parser)
-  from idl_parser import idl_parser, idl_lexer, idl_node
+  from tools.idl_parser import idl_parser, idl_lexer, idl_node
 finally:
-  sys.path.pop(0)
+  sys.path.remove(_src_root)
 
 IDLNode = idl_node.IDLNode  # Used for type hints.
 
