@@ -5,6 +5,7 @@
 #include "chrome/browser/metrics/process_memory_metrics_emitter.h"
 
 #include <array>
+#include <cstddef>
 #include <set>
 #include <string>
 #include <string_view>
@@ -108,11 +109,11 @@ bool Is1pNtpUrl(const GURL& url) {
   return false;
 }
 
-const char kEffectiveSize[] = "effective_size";
-const char kSize[] = "size";
-const char kAllocatedObjectsSize[] = "allocated_objects_size";
+constexpr char kEffectiveSize[] = "effective_size";
+constexpr char kSize[] = "size";
+constexpr char kAllocatedObjectsSize[] = "allocated_objects_size";
 #if BUILDFLAG(IS_CHROMEOS)
-const char kNonExoSize[] = "non_exo_size";
+constexpr char kNonExoSize[] = "non_exo_size";
 #endif
 
 constexpr int kKiB = 1024;
@@ -999,13 +1000,21 @@ void EmitMallocStats(const GlobalMemoryDump::ProcessDump& pmd,
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 
   static constexpr int kRecordHours[] = {1, 24};
-  // First element of the pair is the name as found in memory dumps, second
-  // element is the corresponding name to emit in UMA.
-  static constexpr std::pair<const char*, const char*> kPartitionNames[] = {
+  // Use fixed-size char arrays instead of pointers so `kPartitionNames` stays
+  // in `.rodata` without dynamic relocations. C++ rejects string literals that
+  // do not fit (including the trailing NUL) at compile time.
+  static constexpr size_t kMaxDumpNameSize = 13;
+  static constexpr size_t kMaxUmaNameSize = 12;
+  struct PartitionName {
+    char dump_name[kMaxDumpNameSize];  // Name as found in memory dumps.
+    char uma_name[kMaxUmaNameSize];    // Corresponding name to emit in UMA.
+  };
+  static constexpr auto kPartitionNames = std::to_array<PartitionName>({
       {"array_buffer", "ArrayBuffer"},
       {"buffer", "Buffer"},
       {"fast_malloc", "FastMalloc"},
-      {"layout", "Layout"}};
+      {"layout", "Layout"},
+  });
 
   for (int hours : kRecordHours) {
     if (uptime <= base::Hours(hours))
@@ -1020,9 +1029,7 @@ void EmitMallocStats(const GlobalMemoryDump::ProcessDump& pmd,
         base::StringPrintf("Malloc.Wasted.After%dH", hours).c_str());
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 
-    for (const auto& partition_name : kPartitionNames) {
-      const auto* dump_name = partition_name.first;
-      const auto* uma_name = partition_name.second;
+    for (const auto& [dump_name, uma_name] : kPartitionNames) {
       EmitPartitionAllocFragmentationStat(
           pmd, process_type, dump_name,
           base::StringPrintf("PartitionAlloc.Fragmentation.%s.After%dH",
@@ -1174,12 +1181,6 @@ void EmitProcessUmaAndUkm(const GlobalMemoryDump::ProcessDump& pmd,
 void EmitSummedGpuMemory(const GlobalMemoryDump::ProcessDump& pmd,
                          Memory_Experimental* builder,
                          bool record_uma) {
-  // Combine several categories together to sum up Chrome-reported gpu memory.
-  static auto gpu_categories = std::to_array<const char*>({
-      "gpu/gl",
-      "gpu/shared_images",
-      "skia/gpu_resources",
-  });
   Metric synthetic_metric = {nullptr,
                              "GpuMemory",
                              MetricSize::kLarge,
@@ -1187,15 +1188,15 @@ void EmitSummedGpuMemory(const GlobalMemoryDump::ProcessDump& pmd,
                              EmitTo::kSizeInUkmAndUma,
                              &Memory_Experimental::SetGpuMemory};
 
-  uint64_t total = 0;
-  for (size_t i = 0; i < std::size(gpu_categories); ++i) {
-    total +=
-        pmd.GetMetric(gpu_categories[i], synthetic_metric.metric).value_or(0);
-  }
+  // Combine several categories together to sum up Chrome-reported gpu memory.
+  uint64_t total =
+      pmd.GetMetric("gpu/gl", synthetic_metric.metric).value_or(0) +
+      pmd.GetMetric("gpu/shared_images", synthetic_metric.metric).value_or(0) +
+      pmd.GetMetric("skia/gpu_resources", synthetic_metric.metric).value_or(0);
 
   // We log this metric for both the browser and GPU process, and only one will
-  // have entries for |gpu_categories|, so only log if |total| > 0. There should
-  // be almost no meaningful cases where |total| is actually zero.
+  // have entries for these categories, so only log if `total` > 0. There should
+  // be almost no meaningful cases where `total` is actually zero.
   if (total == 0)
     return;
 
