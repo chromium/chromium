@@ -593,9 +593,34 @@ message ExecuteJsAction {
   int32 timeout_ms = 4 [features = { field_presence: EXPLICIT }];
 }
 
+// Requests credential tokens for logging in to the website without requiring
+// a parsed login form on the page.
+// TODO(crbug.com/588331878): Add federated login targets (`FedCM`) after validating
+// the initial password-token prototype.
+// Next ID: 2
+message RequestLoginCredentialsAction {
+  // The id of the tab in which to retrieve login credential tokens.
+  int32 tab_id = 1 [features = { field_presence: EXPLICIT }];
+}
+
+// Fills a target input field by substituting an opaque credential token with
+// the authorized secret on the client.
+// Next ID: 4
+message ReplaceTokenBeforeFillAction {
+  // The id of the tab containing the target element.
+  int32 tab_id = 1 [features = { field_presence: EXPLICIT }];
+
+  // The input field element where the substituted secret should be filled.
+  ActionTarget target = 2 [features = { field_presence: EXPLICIT }];
+
+  // Opaque session-scoped credential token minted by
+  // `RequestLoginCredentialsAction`.
+  string token = 3 [features = { field_presence: EXPLICIT }];
+}
+
 // All of the actions that can be taken.
 // Only one of these is allowed per action.
-// Next ID: 30
+// Next ID: 32
 message Action {
 
   oneof action {
@@ -656,6 +681,10 @@ message Action {
     SearchInPageAction search_in_page = 28;
 
     ExecuteJsAction execute_js = 29;
+
+    RequestLoginCredentialsAction request_login_credentials = 30;
+
+    ReplaceTokenBeforeFillAction replace_token_before_fill = 31;
   }
 }
 
