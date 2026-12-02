@@ -27,10 +27,10 @@ class ReaderModeDistillerViewer
                               const std::string& title,
                               const std::string& csp_nonce)>;
 
-  // Creates a `DistillerView` without depending on the DistillerService.
+  // Creates a `ReaderModeDistillerViewer` and starts distilling `url`.
   // Caller must provide `distiller_service` and `page` which cannot be null.
-  // `callback` is called when distillation is finished with the protobuf
-  // containing the distilled page.
+  // `callback` is called when distillation finishes with the page's URL,
+  // distilled HTML, title, and CSP nonce.
   ReaderModeDistillerViewer(web::WebState* web_state,
                             DistillerService* distiller_service,
                             std::unique_ptr<web_distiller::DistillerPage> page,

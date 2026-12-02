@@ -14,7 +14,7 @@
 namespace {
 
 // Calls `callback` with the appropriate ContextualPanelItemConfiguration object
-// depend on the value of `current_page_supports_reader_mode`.
+// depending on the value of `current_page_supports_reader_mode`.
 void HandleCurrentPageIsDistillableResult(
     base::WeakPtr<web::WebState> web_state,
     ReaderModeModel::FetchConfigurationForWebStateCallback callback,
