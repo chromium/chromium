@@ -566,10 +566,38 @@ void DedicatedWorkerHost::DidStartScriptLoad(
   //
   // Only grant commit permissions if the URL is same-origin with the worker's
   // expected origin (e.g. for Isolated Web Apps or extensions).
-  if (url::Origin::Create(result->final_response_url)
-          .IsSameOriginWith(worker_storage_key_.origin())) {
+  if (worker_storage_key_.origin().IsSameOriginWith(
+          result->final_response_url)) {
     ChildProcessSecurityPolicyImpl::GetInstance()->GrantCommitURL(
         worker_process_host_->GetDeprecatedID(), result->final_response_url);
+  } else {
+    const bool was_fetched_via_service_worker =
+        result->main_script_load_params &&
+        result->main_script_load_params->response_head &&
+        result->main_script_load_params->response_head
+            ->was_fetched_via_service_worker;
+    RenderFrameHostImpl* ancestor_rfh = GetAncestorRenderFrameHost();
+    const bool allows_cross_origin_by_web_prefs =
+        ancestor_rfh && DoesWebPreferencesAllowCrossOriginWorkerScript(
+                            worker_storage_key_.origin(),
+                            ancestor_rfh->GetOrCreateWebPreferences());
+    if (!IsCrossOriginWorkerResponseAllowed(
+            worker_storage_key_.origin(), script_request_url_,
+            result->final_response_url,
+            {
+                .worker_type = WorkerScriptType::kDedicatedWorker,
+                .renderer_origin_is_opaque = renderer_origin_.opaque(),
+                .was_fetched_via_service_worker =
+                    was_fetched_via_service_worker,
+                .file_url_support = file_url_support_,
+                .allows_cross_origin_by_web_prefs =
+                    allows_cross_origin_by_web_prefs,
+            },
+            GetStoragePartitionImpl()->browser_context())) {
+      ScriptLoadStartFailed(
+          network::URLLoaderCompletionStatus(net::ERR_ABORTED));
+      return;
+    }
   }
   if (!ChildProcessSecurityPolicyImpl::GetInstance()->CanCommitURL(
           worker_process_host_->GetID(), result->final_response_url)) {

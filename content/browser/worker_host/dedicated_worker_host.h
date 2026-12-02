@@ -143,6 +143,7 @@ class CONTENT_EXPORT DedicatedWorkerHost final
   const blink::StorageKey& GetWorkerStorageKey() const {
     return worker_storage_key_;
   }
+  const url::Origin& renderer_origin() const { return renderer_origin_; }
   net::StorageAccessApiStatus storage_access_api_status() const {
     return storage_access_api_status_;
   }

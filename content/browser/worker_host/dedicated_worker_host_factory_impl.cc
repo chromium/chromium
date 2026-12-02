@@ -28,6 +28,8 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
+#include "third_party/blink/public/common/web_preferences/web_preferences.h"
+#include "url/url_constants.h"
 
 namespace content {
 
@@ -135,8 +137,9 @@ void DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad(
   auto* worker_process_host = RenderProcessHost::FromID(worker_process_id_);
   auto* service =
       GetDedicatedWorkerServiceImplForRenderProcessHost(worker_process_host);
-  if (!service)
+  if (!service) {
     return;
+  }
 
   if (service->HasToken(token)) {
     mojo::ReportBadMessage("DWH_INVALID_WORKER_TOKEN");
@@ -186,6 +189,43 @@ void DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad(
     }
   }
 
+  const blink::DedicatedWorkerToken* const create_worker_token =
+      std::get_if<blink::DedicatedWorkerToken>(&creator_);
+  const DedicatedWorkerHost* const creator_worker =
+      create_worker_token
+          ? service->GetDedicatedWorkerHostFromToken(*create_worker_token)
+          : nullptr;
+  if (create_worker_token && !creator_worker) {
+    mojo::Remote<blink::mojom::DedicatedWorkerHostFactoryClient>(
+        std::move(client))
+        ->OnScriptLoadStartFailed();
+    return;
+  }
+  const bool creator_renderer_origin_is_opaque =
+      creator_worker && creator_worker->renderer_origin().opaque();
+
+  if (creator_storage_key_.origin().opaque() ||
+      !creator_storage_key_.origin().IsSameOriginWith(script_url)) {
+    const blink::web_pref::WebPreferences& prefs =
+        static_cast<RenderFrameHostImpl&>(render_frame_host())
+            .GetOrCreateWebPreferences();
+    const bool file_url_support = DoesCreatorAllowFileUrlSupport(
+        creator_storage_key_.origin(), creator_worker ? nullptr : &prefs,
+        creator_worker ? creator_worker->file_url_support() : false);
+    const bool allows_cross_origin_by_web_prefs =
+        DoesWebPreferencesAllowCrossOriginWorkerScript(
+            creator_storage_key_.origin(), prefs);
+    if (!IsDedicatedWorkerScriptRequestAllowed(
+            creator_storage_key_.origin(), creator_renderer_origin_is_opaque,
+            script_url, file_url_support, allows_cross_origin_by_web_prefs,
+            worker_process_host->GetBrowserContext())) {
+      mojo::Remote<blink::mojom::DedicatedWorkerHostFactoryClient>(
+          std::move(client))
+          ->OnScriptLoadStartFailed();
+      return;
+    }
+  }
+
   bool is_opaque_origin_enabled =
       GetContentClient()->browser()->IsDataUrlInWebWorkerOpaqueOriginEnabled(
           worker_process_host->GetBrowserContext());
@@ -195,10 +235,12 @@ void DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad(
 
   // The origin used by this dedicated worker on the renderer side. This will
   // be the same as the storage key's origin, except in the case of data: URL
-  // workers, as described in the linked bug.
+  // workers (or nested blob:null/ workers created by them) when
+  // kDataUrlWorkerOpaqueOrigin is disabled, as described in the linked bug.
   // TODO(crbug.com/40051700): Make the storage key's origin always match this.
   url::Origin renderer_origin = CalculateWorkerRendererOrigin(
-      script_url, worker_storage_key, is_opaque_origin_enabled);
+      script_url, worker_storage_key, is_opaque_origin_enabled,
+      creator_renderer_origin_is_opaque);
 
   if (base::FeatureList::IsEnabled(
           blink::features::kPermissionsPolicyForDedicatedWorkers)) {
@@ -253,13 +295,6 @@ void DedicatedWorkerHostFactoryImpl::CreateWorkerHostAndStartScriptLoad(
           credentials_mode, std::move(outside_fetch_client_settings_object),
           std::move(blob_url_token), std::move(remote_client),
           storage_access_api_status));
-
-  const blink::DedicatedWorkerToken* const create_worker_token =
-      std::get_if<blink::DedicatedWorkerToken>(&creator_);
-  const DedicatedWorkerHost* creator_worker =
-      create_worker_token
-          ? service->GetDedicatedWorkerHostFromToken(*create_worker_token)
-          : nullptr;
 
   // We are about to start fetching from the browser process and we want
   // devtools to be able to instrument the URLLoaderFactory. This call will
