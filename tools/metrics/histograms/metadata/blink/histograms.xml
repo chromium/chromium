@@ -1280,7 +1280,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Blink.DocumentLoader.CommitNavigationToStartLoadingResponse.Time.OutermostMainFrame.NewNavigation.IsHTTPOrHTTPS"
-    units="ms" expires_after="2027-05-23">
+    units="ms" expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>chrome-loading@google.com</owner>
   <improvement direction="LOWER_IS_BETTER"/>
@@ -1293,7 +1293,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Blink.DocumentLoader.CreateParserPostCommit.Time.OutermostMainFrame.NewNavigation.IsHTTPOrHTTPS"
-    units="ms" expires_after="2027-05-23">
+    units="ms" expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>chrome-loading@google.com</owner>
   <improvement direction="LOWER_IS_BETTER"/>
@@ -2951,7 +2951,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.HTMLFastPathParser.AbortedParseSize" units="bytes"
-    expires_after="2027-04-01">
+    expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>dom-dev@google.com</owner>
   <owner>chrome-loading@google.com</owner>
@@ -2967,7 +2967,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.HTMLFastPathParser.AbortedParseTime2"
-    units="microseconds" expires_after="2027-04-01">
+    units="microseconds" expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>dom-dev@google.com</owner>
   <owner>chrome-loading@google.com</owner>
@@ -2985,7 +2985,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.HTMLFastPathParser.ParseResult"
-    enum="InnerHTMLFastPathParserParseResult" expires_after="2027-04-01">
+    enum="InnerHTMLFastPathParserParseResult" expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>dom-dev@google.com</owner>
   <owner>chrome-loading@google.com</owner>
@@ -3000,7 +3000,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.HTMLFastPathParser.SuccessfulParseSize" units="bytes"
-    expires_after="2027-04-01">
+    expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>dom-dev@google.com</owner>
   <owner>chrome-loading@google.com</owner>
@@ -3015,7 +3015,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.HTMLFastPathParser.SuccessfulParseTime2"
-    units="microseconds" expires_after="2027-04-01">
+    units="microseconds" expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>dom-dev@google.com</owner>
   <owner>chrome-loading@google.com</owner>
@@ -3033,7 +3033,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.HTMLFastPathParser.TotalParseTime2" units="microseconds"
-    expires_after="2027-04-01">
+    expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>dom-dev@google.com</owner>
   <owner>chrome-loading@google.com</owner>
@@ -3049,7 +3049,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.HTMLFastPathParser.{Type}.CompositeMaskV2"
-    enum="InnerHTMLFastPathParserUnsupportedTagType" expires_after="2027-04-01">
+    enum="InnerHTMLFastPathParserUnsupportedTagType" expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>dom-dev@google.com</owner>
   <owner>chrome-loading@google.com</owner>
@@ -3071,7 +3071,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.HTMLFastPathParser.{Type}.Mask{MaskBit}V2" units="tags"
-    expires_after="2027-04-01">
+    expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>dom-dev@google.com</owner>
   <owner>chrome-loading@google.com</owner>
@@ -3598,7 +3598,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.LCPP.BoostImagePriorityReason"
-    enum="BoostImagePriorityReason" expires_after="2027-05-23">
+    enum="BoostImagePriorityReason" expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>
     src/third_party/blink/renderer/core/lcp_critical_path_predictor/OWNERS
@@ -3628,7 +3628,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Blink.LCPP.NavigationToStartPreload.MainFrame.{SubresourceType}.Time"
-    units="ms" expires_after="2027-03-21">
+    units="ms" expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>yyanagisawa@chromium.org</owner>
   <owner>kouhei@chromium.org</owner>
@@ -3679,7 +3679,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.LCPP.PreconnectPredictionCount" units="count"
-    expires_after="2027-04-01">
+    expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>yoichio@chromium.org</owner>
   <owner>
@@ -3694,7 +3694,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.LCPP.PreconnectPredictionMatchCount" units="count"
-    expires_after="2027-04-01">
+    expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>yoichio@chromium.org</owner>
   <owner>
@@ -3712,7 +3712,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.LCPP.PreconnectPredictionMatchPercent" units="%"
-    expires_after="2027-04-01">
+    expires_after="2028-01-20">
   <owner>chikamune@chromium.org</owner>
   <owner>yoichio@chromium.org</owner>
   <owner>
@@ -4745,7 +4745,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.Script.SchedulingType" enum="ScriptSchedulingType"
-    expires_after="2027-01-10">
+    expires_after="2028-01-20">
   <owner>kouhei@chromium.org</owner>
   <owner>hiroshige@chromium.org</owner>
   <owner>chikamune@chromium.org</owner>
@@ -5037,7 +5037,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.SVGImage.DataChanged" units="microseconds"
-    expires_after="2027-05-23">
+    expires_after="2028-01-20">
   <owner>pdr@chromium.org</owner>
   <owner>paint-dev@chromium.org</owner>
   <owner>chikamune@chromium.org</owner>
