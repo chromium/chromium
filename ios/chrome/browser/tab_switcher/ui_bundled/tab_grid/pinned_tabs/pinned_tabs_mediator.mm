@@ -33,6 +33,7 @@
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_observer_bridge.h"
 #import "net/base/apple/url_conversions.h"
+#import "url/gurl.h"
 
 using PinnedState = WebStateSearchCriteria::PinnedState;
 
@@ -416,17 +417,18 @@ web::WebStateID GetActivePinnedTabID(WebStateList* web_state_list) {
     [placeholderContext deletePlaceholder];
     return;
   }
-  base::UmaHistogramEnumeration(kUmaPinnedViewDragOrigin,
-                                DragItemOrigin::kOther);
 
   __weak __typeof(self) weakSelf = self;
   auto loadHandler =
       ^(__kindof id<NSItemProviderReading> providedItem, NSError* error) {
+        // `loadObjectOfClass:completionHandler:` executes on an arbitrary
+        // queue; dispatch back to the main queue to update placeholders and
+        // model state.
         dispatch_async(dispatch_get_main_queue(), ^{
           [placeholderContext deletePlaceholder];
-          NSURL* droppedURL = static_cast<NSURL*>(providedItem);
-          [weakSelf insertNewItemAtIndex:destinationIndex
-                                 withURL:net::GURLWithNSURL(droppedURL)];
+          [weakSelf handleDroppedItem:providedItem
+                                error:error
+                              toIndex:destinationIndex];
         });
       };
   [itemProvider loadObjectOfClass:[NSURL class] completionHandler:loadHandler];
@@ -457,6 +459,24 @@ web::WebStateID GetActivePinnedTabID(WebStateList* web_state_list) {
   }
 
   return UIDropOperationMove;
+}
+
+// Validates `providedItem` from an external drop and inserts a new pinned tab
+// at `destinationIndex` if it is a valid HTTP/HTTPS URL.
+- (void)handleDroppedItem:(id<NSItemProviderReading>)providedItem
+                    error:(NSError*)error
+                  toIndex:(NSUInteger)destinationIndex {
+  if (error || !self.webStateList) {
+    return;
+  }
+  NSURL* droppedURL = base::apple::ObjCCast<NSURL>(providedItem);
+  GURL URL = net::GURLWithNSURL(droppedURL);
+  if (!IsAllowedDropURL(URL, /*is_chrome_drag_item=*/false)) {
+    return;
+  }
+  base::UmaHistogramEnumeration(kUmaPinnedViewDragOrigin,
+                                DragItemOrigin::kOther);
+  [self insertNewItemAtIndex:destinationIndex withURL:URL];
 }
 
 // Inserts a new item with the given`newTabURL` at `index`.

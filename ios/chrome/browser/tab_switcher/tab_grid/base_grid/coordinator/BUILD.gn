@@ -112,6 +112,7 @@ source_set("mediator") {
     "//ios/web/public",
     "//net",
     "//ui/gfx",
+    "//url",
   ]
 }
 
@@ -154,6 +155,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/regular",
     "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars",
     "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/test:fakes",
+    "//ios/chrome/browser/tab_switcher/ui_bundled/test:drag_drop_test_utils",
     "//ios/chrome/browser/tab_switcher/ui_bundled/test:fakes",
     "//ios/web/public",
     "//ios/web/public/navigation",

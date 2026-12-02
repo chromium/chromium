@@ -100,21 +100,42 @@
 - (void)dropInteraction:(UIDropInteraction*)interaction
             performDrop:(id<UIDropSession>)session {
   DCHECK(self.dropDelegate);
-  if ([session canLoadObjectsOfClass:[NSURL class]]) {
-    __weak URLDragDropHandler* weakSelf = self;
-    [session
-        loadObjectsOfClass:[NSURL class]
-                completion:^(NSArray<NSURL*>* objects) {
-                  // TODO(crbug.com/40138131): Enable multi-item drops.
-                  DCHECK_EQ(1U, objects.count);
-                  GURL URL = net::GURLWithNSURL(objects.firstObject);
-                  if (URL.is_valid()) {
-                    [weakSelf.dropDelegate
-                              view:interaction.view
-                        didDropURL:URL
-                           atPoint:[session locationInView:interaction.view]];
-                  }
-                }];
+  // TODO(crbug.com/40138131): Enable multi-item drops.
+  if (session.items.count != 1U ||
+      ![session canLoadObjectsOfClass:[NSURL class]]) {
+    return;
+  }
+  const BOOL isChromeDragItem = IsChromeDragItem(session.items.firstObject);
+  const CGPoint dropPoint = [session locationInView:interaction.view];
+  __weak UIView* weakView = interaction.view;
+  __weak __typeof(self) weakSelf = self;
+  // `loadObjectsOfClass:completion:` loads the dropped `NSURL` asynchronously
+  // and invokes its completion handler on the main queue.
+  [session loadObjectsOfClass:[NSURL class]
+                   completion:^(NSArray<NSURL*>* objects) {
+                     [weakSelf handleLoadedURLs:objects
+                               isChromeDragItem:isChromeDragItem
+                                         inView:weakView
+                                        atPoint:dropPoint];
+                   }];
+}
+
+#pragma mark - Private
+
+// Validates the asynchronously loaded `objects` and forwards an allowed URL
+// drop to `dropDelegate`.
+- (void)handleLoadedURLs:(NSArray<NSURL*>*)objects
+        isChromeDragItem:(BOOL)isChromeDragItem
+                  inView:(UIView*)view
+                 atPoint:(CGPoint)dropPoint {
+  if (!view) {
+    return;
+  }
+  CHECK_LE(objects.count, 1U);
+  NSURL* droppedURL = base::apple::ObjCCast<NSURL>(objects.firstObject);
+  GURL URL = net::GURLWithNSURL(droppedURL);
+  if (IsAllowedDropURL(URL, isChromeDragItem)) {
+    [self.dropDelegate view:view didDropURL:URL atPoint:dropPoint];
   }
 }
 

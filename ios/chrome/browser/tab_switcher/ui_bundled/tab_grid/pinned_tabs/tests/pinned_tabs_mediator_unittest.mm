@@ -12,6 +12,7 @@
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
 #import "base/strings/string_number_conversions.h"
+#import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -31,7 +32,9 @@
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_collection_drag_drop_metrics.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/test/drag_drop_test_util.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/test/fake_drag_session.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/test/fake_drop_placeholder_context.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/test/fake_drop_session.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/test/fake_pinned_tab_collection_consumer.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/web_state_tab_switcher_item.h"
@@ -432,6 +435,123 @@ TEST_F(PinnedTabsMediatorTest, DropExternalURL) {
   EXPECT_EQ(GURL("https://dragged_url.com"),
             web_state->GetNavigationManager()->GetPendingItem()->GetURL());
   ExpectThatDragItemOriginMetricLogged(DragItemOrigin::kOther);
+}
+
+// Tests that dropping an external HTTP URL in pinned tabs opens a tab.
+TEST_F(PinnedTabsMediatorTest, DropExternalHTTPURL) {
+  // The Pinned Tabs feature is not available on iPad.
+  if (!IsPinnedTabsEnabled()) {
+    return;
+  }
+
+  WebStateList* web_state_list = regular_browser_->GetWebStateList();
+  CloseAllWebStates(*web_state_list, WebStateList::ClosingReason::kDefault);
+  WebStateListBuilderFromDescription builder(web_state_list);
+  ASSERT_TRUE(builder.BuildWebStateListFromDescription(
+      "a* b c | d", regular_browser_->GetProfile()));
+  ASSERT_EQ(4, web_state_list->count());
+
+  NSItemProvider* item_provider = [[NSItemProvider alloc]
+      initWithObject:[NSURL URLWithString:@"http://example.com"]];
+
+  FakeDropPlaceholderContext* placeholder_context =
+      [[FakeDropPlaceholderContext alloc] init];
+
+  [mediator_ dropItemFromProvider:item_provider
+                          toIndex:3
+               placeholderContext:placeholder_context];
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::Seconds(1), ^bool(void) {
+        return placeholder_context.placeholderDeleted &&
+               web_state_list->count() == 5;
+      }));
+  web::WebState* web_state = web_state_list->GetWebStateAt(3);
+  ASSERT_TRUE(web_state->GetNavigationManager()->GetPendingItem());
+  EXPECT_EQ(GURL("http://example.com"),
+            web_state->GetNavigationManager()->GetPendingItem()->GetURL());
+  ExpectThatDragItemOriginMetricLogged(DragItemOrigin::kOther);
+}
+
+// Tests that dropping external URLs with non-HTTP/HTTPS schemes is rejected
+// and deletes the placeholder without opening a tab.
+TEST_F(PinnedTabsMediatorTest, DropExternalDisallowedURLs) {
+  // The Pinned Tabs feature is not available on iPad.
+  if (!IsPinnedTabsEnabled()) {
+    return;
+  }
+
+  WebStateList* web_state_list = regular_browser_->GetWebStateList();
+  CloseAllWebStates(*web_state_list, WebStateList::ClosingReason::kDefault);
+  WebStateListBuilderFromDescription builder(web_state_list);
+  ASSERT_TRUE(builder.BuildWebStateListFromDescription(
+      "a* b c | d", regular_browser_->GetProfile()));
+  ASSERT_EQ(4, web_state_list->count());
+
+  NSArray<NSString*>* disallowed_urls = @[
+    @"javascript:alert(1)",
+    @"chrome://settings",
+    @"file:///etc/passwd",
+    @"data:text/html,<h1>test</h1>",
+  ];
+
+  for (NSString* url_string in disallowed_urls) {
+    NSItemProvider* item_provider = [[NSItemProvider alloc]
+        initWithObject:[NSURL URLWithString:url_string]];
+    ASSERT_TRUE([item_provider canLoadObjectOfClass:[NSURL class]]);
+    ASSERT_TRUE(ItemProviderLoadsURL(item_provider))
+        << base::SysNSStringToUTF8(url_string);
+
+    FakeDropPlaceholderContext* placeholder_context =
+        [[FakeDropPlaceholderContext alloc] init];
+
+    [mediator_ dropItemFromProvider:item_provider
+                            toIndex:3
+                 placeholderContext:placeholder_context];
+
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::Seconds(1),
+        ^bool(void) {
+          return placeholder_context.placeholderDeleted;
+        }))
+        << base::SysNSStringToUTF8(url_string);
+    EXPECT_EQ(4, web_state_list->count())
+        << base::SysNSStringToUTF8(url_string);
+    histogram_tester_.ExpectTotalCount(kUmaPinnedViewDragOrigin, 0);
+  }
+}
+
+// Tests that when loading a dropped `NSItemProvider` fails with an `NSError`,
+// the placeholder is still deleted without opening a tab.
+TEST_F(PinnedTabsMediatorTest, DropExternalProviderErrorDeletesPlaceholder) {
+  // The Pinned Tabs feature is not available on iPad.
+  if (!IsPinnedTabsEnabled()) {
+    return;
+  }
+
+  WebStateList* web_state_list = regular_browser_->GetWebStateList();
+  CloseAllWebStates(*web_state_list, WebStateList::ClosingReason::kDefault);
+  WebStateListBuilderFromDescription builder(web_state_list);
+  ASSERT_TRUE(builder.BuildWebStateListFromDescription(
+      "a* b c | d", regular_browser_->GetProfile()));
+  ASSERT_EQ(4, web_state_list->count());
+
+  NSItemProvider* item_provider = CreateFailingURLItemProvider();
+  ASSERT_TRUE([item_provider canLoadObjectOfClass:[NSURL class]]);
+
+  FakeDropPlaceholderContext* placeholder_context =
+      [[FakeDropPlaceholderContext alloc] init];
+
+  [mediator_ dropItemFromProvider:item_provider
+                          toIndex:3
+               placeholderContext:placeholder_context];
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::Seconds(1), ^bool(void) {
+        return placeholder_context.placeholderDeleted;
+      }));
+  EXPECT_EQ(4, web_state_list->count());
+  histogram_tester_.ExpectTotalCount(kUmaPinnedViewDragOrigin, 0);
 }
 
 // Tests that `fetchTabSnapshotAndFavicon:completion:` is calling `completion`

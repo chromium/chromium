@@ -49,6 +49,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/pinned_tabs",
     "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/pinned_tabs:pinned_tabs_ui",
     "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions",
+    "//ios/chrome/browser/tab_switcher/ui_bundled/test:drag_drop_test_utils",
     "//ios/chrome/browser/tab_switcher/ui_bundled/test:fakes",
     "//ios/chrome/browser/url_loading/model",
     "//ios/chrome/browser/url_loading/model:test_support",

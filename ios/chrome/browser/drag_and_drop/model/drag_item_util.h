@@ -75,4 +75,14 @@ UIDragItem* CreateURLDragItem(URLInfo* url_info, WindowActivityOrigin origin);
 UIDragItem* CreateTabGroupDragItem(const TabGroup* tab_group,
                                    ProfileIOS* profile);
 
+// Returns whether `drag_item` originated from Chrome's own UI (carrying a
+// trusted `URLInfo` or `TabInfo` local object), rather than from an external
+// app or web content in a `WKWebView`.
+bool IsChromeDragItem(UIDragItem* drag_item);
+
+// Returns whether `url` is allowed to be accepted from a drag-and-drop
+// operation. Drops that do not originate from Chrome's own UI must be valid
+// HTTP or HTTPS URLs; Chrome-originated drag items only require a valid URL.
+bool IsAllowedDropURL(const GURL& url, bool is_chrome_drag_item);
+
 #endif  // IOS_CHROME_BROWSER_DRAG_AND_DROP_MODEL_DRAG_ITEM_UTIL_H_

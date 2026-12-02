@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/tab_switcher/tab_strip/coordinator/tab_strip_mediator.h"
 
+#import <UIKit/UIKit.h>
+
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
@@ -48,6 +50,8 @@
 #import "ios/chrome/browser/tab_switcher/tab_strip/ui/tab_strip_tab_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_switcher_item.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/test/drag_drop_test_util.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/test/fake_drop_placeholder_context.h"
 #import "ios/chrome/browser/url_loading/model/fake_url_loading_delegate.h"
 #import "ios/chrome/browser/url_loading/model/scene_url_loading_service.h"
 #import "ios/chrome/browser/url_loading/model/test_scene_url_loading_service.h"
@@ -1237,6 +1241,112 @@ TEST_F(TabStripMediatorTest, DropExternalURL) {
   EXPECT_EQ(GURL(kDraggedUrl),
             web_state->GetNavigationManager()->GetPendingItem()->GetURL());
   ExpectThatDragItemOriginMetricLogged(DragItemOrigin::kOther);
+}
+
+// Tests that dropping an external HTTP URL in the tab strip opens a new tab.
+TEST_F(TabStripMediatorTest, DropExternalHTTPURL) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  CloseAllWebStates(*web_state_list, WebStateList::ClosingReason::kDefault);
+  WebStateListBuilderFromDescription builder(web_state_list);
+  ASSERT_TRUE(builder.BuildWebStateListFromDescription("| a* b c ",
+                                                       browser_->GetProfile()));
+
+  InitializeMediator();
+
+  NSItemProvider* item_provider = [[NSItemProvider alloc]
+      initWithObject:[NSURL URLWithString:@"http://example.com"]];
+
+  FakeDropPlaceholderContext* placeholder_context =
+      [[FakeDropPlaceholderContext alloc] init];
+
+  [mediator_ dropItemFromProvider:item_provider
+                          toIndex:1
+               placeholderContext:placeholder_context];
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::Seconds(1), ^bool(void) {
+        return placeholder_context.placeholderDeleted &&
+               web_state_list->count() == 4;
+      }));
+  web::WebState* web_state = web_state_list->GetWebStateAt(1);
+  EXPECT_EQ(1, web_state_list->active_index());
+  ASSERT_TRUE(web_state->GetNavigationManager()->GetPendingItem());
+  EXPECT_EQ(GURL("http://example.com"),
+            web_state->GetNavigationManager()->GetPendingItem()->GetURL());
+  ExpectThatDragItemOriginMetricLogged(DragItemOrigin::kOther);
+}
+
+// Tests that dropping external URLs with non-HTTP/HTTPS schemes is rejected
+// and deletes the placeholder without opening a tab.
+TEST_F(TabStripMediatorTest, DropExternalDisallowedURLs) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  CloseAllWebStates(*web_state_list, WebStateList::ClosingReason::kDefault);
+  WebStateListBuilderFromDescription builder(web_state_list);
+  ASSERT_TRUE(builder.BuildWebStateListFromDescription("| a* b c ",
+                                                       browser_->GetProfile()));
+
+  InitializeMediator();
+
+  NSArray<NSString*>* disallowed_urls = @[
+    @"javascript:alert(1)",
+    @"chrome://settings",
+    @"file:///etc/passwd",
+    @"data:text/html,<h1>test</h1>",
+  ];
+
+  for (NSString* url_string in disallowed_urls) {
+    NSItemProvider* item_provider = [[NSItemProvider alloc]
+        initWithObject:[NSURL URLWithString:url_string]];
+    ASSERT_TRUE([item_provider canLoadObjectOfClass:[NSURL class]]);
+    ASSERT_TRUE(ItemProviderLoadsURL(item_provider))
+        << base::SysNSStringToUTF8(url_string);
+
+    FakeDropPlaceholderContext* placeholder_context =
+        [[FakeDropPlaceholderContext alloc] init];
+
+    [mediator_ dropItemFromProvider:item_provider
+                            toIndex:1
+                 placeholderContext:placeholder_context];
+
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::Seconds(1),
+        ^bool(void) {
+          return placeholder_context.placeholderDeleted;
+        }))
+        << base::SysNSStringToUTF8(url_string);
+    EXPECT_EQ(3, web_state_list->count())
+        << base::SysNSStringToUTF8(url_string);
+    histogram_tester_.ExpectTotalCount(kUmaTabStripViewDragOrigin, 0);
+  }
+}
+
+// Tests that when loading a dropped `NSItemProvider` fails with an `NSError`,
+// the placeholder is still deleted without opening a tab.
+TEST_F(TabStripMediatorTest, DropExternalProviderErrorDeletesPlaceholder) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  CloseAllWebStates(*web_state_list, WebStateList::ClosingReason::kDefault);
+  WebStateListBuilderFromDescription builder(web_state_list);
+  ASSERT_TRUE(builder.BuildWebStateListFromDescription("| a* b c ",
+                                                       browser_->GetProfile()));
+
+  InitializeMediator();
+
+  NSItemProvider* item_provider = CreateFailingURLItemProvider();
+  ASSERT_TRUE([item_provider canLoadObjectOfClass:[NSURL class]]);
+
+  FakeDropPlaceholderContext* placeholder_context =
+      [[FakeDropPlaceholderContext alloc] init];
+
+  [mediator_ dropItemFromProvider:item_provider
+                          toIndex:1
+               placeholderContext:placeholder_context];
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::Seconds(1), ^bool(void) {
+        return placeholder_context.placeholderDeleted;
+      }));
+  EXPECT_EQ(3, web_state_list->count());
+  histogram_tester_.ExpectTotalCount(kUmaTabStripViewDragOrigin, 0);
 }
 
 // Tests dropping a tab.

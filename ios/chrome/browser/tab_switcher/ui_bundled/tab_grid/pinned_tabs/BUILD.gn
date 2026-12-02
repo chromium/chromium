@@ -29,6 +29,7 @@ source_set("pinned_tabs") {
     "//ios/chrome/browser/url_loading/model",
     "//ios/chrome/browser/url_loading/model:url_loading_params_header",
     "//ios/web/public",
+    "//url",
   ]
 
   frameworks = [ "UniformTypeIdentifiers.framework" ]

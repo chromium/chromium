@@ -11,6 +11,7 @@
 #import "ios/chrome/browser/window_activities/model/window_activity_helpers.h"
 #import "ios/web/public/web_state.h"
 #import "net/base/apple/url_conversions.h"
+#import "url/gurl.h"
 
 @implementation TabInfo {
   // Weak reference of the profile.
@@ -129,4 +130,14 @@ UIDragItem* CreateTabGroupDragItem(const TabGroup* tab_group,
       [[TabGroupInfo alloc] initWithTabGroup:tab_group profile:profile];
   drag_item.localObject = tab_group_info;
   return drag_item;
+}
+
+bool IsChromeDragItem(UIDragItem* drag_item) {
+  id local_object = drag_item.localObject;
+  return [local_object isKindOfClass:[URLInfo class]] ||
+         [local_object isKindOfClass:[TabInfo class]];
+}
+
+bool IsAllowedDropURL(const GURL& url, bool is_chrome_drag_item) {
+  return url.is_valid() && (is_chrome_drag_item || url.SchemeIsHTTPOrHTTPS());
 }

@@ -72,21 +72,45 @@
 - (void)tableView:(UITableView*)tableView
     performDropWithCoordinator:(id<UITableViewDropCoordinator>)coordinator {
   DCHECK(self.dropDelegate);
-  if ([coordinator.session canLoadObjectsOfClass:[NSURL class]]) {
-    __weak TableViewURLDragDropHandler* weakSelf = self;
-    [coordinator.session
-        loadObjectsOfClass:[NSURL class]
-                completion:^(NSArray<NSURL*>* objects) {
-                  // TODO(crbug.com/40138131): Enable multi-item drops.
-                  DCHECK_EQ(1U, objects.count);
-                  GURL URL = net::GURLWithNSURL(objects.firstObject);
-                  if (URL.is_valid()) {
-                    [weakSelf.dropDelegate
-                          tableView:tableView
-                         didDropURL:URL
-                        atIndexPath:coordinator.destinationIndexPath];
-                  }
-                }];
+  id<UIDropSession> session = coordinator.session;
+  // TODO(crbug.com/40138131): Enable multi-item drops.
+  if (session.items.count != 1U ||
+      ![session canLoadObjectsOfClass:[NSURL class]]) {
+    return;
+  }
+  const BOOL isChromeDragItem = IsChromeDragItem(session.items.firstObject);
+  NSIndexPath* destinationIndexPath = coordinator.destinationIndexPath;
+  __weak UITableView* weakTableView = tableView;
+  __weak __typeof(self) weakSelf = self;
+  // `loadObjectsOfClass:completion:` loads the dropped `NSURL` asynchronously
+  // and invokes its completion handler on the main queue.
+  [session loadObjectsOfClass:[NSURL class]
+                   completion:^(NSArray<NSURL*>* objects) {
+                     [weakSelf handleLoadedURLs:objects
+                               isChromeDragItem:isChromeDragItem
+                                    inTableView:weakTableView
+                                    atIndexPath:destinationIndexPath];
+                   }];
+}
+
+#pragma mark - Private
+
+// Validates the asynchronously loaded `objects` and forwards an allowed URL
+// drop to `dropDelegate`.
+- (void)handleLoadedURLs:(NSArray<NSURL*>*)objects
+        isChromeDragItem:(BOOL)isChromeDragItem
+             inTableView:(UITableView*)tableView
+             atIndexPath:(NSIndexPath*)destinationIndexPath {
+  if (!tableView) {
+    return;
+  }
+  CHECK_LE(objects.count, 1U);
+  NSURL* droppedURL = base::apple::ObjCCast<NSURL>(objects.firstObject);
+  GURL URL = net::GURLWithNSURL(droppedURL);
+  if (IsAllowedDropURL(URL, isChromeDragItem)) {
+    [self.dropDelegate tableView:tableView
+                      didDropURL:URL
+                     atIndexPath:destinationIndexPath];
   }
 }
 

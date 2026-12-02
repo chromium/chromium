@@ -24,6 +24,8 @@ source_set("fakes") {
   sources = [
     "fake_drag_session.h",
     "fake_drag_session.mm",
+    "fake_drop_placeholder_context.h",
+    "fake_drop_placeholder_context.mm",
     "fake_drop_session.h",
     "fake_drop_session.mm",
     "fake_pinned_tab_collection_consumer.h",
@@ -41,4 +43,20 @@ source_set("fakes") {
     "//ios/web/public",
   ]
   frameworks = [ "UIKit.framework" ]
+}
+
+source_set("drag_drop_test_utils") {
+  testonly = true
+  sources = [
+    "drag_drop_test_util.h",
+    "drag_drop_test_util.mm",
+  ]
+  deps = [
+    "//base",
+    "//base/test:test_support",
+  ]
+  frameworks = [
+    "Foundation.framework",
+    "UniformTypeIdentifiers.framework",
+  ]
 }

@@ -66,6 +66,7 @@ source_set("coordinator") {
     "//ios/web/public",
     "//ios/web/public/navigation",
     "//ui/gfx",
+    "//url",
   ]
   frameworks = [ "UIKit.framework" ]
 }
@@ -147,6 +148,8 @@ source_set("unit_tests") {
     "//ios/chrome/browser/tab_switcher/ui_bundled",
     "//ios/chrome/browser/tab_switcher/ui_bundled:items",
     "//ios/chrome/browser/tab_switcher/ui_bundled:utils",
+    "//ios/chrome/browser/tab_switcher/ui_bundled/test:drag_drop_test_utils",
+    "//ios/chrome/browser/tab_switcher/ui_bundled/test:fakes",
     "//ios/chrome/browser/url_loading/model",
     "//ios/chrome/browser/url_loading/model:test_support",
     "//ios/chrome/test:test_support",

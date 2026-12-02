@@ -25,3 +25,27 @@ source_set("model") {
     "UniformTypeIdentifiers.framework",
   ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "drag_item_util_unittest.mm",
+    "fake_url_drop_session.h",
+    "fake_url_drop_session.mm",
+    "table_view_url_drag_drop_handler_unittest.mm",
+    "url_drag_drop_handler_unittest.mm",
+  ]
+  deps = [
+    ":model",
+    "//base",
+    "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/web/public",
+    "//ios/web/public/test",
+    "//testing/gtest",
+    "//url",
+  ]
+  frameworks = [
+    "UIKit.framework",
+    "UniformTypeIdentifiers.framework",
+  ]
+}
