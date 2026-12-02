@@ -4,20 +4,20 @@
 
 #import "ios/chrome/browser/browser_content/ui_bundled/browser_edit_menu_utils.h"
 
-#import "ios/chrome/browser/browser_content/ui_bundled/browser_edit_menu_constants.h"
+#import "ios/chrome/browser/browser_content/model/browser_edit_menu_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 
 namespace {
 // Creates the Chrome sub menu if needed.
 void EnsureChromeMenuCreated(id<UIMenuBuilder> builder) {
   UIMenu* chrome_menu =
-      [builder menuForIdentifier:edit_menu::kBrowserEditMenuChromeMenuId];
+      [builder menuForIdentifier:kBrowserEditMenuChromeMenuId];
   if (chrome_menu) {
     return;
   }
   chrome_menu = [UIMenu menuWithTitle:@""
                                 image:nil
-                           identifier:edit_menu::kBrowserEditMenuChromeMenuId
+                           identifier:kBrowserEditMenuChromeMenuId
                               options:UIMenuOptionsDisplayInline
                              children:@[]];
   // By default, try to add it before the lookup menu.
@@ -43,14 +43,14 @@ void EnsureChromeMenuCreated(id<UIMenuBuilder> builder) {
 
 void EnsureChromeSecondaryMenuCreated(id<UIMenuBuilder> builder) {
   UIMenu* chrome_secondary_menu =
-      [builder menuForIdentifier:edit_menu::kBrowserEditMenuSecondaryMenuId];
+      [builder menuForIdentifier:kBrowserEditMenuSecondaryMenuId];
   if (chrome_secondary_menu) {
     return;
   }
   UIMenu* explainWithGeminiMenu =
       [UIMenu menuWithTitle:@""
                       image:nil
-                 identifier:edit_menu::kBrowserEditMenuSecondaryMenuId
+                 identifier:kBrowserEditMenuSecondaryMenuId
                     options:UIMenuOptionsDisplayInline
                    children:@[]];
 

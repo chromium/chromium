@@ -4,6 +4,8 @@
 
 source_set("model") {
   sources = [
+    "browser_edit_menu_constants.h",
+    "browser_edit_menu_constants.mm",
     "edit_menu_builder.h",
     "edit_menu_tab_helper.h",
     "edit_menu_tab_helper.mm",

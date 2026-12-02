@@ -7,6 +7,7 @@
 #import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/search_engines/template_url_service.h"
+#import "ios/chrome/browser/browser_content/model/browser_edit_menu_constants.h"
 #import "ios/chrome/browser/browser_content/ui_bundled/browser_content_view_controller.h"
 #import "ios/chrome/browser/enterprise/data_controls/model/data_controls_edit_menu_builder.h"
 #import "ios/chrome/browser/enterprise/data_controls/model/data_controls_tab_helper.h"
@@ -249,7 +250,10 @@ void AddChromeMenu(NSMutableArray* menu) {
 
 // Modify the expected menu for Link to text
 void AddLinkToText(NSMutableArray* menu) {
-  [menu addObjectsFromArray:@[ @"0:m:chromecommand.menu.linktotext", @"1:d" ]];
+  [menu addObjectsFromArray:@[
+    [NSString stringWithFormat:@"0:m:%@", kBrowserEditMenuLinkToTextMenuId],
+    @"1:d"
+  ]];
 }
 
 // Modify the expected menu to remove Share items.

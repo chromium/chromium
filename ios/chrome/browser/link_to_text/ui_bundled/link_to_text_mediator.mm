@@ -8,6 +8,7 @@
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "components/shared_highlighting/core/common/shared_highlighting_metrics.h"
+#import "ios/chrome/browser/browser_content/model/browser_edit_menu_constants.h"
 #import "ios/chrome/browser/browser_content/ui_bundled/edit_menu_alert_delegate.h"
 #import "ios/chrome/browser/link_to_text/model/link_to_text_payload.h"
 #import "ios/chrome/browser/link_to_text/model/link_to_text_response.h"
@@ -160,8 +161,6 @@ typedef void (^ProceduralBlockWithBlockWithItemArray)(
 
 - (void)buildEditMenuWithBuilder:(id<UIMenuBuilder>)builder
                       inWebState:(web::WebState*)webState {
-  NSString* linkToTextId = @"chromecommand.menu.linktotext";
-
   base::WeakPtr<web::WebState> weakWebState = webState->GetWeakPtr();
   __weak __typeof(self) weakSelf = self;
   ProceduralBlockWithBlockWithItemArray provider =
@@ -173,11 +172,12 @@ typedef void (^ProceduralBlockWithBlockWithItemArray)(
   UIDeferredMenuElement* deferredMenuElement =
       [UIDeferredMenuElement elementWithProvider:provider];
 
-  UIMenu* linkToTextMenu = [UIMenu menuWithTitle:@""
-                                           image:nil
-                                      identifier:linkToTextId
-                                         options:UIMenuOptionsDisplayInline
-                                        children:@[ deferredMenuElement ]];
+  UIMenu* linkToTextMenu =
+      [UIMenu menuWithTitle:@""
+                      image:nil
+                 identifier:kBrowserEditMenuLinkToTextMenuId
+                    options:UIMenuOptionsDisplayInline
+                   children:@[ deferredMenuElement ]];
   [builder insertChildMenu:linkToTextMenu atEndOfMenuForIdentifier:UIMenuRoot];
 }
 

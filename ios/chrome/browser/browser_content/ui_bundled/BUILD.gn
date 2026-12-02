@@ -81,13 +81,12 @@ source_set("ui") {
 
 source_set("edit_menu_utils") {
   sources = [
-    "browser_edit_menu_constants.h",
-    "browser_edit_menu_constants.mm",
     "browser_edit_menu_utils.h",
     "browser_edit_menu_utils.mm",
   ]
   deps = [
     "//base",
+    "//ios/chrome/browser/browser_content/model",
     "//ios/chrome/browser/intelligence/features",
   ]
 }
@@ -118,6 +117,7 @@ source_set("unit_tests") {
     "//components/search_engines",
     "//components/sync_preferences:test_support",
     "//ios/chrome/app/strings",
+    "//ios/chrome/browser/browser_content/model",
     "//ios/chrome/browser/enterprise/data_controls/model",
     "//ios/chrome/browser/enterprise/data_controls/model:test_support",
     "//ios/chrome/browser/fullscreen/ui_bundled",
