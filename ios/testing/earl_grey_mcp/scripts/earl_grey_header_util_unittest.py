@@ -379,6 +379,26 @@ domains:
             )
             self.assertEqual(discovered['empty'].headers, ())
 
+    def test_discover_earlgrey_headers_relative_src_root(self):
+        """Tests that `discover_earlgrey_headers` resolves relative paths."""
+        rules = (
+            DomainGroup(
+                domain_id='alpha',
+                description='Alpha domain.',
+                includes=('ios/alpha/*.h',),
+            ),
+        )
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            src_root = Path(tmp_dir)
+            _create_empty_files(src_root, ('ios/alpha/sample.h',))
+            # Pass a non-canonical path containing `..` to verify resolution.
+            unnormalized = src_root / 'ios' / '..'
+            discovered = discover_earlgrey_headers(unnormalized, rules=rules)
+            self.assertEqual(
+                discovered['alpha'].headers,
+                ((src_root / 'ios/alpha/sample.h').resolve(),),
+            )
+
 
 if __name__ == '__main__':
     unittest.main()

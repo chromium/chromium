@@ -315,6 +315,139 @@ typedef NS_ENUM(NSInteger, SampleMode) {
             self.assertEqual(schema['required'], ['name'])
             self.assertNotIn('target_handle', schema['properties'])
 
+    def test_protocol_merging_and_supplemental_headers(
+        self,
+    ) -> None:
+        """Tests `@protocol GREYInteraction` merging and supplemental
+        headers."""
+        interaction_proto = """
+@protocol GREYInteraction <NSObject>
+/**
+ * Performs an action on the selected UI element.
+ * @return The provided GREYInteraction instance.
+ */
+- (instancetype)performAction:(id<GREYAction>)action
+                        error:(__autoreleasing NSError **)error;
+
+- (void)performAction:(id<GREYAction>)action
+    completionHandler:(void (^)(id<GREYInteraction>, NSError *))handler;
+@end
+"""
+        element_interaction_hdr = """
+@interface GREYElementInteraction : NSObject <GREYInteraction>
+- (instancetype)initWithElementMatcher:(id<GREYMatcher>)elementMatcher;
+/**
+ * Includes the status bar window in the interaction.
+ */
+- (id<GREYInteraction>)includeStatusBar;
+@end
+"""
+        matchers_hdr = """
+@interface GREYMatchers : NSObject
++ (id<GREYMatcher>)matcherForAccessibilityID:(NSString *)accessibilityID;
++ (id<GREYMatcher>)matcherForSufficientlyVisible;
++ (id<GREYMatcher>)matcherForEnabledElement;
+@end
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            src_root = Path(tmp)
+            p1 = self._write_temp_header(
+                src_root,
+                'ios/third_party/earl_grey2/src/AppFramework/Core/'
+                'GREYInteraction.h',
+                interaction_proto,
+            )
+            p2 = self._write_temp_header(
+                src_root,
+                'ios/third_party/earl_grey2/src/AppFramework/Core/'
+                'GREYElementInteraction.h',
+                element_interaction_hdr,
+            )
+            p3 = self._write_temp_header(
+                src_root,
+                'ios/third_party/earl_grey2/src/AppFramework/Matcher/'
+                'GREYMatchers.h',
+                matchers_hdr,
+            )
+            metadata, errors = extract_eg_metadata.extract_metadata(
+                src_root=src_root,
+                header_paths=[p1, p2, p3],
+            )
+            self.assertEqual(errors, [])
+
+            elem_cls = metadata['classes']['GREYElementInteraction']
+            self.assertEqual(elem_cls['superclass'], 'NSObject')
+            self.assertEqual(elem_cls['domain'], 'testing_earlgrey')
+            self.assertIn('performAction:error:', elem_cls['methods'])
+            self.assertIn('includeStatusBar', elem_cls['methods'])
+            # Block-taking methods and initializers should be skipped.
+            self.assertNotIn(
+                'performAction:completionHandler:', elem_cls['methods']
+            )
+            self.assertNotIn('initWithElementMatcher:', elem_cls['methods'])
+
+            perf_method = elem_cls['methods']['performAction:error:']
+            self.assertEqual(
+                perf_method['json_schema']['required'],
+                ['target_handle', 'action'],
+            )
+            self.assertEqual(
+                perf_method['return_doc'],
+                'The provided GREYInteraction instance.',
+            )
+
+            self.assertIn('Element Interaction', elem_cls['categories'])
+
+            matchers_cls = metadata['classes']['GREYMatchers']
+            self.assertIn('Matchers', matchers_cls['categories'])
+            self.assertEqual(len(matchers_cls['categories']), 1)
+
+    def test_doxygen_param_and_return_descriptions(self) -> None:
+        """Tests extracting Doxygen `@param` and `@return` clauses."""
+        header_content = """
+@interface GREYMatchers : NSObject
+/**
+ * Matcher for a switch control.
+ *
+ * @param on         Expected state where @c on is @c YES or @c NO
+ * @param[out] error Optional error output.
+ * @return A matcher for the switch state.
+ * @note Only applies to UISwitch elements.
+ */
++ (id<GREYMatcher>)matcherForSwitchWithOnState:(BOOL)on
+                                         error:(NSError**)error;
+@end
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            src_root = Path(tmp)
+            header = self._write_temp_header(
+                src_root,
+                'ios/third_party/earl_grey2/src/AppFramework/Matcher/'
+                'GREYMatchers.h',
+                header_content,
+            )
+            metadata, errors = extract_eg_metadata.extract_metadata(
+                src_root=src_root,
+                header_paths=[header],
+            )
+            self.assertEqual(errors, [])
+
+            method = metadata['classes']['GREYMatchers']['methods'][
+                'matcherForSwitchWithOnState:error:'
+            ]
+            self.assertEqual(
+                method['json_schema']['properties']['on']['description'],
+                'Expected state where @c on is @c YES or @c NO',
+            )
+            self.assertEqual(
+                method['params'][1]['description'],
+                'Optional error output.',
+            )
+            self.assertEqual(
+                method['return_doc'],
+                'A matcher for the switch state.',
+            )
+
 
 if __name__ == '__main__':
     unittest.main()

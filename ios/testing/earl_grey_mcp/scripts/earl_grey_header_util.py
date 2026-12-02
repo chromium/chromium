@@ -12,11 +12,20 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
 import re
+import sys
 
 try:
     import yaml
 except ImportError:
-    import pyyaml as yaml
+    try:
+        import pyyaml as yaml
+    except ImportError:
+        # GN actions execute standalone `cpython3 -ES`, which excludes
+        # `vpython3` wheels and `PYTHONPATH`. Fall back to `//third_party`.
+        _third_party_dir = Path(__file__).resolve().parents[4] / 'third_party'
+        if _third_party_dir.is_dir() and str(_third_party_dir) not in sys.path:
+            sys.path.append(str(_third_party_dir))
+        import pyyaml as yaml
 
 
 # Detects the beginning of an Objective-C method declaration by matching the
@@ -162,6 +171,7 @@ def discover_earlgrey_headers(
     """
     domain_headers: dict[str, list[Path]] = {g.domain_id: [] for g in rules}
     seen: set[Path] = set()
+    src_root = src_root.resolve()
 
     for group in rules:
         for pattern in group.includes:

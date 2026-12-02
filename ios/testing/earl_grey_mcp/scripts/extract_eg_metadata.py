@@ -35,6 +35,7 @@ MAX_DOMAINS = 20
 MAX_CLASSES_PER_DOMAIN = 25
 MAX_CATEGORIES_PER_CLASS = 35
 MAX_METHODS_PER_CATEGORY = 35
+MAX_SUPPLEMENTAL_METHODS_PER_CATEGORY = 60
 
 DEFAULT_CATEGORY_NAME = 'General'
 
@@ -48,6 +49,24 @@ _INTERFACE_RE = re.compile(
     r'^\s*@interface\s+([A-Za-z_][A-Za-z0-9_]*)'
     r'(?:\s*:\s*([A-Za-z_][A-Za-z0-9_]*)|\s*\(\s*([A-Za-z0-9_]*)\s*\))?'
 )
+
+# Matches `@protocol ProtocolName` definition blocks, ignoring forward
+# declarations (e.g. `@protocol Foo;`) via negative lookahead `(?!.*;)`.
+# Group 1: protocol name.
+_PROTOCOL_RE = re.compile(r'^\s*@protocol\s+([A-Za-z_][A-Za-z0-9_]*)\b(?!.*;)')
+
+_PROTOCOL_TO_CLASS_MAP: dict[str, str] = {
+    'GREYInteraction': 'GREYElementInteraction',
+}
+
+# Default category names for core classes lacking #pragma mark sections.
+_DEFAULT_CATEGORY_BY_CLASS: dict[str, str] = {
+    'ElementSelector': 'Element Selectors',
+    'FakeSystemIdentity': 'Fake System Identity',
+    'GREYActions': 'Actions',
+    'GREYElementInteraction': 'Element Interaction',
+    'GREYMatchers': 'Matchers',
+}
 
 # Marks the closing `@end` boundary of an `@interface` block.
 _END_RE = re.compile(r'^\s*@end\b')
@@ -98,13 +117,31 @@ _CPP_ENUM_RE = re.compile(
 DomainGroup = earl_grey_header_util.DomainGroup
 
 
+# Doxygen block-level section tags that terminate a preceding `@param` or
+# `@return` clause (excluding inline tags such as `@c`).
+_DOXYGEN_SECTION_TAG_PAT = (
+    r'@(?:param(?:\[[^\]]*\])?|returns?|throws|note|remark|warning'
+    r'|deprecated|see)\b'
+)
+
+
 def _extract_param_description(docstring: str, param_name: str) -> str:
-    """Extracts the sentence(s) in `docstring` referencing `param_name`."""
+    """Extracts the description in `docstring` for `param_name`."""
+    # Third-party EarlGrey 2 headers in `_SUPPLEMENTAL_CORE_HEADERS` use
+    # Doxygen `@param` tags instead of Chromium's backticked parameter style.
+    param_tag_re = re.compile(
+        rf'@param(?:\[[^\]]*\])?\s+{re.escape(param_name)}\b\s*'
+        rf'(.*?)(?=\s*{_DOXYGEN_SECTION_TAG_PAT}|$)',
+        re.IGNORECASE | re.DOTALL,
+    )
+    match = param_tag_re.search(docstring)
+    if match and match.group(1).strip():
+        return match.group(1).strip()
+
     sentences = re.split(r'(?<=[.!?])\s+', docstring.strip())
     pattern = re.compile(
         rf'`{re.escape(param_name)}`'
-        rf'|`[^`]*\b{re.escape(param_name)}\b[^`]*`'
-        rf'|@param\s+{re.escape(param_name)}\b',
+        rf'|`[^`]*\b{re.escape(param_name)}\b[^`]*`',
         re.IGNORECASE,
     )
     matching = [s.strip() for s in sentences if pattern.search(s)]
@@ -117,6 +154,16 @@ def _extract_return_description(docstring: str, return_type: str) -> str:
     """Extracts the return value description from `docstring`."""
     if return_type in ('void', 'IBAction'):
         return 'Void (no return value).'
+    # Extract Doxygen `@return` / `@returns` tags used by third-party EarlGrey 2
+    # headers in `_SUPPLEMENTAL_CORE_HEADERS`.
+    return_tag_re = re.compile(
+        rf'@returns?\b\s*(.*?)(?=\s*{_DOXYGEN_SECTION_TAG_PAT}|$)',
+        re.IGNORECASE | re.DOTALL,
+    )
+    match = return_tag_re.search(docstring)
+    if match and match.group(1).strip():
+        return match.group(1).strip()
+
     sentences = re.split(r'(?<=[.!?])\s+', docstring.strip())
     matching = [
         s.strip()
@@ -307,11 +354,33 @@ def _schema_for_objc_type(
     }
 
 
-# Selectors that are internal singleton accessors or observer registration hooks
-# rather than test actuation/observation tools.
+# Supplemental core EarlGrey 2 framework and handle factory headers indexed into
+# `eg_metadata.json` alongside `*AppInterface` and `*EarlGreyImpl` helpers.
+_SUPPLEMENTAL_CORE_HEADERS: tuple[str, ...] = (
+    'ios/third_party/earl_grey2/src/TestLib/EarlGreyImpl/EarlGreyImpl.h',
+    'ios/third_party/earl_grey2/src/AppFramework/Core/GREYElementInteraction.h',
+    'ios/third_party/earl_grey2/src/AppFramework/Core/GREYInteraction.h',
+    'ios/third_party/earl_grey2/src/AppFramework/Matcher/GREYMatchers.h',
+    'ios/third_party/earl_grey2/src/AppFramework/Action/GREYActions.h',
+    'ios/web/public/test/element_selector.h',
+    'ios/chrome/browser/signin/model/fake_system_identity.h',
+)
+
+# Headers scanned for enum definitions referenced by bridged method parameters.
+_SUPPLEMENTAL_ENUM_HEADERS: tuple[str, ...] = (
+    'ios/testing/earl_grey/app_launch_configuration.h',
+    'ios/third_party/earl_grey2/src/CommonLib/GREYConstants.h',
+)
+
+# Selectors that are internal singleton accessors, initializers, or observer
+# registration hooks rather than test actuation/observation tools.
 _EXCLUDED_SELECTORS: frozenset[str] = frozenset(
     {
         'addObserver:',
+        'encodeWithCoder:',
+        'init',
+        'initWithCoder:',
+        'initWithElementMatcher:',
         'invokedFromFile:lineNumber:',
         'removeObserver:',
         'setUpHelper',
@@ -332,9 +401,19 @@ def is_singleton_helper_class(
     return class_name.endswith(('EarlGreyImpl', 'EarlGreyUIImpl'))
 
 
-def _should_skip_method(selector: str, params: list[dict[str, str]]) -> bool:
+def _should_skip_method(
+    selector: str,
+    params: list[dict[str, str]],
+    full_decl: str = '',
+) -> bool:
     """Returns True if `selector` is an internal or unbridgeable method."""
     if selector in _EXCLUDED_SELECTORS:
+        return True
+    # Skip methods with Objective-C blocks (`^`) or `va_list` arguments, which
+    # cannot be serialized over JSON or bridged dynamically. Checking
+    # `full_decl` catches them even when nested parentheses break regex
+    # parameter parsing.
+    if '^' in full_decl or 'va_list' in full_decl:
         return True
     return any('FeatureRef' in p['type'] for p in params)
 
@@ -416,6 +495,51 @@ def extract_enums_from_text(content: str) -> dict[str, list[dict[str, Any]]]:
     return enums
 
 
+def _extract_preceding_comments(
+    lines: list[str], start_line_idx: int
+) -> tuple[list[str], int]:
+    """Collects contiguous preceding `//` or `/** ... */` comment lines.
+
+    Walks backwards from `start_line_idx - 1`. Returns `(comment_lines,
+    comment_start_line_idx)` where `comment_lines` is ordered top-down.
+    """
+    current_idx = start_line_idx - 1
+    if current_idx < 0:
+        return [], start_line_idx
+
+    # Check if immediately preceded by `//` comments.
+    if lines[current_idx].strip().startswith('//'):
+        return earl_grey_header_util.extract_preceding_comments(
+            lines, start_line_idx
+        )
+
+    # Third-party EarlGrey 2 headers in `_SUPPLEMENTAL_CORE_HEADERS` use
+    # `/** ... */` block comments rather than `//` comments, so extract them to
+    # preserve MCP tool documentation for core framework APIs.
+    if lines[current_idx].strip().endswith('*/'):
+        raw_lines: list[str] = []
+        while current_idx >= 0:
+            line_str = lines[current_idx].strip()
+            raw_lines.append(line_str)
+            if '/*' in line_str:
+                break
+            current_idx -= 1
+        raw_lines.reverse()
+        cleaned_lines: list[str] = []
+        for raw in raw_lines:
+            text = raw
+            if text.startswith('/*'):
+                text = text[2:]
+            if text.endswith('*/'):
+                text = text[:-2]
+            text = text.strip().lstrip('*').strip()
+            if text:
+                cleaned_lines.append(text)
+        return cleaned_lines, current_idx
+
+    return [], start_line_idx
+
+
 def _parse_interface_declaration(
     line: str,
     lines: list[str],
@@ -424,19 +548,28 @@ def _parse_interface_declaration(
     domain_id: str,
     rel_path: str,
 ) -> tuple[dict[str, Any], str]:
-    """Parses an `@interface` line and updates `classes_by_name`.
+    """Parses an `@interface` or mapped `@protocol` line.
 
-    Returns `(class_info, category)`.
+    Updates `classes_by_name` and returns `(class_info, category)`.
     """
     iface_match = _INTERFACE_RE.match(line)
-    assert iface_match is not None
-    class_name = iface_match.group(1)
-    superclass = iface_match.group(2)
-    category_ext = iface_match.group(3)
-    category = category_ext if category_ext else DEFAULT_CATEGORY_NAME
-    raw_comments, _ = earl_grey_header_util.extract_preceding_comments(
-        lines, idx
+    proto_match = _PROTOCOL_RE.match(line) if not iface_match else None
+    if iface_match:
+        class_name = iface_match.group(1)
+        superclass = iface_match.group(2)
+        category_ext = iface_match.group(3)
+    elif proto_match and proto_match.group(1) in _PROTOCOL_TO_CLASS_MAP:
+        class_name = _PROTOCOL_TO_CLASS_MAP[proto_match.group(1)]
+        superclass = None
+        category_ext = None
+    else:
+        raise ValueError(f'Invalid interface or protocol line: {line}')
+
+    default_cat = _DEFAULT_CATEGORY_BY_CLASS.get(
+        class_name, DEFAULT_CATEGORY_NAME
     )
+    category = category_ext if category_ext else default_cat
+    raw_comments, _ = _extract_preceding_comments(lines, idx)
     class_doc = earl_grey_header_util.clean_comment_text(raw_comments)
 
     if class_name not in classes_by_name:
@@ -449,8 +582,11 @@ def _parse_interface_declaration(
             'categories': {},
             'methods': {},
         }
-    elif superclass and not classes_by_name[class_name]['superclass']:
-        classes_by_name[class_name]['superclass'] = superclass
+    else:
+        if superclass and not classes_by_name[class_name]['superclass']:
+            classes_by_name[class_name]['superclass'] = superclass
+        if class_doc and not classes_by_name[class_name]['docstring']:
+            classes_by_name[class_name]['docstring'] = class_doc
     return classes_by_name[class_name], category
 
 
@@ -467,11 +603,9 @@ def _parse_method_entry(
 
     Updates `current_class` and returns `(end_idx, errors)`.
     """
-    # Collects preceding `//` docstring comments immediately above the method.
+    # Collects preceding docstring comments immediately above the method.
     decl_start_line = idx + 1
-    raw_comments, _ = earl_grey_header_util.extract_preceding_comments(
-        lines, idx
-    )
+    raw_comments, _ = _extract_preceding_comments(lines, idx)
     docstring = earl_grey_header_util.clean_comment_text(raw_comments)
 
     # Reads lines until the declaration terminates with `;` or `{`.
@@ -504,7 +638,7 @@ def _parse_method_entry(
     ]
 
     # Filters out internal runtime hooks or unsupported parameter types.
-    if _should_skip_method(selector, params):
+    if _should_skip_method(selector, params, full_decl):
         return end_idx, errors
 
     # Enforces that the docstring explains functionality, parameters in
@@ -589,8 +723,11 @@ def parse_header_file(
         idx += 1
         line = lines[idx]
 
-        # Detect `@interface`.
-        if _INTERFACE_RE.match(line):
+        # Detect `@interface` or mapped `@protocol`.
+        if _INTERFACE_RE.match(line) or (
+            (m := _PROTOCOL_RE.match(line))
+            and m.group(1) in _PROTOCOL_TO_CLASS_MAP
+        ):
             current_class, current_category = _parse_interface_declaration(
                 line, lines, idx, classes_by_name, domain_id, rel_path
             )
@@ -623,7 +760,7 @@ def parse_header_file(
                 current_category,
                 enums,
                 rel_path,
-                strict_docstrings,
+                strict_docstrings=strict_docstrings,
             )
             errors.extend(method_errors)
             continue
@@ -642,6 +779,9 @@ def validate_hierarchy_caps(
     max_classes_per_domain: int = MAX_CLASSES_PER_DOMAIN,
     max_categories_per_class: int = MAX_CATEGORIES_PER_CLASS,
     max_methods_per_category: int = MAX_METHODS_PER_CATEGORY,
+    max_supplemental_methods_per_category: int = (
+        MAX_SUPPLEMENTAL_METHODS_PER_CATEGORY
+    ),
 ) -> list[str]:
     """Validates breadth caps at every level of the hierarchy."""
     errors: list[str] = []
@@ -683,17 +823,23 @@ def validate_hierarchy_caps(
                 f'helper interfaces.'
             )
 
+        is_supplemental = header in _SUPPLEMENTAL_CORE_HEADERS
+        eff_max_methods = (
+            max_supplemental_methods_per_category
+            if is_supplemental
+            else max_methods_per_category
+        )
         for category_name, selectors in sorted(categories.items()):
-            if len(selectors) > max_methods_per_category:
+            if len(selectors) > eff_max_methods:
                 errors.append(
                     f'Hierarchy Breadth Cap Exceeded at Level 4 (Methods in '
                     f'Category `{class_name} > {category_name}` in '
                     f'`{header}`): Found {len(selectors)} methods, which '
-                    f'exceeds the cap of {max_methods_per_category}.\n'
+                    f'exceeds the cap of {eff_max_methods}.\n'
                     f'  How to rebalance: Add `#pragma mark - <Subcategory>` '
                     f'annotations in `{header}` to partition '
                     f'`{category_name}` into smaller logical sections '
-                    f'(<= {max_methods_per_category} methods each), or move '
+                    f'(<= {eff_max_methods} methods each), or move '
                     f'related methods into a dedicated `*AppInterface`.'
                 )
 
@@ -710,6 +856,9 @@ def extract_metadata(
     max_classes_per_domain: int = MAX_CLASSES_PER_DOMAIN,
     max_categories_per_class: int = MAX_CATEGORIES_PER_CLASS,
     max_methods_per_category: int = MAX_METHODS_PER_CATEGORY,
+    max_supplemental_methods_per_category: int = (
+        MAX_SUPPLEMENTAL_METHODS_PER_CATEGORY
+    ),
     strict_docstrings: bool = True,
 ) -> tuple[dict[str, Any], list[str]]:
     """Extracts full metadata dictionary and validation errors."""
@@ -754,15 +903,17 @@ def extract_metadata(
 
     enums: dict[str, list[dict[str, Any]]] = {}
 
-    # Pass 1: Extract enums across all headers (plus app_launch_configuration.h
-    # for RelaunchPolicy) so schemas can reference them.
+    # Pass 1: Extract enums across all headers (plus supplemental enum headers
+    # such as app_launch_configuration.h and GREYConstants.h) so schemas can
+    # reference them.
     if header_paths is not None:
         enum_headers = list(header_paths)
     else:
         enum_headers = [h for g in domain_groups.values() for h in g.headers]
-    launch_cfg = src_root / 'ios/testing/earl_grey/app_launch_configuration.h'
-    if launch_cfg.exists():
-        enum_headers.append(launch_cfg)
+    for rel_enum_header in _SUPPLEMENTAL_ENUM_HEADERS:
+        enum_hdr_path = src_root / rel_enum_header
+        if enum_hdr_path.exists():
+            enum_headers.append(enum_hdr_path)
     for header_path in enum_headers:
         resolved = header_path.resolve()
         if resolved.exists():
@@ -785,11 +936,14 @@ def extract_metadata(
             except ValueError:
                 rel_path = resolved.name
 
+            file_strict_docstrings = (
+                strict_docstrings and rel_path not in _SUPPLEMENTAL_CORE_HEADERS
+            )
             parsed_classes, errors = parse_header_file(
                 resolved,
                 rel_path,
                 enums,
-                strict_docstrings=strict_docstrings,
+                strict_docstrings=file_strict_docstrings,
                 domain_id=domain_id,
             )
             all_errors.extend(errors)
@@ -799,8 +953,11 @@ def extract_metadata(
                 if cname not in classes:
                     classes[cname] = cls_info
                 else:
-                    # Merge categories and methods from category headers.
+                    # Merge categories and methods from category/protocol
+                    # headers.
                     existing = classes[cname]
+                    if cls_info['superclass'] and not existing['superclass']:
+                        existing['superclass'] = cls_info['superclass']
                     if cls_info['docstring'] and not existing['docstring']:
                         existing['docstring'] = cls_info['docstring']
                     for cat_name, sels in cls_info['categories'].items():
@@ -831,6 +988,9 @@ def extract_metadata(
         max_classes_per_domain=max_classes_per_domain,
         max_categories_per_class=max_categories_per_class,
         max_methods_per_category=max_methods_per_category,
+        max_supplemental_methods_per_category=(
+            max_supplemental_methods_per_category
+        ),
     )
     all_errors.extend(cap_errors)
 
@@ -893,9 +1053,10 @@ def main(argv: list[str] | None = None) -> int:
         help='Path to mcp_domains.yaml (defaults to %(default)s).',
     )
     args = parser.parse_args(argv)
+    src_root = args.src_root.resolve()
     rules = earl_grey_header_util.load_domain_rules(args.rules_path)
     domain_groups = earl_grey_header_util.discover_earlgrey_headers(
-        args.src_root, rules=rules
+        src_root, rules=rules
     )
     headers: list[Path]
     if args.headers:

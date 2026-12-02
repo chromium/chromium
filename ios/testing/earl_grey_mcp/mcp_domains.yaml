@@ -21,6 +21,12 @@ domains:
     description: "Base EarlGrey test utilities, AppLaunchManager, and coverage helpers."
     include:
       - ios/testing/earl_grey/app_launch_manager.h
+      - ios/third_party/earl_grey2/src/TestLib/EarlGreyImpl/EarlGreyImpl.h
+      - ios/third_party/earl_grey2/src/AppFramework/Core/GREYElementInteraction.h
+      - ios/third_party/earl_grey2/src/AppFramework/Core/GREYInteraction.h
+      - ios/third_party/earl_grey2/src/AppFramework/Matcher/GREYMatchers.h
+      - ios/third_party/earl_grey2/src/AppFramework/Action/GREYActions.h
+      - ios/web/public/test/element_selector.h
 
   - id: chrome_earlgrey
     description: "Core ChromeEarlGrey, ChromeEarlGreyUI, ChromeMatchers, and actions."
@@ -50,6 +56,7 @@ domains:
       - ios/chrome/browser/google_one/**/*_app_interface.h
       - ios/chrome/browser/ntp/**/*_app_interface.h
       - ios/chrome/browser/signin/**/*_app_interface.h
+      - ios/chrome/browser/signin/**/*fake_system_identity.h
     exclude:
       - ios/chrome/browser/authentication/test/signin_earl_grey_app_interface.h
 
