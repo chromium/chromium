@@ -431,6 +431,11 @@ class WrappedSkiaGaneshCompoundImageRepresentation
     wrapped()->EndReadAccess();
     NotifyEndAccess(AccessMode::kRead);
   }
+
+  std::vector<scoped_refptr<GaneshTextureHolder>> GetGaneshTextureHolders()
+      final {
+    return wrapped()->GetGaneshTextureHolders();
+  }
 };
 
 class WrappedSkiaGraphiteCompoundImageRepresentation
