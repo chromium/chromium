@@ -5,7 +5,10 @@
 #include "ui/message_center/views/notification_view_base.h"
 
 #include <memory>
+#include <utility>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -32,6 +35,7 @@
 #include "ui/message_center/public/cpp/notification_types.h"
 #include "ui/message_center/views/notification_control_buttons_view.h"
 #include "ui/message_center/views/notification_header_view.h"
+#include "ui/message_center/views/notification_input_container.h"
 #include "ui/message_center/views/notification_view.h"
 #include "ui/message_center/views/padded_button.h"
 #include "ui/message_center/views/proportional_image_view.h"
@@ -126,12 +130,16 @@ class NotificationTestDelegate : public NotificationDelegate {
     clicked_ = true;
     clicked_button_index_ = button_index.value_or(false);
     submitted_reply_string_ = reply.value_or(std::u16string());
+    if (on_click_closure_) {
+      std::move(on_click_closure_).Run();
+    }
   }
 
   void Reset() {
     clicked_ = false;
     clicked_button_index_ = -1;
     submitted_reply_string_.clear();
+    on_click_closure_.Reset();
   }
 
   bool clicked() const { return clicked_; }
@@ -146,6 +154,9 @@ class NotificationTestDelegate : public NotificationDelegate {
   void set_expecting_reply_submission(bool expecting) {
     expecting_reply_submission_ = expecting;
   }
+  void set_on_click_closure(base::OnceClosure closure) {
+    on_click_closure_ = std::move(closure);
+  }
 
  private:
   ~NotificationTestDelegate() override = default;
@@ -156,6 +167,7 @@ class NotificationTestDelegate : public NotificationDelegate {
   bool expecting_click_ = false;
   bool expecting_button_click_ = false;
   bool expecting_reply_submission_ = false;
+  base::OnceClosure on_click_closure_;
 };
 
 }  // namespace
@@ -190,6 +202,8 @@ class NotificationViewBaseTest : public views::ViewsTestBase,
     notification_view_->SetExpanded(!notification_view_->IsExpanded());
   }
 
+  void DeleteNotificationView();
+
  protected:
   std::vector<ButtonInfo> CreateButtons(int number);
   std::unique_ptr<Notification> CreateSimpleNotification() const;
@@ -205,8 +219,16 @@ class NotificationViewBaseTest : public views::ViewsTestBase,
   void EndScroll();
   void ScrollBy(int dx);
   views::View* GetCloseButton();
+  views::View* actions_row() { return notification_view_->actions_row_; }
+  views::LabelButton* action_button(size_t index) {
+    return notification_view_->action_buttons_[index];
+  }
+  NotificationInputContainer* inline_reply() {
+    return notification_view_->inline_reply_;
+  }
 
   bool delete_on_preferred_size_changed_ = false;
+  bool notification_view_deleted_ = false;
   std::set<std::string> removed_ids_;
   scoped_refptr<NotificationTestDelegate> delegate_;
   raw_ptr<NotificationViewBase> notification_view_ = nullptr;
@@ -250,7 +272,8 @@ void NotificationViewBaseTest::SetUp() {
 }
 
 void NotificationViewBaseTest::TearDown() {
-  DCHECK(notification_view_ || delete_on_preferred_size_changed_);
+  CHECK(notification_view_ || delete_on_preferred_size_changed_ ||
+        notification_view_deleted_);
   if (notification_view_) {
     static_cast<views::View*>(notification_view_)->RemoveObserver(this);
     notification_view_->GetWidget()->Close();
@@ -258,6 +281,16 @@ void NotificationViewBaseTest::TearDown() {
   }
   MessageCenter::Shutdown();
   views::ViewsTestBase::TearDown();
+}
+
+void NotificationViewBaseTest::DeleteNotificationView() {
+  if (notification_view_) {
+    static_cast<views::View*>(notification_view_)->RemoveObserver(this);
+    views::Widget* widget = notification_view_->GetWidget();
+    notification_view_ = nullptr;
+    notification_view_deleted_ = true;
+    widget->CloseNow();
+  }
 }
 
 void NotificationViewBaseTest::OnViewPreferredSizeChanged(
@@ -562,6 +595,8 @@ TEST_F(NotificationViewBaseTest, TestInlineReply) {
   generator.ReleaseKey(ui::VKEY_RETURN, ui::EF_NONE);
   EXPECT_EQ(1, delegate_->clicked_button_index());
   EXPECT_EQ(u"test", delegate_->submitted_reply_string());
+  EXPECT_TRUE(
+      notification_view()->inline_reply_->textfield()->GetText().empty());
 
   // Reset values.
   delegate_->Reset();
@@ -594,6 +629,99 @@ TEST_F(NotificationViewBaseTest, TestInlineReply) {
                         .CenterPoint();
   generator.MoveMouseTo(cursor_location);
   generator.ClickLeftButton();
+  EXPECT_EQ(1, delegate_->clicked_button_index());
+  EXPECT_EQ(u"test", delegate_->submitted_reply_string());
+}
+
+// Verifies that a `VKEY_RETURN` inline reply submission is safe when
+// `NotificationDelegate::Click` synchronously closes the widget.
+TEST_F(NotificationViewBaseTest, TestDeleteOnInlineReplyReturnKey) {
+  std::unique_ptr<Notification> notification = CreateSimpleNotification();
+  delegate_->set_expecting_reply_submission(true);
+
+  std::vector<ButtonInfo> buttons = CreateButtons(2);
+  buttons[1].placeholder = std::u16string();
+  notification->set_buttons(buttons);
+  UpdateNotificationViews(*notification);
+  notification_view()->GetWidget()->Show();
+
+  if (!notification_view()->IsExpanded()) {
+    ToggleExpanded();
+  }
+  ASSERT_TRUE(actions_row()->GetVisible());
+
+  {
+    ui::test::EventGenerator generator(
+        GetRootWindow(notification_view()->GetWidget()));
+
+    // Open and focus the inline reply textfield.
+    views::LabelButton* reply_button = action_button(1);
+    generator.MoveMouseTo(reply_button->GetBoundsInScreen().CenterPoint());
+    generator.ClickLeftButton();
+    NotificationInputContainer* reply = inline_reply();
+    ASSERT_TRUE(reply->GetVisible());
+    ASSERT_TRUE(reply->textfield()->HasFocus());
+
+    for (ui::KeyboardCode keycode :
+         {ui::VKEY_T, ui::VKEY_E, ui::VKEY_S, ui::VKEY_T}) {
+      generator.PressKey(keycode, ui::EF_NONE);
+      generator.ReleaseKey(keycode, ui::EF_NONE);
+    }
+
+    delegate_->set_on_click_closure(
+        base::BindOnce(&NotificationViewBaseTest::DeleteNotificationView,
+                       base::Unretained(this)));
+    generator.PressKey(ui::VKEY_RETURN, ui::EF_NONE);
+  }
+
+  EXPECT_EQ(nullptr, notification_view());
+  EXPECT_EQ(1, delegate_->clicked_button_index());
+  EXPECT_EQ(u"test", delegate_->submitted_reply_string());
+}
+
+// Verifies that an inline reply submission with the send button is safe when
+// `NotificationDelegate::Click` synchronously closes the widget.
+TEST_F(NotificationViewBaseTest, TestDeleteOnInlineReplySendButton) {
+  std::unique_ptr<Notification> notification = CreateSimpleNotification();
+  delegate_->set_expecting_reply_submission(true);
+
+  std::vector<ButtonInfo> buttons = CreateButtons(2);
+  buttons[1].placeholder = std::u16string();
+  notification->set_buttons(buttons);
+  UpdateNotificationViews(*notification);
+  notification_view()->GetWidget()->Show();
+
+  if (!notification_view()->IsExpanded()) {
+    ToggleExpanded();
+  }
+  ASSERT_TRUE(actions_row()->GetVisible());
+
+  {
+    ui::test::EventGenerator generator(
+        GetRootWindow(notification_view()->GetWidget()));
+
+    // Open and focus the inline reply textfield.
+    views::LabelButton* reply_button = action_button(1);
+    generator.MoveMouseTo(reply_button->GetBoundsInScreen().CenterPoint());
+    generator.ClickLeftButton();
+    NotificationInputContainer* reply = inline_reply();
+    ASSERT_TRUE(reply->GetVisible());
+    ASSERT_TRUE(reply->textfield()->HasFocus());
+
+    for (ui::KeyboardCode keycode :
+         {ui::VKEY_T, ui::VKEY_E, ui::VKEY_S, ui::VKEY_T}) {
+      generator.PressKey(keycode, ui::EF_NONE);
+      generator.ReleaseKey(keycode, ui::EF_NONE);
+    }
+
+    delegate_->set_on_click_closure(
+        base::BindOnce(&NotificationViewBaseTest::DeleteNotificationView,
+                       base::Unretained(this)));
+    generator.MoveMouseTo(reply->button()->GetBoundsInScreen().CenterPoint());
+    generator.ClickLeftButton();
+  }
+
+  EXPECT_EQ(nullptr, notification_view());
   EXPECT_EQ(1, delegate_->clicked_button_index());
   EXPECT_EQ(u"test", delegate_->submitted_reply_string());
 }
