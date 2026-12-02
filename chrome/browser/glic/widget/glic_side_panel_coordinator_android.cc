@@ -97,12 +97,13 @@ void GlicSidePanelCoordinatorAndroid::Show(const ShowOptions& options) {
     // If the sheet failed to show (e.g. due to being suppressed by a
     // TokenHolder, or placed in a queue behind a higher priority sheet), the
     // Java layer will NOT fire the onBottomSheetClosed callback. We must
-    // immediately transition to closed so we don't leak state and deadlock
+    // immediately transition to closed and notify observers even if `state_`
+    // was already `kClosed`, so we don't leave an active embedder and deadlock
     // future Close() calls.
     if (co_browse_views_) {
       co_browse_views_->OnPanelClosed();
     }
-    SetState(State::kClosed);
+    SetState(State::kClosed, /*force_notify=*/true);
   }
   pending_show_options_.reset();
   restore_expanded_on_recreation_ = false;
@@ -219,8 +220,8 @@ void GlicSidePanelCoordinatorAndroid::EnsureBottomSheetBridgeCreated() {
   }
 }
 
-void GlicSidePanelCoordinatorAndroid::SetState(State state) {
-  if (state_ == state) {
+void GlicSidePanelCoordinatorAndroid::SetState(State state, bool force_notify) {
+  if (state_ == state && !force_notify) {
     return;
   }
   state_ = state;

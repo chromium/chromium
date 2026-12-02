@@ -57,7 +57,7 @@ class GlicSidePanelCoordinatorAndroid
   void OnOpened(bool is_expanded) override;
 
  private:
-  void SetState(State state);
+  void SetState(State state, bool force_notify = false);
   void SaveStateBeforeDeactivation();
   void OnTabDidActivate(tabs::TabInterface* tab);
   void OnTabWillDeactivate(tabs::TabInterface* tab);

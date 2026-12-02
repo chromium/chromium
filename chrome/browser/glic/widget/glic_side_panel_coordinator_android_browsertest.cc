@@ -451,4 +451,23 @@ IN_PROC_BROWSER_TEST_F(GlicSidePanelCoordinatorAndroidBrowserTest,
   coordinator->SuppressBottomSheetForTesting(false);
 }
 
+IN_PROC_BROWSER_TEST_F(GlicSidePanelCoordinatorAndroidBrowserTest,
+                       FailedShowFromClosedNotifiesStateCallbacks) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  auto* coordinator = GetSidePanelCoordinatorAndroid(tab);
+  ASSERT_EQ(coordinator->state(), GlicSidePanelCoordinator::State::kClosed);
+
+  base::test::TestFuture<GlicSidePanelCoordinator::State> state_future;
+  base::CallbackListSubscription subscription =
+      coordinator->AddStateCallback(state_future.GetRepeatingCallback());
+
+  coordinator->SuppressBottomSheetForTesting(true);
+  ShowNativeFre(tab);
+
+  EXPECT_EQ(state_future.Take(), GlicSidePanelCoordinator::State::kClosed);
+  EXPECT_EQ(coordinator->state(), GlicSidePanelCoordinator::State::kClosed);
+
+  coordinator->SuppressBottomSheetForTesting(false);
+}
+
 }  // namespace glic
