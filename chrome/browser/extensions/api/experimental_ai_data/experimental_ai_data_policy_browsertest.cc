@@ -17,6 +17,8 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/policy/core/common/policy_pref_names.h"
+#include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
@@ -71,20 +73,32 @@ class ExperimentalAiDataPolicyBrowserTest
     return browser()->GetActiveTabInterface()->GetContents();
   }
 
+  base::expected<base::ListValue, std::string> CollectWithSpecifier(
+      const AiDataKeyedService::AiDataSpecifier& specifier,
+      std::optional<int> target_tab_id = std::nullopt,
+      content::BrowserContext* context = nullptr,
+      api_test_utils::FunctionMode mode = api_test_utils::FunctionMode::kNone) {
+    const int tab_id = target_tab_id.value_or(
+        sessions::SessionTabHelper::IdForTab(contents()).id());
+    auto function = base::MakeRefCounted<
+        ExperimentalAiDataGetAiDataWithSpecifierFunction>();
+    const std::string bytes = specifier.SerializeAsString();
+    base::ListValue args;
+    args.Append(tab_id);
+    args.Append(base::Value(std::vector<uint8_t>(bytes.begin(), bytes.end())));
+    function->set_extension(extension_);
+    return api_test_utils::RunFunctionAndReturnExpected(
+        function, std::move(args), context ? context : GetProfile(), mode);
+  }
+
   base::expected<base::ListValue, std::string> Collect(
       bool include_tabs = true,
       int max_tabs_for_text_collection = 10,
       std::optional<int> target_tab_id = std::nullopt,
       content::BrowserContext* context = nullptr,
       api_test_utils::FunctionMode mode = api_test_utils::FunctionMode::kNone) {
-    const int tab_id = target_tab_id.value_or(
-        sessions::SessionTabHelper::IdForTab(contents()).id());
-    scoped_refptr<ExperimentalAiDataApiFunction> function;
-    base::ListValue args;
     if (GetParam() ==
         functions::EXPERIMENTALAIDATA_PRIVATE_GETAIDATAWITHSPECIFIER) {
-      function = base::MakeRefCounted<
-          ExperimentalAiDataGetAiDataWithSpecifierFunction>();
       AiDataKeyedService::AiDataSpecifier specifier;
       if (include_tabs) {
         auto* tab_specifier =
@@ -95,18 +109,17 @@ class ExperimentalAiDataPolicyBrowserTest
             max_tabs_for_text_collection > 0);
         tab_specifier->set_tab_limit(max_tabs_for_text_collection);
       }
-      const std::string bytes = specifier.SerializeAsString();
-      args.Append(tab_id);
-      args.Append(
-          base::Value(std::vector<uint8_t>(bytes.begin(), bytes.end())));
-    } else {
-      CHECK_EQ(GetParam(), functions::EXPERIMENTALAIDATA_PRIVATE_GETAIDATA);
-      function = base::MakeRefCounted<ExperimentalAiDataGetAiDataFunction>();
-      args.Append(0);       // domNodeId.
-      args.Append("");      // frameId.
-      args.Append("");      // userInput.
-      args.Append(tab_id);  // tabId.
+      return CollectWithSpecifier(specifier, target_tab_id, context, mode);
     }
+    CHECK_EQ(GetParam(), functions::EXPERIMENTALAIDATA_PRIVATE_GETAIDATA);
+    const int tab_id = target_tab_id.value_or(
+        sessions::SessionTabHelper::IdForTab(contents()).id());
+    auto function = base::MakeRefCounted<ExperimentalAiDataGetAiDataFunction>();
+    base::ListValue args;
+    args.Append(0);       // domNodeId.
+    args.Append("");      // frameId.
+    args.Append("");      // userInput.
+    args.Append(tab_id);  // tabId.
     function->set_extension(extension_);
     return api_test_utils::RunFunctionAndReturnExpected(
         function, std::move(args), context ? context : GetProfile(), mode);
@@ -232,6 +245,45 @@ IN_PROC_BROWSER_TEST_P(ExperimentalAiDataPolicyBrowserTest,
             data.page_context().url());
   EXPECT_EQ(std::string::npos,
             data.SerializeAsString().find("Protected cached page text"));
+}
+
+IN_PROC_BROWSER_TEST_P(ExperimentalAiDataPolicyBrowserTest,
+                       RespectsDisableScreenshotsPolicy) {
+  GetProfile()->GetPrefs()->SetBoolean(
+      policy::policy_prefs::kDisableScreenshots, true);
+
+  if (GetParam() == functions::EXPERIMENTALAIDATA_PRIVATE_GETAIDATA) {
+    auto result = Collect();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ("Failed to capture tab: screenshots disabled", result.error());
+    return;
+  }
+
+  // Requests that do not ask for a screenshot continue to succeed.
+  auto without_screenshot = Collect(/*include_tabs=*/false);
+  ASSERT_TRUE(without_screenshot.has_value()) << without_screenshot.error();
+  ASSERT_EQ(1u, without_screenshot->size());
+  const auto& bytes = (*without_screenshot)[0].GetBlob();
+  AiDataKeyedService::BrowserData data;
+  ASSERT_TRUE(data.ParseFromArray(bytes.data(), bytes.size()));
+  EXPECT_FALSE(data.page_context().has_tab_screenshot());
+
+  // Both explicit tab_screenshot and default_data trigger screenshot capture
+  // and must be rejected when screenshots are disabled by policy.
+  for (bool use_default_data : {false, true}) {
+    SCOPED_TRACE(use_default_data ? "default_data" : "tab_screenshot");
+    AiDataKeyedService::AiDataSpecifier specifier;
+    auto* foreground = specifier.mutable_browser_data_collection_specifier()
+                           ->mutable_foreground_tab_page_context_specifier();
+    if (use_default_data) {
+      foreground->set_default_data(true);
+    } else {
+      foreground->set_tab_screenshot(true);
+    }
+    auto result = CollectWithSpecifier(specifier);
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ("Failed to capture tab: screenshots disabled", result.error());
+  }
 }
 
 INSTANTIATE_TEST_SUITE_P(

@@ -231,8 +231,10 @@ bool ExperimentalAiDataApiFunction::PreRunValidation(std::string* error) {
 
 std::optional<std::string> ExperimentalAiDataApiFunction::StartDataCollection(
     content::WebContents* web_contents,
+    bool capture_screenshot,
     int max_tabs_for_text_collection) {
   CHECK(collection_page_guards_.empty());
+  capture_screenshot_ = capture_screenshot;
   // Keep the guards alive until the response, including serialization, so page
   // changes or tab closure invalidate data after collection finishes.
   collection_page_guards_.push_back(
@@ -278,14 +280,15 @@ ExperimentalAiDataApiFunction::GetDataCollectionError() const {
       return kPolicyBlockedHostError;
     }
   }
+  if (capture_screenshot_) {
+    // StartDataCollection always adds the target tab first.
+    auto screenshot_access = CheckScreenshotAccess(
+        collection_page_guards_.front()->GetWebContents());
+    if (!screenshot_access.has_value()) {
+      return ScreenshotAccessErrorToString(screenshot_access.error());
+    }
+  }
   return std::nullopt;
-}
-
-content::WebContents* ExperimentalAiDataApiFunction::GetTargetWebContents()
-    const {
-  CHECK(!collection_page_guards_.empty());
-  // StartDataCollection always adds the target before any other tabs.
-  return collection_page_guards_.front()->GetWebContents();
 }
 
 void ExperimentalAiDataApiFunction::OnDataCollected(
@@ -328,8 +331,10 @@ ExtensionFunction::ResponseAction ExperimentalAiDataGetAiDataFunction::Run() {
 
   // Pass the same limit to the guard and service so they cover the same pages.
   constexpr int kMaxTabsForTextCollection = 10;
-  if (auto error =
-          StartDataCollection(web_contents, kMaxTabsForTextCollection)) {
+  // GetAiData always captures a viewport screenshot via the default specifier.
+  const bool capture_screenshot = true;
+  if (auto error = StartDataCollection(web_contents, capture_screenshot,
+                                       kMaxTabsForTextCollection)) {
     return RespondNow(Error(*error));
   }
 
@@ -377,8 +382,13 @@ ExperimentalAiDataGetAiDataWithSpecifierFunction::Run() {
       tab_specifier.page_context_specifier().inner_text()
           ? tab_specifier.tab_limit()
           : 0;
-  if (auto error =
-          StartDataCollection(web_contents, max_tabs_for_text_collection)) {
+  const auto& foreground_specifier =
+      specifier.browser_data_collection_specifier()
+          .foreground_tab_page_context_specifier();
+  const bool capture_screenshot = foreground_specifier.default_data() ||
+                                  foreground_specifier.tab_screenshot();
+  if (auto error = StartDataCollection(web_contents, capture_screenshot,
+                                       max_tabs_for_text_collection)) {
     return RespondNow(Error(*error));
   }
 
@@ -429,16 +439,8 @@ ExperimentalAiDataGetApcSnapshotFunction::Run() {
 
   // APC options can omit frames, but screenshots still include their pixels.
   // Apply the same frame policy checks to every snapshot mode.
-  if (auto error = StartDataCollection(web_contents)) {
+  if (auto error = StartDataCollection(web_contents, capture_screenshot)) {
     return RespondNow(Error(*error));
-  }
-
-  if (capture_screenshot) {
-    auto screenshot_access = CheckScreenshotAccess(web_contents);
-    if (!screenshot_access.has_value()) {
-      return RespondNow(
-          Error(ScreenshotAccessErrorToString(screenshot_access.error())));
-    }
   }
 
   StartSnapshot(web_contents, capture_apc, capture_screenshot,
@@ -460,7 +462,7 @@ content::WebContents* ExperimentalAiDataApiFunction::GetTabById(int tab_id) {
 }
 
 base::expected<void, ScreenshotAccessError>
-ExperimentalAiDataGetApcSnapshotFunction::CheckScreenshotAccess(
+ExperimentalAiDataApiFunction::CheckScreenshotAccess(
     content::WebContents* web_contents) const {
   return ExtensionsBrowserClient::Get()->IsScreenshotRestricted(web_contents);
 }
@@ -537,12 +539,11 @@ void ExperimentalAiDataGetApcSnapshotFunction::OnSnapshotFetched(
       base::BindOnce(&SerializeSnapshot, std::move(result).value(), capture_apc,
                      capture_screenshot),
       base::BindOnce(
-          &ExperimentalAiDataGetApcSnapshotFunction::OnSnapshotSerialized, this,
-          capture_screenshot));
+          &ExperimentalAiDataGetApcSnapshotFunction::OnSnapshotSerialized,
+          this));
 }
 
 void ExperimentalAiDataGetApcSnapshotFunction::OnSnapshotSerialized(
-    bool capture_screenshot,
     base::expected<base::ListValue, std::string> result) {
   if (!result.has_value()) {
     Respond(Error(std::move(result).error()));
@@ -553,13 +554,6 @@ void ExperimentalAiDataGetApcSnapshotFunction::OnSnapshotSerialized(
   if (auto error = GetDataCollectionError()) {
     Respond(Error(*error));
     return;
-  }
-  if (capture_screenshot) {
-    auto screenshot_access = CheckScreenshotAccess(GetTargetWebContents());
-    if (!screenshot_access.has_value()) {
-      Respond(Error(ScreenshotAccessErrorToString(screenshot_access.error())));
-      return;
-    }
   }
   Respond(ArgumentList(std::move(result).value()));
 }
@@ -585,7 +579,8 @@ ExperimentalAiDataGetTextSurroundingSelectionFunction::Run() {
     return RespondNow(Error(kInvalidTabError));
   }
 
-  if (auto error = StartDataCollection(web_contents)) {
+  if (auto error = StartDataCollection(web_contents,
+                                       /*capture_screenshot=*/false)) {
     return RespondNow(Error(*error));
   }
 

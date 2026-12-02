@@ -12,6 +12,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
+#include "base/types/expected.h"
 #include "base/version_info/channel.h"
 #include "chrome/browser/extensions/api/experimental_ai_data/experimental_ai_data_api.h"
 #include "chrome/browser/profiles/profile.h"
@@ -22,6 +23,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "extensions/browser/api_test_utils.h"
+#include "extensions/browser/screenshot_access.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/features/feature_channel.h"
@@ -44,13 +46,24 @@ class PolicyTestFunction : public ExperimentalAiDataGetAiDataFunction {
   raw_ptr<content::WebContents> contents = nullptr;
   AiDataKeyedService::BrowserData data;
   base::OnceClosure during_collection;
+  bool capture_screenshot = false;
+  std::optional<ScreenshotAccessError> screenshot_access_error;
   bool collection_started = false;
 
  protected:
   ~PolicyTestFunction() override = default;
 
+  base::expected<void, ScreenshotAccessError> CheckScreenshotAccess(
+      content::WebContents* web_contents) const override {
+    EXPECT_EQ(contents, web_contents);
+    if (screenshot_access_error) {
+      return base::unexpected(*screenshot_access_error);
+    }
+    return base::ok();
+  }
+
   ResponseAction Run() override {
-    if (auto error = StartDataCollection(contents,
+    if (auto error = StartDataCollection(contents, capture_screenshot,
                                          /*max_tabs_for_text_collection=*/10)) {
       return RespondNow(Error(*error));
     }
@@ -265,6 +278,45 @@ TEST_F(ExperimentalAiDataPolicyTest, AllowsBlockedTabMetadata) {
   auto function = CreateFunction();
   // URLs and titles alone do not expose the contents of the blocked page.
   function->data.add_tabs()->set_url("https://blocked.test/");
+  EXPECT_TRUE(Run(function.get())) << function->GetError();
+}
+
+TEST_F(ExperimentalAiDataPolicyTest,
+       ScreenshotRestrictionsApplyBeforeAndDuringCollection) {
+  struct TestCase {
+    ScreenshotAccessError restriction;
+    const char* expected_error;
+  };
+  constexpr TestCase kTestCases[] = {
+      {.restriction = ScreenshotAccessError::kDisabledByPreferences,
+       .expected_error = "Failed to capture tab: screenshots disabled"},
+      {.restriction = ScreenshotAccessError::kDisabledByDlp,
+       .expected_error = "Failed to capture tab: screenshots disabled by DLP"},
+  };
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.expected_error);
+    for (bool before_collection : {true, false}) {
+      SCOPED_TRACE(before_collection ? "Before collection"
+                                     : "During collection");
+      auto function = CreateFunction();
+      function->capture_screenshot = true;
+      if (before_collection) {
+        function->screenshot_access_error = test_case.restriction;
+      } else {
+        function->during_collection = base::BindLambdaForTesting(
+            [&] { function->screenshot_access_error = test_case.restriction; });
+      }
+      EXPECT_EQ(test_case.expected_error, RunError(function.get()));
+      EXPECT_EQ(!before_collection, function->collection_started);
+    }
+  }
+}
+
+TEST_F(ExperimentalAiDataPolicyTest,
+       ScreenshotRestrictionDoesNotBlockNonScreenshotCollection) {
+  auto function = CreateFunction();
+  function->screenshot_access_error =
+      ScreenshotAccessError::kDisabledByPreferences;
   EXPECT_TRUE(Run(function.get())) << function->GetError();
 }
 

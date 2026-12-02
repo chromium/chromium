@@ -37,11 +37,13 @@ class ExperimentalAiDataApiFunction : public ExtensionFunction {
   // `max_tabs_for_text_collection` tabs in tab order whose text the service
   // will collect.
   // Other tabs contribute only metadata and do not need page guards.
+  // When `capture_screenshot` is true, also enforces screenshot access
+  // restrictions before and after collection.
   std::optional<std::string> StartDataCollection(
       content::WebContents* web_contents,
+      bool capture_screenshot,
       int max_tabs_for_text_collection = 0);
   std::optional<std::string> GetDataCollectionError() const;
-  content::WebContents* GetTargetWebContents() const;
 
   // Called when data collection is complete to return a result to the
   // extension.
@@ -52,9 +54,15 @@ class ExperimentalAiDataApiFunction : public ExtensionFunction {
   // tests can supply a WebContents without a browser window.
   virtual content::WebContents* GetTabById(int tab_id);
 
+  // Checks screenshot preferences and DLP restrictions. Virtual so unit tests
+  // can simulate restrictions changing during capture.
+  virtual base::expected<void, ScreenshotAccessError> CheckScreenshotAccess(
+      content::WebContents* web_contents) const;
+
  private:
   class CollectionPageGuard;
   std::vector<std::unique_ptr<CollectionPageGuard>> collection_page_guards_;
+  bool capture_screenshot_ = false;
 };
 
 // Collects data from the user for a private AI extension.
@@ -114,11 +122,6 @@ class ExperimentalAiDataGetApcSnapshotFunction
   // ExtensionFunction:
   ResponseAction Run() override;
 
-  // Checks screenshot preferences and DLP restrictions. Virtual so unit tests
-  // can simulate restrictions changing during capture.
-  virtual base::expected<void, ScreenshotAccessError> CheckScreenshotAccess(
-      content::WebContents* web_contents) const;
-
   // Fetches page content and any requested screenshot. Virtual so unit tests
   // can control completion, failures, and changes to the page during capture.
   virtual void FetchSnapshot(
@@ -143,7 +146,6 @@ class ExperimentalAiDataGetApcSnapshotFunction
 
   // Rechecks page validity and permissions before returning serialized data.
   void OnSnapshotSerialized(
-      bool capture_screenshot,
       base::expected<base::ListValue, std::string> result);
 
   DECLARE_EXTENSION_FUNCTION("experimentalAiData.getApcSnapshot",
