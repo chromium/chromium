@@ -27,6 +27,9 @@ std::optional<ToolbarButton::Edge> ToolbarChipButton::GetFlatEdge() const {
 
 void ToolbarChipButton::SetFlatEdge(
     std::optional<ToolbarButton::Edge> flat_edge) {
+  if (flat_edge_ == flat_edge) {
+    return;
+  }
   flat_edge_ = flat_edge;
   UpdateColorsAndInsets();
 }

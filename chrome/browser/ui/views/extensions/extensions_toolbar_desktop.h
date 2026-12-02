@@ -16,6 +16,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/extensions/extensions_toolbar_view_model.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "chrome/browser/ui/views/extensions/extensions_container_views.h"
@@ -343,6 +344,10 @@ class ExtensionsToolbarDesktop : public ToolbarIconContainerView,
   // Tracks the previously active web contents to differentiate tab switches
   // from navigations.
   base::WeakPtr<content::WebContents> active_web_contents_;
+
+  // Timestamp after which `kIPHExtensionsMenuFeature` may next attempt to
+  // launch, throttling calls to the User Education system on tab switches.
+  std::optional<base::TimeTicks> extensions_menu_iph_next_show_time_;
 
   const raw_ptr<BrowserWindowInterface> browser_;
   const raw_ptr<ToolbarActionsModel> model_;

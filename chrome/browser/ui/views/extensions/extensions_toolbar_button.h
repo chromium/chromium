@@ -44,6 +44,11 @@ class ExtensionsToolbarButton : public ToolbarChipButton,
   void UpdateState(
       ExtensionsToolbarViewModel::ExtensionsToolbarButtonState state);
 
+  ExtensionsToolbarViewModel::ExtensionsToolbarButtonState button_state()
+      const {
+    return button_state_;
+  }
+
   // ToolbarButton:
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
@@ -58,6 +63,9 @@ class ExtensionsToolbarButton : public ToolbarChipButton,
 
  private:
   int GetIconSize() const override;
+
+  ExtensionsToolbarViewModel::ExtensionsToolbarButtonState button_state_ =
+      ExtensionsToolbarViewModel::ExtensionsToolbarButtonState::kDefault;
 
   // A lock to keep the button pressed when a popup is visible.
   std::unique_ptr<views::MenuButtonController::PressedLock> pressed_lock_;

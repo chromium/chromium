@@ -58,6 +58,8 @@
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/scoped_paint_lock.h"
+#include "ui/views/view_test_api.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/views_switches.h"
 
@@ -1114,8 +1116,10 @@ IN_PROC_BROWSER_TEST_F(ExtensionsToolbarDesktopBrowserTest,
   EXPECT_EQ(GetUserSiteAccess(*extension, url),
             PermissionsManager::UserSiteAccess::kOnSite);
 
-  // Verify confirmation message appears on the request access button.
+  // Verify confirmation message appears on the request access button and the
+  // button is disabled while confirmation is showing.
   EXPECT_TRUE(request_access_button()->GetVisible());
+  EXPECT_FALSE(request_access_button()->GetEnabled());
   EXPECT_EQ(request_access_button()->GetText(),
             l10n_util::GetStringUTF16(
                 IDS_EXTENSIONS_REQUEST_ACCESS_BUTTON_DISMISSED_TEXT));
@@ -1124,8 +1128,10 @@ IN_PROC_BROWSER_TEST_F(ExtensionsToolbarDesktopBrowserTest,
   extensions_container()->CollapseConfirmation();
   WaitForAnimation();
 
-  // Verify the request access button is hidden.
+  // Verify the request access button is hidden and re-enabled.
   ASSERT_FALSE(request_access_button()->GetVisible());
+  EXPECT_TRUE(request_access_button()->GetEnabled());
+  EXPECT_TRUE(request_access_button()->GetExtensionIdsForTesting().empty());
 }
 
 // Tests that if an update comes in between the request access button is clicked
@@ -1355,6 +1361,205 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(invoked);
   EXPECT_TRUE(closed_synchronously);
   EXPECT_FALSE(weak_contents2);
+}
+
+// Verifies that toolbar controls skip redundant accessibility/state updates
+// when button state is unchanged across tab switches, and reset cleanly to
+// default/hidden when the last extension is removed.
+IN_PROC_BROWSER_TEST_F(
+    ExtensionsToolbarDesktopBrowserTest,
+    UpdateControlsVisibility_NoOpsWhenUnchangedAndResetsWhenNoExtensions) {
+  auto extension =
+      InstallExtensionWithHostPermissions("Extension", {"<all_urls>"});
+  WithholdHostPermissions(extension.get());
+
+  const GURL first_url =
+      embedded_test_server()->GetURL("a.example", "/title1.html");
+  const GURL second_url =
+      embedded_test_server()->GetURL("b.example", "/title2.html");
+  NavigateAndCommit(first_url);
+  ASSERT_TRUE(AddTabAtIndex(1, second_url, ui::PAGE_TRANSITION_TYPED));
+
+  ExtensionsToolbarButton* ext_button =
+      extensions_container()->GetExtensionsButton();
+  ASSERT_TRUE(ext_button);
+  EXPECT_EQ(ext_button->button_state(),
+            ExtensionsToolbarViewModel::ExtensionsToolbarButtonState::kDefault);
+
+  int text_changed_events = 0;
+  ext_button->GetViewAccessibility().set_accessibility_events_callback(
+      base::BindRepeating(
+          [](int* count, const ui::AXPlatformNodeDelegate*,
+             const ax::mojom::Event event_type) {
+            if (event_type == ax::mojom::Event::kTextChanged) {
+              ++(*count);
+            }
+          },
+          base::Unretained(&text_changed_events)));
+
+  // Switching between two committed tabs where button_state remains kDefault
+  // should not fire redundant kTextChanged updates.
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+  EXPECT_EQ(text_changed_events, 0);
+
+  // Adding a host access request shows the request access button and sets a
+  // flat edge on the extensions button; granting site access transitions
+  // button_state to kAnyExtensionHasAccess (1 kTextChanged event).
+  AddHostAccessRequest(*extension, web_contents());
+  LayoutContainerIfNecessary();
+  EXPECT_TRUE(IsRequestAccessButtonVisible());
+  EXPECT_TRUE(ext_button->GetFlatEdge().has_value());
+
+  UpdateUserSiteAccess(*extension, web_contents(),
+                       PermissionsManager::UserSiteAccess::kOnSite);
+  WaitForAnimation();
+  EXPECT_EQ(ext_button->button_state(),
+            ExtensionsToolbarViewModel::ExtensionsToolbarButtonState::
+                kAnyExtensionHasAccess);
+  EXPECT_EQ(text_changed_events, 1);
+
+  // Add another request on tab 0, switch to tab 0, and uninstall the last
+  // extension while request_access_button is visible; controls should reset.
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  EXPECT_EQ(ext_button->button_state(),
+            ExtensionsToolbarViewModel::ExtensionsToolbarButtonState::kDefault);
+  EXPECT_EQ(text_changed_events, 2);
+
+  AddHostAccessRequest(*extension, web_contents());
+  LayoutContainerIfNecessary();
+  EXPECT_TRUE(IsRequestAccessButtonVisible());
+  EXPECT_TRUE(ext_button->GetFlatEdge().has_value());
+
+  ext_button->GetViewAccessibility().set_accessibility_events_callback(
+      base::NullCallback());
+  UninstallExtension(extension->id());
+  WaitForAnimation();
+
+  EXPECT_FALSE(
+      extensions_container()->GetToolbarViewModel()->HasAnyExtensions());
+  EXPECT_EQ(ext_button->button_state(),
+            ExtensionsToolbarViewModel::ExtensionsToolbarButtonState::kDefault);
+  EXPECT_FALSE(IsRequestAccessButtonVisible());
+  EXPECT_TRUE(request_access_button()->GetEnabled());
+  EXPECT_FALSE(ext_button->GetFlatEdge().has_value());
+
+  // Switching tabs after uninstalling the last extension should take the
+  // zero-extension fast paths in UpdateAllIcons() and MaybeShowIPH(), skipping
+  // UpdateControlsVisibility() even when the target tab would otherwise compute
+  // a different button state (kAllExtensionsBlocked).
+  UpdateUserSiteSetting(
+      PermissionsManager::UserSiteSetting::kBlockAllExtensions, second_url);
+  text_changed_events = 0;
+  ext_button->GetViewAccessibility().set_accessibility_events_callback(
+      base::BindRepeating(
+          [](int* count, const ui::AXPlatformNodeDelegate*,
+             const ax::mojom::Event event_type) {
+            if (event_type == ax::mojom::Event::kTextChanged) {
+              ++(*count);
+            }
+          },
+          base::Unretained(&text_changed_events)));
+  {
+    views::ScopedPaintLock request_button_paint_lock(request_access_button());
+    views::ScopedPaintLock extensions_button_paint_lock(ext_button);
+
+    browser()->GetTabStripModel()->ActivateTabAt(1);
+    EXPECT_EQ(
+        ext_button->button_state(),
+        ExtensionsToolbarViewModel::ExtensionsToolbarButtonState::kDefault);
+    browser()->GetTabStripModel()->ActivateTabAt(0);
+
+    EXPECT_EQ(text_changed_events, 0);
+    EXPECT_FALSE(views::ViewTestApi(request_access_button())
+                     .paint_pending_while_locked());
+    EXPECT_FALSE(views::ViewTestApi(ext_button).paint_pending_while_locked());
+  }
+  ext_button->GetViewAccessibility().set_accessibility_events_callback(
+      base::NullCallback());
+
+  EXPECT_EQ(ext_button->button_state(),
+            ExtensionsToolbarViewModel::ExtensionsToolbarButtonState::kDefault);
+  EXPECT_FALSE(IsRequestAccessButtonVisible());
+  EXPECT_FALSE(ext_button->GetFlatEdge().has_value());
+}
+
+// Verifies that switching between two tabs with identical active host access
+// requests keeps the request access button visible without repainting, while
+// switching to a tab with a different origin still updates the button.
+IN_PROC_BROWSER_TEST_F(ExtensionsToolbarDesktopBrowserTest,
+                       RequestAccessButton_NoOpsAcrossMatchingTabs) {
+  auto extension =
+      InstallExtensionWithHostPermissions("Extension", {"<all_urls>"});
+  WithholdHostPermissions(extension.get());
+
+  const GURL first_url =
+      embedded_test_server()->GetURL("a.example", "/title1.html");
+  const GURL matching_origin_url =
+      embedded_test_server()->GetURL("a.example", "/title2.html");
+  const GURL other_origin_url =
+      embedded_test_server()->GetURL("b.example", "/title1.html");
+  NavigateAndCommit(first_url);
+  ASSERT_TRUE(AddTabAtIndex(1, matching_origin_url, ui::PAGE_TRANSITION_TYPED));
+  ASSERT_TRUE(AddTabAtIndex(2, other_origin_url, ui::PAGE_TRANSITION_TYPED));
+
+  TabStripModel* tab_strip_model = browser()->GetTabStripModel();
+  AddHostAccessRequest(*extension, tab_strip_model->GetWebContentsAt(0));
+  AddHostAccessRequest(*extension, tab_strip_model->GetWebContentsAt(1));
+  AddHostAccessRequest(*extension, tab_strip_model->GetWebContentsAt(2));
+
+  tab_strip_model->ActivateTabAt(0);
+  LayoutContainerIfNecessary();
+  WaitForAnimation();
+
+  ExtensionsToolbarButton* ext_button =
+      extensions_container()->GetExtensionsButton();
+  ASSERT_TRUE(ext_button);
+  ASSERT_TRUE(request_access_button()->GetVisible());
+  ASSERT_TRUE(request_access_button()->GetEnabled());
+  ASSERT_TRUE(ext_button->GetFlatEdge().has_value());
+  const std::u16string expected_text(request_access_button()->GetText());
+  const std::u16string expected_tooltip =
+      request_access_button()->GetTooltipText();
+
+  // Switching between two tabs on the same origin with identical requesting
+  // extensions should hit the non-empty early return in
+  // ExtensionsRequestAccessButton::Update() and avoid scheduling paints.
+  {
+    views::ScopedPaintLock request_button_paint_lock(request_access_button());
+    views::ScopedPaintLock extensions_button_paint_lock(ext_button);
+
+    tab_strip_model->ActivateTabAt(1);
+    EXPECT_TRUE(request_access_button()->GetVisible());
+    EXPECT_TRUE(request_access_button()->GetEnabled());
+    EXPECT_THAT(request_access_button()->GetExtensionIdsForTesting(),
+                testing::ElementsAre(extension->id()));
+    EXPECT_EQ(request_access_button()->GetText(), expected_text);
+    EXPECT_EQ(request_access_button()->GetTooltipText(), expected_tooltip);
+    EXPECT_TRUE(ext_button->GetFlatEdge().has_value());
+    EXPECT_FALSE(views::ViewTestApi(request_access_button())
+                     .paint_pending_while_locked());
+    EXPECT_FALSE(views::ViewTestApi(ext_button).paint_pending_while_locked());
+
+    tab_strip_model->ActivateTabAt(0);
+    EXPECT_FALSE(views::ViewTestApi(request_access_button())
+                     .paint_pending_while_locked());
+    EXPECT_FALSE(views::ViewTestApi(ext_button).paint_pending_while_locked());
+
+    // Switching to a tab with a different origin (even with the same
+    // requesting extension) must update the button's origin/tooltip and
+    // schedule a paint, while keeping the extensions button's flat edge
+    // unchanged.
+    tab_strip_model->ActivateTabAt(2);
+    EXPECT_TRUE(request_access_button()->GetVisible());
+    EXPECT_TRUE(request_access_button()->GetEnabled());
+    EXPECT_THAT(request_access_button()->GetExtensionIdsForTesting(),
+                testing::ElementsAre(extension->id()));
+    EXPECT_NE(request_access_button()->GetTooltipText(), expected_tooltip);
+    EXPECT_TRUE(views::ViewTestApi(request_access_button())
+                    .paint_pending_while_locked());
+    EXPECT_FALSE(views::ViewTestApi(ext_button).paint_pending_while_locked());
+  }
 }
 
 class ExtensionsToolbarDesktopAccessControlDisabledBrowserTest

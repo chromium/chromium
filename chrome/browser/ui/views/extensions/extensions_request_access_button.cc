@@ -63,10 +63,29 @@ void ExtensionsRequestAccessButton::Update(
     const ExtensionsToolbarViewModel::RequestAccessButtonParams&
         request_access_button_params) {
   CHECK(!IsShowingConfirmation());
+  if (request_access_button_params.extension_ids.empty()) {
+    if (!GetVisible() && extension_ids_.empty() && GetEnabled()) {
+      return;
+    }
+    extension_ids_.clear();
+    origin_ = url::Origin();
+    SetVisible(false);
+    SetTooltipText(std::u16string());
+    SetEnabled(true);
+    return;
+  }
+
+  if (GetVisible() && GetEnabled() &&
+      extension_ids_ == request_access_button_params.extension_ids &&
+      origin_ == request_access_button_params.origin &&
+      GetTooltipText() == request_access_button_params.tooltip_text) {
+    return;
+  }
+
   extension_ids_ = request_access_button_params.extension_ids;
   origin_ = request_access_button_params.origin;
 
-  SetVisible(!request_access_button_params.extension_ids.empty());
+  SetVisible(true);
   SetTooltipText(request_access_button_params.tooltip_text);
 
   // TODO(crbug.com/40784980): Set the label and background color without

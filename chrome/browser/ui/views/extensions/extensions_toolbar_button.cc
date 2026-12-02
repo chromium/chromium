@@ -131,6 +131,11 @@ void ExtensionsToolbarButton::UpdateState(
   CHECK(base::FeatureList::IsEnabled(
       extensions_features::kExtensionsMenuAccessControl));
 
+  if (button_state_ == state) {
+    return;
+  }
+  button_state_ = state;
+
   SetVectorIcon(ExtensionsToolbarViewModel::GetToolbarButtonIcon(state));
   UpdateCachedTooltipText(state);
   GetViewAccessibility().SetName(

@@ -340,18 +340,16 @@ ExtensionsToolbarViewModel::GetRequestAccessButtonParams(
 
   std::vector<std::u16string> extension_names;
   for (const auto& action_id : actions_model_->action_ids()) {
-    bool has_active_request =
-        permissions_manager->HasActiveHostAccessRequest(tab_id, action_id);
-    bool can_show_access_requests_in_toolbar =
-        site_permissions_helper.ShowAccessRequestsInToolbar(action_id);
-
-    if (has_active_request && can_show_access_requests_in_toolbar) {
-      params.extension_ids.push_back(action_id);
-      ToolbarActionViewModel* action_model = GetActionModelForId(action_id);
-      // If an extension has an active request, it should have an action model.
-      CHECK(action_model);
-      extension_names.push_back(action_model->GetActionName());
+    if (!permissions_manager->HasActiveHostAccessRequest(tab_id, action_id) ||
+        !site_permissions_helper.ShowAccessRequestsInToolbar(action_id)) {
+      continue;
     }
+
+    params.extension_ids.push_back(action_id);
+    ToolbarActionViewModel* action_model = GetActionModelForId(action_id);
+    // If an extension has an active request, it should have an action model.
+    CHECK(action_model);
+    extension_names.push_back(action_model->GetActionName());
   }
 
   if (params.extension_ids.empty()) {

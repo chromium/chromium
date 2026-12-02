@@ -115,6 +115,11 @@ std::optional<base::TimeTicks> g_zero_state_promo_next_show_time_opt =
 constexpr base::TimeDelta kZeroStatePromoIntervalBetweenLaunchAttempt =
     base::Minutes(2);
 
+// The interval of time to wait between attempting to launch the Extensions
+// Menu IPH, avoiding repeated User Education calls on every tab switch.
+constexpr base::TimeDelta kExtensionsMenuIphIntervalBetweenLaunchAttempt =
+    base::Minutes(2);
+
 bool ArePromotionsEnabled() {
   PrefService* local_state = g_browser_process->local_state();
   return local_state && local_state->GetBoolean(prefs::kPromotionsEnabled);
@@ -364,18 +369,20 @@ void ExtensionsToolbarDesktop::UpdateAllIcons() {
            GetCurrentWebContents() != weak_contents.get();
   };
 
-  UpdateControlsVisibility();
-  if (was_invalidated()) {
-    return;
-  }
+  if (toolbar_view_model_->HasAnyExtensions()) {
+    UpdateControlsVisibility();
+    if (was_invalidated()) {
+      return;
+    }
 
-  const std::vector<ToolbarActionsModel::ActionId> action_ids =
-      base::ToVector(icons_, &ToolbarIcons::value_type::first);
-  for (const auto& action_id : action_ids) {
-    if (ToolbarActionView* action_view = GetViewForId(action_id)) {
-      action_view->UpdateState();
-      if (was_invalidated()) {
-        return;
+    const std::vector<ToolbarActionsModel::ActionId> action_ids =
+        base::ToVector(icons_, &ToolbarIcons::value_type::first);
+    for (const auto& action_id : action_ids) {
+      if (ToolbarActionView* action_view = GetViewForId(action_id)) {
+        action_view->UpdateState();
+        if (was_invalidated()) {
+          return;
+        }
       }
     }
   }
@@ -1382,7 +1389,8 @@ void ExtensionsToolbarDesktop::MaybeShowIPH() {
   }
 
   if (base::FeatureList::IsEnabled(
-          extensions_features::kExtensionsMenuAccessControl)) {
+          extensions_features::kExtensionsMenuAccessControl) &&
+      toolbar_view_model_->HasAnyExtensions()) {
     ExtensionsRequestAccessButton* request_access_button =
         GetRequestAccessButton();
     if (request_access_button && request_access_button->GetVisible()) {
@@ -1395,11 +1403,17 @@ void ExtensionsToolbarDesktop::MaybeShowIPH() {
           std::move(params));
     }
 
-    if (toolbar_view_model_->GetButtonState(*web_contents) ==
+    if (extensions_button_->button_state() ==
         ExtensionsToolbarViewModel::ExtensionsToolbarButtonState::
             kAnyExtensionHasAccess) {
-      BrowserUserEducationInterface::From(browser_)->MaybeShowFeaturePromo(
-          feature_engagement::kIPHExtensionsMenuFeature);
+      const base::TimeTicks now = base::TimeTicks::Now();
+      if (!extensions_menu_iph_next_show_time_.has_value() ||
+          now >= *extensions_menu_iph_next_show_time_) {
+        extensions_menu_iph_next_show_time_ =
+            now + kExtensionsMenuIphIntervalBetweenLaunchAttempt;
+        BrowserUserEducationInterface::From(browser_)->MaybeShowFeaturePromo(
+            feature_engagement::kIPHExtensionsMenuFeature);
+      }
     }
   }
 
