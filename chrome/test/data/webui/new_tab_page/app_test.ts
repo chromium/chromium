@@ -14,6 +14,7 @@ import {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
 import {ContextUploadStatus, InputType, ModelMode, ToolMode} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
 import {WindowProxy as ComposeboxWindowProxy} from 'chrome://resources/cr_components/composebox/window_proxy.js';
+import {browserProxyFactory as mostVisitedProxyFactory, MostVisitedPageHandlerRemote} from 'chrome://resources/cr_components/most_visited/most_visited.mojom-webui.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import type {CrToastElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 import {Command, CommandHandlerRemote} from 'chrome://resources/js/browser_command.mojom-webui.js';
@@ -21,13 +22,15 @@ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {isMac} from 'chrome://resources/js/platform.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
+import {TileSource} from 'chrome://resources/mojo/components/ntp_tiles/tile_source.mojom-webui.js';
 import {SuggestInventory} from 'chrome://resources/mojo/components/omnibox/browser/fusebox_action.mojom-webui.js';
 import {PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote, TabAttachmentSource} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertGT, assertNear, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {TextDirection} from 'chrome://resources/mojo/mojo/public/mojom/base/text_direction.mojom-webui.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertGT, assertLE, assertNear, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {createSuggestTemplateInfo, MockInputState} from 'chrome://webui-test/cr_components/searchbox/searchbox_test_utils.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
-import type {TestMock} from 'chrome://webui-test/test_mock.js';
+import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestNtpPromoHandler} from './ntp_promo/ntp_promo_test_common.js';
@@ -4649,6 +4652,65 @@ suite('NewTabPageAppTest', () => {
       assertTrue(!!mostVisited);
       assertEquals(700, mostVisited.containerWidth);
     });
+
+    test(
+        'shortcuts reflowing to a narrower RHS do not cause a ResizeObserver ' +
+            'loop',
+        async () => {
+          // <cr-most-visited> gets its browser proxy when the app is created.
+          const mostVisitedHandler =
+              TestMock.fromClass(MostVisitedPageHandlerRemote);
+          mostVisitedHandler.setResultFor(
+              'getMostVisitedExpandedState',
+              Promise.resolve({isExpanded: false}));
+          const {instance, remote: mostVisitedPage} =
+              mostVisitedProxyFactory.createForTest(mostVisitedHandler);
+          mostVisitedProxyFactory.setInstance(instance);
+          await setThreadsRailEnabled(true);
+          // Give #rhsWrapper's horizontal scrollbar layout space on every
+          // platform, like the default non-overlay scrollbars on Windows.
+          const scrollbarStyle = new CSSStyleSheet();
+          scrollbarStyle.replaceSync(
+              '#rhsWrapper::-webkit-scrollbar { height: 15px; }');
+          app.shadowRoot.adoptedStyleSheets =
+              [...app.shadowRoot.adoptedStyleSheets, scrollbarStyle];
+          await setRhsWrapperWidth(700);
+          const tiles = Array(10).fill(0).map((_x, i) => {
+            return {
+              title: `Tile ${i}`,
+              titleDirection: TextDirection.LEFT_TO_RIGHT,
+              url: `https://tile${i}.example/`,
+              isQueryTile: false,
+              allowUserEdit: true,
+              allowUserDelete: true,
+              source: TileSource.CUSTOM_LINKS,
+              titleSource: 0,
+            };
+          });
+          mostVisitedPage.setMostVisitedInfo({
+            customLinksEnabled: true,
+            enterpriseShortcutsEnabled: false,
+            visible: true,
+            tiles,
+          });
+          await mostVisitedPage.$.flushForTesting();
+          await microtasksFinished();
+          const mostVisited = app.shadowRoot.querySelector('cr-most-visited');
+          assertTrue(!!mostVisited);
+          // Laid out for 700px, the shortcuts overflow a 460px RHS until the
+          // RHS ResizeObserver passes them the new width.
+          assertGT(mostVisited.offsetWidth, 460);
+
+          const errors: string[] = [];
+          const onError = (e: ErrorEvent) => errors.push(e.message);
+          window.addEventListener('error', onError);
+          await setRhsWrapperWidth(460);
+          window.removeEventListener('error', onError);
+
+          assertDeepEquals([], errors);
+          assertEquals(460, mostVisited.containerWidth);
+          assertLE(mostVisited.offsetWidth, 460);
+        });
 
     test('LHS open-composebox event opens and focuses composebox', async () => {
       await setThreadsRailEnabled(true);
