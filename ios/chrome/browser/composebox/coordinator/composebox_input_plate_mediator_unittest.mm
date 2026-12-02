@@ -1979,7 +1979,7 @@ class ComposeboxInputPlateMediatorDynamicAimFulfillmentSubmitTest
   }
 
   // Expects one `CreateSearchUrl` call and stores its request in
-  // `search_url_request_`.
+  // `search_url_request_` and its callback in `search_url_callback_`.
   void ExpectCreateSearchUrl() {
     EXPECT_CALL(*session_, CreateSearchUrl(testing::_, testing::_))
         .WillOnce(
@@ -1988,6 +1988,7 @@ class ComposeboxInputPlateMediatorDynamicAimFulfillmentSubmitTest
                            CreateSearchUrlRequestInfo> info,
                    base::OnceCallback<void(GURL)> callback) {
               search_url_request_ = std::move(info);
+              search_url_callback_ = std::move(callback);
             });
   }
 
@@ -1997,6 +1998,10 @@ class ComposeboxInputPlateMediatorDynamicAimFulfillmentSubmitTest
   }
 
   const base::UnguessableToken server_token_ = base::UnguessableToken::Create();
+  // Outlives `submit_mediator_`, which records session end metrics on
+  // disconnect.
+  contextual_search::ContextualSearchMetricsRecorder metrics_recorder_{
+      contextual_search::ContextualSearchSource::kOmnibox};
   std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
       real_session_;
   raw_ptr<TestContextualSearchSessionHandle> session_ = nullptr;
@@ -2004,6 +2009,7 @@ class ComposeboxInputPlateMediatorDynamicAimFulfillmentSubmitTest
   std::unique_ptr<contextual_search::ContextualSearchContextController::
                       CreateSearchUrlRequestInfo>
       search_url_request_;
+  base::OnceCallback<void(GURL)> search_url_callback_;
 };
 
 // Tests that a query with attachments that the Search results page takes is
@@ -2056,6 +2062,141 @@ TEST_F(ComposeboxInputPlateMediatorDynamicAimFulfillmentSubmitTest,
             contextual_search::ContextualSearchContextController::
                 SearchUrlType::kAim);
   EXPECT_EQ(search_url_request_->additional_params["udm"], "50");
+}
+
+// Tests that a query sent to the Search results page records that destination.
+TEST_F(ComposeboxInputPlateMediatorDynamicAimFulfillmentSubmitTest,
+       RecordsSearchResultsPageDestination) {
+  base::HistogramTester histogram_tester;
+  ON_CALL(*session_, GetMetricsRecorder())
+      .WillByDefault(testing::Return(&metrics_recorder_));
+  ExpectCreateSearchUrl();
+
+  [submit_mediator_ sendText:@"test query"];
+
+  ASSERT_TRUE(WaitForCreateSearchUrl());
+  // Nothing is recorded until the query is sent.
+  histogram_tester.ExpectTotalCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.Omnibox", 0);
+
+  std::move(search_url_callback_)
+      .Run(GURL("https://www.google.com/search?q=test+query"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histogram_tester
+               .GetAllSamples(
+                   "ContextualSearch.DynamicAimFulfillment.Destination.Omnibox")
+               .size() > 0;
+  }));
+  histogram_tester.ExpectUniqueSample(
+      "ContextualSearch.DynamicAimFulfillment.Destination.Omnibox",
+      contextual_search::ContextualSearchDynamicAimFulfillmentDestination::kSrp,
+      1);
+}
+
+// Tests that a query sent to AI Mode records that destination.
+TEST_F(ComposeboxInputPlateMediatorDynamicAimFulfillmentSubmitTest,
+       RecordsAIModeDestination) {
+  base::HistogramTester histogram_tester;
+  ON_CALL(*session_, GetMetricsRecorder())
+      .WillByDefault(testing::Return(&metrics_recorder_));
+  [submit_mediator_ setModel:omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR
+          explicitUserAction:YES];
+  ExpectCreateSearchUrl();
+
+  [submit_mediator_ sendText:@"test query"];
+
+  ASSERT_TRUE(WaitForCreateSearchUrl());
+  // Nothing is recorded until the query is sent.
+  histogram_tester.ExpectTotalCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.Omnibox", 0);
+
+  std::move(search_url_callback_)
+      .Run(GURL("https://www.google.com/search?q=test+query"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histogram_tester
+               .GetAllSamples(
+                   "ContextualSearch.DynamicAimFulfillment.Destination.Omnibox")
+               .size() > 0;
+  }));
+  histogram_tester.ExpectUniqueSample(
+      "ContextualSearch.DynamicAimFulfillment.Destination.Omnibox",
+      contextual_search::ContextualSearchDynamicAimFulfillmentDestination::kAim,
+      1);
+}
+
+// Fixture with dynamic AIM fulfillment enabled and a regular search mediator
+// whose session has a metrics recorder, with nothing attached.
+class ComposeboxInputPlateMediatorDestinationMetricsTest
+    : public ComposeboxInputPlateMediatorTest {
+ protected:
+  void SetUp() override {
+    ComposeboxInputPlateMediatorTest::SetUp();
+    scoped_feature_list_.Reset();
+    scoped_feature_list_.InitWithFeatures({omnibox::kDynamicAimFulfillment},
+                                          {});
+    SetAIMEligible(true);
+    SetDSEGoogle(true);
+    auto session = std::make_unique<
+        testing::NiceMock<TestContextualSearchSessionHandle>>();
+    ON_CALL(*session, GetController())
+        .WillByDefault(testing::Return(&controller_));
+    ON_CALL(*session, GetMetricsRecorder())
+        .WillByDefault(testing::Return(&metrics_recorder_));
+    plain_mediator_ =
+        CreateMediator(std::move(session), ComposeboxEntrypoint::kOther,
+                       ComposeboxMode::kRegularSearch);
+    url_loader_ = [[FakeComposeboxURLLoader alloc] init];
+    plain_mediator_.URLLoader = url_loader_;
+  }
+
+  void TearDown() override {
+    [plain_mediator_ disconnect];
+    plain_mediator_ = nil;
+    ComposeboxInputPlateMediatorTest::TearDown();
+  }
+
+  testing::NiceMock<contextual_search::MockContextualSearchContextController>
+      controller_;
+  contextual_search::ContextualSearchMetricsRecorder metrics_recorder_{
+      contextual_search::ContextualSearchSource::kOmnibox};
+  ComposeboxInputPlateMediator* plain_mediator_;
+  FakeComposeboxURLLoader* url_loader_;
+};
+
+// Tests that a search accepted in regular search with nothing attached records
+// the Search results page destination.
+TEST_F(ComposeboxInputPlateMediatorDestinationMetricsTest,
+       PlainSearchRecordsSearchResultsPageDestination) {
+  base::HistogramTester histogram_tester;
+
+  GURL search_url("https://www.google.com/search?q=query");
+  [plain_mediator_ omniboxDidAcceptText:u"query"
+                         destinationURL:search_url
+                          URLLoadParams:UrlLoadParams::InCurrentTab(search_url)
+                           isSearchType:YES];
+
+  EXPECT_EQ(url_loader_.loadedURL, search_url);
+  histogram_tester.ExpectUniqueSample(
+      "ContextualSearch.DynamicAimFulfillment.Destination.Omnibox",
+      contextual_search::ContextualSearchDynamicAimFulfillmentDestination::kSrp,
+      1);
+}
+
+// Tests that a URL suggestion accepted in regular search doesn't record a
+// destination, since it isn't a query.
+TEST_F(ComposeboxInputPlateMediatorDestinationMetricsTest,
+       URLSuggestionDoesNotRecordDestination) {
+  base::HistogramTester histogram_tester;
+
+  GURL page_url("https://example.com/");
+  [plain_mediator_ omniboxDidAcceptText:u"example.com"
+                         destinationURL:page_url
+                          URLLoadParams:UrlLoadParams::InCurrentTab(page_url)
+                           isSearchType:NO];
+
+  EXPECT_EQ(url_loader_.loadedURL, page_url);
+  histogram_tester.ExpectTotalCount(
+      "ContextualSearch.DynamicAimFulfillment.Destination.Omnibox", 0);
 }
 
 // Tests that closing an attached tab in cobrowse mode removes the item and
