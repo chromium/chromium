@@ -22,7 +22,7 @@
         },
         "linux": {
             "hash": "92c739039acbddb532e2476d65c483ded7e15097",
-            "full_remote_path": "chromium-telemetry/perfetto_binaries/trace_processor_shell/linux/a15170a32d256e168dd69adb23985ca4d4e8506e/trace_processor_shell"
+            "full_remote_path": "chromium-telemetry/perfetto_binaries/trace_processor_shell/linux/afb3e864dd6d9246c35405d59affe3c58676e757/trace_processor_shell"
         }
     },
     "power_profile.sql": {
