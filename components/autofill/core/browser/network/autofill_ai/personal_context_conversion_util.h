@@ -22,10 +22,6 @@ GURL GetGmailSourceUrl(const personal_context::proto::GmailReference& gmail);
 personal_context::proto::EntityType
 AutofillEntityTypeToPersonalContextEntityType(EntityType type);
 
-// Converts a Personal Context proto EntityCase to an Autofill AI EntityType.
-std::optional<EntityType> ToEntityType(
-    personal_context::proto::Entity::EntityCase entity_case);
-
 // Converts a Personal Context proto SensitivePiiPresence::Type to an Autofill
 // AI EntityType.
 std::optional<EntityType> ToEntityType(

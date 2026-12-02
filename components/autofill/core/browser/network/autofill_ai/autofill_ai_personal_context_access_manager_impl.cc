@@ -585,20 +585,21 @@ void AutofillAiPersonalContextAccessManagerImpl::GetUnmaskedSpiiEntity(
     return;
   }
 
-  personal_context::proto::Entity* proto_entity =
+  const CachedProtoEntity* cached_entity =
       base::FindOrNull(prefetched_proto_cache_, id);
-  if (!proto_entity) {
+  if (!cached_entity) {
     std::move(callback).Run(std::nullopt);
     return;
   }
+  const personal_context::proto::Entity& proto_entity = cached_entity->proto;
   const base::TimeTicks request_start_time = base::TimeTicks::Now();
 
   if (base::FeatureList::IsEnabled(
           features::kAutofillAmbientAutofillSpiiCache) &&
-      proto_entity->entity_case() ==
+      proto_entity.entity_case() ==
           personal_context::proto::Entity::kEncryptedEntity) {
     if (std::optional<EntityInstance> unmasked_entity =
-            ConvertProtoToEntityInstance(*proto_entity,
+            ConvertProtoToEntityInstance(proto_entity,
                                          /*mask_spii=*/false)) {
       EntityInstance final_entity = unmasked_entity->CopyWithNewEntityId(id);
       CacheUnmaskedSpiiEntity(final_entity);
@@ -618,7 +619,7 @@ void AutofillAiPersonalContextAccessManagerImpl::GetUnmaskedSpiiEntity(
   personal_context::proto::FetchPiiEntitiesRequest request;
   request.set_feature(
       personal_context::proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL);
-  *request.add_masked_entities() = *proto_entity;
+  *request.add_masked_entities() = proto_entity;
 
   personal_context_service_->FetchPiiEntities(
       request, /*options=*/{},
@@ -706,7 +707,7 @@ void AutofillAiPersonalContextAccessManagerImpl::ResetStateForType(
     EntityType type) {
   // Clear existing proto entities of this type.
   absl::erase_if(prefetched_proto_cache_, [type](const auto& entry) {
-    return ToEntityType(entry.second.entity_case()) == type;
+    return entry.second.type == type;
   });
   // Clear unmasked SPII of this type.
   base::EraseIf(unmasked_spii_cache_, [type](EntityInstance& entity) {
@@ -763,7 +764,9 @@ size_t AutofillAiPersonalContextAccessManagerImpl::ProcessPrefetchedEntities(
       continue;
     }
 
-    prefetched_proto_cache_.emplace(instance.guid(), std::move(entity.proto));
+    prefetched_proto_cache_.emplace(
+        instance.guid(), CachedProtoEntity{.type = instance.type(),
+                                           .proto = std::move(entity.proto)});
     if (!entity_metadata_manager ||
         !entity_metadata_manager->IsSuppressed(instance)) {
       const auto& payload =
@@ -1006,9 +1009,9 @@ void AutofillAiPersonalContextAccessManagerImpl::OnEntitySuppressionsChanged() {
   std::vector<EntityInstance> unsuppressed_entities;
   const PersonalContextEntityMetadataManager* entity_metadata_manager =
       entity_metadata_observation_.GetSource();
-  for (const auto& [id, proto] : prefetched_proto_cache_) {
+  for (const auto& [id, cached_entity] : prefetched_proto_cache_) {
     std::optional<EntityInstance> converted =
-        ConvertProtoToEntityInstance(proto, /*mask_spii=*/true);
+        ConvertProtoToEntityInstance(cached_entity.proto, /*mask_spii=*/true);
     if (!converted) {
       continue;
     }

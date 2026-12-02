@@ -1776,19 +1776,24 @@ class AutofillAiPersonalContextAccessManagerImplSpiiCacheTest
     personal_context::proto::ContextMemoryAmbientAutofillResponse response;
     *response.add_entities() = CreateEncryptedEntity(encrypted_bytes);
 
-    EXPECT_CALL(mock_personal_context_service(),
-                DecryptEntity(MatchEncryptedEntity(encrypted_bytes)))
-        .WillOnce(Return(
+    ON_CALL(mock_personal_context_service(),
+            DecryptEntity(MatchEncryptedEntity(encrypted_bytes)))
+        .WillByDefault(Return(
             CreateDecryptedPassportEntity(passport_number, passport_name)));
 
     std::vector<EntityInstance> entities;
-    EXPECT_CALL(mock_observer(),
-                OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
-        .WillOnce(SaveOptSpanToVector<1>(&entities));
+    MockAutofillAiPersonalContextAccessManagerObserver local_observer;
+    base::ScopedObservation<AutofillAiPersonalContextAccessManagerImpl,
+                            MockAutofillAiPersonalContextAccessManagerObserver>
+        observation{&local_observer};
+    observation.Observe(&access_manager());
+    ON_CALL(local_observer,
+            OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
+        .WillByDefault(SaveOptSpanToVector<1>(&entities));
 
     PrefetchContextSync({kPassportType}, response);
     CHECK_EQ(entities.size(), 1u);
-    return entities[0].guid();
+    return entities.at(0).guid();
   }
 
  private:
@@ -1980,10 +1985,12 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
                             AttributeTypeName::kDriversLicenseNumber, u"00"))));
 }
 
-// Tests that prefetched encrypted entities expire after the 30-minute TTL.
+// Tests that prefetched encrypted entities expire after the 30-minute TTL and
+// can no longer be unmasked once evicted.
 TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
        PrefetchedEntities_TTL) {
-  PrefetchEncryptedPassportAndGetGuid("enc_bytes", "P123", "John Doe");
+  EntityInstance::EntityId passport_guid =
+      PrefetchEncryptedPassportAndGetGuid("enc_bytes", "P123", "John Doe");
   EXPECT_TRUE(access_manager().IsTypePrefetched(kPassportType));
 
   // Fast forward half TTL (still valid).
@@ -1994,6 +2001,58 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
   EXPECT_CALL(mock_observer(), OnMaskedEntityTypeEvicted(_, kPassportType));
   FastForwardBy(kPrefetchCacheTTL / 2 + base::Seconds(1));
   EXPECT_FALSE(access_manager().IsTypePrefetched(kPassportType));
+
+  // The encrypted proto should also be evicted from `prefetched_proto_cache_`.
+  EXPECT_CALL(mock_personal_context_service(), DecryptEntity).Times(0);
+  EXPECT_EQ(GetUnmaskedSpiiEntitySync(passport_guid), std::nullopt);
+}
+
+// Tests that wiping the cache (e.g. when disabling the Personal Context toggle)
+// evicts encrypted protos so they cannot be unmasked or resurrected via
+// `OnEntitySuppressionsChanged`.
+TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
+       WipeCacheEvictsEncryptedProtoAndPreventsResurrection) {
+  EntityInstance::EntityId passport_guid =
+      PrefetchEncryptedPassportAndGetGuid("enc_bytes", "P123", "John Doe");
+  ASSERT_TRUE(access_manager().IsTypePrefetched(kPassportType));
+
+  EXPECT_CALL(mock_observer(), OnMaskedEntityTypeEvicted(_, kPassportType));
+  pref_service_.SetBoolean(
+      personal_context::prefs::kPersonalContextInAutofillSettingsToggleStatus,
+      false);
+  EXPECT_FALSE(access_manager().IsTypePrefetched(kPassportType));
+
+  // Post-disablement unmasking must fail without attempting decryption.
+  EXPECT_CALL(mock_personal_context_service(), DecryptEntity).Times(0);
+  EXPECT_EQ(GetUnmaskedSpiiEntitySync(passport_guid), std::nullopt);
+
+  // Subsequent suppression updates must not resurrect the wiped entity.
+  EXPECT_CALL(mock_observer(), OnMaskedEntityTypeEvicted).Times(0);
+  EXPECT_CALL(mock_observer(), OnPrefetchContextComplete).Times(0);
+  access_manager().OnEntitySuppressionsChanged();
+}
+
+// Tests that re-prefetching encrypted entities after TTL expiry evicts prior
+// encrypted protos so `OnEntitySuppressionsChanged` does not re-emit stale
+// entries from earlier prefetches.
+TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
+       RePrefetchAfterTtlExpiryReplacesEncryptedProto) {
+  EntityInstance::EntityId first_guid =
+      PrefetchEncryptedPassportAndGetGuid("enc_bytes_1", "P111", "John Doe");
+  FastForwardBy(kPrefetchCacheTTL + base::Seconds(1));
+
+  EntityInstance::EntityId second_guid =
+      PrefetchEncryptedPassportAndGetGuid("enc_bytes_2", "P222", "Jane Roe");
+  EXPECT_EQ(GetUnmaskedSpiiEntitySync(first_guid), std::nullopt);
+
+  // Trigger `OnEntitySuppressionsChanged`; only the second encrypted passport
+  // should remain in the proto cache.
+  EXPECT_CALL(mock_observer(), OnMaskedEntityTypeEvicted(_, kPassportType));
+  EXPECT_CALL(
+      mock_observer(),
+      OnPrefetchContextComplete(_, Optional(ElementsAre(Property(
+                                       &EntityInstance::guid, second_guid)))));
+  access_manager().OnEntitySuppressionsChanged();
 }
 
 // Tests that GetUnmaskedSpiiEntity decrypts and unmasks the entity locally
