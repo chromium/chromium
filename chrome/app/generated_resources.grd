@@ -8342,6 +8342,12 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULES_DRIVE_SEE_MORE_ACCNAME" is_accessibility_with_no_ui="true" desc="Screen reader announcement when the see more link is focused in the Drive module.">
         See more in Google Drive
       </message>
+      <message name="IDS_NTP_MODULES_FILES_ZERO_STATE_TITLE" desc="Primary text shown in the zero state of the Drive and Microsoft files module on the New Tab Page when there are no files to display.">
+        No files yet
+      </message>
+      <message name="IDS_NTP_MODULES_FILES_ZERO_STATE_TEXT" desc="Secondary text shown in the zero state of the Drive and Microsoft files module on the New Tab Page when there are no files to display.">
+        Files you open or that are shared with you show up here
+      </message>
       <message name="IDS_NTP_MODULES_MICROSOFT_FILES_NAME" desc="Name of the Microsoft files module in sentence case shown in various UIs.">
         SharePoint and OneDrive files
       </message>

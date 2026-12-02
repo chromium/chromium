@@ -9,7 +9,7 @@ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {installMock} from '../../test_support.js';
 
@@ -256,4 +256,29 @@ suite('DriveModuleV2', () => {
     assertEquals(
         'See more in Google Drive', seeMoreButton.getAttribute('aria-label'));
   });
+
+  test(
+      'module renders zero state when widget platform is enabled and no files',
+      async () => {
+        loadTimeData.overrideValues({widgetPlatformEnabled: true});
+        handler.setPromiseResolveFor('getFiles', {files: []});
+
+        const module =
+            await driveModuleDescriptor.initialize(0) as DriveModuleElement;
+        assertTrue(!!module);
+        document.body.append(module);
+        await handler.whenCalled('getFiles');
+        await microtasksFinished();
+
+        assertTrue(isVisible(module.$.moduleHeader));
+
+        const fileSuggestion = module.$.fileSuggestion;
+        assertEquals(
+            'https://drive-thirdparty.googleusercontent.com/32/type/' +
+                'application/vnd.google-apps.document',
+            fileSuggestion.zeroStateIconUrl);
+        assertFalse(!!fileSuggestion.shadowRoot.querySelector('a.file'));
+        assertTrue(
+            isVisible(fileSuggestion.shadowRoot.querySelector('#zeroState')));
+      });
 });

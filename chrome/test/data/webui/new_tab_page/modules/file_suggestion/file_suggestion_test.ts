@@ -7,6 +7,7 @@ import {FileAction} from 'chrome://new-tab-page/lazy_load.js';
 import type {File} from 'chrome://new-tab-page/new_tab_page.js';
 import {RecommendationType} from 'chrome://new-tab-page/new_tab_page.js';
 import type {CrAutoImgElement} from 'chrome://new-tab-page/new_tab_page.js';
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -16,6 +17,12 @@ suite('FileSuggestion', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({
+      widgetPlatformEnabled: false,
+      modulesFilesZeroStateTitle: 'No files yet',
+      modulesFilesZeroStateText:
+          'Files you open or that are shared with you show up here',
+    });
     fileSuggestion = document.createElement('ntp-file-suggestion');
     document.body.appendChild(fileSuggestion);
   });
@@ -126,6 +133,69 @@ suite('FileSuggestion', () => {
             metrics.count(
                 `NewTabPage.${moduleName}.UserAction`,
                 FileAction.FILE_SUGGESTION_CLICKED));
+      });
+
+  test(
+      'zero state renders non-linking file row when widget platform enabled',
+      async () => {
+        const metrics = fakeMetricsPrivate();
+        fileSuggestion.files = [];
+        await microtasksFinished();
+        assertFalse(!!fileSuggestion.shadowRoot.querySelector('#zeroState'));
+
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        loadTimeData.overrideValues({widgetPlatformEnabled: true});
+        fileSuggestion = document.createElement('ntp-file-suggestion');
+        fileSuggestion.moduleName = 'Drive';
+        fileSuggestion.zeroStateIconUrl =
+            'https://example.com/application/vnd.google-apps.document';
+        fileSuggestion.files = [];
+        document.body.appendChild(fileSuggestion);
+        await microtasksFinished();
+
+        assertFalse(!!fileSuggestion.shadowRoot.querySelector('a.file'));
+
+        const row =
+            fileSuggestion.shadowRoot.querySelector<HTMLElement>('#zeroState');
+        assertTrue(!!row);
+        assertTrue(isVisible(row));
+        assertEquals('DIV', row.tagName);
+        assertTrue(row.classList.contains('file'));
+        assertFalse(!!row.querySelector('a'));
+        assertFalse(!!row.querySelector('#hover-layer'));
+
+        const img = row.querySelector<CrAutoImgElement>('.file-icon');
+        assertTrue(!!img);
+        assertEquals(
+            'https://example.com/application/vnd.google-apps.document',
+            img.autoSrc);
+
+        const title = row.querySelector<HTMLElement>('.file-title');
+        assertTrue(!!title);
+        assertEquals('No files yet', title.textContent.trim());
+
+        const description = row.querySelector<HTMLElement>('.file-description');
+        assertTrue(!!description);
+        assertEquals(
+            'Files you open or that are shared with you show up here',
+            description.textContent.trim());
+
+        let usageFired = false;
+        fileSuggestion.addEventListener('usage', () => {
+          usageFired = true;
+        });
+        row.click();
+        await microtasksFinished();
+        assertFalse(usageFired);
+        assertEquals(0, metrics.count('NewTabPage.Drive.FileClick'));
+        assertEquals(0, metrics.count('NewTabPage.Drive.UserAction'));
+
+        // Populating files replaces the zero-state row with file links.
+        fileSuggestion.files = createFiles(1, /*fileType=*/ null);
+        await microtasksFinished();
+        assertFalse(!!fileSuggestion.shadowRoot.querySelector('#zeroState'));
+        assertEquals(
+            1, fileSuggestion.shadowRoot.querySelectorAll('a.file').length);
       });
 
   test(

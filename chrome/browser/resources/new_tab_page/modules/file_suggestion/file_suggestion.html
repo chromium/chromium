@@ -15,6 +15,23 @@
       </div>
     </a>
   `)}
+  ${this.widgetPlatformEnabled_ && this.files.length === 0 ? html`
+    <div id="zeroState" class="file">
+      <div class="icon-container">
+        <img is="cr-auto-img"
+            class="file-icon"
+            draggable="false"
+            alt=""
+            .autoSrc="${this.zeroStateIconUrl}">
+      </div>
+      <div class="file-info">
+        <div class="file-title">${this.i18n('modulesFilesZeroStateTitle')}</div>
+        <div class="file-description">
+          ${this.i18n('modulesFilesZeroStateText')}
+        </div>
+      </div>
+    </div>
+  ` : ''}
   ${this.seeMoreUrl ? html`
     <div id="seeMoreButtonContainer">
       <a href="${this.seeMoreUrl}"

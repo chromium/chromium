@@ -7,6 +7,7 @@ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {File} from '../../file_suggestion.mojom-webui.js';
 import {RecommendationType} from '../../file_suggestion.mojom-webui.js';
+import {I18nMixinLit, loadTimeData} from '../../i18n_setup.js';
 import {recordEnumeration, recordSmallCount} from '../../metrics_utils.js';
 
 import {getCss} from './file_suggestion.css.js';
@@ -32,11 +33,13 @@ export interface FileSuggestionElement {
   };
 }
 
+const FileSuggestionElementBase = I18nMixinLit(CrLitElement);
+
 /**
  * Shared component for file modules, which serve as an inside look to recent
  * activity within a user's Google Drive or Microsoft Sharepoint.
  */
-export class FileSuggestionElement extends CrLitElement {
+export class FileSuggestionElement extends FileSuggestionElementBase {
   static get is() {
     return 'ntp-file-suggestion';
   }
@@ -56,6 +59,7 @@ export class FileSuggestionElement extends CrLitElement {
       seeMoreUrl: {type: String},
       seeMoreText: {type: String},
       seeMoreAriaLabel: {type: String},
+      zeroStateIconUrl: {type: String},
     };
   }
 
@@ -64,6 +68,9 @@ export class FileSuggestionElement extends CrLitElement {
   accessor seeMoreUrl: string = '';
   accessor seeMoreText: string = '';
   accessor seeMoreAriaLabel: string = '';
+  accessor zeroStateIconUrl: string = '';
+  protected readonly widgetPlatformEnabled_: boolean =
+      loadTimeData.getBoolean('widgetPlatformEnabled');
 
   private recordFileAction_(action: FileAction) {
     recordEnumeration(

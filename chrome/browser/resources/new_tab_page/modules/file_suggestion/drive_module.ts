@@ -102,7 +102,7 @@ customElements.define(DriveModuleElement.is, DriveModuleElement);
 
 async function createDriveElement(): Promise<DriveModuleElement|null> {
   const {files} = await FileProxy.getHandler().getFiles();
-  if (files.length === 0) {
+  if (files.length === 0 && !loadTimeData.getBoolean('widgetPlatformEnabled')) {
     return null;
   }
   const element = document.createElement('ntp-drive-module');
