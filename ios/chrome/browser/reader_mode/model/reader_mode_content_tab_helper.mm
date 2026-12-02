@@ -97,8 +97,8 @@ void ReaderModeContentTabHelper::AttachSupportedTabHelpers(
       ->GetTranslateManager()
       ->SetEnableAutoTranslate(false);
 
-  web_state_delegate_ = std::make_unique<ReaderModeWebStateDelegate>(
-      original_web_state, original_web_state->GetDelegate());
+  web_state_delegate_ =
+      std::make_unique<ReaderModeWebStateDelegate>(original_web_state);
   web_state()->SetDelegate(web_state_delegate_.get());
 }
 

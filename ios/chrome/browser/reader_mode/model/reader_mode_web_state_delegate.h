@@ -5,14 +5,14 @@
 #ifndef IOS_CHROME_BROWSER_READER_MODE_MODEL_READER_MODE_WEB_STATE_DELEGATE_H_
 #define IOS_CHROME_BROWSER_READER_MODE_MODEL_READER_MODE_WEB_STATE_DELEGATE_H_
 
+#import "base/memory/raw_ref.h"
 #import "ios/web/public/web_state_delegate.h"
 
 // Proxy class that forwards calls to original web state `WebStateDelegate`
 // if the method is supported.
 class ReaderModeWebStateDelegate : public web::WebStateDelegate {
  public:
-  ReaderModeWebStateDelegate(web::WebState* original_web_state,
-                             web::WebStateDelegate* web_state_delegate);
+  explicit ReaderModeWebStateDelegate(web::WebState* original_web_state);
   ~ReaderModeWebStateDelegate() override;
 
   // WebStateDelegate overrides:
@@ -57,8 +57,18 @@ class ReaderModeWebStateDelegate : public web::WebStateDelegate {
   void DidFinishClipboardRead(web::WebState* source) override;
 
  private:
-  raw_ptr<web::WebState> original_web_state_ = nullptr;
-  raw_ptr<WebStateDelegate> web_state_delegate_ = nullptr;
+  // Returns the current WebStateDelegate of `original_web_state_`, or a default
+  // WebStateDelegate implementation if `original_web_state_` currently has no
+  // delegate (e.g. while detached during a cross-Browser move).
+  web::WebStateDelegate& GetDelegateOrDefault() const;
+
+  // Outlives this delegate via the ownership chain: `original_web_state_` ->
+  // `ReaderModeTabHelper` -> `reader_mode_web_state_` ->
+  // `ReaderModeContentTabHelper` -> `ReaderModeWebStateDelegate`, where
+  // `~ReaderModeTabHelper()` (run by `original_web_state_`'s
+  // `ClearAllUserData()`) destroys `reader_mode_web_state_` before
+  // `original_web_state_` finishes destruction.
+  const raw_ref<web::WebState> original_web_state_;
 };
 
 #endif  // IOS_CHROME_BROWSER_READER_MODE_MODEL_READER_MODE_WEB_STATE_DELEGATE_H_
