@@ -32,6 +32,7 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversion_utils.h"
 #include "base/types/optional_ref.h"
@@ -352,14 +353,14 @@ enum class HeaderFooterRole {
   kFooter,
 };
 
-// How closely a text run resembles a page number. Note that this does not
-// handle Roman numerals.
+// How closely a text run resembles a page number.
 enum class PageNumberKind {
   // Does not look like a page number.
   kNone,
-  // Narrow text containing at least one digit, e.g. "Page 3 of 10".
-  kNarrowWithDigit,
-  // Digits only, e.g. "42".
+  // Narrow text containing a digit, or starting or ending with a Roman
+  // numeral, e.g. "Page 3 of 10" or "Page iv".
+  kNarrowWithNumber,
+  // Digits only or a Roman numeral, e.g. "42" or "iv".
   kPureNumber,
 };
 
@@ -504,6 +505,35 @@ bool IsUnicodeDigit(std::string_view text, size_t* i) {
          u_isdigit(code_point);
 }
 
+// Returns whether `text` is a Roman numeral that can be a page number.
+// Excludes "I", since the pronoun often appears on its own or at the start or
+// end of a line of body text.
+bool IsRomanPageNumber(std::string_view text) {
+  return text != "I" && ParseRomanNumeral(text).has_value();
+}
+
+// Returns whether the first or last word of `text` is a Roman numeral, e.g.
+// "Page iv", "iv | Preface" or "- iv -". Words without letters or digits, such
+// as dashes, are skipped, and bracket, pipe, and dash wrappers are trimmed
+// without stripping list-marker punctuation such as "." or "()".
+bool StartsOrEndsWithRomanNumeral(std::string_view text) {
+  std::vector<std::string_view> words =
+      base::SplitStringPiece(text, base::kWhitespaceASCII,
+                             base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
+  std::erase_if(
+      words, [](std::string_view word) { return !ContainsAlphanumeric(word); });
+  if (words.empty()) {
+    return false;
+  }
+  for (std::string_view word : {words.front(), words.back()}) {
+    word = base::TrimString(word, "[]|-", base::TRIM_ALL);
+    if (IsRomanPageNumber(word)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Returns how `text` qualifies as a page number. Leading and trailing
 // whitespace is ignored.
 PageNumberKind ClassifyPageNumber(std::string_view text,
@@ -532,18 +562,22 @@ PageNumberKind ClassifyPageNumber(std::string_view text,
   }
 
   if (!has_digit) {
-    return PageNumberKind::kNone;
-  }
-  if (!has_non_digit) {
+    if (IsRomanPageNumber(trimmed)) {
+      return PageNumberKind::kPureNumber;
+    }
+    if (!StartsOrEndsWithRomanNumeral(trimmed)) {
+      return PageNumberKind::kNone;
+    }
+  } else if (!has_non_digit) {
     return PageNumberKind::kPureNumber;
   }
 
-  // Narrow text relative to the page width containing at least one digit.
+  // Narrow text relative to the page width containing a number.
   // Width is measured rather than character count because the rendered
   // footprint of a page number is roughly the same in any language, while the
   // number of characters needed to express it is not.
   bool is_narrow = run_width > 0.0f && run_width <= max_page_number_width;
-  return is_narrow ? PageNumberKind::kNarrowWithDigit : PageNumberKind::kNone;
+  return is_narrow ? PageNumberKind::kNarrowWithNumber : PageNumberKind::kNone;
 }
 
 // Returns whether a font name indicates a bold, semi-bold, black, or heavy
@@ -1219,9 +1253,9 @@ HeaderFooterRole GetHeaderFooterRole(
     return HeaderFooterRole::kNone;
   }
 
-  // A bare digit in a margin is a page number, unless it is a superscript or
-  // subscript marker relative to the text beside it on the same line, which
-  // belongs to the body content, so leave it unclassified.
+  // A bare number in a margin (e.g. "42" or "iv") is a page number, unless it
+  // is a superscript or subscript marker relative to the text beside it on the
+  // same line, which belongs to the body content, so leave it unclassified.
   if (page_number_kind == PageNumberKind::kPureNumber) {
     if (next_run &&
         ClassifySuperOrSubScriptRelativeToHost(current_run, *next_run) !=
@@ -1537,10 +1571,10 @@ std::optional<bool> BreakAtHeaderFooterBoundary(
   }
 
   // Only break into a footer on a paragraph-sized gap, or when the footer is a
-  // pure page number (digits only). Narrow text containing digits alongside
-  // words or punctuation (kNarrowWithDigit, such as a trailing date or citation
-  // at the end of a footnote) requires a paragraph-sized gap so it is not
-  // severed from its paragraph.
+  // pure page number (digits or a Roman numeral only). Narrow text containing
+  // a number alongside words or punctuation (kNarrowWithNumber, such as a
+  // trailing date or citation at the end of a footnote) requires a
+  // paragraph-sized gap so it is not severed from its paragraph.
   if (next_role == HeaderFooterRole::kFooter &&
       (is_large_line_spacing_break ||
        next_page_number_kind == PageNumberKind::kPureNumber)) {
@@ -3501,7 +3535,7 @@ PdfAccessibilityTreeBuilderHeuristic::CreateBlockLevelNode(
   ui::AXNodeData* block_node = CreateLineBreakingNode(
       ax::mojom::Role::kParagraph, run_context.run->language);
 
-  // A bare digit in a margin is normally a page number, so skip heading
+  // A bare number in a margin is normally a page number, so skip heading
   // classification to keep a bold or prominent page number from being promoted
   // to a heading.
   bool is_page_number_in_margin =

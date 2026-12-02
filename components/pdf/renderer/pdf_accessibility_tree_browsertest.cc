@@ -3540,7 +3540,7 @@ TEST_F(PdfAccessibilityTreeTest,
   page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
 
   // Run 0: Bold numbered section heading in the top margin (bottom = 70 <=
-  // 100). Classified as kNarrowWithDigit because it contains a digit and is
+  // 100). Classified as kNarrowWithNumber because it contains a digit and is
   // narrow, but not as kPureNumber.
   //
   // Runs 1-3: Normal body text below the top margin with normal line spacing.
@@ -4751,6 +4751,300 @@ TEST_F(PdfAccessibilityTreeTest,
   EXPECT_EQ(ax::mojom::Role::kSectionFooter, footer_block->GetRole());
 }
 
+// A Roman numeral at body text size in the bottom margin is a page number, like
+// a bare digit.
+TEST_F(PdfAccessibilityTreeTest, HeuristicRomanPageNumberInFooter) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{10.0f, 10.0f, 10.0f, 10.0f},
+      {normal_style, normal_style, normal_style, normal_style},
+      MakeCharVector({"body1", "body2", "end", "iv"}),
+      {gfx::RectF(50.0f, 150.0f, 200.0f, 20.0f),
+       gfx::RectF(50.0f, 170.0f, 200.0f, 20.0f),
+       gfx::RectF(50.0f, 190.0f, 200.0f, 20.0f),
+       gfx::RectF(50.0f, 920.0f, 20.0f, 20.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(0u)->GetRole());
+  EXPECT_EQ(ax::mojom::Role::kSectionFooter,
+            page->GetChildAtIndex(1u)->GetRole());
+}
+
+TEST_F(PdfAccessibilityTreeTest, HeuristicUppercaseRomanPageNumberInHeader) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  // Run 0: "XII" in the top margin (bottom = 70 <= 100).
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{10.0f, 10.0f, 10.0f, 10.0f},
+      {normal_style, normal_style, normal_style, normal_style},
+      MakeCharVector({"XII", "body1", "body2", "end"}),
+      {gfx::RectF(50.0f, 50.0f, 30.0f, 20.0f),
+       gfx::RectF(50.0f, 150.0f, 200.0f, 20.0f),
+       gfx::RectF(50.0f, 170.0f, 200.0f, 20.0f),
+       gfx::RectF(50.0f, 190.0f, 200.0f, 20.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  EXPECT_EQ(ax::mojom::Role::kSectionHeader,
+            page->GetChildAtIndex(0u)->GetRole());
+  EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(1u)->GetRole());
+}
+
+// A Roman numeral run beside a running head on the same line is a page number.
+TEST_F(PdfAccessibilityTreeTest, HeuristicRomanPageNumberBesideRunningHead) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  // Run 0: Running head "Preface" in the top margin, smaller than body text.
+  // Run 1: "iv" on the same line at body text size, which only counts as a
+  // header because it's a page number.
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{8.0f, 10.0f, 10.0f, 10.0f, 10.0f},
+      {normal_style, normal_style, normal_style, normal_style, normal_style},
+      MakeCharVector({"Preface", "iv", kLongBodyText, "body2", "end"}),
+      {gfx::RectF(50.0f, 50.0f, 70.0f, 20.0f),
+       gfx::RectF(700.0f, 50.0f, 20.0f, 20.0f),
+       gfx::RectF(50.0f, 150.0f, 200.0f, 20.0f),
+       gfx::RectF(50.0f, 170.0f, 200.0f, 20.0f),
+       gfx::RectF(50.0f, 190.0f, 200.0f, 20.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  EXPECT_EQ(ax::mojom::Role::kSectionHeader,
+            page->GetChildAtIndex(0u)->GetRole());
+  EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(1u)->GetRole());
+}
+
+// Narrow text starting or ending with a Roman numeral qualifies under the 90%
+// page number margin, like "Page 1".
+TEST_F(
+    PdfAccessibilityTreeTest,
+    HeuristicRomanPageNumberWithTextBetween90And95PercentClassifiedAsFooter) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{10.0f, 10.0f, 10.0f, 8.0f},
+      {normal_style, normal_style, normal_style, normal_style},
+      MakeCharVector({kLongBodyText, "body2", "end", "Page iv"}),
+      {gfx::RectF(50.0f, 100.0f, 200.0f, 15.0f),
+       gfx::RectF(50.0f, 115.0f, 200.0f, 15.0f),
+       gfx::RectF(50.0f, 130.0f, 200.0f, 15.0f),
+       gfx::RectF(50.0f, 920.0f, 60.0f, 15.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(0u)->GetRole());
+  EXPECT_EQ(ax::mojom::Role::kSectionFooter,
+            page->GetChildAtIndex(1u)->GetRole());
+}
+
+// Dashes around a Roman numeral page number are skipped.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicDashedRomanPageNumberBetween90And95PercentClassifiedAsFooter) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{10.0f, 10.0f, 10.0f, 8.0f},
+      {normal_style, normal_style, normal_style, normal_style},
+      MakeCharVector({kLongBodyText, "body2", "end", "- iv -"}),
+      {gfx::RectF(50.0f, 100.0f, 200.0f, 15.0f),
+       gfx::RectF(50.0f, 115.0f, 200.0f, 15.0f),
+       gfx::RectF(50.0f, 130.0f, 200.0f, 15.0f),
+       gfx::RectF(50.0f, 920.0f, 60.0f, 15.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(0u)->GetRole());
+  EXPECT_EQ(ax::mojom::Role::kSectionFooter,
+            page->GetChildAtIndex(1u)->GetRole());
+}
+
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicBoldRomanPageNumberInMarginClassifiedAsFooterNotHeading) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo bold_style = CreateBoldStyle();
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  // Run 3: Bold Roman page number in the bottom margin, larger than body text.
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{10.0f, 10.0f, 10.0f, 14.0f},
+      {normal_style, normal_style, normal_style, bold_style},
+      MakeCharVector({"body1", "body2", "end", "iv"}),
+      {gfx::RectF(50.0f, 150.0f, 200.0f, 20.0f),
+       gfx::RectF(50.0f, 170.0f, 200.0f, 20.0f),
+       gfx::RectF(50.0f, 190.0f, 200.0f, 20.0f),
+       gfx::RectF(50.0f, 920.0f, 20.0f, 20.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(0u)->GetRole());
+  EXPECT_EQ(ax::mojom::Role::kSectionFooter,
+            page->GetChildAtIndex(1u)->GetRole());
+}
+
+// Text that looks like a Roman numeral but isn't one, or the pronoun "I",
+// doesn't qualify under the 90% page number margin.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicRomanLikeTextBetween90And95PercentNotClassifiedAsFooter) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  // Runs 3-5: Narrow lines in the 90-95% band that only a page number could
+  // qualify for. None of them are Roman numerals: "MIX" is above the max,
+  // "iiii" isn't standard, and the pronoun "I" doesn't count.
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{10.0f, 10.0f, 10.0f, 8.0f, 8.0f, 8.0f},
+      {normal_style, normal_style, normal_style, normal_style, normal_style,
+       normal_style},
+      MakeCharVector(
+          {kLongBodyText, "body2", "end", "MIX", "iiii", "so did I"}),
+      {gfx::RectF(50.0f, 100.0f, 200.0f, 15.0f),
+       gfx::RectF(50.0f, 115.0f, 200.0f, 15.0f),
+       gfx::RectF(50.0f, 130.0f, 200.0f, 15.0f),
+       gfx::RectF(50.0f, 905.0f, 40.0f, 10.0f),
+       gfx::RectF(50.0f, 920.0f, 40.0f, 10.0f),
+       gfx::RectF(50.0f, 935.0f, 80.0f, 10.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  for (size_t i = 0; i < page->GetChildCount(); ++i) {
+    SCOPED_TRACE(::testing::Message() << "block index " << i);
+    EXPECT_NE(ax::mojom::Role::kSectionFooter,
+              page->GetChildAtIndex(i)->GetRole());
+  }
+}
+
+// Narrow Roman list items (both combined and standalone markers) in the top or
+// bottom 10% margin stay list items instead of becoming headers or footers.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicRomanListItemsInMarginNotClassifiedAsHeaderFooter) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  const ui::AXNode* page =
+      SetUpUniformHeuristicPage({"(i) pear", "(ii)", "plum", "i. fig",
+                                 "ii. kiwi", "iii. apple", "iv.", "date"},
+                                {gfx::RectF(100.0f, 50.0f, 80.0f, 15.0f),
+                                 gfx::RectF(100.0f, 70.0f, 25.0f, 15.0f),
+                                 gfx::RectF(130.0f, 70.0f, 50.0f, 15.0f),
+                                 gfx::RectF(100.0f, 860.0f, 80.0f, 15.0f),
+                                 gfx::RectF(100.0f, 880.0f, 80.0f, 15.0f),
+                                 gfx::RectF(100.0f, 900.0f, 80.0f, 15.0f),
+                                 gfx::RectF(100.0f, 920.0f, 20.0f, 15.0f),
+                                 gfx::RectF(125.0f, 920.0f, 40.0f, 15.0f)});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(2u, page->GetChildCount());
+
+  CheckOrderedList(page->GetChildAtIndex(0u), {"pear", "plum"},
+                   {"(i) ", "(ii) "});
+  CheckOrderedList(page->GetChildAtIndex(1u), {"fig", "kiwi", "apple", "date"},
+                   {"i. ", "ii. ", "iii. ", "iv. "});
+}
+
+// A standalone "I" run followed by styled text on the same narrow line in a
+// margin stays a paragraph rather than being treated as a Roman page number.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicPronounISplitRunInMarginNotClassifiedAsHeaderFooter) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  chrome_pdf::AccessibilityTextStyleInfo italic_style = CreateNormalStyle();
+  italic_style.is_italic = true;
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"I ", "send regards", "body1", "body2", "I ", "send regards"},
+      {gfx::RectF(100.0f, 50.0f, 10.0f, 20.0f),
+       gfx::RectF(110.0f, 50.0f, 100.0f, 20.0f),
+       gfx::RectF(100.0f, 150.0f, 200.0f, 20.0f),
+       gfx::RectF(100.0f, 170.0f, 200.0f, 20.0f),
+       gfx::RectF(100.0f, 920.0f, 10.0f, 20.0f),
+       gfx::RectF(110.0f, 920.0f, 100.0f, 20.0f)},
+      /*directions=*/{},
+      {normal_style, italic_style, normal_style, normal_style, normal_style,
+       italic_style});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(3u, page->GetChildCount());
+
+  EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(0u)->GetRole());
+  EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(1u)->GetRole());
+  EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(2u)->GetRole());
+}
+
 TEST_F(PdfAccessibilityTreeTest, HeuristicMinPageHeightDisablesHeaderFooter) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
@@ -4966,7 +5260,7 @@ TEST_F(PdfAccessibilityTreeTest,
   // the page number threshold and y < 950.
   // Run 5: Short trailing line of the footnote at font size 8 (y = 925, width =
   // 150 <= 240) containing a date ("consultazione 16/03/2020)."). Although this
-  // run qualifies as kNarrowWithDigit inside the 90% bottom margin, it follows
+  // run qualifies as kNarrowWithNumber inside the 90% bottom margin, it follows
   // Run 4 at normal 15pt line spacing and must remain part of the footnote
   // paragraph rather than breaking into a section footer.
   SetUpHeuristicAccessibilityTreeDetailed(
