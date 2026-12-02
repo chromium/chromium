@@ -199,6 +199,12 @@ class CORE_EXPORT SecurityContext {
   bool IsSecureContextRoot() const { return is_secure_context_root_; }
   void SetIsSecureContextRoot(bool value) { is_secure_context_root_ = value; }
 
+  // See `WebFrame::GetGeneratedDocumentOwnerOrigin()`.
+  const SecurityOrigin* GetGeneratedDocumentOwnerOrigin() const {
+    return generated_document_owner_origin_.get();
+  }
+  void SetGeneratedDocumentOwnerOrigin(scoped_refptr<const SecurityOrigin>);
+
   void SetIsWorkerLoadedFromDataURL(bool is_worker_loaded_from_data_url) {
     is_worker_loaded_from_data_url_ = is_worker_loaded_from_data_url;
   }
@@ -221,6 +227,7 @@ class CORE_EXPORT SecurityContext {
       SecureContextModeExplanation::kInsecureScheme;
   bool is_worker_loaded_from_data_url_ = false;
   bool is_secure_context_root_ = false;
+  scoped_refptr<const SecurityOrigin> generated_document_owner_origin_;
 };
 
 }  // namespace blink

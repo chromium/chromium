@@ -398,6 +398,7 @@ struct SameSizeAsDocumentLoader
   scoped_refptr<EncodedFormData> http_body;
   AtomicString http_content_type;
   scoped_refptr<const SecurityOrigin> requestor_origin;
+  scoped_refptr<const SecurityOrigin> generated_document_owner_origin;
   KURL unreachable_url;
   KURL pre_redirect_url_for_failed_navigations;
   std::unique_ptr<WebNavigationBodyLoader> body_loader;
@@ -591,6 +592,8 @@ DocumentLoader::DocumentLoader(
       http_body_(params_->http_body),
       http_content_type_(static_cast<String>(params_->http_content_type)),
       requestor_origin_(params_->requestor_origin),
+      generated_document_owner_origin_(
+          params_->generated_document_owner_origin),
       unreachable_url_(params_->unreachable_url),
       pre_redirect_url_for_failed_navigations_(
           params_->pre_redirect_url_for_failed_navigations),
@@ -787,6 +790,8 @@ DocumentLoader::CreateWebNavigationParamsToCloneDocument() {
   // with the sandbox flags set in CalculateSandboxFlags().
   // |is_client_redirect_| is not copied since future same-document navigations
   // will reset the state anyways.
+  // |generated_document_owner_origin_| is not copied since the embedder did not
+  // generate the new document.
   // |archive_| and other states might need to be copied, but we need to add
   // fields to WebNavigationParams and create WebMHTMLArchive, etc.
   // TODO(https://crbug.com/1151954): Copy |archive_| and other attributes.
@@ -3084,6 +3089,8 @@ void DocumentLoader::InitializeWindow(Document* owner_document) {
   // SecurityContext so same-process descendants see it in
   // HasInsecureContextInAncestors().
   security_context.SetIsSecureContextRoot(is_secure_context_root_);
+  security_context.SetGeneratedDocumentOwnerOrigin(
+      generated_document_owner_origin_);
   // Requires SecurityOrigin to be initialized.
   OriginTrialContext::AddTokensFromHeader(
       frame_->DomWindow(), response_.HttpHeaderField(http_names::kOriginTrial));

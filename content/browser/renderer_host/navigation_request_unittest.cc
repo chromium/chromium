@@ -2651,4 +2651,99 @@ TEST_F(NavigationRequestTest,
   navigation->Commit();
 }
 
+namespace {
+
+constexpr char kOwnerOrigin[] = "https://owner.example.com";
+constexpr char kGeneratedDocumentUrl[] = "https://example.com/generated";
+
+class GeneratedDocumentOwnerContentBrowserClient
+    : public TestContentBrowserClient {
+ public:
+  explicit GeneratedDocumentOwnerContentBrowserClient(
+      const url::Origin& owner_origin)
+      : owner_origin_(owner_origin) {}
+
+  std::optional<url::Origin> GetOwnerOriginForGeneratedDocument(
+      NavigationHandle& navigation_handle) override {
+    ++call_count_;
+    return owner_origin_;
+  }
+
+  int call_count() const { return call_count_; }
+
+ private:
+  const url::Origin owner_origin_;
+  int call_count_ = 0;
+};
+
+}  // namespace
+
+TEST_F(NavigationRequestTest, GeneratedDocumentOwnerOriginComesFromEmbedder) {
+  {
+    // By default, a document has no generated document owner.
+    auto navigation = NavigationSimulatorImpl::CreateRendererInitiated(
+        GURL(kGeneratedDocumentUrl), main_rfh());
+    navigation->ReadyToCommit();
+    EXPECT_EQ(std::nullopt,
+              NavigationRequest::From(navigation->GetNavigationHandle())
+                  ->commit_params()
+                  .generated_document_owner_origin);
+    navigation->Commit();
+  }
+  {
+    const url::Origin owner_origin = url::Origin::Create(GURL(kOwnerOrigin));
+    GeneratedDocumentOwnerContentBrowserClient client(owner_origin);
+    ScopedContentBrowserClientSetting setting(&client);
+    auto navigation = NavigationSimulatorImpl::CreateRendererInitiated(
+        GURL(kGeneratedDocumentUrl), main_rfh());
+    navigation->ReadyToCommit();
+    EXPECT_EQ(owner_origin,
+              NavigationRequest::From(navigation->GetNavigationHandle())
+                  ->commit_params()
+                  .generated_document_owner_origin);
+    navigation->Commit();
+  }
+}
+
+TEST_F(NavigationRequestTest, GeneratedDocumentOwnerOriginIsResetForErrorPage) {
+  GeneratedDocumentOwnerContentBrowserClient client(
+      url::Origin::Create(GURL(kOwnerOrigin)));
+  ScopedContentBrowserClientSetting setting(&client);
+
+  auto navigation = NavigationSimulatorImpl::CreateRendererInitiated(
+      GURL(kGeneratedDocumentUrl), main_rfh());
+  navigation->Start();
+  auto& registry = navigation->GetNavigationThrottleRegistry();
+  auto throttle = std::make_unique<TestNavigationThrottle>(registry);
+  throttle->SetResponse(TestNavigationThrottle::WILL_PROCESS_RESPONSE,
+                        TestNavigationThrottle::SYNCHRONOUS,
+                        NavigationThrottle::BLOCK_RESPONSE);
+  registry.AddThrottle(std::move(throttle));
+  navigation->ReadyToCommit();
+  ASSERT_EQ(NavigationThrottle::BLOCK_RESPONSE,
+            navigation->GetLastThrottleCheckResult());
+
+  EXPECT_EQ(std::nullopt,
+            NavigationRequest::From(navigation->GetNavigationHandle())
+                ->commit_params()
+                .generated_document_owner_origin);
+  navigation->CommitErrorPage();
+}
+
+TEST_F(NavigationRequestTest,
+       GeneratedDocumentOwnerOriginNotAskedForSameDocumentNavigation) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents(), GURL(kGeneratedDocumentUrl));
+  GeneratedDocumentOwnerContentBrowserClient client(
+      url::Origin::Create(GURL(kOwnerOrigin)));
+  ScopedContentBrowserClientSetting setting(&client);
+
+  // A browser-initiated fragment navigation commits without a URL loader.
+  NavigationSimulatorImpl::CreateBrowserInitiated(
+      GURL(std::string(kGeneratedDocumentUrl) + "#section"), contents())
+      ->CommitSameDocument();
+
+  EXPECT_EQ(client.call_count(), 0);
+}
+
 }  // namespace content

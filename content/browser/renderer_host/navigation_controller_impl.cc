@@ -4993,7 +4993,8 @@ NavigationControllerImpl::CreateNavigationRequestFromLoadParams(
           params.internal_scroll_to_text_fragment,
           /*is_secure_context_root=*/false,
           blink::mojom::ScriptInjectionPolicy::kNone,
-          /*can_use_device_bound_session_js_api=*/false);
+          /*can_use_device_bound_session_js_api=*/false,
+          /*generated_document_owner_origin=*/std::nullopt);
 
   // internal_scroll_to_text_fragment should only be set for browser-initiated
   // navigations.

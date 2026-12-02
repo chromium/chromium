@@ -68,6 +68,12 @@ WebSecurityOrigin WebFrame::GetSecurityOrigin() const {
       ToCoreFrame(*this)->GetSecurityContext()->GetSecurityOrigin());
 }
 
+WebSecurityOrigin WebFrame::GetGeneratedDocumentOwnerOrigin() const {
+  return WebSecurityOrigin(ToCoreFrame(*this)
+                               ->GetSecurityContext()
+                               ->GetGeneratedDocumentOwnerOrigin());
+}
+
 mojom::blink::InsecureRequestPolicy WebFrame::GetInsecureRequestPolicy() const {
   return ToCoreFrame(*this)->GetSecurityContext()->GetInsecureRequestPolicy();
 }

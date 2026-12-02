@@ -663,6 +663,10 @@ struct BLINK_EXPORT WebNavigationParams {
   // HasInsecureContextInAncestors() stops at frames with this bit set.
   bool is_secure_context_root = false;
 
+  // See `CommitNavigationParams::generated_document_owner_origin`. Null if the
+  // document has no owner.
+  WebSecurityOrigin generated_document_owner_origin;
+
   // Policy controlling script injection tracking and protections for this
   // document.
   mojom::ScriptInjectionPolicy script_injection_policy =

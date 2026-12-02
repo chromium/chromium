@@ -23,6 +23,7 @@
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "content/common/features.h"
@@ -64,6 +65,7 @@
 #include "third_party/blink/public/mojom/frame/viewport_intersection_state.mojom.h"
 #include "third_party/blink/public/mojom/widget/platform_widget.mojom.h"
 #include "third_party/blink/public/platform/web_runtime_features.h"
+#include "third_party/blink/public/platform/web_security_origin.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/platform/web_url.h"
 #include "third_party/blink/public/platform/web_url_request.h"
@@ -80,9 +82,9 @@
 #include "ui/display/screen_infos.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/native_theme/native_theme.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(ENABLE_LIBRARY_CDMS) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
-#include "base/test/test_future.h"
 #include "content/public/common/content_client.h"
 #include "content/public/renderer/key_system_support.h"
 #include "content/public/renderer/render_frame_observer.h"
@@ -1227,7 +1229,114 @@ class FakeContentSettingsClient : public blink::WebContentSettingsClient {
   raw_ptr<content::RenderFrame> render_frame_;
 };
 
+constexpr char kGeneratedDocumentOwnerOrigin[] = "https://owner.example.com";
+
+// Commits a document showing "generated" that the browser reports as
+// generated for `owner`.
+void NavigateToGeneratedDocument(content::TestRenderFrame* frame,
+                                 const url::Origin& owner,
+                                 blink::WebView* web_view) {
+  auto common_params = blink::CreateCommonNavigationParams();
+  common_params->url = GURL("data:text/html,<body>generated</body>");
+  common_params->navigation_type =
+      blink::mojom::NavigationType::DIFFERENT_DOCUMENT;
+  blink::mojom::CommitNavigationParamsPtr commit_params =
+      blink::CreateCommitNavigationParams();
+  commit_params->generated_document_owner_origin = owner;
+  NavigateAndWait(frame, std::move(common_params), std::move(commit_params),
+                  web_view);
+}
+
+std::optional<url::Origin> GetGeneratedDocumentOwnerOrigin(
+    content::TestRenderFrame* frame) {
+  blink::WebSecurityOrigin owner =
+      frame->GetWebFrame()->GetGeneratedDocumentOwnerOrigin();
+  if (owner.IsNull()) {
+    return std::nullopt;
+  }
+  return url::Origin(owner);
+}
+
 }  // namespace
+
+// A javascript: URL result replaces the document inside the renderer, with no
+// commit from the browser. It must not keep the owner of the document it
+// replaced.
+TEST_F(RenderFrameImplTest,
+       GeneratedDocumentOwnerOriginDroppedForJavascriptUrlResult) {
+  const url::Origin kOwner =
+      url::Origin::Create(GURL(kGeneratedDocumentOwnerOrigin));
+  TestRenderFrame* frame = GetMainRenderFrame();
+  NavigateToGeneratedDocument(frame, kOwner, web_view_);
+  ASSERT_TRUE(HasText(frame->GetWebFrame(), "generated"));
+  EXPECT_EQ(kOwner, GetGeneratedDocumentOwnerOrigin(frame));
+
+  FrameLoadWaiter waiter(frame);
+  ExecuteJavaScriptForTests("location = \"javascript:'<body>page</body>'\";");
+  waiter.Wait();
+  ASSERT_TRUE(HasText(frame->GetWebFrame(), "page"));
+  EXPECT_EQ(std::nullopt, GetGeneratedDocumentOwnerOrigin(frame));
+}
+
+// `document.open()` rewrites the document in place, without a new commit, so
+// the document keeps the owner it was committed with.
+TEST_F(RenderFrameImplTest, GeneratedDocumentOwnerOriginKeptAfterDocumentOpen) {
+  const url::Origin kOwner =
+      url::Origin::Create(GURL(kGeneratedDocumentOwnerOrigin));
+  TestRenderFrame* frame = GetMainRenderFrame();
+  NavigateToGeneratedDocument(frame, kOwner, web_view_);
+  ASSERT_TRUE(HasText(frame->GetWebFrame(), "generated"));
+  EXPECT_EQ(kOwner, GetGeneratedDocumentOwnerOrigin(frame));
+
+  ExecuteJavaScriptForTests(
+      "document.open(); document.write('<body>page</body>'); "
+      "document.close();");
+  ASSERT_TRUE(HasText(frame->GetWebFrame(), "page"));
+  EXPECT_EQ(kOwner, GetGeneratedDocumentOwnerOrigin(frame));
+}
+
+// A same-document navigation keeps the document, so the owner stays too.
+TEST_F(RenderFrameImplTest,
+       GeneratedDocumentOwnerOriginKeptAfterSameDocumentNavigation) {
+  const url::Origin kOwner =
+      url::Origin::Create(GURL(kGeneratedDocumentOwnerOrigin));
+  TestRenderFrame* frame = GetMainRenderFrame();
+  NavigateToGeneratedDocument(frame, kOwner, web_view_);
+  ASSERT_TRUE(HasText(frame->GetWebFrame(), "generated"));
+  EXPECT_EQ(kOwner, GetGeneratedDocumentOwnerOrigin(frame));
+
+  // Model a browser-driven fragment navigation within the loaded data URL.
+  // Its commit params carry no owner.
+  auto common_params = blink::CreateCommonNavigationParams();
+  common_params->url = GURL("data:text/html,<body>generated</body>#section");
+  common_params->navigation_type = blink::mojom::NavigationType::SAME_DOCUMENT;
+  base::test::TestFuture<blink::mojom::CommitResult> commit_result;
+  static_cast<mojom::Frame*>(frame)->CommitSameDocumentNavigation(
+      std::move(common_params), blink::CreateCommitNavigationParams(),
+      commit_result.GetCallback());
+  ASSERT_EQ(blink::mojom::CommitResult::Ok, commit_result.Get());
+  ASSERT_EQ("section", GURL(frame->GetWebFrame()->GetDocument().Url()).ref());
+  EXPECT_EQ(kOwner, GetGeneratedDocumentOwnerOrigin(frame));
+}
+
+TEST_F(RenderFrameImplTest,
+       GeneratedDocumentOwnerOriginDroppedAfterCrossDocumentNavigation) {
+  const url::Origin owner =
+      url::Origin::Create(GURL(kGeneratedDocumentOwnerOrigin));
+  TestRenderFrame* frame = GetMainRenderFrame();
+  NavigateToGeneratedDocument(frame, owner, web_view_);
+  ASSERT_TRUE(HasText(frame->GetWebFrame(), "generated"));
+  ASSERT_EQ(owner, GetGeneratedDocumentOwnerOrigin(frame));
+
+  auto common_params = blink::CreateCommonNavigationParams();
+  common_params->url = GURL("data:text/html,<body>replacement</body>");
+  common_params->navigation_type =
+      blink::mojom::NavigationType::DIFFERENT_DOCUMENT;
+  NavigateAndWait(frame, std::move(common_params),
+                  blink::CreateCommitNavigationParams(), web_view_);
+  ASSERT_TRUE(HasText(frame->GetWebFrame(), "replacement"));
+  EXPECT_EQ(std::nullopt, GetGeneratedDocumentOwnerOrigin(frame));
+}
 
 // Checks that when images are blocked, the ContentSettingsAgent receives a
 // callback.

@@ -783,6 +783,16 @@ struct CommitNavigationParams {
   // network.mojom.RestrictedDeviceBoundSessionManager. Computed from facts that
   // do not change for the document's life. Defaults to false.
   bool can_use_device_bound_session_js_api = false;
+
+  // Origin of the owner of a document that the embedder generated instead of
+  // using the server's response. For example, the page that hosts a MIME
+  // handler extension's viewer is owned by that extension. Null for any other
+  // document. This is not the document's own origin, which is
+  // `origin_to_commit`. Set by the browser from
+  // `ContentBrowserClient::GetOwnerOriginForGeneratedDocument()`. The renderer
+  // may only use it to restrict what happens in the document, never to grant
+  // the document a capability.
+  url.mojom.Origin? generated_document_owner_origin;
 };
 
 // Parameters used to dispatch the `pageswap` event on the old Document for

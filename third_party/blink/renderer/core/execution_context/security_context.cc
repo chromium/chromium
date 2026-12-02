@@ -278,4 +278,9 @@ SecurityContext::FeatureStatus SecurityContext::IsFeatureEnabled(
           String()};
 }
 
+void SecurityContext::SetGeneratedDocumentOwnerOrigin(
+    scoped_refptr<const SecurityOrigin> origin) {
+  generated_document_owner_origin_ = std::move(origin);
+}
+
 }  // namespace blink

@@ -106,6 +106,21 @@ class BLINK_EXPORT WebFrame {
   // The security origin of this frame.
   WebSecurityOrigin GetSecurityOrigin() const;
 
+  // Returns the origin of the current document's owner if the embedder
+  // generated the document, or a null origin. The owner comes from
+  // `WebNavigationParams::generated_document_owner_origin` of the navigation
+  // that committed the document. It stays for the document's lifetime,
+  // including same-document navigations and `document.open()`. A document that
+  // Blink creates without a commit from the browser has no owner, for example
+  // the result of a javascript: URL that evaluates to a string. Other
+  // documents, child frames' documents included, never inherit it. Always null
+  // for a remote frame.
+  //
+  // The owner describes how the document was committed, not who controls its
+  // current content, which page script may have rewritten. Use it only to
+  // restrict what may happen in the document, never to grant a capability.
+  WebSecurityOrigin GetGeneratedDocumentOwnerOrigin() const;
+
   // The frame's insecure request policy.
   mojom::InsecureRequestPolicy GetInsecureRequestPolicy() const;
 

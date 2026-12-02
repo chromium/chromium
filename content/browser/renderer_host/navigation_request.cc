@@ -1474,7 +1474,8 @@ std::unique_ptr<NavigationRequest> NavigationRequest::CreateRendererInitiated(
           /*internal_scroll_to_text_fragment=*/std::nullopt,
           /*is_secure_context_root=*/false,
           blink::mojom::ScriptInjectionPolicy::kNone,
-          /*can_use_device_bound_session_js_api=*/false);
+          /*can_use_device_bound_session_js_api=*/false,
+          /*generated_document_owner_origin=*/std::nullopt);
 
   // CreateRendererInitiated() should only be triggered when the navigation is
   // initiated by a frame in the same process.
@@ -1645,7 +1646,8 @@ NavigationRequest::CreateForSynchronousRendererCommit(
           /*internal_scroll_to_text_fragment=*/std::nullopt,
           /*is_secure_context_root=*/false,
           blink::mojom::ScriptInjectionPolicy::kNone,
-          /*can_use_device_bound_session_js_api=*/false);
+          /*can_use_device_bound_session_js_api=*/false,
+          /*generated_document_owner_origin=*/std::nullopt);
   blink::mojom::BeginNavigationParamsPtr begin_params =
       blink::mojom::BeginNavigationParams::New();
   std::unique_ptr<NavigationRequest> navigation_request(new NavigationRequest(
@@ -6215,6 +6217,9 @@ void NavigationRequest::OnRequestFailedInternal(
   // An error page is never a secure-context root, even when the answer was
   // already computed for the document that failed to commit.
   commit_params_->is_secure_context_root = false;
+
+  // Reset the owner origin, since an error page must not have one.
+  commit_params_->generated_document_owner_origin = std::nullopt;
 
   net_error_ = static_cast<net::Error>(status.error_code);
   extended_error_code_ = status.extended_error_code;
@@ -12414,6 +12419,13 @@ void NavigationRequest::ComputePoliciesToCommit() {
   commit_params_->is_secure_context_root =
       GetContentClient()->browser()->IsSecureContextRoot(
           GetParentFrame(), GetFrameTreeNodeId(), url);
+
+  // A same-document navigation keeps the current document and its owner.
+  if (!IsSameDocument()) {
+    commit_params_->generated_document_owner_origin =
+        GetContentClient()->browser()->GetOwnerOriginForGeneratedDocument(
+            *this);
+  }
 
   policy_container_builder_->ComputePolicies(
       this, GetInitiatorPolicyContainerPoliciesForInheritance(),

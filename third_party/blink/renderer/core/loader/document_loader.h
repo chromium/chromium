@@ -695,6 +695,9 @@ class CORE_EXPORT DocumentLoader : public GarbageCollected<DocumentLoader>,
   scoped_refptr<EncodedFormData> http_body_;
   AtomicString http_content_type_;
   const scoped_refptr<const SecurityOrigin> requestor_origin_;
+  // See `WebFrame::GetGeneratedDocumentOwnerOrigin()`. Applied to the window's
+  // SecurityContext.
+  const scoped_refptr<const SecurityOrigin> generated_document_owner_origin_;
   const KURL unreachable_url_;
   const KURL pre_redirect_url_for_failed_navigations_;
   std::unique_ptr<WebNavigationBodyLoader> body_loader_;
