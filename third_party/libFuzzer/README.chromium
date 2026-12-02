@@ -1,7 +1,7 @@
 Name: libFuzzer
 URL: http://llvm.org/docs/LibFuzzer.html
 Version: N/A
-Revision: d4e508d39abe38b2d7c271820010c59f21c42537
+Revision: 59a8f97a2836639c6a236ad93cbe9070a4561c40
 Update Mechanism: Autoroll
 License: Apache-with-LLVM-Exception, NCSA, MIT
 License File: LICENSE.TXT

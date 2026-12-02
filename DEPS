@@ -396,7 +396,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling libFuzzer
   # and whatever else without interference from each other.
-  'libfuzzer_revision': 'd4e508d39abe38b2d7c271820010c59f21c42537',
+  'libfuzzer_revision': '59a8f97a2836639c6a236ad93cbe9070a4561c40',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling fuzztest
   # and whatever else without interference from each other.
