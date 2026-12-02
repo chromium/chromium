@@ -856,7 +856,6 @@ public class SendTabToSelfCoordinatorTest {
      */
     @Test
     @LargeTest
-    @DisableIf.Device(DeviceFormFactor.DESKTOP) // https://crbug.com/543459081
     @EnableFeatures({SigninFeatures.ENABLE_ACTIVITYLESS_SIGNIN_ALL_ENTRY_POINT})
     public void testEnhancedDevicePicker_fullStateOverflowWithManyDevices() {
         for (int i = 1; i <= 20; i++) {
@@ -877,6 +876,7 @@ public class SendTabToSelfCoordinatorTest {
         onView(withId(R.id.sheet_item_list)).perform(RecyclerViewActions.scrollToPosition(20));
         onView(withText("Device 20")).check(matches(isDisplayed()));
         onView(withId(R.id.sheet_item_list)).check(matches(isDisplayed()));
+        onView(withId(R.id.manage_devices_link)).check(matches(isDisplayed()));
         onView(withId(R.id.send_button)).check(matches(isDisplayed()));
         onView(withId(R.id.send_button)).check(matches(isEnabled()));
     }
