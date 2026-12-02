@@ -33,6 +33,7 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.Restriction;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
@@ -46,6 +47,7 @@ import org.chromium.chrome.test.transit.GlicTransitTestRule;
 import org.chromium.chrome.test.transit.omnibox.OmniboxFacility;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.omnibox.OmniboxCapabilities;
+import org.chromium.ui.base.DeviceFormFactor;
 
 /** Integration test for ActorOverlay when running in Android Desktop/Side Panel mode. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -144,10 +146,13 @@ public class ActorOverlayDesktopPTTest {
     /**
      * On desktop the overlay stays visible while the omnibox is focused, so the suggestions popover
      * must be drawn above it.
+     *
+     * <p>Restricted to tablets and desktops: the popover layout assumes the tablet toolbar, and
+     * forcing it on the phone toolbar is unsupported (crbug.com/590967436).
      */
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/590967436")
+    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
     public void testOmniboxSuggestionsPopoverDrawnAboveOverlay() {
         WebPageStation page = mTestRule.startOnBlankPage();
         OmniboxFacility omnibox = page.openOmnibox();
