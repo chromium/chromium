@@ -433,7 +433,7 @@ def _load_library_perf_tests(
 
 @_register('performance_browser_tests')
 def _performance_browser_tests(
-  estimated_runtime: int = 67, flags: tuple[str, ...] = ()
+  estimated_runtime: int = 40, flags: tuple[str, ...] = ()
 ):
   return ExecutableConfig(
     'performance_browser_tests',
