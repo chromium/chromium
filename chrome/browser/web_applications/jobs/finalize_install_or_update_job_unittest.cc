@@ -37,6 +37,7 @@
 #include "chrome/browser/web_applications/test/fake_os_integration_manager.h"
 #include "chrome/browser/web_applications/test/fake_web_app_origin_association_manager.h"
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
+#include "chrome/browser/web_applications/test/test_file_utils.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test.h"
 #include "chrome/browser/web_applications/test/web_app_test_utils.h"
@@ -941,11 +942,39 @@ TEST_F(FinalizeInstallOrUpdateJobTest, OnWebAppManifestUpdatedTriggered) {
                       /*overwrite_existing_manifest_fields=*/true,
                       webapps::WebappInstallSource::EXTERNAL_POLICY);
 
+  base::SimpleTestClock clock;
+  clock.SetNow(base::Time::UnixEpoch() + base::Microseconds(1234567));
+  provider().SetClockForTesting(&clock);
   FinalizeInstallResult result = AwaitFinalizeInstallOrUpdate(
       *info, FinalizeJobOptions::ForSilentUpdate());
 
-  EXPECT_EQ(webapps::InstallResultCode::kSuccessAlreadyInstalled, result.code);
+  provider().SetClockForTesting(base::DefaultClock::GetInstance());
+
+  ASSERT_EQ(webapps::InstallResultCode::kSuccessAlreadyInstalled, result.code);
+  const WebApp* app = registrar().GetAppById(result.installed_app_id);
+  ASSERT_TRUE(app);
+  EXPECT_EQ(syncer::ProtoTimeToTime(syncer::TimeToProtoTime(clock.Now())),
+            app->manifest_update_time());
   EXPECT_TRUE(install_manager_observer_->web_app_manifest_updated_called());
+}
+
+TEST_F(FinalizeInstallOrUpdateJobTest,
+       FailedSilentUpdateLeavesManifestUpdateTimeUnset) {
+  auto info = CreateAppInfo(kDefaultAppUrl, kDefaultAppTitle);
+  const webapps::AppId app_id = test::InstallWebApp(
+      profile(), std::make_unique<WebAppInstallInfo>(info->Clone()),
+      /*overwrite_existing_manifest_fields=*/true,
+      webapps::WebappInstallSource::EXTERNAL_POLICY);
+
+  info->icon_bitmaps = CreateDummyIconBitmaps();
+  provider().file_utils()->AsTestFileUtils()->SetRemainingDiskSpaceSize(0);
+  FinalizeInstallResult result = AwaitFinalizeInstallOrUpdate(
+      *info, FinalizeJobOptions::ForSilentUpdate());
+
+  ASSERT_EQ(webapps::InstallResultCode::kWriteDataFailed, result.code);
+  const WebApp* app = registrar().GetAppById(app_id);
+  ASSERT_TRUE(app);
+  EXPECT_TRUE(app->manifest_update_time().is_null());
 }
 
 TEST_F(FinalizeInstallOrUpdateJobTest, ManifestUpdateOsIntegrationDefaultApps) {

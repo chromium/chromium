@@ -32,6 +32,7 @@
 #include "chrome/browser/web_applications/test/test_file_utils.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test.h"
+#include "chrome/browser/web_applications/test/web_app_test_observers.h"
 #include "chrome/browser/web_applications/test/web_app_test_utils.h"
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
@@ -1795,9 +1796,6 @@ TEST_F(ManifestSilentUpdateCommandTest, UpdateThenBackToOriginal) {
 }
 
 TEST_F(ManifestSilentUpdateCommandTest, UpdateWithIconWriteFailure) {
-  // Have the silent update command triggered twice, where the second reverts
-  // back to the original state, which should clear the pending update info.
-
   SetupBasicInstallablePageState();
   webapps::AppId app_id = test::InstallForWebContents(
       profile(), web_contents(),
@@ -1818,6 +1816,8 @@ TEST_F(ManifestSilentUpdateCommandTest, UpdateWithIconWriteFailure) {
   second_icon_state.bitmaps = {second_bitmap};
   EXPECT_EQ(RunManifestUpdateAndGetResult(),
             ManifestSilentUpdateCheckResult::kPendingIconWriteToDiskFailed);
+  const WebAppRegistrar& registrar = provider().registrar_unsafe();
+  EXPECT_TRUE(registrar.GetAppById(app_id)->manifest_update_time().is_null());
   EXPECT_FALSE(AppHasPendingUpdateInfo(app_id));
 
   EXPECT_FALSE(base::PathExists(
@@ -1825,6 +1825,29 @@ TEST_F(ManifestSilentUpdateCommandTest, UpdateWithIconWriteFailure) {
           app_id)));
   EXPECT_FALSE(base::PathExists(
       provider().icon_manager().GetAppPendingTrustedIconDirForTesting(app_id)));
+
+  // This time the theme color can be committed before the pending icon write.
+  file_utils().SetRemainingDiskSpaceSize(TestFileUtils::kNoLimit);
+  UpdatePageManifest([](blink::Manifest::Builder& builder) {
+    builder.SetThemeColor(SK_ColorYELLOW);
+  });
+  base::Time observed_update_time;
+  WebAppInstallManagerObserverAdapter observer(&provider().install_manager());
+  observer.SetWebAppManifestUpdateDelegate(
+      base::BindLambdaForTesting([&](const webapps::AppId& updated_app_id) {
+        EXPECT_EQ(app_id, updated_app_id);
+        observed_update_time =
+            registrar.GetAppById(app_id)->manifest_update_time();
+        file_utils().SetRemainingDiskSpaceSize(0);
+      }));
+
+  EXPECT_EQ(RunManifestUpdateAndGetResult(),
+            ManifestSilentUpdateCheckResult::kPendingIconWriteToDiskFailed);
+  EXPECT_FALSE(AppHasPendingUpdateInfo(app_id));
+  EXPECT_EQ(registrar.GetAppThemeColor(app_id), SK_ColorYELLOW);
+  EXPECT_FALSE(observed_update_time.is_null());
+  EXPECT_EQ(registrar.GetAppById(app_id)->manifest_update_time(),
+            observed_update_time);
 }
 
 class ManifestSilentUpdateCommandExternalAppsTest

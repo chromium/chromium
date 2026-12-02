@@ -11,7 +11,7 @@
 #include <ostream>
 
 #include "base/barrier_closure.h"
-#include "base/check.h"
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/functional/callback.h"
 #include "base/functional/concurrent_closures.h"
@@ -36,7 +36,6 @@
 #include "chrome/browser/web_applications/proto/web_app.equal.h"
 #include "chrome/browser/web_applications/proto/web_app.pb.h"
 #include "chrome/browser/web_applications/scheduler/manifest_silent_update_result.h"
-#include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/browser/web_applications/web_app_icon_generator.h"
@@ -45,8 +44,6 @@
 #include "chrome/browser/web_applications/web_app_origin_association_manager.h"
 #include "chrome/browser/web_applications/web_app_proto_utils.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
-#include "chrome/browser/web_applications/web_app_registry_update.h"
-#include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/browser/web_applications/web_contents/web_contents_manager.h"
 #include "components/sync/protocol/web_app_specifics.pb.h"
 #include "components/webapps/browser/image_visual_diff.h"
@@ -312,16 +309,12 @@ void ManifestSilentUpdateCommand::CompleteCommandAndSelfDestruct(
     ManifestSilentUpdateCheckResult check_result) {
   Observe(nullptr);
 
-  bool record_update;
   CommandResult command_result;
   switch (check_result) {
     case ManifestSilentUpdateCheckResult::kAppSilentlyUpdated:
     case ManifestSilentUpdateCheckResult::
         kAppSilentlyUpdatedDueToSmallIconComparison:
     case ManifestSilentUpdateCheckResult::kAppHasNonSecurityAndSecurityChanges:
-      record_update = true;
-      command_result = CommandResult::kSuccess;
-      break;
     case ManifestSilentUpdateCheckResult::kAppUpToDate:
     case ManifestSilentUpdateCheckResult::kAppOnlyHasSecurityUpdate:
     case ManifestSilentUpdateCheckResult::kWebContentsWasDestroyed:
@@ -331,25 +324,16 @@ void ManifestSilentUpdateCommand::CompleteCommandAndSelfDestruct(
     case ManifestSilentUpdateCheckResult::kUserNavigated:
     case ManifestSilentUpdateCheckResult::kAppHasSecurityUpdateDueToThrottle:
     case ManifestSilentUpdateCheckResult::kAppNotAllowedToUpdate:
-      record_update = false;
       command_result = CommandResult::kSuccess;
       break;
     case ManifestSilentUpdateCheckResult::kAppUpdateFailedDuringInstall:
     case ManifestSilentUpdateCheckResult::kInvalidPendingUpdateInfo:
     case ManifestSilentUpdateCheckResult::kManifestToWebAppInstallInfoError:
-      record_update = false;
       command_result = CommandResult::kFailure;
       break;
     case ManifestSilentUpdateCheckResult::kSystemShutdown:
       NOTREACHED() << "The value should only be specified in the constructor "
                       "and never given to this method.";
-  }
-  if (record_update) {
-    CHECK(app_lock_);
-    ScopedRegistryUpdate update = app_lock_->sync_bridge().BeginUpdate();
-    WebApp* app = update->UpdateApp(app_id_);
-    CHECK(app);
-    app->SetManifestUpdateTime(app_lock_->clock().Now());
   }
 
   completion_info_.result = check_result;

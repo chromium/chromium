@@ -493,7 +493,11 @@ void FinalizeInstallOrUpdateJob::OnOriginAssociationValidated(
     finalizer_delegate_->ConfigureCustomFields(web_app.get(), web_app_info_);
   }
 
-  if (!options_.is_silent_update) {
+  if (options_.is_silent_update) {
+    // This timestamps the applied manifest even if saving a pending icon
+    // change later fails.
+    web_app->SetManifestUpdateTime(now_time);
+  } else {
     SetWebAppFieldsForInstall(web_app.get(), existing_web_app, now_time);
   }
 

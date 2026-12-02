@@ -1372,6 +1372,7 @@ source_set("web_applications_browser_tests") {
     "//components/segmentation_platform/public:test_support",
     "//components/services/app_service",
     "//components/site_engagement/content",
+    "//components/sync/base",
     "//components/user_manager",
     "//components/web_package",
     "//components/web_package/test_support",

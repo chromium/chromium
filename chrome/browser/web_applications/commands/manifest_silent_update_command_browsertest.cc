@@ -41,6 +41,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/sync/base/time.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -88,6 +89,10 @@ class ManifestSilentUpdateCommandBrowserTest : public WebAppBrowserTestBase {
   }
 
  protected:
+  base::Time ExpectedManifestUpdateTime() const {
+    return syncer::ProtoTimeToTime(syncer::TimeToProtoTime(clock_->Now()));
+  }
+
   std::unique_ptr<base::SimpleTestClock> clock_;
 };
 
@@ -127,7 +132,7 @@ IN_PROC_BROWSER_TEST_F(ManifestSilentUpdateCommandBrowserTest, SilentUpdate) {
   }
   EXPECT_EQ(
       provider().registrar_unsafe().GetAppById(app_id)->manifest_update_time(),
-      clock_->Now());
+      ExpectedManifestUpdateTime());
   EXPECT_EQ(update_url, provider().registrar_unsafe().GetAppStartUrl(app_id));
 
   // This was silent, so menu button should not have update available still
@@ -170,7 +175,7 @@ IN_PROC_BROWSER_TEST_F(ManifestSilentUpdateCommandBrowserTest, PendingUpdate) {
   }
   EXPECT_EQ(
       provider().registrar_unsafe().GetAppById(app_id)->manifest_update_time(),
-      clock_->Now());
+      ExpectedManifestUpdateTime());
   EXPECT_EQ(update_url, provider().registrar_unsafe().GetAppStartUrl(app_id));
 
   // This has a new icon, so a pending update should be here.
@@ -250,7 +255,7 @@ IN_PROC_BROWSER_TEST_F(ManifestSilentUpdateCommandBrowserTest,
   }
   EXPECT_EQ(
       provider().registrar_unsafe().GetAppById(app_id)->manifest_update_time(),
-      clock_->Now());
+      ExpectedManifestUpdateTime());
   EXPECT_TRUE(gfx::test::AreBitmapsClose(
       web_app::test::LoadTestImageFromDisk(base::FilePath(kBlueWhiteIcon))
           .AsBitmap(),
@@ -278,7 +283,7 @@ IN_PROC_BROWSER_TEST_F(ManifestSilentUpdateCommandBrowserTest,
   // start_url is updated, so the manifest update is "still" counted.
   EXPECT_EQ(
       provider().registrar_unsafe().GetAppById(app_id)->manifest_update_time(),
-      clock_->Now());
+      ExpectedManifestUpdateTime());
 
   // The app icons on the disk have not been updated, so assert that the old
   // icons still remain.
@@ -330,7 +335,7 @@ IN_PROC_BROWSER_TEST_F(ManifestSilentUpdateCommandBrowserTest,
   }
   EXPECT_EQ(
       provider().registrar_unsafe().GetAppById(app_id)->manifest_update_time(),
-      clock_->Now());
+      ExpectedManifestUpdateTime());
   EXPECT_TRUE(gfx::test::AreBitmapsClose(
       web_app::test::LoadTestImageFromDisk(base::FilePath(kBlueWhiteIcon))
           .AsBitmap(),
@@ -352,7 +357,7 @@ IN_PROC_BROWSER_TEST_F(ManifestSilentUpdateCommandBrowserTest,
   }
   EXPECT_EQ(
       provider().registrar_unsafe().GetAppById(app_id)->manifest_update_time(),
-      clock_->Now());
+      ExpectedManifestUpdateTime());
 
   // The app icons on the disk should be updated now.
   EXPECT_TRUE(gfx::test::AreBitmapsClose(
@@ -612,7 +617,7 @@ IN_PROC_BROWSER_TEST_F(ManifestSilentUpdateCommandLineTests,
   }
   EXPECT_EQ(
       provider().registrar_unsafe().GetAppById(app_id)->manifest_update_time(),
-      clock_->Now());
+      ExpectedManifestUpdateTime());
   EXPECT_TRUE(gfx::test::AreBitmapsClose(
       web_app::test::LoadTestImageFromDisk(base::FilePath(kBlueWhiteIcon))
           .AsBitmap(),
@@ -634,7 +639,7 @@ IN_PROC_BROWSER_TEST_F(ManifestSilentUpdateCommandLineTests,
   }
   EXPECT_EQ(
       provider().registrar_unsafe().GetAppById(app_id)->manifest_update_time(),
-      clock_->Now());
+      ExpectedManifestUpdateTime());
 
   // The app icons on the disk should be updated now.
   EXPECT_TRUE(gfx::test::AreBitmapsClose(
@@ -675,7 +680,7 @@ IN_PROC_BROWSER_TEST_F(ManifestSilentUpdateCommandBrowserTest,
 
   EXPECT_EQ(
       provider().registrar_unsafe().GetAppById(app_id)->manifest_update_time(),
-      clock_->Now());
+      ExpectedManifestUpdateTime());
   // The name should be updated because the app is in SUGGESTED_FROM_MIGRATION
   // state.
   EXPECT_EQ(
