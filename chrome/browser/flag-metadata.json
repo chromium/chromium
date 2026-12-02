@@ -7595,7 +7595,7 @@
   {
     "name": "omnibox-early-inflation",
     "owners": ["peterkang@google.com", "ender@google.com", "chrome-mobile-search@google.com"],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "omnibox-enterprise-search-aggregator",
