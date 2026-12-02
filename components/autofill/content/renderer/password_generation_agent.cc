@@ -658,20 +658,15 @@ bool PasswordGenerationAgent::TextDidChangeInTextField(
           item->password_revealed_after_editing);
     }
   } else {
-    const bool leave_editing_state =
-        item->password_is_generated &&
-        element.Value().length() < kMinimumLengthForEditedPassword;
-    if (!item->password_is_generated || leave_editing_state) {
+    if (element.Value().length() < kMinimumLengthForEditedPassword) {
       // The call may pop up a generation prompt, replacing the editing prompt
       // if it was previously shown.
       MaybeOfferAutomaticGeneration();
-    }
-    if (leave_editing_state) {
       // Tell the browser that the state isn't "editing" anymore. The browser
       // should hide the editing prompt if it wasn't replaced above.
       item->password_revealed_after_editing = true;
       PasswordNoLongerGenerated(form_cache);
-    } else if (item->password_is_generated) {
+    } else {
       item->password_edited = true;
       base::AutoReset<bool> auto_reset_update_confirmation_password(
           &item->updating_other_password_fields, true);
@@ -712,8 +707,8 @@ bool PasswordGenerationAgent::MaybeOfferAutomaticGeneration() {
 
 void PasswordGenerationAgent::AutomaticGenerationAvailable() {
   auto [item, auto_protect] = current_generation_item_.GetAndProtect();
-  DCHECK(item);
-  DCHECK(item->generation_element);
+  CHECK(item);
+  CHECK(item->generation_element);
 
   LogMessage(Logger::STRING_GENERATION_RENDERER_AUTOMATIC_GENERATION_AVAILABLE);
   // If the field is not |type=password|, the list of suggestions
