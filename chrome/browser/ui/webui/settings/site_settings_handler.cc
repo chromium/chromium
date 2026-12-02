@@ -267,7 +267,9 @@ base::flat_set<url::Origin> GetInstalledAppOrigins(Profile* profile) {
             update.AppType() == apps::AppType::kSystemWeb) {
           // For web apps, |PublisherId()| is set to the start URL.
           const GURL start_url(update.PublisherId());
-          CHECK(start_url.is_valid(), base::NotFatalUntil::M162);
+          // TODO(crbug.com/588012225): CHECK-exclusion: Convert to a CHECK once
+          // we are confident it won't be triggered.
+          DCHECK(start_url.is_valid());
           origins.push_back(url::Origin::Create(start_url));
         }
       });
