@@ -6000,6 +6000,10 @@ shown properly on the user-facing crash UI.
   <int value="51" label="kDetach">
     A request was received to detach a frame within a BFCached page.
   </int>
+  <int value="53" label="kTextInputStateChanged">
+    A non-NONE TextInputStateChanged IPC arrived for a widget of a page in
+    BFCache.
+  </int>
 </enum>
 
 <enum name="IncidentType">
