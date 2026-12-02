@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
@@ -33,6 +34,8 @@
 #include "extensions/browser/unloaded_extension_reason.h"
 #include "extensions/common/api/mime_handler.mojom.h"
 #include "extensions/common/constants.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/mojom/guest_view.mojom.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "net/http/http_response_headers.h"
@@ -633,6 +636,29 @@ void MimeHandlerStreamManager::ReadyToCommitNavigation(
   extensions::StreamInfo* claimed_stream_info = ClaimStreamInfo(embedder_host);
   claimed_stream_info->delegate()->OnStreamClaimed(embedder_host,
                                                    claimed_stream_info);
+}
+
+std::optional<url::Origin>
+MimeHandlerStreamManager::GetHandlerOriginForPendingCommit(
+    content::FrameTreeNodeId frame_tree_node_id,
+    int64_t navigation_id) const {
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::
+              kRestrictScriptInjectionInMimeHandlerHostDocument)) {
+    return std::nullopt;
+  }
+
+  // The unclaimed stream is the one whose generated markup is about to
+  // commit; a claimed stream belongs to a document that already committed.
+  auto it =
+      stream_infos_.find(GetUnclaimedEmbedderHostInfo(frame_tree_node_id));
+  if (it == stream_infos_.end() ||
+      it->second->navigation_id() != navigation_id ||
+      !it->second->delegate()->ShouldReportOwnerForPendingCommit()) {
+    return std::nullopt;
+  }
+  return Extension::CreateOriginFromExtensionId(
+      it->second->stream()->extension_id());
 }
 
 void MimeHandlerStreamManager::DidFinishNavigation(

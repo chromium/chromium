@@ -12,6 +12,7 @@
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
@@ -44,6 +45,7 @@
 #include "extensions/browser/unloaded_extension_reason.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
+#include "extensions/common/extension_features.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "mojo/public/cpp/system/data_pipe_drainer.h"
@@ -58,6 +60,7 @@
 #include "third_party/blink/public/mojom/loader/transferrable_url_loader.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace extensions::mime_handler {
 
@@ -498,6 +501,100 @@ TEST_F(MimeHandlerStreamManagerTest,
       {child_frame_tree_node_id, content::GlobalRenderFrameHostId()});
   ASSERT_NE(survivor_iter, manager->stream_infos_.end());
   EXPECT_EQ(survivor_iter->second->navigation_id(), kFakeNavigationId);
+}
+
+// Only the navigation whose response was intercepted gets the handler as owner.
+TEST_F(MimeHandlerStreamManagerTest,
+       PendingCommitOriginRequiresMatchingNavigation) {
+  base::test::ScopedFeatureList feature_list(
+      extensions_features::kRestrictScriptInjectionInMimeHandlerHostDocument);
+  content::RenderFrameHost* embedder_host =
+      NavigateAndCommit(main_rfh(), GURL(kOriginalUrl1));
+  auto delegate = std::make_unique<NiceMock<MockMimeHandlerStreamDelegate>>();
+  ON_CALL(*delegate, ShouldReportOwnerForPendingCommit())
+      .WillByDefault(Return(true));
+  MimeHandlerStreamManager* manager = mime_handler_stream_manager();
+  manager->AddStreamContainer(embedder_host->GetFrameTreeNodeId(),
+                              "internal_id", GenerateSampleStreamContainer(1),
+                              std::move(delegate), kFakeNavigationId);
+  content::FrameTreeNodeId frame_tree_node_id =
+      embedder_host->GetFrameTreeNodeId();
+  ASSERT_TRUE(manager->ContainsUnclaimedStreamInfo(frame_tree_node_id));
+
+  EXPECT_EQ(Extension::CreateOriginFromExtensionId(
+                GenerateSampleStreamContainer(1)->extension_id()),
+            manager->GetHandlerOriginForPendingCommit(frame_tree_node_id,
+                                                      kFakeNavigationId));
+  EXPECT_EQ(std::nullopt, manager->GetHandlerOriginForPendingCommit(
+                              frame_tree_node_id, kFakeNavigationId - 1));
+}
+
+TEST_F(MimeHandlerStreamManagerTest,
+       PendingCommitOriginRequiresOwnerReportingDelegate) {
+  base::test::ScopedFeatureList feature_list(
+      extensions_features::kRestrictScriptInjectionInMimeHandlerHostDocument);
+  content::RenderFrameHost* embedder_host =
+      NavigateAndCommit(main_rfh(), GURL(kOriginalUrl1));
+  auto delegate = std::make_unique<NiceMock<MockMimeHandlerStreamDelegate>>();
+  ON_CALL(*delegate, ShouldReportOwnerForPendingCommit())
+      .WillByDefault(Return(false));
+  MimeHandlerStreamManager* manager = mime_handler_stream_manager();
+  manager->AddStreamContainer(embedder_host->GetFrameTreeNodeId(),
+                              "internal_id", GenerateSampleStreamContainer(1),
+                              std::move(delegate), kFakeNavigationId);
+  content::FrameTreeNodeId frame_tree_node_id =
+      embedder_host->GetFrameTreeNodeId();
+  ASSERT_TRUE(manager->ContainsUnclaimedStreamInfo(frame_tree_node_id));
+
+  EXPECT_EQ(std::nullopt, manager->GetHandlerOriginForPendingCommit(
+                              frame_tree_node_id, kFakeNavigationId));
+}
+
+TEST_F(MimeHandlerStreamManagerTest,
+       PendingCommitOriginNotAnsweredFromClaimedStream) {
+  base::test::ScopedFeatureList feature_list(
+      extensions_features::kRestrictScriptInjectionInMimeHandlerHostDocument);
+  content::RenderFrameHost* embedder_host =
+      NavigateAndCommit(main_rfh(), GURL(kOriginalUrl1));
+  auto delegate = std::make_unique<NiceMock<MockMimeHandlerStreamDelegate>>();
+  ON_CALL(*delegate, ShouldReportOwnerForPendingCommit())
+      .WillByDefault(Return(true));
+  MimeHandlerStreamManager* manager = mime_handler_stream_manager();
+  manager->AddStreamContainer(embedder_host->GetFrameTreeNodeId(),
+                              "internal_id", GenerateSampleStreamContainer(1),
+                              std::move(delegate), kFakeNavigationId);
+  content::FrameTreeNodeId frame_tree_node_id =
+      embedder_host->GetFrameTreeNodeId();
+
+  // Unclaimed, the interception answers for its own pending commit.
+  ASSERT_TRUE(manager
+                  ->GetHandlerOriginForPendingCommit(frame_tree_node_id,
+                                                     kFakeNavigationId)
+                  .has_value());
+
+  // Claimed, the same node and URL get nothing.
+  manager->ClaimStreamInfoForTesting(embedder_host);
+  EXPECT_EQ(std::nullopt, manager->GetHandlerOriginForPendingCommit(
+                              frame_tree_node_id, kFakeNavigationId));
+}
+
+TEST_F(MimeHandlerStreamManagerTest, PendingCommitOriginRequiresFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      extensions_features::kRestrictScriptInjectionInMimeHandlerHostDocument);
+  content::RenderFrameHost* embedder_host =
+      NavigateAndCommit(main_rfh(), GURL(kOriginalUrl1));
+  auto delegate = std::make_unique<NiceMock<MockMimeHandlerStreamDelegate>>();
+  ON_CALL(*delegate, ShouldReportOwnerForPendingCommit())
+      .WillByDefault(Return(true));
+  MimeHandlerStreamManager* manager = mime_handler_stream_manager();
+  manager->AddStreamContainer(embedder_host->GetFrameTreeNodeId(),
+                              "internal_id", GenerateSampleStreamContainer(1),
+                              std::move(delegate), kFakeNavigationId);
+
+  EXPECT_EQ(std::nullopt,
+            manager->GetHandlerOriginForPendingCommit(
+                embedder_host->GetFrameTreeNodeId(), kFakeNavigationId));
 }
 
 // Verify adding a `StreamContainer` under the same frame tree node ID replaces

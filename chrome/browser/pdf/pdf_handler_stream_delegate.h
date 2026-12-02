@@ -28,6 +28,7 @@ class PdfHandlerStreamDelegate : public extensions::MimeHandlerStreamDelegate {
   bool PluginCanSave() const override;
   void SetPluginCanSave(bool plugin_can_save) override;
   bool ShouldFilterResponseHeadersForHandler() const override;
+  bool ShouldReportOwnerForPendingCommit() const override;
 
  private:
   bool plugin_can_save_ = false;

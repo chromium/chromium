@@ -101,4 +101,10 @@ bool PdfHandlerStreamDelegate::ShouldFilterResponseHeadersForHandler() const {
   return false;
 }
 
+bool PdfHandlerStreamDelegate::ShouldReportOwnerForPendingCommit() const {
+  // The page that hosts the built-in PDF viewer belongs to the site that
+  // served the PDF, not to the PDF extension.
+  return false;
+}
+
 }  // namespace pdf

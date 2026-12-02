@@ -24,6 +24,10 @@
 #include "services/network/public/mojom/url_response_head.mojom-forward.h"
 #include "url/gurl.h"
 
+namespace url {
+class Origin;
+}  // namespace url
+
 namespace content {
 struct GlobalRenderFrameHostId;
 class NavigationHandle;
@@ -145,6 +149,15 @@ class MimeHandlerStreamManager
   // nullptr if `embedder_host` hasn't claimed any stream containers.
   base::WeakPtr<StreamContainer> GetStreamContainer(
       content::RenderFrameHost* embedder_host);
+
+  // Returns the origin of the handler extension for the page that navigation
+  // `navigation_id` in `frame_tree_node_id` generated, before that page
+  // commits. Returns nullopt if the navigation's response was not intercepted,
+  // the handler's delegate does not report an owner, or
+  // kRestrictScriptInjectionInMimeHandlerHostDocument is off.
+  std::optional<url::Origin> GetHandlerOriginForPendingCommit(
+      content::FrameTreeNodeId frame_tree_node_id,
+      int64_t navigation_id) const;
 
   // Returns true if `render_frame_host` is an extension host for a MIME
   // handler. During a load, the initial RFH for the extension frame commits to

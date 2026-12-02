@@ -57,4 +57,8 @@ bool IsResponseHeaderAllowedForHandler(std::string_view name) {
          base::EqualsCaseInsensitiveASCII(name, "accept-ranges");
 }
 
+bool MimeHandlerStreamDelegate::ShouldReportOwnerForPendingCommit() const {
+  return true;
+}
+
 }  // namespace extensions

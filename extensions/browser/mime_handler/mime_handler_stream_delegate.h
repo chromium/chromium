@@ -75,6 +75,11 @@ class MimeHandlerStreamDelegate {
   // Returns true if each navigation through this delegate must run in its
   // own process, isolated from other instances.
   virtual bool RequiresPerInstanceProcessIsolation() const;
+
+  // Returns true if the page generated to embed the handler is reported as
+  // owned by the handler extension. True by default. Return false to keep the
+  // page owned by the site that served the resource.
+  virtual bool ShouldReportOwnerForPendingCommit() const;
 };
 
 // Returns true if a handler whose ShouldFilterResponseHeadersForHandler()

@@ -43,6 +43,7 @@ class MockMimeHandlerStreamDelegate
               ShouldFilterResponseHeadersForHandler,
               (),
               (const, override));
+  MOCK_METHOD(bool, ShouldReportOwnerForPendingCommit, (), (const, override));
 };
 
 }  // namespace extensions::mime_handler
