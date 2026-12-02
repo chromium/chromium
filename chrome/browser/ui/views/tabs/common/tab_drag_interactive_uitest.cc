@@ -230,7 +230,6 @@ class TabDragTestBase
     auto enabled = VerticalTabsInteractiveTestMixin<
         InteractiveBrowserTest>::GetEnabledFeatures();
     enabled.push_back({tabs::kTabStripUnification, {}});
-    enabled.push_back({features::kCollapseTabGroupDuringDrag, {}});
     return enabled;
   }
 

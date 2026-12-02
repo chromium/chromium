@@ -231,8 +231,6 @@ BASE_DECLARE_FEATURE(kWebuiBrowserVirtualFocusNavigation);
 
 BASE_DECLARE_FEATURE(kTabCopyLinks);
 
-BASE_DECLARE_FEATURE(kCollapseTabGroupDuringDrag);
-
 #if !BUILDFLAG(IS_ANDROID)
 BASE_DECLARE_FEATURE(kNewTabButtonContextMenu);
 #endif  // !BUILDFLAG(IS_ANDROID)

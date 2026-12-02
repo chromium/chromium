@@ -2151,14 +2151,6 @@
     "expiry_milestone": 160
   },
   {
-    "name": "collapse-tab-group-during-drag",
-    "owners": [
-      "lugli@chromium.org",
-      "top-chrome-desktop-ui@google.com"
-    ],
-    "expiry_milestone": 152
-  },
-  {
     "name": "collect-accessibility-heuristic-in-canvas-ukm",
     "owners": [ "rhalavati@chromium.org", "//ui/accessibility/OWNERS" ],
     "expiry_milestone": 164

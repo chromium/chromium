@@ -664,8 +664,7 @@ class TabStrip::TabDragContextImpl : public TabDragContext,
   void StartedDragging(const std::vector<views::View*>& views) override {
     if (drag_controller_) {
       const auto& drag_data = drag_controller_->GetSessionData();
-      if (base::FeatureList::IsEnabled(features::kCollapseTabGroupDuringDrag) &&
-          drag_data.group_header_drag_data_.has_value()) {
+      if (drag_data.group_header_drag_data_.has_value()) {
         tab_groups::TabGroupId group_id =
             drag_data.group_header_drag_data_->group;
         TabGroup* group = tab_strip_->controller_->GetTabGroup(group_id);
