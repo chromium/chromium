@@ -21463,6 +21463,21 @@
             ]
         }
     ],
+    "VoiceSearchEvolutionPhase1": [
+        {
+            "platforms": [
+                "ios"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "VoiceSearchEvolutionPhase1"
+                    ]
+                }
+            ]
+        }
+    ],
     "VulkanImaginationDiscardableMSAA": [
         {
             "platforms": [
