@@ -12,6 +12,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
+#include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -20,7 +21,6 @@
 #include "chrome/test/base/android/android_browser_test.h"
 #include "components/feed/feed_feature_list.h"
 #include "components/policy/core/common/policy_pref_names.h"
-#include "components/prefs/pref_service.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -71,6 +71,7 @@ BrowserWindowInterface* CreateBrowserWindowAsync(
 
   base::test::TestFuture<BrowserWindowInterface*> future;
   CreateBrowserWindow(std::move(create_params), future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
   return future.Get();
 }
 
@@ -256,9 +257,8 @@ IN_PROC_BROWSER_TEST_F(CreateBrowserWindowAndroidBrowserTest,
                        CreateBrowserWindowSync_IncognitoDisabled_ReturnsNull) {
   Profile* incognito_profile =
       GetProfile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
-  GetProfile()->GetPrefs()->SetInteger(
-      policy::policy_prefs::kIncognitoModeAvailability,
-      static_cast<int>(policy::IncognitoModeAvailability::kDisabled));
+  IncognitoModePrefs::SetAvailability(
+      GetProfile()->GetPrefs(), policy::IncognitoModeAvailability::kDisabled);
 
   auto type = BrowserWindowInterface::Type::TYPE_NORMAL;
 
@@ -273,9 +273,8 @@ IN_PROC_BROWSER_TEST_F(
     CreateBrowserWindowAsync_IncognitoDisabled_TriggersCallbackWithNull) {
   Profile* incognito_profile =
       GetProfile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
-  GetProfile()->GetPrefs()->SetInteger(
-      policy::policy_prefs::kIncognitoModeAvailability,
-      static_cast<int>(policy::IncognitoModeAvailability::kDisabled));
+  IncognitoModePrefs::SetAvailability(
+      GetProfile()->GetPrefs(), policy::IncognitoModeAvailability::kDisabled);
 
   auto type = BrowserWindowInterface::Type::TYPE_NORMAL;
 
@@ -283,6 +282,28 @@ IN_PROC_BROWSER_TEST_F(
       CreateBrowserWindowAsync(type, incognito_profile);
 
   EXPECT_EQ(new_browser_window, nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    CreateBrowserWindowAndroidBrowserTest,
+    CreateBrowserWindowSync_IncognitoForced_ReturnsNullForRegularProfile) {
+  Profile* profile = GetProfile();
+  IncognitoModePrefs::SetAvailability(
+      profile->GetPrefs(), policy::IncognitoModeAvailability::kForced);
+
+  EXPECT_EQ(nullptr, CreateBrowserWindowSync(
+                         BrowserWindowInterface::Type::TYPE_NORMAL, profile));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    CreateBrowserWindowAndroidBrowserTest,
+    CreateBrowserWindowAsync_IncognitoForced_TriggersCallbackWithNullForRegularProfile) {
+  Profile* profile = GetProfile();
+  IncognitoModePrefs::SetAvailability(
+      profile->GetPrefs(), policy::IncognitoModeAvailability::kForced);
+
+  EXPECT_EQ(nullptr, CreateBrowserWindowAsync(
+                         BrowserWindowInterface::Type::TYPE_NORMAL, profile));
 }
 
 IN_PROC_BROWSER_TEST_F(

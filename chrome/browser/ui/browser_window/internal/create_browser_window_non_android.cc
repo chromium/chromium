@@ -5,6 +5,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/devtools/devtools_window.h"
@@ -141,8 +142,10 @@ bool IsOnKioskSplashScreen() {
 
 BrowserWindowInterface* CreateBrowserWindow(
     BrowserWindowCreateParams create_params) {
-  CHECK_EQ(BrowserWindowInterface::CreationStatus::kOk,
-           GetBrowserWindowCreationStatusForProfile(*create_params.profile));
+  if (GetBrowserWindowCreationStatusForProfile(*create_params.profile) !=
+      BrowserWindowInterface::CreationStatus::kOk) {
+    return nullptr;
+  }
   CHECK(!create_params.is_pip() ||
         create_params.type == BrowserWindowInterface::TYPE_FLOATING);
 
@@ -167,7 +170,15 @@ void CreateBrowserWindow(
   // we still invoke the callback asynchronously, but on the same thread as the
   // caller, to maintain the asynchronous behavior across all platforms.
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), browser_window));
+      FROM_HERE,
+      base::BindOnce(
+          [](base::OnceCallback<void(BrowserWindowInterface*)> callback,
+             base::WeakPtr<BrowserWindowInterface> browser_window) {
+            std::move(callback).Run(browser_window.get());
+          },
+          std::move(callback),
+          browser_window ? browser_window->GetWeakPtr()
+                         : base::WeakPtr<BrowserWindowInterface>()));
 }
 
 BrowserWindowInterface::CreationStatus GetBrowserWindowCreationStatusForProfile(

@@ -94,6 +94,7 @@ if (!is_android || is_desktop_android) {
       ":create_browser_window",
       "//base",
       "//base/test:test_support",
+      "//chrome/browser/prefs",
       "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/test:test_support",
       "//chrome/test/base:chrome_test_utils",
@@ -113,7 +114,10 @@ if (!is_android || is_desktop_android) {
         "internal/create_browser_window_browsertest.cc",
         "public/browser_window_interface_iterator_browsertest.cc",
       ]
-      deps += [ "//chrome/browser/ui:browser_window_header" ]
+      deps += [
+        "//chrome/browser/ui:browser_window_header",
+        "//ui/views",
+      ]
     }
   }
 }

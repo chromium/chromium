@@ -8,7 +8,9 @@
 #include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notimplemented.h"
+#include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/nuke_profile_directory_utils.h"
 #include "chrome/browser/profiles/profile.h"
@@ -20,6 +22,10 @@
 
 BrowserWindowInterface* CreateBrowserWindow(
     BrowserWindowCreateParams create_params) {
+  if (GetBrowserWindowCreationStatusForProfile(*create_params.profile) !=
+      BrowserWindowInterface::CreationStatus::kOk) {
+    return nullptr;
+  }
   JNIEnv* env = base::android::AttachCurrentThread();
   const gfx::Rect& bounds = create_params.initial_bounds;
 
@@ -42,6 +48,12 @@ BrowserWindowInterface* CreateBrowserWindow(
 void CreateBrowserWindow(
     BrowserWindowCreateParams create_params,
     base::OnceCallback<void(BrowserWindowInterface*)> callback) {
+  if (GetBrowserWindowCreationStatusForProfile(*create_params.profile) !=
+      BrowserWindowInterface::CreationStatus::kOk) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), nullptr));
+    return;
+  }
   JNIEnv* env = base::android::AttachCurrentThread();
   const gfx::Rect& bounds = create_params.initial_bounds;
 
@@ -61,7 +73,17 @@ void CreateBrowserWindow(
   // window. The pointer is represented as a int64_t in Java.
   base::OnceCallback<void(int64_t)> jlong_callback = base::BindOnce(
       [](base::OnceCallback<void(BrowserWindowInterface*)> cb, int64_t ptr) {
-        std::move(cb).Run(reinterpret_cast<BrowserWindowInterface*>(ptr));
+        auto* browser = reinterpret_cast<BrowserWindowInterface*>(ptr);
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE,
+            base::BindOnce(
+                [](base::OnceCallback<void(BrowserWindowInterface*)> cb,
+                   base::WeakPtr<BrowserWindowInterface> browser) {
+                  std::move(cb).Run(browser.get());
+                },
+                std::move(cb),
+                browser ? browser->GetWeakPtr()
+                        : base::WeakPtr<BrowserWindowInterface>()));
       },
       std::move(callback));
 

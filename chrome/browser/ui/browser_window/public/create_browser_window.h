@@ -212,7 +212,8 @@ struct BrowserWindowCreateParams {
 
 // Creates a new browser window according to the given `create_params`.
 //
-// This may fail, in which case null is returned.
+// Returns nullptr if browser window creation is disallowed for the profile
+// or creation otherwise fails.
 //
 // Otherwise, a `BrowserWindowInterface` will be synchronously returned.
 // However, due to OS differences, we can't guarantee the browser window is
@@ -253,7 +254,8 @@ BrowserWindowInterface* CreateBrowserWindow(
 
 // The asynchronous version of `CreateBrowserWindow`. The given `callback` will
 // always be invoked asynchronously with the newly created
-// `BrowserWindowInterface`.
+// `BrowserWindowInterface`, or nullptr if creation fails or the window is
+// destroyed before `callback` runs.
 //
 // On all platforms, if the `BrowserWindowInterface` passed to the `callback` is
 // not null, the `BrowserWindowInterface` has been fully initialized.
