@@ -34,6 +34,7 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/test/base/ui_test_utils.h"
 #endif
+#include "components/actor/core/task_source_info.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/core/filters/optimization_hints_component_update_listener.h"
@@ -56,6 +57,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
+#include "chrome/browser/actor/android/actor_task_android.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #else
 #include "chrome/browser/browser_process.h"
@@ -780,6 +782,34 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   EXPECT_FALSE(result.has_value());
 
   browser2->GetWindow()->Close();
+}
+#endif
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
+                       AndroidTaskExposesGeminiConversationId) {
+  ActorTask* gemini_task =
+      actor_keyed_service()->GetTask(actor_keyed_service()->CreateTask(
+          TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator, std::nullopt,
+                         TaskSourceInfo::Conversation{
+                             TaskSourceInfo::Conversation::Provider::kGemini,
+                             "conversation"}),
+          NoEnterprisePolicyChecker()));
+  ActorTask* glic_task =
+      actor_keyed_service()->GetTask(actor_keyed_service()->CreateTask(
+          TaskSourceInfo(TaskSourceInfo::Client::kGlic, "glic-conversation"),
+          NoEnterprisePolicyChecker()));
+  ActorTask* other_task =
+      actor_keyed_service()->GetTask(actor_keyed_service()->CreateTask(
+          TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator, "session"),
+          NoEnterprisePolicyChecker()));
+
+  EXPECT_EQ(ActorTaskAndroid::GetForTask(gemini_task)->GetGlicConversationId(),
+            "conversation");
+  EXPECT_EQ(ActorTaskAndroid::GetForTask(glic_task)->GetGlicConversationId(),
+            "glic-conversation");
+  EXPECT_EQ(ActorTaskAndroid::GetForTask(other_task)->GetGlicConversationId(),
+            std::nullopt);
 }
 #endif
 
