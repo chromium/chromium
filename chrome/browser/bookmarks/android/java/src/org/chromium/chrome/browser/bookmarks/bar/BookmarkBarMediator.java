@@ -31,6 +31,8 @@ import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.LazyOneshotSupplierImpl;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
+import org.chromium.base.supplier.OneshotSupplier;
+import org.chromium.bookmark_bar_api.mojom.BookmarkBarUiControllerBridge;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.bookmarks.BookmarkAddNewFolderCoordinator;
@@ -52,6 +54,8 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.theme.ThemeUtils;
+import org.chromium.chrome.browser.ui.browser_window.ChromeAndroidTask;
+import org.chromium.chrome.browser.ui.browser_window.ChromeAndroidTaskFeatureKey;
 import org.chromium.chrome.browser.ui.favicon.FaviconUtils;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
@@ -61,6 +65,7 @@ import org.chromium.components.bookmarks.BookmarkItem;
 import org.chromium.components.browser_ui.util.GlobalDiscardableReferencePool;
 import org.chromium.components.image_fetcher.ImageFetcherConfig;
 import org.chromium.components.image_fetcher.ImageFetcherFactory;
+import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.KeyNavigationUtil;
 import org.chromium.ui.listmenu.ListItemType;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
@@ -91,6 +96,8 @@ class BookmarkBarMediator
     private static final int INVALID_INDEX = -1;
     private @Nullable Bitmap mFolderIconBitmap;
     private final Activity mActivity;
+    private final ActivityWindowAndroid mWindowAndroid;
+    private final OneshotSupplier<ChromeAndroidTask> mChromeAndroidTaskSupplier;
     private final PropertyModel mAllBookmarksButtonModel;
 
     private final ModelList mItemsModel;
@@ -127,6 +134,8 @@ class BookmarkBarMediator
      * Constructs the bookmark bar mediator.
      *
      * @param activity The activity which is hosting the bookmark bar.
+     * @param windowAndroid The window of the activity which is hosting the bookmark bar.
+     * @param chromeAndroidTaskSupplier Supplies the activity's task, which owns the controllers.
      * @param allBookmarksButtonModel The model for the 'All Bookmarks' button.
      * @param itemsModel The model for the items which are rendered within the bookmark bar.
      * @param bookmarkBarItemsLayoutManager The layout manager used to render the horizontal list of
@@ -146,6 +155,8 @@ class BookmarkBarMediator
      */
     BookmarkBarMediator(
             Activity activity,
+            ActivityWindowAndroid windowAndroid,
+            OneshotSupplier<ChromeAndroidTask> chromeAndroidTaskSupplier,
             PropertyModel allBookmarksButtonModel,
             ModelList itemsModel,
             BookmarkBarItemsLayoutManager bookmarkBarItemsLayoutManager,
@@ -161,6 +172,8 @@ class BookmarkBarMediator
             BookmarkBarPopupCoordinator popupCoordinator,
             NonNullObservableSupplier<Boolean> xrSpaceModeObservableSupplier) {
         mActivity = activity;
+        mWindowAndroid = windowAndroid;
+        mChromeAndroidTaskSupplier = chromeAndroidTaskSupplier;
         mSnackbarManagerSupplier = snackbarManagerSupplier;
         mModalDialogManagerSupplier = modalDialogManagerSupplier;
 
@@ -426,7 +439,29 @@ class BookmarkBarMediator
 
         BookmarkBarUtils.recordClick(BookmarkBarClickType.BOOKMARK_BAR_URL);
         BookmarkBarUtils.recordClickModifier(isCtrlPressed, isShiftPressed, isMiddleClick);
+        if (ChromeFeatureList.sAndroidBookmarkBarUiController.isEnabled()) {
+            getController()
+                    .onBookmarkPressed(
+                            item.getId().getId(),
+                            BookmarkBarControllerFeature.toEventFlags(metaState, buttonState));
+            return;
+        }
         openBookmarkItem(item, isCtrlPressed, isShiftPressed, isMiddleClick);
+    }
+
+    /** Returns the controller of the active profile's window. */
+    private BookmarkBarUiControllerBridge getController() {
+        final ChromeAndroidTask task = assertNonNull(mChromeAndroidTaskSupplier.get());
+        final Profile profile = assertNonNull(mProfileSupplier.get());
+        final var feature =
+                (BookmarkBarControllerFeature)
+                        task.addFeature(
+                                new ChromeAndroidTaskFeatureKey(
+                                        BookmarkBarControllerFeature.class,
+                                        profile,
+                                        mWindowAndroid),
+                                BookmarkBarControllerFeature::new);
+        return assertNonNull(feature).getControllerBridge();
     }
 
     /**

@@ -51,6 +51,7 @@ import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.components.browser_ui.widget.CoordinatorLayoutForPointer;
+import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.resources.ResourceFactory;
 import org.chromium.ui.resources.ResourceFactoryJni;
@@ -89,6 +90,7 @@ public class BookmarkBarRenderTest {
     @Mock private BookmarkBarSceneLayer.Natives mBookmarkBarSceneLayerJniMock;
     @Mock private ResourceFactory.Natives mResourceFactoryJniMock;
 
+    @Mock private ActivityWindowAndroid mWindowAndroid;
     @Mock private ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
     @Mock private LayoutManager mLayoutManager;
     @Mock private ResourceManager mResourceManager;
@@ -132,6 +134,8 @@ public class BookmarkBarRenderTest {
 
                     new BookmarkBarCoordinator(
                             activity,
+                            mWindowAndroid,
+                            /* chromeAndroidTaskSupplier= */ new OneshotSupplierImpl<>(),
                             mActivityLifecycleDispatcher,
                             mLayoutManager,
                             /* requestUpdate= */ () -> {},

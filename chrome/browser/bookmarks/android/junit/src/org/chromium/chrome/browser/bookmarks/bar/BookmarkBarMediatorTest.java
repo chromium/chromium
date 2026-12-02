@@ -49,6 +49,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
@@ -78,6 +79,7 @@ import org.chromium.components.bookmarks.BookmarkItem;
 import org.chromium.components.bookmarks.BookmarkType;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefsJni;
+import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.listmenu.ListItemType;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
@@ -94,6 +96,7 @@ import java.util.List;
 
 @RunWith(BaseRobolectricTestRunner.class)
 @DisableFeatures({
+    ChromeFeatureList.ANDROID_BOOKMARK_BAR_UI_CONTROLLER,
     ChromeFeatureList.BOOKMARKS_BAR_NTP,
     ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT,
     ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_DIALOG
@@ -138,6 +141,7 @@ public class BookmarkBarMediatorTest {
     @Mock private PrefService mPrefService;
     @Mock private ImageServiceBridgeJni mImageServiceBridgeJni;
     @Mock private FaviconHelperJni mFaviconHelperJni;
+    @Mock private ActivityWindowAndroid mWindowAndroid;
     @Captor private ArgumentCaptor<Snackbar> mSnackbarCaptor;
 
     private final SettableNonNullObservableSupplier<Boolean> mItemsOverflowSupplier =
@@ -177,6 +181,8 @@ public class BookmarkBarMediatorTest {
         mMediator =
                 new BookmarkBarMediator(
                         mActivity,
+                        mWindowAndroid,
+                        /* chromeAndroidTaskSupplier= */ new OneshotSupplierImpl<>(),
                         mAllBookmarksButtonModel,
                         mItemsModel,
                         mLayoutManager,
