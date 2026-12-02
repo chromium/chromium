@@ -248,7 +248,7 @@ TEST_F(ShoppingServiceHandlerTest, TestGetPriceInsightsInfoForCurrentUrl) {
         ASSERT_EQ("2021-01-02", info->history[1]->date);
         ASSERT_EQ(4.44f, info->history[1]->price);
         ASSERT_EQ("$4.44", info->history[1]->formatted_price);
-        ASSERT_EQ("en-us", info->locale);
+        ASSERT_EQ("en-US", info->locale);
         ASSERT_EQ("usd", info->currency_code);
         run_loop->Quit();
       },
@@ -298,7 +298,7 @@ TEST_F(ShoppingServiceHandlerTest, TestGetPriceInsightsInfoForUrl) {
             ASSERT_EQ("2021-01-02", info->history[1]->date);
             ASSERT_EQ(4.44f, info->history[1]->price);
             ASSERT_EQ("$4.44", info->history[1]->formatted_price);
-            ASSERT_EQ("en-us", info->locale);
+            ASSERT_EQ("en-US", info->locale);
             ASSERT_EQ("usd", info->currency_code);
             run_loop->Quit();
           },

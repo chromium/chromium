@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
@@ -69,7 +70,7 @@ class PaymentRequestSpec : public PaymentOptionsProvider,
                      mojom::PaymentDetailsPtr details,
                      std::vector<mojom::PaymentMethodDataPtr> method_data,
                      base::WeakPtr<PaymentRequestSpec::Observer> observer,
-                     const std::string& app_locale);
+                     const base::i18n::LanguageTag& app_locale);
 
   PaymentRequestSpec(const PaymentRequestSpec&) = delete;
   PaymentRequestSpec& operator=(const PaymentRequestSpec&) = delete;
@@ -195,7 +196,7 @@ class PaymentRequestSpec : public PaymentOptionsProvider,
   // billing method, such as "https://play.google.com/billing".
   bool IsAppStoreBillingAlsoRequested() const;
 
-  const std::string& app_locale() const { return app_locale_; }
+  const base::i18n::LanguageTag& app_locale() const { return app_locale_; }
 
   base::WeakPtr<PaymentRequestSpec> AsWeakPtr();
 
@@ -223,12 +224,12 @@ class PaymentRequestSpec : public PaymentOptionsProvider,
   // the CurrencyFormatter is cached here.
   CurrencyFormatter* GetOrCreateCurrencyFormatter(
       const std::string& currency_code,
-      const std::string& locale_name);
+      const base::i18n::LanguageTag& locale_name);
 
   mojom::PaymentOptionsPtr options_;
   mojom::PaymentDetailsPtr details_;
   std::vector<mojom::PaymentMethodDataPtr> method_data_;
-  const std::string app_locale_;
+  const base::i18n::LanguageTag app_locale_;
   // The currently shipping option as specified by the merchant.
   raw_ptr<mojom::PaymentShippingOption> selected_shipping_option_;
   std::u16string selected_shipping_option_error_;

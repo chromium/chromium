@@ -127,7 +127,11 @@ static_library("currency_formatter") {
     "currency_formatter.cc",
     "currency_formatter.h",
   ]
-  deps = [ "//base" ]
+  deps = [
+    "//base",
+    "//base:i18n",
+    "//base/i18n:language_tag",
+  ]
   public_deps = [ "//third_party/icu" ]
 }
 
@@ -221,6 +225,7 @@ source_set("unit_tests") {
     ":currency_formatter",
     ":test_support",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:fuzztest_support",
     "//base/test:test_support",
     "//components/autofill/core/browser",

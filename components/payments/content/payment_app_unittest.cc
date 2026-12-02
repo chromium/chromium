@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/utf_string_conversions.h"
@@ -134,7 +135,8 @@ class PaymentAppTest : public testing::TestWithParam<RequiredPaymentOptions>,
     }
     spec_ = std::make_unique<PaymentRequestSpec>(
         std::move(payment_options), mojom::PaymentDetails::New(),
-        std::move(method_data), weak_ptr_factory_.GetWeakPtr(), "en-US");
+        std::move(method_data), weak_ptr_factory_.GetWeakPtr(),
+        base::i18n::GetKnownLanguageTag("en-US"));
   }
 
   content::BrowserTaskEnvironment task_environment_;

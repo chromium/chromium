@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/base64.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -79,7 +80,8 @@ class SecurePaymentConfirmationAppTest : public testing::Test,
     std::vector<mojom::PaymentMethodDataPtr> method_data;
     spec_ = std::make_unique<PaymentRequestSpec>(
         mojom::PaymentOptions::New(), std::move(details),
-        std::move(method_data), /*observer=*/nullptr, /*app_locale=*/"en-US");
+        std::move(method_data), /*observer=*/nullptr,
+        /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"));
   }
 
   void SetUp() override {

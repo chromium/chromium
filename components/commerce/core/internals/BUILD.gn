@@ -15,6 +15,7 @@ source_set("internals") {
     "../:pref_names",
     "../:shopping_service",
     "//base",
+    "//base/i18n:language_tag",
     "//components/bookmarks/browser",
     "//components/payments/core:currency_formatter",
     "//components/power_bookmarks/core",

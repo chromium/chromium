@@ -70,7 +70,7 @@ class PaymentResponseHelperTest : public testing::Test,
     // The spec will be based on the |options| and |details| passed in.
     spec_ = std::make_unique<PaymentRequestSpec>(
         std::move(options), std::move(details), std::move(method_data), nullptr,
-        "en-US");
+        base::i18n::GetKnownLanguageTag("en-US"));
   }
 
   // Convenience method to create a PaymentRequestSpec with default details

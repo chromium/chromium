@@ -325,7 +325,7 @@ void PaymentRequest::Init(
   spec_ = std::make_unique<PaymentRequestSpec>(
       std::move(options), std::move(details), std::move(method_data),
       /*observer=*/weak_ptr_factory_.GetWeakPtr(),
-      std::string(delegate_->GetApplicationLocale().tag_string()));
+      delegate_->GetApplicationLocale());
   state_ = std::make_unique<PaymentRequestState>(
       std::make_unique<PaymentAppService>(
           render_frame_host().GetBrowserContext()),

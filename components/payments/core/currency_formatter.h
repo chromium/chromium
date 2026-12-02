@@ -12,17 +12,21 @@
 #include "third_party/icu/source/common/unicode/unistr.h"
 #include "third_party/icu/source/i18n/unicode/numfmt.h"
 
+namespace base::i18n {
+class LanguageTag;
+}
+
 namespace payments {
 
 // Currency formatter for amounts, according to a currency code, which typically
 // adheres to [ISO4217] (for example, "USD" for US Dollars).
 class CurrencyFormatter {
  public:
-  // Initializes the CurrencyFormatter for a given |currency_code|,
-  // |locale_name|. Note that |currency_code| should have been validated
+  // Initializes the CurrencyFormatter for a given |currency_code| and
+  // |locale|. Note that |currency_code| should have been validated
   // (as part of payment_details_validation.h) before this is created.
   CurrencyFormatter(const std::string& currency_code,
-                    const std::string& locale_name);
+                    const base::i18n::LanguageTag& locale);
 
   CurrencyFormatter(const CurrencyFormatter&) = delete;
   CurrencyFormatter& operator=(const CurrencyFormatter&) = delete;

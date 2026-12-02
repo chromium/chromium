@@ -19,6 +19,10 @@
 #import "ios/web/public/web_state_observer.h"
 #import "ios/web/public/web_state_user_data.h"
 
+namespace base::i18n {
+class LanguageTag;
+}
+
 // Price drop data is logged at different stages during the user's session.
 // These identifiers enable differentiation in the metrics based on when
 // the price drop data was logged.
@@ -120,7 +124,7 @@ class ShoppingPersistedDataTabHelper
   // Acquires payments::CurrencyFormatter from `currency_formatter_map_`
   payments::CurrencyFormatter* GetCurrencyFormatter(
       const std::string& currency_code,
-      const std::string& locale_name);
+      const base::i18n::LanguageTag& locale);
 
   // Resets `price_drop_` when it is determined to no longer be valid.
   void ResetPriceDrop();

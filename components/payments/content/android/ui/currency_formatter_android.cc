@@ -8,6 +8,8 @@
 #include <string>
 
 #include "base/android/jni_string.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "components/payments/core/currency_formatter.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -27,7 +29,9 @@ CurrencyFormatterAndroid::CurrencyFormatterAndroid(
     const JavaRef<jstring>& locale_name) {
   currency_formatter_ = std::make_unique<CurrencyFormatter>(
       ConvertJavaStringToUTF8(env, currency_code),
-      ConvertJavaStringToUTF8(env, locale_name));
+      base::i18n::GetLanguageTagFromString(
+          ConvertJavaStringToUTF8(env, locale_name))
+          .value_or(base::i18n::GetKnownLanguageTag("und")));
 }
 
 CurrencyFormatterAndroid::~CurrencyFormatterAndroid() = default;

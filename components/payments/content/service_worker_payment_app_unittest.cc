@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
@@ -119,7 +120,8 @@ class ServiceWorkerPaymentAppTest : public testing::Test,
 
     spec_ = std::make_unique<PaymentRequestSpec>(
         mojom::PaymentOptions::New(), std::move(details),
-        std::move(method_data), weak_ptr_factory_.GetWeakPtr(), "en-US");
+        std::move(method_data), weak_ptr_factory_.GetWeakPtr(),
+        base::i18n::GetKnownLanguageTag("en-US"));
   }
 
   void TearDown() override {}

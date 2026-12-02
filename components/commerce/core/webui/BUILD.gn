@@ -10,6 +10,8 @@ source_set("webui") {
     "webui_utils.h",
   ]
 
+  public_deps = [ "//base/i18n:language_tag" ]
+
   deps = [
     "../:shopping_service",
     "../mojom:mojo_bindings",

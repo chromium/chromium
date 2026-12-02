@@ -11,6 +11,7 @@ source_set("model") {
   ]
   deps = [
     ":shopping_service",
+    "//base/i18n:language_tag",
     "//components/application_locale_storage",
     "//components/commerce/core:commerce_types",
     "//components/commerce/core:feature_list",
@@ -88,6 +89,7 @@ source_set("unit_tests") {
   ]
   deps = [
     ":model",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//components/commerce/core:commerce_subscription_db_content_proto",
     "//components/commerce/core:feature_list",

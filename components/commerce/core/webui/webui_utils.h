@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/i18n/language_tag.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/commerce/core/commerce_types.h"
 #include "components/commerce/core/mojom/shared.mojom.h"
@@ -22,7 +23,7 @@ struct ProductInfo;
 shared::mojom::ProductInfoPtr ProductInfoToMojoProduct(
     const GURL& url,
     const std::optional<const ProductInfo>& info,
-    const std::string& locale);
+    const base::i18n::LanguageTag& locale);
 
 shared::mojom::BookmarkProductInfoPtr BookmarkNodeToMojoProduct(
     bookmarks::BookmarkModel& model,

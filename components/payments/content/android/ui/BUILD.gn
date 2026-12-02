@@ -13,6 +13,7 @@ static_library("ui") {
   deps = [
     ":jni_headers",
     "//base",
+    "//base/i18n:language_tag",
     "//components/payments/core:currency_formatter",
   ]
 }

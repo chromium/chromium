@@ -7,6 +7,7 @@
 #import <optional>
 
 #import "base/containers/span.h"
+#import "base/i18n/language_tag.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/field_trial_params.h"
 #import "base/metrics/histogram_macros.h"
@@ -222,10 +223,7 @@
   std::unique_ptr<payments::CurrencyFormatter> formatter =
       std::make_unique<payments::CurrencyFormatter>(
           specifics.previous_price().currency_code(),
-          std::string(GetApplicationContext()
-                          ->GetApplicationLocaleStorage()
-                          ->GetTag()
-                          .tag_string()));
+          GetApplicationContext()->GetApplicationLocaleStorage()->GetTag());
 
   float current_price_micros =
       static_cast<float>(specifics.current_price().amount_micros());

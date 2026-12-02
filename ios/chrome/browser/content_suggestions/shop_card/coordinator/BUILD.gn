@@ -14,6 +14,7 @@ source_set("coordinator") {
     "//ios/chrome/browser/content_suggestions/shop_card/ui",
   ]
   deps = [
+    "//base/i18n:language_tag",
     "//components/application_locale_storage",
     "//components/bookmarks/browser",
     "//components/commerce/core:commerce_constants",

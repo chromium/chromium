@@ -4,6 +4,8 @@
 
 #include "components/commerce/core/webui/webui_utils.h"
 
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -111,7 +113,7 @@ std::string GetFormattedPriceSummary(const ProductInfo& product_info,
 shared::mojom::ProductInfoPtr ProductInfoToMojoProduct(
     const GURL& url,
     const std::optional<const ProductInfo>& info,
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
   auto product_info = shared::mojom::ProductInfo::New();
 
   if (!info.has_value()) {
@@ -197,7 +199,9 @@ shared::mojom::BookmarkProductInfoPtr BookmarkNodeToMojoProduct(
   std::string currency_code = price.currency_code();
 
   std::unique_ptr<payments::CurrencyFormatter> formatter =
-      std::make_unique<payments::CurrencyFormatter>(currency_code, locale);
+      std::make_unique<payments::CurrencyFormatter>(
+          currency_code, base::i18n::GetLanguageTagFromString(locale).value_or(
+                             base::i18n::GetKnownLanguageTag("und")));
   formatter->SetMaxFractionalDigits(2);
 
   bookmark_info->info->current_price =

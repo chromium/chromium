@@ -7,6 +7,8 @@
 #include <memory>
 #include <string_view>
 
+#include "base/i18n/icu4c_tag_converter.h"
+#include "base/i18n/language_tag.h"
 #include "base/logging.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
@@ -49,15 +51,15 @@ std::string FormatCurrencyCode(const std::string& currency_code) {
 }  // namespace
 
 CurrencyFormatter::CurrencyFormatter(const std::string& currency_code,
-                                     const std::string& locale_name)
-    : locale_(locale_name.c_str()),
+                                     const base::i18n::LanguageTag& locale)
+    : locale_(base::i18n::IcuLocaleConverter::GetInstance().FromLanguageTag(
+          locale)),
       formatted_currency_code_(FormatCurrencyCode(currency_code)) {
   UErrorCode error_code = U_ZERO_ERROR;
   icu_formatter_.reset(
       icu::NumberFormat::createCurrencyInstance(locale_, error_code));
   if (U_FAILURE(error_code)) {
-    DVLOG(1) << "Failed to initialize the currency formatter for "
-             << locale_name;
+    DVLOG(1) << "Failed to initialize the currency formatter for " << locale;
     return;
   }
 

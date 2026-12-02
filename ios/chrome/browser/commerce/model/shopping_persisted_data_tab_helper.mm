@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/commerce/model/shopping_persisted_data_tab_helper.h"
 
+#import "base/i18n/language_tag.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/stringprintf.h"
@@ -112,11 +113,9 @@ void ShoppingPersistedDataTabHelper::OnFetchProductInfo(
   }
   price_drop_ = CreatePriceDrop(
       info.value(), url,
-      GetCurrencyFormatter(info->currency_code,
-                           std::string(GetApplicationContext()
-                                           ->GetApplicationLocaleStorage()
-                                           ->GetTag()
-                                           .tag_string())));
+      GetCurrencyFormatter(
+          info->currency_code,
+          GetApplicationContext()->GetApplicationLocaleStorage()->GetTag()));
   std::move(callback).Run(*price_drop_.get());
 }
 
@@ -244,24 +243,22 @@ void ShoppingPersistedDataTabHelper::OnProductInfoReceived(
   if (info.has_value()) {
     price_drop_ = CreatePriceDrop(
         info.value(), url,
-        GetCurrencyFormatter(info.value().currency_code,
-                             std::string(GetApplicationContext()
-                                             ->GetApplicationLocaleStorage()
-                                             ->GetTag()
-                                             .tag_string())));
+        GetCurrencyFormatter(
+            info.value().currency_code,
+            GetApplicationContext()->GetApplicationLocaleStorage()->GetTag()));
   }
 }
 
 payments::CurrencyFormatter*
 ShoppingPersistedDataTabHelper::GetCurrencyFormatter(
     const std::string& currency_code,
-    const std::string& locale_name) {
+    const base::i18n::LanguageTag& locale) {
   // Create a currency formatter for `currency_code`, or if already created
   // return the cached version.
   std::pair<std::map<std::string, payments::CurrencyFormatter>::iterator, bool>
       emplace_result = currency_formatter_map_.emplace(
           std::piecewise_construct, std::forward_as_tuple(currency_code),
-          std::forward_as_tuple(currency_code, locale_name));
+          std::forward_as_tuple(currency_code, locale));
   return &(emplace_result.first->second);
 }
 

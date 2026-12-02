@@ -10,6 +10,7 @@
 
 #include "base/check.h"
 #include "base/feature_list.h"
+#include "base/i18n/language_tag.h"
 #include "base/notreached.h"
 #include "base/observer_list.h"
 #include "base/stl_util.h"
@@ -58,7 +59,7 @@ PaymentRequestSpec::PaymentRequestSpec(
     mojom::PaymentDetailsPtr details,
     std::vector<mojom::PaymentMethodDataPtr> method_data,
     base::WeakPtr<Observer> observer,
-    const std::string& app_locale)
+    const base::i18n::LanguageTag& app_locale)
     : options_(std::move(options)),
       details_(std::move(details)),
       method_data_(std::move(method_data)),
@@ -417,7 +418,7 @@ void PaymentRequestSpec::NotifyOnSpecUpdated() {
 
 CurrencyFormatter* PaymentRequestSpec::GetOrCreateCurrencyFormatter(
     const std::string& currency_code,
-    const std::string& locale_name) {
+    const base::i18n::LanguageTag& locale_name) {
   // Create a currency formatter for |currency_code|, or if already created
   // return the cached version.
   std::pair<std::map<std::string, CurrencyFormatter>::iterator, bool>

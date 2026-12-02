@@ -13,6 +13,7 @@ source_set("coordinator") {
   deps = [
     ":ui",
     "//base",
+    "//base/i18n:language_tag",
     "//components/bookmarks/browser",
     "//components/commerce/core:commerce_constants",
     "//components/commerce/core:shopping_service",

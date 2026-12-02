@@ -6,6 +6,8 @@
 
 #import "base/containers/span.h"
 #import "base/functional/callback_helpers.h"
+#import "base/i18n/language_tag.h"
+#import "base/i18n/tag_converters.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/strings/string_number_conversions.h"
@@ -242,8 +244,10 @@ using PriceNotificationItems =
                             : productInfo->previous_amount_micros.value();
   float price = static_cast<float>(amountMicro) /
                 static_cast<float>(commerce::kToMicroCurrency);
-  payments::CurrencyFormatter formatter(productInfo->currency_code,
-                                        productInfo->country_code);
+  payments::CurrencyFormatter formatter(
+      productInfo->currency_code,
+      base::i18n::GetLanguageTagFromString(productInfo->country_code)
+          .value_or(base::i18n::GetKnownLanguageTag("und")));
 
   formatter.SetMaxFractionalDigits(2);
   return base::SysUTF16ToNSString(

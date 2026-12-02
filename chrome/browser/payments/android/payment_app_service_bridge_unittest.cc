@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -99,9 +100,11 @@ TEST_P(PaymentAppServiceBridgeUnitTest, Smoke) {
   std::vector<mojom::PaymentMethodDataPtr> method_data;
   method_data.push_back(MakePaymentMethodData("basic-card"));
   method_data.push_back(MakePaymentMethodData("https://ph.example"));
-  PaymentRequestSpec spec(mojom::PaymentOptions::New(),
-                          mojom::PaymentDetails::New(), std::move(method_data),
-                          /*observer=*/nullptr, /*app_locale=*/"en-US");
+  PaymentRequestSpec spec(
+      mojom::PaymentOptions::New(), mojom::PaymentDetails::New(),
+      std::move(method_data),
+      /*observer=*/nullptr,
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"));
 
   ConstCSPChecker const_csp_checker(/*allow=*/true);
   MockCallback mock_callback;
@@ -167,9 +170,10 @@ TEST_P(PaymentAppServiceBridgeUnitTest, Smoke) {
 }
 
 TEST_P(PaymentAppServiceBridgeUnitTest, PrefsCanMakePayment) {
-  PaymentRequestSpec spec(mojom::PaymentOptions::New(),
-                          mojom::PaymentDetails::New(), {},
-                          /*observer=*/nullptr, /*app_locale=*/"en-US");
+  PaymentRequestSpec spec(
+      mojom::PaymentOptions::New(), mojom::PaymentDetails::New(), {},
+      /*observer=*/nullptr,
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"));
   ConstCSPChecker const_csp_checker(/*allow=*/true);
   MockCallback mock_callback;
   base::WeakPtr<PaymentAppServiceBridge> bridge =

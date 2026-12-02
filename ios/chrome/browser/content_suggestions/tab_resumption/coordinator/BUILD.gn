@@ -10,6 +10,7 @@ source_set("coordinator") {
   ]
   deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//components/application_locale_storage",
     "//components/commerce/core:commerce_constants",
     "//components/commerce/core:commerce_types",

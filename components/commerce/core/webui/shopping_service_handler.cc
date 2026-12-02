@@ -8,6 +8,8 @@
 #include <vector>
 
 #include "base/check_is_test.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -61,7 +63,7 @@ std::vector<shopping_service::mojom::UrlInfoPtr> UrlInfoListToMojo(
 
 shopping_service::mojom::PriceInsightsInfoPtr PriceInsightsInfoToMojoObject(
     const std::optional<PriceInsightsInfo>& info,
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
   auto insights_info = shopping_service::mojom::PriceInsightsInfo::New();
 
   if (!info.has_value()) {
@@ -133,7 +135,7 @@ shopping_service::mojom::PriceInsightsInfoPtr PriceInsightsInfoToMojoObject(
     insights_info->history.push_back(std::move(point));
   }
 
-  insights_info->locale = locale;
+  insights_info->locale = std::string(locale.tag_string());
   insights_info->currency_code = info->currency_code;
 
   return insights_info;
@@ -167,7 +169,9 @@ ShoppingServiceHandler::ShoppingServiceHandler(
   shopping_service_->ScheduleSavedProductUpdate();
 
   if (shopping_service_->GetAccountChecker()) {
-    locale_ = shopping_service_->GetAccountChecker()->GetLocale();
+    locale_ = base::i18n::GetLanguageTagFromString(
+                  shopping_service_->GetAccountChecker()->GetLocale())
+                  .value_or(base::i18n::GetKnownLanguageTag("und"));
   }
 }
 

@@ -236,8 +236,7 @@ std::u16string GetBnplIssuerSelectionOptionText(
   // locales.
   CHECK_EQ(app_locale, base::i18n::GetKnownLanguageTag("en-US"));
   ::payments::CurrencyFormatter formatter = ::payments::CurrencyFormatter(
-      /*currency_code=*/"USD",
-      /*locale_name=*/std::string(app_locale.tag_string()));
+      /*currency_code=*/"USD", app_locale);
   formatter.SetMaxFractionalDigits(/*max_fractional_digits=*/2);
 
   BnplIssuerContext issuer_context;

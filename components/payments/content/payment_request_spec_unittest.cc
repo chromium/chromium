@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
@@ -34,17 +35,20 @@ class PaymentRequestSpecTest : public testing::Test,
       std::vector<mojom::PaymentMethodDataPtr> method_data) {
     spec_ = std::make_unique<PaymentRequestSpec>(
         mojom::PaymentOptions::New(), mojom::PaymentDetails::New(),
-        std::move(method_data), weak_ptr_factory_.GetWeakPtr(), "en-US");
+        std::move(method_data), weak_ptr_factory_.GetWeakPtr(),
+        base::i18n::GetKnownLanguageTag("en-US"));
   }
 
   void RecreateSpecWithOptionsAndDetails(mojom::PaymentOptionsPtr options,
                                          mojom::PaymentDetailsPtr details) {
-    if (!details->total)
+    if (!details->total) {
       details->total = mojom::PaymentItem::New();
+    }
     spec_ = std::make_unique<PaymentRequestSpec>(
         std::move(options), std::move(details),
         std::vector<mojom::PaymentMethodDataPtr>(),
-        weak_ptr_factory_.GetWeakPtr(), "en-US");
+        weak_ptr_factory_.GetWeakPtr(),
+        base::i18n::GetKnownLanguageTag("en-US"));
   }
 
   PaymentRequestSpec* spec() { return spec_.get(); }

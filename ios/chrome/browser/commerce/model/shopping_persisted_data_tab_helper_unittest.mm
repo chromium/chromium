@@ -7,6 +7,7 @@
 #import "base/base64.h"
 #import "base/command_line.h"
 #import "base/functional/callback.h"
+#import "base/i18n/language_tag.h"
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
@@ -44,7 +45,8 @@ constexpr char kPriceDropUrl[] = "https://merchant.com/has_price_drop.html";
 constexpr char kNoPriceDropUrl[] =
     "https://merchant.com/has_no_price__drop.html";
 const char kCurrencyCodeUS[] = "USD";
-const char kDefaultLocale[] = "en";
+constexpr base::i18n::LanguageTag kDefaultLocale =
+    base::i18n::GetKnownLanguageTag("en");
 const char kCurrentPriceFormatted[] = "$5.00";
 const char kPreviousPriceFormatted[] = "$10";
 const char kFormattedTwoDecimalPlaces[] = "$9.99";

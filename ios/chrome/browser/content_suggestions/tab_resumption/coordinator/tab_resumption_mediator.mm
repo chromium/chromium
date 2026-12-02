@@ -10,6 +10,7 @@
 #import "base/command_line.h"
 #import "base/containers/flat_set.h"
 #import "base/containers/span.h"
+#import "base/i18n/language_tag.h"
 #import "base/memory/raw_ptr.h"
 #import "base/sequence_checker.h"
 #import "base/strings/string_number_conversions.h"
@@ -201,10 +202,7 @@ void ConfigureTabResumptionItemForShopCard(
     std::unique_ptr<payments::CurrencyFormatter> formatter =
         std::make_unique<payments::CurrencyFormatter>(
             price_tracking_data->product_update().new_price().currency_code(),
-            std::string(GetApplicationContext()
-                            ->GetApplicationLocaleStorage()
-                            ->GetTag()
-                            .tag_string()));
+            GetApplicationContext()->GetApplicationLocaleStorage()->GetTag());
     config.shopCardData.priceDrop = GetPriceDrop(
         formatter.get(),
         price_tracking_data->product_update().new_price().amount_micros(),

@@ -61,6 +61,8 @@ static_library("content") {
     "web_payments_observer.h",
   ]
 
+  public_deps = [ "//base/i18n:language_tag" ]
+
   deps = [
     ":content_common",
     ":utils",
@@ -280,6 +282,7 @@ source_set("payment_content_unit_tests") {
     ":test_support",
     ":utils",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//components/autofill/core/browser",
     "//components/autofill/core/browser:test_support",

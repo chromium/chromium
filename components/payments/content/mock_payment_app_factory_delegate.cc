@@ -4,6 +4,8 @@
 
 #include "components/payments/content/mock_payment_app_factory_delegate.h"
 
+#include "base/i18n/language_tag.h"
+
 namespace payments {
 
 MockPaymentAppFactoryDelegate::MockPaymentAppFactoryDelegate(
@@ -31,7 +33,8 @@ void MockPaymentAppFactoryDelegate::SetRequestedPaymentMethod(
 
   spec_ = std::make_unique<PaymentRequestSpec>(
       mojom::PaymentOptions::New(), std::move(details), std::move(methods),
-      /*observer=*/nullptr, /*app_locale=*/"en-US");
+      /*observer=*/nullptr,
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"));
 }
 
 void MockPaymentAppFactoryDelegate::ResetSpec() {

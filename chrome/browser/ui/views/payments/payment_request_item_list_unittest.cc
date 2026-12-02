@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/weak_ptr.h"
 #include "components/payments/content/payment_request_spec.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -21,7 +22,8 @@ std::unique_ptr<PaymentRequestSpec> BuildSpec() {
   return std::make_unique<PaymentRequestSpec>(
       mojom::PaymentOptions::New(), mojom::PaymentDetails::New(),
       std::vector<mojom::PaymentMethodDataPtr>(),
-      /*observer=*/nullptr, /*app_locale=*/"en-US");
+      /*observer=*/nullptr,
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"));
 }
 
 class TestListItem : public PaymentRequestItemList::Item {

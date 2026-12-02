@@ -150,6 +150,7 @@ source_set("unit_tests") {
 
   deps = [
     ":payments",
+    "//base/i18n:language_tag",
     "//chrome/test:test_support",
     "//testing/gtest",
     "//ui/gfx:test_support",

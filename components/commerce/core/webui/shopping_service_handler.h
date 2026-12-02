@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -122,7 +123,7 @@ class ShoppingServiceHandler
   raw_ptr<ShoppingService> shopping_service_;
   raw_ptr<PrefService, DanglingUntriaged> pref_service_;
   raw_ptr<feature_engagement::Tracker> tracker_;
-  std::string locale_;
+  base::i18n::LanguageTag locale_ = base::i18n::GetKnownLanguageTag("und");
   std::unique_ptr<Delegate> delegate_;
   raw_ptr<optimization_guide::ModelQualityLogsUploaderService>
       model_quality_logs_uploader_service_;

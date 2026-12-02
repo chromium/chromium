@@ -113,7 +113,7 @@ class PaymentRequestStateTest : public testing::Test,
     // The spec will be based on the |options| and |details| passed in.
     spec_ = std::make_unique<PaymentRequestSpec>(
         std::move(options), std::move(details), std::move(method_data),
-        /*observer=*/nullptr, "en-US");
+        /*observer=*/nullptr, base::i18n::GetKnownLanguageTag("en-US"));
     state_ = std::make_unique<PaymentRequestState>(
         std::move(app_service), web_contents_->GetPrimaryMainFrame(),
         GURL("https://example.test"), GURL("https://example.test/pay"),

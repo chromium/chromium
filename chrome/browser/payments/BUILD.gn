@@ -185,6 +185,7 @@ source_set("unittests") {
     sources += [ "android/payment_app_service_bridge_unittest.cc" ]
 
     deps += [
+      "//base/i18n:language_tag",
       "//components/payments/content",
       "//components/payments/content:utils",
       "//components/payments/content/android",

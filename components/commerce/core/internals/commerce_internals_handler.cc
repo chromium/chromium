@@ -6,6 +6,8 @@
 
 #include "base/check_is_test.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/i18n/time_formatting.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -30,7 +32,7 @@ namespace {
 commerce::shared::mojom::BookmarkProductInfoPtr GetBookmarkProductInfo(
     const bookmarks::BookmarkNode* bookmark,
     power_bookmarks::PowerBookmarkMeta* meta,
-    const std::string& locale_on_startup) {
+    const base::i18n::LanguageTag& locale_on_startup) {
   const power_bookmarks::ShoppingSpecifics& specifics =
       meta->shopping_specifics();
   auto bookmark_info = commerce::shared::mojom::BookmarkProductInfo::New();
@@ -68,7 +70,7 @@ commerce::shared::mojom::BookmarkProductInfoPtr GetBookmarkProductInfo(
 
 std::vector<commerce::mojom::SubscriptionPtr> GetSubscriptionsMojom(
     bookmarks::BookmarkModel* bookmark_model,
-    const std::string& locale_on_startup,
+    const base::i18n::LanguageTag& locale_on_startup,
     std::vector<commerce::CommerceSubscription> subscriptions) {
   std::vector<commerce::mojom::SubscriptionPtr> subscription_list;
   for (auto sub : subscriptions) {
@@ -165,7 +167,10 @@ void CommerceInternalsHandler::GetProductInfoForUrl(
             }
 
             std::move(callback).Run(ProductInfoToMojoProduct(
-                url, info, service->locale_on_startup_));
+                url, info,
+                base::i18n::GetLanguageTagFromString(
+                    service->locale_on_startup_)
+                    .value_or(base::i18n::GetKnownLanguageTag("und"))));
           },
           std::move(callback), shopping_service_->AsWeakPtr()));
 }
@@ -183,13 +188,15 @@ void CommerceInternalsHandler::GetSubscriptionDetails(
       base::BindOnce(
           [](GetSubscriptionDetailsCallback callback,
              base::WeakPtr<bookmarks::BookmarkModel> bookmark_model,
-             const std::string& locale_on_startup,
+             const base::i18n::LanguageTag& locale_on_startup,
              std::vector<CommerceSubscription> subscriptions) {
             std::move(callback).Run(GetSubscriptionsMojom(
                 bookmark_model.get(), locale_on_startup, subscriptions));
           },
           std::move(callback), shopping_service_->bookmark_model_->AsWeakPtr(),
-          shopping_service_->locale_on_startup_));
+          base::i18n::GetLanguageTagFromString(
+              shopping_service_->locale_on_startup_)
+              .value_or(base::i18n::GetKnownLanguageTag("und"))));
 }
 
 void CommerceInternalsHandler::GetShoppingEligibilityDetails(
