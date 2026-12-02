@@ -19,7 +19,9 @@
 #import "components/actor/core/journal_details_builder.h"
 #import "components/actor/core/task_source_info.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
+#import "components/optimization_guide/core/hints/optimization_guide_decider.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
+#import "components/optimization_guide/proto/hints.pb.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_engine.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_enterprise_policy_checker_ios.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
@@ -147,6 +149,11 @@ ActorService::ActorService(ProfileIOS* profile)
   weak_this_ = weak_ptr_factory_.GetWeakPtr();
   can_act_on_web_subscription_ = policy_checker_->AddCanActOnWebChangedCallback(
       base::BindRepeating(&ActorService::OnCanActOnWebChanged, weak_this_));
+  if (optimization_guide::OptimizationGuideDecider* optimization_guide_decider =
+          profile_context_resolver_->GetOptimizationGuideDecider()) {
+    optimization_guide_decider->RegisterOptimizationTypes(
+        {optimization_guide::proto::GLIC_ACTION_PAGE_BLOCK});
+  }
 }
 
 ActorService::~ActorService() {

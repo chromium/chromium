@@ -18,6 +18,7 @@
 #import "base/types/pass_key.h"
 #import "components/actor/core/safety_list_manager.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
+#import "components/optimization_guide/core/filters/optimization_hints_component_update_listener.h"
 #import "components/origin_gating/core/decision_source.h"
 #import "components/origin_gating/core/gateable_event.h"
 #import "components/origin_gating/core/origin_gating_checker.h"
@@ -43,6 +44,14 @@
 namespace actor {
 
 namespace {
+
+// Returns whether the Optimization Hints component has finished loading.
+bool IsOptimizationHintsComponentLoaded() {
+  return optimization_guide::OptimizationHintsComponentUpdateListener::
+      GetInstance()
+          ->hints_component_info()
+          .has_value();
+}
 
 // Evaluates the destination against the Actor Safety List component data.
 void EvaluateSafetyListPredicate(
@@ -204,6 +213,8 @@ ActorEngine::ActorEngine(ExecutionUpdatesDelegate* execution_updates_delegate,
       // strictly outlives `origin_gating_delegate_`.
       origin_gating_delegate_(
           owner_task_->policy_checker(),
+          owner_task_->profile_context_resolver().GetOptimizationGuideDecider(),
+          base::BindRepeating(&IsOptimizationHintsComponentLoaded),
           base::BindRepeating(&ActorTask::ConfirmNavigationToOrigin,
                               base::Unretained(owner_task_)),
           base::BindRepeating(&ActorTask::RequestUserConfirmationForNavigation,

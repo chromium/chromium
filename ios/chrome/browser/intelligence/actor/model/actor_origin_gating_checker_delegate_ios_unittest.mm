@@ -4,12 +4,21 @@
 
 #import "ios/chrome/browser/intelligence/actor/model/actor_origin_gating_checker_delegate_ios.h"
 
+#import <memory>
+#import <utility>
+
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
+#import "base/test/scoped_command_line.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "base/test/test_future.h"
 #import "base/values.h"
+#import "components/actor/core/actor_switches.h"
+#import "components/optimization_guide/core/hints/mock_optimization_guide_decider.h"
+#import "components/optimization_guide/core/hints/optimization_guide_decision.h"
+#import "components/optimization_guide/core/hints/optimization_metadata.h"
+#import "components/optimization_guide/proto/hints.pb.h"
 #import "components/origin_gating/core/decision.h"
 #import "components/origin_gating/core/gateable_event.h"
 #import "components/origin_gating/core/origin_gating_checker.h"
@@ -18,6 +27,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_enterprise_policy_checker_ios.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
+#import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "url/gurl.h"
@@ -39,20 +49,73 @@ constexpr std::string_view kCrossOriginUrl = "https://other.com/path";
 
 class ActorOriginGatingCheckerDelegateIOSTest : public PlatformTest {
  protected:
+  // Returns a delegate backed by `mock_decider_` with hints marked as loaded.
+  std::unique_ptr<ActorOriginGatingCheckerDelegateIOS>
+  CreateDelegateWithMockDecider() {
+    return std::make_unique<ActorOriginGatingCheckerDelegateIOS>(
+        /*policy_checker=*/nullptr, &mock_decider_,
+        base::BindRepeating([]() { return true; }),
+        /*confirm_navigation_callback=*/base::NullCallback(),
+        /*user_confirmation_callback=*/base::NullCallback());
+  }
+
+  // Expects a single async `CanApplyOptimization()` query for `url` and
+  // resolves it with `decision`.
+  void ExpectOptimizationDecision(
+      const GURL& url,
+      optimization_guide::OptimizationGuideDecision decision) {
+    EXPECT_CALL(
+        mock_decider_,
+        CanApplyOptimization(
+            url, optimization_guide::proto::GLIC_ACTION_PAGE_BLOCK,
+            testing::An<
+                optimization_guide::OptimizationGuideDecisionCallback>()))
+        .WillOnce(
+            [decision](const GURL&, optimization_guide::proto::OptimizationType,
+                       optimization_guide::OptimizationGuideDecisionCallback
+                           callback) {
+              std::move(callback).Run(
+                  decision, optimization_guide::OptimizationMetadata());
+            });
+  }
+
+  // Stubs `mock_decider_` to return `decision` for `kCrossOriginUrl`, and
+  // returns a delegate backed by `mock_decider_` with hints marked as loaded.
+  std::unique_ptr<ActorOriginGatingCheckerDelegateIOS>
+  CreateDelegateWithOptimizationDecision(
+      optimization_guide::OptimizationGuideDecision decision) {
+    ExpectOptimizationDecision(GURL(kCrossOriginUrl), decision);
+    return CreateDelegateWithMockDecider();
+  }
+
   base::test::TaskEnvironment task_environment_;
+  testing::StrictMock<optimization_guide::MockOptimizationGuideDecider>
+      mock_decider_;
   ActorOriginGatingCheckerDelegateIOS delegate_{
       /*policy_checker=*/nullptr,
+      /*optimization_guide_decider=*/nullptr,
+      /*is_hints_component_loaded_callback=*/base::NullCallback(),
       /*confirm_navigation_callback=*/base::NullCallback(),
       /*user_confirmation_callback=*/base::NullCallback()};
 };
 
-// Tests that navigation requests never require user confirmation, even across
-// origins.
+// Tests that navigation requests never require user confirmation and
+// short-circuit without querying Optimization Guide.
 TEST_F(
     ActorOriginGatingCheckerDelegateIOSTest,
     DoesOriginRequireUserConfirmation_NavigationRequests_NeverRequiresConfirmation) {
+  EXPECT_CALL(
+      mock_decider_,
+      CanApplyOptimization(
+          testing::_, testing::_,
+          testing::An<optimization_guide::OptimizationGuideDecisionCallback>()))
+      .Times(0);
+
+  std::unique_ptr<ActorOriginGatingCheckerDelegateIOS> delegate =
+      CreateDelegateWithMockDecider();
+
   base::test::TestFuture<bool> future;
-  delegate_.DoesOriginRequireUserConfirmation(
+  delegate->DoesOriginRequireUserConfirmation(
       /*context=*/nullptr,
       origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
           .source = GURL(kSameOriginUrl1),
@@ -62,10 +125,10 @@ TEST_F(
   EXPECT_FALSE(future.Get());
 }
 
-// Test that in-page actions never requires user confirmation.
-TEST_F(
-    ActorOriginGatingCheckerDelegateIOSTest,
-    DoesOriginRequireUserConfirmation_PageActions_NeverRequiresConfirmation) {
+// Tests that page actions fail open (do not require user confirmation) when no
+// Optimization Guide decider is available.
+TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
+       DoesOriginRequireUserConfirmation_PageActionsWithoutDecider_FailsOpen) {
   base::test::TestFuture<bool> future;
   delegate_.DoesOriginRequireUserConfirmation(
       /*context=*/nullptr,
@@ -77,10 +140,10 @@ TEST_F(
   EXPECT_FALSE(future.Get());
 }
 
-// Test that same-origin transitions do not require user confirmation.
-TEST_F(
-    ActorOriginGatingCheckerDelegateIOSTest,
-    DoesOriginRequireUserConfirmation_SameOrigin_DoesNotRequireConfirmation) {
+// Tests that same-origin navigation responses fail open (do not require user
+// confirmation) when no Optimization Guide decider is available.
+TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
+       DoesOriginRequireUserConfirmation_SameOriginWithoutDecider_FailsOpen) {
   base::test::TestFuture<bool> future;
   delegate_.DoesOriginRequireUserConfirmation(
       /*context=*/nullptr,
@@ -91,11 +154,10 @@ TEST_F(
   EXPECT_FALSE(future.Get());
 }
 
-// Tests that cross-origin navigation responses do not require user
-// confirmation until a sensitive-URL check is wired up.
-TEST_F(
-    ActorOriginGatingCheckerDelegateIOSTest,
-    DoesOriginRequireUserConfirmation_CrossOrigin_DoesNotRequireConfirmation) {
+// Tests that cross-origin navigation responses fail open (do not require user
+// confirmation) when no Optimization Guide decider is available.
+TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
+       DoesOriginRequireUserConfirmation_CrossOriginWithoutDecider_FailsOpen) {
   base::test::TestFuture<bool> future;
   delegate_.DoesOriginRequireUserConfirmation(
       /*context=*/nullptr,
@@ -104,6 +166,210 @@ TEST_F(
           .destination = GURL(kCrossOriginUrl)}),
       future.GetCallback());
   EXPECT_FALSE(future.Get());
+}
+
+// Tests that `DoesOriginRequireUserConfirmation()` fails open without querying
+// Optimization Guide when the hints component has not loaded yet.
+TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
+       DoesOriginRequireUserConfirmation_HintsComponentNotLoaded_FailsOpen) {
+  EXPECT_CALL(
+      mock_decider_,
+      CanApplyOptimization(
+          testing::_, testing::_,
+          testing::An<optimization_guide::OptimizationGuideDecisionCallback>()))
+      .Times(0);
+
+  ActorOriginGatingCheckerDelegateIOS delegate(
+      /*policy_checker=*/nullptr, &mock_decider_,
+      base::BindRepeating([]() { return false; }),
+      /*confirm_navigation_callback=*/base::NullCallback(),
+      /*user_confirmation_callback=*/base::NullCallback());
+
+  base::test::TestFuture<bool> future;
+  delegate.DoesOriginRequireUserConfirmation(
+      /*context=*/nullptr,
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL(kSameOriginUrl1),
+          .destination = GURL(kCrossOriginUrl)}),
+      future.GetCallback());
+
+  EXPECT_FALSE(future.Get());
+}
+
+// Tests that `DoesOriginRequireUserConfirmation()` returns true for a
+// navigation response when Optimization Guide flags the URL as sensitive
+// (`kFalse`).
+TEST_F(
+    ActorOriginGatingCheckerDelegateIOSTest,
+    DoesOriginRequireUserConfirmation_SensitiveNavigationResponse_RequiresConfirmation) {
+  std::unique_ptr<ActorOriginGatingCheckerDelegateIOS> delegate =
+      CreateDelegateWithOptimizationDecision(
+          optimization_guide::OptimizationGuideDecision::kFalse);
+
+  base::test::TestFuture<bool> future;
+  delegate->DoesOriginRequireUserConfirmation(
+      /*context=*/nullptr,
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL(kSameOriginUrl1),
+          .destination = GURL(kCrossOriginUrl)}),
+      future.GetCallback());
+
+  EXPECT_TRUE(future.Get());
+}
+
+// Tests that `DoesOriginRequireUserConfirmation()` returns true for a page
+// action when Optimization Guide flags the URL as sensitive (`kFalse`).
+TEST_F(
+    ActorOriginGatingCheckerDelegateIOSTest,
+    DoesOriginRequireUserConfirmation_SensitivePageAction_RequiresConfirmation) {
+  std::unique_ptr<ActorOriginGatingCheckerDelegateIOS> delegate =
+      CreateDelegateWithOptimizationDecision(
+          optimization_guide::OptimizationGuideDecision::kFalse);
+
+  base::test::TestFuture<bool> future;
+  delegate->DoesOriginRequireUserConfirmation(
+      /*context=*/nullptr,
+      origin_gating::GateableEvent(origin_gating::PageActionEvent{
+          .destination = GURL(kCrossOriginUrl),
+          .tool = origin_gating::ClientTool(ToolType::kClick)}),
+      future.GetCallback());
+
+  EXPECT_TRUE(future.Get());
+}
+
+// Tests that `DoesOriginRequireUserConfirmation()` returns false when
+// Optimization Guide returns `kTrue` or `kUnknown`.
+TEST_F(
+    ActorOriginGatingCheckerDelegateIOSTest,
+    DoesOriginRequireUserConfirmation_OptimizationGuideTrueOrUnknown_ReturnsFalse) {
+  for (const auto decision :
+       {optimization_guide::OptimizationGuideDecision::kTrue,
+        optimization_guide::OptimizationGuideDecision::kUnknown}) {
+    SCOPED_TRACE(static_cast<int>(decision));
+    std::unique_ptr<ActorOriginGatingCheckerDelegateIOS> delegate =
+        CreateDelegateWithOptimizationDecision(decision);
+
+    base::test::TestFuture<bool> future;
+    delegate->DoesOriginRequireUserConfirmation(
+        /*context=*/nullptr,
+        origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+            .source = GURL(kSameOriginUrl1),
+            .destination = GURL(kCrossOriginUrl)}),
+        future.GetCallback());
+    EXPECT_FALSE(future.Get());
+    testing::Mock::VerifyAndClearExpectations(&mock_decider_);
+  }
+}
+
+// Tests that multi-entry `--actor-sensitive-sites` short-circuits matching
+// sites (including subdomains) without querying Optimization Guide, never
+// prompts for navigation requests, and falls back to Optimization Guide for
+// unlisted and opaque/hostless URLs.
+TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
+       DoesOriginRequireUserConfirmation_CommandLineSwitch_MatchesSite) {
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      switches::kActorSensitiveSites, "about:blank, https://first.example.com, "
+                                      ", https://sensitive.example.com");
+
+  std::unique_ptr<ActorOriginGatingCheckerDelegateIOS> delegate =
+      CreateDelegateWithMockDecider();
+
+  // Navigation requests never prompt and do not query Optimization Guide, even
+  // for a sensitive site.
+  {
+    base::test::TestFuture<bool> future;
+    delegate->DoesOriginRequireUserConfirmation(
+        /*context=*/nullptr,
+        origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
+            .source = GURL(kSameOriginUrl1),
+            .destination = GURL("https://sub.sensitive.example.com/login")}),
+        future.GetCallback());
+    EXPECT_FALSE(future.Get());
+  }
+
+  // First listed site short-circuits without querying Optimization Guide.
+  {
+    base::test::TestFuture<bool> future;
+    delegate->DoesOriginRequireUserConfirmation(
+        /*context=*/nullptr,
+        origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+            .source = GURL(kSameOriginUrl1),
+            .destination = GURL("https://first.example.com/account")}),
+        future.GetCallback());
+    EXPECT_TRUE(future.Get());
+  }
+
+  // Second listed site (different subdomain) short-circuits without querying
+  // Optimization Guide.
+  {
+    base::test::TestFuture<bool> future;
+    delegate->DoesOriginRequireUserConfirmation(
+        /*context=*/nullptr,
+        origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+            .source = GURL(kSameOriginUrl1),
+            .destination = GURL("https://sub.sensitive.example.com/login")}),
+        future.GetCallback());
+    EXPECT_TRUE(future.Get());
+  }
+
+  // Unlisted site falls back to Optimization Guide.
+  {
+    ExpectOptimizationDecision(
+        GURL(kCrossOriginUrl),
+        optimization_guide::OptimizationGuideDecision::kFalse);
+    base::test::TestFuture<bool> future;
+    delegate->DoesOriginRequireUserConfirmation(
+        /*context=*/nullptr,
+        origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+            .source = GURL(kSameOriginUrl1),
+            .destination = GURL(kCrossOriginUrl)}),
+        future.GetCallback());
+    EXPECT_TRUE(future.Get());
+    testing::Mock::VerifyAndClearExpectations(&mock_decider_);
+  }
+
+  // Opaque/hostless URLs do not match `--actor-sensitive-sites` and fall back
+  // to Optimization Guide.
+  for (const std::string_view opaque_url :
+       {"about:blank", "data:text/html,hello"}) {
+    SCOPED_TRACE(opaque_url);
+    const GURL destination(opaque_url);
+    ExpectOptimizationDecision(
+        destination, optimization_guide::OptimizationGuideDecision::kUnknown);
+    base::test::TestFuture<bool> future;
+    delegate->DoesOriginRequireUserConfirmation(
+        /*context=*/nullptr,
+        origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+            .source = GURL(kSameOriginUrl1), .destination = destination}),
+        future.GetCallback());
+    EXPECT_FALSE(future.Get());
+    testing::Mock::VerifyAndClearExpectations(&mock_decider_);
+  }
+}
+
+// Tests that localhost URLs short-circuit to requiring confirmation without
+// querying Optimization Guide.
+TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
+       DoesOriginRequireUserConfirmation_Localhost_RequiresConfirmation) {
+  EXPECT_CALL(
+      mock_decider_,
+      CanApplyOptimization(
+          testing::_, testing::_,
+          testing::An<optimization_guide::OptimizationGuideDecisionCallback>()))
+      .Times(0);
+
+  std::unique_ptr<ActorOriginGatingCheckerDelegateIOS> delegate =
+      CreateDelegateWithMockDecider();
+
+  base::test::TestFuture<bool> future;
+  delegate->DoesOriginRequireUserConfirmation(
+      /*context=*/nullptr,
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL(kSameOriginUrl1),
+          .destination = GURL("http://localhost:8080/page")}),
+      future.GetCallback());
+  EXPECT_TRUE(future.Get());
 }
 
 // Test that evaluating enterprise policy returns kNoDecision and bypasses
@@ -139,7 +405,9 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
 
   ActorEnterprisePolicyCheckerIOS policy_checker(&pref_service);
   ActorOriginGatingCheckerDelegateIOS delegate_with_policy(
-      &policy_checker, /*confirm_navigation_callback=*/base::NullCallback(),
+      &policy_checker, /*optimization_guide_decider=*/nullptr,
+      /*is_hints_component_loaded_callback=*/base::NullCallback(),
+      /*confirm_navigation_callback=*/base::NullCallback(),
       /*user_confirmation_callback=*/base::NullCallback());
 
   // 1. Unlisted URL -> kNoDecision.
@@ -198,6 +466,8 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
   bool callback_called = false;
   ActorOriginGatingCheckerDelegateIOS delegate(
       /*policy_checker=*/nullptr,
+      /*optimization_guide_decider=*/nullptr,
+      /*is_hints_component_loaded_callback=*/base::NullCallback(),
       base::BindRepeating(
           [](bool* out_called, const url::Origin& origin,
              NavigationConfirmationDecisionCallback callback) {
@@ -266,6 +536,8 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
       confirmation_future;
   ActorOriginGatingCheckerDelegateIOS delegate(
       /*policy_checker=*/nullptr,
+      /*optimization_guide_decider=*/nullptr,
+      /*is_hints_component_loaded_callback=*/base::NullCallback(),
       confirmation_future.GetRepeatingCallback<
           const url::Origin&, NavigationConfirmationDecisionCallback>(),
       /*user_confirmation_callback=*/base::NullCallback());
@@ -294,6 +566,8 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
        OnNoVerdict_ConfirmationRejectedByCritic_BlocksExecution) {
   ActorOriginGatingCheckerDelegateIOS delegate(
       /*policy_checker=*/nullptr,
+      /*optimization_guide_decider=*/nullptr,
+      /*is_hints_component_loaded_callback=*/base::NullCallback(),
       base::BindRepeating([](const url::Origin& origin,
                              NavigationConfirmationDecisionCallback callback) {
         std::move(callback).Run(/*permission_granted=*/false);
@@ -320,6 +594,8 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
       user_prompt_future;
   ActorOriginGatingCheckerDelegateIOS delegate(
       /*policy_checker=*/nullptr,
+      /*optimization_guide_decider=*/nullptr,
+      /*is_hints_component_loaded_callback=*/base::NullCallback(),
       /*confirm_navigation_callback=*/base::NullCallback(),
       user_prompt_future.GetRepeatingCallback<
           const url::Origin&, UserConfirmationDialogDecisionCallback>());
@@ -352,6 +628,8 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
       user_prompt_future;
   ActorOriginGatingCheckerDelegateIOS delegate(
       /*policy_checker=*/nullptr,
+      /*optimization_guide_decider=*/nullptr,
+      /*is_hints_component_loaded_callback=*/base::NullCallback(),
       /*confirm_navigation_callback=*/base::NullCallback(),
       user_prompt_future.GetRepeatingCallback<
           const url::Origin&, UserConfirmationDialogDecisionCallback>());
@@ -391,6 +669,8 @@ TEST_F(
       user_prompt_future;
   ActorOriginGatingCheckerDelegateIOS delegate(
       /*policy_checker=*/nullptr,
+      /*optimization_guide_decider=*/nullptr,
+      /*is_hints_component_loaded_callback=*/base::NullCallback(),
       base::BindRepeating(
           [](const url::Origin& origin,
              NavigationConfirmationDecisionCallback callback) { FAIL(); }),

@@ -53,6 +53,7 @@ source_set("profile_context_resolver") {
     "//base",
     "//ios/chrome/browser/favicon/model",
     "//ios/chrome/browser/intelligence/actor/tools/public",
+    "//ios/chrome/browser/optimization_guide/model",
     "//ios/chrome/browser/origin_gating/model",
     "//ios/chrome/browser/shared/model/browser",
     "//ios/chrome/browser/shared/model/profile",

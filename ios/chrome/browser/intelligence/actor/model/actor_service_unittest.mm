@@ -23,7 +23,10 @@
 #import "components/actor/core/journal_details_builder.h"
 #import "components/actor/core/task_source_info.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
+#import "components/optimization_guide/core/hints/hints_manager.h"
+#import "components/optimization_guide/core/optimization_guide_features.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
+#import "components/optimization_guide/proto/hints.pb.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/app/background_task/features.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_enterprise_policy_checker_ios.h"
@@ -40,12 +43,15 @@
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_extractor_java_script_feature.h"
+#import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
+#import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
+#import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
@@ -391,6 +397,37 @@ class ActorServiceMockTimeTest : public ActorServiceTest {
 TEST_F(ActorServiceTest, ServiceCreationWithFeatureEnabled) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   EXPECT_NE(nullptr, service);
+}
+
+using ActorServiceOptimizationGuideTest = PlatformTest;
+
+// Tests that creating `ActorService` registers `GLIC_ACTION_PAGE_BLOCK` with
+// `OptimizationGuideService`.
+TEST_F(ActorServiceOptimizationGuideTest,
+       RegistersSensitiveSiteOptimizationType) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {kPageActionMenu, kActorTools, kGeminiActor,
+       optimization_guide::features::kOptimizationHints},
+      {kEnableBackgroundContinuedProcessing});
+  IOSChromeScopedTestingLocalState scoped_testing_local_state;
+  web::WebTaskEnvironment task_environment;
+
+  TestProfileIOS::Builder builder;
+  builder.AddTestingFactory(
+      OptimizationGuideServiceFactory::GetInstance(),
+      OptimizationGuideServiceFactory::GetDefaultFactory());
+  std::unique_ptr<TestProfileIOS> profile = std::move(builder).Build();
+
+  ActorService* service = ActorServiceFactory::GetForProfile(profile.get());
+  ASSERT_NE(service, nullptr);
+
+  OptimizationGuideService* optimization_guide_service =
+      OptimizationGuideServiceFactory::GetForProfile(profile.get());
+  ASSERT_NE(optimization_guide_service, nullptr);
+  EXPECT_TRUE(optimization_guide_service->GetHintsManager()
+                  ->registered_optimization_types()
+                  .Has(optimization_guide::proto::GLIC_ACTION_PAGE_BLOCK));
 }
 
 // Tests that `ActorService` is not created when the `kActorTools` feature is

@@ -6,6 +6,8 @@
 
 #import "ios/chrome/browser/favicon/model/ios_chrome_favicon_loader_factory.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/actor_browser_utils.h"
+#import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
+#import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/origin_gating/model/origin_gating_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
@@ -110,6 +112,12 @@ web::WebState* ProfileContextResolver::GetWebState(
   }
   return browser_and_index.browser->GetWebStateList()->GetWebStateAt(
       browser_and_index.tab_index);
+}
+
+optimization_guide::OptimizationGuideDecider*
+ProfileContextResolver::GetOptimizationGuideDecider() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return OptimizationGuideServiceFactory::GetForProfile(profile_);
 }
 
 }  // namespace actor

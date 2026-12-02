@@ -13,6 +13,10 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
 
+namespace optimization_guide {
+class OptimizationGuideDecider;
+}  // namespace optimization_guide
+
 namespace actor {
 
 // Custom predicates used by the Actor service origin gating checker.
@@ -26,8 +30,17 @@ class ActorEnterprisePolicyCheckerIOS;
 class ActorOriginGatingCheckerDelegateIOS
     : public origin_gating::OriginGatingChecker::Delegate {
  public:
+  // Callback reporting whether the Optimization Hints component has finished
+  // loading.
+  using IsHintsComponentLoadedCallback = base::RepeatingCallback<bool()>;
+
+  // Constructs a delegate with optional `policy_checker`, optional
+  // `optimization_guide_decider`, a callback checking whether the Optimization
+  // Hints component is loaded, and callbacks for navigation/user confirmation.
   ActorOriginGatingCheckerDelegateIOS(
       const ActorEnterprisePolicyCheckerIOS* policy_checker,
+      optimization_guide::OptimizationGuideDecider* optimization_guide_decider,
+      IsHintsComponentLoadedCallback is_hints_component_loaded_callback,
       NavigationConfirmationCallback confirm_navigation_callback,
       UserConfirmationDialogCallback user_confirmation_callback);
   ~ActorOriginGatingCheckerDelegateIOS() override;
@@ -37,6 +50,7 @@ class ActorOriginGatingCheckerDelegateIOS
   ActorOriginGatingCheckerDelegateIOS& operator=(
       const ActorOriginGatingCheckerDelegateIOS&) = delete;
 
+  // Returns a weak pointer to this delegate.
   base::WeakPtr<ActorOriginGatingCheckerDelegateIOS> GetWeakPtr();
 
   // OriginGatingChecker::Delegate overrides:
@@ -72,6 +86,17 @@ class ActorOriginGatingCheckerDelegateIOS
 
   // Pointer to the policy checker that holds enterprise policy state for Actor.
   raw_ptr<const ActorEnterprisePolicyCheckerIOS> policy_checker_ = nullptr;
+
+  // Decider used to check whether a destination URL is on the sensitive-site
+  // blocklist (`GLIC_ACTION_PAGE_BLOCK`). May be null when Optimization Guide
+  // is unavailable (e.g. in tests or when hints are disabled).
+  raw_ptr<optimization_guide::OptimizationGuideDecider>
+      optimization_guide_decider_ = nullptr;
+
+  // Callback reporting whether the Optimization Hints component is loaded. May
+  // be null in tests without a decider, in which case hints are treated as not
+  // loaded (failing open).
+  IsHintsComponentLoadedCallback is_hints_component_loaded_callback_;
 
   // Callback to ask the owning task whether an out-of-turn cross-origin
   // navigation is aligned with the task.

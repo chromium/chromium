@@ -4,20 +4,32 @@
 
 #import "ios/chrome/browser/intelligence/actor/model/actor_engine.h"
 
+#import "base/files/scoped_temp_dir.h"
+#import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/weak_ptr.h"
 #import "base/run_loop.h"
 #import "base/test/bind.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/run_until.h"
+#import "base/test/scoped_command_line.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
 #import "base/values.h"
+#import "base/version.h"
+#import "components/actor/core/actor_switches.h"
 #import "components/actor/core/aggregated_journal.h"
 #import "components/actor/core/safety_list_manager.h"
 #import "components/actor/core/task_source_info.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
+#import "components/keyed_service/core/keyed_service.h"
+#import "components/optimization_guide/core/filters/optimization_hints_component_update_listener.h"
+#import "components/optimization_guide/core/hints/optimization_guide_decision.h"
+#import "components/optimization_guide/core/hints/optimization_guide_store.h"
+#import "components/optimization_guide/core/hints/optimization_metadata.h"
+#import "components/optimization_guide/core/optimization_guide_features.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
+#import "components/optimization_guide/proto/hints.pb.h"
 #import "components/origin_gating/core/decision_source.h"
 #import "components/origin_gating/core/gateable_event.h"
 #import "components/origin_gating/core/gating_decision.h"
@@ -43,6 +55,8 @@
 #import "ios/chrome/browser/intelligence/actor/tools/utils/profile_context_resolver.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
+#import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/origin_gating/model/origin_gating_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
@@ -50,8 +64,10 @@
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
+#import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
+#import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -91,6 +107,51 @@ class MockActorEngineExecutionUpdatesDelegate
   bool on_will_execute_called_ = false;
 };
 
+// Test `OptimizationGuideService` returning `kFalse` for
+// `GLIC_ACTION_PAGE_BLOCK` on a configured sensitive URL and `kUnknown`
+// otherwise.
+class TestOptimizationGuideService : public OptimizationGuideService {
+ public:
+  explicit TestOptimizationGuideService(ProfileIOS& profile)
+      : OptimizationGuideService(
+            profile.GetProtoDatabaseProvider(),
+            profile.GetStatePath(),
+            profile.IsOffTheRecord(),
+            "en",
+            base::WeakPtr<optimization_guide::OptimizationGuideStore>(),
+            profile.GetPrefs(),
+            /*browser_list=*/nullptr,
+            /*url_loader_factory=*/nullptr,
+            IdentityManagerFactory::GetForProfile(profile),
+            /*delegate=*/nullptr,
+            /*network_context_getter=*/{}) {}
+
+  void CanApplyOptimization(
+      const GURL& url,
+      optimization_guide::proto::OptimizationType optimization_type,
+      optimization_guide::OptimizationGuideDecisionCallback callback) override {
+    if (optimization_type ==
+            optimization_guide::proto::GLIC_ACTION_PAGE_BLOCK &&
+        url == sensitive_url_) {
+      ++sensitive_query_count_;
+      std::move(callback).Run(
+          optimization_guide::OptimizationGuideDecision::kFalse,
+          optimization_guide::OptimizationMetadata());
+      return;
+    }
+    std::move(callback).Run(
+        optimization_guide::OptimizationGuideDecision::kUnknown,
+        optimization_guide::OptimizationMetadata());
+  }
+
+  void set_sensitive_url(const GURL& url) { sensitive_url_ = url; }
+  int sensitive_query_count() const { return sensitive_query_count_; }
+
+ private:
+  GURL sensitive_url_;
+  int sensitive_query_count_ = 0;
+};
+
 enum class TestTool {
   kClick = 1,
 };
@@ -111,7 +172,9 @@ class ActorEngineTest : public PlatformTest {
 
   void SetUp() override {
     PlatformTest::SetUp();
-    profile_ = TestProfileIOS::Builder().Build();
+    TestProfileIOS::Builder builder;
+    ConfigureProfileBuilder(builder);
+    profile_ = std::move(builder).Build();
     journal_ = std::make_unique<AggregatedJournal>();
     tool_factory_ = CreateToolFactory();
     profile_context_resolver_ =
@@ -135,6 +198,10 @@ class ActorEngineTest : public PlatformTest {
     profile_.reset();
     PlatformTest::TearDown();
   }
+
+  // Hook for subclasses to register additional testing factories on `builder`
+  // before `profile_` is built.
+  virtual void ConfigureProfileBuilder(TestProfileIOS::Builder& builder) {}
 
   // Returns the factory used by the task to create tools. Overridden by
   // fixtures that drive tool validation and execution by hand.
@@ -1991,6 +2058,199 @@ TEST_F(ActorEngineOriginGatingTest,
   const origin_gating::GatingDecision& decision = uncached_future.Get<1>();
   EXPECT_FALSE(decision.is_allowed);
   EXPECT_EQ(decision.attribution, origin_gating::DecisionSource::kNoVerdict);
+}
+
+// Tests that navigating to a sensitive site still prompts the user for
+// confirmation even when `GrantAssociatedOrigins` pre-caches the destination
+// origin as unconfirmed, and caches it under `kCacheWithUserConfirmation` once
+// approved.
+TEST_F(ActorEngineOriginGatingTest,
+       Act_SensitiveNavigateAction_PromptsUserDespiteAssociatedOriginGrant) {
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      switches::kActorSensitiveSites, "https://sensitive.com");
+
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  intervention_delegate.autoConfirmInterventions = YES;
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  ControlledTab tab = AddControlledTab(GURL("https://safe.com"));
+  tab.navigation_manager->set_simulated_response_url(
+      GURL("https://sensitive.com/login"));
+
+  optimization_guide::proto::Action action;
+  action.mutable_navigate()->set_url("https://sensitive.com/login");
+  action.mutable_navigate()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<std::vector<ActionResult>> future;
+  task_->Act(std::move(actions), "Navigating", future.GetCallback());
+  const std::vector<ActionResult>& results = future.Get();
+
+  ASSERT_EQ(1u, results.size());
+  EXPECT_TRUE(results[0].tool_result.IsOk());
+  EXPECT_TRUE(intervention_delegate.requestNavigationConfirmationCalled);
+
+  origin_gating::OriginGatingChecker* task_checker =
+      task_->engine().GetOriginGatingChecker();
+  ASSERT_NE(task_checker, nullptr);
+
+  base::test::TestFuture<std::unique_ptr<origin_gating::GatingDecisionContext>,
+                         origin_gating::GatingDecision>
+      cached_future;
+  task_checker->ComputeGatingDecision(
+      std::make_unique<origin_gating::GatingDecisionContext>(),
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL("https://safe.com"),
+          .destination = GURL("https://sensitive.com/account")}),
+      cached_future.GetCallback());
+
+  const origin_gating::GatingDecision& cached_decision = cached_future.Get<1>();
+  EXPECT_TRUE(cached_decision.is_allowed);
+  EXPECT_EQ(cached_decision.attribution,
+            origin_gating::DecisionSource::kCacheWithUserConfirmation);
+}
+
+// Tests that a page action on a sensitive tab prompts the user and fails with
+// `kUrlBlocked` when the user declines.
+TEST_F(ActorEngineOriginGatingTest,
+       Act_SensitivePageAction_DeclinedFailsWithUrlBlocked) {
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      switches::kActorSensitiveSites, "https://sensitive.com");
+
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  intervention_delegate.autoConfirmInterventions = NO;
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  ControlledTab tab = AddControlledTab(GURL("https://sensitive.com/account"));
+
+  optimization_guide::proto::Action action;
+  action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<std::vector<ActionResult>> future;
+  task_->Act(std::move(actions), "Acting", future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
+    return intervention_delegate.hasPendingNavigationConfirmation;
+  }));
+  EXPECT_TRUE(intervention_delegate.requestNavigationConfirmationCalled);
+  [intervention_delegate runNavigationConfirmationCompletion:NO];
+
+  const std::vector<ActionResult>& results = future.Get();
+  ASSERT_EQ(1u, results.size());
+  EXPECT_FALSE(results[0].tool_result.IsOk());
+  EXPECT_EQ(mojom::ActionResultCode::kUrlBlocked,
+            results[0].tool_result.code());
+}
+
+// Test fixture wiring a stub `OptimizationGuideService` through
+// `OptimizationGuideServiceFactory` so `ActorEngine` exercises a non-null
+// `OptimizationGuideDecider`.
+class ActorEngineOptimizationGuideTest : public ActorEngineOriginGatingTest {
+ protected:
+  void SetUp() override {
+    // Explicitly enable `kOptimizationHints` before `TestProfileIOS::Builder`
+    // constructs `TestOptimizationGuideService`.
+    scoped_feature_list_.Reset();
+    scoped_feature_list_.InitWithFeatures(
+        {kActorTools, kActorOriginGating,
+         optimization_guide::features::kOptimizationHints},
+        {});
+    ActorEngineOriginGatingTest::SetUp();
+    optimization_guide_service_ = static_cast<TestOptimizationGuideService*>(
+        OptimizationGuideServiceFactory::GetForProfile(profile_.get()));
+    ASSERT_NE(optimization_guide_service_, nullptr);
+    // Simulate the Optimization Hints component loading so `ActorEngine`'s
+    // component-loaded callback returns true; actual decisions come from
+    // `TestOptimizationGuideService`.
+    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    optimization_guide::OptimizationHintsComponentUpdateListener::GetInstance()
+        ->MaybeUpdateHintsComponent(
+            {base::Version("123"),
+             temp_dir_.GetPath().Append(FILE_PATH_LITERAL("dont_care"))});
+  }
+
+  void TearDown() override {
+    optimization_guide_service_ = nullptr;
+    ActorEngineOriginGatingTest::TearDown();
+  }
+
+  void ConfigureProfileBuilder(TestProfileIOS::Builder& builder) override {
+    builder.AddTestingFactory(
+        OptimizationGuideServiceFactory::GetInstance(),
+        base::BindOnce(
+            [](ProfileIOS& profile) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<TestOptimizationGuideService>(profile);
+            }));
+  }
+
+  IOSChromeScopedTestingLocalState scoped_testing_local_state_;
+  base::ScopedTempDir temp_dir_;
+  raw_ptr<TestOptimizationGuideService> optimization_guide_service_ = nullptr;
+};
+
+// Tests that when `OptimizationGuideService` returns `kFalse` for
+// `GLIC_ACTION_PAGE_BLOCK`, `ActorEngine` wires the decider into origin gating
+// and prompts the user for confirmation before allowing navigation.
+TEST_F(ActorEngineOptimizationGuideTest,
+       Act_OptimizationGuideSensitiveSite_PromptsUserForConfirmation) {
+  const GURL sensitive_url("https://sensitive-opt-guide.com/login");
+  optimization_guide_service_->set_sensitive_url(sensitive_url);
+
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  ControlledTab tab = AddControlledTab(GURL("https://safe.com"));
+  tab.navigation_manager->set_simulated_response_url(sensitive_url);
+
+  optimization_guide::proto::Action action;
+  action.mutable_navigate()->set_url(sensitive_url.spec());
+  action.mutable_navigate()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<std::vector<ActionResult>> future;
+  task_->Act(std::move(actions), "Navigating", future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
+    return intervention_delegate.hasPendingNavigationConfirmation;
+  }));
+  EXPECT_EQ(1, optimization_guide_service_->sensitive_query_count());
+  EXPECT_TRUE(intervention_delegate.requestNavigationConfirmationCalled);
+  EXPECT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+  EXPECT_FALSE(future.IsReady());
+
+  [intervention_delegate runNavigationConfirmationCompletion:YES];
+
+  const std::vector<ActionResult>& results = future.Get();
+  ASSERT_EQ(1u, results.size());
+  EXPECT_TRUE(results[0].tool_result.IsOk());
+
+  origin_gating::OriginGatingChecker* task_checker =
+      task_->engine().GetOriginGatingChecker();
+  ASSERT_NE(task_checker, nullptr);
+
+  base::test::TestFuture<std::unique_ptr<origin_gating::GatingDecisionContext>,
+                         origin_gating::GatingDecision>
+      cached_future;
+  task_checker->ComputeGatingDecision(
+      std::make_unique<origin_gating::GatingDecisionContext>(),
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL("https://safe.com"),
+          .destination = GURL("https://sensitive-opt-guide.com/account")}),
+      cached_future.GetCallback());
+
+  const origin_gating::GatingDecision& cached_decision = cached_future.Get<1>();
+  EXPECT_TRUE(cached_decision.is_allowed);
+  EXPECT_EQ(cached_decision.attribution,
+            origin_gating::DecisionSource::kCacheWithUserConfirmation);
 }
 
 // Test fixture for `EnqueueFollowupAction()` using `ControllableActorTool`.

@@ -17,6 +17,10 @@ class FaviconLoader;
 class ProfileIOS;
 class UrlLoadingBrowserAgent;
 
+namespace optimization_guide {
+class OptimizationGuideDecider;
+}  // namespace optimization_guide
+
 namespace origin_gating {
 class OriginGatingService;
 }  // namespace origin_gating
@@ -58,6 +62,11 @@ class ProfileContextResolver {
 
   // Returns the OriginGatingService associated with the profile.
   origin_gating::OriginGatingService* GetOriginGatingService() const;
+
+  // Returns the `OptimizationGuideDecider` associated with the profile, or
+  // `nullptr` if unavailable.
+  optimization_guide::OptimizationGuideDecider* GetOptimizationGuideDecider()
+      const;
 
   // Returns the BrowserList associated with the profile.
   BrowserList* GetBrowserList() const;

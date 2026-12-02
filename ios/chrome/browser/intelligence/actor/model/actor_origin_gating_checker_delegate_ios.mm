@@ -4,26 +4,67 @@
 
 #import "ios/chrome/browser/intelligence/actor/model/actor_origin_gating_checker_delegate_ios.h"
 
+#import <algorithm>
+#import <string_view>
 #import <utility>
 
 #import "base/check.h"
+#import "base/command_line.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
+#import "base/strings/string_split.h"
+#import "components/actor/core/actor_switches.h"
+#import "components/optimization_guide/core/hints/optimization_guide_decider.h"
+#import "components/optimization_guide/core/hints/optimization_guide_decision.h"
+#import "components/optimization_guide/core/hints/optimization_metadata.h"
+#import "components/optimization_guide/proto/hints.pb.h"
 #import "components/origin_gating/core/decision.h"
 #import "components/origin_gating/core/gateable_event.h"
 #import "components/origin_gating/core/gating_decision.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_enterprise_policy_checker_ios.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "net/base/schemeful_site.h"
+#import "net/base/url_util.h"
 #import "url/gurl.h"
 #import "url/origin.h"
 
 namespace actor {
 
+namespace {
+// Returns true if `url`'s site matches an entry passed via
+// `--actor-sensitive-sites`.
+bool IsUrlSensitiveFromCommandLine(const GURL& url) {
+  const base::CommandLine* command_line =
+      base::CommandLine::ForCurrentProcess();
+  if (!command_line->HasSwitch(switches::kActorSensitiveSites)) {
+    return false;
+  }
+
+  const net::SchemefulSite target_site(url);
+  if (target_site.opaque()) {
+    return false;
+  }
+
+  return std::ranges::any_of(
+      base::SplitStringPiece(
+          command_line->GetSwitchValueASCII(switches::kActorSensitiveSites),
+          ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY),
+      [&](std::string_view entry) {
+        return target_site == net::SchemefulSite(GURL(entry));
+      });
+}
+}  // namespace
+
 ActorOriginGatingCheckerDelegateIOS::ActorOriginGatingCheckerDelegateIOS(
     const ActorEnterprisePolicyCheckerIOS* policy_checker,
+    optimization_guide::OptimizationGuideDecider* optimization_guide_decider,
+    IsHintsComponentLoadedCallback is_hints_component_loaded_callback,
     NavigationConfirmationCallback confirm_navigation_callback,
     UserConfirmationDialogCallback user_confirmation_callback)
     : policy_checker_(policy_checker),
+      optimization_guide_decider_(optimization_guide_decider),
+      is_hints_component_loaded_callback_(
+          std::move(is_hints_component_loaded_callback)),
       confirm_navigation_callback_(std::move(confirm_navigation_callback)),
       user_confirmation_callback_(std::move(user_confirmation_callback)) {}
 
@@ -39,11 +80,37 @@ void ActorOriginGatingCheckerDelegateIOS::DoesOriginRequireUserConfirmation(
     origin_gating::GatingDecisionContext* context,
     const origin_gating::GateableEvent& event,
     DoesOriginRequireUserConfirmationCallback callback) const {
-  // Same-origin responses are handled by `DecisionSource::kAllowSameOrigin`,
-  // and uncached cross-origin responses are evaluated in `OnNoVerdict()`.
-  // Return false until iOS wires up a sensitive-URL check so cached origins can
-  // match `DecisionSource::kCacheWithoutUserConfirmation`.
-  std::move(callback).Run(/*requires_user_confirmation=*/false);
+  // Navigation requests never prompt the user; responses and page actions do.
+  if (event.is_navigation_request()) {
+    std::move(callback).Run(/*requires_user_confirmation=*/false);
+    return;
+  }
+
+  const GURL& destination = event.destination();
+
+  if (net::IsLocalhost(destination) ||
+      IsUrlSensitiveFromCommandLine(destination)) {
+    std::move(callback).Run(/*requires_user_confirmation=*/true);
+    return;
+  }
+
+  // Fail open when Optimization Guide is unavailable or the hints component
+  // has not finished downloading yet (e.g. fresh install).
+  if (!optimization_guide_decider_ || !is_hints_component_loaded_callback_ ||
+      !is_hints_component_loaded_callback_.Run()) {
+    std::move(callback).Run(/*requires_user_confirmation=*/false);
+    return;
+  }
+
+  optimization_guide_decider_->CanApplyOptimization(
+      destination, optimization_guide::proto::GLIC_ACTION_PAGE_BLOCK,
+      base::BindOnce([](optimization_guide::OptimizationGuideDecision decision,
+                        const optimization_guide::OptimizationMetadata&) {
+        // Only an explicit `kFalse` marks the URL as sensitive; `kTrue` and
+        // `kUnknown` fail open.
+        return decision ==
+               optimization_guide::OptimizationGuideDecision::kFalse;
+      }).Then(std::move(callback)));
 }
 
 void ActorOriginGatingCheckerDelegateIOS::EvaluateEnterprisePolicy(
