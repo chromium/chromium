@@ -2620,6 +2620,7 @@ TEST_F(RenderViewImplTextInputMessageOrder,
 
   // TextInputStateChanged should be called earlier than TextSelectionChanged.
   testing::InSequence sequence;
+  base::RunLoop run_loop;
 
   // TextInputStateChanged and TextSelectionChanged should be called once each.
   EXPECT_CALL(*GetMessageOrderFakeRenderWidgetHost(),
@@ -2628,10 +2629,72 @@ TEST_F(RenderViewImplTextInputMessageOrder,
   EXPECT_CALL(
       *GetMockLocalFrameHost(),
       TextSelectionChanged(testing::_, testing::_, testing::_, testing::_))
-      .Times(1);
+      .WillOnce([&run_loop](auto&&...) { run_loop.Quit(); });
 
   main_frame_widget()->SetHandlingInputEvent(true);
   ExecuteJavaScriptForTests("document.getElementById('test').focus();");
+  // The two messages go through different pipes in this test, so deliver
+  // pending messages before they are sent to keep their order stable.
+  base::RunLoop().RunUntilIdle();
+  // The selection change is sent when the input event is done.
+  main_frame_widget()->SetHandlingInputEvent(false);
+  run_loop.Run();
+}
+
+// Selection changes made while an input event is handled are coalesced, so a
+// transient selection does not reach the browser (and the selection
+// clipboard on Linux). https://crbug.com/41150288
+TEST_F(RenderViewImplTextInputMessageOrder, TransientSelectionInClickHandler) {
+  LoadHTML(R"HTML(
+    <input id='test' value='hello world'>
+    <script>
+      document.getElementById('test').addEventListener('click', e => {
+        e.target.selectionStart = 0;
+        e.target.selectionEnd = 0;
+      });
+    </script>
+  )HTML");
+
+  // The mousedown puts the caret at the end of the text, then the click
+  // handler moves it to the start. The transient [0, 11] is never sent.
+  testing::InSequence seq;
+  base::RunLoop run_loop;
+  EXPECT_CALL(*GetMockLocalFrameHost(),
+              TextSelectionChanged(testing::_, testing::_, gfx::Range(11, 11),
+                                   testing::_));
+  EXPECT_CALL(*GetMockLocalFrameHost(),
+              TextSelectionChanged(testing::_, testing::_, gfx::Range(0, 0),
+                                   testing::_))
+      .WillOnce([&] { run_loop.Quit(); });
+
+  EXPECT_TRUE(SimulateElementClick("test"));
+  run_loop.Run();
+}
+
+// A selection made by an input event handler that persists still reaches the
+// browser.
+TEST_F(RenderViewImplTextInputMessageOrder, SelectionStartInClickHandler) {
+  LoadHTML(R"HTML(
+    <input id='test' value='hello world'>
+    <script>
+      document.getElementById('test').addEventListener('click', e => {
+        e.target.selectionStart = 0;
+      });
+    </script>
+  )HTML");
+
+  testing::InSequence seq;
+  base::RunLoop run_loop;
+  EXPECT_CALL(*GetMockLocalFrameHost(),
+              TextSelectionChanged(testing::_, testing::_, gfx::Range(11, 11),
+                                   testing::_));
+  EXPECT_CALL(*GetMockLocalFrameHost(),
+              TextSelectionChanged(testing::_, testing::_, gfx::Range(0, 11),
+                                   testing::_))
+      .WillOnce([&] { run_loop.Quit(); });
+
+  EXPECT_TRUE(SimulateElementClick("test"));
+  run_loop.Run();
 }
 
 class RendererErrorPageTest : public RenderViewImplTest {

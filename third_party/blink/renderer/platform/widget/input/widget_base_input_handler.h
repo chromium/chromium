@@ -69,9 +69,7 @@ class PLATFORM_EXPORT WidgetBaseInputHandler {
                                     blink::WebInputEvent::Type injected_type);
 
   bool handling_input_event() const { return handling_input_event_; }
-  void set_handling_input_event(bool handling_input_event) {
-    handling_input_event_ = handling_input_event;
-  }
+  void SetHandlingInputEvent(bool handling_input_event);
 
   // Process the touch action, returning whether the action should be relayed
   // to the browser.

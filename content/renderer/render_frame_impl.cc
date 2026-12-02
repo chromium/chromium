@@ -4326,24 +4326,44 @@ void RenderFrameImpl::AbortClientNavigationImpl(bool for_new_navigation) {
 
 void RenderFrameImpl::DidChangeSelection(bool is_empty_selection,
                                          blink::SyncCondition force_sync) {
-  if (!GetLocalRootWebFrameWidget()->HandlingInputEvent() &&
-      !GetLocalRootWebFrameWidget()->HandlingSelectRange()) {
-    // `EditContext::updateSelection` can be invoked from async event handlers
-    // (e.g. selectionchange) outside of an input-event scope. We must still
-    // propagate selection to the browser.
-    const bool is_editcontext_active =
-        frame_->GetInputMethodController() &&
-        frame_->GetInputMethodController()->IsEditContextActive() &&
-        base::FeatureList::IsEnabled(features::kEditContextSelectionSync);
-    if (!is_editcontext_active) {
-      return;
-    }
+  // `EditContext::updateSelection` can be invoked from async event handlers
+  // (e.g. selectionchange) outside of an input-event scope. We must still
+  // propagate selection to the browser.
+  const bool is_editcontext_active =
+      frame_->GetInputMethodController() &&
+      frame_->GetInputMethodController()->IsEditContextActive() &&
+      base::FeatureList::IsEnabled(features::kEditContextSelectionSync);
+  const bool send_immediately =
+      GetLocalRootWebFrameWidget()->HandlingSelectRange() ||
+      is_editcontext_active;
+  // Changes made while handling an input event are sent once the event is
+  // handled, so transient selections made by event handlers (e.g.
+  // `selectionStart = 0; selectionEnd = 0;`) don't reach the browser.
+  const bool send_deferred = GetLocalRootWebFrameWidget()->HandlingInputEvent();
+  if (!send_immediately && !send_deferred) {
+    return;
   }
 
   if (is_empty_selection) {
     selection_text_.clear();
   }
 
+  if (send_immediately) {
+    SendSelectionUpdate(force_sync);
+  } else if (!deferred_selection_update_ ||
+             force_sync == blink::SyncCondition::kForced) {
+    deferred_selection_update_ = force_sync;
+  }
+}
+
+void RenderFrameImpl::DidFinishHandlingInputEvent() {
+  if (deferred_selection_update_) {
+    SendSelectionUpdate(
+        *std::exchange(deferred_selection_update_, std::nullopt));
+  }
+}
+
+void RenderFrameImpl::SendSelectionUpdate(blink::SyncCondition force_sync) {
   // UpdateTextInputState should be called before SyncSelectionIfRequired.
   // UpdateTextInputState may send TextInputStateChanged to notify the focus
   // was changed, and SyncSelectionIfRequired may send SelectionChanged
