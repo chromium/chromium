@@ -31,7 +31,6 @@ using partition_alloc::ScopedSafetyChecksExclusion;
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 using base::allocator::QuarantineTaskType;
-using base::allocator::SchedulerLoopQuarantineScanPolicyUpdater;
 struct ScopedSchedulerLoopQuarantineTaskScope {
   STACK_ALLOCATED();
 
@@ -79,11 +78,6 @@ struct ScopedSchedulerLoopQuarantineTaskScope {
 enum class QuarantineTaskType {
   kNormal,
   kMojoIPC,
-};
-class SchedulerLoopQuarantineScanPolicyUpdater {
- public:
-  ALWAYS_INLINE void DisallowScanlessPurge() {}
-  ALWAYS_INLINE void AllowScanlessPurge() {}
 };
 struct ScopedSchedulerLoopQuarantineTaskScope {
   STACK_ALLOCATED();

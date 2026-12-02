@@ -568,12 +568,6 @@ TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest, WillPurgeOnTaskFinish) {
   branch->OnTaskFinish();
   EXPECT_TRUE(branch->WillPurgeOnTaskFinish());
 
-  // An external `DisallowScanlessPurge()` holder also prevents purging.
-  branch->DisallowScanlessPurge();
-  EXPECT_FALSE(branch->WillPurgeOnTaskFinish());
-  branch->AllowScanlessPurge();
-  EXPECT_TRUE(branch->WillPurgeOnTaskFinish());
-
   branch->OnTaskFinish();
   EXPECT_FALSE(branch->WillPurgeOnTaskFinish());
 }

@@ -229,36 +229,6 @@ class SchedulerLoopQuarantineBranch {
 
   void Quarantine(Traits::QuarantineUnit unit) PA_LOCKS_EXCLUDED(lock_);
 
-  // TODO(crbug.com/329027914): Make these private once migration to
-  // TaskAnnotator is complete and SchedulerLoopQuarantineTaskObserver is
-  // removed.
-  PA_EXCLUDE_FROM_EXPLICIT_INSTANTIATION
-  PA_ALWAYS_INLINE void AllowScanlessPurge()
-    requires kThreadBound
-  {
-    // Always thread-bound; no need to lock.
-    FakeScopedGuard guard(lock_);
-
-    PA_CHECK(disallow_scanless_purge_ > 0);
-    --disallow_scanless_purge_;
-    if (disallow_scanless_purge_ == 0) {
-      // Now scanless purge is allowed. Purging at this timing is more
-      // performance efficient.
-      PurgeInternal(0);
-    }
-  }
-
-  PA_EXCLUDE_FROM_EXPLICIT_INSTANTIATION
-  PA_ALWAYS_INLINE void DisallowScanlessPurge()
-    requires kThreadBound
-  {
-    // Always thread-bound; no need to lock.
-    FakeScopedGuard guard(lock_);
-
-    ++disallow_scanless_purge_;
-    PA_CHECK(disallow_scanless_purge_ > 0);  // Overflow check.
-  }
-
   PA_EXCLUDE_FROM_EXPLICIT_INSTANTIATION
   PA_ALWAYS_INLINE void OnTaskStart(
       QuarantineTaskType task_type = QuarantineTaskType::kNormal)
@@ -372,6 +342,33 @@ class SchedulerLoopQuarantineBranch {
   int PausedCountForTesting() { return pause_quarantine_; }
 
  private:
+  PA_EXCLUDE_FROM_EXPLICIT_INSTANTIATION
+  PA_ALWAYS_INLINE void AllowScanlessPurge()
+    requires kThreadBound
+  {
+    // Always thread-bound; no need to lock.
+    FakeScopedGuard guard(lock_);
+
+    PA_CHECK(disallow_scanless_purge_ > 0);
+    --disallow_scanless_purge_;
+    if (disallow_scanless_purge_ == 0) {
+      // Now scanless purge is allowed. Purging at this timing is more
+      // performance efficient.
+      PurgeInternal(0);
+    }
+  }
+
+  PA_EXCLUDE_FROM_EXPLICIT_INSTANTIATION
+  PA_ALWAYS_INLINE void DisallowScanlessPurge()
+    requires kThreadBound
+  {
+    // Always thread-bound; no need to lock.
+    FakeScopedGuard guard(lock_);
+
+    ++disallow_scanless_purge_;
+    PA_CHECK(disallow_scanless_purge_ > 0);  // Overflow check.
+  }
+
   // `ToBeFreedArray` is used in `Quarantine` and
   // `PurgeInternalWithDefferedFree`. See the function comment about the
   // purpose. In order to avoid reentrancy issues, we must not deallocate any
