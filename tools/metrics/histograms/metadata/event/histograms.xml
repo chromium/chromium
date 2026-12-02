@@ -852,6 +852,28 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="Event.UserActivation.Verification.QueueSize" units="entries"
+    expires_after="2027-11-01">
+  <owner>mustaq@chromium.org</owner>
+  <owner>input-dev@chromium.org</owner>
+  <summary>
+    Records the number of unexpired entries already in `RenderWidgetHostImpl`
+    `ExpectedUserActivationNotificationQueue` right before adding a new expected
+    user activation notification. A sample equal to the queue's maximum size
+    indicates that an unexpired entry was evicted to make room for a new entry.
+  </summary>
+</histogram>
+
+<histogram name="Event.UserActivation.Verification.Result"
+    enum="BooleanSuccess" expires_after="2027-11-01">
+  <owner>mustaq@chromium.org</owner>
+  <owner>input-dev@chromium.org</owner>
+  <summary>
+    Records whether browser-side verification of a renderer-initiated user
+    activation notification succeeded or not.
+  </summary>
+</histogram>
+
 <histogram name="EventLatency.GestureScrollUpdate.Touchscreen.TotalLatency"
     units="microseconds" expires_after="never">
 <!-- expires-never: guiding metric (internal: go/chrome-browser-guiding-metrics) -->

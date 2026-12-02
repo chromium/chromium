@@ -4861,6 +4861,52 @@ void RenderWidgetHostImpl::CompositorMetricRecorder::TryToRecordMetrics() {
   }
 }
 
+RenderWidgetHostImpl::ExpectedUserActivationNotificationQueue::
+    ExpectedUserActivationNotificationQueue() = default;
+
+RenderWidgetHostImpl::ExpectedUserActivationNotificationQueue::
+    ~ExpectedUserActivationNotificationQueue() = default;
+
+void RenderWidgetHostImpl::ExpectedUserActivationNotificationQueue::
+    PruneOlderEntries(base::TimeTicks time) {
+  while (!expiry_times_.empty() && expiry_times_.front() < time) {
+    expiry_times_.pop_front();
+  }
+}
+
+void RenderWidgetHostImpl::ExpectedUserActivationNotificationQueue::Add() {
+  const base::TimeTicks now = base::TimeTicks::Now();
+  PruneOlderEntries(now);
+
+  // Any update to `kExclusiveMaxBucket` would require changing the histogram!
+  constexpr int kExclusiveMaxBucket = 100;
+  static_assert(kMaxSize < kExclusiveMaxBucket);
+  base::UmaHistogramExactLinear("Event.UserActivation.Verification.QueueSize",
+                                static_cast<int>(expiry_times_.size()),
+                                kExclusiveMaxBucket);
+
+  if (expiry_times_.size() == kMaxSize) {
+    expiry_times_.pop_front();
+  }
+  expiry_times_.push_back(now + kVerificationTimeout);
+}
+
+void RenderWidgetHostImpl::ExpectedUserActivationNotificationQueue::Clear() {
+  expiry_times_.clear();
+}
+
+bool RenderWidgetHostImpl::ExpectedUserActivationNotificationQueue::
+    RemoveIfAvailable() {
+  PruneOlderEntries(base::TimeTicks::Now());
+  const bool available = !expiry_times_.empty();
+  if (available) {
+    expiry_times_.pop_front();
+  }
+  base::UmaHistogramBoolean("Event.UserActivation.Verification.Result",
+                            available);
+  return available;
+}
+
 void RenderWidgetHostImpl::AddExpectedUserActivationNotification(
     const blink::WebInputEvent& event) {
   if (base::FeatureList::IsEnabled(
@@ -4880,27 +4926,17 @@ void RenderWidgetHostImpl::AddExpectedUserActivationNotification(
       }
       return;
     }
-    expected_user_activation_notification_timer_.Start(
-        FROM_HERE, kUserActivationVerificationTimeout,
-        base::BindOnce(
-            &RenderWidgetHostImpl::ClearExpectedUserActivationNotifications,
-            base::Unretained(this)));
-    expected_user_activation_notifications_++;
+    expected_user_activation_notifications_.Add();
   }
 }
 
 void RenderWidgetHostImpl::ClearExpectedUserActivationNotifications() {
-  expected_user_activation_notifications_ = 0;
-  expected_user_activation_notification_timer_.Stop();
+  expected_user_activation_notifications_.Clear();
 }
 
 bool RenderWidgetHostImpl::
     RemoveExpectedUserActivationNotificationIfAvailable() {
-  if (expected_user_activation_notifications_ > 0) {
-    expected_user_activation_notifications_--;
-    return true;
-  }
-  return false;
+  return expected_user_activation_notifications_.RemoveIfAvailable();
 }
 
 }  // namespace content

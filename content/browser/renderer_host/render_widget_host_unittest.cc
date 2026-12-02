@@ -4462,9 +4462,6 @@ TEST_F(RenderWidgetHostTest, ExpectedUserActivationNotification) {
   SendTouchEvent();
   EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
 
-  // Flush pending touch ACKs before FastForwardBy triggers Android's timeout.
-  host_->mock_render_input_router()->GetAndResetDispatchedMessages();
-
   // Two events allow 2 activation notifications.
   SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
   SimulateKeyboardEvent(blink::WebInputEvent::Type::kKeyDown);
@@ -4472,12 +4469,137 @@ TEST_F(RenderWidgetHostTest, ExpectedUserActivationNotification) {
   EXPECT_TRUE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
   EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
 
-  // Timer resets the expected activation notifications.
+  // Navigation clears expected activation notifications.
   SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
   SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
-  task_environment_.FastForwardBy(
-      RenderWidgetHostImpl::kUserActivationVerificationTimeout);
+  host_->DidNavigate();
   EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+}
+
+TEST_F(RenderWidgetHostTest, ExpectedUserActivationNotificationExpiry) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      blink::features::kTrustedUserActivationTriggers);
+
+  const base::TimeDelta timeout = RenderWidgetHostImpl::
+      ExpectedUserActivationNotificationQueue::kVerificationTimeout;
+  const base::TimeDelta epsilon = base::Milliseconds(10);
+
+  // An event is still valid right at the timeout boundary, and expires
+  // afterwards.
+  SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  task_environment_.FastForwardBy(timeout);
+  EXPECT_TRUE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+  task_environment_.FastForwardBy(epsilon);
+  EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+
+  // Each logged event has its own independent expiry: a newer event does not
+  // extend the lifetime of an older event.
+  SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  task_environment_.FastForwardBy(timeout / 2);
+  SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  task_environment_.FastForwardBy(timeout / 2 + epsilon);
+  // First event is expired; only the second event remains valid.
+  EXPECT_TRUE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+  EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+
+  // Claiming a notification dequeues the oldest unexpired timestamp, keeping
+  // newer timestamps valid for their full lifetime.
+  SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  task_environment_.FastForwardBy(timeout / 2);
+  SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  task_environment_.FastForwardBy(timeout / 4);
+  // Both events are unexpired; this should dequeue the first (oldest) one.
+  EXPECT_TRUE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+  // Advance past the first event's expiry while the second is still valid.
+  task_environment_.FastForwardBy(timeout / 4 + epsilon);
+  EXPECT_TRUE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+  EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+}
+
+TEST_F(RenderWidgetHostTest, ExpectedUserActivationNotificationQueueLimit) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      blink::features::kTrustedUserActivationTriggers);
+
+  const size_t max_notifications =
+      RenderWidgetHostImpl::ExpectedUserActivationNotificationQueue::kMaxSize;
+  const base::TimeDelta timeout = RenderWidgetHostImpl::
+      ExpectedUserActivationNotificationQueue::kVerificationTimeout;
+  const base::TimeDelta epsilon = base::Milliseconds(10);
+
+  // Queueing more than `kMaxSize` events caps the number of claimable
+  // notifications at the maximum.
+  for (size_t i = 0; i < max_notifications + 5; ++i) {
+    SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  }
+  for (size_t i = 0; i < max_notifications; ++i) {
+    EXPECT_TRUE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+  }
+  EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+
+  // Overflowing the queue evicts the oldest timestamps, preserving the newest
+  // ones with their later expiry times.
+  for (size_t i = 0; i < max_notifications; ++i) {
+    SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  }
+  task_environment_.FastForwardBy(timeout / 2);
+  SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  task_environment_.FastForwardBy(timeout / 2 + epsilon);
+  // All older events have expired; the 2 newer events remain claimable.
+  EXPECT_TRUE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+  EXPECT_TRUE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+  EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+}
+
+TEST_F(RenderWidgetHostTest, ExpectedUserActivationNotificationHistograms) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      blink::features::kTrustedUserActivationTriggers);
+  base::HistogramTester histogram_tester;
+
+  const size_t max_notifications =
+      RenderWidgetHostImpl::ExpectedUserActivationNotificationQueue::kMaxSize;
+  const base::TimeDelta timeout = RenderWidgetHostImpl::
+      ExpectedUserActivationNotificationQueue::kVerificationTimeout;
+  const base::TimeDelta epsilon = base::Milliseconds(10);
+
+  // Basic Add() queue-size and RemoveIfAvailable() result histograms.
+  SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  EXPECT_TRUE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+  EXPECT_TRUE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+  EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+
+  histogram_tester.ExpectBucketCount(
+      "Event.UserActivation.Verification.QueueSize", 0, 1);
+  histogram_tester.ExpectBucketCount(
+      "Event.UserActivation.Verification.QueueSize", 1, 1);
+  histogram_tester.ExpectTotalCount(
+      "Event.UserActivation.Verification.QueueSize", 2);
+  histogram_tester.ExpectBucketCount("Event.UserActivation.Verification.Result",
+                                     true, 2);
+  histogram_tester.ExpectBucketCount("Event.UserActivation.Verification.Result",
+                                     false, 1);
+
+  // Expired entries are pruned at Add() before recording the queue size, so
+  // adding after all entries expire records 0 rather than `kMaxSize`.
+  for (size_t i = 0; i < max_notifications; ++i) {
+    SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  }
+  task_environment_.FastForwardBy(timeout + epsilon);
+  SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  histogram_tester.ExpectBucketCount(
+      "Event.UserActivation.Verification.QueueSize", 0, 3);
+  histogram_tester.ExpectBucketCount(
+      "Event.UserActivation.Verification.QueueSize", max_notifications, 0);
+
+  // Adding when the queue is full of unexpired entries records `kMaxSize`,
+  // indicating eviction of an unexpired entry.
+  for (size_t i = 0; i < max_notifications; ++i) {
+    SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
+  }
+  histogram_tester.ExpectBucketCount(
+      "Event.UserActivation.Verification.QueueSize", max_notifications, 1);
 }
 
 }  // namespace content

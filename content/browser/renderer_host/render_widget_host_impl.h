@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/containers/circular_deque.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
@@ -29,7 +30,6 @@
 #include "base/process/kill.h"
 #include "base/scoped_observation_traits.h"
 #include "base/time/time.h"
-#include "base/timer/timer.h"
 #include "base/types/pass_key.h"
 #include "build/build_config.h"
 #include "cc/mojom/render_frame_metadata.mojom.h"
@@ -1205,7 +1205,11 @@ class CONTENT_EXPORT RenderWidgetHostImpl
   FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostTest, EventDispatchPostDetach);
   FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostTest, InputEventRWHLatencyComponent);
   FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostTest,
-                           ExpectedUserActivationNotification);
+                           ExpectedUserActivationNotificationExpiry);
+  FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostTest,
+                           ExpectedUserActivationNotificationQueueLimit);
+  FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostTest,
+                           ExpectedUserActivationNotificationHistograms);
   FRIEND_TEST_ALL_PREFIXES(DevToolsAgentHostImplTest,
                            NoUnresponsiveDialogInInspectedContents);
   FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostViewMacTest,
@@ -1393,17 +1397,19 @@ class CONTENT_EXPORT RenderWidgetHostImpl
 
   void UpdateFullscreenGrantCount();
 
-  // Adds one to `expected_user_activation_notifications_` when forwarding
-  // selected input events, and also sets a timer that allows a renderer to
-  // "claim" the expected activation notification within a limited time
-  // (`kUserActivationVerificationTimeout`).
+  // Adds an expected user activation notification to
+  // `expected_user_activation_notifications_` when forwarding selected input
+  // events, allowing a renderer to "claim" the expected activation notification
+  // within a limited time
+  // (`ExpectedUserActivationNotificationQueue::kVerificationTimeout`).
   //
   // This deliberately tracks the earliest event in a touch sequence (to be
   // precise, touch start instead of touch end as per the user activation spec)
   // to support long-press and also a legacy notification call from a
   // gesture-tap-down handler. This would cause a false notification rejection
   // after a very-long press lasting beyond
-  // `kUserActivationVerificationTimeout`, which is a corner case we can ignore.
+  // `ExpectedUserActivationNotificationQueue::kVerificationTimeout`, which is a
+  // corner case we can ignore.
   //
   // Because of the above, we need to call this even for the events that are not
   // dispatched to the renderer. The browser may not dispatch the earliest event
@@ -1420,7 +1426,7 @@ class CONTENT_EXPORT RenderWidgetHostImpl
   void AddExpectedUserActivationNotification(const blink::WebInputEvent& event);
 
   // Clears `expected_user_activation_notifications_`. This is called after
-  // navigations or timeouts.
+  // navigations.
   void ClearExpectedUserActivationNotifications();
 
   raw_ptr<FrameTree> frame_tree_;
@@ -1803,19 +1809,52 @@ class CONTENT_EXPORT RenderWidgetHostImpl
 
   std::optional<GlobalRenderFrameHostId> popup_creator_frame_id_;
 
-  // The time limit for browser verification of user activation notification
-  // signal from the renderer, counting from the latest dispatch of a relevant
-  // input event to the renderer.
-  static constexpr base::TimeDelta kUserActivationVerificationTimeout =
-      base::Seconds(30);
+  // Queue for expected user activation notification calls. Encapsulates
+  // per-entry expiry times and max capacity using a bounded circular queue.
+  class ExpectedUserActivationNotificationQueue {
+   public:
+    ExpectedUserActivationNotificationQueue();
+    ExpectedUserActivationNotificationQueue(
+        const ExpectedUserActivationNotificationQueue&) = delete;
+    ExpectedUserActivationNotificationQueue& operator=(
+        const ExpectedUserActivationNotificationQueue&) = delete;
+    ~ExpectedUserActivationNotificationQueue();
 
-  // Counter for expected user activation notification calls.
-  //
-  // TODO(https://crbug.com/577959346): Prevent unlimited accumulation of this.
-  int expected_user_activation_notifications_ = 0;
+    // Queues the expiry time for a new expected notification, evicting the
+    // oldest entry if the queue is already full.
+    void Add();
 
-  // Timer to reset `expected_user_activation_notifications_` after a delay.
-  base::OneShotTimer expected_user_activation_notification_timer_;
+    // Clears all queued expiry times.
+    void Clear();
+
+    // Removes all expired entries, then removes the oldest remaining entry and
+    // returns true if any; otherwise returns false.
+    bool RemoveIfAvailable();
+
+   private:
+    FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostTest,
+                             ExpectedUserActivationNotificationExpiry);
+    FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostTest,
+                             ExpectedUserActivationNotificationQueueLimit);
+    FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostTest,
+                             ExpectedUserActivationNotificationHistograms);
+
+    // Removes all entries whose expiry time is strictly before `time`.
+    void PruneOlderEntries(base::TimeTicks time);
+
+    // The time limit for browser verification of a user activation notification
+    // signal from the renderer, counting from the dispatch of the corresponding
+    // input event to the renderer.
+    static constexpr base::TimeDelta kVerificationTimeout = base::Seconds(30);
+
+    // Maximum number of expected user activation notification expiry times kept
+    // in the queue.
+    static constexpr size_t kMaxSize = 60;
+
+    base::circular_deque<base::TimeTicks> expiry_times_;
+  };
+  ExpectedUserActivationNotificationQueue
+      expected_user_activation_notifications_;
 
   base::WeakPtrFactory<RenderWidgetHostImpl> weak_factory_{this};
 };
