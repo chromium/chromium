@@ -43,6 +43,14 @@ is characterized by deep integration with Windows services, COM, and WTS
     changes.
 4.  **Resource Scripts:** `core.rc.jinja2` is used to generate the resource file
     for the host. Ensure string IDs and resource mappings are consistent.
+5.  **CRT-Free Wrapper Entry Points:** Thin Windows host wrapper executables
+    use `no_default_deps = true` and `/ENTRY:HostEntryPoint` (under
+    `remoting_use_host_entry_point`), invoking `*Main(0, nullptr)` in
+    `remoting_core.dll` and terminating via `ExitProcess()`. Windows `*Main()`
+    implementations must read the program name and arguments from
+    `base::CommandLine` (never raw `argc`/`argv`) and call `fflush(stdout)`
+    explicitly after writing to `stdout` (since `ExitProcess()` bypasses
+    `remoting_core.dll` CRT `atexit` flushing).
 
 ## Troubleshooting Guidance
 

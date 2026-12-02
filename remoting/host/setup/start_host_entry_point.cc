@@ -2,15 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "build/build_config.h"
 #include "remoting/host/host_entry_point_buildflags.h"
 #include "remoting/host/setup/start_host_main.h"
 
-#if BUILDFLAG(IS_WIN)
+#if BUILDFLAG(REMOTING_USE_HOST_ENTRY_POINT)
 #include <windows.h>
-#endif  // BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(REMOTING_USE_HOST_ENTRY_POINT)
 
-#if BUILDFLAG(IS_WIN) && BUILDFLAG(REMOTING_USE_HOST_ENTRY_POINT)
+#if BUILDFLAG(REMOTING_USE_HOST_ENTRY_POINT)
 // In order to be really small the app doesn't link against the CRT.
 void HostEntryPoint() {
   // CommandLine::Init() ignores the passed parameters on Windows, so it is

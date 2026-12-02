@@ -116,7 +116,6 @@ source_set("host_main_headers") {
   sources = [ "host_main.h" ]
   public_deps = [
     ":host_entry_point_buildflags",
-    "//build:buildflag_header_h",
     "//remoting/base:remoting_export",
   ]
 }

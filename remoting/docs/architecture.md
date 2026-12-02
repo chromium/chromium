@@ -132,15 +132,26 @@ process with a standalone binary:
     remoting/host/remote_open_url/remote_open_url_main.h as examples.
 1.  Implement the main function. See
     remoting/host/linux/migrate_host_main.cc or
-    remoting/host/remote_open_url/remote_open_url_main.cc as examples.
-1.  Create an entry point file with the actual `main` function, which calls the
-    function in the main function header. See
+    remoting/host/remote_open_url/remote_open_url_main.cc as examples. On
+    Windows, always read the program name and arguments from
+    `base::CommandLine` instead of raw `argc`/`argv` (since CRT-free
+    `HostEntryPoint()` passes `(0, nullptr)`), and call `fflush(stdout)`
+    explicitly after writing to `stdout` (since `ExitProcess()` bypasses
+    `remoting_core.dll` CRT `atexit` flushing).
+1.  Create an entry point file calling the function in the main function header.
+    For Windows binaries, guard a CRT-free `HostEntryPoint()` (calling
+    `*Main(0, nullptr)` and `ExitProcess(exit_code)`) behind
+    `#if BUILDFLAG(REMOTING_USE_HOST_ENTRY_POINT)` with a standard `main()`
+    fallback in `#else` (for non-Windows platforms and Windows sanitizer or
+    Clang profiling builds). See
     remoting/host/linux/migrate_host_entry_point.cc or
     remoting/host/remote_open_url/remote_open_url_entry_point.cc as examples.
-1.  Create a `source_set` in a BUILD.gn file for the main header, which depends
-    on //remoting/host:host_main_headers, and update the `host_main_headers`
-    target in remoting/host/BUILD.gn so that it is visible to the new target.
-    See remoting/host/linux/BUILD.gn or
+1.  Create a `source_set` in a BUILD.gn file for the main header with
+    `public_deps = [ "//remoting/host:host_main_headers" ]` (using `public_deps`
+    rather than `deps` so buildflag headers such as
+    `host_entry_point_buildflags.h` are forwarded for `gn check`), and update
+    the `host_main_headers` target in `remoting/host/BUILD.gn` so that it is
+    visible to the new target. See remoting/host/linux/BUILD.gn or
     remoting/host/remote_open_url/BUILD.gn as examples.
 1.  The main function implementation may be added to either a new target
     (usually when it is in a new directory), or an existing target (e.g.,
@@ -159,10 +170,15 @@ process with a standalone binary:
         in `remoting/host/installer/linux/BUILD.gn`.
     *   The `PROGNAME` variable definition and `install` sections in
         `remoting/host/installer/linux/Makefile`.
-1.  If the process needs to be run on Windows, then pay attention to the `if
-    (is_win) {...}` section of the example in the step above, and also update
-    remoting/host/win/core.rc.jinja2. If it is never run on Windows, then you
-    can ignore this step.
+1.  If the process needs to be run on Windows, pay attention to the `if
+    (is_win) {...}` section of the example in the step above: set
+    `no_default_deps = true` and `ldflags = [ "/ENTRY:HostEntryPoint" ]` under
+    `if (remoting_use_host_entry_point)` so the thin wrapper does not bundle a
+    duplicate CRT, and update `remoting/host/win/version.rc.jinja2` (and
+    `remoting/host/win/core.rc.jinja2` if embedded resources are needed),
+    `remoting/host/predefines_win.gni`, and
+    `remoting/host/installer/win/host_payload_files.gni`. If it is never run on
+    Windows, then you can ignore this step.
 
 ### Processes without a standalone binary
 
