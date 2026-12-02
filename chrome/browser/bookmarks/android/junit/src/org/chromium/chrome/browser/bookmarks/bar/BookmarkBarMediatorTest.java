@@ -12,6 +12,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -40,6 +41,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -136,6 +138,7 @@ public class BookmarkBarMediatorTest {
     @Mock private PrefService mPrefService;
     @Mock private ImageServiceBridgeJni mImageServiceBridgeJni;
     @Mock private FaviconHelperJni mFaviconHelperJni;
+    @Captor private ArgumentCaptor<Snackbar> mSnackbarCaptor;
 
     private final SettableNonNullObservableSupplier<Boolean> mItemsOverflowSupplier =
             ObservableSuppliers.createNonNull(false);
@@ -1403,6 +1406,8 @@ public class BookmarkBarMediatorTest {
 
     @Test
     public void testOnProfileChange_ClearsState() {
+        RobolectricUtil.runAllBackgroundAndUi();
+
         BookmarkId bookmarkId =
                 mBookmarkModel.addBookmark(
                         mBookmarkModel.getDesktopFolderId(),
@@ -1411,6 +1416,8 @@ public class BookmarkBarMediatorTest {
                         JUnitTestGURLs.URL_1);
 
         mMediator.deleteBookmark(bookmarkId);
+        verify(mSnackbarManager).showSnackbar(mSnackbarCaptor.capture());
+        clearInvocations(mItemsModel, mPopupCoordinator, mSnackbarManager);
 
         Profile newProfile = mock(Profile.class);
         when(newProfile.getOriginalProfile()).thenReturn(newProfile);
@@ -1419,7 +1426,9 @@ public class BookmarkBarMediatorTest {
         mProfileSupplier.set(newProfile);
         RobolectricUtil.runAllBackgroundAndUi();
 
-        assertNull(mBookmarkModel.getBookmarkById(bookmarkId));
+        verify(mItemsModel).clear();
+        verify(mPopupCoordinator).dismiss();
+        verify(mSnackbarManager).dismissSnackbars(mSnackbarCaptor.getValue().getController());
     }
 
     @Test

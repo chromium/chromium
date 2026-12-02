@@ -9,7 +9,6 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 import static org.hamcrest.Matchers.equalTo;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -477,6 +476,9 @@ public class BookmarkBarCoordinatorTest {
                     assertItemRenderedAtIndex(itemIds.get(1), 1);
 
                     // Test case: profile w/ populated model.
+                    FakeBookmarkModel newModel = FakeBookmarkModel.createModel();
+                    mModel = newModel;
+                    mDesktopFolderId = mModel.getDesktopFolderId();
                     itemIds = setItemsWithinDesktopFolder(List.of("Item 3", "Item 4"));
                     BookmarkModel.setInstanceForTesting(mModel);
                     mProfileSupplier.set(Mockito.mock(Profile.class));
@@ -674,27 +676,26 @@ public class BookmarkBarCoordinatorTest {
 
     @Test
     public void testSideUiObserver_MarginUpdates() {
-        MarginLayoutParams params = (MarginLayoutParams) mView.getLayoutParams();
-        int initialStartMargin = params.getMarginStart();
-        int initialEndMargin = params.getMarginEnd();
-        int initialWidth = mView.getWidth();
-
         mSideUiStateProviderSupplier.set(mSideUiStateProvider);
         mShadowLooper.idle();
+
+        MarginLayoutParams params = (MarginLayoutParams) mView.getLayoutParams();
+        assertEquals(100, params.getMarginStart());
+        assertEquals(200, params.getMarginEnd());
 
         ArgumentCaptor<SideUiObserver> observerCaptor =
                 ArgumentCaptor.forClass(SideUiObserver.class);
         verify(mSideUiStateProvider).addObserver(observerCaptor.capture());
         SideUiObserver observer = observerCaptor.getValue();
 
-        SideUiSpecs specs = new SideUiSpecs(100, 200);
+        SideUiSpecs specs =
+                new SideUiSpecs(/* leftContainerWidth= */ 150, /* rightContainerWidth= */ 250);
         observer.onSideUiSpecsChangeStarted(
                 specs, UiUpdateRequest.getRequestForTesting(/* suppressAnimations= */ true));
 
         params = (MarginLayoutParams) mView.getLayoutParams();
-        assertNotEquals(initialStartMargin, params.getMarginStart());
-        assertNotEquals(initialEndMargin, params.getMarginEnd());
-        assertNotEquals(initialWidth, mView.getWidth());
+        assertEquals(150, params.getMarginStart());
+        assertEquals(250, params.getMarginEnd());
     }
 
     @Test
