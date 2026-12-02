@@ -32,8 +32,13 @@ public class BarcodeDetectionImpl implements BarcodeDetection {
     private static final String TAG = "BarcodeDetectionImpl";
 
     // Minimum and maximum image dimensions supported for barcode detection.
+    // LINT.IfChange(BarcodeImageDimensions)
     @VisibleForTesting static final int MIN_IMAGE_DIMENSION = 4;
     @VisibleForTesting static final int MAX_IMAGE_DIMENSION = 2048;
+    // LINT.ThenChange(
+    // //third_party/blink/renderer/modules/shapedetection/barcode_detector.cc:BarcodeImageDimensions,
+    // //services/shape_detection/barcode_detection_impl_chrome.cc:BarcodeImageDimensions
+    // )
 
     private final Detector<Barcode> mBarcodeDetector;
 
