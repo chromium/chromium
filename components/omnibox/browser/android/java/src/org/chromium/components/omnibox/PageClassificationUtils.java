@@ -39,7 +39,9 @@ public class PageClassificationUtils {
                     PageClassification.HOME_PAGE,
                     PageClassification.OTHER ->
                     true;
-            case PageClassification.ANDROID_SHORTCUTS_WIDGET -> isOneStepAimAccessEnabled;
+            case PageClassification.ANDROID_SEARCH_WIDGET,
+                    PageClassification.ANDROID_SHORTCUTS_WIDGET ->
+                    isOneStepAimAccessEnabled;
             // LINT.ThenChange(//components/omnibox/browser/android/java/src/org/chromium/components/omnibox/AutocompleteInput.java:FuseboxSupportedPageClassifications)
             default -> false;
         };

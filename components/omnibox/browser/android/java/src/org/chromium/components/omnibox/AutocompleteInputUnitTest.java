@@ -239,6 +239,9 @@ public class AutocompleteInputUnitTest {
                                 PageClassification.OTHER_OMNIBOX_COMPOSEBOX),
                         // SearchActivity
                         Map.entry(
+                                PageClassification.ANDROID_SEARCH_WIDGET,
+                                PageClassification.OTHER_OMNIBOX_COMPOSEBOX),
+                        Map.entry(
                                 PageClassification.ANDROID_SHORTCUTS_WIDGET,
                                 PageClassification.OTHER_OMNIBOX_COMPOSEBOX));
 

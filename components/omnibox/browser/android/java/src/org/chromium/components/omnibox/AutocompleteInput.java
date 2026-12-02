@@ -279,6 +279,7 @@ public class AutocompleteInput implements UserData {
             case PageClassification.BLANK,
                     PageClassification.HOME_PAGE,
                     PageClassification.OTHER,
+                    PageClassification.ANDROID_SEARCH_WIDGET,
                     PageClassification.ANDROID_SHORTCUTS_WIDGET ->
                     PageClassification.OTHER_OMNIBOX_COMPOSEBOX;
             // LINT.ThenChange(//components/omnibox/browser/android/java/src/org/chromium/components/omnibox/PageClassificationUtils.java:FuseboxSupportedPageClassifications)

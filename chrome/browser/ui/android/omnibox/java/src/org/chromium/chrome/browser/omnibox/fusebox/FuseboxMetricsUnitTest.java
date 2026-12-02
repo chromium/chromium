@@ -166,6 +166,24 @@ public class FuseboxMetricsUnitTest {
     }
 
     @Test
+    public void testNotifyAttachmentButtonUsed_SearchWidget() {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Omnibox.MobileFusebox.AttachmentButtonUsed",
+                                FuseboxAttachmentButtonType.CLIPBOARD)
+                        .expectIntRecord(
+                                "Omnibox.MobileFusebox.AttachmentButtonUsed.SearchWidget",
+                                FuseboxAttachmentButtonType.CLIPBOARD)
+                        .build();
+
+        mMetrics.notifyAttachmentButtonUsed(
+                FuseboxAttachmentButtonType.CLIPBOARD, PageClassification.ANDROID_SEARCH_WIDGET);
+
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
     public void testNotifyAttachmentFailed() {
         var histogramWatcher =
                 HistogramWatcher.newBuilder()

@@ -125,6 +125,7 @@ public class SearchWidgetProvider extends AppWidgetProvider {
         Intent searchIntent =
                 client.newIntentBuilder()
                         .setSearchType(startVoiceSearch ? SearchType.VOICE : SearchType.TEXT)
+                        .setMayLaunchChildActivities(true)
                         .build();
 
         searchIntent.putExtra(EXTRA_FROM_SEARCH_WIDGET, true);

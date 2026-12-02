@@ -246,6 +246,7 @@ chromium-metrics-reviews@google.com.
   <variant name=".NTP" summary="New Tab Page"/>
   <variant name=".Other"
       summary="Web pages, and any surface not listed separately"/>
+  <variant name=".SearchWidget" summary="Search home screen widget"/>
   <variant name=".ShortcutsWidget" summary="Shortcuts home screen widget"/>
   <variant name=".SRP" summary="Search Results Page"/>
 </variants>

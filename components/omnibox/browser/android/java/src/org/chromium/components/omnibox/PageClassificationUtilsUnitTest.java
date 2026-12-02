@@ -51,6 +51,7 @@ public class PageClassificationUtilsUnitTest {
                         PageClassification.BLANK,
                         PageClassification.HOME_PAGE,
                         PageClassification.OTHER,
+                        PageClassification.ANDROID_SEARCH_WIDGET,
                         PageClassification.ANDROID_SHORTCUTS_WIDGET));
     }
 

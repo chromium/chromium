@@ -940,6 +940,7 @@ public class FuseboxMetrics {
         return switch (pageClassification) {
             case PageClassification.INSTANT_NTP_WITH_OMNIBOX_AS_STARTING_FOCUS -> "NTP";
             case PageClassification.SEARCH_RESULT_PAGE_NO_SEARCH_TERM_REPLACEMENT -> "SRP";
+            case PageClassification.ANDROID_SEARCH_WIDGET -> "SearchWidget";
             case PageClassification.ANDROID_SHORTCUTS_WIDGET -> "ShortcutsWidget";
             default -> "Other";
         };

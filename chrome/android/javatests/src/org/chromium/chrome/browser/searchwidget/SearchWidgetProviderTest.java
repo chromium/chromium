@@ -33,8 +33,11 @@ import org.chromium.base.test.util.AdvancedMockContext;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.firstrun.FirstRunActivity;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.locale.LocaleManager;
 import org.chromium.chrome.browser.locale.LocaleManagerDelegate;
@@ -254,6 +257,34 @@ public class SearchWidgetProviderTest {
 
     @Test
     @SmallTest
+    @EnableFeatures(ChromeFeatureList.ONE_STEP_AIM_ACCESS)
+    public void testTextClick_oneStepAimAccessEnabled_omitsNoHistory() {
+        performUpdate(TEXT_SEARCH_ENGINE, /* voiceSearchAvailable= */ true);
+        assertFalse(mDelegate.mViews.isEmpty());
+        Intent intent =
+                clickOnWidget(
+                        mDelegate.mViews.get(0).second,
+                        android.R.id.background,
+                        /* isFirstRunComplete= */ true);
+        assertFalse((intent.getFlags() & Intent.FLAG_ACTIVITY_NO_HISTORY) != 0);
+    }
+
+    @Test
+    @SmallTest
+    @DisableFeatures(ChromeFeatureList.ONE_STEP_AIM_ACCESS)
+    public void testTextClick_oneStepAimAccessDisabled_setsNoHistory() {
+        performUpdate(TEXT_SEARCH_ENGINE, /* voiceSearchAvailable= */ true);
+        assertFalse(mDelegate.mViews.isEmpty());
+        Intent intent =
+                clickOnWidget(
+                        mDelegate.mViews.get(0).second,
+                        android.R.id.background,
+                        /* isFirstRunComplete= */ true);
+        assertTrue((intent.getFlags() & Intent.FLAG_ACTIVITY_NO_HISTORY) != 0);
+    }
+
+    @Test
+    @SmallTest
     @CommandLineFlags.Remove(ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE)
     public void testOnboardingRequired() {
         for (int i = 0; i < mDelegate.mViews.size(); i++) {
@@ -262,7 +293,7 @@ public class SearchWidgetProviderTest {
         }
     }
 
-    private void clickOnWidget(
+    private Intent clickOnWidget(
             final RemoteViews views, final int clickTarget, boolean isFirstRunComplete) {
         String className =
                 isFirstRunComplete
@@ -286,9 +317,9 @@ public class SearchWidgetProviderTest {
                 instrumentation.waitForMonitorWithTimeout(
                         monitor, CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL);
         assertNotNull(activity);
+        Intent intent = activity.getIntent();
         if (isFirstRunComplete) {
             // Check that the Activity was launched in the right mode.
-            Intent intent = activity.getIntent();
             boolean microphoneState =
                     SearchActivityUtils.getIntentSearchType(intent) == SearchType.VOICE;
             assertEquals(clickTarget == R.id.microphone_icon, microphoneState);
@@ -297,5 +328,6 @@ public class SearchWidgetProviderTest {
                             intent, SearchWidgetProvider.EXTRA_FROM_SEARCH_WIDGET, false);
             assertTrue(fromWidget);
         }
+        return intent;
     }
 }
