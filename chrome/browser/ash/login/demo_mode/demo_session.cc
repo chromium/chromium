@@ -19,6 +19,7 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/command_line.h"
+#include "base/containers/fixed_flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -576,8 +577,9 @@ void DemoSession::SetKeyboardBrightnessToOneHundredPercentFromCurrentLevel(
     std::optional<double> keyboard_brightness_percentage) {
   // Map of current keyboard brightness percentage to times needed to call
   // IncreaseKeyboardBrightness to reach max brightness level.
-  const base::flat_map<int, int> kTimesToIncreaseKeyboardBrightnessToMax = {
-      {0, 5}, {10, 4}, {20, 3}, {40, 2}, {60, 1}, {100, 0}};
+  static constexpr auto kTimesToIncreaseKeyboardBrightnessToMax =
+      base::MakeFixedFlatMap<int, int>(
+          {{0, 5}, {10, 4}, {20, 3}, {40, 2}, {60, 1}, {100, 0}});
 
   if (keyboard_brightness_percentage.has_value()) {
     const auto timesToIncreaseKeyboardBrightness =
