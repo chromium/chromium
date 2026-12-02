@@ -57,7 +57,6 @@
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_features.h"
 #include "ash/constants/ash_switches.h"
 #include "chrome/browser/ash/app_list/app_list_syncable_service.h"
 #include "chrome/browser/ash/app_list/arc/arc_package_sync_data_type_controller.h"
@@ -65,7 +64,6 @@
 #include "chrome/browser/ash/arc/arc_util.h"
 #include "chrome/browser/ash/floating_sso/cookie_sync_data_type_controller.h"
 #include "chrome/browser/ash/floating_sso/floating_sso_service.h"
-#include "chrome/browser/ash/printing/oauth2/authorization_zones_manager.h"
 #include "chrome/browser/ash/printing/printers_sync_bridge.h"
 #include "chrome/browser/ash/printing/synced_printers_manager.h"
 #include "chromeos/ash/components/sync_wifi/wifi_configuration_sync_service.h"
@@ -138,12 +136,6 @@ void ChromeSyncControllerBuilder::SetNtpAndroidCustomBackgroundService(
 void ChromeSyncControllerBuilder::SetAppListSyncableService(
     app_list::AppListSyncableService* app_list_syncable_service) {
   app_list_syncable_service_.Set(app_list_syncable_service);
-}
-
-void ChromeSyncControllerBuilder::SetAuthorizationZonesManager(
-    ash::printing::oauth2::AuthorizationZonesManager*
-        authorization_zones_manager) {
-  authorization_zones_manager_.Set(authorization_zones_manager);
 }
 
 void ChromeSyncControllerBuilder::SetArcPackageSyncableService(
@@ -426,24 +418,6 @@ ChromeSyncControllerBuilder::Build(syncer::SyncService* sync_service) {
         /*delegate_for_transport_mode=*/
         std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(
             desk_sync_service_.value()->GetControllerDelegate().get())));
-
-    if (authorization_zones_manager_.value()) {
-      syncer::DataTypeControllerDelegate*
-          printers_authorization_servers_delegate =
-              authorization_zones_manager_.value()
-                  ->GetDataTypeSyncBridge()
-                  ->change_processor()
-                  ->GetControllerDelegate()
-                  .get();
-      controllers.push_back(std::make_unique<syncer::DataTypeController>(
-          syncer::PRINTERS_AUTHORIZATION_SERVERS,
-          /*delegate_for_full_sync_mode=*/
-          std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(
-              printers_authorization_servers_delegate),
-          /*delegate_for_transport_mode=*/
-          std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(
-              printers_authorization_servers_delegate)));
-    }
 
     if (floating_sso_service_.value()) {
       syncer::DataTypeControllerDelegate* delegate =

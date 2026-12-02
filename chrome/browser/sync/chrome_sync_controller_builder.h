@@ -67,10 +67,6 @@ namespace floating_sso {
 class FloatingSsoService;
 }  // namespace floating_sso
 
-namespace printing::oauth2 {
-class AuthorizationZonesManager;
-}  // namespace printing::oauth2
-
 namespace sync_wifi {
 class WifiConfigurationSyncService;
 }  // namespace sync_wifi
@@ -137,9 +133,6 @@ class ChromeSyncControllerBuilder {
 #if BUILDFLAG(IS_CHROMEOS)
   void SetAppListSyncableService(
       app_list::AppListSyncableService* app_list_syncable_service);
-  void SetAuthorizationZonesManager(
-      ash::printing::oauth2::AuthorizationZonesManager*
-          authorization_zones_manager);
   void SetArcPackageSyncableService(
       arc::ArcPackageSyncableService* arc_package_syncable_service,
       Profile* arc_package_profile);
@@ -218,8 +211,6 @@ class ChromeSyncControllerBuilder {
 #if BUILDFLAG(IS_CHROMEOS)
   SafeOptional<raw_ptr<app_list::AppListSyncableService>>
       app_list_syncable_service_;
-  SafeOptional<raw_ptr<ash::printing::oauth2::AuthorizationZonesManager>>
-      authorization_zones_manager_;
   SafeOptional<raw_ptr<arc::ArcPackageSyncableService>>
       arc_package_syncable_service_;
   // This Profile instance has nothing special and is just the profile being

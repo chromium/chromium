@@ -114,7 +114,6 @@
 #include "chrome/browser/ash/app_list/arc/arc_package_syncable_service.h"
 #include "chrome/browser/ash/arc/arc_util.h"
 #include "chrome/browser/ash/floating_sso/floating_sso_service_factory.h"
-#include "chrome/browser/ash/printing/oauth2/authorization_zones_manager_factory.h"
 #include "chrome/browser/ash/printing/synced_printers_manager_factory.h"
 #include "chrome/browser/sync/desk_sync_service_factory.h"
 #include "chrome/browser/sync/wifi_configuration_sync_service_factory.h"
@@ -345,11 +344,6 @@ syncer::DataTypeController::TypeVector CreateChromeControllers(
 
   builder.SetAppListSyncableService(
       app_list::AppListSyncableServiceFactory::GetForProfile(profile));
-  builder.SetAuthorizationZonesManager(
-      ash::features::IsOAuthIppEnabled()
-          ? ash::printing::oauth2::AuthorizationZonesManagerFactory::
-                GetForBrowserContext(profile)
-          : nullptr);
   builder.SetArcPackageSyncableService(
       arc_enabled ? arc::ArcPackageSyncableService::Get(profile) : nullptr,
       arc_enabled ? profile : nullptr);
@@ -609,8 +603,6 @@ SyncServiceFactory::SyncServiceFactory()
 
 #if BUILDFLAG(IS_CHROMEOS)
   DependsOn(app_list::AppListSyncableServiceFactory::GetInstance());
-  DependsOn(
-      ash::printing::oauth2::AuthorizationZonesManagerFactory::GetInstance());
   DependsOn(DeskSyncServiceFactory::GetInstance());
   if (ash::features::IsFloatingSsoAllowed()) {
     DependsOn(ash::floating_sso::FloatingSsoServiceFactory::GetInstance());
