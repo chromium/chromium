@@ -431,27 +431,20 @@ DetachedTab::DetachedTab(DetachedTab&&) = default;
 
 // Holds all state necessary to send notifications for detached tabs.
 struct TabStripModel::DetachNotifications {
-  DetachNotifications(tabs::TabInterface* initially_active_tab,
-                      const ui::ListSelectionModel& selection_model)
-      : initially_active_tab(initially_active_tab),
-        selection_model(selection_model) {}
+  explicit DetachNotifications(
+      const tabs::TabStripModelSelectionState& selection_state)
+      : old_selection_state(selection_state.AsDetached()),
+        selection_model(selection_state.GetListSelectionModel()) {}
   DetachNotifications(const DetachNotifications&) = delete;
   DetachNotifications& operator=(const DetachNotifications&) = delete;
   ~DetachNotifications() = default;
 
-  // The tab that was active prior to any detaches happening. If this
-  // is nullptr, the active tab was not removed.
-  //
-  // It's safe to use a raw pointer here because the active tab, if
-  // detached, is owned by `detached_tab`.
-  //
-  // Once the notification for change of active tab has been sent,
-  // this field is set to nullptr.
-  raw_ptr<tabs::TabInterface> initially_active_tab = nullptr;
-
   // The WebContents that were recently detached. Observers need to be notified
   // about these. These must be updated after construction.
   std::vector<std::unique_ptr<DetachedTab>> detached_tab;
+
+  // The selection state prior to any tabs being detached.
+  const tabs::TabStripModelSelectionState old_selection_state;
 
   // The selection model prior to any tabs being detached.
   const ui::ListSelectionModel selection_model;
@@ -598,8 +591,7 @@ std::unique_ptr<content::WebContents> TabStripModel::DiscardWebContents(
 
   FixOpeners(index);
 
-  TabStripSelectionChange selection(GetActiveTab(),
-                                    selection_model().GetListSelectionModel());
+  TabStripSelectionChange selection = CreateSelectionChange(selection_model_);
   WebContents* raw_new_contents = new_contents.get();
   std::unique_ptr<WebContents> old_contents =
       GetTabModelAtIndex(index)->DiscardContents(std::move(new_contents));
@@ -745,7 +737,6 @@ std::unique_ptr<DetachedTab> TabStripModel::DetachTabWithReasonAt(
   CHECK_NE(GetActiveTab(), nullptr) << "Activate the TabStripModel by "
                                        "selecting at least one tab before "
                                        "trying to detach web contents.";
-  tabs::TabModel* active_tab_model = GetActiveTabModel();
   tabs::TabModel* tab_model = GetTabModelAtIndex(index);
   if (index == active_index() && !closing_all_) {
     tab_model->WillDeactivate(base::PassKey<TabStripModel>());
@@ -755,8 +746,7 @@ std::unique_ptr<DetachedTab> TabStripModel::DetachTabWithReasonAt(
   }
   tab_model->WillDetach(base::PassKey<TabStripModel>(), tab_detach_reason);
 
-  DetachNotifications notifications(active_tab_model,
-                                    selection_model().GetListSelectionModel());
+  DetachNotifications notifications(selection_model_);
   auto dt = DetachTabImpl(index, index,
                           /*create_historical_tab=*/false,
                           web_contents_remove_reason, tab_detach_reason);
@@ -1059,8 +1049,8 @@ std::unique_ptr<tabs::TabCollection> TabStripModel::DetachTabCollectionImpl(
                 static_cast<tabs::TabInterface*>(active_tab_model)) !=
       tabs_in_collection.end();
 
-  TabStripSelectionChange selection(
-      active_tab_model, old_selection_model.GetListSelectionModel());
+  TabStripSelectionChange selection =
+      CreateSelectionChange(old_selection_model);
   // Pass the indices vector from above.
   TabStripModelChange::Remove remove = ProcessTabsForDetach(tab_indices);
 
@@ -1084,9 +1074,7 @@ std::unique_ptr<tabs::TabCollection> TabStripModel::DetachTabCollectionImpl(
   // TODO(crbug.com/418764233): Integrate with
   // SendDetachWebContentsNotifications
   TabStripModelChange change(std::move(remove));
-  selection.new_tab = GetActiveTab();
-  selection.new_contents = GetActiveWebContents();
-  selection.new_model = selection_model().GetListSelectionModel();
+  UpdateNewSelectionState(selection, selection_model_);
   selection.reason = TabStripModelObserver::CHANGE_REASON_NONE;
   selection.selected_tabs_were_removed = selected_tabs_removed;
 
@@ -1110,7 +1098,6 @@ gfx::Range TabStripModel::InsertDetachedCollectionImpl(
     delegate()->WillAddWebContents(tab->GetContents());
   }
 
-  tabs::TabInterface* old_active_tab = GetActiveTab();
   const bool tab_strip_empty_initially = empty();
 
   // Add the collection.
@@ -1120,8 +1107,7 @@ gfx::Range TabStripModel::InsertDetachedCollectionImpl(
   int collection_insertion_index =
       GetIndexOfTab(collection->GetTabAtIndexRecursive(0));
 
-  TabStripSelectionChange selection(old_active_tab,
-                                    selection_model().GetListSelectionModel());
+  TabStripSelectionChange selection = CreateSelectionChange(selection_model_);
   if (active_index.has_value()) {
     SetSelectedIndex(selection_model_,
                      collection_insertion_index + active_index.value());
@@ -1135,9 +1121,7 @@ gfx::Range TabStripModel::InsertDetachedCollectionImpl(
   }
 
   // Send add notifications for tabs.
-  selection.new_model = selection_model().GetListSelectionModel();
-  selection.new_tab = GetActiveTab();
-  selection.new_contents = GetActiveWebContents();
+  UpdateNewSelectionState(selection, selection_model_);
   TabStripModelChange::Insert insert;
 
   for (int index_of_tab = GetIndexOfTab(*(collection->begin()));
@@ -1230,24 +1214,16 @@ void TabStripModel::SendDetachWebContentsNotifications(
 
     TabStripModelChange change(std::move(remove));
 
-    TabStripSelectionChange selection;
-    selection.old_tab = notifications->initially_active_tab;
-    selection.new_tab = GetActiveTab();
-    selection.old_contents =
-        selection.old_tab ? selection.old_tab->GetContents() : nullptr;
-    selection.new_contents = GetActiveWebContents();
-    selection.old_model = notifications->selection_model;
-    selection.new_model = selection_model().GetListSelectionModel();
+    TabStripSelectionChange selection(notifications->old_selection_state,
+                                      notifications->selection_model);
+    UpdateNewSelectionState(selection, selection_model_);
     selection.reason = TabStripModelObserver::CHANGE_REASON_NONE;
     selection.selected_tabs_were_removed = std::ranges::any_of(
-        notifications->detached_tab, [&notifications](auto& dt) {
-          return notifications->selection_model.IsSelected(
-              dt->index_before_any_removals);
+        notifications->detached_tab, [&notifications](const auto& dt) {
+          return notifications->old_selection_state.IsSelected(
+              dt->tab->GetHandle());
         });
     OnChange(change, selection);
-
-    // Prevent this from dangling in case a detached tab was initially active.
-    notifications->initially_active_tab = nullptr;
   }
 
   for (auto& dt : notifications->detached_tab) {
@@ -1997,11 +1973,17 @@ void TabStripModel::SetSelectionFromModel(ui::ListSelectionModel source) {
 
 void TabStripModel::SetSelectionFromModel(
     tabs::TabStripModelSelectionState source) {
-  CHECK(source.active_tab());
+  tabs::TabInterface* active_tab = source.active_tab();
+  CHECK(active_tab);
+  CHECK(ContainsTab(active_tab));
 
-  const std::unordered_set<raw_ptr<tabs::TabInterface>> sel =
-      source.selected_tabs();
-  for (auto& selected_tab : sel) {
+  const base::flat_set<tabs::TabHandle> sel = source.selected_tabs();
+  for (tabs::TabHandle selected_handle : sel) {
+    tabs::TabInterface* selected_tab = selected_handle.Get();
+    if (!selected_tab || !ContainsTab(selected_tab)) {
+      source.RemoveTabFromSelection(selected_handle);
+      continue;
+    }
     auto split_id = selected_tab->GetSplit();
     if (split_id.has_value()) {
       auto* split_data = GetSplitData(split_id.value());
@@ -2010,6 +1992,10 @@ void TabStripModel::SetSelectionFromModel(
         source.AddTabToSelection(split_tab);
       }
     }
+  }
+  if (tabs::TabInterface* anchor_tab = source.anchor_tab();
+      !anchor_tab || !ContainsTab(anchor_tab)) {
+    source.SetAnchorTab(active_tab);
   }
 
   SetSelection(source, TabStripModelObserver::CHANGE_REASON_NONE,
@@ -2152,12 +2138,8 @@ void TabStripModel::AddTab(std::unique_ptr<tabs::TabModel> tab,
 void TabStripModel::CloseSelectedTabs() {
   auto get_tabs = base::BindRepeating(
       [](const tabs::TabStripModelSelectionState* selection_model) {
-        std::vector<tabs::TabHandle> handles;
-        handles.reserve(selection_model->selected_tabs().size());
-        for (tabs::TabInterface* tab : selection_model->selected_tabs()) {
-          handles.push_back(tab->GetHandle());
-        }
-        return handles;
+        const auto& selected = selection_model->selected_tabs();
+        return std::vector<tabs::TabHandle>(selected.begin(), selected.end());
       },
       &selection_model_);
 
@@ -2620,9 +2602,10 @@ void TabStripModel::EnterFocusModeImpl(
 
     // Copy the previous selection model, but remove tabs not part of the
     // tab_group in the list of selected tabs.
-    for (tabs::TabInterface* tab : selection_model_.selected_tabs()) {
-      if (tab->GetGroup() != group) {
-        new_selection_model.RemoveTabFromSelection(tab);
+    for (tabs::TabHandle handle : selection_model_.selected_tabs()) {
+      tabs::TabInterface* tab = handle.Get();
+      if (!tab || tab->GetGroup() != group) {
+        new_selection_model.RemoveTabFromSelection(handle);
       }
     }
 
@@ -4541,8 +4524,9 @@ std::vector<tabs::TabHandle> TabStripModel::GetTabsForCommand(
 
   std::vector<tabs::TabHandle> handles;
   handles.reserve(selection_model_.selected_tabs().size());
-  // Iterate `*this` rather than `selection_model_.selected_tabs()` (which is an
-  // `unordered_set`) so handles are returned in front-to-back tabstrip order.
+  // Iterate `*this` rather than `selection_model_.selected_tabs()` (which is
+  // ordered by `TabHandle` ID rather than tabstrip order) so handles are
+  // returned in front-to-back tabstrip order.
   // Callers such as `CommandDuplicate` rely on contiguous split tabs and
   // ascending tabstrip order.
   for (tabs::TabInterface* selected_tab : *this) {
@@ -4796,11 +4780,7 @@ void TabStripModel::CloseTabs(base::span<content::WebContents* const> items,
     }
   }
 
-  // Downgrade to ListSelectionModel for our callers, this should be eventually
-  // migrated to use the new ptr based type. This object must stay alive for the
-  // length of the observer method calls (SendDetachWebContentsNotifications).
-  ui::ListSelectionModel tmp_model = selection_model().GetListSelectionModel();
-  DetachNotifications notifications(GetActiveTab(), tmp_model);
+  DetachNotifications notifications(selection_model_);
   const bool closed_all =
       CloseWebContentses(filtered_items, close_types, &notifications);
 
@@ -4875,6 +4855,23 @@ tabs::TabStripModelSelectionState TabStripModel::GetSelectionStateFrom(
                                   active, anchor);
   selection_state.set_focused_group(selection_model_.focused_group());
   return selection_state;
+}
+
+TabStripSelectionChange TabStripModel::CreateSelectionChange(
+    const tabs::TabStripModelSelectionState& old_selection_state) const {
+  return TabStripSelectionChange(old_selection_state,
+                                 old_selection_state.GetListSelectionModel());
+}
+
+void TabStripModel::UpdateNewSelectionState(
+    TabStripSelectionChange& selection,
+    const tabs::TabStripModelSelectionState& new_selection_state) const {
+  selection.new_state = new_selection_state.AsDetached();
+  tabs::TabInterface* new_active_tab = selection.new_state.active_tab();
+  selection.new_tab = new_active_tab;
+  selection.new_contents =
+      new_active_tab ? new_active_tab->GetContents() : nullptr;
+  selection.new_model = new_selection_state.GetListSelectionModel();
 }
 
 bool TabStripModel::CloseWebContentses(
@@ -5016,11 +5013,7 @@ TabStripSelectionChange TabStripModel::SetSelection(
     }
   }
 
-  TabStripSelectionChange selection;
-  selection.old_model = selection_model().GetListSelectionModel();
-  selection.old_tab = GetActiveTab();
-  selection.old_contents = GetActiveWebContents();
-  selection.new_model = new_model.GetListSelectionModel();
+  TabStripSelectionChange selection = CreateSelectionChange(selection_model_);
   selection.reason = reason;
 
   if (selection_model_.active_tab() && new_model.active_tab() &&
@@ -5040,12 +5033,12 @@ TabStripSelectionChange TabStripModel::SetSelection(
   // that TabStripModel::active_index() would return the index for
   // |selection.old_contents|.
   selection_model_ = new_model;
+  selection_model_.SetModel(base::PassKey<TabStripModel>(), this);
   if (exited_focus) {
     selection_model_.set_focused_group(std::nullopt);
   }
   CHECK(selection_model_.Valid());
-  selection.new_tab = GetActiveTab();
-  selection.new_contents = GetActiveWebContents();
+  UpdateNewSelectionState(selection, selection_model_);
 
   if (!triggered_by_other_operation &&
       (selection.active_tab_changed() || selection.selection_changed())) {
@@ -5370,9 +5363,9 @@ split_tabs::SplitTabId TabStripModel::AddToSplitImpl(
 
   tabs::TabStripModelSelectionState new_selection_model = selection_model_;
   if (old_selection_model != new_selection_model) {
-    TabStripSelectionChange selection(
-        GetActiveTab(), old_selection_model.GetListSelectionModel());
-    selection.new_model = selection_model().GetListSelectionModel();
+    TabStripSelectionChange selection =
+        CreateSelectionChange(old_selection_model);
+    UpdateNewSelectionState(selection, selection_model_);
     OnChange(TabStripModelChange(TabStripModelChange::SelectionOnly()),
              selection);
   }
@@ -5405,11 +5398,9 @@ void TabStripModel::RemoveSplitImpl(
 
   // If there was an update to the selection model, notify observers.
   if (old_selection_model != selection_model_) {
-    TabStripSelectionChange selection(
-        GetActiveTab(), old_selection_model.GetListSelectionModel());
-    selection.new_tab = GetActiveTab();
-    selection.new_contents = GetActiveWebContents();
-    selection.new_model = selection_model().GetListSelectionModel();
+    TabStripSelectionChange selection =
+        CreateSelectionChange(old_selection_model);
+    UpdateNewSelectionState(selection, selection_model_);
     selection.reason = TabStripModelObserver::CHANGE_REASON_NONE;
 
     OnChange(TabStripModelChange(TabStripModelChange::SelectionOnly()),
@@ -5726,15 +5717,13 @@ void TabStripModel::InsertTabAtIndexImpl(
     ExitFocusModeImpl(TabGroupFocusExitReason::kActiveTabGroupOperation);
   }
 
-  tabs::TabInterface* old_active_tab = GetActiveTab();
   contents_data_->AddTabRecursive(tabs::ScopedTab(tab_model.release()), index,
                                   group, pin);
   selection_model_.InvalidateListSelectionModel(base::PassKey<TabStripModel>());
 
   // Start computing selection change after updating the indices in
   // `selection_model_`.
-  TabStripSelectionChange selection(old_active_tab,
-                                    selection_model().GetListSelectionModel());
+  TabStripSelectionChange selection = CreateSelectionChange(selection_model_);
   if (active) {
     tabs::TabStripModelSelectionState new_model = selection_model_;
     tabs::TabInterface* new_tab = GetTabAtIndex(index);
@@ -5746,9 +5735,7 @@ void TabStripModel::InsertTabAtIndexImpl(
 
   tab_ptr->DidInsert(base::PassKey<TabStripModel>());
 
-  selection.new_model = selection_model().GetListSelectionModel();
-  selection.new_tab = GetActiveTab();
-  selection.new_contents = GetActiveWebContents();
+  UpdateNewSelectionState(selection, selection_model_);
   TabStripModelChange::Insert insert;
   insert.contents.push_back({tab_ptr, tab_ptr->GetContents(), index});
   TabStripModelChange change(std::move(insert));
@@ -5869,8 +5856,7 @@ void TabStripModel::MoveTabToIndexImpl(
 
   // TODO(crbug.com/469501104): Make MoveTabRecursive support splits, then
   // replace ReverseSplit with it.
-  TabStripSelectionChange selection(GetActiveTab(),
-                                    selection_model().GetListSelectionModel());
+  TabStripSelectionChange selection = CreateSelectionChange(selection_model_);
   if (move_within_split) {
     contents_data_->ReverseSplit(tab->GetSplit().value());
   } else {
@@ -5881,9 +5867,7 @@ void TabStripModel::MoveTabToIndexImpl(
 
   CompleteModelUpdateTransaction();
 
-  selection.new_model = selection_model().GetListSelectionModel();
-  selection.new_tab = GetActiveTab();
-  selection.new_contents = GetActiveWebContents();
+  UpdateNewSelectionState(selection, selection_model_);
 
   // Send all the notifications.
   if (initial_index != final_index) {
@@ -6222,7 +6206,8 @@ TabStripModel::PrepareTabsToMoveToIndex(const std::vector<int>& tab_indices,
     if (move.first == move.second) {
       selection = TabStripSelectionChange();
     } else {
-      selection = TabStripSelectionChange(GetActiveTab(), old_selection_model);
+      selection =
+          TabStripSelectionChange(selection_model_, old_selection_model);
       old_selection_model.Move(move.first, move.second, 1);
       selection.new_model = old_selection_model;
     }
@@ -6549,9 +6534,9 @@ void TabStripModel::OnActiveTabChanged(
       }
     }
   }
-  CHECK(selection.new_model.active().has_value(), base::NotFatalUntil::M162);
+  CHECK(selection.new_state.active_tab(), base::NotFatalUntil::M162);
   const tabs::TabInterface* const new_opener =
-      GetOpenerOfTabAt(selection.new_model.active().value());
+      GetOpenerOfTab(selection.new_state.active_tab_handle());
 
   if ((reason & TabStripModelObserver::CHANGE_REASON_USER_GESTURE) &&
       new_opener != old_opener &&

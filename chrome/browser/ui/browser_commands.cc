@@ -789,9 +789,11 @@ void ReloadInternal(BrowserWindowInterface* browser,
     // a defensive copy into a more stable form before we begin. We take
     // WebContents* so we can follow the tabs as they shift within the same
     // tabstrip (e.g. if `disposition` is NEW_BACKGROUND_TAB).
-    for (tabs::TabInterface* t :
+    for (tabs::TabHandle handle :
          tab_strip_model->selection_model().selected_tabs()) {
-      tabs_to_reload.push_back(t);
+      if (tabs::TabInterface* t = handle.Get()) {
+        tabs_to_reload.push_back(t);
+      }
     }
   } else {
     CHECK(active_tab);
@@ -1556,8 +1558,9 @@ void CloseTab(BrowserWindowInterface* browser) {
   const auto& selected_tabs =
       browser->GetTabStripModel()->selection_model().selected_tabs();
   bool all_selected_tabs_pinned = !selected_tabs.empty();
-  for (const tabs::TabInterface* tab : selected_tabs) {
-    if (!tab->IsPinned()) {
+  for (tabs::TabHandle handle : selected_tabs) {
+    const tabs::TabInterface* tab = handle.Get();
+    if (!tab || !tab->IsPinned()) {
       all_selected_tabs_pinned = false;
       break;
     }

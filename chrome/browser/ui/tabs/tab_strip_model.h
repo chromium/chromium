@@ -1586,6 +1586,18 @@ class TabStripModel {
   tabs::TabStripModelSelectionState GetSelectionStateFrom(
       const ui::ListSelectionModel&);
 
+  // Creates a `TabStripSelectionChange` initialized with `old_selection_state`
+  // as both the old and new selection state so that `active_tab_changed()` and
+  // `selection_changed()` are initially false.
+  TabStripSelectionChange CreateSelectionChange(
+      const tabs::TabStripModelSelectionState& old_selection_state) const;
+
+  // Updates the `new_*` fields of `selection` from `new_selection_state` after
+  // a model or selection mutation completes.
+  void UpdateNewSelectionState(
+      TabStripSelectionChange& selection,
+      const tabs::TabStripModelSelectionState& new_selection_state) const;
+
   // The WebContents data currently hosted within this TabStripModel. This must
   // be kept in sync with `selection_model_`.
   std::unique_ptr<tabs::TabStripCollection> contents_data_;

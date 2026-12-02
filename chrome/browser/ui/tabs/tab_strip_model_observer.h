@@ -14,6 +14,7 @@
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/tab_list/tab_removed_reason.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
+#include "chrome/browser/ui/tabs/tab_strip_model_selection_state.h"
 #include "components/sessions/core/session_id.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
@@ -220,10 +221,10 @@ struct TabStripSelectionChange {
 
   TabStripSelectionChange& operator=(const TabStripSelectionChange& other);
 
-  // Fill TabStripSelectionChange with given `contents` and `selection_model`.
-  // note that `new_contents` and `new_model` will be filled too so that
-  // selection_changed() and active_tab_changed() won't return true.
-  TabStripSelectionChange(tabs::TabInterface* tab,
+  // Fill TabStripSelectionChange with given `state` and `model`. Note that
+  // `new_state`, `new_tab`, `new_contents`, and `new_model` will be filled too
+  // so that selection_changed() and active_tab_changed() won't return true.
+  TabStripSelectionChange(const tabs::TabStripModelSelectionState& state,
                           const ui::ListSelectionModel& model);
 
   bool active_tab_changed() const {
@@ -237,6 +238,9 @@ struct TabStripSelectionChange {
   bool selection_changed() const {
     return selected_tabs_were_removed || old_model != new_model;
   }
+
+  tabs::TabStripModelSelectionState old_state;
+  tabs::TabStripModelSelectionState new_state;
 
   raw_ptr<tabs::TabInterface> old_tab = nullptr;
   raw_ptr<tabs::TabInterface> new_tab = nullptr;

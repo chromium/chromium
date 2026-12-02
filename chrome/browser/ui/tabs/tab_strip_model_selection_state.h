@@ -9,32 +9,40 @@
 #include <unordered_set>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/types/pass_key.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "components/tabs/public/tab_interface.h"
 #include "ui/base/models/list_selection_model.h"
 
 class TabStripModel;
 
 namespace tabs {
 
-class TabInterface;
-
-// Stores the selection state for a TabStripModel. This is an internal
-// implementation detail of TabStripModel and should not be used by other
-// classes. It stores pointers to TabInterface objects, which are owned by
-// TabStripModel's TabStripCollection.
+// Stores the selection state for a TabStripModel or a TabStripSelectionChange
+// notification using TabHandles so selection snapshots remain safe even if a
+// previously selected tab is subsequently destroyed.
 class TabStripModelSelectionState final {
  public:
   explicit TabStripModelSelectionState(TabStripModel* model = nullptr);
   TabStripModelSelectionState(
-      std::unordered_set<raw_ptr<TabInterface>> selected_tabs,
-      raw_ptr<TabInterface> active_tab,
-      raw_ptr<TabInterface> anchor_tab,
+      base::flat_set<TabHandle> selected_tabs,
+      TabHandle active_tab,
+      TabHandle anchor_tab,
+      std::optional<tab_groups::TabGroupId> focused_group = std::nullopt);
+  TabStripModelSelectionState(
+      const std::unordered_set<raw_ptr<TabInterface>>& selected_tabs,
+      TabInterface* active_tab,
+      TabInterface* anchor_tab,
       std::optional<tab_groups::TabGroupId> focused_group = std::nullopt);
   TabStripModelSelectionState(const TabStripModelSelectionState&);
   TabStripModelSelectionState& operator=(const TabStripModelSelectionState&);
   ~TabStripModelSelectionState();
+
+  // Returns a copy of this selection state detached from any `TabStripModel`
+  // back-pointer so it can safely outlive the model in notifications.
+  TabStripModelSelectionState AsDetached() const;
 
   // Returns true if the given tab is in the given focused group or if the
   // tab is pinned.
@@ -44,9 +52,15 @@ class TabStripModelSelectionState final {
 
   bool operator==(const TabStripModelSelectionState& other) const;
 
-  TabInterface* active_tab() const { return active_tab_; }
-  TabInterface* anchor_tab() const { return anchor_tab_; }
-  const std::unordered_set<raw_ptr<TabInterface>>& selected_tabs() const {
+  TabInterface* active_tab() const { return active_tab_.Get(); }
+  TabInterface* anchor_tab() const { return anchor_tab_.Get(); }
+  TabHandle active_tab_handle() const { return active_tab_; }
+  TabHandle anchor_tab_handle() const { return anchor_tab_; }
+  // Returns the set of selected tabs. Note that iteration order is by
+  // `TabHandle` ID (creation order), not tabstrip index order; callers that
+  // require tabstrip order should iterate `TabStripModel` or use
+  // `TabStripModel::GetTabsForCommand()`.
+  const base::flat_set<TabHandle>& selected_tabs() const {
     return selected_tabs_;
   }
   std::optional<tab_groups::TabGroupId> focused_group() const {
@@ -60,22 +74,27 @@ class TabStripModelSelectionState final {
   bool empty() const { return selected_tabs_.empty(); }
   size_t size() const { return selected_tabs_.size(); }
 
-  // Returns whether the tab is in the selected_tabs_.
-  bool IsSelected(TabInterface* tab) const;
+  // Returns whether the tab is in `selected_tabs_`.
+  bool IsSelected(TabHandle tab) const;
+  bool IsSelected(const TabInterface* tab) const;
 
-  // Adds the tab to the selected_tabs_ if `tab` is non-null.
-  void AddTabToSelection(TabInterface* tab);
+  // Adds the tab to `selected_tabs_` if non-null.
+  void AddTabToSelection(TabHandle tab);
+  void AddTabToSelection(const TabInterface* tab);
 
-  // Removes tabs from the selected_tabs_ if `tab` is non-null.
-  void RemoveTabFromSelection(TabInterface* tab);
+  // Removes the tab from `selected_tabs_` if non-null.
+  void RemoveTabFromSelection(TabHandle tab);
+  void RemoveTabFromSelection(const TabInterface* tab);
 
-  // Sets the active tab to the given tab interface. If that tab is not part of
-  // the selection model, then it's added to the list of selected tabs.
-  void SetActiveTab(TabInterface* tab);
+  // Sets the active tab. If non-null and not part of the selection model, it is
+  // added to the selected tabs.
+  void SetActiveTab(TabHandle tab);
+  void SetActiveTab(const TabInterface* tab);
 
-  // Sets the anchor tab to the given tab interface. If that tab is not part of
-  // the selection model, then it's added to the list of selected tabs.
-  void SetAnchorTab(TabInterface* tab);
+  // Sets the anchor tab. If non-null and not part of the selection model, it is
+  // added to the selected tabs.
+  void SetAnchorTab(TabHandle tab);
+  void SetAnchorTab(const TabInterface* tab);
 
   // Adds tabs to the selection model, does not update the active tab, or the
   // anchor tab.
@@ -101,6 +120,7 @@ class TabStripModelSelectionState final {
   // Helper functions to update the `list_selection_model_` member,
   // which is a ListSelectionModel representation of the current
   // selection model. Requires `model_` to be non null.
+  void SetModel(base::PassKey<TabStripModel>, TabStripModel* model);
   void InvalidateListSelectionModel(base::PassKey<TabStripModel>) const;
   void UpdateListSelectionModel(base::PassKey<TabStripModel>) const;
 
@@ -114,13 +134,13 @@ class TabStripModelSelectionState final {
   void InvalidateListSelectionModel() const;
 
   // The selected tabs in the tabstrip.
-  std::unordered_set<raw_ptr<TabInterface>> selected_tabs_;
+  base::flat_set<TabHandle> selected_tabs_;
 
   // The active tab.
-  raw_ptr<TabInterface> active_tab_ = nullptr;
+  TabHandle active_tab_;
 
   // The anchor tab for selection.
-  raw_ptr<TabInterface> anchor_tab_ = nullptr;
+  TabHandle anchor_tab_;
 
   // The focused tab group, if any.
   std::optional<tab_groups::TabGroupId> focused_group_ = std::nullopt;

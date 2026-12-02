@@ -355,7 +355,6 @@ if (!is_android) {
       "tab_close_types_data.h",
       "tab_strip_model.h",
       "tab_strip_model_delegate.h",
-      "tab_strip_model_selection_state.h",
       "tab_strip_model_stats_recorder.h",
       "tab_strip_prefs.h",
       "tab_strip_scrubbing_metrics.h",
@@ -380,7 +379,6 @@ if (!is_android) {
       "tab_close_types_data.cc",
       "tab_strip_model.cc",
       "tab_strip_model_delegate.cc",
-      "tab_strip_model_selection_state.cc",
       "tab_strip_model_stats_recorder.cc",
       "tab_strip_prefs.cc",
       "tab_strip_scrubbing_metrics.cc",
@@ -880,6 +878,7 @@ if (!is_android) {
     sources = [
       "tab_change_type.h",
       "tab_strip_model_observer.h",
+      "tab_strip_model_selection_state.h",
     ]
     public_deps = [
       "//base",
@@ -892,7 +891,10 @@ if (!is_android) {
   }
 
   source_set("tab_strip_model_observer_impl") {
-    sources = [ "tab_strip_model_observer.cc" ]
+    sources = [
+      "tab_strip_model_observer.cc",
+      "tab_strip_model_selection_state.cc",
+    ]
     deps = [
       ":tab_strip",
       ":tab_strip_model_observer",

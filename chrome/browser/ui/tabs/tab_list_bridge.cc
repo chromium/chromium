@@ -641,9 +641,13 @@ void TabListBridge::OnTabStripModelChanged(
   }
 
   if (selection.selection_changed()) {
-    std::set<tabs::TabInterface*> selected_tabs(
-        tab_strip_->selection_model().selected_tabs().begin(),
-        tab_strip_->selection_model().selected_tabs().end());
+    std::set<tabs::TabInterface*> selected_tabs;
+    for (tabs::TabHandle handle :
+         tab_strip_->selection_model().selected_tabs()) {
+      if (tabs::TabInterface* tab = handle.Get()) {
+        selected_tabs.insert(tab);
+      }
+    }
     for (auto& observer : observers_) {
       observer.OnHighlightedTabsChanged(*this, selected_tabs);
     }

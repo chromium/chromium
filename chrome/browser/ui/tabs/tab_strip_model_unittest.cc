@@ -101,10 +101,16 @@ struct ObservedSelectionChange {
 
   explicit ObservedSelectionChange(
       const TabStripSelectionChange& selection_change) {
-    old_tab = selection_change.old_tab ? selection_change.old_tab->GetHandle()
-                                       : tabs::TabHandle::Null();
-    new_tab = selection_change.new_tab ? selection_change.new_tab->GetHandle()
-                                       : tabs::TabHandle::Null();
+    EXPECT_EQ(selection_change.old_state.active_tab_handle(),
+              selection_change.old_tab ? selection_change.old_tab->GetHandle()
+                                       : tabs::TabHandle::Null());
+    EXPECT_EQ(selection_change.new_state.active_tab_handle(),
+              selection_change.new_tab ? selection_change.new_tab->GetHandle()
+                                       : tabs::TabHandle::Null());
+    old_tab = selection_change.old_state.active_tab_handle();
+    new_tab = selection_change.new_state.active_tab_handle();
+    old_state = selection_change.old_state;
+    new_state = selection_change.new_state;
 
     old_model = selection_change.old_model;
     new_model = selection_change.new_model;
@@ -112,6 +118,8 @@ struct ObservedSelectionChange {
 
   tabs::TabHandle old_tab = tabs::TabHandle::Null();
   tabs::TabHandle new_tab = tabs::TabHandle::Null();
+  tabs::TabStripModelSelectionState old_state;
+  tabs::TabStripModelSelectionState new_state;
 
   ui::ListSelectionModel old_model;
   ui::ListSelectionModel new_model;
@@ -9941,6 +9949,64 @@ TEST_F(TabStripModelTest, CommandCopyLinks) {
   EXPECT_EQ(urls[0].url, GURL("https://example.com/one"));
   EXPECT_EQ(urls[1].url, GURL("https://example.com/two"));
 
+  tabstrip()->CloseAllTabs();
+}
+
+TEST_F(TabStripModelTest, SetSelectionFromModel_PrunesDestroyedAndForeignTabs) {
+  PrepareTabstripForSelectionTest(tabstrip(), /*tab_count=*/3,
+                                  /*pinned_count=*/0,
+                                  /*selected_tabs=*/{0});
+  tabs::TabInterface* tab0_ptr = tabstrip()->GetTabAtIndex(0);
+  tabs::TabInterface* tab1_ptr = tabstrip()->GetTabAtIndex(1);
+  const tabs::TabHandle tab1 = tab1_ptr->GetHandle();
+
+  // Build a selection state with `tab0` active and `tab1` as anchor.
+  tabs::TabStripModelSelectionState saved_state(tabstrip());
+  saved_state.SetSelectedTabs({tab0_ptr, tab1_ptr}, /*active_tab=*/tab0_ptr,
+                              /*anchor_tab=*/tab1_ptr);
+
+  // Also add a tab belonging to a different TabStripModel.
+  TestTabStripModelDelegate other_delegate;
+  TabStripModel other_strip(&other_delegate, profile());
+  other_strip.AppendWebContents(CreateWebContents(), true);
+  const tabs::TabHandle foreign_tab = other_strip.GetTabAtIndex(0)->GetHandle();
+  saved_state.AddTabToSelection(foreign_tab);
+
+  // Destroy `tab1` before applying `saved_state`.
+  tabstrip()->CloseTab(tab1, TabCloseTypes::CLOSE_NONE);
+  ASSERT_EQ(nullptr, tab1.Get());
+
+  tabstrip()->SetSelectionFromModel(saved_state);
+
+  // Only `tab0` belongs to `tabstrip()` and is alive.
+  EXPECT_EQ(1u, tabstrip()->selection_model().size());
+  EXPECT_FALSE(tabstrip()->selection_model().IsSelected(tab1));
+  EXPECT_FALSE(tabstrip()->selection_model().IsSelected(foreign_tab));
+  EXPECT_NE(nullptr, tabstrip()->selection_model().anchor_tab());
+  EXPECT_TRUE(tabstrip()
+                  ->selection_model()
+                  .GetListSelectionModel()
+                  .anchor()
+                  .has_value());
+
+  other_strip.CloseAllTabs();
+  tabstrip()->CloseAllTabs();
+}
+
+TEST_F(TabStripModelTest, SetSelectionFromModel_DetachedSelectionState) {
+  PrepareTabstripForSelectionTest(tabstrip(), /*tab_count=*/3,
+                                  /*pinned_count=*/0,
+                                  /*selected_tabs=*/{0, 1});
+  ASSERT_EQ(0, tabstrip()->active_index());
+  tabstrip()->ActivateTabAt(2);
+  ObservedSelectionChange change = observer()->GetLatestSelectionChange();
+  ASSERT_EQ(2, tabstrip()->active_index());
+  // Restoring `old_state` (a detached `TabStripModelSelectionState` where
+  // `model_ == nullptr`) should restore the selection without clobbering
+  // `TabStripModel::selection_model_`'s `model_` back-pointer.
+  tabstrip()->SetSelectionFromModel(change.old_state);
+  ExpectSelectionIsExactly(tabstrip(), {0, 1});
+  EXPECT_EQ(0, tabstrip()->active_index());
   tabstrip()->CloseAllTabs();
 }
 

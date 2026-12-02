@@ -230,4 +230,23 @@ TEST_F(TabStripModelSelectionStateTest, FocusedGroupValidity) {
   EXPECT_FALSE(state3.Valid());
 }
 
+TEST_F(TabStripModelSelectionStateTest, HandleResolutionAfterTabDestroyed) {
+  const TabHandle tab1_handle = tab1_->GetHandle();
+  const TabHandle tab2_handle = tab2_->GetHandle();
+  TabStripModelSelectionState state({tab1_handle, tab2_handle}, tab1_handle,
+                                    tab2_handle);
+  EXPECT_EQ(tab1_.get(), state.active_tab());
+  EXPECT_EQ(tab2_.get(), state.anchor_tab());
+  EXPECT_EQ(tab1_handle, state.active_tab_handle());
+  EXPECT_EQ(tab2_handle, state.anchor_tab_handle());
+  EXPECT_TRUE(state.IsSelected(tab1_handle));
+
+  // Destroying tab1_ invalidates its handle lookup without dangling pointers.
+  tab1_.reset();
+  EXPECT_EQ(nullptr, state.active_tab());
+  EXPECT_EQ(tab1_handle, state.active_tab_handle());
+  EXPECT_EQ(tab2_.get(), state.anchor_tab());
+  EXPECT_TRUE(state.IsSelected(tab1_handle));
+}
+
 }  // namespace tabs
