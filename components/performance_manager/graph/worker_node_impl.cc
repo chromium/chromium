@@ -4,6 +4,7 @@
 
 #include "components/performance_manager/graph/worker_node_impl.h"
 
+#include "base/check.h"
 #include "base/memory/raw_ptr.h"
 #include "components/performance_manager/graph/frame_node_impl.h"
 #include "components/performance_manager/graph/process_node_impl.h"
@@ -33,9 +34,9 @@ WorkerNodeImpl::WorkerNodeImpl(const base::UnguessableToken& browser_context_id,
 
 WorkerNodeImpl::~WorkerNodeImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(client_frames_.empty());
-  DCHECK(client_workers_.empty());
-  DCHECK(child_workers_.empty());
+  CHECK(client_frames_.empty());
+  CHECK(client_workers_.empty());
+  CHECK(child_workers_.empty());
 }
 
 WorkerNode::WorkerType WorkerNodeImpl::GetWorkerType() const {

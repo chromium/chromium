@@ -110,8 +110,10 @@ PageNodeImpl::PageNodeImpl(base::WeakPtr<content::WebContents> web_contents,
 
 PageNodeImpl::~PageNodeImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK_EQ(nullptr, opener_frame_node_);
-  DCHECK_EQ(nullptr, embedder_frame_node_);
+  CHECK(!opener_frame_node_);
+  CHECK(!embedder_frame_node_);
+  CHECK(main_frame_nodes_.empty());
+  CHECK_EQ(0u, frame_node_count_);
 }
 
 const base::UnguessableToken& PageNodeImpl::GetBrowserContextID() const {

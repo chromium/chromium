@@ -103,9 +103,10 @@ FrameNodeImpl::FrameNodeImpl(
 
 FrameNodeImpl::~FrameNodeImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(child_worker_nodes_.empty());
-  DCHECK(opened_page_nodes_.empty());
-  DCHECK(embedded_page_nodes_.empty());
+  CHECK(child_frame_nodes_.empty());
+  CHECK(child_worker_nodes_.empty());
+  CHECK(opened_page_nodes_.empty());
+  CHECK(embedded_page_nodes_.empty());
 }
 
 void FrameNodeImpl::SetOuterDocumentForInnerFrameRoot(
