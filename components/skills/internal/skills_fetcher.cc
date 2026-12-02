@@ -33,6 +33,7 @@ constexpr net::NetworkTrafficAnnotationTag kSkillsFetcherNetworkTag =
           "to save a skill."
         data: "OAuth2 access token."
         destination: GOOGLE_OWNED_SERVICE
+        api_service_name: "chromeskills.pa.googleapis.com"
         user_data {
             type: ACCESS_TOKEN
         }

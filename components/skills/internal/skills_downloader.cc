@@ -34,12 +34,13 @@ constexpr net::NetworkTrafficAnnotationTag kSkillsDownloaderNetworkTag =
         sender: "Skills Service"
         description:
           "Downloads a list of first-party agent prompts, also called skills, "
-          "that are accessible to users via chrome://skills/discover-skills."
+          "that are accessible to users via chrome://skills/browse."
         trigger:
-          "Triggered on chrome://skills/discover-skills page load or attempt "
+          "Triggered on chrome://skills/browse page load or attempt "
           "to save a skill."
         data: "None"
         destination: GOOGLE_OWNED_SERVICE
+        static_content: true
         user_data {
             type: NONE
         }
