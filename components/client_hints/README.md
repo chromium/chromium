@@ -163,7 +163,7 @@ The canonical enum for client hint tokens is [network::mojom::WebClientHintsType
 
 *   Add the header name to the map in `kClientHintToNameMap` in [/services/network/public/cpp/client_hints.h].
 *   Add an enum value to `WebFeature` in [/third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom] and run [/tools/metrics/histograms/update_use_counter_feature_enum.py] to update the enum in [/tools/metrics/histograms/enums.xml].
-*   Map the hint to the web feature in `MakeClientHintToWebFeatureMap` in [/third_party/blink/renderer/core/loader/frame_client_hints_preferences_context.cc].
+*   Map the hint to the web feature in `ClientHintToWebFeature` in [/third_party/blink/renderer/core/loader/frame_client_hints_preferences_context.cc].
 *   Update the `static_assert` for `network::mojom::WebClientHintsType::kMaxValue` in [/content/browser/client_hints/client_hints.cc], leaving a TODO for your implementation.
 *   Add a permissions policy in [/services/network/public/cpp/permissions_policy/permissions_policy_features.json5]. Note that the entries in this file are in lexical order by name.
 *   Add an entry to the end of [/services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom] and run [/tools/metrics/histograms/update_permissions_policy_enum.py] to update [tools/metrics/histograms/enums.xml].

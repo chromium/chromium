@@ -4,89 +4,77 @@
 
 #include "third_party/blink/renderer/core/loader/frame_client_hints_preferences_context.h"
 
-#include <algorithm>
-
-#include "base/no_destructor.h"
+#include "base/notreached.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
-#include "services/network/public/cpp/client_hints.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
-#include "third_party/blink/renderer/platform/wtf/hash_map.h"
 
 namespace blink {
 
 namespace {
 
-using ClientHintToWebFeatureMap =
-    HashMap<network::mojom::WebClientHintsType, WebFeature>;
-
-ClientHintToWebFeatureMap MakeClientHintToWebFeatureMap() {
-  // Mapping from WebClientHintsType to WebFeature. The ordering should match
-  // the ordering of enums in WebClientHintsType for readability.
-  return {
-      {network::mojom::WebClientHintsType::kDeviceMemory_DEPRECATED,
-       WebFeature::kClientHintsDeviceMemory_DEPRECATED},
-      {network::mojom::WebClientHintsType::kDpr_DEPRECATED,
-       WebFeature::kClientHintsDPR_DEPRECATED},
-      {network::mojom::WebClientHintsType::kResourceWidth_DEPRECATED,
-       WebFeature::kClientHintsResourceWidth_DEPRECATED},
-      {network::mojom::WebClientHintsType::kViewportWidth_DEPRECATED,
-       WebFeature::kClientHintsViewportWidth_DEPRECATED},
-      {network::mojom::WebClientHintsType::kRtt_DEPRECATED,
-       WebFeature::kClientHintsRtt_DEPRECATED},
-      {network::mojom::WebClientHintsType::kDownlink_DEPRECATED,
-       WebFeature::kClientHintsDownlink_DEPRECATED},
-      {network::mojom::WebClientHintsType::kEct_DEPRECATED,
-       WebFeature::kClientHintsEct_DEPRECATED},
-      {network::mojom::WebClientHintsType::kUA, WebFeature::kClientHintsUA},
-      {network::mojom::WebClientHintsType::kUAArch,
-       WebFeature::kClientHintsUAArch},
-      {network::mojom::WebClientHintsType::kUAPlatform,
-       WebFeature::kClientHintsUAPlatform},
-      {network::mojom::WebClientHintsType::kUAModel,
-       WebFeature::kClientHintsUAModel},
-      {network::mojom::WebClientHintsType::kUAMobile,
-       WebFeature::kClientHintsUAMobile},
-      {network::mojom::WebClientHintsType::kUAFullVersion,
-       WebFeature::kClientHintsUAFullVersion},
-      {network::mojom::WebClientHintsType::kUAPlatformVersion,
-       WebFeature::kClientHintsUAPlatformVersion},
-      {network::mojom::WebClientHintsType::kPrefersColorScheme,
-       WebFeature::kClientHintsPrefersColorScheme},
-      {network::mojom::WebClientHintsType::kUABitness,
-       WebFeature::kClientHintsUABitness},
-      {network::mojom::WebClientHintsType::kViewportHeight,
-       WebFeature::kClientHintsViewportHeight},
-      {network::mojom::WebClientHintsType::kDeviceMemory,
-       WebFeature::kClientHintsDeviceMemory},
-      {network::mojom::WebClientHintsType::kDpr, WebFeature::kClientHintsDPR},
-      {network::mojom::WebClientHintsType::kResourceWidth,
-       WebFeature::kClientHintsResourceWidth},
-      {network::mojom::WebClientHintsType::kViewportWidth,
-       WebFeature::kClientHintsViewportWidth},
-      {network::mojom::WebClientHintsType::kUAFullVersionList,
-       WebFeature::kClientHintsUAFullVersionList},
-      {network::mojom::WebClientHintsType::kUAWoW64,
-       WebFeature::kClientHintsUAWoW64},
-      {network::mojom::WebClientHintsType::kSaveData,
-       WebFeature::kClientHintsSaveData},
-      {network::mojom::WebClientHintsType::kPrefersReducedMotion,
-       WebFeature::kClientHintsPrefersReducedMotion},
-      {network::mojom::WebClientHintsType::kUAFormFactors,
-       WebFeature::kClientHintsUAFormFactors},
-      {network::mojom::WebClientHintsType::kPrefersReducedTransparency,
-       WebFeature::kClientHintsPrefersReducedTransparency},
-  };
-}
-
-const ClientHintToWebFeatureMap& GetClientHintToWebFeatureMap() {
-  DCHECK_EQ(network::kClientHintToNameMap.size(),
-            MakeClientHintToWebFeatureMap().size());
-  static const base::NoDestructor<ClientHintToWebFeatureMap> map(
-      MakeClientHintToWebFeatureMap());
-  return *map;
+// Mapping from WebClientHintsType to WebFeature. The ordering should match
+// the ordering of enums in WebClientHintsType for readability.
+WebFeature ClientHintToWebFeature(network::mojom::WebClientHintsType type) {
+  switch (type) {
+    case network::mojom::WebClientHintsType::kDeviceMemory_DEPRECATED:
+      return WebFeature::kClientHintsDeviceMemory_DEPRECATED;
+    case network::mojom::WebClientHintsType::kDpr_DEPRECATED:
+      return WebFeature::kClientHintsDPR_DEPRECATED;
+    case network::mojom::WebClientHintsType::kResourceWidth_DEPRECATED:
+      return WebFeature::kClientHintsResourceWidth_DEPRECATED;
+    case network::mojom::WebClientHintsType::kViewportWidth_DEPRECATED:
+      return WebFeature::kClientHintsViewportWidth_DEPRECATED;
+    case network::mojom::WebClientHintsType::kRtt_DEPRECATED:
+      return WebFeature::kClientHintsRtt_DEPRECATED;
+    case network::mojom::WebClientHintsType::kDownlink_DEPRECATED:
+      return WebFeature::kClientHintsDownlink_DEPRECATED;
+    case network::mojom::WebClientHintsType::kEct_DEPRECATED:
+      return WebFeature::kClientHintsEct_DEPRECATED;
+    case network::mojom::WebClientHintsType::kUA:
+      return WebFeature::kClientHintsUA;
+    case network::mojom::WebClientHintsType::kUAArch:
+      return WebFeature::kClientHintsUAArch;
+    case network::mojom::WebClientHintsType::kUAPlatform:
+      return WebFeature::kClientHintsUAPlatform;
+    case network::mojom::WebClientHintsType::kUAModel:
+      return WebFeature::kClientHintsUAModel;
+    case network::mojom::WebClientHintsType::kUAMobile:
+      return WebFeature::kClientHintsUAMobile;
+    case network::mojom::WebClientHintsType::kUAFullVersion:
+      return WebFeature::kClientHintsUAFullVersion;
+    case network::mojom::WebClientHintsType::kUAPlatformVersion:
+      return WebFeature::kClientHintsUAPlatformVersion;
+    case network::mojom::WebClientHintsType::kPrefersColorScheme:
+      return WebFeature::kClientHintsPrefersColorScheme;
+    case network::mojom::WebClientHintsType::kUABitness:
+      return WebFeature::kClientHintsUABitness;
+    case network::mojom::WebClientHintsType::kViewportHeight:
+      return WebFeature::kClientHintsViewportHeight;
+    case network::mojom::WebClientHintsType::kDeviceMemory:
+      return WebFeature::kClientHintsDeviceMemory;
+    case network::mojom::WebClientHintsType::kDpr:
+      return WebFeature::kClientHintsDPR;
+    case network::mojom::WebClientHintsType::kResourceWidth:
+      return WebFeature::kClientHintsResourceWidth;
+    case network::mojom::WebClientHintsType::kViewportWidth:
+      return WebFeature::kClientHintsViewportWidth;
+    case network::mojom::WebClientHintsType::kUAFullVersionList:
+      return WebFeature::kClientHintsUAFullVersionList;
+    case network::mojom::WebClientHintsType::kUAWoW64:
+      return WebFeature::kClientHintsUAWoW64;
+    case network::mojom::WebClientHintsType::kSaveData:
+      return WebFeature::kClientHintsSaveData;
+    case network::mojom::WebClientHintsType::kPrefersReducedMotion:
+      return WebFeature::kClientHintsPrefersReducedMotion;
+    case network::mojom::WebClientHintsType::kUAFormFactors:
+      return WebFeature::kClientHintsUAFormFactors;
+    case network::mojom::WebClientHintsType::kPrefersReducedTransparency:
+      return WebFeature::kClientHintsPrefersReducedTransparency;
+  }
+  NOTREACHED();
 }
 
 }  // namespace
@@ -105,8 +93,7 @@ ukm::UkmRecorder* FrameClientHintsPreferencesContext::GetUkmRecorder() {
 
 void FrameClientHintsPreferencesContext::CountClientHints(
     network::mojom::WebClientHintsType type) {
-  UseCounter::Count(*frame_->GetDocument(),
-                    GetClientHintToWebFeatureMap().at(type));
+  UseCounter::Count(*frame_->GetDocument(), ClientHintToWebFeature(type));
 }
 
 }  // namespace blink
