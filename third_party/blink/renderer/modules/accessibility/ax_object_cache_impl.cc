@@ -1877,9 +1877,7 @@ void AXObjectCacheImpl::Remove(AXID ax_id, bool notify_parent) {
   obj->Detach();
 
   // Remove the object.
-  // TODO(accessibility) We don't use the return value, can we use .erase()
-  // and it will still make sure that the object is cleaned up?
-  objects_.Take(ax_id);
+  objects_.erase(ax_id);
 
   // Removing an aria-modal dialog can affect the entire tree.
   if (active_aria_modal_dialog_ &&
