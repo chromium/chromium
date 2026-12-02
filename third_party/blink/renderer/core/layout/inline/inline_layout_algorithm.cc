@@ -530,6 +530,13 @@ void InlineLayoutAlgorithm::CreateLine(const LineLayoutOpportunity& opportunity,
     PlaceFloatingObjects(line_box_metrics, opportunity,
                          line_info->ComputeBlockStartAdjustment(), line_info,
                          line_box);
+    if (RuntimeEnabledFeatures::RubyDeferFloatsEnabled()) {
+      for (const auto& annotation_line : line_container->AnnotationLineList()) {
+        PlaceFloatingObjects(line_box_metrics, opportunity,
+                             line_info->ComputeBlockStartAdjustment(),
+                             line_info, annotation_line.line_items);
+      }
+    }
   }
 
   // Apply any relative positioned offsets to *items* which have relative

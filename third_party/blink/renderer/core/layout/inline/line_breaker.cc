@@ -3639,6 +3639,13 @@ InlineItemResult* LineBreaker::AddRubyColumnResult(
 
   column_result->text_offset.end = annotation_line_list[0].EndTextOffset();
   column_result->should_create_line_box = true;
+  if (RuntimeEnabledFeatures::RubyDeferFloatsEnabled() &&
+      (HasUnpositionedFloats(base_line_info.Results()) ||
+       std::ranges::any_of(annotation_line_list, [](const LineInfo& line) {
+         return HasUnpositionedFloats(line.Results());
+       }))) {
+    column_result->has_unpositioned_floats = true;
+  }
   column_result->can_break_after = CanBreakAfterRubyColumn(
       *column_result, annotation_data_list[0].end_item_index);
 
@@ -3785,6 +3792,15 @@ void LineBreaker::HandleFloat(const InlineItem& item,
   // If we are currently computing our min/max-content size, simply append the
   // unpositioned floats to |LineInfo| and abort.
   if (IsComputingContentSize() || mode_ != LineBreakerMode::kContent) {
+    return;
+  }
+
+  // Defer floats inside ruby sub-lines to InlineLayoutAlgorithm::CreateLine()
+  // because sub-LineBreakers use a temporary ExclusionSpace and sub-LineInfo
+  // whose parallel-flow break tokens are not propagated to the outer line.
+  if (parent_breaker_ && RuntimeEnabledFeatures::RubyDeferFloatsEnabled()) {
+    DCHECK(!float_break_token);
+    item_result->has_unpositioned_floats = true;
     return;
   }
 

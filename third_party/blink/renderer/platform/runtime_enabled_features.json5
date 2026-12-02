@@ -5747,6 +5747,11 @@
       status: "stable",
     },
     {
+      // https://crbug.com/591253706
+      name: "RubyDeferFloats",
+      status: "stable",
+    },
+    {
       // Prevents PositionLeadingFloats from positioning floats inside ruby
       // columns, and verifies leading float item indices match in
       // LineBreaker::HandleFloat. https://crbug.com/589800513
