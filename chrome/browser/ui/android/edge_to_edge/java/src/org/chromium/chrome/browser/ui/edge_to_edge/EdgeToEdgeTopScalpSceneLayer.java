@@ -166,7 +166,8 @@ public class EdgeToEdgeTopScalpSceneLayer extends SceneOverlayLayer implements S
         JniRawPtr<NativeEdgeToEdgeTopScalpSceneLayer> init(EdgeToEdgeTopScalpSceneLayer self);
 
         void setContentTree(
-                JniPtr<NativeEdgeToEdgeTopScalpSceneLayer> self, SceneLayer contentTree);
+                JniPtr<NativeEdgeToEdgeTopScalpSceneLayer> self,
+                @JniType("android::SceneLayer*") SceneLayer contentTree);
 
         void updateEdgeToEdgeTopScalpLayer(
                 JniPtr<NativeEdgeToEdgeTopScalpSceneLayer> self,

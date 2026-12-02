@@ -31,8 +31,7 @@ class ToolbarSwipeSceneLayer : public SceneLayer {
                    float x,
                    float y);
 
-  void SetTabContentManager(
-      const base::android::JavaRef<jobject>& jtab_content_manager);
+  void SetTabContentManager(TabContentManager* tab_content_manager);
 
   bool ShouldShowBackground() override;
 

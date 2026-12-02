@@ -58,10 +58,7 @@ void StatusIndicatorSceneLayer::UpdateStatusIndicatorLayer(
       gfx::PointF(0, visible_height - resource->size().height()));
 }
 
-void StatusIndicatorSceneLayer::SetContentTree(
-    JNIEnv* env,
-    const JavaRef<jobject>& jcontent_tree) {
-  SceneLayer* content_tree = FromJavaObject(env, jcontent_tree);
+void StatusIndicatorSceneLayer::SetContentTree(SceneLayer* content_tree) {
   if (!content_tree || !content_tree->layer())
     return;
 

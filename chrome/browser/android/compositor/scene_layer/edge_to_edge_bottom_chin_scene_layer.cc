@@ -86,10 +86,7 @@ void EdgeToEdgeBottomChinSceneLayer::UpdateEdgeToEdgeBottomChinLayer(
   }
 }
 
-void EdgeToEdgeBottomChinSceneLayer::SetContentTree(
-    JNIEnv* env,
-    const JavaRef<jobject>& jcontent_tree) {
-  SceneLayer* content_tree = FromJavaObject(env, jcontent_tree);
+void EdgeToEdgeBottomChinSceneLayer::SetContentTree(SceneLayer* content_tree) {
   if (!content_tree || !content_tree->layer()) {
     return;
   }

@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.toolbar.top;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -135,7 +136,9 @@ public class TopToolbarSceneLayer extends SceneOverlayLayer {
     public interface Natives {
         long init(TopToolbarSceneLayer self);
 
-        void setContentTree(long nativeTopToolbarSceneLayer, SceneLayer contentTree);
+        void setContentTree(
+                long nativeTopToolbarSceneLayer,
+                @JniType("android::SceneLayer*") SceneLayer contentTree);
 
         void updateToolbarLayer(
                 long nativeTopToolbarSceneLayer,

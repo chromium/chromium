@@ -42,8 +42,7 @@ class StaticTabSceneLayer : public SceneLayer {
                       float y,
                       const base::android::JavaRef<jobject>& joffset_tag);
 
-  void SetTabContentManager(
-      const base::android::JavaRef<jobject>& jtab_content_manager);
+  void SetTabContentManager(TabContentManager* tab_content_manager);
 
  private:
   scoped_refptr<android::ContentLayer> content_layer_;

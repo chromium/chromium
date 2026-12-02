@@ -109,7 +109,9 @@ class OverscrollSceneLayer extends SceneOverlayLayer {
                 int width,
                 int height);
 
-        void setContentTree(JniPtr<NativeOverscrollSceneLayer> self, SceneLayer contentTree);
+        void setContentTree(
+                JniPtr<NativeOverscrollSceneLayer> self,
+                @JniType("android::SceneLayer*") SceneLayer contentTree);
 
         boolean update(
                 JniPtr<NativeOverscrollSceneLayer> self,

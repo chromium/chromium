@@ -134,7 +134,9 @@ public class BookmarkBarSceneLayer extends SceneOverlayLayer implements SceneOve
     public interface Natives {
         JniRawPtr<NativeBookmarkBarSceneLayer> init(BookmarkBarSceneLayer self);
 
-        void setContentTree(JniPtr<NativeBookmarkBarSceneLayer> self, SceneLayer contentTree);
+        void setContentTree(
+                JniPtr<NativeBookmarkBarSceneLayer> self,
+                @JniType("android::SceneLayer*") SceneLayer contentTree);
 
         void updateBookmarkBarLayer(
                 JniPtr<NativeBookmarkBarSceneLayer> self,

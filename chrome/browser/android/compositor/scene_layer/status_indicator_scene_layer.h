@@ -36,8 +36,7 @@ class StatusIndicatorSceneLayer : public SceneLayer {
       int32_t top_offset,
       int32_t visible_height);
 
-  void SetContentTree(JNIEnv* env,
-                      const base::android::JavaRef<jobject>& jcontent_tree);
+  void SetContentTree(SceneLayer* content_tree);
 
   SkColor GetBackgroundColor() override;
   bool ShouldShowBackground() override;

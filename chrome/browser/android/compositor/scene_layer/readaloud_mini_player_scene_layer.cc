@@ -42,10 +42,7 @@ void ReadAloudMiniPlayerSceneLayer::UpdateReadAloudMiniPlayerLayer(
   view_layer_->SetBackgroundColor(SkColor4f::FromColor(color_argb));
 }
 
-void ReadAloudMiniPlayerSceneLayer::SetContentTree(
-    JNIEnv* env,
-    const JavaRef<jobject>& jcontent_tree) {
-  SceneLayer* content_tree = FromJavaObject(env, jcontent_tree);
+void ReadAloudMiniPlayerSceneLayer::SetContentTree(SceneLayer* content_tree) {
   if (!content_tree || !content_tree->layer()) {
     return;
   }

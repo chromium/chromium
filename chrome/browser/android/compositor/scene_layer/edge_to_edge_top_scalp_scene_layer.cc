@@ -54,10 +54,7 @@ void EdgeToEdgeTopScalpSceneLayer::UpdateEdgeToEdgeTopScalpLayer(
   view_layer_->SetBounds(gfx::Size(container_width, container_height));
 }
 
-void EdgeToEdgeTopScalpSceneLayer::SetContentTree(
-    JNIEnv* env,
-    const JavaRef<jobject>& jcontent_tree) {
-  SceneLayer* content_tree = FromJavaObject(env, jcontent_tree);
+void EdgeToEdgeTopScalpSceneLayer::SetContentTree(SceneLayer* content_tree) {
   if (!content_tree || !content_tree->layer()) {
     return;
   }

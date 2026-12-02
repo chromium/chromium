@@ -166,4 +166,13 @@ class TabContentManager : public thumbnail::ThumbnailCacheObserver {
 
 }  // namespace android
 
+namespace jni_zero {
+template <>
+inline android::TabContentManager* FromJniType<android::TabContentManager*>(
+    JNIEnv* env,
+    const JavaRef<jobject>& j_obj) {
+  return android::TabContentManager::FromJavaObject(j_obj);
+}
+}  // namespace jni_zero
+
 #endif  // CHROME_BROWSER_ANDROID_COMPOSITOR_TAB_CONTENT_MANAGER_H_

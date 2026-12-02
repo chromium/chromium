@@ -126,4 +126,13 @@ class LayerTitleCache {
 
 }  // namespace android
 
+namespace jni_zero {
+template <>
+inline android::LayerTitleCache* FromJniType<android::LayerTitleCache*>(
+    JNIEnv* env,
+    const JavaRef<jobject>& j_obj) {
+  return android::LayerTitleCache::FromJavaObject(j_obj);
+}
+}  // namespace jni_zero
+
 #endif  // CHROME_BROWSER_ANDROID_COMPOSITOR_LAYER_TITLE_CACHE_H_

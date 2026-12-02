@@ -138,7 +138,8 @@ public class ReadAloudMiniPlayerSceneLayer extends SceneOverlayLayer implements 
         JniRawPtr<NativeReadAloudMiniPlayerSceneLayer> init(ReadAloudMiniPlayerSceneLayer self);
 
         void setContentTree(
-                JniPtr<NativeReadAloudMiniPlayerSceneLayer> self, SceneLayer contentTree);
+                JniPtr<NativeReadAloudMiniPlayerSceneLayer> self,
+                @JniType("android::SceneLayer*") SceneLayer contentTree);
 
         void updateReadAloudMiniPlayerLayer(
                 JniPtr<NativeReadAloudMiniPlayerSceneLayer> self,

@@ -50,9 +50,8 @@ void ToolbarSwipeSceneLayer::UpdateLayer(int32_t id,
 }
 
 void ToolbarSwipeSceneLayer::SetTabContentManager(
-    const base::android::JavaRef<jobject>& jtab_content_manager) {
-  tab_content_manager_ =
-      TabContentManager::FromJavaObject(jtab_content_manager);
+    TabContentManager* tab_content_manager) {
+  tab_content_manager_ = tab_content_manager;
 
   left_content_layer_ = ContentLayer::Create(tab_content_manager_);
   layer()->AddChild(left_content_layer_->layer());

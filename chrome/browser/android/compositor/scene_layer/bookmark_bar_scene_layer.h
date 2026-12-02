@@ -22,8 +22,7 @@ class BookmarkBarSceneLayer : public SceneLayer {
   BookmarkBarSceneLayer& operator=(const BookmarkBarSceneLayer&) = delete;
   ~BookmarkBarSceneLayer() override;
 
-  void SetContentTree(JNIEnv* env,
-                      const base::android::JavaRef<jobject>& jcontent_tree);
+  void SetContentTree(SceneLayer* content_tree);
 
   void UpdateBookmarkBarLayer(
       JNIEnv* env,

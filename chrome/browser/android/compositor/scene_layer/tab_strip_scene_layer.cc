@@ -293,9 +293,7 @@ void TabStripSceneLayer::SetProfile(Profile* profile) {
   static_cast<TabStripRootLayer*>(layer().get())->SetProfile(profile);
 }
 
-void TabStripSceneLayer::SetContentTree(JNIEnv* env,
-                                        const JavaRef<jobject>& jcontent_tree) {
-  SceneLayer* content_tree = FromJavaObject(env, jcontent_tree);
+void TabStripSceneLayer::SetContentTree(SceneLayer* content_tree) {
   if (content_tree_ &&
       (!content_tree_->layer()->parent() ||
        content_tree_->layer()->parent()->id() != layer()->id())) {
@@ -318,13 +316,13 @@ void TabStripSceneLayer::SetContentTree(JNIEnv* env,
 void TabStripSceneLayer::BeginBuildingFrame(
     bool visible,
     const JavaRef<jobject>& jresource_manager,
-    const JavaRef<jobject>& jlayer_title_cache) {
+    LayerTitleCache* layer_title_cache) {
   write_index_ = 0;
   group_write_index_ = 0;
   background_layer_->SetHideLayerAndSubtree(!visible);
   resource_manager_ =
       ui::ResourceManagerImpl::FromJavaObject(jresource_manager);
-  layer_title_cache_ = LayerTitleCache::FromJavaObject(jlayer_title_cache);
+  layer_title_cache_ = layer_title_cache;
 }
 
 void TabStripSceneLayer::FinishBuildingFrame() {

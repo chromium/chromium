@@ -63,4 +63,13 @@ class SceneLayer {
 
 }  // namespace android
 
+namespace jni_zero {
+template <>
+inline android::SceneLayer* FromJniType<android::SceneLayer*>(
+    JNIEnv* env,
+    const JavaRef<jobject>& j_obj) {
+  return android::SceneLayer::FromJavaObject(env, j_obj);
+}
+}  // namespace jni_zero
+
 #endif  // CHROME_BROWSER_UI_ANDROID_LAYOUTS_SCENE_LAYER_H_

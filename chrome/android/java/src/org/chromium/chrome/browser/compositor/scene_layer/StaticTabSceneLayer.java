@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.compositor.scene_layer;
 import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -118,6 +119,7 @@ public class StaticTabSceneLayer extends SceneLayer {
                 @Nullable OffsetTag contentLayerOffsetToken);
 
         void setTabContentManager(
-                long nativeStaticTabSceneLayer, TabContentManager tabContentManager);
+                long nativeStaticTabSceneLayer,
+                @JniType("android::TabContentManager*") TabContentManager tabContentManager);
     }
 }

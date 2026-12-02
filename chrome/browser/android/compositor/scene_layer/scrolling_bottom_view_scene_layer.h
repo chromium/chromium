@@ -43,8 +43,7 @@ class ScrollingBottomViewSceneLayer : public SceneLayer {
       int32_t bottom_padding,
       int32_t content_height);
 
-  void SetContentTree(JNIEnv* env,
-                      const base::android::JavaRef<jobject>& jcontent_tree);
+  void SetContentTree(SceneLayer* content_tree);
 
   SkColor GetBackgroundColor() override;
 

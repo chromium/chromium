@@ -63,8 +63,7 @@ class TopToolbarSceneLayer : public SceneLayer {
                          bool progress_bar_visual_update_available,
                          bool visible);
 
-  void SetContentTree(JNIEnv* env,
-                      const base::android::JavaRef<jobject>& jcontent_tree);
+  void SetContentTree(SceneLayer* content_tree);
 
   SkColor GetBackgroundColor() override;
 

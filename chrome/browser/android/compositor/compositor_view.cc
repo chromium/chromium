@@ -57,10 +57,7 @@ static jni_zero::JniUniquePtr<CompositorView> JNI_CompositorView_Init(
     JNIEnv* env,
     const JavaRef<jobject>& obj,
     ui::WindowAndroid* window_android,
-    const JavaRef<jobject>& jtab_content_manager) {
-  TabContentManager* tab_content_manager =
-      TabContentManager::FromJavaObject(jtab_content_manager);
-
+    TabContentManager* tab_content_manager) {
   CHECK(tab_content_manager, base::NotFatalUntil::M161);
 
   // TODO(clholgat): Remove the compositor tabstrip flag.
@@ -320,10 +317,7 @@ void CompositorView::SetOverlayXrFullScreenMode(bool enabled) {
   compositor_->SetNeedsComposite();
 }
 
-void CompositorView::SetSceneLayer(JNIEnv* env,
-                                   const JavaRef<jobject>& jscene_layer) {
-  SceneLayer* scene_layer = SceneLayer::FromJavaObject(env, jscene_layer);
-
+void CompositorView::SetSceneLayer(SceneLayer* scene_layer) {
   if (scene_layer_ != scene_layer) {
     // The old tree should be detached only if it is not the cached layer or
     // the cached layer is not somewhere in the new root.

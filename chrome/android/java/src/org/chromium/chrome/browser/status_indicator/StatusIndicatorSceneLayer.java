@@ -135,7 +135,9 @@ class StatusIndicatorSceneLayer extends SceneOverlayLayer implements SceneOverla
     interface Natives {
         JniRawPtr<NativeStatusIndicatorSceneLayer> init(StatusIndicatorSceneLayer self);
 
-        void setContentTree(JniPtr<NativeStatusIndicatorSceneLayer> self, SceneLayer contentTree);
+        void setContentTree(
+                JniPtr<NativeStatusIndicatorSceneLayer> self,
+                @JniType("android::SceneLayer*") SceneLayer contentTree);
 
         void updateStatusIndicatorLayer(
                 JniPtr<NativeStatusIndicatorSceneLayer> self,

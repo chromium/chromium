@@ -249,10 +249,7 @@ void ContextualSearchSceneLayer::OnFetchComplete(const GURL& url,
   fetcher_.reset();
 }
 
-void ContextualSearchSceneLayer::SetContentTree(
-    JNIEnv* env,
-    const JavaRef<jobject>& jcontent_tree) {
-  SceneLayer* content_tree = FromJavaObject(env, jcontent_tree);
+void ContextualSearchSceneLayer::SetContentTree(SceneLayer* content_tree) {
   if (!content_tree || !content_tree->layer())
     return;
 

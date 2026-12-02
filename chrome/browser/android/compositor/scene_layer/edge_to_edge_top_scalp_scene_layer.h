@@ -38,8 +38,7 @@ class EdgeToEdgeTopScalpSceneLayer : public SceneLayer {
       float y_offset,
       const base::android::JavaRef<jobject>& joffset_tag);
 
-  void SetContentTree(JNIEnv* env,
-                      const base::android::JavaRef<jobject>& jcontent_tree);
+  void SetContentTree(SceneLayer* content_tree);
 
   SkColor GetBackgroundColor() override;
 

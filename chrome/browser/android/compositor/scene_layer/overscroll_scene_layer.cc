@@ -84,10 +84,7 @@ void OverscrollSceneLayer::OnDetachCompositor() {
   window_->RemoveObserver(this);
 }
 
-void OverscrollSceneLayer::SetContentTree(
-    JNIEnv* env,
-    const JavaRef<jobject>& jcontent_tree) {
-  SceneLayer* content_tree = FromJavaObject(env, jcontent_tree);
+void OverscrollSceneLayer::SetContentTree(SceneLayer* content_tree) {
   if (!content_tree || !content_tree->layer()) {
     return;
   }

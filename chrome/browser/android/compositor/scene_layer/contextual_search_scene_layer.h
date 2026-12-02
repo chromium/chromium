@@ -124,8 +124,7 @@ class ContextualSearchSceneLayer : public SceneLayer,
       const GURL& url,
       const SkBitmap* bitmap) override;
 
-  void SetContentTree(JNIEnv* env,
-                      const base::android::JavaRef<jobject>& jcontent_tree);
+  void SetContentTree(SceneLayer* content_tree);
 
   void HideTree();
 

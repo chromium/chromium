@@ -1065,7 +1065,7 @@ public class CompositorView extends FrameLayout
         JniUniquePtr<NativeCompositorView> init(
                 CompositorView self,
                 @JniType("ui::WindowAndroid*") WindowAndroid windowAndroid,
-                TabContentManager tabContentManager);
+                @JniType("android::TabContentManager*") TabContentManager tabContentManager);
 
         boolean isSurfaceControlEnabled();
 
@@ -1121,7 +1121,9 @@ public class CompositorView extends FrameLayout
 
         void setOverlayXrFullScreenMode(JniPtr<NativeCompositorView> self, boolean enabled);
 
-        void setSceneLayer(JniPtr<NativeCompositorView> self, SceneLayer sceneLayer);
+        void setSceneLayer(
+                JniPtr<NativeCompositorView> self,
+                @JniType("android::SceneLayer*") SceneLayer sceneLayer);
 
         void setBackgroundColor(JniPtr<NativeCompositorView> self, int color);
 

@@ -82,8 +82,7 @@ class CompositorView : public content::CompositorClient,
   void SetOverlayImmersiveArMode(bool enabled);
   void SetOverlayXrFullScreenMode(bool enabled);
   void SetBackgroundColor(int32_t color);
-  void SetSceneLayer(JNIEnv* env,
-                     const base::android::JavaRef<jobject>& jscene_layer);
+  void SetSceneLayer(SceneLayer* scene_layer);
   void SetCompositorWindow(ui::WindowAndroid* window_android);
   void CacheBackBufferForCurrentSurface();
   void EvictCachedBackBuffer();

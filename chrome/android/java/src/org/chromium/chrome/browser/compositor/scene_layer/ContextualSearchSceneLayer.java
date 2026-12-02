@@ -285,7 +285,9 @@ public class ContextualSearchSceneLayer extends SceneOverlayLayer {
         void createContextualSearchLayer(
                 JniPtr<NativeContextualSearchSceneLayer> self, ResourceManager resourceManager);
 
-        void setContentTree(JniPtr<NativeContextualSearchSceneLayer> self, SceneLayer contentTree);
+        void setContentTree(
+                JniPtr<NativeContextualSearchSceneLayer> self,
+                @JniType("android::SceneLayer*") SceneLayer contentTree);
 
         void hideTree(JniPtr<NativeContextualSearchSceneLayer> self);
 

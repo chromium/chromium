@@ -91,10 +91,7 @@ void ScrollingBottomViewSceneLayer::UpdateScrollingBottomViewLayer(
   view_layer_->SetPosition(gfx::PointF(x_offset, texture_y_offset));
 }
 
-void ScrollingBottomViewSceneLayer::SetContentTree(
-    JNIEnv* env,
-    const JavaRef<jobject>& jcontent_tree) {
-  SceneLayer* content_tree = FromJavaObject(env, jcontent_tree);
+void ScrollingBottomViewSceneLayer::SetContentTree(SceneLayer* content_tree) {
   if (!content_tree || !content_tree->layer())
     return;
 

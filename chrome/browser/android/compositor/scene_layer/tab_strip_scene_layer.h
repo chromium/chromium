@@ -59,13 +59,12 @@ class TabStripSceneLayer : public SceneLayer {
   // button is used.
   void SetProfile(Profile* profile);
 
-  void SetContentTree(JNIEnv* env,
-                      const base::android::JavaRef<jobject>& jcontent_tree);
+  void SetContentTree(SceneLayer* content_tree);
 
   void BeginBuildingFrame(
       bool visible,
       const base::android::JavaRef<jobject>& jresource_manager,
-      const base::android::JavaRef<jobject>& jlayer_title_cache);
+      LayerTitleCache* layer_title_cache);
 
   void FinishBuildingFrame();
 

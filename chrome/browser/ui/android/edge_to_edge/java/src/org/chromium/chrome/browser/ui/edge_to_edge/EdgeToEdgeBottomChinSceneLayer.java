@@ -201,7 +201,8 @@ public class EdgeToEdgeBottomChinSceneLayer extends SceneOverlayLayer implements
         JniRawPtr<NativeEdgeToEdgeBottomChinSceneLayer> init(EdgeToEdgeBottomChinSceneLayer self);
 
         void setContentTree(
-                JniPtr<NativeEdgeToEdgeBottomChinSceneLayer> self, SceneLayer contentTree);
+                JniPtr<NativeEdgeToEdgeBottomChinSceneLayer> self,
+                @JniType("android::SceneLayer*") SceneLayer contentTree);
 
         void updateEdgeToEdgeBottomChinLayer(
                 JniPtr<NativeEdgeToEdgeBottomChinSceneLayer> self,

@@ -31,8 +31,7 @@ class ReadAloudMiniPlayerSceneLayer : public SceneLayer {
                                       int32_t container_height,
                                       int32_t bottom_offset);
 
-  void SetContentTree(JNIEnv* env,
-                      const base::android::JavaRef<jobject>& jcontent_tree);
+  void SetContentTree(SceneLayer* content_tree);
 
   SkColor GetBackgroundColor() override;
 
