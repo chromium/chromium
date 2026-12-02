@@ -584,7 +584,7 @@ bool ChromeDesktopShortcutsExist(const base::FilePath& chrome_exe) {
   return false;
 }
 
-void DeleteDesktopShortcuts(
+void DeleteProfileShortcuts(
     const std::set<base::FilePath>& shortcuts,
     bool ensure_shortcuts_remain,
     const std::optional<base::FilePath>& default_profile_path,
@@ -601,9 +601,9 @@ void DeleteDesktopShortcuts(
     SHChangeNotify(SHCNE_DELETE, SHCNF_PATH, shortcut.value().c_str(), nullptr);
   }
 
-  // If |ensure_shortcuts_remain| is true and deleting this profile caused the
-  // last shortcuts to be removed, re-create a regular single profile shortcut
-  // pointing at the default profile.
+  // If `ensure_shortcuts_remain` is true and deleting this profile caused the
+  // last Chrome desktop shortcuts to be removed, re-create a regular desktop
+  // shortcut pointing at the default profile.
   const bool had_shortcuts = !shortcuts.empty();
   if (ensure_shortcuts_remain && had_shortcuts &&
       !ChromeDesktopShortcutsExist(chrome_exe)) {
@@ -620,14 +620,14 @@ void DeleteDesktopShortcuts(
   }
 }
 
-// Deletes all desktop shortcuts for the specified profile, and unpins them,
-// if pinned. If |ensure_shortcuts_remain| is true, then a regular non-profile
-// shortcut will be created if this function would otherwise delete the last
-// Chrome desktop shortcut(s). File and COM operations must be allowed on the
-// calling thread. |default_profile_path| is used to create the command line for
-// the shortcutcreated if |ensure_shortcuts_remain| is true and the last desktop
-// shortcut was deleted.
-void UnpinAndDeleteDesktopShortcuts(
+// Deletes all desktop and taskbar shortcuts for the specified profile, and
+// unpins them if pinned. If `ensure_shortcuts_remain` is true, then a regular
+// non-profile shortcut will be created if this function would otherwise delete
+// the last Chrome desktop shortcut(s). File and COM operations must be allowed
+// on the calling thread. `default_profile_path` is used to create the command
+// line for the shortcut created if `ensure_shortcuts_remain` is true and the
+// last desktop shortcut was deleted.
+void UnpinAndDeleteProfileShortcuts(
     const base::FilePath& profile_path,
     const std::optional<base::FilePath>& default_profile_path,
     bool ensure_shortcuts_remain) {
@@ -643,21 +643,35 @@ void UnpinAndDeleteDesktopShortcuts(
       profiles::internal::CreateProfileShortcutFlags(profile_path);
   ChromeCommandLineFilter filter(chrome_exe, command_line, false);
   std::set<base::FilePath> shortcuts = ListUserDesktopContents(&filter);
-  if (shortcuts.empty()) {
-    shortcuts = ListImplicitAppContents(&filter);
-    if (shortcuts.empty())
-      return;
+
+  // Taskbar-only cleanup should not recreate a desktop shortcut that the user
+  // already deleted.
+  const bool had_desktop_shortcuts = !shortcuts.empty();
+  ensure_shortcuts_remain = ensure_shortcuts_remain && had_desktop_shortcuts;
+
+  const std::set<base::FilePath> implicit_shortcuts =
+      ListImplicitAppContents(&filter);
+  shortcuts.insert(implicit_shortcuts.begin(), implicit_shortcuts.end());
+  base::FilePath taskbar_pins_directory;
+  if (base::PathService::Get(base::DIR_TASKBAR_PINS, &taskbar_pins_directory)) {
+    const std::set<base::FilePath> taskbar_shortcuts =
+        ListDirContents(taskbar_pins_directory, /*recursive=*/false, &filter);
+    shortcuts.insert(taskbar_shortcuts.begin(), taskbar_shortcuts.end());
   }
+  if (shortcuts.empty()) {
+    return;
+  }
+
   std::vector<base::FilePath> shortcuts_vector(shortcuts.begin(),
                                                shortcuts.end());
   // Unpinning is done out-of-process, which isn't allowed in unit tests.
   if (disable_unpinning_for_unit_tests) {
-    DeleteDesktopShortcuts(shortcuts, ensure_shortcuts_remain,
+    DeleteProfileShortcuts(shortcuts, ensure_shortcuts_remain,
                            default_profile_path, chrome_exe);
     return;
   }
   shell_integration::win::UnpinShortcuts(
-      shortcuts_vector, base::BindOnce(&DeleteDesktopShortcuts, shortcuts,
+      shortcuts_vector, base::BindOnce(&DeleteProfileShortcuts, shortcuts,
                                        ensure_shortcuts_remain,
                                        default_profile_path, chrome_exe));
 }
@@ -930,7 +944,7 @@ void ProfileShortcutManagerWin::CreateProfileShortcut(
 void ProfileShortcutManagerWin::RemoveProfileShortcuts(
     const base::FilePath& profile_path) {
   base::ThreadPool::CreateCOMSTATaskRunner({base::MayBlock()})
-      ->PostTask(FROM_HERE, base::BindOnce(&UnpinAndDeleteDesktopShortcuts,
+      ->PostTask(FROM_HERE, base::BindOnce(&UnpinAndDeleteProfileShortcuts,
                                            profile_path, std::nullopt, false));
 }
 
@@ -1016,7 +1030,7 @@ void ProfileShortcutManagerWin::OnProfileWasRemoved(
     first_profile_path = all_profiles[0]->GetPath();
 
   base::ThreadPool::CreateCOMSTATaskRunner({base::MayBlock()})
-      ->PostTask(FROM_HERE, base::BindOnce(&UnpinAndDeleteDesktopShortcuts,
+      ->PostTask(FROM_HERE, base::BindOnce(&UnpinAndDeleteProfileShortcuts,
                                            profile_path, first_profile_path,
                                            deleting_down_to_last_profile));
 }
