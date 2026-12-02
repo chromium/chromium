@@ -161,21 +161,6 @@ void ChromeFeaturesServiceProvider::Start(
           weak_ptr_factory_.GetWeakPtr()),
       base::BindRepeating(&ChromeFeaturesServiceProvider::OnExported,
                           weak_ptr_factory_.GetWeakPtr()));
-  exported_object->ExportMethod(
-      chromeos::kChromeFeaturesServiceInterface,
-      chromeos::kChromeFeaturesServiceIsDNSProxyEnabledMethod,
-      base::BindRepeating(&ChromeFeaturesServiceProvider::IsDnsProxyEnabled,
-                          weak_ptr_factory_.GetWeakPtr()),
-      base::BindRepeating(&ChromeFeaturesServiceProvider::OnExported,
-                          weak_ptr_factory_.GetWeakPtr()));
-  exported_object->ExportMethod(
-      chromeos::kChromeFeaturesServiceInterface,
-      chromeos::kChromeFeaturesServiceIsRootNsDnsProxyEnabledMethod,
-      base::BindRepeating(
-          &ChromeFeaturesServiceProvider::IsRootNsDnsProxyEnabled,
-          weak_ptr_factory_.GetWeakPtr()),
-      base::BindRepeating(&ChromeFeaturesServiceProvider::OnExported,
-                          weak_ptr_factory_.GetWeakPtr()));
 }
 
 void ChromeFeaturesServiceProvider::OnExported(
@@ -440,19 +425,6 @@ void ChromeFeaturesServiceProvider::IsPeripheralDataAccessEnabled(
   }
   SendResponse(method_call, std::move(response_sender),
                peripheral_data_access_enabled);
-}
-
-// TODO(b/356234634): Remove method as the flag is removed to always returns true.
-void ChromeFeaturesServiceProvider::IsDnsProxyEnabled(
-    dbus::MethodCall* method_call,
-    dbus::ExportedObject::ResponseSender response_sender) {
-  SendResponse(method_call, std::move(response_sender), true);
-}
-
-void ChromeFeaturesServiceProvider::IsRootNsDnsProxyEnabled(
-    dbus::MethodCall* method_call,
-    dbus::ExportedObject::ResponseSender response_sender) {
-  SendResponse(method_call, std::move(response_sender), true);
 }
 
 }  // namespace ash

@@ -91,11 +91,6 @@ class ChromeFeaturesServiceProvider
   void IsPeripheralDataAccessEnabled(
       dbus::MethodCall* method_call,
       dbus::ExportedObject::ResponseSender response_sender);
-  void IsDnsProxyEnabled(dbus::MethodCall* method_call,
-                         dbus::ExportedObject::ResponseSender response_sender);
-  void IsRootNsDnsProxyEnabled(
-      dbus::MethodCall* method_call,
-      dbus::ExportedObject::ResponseSender response_sender);
 
   const raw_ref<const PrefService> local_state_;
 
