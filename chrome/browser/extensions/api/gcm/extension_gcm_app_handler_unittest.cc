@@ -271,10 +271,7 @@ class ExtensionGCMAppHandlerTest : public testing::Test {
 #endif  // BUILDFLAG(IS_ANDROID)
   }
 
-  ExtensionGCMAppHandlerTest()
-      : task_environment_(content::BrowserTaskEnvironment::REAL_IO_THREAD),
-        os_crypt_(os_crypt_async::GetTestOSCryptAsyncForTesting(
-            /*is_sync_for_unittests=*/true)) {}
+  ExtensionGCMAppHandlerTest() = default;
 
   ExtensionGCMAppHandlerTest(const ExtensionGCMAppHandlerTest&) = delete;
   ExtensionGCMAppHandlerTest& operator=(const ExtensionGCMAppHandlerTest&) =
@@ -446,9 +443,25 @@ class ExtensionGCMAppHandlerTest : public testing::Test {
     return unregistration_result_;
   }
 
+#if !BUILDFLAG(IS_ANDROID)
+ protected:
+  explicit ExtensionGCMAppHandlerTest(
+      const std::vector<base::test::FeatureRef>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features = {})
+      : feature_list_(enabled_features, disabled_features) {}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
  private:
-  content::BrowserTaskEnvironment task_environment_;
-  std::unique_ptr<os_crypt_async::OSCryptAsync> os_crypt_;
+#if !BUILDFLAG(IS_ANDROID)
+  // Must be initialized before `task_environment_` (which starts the IO
+  // thread) and destroyed after it to avoid data races on `base::FeatureList`.
+  base::test::ScopedFeatureList feature_list_;
+#endif  // !BUILDFLAG(IS_ANDROID)
+  content::BrowserTaskEnvironment task_environment_{
+      content::BrowserTaskEnvironment::REAL_IO_THREAD};
+  std::unique_ptr<os_crypt_async::OSCryptAsync> os_crypt_ =
+      os_crypt_async::GetTestOSCryptAsyncForTesting(
+          /*is_sync_for_unittests=*/true);
   std::unique_ptr<content::InProcessUtilityThreadHelper>
       in_process_utility_thread_helper_;
   std::unique_ptr<TestingProfile> profile_;
@@ -470,6 +483,27 @@ class ExtensionGCMAppHandlerTest : public testing::Test {
   ScopedTestMV2Enabler mv2_enabler_;
   std::optional<base::AutoReset<bool>> allow_unpacked_without_developer_mode_;
 };
+
+#if !BUILDFLAG(IS_ANDROID)
+class ExtensionGCMAppHandlerSkipUnregisterTest
+    : public ExtensionGCMAppHandlerTest {
+ public:
+  ExtensionGCMAppHandlerSkipUnregisterTest()
+      : ExtensionGCMAppHandlerTest(
+            /*enabled_features=*/{kExtensionGcmMakeRegisterNoOp}) {}
+};
+
+class ExtensionGCMAppHandlerDeprecatedUnregisterTest
+    : public ExtensionGCMAppHandlerTest {
+ public:
+  ExtensionGCMAppHandlerDeprecatedUnregisterTest()
+      : ExtensionGCMAppHandlerTest(
+            /*enabled_features=*/{},
+            /*disabled_features=*/{kExtensionGcmMakeRegisterNoOp}) {}
+};
+#else
+using ExtensionGCMAppHandlerSkipUnregisterTest = ExtensionGCMAppHandlerTest;
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ExtensionGCMAppHandlerTest, AddAndRemoveAppHandler) {
   scoped_refptr<const Extension> extension(CreateExtension());
@@ -495,10 +529,8 @@ TEST_F(ExtensionGCMAppHandlerTest, AddAndRemoveAppHandler) {
   EXPECT_FALSE(HasAppHandlers(extension->id()));
 }
 
-TEST_F(ExtensionGCMAppHandlerTest, UnregisterOnExtensionUninstall) {
-#if !BUILDFLAG(IS_ANDROID)
-  base::test::ScopedFeatureList feature_list{kExtensionGcmMakeRegisterNoOp};
-#endif  // !BUILDFLAG(IS_ANDROID)
+TEST_F(ExtensionGCMAppHandlerSkipUnregisterTest,
+       UnregisterOnExtensionUninstall) {
   scoped_refptr<const Extension> extension(CreateExtension());
   LoadExtension(extension);
 
@@ -513,10 +545,8 @@ TEST_F(ExtensionGCMAppHandlerTest, UnregisterOnExtensionUninstall) {
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-TEST_F(ExtensionGCMAppHandlerTest, DeprecatedUnregisterOnExtensionUninstall) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kExtensionGcmMakeRegisterNoOp);
-
+TEST_F(ExtensionGCMAppHandlerDeprecatedUnregisterTest,
+       UnregisterOnExtensionUninstall) {
   scoped_refptr<const Extension> extension(CreateExtension());
   LoadExtension(extension);
 
