@@ -3482,7 +3482,6 @@ if (!limit_android_deps) {
       ":androidx_annotation_annotation_java",
       ":androidx_compose_runtime_runtime_java",
       ":androidx_compose_runtime_runtime_saveable_java",
-      ":androidx_compose_ui_ui_java",
       ":androidx_lifecycle_lifecycle_common_java",
       ":androidx_lifecycle_lifecycle_runtime_compose_java",
       ":androidx_lifecycle_lifecycle_viewmodel_java",
