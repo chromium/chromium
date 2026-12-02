@@ -47,6 +47,7 @@
 #include "content/public/test/browser_test.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
@@ -68,6 +69,7 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
+#include "chrome/browser/ui/views/bookmarks/bookmark_sign_in_promo_bubble_view.h"
 #include "components/commerce/core/subscriptions/commerce_subscription.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
@@ -296,38 +298,31 @@ IN_PROC_BROWSER_TEST_F(BookmarkBubbleViewMigrationBrowserTest,
   EXPECT_FALSE(BookmarkBubbleView::bookmark_bubble());
 }
 
-// Verifies that the sync promo is not displayed for a signed in user.
-// TODO(crbug.com/40066949): Remove once kSync becomes unreachable or is
-// deleted from the codebase. See ConsentLevel::kSync documentation for
-// details.
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// Verifies that the sign-in promo bubble is not displayed after closing the
+// bookmark bubble when the user is already signed in.
 IN_PROC_BROWSER_TEST_F(BookmarkBubbleViewMigrationBrowserTest,
-                       SyncPromoSignedIn) {
+                       SignInPromoNotShownWhenSignedIn) {
   signin::MakePrimaryAccountAvailable(
       IdentityManagerFactory::GetForProfile(browser()->GetProfile()),
-      "fake_username@gmail.com", signin::ConsentLevel::kSync);
-  CreateBubbleView();
-  EXPECT_FALSE(
-      BookmarkBubbleView::bookmark_bubble()->GetFootnoteViewForTesting());
-}
+      "fake_username@gmail.com", signin::ConsentLevel::kSignin);
+  CreateBubbleView(/*already_bookmarked=*/false);
+  ASSERT_TRUE(BookmarkBubbleView::bookmark_bubble());
 
-// Verifies that the sync promo is displayed for a user that is not signed in.
-// TODO(crbug.com/491520553): This test is highly brittle in the
-// InProcessBrowserTest environment. It relies on injecting a TestSyncService
-// before the real IdentityManager and SyncService fully initialize, which
-// causes timing and race conditions when attempting to trick the native UI
-// layer into showing the "Not Signed In" promo state. See the migration KI for
-// details on mocking SyncService.
-IN_PROC_BROWSER_TEST_F(BookmarkBubbleViewMigrationBrowserTest,
-                       DISABLED_SyncPromoNotSignedIn) {
-  CreateBubbleView();
-  views::View* footnote =
-      BookmarkBubbleView::bookmark_bubble()->GetFootnoteViewForTesting();
-#if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_FALSE(footnote);
-#else
-  EXPECT_TRUE(footnote);
-#endif
+  views::test::WidgetDestroyedWaiter destroyed_waiter(
+      BookmarkBubbleView::bookmark_bubble()->GetWidget());
+  BookmarkBubbleView::bookmark_bubble()->AcceptDialog();
+  // `MaybeShowSignInPromo()` shows `BookmarkSigninPromoBubbleView`
+  // synchronously on `AcceptDialog()`, and `destroyed_waiter.Wait()` spins the
+  // run loop where deactivation could dismiss a spuriously shown promo bubble.
+  EXPECT_FALSE(ui::ElementTracker::GetElementTracker()->GetElementInAnyContext(
+      kBookmarkSigninPromoFrameViewId));
+  destroyed_waiter.Wait();
+
+  EXPECT_FALSE(ui::ElementTracker::GetElementTracker()->GetElementInAnyContext(
+      kBookmarkSigninPromoFrameViewId));
 }
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 // Verifies that the price tracking view is displayed for trackable product.
 IN_PROC_BROWSER_TEST_F(BookmarkBubbleViewMigrationBrowserTest,

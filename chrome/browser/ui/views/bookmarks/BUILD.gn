@@ -147,7 +147,6 @@ source_set("impl") {
     "//components/saved_tab_groups/public",
     "//components/signin/public/base",
     "//components/signin/public/identity_manager",
-    "//components/sync",
     "//components/tabs:public",
     "//components/url_formatter",
     "//components/vector_icons",
