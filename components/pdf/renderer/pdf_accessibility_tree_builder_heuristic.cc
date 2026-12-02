@@ -3054,6 +3054,14 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
 #endif
   // Index into `page_tables_.tables` of the next table to add.
   size_t next_table_index = 0;
+  // Build the tables before the blocks around them, so that a block can later
+  // be moved into a table. `ui::AXTree` requires parents to come before their
+  // children.
+  std::vector<ui::AXNodeData*> table_nodes;
+  table_nodes.reserve(page_tables_.tables.size());
+  for (const HeuristicTable& table : page_tables_.tables) {
+    table_nodes.push_back(BuildTableNode(table));
+  }
 
   for (size_t text_run_index = 0; text_run_index < builder_->text_runs().size();
        ++text_run_index) {
@@ -3075,8 +3083,7 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
       if (next_table_index < page_tables_.tables.size() &&
           page_tables_.tables[next_table_index].anchor_text_run_index ==
               text_run_index) {
-        ui::AXNodeData* table_node =
-            BuildTableNode(page_tables_.tables[next_table_index++]);
+        ui::AXNodeData* table_node = table_nodes[next_table_index++];
         builder_->page_node()->child_ids.push_back(table_node->id);
         block_nodes.push_back(table_node);
       }
@@ -3965,14 +3972,9 @@ void PdfAccessibilityTreeBuilderHeuristic::AddRemainingAnnotations(
 
 ui::AXNodeData* PdfAccessibilityTreeBuilderHeuristic::BuildTableNode(
     const HeuristicTable& table) {
+  CHECK(!current_block_node_);
   ui::AXNodeData* table_node = CreateTableStructureNode(
       *builder_, ax::mojom::Role::kTable, "table", table.bounds);
-
-  // A table isn't a paragraph block. Clear the block tracking so
-  // `AddTextRunToNode()` doesn't update the language of the last paragraph
-  // block based on the table's text.
-  current_block_node_ = nullptr;
-  current_block_static_text_nodes_.clear();
 
   // Build and add rows from top to bottom.
   table_node->child_ids.reserve(table.rows.size());
