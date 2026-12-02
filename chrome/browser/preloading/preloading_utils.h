@@ -8,10 +8,15 @@
 #include <string>
 
 class GURL;
+class PrefService;
 
 namespace content {
 class BrowserContext;
 }  // namespace content
+
+namespace net {
+class HttpRequestHeaders;
+}  // namespace net
 
 // This file is used to manage some static functions and constants for
 // preloading. Some typical cases can be:
@@ -30,6 +35,13 @@ bool ShouldAllowPrefetchRedirection(
     content::BrowserContext& browser_context,
     const GURL& url,
     const std::string& embedder_histogram_suffix);
+
+// Attaches privacy opt-out headers (`DNT: 1` and `Sec-GPC: 1`) to `headers`
+// when the corresponding user prefs and feature flags are enabled and
+// `features::kPrefetchPrivacyHeaders` is active. Uses `SetHeaderIfMissing` so
+// existing headers are preserved.
+void AddPrefetchPrivacyHeaders(const PrefService* prefs,
+                               net::HttpRequestHeaders& headers);
 
 }  // namespace preloading_utils
 

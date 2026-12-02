@@ -20,7 +20,11 @@
 #include "chrome/browser/predictors/loading_test_util.h"
 #include "chrome/browser/predictors/predictors_features.h"
 #include "chrome/browser/predictors/predictors_switches.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/prefs/pref_service.h"
+#include "components/universal_optout/features.h"
+#include "components/universal_optout/prefs.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/navigation_ui_data.h"
@@ -38,6 +42,7 @@
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/loader/loader_constants.h"
 #include "third_party/blink/public/common/loader/url_loader_throttle.h"
 #include "third_party/blink/public/common/navigation/preloading_headers.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
@@ -116,6 +121,13 @@ class PrefetchManagerTest : public testing::TestWithParam<bool> {
   PrefetchManagerTest& operator=(const PrefetchManagerTest&) = delete;
 
  protected:
+  // Tests that need to enable additional features must pass them here rather
+  // than creating a ScopedFeatureList in the test body. Background threads may
+  // read feature state at any point while a test is running, so the
+  // FeatureList must not be replaced or restored during the test body.
+  explicit PrefetchManagerTest(
+      const std::vector<base::test::FeatureRef>& extra_enabled_features);
+
   size_t GetQueuedJobsCount() const {
     return prefetch_manager_->queued_jobs_.size();
   }
@@ -138,25 +150,30 @@ class PrefetchManagerTest : public testing::TestWithParam<bool> {
 };
 
 PrefetchManagerTest::PrefetchManagerTest()
+    : PrefetchManagerTest(std::vector<base::test::FeatureRef>()) {}
+
+PrefetchManagerTest::PrefetchManagerTest(
+    const std::vector<base::test::FeatureRef>& extra_enabled_features)
     : profile_(std::make_unique<TestingProfile>()),
       fake_delegate_(std::make_unique<FakePrefetchManagerDelegate>()),
       prefetch_manager_(
           std::make_unique<PrefetchManager>(fake_delegate_->AsWeakPtr(),
                                             profile_.get())) {
+  std::vector<base::test::FeatureRef> enabled_features = {
+      features::kLoadingPredictorPrefetch};
+  std::vector<base::test::FeatureRef> disabled_features = {
+      features::kPrefetchManagerUseNetworkContextPrefetch};
   if (GetParam()) {
-    features_.InitWithFeatures(
-        /*enabled_features=*/
-        {features::kLoadingPredictorPrefetch,
-         features::kLoadingPredictorPrefetchUseReadAndDiscardBody},
-        /*disabled_features=*/{
-            features::kPrefetchManagerUseNetworkContextPrefetch});
+    enabled_features.push_back(
+        features::kLoadingPredictorPrefetchUseReadAndDiscardBody);
   } else {
-    features_.InitWithFeatures(
-        /*enabled_features=*/{features::kLoadingPredictorPrefetch},
-        /*disabled_features=*/{
-            features::kLoadingPredictorPrefetchUseReadAndDiscardBody,
-            features::kPrefetchManagerUseNetworkContextPrefetch});
+    disabled_features.push_back(
+        features::kLoadingPredictorPrefetchUseReadAndDiscardBody);
   }
+  enabled_features.insert(enabled_features.end(),
+                          extra_enabled_features.begin(),
+                          extra_enabled_features.end());
+  features_.InitWithFeatures(enabled_features, disabled_features);
   base::CommandLine::ForCurrentProcess()->AppendSwitch(
       switches::kLoadingPredictorAllowLocalRequestForTesting);
 }
@@ -656,6 +673,50 @@ TEST_P(PrefetchManagerTest, Font) {
 
 INSTANTIATE_TEST_SUITE_P(PrefetchManagerTest,
                          PrefetchManagerTest,
+                         ::testing::Bool(),
+                         ::testing::PrintToStringParamName());
+
+// Enables the features that sending `Sec-GPC` depends on.
+class PrefetchManagerPrivacyHeadersTest : public PrefetchManagerTest {
+ public:
+  PrefetchManagerPrivacyHeadersTest()
+      : PrefetchManagerTest(
+            /*extra_enabled_features=*/
+            {universal_optout::features::kUniversalOptOutSettings,
+             blink::features::kGlobalPrivacyControlApi}) {}
+};
+
+TEST_P(PrefetchManagerPrivacyHeadersTest,
+       PrefetchManagerSendsSecGpcAndDntHeadersWhenEnabled) {
+  profile_->GetPrefs()->SetBoolean(
+      universal_optout::prefs::kUniversalOptOutEnabled, true);
+  profile_->GetPrefs()->SetBoolean(prefs::kEnableDoNotTrack, true);
+
+  GURL main_frame_url("https://abc.invalid");
+  GURL subresource_url("https://xyz.invalid/script.js");
+  PrefetchRequest request = CreateScriptRequest(subresource_url);
+
+  base::RunLoop loop;
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) -> bool {
+        network::ResourceRequest& intercepted_request = params->url_request;
+        CheckHeaders(intercepted_request);
+        EXPECT_EQ(intercepted_request.headers.GetHeader(
+                      blink::kGlobalPrivacyControlHeader),
+                  std::optional<std::string>("1"));
+        EXPECT_EQ(
+            intercepted_request.headers.GetHeader(blink::kDoNotTrackHeader),
+            std::optional<std::string>("1"));
+        loop.Quit();
+        return false;
+      }));
+  prefetch_manager_->Start(main_frame_url, {request});
+  loop.Run();
+  fake_delegate_->WaitForPrefetchFinished(main_frame_url);
+}
+
+INSTANTIATE_TEST_SUITE_P(PrefetchManagerPrivacyHeadersTest,
+                         PrefetchManagerPrivacyHeadersTest,
                          ::testing::Bool(),
                          ::testing::PrintToStringParamName());
 

@@ -17,6 +17,7 @@
 #include "chrome/browser/predictors/predictors_switches.h"
 #include "chrome/browser/predictors/prefetch_traffic_annotation.h"
 #include "chrome/browser/predictors/resource_prefetch_predictor.h"
+#include "chrome/browser/preloading/preloading_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/connection_allowlist_util.h"
@@ -281,6 +282,8 @@ void PrefetchManager::PrefetchUrl(
 
   request.headers.SetHeader(blink::kSecPurposeHeaderName,
                             blink::kSecPurposePrefetchHeaderValue);
+  preloading_utils::AddPrefetchPrivacyHeaders(
+      profile_ ? profile_->GetPrefs() : nullptr, request.headers);
 
   request.load_flags = net::LOAD_PREFETCH;
   request.destination = job->destination;
