@@ -69,6 +69,28 @@ final class SideUiCoordinatorImpl
 
     private static final long TRANSITION_DURATION_MS = 350L;
 
+    /**
+     * POD-type that holds the calculated {@link SideUiSpecs} and per-container layout constraints
+     * for a layout pass.
+     */
+    private static final class SideUiLayoutProperties {
+        final SideUiSpecs mSpecs;
+        final Map<@SideUiId Integer, Integer> mContainerAvailableWidths;
+        final @Px int mWindowWidth;
+        final boolean mIsFullscreen;
+
+        SideUiLayoutProperties(
+                SideUiSpecs specs,
+                Map<@SideUiId Integer, Integer> containerAvailableWidths,
+                @Px int windowWidth,
+                boolean isFullscreen) {
+            mSpecs = specs;
+            mContainerAvailableWidths = containerAvailableWidths;
+            mWindowWidth = windowWidth;
+            mIsFullscreen = isFullscreen;
+        }
+    }
+
     private final Activity mParentActivity;
     private final ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
     private final TopControlsStacker mTopControlsStacker;
@@ -370,7 +392,8 @@ final class SideUiCoordinatorImpl
         @Px int windowWidth = getWindowWidth();
         @Px int minWebContentsWidth = ViewUtils.dpToPx(mParentActivity, MIN_WEB_CONTENTS_WIDTH_DP);
         boolean isFullscreen = mFullscreenManager.getPersistentFullscreenMode();
-        return determineSideUiSpecs(windowWidth, minWebContentsWidth, isFullscreen, tab);
+        return determineSideUiLayoutProperties(windowWidth, minWebContentsWidth, isFullscreen, tab)
+                .mSpecs;
     }
 
     @Override
@@ -531,6 +554,22 @@ final class SideUiCoordinatorImpl
                         UpdateReason.UPDATES_RESUMED));
     }
 
+    private void notifyContainersOnLayoutConstraintsUpdated(
+            SideUiLayoutProperties layoutProperties) {
+        for (var container : mSideUiContainers) {
+            @Px
+            Integer availableWidth =
+                    layoutProperties.mContainerAvailableWidths.get(container.getSideUiId());
+            // Paused containers and containers with no content to show are omitted from the map.
+            if (availableWidth != null) {
+                container.onLayoutConstraintsUpdated(
+                        availableWidth,
+                        layoutProperties.mWindowWidth,
+                        layoutProperties.mIsFullscreen);
+            }
+        }
+    }
+
     private void notifyContainersOnUiUpdateStarting(
             SideUiSpecs oldSideUiSpecs, SideUiSpecs newSideUiSpecs) {
         for (var container : mSideUiContainers) {
@@ -615,8 +654,13 @@ final class SideUiCoordinatorImpl
         boolean isFullscreen = mFullscreenManager.getPersistentFullscreenMode();
         SideUiShowability newSideUiShowability =
                 determineSideUiShowability(windowWidth, minWebContentsWidth, isFullscreen);
-        SideUiSpecs newSideUiSpecs =
-                determineSideUiSpecs(windowWidth, minWebContentsWidth, isFullscreen);
+        SideUiLayoutProperties layoutProperties =
+                determineSideUiLayoutProperties(
+                        windowWidth,
+                        minWebContentsWidth,
+                        isFullscreen,
+                        mTabModelSelector.getCurrentTab());
+        SideUiSpecs newSideUiSpecs = layoutProperties.mSpecs;
         AnchorContainerTopMargins newTopMargins =
                 determineAnchorContainerTopMargins(newSideUiSpecs);
 
@@ -651,7 +695,8 @@ final class SideUiCoordinatorImpl
         // 7. Update browser controls visibility constraint.
         updateBrowserControlsVisibility(newSideUiSpecs);
 
-        // 8. Commit the new SideUiSpecs.
+        // 8. Commit the new SideUiSpecs (or still notify containers of layout constraints when the
+        // specs did not change).
         // A live resize applies its specs frame by frame, so the RESIZE_COMMITTED update usually
         // has an empty diff. It still needs to be committed so observers hear about the settled
         // state.
@@ -667,7 +712,9 @@ final class SideUiCoordinatorImpl
                             request);
             @Nullable TransitionSet transitionSet =
                     suppressAnimations ? null : collectTransitions(uiUpdateSpecs);
-            commitNewSideUiSpecs(uiUpdateSpecs, transitionSet);
+            commitNewSideUiSpecs(uiUpdateSpecs, layoutProperties, transitionSet);
+        } else {
+            notifyContainersOnLayoutConstraintsUpdated(layoutProperties);
         }
 
         // 9. Sync the resize handles. This is also done when specs change, but a container can
@@ -790,30 +837,16 @@ final class SideUiCoordinatorImpl
     }
 
     /**
-     * Determines {@link SideUiSpecs} for the current active UI.
+     * Determines {@link SideUiLayoutProperties} for a given {@link Tab}.
      *
      * @param windowWidth The current window width (in px).
      * @param minWebContentsWidth The minimum width reserved for {@code WebContents} (in px).
      * @param isFullscreen Whether the app is in persistent fullscreen mode.
-     * @return The new {@link SideUiSpecs}.
+     * @param tab The target {@link Tab} to compute layout properties for, or {@code null} if
+     *     there's no current tab.
+     * @return The new {@link SideUiLayoutProperties}.
      */
-    private SideUiSpecs determineSideUiSpecs(
-            @Px int windowWidth, @Px int minWebContentsWidth, boolean isFullscreen) {
-        return determineSideUiSpecs(
-                windowWidth, minWebContentsWidth, isFullscreen, mTabModelSelector.getCurrentTab());
-    }
-
-    /**
-     * Determines {@link SideUiSpecs} for a given {@link Tab}.
-     *
-     * @param windowWidth The current window width (in px).
-     * @param minWebContentsWidth The minimum width reserved for {@code WebContents} (in px).
-     * @param isFullscreen Whether the app is in persistent fullscreen mode.
-     * @param tab The target {@link Tab} to compute specs for, or {@code null} if there's no current
-     *     tab.
-     * @return The new {@link SideUiSpecs}.
-     */
-    private SideUiSpecs determineSideUiSpecs(
+    private SideUiLayoutProperties determineSideUiLayoutProperties(
             @Px int windowWidth,
             @Px int minWebContentsWidth,
             boolean isFullscreen,
@@ -828,6 +861,7 @@ final class SideUiCoordinatorImpl
 
         List<SideUiContainer> containers = getSideUiContainersInLayoutOrder();
         Map<@SideUiId Integer, Integer> allocatedMinWidths = new ArrayMap<>();
+        Map<@SideUiId Integer, Integer> containerAvailableWidths = new ArrayMap<>();
 
         // Pass 1: Reserve minimum (or paused) widths in layout order.
         for (var container : containers) {
@@ -846,6 +880,7 @@ final class SideUiCoordinatorImpl
             @Nullable Integer minWidth = container.determineMinWidth(isFullscreen);
             assert minWidth == null || minWidth >= 0;
             if (minWidth == null || minWidth > availableWidth) {
+                containerAvailableWidths.put(id, 0);
                 // TODO(crbug.com/559336138): Move Vertical Tabs' auto-hidden/collapse state updates
                 // out of determineShowableSize() and remove this call.
                 container.determineShowableSize(/* availableWidth= */ 0, windowWidth, isFullscreen);
@@ -857,18 +892,22 @@ final class SideUiCoordinatorImpl
 
         // Pass 2: Allocate preferred sizes from reserved minimum plus remaining width.
         for (var container : containers) {
-            @Px Integer minWidth = allocatedMinWidths.get(container.getSideUiId());
+            @SideUiId int id = container.getSideUiId();
+            @Px Integer minWidth = allocatedMinWidths.get(id);
             if (minWidth == null) {
                 continue;
             }
+            @Px int containerAvailableWidth = minWidth + availableWidth;
+            containerAvailableWidths.put(id, containerAvailableWidth);
             SideUiSize newSideUiSize =
                     container.determineShowableSize(
-                            minWidth + availableWidth, windowWidth, isFullscreen);
+                            containerAvailableWidth, windowWidth, isFullscreen);
             sideUiSpecs.put(container.getAnchorSide(), newSideUiSize);
             availableWidth =
                     Math.max(availableWidth - (newSideUiSize.mReservedWidth - minWidth), 0);
         }
-        return new SideUiSpecs(sideUiSpecs);
+        return new SideUiLayoutProperties(
+                new SideUiSpecs(sideUiSpecs), containerAvailableWidths, windowWidth, isFullscreen);
     }
 
     /**
@@ -949,11 +988,14 @@ final class SideUiCoordinatorImpl
      * of the given {@code transitionSet}.
      *
      * @param uiUpdateSpecs See {@link SideUiUpdateSpecs}.
+     * @param layoutProperties The determined layout properties for this update.
      * @param transitionSet The {@link TransitionSet} directing the animation for the update. If
      *     null, then no animation is happening for the update.
      */
     private void commitNewSideUiSpecs(
-            SideUiUpdateSpecs uiUpdateSpecs, @Nullable TransitionSet transitionSet) {
+            SideUiUpdateSpecs uiUpdateSpecs,
+            SideUiLayoutProperties layoutProperties,
+            @Nullable TransitionSet transitionSet) {
         // TODO(crbug.com/573737596): Move this next to the
         //  SideUiObserverNotifier#notifySideUiSpecsChangeStarted calls, so SideUiContainers and
         //  SideUiObservers are notified at the same time and in the same order when a UI update
@@ -1003,14 +1045,16 @@ final class SideUiCoordinatorImpl
             assert uiUpdateSpecs.mRequest.mUpdateReason != UpdateReason.RESIZE_LIVE
                             && uiUpdateSpecs.mRequest.mUpdateReason != UpdateReason.RESIZE_COMMITTED
                     : "A manual resize should never be animated.";
-            commitNewSpecsForAnimatedResize(uiUpdateSpecs, transitionSet);
+            commitNewSpecsForAnimatedResize(uiUpdateSpecs, layoutProperties, transitionSet);
         } else {
-            commitNewSpecsForStaticResize(uiUpdateSpecs);
+            commitNewSpecsForStaticResize(uiUpdateSpecs, layoutProperties);
         }
     }
 
     private void commitNewSpecsForAnimatedResize(
-            SideUiUpdateSpecs uiUpdateSpecs, TransitionSet transitionSet) {
+            SideUiUpdateSpecs uiUpdateSpecs,
+            SideUiLayoutProperties layoutProperties,
+            TransitionSet transitionSet) {
         SideUiSpecs newSideUiSpecs = uiUpdateSpecs.mNewSpecs;
         SideUiSpecs sideUiSpecsDiff = uiUpdateSpecs.mSpecsDiff;
         SideUiSpecs currentSideUiSpecs = uiUpdateSpecs.mCurrentSpecs;
@@ -1093,11 +1137,13 @@ final class SideUiCoordinatorImpl
             }
         }
 
+        notifyContainersOnLayoutConstraintsUpdated(layoutProperties);
         mSideUiObserverNotifier.notifySideUiSpecsChangeStarted(
                 newSideUiSpecs, uiUpdateSpecs.mRequest);
     }
 
-    private void commitNewSpecsForStaticResize(SideUiUpdateSpecs uiUpdateSpecs) {
+    private void commitNewSpecsForStaticResize(
+            SideUiUpdateSpecs uiUpdateSpecs, SideUiLayoutProperties layoutProperties) {
         SideUiSpecs currentSideUiSpecs = uiUpdateSpecs.mCurrentSpecs;
         SideUiSpecs newSideUiSpecs = uiUpdateSpecs.mNewSpecs;
         SideUiSpecs sideUiSpecsDiff = uiUpdateSpecs.mSpecsDiff;
@@ -1145,6 +1191,7 @@ final class SideUiCoordinatorImpl
         // Android framework will skip this subtree.
         ViewUtils.triggerSynchronousMeasureAndLayout(mAnchorContainerParent);
 
+        notifyContainersOnLayoutConstraintsUpdated(layoutProperties);
         mSideUiObserverNotifier.notifySideUiSpecsChangeStarted(
                 newSideUiSpecs, uiUpdateSpecs.mRequest);
 

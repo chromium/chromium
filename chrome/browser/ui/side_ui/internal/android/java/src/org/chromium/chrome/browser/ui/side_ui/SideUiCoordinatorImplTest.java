@@ -723,14 +723,17 @@ public class SideUiCoordinatorImplTest {
         assertEquals(mRightAnchorContainer, mSideUiContainerView.getParent());
 
         // Act: Close the SideUiContainer.
+        sideUiContainer.mNumOnLayoutConstraintsUpdatedCalls = 0;
         sideUiContainer.mHasContentForTabMap.put(mTab, false);
         mCoordinator.updateUi(sideUiProperties);
 
-        // Assert: The SideUiContainer View is detached.
+        // Assert: The SideUiContainer View is detached, and layout constraints are not notified
+        // when the container has no content to show.
         // Note that the View's getWidth() will now return a stale width (non-zero) since it's
         // detached, but its LayoutParams.width should be 0.
         assertNull(mSideUiContainerView.getParent());
         assertEquals(0, mSideUiContainerView.getLayoutParams().width);
+        assertEquals(0, sideUiContainer.mNumOnLayoutConstraintsUpdatedCalls);
     }
 
     @Test
@@ -1088,6 +1091,7 @@ public class SideUiCoordinatorImplTest {
                         sideUiContainer.getSideUiId(),
                         /* suppressAnimations= */ false,
                         UpdateReason.SIDE_UI_REQUEST));
+        assertEquals(1, sideUiContainer.mNumOnLayoutConstraintsUpdatedCalls);
 
         // Act: Immediately call endAnimations() after updateUi().
         // The transition hasn't started at this point.
@@ -1096,6 +1100,7 @@ public class SideUiCoordinatorImplTest {
         // Assert: SideUiContainer has the correct width and received onUiUpdateCompleted().
         @Px int expectedWidth = ViewUtils.dpToPx(mTestActivity, sideUiContainer.mMaxWidthDp);
         assertEquals(expectedWidth, mSideUiContainerView.getWidth());
+        assertEquals(1, sideUiContainer.mNumOnLayoutConstraintsUpdatedCalls);
         assertEquals(1, sideUiContainer.mNumOnUiUpdateCompletedReceived);
         assertEquals(Integer.valueOf(0), sideUiContainer.mLastOldReservedWidthOnUpdateCompleted);
         assertEquals(
@@ -1673,6 +1678,7 @@ public class SideUiCoordinatorImplTest {
         assertEquals(
                 HeightType.NOT_APPLICABLE,
                 specsForTabWithoutSideUi.getHeightType(AnchorSide.RIGHT));
+        assertEquals(0, sideUiContainer.mNumOnLayoutConstraintsUpdatedCalls);
     }
 
     @Test
@@ -1836,6 +1842,7 @@ public class SideUiCoordinatorImplTest {
         sideUiContainer.mLastAvailableWidth = null;
         sideUiContainer.mNumDetermineMinWidthCalls = 0;
         sideUiContainer.mNumHasContentToShowCalls = 0;
+        sideUiContainer.mNumOnLayoutConstraintsUpdatedCalls = 0;
 
         // Act: Run UI updates, and query the showability and the expected specs.
         setWindowWidthDp(MIN_WEB_CONTENTS_WIDTH_DP + sideUiContainer.mMaxWidthDp + 100);
@@ -1844,10 +1851,12 @@ public class SideUiCoordinatorImplTest {
         SideUiSpecs expectedSpecs = mCoordinator.getExpectedSideUiSpecsForTab(mTab);
 
         // Assert: The paused container isn't asked for its min width, showable size, or whether it
-        // has content to show, and the expected specs have its paused size.
+        // has content to show, isn't notified of layout constraints, and the expected specs have
+        // its paused size.
         assertNull(sideUiContainer.mLastAvailableWidth);
         assertEquals(0, sideUiContainer.mNumDetermineMinWidthCalls);
         assertEquals(0, sideUiContainer.mNumHasContentToShowCalls);
+        assertEquals(0, sideUiContainer.mNumOnLayoutConstraintsUpdatedCalls);
         assertEquals(pausedWidth, expectedSpecs.getReservedWidth(AnchorSide.LEFT));
         assertEquals(pausedWidth, expectedSpecs.getRenderedWidth(AnchorSide.LEFT));
         assertEquals(HeightType.TOOLBAR, expectedSpecs.getHeightType(AnchorSide.LEFT));
@@ -1855,9 +1864,11 @@ public class SideUiCoordinatorImplTest {
         // Act: Resume UI updates.
         mCoordinator.resumeSideUiUpdates(SideUiId.VERTICAL_TABS);
 
-        // Assert: The resumed container is asked for its min width and showable size again.
+        // Assert: The resumed container is asked for its min width and showable size again, and
+        // receives layout constraints.
         assertTrue(sideUiContainer.mNumDetermineMinWidthCalls > 0);
         assertNotNull(sideUiContainer.mLastAvailableWidth);
+        assertEquals(1, sideUiContainer.mNumOnLayoutConstraintsUpdatedCalls);
     }
 
     @Test
@@ -2196,6 +2207,7 @@ public class SideUiCoordinatorImplTest {
         setWindowWidthDp(699);
         assertEquals(new SideUiSpecs(240, 0), mCoordinator.getCurrentSideUiSpecs());
         assertEquals(Integer.valueOf(0), rightContainer.mLastAvailableWidth);
+        assertEquals(Integer.valueOf(0), rightContainer.mLastConstraintsAvailableWidth);
         assertEquals(1, rightContainer.mNumOnWillAutoCloseReceived);
         assertEquals(false, rightContainer.mLastIsShowableOnWillAutoClose);
         assertEquals(0, leftContainer.mNumOnWillAutoCloseReceived);
@@ -2299,7 +2311,50 @@ public class SideUiCoordinatorImplTest {
         setWindowWidthDp(800);
         assertFalse(mCoordinator.canShowSideUi(SideUiId.VERTICAL_TABS));
         assertEquals(Integer.valueOf(0), leftContainer.mLastAvailableWidth);
+        assertEquals(Integer.valueOf(0), leftContainer.mLastConstraintsAvailableWidth);
         assertEquals(new SideUiSpecs(0, 360), mCoordinator.getCurrentSideUiSpecs());
+    }
+
+    @Test
+    public void testUpdateUi_NotifiesLayoutConstraintsEvenWithoutSpecsDiff() {
+        var leftContainer =
+                createAndRegisterContainer(
+                        mSideUiContainerView,
+                        SideUiId.VERTICAL_TABS,
+                        AnchorSide.LEFT,
+                        /* minWidthDp= */ 76,
+                        /* maxWidthDp= */ 76);
+        mCoordinator.addObserver(mSideUiObserver);
+
+        // 1. Show at 76dp, then resize window while reserved width stays 76dp (empty spec diff).
+        setWindowWidthDp(600);
+        assertEquals(new SideUiSpecs(76, 0), mCoordinator.getCurrentSideUiSpecs());
+        clearInvocations(mSideUiObserver);
+        leftContainer.mNumOnLayoutConstraintsUpdatedCalls = 0;
+
+        setWindowWidthDp(500);
+        verify(mSideUiObserver, never()).onSideUiSpecsChangeStarted(any(), any());
+        assertEquals(1, leftContainer.mNumOnLayoutConstraintsUpdatedCalls);
+        assertEquals(Integer.valueOf(88), leftContainer.mLastConstraintsAvailableWidth);
+        assertEquals(Integer.valueOf(500), leftContainer.mLastConstraintsWindowWidth);
+        assertFalse(leftContainer.mLastConstraintsIsFullscreen);
+
+        // 2. Shrink below minWidth (0dp), then enter fullscreen while still unshowable (0 -> 0
+        // empty spec diff).
+        setWindowWidthDp(450);
+        assertEquals(new SideUiSpecs(0, 0), mCoordinator.getCurrentSideUiSpecs());
+        clearInvocations(mSideUiObserver);
+        leftContainer.mNumOnLayoutConstraintsUpdatedCalls = 0;
+        leftContainer.mLastConstraintsAvailableWidth = null;
+        leftContainer.mLastConstraintsWindowWidth = null;
+
+        doReturn(true).when(mFullscreenManager).getPersistentFullscreenMode();
+        mCoordinator.onEnterFullscreen(/* tab= */ null, /* options= */ null);
+        verify(mSideUiObserver, never()).onSideUiSpecsChangeStarted(any(), any());
+        assertEquals(1, leftContainer.mNumOnLayoutConstraintsUpdatedCalls);
+        assertEquals(Integer.valueOf(0), leftContainer.mLastConstraintsAvailableWidth);
+        assertEquals(Integer.valueOf(450), leftContainer.mLastConstraintsWindowWidth);
+        assertTrue(leftContainer.mLastConstraintsIsFullscreen);
     }
 
     private TestSideUiContainer createAndRegisterContainer(

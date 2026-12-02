@@ -82,6 +82,12 @@ public interface SideUiContainer {
      * larger than its {@link SideUiSize#mReservedWidth}; only the reserved width is taken from the
      * available width.
      *
+     * <p>Implementations must be side-effect-free (idempotent with no state mutations), as this
+     * method may be called speculatively (e.g. from {@link
+     * SideUiStateProvider#getExpectedSideUiSpecsForTab}) or skipped when {@link #determineMinWidth}
+     * does not fit. Use {@link #onLayoutConstraintsUpdated} to synchronize container state with
+     * layout constraints.
+     *
      * @param availableWidth The available width that this container can consume in px.
      * @param windowWidth The new window width in px.
      * @param isFullscreen Whether the app is currently in persistent fullscreen mode.
@@ -142,6 +148,25 @@ public interface SideUiContainer {
             @Px int newReservedWidth,
             @HeightType int oldHeightType,
             @HeightType int newHeightType) {}
+
+    /**
+     * Called during a UI update for each non-paused container that has content to show, to
+     * synchronize container-internal state with the current layout constraints even when its {@link
+     * SideUiSize} does not change.
+     *
+     * <p>Unlike {@link #determineMinWidth} and {@link #determineShowableSize}, which may be called
+     * speculatively (e.g. from {@link SideUiStateProvider#getExpectedSideUiSpecsForTab}), this is
+     * only invoked when applying an active UI update. For animated updates, it runs after the
+     * starting transition state has been captured so any resulting view changes participate in the
+     * animation.
+     *
+     * @param availableWidth The width allocated as available for this container to consume in px,
+     *     or {@code 0} if its minimum width cannot fit or it is unshowable.
+     * @param windowWidth The current window width in px.
+     * @param isFullscreen Whether the app is currently in persistent fullscreen mode.
+     */
+    default void onLayoutConstraintsUpdated(
+            @Px int availableWidth, @Px int windowWidth, boolean isFullscreen) {}
 
     /**
      * Called after {@link SideUiCoordinator} completes a UI update <i>and</i> that update changed

@@ -523,10 +523,10 @@ public interface SideUiCoordinator extends SideUiStateProvider {
      * around it as if it had the highest priority: other containers may be auto-closed to make room
      * for it, and the web contents may get narrower than their minimum width.
      *
-     * <p>Since its size doesn't change, it receives no {@link SideUiContainer#onUiUpdateStarting},
-     * {@link SideUiContainer#onUiUpdateCompleted}, {@link SideUiContainer#onWillAutoClose} or
-     * {@link SideUiContainer#onWillAutoRestore} calls. Changes made while it's paused are applied
-     * along with these calls by {@link #resumeSideUiUpdates}.
+     * <p>While paused, it receives no {@link SideUiContainer#onLayoutConstraintsUpdated}, {@link
+     * SideUiContainer#onUiUpdateStarting}, {@link SideUiContainer#onUiUpdateCompleted}, {@link
+     * SideUiContainer#onWillAutoClose} or {@link SideUiContainer#onWillAutoRestore} calls. Changes
+     * made while it's paused are applied along with these calls by {@link #resumeSideUiUpdates}.
      *
      * <p>Any in-progress animation is ended first, so the container is frozen at a settled state.
      * Pausing isn't ref-counted: this is a no-op if the container is already paused. Only a
