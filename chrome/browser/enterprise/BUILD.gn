@@ -225,6 +225,7 @@ source_set("enterprise") {
 
   if (is_mac) {
     public += [
+      "platform_auth/extensible_enterprise_sso_auth_controller_delegate.h",
       "platform_auth/extensible_enterprise_sso_entra.h",
       "platform_auth/extensible_enterprise_sso_metadata.h",
       "platform_auth/extensible_enterprise_sso_policy_handler.h",
@@ -699,6 +700,7 @@ source_set("impl") {
 
   if (is_mac) {
     sources += [
+      "platform_auth/extensible_enterprise_sso_auth_controller_delegate.mm",
       "platform_auth/extensible_enterprise_sso_entra.mm",
       "platform_auth/extensible_enterprise_sso_metadata.cc",
       "platform_auth/extensible_enterprise_sso_policy_handler.cc",

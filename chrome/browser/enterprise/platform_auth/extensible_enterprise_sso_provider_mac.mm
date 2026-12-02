@@ -31,6 +31,7 @@
 #import "base/time/time.h"
 #import "base/values.h"
 #import "chrome/browser/browser_process.h"
+#import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_auth_controller_delegate.h"
 #import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_entra.h"
 #import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_metadata.h"
 #import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_policy_handler.h"
@@ -56,15 +57,17 @@ namespace {
 
 using FailureReason = ExtensibleEnterpriseSSOProvider::FailureReason;
 using MdmConfig = ExtensibleEnterpriseSSOPrefsHandler::Config;
+using DelegateCallback = base::OnceCallback<void(
+    std::unique_ptr<ExtensibleEnterpriseSSOProvider::DelegateResult>)>;
 
 constexpr char kFailureReasonHistogram[] =
     "Enterprise.ExtensibleEnterpriseSSO.Failure.Reason";
 
-// Empty function used to ensure SSOServiceEntraAuthControllerDelegate does not
+// Empty function used to ensure `SSOServiceAuthControllerDelegate` does not
 // get destroyed until the data is fetched.
-void OnDataFetched(SSOServiceEntraAuthControllerDelegate*) {
+void OnDataFetched(SSOServiceAuthControllerDelegate*) {
   VLOG_POLICY(2, EXTENSIBLE_SSO) << "[ExtensibleEnterpriseSSO] Deleting "
-                                    "SSOServiceEntraAuthControllerDelegate";
+                                    "SSOServiceAuthControllerDelegate";
 }
 
 void RecordMetrics(
@@ -89,7 +92,6 @@ void RecordMetrics(
     return;
   }
 
-  // TODO(crbug.com/340868357) Check for known hosts.
   if (metrics->url_is_supported) {
     base::UmaHistogramBoolean(
         "Enterprise.ExtensibleEnterpriseSSO.Supported.Result",
@@ -103,6 +105,8 @@ void RecordMetrics(
     base::UmaHistogramTimes(
         "Enterprise.ExtensibleEnterpriseSSO.NotSupported.Duration", duration);
   }
+
+  // TODO(b/564412659): Add IdP specific metrics.
 }
 
 // Function that takes all the possible idp handlers' results and records
@@ -128,6 +132,61 @@ bool DoesCurrentMdmConfigMatchUrl(const GURL& url) {
   return current_mdm_config && current_mdm_config->MatchesUrl(url);
 }
 
+void FetchHeadersWithDelegate(SSOServiceAuthControllerDelegate* delegate,
+                              DelegateCallback on_authorization_done) {
+  // Pass `delegate` as a callback parameter so that it lives beyond the
+  // scope of this function and until the callback is called.
+  auto final_callback = base::BindPostTaskToCurrentDefault(
+      std::move(on_authorization_done)
+          .Then(base::BindOnce(&OnDataFetched, delegate)));
+  [delegate getAuthHeadersWithCallback:std::move(final_callback)];
+}
+
+void FetchHeadersForEntra(ASAuthorizationSingleSignOnProvider* provider,
+                          DelegateCallback on_authorization_done) {
+  SSOServiceAuthControllerDelegate* delegate =
+      [[SSOServiceEntraAuthControllerDelegate alloc]
+          initWithAuthorizationSingleSignOnProvider:provider];
+  FetchHeadersWithDelegate(delegate, std::move(on_authorization_done));
+}
+
+void FetchHeadersForPing(ASAuthorizationSingleSignOnProvider* provider,
+                         DelegateCallback on_authorization_done) {
+  // TODO(b/564412659): Implement Ping SSO header fetching.
+  std::move(on_authorization_done).Run(nullptr);
+}
+
+void FetchHeadersForConfiguredIdP(const base::ListValue& supported_idps,
+                                  ASAuthorizationSingleSignOnProvider* provider,
+                                  DelegateCallback on_authorization_done) {
+  const MdmConfig* current_mdm_config =
+      ExtensibleEnterpriseSSOPrefsHandler::GetCurrentConfig();
+  const SsoExtensionMetadata* metadata =
+      current_mdm_config
+          ? FindSsoExtensionMetadata(current_mdm_config->team_id,
+                                     current_mdm_config->extension_id)
+          : nullptr;
+  if (!metadata || !supported_idps.contains(metadata->idp_name)) {
+    std::move(on_authorization_done).Run(nullptr);
+    return;
+  }
+
+  if (metadata->idp_name == kMicrosoftIdentityProvider) {
+    FetchHeadersForEntra(provider, std::move(on_authorization_done));
+    return;
+  }
+
+  if (metadata->idp_name == kPingIdentityProvider) {
+    FetchHeadersForPing(provider, std::move(on_authorization_done));
+    return;
+  }
+
+  LOG_POLICY(WARNING, EXTENSIBLE_SSO)
+      << "[ExtensibleEnterpriseSSO] Configured IdP '" << metadata->idp_name
+      << "' is not handled by ExtensibleEnterpriseSSOProvider.";
+  std::move(on_authorization_done).Run(nullptr);
+}
+
 }  // namespace
 
 // The provider is created by the capability check, possibly on a worker, and
@@ -135,7 +194,6 @@ bool DoesCurrentMdmConfigMatchUrl(const GURL& url) {
 // is never used on two threads at once; Apple documents no thread affinity for
 // it. The worker may still release its reference after the hand-off.
 struct ExtensibleEnterpriseSSOProvider::AuthProvider {
-  NSURL* native_url;
   ASAuthorizationSingleSignOnProvider* provider;
 };
 
@@ -172,7 +230,6 @@ ExtensibleEnterpriseSSOProvider::GetAuthProviderSupportingUrl(const GURL& url) {
     return nullptr;
   }
   auto auth_provider = std::make_unique<AuthProvider>();
-  auth_provider->native_url = native_url;
   auth_provider->provider = provider;
   return auth_provider;
 }
@@ -306,32 +363,26 @@ void ExtensibleEnterpriseSSOProvider::OnCanPerformAuthorization(
       g_browser_process->local_state()->GetList(
           prefs::kExtensibleEnterpriseSSOEnabledIdps);
 
-  for (const base::Value& idp_value : supported_idps) {
-    if (const std::string* idp = idp_value.GetIfString();
-        idp && *idp == kMicrosoftIdentityProvider) {
-      // Reuse the provider that the capability check created.
-      ASAuthorizationSingleSignOnProvider* provider = auth_provider->provider;
-      SSOServiceEntraAuthControllerDelegate* delegate =
-          [[SSOServiceEntraAuthControllerDelegate alloc]
-              initWithAuthorizationSingleSignOnProvider:provider];
+  auto on_authorization_done = base::BindOnce(
+      &OnAuthorizationDone, std::move(callback), std::move(metrics));
 
-      // Pass `delegate` as a callback parameter so that it lives beyond the
-      // scope of this function and until the callback is called.
-      auto final_callback = base::BindPostTaskToCurrentDefault(
-          base::BindOnce(&OnAuthorizationDone, std::move(callback),
-                         std::move(metrics))
-              .Then(base::BindRepeating(&OnDataFetched, delegate)));
-      [delegate getAuthHeaders:auth_provider->native_url
-                  withCallback:std::move(final_callback)];
-      return;
-    }
+  if (base::FeatureList::IsEnabled(kPingSso)) {
+    FetchHeadersForConfiguredIdP(supported_idps, auth_provider->provider,
+                                 std::move(on_authorization_done));
+    return;
+  }
+
+  if (supported_idps.contains(kMicrosoftIdentityProvider)) {
+    FetchHeadersForEntra(auth_provider->provider,
+                         std::move(on_authorization_done));
+    return;
   }
 
   // Reached when `kMicrosoftIdentityProvider` is excluded from
   // `kExtensibleEnterpriseSSOEnabledIdps` by `ExtensibleEnterpriseSSOBlocklist`
   // (e.g. while another IdP keeps the manager enabled). Skipping a
   // policy-disabled IdP is not recorded in `Failure.Reason`.
-  OnAuthorizationDone(std::move(callback), std::move(metrics), nullptr);
+  std::move(on_authorization_done).Run(nullptr);
 }
 
 }  // namespace enterprise_auth

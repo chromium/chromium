@@ -7,16 +7,14 @@
 #import <AuthenticationServices/AuthenticationServices.h>
 #import <Foundation/Foundation.h>
 
-#import "base/check.h"
-#import "base/strings/sys_string_conversions.h"
-#import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_metadata.h"
-#import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_policy_handler.h"
-#import "chrome/browser/platform_util.h"
-#import "components/policy/core/common/policy_logger.h"
+#include <string>
+
+#include "base/strings/sys_string_conversions.h"
+#include "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_metadata.h"
+#include "components/policy/core/common/policy_logger.h"
 #import "net/base/apple/http_response_headers_util.h"
-#import "net/base/apple/url_conversions.h"
-#import "net/http/http_request_headers.h"
-#import "net/http/http_util.h"
+#include "net/http/http_request_headers.h"
+#include "net/http/http_util.h"
 
 namespace {
 
@@ -115,86 +113,27 @@ void AddMSAuthHeadersFromSSOCookiesResponse(
 
 }  // namespace
 
-// Class that allows fetching authentication headers for a url if it is
-// supported by any SSO extension on the device.
-@implementation SSOServiceEntraAuthControllerDelegate {
-  base::OnceCallback<void(
-      std::unique_ptr<
-          enterprise_auth::ExtensibleEnterpriseSSOProvider::DelegateResult>)>
-      _callback;
-  ASAuthorizationSingleSignOnProvider* _auth_provider;
-  ASAuthorizationController* _controller;
-}
+@implementation SSOServiceEntraAuthControllerDelegate
 
-- (instancetype)initWithAuthorizationSingleSignOnProvider:
-    (ASAuthorizationSingleSignOnProvider*)auth_provider {
-  CHECK(auth_provider);
-  if ((self = [super init])) {
-    self->_auth_provider = auth_provider;
-  }
-  return self;
-}
-
-- (void)dealloc {
-  // This is here for debugging purposes and will be removed once this code is
-  // no longer experimental.
-  if (_callback) {
-    VLOG_POLICY(2, EXTENSIBLE_SSO)
-        << "[ExtensibleEnterpriseSSO] Fetching headers aborted.";
-
-    auto result = std::make_unique<
-        enterprise_auth::ExtensibleEnterpriseSSOProvider::DelegateResult>(
-        /*name=*/enterprise_auth::kMicrosoftIdentityProvider,
-        /*success=*/false);
-    std::move(_callback).Run(std::move(result));
-  }
+- (std::string)identityProviderName {
+  return enterprise_auth::kMicrosoftIdentityProvider;
 }
 
 - (ASAuthorizationSingleSignOnRequest*)createRequest {
-  // Create a request for `url`.
-  ASAuthorizationSingleSignOnRequest* request = [_auth_provider createRequest];
+  ASAuthorizationSingleSignOnRequest* request =
+      [self.authProvider createRequest];
 
   request.requestedOperation = @"get_sso_cookies";
   request.userInterfaceEnabled = NO;
   request.authorizationOptions = @[
     [NSURLQueryItem queryItemWithName:@"sso_url"
-                                value:_auth_provider.url.absoluteString],
+                                value:self.authProvider.url.absoluteString],
     // Response headers to fetch.
-    // “0” -> All headers, "1" -> PRT headers only, "2" -> Device headers only.
+    // "0" -> All headers, "1" -> PRT headers only, "2" -> Device headers only.
     [NSURLQueryItem queryItemWithName:@"types_of_header" value:@"0"],
     [NSURLQueryItem queryItemWithName:@"msg_protocol_ver" value:@"4"],
   ];
   return request;
-}
-
-- (void)performRequest {
-  ASAuthorizationSingleSignOnRequest* request = [self createRequest];
-  _controller = [self createAuthorizationControllerWithRequest:request];
-  [_controller performRequests];
-}
-
-- (ASAuthorizationController*)createAuthorizationControllerWithRequest:
-    (ASAuthorizationSingleSignOnRequest*)request {
-  ASAuthorizationController* controller = [[ASAuthorizationController alloc]
-      initWithAuthorizationRequests:[NSArray arrayWithObject:request]];
-  controller.delegate = self;
-  controller.presentationContextProvider = self;
-  return controller;
-}
-
-// Gets authentication headers for `url` if the device can perform
-// authentication for it.
-// If the device can perform the authentication, `withCallback` is called
-// with headers built from the response from the device, otherwise it is called
-// with empty headers.
-- (void)getAuthHeaders:(NSURL*)url
-          withCallback:
-              (base::OnceCallback<
-                  void(std::unique_ptr<
-                       enterprise_auth::ExtensibleEnterpriseSSOProvider::
-                           DelegateResult>)>)callback {
-  _callback = std::move(callback);
-  [self performRequest];
 }
 
 - (net::HttpRequestHeaders)getHeadersFromHttpResponse:
@@ -250,45 +189,6 @@ void AddMSAuthHeadersFromSSOCookiesResponse(
   AddMSAuthHeadersFromSSOCookiesResponse(auth_headers, sso_cookies,
                                          kDeviceHeaders);
   return auth_headers;
-}
-
-#pragma mark - ASAuthorizationControllerDelegate
-
-// Called when the authentication was successful and creates a
-// HttpRequestHeaders from `authorization`.
-- (void)authorizationController:(ASAuthorizationController*)controller
-    didCompleteWithAuthorization:(ASAuthorization*)authorization {
-  VLOG_POLICY(2, EXTENSIBLE_SSO)
-      << "[ExtensibleEnterpriseSSO] Fetching headers completed.";
-  ASAuthorizationSingleSignOnCredential* credential = authorization.credential;
-  auto result = std::make_unique<
-      enterprise_auth::ExtensibleEnterpriseSSOProvider::DelegateResult>(
-      /*name=*/enterprise_auth::kMicrosoftIdentityProvider,
-      /*success=*/true,
-      /*headers=*/
-      [self getHeadersFromHttpResponse:credential.authenticatedResponse]);
-  std::move(_callback).Run(std::move(result));
-}
-
-// Called when the authentication failed and creates a
-// empty HttpRequestHeaders.
-- (void)authorizationController:(ASAuthorizationController*)controller
-           didCompleteWithError:(NSError*)error {
-  VLOG_POLICY(2, EXTENSIBLE_SSO)
-      << "[ExtensibleEnterpriseSSO] Fetching headers failed";
-  auto result = std::make_unique<
-      enterprise_auth::ExtensibleEnterpriseSSOProvider::DelegateResult>(
-      /*name=*/enterprise_auth::kMicrosoftIdentityProvider,
-      /*success=*/false);
-  std::move(_callback).Run(std::move(result));
-}
-
-#pragma mark - ASAuthorizationControllerPresentationContextProviding
-- (ASPresentationAnchor)presentationAnchorForAuthorizationController:
-    (ASAuthorizationController*)controller {
-  // TODO(https://crbug.com/340868357): Pick the window where the url is being
-  // used.
-  return platform_util::GetActiveWindow().GetNativeNSWindow();
 }
 
 @end

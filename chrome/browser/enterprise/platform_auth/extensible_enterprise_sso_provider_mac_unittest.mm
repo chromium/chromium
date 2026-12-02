@@ -10,6 +10,7 @@
 #include <atomic>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -27,13 +28,16 @@
 #include "base/test/test_future.h"
 #include "base/test/test_waitable_event.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #import "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_entra.h"
 #include "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_metadata.h"
 #include "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_prefs_handler.h"
 #include "chrome/browser/enterprise/platform_auth/platform_auth_features.h"
 #include "chrome/browser/enterprise/platform_auth/platform_auth_provider_manager.h"
 #include "chrome/browser/enterprise/platform_auth/scoped_cf_prefs_observer_override.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/test/browser_task_environment.h"
 #import "net/base/apple/url_conversions.h"
 #include "net/http/http_request_headers.h"
@@ -96,17 +100,27 @@ class ExtensibleEnterpriseSSOProviderMacTest : public testing::Test {
  protected:
   using FeatureRefs = std::vector<base::test::FeatureRef>;
 
+  static FeatureRefs BuildFeatureList(bool async_check,
+                                      bool ping_sso,
+                                      bool enabled) {
+    FeatureRefs features;
+    if (async_check == enabled) {
+      features.push_back(kExtensibleEnterpriseSSOAsyncCapabilityCheck);
+    }
+    if (ping_sso == enabled) {
+      features.push_back(kPingSso);
+    }
+    return features;
+  }
+
   explicit ExtensibleEnterpriseSSOProviderMacTest(
       bool async_check = true,
       base::test::TaskEnvironment::TimeSource time_source =
-          base::test::TaskEnvironment::TimeSource::SYSTEM_TIME)
+          base::test::TaskEnvironment::TimeSource::SYSTEM_TIME,
+      bool ping_sso = false)
       : feature_list_(
-            async_check
-                ? FeatureRefs{kExtensibleEnterpriseSSOAsyncCapabilityCheck}
-                : FeatureRefs{},
-            async_check
-                ? FeatureRefs{}
-                : FeatureRefs{kExtensibleEnterpriseSSOAsyncCapabilityCheck}),
+            BuildFeatureList(async_check, ping_sso, /*enabled=*/true),
+            BuildFeatureList(async_check, ping_sso, /*enabled=*/false)),
         task_environment_(time_source) {}
 
   void SetUp() override {
@@ -148,17 +162,52 @@ class ExtensibleEnterpriseSSOProviderMacTest : public testing::Test {
 
   CFPreferencesObserver::RawConfig GetConfig() {
     return CFPreferencesObserver::RawConfig{
-        .extension_id = base::SysUTF8ToCFStringRef(kPingSsoExtensionId),
-        .team_id = base::SysUTF8ToCFStringRef(kPingSsoTeamId),
+        .extension_id = base::SysUTF8ToCFStringRef(config_extension_id_),
+        .team_id = base::SysUTF8ToCFStringRef(config_team_id_),
         .hosts = base::apple::ScopedCFTypeRef<CFPropertyListRef>(),
         .urls = StringsToPropList(config_urls_),
     };
   }
 
-  void SetConfiguredMdmUrls(std::vector<std::string> urls) {
+  void SetConfiguredMdmConfig(std::string_view team_id,
+                              std::string_view extension_id,
+                              std::vector<std::string> urls) {
+    config_team_id_ = std::string(team_id);
+    config_extension_id_ = std::string(extension_id);
     config_urls_ = std::move(urls);
     prefs_handler_->UpdatePrefs();
     task_environment_.RunUntilIdle();
+  }
+
+  void SetConfiguredMdmUrls(std::vector<std::string> urls) {
+    SetConfiguredMdmConfig(config_team_id_, config_extension_id_,
+                           std::move(urls));
+  }
+
+  void SetEnabledIdps(std::vector<std::string> idps) {
+    base::ListValue list;
+    for (std::string& idp : idps) {
+      list.Append(std::move(idp));
+    }
+    TestingBrowserProcess::GetGlobal()->local_state()->SetList(
+        prefs::kExtensibleEnterpriseSSOEnabledIdps, std::move(list));
+  }
+
+  ExtensibleEnterpriseSSOTestEntraDelegate* StubEntraDelegate() {
+    ExtensibleEnterpriseSSOTestEntraDelegate* delegate =
+        [[ExtensibleEnterpriseSSOTestEntraDelegate alloc]
+            initWithAuthorizationSingleSignOnProvider:mock_provider_class_];
+    // Default to a non-nil error so negative tests fail fast on
+    // `EXPECT_FALSE(delegate.performedRequest)` instead of hanging if a
+    // regression invokes the delegate unexpectedly.
+    delegate.error = [NSError errorWithDomain:@"domain" code:0 userInfo:@{}];
+    id mock_delegate_class =
+        ClassMock([SSOServiceEntraAuthControllerDelegate class]);
+    OCMStub([mock_delegate_class alloc]).andReturn(mock_delegate_class);
+    OCMStub([mock_delegate_class
+                initWithAuthorizationSingleSignOnProvider:[OCMArg any]])
+        .andReturn(delegate);
+    return delegate;
   }
 
   id ClassMock(Class cls) {
@@ -206,6 +255,8 @@ class ExtensibleEnterpriseSSOProviderMacTest : public testing::Test {
   std::atomic<int> max_active_checks_{0};
   id mock_provider_class_ = nil;
   content::BrowserTaskEnvironment task_environment_;
+  std::string config_team_id_ = kPingSsoTeamId;
+  std::string config_extension_id_ = kPingSsoExtensionId;
   std::vector<std::string> config_urls_;
   base::RepeatingClosure config_update_callback_;
   std::optional<ScopedCFPreferenceObserverOverride> cf_prefs_override_;
@@ -219,6 +270,16 @@ class ExtensibleEnterpriseSSOProviderMacSyncCheckTest
  protected:
   ExtensibleEnterpriseSSOProviderMacSyncCheckTest()
       : ExtensibleEnterpriseSSOProviderMacTest(/*async_check=*/false) {}
+};
+
+class ExtensibleEnterpriseSSOProviderMacPingSsoTest
+    : public ExtensibleEnterpriseSSOProviderMacTest {
+ protected:
+  ExtensibleEnterpriseSSOProviderMacPingSsoTest()
+      : ExtensibleEnterpriseSSOProviderMacTest(
+            /*async_check=*/true,
+            base::test::TaskEnvironment::TimeSource::SYSTEM_TIME,
+            /*ping_sso=*/true) {}
 };
 
 // Uses mock time so capability check timeouts fire deterministically. Mock
@@ -605,6 +666,125 @@ TEST_F(ExtensibleEnterpriseSSOProviderMacTimeoutTest,
   EXPECT_EQ(check_count_.load(), 1);
   histogram_tester_.ExpectTotalCount(kFailureReasonHistogram, 0);
   histogram_tester_.ExpectTotalCount(kNotSupportedDurationHistogram, 0);
+}
+
+TEST_F(ExtensibleEnterpriseSSOProviderMacTest,
+       LegacyPathSkipsEntraWhenDisabledByPolicy) {
+  SetEnabledIdps({kPingIdentityProvider});
+  StubCanPerformAuthorization(/*result=*/YES,
+                              /*fail_on_main_thread=*/true,
+                              /*wait_for_allow_check=*/false);
+  ExtensibleEnterpriseSSOTestEntraDelegate* delegate = StubEntraDelegate();
+
+  ExtensibleEnterpriseSSOProvider provider;
+  base::test::TestFuture<net::HttpRequestHeaders> headers_future;
+  provider.GetData(GURL(kExampleUrl), headers_future.GetCallback());
+
+  EXPECT_TRUE(headers_future.Get().IsEmpty());
+  EXPECT_FALSE(delegate.performedRequest);
+  histogram_tester_.ExpectTotalCount(kFailureReasonHistogram, 0);
+  histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
+}
+
+TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
+       EntraMdmConfigInvokesEntraDelegate) {
+  SetConfiguredMdmConfig(kMicrosoftSsoTeamId, kMicrosoftSsoExtensionId,
+                         {kExampleUrl});
+  SetEnabledIdps({kMicrosoftIdentityProvider});
+  StubCanPerformAuthorization(/*result=*/YES,
+                              /*fail_on_main_thread=*/true,
+                              /*wait_for_allow_check=*/false);
+  ExtensibleEnterpriseSSOTestEntraDelegate* delegate = StubEntraDelegate();
+
+  ExtensibleEnterpriseSSOProvider provider;
+  base::test::TestFuture<net::HttpRequestHeaders> headers_future;
+  provider.GetData(GURL(kExampleUrl), headers_future.GetCallback());
+
+  EXPECT_TRUE(headers_future.Get().IsEmpty());
+  EXPECT_TRUE(delegate.performedRequest);
+  histogram_tester_.ExpectTotalCount(kFailureReasonHistogram, 0);
+  histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
+}
+
+TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
+       EntraMdmConfigBlockedByPolicySkipsDelegate) {
+  SetConfiguredMdmConfig(kMicrosoftSsoTeamId, kMicrosoftSsoExtensionId,
+                         {kExampleUrl});
+  SetEnabledIdps({kPingIdentityProvider});
+  StubCanPerformAuthorization(/*result=*/YES,
+                              /*fail_on_main_thread=*/true,
+                              /*wait_for_allow_check=*/false);
+  ExtensibleEnterpriseSSOTestEntraDelegate* delegate = StubEntraDelegate();
+
+  ExtensibleEnterpriseSSOProvider provider;
+  base::test::TestFuture<net::HttpRequestHeaders> headers_future;
+  provider.GetData(GURL(kExampleUrl), headers_future.GetCallback());
+
+  EXPECT_TRUE(headers_future.Get().IsEmpty());
+  EXPECT_FALSE(delegate.performedRequest);
+  histogram_tester_.ExpectTotalCount(kFailureReasonHistogram, 0);
+  histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
+}
+
+TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
+       PingMdmConfigDoesNotInvokeEntraDelegate) {
+  SetConfiguredMdmConfig(kPingSsoTeamId, kPingSsoExtensionId, {kExampleUrl});
+  SetEnabledIdps({kPingIdentityProvider, kMicrosoftIdentityProvider});
+  StubCanPerformAuthorization(/*result=*/YES,
+                              /*fail_on_main_thread=*/true,
+                              /*wait_for_allow_check=*/false);
+  ExtensibleEnterpriseSSOTestEntraDelegate* delegate = StubEntraDelegate();
+
+  ExtensibleEnterpriseSSOProvider provider;
+  base::test::TestFuture<net::HttpRequestHeaders> headers_future;
+  provider.GetData(GURL(kExampleUrl), headers_future.GetCallback());
+
+  EXPECT_TRUE(headers_future.Get().IsEmpty());
+  EXPECT_FALSE(delegate.performedRequest);
+  histogram_tester_.ExpectTotalCount(kFailureReasonHistogram, 0);
+  histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
+}
+
+TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
+       OktaMdmConfigFallsBackWithoutInvokingEntraDelegate) {
+  SetConfiguredMdmConfig(kOktaSsoTeamId, kOktaSsoExtensionId, {kExampleUrl});
+  SetEnabledIdps({kOktaIdentityProvider, kMicrosoftIdentityProvider});
+  StubCanPerformAuthorization(/*result=*/YES,
+                              /*fail_on_main_thread=*/true,
+                              /*wait_for_allow_check=*/false);
+  ExtensibleEnterpriseSSOTestEntraDelegate* delegate = StubEntraDelegate();
+
+  ExtensibleEnterpriseSSOProvider provider;
+  base::test::TestFuture<net::HttpRequestHeaders> headers_future;
+  provider.GetData(GURL(kExampleUrl), headers_future.GetCallback());
+
+  EXPECT_TRUE(headers_future.Get().IsEmpty());
+  EXPECT_FALSE(delegate.performedRequest);
+  histogram_tester_.ExpectTotalCount(kFailureReasonHistogram, 0);
+  histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
+}
+
+TEST_F(ExtensibleEnterpriseSSOProviderMacPingSsoTest,
+       MissingMdmConfigDuringCheckCompletesWithoutDelegate) {
+  SetConfiguredMdmConfig(kMicrosoftSsoTeamId, kMicrosoftSsoExtensionId,
+                         {kExampleUrl});
+  StubCanPerformAuthorization(/*result=*/YES,
+                              /*fail_on_main_thread=*/true,
+                              /*wait_for_allow_check=*/true);
+  ExtensibleEnterpriseSSOTestEntraDelegate* delegate = StubEntraDelegate();
+
+  ExtensibleEnterpriseSSOProvider provider;
+  base::test::TestFuture<net::HttpRequestHeaders> headers_future;
+  provider.GetData(GURL(kExampleUrl), headers_future.GetCallback());
+  check_started_.Wait();
+
+  prefs_handler_.reset();
+  allow_check_.Signal();
+
+  EXPECT_TRUE(headers_future.Get().IsEmpty());
+  EXPECT_FALSE(delegate.performedRequest);
+  histogram_tester_.ExpectTotalCount(kFailureReasonHistogram, 0);
+  histogram_tester_.ExpectUniqueSample(kSupportedResultHistogram, false, 1);
 }
 
 }  // namespace
