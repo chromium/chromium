@@ -27,12 +27,10 @@
 }
 
 :host(:last-of-type) {
-  border-bottom-left-radius: var(--launchpad-task-list-bottom-border-radius,
-      var(--launchpad-task-list-border-radius,
-          var(--ntp-module-item-border-radius, 12px)));
-  border-bottom-right-radius: var(--launchpad-task-list-bottom-border-radius,
-      var(--launchpad-task-list-border-radius,
-          var(--ntp-module-item-border-radius, 12px)));
+  border-bottom-left-radius: var(--launchpad-task-list-border-radius,
+      var(--ntp-module-item-border-radius, 12px));
+  border-bottom-right-radius: var(--launchpad-task-list-border-radius,
+      var(--ntp-module-item-border-radius, 12px));
 }
 
 #taskCard {

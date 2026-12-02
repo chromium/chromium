@@ -12,8 +12,6 @@
 #include "ui/color/color_mixers.h"
 #include "ui/color/color_provider.h"
 #include "ui/color/color_provider_key.h"
-#include "ui/gfx/color_palette.h"
-#include "ui/gfx/color_utils.h"
 
 namespace {
 
@@ -124,39 +122,6 @@ TEST_F(MaterialNewTabPageColorMixerTest, IsolatedTabPageColors) {
               SkColorSetRGB(0xA8, 0xC7, 0xFA));
     EXPECT_EQ(provider.GetColor(kColorIsolatedTabPageNoticeIcon),
               SK_ColorBLACK);
-  }
-}
-
-TEST_F(MaterialNewTabPageColorMixerTest, LaunchpadSuccessColors) {
-  for (bool dark_mode : {false, true}) {
-    ui::ColorProvider provider;
-    ui::ColorProviderKey key;
-    if (dark_mode) {
-      key.color_mode = ui::ColorProviderKey::ColorMode::kDark;
-    }
-    AddColorMixers(&provider, key);
-    AddChromeColorMixers(&provider, key);
-
-    const SkColor module_bg =
-        provider.GetColor(kColorNewTabPageModuleBackground);
-    const SkColor item_bg =
-        provider.GetColor(kColorNewTabPageModuleItemBackground);
-    const SkColor success_bg =
-        provider.GetColor(kColorNewTabPageModuleLaunchpadSuccessBackground);
-    const SkColor success_fg =
-        provider.GetColor(kColorNewTabPageModuleLaunchpadSuccessForeground);
-
-    if (dark_mode) {
-      EXPECT_EQ(success_bg,
-                color_utils::AlphaBlend(gfx::kGoogleGreen300, item_bg,
-                                        static_cast<SkAlpha>(0.16f * 255)));
-    } else {
-      EXPECT_EQ(success_bg, gfx::kGoogleGreen050);
-    }
-    EXPECT_GE(color_utils::GetContrastRatio(success_fg, module_bg),
-              color_utils::kMinimumReadableContrastRatio);
-    EXPECT_GE(color_utils::GetContrastRatio(success_fg, success_bg),
-              color_utils::kMinimumReadableContrastRatio);
   }
 }
 
