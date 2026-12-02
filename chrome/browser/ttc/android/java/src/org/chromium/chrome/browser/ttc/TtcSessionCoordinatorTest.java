@@ -17,6 +17,7 @@ import static org.mockito.Mockito.when;
 
 import android.app.Activity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 
@@ -184,6 +185,19 @@ public class TtcSessionCoordinatorTest {
                 mActivity.getString(R.string.ttc_session_connecting),
                 ViewCompat.getStateDescription(waveform));
         assertFalse(pause.isEnabled());
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    public void testVoicePlateCloseButtonEndsSession() {
+        when(mService.isSessionActive()).thenReturn(true);
+        createCoordinator();
+        verify(mFloatingPillLayer).addPill(mPillCaptor.capture(), eq(PillType.TTC_VOICE_PLATE));
+        ViewGroup plate = (ViewGroup) mPillCaptor.getValue();
+
+        // The close button is the plate's last child.
+        plate.getChildAt(plate.getChildCount() - 1).performClick();
+        verify(mService).endSession();
     }
 
     @Test

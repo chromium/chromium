@@ -103,6 +103,24 @@ public class TtcVoicePlateViewTest {
     }
 
     @Test
+    public void testCloseButton() {
+        ImageButton close = mPlate.getCloseButtonForTesting();
+        String closeLabel = mActivity.getString(R.string.close);
+        assertEquals(closeLabel, close.getContentDescription());
+        assertEquals(closeLabel, close.getTooltipText());
+
+        // At the end of the pill, after the pause button, as on desktop.
+        FloatingPillView pill = mPlate.getPillForTesting();
+        int count = pill.getChildCount();
+        assertSame(close, pill.getChildAt(count - 1));
+        assertSame(mPlate.getPauseButtonForTesting(), pill.getChildAt(count - 2));
+
+        mPlate.setOnCloseClickListener(mOnClickListener);
+        close.performClick();
+        verify(mOnClickListener).onClick(close);
+    }
+
+    @Test
     public void testMutedShowsResume() {
         ImageButton pause = mPlate.getPauseButtonForTesting();
         String resumeLabel = mActivity.getString(R.string.ttc_voice_plate_resume);

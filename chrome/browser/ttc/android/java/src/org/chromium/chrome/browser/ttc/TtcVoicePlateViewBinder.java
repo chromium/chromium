@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.ttc;
 
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.AUDIO_LEVEL;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.MIC_MUTED;
+import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_CLICK_LISTENER;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_PAUSE_CLICK_LISTENER;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.PAUSE_ENABLED;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.STATUS_TEXT_RES_ID;
@@ -26,6 +27,8 @@ class TtcVoicePlateViewBinder {
             view.setStatusText(model.get(STATUS_TEXT_RES_ID));
         } else if (key == MIC_MUTED) {
             view.setMicMuted(model.get(MIC_MUTED));
+        } else if (key == ON_CLICK_LISTENER) {
+            view.setOnCloseClickListener(model.get(ON_CLICK_LISTENER));
         } else if (key == ON_PAUSE_CLICK_LISTENER) {
             view.setOnPauseClickListener(model.get(ON_PAUSE_CLICK_LISTENER));
         } else if (key == PAUSE_ENABLED) {
