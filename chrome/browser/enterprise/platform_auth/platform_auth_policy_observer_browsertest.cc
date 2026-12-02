@@ -174,10 +174,10 @@ IN_PROC_BROWSER_TEST_F(PlatformAuthPolicyObserverTest, DisableThenEnable) {
   // The manager should be enabled by default since the policy is enabled.
   ASSERT_TRUE(manager.IsEnabled());
 
-  EXPECT_EQ(/*Enabled*/ 1,
-            prefs->GetInteger(prefs::kExtensibleEnterpriseSSOEnabled));
   EXPECT_FALSE(
-      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabled));
+      prefs->GetList(prefs::kExtensibleEnterpriseSSOEnabledIdps).empty());
+  EXPECT_FALSE(
+      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabledIdps));
 
   // Disable the policy.
   policy::PolicyMap policies;
@@ -189,10 +189,10 @@ IN_PROC_BROWSER_TEST_F(PlatformAuthPolicyObserverTest, DisableThenEnable) {
                std::move(extensibleEnterpriseSSOBlocklistValues), nullptr);
   policy_provider_.UpdateChromePolicy(policies);
 
-  EXPECT_EQ(/*Disabled*/ 0,
-            prefs->GetInteger(prefs::kExtensibleEnterpriseSSOEnabled));
   EXPECT_TRUE(
-      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabled));
+      prefs->GetList(prefs::kExtensibleEnterpriseSSOEnabledIdps).empty());
+  EXPECT_TRUE(
+      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabledIdps));
 
   // The manager should now be disabled.
   ASSERT_FALSE(manager.IsEnabled());
@@ -204,10 +204,10 @@ IN_PROC_BROWSER_TEST_F(PlatformAuthPolicyObserverTest, DisableThenEnable) {
                base::Value(base::Value::Type::LIST), nullptr);
   policy_provider_.UpdateChromePolicy(policies);
 
-  EXPECT_EQ(/*Enabled*/ 1,
-            prefs->GetInteger(prefs::kExtensibleEnterpriseSSOEnabled));
+  EXPECT_FALSE(
+      prefs->GetList(prefs::kExtensibleEnterpriseSSOEnabledIdps).empty());
   EXPECT_TRUE(
-      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabled));
+      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabledIdps));
 
   // The manager should now be enabled.
   ASSERT_TRUE(manager.IsEnabled());
@@ -221,10 +221,10 @@ IN_PROC_BROWSER_TEST_F(PlatformAuthPolicyObserverTest, DisableThenUnset) {
   // The manager should be enabled by default since the policy is enabled.
   ASSERT_TRUE(manager.IsEnabled());
 
-  EXPECT_EQ(/*Enabled*/ 1,
-            prefs->GetInteger(prefs::kExtensibleEnterpriseSSOEnabled));
   EXPECT_FALSE(
-      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabled));
+      prefs->GetList(prefs::kExtensibleEnterpriseSSOEnabledIdps).empty());
+  EXPECT_FALSE(
+      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabledIdps));
 
   // Disable the policy.
   policy::PolicyMap policies;
@@ -236,10 +236,10 @@ IN_PROC_BROWSER_TEST_F(PlatformAuthPolicyObserverTest, DisableThenUnset) {
                std::move(extensibleEnterpriseSSOBlocklistValues), nullptr);
   policy_provider_.UpdateChromePolicy(policies);
 
-  EXPECT_EQ(/*Disabled*/ 0,
-            prefs->GetInteger(prefs::kExtensibleEnterpriseSSOEnabled));
   EXPECT_TRUE(
-      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabled));
+      prefs->GetList(prefs::kExtensibleEnterpriseSSOEnabledIdps).empty());
+  EXPECT_TRUE(
+      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabledIdps));
 
   // The manager should now be disabled.
   ASSERT_FALSE(manager.IsEnabled());
@@ -248,12 +248,12 @@ IN_PROC_BROWSER_TEST_F(PlatformAuthPolicyObserverTest, DisableThenUnset) {
   policies.Erase(policy::key::kExtensibleEnterpriseSSOBlocklist);
   policy_provider_.UpdateChromePolicy(policies);
 
-  EXPECT_EQ(/*Enabled*/ 1,
-            prefs->GetInteger(prefs::kExtensibleEnterpriseSSOEnabled));
   EXPECT_FALSE(
-      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabled));
+      prefs->GetList(prefs::kExtensibleEnterpriseSSOEnabledIdps).empty());
+  EXPECT_FALSE(
+      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabledIdps));
 
-  // The manager should now be disabled.
+  // The manager should now be enabled.
   ASSERT_TRUE(manager.IsEnabled());
 }
 
@@ -277,8 +277,7 @@ IN_PROC_BROWSER_TEST_F(PlatformAuthPolicyObserverUnmanagedTest,
 }
 
 // Tests that a blocklist which leaves some IdPs allowed keeps the manager
-// enabled. The pref value stays `1` but becomes managed, which still triggers
-// a pref change notification.
+// enabled.
 IN_PROC_BROWSER_TEST_F(PlatformAuthPolicyObserverTest,
                        PartialBlocklistKeepsManagerEnabled) {
   PrefService* prefs = g_browser_process->local_state();
@@ -295,10 +294,10 @@ IN_PROC_BROWSER_TEST_F(PlatformAuthPolicyObserverTest,
                nullptr);
   policy_provider_.UpdateChromePolicy(policies);
 
-  EXPECT_EQ(/*Enabled*/ 1,
-            prefs->GetInteger(prefs::kExtensibleEnterpriseSSOEnabled));
+  EXPECT_FALSE(
+      prefs->GetList(prefs::kExtensibleEnterpriseSSOEnabledIdps).empty());
   EXPECT_TRUE(
-      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabled));
+      prefs->IsManagedPreference(prefs::kExtensibleEnterpriseSSOEnabledIdps));
   EXPECT_TRUE(manager.IsEnabled());
 }
 #endif  //  BUILDFLAG(IS_MAC)

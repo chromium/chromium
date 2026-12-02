@@ -54,7 +54,9 @@ namespace enterprise_auth {
 
 namespace {
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
 constexpr int kPolicyDisabled = 0;
+#endif
 
 std::unique_ptr<PlatformAuthProvider> MakeProvider() {
 #if BUILDFLAG(IS_WIN)
@@ -85,10 +87,11 @@ bool ShouldBeEnabled(PrefService* local_state) {
     return false;
   }
 
-  // This pref is set to 0 if the ExtensibleEnterpriseSSOBlocklist policy blocks
+  // This list is empty if the ExtensibleEnterpriseSSOBlocklist policy blocks
   // all IdPs.
-  if (local_state->GetInteger(prefs::kExtensibleEnterpriseSSOEnabled) ==
-      kPolicyDisabled) {
+  const base::ListValue& enabled_idps =
+      local_state->GetList(prefs::kExtensibleEnterpriseSSOEnabledIdps);
+  if (enabled_idps.empty()) {
     return false;
   }
 
@@ -107,8 +110,8 @@ bool ShouldBeEnabled(PrefService* local_state) {
       return false;
     }
 
-    if (!local_state->GetList(prefs::kExtensibleEnterpriseSSOEnabledIdps)
-             .contains(idp_metadata->idp_name)) {
+    // Don't enable if the configured IdP is blocked by the policy.
+    if (!enabled_idps.contains(idp_metadata->idp_name)) {
       return false;
     }
   }

@@ -7,10 +7,6 @@
       {
         "policies": {},
         "prefs": {
-          "extensible_enterprise_sso.enabled": {
-            "location": "local_state",
-            "default_value": 1
-          },
           "extensible_enterprise_sso.enabled_idps": {
             "location": "local_state",
             "default_value": [
@@ -26,10 +22,6 @@
           "ExtensibleEnterpriseSSOBlocklist": []
         },
         "prefs": {
-          "extensible_enterprise_sso.enabled": {
-            "location": "local_state",
-            "value": 1
-          },
           "extensible_enterprise_sso.enabled_idps": {
             "location": "local_state",
             "value": [
@@ -47,10 +39,6 @@
           ]
         },
         "prefs": {
-          "extensible_enterprise_sso.enabled": {
-            "location": "local_state",
-            "value": 0
-          },
           "extensible_enterprise_sso.enabled_idps": {
             "location": "local_state",
             "value": []
@@ -64,10 +52,6 @@
           ]
         },
         "prefs": {
-          "extensible_enterprise_sso.enabled": {
-            "location": "local_state",
-            "value": 1
-          },
           "extensible_enterprise_sso.enabled_idps": {
             "location": "local_state",
             "value": [
@@ -84,10 +68,6 @@
           ]
         },
         "prefs": {
-          "extensible_enterprise_sso.enabled": {
-            "location": "local_state",
-            "value": 1
-          },
           "extensible_enterprise_sso.enabled_idps": {
             "location": "local_state",
             "value": [
@@ -104,10 +84,6 @@
           ]
         },
         "prefs": {
-          "extensible_enterprise_sso.enabled": {
-            "location": "local_state",
-            "value": 1
-          },
           "extensible_enterprise_sso.enabled_idps": {
             "location": "local_state",
             "value": [
@@ -126,10 +102,6 @@
           ]
         },
         "prefs": {
-          "extensible_enterprise_sso.enabled": {
-            "location": "local_state",
-            "value": 0
-          },
           "extensible_enterprise_sso.enabled_idps": {
             "location": "local_state",
             "value": []

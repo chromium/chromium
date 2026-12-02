@@ -33,17 +33,10 @@
 PlatformAuthPolicyObserver::PlatformAuthPolicyObserver(
     PrefService* local_state) {
   pref_change_registrar_.Init(local_state);
-#if BUILDFLAG(IS_MAC)
-  pref_change_registrar_.Add(
-      prefs::kExtensibleEnterpriseSSOEnabledIdps,
-      base::BindRepeating(&PlatformAuthPolicyObserver::OnPrefChanged,
-                          base::Unretained(this)));
-#else
   pref_change_registrar_.Add(
       GetPrefName(),
       base::BindRepeating(&PlatformAuthPolicyObserver::OnPrefChanged,
                           base::Unretained(this)));
-#endif
 
   // Initialize `PlatformAuthProviderManager` using the current policy
   // value.
@@ -58,7 +51,6 @@ void PlatformAuthPolicyObserver::RegisterPrefs(
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
   pref_registry->RegisterIntegerPref(GetPrefName(), 0);
 #elif BUILDFLAG(IS_MAC)
-  pref_registry->RegisterIntegerPref(GetPrefName(), 1);
   base::ListValue all_idps;
   for (const auto& metadata :
        enterprise_auth::GetSupportedIdentityProviders()) {
@@ -78,7 +70,7 @@ const char* PlatformAuthPolicyObserver::GetPrefName() {
 #if BUILDFLAG(IS_WIN)
   return prefs::kCloudApAuthEnabled;
 #elif BUILDFLAG(IS_MAC)
-  return prefs::kExtensibleEnterpriseSSOEnabled;
+  return prefs::kExtensibleEnterpriseSSOEnabledIdps;
 #elif BUILDFLAG(IS_ANDROID)
   return prefs::kAndroidEntraSSOEnabled;
 #else
@@ -99,7 +91,9 @@ void PlatformAuthPolicyObserver::OnPrefChanged() {
 void PlatformAuthPolicyObserver::UpdateSsoPrefsHandler() {
   const bool should_be_enabled =
       policy::ManagementServiceFactory::GetForPlatform()->IsManaged() &&
-      pref_change_registrar_.prefs()->GetInteger(GetPrefName()) != 0;
+      !pref_change_registrar_.prefs()
+           ->GetList(prefs::kExtensibleEnterpriseSSOEnabledIdps)
+           .empty();
 
   // Depending on the conditions either create or destroy the
   // ExtensibleEnterpriseSSOPrefsHandler.

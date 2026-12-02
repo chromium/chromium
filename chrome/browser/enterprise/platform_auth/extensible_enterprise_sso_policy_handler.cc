@@ -70,8 +70,6 @@ void ExtensibleEnterpriseSSOPolicyHandler::ApplyPolicySettings(
   for (const auto& idp : supported_idps_set) {
     supported_idps.GetList().Append(base::Value(idp));
   }
-  prefs_value_map->SetValue(prefs::kExtensibleEnterpriseSSOEnabled,
-                            base::Value(supported_idps_set.empty() ? 0 : 1));
   prefs_value_map->SetValue(prefs::kExtensibleEnterpriseSSOEnabledIdps,
                             std::move(supported_idps));
 }
