@@ -6421,12 +6421,12 @@
   {
     "name": "ios-cobalt",
     "owners": [ "qpubert@google.com", "erahmaoui@google.com", "bling-squid-squad@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "ios-cobalt-developer-mode",
     "owners": [ "qpubert@google.com", "erahmaoui@google.com", "bling-squid-squad@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
 
   },
   {
