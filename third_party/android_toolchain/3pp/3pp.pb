@@ -4,8 +4,8 @@
 
 # One create block per host platform. The install script runs after the source
 # archive is pulled and stages only the NDK artifacts Chromium consumes for that
-# host. The Linux NDK ships as android-ndk-<ver>-linux.zip; the macOS NDK ships
-# from the same repository as android-ndk-<ver>-darwin.zip.
+# host. The Linux NDK ships as android-ndk-<ver>-linux[-x86_64].zip; the macOS
+# NDK ships from the same repository as android-ndk-<ver>-darwin.zip.
 create {
   platform_re: "linux-amd64"
   source {

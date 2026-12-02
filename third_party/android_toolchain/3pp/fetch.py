@@ -41,15 +41,16 @@ def get_url():
     sections = md.split('###')
     for section in sections:
         if f'ndkVersion "{v}"' in section:
-            # The wiki only links the Linux zip. The macOS zip lives at the
-            # parallel repository URL, so derive it from the Linux one.
-            match = re.search(r'href="(http\S+android-ndk-[^"]+-linux\.zip)"',
-                              section)
+            # The wiki only links Linux zips (newer releases add an arch
+            # suffix). The macOS zip lives at the parallel repository URL, so
+            # derive it from the Linux x86_64 one.
+            match = re.search(
+                r'href="((http\S+android-ndk-[^"]+)-linux(?:-x86_64)?\.zip)"',
+                section)
             if match:
                 artifact_url = match.group(1)
                 if platform == 'mac-arm64':
-                    artifact_url = artifact_url.replace('-linux.zip',
-                                                        '-darwin.zip')
+                    artifact_url = match.group(2) + '-darwin.zip'
                 partial_manifest = {'url': [artifact_url], 'ext': '.zip'}
                 print(json.dumps(partial_manifest))
                 return
