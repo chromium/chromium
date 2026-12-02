@@ -20,8 +20,7 @@ export function getHtml(this: SettingsMenuElement) {
           ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.home)}"
           class="cr-nav-menu-item menu-item">
         <cr-icon icon="${this.getRouteIcon_(routes.BASIC)}"></cr-icon>
-        <!-- TODO(b/574662686): Update "Home" string -->
-        <span class="menu-label">Home</span>
+        <span class="menu-label">$i18n{homePageTitle}</span>
         <cr-ripple></cr-ripple>
       </a>
     ` : html`

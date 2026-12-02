@@ -3274,6 +3274,9 @@
     </message>
 
     <!-- Sync / People Page -->
+    <message name="IDS_SETTINGS_HOME" desc="Name of the Home settings page, which is the landing page of Chrome Settings.">
+      Home
+    </message>
     <message name="IDS_SETTINGS_PEOPLE" desc="Name of the settings page which manages the user's relationship to Google.">
       You and Google
     </message>
