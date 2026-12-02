@@ -399,6 +399,13 @@ template("rust_api_from_cpp") {
       "//build/rust/crubit:rust_api_from_cpp_bindings_rs_deps",
     ]
 
+    # The generated `.rs` crate exposes types from `_bindings_target`.  C++
+    # bindings of Rust APIs that use these types (see
+    # `cpp_api_from_rust.bindings_deps`) `#include` the original C++ headers,
+    # and therefore need `_bindings_target` as a (transitive, public)
+    # dependency.
+    public_deps = [ _bindings_target ]
+
     # `_lib_target_crate_name` is either mangled/unique (see calculations above)
     # or forwarded from `invoker.unsafe_globally_unique_crate_name`.
     unsafe_globally_unique_crate_name = _lib_target_crate_name
