@@ -1999,16 +1999,16 @@ public class BottomSheetLayoutTest {
 
         int handlebarHeight = assertHandlebarMetrics(handlebar, ViewUtils.dpToPx(mActivity, 6), 0);
 
-        // Baseline: RESIZE_CONTENT assigns explicit pixel height without subtracting
-        // handlebarHeight, so contentContainer extends past the visible sheet bottom.
+        // RESIZE_CONTENT subtracts handlebarHeight so contentContainer stays flush with the
+        // visible sheet bottom.
         assertContentContainerBounds(
-                contentContainer, handlebarHeight, 1000, 1000 + handlebarHeight);
+                contentContainer, handlebarHeight, 1000 - handlebarHeight, 1000);
 
         // Dragging between HALF and FULL resizes the content container.
         sheet.setSheetOffset(1400f, /* shouldAnimate= */ false);
         layoutOuterRoot(CONTAINER_WIDTH, CONTAINER_HEIGHT);
         assertContentContainerBounds(
-                contentContainer, handlebarHeight, 1400, 1400 + handlebarHeight);
+                contentContainer, handlebarHeight, 1400 - handlebarHeight, 1400);
 
         // FULL state.
         sheet.setSheetState(SheetState.FULL, /* animate= */ false);
@@ -2016,21 +2016,22 @@ public class BottomSheetLayoutTest {
         assertContentContainerBounds(
                 contentContainer,
                 handlebarHeight,
-                CONTAINER_HEIGHT,
-                CONTAINER_HEIGHT + handlebarHeight);
+                CONTAINER_HEIGHT - handlebarHeight,
+                CONTAINER_HEIGHT);
 
-        // IME open: projected and laid-out heights match viewport height without handlebar
-        // subtraction.
+        // IME open: projected and laid-out heights subtract handlebarHeight.
         when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(800, 0));
         int expectedProjectedContainerHeight = CONTAINER_HEIGHT - getContainerTopInDecor() - 800;
-        assertEquals(expectedProjectedContainerHeight, sheet.getProjectedContentHeightForIme());
+        assertEquals(
+                expectedProjectedContainerHeight - handlebarHeight,
+                sheet.getProjectedContentHeightForIme());
         mKeyboardInsetSupplier.set(800);
         layoutContainerOnly(CONTAINER_WIDTH, expectedProjectedContainerHeight);
         assertContentContainerBounds(
                 contentContainer,
                 handlebarHeight,
-                expectedProjectedContainerHeight,
-                expectedProjectedContainerHeight + handlebarHeight);
+                expectedProjectedContainerHeight - handlebarHeight,
+                expectedProjectedContainerHeight);
 
         // Small-screen fallback disables RESIZE_CONTENT and returns to MATCH_PARENT.
         mKeyboardInsetSupplier.set(0);
@@ -2088,7 +2089,7 @@ public class BottomSheetLayoutTest {
                 maxSheetHeight - handlebarHeight,
                 maxSheetHeight);
 
-        // 2. RESIZE_CONTENT popup content baseline does not subtract handlebarHeight.
+        // 2. RESIZE_CONTENT popup content also subtracts handlebarHeight.
         TestSheetContent resizePopup =
                 buildHandlebarContent(
                         HeightMode.RESIZE_CONTENT, /* supportsLargeFormFactor= */ true);
@@ -2098,8 +2099,8 @@ public class BottomSheetLayoutTest {
         assertContentContainerBounds(
                 contentContainer,
                 handlebarHeight,
-                maxSheetHeight,
-                maxSheetHeight + handlebarHeight);
+                maxSheetHeight - handlebarHeight,
+                maxSheetHeight);
     }
 
     private TestSheetContent buildHandlebarContent(

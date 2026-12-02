@@ -840,7 +840,7 @@ class BottomSheetCoordinator
 
     private @Px int getResizingContentContainerHeight() {
         return mMediator.calculateContentContainerHeight(
-                getSheetHeightForState(SheetState.FULL), mCurrentOffsetPx);
+                getSheetHeightForState(SheetState.FULL), mCurrentOffsetPx, getHandlebarHeight());
     }
 
     /** Returns the resolved PEEK height in pixels for the current content. */

@@ -549,25 +549,47 @@ public class BottomSheetMediatorUnitTest {
         assertEquals(
                 500,
                 mMediator.calculateContentContainerHeight(
-                        /* fullHeightPx= */ 1000f, /* currentOffsetPx= */ 300f));
+                        /* fullHeightPx= */ 1000f,
+                        /* currentOffsetPx= */ 300f,
+                        /* handlebarHeight= */ 0));
 
         // When currentOffset is between halfHeight and fullHeight, use currentOffset.
         assertEquals(
                 800,
                 mMediator.calculateContentContainerHeight(
-                        /* fullHeightPx= */ 1000f, /* currentOffsetPx= */ 800f));
+                        /* fullHeightPx= */ 1000f,
+                        /* currentOffsetPx= */ 800f,
+                        /* handlebarHeight= */ 0));
 
         // When currentOffset exceeds fullHeight, clamp to fullHeight.
         assertEquals(
                 1000,
                 mMediator.calculateContentContainerHeight(
-                        /* fullHeightPx= */ 1000f, /* currentOffsetPx= */ 1200f));
+                        /* fullHeightPx= */ 1000f,
+                        /* currentOffsetPx= */ 1200f,
+                        /* handlebarHeight= */ 0));
 
         // When currentOffset exceeds viewport height, clamp to viewport height.
         assertEquals(
                 1920,
                 mMediator.calculateContentContainerHeight(
-                        /* fullHeightPx= */ 2500f, /* currentOffsetPx= */ 2500f));
+                        /* fullHeightPx= */ 2500f,
+                        /* currentOffsetPx= */ 2500f,
+                        /* handlebarHeight= */ 0));
+
+        // Handlebar height is subtracted from the resulting height and clamped to >= 0.
+        assertEquals(
+                786,
+                mMediator.calculateContentContainerHeight(
+                        /* fullHeightPx= */ 1000f,
+                        /* currentOffsetPx= */ 800f,
+                        /* handlebarHeight= */ 14));
+        assertEquals(
+                0,
+                mMediator.calculateContentContainerHeight(
+                        /* fullHeightPx= */ 1000f,
+                        /* currentOffsetPx= */ 800f,
+                        /* handlebarHeight= */ 900));
     }
 
     @Test
@@ -1255,8 +1277,9 @@ public class BottomSheetMediatorUnitTest {
                 /* fullHeightPx= */ 1000f,
                 /* stateHeightPx= */ 1000);
 
-        // Container height clamped by visibleViewportRect.height() (750) and bottom padding 0.
-        assertEquals(750, mModel.get(BottomSheetProperties.CONTAINER_HEIGHT));
+        // Container height clamped by visibleViewportRect.height() (750) minus handlebarHeight (12)
+        // and bottom padding 0.
+        assertEquals(738, mModel.get(BottomSheetProperties.CONTAINER_HEIGHT));
         assertEquals(0, mModel.get(BottomSheetProperties.CONTENT_BOTTOM_PADDING));
     }
 

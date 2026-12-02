@@ -3914,8 +3914,7 @@ public class BottomSheetCoordinatorUnitTest {
         assertEquals(935, mBottomSheet.getProjectedContentHeightForIme());
         when(content.getMaxResizeContentHeightRatio()).thenReturn(MAX_HEIGHT_RATIO);
 
-        // 3. handlebarHeight > 0 in RESIZE_CONTENT vs non-RESIZE_CONTENT
-        // For RESIZE_CONTENT, handlebar height is NOT subtracted.
+        // 3. No handlebar vs handlebar > 0 in non-RESIZE_CONTENT.
         assertEquals(1100, mBottomSheet.getProjectedContentHeightForIme());
 
         // For non-RESIZE_CONTENT, handlebar height IS subtracted.
@@ -3953,9 +3952,11 @@ public class BottomSheetCoordinatorUnitTest {
 
     @Test
     public void
-            testGetProjectedContentHeightForIme_ResizeContentWithHandlebar_DoesNotSubtractHandlebar() {
+            testGetProjectedContentHeightForIme_ResizeContentWithHandlebar_SubtractsHandlebar() {
         mActivity.getWindow().getDecorView().layout(0, 0, 1080, 2000);
         measureAndLayoutContainer(1080, 2000);
+        when(mInsetObserver.getLastRawWindowInsets())
+                .thenReturn(new WindowInsetsCompat.Builder().build());
 
         BottomSheetContent content =
                 buildContent(/* supportsLargeFormFactor= */ false, 0.5f, HeightMode.RESIZE_CONTENT);
@@ -3963,14 +3964,24 @@ public class BottomSheetCoordinatorUnitTest {
         mBottomSheet.showContent(content);
         mBottomSheet.setSheetState(SheetState.FULL, false);
 
+        ImageView handlebar = mBottomSheet.getView().getHandlebarForTesting();
+        int handlebarHeight = handlebar.getMeasuredHeight();
+        assertTrue(handlebarHeight > 0);
+
+        TouchRestrictingFrameLayout contentContainer =
+                mBottomSheet.getView().findViewById(R.id.bottom_sheet_content);
+        MarginLayoutParams contentParams = (MarginLayoutParams) contentContainer.getLayoutParams();
+        assertEquals(handlebarHeight, contentParams.topMargin);
+        assertEquals(2000 - handlebarHeight, contentParams.height);
+
         WindowInsetsCompat insets =
                 new WindowInsetsCompat.Builder()
                         .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 800))
                         .build();
         when(mInsetObserver.getLastRawWindowInsets()).thenReturn(insets);
 
-        // In RESIZE_CONTENT mode, container height is not reduced by handlebar height.
-        assertEquals(1200, mBottomSheet.getProjectedContentHeightForIme());
+        // In RESIZE_CONTENT mode, handlebar height is subtracted to match CONTENT_TOP_MARGIN.
+        assertEquals(1200 - handlebarHeight, mBottomSheet.getProjectedContentHeightForIme());
     }
 
     @Test

@@ -956,13 +956,15 @@ class BottomSheetMediator implements TouchHandler {
      *
      * @param fullHeightPx The sheet height in pixels for the FULL state.
      * @param currentOffsetPx The current sheet offset in pixels.
+     * @param handlebarHeight The measured handlebar height in pixels.
      * @return The calculated content container height in pixels.
      */
     @Px
-    int calculateContentContainerHeight(float fullHeightPx, float currentOffsetPx) {
+    int calculateContentContainerHeight(
+            float fullHeightPx, float currentOffsetPx, @Px int handlebarHeight) {
         float halfHeightPx = getHalfRatio() * getMaxSheetHeight();
         int newHeight = (int) MathUtils.clamp(currentOffsetPx, halfHeightPx, fullHeightPx);
-        return Math.min(mVisibleViewportRect.height(), newHeight);
+        return Math.max(0, Math.min(mVisibleViewportRect.height(), newHeight) - handlebarHeight);
     }
 
     /**
@@ -1021,7 +1023,7 @@ class BottomSheetMediator implements TouchHandler {
             @Px int stateHeightPx,
             @Px int handlebarHeight) {
         if (isFullHeightResizeContent()) {
-            return calculateContentContainerHeight(fullHeightPx, currentOffsetPx);
+            return calculateContentContainerHeight(fullHeightPx, currentOffsetPx, handlebarHeight);
         }
         if (!isLargeFormFactorUiEnabled()) {
             return ViewGroup.LayoutParams.MATCH_PARENT;
@@ -1832,7 +1834,10 @@ class BottomSheetMediator implements TouchHandler {
             @Px
             int projectedViewportHeight =
                     getProjectedViewportHeight(insets, decorHeight, coversBottomControls);
-            return Math.max(0, Math.min(projectedViewportHeight, Math.round(targetOffsetPx)));
+            return Math.max(
+                    0,
+                    Math.min(projectedViewportHeight, Math.round(targetOffsetPx))
+                            - handlebarHeight);
         }
 
         // Non-RESIZE_CONTENT sheet fallback.
