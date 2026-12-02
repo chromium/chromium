@@ -6,7 +6,8 @@
       "linux",
       "mac",
       "chromeos",
-      "fuchsia"
+      "fuchsia",
+      "android"
     ],
     "simple_policy_pref_mapping_test": {
       "required_buildflags": [

@@ -10,6 +10,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -26,6 +27,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
 #include "build/android_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/download/chrome_download_manager_delegate.h"
@@ -52,6 +54,7 @@
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/content/common/file_type_policies/file_type_policies.h"
+#include "components/safe_browsing/content/common/file_type_policies/file_type_policies_prefs.h"
 #include "components/safe_browsing/content/common/file_type_policies/file_type_policies_test_util.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
@@ -1122,6 +1125,89 @@ TEST_F(DownloadTargetDeterminerTest,
         .WillByDefault(WithArg<2>(ScheduleCallback(
             download::DOWNLOAD_DANGER_TYPE_MAYBE_DANGEROUS_CONTENT)));
     RunTestCasesWithActiveItem(kSafeBrowsingTestCases);
+  }
+}
+
+TEST_F(DownloadTargetDeterminerTest,
+       ExemptDomainFileTypePairsFromFileTypeDownloadWarnings) {
+  base::ListValue exemptions =
+      base::ListValue()
+          .Append(
+              safe_browsing::CreateNotDangerousOverridePolicyEntryForTesting(
+                  "kindabad", {"exempt.example.com"}))
+          .Append(
+              safe_browsing::CreateNotDangerousOverridePolicyEntryForTesting(
+                  "bad", {"exempt.example.com"}));
+  profile()->GetTestingPrefService()->SetManagedPref(
+      safe_browsing::file_type::prefs::
+          kExemptDomainFileTypePairsFromFileTypeDownloadWarnings,
+      base::Value(std::move(exemptions)));
+
+  // Exempt (extension, domain) pairs are not dangerous, while the same
+  // extension from another domain still is.
+  const DownloadTestCase kExemptionTestCases[] = {
+      {// 0: Exempt `ALLOW_ON_USER_GESTURE` type.
+       AUTOMATIC, download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+       DownloadFileType::NOT_DANGEROUS,
+       "http://exempt.example.com/foo.kindabad", "", FILE_PATH_LITERAL(""),
+
+       FILE_PATH_LITERAL("foo.kindabad"),
+       DownloadItem::TARGET_DISPOSITION_OVERWRITE,
+
+       EXPECT_CRDOWNLOAD},
+
+      {// 1: Exempt `DANGEROUS` type.
+       AUTOMATIC, download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+       DownloadFileType::NOT_DANGEROUS, "http://exempt.example.com/foo.bad", "",
+       FILE_PATH_LITERAL(""),
+
+       FILE_PATH_LITERAL("foo.bad"), DownloadItem::TARGET_DISPOSITION_OVERWRITE,
+
+       EXPECT_CRDOWNLOAD},
+
+      {// 2: `DANGEROUS` type from a domain that is not exempt.
+       AUTOMATIC, download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE,
+       DownloadFileType::DANGEROUS, "http://other.example.com/foo.bad", "",
+       FILE_PATH_LITERAL(""),
+
+       FILE_PATH_LITERAL("foo.bad"), DownloadItem::TARGET_DISPOSITION_OVERWRITE,
+
+       EXPECT_UNCONFIRMED}};
+
+  RunTestCasesWithActiveItem(kExemptionTestCases);
+
+  // The exemption also applies when the "DownloadRestrictions" policy is set
+  // to 1 or 2, which otherwise keeps the danger level of user-approved
+  // downloads.
+  ON_CALL(*delegate(), CheckDownloadUrl_(_, _, _))
+      .WillByDefault(WithArg<2>(ScheduleCallback(
+          download::DOWNLOAD_DANGER_TYPE_MAYBE_DANGEROUS_CONTENT)));
+  for (int download_restrictions : {1, 2}) {
+    profile()->GetTestingPrefService()->SetInteger(
+        policy::policy_prefs::kDownloadRestrictions, download_restrictions);
+
+    const DownloadTestCase kDownloadRestrictionsTestCases[] = {
+        {// 0: Forced exempt `DANGEROUS` type.
+         FORCED, download::DOWNLOAD_DANGER_TYPE_MAYBE_DANGEROUS_CONTENT,
+         DownloadFileType::NOT_DANGEROUS, "http://exempt.example.com/foo.bad",
+         "", FILE_PATH_LITERAL("forced-foo.bad"),
+
+         FILE_PATH_LITERAL("forced-foo.bad"),
+         DownloadItem::TARGET_DISPOSITION_OVERWRITE,
+
+         EXPECT_UNCONFIRMED},
+
+        {// 1: Forced `DANGEROUS` type from a domain that is not exempt.
+         FORCED, download::DOWNLOAD_DANGER_TYPE_MAYBE_DANGEROUS_CONTENT,
+         DownloadFileType::DANGEROUS, "http://other.example.com/foo.bad", "",
+         FILE_PATH_LITERAL("forced-foo.bad"),
+
+         FILE_PATH_LITERAL("forced-foo.bad"),
+         DownloadItem::TARGET_DISPOSITION_OVERWRITE,
+
+         EXPECT_UNCONFIRMED}};
+
+    RunTestCasesWithActiveItem(kDownloadRestrictionsTestCases);
   }
 }
 

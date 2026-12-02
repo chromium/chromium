@@ -53,6 +53,7 @@ schema:
 supported_on:
 - chrome.*:100-
 - chrome_os:100-
+- android:161-
 tags:
 - system-security
 type: dict
