@@ -19,3 +19,9 @@ include_rules = [
   "+ios/chrome/browser/tab_switcher/ui_bundled/tab_group_confirmation_coordinator.h",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  ".*_unittest\\.mm": [
+    "+components/saved_tab_groups/public",
+  ],
+}

@@ -53,3 +53,34 @@ source_set("coordinator") {
   ]
   frameworks = [ "UIKit.framework" ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "tab_group_indicator_mediator_unittest.mm" ]
+  deps = [
+    ":coordinator",
+    "//base",
+    "//components/collaboration:test_support",
+    "//components/collaboration/public",
+    "//components/data_sharing:test_support",
+    "//components/feature_engagement/test:test_support",
+    "//components/saved_tab_groups/public",
+    "//components/saved_tab_groups/test_support",
+    "//components/sync/base",
+    "//ios/chrome/browser/fullscreen/model",
+    "//ios/chrome/browser/share_kit/model:test_support",
+    "//ios/chrome/browser/shared/model/browser/test:test_support",
+    "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/shared/model/web_state_list",
+    "//ios/chrome/browser/shared/model/web_state_list/test:test_support",
+    "//ios/chrome/browser/tab_switcher/ui_bundled:tab_group_confirmation",
+    "//ios/chrome/browser/toolbar/tab_group/ui",
+    "//ios/chrome/browser/url_loading/model",
+    "//ios/chrome/browser/url_loading/model:test_support",
+    "//ios/web/public",
+    "//ios/web/public/test",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//third_party/ocmock",
+  ]
+}

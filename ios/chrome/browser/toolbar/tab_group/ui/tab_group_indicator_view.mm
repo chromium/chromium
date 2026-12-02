@@ -257,7 +257,7 @@ NSString* const kDestructiveActionsMenuIdentifier =
                }]];
   if (_sharingState == SharingState::kNotShared) {
     [editActions addObject:[actionFactory actionToUngroupTabGroupWithBlock:^{
-                   [weakSelf.mutator unGroupWithConfirmation:YES];
+                   [weakSelf.mutator ungroup];
                  }]];
   }
   [menuElements addObject:[UIMenu menuWithTitle:@""
@@ -276,21 +276,21 @@ NSString* const kDestructiveActionsMenuIdentifier =
       case SharingState::kNotShared: {
         [destructiveActions
             addObject:[actionFactory actionToDeleteTabGroupWithBlock:^{
-              [weakSelf.mutator deleteGroupWithConfirmation:YES];
+              [weakSelf.mutator deleteGroup];
             }]];
         break;
       }
       case SharingState::kShared: {
         [destructiveActions
             addObject:[actionFactory actionToLeaveSharedTabGroupWithBlock:^{
-              [weakSelf.mutator leaveSharedGroupWithConfirmation:YES];
+              [weakSelf.mutator leaveSharedGroup];
             }]];
         break;
       }
       case SharingState::kSharedAndOwned: {
         [destructiveActions
             addObject:[actionFactory actionToDeleteSharedTabGroupWithBlock:^{
-              [weakSelf.mutator deleteSharedGroupWithConfirmation:YES];
+              [weakSelf.mutator deleteSharedGroup];
             }]];
         break;
       }

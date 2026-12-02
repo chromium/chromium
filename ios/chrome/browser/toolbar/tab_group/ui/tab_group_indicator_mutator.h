@@ -26,21 +26,17 @@
 // Closes the current group.
 - (void)closeGroup;
 
-// Ungroups the current group.
-// If `confirmation` is true, shows a confirmation dialog.
-- (void)unGroupWithConfirmation:(BOOL)confirmation;
+// Ungroups the current group after confirmation.
+- (void)ungroup;
 
-// Deletes the current group.
-// If `confirmation` is true, shows a confirmation dialog.
-- (void)deleteGroupWithConfirmation:(BOOL)confirmation;
+// Deletes the current group after confirmation.
+- (void)deleteGroup;
 
-// Deletes the current shared group.
-// If `confirmation` is true, shows a confirmation dialog.
-- (void)deleteSharedGroupWithConfirmation:(BOOL)confirmation;
+// Deletes the current shared group after confirmation.
+- (void)deleteSharedGroup;
 
-// Leaves the current shared group.
-// If `confirmation` is true, shows a confirmation dialog.
-- (void)leaveSharedGroupWithConfirmation:(BOOL)confirmation;
+// Leaves the current shared group after confirmation.
+- (void)leaveSharedGroup;
 
 @end
 

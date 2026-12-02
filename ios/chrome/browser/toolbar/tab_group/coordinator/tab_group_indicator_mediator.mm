@@ -78,6 +78,9 @@ using tab_groups::SharingState;
   BOOL _incognito;
   // The fullscreen browser agent.
   raw_ptr<FullscreenBrowserAgent> _fullscreenBrowserAgent;
+  // Tracks the active tab group so changes can dismiss open confirmation
+  // sheets.
+  base::WeakPtr<const TabGroup> _currentTabGroup;
 }
 
 - (instancetype)
@@ -133,6 +136,9 @@ using tab_groups::SharingState;
     _webStateList = webStateList->AsWeakPtr();
     _webStateListObserver = std::make_unique<WebStateListObserverBridge>(self);
     _webStateList->AddObserver(_webStateListObserver.get());
+    if (const TabGroup* currentTabGroup = [self currentTabGroup]) {
+      _currentTabGroup = currentTabGroup->GetWeakPtr();
+    }
 
     BOOL shareAvailable = shareKitService && shareKitService->IsSupported();
     [_consumer setShareAvailable:shareAvailable];
@@ -145,6 +151,7 @@ using tab_groups::SharingState;
     _webStateList->RemoveObserver(_webStateListObserver.get());
     _webStateList = nullptr;
   }
+  _currentTabGroup = nullptr;
   _webStateListObserver.reset();
   _scopedTabGroupSyncServiceObservation.reset();
   _tabGroupSyncServiceObserver.reset();
@@ -157,6 +164,30 @@ using tab_groups::SharingState;
   _fullscreenBrowserAgent = nullptr;
   _tracker = nullptr;
   _URLLoader = nullptr;
+}
+
+- (void)ungroupTabGroup:(const TabGroup*)tabGroup {
+  if (![self isActiveLocalTabGroup:tabGroup]) {
+    return;
+  }
+  const WebStateList::ScopedBatchOperation batch =
+      _webStateList->StartBatchOperation();
+  _webStateList->DeleteGroup(tabGroup);
+}
+
+- (void)deleteTabGroup:(const TabGroup*)tabGroup {
+  if (![self isActiveLocalTabGroup:tabGroup]) {
+    return;
+  }
+  [self closeTabGroup:tabGroup andDeleteGroup:YES];
+}
+
+- (BOOL)isActiveSharedTabGroup:(const TabGroup*)tabGroup {
+  if (!_webStateList || !tabGroup) {
+    return NO;
+  }
+  return tabGroup == [self currentTabGroup] &&
+         tab_groups::utils::IsTabGroupShared(tabGroup, _tabGroupSyncService);
 }
 
 #pragma mark - Properties
@@ -176,6 +207,23 @@ using tab_groups::SharingState;
 - (void)didChangeWebStateList:(WebStateList*)webStateList
                        change:(const WebStateListChange&)change
                        status:(const WebStateListStatus&)status {
+  const TabGroup* currentTabGroup = [self currentTabGroup];
+  // Check `WasInvalidated()` because an invalidated `WeakPtr` returns
+  // `nullptr` from `.get()`, which would otherwise match
+  // `currentTabGroup == nullptr` (for example, when closing the last tab) and
+  // hide that a previous group existed.
+  BOOL wasInvalidated = _currentTabGroup.WasInvalidated();
+  BOOL hadPreviousGroup = _currentTabGroup || wasInvalidated;
+  BOOL activeGroupChanged =
+      (_currentTabGroup.get() != currentTabGroup) || wasInvalidated;
+  if (activeGroupChanged) {
+    _currentTabGroup =
+        currentTabGroup ? currentTabGroup->GetWeakPtr() : nullptr;
+    if (hadPreviousGroup) {
+      [self.delegate dismissTabGroupConfirmation];
+    }
+  }
+
   BOOL groupUpdate = NO;
   switch (change.type()) {
     case WebStateListChange::Type::kGroupVisualDataUpdate:
@@ -189,23 +237,22 @@ using tab_groups::SharingState;
 
   web::WebState* webState = status.new_active_web_state;
   if ((status.active_web_state_change() || groupUpdate) && webState) {
-    const TabGroup* tabGroup = [self currentTabGroup];
-    if (tabGroup) {
-      tab_groups::TabGroupColorId tabGroupColorId = tabGroup->GetColor();
+    if (currentTabGroup) {
+      tab_groups::TabGroupColorId tabGroupColorId = currentTabGroup->GetColor();
 
       TabGroupColorPalette* tabGroupColorPalette =
           [[TabGroupColorPalette alloc] initWithColorId:tabGroupColorId];
 
-      [_consumer setTabGroupTitle:tabGroup->GetTitle()
+      [_consumer setTabGroupTitle:currentTabGroup->GetTitle()
              tabGroupColorPalette:tabGroupColorPalette];
 
-      [self updateTabGroupSharingState:tabGroup];
+      [self updateTabGroupSharingState:currentTabGroup];
     } else {
       [_consumer setTabGroupTitle:nil tabGroupColorPalette:nil];
       [_consumer setSharingState:SharingState::kNotShared];
     }
     [self updateFacePileUI];
-    self.inGroup = (tabGroup != nullptr);
+    self.inGroup = (currentTabGroup != nullptr);
   }
 }
 
@@ -263,56 +310,46 @@ using tab_groups::SharingState;
   [self closeTabGroup:tabGroup andDeleteGroup:NO];
 }
 
-- (void)unGroupWithConfirmation:(BOOL)confirmation {
+- (void)ungroup {
   const TabGroup* tabGroup = [self currentTabGroup];
-  if (!tabGroup) {
+  if (![self isActiveLocalTabGroup:tabGroup]) {
     return;
   }
-  if (confirmation) {
-    [_delegate
-        showTabGroupIndicatorConfirmationForAction:TabGroupActionType::
-                                                       kUngroupTabGroup
-                                             group:tabGroup->GetWeakPtr()];
-    return;
-  }
-  _webStateList->DeleteGroup(tabGroup);
+  [self.delegate
+      showTabGroupIndicatorConfirmationForAction:TabGroupActionType::
+                                                     kUngroupTabGroup
+                                           group:tabGroup->GetWeakPtr()];
 }
 
-- (void)deleteGroupWithConfirmation:(BOOL)confirmation {
+- (void)deleteGroup {
   const TabGroup* tabGroup = [self currentTabGroup];
-  if (!tabGroup) {
+  if (![self isActiveLocalTabGroup:tabGroup]) {
     return;
   }
-  if (confirmation) {
-    [_delegate
-        showTabGroupIndicatorConfirmationForAction:TabGroupActionType::
-                                                       kDeleteTabGroup
-                                             group:tabGroup->GetWeakPtr()];
-    return;
-  }
-  [self closeTabGroup:tabGroup andDeleteGroup:YES];
+  [self.delegate
+      showTabGroupIndicatorConfirmationForAction:TabGroupActionType::
+                                                     kDeleteTabGroup
+                                           group:tabGroup->GetWeakPtr()];
 }
 
-- (void)deleteSharedGroupWithConfirmation:(BOOL)confirmation {
+- (void)deleteSharedGroup {
   const TabGroup* tabGroup = [self currentTabGroup];
-  if (!tabGroup) {
+  if (![self isActiveSharedTabGroup:tabGroup]) {
     return;
   }
-  [_delegate
+  [self.delegate
       startLeaveOrDeleteSharedGroup:tabGroup->GetWeakPtr()
-                          forAction:TabGroupActionType::kDeleteSharedTabGroup
-                   withConfirmation:confirmation];
+                          forAction:TabGroupActionType::kDeleteSharedTabGroup];
 }
 
-- (void)leaveSharedGroupWithConfirmation:(BOOL)confirmation {
+- (void)leaveSharedGroup {
   const TabGroup* tabGroup = [self currentTabGroup];
-  if (!tabGroup) {
+  if (![self isActiveSharedTabGroup:tabGroup]) {
     return;
   }
-  [_delegate
+  [self.delegate
       startLeaveOrDeleteSharedGroup:tabGroup->GetWeakPtr()
-                          forAction:TabGroupActionType::kLeaveSharedTabGroup
-                   withConfirmation:confirmation];
+                          forAction:TabGroupActionType::kLeaveSharedTabGroup];
 }
 
 #pragma mark - SceneStateObserver
@@ -331,8 +368,13 @@ using tab_groups::SharingState;
 #pragma mark TabGroupSyncServiceObserverDelegate
 
 - (void)tabGroupSyncServiceInitialized {
+  const TabGroup* tabGroup = [self currentTabGroup];
+  if (tabGroup &&
+      tab_groups::utils::IsTabGroupShared(tabGroup, _tabGroupSyncService)) {
+    [self.delegate dismissTabGroupConfirmation];
+  }
   [self presentForegroundIPHIfNeeded];
-  [self updateTabGroupSharingState:[self currentTabGroup]];
+  [self updateTabGroupSharingState:tabGroup];
   [self updateFacePileUI];
 }
 
@@ -344,6 +386,7 @@ using tab_groups::SharingState;
   if (!tabGroup || newGroup.local_group_id() != tabGroup->tab_group_id()) {
     return;
   }
+  [self.delegate dismissTabGroupConfirmation];
   [self updateTabGroupSharingState:tabGroup];
   [self updateFacePileUI];
 }
@@ -459,6 +502,15 @@ using tab_groups::SharingState;
     CloseAllWebStatesInGroup(*_webStateList, tabGroup,
                              WebStateList::ClosingReason::kUserAction);
   }
+}
+
+// Returns YES if `tabGroup` is still the active non-shared group.
+- (BOOL)isActiveLocalTabGroup:(const TabGroup*)tabGroup {
+  if (!_webStateList || !tabGroup) {
+    return NO;
+  }
+  return tabGroup == [self currentTabGroup] &&
+         !tab_groups::utils::IsTabGroupShared(tabGroup, _tabGroupSyncService);
 }
 
 // Returns the current tab group.

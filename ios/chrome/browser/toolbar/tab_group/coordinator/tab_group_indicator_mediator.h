@@ -29,6 +29,7 @@ class TabGroupSyncService;
 class FullscreenBrowserAgent;
 @protocol SceneCommands;
 class ShareKitService;
+class TabGroup;
 @protocol TabGroupIndicatorConsumer;
 @protocol TabGroupIndicatorMediatorDelegate;
 class UrlLoadingBrowserAgent;
@@ -67,6 +68,15 @@ class WebStateList;
 
 // Disconnects the mediator.
 - (void)disconnect;
+
+// Ungroups `tabGroup` if it is still the active non-shared group.
+- (void)ungroupTabGroup:(const TabGroup*)tabGroup;
+
+// Deletes `tabGroup` if it is still the active non-shared group.
+- (void)deleteTabGroup:(const TabGroup*)tabGroup;
+
+// Returns YES if `tabGroup` is still the active shared group.
+- (BOOL)isActiveSharedTabGroup:(const TabGroup*)tabGroup;
 
 @end
 

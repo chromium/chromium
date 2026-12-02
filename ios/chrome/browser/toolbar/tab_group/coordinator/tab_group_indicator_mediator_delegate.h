@@ -35,8 +35,10 @@ enum class CollaborationServiceShareOrManageEntryPoint;
 
 // Starts the leave or delete shared group flow.
 - (void)startLeaveOrDeleteSharedGroup:(base::WeakPtr<const TabGroup>)tabGroup
-                            forAction:(TabGroupActionType)actionType
-                     withConfirmation:(BOOL)confirmation;
+                            forAction:(TabGroupActionType)actionType;
+
+// Dismisses the tab group confirmation dialog if one is displayed.
+- (void)dismissTabGroupConfirmation;
 
 // Displays a snackbar after closing a tab group locally.
 - (void)showTabGroupIndicatorSnackbarAfterClosingGroup;
