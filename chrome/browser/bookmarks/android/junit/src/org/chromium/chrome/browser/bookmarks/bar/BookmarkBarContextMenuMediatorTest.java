@@ -267,6 +267,47 @@ public class BookmarkBarContextMenuMediatorTest {
     }
 
     @Test
+    @EnableFeatures({
+        ChromeFeatureList.BOOKMARKS_BAR_NTP,
+        ChromeFeatureList.FLYOUT_IN_BOOKMARKS_BAR
+    })
+    public void testBookmarkItem_Incognito() {
+        doReturn(true).when(mProfile).isOffTheRecord();
+        doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
+
+        BookmarkId bookmarkId =
+                mBookmarkModel.addBookmark(
+                        mBookmarkModel.getDesktopFolderId(),
+                        /* index= */ 0,
+                        "Bookmark",
+                        JUnitTestGURLs.URL_1);
+        ModelList list =
+                mMediator.buildContextMenuModelList(
+                        mBookmarkModel.getBookmarkById(bookmarkId),
+                        mBookmarkModel,
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM);
+
+        for (ListItem item : list) {
+            if (item.type != ListItemType.DIVIDER) {
+                assertEquals(
+                        R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light,
+                        item.model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
+            }
+        }
+
+        Supplier<List<ListItem>> submenuProvider =
+                list.get(list.size() - 1).model.get(ListMenuSubmenuItemProperties.SUBMENU_PROVIDER);
+        assertNotNull(submenuProvider);
+        List<ListItem> submenuItems = submenuProvider.get();
+        assertFalse(submenuItems.isEmpty());
+        for (ListItem submenuItem : submenuItems) {
+            assertEquals(
+                    R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light,
+                    submenuItem.model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
+        }
+    }
+
+    @Test
     public void testFolder_Empty() {
         doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
 

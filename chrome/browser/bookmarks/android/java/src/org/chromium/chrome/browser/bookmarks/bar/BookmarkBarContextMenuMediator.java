@@ -563,7 +563,7 @@ class BookmarkBarContextMenuMediator {
         if (isIncognito) {
             builder.with(
                     ListMenuItemProperties.TEXT_APPEARANCE_ID,
-                    R.style.TextAppearance_TextLarge_Primary_Baseline_Light);
+                    R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light);
         }
         return new ListItem(ListItemType.MENU_ITEM, builder.build());
     }
@@ -600,7 +600,7 @@ class BookmarkBarContextMenuMediator {
         if (isIncognito) {
             builder.with(
                     ListMenuItemProperties.TEXT_APPEARANCE_ID,
-                    R.style.TextAppearance_TextLarge_Primary_Baseline_Light);
+                    R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light);
         }
         return new ListItem(ListItemType.MENU_ITEM, builder.build());
     }
@@ -623,7 +623,7 @@ class BookmarkBarContextMenuMediator {
         if (isIncognito) {
             builder.with(
                     ListMenuItemProperties.TEXT_APPEARANCE_ID,
-                    R.style.TextAppearance_TextLarge_Primary_Baseline_Light);
+                    R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light);
         }
         return new ListItem(ListItemType.MENU_ITEM_WITH_SUBMENU, builder.build());
     }

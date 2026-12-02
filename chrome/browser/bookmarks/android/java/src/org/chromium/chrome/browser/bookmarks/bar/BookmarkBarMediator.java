@@ -898,6 +898,10 @@ class BookmarkBarMediator
             PropertyKey[] keys, BookmarkItem bookmarkItem) {
         final Profile profile = mProfileSupplier.get();
         final boolean isIncognito = profile != null && profile.isOffTheRecord();
+        final @StyleRes int textAppearanceId =
+                isIncognito
+                        ? R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light
+                        : Resources.ID_NULL;
 
         return new PropertyModel.Builder(keys)
                 .with(ListMenuItemProperties.TITLE, bookmarkItem.getTitle())
@@ -926,9 +930,7 @@ class BookmarkBarMediator
                 .with(
                         ListMenuItemProperties.GENERIC_MOTION_LISTENER,
                         (v, event) -> handlePopupItemGenericMotion(bookmarkItem, event))
-                .with(
-                        ListMenuItemProperties.TEXT_APPEARANCE_ID,
-                        isIncognito ? R.style.TextAppearance_TextLarge_Primary_Baseline_Light : 0);
+                .with(ListMenuItemProperties.TEXT_APPEARANCE_ID, textAppearanceId);
     }
 
     // Folders do not have urls.

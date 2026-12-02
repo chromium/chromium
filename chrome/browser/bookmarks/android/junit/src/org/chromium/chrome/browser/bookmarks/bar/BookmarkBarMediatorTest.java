@@ -269,6 +269,20 @@ public class BookmarkBarMediatorTest {
     }
 
     @Test
+    public void testBuildMenuModelListForFolder_Incognito() {
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        BookmarkId f1 =
+                mBookmarkModel.addFolder(mBookmarkModel.getDesktopFolderId(), /* index= */ 0, "F1");
+        mBookmarkModel.addBookmark(f1, /* index= */ 0, "L1", JUnitTestGURLs.URL_1);
+
+        ModelList modelList = mMediator.buildMenuModelListForFolder(mBookmarkModel, f1);
+        assertEquals(1, modelList.size());
+        assertEquals(
+                R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light,
+                modelList.get(0).model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
+    }
+
+    @Test
     @SuppressWarnings("DirectInvocationOnMock")
     public void testBuildMenuModelListFromIds_showsOnlyHiddenItems() {
         // Create 5 bookmarks in the desktop folder.
