@@ -24,14 +24,13 @@ namespace {
 // Point size for the leading symbol icon in each feature row.
 constexpr CGFloat kLeadingSymbolImagePointSize = 18.0;
 
-// Bottom margin between the subtitle and the feature card.
+// Vertical margins for the promo layout.
+constexpr CGFloat kBannerTopMargin = 48.0;
+constexpr CGFloat kBannerBottomMargin = 8.0;
 constexpr CGFloat kSubtitleBottomMargin = 24.0;
 
-// Top margin above the header image.
-constexpr CGFloat kHeaderImageTopMargin = 48.0;
-
-// Returns the header image name for the promo screen.
-NSString* HeaderImageName() {
+// Returns the banner image name for the promo screen.
+NSString* BannerImageName() {
 #if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
   return kChromeDefaultBrowser1pBannerImage;
 #else
@@ -61,14 +60,14 @@ UIView* CreateFeatureIconView(Symbol symbol) {
 #pragma mark - UIViewController
 
 - (void)viewDidLoad {
-  // Top-align the layout instead of using the percentage-based top margin
-  // applied to header background images, and add a fixed top margin so the
-  // header keeps some breathing room while still fitting in iPad form sheets.
+  // Keep any disclaimer top-aligned beneath the feature card and add fixed top
+  // spacing above the banner.
   self.topAlignedLayout = YES;
-  self.additionalSafeAreaInsets =
-      UIEdgeInsetsMake(kHeaderImageTopMargin, 0, 0, 0);
+  self.additionalSafeAreaInsets = UIEdgeInsetsMake(kBannerTopMargin, 0, 0, 0);
   self.subtitleBottomMargin = kSubtitleBottomMargin;
   [super viewDidLoad];
+  // Fit within narrow viewports without cropping the illustration.
+  self.bannerImageView.contentMode = UIViewContentModeScaleAspectFit;
   self.view.accessibilityIdentifier = first_run::
       kFirstRunDefaultBrowserAndroidSwitcherScreenAccessibilityIdentifier;
 }
@@ -76,10 +75,9 @@ UIView* CreateFeatureIconView(Symbol symbol) {
 #pragma mark - Subclassing
 
 - (void)configureBanner {
-  self.shouldHideBanner = YES;
-  self.hideHeaderOnTallContent = YES;
-  self.headerImageType = PromoStyleImageType::kImage;
-  self.headerBackgroundImage = [UIImage imageNamed:HeaderImageName()];
+  self.bannerSize = BannerImageSizeType::kShort;
+  self.bannerName = BannerImageName();
+  self.titleTopMarginWhenNoHeaderImage = kBannerBottomMargin;
 }
 
 - (BOOL)shouldTopAlignContentView {
