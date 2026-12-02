@@ -307,8 +307,7 @@ class CORE_EXPORT InspectorOverlayAgent final
   void Init(CoreProbeSink*,
             protocol::UberDispatcher*,
             InspectorSessionState*,
-            V8SessionHolder,
-            ClientIsTrusted) override;
+            V8SessionHolder) override;
   void Restore() override;
   void Dispose() override;
 

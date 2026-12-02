@@ -141,8 +141,7 @@ class InspectorAccessibilityAgentMockTimeTest : public PageTestBase {
     session_state_ = std::make_unique<InspectorSessionState>(
         mojom::blink::DevToolsSessionState::New());
     agent_->Init(GetDocument().GetFrame()->GetProbeSink(), dispatcher_.get(),
-                 session_state_.get(), V8SessionHolder(),
-                 ClientIsTrusted(true));
+                 session_state_.get(), V8SessionHolder());
 
     EXPECT_TRUE(agent_->enable().IsSuccess());
     std::unique_ptr<protocol::Accessibility::AXNode> root_node;
