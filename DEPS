@@ -2798,7 +2798,7 @@ deps = {
 
   # Graphics buffer allocator for Chrome OS.
   'src/third_party/minigbm/src': {
-      'url': Var('chromium_git') + '/chromiumos/platform/minigbm.git' + '@' + 'f61c8ce976a26769e951d126e1eeba851133590b',
+      'url': Var('chromium_git') + '/chromiumos/platform/minigbm.git' + '@' + 'cb2b9894fe18a5ba980dd486f9c1bd4ec0a57a54',
       'condition': 'checkout_linux',
   },
 
