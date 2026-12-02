@@ -98,6 +98,9 @@
   if (!IsChromeNextIaEnabled()) {
     return;
   }
+  if (IsFiveButtonAppBarLayoutEnabled()) {
+    return;
+  }
   if (!self.tracker) {
     return;
   }
