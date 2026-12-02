@@ -589,32 +589,6 @@ public final class ChromePreferenceKeys {
             "Chrome.OfflineIndicatorV2.NumTimesBackgrounded";
 
     /**
-     * Keys used to store data for the OfflineMeasurementsBackgroundTask. The background task has
-     * been removed, and these keys are just used to clear any persisted data.
-     */
-    public static final String OFFLINE_MEASUREMENTS_CURRENT_TASK_MEASUREMENT_INTERVAL_IN_MINUTES =
-            "Chrome.OfflineMeasurements.CurrentTaskMeasurementIntervalInMinutes";
-
-    public static final String OFFLINE_MEASUREMENTS_LAST_CHECK_MILLIS =
-            "Chrome.OfflineMeasurements.LastCheckMillis";
-    public static final String OFFLINE_MEASUREMENTS_USER_AGENT_STRING =
-            "Chrome.OfflineMeasurements.UserAgentString";
-    public static final String OFFLINE_MEASUREMENTS_HTTP_PROBE_URL =
-            "Chrome.OfflineMeasurements.HttpProbeUrl";
-    public static final String OFFLINE_MEASUREMENTS_HTTP_PROBE_TIMEOUT_MS =
-            "Chrome.OfflineMeasurements.HttpProbeTimeoutMs";
-    public static final String OFFLINE_MEASUREMENTS_HTTP_PROBE_METHOD =
-            "Chrome.OfflineMeasurements.HttpProbeMethod";
-
-    /**
-     * Serialized SystemStateList of aggregated SystemStates collected from the
-     * OfflineMeasurementsBackgroundTask. When possible, these values will be recorded to UMA and
-     * UKM then cleared.
-     */
-    public static final String OFFLINE_MEASUREMENTS_SYSTEM_STATE_LIST =
-            "Chrome.OfflineMeasurements.SystemStateList";
-
-    /**
      * Prefix of the preferences to persist pushed notifications when native is not initialized.
      * Each suffix pertains to a specific OptimizationType. All entries are cleared when native is
      * initialized.
@@ -1180,13 +1154,6 @@ public final class ChromePreferenceKeys {
                 OFFLINE_INDICATOR_V2_TIME_IN_BACKGROUND_MS,
                 OFFLINE_INDICATOR_V2_FIRST_TIME_IN_FOREGROUND_MS,
                 OFFLINE_INDICATOR_V2_NUM_TIMES_BACKGROUNDED,
-                OFFLINE_MEASUREMENTS_CURRENT_TASK_MEASUREMENT_INTERVAL_IN_MINUTES,
-                OFFLINE_MEASUREMENTS_HTTP_PROBE_METHOD,
-                OFFLINE_MEASUREMENTS_HTTP_PROBE_TIMEOUT_MS,
-                OFFLINE_MEASUREMENTS_HTTP_PROBE_URL,
-                OFFLINE_MEASUREMENTS_LAST_CHECK_MILLIS,
-                OFFLINE_MEASUREMENTS_SYSTEM_STATE_LIST,
-                OFFLINE_MEASUREMENTS_USER_AGENT_STRING,
                 OPTIMIZATION_GUIDE_PUSH_NOTIFICATION_CACHE.pattern(),
                 OS_ADVANCED_PROTECTION_SETTING,
                 OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME,

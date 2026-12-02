@@ -80,7 +80,6 @@ import org.chromium.chrome.browser.night_mode.GlobalNightModeStateProviderHolder
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker;
 import org.chromium.chrome.browser.notifications.TrampolineActivityTracker;
 import org.chromium.chrome.browser.notifications.channels.ChannelsUpdater;
-import org.chromium.chrome.browser.offlinepages.measurements.OfflineMeasurementsBackgroundTask;
 import org.chromium.chrome.browser.optimization_guide.OptimizationGuideBridge;
 import org.chromium.chrome.browser.optimization_guide.OptimizationGuideBridgeFactory;
 import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomizations;
@@ -719,7 +718,6 @@ public class ProcessInitializationHandler {
         tasks.add(OfflineContentAvailabilityStatusProvider::getInstance);
         tasks.add(() -> EnterpriseInfo.getInstance().logDeviceEnterpriseInfo());
         tasks.add(TosDialogBehaviorSharedPrefInvalidator::refreshSharedPreferenceIfTosSkipped);
-        tasks.add(OfflineMeasurementsBackgroundTask::clearPersistedDataFromPrefs);
         tasks.add(
                 () -> {
                     GlobalAppLocaleController.getInstance().maybeSetupLocaleManager();

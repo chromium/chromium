@@ -1081,7 +1081,6 @@ if (is_android) {
       "src/org/chromium/chrome/browser/offlinepages/indicator/OfflineDetectorUnitTest.java",
       "src/org/chromium/chrome/browser/offlinepages/indicator/OfflineIndicatorControllerV2UnitTest.java",
       "src/org/chromium/chrome/browser/offlinepages/indicator/OfflineIndicatorMetricsDelegateUnitTest.java",
-      "src/org/chromium/chrome/browser/offlinepages/measurements/OfflineMeasurementsBackgroundTaskUnitTest.java",
     ]
 
     deps = [ ":chrome_junit_tests_helper" ]
