@@ -71,6 +71,7 @@ static_library("app_service") {
     "//components/webapps/common",
     "//extensions/browser",
     "//extensions/common",
+    "//ui/wm",
   ]
 
   allow_circular_includes_from = [ "//chrome/browser/ash/crostini" ]

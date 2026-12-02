@@ -974,8 +974,8 @@ source_set("impl") {
   }
   if (is_chromeos) {
     deps += [
-      "//ash",
       "//chromeos/ui/wm",
+      "//ui/wm",
     ]
   }
   if (use_ozone) {

@@ -13,7 +13,6 @@
 #include "base/memory/weak_ptr.h"
 #include "chromeos/ui/frame/frame_context_menu_controller.h"
 #include "chromeos/ui/frame/header_view.h"
-#include "chromeos/ui/frame/highlight_border_overlay.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/window_observer.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -142,7 +141,6 @@ class ASH_EXPORT FrameViewAsh
 
   // views::View:
   void OnDidSchedulePaint(const gfx::Rect& r) override;
-  void AddedToWidget() override;
   bool DoesIntersectRect(const views::View* target,
                          const gfx::Rect& rect) const override;
 
@@ -169,9 +167,6 @@ class ASH_EXPORT FrameViewAsh
   bool frame_enabled_ = true;
 
   bool frame_overlapped_ = false;
-
-  // Generates a nine patch layer painted with a highlight border.
-  std::unique_ptr<HighlightBorderOverlay> highlight_border_overlay_;
 
   std::unique_ptr<FrameViewAshImmersiveHelper> immersive_helper_;
 
