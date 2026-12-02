@@ -189,22 +189,6 @@ class VirtualDocumentPath {
     }
 
     /**
-     * Resolves this virtual document path into its corresponding {@code content://} URI string.
-     *
-     * @return The resolved content URI as a string. Returns an empty string if the file or
-     *     directory cannot be found.
-     */
-    String resolveToContentUriString() {
-        Uri uri = resolveToContentUri();
-        return uri == null ? "" : uri.toString();
-    }
-
-    @Nullable Uri resolveToContentUri() {
-        ResolveResult res = resolveDocument();
-        return res.status == FileError.FILE_OK ? res.contentUri : null;
-    }
-
-    /**
      * Resolves this virtual document path. A null cursor, or a cursor flagged {@link
      * DocumentsContract#EXTRA_LOADING}, yields {@link FileError#FILE_ERROR_FAILED} rather than
      * {@link FileError#FILE_ERROR_NOT_FOUND} or {@link FileError#FILE_OK}, even when a matching row

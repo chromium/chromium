@@ -120,7 +120,7 @@ public class VirtualDocumentPathTest {
 
     @Test
     @SmallTest
-    public void testResolveToContentUriString() {
+    public void testResolveDocument() {
         Context context = ContextUtils.getApplicationContext();
 
         File root = context.getCacheDir();
@@ -148,7 +148,12 @@ public class VirtualDocumentPathTest {
             String path = testCase[0];
             String expected = testCase[1];
             VirtualDocumentPath vp = VirtualDocumentPath.parse(path);
-            Assert.assertEquals(path, expected, vp.resolveToContentUriString());
+            ResolveResult res = vp.resolveDocument();
+            Assert.assertEquals(
+                    path,
+                    expected.isEmpty() ? FileError.FILE_ERROR_NOT_FOUND : FileError.FILE_OK,
+                    res.getStatus());
+            Assert.assertEquals(path, expected, res.getContentUriString());
         }
     }
 
@@ -167,13 +172,15 @@ public class VirtualDocumentPathTest {
 
         Assert.assertFalse(ab.mkdir()); // No dir/a
 
-        Assert.assertEquals("", a.resolveToContentUriString());
+        Assert.assertEquals(FileError.FILE_ERROR_NOT_FOUND, a.resolveDocument().getStatus());
 
         Assert.assertTrue(a.mkdir()); // dir/a created
 
+        ResolveResult aRes = a.resolveDocument();
+        Assert.assertEquals(FileError.FILE_OK, aRes.getStatus());
         Assert.assertEquals(
                 "content://" + DOCPROV_AUTHORITY + "/tree/dir/document/dir%2Fa",
-                a.resolveToContentUriString());
+                aRes.getContentUriString());
 
         Assert.assertFalse(a.mkdir()); // dir/a already exists
 
@@ -200,14 +207,18 @@ public class VirtualDocumentPathTest {
         Assert.assertEquals(
                 "application/octet-stream",
                 TestDocumentsProvider.getLastCreatedMimeTypeForTesting());
-        InputStream i = resolver.openInputStream(txt.resolveToContentUri());
+        ResolveResult txtRes = txt.resolveDocument();
+        Assert.assertEquals(FileError.FILE_OK, txtRes.getStatus());
+        InputStream i = resolver.openInputStream(txtRes.contentUri);
         Assert.assertEquals('a', i.read());
         Assert.assertEquals('b', i.read());
         Assert.assertEquals(-1, i.read());
         i.close();
 
         Assert.assertTrue(txt.writeFile(new byte[] {'c'}));
-        i = resolver.openInputStream(txt.resolveToContentUri());
+        txtRes = txt.resolveDocument();
+        Assert.assertEquals(FileError.FILE_OK, txtRes.getStatus());
+        i = resolver.openInputStream(txtRes.contentUri);
         Assert.assertEquals('c', i.read());
         Assert.assertEquals(-1, i.read());
         i.close();
@@ -251,7 +262,7 @@ public class VirtualDocumentPathTest {
         TestDocumentsProvider.setDuplicateDisplayNameForTesting("file.txt");
         ResolveResult dupRes = filePath.resolveDocument();
         Assert.assertEquals(FileError.FILE_ERROR_INVALID_OPERATION, dupRes.getStatus());
-        Assert.assertNull(filePath.resolveToContentUri());
+        Assert.assertNull(dupRes.contentUri);
         TestDocumentsProvider.setDuplicateDisplayNameForTesting(null);
 
         VirtualDocumentPath absentPath =
@@ -306,8 +317,10 @@ public class VirtualDocumentPathTest {
         Assert.assertNotEquals(res1.getContentUriString(), res2.getContentUriString());
         Assert.assertTrue(res2.getContentUriString().contains("doc%20(1).txt"));
 
+        ResolveResult resolvedPath = path.resolveDocument();
+        Assert.assertEquals(FileError.FILE_OK, resolvedPath.getStatus());
         try (InputStream i =
-                context.getContentResolver().openInputStream(path.resolveToContentUri())) {
+                context.getContentResolver().openInputStream(resolvedPath.contentUri)) {
             Assert.assertEquals('a', i.read());
             Assert.assertEquals(-1, i.read());
         }
