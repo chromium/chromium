@@ -788,9 +788,9 @@ void WorkerThread::PrepareForShutdownOnWorkerThread() {
 
   backing_thread_weak_factory_ = std::nullopt;
   if (pause_or_freeze_count_ > 0) {
-    DCHECK(nested_runner_);
+    DCHECK(quit_nested_runner_);
     pause_or_freeze_count_ = 0;
-    nested_runner_->QuitNow();
+    std::move(quit_nested_runner_).Run();
   }
   pause_handle_.reset();
 
@@ -947,19 +947,23 @@ void WorkerThread::PauseOrFreezeOnWorkerThread(
   {
     // Since the nested message loop runner needs to be created and destroyed on
     // the same thread we allocate and destroy a new message loop runner each
-    // time we pause or freeze. The AutoReset allows a raw ptr to be stored in
-    // the worker thread such that the resume/terminate can quit this runner.
+    // time we pause or freeze. Store a quit closure on the worker thread so
+    // resume or shutdown can quit this runner.
     std::unique_ptr<Platform::NestedMessageLoopRunner> nested_runner =
         Platform::Current()->CreateNestedMessageLoopRunner();
     auto weak_this = backing_thread_weak_factory_->GetWeakPtr();
-    nested_runner_ = nested_runner.get();
+    quit_nested_runner_ =
+        blink::BindOnce(&Platform::NestedMessageLoopRunner::QuitNow,
+                        blink::Unretained(nested_runner.get()));
     nested_runner->Run();
 
     // Careful `this` may be destroyed.
     if (!weak_this) {
       return;
     }
-    nested_runner_ = nullptr;
+    // `ResumeOnWorkerThread()` or `PrepareForShutdownOnWorkerThread()` has
+    // consumed `quit_nested_runner_` to quit `nested_runner`.
+    CHECK(!quit_nested_runner_);
   }
   GlobalScope()->SetDefersLoadingForResourceFetchers(LoaderFreezeMode::kNone);
   GlobalScope()->SetIsInBackForwardCache(false);
@@ -970,10 +974,11 @@ void WorkerThread::PauseOrFreezeOnWorkerThread(
 void WorkerThread::ResumeOnWorkerThread() {
   DCHECK(IsCurrentThread());
   if (pause_or_freeze_count_ > 0) {
-    DCHECK(nested_runner_);
+    DCHECK(quit_nested_runner_);
     pause_or_freeze_count_--;
-    if (pause_or_freeze_count_ == 0)
-      nested_runner_->QuitNow();
+    if (pause_or_freeze_count_ == 0) {
+      std::move(quit_nested_runner_).Run();
+    }
   }
 }
 

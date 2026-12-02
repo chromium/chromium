@@ -468,11 +468,14 @@ class CORE_EXPORT WorkerThread : public Thread::TaskObserver {
   // otherwise we will hit a DCHECK.
   std::unique_ptr<scheduler::WorkerScheduler::PauseHandle> pause_handle_;
 
-  // A nested message loop for handling pausing. Pointer is not owned. Used only
-  // on the worker thread.
-  raw_ptr<Platform::NestedMessageLoopRunner,
-          UnprotectedInRelease | DanglingUntriaged>
-      nested_runner_ = nullptr;
+  // Quits the nested message loop used for pausing or freezing. Non-null only
+  // while the stack-local `Platform::NestedMessageLoopRunner` in
+  // `PauseOrFreezeOnWorkerThread()` is running with
+  // `pause_or_freeze_count_ > 0`. It binds an unretained pointer to that
+  // runner, so it must be consumed (by `ResumeOnWorkerThread()` or
+  // `PrepareForShutdownOnWorkerThread()`) before the runner is destroyed.
+  // Used only on the worker thread.
+  base::OnceClosure quit_nested_runner_;
 
   CrossThreadPersistent<ConsoleMessageStorage> console_message_storage_;
   CrossThreadPersistent<WorkerOrWorkletGlobalScope> global_scope_;
