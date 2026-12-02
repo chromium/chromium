@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/buildflag_header.gni")
 import("//build/config/chrome_build.gni")
 import("//build/config/linux/pkg_config.gni")
 import("//build/config/python.gni")
@@ -83,6 +84,11 @@ source_set("host") {
   deps = [ "//remoting/host/file_transfer" ]
 }
 
+buildflag_header("host_entry_point_buildflags") {
+  header = "host_entry_point_buildflags.h"
+  flags = [ "REMOTING_USE_HOST_ENTRY_POINT=$remoting_use_host_entry_point" ]
+}
+
 source_set("host_main_headers") {
   visibility = [
     ":*",
@@ -109,7 +115,7 @@ source_set("host_main_headers") {
   ]
   sources = [ "host_main.h" ]
   public_deps = [
-    "//base:clang_profiling_buildflags",
+    ":host_entry_point_buildflags",
     "//build:buildflag_header_h",
     "//remoting/base:remoting_export",
   ]
@@ -1219,7 +1225,7 @@ if (enable_me2me_host) {
         "//remoting/host/win:remoting_windows_resources",
       ]
 
-      if (!is_asan && !use_clang_profiling) {
+      if (remoting_use_host_entry_point) {
         no_default_deps = true
         ldflags = [ "/ENTRY:HostEntryPoint" ]
       }

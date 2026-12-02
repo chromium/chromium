@@ -2,20 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//build/config/ui.gni")
-import("//remoting/remoting_locales.gni")
-import("//remoting/remoting_options.gni")
-import("//remoting/remoting_version.gni")
-
-if (is_win) {
-  import("//build/config/profiling/profiling.gni")
-  import("//build/config/sanitizers/sanitizers.gni")
-  import("//remoting/host/predefines_win.gni")
-}
-if (is_mac) {
-  import("//build/config/mac/rules.gni")
-  import("//third_party/icu/config.gni")
-}
+import("//remoting/build/config/remoting_build.gni")
 
 static_library("constants") {
   sources = [
@@ -221,7 +208,7 @@ if (!is_chromeos && enable_remoting_host) {
       defines = host_predefines +
                 [ "REMOTING_HOST_BINARY=BINARY_REMOTE_ASSISTANCE_HOST" ]
 
-      if (!is_asan && !use_clang_profiling) {
+      if (remoting_use_host_entry_point) {
         no_default_deps = true
         ldflags = [ "/ENTRY:HostEntryPoint" ]
       }
@@ -242,7 +229,7 @@ if (!is_chromeos && enable_remoting_host) {
       defines = host_predefines +
                 [ "REMOTING_HOST_BINARY=BINARY_HOST_IT2ME_UIACCESS" ]
 
-      if (!is_asan && !use_clang_profiling) {
+      if (remoting_use_host_entry_point) {
         no_default_deps = true
         ldflags = [ "/ENTRY:HostEntryPoint" ]
       }

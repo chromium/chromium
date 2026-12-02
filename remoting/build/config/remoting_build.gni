@@ -3,6 +3,8 @@
 # found in the LICENSE file.
 
 import("//build/config/chrome_build.gni")
+import("//build/config/profiling/profiling.gni")
+import("//build/config/sanitizers/sanitizers.gni")
 import("//build/config/ui.gni")
 import("//chrome/version.gni")
 import("//remoting/remoting_enable.gni")
@@ -22,6 +24,13 @@ if (is_win) {
   import("//build/config/mac/rules.gni")
   import("//third_party/icu/config.gni")
 }
+
+# On Windows, thin host wrapper executables omit default CRT dependencies and
+# use /ENTRY:HostEntryPoint directly. Executables instrumented with a sanitizer
+# or Clang profiling need CRT initialization and default runtime dependencies,
+# so they fall back to standard entry points.
+remoting_use_host_entry_point =
+    is_win && !using_sanitizer && !use_clang_profiling
 
 declare_args() {
   # You can set the variable 'remoting_internal' to true to include Google-

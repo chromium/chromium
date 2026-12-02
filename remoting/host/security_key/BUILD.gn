@@ -94,7 +94,7 @@ if (is_win) {
       "remote_security_key_entry_point.cc",
     ]
 
-    if (!is_asan && !use_clang_profiling) {
+    if (remoting_use_host_entry_point) {
       no_default_deps = true
       ldflags = [ "/ENTRY:HostEntryPoint" ]
     }

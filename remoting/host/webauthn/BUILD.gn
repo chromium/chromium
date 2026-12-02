@@ -110,7 +110,7 @@ if (is_win || is_linux || is_mac) {
         "//remoting/host/win:remoting_windows_resources",
       ]
 
-      if (!is_asan && !use_clang_profiling) {
+      if (remoting_use_host_entry_point) {
         no_default_deps = true
         ldflags = [ "/ENTRY:HostEntryPoint" ]
       }
