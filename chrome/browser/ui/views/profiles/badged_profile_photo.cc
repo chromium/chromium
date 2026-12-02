@@ -4,15 +4,18 @@
 
 #include "chrome/browser/ui/views/profiles/badged_profile_photo.h"
 
+#include <memory>
+#include <utility>
+
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/image/image.h"
-#include "ui/gfx/paint_vector_icon.h"
 #include "ui/views/controls/image_view.h"
 
 namespace {
@@ -58,66 +61,39 @@ void CustomImageView::OnPaint(gfx::Canvas* canvas) {
   ImageView::OnPaint(canvas);
 }
 
-class BadgeView : public views::ImageView {
-  METADATA_HEADER(BadgeView, views::ImageView)
-
- public:
-  explicit BadgeView(BadgedProfilePhoto::BadgeType badge_type)
-      : badge_type_(badge_type) {
-    SetPosition(gfx::Point(kBadgedProfilePhotoWidth - kBadgeIconSize,
-                           kBadgedProfilePhotoHeight - kBadgeIconSize));
+ui::ImageModel GetBadgeImage(BadgedProfilePhoto::BadgeType badge_type) {
+  switch (badge_type) {
+    case BadgedProfilePhoto::BadgeType::kSupervisor:
+      return ui::ImageModel::FromVectorIcon(
+          features::IsRoundedIconsEnabled() ? kSupervisedUserCircleFilledIcon
+                                            : kSupervisorAccountCircleOldIcon,
+          ui::kColorIcon, kBadgeIconSize);
+    case BadgedProfilePhoto::BadgeType::kChild:
+      return ui::ImageModel::FromVectorIcon(features::IsRoundedIconsEnabled()
+                                                ? kAccountChildFilledIcon
+                                                : kAccountChildCircleOldIcon,
+                                            ui::kColorIcon, kBadgeIconSize);
+    case BadgedProfilePhoto::BadgeType::kSyncComplete:
+      return ui::ImageModel::FromVectorIcon(
+          kSyncCircleCustomIcon, ui::kColorAlertLowSeverity, kBadgeIconSize);
+    case BadgedProfilePhoto::BadgeType::kSyncError:
+      return ui::ImageModel::FromVectorIcon(kSyncErrorCircleCustomIcon,
+                                            ui::kColorAlertHighSeverity,
+                                            kBadgeIconSize);
+    case BadgedProfilePhoto::BadgeType::kSyncPaused:
+      return ui::ImageModel::FromVectorIcon(kSyncPausedCircleCustomIcon,
+                                            ui::kColorButtonBackgroundProminent,
+                                            kBadgeIconSize);
+    case BadgedProfilePhoto::BadgeType::kSyncDisabled:
+      return ui::ImageModel::FromVectorIcon(
+          kSyncCircleCustomIcon, ui::kColorIconDisabled, kBadgeIconSize);
+    case BadgedProfilePhoto::BadgeType::kSyncOff:
+      return ui::ImageModel::FromVectorIcon(kSyncPausedCircleCustomIcon,
+                                            ui::kColorIcon, kBadgeIconSize);
+    case BadgedProfilePhoto::BadgeType::kNone:
+      NOTREACHED();
   }
-
-  // views::View
-  void OnThemeChanged() override {
-    ::views::ImageView::OnThemeChanged();
-    switch (badge_type_) {
-      case BadgedProfilePhoto::BadgeType::kSupervisor:
-        SetImage(ui::ImageModel::FromVectorIcon(
-            features::IsRoundedIconsEnabled() ? kSupervisedUserCircleFilledIcon
-                                              : kSupervisorAccountCircleOldIcon,
-            ui::kColorIcon, kBadgeIconSize));
-        break;
-      case BadgedProfilePhoto::BadgeType::kChild:
-        SetImage(ui::ImageModel::FromVectorIcon(
-            features::IsRoundedIconsEnabled() ? kAccountChildFilledIcon
-                                              : kAccountChildCircleOldIcon,
-            ui::kColorIcon, kBadgeIconSize));
-        break;
-      case BadgedProfilePhoto::BadgeType::kSyncComplete:
-        SetImage(ui::ImageModel::FromVectorIcon(
-            kSyncCircleCustomIcon, ui::kColorAlertLowSeverity, kBadgeIconSize));
-        break;
-      case BadgedProfilePhoto::BadgeType::kSyncError:
-        SetImage(ui::ImageModel::FromVectorIcon(kSyncErrorCircleCustomIcon,
-                                                ui::kColorAlertHighSeverity,
-                                                kBadgeIconSize));
-        break;
-      case BadgedProfilePhoto::BadgeType::kSyncPaused:
-        SetImage(ui::ImageModel::FromVectorIcon(
-            kSyncPausedCircleCustomIcon, ui::kColorButtonBackgroundProminent,
-            kBadgeIconSize));
-        break;
-      case BadgedProfilePhoto::BadgeType::kSyncDisabled:
-        SetImage(ui::ImageModel::FromVectorIcon(
-            kSyncCircleCustomIcon, ui::kColorIconDisabled, kBadgeIconSize));
-        break;
-      case BadgedProfilePhoto::BadgeType::kSyncOff:
-        SetImage(ui::ImageModel::FromVectorIcon(
-            kSyncPausedCircleCustomIcon, ui::kColorIcon, kBadgeIconSize));
-        break;
-      case BadgedProfilePhoto::BadgeType::kNone:
-        NOTREACHED();
-    }
-    SizeToPreferredSize();
-  }
-
- private:
-  const BadgedProfilePhoto::BadgeType badge_type_;
-};
-
-BEGIN_METADATA(BadgeView)
-END_METADATA
+}
 
 }  // namespace
 
@@ -139,7 +115,13 @@ BadgedProfilePhoto::BadgedProfilePhoto(BadgeType badge_type,
   AddChildViewRaw(profile_photo_view);
 
   if (badge_type != BadgeType::kNone) {
-    AddChildView(std::make_unique<BadgeView>(badge_type));
+    auto badge_view =
+        std::make_unique<views::ImageView>(GetBadgeImage(badge_type));
+    badge_view->SetPosition(
+        gfx::Point(kBadgedProfilePhotoWidth - kBadgeIconSize,
+                   kBadgedProfilePhotoHeight - kBadgeIconSize));
+    badge_view->SizeToPreferredSize();
+    AddChildView(std::move(badge_view));
   }
 
   SetPreferredSize(
