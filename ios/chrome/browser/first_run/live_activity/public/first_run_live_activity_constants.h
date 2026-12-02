@@ -13,6 +13,7 @@
 // `ScreenType::kLensInteractivePromo` is omitted on tablet).
 // Serialized into `FirstRunActivityAttributes.ContentState`. Entries should
 // not be renumbered and numeric values should never be reused.
+// LINT.IfChange(IOSFirstRunLiveActivityStep)
 enum class FirstRunLiveActivityStep : NSInteger {
   kNone = 0,
   kSignIn = 1,                // 20% progress
@@ -21,5 +22,6 @@ enum class FirstRunLiveActivityStep : NSInteger {
   kLensInteractivePromo = 4,  // 80% progress
   kMaxValue = kLensInteractivePromo,
 };
+// LINT.ThenChange(//ios/chrome/browser/live_activity/model/first_run_live_activity_manager.swift:IOSFirstRunLiveActivityStep)
 
 #endif  // IOS_CHROME_BROWSER_FIRST_RUN_LIVE_ACTIVITY_PUBLIC_FIRST_RUN_LIVE_ACTIVITY_CONSTANTS_H_

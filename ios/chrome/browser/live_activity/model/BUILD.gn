@@ -2,6 +2,18 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/config/apple/swift_source_set.gni")
+
+swift_source_set("live_activity_swift") {
+  sources = [
+    "first_run_live_activity_manager.swift",
+    "live_activity_base_manager.swift",
+    "live_activity_handler.swift",
+    "live_activity_observer.swift",
+  ]
+  frameworks = [ "Foundation.framework" ]
+}
+
 source_set("model") {
   sources = [
     "ios_chrome_live_activity_manager.h",
@@ -19,13 +31,19 @@ source_set("model") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "ios_chrome_live_activity_manager_factory_unittest.mm" ]
+  sources = [
+    "ios_chrome_live_activity_manager_factory_unittest.mm",
+    "live_activity_handler_unittest.mm",
+  ]
   deps = [
+    ":live_activity_swift",
     ":model",
     "//base/test:test_support",
+    "//ios/chrome/browser/live_activity/public",
     "//ios/chrome/browser/live_activity/public:features",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/web/public/test",
     "//testing/gtest",
+    "//third_party/ocmock",
   ]
 }

@@ -9,3 +9,7 @@ source_set("features") {
   ]
   public_deps = [ "//base" ]
 }
+
+source_set("public") {
+  sources = [ "constants.h" ]
+}
