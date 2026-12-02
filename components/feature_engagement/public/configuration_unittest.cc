@@ -96,9 +96,10 @@ TEST(ComparatorTest, NotEqual) {
 }
 
 TEST(FeatureConfigurationsTest, ClientSideConfigsSetTriggerAndUsed) {
-  // Pre-existing configs that landed without `config.used`. Do not add new
-  // entries without justification; if a feature has no meaningful used event,
-  // configure `config.used` with `kAlwaysTrue` and `window=0` instead.
+  // Pre-existing configs that landed without `config.used`. Adding new entries
+  // requires `[UserEducation.MissingUsedException]=<bug or design doc>` in the
+  // CL description; if a feature has no meaningful used event, configure
+  // `config.used` with `kAlwaysTrue` and `window=0` instead.
   static constexpr auto kMissingUsedExceptions =
       base::MakeFixedFlatSet<std::string_view>({
           // keep-sorted start

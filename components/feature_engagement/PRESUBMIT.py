@@ -45,6 +45,9 @@ _FEATURE_PROPERTIES_JAVA_PATH = (
     'components/feature_engagement/public/android/java/src/org/chromium/'
     'components/feature_engagement/FeatureProperties.java'
 )
+_CONFIGURATION_UNITTEST_PATH = (
+    'components/feature_engagement/public/configuration_unittest.cc'
+)
 _ACTIONS_XML_PATH = 'tools/metrics/actions/actions.xml'
 _HISTOGRAMS_XML_PATH = (
     'tools/metrics/histograms/metadata/feature_engagement/histograms.xml'
@@ -58,6 +61,10 @@ _BYPASS_COOLDOWN_TAG_RE = (
 )
 _NEW_UI_FORMAT_TAG = '[UserEducation.NewUiFormat]'
 _NEW_UI_FORMAT_TAG_RE = r'^\s*\[UserEducation\.NewUiFormat\]\s*=\s*\S.*$'
+_MISSING_USED_EXCEPTION_TAG = '[UserEducation.MissingUsedException]'
+_MISSING_USED_EXCEPTION_TAG_RE = (
+    r'^\s*\[UserEducation\.MissingUsedException\]\s*=\s*\S.*$'
+)
 
 _USER_EDUCATION_JAVA_POLICY_OWNERS = (
     'jhimawan@google.com',
@@ -96,6 +103,7 @@ def _CommonChecks(input_api, output_api):
     results.extend(_CheckEnterprisePolicyBypass(input_api, output_api))
     results.extend(_CheckUiFormatAdditions(input_api, output_api))
     results.extend(_CheckCooldownBypass(input_api, output_api))
+    results.extend(_CheckMissingUsedExceptions(input_api, output_api))
     results.extend(_CheckNoUnauthorizedTrackerJni(input_api, output_api))
     return results
 
@@ -871,6 +879,53 @@ def _CheckCooldownBypass(input_api, output_api):
                 _BYPASS_COOLDOWN_TAG,
             )
         )
+    return results
+
+
+def _ExtractMissingUsedExceptions(input_api, lines):
+    uncommented = '\n'.join(line.split('//', 1)[0] for line in lines)
+    match = input_api.re.search(
+        r'\bkMissingUsedExceptions\b[^;]*?\{(.*?)\}',
+        uncommented,
+        input_api.re.DOTALL,
+    )
+    if not match:
+        return set()
+    return set(input_api.re.findall(r'"([^"]+)"', match.group(1)))
+
+
+def _CheckMissingUsedExceptions(input_api, output_api):
+    """Requires a CL tag when adding features to kMissingUsedExceptions."""
+    if _HasValidTag(input_api, _MISSING_USED_EXCEPTION_TAG_RE):
+        return []
+
+    results = []
+    for f in input_api.AffectedFiles():
+        if f.UnixLocalPath() != _CONFIGURATION_UNITTEST_PATH:
+            continue
+        old_exceptions = _ExtractMissingUsedExceptions(
+            input_api, f.OldContents()
+        )
+        new_exceptions = _ExtractMissingUsedExceptions(
+            input_api, f.NewContents()
+        )
+        added_features = sorted(new_exceptions - old_exceptions)
+        if added_features:
+            formatted = '\n'.join(f'  - {name}' for name in added_features)
+            results.append(
+                output_api.PresubmitError(
+                    f'You are adding one or more features to '
+                    f'kMissingUsedExceptions in '
+                    f'{_CONFIGURATION_UNITTEST_PATH}:\n'
+                    f'{formatted}\n\n'
+                    f'Client-side FeatureConfigs must configure `config.used` '
+                    f'(if a feature has no meaningful used event, set '
+                    f'`config.used` with `kAlwaysTrue` and `window=0`). If an '
+                    f'exception is required, include the following line in '
+                    f'your CL description:\n'
+                    f'  {_MISSING_USED_EXCEPTION_TAG}=<bug or design doc>'
+                )
+            )
     return results
 
 

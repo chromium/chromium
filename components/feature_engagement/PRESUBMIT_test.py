@@ -1713,6 +1713,85 @@ class FeatureEngagementConstantsPresubmitTest(unittest.TestCase):
         self.assertEqual(1, len(errors))
         self.assertIn('Unauthorized JNI bridge', errors[0].message)
 
+    def _MissingUsedExceptionsContents(self, features):
+        lines = [
+            'TEST(FeatureConfigurationsTest, UsedCheck) {',
+            '  static constexpr auto kMissingUsedExceptions =',
+            '      base::MakeFixedFlatSet<std::string_view>({',
+        ]
+        lines.extend(f'          "{name}",' for name in features)
+        lines.append('      });')
+        lines.append('}')
+        return lines
+
+    def testMissingUsedExceptions_UntaggedAdditionBlocked(self):
+        input_api = MockInputApi()
+        input_api.files = [
+            MockFile(
+                PRESUBMIT._CONFIGURATION_UNITTEST_PATH,
+                new_contents=self._MissingUsedExceptionsContents(
+                    ['IPH_Existing', 'IPH_NewExempt']
+                ),
+                old_contents=self._MissingUsedExceptionsContents(
+                    ['IPH_Existing']
+                ),
+            ),
+        ]
+        results = PRESUBMIT.CheckChangeOnUpload(input_api, MockOutputApi())
+        errors = [r for r in results if r.type == 'Error']
+        self.assertEqual(1, len(errors))
+        self.assertIn('IPH_NewExempt', errors[0].message)
+        self.assertIn(
+            '[UserEducation.MissingUsedException]=', errors[0].message
+        )
+
+    def testMissingUsedExceptions_TaggedAdditionPasses(self):
+        input_api = MockInputApi()
+        input_api.change.description = (
+            '[UserEducation.MissingUsedException]=b/571068419'
+        )
+        input_api.files = [
+            MockFile(
+                PRESUBMIT._CONFIGURATION_UNITTEST_PATH,
+                new_contents=self._MissingUsedExceptionsContents(
+                    ['IPH_Existing', 'IPH_NewExempt']
+                ),
+                old_contents=self._MissingUsedExceptionsContents(
+                    ['IPH_Existing']
+                ),
+            ),
+        ]
+        results = PRESUBMIT.CheckChangeOnUpload(input_api, MockOutputApi())
+        self.assertEqual(0, len(results))
+
+    def testMissingUsedExceptions_RemovalPasses(self):
+        input_api = MockInputApi()
+        input_api.files = [
+            MockFile(
+                PRESUBMIT._CONFIGURATION_UNITTEST_PATH,
+                new_contents=self._MissingUsedExceptionsContents([]),
+                old_contents=self._MissingUsedExceptionsContents(
+                    ['IPH_Existing']
+                ),
+            ),
+        ]
+        results = PRESUBMIT.CheckChangeOnUpload(input_api, MockOutputApi())
+        self.assertEqual(0, len(results))
+
+    def testMissingUsedExceptions_DeletingSetPasses(self):
+        input_api = MockInputApi()
+        input_api.files = [
+            MockFile(
+                PRESUBMIT._CONFIGURATION_UNITTEST_PATH,
+                new_contents=['TEST(ComparatorTest, Any) {}'],
+                old_contents=self._MissingUsedExceptionsContents(
+                    ['IPH_Existing']
+                ),
+            ),
+        ]
+        results = PRESUBMIT.CheckChangeOnUpload(input_api, MockOutputApi())
+        self.assertEqual(0, len(results))
+
 
 if __name__ == '__main__':
     unittest.main()
