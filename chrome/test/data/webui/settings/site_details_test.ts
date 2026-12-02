@@ -2,26 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
-import {isChromeOS} from 'chrome://resources/js/platform.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
-import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {isChromeOS} from 'chrome://resources/js/platform.js';
 import type {SiteDetailsElement, WebsiteUsageBrowserProxy} from 'chrome://settings/lazy_load.js';
-import {ChooserType, ContentSetting, ContentSettingsTypes, JavascriptOptimizerSetting, SiteSettingSource, SiteSettingsBrowserProxyImpl, WebsiteUsageBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
-import {loadTimeData, MetricsBrowserProxyImpl, PrefService, PrefsBrowserProxy, PrivacyElementInteractions, Router, routes} from 'chrome://settings/settings.js';
+import {ChooserType, ContentSetting, ContentSettingsTypes, JavascriptOptimizerSetting, SiteSettingsBrowserProxyImpl, SiteSettingSource, WebsiteUsageBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
+import {loadTimeData, MetricsBrowserProxyImpl, PrefsBrowserProxy, PrefService, PrivacyElementInteractions, Router, routes} from 'chrome://settings/settings.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 import {TestSiteSettingsBrowserProxy} from './test_site_settings_browser_proxy.js';
 import type {SiteSettingsPref} from './test_util.js';
 import {createContentSettingTypeToValuePair, createRawChooserException, createRawSiteException, createSiteSettingsPrefs} from './test_util.js';
-
-// clang-format on
 
 class TestWebsiteUsageBrowserProxy extends TestBrowserProxy implements
     WebsiteUsageBrowserProxy {
@@ -78,9 +73,6 @@ suite('SiteDetails', function() {
     loadTimeData.overrideValues({
       // <if expr="enable_smart_card">
       enableSmartCardReadersContentSetting: true,
-      // </if>
-      // <if expr="is_chromeos">
-      enableWebPrintingContentSetting: true,
       // </if>
     });
     prefs = createSiteSettingsPrefs(
@@ -264,26 +256,25 @@ suite('SiteDetails', function() {
     // When there's no usage, there should be a string that says so.
     assertEquals(
         '',
-        testElement.shadowRoot!.querySelector(
-                                   '#storedData')!.textContent.trim());
-    assertFalse(testElement.$.noStorage.hidden);
-    assertTrue(testElement.$.storage.hidden);
+        testElement.shadowRoot.querySelector(
+                                  '#storedData')!.textContent.trim());
+    assertTrue(isVisible(testElement.$.noStorage));
+    assertFalse(isVisible(testElement.$.storage));
     assertTrue(testElement.$.usage.textContent.includes('No usage data'));
 
     // If there is, check the correct amount of usage is specified.
     const usage = '1 KB';
     webUIListenerCallback(
         'usage-total-changed', 'https://foo.com:443', usage, '10 cookies');
-    assertTrue(testElement.$.noStorage.hidden);
-    assertFalse(testElement.$.storage.hidden);
+    await microtasksFinished();
+    assertFalse(isVisible(testElement.$.noStorage));
+    assertTrue(isVisible(testElement.$.storage));
     assertTrue(testElement.$.usage.textContent.includes(usage));
   });
 
   test('storage gets trashed properly', async function() {
     const origin = 'https://foo.com:443';
     testElement = createSiteDetails(origin);
-
-    flush();
 
     const results = await Promise.all([
       browserProxy.whenCalled('getOriginPermissions'),
@@ -294,14 +285,15 @@ suite('SiteDetails', function() {
     assertEquals('https://foo.com:443', hostRequested);
     webUIListenerCallback(
         'usage-total-changed', hostRequested, '1 KB', '10 cookies');
+    await microtasksFinished();
     assertEquals(
         '1 KB',
-        testElement.shadowRoot!.querySelector(
-                                   '#storedData')!.textContent.trim());
-    assertTrue(testElement.$.noStorage.hidden);
-    assertFalse(testElement.$.storage.hidden);
+        testElement.shadowRoot.querySelector(
+                                  '#storedData')!.textContent.trim());
+    assertFalse(isVisible(testElement.$.noStorage));
+    assertTrue(isVisible(testElement.$.storage));
 
-    testElement.shadowRoot!
+    testElement.shadowRoot
         .querySelector<HTMLElement>(
             '#confirmClearStorage .action-button')!.click();
     const originCleared = await websiteUsageProxy.whenCalled('clearUsage');
@@ -323,14 +315,15 @@ suite('SiteDetails', function() {
     assertEquals('https://foo.com:443', hostRequested);
     webUIListenerCallback(
         'usage-total-changed', hostRequested, '1 KB', '10 cookies');
+    await microtasksFinished();
     assertEquals(
         '10 cookies',
-        testElement.shadowRoot!.querySelector(
-                                   '#numCookies')!.textContent.trim());
-    assertTrue(testElement.$.noStorage.hidden);
-    assertFalse(testElement.$.storage.hidden);
+        testElement.shadowRoot.querySelector(
+                                  '#numCookies')!.textContent.trim());
+    assertFalse(isVisible(testElement.$.noStorage));
+    assertTrue(isVisible(testElement.$.storage));
 
-    testElement.shadowRoot!
+    testElement.shadowRoot
         .querySelector<HTMLElement>(
             '#confirmClearStorage .action-button')!.click();
     const originCleared = await websiteUsageProxy.whenCalled('clearUsage');
@@ -347,10 +340,10 @@ suite('SiteDetails', function() {
 
     await browserProxy.whenCalled('isOriginValid');
     await browserProxy.whenCalled('getOriginPermissions');
-    await flushTasks();
+    await microtasksFinished();
 
     const siteDetailsPermissions =
-        testElement.shadowRoot!.querySelectorAll('site-details-permission');
+        testElement.shadowRoot.querySelectorAll('site-details-permission');
     siteDetailsPermissions.forEach((siteDetailsPermission) => {
       const category = siteDetailsPermission.category;
       assert(category);
@@ -400,15 +393,16 @@ suite('SiteDetails', function() {
         ];
 
         for (const testCase of testCases) {
-          await PrefService.getInstance().setPrefValue(
+          PrefService.getInstance().setPrefValue(
               'generated.javascript_optimizer', testCase);
           testElement = createSiteDetails('https://foo.com:443');
 
           await browserProxy.whenCalled('isOriginValid');
           await browserProxy.whenCalled('getOriginPermissions');
+          await microtasksFinished();
 
           const siteDetailsPermissions =
-              testElement.shadowRoot!.querySelectorAll(
+              testElement.shadowRoot.querySelectorAll(
                   'site-details-permission');
           const javascriptOptimizerPermission =
               Array.from(siteDetailsPermissions).find(siteDetailsPermission => {
@@ -437,29 +431,28 @@ suite('SiteDetails', function() {
     await browserProxy.whenCalled('getOriginPermissions');
     await microtasksFinished();
 
-    testElement.shadowRoot!.querySelectorAll('site-details-permission')
+    testElement.shadowRoot.querySelectorAll('site-details-permission')
         .forEach((siteDetailsPermission) => {
           const shouldBeVisible = siteDetailsPermission.category ===
                   ContentSettingsTypes.NOTIFICATIONS ||
               siteDetailsPermission.category ===
                   ContentSettingsTypes.GEOLOCATION;
           assertEquals(
-              !shouldBeVisible, siteDetailsPermission.$.details.hidden);
+              shouldBeVisible, isVisible(siteDetailsPermission.$.details));
         });
   });
 
   test('show confirmation dialog on reset settings', async function() {
     const origin = 'https://foo.com:443';
     testElement = createSiteDetails(origin);
-    flush();
 
     // Check both cancelling and accepting the dialog closes it.
     ['cancel-button', 'action-button'].forEach(buttonType => {
-      testElement.shadowRoot!
-          .querySelector<HTMLElement>('#resetSettingsButton')!.click();
+      testElement.shadowRoot.querySelector<HTMLElement>(
+                                '#resetSettingsButton')!.click();
       assertTrue(testElement.$.confirmResetSettings.open);
       const actionButtonList =
-          testElement.shadowRoot!.querySelectorAll<HTMLElement>(
+          testElement.shadowRoot.querySelectorAll<HTMLElement>(
               `#confirmResetSettings .${buttonType}`);
       assertEquals(1, actionButtonList.length);
       actionButtonList[0]!.click();
@@ -475,15 +468,14 @@ suite('SiteDetails', function() {
 
   test('show confirmation dialog on clear storage', function() {
     testElement = createSiteDetails('https://foo.com:443');
-    flush();
 
     // Check both cancelling and accepting the dialog closes it.
     ['cancel-button', 'action-button'].forEach(buttonType => {
-      testElement.shadowRoot!.querySelector<HTMLElement>(
-                                 '#usage cr-button')!.click();
+      testElement.shadowRoot.querySelector<HTMLElement>(
+                                '#usage cr-button')!.click();
       assertTrue(testElement.$.confirmClearStorage.open);
       const actionButtonList =
-          testElement.shadowRoot!.querySelectorAll<HTMLElement>(
+          testElement.shadowRoot.querySelectorAll<HTMLElement>(
               `#confirmClearStorage .${buttonType}`);
       assertEquals(1, actionButtonList.length);
       actionButtonList[0]!.click();
@@ -496,14 +488,14 @@ suite('SiteDetails', function() {
     testElement = createSiteDetails(origin);
 
     const elems =
-        testElement.shadowRoot!.querySelectorAll('site-details-permission');
+        testElement.shadowRoot.querySelectorAll('site-details-permission');
     const notificationPermission = Array.from(elems).find(
         elem => elem.category === ContentSettingsTypes.NOTIFICATIONS)!;
 
     // Wait for all the permissions to be populated initially.
     await browserProxy.whenCalled('isOriginValid');
     await browserProxy.whenCalled('getOriginPermissions');
-    await flushTasks();
+    await microtasksFinished();
 
     // Make sure initial state is as expected.
     assert(notificationPermission.site);
@@ -522,7 +514,7 @@ suite('SiteDetails', function() {
     browserProxy.setSingleException(
         ContentSettingsTypes.NOTIFICATIONS, newException);
     const args = await browserProxy.whenCalled('getOriginPermissions');
-    await flushTasks();
+    await microtasksFinished();
 
     // The notification pref was just updated, so make sure the call to
     // getOriginPermissions was to check notifications.
@@ -537,19 +529,19 @@ suite('SiteDetails', function() {
   });
 
   test('invalid origins navigate back', async function() {
-    const invalid_url = 'invalid url';
+    const invalidUrl = 'invalid url';
     browserProxy.setIsOriginValid(false);
 
     Router.getInstance().navigateTo(routes.SITE_SETTINGS);
 
-    testElement = createSiteDetails(invalid_url);
+    testElement = createSiteDetails(invalidUrl);
     assertEquals(
         routes.SITE_SETTINGS_SITE_DETAILS.path,
         Router.getInstance().getCurrentRoute().path);
 
     const args = await browserProxy.whenCalled('isOriginValid');
-    assertEquals(invalid_url, args);
-    await flushTasks();
+    await microtasksFinished();
+    assertEquals(invalidUrl, args);
     assertEquals(
         routes.SITE_SETTINGS.path, Router.getInstance().getCurrentRoute().path);
   });
@@ -566,9 +558,7 @@ suite('SiteDetails', function() {
         const origin = 'https://foo.com:443';
         testElement = createSiteDetails(origin);
 
-        flush();
-
-        assertTrue(Boolean(testElement.shadowRoot!.querySelector<HTMLElement>(
+        assertTrue(Boolean(testElement.shadowRoot.querySelector<HTMLElement>(
             '#confirmClearStorage #adPersonalization')));
       });
 
@@ -577,18 +567,18 @@ suite('SiteDetails', function() {
       async function() {
         // Confirm that when attempting to load the page without a provided
         // site, the page is navigated away.
-        const invalid_url = '';
+        const invalidUrl = '';
         browserProxy.setIsOriginValid(false);
         Router.getInstance().navigateTo(routes.SITE_SETTINGS_ALL);
 
-        testElement = createSiteDetails(invalid_url);
+        testElement = createSiteDetails(invalidUrl);
         assertEquals(
             routes.SITE_SETTINGS_SITE_DETAILS.path,
             Router.getInstance().getCurrentRoute().path);
 
         const args = await browserProxy.whenCalled('isOriginValid');
-        assertEquals(invalid_url, args);
-        await flushTasks();
+        await microtasksFinished();
+        assertEquals(invalidUrl, args);
         assertEquals(
             routes.SITE_SETTINGS_ALL.path,
             Router.getInstance().getCurrentRoute().path);
@@ -598,8 +588,8 @@ suite('SiteDetails', function() {
     const isolatedAppOrigin = 'isolated-app://hubeit66v45f5a2n';
     const regularOrigin = 'https://foo.com:443';
 
-    // Add exceptions for isolatedAppOrigin to prefs so that getOriginPermissions
-    // doesn't assert.
+    // Add exceptions for isolatedAppOrigin to prefs so that
+    // getOriginPermissions doesn't assert.
     browserProxy.getCategoryListForTest(isolatedAppOrigin).forEach(category => {
       prefs.exceptions[category].push(createRawSiteException(isolatedAppOrigin));
     });
@@ -614,12 +604,12 @@ suite('SiteDetails', function() {
 
     testElement = createSiteDetails(isolatedAppOrigin);
     await browserProxy.whenCalled('getSubAppsPermissionExplanation');
-    await flushTasks();
+    await microtasksFinished();
 
-    const explanation = testElement.shadowRoot!.querySelector<HTMLElement>(
+    const explanation = testElement.shadowRoot.querySelector<HTMLElement>(
         '#subAppsPermissionExplanation');
     assert(explanation);
-    assertFalse(explanation.hidden);
+    assertTrue(isVisible(explanation));
     const linkElement = explanation.querySelector('localized-link');
     assert(linkElement);
 
@@ -640,9 +630,9 @@ suite('SiteDetails', function() {
         new URLSearchParams('site=' + isolatedAppOrigin));
 
     await browserProxy.whenCalled('getSubAppsPermissionExplanation');
-    await flushTasks();
+    await microtasksFinished();
 
-    assertFalse(explanation.hidden);
+    assertTrue(isVisible(explanation));
     assertTrue(linkElement.localizedString.includes('Parent App'));
 
     browserProxy.resetResolver('getSubAppsPermissionExplanation');
@@ -657,9 +647,9 @@ suite('SiteDetails', function() {
         new URLSearchParams('site=' + regularOrigin));
 
     await browserProxy.whenCalled('getSubAppsPermissionExplanation');
-    await flushTasks();
+    await microtasksFinished();
 
-    assertTrue(explanation.hidden);
+    assertFalse(isVisible(explanation));
     assertEquals('', linkElement.localizedString);
   });
 
@@ -686,17 +676,17 @@ suite('SiteDetails', function() {
 
     testElement = createSiteDetails(subAppOrigin);
     await browserProxy.whenCalled('getSubAppsPermissionExplanation');
-    await flushTasks();
+    await microtasksFinished();
 
-    const explanation = testElement.shadowRoot!.querySelector<HTMLElement>(
+    const explanation = testElement.shadowRoot.querySelector<HTMLElement>(
         '#subAppsPermissionExplanation');
     assert(explanation);
-    assertFalse(explanation.hidden);
+    assertTrue(isVisible(explanation));
     const linkElement = explanation.querySelector('localized-link');
     assert(linkElement);
 
     // Click the link and verify navigation.
-    linkElement.dispatchEvent(new CustomEvent('link-clicked'));
+    linkElement.fire('link-clicked');
 
     assertEquals(
         routes.SITE_SETTINGS_SITE_DETAILS.path,

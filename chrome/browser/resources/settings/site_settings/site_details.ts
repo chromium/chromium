@@ -8,43 +8,37 @@
  * under Site Settings.
  */
 import 'chrome://resources/cr_components/localized_link/localized_link.js';
-import 'chrome://resources/js/action_link.js';
 import 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
-import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
 import 'chrome://resources/cr_elements/icons.html.js';
-import 'chrome://resources/cr_elements/cr_shared_style.css.js';
-import 'chrome://resources/cr_elements/cr_shared_vars.css.js';
 import '../icons.html.js';
 import '../privacy_icons.html.js';
 import '../settings_page/settings_subpage.js';
-import '../settings_shared.css.js';
-import './action_link.css.js';
 import './all_sites_icons.html.js';
-import './clear_storage_dialog_shared.css.js';
 import './site_details_permission.js';
 
+import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
 import type {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
-import {I18nMixin} from 'chrome://resources/cr_elements/i18n_mixin.js';
+import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
+import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
-import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {loadTimeData} from '../i18n_setup.js';
 import {MetricsBrowserProxyImpl, PrivacyElementInteractions} from '../metrics_browser_proxy.js';
-import {PrefServiceObserverMixin} from '../pref_service_observer_mixin.js';
 import {routes} from '../route.js';
 import type {Route} from '../router.js';
-import {RouteObserverMixin, Router} from '../router.js';
-import {SettingsViewMixin} from '../settings_page/settings_view_mixin.js';
-import {WebUiListenerMixin} from '../web_ui_listener_mixin.js';
+import {Router} from '../router.js';
+import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
 
-import {ChooserType, ContentSetting, ContentSettingsTypes, JavascriptOptimizerSetting} from './constants.js';
-import {getTemplate} from './site_details.html.js';
+import type {ContentSettingsTypes} from './constants.js';
+import {ContentSetting, JavascriptOptimizerSetting} from './constants.js';
+import {getCss} from './site_details.css.js';
+import {getHtml} from './site_details.html.js';
 import type {SiteDetailsPermissionElement} from './site_details_permission.js';
-import {SiteSettingsMixin} from './site_settings_mixin.js';
+import {SiteSettingsMixinLit} from './site_settings_mixin_lit.js';
 import type {WebsiteUsageBrowserProxy} from './website_usage_browser_proxy.js';
 import {WebsiteUsageBrowserProxyImpl} from './website_usage_browser_proxy.js';
 
@@ -64,167 +58,93 @@ export interface SiteDetailsElement {
 }
 
 const SiteDetailsElementBase =
-    RouteObserverMixin(SiteSettingsMixin(SettingsViewMixin(WebUiListenerMixin(
-        PrefServiceObserverMixin(I18nMixin(PolymerElement))))));
+    SettingsViewMixinLit(SiteSettingsMixinLit(WebUiListenerMixinLit(
+        PrefServiceObserverMixinLit(I18nMixinLit(CrLitElement)))));
 
 export class SiteDetailsElement extends SiteDetailsElementBase {
   static get is() {
     return 'site-details';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return getCss();
   }
 
-  static get properties() {
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
     return {
       /**
        * Whether unified autoplay blocking is enabled.
        */
-      blockAutoplayEnabled_: Boolean,
+      blockAutoplayEnabled_: {type: Boolean},
 
       /**
        * Use the string representing the origin or extension name as the page
        * title of the settings-subpage parent.
        */
-      pageTitle_: {
-        type: String,
-        notify: true,
-      },
-
-      /**
-       * The origin that this widget is showing details for.
-       */
-      origin_: String,
+      pageTitle_: {type: String},
 
       /**
        * The amount of data stored for the origin.
        */
-      storedData_: {
-        type: String,
-        value: '',
-      },
+      storedData_: {type: String},
 
       /**
        * The number of cookies stored for the origin.
        */
-      numCookies_: {
-        type: String,
-        value: '',
-      },
-
-      enableExperimentalWebPlatformFeatures_: {
-        type: Boolean,
-        value() {
-          return loadTimeData.getBoolean(
-              'enableExperimentalWebPlatformFeatures');
-        },
-      },
-
-      enableWebBluetoothNewPermissionsBackend_: {
-        type: Boolean,
-        value: () =>
-            loadTimeData.getBoolean('enableWebBluetoothNewPermissionsBackend'),
-      },
-
-      // <if expr="enable_smart_card">
-      enableSmartCardReadersContentSetting_: {
-        type: Boolean,
-        value() {
-          return loadTimeData.getBoolean(
-              'enableSmartCardReadersContentSetting');
-        },
-      },
-      // </if>
-      // <if expr="is_chromeos">
-      enableWebPrintingContentSetting_: {
-        type: Boolean,
-        value() {
-          return loadTimeData.getBoolean(
-              'enableWebPrintingContentSetting');
-        },
-      },
-      // </if>
-
-      enableHandTrackingContentSetting_: {
-        type: Boolean,
-        value: () =>
-            loadTimeData.getBoolean('enableHandTrackingContentSetting'),
-      },
-
-      enableCapturedSurfaceControl_: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableCapturedSurfaceControl'),
-      },
-
-      contentSettingsTypesEnum_: {
-        type: Object,
-        value: ContentSettingsTypes,
-      },
-
-      chooserTypeEnum_: {
-        type: Object,
-        value: ChooserType,
-      },
-
-      enableKeyboardLockPrompt_: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableKeyboardLockPrompt'),
-      },
-
-      enableWebAppInstallation_: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableWebAppInstallation'),
-      },
-
-      enableLocalNetworkAccessSetting_: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableLocalNetworkAccessSetting'),
-      },
+      numCookies_: {type: String},
 
       /**
        * Whether the "Block if site is unfamiliar" label should be used for the
        * default javascript-optimizer content setting.
        */
-      useBlockIfUnfamiliarLabelForV8OptimizerDefault_: {
-        type: Boolean,
-        value: false,
-      },
+      useBlockIfUnfamiliarLabelForV8OptimizerDefault_: {type: Boolean},
 
       /**
        * When the app at url is an isolated web app or an isolated sub app,
        * this returns a string explaining that sub apps share permissions
        * with the parent app that installed them.
        */
-      subAppsPermissionExplanation_: {
-        type: String,
-        value: '',
-      },
+      subAppsPermissionExplanation_: {type: String},
     };
   }
 
-  private declare blockAutoplayEnabled_: boolean;
-  private declare pageTitle_: string;
-  declare private origin_: string;
-  declare private storedData_: string;
-  declare private numCookies_: string;
-  declare private enableExperimentalWebPlatformFeatures_: boolean;
-  declare private enableWebBluetoothNewPermissionsBackend_: boolean;
+  protected accessor blockAutoplayEnabled_: boolean = false;
+  protected accessor pageTitle_: string = '';
+  protected accessor storedData_: string = '';
+  protected accessor numCookies_: string = '';
+  protected accessor useBlockIfUnfamiliarLabelForV8OptimizerDefault_: boolean =
+      false;
+  protected accessor subAppsPermissionExplanation_: string = '';
+
+  protected readonly enableExperimentalWebPlatformFeatures_: boolean =
+      loadTimeData.getBoolean('enableExperimentalWebPlatformFeatures');
+  protected readonly enableWebBluetoothNewPermissionsBackend_: boolean =
+      loadTimeData.getBoolean('enableWebBluetoothNewPermissionsBackend');
   // <if expr="enable_smart_card">
-  declare private enableSmartCardReadersContentSetting_: boolean;
+  protected readonly enableSmartCardReadersContentSetting_: boolean =
+      loadTimeData.getBoolean('enableSmartCardReadersContentSetting');
   // </if>
-  // <if expr="is_chromeos">
-  declare private enableWebPrintingContentSetting_: boolean;
-  // </if>
-  declare private enableCapturedSurfaceControl_: boolean;
-  declare private enableHandTrackingContentSetting_: boolean;
-  declare private enableWebAppInstallation_: boolean;
+  protected readonly enableHandTrackingContentSetting_: boolean =
+      loadTimeData.getBoolean('enableHandTrackingContentSetting');
+  protected readonly enableCapturedSurfaceControl_: boolean =
+      loadTimeData.getBoolean('enableCapturedSurfaceControl');
+  protected readonly enableKeyboardLockPrompt_: boolean =
+      loadTimeData.getBoolean('enableKeyboardLockPrompt');
+  protected readonly enableWebAppInstallation_: boolean =
+      loadTimeData.getBoolean('enableWebAppInstallation');
+  protected readonly enableLocalNetworkAccessSetting_: boolean =
+      loadTimeData.getBoolean('enableLocalNetworkAccessSetting');
+
+  /**
+   * The origin that this widget is showing details for.
+   */
+  private origin_: string = '';
   private websiteUsageProxy_: WebsiteUsageBrowserProxy =
       WebsiteUsageBrowserProxyImpl.getInstance();
-  declare private enableKeyboardLockPrompt_: boolean;
-  declare private enableLocalNetworkAccessSetting_: boolean;
-  declare private useBlockIfUnfamiliarLabelForV8OptimizerDefault_: boolean;
-  declare private subAppsPermissionExplanation_: string;
   private parentAppOrigin_: string|null = null;
 
   override connectedCallback() {
@@ -305,8 +225,7 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
    * @param origin The origin of the site that changed.
    */
   private onPermissionChanged_(category: ContentSettingsTypes, origin: string) {
-    if (this.origin_ === undefined || this.origin_ === '' ||
-        origin === undefined || origin === '') {
+    if (!this.origin_ || !origin) {
       return;
     }
 
@@ -339,29 +258,27 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
    */
   private updatePermissions_(
       categoryList: ContentSettingsTypes[], hideOthers: boolean) {
-    const permissionsMap: {[key: string]: SiteDetailsPermissionElement} =
-        Array.prototype.reduce.call(
-            this.shadowRoot!.querySelectorAll('site-details-permission'),
-            (map, element) => {
-              if (categoryList.includes(element.category)) {
-                (map as {
-                  [key: string]: SiteDetailsPermissionElement,
-                })[element.category] = element;
-              } else if (hideOthers) {
-                // This will hide any permission not in the category list.
-                element.site = null;
-              }
-              return map;
-            },
-            {}) as {[key: string]: SiteDetailsPermissionElement};
+    const permissionsMap =
+        new Map<ContentSettingsTypes, SiteDetailsPermissionElement>();
+    this.shadowRoot.querySelectorAll('site-details-permission')
+        .forEach(element => {
+          assert(element.category);
+          if (categoryList.includes(element.category)) {
+            permissionsMap.set(element.category, element);
+          } else if (hideOthers) {
+            // This will hide any permission not in the category list.
+            element.site = null;
+          }
+        });
 
     this.browserProxy.getOriginPermissions(this.origin_, categoryList)
         .then((exceptionList) => {
           exceptionList.forEach((exception, i) => {
             // |exceptionList| should be in the same order as
             // |categoryList|.
-            if (permissionsMap[categoryList[i]]) {
-              permissionsMap[categoryList[i]].site = exception;
+            const element = permissionsMap.get(categoryList[i]);
+            if (element) {
+              element.site = exception;
             }
           });
 
@@ -372,14 +289,14 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
         });
   }
 
-  private onCloseDialog_(e: Event) {
+  protected onCloseDialogClick_(e: Event) {
     (e.target as HTMLElement).closest('cr-dialog')!.close();
   }
 
   /**
    * Confirms the resetting of all content settings for an origin.
    */
-  private onConfirmClearSettings_(e: Event) {
+  protected onConfirmClearSettingsClick_(e: Event) {
     e.preventDefault();
     this.$.confirmResetSettings.showModal();
   }
@@ -387,7 +304,7 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
   /**
    * Confirms the clearing of storage for an origin.
    */
-  private onConfirmClearStorage_(e: Event) {
+  protected onConfirmClearStorageClick_(e: Event) {
     e.preventDefault();
     this.$.confirmClearStorage.showModal();
   }
@@ -395,28 +312,28 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
   /**
    * Resets all permissions for the current origin.
    */
-  private onResetSettings_(e: Event) {
+  protected onResetSettingsClick_() {
     this.browserProxy.setOriginPermissions(
         this.origin_, null, ContentSetting.DEFAULT);
 
-    this.onCloseDialog_(e);
+    this.$.confirmResetSettings.close();
   }
 
   /**
    * Clears all data stored, except cookies, for the current origin.
    */
-  private onClearStorage_(e: Event) {
+  protected onClearStorageClick_() {
     MetricsBrowserProxyImpl.getInstance().recordSettingsPageHistogram(
         PrivacyElementInteractions.SITE_DETAILS_CLEAR_DATA);
-    if (this.hasUsage_(this.storedData_, this.numCookies_)) {
+    if (this.hasUsage_()) {
       this.websiteUsageProxy_.clearUsage(this.toUrl(this.origin_)!.href);
       this.storedData_ = '';
       this.numCookies_ = '';
     }
 
-    this.onCloseDialog_(e);
+    this.$.confirmClearStorage.close();
     const toFocus =
-        this.shadowRoot!.querySelector<HTMLElement>('#resetSettingsButton');
+        this.shadowRoot.querySelector<HTMLElement>('#resetSettingsButton');
     assert(toFocus);
     focusWithoutInk(toFocus);
   }
@@ -426,29 +343,27 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
    * @return Whether there is any usage information to show (e.g. disk or
    *     battery).
    */
-  private hasUsage_(storage: string, cookies: string): boolean {
-    return storage !== '' || cookies !== '';
+  protected hasUsage_(): boolean {
+    return this.storedData_ !== '' || this.numCookies_ !== '';
   }
 
   /**
    * Checks whether this site has both storage and cookies information to show.
    * @return Whether there are both storage and cookies information to show.
    */
-  private hasDataAndCookies_(storage: string, cookies: string): boolean {
-    return storage !== '' && cookies !== '';
+  protected hasDataAndCookies_(): boolean {
+    return this.storedData_ !== '' && this.numCookies_ !== '';
   }
 
-
-  private onResetSettingsDialogClosed_() {
+  protected onResetSettingsDialogClose_() {
     const toFocus =
-        this.shadowRoot!.querySelector<HTMLElement>('#resetSettingsButton');
+        this.shadowRoot.querySelector<HTMLElement>('#resetSettingsButton');
     assert(toFocus);
     focusWithoutInk(toFocus);
   }
 
-  private onClearStorageDialogClosed_() {
-    const toFocus =
-        this.shadowRoot!.querySelector<HTMLElement>('#clearStorage');
+  protected onClearStorageDialogClose_() {
+    const toFocus = this.shadowRoot.querySelector<HTMLElement>('#clearStorage');
     assert(toFocus);
     focusWithoutInk(toFocus);
   }
@@ -460,10 +375,10 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
 
   // SettingsViewMixin implementation.
   override focusBackButton() {
-    this.shadowRoot!.querySelector('settings-subpage')!.focusBackButton();
+    this.shadowRoot.querySelector('settings-subpage')!.focusBackButton();
   }
 
-  private onSubAppPermissionExplanationLinkClicked_() {
+  protected onSubAppPermissionExplanationLinkClicked_() {
     if (this.parentAppOrigin_) {
       Router.getInstance().navigateTo(
           routes.SITE_SETTINGS_SITE_DETAILS,
