@@ -456,13 +456,11 @@ void ContextualTasksComposeboxHandler::CreateAndSendQueryMessage(
   bool has_visual_selection = false;
 #endif
   std::optional<base::Uuid> task_id = web_ui_interface_->GetTaskId();
-  auto* contextual_tasks_service = GetContextualTasksService();
 
   bool is_only_visual_selection =
       has_visual_selection && !IsAnyContextUploading() && session_handle &&
       session_handle->GetUploadedContextTokens().empty();
-  if (!task_id.has_value() || !contextual_tasks_service ||
-      is_only_visual_selection) {
+  if (is_only_visual_selection) {
     ContinueCreateAndSendQueryMessage(query, task_id, overlay_token,
                                       is_voice_search, additional_cgi_params);
     return;
@@ -539,7 +537,7 @@ void ContextualTasksComposeboxHandler::CreateAndSendQueryMessage(
       is_voice_search, additional_cgi_params);
 
   contextual_tasks::QueryContextualizer::ContextualizeParams params;
-  params.task_id = task_id;
+  params.task_id = GetContextualTasksService() ? task_id : std::nullopt;
   params.query_text = query;
   params.tabs_to_recontextualize = tabs_to_recontextualize;
   params.auto_suggested_chip_tabs = tabs_to_force_contextualize;
