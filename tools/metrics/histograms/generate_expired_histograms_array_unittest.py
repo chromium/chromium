@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 import setup_modules  # pylint: disable=unused-import
 
 
+import chromium_src.tools.metrics.histograms.extract_histograms as extract_histograms
 import chromium_src.tools.metrics.histograms.generate_expired_histograms_array as generate_expired_histograms_array
 
 _EXPECTED_HEADER_FILE_CONTENT = """// Generated from generate_expired_histograms_array.py. Do not edit!
@@ -43,7 +44,7 @@ _EXPECTED_EMPTY_ARRAY_DEFINITION = """const uint32_t kExpiredHistogramsHashes[] 
 
 class ExpiredHistogramsTest(unittest.TestCase):
   def testGetExpiredHistograms(self):
-    histograms = {
+    histograms: dict[str, extract_histograms.HistogramDict] = {
       'FirstHistogram': {'expires_after': '2000-10-01'},
       'SecondHistogram': {'expires_after': '2002-10-01'},
       'ThirdHistogram': {'expires_after': '2001-10-01'},
@@ -69,7 +70,7 @@ class ExpiredHistogramsTest(unittest.TestCase):
     self.assertIn('FifthHistogram', expired_histograms_names)
 
   def testBadExpiryDate(self):
-    histograms = {
+    histograms: dict[str, extract_histograms.HistogramDict] = {
       'FirstHistogram': {'expires_after': '2000-10-01'},
       'SecondHistogram': {'expires_after': '2000/10/01'},
     }

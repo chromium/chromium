@@ -4,13 +4,14 @@
 # found in the LICENSE file.
 
 import argparse
+import collections.abc
 import datetime
 import hashlib
 import os
 import pathlib
 import re
-import sys
-from typing import Iterable
+import xml.dom.minidom
+import xml.etree.ElementTree as ET
 
 import setup_modules  # pylint: disable=unused-import
 
@@ -71,13 +72,17 @@ class Error(Exception):
   pass
 
 
-def _GetExpiredHistograms(histograms, base_date, current_milestone):
+def _GetExpiredHistograms(
+  histograms: collections.abc.Mapping[str, extract_histograms.HistogramDict],
+  base_date: datetime.date,
+  current_milestone: int,
+) -> list[str]:
   """Filters histograms to find expired ones if date format is used.
 
   Args:
-    histograms(Dict[str, Dict]): Histogram descriptions in the form
-      {name: content}.
-    base_date(datetime.date): A date to check expiry dates against.
+    histograms: Histogram descriptions in the form {name: content}.
+    base_date: A date to check expiry dates against.
+    current_milestone: Milestone threshold below which histograms are expired.
 
   Returns:
     List of strings with names of expired histograms.
@@ -85,7 +90,7 @@ def _GetExpiredHistograms(histograms, base_date, current_milestone):
   Raises:
     Error if there is an expiry date that doesn't match expected format.
   """
-  expired_histograms_names = []
+  expired_histograms_names: list[str] = []
   for name, content in histograms.items():
     if 'expires_after' not in content:
       continue
@@ -111,7 +116,7 @@ def _GetExpiredHistograms(histograms, base_date, current_milestone):
   return expired_histograms_names
 
 
-def _FindMatch(content, regex, group_num):
+def _FindMatch(content: str, regex: re.Pattern[str], group_num: int) -> str:
   match_result = regex.search(content)
   if not match_result:
     raise Error(
@@ -122,7 +127,7 @@ def _FindMatch(content, regex, group_num):
   return match_result.group(group_num)
 
 
-def _GetBaseDate(content, regex):
+def _GetBaseDate(content: str, regex: re.Pattern[str]) -> datetime.date:
   """Fetches base date from |content| to compare expiry dates with.
 
   Args:
@@ -137,8 +142,6 @@ def _GetBaseDate(content, regex):
     format.
   """
   base_date_str = _FindMatch(content, regex, 1)
-  if not base_date_str:
-    return None
   try:
     base_date = datetime.datetime.strptime(
       base_date_str, extract_histograms.EXPIRY_DATE_PATTERN
@@ -152,7 +155,7 @@ def _GetBaseDate(content, regex):
     )
 
 
-def _GetCurrentMilestone(content, regex):
+def _GetCurrentMilestone(content: str, regex: re.Pattern[str]) -> int:
   """Extracts current milestone from |content|.
 
   Args:
@@ -168,38 +171,43 @@ def _GetCurrentMilestone(content, regex):
   return int(_FindMatch(content, regex, 1))
 
 
-def _HashName(name):
+def _HashName(name: str) -> str:
   """Returns hash for the given histogram |name|."""
   # This corresponds to HashMetricNameAs32Bits() in C++
   return '0x' + hashlib.md5(name.encode()).hexdigest()[:8]
 
 
-def _GetHashToNameMap(histograms_names):
+def _GetHashToNameMap(
+  histograms_names: collections.abc.Iterable[str],
+) -> dict[str, str]:
   """Returns dictionary {hash: histogram_name}."""
-  hash_to_name_map = dict()
+  hash_to_name_map: dict[str, str] = {}
   for name in histograms_names:
     hash_to_name_map[_HashName(name)] = name
   return hash_to_name_map
 
 
-def _GenerateHeaderFileContent(header_filename, namespace, histograms_map):
+def _GenerateHeaderFileContent(
+  header_filename: str,
+  namespace: str,
+  histograms_map: collections.abc.Mapping[str, str],
+) -> str:
   """Generates header file content.
 
   Args:
     header_filename: A filename of the generated header file.
     namespace: A namespace to contain generated array.
-    histograms_map(Dict[str, str]): A dictionary {hash: histogram_name}.
+    histograms_map: A mapping {hash: histogram_name}.
 
   Returns:
     String with the generated content.
   """
   include_guard = re.sub('[^A-Z]', '_', header_filename.upper()) + '_'
-  if not histograms_map:
-    # Some platforms don't allow creating empty arrays.
-    histograms_map['0x00000000'] = 'Dummy.Histogram'
-  hash_lines = []
-  for value in sorted(histograms_map.keys()):
-    name = histograms_map[value]
+  # Some platforms don't allow creating empty arrays.
+  entries = histograms_map or {'0x00000000': 'Dummy.Histogram'}
+  hash_lines: list[str] = []
+  for value in sorted(entries.keys()):
+    name = entries[value]
     if not name or not _VALID_HISTOGRAM_NAME_RE.match(name):
       raise Error(
         f'Histogram name {name!r} contains characters not allowed in '
@@ -217,12 +225,12 @@ def _GenerateHeaderFileContent(header_filename, namespace, histograms_map):
 
 
 def _GenerateFileContent(
-  descriptions,
-  branch_file_content,
-  mstone_file_content,
-  header_filename,
-  namespace,
-):
+  descriptions: xml.dom.minidom.Node | ET.Element,
+  branch_file_content: str,
+  mstone_file_content: str,
+  header_filename: str,
+  namespace: str,
+) -> str:
   """Generates header file containing array with hashes of expired histograms.
 
   Args:
@@ -257,7 +265,9 @@ def _GenerateFileContent(
   return header_file_content
 
 
-def CheckUnsyncedHistograms(inputs: Iterable[str]) -> tuple[set[str], set[str]]:
+def CheckUnsyncedHistograms(
+  inputs: collections.abc.Iterable[str],
+) -> tuple[set[str], set[str]]:
   """Checks whether --inputs matches |histogram_paths.HISTOGRAMS_XMLS|."""
   expected_set = set(
     histogram_paths.HISTOGRAMS_XMLS + histogram_paths.VARIANTS_XMLS
@@ -272,7 +282,7 @@ def CheckUnsyncedHistograms(inputs: Iterable[str]) -> tuple[set[str], set[str]]:
   return to_add, to_remove
 
 
-def _GenerateFile(arguments):
+def _GenerateFile(arguments: argparse.Namespace) -> None:
   """Generates header file containing array with hashes of expired histograms.
 
   Args:
@@ -314,7 +324,7 @@ def _GenerateFile(arguments):
     generated_file.write(header_file_content)
 
 
-def _ParseArguments():
+def _ParseArguments() -> argparse.Namespace:
   """Defines and parses arguments from the command line."""
   arg_parser = argparse.ArgumentParser(
     description="Generate array of expired histograms' hashes."
@@ -356,10 +366,10 @@ def _ParseArguments():
   return arg_parser.parse_args()
 
 
-def main():
+def main() -> None:
   arguments = _ParseArguments()
   _GenerateFile(arguments)
 
 
 if __name__ == '__main__':
-  sys.exit(main())
+  main()

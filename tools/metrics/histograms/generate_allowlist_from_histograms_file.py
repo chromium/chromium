@@ -7,7 +7,6 @@ import argparse
 import collections.abc
 import pathlib
 import re
-import sys
 import xml.etree.ElementTree as ET
 
 import setup_modules  # pylint: disable=unused-import
@@ -51,25 +50,31 @@ class Error(Exception):
   pass
 
 
-def _GenerateStaticFile(file_path, namespace, values, allow_list_name):
+def _GenerateStaticFile(
+  file_path: str,
+  namespace: str,
+  values: collections.abc.Iterable[str | int],
+  allow_list_name: str,
+) -> str:
   """Generates a header file with constexpr facilities to check for the
     existence of a variant or enum in a histograms.xml file.
 
   Args:
+    file_path: A filename of the generated header file.
     namespace: A namespace to contain generated array.
-    values(List[str|int]]): A list of variant or enum values.
+    values: A collection of variant or enum values.
     allow_list_name: A name of the variant list for an allow list.
   Returns:
     String with the generated header file content.
   """
-  values = sorted(values, key=lambda d: str(d))
+  sorted_values = sorted(values, key=str)
   include_guard = (
     file_path.replace('\\', '_').replace('/', '_').replace('.', '_').upper()
     + '_'
   )
 
   value_lines = []
-  for value in values:
+  for value in sorted_values:
     value_str = str(value)
     if not _VALID_VALUE_RE.match(value_str):
       raise Error(
@@ -87,18 +92,20 @@ def _GenerateStaticFile(file_path, namespace, values, allow_list_name):
   )
 
 
-def _GenerateValueList(histograms, tag, allow_list_name):
+def _GenerateValueList(
+  histograms: ET.Element, tag: str, allow_list_name: str
+) -> list[str] | list[int]:
   if tag == 'variant':
     variants, had_errors = extract_histograms.ExtractVariantsFromXmlTree(
       histograms
     )
     _CheckExtractedValues(variants, had_errors, allow_list_name)
-    return [variant.get('name') for variant in variants[allow_list_name]]
+    return [variant['name'] for variant in variants[allow_list_name]]
 
   if tag == 'enum':
     enums, had_errors = extract_histograms.ExtractEnumsFromXmlTree(histograms)
     _CheckExtractedValues(enums, had_errors, allow_list_name)
-    return [b.get('key') for b in enums[allow_list_name]['buckets']]
+    return [b['key'] for b in enums[allow_list_name]['buckets']]
 
   raise Error("'tag' must be either 'variant' or 'enum'")
 
@@ -115,7 +122,7 @@ def _CheckExtractedValues(
     raise Error('AllowListName is missing in variants list')
 
 
-def _GenerateFile(arguments):
+def _GenerateFile(arguments: argparse.Namespace) -> None:
   """Generates C++ header file containing values of a variant or enum from
   a .xml file.
 
@@ -141,7 +148,7 @@ def _GenerateFile(arguments):
     generated_file.write(static_check_header_file_content)
 
 
-def _ParseArguments():
+def _ParseArguments() -> argparse.Namespace:
   """Defines and parses arguments from the command line."""
   arg_parser = argparse.ArgumentParser(
     description='Generate an array of allowlist from a histograms.xml file.'
@@ -169,10 +176,10 @@ def _ParseArguments():
   return arg_parser.parse_args()
 
 
-def main():
+def main() -> None:
   arguments = _ParseArguments()
   _GenerateFile(arguments)
 
 
 if __name__ == '__main__':
-  sys.exit(main())
+  main()
