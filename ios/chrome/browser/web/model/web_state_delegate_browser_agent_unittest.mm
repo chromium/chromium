@@ -38,6 +38,7 @@
 #import "ios/chrome/browser/overlays/model/public/web_content_area/java_script_alert_dialog_overlay.h"
 #import "ios/chrome/browser/permissions/model/permissions_metrics.h"
 #import "ios/chrome/browser/permissions/model/permissions_tab_helper.h"
+#import "ios/chrome/browser/reader_mode/model/reader_mode_content_tab_helper.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
@@ -49,6 +50,7 @@
 #import "ios/chrome/browser/snapshots/model/snapshot_source_tab_helper.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
+#import "ios/chrome/browser/tabs/model/tabs_dependency_installer_manager.h"
 #import "ios/chrome/browser/web/model/blocked_popup_tab_helper.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -58,6 +60,7 @@
 #import "ios/web/public/permissions/permissions.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/fakes/fake_web_state_delegate.h"
 #import "ios/web/public/test/web_state_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/ui/java_script_dialog_presenter.h"
@@ -1220,4 +1223,33 @@ TEST_F(WebStateDelegateBrowserAgentTest,
       base::CallbackToBlock(decision_future.GetCallback()));
   EXPECT_EQ(web::PermissionDecisionShowDefaultPrompt, decision_future.Get());
   histogram_tester.ExpectTotalCount(kActorDialogSuppressedHistogram, 0);
+}
+
+// Tests that WebStateDelegateBrowserAgent does not overwrite or clear the
+// delegate of a Reader Mode content WebState when dependencies are installed
+// and uninstalled via TabsDependencyInstallerManager.
+TEST_F(WebStateDelegateBrowserAgentTest,
+       DoesNotOverwriteOrClearReaderModeWebStateDelegate) {
+  auto browser = std::make_unique<TestBrowser>(profile_.get());
+  TabsDependencyInstallerManager::CreateForBrowser(browser.get());
+  WebStateDelegateBrowserAgent::CreateForBrowser(browser.get());
+  TabsDependencyInstallerManager* manager =
+      TabsDependencyInstallerManager::FromBrowser(browser.get());
+
+  web::WebState::CreateParams create_params(profile_.get());
+  std::unique_ptr<web::WebState> reader_mode_web_state =
+      web::WebState::Create(create_params);
+  ReaderModeContentTabHelper::CreateForWebState(reader_mode_web_state.get());
+
+  web::FakeWebStateDelegate custom_delegate;
+  reader_mode_web_state->SetDelegate(&custom_delegate);
+  ASSERT_EQ(&custom_delegate, reader_mode_web_state->GetDelegate());
+
+  manager->InstallDependencies(reader_mode_web_state.get());
+  EXPECT_EQ(&custom_delegate, reader_mode_web_state->GetDelegate());
+
+  manager->UninstallDependencies(reader_mode_web_state.get());
+  EXPECT_EQ(&custom_delegate, reader_mode_web_state->GetDelegate());
+
+  reader_mode_web_state->SetDelegate(nullptr);
 }
