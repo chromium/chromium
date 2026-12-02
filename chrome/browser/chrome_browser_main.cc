@@ -72,6 +72,7 @@
 #include "chrome/browser/sessions/chrome_serialized_navigation_driver.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/startup_data.h"
+#include "chrome/browser/task_manager/chrome_task_manager_client.h"
 #include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/browser/translate/translate_service.h"
 #include "chrome/browser/ui/actions/chrome_actions.h"
@@ -1539,6 +1540,12 @@ int ChromeBrowserMainParts::PreMainMessageLoopRun() {
 void ChromeBrowserMainParts::PreProfileInit() {
   TRACE_EVENT0("startup", "ChromeBrowserMainParts::PreProfileInit");
 
+  // This has to come before any profile is loaded: loading a profile's
+  // extensions can create the task manager, e.g. to restore a lazy
+  // chrome.processes listener.
+  task_manager_client_ =
+      std::make_unique<task_manager::ChromeTaskManagerClient>();
+
   media::AudioManager::SetGlobalAppName(
       l10n_util::GetStringUTF8(IDS_SHORT_PRODUCT_NAME));
 
@@ -2359,6 +2366,9 @@ void ChromeBrowserMainParts::PostDestroyThreads() {
 
   // From this point, the BrowserProcess class is no longer alive.
   browser_process_.reset();
+
+  // Nothing uses the task manager once the BrowserProcess is gone.
+  task_manager_client_.reset();
 
   browser_shutdown::ShutdownPostThreadsStop(restart_mode);
 

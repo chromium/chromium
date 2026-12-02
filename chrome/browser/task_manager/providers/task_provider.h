@@ -6,9 +6,14 @@
 #define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_TASK_PROVIDER_H_
 
 #include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "chrome/browser/task_manager/providers/task_provider_observer.h"
 
 namespace task_manager {
+
+#if BUILDFLAG(IS_CHROMEOS)
+class VmMemorySampler;
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Defines the interface for task providers. A concrete task provider must be
 // able to collect all the tasks of a particular type which this provider
@@ -32,6 +37,21 @@ class TaskProvider {
   // the RenderFrame in the renderer that initiated the request). |route_id|
   // may be ignored if |child_id| is not a renderer process.
   virtual Task* GetTaskOfUrlRequest(int child_id, int route_id) = 0;
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // Returns the sampler for the memory of processes that run inside a VM, or
+  // nullptr. The task manager asks once, when it is created, and keeps the
+  // pointer: it must be the same and stay valid for the whole lifetime of
+  // this provider.
+  //
+  // The task manager supports only what ARC needs today:
+  // - At most one of its providers may return a sampler.
+  // - The sampler is used for the task groups of Task::ARC tasks, whichever
+  //   provider added them.
+  // - Only the providers that the client returns directly are asked, not the
+  //   ones wrapped inside another provider (e.g. FallbackTaskProvider).
+  virtual VmMemorySampler* GetVmMemorySampler();
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Set the sole observer of this provider. It's an error to set an observer
   // if there's already one there.

@@ -4,19 +4,28 @@
 
 #include "chrome/browser/task_manager/sampling/task_manager_impl.h"
 
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
+#include "build/build_config.h"
 #include "chrome/browser/task_manager/common/task_manager_features.h"
+#include "chrome/browser/task_manager/providers/browser_process_task_provider.h"
 #include "chrome/browser/task_manager/providers/task.h"
 #include "chrome/browser/task_manager/task_manager_observer.h"
+#include "chrome/browser/task_manager/test/null_task_manager_client.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/common/child_process_id.h"
 #include "content/public/test/browser_task_environment.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/task_manager/sampling/vm_memory_sampler.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace task_manager {
 
@@ -26,7 +35,8 @@ namespace {
 // value.
 class FakeTask : public Task {
  public:
-  FakeTask(base::ProcessId process_id,
+  FakeTask(TaskManagerImpl* task_manager,
+           base::ProcessId process_id,
            Type type,
            const std::string& title,
            SessionID tab_id)
@@ -34,16 +44,17 @@ class FakeTask : public Task {
              nullptr,
              base::kNullProcessHandle,
              process_id),
+        task_manager_(task_manager),
         type_(type),
         parent_(nullptr),
         tab_id_(tab_id) {
-    TaskManagerImpl::GetInstance()->TaskAdded(this);
+    task_manager_->TaskAdded(this);
   }
 
   FakeTask(const FakeTask&) = delete;
   FakeTask& operator=(const FakeTask&) = delete;
 
-  ~FakeTask() override { TaskManagerImpl::GetInstance()->TaskRemoved(this); }
+  ~FakeTask() override { task_manager_->TaskRemoved(this); }
 
   Type GetType() const override { return type_; }
 
@@ -60,10 +71,81 @@ class FakeTask : public Task {
   base::WeakPtr<FakeTask> AsWeakPtr() { return weak_ptr_factory_.GetWeakPtr(); }
 
  private:
+  raw_ptr<TaskManagerImpl> task_manager_;
   Type type_;
   base::WeakPtr<Task> parent_;
   SessionID tab_id_;
   base::WeakPtrFactory<FakeTask> weak_ptr_factory_{this};
+};
+
+#if BUILDFLAG(IS_CHROMEOS)
+// Records which processes are registered with it.
+class FakeVmMemorySampler : public VmMemorySampler {
+ public:
+  // VmMemorySampler:
+  void RegisterCallback(
+      base::ProcessId process_id,
+      OnSamplingCompleteCallback on_sampling_complete) override {
+    registered_.push_back(process_id);
+  }
+  void UnregisterCallback(base::ProcessId process_id) override {
+    unregistered_.push_back(process_id);
+  }
+  void Refresh() override {}
+
+  const std::vector<base::ProcessId>& registered() const { return registered_; }
+  const std::vector<base::ProcessId>& unregistered() const {
+    return unregistered_;
+  }
+
+ private:
+  std::vector<base::ProcessId> registered_;
+  std::vector<base::ProcessId> unregistered_;
+};
+
+// Provides no tasks, only a VmMemorySampler.
+class VmMemorySamplerTaskProvider : public TaskProvider {
+ public:
+  explicit VmMemorySamplerTaskProvider(VmMemorySampler* sampler)
+      : sampler_(sampler) {}
+
+  // TaskProvider:
+  Task* GetTaskOfUrlRequest(int child_id, int route_id) override {
+    return nullptr;
+  }
+  VmMemorySampler* GetVmMemorySampler() override { return sampler_; }
+
+ private:
+  // TaskProvider:
+  void StartUpdating() override {}
+  void StopUpdating() override {}
+
+  raw_ptr<VmMemorySampler> sampler_;
+};
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+// Provides the browser process task and, on ChromeOS, a VmMemorySampler.
+class TestTaskManagerClient : public NullTaskManagerClient {
+ public:
+#if BUILDFLAG(IS_CHROMEOS)
+  explicit TestTaskManagerClient(VmMemorySampler* vm_memory_sampler)
+      : vm_memory_sampler_(vm_memory_sampler) {}
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+  std::vector<std::unique_ptr<TaskProvider>> CreateTaskProviders() override {
+    std::vector<std::unique_ptr<TaskProvider>> providers;
+    providers.push_back(std::make_unique<BrowserProcessTaskProvider>());
+#if BUILDFLAG(IS_CHROMEOS)
+    providers.push_back(
+        std::make_unique<VmMemorySamplerTaskProvider>(vm_memory_sampler_));
+#endif  // BUILDFLAG(IS_CHROMEOS)
+    return providers;
+  }
+
+#if BUILDFLAG(IS_CHROMEOS)
+ private:
+  raw_ptr<VmMemorySampler> vm_memory_sampler_;
+#endif  // BUILDFLAG(IS_CHROMEOS)
 };
 
 }  // namespace
@@ -72,7 +154,7 @@ class TaskManagerImplTest : public testing::Test, public TaskManagerObserver {
  public:
   TaskManagerImplTest()
       : TaskManagerObserver(base::Seconds(1), REFRESH_TYPE_NONE) {
-    TaskManagerImpl::GetInstance()->AddObserver(this);
+    task_manager_->AddObserver(this);
   }
   TaskManagerImplTest(const TaskManagerImplTest&) = delete;
   TaskManagerImplTest& operator=(const TaskManagerImplTest&) = delete;
@@ -88,9 +170,12 @@ class TaskManagerImplTest : public testing::Test, public TaskManagerObserver {
     // Offset based on the current process id, to avoid collisions with the
     // browser process task.
     base::ProcessId process_id = base::GetCurrentProcId() + pid_offset;
-    tasks_.emplace_back(new FakeTask(process_id, type, title, tab_id));
+    tasks_.emplace_back(
+        new FakeTask(task_manager_.get(), process_id, type, title, tab_id));
     return tasks_.back()->AsWeakPtr();
   }
+
+  void RemoveAllTasks() { tasks_.clear(); }
 
   std::string DumpSortedTasks() {
     std::string result;
@@ -101,10 +186,39 @@ class TaskManagerImplTest : public testing::Test, public TaskManagerObserver {
     return result;
   }
 
- private:
+ protected:
   content::BrowserTaskEnvironment task_environment_;
+#if BUILDFLAG(IS_CHROMEOS)
+  FakeVmMemorySampler vm_memory_sampler_;
+  TestTaskManagerClient client_{&vm_memory_sampler_};
+#else
+  TestTaskManagerClient client_;
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  // Not the singleton, so that the task providers always come from `client_`.
+  std::unique_ptr<TaskManagerImpl> task_manager_ =
+      TaskManagerImpl::CreateForTesting();
   std::vector<std::unique_ptr<FakeTask>> tasks_;
 };
+
+#if BUILDFLAG(IS_CHROMEOS)
+// The VmMemorySampler from a task provider samples the task groups of the ARC
+// tasks only.
+TEST_F(TaskManagerImplTest, VmMemorySamplerForArcTasks) {
+  const base::ProcessId arc_process_id = base::GetCurrentProcId() + 600;
+  AddTask(100, Task::GPU, "Gpu Process", /*tab_id=*/SessionID::InvalidValue());
+  AddTask(600, Task::ARC, "ARC", /*tab_id=*/SessionID::InvalidValue());
+  AddTask(650, Task::CROSTINI, "Crostini",
+          /*tab_id=*/SessionID::InvalidValue());
+
+  EXPECT_THAT(vm_memory_sampler_.registered(),
+              testing::ElementsAre(arc_process_id));
+  EXPECT_THAT(vm_memory_sampler_.unregistered(), testing::IsEmpty());
+
+  RemoveAllTasks();
+  EXPECT_THAT(vm_memory_sampler_.unregistered(),
+              testing::ElementsAre(arc_process_id));
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(TaskManagerImplTest, SortingTypes) {
   constexpr SessionID kTabId1 = SessionID::FromSerializedValue(10);

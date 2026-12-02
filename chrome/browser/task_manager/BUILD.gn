@@ -14,6 +14,7 @@ if (is_android) {
 # The public interface for task_manager does not allow circular dependencies.
 source_set("task_manager") {
   sources = [
+    "chrome_task_manager_client.h",
     "providers/browser_process_task.h",
     "providers/browser_process_task_provider.h",
     "providers/child_process_task.h",
@@ -54,6 +55,7 @@ source_set("task_manager") {
     "sampling/task_group_sampler.h",
     "sampling/task_manager_impl.h",
     "sampling/vm_memory_sampler.h",
+    "task_manager_client.h",
     "task_manager_interface.h",
     "task_manager_metrics_recorder.h",
     "task_manager_observer.h",
@@ -123,6 +125,7 @@ source_set("task_manager") {
 # //chrome/browser/ui.
 source_set("impl") {
   sources = [
+    "chrome_task_manager_client.cc",
     "providers/browser_process_task.cc",
     "providers/browser_process_task_provider.cc",
     "providers/child_process_task.cc",
@@ -160,6 +163,7 @@ source_set("impl") {
     "sampling/task_group.cc",
     "sampling/task_group_sampler.cc",
     "sampling/task_manager_impl.cc",
+    "task_manager_client.cc",
     "task_manager_interface.cc",
     "task_manager_metrics_recorder.cc",
     "task_manager_observer.cc",
@@ -290,10 +294,13 @@ source_set("test_support") {
   sources = [
     "mock_web_contents_task_manager.cc",
     "mock_web_contents_task_manager.h",
+    "test/null_task_manager_client.cc",
+    "test/null_task_manager_client.h",
   ]
 
   deps = [
     ":task_manager",
+    "//base",
     "//chrome/app:generated_resources",
     "//content/public/browser",
     "//testing/gtest",
@@ -332,6 +339,7 @@ source_set("unit_tests") {
 
   deps = [
     ":task_manager",
+    ":test_support",
     "//base",
     "//base/test:test_support",
     "//chrome/browser/task_manager/common",

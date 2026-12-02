@@ -110,8 +110,9 @@ TaskGroup::TaskGroup(
 TaskGroup::~TaskGroup() {
   shared_sampler_->UnregisterCallback(process_id_);
 #if BUILDFLAG(IS_CHROMEOS)
-  if (arc_shared_sampler_)
-    arc_shared_sampler_->UnregisterCallback(process_id_);
+  if (vm_memory_sampler_) {
+    vm_memory_sampler_->UnregisterCallback(process_id_);
+  }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
@@ -208,11 +209,11 @@ bool TaskGroup::AreBackgroundCalculationsDone() const {
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
-void TaskGroup::SetArcSampler(VmMemorySampler* sampler) {
+void TaskGroup::SetVmMemorySampler(VmMemorySampler* sampler) {
   CHECK(sampler, base::NotFatalUntil::M162);
-  arc_shared_sampler_ = sampler;
-  arc_shared_sampler_->RegisterCallback(
-      process_id_, base::BindRepeating(&TaskGroup::OnArcSamplerRefreshDone,
+  vm_memory_sampler_ = sampler;
+  vm_memory_sampler_->RegisterCallback(
+      process_id_, base::BindRepeating(&TaskGroup::OnVmMemorySamplerRefreshDone,
                                        weak_ptr_factory_.GetWeakPtr()));
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
@@ -303,7 +304,7 @@ void TaskGroup::OnSamplerRefreshDone(
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
-void TaskGroup::OnArcSamplerRefreshDone(
+void TaskGroup::OnVmMemorySamplerRefreshDone(
     std::optional<VmMemorySampler::MemoryFootprintBytes> memory_footprint) {
   if (memory_footprint.has_value()) {
     set_footprint(base::ByteSize(memory_footprint.value()));

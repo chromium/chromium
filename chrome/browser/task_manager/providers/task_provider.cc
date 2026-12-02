@@ -12,6 +12,12 @@ TaskProvider::TaskProvider()
 
 TaskProvider::~TaskProvider() = default;
 
+#if BUILDFLAG(IS_CHROMEOS)
+VmMemorySampler* TaskProvider::GetVmMemorySampler() {
+  return nullptr;
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 void TaskProvider::SetObserver(TaskProviderObserver* observer) {
   CHECK(observer, base::NotFatalUntil::M162);
   CHECK(!observer_, base::NotFatalUntil::M162);

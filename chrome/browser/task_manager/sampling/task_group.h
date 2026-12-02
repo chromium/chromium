@@ -83,7 +83,7 @@ class TaskGroup {
   bool AreBackgroundCalculationsDone() const;
 
 #if BUILDFLAG(IS_CHROMEOS)
-  void SetArcSampler(VmMemorySampler* sampler);
+  void SetVmMemorySampler(VmMemorySampler* sampler);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   const base::ProcessHandle& process_handle() const { return process_handle_; }
@@ -167,7 +167,7 @@ class TaskGroup {
       std::optional<SharedSampler::SamplingResult> results);
 
 #if BUILDFLAG(IS_CHROMEOS)
-  void OnArcSamplerRefreshDone(
+  void OnVmMemorySamplerRefreshDone(
       std::optional<VmMemorySampler::MemoryFootprintBytes> results);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -186,8 +186,9 @@ class TaskGroup {
 
   scoped_refptr<SharedSampler> shared_sampler_;
 #if BUILDFLAG(IS_CHROMEOS)
-  // Shared sampler that retrieves memory footprint for all ARC processes.
-  raw_ptr<VmMemorySampler> arc_shared_sampler_ = nullptr;  // Not owned
+  // Shared sampler that retrieves memory footprint for all processes that run
+  // inside a VM (ARC).
+  raw_ptr<VmMemorySampler> vm_memory_sampler_ = nullptr;  // Not owned
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Lists the Tasks in this TaskGroup.

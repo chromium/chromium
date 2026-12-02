@@ -10,7 +10,8 @@
 namespace task_manager {
 
 SharedSampler::SharedSampler(
-    const scoped_refptr<base::SequencedTaskRunner>& blocking_pool_runner) {}
+    const scoped_refptr<base::SequencedTaskRunner>& blocking_pool_runner,
+    const base::FilePath& browser_process_executable_name) {}
 
 SharedSampler::~SharedSampler() = default;
 

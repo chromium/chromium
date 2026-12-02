@@ -14,6 +14,7 @@
 #include "base/process/process.h"
 #include "chrome/browser/task_manager/providers/arc/arc_process_task.h"
 #include "chrome/browser/task_manager/providers/task_provider.h"
+#include "chrome/browser/task_manager/sampling/arc_shared_sampler.h"
 #include "chromeos/ash/experiences/arc/process/arc_process.h"
 #include "chromeos/ash/experiences/arc/process/arc_process_service.h"
 
@@ -37,6 +38,7 @@ class ArcProcessTaskProvider : public TaskProvider {
 
   // task_manager::TaskProvider:
   Task* GetTaskOfUrlRequest(int child_id, int route_id) override;
+  VmMemorySampler* GetVmMemorySampler() override;
 
  private:
   using ArcTaskMap =
@@ -65,6 +67,10 @@ class ArcProcessTaskProvider : public TaskProvider {
 
   // Whether to continue the periodical polling.
   bool is_updating_;
+
+  // Samples the memory of the ARC processes, for the task groups of the ARC
+  // tasks.
+  ArcSharedSampler arc_shared_sampler_;
 
   // Always keep this the last member of this class to make sure it's the
   // first thing to be destructed.

@@ -47,6 +47,10 @@ namespace content {
 class SyntheticTrialSyncer;
 }
 
+namespace task_manager {
+class ChromeTaskManagerClient;
+}  // namespace task_manager
+
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)
 class PlatformAuthPolicyObserver;
 #endif
@@ -182,6 +186,10 @@ class ChromeBrowserMainParts : public content::BrowserMainParts {
   std::vector<std::unique_ptr<ChromeBrowserMainExtraParts>> chrome_extra_parts_;
 
   std::unique_ptr<content::SyntheticTrialSyncer> synthetic_trial_syncer_;
+
+  // Created in PreProfileInit(), before any profile can use the task manager.
+  // Declared before `browser_process_` so that it is destroyed after it.
+  std::unique_ptr<task_manager::ChromeTaskManagerClient> task_manager_client_;
 
   // Members initialized after / released before main_message_loop_ ------------
 

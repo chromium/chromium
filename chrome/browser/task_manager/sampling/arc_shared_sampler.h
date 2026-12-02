@@ -20,7 +20,7 @@
 namespace task_manager {
 
 // Defines sampler that will retrieve memory footprint metrics for all arc
-// processes at once. Created by TaskManagerImpl on the UI thread.
+// processes at once. Owned by ArcProcessTaskProvider, on the UI thread.
 class ArcSharedSampler : public VmMemorySampler {
  public:
   ArcSharedSampler();

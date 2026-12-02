@@ -32,7 +32,8 @@ class SharedSamplerTest : public testing::Test {
  public:
   SharedSamplerTest()
       : blocking_pool_runner_(GetBlockingPoolRunner()),
-        shared_sampler_(new SharedSampler(blocking_pool_runner_)) {
+        shared_sampler_(
+            new SharedSampler(blocking_pool_runner_, base::FilePath())) {
     shared_sampler_->RegisterCallback(
         base::GetCurrentProcId(),
         base::BindRepeating(&SharedSamplerTest::OnSamplerRefreshDone,

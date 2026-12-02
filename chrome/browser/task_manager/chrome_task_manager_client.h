@@ -1,0 +1,34 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef CHROME_BROWSER_TASK_MANAGER_CHROME_TASK_MANAGER_CLIENT_H_
+#define CHROME_BROWSER_TASK_MANAGER_CHROME_TASK_MANAGER_CLIENT_H_
+
+#include <memory>
+#include <vector>
+
+#include "build/build_config.h"
+#include "chrome/browser/task_manager/task_manager_client.h"
+
+namespace task_manager {
+
+// Chrome's TaskManagerClient. Supplies Chrome's task providers to the task
+// manager. Owned by ChromeBrowserMainParts.
+class ChromeTaskManagerClient : public TaskManagerClient {
+ public:
+  ChromeTaskManagerClient();
+  ChromeTaskManagerClient(const ChromeTaskManagerClient&) = delete;
+  ChromeTaskManagerClient& operator=(const ChromeTaskManagerClient&) = delete;
+  ~ChromeTaskManagerClient() override;
+
+  // TaskManagerClient:
+  std::vector<std::unique_ptr<TaskProvider>> CreateTaskProviders() override;
+#if BUILDFLAG(IS_WIN)
+  base::FilePath GetBrowserProcessExecutableName() const override;
+#endif
+};
+
+}  // namespace task_manager
+
+#endif  // CHROME_BROWSER_TASK_MANAGER_CHROME_TASK_MANAGER_CLIENT_H_

@@ -7,6 +7,7 @@
 #include "chrome/browser/extensions/api/processes/processes_api.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/task_manager/providers/task.h"
 #include "chrome/browser/task_manager/task_manager_interface.h"
 #include "chrome/common/extensions/api/processes.h"
 #include "content/public/test/browser_test.h"
@@ -123,6 +124,33 @@ IN_PROC_BROWSER_TEST_F(ProcessesApiTest,
   // Unload the extensions and make sure the listeners count is updated.
   UnloadExtension(extension->id());
   EXPECT_EQ(0, GetListenersCount());
+}
+
+// Installs an extension with a lazy processes.onUpdated listener.
+IN_PROC_BROWSER_TEST_F(ProcessesApiTest, PRE_LazyListenerOnStartup) {
+  ExtensionTestMessageListener listener("ready");
+  ASSERT_TRUE(InstallExtensionWithPermissionsGranted(
+      test_data_dir_.AppendASCII("processes").AppendASCII("lazy_listener"),
+      /*expected_change=*/1));
+  ASSERT_TRUE(listener.WaitUntilSatisfied());
+}
+
+// Loading the extension while the profile loads at startup restores the lazy
+// listener, which creates the task manager before the browser starts.
+IN_PROC_BROWSER_TEST_F(ProcessesApiTest, LazyListenerOnStartup) {
+  EXPECT_TRUE(extensions::EventRouter::Get(profile())->HasEventListener(
+      extensions::api::processes::OnUpdated::kEventName));
+  // The restored lazy listener counts once. If the service worker has started
+  // by now, its own listener counts too.
+  ASSERT_GE(GetListenersCount(), 1);
+
+  // The listener keeps the task manager running, so it tracks at least the
+  // browser process, which shows it got its providers from the client.
+  const task_manager::TaskManagerInterface* task_manager =
+      task_manager::TaskManagerInterface::GetTaskManager();
+  const task_manager::TaskIdList& task_ids = task_manager->GetTaskIdsList();
+  ASSERT_FALSE(task_ids.empty());
+  EXPECT_EQ(task_manager::Task::BROWSER, task_manager->GetType(task_ids[0]));
 }
 
 // This test is flaky on Linux and ChromeOS ASan LSan Tests bot.

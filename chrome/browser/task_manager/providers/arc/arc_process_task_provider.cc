@@ -36,6 +36,10 @@ Task* ArcProcessTaskProvider::GetTaskOfUrlRequest(int child_id, int route_id) {
   return nullptr;
 }
 
+VmMemorySampler* ArcProcessTaskProvider::GetVmMemorySampler() {
+  return &arc_shared_sampler_;
+}
+
 void ArcProcessTaskProvider::UpdateProcessList(
     ArcTaskMap* pid_to_task,
     std::vector<ArcProcess> processes) {

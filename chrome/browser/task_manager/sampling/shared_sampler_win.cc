@@ -19,7 +19,6 @@
 #include "base/time/time.h"
 #include "chrome/browser/task_manager/sampling/shared_sampler_win_defines.h"
 #include "chrome/browser/task_manager/task_manager_observer.h"
-#include "chrome/common/chrome_constants.h"
 #include "content/public/browser/browser_thread.h"
 
 // ntstatus.h conflicts with windows.h so define this locally.
@@ -221,9 +220,12 @@ struct ProcessDataSnapshot {
 };
 
 SharedSampler::SharedSampler(
-    const scoped_refptr<base::SequencedTaskRunner>& blocking_pool_runner)
-    : refresh_flags_(0), previous_buffer_size_(0),
-      supported_image_names_(GetSupportedImageNames()),
+    const scoped_refptr<base::SequencedTaskRunner>& blocking_pool_runner,
+    const base::FilePath& browser_process_executable_name)
+    : refresh_flags_(0),
+      previous_buffer_size_(0),
+      supported_image_names_(
+          GetSupportedImageNames(browser_process_executable_name)),
       blocking_pool_runner_(blocking_pool_runner) {
   CHECK(blocking_pool_runner.get(), base::NotFatalUntil::M162);
 
@@ -323,15 +325,17 @@ SharedSampler::AllSamplingResults SharedSampler::RefreshOnWorkerThread() {
 }
 
 /* static */
-std::vector<base::FilePath> SharedSampler::GetSupportedImageNames() {
+std::vector<base::FilePath> SharedSampler::GetSupportedImageNames(
+    const base::FilePath& browser_process_executable_name) {
   std::vector<base::FilePath> supported_names;
 
   base::FilePath current_exe;
   if (base::PathService::Get(base::FILE_EXE, &current_exe))
     supported_names.push_back(current_exe.BaseName());
 
-  supported_names.push_back(
-      base::FilePath(chrome::kBrowserProcessExecutableName));
+  if (!browser_process_executable_name.empty()) {
+    supported_names.push_back(browser_process_executable_name);
+  }
 
   return supported_names;
 }

@@ -35,8 +35,12 @@ struct ProcessDataSnapshot;
 // some types like Idle Wakeups can only be collected this way.
 class SharedSampler : public base::RefCountedThreadSafe<SharedSampler> {
  public:
-  explicit SharedSampler(
-      const scoped_refptr<base::SequencedTaskRunner>& blocking_pool_runner);
+  // On Windows, the sampler treats the processes of the current executable
+  // and, if not empty, of `browser_process_executable_name` as the browser's.
+  // Other platforms ignore it.
+  SharedSampler(
+      const scoped_refptr<base::SequencedTaskRunner>& blocking_pool_runner,
+      const base::FilePath& browser_process_executable_name);
 
   SharedSampler(const SharedSampler&) = delete;
   SharedSampler& operator=(const SharedSampler&) = delete;
@@ -94,7 +98,8 @@ class SharedSampler : public base::RefCountedThreadSafe<SharedSampler> {
   void ClearState();
 
   // Used to filter process information.
-  static std::vector<base::FilePath> GetSupportedImageNames();
+  static std::vector<base::FilePath> GetSupportedImageNames(
+      const base::FilePath& browser_process_executable_name);
   bool IsSupportedImageName(base::FilePath::StringViewType image_name) const;
 
   // Captures a snapshot of data for all chrome processes.

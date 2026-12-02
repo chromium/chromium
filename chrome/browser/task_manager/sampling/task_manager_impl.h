@@ -47,6 +47,11 @@ class TaskManagerImpl : public TaskManagerInterface,
   static TaskManagerImpl* GetInstance();
   static bool IsCreated();
 
+  // Creates a task manager that is not the singleton, with the task providers
+  // of the client installed at that point. Lets each test start from a fresh
+  // task manager instead of the singleton that an earlier test created.
+  static std::unique_ptr<TaskManagerImpl> CreateForTesting();
+
   // task_manager::TaskManagerInterface:
   void ActivateTask(TaskId task_id) override;
   bool IsTaskKillable(TaskId task_id) override;
@@ -194,8 +199,9 @@ class TaskManagerImpl : public TaskManagerInterface,
 
 #if BUILDFLAG(IS_CHROMEOS)
   // A sampler shared with all instances of TaskGroup that hold ARC tasks and
-  // calculates memory footprint for all processes at once.
-  std::unique_ptr<VmMemorySampler> arc_shared_sampler_;
+  // calculates memory footprint for all processes at once. Owned by the task
+  // provider that returned it from GetVmMemorySampler().
+  raw_ptr<VmMemorySampler> vm_memory_sampler_ = nullptr;
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   // This will be set to true while there are observers and the task manager is

@@ -16,21 +16,16 @@
 
 #include "base/byte_size.h"
 #include "base/command_line.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notimplemented.h"
 #include "base/task/thread_pool.h"
 #include "build/build_config.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/task_manager/common/task_manager_features.h"
-#include "chrome/browser/task_manager/providers/browser_process_task_provider.h"
-#include "chrome/browser/task_manager/providers/child_process_task_provider.h"
-#include "chrome/browser/task_manager/providers/fallback_task_provider.h"
-#include "chrome/browser/task_manager/providers/render_process_host_task_provider.h"
-#include "chrome/browser/task_manager/providers/spare_render_process_host_task_provider.h"
-#include "chrome/browser/task_manager/providers/web_contents/web_contents_task_provider.h"
-#include "chrome/browser/task_manager/providers/worker_task_provider.h"
 #include "chrome/browser/task_manager/sampling/shared_sampler.h"
+#include "chrome/browser/task_manager/task_manager_client.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/child_process_host.h"
@@ -44,19 +39,21 @@
 #include "services/network/public/mojom/network_service.mojom.h"
 #include "services/resource_coordinator/public/cpp/memory_instrumentation/memory_instrumentation.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/task_manager/providers/arc/arc_process_task_provider.h"
-#include "chrome/browser/task_manager/providers/vm/vm_process_task_provider.h"
-#include "chrome/browser/task_manager/sampling/arc_shared_sampler.h"
-#include "chromeos/ash/experiences/arc/arc_util.h"
-#include "chromeos/ash/experiences/arc/process/arc_process_service.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 namespace task_manager {
 
 namespace {
 
 bool g_instance_created = false;
+
+// Returns the name of the browser executable that SharedSampler should look
+// for in addition to the current executable. Only Windows uses it.
+base::FilePath GetBrowserProcessExecutableName() {
+#if BUILDFLAG(IS_WIN)
+  return TaskManagerClient::Get().GetBrowserProcessExecutableName();
+#else
+  return base::FilePath();
+#endif  // BUILDFLAG(IS_WIN)
+}
 
 TaskId ComputeRootTaskId(const Task* task) {
   CHECK(task);
@@ -85,36 +82,20 @@ TaskManagerImpl::TaskManagerImpl()
       blocking_pool_runner_(base::ThreadPool::CreateSequencedTaskRunner(
           {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
            base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN})),
-      shared_sampler_(new SharedSampler(blocking_pool_runner_)) {
+      shared_sampler_(new SharedSampler(blocking_pool_runner_,
+                                        GetBrowserProcessExecutableName())) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
 
-  task_providers_.push_back(std::make_unique<BrowserProcessTaskProvider>());
-  task_providers_.push_back(std::make_unique<ChildProcessTaskProvider>());
-
-  // Put all task providers for various types of RenderProcessHosts in this
-  // section. All of them should be added as primary subproviders for the
-  // FallbackTaskProvider, so that a fallback task can be shown for a renderer
-  // process if no other provider is shown for it.
-  std::vector<std::unique_ptr<TaskProvider>> primary_subproviders;
-
-  primary_subproviders.push_back(
-      std::make_unique<SpareRenderProcessHostTaskProvider>());
-  primary_subproviders.push_back(std::make_unique<WorkerTaskProvider>());
-
-  primary_subproviders.push_back(std::make_unique<WebContentsTaskProvider>());
-
-  task_providers_.push_back(std::make_unique<FallbackTaskProvider>(
-      std::move(primary_subproviders),
-      std::make_unique<RenderProcessHostTaskProvider>()));
-
+  TaskManagerClient& client = TaskManagerClient::Get();
+  task_providers_ = client.CreateTaskProviders();
 #if BUILDFLAG(IS_CHROMEOS)
-  if (arc::IsArcAvailable())
-    task_providers_.push_back(std::make_unique<ArcProcessTaskProvider>());
-  task_providers_.push_back(std::make_unique<VmProcessTaskProvider>());
-  arc_shared_sampler_ = std::make_unique<ArcSharedSampler>();
+  for (const auto& provider : task_providers_) {
+    if (VmMemorySampler* sampler = provider->GetVmMemorySampler()) {
+      CHECK(!vm_memory_sampler_);
+      vm_memory_sampler_ = sampler;
+    }
+  }
 #endif  // BUILDFLAG(IS_CHROMEOS)
-
-  g_instance_created = true;
 }
 
 TaskManagerImpl::~TaskManagerImpl() {
@@ -126,12 +107,18 @@ TaskManagerImpl* TaskManagerImpl::GetInstance() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
 
   static base::NoDestructor<TaskManagerImpl> instance;
+  g_instance_created = true;
   return instance.get();
+}
+
+// static
+std::unique_ptr<TaskManagerImpl> TaskManagerImpl::CreateForTesting() {
+  return base::WrapUnique(new TaskManagerImpl());
 }
 
 bool TaskManagerImpl::IsCreated() {
   // In minimal mode, BrowserThread doesn't exist.
-  if (g_browser_process) {
+  if (content::BrowserThread::IsThreadInitialized(content::BrowserThread::UI)) {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
   }
   return g_instance_created;
@@ -555,8 +542,9 @@ void TaskManagerImpl::TaskAdded(Task* task) {
         on_background_data_ready_callback_, shared_sampler_,
         blocking_pool_runner_);
 #if BUILDFLAG(IS_CHROMEOS)
-    if (task->GetType() == Task::ARC)
-      task_group->SetArcSampler(arc_shared_sampler_.get());
+    if (task->GetType() == Task::ARC && vm_memory_sampler_) {
+      task_group->SetVmMemorySampler(vm_memory_sampler_.get());
+    }
 #endif
   }
 
@@ -685,9 +673,10 @@ void TaskManagerImpl::Refresh() {
   }
 
 #if BUILDFLAG(IS_CHROMEOS)
-  if (TaskManagerObserver::IsResourceRefreshEnabled(
+  if (vm_memory_sampler_ &&
+      TaskManagerObserver::IsResourceRefreshEnabled(
           REFRESH_TYPE_MEMORY_FOOTPRINT, enabled_resources_flags())) {
-    arc_shared_sampler_->Refresh();
+    vm_memory_sampler_->Refresh();
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
