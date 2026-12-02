@@ -5,22 +5,24 @@
 #ifndef COMPONENTS_PERFORMANCE_MANAGER_WORKER_WATCHER_H_
 #define COMPONENTS_PERFORMANCE_MANAGER_WORKER_WATCHER_H_
 
-#include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <variant>
 
-#include "base/check_op.h"
-#include "base/containers/flat_map.h"
-#include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
+#include "base/types/id_type.h"
 #include "components/performance_manager/service_worker_context_adapter.h"
 #include "content/public/browser/dedicated_worker_service.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/service_worker_context_observer.h"
 #include "content/public/browser/shared_worker_service.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/blink/public/mojom/service_worker/service_worker_database.mojom-forward.h"
 
 namespace performance_manager {
 
@@ -31,27 +33,23 @@ class WorkerNodeImpl;
 // This class keeps track of running workers of all types for a single browser
 // context and handles the ownership of the worker nodes.
 //
-// Most of the complexity of this class is tracking every worker's clients. Each
-// type of worker handles them a bit differently.
+// It also keeps track of the clients of every worker and reflects them as edges
+// in the graph. A client is either a frame, a dedicated worker or a shared
+// worker:
+// - A dedicated worker has a single client: the frame or the dedicated worker
+//   that created it.
+// - A shared worker can have any number of frame clients.
+// - A service worker can have any number of clients of all types. For frame
+//   clients, the client is only known once the navigation has committed to a
+//   RenderFrameHost. Clients can also be added while the service worker is not
+//   running.
 //
-// The simplest case is dedicated workers, where each worker always has exactly
-// one frame client. Technically, it is possible to create a nested dedicated
-// worker, but for now they are treated as child of the ancestor frame.
-// TODO(crbug.com/40149051): Expose nested dedicated workers correctly.
-//
-// Shared workers are quite similar to dedicated workers but they can have any
-// number of clients. Also, a shared worker can temporarily appear to have no
-// clients shortly after being created and just before being destroyed.
-//
-// Service workers are more complicated to handle. They also can have any number
-// of clients, but they aren't only frames. They could also be dedicated worker
-// and shared worker clients. These different types of clients are tracked using
-// the ServiceWorkerClientInfo type. Also, because of the important role the
-// service worker plays with frame navigations, the service worker can be
-// created before its first client's navigation has committed to a
-// RenderFrameHost. So when a OnControlleeAdded() notification is received for
-// a client frame, it is necessary to wait until the RenderFrameHost was
-// determined.
+// Notifications about the lifetime of the nodes and about the connections
+// between them come from independent sources and are not ordered relative to
+// each other. For example, a connection may be added for a frame that has no
+// frame node, or a frame node may be removed before its connections. To handle
+// this, all connections are tracked in `connections_`, regardless of the
+// existence of the nodes, and the graph edges are derived from it.
 class WorkerWatcher : public content::DedicatedWorkerService::Observer,
                       public content::SharedWorkerService::Observer,
                       public content::ServiceWorkerContextObserver {
@@ -123,71 +121,132 @@ class WorkerWatcher : public content::DedicatedWorkerService::Observer,
   WorkerNodeImpl* FindWorkerNodeForToken(const blink::WorkerToken& token) const;
 
  private:
-  friend class WorkerWatcherTest;
+  // Identifies the client side of a connection.
+  using ClientId = std::variant<content::GlobalRenderFrameHostId,
+                                blink::DedicatedWorkerToken,
+                                blink::SharedWorkerToken>;
 
-  // Adds a connection between |worker_node| and the frame node represented by
-  // |client_render_frame_host_id|. Connects them in the graph when the first
-  // connection is added.
-  void AddFrameClientConnection(
-      WorkerNodeImpl* worker_node,
-      content::GlobalRenderFrameHostId client_render_frame_host_id);
-  // Removes a connection between |worker_node| and the frame node represented
-  // by |client_render_frame_host_id|. Disconnects them in the graph when the
-  // last connection is removed.
-  void RemoveFrameClientConnection(
-      WorkerNodeImpl* worker_node,
-      content::GlobalRenderFrameHostId client_render_frame_host_id);
+  // Service worker version IDs are plain int64_t in content. Wrap them so that
+  // they can't be confused with other integers.
+  using ServiceWorkerVersionId =
+      base::IdType<class ServiceWorkerVersionIdTag,
+                   int64_t,
+                   blink::mojom::kInvalidServiceWorkerVersionId>;
 
-  // If a node with |client_dedicated_worker_token| exists, posts a task to
-  // the PM graph to connect/disconnect |worker_node| with the
-  // dedicated worker node associated to |client_dedicated_worker_token|.
-  void ConnectDedicatedWorkerClient(
-      WorkerNodeImpl* worker_node,
-      blink::DedicatedWorkerToken client_dedicated_worker_token);
-  void DisconnectDedicatedWorkerClient(
-      WorkerNodeImpl* worker_node,
-      blink::DedicatedWorkerToken client_dedicated_worker_token);
+  // Identifies the worker side of a connection. Service workers are identified
+  // by their version ID because their token changes every time they start.
+  using WorkerId = std::variant<blink::DedicatedWorkerToken,
+                                blink::SharedWorkerToken,
+                                ServiceWorkerVersionId>;
 
-  // If a node with |client_shared_worker_token| exists, posts a task to
-  // the PM graph to connect/disconnect |worker_node| with the
-  // dedicated worker node associated to |client_shared_worker_token|.
-  void ConnectSharedWorkerClient(
-      WorkerNodeImpl* worker_node,
-      blink::SharedWorkerToken client_shared_worker_token);
-  void DisconnectSharedWorkerClient(
-      WorkerNodeImpl* worker_node,
-      blink::SharedWorkerToken client_shared_worker_token);
+  // Identifies a connection between a client and a worker. Service worker
+  // connections use generated keys.
+  using ConnectionKey = base::IdType64<class ConnectionKeyTag>;
 
-  // Posts a task to the PM graph to connect/disconnect |service_worker_node|
-  // with all of its existing clients. Called when a service worker starts/stops
-  // running.
-  void ConnectAllServiceWorkerClients(WorkerNodeImpl* service_worker_node,
-                                      int64_t version_id);
-  void DisconnectAllServiceWorkerClients(WorkerNodeImpl* service_worker_node,
-                                         int64_t version_id);
+  // Dedicated and shared workers have at most one connection per client, so
+  // they don't need a key. They use this one so that all worker types can share
+  // the same connection tracking code.
+  static constexpr ConnectionKey kSingleConnectionKey{};
 
+  // The connections between a client and a worker.
+  struct Connections {
+    Connections();
+    Connections(const Connections&);
+    Connections(Connections&&);
+    Connections& operator=(const Connections&);
+    Connections& operator=(Connections&&);
+    ~Connections();
+
+    // Connections that are reflected as a graph edge whenever the
+    // worker node exists. The client node always exists when this is not
+    // empty.
+    absl::flat_hash_set<ConnectionKey> attached;
+    // Connections whose client node did not exist when they were added, or was
+    // removed since. They are never reflected in the graph and are never moved
+    // to `attached` (if a node is later created for the client, new connections
+    // will be added instead). They are only kept for bookkeeping, so that
+    // RemoveConnection() can still verify that removal notifications match a
+    // known connection.
+    absl::flat_hash_set<ConnectionKey> detached;
+  };
+  using WorkerConnections = absl::flat_hash_map<WorkerId, Connections>;
+
+  // A controllee of a service worker, as reported by content.
+  struct ServiceWorkerControllee {
+    ConnectionKey connection_key;
+    // std::nullopt for a frame controllee until its navigation commits to a
+    // RenderFrameHost. Such a controllee has no connection.
+    std::optional<ClientId> client_id;
+  };
+
+  // The node of a client. Never holds a null pointer.
+  using ClientNode = std::variant<FrameNodeImpl*, WorkerNodeImpl*>;
+
+  // Called when `client` connects to `worker`. This can be called multiple
+  // times for the same client/worker pair (a frame can be a controllee of the
+  // same service worker more than once), but each connection has a distinct
+  // `connection_key`. The pair is reflected by a single graph edge,
+  // which is added with the first connection if both nodes exist. A connection
+  // made while the client node doesn't exist is detached and never reflected.
+  void AddConnection(const ClientId& client,
+                     const WorkerId& worker,
+                     ConnectionKey connection_key);
+
+  // Called when the connection `connection_key` between `client` and `worker`
+  // goes away. The graph edge is removed with the last attached connection of
+  // the pair. CHECKs that the connection exists.
+  void RemoveConnection(const ClientId& client,
+                        const WorkerId& worker,
+                        ConnectionKey connection_key);
+
+  // Detaches all the connections of `client`, whose node is `client_node`.
+  // Must be called before the client node is removed from the graph.
+  void DetachClient(const ClientId& client, ClientNode client_node);
+
+  // Adds/removes the graph edges of all the attached connections of the
+  // service worker `version_id`, whose node is `worker_node`. Called when it
+  // starts/stops running.
+  void UpdateServiceWorkerGraphEdges(ServiceWorkerVersionId version_id,
+                                     WorkerNodeImpl* worker_node,
+                                     bool exists);
+
+  // Returns true if `worker` has any connection, attached or detached.
+  bool WorkerHasConnections(const WorkerId& worker) const;
+
+  // Returns true if `worker` is a service worker.
+  static bool IsServiceWorker(const WorkerId& worker);
+
+  // Adds or removes the graph edge between `client_node` and `worker_node`.
+  static void UpdateGraphEdge(ClientNode client_node,
+                              WorkerNodeImpl* worker_node,
+                              bool exists);
+
+  // Starts observing the removal of `frame_node`, the frame node of
+  // `render_frame_host_id`. A frame node stays observed until it is removed.
+  // CHECKs that it wasn't already observed.
+  void ObserveFrameNodeRemoval(
+      content::GlobalRenderFrameHostId render_frame_host_id,
+      FrameNodeImpl* frame_node);
+
+  // Invoked when the frame node of `render_frame_host_id` is about to be
+  // removed.
   void OnBeforeFrameNodeRemoved(
       content::GlobalRenderFrameHostId render_frame_host_id,
       FrameNodeImpl* frame_node);
 
-  // Adds/removes a connection to |child_worker_node| in the set of child
-  // workers of a frame.
-  // On exit |is_first_child_worker| is true if this is the first child worker
-  // added to the frame and |is_first_child_worker_connection| is true if
-  // this was the first connection from the frame and |child_worker_node|.
-  // Conversely |was_last_child_worker| is true if this was the last client
-  // worker removed, and |was_last_child_worker_connection| is true if this
-  // removed the last connection between the frame and |child_worker_node|.
-  void AddChildWorkerConnection(
-      content::GlobalRenderFrameHostId render_frame_host_id,
-      WorkerNodeImpl* child_worker_node,
-      bool* is_first_child_worker,
-      bool* is_first_child_worker_connection);
-  void RemoveChildWorkerConnection(
-      content::GlobalRenderFrameHostId render_frame_host_id,
-      WorkerNodeImpl* child_worker_node,
-      bool* was_last_child_worker,
-      bool* was_last_child_worker_connection);
+  // Returns the node of `client`, or std::nullopt if it doesn't exist.
+  std::optional<ClientNode> FindClientNode(const ClientId& client) const;
+
+  // Returns the node of `client`, which must have attached connections. For
+  // frames, this uses `observed_frame_nodes_`, which doesn't depend on the
+  // RenderFrameHost being retrievable from its ID, which is not the case for
+  // part of its destruction.
+  ClientNode GetAttachedClientNode(const ClientId& client) const;
+
+  // Returns the node of `worker`, or nullptr if it doesn't exist. Only a
+  // service worker can have connections while its node doesn't exist, as it can
+  // stop running while it still has controllees.
+  WorkerNodeImpl* GetWorkerNode(const WorkerId& worker) const;
 
   // Helper functions to retrieve an existing worker node.
   // Return the requested node, or nullptr if no such node registered.
@@ -195,11 +254,7 @@ class WorkerWatcher : public content::DedicatedWorkerService::Observer,
       const blink::DedicatedWorkerToken& dedicated_worker_token) const;
   WorkerNodeImpl* GetSharedWorkerNode(
       const blink::SharedWorkerToken& shared_worker_token) const;
-  WorkerNodeImpl* GetServiceWorkerNode(int64_t version_id) const;
-
-#if DCHECK_IS_ON()
-  bool IsServiceWorkerNode(WorkerNodeImpl* worker_node);
-#endif
+  WorkerNodeImpl* GetServiceWorkerNode(ServiceWorkerVersionId version_id) const;
 
   SEQUENCE_CHECKER(sequence_checker_);
 
@@ -225,65 +280,44 @@ class WorkerWatcher : public content::DedicatedWorkerService::Observer,
   const raw_ptr<FrameNodeSource> frame_node_source_;
 
   // Maps each dedicated worker ID to its worker node.
-  base::flat_map<blink::DedicatedWorkerToken, std::unique_ptr<WorkerNodeImpl>>
+  absl::flat_hash_map<blink::DedicatedWorkerToken,
+                      std::unique_ptr<WorkerNodeImpl>>
       dedicated_worker_nodes_;
 
   // Maps each shared worker ID to its worker node.
-  base::flat_map<blink::SharedWorkerToken, std::unique_ptr<WorkerNodeImpl>>
+  absl::flat_hash_map<blink::SharedWorkerToken, std::unique_ptr<WorkerNodeImpl>>
       shared_worker_nodes_;
 
   // Maps each service worker version ID to its worker node.
-  base::flat_map<int64_t /*version_id*/, std::unique_ptr<WorkerNodeImpl>>
+  absl::flat_hash_map<ServiceWorkerVersionId, std::unique_ptr<WorkerNodeImpl>>
       service_worker_nodes_;
 
   // Maps service worker tokens to a version ID that can be looked up in
   // `service_worker_nodes_`.
-  std::map<blink::ServiceWorkerToken, int64_t /*version_id*/>
+  absl::flat_hash_map<blink::ServiceWorkerToken, ServiceWorkerVersionId>
       service_worker_ids_by_token_ GUARDED_BY_CONTEXT(sequence_checker_);
 
-  // Keeps track of frame clients that are awaiting the navigation commit
-  // notification. Used for service workers only.
-  using AwaitingKey =
-      std::pair<int64_t /*version_id*/, std::string /*client_uuid*/>;
-  base::flat_set<AwaitingKey> client_frames_awaiting_commit_;
+  // Maps each service worker version to its controllees. This mirrors
+  // content's view of the controllees, and is used to find the connections of
+  // a service worker when it starts or stops running.
+  absl::flat_hash_map<
+      ServiceWorkerVersionId,
+      absl::flat_hash_map<std::string /*client_uuid*/, ServiceWorkerControllee>>
+      service_worker_controllees_ GUARDED_BY_CONTEXT(sequence_checker_);
 
-  // Maps each service worker to its clients.
-  base::flat_map<int64_t /*version_id*/,
-                 base::flat_map<std::string /*client_uuid*/,
-                                content::ServiceWorkerClientInfo>>
-      service_worker_clients_;
+  // Generates the keys of the service worker connections.
+  ConnectionKey::Generator connection_key_generator_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
-  // Maps each frame to the number of connections to each worker that this frame
-  // is a client of in the graph. Note that normally there's a single connection
-  // from a frame to a worker, except in rare circumstances where it appears
-  // that a single frame can have multiple "controllee" relationships to the
-  // same service worker. This is represented as a single edge in the PM graph.
-  using WorkerNodeConnections = base::flat_map<WorkerNodeImpl*, size_t>;
-  base::flat_map<content::GlobalRenderFrameHostId, WorkerNodeConnections>
-      frame_node_child_worker_connections_;
+  // All the connections between clients and workers.
+  absl::flat_hash_map<ClientId, WorkerConnections> connections_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
-  // Maps each dedicated worker to all its child workers.
-  using WorkerNodeSet = base::flat_set<raw_ptr<WorkerNodeImpl>>;
-  base::flat_map<blink::DedicatedWorkerToken, WorkerNodeSet>
-      dedicated_worker_child_workers_;
-
-  // Maps each shared worker to all its child workers.
-  base::flat_map<blink::SharedWorkerToken, WorkerNodeSet>
-      shared_worker_child_workers_;
-
-#if DCHECK_IS_ON()
-  // Keeps track of how many OnClientRemoved() calls are expected for an
-  // existing worker. This happens when OnBeforeFrameNodeRemoved() is invoked
-  // before OnClientRemoved(), or when it wasn't possible to initially attach
-  // a client frame node to a worker.
-  base::flat_map<WorkerNodeImpl*, int> detached_frame_count_per_worker_;
-
-  // Keeps track of shared and dedicated workers that were not present when
-  // a service worker tried to add a client relationship for them.
-  base::flat_map<WorkerNodeImpl*,
-                 base::flat_set<content::ServiceWorkerClientInfo>>
-      missing_service_worker_clients_;
-#endif  // DCHECK_IS_ON()
+  // The frame nodes whose removal is observed. Every frame with an attached
+  // connection is in this map. Entries are only removed when the frame node is
+  // removed, even if the frame no longer has connections.
+  absl::flat_hash_map<content::GlobalRenderFrameHostId, raw_ptr<FrameNodeImpl>>
+      observed_frame_nodes_ GUARDED_BY_CONTEXT(sequence_checker_);
 };
 
 }  // namespace performance_manager

@@ -17,9 +17,11 @@
 #include "components/performance_manager/test_support/performance_manager_test_harness.h"
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/referrer.h"
 #include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
@@ -27,6 +29,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -41,7 +44,7 @@ GURL GenerateUniqueDomainUrl() {
   return GURL(base::StringPrintf("https://www.foo%d.org", next_id++));
 }
 
-// Helper function to check that |worker_node| and |client_frame_node| are
+// Helper function to check that `worker_node` and `client_frame_node` are
 // correctly hooked up together.
 bool IsWorkerClient(base::WeakPtr<WorkerNode> worker_node,
                     base::WeakPtr<FrameNode> client_frame_node) {
@@ -51,7 +54,7 @@ bool IsWorkerClient(base::WeakPtr<WorkerNode> worker_node,
                                worker_node.get());
 }
 
-// Helper function to check that |worker_node| and |client_worker_node| are
+// Helper function to check that `worker_node` and `client_worker_node` are
 // correctly hooked up together.
 bool IsWorkerClient(base::WeakPtr<WorkerNode> worker_node,
                     base::WeakPtr<WorkerNode> client_worker_node) {
@@ -645,7 +648,7 @@ TEST_F(WorkerWatcherTest, ServiceWorkerStartsAndStopsWithExistingClients) {
   EXPECT_EQ(shared_worker_node->GetGraph(), graph);
 
   // Note: Because a dedicated worker is always connected to a frame, this
-  // frame node actually has |dedicated_worker_node| as its sole client.
+  // frame node actually has `dedicated_worker_node` as its sole client.
   EXPECT_THAT(frame_node->GetChildWorkerNodes(),
               ::testing::ElementsAre(dedicated_worker_node.get()));
   EXPECT_TRUE(dedicated_worker_node->GetChildWorkers().empty());
@@ -687,7 +690,7 @@ TEST_F(WorkerWatcherTest, ServiceWorkerStartsAndStopsWithExistingClients) {
   EXPECT_EQ(shared_worker_node->GetGraph(), graph);
 
   // Note: Because a dedicated worker is always connected to a frame, this
-  // frame node actually has |dedicated_worker_node| as its sole client.
+  // frame node actually has `dedicated_worker_node` as its sole client.
   EXPECT_THAT(frame_node->GetChildWorkerNodes(),
               ::testing::ElementsAre(dedicated_worker_node.get()));
   EXPECT_TRUE(dedicated_worker_node->GetChildWorkers().empty());
@@ -1061,5 +1064,255 @@ TEST_F(WorkerWatcherTest, FrameDestroyed) {
 
   render_process_host->RemovePendingView();
 }
+
+// Tests that a shared worker client connection added while the client frame had
+// no frame node is correctly handled when the frame node is recreated for the
+// same RenderFrameHost before the connection is removed. This happens when a
+// main frame that never committed a navigation is reused after a crash.
+TEST_F(WorkerWatcherTest, SharedWorkerClientAddedWhileFrameDeadThenRevived) {
+  SetContents(CreateTestWebContents());
+  content::RenderFrameHostTester::For(main_rfh())
+      ->InitializeRenderFrameIfNeeded();
+
+  const content::GlobalRenderFrameHostId render_frame_host_id =
+      main_rfh()->GetGlobalId();
+  base::WeakPtr<ProcessNode> process_node = GetProcessNode(process());
+  base::WeakPtr<FrameNode> client_frame_node = GetFrameNode(main_rfh());
+  ASSERT_TRUE(process_node);
+  ASSERT_TRUE(client_frame_node);
+
+  const blink::SharedWorkerToken shared_worker_token_a =
+      shared_worker_factory()->CreateSharedWorker(process_node.get());
+  const blink::SharedWorkerToken shared_worker_token_b =
+      shared_worker_factory()->CreateSharedWorker(process_node.get());
+  base::WeakPtr<WorkerNode> worker_node_a =
+      GetWorkerNode(shared_worker_token_a);
+  base::WeakPtr<WorkerNode> worker_node_b =
+      GetWorkerNode(shared_worker_token_b);
+  ASSERT_TRUE(worker_node_a);
+  ASSERT_TRUE(worker_node_b);
+
+  // Crash the renderer. This deletes the frame node.
+  process()->SimulateCrash();
+  ASSERT_FALSE(client_frame_node);
+
+  // Connect worker A while there is no frame node.
+  shared_worker_factory()->AddClient(shared_worker_token_a,
+                                     render_frame_host_id);
+
+  // Reuse the crashed RenderFrameHost. This creates a new frame node for the
+  // same RenderFrameHost.
+  web_contents()->GetController().LoadURL(
+      GURL("javascript:void(0)"), content::Referrer(),
+      ui::PAGE_TRANSITION_TYPED, std::string());
+  ASSERT_EQ(main_rfh()->GetGlobalId(), render_frame_host_id);
+  client_frame_node = GetFrameNode(main_rfh());
+  ASSERT_TRUE(client_frame_node);
+
+  // The connection to worker A was made before the frame node existed, so it is
+  // not reflected in the graph.
+  EXPECT_TRUE(worker_node_a->GetClientFrames().empty());
+
+  // Connect worker B.
+  shared_worker_factory()->AddClient(shared_worker_token_b,
+                                     render_frame_host_id);
+  EXPECT_TRUE(IsWorkerClient(worker_node_b, client_frame_node));
+
+  // Remove the connection to worker A. This must not affect worker B.
+  shared_worker_factory()->RemoveClient(shared_worker_token_a,
+                                        render_frame_host_id);
+  EXPECT_TRUE(worker_node_a->GetClientFrames().empty());
+  EXPECT_TRUE(IsWorkerClient(worker_node_b, client_frame_node));
+
+  shared_worker_factory()->DestroySharedWorker(shared_worker_token_a);
+  EXPECT_FALSE(worker_node_a);
+  EXPECT_TRUE(IsWorkerClient(worker_node_b, client_frame_node));
+
+  // Clean up.
+  shared_worker_factory()->RemoveClient(shared_worker_token_b,
+                                        render_frame_host_id);
+  EXPECT_TRUE(worker_node_b->GetClientFrames().empty());
+  shared_worker_factory()->DestroySharedWorker(shared_worker_token_b);
+  EXPECT_FALSE(worker_node_b);
+}
+
+// Tests that a shared worker client connection whose frame node was deleted is
+// correctly handled when the frame node is recreated for the same
+// RenderFrameHost before the connection is removed. This happens when a main
+// frame that never committed a navigation is reused after a crash.
+TEST_F(WorkerWatcherTest, SharedWorkerClientRemovedAfterFrameRevived) {
+  SetContents(CreateTestWebContents());
+  content::RenderFrameHostTester::For(main_rfh())
+      ->InitializeRenderFrameIfNeeded();
+
+  const content::GlobalRenderFrameHostId render_frame_host_id =
+      main_rfh()->GetGlobalId();
+  base::WeakPtr<ProcessNode> process_node = GetProcessNode(process());
+  base::WeakPtr<FrameNode> client_frame_node = GetFrameNode(main_rfh());
+  ASSERT_TRUE(process_node);
+  ASSERT_TRUE(client_frame_node);
+
+  const blink::SharedWorkerToken shared_worker_token_a =
+      shared_worker_factory()->CreateSharedWorker(process_node.get());
+  const blink::SharedWorkerToken shared_worker_token_b =
+      shared_worker_factory()->CreateSharedWorker(process_node.get());
+  base::WeakPtr<WorkerNode> worker_node_a =
+      GetWorkerNode(shared_worker_token_a);
+  base::WeakPtr<WorkerNode> worker_node_b =
+      GetWorkerNode(shared_worker_token_b);
+  ASSERT_TRUE(worker_node_a);
+  ASSERT_TRUE(worker_node_b);
+
+  // Connect worker A.
+  shared_worker_factory()->AddClient(shared_worker_token_a,
+                                     render_frame_host_id);
+  EXPECT_TRUE(IsWorkerClient(worker_node_a, client_frame_node));
+
+  // Crash the renderer. This deletes the frame node, which disconnects it from
+  // worker A in the graph.
+  process()->SimulateCrash();
+  ASSERT_FALSE(client_frame_node);
+  EXPECT_TRUE(worker_node_a->GetClientFrames().empty());
+
+  // Reuse the crashed RenderFrameHost. This creates a new frame node for the
+  // same RenderFrameHost.
+  web_contents()->GetController().LoadURL(
+      GURL("javascript:void(0)"), content::Referrer(),
+      ui::PAGE_TRANSITION_TYPED, std::string());
+  ASSERT_EQ(main_rfh()->GetGlobalId(), render_frame_host_id);
+  client_frame_node = GetFrameNode(main_rfh());
+  ASSERT_TRUE(client_frame_node);
+
+  // The connection to worker A belongs to the previous frame node, so it is
+  // not reflected in the graph.
+  EXPECT_TRUE(worker_node_a->GetClientFrames().empty());
+
+  // Connect worker B.
+  shared_worker_factory()->AddClient(shared_worker_token_b,
+                                     render_frame_host_id);
+  EXPECT_TRUE(IsWorkerClient(worker_node_b, client_frame_node));
+
+  // Remove the connection to worker A. This must not affect worker B.
+  shared_worker_factory()->RemoveClient(shared_worker_token_a,
+                                        render_frame_host_id);
+  EXPECT_TRUE(worker_node_a->GetClientFrames().empty());
+  EXPECT_TRUE(IsWorkerClient(worker_node_b, client_frame_node));
+
+  shared_worker_factory()->DestroySharedWorker(shared_worker_token_a);
+  EXPECT_FALSE(worker_node_a);
+  EXPECT_TRUE(IsWorkerClient(worker_node_b, client_frame_node));
+
+  // Clean up.
+  shared_worker_factory()->RemoveClient(shared_worker_token_b,
+                                        render_frame_host_id);
+  EXPECT_TRUE(worker_node_b->GetClientFrames().empty());
+  shared_worker_factory()->DestroySharedWorker(shared_worker_token_b);
+  EXPECT_FALSE(worker_node_b);
+}
+
+// Parameterized on whether the client added before the frame node is recreated
+// is removed first.
+class WorkerWatcherRevivedFrameTest
+    : public WorkerWatcherTest,
+      public ::testing::WithParamInterface<bool> {};
+
+// Tests that when a frame is a client of a service worker both before and
+// after its frame node is recreated for the same RenderFrameHost, only the
+// removal of the client added after affects the graph, regardless of the order
+// in which they are removed.
+TEST_P(WorkerWatcherRevivedFrameTest, ServiceWorkerClientOfRevivedFrame) {
+  const bool remove_old_client_first = GetParam();
+
+  SetContents(CreateTestWebContents());
+  content::RenderFrameHostTester::For(main_rfh())
+      ->InitializeRenderFrameIfNeeded();
+
+  const content::GlobalRenderFrameHostId render_frame_host_id =
+      main_rfh()->GetGlobalId();
+  base::WeakPtr<ProcessNode> process_node = GetProcessNode(process());
+  base::WeakPtr<FrameNode> client_frame_node = GetFrameNode(main_rfh());
+  ASSERT_TRUE(process_node);
+  ASSERT_TRUE(client_frame_node);
+
+  const int64_t version_id = service_worker_factory()->CreateServiceWorker();
+  const blink::ServiceWorkerToken service_worker_token =
+      service_worker_factory()->StartServiceWorker(version_id,
+                                                   process_node.get());
+  base::WeakPtr<WorkerNode> worker_node = GetWorkerNode(service_worker_token);
+  ASSERT_TRUE(worker_node);
+
+  // Add a first client.
+  const std::string client_uuid_before =
+      service_worker_factory()->AddClient(version_id, client_frame_node.get());
+  ASSERT_FALSE(client_uuid_before.empty());
+  service_worker_factory()->OnControlleeNavigationCommitted(
+      version_id, client_uuid_before, client_frame_node.get());
+  EXPECT_TRUE(IsWorkerClient(worker_node, client_frame_node));
+
+  // Crash the renderer. This deletes the frame node.
+  process()->SimulateCrash();
+  ASSERT_FALSE(client_frame_node);
+  EXPECT_TRUE(worker_node->GetClientFrames().empty());
+
+  // Reuse the crashed RenderFrameHost. This creates a new frame node for the
+  // same RenderFrameHost.
+  web_contents()->GetController().LoadURL(
+      GURL("javascript:void(0)"), content::Referrer(),
+      ui::PAGE_TRANSITION_TYPED, std::string());
+  ASSERT_EQ(main_rfh()->GetGlobalId(), render_frame_host_id);
+  client_frame_node = GetFrameNode(main_rfh());
+  ASSERT_TRUE(client_frame_node);
+  EXPECT_TRUE(worker_node->GetClientFrames().empty());
+
+  // Add a second client for the new frame node.
+  const std::string client_uuid_after =
+      service_worker_factory()->AddClient(version_id, client_frame_node.get());
+  ASSERT_FALSE(client_uuid_after.empty());
+  service_worker_factory()->OnControlleeNavigationCommitted(
+      version_id, client_uuid_after, client_frame_node.get());
+  EXPECT_TRUE(IsWorkerClient(worker_node, client_frame_node));
+
+  // Restart the service worker while the frame has both a detached and an
+  // attached connection to it. Only a single graph edge is added back.
+  service_worker_factory()->StopServiceWorker(version_id);
+  EXPECT_FALSE(worker_node);
+  worker_node = GetWorkerNode(service_worker_factory()->StartServiceWorker(
+      version_id, process_node.get()));
+  ASSERT_TRUE(worker_node);
+  EXPECT_TRUE(IsWorkerClient(worker_node, client_frame_node));
+
+  if (remove_old_client_first) {
+    // Removing the client added before doesn't affect the graph.
+    service_worker_factory()->RemoveClient(version_id, client_uuid_before);
+    EXPECT_TRUE(IsWorkerClient(worker_node, client_frame_node));
+
+    // Removing the client added after disconnects the nodes.
+    service_worker_factory()->RemoveClient(version_id, client_uuid_after);
+    EXPECT_TRUE(worker_node->GetClientFrames().empty());
+  } else {
+    // Removing the client added after disconnects the nodes.
+    service_worker_factory()->RemoveClient(version_id, client_uuid_after);
+    EXPECT_TRUE(worker_node->GetClientFrames().empty());
+
+    // Restarting the service worker doesn't add an edge for the remaining
+    // detached connection.
+    service_worker_factory()->StopServiceWorker(version_id);
+    worker_node = GetWorkerNode(service_worker_factory()->StartServiceWorker(
+        version_id, process_node.get()));
+    ASSERT_TRUE(worker_node);
+    EXPECT_TRUE(worker_node->GetClientFrames().empty());
+
+    // Removing the client added before doesn't affect the graph.
+    service_worker_factory()->RemoveClient(version_id, client_uuid_before);
+    EXPECT_TRUE(worker_node->GetClientFrames().empty());
+  }
+
+  // Clean up.
+  service_worker_factory()->StopServiceWorker(version_id);
+  service_worker_factory()->DestroyServiceWorker(version_id);
+  EXPECT_FALSE(worker_node);
+}
+
+INSTANTIATE_TEST_SUITE_P(All, WorkerWatcherRevivedFrameTest, ::testing::Bool());
 
 }  // namespace performance_manager

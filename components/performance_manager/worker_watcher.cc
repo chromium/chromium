@@ -4,33 +4,30 @@
 
 #include "components/performance_manager/worker_watcher.h"
 
-#include <map>
+#include <algorithm>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include "base/check.h"
 #include "base/check_op.h"
-#include "base/memory/raw_ptr.h"
+#include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "components/performance_manager/frame_node_source.h"
 #include "components/performance_manager/graph/frame_node_impl.h"
 #include "components/performance_manager/graph/worker_node_impl.h"
 #include "components/performance_manager/performance_manager_impl.h"
-#include "components/performance_manager/public/features.h"
 #include "components/performance_manager/render_process_user_data.h"
 #include "content/public/browser/render_process_host.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
-#include "third_party/blink/public/common/tokens/tokens.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
 namespace performance_manager {
 
-using WorkerNodeSet = base::flat_set<raw_ptr<WorkerNodeImpl>>;
-
 namespace {
 
-// Retrieves the process node associated with the |render_process_id|.
+// Retrieves the process node associated with the `render_process_id`.
 ProcessNodeImpl* GetProcessNode(content::ChildProcessId render_process_id) {
   auto* render_process_host =
       content::RenderProcessHost::FromID(render_process_id);
@@ -65,86 +62,72 @@ WorkerWatcher::WorkerWatcher(
       service_worker_context_adapter);
 }
 
+WorkerWatcher::Connections::Connections() = default;
+WorkerWatcher::Connections::Connections(const Connections&) = default;
+WorkerWatcher::Connections::Connections(Connections&&) = default;
+WorkerWatcher::Connections& WorkerWatcher::Connections::operator=(
+    const Connections&) = default;
+WorkerWatcher::Connections& WorkerWatcher::Connections::operator=(
+    Connections&&) = default;
+WorkerWatcher::Connections::~Connections() = default;
+
 WorkerWatcher::~WorkerWatcher() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(frame_node_child_worker_connections_.empty());
-  DCHECK(dedicated_worker_nodes_.empty());
-  DCHECK(!dedicated_worker_service_observation_.IsObserving());
-  DCHECK(shared_worker_nodes_.empty());
-  DCHECK(!shared_worker_service_observation_.IsObserving());
-  DCHECK(service_worker_nodes_.empty());
+  CHECK(connections_.empty());
+  CHECK(service_worker_controllees_.empty());
+  CHECK(observed_frame_nodes_.empty());
+  CHECK(dedicated_worker_nodes_.empty());
+  CHECK(!dedicated_worker_service_observation_.IsObserving());
+  CHECK(shared_worker_nodes_.empty());
+  CHECK(!shared_worker_service_observation_.IsObserving());
+  CHECK(service_worker_nodes_.empty());
   CHECK(service_worker_ids_by_token_.empty());
-  DCHECK(!service_worker_context_adapter_observation_.IsObserving());
+  CHECK(!service_worker_context_adapter_observation_.IsObserving());
 }
 
 void WorkerWatcher::TearDown() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  // First clear client-child connections between frames and workers.
-  for (auto& kv : frame_node_child_worker_connections_) {
-    const content::GlobalRenderFrameHostId& render_frame_host_id = kv.first;
-    WorkerNodeConnections& child_worker_connections = kv.second;
-    DCHECK(!child_worker_connections.empty());
+  // First remove all the graph edges between clients and workers.
+  for (const auto& [client, worker_connections] : connections_) {
+    for (const auto& [worker, connections] : worker_connections) {
+      if (connections.attached.empty()) {
+        continue;
+      }
+      WorkerNodeImpl* worker_node = GetWorkerNode(worker);
+      CHECK(worker_node || IsServiceWorker(worker));
+      if (worker_node) {
+        UpdateGraphEdge(GetAttachedClientNode(client), worker_node,
+                        /*exists=*/false);
+      }
+    }
+  }
+  connections_.clear();
+  service_worker_controllees_.clear();
 
+  for (const auto& [render_frame_host_id, frame_node] : observed_frame_nodes_) {
     frame_node_source_->UnsubscribeFromFrameNode(render_frame_host_id);
-
-    // Disconnect all child workers from |frame_node|.
-    FrameNodeImpl* frame_node =
-        frame_node_source_->GetFrameNode(render_frame_host_id);
-    DCHECK(frame_node);
-    for (auto& [worker_node, _] : child_worker_connections) {
-      worker_node->RemoveClientFrame(frame_node);
-    }
   }
-  frame_node_child_worker_connections_.clear();
-
-  // Then clear client-child connections for dedicated workers.
-  for (auto& kv : dedicated_worker_child_workers_) {
-    const blink::DedicatedWorkerToken& dedicated_worker_token = kv.first;
-    WorkerNodeSet& child_workers = kv.second;
-    DCHECK(!child_workers.empty());
-
-    // Disconnect all child workers from |dedicated_worker_token|.
-    WorkerNodeImpl* dedicated_worker_node =
-        GetDedicatedWorkerNode(dedicated_worker_token);
-    CHECK(dedicated_worker_node);
-    for (WorkerNodeImpl* worker_node : child_workers) {
-      worker_node->RemoveClientWorker(dedicated_worker_node);
-    }
-  }
-  dedicated_worker_child_workers_.clear();
-
-  // Finally, clear client-child connections for shared workers.
-  for (auto& kv : shared_worker_child_workers_) {
-    const blink::SharedWorkerToken& shared_worker_token = kv.first;
-    WorkerNodeSet& child_workers = kv.second;
-    DCHECK(!child_workers.empty());
-
-    // Disconnect all child workers from |shared_worker_token|.
-    WorkerNodeImpl* shared_worker_node =
-        GetSharedWorkerNode(shared_worker_token);
-    CHECK(shared_worker_node);
-    for (WorkerNodeImpl* child_worker_node : child_workers) {
-      child_worker_node->RemoveClientWorker(shared_worker_node);
-    }
-  }
-  shared_worker_child_workers_.clear();
+  observed_frame_nodes_.clear();
 
   // Then clean all the worker nodes.
   std::vector<std::unique_ptr<NodeBase>> nodes;
   nodes.reserve(dedicated_worker_nodes_.size() + shared_worker_nodes_.size() +
                 service_worker_nodes_.size());
 
-  for (auto& node : dedicated_worker_nodes_)
+  for (auto& node : dedicated_worker_nodes_) {
     nodes.push_back(std::move(node.second));
+  }
   dedicated_worker_nodes_.clear();
 
-  for (auto& node : shared_worker_nodes_)
+  for (auto& node : shared_worker_nodes_) {
     nodes.push_back(std::move(node.second));
+  }
   shared_worker_nodes_.clear();
 
-  for (auto& node : service_worker_nodes_)
+  for (auto& node : service_worker_nodes_) {
     nodes.push_back(std::move(node.second));
+  }
   service_worker_nodes_.clear();
   service_worker_ids_by_token_.clear();
 
@@ -169,22 +152,14 @@ void WorkerWatcher::OnWorkerCreated(
       browser_context_id_, WorkerNode::WorkerType::kDedicated,
       GetProcessNode(worker_process_id), dedicated_worker_token,
       security_origin);
-  auto insertion_result = dedicated_worker_nodes_.emplace(
-      dedicated_worker_token, std::move(worker_node));
-  DCHECK(insertion_result.second);
+  bool inserted = dedicated_worker_nodes_
+                      .emplace(dedicated_worker_token, std::move(worker_node))
+                      .second;
+  DCHECK(inserted);
 
-  std::visit(
-      absl::Overload(
-          [&,
-           this](const content::GlobalRenderFrameHostId& render_frame_host_id) {
-            AddFrameClientConnection(insertion_result.first->second.get(),
-                                     render_frame_host_id);
-          },
-          [&, this](blink::DedicatedWorkerToken dedicated_worker_token) {
-            ConnectDedicatedWorkerClient(insertion_result.first->second.get(),
-                                         dedicated_worker_token);
-          }),
-      creator);
+  AddConnection(
+      std::visit([](const auto& id) { return ClientId(id); }, creator),
+      dedicated_worker_token, kSingleConnectionKey);
 }
 
 void WorkerWatcher::OnBeforeWorkerDestroyed(
@@ -195,50 +170,17 @@ void WorkerWatcher::OnBeforeWorkerDestroyed(
   auto it = dedicated_worker_nodes_.find(dedicated_worker_token);
   CHECK(it != dedicated_worker_nodes_.end());
 
-  auto worker_node = std::move(it->second);
+  // This worker may itself be the client of other workers.
+  DetachClient(dedicated_worker_token, it->second.get());
 
-  // First disconnect the creator's node from this worker node.
+  // Remove the connection from the creator, which is the only client of a
+  // dedicated worker.
+  RemoveConnection(
+      std::visit([](const auto& id) { return ClientId(id); }, creator),
+      dedicated_worker_token, kSingleConnectionKey);
+  DCHECK(!WorkerHasConnections(dedicated_worker_token));
 
-  std::visit(
-      absl::Overload(
-          [&,
-           this](const content::GlobalRenderFrameHostId& render_frame_host_id) {
-            RemoveFrameClientConnection(worker_node.get(),
-                                        render_frame_host_id);
-          },
-          [&, this](blink::DedicatedWorkerToken dedicated_worker_token) {
-            DisconnectDedicatedWorkerClient(worker_node.get(),
-                                            dedicated_worker_token);
-          }),
-      creator);
-
-  // Disconnect all child workers before destroying the node.
-  auto child_it = dedicated_worker_child_workers_.find(dedicated_worker_token);
-  if (child_it != dedicated_worker_child_workers_.end()) {
-    const WorkerNodeSet& child_workers = child_it->second;
-    for (WorkerNodeImpl* child_worker_node : child_workers) {
-      child_worker_node->RemoveClientWorker(worker_node.get());
-    }
-
-#if DCHECK_IS_ON()
-    for (WorkerNodeImpl* worker : child_workers) {
-      // If this is a service worker client, mark it as a missing client.
-      if (IsServiceWorkerNode(worker)) {
-        DCHECK(missing_service_worker_clients_[worker]
-                   .insert(dedicated_worker_token)
-                   .second);
-      }
-    }
-#endif
-
-    dedicated_worker_child_workers_.erase(child_it);
-  }
-
-#if DCHECK_IS_ON()
-  DCHECK(!detached_frame_count_per_worker_.contains(worker_node.get()));
-#endif  // DCHECK_IS_ON()
-  PerformanceManagerImpl::DeleteNode(std::move(worker_node));
-
+  PerformanceManagerImpl::DeleteNode(std::move(it->second));
   dedicated_worker_nodes_.erase(it);
 }
 
@@ -275,35 +217,13 @@ void WorkerWatcher::OnBeforeWorkerDestroyed(
   auto it = shared_worker_nodes_.find(shared_worker_token);
   CHECK(it != shared_worker_nodes_.end());
 
-  auto worker_node = std::move(it->second);
+  // This worker may itself be the client of other workers.
+  DetachClient(shared_worker_token, it->second.get());
 
-  // Disconnect all child workers before destroying the node.
-  auto child_it = shared_worker_child_workers_.find(shared_worker_token);
-  if (child_it != shared_worker_child_workers_.end()) {
-    const WorkerNodeSet& child_workers = child_it->second;
-    for (WorkerNodeImpl* child_worker_node : child_workers) {
-      child_worker_node->RemoveClientWorker(worker_node.get());
-    }
+  // All the clients of this worker were removed before this notification.
+  DCHECK(!WorkerHasConnections(shared_worker_token));
 
-#if DCHECK_IS_ON()
-    for (WorkerNodeImpl* worker : child_workers) {
-      // If this is a service worker client, mark it as a missing client.
-      if (IsServiceWorkerNode(worker)) {
-        DCHECK(missing_service_worker_clients_[worker]
-                   .insert(shared_worker_token)
-                   .second);
-      }
-    }
-#endif
-
-    shared_worker_child_workers_.erase(child_it);
-  }
-
-#if DCHECK_IS_ON()
-  DCHECK(!detached_frame_count_per_worker_.contains(worker_node.get()));
-#endif  // DCHECK_IS_ON()
-  PerformanceManagerImpl::DeleteNode(std::move(worker_node));
-
+  PerformanceManagerImpl::DeleteNode(std::move(it->second));
   shared_worker_nodes_.erase(it);
 }
 
@@ -320,8 +240,8 @@ void WorkerWatcher::OnClientAdded(
     content::GlobalRenderFrameHostId render_frame_host_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  AddFrameClientConnection(GetSharedWorkerNode(shared_worker_token),
-                           render_frame_host_id);
+  AddConnection(render_frame_host_id, shared_worker_token,
+                kSingleConnectionKey);
 }
 
 void WorkerWatcher::OnClientRemoved(
@@ -329,8 +249,8 @@ void WorkerWatcher::OnClientRemoved(
     content::GlobalRenderFrameHostId render_frame_host_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  RemoveFrameClientConnection(GetSharedWorkerNode(shared_worker_token),
-                              render_frame_host_id);
+  RemoveConnection(render_frame_host_id, shared_worker_token,
+                   kSingleConnectionKey);
 }
 
 void WorkerWatcher::OnVersionStartedRunning(
@@ -339,21 +259,22 @@ void WorkerWatcher::OnVersionStartedRunning(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   const auto& [it, node_inserted] = service_worker_nodes_.emplace(
-      version_id, PerformanceManagerImpl::CreateWorkerNode(
-                      browser_context_id_, WorkerNode::WorkerType::kService,
-                      GetProcessNode(running_info.render_process_id),
-                      running_info.token, running_info.key.origin()));
+      ServiceWorkerVersionId(version_id),
+      PerformanceManagerImpl::CreateWorkerNode(
+          browser_context_id_, WorkerNode::WorkerType::kService,
+          GetProcessNode(running_info.render_process_id), running_info.token,
+          running_info.key.origin()));
   DCHECK(node_inserted);
   WorkerNodeImpl* worker_node = it->second.get();
 
-  const auto& [_, token_inserted] =
-      service_worker_ids_by_token_.emplace(running_info.token, version_id);
+  const auto& [_, token_inserted] = service_worker_ids_by_token_.emplace(
+      running_info.token, ServiceWorkerVersionId(version_id));
   CHECK(token_inserted);
 
-  // Exclusively for service workers, some notifications for clients
-  // (OnControlleeAdded) may have been received before the worker started.
-  // Add those clients to the service worker on the PM graph.
-  ConnectAllServiceWorkerClients(worker_node, version_id);
+  // Add the graph edges of the clients that connected while the worker wasn't
+  // running.
+  UpdateServiceWorkerGraphEdges(ServiceWorkerVersionId(version_id), worker_node,
+                                /*exists=*/true);
 
   // Unlike other workers, the service worker script url is already set when its
   // added to the graph.
@@ -363,139 +284,98 @@ void WorkerWatcher::OnVersionStartedRunning(
 void WorkerWatcher::OnVersionStoppedRunning(int64_t version_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  auto it = service_worker_nodes_.find(version_id);
+  auto it = service_worker_nodes_.find(ServiceWorkerVersionId(version_id));
   CHECK(it != service_worker_nodes_.end());
 
-  auto service_worker_node = std::move(it->second);
+  // Remove the graph edges of the worker's clients. Unlike dedicated and shared
+  // workers, a service worker can still have connections when its node is
+  // deleted: the node only exists while the worker is running, whereas
+  // controllees are still tracked by content and may be removed later via
+  // OnControlleeRemoved(). Their connections are kept so the graph edges are
+  // added again if the worker restarts.
+  UpdateServiceWorkerGraphEdges(ServiceWorkerVersionId(version_id),
+                                it->second.get(),
+                                /*exists=*/false);
 
-  // First, disconnect all current clients of this service worker.
-  DisconnectAllServiceWorkerClients(service_worker_node.get(), version_id);
-
-#if DCHECK_IS_ON()
-  DCHECK(!detached_frame_count_per_worker_.contains(service_worker_node.get()));
-#endif  // DCHECK_IS_ON()
-  PerformanceManagerImpl::DeleteNode(std::move(service_worker_node));
-
-  service_worker_nodes_.erase(it);
-  size_t erased = std::erase_if(
-      service_worker_ids_by_token_,
-      [version_id](const auto& entry) { return entry.second == version_id; });
+  const size_t erased = service_worker_ids_by_token_.erase(
+      it->second->GetWorkerToken().GetAs<blink::ServiceWorkerToken>());
   CHECK_EQ(erased, 1u);
+
+  PerformanceManagerImpl::DeleteNode(std::move(it->second));
+  service_worker_nodes_.erase(it);
 }
 
 void WorkerWatcher::OnControlleeAdded(
     int64_t version_id,
     const std::string& client_uuid,
     const content::ServiceWorkerClientInfo& client_info) {
-  std::visit(
-      absl::Overload(
-          [&, this](content::GlobalRenderFrameHostId render_frame_host_id) {
-            // For window clients, it is necessary to wait until the navigation
-            // has committed to a RenderFrameHost.
-            bool inserted = client_frames_awaiting_commit_
-                                .insert(AwaitingKey(version_id, client_uuid))
-                                .second;
-            DCHECK(inserted);
-          },
-          [&, this](blink::DedicatedWorkerToken dedicated_worker_token) {
-            bool inserted = service_worker_clients_[version_id]
-                                .emplace(client_uuid, dedicated_worker_token)
-                                .second;
-            DCHECK(inserted);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-            // If the service worker is already started, connect it to the
-            // client.
-            WorkerNodeImpl* service_worker_node =
-                GetServiceWorkerNode(version_id);
-            if (service_worker_node) {
-              ConnectDedicatedWorkerClient(service_worker_node,
-                                           dedicated_worker_token);
-            }
-          },
-          [&, this](blink::SharedWorkerToken shared_worker_token) {
-            bool inserted = service_worker_clients_[version_id]
-                                .emplace(client_uuid, shared_worker_token)
-                                .second;
-            DCHECK(inserted);
+  // For frame clients, it is necessary to wait until the navigation has
+  // committed to a RenderFrameHost. See OnControlleeNavigationCommitted().
+  std::optional<ClientId> client;
+  if (!std::holds_alternative<content::GlobalRenderFrameHostId>(client_info)) {
+    client = client_info;
+  }
 
-            // If the service worker is already started, connect it to the
-            // client.
-            WorkerNodeImpl* service_worker_node =
-                GetServiceWorkerNode(version_id);
-            if (service_worker_node) {
-              ConnectSharedWorkerClient(service_worker_node,
-                                        shared_worker_token);
-            }
-          }),
-      client_info);
+  const ConnectionKey connection_key =
+      connection_key_generator_.GenerateNextId();
+  // Note: the [] operator is intentionally used to default construct the
+  // controllees of this version if needed, as it may already have others.
+  bool inserted =
+      service_worker_controllees_[ServiceWorkerVersionId(version_id)]
+          .emplace(client_uuid, ServiceWorkerControllee{connection_key, client})
+          .second;
+  CHECK(inserted);
+
+  if (client) {
+    AddConnection(*client, ServiceWorkerVersionId(version_id), connection_key);
+  }
 }
 
 void WorkerWatcher::OnControlleeRemoved(int64_t version_id,
                                         const std::string& client_uuid) {
-  // Nothing to do for a frame client whose navigation never committed.
-  size_t removed = client_frames_awaiting_commit_.erase(
-      AwaitingKey(version_id, client_uuid));
-  if (removed) {
-#if DCHECK_IS_ON()
-    // |client_uuid| should not be part of this service worker's clients.
-    auto it = service_worker_clients_.find(version_id);
-    if (it != service_worker_clients_.end())
-      DCHECK(!it->second.contains(client_uuid));
-#endif  // DCHECK_IS_ON()
-    return;
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  auto it =
+      service_worker_controllees_.find(ServiceWorkerVersionId(version_id));
+  CHECK(it != service_worker_controllees_.end());
+  auto& controllees = it->second;
+
+  auto controllee_it = controllees.find(client_uuid);
+  CHECK(controllee_it != controllees.end());
+  const ServiceWorkerControllee controllee = controllee_it->second;
+
+  controllees.erase(controllee_it);
+  if (controllees.empty()) {
+    service_worker_controllees_.erase(it);
   }
 
-  // First get clients for this worker.
-  auto it = service_worker_clients_.find(version_id);
-  CHECK(it != service_worker_clients_.end());
-
-  base::flat_map<std::string /*client_uuid*/, content::ServiceWorkerClientInfo>&
-      clients = it->second;
-
-  auto it2 = clients.find(client_uuid);
-  CHECK(it2 != clients.end());
-  const content::ServiceWorkerClientInfo client = it2->second;
-  clients.erase(it2);
-
-  if (clients.empty())
-    service_worker_clients_.erase(it);
-
-  // Now disconnect the client if the service worker is still running.
-  WorkerNodeImpl* worker_node = GetServiceWorkerNode(version_id);
-  if (!worker_node)
-    return;
-
-  std::visit(
-      absl::Overload(
-          [&, this](content::GlobalRenderFrameHostId render_frame_host_id) {
-            RemoveFrameClientConnection(worker_node, render_frame_host_id);
-          },
-          [&, this](blink::DedicatedWorkerToken dedicated_worker_token) {
-            DisconnectDedicatedWorkerClient(worker_node,
-                                            dedicated_worker_token);
-          },
-          [&, this](blink::SharedWorkerToken shared_worker_token) {
-            DisconnectSharedWorkerClient(worker_node, shared_worker_token);
-          }),
-      client);
+  // Nothing else to do for a frame controllee whose navigation never committed.
+  if (controllee.client_id) {
+    RemoveConnection(*controllee.client_id, ServiceWorkerVersionId(version_id),
+                     controllee.connection_key);
+  }
 }
 
 void WorkerWatcher::OnControlleeNavigationCommitted(
     int64_t version_id,
     const std::string& client_uuid,
     content::GlobalRenderFrameHostId render_frame_host_id) {
-  size_t removed = client_frames_awaiting_commit_.erase(
-      AwaitingKey(version_id, client_uuid));
-  DCHECK_EQ(removed, 1u);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  bool inserted = service_worker_clients_[version_id]
-                      .emplace(client_uuid, render_frame_host_id)
-                      .second;
-  DCHECK(inserted);
+  auto it =
+      service_worker_controllees_.find(ServiceWorkerVersionId(version_id));
+  CHECK(it != service_worker_controllees_.end());
 
-  WorkerNodeImpl* service_worker_node = GetServiceWorkerNode(version_id);
-  if (service_worker_node)
-    AddFrameClientConnection(service_worker_node, render_frame_host_id);
+  auto controllee_it = it->second.find(client_uuid);
+  CHECK(controllee_it != it->second.end());
+  ServiceWorkerControllee& controllee = controllee_it->second;
+  CHECK(!controllee.client_id.has_value());
+  controllee.client_id = render_frame_host_id;
+
+  AddConnection(render_frame_host_id, ServiceWorkerVersionId(version_id),
+                controllee.connection_key);
 }
 
 WorkerNodeImpl* WorkerWatcher::FindWorkerNodeForToken(
@@ -520,282 +400,197 @@ WorkerNodeImpl* WorkerWatcher::FindWorkerNodeForToken(
   NOTREACHED();
 }
 
-void WorkerWatcher::AddFrameClientConnection(
-    WorkerNodeImpl* worker_node,
-    content::GlobalRenderFrameHostId client_render_frame_host_id) {
+void WorkerWatcher::AddConnection(const ClientId& client,
+                                  const WorkerId& worker,
+                                  ConnectionKey connection_key) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(worker_node);
 
-  FrameNodeImpl* frame_node =
-      frame_node_source_->GetFrameNode(client_render_frame_host_id);
-  // TODO(crbug.com/40129396): The client frame's node should always be
-  // accessible. If it isn't, this means there is a missing
-  // CreatePageNodeForWebContents() somewhere.
-  if (!frame_node) {
-#if DCHECK_IS_ON()
-    // A call to RemoveFrameClientConnection() is still expected to be received
-    // for this worker and frame pair.
-    detached_frame_count_per_worker_[worker_node]++;
-#endif  // DCHECK_IS_ON()
+  // Note: the [] operator is intentionally used to default construct the
+  // entries if needed, as the client may already have connections to this
+  // worker or to other workers.
+  Connections& connections = connections_[client][worker];
+
+  const std::optional<ClientNode> client_node = FindClientNode(client);
+  if (!client_node) {
+    CHECK(!connections.attached.contains(connection_key));
+    const bool inserted = connections.detached.insert(connection_key).second;
+    CHECK(inserted);
     return;
   }
 
-  // Keep track of the workers that this frame is a client to.
-  bool is_first_child_worker = false;
-  bool is_first_child_worker_connection = false;
-  AddChildWorkerConnection(client_render_frame_host_id, worker_node,
-                           &is_first_child_worker,
-                           &is_first_child_worker_connection);
-
-  if (is_first_child_worker) {
-    frame_node_source_->SubscribeToFrameNode(
-        client_render_frame_host_id,
-        base::BindOnce(&WorkerWatcher::OnBeforeFrameNodeRemoved,
-                       base::Unretained(this), client_render_frame_host_id));
+  // The first attached connection of a frame starts observing its removal.
+  // This isn't needed for workers, as their removal is already observed.
+  const auto* render_frame_host_id =
+      std::get_if<content::GlobalRenderFrameHostId>(&client);
+  if (render_frame_host_id &&
+      !observed_frame_nodes_.contains(*render_frame_host_id)) {
+    ObserveFrameNodeRemoval(*render_frame_host_id,
+                            std::get<FrameNodeImpl*>(*client_node));
   }
 
-  if (is_first_child_worker_connection) {
-    // Connect the nodes on the graph only on the 0->1 transition.
-    worker_node->AddClientFrame(frame_node);
-  }
-}
+  CHECK(!connections.detached.contains(connection_key));
+  const bool inserted = connections.attached.insert(connection_key).second;
+  CHECK(inserted);
 
-void WorkerWatcher::RemoveFrameClientConnection(
-    WorkerNodeImpl* worker_node,
-    content::GlobalRenderFrameHostId client_render_frame_host_id) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(worker_node);
-
-  FrameNodeImpl* frame_node =
-      frame_node_source_->GetFrameNode(client_render_frame_host_id);
-
-  // It's possible that the frame was destroyed before receiving the
-  // OnClientRemoved() for all of its child shared worker. Nothing to do in
-  // that case because OnBeforeFrameNodeRemoved() took care of removing this
-  // client from its child worker nodes.
-  //
-  // TODO(crbug.com/40129396): A second possibility is that it wasn't
-  // possible to connect a worker to its client frame.
-  if (!frame_node) {
-#if DCHECK_IS_ON()
-    // These debug only checks are used to ensure that this
-    // RemoveFrameClientConnection() call was still expected even though the
-    // client frame node no longer exist.
-    auto it = detached_frame_count_per_worker_.find(worker_node);
-    CHECK(it != detached_frame_count_per_worker_.end());
-
-    int& count = it->second;
-    DCHECK_GT(count, 0);
-    --count;
-
-    if (count == 0)
-      detached_frame_count_per_worker_.erase(it);
-#endif  // DCHECK_IS_ON()
-    return;
-  }
-  // Remove |worker_node| from the set of workers that this frame is a client
-  // of.
-  bool was_last_child_worker = false;
-  bool was_last_child_worker_connection = false;
-  RemoveChildWorkerConnection(client_render_frame_host_id, worker_node,
-                              &was_last_child_worker,
-                              &was_last_child_worker_connection);
-
-  if (was_last_child_worker)
-    frame_node_source_->UnsubscribeFromFrameNode(client_render_frame_host_id);
-
-  if (was_last_child_worker_connection) {
-    // Disconnect the nodes on the graph only on the 1->0 transition.
-    worker_node->RemoveClientFrame(frame_node);
-  }
-}
-
-void WorkerWatcher::ConnectDedicatedWorkerClient(
-    WorkerNodeImpl* worker_node,
-    blink::DedicatedWorkerToken client_dedicated_worker_token) {
-  DCHECK(worker_node);
-
-  WorkerNodeImpl* client_dedicated_worker_node =
-      GetDedicatedWorkerNode(client_dedicated_worker_token);
-  if (!client_dedicated_worker_node) {
-#if DCHECK_IS_ON()
-    if (IsServiceWorkerNode(worker_node)) {
-      bool inserted = missing_service_worker_clients_[worker_node]
-                          .insert(client_dedicated_worker_token)
-                          .second;
-      DCHECK(inserted);
+  // Add the graph edge only for the first attached connection of the pair.
+  if (connections.attached.size() == 1u) {
+    WorkerNodeImpl* worker_node = GetWorkerNode(worker);
+    CHECK(worker_node || IsServiceWorker(worker));
+    if (worker_node) {
+      UpdateGraphEdge(*client_node, worker_node, /*exists=*/true);
     }
-#endif
-    return;
   }
-
-  worker_node->AddClientWorker(client_dedicated_worker_node);
-
-  // Remember that |worker_node| is a child worker of this dedicated worker.
-  bool inserted = dedicated_worker_child_workers_[client_dedicated_worker_token]
-                      .insert(worker_node)
-                      .second;
-  DCHECK(inserted);
 }
 
-void WorkerWatcher::DisconnectDedicatedWorkerClient(
-    WorkerNodeImpl* worker_node,
-    blink::DedicatedWorkerToken client_dedicated_worker_token) {
-  DCHECK(worker_node);
+void WorkerWatcher::RemoveConnection(const ClientId& client,
+                                     const WorkerId& worker,
+                                     ConnectionKey connection_key) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  WorkerNodeImpl* client_dedicated_worker =
-      GetDedicatedWorkerNode(client_dedicated_worker_token);
-  if (!client_dedicated_worker) {
-#if DCHECK_IS_ON()
-    if (IsServiceWorkerNode(worker_node)) {
-      auto it = missing_service_worker_clients_.find(worker_node);
-      CHECK(it != missing_service_worker_clients_.end());
-      DCHECK_EQ(1u, it->second.erase(content::ServiceWorkerClientInfo(
-                        client_dedicated_worker_token)));
-      if (it->second.empty()) {
-        missing_service_worker_clients_.erase(it);
+  auto client_it = connections_.find(client);
+  CHECK(client_it != connections_.end());
+  WorkerConnections& worker_connections = client_it->second;
+
+  auto worker_it = worker_connections.find(worker);
+  CHECK(worker_it != worker_connections.end());
+  Connections& connections = worker_it->second;
+
+  const bool was_attached = connections.attached.erase(connection_key) == 1u;
+  if (was_attached) {
+    // Remove the graph edge only for the last attached connection of the pair.
+    if (connections.attached.empty()) {
+      // If the worker node doesn't exist, there is no graph edge: it was
+      // removed when the worker stopped, or never added.
+      WorkerNodeImpl* worker_node = GetWorkerNode(worker);
+      CHECK(worker_node || IsServiceWorker(worker));
+      if (worker_node) {
+        UpdateGraphEdge(GetAttachedClientNode(client), worker_node,
+                        /*exists=*/false);
       }
     }
-#endif
+  } else {
+    const size_t removed = connections.detached.erase(connection_key);
+    CHECK_EQ(removed, 1u);
+  }
+
+  if (connections.attached.empty() && connections.detached.empty()) {
+    worker_connections.erase(worker_it);
+  }
+
+  if (worker_connections.empty()) {
+    connections_.erase(client_it);
+  }
+}
+
+void WorkerWatcher::DetachClient(const ClientId& client,
+                                 ClientNode client_node) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  auto client_it = connections_.find(client);
+  if (client_it == connections_.end()) {
     return;
   }
 
-  // Remove |worker_node| from the set of child workers of this dedicated
-  // worker.
-  auto it = dedicated_worker_child_workers_.find(client_dedicated_worker_token);
-  CHECK(it != dedicated_worker_child_workers_.end());
-  auto& child_workers = it->second;
-
-  size_t removed = child_workers.erase(worker_node);
-  DCHECK_EQ(removed, 1u);
-
-  if (child_workers.empty())
-    dedicated_worker_child_workers_.erase(it);
-
-  worker_node->RemoveClientWorker(client_dedicated_worker);
+  for (auto& [worker, connections] : client_it->second) {
+    if (connections.attached.empty()) {
+      continue;
+    }
+    // Remove the graph edge, as the client node is about to be removed.
+    WorkerNodeImpl* worker_node = GetWorkerNode(worker);
+    CHECK(worker_node || IsServiceWorker(worker));
+    if (worker_node) {
+      UpdateGraphEdge(client_node, worker_node, /*exists=*/false);
+    }
+    // Move all the attached connections to the detached set.
+    connections.detached.merge(connections.attached);
+    CHECK(connections.attached.empty());
+  }
 }
 
-void WorkerWatcher::ConnectSharedWorkerClient(
+void WorkerWatcher::UpdateServiceWorkerGraphEdges(
+    ServiceWorkerVersionId version_id,
     WorkerNodeImpl* worker_node,
-    blink::SharedWorkerToken client_shared_worker_token) {
-  DCHECK(worker_node);
+    bool exists) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(worker_node);
 
-  WorkerNodeImpl* client_shared_worker_node =
-      GetSharedWorkerNode(client_shared_worker_token);
-  if (!client_shared_worker_node) {
-#if DCHECK_IS_ON()
-    DCHECK(IsServiceWorkerNode(worker_node));
-    bool inserted = missing_service_worker_clients_[worker_node]
-                        .insert(client_shared_worker_token)
-                        .second;
-    DCHECK(inserted);
-#endif
+  auto it = service_worker_controllees_.find(version_id);
+  if (it == service_worker_controllees_.end()) {
     return;
   }
 
-  worker_node->AddClientWorker(client_shared_worker_node);
-
-  // Remember that |worker_node| is a child worker of this shared worker.
-  bool inserted = shared_worker_child_workers_[client_shared_worker_token]
-                      .insert(worker_node)
-                      .second;
-  DCHECK(inserted);
-}
-
-void WorkerWatcher::DisconnectSharedWorkerClient(
-    WorkerNodeImpl* worker_node,
-    blink::SharedWorkerToken client_shared_worker_token) {
-  DCHECK(worker_node);
-
-  // This notification may arrive after the client worker has been deleted,
-  // in which case the relationship has already been cleaned up.
-  auto worker_it = shared_worker_nodes_.find(client_shared_worker_token);
-  if (worker_it == shared_worker_nodes_.end()) {
-    // Make sure there aren't any child relationships for this worker.
-    DCHECK(shared_worker_child_workers_.find(client_shared_worker_token) ==
-           shared_worker_child_workers_.end());
-
-#if DCHECK_IS_ON()
-    DCHECK(IsServiceWorkerNode(worker_node));
-    auto it = missing_service_worker_clients_.find(worker_node);
-    CHECK(it != missing_service_worker_clients_.end());
-    DCHECK_EQ(1u, it->second.erase(content::ServiceWorkerClientInfo(
-                      client_shared_worker_token)));
-    if (it->second.empty())
-      missing_service_worker_clients_.erase(it);
-#endif
-    return;
+  // A client can be a controllee of the same service worker more than once,
+  // but there is a single graph edge.
+  absl::flat_hash_set<ClientId> clients;
+  for (const auto& [client_uuid, controllee] : it->second) {
+    if (controllee.client_id) {
+      clients.insert(*controllee.client_id);
+    }
   }
 
-  // Remove |worker_node| from the set of child workers of this shared worker.
-  auto child_it = shared_worker_child_workers_.find(client_shared_worker_token);
-  CHECK(child_it != shared_worker_child_workers_.end());
-  auto& child_workers = child_it->second;
+  const WorkerId worker = version_id;
+  for (const ClientId& client : clients) {
+    auto client_it = connections_.find(client);
+    CHECK(client_it != connections_.end());
+    auto worker_it = client_it->second.find(worker);
+    CHECK(worker_it != client_it->second.end());
 
-  size_t removed = child_workers.erase(worker_node);
-  DCHECK_EQ(removed, 1u);
-
-  if (child_workers.empty())
-    shared_worker_child_workers_.erase(child_it);
-
-  worker_node->RemoveClientWorker(
-      GetSharedWorkerNode(client_shared_worker_token));
-}
-
-void WorkerWatcher::ConnectAllServiceWorkerClients(
-    WorkerNodeImpl* service_worker_node,
-    int64_t version_id) {
-  // Nothing to do if there are no clients.
-  auto it = service_worker_clients_.find(version_id);
-  if (it == service_worker_clients_.end())
-    return;
-
-  for (const auto& kv : it->second) {
-    std::visit(
-        absl::Overload(
-            [&, this](content::GlobalRenderFrameHostId render_frame_host_id) {
-              AddFrameClientConnection(service_worker_node,
-                                       render_frame_host_id);
-            },
-            [&, this](blink::DedicatedWorkerToken dedicated_worker_token) {
-              ConnectDedicatedWorkerClient(service_worker_node,
-                                           dedicated_worker_token);
-            },
-            [&, this](blink::SharedWorkerToken shared_worker_token) {
-              ConnectSharedWorkerClient(service_worker_node,
-                                        shared_worker_token);
-            }),
-        kv.second);
+    if (!worker_it->second.attached.empty()) {
+      UpdateGraphEdge(GetAttachedClientNode(client), worker_node, exists);
+    }
   }
 }
 
-void WorkerWatcher::DisconnectAllServiceWorkerClients(
-    WorkerNodeImpl* service_worker_node,
-    int64_t version_id) {
-  // Nothing to do if there are no clients.
-  auto it = service_worker_clients_.find(version_id);
-  if (it == service_worker_clients_.end())
-    return;
+bool WorkerWatcher::WorkerHasConnections(const WorkerId& worker) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  for (const auto& kv : it->second) {
-    std::visit(
-        absl::Overload(
-            [&, this](
-                const content::GlobalRenderFrameHostId& render_frame_host_id) {
-              RemoveFrameClientConnection(service_worker_node,
-                                          render_frame_host_id);
-            },
-            [&,
-             this](const blink::DedicatedWorkerToken& dedicated_worker_token) {
-              DisconnectDedicatedWorkerClient(service_worker_node,
-                                              dedicated_worker_token);
-            },
-            [&, this](const blink::SharedWorkerToken& shared_worker_token) {
-              DisconnectSharedWorkerClient(service_worker_node,
-                                           shared_worker_token);
-            }),
-        kv.second);
-  }
+  return std::ranges::any_of(connections_, [&worker](const auto& entry) {
+    return entry.second.contains(worker);
+  });
+}
+
+// static
+bool WorkerWatcher::IsServiceWorker(const WorkerId& worker) {
+  return std::holds_alternative<ServiceWorkerVersionId>(worker);
+}
+
+// static
+void WorkerWatcher::UpdateGraphEdge(ClientNode client_node,
+                                    WorkerNodeImpl* worker_node,
+                                    bool exists) {
+  CHECK(worker_node);
+  std::visit(absl::Overload(
+                 [&](FrameNodeImpl* frame_node) {
+                   if (exists) {
+                     worker_node->AddClientFrame(frame_node);
+                   } else {
+                     worker_node->RemoveClientFrame(frame_node);
+                   }
+                 },
+                 [&](WorkerNodeImpl* client_worker_node) {
+                   if (exists) {
+                     worker_node->AddClientWorker(client_worker_node);
+                   } else {
+                     worker_node->RemoveClientWorker(client_worker_node);
+                   }
+                 }),
+             client_node);
+}
+
+void WorkerWatcher::ObserveFrameNodeRemoval(
+    content::GlobalRenderFrameHostId render_frame_host_id,
+    FrameNodeImpl* frame_node) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(frame_node);
+
+  const bool inserted =
+      observed_frame_nodes_.emplace(render_frame_host_id, frame_node).second;
+  CHECK(inserted);
+
+  frame_node_source_->SubscribeToFrameNode(
+      render_frame_host_id,
+      base::BindOnce(&WorkerWatcher::OnBeforeFrameNodeRemoved,
+                     base::Unretained(this), render_frame_host_id));
 }
 
 void WorkerWatcher::OnBeforeFrameNodeRemoved(
@@ -803,71 +598,92 @@ void WorkerWatcher::OnBeforeFrameNodeRemoved(
     FrameNodeImpl* frame_node) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  auto it = frame_node_child_worker_connections_.find(render_frame_host_id);
-  CHECK(it != frame_node_child_worker_connections_.end());
+  // The connections of this frame are kept until they are removed, since their
+  // removal is still expected. They are never attached again, even if a new
+  // frame node is later created for the same RenderFrameHost, which happens
+  // when a crashed RenderFrameHost is reused (see
+  // RenderFrameHostManager::InitializeMainRenderFrameForImmediateUse()): they
+  // belong to the document that was hosted by the removed frame node, while the
+  // new document's connections are added separately.
+  DetachClient(render_frame_host_id, frame_node);
 
-  // Clean up all child workers of this frame node.
-  WorkerNodeConnections child_worker_connections = std::move(it->second);
-  frame_node_child_worker_connections_.erase(it);
-
-  // Disconnect all child workers from |frame_node|.
-  DCHECK(!child_worker_connections.empty());
-  for (auto& [child_worker_node, _] : child_worker_connections) {
-    child_worker_node->RemoveClientFrame(frame_node);
-  }
-
-#if DCHECK_IS_ON()
-  for (auto kv : child_worker_connections) {
-    // A call to RemoveFrameClientConnection() is still expected to be received
-    // for this frame for each connection workers in |child_worker_connections|.
-    // Note: the [] operator is intentionally used to default initialize the
-    // count to zero if needed.
-    detached_frame_count_per_worker_[kv.first] += kv.second;
-  }
-#endif  // DCHECK_IS_ON()
+  auto it = observed_frame_nodes_.find(render_frame_host_id);
+  CHECK(it != observed_frame_nodes_.end());
+  CHECK_EQ(it->second, frame_node);
+  observed_frame_nodes_.erase(it);
 }
 
-void WorkerWatcher::AddChildWorkerConnection(
-    content::GlobalRenderFrameHostId render_frame_host_id,
-    WorkerNodeImpl* child_worker_node,
-    bool* is_first_child_worker,
-    bool* is_first_child_worker_connection) {
+std::optional<WorkerWatcher::ClientNode> WorkerWatcher::FindClientNode(
+    const ClientId& client) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  auto insertion_result =
-      frame_node_child_worker_connections_.insert({render_frame_host_id, {}});
-  *is_first_child_worker = insertion_result.second;
+  const ClientNode client_node = std::visit(
+      absl::Overload(
+          [this](const content::GlobalRenderFrameHostId& render_frame_host_id)
+              -> ClientNode {
+            return frame_node_source_->GetFrameNode(render_frame_host_id);
+          },
+          [this](const blink::DedicatedWorkerToken& dedicated_worker_token)
+              -> ClientNode {
+            return GetDedicatedWorkerNode(dedicated_worker_token);
+          },
+          [this](const blink::SharedWorkerToken& shared_worker_token)
+              -> ClientNode {
+            return GetSharedWorkerNode(shared_worker_token);
+          }),
+      client);
 
-  auto& child_worker_connections = insertion_result.first->second;
-  const size_t count = ++child_worker_connections[child_worker_node];
-  DCHECK_LE(0u, count);
-  *is_first_child_worker_connection = count == 1;
+  if (std::visit([](auto* node) { return !node; }, client_node)) {
+    return std::nullopt;
+  }
+  return client_node;
 }
 
-void WorkerWatcher::RemoveChildWorkerConnection(
-    content::GlobalRenderFrameHostId render_frame_host_id,
-    WorkerNodeImpl* child_worker_node,
-    bool* was_last_child_worker,
-    bool* was_last_child_worker_connection) {
+WorkerWatcher::ClientNode WorkerWatcher::GetAttachedClientNode(
+    const ClientId& client) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  auto it = frame_node_child_worker_connections_.find(render_frame_host_id);
-  CHECK(it != frame_node_child_worker_connections_.end());
-  auto& child_worker_connections = it->second;
+  return std::visit(
+      absl::Overload(
+          [this](const content::GlobalRenderFrameHostId& render_frame_host_id)
+              -> ClientNode {
+            DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+            auto it = observed_frame_nodes_.find(render_frame_host_id);
+            CHECK(it != observed_frame_nodes_.end());
+            return it->second.get();
+          },
+          [this](const blink::DedicatedWorkerToken& dedicated_worker_token)
+              -> ClientNode {
+            WorkerNodeImpl* worker_node =
+                GetDedicatedWorkerNode(dedicated_worker_token);
+            CHECK(worker_node);
+            return worker_node;
+          },
+          [this](const blink::SharedWorkerToken& shared_worker_token)
+              -> ClientNode {
+            WorkerNodeImpl* worker_node =
+                GetSharedWorkerNode(shared_worker_token);
+            CHECK(worker_node);
+            return worker_node;
+          }),
+      client);
+}
 
-  DCHECK_LE(1u, child_worker_connections[child_worker_node]);
-  const size_t count = --child_worker_connections[child_worker_node];
-  *was_last_child_worker_connection = count == 0;
+WorkerNodeImpl* WorkerWatcher::GetWorkerNode(const WorkerId& worker) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  if (count == 0) {
-    const size_t removed = child_worker_connections.erase(child_worker_node);
-    DCHECK_EQ(removed, 1u);
-  }
-
-  *was_last_child_worker = child_worker_connections.empty();
-  if (child_worker_connections.empty()) {
-    frame_node_child_worker_connections_.erase(it);
-  }
+  return std::visit(
+      absl::Overload(
+          [this](const blink::DedicatedWorkerToken& dedicated_worker_token) {
+            return GetDedicatedWorkerNode(dedicated_worker_token);
+          },
+          [this](const blink::SharedWorkerToken& shared_worker_token) {
+            return GetSharedWorkerNode(shared_worker_token);
+          },
+          [this](const ServiceWorkerVersionId& version_id) {
+            return GetServiceWorkerNode(version_id);
+          }),
+      worker);
 }
 
 WorkerNodeImpl* WorkerWatcher::GetDedicatedWorkerNode(
@@ -875,8 +691,9 @@ WorkerNodeImpl* WorkerWatcher::GetDedicatedWorkerNode(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   auto it = dedicated_worker_nodes_.find(dedicated_worker_token);
-  if (it == dedicated_worker_nodes_.end())
+  if (it == dedicated_worker_nodes_.end()) {
     return nullptr;
+  }
 
   return it->second.get();
 }
@@ -886,31 +703,23 @@ WorkerNodeImpl* WorkerWatcher::GetSharedWorkerNode(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   auto it = shared_worker_nodes_.find(shared_worker_token);
-  if (it == shared_worker_nodes_.end())
+  if (it == shared_worker_nodes_.end()) {
     return nullptr;
+  }
 
   return it->second.get();
 }
 
-WorkerNodeImpl* WorkerWatcher::GetServiceWorkerNode(int64_t version_id) const {
+WorkerNodeImpl* WorkerWatcher::GetServiceWorkerNode(
+    ServiceWorkerVersionId version_id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   auto it = service_worker_nodes_.find(version_id);
-  if (it == service_worker_nodes_.end())
+  if (it == service_worker_nodes_.end()) {
     return nullptr;
+  }
 
   return it->second.get();
 }
-
-#if DCHECK_IS_ON()
-bool WorkerWatcher::IsServiceWorkerNode(WorkerNodeImpl* worker_node) {
-  for (const auto& kv : service_worker_nodes_) {
-    if (kv.second.get() == worker_node)
-      return true;
-  }
-
-  return false;
-}
-#endif
 
 }  // namespace performance_manager
