@@ -1196,7 +1196,10 @@ gfx::Vector2dF WaylandEventSource::ComputeFlingVelocity() {
     const auto& pointer_frame = pointer_scroll_data_set_.front();
     const float dt =
         pointer_frame.dt.InSecondsF() + pointer_scroll_data_->dt.InSecondsF();
-    return gfx::Vector2dF(pointer_frame.dx * dt, pointer_frame.dy * dt);
+    if (!dt) {
+      return gfx::Vector2dF();
+    }
+    return gfx::Vector2dF(pointer_frame.dx / dt, pointer_frame.dy / dt);
   }
 
   RegressionSums sums = {0, 0, 0, 0, 0, 0};
@@ -1223,7 +1226,6 @@ gfx::Vector2dF WaylandEventSource::ComputeFlingVelocity() {
     sums.x_ += x_coord;
     sums.y_ += y_coord;
   }
-  pointer_scroll_data_set_.clear();
 
   // Note the regression determinant only depends on the values of t, and should
   // never be zero so long as (1) count > 1, and (2) dt[0] != d[1]. The
@@ -1276,17 +1278,23 @@ void WaylandEventSource::ProcessPointerScrollData() {
   // pointer.axis events meets the criteria to start fling scroll.
   if (pointer_scroll_data_->dx == 0 && pointer_scroll_data_->dy == 0 &&
       pointer_scroll_data_->is_axis_stop) {
-    gfx::Vector2dF initial_velocity = ComputeFlingVelocity();
-    float vx = initial_velocity.x();
-    float vy = initial_velocity.y();
-    // In Linux there is no axis event with 0 delta when start scrolling.
-    // A fling is therefore always started at this point.
-    ScrollEvent event(EventType::kScrollFlingStart, pointer_location_,
-                      pointer_location_, timestamp, flags, vx, vy, vx, vy,
-                      kGestureScrollFingerCount);
-    is_fling_active_ = true;
-    pointer_frames_.push_back(
-        std::make_unique<FrameData>(event, base::NullCallback()));
+    // Some compositors (e.g. KWin 5.27) send the axis_stop events of the two
+    // axes in separate frames. Only the first one ends the scroll sequence; a
+    // second, zero-velocity fling start would cancel the fling just started.
+    if (!is_fling_active_) {
+      gfx::Vector2dF initial_velocity = ComputeFlingVelocity();
+      float vx = initial_velocity.x();
+      float vy = initial_velocity.y();
+      // In Linux there is no axis event with 0 delta when start scrolling.
+      // A fling is therefore always started at this point.
+      ScrollEvent event(EventType::kScrollFlingStart, pointer_location_,
+                        pointer_location_, timestamp, flags, vx, vy, vx, vy,
+                        kGestureScrollFingerCount);
+      is_fling_active_ = true;
+      pointer_frames_.push_back(
+          std::make_unique<FrameData>(event, base::NullCallback()));
+    }
+    pointer_scroll_data_set_.clear();
   } else if (pointer_scroll_data_->axis_source) {
     if (*pointer_scroll_data_->axis_source == WL_POINTER_AXIS_SOURCE_WHEEL ||
         *pointer_scroll_data_->axis_source ==
@@ -1340,6 +1348,11 @@ void WaylandEventSource::ProcessPointerScrollData() {
           std::make_unique<FrameData>(event, base::NullCallback()));
     }
 
+    // A pause longer than kFlingStartTimeoutMs means the fingers rested on the
+    // touchpad, so earlier frames must not contribute to the fling velocity.
+    if (pointer_scroll_data_->dt > base::Milliseconds(kFlingStartTimeoutMs)) {
+      pointer_scroll_data_set_.clear();
+    }
     if (pointer_scroll_data_set_.size() + 1 > kPointerScrollDataSetMaxSize) {
       pointer_scroll_data_set_.pop_back();
     }

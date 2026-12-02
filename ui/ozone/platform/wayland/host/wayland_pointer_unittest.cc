@@ -948,4 +948,80 @@ TEST_F(WaylandPointerTest, FlingVelocityWithSingleLeadingAxis) {
   EXPECT_GT(0.0f, scroll_event2->y_offset_ordinal());
 }
 
+// Resting the fingers before lifting them must not start a fling, even if the
+// fingers move slightly while being lifted.
+TEST_F(WaylandPointerTest, NoFlingAfterPauseBeforeLift) {
+  SendEnter(50, 75);
+  SendRightButtonPress();
+
+  std::vector<std::unique_ptr<Event>> events;
+  EXPECT_CALL(delegate_, DispatchEvent(_)).WillRepeatedly([&](Event* event) {
+    events.push_back(event->Clone());
+  });
+
+  auto send_axis = [this](int offset) {
+    PostToServerAndWait([offset](wl::TestWaylandServerThread* server) {
+      SendAxisEvents(server->seat()->pointer()->resource(),
+                     server->GetNextTime(), WL_POINTER_AXIS_SOURCE_FINGER,
+                     WL_POINTER_AXIS_VERTICAL_SCROLL, offset);
+    });
+  };
+
+  // Fast scroll.
+  for (int n = 0; n < 2; ++n) {
+    task_environment_.FastForwardBy(base::Milliseconds(1));
+    send_axis(10);
+  }
+  // Rest the fingers, then move slightly while lifting them.
+  task_environment_.FastForwardBy(base::Milliseconds(400));
+  send_axis(1);
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  SendAxisStopEvents();
+
+  ASSERT_EQ(4u, events.size());
+  ASSERT_TRUE(events[3]->IsScrollEvent());
+  auto* fling_start = events[3]->AsScrollEvent();
+  EXPECT_EQ(EventType::kScrollFlingStart, fling_start->type());
+  // Only the slight movement after the pause counts; the fast scroll before it
+  // would give a velocity of about 100000.
+  EXPECT_GT(100.0f, std::abs(fling_start->y_offset()));
+}
+
+// KWin 5.27 sends the axis_stop events of the two axes in separate frames. This
+// must start a single fling.
+TEST_F(WaylandPointerTest, FlingWithAxisStopInSeparateFrames) {
+  SendEnter(50, 75);
+  SendRightButtonPress();
+
+  std::vector<std::unique_ptr<Event>> events;
+  EXPECT_CALL(delegate_, DispatchEvent(_)).WillRepeatedly([&](Event* event) {
+    events.push_back(event->Clone());
+  });
+
+  for (int n = 0; n < 2; ++n) {
+    task_environment_.FastForwardBy(base::Milliseconds(1));
+    PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+      SendAxisEvents(server->seat()->pointer()->resource(),
+                     server->GetNextTime(), WL_POINTER_AXIS_SOURCE_FINGER,
+                     WL_POINTER_AXIS_VERTICAL_SCROLL, 10);
+    });
+  }
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  for (uint32_t axis :
+       {WL_POINTER_AXIS_HORIZONTAL_SCROLL, WL_POINTER_AXIS_VERTICAL_SCROLL}) {
+    PostToServerAndWait([axis](wl::TestWaylandServerThread* server) {
+      auto* const pointer = server->seat()->pointer()->resource();
+      wl_pointer_send_axis_source(pointer, WL_POINTER_AXIS_SOURCE_FINGER);
+      wl_pointer_send_axis_stop(pointer, server->GetNextTime(), axis);
+      wl_pointer_send_frame(pointer);
+    });
+  }
+
+  ASSERT_EQ(3u, events.size());
+  ASSERT_TRUE(events[2]->IsScrollEvent());
+  auto* fling_start = events[2]->AsScrollEvent();
+  EXPECT_EQ(EventType::kScrollFlingStart, fling_start->type());
+  EXPECT_GT(0.0f, fling_start->y_offset());
+}
+
 }  // namespace ui
