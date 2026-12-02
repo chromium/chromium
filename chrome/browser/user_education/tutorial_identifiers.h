@@ -41,4 +41,9 @@ inline constexpr char kSaveVideoFrameTutorialMetricPrefix[] = "SaveVideoFrame";
 inline constexpr char kSendTabToSelfTutorialId[] = "Send Tab To Self Tutorial";
 inline constexpr char kSendTabToSelfTutorialMetricPrefix[] = "SendTabToSelf";
 
+inline constexpr char kExtensionsManageSiteAccessTutorialId[] =
+    "Extensions Manage Site Access Tutorial";
+inline constexpr char kExtensionsManageSiteAccessTutorialMetricPrefix[] =
+    "ExtensionsManageSiteAccess";
+
 #endif  // CHROME_BROWSER_USER_EDUCATION_TUTORIAL_IDENTIFIERS_H_

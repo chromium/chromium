@@ -190,6 +190,7 @@ void ExtensionsToolbarButton::ToggleExtensionsMenu() {
   }
   extensions_menu_widget_ = menu->GetWeakPtr();
   extension_menu_observation_.Observe(menu);
+  extensions_toolbar_->OnMenuOpened();
 }
 
 bool ExtensionsToolbarButton::GetExtensionsMenuShowing() const {

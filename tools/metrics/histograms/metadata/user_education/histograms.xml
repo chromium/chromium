@@ -104,6 +104,8 @@ chromium-metrics-reviews@google.com.
       summary="the tutorial for the contextual tasks feature"/>
   <variant name="CustomizeChromeSidePanel"
       summary="the tutorial for the customize chrome side panel"/>
+  <variant name="ExtensionsManageSiteAccess"
+      summary="the tutorial for managing extension site data access"/>
   <variant name="LensOverlay" summary="the tutorial for the Lens Overlay"/>
   <variant name="PasswordManager"
       summary="the tutorial for the password manager"/>

@@ -4,11 +4,13 @@
 
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 
 #include "base/auto_reset.h"
 #include "base/command_line.h"
+#include "base/json/values_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/string_util.h"
@@ -40,7 +42,11 @@
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+#include "chrome/browser/ui/views/controls/hover_button.h"
 #include "chrome/browser/ui/views/extensions/extensions_menu_coordinator.h"
+#include "chrome/browser/ui/views/extensions/extensions_menu_entry_view.h"
+#include "chrome/browser/ui/views/extensions/extensions_menu_main_page_view.h"
+#include "chrome/browser/ui/views/extensions/extensions_menu_site_permissions_page_view.h"
 #include "chrome/browser/ui/views/extensions/extensions_request_access_button.h"
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_button.h"
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_interactive_uitest.h"
@@ -57,6 +63,8 @@
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "chrome/test/user_education/interactive_feature_promo_test.h"
 #include "components/feature_engagement/public/feature_constants.h"
+#include "components/strings/grit/components_strings.h"
+#include "components/user_education/common/user_education_features.h"
 #include "components/user_education/views/help_bubble_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
@@ -66,6 +74,8 @@
 #include "content/public/test/test_utils.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_host_test_helper.h"
+#include "extensions/browser/extension_pref_names.h"
+#include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
@@ -77,19 +87,24 @@
 #include "extensions/browser/uninstall_reason.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_features.h"
+#include "extensions/common/mojom/manifest.mojom-shared.h"
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/test_extension_dir.h"
 #include "net/dns/mock_host_resolver.h"
 #include "ui/base/dragdrop/drag_drop_types.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/bubble/bubble_frame_view.h"
+#include "ui/views/controls/label.h"
+#include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/layout/animating_layout_manager_test_util.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/views_switches.h"
 #include "ui/views/widget/widget.h"
 #include "ui/webui/tracked_element/tracked_element_web_ui.h"
+#include "url/origin.h"
 
 namespace {
 
@@ -97,6 +112,8 @@ using ScriptingPermissionsModifier = extensions::ScriptingPermissionsModifier;
 using PermissionsManager = extensions::PermissionsManager;
 
 constexpr char kInjectionSucceededMessage[] = "injection succeeded";
+constexpr char kTargetSitePermissionsButtonName[] =
+    "TargetSitePermissionsButton";
 
 views::Widget* CreateBubble(views::View* anchor_point) {
   std::unique_ptr<ui::DialogModel> dialog_model =
@@ -2321,4 +2338,683 @@ IN_PROC_BROWSER_TEST_F(ExtensionsPinnedByDefaultWebUIInteractiveTest,
       WaitForHide(kExtensionsPinnedByDefaultElementId));
   EXPECT_TRUE(pop_out_future.Wait());
   container->UndoPopOut();
+}
+
+class ExtensionsManageSiteAccessTutorialInteractiveTest
+    : public InteractiveFeaturePromoTestMixin<
+          extensions::ExtensionBrowserTest> {
+ public:
+  explicit ExtensionsManageSiteAccessTutorialInteractiveTest(
+      bool enable_install_site_access_options = true)
+      : InteractiveFeaturePromoTestMixin<extensions::ExtensionBrowserTest>(
+            UseDefaultTrackerAllowingPromos(
+                {feature_engagement::kIPHExtensionsManageSiteAccessTutorial})) {
+    std::vector<base::test::FeatureRef> enabled_features = {
+        extensions_features::kExtensionsMenuAccessControl};
+    std::vector<base::test::FeatureRef> disabled_features = {
+        features::kExtensionsPinnedByDefault,
+        features::kWebUIExtensionsContainer};
+    if (enable_install_site_access_options) {
+      enabled_features.push_back(
+          extensions_features::kExtensionInstallSiteAccessOptions);
+    } else {
+      disabled_features.push_back(
+          extensions_features::kExtensionInstallSiteAccessOptions);
+    }
+    scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
+  }
+
+  void SetUpOnMainThread() override {
+    InteractiveFeaturePromoTestMixin<
+        extensions::ExtensionBrowserTest>::SetUpOnMainThread();
+    base::CommandLine::ForCurrentProcess()->AppendSwitch(
+        views::switches::kDisableInputEventActivationProtectionForTesting);
+    ui_test_utils::BrowserActivationWaiter(browser()).WaitForActivation();
+    host_resolver()->AddRule("*", "127.0.0.1");
+    ASSERT_TRUE(embedded_test_server()->Start());
+  }
+
+  ExtensionsToolbarDesktop* GetExtensionsToolbarDesktop() {
+    return BrowserView::GetBrowserViewForBrowser(browser())
+        ->toolbar()
+        ->extensions_container_for_testing();
+  }
+
+  scoped_refptr<const extensions::Extension> InstallTestExtension(
+      const std::string& name,
+      const std::string& host_permission,
+      bool withhold_on_install = true) {
+    extensions::TestExtensionDir extension_dir;
+    extension_dir.WriteManifest(base::StringPrintf(
+        R"({
+             "name": "%s",
+             "manifest_version": 3,
+             "action": {},
+             "host_permissions": ["%s"],
+             "version": "0.1"
+           })",
+        name.c_str(), host_permission.c_str()));
+    extensions::ChromeTestExtensionLoader loader(browser()->GetProfile());
+    loader.set_pack_extension(true);
+    loader.set_location(extensions::mojom::ManifestLocation::kInternal);
+    loader.add_creation_flag(extensions::Extension::FROM_WEBSTORE);
+    if (withhold_on_install) {
+      loader.add_creation_flag(extensions::Extension::WITHHOLD_PERMISSIONS);
+    }
+    scoped_refptr<const extensions::Extension> extension =
+        loader.LoadExtension(extension_dir.UnpackedPath());
+    views::test::WaitForAnimatingLayoutManager(GetExtensionsToolbarDesktop());
+    return extension;
+  }
+
+  auto WaitForHelpBubbleWithTitle(int title_id) {
+    const std::u16string expected_title = l10n_util::GetStringUTF16(title_id);
+    return InAnyContext(WaitForElementMatching(
+        user_education::HelpBubbleView::kTitleTextIdForTesting,
+        [expected_title](const ui::TrackedElement* el) {
+          const auto* const tracked_view =
+              el->AsA<views::TrackedElementViews>();
+          const auto* const label =
+              tracked_view
+                  ? views::AsViewClass<views::Label>(tracked_view->view())
+                  : nullptr;
+          return label && label->GetText() == expected_title;
+        },
+        /*poll=*/false));
+  }
+
+  auto CheckHelpBubbleAnchoredToMenuEntry(
+      const extensions::ExtensionId& expected_id) {
+    return InAnyContext(CheckView(
+        user_education::HelpBubbleView::kHelpBubbleElementIdForTesting,
+        [this, expected_id](user_education::HelpBubbleView* help_bubble) {
+          auto* const main_page =
+              views::ElementTrackerViews::GetInstance()
+                  ->GetFirstMatchingViewAs<ExtensionsMenuMainPageView>(
+                      kExtensionsMenuMainPageElementId,
+                      views::ElementTrackerViews::GetContextForView(
+                          GetExtensionsToolbarDesktop()));
+          ExtensionsMenuEntryView* const expected_entry =
+              main_page ? main_page->GetMenuEntry(expected_id) : nullptr;
+          return expected_entry &&
+                 help_bubble->GetAnchorView() == expected_entry;
+        }));
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Tests the full 4-step tutorial flow when clicking "Show me how" on Step 1,
+// verifying target-extension selection (over alphabetically earlier extensions
+// with visible site permissions buttons), all step strings, button labels, that
+// "Done" on Step 4 leaves the Extensions Menu open, and that the promo only
+// shows once per profile.
+IN_PROC_BROWSER_TEST_F(ExtensionsManageSiteAccessTutorialInteractiveTest,
+                       FullTutorialFlowViaShowMeHow) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTab);
+  // Install an alphabetically earlier extension with granted host access on
+  // example.com so its `site_permissions_button()` is also visible in the menu.
+  scoped_refptr<const extensions::Extension> alpha_extension =
+      InstallTestExtension("Alpha Extension", "*://example.com/*",
+                           /*withhold_on_install=*/false);
+  ASSERT_TRUE(alpha_extension);
+  const extensions::ExtensionId alpha_id = alpha_extension->id();
+
+  // Also install an older eligible extension so Step 1 and Step 3 must select
+  // the most recently installed eligible extension ("Sample Extension").
+  scoped_refptr<const extensions::Extension> older_eligible_extension =
+      InstallTestExtension("Beta Extension", "*://example.com/*");
+  ASSERT_TRUE(older_eligible_extension);
+  const extensions::ExtensionId beta_id = older_eligible_extension->id();
+  extensions::ExtensionPrefs::Get(browser()->GetProfile())
+      ->UpdateExtensionPref(
+          beta_id, extensions::kPrefFirstInstallTime,
+          base::TimeToValue(base::Time::Now() - base::Minutes(5)));
+
+  scoped_refptr<const extensions::Extension> eligible_extension =
+      InstallTestExtension("Sample Extension", "*://example.com/*");
+  ASSERT_TRUE(eligible_extension);
+  const extensions::ExtensionId eligible_id = eligible_extension->id();
+
+  const GURL ineligible_url =
+      embedded_test_server()->GetURL("ineligible.com", "/title1.html");
+  const GURL eligible_url =
+      embedded_test_server()->GetURL("example.com", "/title1.html");
+  const GURL second_eligible_url =
+      embedded_test_server()->GetURL("example.com", "/title2.html");
+
+  using user_education::HelpBubbleView;
+  base::HistogramTester histogram_tester;
+
+  RunTestSequence(
+      InstrumentTab(kTab),
+      // Navigating to a site where the extension did not request host access
+      // should not trigger the promo.
+      NavigateWebContents(kTab, ineligible_url),
+      CheckPromoRequested(
+          feature_engagement::kIPHExtensionsManageSiteAccessTutorial, false),
+
+      // Navigating to an eligible site triggers Step 1 for the most recently
+      // installed eligible extension ("Sample Extension").
+      NavigateWebContents(kTab, eligible_url),
+      WaitForPromo(feature_engagement::kIPHExtensionsManageSiteAccessTutorial),
+      CheckViewProperty(HelpBubbleView::kTitleTextIdForTesting,
+                        &views::Label::GetText,
+                        l10n_util::GetStringFUTF16(
+                            IDS_EXTENSIONS_MANAGE_SITE_ACCESS_IPH_TITLE,
+                            u"Sample Extension")),
+      CheckViewProperty(HelpBubbleView::kBodyTextIdForTesting,
+                        &views::Label::GetText,
+                        l10n_util::GetStringUTF16(
+                            IDS_EXTENSIONS_MANAGE_SITE_ACCESS_IPH_BODY)),
+      CheckViewProperty(HelpBubbleView::kFirstNonDefaultButtonIdForTesting,
+                        &views::LabelButton::GetText,
+                        l10n_util::GetStringUTF16(IDS_PROMO_SNOOZE_BUTTON)),
+      CheckViewProperty(
+          HelpBubbleView::kDefaultButtonIdForTesting,
+          &views::LabelButton::GetText,
+          l10n_util::GetStringUTF16(IDS_PROMO_SHOW_TUTORIAL_BUTTON)),
+
+      // Click "Show me how" -> advances to Step 2 ("Open the extensions menu").
+      PressDefaultPromoButton(),
+      WaitForHelpBubbleWithTitle(
+          IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_OPEN_MENU_TITLE),
+      InAnyContext(CheckViewProperty(
+          HelpBubbleView::kBodyTextIdForTesting, &views::Label::GetText,
+          l10n_util::GetStringUTF16(
+              IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_OPEN_MENU_BODY))),
+
+      // Click the Extensions puzzle button -> opens menu and advances to Step 3
+      // anchored specifically to "Sample Extension" (not the alphabetically
+      // earlier entries that also have visible site permissions buttons).
+      PressButton(kExtensionsMenuButtonElementId),
+      WaitForShow(kExtensionsMenuMainPageElementId),
+      WaitForHelpBubbleWithTitle(
+          IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_SELECT_EXTENSION_TITLE),
+      CheckView(kExtensionsMenuMainPageElementId,
+                [alpha_id, beta_id](ExtensionsMenuMainPageView* main_page) {
+                  auto* const alpha_entry = main_page->GetMenuEntry(alpha_id);
+                  auto* const beta_entry = main_page->GetMenuEntry(beta_id);
+                  return alpha_entry &&
+                         alpha_entry->site_permissions_button()->GetVisible() &&
+                         beta_entry &&
+                         beta_entry->site_permissions_button()->GetVisible();
+                }),
+      CheckHelpBubbleAnchoredToMenuEntry(eligible_id),
+      InAnyContext(CheckViewProperty(
+          HelpBubbleView::kBodyTextIdForTesting, &views::Label::GetText,
+          l10n_util::GetStringUTF16(
+              IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_SELECT_EXTENSION_BODY))),
+
+      // Click "Only when you click the extension" on the target extension row
+      // -> opens the site permissions page and advances to Step 4.
+      NameViewRelative(
+          kExtensionsMenuMainPageElementId, kTargetSitePermissionsButtonName,
+          [eligible_id](ExtensionsMenuMainPageView* page) -> views::View* {
+            return page->GetMenuEntry(eligible_id)->site_permissions_button();
+          }),
+      PressButton(kTargetSitePermissionsButtonName),
+      WaitForShow(kExtensionsMenuSiteAccessSectionElementId),
+      WaitForHelpBubbleWithTitle(
+          IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_CHOOSE_ACCESS_TITLE),
+      InAnyContext(CheckViewProperty(
+          HelpBubbleView::kBodyTextIdForTesting, &views::Label::GetText,
+          l10n_util::GetStringUTF16(
+              IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_CHOOSE_ACCESS_BODY))),
+      InAnyContext(CheckViewProperty(HelpBubbleView::kDefaultButtonIdForTesting,
+                                     &views::LabelButton::GetText,
+                                     l10n_util::GetStringUTF16(IDS_DONE))),
+
+      // Click "Done" on Step 4 -> closes only the help bubble and leaves the
+      // Extensions Menu open on the site permissions page.
+      InAnyContext(PressButton(HelpBubbleView::kDefaultButtonIdForTesting)),
+      InAnyContext(WaitForHide(HelpBubbleView::kHelpBubbleElementIdForTesting)),
+      EnsurePresent(kExtensionsMenuSiteAccessSectionElementId), Check([this]() {
+        return GetExtensionsToolbarDesktop()->IsExtensionsMenuShowing();
+      }),
+
+      // Close the menu and navigate to another eligible URL -> promo should not
+      // show again in this profile.
+      Do([this]() {
+        GetExtensionsToolbarDesktop()->CloseExtensionsMenuIfOpen();
+      }),
+      WaitForHide(kExtensionsMenuSiteAccessSectionElementId),
+      NavigateWebContents(kTab, second_eligible_url),
+      CheckPromoRequested(
+          feature_engagement::kIPHExtensionsManageSiteAccessTutorial, false));
+
+  histogram_tester.ExpectUniqueSample(
+      "Tutorial.ExtensionsManageSiteAccess.IPHLinkClicked", true, 1);
+}
+
+// Tests that clicking the Extensions puzzle icon directly while Step 1 is
+// showing skips Step 2, scrolls the menu past alphabetically earlier entries
+// with visible site permissions buttons to the target extension row, and
+// anchors Step 3 to it directly.
+IN_PROC_BROWSER_TEST_F(ExtensionsManageSiteAccessTutorialInteractiveTest,
+                       DirectPuzzleClickSkipsStep2AndScrollsToEntry) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTab);
+  // Install several alphabetically earlier extensions requesting example.com
+  // (with granted access so their site permissions buttons are visible) so the
+  // target extension is below the initial scroll viewport in the menu.
+  for (int i = 0; i < 10; ++i) {
+    ASSERT_TRUE(InstallTestExtension(base::StringPrintf("Filler %02d", i),
+                                     "*://example.com/*",
+                                     /*withhold_on_install=*/false));
+  }
+  scoped_refptr<const extensions::Extension> eligible_extension =
+      InstallTestExtension("Zeta Extension", "*://example.com/*");
+  ASSERT_TRUE(eligible_extension);
+  const extensions::ExtensionId eligible_id = eligible_extension->id();
+
+  const GURL eligible_url =
+      embedded_test_server()->GetURL("example.com", "/title1.html");
+
+  using user_education::HelpBubbleView;
+
+  RunTestSequence(
+      InstrumentTab(kTab), NavigateWebContents(kTab, eligible_url),
+      WaitForPromo(feature_engagement::kIPHExtensionsManageSiteAccessTutorial),
+
+      // Click the puzzle icon directly without clicking "Show me how".
+      PressButton(kExtensionsMenuButtonElementId),
+      WaitForShow(kExtensionsMenuMainPageElementId),
+      // Step 2 should be skipped; Step 3 should be showing immediately.
+      WaitForHelpBubbleWithTitle(
+          IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_SELECT_EXTENSION_TITLE),
+      // Verify the menu scrolled so the target extension row is visible and
+      // Step 3 is anchored to it specifically.
+      CheckView(kExtensionsMenuMainPageElementId,
+                [eligible_id](ExtensionsMenuMainPageView* main_page) {
+                  ExtensionsMenuEntryView* entry =
+                      main_page->GetMenuEntry(eligible_id);
+                  return entry && !entry->GetVisibleBounds().IsEmpty();
+                }),
+      CheckHelpBubbleAnchoredToMenuEntry(eligible_id),
+
+      // Advance to Step 4 and finish.
+      NameViewRelative(
+          kExtensionsMenuMainPageElementId, kTargetSitePermissionsButtonName,
+          [eligible_id](ExtensionsMenuMainPageView* page) -> views::View* {
+            return page->GetMenuEntry(eligible_id)->site_permissions_button();
+          }),
+      PressButton(kTargetSitePermissionsButtonName),
+      WaitForShow(kExtensionsMenuSiteAccessSectionElementId),
+      WaitForHelpBubbleWithTitle(
+          IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_CHOOSE_ACCESS_TITLE),
+      InAnyContext(PressButton(HelpBubbleView::kDefaultButtonIdForTesting)),
+      InAnyContext(WaitForHide(HelpBubbleView::kHelpBubbleElementIdForTesting)),
+      Check([this]() {
+        return GetExtensionsToolbarDesktop()->IsExtensionsMenuShowing();
+      }));
+}
+
+// Tests that closing the Extensions Menu during Step 3 cancels the tutorial,
+// hides the help bubble, releases `manage_site_access_promo_handle_`, and does
+// not re-show the promo on subsequent navigations.
+IN_PROC_BROWSER_TEST_F(ExtensionsManageSiteAccessTutorialInteractiveTest,
+                       ClosingMenuMidTutorialCancelsAndReleasesPromoHandle) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTab);
+  scoped_refptr<const extensions::Extension> eligible_extension =
+      InstallTestExtension("Sample Extension", "*://example.com/*");
+  ASSERT_TRUE(eligible_extension);
+  const extensions::ExtensionId eligible_id = eligible_extension->id();
+
+  const GURL eligible_url1 =
+      embedded_test_server()->GetURL("example.com", "/title1.html");
+  const GURL eligible_url2 =
+      embedded_test_server()->GetURL("example.com", "/title2.html");
+
+  using user_education::HelpBubbleView;
+  base::HistogramTester histogram_tester;
+
+  RunTestSequence(
+      InstrumentTab(kTab), NavigateWebContents(kTab, eligible_url1),
+      WaitForPromo(feature_engagement::kIPHExtensionsManageSiteAccessTutorial),
+      PressButton(kExtensionsMenuButtonElementId),
+      WaitForShow(kExtensionsMenuMainPageElementId),
+      WaitForHelpBubbleWithTitle(
+          IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_SELECT_EXTENSION_TITLE),
+      Check([this, eligible_id]() {
+        return BrowserUserEducationInterface::From(browser())
+                   ->IsFeaturePromoActive(
+                       feature_engagement::
+                           kIPHExtensionsManageSiteAccessTutorial) &&
+               GetExtensionsToolbarDesktop()
+                       ->manage_site_access_tutorial_extension_id() ==
+                   eligible_id;
+      }),
+
+      // Close the menu mid-tutorial -> tutorial cancels and releases the promo
+      // handle.
+      Do([this]() {
+        GetExtensionsToolbarDesktop()->CloseExtensionsMenuIfOpen();
+      }),
+      WaitForHide(kExtensionsMenuMainPageElementId),
+      InAnyContext(WaitForHide(HelpBubbleView::kHelpBubbleElementIdForTesting)),
+      Check([this]() {
+        return !BrowserUserEducationInterface::From(browser())
+                    ->IsFeaturePromoActive(
+                        feature_engagement::
+                            kIPHExtensionsManageSiteAccessTutorial) &&
+               !GetExtensionsToolbarDesktop()
+                    ->manage_site_access_tutorial_extension_id()
+                    .has_value();
+      }),
+
+      // Promo must not show again in this profile after being aborted.
+      NavigateWebContents(kTab, eligible_url2),
+      CheckPromoRequested(
+          feature_engagement::kIPHExtensionsManageSiteAccessTutorial, false));
+
+  histogram_tester.ExpectUniqueSample(
+      "Tutorial.ExtensionsManageSiteAccess.Completion", false, 1);
+}
+
+// Tests that uninstalling the target extension while Step 1 is showing aborts
+// the promo even when the Extensions toolbar button stays visible for another
+// installed extension.
+IN_PROC_BROWSER_TEST_F(ExtensionsManageSiteAccessTutorialInteractiveTest,
+                       UninstallingTargetExtensionAbortsPromo) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTab);
+  // Keep a second extension installed so the puzzle icon stays visible when the
+  // target extension is uninstalled.
+  ASSERT_TRUE(InstallTestExtension("Other Extension", "*://other-allowed.com/*",
+                                   /*withhold_on_install=*/false));
+  scoped_refptr<const extensions::Extension> eligible_extension =
+      InstallTestExtension("Sample Extension", "*://example.com/*");
+  ASSERT_TRUE(eligible_extension);
+  const extensions::ExtensionId eligible_id = eligible_extension->id();
+
+  const GURL eligible_url =
+      embedded_test_server()->GetURL("example.com", "/title1.html");
+  base::HistogramTester histogram_tester;
+
+  RunTestSequence(
+      InstrumentTab(kTab), NavigateWebContents(kTab, eligible_url),
+      WaitForPromo(feature_engagement::kIPHExtensionsManageSiteAccessTutorial),
+      Do([this, eligible_id]() {
+        extensions::ExtensionRegistrar::Get(browser()->GetProfile())
+            ->UninstallExtension(
+                eligible_id, extensions::UNINSTALL_REASON_FOR_TESTING, nullptr);
+      }),
+      InAnyContext(WaitForHide(
+          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting)),
+      EnsurePresent(kExtensionsMenuButtonElementId), Check([this]() {
+        return !BrowserUserEducationInterface::From(browser())
+                    ->IsFeaturePromoActive(
+                        feature_engagement::
+                            kIPHExtensionsManageSiteAccessTutorial);
+      }));
+
+  histogram_tester.ExpectTotalCount(
+      "Tutorial.ExtensionsManageSiteAccess.IPHLinkClicked", 0);
+}
+
+// Tests that aborting Step 1 by navigating away without clicking a button
+// puts the promo on User Education's abort cooldown and does not record
+// IPHLinkClicked.
+IN_PROC_BROWSER_TEST_F(ExtensionsManageSiteAccessTutorialInteractiveTest,
+                       NavigationAbortPreventsImmediateReshow) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTab);
+  ASSERT_TRUE(InstallTestExtension("Sample Extension", "*://example.com/*"));
+
+  const GURL eligible_url =
+      embedded_test_server()->GetURL("example.com", "/title1.html");
+  const GURL other_url =
+      embedded_test_server()->GetURL("other.com", "/title1.html");
+
+  base::HistogramTester histogram_tester;
+
+  RunTestSequence(
+      InstrumentTab(kTab), NavigateWebContents(kTab, eligible_url),
+      WaitForPromo(feature_engagement::kIPHExtensionsManageSiteAccessTutorial),
+
+      // Navigate away to abort the promo without clicking a button.
+      NavigateWebContents(kTab, other_url),
+      InAnyContext(WaitForHide(
+          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting)),
+
+      // Navigating back immediately must not re-show the promo.
+      NavigateWebContents(kTab, eligible_url),
+      CheckPromoRequested(
+          feature_engagement::kIPHExtensionsManageSiteAccessTutorial, false));
+
+  histogram_tester.ExpectTotalCount(
+      "Tutorial.ExtensionsManageSiteAccess.IPHLinkClicked", 0);
+}
+
+// Tests that clicking "Remind me later" on Step 1 snoozes the promo, records
+// IPHLinkClicked=false, prevents immediate reshow, and allows reshowing after
+// the snooze cooldown elapses.
+IN_PROC_BROWSER_TEST_F(ExtensionsManageSiteAccessTutorialInteractiveTest,
+                       SnoozeDefersPromoAndReshowsAfterCooldown) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTab);
+  ASSERT_TRUE(InstallTestExtension("Sample Extension", "*://example.com/*"));
+
+  const GURL eligible_url1 =
+      embedded_test_server()->GetURL("example.com", "/title1.html");
+  const GURL eligible_url2 =
+      embedded_test_server()->GetURL("example.com", "/title2.html");
+  const base::TimeDelta cooldown =
+      std::max(user_education::features::GetSnoozeDuration(),
+               user_education::features::GetLowPriorityCooldown()) +
+      base::Hours(1);
+  base::HistogramTester histogram_tester;
+
+  RunTestSequence(
+      InstrumentTab(kTab), NavigateWebContents(kTab, eligible_url1),
+      WaitForPromo(feature_engagement::kIPHExtensionsManageSiteAccessTutorial),
+      PressNonDefaultPromoButton(),
+      InAnyContext(WaitForHide(
+          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting)),
+      NavigateWebContents(kTab, eligible_url2),
+      CheckPromoRequested(
+          feature_engagement::kIPHExtensionsManageSiteAccessTutorial, false),
+
+      // After the snooze and low-priority cooldown elapse, navigating to an
+      // eligible site re-shows Step 1.
+      AdvanceTime(cooldown), NavigateWebContents(kTab, eligible_url1),
+      WaitForPromo(feature_engagement::kIPHExtensionsManageSiteAccessTutorial));
+
+  histogram_tester.ExpectUniqueSample(
+      "Tutorial.ExtensionsManageSiteAccess.IPHLinkClicked", false, 1);
+}
+
+// Tests that navigating between two pages on an eligible site while the first
+// promo request is still queued (during the user-education idle delay) does not
+// let the canceled first request's async callback wipe the target extension ID
+// for the second request.
+IN_PROC_BROWSER_TEST_F(ExtensionsManageSiteAccessTutorialInteractiveTest,
+                       QueuedPromoRapidNavigationTargetsCorrectExtension) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTab);
+  // Install an alphabetically earlier extension that already has site access on
+  // example.com so the demo fallback would wrongly pick it if the target
+  // extension ID were cleared.
+  ASSERT_TRUE(InstallTestExtension("Alpha Extension", "*://example.com/*",
+                                   /*withhold_on_install=*/false));
+  scoped_refptr<const extensions::Extension> eligible_extension =
+      InstallTestExtension("Sample Extension", "*://example.com/*");
+  ASSERT_TRUE(eligible_extension);
+  const extensions::ExtensionId eligible_id = eligible_extension->id();
+
+  const GURL eligible_url1 =
+      embedded_test_server()->GetURL("example.com", "/title1.html");
+  const GURL eligible_url2 =
+      embedded_test_server()->GetURL("example.com", "/title2.html");
+
+  RunTestSequence(
+      InstrumentTab(kTab),
+      // Simulate recent keyboard input so `UserNotActivePrecondition` queues
+      // the promo behind the idle delay rather than showing it immediately.
+      Check([this]() {
+        return ui_test_utils::SendKeyPressSync(browser(),
+                                               ui::KeyboardCode::VKEY_SPACE,
+                                               false, false, false, false);
+      }),
+      NavigateWebContents(kTab, eligible_url1), Check([this]() {
+        auto* const user_ed = BrowserUserEducationInterface::From(browser());
+        return user_ed->IsFeaturePromoQueued(
+                   feature_engagement::
+                       kIPHExtensionsManageSiteAccessTutorial) &&
+               !user_ed->IsFeaturePromoActive(
+                   feature_engagement::kIPHExtensionsManageSiteAccessTutorial);
+      }),
+
+      // Immediately navigate to another page on the same site before the idle
+      // delay elapses, canceling the first queued promo and queueing a second.
+      NavigateWebContents(kTab, eligible_url2), AdvanceTime(base::Seconds(5)),
+      WaitForPromo(feature_engagement::kIPHExtensionsManageSiteAccessTutorial),
+
+      // Continue into the tutorial and verify Step 3 still targets "Sample
+      // Extension" rather than falling back to "Alpha Extension".
+      PressDefaultPromoButton(),
+      WaitForHelpBubbleWithTitle(
+          IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_OPEN_MENU_TITLE),
+      PressButton(kExtensionsMenuButtonElementId),
+      WaitForShow(kExtensionsMenuMainPageElementId),
+      WaitForHelpBubbleWithTitle(
+          IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_SELECT_EXTENSION_TITLE),
+      CheckHelpBubbleAnchoredToMenuEntry(eligible_id));
+}
+
+// Tests that switching to a second browser window in the same profile and
+// navigating, switching tabs, or opening the Extensions Menu in that second
+// window does not abort or hijack an active Manage Site Access promo in the
+// first window.
+IN_PROC_BROWSER_TEST_F(ExtensionsManageSiteAccessTutorialInteractiveTest,
+                       SecondWindowNavigationDoesNotAbortPromo) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kWindowATab);
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kWindowBTab1);
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kWindowBTab2);
+
+  ASSERT_TRUE(InstallTestExtension("Alpha Extension", "*://example.com/*",
+                                   /*withhold_on_install=*/false));
+  scoped_refptr<const extensions::Extension> eligible_extension =
+      InstallTestExtension("Sample Extension", "*://example.com/*");
+  ASSERT_TRUE(eligible_extension);
+  const extensions::ExtensionId eligible_id = eligible_extension->id();
+
+  BrowserWindowInterface* const second_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(second_browser);
+
+  const GURL eligible_url =
+      embedded_test_server()->GetURL("example.com", "/title1.html");
+  const GURL other_url1 =
+      embedded_test_server()->GetURL("other.com", "/title1.html");
+  const GURL other_url2 =
+      embedded_test_server()->GetURL("other.com", "/title2.html");
+
+  RunTestSequence(
+      InstrumentTab(kWindowATab),
+      InstrumentTab(kWindowBTab1, 0, second_browser),
+
+      // Start the promo in WindowA (`browser()`).
+      NavigateWebContents(kWindowATab, eligible_url),
+      WaitForPromo(feature_engagement::kIPHExtensionsManageSiteAccessTutorial),
+
+      // Activate WindowB, issue a cross-document navigation in WindowB's tab,
+      // open/switch to another tab in WindowB, and open/close WindowB's
+      // Extensions Menu.
+      Do([second_browser]() { second_browser->GetWindow()->Activate(); }),
+      InAnyContext(NavigateWebContents(kWindowBTab1, other_url1)),
+      AddInstrumentedTab(kWindowBTab2, other_url2, 1, second_browser),
+      Do([second_browser]() {
+        auto* const second_toolbar =
+            BrowserView::GetBrowserViewForBrowser(second_browser)
+                ->toolbar()
+                ->extensions_container_for_testing();
+        second_toolbar->ToggleExtensionsMenu();
+        second_toolbar->CloseExtensionsMenuIfOpen();
+      }),
+
+      // Verify the promo remains active and anchored in WindowA, and can still
+      // continue into Step 3 targeting "Sample Extension".
+      CheckPromoActive(
+          feature_engagement::kIPHExtensionsManageSiteAccessTutorial, true),
+      EnsurePresent(
+          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting),
+      PressButton(kExtensionsMenuButtonElementId),
+      WaitForShow(kExtensionsMenuMainPageElementId),
+      WaitForHelpBubbleWithTitle(
+          IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_SELECT_EXTENSION_TITLE),
+      CheckHelpBubbleAnchoredToMenuEntry(eligible_id),
+      Check([this, eligible_id]() {
+        return GetExtensionsToolbarDesktop()
+                   ->manage_site_access_tutorial_extension_id() == eligible_id;
+      }));
+
+  CloseBrowserSynchronously(second_browser);
+}
+
+// Tests that if the target extension's site permissions button is no longer
+// visible when the Extensions Menu opens, the tutorial's NameElements callback
+// names nullptr and aborts the tutorial cleanly without hitting NOTREACHED().
+IN_PROC_BROWSER_TEST_F(ExtensionsManageSiteAccessTutorialInteractiveTest,
+                       TutorialAbortsCleanlyWhenTargetEntryUnavailable) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTab);
+  ASSERT_TRUE(InstallTestExtension("Sample Extension", "*://example.com/*"));
+
+  const GURL eligible_url =
+      embedded_test_server()->GetURL("example.com", "/title1.html");
+  base::HistogramTester histogram_tester;
+
+  RunTestSequence(
+      InstrumentTab(kTab), NavigateWebContents(kTab, eligible_url),
+      WaitForPromo(feature_engagement::kIPHExtensionsManageSiteAccessTutorial),
+      PressDefaultPromoButton(),
+      WaitForHelpBubbleWithTitle(
+          IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_OPEN_MENU_TITLE),
+
+      // Block all extensions on example.com so the target entry's
+      // `site_permissions_button()` is hidden when the menu opens.
+      Do([this, eligible_url]() {
+        extensions::PermissionsManager::Get(browser()->GetProfile())
+            ->UpdateUserSiteSetting(url::Origin::Create(eligible_url),
+                                    extensions::PermissionsManager::
+                                        UserSiteSetting::kBlockAllExtensions);
+      }),
+      PressButton(kExtensionsMenuButtonElementId),
+      WaitForShow(kExtensionsMenuMainPageElementId),
+      InAnyContext(WaitForHide(
+          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting)),
+      Check([this]() {
+        return !BrowserUserEducationInterface::From(browser())
+                    ->IsFeaturePromoActive(
+                        feature_engagement::
+                            kIPHExtensionsManageSiteAccessTutorial) &&
+               !GetExtensionsToolbarDesktop()
+                    ->manage_site_access_tutorial_extension_id()
+                    .has_value();
+      }));
+
+  histogram_tester.ExpectUniqueSample(
+      "Tutorial.ExtensionsManageSiteAccess.Completion", false, 1);
+}
+
+class ExtensionsManageSiteAccessTutorialFlagDisabledInteractiveTest
+    : public ExtensionsManageSiteAccessTutorialInteractiveTest {
+ public:
+  ExtensionsManageSiteAccessTutorialFlagDisabledInteractiveTest()
+      : ExtensionsManageSiteAccessTutorialInteractiveTest(
+            /*enable_install_site_access_options=*/false) {}
+};
+
+// Tests that the promo does not trigger when kExtensionInstallSiteAccessOptions
+// is disabled.
+IN_PROC_BROWSER_TEST_F(
+    ExtensionsManageSiteAccessTutorialFlagDisabledInteractiveTest,
+    DoesNotShowWhenFeatureDisabled) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTab);
+  ASSERT_TRUE(InstallTestExtension("Sample Extension", "*://example.com/*"));
+
+  const GURL eligible_url =
+      embedded_test_server()->GetURL("example.com", "/title1.html");
+
+  RunTestSequence(
+      InstrumentTab(kTab), NavigateWebContents(kTab, eligible_url),
+      CheckPromoRequested(
+          feature_engagement::kIPHExtensionsManageSiteAccessTutorial, false));
 }

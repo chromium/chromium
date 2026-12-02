@@ -10444,6 +10444,30 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_EXTENSIONS_PINNED_BY_DEFAULT_IPH_GO_TO_EXTENSIONS" desc="Button text for the promotional UI anchored to a newly installed extension showing that new extensions are pinned by default. Clicking it takes the user to the Extensions settings page.">
           Go to Extensions
         </message>
+        <message name="IDS_EXTENSIONS_MANAGE_SITE_ACCESS_IPH_TITLE" desc="Title text for the in-product-help promo bubble educating users on how to manage site data access for a newly installed extension whose permissions are withheld on click.">
+          Control when <ph name="EXTENSION_NAME">$1<ex>Sample Extension</ex></ph> can access your data
+        </message>
+        <message name="IDS_EXTENSIONS_MANAGE_SITE_ACCESS_IPH_BODY" desc="Body text for the in-product-help promo bubble educating users that the extension can currently only access site data when clicked.">
+          Currently, this extension can only access your data on this site when you click its icon
+        </message>
+        <message name="IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_OPEN_MENU_TITLE" desc="Title for the first step of the Manage Site Access tutorial, instructing the user to open the extensions menu.">
+          Open the extensions menu
+        </message>
+        <message name="IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_OPEN_MENU_BODY" desc="Body text for the first step of the Manage Site Access tutorial, instructing the user to click the extensions toolbar icon.">
+          Click on the extensions icon to manage your extensions
+        </message>
+        <message name="IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_SELECT_EXTENSION_TITLE" desc="Title for the second step of the Manage Site Access tutorial, anchored to the extension row in the extensions menu.">
+          Manage data access for this extension
+        </message>
+        <message name="IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_SELECT_EXTENSION_BODY" desc="Body text for the second step of the Manage Site Access tutorial, instructing the user to click the site permissions row for the extension.">
+          Click “Only when you click the extension” to see all permission options
+        </message>
+        <message name="IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_CHOOSE_ACCESS_TITLE" desc="Title for the final step of the Manage Site Access tutorial, anchored to the site access options in the extension's site permissions page.">
+          Choose how it accesses your data
+        </message>
+        <message name="IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_CHOOSE_ACCESS_BODY" desc="Body text for the final step of the Manage Site Access tutorial, explaining that some extensions may require permanent access and that the setting can be changed at any time.">
+          Some extensions may require permanent access to work as expected. You can change this any time.
+        </message>
       </if>
       <message name="IDS_EXTENSIONS_REQUEST_ACCESS_BUTTON_IPH_ENTRY_POINT_TITLE" desc="Title text shown on promotional UI appearing when the request access button in the toolbar is visible.">
         {NUM_EXTENSIONS, plural,

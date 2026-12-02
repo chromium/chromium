@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -46,6 +47,7 @@
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_action_hover_card_controller.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/user_education/tutorial_identifiers.h"
 #include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/browser/user_education/user_education_service_factory.h"
 #include "chrome/common/pref_names.h"
@@ -54,8 +56,13 @@
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
+#include "components/user_education/common/feature_promo/feature_promo_result.h"
+#include "components/user_education/common/tutorial/tutorial_service.h"
+#include "components/user_education/common/user_education_class_properties.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/extension_util.h"
+#include "extensions/browser/ui_util.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/dragdrop/drag_drop_types.h"
@@ -64,13 +71,17 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/layout/animating_layout_manager.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/layout/flex_layout_types.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
 #include "ui/views/widget/widget_observer.h"
+#include "url/origin.h"
 
 namespace {
 
@@ -278,6 +289,9 @@ ExtensionsToolbarDesktop::~ExtensionsToolbarDesktop() {
   // Eliminate the hover card first to avoid order-of-operation issues (e.g.
   // avoid events during teardown).
   action_hover_card_controller_.reset();
+
+  manage_site_access_menu_close_pin_.reset();
+  CancelManageSiteAccessTutorialIfRunning();
 
   close_side_panel_button_ = nullptr;
 
@@ -884,6 +898,10 @@ void ExtensionsToolbarDesktop::OnActionRemoved(
     icons_.erase(action_id);
   }
 
+  if (manage_site_access_tutorial_extension_id_ == action_id) {
+    AbortManageSiteAccessIPHAndTutorial();
+  }
+
   drop_weak_ptr_factory_.InvalidateWeakPtrs();
   UpdateContainerVisibilityAfterAnimation();
   UpdateControlsVisibility();
@@ -952,6 +970,7 @@ void ExtensionsToolbarDesktop::OnActiveWebContentsChanged(
         ->NotifyFeaturePromoFeatureUsed(
             feature_engagement::kIPHExtensionsMenuFeature,
             FeaturePromoFeatureUsedAction::kClosePromoIfPresent);
+    AbortManageSiteAccessIPHAndTutorial();
     if (request_access_button_) {
       CollapseConfirmation();
       if (was_invalidated()) {
@@ -970,6 +989,7 @@ void ExtensionsToolbarDesktop::OnActiveWebContentsChanged(
     if (!is_same_document) {
       BrowserUserEducationInterface::From(browser_)->AbortFeaturePromo(
           feature_engagement::kIPHExtensionsMenuFeature);
+      AbortManageSiteAccessIPHAndTutorial();
     }
     if (request_access_button_ &&
         request_access_button_->IsShowingConfirmation() && weak_contents &&
@@ -1223,6 +1243,22 @@ void ExtensionsToolbarDesktop::UpdateContainerVisibilityAfterAnimation() {
 }
 
 void ExtensionsToolbarDesktop::OnMenuOpening() {
+  if (OwnsManageSiteAccessPromo()) {
+    if (auto* const user_ed = BrowserUserEducationInterface::From(browser_)) {
+      if (auto promo_handle = user_ed->CloseFeaturePromoAndContinue(
+              feature_engagement::kIPHExtensionsManageSiteAccessTutorial)) {
+        StartManageSiteAccessTutorial(std::move(promo_handle));
+      } else if (user_ed->IsFeaturePromoQueued(
+                     feature_engagement::
+                         kIPHExtensionsManageSiteAccessTutorial)) {
+        manage_site_access_tutorial_extension_id_.reset();
+        ++manage_site_access_promo_request_id_;
+        user_ed->AbortFeaturePromo(
+            feature_engagement::kIPHExtensionsManageSiteAccessTutorial);
+      }
+    }
+  }
+
   content::WebContents* web_contents = GetCurrentWebContents();
   if (!web_contents) {
     return;
@@ -1245,8 +1281,157 @@ void ExtensionsToolbarDesktop::OnMenuOpening() {
   UpdateContainerVisibility();
 }
 
+void ExtensionsToolbarDesktop::OnMenuOpened() {
+  if (is_running_manage_site_access_tutorial_ && extensions_menu_coordinator_) {
+    if (views::Widget* const menu =
+            extensions_menu_coordinator_->GetExtensionsMenuWidget()) {
+      if (auto* const bubble_delegate =
+              menu->widget_delegate()->AsBubbleDialogDelegate()) {
+        manage_site_access_menu_close_pin_ =
+            bubble_delegate->PreventCloseOnDeactivate();
+      }
+    }
+  }
+}
+
 void ExtensionsToolbarDesktop::OnMenuClosed() {
+  manage_site_access_menu_close_pin_.reset();
+  CancelManageSiteAccessTutorialIfRunning();
   UpdateContainerVisibility();
+}
+
+void ExtensionsToolbarDesktop::OnManageSiteAccessTutorialStarted() {
+  is_running_manage_site_access_tutorial_ = true;
+  if (extensions_menu_coordinator_) {
+    if (views::Widget* const menu =
+            extensions_menu_coordinator_->GetExtensionsMenuWidget()) {
+      if (auto* const bubble_delegate =
+              menu->widget_delegate()->AsBubbleDialogDelegate()) {
+        manage_site_access_menu_close_pin_ =
+            bubble_delegate->PreventCloseOnDeactivate();
+      }
+    }
+  }
+}
+
+void ExtensionsToolbarDesktop::OnManageSiteAccessTutorialEnded() {
+  is_running_manage_site_access_tutorial_ = false;
+  manage_site_access_menu_close_pin_.reset();
+  manage_site_access_promo_handle_.Release();
+  manage_site_access_tutorial_extension_id_.reset();
+}
+
+void ExtensionsToolbarDesktop::StartManageSiteAccessTutorial(
+    user_education::FeaturePromoHandle promo_handle) {
+  auto* const user_ed_service =
+      UserEducationServiceFactory::GetForBrowserContext(browser_->GetProfile());
+  user_education::TutorialService* const tutorial_service =
+      user_ed_service ? user_ed_service->tutorial_service() : nullptr;
+  if (!tutorial_service) {
+    manage_site_access_tutorial_extension_id_.reset();
+    return;
+  }
+
+  std::optional<extensions::ExtensionId> target_extension_id =
+      manage_site_access_tutorial_extension_id_;
+  CancelManageSiteAccessTutorialIfRunning();
+  manage_site_access_tutorial_extension_id_ = std::move(target_extension_id);
+  manage_site_access_promo_handle_ = std::move(promo_handle);
+
+  tutorial_service->StartTutorial(
+      kExtensionsManageSiteAccessTutorialId,
+      views::ElementTrackerViews::GetContextForView(this));
+  if (tutorial_service->IsRunningTutorial(
+          kExtensionsManageSiteAccessTutorialId)) {
+    tutorial_service->LogIPHLinkClicked(kExtensionsManageSiteAccessTutorialId,
+                                        true);
+  } else {
+    OnManageSiteAccessTutorialEnded();
+  }
+}
+
+bool ExtensionsToolbarDesktop::OwnsManageSiteAccessPromo() const {
+  if (is_running_manage_site_access_tutorial_ ||
+      manage_site_access_promo_handle_ ||
+      manage_site_access_tutorial_extension_id_.has_value()) {
+    return true;
+  }
+  const auto* const user_ed = BrowserUserEducationInterface::From(browser_);
+  if (!user_ed ||
+      !user_ed->IsFeaturePromoActive(
+          feature_engagement::kIPHExtensionsManageSiteAccessTutorial)) {
+    return false;
+  }
+  // `IsFeaturePromoActive()` covers every window in the profile, so other
+  // windows also get here while this promo shows or continues. A manual demo
+  // launch, such as one from chrome://user-education-internals, sets neither
+  // the tutorial flag nor the extension ID. Treat this window as the owner only
+  // if both of these hold:
+  // - The tutorial has not started. Once it starts, the owner sets
+  //   `is_running_manage_site_access_tutorial_` via
+  //   `ManageSiteAccessTutorialState`.
+  // - A help bubble is anchored to this window's own extensions button.
+  auto* const user_ed_service =
+      UserEducationServiceFactory::GetForBrowserContext(browser_->GetProfile());
+  const auto* const tutorial_service =
+      user_ed_service ? user_ed_service->tutorial_service() : nullptr;
+  return tutorial_service &&
+         !tutorial_service->IsRunningTutorial(
+             kExtensionsManageSiteAccessTutorialId) &&
+         extensions_button_->GetProperty(
+             user_education::kHasInProductHelpPromoKey);
+}
+
+void ExtensionsToolbarDesktop::AbortManageSiteAccessIPHAndTutorial() {
+  if (!OwnsManageSiteAccessPromo()) {
+    return;
+  }
+  manage_site_access_tutorial_extension_id_.reset();
+  ++manage_site_access_promo_request_id_;
+  if (!is_running_manage_site_access_tutorial_ &&
+      !manage_site_access_promo_handle_) {
+    if (auto* const user_ed = BrowserUserEducationInterface::From(browser_)) {
+      user_ed->AbortFeaturePromo(
+          feature_engagement::kIPHExtensionsManageSiteAccessTutorial);
+    }
+  }
+  CancelManageSiteAccessTutorialIfRunning();
+}
+
+void ExtensionsToolbarDesktop::CancelManageSiteAccessTutorialIfRunning() {
+  if (!is_running_manage_site_access_tutorial_ &&
+      !manage_site_access_promo_handle_) {
+    return;
+  }
+  auto* const user_ed_service =
+      UserEducationServiceFactory::GetForBrowserContext(browser_->GetProfile());
+  if (user_education::TutorialService* const tutorial_service =
+          user_ed_service ? user_ed_service->tutorial_service() : nullptr) {
+    tutorial_service->CancelTutorialIfRunning(
+        kExtensionsManageSiteAccessTutorialId);
+  }
+  OnManageSiteAccessTutorialEnded();
+}
+
+void ExtensionsToolbarDesktop::OnManageSiteAccessPromoClosed(
+    uint64_t request_id) {
+  if (manage_site_access_promo_request_id_ != request_id) {
+    return;
+  }
+  const auto* const user_ed = BrowserUserEducationInterface::From(browser_);
+  if (user_ed &&
+      user_ed->IsFeaturePromoActive(
+          feature_engagement::kIPHExtensionsManageSiteAccessTutorial)) {
+    // Promo was continued into the tutorial; `ManageSiteAccessTutorialState`
+    // clears `manage_site_access_tutorial_extension_id_` when the tutorial
+    // completes or aborts.
+    return;
+  }
+
+  if (!is_running_manage_site_access_tutorial_ &&
+      !manage_site_access_promo_handle_) {
+    manage_site_access_tutorial_extension_id_.reset();
+  }
 }
 
 void ExtensionsToolbarDesktop::UpdateSidePanelState(bool is_active) {
@@ -1391,6 +1576,51 @@ void ExtensionsToolbarDesktop::MaybeShowIPH() {
   if (base::FeatureList::IsEnabled(
           extensions_features::kExtensionsMenuAccessControl) &&
       toolbar_view_model_->HasAnyExtensions()) {
+    if (!IsExtensionsMenuShowing() &&
+        base::FeatureList::IsEnabled(
+            extensions_features::kExtensionInstallSiteAccessOptions)) {
+      auto* const user_ed = BrowserUserEducationInterface::From(browser_);
+      if (user_ed &&
+          !user_ed->HasFeaturePromoBeenDismissed(
+              feature_engagement::kIPHExtensionsManageSiteAccessTutorial) &&
+          !user_ed->IsFeaturePromoActive(
+              feature_engagement::kIPHExtensionsManageSiteAccessTutorial) &&
+          !user_ed->IsFeaturePromoQueued(
+              feature_engagement::kIPHExtensionsManageSiteAccessTutorial)) {
+        if (const extensions::Extension* const eligible_extension =
+                toolbar_view_model_->GetEligibleExtensionForManageSiteAccessIPH(
+                    *web_contents)) {
+          const extensions::ExtensionId eligible_id = eligible_extension->id();
+          const uint64_t request_id = ++manage_site_access_promo_request_id_;
+          user_education::FeaturePromoParams params(
+              feature_engagement::kIPHExtensionsManageSiteAccessTutorial);
+          params.title_params =
+              extensions::ui_util::GetFixupExtensionNameForUIDisplay(
+                  eligible_extension->name());
+          params.show_promo_result_callback = base::BindOnce(
+              [](base::WeakPtr<ExtensionsToolbarDesktop> self,
+                 uint64_t request_id,
+                 user_education::FeaturePromoResult result) {
+                if (self && !result &&
+                    self->manage_site_access_promo_request_id_ == request_id &&
+                    !self->is_running_manage_site_access_tutorial_ &&
+                    !self->manage_site_access_promo_handle_) {
+                  self->manage_site_access_tutorial_extension_id_.reset();
+                }
+              },
+              weak_ptr_factory_.GetWeakPtr(), request_id);
+          params.close_callback = base::BindOnce(
+              &ExtensionsToolbarDesktop::OnManageSiteAccessPromoClosed,
+              weak_ptr_factory_.GetWeakPtr(), request_id);
+          manage_site_access_tutorial_extension_id_ = eligible_id;
+          if (user_ed->MaybeShowFeaturePromo(std::move(params))) {
+            return;
+          }
+          manage_site_access_tutorial_extension_id_.reset();
+        }
+      }
+    }
+
     ExtensionsRequestAccessButton* request_access_button =
         GetRequestAccessButton();
     if (request_access_button && request_access_button->GetVisible()) {

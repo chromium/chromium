@@ -5,10 +5,12 @@
 #include "chrome/browser/ui/views/user_education/browser_user_education_service.h"
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/user_metrics.h"
 #include "base/notreached.h"
 #include "base/time/time.h"
@@ -177,7 +179,14 @@
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/ui/views/controls/hover_button.h"
+#include "chrome/browser/ui/views/extensions/extensions_menu_entry_view.h"
+#include "chrome/browser/ui/views/extensions/extensions_menu_main_page_view.h"
+#include "chrome/browser/ui/views/extensions/extensions_menu_site_permissions_page_view.h"
+#include "chrome/browser/ui/views/extensions/extensions_toolbar_button.h"
+#include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"
 #include "chrome/browser/ui/webui/extensions_zero_state_promo/zero_state_promo_ui.h"
+#include "extensions/common/extension_id.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(ENABLE_PDF_INK2)
@@ -195,6 +204,34 @@ constexpr char kChromeThemeBackElementName[] = "ChromeThemeBackElement";
 constexpr char kLastInactiveTabElementName[] = "LastInactiveTab";
 constexpr char kSendTabToSelfPromoTabElementName[] =
     "SendTabToSelfPromoTabElement";
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+constexpr char kTargetExtensionMenuEntryElementName[] =
+    "TargetExtensionMenuEntry";
+
+class ManageSiteAccessTutorialState
+    : public user_education::ScopedTutorialState {
+ public:
+  explicit ManageSiteAccessTutorialState(ui::ElementContext context)
+      : ScopedTutorialState(context) {
+    if (auto* const toolbar =
+            views::ElementTrackerViews::GetInstance()
+                ->GetFirstMatchingViewAs<ExtensionsToolbarDesktop>(
+                    kToolbarExtensionsContainerElementId, context)) {
+      toolbar_ = toolbar->GetWeakPtr();
+      toolbar->OnManageSiteAccessTutorialStarted();
+    }
+  }
+
+  ~ManageSiteAccessTutorialState() override {
+    if (toolbar_) {
+      toolbar_->OnManageSiteAccessTutorialEnded();
+    }
+  }
+
+ private:
+  base::WeakPtr<ExtensionsToolbarDesktop> toolbar_;
+};
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 class IfView : public user_education::TutorialDescription::If {
  public:
@@ -205,8 +242,10 @@ class IfView : public user_education::TutorialDescription::If {
            base::BindRepeating(
                [](base::RepeatingCallback<bool(const V*)> if_condition,
                   const ui::TrackedElement* el) {
-                 return if_condition.Run(views::AsViewClass<V>(
-                     el->AsA<views::TrackedElementViews>()->view()));
+                 return if_condition.Run(
+                     el ? views::AsViewClass<V>(
+                              el->AsA<views::TrackedElementViews>()->view())
+                        : nullptr);
                },
                std::move(if_condition))) {}
 };
@@ -837,6 +876,21 @@ void MaybeRegisterChromeFeaturePromos(
                        "Realbox contextual entrypoint button is displayed.")));
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  // kIPHExtensionsManageSiteAccessTutorial:
+  registry.RegisterFeature(std::move(
+      FeaturePromoSpecification::CreateForTutorialPromo(
+          feature_engagement::kIPHExtensionsManageSiteAccessTutorial,
+          kExtensionsMenuButtonElementId,
+          IDS_EXTENSIONS_MANAGE_SITE_ACCESS_IPH_BODY,
+          kExtensionsManageSiteAccessTutorialId)
+          .SetBubbleTitleText(IDS_EXTENSIONS_MANAGE_SITE_ACCESS_IPH_TITLE)
+          .SetBubbleArrow(HelpBubbleArrow::kTopRight)
+          .SetMetadata(
+              160, "evasu@google.com",
+              "Triggered when the user visits an eligible site within 48 hours "
+              "of installing a Chrome Web Store extension with withheld host "
+              "permissions.")));
+
   // kIPHExtensionsMenuFeature:
   registry.RegisterFeature(std::move(
       FeaturePromoSpecification::CreateForSnoozePromo(
@@ -2899,6 +2953,113 @@ void MaybeRegisterChromeTutorials(
     tutorial_registry.AddTutorial(kSendTabToSelfTutorialId,
                                   std::move(send_tab_to_self_tutorial));
   }
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  {  // Extensions Manage Site Access tutorial
+    auto manage_site_access_tutorial = TutorialDescription::Create<
+        kExtensionsManageSiteAccessTutorialMetricPrefix>(
+        // Show the "Open the extensions menu" step unless the user already
+        // clicked the extensions button directly to open the menu.
+        IfView(kToolbarExtensionsContainerElementId,
+               base::BindRepeating([](const ExtensionsToolbarDesktop* toolbar) {
+                 return toolbar &&
+                        !toolbar->GetExtensionsButton()
+                             ->GetExtensionsMenuShowing() &&
+                        !toolbar->IsExtensionsMenuShowing();
+               }))
+            .Then(
+                BubbleStep(kExtensionsMenuButtonElementId)
+                    .SetBubbleTitleText(
+                        IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_OPEN_MENU_TITLE)
+                    .SetBubbleBodyText(
+                        IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_OPEN_MENU_BODY)
+                    .SetBubbleArrow(HelpBubbleArrow::kTopRight)),
+
+        // Wait for the extensions menu main page to appear, scroll to the
+        // target extension's entry, and name it for the next bubble step.
+        HiddenStep::WaitForShown(kExtensionsMenuMainPageElementId)
+            .NameElements(base::BindRepeating([](ui::InteractionSequence*
+                                                     sequence,
+                                                 ui::TrackedElement* element) {
+              ui::TrackedElement* entry_element = nullptr;
+              auto* const tracked_view =
+                  element->AsA<views::TrackedElementViews>();
+              if (auto* const main_page =
+                      tracked_view
+                          ? views::AsViewClass<ExtensionsMenuMainPageView>(
+                                tracked_view->view())
+                          : nullptr) {
+                ExtensionsMenuEntryView* target_entry = nullptr;
+                auto* const toolbar =
+                    views::ElementTrackerViews::GetInstance()
+                        ->GetFirstMatchingViewAs<ExtensionsToolbarDesktop>(
+                            kToolbarExtensionsContainerElementId,
+                            element->context());
+                if (const auto ext_id =
+                        toolbar
+                            ? toolbar
+                                  ->manage_site_access_tutorial_extension_id()
+                            : std::nullopt) {
+                  target_entry = main_page->GetMenuEntry(*ext_id);
+                } else {
+                  // Fallback for manual demo launches (e.g.
+                  // chrome://user-education-internals) where no specific
+                  // extension triggered the promo.
+                  for (auto* entry : main_page->GetMenuEntries()) {
+                    if (entry->site_permissions_button()->GetVisible()) {
+                      target_entry = entry;
+                      break;
+                    }
+                  }
+                }
+                if (target_entry &&
+                    target_entry->site_permissions_button()->GetVisible()) {
+                  main_page->ScrollToMenuEntry(target_entry->extension_id());
+                  entry_element =
+                      views::ElementTrackerViews::GetInstance()
+                          ->GetElementForView(target_entry,
+                                              /*assign_temporary_id=*/true);
+                }
+              }
+              sequence->NameElement(entry_element,
+                                    kTargetExtensionMenuEntryElementName);
+              return entry_element != nullptr;
+            })),
+
+        // Highlight the target extension row and instruct the user to click its
+        // site permissions row.
+        BubbleStep(kTargetExtensionMenuEntryElementName)
+            .SetBubbleTitleText(
+                IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_SELECT_EXTENSION_TITLE)
+            .SetBubbleBodyText(
+                IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_SELECT_EXTENSION_BODY)
+            .SetBubbleArrow(HelpBubbleArrow::kRightCenter)
+            .AbortIfVisibilityLost(false),
+
+        // Final step anchored to the site access options section.
+        BubbleStep(kExtensionsMenuSiteAccessSectionElementId)
+            .SetBubbleTitleText(
+                IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_CHOOSE_ACCESS_TITLE)
+            .SetBubbleBodyText(
+                IDS_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL_CHOOSE_ACCESS_BODY)
+            .SetBubbleArrow(HelpBubbleArrow::kRightCenter));
+
+    manage_site_access_tutorial.temporary_state_callback = base::BindRepeating(
+        [](ui::ElementContext context)
+            -> std::unique_ptr<user_education::ScopedTutorialState> {
+          return std::make_unique<ManageSiteAccessTutorialState>(context);
+        });
+    manage_site_access_tutorial.complete_button_text_id = IDS_DONE;
+    manage_site_access_tutorial.metadata.additional_description =
+        "Tutorial educating users on how to manage site data access for a "
+        "newly installed extension.";
+    manage_site_access_tutorial.metadata.launch_milestone = 160;
+    manage_site_access_tutorial.metadata.owners = "evasu@google.com";
+
+    tutorial_registry.AddTutorial(kExtensionsManageSiteAccessTutorialId,
+                                  std::move(manage_site_access_tutorial));
+  }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 }
 
 // NOTES FOR FEATURE TEAMS:
