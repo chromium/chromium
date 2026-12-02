@@ -9,6 +9,7 @@ import '/strings.m.js';
 import './icons.html.js';
 import './memory_banks/memory_banks.js';
 import './record_replay/record_replay.js';
+import './record_replay/record_replay_side_panel.js';
 import './smart_search/smart_search.js';
 import './tab_groups/tab_groups.js';
 import './taskbox/ai_taskbox.js';
@@ -33,10 +34,16 @@ const VALID_VIEWS: Set<ViewType> = new Set([
   'record-replay',
 ]);
 const STORAGE_KEY = 'context_hub_current_view';
+const RECORD_REPLAY_SIDE_PANEL_HTML =
+    getTrustedHTML`<record-replay-side-panel></record-replay-side-panel>`;
 
 function isLaunchpadEnabled(): boolean {
   return loadTimeData.valueExists('kLaunchpad') &&
       loadTimeData.getBoolean('kLaunchpad');
+}
+
+function isSidePanelMode(): boolean {
+  return new URLSearchParams(window.location.search).get('side_panel') === '1';
 }
 
 function normalizeView(view: string|null): ViewType|null {
@@ -60,7 +67,10 @@ function normalizeView(view: string|null): ViewType|null {
 }
 
 // Page refresh should restore the current view.
-function getInitialView(): ViewType {
+function getInitialView(isSidePanel: boolean): ViewType {
+  if (isSidePanel) {
+    return 'record-replay';
+  }
   const hashView = normalizeView(window.location.hash.slice(1));
   if (hashView) {
     return hashView;
@@ -91,17 +101,23 @@ export class ContextHubAppElement extends CrLitElement {
     };
   }
 
+  protected accessor currentView_: ViewType = getInitialView(isSidePanelMode());
+
+  protected readonly isSidePanel_: boolean = isSidePanelMode();
   protected readonly launchpadEnabled_: boolean = isLaunchpadEnabled();
-  protected accessor currentView_: ViewType = getInitialView();
 
   override connectedCallback() {
     super.connectedCallback();
-    window.addEventListener('hashchange', this.onHashChange_);
+    if (!this.isSidePanel_) {
+      window.addEventListener('hashchange', this.onHashChange_);
+    }
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    window.removeEventListener('hashchange', this.onHashChange_);
+    if (!this.isSidePanel_) {
+      window.removeEventListener('hashchange', this.onHashChange_);
+    }
   }
 
   private onHashChange_ = () => {
@@ -137,7 +153,9 @@ export class ContextHubAppElement extends CrLitElement {
       case 'jumpstart':
         return getTrustedHTML`<smart-search></smart-search>`;
       case 'record-replay':
-        return getTrustedHTML`<record-replay></record-replay>`;
+        return this.isSidePanel_ ?
+            RECORD_REPLAY_SIDE_PANEL_HTML :
+            getTrustedHTML`<record-replay></record-replay>`;
       default:
         return '';
     }

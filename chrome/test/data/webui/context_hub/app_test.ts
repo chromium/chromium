@@ -120,4 +120,44 @@ suite('ContextHubApp', () => {
         assertNull(app.shadowRoot.querySelector('memory-banks'));
         assertEquals(1, handler.getCallCount('getTasks'));
       });
+
+  test('renders record-replay side panel when side_panel=1', async () => {
+    const originalUrl = window.location.href;
+    const hadRecordReplay = loadTimeData.valueExists('kRecordReplay');
+    const previousRecordReplay =
+        hadRecordReplay ? loadTimeData.getBoolean('kRecordReplay') : false;
+    loadTimeData.overrideValues({kRecordReplay: true});
+    handler.setResultFor('getSkillRecordingState', Promise.resolve({
+      state: {
+        isRecording: false,
+        actions: [],
+        transcripts: [],
+        compiledPromptPreview: '',
+      },
+    }));
+    const sidePanelUrl = new URL(originalUrl);
+    sidePanelUrl.searchParams.set('side_panel', '1');
+    sidePanelUrl.hash = '#memory-banks';
+    window.history.replaceState(null, '', sidePanelUrl.toString());
+    try {
+      await createApp();
+
+      assertNull(app.shadowRoot.querySelector('aside'));
+      const contentArea = app.shadowRoot.querySelector('.content-area');
+      assertTrue(!!contentArea);
+      assertTrue(contentArea.classList.contains('side-panel'));
+      assertTrue(!!app.shadowRoot.querySelector('record-replay-side-panel'));
+      assertNull(app.shadowRoot.querySelector('record-replay'));
+
+      // Hash changes are ignored in side panel mode.
+      window.location.hash = '#topics';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      await microtasksFinished();
+      assertTrue(!!app.shadowRoot.querySelector('record-replay-side-panel'));
+      assertNull(app.shadowRoot.querySelector('topics-view'));
+    } finally {
+      window.history.replaceState(null, '', originalUrl);
+      loadTimeData.overrideValues({kRecordReplay: previousRecordReplay});
+    }
+  });
 });

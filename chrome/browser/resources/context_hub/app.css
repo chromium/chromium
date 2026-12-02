@@ -52,6 +52,12 @@ aside {
       --color-sys-surface2, var(--cr-fallback-color-surface2));
 }
 
+.content-area.side-panel {
+  background-color: var(--color-sys-surface, var(--cr-fallback-color-surface));
+  overflow: hidden;
+  padding: 0;
+}
+
 .content-area::-webkit-scrollbar {
   display: none;
 }
