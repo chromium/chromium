@@ -19,8 +19,6 @@ namespace {
 
 // How much of the page to show on every side of the pointed-at spots, and the
 // least width to show, so a single spot still has enough context around it.
-// TODO(crbug.com/571268337): Make these feature params when get_pointer uses
-// them.
 constexpr float kMarginDip = 150;
 constexpr float kMinWidthDip = 500;
 

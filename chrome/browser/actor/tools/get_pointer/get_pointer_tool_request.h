@@ -12,8 +12,8 @@
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_surface_handle.h"
-#include "chrome/browser/actor/tools/get_pointer/get_pointer_result_builder.h"
 #include "chrome/browser/actor/tools/tool_request.h"
+#include "ui/gfx/geometry/point_f.h"
 
 namespace content {
 class Page;
@@ -22,6 +22,24 @@ class Page;
 namespace actor {
 
 class ToolRequestVisitorFunctor;
+
+// A place the user pointed at.
+struct PointerLocation {
+  // Where it is, in the DIP space of the viewport.
+  gfx::PointF point;
+  // Whether the user pressed there.
+  bool is_press = false;
+  // Whether the pointer rested there. If not, it was only passing.
+  bool is_dwell = false;
+};
+
+// What the tool reports.
+struct GetPointerResultOptions {
+  // Whether the element at a point is reported with its identity.
+  bool include_node_identity = false;
+  // Whether the user's selection is reported if they are not pointing.
+  bool use_selection = false;
+};
 
 // Asks what the user pointed at in a tab. See `BuildGetPointerResult()` for
 // the answer.

@@ -12,10 +12,7 @@
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/search/search.h"
 #include "components/actor/core/safety_list_manager.h"
-#include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/ttc/app/public/page_context_types.h"
-#include "content/public/browser/page.h"
-#include "content/public/browser/web_contents.h"
 #include "url/gurl.h"
 
 namespace ttc {
@@ -84,30 +81,6 @@ void GetPageRestrictionForUrl(
         }
         return std::nullopt;
       }).Then(std::move(callback)));
-}
-
-std::optional<ToolResponse> CheckPageForCapture(
-    content::WebContents* focused_contents,
-    const base::WeakPtr<content::Page>& page,
-    bool is_url_supported) {
-  if (!is_url_supported) {
-    return ToolResponse::Error(actor::mojom::ActionResultCode::kUrlBlocked,
-                               "URL is not supported for page capture");
-  }
-  if (!focused_contents) {
-    return ToolResponse::Error(actor::mojom::ActionResultCode::kTabWentAway,
-                               "No active tab");
-  }
-  if (!page || &*page != &focused_contents->GetPrimaryPage()) {
-    return ToolResponse::Error(
-        actor::mojom::ActionResultCode::kScreenshotCapturePageChanged,
-        "Focused page changed during page capture");
-  }
-  if (focused_contents->IsCrashed()) {
-    return ToolResponse::Error(actor::mojom::ActionResultCode::kRendererCrashed,
-                               "Renderer crashed");
-  }
-  return std::nullopt;
 }
 
 }  // namespace ttc

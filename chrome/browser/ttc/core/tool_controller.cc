@@ -33,7 +33,6 @@
 #include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/find_and_highlight_tool_request.h"
 #include "chrome/browser/actor/tools/gemini_panel_tool_request.h"
-#include "chrome/browser/actor/tools/get_pointer/get_pointer_result_builder.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_request.h"
 #include "chrome/browser/actor/tools/get_screenshot_tool_request.h"
 #include "chrome/browser/actor/tools/history_tool_request.h"

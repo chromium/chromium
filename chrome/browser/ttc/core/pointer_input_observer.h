@@ -29,7 +29,7 @@ class PointerTracker;
 // Feeds a PointerTracker with the mouse's movements over a WebContents, and
 // clears it when the contents shows a new page, since positions on the old
 // page say nothing about the new one.
-// TODO(crbug.com/571268337): Record touch too. That needs care with several
+// TODO(crbug.com/571268412): Record touch too. That needs care with several
 // fingers (the moving one, not touches[0]), hovering styluses, and Android's
 // InputOnViz, which withholds touch moves from input event observers.
 //

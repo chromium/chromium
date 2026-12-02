@@ -23,7 +23,7 @@ class WebContents;
 namespace actor {
 
 // Captures a PointerContext from a WebContents, giving up if it takes too
-// long: the user is waiting on a spoken answer, and captures can stall, e.g.
+// long: the caller is waiting on the answer, and captures can stall, e.g.
 // while the window is occluded.
 class PointerContextCapturer {
  public:

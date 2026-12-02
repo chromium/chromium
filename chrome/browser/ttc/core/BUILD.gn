@@ -138,7 +138,6 @@ source_set("impl") {
     "actor_task_holder.h",
     "eval_audio_controller.cc",
     "eval_audio_controller.h",
-    "get_pointer_metrics.h",
     "get_pointer_tool.cc",
     "get_pointer_tool.h",
     "hotl/hotl_manager.cc",
