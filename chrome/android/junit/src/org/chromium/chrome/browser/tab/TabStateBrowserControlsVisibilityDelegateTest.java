@@ -1074,7 +1074,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         assertEquals(BrowserControlsState.SHOWN, delegate.calculateVisibilityConstraints());
         verifyControlsShownWithoutAnimation();
 
-        // Error pages hold LockReason.TAB_ERROR even after the 3s post-load lock expires.
+        // Error pages keep controls locked even after the 3s post-load lock expires.
         ShadowSystemClock.advanceBy(3, TimeUnit.SECONDS);
         ShadowLooper.runUiThreadTasks();
         assertEquals(BrowserControlsState.SHOWN, delegate.calculateVisibilityConstraints());

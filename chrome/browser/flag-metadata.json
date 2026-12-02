@@ -1679,14 +1679,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "browser-controls-debugging",
-    "owners": [
-      "wenyufu@chromium.org",
-      "clank-app-team@google.com"
-    ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "browser-controls-extra-hide-gestures",
     "owners": [
       "mfiaz@google.com",

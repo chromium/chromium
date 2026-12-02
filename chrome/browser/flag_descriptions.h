@@ -5876,11 +5876,6 @@ inline constexpr char kBottomControlsJankImprovementDescription[] =
     "Enables scroll jank and visual transition improvements for Android bottom "
     "controls.";
 
-inline constexpr char kBrowserControlsDebuggingName[] =
-    "Browser controls debugging";
-inline constexpr char kBrowserControlsDebuggingDescription[] =
-    "Enables logs to debug Android browser controls.";
-
 inline constexpr char kBrowserControlsLockoutDurationName[] =
     "Browser controls lockout duration";
 inline constexpr char kBrowserControlsLockoutDurationDescription[] =

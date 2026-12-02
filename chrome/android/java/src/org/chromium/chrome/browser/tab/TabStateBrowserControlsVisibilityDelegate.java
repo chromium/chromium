@@ -11,11 +11,9 @@ import android.os.Handler;
 import android.os.Message;
 import android.util.ArraySet;
 
-import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.DeviceInfo;
-import org.chromium.base.Log;
 import org.chromium.base.MathUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.metrics.RecordHistogram;
@@ -42,8 +40,6 @@ import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
 import org.chromium.url.Origin;
 
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
 import java.util.Set;
 
 /**
@@ -53,7 +49,6 @@ import java.util.Set;
 @NullMarked
 public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVisibilityDelegate
         implements ImeEventObserver {
-    private static final String TAG = "BrowserControls";
     protected static final int MSG_ID_ENABLE_FULLSCREEN_AFTER_LOAD = 1;
     private static final int MSG_ID_SHOW_CONTROLS_ON_SLOW_LOAD = 2;
 
@@ -61,33 +56,6 @@ public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVi
     private static final long MAX_FULLSCREEN_LOAD_DELAY_MS = 3000;
 
     private static final long SECURITY_MIN_LOCKOUT_DURATION_MS = 1000;
-
-    // These values are persisted to logs. Entries should not be renumbered and
-    // numeric values should never be reused.
-    @IntDef({
-        LockReason.CHROME_URL,
-        LockReason.TAB_CONTENT_DANGEROUS,
-        LockReason.EDITABLE_NODE_FOCUS,
-        LockReason.TAB_ERROR,
-        LockReason.TAB_HIDDEN,
-        LockReason.FULLSCREEN_LOADING,
-        LockReason.A11Y_ENABLED,
-        LockReason.FULLSCREEN_DISABLED,
-        LockReason.NUM_TOTAL
-    })
-    @Retention(RetentionPolicy.SOURCE)
-    @interface LockReason {
-        int CHROME_URL = 0;
-        int TAB_CONTENT_DANGEROUS = 1;
-        int EDITABLE_NODE_FOCUS = 2;
-        int TAB_ERROR = 3;
-        int TAB_HIDDEN = 4;
-        int FULLSCREEN_LOADING = 5;
-        int A11Y_ENABLED = 6;
-        int FULLSCREEN_DISABLED = 7;
-
-        int NUM_TOTAL = 8;
-    }
 
     private static boolean sDisableLoadingCheck;
 
@@ -262,51 +230,28 @@ public class TabStateBrowserControlsVisibilityDelegate extends BrowserControlsVi
      * Based on the current tab and {@link WebContents} state, returns whether the browser controls
      * can be hidden or must stay locked visible.
      *
-     * @param recordMetrics Whether to record {@code Android.BrowserControls.LockedByTabState} and
-     *     debug flags.
+     * @param recordMetrics Whether to record {@code Android.BrowserControls.LockedByTabState}.
      */
     private boolean enableHidingBrowserControlsDueToLockState(boolean recordMetrics) {
         WebContents webContents = mTab.getWebContents();
         if (webContents == null || webContents.isDestroyed()) return false;
 
-        int flags = 0;
-        if (UrlUtilities.isChromeScheme(mTab.getUrl())) {
-            flags |= (1 << (int) LockReason.CHROME_URL);
-        }
-        if (SecurityStateModel.isContentDangerous(webContents)) {
-            flags |= (1 << (int) LockReason.TAB_CONTENT_DANGEROUS);
-        }
-        if (mIsFocusedNodeEditable) {
-            flags |= (1 << (int) LockReason.EDITABLE_NODE_FOCUS);
-        }
-        if (mTab.isShowingErrorPage() || mTab.isRendererUnresponsive()) {
-            flags |= (1 << (int) LockReason.TAB_ERROR);
-        }
-        if (mTab.isHidden()) {
-            flags |= (1 << (int) LockReason.TAB_HIDDEN);
-        }
-        if (mIsFullscreenWaitingForLoad) {
-            flags |= (1 << (int) LockReason.FULLSCREEN_LOADING);
-        }
-        // TODO(tedchoc): AccessibilityUtil and DeviceClassManager checks do not belong in Tab
-        //                logic.  They should be moved to application level checks.
-        if (ChromeAccessibilityUtil.get().isAccessibilityEnabled()) {
-            flags |= (1 << (int) LockReason.A11Y_ENABLED);
-        }
-        if (!DeviceClassManager.enableFullscreen()) {
-            flags |= (1 << (int) LockReason.FULLSCREEN_DISABLED);
-        }
+        boolean enableHidingBrowserControls =
+                !UrlUtilities.isChromeScheme(mTab.getUrl())
+                        && !SecurityStateModel.isContentDangerous(webContents)
+                        && !mIsFocusedNodeEditable
+                        && !mTab.isShowingErrorPage()
+                        && !mTab.isRendererUnresponsive()
+                        && !mTab.isHidden()
+                        && !mIsFullscreenWaitingForLoad
+                        // TODO(tedchoc): AccessibilityUtil and DeviceClassManager checks do not
+                        // belong in Tab logic. They should be moved to application level checks.
+                        && !ChromeAccessibilityUtil.get().isAccessibilityEnabled()
+                        && DeviceClassManager.enableFullscreen();
 
-        boolean enableHidingBrowserControls = flags == 0;
         if (recordMetrics) {
             RecordHistogram.recordBooleanHistogram(
                     "Android.BrowserControls.LockedByTabState", !enableHidingBrowserControls);
-
-            if (ChromeFeatureList.sBrowserControlsDebugging.isEnabled()) {
-                Log.i(
-                        TAG,
-                        "Browser controls hiding reason flags: " + Integer.toBinaryString(flags));
-            }
         }
         return enableHidingBrowserControls;
     }

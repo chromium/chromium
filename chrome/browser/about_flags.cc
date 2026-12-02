@@ -11179,11 +11179,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kBottomControlsJankImprovementDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(chrome::android::kBottomControlsJankImprovement)},
 
-    {"browser-controls-debugging",
-     flag_descriptions::kBrowserControlsDebuggingName,
-     flag_descriptions::kBrowserControlsDebuggingDescription, kOsAndroid,
-     FEATURE_VALUE_TYPE(chrome::android::kBrowserControlsDebugging)},
-
     {"browser-controls-lockout-duration",
      flag_descriptions::kBrowserControlsLockoutDurationName,
      flag_descriptions::kBrowserControlsLockoutDurationDescription, kOsAndroid,
