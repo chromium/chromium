@@ -25,10 +25,11 @@ ChromeVoxMV2LibLouisTest = class extends ChromeVoxE2ETest {
     return new Promise(resolve => translator.backTranslate(buffer, resolve));
   }
 
-  async translate(tableNames, text) {
+  async translate(tableNames, text, opt_formTypeMap) {
     const translator = await this.liblouis.getTranslator(tableNames);
     return new Promise(
-        resolve => translator.translate(text, [], (...args) => resolve(args)));
+        resolve => translator.translate(
+            text, opt_formTypeMap || [], (...args) => resolve(args)));
   }
 };
 
@@ -138,3 +139,148 @@ AX_TEST_F('ChromeVoxMV2LibLouisTest', 'KeyEventStaticData', async function() {
         BrailleKeyEvent.brailleDotsToStandardKeyCode[view[i]]);
   }
 });
+
+AX_TEST_F(
+    'ChromeVoxMV2LibLouisTest', 'TranslateGrade2FormTypes', async function() {
+      assertEquals(0x0400, LibLouis.FormType.COMPUTER_BRAILLE);
+
+      const wordCases = [
+        {
+          formType: LibLouis.FormType.PLAIN_TEXT,
+          cells: [0x13, 0x11, 0x07, 0x07, 0x15],
+          textToBraille: [0, 1, 2, 3, 4],
+          brailleToText: [0, 1, 2, 3, 4],
+        },
+        {
+          formType: LibLouis.FormType.ITALIC,
+          cells: [0x28, 0x02, 0x13, 0x11, 0x07, 0x07, 0x15],
+          textToBraille: [0, 3, 4, 5, 6],
+          brailleToText: [0, 0, 0, 1, 2, 3, 4],
+        },
+        {
+          formType: LibLouis.FormType.UNDERLINE,
+          cells: [0x38, 0x02, 0x13, 0x11, 0x07, 0x07, 0x15],
+          textToBraille: [0, 3, 4, 5, 6],
+          brailleToText: [0, 0, 0, 1, 2, 3, 4],
+        },
+        {
+          formType: LibLouis.FormType.BOLD,
+          cells: [0x18, 0x02, 0x13, 0x11, 0x07, 0x07, 0x15],
+          textToBraille: [0, 3, 4, 5, 6],
+          brailleToText: [0, 0, 0, 1, 2, 3, 4],
+        },
+        {
+          formType: LibLouis.FormType.COMPUTER_BRAILLE,
+          cells: [0x13, 0x11, 0x07, 0x07, 0x15],
+          textToBraille: [0, 1, 2, 3, 4],
+          brailleToText: [0, 1, 2, 3, 4],
+        },
+      ];
+
+      for (const testCase of wordCases) {
+        const formTypeMap = new Array(5).fill(testCase.formType);
+        const [cells, textToBraille, brailleToText] =
+            await this.translate('en-ueb-g2.ctb', 'hello', formTypeMap);
+        assertEqualsUint8Array(testCase.cells, cells);
+        assertEqualsJSON(testCase.textToBraille, textToBraille);
+        assertEqualsJSON(testCase.brailleToText, brailleToText);
+      }
+
+      // Mixed inline styles across words.
+      const mixedText = 'bold italic under';
+      const mixedFormTypeMap = [
+        ...new Array(4).fill(LibLouis.FormType.BOLD),
+        LibLouis.FormType.PLAIN_TEXT,
+        ...new Array(6).fill(LibLouis.FormType.ITALIC),
+        LibLouis.FormType.PLAIN_TEXT,
+        ...new Array(5).fill(LibLouis.FormType.UNDERLINE),
+      ];
+      const [mixedCells] =
+          await this.translate('en-ueb-g2.ctb', mixedText, mixedFormTypeMap);
+      assertEqualsUint8Array(
+          [
+            0x18, 0x02, 0x03, 0x15, 0x07, 0x19, 0x00, 0x28, 0x02, 0x0a,
+            0x1e, 0x01, 0x07, 0x0a, 0x09, 0x00, 0x38, 0x02, 0x10, 0x25,
+          ],
+          mixedCells);
+
+      // Multi-word bold passage emits UEB passage opener (0x18, 0x36) and
+      // terminator (0x18, 0x04).
+      const passageText = 'a b c d e';
+      const passageFormTypeMap =
+          new Array(passageText.length).fill(LibLouis.FormType.BOLD);
+      const [passageCells] = await this.translate(
+          'en-ueb-g2.ctb', passageText, passageFormTypeMap);
+      assertEqualsUint8Array(
+          [
+            0x18,
+            0x36,
+            0x01,
+            0x00,
+            0x30,
+            0x03,
+            0x00,
+            0x30,
+            0x09,
+            0x00,
+            0x30,
+            0x19,
+            0x00,
+            0x30,
+            0x11,
+            0x18,
+            0x04,
+          ],
+          passageCells);
+    });
+
+AX_TEST_F(
+    'ChromeVoxMV2LibLouisTest', 'TranslateComputerBrailleIgnoresFormTypes',
+    async function() {
+      const formTypes = [
+        LibLouis.FormType.PLAIN_TEXT,
+        LibLouis.FormType.ITALIC,
+        LibLouis.FormType.UNDERLINE,
+        LibLouis.FormType.BOLD,
+        LibLouis.FormType.COMPUTER_BRAILLE,
+      ];
+      for (const formType of formTypes) {
+        const formTypeMap = new Array(5).fill(formType);
+        const [cells, textToBraille, brailleToText] =
+            await this.translate('en-us-comp8.ctb', 'hello', formTypeMap);
+        assertEqualsUint8Array([0x13, 0x11, 0x07, 0x07, 0x15], cells);
+        assertEqualsJSON([0, 1, 2, 3, 4], textToBraille);
+        assertEqualsJSON([0, 1, 2, 3, 4], brailleToText);
+      }
+
+      const mixedFormTypeMap = [
+        ...new Array(4).fill(LibLouis.FormType.BOLD),
+        LibLouis.FormType.PLAIN_TEXT,
+        ...new Array(6).fill(LibLouis.FormType.ITALIC),
+        LibLouis.FormType.PLAIN_TEXT,
+        ...new Array(5).fill(LibLouis.FormType.UNDERLINE),
+      ];
+      const [mixedCells] = await this.translate(
+          'en-us-comp8.ctb', 'bold italic under', mixedFormTypeMap);
+      assertEqualsUint8Array(
+          [
+            0x03,
+            0x15,
+            0x07,
+            0x19,
+            0x00,
+            0x0a,
+            0x1e,
+            0x01,
+            0x07,
+            0x0a,
+            0x09,
+            0x00,
+            0x25,
+            0x1d,
+            0x19,
+            0x11,
+            0x17,
+          ],
+          mixedCells);
+    });

@@ -141,6 +141,7 @@ static_library("test_support") {
 
   public_deps = [
     "//chrome/browser/extensions",
+    "//chrome/browser/extensions/api/braille_display_private:controller",
     "//chrome/test:test_support",
     "//ui/events:test_support",
   ]
@@ -185,6 +186,7 @@ source_set("browser_tests") {
     "magnification_manager_browsertest.cc",
     "select_to_speak_browsertest.cc",
     "spoken_feedback_app_list_browsertest.cc",
+    "spoken_feedback_braille_browsertest.cc",
     "spoken_feedback_browsertest.cc",
     "spoken_feedback_browsertest.h",
     "sticky_keys_browsertest.cc",

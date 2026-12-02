@@ -5,23 +5,89 @@
 #include "chrome/browser/ash/accessibility/speech_monitor.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <string_view>
 
 #include "ash/constants/ash_extension_constants.h"
+#include "base/auto_reset.h"
+#include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/strings/pattern.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversion_utils.h"
 #include "base/time/time.h"
+#include "chrome/browser/extensions/api/braille_display_private/stub_braille_controller.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/tts_controller.h"
 #include "content/public/browser/tts_utterance.h"
 #include "content/public/test/test_utils.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash {
 namespace test {
 namespace {
 
+using ::extensions::api::braille_display_private::BrailleController;
+using ::extensions::api::braille_display_private::BrailleObserver;
+using ::extensions::api::braille_display_private::DisplayState;
+using ::extensions::api::braille_display_private::KeyEvent;
+
 constexpr base::TimeDelta kPrintExpectationDelay = base::Seconds(3);
+
+bool IsValidCellHex(std::string_view hex) {
+  if (hex.empty() || hex.size() % 2 != 0) {
+    return false;
+  }
+  return std::ranges::all_of(hex, [](unsigned char ch) {
+    return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f');
+  });
+}
+
+std::string CellsToHex(const std::vector<uint8_t>& cells) {
+  return base::ToLowerASCII(base::HexEncode(cells));
+}
+
+std::string HexToUnicodeBraille(std::string_view hex) {
+  std::vector<uint8_t> bytes;
+  std::string out;
+  if (!base::HexStringToBytes(hex, &bytes)) {
+    return out;
+  }
+  for (uint8_t byte : bytes) {
+    base::WriteUnicodeCharacter(0x2800 + byte, &out);
+  }
+  return out;
+}
+
+bool ContainsCellAlignedHex(std::string_view haystack,
+                            std::string_view needle) {
+  if (needle.empty()) {
+    return false;
+  }
+  size_t pos = haystack.find(needle);
+  while (pos != std::string_view::npos) {
+    if (pos % 2 == 0) {
+      return true;
+    }
+    pos = haystack.find(needle, pos + 1);
+  }
+  return false;
+}
+
+std::string FormatBrailleSegments(
+    const std::vector<SpeechMonitor::BrailleSegment>& segments) {
+  std::vector<std::string> parts;
+  parts.reserve(segments.size());
+  for (const auto& segment : segments) {
+    CHECK(!segment.label.empty()) << "BrailleSegment label must not be empty";
+    CHECK(IsValidCellHex(segment.hex)) << "Invalid braille hex in segment '"
+                                       << segment.label << "': " << segment.hex;
+    parts.push_back("\"" + segment.label + "\"=" + segment.hex);
+  }
+  return base::JoinString(parts, " ");
+}
 
 }  // namespace
 
@@ -85,15 +151,19 @@ std::string SpeechMonitor::Expectation::OptionsToString() const {
 }
 
 SpeechMonitor::SpeechMonitor() {
+  weak_this_ = weak_factory_.GetWeakPtr();
   content::TtsController::SkipAddNetworkChangeObserverForTests(true);
   content::TtsController::GetInstance()->SetTtsPlatform(this);
+  BrailleController::SetInstanceForTesting(this);  // IN-TEST
 }
 
 SpeechMonitor::~SpeechMonitor() {
+  BrailleController::SetInstanceForTesting(nullptr);  // IN-TEST
   content::TtsController::GetInstance()->SetTtsPlatform(
       content::TtsPlatform::GetInstance());
-  if (!replay_queue_.empty() || !replayed_queue_.empty())
+  if (!replay_queue_.empty() || !replayed_queue_.empty()) {
     CHECK(replay_called_) << "Expectation was made, but Replay() not called.";
+  }
 }
 
 bool SpeechMonitor::PlatformImplSupported() {
@@ -211,6 +281,68 @@ void SpeechMonitor::FinalizeVoiceOrdering(
 
 void SpeechMonitor::RefreshVoices() {}
 
+void SpeechMonitor::SetBrailleDisplayConnected(bool available,
+                                               unsigned int cols,
+                                               unsigned int rows,
+                                               unsigned int cell_size) {
+  {
+    base::AutoLock lock(braille_lock_);
+    braille_available_ = available;
+    braille_cols_ = available ? cols : 0;
+    braille_rows_ = available ? rows : 0;
+    braille_cell_size_ = available ? cell_size : 0;
+  }
+  BrailleController::NotifyDisplayStateChangedForTesting(  // IN-TEST
+      *GetDisplayState());
+}
+
+void SpeechMonitor::SendBrailleKeyEvent(const KeyEvent& event) {
+  BrailleController::NotifyKeyEventForTesting(event);  // IN-TEST
+}
+
+void SpeechMonitor::ClearBrailleWrites() {
+  braille_queue_.clear();
+  last_matched_braille_.reset();
+}
+
+std::unique_ptr<DisplayState> SpeechMonitor::GetDisplayState() {
+  auto state = std::make_unique<DisplayState>();
+  base::AutoLock lock(braille_lock_);
+  state->available = braille_available_;
+  if (braille_available_) {
+    state->text_column_count = braille_cols_;
+    state->text_row_count = braille_rows_;
+    state->cell_size = braille_cell_size_;
+  }
+  return state;
+}
+
+void SpeechMonitor::WriteDots(const std::vector<uint8_t>& cells,
+                              unsigned int cols,
+                              unsigned int rows) {
+  content::GetUIThreadTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce(&SpeechMonitor::OnBrailleWriteOnUI, weak_this_,
+                                cells, cols, rows));
+}
+
+void SpeechMonitor::AddObserver(BrailleObserver* observer) {
+  extensions::api::braille_display_private::StubBrailleController::GetInstance()
+      ->AddObserver(observer);
+}
+
+void SpeechMonitor::RemoveObserver(BrailleObserver* observer) {
+  extensions::api::braille_display_private::StubBrailleController::GetInstance()
+      ->RemoveObserver(observer);
+}
+
+void SpeechMonitor::OnBrailleWriteOnUI(std::vector<uint8_t> cells,
+                                       unsigned int cols,
+                                       unsigned int rows) {
+  braille_queue_.push_back({CellsToHex(cells), cols, rows});
+  time_of_last_utterance_ = base::TimeTicks::Now();
+  MaybeContinueReplay();
+}
+
 void SpeechMonitor::ExpectSpeech(const Expectation& expectation,
                                  const base::Location& location) {
   CHECK(!replay_loop_runner_.get());
@@ -243,8 +375,9 @@ void SpeechMonitor::ExpectNextSpeechIsNot(const std::string& text,
   CHECK(!replay_loop_runner_.get());
   replay_queue_.push_back(
       {[this, text]() {
-         if (utterance_queue_.empty())
+         if (utterance_queue_.empty()) {
            return false;
+         }
 
          return text != utterance_queue_.front().text;
        },
@@ -256,8 +389,9 @@ void SpeechMonitor::ExpectNextSpeechIsNotPattern(
     const base::Location& location) {
   CHECK(!replay_loop_runner_.get());
   replay_queue_.push_back({[this, pattern]() {
-                             if (utterance_queue_.empty())
+                             if (utterance_queue_.empty()) {
                                return false;
+                             }
 
                              return !base::MatchPattern(
                                  utterance_queue_.front().text, pattern);
@@ -283,32 +417,101 @@ void SpeechMonitor::Call(std::function<void()> func,
                            "Call() " + location.ToString()});
 }
 
+void SpeechMonitor::WaitForBraille(std::vector<BrailleSegment> segments,
+                                   const base::Location& location) {
+  CHECK(!replay_loop_runner_.get());
+  CHECK(!segments.empty());
+
+  std::string description = FormatBrailleSegments(segments);
+  std::string expected_hex;
+  for (const BrailleSegment& segment : segments) {
+    expected_hex += segment.hex;
+  }
+
+  replay_queue_.push_back(
+      {[this, expected_hex]() {
+         auto itr = std::ranges::find_if(
+             braille_queue_,
+             [&expected_hex](const SpeechMonitorBrailleWrite& write) {
+               return ContainsCellAlignedHex(write.hex, expected_hex);
+             });
+         if (itr != braille_queue_.end()) {
+           last_matched_braille_ = *itr;
+           braille_queue_.erase(braille_queue_.begin(), itr + 1);
+           return true;
+         }
+         return false;
+       },
+       "WaitForBraille(" + description + ") " + location.ToString()});
+}
+
+void SpeechMonitor::ExpectLastBrailleExcludes(
+    std::vector<BrailleSegment> forbidden_segments,
+    const base::Location& location) {
+  CHECK(!replay_loop_runner_.get());
+  CHECK(!forbidden_segments.empty());
+
+  std::string description = FormatBrailleSegments(forbidden_segments);
+  replay_queue_.push_back(
+      {[this, forbidden = std::move(forbidden_segments), location]() {
+         const SpeechMonitorBrailleWrite* target =
+             last_matched_braille_.has_value()
+                 ? &*last_matched_braille_
+                 : (braille_queue_.empty() ? nullptr : &braille_queue_.back());
+         if (!target) {
+           ADD_FAILURE_AT(location.file_name(), location.line_number())
+               << "Expected a recorded braille write before checking "
+                  "exclusions.";
+           return true;
+         }
+         for (const BrailleSegment& segment : forbidden) {
+           if (ContainsCellAlignedHex(target->hex, segment.hex)) {
+             ADD_FAILURE_AT(location.file_name(), location.line_number())
+                 << "Unexpected braille segment '" << segment.label << "' ("
+                 << segment.hex << " / " << HexToUnicodeBraille(segment.hex)
+                 << ") in write: " << target->hex << " ("
+                 << HexToUnicodeBraille(target->hex) << ")";
+             return true;
+           }
+         }
+         return true;
+       },
+       "ExpectLastBrailleExcludes(" + description + ") " +
+           location.ToString()});
+}
+
 void SpeechMonitor::Replay() {
   replay_called_ = true;
   MaybeContinueReplay();
 }
 
 void SpeechMonitor::MaybeContinueReplay() {
-  // This method can be called prior to Replay() being called.
-  if (!replay_called_)
+  // This method can be called prior to Replay() being called, or re-entrantly
+  // if a replay step pumps a nested message loop (e.g. WaitForBraille RunJS).
+  if (!replay_called_ || in_continue_replay_step_) {
     return;
+  }
 
-  auto it = replay_queue_.begin();
-  while (it != replay_queue_.end()) {
-    ReplayArgs current = *it;
-    it = replay_queue_.erase(it);
-    if (current.first()) {
-      // Careful here; the above callback may have triggered more speech which
-      // causes |MaybeContinueReplay| to be called recursively. We have to
-      // ensure to check |replay_queue_| here.
-      if (replay_queue_.empty())
+  {
+    base::AutoReset<bool> step_guard(&in_continue_replay_step_, true);
+    auto it = replay_queue_.begin();
+    while (it != replay_queue_.end()) {
+      ReplayArgs current = *it;
+      it = replay_queue_.erase(it);
+      if (current.first()) {
+        // Careful here; the above callback may have triggered more speech
+        // which appended to |utterance_queue_| for the next iteration.
+        if (replay_queue_.empty()) {
+          break;
+        }
+
+        replayed_queue_.push_back(current.second);
+        it = replay_queue_.begin();
+      } else {
+        replay_queue_.insert(replay_queue_.begin(), current);
+        it = replay_queue_.begin();
         break;
-
-      replayed_queue_.push_back(current.second);
-    } else {
-      replay_queue_.insert(replay_queue_.begin(), current);
-      it = replay_queue_.begin();
-      break;
+      }
     }
   }
 
@@ -335,17 +538,20 @@ void SpeechMonitor::MaybePrintExpectations() {
     return;
   }
 
-  if (last_replay_queue_size_ == replay_queue_.size())
+  if (last_replay_queue_size_ == replay_queue_.size()) {
     return;
+  }
 
   last_replay_queue_size_ = replay_queue_.size();
   std::vector<std::string> replay_queue_descriptions;
-  for (const auto& pair : replay_queue_)
+  for (const auto& pair : replay_queue_) {
     replay_queue_descriptions.push_back(pair.second);
+  }
 
   std::vector<std::string> utterance_queue_descriptions;
-  for (const auto& item : utterance_queue_)
+  for (const auto& item : utterance_queue_) {
     utterance_queue_descriptions.push_back("\"" + item.text + "\"");
+  }
 
   std::stringstream output;
   output << "Still waiting for expectation(s).\n";
@@ -356,6 +562,15 @@ void SpeechMonitor::MaybePrintExpectations() {
   if (!utterance_queue_descriptions.empty()) {
     output << "\n\npending speech utterances...\n"
            << base::JoinString(utterance_queue_descriptions, "\n");
+  }
+  if (!braille_queue_.empty()) {
+    std::vector<std::string> braille_descriptions;
+    for (const auto& write : braille_queue_) {
+      braille_descriptions.push_back(write.hex + " (" +
+                                     HexToUnicodeBraille(write.hex) + ")");
+    }
+    output << "\n\npending braille writes...\n"
+           << base::JoinString(braille_descriptions, "\n");
   }
   if (!replayed_queue_.empty()) {
     output << "\n\nSatisfied expectations...\n"

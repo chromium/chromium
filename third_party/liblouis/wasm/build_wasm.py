@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+"""Builds standalone WebAssembly binary and table archive for Liblouis.
+
+Uses Chromium's in-tree Clang with target wasm32-unknown-unknown and wasm-ld.
+"""
+
+import argparse
+import glob
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+
+
+def get_default_tools(src_root):
+  llvm_bin = os.path.join(
+      src_root, 'third_party', 'llvm-build', 'Release+Asserts', 'bin'
+  )
+  ext = '.exe' if sys.platform == 'win32' else ''
+  clang = os.path.join(llvm_bin, f'clang{ext}')
+  wasm_ld = os.path.join(llvm_bin, f'wasm-ld{ext}')
+  return clang, wasm_ld
+
+
+def pack_tables(tables_dir, extra_files, out_file):
+  entries = []
+  all_paths = []
+  table_files = sorted(glob.glob(os.path.join(tables_dir, '*')))
+  for path in table_files:
+    if os.path.isfile(path) and path.endswith(
+        ('.ctb', '.cti', '.uti', '.dic', '.dis', '.utb')
+    ):
+      entries.append((os.path.basename(path), path))
+      all_paths.append(path)
+
+  for name, path in extra_files:
+    if os.path.isfile(path):
+      entries.append((name, path))
+      all_paths.append(path)
+
+  os.makedirs(os.path.dirname(os.path.abspath(out_file)), exist_ok=True)
+  with open(out_file, 'wb') as out:
+    out.write(b'LOUS')
+    out.write(struct.pack('<I', len(entries)))
+    for name, path in entries:
+      name_bytes = name.encode('utf-8') + b'\0'
+      with open(path, 'rb') as f:
+        data = f.read()
+      out.write(struct.pack('<H', len(name_bytes)))
+      out.write(name_bytes)
+      out.write(struct.pack('<I', len(data)))
+      out.write(data)
+
+  return all_paths
+
+
+def main():
+  parser = argparse.ArgumentParser(description=__doc__)
+  parser.add_argument(
+      '--output-dir',
+      required=True,
+      help='Directory to output liblouis_wasm.wasm and liblouis_wasm.data',
+  )
+  parser.add_argument('--clang-path', help='Path to in-tree clang binary')
+  parser.add_argument('--wasm-ld-path', help='Path to in-tree wasm-ld binary')
+  parser.add_argument(
+      '--depfile', help='Path to write depfile for Ninja build tracking'
+  )
+  args = parser.parse_args()
+
+  wasm_dir = os.path.dirname(os.path.abspath(__file__))
+  liblouis_dir = os.path.dirname(wasm_dir)
+  src_root = os.path.abspath(os.path.join(liblouis_dir, '..', '..'))
+
+  clang = args.clang_path
+  wasm_ld = args.wasm_ld_path
+  if not clang or not wasm_ld:
+    default_clang, default_wasm_ld = get_default_tools(src_root)
+    if not clang:
+      clang = default_clang
+    if not wasm_ld:
+      wasm_ld = default_wasm_ld
+
+  if not os.path.isfile(clang) or not os.path.isfile(wasm_ld):
+    sys.exit(f'Error: Could not locate in-tree clang ({clang}) or wasm-ld ({wasm_ld})')
+
+  c_src_dir = os.path.join(liblouis_dir, 'src', 'liblouis')
+  overrides_dir = os.path.join(liblouis_dir, 'overrides', 'liblouis')
+  include_dir = os.path.join(wasm_dir, 'include')
+  tables_dir = os.path.join(liblouis_dir, 'src', 'tables')
+  cvox_common = os.path.join(liblouis_dir, 'cvox-common.cti')
+
+  c_files = [
+      os.path.join(c_src_dir, 'commonTranslationFunctions.c'),
+      os.path.join(c_src_dir, 'compileTranslationTable.c'),
+      os.path.join(c_src_dir, 'logging.c'),
+      os.path.join(c_src_dir, 'lou_backTranslateString.c'),
+      os.path.join(c_src_dir, 'lou_translateString.c'),
+      os.path.join(c_src_dir, 'pattern.c'),
+      os.path.join(c_src_dir, 'utils.c'),
+      os.path.join(wasm_dir, 'shim.c'),
+  ]
+
+  compile_flags = [
+      '--target=wasm32-unknown-unknown',
+      '-nostdlib',
+      '-fno-builtin',
+      '-O2',
+      '-DHAVE_CONFIG_H',
+      # TODO(crbug.com/538004267): Drop once src/ rolls past upstream c4246aefe0.
+      '-Wno-int-conversion',
+      f'-isystem{include_dir}',
+      f'-I{wasm_dir}',
+      f'-I{overrides_dir}',
+      f'-I{c_src_dir}',
+      '-DSIZEOF_INT=4',
+      '-DSIZEOF_VOID_P=4',
+  ]
+
+  os.makedirs(args.output_dir, exist_ok=True)
+  out_wasm = os.path.join(args.output_dir, 'liblouis_wasm.wasm')
+  out_data = os.path.join(args.output_dir, 'liblouis_wasm.data')
+
+  with tempfile.TemporaryDirectory() as tmp_dir:
+    obj_files = []
+    for c_file in c_files:
+      obj = os.path.join(tmp_dir, os.path.basename(c_file) + '.o')
+      cmd = [clang] + compile_flags + ['-c', c_file, '-o', obj]
+      subprocess.run(cmd, check=True)
+      obj_files.append(obj)
+
+    link_flags = [
+        '--no-entry',
+        '--error-limit=0',
+        '-z',
+        'stack-size=8388608',
+        '--initial-memory=33554432',
+        '--export=malloc',
+        '--export=free',
+        '--export=load_tables_archive',
+        '--export=lou_translate',
+        '--export=lou_backTranslateString',
+        '--export=lou_checkTable',
+        '--export=lou_free',
+        '-O2',
+        '-o',
+        out_wasm,
+    ]
+    subprocess.run([wasm_ld] + link_flags + obj_files, check=True)
+
+  # Pack braille tables archive
+  table_paths = pack_tables(
+      tables_dir, [('cvox-common.cti', cvox_common)], out_data
+  )
+
+  if args.depfile:
+    sys.path.insert(0, os.path.join(src_root, 'build'))
+    import action_helpers
+
+    cwd = os.getcwd()
+    all_inputs = c_files + table_paths
+    rel_inputs = [os.path.relpath(p, cwd) for p in all_inputs]
+    action_helpers.write_depfile(
+        args.depfile, os.path.relpath(out_data, cwd), rel_inputs
+    )
+
+
+if __name__ == '__main__':
+  main()

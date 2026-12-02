@@ -29,12 +29,12 @@ template("liblouis_library") {
     forward_variables_from(invoker, [ "testonly" ])
     visibility = [ ":$final_target_name" ]
     sources = [
-      "//third_party/liblouis/wasm/liblouis_wasm.data",
-      "//third_party/liblouis/wasm/liblouis_wasm.js",
-      "//third_party/liblouis/wasm/liblouis_wasm.wasm",
+      "$root_gen_dir/third_party/liblouis/wasm/liblouis_wasm.data",
+      "$root_gen_dir/third_party/liblouis/wasm/liblouis_wasm.wasm",
       "//third_party/liblouis/wasm/liblouis_wrapper.js",
     ]
     outputs = [ "$dest_dir/{{source_file_part}}" ]
+    deps = [ "//third_party/liblouis:build_liblouis_wasm" ]
   }
 
   group(target_name) {

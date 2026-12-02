@@ -7,11 +7,18 @@
 
 #include <map>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "base/containers/circular_deque.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
 #include "base/time/time.h"
+#include "chrome/browser/extensions/api/braille_display_private/braille_controller.h"
 #include "content/public/browser/tts_platform.h"
 
 // TODO(katie): This may need to move into Content as part of the TTS refactor.
@@ -30,17 +37,26 @@ struct SpeechMonitorUtterance {
   std::string lang;
 };
 
-// For testing purpose installs itself as the platform speech synthesis engine,
-// allowing it to intercept all speech calls. Provides an api to make
-// asynchronous function calls and expectations about resulting speech.
-class SpeechMonitor : public content::TtsPlatform {
+struct SpeechMonitorBrailleWrite {
+  std::string hex;
+  unsigned int cols = 0;
+  unsigned int rows = 0;
+};
+
+// For testing purpose installs itself as both the platform speech synthesis
+// engine (TtsPlatform) and the active BrailleController backend, allowing it to
+// intercept all speech and braille output. Provides an api to make asynchronous
+// function calls and expectations about resulting speech and braille.
+class SpeechMonitor
+    : public content::TtsPlatform,
+      public extensions::api::braille_display_private::BrailleController {
  public:
   SpeechMonitor();
 
   SpeechMonitor(const SpeechMonitor&) = delete;
   SpeechMonitor& operator=(const SpeechMonitor&) = delete;
 
-  virtual ~SpeechMonitor();
+  ~SpeechMonitor() override;
 
   // Holds an expectation for utterances.
   class Expectation {
@@ -84,6 +100,28 @@ class SpeechMonitor : public content::TtsPlatform {
     std::vector<std::string> disallowed_text_;
   };
 
+  // Human-readable braille segment pairing an inline label (e.g. "for", " ",
+  // "[bold]") with its expected dot-pattern hex bytes (2 hex digits per cell).
+  struct BrailleSegment {
+    std::string label;
+    std::string hex;
+  };
+
+  // Simulates attaching/detaching a braille display and notifies registered
+  // BrailleController observers.
+  void SetBrailleDisplayConnected(bool available,
+                                  unsigned int cols = 40,
+                                  unsigned int rows = 1,
+                                  unsigned int cell_size = 8);
+
+  // Dispatches a simulated braille display key event (dots, panning, etc.) to
+  // registered BrailleController observers.
+  void SendBrailleKeyEvent(
+      const extensions::api::braille_display_private::KeyEvent& event);
+
+  // Clears queued and previously matched braille display writes.
+  void ClearBrailleWrites();
+
   // Use these apis if you want to write an async test e.g.
   // sm_.ExpectSpeech("foo");
   // sm_.Call([this]() { DoSomething(); })
@@ -116,6 +154,16 @@ class SpeechMonitor : public content::TtsPlatform {
   // Adds a call to be included in replay.
   void Call(std::function<void()> func,
             const base::Location& location = FROM_HERE);
+
+  // Waits until a braille display write received through BrailleController
+  // contains the concatenated cell-aligned hex bytes of |segments|.
+  void WaitForBraille(std::vector<BrailleSegment> segments,
+                      const base::Location& location = FROM_HERE);
+
+  // Verifies the last matched braille display write (or latest write if none
+  // was matched yet) excludes each forbidden segment's cell-aligned hex bytes.
+  void ExpectLastBrailleExcludes(std::vector<BrailleSegment> forbidden_segments,
+                                 const base::Location& location = FROM_HERE);
 
 #pragma clang diagnostic pop
 
@@ -170,6 +218,20 @@ class SpeechMonitor : public content::TtsPlatform {
   void FinalizeVoiceOrdering(std::vector<content::VoiceData>& voices) override;
   void RefreshVoices() override;
 
+  // BrailleController implementation.
+  std::unique_ptr<extensions::api::braille_display_private::DisplayState>
+  GetDisplayState() override;
+  void WriteDots(const std::vector<uint8_t>& cells,
+                 unsigned int cols,
+                 unsigned int rows) override;
+  void AddObserver(extensions::api::braille_display_private::BrailleObserver*
+                       observer) override;
+  void RemoveObserver(extensions::api::braille_display_private::BrailleObserver*
+                          observer) override;
+
+  void OnBrailleWriteOnUI(std::vector<uint8_t> cells,
+                          unsigned int cols,
+                          unsigned int rows);
   void MaybeContinueReplay();
   void MaybePrintExpectations();
 
@@ -210,10 +272,20 @@ class SpeechMonitor : public content::TtsPlatform {
   std::vector<std::string> repeated_speech_;
 
   bool send_word_events_and_wait_to_finish_ = false;
+  bool in_continue_replay_step_ = false;
   std::string utterance_ = "";
   int utterance_id_ = -1;
   base::OnceCallback<void(bool)> on_speak_finished_;
 
+  base::Lock braille_lock_;
+  bool braille_available_ GUARDED_BY(braille_lock_) = false;
+  unsigned int braille_cols_ GUARDED_BY(braille_lock_) = 0;
+  unsigned int braille_rows_ GUARDED_BY(braille_lock_) = 0;
+  unsigned int braille_cell_size_ GUARDED_BY(braille_lock_) = 0;
+  base::circular_deque<SpeechMonitorBrailleWrite> braille_queue_;
+  std::optional<SpeechMonitorBrailleWrite> last_matched_braille_;
+
+  base::WeakPtr<SpeechMonitor> weak_this_;
   base::WeakPtrFactory<SpeechMonitor> weak_factory_{this};
 };
 

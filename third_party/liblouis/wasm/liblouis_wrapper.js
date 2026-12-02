@@ -3,255 +3,388 @@
 // found in the LICENSE file.
 
 /**
- * @fileoverview Liblouis wrapper.
+ * @fileoverview Self-contained Liblouis WebAssembly worker wrapper.
+ * Receives JSON-RPC messages from ChromeVox and translates braille via
+ * Liblouis WebAssembly exports.
  */
+
+'use strict';
 
 /**
- * A utility class that acts as a memory pool and wraps the wasm module.
+ * A lightweight memory pool tracking allocations in Wasm linear memory.
  */
-function WasmMemPool(module) {
-  this.module = module;
+class WasmMemPool {
+  /**
+   * @param {!WebAssembly.Instance} instance
+   */
+  constructor(instance) {
+    this.exports_ = instance.exports;
+    this.ptrs_ = [];
+    this.encoder_ = new TextEncoder();
+  }
 
-  this.ptrs_ = [];
-}
-
-WasmMemPool.prototype = {
-  malloc: function(bytes) {
-    const ptr = this.module._malloc(bytes);
+  /**
+   * Allocates |bytes| in Wasm memory and records the pointer for cleanup.
+   * @param {number} bytes
+   * @return {number} Pointer in Wasm memory.
+   */
+  malloc(bytes) {
+    const ptr = this.exports_.malloc(bytes);
+    if (!ptr) {
+      throw new Error(`Wasm malloc failed for ${bytes} bytes.`);
+    }
     this.ptrs_.push(ptr);
     return ptr;
-  },
+  }
 
-  allocate: function(array, type) {
-    const ptr = this.module.allocate(array, this.module.ALLOC_NORMAL);
-    this.ptrs_.push(ptr);
+  /**
+   * Copies a null-terminated UTF-8 string into Wasm memory.
+   * @param {string} str
+   * @return {number} Pointer in Wasm memory.
+   */
+  allocateString(str) {
+    const encoded = this.encoder_.encode(str);
+    const ptr = this.malloc(encoded.length + 1);
+    const u8 =
+        new Uint8Array(this.exports_.memory.buffer, ptr, encoded.length + 1);
+    u8.set(encoded);
+    u8[encoded.length] = 0;
     return ptr;
-  },
+  }
 
-  freeAll: function() {
-    this.ptrs_.forEach((ptr) => {
-      this.module._free(ptr);
-    });
+  /**
+   * Frees all allocations tracked by this pool.
+   */
+  freeAll() {
+    for (let i = 0; i < this.ptrs_.length; i++) {
+      this.exports_.free(this.ptrs_[i]);
+    }
     this.ptrs_ = [];
   }
-};
-
-function LiblouisWrapper() {
-  self.addEventListener('message', (message) => {
-    const command = JSON.parse(message.data);
-    switch (command.command) {
-      case 'CheckTable':
-        this.checkTable(command);
-        break;
-      case 'Translate':
-        this.translate(command);
-        break;
-      case 'BackTranslate':
-        this.backTranslate(command);
-        break;
-      case 'load':
-        this.initWasm(command);
-        break;
-    }
-  });
-
-  importScripts('liblouis_wasm.js');
 }
 
-LiblouisWrapper.prototype = {
-  initWasm: function(message) {
-    if (!self.liblouisBuild) {
-      setTimeout(this.initWasm.bind(this, message), 20);
-      return;
+class LiblouisWrapper {
+  constructor() {
+    this.exports_ = null;
+    this.pool_ = null;
+
+    if (typeof self !== 'undefined' &&
+        typeof self.addEventListener === 'function') {
+      self.addEventListener('message', (message) => {
+        let command;
+        try {
+          command = JSON.parse(message.data);
+        } catch (e) {
+          console.error('Invalid JSON message to LiblouisWrapper:', e);
+          return;
+        }
+
+        switch (command.command) {
+          case 'load':
+            this.initWasm(command);
+            break;
+          case 'CheckTable':
+            this.checkTable(command);
+            break;
+          case 'Translate':
+            this.translate(command);
+            break;
+          case 'BackTranslate':
+            this.backTranslate(command);
+            break;
+          default:
+            console.error('Unknown Liblouis command:', command.command);
+            break;
+        }
+      });
     }
-    liblouisBuild().then((module) => {
-      this.module = module;
-      this.pool_ = new WasmMemPool(this.module);
+  }
+
+  /**
+   * Returns a fresh DataView over Wasm memory (handles memory growth).
+   * @return {!DataView}
+   */
+  getView_() {
+    return new DataView(this.exports_.memory.buffer);
+  }
+
+  /**
+   * Asynchronously loads the WebAssembly module and bundled tables archive.
+   * @param {!Object} command
+   */
+  async initWasm(command) {
+    try {
+      const [wasmResp, dataResp] = await Promise.all([
+        fetch('liblouis_wasm.wasm'),
+        fetch('liblouis_wasm.data'),
+      ]);
+      if (!wasmResp.ok) {
+        throw new Error(
+            `Failed to fetch liblouis_wasm.wasm: ${wasmResp.status}`);
+      }
+      if (!dataResp.ok) {
+        throw new Error(
+            `Failed to fetch liblouis_wasm.data: ${dataResp.status}`);
+      }
+      const [wasmBytes, dataBuf] = await Promise.all([
+        wasmResp.arrayBuffer(),
+        dataResp.arrayBuffer(),
+      ]);
+      const dataBytes = new Uint8Array(dataBuf);
+
+      const res = await WebAssembly.instantiate(wasmBytes, {});
+      this.exports_ = res.instance.exports;
+      this.pool_ = new WasmMemPool(res.instance);
+
+      // Load pre-packaged tables archive into Wasm memory.
+      const dataPtr = this.exports_.malloc(dataBytes.length);
+      if (!dataPtr) {
+        throw new Error(
+            `Wasm malloc failed for tables archive (${dataBytes.length} bytes).`);
+      }
+      new Uint8Array(this.exports_.memory.buffer, dataPtr, dataBytes.length)
+          .set(dataBytes);
+      const loadedTables =
+          this.exports_.load_tables_archive(dataPtr, dataBytes.length);
+      if (loadedTables <= 0) {
+        throw new Error('Failed to load liblouis tables archive.');
+      }
 
       const reply = {
         loaded: true,
         success: true,
-        in_reply_to: message['message_id']
+        in_reply_to: command['message_id'],
       };
       self.postMessage(JSON.stringify(reply));
-    });
-  },
+    } catch (e) {
+      this.exports_ = null;
+      this.pool_ = null;
+      console.error('Failed to initialize Liblouis WebAssembly:', e);
+      const reply = {
+        loaded: false,
+        success: false,
+        error: e.toString(),
+        in_reply_to: command['message_id'],
+      };
+      self.postMessage(JSON.stringify(reply));
+    }
+  }
 
+  /**
+   * Verifies table availability and validity.
+   * @param {!Object} command
+   */
+  checkTable(command) {
+    const messageId = command['message_id'];
+    if (!this.exports_) {
+      self.postMessage(JSON.stringify({
+        in_reply_to: messageId,
+        success: false,
+      }));
+      return;
+    }
 
-  checkTable: function(command) {
-    // Free any loaded tables.
-    this.module._lou_free();
+    let msg;
+    try {
+      this.exports_.lou_free();
 
-    const tableNames = command['table_names'];
-    const tableNamesPtr =
-        this.pool_.allocate(this.module.intArrayFromString(tableNames));
-    const tableCount = this.module._lou_checkTable(tableNamesPtr);
-    this.pool_.freeAll();
-    const msg = {in_reply_to: command['message_id'], success: tableCount > 0};
+      const tableNames = command['table_names'];
+      const tableNamesPtr = this.pool_.allocateString(tableNames);
+      const tableCount = this.exports_.lou_checkTable(tableNamesPtr);
+      msg = {
+        in_reply_to: messageId,
+        success: tableCount > 0,
+      };
+    } catch (e) {
+      console.error('Liblouis CheckTable error:', e);
+      msg = {
+        in_reply_to: messageId,
+        success: false,
+        error: e.toString(),
+      };
+    } finally {
+      this.pool_.freeAll();
+    }
     self.postMessage(JSON.stringify(msg));
-  },
+  }
 
-  translate: function(command) {
+  /**
+   * Handles forward translation requests.
+   * @param {!Object} command
+   */
+  translate(command) {
     this.translateOrBackTranslate_(
         command['table_names'], command['text'], command['message_id'],
         command['form_type_map']);
-  },
+  }
 
-  backTranslate: function(command) {
+  /**
+   * Handles back-translation requests.
+   * @param {!Object} command
+   */
+  backTranslate(command) {
     this.translateOrBackTranslate_(
-        command['table_names'], command['cells'], command['message_id'], null,
-        true);
-  },
+        command['table_names'], command['cells'], command['message_id'],
+        /*formTypeMap=*/ null, /*backTranslate=*/ true);
+  }
 
-  translateOrBackTranslate_: function(
+  /**
+   * Performs forward translation or back-translation.
+   * @private
+   */
+  translateOrBackTranslate_(
       tableNames, contents, messageId, formTypeMap, backTranslate) {
-    const tableNamesPtr =
-        this.pool_.allocate(this.module.intArrayFromString(tableNames));
-
-    let formTypeMapPtr = 0;
-    if (formTypeMap) {
-      formTypeMapPtr = this.pool_.malloc(formTypeMap.length * 4);
-      for (let i = 0; i < formTypeMap.length; i++) {
-        this.module.setValue(formTypeMapPtr + i * 4, formTypeMap[i], 'i32');
-      }
+    if (!this.exports_) {
+      self.postMessage(JSON.stringify({
+        in_reply_to: messageId,
+        success: false,
+      }));
+      return;
     }
 
-    // |tableNamesPtr| is a char* natively.
+    let msg = null;
+    try {
+      const tableNamesPtr = this.pool_.allocateString(tableNames);
 
-    // The backtranslated string is encoded as 2-hex characters, which equal one
-    // byte. The forward translated string is an ordinary js string. Both
-    // require a null terminator.
-    const inLen =
-        backTranslate ? (contents.length / 2 + 1) : (contents.length + 1);
+      // The backtranslated string is encoded as 2-hex characters per byte.
+      // The forward translated string is an ordinary JS string.
+      const inLen =
+          backTranslate ? (contents.length / 2 + 1) : (contents.length + 1);
+      const inBufPtr = this.pool_.malloc(inLen * 2);
 
-    // |inBufPtr| and |outBufPtr| are both widechar*. (i.e. 2-byte characters).
-    const inBufPtr = this.pool_.malloc(inLen * 2);
-
-    if (backTranslate) {
-      // |contents| is a hex encoded string. Two characters encodes a byte.
-      if (contents.length % 2 != 0) {
-        throw 'Expected contents to be of even length.';
-      }
-
-      for (let i = 0; i < contents.length; i = i + 2) {
-        // Always set the high order bit to ensure empty cells are not ignored.
-        let twoBytes = 0x8000;
-        twoBytes |= parseInt(contents[i], 16) << 4;
-        twoBytes |= parseInt(contents[i + 1], 16);
-        this.module.setValue(inBufPtr + i, twoBytes, 'i16');
-      }
-    } else {
-      // This method takes its length in bytes.
-      this.module.stringToUTF16(contents, inBufPtr, inLen * 2);
-    }
-
-    // Liblouis expects a null terminator.
-    this.module.setValue(inBufPtr + (inLen - 1) * 2, 0, 'i16');
-
-    // LibLouis writes how many characters of |inBuf| are consumed into this int
-    // pointer.
-    const inLenPtr = this.pool_.malloc(4);
-
-    // We need to gradually increase |outLen| since we can't precompute the
-    // length given by liblouis.
-    let outLen = inLen;
-    const maxAlloc = (inLen + 1) * 8;
-    let msg;
-    while (outLen < maxAlloc) {
-      // This is required as consecutive tries to [back]Translate requires
-      // resetting the value of this int pointer.
-      this.module.setValue(inLenPtr, inLen, 'i32');
-
-      // A widechar*.
-      const outBufPtr = this.pool_.malloc(outLen * 2);
-      const outLenPtr = this.pool_.malloc(4);
-      this.module.setValue(outLenPtr, outLen, 'i32');
-      let brailleToTextPtr;
-      let textToBraillePtr;
       if (backTranslate) {
-        this.module._lou_backTranslateString(
-            tableNamesPtr, inBufPtr, inLenPtr, outBufPtr, outLenPtr, 0, 0,
-            4 /* dots */);
+        if (contents.length % 2 !== 0) {
+          throw new Error('Expected contents to be of even length.');
+        }
+        const view = this.getView_();
+        for (let i = 0; i < contents.length; i += 2) {
+          let twoBytes = 0x8000;
+          twoBytes |= parseInt(contents[i], 16) << 4;
+          twoBytes |= parseInt(contents[i + 1], 16);
+          view.setInt16(inBufPtr + i, twoBytes, true);
+        }
       } else {
-        // These two refer to an array of integers.
-        brailleToTextPtr = this.pool_.malloc(outLen * 4);
-        textToBraillePtr = this.pool_.malloc(outLen * 4);
-
-        this.module._lou_translate(
-            tableNamesPtr, inBufPtr, inLenPtr, outBufPtr, outLenPtr,
-            formTypeMapPtr, 0, textToBraillePtr, brailleToTextPtr, 0,
-            4 /* dots */);
+        const view = this.getView_();
+        for (let i = 0; i < contents.length; i++) {
+          view.setUint16(inBufPtr + i * 2, contents.charCodeAt(i), true);
+        }
       }
+      // Null terminator.
+      this.getView_().setInt16(inBufPtr + (inLen - 1) * 2, 0, true);
 
-      // If the entire inBuf was not consumed, it means outBuf was not large
-      // enough, so we need to try again. LibLouis is loose with its |inLenPtr|
-      // values. It sometimes consumes the null terminator, it sometimes
-      // doesn't.
-      const actualInLen = this.module.getValue(inLenPtr, 'i32');
-      const actualOutLen = this.module.getValue(outLenPtr, 'i32');
-      if ((inLen - 1) <= actualInLen && actualOutLen > 0) {
-        msg = {in_reply_to: messageId, success: true};
-        if (backTranslate) {
-          let outBuf = '';
-          for (let i = 0; i < actualOutLen; i++) {
-            outBuf += String.fromCharCode(
-                this.module.getValue(outBufPtr + i * 2, 'i16'));
+      const inLenPtr = this.pool_.malloc(4);
+      let outLen = inLen;
+      const maxAlloc = (inLen + 1) * 8;
+
+      while (outLen < maxAlloc) {
+        this.getView_().setInt32(inLenPtr, inLen, true);
+
+        const outBufPtr = this.pool_.malloc(outLen * 2);
+        const outLenPtr = this.pool_.malloc(4);
+        this.getView_().setInt32(outLenPtr, outLen, true);
+
+        let formTypeMapPtr = 0;
+        if (!backTranslate && formTypeMap && formTypeMap.length > 0) {
+          const typeformLen = Math.max(inLen, outLen);
+          formTypeMapPtr = this.pool_.malloc(typeformLen * 2);
+          const view = this.getView_();
+          const copyLen = Math.min(formTypeMap.length, inLen - 1);
+          for (let i = 0; i < copyLen; i++) {
+            view.setUint16(formTypeMapPtr + i * 2, formTypeMap[i], true);
           }
-          msg['text'] = outBuf;
-        } else {
-          msg['cells'] = this.getHexEncoding_(outBufPtr, actualOutLen);
-          msg['text_to_braille'] =
-              this.getIntArray(textToBraillePtr, actualInLen);
-          msg['braille_to_text'] =
-              this.getIntArray(brailleToTextPtr, actualOutLen);
+          for (let i = copyLen; i < typeformLen; i++) {
+            view.setUint16(formTypeMapPtr + i * 2, 0, true);
+          }
         }
 
-        // TODO(accessibility): this check controls a workaround for a
-        // regression in LibLouis 3.21. It used to work in 3.19. The issue is
-        // that sometimes, LibLouis sets an empty translation result which
-        // appears to be valid, but requires us to increase our output buffer
-        // size to get the non-empty braille translation. Try removing on the
-        // next uprev to LibLouis.
-        if (backTranslate || actualInLen !== 1 || actualOutLen !== 1 ||
-            msg['cells'] !== '00') {
+        let brailleToTextPtr = 0;
+        let textToBraillePtr = 0;
+        let ok = 0;
+        if (backTranslate) {
+          ok = this.exports_.lou_backTranslateString(
+              tableNamesPtr, inBufPtr, inLenPtr, outBufPtr, outLenPtr,
+              /*typeform=*/ 0, /*spacing=*/ 0, /*mode=*/ 4 /* dots */);
+        } else {
+          brailleToTextPtr = this.pool_.malloc(outLen * 4);
+          textToBraillePtr = this.pool_.malloc(outLen * 4);
+          ok = this.exports_.lou_translate(
+              tableNamesPtr, inBufPtr, inLenPtr, outBufPtr, outLenPtr,
+              formTypeMapPtr, /*spacing=*/ 0, textToBraillePtr,
+              brailleToTextPtr, /*cursorPos=*/ 0, /*mode=*/ 4 /* dots */);
+        }
+        if (!ok) {
           break;
         }
+
+        const view = this.getView_();
+        const actualInLen = view.getInt32(inLenPtr, true);
+        const actualOutLen = view.getInt32(outLenPtr, true);
+
+        if ((inLen - 1) <= actualInLen && actualOutLen > 0) {
+          msg = {in_reply_to: messageId, success: true};
+          if (backTranslate) {
+            let outBuf = '';
+            for (let i = 0; i < actualOutLen; i++) {
+              outBuf +=
+                  String.fromCharCode(view.getUint16(outBufPtr + i * 2, true));
+            }
+            msg['text'] = outBuf;
+          } else {
+            msg['cells'] = this.getHexEncoding_(outBufPtr, actualOutLen);
+            msg['text_to_braille'] =
+                this.getIntArray_(textToBraillePtr, actualInLen);
+            msg['braille_to_text'] =
+                this.getIntArray_(brailleToTextPtr, actualOutLen);
+          }
+
+          // Regression workaround for Liblouis empty translation.
+          if (backTranslate || actualInLen !== 1 || actualOutLen !== 1 ||
+              msg['cells'] !== '00') {
+            break;
+          }
+        }
+
+        outLen *= 2;
       }
-
-      outLen = outLen * 2;
+    } catch (e) {
+      console.error('Liblouis translation error:', e);
+      msg = {in_reply_to: messageId, success: false, error: e.toString()};
+    } finally {
+      this.pool_.freeAll();
     }
 
-    if (msg) {
-      self.postMessage(JSON.stringify(msg));
-    }
+    self.postMessage(
+        JSON.stringify(msg || {in_reply_to: messageId, success: false}));
+  }
 
-    this.pool_.freeAll();
-  },
-
-  getHexEncoding_: function(bufPtr, len) {
+  /**
+   * Encodes 16-bit widechar cell buffer into 2-digit hex string per cell.
+   * @private
+   */
+  getHexEncoding_(bufPtr, len) {
+    const view = this.getView_();
     let ret = '';
     for (let i = 0; i < len; i++) {
-      // Note that pointer arithmetic here is in bytes. Each cell is encoded in
-      // 16-bits.
-      let byte = this.module.getValue(bufPtr + i * 2);
-
-      // Ignore the high order bits.
-      byte &= 0x00ff;
+      const byte = view.getUint16(bufPtr + i * 2, true) & 0x00ff;
       ret += LiblouisWrapper.BYTE_TO_HEX[byte >> 4];
       ret += LiblouisWrapper.BYTE_TO_HEX[byte & 0x0f];
     }
-
     return ret;
-  },
+  }
 
-  getIntArray: function(ptr, len) {
+  /**
+   * Reads an int32 array from Wasm memory.
+   * @private
+   */
+  getIntArray_(ptr, len) {
+    const view = this.getView_();
     const ret = [];
     for (let i = 0; i < len; i++) {
-      ret.push(this.module.getValue(ptr + i * 4, 'i32'));
+      ret.push(view.getInt32(ptr + i * 4, true));
     }
     return ret;
   }
-};
+}
 
 LiblouisWrapper.BYTE_TO_HEX = '0123456789abcdef';
 

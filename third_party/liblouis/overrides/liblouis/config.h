@@ -3,4 +3,4 @@
 // found in the LICENSE file.
 
 #define TABLESDIR ""
-#define PACKAGE_VERSION "2.6.0"
+#define PACKAGE_VERSION "3.22.0"

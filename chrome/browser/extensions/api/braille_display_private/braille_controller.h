@@ -20,6 +20,17 @@ class BrailleController {
  public:
   static BrailleController* GetInstance();
 
+  // Registers or clears a test BrailleController backend (such as
+  // ash::test::SpeechMonitor), analogous to TtsController::SetTtsPlatform().
+  // Callers must pass nullptr before destroying |controller|.
+  static void SetInstanceForTesting(BrailleController* controller);
+
+  // Dispatches simulated hardware events to observers attached to the default
+  // stub controller under --test-type.
+  static void NotifyDisplayStateChangedForTesting(
+      const DisplayState& display_state);
+  static void NotifyKeyEventForTesting(const KeyEvent& event);
+
   BrailleController(const BrailleController&) = delete;
   BrailleController& operator=(const BrailleController&) = delete;
 
@@ -38,8 +49,8 @@ class BrailleController {
 // Observer for events from the BrailleController
 class BrailleObserver {
  public:
-  virtual void OnBrailleDisplayStateChanged(
-      const DisplayState& display_state) {}
+  virtual void OnBrailleDisplayStateChanged(const DisplayState& display_state) {
+  }
   virtual void OnBrailleKeyEvent(const KeyEvent& event) {}
 };
 

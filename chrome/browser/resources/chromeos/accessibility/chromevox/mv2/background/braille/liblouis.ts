@@ -161,7 +161,7 @@ export namespace LibLouis {
     ITALIC = 1,
     UNDERLINE = 2,
     BOLD = 4,
-    COMPUTER_BRAILLE = 8,
+    COMPUTER_BRAILLE = 0x0400,
   }
 
   /** Set to {@code true} to enable debug logging of RPC messages. */
@@ -198,9 +198,6 @@ export namespace LibLouis {
             null /*cells*/, null /*textToBraille*/, null /*brailleToText*/);
         return;
       }
-      // TODO(https://crbug.com/1340093): the upstream LibLouis translations for
-      // form type output is broken.
-      formTypeMap = 0;
       const message = {
         'table_names': this.tableNames_,
         text,
