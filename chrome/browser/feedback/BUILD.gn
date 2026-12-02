@@ -57,6 +57,7 @@ source_set("feedback") {
     ]
     public_deps += [
       "//base",
+      "//chrome/browser:memory_details",
       "//chrome/browser/device_identity",
       "//chrome/browser/feedback:feedback_enum",
       "//components/sessions:session_id",
@@ -255,6 +256,7 @@ if (!is_android) {
 
     sources = [
       "report_unsafe_site_dialog_browsertest.cc",
+      "system_logs/chrome_system_logs_fetcher_browsertest.cc",
       "system_logs/log_sources/chrome_internal_log_source_browsertest.cc",
       "system_logs/log_sources/memory_details_log_source_browsertest.cc",
     ]
@@ -286,6 +288,8 @@ if (!is_android) {
         "//chrome/browser/extensions:test_support",
         "//chrome/browser/profiles:profile",
         "//extensions:test_support",
+        "//extensions/browser/api:extensions_api_client",
+        "//extensions/browser/api/feedback_private",
         "//extensions/common",
       ]
     }

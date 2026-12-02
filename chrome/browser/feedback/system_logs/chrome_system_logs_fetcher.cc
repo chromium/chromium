@@ -51,14 +51,16 @@
 
 namespace system_logs {
 
-SystemLogsFetcher* BuildChromeSystemLogsFetcher(Profile* profile,
-                                                bool scrub_data) {
+SystemLogsFetcher* BuildChromeSystemLogsFetcher(
+    Profile* profile,
+    bool scrub_data,
+    MemoryDetails::TabInfo tab_info) {
   SystemLogsFetcher* fetcher = new SystemLogsFetcher(
       scrub_data, base::span(extension_misc::kBuiltInFirstPartyExtensionIds));
 
   fetcher->AddSource(std::make_unique<ChromeInternalLogSource>());
   fetcher->AddSource(std::make_unique<CrashIdsSource>());
-  fetcher->AddSource(std::make_unique<MemoryDetailsLogSource>());
+  fetcher->AddSource(std::make_unique<MemoryDetailsLogSource>(tab_info));
   fetcher->AddSource(std::make_unique<PerformanceLogSource>());
 
 #if BUILDFLAG(ENABLE_SUPERVISED_USERS)

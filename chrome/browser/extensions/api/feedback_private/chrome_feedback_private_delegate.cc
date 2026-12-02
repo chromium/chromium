@@ -14,10 +14,12 @@
 #include "chrome/browser/feedback/feedback_uploader_factory_chrome.h"
 #include "chrome/browser/feedback/show_feedback_page.h"
 #include "chrome/browser/feedback/system_logs/chrome_system_logs_fetcher.h"
+#include "chrome/browser/memory_details.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/simple_message_box.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/feedback/features.h"
 #include "components/feedback/system_logs/system_logs_fetcher.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -117,9 +119,15 @@ base::DictValue ChromeFeedbackPrivateDelegate::GetStrings(
 void ChromeFeedbackPrivateDelegate::FetchSystemInformation(
     content::BrowserContext* context,
     system_logs::SysLogsFetcherCallback callback) const {
+  // Feedback reports identify open tabs by domain rather than by title, unless
+  // the kFeedbackTabDomainsOnly kill switch is disabled.
+  const MemoryDetails::TabInfo tab_info =
+      feedback::features::IsFeedbackTabDomainsOnlyEnabled()
+          ? MemoryDetails::TabInfo::kDomains
+          : MemoryDetails::TabInfo::kTitles;
   // self-deleting object
   auto* fetcher = system_logs::BuildChromeSystemLogsFetcher(
-      Profile::FromBrowserContext(context), /*scrub_data=*/true);
+      Profile::FromBrowserContext(context), /*scrub_data=*/true, tab_info);
   fetcher->Fetch(std::move(callback));
 }
 

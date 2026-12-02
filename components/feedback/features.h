@@ -13,6 +13,10 @@ namespace feedback::features {
 // alongside the definition of their values in the .cc file.
 
 // Alphabetical:
+BASE_DECLARE_FEATURE(kFeedbackTabDomainsOnly);
+
+extern bool IsFeedbackTabDomainsOnlyEnabled();
+
 BASE_DECLARE_FEATURE(kOsFeedbackSaveReportToLocalForE2ETesting);
 
 extern bool IsOsFeedbackSaveReportToLocalForE2ETestingEnabled();
