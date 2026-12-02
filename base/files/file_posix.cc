@@ -266,12 +266,14 @@ void File::Close() {
 
   SCOPED_FILE_TRACE("Close");
   ScopedBlockingCall scoped_blocking_call(FROM_HERE, BlockingType::MAY_BLOCK);
+  file_.reset();
 #if BUILDFLAG(IS_ANDROID)
   if (java_parcel_file_descriptor_) {
     internal::ContentUriClose(java_parcel_file_descriptor_);
+    java_parcel_file_descriptor_.Reset();
   }
 #endif
-  file_.reset();
+  path_.clear();
 }
 
 int64_t File::Seek(Whence whence, int64_t offset) {

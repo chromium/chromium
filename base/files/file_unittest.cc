@@ -454,6 +454,31 @@ TEST(FileTest, OpenAndroidDocument) {
             OpenAndroidDocument(content_uri, AndroidDocumentAccessMode::kRead)
                 .error_details());
 }
+
+TEST(FileTest, ReuseAndroidContentUriFileAfterClose) {
+  ScopedTempDir scoped_temp_dir;
+  ASSERT_TRUE(scoped_temp_dir.CreateUniqueTempDir());
+  FilePath dir_vp = *test::android::GetVirtualDocumentPathFromCacheDirDirectory(
+      scoped_temp_dir.GetPath());
+  FilePath doc_backing = scoped_temp_dir.GetPath().AppendASCII("doc.txt");
+  ASSERT_TRUE(WriteFile(doc_backing, "content-uri-bytes"));
+  FilePath native_file = scoped_temp_dir.GetPath().AppendASCII("native.txt");
+  ASSERT_TRUE(WriteFile(native_file, "short"));
+
+  auto content_uri = ResolveAndroidDocument(dir_vp.AppendASCII("doc.txt"));
+  ASSERT_TRUE(content_uri.has_value());
+
+  File file(*content_uri, File::FLAG_OPEN | File::FLAG_READ);
+  ASSERT_TRUE(file.IsValid());
+  file.Close();
+  EXPECT_FALSE(file.IsValid());
+
+  file.Initialize(native_file, File::FLAG_OPEN | File::FLAG_READ);
+  ASSERT_TRUE(file.IsValid());
+  File::Info info;
+  ASSERT_TRUE(file.GetInfo(&info));
+  EXPECT_EQ(5, info.size);
+}
 #endif  // BUILDFLAG(IS_ANDROID)
 
 TEST(FileTest, SelfSwap) {

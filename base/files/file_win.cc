@@ -51,6 +51,7 @@ void File::Close() {
   ScopedBlockingCall scoped_blocking_call(FROM_HERE, BlockingType::MAY_BLOCK);
   SCOPED_FILE_TRACE("Close");
   file_.Close();
+  path_.clear();
 }
 
 int64_t File::Seek(Whence whence, int64_t offset) {
