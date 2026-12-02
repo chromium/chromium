@@ -175,6 +175,10 @@ group("apk_installer_data") {
 python_library("apk_operations_py") {
   pydeps_file = "apk_operations.pydeps"
   deps = [ ":apk_installer_data" ]
+  if (build_with_chromium) {
+    # Used by bundletool.py for "dump manifest".
+    data = [ "//third_party/android_build_tools/bundletool/cipd/bundletool" ]
+  }
 }
 
 group("test_runner_py") {

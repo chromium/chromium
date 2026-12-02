@@ -134,6 +134,10 @@ if (!is_robolectric && enable_java_templates) {
   _BUNDLETOOL_JAR_PATH =
       "//third_party/android_build_tools/bundletool/cipd/bundletool.jar"
 
+  # GraalVM native-image of bundletool.jar (linux-x64 only).
+  _BUNDLETOOL_BINARY_PATH =
+      "//third_party/android_build_tools/bundletool/cipd/bundletool"
+
   # Declare a target for c-preprocessor-generated java files
   #
   # NOTE: For generating Java counterparts to enums prefer using the
@@ -5349,8 +5353,12 @@ if (!is_robolectric && enable_java_templates) {
     python_action(_bundle_target_name) {
       python_binary = "//build/android:create_app_bundle"
       inputs = _all_module_zip_paths + _all_module_spec_paths +
-               _all_module_build_configs + [ _BUNDLETOOL_JAR_PATH ] +
-               signflinger_inputs
+               _all_module_build_configs + signflinger_inputs
+      if (use_native_image_inputs) {
+        inputs += [ _BUNDLETOOL_BINARY_PATH ]
+      } else {
+        inputs += [ _BUNDLETOOL_JAR_PATH ]
+      }
       outputs = [ _bundle_path ]
       depfile = "$target_gen_dir/$_bundle_target_name.d"
       deps = _all_create_module_targets + [
@@ -5614,7 +5622,13 @@ if (!is_robolectric && enable_java_templates) {
       _name = get_path_info(invoker.bundle_path, "name")
       _output_path = "$_dir/$_name.minimal.apks"
       outputs = [ _output_path ]
-      inputs = [ invoker.bundle_path ] + java_paths_for_inputs
+      inputs = [
+                 invoker.bundle_path,
+                 _BUNDLETOOL_JAR_PATH,
+               ] + java_paths_for_inputs
+      if (use_native_image_inputs) {
+        inputs += [ _BUNDLETOOL_BINARY_PATH ]
+      }
       args = [
         "--bundle",
         rebase_path(invoker.bundle_path, root_build_dir),

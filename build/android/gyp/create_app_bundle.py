@@ -602,9 +602,7 @@ def main(args):
         bundletool_out = os.path.join(tmp_dir, 'skeleton_bundle.aab')
 
         logging.info('Running bundletool')
-        cmd_args = build_utils.JavaCmd() + [
-            '-jar',
-            bundletool.BUNDLETOOL_JAR_PATH,
+        cmd_args = [
             'build-bundle',
             '--modules=' + ','.join(bundletool_modules),
             '--output=' + bundletool_out,
@@ -619,7 +617,7 @@ def main(args):
             ]
 
         build_utils.CheckOutput(
-            cmd_args,
+            bundletool.BundleToolCmd(cmd_args),
             print_stdout=True,
             print_stderr=True,
             stderr_filter=build_utils.FilterReflectiveAccessJavaWarnings,
