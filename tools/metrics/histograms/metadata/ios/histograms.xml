@@ -5595,7 +5595,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.MostVisited.AIM.MovedToIndex" units="index"
-    expires_after="2027-01-09">
+    expires_after="2027-03-10">
   <owner>ericekey@google.com</owner>
   <owner>bling-pandamonium@google.com</owner>
   <summary>
