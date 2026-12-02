@@ -12,8 +12,10 @@
 #include "partition_alloc/build_config.h"
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/partition_alloc_base/compiler_specific.h"
+#include "partition_alloc/partition_alloc_base/cpu.h"
 #include "partition_alloc/partition_alloc_base/memory/page_size.h"
 #include "partition_alloc/partition_alloc_constants.h"
+#include "partition_alloc/tagging.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_CHROMEOS)
@@ -324,6 +326,51 @@ TEST(PartitionAllocAsMalloc, TryFreeDefaultFallbackToFindZoneAndFree_Nullptr) {
   TryFreeDefaultFallbackToFindZoneAndFree(nullptr);
 }
 #endif  // PA_BUILDFLAG(IS_APPLE)
+
+#if PA_BUILDFLAG(IS_APPLE) && PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+// Tests that the malloc zone functions recognize pointers carrying a non-zero
+// tag in their top byte as belonging to PartitionAlloc.
+TEST(PartitionAllocAsMalloc, ZoneFunctionsAcceptTaggedPointers) {
+  constexpr size_t kSize = 64;
+  const auto apply_distinct_tag = [](void* ptr) {
+    const uintptr_t tag =
+        (partition_alloc::internal::ExtractTagFromPtr(ptr) % 15) + 1;
+    return reinterpret_cast<void*>(
+        partition_alloc::UntagPtr(ptr) |
+        (tag << partition_alloc::internal::kPtrTagShift));
+  };
+
+  void* data =
+      PartitionAllocFunctions::Malloc(kSize, kDefaultAllocToken, nullptr);
+  ASSERT_TRUE(data);
+
+  // Apply a distinct non-zero tag without dereferencing the pointer, so that
+  // this doesn't depend on MTE being enabled for the process.
+  void* tagged = apply_distinct_tag(data);
+  ASSERT_NE(data, tagged);
+
+  EXPECT_TRUE(PartitionAllocFunctions::ClaimedAddress(tagged, nullptr));
+  EXPECT_GE(PartitionAllocFunctions::GetSizeEstimate(tagged, nullptr), kSize);
+
+  if (!partition_alloc::internal::base::CPU::GetInstanceNoAllocation()
+           .has_mte()) {
+    // Without active MTE tag checks, arm64 TBI ignores the top byte on
+    // dereference, so `Realloc`, `Free`, and `TryFreeDefault` can also be
+    // exercised directly with synthesized tags.
+    void* resized = PartitionAllocFunctions::Realloc(
+        tagged, kSize * 2, kDefaultAllocToken, nullptr);
+    ASSERT_TRUE(resized);
+    PartitionAllocFunctions::Free(apply_distinct_tag(resized), nullptr);
+
+    void* other =
+        PartitionAllocFunctions::Malloc(kSize, kDefaultAllocToken, nullptr);
+    ASSERT_TRUE(other);
+    PartitionAllocFunctions::TryFreeDefault(apply_distinct_tag(other), nullptr);
+  } else {
+    PartitionAllocFunctions::Free(data, nullptr);
+  }
+}
+#endif  // PA_BUILDFLAG(IS_APPLE) && PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 
 TEST(PartitionAllocAsMalloc, AllocTokenHasPointerValue) {
   EXPECT_FALSE(AllocTokenHasPointerValue(AllocToken(0)));

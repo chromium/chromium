@@ -33,6 +33,7 @@
 #include "partition_alloc/shim/allocator_shim.h"
 #include "partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc_internal.h"
 #include "partition_alloc/shim/allocator_shim_internals.h"
+#include "partition_alloc/tagging.h"
 
 #if PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_CHROMEOS)
 #include <malloc.h>
@@ -496,7 +497,7 @@ void* PartitionAllocFunctionsInternal<base_alloc_flags, base_free_flags>::
   partition_alloc::ScopedDisallowAllocations guard{};
 #if PA_BUILDFLAG(IS_APPLE)
   if (!partition_alloc::IsManagedByPartitionAlloc(
-          reinterpret_cast<uintptr_t>(address)) &&
+          partition_alloc::UntagPtr(address)) &&
       address) [[unlikely]] {
     // A memory region allocated by the system allocator is passed in this
     // function.  Forward the request to `realloc` which supports zone-
@@ -524,7 +525,7 @@ void* PartitionAllocFunctionsInternal<base_alloc_flags, base_free_flags>::
   partition_alloc::ScopedDisallowAllocations guard{};
 #if PA_BUILDFLAG(IS_APPLE)
   if (!partition_alloc::IsManagedByPartitionAlloc(
-          reinterpret_cast<uintptr_t>(address)) &&
+          partition_alloc::UntagPtr(address)) &&
       address) [[unlikely]] {
     // A memory region allocated by the system allocator is passed in this
     // function.  Forward the request to `realloc` which supports zone-
@@ -554,9 +555,8 @@ constexpr bool MightNeedToHandleSystemDeallocation() {
 
 PA_ALWAYS_INLINE bool MaybeHandleSystemDeallocation(void* object) {
 #if PA_BUILDFLAG(IS_APPLE)
-  // TODO(bartekn): Add MTE unmasking here (and below).
   if (!partition_alloc::IsManagedByPartitionAlloc(
-          reinterpret_cast<uintptr_t>(object)) &&
+          partition_alloc::UntagPtr(object)) &&
       object) [[unlikely]] {
     // A memory region allocated by the system allocator is passed in this
     // function.  Forward the request to `free` which supports zone-
@@ -572,7 +572,7 @@ PA_ALWAYS_INLINE bool MaybeHandleSystemDeallocation(void* object) {
   // Android, since on Android we have a PA_CHECK() rather than the branch here.
 #if PA_BUILDFLAG(ENABLE_SYSTEM_FREE_FALLBACK)
   if (!partition_alloc::IsManagedByPartitionAlloc(
-          reinterpret_cast<uintptr_t>(object)) &&
+          partition_alloc::UntagPtr(object)) &&
       object) [[unlikely]] {
     // A memory region allocated by the system allocator is passed in this
     // function.  Forward the request to `free()`, which is `__real_free()`
@@ -697,7 +697,7 @@ size_t PartitionAllocFunctionsInternal<base_alloc_flags, base_free_flags>::
   }
 
 #if PA_BUILDFLAG(IS_APPLE)
-  uintptr_t address_as_uintptr = reinterpret_cast<uintptr_t>(address);
+  uintptr_t address_as_uintptr = partition_alloc::UntagPtr(address);
   if (!partition_alloc::IsManagedByPartitionAlloc(address_as_uintptr)) {
     // The object pointed to by `address` is not allocated by the
     // PartitionAlloc.  The return value `0` means that the pointer does not
@@ -754,7 +754,7 @@ template <partition_alloc::AllocFlags base_alloc_flags,
 bool PartitionAllocFunctionsInternal<base_alloc_flags, base_free_flags>::
     ClaimedAddress(void* address, void* context) {
   return partition_alloc::IsManagedByPartitionAlloc(
-      reinterpret_cast<uintptr_t>(address));
+      partition_alloc::UntagPtr(address));
 }
 #endif  // PA_BUILDFLAG(IS_APPLE)
 
@@ -805,7 +805,7 @@ void PartitionAllocFunctionsInternal<base_alloc_flags, base_free_flags>::
   partition_alloc::ScopedDisallowAllocations guard{};
 
   if (!partition_alloc::IsManagedByPartitionAlloc(
-          reinterpret_cast<uintptr_t>(address))) [[unlikely]] {
+          partition_alloc::UntagPtr(address))) [[unlikely]] {
     // The object pointed to by `address` is not allocated by the
     // PartitionAlloc. Call find_zone_and_free.
     return allocator_shim::TryFreeDefaultFallbackToFindZoneAndFree(address);
