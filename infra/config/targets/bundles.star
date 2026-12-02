@@ -1978,6 +1978,7 @@ targets.bundle(
 targets.bundle(
     name = "chromium_mac_scripts",
     targets = [
+        "check_network_annotations",
         "check_static_initializers",
         "metrics_python_tests",
         "blink_lint",

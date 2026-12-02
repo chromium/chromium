@@ -11,6 +11,12 @@
         "script": "blink_lint_expectations.py"
       },
       {
+        "module_name": "check_network_annotations",
+        "module_scheme": "single",
+        "name": "check_network_annotations",
+        "script": "check_network_annotations.py"
+      },
+      {
         "args": [
           "--allow-coverage-initializer"
         ],
