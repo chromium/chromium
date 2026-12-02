@@ -388,6 +388,12 @@ void InProgressDownloadManager::Initialize(
 }
 
 void InProgressDownloadManager::ShutDown() {
+  for (const auto& download : in_progress_downloads_) {
+    if (download->GetState() == DownloadItem::IN_PROGRESS) {
+      download->Cancel(/*user_cancel=*/false);
+    }
+  }
+  in_progress_downloads_.clear();
   url_download_handlers_.clear();
 }
 

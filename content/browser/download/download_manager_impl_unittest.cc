@@ -1047,6 +1047,47 @@ class DownloadManagerShutdownTest : public DownloadManagerTest {
     download_manager_->Shutdown();
     base::RunLoop().RunUntilIdle();
   }
+
+  void RunUnimportedInProgressDownloadShutdownTest(
+      download::DownloadItem::DownloadState state,
+      int expected_canceled_call_times) {
+    auto in_progress_manager = std::make_unique<TestInProgressManager>();
+    auto item = std::make_unique<StrictMock<download::MockDownloadItemImpl>>(
+        in_progress_manager.get());
+    auto* raw_item = item.get();
+    const std::string guid(kGuid);
+    const GURL url("http://example.com/1.zip");
+
+    EXPECT_CALL(*raw_item, GetId()).WillRepeatedly(Return(10));
+    EXPECT_CALL(*raw_item, GetGuid()).WillRepeatedly(ReturnRef(guid));
+    EXPECT_CALL(*raw_item, GetURL()).WillRepeatedly(ReturnRef(url));
+    EXPECT_CALL(*raw_item, GetState()).WillRepeatedly(Return(state));
+    EXPECT_CALL(*raw_item, GetLastReason())
+        .WillRepeatedly(Return(download::DOWNLOAD_INTERRUPT_REASON_NONE));
+    EXPECT_CALL(*raw_item, GetStartTime())
+        .WillRepeatedly(Return(base::Time::Now()));
+
+    in_progress_manager->AddDownloadItem(std::move(item));
+    SetInProgressDownloadManager(std::move(in_progress_manager));
+    OnInProgressDownloadManagerInitialized();
+
+    ASSERT_FALSE(download_manager_->IsManagerInitialized());
+    ASSERT_EQ(raw_item, download_manager_->GetDownloadByGuid(guid));
+    DownloadManager::DownloadVector downloads;
+    download_manager_->GetAllDownloads(&downloads);
+    EXPECT_TRUE(downloads.empty());
+
+    EXPECT_CALL(*raw_item, Cancel(/*user_cancel=*/false))
+        .Times(expected_canceled_call_times);
+    EXPECT_CALL(GetMockDownloadManagerDelegate(),
+                OnDownloadCanceledAtShutdown(raw_item))
+        .Times(expected_canceled_call_times);
+    EXPECT_CALL(GetMockObserver(), ManagerGoingDown(download_manager_.get()))
+        .WillOnce(Return());
+
+    download_manager_->Shutdown();
+    EXPECT_EQ(nullptr, download_manager_->GetDownloadByGuid(guid));
+  }
 };
 
 TEST_F(DownloadManagerShutdownTest,
@@ -1059,6 +1100,44 @@ TEST_F(DownloadManagerShutdownTest,
        OnDownloadCanceledAtShutdownNotCalledForCompleteDownload) {
   RunOnDownloadCanceledAtShutdownCalledTest(download::DownloadItem::COMPLETE,
                                             /*expected_canceled_call_times=*/0);
+}
+
+TEST_F(DownloadManagerShutdownTest,
+       ShutdownCancelsAndClearsUnimportedInProgressDownload) {
+  RunUnimportedInProgressDownloadShutdownTest(
+      download::DownloadItem::IN_PROGRESS,
+      /*expected_canceled_call_times=*/1);
+}
+
+TEST_F(DownloadManagerShutdownTest,
+       ShutdownClearsUnimportedInterruptedDownloadWithoutCanceling) {
+  RunUnimportedInProgressDownloadShutdownTest(
+      download::DownloadItem::INTERRUPTED,
+      /*expected_canceled_call_times=*/0);
+}
+
+TEST_F(DownloadManagerShutdownTest,
+       ShutdownCancelsAndClearsItemsInInProgressDownloadManager) {
+  auto in_progress_manager = std::make_unique<TestInProgressManager>();
+  auto* raw_in_progress_manager = in_progress_manager.get();
+  auto item = std::make_unique<StrictMock<download::MockDownloadItemImpl>>(
+      raw_in_progress_manager);
+  auto* raw_item = item.get();
+  const std::string guid(kGuid);
+
+  EXPECT_CALL(*raw_item, GetGuid()).WillRepeatedly(ReturnRef(guid));
+  EXPECT_CALL(*raw_item, GetState())
+      .WillRepeatedly(Return(download::DownloadItem::IN_PROGRESS));
+  EXPECT_CALL(*raw_item, Cancel(/*user_cancel=*/false)).Times(1);
+
+  raw_in_progress_manager->AddInProgressDownloadForTest(std::move(item));
+  SetInProgressDownloadManager(std::move(in_progress_manager));
+  ASSERT_EQ(raw_item, raw_in_progress_manager->GetDownloadByGuid(guid));
+
+  EXPECT_CALL(GetMockObserver(), ManagerGoingDown(download_manager_.get()))
+      .WillOnce(Return());
+  download_manager_->Shutdown();
+  EXPECT_EQ(nullptr, raw_in_progress_manager->GetDownloadByGuid(guid));
 }
 
 TEST_F(DownloadManagerTest, PostInitializationWithoutHistoryLoadingSupport) {

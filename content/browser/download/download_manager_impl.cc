@@ -748,8 +748,18 @@ void DownloadManagerImpl::Shutdown() {
     }
   }
 
+  for (const auto& download : in_progress_downloads_) {
+    if (download->GetState() == download::DownloadItem::IN_PROGRESS) {
+      download->Cancel(/*user_cancel=*/false);
+      if (delegate_) {
+        delegate_->OnDownloadCanceledAtShutdown(download.get());
+      }
+    }
+  }
+
   downloads_by_guid_.clear();
   downloads_.clear();
+  in_progress_downloads_.clear();
 
   // We'll have nothing more to report to the observers after this point.
   observers_.Clear();
