@@ -34,7 +34,6 @@ enum class ServiceWorkerUpdateViaCache;
 namespace content {
 
 class BrowserContext;
-class ServiceWorkerContextCore;
 
 namespace service_worker_loader_helpers {
 
@@ -119,9 +118,12 @@ bool IsEligibleForSyntheticResponseInternal(
     const base::flat_set<std::string>& denied_url_params);
 bool IsSyntheticResponseDryRunModeEnabled();
 
+// Returns a synthetic registration result for `client_url` and `key`, scoped to
+// the first path segment of `client_url`. Must be called on the UI thread.
+// Synthetic IDs are cached per `(key, scope)` so distinct scopes under the same
+// `StorageKey` never share an ID even across concurrent async lookups.
 CONTENT_EXPORT storage::mojom::ServiceWorkerFindRegistrationResultPtr
-GetOrCreateSyntheticRegistration(ServiceWorkerContextCore* context,
-                                 const GURL& client_url,
+GetOrCreateSyntheticRegistration(const GURL& client_url,
                                  const blink::StorageKey& key);
 }  // namespace service_worker_loader_helpers
 

@@ -119,6 +119,7 @@
 #include "content/test/mock_commit_deferring_condition.h"
 #include "media/media_buildflags.h"
 #include "net/base/features.h"
+#include "net/base/host_port_pair.h"
 #include "net/base/test_completion_callback.h"
 #include "net/base/url_util.h"
 #include "net/cert/cert_status_flags.h"
@@ -134,6 +135,7 @@
 #include "net/test/embedded_test_server/http_response.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/network_switches.h"
 #include "services/network/public/cpp/parsed_headers.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/public/mojom/service_worker_router_info.mojom-shared.h"
@@ -10535,6 +10537,173 @@ IN_PROC_BROWSER_TEST_P(ServiceWorkerSyntheticResponseBrowserTest,
       static_cast<int>(ServiceWorkerMetrics::SyntheticResponseEligibility::
                            kNotEligibleByIntercepted), 1);
 }
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA)
+// `PRE_` browser tests are not supported on Android or Fuchsia
+// (crbug.com/40200835).
+//
+// End-to-end test that a synthetic response header persisted in one browser
+// session (`PRE_` test) produces a synthetic response on the first navigation
+// of the next session (main test), without a header-mismatch fallback reload.
+// It runs in the `network_service` processing mode, in which the persisted
+// header is compared against a real HTTPS response in the network service; the
+// browser-side comparison of the other modes is covered by
+// `ServiceWorkerSyntheticResponseManagerTest`.
+class ServiceWorkerSyntheticResponsePersistenceBrowserTest
+    : public ServiceWorkerBrowserTest {
+ public:
+  static constexpr std::string_view kAllowedScope =
+      "https://synthetic-response.test/service_worker/"
+      "synthetic_response?query=";
+  static constexpr std::string_view kInitialUrl =
+      "https://synthetic-response.test/service_worker/"
+      "synthetic_response?query=foo";
+  static constexpr std::string_view kPostRestartUrl =
+      "https://synthetic-response.test/service_worker/"
+      "synthetic_response?query=foo&after_restart";
+
+  ServiceWorkerSyntheticResponsePersistenceBrowserTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{blink::features::kServiceWorkerSyntheticResponse,
+          {{blink::features::kServiceWorkerSyntheticResponseAllowedUrl.name,
+            std::string(kAllowedScope)},
+           {blink::features::kServiceWorkerSyntheticResponseOffMainThread.name,
+            "network_service"},
+           {blink::features::
+                kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions
+                    .name,
+            "true"}}},
+         {network::features::kURLLoaderUseProvidedResponseBodyStream, {}},
+         // `kNetworkService` mode compares cached headers (whose `Set-Cookie`
+         // was stripped on the browser-bound Mojo IPC) against raw pre-IPC
+         // `HttpResponseHeaders`. Include `set-cookie` in `ignored_headers` to
+         // match field trial configurations.
+         {network::features::kServiceWorkerSyntheticResponseHeaderCheck,
+          {{network::features::kServiceWorkerSyntheticResponseIgnoredHeaders
+                .name,
+            "date,alt-svc,p3p,strict-transport-security,set-cookie"}}}},
+        {});
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ServiceWorkerBrowserTest::SetUpCommandLine(command_line);
+    mock_cert_verifier_.SetUpCommandLine(command_line);
+    https_server_ = std::make_unique<net::EmbeddedTestServer>(
+        net::EmbeddedTestServer::TYPE_HTTPS);
+    ASSERT_TRUE(https_server_->InitializeAndListen());
+    // Map the canonical port-free origin `synthetic-response.test` to this
+    // process's ephemeral `EmbeddedTestServer` port so `PRE_` and main runs
+    // share identical scope URLs without port collisions.
+    command_line->AppendSwitchASCII(
+        network::switches::kHostResolverRules,
+        base::StrCat(
+            {"MAP synthetic-response.test ",
+             net::HostPortPair::FromURL(https_server_->base_url()).ToString(),
+             ",EXCLUDE localhost"}));
+  }
+
+  void SetUpInProcessBrowserTestFixture() override {
+    ServiceWorkerBrowserTest::SetUpInProcessBrowserTestFixture();
+    mock_cert_verifier_.SetUpInProcessBrowserTestFixture();
+  }
+
+  void TearDownInProcessBrowserTestFixture() override {
+    ServiceWorkerBrowserTest::TearDownInProcessBrowserTestFixture();
+    mock_cert_verifier_.TearDownInProcessBrowserTestFixture();
+    ASSERT_TRUE(https_server_->ShutdownAndWaitUntilComplete());
+  }
+
+  void SetUpOnMainThread() override {
+    mock_cert_verifier_.mock_cert_verifier()->set_default_result(net::OK);
+    https_server_->RegisterRequestHandler(base::BindRepeating(
+        [](const net::test_server::HttpRequest& request)
+            -> std::unique_ptr<net::test_server::HttpResponse> {
+          if (!request.GetURL().GetPath().contains(
+                  "/service_worker/synthetic_response")) {
+            return nullptr;
+          }
+          const bool after_restart =
+              request.GetURL().GetQuery().contains("after_restart");
+          // Rotate `Date` and `Set-Cookie` across restarts while keeping
+          // end-to-end `Cache-Control` and `Content-Security-Policy` headers
+          // consistent across `NetworkService` and `HttpResponseInfo` pickles.
+          std::string headers = base::StrCat({
+              "HTTP/1.1 200 OK\r\n"
+              "Connection: close\r\n"
+              "Content-Type: text/html\r\n"
+              "Cache-Control: private, max-age=0\r\n"
+              "Service-Worker-Synthetic-Response: ?1\r\n"
+              "Content-Security-Policy: script-src 'unsafe-inline'\r\n",
+              after_restart ? "Date: Sat, 28 Jun 2025 10:50:00 JST\r\n"
+                              "Set-Cookie: sid=session2; Secure; HttpOnly\r\n"
+                            : "Date: Fri, 27 Jun 2025 10:50:00 JST\r\n"
+                              "Set-Cookie: sid=session1; Secure; HttpOnly\r\n",
+          });
+          return std::make_unique<net::test_server::RawHttpResponse>(
+              headers, after_restart
+                           ? "[SyntheticResponse] persisted across restart"
+                           : "[SyntheticResponse] initial capture");
+        }));
+    https_server_->StartAcceptingConnections();
+    ServiceWorkerBrowserTest::SetUpOnMainThread();
+    mock_content_browser_client_ = std::make_unique<MockContentBrowserClient>();
+    mock_content_browser_client_->set_synthetic_response_enabled(true);
+  }
+
+  void TearDownOnMainThread() override {
+    mock_content_browser_client_.reset();
+    ServiceWorkerBrowserTest::TearDownOnMainThread();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  ContentMockCertVerifier mock_cert_verifier_;
+  std::unique_ptr<net::EmbeddedTestServer> https_server_;
+  std::unique_ptr<MockContentBrowserClient> mock_content_browser_client_;
+};
+
+IN_PROC_BROWSER_TEST_F(ServiceWorkerSyntheticResponsePersistenceBrowserTest,
+                       PRE_PersistHeadersAcrossSessions) {
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(NavigateToURL(shell(), GURL(kInitialUrl)));
+  EXPECT_EQ("[SyntheticResponse] initial capture",
+            EvalJs(shell()->web_contents()->GetPrimaryMainFrame(),
+                   "document.body.innerText;"));
+  histogram_tester.ExpectUniqueSample(
+      "ServiceWorker.SyntheticResponse.Eligibility",
+      static_cast<int>(ServiceWorkerMetrics::SyntheticResponseEligibility::
+                           kNotEligibleByNoHeaderStored),
+      1);
+  // Ensure the asynchronous LevelDB write commits before browser shutdown.
+  wrapper()->context()->registry().GetRemoteStorageControl().FlushForTesting();
+}
+
+IN_PROC_BROWSER_TEST_F(ServiceWorkerSyntheticResponsePersistenceBrowserTest,
+                       PersistHeadersAcrossSessions) {
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(NavigateToURL(shell(), GURL(kPostRestartUrl)));
+  FetchHistogramsFromChildProcesses();
+
+  // Synthetic response fires on the first cold navigation after restart with
+  // consistent headers and zero `<meta refresh>` fallback reloads.
+  histogram_tester.ExpectUniqueSample(
+      "ServiceWorker.SyntheticResponse.Eligibility",
+      static_cast<int>(
+          ServiceWorkerMetrics::SyntheticResponseEligibility::kEligible),
+      1);
+  histogram_tester.ExpectUniqueSample(
+      "Network.SyntheticResponse.IsHeaderConsistent", true, 1);
+  histogram_tester.ExpectTotalCount(
+      "ServiceWorker.SyntheticResponse.ReloadReason", 0);
+  histogram_tester.ExpectTotalCount(
+      "ServiceWorker.SyntheticResponse.WriteFallbackBodyResult", 0);
+  EXPECT_EQ(true, EvalJs(shell()->web_contents()->GetPrimaryMainFrame(),
+                         "!!navigator.serviceWorker.controller"));
+  EXPECT_EQ("[SyntheticResponse] persisted across restart",
+            EvalJs(shell()->web_contents()->GetPrimaryMainFrame(),
+                   "document.body.innerText;"));
+}
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA)
 
 IN_PROC_BROWSER_TEST_F(ServiceWorkerBrowserTest,
                        StoppedServiceWorkerWakesUpOnSubresource) {

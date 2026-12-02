@@ -2104,6 +2104,19 @@ BASE_FEATURE_PARAM(bool,
                    "capture_intercepted_headers",
                    false);
 
+// Maximum age of a persisted synthetic response header since capture. Older
+// entries are deleted on read and the navigation falls back to a normal
+// network load. Persisted headers excluded from the consistency check
+// (`network::features::kServiceWorkerSyntheticResponseIgnoredHeaders`) are
+// served without being compared with the network response, so this bounds how
+// long a server-side change to them can go unnoticed across browser sessions.
+// The default keeps a captured header usable for a return visit within a week.
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kServiceWorkerSyntheticResponseMaxStoredHeaderAge,
+                   &kServiceWorkerSyntheticResponse,
+                   "max_stored_header_age",
+                   base::Days(7));
+
 // If true, captured synthetic response headers are stored in
 // `ServiceWorkerDatabase` and hydrated when a synthetic `ServiceWorkerVersion`
 // is created in later navigations or browser sessions.

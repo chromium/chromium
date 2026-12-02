@@ -526,6 +526,35 @@ class CONTENT_EXPORT ServiceWorkerRegistry {
   // shutdown even when the origin has no registration.
   void TrackSyntheticResponseStorageKeys(
       const std::vector<blink::StorageKey>& keys);
+  // Continues `DidFindRegistrationForClientUrl()` for a synthetic registration
+  // without a live instance. If `entry` matches the target scope and
+  // `kServiceWorkerSyntheticResponseMaxStoredHeaderAge`, its response head is
+  // parsed by the network service and given to the created version (unless an
+  // entry was deleted since `generation` was taken from
+  // `synthetic_response_hydration_generation_`); otherwise any stale entry is
+  // deleted explicitly.
+  void DidGetSyntheticResponseEntryForClientUrl(
+      const GURL& client_url,
+      const blink::StorageKey& key,
+      int64_t trace_event_id,
+      FindRegistrationCallback callback,
+      storage::mojom::ServiceWorkerFindRegistrationResultPtr result,
+      uint64_t generation,
+      storage::mojom::ServiceWorkerSyntheticResponseEntryPtr entry);
+  // Completes `FindRegistrationForClientUrl()` with the synthetic `result`.
+  // `response_head` is `nullptr` to skip hydration, or a persisted header whose
+  // `parsed_headers` was populated via `NetworkService::ParseHeaders()`; it is
+  // ignored if `generation` no longer matches
+  // `synthetic_response_hydration_generation_` or the version already has a
+  // synthetic response head.
+  void FinishFindingSyntheticRegistration(
+      const GURL& client_url,
+      const blink::StorageKey& key,
+      int64_t trace_event_id,
+      FindRegistrationCallback callback,
+      storage::mojom::ServiceWorkerFindRegistrationResultPtr result,
+      uint64_t generation,
+      network::mojom::URLResponseHeadPtr response_head);
   void DidGetRegisteredStorageKeysOnStartup(
       base::TimeTicks start_time,
       const std::vector<blink::StorageKey>& storage_keys);
@@ -662,6 +691,11 @@ class CONTENT_EXPORT ServiceWorkerRegistry {
   // Origins tracked by `TrackSyntheticResponseStorageKeys()`. Deleting the
   // last registration of such an origin must not stop tracking it.
   base::flat_set<url::Origin> synthetic_response_tracked_origins_;
+
+  // Incremented when persisted synthetic response entries are deleted, so that
+  // a header read from an entry before the deletion is not given to a version
+  // afterwards.
+  uint64_t synthetic_response_hydration_generation_ = 0;
 
   base::WeakPtrFactory<ServiceWorkerRegistry> weak_factory_{this};
 };

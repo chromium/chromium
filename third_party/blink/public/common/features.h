@@ -1676,6 +1676,10 @@ BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE_PARAM(
     kServiceWorkerSyntheticResponseCaptureInterceptedHeaders);
 
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE_PARAM(
+    base::TimeDelta,
+    kServiceWorkerSyntheticResponseMaxStoredHeaderAge);
+
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE_PARAM(
     bool,
     kServiceWorkerSyntheticResponsePersistHeadersAcrossSessions);
 
