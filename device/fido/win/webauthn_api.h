@@ -14,6 +14,7 @@
 
 #include "base/component_export.h"
 #include "base/containers/span.h"
+#include "base/functional/callback_forward.h"
 #include "device/fido/authenticator_get_assertion_response.h"
 #include "device/fido/authenticator_make_credential_response.h"
 #include "device/fido/ctap_get_assertion_request.h"
@@ -49,6 +50,14 @@ class COMPONENT_EXPORT(DEVICE_FIDO) WinWebAuthnApi {
   // Returns the default implementation of WinWebAuthnApi backed by
   // webauthn.dll. May return nullptr if webauthn.dll cannot be loaded.
   static WinWebAuthnApi* GetDefault();
+
+  // Creates a new, unbound instance backed by webauthn.dll. If non-null,
+  // `before_bind_lock` runs after the fast-path check and before acquiring the
+  // bind lock, allowing tests to synchronize callers. `before_version_lookup`
+  // runs during the first bind, just before the API version is read.
+  static std::unique_ptr<WinWebAuthnApi> CreateForTesting(
+      base::RepeatingClosure before_bind_lock,
+      base::RepeatingClosure before_version_lookup);
 
   virtual ~WinWebAuthnApi();
 
