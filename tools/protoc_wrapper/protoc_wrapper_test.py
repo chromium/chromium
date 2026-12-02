@@ -7,6 +7,7 @@
 from __future__ import print_function
 
 import logging
+import os
 import sys
 import unittest
 
@@ -27,7 +28,8 @@ class ProtocWrapperTest(unittest.TestCase):
       ['--proto-in-dir', './', '--protoc', '/foo/protoc', 'foo.proto']
     )
     mock_call.assert_called_once_with(
-      ['/foo/protoc', '--proto_path', '.', './foo.proto']
+      ['/foo/protoc', '--proto_path', '.', './foo.proto'],
+      env=mock.ANY,
     )
 
   @mock.patch('subprocess.call', return_value=0)
@@ -43,7 +45,8 @@ class ProtocWrapperTest(unittest.TestCase):
       ]
     )
     mock_call.assert_called_once_with(
-      ['/foo/protoc', '--proto_path', '.', './foo.proto']
+      ['/foo/protoc', '--proto_path', '.', './foo.proto'],
+      env=mock.ANY,
     )
 
   @mock.patch('subprocess.call', return_value=0)
@@ -68,7 +71,8 @@ class ProtocWrapperTest(unittest.TestCase):
         '--proto_path',
         '.',
         './foo.proto',
-      ]
+      ],
+      env=mock.ANY,
     )
 
   @mock.patch('subprocess.call', return_value=0)
@@ -95,7 +99,8 @@ class ProtocWrapperTest(unittest.TestCase):
         '--proto_path',
         '.',
         './foo.proto',
-      ]
+      ],
+      env=mock.ANY,
     )
 
   @mock.patch('subprocess.call', return_value=0)
@@ -122,7 +127,8 @@ class ProtocWrapperTest(unittest.TestCase):
         '--proto_path',
         '.',
         './foo.proto',
-      ]
+      ],
+      env=mock.ANY,
     )
 
   @mock.patch('subprocess.call', return_value=0)
@@ -148,7 +154,8 @@ class ProtocWrapperTest(unittest.TestCase):
         '--proto_path',
         '.',
         './foo.proto',
-      ]
+      ],
+      env=mock.ANY,
     )
 
   @mock.patch('subprocess.call', return_value=0)
@@ -176,8 +183,46 @@ class ProtocWrapperTest(unittest.TestCase):
         '--proto_path',
         '.',
         './foo.proto',
-      ]
+      ],
+      env=mock.ANY,
     )
+
+  @mock.patch('subprocess.call', return_value=0)
+  def test_protoc_env_prepends_python_dir_to_path(self, mock_call):
+    fake_python = os.path.join('/hermetic', 'bin', 'python3')
+    expected_dir = os.path.dirname(os.path.abspath(fake_python))
+    with (
+      mock.patch.object(sys, 'executable', fake_python),
+      mock.patch.dict(os.environ, {'PATH': '/usr/bin'}, clear=True),
+    ):
+      protoc_wrapper.main(
+        ['--proto-in-dir', './', '--protoc', '/foo/protoc', 'foo.proto']
+      )
+    called_env = mock_call.call_args.kwargs['env']
+    self.assertEqual(
+      called_env['PATH'], os.pathsep.join([expected_dir, '/usr/bin'])
+    )
+
+  def test_build_protoc_env_handles_empty_path(self):
+    fake_python = os.path.join('/hermetic', 'bin', 'python3')
+    expected_dir = os.path.dirname(os.path.abspath(fake_python))
+    with (
+      mock.patch.object(sys, 'executable', fake_python),
+      mock.patch.dict(os.environ, {}, clear=True),
+    ):
+      env = protoc_wrapper.BuildProtocEnv()
+    self.assertEqual(env['PATH'], expected_dir)
+
+  def test_build_protoc_env_does_not_duplicate_leading_python_dir(self):
+    fake_python = os.path.join('/hermetic', 'bin', 'python3')
+    expected_dir = os.path.dirname(os.path.abspath(fake_python))
+    initial_path = os.pathsep.join([expected_dir, '/usr/bin'])
+    with (
+      mock.patch.object(sys, 'executable', fake_python),
+      mock.patch.dict(os.environ, {'PATH': initial_path}, clear=True),
+    ):
+      env = protoc_wrapper.BuildProtocEnv()
+    self.assertEqual(env['PATH'], initial_path)
 
 
 if __name__ == '__main__':

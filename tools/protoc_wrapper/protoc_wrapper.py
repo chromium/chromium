@@ -13,7 +13,7 @@ Features:
 
 from __future__ import print_function
 import argparse
-import os.path
+import os
 import subprocess
 import sys
 import tempfile
@@ -95,6 +95,30 @@ def WriteIncludes(headers, include):
     with open(filename, "w") as f:
       for line in contents:
         print(line, file=f)
+
+
+def BuildProtocEnv():
+  """Returns an environment with the current Python binary's directory on PATH.
+
+  This ensures protoc plugins invoked via `#!/usr/bin/env python3` (or `python3`
+  on Windows) resolve the hermetic Python interpreter even when no system
+  python3 is installed in the execution environment (e.g. trimmed RBE
+  containers).
+  """
+  env = os.environ.copy()
+  if not sys.executable:
+    return env
+  python_dir = os.path.dirname(os.path.abspath(sys.executable))
+  path_key = next((k for k in env if k.upper() == "PATH"), "PATH")
+  existing_path = env.get(path_key, "")
+  existing_entries = existing_path.split(os.pathsep) if existing_path else []
+  if not existing_entries or existing_entries[0] != python_dir:
+    env[path_key] = (
+      os.pathsep.join([python_dir, existing_path])
+      if existing_path
+      else python_dir
+    )
+  return env
 
 
 def main(argv):
@@ -255,7 +279,7 @@ def main(argv):
   if options.descriptor_set_out and options.descriptor_set_dependency_file:
     protoc_cmd += ['--dependency_out', options.descriptor_set_dependency_file]
 
-  ret = subprocess.call(protoc_cmd)
+  ret = subprocess.call(protoc_cmd, env=BuildProtocEnv())
   if ret != 0:
     if ret <= -100:
       # Windows error codes such as 0xC0000005 and 0xC0000409 are much easier to
