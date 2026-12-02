@@ -36,8 +36,14 @@ public class NtpBackgroundImageLayout extends FrameLayout {
         mGradientView = findViewById(R.id.gradient_view);
     }
 
-    void setBitmap(Bitmap bitmap) {
-        mBackgroundImageView.setImageBitmap(bitmap);
+    void setBitmap(@Nullable Bitmap bitmap) {
+        // ImageView#setImageBitmap(null) would attach an empty BitmapDrawable, so clear the
+        // drawable directly instead.
+        if (bitmap == null) {
+            mBackgroundImageView.setImageDrawable(null);
+        } else {
+            mBackgroundImageView.setImageBitmap(bitmap);
+        }
         mGradientView.setVisibility(bitmap != null ? View.VISIBLE : View.GONE);
         mBitmap = bitmap;
     }

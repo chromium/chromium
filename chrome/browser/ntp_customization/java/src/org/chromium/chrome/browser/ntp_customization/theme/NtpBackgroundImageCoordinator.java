@@ -41,7 +41,6 @@ public class NtpBackgroundImageCoordinator {
     private final PropertyModel mPropertyModel;
 
     private int mBackgroundImageType;
-    private @Nullable Bitmap mOriginalBitmap;
     // Immutable source of truth loaded from disk. Serves as the reference point for
     // deriving transformations when window dimensions change.
     private @Nullable BackgroundImageInfo mBackgroundImageInfo;
@@ -88,7 +87,6 @@ public class NtpBackgroundImageCoordinator {
             Bitmap originalBitmap,
             BackgroundImageInfo backgroundImageInfo,
             @NtpBackgroundType int backgroundType) {
-        mOriginalBitmap = originalBitmap;
         mBackgroundImageType = backgroundType;
         mBackgroundImageInfo = backgroundImageInfo;
         mCachedBackgroundImageInfo = BackgroundImageInfo.getDeepCopy(backgroundImageInfo);
@@ -102,6 +100,8 @@ public class NtpBackgroundImageCoordinator {
     public void clearBackground() {
         mPropertyModel.set(NtpBackgroundImageProperties.BACKGROUND_IMAGE, null);
         maybeRemoveDisplayStyleObserver();
+        mCachedBackgroundImageInfo = null;
+        mBackgroundImageInfo = null;
     }
 
     /**
@@ -109,14 +109,8 @@ public class NtpBackgroundImageCoordinator {
      * registered observers.
      */
     public void destroy() {
-        if (mUiConfig != null && mDisplayStyleObserver != null) {
-            mUiConfig.removeObserver(mDisplayStyleObserver);
-        }
-        mDisplayStyleObserver = null;
+        clearBackground();
         mUiConfig = null;
-        mCachedBackgroundImageInfo = null;
-        mBackgroundImageInfo = null;
-        mOriginalBitmap = null;
     }
 
     /**
@@ -144,17 +138,22 @@ public class NtpBackgroundImageCoordinator {
     private void maybeRemoveDisplayStyleObserver() {
         if (mDisplayStyleObserver == null) return;
 
+        // mUiConfig cannot be null when mDisplayStyleObserver != null, since mUiConfig is only
+        // cleared in destroy() after clearBackground() has already nulled mDisplayStyleObserver.
         assertNonNull(mUiConfig);
         mUiConfig.removeObserver(mDisplayStyleObserver);
         mDisplayStyleObserver = null;
     }
 
     private void setImageBackgroundWithMatrices() {
+        Bitmap originalBitmap = mPropertyModel.get(NtpBackgroundImageProperties.BACKGROUND_IMAGE);
         if ((mBackgroundImageType != IMAGE_FROM_DISK && mBackgroundImageType != THEME_COLLECTION)
-                || mOriginalBitmap == null
-                || mBackgroundImageInfo == null) return;
+                || originalBitmap == null
+                || mBackgroundImageInfo == null) {
+            return;
+        }
 
-        Matrix matrixToApply = getValidatedMatrixForCurrentWindowSize();
+        Matrix matrixToApply = getValidatedMatrixForCurrentWindowSize(originalBitmap);
 
         // 1. Updates the density property to synchronize the bitmap's metadata and prevent
         // incorrect intrinsic scaling.
@@ -182,12 +181,12 @@ public class NtpBackgroundImageCoordinator {
      * where the image gradually zooms in or moves away from the user's original selection without
      * any user input.
      *
+     * @param originalBitmap The original bitmap of the background image.
      * @return A matrix that is validated and adjusted for the current window dimensions.
      */
-    private Matrix getValidatedMatrixForCurrentWindowSize() {
+    private Matrix getValidatedMatrixForCurrentWindowSize(Bitmap originalBitmap) {
         assertNonNull(mCachedBackgroundImageInfo);
         assertNonNull(mBackgroundImageInfo);
-        assertNonNull(mOriginalBitmap);
 
         Point currentWindowSize = getCurrentWindowDimensions(mContext);
         int currentOrientation = mContext.getResources().getConfiguration().orientation;
@@ -210,10 +209,10 @@ public class NtpBackgroundImageCoordinator {
                         currentWindowSize.y,
                         sourceWindowSize.x,
                         sourceWindowSize.y,
-                        mOriginalBitmap);
+                        originalBitmap);
 
         CropImageUtils.validateMatrix(
-                matrixToApply, currentWindowSize.x, currentWindowSize.y, mOriginalBitmap);
+                matrixToApply, currentWindowSize.x, currentWindowSize.y, originalBitmap);
 
         // Updates the cached BackgroundImageInfo
         updateCachedBackgroundInfo(currentOrientation, currentWindowSize, matrixToApply);
@@ -234,10 +233,5 @@ public class NtpBackgroundImageCoordinator {
 
     public @Nullable BackgroundImageInfo getCachedBackgroundImageInfoForTesting() {
         return mCachedBackgroundImageInfo;
-    }
-
-    /** Returns the original bitmap for testing. */
-    public @Nullable Bitmap getOriginalBitmapForTesting() {
-        return mOriginalBitmap;
     }
 }

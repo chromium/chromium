@@ -67,8 +67,15 @@ public class NtpBackgroundImageLayoutViewBinderUnitTest {
         assertEquals(View.VISIBLE, mGradientView.getVisibility());
 
         mModel.set(NtpBackgroundImageProperties.BACKGROUND_IMAGE, null);
-        assertNull(((BitmapDrawable) mImageView.getDrawable()).getBitmap());
+        assertNull(mImageView.getDrawable());
         assertEquals(View.GONE, mGradientView.getVisibility());
+    }
+
+    @Test
+    public void testSetBackgroundImage_nullWithoutPreviousImage() {
+        mModel.set(NtpBackgroundImageProperties.BACKGROUND_IMAGE, null);
+
+        assertNull(mImageView.getDrawable());
     }
 
     @Test
