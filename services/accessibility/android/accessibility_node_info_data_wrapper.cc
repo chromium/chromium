@@ -172,7 +172,6 @@ bool AccessibilityNodeInfoDataWrapper::IsAccessibilityFocusableContainer()
   return GetProperty(AXBooleanProperty::SCREEN_READER_FOCUSABLE) ||
          IsFocusable() || IsClickable() || IsLongClickable() ||
          IsToplevelScrollItem();
-  // TODO(hirokisato): probably check long clickable as well.
 }
 
 void AccessibilityNodeInfoDataWrapper::PopulateAXRole(
