@@ -34,7 +34,6 @@
 
 #include "base/auto_reset.h"
 #include "base/functional/function_ref.h"
-#include "base/hash/hash.h"
 #include "base/rand_util.h"
 #include "third_party/blink/public/mojom/timing/resource_timing.mojom-blink.h"
 #include "third_party/blink/renderer/core/css/cascade_layer_map.h"
@@ -130,6 +129,7 @@
 #include "third_party/blink/renderer/core/view_transition/view_transition_supplement.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_utils.h"
 #include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
+#include "third_party/blink/renderer/platform/crypto.h"
 #include "third_party/blink/renderer/platform/fonts/font_selector.h"
 #include "third_party/blink/renderer/platform/geometry/physical_size.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -143,6 +143,28 @@
 namespace blink {
 
 namespace {
+
+constexpr wtf_size_t kSheetCacheHashThreshold = 1024;
+
+AtomicString KeyForStyleSheetContents(const String& text) {
+  // The style sheet text can be long; hundreds of kilobytes. In order not to
+  // insert such a huge string into the AtomicString table, we take its
+  // cryptographic hash instead and use that.
+  // Note that in many cases, we won't actually be able to free the
+  // memory used by the string, since it may e.g. be already stuck in
+  // the DOM (as text contents of the <style> tag), but it may eventually
+  // be parked (compressed, or stored to disk) if there's memory pressure,
+  // or otherwise dropped, so this keeps us from being the only thing
+  // that keeps it alive.
+  if (text.length() >= kSheetCacheHashThreshold) {
+    DigestValue digest;
+    if (!ComputeDigest(HashAlgorithm::kSha256, text.RawByteSpan(), digest)) {
+      return g_null_atom;
+    }
+    return AtomicString(digest);
+  }
+  return AtomicString(text);
+}
 
 CSSFontSelector* CreateCSSFontSelectorFor(Document& document) {
   DCHECK(document.GetFrame());
@@ -1315,22 +1337,22 @@ StyleSheetContents* StyleEngine::FindStyleSheetContents(
   if (!parser_context) {
     return nullptr;
   }
-  AtomicString key;
-  if (text.length() >= 1024) {
-    size_t digest = FastHash(text.RawByteSpan());
-    key = AtomicString(base::byte_span_from_ref(digest));
-  } else {
-    key = AtomicString(text);
+  AtomicString key = KeyForStyleSheetContents(text);
+  if (key.IsNull()) {
+    return nullptr;
   }
 
-  auto it = text_to_sheet_cache_.find(key);
-  if (it == text_to_sheet_cache_.end()) {
+  auto& cache = text.length() >= kSheetCacheHashThreshold
+                    ? hashed_text_to_sheet_cache_
+                    : text_to_sheet_cache_;
+  auto it = cache.find(key);
+  if (it == cache.end()) {
     return nullptr;
   }
   StyleSheetContents* contents = it->value;
   if (!contents || !contents->IsCacheableForStyleElement() ||
       !contents->ParserContext()) {
-    text_to_sheet_cache_.erase(it);
+    cache.erase(it);
     return nullptr;
   }
   if (*contents->ParserContext() != *parser_context) {
@@ -1347,24 +1369,14 @@ void StyleEngine::AddStyleSheetContents(const String& text,
       !contents->ParserContext()) {
     return;
   }
-  // The style sheet text can be long; hundreds of kilobytes. In order not to
-  // insert such a huge string into the AtomicString table, we take its hash
-  // instead and use that. (This is not a cryptographic hash, so a page could
-  // cause collisions if it wanted to, but only within its own renderer.)
-  // Note that in many cases, we won't actually be able to free the
-  // memory used by the string, since it may e.g. be already stuck in
-  // the DOM (as text contents of the <style> tag), but it may eventually
-  // be parked (compressed, or stored to disk) if there's memory pressure,
-  // or otherwise dropped, so this keeps us from being the only thing
-  // that keeps it alive.
-  AtomicString key;
-  if (text.length() >= 1024) {
-    size_t digest = FastHash(text.RawByteSpan());
-    key = AtomicString(base::byte_span_from_ref(digest));
-  } else {
-    key = AtomicString(text);
+  AtomicString key = KeyForStyleSheetContents(text);
+  if (key.IsNull()) {
+    return;
   }
-  text_to_sheet_cache_.Set(key, contents);
+  auto& cache = text.length() >= kSheetCacheHashThreshold
+                    ? hashed_text_to_sheet_cache_
+                    : text_to_sheet_cache_;
+  cache.Set(key, contents);
 }
 
 void StyleEngine::CollectUserStyleFeaturesTo(RuleFeatureSet& features) const {
@@ -5025,6 +5037,7 @@ void StyleEngine::Trace(Visitor* visitor) const {
   visitor->Trace(layout_tree_rebuild_root_);
   visitor->Trace(font_selector_);
   visitor->Trace(text_to_sheet_cache_);
+  visitor->Trace(hashed_text_to_sheet_cache_);
   visitor->Trace(tracker_);
   visitor->Trace(text_tracks_);
   visitor->Trace(vtt_originating_element_);
