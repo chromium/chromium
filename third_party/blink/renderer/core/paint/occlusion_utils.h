@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "base/functional/callback.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/graphics/paint/display_item_client_types.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
@@ -34,23 +35,37 @@ class PaintArtifact;
 // content.
 using PaintedClientIds = HashSet<DisplayItemClientId>;
 
+// The content that a client must have painted to be collected by
+// CollectPaintedClientIds().
+enum class PaintedContent {
+  // Anything (e.g., text, or a translucent dimming layer).
+  kAny,
+  // Only page content known to be opaque (e.g., a solid background, as opposed
+  // to text or a translucent dimming layer), or rendered in a foreign layer
+  // whose opacity isn't known (e.g., a video or an out-of-process frame).
+  kOpaque,
+};
+
 // Returns the index of the first display item of `client_id` in
-// `paint_artifact`, if any. Display items are stored in paint order, from back
-// to front, so those after it are painted on top of it.
+// `paint_artifact`, if any, leaving out what it paints over its descendants
+// (e.g., an outline). Display items are stored in paint order, from back to
+// front, so those after it are painted on top of it.
 CORE_EXPORT std::optional<wtf_size_t> FindFirstDisplayItem(
     const PaintArtifact& paint_artifact,
     DisplayItemClientId client_id);
 
-// Returns the ids of the clients that painted the display items of
+// Returns the ids of the clients that painted `content` in the display items of
 // `paint_artifact` from `begin_index` (inclusive) to `end_index` (exclusive).
 CORE_EXPORT PaintedClientIds
 CollectPaintedClientIds(const PaintArtifact& paint_artifact,
                         wtf_size_t begin_index,
-                        wtf_size_t end_index);
+                        wtf_size_t end_index,
+                        PaintedContent content);
 
 // How a hit node affects the visibility of a target element.
 enum class HitNodeOcclusion {
-  // The node is the target itself.
+  // The node renders the target itself (its box, text, pseudo-elements, or
+  // frame content, as opposed to other descendants).
   kTarget,
   // The node hides part of the target.
   kOccluding,
@@ -60,7 +75,7 @@ enum class HitNodeOcclusion {
   // The node is invisible due to a zero opacity on it or an ancestor.
   kZeroOpacity,
   // The node didn't paint anything that hides what's behind it.
-  kNotPainted,
+  kSeeThrough,
 };
 
 // Tracks how much of a target element is hidden by the nodes in front of it,
@@ -72,11 +87,21 @@ class CORE_EXPORT HitTestOcclusionTracker {
   DISALLOW_NEW();
 
  public:
+  using CollectOccludingClientIdsCallback =
+      base::OnceCallback<PaintedClientIds()>;
+
   // Only the clients in `occluding_client_ids` hide anything (see
   // CollectPaintedClientIds()), or any node if it's not set.
   explicit HitTestOcclusionTracker(
       const Element& target,
       std::optional<PaintedClientIds> occluding_client_ids = std::nullopt);
+
+  // Same, but collects `occluding_client_ids` lazily via
+  // `collect_occluding_client_ids` only if needed (e.g., not when the target is
+  // the front-most node hit).
+  HitTestOcclusionTracker(
+      const Element& target,
+      CollectOccludingClientIdsCallback collect_occluding_client_ids);
 
   // Returns how `node`, a node hit by the hit test, affects the visibility of
   // the target.
@@ -96,7 +121,10 @@ class CORE_EXPORT HitTestOcclusionTracker {
 
  private:
   Member<const Element> target_;
-  std::optional<PaintedClientIds> occluding_client_ids_;
+  // `mutable` so GetHitNodeOcclusion() can lazily populate
+  // `occluding_client_ids_` via `collect_occluding_client_ids_` on first need.
+  mutable CollectOccludingClientIdsCallback collect_occluding_client_ids_;
+  mutable std::optional<PaintedClientIds> occluding_client_ids_;
   SkRegion occluded_region_;
 };
 

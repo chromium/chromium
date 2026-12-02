@@ -905,7 +905,7 @@ class PartialOcclusionHitTestHelper
       // interested in evaluating nodes that visually occlude the target, as
       // seen by the user.
       case HitNodeOcclusion::kZeroOpacity:
-      case HitNodeOcclusion::kNotPainted:
+      case HitNodeOcclusion::kSeeThrough:
         return kContinueHitTesting;
       case HitNodeOcclusion::kOccluding:
       case HitNodeOcclusion::kInUserAgentShadowTree:

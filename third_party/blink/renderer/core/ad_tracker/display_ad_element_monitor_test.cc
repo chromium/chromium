@@ -4,11 +4,15 @@
 
 #include "third_party/blink/renderer/core/ad_tracker/display_ad_element_monitor.h"
 
+#include "base/test/scoped_feature_list.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/web/web_local_frame_metrics_observer.h"
+#include "third_party/blink/public/web/web_local_frame_observer.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
+#include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
@@ -704,6 +708,220 @@ TEST_F(DisplayAdElementMonitorTest,
       AtomicString("position:absolute; left:0px; top:0px; width:300px; "
                    "height:250px; background-color:white;"));
   task_environment_.FastForwardBy(base::Seconds(1));
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+}
+
+TEST_F(DisplayAdElementMonitorTest,
+       VideoAdNotObscuredByTranslucentColorOverlay) {
+  // Like in `VideoAdNotObscuredByTransparentControlsOverlay`, but the overlay
+  // dims the video ad with a translucent background color while showing its
+  // controls, which it wraps in an inline element (e.g., a custom element) that
+  // paints nothing itself.
+  frame_test_helpers::LoadHTMLString(helper_.LocalMainFrame(), R"(
+    <div style="position:absolute; left:100px; top:50px; width:300px; height:250px;">
+      <iframe id="ad" style="display:block; border:none; width:300px; height:250px;"></iframe>
+      <div id="overlay" style="position:absolute; left:0px; top:0px; width:300px; height:250px; background-color:rgba(0,0,0,0.4);">
+        <span><div style="position:relative; height:250px;">
+          <div style="position:absolute; left:0px; bottom:0px; width:300px; height:40px; background-color:black;"></div>
+        </div></span>
+      </div>
+    </div>
+  )",
+                                     WebURL(KURL("https://example.com")));
+  MarkFirstContentfulPaint();
+  UpdateLifecycle();
+
+  auto* ad_element = GetDocument().getElementById(AtomicString("ad"));
+  auto* overlay_element = GetDocument().getElementById(AtomicString("overlay"));
+
+  // The video ad shows through the overlay, so it is reported.
+  EXPECT_CALL(MockObserver(),
+              OnMainFrameAdRectangleChanged(ad_element->GetDomNodeId(),
+                                            gfx::Rect(100, 50, 300, 250)));
+  ad_element->SetIsAdRelated(NoProvenance{});
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+
+  // Once the overlay's background is opaque, it does hide the video ad.
+  EXPECT_CALL(MockObserver(), OnMainFrameAdRectangleChanged(
+                                  ad_element->GetDomNodeId(), gfx::Rect()));
+  overlay_element->setAttribute(
+      html_names::kStyleAttr,
+      AtomicString("position:absolute; left:0px; top:0px; width:300px; "
+                   "height:250px; background-color:black;"));
+  task_environment_.FastForwardBy(base::Seconds(1));
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+}
+
+TEST_F(DisplayAdElementMonitorTest,
+       VideoAdNotObscuredByTranslucentGradientOverlay) {
+  // Like in `VideoAdNotObscuredByTransparentControlsOverlay`, but the overlay
+  // dims the video ad with a translucent gradient (e.g., a scrim darkening
+  // toward the bottom).
+  frame_test_helpers::LoadHTMLString(helper_.LocalMainFrame(), R"(
+    <div style="position:absolute; left:100px; top:50px; width:300px; height:250px;">
+      <iframe id="ad" style="display:block; border:none; width:300px; height:250px;"></iframe>
+      <div id="overlay" style="position:absolute; left:0px; top:0px; width:300px; height:250px; background-image:linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.8));">
+        <div style="position:absolute; left:0px; bottom:0px; width:300px; height:40px; background-color:black;"></div>
+      </div>
+    </div>
+  )",
+                                     WebURL(KURL("https://example.com")));
+  MarkFirstContentfulPaint();
+  UpdateLifecycle();
+
+  auto* ad_element = GetDocument().getElementById(AtomicString("ad"));
+  auto* overlay_element = GetDocument().getElementById(AtomicString("overlay"));
+
+  // The video ad shows through the overlay, so it is reported.
+  EXPECT_CALL(MockObserver(),
+              OnMainFrameAdRectangleChanged(ad_element->GetDomNodeId(),
+                                            gfx::Rect(100, 50, 300, 250)));
+  ad_element->SetIsAdRelated(NoProvenance{});
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+
+  // Once the gradient is opaque, the overlay does hide the video ad.
+  EXPECT_CALL(MockObserver(), OnMainFrameAdRectangleChanged(
+                                  ad_element->GetDomNodeId(), gfx::Rect()));
+  overlay_element->setAttribute(
+      html_names::kStyleAttr,
+      AtomicString("position:absolute; left:0px; top:0px; width:300px; "
+                   "height:250px; background-image:linear-gradient(black, "
+                   "gray);"));
+  task_environment_.FastForwardBy(base::Seconds(1));
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+}
+
+TEST_F(DisplayAdElementMonitorTest, VideoAdNotObscuredBySvgPath) {
+  // An opaque SVG <path> covers the video ad, yet the video ad isn't deemed
+  // hidden: Blink only knows the opacity of a few simple drawings (e.g., the
+  // filled rectangle an SVG <rect> paints), not of paths.
+  //
+  // Strictly speaking, the video ad is wrongly deemed visible here, as the path
+  // does hide it. However, this often incidentally leads to desirable behavior:
+  // a small, centered video play button implemented this way won't be
+  // considered opaque, allowing the video ad to be tracked correctly.
+  frame_test_helpers::LoadHTMLString(helper_.LocalMainFrame(), R"(
+    <div style="position:absolute; left:100px; top:50px; width:400px; height:224px;">
+      <video id="ad" style="position:absolute; left:0px; top:0px; width:400px; height:224px;"></video>
+      <svg style="position:absolute; left:0px; top:0px; width:400px; height:224px;">
+        <path d="M0 0H400V224H0Z" fill="white"/>
+      </svg>
+    </div>
+  )",
+                                     WebURL(KURL("https://example.com")));
+  MarkFirstContentfulPaint();
+  UpdateLifecycle();
+
+  auto* ad_element = GetDocument().getElementById(AtomicString("ad"));
+
+  EXPECT_CALL(MockObserver(),
+              OnMainFrameAdRectangleChanged(ad_element->GetDomNodeId(),
+                                            gfx::Rect(100, 50, 400, 224)));
+  ad_element->SetIsAdRelated(NoProvenance{});
+  ad_element->UpdateToVideoAd();
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+  EXPECT_TRUE(GetDocument().IsUseCounted(WebFeature::kVideoAdDetected));
+}
+
+TEST_F(DisplayAdElementMonitorTest,
+       AdNotObscuredByHighlightedTranslucentAdOverlay) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(features::kAdHighlightLabel);
+
+  // A translucent popup ad backdrop covers an ad <iframe>. Highlighting ads
+  // draws an opaque label ("popup") on the backdrop, which must not cause the
+  // backdrop to hide the ad behind it.
+  frame_test_helpers::LoadHTMLString(helper_.LocalMainFrame(), R"(
+    <iframe id="ad" style="position:fixed; left:100px; top:50px; width:300px; height:250px; border:none;"></iframe>
+    <div id="backdrop" style="position:fixed; inset:0; background-color:rgba(0,0,0,0.4);"></div>
+  )",
+                                     WebURL(KURL("https://example.com")));
+  GetDocument().GetPage()->GetSettings().SetHighlightAds(true);
+  MarkFirstContentfulPaint();
+  UpdateLifecycle();
+
+  auto* ad_element = GetDocument().getElementById(AtomicString("ad"));
+  auto* backdrop = GetDocument().getElementById(AtomicString("backdrop"));
+
+  EXPECT_CALL(MockObserver(),
+              OnMainFrameAdRectangleChanged(backdrop->GetDomNodeId(),
+                                            gfx::Rect(0, 0, 800, 600)));
+  EXPECT_CALL(MockObserver(),
+              OnMainFrameAdRectangleChanged(ad_element->GetDomNodeId(),
+                                            gfx::Rect(100, 50, 300, 250)));
+  backdrop->SetIsAdRelated(NoProvenance{});
+  backdrop->SetIsOverlayPopupAd();
+  ad_element->SetIsAdRelated(NoProvenance{});
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+
+  // The previous lifecycle update invalidated paint to turn on the highlight;
+  // once repainted with the opaque label, the ad must remain visible.
+  EXPECT_CALL(MockObserver(), OnMainFrameAdRectangleChanged(
+                                  ad_element->GetDomNodeId(), testing::_))
+      .Times(0);
+  task_environment_.FastForwardBy(base::Seconds(1));
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+}
+
+TEST_F(DisplayAdElementMonitorTest,
+       HighlightedContainerAdObscuredByNonAdContent) {
+  // Like in `ContainerAdObscuredByNonAdContent`, with ads highlighted. The
+  // highlight is the only thing the <body> paints itself, and it is painted
+  // after the content covering the <body>, which must still hide it.
+  frame_test_helpers::LoadHTMLString(helper_.LocalMainFrame(), R"(
+    <body style="margin:0; height:600px;">
+      <div style="height:100%; background-color:white;"></div>
+    </body>
+  )",
+                                     WebURL(KURL("https://example.com")));
+  GetDocument().GetPage()->GetSettings().SetHighlightAds(true);
+  MarkFirstContentfulPaint();
+  UpdateLifecycle();
+
+  auto* body_element = GetDocument().body();
+
+  EXPECT_CALL(MockObserver(),
+              OnMainFrameAdRectangleChanged(testing::_, testing::_))
+      .Times(0);
+  body_element->SetIsAdRelated(NoProvenance{});
+  UpdateLifecycle();
+
+  // The previous lifecycle update invalidated paint to turn on the highlight;
+  // once repainted with it, the <body> must remain hidden.
+  task_environment_.FastForwardBy(base::Seconds(1));
+  UpdateLifecycle();
+  testing::Mock::VerifyAndClearExpectations(&MockObserver());
+  EXPECT_TRUE(body_element->ShouldHighlightAd());
+}
+
+TEST_F(DisplayAdElementMonitorTest, AdObscuredByOpaqueScrollableOverlay) {
+  // The overlay (e.g., a dialog with long content) scrolls its overflowing
+  // content, so its opaque background is painted along with that content
+  // rather than as part of its box. It still hides the ad.
+  frame_test_helpers::LoadHTMLString(helper_.LocalMainFrame(), R"(
+    <img id="ad" style="position:absolute; left:100px; top:50px; width:300px; height:250px;">
+    <div style="position:fixed; inset:0; overflow:auto; background-color:white;">
+      <div style="height:2000px;"></div>
+    </div>
+  )",
+                                     WebURL(KURL("https://example.com")));
+  MarkFirstContentfulPaint();
+  UpdateLifecycle();
+
+  auto* ad_element = GetDocument().getElementById(AtomicString("ad"));
+
+  EXPECT_CALL(MockObserver(),
+              OnMainFrameAdRectangleChanged(testing::_, testing::_))
+      .Times(0);
+  ad_element->SetIsAdRelated(NoProvenance{});
   UpdateLifecycle();
   testing::Mock::VerifyAndClearExpectations(&MockObserver());
 }

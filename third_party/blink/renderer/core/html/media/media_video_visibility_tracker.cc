@@ -563,8 +563,11 @@ MediaVideoVisibilityTracker::GetClientIdsSet(
     return {};
   }
 
-  MediaVideoVisibilityTracker::ClientIdsSet set =
-      CollectPaintedClientIds(paint_artifact, begin_index, end_index);
+  // TODO(crbug.com/581487258): Determine whether to count only opaque content
+  // (`PaintedContent::kOpaque`) as hiding the video, so that a translucent
+  // scrim doesn't.
+  MediaVideoVisibilityTracker::ClientIdsSet set = CollectPaintedClientIds(
+      paint_artifact, begin_index, end_index, PaintedContent::kAny);
 
   int set_size = base::saturated_cast<int>(set.size());
   UMA_HISTOGRAM_COUNTS_10000(
@@ -607,7 +610,7 @@ ListBasedHitTestBehavior MediaVideoVisibilityTracker::ComputeOcclusion(
       counts.total_ignored_nodes_not_opaque++;
       return kContinueHitTesting;
     // Ignore nodes that do not produce any visual content.
-    case HitNodeOcclusion::kNotPainted:
+    case HitNodeOcclusion::kSeeThrough:
       return kContinueHitTesting;
     case HitNodeOcclusion::kOccluding:
       break;

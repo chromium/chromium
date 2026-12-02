@@ -6,12 +6,13 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <optional>
 #include <utility>
 
 #include "base/feature_list.h"
+#include "base/notreached.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
-#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_client.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
@@ -25,9 +26,13 @@
 #include "third_party/blink/renderer/core/layout/map_coordinates_flags.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/page/scrolling/sticky_position_scrolling_constraints.h"
+#include "third_party/blink/renderer/core/paint/occlusion_utils.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/platform/geometry/physical_offset.h"
+#include "third_party/blink/renderer/platform/graphics/paint/display_item_client_types.h"
+#include "third_party/blink/renderer/platform/graphics/paint/paint_artifact.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "ui/gfx/geometry/point_conversions.h"
@@ -169,56 +174,47 @@ AdPositioning ComputeAdPositioning(Element* element) {
           .viewport_sticky_offset_y = viewport_sticky_offset_y.Round()};
 }
 
-// Returns whether `hit_element`, one of the elements hit at a sample point, is
-// rendered by `element` itself: `element` proper, an internal of its user-agent
-// shadow tree (e.g., the media controls of a <video>), or the content of a
-// frame it owns (e.g., an ad <iframe>). Other descendants are deliberately not
-// included: they are distinct content covering `element` (e.g., page content
-// inside a <body> whose background image is an ad), and an ad-related
-// descendant is monitored on its own.
-bool IsRenderedByElement(const Element* hit_element, const Element& element) {
-  for (const Element* current = hit_element; current;) {
-    if (current == &element) {
-      return true;
-    }
-    if (current->GetDocument() != element.GetDocument()) {
-      current = current->GetDocument().LocalOwner();
-    } else if (current->IsInUserAgentShadowRoot()) {
-      current = current->OwnerShadowHost();
-    } else {
-      return false;
-    }
+// Returns the clients that painted opaque content on top of `element_client_id`
+// (or across `paint_artifact` if it painted nothing itself).
+PaintedClientIds CollectOccludingClientIds(
+    const PaintArtifact* paint_artifact,
+    DisplayItemClientId element_client_id) {
+  const wtf_size_t begin_index =
+      FindFirstDisplayItem(*paint_artifact, element_client_id).value_or(0);
+  return CollectPaintedClientIds(*paint_artifact, begin_index,
+                                 paint_artifact->GetDisplayItemList().size(),
+                                 PaintedContent::kOpaque);
+}
+
+// Maps `occlusion` to an `OverlayVisibility` decision, or nullopt if the hit
+// node is looked through.
+std::optional<DisplayAdElementMonitor::OverlayVisibility> DecidedVisibility(
+    HitNodeOcclusion occlusion) {
+  switch (occlusion) {
+    case HitNodeOcclusion::kTarget:
+      return DisplayAdElementMonitor::OverlayVisibility::kVisible;
+    case HitNodeOcclusion::kOccluding:
+      return DisplayAdElementMonitor::OverlayVisibility::kInvisible;
+    // Defer to the shadow host, which is hit after its shadow tree.
+    case HitNodeOcclusion::kInUserAgentShadowTree:
+    case HitNodeOcclusion::kZeroOpacity:
+    case HitNodeOcclusion::kSeeThrough:
+      return std::nullopt;
   }
-  return false;
+  NOTREACHED();
 }
 
-// Returns whether `node` is a box that paints nothing itself (no background,
-// border or box-shadow), e.g., a transparent overlay hosting the controls of a
-// video player.
-bool IsTransparentBox(const Node& node) {
-  const LayoutObject* object = node.GetLayoutObject();
-  return node.IsElementNode() && object && object->IsBox() &&
-         !object->IsLayoutReplaced() && !object->HasBoxDecorationBackground();
-}
-
-// Returns the element that a hit `node` belongs to: the node itself, or for a
-// text node or a pseudo-element, its parent element (like `InnerElement()`).
-const Element* HitElement(const Node& node) {
-  return node.IsElementNode() && !node.IsPseudoElement() ? To<Element>(&node)
-                                                         : node.parentElement();
-}
-
-// Stops the hit test at the first node deciding whether `element` is visible
+// Stops the hit test at the first node deciding whether the target is visible
 // (see CheckOverlayVisibility()), so that the content behind it, which can't
 // change the outcome, isn't hit-tested (e.g., the rest of the page under an
 // anchor ad).
-ListBasedHitTestBehavior StopAtDecidingNode(Element* element,
-                                            const Node& node,
-                                            const PhysicalRect*,
-                                            const gfx::QuadF*,
-                                            const cc::Region*) {
-  return IsRenderedByElement(HitElement(node), *element) ||
-                 !IsTransparentBox(node)
+ListBasedHitTestBehavior StopAtDecidingNode(
+    const HitTestOcclusionTracker* occlusion_tracker,
+    const Node& node,
+    const PhysicalRect*,
+    const gfx::QuadF*,
+    const cc::Region*) {
+  return DecidedVisibility(occlusion_tracker->GetHitNodeOcclusion(node))
              ? kStopHitTesting
              : kContinueHitTesting;
 }
@@ -453,6 +449,12 @@ DisplayAdElementMonitor::CheckOverlayVisibility(
     return OverlayVisibility::kSkipped;
   }
 
+  // The paint artifact is only accessible while the main frame is paint-clean.
+  if (main_frame.GetDocument()->Lifecycle().GetState() !=
+      DocumentLifecycle::kPaintClean) {
+    return OverlayVisibility::kSkipped;
+  }
+
   last_overlay_check_time_ = now;
 
   gfx::Rect viewport =
@@ -473,9 +475,9 @@ DisplayAdElementMonitor::CheckOverlayVisibility(
 
   HitTestLocation location(intersection_rect_center);
 
-  // Collect all the nodes at the sample point, so that a transparent box in
-  // front of the element (e.g., an overlay hosting video controls) can be
-  // looked through.
+  // Collect all the nodes at the sample point, so that see-through content in
+  // front of the element (e.g., a translucent dimming layer) can be looked
+  // through.
   HitTestRequest::HitTestRequestType hit_type =
       HitTestRequest::kReadOnly | HitTestRequest::kAllowChildFrameContent |
       HitTestRequest::kIgnorePointerEvents |
@@ -483,26 +485,33 @@ DisplayAdElementMonitor::CheckOverlayVisibility(
       HitTestRequest::kHitTestVisualOverflow | HitTestRequest::kListBased |
       HitTestRequest::kPenetratingList | HitTestRequest::kAvoidCache;
 
+  const HitTestOcclusionTracker occlusion_tracker(
+      *element_,
+      BindOnce(&CollectOccludingClientIds,
+               WrapPersistent(&main_frame.View()->GetPaintArtifact()),
+               element_->GetLayoutObject()->Id()));
+
   // No stop node on purpose: it would skip the element's descendants, so a
   // container (e.g., a <body> whose background image is an ad) covered by
   // non-ad content would still be hit. Instead, stop once a node deciding the
   // outcome is hit: nodes are hit after their descendants, so the content
   // covering such a container has been collected by then. Nodes hit in
   // subframes skip the callback, but are still covered by the walk below.
+  // `UnretainedException` is safe because `request` is only used synchronously
+  // below and does not outlive `occlusion_tracker` on the stack.
   HitTestRequest request(
       hit_type, /*stop_node=*/nullptr,
-      BindRepeating(&StopAtDecidingNode, WrapPersistent(element_.Get())));
+      BindRepeating(&StopAtDecidingNode,
+                    blink::subtle::UnretainedException(&occlusion_tracker)));
   HitTestResult result(request, location);
 
   main_frame.ContentLayoutObject()->HitTestNoLifecycleUpdate(location, result);
 
-  // Walk the nodes from front to back, skipping transparent boxes.
+  // Walk the nodes from front to back, skipping see-through content.
   for (const auto& node : result.ListBasedTestResult()) {
-    if (IsRenderedByElement(HitElement(*node), *element_)) {
-      return OverlayVisibility::kVisible;
-    }
-    if (!IsTransparentBox(*node)) {
-      break;
+    if (const std::optional<OverlayVisibility> visibility =
+            DecidedVisibility(occlusion_tracker.GetHitNodeOcclusion(*node))) {
+      return *visibility;
     }
   }
   return OverlayVisibility::kInvisible;
