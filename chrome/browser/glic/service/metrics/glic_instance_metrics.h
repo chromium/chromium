@@ -28,6 +28,8 @@
 #include "chrome/browser/glic/service/glic_ui_types.h"
 #include "chrome/browser/glic/service/metrics/glic_metrics_session_manager.h"
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
+#include "chrome/browser/glic/suggestions/contextual_cueing_enums.h"
+#include "url/gurl.h"
 
 class PrefService;
 class Profile;
@@ -152,6 +154,21 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
   // Multi-tab tooltip metrics.
   void OnTooltipImpression(mojom::TooltipImpressionType impression);
   void OnTooltipHidden();
+
+  enum class ZeroStateSuggestionsSource {
+    kStatic,
+    kPageContext,
+    kRecentPages,
+  };
+
+  // Called when zero state suggestions begin loading for the active tab.
+  void OnZeroStateSuggestionsPending(const GURL& focused_url,
+                                     bool is_new_tab_page);
+
+  // Called when zero state suggestions are sent to the web client.
+  void OnZeroStateSuggestionsShown(const GURL& focused_url,
+                                   bool is_new_tab_page,
+                                   ZeroStateSuggestionsSource source);
 
   // TODO(crbug.com/545714879): Remove OptInShownCallback once
   // OnFreOptInShown is logged directly or via direct profile helpers instead of
@@ -460,6 +477,11 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
   // state so each episode counts at most once.
   void RecordTooltipClosedMetrics();
 
+  // Records the interaction with the current zero state suggestions
+  // impression, if any, and clears it.
+  void RecordZeroStateSuggestionsInteraction(
+      ZeroStateSuggestionsInteraction interaction);
+
   void RecordSkillsInvokeFunnelStep(SkillsInvokeFunnel invoke_funnel);
   void RecordAndResetAutoOpenPdfMetric();
   void RecordOptInImpression();
@@ -712,6 +734,34 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
 
   // Tracks whether a multi-tab tooltip is currently displayed to the user.
   bool tooltip_currently_visible_ = false;
+
+  // Active zero state suggestions impression; `source` is nullopt while
+  // contextual suggestions are still loading.
+  struct ZeroStateSuggestionsImpression {
+    GURL focused_url;
+    bool is_new_tab_page = false;
+    std::optional<ZeroStateSuggestionsSource> source;
+    // Whether BySource.*.kShown has been recorded for `source`. False when
+    // suggestions were delivered while the panel was hidden.
+    bool source_shown_recorded = false;
+  };
+  std::optional<ZeroStateSuggestionsImpression>
+      zero_state_suggestions_impression_;
+  bool has_registered_conversation_ = false;
+
+  void UpdateZeroStateSuggestionsImpression(
+      const GURL& focused_url,
+      bool is_new_tab_page,
+      std::optional<ZeroStateSuggestionsSource> source);
+  // Records BySource.*.kShown for the active impression if visible and not
+  // already recorded.
+  void MaybeRecordZeroStateSuggestionsSourceShown();
+
+  struct ZeroStateSuggestionClick {
+    ZeroStateSuggestionsImpression impression;
+    int turn_seq = 0;
+  };
+  std::optional<ZeroStateSuggestionClick> zero_state_suggestion_click_;
 
   // Start time of the in-flight context upload, if any.
   std::optional<base::TimeTicks> last_upload_start_time_;

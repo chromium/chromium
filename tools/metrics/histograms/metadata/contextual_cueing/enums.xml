@@ -351,6 +351,77 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/glic/suggestions/contextual_cueing_enums.h:GlicAutoOpenResult) -->
 
+<!-- LINT.IfChange(ZeroStateSuggestionsInteraction) -->
+
+<enum name="ZeroStateSuggestionsInteraction">
+  <int value="0" label="Shown">
+    Zero state suggestions were shown to the user.
+  </int>
+  <int value="1" label="Clicked">
+    The user clicked on a zero state suggestion.
+  </int>
+  <int value="2" label="Typed prompt">
+    The user typed and submitted a text prompt without clicking a suggestion.
+  </int>
+  <int value="3" label="Other prompt">
+    The user submitted a prompt that was neither typed text nor a clicked
+    suggestion (e.g., voice/audio input, an auto-submitted prompt, or a prompt
+    whose type the web client did not specify).
+  </int>
+  <int value="4" label="Closed without interaction">
+    The Glic panel or active bound tab was closed before any prompt was
+    submitted.
+  </int>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/glic/suggestions/contextual_cueing_enums.h:ZeroStateSuggestionsInteraction) -->
+
+<!-- LINT.IfChange(RecentPagesIneligibilityReason) -->
+
+<enum name="ZeroStateSuggestionsRecentPagesIneligibilityReason">
+  <int value="0" label="Eligible">
+    The profile is eligible to use recently visited pages for zero state
+    suggestions.
+  </int>
+  <int value="1" label="History sync off">
+    History sync is disabled for the profile.
+  </int>
+  <int value="2" label="Glic consent not accepted">
+    The user has not accepted Glic consent for the profile.
+  </int>
+  <int value="3" label="Glic tab context disabled">
+    The Glic default tab context setting is disabled.
+  </int>
+  <int value="4" label="Age restricted">
+    The user account does not pass adult feature capability checks.
+  </int>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/glic/suggestions/recent_pages_eligibility.h:RecentPagesIneligibilityReason) -->
+
+<!-- LINT.IfChange(RecentPagesSuggestionsResult) -->
+
+<enum name="ZeroStateSuggestionsRecentPagesSuggestionsResult">
+  <int value="0" label="No recent pages">
+    No eligible recently visited pages were collected, so no model request was
+    sent.
+  </int>
+  <int value="1" label="Model error">
+    Model Execution Service failed or returned an unparseable response.
+  </int>
+  <int value="2" label="No suggestion">
+    Model Execution Service succeeded but returned no suggestions.
+  </int>
+  <int value="3" label="Suggestion returned">
+    Model Execution Service returned at least one suggestion.
+  </int>
+  <int value="4" label="Cancelled">
+    The request was cancelled or replaced before completing.
+  </int>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/glic/suggestions/contextual_cueing_enums.h:RecentPagesSuggestionsResult) -->
+
 </enums>
 
 </histogram-configuration>

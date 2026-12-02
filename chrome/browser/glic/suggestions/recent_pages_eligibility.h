@@ -10,7 +10,9 @@ class Profile;
 namespace glic {
 
 // Reasons why recent pages are ineligible to be used for zero-state
-// suggestions.
+// suggestions. These values are persisted to logs. Entries should not be
+// renumbered and numeric values should never be reused.
+// LINT.IfChange(RecentPagesIneligibilityReason)
 enum class RecentPagesIneligibilityReason {
   kNone = 0,
   kHistorySyncOff = 1,
@@ -20,6 +22,7 @@ enum class RecentPagesIneligibilityReason {
   // New values above this line.
   kMaxValue = kAgeRestricted,
 };
+// LINT.ThenChange(/tools/metrics/histograms/metadata/contextual_cueing/enums.xml:RecentPagesIneligibilityReason)
 
 // Returns whether recent pages can be used for zero-state suggestions,
 // and if not, the ineligibility reason.

@@ -164,6 +164,10 @@ bool CanUseRecentPages(content::WebContents& web_contents,
   }
   const RecentPagesIneligibilityReason reason =
       GetRecentPagesEligibility(profile);
+  // Justification: ContextualCueing.* histogram; GlicMetricReporter only
+  // records Glic.* histograms.
+  base::UmaHistogramEnumeration(
+      "ContextualCueing.GlicSuggestions.RecentPages.Eligibility", reason);
   if (reason != RecentPagesIneligibilityReason::kNone) {
     OPTIMIZATION_GUIDE_LOG(
         optimization_guide_common::mojom::LogSource::MODEL_EXECUTION, logger,

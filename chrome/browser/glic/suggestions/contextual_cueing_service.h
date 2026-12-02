@@ -132,6 +132,10 @@ class ContextualCueingService
                const page_content_annotations::RefCountedAnnotatedPageContent>)>
           callback);
 
+  // Returns true if the given url is of a page type eligible for contextual
+  // suggestions.
+  bool IsPageTypeEligibleForContextualSuggestions(const GURL& url) const;
+
  private:
   friend class ContextualCueingServiceTest;
 
@@ -142,10 +146,6 @@ class ContextualCueingService
 
   // Returns true if nudge should not be shown due to the backoff rule.
   bool IsNudgeBlockedByBackoffRule() const;
-
-  // Returns true if the given url is of a page type eligible for contextual
-  // suggestions.
-  bool IsPageTypeEligibleForContextualSuggestions(const GURL& url) const;
 
   // Utility method to create the initial zero state suggestions request.
   std::unique_ptr<ZeroStateSuggestionsRequest> MakeZeroStateSuggestionsRequest(

@@ -12,6 +12,7 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
+#include "chrome/browser/glic/suggestions/contextual_cueing_enums.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_features.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_service.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_service_factory.h"
@@ -276,6 +277,7 @@ class GlicApiTestWithRecentPagesZss : public GlicApiTestWithDaisyChainZss {
 
 IN_PROC_BROWSER_TEST_F(GlicApiTestWithRecentPagesZss,
                        testGetZeroStateSuggestionsOnDaisyChainedNewTabPage) {
+  base::HistogramTester histogram_tester;
   fake_cueing_service()->SetFocusedTabSuggestions({"focused"});
   fake_cueing_service()->SetPinnedTabsSuggestions({"a", "b", "c"});
   content::WebContents* active_contents =
@@ -304,6 +306,14 @@ IN_PROC_BROWSER_TEST_F(GlicApiTestWithRecentPagesZss,
     EXPECT_EQ(fake_cueing_service()->pinned_tabs_call_count(), i + 2);
   }
 
+  // Shown is recorded immediately without waiting for the panels to close.
+  histogram_tester.ExpectUniqueSample(
+      "ContextualCueing.GlicSuggestions.Interaction.PageType.NewTabPage",
+      ZeroStateSuggestionsInteraction::kShown, 3);
+  histogram_tester.ExpectUniqueSample(
+      "ContextualCueing.GlicSuggestions.Interaction.BySource.RecentPages",
+      ZeroStateSuggestionsInteraction::kShown, 3);
+
   // Non-NTP daisy-chained tabs without further user navigation are still
   // filtered out by IsNewTabPage in FilterTabs.
   tabs::TabInterface* blank_tab =
@@ -318,11 +328,30 @@ IN_PROC_BROWSER_TEST_F(GlicApiTestWithRecentPagesZss,
   EXPECT_EQ(blank_usage->pin_event.trigger, GlicPinTrigger::kNewTabDaisyChain);
   ExecuteJsTest({.params = base::Value(""), .instance = blank_instance});
   EXPECT_EQ(fake_cueing_service()->pinned_tabs_call_count(), 3);
+
+  blank_instance->CloseAllEmbedders({});
+  histogram_tester.ExpectTotalCount(
+      "ContextualCueing.GlicSuggestions.Interaction.PageType.WebPage", 2);
+  histogram_tester.ExpectBucketCount(
+      "ContextualCueing.GlicSuggestions.Interaction.PageType.WebPage",
+      ZeroStateSuggestionsInteraction::kShown, 1);
+  histogram_tester.ExpectBucketCount(
+      "ContextualCueing.GlicSuggestions.Interaction.PageType.WebPage",
+      ZeroStateSuggestionsInteraction::kClosedWithoutInteraction, 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualCueing.GlicSuggestions.Interaction.BySource.Static", 2);
+  histogram_tester.ExpectBucketCount(
+      "ContextualCueing.GlicSuggestions.Interaction.BySource.Static",
+      ZeroStateSuggestionsInteraction::kShown, 1);
+  histogram_tester.ExpectBucketCount(
+      "ContextualCueing.GlicSuggestions.Interaction.BySource.Static",
+      ZeroStateSuggestionsInteraction::kClosedWithoutInteraction, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(
     GlicApiTestWithDaisyChainZss,
     testGetZeroStateSuggestionsOnDaisyChainedNewTabPageRecentPagesDisabled) {
+  base::HistogramTester histogram_tester;
   fake_cueing_service()->SetFocusedTabSuggestions({"focused"});
   fake_cueing_service()->SetPinnedTabsSuggestions({"a", "b", "c"});
   ASSERT_OK(OpenGlicForActiveTab());
@@ -340,6 +369,27 @@ IN_PROC_BROWSER_TEST_F(
   ExecuteJsTest({.params = base::Value(""), .instance = instance});
   EXPECT_EQ(fake_cueing_service()->pinned_tabs_call_count(),
             initial_pinned_calls);
+
+  histogram_tester.ExpectUniqueSample(
+      "ContextualCueing.GlicSuggestions.Interaction.PageType.NewTabPage",
+      ZeroStateSuggestionsInteraction::kShown, 1);
+  histogram_tester.ExpectUniqueSample(
+      "ContextualCueing.GlicSuggestions.Interaction.BySource.Static",
+      ZeroStateSuggestionsInteraction::kShown, 1);
+
+  instance->CloseAllEmbedders({});
+  histogram_tester.ExpectTotalCount(
+      "ContextualCueing.GlicSuggestions.Interaction.PageType.NewTabPage", 2);
+  histogram_tester.ExpectBucketCount(
+      "ContextualCueing.GlicSuggestions.Interaction.PageType.NewTabPage",
+      ZeroStateSuggestionsInteraction::kClosedWithoutInteraction, 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualCueing.GlicSuggestions.Interaction.BySource.Static", 2);
+  histogram_tester.ExpectBucketCount(
+      "ContextualCueing.GlicSuggestions.Interaction.BySource.Static",
+      ZeroStateSuggestionsInteraction::kClosedWithoutInteraction, 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualCueing.GlicSuggestions.Interaction.BySource.RecentPages", 0);
 }
 
 }  // namespace glic

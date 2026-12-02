@@ -460,6 +460,141 @@ void GlicInstanceMetrics::RecordTooltipClosedMetrics() {
                                  within_10s);
 }
 
+namespace {
+
+// LINT.IfChange(ZeroStateSuggestionsSlice)
+std::string_view ZeroStateSuggestionsPageTypeSlice(bool is_new_tab_page) {
+  return is_new_tab_page ? "PageType.NewTabPage" : "PageType.WebPage";
+}
+
+std::optional<std::string_view> ZeroStateSuggestionsBySourceSlice(
+    std::optional<GlicInstanceMetrics::ZeroStateSuggestionsSource> source) {
+  if (!source.has_value()) {
+    return std::nullopt;
+  }
+  switch (*source) {
+    case GlicInstanceMetrics::ZeroStateSuggestionsSource::kStatic:
+      return "BySource.Static";
+    case GlicInstanceMetrics::ZeroStateSuggestionsSource::kPageContext:
+      return "BySource.PageContext";
+    case GlicInstanceMetrics::ZeroStateSuggestionsSource::kRecentPages:
+      return "BySource.RecentPages";
+  }
+}
+// LINT.ThenChange(/tools/metrics/histograms/metadata/contextual_cueing/histograms.xml:ZeroStateSuggestionsSlice)
+
+ZeroStateSuggestionsInteraction ZeroStateSuggestionsInteractionForPromptType(
+    mojom::PromptType prompt_type) {
+  switch (prompt_type) {
+    case mojom::PromptType::kZeroStateSuggestions:
+      return ZeroStateSuggestionsInteraction::kSuggestionClicked;
+    case mojom::PromptType::kTypedText:
+      return ZeroStateSuggestionsInteraction::kTypedPrompt;
+    default:
+      return ZeroStateSuggestionsInteraction::kOtherPrompt;
+  }
+}
+
+void RecordZeroStateSuggestionsSliceInteraction(
+    std::string_view slice,
+    ZeroStateSuggestionsInteraction interaction) {
+  // Justification: ContextualCueing.* histogram; GlicMetricReporter only
+  // records Glic.* histograms.
+  base::UmaHistogramEnumeration(
+      base::StrCat({"ContextualCueing.GlicSuggestions.Interaction.", slice}),
+      interaction);
+}
+
+}  // namespace
+
+void GlicInstanceMetrics::OnZeroStateSuggestionsPending(const GURL& focused_url,
+                                                        bool is_new_tab_page) {
+  UpdateZeroStateSuggestionsImpression(focused_url, is_new_tab_page,
+                                       /*source=*/std::nullopt);
+}
+
+void GlicInstanceMetrics::OnZeroStateSuggestionsShown(
+    const GURL& focused_url,
+    bool is_new_tab_page,
+    ZeroStateSuggestionsSource source) {
+  UpdateZeroStateSuggestionsImpression(focused_url, is_new_tab_page, source);
+}
+
+void GlicInstanceMetrics::UpdateZeroStateSuggestionsImpression(
+    const GURL& focused_url,
+    bool is_new_tab_page,
+    std::optional<ZeroStateSuggestionsSource> source) {
+  if (turn_count_ > 0 || has_registered_conversation_) {
+    return;
+  }
+  const bool same_page =
+      zero_state_suggestions_impression_ &&
+      zero_state_suggestions_impression_->is_new_tab_page == is_new_tab_page &&
+      (is_new_tab_page ||
+       zero_state_suggestions_impression_->focused_url == focused_url);
+  if (same_page) {
+    // Updates for the page already shown never start a new impression. The
+    // source may arrive while the panel is hidden (e.g. the user switched tabs
+    // mid-fetch); BySource.*.kShown is then recorded once visible again.
+    zero_state_suggestions_impression_->focused_url = focused_url;
+    if (source.has_value() &&
+        zero_state_suggestions_impression_->source != source) {
+      zero_state_suggestions_impression_->source = source;
+      zero_state_suggestions_impression_->source_shown_recorded = false;
+      MaybeRecordZeroStateSuggestionsSourceShown();
+    }
+    return;
+  }
+  if (!IsVisible()) {
+    return;
+  }
+  zero_state_suggestions_impression_ =
+      ZeroStateSuggestionsImpression{.focused_url = focused_url,
+                                     .is_new_tab_page = is_new_tab_page,
+                                     .source = source};
+  RecordZeroStateSuggestionsSliceInteraction(
+      ZeroStateSuggestionsPageTypeSlice(is_new_tab_page),
+      ZeroStateSuggestionsInteraction::kShown);
+  MaybeRecordZeroStateSuggestionsSourceShown();
+}
+
+void GlicInstanceMetrics::MaybeRecordZeroStateSuggestionsSourceShown() {
+  if (!IsVisible() || !zero_state_suggestions_impression_ ||
+      zero_state_suggestions_impression_->source_shown_recorded) {
+    return;
+  }
+  std::optional<std::string_view> by_source = ZeroStateSuggestionsBySourceSlice(
+      zero_state_suggestions_impression_->source);
+  if (!by_source) {
+    return;
+  }
+  zero_state_suggestions_impression_->source_shown_recorded = true;
+  RecordZeroStateSuggestionsSliceInteraction(
+      *by_source, ZeroStateSuggestionsInteraction::kShown);
+}
+
+void GlicInstanceMetrics::RecordZeroStateSuggestionsInteraction(
+    ZeroStateSuggestionsInteraction interaction) {
+  if (!zero_state_suggestions_impression_) {
+    return;
+  }
+  const ZeroStateSuggestionsImpression impression =
+      *std::exchange(zero_state_suggestions_impression_, std::nullopt);
+  RecordZeroStateSuggestionsSliceInteraction(
+      ZeroStateSuggestionsPageTypeSlice(impression.is_new_tab_page),
+      interaction);
+  if (std::optional<std::string_view> by_source =
+          ZeroStateSuggestionsBySourceSlice(impression.source);
+      by_source && impression.source_shown_recorded) {
+    RecordZeroStateSuggestionsSliceInteraction(*by_source, interaction);
+  }
+  if (interaction == ZeroStateSuggestionsInteraction::kSuggestionClicked) {
+    // Called before the clicked turn is counted.
+    zero_state_suggestion_click_ = ZeroStateSuggestionClick{
+        .impression = impression, .turn_seq = turn_count_ + 1};
+  }
+}
+
 void GlicInstanceMetrics::OnGlicScrollAttempt() {
   CHECK(base::FeatureList::IsEnabled(features::kGlicScrollTo));
   ++scroll_attempt_count_;
@@ -515,6 +650,12 @@ void GlicInstanceMetrics::OnInstanceDestroyed() {
   if (visibility_tracker_ && visibility_tracker_->state()) {
     RecordTooltipClosedMetrics();
   }
+  // Not gated on visibility: an impression is only created while visible and
+  // is cleared by every other outcome, so one that is still open here (e.g.
+  // its side panel was backgrounded by a tab switch, then the window closed)
+  // ended without interaction.
+  RecordZeroStateSuggestionsInteraction(
+      ZeroStateSuggestionsInteraction::kClosedWithoutInteraction);
 
   base::RecordAction(base::UserMetricsAction("Glic.Instance.Destroyed"));
 
@@ -607,6 +748,7 @@ void GlicInstanceMetrics::OnVisibilityChanged(bool is_visible) {
   }
   if (!was_visible && is_visible) {
     MaybeResolvePendingResponse();
+    MaybeRecordZeroStateSuggestionsSourceShown();
     const base::TimeTicks now = base::TimeTicks::Now();
     for (const GuestMilestoneSpec& spec : kGuestMilestoneSpecs) {
       MaybeRecordFrameSubmittedWhileHidden(spec.milestone, now);
@@ -645,6 +787,7 @@ void GlicInstanceMetrics::OnInstanceCreatedWithoutWarming() {
 void GlicInstanceMetrics::OnSwitchFromConversation(
     const ShowOptions& show_options,
     std::optional<EmbedderKey> active_key) {
+  zero_state_suggestions_impression_.reset();
   if (std::holds_alternative<FloatingShowOptions>(
           show_options.embedder_options)) {
     base::RecordAction(
@@ -970,6 +1113,10 @@ void GlicInstanceMetrics::OnRegisterConversation(
   base::RecordAction(
       base::UserMetricsAction("Glic.Instance.RegisterConversation"));
   LogEvent(GlicInstanceEvent::kRegisterConversation);
+  if (!conversation_id.empty()) {
+    has_registered_conversation_ = true;
+    zero_state_suggestions_impression_.reset();
+  }
 }
 
 void GlicInstanceMetrics::MaybeRecordTimeToDismissWhileLoading() {
@@ -1015,6 +1162,13 @@ void GlicInstanceMetrics::OnClose(bool is_active_embedder) {
   }
   if (is_active_embedder) {
     RecordFreDecision(FreDecision::kPanelClosed);
+    // The only place (besides instance destruction) that records a ZSS close.
+    // Every close of a shown embedder reaches here: explicit closes via
+    // DidCloseFor(), unbinding, and bound tab destruction. Only the active
+    // embedder counts, so closing a background side panel or the old embedder
+    // during detach/attach doesn't end the impression.
+    RecordZeroStateSuggestionsInteraction(
+        ZeroStateSuggestionsInteraction::kClosedWithoutInteraction);
   }
   MaybeRecordTimeToDismissWhileLoading();
   CancelNativeFreWait();
@@ -1771,6 +1925,10 @@ void GlicInstanceMetrics::OnUserInputSubmitted(mojom::WebClientMode mode,
         GlicInstanceMetricsError::kInputSubmittedWhileResponseInProgress);
     return;
   }
+  // Before the visibility check, so that a prompt submitted as the panel was
+  // hidden still ends the zero state suggestions impression with its outcome.
+  RecordZeroStateSuggestionsInteraction(
+      ZeroStateSuggestionsInteractionForPromptType(prompt_type));
   if (!visibility_tracker_->state()) {
     metric_reporter_.RecordEnumeration(
         "Instance.Metrics.Error",
@@ -2185,6 +2343,28 @@ void GlicInstanceMetrics::OnSessionStarted() {
 
 void GlicInstanceMetrics::OnSessionFinished() {
   tooltip_shown_in_session_ = false;
+  if (zero_state_suggestion_click_) {
+    const ZeroStateSuggestionClick click =
+        *std::exchange(zero_state_suggestion_click_, std::nullopt);
+    const int follow_up_turns = std::max(0, turn_count_ - click.turn_seq);
+    // Justification: ContextualCueing.* histogram; GlicMetricReporter only
+    // records Glic.* histograms.
+    base::UmaHistogramCounts100(
+        base::StrCat({"ContextualCueing.GlicSuggestions.FollowUpTurns.",
+                      ZeroStateSuggestionsPageTypeSlice(
+                          click.impression.is_new_tab_page)}),
+        follow_up_turns);
+    if (std::optional<std::string_view> by_source =
+            ZeroStateSuggestionsBySourceSlice(click.impression.source);
+        by_source && click.impression.source_shown_recorded) {
+      // Justification: ContextualCueing.* histogram; GlicMetricReporter only
+      // records Glic.* histograms.
+      base::UmaHistogramCounts100(
+          base::StrCat(
+              {"ContextualCueing.GlicSuggestions.FollowUpTurns.", *by_source}),
+          follow_up_turns);
+    }
+  }
   if (base::FeatureList::IsEnabled(features::kGlicScrollTo)) {
     metric_reporter_.RecordCounts100("ScrollTo.SessionCount",
                                      scroll_attempt_count_);

@@ -12,6 +12,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
+#include "chrome/browser/glic/suggestions/contextual_cueing_enums.h"
 #include "chrome/browser/glic/suggestions/recent_pages_collector.h"
 #include "chrome/browser/glic/suggestions/zero_state_suggestions_page_data.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
@@ -32,6 +33,7 @@ ZeroStateSuggestionsRequest::ZeroStateSuggestionsRequest(
     : begin_time_(base::TimeTicks::Now()),
       pending_base_request_(pending_base_request),
       requested_tabs_(requested_tabs),
+      is_recent_pages_request_(recent_pages_collector != nullptr),
       optimization_guide_keyed_service_(optimization_guide_keyed_service) {
   MODEL_EXECUTION_LOG(base::StringPrintf(
       "ZeroStateSuggestionsRequest: Creating new zero state suggestions "
@@ -84,9 +86,24 @@ ZeroStateSuggestionsRequest::ZeroStateSuggestionsRequest(
 }
 
 ZeroStateSuggestionsRequest::~ZeroStateSuggestionsRequest() {
+  if (is_recent_pages_request_ && !recent_pages_result_recorded_) {
+    RecordRecentPagesResult(RecentPagesSuggestionsResult::kCancelled);
+  }
   MODEL_EXECUTION_LOG(
       "ZeroStateSuggestionsRequest: Destructing zero state suggestions "
       "request");
+}
+
+void ZeroStateSuggestionsRequest::RecordRecentPagesResult(
+    RecentPagesSuggestionsResult result) {
+  if (recent_pages_result_recorded_) {
+    return;
+  }
+  recent_pages_result_recorded_ = true;
+  // Justification: ContextualCueing.* histogram; GlicMetricReporter only
+  // records Glic.* histograms.
+  base::UmaHistogramEnumeration(
+      "ContextualCueing.GlicSuggestions.RecentPages.Result", result);
 }
 
 // static
@@ -174,7 +191,18 @@ void ZeroStateSuggestionsRequest::OnRecentPagesCollected(
   MODEL_EXECUTION_LOG(base::StringPrintf(
       "ZeroStateSuggestionsRequest: Collected %zu recent pages",
       recent_pages.size()));
+  // Justification: ContextualCueing.* histogram; GlicMetricReporter only
+  // records Glic.* histograms.
+  base::UmaHistogramTimes(
+      "ContextualCueing.GlicSuggestions.RecentPages.CollectorLatency",
+      base::TimeTicks::Now() - begin_time_);
+  // Justification: ContextualCueing.* histogram; GlicMetricReporter only
+  // records Glic.* histograms.
+  base::UmaHistogramExactLinear(
+      "ContextualCueing.GlicSuggestions.RecentPages.Count",
+      static_cast<int>(recent_pages.size()), /*exclusive_max=*/51);
   if (recent_pages.empty()) {
+    RecordRecentPagesResult(RecentPagesSuggestionsResult::kNoRecentPages);
     pending_callbacks_.Notify(std::vector<std::string>({}));
     return;
   }
@@ -205,8 +233,13 @@ void ZeroStateSuggestionsRequest::OnModelExecutionResponse(
     base::TimeTicks mes_begin_time,
     optimization_guide::OptimizationGuideModelExecutionResult result,
     std::unique_ptr<optimization_guide::ModelQualityLogEntry> log_entry) {
-  base::UmaHistogramTimes("ContextualCueing.GlicSuggestions.MesFetchLatency",
-                          base::TimeTicks::Now() - mes_begin_time);
+  // Justification: ContextualCueing.* histogram; GlicMetricReporter only
+  // records Glic.* histograms.
+  base::UmaHistogramTimes(
+      is_recent_pages_request_
+          ? "ContextualCueing.GlicSuggestions.RecentPages.MesFetchLatency"
+          : "ContextualCueing.GlicSuggestions.MesFetchLatency",
+      base::TimeTicks::Now() - mes_begin_time);
 
   base::TimeDelta suggestions_duration = base::TimeTicks::Now() - begin_time_;
   if (!result.response.has_value()) {
@@ -216,6 +249,9 @@ void ZeroStateSuggestionsRequest::OnModelExecutionResponse(
                            suggestions_duration.InMilliseconds(),
                            static_cast<int>(result.response.error().error())));
 
+    if (is_recent_pages_request_) {
+      RecordRecentPagesResult(RecentPagesSuggestionsResult::kModelError);
+    }
     pending_callbacks_.Notify(std::vector<std::string>({}));
     CacheFocusedTabSuggestions({});
     return;
@@ -232,6 +268,9 @@ void ZeroStateSuggestionsRequest::OnModelExecutionResponse(
           result.response.value());
   if (!response) {
     MODEL_EXECUTION_LOG("ZeroStateSuggestionsRequest: No response available.");
+    if (is_recent_pages_request_) {
+      RecordRecentPagesResult(RecentPagesSuggestionsResult::kModelError);
+    }
     pending_callbacks_.Notify(std::vector<std::string>({}));
     // Treat this as a transient error that server returned bad data
     // momentarily. Do not cache.
@@ -247,6 +286,12 @@ void ZeroStateSuggestionsRequest::OnModelExecutionResponse(
     MODEL_EXECUTION_LOG(
         base::StringPrintf("ZeroStateSuggestionsRequest: Suggestion %d: %s",
                            i + 1, response->suggestions(i).label()));
+  }
+  if (is_recent_pages_request_) {
+    RecordRecentPagesResult(
+        suggestions.empty()
+            ? RecentPagesSuggestionsResult::kNoSuggestion
+            : RecentPagesSuggestionsResult::kSuggestionReturned);
   }
   CacheFocusedTabSuggestions(suggestions);
   pending_callbacks_.Notify(suggestions);

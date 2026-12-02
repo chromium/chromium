@@ -18,6 +18,7 @@
 #include "chrome/browser/glic/public/glic_api_metrics.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
+#include "chrome/browser/glic/service/metrics/glic_instance_metrics.h"
 #include "chrome/browser/glic/suggestions/caching_zero_state_suggestions_manager.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_features.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_service.h"
@@ -139,6 +140,8 @@ void GlicZeroStateSuggestionsManager::
           : nullptr;
 
   if (contextual_cueing_service_ && active_web_contents) {
+    SuggestionsRequestContext request_context =
+        BeginSuggestionsRequest({active_web_contents});
     if (client_remote_.is_bound()) {
       client_remote_->NotifyZeroStateSuggestionsChanged(
           MakePendingSuggestionsPtr(host().invocation_source()),
@@ -152,7 +155,8 @@ void GlicZeroStateSuggestionsManager::
               active_web_contents, is_first_run, supported_tools,
               base::BindOnce(&GlicZeroStateSuggestionsManager::
                                  OnZeroStateSuggestionsNotify,
-                             GetWeakPtr(), is_first_run, supported_tools));
+                             GetWeakPtr(), std::move(request_context),
+                             is_first_run, supported_tools));
     } else {
       contextual_cueing_service_
           ->GetContextualGlicZeroStateSuggestionsForFocusedTab(
@@ -160,7 +164,8 @@ void GlicZeroStateSuggestionsManager::
               mojo::WrapCallbackWithDefaultInvokeIfNotRun(
                   base::BindOnce(&GlicZeroStateSuggestionsManager::
                                      OnZeroStateSuggestionsNotify,
-                                 GetWeakPtr(), is_first_run, supported_tools),
+                                 GetWeakPtr(), std::move(request_context),
+                                 is_first_run, supported_tools),
                   EmptySuggestions()));
     }
   }
@@ -213,6 +218,8 @@ void GlicZeroStateSuggestionsManager::
       }
     }
 
+    SuggestionsRequestContext request_context =
+        BeginSuggestionsRequest(contents_for_request);
     bool suggestions_pending = false;
     if (caching_zero_state_manager_) {
       suggestions_pending =
@@ -225,7 +232,8 @@ void GlicZeroStateSuggestionsManager::
                       : nullptr,
                   base::BindOnce(&GlicZeroStateSuggestionsManager::
                                      OnZeroStateSuggestionsNotify,
-                                 GetWeakPtr(), is_first_run, supported_tools));
+                                 GetWeakPtr(), std::move(request_context),
+                                 is_first_run, supported_tools));
     } else {
       suggestions_pending =
           contextual_cueing_service_
@@ -238,8 +246,8 @@ void GlicZeroStateSuggestionsManager::
                   mojo::WrapCallbackWithDefaultInvokeIfNotRun(
                       base::BindOnce(&GlicZeroStateSuggestionsManager::
                                          OnZeroStateSuggestionsNotify,
-                                     GetWeakPtr(), is_first_run,
-                                     supported_tools),
+                                     GetWeakPtr(), std::move(request_context),
+                                     is_first_run, supported_tools),
                       EmptySuggestions()));
     }
 
@@ -326,7 +334,10 @@ void GlicZeroStateSuggestionsManager::GetZeroStateSuggestionsAndSubscribe(
       std::vector<raw_ptr<content::WebContents>> pinned_contents =
           GetWebContentsFromTabs(pinned_tabs);
       FilterTabs(pinned_contents);
+      SuggestionsRequestContext request_context =
+          BeginSuggestionsRequest(pinned_contents);
       if (pinned_contents.empty()) {
+        RecordSuggestionsShown(request_context, {});
         std::move(callback).Run(
             MakeEmptySuggestionsPtr(host().invocation_source()));
         return;
@@ -338,7 +349,8 @@ void GlicZeroStateSuggestionsManager::GetZeroStateSuggestionsAndSubscribe(
                 /* focused_tab=*/nullptr,
                 base::BindOnce(&GlicZeroStateSuggestionsManager::
                                    OnZeroStateSuggestionsFetched,
-                               GetWeakPtr(), std::move(callback)));
+                               GetWeakPtr(), std::move(request_context),
+                               std::move(callback)));
         return;
       } else {
         contextual_cueing_service_
@@ -349,7 +361,8 @@ void GlicZeroStateSuggestionsManager::GetZeroStateSuggestionsAndSubscribe(
                 mojo::WrapCallbackWithDefaultInvokeIfNotRun(
                     base::BindOnce(&GlicZeroStateSuggestionsManager::
                                        OnZeroStateSuggestionsFetched,
-                                   GetWeakPtr(), std::move(callback)),
+                                   GetWeakPtr(), std::move(request_context),
+                                   std::move(callback)),
                     EmptySuggestions()));
         return;
       }
@@ -359,6 +372,8 @@ void GlicZeroStateSuggestionsManager::GetZeroStateSuggestionsAndSubscribe(
               ? sharing_manager_->GetFocusedTabData().focus()->GetContents()
               : nullptr;
       if (active_web_contents) {
+        SuggestionsRequestContext request_context =
+            BeginSuggestionsRequest({active_web_contents});
         if (caching_zero_state_manager_) {
           caching_zero_state_manager_
               ->GetContextualGlicZeroStateSuggestionsForFocusedTab(
@@ -366,7 +381,8 @@ void GlicZeroStateSuggestionsManager::GetZeroStateSuggestionsAndSubscribe(
                   options->supported_tools,
                   base::BindOnce(&GlicZeroStateSuggestionsManager::
                                      OnZeroStateSuggestionsFetched,
-                                 GetWeakPtr(), std::move(callback)));
+                                 GetWeakPtr(), std::move(request_context),
+                                 std::move(callback)));
           return;
         } else {
           contextual_cueing_service_
@@ -376,7 +392,8 @@ void GlicZeroStateSuggestionsManager::GetZeroStateSuggestionsAndSubscribe(
                   mojo::WrapCallbackWithDefaultInvokeIfNotRun(
                       base::BindOnce(&GlicZeroStateSuggestionsManager::
                                          OnZeroStateSuggestionsFetched,
-                                     GetWeakPtr(), std::move(callback)),
+                                     GetWeakPtr(), std::move(request_context),
+                                     std::move(callback)),
                       EmptySuggestions()));
           return;
         }
@@ -390,8 +407,12 @@ void GlicZeroStateSuggestionsManager::GetZeroStateSuggestionsAndSubscribe(
 }
 
 void GlicZeroStateSuggestionsManager::OnZeroStateSuggestionsFetched(
+    const SuggestionsRequestContext& request_context,
     GetZeroStateSuggestionsAndSubscribeCallback callback,
     std::vector<std::string> returned_suggestions) {
+  if (request_context.request_id == current_request_id_) {
+    RecordSuggestionsShown(request_context, returned_suggestions);
+  }
   auto suggestions = mojom::ZeroStateSuggestionsV2::New();
   std::vector<mojom::SuggestionContentPtr> output_suggestions;
   for (const std::string& suggestion_string : returned_suggestions) {
@@ -404,10 +425,14 @@ void GlicZeroStateSuggestionsManager::OnZeroStateSuggestionsFetched(
   std::move(callback).Run(std::move(suggestions));
 }
 void GlicZeroStateSuggestionsManager::OnZeroStateSuggestionsNotify(
+    const SuggestionsRequestContext& request_context,
     bool is_first_run,
     const std::vector<std::string>& supported_tools,
     std::vector<std::string> returned_suggestions) {
   if (client_remote_.is_bound()) {
+    if (request_context.request_id == current_request_id_) {
+      RecordSuggestionsShown(request_context, returned_suggestions);
+    }
     auto suggestions_v2 = mojom::ZeroStateSuggestionsV2::New();
     std::vector<mojom::SuggestionContentPtr> output_suggestions;
     for (const std::string& suggestion_string : returned_suggestions) {
@@ -423,6 +448,7 @@ void GlicZeroStateSuggestionsManager::OnZeroStateSuggestionsNotify(
 }
 
 void GlicZeroStateSuggestionsManager::Reset() {
+  ++current_request_id_;
   current_zero_state_suggestions_focus_change_subscription_ = {};
   current_zero_state_suggestions_pinned_tab_change_subscription_ = {};
   current_zero_state_suggestions_pinned_tab_data_change_subscription_ = {};
@@ -465,5 +491,65 @@ void GlicZeroStateSuggestionsManager::FilterTabs(
             return false;
           }),
       tabs.end());
+}
+
+GlicZeroStateSuggestionsManager::SuggestionsRequestContext
+GlicZeroStateSuggestionsManager::BeginSuggestionsRequest(
+    const std::vector<raw_ptr<content::WebContents>>& shared_tabs) {
+  FocusedTabData focused_tab_data = sharing_manager_->GetFocusedTabData();
+  const tabs::TabInterface* active_tab = focused_tab_data.focus()
+                                             ? focused_tab_data.focus()
+                                             : focused_tab_data.unfocused_tab();
+  const GURL focused_url =
+      active_tab && active_tab->GetContents()
+          ? active_tab->GetContents()->GetLastCommittedURL()
+          : GURL();
+  const bool focused_is_new_tab_page =
+      !focused_url.is_empty() && IsNewTabPage(focused_url);
+  const bool has_active_new_tab_page =
+      std::ranges::any_of(shared_tabs, [](content::WebContents* web_contents) {
+        if (!IsNewTabPage(web_contents->GetLastCommittedURL())) {
+          return false;
+        }
+        tabs::TabInterface* tab =
+            tabs::TabInterface::MaybeGetFromContents(web_contents);
+        return tab && tab->IsActivated();
+      });
+  // Same routing as ContextualCueingService: recent pages are used when an
+  // active New Tab Page is shared and no shared tab is eligible for page
+  // context, whichever tab is focused.
+  const bool is_recent_pages_candidate =
+      contextual_cueing_service_ &&
+      base::FeatureList::IsEnabled(kGlicBrowsingHistoryZeroStateSuggestions) &&
+      has_active_new_tab_page &&
+      (sharing_manager_->GetNumPinnedTabs() == 0 ||
+       std::ranges::none_of(shared_tabs,
+                            [this](content::WebContents* web_contents) {
+                              return contextual_cueing_service_
+                                  ->IsPageTypeEligibleForContextualSuggestions(
+                                      web_contents->GetLastCommittedURL());
+                            }));
+  SuggestionsRequestContext request_context{
+      .request_id = ++current_request_id_,
+      .focused_url = focused_url,
+      .is_new_tab_page = focused_is_new_tab_page,
+      .is_recent_pages_candidate = is_recent_pages_candidate,
+  };
+  glic_instance_->instance_metrics().OnZeroStateSuggestionsPending(
+      request_context.focused_url, request_context.is_new_tab_page);
+  return request_context;
+}
+
+void GlicZeroStateSuggestionsManager::RecordSuggestionsShown(
+    const SuggestionsRequestContext& request_context,
+    const std::vector<std::string>& suggestions) {
+  using Source = GlicInstanceMetrics::ZeroStateSuggestionsSource;
+  Source source = Source::kStatic;
+  if (!suggestions.empty()) {
+    source = request_context.is_recent_pages_candidate ? Source::kRecentPages
+                                                       : Source::kPageContext;
+  }
+  glic_instance_->instance_metrics().OnZeroStateSuggestionsShown(
+      request_context.focused_url, request_context.is_new_tab_page, source);
 }
 }  // namespace glic
