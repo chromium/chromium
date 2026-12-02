@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -43,8 +44,9 @@ class InfoBarContainerView;
 class Profile;
 
 namespace views {
+class AccessiblePaneView;
 class WebView;
-}
+}  // namespace views
 
 namespace web_modal {
 class WebContentsModalDialogHost;
@@ -132,6 +134,7 @@ class ContextualTasksWebView
   bool HandleKeyboardEvent(content::WebContents* source,
                            const input::NativeWebKeyboardEvent& event) override;
   void ContentsZoomChange(bool zoom_in) override;
+  bool TakeFocus(content::WebContents* source, bool reverse) override;
 
   // content::WebContentsObserver:
   void DidStartNavigation(
@@ -150,9 +153,19 @@ class ContextualTasksWebView
   // infobars::InfoBarContainer::Delegate:
   void InfoBarContainerStateChanged(bool is_animating) override;
 
+  // Returns the accessible panes hosted by this view for `F6` pane rotation.
+  // When a permission chip is visible in the side panel toolbar, the toolbar
+  // pane is ordered immediately after the content pane so a single `F6` from
+  // the side panel web contents reaches `<permission-chip>` and the next `F6`
+  // rotates out to the main browser panes.
+  std::vector<views::View*> GetAccessiblePanes();
+
+  // Returns the accessible pane wrapping `toolbar_web_view_`.
+  views::AccessiblePaneView* toolbar_pane();
+
   // Returns the toolbar WebView, which is used for the header UI in the
   // rearchitected side panel.
-  views::WebView* toolbar_web_view() { return toolbar_web_view_; }
+  views::WebView* toolbar_web_view();
 
   // Returns the infobar container view hosted below the toolbar.
   InfoBarContainerView* infobar_container() { return infobar_container_; }
@@ -164,6 +177,9 @@ class ContextualTasksWebView
   ContextualTasksScrimView* scrim_view() { return scrim_view_; }
 
  private:
+  class ToolbarPaneView;
+  class ToolbarWebView;
+
   // Attach a modal dialog manager to a WebContents so that dialogs can be
   // displayed correctly while in the side panel.
   void AttachWebContentsModalDialogManager(content::WebContents* web_contents);
@@ -194,12 +210,20 @@ class ContextualTasksWebView
   // e.g. for Cmd+Click).
   bool ConsumeUserActivation(content::RenderFrameHost* source_rfh);
 
+  // Returns whether a permission request chip or activity indicator chip is
+  // currently visible in the side panel toolbar.
+  bool IsPermissionChipVisible() const;
+
   // The browser window interface associated with this view.
   raw_ptr<BrowserWindowInterface> browser_window_ = nullptr;
 
+  // Accessible pane wrapping `toolbar_web_view_` (only active when the
+  // rearchitecture feature is enabled).
+  raw_ptr<ToolbarPaneView> toolbar_pane_ = nullptr;
+
   // The WebView used for the toolbar/header (only active when the
   // rearchitecture feature is enabled).
-  raw_ptr<views::WebView> toolbar_web_view_ = nullptr;
+  raw_ptr<ToolbarWebView> toolbar_web_view_ = nullptr;
 
   // Container view for displaying infobars (such as the reload prompt after
   // modifying site data or permissions) below the toolbar.

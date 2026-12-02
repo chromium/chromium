@@ -6,9 +6,11 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/i18n/number_formatting.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
@@ -38,6 +40,7 @@
 #include "components/prefs/scoped_user_pref_update.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkRRect.h"
+#include "ui/base/class_property.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -602,6 +605,61 @@ void SidePanel::ResetSidePanelAnimationContent() {
 
 views::View* SidePanel::GetContentParentView() {
   return content_parent_view_;
+}
+
+DEFINE_UI_CLASS_PROPERTY_TYPE(SidePanel::AccessiblePanesCallback*)
+
+namespace {
+
+DEFINE_OWNED_UI_CLASS_PROPERTY_KEY(SidePanel::AccessiblePanesCallback,
+                                   kSidePanelAccessiblePanesCallbackKey)
+
+std::vector<views::View*> GetContentViewAccessiblePanes(
+    views::View* content_view) {
+  if (!content_view) {
+    return {};
+  }
+  if (auto* callback =
+          content_view->GetProperty(kSidePanelAccessiblePanesCallbackKey)) {
+    return callback->Run();
+  }
+  return {};
+}
+
+}  // namespace
+
+// static
+void SidePanel::SetAccessiblePanesCallback(views::View* content_view,
+                                           AccessiblePanesCallback callback) {
+  CHECK(content_view);
+  if (callback) {
+    content_view->SetProperty(kSidePanelAccessiblePanesCallbackKey,
+                              std::move(callback));
+  } else {
+    content_view->ClearProperty(kSidePanelAccessiblePanesCallbackKey);
+  }
+}
+
+// static
+std::vector<views::View*> SidePanel::GetAccessiblePanesForContentViewForTesting(
+    views::View* content_view) {
+  return GetContentViewAccessiblePanes(content_view);
+}
+
+void SidePanel::GetAccessiblePanes(std::vector<views::View*>* panes) {
+  if (GetVisible() && !content_parent_view_->children().empty()) {
+    std::vector<views::View*> content_panes =
+        GetContentViewAccessiblePanes(content_parent_view_->children()[0]);
+    if (!content_panes.empty()) {
+      DCHECK(!header_view_);
+      if (resize_area_ && resize_area_->GetVisible()) {
+        panes->push_back(resize_area_);
+      }
+      panes->insert(panes->end(), content_panes.begin(), content_panes.end());
+      return;
+    }
+  }
+  panes->push_back(this);
 }
 
 void SidePanel::SetClipToVisibleArea(

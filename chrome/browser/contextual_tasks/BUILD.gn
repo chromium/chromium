@@ -966,6 +966,7 @@ source_set("unit_tests") {
       "//chrome/browser/ui/tabs:tab_list_bridge",
       "//chrome/browser/ui/tabs:test_support",
       "//chrome/browser/ui/views/contextual_tasks:onboarding_bubble",
+      "//chrome/browser/ui/views/infobars",
       "//chrome/browser/ui/webui/searchbox:searchbox_test_utils",
       "//chrome/test/user_education:impl",
       "//components/feature_engagement/public",

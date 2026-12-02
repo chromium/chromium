@@ -4447,7 +4447,7 @@ void BrowserView::GetAccessiblePanes(std::vector<views::View*>* panes) {
     panes->push_back(infobar_container_);
   }
   if (side_panel_) {
-    panes->push_back(side_panel_);
+    side_panel_->GetAccessiblePanes(panes);
   }
   for (views::View* pane : multi_contents_view_->GetAccessiblePanes()) {
     panes->push_back(pane);

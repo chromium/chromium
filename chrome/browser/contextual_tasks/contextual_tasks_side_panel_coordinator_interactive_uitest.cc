@@ -13,6 +13,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_composebox_handler_interface.h"
@@ -99,6 +100,7 @@
 #include "extensions/buildflags/buildflags.h"
 #include "net/dns/mock_host_resolver.h"
 #include "ui/actions/actions.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/interaction/element_test_util.h"
 #include "ui/base/interaction/polling_state_observer.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -3486,5 +3488,160 @@ INSTANTIATE_TEST_SUITE_P(
                     UserVariation::kSignedOut,
                     UserVariation::kIncognito),
     UserVariationToString);
+
+class ContextualTasksRearchitectureFocusInteractiveUiTest
+    : public ContextualTasksInteractiveTestBase {
+ public:
+  UserVariation GetUserVariation() const override {
+    return UserVariation::kSignedIn;
+  }
+
+  void SetUpFeatureList() override {
+    std::vector<base::test::FeatureRefAndParams> enabled =
+        GetDefaultEnabledFeatures();
+    enabled.push_back({kContextualTasksRearchitecture, {}});
+    enabled.push_back({kContextualTasksSidePanelRearchitecture, {}});
+    std::vector<base::test::FeatureRef> disabled = GetDefaultDisabledFeatures();
+    std::erase(disabled, kContextualTasksRearchitecture);
+    std::erase(disabled, kContextualTasksSidePanelRearchitecture);
+    feature_list_.InitWithFeaturesAndParameters(enabled, disabled);
+  }
+
+  void SetUpOnMainThread() override {
+    ContextualTasksInteractiveTestBase::SetUpOnMainThread();
+    SidePanelUI::From(browser())->DisableAnimationsForTesting();
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksRearchitectureFocusInteractiveUiTest,
+                       RotatePaneFocusReachesPermissionChipAndExitsSidePanel) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelToolbarWebContentsId);
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelContentWebContentsId);
+  DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kSidePanelContentLoadedEvent);
+  DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ui::test::PollingStateObserver<bool>,
+                                      kActiveContentsFocusedState);
+  const DeepQuery kIndicatorChipButtonQuery = {
+      "contextual-tasks-toolbar-app",
+      "top-toolbar#toolbar",
+      "permission-dashboard",
+      "permission-chip#indicator-chip",
+      "button#chip",
+  };
+
+  StateChange side_panel_content_loaded;
+  side_panel_content_loaded.type = StateChange::Type::kExistsAndConditionTrue;
+  side_panel_content_loaded.where = {"body"};
+  side_panel_content_loaded.test_function =
+      "() => window.location.href.includes('udm=50') && "
+      "document.readyState === 'complete'";
+  side_panel_content_loaded.event = kSidePanelContentLoadedEvent;
+
+  auto* coordinator = ContextualTasksPanelController::From(browser());
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  ContextualTasksWebView* panel_web_view = nullptr;
+  ui::Accelerator next_pane_accelerator;
+  ASSERT_TRUE(browser_view->GetAccelerator(IDC_FOCUS_NEXT_PANE,
+                                           &next_pane_accelerator));
+
+  RunTestSequence(
+      ActivateSurface(kBrowserViewElementId),
+      Do([&]() { coordinator->OpenInZeroState(); }),
+      WaitForShow(kContextualTasksSidePanelWebViewElementId),
+      WithView(
+          kContextualTasksSidePanelWebViewElementId,
+          [&](ContextualTasksWebView* web_view) { panel_web_view = web_view; }),
+      NameViewRelative(kContextualTasksSidePanelWebViewElementId,
+                       "SidePanelToolbarWebView",
+                       [](ContextualTasksWebView* web_view) -> views::View* {
+                         return web_view->toolbar_web_view();
+                       }),
+      InstrumentNonTabWebView(kSidePanelToolbarWebContentsId,
+                              "SidePanelToolbarWebView"),
+      WaitForWebContentsReady(kSidePanelToolbarWebContentsId,
+                              GURL(chrome::kChromeUIContextualTasksToolbarURL)),
+      NameViewRelative(kContextualTasksSidePanelWebViewElementId,
+                       "SidePanelContentWebView",
+                       [](ContextualTasksWebView* web_view) -> views::View* {
+                         return web_view->content_web_view();
+                       }),
+      InstrumentNonTabWebView(kSidePanelContentWebContentsId,
+                              "SidePanelContentWebView"),
+      WaitForStateChange(kSidePanelContentWebContentsId,
+                         side_panel_content_loaded),
+      // Verify `resize_area_` remains reachable in pane rotation ahead of the
+      // side panel's content panes.
+      Do([&]() {
+        browser_view->side_panel()->resize_area_for_testing()->RequestFocus();
+        ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+      }),
+      CheckResult(
+          [&]() {
+            return browser_view->GetFocusManager()->GetFocusedView() ==
+                   panel_web_view->toolbar_web_view();
+          },
+          true),
+      // Without a visible chip, rotating pane focus forward from side panel
+      // content exits to the main browser contents pane.
+      Do([&]() {
+        panel_web_view->RequestContentViewFocus();
+        ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+      }),
+      CheckResult(
+          [&]() { return browser_view->GetFocusManager()->GetFocusedView(); },
+          browser_view->GetActiveContentsWebView()),
+      Do([&]() {
+        coordinator->permission_controller()
+            ->GetLocationBarForTesting()
+            ->GetPermissionDashboardController()
+            ->DoNotCollapseForTesting();
+        content_settings::PageSpecificContentSettings::GetForFrame(
+            coordinator->GetActiveWebContents()->GetPrimaryMainFrame())
+            ->OnCapturingStateChanged(ContentSettingsType::MEDIASTREAM_CAMERA,
+                                      /*is_capturing=*/true);
+        coordinator->permission_controller()->RefreshContentSettingsIcons();
+        panel_web_view->RequestContentViewFocus();
+      }),
+      WaitForJsResultAt(
+          kSidePanelToolbarWebContentsId, kIndicatorChipButtonQuery,
+          "btn => getComputedStyle(btn).visibility === 'visible'"),
+      // Rotating backward from side panel content reaches `resize_area_` when
+      // the toolbar pane is ordered after content.
+      Do([&]() {
+        ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_PREVIOUS_PANE));
+      }),
+      CheckResult(
+          [&]() { return browser_view->GetFocusManager()->GetFocusedView(); },
+          browser_view->side_panel()->resize_area_for_testing()),
+      Do([&]() { panel_web_view->RequestContentViewFocus(); }),
+      // With a visible chip, the first pane rotation focuses
+      // `<permission-chip>` in the side panel toolbar and the next key press
+      // exits the side panel.
+      Do([&]() {
+        ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+      }),
+      CheckResult(
+          [&]() {
+            return browser_view->GetFocusManager()->GetFocusedView() ==
+                   panel_web_view->toolbar_web_view();
+          },
+          true),
+      WaitForJsResultAt(kSidePanelToolbarWebContentsId,
+                        kIndicatorChipButtonQuery,
+                        "btn => btn.getRootNode().activeElement === btn"),
+      Do([&]() {
+        ASSERT_TRUE(ui_test_utils::SendKeyPressSync(
+            browser(), next_pane_accelerator.key_code(),
+            next_pane_accelerator.IsCtrlDown(),
+            next_pane_accelerator.IsShiftDown(),
+            next_pane_accelerator.IsAltDown(),
+            next_pane_accelerator.IsCmdDown()));
+      }),
+      PollState(kActiveContentsFocusedState,
+                [&]() {
+                  return browser_view->GetFocusManager()->GetFocusedView() ==
+                         browser_view->GetActiveContentsWebView();
+                }),
+      WaitForState(kActiveContentsFocusedState, true));
+}
 
 }  // namespace contextual_tasks

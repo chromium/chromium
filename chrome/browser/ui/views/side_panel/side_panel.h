@@ -7,8 +7,10 @@
 
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "base/callback_list.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/animation/browser_animation_types.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
@@ -118,6 +120,29 @@ class SidePanel : public views::AccessiblePaneView,
 
   // This is the parent view for the contents of the side panel.
   views::View* GetContentParentView();
+
+  using AccessiblePanesCallback =
+      base::RepeatingCallback<std::vector<views::View*>()>;
+
+  // Registers a callback on `content_view` that supplies custom accessible
+  // sub-panes for `F6` pane rotation when `content_view` is hosted in a
+  // `SidePanel`. Only supported for headerless entries
+  // (`should_show_header(false)`), because returning custom sub-panes replaces
+  // `this` (and omits `header_view_`). Passing a null callback clears any
+  // previously registered callback.
+  static void SetAccessiblePanesCallback(views::View* content_view,
+                                         AccessiblePanesCallback callback);
+
+  // Returns the sub-panes produced by the callback registered on
+  // `content_view`, or an empty vector if none is registered.
+  static std::vector<views::View*> GetAccessiblePanesForContentViewForTesting(
+      views::View* content_view);
+
+  // Appends the accessible panes hosted by the side panel to `panes`. Defaults
+  // to `this` unless the active content view supplies sub-panes via
+  // `SetAccessiblePanesCallback()`, in which case visible `resize_area_`
+  // precedes those sub-panes.
+  void GetAccessiblePanes(std::vector<views::View*>* panes);
 
   views::View* resize_area_for_testing() { return resize_area_; }
 
