@@ -218,8 +218,9 @@ IN_PROC_BROWSER_TEST_F(AppMenuFullscreenInteractiveTest, ToggleFullscreen) {
 }
 
 // Check Full screen Notification
-// The original manual test doesn't work on ChromeOS.
-#if !BUILDFLAG(IS_CHROMEOS)
+// The original manual test doesn't work on ChromeOS. Mac doesn't show the
+// notification for browser fullscreen (crbug.com/550580148).
+#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_MAC)
 IN_PROC_BROWSER_TEST_F(AppMenuFullscreenInteractiveTest, Notification) {
   std::unique_ptr<ui_test_utils::FullscreenWaiter> waiter1;
 

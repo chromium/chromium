@@ -166,6 +166,8 @@ IN_PROC_BROWSER_TEST_F(HeadlessModeBrowserTest, BrowserWindowIsActive) {
 // headless counterpart to
 // ExclusiveAccessBubbleViewsTest.PresentationWatchdog, which verifies the
 // watchdog *does* fire in headed mode.
+// Mac doesn't show the bubble for browser fullscreen (crbug.com/550580148).
+#if !BUILDFLAG(IS_MAC)
 IN_PROC_BROWSER_TEST_F(HeadlessModeBrowserTest,
                        PresentationWatchdogDisabledInHeadless) {
   // Force the "frame never presented" condition that always holds in headless
@@ -192,6 +194,7 @@ IN_PROC_BROWSER_TEST_F(HeadlessModeBrowserTest,
   // Without the fix the watchdog would have fired and exited fullscreen.
   EXPECT_TRUE(browser()->GetWindow()->IsFullscreen());
 }
+#endif  // !BUILDFLAG(IS_MAC)
 
 // Infobar tests -------------------------------------------------------------
 

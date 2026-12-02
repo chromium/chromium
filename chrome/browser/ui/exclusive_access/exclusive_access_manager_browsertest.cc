@@ -161,9 +161,9 @@ IN_PROC_BROWSER_TEST_F(ExclusiveAccessManagerPressAndHoldEscTest,
   EXPECT_FALSE(IsEscKeyHoldTimerRunning());
 }
 
-// Disable the test on ChromeOS because the Exclusive Access Bubble isn't shown
-// for browser fullscreen.
-#if BUILDFLAG(IS_CHROMEOS)
+// Disable the test on ChromeOS and Mac because the Exclusive Access Bubble
+// isn't shown for browser fullscreen.
+#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
 #define MAYBE_ShowExclusiveAccessBubble DISABLED_ShowExclusiveAccessBubble
 #else
 #define MAYBE_ShowExclusiveAccessBubble ShowExclusiveAccessBubble
@@ -196,6 +196,20 @@ IN_PROC_BROWSER_TEST_F(ExclusiveAccessManagerPressAndHoldEscTest,
     EXPECT_TRUE(IsExclusiveAccessBubbleDisplayed());
   }
 }
+
+#if BUILDFLAG(IS_MAC)
+// The bubble isn't shown for user-initiated browser fullscreen on Mac, but is
+// still shown when the page requests fullscreen.
+IN_PROC_BROWSER_TEST_F(ExclusiveAccessManagerTest,
+                       NoBubbleForBrowserFullscreen) {
+  ui_test_utils::ToggleFullscreenModeAndWait(browser());
+  EXPECT_TRUE(IsFullscreenForBrowser());
+  EXPECT_FALSE(IsExclusiveAccessBubbleDisplayed());
+
+  EnterActiveTabFullscreen();
+  EXPECT_TRUE(IsExclusiveAccessBubbleDisplayed());
+}
+#endif  // BUILDFLAG(IS_MAC)
 
 IN_PROC_BROWSER_TEST_F(ExclusiveAccessManagerTest,
                        GetOriginForFullscreenBubble) {

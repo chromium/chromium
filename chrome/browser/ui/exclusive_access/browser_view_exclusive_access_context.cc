@@ -138,6 +138,13 @@ void BrowserViewExclusiveAccessContext::UpdateExclusiveAccessBubble(
     should_close_bubble |= ShouldUseImmersiveFullscreen(params.type) &&
                            !chromeos::IsManagedGuestSession();
 #endif
+#if BUILDFLAG(IS_MAC)
+    // Don't show the bubble for user-initiated fullscreen. See
+    // crbug.com/550580148.
+    should_close_bubble |=
+        params.type ==
+        EXCLUSIVE_ACCESS_BUBBLE_TYPE_BROWSER_FULLSCREEN_EXIT_INSTRUCTION;
+#endif
   }
 
   if (should_close_bubble) {
