@@ -219,6 +219,25 @@ class LazySharedURLLoaderFactoryTest : public testing::Test {
     return network::SharedURLLoaderFactory::Create(std::move(pending_lazy));
   }
 
+  scoped_refptr<network::SharedURLLoaderFactory> CreateTrackedLazyFactory(
+      bool* callback_destroyed,
+      bool* callback_destroyed_on_correct_sequence) {
+    auto tracker = base::MakeRefCounted<DestructionTracker>(
+        main_thread_task_runner_, callback_destroyed,
+        callback_destroyed_on_correct_sequence);
+    auto pending_lazy = std::make_unique<LazyPendingSharedURLLoaderFactory>(
+        main_thread_task_runner_,
+        base::BindRepeating(
+            [](scoped_refptr<DestructionTracker> tracker,
+               scoped_refptr<FakeURLLoaderFactory> target)
+                -> std::unique_ptr<network::PendingSharedURLLoaderFactory> {
+              return std::make_unique<FakePendingURLLoaderFactory>(
+                  std::move(target));
+            },
+            std::move(tracker), fake_target_factory_));
+    return network::SharedURLLoaderFactory::Create(std::move(pending_lazy));
+  }
+
  protected:
   // Necessary to run tasks on the "worker" thread (current thread).
   base::test::SingleThreadTaskEnvironment task_environment_;
@@ -303,6 +322,12 @@ TEST_F(LazySharedURLLoaderFactoryTest, SubsequentRequestsAreDirect) {
       [&]() { return fake_target_factory_->create_loader_called(); }));
   EXPECT_TRUE(fake_target_factory_->create_loader_called());
   fake_target_factory_->Reset();
+
+  // Drain the callback cleanup task posted by OnBindComplete() so the
+  // subsequent request check verifies no new main-thread task is posted.
+  clone_callback_called_ = false;
+  main_thread_task_runner_->RunPendingTasks();
+  EXPECT_FALSE(clone_callback_called_);
 
   // Make a second request.
   lazy_factory->CreateLoaderAndStart(
@@ -419,6 +444,12 @@ TEST_F(LazySharedURLLoaderFactoryTest, MojoCloneAfterBinding) {
       [&]() { return fake_target_factory_->create_loader_called(); }));
   fake_target_factory_->Reset();
 
+  // Drain the callback cleanup task posted by OnBindComplete() so the
+  // subsequent Mojo Clone check verifies no new main-thread task is posted.
+  clone_callback_called_ = false;
+  main_thread_task_runner_->RunPendingTasks();
+  EXPECT_FALSE(clone_callback_called_);
+
   // Call Mojo Clone *after* binding.
   mojo::PendingRemote<network::mojom::URLLoaderFactory> cloned_remote;
   lazy_factory->Clone(cloned_remote.InitWithNewPipeAndPassReceiver());
@@ -505,7 +536,12 @@ TEST_F(LazySharedURLLoaderFactoryTest, MultipleRequestsOnlyTriggerOneClone) {
   EXPECT_TRUE(fake_target_factory_->create_loader_called());
   EXPECT_EQ(fake_target_factory_->last_request_id(), 102);
 
-  // Verify that no additional clone tasks were posted.
+  // Verify that only the callback cleanup task from OnBindComplete() is
+  // pending (no additional clone tasks were posted).
+  clone_callback_called_ = false;
+  EXPECT_EQ(main_thread_task_runner_->NumPendingTasks(), 1u);
+  main_thread_task_runner_->RunPendingTasks();
+  EXPECT_FALSE(clone_callback_called_);
   EXPECT_FALSE(main_thread_task_runner_->HasPendingTask());
 }
 
@@ -591,6 +627,86 @@ TEST_F(LazySharedURLLoaderFactoryTest, ShutdownThreadSafety) {
 
   EXPECT_TRUE(callback_destroyed);
   EXPECT_TRUE(callback_destroyed_on_correct_sequence);
+}
+
+TEST_F(LazySharedURLLoaderFactoryTest, ReleasesCloneCallbackAfterAsyncBinding) {
+  main_thread_task_runner_->set_runs_tasks_in_current_sequence(false);
+
+  bool callback_destroyed = false;
+  bool callback_destroyed_on_correct_sequence = false;
+  scoped_refptr<network::SharedURLLoaderFactory> lazy_factory =
+      CreateTrackedLazyFactory(&callback_destroyed,
+                               &callback_destroyed_on_correct_sequence);
+
+  // Drain the cleanup task posted when `pending_lazy` was destroyed so only
+  // `lazy_factory` holds a reference to the callback.
+  main_thread_task_runner_->set_runs_tasks_in_current_sequence(true);
+  main_thread_task_runner_->RunPendingTasks();
+  main_thread_task_runner_->set_runs_tasks_in_current_sequence(false);
+  EXPECT_FALSE(callback_destroyed);
+
+  lazy_factory->CreateLoaderAndStart(
+      mojo::NullReceiver(), 101, 0, network::ResourceRequest(),
+      mojo::NullRemote(), net::MutableNetworkTrafficAnnotationTag());
+
+  // Execute the clone task on the main thread, then complete binding on the
+  // worker thread.
+  main_thread_task_runner_->set_runs_tasks_in_current_sequence(true);
+  main_thread_task_runner_->RunPendingTasks();
+  main_thread_task_runner_->set_runs_tasks_in_current_sequence(false);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return fake_target_factory_->create_loader_called(); }));
+
+  // Even while `lazy_factory` remains alive, `clone_callback_` must be
+  // scheduled for release on the main thread (never destroyed on the worker
+  // thread).
+  EXPECT_FALSE(callback_destroyed);
+  EXPECT_TRUE(main_thread_task_runner_->HasPendingTask());
+
+  main_thread_task_runner_->set_runs_tasks_in_current_sequence(true);
+  main_thread_task_runner_->RunPendingTasks();
+  EXPECT_TRUE(callback_destroyed);
+  EXPECT_TRUE(callback_destroyed_on_correct_sequence);
+
+  // Subsequent worker-thread requests must forward directly to `real_factory_`
+  // without posting any main-thread task.
+  main_thread_task_runner_->set_runs_tasks_in_current_sequence(false);
+  fake_target_factory_->Reset();
+  lazy_factory->CreateLoaderAndStart(
+      mojo::NullReceiver(), 102, 0, network::ResourceRequest(),
+      mojo::NullRemote(), net::MutableNetworkTrafficAnnotationTag());
+  EXPECT_TRUE(fake_target_factory_->create_loader_called());
+  EXPECT_EQ(fake_target_factory_->last_request_id(), 102);
+  EXPECT_FALSE(main_thread_task_runner_->HasPendingTask());
+}
+
+TEST_F(LazySharedURLLoaderFactoryTest, ReleasesCloneCallbackAfterSyncBinding) {
+  main_thread_task_runner_->set_runs_tasks_in_current_sequence(true);
+
+  bool callback_destroyed = false;
+  bool callback_destroyed_on_correct_sequence = false;
+  scoped_refptr<network::SharedURLLoaderFactory> lazy_factory =
+      CreateTrackedLazyFactory(&callback_destroyed,
+                               &callback_destroyed_on_correct_sequence);
+  EXPECT_FALSE(callback_destroyed);
+
+  // Synchronous main-thread binding must release `clone_callback_` immediately
+  // even while `lazy_factory` stays alive.
+  lazy_factory->CreateLoaderAndStart(
+      mojo::NullReceiver(), 101, 0, network::ResourceRequest(),
+      mojo::NullRemote(), net::MutableNetworkTrafficAnnotationTag());
+
+  EXPECT_TRUE(fake_target_factory_->create_loader_called());
+  EXPECT_TRUE(callback_destroyed);
+  EXPECT_TRUE(callback_destroyed_on_correct_sequence);
+
+  // Subsequent requests must continue forwarding directly to `real_factory_`.
+  fake_target_factory_->Reset();
+  lazy_factory->CreateLoaderAndStart(
+      mojo::NullReceiver(), 102, 0, network::ResourceRequest(),
+      mojo::NullRemote(), net::MutableNetworkTrafficAnnotationTag());
+  EXPECT_TRUE(fake_target_factory_->create_loader_called());
+  EXPECT_EQ(fake_target_factory_->last_request_id(), 102);
 }
 
 }  // namespace content

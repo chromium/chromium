@@ -171,6 +171,15 @@ void LazySharedURLLoaderFactory::OnBindComplete(
   if (pending_factory) {
     real_factory_ =
         network::SharedURLLoaderFactory::Create(std::move(pending_factory));
+    if (real_factory_) {
+      // Once `real_factory_` is bound, all entrypoints forward directly to it
+      // and never invoke `clone_callback_` again. Release it on the main thread
+      // so captured main-thread factories are not kept alive alongside
+      // `real_factory_`; keep it intact if binding fails so subsequent requests
+      // do not invoke a null callback.
+      ReleaseCallbackOnMainThread(main_thread_task_runner_,
+                                  std::move(clone_callback_));
+    }
   }
 
   binding_in_progress_ = false;
