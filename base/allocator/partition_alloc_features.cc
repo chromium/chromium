@@ -147,7 +147,6 @@ constinit const FeatureParam<std::string>
             "amsc": {
               "branch-capacity-in-bytes": 524288,
               "enable-quarantine": true,
-              "enable-zapping": true,
               "leak-on-destruction": false
             }
           },
@@ -156,7 +155,6 @@ constinit const FeatureParam<std::string>
               "branch-capacity-in-bytes": 2147483647,
               "enable-quarantine": true,
               "enable-task-controlled-purge": true,
-              "enable-zapping": true,
               "leak-on-destruction": false,
               "pause-in-between-tasks": true
             }

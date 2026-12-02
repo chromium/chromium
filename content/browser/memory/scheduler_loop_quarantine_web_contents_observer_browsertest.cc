@@ -40,7 +40,6 @@ constexpr char kQuarantineConfigJson[] = R"(
     "browser": {
       "main": {
         "enable-quarantine":true,
-        "enable-zapping":true,
         "branch-capacity-in-bytes":524288
       }
     }
