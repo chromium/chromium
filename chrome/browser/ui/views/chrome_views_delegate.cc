@@ -178,7 +178,9 @@ void ChromeViewsDelegate::AddRef() {
 }
 
 void ChromeViewsDelegate::ReleaseRef() {
-  CHECK_NE(0u, ref_count_, base::NotFatalUntil::M162);
+  // TODO(crbug.com/588976656): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_NE(0u, ref_count_);
 
   if (--ref_count_ == 0u) {
     keep_alive_.reset();
