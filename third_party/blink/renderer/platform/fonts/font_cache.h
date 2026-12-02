@@ -196,7 +196,9 @@ class PLATFORM_EXPORT FontCache final {
                                    int32_t font_height);
   static int32_t MenuFontHeight() { return menu_font_height_; }
   static const AtomicString& MenuFontFamily() {
-    return *menu_font_family_name_;
+    // TODO(crbug.com/585429637): `menu_font_family_name_` is used before
+    // caching a valid family name.
+    return menu_font_family_name_ ? *menu_font_family_name_ : g_null_atom;
   }
   static int32_t SmallCaptionFontHeight() { return small_caption_font_height_; }
   static const AtomicString& SmallCaptionFontFamily() {
