@@ -289,9 +289,13 @@ source_set("enterprise") {
   }
 
   if (is_linux || is_win || is_mac || is_android) {
-    public += [ "reporting/legacy_tech/legacy_tech_report_policy_handler.h" ]
+    public += [
+      "reporting/legacy_tech/legacy_tech_report_policy_handler.h",
+      "signin/signals_disclaimer_metrics.h",
+      "signin/signals_disclaimer_metrics_provider.h",
+    ]
+    public_deps += [ "//components/metrics" ]
   }
-
   if (is_linux || is_win || is_mac) {
     public += [
       "connectors/device_trust/signals/decorators/browser/browser_signals_decorator.h",
@@ -801,9 +805,11 @@ source_set("impl") {
   }
 
   if (is_linux || is_win || is_mac || is_android) {
-    sources += [ "reporting/legacy_tech/legacy_tech_report_policy_handler.cc" ]
+    sources += [
+      "reporting/legacy_tech/legacy_tech_report_policy_handler.cc",
+      "signin/signals_disclaimer_metrics_provider.cc",
+    ]
   }
-
   if (is_linux || is_win || is_mac) {
     sources += [
       "connectors/device_trust/signals/decorators/browser/browser_signals_decorator.cc",

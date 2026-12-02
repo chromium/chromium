@@ -5287,6 +5287,21 @@ chromium-metrics-reviews@google.com.
   <summary>The source trigger of security signals-only reports</summary>
 </histogram>
 
+<histogram name="Enterprise.SignalsDisclaimer.ConsentStatus"
+    enum="EnterpriseSignalsDisclaimerConsentStatus" expires_after="2027-04-01">
+  <owner>ssolarewicz@chromium.org</owner>
+  <owner>cec-growth@google.com</owner>
+  <summary>
+    Records the permanent device signals collection consent status for each
+    active managed signed-in regular profile (with at least one open
+    non-closing, non-DevTools browser window) on Windows, macOS, Linux, and
+    Android when the platform device signals disclaimer feature is enabled.
+    Emitted with every UMA log via
+    SignalsDisclaimerMetricsProvider::ProvideCurrentSessionData(). Note:
+    &quot;Missing consent (management not accepted)&quot; is Desktop-only.
+  </summary>
+</histogram>
+
 <histogram
     name="Enterprise.SignalsDisclaimer.ExistingProfiles.ImplicitDismissalsBeforeAcceptance"
     units="dismissals" expires_after="2027-04-01">

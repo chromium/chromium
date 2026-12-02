@@ -11,6 +11,23 @@ inline constexpr char kEnterpriseSignalsDisclaimerModalShown[] =
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
 //
+// LINT.IfChange(EnterpriseSignalsDisclaimerConsentStatus)
+enum class EnterpriseSignalsDisclaimerConsentStatus {
+  kConsented = 0,
+  kMissingConsentManagementNotAccepted = 1,
+  kMissingConsentFirstRunDisabled = 2,
+  kMissingConsentNonNormalWindowOnly = 3,
+  kMissingConsentUnexpected = 4,
+  kMaxValue = kMissingConsentUnexpected,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:EnterpriseSignalsDisclaimerConsentStatus)
+
+inline constexpr char kEnterpriseSignalsDisclaimerConsentStatus[] =
+    "Enterprise.SignalsDisclaimer.ConsentStatus";
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
 // LINT.IfChange(EnterpriseSignalsDisclaimerNotShownReason)
 enum class EnterpriseSignalsDisclaimerNotShownReason {
   kTabsNotReady = 0,

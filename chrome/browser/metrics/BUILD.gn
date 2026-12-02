@@ -282,6 +282,7 @@ source_set("impl") {
     "//chrome/browser:flags",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/devtools",
+    "//chrome/browser/enterprise",
     "//chrome/browser/first_run",
     "//chrome/browser/glic",
     "//chrome/browser/google",

@@ -143,6 +143,11 @@
 #include "components/skills/features.h"  // nogncheck
 #endif
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/enterprise/signin/signals_disclaimer_metrics_provider.h"
+#endif
+
 #if BUILDFLAG(IS_POSIX)
 #include <signal.h>
 #endif
@@ -503,6 +508,12 @@ void UpdateMetricsServicesForPerUser(bool enabled) {
   g_browser_process->GetMetricsServicesManager()->UpdateUploadPermissions();
 }
 #endif
+
+std::vector<Profile*> GetLoadedProfiles() {
+  return (g_browser_process && g_browser_process->profile_manager())
+             ? g_browser_process->profile_manager()->GetLoadedProfiles()
+             : std::vector<Profile*>();
+}
 
 std::vector<policy::EnterpriseManagementMetricsProvider::ProfileState>
 GetEnterpriseManagementProfileStates() {
@@ -1039,12 +1050,7 @@ void ChromeMetricsServiceClient::RegisterMetricsServiceProviders() {
   if (base::FeatureList::IsEnabled(features::kSkillsMetricsProviderEnabled)) {
     metrics_service_->RegisterMetricsProvider(
         std::make_unique<skills::SkillsMetricsProvider>(
-            base::BindRepeating([]() {
-              return g_browser_process->profile_manager()
-                         ? g_browser_process->profile_manager()
-                               ->GetLoadedProfiles()
-                         : std::vector<Profile*>();
-            })));
+            base::BindRepeating(&GetLoadedProfiles)));
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -1075,6 +1081,14 @@ void ChromeMetricsServiceClient::RegisterMetricsServiceProviders() {
       std::make_unique<policy::EnterpriseManagementMetricsProvider>(
           policy::ManagementServiceFactory::GetForPlatform(),
           base::BindRepeating(&GetEnterpriseManagementProfileStates)));
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_ANDROID)
+  metrics_service_->RegisterMetricsProvider(
+      std::make_unique<SignalsDisclaimerMetricsProvider>(
+          base::BindRepeating(&GetLoadedProfiles)));
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_ANDROID)
 
   if (base::FeatureList::IsEnabled(
           site_token_provider::features::kSiteTokenProviderEnabled)) {

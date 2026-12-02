@@ -39,6 +39,34 @@ source_set("unit_tests") {
     "//testing/gtest",
   ]
 
+  if (is_win || is_mac || is_linux || is_android) {
+    sources += [ "signals_disclaimer_metrics_provider_unittest.cc" ]
+    deps += [
+      "//chrome/browser/enterprise",
+      "//chrome/browser/profiles",
+      "//chrome/browser/profiles:profile",
+      "//chrome/browser/signin",
+      "//chrome/browser/signin:identity_test_support",
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/browser_window/test:test_support",
+      "//chrome/common:constants",
+      "//components/device_signals/core/browser:pref_names",
+      "//components/policy/core/common",
+      "//components/policy/core/common:test_support",
+      "//components/prefs",
+      "//components/signin/public/base",
+      "//components/signin/public/identity_manager",
+      "//components/signin/public/identity_manager:test_support",
+      "//google_apis",
+      "//testing/gmock",
+    ]
+    if (is_android) {
+      deps += [ "//chrome/browser/flags:flags_android" ]
+    } else {
+      deps += [ "//chrome/browser/ui:browser_manager_service" ]
+    }
+  }
+
   if (is_linux || is_mac || is_win) {
     sources += [
       "managed_profile_creator_unittest.cc",

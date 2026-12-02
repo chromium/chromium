@@ -2910,6 +2910,18 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/enterprise/net/core/enterprise_proxy_error_data.h:SecureGatewayStaticErrorPageRedirectOutcome) -->
 
+<!-- LINT.IfChange(EnterpriseSignalsDisclaimerConsentStatus) -->
+
+<enum name="EnterpriseSignalsDisclaimerConsentStatus">
+  <int value="0" label="Consented"/>
+  <int value="1" label="Missing consent (management not accepted)"/>
+  <int value="2" label="Missing consent (first run disabled)"/>
+  <int value="3" label="Missing consent (non-normal window only)"/>
+  <int value="4" label="Missing consent (unexpected)"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/enterprise/signin/signals_disclaimer_metrics.h:EnterpriseSignalsDisclaimerConsentStatus) -->
+
 <!-- LINT.IfChange(EnterpriseSignalsDisclaimerDismissalCause) -->
 
 <enum name="EnterpriseSignalsDisclaimerDismissalCause">
