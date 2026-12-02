@@ -22,15 +22,20 @@
 #include <unistd.h>
 
 #include <string>
+#include <string_view>
 
 #include "base/files/file_util.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/posix/eintr_wrapper.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
+#include "chrome/browser/bad_message.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
+#include "net/http/http_response_headers.h"
 #include "printing/print_settings.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "url/gurl.h"
 #endif
 
@@ -44,6 +49,21 @@ class PrintViewManagerBasicTest : public ChromeRenderViewHostTestHarness {
     content::RenderFrameHostTester::For(main_rfh())
         ->InitializeRenderFrameIfNeeded();
   }
+
+#if BUILDFLAG(IS_ANDROID)
+  content::RenderFrameHost* NavigateChildFrameWithCsp(std::string_view csp) {
+    content::RenderFrameHost* sub_frame =
+        content::RenderFrameHostTester::For(main_rfh())->AppendChild("child");
+    auto simulator = content::NavigationSimulator::CreateRendererInitiated(
+        GURL("http://example.com/"), sub_frame);
+    simulator->SetResponseHeaders(
+        net::HttpResponseHeaders::Builder({1, 1}, "200 OK")
+            .AddHeader("Content-Security-Policy", csp)
+            .Build());
+    simulator->Commit();
+    return simulator->GetFinalRenderFrameHost();
+  }
+#endif
 };
 
 TEST_F(PrintViewManagerBasicTest, PrintSubFrameAndDestroy) {
@@ -332,6 +352,75 @@ TEST_F(PrintViewManagerBasicTest, AndroidRefusesRendererWithoutJob) {
   host->DidPrintDocument(std::move(did_print_params),
                          did_print_future.GetCallback());
   EXPECT_FALSE(did_print_future.Take());
+}
+
+TEST_F(PrintViewManagerBasicTest, SetupScriptedPrintAndroidSandboxedFrame) {
+  content::RenderFrameHost* sub_frame = NavigateChildFrameWithCsp("sandbox");
+  ASSERT_TRUE(sub_frame->IsSandboxed(network::mojom::WebSandboxFlags::kModals));
+
+  mojo::AssociatedRemote<mojom::PrintManagerHost> host_remote;
+  PrintViewManagerBasic::BindPrintManagerHost(
+      host_remote.BindNewEndpointAndPassDedicatedReceiver(), sub_frame);
+
+  base::HistogramTester histogram_tester;
+  auto* mock_rph =
+      static_cast<content::MockRenderProcessHost*>(sub_frame->GetProcess());
+  int bad_msg_count_before = mock_rph->bad_msg_count();
+
+  base::RunLoop run_loop;
+  host_remote->SetupScriptedPrintAndroid(run_loop.QuitClosure());
+  run_loop.Run();
+
+  EXPECT_EQ(mock_rph->bad_msg_count(), bad_msg_count_before + 1);
+  histogram_tester.ExpectUniqueSample(
+      "Stability.BadMessageTerminated.Chrome",
+      bad_message::PVMB_SCRIPTED_PRINT_SANDBOXED_FRAME, 1);
+}
+
+TEST_F(PrintViewManagerBasicTest, ScriptedPrintSandboxedFrame) {
+  content::RenderFrameHost* sub_frame = NavigateChildFrameWithCsp("sandbox");
+  ASSERT_TRUE(sub_frame->IsSandboxed(network::mojom::WebSandboxFlags::kModals));
+
+  mojo::AssociatedRemote<mojom::PrintManagerHost> host_remote;
+  PrintViewManagerBasic::BindPrintManagerHost(
+      host_remote.BindNewEndpointAndPassDedicatedReceiver(), sub_frame);
+
+  base::HistogramTester histogram_tester;
+  auto* mock_rph =
+      static_cast<content::MockRenderProcessHost*>(sub_frame->GetProcess());
+  int bad_msg_count_before = mock_rph->bad_msg_count();
+
+  auto params = mojom::ScriptedPrintParams::New();
+  params->is_scripted = true;
+  base::test::TestFuture<mojom::PrintPagesParamsPtr> scripted_future;
+  host_remote->ScriptedPrint(std::move(params), scripted_future.GetCallback());
+  EXPECT_FALSE(scripted_future.Take());
+
+  EXPECT_EQ(mock_rph->bad_msg_count(), bad_msg_count_before + 1);
+  histogram_tester.ExpectUniqueSample(
+      "Stability.BadMessageTerminated.Chrome",
+      bad_message::PVMB_SCRIPTED_PRINT_SANDBOXED_FRAME, 1);
+}
+
+TEST_F(PrintViewManagerBasicTest, SetupScriptedPrintAndroidAllowModals) {
+  content::RenderFrameHost* sub_frame =
+      NavigateChildFrameWithCsp("sandbox allow-scripts allow-modals");
+  ASSERT_FALSE(
+      sub_frame->IsSandboxed(network::mojom::WebSandboxFlags::kModals));
+
+  mojo::AssociatedRemote<mojom::PrintManagerHost> host_remote;
+  PrintViewManagerBasic::BindPrintManagerHost(
+      host_remote.BindNewEndpointAndPassDedicatedReceiver(), sub_frame);
+
+  auto* mock_rph =
+      static_cast<content::MockRenderProcessHost*>(sub_frame->GetProcess());
+  const int bad_msg_count_before = mock_rph->bad_msg_count();
+
+  base::RunLoop run_loop;
+  host_remote->SetupScriptedPrintAndroid(run_loop.QuitClosure());
+  run_loop.Run();
+
+  EXPECT_EQ(mock_rph->bad_msg_count(), bad_msg_count_before);
 }
 
 TEST_F(PrintViewManagerBasicTest, SetupScriptedPrintAndroidEarlyFailure) {

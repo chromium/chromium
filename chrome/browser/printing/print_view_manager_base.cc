@@ -57,6 +57,7 @@
 #include "printing/print_settings_conversion.h"
 #include "printing/printed_document.h"
 #include "printing/printing_utils.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
@@ -630,6 +631,16 @@ void PrintViewManagerBase::ScriptedPrint(mojom::ScriptedPrintParamsPtr params,
     return;
   }
 
+  if (params->is_scripted &&
+      render_frame_host.IsSandboxed(network::mojom::WebSandboxFlags::kModals)) {
+    // The print dialog is modal, and ChromeClient::Print() already refuses
+    // window.print() from a frame sandboxed against modals.
+    bad_message::ReceivedBadMessage(
+        render_frame_host.GetProcess(),
+        bad_message::PVMB_SCRIPTED_PRINT_SANDBOXED_FRAME);
+    std::move(callback).Run(nullptr);
+    return;
+  }
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
   if (ShouldPrintJobOop() && !query_with_ui_client_id().has_value()) {
     // Renderer process has requested settings outside of the expected setup.

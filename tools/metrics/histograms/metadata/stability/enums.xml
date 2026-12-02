@@ -136,6 +136,7 @@ Called by update_bad_message_reasons.py.-->
   <int value="14" label="OBSOLETE_TLSAPC_INVALID_PERMISSION_REQUEST_CONTEXT"/>
   <int value="15" label="CCBC_GOOGLE_CHROME_SCHEME"/>
   <int value="16" label="PWC_BRIDGE_UNQUALIFIED_FRAME"/>
+  <int value="17" label="PVMB_SCRIPTED_PRINT_SANDBOXED_FRAME"/>
 </enum>
 
 <enum name="BadMessageReasonContent">

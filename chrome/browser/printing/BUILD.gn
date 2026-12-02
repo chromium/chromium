@@ -291,7 +291,10 @@ if (enable_printing) {
       ]
     } else {
       sources += [ "print_view_manager_basic_unittest.cc" ]
-      deps += [ "//chrome/test:test_support" ]
+      deps += [
+        "//chrome/browser:bad_message",
+        "//chrome/test:test_support",
+      ]
     }
 
     if (enable_oop_printing) {

@@ -21,6 +21,7 @@
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "chrome/browser/android/tab_android.h"
+#include "chrome/browser/bad_message.h"
 #include "components/printing/browser/print_composite_client.h"
 #include "components/printing/browser/print_manager_utils.h"
 #include "components/printing/common/print.mojom.h"
@@ -30,6 +31,7 @@
 #include "printing/print_job_constants.h"
 #include "printing/print_settings.h"
 #include "printing/printing_context_android.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -189,6 +191,13 @@ void PrintViewManagerBasic::SetupScriptedPrintAndroid(
   content::RenderFrameHost* rfh = &CurrentTargetFrame();
   CHECK(rfh->IsRenderFrameLive(), base::NotFatalUntil::M162);
 
+  if (rfh->IsSandboxed(network::mojom::WebSandboxFlags::kModals)) {
+    bad_message::ReceivedBadMessage(
+        rfh->GetProcess(), bad_message::PVMB_SCRIPTED_PRINT_SANDBOXED_FRAME);
+    std::move(callback).Run();
+    return;
+  }
+
   if (scripted_print_callback_) {
     RejectScriptedPrint(rfh, std::move(callback));
     return;
@@ -313,19 +322,25 @@ void PrintViewManagerBasic::ScriptedPrint(mojom::ScriptedPrintParamsPtr params,
                                           ScriptedPrintCallback callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
+  content::RenderFrameHost& render_frame_host = CurrentTargetFrame();
+  if (params->is_scripted &&
+      render_frame_host.IsSandboxed(network::mojom::WebSandboxFlags::kModals)) {
+    bad_message::ReceivedBadMessage(
+        render_frame_host.GetProcess(),
+        bad_message::PVMB_SCRIPTED_PRINT_SANDBOXED_FRAME);
+    std::move(callback).Run(nullptr);
+    return;
+  }
+
   // window.print() opens the dialog via SetupScriptedPrintAndroid(); this IPC
   // only serves settings for an already active PrintNowAndroid() job.
-  if (!settings_) {
+  if (!settings_ || !IsCurrentTargetFramePrintingRFH() ||
+      !IsCurrentJob(params->cookie)) {
     std::move(callback).Run(nullptr);
     return;
   }
 
-  if (!IsCurrentTargetFramePrintingRFH() || !IsCurrentJob(params->cookie)) {
-    std::move(callback).Run(nullptr);
-    return;
-  }
-
-  if (!CurrentTargetFrame().IsActive()) {
+  if (!render_frame_host.IsActive()) {
     PdfWritingDone(0);
     std::move(callback).Run(nullptr);
     return;
