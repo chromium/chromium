@@ -136,20 +136,19 @@ void OpenCoBrowse(const GURL& url) {
   }
 
   // Tap on the plus button to open the menu.
-  id<GREYMatcher> plusButton = grey_allOf(
-      grey_accessibilityID(kComposeboxPlusButtonAccessibilityIdentifier),
-      grey_sufficientlyVisible(), nil);
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:plusButton];
-  [[EarlGrey selectElementWithMatcher:plusButton] performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForAndTapButton:grey_allOf(
+                              grey_accessibilityID(
+                                  kComposeboxPlusButtonAccessibilityIdentifier),
+                              grey_sufficientlyVisible(), nil)];
 
   // Tap "Attach current tab" to trigger Co-browse.
-  id<GREYMatcher> attachCurrentTabMatcher =
-      grey_allOf(grey_accessibilityID(
-                     kComposeboxAttachCurrentTabActionAccessibilityIdentifier),
-                 grey_sufficientlyVisible(), nil);
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:attachCurrentTabMatcher];
-  [[EarlGrey selectElementWithMatcher:attachCurrentTabMatcher]
-      performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForAndTapButton:
+          grey_allOf(
+              grey_accessibilityID(
+                  kComposeboxAttachCurrentTabActionAccessibilityIdentifier),
+              grey_sufficientlyVisible(), nil)];
 
   // Wait for the send button to be enabled. Attaching a tab extracts page
   // context and encodes a full-screen snapshot, which can exceed the default
@@ -187,11 +186,11 @@ id<GREYMatcher> CloseButton() {
 void VerifySharedTabs(NSArray<NSString*>* expectedTitles,
                       NSArray<NSString*>* absentTitles,
                       BOOL dismissAfterVerification) {
-  id<GREYMatcher> plusButton = grey_allOf(
-      grey_accessibilityID(kComposeboxPlusButtonAccessibilityIdentifier),
-      grey_sufficientlyVisible(), nil);
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:plusButton];
-  [[EarlGrey selectElementWithMatcher:plusButton] performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForAndTapButton:grey_allOf(
+                              grey_accessibilityID(
+                                  kComposeboxPlusButtonAccessibilityIdentifier),
+                              grey_sufficientlyVisible(), nil)];
 
   id<GREYMatcher> sharedTabsMenuItem = grey_allOf(
       grey_text(l10n_util::GetNSString(IDS_IOS_COMPOSEBOX_MENU_SHARED_TABS)),
@@ -214,9 +213,7 @@ void VerifySharedTabs(NSArray<NSString*>* expectedTitles,
     return;
   }
 
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:sharedTabsMenuItem];
-  [[EarlGrey selectElementWithMatcher:sharedTabsMenuItem]
-      performAction:grey_tap()];
+  [ChromeEarlGrey waitForAndTapButton:sharedTabsMenuItem];
 
   auto cellMatcher = [](NSString* title) {
     return grey_allOf(
@@ -286,18 +283,16 @@ void VerifySharedTabs(NSArray<NSString*>* expectedTitles,
 // Removes a shared tab with `title` from the Shared Tabs sheet and dismisses
 // the sheet.
 void RemoveSharedTab(NSString* title) {
-  id<GREYMatcher> plusButton = grey_allOf(
-      grey_accessibilityID(kComposeboxPlusButtonAccessibilityIdentifier),
-      grey_sufficientlyVisible(), nil);
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:plusButton];
-  [[EarlGrey selectElementWithMatcher:plusButton] performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForAndTapButton:grey_allOf(
+                              grey_accessibilityID(
+                                  kComposeboxPlusButtonAccessibilityIdentifier),
+                              grey_sufficientlyVisible(), nil)];
 
   id<GREYMatcher> sharedTabsMenuItem = grey_allOf(
       grey_text(l10n_util::GetNSString(IDS_IOS_COMPOSEBOX_MENU_SHARED_TABS)),
       grey_sufficientlyVisible(), nil);
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:sharedTabsMenuItem];
-  [[EarlGrey selectElementWithMatcher:sharedTabsMenuItem]
-      performAction:grey_tap()];
+  [ChromeEarlGrey waitForAndTapButton:sharedTabsMenuItem];
 
   id<GREYMatcher> cellMatcher = grey_allOf(
       grey_text(title),
