@@ -31,9 +31,11 @@
 #include "third_party/blink/public/web/web_ax_object.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "base/check.h"
 #include "base/containers/to_vector.h"
+#include "base/functional/callback.h"
 #include "build/build_config.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/platform/web_url.h"
@@ -1015,7 +1017,22 @@ int WebAXObject::GenerateAXID() {
 void WebAXObject::SetPluginTreeSource(
     ui::AXTreeSource<const ui::AXNode*, ui::AXTreeData*, ui::AXNodeData>*
         source) {
-  private_->AXObjectCache().SetPluginTreeSource(source);
+  CHECK(!IsDetached());
+  private_->AXObjectCache().SetPluginTreeSource(private_->AXObjectID(), source);
+}
+
+// static
+void WebAXObject::ClearPluginTreeSourceIfMatches(
+    const WebDocument& web_document,
+    ui::AXTreeSource<const ui::AXNode*, ui::AXTreeData*, ui::AXNodeData>*
+        source) {
+  if (web_document.IsNull() || !source) {
+    return;
+  }
+  const Document* document = web_document.ConstUnwrap<Document>();
+  if (auto* cache = To<AXObjectCacheImpl>(document->ExistingAXObjectCache())) {
+    cache->ClearPluginTreeSourceIfMatches(source);
+  }
 }
 
 void WebAXObject::MarkPluginDescendantDirty(ui::AXNodeID node_id) {
@@ -1077,22 +1094,21 @@ WebAXObject::operator AXObject*() const {
 }
 
 // static
-WebAXObject WebAXObject::FromWebNode(const WebNode& web_node) {
-  WebDocument web_document = web_node.GetDocument();
-  const Document* document = web_document.ConstUnwrap<Document>();
-  auto* cache = To<AXObjectCacheImpl>(document->ExistingAXObjectCache());
+WebAXObject WebAXObject::FromWebNode(const WebNode& web_node,
+                                     bool update_layout) {
+  CHECK(!web_node.IsNull());
   const Node* node = web_node.ConstUnwrap<Node>();
-
-  if (!cache) {
+  auto* cache =
+      To<AXObjectCacheImpl>(node->GetDocument().ExistingAXObjectCache());
+  if (!cache || !cache->CanProcessPostLayoutCallbacks()) {
     return WebAXObject();
   }
-
-  // TODO: if this shouldn't be done by default, add a parameter passed by the
-  // caller.
-
-  // Since calls into this lookup might happen prior to the cache building
-  // everything from its backing objects like DOM, layout trees, force it here.
-  cache->UpdateAXForAllDocuments();
+  if (update_layout) {
+    // Since calls into this lookup might happen prior to the cache building
+    // everything from its backing objects like DOM, layout trees, force it
+    // here.
+    cache->UpdateAXForAllDocuments();
+  }
   return WebAXObject(cache->Get(node));
 }
 
@@ -1144,6 +1160,18 @@ bool WebAXObject::IsDirty(const WebDocument& web_document) {
     return false;
 
   return document->ExistingAXObjectCache()->IsDirty();
+}
+
+// static
+void WebAXObject::RunAfterLayoutClean(const WebDocument& web_document,
+                                      base::OnceClosure callback,
+                                      bool allow_unthrottle) {
+  CHECK(!web_document.IsNull());
+  CHECK(callback);
+  const Document* document = web_document.ConstUnwrap<Document>();
+  if (auto* cache = To<AXObjectCacheImpl>(document->ExistingAXObjectCache())) {
+    cache->RunAfterLayoutClean(std::move(callback), allow_unthrottle);
+  }
 }
 
 }  // namespace blink

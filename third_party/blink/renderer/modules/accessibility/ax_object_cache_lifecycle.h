@@ -38,6 +38,14 @@ class MODULES_EXPORT AXObjectCacheLifecycle {
     // - AX tree updates can be deferred/queued (they cannot after this state)
     kDeferTreeUpdates,
 
+    // Executing queued post-layout top-level callbacks (e.g. deferred actions
+    // and hit tests) once layout and AX state are clean. Like
+    // kDeferTreeUpdates, callbacks may mutate DOM and queue deferred AX tree
+    // updates, or advance into kProcessDeferredUpdates and rewind to
+    // kDeferTreeUpdates if they flush layout and AX. Nested drains are blocked
+    // by AXPostLayoutCallbackQueue::draining_.
+    kProcessPostLayoutCallbacks,
+
     // Process tree updates according to their TreeUpdateReason and target,
     // updating the tree structure and cached values, while queuing up dirty
     // objects and events for the serializer.
@@ -94,10 +102,15 @@ class MODULES_EXPORT AXObjectCacheLifecycle {
 #endif
 
   LifecycleState state_ = kUninitialized;
+
+ private:
+  bool IsDeferringOrProcessingCallbacks() const {
+    return state_ == kDeferTreeUpdates || state_ == kProcessPostLayoutCallbacks;
+  }
 };
 
 inline bool AXObjectCacheLifecycle::StateAllowsDeferTreeUpdates() const {
-  return state_ == kDeferTreeUpdates;
+  return IsDeferringOrProcessingCallbacks();
 }
 
 inline bool AXObjectCacheLifecycle::StateAllowsImmediateTreeUpdates() const {
@@ -105,12 +118,14 @@ inline bool AXObjectCacheLifecycle::StateAllowsImmediateTreeUpdates() const {
 }
 
 inline bool AXObjectCacheLifecycle::StateAllowsRemovingAXObjects() const {
-  return state_ == kDeferTreeUpdates || state_ == kProcessDeferredUpdates ||
-         state_ == kFinalizingTree || state_ == kDisposing;
+  return IsDeferringOrProcessingCallbacks() ||
+         state_ == kProcessDeferredUpdates || state_ == kFinalizingTree ||
+         state_ == kDisposing;
 }
 
 inline bool AXObjectCacheLifecycle::StateAllowsReparentingAXObjects() const {
-  return state_ == kDeferTreeUpdates || state_ == kProcessDeferredUpdates;
+  return IsDeferringOrProcessingCallbacks() ||
+         state_ == kProcessDeferredUpdates;
 }
 
 inline bool AXObjectCacheLifecycle::StateAllowsSerialization() const {
@@ -118,25 +133,27 @@ inline bool AXObjectCacheLifecycle::StateAllowsSerialization() const {
 }
 
 inline bool AXObjectCacheLifecycle::StateAllowsAXObjectsToBeDirtied() const {
-  return state_ == kDeferTreeUpdates || state_ == kProcessDeferredUpdates ||
-         state_ == kFinalizingTree;
+  return IsDeferringOrProcessingCallbacks() ||
+         state_ == kProcessDeferredUpdates || state_ == kFinalizingTree;
 }
 
 inline bool
 AXObjectCacheLifecycle::StateAllowsAXObjectsToGainFinalizationNeededBit()
     const {
-  return state_ == kDeferTreeUpdates || state_ == kProcessDeferredUpdates;
+  return IsDeferringOrProcessingCallbacks() ||
+         state_ == kProcessDeferredUpdates;
 }
 
 inline bool AXObjectCacheLifecycle::StateAllowsQueueingEventsForSerialization()
     const {
-  return state_ == kDeferTreeUpdates || state_ == kProcessDeferredUpdates;
+  return IsDeferringOrProcessingCallbacks() ||
+         state_ == kProcessDeferredUpdates;
 }
 
 inline bool
 AXObjectCacheLifecycle::StateAllowsQueueingAXObjectsForSerialization() const {
-  return state_ == kDeferTreeUpdates || state_ == kProcessDeferredUpdates ||
-         state_ == kFinalizingTree;
+  return IsDeferringOrProcessingCallbacks() ||
+         state_ == kProcessDeferredUpdates || state_ == kFinalizingTree;
 }
 
 }  // namespace blink

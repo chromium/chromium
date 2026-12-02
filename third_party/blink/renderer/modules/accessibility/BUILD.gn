@@ -31,6 +31,8 @@ blink_modules_sources("accessibility") {
     "ax_object_cache_lifecycle.h",
     "ax_position.cc",
     "ax_position.h",
+    "ax_post_layout_callback_queue.cc",
+    "ax_post_layout_callback_queue.h",
     "ax_progress_indicator.cc",
     "ax_progress_indicator.h",
     "ax_range.cc",

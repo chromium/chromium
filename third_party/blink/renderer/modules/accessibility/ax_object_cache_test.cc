@@ -11,11 +11,15 @@
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/page/page_visibility_state.mojom-blink.h"
+#include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/public/strings/grit/blink_strings.h"
 #include "third_party/blink/public/web/web_ax_object.h"
 #include "third_party/blink/public/web/web_document.h"
@@ -41,10 +45,12 @@
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
+#include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 #include "third_party/blink/renderer/core/html/html_slot_element.h"
 #include "third_party/blink/renderer/core/html/shadow/shadow_element_names.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/page/focus_controller.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/permissions_policy/permissions_policy_parser.h"
 #include "third_party/blink/renderer/core/testing/mock_function_scope.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
@@ -59,6 +65,7 @@
 #include "third_party/blink/renderer/modules/accessibility/ax_object.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_position.h"
+#include "third_party/blink/renderer/modules/accessibility/ax_post_layout_callback_queue.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_relation_cache.h"
 #include "third_party/blink/renderer/modules/accessibility/testing/accessibility_test.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
@@ -896,10 +903,13 @@ class SerializationTestWebFrameClient
       ui::AXLocationAndScrollUpdates location_and_scroll_updates,
       bool had_load_complete_messages) override;
 
+  int SerializationCount() const { return serialization_count_; }
+
   std::vector<ui::AXTreeUpdate> updates_;
 
  private:
   bool accessibility_enabled_ = true;
+  int serialization_count_ = 0;
 };
 
 bool SerializationTestWebFrameClient::IsAccessibilityEnabled() const {
@@ -911,6 +921,7 @@ bool SerializationTestWebFrameClient::SendAccessibilitySerialization(
     std::vector<ui::AXEvent> events,
     ui::AXLocationAndScrollUpdates location_and_scroll_updates,
     bool had_load_complete_messages) {
+  ++serialization_count_;
   updates_ = std::move(updates);
   return true;
 }
@@ -926,6 +937,16 @@ class AXObjectCacheSerializationTest : public SimTest {
 
   std::unique_ptr<frame_test_helpers::TestWebFrameClient>
   CreateWebFrameClientForMainFrame() override;
+
+  static bool HasPendingSerializationTimer(const AXObjectCacheImpl& cache) {
+    return cache.weak_factory_for_serialization_pipeline_.HasWeakCells();
+  }
+  static bool HasPendingPostLayoutDrain(const AXObjectCacheImpl& cache) {
+    return cache.HasPendingPostLayoutDrainForTesting();
+  }
+  static void ScheduleImmediateSerialization(AXObjectCacheImpl& cache) {
+    cache.ScheduleImmediateSerialization();
+  }
 };
 
 std::unique_ptr<frame_test_helpers::TestWebFrameClient>
@@ -3680,6 +3701,782 @@ TEST_F(AccessibilityTest, WebAXObjectClearSelectionOnAtomicTextField) {
   EXPECT_EQ(0, focus_off);
   EXPECT_EQ(0u, input->selectionStart());
   EXPECT_EQ(0u, input->selectionEnd());
+}
+
+namespace {
+
+class StubPluginAXTreeSource : public ui::AXTreeSource<const ui::AXNode*,
+                                                       ui::AXTreeData*,
+                                                       ui::AXNodeData> {
+  using N = const ui::AXNode*;
+
+ public:
+  bool GetTreeData(ui::AXTreeData*) const override { return false; }
+  N GetRoot() const override { return nullptr; }
+  N GetFromId(ui::AXNodeID) const override { return nullptr; }
+  ui::AXNodeID GetId(N) const override { return ui::kInvalidAXNodeID; }
+  void CacheChildrenIfNeeded(N) override {}
+  size_t GetChildCount(N) const override { return 0; }
+  N ChildAt(N, size_t) const override { return nullptr; }
+  void ClearChildCache(N) override {}
+  N GetParent(N) const override { return nullptr; }
+  bool IsIgnored(N) const override { return false; }
+  bool IsEqual(N a, N b) const override { return a == b; }
+  N GetNull() const override { return nullptr; }
+  void SerializeNode(N, ui::AXNodeData*) const override {}
+};
+
+}  // namespace
+
+class PostLayoutCallbackTest : public AXObjectCacheSerializationTest {
+ protected:
+  void LoadPage(const char* html, bool enable_ax = true) {
+    SimRequest req("https://example.com/", "text/html");
+    LoadURL("https://example.com/");
+    req.Complete(html);
+    Compositor().BeginFrame();
+    GetDocument().GetFrame()->SetEmbeddingToken(
+        ui::AXTreeID::CreateNewAXTreeID().token().value());
+    if (enable_ax) {
+      ax_context_ = std::make_unique<AXContext>(GetDocument(),
+                                                ui::kAXModeDefaultForTests);
+      AckAndFlush();
+    }
+  }
+  AXObjectCacheImpl& Cache(Document* d = nullptr) {
+    return To<AXObjectCacheImpl>(
+        *(d ? d : &GetDocument())->ExistingAXObjectCache());
+  }
+  auto& Client() {
+    return static_cast<SerializationTestWebFrameClient&>(WebFrameClient());
+  }
+  Element* ById(const char* id, Document* d = nullptr) {
+    return (d ? d : &GetDocument())->getElementById(AtomicString(id));
+  }
+  Document* FrameDoc(const char* id) {
+    return To<HTMLFrameOwnerElement>(ById(id))->contentDocument();
+  }
+  void Dirty(Element* el, const char* px) {
+    el->SetInlineStyleProperty(CSSPropertyID::kMarginTop, px);
+  }
+  WebAXObject FromNodeNoLayout(Node* n) {
+    return WebAXObject::FromWebNode(WebNode(n), false);
+  }
+  template <typename Fn>
+  void Run(Fn&& fn, bool unthrottle = false, Document* d = nullptr) {
+    Cache(d).RunAfterLayoutClean(
+        base::BindLambdaForTesting(std::forward<Fn>(fn)), unthrottle);
+  }
+  template <typename Fn>
+  void RunU(Fn&& fn, Document* d = nullptr) {
+    Run(std::forward<Fn>(fn), true, d);
+  }
+  template <typename Fn>
+  void RunDoc(Document* d, Fn&& fn, bool unthrottle = false) {
+    WebAXObject::RunAfterLayoutClean(
+        WebDocument(d), base::BindLambdaForTesting(std::forward<Fn>(fn)),
+        unthrottle);
+  }
+  void RunFlag(bool& f, bool unthrottle = false, Document* d = nullptr) {
+    f = false;
+    Run([&] { f = true; }, unthrottle, d);
+  }
+  void Step() {
+    Compositor().BeginFrame();
+    test::RunPendingTasks();
+  }
+  void Flush() {
+    for (int i = 0; i < 4 && Compositor().NeedsBeginFrame(); ++i) {
+      Step();
+    }
+  }
+  void AckAndAdvance() {
+    Cache().OnSerializationReceived();
+    task_environment().FastForwardBy(base::Milliseconds(500));
+  }
+  void AckAndFlush() {
+    for (int i = 0; i < 4; ++i) {
+      task_environment().FastForwardBy(base::Milliseconds(500));
+      Flush();
+      if (!Cache().IsSerializationInFlight()) {
+        break;
+      }
+      Cache().OnSerializationReceived();
+    }
+    EXPECT_FALSE(Cache().IsSerializationInFlight() ||
+                 Compositor().NeedsBeginFrame());
+    Client().updates_.clear();
+  }
+  void ExpectSafeScope() {
+    Document& d = GetDocument();
+    EXPECT_FALSE(d.InvalidationDisallowed() ||
+                 d.View()->IsUpdatingLifecycle() || d.NeedsLayoutTreeUpdate() ||
+                 d.View()->NeedsLayout() || Cache().IsFrozen() ||
+                 Cache().IsDirty());
+    EXPECT_GE(d.Lifecycle().GetState(), DocumentLifecycle::kPrePaintClean);
+    EXPECT_EQ(AXObjectCacheLifecycle::kProcessPostLayoutCallbacks,
+              Cache().lifecycle().GetState());
+    EXPECT_TRUE(Cache().lifecycle().StateAllowsDeferTreeUpdates());
+  }
+  void SetHidden(bool hidden) {
+    GetDocument().GetPage()->SetVisibilityState(
+        hidden ? mojom::blink::PageVisibilityState::kHidden
+               : mojom::blink::PageVisibilityState::kVisible,
+        false);
+  }
+  AXID LatestFocusId() {
+    AXID id = ui::kInvalidAXNodeID;
+    for (const auto& u : Client().updates_) {
+      id = u.has_tree_data ? u.tree_data.focus_id : id;
+    }
+    return id;
+  }
+
+  std::unique_ptr<AXContext> ax_context_;
+};
+
+TEST_F(PostLayoutCallbackTest, SequenceOrderReentrancyAndSafeScope) {
+  LoadPage(R"HTML(<div id="d">Hi</div><button id="b">Go</button>)HTML");
+  Element *div = ById("d"), *btn = ById("b");
+  Vector<int> order;
+
+  // FIFO across frames + clean layout/AX scope.
+  Dirty(div, "12px");
+  Run([&] {
+    ExpectSafeScope();
+    order.push_back(1);
+    Dirty(btn, "8px");
+    Cache().MarkElementDirty(btn);
+  });
+  Run([&] {
+    ExpectSafeScope();
+    order.push_back(2);
+    Run([&] {
+      ExpectSafeScope();
+      order.push_back(3);
+    });
+  });
+  EXPECT_TRUE(order.empty());
+  Step();
+  EXPECT_EQ(Vector<int>({1}), order);
+  AckAndAdvance();
+  Step();
+  EXPECT_EQ(Vector<int>({1, 2, 3}), order);
+
+  // Re-entrant dirtying during drain defers to next frame (no task-loop spin).
+  order.clear();
+  Dirty(div, "16px");
+  RunU([&] {
+    order.push_back(1);
+    Dirty(btn, "4px");
+    RunU([&] { order.push_back(2); });
+  });
+  Step();
+  EXPECT_EQ(Vector<int>({1}), order);
+  EXPECT_TRUE(!HasPendingPostLayoutDrain(Cache()) &&
+              Compositor().NeedsBeginFrame());
+  Step();
+  EXPECT_EQ(Vector<int>({1, 2}), order);
+
+  // Re-entrant call inside drain runs AFTER a_1 (FIFO, never LIFO) and never
+  // runs synchronously during Enqueue().
+  order.clear();
+  RunDoc(
+      &GetDocument(),
+      [&] {
+        order.push_back(1);
+        RunU([&] { order.push_back(2); });
+        order.push_back(3);
+      },
+      true);
+  EXPECT_TRUE(order.empty());
+  test::RunPendingTasks();
+  EXPECT_EQ(Vector<int>({1, 3, 2}), order);
+
+  // Calling UpdateAXForAllDocuments() inside kProcessPostLayoutCallbacks
+  // transitions cleanly into kProcessDeferredUpdates and rewinds back to
+  // kDeferTreeUpdates.
+  AckAndFlush();
+  bool flushed_inside_callback = false;
+  RunU([&] {
+    EXPECT_EQ(AXObjectCacheLifecycle::kProcessPostLayoutCallbacks,
+              Cache().lifecycle().GetState());
+    Cache().MarkElementDirty(btn);
+    Cache().UpdateAXForAllDocuments();
+    EXPECT_EQ(AXObjectCacheLifecycle::kDeferTreeUpdates,
+              Cache().lifecycle().GetState());
+    flushed_inside_callback = true;
+  });
+  test::RunPendingTasks();
+  EXPECT_TRUE(flushed_inside_callback);
+  EXPECT_EQ(AXObjectCacheLifecycle::kDeferTreeUpdates,
+            Cache().lifecycle().GetState());
+}
+
+TEST_F(PostLayoutCallbackTest, ActionBurstThrottlingAndInFlight) {
+  LoadPage(R"HTML(<input id="inp"><button id="btn">Go</button>)HTML");
+  Element *input = ById("inp"), *button = ById("btn");
+  const AXID input_id = Cache().Get(input)->AXObjectID();
+  const AXID button_id = Cache().Get(button)->AXObjectID();
+
+  // Clean & dirty bursts both serialize button focus before input focus.
+  for (bool dirty : {false, true}) {
+    AckAndFlush();
+    if (dirty) {
+      button->SetNeedsStyleRecalc(kLocalStyleChange,
+                                  StyleChangeReasonForTracing::Create("test"));
+    }
+    RunU([&] { button->Focus(); });
+    RunU([&] { input->Focus(); });
+    if (dirty) {
+      Compositor().BeginFrame();
+    }
+    test::RunPendingTasks();
+    EXPECT_EQ(button_id, LatestFocusId());
+    EXPECT_EQ(input, GetDocument().FocusedElement());
+    Client().updates_.clear();
+    Cache().OnSerializationReceived();
+    Step();
+    EXPECT_EQ(input_id, LatestFocusId());
+  }
+
+  // In-flight serialization does not block clean or dirty unthrottled drain.
+  Cache().OnSerializationStartSend();
+  ASSERT_TRUE(Cache().IsSerializationInFlight());
+  bool ran = false;
+  RunFlag(ran);
+  EXPECT_FALSE(ran || Compositor().NeedsBeginFrame());
+  test::RunPendingTasks();
+  EXPECT_TRUE(ran && !Compositor().NeedsBeginFrame());
+  Dirty(input, "6px");
+  ran = false;
+  RunU([&] {
+    ExpectSafeScope();
+    ran = true;
+  });
+  EXPECT_TRUE(!ran && Compositor().NeedsBeginFrame());
+  Step();
+  EXPECT_TRUE(ran);
+
+  // Mid-load: observer parks; unthrottled behind it promotes both in FIFO.
+  AckAndFlush();
+  Vector<int> order;
+  GetDocument().SetReadyState(Document::kLoading);
+  Cache().MarkElementDirty(input);
+  Run([&] { order.push_back(1); });
+  EXPECT_TRUE(order.empty() && !Compositor().NeedsBeginFrame());
+  RunU([&] { order.push_back(2); });
+  EXPECT_TRUE(Compositor().NeedsBeginFrame());
+  Step();
+  EXPECT_EQ(Vector<int>({1, 2}), order);
+  GetDocument().SetReadyState(Document::kComplete);
+
+  // Rate-limit: throttled observer waits on timer without spinning frames.
+  AckAndFlush();
+  Cache().MarkElementDirty(button);
+  Step();
+  Cache().OnSerializationReceived();
+  Cache().MarkElementDirty(input);
+  RunFlag(ran);
+  Step();
+  EXPECT_FALSE(ran);
+  EXPECT_TRUE(HasPendingSerializationTimer(Cache()));
+  EXPECT_FALSE(Compositor().NeedsBeginFrame());
+}
+
+TEST_F(PostLayoutCallbackTest, FrameStatesThrottledLockedDetachedAndHidden) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(640, 480));
+  SimRequest main_req("https://example.com/", "text/html");
+  SimRequest off_req("https://sub.example.com/i.html", "text/html");
+  SimRequest child_req("https://example.com/c.html", "text/html");
+  LoadURL("https://example.com/");
+  main_req.Complete(R"HTML(
+    <div id="box">M</div>
+    <iframe id="off" src="https://sub.example.com/i.html" style="margin-top:2000px"></iframe>
+    <div id="wrap"><iframe id="child" src="https://example.com/c.html" style="display:none"></iframe></div>
+  )HTML");
+  off_req.Complete(R"HTML(<p id="sub_p">O</p>)HTML");
+  child_req.Complete(R"HTML(<p id="child_p">C</p>)HTML");
+  Compositor().BeginFrame();
+  Document& main_doc = GetDocument();
+  main_doc.GetFrame()->SetEmbeddingToken(
+      ui::AXTreeID::CreateNewAXTreeID().token().value());
+  ax_context_ =
+      std::make_unique<AXContext>(main_doc, ui::kAXModeDefaultForTests);
+  Flush();
+  bool ran = false;
+
+  // Offscreen OOPIF: dirty unthrottled wakes; clean observer drains via task.
+  Document* off_doc = FrameDoc("off");
+  ASSERT_TRUE(off_doc->View()->CanThrottleRendering());
+  AXContext off_ax(*off_doc, ui::kAXModeDefaultForTests);
+  Dirty(ById("sub_p", off_doc), "8px");
+  RunFlag(ran, true, off_doc);
+  EXPECT_TRUE(!ran && Compositor().NeedsBeginFrame());
+  Flush();
+  EXPECT_TRUE(ran);
+  RunFlag(ran, false, off_doc);
+  EXPECT_FALSE(ran);
+  test::RunPendingTasks();
+  EXPECT_TRUE(ran);
+
+  // display:none iframe (!IsAttached): no spin; wakes when displayed.
+  Document* child_doc = FrameDoc("child");
+  ASSERT_FALSE(child_doc->View()->IsAttached());
+  AXContext child_ax(*child_doc, ui::kAXModeDefaultForTests);
+  Flush();
+  RunFlag(ran, true, child_doc);
+  EXPECT_FALSE(ran || Compositor().NeedsBeginFrame());
+  ById("child")->SetInlineStyleProperty(CSSPropertyID::kDisplay, "block");
+  Flush();
+  EXPECT_TRUE(ran);
+
+  // Display-lock: clean observer+action FIFO, dirty lock suppresses.
+  Element *wrap = ById("wrap"), *box = ById("box");
+  wrap->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "hidden");
+  Flush();
+  ASSERT_TRUE(child_doc->View()->IsDisplayLockThrottled());
+  Vector<int> order;
+  Run([&] { order.push_back(1); }, false, child_doc);
+  test::RunPendingTasks();
+  EXPECT_TRUE(order.empty());
+  RunU([&] { order.push_back(2); }, child_doc);
+  test::RunPendingTasks();
+  EXPECT_EQ(Vector<int>({1, 2}), order);
+  EXPECT_EQ(0u, Cache(child_doc).PendingPostLayoutCallbacksCountForTesting());
+  Dirty(ById("child_p", child_doc), "16px");
+  RunFlag(ran, true, child_doc);
+  EXPECT_FALSE(ran || Compositor().NeedsBeginFrame());
+  Dirty(box, "2px");
+  Step();
+  EXPECT_FALSE(ran);
+  wrap->RemoveInlineStyleProperty(CSSPropertyID::kContentVisibility);
+  Flush();
+  EXPECT_TRUE(ran);
+
+  // Dirty parent LocalFrame defers clean child iframe until parent cleans.
+  Dirty(box, "10px");
+  ran = false;
+  RunU([&] { ran = !main_doc.NeedsLayoutTreeUpdate(); }, child_doc);
+  test::RunPendingTasks();
+  EXPECT_FALSE(ran);
+  Flush();
+  EXPECT_TRUE(ran);
+
+  // Hidden page: one-shot action, legacy ScheduleImmediateSerialization
+  // isolation, post-action in-flight ACK, non-convergence park, observer park.
+  AckAndFlush();
+  SetHidden(true);
+  auto run_label = [&](const char* label) {
+    ran = false;
+    RunU([&, label] {
+      ran = true;
+      box->setAttribute(html_names::kAriaLabelAttr, AtomicString(label));
+    });
+  };
+  run_label("H");
+  EXPECT_TRUE(!Compositor().NeedsBeginFrame() &&
+              HasPendingPostLayoutDrain(Cache()));
+  test::RunPendingTasks();
+  EXPECT_TRUE(ran && !Client().updates_.empty() &&
+              !Compositor().NeedsBeginFrame());
+
+  using ax::mojom::blink::Action;
+  using ax::mojom::blink::EventFrom;
+  Cache().OnSerializationReceived();
+  Cache().OnSerializationStartSend();
+  Cache().set_active_event_from_data(EventFrom::kAction, Action::kDoDefault);
+  ScheduleImmediateSerialization(Cache());
+  Cache().set_active_event_from_data(EventFrom::kNone, Action::kNone);
+  Cache().OnSerializationReceived();
+  EXPECT_FALSE(HasPendingPostLayoutDrain(Cache()));
+
+  Cache().OnSerializationStartSend();
+  const int before_serializations = Client().SerializationCount();
+  run_label("Updated");
+  test::RunPendingTasks();
+  EXPECT_TRUE(ran && !Cache().IsDirty() &&
+              Cache().HasObjectsPendingSerialization());
+  EXPECT_EQ(before_serializations, Client().SerializationCount());
+  Cache().OnSerializationReceived();
+  EXPECT_TRUE(HasPendingPostLayoutDrain(Cache()));
+  test::RunPendingTasks();
+  EXPECT_GT(Client().SerializationCount(), before_serializations);
+
+  Cache().OnSerializationReceived();
+  RunFlag(ran, true);
+  EXPECT_TRUE(HasPendingPostLayoutDrain(Cache()));
+  {
+    ScopedFreezeAXCache freeze(Cache());
+    test::RunPendingTasks();
+    EXPECT_FALSE(ran || HasPendingPostLayoutDrain(Cache()));
+  }
+  EXPECT_EQ(1u, Cache().PendingPostLayoutCallbacksCountForTesting());
+  SetHidden(false);
+  Dirty(box, "12px");
+  Flush();
+  EXPECT_TRUE(ran);
+
+  SetHidden(true);
+  main_doc.View()->SetLifecycleUpdatesThrottledForTesting(true);
+  Cache().OnSerializationReceived();
+  Dirty(box, "18px");
+  RunFlag(ran);
+  EXPECT_FALSE(ran || HasPendingPostLayoutDrain(Cache()) ||
+               Compositor().NeedsBeginFrame());
+  main_doc.View()->SetLifecycleUpdatesThrottledForTesting(false);
+  SetHidden(false);
+  AckAndAdvance();
+  Flush();
+  EXPECT_TRUE(ran);
+
+  // Mid-frame input dirtying before drain does not starve unthrottled work.
+  Dirty(box, "20px");
+  RunFlag(ran, true);
+  Compositor().BeginFrame();
+  Dirty(box, "24px");
+  test::RunPendingTasks();
+  EXPECT_TRUE(ran && !main_doc.NeedsLayoutTreeUpdate());
+}
+
+TEST_F(PostLayoutCallbackTest,
+       CleanDropOnDisposeMidDrainAndNonFlushingLookups) {
+  // FromWebNode(node, false) never forces layout.
+  LoadPage(
+      R"HTML(<button id="btn">G</button><embed id="e1"></embed><embed id="e2"></embed>)HTML",
+      /*enable_ax=*/false);
+  Element* btn = ById("btn");
+  ax_context_ = std::make_unique<AXContext>(GetDocument(), ui::kAXModeComplete);
+  Flush();
+  EXPECT_FALSE(FromNodeNoLayout(btn).IsDetached());
+  Element* late = GetDocument().CreateRawElement(html_names::kDivTag);
+  GetDocument().body()->AppendChild(late);
+  EXPECT_TRUE(FromNodeNoLayout(late).IsDetached() &&
+              GetDocument().NeedsLayoutTreeUpdate());
+  Flush();
+
+  // Owner-scoped SetPluginTreeSource preserves the source across transient
+  // layout rebuilds (resetting only the serializer) and
+  // ClearPluginTreeSourceIfMatches clears it safely even after the owner
+  // AXObject is detached.
+  Element* e1 = ById("e1");
+  WebAXObject e1_ax = FromNodeNoLayout(e1),
+              e2_ax = FromNodeNoLayout(ById("e2"));
+  ASSERT_FALSE(e1_ax.IsDetached() || e2_ax.IsDetached());
+  StubPluginAXTreeSource src1;
+  StubPluginAXTreeSource src2;
+  e1_ax.SetPluginTreeSource(&src1);
+  EXPECT_EQ(&src1, Cache().GetPluginTreeSource());
+  e2_ax.SetPluginTreeSource(nullptr);
+  EXPECT_EQ(&src1, Cache().GetPluginTreeSource());
+  e1->SetInlineStyleProperty(CSSPropertyID::kDisplay, "none");
+  Flush();
+  EXPECT_EQ(&src1, Cache().GetPluginTreeSource());
+  e1->RemoveInlineStyleProperty(CSSPropertyID::kDisplay);
+  Flush();
+  EXPECT_EQ(&src1, Cache().GetPluginTreeSource());
+  e1->remove();
+  EXPECT_EQ(&src1, Cache().GetPluginTreeSource());
+  WebAXObject::ClearPluginTreeSourceIfMatches(WebDocument(&GetDocument()),
+                                              &src2);
+  EXPECT_EQ(&src1, Cache().GetPluginTreeSource());
+  WebAXObject::ClearPluginTreeSourceIfMatches(WebDocument(&GetDocument()),
+                                              &src1);
+  EXPECT_EQ(nullptr, Cache().GetPluginTreeSource());
+
+  // Pending (a_1, a_2) dropped on Dispose(); mid-drain teardown drops a_2.
+  Dirty(btn, "8px");
+  bool ran1 = false, ran2 = false;
+  RunFlag(ran1, true);
+  RunFlag(ran2, true);
+  EXPECT_EQ(2u, Cache().PendingPostLayoutCallbacksCountForTesting());
+  ax_context_.reset();
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  test::RunPendingTasks();
+  EXPECT_FALSE(ran1 || ran2);
+
+  ax_context_ =
+      std::make_unique<AXContext>(GetDocument(), ui::kAXModeDefaultForTests);
+  Flush();
+  Dirty(btn, "12px");
+  RunU([&] {
+    ran1 = true;
+    ax_context_.reset();
+  });
+  RunFlag(ran2, true);
+  Step();
+  EXPECT_TRUE(ran1 && !ran2);
+}
+
+TEST_F(PostLayoutCallbackTest,
+       CleanOffscreenObserverWakesAfterThrottleTransition) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(640, 480));
+  SimRequest main_req("https://example.com/", "text/html");
+  SimRequest off_req("https://sub.example.com/o.html", "text/html");
+  LoadURL("https://example.com/");
+  main_req.Complete(R"HTML(
+    <div id="box">M</div>
+    <iframe id="off" src="https://sub.example.com/o.html"></iframe>
+  )HTML");
+  off_req.Complete(R"HTML(<p id="o_p">Off</p>)HTML");
+  Compositor().BeginFrame();
+  Document& main_doc = GetDocument();
+  main_doc.GetFrame()->SetEmbeddingToken(
+      ui::AXTreeID::CreateNewAXTreeID().token().value());
+  Document* off_doc = FrameDoc("off");
+  ASSERT_TRUE(off_doc);
+  ax_context_ =
+      std::make_unique<AXContext>(main_doc, ui::kAXModeDefaultForTests);
+  AXContext off_ax(*off_doc, ui::kAXModeDefaultForTests);
+  Flush();
+
+  // Move the cross-origin iframe offscreen and dirty it, then enqueue an
+  // observer (`allow_unthrottle=false`). In the next frame, `off_doc` cleans
+  // layout and AX and transitions to `ShouldThrottleRendering() == true` before
+  // `NotifyPostLifecycleSteps()`. Because the queue arms a `kFireWhenThrottled`
+  // one-shot observer for non-locked/non-detached frames, the clean callback
+  // still wakes and drains instead of stranding while the iframe stays
+  // offscreen.
+  ById("off", &main_doc)
+      ->SetInlineStyleProperty(CSSPropertyID::kMarginTop, "2000px");
+  Dirty(ById("o_p", off_doc), "12px");
+  bool ran = false;
+  Run([&] { ran = true; }, /*unthrottle=*/false, off_doc);
+
+  Flush();
+  task_environment().FastForwardBy(base::Seconds(1));
+  test::RunPendingTasks();
+  EXPECT_TRUE(AXPostLayoutCallbackQueue::IsDocumentLayoutClean(main_doc));
+  EXPECT_TRUE(AXPostLayoutCallbackQueue::IsDocumentLayoutClean(*off_doc));
+  EXPECT_FALSE(Cache(off_doc).IsDirty());
+  EXPECT_TRUE(off_doc->View()->CanThrottleRendering());
+  EXPECT_TRUE(ran) << "pending="
+                   << Cache(off_doc).PendingPostLayoutCallbacksCountForTesting()
+                   << " drain=" << HasPendingPostLayoutDrain(Cache(off_doc))
+                   << " should_throttle="
+                   << off_doc->View()->ShouldThrottleRendering();
+}
+
+TEST_F(PostLayoutCallbackTest,
+       ConsecutiveObserversWaitForCleanAXAfterDirtying) {
+  LoadPage(R"HTML(<button id="btn">Initial</button>)HTML");
+  Element* btn = ById("btn");
+  ASSERT_TRUE(btn);
+
+  bool ran1 = false;
+  bool ran2 = false;
+  WebString observed_name;
+
+  // Queue two throttled (allow_unthrottle=false) callbacks; callback #1 dirties
+  // the AX tree, and callback #2 reads AX state via WebAXObject::GetName()
+  // (which calls ScopedFreezeAXCache -> Freeze() -> DCHECK(!IsDirty())).
+  RunDoc(
+      &GetDocument(),
+      [&] {
+        ExpectSafeScope();
+        ran1 = true;
+        btn->setAttribute(html_names::kAriaLabelAttr,
+                          AtomicString("Updated Label"));
+        Cache().MarkElementDirty(btn);
+      },
+      /*unthrottle=*/false);
+  RunDoc(
+      &GetDocument(),
+      [&] {
+        ExpectSafeScope();
+        ran2 = true;
+        WebAXObject btn_ax = FromNodeNoLayout(btn);
+        ASSERT_FALSE(btn_ax.IsDetached());
+        observed_name = btn_ax.GetName();
+      },
+      /*unthrottle=*/false);
+
+  // First drain runs callback #1, which dirties AX; callback #2 must remain
+  // queued while AX is dirty rather than hitting Freeze()'s DCHECK(!IsDirty()).
+  test::RunPendingTasks();
+  EXPECT_TRUE(ran1);
+  EXPECT_FALSE(ran2);
+  EXPECT_TRUE(Cache().IsDirty());
+  EXPECT_EQ(1u, Cache().PendingPostLayoutCallbacksCountForTesting());
+
+  // Once AX is updated and clean, callback #2 drains safely and sees the
+  // updated accessible name.
+  AckAndAdvance();
+  Step();
+  EXPECT_TRUE(ran2);
+  EXPECT_EQ("Updated Label", observed_name.Utf8());
+  EXPECT_EQ(0u, Cache().PendingPostLayoutCallbacksCountForTesting());
+}
+
+TEST_F(PostLayoutCallbackTest,
+       HiddenPagePostLoopFlushWakesQueuedCallbacksWithoutVisualUpdate) {
+  LoadPage(R"HTML(<div id="box">M</div>)HTML");
+  Element* box = ById("box");
+  ASSERT_TRUE(box);
+  AckAndFlush();
+  SetHidden(true);
+  ASSERT_FALSE(Compositor().NeedsBeginFrame());
+
+  // Case 1: Calling UpdateAXForAllDocuments() inside a hidden-page callback
+  // rewinds lifecycle to kDeferTreeUpdates while Drain() is still active; a
+  // subsequent MarkElementDirty() must not request a visual update on a hidden
+  // page.
+  bool ran_flush = false;
+  RunU([&] {
+    Cache().MarkElementDirty(box);
+    Cache().UpdateAXForAllDocuments();
+    Cache().MarkElementDirty(box);
+    ran_flush = true;
+  });
+  test::RunPendingTasks();
+  EXPECT_TRUE(ran_flush);
+  EXPECT_FALSE(Compositor().NeedsBeginFrame());
+
+  // Case 2: Hidden page action dirties AX while an observer is queued behind
+  // it. Post-loop FlushUnthrottled() cleans AX and must wake the observer
+  // without requesting a visual update.
+  SetHidden(false);
+  AckAndFlush();
+  SetHidden(true);
+  ASSERT_FALSE(Compositor().NeedsBeginFrame());
+  Vector<int> order;
+  RunU([&] {
+    order.push_back(1);
+    Cache().MarkElementDirty(box);
+  });
+  Run([&] { order.push_back(2); });
+  test::RunPendingTasks();
+  EXPECT_EQ(Vector<int>({1, 2}), order);
+  EXPECT_FALSE(Compositor().NeedsBeginFrame());
+
+  // Case 3: Hidden page action dirties layout and enqueues another action.
+  // Post-loop FlushUnthrottled() cleans layout/AX and must wake the queued
+  // action without waiting for the page to become visible.
+  SetHidden(false);
+  AckAndFlush();
+  SetHidden(true);
+  order.clear();
+  RunU([&] {
+    order.push_back(1);
+    Dirty(box, "10px");
+    RunU([&] { order.push_back(2); });
+  });
+  test::RunPendingTasks();
+  EXPECT_EQ(Vector<int>({1, 2}), order);
+}
+
+TEST_F(PostLayoutCallbackTest,
+       FlushOnDrainParksOnDisplayLockedIframeWithoutSpinning) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(640, 480));
+  SimRequest main_req("https://example.com/", "text/html");
+  SimRequest child_req("https://example.com/c.html", "text/html");
+  LoadURL("https://example.com/");
+  main_req.Complete(R"HTML(
+    <div id="wrap"><iframe id="child" src="https://example.com/c.html"></iframe></div>
+  )HTML");
+  child_req.Complete(R"HTML(<p id="child_p">C</p>)HTML");
+  Compositor().BeginFrame();
+  Document& main_doc = GetDocument();
+  main_doc.GetFrame()->SetEmbeddingToken(
+      ui::AXTreeID::CreateNewAXTreeID().token().value());
+  Document* child_doc = FrameDoc("child");
+  ASSERT_TRUE(child_doc);
+  child_doc->GetFrame()->SetEmbeddingToken(
+      ui::AXTreeID::CreateNewAXTreeID().token().value());
+  ax_context_ =
+      std::make_unique<AXContext>(main_doc, ui::kAXModeDefaultForTests);
+  AXContext child_ax(*child_doc, ui::kAXModeDefaultForTests);
+  Flush();
+
+  // Run an unthrottled action while a serialization is in flight on the child
+  // iframe so FlushUnthrottled() arms pending_action_serialization_.
+  Cache(child_doc).OnSerializationStartSend();
+  ASSERT_TRUE(Cache(child_doc).IsSerializationInFlight());
+  bool ran = false;
+  RunU(
+      [&] {
+        ran = true;
+        ById("child_p", child_doc)
+            ->setAttribute(html_names::kAriaLabelAttr, AtomicString("Updated"));
+      },
+      child_doc);
+  test::RunPendingTasks();
+  ASSERT_TRUE(ran);
+  ASSERT_FALSE(Cache(child_doc).IsDirty());
+  ASSERT_TRUE(Cache(child_doc).HasObjectsPendingSerialization());
+
+  // Display-lock the iframe while clean, before the in-flight ACK arrives.
+  ById("wrap")->SetInlineStyleProperty(CSSPropertyID::kContentVisibility,
+                                       "hidden");
+  Flush();
+  ASSERT_TRUE(child_doc->View()->IsDisplayLockThrottled());
+  ASSERT_TRUE(child_doc->View()->CanThrottleRendering());
+  ASSERT_FALSE(Cache(child_doc).IsDirty());
+  ASSERT_TRUE(AXPostLayoutCallbackQueue::IsDocumentLayoutClean(*child_doc));
+
+  // ACK arrival sets flush_on_drain_ = true and schedules Drain().
+  Cache(child_doc).OnSerializationReceived();
+  EXPECT_TRUE(HasPendingPostLayoutDrain(Cache(child_doc)));
+
+  // Execute a single Drain() task turn. FlushUnthrottled() rejects the
+  // display-locked view, so Drain() must park on the one-shot post-lifecycle
+  // observer instead of re-posting Drain() in an endless loop.
+  {
+    base::RunLoop loop;
+    child_doc->GetTaskRunner(TaskType::kInternalDefault)
+        ->PostTask(FROM_HERE, loop.QuitClosure());
+    loop.Run();
+  }
+  EXPECT_FALSE(HasPendingPostLayoutDrain(Cache(child_doc)));
+  EXPECT_FALSE(Compositor().NeedsBeginFrame());
+  EXPECT_TRUE(Cache(child_doc).HasObjectsPendingSerialization());
+
+  // Unlocking the wrapper fires the one-shot observer and drains the deferred
+  // flush cleanly.
+  ById("wrap")->RemoveInlineStyleProperty(CSSPropertyID::kContentVisibility);
+  Flush();
+  EXPECT_FALSE(child_doc->View()->IsDisplayLockThrottled());
+  EXPECT_FALSE(HasPendingPostLayoutDrain(Cache(child_doc)));
+  EXPECT_FALSE(Cache(child_doc).HasObjectsPendingSerialization());
+}
+
+TEST_F(PostLayoutCallbackTest,
+       PageVisibilityChangeReschedulesPendingCallbacks) {
+  LoadPage(R"HTML(<div id="box">M</div>)HTML");
+  Element* box = ById("box");
+  ASSERT_TRUE(box);
+
+  // Queue an unthrottled action while visible and dirty, then hide the page
+  // before the next BeginFrame runs. PageVisibilityChanged() must reschedule
+  // and drain via FlushUnthrottled() without waiting for the page to show.
+  Dirty(box, "14px");
+  bool ran = false;
+  RunFlag(ran, /*unthrottle=*/true);
+  EXPECT_FALSE(ran);
+  EXPECT_FALSE(HasPendingPostLayoutDrain(Cache()));
+  EXPECT_TRUE(Compositor().NeedsBeginFrame());
+
+  SetHidden(true);
+  EXPECT_TRUE(HasPendingPostLayoutDrain(Cache()));
+  test::RunPendingTasks();
+  EXPECT_TRUE(ran);
+  EXPECT_FALSE(GetDocument().NeedsLayoutTreeUpdate());
+
+  // A throttled observer queued while visible and dirty stays parked when the
+  // page hides before the frame, and drains once the page becomes visible.
+  SetHidden(false);
+  AckAndFlush();
+  Dirty(box, "18px");
+  RunFlag(ran, /*unthrottle=*/false);
+  SetHidden(true);
+  test::RunPendingTasks();
+  EXPECT_FALSE(ran);
+  EXPECT_FALSE(HasPendingPostLayoutDrain(Cache()));
+
+  SetHidden(false);
+  AckAndAdvance();
+  Flush();
+  EXPECT_TRUE(ran);
 }
 
 }  // namespace blink

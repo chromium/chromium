@@ -32,6 +32,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/function_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/values_equivalent.h"
 #include "third_party/blink/public/mojom/input/input_handler.mojom-blink.h"
@@ -74,6 +75,7 @@
 namespace blink {
 
 class AXBlockFlowData;
+class AXPostLayoutCallbackQueue;
 class AXRelationCache;
 class HTMLAreaElement;
 class WebLocalFrameClient;
@@ -423,6 +425,10 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   bool CommitAXUpdates(Document&, bool force) override;
 
   void SerializeAXUpdatesIfNeeded(Document&) override;
+  bool CanProcessPostLayoutCallbacks() const {
+    return lifecycle_.IsActive() && GetDocument().IsActive();
+  }
+  void RunAfterLayoutClean(base::OnceClosure callback, bool allow_unthrottle);
 
   // Called when a HTMLFrameOwnerElement (such as an iframe element) changes the
   // embedding token of its child frame.
@@ -582,6 +588,10 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   ui::AXTreeSource<const ui::AXNode*, ui::AXTreeData*, ui::AXNodeData>*
   GetPluginTreeSource();
   void SetPluginTreeSource(
+      AXID owner_axid,
+      ui::AXTreeSource<const ui::AXNode*, ui::AXTreeData*, ui::AXNodeData>*
+          source);
+  void ClearPluginTreeSourceIfMatches(
       ui::AXTreeSource<const ui::AXNode*, ui::AXTreeData*, ui::AXNodeData>*
           source);
   ui::AXTreeSerializer<const ui::AXNode*,
@@ -679,6 +689,8 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   void ResetLifecycleForTesting() {
     lifecycle_.EnsureStateAtMost(AXObjectCacheLifecycle::kDeferTreeUpdates);
   }
+  wtf_size_t PendingPostLayoutCallbacksCountForTesting() const;
+  bool HasPendingPostLayoutDrainForTesting() const;
   bool IsDirty() override;
 
   // The generation ID is used in conjunction with a temporary cache to store
@@ -701,6 +713,11 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
 
   static constexpr int kDataTableHeuristicMinRows = 20;
 
+  // TODO(crbug.com/580855300): Remove UpdateAXForAllDocuments() once
+  // remaining synchronous callers (DevTools inspector, one-shot snapshots,
+  // tests, and the kAccessibilityAsyncActions kill switch) are migrated,
+  // restricting FlushLifecycleAndCommitAXUpdates() solely to
+  // AXPostLayoutCallbackQueue::FlushUnthrottled().
   void UpdateAXForAllDocuments() override;
   void MarkDocumentDirty() override;
   void ResetSerializer() override;
@@ -995,6 +1012,28 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   bool IsPopupDocumentDirty() const;
 
   bool CommitAndSerializeAXUpdates(Document&, bool force);
+  // Forces main/popup document lifecycle updates (when |update_lifecycles|
+  // is true) and commits/serializes pending AX updates.
+  // Appropriate ONLY from a clean top-level task (e.g.
+  // AXPostLayoutCallbackQueue::FlushUnthrottled() for allow_unthrottle AT
+  // actions on throttled/occluded frames after verifying attachment, non-frozen
+  // cache, and no display lock) or legacy UpdateAXForAllDocuments() callers.
+  // Never call during active lifecycle updates (IsUpdatingLifecycle()), inside
+  // InvalidationDisallowedScope/ScriptForbiddenScope, while IsFrozen(), or on
+  // detached/display-locked frames.
+  bool FlushLifecycleAndCommitAXUpdates(
+      bool update_lifecycles,
+      bool commit_when_in_flight,
+      base::FunctionRef<bool()> can_continue = +[] { return true; });
+  bool HasUnserializedUpdates() const {
+    return HasObjectsPendingSerialization() ||
+           (reset_token_ && !changed_bounds_ids_.empty());
+  }
+  bool HasSerializationInFlightOrScheduled() const {
+    return IsSerializationInFlight() ||
+           weak_factory_for_serialization_pipeline_.HasWeakCells();
+  }
+  bool RequestImmediateActionSerializationIfInFlight();
 
   // Returns true if the AXID is for a DOM node.
   // All other AXIDs are generated.
@@ -1576,6 +1615,8 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   FRIEND_TEST_ALL_PREFIXES(
       AXObjectCacheSerializationTest,
       PreservesPendingSerializationQueuesWithoutEmbeddingToken);
+  friend class AXObjectCacheSerializationTest;
+  friend class AXPostLayoutCallbackQueue;
 
   // The ID of the object to fetch image data for.
   AXID image_data_node_id_ = ui::AXNodeData::kInvalidAXID;
@@ -1593,6 +1634,7 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   RAW_PTR_EXCLUSION std::unique_ptr<PluginAXTreeSerializer> plugin_serializer_;
   raw_ptr<ui::AXTreeSource<const ui::AXNode*, ui::AXTreeData*, ui::AXNodeData>>
       plugin_tree_source_;
+  AXID plugin_owner_axid_ = ui::AXNodeData::kInvalidAXID;
 
   // So we can ensure the serialization pipeline never stalls with dirty objects
   // remaining to be serialized.
@@ -1614,6 +1656,8 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // All the callbacks passed to `ScheduleAXUpdate` that `CompleteAXUpdate` has
   // to call once it's done.
   Vector<base::OnceClosure> ready_callbacks_;
+
+  Member<AXPostLayoutCallbackQueue> post_layout_callbacks_;
 
   // Holds the bounds as well as the canvas owner id of objects which had values
   // explicitly set.

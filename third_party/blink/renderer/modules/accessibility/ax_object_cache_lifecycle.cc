@@ -20,6 +20,9 @@ bool AXObjectCacheLifecycle::CanAdvanceTo(LifecycleState next_state) const {
     case kUninitialized:
       return next_state == kDeferTreeUpdates;
     case kDeferTreeUpdates:
+      return next_state == kProcessPostLayoutCallbacks ||
+             next_state == kProcessDeferredUpdates;
+    case kProcessPostLayoutCallbacks:
       return next_state == kProcessDeferredUpdates;
     case kProcessDeferredUpdates:
       return next_state == kFinalizingTree;
@@ -50,6 +53,7 @@ static String StateAsDebugString(
   switch (state) {
     DEBUG_STRING_CASE(kUninitialized);
     DEBUG_STRING_CASE(kDeferTreeUpdates);
+    DEBUG_STRING_CASE(kProcessPostLayoutCallbacks);
     DEBUG_STRING_CASE(kProcessDeferredUpdates);
     DEBUG_STRING_CASE(kFinalizingTree);
     DEBUG_STRING_CASE(kSerialize);
