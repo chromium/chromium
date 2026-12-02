@@ -120,7 +120,9 @@ void SupportToolHandler::CollectSupportData(
     SupportToolDataCollectedCallback on_data_collection_done_callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!on_data_collection_done_callback.is_null(), base::NotFatalUntil::M163);
-  CHECK(!data_collectors_.empty(), base::NotFatalUntil::M163);
+  // TODO(crbug.com/591569829): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!data_collectors_.empty());
 
   on_data_collection_done_callback_ =
       std::move(on_data_collection_done_callback);
