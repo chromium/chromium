@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/passwords/bubble_controllers/common_saved_account_manager_bubble_controller.h"
 
+#include <optional>
+#include <string>
+
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
@@ -14,6 +17,9 @@
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_string.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/url_formatter/elide_url.h"
+#include "content/public/browser/web_contents.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 
 namespace {
 
@@ -83,6 +89,17 @@ void CommonSavedAccountManagerBubbleController::
 std::u16string
 CommonSavedAccountManagerBubbleController::GetPrimaryAccountEmail() {
   return GetPrimaryAccountEmailFromProfile(GetProfile());
+}
+
+std::optional<std::u16string>
+CommonSavedAccountManagerBubbleController::GetDomainForSubhead() const {
+  if (!net::registry_controlled_domains::SameDomainOrHost(
+          GetWebContents()->GetVisibleURL(), GetOrigin(),
+          net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES)) {
+    return url_formatter::FormatOriginForSecurityDisplay(
+        GetOrigin(), url_formatter::SchemeDisplay::OMIT_HTTP_AND_HTTPS);
+  }
+  return std::nullopt;
 }
 
 void CommonSavedAccountManagerBubbleController::OnUserAuthenticationCompleted(

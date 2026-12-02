@@ -60,9 +60,6 @@ class SaveUpdateBubbleController
   // PasswordBubbleControllerBase methods:
   std::u16string GetTitle() const override;
 
-  // Returns the domain to be used as a subhead if the title requires it.
-  std::optional<std::u16string> GetDomainForSubhead() const;
-
   // Returns the recoverable password store error that currently blocks saving
   // credentials, or `std::nullopt` if saving is not blocked by a recoverable
   // error.

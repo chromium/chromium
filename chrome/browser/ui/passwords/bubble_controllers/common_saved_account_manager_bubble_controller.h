@@ -5,6 +5,9 @@
 #ifndef CHROME_BROWSER_UI_PASSWORDS_BUBBLE_CONTROLLERS_COMMON_SAVED_ACCOUNT_MANAGER_BUBBLE_CONTROLLER_H_
 #define CHROME_BROWSER_UI_PASSWORDS_BUBBLE_CONTROLLERS_COMMON_SAVED_ACCOUNT_MANAGER_BUBBLE_CONTROLLER_H_
 
+#include <optional>
+#include <string>
+
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/passwords/bubble_controllers/password_bubble_controller_base.h"
 #include "chrome/browser/ui/passwords/passwords_model_delegate.h"
@@ -39,6 +42,10 @@ class CommonSavedAccountManagerBubbleController
   // Returns the email of current primary account. Returns empty string if no
   // account is signed in.
   std::u16string GetPrimaryAccountEmail();
+
+  // Returns the credential's origin for display if its registrable domain
+  // differs from the visible URL's (e.g. a cross-site iframe).
+  std::optional<std::u16string> GetDomainForSubhead() const;
 
   const password_manager::PasswordForm& pending_password() const {
     return pending_password_;

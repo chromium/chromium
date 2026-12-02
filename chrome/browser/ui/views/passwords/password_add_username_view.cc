@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/passwords/password_add_username_view.h"
 
+#include <string>
+
 #include "base/functional/callback.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/ui/passwords/ui_utils.h"
@@ -160,6 +162,8 @@ PasswordAddUsernameView::PasswordAddUsernameView(
                  l10n_util::GetStringUTF16(IDS_PASSWORD_MANAGER_CANCEL_BUTTON));
 
   SetTitle(controller_.GetTitle());
+  SetSubtitleAllowCharacterBreak(true);
+  SetSubtitle(controller_.GetDomainForSubhead().value_or(std::u16string()));
 }
 
 PasswordAddUsernameView::~PasswordAddUsernameView() = default;
