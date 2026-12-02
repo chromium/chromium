@@ -329,14 +329,11 @@ BASE_FEATURE(kGlicOptInDialogA11yFix, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kGlicStructuredYieldMetadata, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Runs the glic client in a PrivilegedWebContents instead of a webview.
-// TODO(b/587413187): Enable by default on ChromeOS once its rollout completes.
+// See b/534807813.
 BASE_FEATURE(kGlicNoWebview,
-#if BUILDFLAG(IS_CHROMEOS)
-             base::FEATURE_DISABLED_BY_DEFAULT
-#else
-             base::FEATURE_ENABLED_BY_DEFAULT
-#endif
-);
+             // Enabled on all platforms including BUILDFLAG(IS_ANDROID);
+             // cpp_feature_parser requires a literal FeatureState constant.
+             base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kGlicDisableHfcr, base::FEATURE_DISABLED_BY_DEFAULT);
 // Default-enabled platforms: all (appends authuser to the NoWebview guest URL).
 BASE_FEATURE(kGlicSetAuthUser, base::FEATURE_ENABLED_BY_DEFAULT);

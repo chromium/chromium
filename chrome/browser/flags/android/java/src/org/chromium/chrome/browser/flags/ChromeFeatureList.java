@@ -1882,7 +1882,7 @@ public abstract class ChromeFeatureList {
     public static final MutableFlagWithSafeDefault sGlicActivityHub =
             newMutableFlagWithSafeDefault(GLIC_ACTIVITY_HUB, false);
     public static final MutableFlagWithSafeDefault sGlicNoWebview =
-            newMutableFlagWithSafeDefault(GLIC_NO_WEBVIEW, false);
+            newMutableFlagWithSafeDefault(GLIC_NO_WEBVIEW, true);
     public static final MutableFlagWithSafeDefault sHighPrioritySiteNotifications =
             newMutableFlagWithSafeDefault(HIGH_PRIORITY_SITE_NOTIFICATIONS, true);
     public static final MutableFlagWithSafeDefault sIncognitoScreenshot =

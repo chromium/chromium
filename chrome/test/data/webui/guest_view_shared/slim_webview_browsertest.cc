@@ -16,6 +16,7 @@
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/permissions/contexts/geolocation_permission_context_android.h"
 #include "components/permissions/permission_manager.h"
@@ -32,6 +33,9 @@
 #include "net/test/embedded_test_server/http_response.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
 #include "ui/base/device_form_factor.h"
+#include "ui/webui/webui_allowlist.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace {
 constexpr char kCrossOrigin[] = "cross.origin";
@@ -106,6 +110,9 @@ class SlimWebviewBrowserTest : public WebUIMochaBrowserTest,
     }
     auto* profile =
         Profile::FromBrowserContext(web_contents->GetBrowserContext());
+    WebUIAllowlist::GetOrCreate(profile)->RegisterAutoGrantedPermission(
+        url::Origin::Create(GURL(chrome::kChromeUIGlicExperimentalOptInURL)),
+        ContentSettingsType::GEOLOCATION);
     auto* permission_manager = PermissionManagerFactory::GetForProfile(profile);
     auto& contexts = permission_manager->PermissionContextsForTesting();
     auto it = contexts.find(content_settings::GeolocationContentSettingsType());
