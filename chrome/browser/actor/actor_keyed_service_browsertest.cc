@@ -335,10 +335,19 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   // Crash the main frame.
   {
     auto* main_frame_proc = web_contents()->GetPrimaryMainFrame()->GetProcess();
+    if (!main_frame_proc->IsReady()) {
+      // Wait for ChildProcessLauncher to finish launching before shutting down;
+      // RenderProcessHost::Shutdown() returns false while the child process is
+      // still starting (e.g. under slower HWASan startup).
+      content::RenderProcessHostWatcher ready_obs(
+          main_frame_proc,
+          content::RenderProcessHostWatcher::WATCH_FOR_PROCESS_READY);
+      ASSERT_TRUE(ready_obs.Wait());
+    }
     content::RenderProcessHostWatcher crashed_obs(
         main_frame_proc,
         content::RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
-    main_frame_proc->Shutdown(content::RESULT_CODE_KILLED);
+    ASSERT_TRUE(main_frame_proc->Shutdown(content::RESULT_CODE_KILLED));
     crashed_obs.Wait();
   }
 
