@@ -2981,9 +2981,6 @@
       },
     },
 
-    'optimization_guide_android_gtests': {
-    },
-
     'optimization_guide_cros_gtests': {
       'optimization_guide_browser_tests': {
         'test_common': {

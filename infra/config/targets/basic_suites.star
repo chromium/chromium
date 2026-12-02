@@ -1673,13 +1673,6 @@ targets.legacy_basic_suite(
 )
 
 targets.legacy_basic_suite(
-    name = "optimization_guide_android_gtests",
-    tests = {
-        # TODO(mgeorgaklis): Add optimization_guide_unittests when they become Android compatible.
-    },
-)
-
-targets.legacy_basic_suite(
     name = "optimization_guide_cros_gtests",
     tests = {
         "optimization_guide_browser_tests": targets.legacy_test_config(),

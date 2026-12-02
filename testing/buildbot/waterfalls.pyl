@@ -972,16 +972,6 @@
         },
         'os_type': 'win',
       },
-      'optimization_guide-android-arm64': {
-        'mixins': [
-          'android',
-          'chrome-flame-fleet-pool',
-        ],
-        'test_suites': {
-           'gtest_tests': 'optimization_guide_android_gtests',
-        },
-        'os_type': 'android',
-      },
       'optimization_guide-chromeos': {
         'mixins': [
           'chrome-swarming-pool',

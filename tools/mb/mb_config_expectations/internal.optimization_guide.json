@@ -68,20 +68,6 @@
       "use_remoteexec": true
     }
   },
-  "optimization_guide-android-arm64": {
-    "gn_args": {
-      "android_static_analysis": "on",
-      "dcheck_always_on": false,
-      "debuggable_apks": false,
-      "ffmpeg_branding": "Chrome",
-      "is_debug": false,
-      "proprietary_codecs": true,
-      "symbol_level": 1,
-      "target_cpu": "arm64",
-      "target_os": "android",
-      "use_remoteexec": true
-    }
-  },
   "optimization_guide-chromeos": {
     "gn_args": {
       "build_with_internal_optimization_guide": true,

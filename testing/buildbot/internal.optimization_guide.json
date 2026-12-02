@@ -1003,9 +1003,6 @@
       }
     ]
   },
-  "optimization_guide-android-arm64": {
-    "gtest_tests": []
-  },
   "optimization_guide-chromeos": {
     "gtest_tests": [
       {
