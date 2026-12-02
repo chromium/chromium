@@ -414,7 +414,9 @@ void MultideviceHandler::HandleCancelNotificationSetup(
 }
 
 void MultideviceHandler::HandleAttemptAppsSetup(const base::ListValue& args) {
-  CHECK(!apps_access_operation_, base::NotFatalUntil::M162);
+  // TODO(crbug.com/589039505): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!apps_access_operation_);
 
   phonehub::MultideviceFeatureAccessManager::AccessStatus apps_access_status =
       apps_access_manager_->GetAccessStatus();
