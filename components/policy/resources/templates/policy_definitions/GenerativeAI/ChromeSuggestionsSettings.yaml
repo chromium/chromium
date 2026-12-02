@@ -21,6 +21,6 @@ schema:
 supported_on:
   - chrome.*:150-
   - chrome_os:150-
-  - ios:160-
+  - ios:159-
 tags: []
 type: int
