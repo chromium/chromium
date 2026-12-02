@@ -280,6 +280,14 @@ void PannerHandler::ProcessSampleAccurateValues(AudioBus* destination,
   base::span<const float> up_z =
       listener_handler_->GetUpZValues(render_quantum_frames);
 
+  // The HRTF panner is k-rate: HRTFPanner::PanWithSampleAccurateValues() only
+  // reads the first azimuth and elevation. For HRTF, compute the angles for the
+  // first frame (used for panning) and the last frame (cached below), and skip
+  // the frames in between. The distance and cone gain is applied per sample, so
+  // it is still computed for every frame.
+  const bool needs_angles_per_frame =
+      panning_model_ != Panner::PanningModel::kHRTF;
+
   // Compute the azimuth, elevation, and total gains for each position.
   for (unsigned k = 0; k < frames_to_process; ++k) {
     gfx::Point3F panner_position(panner_x_values_[k], panner_y_values_[k],
@@ -288,12 +296,14 @@ void PannerHandler::ProcessSampleAccurateValues(AudioBus* destination,
                                orientation_y_values_[k],
                                orientation_z_values_[k]);
     gfx::Point3F listener_position(listener_x[k], listener_y[k], listener_z[k]);
-    gfx::Vector3dF listener_forward(forward_x[k], forward_y[k], forward_z[k]);
-    gfx::Vector3dF listener_up(up_x[k], up_y[k], up_z[k]);
 
-    CalculateAzimuthElevation(&azimuth_values_[k], &elevation_values_[k],
-                              panner_position, listener_position,
-                              listener_forward, listener_up);
+    if (needs_angles_per_frame || k == 0 || k == frames_to_process - 1) {
+      gfx::Vector3dF listener_forward(forward_x[k], forward_y[k], forward_z[k]);
+      gfx::Vector3dF listener_up(up_x[k], up_y[k], up_z[k]);
+      CalculateAzimuthElevation(&azimuth_values_[k], &elevation_values_[k],
+                                panner_position, listener_position,
+                                listener_forward, listener_up);
+    }
 
     total_gain_values_[k] = CalculateDistanceConeGain(
         panner_position, orientation, listener_position);
