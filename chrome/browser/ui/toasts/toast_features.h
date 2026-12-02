@@ -10,9 +10,6 @@
 
 namespace toast_features {
 
-// Individual toasts
-BASE_DECLARE_FEATURE(kLensOverlayToast);
-
 }  // namespace toast_features
 
 #endif  // CHROME_BROWSER_UI_TOASTS_TOAST_FEATURES_H_

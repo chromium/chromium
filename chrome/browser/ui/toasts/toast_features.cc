@@ -10,7 +10,4 @@
 
 namespace toast_features {
 
-// Migrates the lens overlay toast to the toast framework.
-BASE_FEATURE(kLensOverlayToast, base::FEATURE_DISABLED_BY_DEFAULT);
-
 }  // namespace toast_features
