@@ -29,6 +29,7 @@ source_set("font_settings") {
     "//extensions/common",
     "//extensions/common:mojom",
     "//extensions/common/api",
+    "//skia",
     "//ui/gfx",
   ]
 }

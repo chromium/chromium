@@ -129,6 +129,21 @@ chrome.test.runTests([
     }));
   },
 
+  async function getFontListAndroid() {
+    const platformInfo = await chrome.runtime.getPlatformInfo();
+    if (platformInfo.os === 'android') {
+      // The list comes from the system font configuration.
+      const fontIds = (await fs.getFontList()).map((font) => font.fontId);
+      chrome.test.assertTrue(fontIds.includes('sans-serif'));
+      chrome.test.assertTrue(fontIds.includes('serif'));
+      // A weight variant of "sans-serif".
+      chrome.test.assertTrue(fontIds.includes('sans-serif-medium'));
+      // An alias for "sans-serif". Aliases are listed too.
+      chrome.test.assertTrue(fontIds.includes('helvetica'));
+    }
+    chrome.test.succeed();
+  },
+
   function getPerScriptFontName() {
     fs.getFont(
         {

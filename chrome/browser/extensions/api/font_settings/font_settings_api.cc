@@ -9,6 +9,8 @@
 #include <stddef.h>
 
 #include <optional>
+#include <set>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -41,6 +43,13 @@
 #include "extensions/common/error_utils.h"
 #include "extensions/common/mojom/api_permission_id.mojom.h"
 #include "ui/gfx/font_list.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/task/thread_pool.h"
+#include "skia/ext/font_utils.h"
+#include "third_party/skia/include/core/SkFontMgr.h"
+#include "third_party/skia/include/core/SkString.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_WIN)
 #include "base/i18n/language_tag.h"
@@ -391,31 +400,48 @@ ExtensionFunction::ResponseAction FontSettingsSetFontFunction::Run() {
 
 ExtensionFunction::ResponseAction FontSettingsGetFontListFunction::Run() {
 #if BUILDFLAG(IS_ANDROID)
-  return RespondNow(WithArguments(GetAndroidFontFamilyList()));
+  // Creating the font manager reads the system font files, so it may block.
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+      base::BindOnce(
+          &FontSettingsGetFontListFunction::GetAndroidFontFamilyList),
+      base::BindOnce(&FontSettingsGetFontListFunction::FontListHasLoaded,
+                     this));
 #else
   content::GetFontListAsync(
       BindOnce(&FontSettingsGetFontListFunction::FontListHasLoaded, this));
-  return RespondLater();
 #endif
+  return RespondLater();
 }
 
 #if BUILDFLAG(IS_ANDROID)
 // static
 base::ListValue FontSettingsGetFontListFunction::GetAndroidFontFamilyList() {
-  // Android does not support a mechanism to get "all installed fonts" like
-  // Windows/Mac/Linux. However, for extension compatibility we must return some
-  // kind of font family list. Android documentation recommends using generic
-  // font families (e.g. "serif"), which the system will map internally to a
-  // specific family (e.g. "Noto Serif"). This approach is also compatible with
-  // the CSS/WebUI used by extensions.
+  // Android has no API that lists font family names. Use the names known to
+  // the Skia font manager, which are the names Blink can match in a CSS
+  // font-family. With the default font manager these are generic-style names
+  // from the system font configuration (e.g. "sans-serif-condensed"), not
+  // typeface names. Several names can refer to one family (e.g. "helvetica" is
+  // "sans-serif"). List all of them, because the font manager does not say
+  // which name of a family is the main one.
+  sk_sp<SkFontMgr> font_manager = skia::DefaultFontMgr();
+  std::set<std::string> names;
+  for (int i = 0; i < font_manager->countFamilies(); ++i) {
+    SkString sk_name;
+    font_manager->getFamilyName(i, &sk_name);
+    std::string name(sk_name.c_str(), sk_name.size());
+    // Only return names that setFont() accepts.
+    if (!name.empty() && IsValidFontName(name)) {
+      names.insert(std::move(name));
+    }
+  }
+  // Use the same [id, display name] format as content::GetFontListAsync().
   base::ListValue result;
-  static constexpr std::string_view kFamilyNames[] = {"sans-serif", "serif",
-                                                      "monospace", "cursive"};
-  for (const auto& name : kFamilyNames) {
-    base::DictValue font_entry;
-    font_entry.Set(kFontIdKey, name);
-    font_entry.Set(kDisplayNameKey, name);
-    result.Append(std::move(font_entry));
+  for (const std::string& name : names) {
+    base::ListValue entry;
+    entry.Append(name);
+    entry.Append(name);  // No localized names on Android.
+    result.Append(std::move(entry));
   }
   return result;
 }
