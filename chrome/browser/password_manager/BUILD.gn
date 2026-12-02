@@ -562,6 +562,7 @@ if (!is_android) {
 
     sources = [
       "credential_manager_browsertest.cc",
+      "password_change/detached_web_contents_browsertest.cc",
       "password_change_browsertest.cc",
       "password_change_from_checkup_browsertest.cc",
       "password_manager_browsertest.cc",
@@ -641,10 +642,15 @@ if (!is_android) {
       "//third_party/blink/public/common:headers",
       "//ui/base",
       "//ui/events:test_support",
+      "//ui/shell_dialogs",
       "//ui/views",
       "//ui/views:test_support",
       "//url",
     ]
+
+    if (use_ozone) {
+      deps += [ "//ui/ozone" ]
+    }
   }
 
   source_set("interactive_ui_tests") {

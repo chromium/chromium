@@ -35,6 +35,7 @@ source_set("password_change") {
   public_deps = [ ":features" ]
 
   deps = [
+    "//base",
     "//chrome/browser:browser_process",
     "//chrome/browser/optimization_guide",
     "//chrome/browser/page_content_annotations:extraction_service",

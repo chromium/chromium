@@ -4,6 +4,8 @@
 
 #include "chrome/browser/password_manager/password_change/detached_web_contents.h"
 
+#include "base/feature_list.h"
+#include "chrome/browser/password_manager/password_change/features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/site_instance.h"
@@ -20,9 +22,18 @@ std::unique_ptr<content::WebContents> CreateWebContents(Profile* profile,
                                                         const GURL& url) {
   scoped_refptr<content::SiteInstance> initial_site_instance_for_new_contents =
       content::SiteInstance::CreateForURL(profile, url);
+  content::WebContents::CreateParams create_params(
+      profile, initial_site_instance_for_new_contents);
+  if (base::FeatureList::IsEnabled(
+          password_change::features::kPasswordChangeHideDetachedWebContents)) {
+    // The widget hosting this WebContents is never shown, so start hidden so
+    // `WebContents::GetVisibility()` stays `HIDDEN` (preventing hidden-context
+    // checks such as file pickers from treating it as visible) while the
+    // capturer keeps the page painting.
+    create_params.initially_hidden = true;
+  }
   std::unique_ptr<content::WebContents> web_contents =
-      content::WebContents::Create(content::WebContents::CreateParams(
-          profile, initial_site_instance_for_new_contents));
+      content::WebContents::Create(create_params);
 
   web_contents->GetController().LoadURLWithParams(
       content::NavigationController::LoadURLParams(url));
@@ -46,6 +57,14 @@ std::unique_ptr<views::Widget> CreateWidgetAndAttachWebContents(
 
   std::unique_ptr<views::WebView> web_view =
       std::make_unique<views::WebView>(profile);
+  if (base::FeatureList::IsEnabled(
+          password_change::features::kPasswordChangeHideDetachedWebContents)) {
+    // Keep the WebView hidden before attaching to the widget. Otherwise layout
+    // calls `ShowWidget()` on the native view host, which on macOS unhides
+    // `WebContentsViewCocoa` and flips `WebContents::GetVisibility()` back to
+    // `VISIBLE` even though the widget itself is never shown.
+    web_view->SetVisible(false);
+  }
   web_view->SetWebContents(web_contents);
 
   widget->SetContentsView(std::move(web_view));
