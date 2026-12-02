@@ -25,7 +25,6 @@
 #include "components/sharing_message/sharing_utils.h"
 #include "components/sync/protocol/unencrypted_sharing_message.pb.h"
 #include "components/sync/service/sync_service.h"
-#include "components/sync/service/sync_user_settings.h"
 #include "components/sync_device_info/device_info_tracker.h"
 #include "components/sync_device_info/local_device_info_provider.h"
 
@@ -389,13 +388,9 @@ bool SharingChannelSender::SetMessageSenderInfo(SharingMessage* message) {
 }
 
 bool SharingChannelSender::CanSendSendTabPushMessage(
-    const syncer::DeviceInfo& target_device_info) {
-  bool custom_passphrase_enabled =
-      sync_service_->GetUserSettings()->IsUsingExplicitPassphrase();
+    const syncer::DeviceInfo& target_device_info) const {
   return target_device_info.send_tab_to_self_receiving_type() ==
-             syncer::DeviceInfo::SendTabReceivingType::
-                 kChromeAndPushNotification &&
-         !custom_passphrase_enabled;
+         syncer::DeviceInfo::SendTabReceivingType::kChromeAndPushNotification;
 }
 
 void SharingChannelSender::SetSharingMessageBridgeForTesting(

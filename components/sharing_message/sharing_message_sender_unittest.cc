@@ -1053,3 +1053,27 @@ TEST_F(SharingMessageSenderTest,
 
   ExpectImmediateSendFails();
 }
+
+// Tests that unencrypted SendTab iOS push notifications fail upfront when an
+// explicit Sync passphrase is enabled.
+TEST_F(SharingMessageSenderTest,
+       SendIosPushMessageToDevice_FailsWhenExplicitPassphraseEnabled) {
+  base::HistogramTester histogram_tester;
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+  test_sync_service_.SetIsUsingExplicitPassphrase(true);
+
+  sync_pb::UnencryptedSharingMessage message;
+  message.mutable_send_tab_message();
+
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .Times(0);
+  base::MockCallback<SharingMessageSender::ResponseCallback> mock_callback;
+  EXPECT_CALL(mock_callback, Run(SharingSendMessageResult::kInternalError,
+                                 /*response=*/IsNull()));
+
+  sharing_message_sender_->SendIosPushMessageToDevice(
+      device_info, std::move(message), mock_callback.Get());
+  histogram_tester.ExpectUniqueSample("Sharing.SendMessageResult.IosPush",
+                                      SharingSendMessageResult::kInternalError,
+                                      1);
+}

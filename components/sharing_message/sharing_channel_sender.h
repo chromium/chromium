@@ -143,8 +143,9 @@ class SharingChannelSender : public syncer::SyncServiceObserver {
   bool SetMessageSenderInfo(SharingMessage* message);
 
   // Returns whether an unencrypted SendTab push message can be delivered to
-  // |target_device_info| via iOS push.
-  bool CanSendSendTabPushMessage(const syncer::DeviceInfo& target_device_info);
+  // `target_device_info` via iOS push.
+  bool CanSendSendTabPushMessage(
+      const syncer::DeviceInfo& target_device_info) const;
 
   raw_ptr<SharingMessageBridge> sharing_message_bridge_;
   const raw_ptr<gcm::GCMDriver, AcrossTasksDanglingUntriaged> gcm_driver_;

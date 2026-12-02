@@ -3,22 +3,41 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/test/mock_callback.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/sharing/sharing_message_bridge_factory.h"
+#include "chrome/browser/sharing/sharing_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/test/integration/device_info_helper.h"
+#include "chrome/browser/sync/test/integration/encryption_helper.h"
 #include "chrome/browser/sync/test/integration/single_client_status_change_checker.h"
 #include "chrome/browser/sync/test/integration/sync_service_impl_harness.h"
 #include "chrome/browser/sync/test/integration/sync_test.h"
 #include "components/sharing_message/features.h"
+#include "components/sharing_message/proto/sharing_message.pb.h"
 #include "components/sharing_message/sharing_message_bridge.h"
+#include "components/sharing_message/sharing_send_message_result.h"
+#include "components/sharing_message/sharing_service.h"
+#include "components/sharing_message/sharing_target_device_info.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/sync/base/passphrase_enums.h"
+#include "components/sync/base/time.h"
+#include "components/sync/engine/loopback_server/persistent_unique_client_entity.h"
+#include "components/sync/protocol/device_info_specifics.pb.h"
+#include "components/sync/protocol/entity_specifics.pb.h"
+#include "components/sync/protocol/sync_enums.pb.h"
+#include "components/sync/protocol/unencrypted_sharing_message.pb.h"
 #include "components/sync/service/sync_token_status.h"
+#include "components/sync/service/sync_user_settings.h"
+#include "components/sync_device_info/device_info_util.h"
 #include "content/public/test/browser_test.h"
 #include "google_apis/gaia/fake_oauth2_token_response.h"
 
@@ -182,6 +201,36 @@ class SingleClientSharingMessageSyncTest
         .Wait();
   }
 
+  // Injects a remote iOS `DeviceInfo` entity on `FakeServer` with SendTab push
+  // notifications enabled (`kChromeAndPushNotification`) and the given Chime
+  // target ID.
+  void InjectIosTargetDevice(const std::string& cache_guid,
+                             const std::string& chime_target_id) {
+    sync_pb::EntitySpecifics device_specifics;
+    sync_pb::DeviceInfoSpecifics* device_info =
+        device_specifics.mutable_device_info();
+    device_info->set_cache_guid(cache_guid);
+    device_info->set_client_name("iOS Target");
+    device_info->set_os_type(sync_pb::SyncEnums::OS_TYPE_IOS);
+    device_info->set_device_form_factor(
+        sync_pb::SyncEnums::DEVICE_FORM_FACTOR_PHONE);
+    device_info->set_sync_user_agent("Chrome iOS");
+    device_info->mutable_chrome_version_info()->set_version_number("120.0.0.0");
+    device_info->set_signin_scoped_device_id("ios_signin_scoped_device_id");
+    device_info->set_last_updated_timestamp(
+        syncer::TimeToProtoTime(base::Time::Now()));
+    device_info->mutable_sharing_fields()->set_chime_representative_target_id(
+        chime_target_id);
+    device_info->mutable_feature_fields()->set_send_tab_to_self_receiving_type(
+        sync_pb::SyncEnums::
+            SEND_TAB_RECEIVING_TYPE_CHROME_AND_PUSH_NOTIFICATION);
+    GetFakeServer()->InjectEntity(
+        syncer::PersistentUniqueClientEntity::CreateFromSpecificsForTesting(
+            /*non_unique_name=*/"",
+            syncer::DeviceInfoUtil::SpecificsToTag(*device_info),
+            device_specifics, /*creation_time=*/0, /*last_modified_time=*/0));
+  }
+
   SyncTest::SetupSyncMode GetSetupSyncMode() const override {
     return GetParam();
   }
@@ -314,6 +363,95 @@ IN_PROC_BROWSER_TEST_P(
 
   EXPECT_TRUE(WaitForSharingMessage({specifics}));
   EXPECT_TRUE(callback_checker.Wait());
+}
+
+IN_PROC_BROWSER_TEST_P(SingleClientSharingMessageSyncTest,
+                       ShouldSendSendTabPushNotification) {
+  constexpr char kIosTargetDeviceGuid[] = "ios_target_device_guid";
+  constexpr char kIosChimeTargetId[] = "ios_chime_target_id";
+  constexpr char kDestinationUrl[] = "https://www.example.com/";
+
+  InjectIosTargetDevice(kIosTargetDeviceGuid, kIosChimeTargetId);
+  ASSERT_TRUE(SetupSync());
+
+  SharingService* sharing_service =
+      SharingServiceFactory::GetForBrowserContext(GetProfile(0));
+  ASSERT_NE(sharing_service, nullptr);
+  std::optional<SharingTargetDeviceInfo> target_device =
+      sharing_service->GetDeviceByGuid(kIosTargetDeviceGuid);
+  ASSERT_TRUE(target_device.has_value());
+
+  sync_pb::UnencryptedSharingMessage message;
+  message.mutable_send_tab_message()->set_destination_url(kDestinationUrl);
+
+  base::test::TestFuture<
+      SharingSendMessageResult,
+      std::unique_ptr<components_sharing_message::ResponseMessage>>
+      send_result;
+  sharing_service->SendIosPushMessageToDevice(
+      *target_device, std::move(message), send_result.GetCallback());
+
+  const auto& [result, response] = send_result.Get();
+  EXPECT_EQ(result, SharingSendMessageResult::kSuccessful);
+  EXPECT_EQ(response, nullptr);
+
+  std::vector<sync_pb::SyncEntity> entities =
+      GetFakeServer()->GetSyncEntitiesByDataType(syncer::SHARING_MESSAGE);
+  ASSERT_EQ(entities.size(), 1u);
+  const SharingMessageSpecifics& committed_specifics =
+      entities[0].specifics().sharing_message();
+  EXPECT_EQ(committed_specifics.channel_configuration()
+                .chime()
+                .representative_target_id(),
+            kIosChimeTargetId);
+  EXPECT_EQ(committed_specifics.unencrypted_payload()
+                .send_tab_message()
+                .destination_url(),
+            kDestinationUrl);
+}
+
+IN_PROC_BROWSER_TEST_P(
+    SingleClientSharingMessageSyncTest,
+    ShouldNotSendSendTabPushNotificationWithExplicitPassphrase) {
+  constexpr char kIosTargetDeviceGuid[] = "ios_target_device_guid";
+  constexpr char kIosChimeTargetId[] = "ios_chime_target_id";
+
+  InjectIosTargetDevice(kIosTargetDeviceGuid, kIosChimeTargetId);
+  ASSERT_TRUE(SetupSync());
+
+  // Enable a custom Sync passphrase and wait for Sync to apply it.
+  GetSyncService(0)->GetUserSettings()->SetEncryptionPassphrase("hunter2");
+  ASSERT_TRUE(PassphraseTypeChecker(GetSyncService(0),
+                                    syncer::PassphraseType::kCustomPassphrase)
+                  .Wait());
+  ASSERT_TRUE(GetClient(0)->AwaitSyncTransportActive());
+  ASSERT_TRUE(
+      GetSyncService(0)->GetUserSettings()->IsUsingExplicitPassphrase());
+
+  SharingService* sharing_service =
+      SharingServiceFactory::GetForBrowserContext(GetProfile(0));
+  ASSERT_NE(sharing_service, nullptr);
+  std::optional<SharingTargetDeviceInfo> target_device =
+      sharing_service->GetDeviceByGuid(kIosTargetDeviceGuid);
+  ASSERT_TRUE(target_device.has_value());
+
+  sync_pb::UnencryptedSharingMessage message;
+  message.mutable_send_tab_message()->set_destination_url(
+      "https://www.example.com/");
+
+  base::test::TestFuture<
+      SharingSendMessageResult,
+      std::unique_ptr<components_sharing_message::ResponseMessage>>
+      send_result;
+  sharing_service->SendIosPushMessageToDevice(
+      *target_device, std::move(message), send_result.GetCallback());
+
+  const auto& [result, response] = send_result.Get();
+  EXPECT_EQ(result, SharingSendMessageResult::kInternalError);
+  EXPECT_EQ(response, nullptr);
+  EXPECT_TRUE(GetFakeServer()
+                  ->GetSyncEntitiesByDataType(syncer::SHARING_MESSAGE)
+                  .empty());
 }
 
 }  // namespace

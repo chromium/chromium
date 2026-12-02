@@ -24,6 +24,7 @@
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/unencrypted_sharing_message.pb.h"
 #include "components/sync/service/sync_service.h"
+#include "components/sync/service/sync_user_settings.h"
 #include "components/sync_device_info/device_name_util.h"
 #include "components/sync_device_info/local_device_info_provider.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
@@ -106,12 +107,22 @@ base::OnceClosure SharingMessageSender::SendIosPushMessageToDevice(
   TRACE_EVENT_BEGIN("sharing", "Sharing.SendMessage", perfetto::Track(trace_id),
                     "message_type", SharingMessageTypeToString(message_type));
 
-  auto [it, inserted] = message_metadata_.insert_or_assign(
-      message_guid,
-      SentMessageMetadata(std::move(callback), base::TimeTicks::Now(),
-                          message_type, device.platform(), trace_id,
-                          device.pulse_interval()));
+  SentMessageMetadata metadata(std::move(callback), base::TimeTicks::Now(),
+                               message_type, device.platform(), trace_id,
+                               device.pulse_interval());
+  metadata.channel_type = SharingChannelType::kIosPush;
+  auto [it, inserted] =
+      message_metadata_.insert_or_assign(message_guid, std::move(metadata));
   DCHECK(inserted);
+
+  if (message_type == sharing_message::SEND_TAB_TO_SELF_PUSH_NOTIFICATION &&
+      (!sync_service_ ||
+       sync_service_->GetUserSettings()->IsUsingExplicitPassphrase())) {
+    InvokeSendMessageCallback(message_guid,
+                              SharingSendMessageResult::kInternalError,
+                              /*response=*/nullptr);
+    return base::NullCallback();
+  }
 
   // TODO(crbug.com/40103693): Here we assume the caller gets the |device| from
   // GetDeviceCandidates, so LocalDeviceInfoProvider is ready. It's better to
