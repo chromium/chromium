@@ -12,6 +12,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "chromeos/ash/components/install_attributes/install_attributes.h"
 #include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_controller.h"
+#include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_notification_constants.h"
 #include "chromeos/resources/grit/chromeos_strings.h"
 #include "components/user_manager/user_manager.h"
 #include "components/vector_icons/vector_icons.h"
@@ -62,7 +63,7 @@ void DeviceRestrictionScheduleControllerDelegateImpl::
   message_center::MessageCenter::Get()->AddNotification(
       ash::CreateSystemNotificationPtr(
           message_center::NOTIFICATION_TYPE_SIMPLE,
-          kUpcomingLogoutNotificationId, title, body,
+          kDeviceRestrictionScheduleUpcomingLogoutNotificationId, title, body,
           std::u16string() /* display_source */, notifier_id, data,
           nullptr /* delegate */,
           features::IsRoundedIconsEnabled() ? vector_icons::kDomainIcon
@@ -93,8 +94,9 @@ void DeviceRestrictionScheduleControllerDelegateImpl::
 
   message_center::MessageCenter::Get()->AddNotification(
       ash::CreateSystemNotificationPtr(
-          message_center::NOTIFICATION_TYPE_SIMPLE, kPostLogoutNotificationId,
-          title, body, std::u16string() /* display_source */, notifier_id, data,
+          message_center::NOTIFICATION_TYPE_SIMPLE,
+          kDeviceRestrictionSchedulePostLogoutNotificationId, title, body,
+          std::u16string() /* display_source */, notifier_id, data,
           nullptr /* delegate */,
           features::IsRoundedIconsEnabled() ? vector_icons::kDomainIcon
                                             : vector_icons::kBusinessOldIcon,

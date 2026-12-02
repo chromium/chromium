@@ -13,7 +13,7 @@
 #include "ash/system/lock_screen_notification_controller.h"
 #include "ash/system/power/battery_notification.h"
 #include "ash/system/privacy/screen_security_controller.h"
-#include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_controller_delegate_impl.h"
+#include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_notification_constants.h"
 #include "ui/message_center/message_center.h"
 #include "ui/message_center/public/cpp/notification.h"
 #include "ui/message_center/public/cpp/notification_types.h"
@@ -71,8 +71,7 @@ bool CalculateShouldShowPopup() {
 bool IsAllowedDuringOOBE(std::string_view notification_id) {
   static const std::string_view kAllowedSystemNotificationIDs[] = {
       BatteryNotification::kNotificationId,
-      policy::DeviceRestrictionScheduleControllerDelegateImpl::
-          kPostLogoutNotificationId};
+      policy::kDeviceRestrictionSchedulePostLogoutNotificationId};
   static const std::string_view kAllowedProfileBoundNotificationIDs[] = {
       kOOBELocaleSwitchNotificationId, kOOBEGnubbyNotificationId};
 

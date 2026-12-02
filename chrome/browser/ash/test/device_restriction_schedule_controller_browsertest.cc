@@ -28,7 +28,7 @@
 #include "chrome/browser/browser_process_platform_part.h"
 #include "chrome/browser/lifetime/termination_notification.h"
 #include "chrome/browser/ui/webui/ash/login/device_disabled_screen_handler.h"
-#include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_controller_delegate_impl.h"
+#include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_notification_constants.h"
 #include "chromeos/ash/components/policy/weekly_time/test_support.h"
 #include "chromeos/resources/grit/chromeos_strings.h"
 #include "components/policy/proto/chrome_device_policy.pb.h"
@@ -150,8 +150,8 @@ IN_PROC_BROWSER_TEST_F(DeviceRestrictionScheduleControllerTest,
   // Verify that upcoming session end notification shows.
   base::test::TestFuture<void> future;
   CaptureNotificationWaiter waiter(
-      future.GetCallback(), DeviceRestrictionScheduleControllerDelegateImpl::
-                                kUpcomingLogoutNotificationId);
+      future.GetCallback(),
+      kDeviceRestrictionScheduleUpcomingLogoutNotificationId);
   ASSERT_TRUE(future.Wait());
 }
 
@@ -171,8 +171,7 @@ IN_PROC_BROWSER_TEST_F(DeviceRestrictionScheduleControllerTest,
   // Verify that post-logout notification shows.
   base::test::TestFuture<void> future;
   CaptureNotificationWaiter waiter(
-      future.GetCallback(), DeviceRestrictionScheduleControllerDelegateImpl::
-                                kPostLogoutNotificationId);
+      future.GetCallback(), kDeviceRestrictionSchedulePostLogoutNotificationId);
   ASSERT_TRUE(future.Wait());
 }
 
