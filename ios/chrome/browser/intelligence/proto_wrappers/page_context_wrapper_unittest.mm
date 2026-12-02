@@ -1097,6 +1097,7 @@ TEST_P(PageContextWrapperTest, PopulatePageContextWithAriaCustomFormControls) {
     EXPECT_FALSE(data.is_required());
     EXPECT_TRUE(data.is_readonly());
     EXPECT_EQ(data.placeholder(), "Enter text");
+    EXPECT_FALSE(ctrl.content_attributes().has_interaction_info());
   }
 
   // 3. switch
@@ -1212,6 +1213,7 @@ TEST_P(PageContextWrapperTest, PopulatePageContextWithAriaCustomFormControls) {
     EXPECT_FALSE(data.is_checked());
     EXPECT_FALSE(data.is_required());
     EXPECT_TRUE(data.is_readonly());
+    EXPECT_FALSE(ctrl.content_attributes().has_interaction_info());
   }
 }
 
@@ -6102,8 +6104,8 @@ TEST_P(PageContextWrapperTest,
   EXPECT_EQ(fc_text.field_name(), "t1");
   EXPECT_EQ(fc_text.field_value(), "v1");
   EXPECT_TRUE(fc_text.is_required());
-  EXPECT_FALSE(
-      input_text_node->content_attributes().interaction_info().is_disabled());
+  EXPECT_FALSE(fc_text.is_readonly());
+  EXPECT_FALSE(input_text_node->content_attributes().has_interaction_info());
   EXPECT_EQ(fc_text.placeholder(), "p1");
 
   ASSERT_TRUE(input_readonly_node);
@@ -6112,10 +6114,9 @@ TEST_P(PageContextWrapperTest,
   EXPECT_EQ(fc_readonly.field_name(), "t2");
   EXPECT_EQ(fc_readonly.field_value(), "v2");
   EXPECT_FALSE(fc_readonly.is_required());
-  EXPECT_TRUE(input_readonly_node->content_attributes().has_interaction_info());
-  EXPECT_TRUE(input_readonly_node->content_attributes()
-                  .interaction_info()
-                  .is_disabled());
+  EXPECT_TRUE(fc_readonly.is_readonly());
+  EXPECT_FALSE(
+      input_readonly_node->content_attributes().has_interaction_info());
 
   ASSERT_TRUE(input_checkbox_node);
   const auto& fc_checkbox =
@@ -7370,7 +7371,8 @@ TEST_P(PageContextWrapperTest,
               "Disabled</div>"
               "<button style='pointer-events: none;' id='pe_none_btn'>Pointer "
               "Events None</button>"
-              "<button inert id='inert_btn'>Inert</button>"));
+              "<button inert id='inert_btn'>Inert</button>"
+              "<input type='text' readonly id='readonly_input'>"));
 
   std::string main_html = page_helper_->Build(page_structure);
   web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
@@ -7392,6 +7394,7 @@ TEST_P(PageContextWrapperTest,
       std::move(response.value());
   ASSERT_TRUE(page_context);
   const auto& root = page_context->annotated_page_content().root_node();
+  ASSERT_EQ(root.children_nodes_size(), 6);
 
   // 1. Button (Disabled attribute) -> is_disabled = true, reason = DISABLED.
   const auto& btn = root.children_nodes(0);
@@ -7449,6 +7452,15 @@ TEST_P(PageContextWrapperTest,
           .interaction_disabled_reasons(),
       testing::Contains(optimization_guide::proto::
                             INTERACTION_DISABLED_REASON_POINTER_EVENTS_NONE));
+
+  // 6. Readonly input (readonly) -> is_readonly = true, is_disabled = false.
+  const auto& readonly_attrs = root.children_nodes(5).content_attributes();
+  ASSERT_TRUE(readonly_attrs.has_form_control_data());
+  EXPECT_TRUE(readonly_attrs.form_control_data().is_readonly());
+  ASSERT_TRUE(readonly_attrs.has_interaction_info());
+  EXPECT_FALSE(readonly_attrs.interaction_info().is_disabled());
+  EXPECT_THAT(readonly_attrs.interaction_info().interaction_disabled_reasons(),
+              testing::IsEmpty());
 }
 
 // Tests that an interactive element clipped offscreen inside an overflow
