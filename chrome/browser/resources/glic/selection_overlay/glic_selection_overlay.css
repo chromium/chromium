@@ -614,7 +614,7 @@
   line-height: 20px;
   max-width: 100%;
   min-width: 320px;
-  padding: 20px 20px 16px 20px;
+  padding: 20px 20px 8px 20px;
   width: 380px;
 }
 
@@ -632,7 +632,7 @@
 #inlineFulfillmentHost glic-explain-fulfillment {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 #inlineFulfillmentHost .content {
@@ -659,10 +659,9 @@
 
 #inlineFulfillmentHost .close-button {
   --cr-icon-button-fill-color: var(--cr-fallback-color-on-surface-subtle);
-  --cr-icon-button-size: 24px;
   --cr-icon-image: url('/lens/icon_clear.svg');
-  /* Keep the 20px slot in the layout while the click target is 24px. */
-  margin: -2px;
+  /* Keep the 20px slot in the layout while the click target is 32px. */
+  margin: -6px;
 }
 
 #inlineFulfillmentHost .disclaimer {
@@ -674,10 +673,8 @@
 
 #inlineFulfillmentHost .ask-gemini {
   --cr-button-border: none;
-  --cr-button-height: 28px;
   font-size: 13px;
-  margin-inline-start: -8px;
-  padding: 4px 8px;
+  margin-inline-start: -12px;
   width: fit-content;
 }
 
