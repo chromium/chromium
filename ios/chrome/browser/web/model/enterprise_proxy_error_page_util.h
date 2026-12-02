@@ -24,9 +24,11 @@ class WebState;
 // `EnterpriseProxyErrorService` of the profile, so a later call for the same
 // navigation doesn't find it. The page is then the Secure Gateway interstitial
 // for that error, and the interstitial is associated with the navigation in the
-// `IOSBlockingPageTabHelper` of `web_state`. Without a recorded disguised
-// error, or when enterprise proxy error handling is disabled, the page is the
-// generic error page for a failed tunnel connection. The profile must have an
+// `IOSBlockingPageTabHelper` of `web_state`. The `EnterpriseProxyTabHelper` of
+// `web_state`, if any, is also told, to record the result of the navigation
+// once it finishes. Without a recorded disguised error, or when enterprise
+// proxy error handling is disabled, the page is the generic error page for a
+// failed tunnel connection. The profile must have an
 // `EnterpriseProxyErrorService`, and `web_state` an `IOSBlockingPageTabHelper`.
 NSString* GetEnterpriseProxyErrorPageHtml(web::WebState* web_state,
                                           const GURL& url,

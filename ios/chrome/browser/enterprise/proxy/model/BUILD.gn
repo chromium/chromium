@@ -18,6 +18,8 @@ source_set("model") {
     "enterprise_proxy_service_factory_ios.mm",
     "enterprise_proxy_tab_helper.h",
     "enterprise_proxy_tab_helper.mm",
+    "features.h",
+    "features.mm",
     "proxy_service_controller.h",
     "proxy_service_controller.mm",
     "proxy_service_controller_factory.h",
@@ -45,6 +47,7 @@ source_set("model") {
     "//ios/chrome/common",
     "//ios/components/security_interstitials",
     "//ios/components/ui_util",
+    "//ios/net",
     "//ios/web/common:user_agent",
     "//ios/web/public",
     "//ios/web/public/proxy",
@@ -73,12 +76,18 @@ source_set("test_support") {
   sources = [
     "fake_enterprise_proxy_tab_helper_delegate.h",
     "fake_enterprise_proxy_tab_helper_delegate.mm",
+    "fake_proxy_configuration_provider.h",
+    "fake_proxy_configuration_provider.mm",
   ]
   public_deps = [
     ":model",
     "//base",
+    "//ios/web/public/proxy",
   ]
-  deps = [ "//ios/web/public" ]
+  deps = [
+    "//ios/web/public",
+    "//url",
+  ]
 }
 
 source_set("unit_tests") {
@@ -123,6 +132,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/tabs/model:dependency_installer",
     "//ios/chrome/test:test_support",
     "//ios/components/security_interstitials",
+    "//ios/net",
     "//ios/web/common:user_agent",
     "//ios/web/public",
     "//ios/web/public/proxy",

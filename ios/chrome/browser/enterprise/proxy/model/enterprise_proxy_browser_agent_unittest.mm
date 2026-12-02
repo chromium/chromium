@@ -67,8 +67,9 @@ class EnterpriseProxyBrowserAgentTest : public PlatformTest {
     auto web_state = std::make_unique<web::FakeWebState>();
     auto navigation_manager = std::make_unique<web::FakeNavigationManager>();
     web_state->SetNavigationManager(std::move(navigation_manager));
-    EnterpriseProxyTabHelper::CreateForWebState(web_state.get(),
-                                                &error_service_);
+    EnterpriseProxyTabHelper::CreateForWebState(
+        web_state.get(), &error_service_,
+        /*proxy_configuration_provider=*/nullptr);
     web::WebState* raw_web_state = web_state.get();
     browser_->GetWebStateList()->InsertWebState(
         std::move(web_state), WebStateList::InsertionParams::Automatic());
@@ -169,7 +170,9 @@ TEST_F(EnterpriseProxyBrowserAgentTest,
   TabsDependencyInstallerManager* manager =
       TabsDependencyInstallerManager::FromBrowser(browser_.get());
   web::FakeWebState web_state;
-  EnterpriseProxyTabHelper::CreateForWebState(&web_state, &error_service_);
+  EnterpriseProxyTabHelper::CreateForWebState(
+      &web_state, &error_service_,
+      /*proxy_configuration_provider=*/nullptr);
 
   manager->InstallDependencies(&web_state);
   EXPECT_EQ(browser_agent(), GetDelegate(&web_state));

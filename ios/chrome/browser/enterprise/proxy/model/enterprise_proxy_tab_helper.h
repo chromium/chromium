@@ -21,8 +21,31 @@ class EnterpriseProxyErrorService;
 
 namespace web {
 class NavigationContext;
+class ProxyConfigurationProvider;
 class WebState;
 }  // namespace web
+
+// Results of the main-frame page loads in profiles with Secure Gateway routes,
+// recorded in the "Enterprise.SecureGateway.PageLoadResult.*" histograms.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(SecureGatewayPageLoadResult)
+enum class SecureGatewayPageLoadResult {
+  // The page committed, whatever its HTTP status.
+  kSuccess = 0,
+  // The navigation failed with the Secure Gateway error, and shows the Secure
+  // Gateway error page.
+  kSecureGatewayErrorPage = 1,
+  // The navigation failed with the Secure Gateway error, but shows the generic
+  // error page, e.g. because no disguised error was recorded for it.
+  kGenericErrorPage = 2,
+  // The navigation failed with a net error, which Chrome may also give to the
+  // navigations that it blocks before loading them, e.g. for the URL blocklist.
+  kNetError = 3,
+  kMaxValue = kNetError,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:EnterpriseSecureGatewayPageLoadResult)
 
 // Per-WebState helper that tracks the pending cross-document main frame
 // navigation for Enterprise Proxy authentication challenges. It records the
@@ -32,6 +55,9 @@ class WebState;
 // for the pending navigation when the helper is destroyed.
 // The re-sign-in requests of the Secure Gateway interstitial are forwarded to
 // its delegate.
+// In profiles with Secure Gateway routes, it records the result of the
+// main-frame page loads, split by the route that WebKit takes to load them,
+// which `web::ProxyConfigurationProvider` tells.
 class EnterpriseProxyTabHelper
     : public web::WebStateObserver,
       public web::WebStateUserData<EnterpriseProxyTabHelper> {
@@ -65,6 +91,12 @@ class EnterpriseProxyTabHelper
   // there is none.
   Delegate* delegate() const { return delegate_; }
 
+  // Returns whether the results of the page loads are recorded, as a proxy
+  // configuration provider was given.
+  bool RecordsPageLoadResultsForTesting() const {
+    return proxy_configuration_provider_ != nullptr;
+  }
+
   // Sets the `delegate` handling the re-sign-in requests. `delegate` isn't
   // owned and must be reset to `nullptr` before it is destroyed.
   void SetDelegate(Delegate* delegate);
@@ -72,6 +104,12 @@ class EnterpriseProxyTabHelper
   // Forwards a re-sign-in request to the delegate. Does nothing if there is no
   // delegate.
   void SignIn();
+
+  // Called when the Secure Gateway error page is created for the navigation
+  // `navigation_id`. By the time that navigation finishes, its disguised error
+  // is gone, so this is how its page load result tells the Secure Gateway error
+  // page from the generic one.
+  void OnSecureGatewayErrorPageCreated(int64_t navigation_id);
 
   // web::WebStateObserver:
   void DidStartNavigation(web::WebState* web_state,
@@ -85,14 +123,21 @@ class EnterpriseProxyTabHelper
  private:
   friend class web::WebStateUserData<EnterpriseProxyTabHelper>;
 
-  // `error_service` must not be null. It is a profile keyed service, so it
-  // outlives the WebStates of its profile.
+  // `error_service` must not be null. Without `proxy_configuration_provider`,
+  // no page load result is recorded. Both outlive the WebStates of their
+  // profile: `error_service` is a profile keyed service, and
+  // `proxy_configuration_provider` is `BrowserState` user data.
   EnterpriseProxyTabHelper(
       web::WebState* web_state,
-      enterprise_net::EnterpriseProxyErrorService* error_service);
+      enterprise_net::EnterpriseProxyErrorService* error_service,
+      const web::ProxyConfigurationProvider* proxy_configuration_provider);
 
   // Returns whether `navigation_context` is the pending navigation.
   bool IsPendingNavigation(web::NavigationContext* navigation_context) const;
+
+  // Records the result of the page load of `navigation_context`, which
+  // finished, if `proxy_configuration_provider_` tells its route.
+  void RecordPageLoadResult(web::NavigationContext* navigation_context);
 
   // The `WebState` this tab helper is attached to. A `const raw_ref` because it
   // is never null and never changes, and it outlives this tab helper: as
@@ -101,10 +146,22 @@ class EnterpriseProxyTabHelper
   const raw_ref<web::WebState> web_state_;
   // Service that holds the disguised errors recorded for navigations.
   const raw_ref<enterprise_net::EnterpriseProxyErrorService> error_service_;
+  // Tells the route of the page loads. Null in the WebStates that aren't tabs,
+  // e.g. in Reader mode, and in tests. Tab helpers are never recreated, so it
+  // would stay null for such a WebState if it ever became a tab.
+  const raw_ptr<const web::ProxyConfigurationProvider>
+      proxy_configuration_provider_;
   // Handles the re-sign-in requests. Not owned.
   raw_ptr<Delegate> delegate_ = nullptr;
   std::optional<int64_t> pending_navigation_id_;
   GURL pending_navigation_url_;
+  // The last navigation that the Secure Gateway error page was created for.
+  // Reset when that navigation finishes.
+  std::optional<int64_t> secure_gateway_error_page_navigation_id_;
+  // The last navigation whose page load result was recorded. The web layer
+  // finishes a navigation that fails after it committed a second time, and only
+  // its first result is recorded.
+  std::optional<int64_t> recorded_navigation_id_;
 
   base::ScopedObservation<web::WebState, web::WebStateObserver>
       web_state_observation_{this};

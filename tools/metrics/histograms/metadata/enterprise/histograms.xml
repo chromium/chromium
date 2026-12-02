@@ -396,6 +396,13 @@ chromium-metrics-reviews@google.com.
   <variant name=".Other" summary="the Gateway / Other error category"/>
 </variants>
 
+<variants name="EnterpriseSecureGatewayRouteType">
+  <variant name="Direct" summary="that WebKit is estimated to load directly"/>
+  <variant name="Routed"
+      summary="that WebKit is estimated to load through a Secure Gateway
+               proxy"/>
+</variants>
+
 <!-- LINT.IfChange(EnterpriseSignals) -->
 
 <variants name="EnterpriseSignals">
@@ -5106,6 +5113,67 @@ chromium-metrics-reviews@google.com.
     Recorded once when all active refreshes finish, or when an in-progress pause
     is closed by a policy replacement or service shutdown.
   </summary>
+</histogram>
+
+<histogram
+    name="Enterprise.SecureGateway.PageLoadNetError.{EnterpriseSecureGatewayRouteType}"
+    enum="NetErrorCodes" expires_after="2027-07-01">
+  <owner>dmytriievd@google.com</owner>
+  <owner>bling-enterprise@google.com</owner>
+  <summary>
+    Records the net error of a main-frame page load in a tab
+    {EnterpriseSecureGatewayRouteType}, while WebKit has Secure Gateway proxy
+    configurations, when it fails with a net error rather than the Secure
+    Gateway error. Recorded with
+    Enterprise.SecureGateway.PageLoadResult.{EnterpriseSecureGatewayRouteType}.
+    WebKit errors that have no net error equivalent, such as proxy connection
+    failures, are recorded as ERR_FAILED. Navigations blocked by Chrome with a
+    net error before reaching the network are recorded too, e.g. with
+    ERR_BLOCKED_BY_ADMINISTRATOR for the URL blocklist.
+
+    Only recorded on iOS.
+  </summary>
+  <token key="EnterpriseSecureGatewayRouteType"
+      variants="EnterpriseSecureGatewayRouteType"/>
+</histogram>
+
+<histogram
+    name="Enterprise.SecureGateway.PageLoadResult.{EnterpriseSecureGatewayRouteType}"
+    enum="EnterpriseSecureGatewayPageLoadResult" expires_after="2027-07-01">
+  <owner>dmytriievd@google.com</owner>
+  <owner>bling-enterprise@google.com</owner>
+  <summary>
+    Records the result of a main-frame page load in a tab
+    {EnterpriseSecureGatewayRouteType}, while WebKit has Secure Gateway proxy
+    configurations, when the navigation finishes: whether the page commits, or
+    fails with the Secure Gateway error and shows the Secure Gateway error page,
+    or the generic error page, e.g. when no disguised error was recorded for it,
+    or fails with a net error. Navigations that Chrome blocks with a net error
+    before loading them, e.g. for the URL blocklist, are recorded as failing
+    with a net error. A page that fails after it committed is recorded once, as
+    a success.
+
+    The route is estimated from the proxy configurations that WebKit has when
+    the navigation finishes, by matching the host of the final URL against their
+    domains as suffixes, the only matching that Network.framework documents.
+    Elsewhere, the routing rules are followed: a domain like *.example.com only
+    matches the subdomains of example.com, and the domain * or a configuration
+    without match domains matches every host, while a subnet matches no host, so
+    its hosts are recorded as direct. Local hosts, like localhost, are direct
+    unless a configuration matches them.
+
+    Nothing is recorded while WebKit has no proxy configuration: in profiles
+    without routes, or whose routes are all DIRECT or only use proxies that
+    WebKit doesn't support, on iOS versions before 18.1, and before the routes
+    are applied. URLs that aren't HTTP(S), prerendered, same-document,
+    back/forward, cancelled and failed HTTPS upgrade navigations, downloads, and
+    navigations cancelled to show another interstitial, e.g. by Safe Browsing,
+    aren't recorded either.
+
+    Only recorded on iOS.
+  </summary>
+  <token key="EnterpriseSecureGatewayRouteType"
+      variants="EnterpriseSecureGatewayRouteType"/>
 </histogram>
 
 <histogram name="Enterprise.SecureGateway.ProxyAuthChallengeDecision"

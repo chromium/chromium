@@ -2883,6 +2883,17 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/enterprise/net/core/enterprise_proxy_error_data.h:SecureGatewayErrorPageEvent) -->
 
+<!-- LINT.IfChange(EnterpriseSecureGatewayPageLoadResult) -->
+
+<enum name="EnterpriseSecureGatewayPageLoadResult">
+  <int value="0" label="Success"/>
+  <int value="1" label="Secure Gateway error page"/>
+  <int value="2" label="Generic error page (e.g. no disguised error)"/>
+  <int value="3" label="Net error"/>
+</enum>
+
+<!-- LINT.ThenChange(//ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_tab_helper.h:SecureGatewayPageLoadResult) -->
+
 <!-- LINT.IfChange(EnterpriseSecureGatewayProxyAuthChallengeResult) -->
 
 <enum name="EnterpriseSecureGatewayProxyAuthChallengeResult">

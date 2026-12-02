@@ -261,7 +261,8 @@ TEST_P(TabHelperUtilTest, EnterpriseProxyTabHelperWithoutService) {
 }
 
 // Tests that `EnterpriseProxyTabHelper` is created when its service exists,
-// except for prerendering, which is cancelled on auth challenges.
+// except for prerendering, which is cancelled on auth challenges, and that it
+// only records the results of page loads in tabs.
 TEST_P(TabHelperUtilTest, EnterpriseProxyTabHelperWithService) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(
@@ -270,16 +271,22 @@ TEST_P(TabHelperUtilTest, EnterpriseProxyTabHelperWithService) {
 
   AttachTabHelpers(&web_state_, tab_helper_filter());
 
+  EnterpriseProxyTabHelper* tab_helper =
+      EnterpriseProxyTabHelper::FromWebState(&web_state_);
   switch (tab_helper_filter()) {
     case TabHelperFilter::kEmpty:
+      ASSERT_TRUE(tab_helper);
+      EXPECT_TRUE(tab_helper->RecordsPageLoadResultsForTesting());
+      break;
     case TabHelperFilter::kLensOverlay:
     case TabHelperFilter::kReaderMode:
     case TabHelperFilter::kAssistantAim:
     case TabHelperFilter::kGeminiWebModal:
-      EXPECT_TRUE(EnterpriseProxyTabHelper::FromWebState(&web_state_));
+      ASSERT_TRUE(tab_helper);
+      EXPECT_FALSE(tab_helper->RecordsPageLoadResultsForTesting());
       break;
     case TabHelperFilter::kPrerender:
-      EXPECT_FALSE(EnterpriseProxyTabHelper::FromWebState(&web_state_));
+      EXPECT_FALSE(tab_helper);
       break;
   }
 }

@@ -125,7 +125,9 @@ class EnterpriseProxyBlockingPageTest : public PlatformTest {
     auto navigation_manager = std::make_unique<web::FakeNavigationManager>();
     navigation_manager_ = navigation_manager.get();
     web_state_.SetNavigationManager(std::move(navigation_manager));
-    EnterpriseProxyTabHelper::CreateForWebState(&web_state_, &error_service_);
+    EnterpriseProxyTabHelper::CreateForWebState(
+        &web_state_, &error_service_,
+        /*proxy_configuration_provider=*/nullptr);
     EnterpriseProxyTabHelper::FromWebState(&web_state_)
         ->SetDelegate(&delegate_);
   }

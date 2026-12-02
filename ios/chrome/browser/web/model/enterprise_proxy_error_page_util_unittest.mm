@@ -7,12 +7,14 @@
 #import <Foundation/Foundation.h>
 
 #import <memory>
+#import <optional>
 #import <utility>
 
 #import "base/functional/bind.h"
 #import "base/ios/ns_error_util.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/enterprise/net/core/enterprise_proxy_error_data.h"
 #import "components/enterprise/net/core/enterprise_proxy_error_service.h"
@@ -24,12 +26,15 @@
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_error.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_error_service_factory_ios.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_service_factory_ios.h"
+#import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_tab_helper.h"
+#import "ios/chrome/browser/enterprise/proxy/model/fake_proxy_configuration_provider.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/web/model/error_page_util.h"
 #import "ios/components/security_interstitials/ios_blocking_page_tab_helper.h"
 #import "ios/net/protocol_handler_util.h"
 #import "ios/web/public/test/error_test_util.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -51,6 +56,8 @@ constexpr char kProxyUrl[] = "https://proxy.example.com/";
 constexpr int64_t kNavigationId = 1;
 // Any code works, as only the domain of the enterprise proxy error matters.
 constexpr NSInteger kEnterpriseProxyErrorCode = 1;
+constexpr char kPageLoadResultRoutedHistogram[] =
+    "Enterprise.SecureGateway.PageLoadResult.Routed";
 
 // Returns an error of `domain` with `code` for the request to `kTestUrl`.
 NSError* CreateTestUrlError(NSErrorDomain domain, NSInteger code) {
@@ -93,30 +100,61 @@ class EnterpriseProxyErrorPageUtilTest : public PlatformTest {
         &web_state_);
   }
 
-  // Records a disguised error for `kNavigationId`.
-  void RecordDisguisedError() {
+  // Records a disguised error for `navigation_id`.
+  void RecordDisguisedError(int64_t navigation_id = kNavigationId) {
     error_service_->RecordDisguisedError(
-        kNavigationId,
+        navigation_id,
         enterprise_net::EnterpriseProxyErrorData(
             GURL(kTestUrl), GURL(kProxyUrl), net::HTTP_BAD_GATEWAY,
             enterprise_net::EnterpriseProxyErrorData::ErrorCategory::kOther),
         net::NetLogWithSource());
   }
 
-  // Returns the error page HTML for `kNavigationId`. As in the web layer, the
-  // enterprise proxy error is appended as the final underlying error of the
-  // error of the cancelled request.
-  NSString* GetErrorPageHtml() {
-    NSError* error = base::ios::ErrorWithAppendedUnderlyingError(
+  // Returns the error of a request cancelled by the enterprise proxy error. As
+  // in the web layer, the enterprise proxy error is appended as the final
+  // underlying error of the error of the cancelled request.
+  NSError* CreateEnterpriseProxyError() {
+    return base::ios::ErrorWithAppendedUnderlyingError(
         web::testing::CreateTestNetError(
             CreateTestUrlError(NSURLErrorDomain, NSURLErrorCancelled)),
         [NSError errorWithDomain:kEnterpriseProxyErrorDomain
                             code:kEnterpriseProxyErrorCode
                         userInfo:nil]);
-    return GetEnterpriseProxyErrorPageHtml(&web_state_, GURL(kTestUrl), error,
-                                           /*is_post=*/false,
-                                           /*is_off_the_record=*/false,
-                                           kNavigationId);
+  }
+
+  // Returns the error page HTML for `navigation_id`.
+  NSString* GetErrorPageHtml(int64_t navigation_id = kNavigationId) {
+    return GetEnterpriseProxyErrorPageHtml(
+        &web_state_, GURL(kTestUrl), CreateEnterpriseProxyError(),
+        /*is_post=*/false, /*is_off_the_record=*/false, navigation_id);
+  }
+
+  // Attaches to `web_state_` an `EnterpriseProxyTabHelper` whose proxy
+  // configuration provider proxies `kTestUrl`.
+  void CreateTabHelper() {
+    proxy_configuration_provider_.emplace(profile_.get());
+    proxy_configuration_provider_->AddProxiedHost(GURL(kTestUrl).GetHost());
+    EnterpriseProxyTabHelper::CreateForWebState(
+        &web_state_, error_service_, &proxy_configuration_provider_.value());
+  }
+
+  // Starts a navigation to `kTestUrl` in `web_state_`, and fails it with the
+  // enterprise proxy error once its error page is prepared, as in the web
+  // layer. A disguised error is recorded for it if `has_disguised_error`.
+  void LoadPageFailingWithEnterpriseProxyError(bool has_disguised_error) {
+    web::FakeNavigationContext context;
+    context.SetWebState(&web_state_);
+    context.SetUrl(GURL(kTestUrl));
+    context.SetIsSameDocument(false);
+    web_state_.OnNavigationStarted(&context);
+    if (has_disguised_error) {
+      RecordDisguisedError(context.GetNavigationId());
+    }
+
+    GetErrorPageHtml(context.GetNavigationId());
+    context.SetError(CreateEnterpriseProxyError());
+    context.SetHasCommitted(true);
+    web_state_.OnNavigationFinished(&context);
   }
 
   // Returns the generic error page HTML for a failed tunnel connection.
@@ -134,6 +172,8 @@ class EnterpriseProxyErrorPageUtilTest : public PlatformTest {
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
   raw_ptr<enterprise_net::EnterpriseProxyErrorService> error_service_ = nullptr;
+  // Outlives `web_state_`, whose tab helper points to it.
+  std::optional<FakeProxyConfigurationProvider> proxy_configuration_provider_;
   web::FakeWebState web_state_;
 };
 
@@ -186,4 +226,30 @@ TEST_F(EnterpriseProxyErrorPageUtilTest, GenericPageWithDinoDisabled) {
       page);
   EXPECT_TRUE(
       [page containsString:l10n_util::GetNSString(IDS_ERRORPAGE_FUN_DISABLED)]);
+}
+
+// Tests that the Secure Gateway interstitial lets `EnterpriseProxyTabHelper`
+// record that the navigation shows it, once the navigation finishes.
+TEST_F(EnterpriseProxyErrorPageUtilTest, SecureGatewayPageResultIsRecorded) {
+  base::HistogramTester histogram_tester;
+  CreateTabHelper();
+
+  LoadPageFailingWithEnterpriseProxyError(/*has_disguised_error=*/true);
+
+  histogram_tester.ExpectUniqueSample(
+      kPageLoadResultRoutedHistogram,
+      SecureGatewayPageLoadResult::kSecureGatewayErrorPage, 1);
+}
+
+// Tests that `EnterpriseProxyTabHelper` records that the navigation shows the
+// generic error page when no disguised error is recorded for it.
+TEST_F(EnterpriseProxyErrorPageUtilTest, GenericPageResultIsRecorded) {
+  base::HistogramTester histogram_tester;
+  CreateTabHelper();
+
+  LoadPageFailingWithEnterpriseProxyError(/*has_disguised_error=*/false);
+
+  histogram_tester.ExpectUniqueSample(
+      kPageLoadResultRoutedHistogram,
+      SecureGatewayPageLoadResult::kGenericErrorPage, 1);
 }

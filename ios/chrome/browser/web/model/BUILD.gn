@@ -464,6 +464,7 @@ source_set("unit_tests_internal") {
     "//ios/chrome/browser/cobrowse/model",
     "//ios/chrome/browser/content_settings/model",
     "//ios/chrome/browser/enterprise/proxy/model",
+    "//ios/chrome/browser/enterprise/proxy/model:test_support",
     "//ios/chrome/browser/find_in_page/model",
     "//ios/chrome/browser/infobars/model",
     "//ios/chrome/browser/infobars/model:public",

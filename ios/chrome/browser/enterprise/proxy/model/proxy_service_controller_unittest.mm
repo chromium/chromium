@@ -279,8 +279,9 @@ class ProxyServiceControllerTest : public PlatformTest {
     error_service_ =
         EnterpriseProxyErrorServiceFactoryIOS::GetForProfile(personal_profile_);
     web_state_.SetBrowserState(personal_profile_);
-    EnterpriseProxyTabHelper::CreateForWebState(&web_state_,
-                                                error_service_.get());
+    EnterpriseProxyTabHelper::CreateForWebState(
+        &web_state_, error_service_.get(),
+        /*proxy_configuration_provider=*/nullptr);
 
     proxy_configuration_provider_ =
         std::make_unique<TestProxyConfigurationProvider>(personal_profile_);
@@ -1165,8 +1166,9 @@ TEST_F(ProxyServiceControllerTest, ResolvedAfterWebStateDestroyedDropsError) {
   proxy_service_->DeferReply();
   std::unique_ptr<web::FakeWebState> web_state =
       std::make_unique<web::FakeWebState>();
-  EnterpriseProxyTabHelper::CreateForWebState(web_state.get(),
-                                              error_service_.get());
+  EnterpriseProxyTabHelper::CreateForWebState(
+      web_state.get(), error_service_.get(),
+      /*proxy_configuration_provider=*/nullptr);
   web::FakeNavigationContext context;
   context.SetUrl(GURL(base::SysNSStringToUTF8(kDestinationURL)));
   context.SetIsSameDocument(false);
