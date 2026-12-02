@@ -570,7 +570,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling agents-public
   # and whatever else without interference from each other.
-  'agents_public_revision': 'f3fecac8a714ae5512abb3a635387c7a01da8666',
+  'agents_public_revision': 'e6e8c66306794bbfa5326bac1cceda63b37a693c',
 
   # If you change this, also update the libc++ revision in
   # //buildtools/deps_revisions.gni.
