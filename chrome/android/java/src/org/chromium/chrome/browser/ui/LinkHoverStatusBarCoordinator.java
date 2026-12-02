@@ -28,6 +28,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.tab.CurrentTabObserver;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.components.browser_ui.styles.IncognitoColors;
 import org.chromium.components.embedder_support.view.ContentView;
@@ -73,7 +74,11 @@ public class LinkHoverStatusBarCoordinator implements TabObserver, View.OnHoverL
         mContext = context;
         mCurrentTabObserver = new CurrentTabObserver(tabProvider, this);
         mTabProvider = tabProvider;
-        mTabSupplierObserver = (tab) -> updateHoverListener();
+        mTabSupplierObserver =
+                (tab) -> {
+                    clearHoverStatusBar();
+                    updateHoverListener();
+                };
         tabProvider.addSyncObserverAndPostIfNonNull(mTabSupplierObserver);
 
         mLinkHoverStatusBar = (TextView) statusBarStub.inflate();
@@ -115,18 +120,7 @@ public class LinkHoverStatusBarCoordinator implements TabObserver, View.OnHoverL
         mCurrentUrl = url;
 
         // Cancel any pending animations or runnables from the previous URL update.
-        if (mStatusBarAnimator != null) {
-            mStatusBarAnimator.cancel();
-            mStatusBarAnimator = null;
-        }
-        if (mHideRunnable != null) {
-            mHideRunnable.cancel();
-            mHideRunnable = null;
-        }
-        if (mExpandStatusBarCancelableRunnable != null) {
-            mExpandStatusBarCancelableRunnable.cancel();
-            mExpandStatusBarCancelableRunnable = null;
-        }
+        cancelPendingAnimationsAndRunnables();
 
         if (!url.isEmpty() && DeviceInput.supportsPrecisionPointer()) {
             mLinkHoverStatusBar.setText(mCurrentUrl.getSpec());
@@ -191,32 +185,62 @@ public class LinkHoverStatusBarCoordinator implements TabObserver, View.OnHoverL
                         }
                     });
         } else {
-            Runnable hideStatusBar =
-                    () -> {
-                        mStatusBarAnimator =
-                                mLinkHoverStatusBar
-                                        .animate()
-                                        .alpha(0f)
-                                        .setDuration(FADE_OUT_DURATION_MS)
-                                        .setListener(
-                                                new AnimatorListenerAdapter() {
-                                                    @Override
-                                                    public void onAnimationEnd(Animator animation) {
-                                                        mLinkHoverStatusBar.setVisibility(
-                                                                View.GONE);
-                                                        mStatusBarAnimator = null;
-                                                    }
-                                                });
-                        mStatusBarAnimator.start();
-                    };
-            mHideRunnable =
-                    new CancelableRunnable(
-                            () -> {
-                                hideStatusBar.run();
-                                mHideRunnable = null;
-                            });
-            PostTask.postDelayedTask(TaskTraits.UI_DEFAULT, mHideRunnable, HIDE_DELAY_MS);
+            scheduleHideStatusBar();
         }
+    }
+
+    @Override
+    public void onHidden(Tab tab, @TabHidingType int type) {
+        clearHoverStatusBar();
+    }
+
+    private void clearHoverStatusBar() {
+        if (mCurrentUrl.isEmpty()) return;
+        mCurrentUrl = GURL.emptyGURL();
+        cancelPendingAnimationsAndRunnables();
+        scheduleHideStatusBar();
+    }
+
+    private void cancelPendingAnimationsAndRunnables() {
+        if (mStatusBarAnimator != null) {
+            mStatusBarAnimator.cancel();
+            mStatusBarAnimator = null;
+        }
+        if (mHideRunnable != null) {
+            mHideRunnable.cancel();
+            mHideRunnable = null;
+        }
+        if (mExpandStatusBarCancelableRunnable != null) {
+            mExpandStatusBarCancelableRunnable.cancel();
+            mExpandStatusBarCancelableRunnable = null;
+        }
+    }
+
+    private void scheduleHideStatusBar() {
+        Runnable hideStatusBar =
+                () -> {
+                    mStatusBarAnimator =
+                            mLinkHoverStatusBar
+                                    .animate()
+                                    .alpha(0f)
+                                    .setDuration(FADE_OUT_DURATION_MS)
+                                    .setListener(
+                                            new AnimatorListenerAdapter() {
+                                                @Override
+                                                public void onAnimationEnd(Animator animation) {
+                                                    mLinkHoverStatusBar.setVisibility(View.GONE);
+                                                    mStatusBarAnimator = null;
+                                                }
+                                            });
+                    mStatusBarAnimator.start();
+                };
+        mHideRunnable =
+                new CancelableRunnable(
+                        () -> {
+                            hideStatusBar.run();
+                            mHideRunnable = null;
+                        });
+        PostTask.postDelayedTask(TaskTraits.UI_DEFAULT, mHideRunnable, HIDE_DELAY_MS);
     }
 
     @Override
@@ -264,20 +288,9 @@ public class LinkHoverStatusBarCoordinator implements TabObserver, View.OnHoverL
 
     /** Destroy the coordinator. */
     public void destroy() {
-        if (mExpandStatusBarCancelableRunnable != null) {
-            mExpandStatusBarCancelableRunnable.cancel();
-            mExpandStatusBarCancelableRunnable = null;
-        }
+        cancelPendingAnimationsAndRunnables();
         mCurrentTabObserver.destroy();
         mTabProvider.removeObserver(mTabSupplierObserver);
-        if (mStatusBarAnimator != null) {
-            mStatusBarAnimator.cancel();
-            mStatusBarAnimator = null;
-        }
-        if (mHideRunnable != null) {
-            mHideRunnable.cancel();
-            mHideRunnable = null;
-        }
         if (mTrackedView != null) {
             mTrackedView.removeOnHoverListener(this);
             mTrackedView = null;
