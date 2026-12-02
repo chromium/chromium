@@ -40,6 +40,7 @@ struct DomainInfo;
 
 namespace ttc {
 
+struct OpenUrlPolicyDecision;
 enum class OpenUrlPolicyReason;
 class SessionControllerImpl;
 
@@ -109,6 +110,7 @@ class ToolController {
   void ContinueOpenUrlAfterLookalikeCheck(
       GURL parsed_url,
       bool new_tab,
+      OpenUrlPolicyDecision decision,
       ToolResponseCallback callback,
       const std::vector<lookalikes::DomainInfo>& engaged_sites);
   void RejectOpenUrl(OpenUrlPolicyReason reason,

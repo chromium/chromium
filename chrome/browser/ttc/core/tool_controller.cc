@@ -864,7 +864,7 @@ void ToolController::OpenUrl(const base::DictValue& arguments,
   }
 
   if (base::FeatureList::IsEnabled(kTtcOpenUrlValidation)) {
-    const OpenUrlPolicyDecision decision = EvaluateOpenUrlPolicy(parsed_url);
+    OpenUrlPolicyDecision decision = EvaluateOpenUrlPolicy(parsed_url);
     switch (decision.action) {
       case OpenUrlPolicyAction::kRejectScheme:
         RejectOpenUrl(decision.reason,
@@ -885,8 +885,6 @@ void ToolController::OpenUrl(const base::DictValue& arguments,
         return;
       case OpenUrlPolicyAction::kAllow:
       case OpenUrlPolicyAction::kFallbackToSearch:
-        // TODO(b/560189107): Route `kFallbackToSearch` to default search in
-        // CL 3.
         break;
     }
 
@@ -897,12 +895,12 @@ void ToolController::OpenUrl(const base::DictValue& arguments,
       lookalike_service.ForceUpdateEngagedSites(
           base::BindOnce(&ToolController::ContinueOpenUrlAfterLookalikeCheck,
                          weak_factory_.GetWeakPtr(), std::move(parsed_url),
-                         *new_tab, std::move(callback)));
+                         *new_tab, std::move(decision), std::move(callback)));
       return;
     }
     ContinueOpenUrlAfterLookalikeCheck(
-        std::move(parsed_url), *new_tab, std::move(callback),
-        lookalike_service.GetLatestEngagedSites());
+        std::move(parsed_url), *new_tab, std::move(decision),
+        std::move(callback), lookalike_service.GetLatestEngagedSites());
     return;
   }
 
@@ -918,6 +916,7 @@ void ToolController::OpenUrl(const base::DictValue& arguments,
 void ToolController::ContinueOpenUrlAfterLookalikeCheck(
     GURL parsed_url,
     bool new_tab,
+    OpenUrlPolicyDecision decision,
     ToolResponseCallback callback,
     const std::vector<lookalikes::DomainInfo>& engaged_sites) {
   LookalikeUrlService& lookalike_service =
@@ -936,11 +935,33 @@ void ToolController::ContinueOpenUrlAfterLookalikeCheck(
     return;
   }
 
+  CHECK(decision.action == OpenUrlPolicyAction::kAllow ||
+        decision.action == OpenUrlPolicyAction::kFallbackToSearch);
+
+  GURL target_url = std::move(parsed_url);
+  if (decision.action == OpenUrlPolicyAction::kFallbackToSearch) {
+    base::expected<GURL, actor::mojom::ActionResultPtr> search_url =
+        actor::PerformSearchToolRequest::ResolveDefaultSearchUrl(
+            *GetProfile(), decision.fallback_search_query);
+    if (!search_url.has_value()) {
+      std::move(callback).Run(ToolResponse::Error(search_url.error()->code,
+                                                  search_url.error()->message));
+      return;
+    }
+    session_controller_->GetJournal().Log(
+        "TtcOpenUrlFallbackToSearch",
+        actor::JournalDetailsBuilder()
+            .Add("reason", ToStringView(decision.reason))
+            .Add("query", decision.fallback_search_query)
+            .Build());
+    target_url = std::move(*search_url);
+  }
+
   PerformActionOnTrackedContents(
-      [&parsed_url, new_tab](actor::ActorSurfaceHandle actor_surface_handle)
+      [&target_url, new_tab](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
         return std::make_unique<actor::OpenUrlToolRequest>(actor_surface_handle,
-                                                           parsed_url, new_tab);
+                                                           target_url, new_tab);
       },
       std::move(callback));
 }

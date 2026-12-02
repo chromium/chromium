@@ -12,6 +12,7 @@
 
 #include "base/check_deref.h"
 #include "base/command_line.h"
+#include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
@@ -40,7 +41,10 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -62,6 +66,22 @@ class TtcSitePolicyBrowserTest : public TtcCoreBrowserTestBase {
     // For actor test pages such as /actor/blank.html.
     embedded_https_test_server().ServeFilesFromSourceDirectory(
         "components/test/data");
+    embedded_https_test_server().RegisterRequestHandler(base::BindRepeating(
+        [](net::EmbeddedTestServer* server,
+           const net::test_server::HttpRequest& request)
+            -> std::unique_ptr<net::test_server::HttpResponse> {
+          if (request.relative_url != "/redirect-to-foo") {
+            return nullptr;
+          }
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_FOUND);
+          response->AddCustomHeader(
+              "Location",
+              server->GetURL("foo.com", "/actor/blank.html").spec());
+          return response;
+        },
+        base::Unretained(&embedded_https_test_server())));
     ASSERT_TRUE(embedded_https_test_server().Start());
   }
 
@@ -252,8 +272,8 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicyNavigationGatingBrowserTest,
   auto* session_controller = ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
 
-  const GURL redirect_url = embedded_https_test_server().GetURL(
-      "bar.com", "/cross-site/foo.com/actor/blank.html");
+  const GURL redirect_url =
+      embedded_https_test_server().GetURL("bar.com", "/redirect-to-foo");
   const GURL new_origin_url =
       embedded_https_test_server().GetURL("foo.com", "/actor/blank.html");
 
@@ -343,7 +363,7 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicySensitiveSiteBrowserTest,
   SessionController& session_controller = StartSessionWithMockDelegate();
 
   const GURL sensitive_url =
-      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html");
+      embedded_https_test_server().GetURL("foo.com", "/title1.html");
   EXPECT_CALL(mock_delegate_,
               RequestToShowUserConfirmationDialog(
                   testing::_, url::Origin::Create(sensitive_url),

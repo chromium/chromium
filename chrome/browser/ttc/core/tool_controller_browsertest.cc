@@ -947,21 +947,31 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
 
   // "goolge.com" passes EvaluateOpenUrlPolicy()'s skeleton check but triggers
   // LookalikeUrlService's character-swap check against the top-500 test list.
-  base::test::TestFuture<ToolResponse> future;
-  ToolRequest tool_request;
-  tool_request.name = std::string(actor::OpenUrlToolRequest::kModelFacingName);
-  tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam,
-                             "https://goolge.com/");
-  tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam, true);
+  // Include a query-bearing URL to verify lookalike rejection runs before
+  // search fallback.
+  constexpr std::string_view kLookalikeUrls[] = {
+      "https://goolge.com/",
+      "https://goolge.com/login?secret=1",
+  };
 
-  ProcessToolCall(session_controller, std::move(tool_request),
-                  future.GetCallback());
+  for (std::string_view url_str : kLookalikeUrls) {
+    SCOPED_TRACE(url_str);
+    base::test::TestFuture<ToolResponse> future;
+    ToolRequest tool_request;
+    tool_request.name =
+        std::string(actor::OpenUrlToolRequest::kModelFacingName);
+    tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam, url_str);
+    tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam, true);
 
-  ToolResponse response = future.Take();
-  EXPECT_TOOL_ERROR(response,
-                    actor::mojom::ActionResultCode::kActionsBlockedForSiteRisk);
-  EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
-  EXPECT_EQ(web_contents()->GetLastCommittedURL(), start_url);
+    ProcessToolCall(session_controller, std::move(tool_request),
+                    future.GetCallback());
+
+    ToolResponse response = future.Take();
+    EXPECT_TOOL_ERROR(
+        response, actor::mojom::ActionResultCode::kActionsBlockedForSiteRisk);
+    EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+    EXPECT_EQ(web_contents()->GetLastCommittedURL(), start_url);
+  }
   LookalikeTestHelper::TearDownLookalikeTestParams();
 }
 
@@ -1002,6 +1012,116 @@ IN_PROC_BROWSER_TEST_F(ToolControllerOpenUrlValidationDisabledBrowserTest,
 
   EXPECT_TRUE(future.Take().Ok());
   EXPECT_EQ(web_contents()->GetLastCommittedURL(), target_url);
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       OpenUrlFallsBackToSanitizedSearch) {
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(template_url_service);
+  search_test_utils::WaitForTemplateURLServiceToLoad(template_url_service);
+
+  TemplateURLData data;
+  data.SetShortName(u"test");
+  data.SetKeyword(u"test");
+  data.SetURL(embedded_https_test_server()
+                  .GetURL("search.example.com", "/title1.html?q={searchTerms}")
+                  .spec());
+  TemplateURL* template_url =
+      template_url_service->Add(std::make_unique<TemplateURL>(data));
+  ASSERT_TRUE(template_url);
+  template_url_service->SetUserSelectedDefaultSearchProvider(template_url);
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  struct {
+    std::string_view input_url;
+    bool new_tab;
+    std::string_view expected_encoded_query;
+  } constexpr kCases[] = {
+      // Query params are stripped; host + clean first segment remain.
+      {"https://netflix.com/tv8?secret=token123", false, "netflix.com%2Ftv8"},
+      // New tab is preserved on search fallback.
+      {"https://example.com/shop/checkout/secret", true, "example.com%2Fshop"},
+      // Multi-label subdomain is stripped to eTLD+1 in fallback query.
+      {"https://secret.sub.example.com/page", false, "example.com%2Fpage"},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.input_url);
+    const int tab_count_before = tab_list()->GetTabCount();
+    base::test::TestFuture<ToolResponse> future;
+    ToolRequest tool_request;
+    tool_request.name =
+        std::string(actor::OpenUrlToolRequest::kModelFacingName);
+    tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam,
+                               test_case.input_url);
+    tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam,
+                               test_case.new_tab);
+
+    ProcessToolCall(session_controller, std::move(tool_request),
+                    future.GetCallback());
+
+    EXPECT_TRUE(future.Take().Ok());
+    EXPECT_EQ(tab_list()->GetTabCount(),
+              tab_count_before + (test_case.new_tab ? 1 : 0));
+    EXPECT_EQ(web_contents()->GetLastCommittedURL(),
+              embedded_https_test_server().GetURL(
+                  "search.example.com",
+                  base::StrCat(
+                      {"/title1.html?q=", test_case.expected_encoded_query})));
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       OpenUrlFallbackFailsClosedWithoutSearchProvider) {
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+  const int initial_tab_count = tab_list()->GetTabCount();
+
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(template_url_service);
+  search_test_utils::WaitForTemplateURLServiceToLoad(template_url_service);
+
+  // Set a default search provider whose URL omits `{searchTerms}` so
+  // `ResolveDefaultSearchUrl()` fails and `open_url` fails closed.
+  TemplateURLData data;
+  data.SetShortName(u"broken");
+  data.SetKeyword(u"broken");
+  data.SetURL(
+      embedded_https_test_server().GetURL("search.example.com", "/").spec());
+  TemplateURL* template_url =
+      template_url_service->Add(std::make_unique<TemplateURL>(data));
+  ASSERT_TRUE(template_url);
+  template_url_service->SetUserSelectedDefaultSearchProvider(template_url);
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name = std::string(actor::OpenUrlToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam,
+                             "https://netflix.com/tv8?secret=token123");
+  tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam, true);
+
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  ToolResponse response = future.Take();
+  EXPECT_TOOL_ERROR(response,
+                    actor::mojom::ActionResultCode::kSearchUrlGenerationFailed);
+  EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), start_url);
 }
 
 IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, FindAndHighlight) {
@@ -1808,11 +1928,11 @@ IN_PROC_BROWSER_TEST_F(ToolControllerSkipObservationDelayBrowserTest,
 
   // The target page has an iframe whose navigation is held by
   // `subframe_manager` and never resumed, so the load event never fires.
-  const GURL target_url = embedded_https_test_server().GetURL(
-      "example.com", "/actor/simple_iframe.html");
+  const GURL target_url =
+      embedded_https_test_server().GetURL("example.com", "/iframe.html");
   content::TestNavigationManager subframe_manager(
       web_contents(),
-      embedded_https_test_server().GetURL("example.com", "/actor/blank.html"));
+      embedded_https_test_server().GetURL("example.com", "/title1.html"));
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
   tool_request.name = std::string(actor::OpenUrlToolRequest::kModelFacingName);
