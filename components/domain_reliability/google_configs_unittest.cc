@@ -56,6 +56,12 @@ TEST(DomainReliabilityGoogleConfigsTest, MaybeGetGoogleConfig) {
   EXPECT_EQ(host, config->origin.host());
   EXPECT_FALSE(config->include_subdomains);
   EXPECT_FALSE(HasSameOriginCollector(config.get()));
+
+  // Sorted table boundary hits and misses.
+  EXPECT_TRUE(MaybeGetGoogleConfig("ytimg.com"));
+  EXPECT_FALSE(MaybeGetGoogleConfig(""));
+  EXPECT_FALSE(MaybeGetGoogleConfig("0.example"));
+  EXPECT_FALSE(MaybeGetGoogleConfig("zzz.example"));
 }
 
 TEST(DomainReliabilityGoogleConfigsTest, MaybeGetGoogleConfigSubdomains) {
