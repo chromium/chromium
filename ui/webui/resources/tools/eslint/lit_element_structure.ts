@@ -554,20 +554,14 @@ export const litElementStructureRule = ESLintUtils.RuleCreator.withoutDocs<
         METHOD_DEFINITION_SELECTOR_TEMPLATE.replace(
             '{{methodDefinition}}', METHOD_DEFINITION_ORDER_REGEX);
 
-    const ALL_LIFECYCLE_METHODS_REGEX =
+    const LIFECYCLE_METHODS_REGEX =
         '^(connectedCallback|disconnectedCallback|willUpdate|firstUpdated|updated)$';
-    const ALL_LIFECYCLE_METHOD_DEFINITION_SELECTOR =
-        METHOD_DEFINITION_SELECTOR_TEMPLATE.replace(
-            '{{methodDefinition}}', ALL_LIFECYCLE_METHODS_REGEX);
-
-    const SUPER_CALL_REQUIRED_REGEX =
-        '^(connectedCallback|disconnectedCallback|willUpdate|updated)$';
     const LIFECYCLE_METHOD_DEFINITION_SELECTOR =
         METHOD_DEFINITION_SELECTOR_TEMPLATE.replace(
-            '{{methodDefinition}}', SUPER_CALL_REQUIRED_REGEX);
+            '{{methodDefinition}}', LIFECYCLE_METHODS_REGEX);
     const LIFECYCLE_METHOD_SUPER_CALL_SELECTOR = `${
         LIFECYCLE_METHOD_DEFINITION_SELECTOR} > FunctionExpression > BlockStatement CallExpression > MemberExpression[object.type="Super"][property.name=/${
-        SUPER_CALL_REQUIRED_REGEX}/]`;
+        LIFECYCLE_METHODS_REGEX}/]`;
 
     // Info about all the CrLitElement subclass definitions encountered in this
     // file.
@@ -632,19 +626,12 @@ export const litElementStructureRule = ESLintUtils.RuleCreator.withoutDocs<
 
         currentClassInfo.runConstructorParamsCheck(node);
       },
-      [ALL_LIFECYCLE_METHOD_DEFINITION_SELECTOR](
-          node: TSESTree.MethodDefinition) {
-        if (!currentClassInfo) {
-          return;
-        }
-
-        currentClassInfo.runEmptyLifecycleMethodCheck(node);
-      },
       [LIFECYCLE_METHOD_DEFINITION_SELECTOR](node: TSESTree.MethodDefinition) {
         if (!currentClassInfo) {
           return;
         }
 
+        currentClassInfo.runEmptyLifecycleMethodCheck(node);
         assert.ok(isIdentifier(node.key));
         currentClassInfo.superCallRequired.add(node.key.name);
       },

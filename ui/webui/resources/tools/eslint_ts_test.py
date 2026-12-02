@@ -369,6 +369,7 @@ class EslintTsTest(unittest.TestCase):
       'connectedCallback',
       'disconnectedCallback',
       'willUpdate',
+      'firstUpdated',
       'updated',
     ]
 

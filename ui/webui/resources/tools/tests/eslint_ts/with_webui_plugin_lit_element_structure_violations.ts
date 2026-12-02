@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 // Test file for @webui-eslint/lit-element-structure
 
@@ -57,6 +58,7 @@ export class TestError5Element extends CrLitElement {
   override connectedCallback() {}
   override disconnectedCallback() {}
   override willUpdate() {}
+  override firstUpdated() {}
   override updated() {}
 }
 
@@ -109,7 +111,9 @@ export class TestError6Element extends CrLitElement {
     super.updated();
   }
 
-  override firstUpdated() {}
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
+  }
 
   // Test case where CustomEvent is used with a function parameter.
   protected onFoo_(someEvent: CustomEvent) {
@@ -345,7 +349,8 @@ export class TestNoError3Element extends CrLitElement {
     this.bar_ = 2;
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.bar_ = 3;
   }
 
