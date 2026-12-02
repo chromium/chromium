@@ -486,7 +486,7 @@ uint32_t AlgorithmIdForWireFormat(WebCryptoAlgorithmId id) {
     case kWebCryptoAlgorithmIdMlKem1024:
       return kMlKem1024Tag;
     case kWebCryptoAlgorithmIdMlKem768X25519:
-      return kMlKem1024Tag;
+      return kMlKem768X25519Tag;
   }
   NOTREACHED() << "Unknown algorithm ID " << id;
 }
