@@ -833,6 +833,12 @@ rust_static_library("rust_jpeg_ffi") {
     "//third_party/rust/zune_core/v0_5:lib",
     "//third_party/rust/zune_jpeg/v0_5:lib",
   ]
+
+  # Generic decoding is instantiated here, so optimize this crate as well as
+  # zune-jpeg. Use optimize_speed even in release builds to avoid optimizing
+  # hot decoding code for size on platforms such as 32-bit Android.
+  configs -= [ "//build/config/compiler:default_optimization" ]
+  configs += [ "//build/config/compiler:optimize_speed" ]
   configs -= [ "//build/config/compiler:chromium_code" ]
   configs += [
     ":skia_config",
