@@ -65,6 +65,7 @@ public class PageInfoHistoryController
             PageInfoRowView rowView,
             PageInfoControllerDelegate delegate,
             Supplier<@Nullable Tab> tabSupplier) {
+        assert !delegate.isIncognito();
         mMainController = mainController;
         mRowView = rowView;
         mDelegate = delegate;
@@ -87,7 +88,6 @@ public class PageInfoHistoryController
 
     @Override
     public View createViewForSubpage(ViewGroup parent) {
-        assert !mDelegate.isIncognito();
         Profile profile = (Profile) mDelegate.getBrowserContext();
         mContentManager =
                 HistoryContentManager.createForPageInfo(
@@ -141,10 +141,7 @@ public class PageInfoHistoryController
     private void setupHistoryRow() {
         PageInfoRowView.ViewParams rowParams = new PageInfoRowView.ViewParams();
         rowParams.title = getRowTitle();
-        rowParams.visible =
-                rowParams.title != null
-                        && mDelegate.isSiteSettingsAvailable()
-                        && !mDelegate.isIncognito();
+        rowParams.visible = rowParams.title != null && mDelegate.isSiteSettingsAvailable();
         rowParams.iconResId = R.drawable.ic_history_24dp;
         rowParams.decreaseIconSize = true;
         rowParams.clickCallback = this::launchSubpage;

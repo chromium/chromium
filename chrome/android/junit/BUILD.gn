@@ -1091,6 +1091,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/page_info/PageInfoConnectionControllerUnitTest.java",
       "src/org/chromium/chrome/browser/page_info/PageInfoConnectionSecurityControllerUnitTest.java",
       "src/org/chromium/chrome/browser/page_info/PageInfoCookiesSettingsUnitTest.java",
+      "src/org/chromium/chrome/browser/page_info/PageInfoHistoryControllerUnitTest.java",
       "src/org/chromium/chrome/browser/page_info/PageInfoPermissionsControllerTest.java",
       "src/org/chromium/chrome/browser/page_info/PageInfoPermissionsControllerUnitTest.java",
       "src/org/chromium/chrome/browser/page_info/PageInfoPreferenceSubpageControllerTest.java",
@@ -1099,6 +1100,7 @@ if (is_android) {
 
     deps = [
       ":chrome_junit_tests_helper",
+      "//chrome/browser/ui/android/page_info:java",
       "//components/permissions/android:java",
       "//ui/android:ui_android_features_java",
     ]

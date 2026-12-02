@@ -286,13 +286,16 @@ public class ChromePageInfoControllerDelegate extends PageInfoControllerDelegate
         Collection<PageInfoSubpageController> controllers = new ArrayList<>();
 
         // Add history row.
-        final Tab tab = TabUtils.fromWebContents(mWebContents);
-        var historyRow = new PageInfoRowView(rowWrapper.getContext(), null);
-        historyRow.setId(PageInfoHistoryController.HISTORY_ROW_ID);
-        rowWrapper.addView(historyRow);
-        controllers.add(
-                new PageInfoHistoryController(
-                        mainController, historyRow, this, SupplierUtils.of(tab)));
+        if (!isIncognito()) {
+            final Tab tab = TabUtils.fromWebContents(mWebContents);
+            PageInfoRowView historyRow =
+                    new PageInfoRowView(rowWrapper.getContext(), /* attrs= */ null);
+            historyRow.setId(PageInfoHistoryController.HISTORY_ROW_ID);
+            rowWrapper.addView(historyRow);
+            controllers.add(
+                    new PageInfoHistoryController(
+                            mainController, historyRow, this, SupplierUtils.of(tab)));
+        }
 
         if (PageInfoAboutThisSiteController.isFeatureEnabled()
                 && (mEphemeralTabCoordinatorSupplier != null || mTabCreator != null)) {
