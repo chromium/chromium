@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/base64.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/callback_helpers.h"
@@ -34,6 +35,7 @@
 #include "testing/libfuzzer/research/domatolpm/domatolpm.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/geometry/rect.h"
 
 namespace {
@@ -306,6 +308,18 @@ void GeolocationElementCssFuzzer::OnScreenshotCaptured(
   // fixed.
   int text_islands = CountColorIslands(bitmap, text_color, kColorTolerance);
   int bg_islands = CountColorIslands(bitmap, bg_color, kColorTolerance);
+
+  // TODO(crbug.com/590064400): Remove once we understand why the island counts
+  // are intermittently wrong on ClusterFuzz.
+  if (text_islands != kExpectedTextIslands ||
+      bg_islands != kExpectedBgIslands) {
+    std::optional<std::vector<uint8_t>> png = gfx::PNGCodec::EncodeBGRASkBitmap(
+        bitmap, /*discard_transparency=*/false);
+    LOG(ERROR) << "Island count mismatch: text=" << text_islands
+               << ", background=" << bg_islands
+               << ", screenshot: data:image/png;base64,"
+               << (png ? base::Base64Encode(*png) : "");
+  }
 
   CHECK_EQ(text_islands, kExpectedTextIslands);
   CHECK_EQ(bg_islands, kExpectedBgIslands);
