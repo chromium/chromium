@@ -11,6 +11,7 @@
 #import "base/test/ios/wait_util.h"
 #import "base/time/time.h"
 #import "components/omnibox/browser/aim_eligibility_service_features.h"
+#import "components/omnibox/browser/omnibox_pref_names.h"
 #import "components/omnibox/common/composebox_features.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_constants.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
@@ -1836,7 +1837,11 @@ void RemoveSharedTab(NSString* title) {
   VerifySharedTabs(@[], @[ kPonyPageTitle ],
                    /*dismissAfterVerification=*/YES);
 
-  // 6. Explicitly re-add pony.html manually via the Tab Picker.
+  // 6. Explicitly re-add pony.html manually via the Tab Picker. Refocus the
+  // input plate first so the plus button is unhidden if dismissing the plus
+  // menu resigned first responder.
+  [[EarlGrey selectElementWithMatcher:cobrowseOmniboxLarge]
+      performAction:grey_tap()];
   OpenComposeboxTabPicker();
   SelectTabInTabPickerWithTitle(kPonyPageTitle);
   [[EarlGrey
@@ -2207,6 +2212,35 @@ void RemoveSharedTab(NSString* title) {
   // scrolling.
   VerifySharedTabs(expectedTitles, @[],
                    /*dismissAfterVerification=*/YES);
+}
+
+@end
+
+#pragma mark - Bottom Omnibox Tests
+
+// Test suite for Assistant AIM with bottom omnibox enabled. Inherits all tests
+// from `AssistantAIMTestCase`.
+@interface AssistantAIMBottomOmniboxTestCase : AssistantAIMTestCase
+@end
+
+@implementation AssistantAIMBottomOmniboxTestCase
+
++ (NSArray*)testInvocations {
+  if (![ChromeEarlGrey isBottomOmniboxAvailable]) {
+    return @[];
+  }
+  return [super testInvocations];
+}
+
+- (void)setUp {
+  [super setUp];
+  [ChromeEarlGrey setBoolValue:YES
+             forLocalStatePref:omnibox::kIsOmniboxInBottomPosition];
+  GREYWaitForAppToIdle(@"App failed to idle");
+  [self addTeardownBlock:^{
+    [ChromeEarlGrey
+        resetDataForLocalStatePref:omnibox::kIsOmniboxInBottomPosition];
+  }];
 }
 
 @end
