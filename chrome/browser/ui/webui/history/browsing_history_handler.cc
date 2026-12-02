@@ -177,7 +177,9 @@ void GetDeviceNameAndType(const syncer::DeviceInfoTracker* tracker,
   // DeviceInfoTracker must be syncing in order for remote history entries to
   // be available.
   CHECK(tracker, base::NotFatalUntil::M162);
-  CHECK(tracker->IsSyncing(), base::NotFatalUntil::M162);
+  // TODO(crbug.com/588706732): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(tracker->IsSyncing());
 
   const syncer::DeviceInfo* device_info =
       tracker->GetChromeDeviceInfo(client_id);
