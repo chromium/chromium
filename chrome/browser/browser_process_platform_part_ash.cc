@@ -204,9 +204,10 @@ void BrowserProcessPlatformPart::DestroyUserManager() {
 
 void BrowserProcessPlatformPart::
     InitializeDeviceRestrictionScheduleController() {
+  CHECK(!device_restriction_schedule_controller_);
   device_restriction_schedule_controller_ =
-      policy::DeviceRestrictionScheduleController::Create(
-          CHECK_DEREF(g_browser_process->local_state()));
+      std::make_unique<policy::DeviceRestrictionScheduleController>(
+          g_browser_process->local_state());
 }
 
 void BrowserProcessPlatformPart::ShutdownDeviceRestrictionScheduleController() {

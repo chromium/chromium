@@ -106,7 +106,8 @@ class DeviceRestrictionScheduleControllerTest : public testing::Test {
   }
 
   void SetUp() override {
-    controller_ = DeviceRestrictionScheduleController::Create(local_state_);
+    controller_ =
+        std::make_unique<DeviceRestrictionScheduleController>(&local_state_);
     controller_->AddObserver(&observer_);
   }
 

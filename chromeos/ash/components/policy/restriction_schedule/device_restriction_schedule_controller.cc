@@ -7,8 +7,10 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/i18n/time_formatting.h"
 #include "base/location.h"
@@ -40,8 +42,6 @@ using ::policy::weekly_time::GetNextEvent;
 using ::policy::weekly_time::IntervalsContainTime;
 using Day = ::policy::WeeklyTimeChecked::Day;
 
-enum class State { kRegular, kRestricted };
-
 int GetDayOfWeekStringId(Day day_of_week) {
   switch (day_of_week) {
     case Day::kMonday:
@@ -61,77 +61,41 @@ int GetDayOfWeekStringId(Day day_of_week) {
   }
 }
 
-class DeviceRestrictionScheduleControllerImpl
-    : public DeviceRestrictionScheduleController {
- public:
-  explicit DeviceRestrictionScheduleControllerImpl(PrefService& local_state);
+}  // namespace
 
-  DeviceRestrictionScheduleControllerImpl(
-      const DeviceRestrictionScheduleControllerImpl&) = delete;
-  DeviceRestrictionScheduleControllerImpl& operator=(
-      const DeviceRestrictionScheduleControllerImpl&) = delete;
-
-  bool RestrictionScheduleEnabled() const override;
-  std::u16string RestrictionScheduleEndDay() const override;
-  std::u16string RestrictionScheduleEndTime() const override;
-  std::optional<base::Time> NextRestrictionScheduleStartTime() const override;
-
-  void SetClockForTesting(const base::Clock& clock) override;
-  void SetMessageUpdateTimerForTesting(
-      std::unique_ptr<base::WallClockTimer> timer) override;
-
-  using DeviceRestrictionScheduleController::Observer;
-  void AddObserver(Observer* observer) override;
-  void RemoveObserver(Observer* observer) override;
-
- private:
-  void OnPolicyUpdated();
-  void Run();
-
-  void RestrictionScheduleMessageChanged();
-
-  std::optional<base::Time> GetNextRunTime(base::Time current_time) const;
-  State GetCurrentState(base::Time current_time) const;
-  bool UpdateIntervalsIfChanged(const base::ListValue& policy_value);
-
-  void StartRunTimer(base::Time next_run_time);
-  void StartMessageUpdateTimer(base::Time current_time);
-
-  PrefChangeRegistrar registrar_;
-  base::ObserverList<Observer> observers_;
-  raw_ref<const base::Clock> clock_{*base::DefaultClock::GetInstance()};
-
-  std::vector<WeeklyTimeIntervalChecked> intervals_;
-  State state_ = State::kRegular;
-  std::optional<base::Time> next_run_time_;
-
-  base::WallClockTimer run_timer_;
-  std::unique_ptr<base::WallClockTimer> message_update_timer_ =
-      std::make_unique<base::WallClockTimer>();
-};
-
-DeviceRestrictionScheduleControllerImpl::
-    DeviceRestrictionScheduleControllerImpl(PrefService& local_state) {
-  registrar_.Init(&local_state);
+DeviceRestrictionScheduleController::DeviceRestrictionScheduleController(
+    PrefService* local_state)
+    : clock_(*base::DefaultClock::GetInstance()),
+      message_update_timer_(std::make_unique<base::WallClockTimer>()) {
+  CHECK(local_state);
+  registrar_.Init(local_state);
   // `base::Unretained` is safe here because `this` outlives `registrar_` which
   // unregisters the observer when it is destroyed.
-  registrar_.Add(chromeos::prefs::kDeviceRestrictionSchedule,
-                 base::BindRepeating(
-                     &DeviceRestrictionScheduleControllerImpl::OnPolicyUpdated,
-                     base::Unretained(this)));
+  registrar_.Add(
+      chromeos::prefs::kDeviceRestrictionSchedule,
+      base::BindRepeating(&DeviceRestrictionScheduleController::OnPolicyUpdated,
+                          base::Unretained(this)));
 
   OnPolicyUpdated();
 }
 
-bool DeviceRestrictionScheduleControllerImpl::RestrictionScheduleEnabled()
-    const {
+DeviceRestrictionScheduleController::~DeviceRestrictionScheduleController() =
+    default;
+
+// static
+void DeviceRestrictionScheduleController::RegisterLocalStatePrefs(
+    PrefRegistrySimple* registry) {
+  registry->RegisterListPref(chromeos::prefs::kDeviceRestrictionSchedule);
+}
+
+bool DeviceRestrictionScheduleController::RestrictionScheduleEnabled() const {
   return state_ == State::kRestricted;
 }
 
 // Returns "Today", "Tomorrow", or the specific day of week with a preposition
 // for later days (eg. "on Wednesday").
-std::u16string
-DeviceRestrictionScheduleControllerImpl::RestrictionScheduleEndDay() const {
+std::u16string DeviceRestrictionScheduleController::RestrictionScheduleEndDay()
+    const {
   const WeeklyTimeChecked current_weekly_time =
       WeeklyTimeChecked::FromTimeAsLocalTime(clock_->Now());
   std::optional<WeeklyTimeChecked> next_event =
@@ -156,8 +120,8 @@ DeviceRestrictionScheduleControllerImpl::RestrictionScheduleEndDay() const {
   return l10n_util::GetStringUTF16(GetDayOfWeekStringId(week_day_next_event));
 }
 
-std::u16string
-DeviceRestrictionScheduleControllerImpl::RestrictionScheduleEndTime() const {
+std::u16string DeviceRestrictionScheduleController::RestrictionScheduleEndTime()
+    const {
   if (state_ == State::kRegular || !next_run_time_.has_value()) {
     return std::u16string();
   }
@@ -165,34 +129,33 @@ DeviceRestrictionScheduleControllerImpl::RestrictionScheduleEndTime() const {
 }
 
 std::optional<base::Time>
-DeviceRestrictionScheduleControllerImpl::NextRestrictionScheduleStartTime()
-    const {
+DeviceRestrictionScheduleController::NextRestrictionScheduleStartTime() const {
   if (state_ == State::kRestricted) {
     return std::nullopt;
   }
   return next_run_time_;
 }
 
-void DeviceRestrictionScheduleControllerImpl::SetClockForTesting(
+void DeviceRestrictionScheduleController::SetClockForTesting(
     const base::Clock& clock) {
   clock_ = clock;
 }
 
-void DeviceRestrictionScheduleControllerImpl::SetMessageUpdateTimerForTesting(
+void DeviceRestrictionScheduleController::SetMessageUpdateTimerForTesting(
     std::unique_ptr<base::WallClockTimer> timer) {
+  CHECK(timer);
   message_update_timer_ = std::move(timer);
 }
 
-void DeviceRestrictionScheduleControllerImpl::AddObserver(Observer* observer) {
+void DeviceRestrictionScheduleController::AddObserver(Observer* observer) {
   observers_.AddObserver(observer);
 }
 
-void DeviceRestrictionScheduleControllerImpl::RemoveObserver(
-    Observer* observer) {
+void DeviceRestrictionScheduleController::RemoveObserver(Observer* observer) {
   observers_.RemoveObserver(observer);
 }
 
-void DeviceRestrictionScheduleControllerImpl::OnPolicyUpdated() {
+void DeviceRestrictionScheduleController::OnPolicyUpdated() {
   const base::ListValue& policy_value =
       registrar_.prefs()->GetList(chromeos::prefs::kDeviceRestrictionSchedule);
 
@@ -203,7 +166,7 @@ void DeviceRestrictionScheduleControllerImpl::OnPolicyUpdated() {
   Run();
 }
 
-void DeviceRestrictionScheduleControllerImpl::Run() {
+void DeviceRestrictionScheduleController::Run() {
   // Reset any potentially running timers.
   run_timer_.Stop();
   message_update_timer_->Stop();
@@ -230,16 +193,14 @@ void DeviceRestrictionScheduleControllerImpl::Run() {
                     state_ == State::kRestricted);
 }
 
-void DeviceRestrictionScheduleControllerImpl::
-    RestrictionScheduleMessageChanged() {
+void DeviceRestrictionScheduleController::RestrictionScheduleMessageChanged() {
   observers_.Notify(&Observer::OnRestrictionScheduleMessageChanged);
   StartMessageUpdateTimer(clock_->Now());
 }
 
 // TODO(isandrk): Pass in `intervals_` and convert to pure function in the empty
 // namespace.
-std::optional<base::Time>
-DeviceRestrictionScheduleControllerImpl::GetNextRunTime(
+std::optional<base::Time> DeviceRestrictionScheduleController::GetNextRunTime(
     base::Time current_time) const {
   const WeeklyTimeChecked current_weekly_time_checked =
       WeeklyTimeChecked::FromTimeAsLocalTime(current_time);
@@ -256,7 +217,8 @@ DeviceRestrictionScheduleControllerImpl::GetNextRunTime(
 
 // TODO(isandrk): Pass in `intervals_` and convert to pure function in the empty
 // namespace.
-State DeviceRestrictionScheduleControllerImpl::GetCurrentState(
+DeviceRestrictionScheduleController::State
+DeviceRestrictionScheduleController::GetCurrentState(
     base::Time current_time) const {
   auto current_weekly_time_checked =
       WeeklyTimeChecked::FromTimeAsLocalTime(current_time);
@@ -265,7 +227,7 @@ State DeviceRestrictionScheduleControllerImpl::GetCurrentState(
              : State::kRegular;
 }
 
-bool DeviceRestrictionScheduleControllerImpl::UpdateIntervalsIfChanged(
+bool DeviceRestrictionScheduleController::UpdateIntervalsIfChanged(
     const base::ListValue& policy_value) {
   std::vector<WeeklyTimeIntervalChecked> new_intervals;
   auto intervals_opt = ExtractIntervalsFromList(policy_value);
@@ -283,15 +245,15 @@ bool DeviceRestrictionScheduleControllerImpl::UpdateIntervalsIfChanged(
   return true;
 }
 
-void DeviceRestrictionScheduleControllerImpl::StartRunTimer(
+void DeviceRestrictionScheduleController::StartRunTimer(
     base::Time next_run_time) {
   // `this` outlives `run_timer_`.
   run_timer_.Start(FROM_HERE, next_run_time,
-                   base::BindOnce(&DeviceRestrictionScheduleControllerImpl::Run,
+                   base::BindOnce(&DeviceRestrictionScheduleController::Run,
                                   base::Unretained(this)));
 }
 
-void DeviceRestrictionScheduleControllerImpl::StartMessageUpdateTimer(
+void DeviceRestrictionScheduleController::StartMessageUpdateTimer(
     base::Time current_time) {
   if (!next_run_time_.has_value()) {
     // Sanity check, should never happen.
@@ -323,23 +285,9 @@ void DeviceRestrictionScheduleControllerImpl::StartMessageUpdateTimer(
   // `this` outlives `message_update_timer_`.
   message_update_timer_->Start(
       FROM_HERE, update_time,
-      base::BindOnce(&DeviceRestrictionScheduleControllerImpl::
+      base::BindOnce(&DeviceRestrictionScheduleController::
                          RestrictionScheduleMessageChanged,
                      base::Unretained(this)));
-}
-
-}  // namespace
-
-// static
-std::unique_ptr<DeviceRestrictionScheduleController>
-DeviceRestrictionScheduleController::Create(PrefService& local_state) {
-  return std::make_unique<DeviceRestrictionScheduleControllerImpl>(local_state);
-}
-
-// static
-void DeviceRestrictionScheduleController::RegisterLocalStatePrefs(
-    PrefRegistrySimple* registry) {
-  registry->RegisterListPref(chromeos::prefs::kDeviceRestrictionSchedule);
 }
 
 }  // namespace policy

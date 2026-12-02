@@ -20,7 +20,6 @@ source_set("restriction_schedule") {
 
   public_deps = [
     "//base",
-    "//chromeos/resources:strings",
     "//components/prefs",
   ]
 
@@ -28,6 +27,7 @@ source_set("restriction_schedule") {
     "//base:i18n",
     "//chromeos/ash/components/policy/weekly_time",
     "//chromeos/constants",
+    "//chromeos/resources:strings",
     "//ui/base",
   ]
 }

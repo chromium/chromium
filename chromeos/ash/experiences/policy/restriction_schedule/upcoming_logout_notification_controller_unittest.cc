@@ -74,7 +74,8 @@ class UpcomingLogoutNotificationControllerTest : public testing::Test {
     ASSERT_TRUE(
         user_session_test_environment_->AddRegularUser(test_account_id_));
 
-    controller_ = DeviceRestrictionScheduleController::Create(local_state_);
+    controller_ =
+        std::make_unique<DeviceRestrictionScheduleController>(&local_state_);
     notification_controller_ =
         std::make_unique<UpcomingLogoutNotificationController>(
             session_manager::SessionManager::Get(), &message_center_,
