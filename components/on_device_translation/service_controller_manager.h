@@ -8,12 +8,14 @@
 #include <cstddef>
 #include <map>
 #include <memory>
+#include <string>
 
 #include "base/containers/lru_cache.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/types/expected.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/on_device_translation/service_controller.h"
 #include "url/origin.h"
@@ -53,6 +55,29 @@ class ServiceControllerManager : public KeyedService {
       const std::string& target_lang,
       OnDeviceTranslationController::CreateTranslatorCallback callback);
 
+  // Prepares the service and caches a controller-owned translator pipe for
+  // `(source_lang, target_lang)` without handing out a pipe to the caller.
+  virtual void PrepareTranslator(
+      const url::Origin& origin,
+      const std::string& source_lang,
+      const std::string& target_lang,
+      OnDeviceTranslationController::PrepareTranslatorCallback callback);
+
+  // Translates or splits `input` using the controller-owned pipe for `origin`,
+  // launching the service on demand without starting downloads.
+  virtual void Translate(
+      const url::Origin& origin,
+      const std::string& source_lang,
+      const std::string& target_lang,
+      const std::string& input,
+      OnDeviceTranslationController::TranslateCallback callback);
+  virtual void SplitSentences(
+      const url::Origin& origin,
+      const std::string& source_lang,
+      const std::string& target_lang,
+      const std::string& input,
+      OnDeviceTranslationController::SplitSentencesCallback callback);
+
   // Checks if the translate service can do translation from `source_lang` to
   // `target_lang`.
   virtual void CanTranslate(
@@ -80,12 +105,17 @@ class ServiceControllerManager : public KeyedService {
   OnDeviceTranslationInstaller* GetInstaller() const;
   bool HasRoomFor(const url::Origin& origin) const;
   // It can also return a nullptr in case we cannot add a new controller.
-  OnDeviceTranslationController* GetOrCreateController(
+  OnDeviceTranslationServiceController* GetOrCreateController(
       const url::Origin& origin);
+  base::expected<OnDeviceTranslationServiceController*,
+                 OnDeviceTranslationController::TranslateError>
+  GetControllerForTranslate(const url::Origin& origin,
+                            const std::string& source_lang,
+                            const std::string& target_lang);
 
   using ServiceControllerMap =
       base::LRUCache<url::Origin,
-                     std::unique_ptr<OnDeviceTranslationController>>;
+                     std::unique_ptr<OnDeviceTranslationServiceController>>;
 
   // Holds at most `max_service_count_` controllers. Uses `NO_AUTO_EVICT` so
   // `LRUCacheMemoryConsumer` cannot shrink the cache and destroy controllers

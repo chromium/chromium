@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
@@ -56,6 +57,12 @@ using mojom::OnDeviceTranslationServiceConfigPtr;
 
 constexpr char kMemoryConsumerName[] = "OnDeviceTranslationServiceController";
 
+// Short grace period used when memory pressure is already active so a burst of
+// back-to-back calls (e.g. `create()` followed by `translate()`) reuses the
+// running service without thrashing, while still shutting down promptly once
+// the burst ends.
+constexpr base::TimeDelta kUnderPressureIdleTimeout = base::Seconds(2);
+
 constexpr base::MemoryConsumerTraits kMemoryConsumerTraits(
     // A service process holds about 79 to 84 MiB per loaded language pair.
     base::MemoryConsumerTraits::EstimatedMemoryUsage::kLarge,
@@ -65,8 +72,8 @@ constexpr base::MemoryConsumerTraits kMemoryConsumerTraits(
     base::MemoryConsumerTraits::InformationRetention::kLossless,
     base::MemoryConsumerTraits::ExecutionType::kSynchronous,
     base::MemoryConsumerTraits::InProcess::kNo,
-    // `OnServiceIdle()` and `OnReleaseMemory()` check `memory_limit()` to stop
-    // keeping idle services warm whenever the limit is below default.
+    // `MaybeStartIdleTimer()` and `OnReleaseMemory()` check `memory_limit()`
+    // to stop keeping idle services warm whenever the limit is below default.
     base::MemoryConsumerTraits::SupportsMemoryLimit::kYes,
     // The next translator needs a new process.
     base::MemoryConsumerTraits::RecreateMemoryCost::kExpensive,
@@ -170,18 +177,76 @@ OnDeviceTranslationServiceController::OnDeviceTranslationServiceController(
 
 OnDeviceTranslationServiceController::~OnDeviceTranslationServiceController() {
   installer_->RemoveObserver(this);
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  ResetService();
 
   // Settle the requests that still wait, so that their promises don't hang.
   RejectPendingTasks([](const PendingTask&) { return true; },
                      CreateTranslatorError::kExceedsServiceCountLimitation);
 }
 
+// static
+std::optional<std::pair<std::string, std::string>>
+OnDeviceTranslationServiceController::ResolveInstalledLanguagePair(
+    const OnDeviceTranslationInstaller& installer,
+    const std::string& source_lang,
+    const std::string& target_lang) {
+  if (!installer.IsSupported() || !installer.IsInit()) {
+    return std::nullopt;
+  }
+  std::optional<std::string> best_fit_source_language =
+      GetBestFitLanguageCode(source_lang);
+  std::optional<std::string> best_fit_target_language =
+      GetBestFitLanguageCode(target_lang);
+  if (!best_fit_source_language.has_value() ||
+      !best_fit_target_language.has_value()) {
+    return std::nullopt;
+  }
+  const auto required_packs = CalculateRequiredLanguagePacks(
+      *best_fit_source_language, *best_fit_target_language);
+  if (required_packs.empty()) {
+    return std::nullopt;
+  }
+  const auto installed_packs = installer.InstalledLanguagePacks();
+  if (!std::ranges::includes(installed_packs, required_packs)) {
+    return std::nullopt;
+  }
+  return std::make_pair(std::move(*best_fit_source_language),
+                        std::move(*best_fit_target_language));
+}
+
 void OnDeviceTranslationServiceController::CreateTranslator(
     const std::string& source_lang,
     const std::string& target_lang,
-    base::OnceCallback<
-        void(base::expected<mojo::PendingRemote<mojom::OnDeviceTranslator>,
-                            CreateTranslatorError>)> callback) {
+    CreateTranslatorCallback callback) {
+  CreateTranslatorInternal(source_lang, target_lang,
+                           /*store_in_controller=*/false, std::move(callback));
+}
+
+void OnDeviceTranslationServiceController::PrepareTranslator(
+    const std::string& source_lang,
+    const std::string& target_lang,
+    PrepareTranslatorCallback callback) {
+  CreateTranslatorInternal(
+      source_lang, target_lang, /*store_in_controller=*/true,
+      base::BindOnce(
+          [](PrepareTranslatorCallback callback,
+             base::expected<mojo::PendingRemote<mojom::OnDeviceTranslator>,
+                            CreateTranslatorError> result) {
+            if (!result.has_value()) {
+              std::move(callback).Run(base::unexpected(result.error()));
+              return;
+            }
+            std::move(callback).Run(base::ok());
+          },
+          std::move(callback)));
+}
+
+void OnDeviceTranslationServiceController::CreateTranslatorInternal(
+    const std::string& source_lang,
+    const std::string& target_lang,
+    bool store_in_controller,
+    CreateTranslatorCallback callback) {
   std::optional<std::string> best_fit_source_language =
       GetBestFitLanguageCode(source_lang);
   std::optional<std::string> best_fit_target_language =
@@ -204,9 +269,9 @@ void OnDeviceTranslationServiceController::CreateTranslator(
       *best_fit_target_language);
 
   if (installer_->IsInit()) {
-    CreateTranslatorAfterLibraryStateLoaded(*best_fit_source_language,
-                                            *best_fit_target_language,
-                                            std::move(callback));
+    CreateTranslatorAfterLibraryStateLoaded(
+        *best_fit_source_language, *best_fit_target_language,
+        store_in_controller, std::move(callback));
     return;
   }
 
@@ -221,7 +286,7 @@ void OnDeviceTranslationServiceController::CreateTranslator(
   installer_->LoadLibraryState(base::BindOnce(
       [](base::WeakPtr<OnDeviceTranslationServiceController> controller,
          std::string source_lang, std::string target_lang,
-         CreateTranslatorCallback callback) {
+         bool store_in_controller, CreateTranslatorCallback callback) {
         if (!controller) {
           std::move(callback).Run(base::unexpected(
               CreateTranslatorError::kExceedsServiceCountLimitation));
@@ -229,15 +294,17 @@ void OnDeviceTranslationServiceController::CreateTranslator(
         }
         --controller->pending_library_state_load_count_;
         controller->CreateTranslatorAfterLibraryStateLoaded(
-            source_lang, target_lang, std::move(callback));
+            source_lang, target_lang, store_in_controller, std::move(callback));
       },
       weak_ptr_factory_.GetWeakPtr(), std::move(*best_fit_source_language),
-      std::move(*best_fit_target_language), std::move(callback)));
+      std::move(*best_fit_target_language), store_in_controller,
+      std::move(callback)));
 }
 
 void OnDeviceTranslationServiceController::
     CreateTranslatorAfterLibraryStateLoaded(const std::string& source_lang,
                                             const std::string& target_lang,
+                                            bool store_in_controller,
                                             CreateTranslatorCallback callback) {
   if (!installer_->IsSupported()) {
     // Don't download language packs that can't be used.
@@ -283,7 +350,7 @@ void OnDeviceTranslationServiceController::
         base::BindOnce(
             &OnDeviceTranslationServiceController::CreateTranslatorImpl,
             base::Unretained(this), source_lang, target_lang,
-            std::move(callbacks.first)),
+            store_in_controller, std::move(callbacks.first)),
         base::BindOnce(
             [](CreateTranslatorCallback callback, CreateTranslatorError error) {
               std::move(callback).Run(base::unexpected(error));
@@ -307,16 +374,15 @@ void OnDeviceTranslationServiceController::
     installer_->Init(base::RepeatingClosure());
     return;
   }
-
-  CreateTranslatorImpl(source_lang, target_lang, std::move(callback));
+  CreateTranslatorImpl(source_lang, target_lang, store_in_controller,
+                       std::move(callback));
 }
 
 void OnDeviceTranslationServiceController::CreateTranslatorImpl(
     const std::string& source_lang,
     const std::string& target_lang,
-    base::OnceCallback<
-        void(base::expected<mojo::PendingRemote<mojom::OnDeviceTranslator>,
-                            CreateTranslatorError>)> callback) {
+    bool store_in_controller,
+    CreateTranslatorCallback callback) {
   mojo::PendingRemote<mojom::OnDeviceTranslator> pending_remote;
   auto pending_receiver = pending_remote.InitWithNewPipeAndPassReceiver();
 
@@ -333,17 +399,15 @@ void OnDeviceTranslationServiceController::CreateTranslatorImpl(
   }
   auto callbacks = base::SplitOnceCallback(std::move(callback));
   CHECK(service_remote_);
-  service_idle_timer_.Stop();
   service_remote_->CreateTranslator(
       source_lang, target_lang, std::move(pending_receiver),
       mojo::WrapCallbackWithDropHandler(
           base::BindOnce(
-              [](const std::string& source_lang, const std::string& target_lang,
-                 bool service_was_running, base::TimeTicks start_time,
-                 base::OnceCallback<void(
-                     base::expected<
-                         mojo::PendingRemote<mojom::OnDeviceTranslator>,
-                         CreateTranslatorError>)> callback,
+              [](base::ScopedClosureRunner /*finish_call*/,
+                 base::WeakPtr<OnDeviceTranslationServiceController> weak_this,
+                 const std::string& source_lang, const std::string& target_lang,
+                 bool store_in_controller, bool service_was_running,
+                 base::TimeTicks start_time, CreateTranslatorCallback callback,
                  mojo::PendingRemote<mojom::OnDeviceTranslator> pending_remote,
                  CreateTranslatorResult result) {
                 if (result == CreateTranslatorResult::kSuccess) {
@@ -352,7 +416,19 @@ void OnDeviceTranslationServiceController::CreateTranslatorImpl(
                                     service_was_running ? ".ServiceRunning"
                                                         : ".ServiceStarted"}),
                       base::TimeTicks::Now() - start_time);
-                  std::move(callback).Run(std::move(pending_remote));
+                  if (store_in_controller) {
+                    if (weak_this) {
+                      weak_this->StoreTranslator({source_lang, target_lang},
+                                                 std::move(pending_remote));
+                    }
+                    std::move(callback).Run(
+                        mojo::PendingRemote<mojom::OnDeviceTranslator>());
+                  } else {
+                    if (weak_this) {
+                      weak_this->has_external_translators_ = true;
+                    }
+                    std::move(callback).Run(std::move(pending_remote));
+                  }
                 } else {
                   RecordLanguagePairUma(kCreateFailedLanguagePairMetricName,
                                         source_lang, target_lang);
@@ -360,11 +436,150 @@ void OnDeviceTranslationServiceController::CreateTranslatorImpl(
                       base::unexpected(ToCreateTranslatorError(result)));
                 }
               },
-              source_lang, target_lang, service_was_running, start_time,
+              BeginInFlightCall(), weak_ptr_factory_.GetWeakPtr(), source_lang,
+              target_lang, store_in_controller, service_was_running, start_time,
               std::move(callbacks.first), std::move(pending_remote)),
           base::BindOnce(
               std::move(callbacks.second),
               base::unexpected(CreateTranslatorError::kServiceCrashed))));
+}
+
+void OnDeviceTranslationServiceController::Translate(
+    const std::string& source_lang,
+    const std::string& target_lang,
+    const std::string& input,
+    TranslateCallback callback) {
+  mojom::OnDeviceTranslator* translator =
+      ResolveAndEnsureTranslator(source_lang, target_lang);
+  if (!translator) {
+    std::move(callback).Run(base::unexpected(TranslateError::kFailed));
+    return;
+  }
+  auto callbacks = base::SplitOnceCallback(std::move(callback));
+  translator->Translate(
+      input,
+      mojo::WrapCallbackWithDropHandler(
+          base::BindOnce(
+              [](base::ScopedClosureRunner /*finish_call*/,
+                 TranslateCallback callback,
+                 const std::optional<std::string>& output) {
+                if (!output.has_value()) {
+                  std::move(callback).Run(
+                      base::unexpected(TranslateError::kFailed));
+                  return;
+                }
+                std::move(callback).Run(*output);
+              },
+              BeginInFlightCall(), std::move(callbacks.first)),
+          base::BindOnce(std::move(callbacks.second),
+                         base::unexpected(TranslateError::kServiceCrashed))));
+}
+
+void OnDeviceTranslationServiceController::SplitSentences(
+    const std::string& source_lang,
+    const std::string& target_lang,
+    const std::string& input,
+    SplitSentencesCallback callback) {
+  mojom::OnDeviceTranslator* translator =
+      ResolveAndEnsureTranslator(source_lang, target_lang);
+  if (!translator) {
+    std::move(callback).Run(base::unexpected(TranslateError::kFailed));
+    return;
+  }
+  auto callbacks = base::SplitOnceCallback(std::move(callback));
+  translator->SplitSentences(
+      input,
+      mojo::WrapCallbackWithDropHandler(
+          base::BindOnce(
+              [](base::ScopedClosureRunner /*finish_call*/,
+                 SplitSentencesCallback callback,
+                 const std::vector<std::string>& sentences) {
+                std::move(callback).Run(sentences);
+              },
+              BeginInFlightCall(), std::move(callbacks.first)),
+          base::BindOnce(std::move(callbacks.second),
+                         base::unexpected(TranslateError::kServiceCrashed))));
+}
+
+mojom::OnDeviceTranslator*
+OnDeviceTranslationServiceController::ResolveAndEnsureTranslator(
+    const std::string& source_lang,
+    const std::string& target_lang) {
+  std::optional<LanguagePair> pair =
+      ResolveInstalledLanguagePair(*installer_, source_lang, target_lang);
+  if (!pair.has_value() || !MaybeStartService()) {
+    return nullptr;
+  }
+  auto& remote = translators_[*pair];
+  if (remote && remote.is_connected()) {
+    return remote.get();
+  }
+  remote.reset();
+  auto pending_receiver = remote.BindNewPipeAndPassReceiver();
+  // A controller-owned pipe only disconnects if the service died or rejected
+  // creation; reset the whole service immediately so retries cannot race ahead
+  // of `service_remote_`'s own disconnect event.
+  remote.set_disconnect_handler(
+      base::BindOnce(&OnDeviceTranslationServiceController::ResetService,
+                     base::Unretained(this)));
+  service_remote_->CreateTranslator(pair->first, pair->second,
+                                    std::move(pending_receiver),
+                                    base::DoNothing());
+  return remote.get();
+}
+
+void OnDeviceTranslationServiceController::StoreTranslator(
+    LanguagePair key,
+    mojo::PendingRemote<mojom::OnDeviceTranslator> pending_remote) {
+  if (!service_remote_) {
+    return;
+  }
+  auto& remote = translators_[key];
+  if (remote && remote.is_connected()) {
+    return;
+  }
+  remote.reset();
+  remote.Bind(std::move(pending_remote));
+  remote.set_disconnect_handler(
+      base::BindOnce(&OnDeviceTranslationServiceController::ResetService,
+                     base::Unretained(this)));
+}
+
+base::ScopedClosureRunner
+OnDeviceTranslationServiceController::BeginInFlightCall() {
+  ++in_flight_calls_;
+  service_idle_timer_.Stop();
+  return base::ScopedClosureRunner(
+      base::BindOnce(&OnDeviceTranslationServiceController::EndInFlightCall,
+                     weak_ptr_factory_.GetWeakPtr()));
+}
+
+void OnDeviceTranslationServiceController::EndInFlightCall() {
+  CHECK_GT(in_flight_calls_, 0u);
+  if (--in_flight_calls_ == 0) {
+    MaybeStartIdleTimer();
+  }
+}
+
+void OnDeviceTranslationServiceController::MaybeStartIdleTimer() {
+  if (!service_remote_ || in_flight_calls_ > 0 || has_external_translators_) {
+    return;
+  }
+  if (!service_idle_timeout_.is_positive()) {
+    ResetService();
+    return;
+  }
+  if (service_idle_timer_.IsRunning()) {
+    return;
+  }
+  const base::TimeDelta timeout =
+      memory_limit() < base::MemoryLimit::Default()
+          ? std::min(service_idle_timeout_, kUnderPressureIdleTimeout)
+          : service_idle_timeout_;
+  service_idle_timer_.Start(
+      FROM_HERE, timeout,
+      base::BindOnce(&OnDeviceTranslationServiceController::ResetService,
+                     base::Unretained(this)));
 }
 
 void OnDeviceTranslationServiceController::CanTranslate(
@@ -503,13 +718,16 @@ bool OnDeviceTranslationServiceController::IsServiceRunning() const {
 }
 
 bool OnDeviceTranslationServiceController::IsIdle() const {
-  // A service with no live translator only holds memory. It can be running,
-  // for example after `CreateTranslator()` failed in it.
+  // A service with no active call or external translator only holds memory.
   return pending_tasks_.empty() && pending_library_state_load_count_ == 0 &&
+         in_flight_calls_ == 0 &&
          (!service_remote_ || service_idle_timer_.IsRunning());
 }
 
 bool OnDeviceTranslationServiceController::MaybeStartService() {
+  if (service_remote_ && !service_remote_.is_connected()) {
+    ResetService();
+  }
   if (service_remote_) {
     return true;
   }
@@ -538,8 +756,9 @@ bool OnDeviceTranslationServiceController::MaybeStartService() {
   // immediately for memory-pressure eviction and owns the idle countdown.
   service_remote_.set_idle_handler(
       base::TimeDelta(),
-      base::BindRepeating(&OnDeviceTranslationServiceController::OnServiceIdle,
-                          base::Unretained(this)));
+      base::BindRepeating(
+          &OnDeviceTranslationServiceController::OnMojoServiceIdle,
+          base::Unretained(this)));
 
   return true;
 }
@@ -555,24 +774,18 @@ void OnDeviceTranslationServiceController::UpdateMemoryConsumerRegistration() {
   }
 }
 
-void OnDeviceTranslationServiceController::OnServiceIdle() {
-  if (!service_idle_timeout_.is_positive() ||
-      memory_limit() < base::MemoryLimit::Default()) {
-    ResetService();
-    return;
-  }
-  if (service_idle_timer_.IsRunning()) {
-    return;
-  }
-  service_idle_timer_.Start(
-      FROM_HERE, service_idle_timeout_,
-      base::BindOnce(&OnDeviceTranslationServiceController::ResetService,
-                     base::Unretained(this)));
+void OnDeviceTranslationServiceController::OnMojoServiceIdle() {
+  has_external_translators_ = false;
+  MaybeStartIdleTimer();
 }
 
 void OnDeviceTranslationServiceController::ResetService() {
-  service_remote_.reset();
   service_idle_timer_.Stop();
+  has_external_translators_ = false;
+  // Move out cached pipes and the service remote before destroying them so any
+  // drop handlers observe a clean, unbound controller state.
+  auto doomed_translators = std::exchange(translators_, {});
+  auto doomed_service = std::move(service_remote_);
 }
 
 void OnDeviceTranslationServiceController::OnReleaseMemory() {

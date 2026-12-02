@@ -5,6 +5,7 @@
 #include "components/on_device_translation/service_controller_manager.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "base/check_is_test.h"
 #include "base/check_op.h"
@@ -43,8 +44,8 @@ bool ServiceControllerManager::HasRoomFor(const url::Origin& origin) const {
              [](const auto& entry) { return entry.second->IsIdle(); });
 }
 
-OnDeviceTranslationController* ServiceControllerManager::GetOrCreateController(
-    const url::Origin& origin) {
+OnDeviceTranslationServiceController*
+ServiceControllerManager::GetOrCreateController(const url::Origin& origin) {
   auto it = service_controllers_.Get(origin);
   if (it != service_controllers_.end()) {
     return it->second.get();
@@ -86,7 +87,8 @@ void ServiceControllerManager::CreateTranslator(
     const std::string& source_lang,
     const std::string& target_lang,
     OnDeviceTranslationController::CreateTranslatorCallback callback) {
-  OnDeviceTranslationController* controller = GetOrCreateController(origin);
+  OnDeviceTranslationServiceController* controller =
+      GetOrCreateController(origin);
   if (controller == nullptr) {
     std::move(callback).Run(
         base::unexpected(OnDeviceTranslationController::CreateTranslatorError::
@@ -94,6 +96,75 @@ void ServiceControllerManager::CreateTranslator(
     return;
   }
   controller->CreateTranslator(source_lang, target_lang, std::move(callback));
+}
+
+void ServiceControllerManager::PrepareTranslator(
+    const url::Origin& origin,
+    const std::string& source_lang,
+    const std::string& target_lang,
+    OnDeviceTranslationController::PrepareTranslatorCallback callback) {
+  OnDeviceTranslationServiceController* controller =
+      GetOrCreateController(origin);
+  if (controller == nullptr) {
+    std::move(callback).Run(
+        base::unexpected(OnDeviceTranslationController::CreateTranslatorError::
+                             kExceedsServiceCountLimitation));
+    return;
+  }
+  controller->PrepareTranslator(source_lang, target_lang, std::move(callback));
+}
+
+base::expected<OnDeviceTranslationServiceController*,
+               OnDeviceTranslationController::TranslateError>
+ServiceControllerManager::GetControllerForTranslate(
+    const url::Origin& origin,
+    const std::string& source_lang,
+    const std::string& target_lang) {
+  OnDeviceTranslationInstaller* installer = GetInstaller();
+  if (!installer ||
+      !OnDeviceTranslationServiceController::ResolveInstalledLanguagePair(
+           *installer, source_lang, target_lang)
+           .has_value()) {
+    return base::unexpected(
+        OnDeviceTranslationController::TranslateError::kFailed);
+  }
+  OnDeviceTranslationServiceController* controller =
+      GetOrCreateController(origin);
+  if (controller == nullptr) {
+    return base::unexpected(OnDeviceTranslationController::TranslateError::
+                                kExceedsServiceCountLimitation);
+  }
+  return controller;
+}
+
+void ServiceControllerManager::Translate(
+    const url::Origin& origin,
+    const std::string& source_lang,
+    const std::string& target_lang,
+    const std::string& input,
+    OnDeviceTranslationController::TranslateCallback callback) {
+  auto controller = GetControllerForTranslate(origin, source_lang, target_lang);
+  if (!controller.has_value()) {
+    std::move(callback).Run(base::unexpected(controller.error()));
+    return;
+  }
+  (*controller)
+      ->Translate(source_lang, target_lang, input, std::move(callback));
+}
+
+void ServiceControllerManager::SplitSentences(
+    const url::Origin& origin,
+    const std::string& source_lang,
+    const std::string& target_lang,
+    const std::string& input,
+    OnDeviceTranslationController::SplitSentencesCallback callback) {
+  auto controller = GetControllerForTranslate(origin, source_lang, target_lang);
+  if (!controller.has_value()) {
+    std::move(callback).Run(base::unexpected(controller.error()));
+    return;
+  }
+  (*controller)
+      ->SplitSentences(source_lang, target_lang, input, std::move(callback));
 }
 
 // Checks if the translate service can do translation from `source_lang` to
@@ -136,8 +207,8 @@ void ServiceControllerManager::SetServiceIdleTimeoutForTesting(
 
   auto* controller = GetOrCreateController(origin);
   if (controller) {
-    static_cast<OnDeviceTranslationServiceController*>(controller)
-        ->SetServiceIdleTimeoutForTesting(service_idle_timeout);  // IN-TEST
+    controller->SetServiceIdleTimeoutForTesting(
+        service_idle_timeout);  // IN-TEST
   }
 }
 
