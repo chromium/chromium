@@ -1,14 +1,19 @@
-// Copyright 2017 The Chromium Authors
+// Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {TestRunner} from 'test_runner';
-import {SourcesTestRunner} from 'sources_test_runner';
+(async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
+  const {session, dp} = await testRunner.startBlank(
+      'Tests asynchronous call stacks for Promises.\n');
 
-(async function() {
-  TestRunner.addResult(`Tests asynchronous call stacks for Promises.\n`);
-  await TestRunner.showPanel('sources');
-  await TestRunner.evaluateInPagePromise(`
+  const scripts = new Map();
+  dp.Debugger.onScriptParsed(({params}) => {
+    scripts.set(params.scriptId, params.url);
+  });
+  await dp.Debugger.enable();
+  await dp.Debugger.setAsyncCallStackDepth({maxDepth: 32});
+
+  await session.evaluate(`${'\n'.repeat(10)}
       function timeoutPromise(value, ms)
       {
           return new Promise(function promiseCallback(resolve, reject) {
@@ -141,8 +146,66 @@ import {SourcesTestRunner} from 'sources_test_runner';
           Promise.resolve(1).then(thenCallback, errorCallback);
           Promise.reject(Error("2")).then(thenCallback, errorCallback);
       }
+      //# sourceURL=async-callstack-promises.js
   `);
 
-  var totalDebuggerStatements = 14;
-  SourcesTestRunner.runAsyncCallStacksTest(totalDebuggerStatements);
-})();
+  function formatStackTrace(callFrames, asyncStackTrace) {
+    const lines = ['Call stack:'];
+    function appendFrames(frames) {
+      frames.forEach((f, i) => {
+        const {scriptId, lineNumber} = f.location || f;
+        const url = (scripts.get(scriptId) || '').split('/').pop();
+        lines.push(`    ${i}) ${f.functionName || '(anonymous)'} (${url}:${
+            lineNumber + 1})`);
+      });
+    }
+    appendFrames(callFrames);
+    for (let st = asyncStackTrace; st; st = st.parent) {
+      if (!st.callFrames.length) {
+        continue;
+      }
+      lines.push(`    [${st.description || 'Async Call'}]`);
+      appendFrames(st.callFrames);
+    }
+    return lines.join('\n') + '\n';
+  }
+
+  const totalDebuggerStatements = 14;
+  const callStacksOutput = [];
+  let pausedPromise = dp.Debugger.oncePaused();
+  testRunner.log('Set timer for test function.');
+  await session.evaluate(`
+    setTimeout(testFunction, 0);
+    //# sourceURL=schedule-test-function.js
+  `);
+
+  for (let step = 0; step < totalDebuggerStatements; ++step) {
+    const {params: {callFrames, asyncStackTrace}} = await pausedPromise;
+    callStacksOutput.push(formatStackTrace(callFrames, asyncStackTrace));
+    pausedPromise =
+        step + 1 < totalDebuggerStatements ? dp.Debugger.oncePaused() : null;
+    if (pausedPromise) {
+      await dp.Debugger.resume();
+    }
+  }
+
+  let extraPause = false;
+  dp.Debugger.onPaused(() => {
+    extraPause = true;
+  });
+  const resumedPromise = dp.Debugger.onceResumed();
+  await dp.Debugger.resume();
+  await resumedPromise;
+  await session.evaluateAsync('new Promise(resolve => setTimeout(resolve, 0))');
+  if (extraPause) {
+    testRunner.fail('Unexpected extra pause.');
+    return;
+  }
+
+  testRunner.log('Captured call stacks in no particular order:');
+  callStacksOutput.sort();
+  for (const output of callStacksOutput) {
+    testRunner.log(output);
+  }
+  testRunner.completeTest();
+});
