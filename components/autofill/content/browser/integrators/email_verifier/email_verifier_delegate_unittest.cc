@@ -14,11 +14,9 @@
 #include "base/json/values_util.h"
 #include "base/memory/raw_ref.h"
 #include "base/run_loop.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -40,7 +38,6 @@
 #include "components/autofill/core/browser/strike_databases/evp/email_verification_strike_database.h"
 #include "components/autofill/core/browser/strike_databases/payments/test_strike_database.h"
 #include "components/autofill/core/browser/test_utils/autofill_form_test_util.h"
-#include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/page_load_metrics/browser/metrics_web_contents_observer.h"
 #include "components/page_load_metrics/browser/test_metrics_web_contents_observer_embedder.h"
@@ -1620,270 +1617,6 @@ TEST_F(EmailVerifierDelegateTest, NoTokenField_NoMetricsOnNavigation) {
   EXPECT_TRUE(entries.empty());
 }
 
-// Verifies that focus loss on an email field does not trigger verification when
-// `kAutofillEmailVerificationOnTyping` is disabled (default).
-TEST_F(EmailVerifierDelegateTest,
-       OnFieldLostFocus_DoesNotTriggerWhenFlagDisabled) {
-  ASSERT_FALSE(base::FeatureList::IsEnabled(
-      features::kAutofillEmailVerificationOnTyping));
-
-  base::HistogramTester histogram_tester;
-  FormStructure* form = SetUpValidForm();
-
-  EXPECT_CALL(driver(), GetNonceForEmailVerification).Times(0);
-  EXPECT_CALL(email_verifier(), CheckIfVerifiable).Times(0);
-  EXPECT_CALL(email_verifier(), Verify).Times(0);
-  EXPECT_CALL(driver(), SendEmailVerificationToken).Times(0);
-
-  form->field(0)->set_value(u"user@example.com");
-  form->field(0)->AddFieldModifier(FieldModifier::kUser);
-
-  // Blur the email field both by shifting focus to another form field and by
-  // focusing away from the form. Neither transition should trigger
-  // verification.
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(0)->global_id());
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(1)->global_id());
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(0)->global_id());
-  delegate().OnAfterFocusOnNonFormField(manager());
-
-  histogram_tester.ExpectTotalCount("Blink.Evp.Autofill.FlowResult", 0);
-  ExpectNoFlowResultLogged();
-}
-
-// Verifies that when `kAutofillEmailVerificationOnTyping` is disabled, a manual
-// user edit and blur on an email field is ignored, while subsequent Autofill
-// filling on the same field still triggers verification normally.
-TEST_F(EmailVerifierDelegateTest,
-       AutofillStillTriggersAfterTypedBlurWhenFlagDisabled) {
-  ASSERT_FALSE(base::FeatureList::IsEnabled(
-      features::kAutofillEmailVerificationOnTyping));
-
-  base::HistogramTester histogram_tester;
-  FormStructure* form = SetUpValidForm();
-
-  testing::MockFunction<void()> checkpoint;
-  EXPECT_CALL(driver(), GetNonceForEmailVerification).Times(0);
-  EXPECT_CALL(email_verifier(), CheckIfVerifiable).Times(0);
-  testing::Expectation after_blur = EXPECT_CALL(checkpoint, Call());
-  SetUpVerificationExpectations(
-      *form, "johndoe@hades.com",
-      AutofillClient::EmailVerificationPermissionUiStatus::kAllowed,
-      after_blur);
-
-  // 1. Typing an email and blurring does not trigger verification.
-  form->field(0)->set_value(u"johndoe@hades.com");
-  form->field(0)->AddFieldModifier(FieldModifier::kUser);
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(0)->global_id());
-  delegate().OnAfterFocusOnNonFormField(manager());
-
-  histogram_tester.ExpectTotalCount("Blink.Evp.Autofill.FlowResult", 0);
-  ExpectNoFlowResultLogged();
-  checkpoint.Call();
-
-  // 2. Subsequent Autofill filling on the same field triggers verification.
-  TriggerDefaultFormFill(*form);
-  popup_shown_run_loop_.Run();
-
-  histogram_tester.ExpectUniqueSample(
-      "Blink.Evp.Autofill.FlowResult",
-      EvpAutofillFlowResult::kTokenSentToRenderer, 1);
-}
-
-// Verifies that focus loss on an email field only triggers verification if the
-// last change to the field was a manual user edit (not autofill or JS).
-TEST_F(EmailVerifierDelegateTest, OnFieldLostFocus_OnlyTriggersOnUserEdit) {
-  base::test::ScopedFeatureList feature_list(
-      features::kAutofillEmailVerificationOnTyping);
-
-  FormStructure* form = SetUpValidForm();
-
-  // Expect NO verification.
-  EXPECT_CALL(email_verifier(), CheckIfVerifiable).Times(0);
-  EXPECT_CALL(email_verifier(), Verify).Times(0);
-  EXPECT_CALL(driver(), SendEmailVerificationToken).Times(0);
-
-  // Simulate non-user edit (e.g. autofill).
-  form->field(0)->set_value(u"user@example.com");
-  form->field(0)->AddFieldModifier(FieldModifier::kAutofill);
-
-  // Focus it.
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(0)->global_id());
-  // Focus away.
-  delegate().OnAfterFocusOnNonFormField(manager());
-}
-
-// Verifies that the delegate maintains an LRU cache of recently verified email
-// values to deduplicate verification triggers for the tab, preventing duplicate
-// prompts on alternating focus, and correctly evicting the oldest entry.
-TEST_F(EmailVerifierDelegateTest,
-       OnFieldLostFocus_DeduplicatesAlternatingFields) {
-  base::test::ScopedFeatureList feature_list(
-      features::kAutofillEmailVerificationOnTyping);
-
-  FormData form_data = test::GetFormData(
-      {.description_for_logging = "FormWith6Emails",
-       .fields =
-           {
-               {.label = u"Email1",
-                .name = u"email1",
-                .nonce = u"test_nonce",
-                .form_control_type = FormControlType::kInputEmail},
-               {.label = u"Email2",
-                .name = u"email2",
-                .nonce = u"test_nonce",
-                .form_control_type = FormControlType::kInputEmail},
-               {.label = u"Email3",
-                .name = u"email3",
-                .nonce = u"test_nonce",
-                .form_control_type = FormControlType::kInputEmail},
-               {.label = u"Email4",
-                .name = u"email4",
-                .nonce = u"test_nonce",
-                .form_control_type = FormControlType::kInputEmail},
-               {.label = u"Email5",
-                .name = u"email5",
-                .nonce = u"test_nonce",
-                .form_control_type = FormControlType::kInputEmail},
-               {.label = u"Email6",
-                .name = u"email6",
-                .nonce = u"test_nonce",
-                .form_control_type = FormControlType::kInputEmail},
-               {.label = u"Verification Token",
-                .name = u"verification_token",
-                .nonce = u"test_nonce",
-                .autocomplete_attribute = "email-verification-token",
-                // Using kInputText is arbitrary here because FormControlType
-                // has no kInputHidden representation.
-                .form_control_type = FormControlType::kInputText},
-           },
-       .host_frame = driver().GetFrameToken()});
-  manager().AddSeenForm(
-      form_data, {EMAIL_ADDRESS, EMAIL_ADDRESS, EMAIL_ADDRESS, EMAIL_ADDRESS,
-                  EMAIL_ADDRESS, EMAIL_ADDRESS, UNKNOWN_TYPE});
-  FormStructure* form =
-      test_api(manager()).FindCachedFormById(form_data.global_id());
-  ASSERT_TRUE(form);
-  for (int i = 0; i < 6; ++i) {
-    form->field(i)->set_autofilled_type(EMAIL_ADDRESS);
-  }
-
-  // 1. Fill 5 fields with user edits.
-  std::vector<std::string> emails;
-  for (int i = 0; i < 5; ++i) {
-    std::string email = "user" + base::NumberToString(i + 1) + "@example.com";
-    emails.push_back(email);
-    form->field(i)->set_value(base::UTF8ToUTF16(email));
-    form->field(i)->AddFieldModifier(FieldModifier::kUser);
-  }
-
-  testing::Sequence s;
-  testing::MockFunction<void(int)> checkpoint;
-
-  // Set up expectations in sequence
-  // Part 1: Expect 5 sequential triggers
-  for (int i = 0; i < 5; ++i) {
-    EXPECT_CALL(email_verifier(), CheckIfVerifiable(emails[i], _, _))
-        .InSequence(s);
-  }
-
-  EXPECT_CALL(checkpoint, Call(1)).InSequence(s);
-
-  // Part 2: Alternating focus should NOT trigger anything.
-  // We expect Checkpoint 2 to happen immediately after Checkpoint 1 in the
-  // sequence, meaning no CheckIfVerifiable calls can happen in between.
-  EXPECT_CALL(checkpoint, Call(2)).InSequence(s);
-
-  // Part 3: 6th field trigger (evicts 1)
-  std::string email6 = "user6@example.com";
-  EXPECT_CALL(email_verifier(), CheckIfVerifiable(email6, _, _)).InSequence(s);
-
-  EXPECT_CALL(checkpoint, Call(3)).InSequence(s);
-
-  // Part 4: Blur email1 again (triggers because evicted)
-  std::string email1 = "user1@example.com";
-  EXPECT_CALL(email_verifier(), CheckIfVerifiable(email1, _, _)).InSequence(s);
-
-  EXPECT_CALL(checkpoint, Call(4)).InSequence(s);
-
-  // --- Execution ---
-
-  // 1. Trigger the 5 sequential focus losses.
-  // Focus 0. (No trigger yet)
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(0)->global_id());
-
-  // Focus 1. (Triggers 0)
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(1)->global_id());
-
-  // Focus 2. (Triggers 1)
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(2)->global_id());
-
-  // Focus 3. (Triggers 2)
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(3)->global_id());
-
-  // Focus 4. (Triggers 3)
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(4)->global_id());
-
-  // Focus non-form. (Triggers 4)
-  delegate().OnAfterFocusOnNonFormField(manager());
-
-  // Verify Part 1 completed
-  checkpoint.Call(1);
-
-  // 2. Alternating focus between the 5 fields without changes -> Should NOT
-  // trigger.
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(0)->global_id());  // Focus 0
-  delegate().OnAfterFocusOnFormField(
-      manager(), form->global_id(),
-      form->field(2)->global_id());  // Focus 2 (triggers 0)
-  delegate().OnAfterFocusOnFormField(
-      manager(), form->global_id(),
-      form->field(4)->global_id());  // Focus 4 (triggers 2)
-  delegate().OnAfterFocusOnFormField(
-      manager(), form->global_id(),
-      form->field(1)->global_id());  // Focus 1 (triggers 4)
-  delegate().OnAfterFocusOnFormField(
-      manager(), form->global_id(),
-      form->field(3)->global_id());  // Focus 3 (triggers 1)
-  delegate().OnAfterFocusOnNonFormField(
-      manager());  // Focus non-form (triggers 3)
-
-  // Verify Part 2 completed (no triggers happened)
-  checkpoint.Call(2);
-
-  // 3. Fill and blur 6th field -> Should trigger (evicts 1).
-  form->field(5)->set_value(base::UTF8ToUTF16(email6));
-  form->field(5)->AddFieldModifier(FieldModifier::kUser);
-
-  delegate().OnAfterFocusOnFormField(manager(), form_data.global_id(),
-                                     form->field(5)->global_id());  // Focus 5
-  delegate().OnAfterFocusOnNonFormField(
-      manager());  // Focus non-form (triggers 5)
-
-  // Verify Part 3 completed
-  checkpoint.Call(3);
-
-  // 4. Blur email1 again without changes -> Should trigger again because it was
-  // evicted.
-  delegate().OnAfterFocusOnFormField(manager(), form_data.global_id(),
-                                     form->field(0)->global_id());  // Focus 0
-  delegate().OnAfterFocusOnNonFormField(
-      manager());  // Focus non-form (triggers 0)
-
-  // Verify Part 4 completed
-  checkpoint.Call(4);
-}
-
 // Verifies that when the verification check determines the user is logged out
 // (not verifiable), the flow records kNotVerifiable.
 TEST_F(EmailVerifierDelegateTest, FlowResultLoggedOutOrUnsupported) {
@@ -2124,55 +1857,6 @@ TEST_F(EmailVerifierDelegateTest,
       prefs->GetDict(prefs::kAutofillEmailVerificationState);
   EXPECT_TRUE(state.contains(normalized_email));
   EXPECT_FALSE(state.contains(raw_email));
-}
-
-// Verifies that OnFieldLostFocus deduplicates email values case-insensitively.
-TEST_F(EmailVerifierDelegateTest,
-       OnFieldLostFocus_DeduplicatesCaseInsensitive) {
-  base::test::ScopedFeatureList feature_list(
-      features::kAutofillEmailVerificationOnTyping);
-
-  FormStructure* form = SetUpValidForm();
-  std::string normalized_email = "mixedcase@example.com";
-  std::string raw_email = "MixedCase@Example.COM";
-
-  // Expect exactly ONE verification trigger.
-  EXPECT_CALL(email_verifier(), CheckIfVerifiable(raw_email, _, _))
-      .WillOnce(RunOnceCallback<2>(
-          CreateVerifiableResult(raw_email),
-          blink::mojom::EmailVerificationRequestResult::kSuccess,
-          base::Milliseconds(100)));
-
-  EXPECT_CALL(client(), ShowEmailVerificationPopup(
-                            _, _, _, base::UTF8ToUTF16(normalized_email), _))
-      .WillOnce(RunOnceCallback<4>(
-          AutofillClient::EmailVerificationPermissionUiStatus::kAllowed));
-
-  EXPECT_CALL(email_verifier(), Verify(_, "test_nonce", _))
-      .WillOnce(RunOnceCallback<2>(
-          std::optional<std::string>("test_token"),
-          blink::mojom::EmailVerificationRequestResult::kSuccess,
-          base::Milliseconds(200)));
-
-  EXPECT_CALL(driver(), SendEmailVerificationToken(form->field(0)->global_id(),
-                                                   raw_email, "test_token"));
-
-  // 1. Edit with mixed-case and lose focus -> triggers verification.
-  form->field(0)->set_value(base::UTF8ToUTF16(raw_email));
-  form->field(0)->AddFieldModifier(FieldModifier::kUser);
-
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(0)->global_id());
-  delegate().OnAfterFocusOnNonFormField(manager());
-
-  // 2. Change casing to UPPERCASE and lose focus -> deduplicated (no second
-  // trigger).
-  form->field(0)->set_value(u"MIXEDCASE@EXAMPLE.COM");
-  form->field(0)->AddFieldModifier(FieldModifier::kUser);
-
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(0)->global_id());
-  delegate().OnAfterFocusOnNonFormField(manager());
 }
 
 TEST_F(EmailVerifierDelegateTest, UkmMetricsRecorded) {
@@ -2660,95 +2344,10 @@ TEST_F(EmailVerifierDelegateTest, HideEmailVerificationPopupOnTokenFailure) {
   TriggerDefaultFormFill(*form);
 }
 
-// Verifies that if the form is submitted while the async nonce query is still
-// in-flight (before TriggerVerification runs), the pending callback is
-// invalidated and CheckIfVerifiable is never triggered.
-TEST_F(EmailVerifierDelegateTest, FormSubmittedDuringNonceQuery) {
-  base::test::ScopedFeatureList feature_list(
-      features::kAutofillEmailVerificationOnTyping);
-
-  FormStructure* form = SetUpValidForm();
-
-  base::OnceCallback<void(const std::optional<std::string>&)>
-      saved_nonce_callback;
-  EXPECT_CALL(driver(),
-              GetNonceForEmailVerification(form->field(0)->global_id(), _))
-      .WillOnce(
-          [&](FieldGlobalId,
-              base::OnceCallback<void(const std::optional<std::string>&)> cb) {
-            saved_nonce_callback = std::move(cb);
-          });
-
-  EXPECT_CALL(email_verifier(), CheckIfVerifiable).Times(0);
-  EXPECT_CALL(client(), ShowEmailVerificationPopup).Times(0);
-
-  form->field(0)->set_value(u"user@example.com");
-  form->field(0)->AddFieldModifier(FieldModifier::kUser);
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(0)->global_id());
-  delegate().OnAfterFocusOnNonFormField(manager());
-  ASSERT_TRUE(saved_nonce_callback);
-
-  delegate().OnBeforeFormSubmitted(manager(), form->ToFormData());
-
-  // When the renderer replies with the nonce after form submission, it should
-  // be a no-op because weak pointers were invalidated.
-  std::move(saved_nonce_callback).Run("test_nonce");
-}
-
-// Verifies that if the form is submitted (e.g. clicking a "Continue" button
-// after manually entering an email address) while CheckIfVerifiable is
-// in-flight, the request is terminated and the permission UI is not shown.
-TEST_F(EmailVerifierDelegateTest, FormSubmittedDuringCheckIfVerifiable) {
-  base::test::ScopedFeatureList feature_list(
-      features::kAutofillEmailVerificationOnTyping);
-
-  base::HistogramTester histogram_tester;
-  FormStructure* form = SetUpValidForm();
-
-  EmailVerifier::IsVerifiableCallback saved_is_verifiable_callback;
-  EXPECT_CALL(email_verifier(), CheckIfVerifiable("user@example.com", _, _))
-      .WillOnce([&](const std::string&, base::OnceClosure,
-                    EmailVerifier::IsVerifiableCallback callback) {
-        saved_is_verifiable_callback = std::move(callback);
-      });
-
-  EXPECT_CALL(client(), ShowEmailVerificationPopup).Times(0);
-  EXPECT_CALL(email_verifier(), Verify).Times(0);
-
-  // Simulate manual typing into the email field, then clicking the submit
-  // button (which blurs the field and submits the form).
-  form->field(0)->set_value(u"user@example.com");
-  form->field(0)->AddFieldModifier(FieldModifier::kUser);
-  delegate().OnAfterFocusOnFormField(manager(), form->global_id(),
-                                     form->field(0)->global_id());
-  delegate().OnAfterFocusOnNonFormField(manager());
-  ASSERT_TRUE(saved_is_verifiable_callback);
-
-  delegate().OnBeforeFormSubmitted(manager(), form->ToFormData());
-
-  histogram_tester.ExpectUniqueSample(
-      "Blink.Evp.Autofill.FlowResult",
-      EvpAutofillFlowResult::kPageNavigatedDuringCheckIfVerifiable, 1);
-  ExpectFlowResultLogged(
-      "The page navigated or the form was submitted while checking whether the "
-      "email address is verifiable.");
-
-  std::move(saved_is_verifiable_callback)
-      .Run(CreateVerifiableResult("user@example.com"),
-           blink::mojom::EmailVerificationRequestResult::kSuccess,
-           base::Milliseconds(100));
-
-  histogram_tester.ExpectTotalCount("Blink.Evp.Autofill.FlowResult", 1);
-}
-
 // Verifies that when the form is submitted while an Autofill-triggered nonce
-// query is still in-flight (with the typing trigger disabled by default), the
-// pending callback is invalidated and CheckIfVerifiable is never triggered.
-TEST_F(EmailVerifierDelegateTest, FormSubmittedDuringNonceQuery_Autofill) {
-  ASSERT_FALSE(base::FeatureList::IsEnabled(
-      features::kAutofillEmailVerificationOnTyping));
-
+// query is still in-flight, the pending callback is invalidated and
+// CheckIfVerifiable is never triggered.
+TEST_F(EmailVerifierDelegateTest, FormSubmittedDuringNonceQuery) {
   FormStructure* form = SetUpValidForm();
 
   base::OnceCallback<void(const std::optional<std::string>&)>
@@ -2775,13 +2374,9 @@ TEST_F(EmailVerifierDelegateTest, FormSubmittedDuringNonceQuery_Autofill) {
 }
 
 // Verifies that when the form is submitted while an Autofill-triggered
-// CheckIfVerifiable call is in-flight (with the typing trigger disabled by
-// default), the request is terminated and the permission UI is not shown.
-TEST_F(EmailVerifierDelegateTest,
-       FormSubmittedDuringCheckIfVerifiable_Autofill) {
-  ASSERT_FALSE(base::FeatureList::IsEnabled(
-      features::kAutofillEmailVerificationOnTyping));
-
+// CheckIfVerifiable call is in-flight, the request is terminated and the
+// permission UI is not shown.
+TEST_F(EmailVerifierDelegateTest, FormSubmittedDuringCheckIfVerifiable) {
   base::HistogramTester histogram_tester;
   FormStructure* form = SetUpValidForm();
 

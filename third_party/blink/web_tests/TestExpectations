@@ -58,6 +58,11 @@ crbug.com/510410319 external/wpt/html/editing/dnd/js-file-fallback-text-only.htm
 # Drag-and-drop for JS-constructed files is currently unsupported.
 crbug.com/40183464 [ Mac ] external/wpt/html/editing/dnd/js-file-image-drag.html [ Failure ]
 
+# Typing-triggered EVP was removed (crbug.com/592163527); evt-basic relies on
+# typing+blur until WPT supports Autofill triggers (the negative subtest only
+# passes vacuously since no EVP flow starts).
+crbug.com/558631116 virtual/fedcm-delegation/external/wpt/fedcm/fedcm-delegation/evt-basic.https.html [ Failure ]
+
 # Short-lived expectations for --enable-blink-features=AIPageContentBuildOnLoadForTesting
 # Subpixel rendering issue on Mac only caused by activating display locks.
 crbug.com/475504307 [ Mac ] html/details_summary/details-replace-text.html [ Failure Pass ]
@@ -2974,7 +2979,6 @@ crbug.com/579030529 virtual/no-auto-wpt-origin-isolation/external/wpt/html/brows
 crbug.com/579026175 external/wpt/html/dom/render-blocking/link-rel-expect-supported.html [ Failure ]
 crbug.com/579025370 [ Linux ] external/wpt/fedcm/fedcm-client-metadata-not-cached.https.html [ Failure Pass ]
 crbug.com/579016291 [ Linux ] external/wpt/fetch/compression-dictionary/dictionary-registration.tentative.https.html [ Failure Pass ]
-crbug.com/579025370 [ Mac ] virtual/fedcm-delegation/external/wpt/fedcm/fedcm-delegation/evt-basic.https.html [ Failure Pass ]
 crbug.com/579025370 [ Linux ] external/wpt/long-animation-frame/loaf-style-and-layout-duration-bounds.html [ Failure Pass ]
 crbug.com/579025370 [ Linux ] virtual/threaded/external/wpt/long-animation-frame/loaf-style-and-layout-duration-bounds.html [ Failure Pass ]
 crbug.com/567625057 external/wpt/html/rendering/non-replaced-elements/form-controls/align-content.tentative.html [ Failure ]
@@ -8790,7 +8794,6 @@ crbug.com/581567966 [ Win11-arm64 ] fast/block/float/float-avoidance.html [ Fail
 crbug.com/576326793 external/wpt/css/css-contain/content-visibility/content-visibility-svg-textpath.html [ Failure ]
 
 # Gardener 2026-11-05
-crbug.com/566874115 [ Linux ] virtual/fedcm-delegation/external/wpt/fedcm/fedcm-delegation/evt-basic.https.html [ Failure Pass ]
 crbug.com/526682330 external/wpt/digital-credentials/create.tentative.https.html [ Crash Pass Timeout ]
 crbug.com/580249385 external/wpt/webmcp/declarative/executeTool-respondWith-reject.https.html [ Failure Pass Timeout ]
 crbug.com/574451292 crbug.com/575210275 external/wpt/largest-contentful-paint/video-data-uri.html [ Pass Timeout ]

@@ -4,9 +4,9 @@
 
 #include "components/autofill/content/browser/integrators/email_verifier/email_verifier_delegate.h"
 
-#include <algorithm>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/check_deref.h"
@@ -30,14 +30,12 @@
 #include "components/autofill/content/browser/renderer_forms_from_browser_form.h"
 #include "components/autofill/core/browser/autofill_field.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
-#include "components/autofill/core/browser/data_quality/validation.h"
 #include "components/autofill/core/browser/form_structure.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/logging/log_manager.h"
 #include "components/autofill/core/browser/strike_databases/evp/email_verification_not_signed_in_strike_database.h"
 #include "components/autofill/core/browser/strike_databases/evp/email_verification_strike_database.h"
-#include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_internals/logging_scope.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/autofill/core/common/autofill_switches.h"
@@ -611,8 +609,6 @@ void EmailVerifierDelegate::DidFinishNavigation(
     // if the state is cleared on pushState() or #anchor navigations.
     // We clear the issuers_ map on these navigations too.
     issuers_.clear();
-    last_focused_field_ = std::nullopt;
-    last_verified_values_.clear();
   }
 }
 
@@ -703,88 +699,6 @@ void EmailVerifierDelegate::OnBeforeFormWithEmailVerificationTokenSubmitted(
 void EmailVerifierDelegate::OnBeforeFormSubmitted(AutofillManager& manager,
                                                   const FormData& form) {
   CancelPendingRequests();
-}
-
-void EmailVerifierDelegate::OnAfterFocusOnFormField(AutofillManager& manager,
-                                                    FormGlobalId form_id,
-                                                    FieldGlobalId field_id) {
-  if (last_focused_field_ && *last_focused_field_ != field_id) {
-    OnFieldLostFocus(manager, *last_focused_field_);
-  }
-  last_focused_field_ = field_id;
-}
-
-void EmailVerifierDelegate::OnAfterFocusOnNonFormField(
-    AutofillManager& manager) {
-  if (last_focused_field_) {
-    OnFieldLostFocus(manager, *last_focused_field_);
-    last_focused_field_ = std::nullopt;
-  }
-}
-
-void EmailVerifierDelegate::OnFieldLostFocus(AutofillManager& manager,
-                                             const FieldGlobalId& field_id) {
-  if (!base::FeatureList::IsEnabled(::features::kEmailVerificationProtocol)) {
-    return;
-  }
-  const FormStructure* form = manager.FindCachedFormById(field_id);
-  if (!form) {
-    return;
-  }
-  const AutofillField* email_field = form->GetFieldById(field_id);
-  if (!email_field) {
-    return;
-  }
-
-  // Check 1: Type is EMAIL_ADDRESS
-  if (email_field->Type().GetAddressType() != EMAIL_ADDRESS) {
-    return;
-  }
-
-  // Check 2: User Edit (last_modifier is kUser)
-  if (email_field->last_modifier() != FieldModifier::kUser) {
-    return;
-  }
-
-  // Check 3: Value validation
-  const std::u16string& value = email_field->value();
-  if (!IsValidEmailAddress(value)) {
-    return;
-  }
-
-  // Only the typing/blur trigger is gated behind
-  // kAutofillEmailVerificationOnTyping; OnFillOrPreviewForm and
-  // OnFillOrPreviewField stay active for Autofill/Autocomplete. Checked after
-  // validation so Finch trial activation only happens on user-typed valid
-  // email blurs.
-  if (!base::FeatureList::IsEnabled(
-          features::kAutofillEmailVerificationOnTyping)) {
-    return;
-  }
-
-  std::string lowercase_value = base::ToLowerASCII(base::UTF16ToUTF8(value));
-
-  // Check 4: Deduplication (LRU Cache)
-  auto it = std::ranges::find(last_verified_values_, field_id,
-                              &std::pair<FieldGlobalId, std::string>::first);
-  if (it != last_verified_values_.end() && it->second == lowercase_value) {
-    // Value is same, deduplicate. Move to back to update LRU status.
-    auto pair = *it;
-    last_verified_values_.erase(it);
-    last_verified_values_.push_back(pair);
-    return;
-  }
-
-  // Value is different or new. Update cache and trigger.
-  if (it != last_verified_values_.end()) {
-    last_verified_values_.erase(it);
-  }
-  last_verified_values_.push_back({field_id, lowercase_value});
-  if (last_verified_values_.size() > 5) {
-    last_verified_values_.erase(last_verified_values_.begin());
-  }
-
-  QueryNonce(manager, *email_field, value);
 }
 
 void EmailVerifierDelegate::QueryNonce(AutofillManager& manager,

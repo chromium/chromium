@@ -6,8 +6,6 @@
 
 #include "base/command_line.h"
 #include "base/test/gmock_callback_support.h"
-#include "base/test/scoped_feature_list.h"
-#include "base/test/test_future.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/autofill/autofill_uitest_util.h"
 #include "chrome/browser/ui/autofill/chrome_autofill_client.h"
@@ -22,10 +20,8 @@
 #include "components/autofill/core/browser/filling/filling_product.h"
 #include "components/autofill/core/browser/form_structure.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
-#include "components/autofill/core/browser/foundations/browser_autofill_manager_test_api.h"
 #include "components/autofill/core/browser/foundations/test_autofill_manager_waiter.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
-#include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/autofill/core/common/autofill_test_util.h"
 #include "content/public/browser/webid/email_verifier.h"
@@ -183,13 +179,6 @@ class EmailVerificationBrowserTest : public InProcessBrowserTest {
 
  protected:
   std::optional<AutofillProfile> autofill_profile_;
-};
-
-class EmailVerificationOnTypingBrowserTest
-    : public EmailVerificationBrowserTest {
- private:
-  base::test::ScopedFeatureList typing_feature_list_{
-      features::kAutofillEmailVerificationOnTyping};
 };
 
 // Tests the full flow of the email verification protocol. It simulates a user
@@ -752,249 +741,6 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
 
   popup_run_loop.Run();
   error_toast_run_loop.Run();
-}
-
-// Tests that genuine user typing followed by blur does not trigger email
-// verification when `kAutofillEmailVerificationOnTyping` is disabled (default).
-IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
-                       TypingDoesNotTriggerVerificationWhenFlagDisabled) {
-  ASSERT_FALSE(base::FeatureList::IsEnabled(
-      features::kAutofillEmailVerificationOnTyping));
-
-  GURL url =
-      embedded_test_server()->GetURL("/autofill/email_verification.html");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
-
-  // Mark email as already allowed in prefs so any trigger would immediately
-  // proceed to verification.
-  PrefService* prefs = client()->GetPrefs();
-  base::DictValue state;
-  base::DictValue email_dict;
-  email_dict.Set("allowed", true);
-  email_dict.Set("issuer_site", "https://example.com");
-  email_dict.Set("timestamp", true);
-  state.Set("test@example.com", std::move(email_dict));
-  prefs->SetDict(prefs::kAutofillEmailVerificationState, std::move(state));
-
-  MockEmailVerifier* verifier_ptr = SetupMockEmailVerifier(main_frame);
-  TestEmailVerificationAutofillClient* mock_client = client();
-
-  BrowserAutofillManager* manager = GetBrowserAutofillManager(main_frame);
-  const FormStructure* initial_form = WaitForMatchingForm(
-      manager, base::BindRepeating([](const FormStructure& form) {
-        return std::ranges::any_of(
-            form.fields(), [](const std::unique_ptr<AutofillField>& field) {
-              return field->Type().GetAddressType() == EMAIL_ADDRESS;
-            });
-      }));
-  ASSERT_TRUE(initial_form);
-  const FormGlobalId form_id = initial_form->global_id();
-  const FieldGlobalId email_field_id = initial_form->field(0)->global_id();
-
-  {
-    TestAutofillManagerWaiter forms_waiter(*manager,
-                                           {AutofillManagerEvent::kFormsSeen});
-    ASSERT_TRUE(content::ExecJs(
-        web_contents(),
-        "const other = document.createElement('input');"
-        "other.type = 'text';"
-        "other.id = 'other_field';"
-        "document.getElementById('testform').appendChild(other);"));
-    ASSERT_TRUE(forms_waiter.Wait(1));
-  }
-
-  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable).Times(0);
-  EXPECT_CALL(*verifier_ptr, Verify).Times(0);
-  EXPECT_CALL(*mock_client, ShowEmailVerificationPopup).Times(0);
-  EXPECT_CALL(*mock_client, ShowEmailVerificationLoadingToast).Times(0);
-
-  {
-    TestAutofillManagerWaiter focus_waiter(
-        *manager, {AutofillManagerEvent::kFocusOnFormField});
-    ASSERT_TRUE(content::ExecJs(web_contents(),
-                                "document.getElementById('email').focus();"));
-    ASSERT_TRUE(focus_waiter.Wait(1));
-  }
-
-  {
-    TestAutofillManagerWaiter text_field_change_waiter(
-        *manager, {AutofillManagerEvent::kTextFieldValueChanged});
-    for (char16_t ch : std::u16string_view(u"test@example.com")) {
-      content::SimulateCharTyped(web_contents(), ch);
-      ASSERT_TRUE(text_field_change_waiter.Wait(1));
-    }
-  }
-  const FormStructure* updated_form =
-      test_api(*manager).FindCachedFormById(form_id);
-  ASSERT_TRUE(updated_form);
-  ASSERT_EQ(updated_form->field(0)->last_modifier(), FieldModifier::kUser);
-  ASSERT_EQ(updated_form->field(0)->value(), u"test@example.com");
-
-  {
-    TestAutofillManagerWaiter blur_waiter(
-        *manager, {AutofillManagerEvent::kFocusOnFormField});
-    ASSERT_TRUE(content::ExecJs(
-        web_contents(), "document.getElementById('other_field').focus();"));
-    ASSERT_TRUE(blur_waiter.Wait(1));
-  }
-
-  // Drain the AutofillAgent Mojo pipe so any queued
-  // GetNonceForEmailVerification call triggered on blur would finish before
-  // submitting the form.
-  base::test::TestFuture<const std::optional<std::string>&> nonce_future;
-  manager->driver().GetNonceForEmailVerification(email_field_id,
-                                                 nonce_future.GetCallback());
-  ASSERT_EQ(nonce_future.Get(), "test_nonce");
-
-  ASSERT_TRUE(content::ExecJs(
-      web_contents(), "document.getElementById('testform').requestSubmit();"));
-  EXPECT_EQ(
-      "",
-      content::EvalJs(web_contents(), "window.tokenPromise").ExtractString());
-}
-
-// Tests that programmatic text insertion via document.execCommand('insertText')
-// does not mark the email field as user-edited or trigger email verification on
-// focus loss, whereas genuine user typing does.
-IN_PROC_BROWSER_TEST_F(EmailVerificationOnTypingBrowserTest,
-                       ExecCommandDoesNotTriggerVerification) {
-  GURL url =
-      embedded_test_server()->GetURL("/autofill/email_verification.html");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
-
-  // Mark email as already allowed in prefs.
-  PrefService* prefs = client()->GetPrefs();
-  base::DictValue state;
-  base::DictValue email_dict;
-  email_dict.Set("allowed", true);
-  email_dict.Set("issuer_site", "https://example.com");
-  email_dict.Set("timestamp", true);
-  state.Set("test@example.com", std::move(email_dict));
-  prefs->SetDict(prefs::kAutofillEmailVerificationState, std::move(state));
-
-  MockEmailVerifier* verifier_ptr = SetupMockEmailVerifier(main_frame);
-  TestEmailVerificationAutofillClient* mock_client = client();
-
-  BrowserAutofillManager* manager = GetBrowserAutofillManager(main_frame);
-  const FormStructure* initial_form = WaitForMatchingForm(
-      manager, base::BindRepeating([](const FormStructure& form) {
-        return std::ranges::any_of(
-            form.fields(), [](const std::unique_ptr<AutofillField>& field) {
-              return field->Type().GetAddressType() == EMAIL_ADDRESS;
-            });
-      }));
-  ASSERT_TRUE(initial_form);
-  const FormGlobalId form_id = initial_form->global_id();
-
-  // Add a second text control to the form so shifting focus to it triggers
-  // OnAfterFocusOnFormField -> OnFieldLostFocus for the email field.
-  {
-    TestAutofillManagerWaiter forms_waiter(*manager,
-                                           {AutofillManagerEvent::kFormsSeen});
-    ASSERT_TRUE(content::ExecJs(
-        web_contents(),
-        "const other = document.createElement('input');"
-        "other.type = 'text';"
-        "other.id = 'other_field';"
-        "document.getElementById('testform').appendChild(other);"));
-    ASSERT_TRUE(forms_waiter.Wait(1));
-  }
-
-  // 1. Negative path: Programmatic execCommand('insertText') followed by blur
-  // should not be treated as a user edit and should not trigger verification.
-  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable).Times(0);
-  EXPECT_CALL(*verifier_ptr, Verify).Times(0);
-  EXPECT_CALL(*mock_client, ShowEmailVerificationPopup).Times(0);
-  EXPECT_CALL(*mock_client, ShowEmailVerificationLoadingToast).Times(0);
-
-  {
-    TestAutofillManagerWaiter focus_waiter(
-        *manager, {AutofillManagerEvent::kFocusOnFormField});
-    ASSERT_TRUE(content::ExecJs(
-        web_contents(),
-        "const email = document.getElementById('email');"
-        "email.focus();"
-        "document.execCommand('insertText', false, 'test@example.com');"));
-    ASSERT_TRUE(focus_waiter.Wait(1));
-  }
-
-  {
-    TestAutofillManagerWaiter blur_waiter(
-        *manager, {AutofillManagerEvent::kFocusOnFormField});
-    ASSERT_TRUE(content::ExecJs(
-        web_contents(), "document.getElementById('other_field').focus();"));
-    ASSERT_TRUE(blur_waiter.Wait(1));
-  }
-
-  const FormStructure* cached_form =
-      test_api(*manager).FindCachedFormById(form_id);
-  ASSERT_TRUE(cached_form);
-  EXPECT_EQ(cached_form->field(0)->last_modifier(), std::nullopt);
-  testing::Mock::VerifyAndClearExpectations(verifier_ptr);
-  testing::Mock::VerifyAndClearExpectations(mock_client);
-
-  // 2. Positive path: Genuine user typing followed by blur marks the field as
-  // user-edited and triggers verification.
-  const std::string kTestToken = "typed_token_123";
-  EmailVerifier::Result result;
-  result.email = "test@example.com";
-  result.issuer_origin = url::Origin::Create(GURL("https://example.com"));
-  result.issuance_endpoint = GURL("https://example.com/issuance");
-  result.signing_alg_values_supported.push_back("RS256");
-
-  EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com", _, _))
-      .WillOnce(RunOnceCallback<2>(
-          result, blink::mojom::EmailVerificationRequestResult::kSuccess,
-          base::Milliseconds(100)));
-  EXPECT_CALL(
-      *verifier_ptr,
-      Verify(testing::Field(&EmailVerifier::Result::email, "test@example.com"),
-             "test_nonce", _))
-      .WillOnce(RunOnceCallback<2>(
-          kTestToken, blink::mojom::EmailVerificationRequestResult::kSuccess,
-          base::Milliseconds(200)));
-  EXPECT_CALL(*mock_client, ShowEmailVerificationLoadingToast);
-  base::RunLoop toast_run_loop;
-  EXPECT_CALL(*mock_client, ShowEmailVerifiedToast(GURL("https://example.com")))
-      .WillOnce([&](const GURL&) { toast_run_loop.Quit(); });
-
-  {
-    TestAutofillManagerWaiter focus_waiter(
-        *manager, {AutofillManagerEvent::kFocusOnFormField});
-    ASSERT_TRUE(
-        content::ExecJs(web_contents(),
-                        "const email = document.getElementById('email');"
-                        "email.value = '';"
-                        "email.focus();"));
-    ASSERT_TRUE(focus_waiter.Wait(1));
-  }
-
-  {
-    TestAutofillManagerWaiter text_field_change_waiter(
-        *manager, {AutofillManagerEvent::kTextFieldValueChanged});
-    for (char16_t ch : std::u16string_view(u"test@example.com")) {
-      content::SimulateCharTyped(web_contents(), ch);
-      ASSERT_TRUE(text_field_change_waiter.Wait(1));
-    }
-  }
-  cached_form = test_api(*manager).FindCachedFormById(form_id);
-  ASSERT_TRUE(cached_form);
-  ASSERT_EQ(cached_form->field(0)->last_modifier(), FieldModifier::kUser);
-  ASSERT_EQ(cached_form->field(0)->value(), u"test@example.com");
-
-  ASSERT_TRUE(content::ExecJs(
-      web_contents(), "document.getElementById('other_field').focus();"));
-  toast_run_loop.Run();
-
-  ASSERT_TRUE(content::ExecJs(
-      web_contents(), "document.getElementById('testform').requestSubmit();"));
-  EXPECT_EQ(
-      kTestToken,
-      content::EvalJs(web_contents(), "window.tokenPromise").ExtractString());
 }
 
 }  // namespace

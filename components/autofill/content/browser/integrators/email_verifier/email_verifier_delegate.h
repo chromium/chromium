@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <map>
 #include <optional>
-#include <vector>
 
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
@@ -137,10 +136,6 @@ class EmailVerifierDelegate : public AutofillManager::Observer,
       const FieldGlobalId& email_field_id) override;
   void OnBeforeFormSubmitted(AutofillManager& manager,
                              const FormData& form) override;
-  void OnAfterFocusOnFormField(AutofillManager& manager,
-                               FormGlobalId form_id,
-                               FieldGlobalId field_id) override;
-  void OnAfterFocusOnNonFormField(AutofillManager& manager) override;
 
   // content::WebContentsObserver:
   void DidFinishNavigation(
@@ -221,9 +216,6 @@ class EmailVerifierDelegate : public AutofillManager::Observer,
   void NotifyFlowCompleted(FieldGlobalId field_id,
                            EvpAutofillFlowResult result);
 
-  void OnFieldLostFocus(AutofillManager& manager,
-                        const FieldGlobalId& field_id);
-
   EmailVerificationStrikeDatabase* GetEmailVerificationStrikeDatabase();
   EmailVerificationNotSignedInStrikeDatabase*
   GetEmailVerificationNotSignedInStrikeDatabase();
@@ -243,10 +235,6 @@ class EmailVerifierDelegate : public AutofillManager::Observer,
   // erased in `NotifyFlowCompleted`.
   base::flat_map<FieldGlobalId, RequestMetrics> pending_request_metrics_;
   uint64_t next_request_id_ = 0;
-  std::optional<FieldGlobalId> last_focused_field_;
-  // A tab-scoped cache of recently verified email values (mapped by field ID)
-  // used to deduplicate verification prompts when the user alternates focus.
-  std::vector<std::pair<FieldGlobalId, std::string>> last_verified_values_;
 
   base::WeakPtrFactory<EmailVerifierDelegate> weak_ptr_factory_{this};
 };
