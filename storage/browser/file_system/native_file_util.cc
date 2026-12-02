@@ -20,7 +20,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/content_uri_utils.h"
-#include "base/android/virtual_document_path.h"
 #include "base/files/file_android.h"
 #endif
 

@@ -16,17 +16,7 @@
 #include "base/files/file.h"
 #include "base/types/expected.h"
 
-namespace base {
-
-// MIME type for creating a document when the caller has no type information.
-// AOSP providers keep the requested display name unchanged for this type. For
-// any other type they append an extension when their own MIME map does not
-// associate the requested type with the name's extension, after which lookups
-// by the requested name fail.
-inline constexpr char kUnknownAndroidDocumentMimeType[] =
-    "application/octet-stream";
-
-namespace files_internal {
+namespace base::files_internal {
 
 struct ResolvedDocument {
   std::string content_uri;
@@ -132,7 +122,8 @@ class VirtualDocumentPath {
   // Allocates a new document of type `mime_type` in the parent directory via a
   // single DocumentsContract.createDocument call and returns the
   // provider-assigned content URI. `mime_type` must not be empty; pass
-  // kUnknownAndroidDocumentMimeType when the type is not known.
+  // kUnknownAndroidDocumentMimeType (see base/files/file_android.h) when the
+  // type is not known.
   base::expected<std::string, base::File::Error> CreateDocument(
       std::string_view mime_type) const;
 
@@ -142,8 +133,6 @@ class VirtualDocumentPath {
   base::android::ScopedJavaGlobalRef<jobject> obj_;
 };
 
-}  // namespace files_internal
-
-}  // namespace base
+}  // namespace base::files_internal
 
 #endif  // BASE_ANDROID_VIRTUAL_DOCUMENT_PATH_H_

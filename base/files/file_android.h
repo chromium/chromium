@@ -37,14 +37,22 @@ enum class AndroidDocumentAccessMode {
 BASE_EXPORT expected<FilePath, File::Error> ResolveAndroidDocument(
     const FilePath& virtual_path);
 
+// MIME type for creating a document when the caller has no type information.
+// AOSP providers keep the requested display name unchanged for this type. For
+// any other type they append an extension when their own MIME map does not
+// associate the requested type with the name's extension, after which lookups
+// by the requested name fail.
+inline constexpr char kUnknownAndroidDocumentMimeType[] =
+    "application/octet-stream";
+
 // Creates a document of type `mime_type` in the parent directory of
 // `virtual_path` with a single DocumentsContract.createDocument() call and
 // returns its content URI. The provider may assign a different display name, so
 // callers that need to keep operating on the newly created document must retain
 // the returned URI rather than resolving `virtual_path` again. `mime_type` must
 // not be empty; callers that do not know the type pass
-// kUnknownAndroidDocumentMimeType (see base/android/virtual_document_path.h).
-// Nothing is deleted if a later step of the caller fails.
+// kUnknownAndroidDocumentMimeType. Nothing is deleted if a later step of the
+// caller fails.
 BASE_EXPORT expected<FilePath, File::Error> CreateAndroidDocument(
     const FilePath& virtual_path,
     std::string_view mime_type);
