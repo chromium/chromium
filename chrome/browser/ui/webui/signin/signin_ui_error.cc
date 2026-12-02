@@ -192,6 +192,13 @@ ForceSigninUIError ForceSigninUIError::ReauthNotSupportedByGlicFlow() {
   return ForceSigninUIError(Type::kReauthNotSupportedByGlicFlow, std::string());
 }
 
+// static
+ForceSigninUIError
+ForceSigninUIError::ReauthNotSupportedByOmniboxEverywhereFlow() {
+  return ForceSigninUIError(Type::kReauthNotSupportedByOmniboxEverywhereFlow,
+                            std::string());
+}
+
 ForceSigninUIError::UiTexts ForceSigninUIError::GetErrorTexts() const {
   CHECK_NE(type_, Type::kNone);
   switch (type_) {
@@ -225,6 +232,12 @@ ForceSigninUIError::UiTexts ForceSigninUIError::GetErrorTexts() const {
               IDS_PROFILE_PICKER_FORCE_SIGN_IN_ERROR_DIALOG_NOT_SUPPORTED_BY_GLIC_FLOW_TITLE),
           l10n_util::GetStringUTF16(
               IDS_PROFILE_PICKER_FORCE_SIGN_IN_ERROR_DIALOG_NOT_SUPPORTED_BY_GLIC_FLOW_BODY)};
+    case Type::kReauthNotSupportedByOmniboxEverywhereFlow:
+      return {
+          l10n_util::GetStringUTF16(
+              IDS_PROFILE_PICKER_FORCE_SIGN_IN_ERROR_DIALOG_NOT_SUPPORTED_BY_OMNIBOX_EVERYWHERE_FLOW_TITLE),
+          l10n_util::GetStringUTF16(
+              IDS_PROFILE_PICKER_FORCE_SIGN_IN_ERROR_DIALOG_NOT_SUPPORTED_BY_OMNIBOX_EVERYWHERE_FLOW_BODY)};
     case Type::kNone:
       NOTREACHED();
   }

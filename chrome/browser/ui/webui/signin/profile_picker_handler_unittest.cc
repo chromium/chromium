@@ -881,7 +881,7 @@ TEST_F(ProfilePickerHandlerOmniboxEverywhereVersionTest, AllProfilesDisplayed) {
 }
 
 TEST_F(ProfilePickerHandlerOmniboxEverywhereVersionTest,
-       LockedProfileReauthShowsReauthNotAllowed) {
+       LockedProfileReauthShowsNotSupportedError) {
   signin_util::ScopedForceSigninSetterForTesting force_signin_setter{true};
   ProfileAttributesEntry* entry = CreateTestingProfile("LockedProfile");
   InitializeMainViewAndVerifyProfileList({entry});
@@ -897,7 +897,35 @@ TEST_F(ProfilePickerHandlerOmniboxEverywhereVersionTest,
   web_ui()->HandleReceivedMessage("launchSelectedProfile", args);
 
   ForceSigninUIError::UiTexts expected_error =
-      ForceSigninUIError::ReauthNotAllowed().GetErrorTexts();
+      ForceSigninUIError::ReauthNotSupportedByOmniboxEverywhereFlow()
+          .GetErrorTexts();
+  ASSERT_EQ(web_ui()->call_data().size(), 2u);
+  EXPECT_EQ("display-signin-error-dialog",
+            web_ui()->call_data()[0]->arg1()->GetString());
+  EXPECT_EQ(base::UTF16ToUTF8(expected_error.first),
+            web_ui()->call_data()[0]->arg2()->GetString());
+  EXPECT_EQ("reset-picker-buttons",
+            web_ui()->call_data()[1]->arg1()->GetString());
+  EXPECT_FALSE(web_ui()->call_data()[1]->arg2()->GetBool());
+}
+
+TEST_F(ProfilePickerHandlerOmniboxEverywhereVersionTest,
+       UnusedLockedDefaultProfileShowsNotSupportedError) {
+  signin_util::ScopedForceSigninSetterForTesting force_signin_setter{true};
+  ProfileAttributesEntry* entry = CreateTestingProfile("UnusedDefaultProfile");
+  InitializeMainViewAndVerifyProfileList({entry});
+
+  entry->LockForceSigninProfile(true);
+  ASSERT_TRUE(entry->GetActiveTime().is_null());
+  web_ui()->ClearTrackedCalls();
+
+  base::ListValue args;
+  args.Append(base::FilePathToValue(entry->GetPath()));
+  web_ui()->HandleReceivedMessage("launchSelectedProfile", args);
+
+  ForceSigninUIError::UiTexts expected_error =
+      ForceSigninUIError::ReauthNotSupportedByOmniboxEverywhereFlow()
+          .GetErrorTexts();
   ASSERT_EQ(web_ui()->call_data().size(), 2u);
   EXPECT_EQ("display-signin-error-dialog",
             web_ui()->call_data()[0]->arg1()->GetString());

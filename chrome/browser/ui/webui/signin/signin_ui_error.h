@@ -127,6 +127,9 @@ class ForceSigninUIError {
     // Reauth flows are not supported in Glic Mode, redirects the user to do the
     // reauth in the Regular Picker.
     kReauthNotSupportedByGlicFlow,
+    // Reauth flows are not supported in Omnibox Everywhere mode; redirects the
+    // user to sign in from the regular browser.
+    kReauthNotSupportedByOmniboxEverywhereFlow,
   };
 
   // Helper pair to get the error messages based on the `Type` error enum to be
@@ -143,6 +146,7 @@ class ForceSigninUIError {
   static ForceSigninUIError ReauthTimeout();
   static ForceSigninUIError SigninPatternNotMatching(const std::string& email);
   static ForceSigninUIError ReauthNotSupportedByGlicFlow();
+  static ForceSigninUIError ReauthNotSupportedByOmniboxEverywhereFlow();
 
   // Returns the error messages for the given `error`.
   // `type_` must not be `ForceSigninUIError::kNone`.

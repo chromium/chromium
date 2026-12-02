@@ -370,6 +370,8 @@ class ProfilePickerUIPixelTest
         return ForceSigninUIError::SigninPatternNotMatching(kEmail);
       case ForceSigninUIError::Type::kReauthNotSupportedByGlicFlow:
         return ForceSigninUIError::ReauthNotSupportedByGlicFlow();
+      case ForceSigninUIError::Type::kReauthNotSupportedByOmniboxEverywhereFlow:
+        return ForceSigninUIError::ReauthNotSupportedByOmniboxEverywhereFlow();
     }
   }
 

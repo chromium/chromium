@@ -447,24 +447,26 @@ void ProfilePickerHandler::TryLaunchLockedProfile(
   // and if there is a RestrictSigninToPattern policy, the account would also
   // need to match the policy filter.
 
+  // Glic and Omnibox Everywhere versions cannot run reauth or fresh sign-in
+  // (`GetActiveTime().is_null()`) steps; show an error dialog instead.
+  // Pre-existing active signed-out profiles (`!GetActiveTime().is_null()`)
+  // intentionally fall through to `ForceSigninUIError::ReauthNotAllowed()`
+  // below, since they cannot be re-authed in regular Chrome either.
+  if ((version_ == Version::kGlic || version_ == Version::kOmniboxEverywhere) &&
+      (entry.GetSigninState() != SigninState::kNotSignedIn ||
+       entry.CanBeManaged() || entry.GetActiveTime().is_null())) {
+    DisplaySigninErrorDialog(
+        /*profile_path=*/base::FilePath(),
+        version_ == Version::kGlic
+            ? ForceSigninUIError::ReauthNotSupportedByGlicFlow()
+            : ForceSigninUIError::ReauthNotSupportedByOmniboxEverywhereFlow());
+    OnResetPickerButtons(false);
+    return;
+  }
+
   // Reauth attempt.
   if (entry.GetSigninState() != SigninState::kNotSignedIn ||
       entry.CanBeManaged()) {
-    // Glic and Omnibox Everywhere versions cannot run the reauth steps; show an
-    // error dialog instead.
-    if (version_ == Version::kGlic || version_ == Version::kOmniboxEverywhere) {
-      // TODO(crbug.com/582877335): Use a dedicated Omnibox Everywhere error
-      // message instead of ReauthNotAllowed(), similar to
-      // ReauthNotSupportedByGlicFlow().
-      DisplaySigninErrorDialog(
-          /*profile_path=*/base::FilePath(),
-          version_ == Version::kGlic
-              ? ForceSigninUIError::ReauthNotSupportedByGlicFlow()
-              : ForceSigninUIError::ReauthNotAllowed());
-      OnResetPickerButtons(false);
-      return;
-    }
-
     g_browser_process->profile_manager()->LoadProfileByPath(
         entry.GetPath(), /*incognito=*/false,
         base::BindOnce(&ProfilePickerHandler::OnProfileLoadedForSwitchToReauth,
