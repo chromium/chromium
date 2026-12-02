@@ -6,6 +6,8 @@
 
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/files/file_util.h"
@@ -45,6 +47,15 @@ FakeOobeConfigurationClient::FakeOobeConfigurationClient() = default;
 FakeOobeConfigurationClient::~FakeOobeConfigurationClient() = default;
 
 void FakeOobeConfigurationClient::Init(dbus::Bus* bus) {}
+
+void FakeOobeConfigurationClient::WaitForServiceToBeAvailable(
+    chromeos::WaitForServiceToBeAvailableCallback callback) {
+  if (service_is_available_.has_value()) {
+    std::move(callback).Run(*service_is_available_);
+    return;
+  }
+  pending_wait_for_service_callbacks_.push_back(std::move(callback));
+}
 
 void FakeOobeConfigurationClient::CheckForOobeConfiguration(
     ConfigurationCallback callback) {
@@ -100,6 +111,19 @@ void FakeOobeConfigurationClient::SetConfiguration(
     const std::string& configuration) {
   CHECK(!configuration.empty());
   configuration_ = configuration;
+}
+
+void FakeOobeConfigurationClient::SetServiceIsAvailable(
+    std::optional<bool> available) {
+  service_is_available_ = available;
+  if (!available.has_value()) {
+    return;
+  }
+  std::vector<chromeos::WaitForServiceToBeAvailableCallback> callbacks;
+  callbacks.swap(pending_wait_for_service_callbacks_);
+  for (auto& callback : callbacks) {
+    std::move(callback).Run(*available);
+  }
 }
 
 }  // namespace ash

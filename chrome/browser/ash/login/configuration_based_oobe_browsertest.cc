@@ -58,7 +58,8 @@ class OobeConfigurationTest : public OobeBaseTest {
     base::RunLoop run_loop;
     OOBEConfigurationWaiter waiter;
 
-    OobeConfiguration::Get()->CheckConfiguration();
+    OobeConfiguration::Get()->CheckConfiguration(
+        /*is_device_registered=*/false);
 
     const bool ready = waiter.IsConfigurationLoaded(run_loop.QuitClosure());
     if (!ready)

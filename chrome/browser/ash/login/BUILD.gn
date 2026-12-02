@@ -577,6 +577,7 @@ source_set("unit_tests") {
     "existing_user_controller_auto_login_unittest.cc",
     "gaia_reauth_token_fetcher_unittest.cc",
     "hwid_checker_unittest.cc",
+    "oobe_configuration_unittest.cc",
     "profile_auth_data_unittest.cc",
     "signin_partition_manager_unittest.cc",
     "startup_utils_unittest.cc",

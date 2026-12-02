@@ -5,6 +5,7 @@
 #include "chromeos/ash/components/dbus/oobe_config/oobe_configuration_client.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -27,7 +28,7 @@ OobeConfigurationClient* g_instance = nullptr;
 
 class OobeConfigurationClientImpl : public OobeConfigurationClient {
  public:
-  OobeConfigurationClientImpl() {}
+  OobeConfigurationClientImpl() = default;
 
   OobeConfigurationClientImpl(const OobeConfigurationClientImpl&) = delete;
   OobeConfigurationClientImpl& operator=(const OobeConfigurationClientImpl&) =
@@ -36,6 +37,11 @@ class OobeConfigurationClientImpl : public OobeConfigurationClient {
   ~OobeConfigurationClientImpl() override = default;
 
   // OobeConfigurationClient override:
+  void WaitForServiceToBeAvailable(
+      chromeos::WaitForServiceToBeAvailableCallback callback) override {
+    proxy_->WaitForServiceToBeAvailable(std::move(callback));
+  }
+
   void CheckForOobeConfiguration(ConfigurationCallback callback) override {
     dbus::MethodCall method_call(
         oobe_config::kOobeConfigRestoreInterface,

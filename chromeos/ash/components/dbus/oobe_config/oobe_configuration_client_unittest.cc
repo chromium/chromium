@@ -15,6 +15,7 @@
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "chromeos/ash/components/dbus/oobe_config/oobe_config.pb.h"
 #include "chromeos/ash/components/dbus/oobe_config/oobe_configuration_metrics.h"
 #include "dbus/message.h"
@@ -67,10 +68,10 @@ class OobeConfigurationClientTest : public testing::Test {
     // Set an expectation so mock_proxy's CallMethod() and
     // CallMethodWithErrorResponse() will use OnCallMethod() and
     // OnCallMethodWithErrorResponse() to return responses.
-    EXPECT_CALL(*mock_proxy_.get(), CallMethod(_, _, _))
+    EXPECT_CALL(*mock_proxy_.get(), CallMethod)
         .WillRepeatedly(
             Invoke(this, &OobeConfigurationClientTest::OnCallMethod));
-    EXPECT_CALL(*mock_proxy_.get(), CallMethodWithErrorResponse(_, _, _))
+    EXPECT_CALL(*mock_proxy_.get(), CallMethodWithErrorResponse)
         .WillRepeatedly(Invoke(
             this, &OobeConfigurationClientTest::OnCallMethodWithErrorResponse));
 
@@ -244,6 +245,26 @@ TEST_F(OobeConfigurationClientTest, CheckConfigurationExists) {
       &MockConfigurationCallback::Run, base::Unretained(&callback)));
 
   base::RunLoop().RunUntilIdle();
+}
+
+TEST_F(OobeConfigurationClientTest, WaitForServiceToBeAvailable) {
+  EXPECT_CALL(*mock_proxy_.get(), WaitForServiceToBeAvailable)
+      .WillOnce(
+          [](dbus::ObjectProxy::WaitForServiceToBeAvailableCallback callback) {
+            std::move(callback).Run(true);
+          })
+      .WillOnce(
+          [](dbus::ObjectProxy::WaitForServiceToBeAvailableCallback callback) {
+            std::move(callback).Run(false);
+          });
+
+  base::test::TestFuture<bool> available_future;
+  client_->WaitForServiceToBeAvailable(available_future.GetCallback());
+  EXPECT_TRUE(available_future.Get());
+
+  base::test::TestFuture<bool> unavailable_future;
+  client_->WaitForServiceToBeAvailable(unavailable_future.GetCallback());
+  EXPECT_FALSE(unavailable_future.Get());
 }
 
 TEST_F(OobeConfigurationClientTest, DeleteFlexOobeConfigSuccess) {

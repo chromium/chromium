@@ -10,6 +10,7 @@
 #include "base/component_export.h"
 #include "base/functional/callback.h"
 #include "chromeos/ash/components/dbus/oobe_config/oobe_config.pb.h"
+#include "chromeos/dbus/common/dbus_callback.h"
 #include "chromeos/dbus/common/dbus_client.h"
 
 namespace ash {
@@ -40,6 +41,11 @@ class COMPONENT_EXPORT(ASH_DBUS_OOBE_CONFIG) OobeConfigurationClient
 
   OobeConfigurationClient(const OobeConfigurationClient&) = delete;
   OobeConfigurationClient& operator=(const OobeConfigurationClient&) = delete;
+
+  // Registers `callback` to run when the OobeConfigRestore D-Bus service
+  // becomes available.
+  virtual void WaitForServiceToBeAvailable(
+      chromeos::WaitForServiceToBeAvailableCallback callback) = 0;
 
   // Checks if valid OOBE configuration exists.
   virtual void CheckForOobeConfiguration(ConfigurationCallback callback) = 0;
