@@ -2026,7 +2026,8 @@ chromium-metrics-reviews@google.com.
     cookie refresh.
 
     Logged right before starting the HTTP transaction (or restarting after a
-    redirect or authentication challenge), after cookies are attached and any
+    redirect, an authentication challenge or, starting in M160, a
+    Secure-Session-GenerateKey response), after cookies are attached and any
     deferral for cookie refresh has completed. Only recorded for requests that
     allow credentials and have not explicitly opted out of DBSC deferrals.
     {Type}
@@ -2386,7 +2387,8 @@ chromium-metrics-reviews@google.com.
     (https://github.com/w3c/webappsec-dbsc/blob/main/README.md).
 
     Logged right before starting the HTTP transaction (or restarting after a
-    redirect or authentication challenge), after cookies are attached and any
+    redirect, an authentication challenge or, starting in M160, a
+    Secure-Session-GenerateKey response), after cookies are attached and any
     deferral for cookie refresh has completed. Recorded for all requests that
     allow credentials.
   </summary>
@@ -2402,7 +2404,8 @@ chromium-metrics-reviews@google.com.
     for that decision.
 
     Logged right before starting the HTTP transaction (or restarting after a
-    redirect or authentication challenge), after cookies are attached and any
+    redirect, an authentication challenge or, starting in M160, a
+    Secure-Session-GenerateKey response), after cookies are attached and any
     deferral for cookie refresh has completed. Recorded for all requests that
     allow credentials.
   </summary>
