@@ -118,4 +118,10 @@ BASE_FEATURE_PARAM(
     "https://docs.google.com/forms/d/e/"
     "1FAIpQLScveRiPPpd8I1qCa042yaHr8dj7AphFLtMlzh_WYjkDB1vjMQ/viewform");
 
+BASE_FEATURE_PARAM(bool,
+                   kRecordReplayUseDedicatedMes,
+                   &browser::context_hub::mojom::kRecordReplay,
+                   "use_dedicated_mes",
+                   false);
+
 }  // namespace context_hub::features

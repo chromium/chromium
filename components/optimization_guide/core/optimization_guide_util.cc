@@ -162,6 +162,8 @@ std::string_view GetStringNameForModelExecutionFeature(
       return "Ttc";
     case proto::ModelExecutionFeature::MODEL_EXECUTION_FEATURE_QUICK_ANSWERS:
       return "QuickAnswers";
+    case proto::ModelExecutionFeature::MODEL_EXECUTION_FEATURE_RECORD_REPLAY:
+      return "RecordReplay";
     case proto::ModelExecutionFeature::MODEL_EXECUTION_FEATURE_UNSPECIFIED:
       return "Unknown";
   }

@@ -134,6 +134,7 @@ chromium-metrics-reviews@google.com.
   <variant name="QuickAnswers" summary="Quick Answers"/>
   <variant name="ReadAloudGenerateText" summary="Read Aloud Generate Text"/>
   <variant name="ReadAloudSynthesize" summary="Read Aloud Synthesize"/>
+  <variant name="RecordReplay" summary="Record and Replay"/>
   <variant name="ScamDetection" summary="Scam Detection"/>
   <variant name="Skills" summary="Skills"/>
   <variant name="SmartSelectionSuggestions"

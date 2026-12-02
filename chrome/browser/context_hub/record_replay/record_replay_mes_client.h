@@ -35,17 +35,21 @@ class RecordReplayMesClient {
  public:
   // Maximum number of action screenshots attached to a single MES request.
   // Actions beyond this limit still have their text metadata included in the
-  // prompt without attaching image bytes.
+  // request without attaching image bytes.
   static constexpr size_t kMaxAttachedScreenshots = 100;
 
+  // Maximum aggregate byte size of screenshots attached to a single MES
+  // request.
+  static constexpr size_t kMaxTotalAttachedScreenshotBytes = 10 * 1024 * 1024;
+
   // Maximum UTF-8 byte length of a sanitized action description included in an
-  // MES prompt. Allows `kMaxRecordedUrlBytes` plus action-type prefixes (e.g.,
+  // MES request. Allows `kMaxRecordedUrlBytes` plus action-type prefixes (e.g.,
   // `"Switched to tab: "`).
   static constexpr size_t kMaxActionDescriptionBytes =
       kMaxRecordedUrlBytes + 40;
 
   // Maximum UTF-8 byte length of a sanitized voice transcript segment included
-  // in an MES prompt.
+  // in an MES request.
   static constexpr size_t kMaxTranscriptTextBytes = 1000;
 
   // `model_executor` must be non-null and must outlive `this`.
@@ -72,10 +76,11 @@ class RecordReplayMesClient {
   void CancelPendingRequest();
 
  private:
-  void OnMesRequestBuilt(
+  void OnContextHubRequestBuilt(
       std::optional<optimization_guide::proto::ContextHubRequest> request);
 
   void OnModelExecutionComplete(
+      bool use_dedicated_mes,
       optimization_guide::OptimizationGuideModelExecutionResult result,
       std::unique_ptr<optimization_guide::ModelQualityLogEntry> log_entry);
 

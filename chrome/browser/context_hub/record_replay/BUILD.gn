@@ -36,6 +36,7 @@ source_set("record_replay") {
   ]
 
   deps = [
+    "//chrome/browser/context_hub:features",
     "//chrome/browser/optimization_guide",
     "//chrome/browser/page_content_annotations:fetcher",
     "//chrome/browser/speech",
@@ -125,6 +126,7 @@ source_set("unit_tests") {
     ":side_panel_coordinator_impl",
     "//base",
     "//base/test:test_support",
+    "//chrome/browser/context_hub:features",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/speech",
     "//chrome/browser/speech:test_support",

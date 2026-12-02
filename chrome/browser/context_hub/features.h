@@ -100,6 +100,11 @@ BASE_DECLARE_FEATURE_PARAM(bool, kTopicsFishfoodFeedback);
 // URL of the Google Form where raters upload exported Topics feedback JSON.
 BASE_DECLARE_FEATURE_PARAM(std::string, kTopicsFeedbackFormUrl);
 
+// Whether Record and Replay uses the dedicated `kRecordReplay` MES feature and
+// `RecordReplayRequest`/`RecordReplayResponse` protos instead of the legacy
+// `kContextHub` path.
+BASE_DECLARE_FEATURE_PARAM(bool, kRecordReplayUseDedicatedMes);
+
 }  // namespace context_hub::features
 
 #endif  // CHROME_BROWSER_CONTEXT_HUB_FEATURES_H_

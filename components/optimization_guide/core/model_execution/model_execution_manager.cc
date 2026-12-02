@@ -113,6 +113,7 @@ size_t GetMaxParallelFeatureExecutions(ModelBasedCapabilityKey feature) {
     case ModelBasedCapabilityKey::kSmartSelectionSuggestions:
     case ModelBasedCapabilityKey::kTtc:
     case ModelBasedCapabilityKey::kQuickAnswers:
+    case ModelBasedCapabilityKey::kRecordReplay:
       return 1;
     case ModelBasedCapabilityKey::kReadAloudSynthesize:
       // Since ReadAloud prefetches speech synthesis chunks concurrently for

@@ -70,6 +70,8 @@ enum class ModelBasedCapabilityKey {
   kTtc = proto::ModelExecutionFeature::MODEL_EXECUTION_FEATURE_TTC,
   kQuickAnswers =
       proto::ModelExecutionFeature::MODEL_EXECUTION_FEATURE_QUICK_ANSWERS,
+  kRecordReplay =
+      proto::ModelExecutionFeature::MODEL_EXECUTION_FEATURE_RECORD_REPLAY,
 };
 
 inline std::ostream& operator<<(std::ostream& out,
@@ -129,6 +131,8 @@ inline std::ostream& operator<<(std::ostream& out,
       return out << "Ttc";
     case ModelBasedCapabilityKey::kQuickAnswers:
       return out << "QuickAnswers";
+    case ModelBasedCapabilityKey::kRecordReplay:
+      return out << "RecordReplay";
   }
   return out;
 }
@@ -249,6 +253,9 @@ inline proto::ModelExecutionFeature ToModelExecutionFeatureProto(
     case ModelBasedCapabilityKey::kQuickAnswers:
       return proto::ModelExecutionFeature::
           MODEL_EXECUTION_FEATURE_QUICK_ANSWERS;
+    case ModelBasedCapabilityKey::kRecordReplay:
+      return proto::ModelExecutionFeature::
+          MODEL_EXECUTION_FEATURE_RECORD_REPLAY;
   }
   NOTREACHED();
 }
