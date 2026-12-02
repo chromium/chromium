@@ -176,6 +176,15 @@ constexpr FeatureEntry::FeatureVariation kActorToolsPageStabilityVariations[] =
         {"PageStabilityEnabled", kActorToolsPageStabilityEnabled, nullptr},
 };
 
+constexpr FeatureEntry::FeatureParam
+    kActorOriginGatingPromptNewOriginsParams[] = {
+        {kActorOriginGatingPromptUserForNavigationToNewOriginsParam, "true"},
+};
+constexpr FeatureEntry::FeatureVariation kActorOriginGatingVariations[] = {
+    {"With new-origin prompt", kActorOriginGatingPromptNewOriginsParams,
+     nullptr},
+};
+
 constexpr FeatureEntry::FeatureParam kFreLiveActivityNoDynamicIslandParams[] = {
     {kFreLiveActivityDynamicIslandModeParam, kFreLiveActivityNoDynamicIsland},
 };
@@ -3219,6 +3228,11 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
          segmentation_platform::features::kMagicStackGeminiTipIos,
          kMagicStackGeminiTipIosVariations,
          "MagicStackGeminiTipIos")},
+    {"ios-actor-origin-gating", flag_descriptions::kIOSActorOriginGatingName,
+     flag_descriptions::kIOSActorOriginGatingDescription, flags_ui::kOsIos,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(kActorOriginGating,
+                                    kActorOriginGatingVariations,
+                                    "ActorOriginGating")},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

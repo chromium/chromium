@@ -1097,6 +1097,11 @@ inline constexpr char kHttpsUpgradesDescription[] =
     "When enabled, eligible navigations will automatically be upgraded to "
     "HTTPS.";
 
+inline constexpr char kIOSActorOriginGatingName[] = "iOS Actor Origin Gating";
+inline constexpr char kIOSActorOriginGatingDescription[] =
+    "Enables origin gating checks and user confirmation prompts for actor "
+    "navigations on iOS.";
+
 inline constexpr char kIOSActorSuppressDialogsName[] =
     "iOS Actor Suppress Dialogs";
 inline constexpr char kIOSActorSuppressDialogsDescription[] =

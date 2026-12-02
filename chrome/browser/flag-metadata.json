@@ -6357,6 +6357,14 @@
     "expiry_milestone": 150
   },
   {
+    "name": "ios-actor-origin-gating",
+    "owners": [
+      "kejiah@google.com",
+      "bling-ai-foundations@google.com"
+    ],
+    "expiry_milestone": 180
+  },
+  {
     "name": "ios-actor-suppress-dialogs",
     "owners": [ "kaklilu@chromium.org", "bling-ai-foundations@google.com" ],
     "expiry_milestone": 180
