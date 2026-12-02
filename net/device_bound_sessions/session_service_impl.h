@@ -380,13 +380,13 @@ class NET_EXPORT SessionServiceImpl : public SessionService {
       RegistrationFetcher* fetcher,
       RegistrationResult result);
 
-  // Helper for restoring the key for the session identified by
-  // `session_key`. Always runs `callback`: with the key if it was restored
-  // and the session still exists, or with `std::nullopt` otherwise. Before
-  // running `callback` with `std::nullopt`, deletes the session if the unwrap
-  // error is persistent, which unblocks the requests waiting on it. If the
-  // error is transient, unblocking them is up to `callback`. The key is
-  // unwrapped at `priority`, but never below `kUserVisible`.
+  // Restores the binding key for `session_key` at `priority` (never below
+  // `kUserVisible`). If the session under `session_key` still awaits its key,
+  // sets the restored key on it, or deletes it on a persistent unwrap error
+  // (notifying `on_access_callback` and unblocking waiting requests). Always
+  // invokes `callback` with the restored key if the session now holds it, or
+  // `std::nullopt` otherwise (leaving `callback` to unblock any remaining
+  // waiting requests).
   void RestoreSessionKey(
       const SessionKey& session_key,
       OnAccessCallback on_access_callback,
@@ -395,13 +395,9 @@ class NET_EXPORT SessionServiceImpl : public SessionService {
           void(std::optional<unexportable_keys::UnexportableSigningKeyId>)>
           callback);
 
-  // Callback after unwrapping a session key. `on_access_callback` is
-  // used to notify the browser that this request led to usage of a
-  // session. Always runs `callback`: with the key if it was restored and the
-  // session still exists, or with `std::nullopt` otherwise. Before running
-  // `callback` with `std::nullopt`, deletes the session if the unwrap error is
-  // persistent, which unblocks the requests waiting on it. If the error is
-  // transient, unblocking them is up to `callback`.
+  // Callback for `RestoreSessionKey()` after unwrapping a session binding key.
+  // Updates the session and invokes `callback` as documented on
+  // `RestoreSessionKey()`.
   void OnSessionKeyRestored(
       const SessionKey& session_key,
       OnAccessCallback on_access_callback,

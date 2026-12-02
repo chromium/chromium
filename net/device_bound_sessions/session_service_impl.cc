@@ -1754,24 +1754,34 @@ void SessionServiceImpl::OnSessionKeyRestored(
     base::OnceCallback<void(
         std::optional<unexportable_keys::UnexportableSigningKeyId>)> callback,
     Session::KeyIdOrError key_id_or_error) {
+  // The session may have been deleted while its key was being restored, or
+  // replaced by a new registration with the same session ID, possibly from
+  // another origin on the same site. A new session has a key of its own and
+  // must not get this one.
+  Session* session = GetSession(session_key);
+  const bool awaits_restore =
+      session &&
+      session->unexportable_key_id() ==
+          base::unexpected(unexportable_keys::ServiceError::kKeyNotReady);
+  if (!awaits_restore) {
+    // Only pass the key on if an overlapping restore of the same wrapped key
+    // already set it.
+    const bool holds_key = session &&
+                           session->unexportable_key_id() == key_id_or_error &&
+                           key_id_or_error.has_value();
+    std::move(callback).Run(holds_key ? std::optional(*key_id_or_error)
+                                      : std::nullopt);
+    return;
+  }
+
   if (!key_id_or_error.has_value()) {
     if (unexportable_keys::IsPersistentError(key_id_or_error.error())) {
-      // Deleting the session also unblocks its waiting requests. If it was
-      // already deleted while the key was being restored, they were unblocked
-      // then.
+      // Deleting the session also unblocks its waiting requests.
       DeleteSessionAndNotify(DeletionReason::kFailedToUnwrapKey, session_key,
                              on_access_callback);
     }
     // This method doesn't call `UnblockWaitingRequests()` on a transient
     // error, because that's `callback`'s responsibility.
-    std::move(callback).Run(std::nullopt);
-    return;
-  }
-
-  auto* session = GetSession(session_key);
-  if (!session) {
-    // The session was deleted while the key was being restored, which
-    // unblocked its waiting requests.
     std::move(callback).Run(std::nullopt);
     return;
   }
@@ -1837,8 +1847,9 @@ void SessionServiceImpl::OnSessionKeyRestoredForRefresh(
     const SessionKey& session_key,
     std::optional<unexportable_keys::UnexportableSigningKeyId> key_id) {
   if (!key_id) {
-    // If the session still exists, the restore failed with a transient error.
-    // Otherwise, deleting the session already unblocked the waiting requests.
+    // A session still exists if the restore failed with a transient error, or
+    // if the session was replaced, neither of which unblocked the waiting
+    // requests. If the session was deleted, that already unblocked them.
     if (GetSession(session_key)) {
       UnblockWaitingRequests(session_key,
                              RefreshResult::kTransientSigningError);
@@ -1874,8 +1885,9 @@ void SessionServiceImpl::OnSessionKeyRestoredForPendingRefresh(
     // the fetcher that the key is unavailable instead. The unsigned request
     // can still succeed if the server doesn't ask for a signature.
     RemoveFetcher(fetcher.get());
-    // If the session still exists, the restore failed with a transient error.
-    // Otherwise, deleting the session already unblocked the waiting requests.
+    // A session still exists if the restore failed with a transient error, or
+    // if the session was replaced, neither of which unblocked the waiting
+    // requests. If the session was deleted, that already unblocked them.
     if (GetSession(session_key)) {
       UnblockWaitingRequests(session_key,
                              RefreshResult::kTransientSigningError);
