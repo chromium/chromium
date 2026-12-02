@@ -16,13 +16,15 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_WIN)
+#include <optional>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/i18n/win/preferred_languages.h"
-#include "base/strings/string_util.h"
-#include "base/strings/utf_string_conversions.h"
 #include "base/win/windows_version.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #endif
 
 namespace default_browser {
@@ -137,17 +139,18 @@ DefaultBrowserPromptSurface GetDefaultBrowserPromptSurface() {
           kModalDialogWithoutSettingsIllustration;
     }
 
-    std::string os_locale;
+    std::optional<base::i18n::LanguageTag> os_locale;
     const std::vector<base::i18n::LanguageTag> os_languages =
         base::i18n::GetUserPreferredUILanguageList();
     if (!os_languages.empty()) {
-      os_locale = os_languages[0].tag_string();
-    } else if (g_browser_process) {
-      os_locale = g_browser_process->GetApplicationLocale();
+      os_locale = os_languages[0];
+    } else if (g_browser_process && g_browser_process->GetFeatures()) {
+      os_locale = g_browser_process->GetFeatures()
+                      ->application_locale_storage()
+                      ->GetTag();
     }
 
-    if (!base::StartsWith(os_locale, "en",
-                          base::CompareCase::INSENSITIVE_ASCII)) {
+    if (!os_locale.has_value() || os_locale->language_subtag() != "en") {
       return DefaultBrowserPromptSurface::
           kModalDialogWithoutSettingsIllustration;
     }
