@@ -170,10 +170,10 @@ KioskBrowserWindowHandler::KioskBrowserWindowHandler(
           base::BindOnce(&KioskBrowserWindowHandler::Shutdown,
                          weak_ptr_factory_.GetWeakPtr()));
 
-  CloseAllUnexpectedBrowserWindows();
-
   browser_controller_observation_.Observe(
       ash::BrowserController::GetInstance());
+
+  CloseAllUnexpectedBrowserWindows();
 }
 
 KioskBrowserWindowHandler::~KioskBrowserWindowHandler() = default;
