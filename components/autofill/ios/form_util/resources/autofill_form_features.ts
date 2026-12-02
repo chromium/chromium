@@ -18,7 +18,6 @@ declare const gCrWebPlaceholderAutofillDedupeFormSubmission: boolean;
 declare const gCrWebPlaceholderAutofillEmailVerification: boolean;
 declare const gCrWebPlaceholderAutofillReportFormSubmissionErrors: boolean;
 declare const gCrWebPlaceholderAutofillCountFormSubmissionInRenderer: boolean;
-declare const gCrWebPlaceholderAutofillTrackPasswordFieldsIos: boolean;
 declare const gCrWebPlaceholderAutofillSupportContentEditable: boolean;
 declare const gCrWebPlaceholderAutofillIgnoreTabIndexForFocusability: boolean;
 
@@ -88,16 +87,6 @@ function isAutofillCountFormSubmissionInRendererEnabled(): boolean {
 }
 // LINT.ThenChange(//components/autofill/ios/common/features.mm:autofill_count_form_submission_in_renderer)
 
-// LINT.IfChange(autofill_track_password_fields_ios)
-/**
- * Whether or not tracking password fields is enabled.
- * Corresponds to kAutofillTrackPasswordFieldsIos.
- */
-function isAutofillTrackPasswordFieldsEnabled(): boolean {
-  return gCrWebPlaceholderAutofillTrackPasswordFieldsIos;
-}
-// LINT.ThenChange(//components/autofill/ios/common/features.mm:autofill_track_password_fields_ios)
-
 // LINT.IfChange(autofill_support_content_editable_ios)
 /**
  * Whether or not contenteditable support is enabled.
@@ -139,9 +128,6 @@ autofillFormFeatures.addFunction(
 autofillFormFeatures.addFunction(
     'isAutofillCountFormSubmissionInRendererEnabled',
     isAutofillCountFormSubmissionInRendererEnabled);
-autofillFormFeatures.addFunction(
-    'isAutofillTrackPasswordFieldsEnabled',
-    isAutofillTrackPasswordFieldsEnabled);
 autofillFormFeatures.addFunction(
     'isAutofillSupportContentEditableEnabled',
     isAutofillSupportContentEditableEnabled);

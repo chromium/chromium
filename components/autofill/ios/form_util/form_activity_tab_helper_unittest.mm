@@ -235,8 +235,6 @@ class FormActivityTabHelperTest : public AutofillTestWithWebState {
 // Tests that a password input element added dynamically is marked as has been
 // password.
 TEST_F(FormActivityTabHelperTest, TestPasswordSymbolSetOnNewElement) {
-  base::test::ScopedFeatureList feature_list(kAutofillTrackPasswordFieldsIos);
-
   // Load an empty page so main_frame exists.
   LoadHtml(@"<div />");
 
@@ -265,8 +263,6 @@ TEST_F(FormActivityTabHelperTest, TestPasswordSymbolSetOnNewElement) {
 // Tests that an input is marked as has been password when the type changes to
 // password.
 TEST_F(FormActivityTabHelperTest, TestPasswordSymbolSetOnTypeChange) {
-  base::test::ScopedFeatureList feature_list(kAutofillTrackPasswordFieldsIos);
-
   LoadHtml(@"<input type='text' id='user'/>"
             "<input type='email' id='email'/>"
             "<input type='password' id='pw'/>");
@@ -296,32 +292,6 @@ TEST_F(FormActivityTabHelperTest, TestPasswordSymbolSetOnTypeChange) {
   // The input still have the attribute set correctly.
   EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^bool {
     return [GetHasBeenPasswordForElement(@"pw") isEqual:@YES];
-  }));
-}
-
-// Tests that a password input is not marked as has been password if the feature
-// is disabled.
-TEST_F(FormActivityTabHelperTest, TestPasswordSymbolFeatureDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kAutofillTrackPasswordFieldsIos);
-
-  LoadHtml(@"<input type='password' id='pw'/>");
-
-  web::WebFramesManager* frames_manager =
-      AutofillJavaScriptFeature::GetInstance()->GetWebFramesManager(
-          web_state());
-  web::WebFrame* main_frame = frames_manager->GetMainWebFrame();
-  ASSERT_TRUE(main_frame);
-
-  FormHandlersJavaScriptFeature::GetInstance()->TrackFormMutations(
-      main_frame, /*mutation_tracking_delay=*/200);
-  ExecuteJavaScript(
-      @"__gCrWeb.getRegisteredApi('autofill').getFunction('extractForms')("
-      @"false);");
-
-  // The Has Been Password symbol is not set since the feature is disabled
-  EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^bool {
-    return GetHasBeenPasswordForElement(@"pw") == nil;
   }));
 }
 

@@ -48,10 +48,6 @@ GetReplacements() {
                 ::kAutofillCountFormSubmissionInRenderer)
         ? @"true"
         : @"false",
-    @"gCrWebPlaceholderAutofillTrackPasswordFieldsIos" :
-            base::FeatureList::IsEnabled(::kAutofillTrackPasswordFieldsIos)
-        ? @"true"
-        : @"false",
     @"gCrWebPlaceholderAutofillSupportContentEditable" :
             base::FeatureList::IsEnabled(::kAutofillSupportContentEditableIos)
         ? @"true"

@@ -34,17 +34,6 @@ export function getElementMap(): Map<any, any>|null {
 }
 
 /**
- * Returns true if the password fields tracking feature is enabled.
- */
-function isTrackPasswordFieldsEnabled(): boolean {
-  if (!gCrWeb.hasRegisteredApi('autofill_form_features')) {
-    return false;
-  }
-  return gCrWeb.getRegisteredApi('autofill_form_features')
-      .getFunction('isAutofillTrackPasswordFieldsEnabled')();
-}
-
-/**
  * @param element Form or form input element.
  */
 // TODO: (crbug.com/466396701) Add assert to functions called from the page
@@ -66,8 +55,7 @@ export function setUniqueIDIfNeeded(element: IndexableElement): void {
       elementMap.set(elementID, new WeakRef(element));
 
       // Set a flag to indicate if this element is a password field.
-      if (element instanceof HTMLInputElement && element.type === 'password' &&
-          isTrackPasswordFieldsEnabled()) {
+      if (element instanceof HTMLInputElement && element.type === 'password') {
         element[HAS_BEEN_PASSWORD_SYMBOL] = true;
       }
     }

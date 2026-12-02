@@ -198,14 +198,6 @@ function areElementsRelated(
 }
 
 /**
- * Returns true if the password fields tracking feature is enabled.
- */
-function isTrackPasswordFieldsEnabled(): boolean {
-  return autofillFormFeaturesApi.getFunction(
-      'isAutofillTrackPasswordFieldsEnabled')();
-}
-
-/**
  * Schedule `mesg` to be sent on next runloop.
  * If called multiple times on the same runloop, only the last message is really
  * sent.
@@ -937,9 +929,7 @@ function trackFormMutations(delay: number): void {
   }
 
   // Track password field mutations.
-  if (isTrackPasswordFieldsEnabled()) {
-    initializePasswordFieldTypeObserver();
-  }
+  initializePasswordFieldTypeObserver();
 
   // Track form mutations.
   if (isAutofillTrackFormMutationsOptimizationEnabled()) {
