@@ -23,6 +23,7 @@
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
 #include "components/user_education/common/feature_promo/feature_promo_result.h"
 #include "content/public/browser/navigation_controller.h"
@@ -39,22 +40,20 @@ namespace dino {
 namespace {
 
 bool ArePromotionsEnabled() {
-  if (!g_browser_process) {
-    return true;
-  }
   PrefService* local_state = g_browser_process->local_state();
   return !local_state || local_state->GetBoolean(::prefs::kPromotionsEnabled);
 }
 
 }  // namespace
 
-bool CanShowDinoBookmarkPrompt(content::WebContents* web_contents) {
+bool CanShowDinoBookmarkPrompt(tabs::TabInterface& tab) {
   // FeaturePromoController does not enforce `PromotionsEnabled` on Toast IPHs,
   // so check the enterprise policy explicitly here.
   if (!ArePromotionsEnabled()) {
     return false;
   }
 
+  content::WebContents* web_contents = tab.GetContents();
   if (!web_contents ||
       web_contents->GetVisibility() != content::Visibility::VISIBLE) {
     return false;
@@ -88,25 +87,28 @@ bool CanShowDinoBookmarkPrompt(content::WebContents* web_contents) {
   return true;
 }
 
-void MaybeTriggerDinoBookmarkPrompt(content::WebContents* web_contents) {
+void MaybeTriggerDinoBookmarkPrompt(tabs::TabInterface& tab) {
   if (!base::FeatureList::IsEnabled(kDinoDelight)) {
     return;
   }
 
-  if (!CanShowDinoBookmarkPrompt(web_contents)) {
+  if (!CanShowDinoBookmarkPrompt(tab)) {
     return;
   }
 
   Profile* profile =
-      Profile::FromBrowserContext(web_contents->GetBrowserContext());
+      Profile::FromBrowserContext(tab.GetContents()->GetBrowserContext());
   PrefService* prefs = profile->GetPrefs();
   if (prefs->GetInteger(prefs::kDinoBookmarkPromptMaxTimesShownCounter) >=
       kDinoBookmarkPromptMaxTimesShown) {
     return;
   }
 
+  BrowserWindowInterface* const browser_window =
+      tab.GetBrowserWindowInterface();
   auto* const user_education =
-      BrowserUserEducationInterface::MaybeGetForWebContentsInTab(web_contents);
+      browser_window ? BrowserUserEducationInterface::From(browser_window)
+                     : nullptr;
   if (!user_education) {
     return;
   }

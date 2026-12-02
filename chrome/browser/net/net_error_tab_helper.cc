@@ -449,7 +449,9 @@ void NetErrorTabHelper::OnGameOver() {
     return;
   }
 
-  dino::MaybeTriggerDinoBookmarkPrompt(web_contents());
+  if (auto* tab = tabs::TabInterface::MaybeGetFromContents(web_contents())) {
+    dino::MaybeTriggerDinoBookmarkPrompt(*tab);
+  }
 }
 #endif
 

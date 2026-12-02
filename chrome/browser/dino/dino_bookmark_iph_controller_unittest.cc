@@ -18,12 +18,14 @@
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "net/base/net_errors.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -45,6 +47,8 @@ class DinoBookmarkIphControllerTest : public testing::Test {
     web_contents_ = content::WebContentsTester::CreateTestWebContents(
         profile_.get(), nullptr);
     web_contents_->WasShown();
+    ON_CALL(tab_, GetContents())
+        .WillByDefault(testing::Return(web_contents_.get()));
   }
 
   void TearDown() override {
@@ -66,6 +70,7 @@ class DinoBookmarkIphControllerTest : public testing::Test {
 
   TestingProfile* profile() { return profile_.get(); }
   content::WebContents* web_contents() { return web_contents_.get(); }
+  tabs::TabInterface& tab() { return tab_; }
 
   bookmarks::BookmarkModel* bookmark_model() {
     return BookmarkModelFactory::GetForBrowserContext(profile_.get());
@@ -76,6 +81,7 @@ class DinoBookmarkIphControllerTest : public testing::Test {
   content::RenderViewHostTestEnabler render_view_host_test_enabler_;
   std::unique_ptr<TestingProfile> profile_;
   std::unique_ptr<content::WebContents> web_contents_;
+  tabs::MockTabInterface tab_;
 };
 
 TEST_F(DinoBookmarkIphControllerTest, SavesBookmarkToBookmarkBarWhenEnabled) {
@@ -159,13 +165,13 @@ TEST_F(DinoBookmarkIphControllerTest, CanShowOnEligibleOfflineErrorPage) {
   base::test::ScopedFeatureList scoped_feature_list(kDinoDelight);
   NavigateToOfflineErrorPage(web_contents());
 
-  EXPECT_TRUE(CanShowDinoBookmarkPrompt(web_contents()));
+  EXPECT_TRUE(CanShowDinoBookmarkPrompt(tab()));
 }
 
 TEST_F(DinoBookmarkIphControllerTest, CanShowWhenDinoDelightDisabled) {
   NavigateToOfflineErrorPage(web_contents());
 
-  EXPECT_TRUE(CanShowDinoBookmarkPrompt(web_contents()));
+  EXPECT_TRUE(CanShowDinoBookmarkPrompt(tab()));
 }
 
 TEST_F(DinoBookmarkIphControllerTest, CannotShowWhenPromotionsDisabled) {
@@ -174,7 +180,7 @@ TEST_F(DinoBookmarkIphControllerTest, CannotShowWhenPromotionsDisabled) {
       ::prefs::kPromotionsEnabled, false);
   NavigateToOfflineErrorPage(web_contents());
 
-  EXPECT_FALSE(CanShowDinoBookmarkPrompt(web_contents()));
+  EXPECT_FALSE(CanShowDinoBookmarkPrompt(tab()));
 }
 
 TEST_F(DinoBookmarkIphControllerTest, CannotShowWhenTabIsHidden) {
@@ -182,7 +188,7 @@ TEST_F(DinoBookmarkIphControllerTest, CannotShowWhenTabIsHidden) {
   NavigateToOfflineErrorPage(web_contents());
   web_contents()->WasHidden();
 
-  EXPECT_FALSE(CanShowDinoBookmarkPrompt(web_contents()));
+  EXPECT_FALSE(CanShowDinoBookmarkPrompt(tab()));
 }
 
 TEST_F(DinoBookmarkIphControllerTest, CannotShowOnNonErrorPage) {
@@ -190,14 +196,14 @@ TEST_F(DinoBookmarkIphControllerTest, CannotShowOnNonErrorPage) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL(kOfflineExampleUrl));
 
-  EXPECT_FALSE(CanShowDinoBookmarkPrompt(web_contents()));
+  EXPECT_FALSE(CanShowDinoBookmarkPrompt(tab()));
 }
 
 TEST_F(DinoBookmarkIphControllerTest, CannotShowOnChromeDinoErrorPage) {
   base::test::ScopedFeatureList scoped_feature_list(kDinoDelight);
   NavigateToOfflineErrorPage(web_contents(), GURL(kDinoUrl));
 
-  EXPECT_FALSE(CanShowDinoBookmarkPrompt(web_contents()));
+  EXPECT_FALSE(CanShowDinoBookmarkPrompt(tab()));
 }
 
 TEST_F(DinoBookmarkIphControllerTest, CannotShowForOffTheRecordProfile) {
@@ -208,8 +214,11 @@ TEST_F(DinoBookmarkIphControllerTest, CannotShowForOffTheRecordProfile) {
       content::WebContentsTester::CreateTestWebContents(otr_profile, nullptr);
   otr_contents->WasShown();
   NavigateToOfflineErrorPage(otr_contents.get());
+  tabs::MockTabInterface otr_tab;
+  ON_CALL(otr_tab, GetContents())
+      .WillByDefault(testing::Return(otr_contents.get()));
 
-  EXPECT_FALSE(CanShowDinoBookmarkPrompt(otr_contents.get()));
+  EXPECT_FALSE(CanShowDinoBookmarkPrompt(otr_tab));
 }
 
 TEST_F(DinoBookmarkIphControllerTest, CannotShowWhenEditBookmarksDisabled) {
@@ -218,7 +227,7 @@ TEST_F(DinoBookmarkIphControllerTest, CannotShowWhenEditBookmarksDisabled) {
                                     false);
   NavigateToOfflineErrorPage(web_contents());
 
-  EXPECT_FALSE(CanShowDinoBookmarkPrompt(web_contents()));
+  EXPECT_FALSE(CanShowDinoBookmarkPrompt(tab()));
 }
 
 TEST_F(DinoBookmarkIphControllerTest, CanShowWhenMaxTimesShownReached) {
@@ -228,7 +237,7 @@ TEST_F(DinoBookmarkIphControllerTest, CanShowWhenMaxTimesShownReached) {
       kDinoBookmarkPromptMaxTimesShown);
   NavigateToOfflineErrorPage(web_contents());
 
-  EXPECT_TRUE(CanShowDinoBookmarkPrompt(web_contents()));
+  EXPECT_TRUE(CanShowDinoBookmarkPrompt(tab()));
 }
 
 TEST_F(DinoBookmarkIphControllerTest, CannotShowWhenAlreadyBookmarked) {
@@ -237,7 +246,7 @@ TEST_F(DinoBookmarkIphControllerTest, CannotShowWhenAlreadyBookmarked) {
                            u"Dino Game", GURL(kDinoUrl));
   NavigateToOfflineErrorPage(web_contents());
 
-  EXPECT_FALSE(CanShowDinoBookmarkPrompt(web_contents()));
+  EXPECT_FALSE(CanShowDinoBookmarkPrompt(tab()));
 }
 
 }  // namespace
