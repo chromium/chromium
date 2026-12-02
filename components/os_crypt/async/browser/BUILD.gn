@@ -138,6 +138,7 @@ if (is_linux && use_dbus) {
       "//base",
       "//components/dbus",
       "//components/os_crypt/async/common",
+      "//components/prefs",
       "//crypto",
       "//dbus",
     ]

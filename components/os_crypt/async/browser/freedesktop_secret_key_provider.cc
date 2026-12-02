@@ -5,6 +5,7 @@
 #include "components/os_crypt/async/browser/freedesktop_secret_key_provider.h"
 
 #include <algorithm>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -26,6 +27,8 @@
 #include "components/dbus/utils/connect_to_signal.h"
 #include "components/dbus/utils/variant.h"
 #include "components/os_crypt/async/common/algorithm.mojom.h"
+#include "components/prefs/pref_registry_simple.h"
+#include "components/prefs/pref_service.h"
 #include "crypto/kdf.h"
 #include "dbus/message.h"
 #include "dbus/object_path.h"
@@ -46,6 +49,38 @@ constexpr size_t kSecretLengthBytes = 16;
 bool IsNoReply(const dbus_utils::CallMethodError& error) {
   return error.status == dbus_utils::CallMethodErrorStatus::kErrorResponse &&
          error.error_name == DBUS_ERROR_NO_REPLY;
+}
+
+// All KWallet versions read the same wallet entry, so they provide the same
+// secret.
+bool IsKWallet(std::string_view backend) {
+  return backend == "kwallet" || backend == "kwallet5" || backend == "kwallet6";
+}
+
+// Returns the password store to use for the current desktop environment.
+std::string GetDefaultBackend() {
+  auto env = base::Environment::Create();
+  switch (base::nix::GetDesktopEnvironment(env.get())) {
+    case base::nix::DESKTOP_ENVIRONMENT_KDE3:
+    case base::nix::DESKTOP_ENVIRONMENT_KDE4:
+      return "kwallet";
+    case base::nix::DESKTOP_ENVIRONMENT_KDE5:
+      return "kwallet5";
+    case base::nix::DESKTOP_ENVIRONMENT_KDE6:
+      return "kwallet6";
+    case base::nix::DESKTOP_ENVIRONMENT_OTHER:
+    case base::nix::DESKTOP_ENVIRONMENT_CINNAMON:
+    case base::nix::DESKTOP_ENVIRONMENT_DEEPIN:
+    case base::nix::DESKTOP_ENVIRONMENT_GNOME:
+    case base::nix::DESKTOP_ENVIRONMENT_PANTHEON:
+    case base::nix::DESKTOP_ENVIRONMENT_UKUI:
+    case base::nix::DESKTOP_ENVIRONMENT_UNITY:
+    case base::nix::DESKTOP_ENVIRONMENT_XFCE:
+    case base::nix::DESKTOP_ENVIRONMENT_LXQT:
+    case base::nix::DESKTOP_ENVIRONMENT_COSMIC:
+      return "gnome-libsecret";
+  }
+  NOTREACHED();
 }
 
 }  // namespace
@@ -205,9 +240,11 @@ class FreedesktopSecretKeyProvider::Prompter
 FreedesktopSecretKeyProvider::FreedesktopSecretKeyProvider(
     const std::string& password_store,
     const std::string& product_name,
+    PrefService* local_state,
     scoped_refptr<dbus::Bus> bus)
     : password_store_(password_store),
       product_name_(product_name),
+      local_state_(local_state),
       bus_(std::move(bus)) {
   if (!bus_) {
     bus_ = dbus_thread_linux::GetSharedSessionBus();
@@ -216,6 +253,12 @@ FreedesktopSecretKeyProvider::FreedesktopSecretKeyProvider(
 
 FreedesktopSecretKeyProvider::~FreedesktopSecretKeyProvider() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+}
+
+// static
+void FreedesktopSecretKeyProvider::RegisterLocalPrefs(
+    PrefRegistrySimple* registry) {
+  registry->RegisterStringPref(kBackendPrefName, "");
 }
 
 template <dbus_utils::SignatureLiteral ArgsSignature,
@@ -273,52 +316,88 @@ void FreedesktopSecretKeyProvider::GetKey(KeyCallback callback) {
   session_opened_ = false;
   session_proxy_ = nullptr;
   default_collection_proxy_ = nullptr;
+  using_saved_backend_ = false;
 
   if (password_store_ == "basic") {
     // Use PosixKeyProvider.
     FinalizeFailure();
-  } else if (password_store_ == "gnome-libsecret") {
-    InitializeFreedesktopSecretService();
-  } else if (password_store_ == "kwallet") {
-    InitializeKWallet(kKWalletDService, kKWalletDPath);
-  } else if (password_store_ == "kwallet5") {
-    InitializeKWallet(kKWalletD5Service, kKWalletD5Path);
-  } else if (password_store_ == "kwallet6") {
-    InitializeKWallet(kKWalletD6Service, kKWalletD6Path);
-  } else {
-    if (!password_store_.empty()) {
-      LOG(ERROR) << "Unknown password store: " << password_store_;
+    return;
+  }
+
+  // Use the password store from --password-store, if any.
+  if (InitializeBackend(password_store_)) {
+    return;
+  }
+  if (!password_store_.empty()) {
+    LOG(ERROR) << "Unknown password store: " << password_store_;
+  }
+
+  // Otherwise prefer the password store that provided the key last time.
+  const std::string default_backend = GetDefaultBackend();
+  if (local_state_) {
+    std::string saved_backend = local_state_->GetString(kBackendPrefName);
+    // Use the KWallet version that matches the desktop, e.g. after upgrading
+    // from Plasma 5 to 6.
+    if (IsKWallet(saved_backend) && IsKWallet(default_backend)) {
+      saved_backend = default_backend;
     }
-    auto env = base::Environment::Create();
-    switch (base::nix::GetDesktopEnvironment(env.get())) {
-      case base::nix::DESKTOP_ENVIRONMENT_KDE3:
-      case base::nix::DESKTOP_ENVIRONMENT_KDE4:
-        InitializeKWallet(kKWalletDService, kKWalletDPath);
-        break;
-      case base::nix::DESKTOP_ENVIRONMENT_KDE5:
-        InitializeKWallet(kKWalletD5Service, kKWalletD5Path);
-        break;
-      case base::nix::DESKTOP_ENVIRONMENT_KDE6:
-        InitializeKWallet(kKWalletD6Service, kKWalletD6Path);
-        break;
-      case base::nix::DESKTOP_ENVIRONMENT_OTHER:
-      case base::nix::DESKTOP_ENVIRONMENT_CINNAMON:
-      case base::nix::DESKTOP_ENVIRONMENT_DEEPIN:
-      case base::nix::DESKTOP_ENVIRONMENT_GNOME:
-      case base::nix::DESKTOP_ENVIRONMENT_PANTHEON:
-      case base::nix::DESKTOP_ENVIRONMENT_UKUI:
-      case base::nix::DESKTOP_ENVIRONMENT_UNITY:
-      case base::nix::DESKTOP_ENVIRONMENT_XFCE:
-      case base::nix::DESKTOP_ENVIRONMENT_LXQT:
-      case base::nix::DESKTOP_ENVIRONMENT_COSMIC:
-        InitializeFreedesktopSecretService();
-        break;
+    if (saved_backend != default_backend) {
+      using_saved_backend_ = true;
+      if (InitializeBackend(saved_backend)) {
+        return;
+      }
+      using_saved_backend_ = false;
     }
   }
+
+  CHECK(InitializeBackend(default_backend));
 }
 
 bool FreedesktopSecretKeyProvider::UseForEncryption() {
   return true;
+}
+
+bool FreedesktopSecretKeyProvider::InitializeBackend(
+    const std::string& backend) {
+  if (backend != "gnome-libsecret" && !IsKWallet(backend)) {
+    return false;
+  }
+  backend_ = backend;
+  if (backend == "gnome-libsecret") {
+    InitializeFreedesktopSecretService();
+  } else if (backend == "kwallet") {
+    InitializeKWallet(kKWalletDService, kKWalletDPath);
+  } else if (backend == "kwallet5") {
+    InitializeKWallet(kKWalletD5Service, kKWalletD5Path);
+  } else {
+    InitializeKWallet(kKWalletD6Service, kKWalletD6Path);
+  }
+  return true;
+}
+
+void FreedesktopSecretKeyProvider::OnBackendUnavailable() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!using_saved_backend_) {
+    FinalizeFailure();
+    return;
+  }
+  // The remembered password store may have been uninstalled, or the profile
+  // copied to another machine. Use the desktop's default instead, which is
+  // then remembered on success, rather than failing on every run.
+  LOG(WARNING) << backend_ << " is unavailable, using the default backend.";
+  using_saved_backend_ = false;
+  CHECK(InitializeBackend(GetDefaultBackend()));
+}
+
+bool FreedesktopSecretKeyProvider::CanCreateSecret() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!using_saved_backend_) {
+    return true;
+  }
+  LOG(ERROR) << "No secret found in " << backend_
+             << ", which provided the key previously.";
+  FinalizeFailure(KeyError::kTemporarilyUnavailable);
+  return false;
 }
 
 void FreedesktopSecretKeyProvider::InitializeFreedesktopSecretService() {
@@ -331,8 +410,12 @@ void FreedesktopSecretKeyProvider::InitializeFreedesktopSecretService() {
 void FreedesktopSecretKeyProvider::OnServiceStarted(
     std::optional<bool> service_started) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!service_started.value_or(false)) {
+  if (!service_started.has_value()) {
     FinalizeFailure();
+    return;
+  }
+  if (!*service_started) {
+    OnBackendUnavailable();
     return;
   }
 
@@ -365,6 +448,9 @@ void FreedesktopSecretKeyProvider::OnReadAliasDefault(
         kSecretCollectionInterface, kLabelProperty);
   } else {
     // No default collection, create it
+    if (!CanCreateSecret()) {
+      return;
+    }
     auto* service_proxy = bus_->GetObjectProxy(
         kSecretServiceName, dbus::ObjectPath(kSecretServicePath));
     std::map<std::string, dbus_utils::Variant> props;
@@ -479,6 +565,9 @@ void FreedesktopSecretKeyProvider::OnSearchItems(
   const auto& result_paths = std::get<0>(results.value());
   if (result_paths.empty()) {
     // No items found, create a new secret.
+    if (!CanCreateSecret()) {
+      return;
+    }
     CreateItem(base::MakeRefCounted<base::RefCountedString>(
         base::Base64Encode(base::RandBytesAsVector(kSecretLengthBytes))));
     return;
@@ -556,8 +645,12 @@ void FreedesktopSecretKeyProvider::InitializeKWallet(
 void FreedesktopSecretKeyProvider::OnKWalletServiceStarted(
     std::optional<bool> service_started) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!service_started.value_or(false)) {
+  if (!service_started.has_value()) {
     FinalizeFailure();
+    return;
+  }
+  if (!*service_started) {
+    OnBackendUnavailable();
     return;
   }
 
@@ -570,8 +663,12 @@ void FreedesktopSecretKeyProvider::OnKWalletServiceStarted(
 void FreedesktopSecretKeyProvider::OnKWalletIsEnabled(
     dbus_utils::CallMethodResultSig<"b"> is_enabled) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!is_enabled.has_value() || !std::get<0>(is_enabled.value())) {
+  if (!is_enabled.has_value()) {
     FinalizeFailure();
+    return;
+  }
+  if (!std::get<0>(is_enabled.value())) {
+    OnBackendUnavailable();
     return;
   }
   CallMethod<"", "s">(
@@ -684,7 +781,7 @@ void FreedesktopSecretKeyProvider::OnKWalletHasFolder(
         base::BindOnce(&FreedesktopSecretKeyProvider::OnKWalletHasEntry,
                        weak_ptr_factory_.GetWeakPtr()),
         kwallet_handle_, kKWalletFolder, kKeyName, product_name_);
-  } else {
+  } else if (CanCreateSecret()) {
     CallMethod<"iss", "b">(
         kwallet_proxy_, kKWalletInterface, kKWalletMethodCreateFolder,
         base::BindOnce(&FreedesktopSecretKeyProvider::OnKWalletCreateFolder,
@@ -717,7 +814,7 @@ void FreedesktopSecretKeyProvider::OnKWalletHasEntry(
         base::BindOnce(&FreedesktopSecretKeyProvider::OnKWalletReadPassword,
                        weak_ptr_factory_.GetWeakPtr()),
         kwallet_handle_, kKWalletFolder, kKeyName, product_name_);
-  } else {
+  } else if (CanCreateSecret()) {
     GenerateAndWriteKWalletPassword();
   }
 }
@@ -825,6 +922,9 @@ void FreedesktopSecretKeyProvider::DeriveKeyFromSecret(
 
 void FreedesktopSecretKeyProvider::FinalizeSuccess(Encryptor::Key key) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (local_state_) {
+    local_state_->SetString(kBackendPrefName, backend_);
+  }
   std::move(key_callback_).Run(kEncryptionTag, std::move(key));
   CloseSession();
 }

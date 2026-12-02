@@ -28,18 +28,34 @@
 #include "dbus/object_path.h"
 #include "dbus/object_proxy.h"
 
+class PrefRegistrySimple;
+class PrefService;
+
 namespace os_crypt_async {
 
 // FreedesktopSecretKeyProvider uses the org.freedesktop.secrets interface
 // to retrieve a secret from backend (GNOME Keyring, KWallet, KeePassXC),
 // which can then be used to encrypt confidential data. If registration with
 // D-Bus services fails, this class will fallback to using PosixKeyProvider.
+//
+// After a successful run, the password store that provided the key is
+// remembered in `local_state`. Unless a password store is specified
+// explicitly, the remembered one is preferred over the desktop environment's
+// default on later runs, so that switching desktops doesn't switch to a
+// different secret. It is started even if it doesn't belong to the current
+// desktop, so it may ask to be unlocked there, e.g. KWallet in a GNOME session.
+// The desktop's default is only used instead if the remembered password store
+// isn't available at all.
 class FreedesktopSecretKeyProvider : public KeyProvider {
  public:
+  // `local_state` may be null, in which case nothing is remembered.
   FreedesktopSecretKeyProvider(const std::string& password_store,
                                const std::string& product_name,
+                               PrefService* local_state,
                                scoped_refptr<dbus::Bus> bus);
   ~FreedesktopSecretKeyProvider() override;
+
+  static void RegisterLocalPrefs(PrefRegistrySimple* registry);
 
   // KeyProvider:
   void GetKey(KeyCallback callback) override;
@@ -60,6 +76,7 @@ class FreedesktopSecretKeyProvider : public KeyProvider {
                            UnlockNoReplyIsTemporary);
   FRIEND_TEST_ALL_PREFIXES(FreedesktopSecretKeyProviderTest,
                            KWalletNoReplyIsTemporary);
+  friend class FreedesktopSecretKeyProviderTest;
   friend class FreedesktopSecretKeyProviderCompatTest;
 
   template <typename T>
@@ -110,6 +127,9 @@ class FreedesktopSecretKeyProvider : public KeyProvider {
 
   static constexpr char kDefaultAlias[] = "default";
 
+  static constexpr char kBackendPrefName[] =
+      "os_crypt.freedesktop_secret.backend";
+
   // These constants are duplicated from the sync backend.
   static constexpr char kApplicationAttributeKey[] = "application";
   static constexpr char kSchemaAttributeKey[] = "xdg:schema";
@@ -148,6 +168,16 @@ class FreedesktopSecretKeyProvider : public KeyProvider {
   static constexpr char kKeyName[] = "Chromium Safe Storage";
   static constexpr char kAppName[] = "chromium";
 #endif
+
+  // Starts initializing `backend` and sets `backend_` to it. Returns false if
+  // `backend` isn't a known password store.
+  bool InitializeBackend(const std::string& backend);
+  // Called if `backend_` isn't installed or is disabled. If it was remembered,
+  // the desktop environment's default is used instead. Otherwise, fails.
+  void OnBackendUnavailable();
+  // Called if `backend_` doesn't have a secret yet. Returns false and fails if
+  // no new secret may be created in it.
+  bool CanCreateSecret();
 
   void InitializeFreedesktopSecretService();
   void OnServiceStarted(std::optional<bool> service_started);
@@ -231,8 +261,18 @@ class FreedesktopSecretKeyProvider : public KeyProvider {
 
   const std::string password_store_;
   const std::string product_name_;
+  const raw_ptr<PrefService> local_state_;
   scoped_refptr<dbus::Bus> bus_;
   KeyCallback key_callback_;
+
+  // The password store used by the current GetKey() call.
+  std::string backend_;
+  // True if `backend_` was remembered from a previous run and isn't the
+  // desktop environment's default. Its secret should then already exist. If
+  // it doesn't, it may be in a keyring that doesn't provide the D-Bus service
+  // in this session, e.g. if KWallet rather than GNOME Keyring provides
+  // org.freedesktop.secrets, so no new secret is created.
+  bool using_saved_backend_ = false;
 
   std::string secret_for_testing_;
 

@@ -370,7 +370,8 @@ void HeadlessBrowserImpl::CreateOSCryptAsync() {
   providers.emplace_back(
       /*precedence=*/10u,
       std::make_unique<os_crypt_async::FreedesktopSecretKeyProvider>(
-          password_store, kHeadlessProductName, nullptr));
+          password_store, kHeadlessProductName, /*local_state=*/nullptr,
+          nullptr));
 #endif
 
 #if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)

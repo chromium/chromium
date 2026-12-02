@@ -16,6 +16,8 @@
 #include "base/files/scoped_file.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/nix/xdg_util.h"
+#include "base/scoped_environment_variable_override.h"
 #include "base/test/bind.h"
 #include "build/branding_buildflags.h"
 #include "components/dbus/utils/name_has_owner.h"
@@ -23,6 +25,7 @@
 #include "components/dbus/utils/signature.h"
 #include "components/dbus/utils/variant.h"
 #include "components/dbus/utils/write_value.h"
+#include "components/prefs/testing_pref_service.h"
 #include "dbus/message.h"
 #include "dbus/mock_bus.h"
 #include "dbus/mock_object_proxy.h"
@@ -238,7 +241,309 @@ class MockObjectProxyWithTypedCalls : public dbus::MockObjectProxy {
 
 }  // namespace
 
-TEST(FreedesktopSecretKeyProviderTest, BasicHappyPath) {
+class FreedesktopSecretKeyProviderTest : public testing::Test {
+ public:
+  FreedesktopSecretKeyProviderTest() {
+    FreedesktopSecretKeyProvider::RegisterLocalPrefs(local_state_.registry());
+    EXPECT_CALL(*mock_bus_, GetObjectProxy(DBUS_SERVICE_DBUS,
+                                           dbus::ObjectPath(DBUS_PATH_DBUS)))
+        .WillRepeatedly(Return(mock_dbus_proxy_.get()));
+    EXPECT_CALL(
+        *mock_bus_,
+        GetObjectProxy(
+            FreedesktopSecretKeyProvider::kSecretServiceName,
+            dbus::ObjectPath(FreedesktopSecretKeyProvider::kSecretServicePath)))
+        .WillRepeatedly(Return(mock_service_proxy_.get()));
+    EXPECT_CALL(*mock_bus_,
+                GetObjectProxy(FreedesktopSecretKeyProvider::kSecretServiceName,
+                               dbus::ObjectPath(kCollectionPath)))
+        .WillRepeatedly(Return(mock_collection_proxy_.get()));
+    EXPECT_CALL(*mock_bus_,
+                GetObjectProxy(FreedesktopSecretKeyProvider::kSecretServiceName,
+                               dbus::ObjectPath(kSessionPath)))
+        .WillRepeatedly(Return(mock_session_proxy_.get()));
+    EXPECT_CALL(
+        *mock_bus_,
+        GetObjectProxy(
+            FreedesktopSecretKeyProvider::kKWalletD6Service,
+            dbus::ObjectPath(FreedesktopSecretKeyProvider::kKWalletD6Path)))
+        .WillRepeatedly(Return(mock_kwallet6_proxy_.get()));
+  }
+
+ protected:
+  void UseGnomeDesktop() {
+    desktop_.emplace(base::nix::kXdgCurrentDesktopEnvVar, "GNOME");
+  }
+
+  void UsePlasma6Desktop() {
+    desktop_.emplace(base::nix::kXdgCurrentDesktopEnvVar, "KDE");
+    kde_session_version_.emplace("KDE_SESSION_VERSION", "6");
+  }
+
+  void SetSavedBackend(const std::string& backend) {
+    local_state_.SetString(FreedesktopSecretKeyProvider::kBackendPrefName,
+                           backend);
+  }
+
+  std::string GetSavedBackend() {
+    return local_state_.GetString(
+        FreedesktopSecretKeyProvider::kBackendPrefName);
+  }
+
+  // Expects `service` to be running already.
+  void ExpectServiceRunning(const std::string& service) {
+    EXPECT_CALL(*mock_dbus_proxy_,
+                CallWithoutError(DBUS_INTERFACE_DBUS, "NameHasOwner",
+                                 MatchArgs(service), _))
+        .WillOnce(RespondWithTrue);
+  }
+
+  // Expects `service` to be neither running nor activatable.
+  void ExpectServiceUnavailable(const std::string& service) {
+    EXPECT_CALL(*mock_dbus_proxy_,
+                CallWithoutError(DBUS_INTERFACE_DBUS, "NameHasOwner",
+                                 MatchArgs(service), _))
+        .WillOnce([](const std::string&, const std::string&, const ArgsVector&,
+                     dbus::ObjectProxy::ResponseCallback* callback) {
+          auto response = dbus::Response::CreateEmpty();
+          dbus::MessageWriter(response.get()).AppendBool(false);
+          std::move(*callback).Run(response.get());
+        });
+    EXPECT_CALL(*mock_dbus_proxy_,
+                CallWithoutError(DBUS_INTERFACE_DBUS, "ListActivatableNames",
+                                 MatchArgs(), _))
+        .WillOnce([](const std::string&, const std::string&, const ArgsVector&,
+                     dbus::ObjectProxy::ResponseCallback* callback) {
+          auto response = dbus::Response::CreateEmpty();
+          dbus::MessageWriter(response.get()).AppendArrayOfStrings({});
+          std::move(*callback).Run(response.get());
+        });
+  }
+
+  void ExpectSecretServiceUnavailable() {
+    ExpectServiceUnavailable(FreedesktopSecretKeyProvider::kSecretServiceName);
+  }
+
+  // Expects the default collection to be unlocked and searched for the
+  // secret, which finds `items`.
+  void ExpectSecretServiceSearch(std::vector<dbus::ObjectPath> items) {
+    ExpectServiceRunning(FreedesktopSecretKeyProvider::kSecretServiceName);
+    EXPECT_CALL(*mock_service_proxy_,
+                Call(FreedesktopSecretKeyProvider::kSecretServiceInterface,
+                     FreedesktopSecretKeyProvider::kMethodReadAlias,
+                     MatchArgs(FreedesktopSecretKeyProvider::kDefaultAlias), _))
+        .WillOnce(RespondWith(dbus::ObjectPath(kCollectionPath)));
+    EXPECT_CALL(
+        *mock_collection_proxy_,
+        Call(FreedesktopSecretKeyProvider::kPropertiesInterface,
+             FreedesktopSecretKeyProvider::kMethodGet,
+             MatchArgs(FreedesktopSecretKeyProvider::kSecretCollectionInterface,
+                       FreedesktopSecretKeyProvider::kLabelProperty),
+             _))
+        .WillOnce(RespondWith(dbus_utils::Variant::Wrap<"s">(
+            FreedesktopSecretKeyProvider::kDefaultCollectionLabel)));
+    EXPECT_CALL(*mock_service_proxy_,
+                Call(FreedesktopSecretKeyProvider::kSecretServiceInterface,
+                     FreedesktopSecretKeyProvider::kMethodUnlock,
+                     MatchArgs(std::vector<dbus::ObjectPath>{
+                         dbus::ObjectPath(kCollectionPath)}),
+                     _))
+        .WillOnce(RespondWith(
+            std::vector<dbus::ObjectPath>{dbus::ObjectPath(kCollectionPath)},
+            dbus::ObjectPath("/")));
+    EXPECT_CALL(*mock_service_proxy_,
+                Call(FreedesktopSecretKeyProvider::kSecretServiceInterface,
+                     FreedesktopSecretKeyProvider::kMethodOpenSession, _, _))
+        .WillOnce(RespondWith(dbus_utils::Variant::Wrap<"s">(""),
+                              dbus::ObjectPath(kSessionPath)));
+    EXPECT_CALL(*mock_collection_proxy_,
+                Call(FreedesktopSecretKeyProvider::kSecretCollectionInterface,
+                     FreedesktopSecretKeyProvider::kMethodSearchItems, _, _))
+        .WillOnce(RespondWith(std::move(items)));
+    EXPECT_CALL(
+        *mock_session_proxy_,
+        Call(FreedesktopSecretKeyProvider::kSecretSessionInterface,
+             FreedesktopSecretKeyProvider::kMethodClose, MatchArgs(), _))
+        .WillOnce(RespondWith());
+  }
+
+  void ExpectNoSecretServiceItemCreated() {
+    EXPECT_CALL(*mock_collection_proxy_,
+                Call(FreedesktopSecretKeyProvider::kSecretCollectionInterface,
+                     FreedesktopSecretKeyProvider::kMethodCreateItem, _, _))
+        .Times(0);
+  }
+
+  // Expects KWallet 6 to be asked whether it is enabled, which it isn't.
+  void ExpectKWallet6Disabled() {
+    ExpectServiceRunning(FreedesktopSecretKeyProvider::kKWalletD6Service);
+    EXPECT_CALL(*mock_kwallet6_proxy_,
+                Call(FreedesktopSecretKeyProvider::kKWalletInterface,
+                     FreedesktopSecretKeyProvider::kKWalletMethodIsEnabled,
+                     MatchArgs(), _))
+        .WillOnce(RespondWith(false));
+  }
+
+  // Expects KWallet 6 to be asked to open the network wallet. It is opened
+  // once SendKWalletOpenedSignal() is called.
+  void ExpectOpenKWallet6() {
+    ExpectServiceRunning(FreedesktopSecretKeyProvider::kKWalletD6Service);
+    EXPECT_CALL(*mock_kwallet6_proxy_,
+                Call(FreedesktopSecretKeyProvider::kKWalletInterface,
+                     FreedesktopSecretKeyProvider::kKWalletMethodIsEnabled,
+                     MatchArgs(), _))
+        .WillOnce(RespondWith(true));
+    EXPECT_CALL(*mock_kwallet6_proxy_,
+                Call(FreedesktopSecretKeyProvider::kKWalletInterface,
+                     FreedesktopSecretKeyProvider::kKWalletMethodNetworkWallet,
+                     MatchArgs(), _))
+        .WillOnce(RespondWith(std::string(kNetworkWallet)));
+    EXPECT_CALL(
+        *mock_kwallet6_proxy_,
+        ConnectToSignal(
+            FreedesktopSecretKeyProvider::kKWalletInterface,
+            FreedesktopSecretKeyProvider::kKWalletSignalWalletAsyncOpened, _,
+            _))
+        .WillOnce([this](const std::string& interface_name,
+                         const std::string& signal_name,
+                         dbus::ObjectProxy::SignalCallback callback,
+                         dbus::ObjectProxy::OnConnectedCallback on_connected) {
+          std::move(on_connected).Run(interface_name, signal_name, true);
+          kwallet_signal_callback_ = std::move(callback);
+        });
+    EXPECT_CALL(*mock_kwallet6_proxy_,
+                Call(FreedesktopSecretKeyProvider::kKWalletInterface,
+                     FreedesktopSecretKeyProvider::kKWalletMethodOpenAsync,
+                     MatchArgs(kNetworkWallet, static_cast<int64_t>(0),
+                               kProductName, true),
+                     _))
+        .WillOnce(RespondWith(kTransactionId));
+  }
+
+  void SendKWalletOpenedSignal() {
+    ASSERT_TRUE(kwallet_signal_callback_);
+    auto signal = dbus::Signal(
+        FreedesktopSecretKeyProvider::kKWalletInterface,
+        FreedesktopSecretKeyProvider::kKWalletSignalWalletAsyncOpened);
+    dbus::MessageWriter writer(&signal);
+    dbus_utils::WriteValue(writer, kTransactionId);
+    dbus_utils::WriteValue(writer, kKWalletHandle);
+    kwallet_signal_callback_.Run(&signal);
+  }
+
+  void ExpectKWallet6HasFolder(bool has_folder) {
+    EXPECT_CALL(*mock_kwallet6_proxy_,
+                Call(FreedesktopSecretKeyProvider::kKWalletInterface,
+                     FreedesktopSecretKeyProvider::kKWalletMethodHasFolder,
+                     MatchArgs(kKWalletHandle,
+                               FreedesktopSecretKeyProvider::kKWalletFolder,
+                               kProductName),
+                     _))
+        .WillOnce(RespondWith(has_folder));
+  }
+
+  void ExpectKWallet6HasEntry(bool has_entry) {
+    EXPECT_CALL(
+        *mock_kwallet6_proxy_,
+        Call(FreedesktopSecretKeyProvider::kKWalletInterface,
+             FreedesktopSecretKeyProvider::kKWalletMethodHasEntry,
+             MatchArgs(kKWalletHandle,
+                       FreedesktopSecretKeyProvider::kKWalletFolder,
+                       FreedesktopSecretKeyProvider::kKeyName, kProductName),
+             _))
+        .WillOnce(RespondWith(has_entry));
+  }
+
+  void ExpectKWallet6ReadPassword() {
+    EXPECT_CALL(
+        *mock_kwallet6_proxy_,
+        Call(FreedesktopSecretKeyProvider::kKWalletInterface,
+             FreedesktopSecretKeyProvider::kKWalletMethodReadPassword,
+             MatchArgs(kKWalletHandle,
+                       FreedesktopSecretKeyProvider::kKWalletFolder,
+                       FreedesktopSecretKeyProvider::kKeyName, kProductName),
+             _))
+        .WillOnce(RespondWith(std::string(kFakeSecret)));
+  }
+
+  void ExpectKWallet6WritePassword() {
+    EXPECT_CALL(
+        *mock_kwallet6_proxy_,
+        Call(FreedesktopSecretKeyProvider::kKWalletInterface,
+             FreedesktopSecretKeyProvider::kKWalletMethodWritePassword, _, _))
+        .WillOnce(RespondWith(0));
+  }
+
+  void ExpectNoKWallet6PasswordWritten() {
+    EXPECT_CALL(
+        *mock_kwallet6_proxy_,
+        Call(FreedesktopSecretKeyProvider::kKWalletInterface,
+             FreedesktopSecretKeyProvider::kKWalletMethodWritePassword, _, _))
+        .Times(0);
+  }
+
+  void ExpectCloseKWallet6() {
+    EXPECT_CALL(*mock_kwallet6_proxy_,
+                Call(FreedesktopSecretKeyProvider::kKWalletInterface,
+                     FreedesktopSecretKeyProvider::kKWalletMethodClose,
+                     MatchArgs(kKWalletHandle, false, kProductName), _))
+        .WillOnce(RespondWith(kKWalletHandle));
+  }
+
+  // Expects KWallet 6 to provide the existing secret.
+  void ExpectKWallet6Secret() {
+    ExpectOpenKWallet6();
+    ExpectKWallet6HasFolder(true);
+    ExpectKWallet6HasEntry(true);
+    ExpectKWallet6ReadPassword();
+    ExpectCloseKWallet6();
+  }
+
+  // Starts getting the key from `provider`. `result_` is set once it's done.
+  void StartGetKey(FreedesktopSecretKeyProvider& provider) {
+    provider.GetKey(base::BindLambdaForTesting(
+        [this](const std::string& tag,
+               base::expected<Encryptor::Key, KeyProvider::KeyError> key) {
+          EXPECT_EQ(tag, "v11");
+          result_ = std::move(key);
+        }));
+  }
+
+  TestingPrefServiceSimple local_state_;
+  scoped_refptr<dbus::MockBus> mock_bus_ =
+      base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
+  scoped_refptr<MockObjectProxyWithTypedCalls> mock_dbus_proxy_ =
+      base::MakeRefCounted<MockObjectProxyWithTypedCalls>(
+          mock_bus_.get(),
+          DBUS_SERVICE_DBUS,
+          dbus::ObjectPath(DBUS_PATH_DBUS));
+  scoped_refptr<MockObjectProxyWithTypedCalls> mock_service_proxy_ =
+      base::MakeRefCounted<MockObjectProxyWithTypedCalls>(
+          mock_bus_.get(),
+          FreedesktopSecretKeyProvider::kSecretServiceName,
+          dbus::ObjectPath(FreedesktopSecretKeyProvider::kSecretServicePath));
+  scoped_refptr<MockObjectProxyWithTypedCalls> mock_collection_proxy_ =
+      base::MakeRefCounted<MockObjectProxyWithTypedCalls>(
+          mock_bus_.get(),
+          FreedesktopSecretKeyProvider::kSecretServiceName,
+          dbus::ObjectPath(kCollectionPath));
+  scoped_refptr<MockObjectProxyWithTypedCalls> mock_session_proxy_ =
+      base::MakeRefCounted<MockObjectProxyWithTypedCalls>(
+          mock_bus_.get(),
+          FreedesktopSecretKeyProvider::kSecretServiceName,
+          dbus::ObjectPath(kSessionPath));
+  scoped_refptr<MockObjectProxyWithTypedCalls> mock_kwallet6_proxy_ =
+      base::MakeRefCounted<MockObjectProxyWithTypedCalls>(
+          mock_bus_.get(),
+          FreedesktopSecretKeyProvider::kKWalletD6Service,
+          dbus::ObjectPath(FreedesktopSecretKeyProvider::kKWalletD6Path));
+  dbus::ObjectProxy::SignalCallback kwallet_signal_callback_;
+  std::optional<base::expected<Encryptor::Key, KeyProvider::KeyError>> result_;
+  std::optional<base::ScopedEnvironmentVariableOverride> desktop_;
+  std::optional<base::ScopedEnvironmentVariableOverride> kde_session_version_;
+};
+
+TEST_F(FreedesktopSecretKeyProviderTest, BasicHappyPath) {
   auto mock_bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
 
   // Initialize object proxies
@@ -368,7 +673,7 @@ TEST(FreedesktopSecretKeyProviderTest, BasicHappyPath) {
       .WillOnce(RespondWith());
 
   FreedesktopSecretKeyProvider provider("gnome-libsecret", kProductName,
-                                        mock_bus);
+                                        /*local_state=*/nullptr, mock_bus);
   std::string tag;
   std::optional<Encryptor::Key> key;
   provider.GetKey(base::BindLambdaForTesting(
@@ -381,8 +686,8 @@ TEST(FreedesktopSecretKeyProviderTest, BasicHappyPath) {
   EXPECT_TRUE(key.has_value());
 }
 
-TEST(FreedesktopSecretKeyProviderTest,
-     CreateCollectionAndItemWithUnlockPrompt) {
+TEST_F(FreedesktopSecretKeyProviderTest,
+       CreateCollectionAndItemWithUnlockPrompt) {
   auto mock_bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
 
   EXPECT_CALL(*mock_bus, AssertOnOriginThread()).WillRepeatedly([] {});
@@ -568,7 +873,7 @@ TEST(FreedesktopSecretKeyProviderTest,
       .WillOnce(RespondWith());
 
   FreedesktopSecretKeyProvider provider("gnome-libsecret", kProductName,
-                                        mock_bus);
+                                        /*local_state=*/nullptr, mock_bus);
   std::string tag;
   std::optional<Encryptor::Key> key;
   provider.GetKey(base::BindLambdaForTesting(
@@ -582,7 +887,7 @@ TEST(FreedesktopSecretKeyProviderTest,
   EXPECT_TRUE(key.has_value());
 }
 
-TEST(FreedesktopSecretKeyProviderTest, SearchItemsWithItemUnlockPrompt) {
+TEST_F(FreedesktopSecretKeyProviderTest, SearchItemsWithItemUnlockPrompt) {
   auto mock_bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
 
   EXPECT_CALL(*mock_bus, AssertOnOriginThread()).WillRepeatedly([] {});
@@ -746,7 +1051,7 @@ TEST(FreedesktopSecretKeyProviderTest, SearchItemsWithItemUnlockPrompt) {
       .WillOnce(RespondWith());
 
   FreedesktopSecretKeyProvider provider("gnome-libsecret", kProductName,
-                                        mock_bus);
+                                        /*local_state=*/nullptr, mock_bus);
   std::string tag;
   std::optional<Encryptor::Key> key;
   provider.GetKey(base::BindLambdaForTesting(
@@ -759,7 +1064,7 @@ TEST(FreedesktopSecretKeyProviderTest, SearchItemsWithItemUnlockPrompt) {
   EXPECT_TRUE(key.has_value());
 }
 
-TEST(FreedesktopSecretKeyProviderTest, KWallet) {
+TEST_F(FreedesktopSecretKeyProviderTest, KWallet) {
   auto mock_bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
 
   // Initialize object proxies
@@ -862,7 +1167,8 @@ TEST(FreedesktopSecretKeyProviderTest, KWallet) {
                    MatchArgs(kKWalletHandle, false, kProductName), _))
       .WillOnce(RespondWith(kKWalletHandle));
 
-  FreedesktopSecretKeyProvider provider("kwallet5", kProductName, mock_bus);
+  FreedesktopSecretKeyProvider provider("kwallet5", kProductName,
+                                        /*local_state=*/nullptr, mock_bus);
   std::string tag;
   std::optional<Encryptor::Key> key;
   provider.GetKey(base::BindLambdaForTesting(
@@ -886,7 +1192,7 @@ TEST(FreedesktopSecretKeyProviderTest, KWallet) {
   EXPECT_TRUE(key.has_value());
 }
 
-TEST(FreedesktopSecretKeyProviderTest, KWalletCreateFolderAndPassword) {
+TEST_F(FreedesktopSecretKeyProviderTest, KWalletCreateFolderAndPassword) {
   auto mock_bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
 
   // Initialize object proxies
@@ -984,7 +1290,8 @@ TEST(FreedesktopSecretKeyProviderTest, KWalletCreateFolderAndPassword) {
                    MatchArgs(kKWalletHandle, false, kProductName), _))
       .WillOnce(RespondWith(kKWalletHandle));
 
-  FreedesktopSecretKeyProvider provider("kwallet6", kProductName, mock_bus);
+  FreedesktopSecretKeyProvider provider("kwallet6", kProductName,
+                                        /*local_state=*/nullptr, mock_bus);
   std::string tag;
   std::optional<Encryptor::Key> key;
   provider.GetKey(base::BindLambdaForTesting(
@@ -1028,7 +1335,7 @@ std::optional<base::expected<Encryptor::Key, KeyProvider::KeyError>> GetKeySync(
 
 // A Secret Service that doesn't reply makes the key temporarily unavailable
 // rather than blocking for the D-Bus default timeout.
-TEST(FreedesktopSecretKeyProviderTest, ReadAliasNoReplyIsTemporary) {
+TEST_F(FreedesktopSecretKeyProviderTest, ReadAliasNoReplyIsTemporary) {
   auto mock_bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
   auto mock_dbus_proxy = base::MakeRefCounted<MockObjectProxyWithTypedCalls>(
       mock_bus.get(), DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS));
@@ -1058,7 +1365,7 @@ TEST(FreedesktopSecretKeyProviderTest, ReadAliasNoReplyIsTemporary) {
       .WillOnce(RespondWithNoReply);
 
   FreedesktopSecretKeyProvider provider("gnome-libsecret", kProductName,
-                                        mock_bus);
+                                        /*local_state=*/nullptr, mock_bus);
   auto result = GetKeySync(provider);
   ASSERT_TRUE(result.has_value());
   ASSERT_FALSE(result->has_value());
@@ -1071,7 +1378,7 @@ TEST(FreedesktopSecretKeyProviderTest, ReadAliasNoReplyIsTemporary) {
 // The Unlock method call itself is bounded by a timeout. Waiting for the
 // user to respond to the unlock prompt is not (see
 // CreateCollectionAndItemWithUnlockPrompt).
-TEST(FreedesktopSecretKeyProviderTest, UnlockNoReplyIsTemporary) {
+TEST_F(FreedesktopSecretKeyProviderTest, UnlockNoReplyIsTemporary) {
   auto mock_bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
   auto mock_dbus_proxy = base::MakeRefCounted<MockObjectProxyWithTypedCalls>(
       mock_bus.get(), DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS));
@@ -1125,7 +1432,7 @@ TEST(FreedesktopSecretKeyProviderTest, UnlockNoReplyIsTemporary) {
       .WillOnce(RespondWithNoReply);
 
   FreedesktopSecretKeyProvider provider("gnome-libsecret", kProductName,
-                                        mock_bus);
+                                        /*local_state=*/nullptr, mock_bus);
   auto result = GetKeySync(provider);
   ASSERT_TRUE(result.has_value());
   ASSERT_FALSE(result->has_value());
@@ -1135,7 +1442,7 @@ TEST(FreedesktopSecretKeyProviderTest, UnlockNoReplyIsTemporary) {
             FreedesktopSecretKeyProvider::kMethodCallTimeout.InMilliseconds());
 }
 
-TEST(FreedesktopSecretKeyProviderTest, KWalletNoReplyIsTemporary) {
+TEST_F(FreedesktopSecretKeyProviderTest, KWalletNoReplyIsTemporary) {
   auto mock_bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
   auto mock_dbus_proxy = base::MakeRefCounted<MockObjectProxyWithTypedCalls>(
       mock_bus.get(), DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS));
@@ -1164,7 +1471,8 @@ TEST(FreedesktopSecretKeyProviderTest, KWalletNoReplyIsTemporary) {
                    MatchArgs(), _))
       .WillOnce(RespondWithNoReply);
 
-  FreedesktopSecretKeyProvider provider("kwallet5", kProductName, mock_bus);
+  FreedesktopSecretKeyProvider provider("kwallet5", kProductName,
+                                        /*local_state=*/nullptr, mock_bus);
   auto result = GetKeySync(provider);
   ASSERT_TRUE(result.has_value());
   ASSERT_FALSE(result->has_value());
@@ -1173,6 +1481,181 @@ TEST(FreedesktopSecretKeyProviderTest, KWalletNoReplyIsTemporary) {
       mock_kwallet5_proxy
           ->timeouts_ms[FreedesktopSecretKeyProvider::kKWalletMethodIsEnabled],
       FreedesktopSecretKeyProvider::kMethodCallTimeout.InMilliseconds());
+}
+
+// The password store that provided the key is remembered even if it was
+// specified explicitly, since data is now encrypted with its secret.
+TEST_F(FreedesktopSecretKeyProviderTest, SavesExplicitPasswordStore) {
+  UseGnomeDesktop();
+  ExpectKWallet6Secret();
+
+  FreedesktopSecretKeyProvider provider("kwallet6", kProductName, &local_state_,
+                                        mock_bus_);
+  StartGetKey(provider);
+  SendKWalletOpenedSignal();
+
+  ASSERT_TRUE(result_.has_value());
+  EXPECT_TRUE(result_->has_value());
+  EXPECT_EQ(GetSavedBackend(), "kwallet6");
+}
+
+// Without an explicit password store, the remembered one is used instead of the
+// desktop's default.
+TEST_F(FreedesktopSecretKeyProviderTest, PrefersSavedBackend) {
+  UseGnomeDesktop();
+  SetSavedBackend("kwallet6");
+  ExpectKWallet6Secret();
+
+  FreedesktopSecretKeyProvider provider("", kProductName, &local_state_,
+                                        mock_bus_);
+  StartGetKey(provider);
+  SendKWalletOpenedSignal();
+
+  ASSERT_TRUE(result_.has_value());
+  EXPECT_TRUE(result_->has_value());
+  EXPECT_EQ(GetSavedBackend(), "kwallet6");
+}
+
+TEST_F(FreedesktopSecretKeyProviderTest, PasswordStoreOverridesSavedBackend) {
+  UseGnomeDesktop();
+  SetSavedBackend("gnome-libsecret");
+  ExpectKWallet6Secret();
+
+  FreedesktopSecretKeyProvider provider("kwallet6", kProductName, &local_state_,
+                                        mock_bus_);
+  StartGetKey(provider);
+  SendKWalletOpenedSignal();
+
+  ASSERT_TRUE(result_.has_value());
+  EXPECT_TRUE(result_->has_value());
+  EXPECT_EQ(GetSavedBackend(), "kwallet6");
+}
+
+TEST_F(FreedesktopSecretKeyProviderTest, UnknownSavedBackendUsesDefault) {
+  UsePlasma6Desktop();
+  SetSavedBackend("unknown");
+  ExpectKWallet6Secret();
+
+  FreedesktopSecretKeyProvider provider("", kProductName, &local_state_,
+                                        mock_bus_);
+  StartGetKey(provider);
+  SendKWalletOpenedSignal();
+
+  ASSERT_TRUE(result_.has_value());
+  EXPECT_TRUE(result_->has_value());
+  EXPECT_EQ(GetSavedBackend(), "kwallet6");
+}
+
+// All KWallet versions read the same entry, so the one matching the desktop is
+// used, e.g. after upgrading from Plasma 5 to 6.
+TEST_F(FreedesktopSecretKeyProviderTest, SavedKWalletUsesDesktopVersion) {
+  UsePlasma6Desktop();
+  SetSavedBackend("kwallet5");
+  ExpectKWallet6Secret();
+
+  FreedesktopSecretKeyProvider provider("", kProductName, &local_state_,
+                                        mock_bus_);
+  StartGetKey(provider);
+  SendKWalletOpenedSignal();
+
+  ASSERT_TRUE(result_.has_value());
+  EXPECT_TRUE(result_->has_value());
+  EXPECT_EQ(GetSavedBackend(), "kwallet6");
+}
+
+// If the remembered password store isn't available at all, e.g. because it was
+// uninstalled, the desktop's default is used and remembered instead.
+TEST_F(FreedesktopSecretKeyProviderTest, UnavailableSavedBackendUsesDefault) {
+  UsePlasma6Desktop();
+  SetSavedBackend("gnome-libsecret");
+  ExpectSecretServiceUnavailable();
+  ExpectKWallet6Secret();
+
+  FreedesktopSecretKeyProvider provider("", kProductName, &local_state_,
+                                        mock_bus_);
+  StartGetKey(provider);
+  SendKWalletOpenedSignal();
+
+  ASSERT_TRUE(result_.has_value());
+  EXPECT_TRUE(result_->has_value());
+  EXPECT_EQ(GetSavedBackend(), "kwallet6");
+}
+
+TEST_F(FreedesktopSecretKeyProviderTest, DisabledSavedKWalletUsesDefault) {
+  UseGnomeDesktop();
+  SetSavedBackend("kwallet6");
+  ExpectKWallet6Disabled();
+  ExpectSecretServiceUnavailable();
+
+  FreedesktopSecretKeyProvider provider("", kProductName, &local_state_,
+                                        mock_bus_);
+  StartGetKey(provider);
+
+  ASSERT_TRUE(result_.has_value());
+  EXPECT_FALSE(result_->has_value());
+  // Nothing provided a key, so the remembered password store is kept.
+  EXPECT_EQ(GetSavedBackend(), "kwallet6");
+}
+
+// After switching to Plasma, KWallet rather than GNOME Keyring may provide the
+// Secret Service. It doesn't have the secret, but must not get a new one, or
+// data encrypted with the original secret would be lost.
+TEST_F(FreedesktopSecretKeyProviderTest,
+       SavedSecretServiceDoesNotCreateSecret) {
+  UsePlasma6Desktop();
+  SetSavedBackend("gnome-libsecret");
+  ExpectSecretServiceSearch({});
+  ExpectNoSecretServiceItemCreated();
+
+  FreedesktopSecretKeyProvider provider("", kProductName, &local_state_,
+                                        mock_bus_);
+  StartGetKey(provider);
+
+  ASSERT_TRUE(result_.has_value());
+  ASSERT_FALSE(result_->has_value());
+  EXPECT_EQ(result_->error(), KeyProvider::KeyError::kTemporarilyUnavailable);
+  EXPECT_EQ(GetSavedBackend(), "gnome-libsecret");
+}
+
+TEST_F(FreedesktopSecretKeyProviderTest, SavedKWalletDoesNotCreateSecret) {
+  UseGnomeDesktop();
+  SetSavedBackend("kwallet6");
+  ExpectOpenKWallet6();
+  ExpectKWallet6HasFolder(true);
+  ExpectKWallet6HasEntry(false);
+  ExpectNoKWallet6PasswordWritten();
+  ExpectCloseKWallet6();
+
+  FreedesktopSecretKeyProvider provider("", kProductName, &local_state_,
+                                        mock_bus_);
+  StartGetKey(provider);
+  SendKWalletOpenedSignal();
+
+  ASSERT_TRUE(result_.has_value());
+  ASSERT_FALSE(result_->has_value());
+  EXPECT_EQ(result_->error(), KeyProvider::KeyError::kTemporarilyUnavailable);
+  EXPECT_EQ(GetSavedBackend(), "kwallet6");
+}
+
+// A missing secret is still created if the remembered password store is the
+// desktop's default, as without a remembered one.
+TEST_F(FreedesktopSecretKeyProviderTest, SavedDefaultBackendCreatesSecret) {
+  UsePlasma6Desktop();
+  SetSavedBackend("kwallet6");
+  ExpectOpenKWallet6();
+  ExpectKWallet6HasFolder(true);
+  ExpectKWallet6HasEntry(false);
+  ExpectKWallet6WritePassword();
+  ExpectCloseKWallet6();
+
+  FreedesktopSecretKeyProvider provider("", kProductName, &local_state_,
+                                        mock_bus_);
+  StartGetKey(provider);
+  SendKWalletOpenedSignal();
+
+  ASSERT_TRUE(result_.has_value());
+  EXPECT_TRUE(result_->has_value());
+  EXPECT_EQ(GetSavedBackend(), "kwallet6");
 }
 
 }  // namespace os_crypt_async
