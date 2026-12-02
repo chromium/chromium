@@ -1615,14 +1615,22 @@ void D3DImageBacking::EndAccessDawn(const wgpu::Device& device,
   // EndAccess returns a null fence handle if the device was lost, but that's
   // OK since we check for it explicitly below.
   wgpu::SharedTextureMemoryEndAccessState end_state = {};
-  if (shared_texture_memory.EndAccess(texture.Get(), &end_state) !=
-      wgpu::Status::Success) {
+  const bool success = shared_texture_memory.EndAccess(
+                           texture.Get(), &end_state) == wgpu::Status::Success;
+  if (!success) {
     LOG(ERROR) << "SharedTextureMemory::EndAccess() failed.";
   }
   CHECK(end_state.fenceCount == end_state.signaledValueCount);
 
   if (end_state.initialized) {
     SetClearedInternal();
+  }
+  // If Dawn failed to end the access it exports no fence for the commands
+  // submitted and reports the texture as uninitialized. In that case, don't
+  // leave the image marked cleared with no write fence, or the next reader on
+  // another device would read it unsynchronized.
+  if (in_write_access_ && (!success || !end_state.initialized)) {
+    SetClearedRectInternal(gfx::Rect());
   }
 
   D3DSharedFenceSet signaled_fences;
