@@ -51,7 +51,9 @@ enum class GlicExperimentalTriggeringIncomingMessageResult {
   kCannotActOnWeb = 20,
   kDeferredForBackgroundOptIn = 21,
   kOptInDialogAlreadyShowing = 22,
-  kMaxValue = kOptInDialogAlreadyShowing,
+  // Rejected because a browser window is in ChromeOS locked fullscreen mode.
+  kLockedFullscreen = 23,
+  kMaxValue = kLockedFullscreen,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicExperimentalTriggeringIncomingMessageResult)
 

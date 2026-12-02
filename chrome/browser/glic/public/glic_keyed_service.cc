@@ -27,6 +27,7 @@
 #include "chrome/browser/actor/ui/actor_ui_state_manager_interface.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
+#include "chrome/browser/glic/browser_ui/glic_modal.h"
 #include "chrome/browser/glic/common/application_hotkey_delegate.h"
 #include "chrome/browser/glic/common/future_browser_features.h"
 #include "chrome/browser/glic/common/glic_navigation.h"
@@ -420,8 +421,16 @@ void GlicKeyedService::CloseAndShutdown(
 }
 
 void GlicKeyedService::CloseAllForLockedFullscreen() {
-  static_cast<GlicInstanceCoordinatorImpl&>(instance_coordinator())
-      .CloseAllForLockedFullscreen();
+  instance_coordinator_->CloseAllForLockedFullscreen();
+  GlicModal::CloseAllForLockedFullscreen();
+  close_all_for_locked_fullscreen_callback_list_.Notify();
+}
+
+base::CallbackListSubscription
+GlicKeyedService::AddCloseAllForLockedFullscreenCallback(
+    base::RepeatingClosure callback) {
+  return close_all_for_locked_fullscreen_callback_list_.Add(
+      std::move(callback));
 }
 
 GlicInstanceCoordinator& GlicKeyedService::instance_coordinator() const {

@@ -264,5 +264,47 @@ IN_PROC_BROWSER_TEST_F(GlicModalBrowserTest,
   modal->Close();
 }
 
+IN_PROC_BROWSER_TEST_F(GlicModalBrowserTest,
+                       CloseAllForLockedFullscreenClosesOpenModals) {
+  tabs::TabInterface* first_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(first_tab);
+
+  ASSERT_TRUE(AddTabAtIndex(1, GURL("about:blank"), ui::PAGE_TRANSITION_TYPED));
+  tabs::TabInterface* second_tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(second_tab);
+  ASSERT_NE(first_tab, second_tab);
+
+  // One callback synchronously destroys its `GlicModal` (mirroring
+  // `SkillsUiTabController::OnDialogClosing` and
+  // `GlicExperimentalOptInUIHostDesktop::OnModalClosed`), while the other
+  // leaves its wrapper alive until test teardown.
+  std::unique_ptr<GlicModal> first_modal;
+  bool first_closed = false;
+  GlicModal::Params first_params;
+  first_params.content_url = GURL(chrome::kChromeUIVersionURL);
+  first_params.on_closed = base::BindLambdaForTesting([&]() {
+    first_closed = true;
+    first_modal.reset();
+  });
+  first_modal = GlicModal::Show(*first_tab, std::move(first_params));
+  ASSERT_TRUE(first_modal);
+
+  bool second_closed = false;
+  GlicModal::Params second_params;
+  second_params.content_url = GURL(chrome::kChromeUIVersionURL);
+  second_params.on_closed =
+      base::BindLambdaForTesting([&]() { second_closed = true; });
+  std::unique_ptr<GlicModal> second_modal =
+      GlicModal::Show(*second_tab, std::move(second_params));
+  ASSERT_TRUE(second_modal);
+
+  GlicModal::CloseAllForLockedFullscreen();
+
+  EXPECT_TRUE(first_closed);
+  EXPECT_FALSE(first_modal);
+  EXPECT_TRUE(second_closed);
+  EXPECT_EQ(second_modal->GetWebContents(), nullptr);
+}
+
 }  // namespace
 }  // namespace glic

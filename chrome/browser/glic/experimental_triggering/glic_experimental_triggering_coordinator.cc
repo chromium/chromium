@@ -34,6 +34,7 @@
 #include "chrome/browser/actor/actor_proto_conversion.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
+#include "chrome/browser/glic/common/glic_locked_fullscreen.h"
 #include "chrome/browser/glic/experimental_opt_in/glic_experimental_opt_in_controller.h"
 #include "chrome/browser/glic/experimental_triggering/actor_log.h"
 #include "chrome/browser/glic/experimental_triggering/glic_experimental_triggering_converters.h"
@@ -613,6 +614,35 @@ class ExperimentalTriggeringUpdatesHandler
     return weak_ptr_factory_.GetWeakPtr();
   }
 
+  // Cancels any live work owned by this handler when the browser enters
+  // ChromeOS locked fullscreen mode.
+  void CancelForLockedFullscreen() {
+    auto weak_this = weak_ptr_factory_.GetWeakPtr();
+    if (actions_runner_) {
+      FailInFlightActions(actor::mojom::ActionResultCode::kTaskWentAway);
+      if (!weak_this) {
+        return;
+      }
+    }
+    if (awaiting_opt_in_) {
+      awaiting_opt_in_ = false;
+      SendDeviceOptInResponse(DeviceOptInResult::kFailed);
+      if (!weak_this) {
+        return;
+      }
+    }
+    if (is_actuation_started_ && !terminal_update_sent_) {
+      // `HandleTerminalUpdate()` calls `EndSession()`, which also cancels any
+      // active reconnect grace timer (`CanEnterReconnectGrace()` requires
+      // `is_actuation_started_ && !terminal_update_sent_`).
+      HandleTerminalUpdate(
+          TaskUpdate::State::kFailed, TaskUpdate::DataType::kErrorMessage,
+          GlicExperimentalTriggeringExecutionOutcome::kInvokeErrorOther,
+          GlicExperimentalTriggeringHandlerDestroyReason::kInvokeError,
+          "Browser entered locked fullscreen mode.");
+    }
+  }
+
   std::optional<ExperimentalTriggeringResponse> OnRequest(
       const ExperimentalTriggeringRequest& request,
       ScopedIncomingMessageResultLogger result_logger,
@@ -669,11 +699,83 @@ class ExperimentalTriggeringUpdatesHandler
     return response;
   }
 
+  struct LockedFullscreenRejection {
+    std::optional<ExperimentalTriggeringResponse> response;
+  };
+
+  // Rejects requests that must not run while ChromeOS locked fullscreen is
+  // active, returning a rejection wrapper with the payload-appropriate reply.
+  // Returns `std::nullopt` for payloads that should fall through to normal
+  // dispatch (stop requests and invalid/empty payloads).
+  std::optional<LockedFullscreenRejection> MaybeRejectForLockedFullscreen(
+      const ExperimentalTriggeringRequest& request,
+      ScopedIncomingMessageResultLogger& result_logger) {
+    using Rejection = std::optional<LockedFullscreenRejection>;
+    constexpr char kError[] = "Browser is in locked fullscreen mode.";
+    constexpr auto kResult =
+        GlicExperimentalTriggeringIncomingMessageResult::kLockedFullscreen;
+    const TaskMetadata* task_metadata = &*request.task_metadata;
+    auto reject_task = [&]() -> Rejection {
+      return LockedFullscreenRejection{
+          Reject(result_logger, kResult, kError, task_metadata)};
+    };
+    return std::visit(
+        absl::Overload{
+            [&](const TriggerActuationRequest&) { return reject_task(); },
+            [&](const ContinueActuationRequest&) { return reject_task(); },
+            [&](const ExecuteActionsRequest&) { return reject_task(); },
+            [&](const DeviceOptInRequest&) -> Rejection {
+              StopWaitingForBackgroundOptIn();
+              result_logger.set_result(kResult);
+              return LockedFullscreenRejection{CreateDeviceOptInResponse(
+                  context_id_, DeviceOptInResult::kFailed, task_metadata,
+                  sequence_generator_.GetNext())};
+            },
+            [&](const GetScreenshotRequest& payload) -> Rejection {
+              result_logger.set_result(kResult);
+              DLOG(WARNING) << kError;
+              return LockedFullscreenRejection{CreateScreenshotResultResponse(
+                  context_id_,
+                  CreateScreenshotResult(
+                      ScreenshotResult::Status::kErrorDisabled,
+                      /*file_token=*/std::string_view(), payload.request_token),
+                  task_metadata, sequence_generator_.GetNext())};
+            },
+            [&](const SubmitConfirmation&) -> Rejection {
+              result_logger.set_result(kResult);
+              DLOG(WARNING) << kError;
+              return LockedFullscreenRejection{CreateConfirmationResultResponse(
+                  context_id_,
+                  CreateConfirmationResult(
+                      ConfirmationResult::Status::kErrorUnavailable, kError),
+                  task_metadata, sequence_generator_.GetNext())};
+            },
+            [&](const TaskMetadataUpdated&) -> Rejection {
+              result_logger.set_result(kResult);
+              return LockedFullscreenRejection{std::nullopt};
+            },
+            [](const StopActuationRequest&) -> Rejection {
+              return std::nullopt;
+            },
+            [](const RequestPayloadNotSet&) -> Rejection {
+              return std::nullopt;
+            },
+            [](const std::monostate&) -> Rejection { return std::nullopt; },
+        },
+        request.payload);
+  }
+
   // Passes `request` to the Process* method for its payload.
   std::optional<ExperimentalTriggeringResponse> DispatchRequest(
       const ExperimentalTriggeringRequest& request,
       tabs::TabInterface* prepared_tab,
       ScopedIncomingMessageResultLogger result_logger) {
+    if (coordinator_ && coordinator_->IsAnyBrowserLockedFullscreen()) {
+      if (std::optional<LockedFullscreenRejection> rejection =
+              MaybeRejectForLockedFullscreen(request, result_logger)) {
+        return std::move(rejection->response);
+      }
+    }
     return std::visit(
         absl::Overload{
             [&](const TaskMetadataUpdated&)
@@ -1166,6 +1268,8 @@ class ExperimentalTriggeringUpdatesHandler
     RemovePendingTask();
     actions_timeout_timer_.Stop();
     actions_runner_.reset();
+    actions_conversation_id_.clear();
+    actions_task_id_.clear();
     if (ShouldLetInvocationsFinish()) {
       pending_invocations_.clear();
     } else {
@@ -1258,7 +1362,8 @@ class ExperimentalTriggeringUpdatesHandler
   }
 
   bool CanEnterReconnectGrace() const {
-    return base::FeatureList::IsEnabled(
+    return coordinator_ && !coordinator_->IsAnyBrowserLockedFullscreen() &&
+           base::FeatureList::IsEnabled(
                features::kGlicExperimentalTriggeringNavigationReconnectGrace) &&
            is_actuation_started_ && !first_response_received_ &&
            !terminal_update_sent_ && !is_cleaning_up_ &&
@@ -1388,6 +1493,10 @@ class ExperimentalTriggeringUpdatesHandler
     CancelReconnectGrace();
     if (!coordinator_ || !instance_ || terminal_update_sent_ ||
         is_cleaning_up_ || !last_actuation_request_.has_value()) {
+      return;
+    }
+    if (coordinator_->IsAnyBrowserLockedFullscreen()) {
+      CancelForLockedFullscreen();
       return;
     }
     GlicKeyedService* glic_service =
@@ -2047,20 +2156,18 @@ class ExperimentalTriggeringUpdatesHandler
           task_metadata, sequence_generator_.GetNext());
     }
 
-    std::string conversation_id =
-        task_metadata ? task_metadata->conversation_id : "";
-    std::string task_id = task_metadata ? task_metadata->task_id : "";
-
     // Passing a raw pointer is safe: the policy checker is owned by the
     // profile's GlicKeyedService, and the runner only consults it while its
     // task is running, which it stops from its destructor.
     end_session_reason_.reset();
+    actions_conversation_id_ =
+        task_metadata ? task_metadata->conversation_id : "";
+    actions_task_id_ = task_metadata ? task_metadata->task_id : "";
     actions_runner_ = std::make_unique<actor::ActorActionsRunner>(
         *coordinator_->profile_, std::move(source_info),
         std::move(sanitized_actions),
         base::BindOnce(&ExperimentalTriggeringUpdatesHandler::OnActionsComplete,
-                       weak_ptr_factory_.GetWeakPtr(), conversation_id,
-                       task_id),
+                       weak_ptr_factory_.GetWeakPtr()),
         /*tab_id=*/0, &glic_service->actor_policy_checker());
     actions_runner_->Start();
 
@@ -2069,8 +2176,7 @@ class ExperimentalTriggeringUpdatesHandler
     actions_timeout_timer_.Start(
         FROM_HERE, kGlicExperimentalTriggeringScriptToolsTimeout.Get(),
         base::BindOnce(&ExperimentalTriggeringUpdatesHandler::OnActionsTimeout,
-                       weak_ptr_factory_.GetWeakPtr(),
-                       std::move(conversation_id), std::move(task_id)));
+                       weak_ptr_factory_.GetWeakPtr()));
 
     result_logger.set_result(
         GlicExperimentalTriggeringIncomingMessageResult::kSuccess);
@@ -2353,7 +2459,7 @@ class ExperimentalTriggeringUpdatesHandler
     }
   }
 
-  void OnActionsComplete(std::string conversation_id, std::string task_id) {
+  void OnActionsComplete() {
     if (!actions_runner_) {
       return;
     }
@@ -2364,15 +2470,16 @@ class ExperimentalTriggeringUpdatesHandler
         FROM_HERE,
         base::BindOnce(
             &ExperimentalTriggeringUpdatesHandler::HandleActionsComplete,
-            weak_ptr_factory_.GetWeakPtr(), std::move(conversation_id),
-            std::move(task_id)));
+            weak_ptr_factory_.GetWeakPtr()));
   }
 
-  void HandleActionsComplete(std::string conversation_id, std::string task_id) {
+  void HandleActionsComplete() {
     if (!actions_runner_) {
       return;
     }
     actions_timeout_timer_.Stop();
+    std::string conversation_id = std::exchange(actions_conversation_id_, {});
+    std::string task_id = std::exchange(actions_task_id_, {});
     std::unique_ptr<optimization_guide::proto::ActionsResult> result =
         actions_runner_->TakeResult();
     actions_runner_.reset();
@@ -2385,14 +2492,20 @@ class ExperimentalTriggeringUpdatesHandler
                                std::move(task_id));
   }
 
-  void OnActionsTimeout(std::string conversation_id, std::string task_id) {
+  void OnActionsTimeout() {
+    FailInFlightActions(actor::mojom::ActionResultCode::kToolTimeout);
+  }
+
+  void FailInFlightActions(actor::mojom::ActionResultCode code) {
     if (!actions_runner_) {
       return;
     }
+    actions_timeout_timer_.Stop();
+    std::string conversation_id = std::exchange(actions_conversation_id_, {});
+    std::string task_id = std::exchange(actions_task_id_, {});
     actions_runner_.reset();
     SendExecuteActionsResponse(
-        actor::BuildErrorActionsResult(
-            actor::mojom::ActionResultCode::kToolTimeout, std::nullopt),
+        actor::BuildErrorActionsResult(code, std::nullopt),
         std::move(conversation_id), std::move(task_id));
   }
 
@@ -2440,6 +2553,8 @@ class ExperimentalTriggeringUpdatesHandler
   base::CallbackListSubscription actuating_subscription_;
   std::unique_ptr<actor::ActorActionsRunner> actions_runner_;
   base::OneShotTimer actions_timeout_timer_;
+  std::string actions_conversation_id_;
+  std::string actions_task_id_;
   mojo::Receiver<mojom::ExperimentalTriggeringUpdatesHandler> receiver_;
   SequenceGenerator sequence_generator_;
 
@@ -2550,6 +2665,11 @@ tabs::TabInterface* GlicExperimentalTriggeringCoordinator::GetActiveTab()
     const {
   BrowserWindowInterface* browser = GetBrowserWindow();
   return browser ? TabListInterface::From(browser)->GetActiveTab() : nullptr;
+}
+
+bool GlicExperimentalTriggeringCoordinator::IsAnyBrowserLockedFullscreen()
+    const {
+  return glic::IsAnyBrowserLockedFullscreen();
 }
 
 bool GlicExperimentalTriggeringCoordinator::IsChromeInBackground() const {
@@ -2820,6 +2940,37 @@ void GlicExperimentalTriggeringCoordinator::CancelAllPendingMessages() {
   }
 }
 
+void GlicExperimentalTriggeringCoordinator::
+    EnsureLockedFullscreenSubscription() {
+  if (locked_fullscreen_subscription_) {
+    return;
+  }
+  GlicKeyedService* glic_service =
+      GlicKeyedServiceFactory::GetGlicKeyedService(profile_, /*create=*/false);
+  if (!glic_service) {
+    return;
+  }
+  locked_fullscreen_subscription_ =
+      glic_service->AddCloseAllForLockedFullscreenCallback(base::BindRepeating(
+          &GlicExperimentalTriggeringCoordinator::OnLockedFullscreenEntered,
+          weak_ptr_factory_.GetWeakPtr()));
+}
+
+void GlicExperimentalTriggeringCoordinator::OnLockedFullscreenEntered() {
+  // `pending_messages_` is only populated on Android for background tab setup,
+  // whereas locked fullscreen is ChromeOS-only.
+  std::vector<base::WeakPtr<ExperimentalTriggeringUpdatesHandler>> handlers;
+  handlers.reserve(context_id_to_updates_handler_map_.size());
+  for (auto& [context_id, handler] : context_id_to_updates_handler_map_) {
+    handlers.push_back(handler->GetWeakPtr());
+  }
+  for (const auto& handler : handlers) {
+    if (handler) {
+      handler->CancelForLockedFullscreen();
+    }
+  }
+}
+
 std::optional<ExperimentalTriggeringResponse>
 GlicExperimentalTriggeringCoordinator::OnRequest(
     const std::string& context_id,
@@ -2827,6 +2978,8 @@ GlicExperimentalTriggeringCoordinator::OnRequest(
     ScopedIncomingMessageResultLogger result_logger,
     GlicExperimentalTriggeringUpdateCallback update_callback,
     tabs::TabInterface* prepared_tab) {
+  EnsureLockedFullscreenSubscription();
+
   ExperimentalTriggeringUpdatesHandler* handler = nullptr;
   if (auto it = context_id_to_updates_handler_map_.find(context_id);
       it != context_id_to_updates_handler_map_.end()) {
@@ -2900,8 +3053,10 @@ GlicExperimentalTriggeringCoordinator::GetDeviceCapabilities() const {
   capabilities.capabilities = glic_service->enabling()
                                   .GetExperimentalTriggeringCapabilities()
                                   .extract();
-  capabilities.browser_window_available = HasOrCanOpenBrowserWindow();
-  capabilities.can_show_opt_in_ui = CanShowOptInUi();
+  const bool is_locked_fullscreen = IsAnyBrowserLockedFullscreen();
+  capabilities.browser_window_available =
+      !is_locked_fullscreen && HasOrCanOpenBrowserWindow();
+  capabilities.can_show_opt_in_ui = !is_locked_fullscreen && CanShowOptInUi();
   return capabilities;
 }
 

@@ -78,6 +78,7 @@ source_set("impl") {
     deps += [
       "//chrome/browser:primitives",
       "//chrome/browser/glic/browser_ui",
+      "//chrome/browser/glic/common",
       "//chrome/browser/ui/browser_window",
       "//components/keep_alive_registry",
     ]

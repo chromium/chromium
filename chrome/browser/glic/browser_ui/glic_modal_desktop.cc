@@ -7,15 +7,18 @@
 #include <string>
 #include <utility>
 
+#include "base/callback_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/no_destructor.h"
 #include "base/scoped_observation.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/glic/browser_ui/glic_modal.h"
+#include "chrome/browser/glic/common/glic_locked_fullscreen.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/tabs/public/tab_dialog_manager.h"
 #include "chrome/browser/ui/webui/chrome_web_contents_handler.h"
@@ -49,6 +52,11 @@
 namespace glic {
 
 namespace {
+
+base::RepeatingClosureList& GetCloseAllForLockedFullscreenCallbacks() {
+  static base::NoDestructor<base::RepeatingClosureList> callbacks;
+  return *callbacks;
+}
 
 class GlicModalDialogView;
 
@@ -387,6 +395,10 @@ class GlicModalDesktop : public GlicModal {
  public:
   static std::unique_ptr<GlicModal> CreateAndShow(tabs::TabInterface& tab,
                                                   Params params) {
+    if (IsAnyBrowserLockedFullscreen()) {
+      return nullptr;
+    }
+
     content::WebContents* tab_contents = tab.GetContents();
     if (!tab_contents || !tabs::TabDialogManager::From(&tab) ||
         !tab.CanShowModalUI()) {
@@ -423,10 +435,14 @@ class GlicModalDesktop : public GlicModal {
 
     dialog_widget_->MakeCloseSynchronous(base::BindOnce(
         &GlicModalDesktop::OnWidgetClosed, weak_ptr_factory_.GetWeakPtr()));
+    close_all_for_locked_fullscreen_subscription_ =
+        GetCloseAllForLockedFullscreenCallbacks().Add(base::BindRepeating(
+            &GlicModalDesktop::Close, weak_ptr_factory_.GetWeakPtr()));
   }
 
   ~GlicModalDesktop() override {
     weak_ptr_factory_.InvalidateWeakPtrs();
+    close_all_for_locked_fullscreen_subscription_ = {};
     on_closed_.Reset();
     auto widget = std::move(dialog_widget_);
     auto view = std::move(dialog_view_);
@@ -439,6 +455,9 @@ class GlicModalDesktop : public GlicModal {
   }
 
   void Activate() override {
+    if (IsAnyBrowserLockedFullscreen()) {
+      return;
+    }
     tabs::TabInterface* tab = tab_handle_.Get();
     tabs::TabDialogManager* tab_dialog_manager =
         tab ? tabs::TabDialogManager::From(tab) : nullptr;
@@ -470,6 +489,7 @@ class GlicModalDesktop : public GlicModal {
       return;
     }
     weak_ptr_factory_.InvalidateWeakPtrs();
+    close_all_for_locked_fullscreen_subscription_ = {};
     auto widget = std::move(dialog_widget_);
     auto view = std::move(dialog_view_);
     auto on_closed = std::move(on_closed_);
@@ -485,6 +505,7 @@ class GlicModalDesktop : public GlicModal {
   std::unique_ptr<GlicModalDialogView> dialog_view_;
   std::unique_ptr<views::Widget> dialog_widget_;
   base::OnceClosure on_closed_;
+  base::CallbackListSubscription close_all_for_locked_fullscreen_subscription_;
   base::WeakPtrFactory<GlicModalDesktop> weak_ptr_factory_{this};
 };
 
@@ -494,6 +515,11 @@ class GlicModalDesktop : public GlicModal {
 std::unique_ptr<GlicModal> GlicModal::Show(tabs::TabInterface& tab,
                                            Params params) {
   return GlicModalDesktop::CreateAndShow(tab, std::move(params));
+}
+
+// static
+void GlicModal::CloseAllForLockedFullscreen() {
+  GetCloseAllForLockedFullscreenCallbacks().Notify();
 }
 
 }  // namespace glic

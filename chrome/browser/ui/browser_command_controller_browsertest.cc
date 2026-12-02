@@ -120,6 +120,7 @@
 #include "base/functional/callback_helpers.h"
 #include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
 #include "chrome/browser/ash/login/test/guest_session_mixin.h"
+#include "chrome/browser/glic/experimental_opt_in/glic_experimental_opt_in_controller.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
 #include "chrome/browser/ttc/core/features.h"
@@ -1335,6 +1336,30 @@ IN_PROC_BROWSER_TEST_P(BrowserCommandControllerBrowserTestLockedFullscreenGlic,
                 "test_conversation_id"),
             glic::GlicInstanceCoordinator::ActivateTabResult::kSuccess);
   EXPECT_EQ(other_browser->GetTabStripModel()->GetActiveTab(), other_tab1);
+}
+
+IN_PROC_BROWSER_TEST_P(BrowserCommandControllerBrowserTestLockedFullscreenGlic,
+                       ClosesExperimentalOptInDialogOnLock) {
+  glic_service().enabling().SetExperimentalTriggeringEnabled(false);
+
+  content::WebContents* active_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(active_contents);
+
+  base::test::TestFuture<bool> opt_in_result;
+  glic_service().opt_in_controller().ShowDialog(active_contents,
+                                                opt_in_result.GetCallback());
+  ASSERT_NE(glic_service().opt_in_controller().GetDialogWidgetForTesting(),
+            nullptr);
+
+  EnterLockedFullscreen();
+
+  EXPECT_EQ(glic_service().opt_in_controller().GetDialogWidgetForTesting(),
+            nullptr);
+  EXPECT_FALSE(opt_in_result.Get());
+  EXPECT_TRUE(browser()->GetWindow()->IsActive());
+
+  ExitLockedFullscreen();
 }
 
 INSTANTIATE_TEST_SUITE_P(

@@ -163,8 +163,14 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
   void CloseAndShutdown(content::RenderFrameHost* render_frame_host);
 
   // Cancels in-flight invocations and active actor tasks, closes all Glic UI
-  // embedders, and hibernates all instances for locked fullscreen mode.
+  // embedders and desktop `GlicModal` dialogs (including opt-in and Skills
+  // dialogs), and hibernates all instances for locked fullscreen mode.
   void CloseAllForLockedFullscreen();
+
+  // Registers a callback notified whenever `CloseAllForLockedFullscreen()` runs
+  // on entering ChromeOS locked fullscreen mode.
+  base::CallbackListSubscription AddCloseAllForLockedFullscreenCallback(
+      base::RepeatingClosure callback);
 
   GlicEnabling& enabling() { return *enabling_.get(); }
 
@@ -319,6 +325,9 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
 
   // List of callbacks to be notified when user input has been submitted.
   base::RepeatingClosureList user_input_submitted_callback_list_;
+
+  // List of callbacks to be notified when entering ChromeOS locked fullscreen.
+  base::RepeatingClosureList close_all_for_locked_fullscreen_callback_list_;
 
   raw_ptr<Profile> profile_;
 

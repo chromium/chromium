@@ -5,6 +5,8 @@
 source_set("common") {
   sources = [
     "future_browser_features.h",
+    "glic_locked_fullscreen.cc",
+    "glic_locked_fullscreen.h",
     "glic_navigation.cc",
     "glic_navigation.h",
     "glic_relaunch.cc",
@@ -18,6 +20,7 @@ source_set("common") {
   public_deps = [ "//base" ]
 
   deps = [
+    "//chrome/browser:primitives",
     "//chrome/browser/lifetime",
     "//chrome/browser/tab_list",
     "//chrome/browser/ui/browser_window",

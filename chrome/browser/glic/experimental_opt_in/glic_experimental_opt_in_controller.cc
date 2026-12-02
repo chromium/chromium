@@ -11,6 +11,7 @@
 #include "base/functional/bind.h"
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
+#include "chrome/browser/glic/common/glic_locked_fullscreen.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
@@ -34,7 +35,7 @@ void GlicExperimentalOptInController::ShowDialog(
     base::OnceCallback<void(bool)> callback) {
   GlicKeyedService* service =
       GlicKeyedServiceFactory::GetGlicKeyedService(profile_);
-  if (!service) {
+  if (!service || IsAnyBrowserLockedFullscreen()) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), false));
     return;
@@ -63,6 +64,9 @@ void GlicExperimentalOptInController::OnUIClosed(bool accepted) {
 }
 
 void GlicExperimentalOptInController::OpenLinkInNewTab(const GURL& url) {
+  if (IsAnyBrowserLockedFullscreen()) {
+    return;
+  }
   host_->OpenLinkInNewTab(url);
 }
 
@@ -83,6 +87,9 @@ void GlicExperimentalOptInController::SetTickClockForTesting(
 
 content::WebContents*
 GlicExperimentalOptInController::GetOrCreateSuitableWebContents() {
+  if (IsAnyBrowserLockedFullscreen()) {
+    return nullptr;
+  }
   return host_->GetOrCreateSuitableWebContents();
 }
 

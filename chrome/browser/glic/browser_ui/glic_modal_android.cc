@@ -326,6 +326,9 @@ std::unique_ptr<GlicModal> GlicModal::Show(tabs::TabInterface& tab,
   return modal;
 }
 
+// static
+void GlicModal::CloseAllForLockedFullscreen() {}
+
 }  // namespace glic
 
 DEFINE_JNI(GlicModalCoordinator)

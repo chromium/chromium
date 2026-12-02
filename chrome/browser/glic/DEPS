@@ -46,6 +46,9 @@ specific_include_rules = {
   ".*_browsertest\\.cc": [
     "+chrome/browser/performance_manager",
   ],
+  "glic_experimental_triggering_browsertest\\.cc": [
+    "+ash/wm/window_pin_util.h",
+  ],
   "instance_independent_hotkey_manager_browsertest\\.cc": [
     "+ash/wm/window_pin_util.h",
   ],

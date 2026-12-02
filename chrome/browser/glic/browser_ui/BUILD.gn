@@ -29,6 +29,7 @@ source_set("modal") {
   if (!is_android) {
     sources += [ "glic_modal_desktop.cc" ]
     deps += [
+      "//chrome/browser/glic/common",
       "//chrome/browser/ui/tabs:tabs_public",
       "//chrome/browser/ui/webui:chrome_web_contents_handler",
       "//skia",

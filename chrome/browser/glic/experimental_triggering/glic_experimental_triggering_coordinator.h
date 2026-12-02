@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -93,10 +94,11 @@ class GlicExperimentalTriggeringCoordinator
 
  protected:
   // Virtual for testing/delegation purposes to allow querying or overriding
-  // active tab/window or background state.
+  // active tab/window, background state, or ChromeOS locked fullscreen state.
   virtual BrowserWindowInterface* GetBrowserWindow() const;
   virtual tabs::TabInterface* GetActiveTab() const;
   virtual bool IsChromeInBackground() const;
+  virtual bool IsAnyBrowserLockedFullscreen() const;
 
  private:
   friend class ExperimentalTriggeringUpdatesHandler;
@@ -127,6 +129,8 @@ class GlicExperimentalTriggeringCoordinator
       std::string_view latency_histogram_name,
       const std::string& error_message);
   void CancelAllPendingMessages();
+  void EnsureLockedFullscreenSubscription();
+  void OnLockedFullscreenEntered();
   void OnUpdatesHandlerCleanup(const std::string& context_id);
   // Rejects a request that OnProtoMessage() refuses before it reaches a
   // handler, and sends the FAILED reply through `response_callback`. If a
@@ -159,6 +163,7 @@ class GlicExperimentalTriggeringCoordinator
   base::ScopedObservation<actor::ActorKeyedService,
                           actor::ActorKeyedService::BackgroundActuationObserver>
       actor_service_observation_{this};
+  base::CallbackListSubscription locked_fullscreen_subscription_;
   base::WeakPtrFactory<GlicExperimentalTriggeringCoordinator> weak_ptr_factory_{
       this};
 };

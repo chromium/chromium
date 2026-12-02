@@ -158,6 +158,11 @@ class GlicModal {
   static std::unique_ptr<GlicModal> Show(tabs::TabInterface& tab,
                                          Params params);
 
+  // Closes all currently open `GlicModal` instances on desktop when entering
+  // ChromeOS locked fullscreen mode, invoking each modal's `Params::on_closed`
+  // callback. Safe no-op on Android and when no modals are open.
+  static void CloseAllForLockedFullscreen();
+
   GlicModal(const GlicModal&) = delete;
   GlicModal& operator=(const GlicModal&) = delete;
   virtual ~GlicModal() = default;
