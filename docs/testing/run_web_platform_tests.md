@@ -64,10 +64,10 @@ third_party/blink/tools/run_wpt_tests.py --target=Default \
 The `--enable-websocket-h3` option starts the paired HTTPS/TCP and HTTP/3/UDP
 servers on port 11001 and includes H3 variants; the flag-specific configuration
 enables the `EnableWebsocketsOverHttp3` feature. It also supplies
-`--origin-to-force-quic-on=web-platform.test:0` to work around QUIC
-certificate verification. Port 0 is a non-serving sentinel so it does not
-force the test origin onto QUIC. Ordinary `run_wpt_tests.py` runs leave the H3
-server and variants disabled.
+`--origin-to-force-quic-on=web-platform.test:11001` so the test document and
+scripts use H3, establishing a connection before the test opens a WebSocket.
+This flag also allows QUIC to use the WPT certificate's unknown root. Ordinary
+`run_wpt_tests.py` runs leave the H3 server and variants disabled.
 
 `run_wpt_tests.py --help` shows a full description of `run_wpt_tests.py`'s CLI,
 which resembles that of `run_web_tests.py`.

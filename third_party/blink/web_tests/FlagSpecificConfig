@@ -67,16 +67,15 @@
     "name": "websocket-h3",
     "args": [
           "--enable-features=EnableWebsocketsOverHttp3",
-          "--origin-to-force-quic-on=web-platform.test:0"
+          "--origin-to-force-quic-on=web-platform.test:11001"
     ],
     "comments": [
-          "QUIC rejects the WPT certificate because its root is not publicly",
-          "trusted. --origin-to-force-quic-on allows unknown roots for",
-          "web-platform.test. Port 0 is a non-serving sentinel so the flag does",
-          "not force the WebSocket/H3 test origin on port 11001 onto QUIC.",
-          "TODO(crbug.com/40210995): Replace this workaround with a dedicated",
-          "switch for allowing test certificate roots in QUIC without forcing",
-          "QUIC."
+          "Force HTTPS requests for the H3 test origin onto QUIC so the test",
+          "document and scripts establish H3 before creating a WebSocket.",
+          "This also allows QUIC to use the WPT certificate's unknown root.",
+          "ShouldForceQuic() excludes WebSocket requests, so the test still",
+          "exercises WebSocket/H3's reuse-only policy: it requires an existing",
+          "H3 session with Extended CONNECT enabled."
     ]
   },
   {
