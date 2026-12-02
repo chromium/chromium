@@ -3480,7 +3480,7 @@ deps = {
     'packages': [
       {
         'package': 'chromeos_internal/apps/help_app/app',
-        'version': '3Upv4WHo1oEDEPP-Wrot_48jQCkYnMkk4Sq1SrYM9uwC',
+        'version': '-kjeUVt4Hv7KXE3ajLGPTKvTLdSLJndZUpCvenWPhHQC',
       },
     ],
     'condition': 'checkout_chromeos and checkout_src_internal',
