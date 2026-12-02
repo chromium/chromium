@@ -108,7 +108,7 @@ public class HistoryManagerUtilsUnitTest {
         mActivityController.setup();
         mActivity.setContentView(new View(mActivity));
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
-        when(mTab.isIncognitoBranded()).thenReturn(true);
+        when(mTab.isOffTheRecord()).thenReturn(true);
         when(mTab.getWindowAndroid()).thenReturn(mWindowAndroid);
         when(mTab.getProfile()).thenReturn(mProfile);
         when(mTab.getWebContents()).thenReturn(mWebContents);
@@ -282,18 +282,28 @@ public class HistoryManagerUtilsUnitTest {
     }
 
     @Test
-    public void testMaybeInterceptLoadUrl_notIncognitoOrNotDesktop_returnsFalse() {
-        when(mTab.isIncognitoBranded()).thenReturn(false);
+    public void testMaybeInterceptLoadUrl_notOffTheRecordOrNotDesktop_returnsFalse() {
+        when(mTab.isOffTheRecord()).thenReturn(false);
         assertFalse(
                 IncognitoHistoryDisclaimerCoordinator.maybeInterceptLoadUrl(
                         mTab, "chrome://history/"));
 
-        when(mTab.isIncognitoBranded()).thenReturn(true);
+        when(mTab.isOffTheRecord()).thenReturn(true);
         DeviceInfo.setIsDesktopForTesting(false);
         assertFalse(
                 IncognitoHistoryDisclaimerCoordinator.maybeInterceptLoadUrl(
                         mTab, "chrome://history/"));
 
+        assertFalse(mDisclaimerCoordinator.isShowing());
+    }
+
+    @Test
+    public void testMaybeInterceptLoadUrl_nonIncognitoOffTheRecord_intercepts() {
+        when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(false);
+
+        assertTrue(
+                IncognitoHistoryDisclaimerCoordinator.maybeInterceptLoadUrl(
+                        mTab, "chrome://history/"));
         assertFalse(mDisclaimerCoordinator.isShowing());
     }
 

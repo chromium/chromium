@@ -324,6 +324,28 @@ TEST_F(NewTabPageUrlHandlerTest,
   EXPECT_EQ("chrome-native://history/", url.spec());
 }
 
+TEST_F(NewTabPageUrlHandlerTest,
+       HistoryURLRedirection_FeatureEnabled_Desktop_OffTheRecord) {
+  base::android::device_info::set_is_desktop_for_testing(true);
+  scoped_feature_list_.InitAndEnableFeature(
+      chrome::android::kAndroidDesktopWebUiHistory);
+
+  Profile* primary_otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  GURL primary_otr_url("chrome-native://history");
+  EXPECT_FALSE(
+      HandleAndroidNativePageURL(&primary_otr_url, primary_otr_profile));
+  EXPECT_EQ("chrome-native://history/", primary_otr_url.spec());
+
+  Profile* non_primary_otr_profile = profile()->GetOffTheRecordProfile(
+      Profile::OTRProfileID::CreateUniqueForTesting(),
+      /*create_if_needed=*/true);
+  GURL non_primary_otr_url("chrome-native://history");
+  EXPECT_FALSE(HandleAndroidNativePageURL(&non_primary_otr_url,
+                                          non_primary_otr_profile));
+  EXPECT_EQ("chrome-native://history/", non_primary_otr_url.spec());
+}
+
 #if BUILDFLAG(ENABLE_WEBUI_BOOKMARKS)
 class NewTabPageUrlHandlerBookmarksEnabledTest
     : public NewTabPageUrlHandlerTest {

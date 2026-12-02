@@ -98,14 +98,14 @@ public class IncognitoHistoryDisclaimerCoordinator {
 
     /**
      * Intercepts a load url request for history if it is a history URL and history is disabled in
-     * this context (e.g. Incognito desktop Android), showing a popup instead.
+     * this context (e.g. off-the-record desktop Android), showing the popup when Incognito.
      *
      * @param tab The tab loading the url.
      * @param url The url being loaded.
      * @return true if the load url request was intercepted.
      */
     public static boolean maybeInterceptLoadUrl(Tab tab, String url) {
-        if (!tab.isIncognitoBranded()
+        if (!tab.isOffTheRecord()
                 || !HistoryFeatures.isAndroidDesktopWebUiHistoryEnabled()
                 || !isHistoryUrl(url)) {
             return false;

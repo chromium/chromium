@@ -20,6 +20,7 @@
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/url_constants.h"
 #include "extensions/buildflags/buildflags.h"
@@ -175,6 +176,33 @@ bool HandleBookmarksURL(GURL* url, content::BrowserContext* browser_context) {
   return true;
 }
 
+bool HandleHistoryURL(GURL* url, content::BrowserContext* browser_context) {
+  if (!url->SchemeIs(chrome::kChromeNativeScheme) ||
+      url->host() != chrome::kChromeUIHistoryHost) {
+    return false;
+  }
+
+  // HistoryUI doesn't support off-the-record profiles; avoid rewriting
+  // chrome-native://history to chrome://history for OTR contexts.
+  if (browser_context->IsOffTheRecord()) {
+    return false;
+  }
+
+  // LINT.IfChange(AndroidDesktopWebUiHistory)
+  if (base::android::device_info::is_desktop() &&
+      base::FeatureList::IsEnabled(
+          chrome::android::kAndroidDesktopWebUiHistory)) {
+    GURL::Replacements replacements;
+    replacements.SetSchemeStr(content::kChromeUIScheme);
+    *url = url->ReplaceComponents(replacements);
+    return true;
+  }
+  // LINT.ThenChange(//chrome/browser/history/java/src/org/chromium/chrome/browser/history/HistoryFeatures.java:AndroidDesktopWebUiHistory,
+  // //chrome/browser/ui/webui/history/history_ui.cc:AndroidDesktopWebUiHistory)
+
+  return false;
+}
+
 }  // namespace
 
 namespace chrome {
@@ -214,20 +242,9 @@ bool HandleAndroidNativePageURL(GURL* url,
     return true;
   }
 
-  // LINT.IfChange(AndroidDesktopWebUiHistory)
-  if (base::android::device_info::is_desktop() &&
-      base::FeatureList::IsEnabled(
-          chrome::android::kAndroidDesktopWebUiHistory)) {
-    if (url->SchemeIs(chrome::kChromeNativeScheme) &&
-        url->GetHost() == kChromeUIHistoryHost) {
-      GURL::Replacements replacements;
-      replacements.SetSchemeStr(content::kChromeUIScheme);
-      *url = url->ReplaceComponents(replacements);
-      return true;
-    }
+  if (HandleHistoryURL(url, browser_context)) {
+    return true;
   }
-  // LINT.ThenChange(//chrome/browser/history/java/src/org/chromium/chrome/browser/history/HistoryFeatures.java:AndroidDesktopWebUiHistory,
-  // //chrome/browser/ui/webui/history/history_ui.cc:AndroidDesktopWebUiHistory)
 
   return HandleBookmarksURL(url, browser_context);
 }

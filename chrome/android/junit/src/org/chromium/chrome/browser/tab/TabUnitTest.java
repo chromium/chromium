@@ -1870,7 +1870,7 @@ public class TabUnitTest {
     public void testLoadUrl_MaybeInterceptLoadUrl_BlocksBeforeBeforeUnloadAndNavigation() {
         mTab.setNativePtrForTesting(1);
         DeviceInfo.setIsDesktopForTesting(true);
-        when(mProfile.isIncognitoBranded()).thenReturn(true);
+        when(mProfile.isOffTheRecord()).thenReturn(true);
         when(mWindowAndroid.getUnownedUserDataHost()).thenReturn(new UnownedUserDataHost());
         when(mDelegateFactory.isTabInBrowser()).thenReturn(true);
         when(mWebContents.getNavigationController()).thenReturn(mNavigationController);
