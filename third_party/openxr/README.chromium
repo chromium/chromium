@@ -1,11 +1,11 @@
 Name: OpenXR SDK
 Short Name: OpenXR
 URL: https://github.com/KhronosGroup/OpenXR-SDK
-Version: 1.1.53
-Revision: 75c53b6e853dc12c7b3c771edc9c9c841b15faaa
-Update Mechanism: Manual
-License: Apache-2.0, MIT
-License File: src/LICENSE
+Version: 1.1.62
+Revision: 57af7fc61f9f2d492580cb28aab6d0ea59d8d417
+Update Mechanism: Autoroll
+License: Apache-2.0, BSD-3-Clause, BSL-1.0, CC-BY-4.0, CC0-1.0, MIT
+License File: src/LICENSE, src/LICENSES/BSD-3-Clause.txt, src/LICENSES/BSL-1.0.txt, src/LICENSES/CC-BY-4.0.txt, src/LICENSES/CC0-1.0.txt, src/LICENSES/MIT.txt
 Security Critical: yes
 Shipped: yes
 

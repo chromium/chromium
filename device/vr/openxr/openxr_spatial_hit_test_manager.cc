@@ -135,8 +135,8 @@ XrSpatialSnapshotEXT OpenXrSpatialHitTestManager::GetSnapshot(
     return XR_NULL_HANDLE;
   }
 
-  XrSpatialBoundsRaycastANDROID raycast_info = {
-      .type = XR_TYPE_SPATIAL_BOUNDS_RAYCAST_ANDROID,
+  XrSpatialRaycastInfoANDROID raycast_info = {
+      .type = XR_TYPE_SPATIAL_RAYCAST_INFO_ANDROID,
       .space = mojo_space_,
       .time = predicted_display_time_,
       .origin = {origin.x(), origin.y(), origin.z()},
@@ -152,7 +152,7 @@ XrSpatialSnapshotEXT OpenXrSpatialHitTestManager::GetSnapshot(
       .type = XR_TYPE_SPATIAL_RAYCAST_SNAPSHOT_CREATE_INFO_ANDROID,
       .componentTypeCount = static_cast<uint32_t>(enabled_components.size()),
       .componentTypes = enabled_components.data(),
-      .raycastBounds = &raycast_info,
+      .raycastInfo = &raycast_info,
   };
 
   XrSpatialSnapshotEXT snapshot;
