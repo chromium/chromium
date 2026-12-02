@@ -423,7 +423,16 @@ std::unique_ptr<OverlayImageRepresentation> SharedImageManager::ProduceOverlay(
     return nullptr;
   }
 
-  EnforceSharedImageUsage(backing, {SHARED_IMAGE_USAGE_SCANOUT});
+  if (!backing->usage().Has(SHARED_IMAGE_USAGE_SCANOUT)) {
+    if (backing->debug_label() != "RenderPassBacking") {
+      LOG(ERROR) << "SharedImageManager::ProduceOverlay with incorrect usage, "
+                    "client: "
+                 << backing->debug_label();
+      return nullptr;
+    }
+    EnforceSharedImageUsage(backing, {SHARED_IMAGE_USAGE_SCANOUT});
+  }
+
   auto representation = backing->ProduceOverlay(this, tracker);
   if (!representation) {
     LOG(ERROR) << "SharedImageManager::ProduceOverlay: Trying to produce a "
@@ -518,7 +527,13 @@ SharedImageManager::ProduceLegacyOverlay(const Mailbox& mailbox,
     return nullptr;
   }
 
-  EnforceSharedImageUsage(backing, {SHARED_IMAGE_USAGE_SCANOUT});
+  if (!backing->usage().Has(SHARED_IMAGE_USAGE_SCANOUT)) {
+    LOG(ERROR) << "SharedImageManager::ProduceLegacyOverlay with incorrect "
+                  "usage, client: "
+               << backing->debug_label();
+    return nullptr;
+  }
+
   auto representation = backing->ProduceLegacyOverlay(this, tracker);
   if (!representation) {
     LOG(ERROR)

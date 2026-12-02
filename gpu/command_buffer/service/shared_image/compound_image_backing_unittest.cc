@@ -1369,15 +1369,17 @@ TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
     auto factory_rep =
         manager_.Register(std::move(backing), &memory_type_tracker_);
 
-    auto overlay_rep = manager_.ProduceOverlay(compound_backing->mailbox(),
-                                               &memory_type_tracker_);
-    ASSERT_TRUE(overlay_rep);
-    auto read_access = overlay_rep->BeginScopedReadAccess();
+    auto gl_rep = manager_.ProduceGLTexturePassthrough(
+        compound_backing->mailbox(), &memory_type_tracker_);
+    ASSERT_TRUE(gl_rep);
+    auto read_access = gl_rep->BeginScopedAccess(
+        GLTextureImageRepresentationBase::kReadAccessMode,
+        SharedImageRepresentation::AllowUnclearedAccess::kNo);
     EXPECT_TRUE(read_access);
   }
-  // kSharedMemory (10) * 10000 + kTest (0) * 100 + kOverlay (1) = 100001.
+  // kSharedMemory (10) * 10000 + kTest (0) * 100 + kGL (2) = 100002.
   histograms.ExpectUniqueSample(
-      "GPU.CompoundImageBacking.ContentSync.Static.CopyInfo", 100001, 1);
+      "GPU.CompoundImageBacking.ContentSync.Static.CopyInfo", 100002, 1);
   histograms.ExpectUniqueSample(
       "GPU.CompoundImageBacking.ContentSync.Static.InitialSharedImageUsage",
       static_cast<int32_t>(SHARED_IMAGE_USAGE_GLES2_READ), 1);
