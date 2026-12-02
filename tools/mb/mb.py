@@ -2000,8 +2000,6 @@ class MetaBuildWrapper:
     ]
 
     if is_android and test_type != 'script':
-      if asan:
-        cmdline += [os.path.join('bin', 'run_with_asan'), '--']
       if full_mte:
         cmdline += [os.path.join('bin', 'run_with_mte'), '--']
       cmdline += [
