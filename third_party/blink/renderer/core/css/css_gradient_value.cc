@@ -2376,6 +2376,14 @@ void CSSConicGradientValue::TraceAfterDispatch(blink::Visitor* visitor) const {
   CSSGradientValue::TraceAfterDispatch(visitor);
 }
 
+CSSConstantGradientValue::CSSConstantGradientValue(ClassType class_type,
+                                                   const CSSValue* color)
+    : CSSGradientValue(class_type, kNonRepeating, kCSSConstantGradient),
+      color_(color) {
+  CHECK(color_);
+  is_cacheable_ = ColorCSSValueIsCacheable(*color_);
+}
+
 String CSSConstantGradientValue::CustomCSSText() const {
   return color_->CssText();
 }

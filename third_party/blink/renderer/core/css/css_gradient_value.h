@@ -449,9 +449,7 @@ class CSSConstantGradientValue : public CSSGradientValue {
   void TraceAfterDispatch(blink::Visitor*) const;
 
  protected:
-  CSSConstantGradientValue(ClassType class_type, const CSSValue* color)
-      : CSSGradientValue(class_type, kNonRepeating, kCSSConstantGradient),
-        color_(color) {}
+  CSSConstantGradientValue(ClassType class_type, const CSSValue* color);
 
   Member<const CSSValue> color_;
 };
