@@ -87,6 +87,10 @@ test("cast_renderer_unittests") {
     "//third_party/blink/public/common",
     "//v8",
   ]
+
+  if (is_android) {
+    deps += [ "//gin:v8_snapshot_assets" ]
+  }
 }
 
 cast_source_set("simple_client") {
