@@ -556,10 +556,8 @@ interface Page {
   // contain IDs that did not match an existing entry, which should be ignored.
   OnMemoryBankEntriesDeleted(array<int64> ids);
 
-  // Notifies all Context Hub WebUI pages in the profile (including those that
-  // didn't start the recording) when speech recognition via
-  // `SkillRecordingService` produces a transcript segment while a recording is
-  // active.
+  // Notifies the WebUI when speech recognition via `SkillRecordingService`
+  // produces a transcript segment while a recording is active.
   // `text` contains the transcribed speech content.
   // `timestamp` is the elapsed time since the recording session started.
   // `is_final` is true if the segment has been finalized, or false if it is
@@ -567,6 +565,21 @@ interface Page {
   [RuntimeFeature=kRecordReplay]
   OnTranscriptUpdate(
       string text, mojo_base.mojom.TimeDelta timestamp, bool is_final);
+
+  // Notifies the WebUI when a skill recording session starts.
+  [RuntimeFeature=kRecordReplay]
+  OnSkillRecordingStarted();
+
+  // Notifies the WebUI when the recorded action at 0-based `action_index` is
+  // captured or updated (e.g. when its screenshot finishes capturing or
+  // fails).
+  [RuntimeFeature=kRecordReplay]
+  OnSkillRecordingActionUpdated(uint32 action_index,
+                                SkillRecordingAction action);
+
+  // Notifies the WebUI when a skill recording session is stopped.
+  [RuntimeFeature=kRecordReplay]
+  OnSkillRecordingStopped(SkillRecordingSessionData data);
 
   // Notifies the WebUI whenever the effective Auto Tab Groups preferences
   // change: a save or reset from any Context Hub page, or a model refinement.
@@ -622,12 +635,45 @@ struct SkillRecordingAction {
   // did not complete before the session ended (`url.mojom.Url` is typemapped to
   // `string` in WebUI TypeScript via `url/mojom/BUILD.gn`).
   url.mojom.Url? screenshot_data_url;
+  // True while an asynchronous viewport screenshot capture is in flight for
+  // this action during an active recording session.
+  bool is_loading_screenshot;
+};
+
+// Represents a finalized speech transcript segment captured during a skill
+// recording session.
+struct SkillRecordingTranscript {
+  // Transcribed speech content.
+  string text;
+  // Time elapsed since the start of the recording session.
+  mojo_base.mojom.TimeDelta timestamp;
 };
 
 // Represents all in-memory data captured during a skill recording session.
 struct SkillRecordingSessionData {
   // Recorded user actions in chronological order.
   array<SkillRecordingAction> actions;
+  // Finalized speech transcripts in chronological order.
+  array<SkillRecordingTranscript> transcripts;
+  // Text preview of the prompt sent to MES for this session, built by the
+  // browser from the sanitized recorded actions and finalized transcripts.
+  string compiled_prompt_preview;
+};
+
+// Snapshot of the active or most recently stopped in-memory skill recording
+// session.
+struct SkillRecordingState {
+  // True if a recording session is currently active.
+  bool is_recording;
+  // Recorded user actions in chronological order (empty if no session has
+  // recorded actions).
+  array<SkillRecordingAction> actions;
+  // Finalized speech transcripts in chronological order (empty if no session
+  // has recorded finalized transcripts).
+  array<SkillRecordingTranscript> transcripts;
+  // Text preview of the prompt sent to MES for the most recently stopped
+  // session (empty while recording or when no artifacts exist).
+  string compiled_prompt_preview;
 };
 
 // Factory used by the WebUI page (caller) to create a PageHandler in the
@@ -974,9 +1020,10 @@ interface PageHandler {
   [RuntimeFeature=kRecordReplay]
   StartSkillRecording();
 
-  // Stops a skill recording session and returns the recorded data.
+  // Stops a skill recording session. When a recording session was active,
+  // finalized session data is delivered via `Page.OnSkillRecordingStopped()`.
   [RuntimeFeature=kRecordReplay]
-  StopSkillRecording() => (SkillRecordingSessionData data);
+  StopSkillRecording();
 
   // Generates skill instructions from the most recently stopped recording
   // session via MES. Requires that no recording session is currently active and
@@ -987,6 +1034,18 @@ interface PageHandler {
   // response.
   [RuntimeFeature=kRecordReplay]
   GenerateSkillFromRecording() => (string skill_instructions);
+
+  // Returns the active or most recently stopped skill recording state (actions,
+  // finalized transcripts, and compiled prompt preview) so Record & Replay
+  // views can rehydrate on mount or SPA view switch without pushing snapshots
+  // to unrelated Context Hub pages.
+  [RuntimeFeature=kRecordReplay]
+  GetSkillRecordingState() => (SkillRecordingState state);
+
+  // Closes the Record & Replay side panel if it is currently showing in the
+  // embedding browser window.
+  [RuntimeFeature=kRecordReplay]
+  CloseRecordReplaySidePanel();
 
   // Generates Launchpad tasks and returns them, or null on failure.
   // Guarded by `launchpad::features::kLaunchpad` flag as the LaunchpadService

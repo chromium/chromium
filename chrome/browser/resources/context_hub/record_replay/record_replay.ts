@@ -60,7 +60,6 @@ export class RecordReplayElement extends CrLitElement {
 
   private compileRequestId_: number = 0;
   private listenerIds_: number[] = [];
-  private recordingSessionId_: number = 0;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -68,31 +67,50 @@ export class RecordReplayElement extends CrLitElement {
       return;
     }
     const callbackRouter = browserProxyFactory.getInstance().callbackRouter;
-    this.listenerIds_.push(callbackRouter.onTranscriptUpdate.addListener(
-        (text: string, timestamp: TimeDelta, isFinal: boolean) => {
-          if (!this.isRecording_) {
-            return;
-          }
-          const tsStr = `[${this.formatTimestamp_(timestamp)}]`;
-          // If last transcript is not final, overwrite it, otherwise
-          // append.
-          const newTranscripts = [...this.transcripts_];
-          const last = newTranscripts.at(-1);
-          if (last && !last.isFinal) {
-            newTranscripts[newTranscripts.length - 1] = {
-              text,
-              timestampStr: tsStr,
-              isFinal,
-            };
-          } else {
-            newTranscripts.push({
-              text,
-              timestampStr: tsStr,
-              isFinal,
-            });
-          }
-          this.transcripts_ = newTranscripts;
-        }));
+    this.listenerIds_.push(
+        callbackRouter.onSkillRecordingStarted.addListener(() => {
+          ++this.compileRequestId_;
+          this.isCompiling_ = false;
+          this.isRecording_ = true;
+          this.sessionData_ = null;
+          this.transcripts_ = [];
+          this.mesResponse_ = '';
+        }),
+        callbackRouter.onTranscriptUpdate.addListener(
+            (text: string, timestamp: TimeDelta, isFinal: boolean) => {
+              if (!this.isRecording_) {
+                return;
+              }
+              const tsStr = `[${this.formatTimestamp_(timestamp)}]`;
+              // If last transcript is not final, overwrite it, otherwise
+              // append.
+              const newTranscripts = [...this.transcripts_];
+              const last = newTranscripts.at(-1);
+              if (last && !last.isFinal) {
+                newTranscripts[newTranscripts.length - 1] = {
+                  text,
+                  timestampStr: tsStr,
+                  isFinal,
+                };
+              } else {
+                newTranscripts.push({
+                  text,
+                  timestampStr: tsStr,
+                  isFinal,
+                });
+              }
+              this.transcripts_ = newTranscripts;
+            }),
+        callbackRouter.onSkillRecordingStopped.addListener(
+            (data: SkillRecordingSessionData) => {
+              this.isRecording_ = false;
+              this.sessionData_ = data;
+              this.transcripts_ = data.transcripts.map(item => ({
+                text: item.text,
+                timestampStr: `[${this.formatTimestamp_(item.timestamp)}]`,
+                isFinal: true,
+              }));
+            }));
   }
 
   override disconnectedCallback() {
@@ -108,29 +126,15 @@ export class RecordReplayElement extends CrLitElement {
       return;
     }
 
-    ++this.recordingSessionId_;
-    ++this.compileRequestId_;
-    this.isCompiling_ = false;
-    this.isRecording_ = true;
-    this.sessionData_ = null;
-    this.transcripts_ = [];
-    this.mesResponse_ = '';
     browserProxyFactory.getInstance().handler.startSkillRecording();
   }
 
-  protected async onStopRecordingClick_() {
+  protected onStopRecordingClick_() {
     if (!this.recordReplayEnabled_ || !this.isRecording_) {
       return;
     }
 
-    const sessionId = ++this.recordingSessionId_;
-    this.isRecording_ = false;
-    const {data} =
-        await browserProxyFactory.getInstance().handler.stopSkillRecording();
-    if (sessionId !== this.recordingSessionId_) {
-      return;
-    }
-    this.sessionData_ = data;
+    browserProxyFactory.getInstance().handler.stopSkillRecording();
   }
 
   protected formatTimestamp_(timestamp: TimeDelta|null): string {

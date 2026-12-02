@@ -18,6 +18,7 @@
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -98,6 +99,10 @@ std::vector<RecordedEvent> CollectSortedRecordedEvents(
   return events;
 }
 
+std::string FormatActionScreenshotFilename(std::string_view action_num_str) {
+  return base::StrCat({"action_", action_num_str, "_screenshot.png"});
+}
+
 // TODO(crbug.com/586958123): Remove PNG transcoding once the legacy
 // `kContextHub` path is retired in favor of the dedicated `kRecordReplay` MES
 // config with `image/jpeg` media support.
@@ -133,8 +138,7 @@ void MaybeAttachContextHubScreenshot(
   }
 
   remaining_byte_budget -= png_bytes->size();
-  std::string filename =
-      base::StrCat({"action_", action_num_str, "_screenshot.png"});
+  std::string filename = FormatActionScreenshotFilename(action_num_str);
   base::StrAppend(&user_command, {"Screenshot: ", filename, "\n"});
 
   optimization_guide::proto::MemoryBankEntry* entry =
@@ -148,11 +152,55 @@ void MaybeAttachContextHubScreenshot(
   // `user_command`).
 }
 
-// TODO(crbug.com/586958123): Remove once the dedicated `kRecordReplay` MES
-// config is enabled by default.
-std::optional<optimization_guide::proto::ContextHubRequest>
-BuildContextHubMesRequest(RecordingArtifacts artifacts) {
-  static constexpr char kSkillGenerationPromptPrefix[] =
+void AppendFormattedActionMetadata(const RecordedAction& action,
+                                   std::string_view action_num_str,
+                                   std::string& user_command) {
+  std::string safe_description = SanitizeRecordedText(
+      action.description, RecordReplayMesClient::kMaxActionDescriptionBytes);
+  base::ReplaceSubstringsAfterOffset(&safe_description, 0, "&", "&amp;");
+  base::ReplaceSubstringsAfterOffset(&safe_description, 0, "<", "&lt;");
+  base::ReplaceSubstringsAfterOffset(&safe_description, 0, ">", "&gt;");
+  base::StrAppend(
+      &user_command,
+      {"--- Action ", action_num_str, " ---\nDescription: <untrusted>",
+       safe_description, "</untrusted>\nTimestamp: [",
+       base::NumberToString(action.timestamp.InMilliseconds()), " ms]\n"});
+  if (GURL safe_url = SanitizeRecordedUrl(action.current_url);
+      !safe_url.is_empty()) {
+    // Canonical HTTP/HTTPS `GURL::spec()` cannot contain `<`, `>`, or
+    // newlines.
+    base::StrAppend(&user_command,
+                    {"URL: <untrusted>", safe_url.spec(), "</untrusted>\n"});
+  }
+}
+
+void AppendFormattedTranscript(const RecordedTranscript& transcript,
+                               size_t& transcript_count,
+                               std::string& user_command) {
+  const std::string safe_transcript = SanitizeRecordedText(
+      transcript.text, RecordReplayMesClient::kMaxTranscriptTextBytes);
+  if (safe_transcript.empty()) {
+    return;
+  }
+  base::StrAppend(&user_command,
+                  {"--- Transcript ", base::NumberToString(++transcript_count),
+                   " ---\nText: ", safe_transcript, "\nTimestamp: [",
+                   base::NumberToString(transcript.timestamp.InMilliseconds()),
+                   " ms]\n\n"});
+}
+
+std::optional<std::string> BuildSkillPromptCommand(
+    const RecordingArtifacts& artifacts,
+    base::FunctionRef<void(size_t, std::string_view, std::string&)>
+        on_action_screenshot) {
+  if (artifacts.actions.empty() && artifacts.transcripts.empty()) {
+    return std::nullopt;
+  }
+
+  // TODO(crbug.com/586958123): Move the skill-generation prompt to the
+  // server-side MES configuration once the dedicated `kRecordReplay` MES config
+  // is enabled by default.
+  static constexpr std::string_view kSkillGenerationPromptPrefix =
       "You are an expert at creating reusable Chrome Skills from recorded "
       "browser sessions. Based on the following recorded user actions, "
       "voice transcripts, and attached screenshots, generate clear, "
@@ -163,59 +211,21 @@ BuildContextHubMesRequest(RecordingArtifacts artifacts) {
       "the skill title and the step-by-step skill instructions:\n\n";
 
   std::string user_command(kSkillGenerationPromptPrefix);
-
-  optimization_guide::proto::ContextHubRequest request;
-  request.set_request_type(
-      optimization_guide::proto::CONTEXT_HUB_REQUEST_TYPE_MEMORY_BANK_CHAT);
-
-  size_t remaining_byte_budget =
-      RecordReplayMesClient::kMaxTotalAttachedScreenshotBytes;
   size_t action_count = 0;
   size_t transcript_count = 0;
   for (const RecordedEvent& event : CollectSortedRecordedEvents(artifacts)) {
     switch (event.type) {
       case RecordedEvent::Type::kAction: {
-        RecordedAction& action = artifacts.actions[event.index];
         const std::string action_num_str = base::NumberToString(++action_count);
-        std::string safe_description = SanitizeRecordedText(
-            action.description,
-            RecordReplayMesClient::kMaxActionDescriptionBytes);
-        base::ReplaceSubstringsAfterOffset(&safe_description, 0, "&", "&amp;");
-        base::ReplaceSubstringsAfterOffset(&safe_description, 0, "<", "&lt;");
-        base::ReplaceSubstringsAfterOffset(&safe_description, 0, ">", "&gt;");
-        base::StrAppend(
-            &user_command,
-            {"--- Action ", action_num_str, " ---\nDescription: <untrusted>",
-             safe_description, "</untrusted>\nTimestamp: [",
-             base::NumberToString(action.timestamp.InMilliseconds()),
-             " ms]\n"});
-        if (GURL safe_url = SanitizeRecordedUrl(action.current_url);
-            !safe_url.is_empty()) {
-          // Canonical HTTP/HTTPS `GURL::spec()` cannot contain `<`, `>`, or
-          // newlines.
-          base::StrAppend(&user_command, {"URL: <untrusted>", safe_url.spec(),
-                                          "</untrusted>\n"});
-        }
-        MaybeAttachContextHubScreenshot(action, action_num_str,
-                                        remaining_byte_budget, user_command,
-                                        request);
+        AppendFormattedActionMetadata(artifacts.actions[event.index],
+                                      action_num_str, user_command);
+        on_action_screenshot(event.index, action_num_str, user_command);
         user_command.push_back('\n');
         break;
       }
       case RecordedEvent::Type::kTranscript: {
-        const RecordedTranscript& transcript =
-            artifacts.transcripts[event.index];
-        const std::string safe_transcript = SanitizeRecordedText(
-            transcript.text, RecordReplayMesClient::kMaxTranscriptTextBytes);
-        if (safe_transcript.empty()) {
-          break;
-        }
-        base::StrAppend(
-            &user_command,
-            {"--- Transcript ", base::NumberToString(++transcript_count),
-             " ---\nText: ", safe_transcript, "\nTimestamp: [",
-             base::NumberToString(transcript.timestamp.InMilliseconds()),
-             " ms]\n\n"});
+        AppendFormattedTranscript(artifacts.transcripts[event.index],
+                                  transcript_count, user_command);
         break;
       }
     }
@@ -224,8 +234,31 @@ BuildContextHubMesRequest(RecordingArtifacts artifacts) {
   if (action_count == 0 && transcript_count == 0) {
     return std::nullopt;
   }
+  return user_command;
+}
 
-  request.set_user_command(std::move(user_command));
+// TODO(crbug.com/586958123): Remove once the dedicated `kRecordReplay` MES
+// config is enabled by default.
+std::optional<optimization_guide::proto::ContextHubRequest>
+BuildContextHubMesRequest(RecordingArtifacts artifacts) {
+  optimization_guide::proto::ContextHubRequest request;
+  request.set_request_type(
+      optimization_guide::proto::CONTEXT_HUB_REQUEST_TYPE_MEMORY_BANK_CHAT);
+
+  size_t remaining_byte_budget =
+      RecordReplayMesClient::kMaxTotalAttachedScreenshotBytes;
+  std::optional<std::string> user_command = BuildSkillPromptCommand(
+      artifacts, [&](size_t action_index, std::string_view action_num_str,
+                     std::string& command) {
+        MaybeAttachContextHubScreenshot(artifacts.actions[action_index],
+                                        action_num_str, remaining_byte_budget,
+                                        command, request);
+      });
+  if (!user_command.has_value()) {
+    return std::nullopt;
+  }
+
+  request.set_user_command(std::move(user_command).value());
   return request;
 }
 
@@ -385,6 +418,24 @@ std::optional<std::string> ParseRecordReplayMesResponse(
 }
 
 }  // namespace
+
+// static
+std::string RecordReplayMesClient::BuildPromptPreview(
+    const RecordingArtifacts& artifacts) {
+  size_t attached_screenshots = 0;
+  std::optional<std::string> user_command = BuildSkillPromptCommand(
+      artifacts, [&](size_t action_index, std::string_view action_num_str,
+                     std::string& command) {
+        if (!artifacts.actions[action_index].screenshot_jpeg_bytes.empty() &&
+            attached_screenshots < kMaxAttachedScreenshots) {
+          ++attached_screenshots;
+          base::StrAppend(
+              &command, {"Screenshot: ",
+                         FormatActionScreenshotFilename(action_num_str), "\n"});
+        }
+      });
+  return user_command.value_or(std::string());
+}
 
 RecordReplayMesClient::RecordReplayMesClient(
     optimization_guide::RemoteModelExecutor* model_executor)

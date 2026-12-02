@@ -15,6 +15,7 @@ build_webui_tests("build") {
     "memory_banks_palette_settings_test.ts",
     "memory_banks_palette_test.ts",
     "memory_banks_test.ts",
+    "record_replay_test.ts",
     "tab_groups_test.ts",
     "todo_item_test.ts",
     "topics_test.ts",

@@ -83,13 +83,16 @@
 #include "base/base_paths.h"
 #include "base/i18n/case_conversion.h"
 #include "base/i18n/file_util_icu.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/path_service.h"
 #include "base/task/lazy_thread_pool_task_runner.h"
 #include "base/task/sequenced_task_runner.h"
-#include "chrome/browser/context_hub/memory_banks_shortcut.h"
-#include "chrome/browser/context_hub/record_replay/recording_artifacts.h"
-#include "chrome/browser/context_hub/record_replay/skill_recording_service.h"  // nogncheck
-#include "chrome/browser/context_hub/record_replay/skill_recording_service_factory.h"
+#include "chrome/browser/context_hub/memory_banks_shortcut.h"  // nogncheck
+#include "chrome/browser/context_hub/record_replay/record_replay_mes_client.h"  // nogncheck
+#include "chrome/browser/context_hub/record_replay/record_replay_side_panel_coordinator.h"  // nogncheck
+#include "chrome/browser/context_hub/record_replay/record_replay_side_panel_coordinator_factory.h"  // nogncheck
+#include "chrome/browser/context_hub/record_replay/recording_artifacts.h"  // nogncheck
+#include "chrome/browser/context_hub/record_replay/skill_recording_service_factory.h"  // nogncheck
 #include "chrome/browser/glic/host/context/glic_sharing_utils.h"  // nogncheck
 #include "chrome/browser/glic/host/glic.mojom.h"                  // nogncheck
 #include "chrome/browser/glic/public/glic_enabling.h"             // nogncheck
@@ -97,18 +100,20 @@
 #include "chrome/browser/glic/public/glic_invoke_options.h"       // nogncheck
 #include "chrome/browser/glic/public/glic_keyed_service.h"        // nogncheck
 #include "chrome/browser/skills/skills_service_factory.h"         // nogncheck
-#include "chrome/browser/ui/browser_tabstrip.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
-#include "chrome/browser/ui/singleton_tabs.h"
-#include "chrome/browser/ui/webui/context_hub/context_hub_tab_provider_desktop.h"
+#include "chrome/browser/ui/browser_tabstrip.h"                   // nogncheck
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"  // nogncheck
+#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"  // nogncheck
+#include "chrome/browser/ui/singleton_tabs.h"  // nogncheck
+#include "chrome/browser/ui/webui/context_hub/context_hub_tab_provider_desktop.h"  // nogncheck
+#include "chrome/browser/ui/webui/webui_embedding_context.h"  // nogncheck
 #include "chrome/common/webui_url_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"  // nogncheck
 #include "content/public/browser/page_navigator.h"
-#include "net/base/url_util.h"  // nogncheck
-#include "ui/base/accelerators/accelerator.h"
-#include "ui/base/accelerators/command.h"
+#include "content/public/common/url_constants.h"
+#include "net/base/url_util.h"                 // nogncheck
+#include "ui/base/accelerators/accelerator.h"  // nogncheck
+#include "ui/base/accelerators/command.h"      // nogncheck
 #include "url/url_constants.h"
 #endif
 #include "components/sessions/content/session_tab_helper.h"  // nogncheck
@@ -333,6 +338,10 @@ BrowserWindowInterface* GetBrowserWindowInterface(
     content::WebContents* web_contents,
     Profile* profile) {
   if (web_contents) {
+    if (BrowserWindowInterface* browser =
+            webui::GetBrowserWindowInterface(web_contents)) {
+      return browser;
+    }
     if (tabs::TabInterface* tab =
             tabs::TabInterface::MaybeGetFromContents(web_contents)) {
       if (BrowserWindowInterface* browser = tab->GetBrowserWindowInterface()) {
@@ -359,30 +368,118 @@ std::string ToDisplayText(const ui::Accelerator& accelerator) {
              : base::UTF16ToUTF8(accelerator.GetShortcutText());
 }
 
-browser::context_hub::mojom::SkillRecordingSessionDataPtr ToMojoSessionData(
+// Aggregate byte budget for base64-encoded screenshot data URLs serialized into
+// a single Mojo session snapshot message (`SkillRecordingSessionData` or
+// `SkillRecordingState`), well below `IPC::mojom::kChannelMaximumMessageSize`.
+constexpr size_t kMaxMojoSessionScreenshotBytes = 32 * 1024 * 1024;
+
+// Returns whether `web_contents` can host a Record & Replay view. Sub-pages of
+// `chrome://context-hub` (such as `/topic_details`, `/save_to_memory_bank`, and
+// `/memory_banks_palette`) never render Record & Replay UI, so skipping event
+// forwarding avoids redundant screenshot base64 encoding and IPC fan-out.
+bool ShouldForwardSkillRecordingEvents(content::WebContents* web_contents) {
+  if (!web_contents) {
+    return true;
+  }
+  const GURL& url = web_contents->GetLastCommittedURL();
+  if (url.SchemeIs(content::kChromeUIScheme) &&
+      url.host() == chrome::kChromeUIContextHubHost) {
+    return url.path().empty() || url.path() == "/";
+  }
+  return true;
+}
+
+std::optional<GURL> EncodeScreenshotDataUrl(
+    base::span<const uint8_t> jpeg_bytes,
+    size_t* remaining_screenshot_bytes) {
+  if (jpeg_bytes.empty()) {
+    return std::nullopt;
+  }
+  static constexpr std::string_view kJpegDataUrlPrefix =
+      "data:image/jpeg;base64,";
+  static constexpr size_t kMaxRawScreenshotBytes =
+      (url::kMaxURLChars - kJpegDataUrlPrefix.size()) / 4 * 3;
+  const size_t raw_size = jpeg_bytes.size();
+  if (raw_size > kMaxRawScreenshotBytes) {
+    return std::nullopt;
+  }
+  const size_t expected_url_size =
+      kJpegDataUrlPrefix.size() + 4 * ((raw_size + 2) / 3);
+  if (remaining_screenshot_bytes &&
+      expected_url_size > *remaining_screenshot_bytes) {
+    return std::nullopt;
+  }
+  GURL data_url(
+      base::StrCat({kJpegDataUrlPrefix, base::Base64Encode(jpeg_bytes)}));
+  const size_t url_size = data_url.spec().size();
+  if (!data_url.is_valid() || url_size > url::kMaxURLChars ||
+      (remaining_screenshot_bytes && url_size > *remaining_screenshot_bytes)) {
+    return std::nullopt;
+  }
+  if (remaining_screenshot_bytes) {
+    *remaining_screenshot_bytes -= url_size;
+  }
+  return data_url;
+}
+
+browser::context_hub::mojom::SkillRecordingActionPtr ToMojoSkillRecordingAction(
+    const context_hub::RecordedAction& action,
+    size_t* remaining_screenshot_bytes = nullptr) {
+  auto mojo_action = browser::context_hub::mojom::SkillRecordingAction::New();
+  mojo_action->type = action.type;
+  mojo_action->description = action.description;
+  mojo_action->timestamp = action.timestamp;
+  if (action.current_url.is_valid() &&
+      action.current_url.spec().size() <= url::kMaxURLChars) {
+    mojo_action->current_url = action.current_url;
+  }
+  mojo_action->screenshot_data_url =
+      EncodeScreenshotDataUrl(base::as_byte_span(action.screenshot_jpeg_bytes),
+                              remaining_screenshot_bytes);
+  mojo_action->is_loading_screenshot = action.is_loading_screenshot;
+  return mojo_action;
+}
+
+std::vector<browser::context_hub::mojom::SkillRecordingActionPtr>
+ToMojoSkillRecordingActions(
+    const std::vector<context_hub::RecordedAction>& actions) {
+  std::vector<browser::context_hub::mojom::SkillRecordingActionPtr>
+      mojo_actions;
+  size_t remaining_screenshot_bytes = kMaxMojoSessionScreenshotBytes;
+  mojo_actions.reserve(actions.size());
+  for (const context_hub::RecordedAction& action : actions) {
+    mojo_actions.push_back(
+        ToMojoSkillRecordingAction(action, &remaining_screenshot_bytes));
+  }
+  return mojo_actions;
+}
+
+std::vector<browser::context_hub::mojom::SkillRecordingTranscriptPtr>
+ToMojoSkillRecordingTranscripts(
+    const std::vector<context_hub::RecordedTranscript>& transcripts) {
+  std::vector<browser::context_hub::mojom::SkillRecordingTranscriptPtr>
+      mojo_transcripts;
+  mojo_transcripts.reserve(transcripts.size());
+  for (const context_hub::RecordedTranscript& transcript : transcripts) {
+    auto mojo_transcript =
+        browser::context_hub::mojom::SkillRecordingTranscript::New();
+    mojo_transcript->text = transcript.text;
+    mojo_transcript->timestamp = transcript.timestamp;
+    mojo_transcripts.push_back(std::move(mojo_transcript));
+  }
+  return mojo_transcripts;
+}
+
+browser::context_hub::mojom::SkillRecordingSessionDataPtr
+ToMojoSkillRecordingSessionData(
     const context_hub::RecordingArtifacts& artifacts) {
   auto session_data =
       browser::context_hub::mojom::SkillRecordingSessionData::New();
-  session_data->actions.reserve(artifacts.actions.size());
-  for (const context_hub::RecordedAction& action : artifacts.actions) {
-    auto mojo_action = browser::context_hub::mojom::SkillRecordingAction::New();
-    mojo_action->type = action.type;
-    mojo_action->description = action.description;
-    mojo_action->timestamp = action.timestamp;
-    if (action.current_url.is_valid() &&
-        action.current_url.spec().size() <= url::kMaxURLChars) {
-      mojo_action->current_url = action.current_url;
-    }
-    if (!action.screenshot_jpeg_bytes.empty()) {
-      GURL data_url(
-          base::StrCat({"data:image/jpeg;base64,",
-                        base::Base64Encode(action.screenshot_jpeg_bytes)}));
-      if (data_url.is_valid() && data_url.spec().size() <= url::kMaxURLChars) {
-        mojo_action->screenshot_data_url = std::move(data_url);
-      }
-    }
-    session_data->actions.push_back(std::move(mojo_action));
-  }
+  session_data->actions = ToMojoSkillRecordingActions(artifacts.actions);
+  session_data->transcripts =
+      ToMojoSkillRecordingTranscripts(artifacts.transcripts);
+  session_data->compiled_prompt_preview =
+      context_hub::RecordReplayMesClient::BuildPromptPreview(artifacts);
   return session_data;
 }
 
@@ -533,7 +630,40 @@ void ContextHubPageHandler::OnTasksGenerationStateChanged(
 void ContextHubPageHandler::OnTranscriptUpdate(const std::string& text,
                                                base::TimeDelta timestamp,
                                                bool is_final) {
+  if (!ShouldForwardSkillRecordingEvents(web_contents_)) {
+    return;
+  }
   page_->OnTranscriptUpdate(text, timestamp, is_final);
+}
+
+void ContextHubPageHandler::OnRecordingStarted() {
+  if (!ShouldForwardSkillRecordingEvents(web_contents_)) {
+    return;
+  }
+  page_->OnSkillRecordingStarted();
+}
+
+void ContextHubPageHandler::OnActionUpdated(
+    size_t action_index,
+    const context_hub::RecordedAction& action) {
+  if (!ShouldForwardSkillRecordingEvents(web_contents_)) {
+    return;
+  }
+  page_->OnSkillRecordingActionUpdated(
+      base::checked_cast<uint32_t>(action_index),
+      ToMojoSkillRecordingAction(action));
+}
+
+void ContextHubPageHandler::OnRecordingStopped(
+    const context_hub::RecordingArtifacts& artifacts) {
+  if (!ShouldForwardSkillRecordingEvents(web_contents_)) {
+    return;
+  }
+  page_->OnSkillRecordingStopped(ToMojoSkillRecordingSessionData(artifacts));
+}
+
+void ContextHubPageHandler::OnSkillRecordingServiceShuttingDown() {
+  skill_recording_service_observation_.Reset();
 }
 #endif
 
@@ -936,6 +1066,19 @@ glic::GlicKeyedService* GetGlicServiceIfEnabled(Profile* profile) {
   return glic::GlicKeyedService::Get(profile);
 }
 
+void CloseRecordReplaySidePanelForBrowser(Profile* profile,
+                                          BrowserWindowInterface* browser,
+                                          bool suppress_animations = false) {
+  if (!browser) {
+    return;
+  }
+  if (context_hub::RecordReplaySidePanelCoordinator* coordinator =
+          context_hub::RecordReplaySidePanelCoordinatorFactory::
+              GetForProfileIfExists(profile)) {
+    coordinator->CloseForBrowser(browser, suppress_animations);
+  }
+}
+
 void MaybeInvokeGlicWithSkillInstructions(Profile* profile,
                                           content::WebContents* web_contents,
                                           std::string_view skill_instructions) {
@@ -949,6 +1092,16 @@ void MaybeInvokeGlicWithSkillInstructions(Profile* profile,
   }
   tabs::TabInterface* tab =
       tabs::TabInterface::MaybeGetFromContents(web_contents);
+  BrowserWindowInterface* embedding_browser = nullptr;
+  if (!tab) {
+    // When hosted in the Record & Replay side panel, `web_contents` is the
+    // side panel's `WebView` rather than a tab. Resolve the active tab from
+    // its embedding browser window.
+    embedding_browser = webui::GetBrowserWindowInterface(web_contents);
+    if (embedding_browser) {
+      tab = embedding_browser->GetActiveTabInterface();
+    }
+  }
   if (!tab) {
     return;
   }
@@ -973,7 +1126,30 @@ void MaybeInvokeGlicWithSkillInstructions(Profile* profile,
     options.timeout = base::Minutes(5);
   }
 
+  // Close the Record & Replay side panel synchronously before opening Glic so
+  // the showing `kRecordReplay` side panel is closed without animation and does
+  // not race with Glic opening its own side panel. Note: closing the side panel
+  // may synchronously destroy `web_contents` and its handler, so do not
+  // dereference `web_contents` afterward.
+  BrowserWindowInterface* side_panel_browser =
+      embedding_browser ? embedding_browser : tab->GetBrowserWindowInterface();
+  CloseRecordReplaySidePanelForBrowser(profile, side_panel_browser,
+                                       /*suppress_animations=*/true);
+
   glic_service->Invoke(std::move(options));
+}
+#else
+// Reports a bad Mojo message when a desktop-only Record & Replay handler is
+// invoked over Mojo on Android. Returns true if a bad message was reported.
+bool ReportUnsupportedOnAndroid(
+    mojo::Receiver<browser::context_hub::mojom::PageHandler>& receiver,
+    std::string_view method_name) {
+  if (mojo::IsInMessageDispatch()) {
+    receiver.ReportBadMessage(
+        base::StrCat({method_name, " is not supported on Android."}));
+    return true;
+  }
+  return false;
 }
 #endif
 
@@ -2052,42 +2228,43 @@ void ContextHubPageHandler::OnSkillGeneratedForGlic(
     return;
   }
 
+  // Resolve `callback` before closing the Record & Replay side panel and
+  // invoking Glic, since closing the side panel synchronously may destroy
+  // `this` and its `WebContents`.
+  std::move(callback).Run(skill_instructions.value());
   MaybeInvokeGlicWithSkillInstructions(profile_, web_contents_,
                                        skill_instructions.value());
-  std::move(callback).Run(std::move(skill_instructions).value());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 void ContextHubPageHandler::StartSkillRecording() {
 #if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
+  ReportUnsupportedOnAndroid(receiver_, "StartSkillRecording");
 #else
   if (context_hub::SkillRecordingService* service =
           SkillRecordingServiceFactory::GetForProfile(profile_)) {
     service->StartRecording();
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
-void ContextHubPageHandler::StopSkillRecording(
-    StopSkillRecordingCallback callback) {
+void ContextHubPageHandler::StopSkillRecording() {
 #if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
+  ReportUnsupportedOnAndroid(receiver_, "StopSkillRecording");
 #else
   if (context_hub::SkillRecordingService* service =
           SkillRecordingServiceFactory::GetForProfile(profile_)) {
     service->StopRecording();
-    std::move(callback).Run(ToMojoSessionData(service->artifacts()));
-    return;
   }
-  std::move(callback).Run(
-      browser::context_hub::mojom::SkillRecordingSessionData::New());
-#endif  // !BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void ContextHubPageHandler::GenerateSkillFromRecording(
     GenerateSkillFromRecordingCallback callback) {
 #if BUILDFLAG(IS_ANDROID)
+  if (ReportUnsupportedOnAndroid(receiver_, "GenerateSkillFromRecording")) {
+    return;
+  }
   std::move(callback).Run(std::string());
 #else
   context_hub::SkillRecordingService* service =
@@ -2100,6 +2277,43 @@ void ContextHubPageHandler::GenerateSkillFromRecording(
   service->GenerateSkillFromRecording(
       base::BindOnce(&ContextHubPageHandler::OnSkillGeneratedForGlic,
                      weak_factory_.GetWeakPtr(), std::move(callback)));
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
+void ContextHubPageHandler::GetSkillRecordingState(
+    GetSkillRecordingStateCallback callback) {
+#if BUILDFLAG(IS_ANDROID)
+  if (ReportUnsupportedOnAndroid(receiver_, "GetSkillRecordingState")) {
+    return;
+  }
+  std::move(callback).Run(
+      browser::context_hub::mojom::SkillRecordingState::New());
+#else
+  auto state = browser::context_hub::mojom::SkillRecordingState::New();
+  if (context_hub::SkillRecordingService* service =
+          SkillRecordingServiceFactory::GetForProfile(profile_)) {
+    state->is_recording = service->is_recording();
+    const context_hub::RecordingArtifacts& artifacts = service->artifacts();
+    state->actions = ToMojoSkillRecordingActions(artifacts.actions);
+    state->transcripts = ToMojoSkillRecordingTranscripts(artifacts.transcripts);
+    if (!state->is_recording) {
+      state->compiled_prompt_preview =
+          context_hub::RecordReplayMesClient::BuildPromptPreview(artifacts);
+    }
+  }
+  std::move(callback).Run(std::move(state));
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
+void ContextHubPageHandler::CloseRecordReplaySidePanel() {
+#if BUILDFLAG(IS_ANDROID)
+  ReportUnsupportedOnAndroid(receiver_, "CloseRecordReplaySidePanel");
+#else
+  if (!web_contents_) {
+    return;
+  }
+  CloseRecordReplaySidePanelForBrowser(
+      profile_, webui::GetBrowserWindowInterface(web_contents_));
 #endif  // BUILDFLAG(IS_ANDROID)
 }
 

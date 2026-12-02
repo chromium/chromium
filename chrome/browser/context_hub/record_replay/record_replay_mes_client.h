@@ -52,6 +52,17 @@ class RecordReplayMesClient {
   // in an MES request.
   static constexpr size_t kMaxTranscriptTextBytes = 1000;
 
+  // Builds a text preview of the prompt sent to MES for `artifacts` using the
+  // same event ordering, text/URL sanitization, and spotlighting as
+  // `GenerateSkillFromRecording()`, without transcoding screenshot bytes.
+  // Note: because screenshots are not decoded/transcoded here, this preview
+  // caps attachments at `kMaxAttachedScreenshots` and does not reflect the
+  // 10 MiB total PNG byte budget or decode/encode failures enforced during
+  // actual MES request construction.
+  // Returns an empty string if `artifacts` has no recordable actions or
+  // non-empty sanitized transcripts.
+  static std::string BuildPromptPreview(const RecordingArtifacts& artifacts);
+
   // `model_executor` must be non-null and must outlive `this`.
   explicit RecordReplayMesClient(
       optimization_guide::RemoteModelExecutor* model_executor);

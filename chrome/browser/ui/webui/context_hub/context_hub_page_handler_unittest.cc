@@ -13,6 +13,8 @@
 #include <vector>
 
 #include "base/base_paths.h"
+#include "base/callback_list.h"
+#include "base/check_deref.h"
 #include "base/containers/span.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -20,6 +22,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -105,6 +108,9 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/context_hub/memory_banks_shortcut.h"
+#include "chrome/browser/context_hub/record_replay/record_replay_side_panel_coordinator.h"  // nogncheck
+#include "chrome/browser/context_hub/record_replay/record_replay_side_panel_coordinator_factory.h"  // nogncheck
+#include "chrome/browser/context_hub/record_replay/recording_artifacts.h"  // nogncheck
 #include "chrome/browser/context_hub/record_replay/skill_recording_service.h"  // nogncheck
 #include "chrome/browser/context_hub/record_replay/skill_recording_service_factory.h"  // nogncheck
 #include "chrome/browser/glic/glic_pref_names.h"                    // nogncheck
@@ -116,6 +122,18 @@
 #include "chrome/browser/glic/test_support/glic_test_util.h"        // nogncheck
 #include "chrome/browser/glic/test_support/mock_glic_instance.h"    // nogncheck
 #include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"  // nogncheck
+#include "chrome/browser/ui/browser_manager_service.h"          // nogncheck
+#include "chrome/browser/ui/browser_manager_service_factory.h"  // nogncheck
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"  // nogncheck
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"  // nogncheck
+#include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"       // nogncheck
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"      // nogncheck
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"     // nogncheck
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"         // nogncheck
+#include "chrome/browser/ui/side_panel/side_panel_registry.h"      // nogncheck
+#include "chrome/browser/ui/tabs/tab_strip_model.h"                // nogncheck
+#include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"  // nogncheck
+#include "chrome/browser/ui/webui/webui_embedding_context.h"       // nogncheck
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"  // nogncheck
 #include "chrome/test/base/testing_browser_process.h"
@@ -280,6 +298,15 @@ class MockPage : public browser::context_hub::mojom::Page {
   MOCK_METHOD(void,
               OnTranscriptUpdate,
               (const std::string&, base::TimeDelta, bool),
+              (override));
+  MOCK_METHOD(void, OnSkillRecordingStarted, (), (override));
+  MOCK_METHOD(void,
+              OnSkillRecordingActionUpdated,
+              (uint32_t, browser::context_hub::mojom::SkillRecordingActionPtr),
+              (override));
+  MOCK_METHOD(void,
+              OnSkillRecordingStopped,
+              (browser::context_hub::mojom::SkillRecordingSessionDataPtr),
               (override));
   MOCK_METHOD(void,
               OnAutoTabGroupsPreferencesChanged,
@@ -5837,9 +5864,14 @@ TEST_F(ContextHubPageHandlerTest, StartAndStopSkillRecording) {
 
   base::test::TestFuture<
       browser::context_hub::mojom::SkillRecordingSessionDataPtr>
-      future;
-  handler_->StopSkillRecording(future.GetCallback());
-  auto session_data = future.Take();
+      stopped_future;
+  EXPECT_CALL(mock_page_, OnSkillRecordingStopped(_))
+      .WillOnce(
+          [&](browser::context_hub::mojom::SkillRecordingSessionDataPtr data) {
+            stopped_future.SetValue(std::move(data));
+          });
+  handler_->StopSkillRecording();
+  auto session_data = stopped_future.Take();
   ASSERT_TRUE(session_data);
   ASSERT_EQ(session_data->actions.size(), 3u);
   EXPECT_EQ(session_data->actions[0]->type,
@@ -5857,7 +5889,430 @@ TEST_F(ContextHubPageHandlerTest, StartAndStopSkillRecording) {
             "Mouse Clicked at X:50, Y:60");
   EXPECT_EQ(session_data->actions[2]->current_url, std::nullopt);
   EXPECT_EQ(session_data->actions[2]->screenshot_data_url, std::nullopt);
+  EXPECT_THAT(
+      session_data->compiled_prompt_preview,
+      AllOf(HasSubstr("<untrusted>Mouse Clicked at X:10, Y:20</untrusted>"),
+            HasSubstr("Screenshot: action_1_screenshot.png"),
+            HasSubstr("Text: click submit")));
   EXPECT_FALSE(service->is_recording());
+}
+
+TEST_F(ContextHubPageHandlerTest,
+       SkillRecordingObserverEventsAndGetSkillRecordingState) {
+  SkillRecordingService* service =
+      SkillRecordingServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(service, nullptr);
+
+  // When idle, `GetSkillRecordingState()` reports `is_recording == false` and
+  // connecting a handler emits no push events.
+  {
+    testing::StrictMock<MockPage> idle_page;
+    ContextHubPageHandler idle_handler(
+        idle_page.BindAndGetRemote(),
+        mojo::PendingReceiver<browser::context_hub::mojom::PageHandler>(),
+        &profile_, nullptr, std::make_unique<MockTabProvider>());
+    idle_page.Flush();
+
+    base::test::TestFuture<browser::context_hub::mojom::SkillRecordingStatePtr>
+        idle_state_future;
+    idle_handler.GetSkillRecordingState(idle_state_future.GetCallback());
+    auto idle_state = idle_state_future.Take();
+    ASSERT_TRUE(idle_state);
+    EXPECT_FALSE(idle_state->is_recording);
+    EXPECT_TRUE(idle_state->actions.empty());
+    EXPECT_TRUE(idle_state->transcripts.empty());
+  }
+
+  EXPECT_CALL(mock_page_, OnSkillRecordingStarted()).Times(1);
+  service->StartRecording();
+  mock_page_.Flush();
+
+  // Capture a pre-action finalized transcript, an action, and a post-action
+  // finalized transcript.
+  service->OnTranscriptUpdateForTesting("first open page",
+                                        base::Milliseconds(0),
+                                        /*is_final=*/true);
+
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  EXPECT_CALL(mock_page_, OnSkillRecordingActionUpdated(0u, _))
+      .WillOnce(
+          [](uint32_t index,
+             browser::context_hub::mojom::SkillRecordingActionPtr action) {
+            EXPECT_EQ(index, 0u);
+            EXPECT_EQ(action->description, "Clicked Submit");
+            EXPECT_FALSE(action->is_loading_screenshot);
+          });
+  service->CaptureAction(
+      browser::context_hub::mojom::SkillRecordingActionType::kLeftClick,
+      "Clicked Submit");
+  service->OnTranscriptUpdateForTesting("then wait for confirmation",
+                                        base::Milliseconds(120),
+                                        /*is_final=*/true);
+  mock_page_.Flush();
+
+  // Verify `is_loading_screenshot == true` is forwarded over Mojo.
+  context_hub::RecordedAction loading_action(
+      browser::context_hub::mojom::SkillRecordingActionType::kLeftClick,
+      "Clicked Save", base::Milliseconds(75));
+  loading_action.is_loading_screenshot = true;
+  EXPECT_CALL(mock_page_, OnSkillRecordingActionUpdated(1u, _))
+      .WillOnce(
+          [](uint32_t index,
+             browser::context_hub::mojom::SkillRecordingActionPtr action) {
+            EXPECT_EQ(index, 1u);
+            EXPECT_EQ(action->description, "Clicked Save");
+            EXPECT_TRUE(action->is_loading_screenshot);
+          });
+  static_cast<context_hub::SkillRecordingService::Observer*>(handler_.get())
+      ->OnActionUpdated(1u, loading_action);
+  mock_page_.Flush();
+
+  // Completing the screenshot capture emits an updated action carrying the
+  // base64 JPEG data URL with `is_loading_screenshot == false`.
+  auto screenshot_fetch_result =
+      std::make_unique<page_content_annotations::FetchPageContextResult>();
+  screenshot_fetch_result->screenshot_result =
+      page_content_annotations::ScreenshotResult(/*dimensions=*/{});
+  screenshot_fetch_result->screenshot_result->screenshot_data = {1, 2, 3, 4};
+  screenshot_fetch_result->screenshot_result->mime_type = "image/jpeg";
+  EXPECT_CALL(mock_page_, OnSkillRecordingActionUpdated(0u, _))
+      .WillOnce(
+          [](uint32_t index,
+             browser::context_hub::mojom::SkillRecordingActionPtr action) {
+            EXPECT_EQ(index, 0u);
+            EXPECT_FALSE(action->is_loading_screenshot);
+            EXPECT_EQ(action->screenshot_data_url,
+                      GURL("data:image/jpeg;base64,AQIDBA=="));
+          });
+  service->BindScreenshotCapturedCallbackForTesting(0).Run(
+      base::ok(std::move(screenshot_fetch_result)));
+  mock_page_.Flush();
+
+  // Connecting a second `ContextHubPageHandler` must not push snapshot events
+  // eagerly; instead, `GetSkillRecordingState()` returns the active session
+  // actions and finalized transcripts on demand.
+  testing::StrictMock<MockPage> rehydrated_page;
+  ContextHubPageHandler rehydrated_handler(
+      rehydrated_page.BindAndGetRemote(),
+      mojo::PendingReceiver<browser::context_hub::mojom::PageHandler>(),
+      &profile_, nullptr, std::make_unique<MockTabProvider>());
+  rehydrated_page.Flush();
+
+  base::test::TestFuture<browser::context_hub::mojom::SkillRecordingStatePtr>
+      state_future;
+  rehydrated_handler.GetSkillRecordingState(state_future.GetCallback());
+  auto state = state_future.Take();
+  ASSERT_TRUE(state);
+  EXPECT_TRUE(state->is_recording);
+  EXPECT_TRUE(state->compiled_prompt_preview.empty());
+  ASSERT_EQ(state->actions.size(), 1u);
+  EXPECT_EQ(state->actions[0]->description, "Clicked Submit");
+  EXPECT_FALSE(state->actions[0]->is_loading_screenshot);
+  EXPECT_EQ(state->actions[0]->screenshot_data_url,
+            GURL("data:image/jpeg;base64,AQIDBA=="));
+  ASSERT_EQ(state->transcripts.size(), 2u);
+  EXPECT_EQ(state->transcripts[0]->text, "first open page");
+  EXPECT_EQ(state->transcripts[0]->timestamp, base::Milliseconds(0));
+  EXPECT_EQ(state->transcripts[1]->text, "then wait for confirmation");
+  EXPECT_EQ(state->transcripts[1]->timestamp, base::Milliseconds(120));
+
+  EXPECT_CALL(rehydrated_page, OnSkillRecordingStopped(_))
+      .WillOnce(
+          [](browser::context_hub::mojom::SkillRecordingSessionDataPtr data) {
+            ASSERT_TRUE(data);
+            EXPECT_EQ(data->actions.size(), 1u);
+            ASSERT_EQ(data->transcripts.size(), 2u);
+            EXPECT_EQ(data->transcripts[0]->text, "first open page");
+            EXPECT_EQ(data->transcripts[1]->text, "then wait for confirmation");
+          });
+  service->StopRecording();
+  rehydrated_page.Flush();
+
+  // After stopping, `GetSkillRecordingState()` reports `is_recording == false`
+  // while preserving the most recently stopped session's artifacts and
+  // compiled prompt preview for late-mounting views.
+  base::test::TestFuture<browser::context_hub::mojom::SkillRecordingStatePtr>
+      stopped_state_future;
+  rehydrated_handler.GetSkillRecordingState(stopped_state_future.GetCallback());
+  auto stopped_state = stopped_state_future.Take();
+  ASSERT_TRUE(stopped_state);
+  EXPECT_FALSE(stopped_state->is_recording);
+  ASSERT_EQ(stopped_state->actions.size(), 1u);
+  EXPECT_EQ(stopped_state->actions[0]->description, "Clicked Submit");
+  ASSERT_EQ(stopped_state->transcripts.size(), 2u);
+  EXPECT_EQ(stopped_state->transcripts[0]->text, "first open page");
+  EXPECT_EQ(stopped_state->transcripts[1]->text, "then wait for confirmation");
+  EXPECT_THAT(stopped_state->compiled_prompt_preview,
+              AllOf(HasSubstr("<untrusted>Clicked Submit</untrusted>"),
+                    HasSubstr("Text: first open page")));
+}
+
+TEST_F(ContextHubPageHandlerTest,
+       SkillRecordingSnapshotEnforcesMojoScreenshotByteBudget) {
+  SkillRecordingService* service =
+      SkillRecordingServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(service, nullptr);
+
+  service->StartRecording();
+
+  // Each ~1.2 MiB raw JPEG encodes to ~1.6 MiB base64 (under `kMaxURLChars`
+  // of 2 MiB). 22 screenshots total ~35.2 MiB base64, exceeding the 32 MiB
+  // aggregate Mojo screenshot budget so later actions drop screenshots while
+  // preserving action metadata.
+  constexpr size_t kActionCount = 22;
+  constexpr size_t kRawScreenshotBytes = 1200 * 1024;
+  std::vector<uint8_t> jpeg_bytes(kRawScreenshotBytes, 0xAB);
+
+  for (size_t i = 0; i < kActionCount; ++i) {
+    service->CaptureAction(
+        browser::context_hub::mojom::SkillRecordingActionType::kLeftClick,
+        "Action " + base::NumberToString(i));
+    auto fetch_result =
+        std::make_unique<page_content_annotations::FetchPageContextResult>();
+    fetch_result->screenshot_result =
+        page_content_annotations::ScreenshotResult(/*dimensions=*/{});
+    fetch_result->screenshot_result->screenshot_data = jpeg_bytes;
+    fetch_result->screenshot_result->mime_type = "image/jpeg";
+    service->BindScreenshotCapturedCallbackForTesting(i).Run(
+        base::ok(std::move(fetch_result)));
+  }
+
+  base::test::TestFuture<browser::context_hub::mojom::SkillRecordingStatePtr>
+      state_future;
+  handler_->GetSkillRecordingState(state_future.GetCallback());
+  auto state = state_future.Take();
+  ASSERT_TRUE(state);
+  ASSERT_EQ(state->actions.size(), kActionCount);
+
+  size_t total_url_bytes = 0;
+  size_t attached_count = 0;
+  for (size_t i = 0; i < kActionCount; ++i) {
+    EXPECT_EQ(state->actions[i]->description,
+              "Action " + base::NumberToString(i));
+    if (state->actions[i]->screenshot_data_url.has_value()) {
+      ++attached_count;
+      total_url_bytes += state->actions[i]->screenshot_data_url->spec().size();
+    }
+  }
+  EXPECT_GT(attached_count, 0u);
+  EXPECT_LT(attached_count, kActionCount);
+  EXPECT_LE(total_url_bytes, 32u * 1024u * 1024u);
+  EXPECT_TRUE(state->actions.front()->screenshot_data_url.has_value());
+  EXPECT_FALSE(state->actions.back()->screenshot_data_url.has_value());
+
+  service->StopRecording();
+}
+
+TEST_F(ContextHubPageHandlerTest,
+       SkillRecordingEventsSkippedForUnrelatedContextHubSubpages) {
+  SkillRecordingService* service =
+      SkillRecordingServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(service, nullptr);
+
+  std::unique_ptr<content::WebContents> subpage_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  content::WebContentsTester::For(subpage_contents.get())
+      ->NavigateAndCommit(GURL(
+          base::StrCat({chrome::kChromeUIContextHubURL, "topic_details"})));
+
+  std::unique_ptr<content::WebContents> side_panel_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  content::WebContentsTester::For(side_panel_contents.get())
+      ->NavigateAndCommit(GURL(base::StrCat(
+          {chrome::kChromeUIContextHubURL, "?side_panel=1#record-replay"})));
+
+  testing::StrictMock<MockPage> subpage;
+  ContextHubPageHandler subpage_handler(
+      subpage.BindAndGetRemote(),
+      mojo::PendingReceiver<browser::context_hub::mojom::PageHandler>(),
+      &profile_, subpage_contents.get(), std::make_unique<MockTabProvider>());
+
+  testing::StrictMock<MockPage> side_panel_page;
+  ContextHubPageHandler side_panel_handler(
+      side_panel_page.BindAndGetRemote(),
+      mojo::PendingReceiver<browser::context_hub::mojom::PageHandler>(),
+      &profile_, side_panel_contents.get(),
+      std::make_unique<MockTabProvider>());
+
+  // Subpages like `chrome://context-hub/topic_details` must not receive
+  // recording streaming events, while top-level `chrome://context-hub/` views
+  // (including the side panel query/hash URL) receive all streaming events.
+  EXPECT_CALL(side_panel_page, OnSkillRecordingStarted()).Times(1);
+  EXPECT_CALL(side_panel_page,
+              OnTranscriptUpdate("hello", base::Milliseconds(10), true))
+      .Times(1);
+  EXPECT_CALL(side_panel_page, OnSkillRecordingActionUpdated(0u, _)).Times(1);
+  EXPECT_CALL(side_panel_page, OnSkillRecordingStopped(_)).Times(1);
+
+  service->StartRecording();
+  service->OnTranscriptUpdateForTesting("hello", base::Milliseconds(10),
+                                        /*is_final=*/true);
+  service->CaptureAction(
+      browser::context_hub::mojom::SkillRecordingActionType::kLeftClick,
+      "Click");
+  service->StopRecording();
+  subpage.Flush();
+  side_panel_page.Flush();
+}
+
+class ScopedRecordReplayTestWindow {
+ public:
+  // `profile` must be non-null and must outlive this helper.
+  explicit ScopedRecordReplayTestWindow(Profile* profile,
+                                        bool register_with_manager = true)
+      : profile_(CHECK_DEREF(profile)),
+        tab_strip_model_(&tab_strip_delegate_, profile),
+        registry_(&mock_bwi_),
+        side_panel_ui_(mock_bwi_.GetUnownedUserDataHost()) {
+    ON_CALL(mock_bwi_, GetProfile())
+        .WillByDefault(testing::Return(&profile_.get()));
+    ON_CALL(mock_bwi_, GetType())
+        .WillByDefault(
+            testing::Return(BrowserWindowInterface::Type::TYPE_NORMAL));
+    ON_CALL(mock_bwi_, IsDeleteScheduled())
+        .WillByDefault(testing::Return(false));
+    ON_CALL(mock_bwi_, GetTabStripModel())
+        .WillByDefault(testing::Return(&tab_strip_model_));
+    ON_CALL(mock_bwi_, RegisterDidBecomeActive(_))
+        .WillByDefault(
+            [this](BrowserWindowInterface::DidBecomeActiveCallback cb) {
+              return active_callbacks_.Add(std::move(cb));
+            });
+    ON_CALL(mock_bwi_, RegisterBrowserDidClose(_))
+        .WillByDefault(
+            [this](BrowserWindowInterface::BrowserDidCloseCallback cb) {
+              return close_callbacks_.Add(std::move(cb));
+            });
+    ON_CALL(side_panel_ui_, IsSidePanelEntryShowing(_, _))
+        .WillByDefault(testing::Return(false));
+
+    if (register_with_manager) {
+      BrowserManagerServiceFactory::GetForProfile(&profile_.get())
+          ->AddBrowserForTesting(&mock_bwi_);
+    }
+  }
+
+  ScopedRecordReplayTestWindow(const ScopedRecordReplayTestWindow&) = delete;
+  ScopedRecordReplayTestWindow& operator=(const ScopedRecordReplayTestWindow&) =
+      delete;
+
+  ~ScopedRecordReplayTestWindow() {
+    tab_strip_model_.CloseAllTabs();
+    close_callbacks_.Notify(&mock_bwi_);
+  }
+
+  BrowserWindowInterface* bwi() { return &mock_bwi_; }
+  testing::NiceMock<MockBrowserWindowInterface>& mock_bwi() {
+    return mock_bwi_;
+  }
+  testing::NiceMock<MockSidePanelUI>& side_panel_ui() { return side_panel_ui_; }
+
+  void Activate() { active_callbacks_.Notify(&mock_bwi_); }
+
+ private:
+  const raw_ref<Profile> profile_;
+  TestTabStripModelDelegate tab_strip_delegate_;
+  TabStripModel tab_strip_model_;
+  testing::NiceMock<MockBrowserWindowInterface> mock_bwi_;
+  base::RepeatingCallbackList<void(BrowserWindowInterface*)> active_callbacks_;
+  base::RepeatingCallbackList<void(BrowserWindowInterface*)> close_callbacks_;
+  SidePanelRegistry registry_;
+  testing::NiceMock<MockSidePanelUI> side_panel_ui_;
+};
+
+TEST_F(ContextHubPageHandlerTest,
+       CloseRecordReplaySidePanel_TargetsEmbeddingBrowserWindow) {
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  std::unique_ptr<content::WebContents> detached_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+
+  ScopedRecordReplayTestWindow window1(&profile_);
+  ScopedRecordReplayTestWindow window2(&profile_);
+  // Make `window2` the last-active browser, while `panel_contents` is embedded
+  // inside `window1`.
+  window2.Activate();
+  webui::SetBrowserWindowInterface(panel_contents.get(), window1.bwi());
+
+  const SidePanelEntryKey record_replay_key(SidePanelEntryId::kRecordReplay);
+
+  MockPage panel_page;
+  ContextHubPageHandler panel_handler(
+      panel_page.BindAndGetRemote(),
+      mojo::PendingReceiver<browser::context_hub::mojom::PageHandler>(),
+      &profile_, panel_contents.get(), std::make_unique<MockTabProvider>());
+
+  MockPage detached_page;
+  ContextHubPageHandler detached_handler(
+      detached_page.BindAndGetRemote(),
+      mojo::PendingReceiver<browser::context_hub::mojom::PageHandler>(),
+      &profile_, detached_contents.get(), std::make_unique<MockTabProvider>());
+
+  // A detached WebUI with no embedding browser must not fall back to
+  // `GetLastActiveBrowser()` (`window2`).
+  EXPECT_CALL(window2.side_panel_ui(), IsSidePanelEntryShowing(_, _)).Times(0);
+  EXPECT_CALL(window1.side_panel_ui(), Close(_, _)).Times(0);
+  EXPECT_CALL(window2.side_panel_ui(), Close(_, _)).Times(0);
+  detached_handler.CloseRecordReplaySidePanel();
+  testing::Mock::VerifyAndClearExpectations(&window1.side_panel_ui());
+  testing::Mock::VerifyAndClearExpectations(&window2.side_panel_ui());
+
+  // When `record_replay_key` is not showing on `window1`, `Close()` is not
+  // called.
+  EXPECT_CALL(window1.side_panel_ui(),
+              IsSidePanelEntryShowing(record_replay_key, /*for_tab=*/false))
+      .WillOnce(testing::Return(false));
+  EXPECT_CALL(window1.side_panel_ui(), Close(_, _)).Times(0);
+  EXPECT_CALL(window2.side_panel_ui(), Close(_, _)).Times(0);
+  panel_handler.CloseRecordReplaySidePanel();
+  testing::Mock::VerifyAndClearExpectations(&window1.side_panel_ui());
+  testing::Mock::VerifyAndClearExpectations(&window2.side_panel_ui());
+
+  // When `record_replay_key` is showing on `window1`,
+  // `CloseRecordReplaySidePanel()` closes `window1`'s side panel rather than
+  // `window2`'s.
+  EXPECT_CALL(window1.side_panel_ui(),
+              IsSidePanelEntryShowing(record_replay_key, /*for_tab=*/false))
+      .WillOnce(testing::Return(true));
+  EXPECT_CALL(window1.side_panel_ui(),
+              Close(SidePanelEntryHideReason::kSidePanelClosed,
+                    /*suppress_animations=*/false))
+      .Times(1);
+  EXPECT_CALL(window2.side_panel_ui(), Close(_, _)).Times(0);
+  panel_handler.CloseRecordReplaySidePanel();
+  testing::Mock::VerifyAndClearExpectations(&window1.side_panel_ui());
+  testing::Mock::VerifyAndClearExpectations(&window2.side_panel_ui());
+}
+
+TEST_F(ContextHubPageHandlerTest,
+       StartSkillRecording_DoesNotReshowOrClearDismissalWhenAlreadyRecording) {
+  ScopedRecordReplayTestWindow window(&profile_);
+  const SidePanelEntryKey record_replay_key(SidePanelEntryId::kRecordReplay);
+  window.Activate();
+
+  // Starting recording shows the side panel once on the active window.
+  EXPECT_CALL(window.side_panel_ui(), Show(record_replay_key, _, _)).Times(1);
+  handler_->StartSkillRecording();
+  testing::Mock::VerifyAndClearExpectations(&window.side_panel_ui());
+
+  // Calling `StartSkillRecording()` again while already recording must be a
+  // no-op and must not reopen a dismissed panel.
+  ON_CALL(window.side_panel_ui(),
+          IsSidePanelEntryShowing(record_replay_key, /*for_tab=*/false))
+      .WillByDefault(testing::Return(true));
+  EXPECT_CALL(window.side_panel_ui(), Close(_, _)).Times(1);
+  RecordReplaySidePanelCoordinator* coordinator =
+      RecordReplaySidePanelCoordinatorFactory::GetForProfileIfExists(&profile_);
+  ASSERT_NE(coordinator, nullptr);
+  coordinator->CloseForBrowser(window.bwi());
+  ON_CALL(window.side_panel_ui(),
+          IsSidePanelEntryShowing(record_replay_key, /*for_tab=*/false))
+      .WillByDefault(testing::Return(false));
+
+  EXPECT_CALL(window.side_panel_ui(), Show(record_replay_key, _, _)).Times(0);
+  handler_->StartSkillRecording();
+  window.Activate();
+  testing::Mock::VerifyAndClearExpectations(&window.side_panel_ui());
 }
 
 TEST_F(ContextHubPageHandlerTest, StartAndStopSkillRecording_ServiceDisabled) {
@@ -5868,26 +6323,45 @@ TEST_F(ContextHubPageHandlerTest, StartAndStopSkillRecording_ServiceDisabled) {
   TestingProfile disabled_profile;
   ASSERT_EQ(SkillRecordingServiceFactory::GetForProfile(&disabled_profile),
             nullptr);
+  ASSERT_EQ(RecordReplaySidePanelCoordinatorFactory::GetForProfileIfExists(
+                &disabled_profile),
+            nullptr);
+
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(&disabled_profile,
+                                                        nullptr);
+  ScopedRecordReplayTestWindow window(&disabled_profile,
+                                      /*register_with_manager=*/false);
+  webui::SetBrowserWindowInterface(panel_contents.get(), window.bwi());
 
   MockPage disabled_page;
   ContextHubPageHandler disabled_handler(
       disabled_page.BindAndGetRemote(),
       mojo::PendingReceiver<browser::context_hub::mojom::PageHandler>(),
-      &disabled_profile, nullptr, std::make_unique<MockTabProvider>());
+      &disabled_profile, panel_contents.get(),
+      std::make_unique<MockTabProvider>());
 
+  EXPECT_CALL(disabled_page, OnSkillRecordingStarted()).Times(0);
+  EXPECT_CALL(disabled_page, OnSkillRecordingStopped(_)).Times(0);
+  EXPECT_CALL(window.side_panel_ui(), Close(_, _)).Times(0);
   disabled_handler.StartSkillRecording();
-
-  base::test::TestFuture<
-      browser::context_hub::mojom::SkillRecordingSessionDataPtr>
-      future;
-  disabled_handler.StopSkillRecording(future.GetCallback());
-  auto session_data = future.Take();
-  ASSERT_TRUE(session_data);
-  EXPECT_TRUE(session_data->actions.empty());
+  disabled_handler.StopSkillRecording();
+  disabled_handler.CloseRecordReplaySidePanel();
+  disabled_page.Flush();
 
   base::test::TestFuture<const std::string&> generate_future;
   disabled_handler.GenerateSkillFromRecording(generate_future.GetCallback());
   EXPECT_EQ(generate_future.Get(), "");
+
+  base::test::TestFuture<browser::context_hub::mojom::SkillRecordingStatePtr>
+      state_future;
+  disabled_handler.GetSkillRecordingState(state_future.GetCallback());
+  auto state = state_future.Take();
+  ASSERT_TRUE(state);
+  EXPECT_FALSE(state->is_recording);
+  EXPECT_TRUE(state->actions.empty());
+  EXPECT_TRUE(state->transcripts.empty());
+  EXPECT_TRUE(state->compiled_prompt_preview.empty());
 }
 
 TEST_F(ContextHubPageHandlerTest,
@@ -5985,12 +6459,10 @@ TEST_F(ContextHubPageHandlerGlicTest,
   EXPECT_TRUE(captured_options_->wait_for_panel_open);
   EXPECT_FALSE(captured_options_->supersede_if_in_progress);
   EXPECT_EQ(captured_options_->timeout, base::Minutes(5));
-  EXPECT_TRUE(std::holds_alternative<glic::NewConversation>(
-      captured_options_->target.conversation));
-  ASSERT_TRUE(std::holds_alternative<tabs::TabHandle>(
-      captured_options_->target.surface));
-  EXPECT_EQ(std::get<tabs::TabHandle>(captured_options_->target.surface),
-            mock_tab_.GetHandle());
+  EXPECT_THAT(captured_options_->target.conversation,
+              VariantWith<glic::NewConversation>(_));
+  EXPECT_THAT(captured_options_->target.surface,
+              VariantWith<tabs::TabHandle>(mock_tab_.GetHandle()));
 }
 
 TEST_F(ContextHubPageHandlerGlicTest,
@@ -6039,6 +6511,78 @@ TEST_F(
 TEST_F(
     ContextHubPageHandlerGlicTest,
     GenerateSkillFromRecordingReturnsSkillWithoutInvokingWhenNotHostedInTab) {
+  EXPECT_CALL(*mock_glic_service(), Invoke(_)).Times(0);
+  RecordSampleAction();
+  ExpectMesSkillResponse("Compiled Skill: 1. Click Submit");
+
+  base::test::TestFuture<const std::string&> future;
+  handler_->GenerateSkillFromRecording(future.GetCallback());
+  EXPECT_EQ(future.Get(), "Compiled Skill: 1. Click Submit");
+}
+
+TEST_F(ContextHubPageHandlerGlicTest,
+       GenerateSkillFromRecordingFromSidePanelClosesSidePanelAndInvokesGlic) {
+  ScopedRecordReplayTestWindow window(profile(),
+                                      /*register_with_manager=*/false);
+  ON_CALL(window.mock_bwi(), GetActiveTabInterface())
+      .WillByDefault(testing::Return(&mock_tab_));
+  const SidePanelEntryKey record_replay_key(SidePanelEntryId::kRecordReplay);
+  ON_CALL(window.side_panel_ui(),
+          IsSidePanelEntryShowing(record_replay_key, /*for_tab=*/false))
+      .WillByDefault(testing::Return(true));
+
+  // Host the WebUI in a side panel (browser embedding context, no TabInterface)
+  // rather than a browser tab. `window`'s destructor fires
+  // `RegisterBrowserDidClose()`, clearing `EmbedderContextData` automatically.
+  webui::SetBrowserWindowInterface(web_contents(), window.bwi());
+  RecordSampleAction();
+  ExpectMesSkillResponse("Compiled Skill: 1. Click Submit");
+
+  {
+    testing::InSequence seq;
+    // Simulate synchronous destruction of the side panel WebUI handler when
+    // `Close()` runs with `suppress_animations = true`.
+    EXPECT_CALL(window.side_panel_ui(),
+                Close(SidePanelEntryHideReason::kSidePanelClosed,
+                      /*suppress_animations=*/true))
+        .WillOnce([this]() { handler_.reset(); });
+    ExpectInvokeCapturingOptions();
+  }
+
+  base::test::TestFuture<const std::string&> future;
+  handler_->GenerateSkillFromRecording(future.GetCallback());
+  EXPECT_EQ(future.Get(), "Compiled Skill: 1. Click Submit");
+
+  ASSERT_TRUE(captured_options_.has_value());
+  EXPECT_EQ(captured_options_->GetInvocationSource(),
+            glic::mojom::InvocationSource::kContextHubRecordReplay);
+  EXPECT_THAT(
+      captured_options_->prompts,
+      ElementsAre(AllOf(HasSubstr("Help me create and save a Chrome skill"),
+                        HasSubstr("Compiled Skill: 1. Click Submit"))));
+  EXPECT_FALSE(captured_options_->pin_on_bind);
+  EXPECT_TRUE(captured_options_->disable_zss);
+  EXPECT_TRUE(captured_options_->wait_for_panel_open);
+  EXPECT_THAT(captured_options_->target.conversation,
+              VariantWith<glic::NewConversation>(_));
+  EXPECT_THAT(captured_options_->target.surface,
+              VariantWith<tabs::TabHandle>(mock_tab_.GetHandle()));
+}
+
+TEST_F(ContextHubPageHandlerGlicTest,
+       GenerateSkillFromRecordingFromSidePanelDoesNotCloseWhenGlicDisabled) {
+  ScopedRecordReplayTestWindow window(profile(),
+                                      /*register_with_manager=*/false);
+  ON_CALL(window.mock_bwi(), GetActiveTabInterface())
+      .WillByDefault(testing::Return(&mock_tab_));
+  const SidePanelEntryKey record_replay_key(SidePanelEntryId::kRecordReplay);
+  ON_CALL(window.side_panel_ui(),
+          IsSidePanelEntryShowing(record_replay_key, /*for_tab=*/false))
+      .WillByDefault(testing::Return(true));
+
+  webui::SetBrowserWindowInterface(web_contents(), window.bwi());
+  scoped_glic_bypass_.reset();
+  EXPECT_CALL(window.side_panel_ui(), Close(_, _)).Times(0);
   EXPECT_CALL(*mock_glic_service(), Invoke(_)).Times(0);
   RecordSampleAction();
   ExpectMesSkillResponse("Compiled Skill: 1. Click Submit");

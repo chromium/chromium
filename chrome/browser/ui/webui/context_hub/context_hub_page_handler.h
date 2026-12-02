@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_CONTEXT_HUB_CONTEXT_HUB_PAGE_HANDLER_H_
 #define CHROME_BROWSER_UI_WEBUI_CONTEXT_HUB_CONTEXT_HUB_PAGE_HANDLER_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -42,6 +43,10 @@ class WebContents;
 }  // namespace content
 
 namespace context_hub {
+#if !BUILDFLAG(IS_ANDROID)
+struct RecordedAction;
+struct RecordingArtifacts;
+#endif
 struct TabGroupEntry;
 }  // namespace context_hub
 
@@ -233,9 +238,11 @@ class ContextHubPageHandler
       const std::string& shortcut,
       SetBrowseMemoryBanksShortcutCallback callback) override;
   void StartSkillRecording() override;
-  void StopSkillRecording(StopSkillRecordingCallback callback) override;
+  void StopSkillRecording() override;
   void GenerateSkillFromRecording(
       GenerateSkillFromRecordingCallback callback) override;
+  void GetSkillRecordingState(GetSkillRecordingStateCallback callback) override;
+  void CloseRecordReplaySidePanel() override;
   void GenerateTasks(GenerateTasksCallback callback) override;
   void GetTasks(GetTasksCallback callback) override;
 
@@ -251,6 +258,12 @@ class ContextHubPageHandler
   void OnTranscriptUpdate(const std::string& text,
                           base::TimeDelta timestamp,
                           bool is_final) override;
+  void OnRecordingStarted() override;
+  void OnActionUpdated(size_t action_index,
+                       const context_hub::RecordedAction& action) override;
+  void OnRecordingStopped(
+      const context_hub::RecordingArtifacts& artifacts) override;
+  void OnSkillRecordingServiceShuttingDown() override;
 #endif
 
   // Gathers the Topics, history visits since `window_start`, unresolvable
@@ -273,9 +286,10 @@ class ContextHubPageHandler
       CopyAttachmentsToClipboardCallback callback,
       std::vector<std::pair<std::string, base::FilePath>> written_files);
 
-  // Opens the Glic side panel in a new conversation pre-populated with
-  // `skill_instructions` when Skills and Glic are enabled, then resolves
-  // `callback`.
+  // Resolves `callback` with `skill_instructions`, then closes the Record &
+  // Replay side panel (if showing) and opens the Glic side panel in a new
+  // conversation pre-populated with `skill_instructions` when Skills and Glic
+  // are enabled.
   void OnSkillGeneratedForGlic(GenerateSkillFromRecordingCallback callback,
                                std::optional<std::string> skill_instructions);
 #endif
