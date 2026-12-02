@@ -1699,7 +1699,16 @@ void RTCVideoEncoder::Impl::BitstreamBufferReady(
       }
       submitted_frames_.pop_front();
     }
-    DCHECK(rtp_timestamp.has_value());
+  }
+
+  if (!rtp_timestamp.has_value() || !capture_timestamp_ms.has_value()) {
+    failed_timestamp_match_ = true;
+    submitted_frames_.clear();
+    const int64_t current_time_ms =
+        webrtc::TimeMicros() / base::Time::kMicrosecondsPerMillisecond;
+    // RTP timestamp can wrap around. Get the lower 32 bits.
+    rtp_timestamp = static_cast<uint32_t>(current_time_ms * 90);
+    capture_timestamp_ms = current_time_ms;
   }
 
   // An encoder drops a frame.
@@ -1728,16 +1737,6 @@ void RTCVideoEncoder::Impl::BitstreamBufferReady(
   if (metadata.end_of_picture()) {
     CHECK(encoder_metrics_provider_);
     encoder_metrics_provider_->IncrementEncodedFrameCount();
-  }
-
-  if (!rtp_timestamp.has_value() || !capture_timestamp_ms.has_value()) {
-    failed_timestamp_match_ = true;
-    submitted_frames_.clear();
-    const int64_t current_time_ms =
-        webrtc::TimeMicros() / base::Time::kMicrosecondsPerMillisecond;
-    // RTP timestamp can wrap around. Get the lower 32 bits.
-    rtp_timestamp = static_cast<uint32_t>(current_time_ms * 90);
-    capture_timestamp_ms = current_time_ms;
   }
 
   // Only H.265 bitstream may need a fix. If a fixed bitstream is available, the
