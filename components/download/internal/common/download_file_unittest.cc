@@ -245,7 +245,7 @@ class DownloadFileTest : public testing::Test {
                               -1);
   }
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
   bool CreateDownloadFile(int length, bool needs_obfuscation) {
     return CreateDownloadFile(length, true, DownloadItem::ReceivedSlices(), -1,
                               needs_obfuscation);
@@ -1476,7 +1476,7 @@ TEST_F(DownloadFileTest, PreserveLastModifiedAcrossRename) {
   DestroyDownloadFile(0);
 }
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 class DownloadFileTestWithObfuscation : public DownloadFileTest {
  protected:
   // Constants for obfuscation overhead

@@ -5,7 +5,9 @@
 #include "components/enterprise/obfuscation/core/utils.h"
 
 #include <array>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
@@ -149,6 +151,18 @@ base::expected<void, Error> DeobfuscateFileInPlaceImpl(
   } else {
     temp_dir = file_path.DirName();
   }
+#elif BUILDFLAG(IS_ANDROID)
+  // On Android, downloads can be written to a content URI (e.g. MediaStore),
+  // which has no parent directory to create a temporary file in. Use the local
+  // temp directory instead.
+  if (file_path.IsContentUri()) {
+    if (!base::GetTempDir(&temp_dir)) {
+      return RecordAndReturn<void>(
+          base::unexpected(Error::kFileOperationError));
+    }
+  } else {
+    temp_dir = file_path.DirName();
+  }
 #else
   temp_dir = file_path.DirName();
 #endif
@@ -240,6 +254,19 @@ base::expected<void, Error> DeobfuscateFileInPlaceImpl(
   }
   file.Close();
   deobfuscated_file.Close();
+
+#if BUILDFLAG(IS_ANDROID)
+  // A content URI can't be replaced by renaming the temporary file over it, so
+  // copy the deobfuscated data into it. `temp_file_cleanup` deletes the
+  // temporary file on return.
+  if (file_path.IsContentUri()) {
+    if (!base::CopyFile(temp_path, file_path)) {
+      return RecordAndReturn<void>(
+          base::unexpected(Error::kFileOperationError));
+    }
+    return RecordAndReturn<void>(base::ok());
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
 
   // If deobfuscation is successful, replace the original file.
   if (!ReplaceFileWithRetries(temp_path, file_path, pause_interval,

@@ -16,6 +16,10 @@
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "base/test/android/content_uri_test_utils.h"
+#endif
+
 #if BUILDFLAG(IS_WIN)
 #include "base/test/bind.h"
 #endif
@@ -381,6 +385,60 @@ TEST_P(ObfuscationUtilsTest, DeobfuscateFileInPlace_EarlyBailout) {
                                       1 /* One event occurred */);
 }
 #endif
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_P(ObfuscationUtilsTest, DeobfuscateFileInPlace_ContentUri) {
+  if (!file_obfuscation_feature_enabled()) {
+    GTEST_SKIP() << "File obfuscation feature is disabled.";
+  }
+
+  base::HistogramTester histogram_tester;
+
+  std::vector<uint8_t> test_data = base::RandBytesAsVector(test_data_size());
+  std::vector<uint8_t> obfuscated_content;
+  ObfuscateTestDataInChunks(test_data, obfuscated_content);
+  ASSERT_TRUE(base::WriteFile(test_file_path(), obfuscated_content));
+
+  std::optional<base::FilePath> content_uri =
+      base::test::android::GetContentUriFromCacheDirFilePath(test_file_path());
+  ASSERT_TRUE(content_uri.has_value());
+  ASSERT_TRUE(content_uri->IsContentUri());
+
+  // A content URI has no parent directory and can't be renamed over, so the
+  // deobfuscated data is written back through the URI.
+  ASSERT_TRUE(DeobfuscateFileInPlace(*content_uri).has_value());
+  histogram_tester.ExpectUniqueSample(kObfuscationResultHistogram,
+                                      Error::kSuccess, 1);
+
+  auto deobfuscated_content = base::ReadFileToBytes(test_file_path());
+  ASSERT_TRUE(deobfuscated_content.has_value());
+  EXPECT_EQ(deobfuscated_content.value(), test_data);
+
+  // No temporary file should be left next to the original file.
+  EXPECT_EQ(CountFilesInDirectory(test_file_path().DirName()), 1);
+}
+
+TEST_P(ObfuscationUtilsTest, DeobfuscateFileInPlace_UnobfuscatedContentUri) {
+  if (!file_obfuscation_feature_enabled() || test_data_size() == 0) {
+    GTEST_SKIP() << "Requires the feature and a non-empty file.";
+  }
+
+  std::vector<uint8_t> test_data = base::RandBytesAsVector(test_data_size());
+  ASSERT_TRUE(base::WriteFile(test_file_path(), test_data));
+
+  std::optional<base::FilePath> content_uri =
+      base::test::android::GetContentUriFromCacheDirFilePath(test_file_path());
+  ASSERT_TRUE(content_uri.has_value());
+
+  // A failed deobfuscation must leave the content of the URI untouched.
+  ASSERT_EQ(DeobfuscateFileInPlace(*content_uri).error(),
+            Error::kDeobfuscationFailed);
+
+  auto content = base::ReadFileToBytes(test_file_path());
+  ASSERT_TRUE(content.has_value());
+  EXPECT_EQ(content.value(), test_data);
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 INSTANTIATE_TEST_SUITE_P(
     ObfuscationUtilsFeatureTest,

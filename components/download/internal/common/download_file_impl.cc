@@ -238,7 +238,7 @@ void DownloadFileImpl::Initialize(
     bytes_so_far = save_info_->GetStartingFileWriteOffset();
   }
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
   // Create the obfuscator if enterprise deep scanning is enabled.
   if (save_info_->needs_obfuscation) {
     obfuscator_ =
@@ -310,7 +310,7 @@ DownloadInterruptReason DownloadFileImpl::ValidateAndWriteDataToFile(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // Check if some of the data is for validation purpose.
   bool should_validate = to_validate.size() > 0;
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
   should_validate = should_validate && !obfuscator_;
 #endif
   if (should_validate && !file_.ValidateDataInFile(offset, to_validate)) {
@@ -322,7 +322,7 @@ DownloadInterruptReason DownloadFileImpl::ValidateAndWriteDataToFile(
     return DOWNLOAD_INTERRUPT_REASON_NONE;
   }
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
   if (obfuscator_) {
     // All data chunks are obfuscated with `is_last_chunk = false`. An empty
     // chunk with `is_last_chunk = true` is appended in `OnDownloadCompleted()`.
@@ -474,7 +474,7 @@ void DownloadFileImpl::RenameWithRetryInternal(
 
   DownloadInterruptReason reason = file_.Rename(new_path);
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
   // Handle the case where the file is shorter due to deobfuscation.
   if (obfuscator_ && reason == DOWNLOAD_INTERRUPT_REASON_FILE_TOO_SHORT) {
     int64_t expected_size = bytes_seen_ + obfuscator_->GetTotalOverhead();
@@ -577,7 +577,7 @@ void DownloadFileImpl::SetPotentialFileLength(int64_t length) {
     potential_file_length_ = length;
   }
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
   if (obfuscator_) {
     potential_file_length_ += obfuscator_->GetTotalOverhead();
   }
@@ -764,7 +764,7 @@ void DownloadFileImpl::OnDownloadCompleted() {
   RecordFileBandwidth(bytes_seen_, base::TimeTicks::Now() - download_start_);
   weak_factory_.InvalidateWeakPtrs();
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
   // Append an empty obfuscated chunk to securely mark the end of the file
   // and protect against truncation.
   if (obfuscator_) {
