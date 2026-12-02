@@ -4371,6 +4371,13 @@
       name: "LayoutIgnoreMarginsForSticky",
     },
     {
+      // Killswitch for marking NeedsCollectInlines when inserting a child into
+      // a LayoutBlockFlow that already has InlineNodeData before its first
+      // layout. See crbug.com/591900986.
+      name: "LayoutInsertChildCollectInlinesFix",
+      status: "stable",
+    },
+    {
       name: "LayoutOOFCollectInlinesFix",
       status: "stable",
     },

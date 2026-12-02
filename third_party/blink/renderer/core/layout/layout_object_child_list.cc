@@ -30,16 +30,34 @@
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/layout/inline/fragment_items.h"
+#include "third_party/blink/renderer/core/layout/layout_block_flow.h"
 #include "third_party/blink/renderer/core/layout/layout_counter.h"
 #include "third_party/blink/renderer/core/layout/layout_inline.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/layout/layout_object_inlines.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/paint/object_paint_invalidator.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
 namespace {
+
+bool ShouldMarkOwnerForCollectInlines(const LayoutObject* owner) {
+  if (owner->IsInLayoutNGInlineFormattingContext()) {
+    return true;
+  }
+  if (!owner->ChildrenInline()) {
+    return false;
+  }
+  if (owner->EverHadLayout()) {
+    return true;
+  }
+  // Pre-layout intrinsic sizing can populate InlineNodeData before the block
+  // has ever had layout, so inserting a child must still trigger re-collection.
+  const auto* block_flow = DynamicTo<LayoutBlockFlow>(owner);
+  return block_flow && block_flow->GetInlineNodeData();
+}
 
 // Invalidate LayoutNG properties for insertion.
 //
@@ -188,9 +206,15 @@ void LayoutObjectChildList::InsertChildNode(LayoutObject* owner,
 
   new_child->InsertedIntoTree();
 
-  if (owner->IsInLayoutNGInlineFormattingContext() ||
-      (owner->EverHadLayout() && owner->ChildrenInline())) {
-    owner->SetChildNeedsCollectInlines();
+  if (RuntimeEnabledFeatures::LayoutInsertChildCollectInlinesFixEnabled()) {
+    if (ShouldMarkOwnerForCollectInlines(owner)) {
+      owner->SetChildNeedsCollectInlines();
+    }
+  } else {
+    if (owner->IsInLayoutNGInlineFormattingContext() ||
+        (owner->EverHadLayout() && owner->ChildrenInline())) {
+      owner->SetChildNeedsCollectInlines();
+    }
   }
 
   // Propagate the need to notify ancestors down into any
