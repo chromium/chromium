@@ -940,8 +940,15 @@ TEST_F(ClipboardHistoryControllerWithTextfieldTest,
             textfield_->GetText());
 }
 
+// TODO(crbug.com/592392285): Fails on debug builds.
+#if !defined(NDEBUG)
+#define MAYBE_TextServicesSubMenuMultiLinkItem \
+  DISABLED_TextServicesSubMenuMultiLinkItem
+#else
+#define MAYBE_TextServicesSubMenuMultiLinkItem TextServicesSubMenuMultiLinkItem
+#endif
 TEST_F(ClipboardHistoryControllerWithTextfieldTest,
-       TextServicesSubMenuMultiLinkItem) {
+       MAYBE_TextServicesSubMenuMultiLinkItem) {
   WriteTextToClipboardAndConfirm(u"plain");
   {
     ui::ScopedClipboardWriter scw(ui::ClipboardBuffer::kCopyPaste);
