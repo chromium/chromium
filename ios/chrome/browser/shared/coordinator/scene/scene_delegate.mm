@@ -6,9 +6,12 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
+#import "base/check_op.h"
 #import "base/files/file_path.h"
 #import "base/ios/ios_util.h"
+#import "base/notreached.h"
 #import "base/path_service.h"
+#import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/breadcrumbs/core/breadcrumb_persistent_storage_util.h"
 #import "components/previous_session_info/previous_session_info.h"
@@ -49,7 +52,9 @@ void SyncBreadcrumbsLog() {
 }
 }  // namespace
 
-@implementation SceneDelegate
+@implementation SceneDelegate {
+  __strong UIWindow* _window;
+}
 
 - (void)dealloc {
   CHECK(!_sceneState, base::NotFatalUntil::M152);
@@ -57,29 +62,13 @@ void SyncBreadcrumbsLog() {
 
 #pragma mark - UIWindowSceneDelegate
 
-// This getter is called when the SceneDelegate is created. Returning a
-// ChromeOverlayWindow allows UIKit to use that as the main window for this
-// scene.
 - (UIWindow*)window {
-  if (!_window) {
-    // With iOS15 pre-warming, this appears to be the first callback after the
-    // app is restored. Sync the breadcrumbs log as early as possible, before
-    // any MetricKit crash reports may come in.
-    SyncBreadcrumbsLog();
-
-    // Sizing of the window is handled by UIKit.
-    _window = [[ChromeOverlayWindow alloc] init];
-    CustomizeUIWindowAppearance(_window);
-
-    // Assign an a11y identifier for using in EGTest.
-    // See comment for [ChromeMatchersAppInterface windowWithNumber:] matcher
-    // for context.
-    _window.accessibilityIdentifier = [NSString
-        stringWithFormat:@"%ld",
-                         UIApplication.sharedApplication.connectedScenes.count -
-                             1];
-  }
   return _window;
+}
+
+// Ensure that `_window` is only set by `-createMainWindow:`.
+- (void)setWindow:(UIWindow*)window {
+  NOTREACHED();
 }
 
 - (void)windowScene:(UIWindowScene*)windowScene
@@ -94,6 +83,11 @@ void SyncBreadcrumbsLog() {
 - (void)scene:(UIScene*)scene
     willConnectToSession:(UISceneSession*)session
                  options:(UISceneConnectionOptions*)connectionOptions {
+  // With iOS15 pre-warming, this appears to be the first callback after the
+  // app is restored. Sync the breadcrumbs log as early as possible, before
+  // any MetricKit crash reports may come in.
+  SyncBreadcrumbsLog();
+
   ChromeConnectionOptions* chromeOptions =
       tests_hook::GetOverriddenConnectionOptions();
   if (!chromeOptions) {
@@ -107,17 +101,20 @@ void SyncBreadcrumbsLog() {
 - (void)scene:(UIScene*)scene
     willConnectToSession:(UISceneSession*)session
            chromeOptions:(ChromeConnectionOptions*)options {
-  CHECK(_window);
   CHECK(!_sceneState);
   MainApplicationDelegate* appDelegate =
       base::apple::ObjCCastStrict<MainApplicationDelegate>(
           UIApplication.sharedApplication.delegate);
+
+  [self createMainWindow:base::apple::ObjCCastStrict<UIWindowScene>(scene)
+                appState:appDelegate.appState];
+
   _sceneState = [[SceneState alloc] init];
   _sceneController = [[SceneController alloc] initWithSceneState:_sceneState];
   _sceneState.controller = _sceneController;
 
   _sceneState.window = _window;
-  _sceneState.scene = base::apple::ObjCCastStrict<UIWindowScene>(scene);
+  _sceneState.scene = _window.windowScene;
   _sceneState.currentOrigin = [self originFromSession:session options:options];
   _sceneState.activationLevel = SceneActivationLevelBackground;
   _sceneState.multipleScenesAvailable =
@@ -309,6 +306,30 @@ void SyncBreadcrumbsLog() {
           UIApplication.sharedApplication.delegate);
 
   [appDelegate.appState.taskOrchestrator addTaskRequest:request];
+}
+
+#pragma mark - Private
+
+// Creates the main window if necessary. May be called again if the SceneState
+// is disconnected and reconnected programmatically (e.g. while switching the
+// loaded ProfileIOS).
+- (void)createMainWindow:(UIWindowScene*)windowScene
+                appState:(AppState*)appState {
+  if (!_window) {
+    // Sizing of the window is handled by UIKit.
+    _window = [[ChromeOverlayWindow alloc] initWithWindowScene:windowScene];
+
+    CustomizeUIWindowAppearance(_window);
+
+    // Assign an a11y identifier for using in EGTest.
+    // See comment for [ChromeMatchersAppInterface windowWithNumber:] matcher
+    // for context.
+    _window.accessibilityIdentifier = base::SysUTF8ToNSString(
+        base::NumberToString(appState.connectedScenes.count));
+  }
+
+  CHECK([_window isKindOfClass:[ChromeOverlayWindow class]]);
+  CHECK_EQ(_window.windowScene, windowScene);
 }
 
 @end

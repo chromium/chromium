@@ -102,7 +102,6 @@ source_set("ui_bundled") {
     # Note: the deps below are not directly used according to `gn check` since
     # no headers from those target are included. They are however required as
     # the target exist to break circular dependencies or to provide resources.
-    "//ios/chrome/app/resources:base_scene_storyboard",
     "//ios/chrome/app/resources:launchscreen",
     "//ios/chrome/browser/tabs/model:tabs_internal",
   ]

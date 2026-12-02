@@ -200,18 +200,6 @@ bundle_data_xcassets("launchscreen_assets") {
   public_deps = [ "//ios/chrome/common/ui/colors/resources:background_color" ]
 }
 
-# The scene startup flow (which is needed for multi-window) requires both
-# additional plist entries (handled in ../BUILD.gn) and an additional storyboard
-# file.
-bundle_data_storyboard_file("base_scene_storyboard") {
-  source = "BaseScene.storyboard"
-  bundle_files = [
-    "Info.plist",
-    "j72-TL-eGS-view-6ef-rW-4AQ.nib",
-    "UIViewController-j72-TL-eGS.nib",
-  ]
-}
-
 bundle_data_storyboard_file("launchscreen") {
   source = "LaunchScreen.storyboard"
   bundle_files = [

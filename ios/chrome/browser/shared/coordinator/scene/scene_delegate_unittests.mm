@@ -62,11 +62,6 @@ class ScopedSceneDelegate {
     // The test requires at least one UIWindowScene to exist.
     CHECK(scene_);
 
-    // Attach the window to the UIWindowScene before connecting the
-    // scene as this is how UIKit uses the UIWindowSceneDelegate.
-    UIWindow* window = delegate_.window;
-    window.windowScene = scene_;
-
     if ([options isKindOfClass:[ChromeConnectionOptions class]]) {
       [delegate_ scene:scene_
           willConnectToSession:OCMClassMock([UISceneSession class])
