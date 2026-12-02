@@ -100,7 +100,6 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_import_node_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_observable_array_css_style_sheet.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_overscroll_event_init.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_boolean_importnodeoptions.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_elementcreationoptions_string.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_htmlscriptelement_svgscriptelement.h"
@@ -7390,16 +7389,19 @@ ScriptPromise<IDLBoolean> Document::hasPrivateToken(
 
   data_->trust_token_query_answerer_->HasTrustTokens(
       issuer_origin,
-      BindOnce(
-          [](WeakPersistent<ScriptPromiseResolver<IDLBoolean>> resolver,
-             WeakPersistent<Document> document,
+      resolver->WrapCallbackInScriptScope(BindOnce(
+          [](WeakPersistent<Document> document,
+             ScriptPromiseResolver<IDLBoolean>* resolver,
              network::mojom::blink::HasTrustTokensResultPtr result) {
             // If there was a Mojo connection error, the promise was already
             // resolved and deleted.
-            if (!document->data_->pending_trust_token_query_resolvers_.Contains(
+            if (!document ||
+                !document->data_->pending_trust_token_query_resolvers_.Contains(
                     resolver)) {
               return;
             }
+            document->data_->pending_trust_token_query_resolvers_.erase(
+                resolver);
 
             switch (result->status) {
               case network::mojom::blink::TrustTokenOperationStatus::kOk: {
@@ -7408,37 +7410,28 @@ ScriptPromise<IDLBoolean> Document::hasPrivateToken(
               }
               case network::mojom::blink::TrustTokenOperationStatus::
                   kInvalidArgument: {
-                ScriptState* state = resolver->GetScriptState();
-                ScriptState::Scope scope(state);
-                resolver->Reject(V8ThrowDOMException::CreateOrEmpty(
-                    state->GetIsolate(), DOMExceptionCode::kOperationError,
+                resolver->RejectWithDOMException(
+                    DOMExceptionCode::kOperationError,
                     "Failed to retrieve hasPrivateToken response. Issuer "
-                    "configuration is missing or unsuitable."));
+                    "configuration is missing or unsuitable.");
                 break;
               }
               case network::mojom::blink::TrustTokenOperationStatus::
                   kResourceExhausted: {
-                ScriptState* state = resolver->GetScriptState();
-                ScriptState::Scope scope(state);
-                resolver->Reject(V8ThrowDOMException::CreateOrEmpty(
-                    state->GetIsolate(), DOMExceptionCode::kOperationError,
+                resolver->RejectWithDOMException(
+                    DOMExceptionCode::kOperationError,
                     "Failed to retrieve hasPrivateToken response. Exceeded the "
-                    "number-of-issuers limit."));
+                    "number-of-issuers limit.");
                 break;
               }
               default: {
-                ScriptState* state = resolver->GetScriptState();
-                ScriptState::Scope scope(state);
-                resolver->Reject(V8ThrowDOMException::CreateOrEmpty(
-                    state->GetIsolate(), DOMExceptionCode::kOperationError,
-                    "Failed to retrieve hasPrivateToken response."));
+                resolver->RejectWithDOMException(
+                    DOMExceptionCode::kOperationError,
+                    "Failed to retrieve hasPrivateToken response.");
               }
             }
-
-            document->data_->pending_trust_token_query_resolvers_.erase(
-                resolver);
           },
-          WrapWeakPersistent(resolver), WrapWeakPersistent(this)));
+          WrapWeakPersistent(this))));
 
   return resolver->Promise();
 }
@@ -7500,16 +7493,19 @@ ScriptPromise<IDLBoolean> Document::hasRedemptionRecord(
 
   data_->trust_token_query_answerer_->HasRedemptionRecord(
       issuer_origin,
-      BindOnce(
-          [](WeakPersistent<ScriptPromiseResolver<IDLBoolean>> resolver,
-             WeakPersistent<Document> document,
+      resolver->WrapCallbackInScriptScope(BindOnce(
+          [](WeakPersistent<Document> document,
+             ScriptPromiseResolver<IDLBoolean>* resolver,
              network::mojom::blink::HasRedemptionRecordResultPtr result) {
             // If there was a Mojo connection error, the promise was already
             // resolved and deleted.
-            if (!document->data_->pending_trust_token_query_resolvers_.Contains(
+            if (!document ||
+                !document->data_->pending_trust_token_query_resolvers_.Contains(
                     resolver)) {
               return;
             }
+            document->data_->pending_trust_token_query_resolvers_.erase(
+                resolver);
 
             switch (result->status) {
               case network::mojom::blink::TrustTokenOperationStatus::kOk: {
@@ -7518,41 +7514,37 @@ ScriptPromise<IDLBoolean> Document::hasRedemptionRecord(
               }
               case network::mojom::blink::TrustTokenOperationStatus::
                   kInvalidArgument: {
-                ScriptState* state = resolver->GetScriptState();
-                ScriptState::Scope scope(state);
-                resolver->Reject(V8ThrowDOMException::CreateOrEmpty(
-                    state->GetIsolate(), DOMExceptionCode::kOperationError,
+                resolver->RejectWithDOMException(
+                    DOMExceptionCode::kOperationError,
                     "Failed to retrieve hasRedemptionRecord response. Issuer "
-                    "configuration is missing or unsuitable."));
+                    "configuration is missing or unsuitable.");
                 break;
               }
               default: {
-                ScriptState* state = resolver->GetScriptState();
-                ScriptState::Scope scope(state);
-                resolver->Reject(V8ThrowDOMException::CreateOrEmpty(
-                    state->GetIsolate(), DOMExceptionCode::kOperationError,
-                    "Failed to retrieve hasRedemptionRecord response."));
+                resolver->RejectWithDOMException(
+                    DOMExceptionCode::kOperationError,
+                    "Failed to retrieve hasRedemptionRecord response.");
               }
             }
-
-            document->data_->pending_trust_token_query_resolvers_.erase(
-                resolver);
           },
-          WrapWeakPersistent(resolver), WrapWeakPersistent(this)));
+          WrapWeakPersistent(this))));
 
   return promise;
 }
 
 void Document::TrustTokenQueryAnswererConnectionError() {
   data_->trust_token_query_answerer_.reset();
-  for (const auto& resolver : data_->pending_trust_token_query_resolvers_) {
-    ScriptState* state = resolver->GetScriptState();
-    ScriptState::Scope scope(state);
-    resolver->Reject(V8ThrowDOMException::CreateOrEmpty(
-        state->GetIsolate(), DOMExceptionCode::kOperationError,
-        "Internal error retrieving trust token response."));
+  HeapHashSet<Member<ScriptPromiseResolverBase>> resolvers;
+  resolvers.swap(data_->pending_trust_token_query_resolvers_);
+  for (const auto& resolver : resolvers) {
+    if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
+                                       resolver->GetScriptState())) {
+      continue;
+    }
+    resolver->RejectWithDOMException(
+        DOMExceptionCode::kOperationError,
+        "Internal error retrieving trust token response.");
   }
-  data_->pending_trust_token_query_resolvers_.clear();
 }
 
 void Document::ariaNotify(const String& announcement,
