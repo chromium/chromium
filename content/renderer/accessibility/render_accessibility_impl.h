@@ -188,10 +188,6 @@ class CONTENT_EXPORT RenderAccessibilityImpl : public RenderAccessibility,
   void MarkAllAXObjectsDirty(ax::mojom::Role role,
                              ax::mojom::Action event_from_action);
 
-  // Ensure that SendAccessibilitySerialization() will be called at the next
-  // available opportunity, so that any dirty objects will be serialized soon.
-  void ScheduleImmediateAXUpdate();
-
   // Returns the document for the active popup if any.
   blink::WebDocument GetPopupDocument();
 

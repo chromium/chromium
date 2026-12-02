@@ -255,7 +255,9 @@ void RenderAccessibilityImplTest::SendPendingAccessibilityEvents() {
   // be able to properly check later on the nodes that have been updated, and
   // also wait for the mojo messages to be processed once they are sent.
   task_environment_.RunUntilIdle();
-  GetRenderAccessibilityImpl()->ScheduleImmediateAXUpdate();
+  GetRenderAccessibilityImpl()
+      ->GetAXContext()
+      ->ScheduleImmediateSerialization();
   GetRenderAccessibilityImpl()->GetAXContext()->UpdateAXForAllDocuments();
   task_environment_.RunUntilIdle();
 }

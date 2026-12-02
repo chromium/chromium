@@ -133,7 +133,7 @@ void RenderAccessibilityImpl::DidCreateNewDocument() {
   // the expected token.
   ax_context_->SetSerializationResetToken(*reset_token_);
 
-  ScheduleImmediateAXUpdate();
+  ax_context_->ScheduleImmediateSerialization();
 }
 
 void RenderAccessibilityImpl::DidCommitProvisionalLoad(
@@ -376,7 +376,8 @@ void RenderAccessibilityImpl::PerformActionAfterLayout(
   // Do this scheduling now, because in some cases performing the action
   // could cause script to run that destroys the frame, which destroys |this|,
   // and ax_context_ is no longer at a valid memory address.
-  ScheduleImmediateAXUpdate();
+  DCHECK(ax_context_);
+  ax_context_->ScheduleImmediateSerialization();
 
   // TODO: think about how to handle this without holding onto a plugin tree
   // source.
@@ -495,13 +496,6 @@ void RenderAccessibilityImpl::HandleAXEvent(const ui::AXEvent& event) {
 
   // All events sent to AXObjectCache from RAI need immediate serialization.
   ax_context_->AddEventToSerializationQueue(event, /* immediate */ true);
-}
-
-// TODO(accessibility): When legacy mode is deleted, calls to this function may
-// be replaced with ax_context_->ScheduleImmediateSerialization()
-void RenderAccessibilityImpl::ScheduleImmediateAXUpdate() {
-  DCHECK(ax_context_);
-  ax_context_->ScheduleImmediateSerialization();
 }
 
 bool RenderAccessibilityImpl::HasActiveDocument() const {
