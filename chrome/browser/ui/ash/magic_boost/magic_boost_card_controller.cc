@@ -51,7 +51,7 @@ MagicBoostCardController::~MagicBoostCardController() {
   }
 }
 
-void MagicBoostCardController::OnContextMenuShown(Profile* profile) {}
+void MagicBoostCardController::OnContextMenuShown(user_manager::User& user) {}
 
 void MagicBoostCardController::OnTextAvailable(
     const gfx::Rect& anchor_bounds,

@@ -161,7 +161,7 @@ TEST_F(QuickAnswersUiControllerTest, ShowAndHideConsentView) {
 
   // Set up a companion menu before creating the QuickAnswersView.
   CreateAndShowBasicMenu();
-  GetQuickAnswersController()->OnContextMenuShown(GetProfile());
+  GetQuickAnswersController()->OnContextMenuShown(*GetUser());
 
   auto* quick_answers_controller = GetQuickAnswersController();
 
@@ -190,7 +190,7 @@ TEST_F(QuickAnswersUiControllerTest, TearDownWhileConsentViewShowing) {
 
   // Set up a companion menu before creating the QuickAnswersView.
   CreateAndShowBasicMenu();
-  GetQuickAnswersController()->OnContextMenuShown(GetProfile());
+  GetQuickAnswersController()->OnContextMenuShown(*GetUser());
 
   EXPECT_TRUE(MaybeShowConsentView());
 

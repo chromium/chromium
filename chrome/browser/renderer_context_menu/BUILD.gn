@@ -222,6 +222,7 @@ source_set("impl") {
       "//chrome/browser/ui/ash/system_web_apps",
       "//chrome/browser/ui/chromeos/locked_state",
       "//chrome/browser/ui/webui/ash/system_web_dialog",
+      "//chromeos/ash/components/browser_context_helper",
       "//chromeos/ash/components/system_web_apps:system_web_app_type",
       "//chromeos/ash/experiences/system_web_apps/types",
       "//components/session_manager/core",

@@ -16,11 +16,9 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "chrome/browser/ash/magic_boost/magic_boost_controller.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/ash/quick_answers/quick_answers_state_ash.h"
 #include "chrome/browser/ui/ash/quick_answers/quick_answers_ui_controller.h"
 #include "chrome/browser/ui/ash/read_write_cards/read_write_cards_ui_controller.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/components/quick_answers/public/cpp/quick_answers_prefs.h"
 #include "chromeos/components/quick_answers/public/cpp/quick_answers_state.h"
 #include "chromeos/components/quick_answers/quick_answers_client.h"
@@ -204,10 +202,10 @@ QuickAnswersControllerImpl::~QuickAnswersControllerImpl() {
   quick_answers_state_.reset();
 }
 
-void QuickAnswersControllerImpl::OnContextMenuShown(Profile* profile) {
+void QuickAnswersControllerImpl::OnContextMenuShown(user_manager::User& user) {
   menu_shown_time_ = base::TimeTicks::Now();
   visibility_ = QuickAnswersVisibility::kPending;
-  user_ = ash::BrowserContextHelper::Get()->GetUserByBrowserContext(profile);
+  user_ = &user;
 }
 
 void QuickAnswersControllerImpl::OnTextAvailable(

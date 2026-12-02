@@ -11,6 +11,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/ash/read_write_cards/read_write_card_controller.h"
 #include "chrome/browser/ui/ash/read_write_cards/read_write_cards_manager.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "components/renderer_context_menu/render_view_context_menu_proxy.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/render_frame_host.h"
@@ -117,14 +118,18 @@ void ReadWriteCardObserver::OnFetchControllers(
 
   content::RenderFrameHost* focused_frame =
       proxy_->GetWebContents()->GetFocusedFrame();
+  user_manager::User* const user =
+      ash::BrowserContextHelper::Get()->GetUserByBrowserContext(profile_);
 
   for (auto controller : controllers) {
     if (!controller) {
       continue;
     }
 
-    if (focused_frame) {
-      controller->OnContextMenuShown(profile_);
+    // A context with no user behind it has nobody to answer for, so the
+    // controllers are registered but not told the menu is up.
+    if (focused_frame && user) {
+      controller->OnContextMenuShown(*user);
     }
     read_write_card_controllers_.emplace_back(controller.get());
   }

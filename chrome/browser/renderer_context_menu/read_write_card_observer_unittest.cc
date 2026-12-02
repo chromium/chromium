@@ -42,7 +42,7 @@ class TestReadWriteCardController : public chromeos::ReadWriteCardController {
   ~TestReadWriteCardController() override = default;
 
   // chromeos::ReadWriteCardController:
-  void OnContextMenuShown(Profile* profile) override {}
+  void OnContextMenuShown(user_manager::User& user) override {}
 
   void OnTextAvailable(const gfx::Rect& anchor_bounds,
                        const std::string& selected_text,

@@ -92,7 +92,7 @@ MahiMenuController::~MahiMenuController() {
 #endif
 }
 
-void MahiMenuController::OnContextMenuShown(Profile* profile) {}
+void MahiMenuController::OnContextMenuShown(user_manager::User& user) {}
 
 void MahiMenuController::OnTextAvailable(const gfx::Rect& anchor_bounds,
                                          const std::string& selected_text,

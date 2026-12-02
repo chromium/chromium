@@ -83,7 +83,7 @@ EditorMenuControllerImpl::EditorMenuControllerImpl(
 
 EditorMenuControllerImpl::~EditorMenuControllerImpl() = default;
 
-void EditorMenuControllerImpl::OnContextMenuShown(Profile* profile) {}
+void EditorMenuControllerImpl::OnContextMenuShown(user_manager::User& user) {}
 
 void EditorMenuControllerImpl::OnTextAvailable(
     const gfx::Rect& anchor_bounds,

@@ -1,6 +1,5 @@
 include_rules = [
   "+chrome/browser/ash/magic_boost",
-  "+chrome/browser/profiles",
   "+chrome/browser/ui/ash/editor_menu/utils/focus_search.h",
   "+chrome/browser/ui/ash/editor_menu/utils/pre_target_handler.h",
   "+chrome/browser/ui/ash/read_write_cards",
@@ -13,6 +12,7 @@ specific_include_rules = {
     "+chrome/browser/ash/login/test/chrome_user_session_test_environment_delegate.h",
     "+chrome/browser/global_features.h",
     "+chrome/browser/notifications",
+    "+chrome/browser/profiles",
     "+chrome/browser/ui/settings_window_manager_chromeos.h",
   ],
   ".*pixeltest\\.cc": [
