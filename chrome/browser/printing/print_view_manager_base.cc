@@ -857,7 +857,9 @@ void PrintViewManagerBase::DisconnectFromCurrentPrintJob() {
   // Verify that assertion.
   if (print_job_ && print_job_->document() &&
       !print_job_->document()->IsComplete()) {
-    CHECK(!result, base::NotFatalUntil::M162);
+    // TODO(crbug.com/592012798): CHECK-exclusion: Convert to a CHECK once we
+    // are confident it won't be triggered.
+    DCHECK(!result);
     // That failed.
     TerminatePrintJob(true);
   } else {
