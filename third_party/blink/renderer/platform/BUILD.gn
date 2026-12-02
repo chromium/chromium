@@ -2394,6 +2394,7 @@ source_set("blink_platform_unittests_sources") {
     "graphics/dom_node_id_traits_test.cc",
     "graphics/exported_canvas_resource_test.cc",
     "graphics/filters/fe_composite_test.cc",
+    "graphics/filters/fe_displacement_map_test.cc",
     "graphics/filters/fe_turbulence_test.cc",
     "graphics/filters/image_filter_builder_test.cc",
     "graphics/gpu/drawing_buffer_test.cc",

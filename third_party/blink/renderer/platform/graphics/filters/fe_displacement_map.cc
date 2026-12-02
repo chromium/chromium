@@ -27,6 +27,7 @@
 #include "base/types/optional_util.h"
 #include "third_party/blink/renderer/platform/graphics/filters/filter.h"
 #include "third_party/blink/renderer/platform/graphics/filters/paint_filter_builder.h"
+#include "third_party/blink/renderer/platform/graphics/filters/source_graphic.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder_stream.h"
 
 namespace blink {
@@ -118,6 +119,16 @@ sk_sp<PaintFilter> FEDisplacementMap::CreateImageFilter() {
 
   sk_sp<PaintFilter> displ = paint_filter_builder::Build(
       InputEffect(1), OperatingInterpolationSpace());
+  // A tainted SourceGraphic taints every built-in input, so an in2 that passes
+  // the check above never references the source. A failed step inside it can
+  // still fall back to the dynamic source (a null Skia filter), so bind that
+  // source to transparent black
+  const SourceGraphic* source = GetFilter()->GetSourceGraphic();
+  if (source->OriginTainted() || source->ContainsBackdrop()) {
+    displ = sk_make_sp<ComposePaintFilter>(
+        std::move(displ),
+        sk_make_sp<XfermodePaintFilter>(SkBlendMode::kClear, nullptr, nullptr));
+  }
   SkColorChannel type_x = ToSkiaMode(x_channel_selector_);
   SkColorChannel type_y = ToSkiaMode(y_channel_selector_);
   std::optional<PaintFilter::CropRect> crop_rect = GetCropRect();
