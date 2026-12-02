@@ -28,6 +28,7 @@ const base::Feature* const kAllFeatures[] = {
     &kIPH_InterruptiveIphCooldownGroup,
     &kIPH_NotificationPermissionPromo,
     &kIPH_SearchEngineChoicePromo,
+    &kIPHAccountSettingsAvatarCustomization,
     &kIPHAccountSettingsHistorySync,
     &kIPHAdaptiveButtonInTopToolbarCustomizationAddToBookmarksFeature,
     &kIPHAdaptiveButtonInTopToolbarCustomizationNewTabFeature,

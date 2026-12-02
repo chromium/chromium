@@ -747,6 +747,32 @@ std::optional<FeatureConfig> GetClientSideFeatureConfig(
 
 #if BUILDFLAG(IS_ANDROID)
   // CONFIGURATION_ANDROID_START
+  if (kIPHAccountSettingsAvatarCustomization.name == feature->name) {
+    // "You can now easily update your profile picture", anchored to the avatar
+    // of the Account settings, which opens the Google Account profile picture
+    // picker.
+    // * At most 3 times in its lifetime, with a 7-day cooldown.
+    // * Never once the user has tapped the avatar.
+    FeatureConfig config;
+    config.valid = true;
+    config.availability = kAlwaysAvailable;
+    config.session_rate = Comparator(EQUAL, 0);
+    config.trigger =
+        EventConfig("account_settings_avatar_customization_trigger",
+                    Comparator(LESS_THAN, 3),
+                    /*window=*/k10YearsInDays,
+                    /*storage=*/k10YearsInDays);
+    config.event_configs.insert(
+        EventConfig("account_settings_avatar_customization_trigger",
+                    Comparator(EQUAL, 0), /*window=*/7,
+                    /*storage=*/k10YearsInDays));
+    config.used = EventConfig("account_settings_avatar_customization_used",
+                              Comparator(EQUAL, 0),
+                              /*window=*/k10YearsInDays,
+                              /*storage=*/k10YearsInDays);
+    return config;
+  }
+
   if (kIPHAndroidBottomBarAddressBar.name == feature->name) {
     FeatureConfig config;
     config.valid = true;

@@ -10,6 +10,9 @@ import org.chromium.build.annotations.NullMarked;
 @NullMarked
 public final class EventConstants {
     // EVENT_CONSTANTS_JAVA_CLASS_START
+    /** The user tapped the avatar of the Account settings to change it. */
+    public static final String ACCOUNT_SETTINGS_AVATAR_CUSTOMIZATION_USED =
+            "account_settings_avatar_customization_used";
 
     /** AdaptiveButtonInTopToolbarCustomization add to bookmarks events. */
     public static final String ADAPTIVE_TOOLBAR_CUSTOMIZATION_ADD_TO_BOOKMARKS_OPENED =

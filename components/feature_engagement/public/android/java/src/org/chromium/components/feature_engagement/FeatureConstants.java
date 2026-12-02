@@ -18,6 +18,7 @@ import java.lang.annotation.RetentionPolicy;
 @StringDef({
     // FEATURE_CONSTANTS_JAVA_STRING_DEF_START
     // keep-sorted start
+    FeatureConstants.ACCOUNT_SETTINGS_AVATAR_CUSTOMIZATION,
     FeatureConstants.ACCOUNT_SETTINGS_HISTORY_SYNC,
     FeatureConstants.ADAPTIVE_BUTTON_IN_TOP_TOOLBAR_CUSTOMIZATION_ADD_TO_BOOKMARKS_FEATURE,
     FeatureConstants.ADAPTIVE_BUTTON_IN_TOP_TOOLBAR_CUSTOMIZATION_NEW_TAB_FEATURE,
@@ -154,6 +155,12 @@ import java.lang.annotation.RetentionPolicy;
 @NullMarked
 public @interface FeatureConstants {
     // FEATURE_CONSTANTS_JAVA_INTERFACE_START
+    /**
+     * Shows the user that tapping the avatar of the Account settings opens the Google Account
+     * profile picture picker.
+     */
+    String ACCOUNT_SETTINGS_AVATAR_CUSTOMIZATION = "IPH_AccountSettingsAvatarCustomization";
+
     String ACCOUNT_SETTINGS_HISTORY_SYNC = "IPH_AccountSettingsHistorySync";
 
     String ADAPTIVE_BUTTON_IN_TOP_TOOLBAR_CUSTOMIZATION_ADD_TO_BOOKMARKS_FEATURE =

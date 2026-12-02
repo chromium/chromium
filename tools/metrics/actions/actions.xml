@@ -230,6 +230,9 @@ should be able to be added at any place in this file.
 
 <variants name="InProductHelp_Type">
   <variant name="" summary="aggregated"/>
+  <variant name="_AccountSettingsAvatarCustomization"
+      summary="Shows the user that tapping the avatar of the Account settings
+               opens the Google Account profile picture picker."/>
   <variant name="_AccountSettingsHistorySync"
       summary="For the history opt-in toggle in account settings on Android."/>
   <variant name="_AccountSwitchingPromo"
