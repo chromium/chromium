@@ -183,17 +183,21 @@ export class PageActionIconElement extends PageActionIconElementBase {
 
     // Only play the bookmark transition icon animation while connected if we
     // have a previous icon state on the same tab and action to compare against.
-    if (this.isConnected &&
-        this.state.pageActionId === PageActionId.kActionBookmarkThisTab &&
-        this.glowUpEnabled && oldIconName && oldIconName !== newIconName) {
-      if (oldIconName === 'webui-toolbar:star' &&
-          newIconName === 'webui-toolbar:star_filled') {
-        this.playIconAnimation_('start');
-      } else if (
-          oldIconName === 'webui-toolbar:star_filled' &&
-          newIconName === 'webui-toolbar:star') {
-        this.playIconAnimation_('end');
-      }
+    if (!oldIconName || oldIconName === newIconName) {
+      return;
+    }
+    const canGlowUp = this.isConnected && this.glowUpEnabled &&
+        AnimationTracker.showAnimations &&
+        this.state.pageActionId === PageActionId.kActionBookmarkThisTab;
+    if (canGlowUp && oldIconName === 'webui-toolbar:star' &&
+        newIconName === 'webui-toolbar:star_filled') {
+      this.playIconAnimation_('start');
+    } else if (
+        canGlowUp && oldIconName === 'webui-toolbar:star_filled' &&
+        newIconName === 'webui-toolbar:star') {
+      this.playIconAnimation_('end');
+    } else {
+      this.cancelIconAnimation_();
     }
   }
   protected shouldShowLabel_(): boolean {
@@ -201,7 +205,7 @@ export class PageActionIconElement extends PageActionIconElementBase {
   }
 
   protected shouldAnimate_(): boolean {
-    if (!this.state.text) {
+    if (!this.state.text || !AnimationTracker.showAnimations) {
       return false;
     }
     return this.state.shouldShowChip ?
@@ -245,8 +249,7 @@ export class PageActionIconElement extends PageActionIconElementBase {
               this.state.pageActionId, this.shouldShowLabel_());
         };
 
-        if (isTabSwitch || !this.shouldAnimate_() ||
-            !AnimationTracker.showAnimations) {
+        if (isTabSwitch || !this.shouldAnimate_()) {
           fireIpc();
         } else {
           const button = this.$.button;

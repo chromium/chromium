@@ -10,6 +10,9 @@ export class AnimationTracker {
   private static reducedMotion_: MediaQueryList =
       window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  // Read-only for production code so JS stays in sync with
+  // @media (prefers-reduced-motion: reduce). Only tests should assign this,
+  // and must call resetForTesting() in teardown.
   static showAnimations: boolean = !AnimationTracker.reducedMotion_.matches;
 
   static {

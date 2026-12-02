@@ -123,11 +123,19 @@ IN_PROC_BROWSER_TEST_F(WebUiToolbarReducedMotionJsTest, ContentSettingIcon) {
   RunTest("webui_toolbar/content_setting_icon_test.js", "mocha.run();");
 }
 
-IN_PROC_BROWSER_TEST_F(WebUiToolbarJsTest, PageActionIcon) {
+IN_PROC_BROWSER_TEST_F(WebUiToolbarNoReducedMotionJsTest, PageActionIcon) {
   RunTest("webui_toolbar/page_action_icon_test.js", "mocha.run();");
 }
 
-IN_PROC_BROWSER_TEST_F(WebUiToolbarJsTest, PinnedToolbarAction) {
+IN_PROC_BROWSER_TEST_F(WebUiToolbarReducedMotionJsTest, PageActionIcon) {
+  RunTest("webui_toolbar/page_action_icon_test.js", "mocha.run();");
+}
+
+IN_PROC_BROWSER_TEST_F(WebUiToolbarNoReducedMotionJsTest, PinnedToolbarAction) {
+  RunTest("webui_toolbar/pinned_toolbar_action_test.js", "mocha.run();");
+}
+
+IN_PROC_BROWSER_TEST_F(WebUiToolbarReducedMotionJsTest, PinnedToolbarAction) {
   RunTest("webui_toolbar/pinned_toolbar_action_test.js", "mocha.run();");
 }
 

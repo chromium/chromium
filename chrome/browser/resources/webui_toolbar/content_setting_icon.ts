@@ -10,6 +10,7 @@ import {assertNotReachedCase} from '//resources/js/assert.js';
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import {AnimationTracker} from '/shared/animation_tracker.js';
 import {isMacContextClick} from '/shared/toolbar_button.js';
 import type {ContentSettingImageState} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 import {ContentSettingImageType} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
@@ -296,10 +297,9 @@ export class ContentSettingIconElement extends ContentSettingIconElementBase {
     this.suppressTransitions_ = false;
 
     if (delayMs === undefined) {
-      const isReducedMotion =
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      delayMs = isReducedMotion ? REDUCED_MOTION_AUTO_COLLAPSE_DELAY_MS :
-                                  AUTO_COLLAPSE_DELAY_MS;
+      delayMs = AnimationTracker.showAnimations ?
+          AUTO_COLLAPSE_DELAY_MS :
+          REDUCED_MOTION_AUTO_COLLAPSE_DELAY_MS;
     }
 
     this.collapseTimerId_ = setTimeout(() => {

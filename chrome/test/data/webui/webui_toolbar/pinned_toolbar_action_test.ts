@@ -665,4 +665,32 @@ suite('PinnedToolbarAction', function() {
       rootStyle.removeProperty('--color-toolbar-feature-promo-highlight');
     }
   });
+
+  test('ScanningProgressRingRespectsReducedMotion', async () => {
+    const prefersReducedMotion =
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    action.state = {
+      ...action.state,
+      progressRing: {
+        status: DownloadProgressRingStatus.kScanning,
+        progressPercentage: null,
+      },
+    };
+    await action.updateComplete;
+
+    const shadowRoot: ShadowRoot = action.shadowRoot;
+    const fill = shadowRoot.querySelector<SVGElement>(
+        '.progress-ring[status="scanning"] .fill')!;
+    assertTrue(!!fill);
+    if (prefersReducedMotion) {
+      assertEquals('none', window.getComputedStyle(fill).animationName);
+      assertEquals('0s', window.getComputedStyle(fill).animationDuration);
+      assertEquals(0, fill.getAnimations().length);
+    } else {
+      assertEquals(
+          'progress-ring-spin', window.getComputedStyle(fill).animationName);
+      assertEquals(1, fill.getAnimations().length);
+    }
+  });
 });
