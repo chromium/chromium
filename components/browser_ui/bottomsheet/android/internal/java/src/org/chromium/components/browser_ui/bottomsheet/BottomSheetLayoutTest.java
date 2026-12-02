@@ -26,6 +26,7 @@ import android.view.View.MeasureSpec;
 import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.WindowInsetsAnimationCompat;
@@ -1930,6 +1931,223 @@ public class BottomSheetLayoutTest {
         mKeyboardInsetSupplier.set(0);
     }
 
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    public void testHandlebarLayout_StandardAndPeekDimensions() {
+        BottomSheetCoordinator sheet =
+                buildCoordinator(
+                        /* isLargeFormFactor= */ false,
+                        /* alwaysFullWidth= */ false,
+                        CONTAINER_WIDTH,
+                        CONTAINER_HEIGHT);
+        TouchRestrictingFrameLayout contentContainer =
+                sheet.getView().findViewById(R.id.bottom_sheet_content);
+        TouchRestrictingFrameLayout toolbarContainer =
+                sheet.getView().findViewById(R.id.bottom_sheet_toolbar_container);
+        ImageView handlebar = sheet.getView().getHandlebarForTesting();
+
+        TestSheetContent content =
+                buildHandlebarContent(MAX_HEIGHT_RATIO, /* supportsLargeFormFactor= */ false);
+        content.mPeekHeight = 120;
+        View toolbarView = new View(mActivity);
+        toolbarView.setLayoutParams(
+                new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 100));
+        content.setToolbarView(toolbarView);
+
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(0, 0));
+        showContentAndLayout(sheet, content, SheetState.FULL, CONTAINER_WIDTH, CONTAINER_HEIGHT);
+
+        int handlebarHeight = assertHandlebarMetrics(handlebar, ViewUtils.dpToPx(mActivity, 6), 0);
+        MarginLayoutParams toolbarParams = (MarginLayoutParams) toolbarContainer.getLayoutParams();
+        assertEquals(handlebarHeight, toolbarParams.topMargin);
+        assertContentContainerBounds(
+                contentContainer,
+                handlebarHeight,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                CONTAINER_HEIGHT);
+
+        assertEquals(120 + handlebarHeight, sheet.getPeekHeightPx());
+        content.mPeekHeight = HeightMode.DEFAULT;
+        assertEquals(100 + handlebarHeight, sheet.getPeekHeightPx());
+
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(800, 0));
+        int expectedProjectedContainerHeight = CONTAINER_HEIGHT - getContainerTopInDecor() - 800;
+        assertEquals(
+                expectedProjectedContainerHeight - handlebarHeight,
+                sheet.getProjectedContentHeightForIme());
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    public void testHandlebarLayout_ResizeContentMobile() {
+        BottomSheetCoordinator sheet =
+                buildCoordinator(
+                        /* isLargeFormFactor= */ false,
+                        /* alwaysFullWidth= */ false,
+                        CONTAINER_WIDTH,
+                        CONTAINER_HEIGHT);
+        TouchRestrictingFrameLayout contentContainer =
+                sheet.getView().findViewById(R.id.bottom_sheet_content);
+        ImageView handlebar = sheet.getView().getHandlebarForTesting();
+
+        TestSheetContent content =
+                buildHandlebarContent(
+                        HeightMode.RESIZE_CONTENT, /* supportsLargeFormFactor= */ false);
+
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(0, 0));
+        showContentAndLayout(sheet, content, SheetState.HALF, CONTAINER_WIDTH, CONTAINER_HEIGHT);
+
+        int handlebarHeight = assertHandlebarMetrics(handlebar, ViewUtils.dpToPx(mActivity, 6), 0);
+
+        // Baseline: RESIZE_CONTENT assigns explicit pixel height without subtracting
+        // handlebarHeight, so contentContainer extends past the visible sheet bottom.
+        assertContentContainerBounds(
+                contentContainer, handlebarHeight, 1000, 1000 + handlebarHeight);
+
+        // Dragging between HALF and FULL resizes the content container.
+        sheet.setSheetOffset(1400f, /* shouldAnimate= */ false);
+        layoutOuterRoot(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        assertContentContainerBounds(
+                contentContainer, handlebarHeight, 1400, 1400 + handlebarHeight);
+
+        // FULL state.
+        sheet.setSheetState(SheetState.FULL, /* animate= */ false);
+        layoutOuterRoot(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        assertContentContainerBounds(
+                contentContainer,
+                handlebarHeight,
+                CONTAINER_HEIGHT,
+                CONTAINER_HEIGHT + handlebarHeight);
+
+        // IME open: projected and laid-out heights match viewport height without handlebar
+        // subtraction.
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(800, 0));
+        int expectedProjectedContainerHeight = CONTAINER_HEIGHT - getContainerTopInDecor() - 800;
+        assertEquals(expectedProjectedContainerHeight, sheet.getProjectedContentHeightForIme());
+        mKeyboardInsetSupplier.set(800);
+        layoutContainerOnly(CONTAINER_WIDTH, expectedProjectedContainerHeight);
+        assertContentContainerBounds(
+                contentContainer,
+                handlebarHeight,
+                expectedProjectedContainerHeight,
+                expectedProjectedContainerHeight + handlebarHeight);
+
+        // Small-screen fallback disables RESIZE_CONTENT and returns to MATCH_PARENT.
+        mKeyboardInsetSupplier.set(0);
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(0, 0));
+        int shortHeight =
+                mActivity
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.bottom_sheet_min_full_half_distance);
+        layoutOuterRoot(CONTAINER_WIDTH, shortHeight);
+        assertTrue(sheet.isSmallScreen());
+        assertContentContainerBounds(
+                contentContainer,
+                handlebarHeight,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                shortHeight);
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    public void testHandlebarLayout_DesktopPopup() {
+        int desktopMargin =
+                mActivity
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.bottom_sheet_desktop_bottom_margin);
+        int desktopHandlebarPadding =
+                mActivity
+                        .getResources()
+                        .getDimensionPixelSize(
+                                R.dimen.bottom_sheet_handlebar_padding_vertical_desktop);
+
+        BottomSheetCoordinator sheet =
+                buildCoordinator(
+                        /* isLargeFormFactor= */ true, /* alwaysFullWidth= */ false, 1400, 1000);
+        TouchRestrictingFrameLayout contentContainer =
+                sheet.getView().findViewById(R.id.bottom_sheet_content);
+        ImageView handlebar = sheet.getView().getHandlebarForTesting();
+
+        // 1. Standard fixed-ratio popup content subtracts handlebarHeight.
+        TestSheetContent standardPopup =
+                buildHandlebarContent(MAX_HEIGHT_RATIO, /* supportsLargeFormFactor= */ true);
+        showContentAndLayout(sheet, standardPopup, SheetState.HALF, 1400, 1000);
+
+        int maxSheetHeight = 1000 - 2 * desktopMargin;
+        int halfHeight = (int) (0.5f * maxSheetHeight);
+        int handlebarHeight =
+                assertHandlebarMetrics(handlebar, desktopHandlebarPadding, desktopHandlebarPadding);
+        assertContentContainerBounds(
+                contentContainer, handlebarHeight, halfHeight - handlebarHeight, halfHeight);
+
+        sheet.setSheetState(SheetState.FULL, /* animate= */ false);
+        layoutOuterRoot(1400, 1000);
+        assertContentContainerBounds(
+                contentContainer,
+                handlebarHeight,
+                maxSheetHeight - handlebarHeight,
+                maxSheetHeight);
+
+        // 2. RESIZE_CONTENT popup content baseline does not subtract handlebarHeight.
+        TestSheetContent resizePopup =
+                buildHandlebarContent(
+                        HeightMode.RESIZE_CONTENT, /* supportsLargeFormFactor= */ true);
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(createImeInsets(0, 0));
+        showContentAndLayout(sheet, resizePopup, SheetState.FULL, 1400, 1000);
+
+        assertContentContainerBounds(
+                contentContainer,
+                handlebarHeight,
+                maxSheetHeight,
+                maxSheetHeight + handlebarHeight);
+    }
+
+    private TestSheetContent buildHandlebarContent(
+            float fullRatio, boolean supportsLargeFormFactor) {
+        TestSheetContent content = new TestSheetContent(mActivity);
+        content.mShowHandlebar = true;
+        content.mHalfRatio = 0.5f;
+        content.mFullRatio = fullRatio;
+        content.mMaxResizeContentHeightRatio = MAX_HEIGHT_RATIO;
+        content.mSupportsLargeFormFactor = supportsLargeFormFactor;
+        return content;
+    }
+
+    private int assertHandlebarMetrics(
+            ImageView handlebar, int expectedPaddingTop, int expectedPaddingBottom) {
+        int expectedHeight =
+                expectedPaddingTop + expectedPaddingBottom + ViewUtils.dpToPx(mActivity, 4);
+        assertEquals(View.VISIBLE, handlebar.getVisibility());
+        assertEquals(expectedPaddingTop, handlebar.getPaddingTop());
+        assertEquals(expectedPaddingBottom, handlebar.getPaddingBottom());
+        assertEquals(expectedHeight, handlebar.getMeasuredHeight());
+        return expectedHeight;
+    }
+
+    private static void assertContentContainerBounds(
+            View contentContainer,
+            int expectedTopMargin,
+            int expectedParamHeight,
+            int expectedBottom) {
+        MarginLayoutParams params = (MarginLayoutParams) contentContainer.getLayoutParams();
+        assertEquals(expectedTopMargin, params.topMargin);
+        assertEquals(expectedParamHeight, params.height);
+        assertEquals(expectedTopMargin, contentContainer.getTop());
+        assertEquals(expectedBottom - expectedTopMargin, contentContainer.getHeight());
+        assertEquals(expectedBottom, contentContainer.getBottom());
+    }
+
+    private void showContentAndLayout(
+            BottomSheetCoordinator sheet,
+            BottomSheetContent content,
+            @SheetState int state,
+            int width,
+            int height) {
+        sheet.showContent(content);
+        sheet.setSheetState(state, /* animate= */ false);
+        layoutOuterRoot(width, height);
+    }
+
     private TestSheetContent buildResizeImeContent() {
         TestSheetContent content = new TestSheetContent(mActivity);
         content.mFullRatio = HeightMode.RESIZE_CONTENT;
@@ -1958,6 +2176,14 @@ public class BottomSheetLayoutTest {
                         Insets.of(0, 0, 0, navBarBottomPx))
                 .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, statusBarTopPx, 0, 0))
                 .build();
+    }
+
+    private int getContainerTopInDecor() {
+        int[] containerLoc = new int[2];
+        int[] decorLoc = new int[2];
+        mSheetContainer.getLocationInWindow(containerLoc);
+        mActivity.getWindow().getDecorView().getLocationInWindow(decorLoc);
+        return containerLoc[1] - decorLoc[1];
     }
 
     private void layoutOuterRoot(int width, int height) {
@@ -2009,6 +2235,7 @@ public class BottomSheetLayoutTest {
     /** Configurable {@link BottomSheetContent} backed by a real {@link View}. */
     private static class TestSheetContent implements BottomSheetContent {
         private View mContentView;
+        private @Nullable View mToolbarView;
         int mPriority = ContentPriority.HIGH;
         int mPeekHeight = HeightMode.DISABLED;
         float mHalfRatio = 0.5f;
@@ -2032,6 +2259,10 @@ public class BottomSheetLayoutTest {
             mContentView = contentView;
         }
 
+        void setToolbarView(@Nullable View toolbarView) {
+            mToolbarView = toolbarView;
+        }
+
         @Override
         public View getContentView() {
             return mContentView;
@@ -2039,7 +2270,7 @@ public class BottomSheetLayoutTest {
 
         @Override
         public @Nullable View getToolbarView() {
-            return null;
+            return mToolbarView;
         }
 
         @Override
