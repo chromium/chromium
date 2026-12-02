@@ -13,12 +13,12 @@
 #include <vector>
 
 #include "base/files/file_path.h"
-#include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/i18n/time_formatting.h"
 #include "base/location.h"
+#include "base/logging.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
-#include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
@@ -28,6 +28,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/policy/policy_ui_utils.h"
 #include "chrome/browser/support_tool/data_collector.h"
+#include "chrome/browser/support_tool/data_collector_utils.h"
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chromeos/ash/components/system/statistics_provider.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
@@ -69,22 +70,28 @@ const std::pair<const char* const, redaction::PIIType> kMetadataKeys[] = {
 #endif  // BUILDFLAG(IS_CHROMEOS)
     {kErrorMessagesKey, PIIType::kNone}};
 
-void WriteContentsOnFile(base::FilePath metadata_file,
+void WriteContentsOnFile(base::FilePath target_path,
                          redaction::PIITypeSet pii_to_keep,
                          std::map<std::string, std::string> metadata_contents) {
-  // Create the file with write permissions.
-  base::WriteFile(metadata_file, "");
+  std::string contents;
   for (const auto& metadata_key : kMetadataKeys) {
-    // If the metadata key is considered a PII-sensitive data and the it's not
+    // If the metadata key is considered a PII-sensitive data and it's not
     // listed in `pii_to_keep`, we redact it.
     bool redact = (metadata_key.second != PIIType::kNone &&
                    !pii_to_keep.Has(metadata_key.second));
-    base::AppendToFile(
-        metadata_file,
-        base::StringPrintf(
-            "%s:\n%s\n", metadata_key.first,
-            redact ? "<REDACTED>"
-                   : metadata_contents[metadata_key.first].c_str()));
+    std::string_view value;
+    if (redact) {
+      value = "<REDACTED>";
+    } else if (auto it = metadata_contents.find(metadata_key.first);
+               it != metadata_contents.end()) {
+      value = it->second;
+    }
+    base::StrAppend(&contents, {metadata_key.first, ":\n", value, "\n"});
+  }
+  if (!support_tool::WriteNewFileUnderDirectory(
+          target_path, base::FilePath(FILE_PATH_LITERAL("metadata.txt")),
+          contents)) {
+    LOG(ERROR) << "Failed to write support packet metadata.";
   }
 }
 }  // namespace
@@ -205,11 +212,9 @@ void SupportPacketMetadata::WriteMetadataFile(
     redaction::PIITypeSet pii_to_keep,
     base::OnceClosure on_metadata_file_written) {
   AddErrorMessagesToMetadata();
-  base::FilePath metadata_file =
-      target_path.Append(FILE_PATH_LITERAL("metadata.txt"));
   base::ThreadPool::PostTaskAndReply(
       FROM_HERE, {base::MayBlock()},
-      base::BindOnce(&WriteContentsOnFile, metadata_file, pii_to_keep,
-                     metadata_),
+      base::BindOnce(&WriteContentsOnFile, std::move(target_path),
+                     std::move(pii_to_keep), metadata_),
       std::move(on_metadata_file_written));
 }

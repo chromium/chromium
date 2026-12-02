@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -336,3 +337,314 @@ TEST_F(SupportToolHandlerTest, ErrorMessageOnExportSupportData) {
   // Metadata file should not be empty.
   EXPECT_FALSE(metadata_file_contents->second.empty());
 }
+
+TEST_F(SupportToolHandlerTest, ExportContinuesWhenMetadataWriteFails) {
+  // Pre-create metadata.txt inside the staging directory via a colliding
+  // collector so SupportPacketMetadata::WriteMetadataFile fails exclusively;
+  // export should still archive the collected files without overwriting it.
+  std::unique_ptr<SupportToolHandler> handler =
+      std::make_unique<SupportToolHandler>();
+  handler->AddDataCollector(
+      std::make_unique<TestDataCollector>("metadata.txt", false));
+  handler->AddDataCollector(
+      std::make_unique<TestDataCollector>("test_data_collector_1", false));
+
+  base::FilePath output_dir =
+      GetPathForOutput().AppendASCII("metadata_collision_dir");
+  ASSERT_TRUE(base::CreateDirectory(output_dir));
+  base::FilePath target_path =
+      output_dir.Append(FILE_PATH_LITERAL("support-tool-metadata-collision"));
+  base::test::TestFuture<base::FilePath, std::set<SupportToolError>>
+      test_future;
+  handler->ExportCollectedData(/*pii_types_to_keep=*/{}, target_path,
+                               test_future.GetCallback());
+
+  base::FilePath exported_path = test_future.Get<0>();
+  EXPECT_EQ(exported_path, target_path.AddExtension(FILE_PATH_LITERAL(".zip")));
+  EXPECT_TRUE(test_future.Get<1>().empty());
+
+  std::map<std::string, std::string> zip_contents =
+      ReadZipFileContents(exported_path);
+  EXPECT_THAT(
+      zip_contents,
+      IsSupersetOf({Pair("metadata.txt", kTestDataToWriteOnFile),
+                    Pair("test_data_collector_1", kTestDataToWriteOnFile)}));
+}
+
+namespace {
+
+// A DataCollector that executes a custom action on the ThreadPool during
+// export (e.g. writing nested files or planting symlinks).
+class CustomExportDataCollector : public DataCollector {
+ public:
+  using ExportAction = base::OnceCallback<std::optional<SupportToolError>(
+      const base::FilePath&)>;
+
+  explicit CustomExportDataCollector(ExportAction action)
+      : action_(std::move(action)) {}
+  ~CustomExportDataCollector() override = default;
+
+  std::string GetName() const override { return "custom_export_collector"; }
+  std::string GetDescription() const override {
+    return "Custom test collector";
+  }
+  const PIIMap& GetDetectedPII() override { return pii_map_; }
+
+  void CollectDataAndDetectPII(
+      DataCollectorDoneCallback on_data_collected_callback,
+      scoped_refptr<base::SequencedTaskRunner> task_runner_for_redaction_tool,
+      scoped_refptr<redaction::RedactionToolContainer> redaction_tool_container)
+      override {
+    std::move(on_data_collected_callback).Run(std::nullopt);
+  }
+
+  void ExportCollectedDataWithPII(
+      redaction::PIITypeSet pii_types_to_keep,
+      base::FilePath target_directory,
+      scoped_refptr<base::SequencedTaskRunner> task_runner_for_redaction_tool,
+      scoped_refptr<redaction::RedactionToolContainer> redaction_tool_container,
+      DataCollectorDoneCallback on_exported_callback) override {
+    base::ThreadPool::PostTaskAndReplyWithResult(
+        FROM_HERE, {base::MayBlock()},
+        base::BindOnce(std::move(action_), target_directory),
+        std::move(on_exported_callback));
+  }
+
+ private:
+  ExportAction action_;
+  PIIMap pii_map_;
+};
+
+}  // namespace
+
+TEST_F(SupportToolHandlerTest, ExportCleansUpStagingDirBeforeCallback) {
+  SupportToolHandler handler;
+  handler.AddDataCollector(
+      std::make_unique<TestDataCollector>("test_data_collector_1", false));
+
+  base::FilePath output_dir = GetPathForOutput().AppendASCII("export_dir");
+  ASSERT_TRUE(base::CreateDirectory(output_dir));
+  base::FilePath target_path = output_dir.AppendASCII("packet");
+
+  base::test::TestFuture<base::FilePath, std::set<SupportToolError>>
+      test_future;
+  handler.ExportCollectedData(/*pii_types_to_keep=*/{}, target_path,
+                              test_future.GetCallback());
+  base::FilePath exported_path = test_future.Get<0>();
+  ASSERT_FALSE(exported_path.empty());
+  EXPECT_TRUE(test_future.Get<1>().empty());
+
+  // Immediately when the callback runs (before RunUntilIdle), only the zip
+  // archive should exist in `output_dir`; the staging directory must already be
+  // removed.
+  std::vector<base::FilePath> entries;
+  base::FileEnumerator enumerator(
+      output_dir, /*recursive=*/false,
+      base::FileEnumerator::FILES | base::FileEnumerator::DIRECTORIES);
+  for (base::FilePath entry = enumerator.Next(); !entry.empty();
+       entry = enumerator.Next()) {
+    entries.push_back(entry.BaseName());
+  }
+  EXPECT_THAT(entries, UnorderedElementsAre(exported_path.BaseName()));
+}
+
+TEST_F(SupportToolHandlerTest, ExportFailsWhenTargetParentDirDoesNotExist) {
+  SupportToolHandler handler;
+  handler.AddDataCollector(
+      std::make_unique<TestDataCollector>("test_data_collector_1", false));
+
+  base::FilePath missing_dir = GetPathForOutput().AppendASCII("does_not_exist");
+  base::FilePath target_path = missing_dir.AppendASCII("packet");
+
+  base::test::TestFuture<base::FilePath, std::set<SupportToolError>>
+      test_future;
+  handler.ExportCollectedData(/*pii_types_to_keep=*/{}, target_path,
+                              test_future.GetCallback());
+  EXPECT_TRUE(test_future.Get<0>().empty());
+  EXPECT_FALSE(test_future.Get<1>().empty());
+  EXPECT_FALSE(base::PathExists(missing_dir));
+}
+
+TEST_F(SupportToolHandlerTest, ExportNestedDirectories) {
+  SupportToolHandler handler;
+  handler.AddDataCollector(std::make_unique<CustomExportDataCollector>(
+      base::BindOnce([](const base::FilePath& staging_dir)
+                         -> std::optional<SupportToolError> {
+        base::FilePath user_dir =
+            staging_dir.AppendASCII("updater").AppendASCII("user");
+        base::FilePath system_dir =
+            staging_dir.AppendASCII("updater").AppendASCII("system");
+        EXPECT_TRUE(base::CreateDirectory(user_dir));
+        EXPECT_TRUE(base::CreateDirectory(system_dir));
+        EXPECT_TRUE(
+            base::WriteFile(user_dir.AppendASCII("prefs.json"), "{\"u\":1}"));
+        EXPECT_TRUE(
+            base::WriteFile(system_dir.AppendASCII("updater.log"), "sys-log"));
+        return std::nullopt;
+      })));
+
+  base::FilePath target_path = GetPathForOutput().AppendASCII("nested_packet");
+  base::test::TestFuture<base::FilePath, std::set<SupportToolError>>
+      test_future;
+  handler.ExportCollectedData(/*pii_types_to_keep=*/{}, target_path,
+                              test_future.GetCallback());
+  base::FilePath exported_path = test_future.Get<0>();
+  ASSERT_FALSE(exported_path.empty());
+  EXPECT_TRUE(test_future.Get<1>().empty());
+
+  zip::ZipReader reader;
+  ASSERT_TRUE(reader.Open(exported_path));
+  std::map<std::string, std::string> files_by_rel_path;
+  while (const zip::ZipReader::Entry* const entry = reader.Next()) {
+    if (entry->is_directory) {
+      continue;
+    }
+    std::string contents;
+    ASSERT_TRUE(reader.ExtractCurrentEntryToString(10 * 1024, &contents));
+    files_by_rel_path[entry->path.NormalizePathSeparatorsTo('/')
+                          .AsUTF8Unsafe()] = std::move(contents);
+  }
+  EXPECT_EQ(files_by_rel_path["updater/user/prefs.json"], "{\"u\":1}");
+  EXPECT_EQ(files_by_rel_path["updater/system/updater.log"], "sys-log");
+  EXPECT_TRUE(files_by_rel_path.contains("metadata.txt"));
+}
+
+TEST_F(SupportToolHandlerTest, ExportOverwritesExistingRegularZip) {
+  base::FilePath target_path =
+      GetPathForOutput().AppendASCII("overwrite_regular_packet");
+  base::FilePath zip_path = target_path.AddExtension(FILE_PATH_LITERAL(".zip"));
+  ASSERT_TRUE(base::WriteFile(zip_path, "stale-content"));
+
+  SupportToolHandler handler;
+  handler.AddDataCollector(
+      std::make_unique<TestDataCollector>("test_data_collector_1", false));
+
+  base::test::TestFuture<base::FilePath, std::set<SupportToolError>>
+      test_future;
+  handler.ExportCollectedData(/*pii_types_to_keep=*/{}, target_path,
+                              test_future.GetCallback());
+  EXPECT_EQ(test_future.Get<0>(), zip_path);
+  EXPECT_TRUE(test_future.Get<1>().empty());
+
+  std::map<std::string, std::string> zip_contents =
+      ReadZipFileContents(zip_path);
+  EXPECT_THAT(
+      zip_contents,
+      IsSupersetOf({Pair("test_data_collector_1", kTestDataToWriteOnFile)}));
+}
+
+TEST_F(SupportToolHandlerTest, ExportStagesNextToTargetPath) {
+  base::FilePath output_dir = GetPathForOutput().AppendASCII("user_downloads");
+  ASSERT_TRUE(base::CreateDirectory(output_dir));
+
+  base::FilePath observed_staging_dir;
+  SupportToolHandler handler;
+  handler.AddDataCollector(
+      std::make_unique<CustomExportDataCollector>(base::BindOnce(
+          [](base::FilePath* observed, const base::FilePath& staging_dir)
+              -> std::optional<SupportToolError> {
+            *observed = staging_dir;
+            EXPECT_TRUE(
+                base::WriteFile(staging_dir.AppendASCII("log.txt"), "ok"));
+            return std::nullopt;
+          },
+          base::Unretained(&observed_staging_dir))));
+
+  base::test::TestFuture<base::FilePath, std::set<SupportToolError>>
+      test_future;
+  handler.ExportCollectedData(/*pii_types_to_keep=*/{},
+                              output_dir.AppendASCII("packet"),
+                              test_future.GetCallback());
+  ASSERT_FALSE(test_future.Get<0>().empty());
+  EXPECT_TRUE(test_future.Get<1>().empty());
+  EXPECT_EQ(observed_staging_dir.DirName(), output_dir);
+}
+
+#if BUILDFLAG(IS_POSIX)
+
+TEST_F(SupportToolHandlerTest, ExportRefusesFileSymlinkInStagingDir) {
+  base::FilePath secret_file = GetPathForOutput().AppendASCII("fake_id_rsa");
+  ASSERT_TRUE(base::WriteFile(secret_file, "SECRET-PRIVATE-KEY"));
+
+  SupportToolHandler handler;
+  handler.AddDataCollector(
+      std::make_unique<CustomExportDataCollector>(base::BindOnce(
+          [](base::FilePath secret, const base::FilePath& staging_dir)
+              -> std::optional<SupportToolError> {
+            EXPECT_TRUE(base::CreateSymbolicLink(
+                secret, staging_dir.AppendASCII("prefs.json")));
+            return std::nullopt;
+          },
+          secret_file)));
+
+  base::FilePath target_path = GetPathForOutput().AppendASCII("symlink_export");
+  base::test::TestFuture<base::FilePath, std::set<SupportToolError>>
+      test_future;
+  handler.ExportCollectedData(/*pii_types_to_keep=*/{}, target_path,
+                              test_future.GetCallback());
+  EXPECT_TRUE(test_future.Get<0>().empty());
+  ASSERT_FALSE(test_future.Get<1>().empty());
+  EXPECT_EQ(test_future.Get<1>().begin()->error_code,
+            SupportToolErrorCode::kDataExportError);
+  EXPECT_FALSE(
+      base::PathExists(target_path.AddExtension(FILE_PATH_LITERAL(".zip"))));
+}
+
+TEST_F(SupportToolHandlerTest, ExportRefusesDirectorySymlinkInStagingDir) {
+  base::FilePath secret_dir = GetPathForOutput().AppendASCII("secret_dir");
+  ASSERT_TRUE(base::CreateDirectory(secret_dir));
+  ASSERT_TRUE(
+      base::WriteFile(secret_dir.AppendASCII("key.txt"), "SECRET-PRIVATE-KEY"));
+
+  SupportToolHandler handler;
+  handler.AddDataCollector(
+      std::make_unique<CustomExportDataCollector>(base::BindOnce(
+          [](base::FilePath secret, const base::FilePath& staging_dir)
+              -> std::optional<SupportToolError> {
+            EXPECT_TRUE(base::CreateSymbolicLink(
+                secret, staging_dir.AppendASCII("updater")));
+            return std::nullopt;
+          },
+          secret_dir)));
+
+  base::FilePath target_path =
+      GetPathForOutput().AppendASCII("dir_symlink_export");
+  base::test::TestFuture<base::FilePath, std::set<SupportToolError>>
+      test_future;
+  handler.ExportCollectedData(/*pii_types_to_keep=*/{}, target_path,
+                              test_future.GetCallback());
+  EXPECT_TRUE(test_future.Get<0>().empty());
+  ASSERT_FALSE(test_future.Get<1>().empty());
+  EXPECT_EQ(test_future.Get<1>().begin()->error_code,
+            SupportToolErrorCode::kDataExportError);
+  EXPECT_FALSE(
+      base::PathExists(target_path.AddExtension(FILE_PATH_LITERAL(".zip"))));
+  EXPECT_TRUE(base::PathExists(secret_dir.AppendASCII("key.txt")));
+}
+
+TEST_F(SupportToolHandlerTest, ExportRefusesSymlinkDestinationZip) {
+  base::FilePath victim = GetPathForOutput().AppendASCII("victim.txt");
+  ASSERT_TRUE(base::WriteFile(victim, "ORIGINAL-VICTIM-CONTENT"));
+
+  base::FilePath target_path = GetPathForOutput().AppendASCII("packet");
+  base::FilePath zip_link = target_path.AddExtension(FILE_PATH_LITERAL(".zip"));
+  ASSERT_TRUE(base::CreateSymbolicLink(victim, zip_link));
+
+  SupportToolHandler handler;
+  handler.AddDataCollector(
+      std::make_unique<TestDataCollector>("test_data_collector_1", false));
+
+  base::test::TestFuture<base::FilePath, std::set<SupportToolError>>
+      test_future;
+  handler.ExportCollectedData(/*pii_types_to_keep=*/{}, target_path,
+                              test_future.GetCallback());
+  EXPECT_TRUE(test_future.Get<0>().empty());
+  ASSERT_FALSE(test_future.Get<1>().empty());
+  EXPECT_EQ(test_future.Get<1>().begin()->error_code,
+            SupportToolErrorCode::kDataExportError);
+
+  std::string victim_contents;
+  ASSERT_TRUE(base::ReadFileToString(victim, &victim_contents));
+  EXPECT_EQ(victim_contents, "ORIGINAL-VICTIM-CONTENT");
+}
+#endif  // BUILDFLAG(IS_POSIX)

@@ -4,15 +4,18 @@
 
 #include "chrome/browser/support_tool/signin_data_collector.h"
 
+#include <utility>
+
 #include "base/containers/fixed_flat_map.h"
 #include "base/containers/flat_set.h"
-#include "base/files/file_util.h"
+#include "base/files/file_path.h"
 #include "base/json/json_writer.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/about_signin_internals_factory.h"
+#include "chrome/browser/support_tool/data_collector_utils.h"
 #include "components/feedback/redaction_tool/pii_types.h"
 #include "components/signin/core/browser/about_signin_internals.h"
 
@@ -36,11 +39,10 @@ std::string RedactPII(
   return result;
 }
 
-// Writes `signin_json` into a file named "signin.json" in `target_directory`.
+// Exclusively creates "signin.json" in `target_directory` and writes `json`.
 bool WriteFile(std::string json, base::FilePath target_directory) {
-  base::FilePath target_file =
-      target_directory.Append(FILE_PATH_LITERAL("signin.json"));
-  return base::WriteFile(target_file, json);
+  return support_tool::WriteNewFileUnderDirectory(
+      target_directory, base::FilePath(FILE_PATH_LITERAL("signin.json")), json);
 }
 
 }  // namespace
@@ -146,7 +148,7 @@ void SigninDataCollector::OnPIIRedacted(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::MayBlock()},
-      base::BindOnce(&WriteFile, json, target_directory),
+      base::BindOnce(&WriteFile, std::move(json), std::move(target_directory)),
       base::BindOnce(&SigninDataCollector::OnFileWritten,
                      weak_ptr_factory_.GetWeakPtr(),
                      std::move(on_exported_callback)));

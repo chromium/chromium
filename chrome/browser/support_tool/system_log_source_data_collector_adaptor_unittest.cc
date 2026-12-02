@@ -20,6 +20,7 @@
 #include "base/task/thread_pool.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "build/build_config.h"
 #include "chrome/browser/support_tool/data_collector.h"
 #include "components/feedback/redaction_tool/pii_types.h"
 #include "components/feedback/redaction_tool/redaction_tool.h"
@@ -90,6 +91,24 @@ class TestLogSource : public system_logs::SystemLogsSource {
     }
     std::move(callback).Run(std::move(response));
   }
+};
+
+class CustomKeysLogSource : public system_logs::SystemLogsSource {
+ public:
+  explicit CustomKeysLogSource(std::map<std::string, std::string> entries)
+      : SystemLogsSource("Custom Keys Log Source"),
+        entries_(std::move(entries)) {}
+  CustomKeysLogSource(const CustomKeysLogSource&) = delete;
+  CustomKeysLogSource& operator=(const CustomKeysLogSource&) = delete;
+  ~CustomKeysLogSource() override = default;
+
+  void Fetch(system_logs::SysLogsSourceCallback callback) override {
+    auto response = std::make_unique<system_logs::SystemLogsResponse>(entries_);
+    std::move(callback).Run(std::move(response));
+  }
+
+ private:
+  std::map<std::string, std::string> entries_;
 };
 
 }  // namespace
@@ -185,3 +204,138 @@ TEST_F(SystemLogSourceDataCollectorAdaptorTest, CollectAndExportData) {
   }
   EXPECT_THAT(result_contents, ContainerEq(expected_contents));
 }
+
+TEST_F(SystemLogSourceDataCollectorAdaptorTest, ExportRefusesExistingFile) {
+  SystemLogSourceDataCollectorAdaptor data_collector(
+      "System Log Source Data Collector for testing",
+      std::make_unique<TestLogSource>());
+
+  base::test::TestFuture<std::optional<SupportToolError>>
+      test_future_collect_data;
+  data_collector.CollectDataAndDetectPII(test_future_collect_data.GetCallback(),
+                                         task_runner_for_redaction_tool_,
+                                         redaction_tool_container_);
+  ASSERT_EQ(test_future_collect_data.Get(), std::nullopt);
+
+  base::FilePath output_dir = GetTempDirForOutput().AppendASCII("export");
+  ASSERT_TRUE(base::CreateDirectory(output_dir));
+  base::FilePath existing = output_dir.AppendASCII("test-log-source-ip.log");
+  ASSERT_TRUE(base::WriteFile(existing, "ORIGINAL-FILE-CONTENT"));
+
+  base::test::TestFuture<std::optional<SupportToolError>>
+      test_future_export_data;
+  data_collector.ExportCollectedDataWithPII(
+      /*pii_types_to_keep=*/{}, output_dir, task_runner_for_redaction_tool_,
+      redaction_tool_container_, test_future_export_data.GetCallback());
+  std::optional<SupportToolError> error = test_future_export_data.Get();
+  ASSERT_TRUE(error.has_value());
+  EXPECT_EQ(error->error_code, SupportToolErrorCode::kDataCollectorError);
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(existing, &contents));
+  EXPECT_EQ(contents, "ORIGINAL-FILE-CONTENT");
+  // Sibling entry still exports normally.
+  EXPECT_TRUE(
+      base::PathExists(output_dir.AppendASCII("test-log-source-url.log")));
+}
+
+TEST_F(SystemLogSourceDataCollectorAdaptorTest, ExportRefusesUnsafeLogKeys) {
+  std::map<std::string, std::string> entries = {
+      {"../escape", "bad"},
+      {"/abs_escape", "bad"},
+      {"nested/sub", "bad"},
+      {"trailing/", "bad"},
+      {".", "bad"},
+      {"..", "bad"},
+      {"", "bad"},
+      {"non_ascii_\xc3\xa9", "bad"},
+      {std::string("embedded\0nul", 12), "bad"},
+      {"valid_key", "good-log"},
+  };
+#if BUILDFLAG(IS_POSIX)
+  // ChromeOS emits keys containing ':' (e.g. "Local State: settings").
+  entries["Local State: settings"] = "colon-ok";
+#elif BUILDFLAG(IS_WIN)
+  entries["C:drive_rel"] = "bad";
+  entries["ads:stream"] = "bad";
+#endif
+  SystemLogSourceDataCollectorAdaptor data_collector(
+      "Custom log source",
+      std::make_unique<CustomKeysLogSource>(std::move(entries)));
+
+  base::test::TestFuture<std::optional<SupportToolError>> collect_future;
+  data_collector.CollectDataAndDetectPII(collect_future.GetCallback(),
+                                         task_runner_for_redaction_tool_,
+                                         redaction_tool_container_);
+  ASSERT_EQ(collect_future.Get(), std::nullopt);
+
+  base::FilePath output_dir = GetTempDirForOutput().AppendASCII("export");
+  ASSERT_TRUE(base::CreateDirectory(output_dir));
+
+  base::test::TestFuture<std::optional<SupportToolError>> export_future;
+  data_collector.ExportCollectedDataWithPII(
+      /*pii_types_to_keep=*/{}, output_dir, task_runner_for_redaction_tool_,
+      redaction_tool_container_, export_future.GetCallback());
+  std::optional<SupportToolError> error = export_future.Get();
+  ASSERT_TRUE(error.has_value());
+  EXPECT_EQ(error->error_code, SupportToolErrorCode::kDataCollectorError);
+
+  // None of the unsafe keys should have created files or subdirectories.
+  EXPECT_FALSE(
+      base::PathExists(GetTempDirForOutput().AppendASCII("escape.log")));
+  EXPECT_FALSE(base::PathExists(output_dir.AppendASCII("nested")));
+  EXPECT_FALSE(base::PathExists(output_dir.AppendASCII("trailing")));
+  EXPECT_FALSE(base::PathExists(output_dir.AppendASCII("embedded.log")));
+
+  // Valid key still wrote cleanly.
+  std::string valid_contents;
+  ASSERT_TRUE(base::ReadFileToString(output_dir.AppendASCII("valid_key.log"),
+                                     &valid_contents));
+  EXPECT_EQ(valid_contents, "good-log");
+#if BUILDFLAG(IS_POSIX)
+  std::string colon_contents;
+  ASSERT_TRUE(base::ReadFileToString(
+      output_dir.AppendASCII("Local State: settings.log"), &colon_contents));
+  EXPECT_EQ(colon_contents, "colon-ok");
+#endif
+}
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(SystemLogSourceDataCollectorAdaptorTest, ExportRefusesSymlink) {
+  SystemLogSourceDataCollectorAdaptor data_collector(
+      "System Log Source Data Collector for testing",
+      std::make_unique<TestLogSource>());
+
+  base::test::TestFuture<std::optional<SupportToolError>>
+      test_future_collect_data;
+  data_collector.CollectDataAndDetectPII(test_future_collect_data.GetCallback(),
+                                         task_runner_for_redaction_tool_,
+                                         redaction_tool_container_);
+  ASSERT_EQ(test_future_collect_data.Get(), std::nullopt);
+
+  base::FilePath victim = GetTempDirForOutput().AppendASCII("victim.txt");
+  ASSERT_TRUE(base::WriteFile(victim, "ORIGINAL-VICTIM-CONTENT"));
+
+  base::FilePath output_dir = GetTempDirForOutput().AppendASCII("export");
+  ASSERT_TRUE(base::CreateDirectory(output_dir));
+  base::FilePath symlink_path =
+      output_dir.AppendASCII("test-log-source-ip.log");
+  ASSERT_TRUE(base::CreateSymbolicLink(victim, symlink_path));
+
+  base::test::TestFuture<std::optional<SupportToolError>>
+      test_future_export_data;
+  data_collector.ExportCollectedDataWithPII(
+      /*pii_types_to_keep=*/{}, output_dir, task_runner_for_redaction_tool_,
+      redaction_tool_container_, test_future_export_data.GetCallback());
+  std::optional<SupportToolError> error = test_future_export_data.Get();
+  ASSERT_TRUE(error.has_value());
+  EXPECT_EQ(error->error_code, SupportToolErrorCode::kDataCollectorError);
+
+  std::string victim_contents;
+  ASSERT_TRUE(base::ReadFileToString(victim, &victim_contents));
+  EXPECT_EQ(victim_contents, "ORIGINAL-VICTIM-CONTENT");
+  EXPECT_TRUE(base::IsLink(symlink_path));
+  EXPECT_TRUE(
+      base::PathExists(output_dir.AppendASCII("test-log-source-url.log")));
+}
+#endif  // BUILDFLAG(IS_POSIX)

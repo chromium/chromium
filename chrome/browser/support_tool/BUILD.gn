@@ -99,6 +99,7 @@ if (!is_android) {
 
     sources = [
       "data_collector_utils_unittest.cc",
+      "support_packet_metadata_unittest.cc",
       "support_tool_handler_unittest.cc",
       "system_log_source_data_collector_adaptor_unittest.cc",
     ]

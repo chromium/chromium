@@ -12,7 +12,6 @@
 
 #include "base/containers/fixed_flat_map.h"
 #include "base/files/file_path.h"
-#include "base/files/file_util.h"
 #include "base/json/json_writer.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/sequenced_task_runner.h"
@@ -23,6 +22,7 @@
 #include "chrome/browser/policy/policy_ui_utils.h"
 #include "chrome/browser/policy/policy_value_and_status_aggregator.h"
 #include "chrome/browser/support_tool/data_collector.h"
+#include "chrome/browser/support_tool/data_collector_utils.h"
 #include "components/feedback/redaction_tool/pii_types.h"
 #include "components/feedback/redaction_tool/redaction_tool.h"
 #include "components/policy/core/browser/webui/json_generation.h"
@@ -65,12 +65,12 @@ std::optional<redaction::PIIType> GetPIITypeOfStatusField(
              : std::nullopt;
 }
 
-// Opens a file named "policies.json" in `target_directory` and writes
+// Exclusively creates "policies.json" in `target_directory` and writes
 // `policy_data`.
 bool WritePolicyData(std::string policy_data, base::FilePath target_directory) {
-  base::FilePath target_file =
-      target_directory.Append(FILE_PATH_LITERAL("policies.json"));
-  return base::WriteFile(target_file, policy_data);
+  return support_tool::WriteNewFileUnderDirectory(
+      target_directory, base::FilePath(FILE_PATH_LITERAL("policies.json")),
+      policy_data);
 }
 
 }  // namespace
@@ -135,7 +135,8 @@ void PolicyDataCollector::ExportCollectedDataWithPII(
 
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::MayBlock()},
-      base::BindOnce(&WritePolicyData, policy_json, target_directory),
+      base::BindOnce(&WritePolicyData, std::move(policy_json),
+                     std::move(target_directory)),
       base::BindOnce(&PolicyDataCollector::OnFileWritten,
                      weak_ptr_factory_.GetWeakPtr(),
                      std::move(on_exported_callback)));
