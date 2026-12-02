@@ -30,6 +30,10 @@ export function isGlicVersion(): boolean {
   return loadTimeData.getBoolean('isGlicVersion');
 }
 
+export function isOmniboxEverywhereVersion(): boolean {
+  return loadTimeData.getBoolean('isOmniboxEverywhereVersion');
+}
+
 export function isUseRefreshedUI(): boolean {
   return loadTimeData.getBoolean('useRefreshedUI');
 }

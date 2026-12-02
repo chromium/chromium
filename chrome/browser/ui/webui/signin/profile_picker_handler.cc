@@ -265,8 +265,8 @@ void OpenLearnMoreURL(bool is_profile_list_empty,
 
 }  // namespace
 
-ProfilePickerHandler::ProfilePickerHandler(bool is_glic_version)
-    : is_glic_version_(is_glic_version) {}
+ProfilePickerHandler::ProfilePickerHandler(Version version)
+    : version_(version) {}
 
 ProfilePickerHandler::~ProfilePickerHandler() {
   OnJavascriptDisallowed();
@@ -448,12 +448,17 @@ void ProfilePickerHandler::TryLaunchLockedProfile(
   // Reauth attempt.
   if (entry.GetSigninState() != SigninState::kNotSignedIn ||
       entry.CanBeManaged()) {
-    // Glic version cannot run the reauth steps, show a dialog instead that
-    // will redirect the user to the regular version of the picker.
-    if (is_glic_version_) {
+    // Glic and Omnibox Everywhere versions cannot run the reauth steps; show an
+    // error dialog instead.
+    if (version_ == Version::kGlic || version_ == Version::kOmniboxEverywhere) {
+      // TODO(crbug.com/582877335): Use a dedicated Omnibox Everywhere error
+      // message instead of ReauthNotAllowed(), similar to
+      // ReauthNotSupportedByGlicFlow().
       DisplaySigninErrorDialog(
           /*profile_path=*/base::FilePath(),
-          ForceSigninUIError::ReauthNotSupportedByGlicFlow());
+          version_ == Version::kGlic
+              ? ForceSigninUIError::ReauthNotSupportedByGlicFlow()
+              : ForceSigninUIError::ReauthNotAllowed());
       OnResetPickerButtons(false);
       return;
     }
@@ -592,6 +597,9 @@ void ProfilePickerHandler::ResetPickerButtons() {
 
 void ProfilePickerHandler::HandleLaunchGuestProfile(
     const base::ListValue& args) {
+  if (version_ == Version::kGlic || version_ == Version::kOmniboxEverywhere) {
+    return;
+  }
   // TODO(crbug.com/40123459): Add check |IsGuestModeEnabled| once policy
   // checking has been added to the UI.
   ProfilePicker::PickProfile(
@@ -669,6 +677,9 @@ void ProfilePickerHandler::HandleGetAvailableIcons(
 
 void ProfilePickerHandler::HandleContinueWithoutAccount(
     const base::ListValue& args) {
+  if (version_ == Version::kGlic || version_ == Version::kOmniboxEverywhere) {
+    return;
+  }
   CHECK_EQ(1U, args.size());
 
   // profileColor is undefined for the default theme.
@@ -746,6 +757,9 @@ void ProfilePickerHandler::HandleConfirmProfileSwitch(
 
 void ProfilePickerHandler::HandleCancelProfileSwitch(
     const base::ListValue& args) {
+  if (version_ == Version::kGlic || version_ == Version::kOmniboxEverywhere) {
+    return;
+  }
   ProfilePicker::CancelSignInFlow();
 }
 
@@ -845,7 +859,7 @@ void ProfilePickerHandler::HandleUpdateProfileOrder(
 
 void ProfilePickerHandler::HandleOnLearnMoreClicked(
     const base::ListValue& args) {
-  CHECK(is_glic_version_);
+  CHECK(version_ == Version::kGlic);
   CHECK_EQ(0U, args.size());
 
   bool is_profile_list_empty = GetProfilesAttributesForDisplay().empty();
@@ -925,6 +939,9 @@ void ProfilePickerHandler::OnProfileStatisticsReceived(
 
 void ProfilePickerHandler::HandleSelectNewAccount(const base::ListValue& args) {
   AllowJavascript();
+  if (version_ == Version::kGlic || version_ == Version::kOmniboxEverywhere) {
+    return;
+  }
   CHECK_EQ(1U, args.size());
   std::optional<SkColor> profile_color = args[0].GetIfInt();
   if (signin_util::IsForceSigninEnabled()) {
@@ -995,7 +1012,7 @@ ProfilePickerHandler::GetProfilesAttributesForDisplay() {
   // In Glic version, only allow profile entries that are eligible. This may
   // cause the returned profile list to be empty, and will display different
   // strings in the Ui.
-  if (is_glic_version_) {
+  if (version_ == Version::kGlic) {
     std::erase_if(ordered_entries, [](const ProfileAttributesEntry* entry) {
       return !entry->IsGlicEligible();
     });
@@ -1091,7 +1108,7 @@ void ProfilePickerHandler::OnProfileAdded(const base::FilePath& profile_path) {
   if (entry->IsOmitted()) {
     return;
   }
-  if (is_glic_version_ && !entry->IsGlicEligible()) {
+  if (version_ == Version::kGlic && !entry->IsGlicEligible()) {
     return;
   }
 
@@ -1112,7 +1129,8 @@ void ProfilePickerHandler::OnProfileIsOmittedChanged(
           ->GetProfileAttributesStorage()
           .GetProfileAttributesWithPath(profile_path);
   CHECK(entry);
-  if (entry->IsOmitted() || (is_glic_version_ && !entry->IsGlicEligible())) {
+  if (entry->IsOmitted() ||
+      (version_ == Version::kGlic && !entry->IsGlicEligible())) {
     RemoveProfileFromListAndPushUpdates(profile_path);
   } else {
     AddProfileToListAndPushUpdates(profile_path);
@@ -1148,7 +1166,7 @@ void ProfilePickerHandler::OnProfileSupervisedUserIdChanged(
 
 void ProfilePickerHandler::OnProfileIsGlicEligibleChanged(
     const base::FilePath& profile_path) {
-  if (!is_glic_version_) {
+  if (version_ != Version::kGlic) {
     return;
   }
 

@@ -30,7 +30,7 @@ import type {ManageProfilesBrowserProxy, ProfileState} from './manage_profiles_b
 import {ManageProfilesBrowserProxyImpl, ProfileOrderUpdateType} from './manage_profiles_browser_proxy.js';
 import {navigateTo, NavigationMixin, ProfileCreationSteps, Routes} from './navigation_mixin.js';
 import type {ProfileCardElement} from './profile_card.js';
-import {isAskOnStartupAllowed, isGlicVersion, isProfileCreationAllowed, isProfilesReorderingEnabled, isUseRefreshedUI} from './profile_picker_flags.js';
+import {isAskOnStartupAllowed, isGlicVersion, isOmniboxEverywhereVersion, isProfileCreationAllowed, isProfilesReorderingEnabled, isUseRefreshedUI} from './profile_picker_flags.js';
 import {getCss} from './profile_picker_main_view.css.js';
 import {getHtml} from './profile_picker_main_view.html.js';
 import type {SigninErrorDialogElement} from './signin_error_dialog.js';
@@ -99,6 +99,7 @@ export class ProfilePickerMainViewElement extends
   protected accessor profileCreationAllowed_: boolean =
       isProfileCreationAllowed();
   protected accessor isGlic_: boolean = isGlicVersion();
+  private isOmniboxEverywhere_: boolean = isOmniboxEverywhereVersion();
   private manageProfilesBrowserProxy_: ManageProfilesBrowserProxy =
       ManageProfilesBrowserProxyImpl.getInstance();
   private resizeObserver_: ResizeObserver|null = null;
@@ -127,7 +128,7 @@ export class ProfilePickerMainViewElement extends
     this.addWebUiListener('reset-picker-buttons', () => {
       this.enableAllPickerButtons_();
     });
-    if (!this.isGlic_) {
+    if (!this.isGlic_ && !this.isOmniboxEverywhere_) {
       this.addWebUiListener(
           'guest-mode-availability-updated',
           this.maybeUpdateGuestMode_.bind(this));

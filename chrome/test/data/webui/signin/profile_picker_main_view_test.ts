@@ -93,6 +93,7 @@ suite('ProfilePickerMainViewTest', function() {
       profilesReorderingEnabled: true,
       maxProfilesCountToShowOpenAllProfilesButton: 0,
       useRefreshedUI: false,
+      isOmniboxEverywhereVersion: false,
     });
   }
 
@@ -225,6 +226,36 @@ suite('ProfilePickerMainViewTest', function() {
         mainViewElement.shadowRoot.querySelector('profile-card')!.shadowRoot
             .querySelector<HTMLElement>('#hoverUnderline');
     assertTrue(!!hoverUnderline && hoverUnderline?.hidden);
+  });
+
+  test('OmniboxEverywhereDisablesEditAndMenu', async function() {
+    loadTimeData.overrideValues({isOmniboxEverywhereVersion: true});
+    resetTest();
+    await browserProxy.whenCalled('initializeMainView');
+    const profiles = [{
+      profilePath: 'profilePath',
+      localProfileName: 'Profile',
+      isSyncing: true,
+      needsSignin: false,
+      gaiaName: 'User',
+      userName: 'User@example.com',
+      avatarIcon: 'AvatarUrl',
+      avatarBadge: '',
+      profileCardButtonLabel: '',
+      hasEnterpriseLabel: false,
+      hasAvatarRing: false,
+    }];
+    await simulateProfilesListChanged(profiles);
+
+    const profileCard =
+        mainViewElement.shadowRoot.querySelector('profile-card')!;
+    assertTrue(profileCard.$.nameInput.disabled);
+    const hoverUnderline =
+        profileCard.shadowRoot.querySelector<HTMLElement>('#hoverUnderline');
+    assertTrue(!!hoverUnderline && hoverUnderline.hidden);
+    const profileCardMenu =
+        profileCard.shadowRoot.querySelector<HTMLElement>('profile-card-menu');
+    assertTrue(!!profileCardMenu && profileCardMenu.hidden);
   });
 
   test('EditLocalProfileName', async function() {

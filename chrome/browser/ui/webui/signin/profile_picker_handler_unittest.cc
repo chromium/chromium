@@ -73,15 +73,15 @@ void VerifyProfileEntry(const base::DictValue& dict,
 
 class ProfilePickerHandlerTest : public testing::Test {
  public:
-  explicit ProfilePickerHandlerTest(bool is_glic_version = false)
-      : is_glic_version_(is_glic_version),
-        profile_manager_(TestingBrowserProcess::GetGlobal()) {
-  }
+  explicit ProfilePickerHandlerTest(ProfilePickerHandler::Version version =
+                                        ProfilePickerHandler::Version::kRegular)
+      : version_(version),
+        profile_manager_(TestingBrowserProcess::GetGlobal()) {}
 
   void SetUp() override {
     ASSERT_TRUE(profile_manager_.SetUp());
 
-    handler_ = std::make_unique<ProfilePickerHandler>(is_glic_version_);
+    handler_ = std::make_unique<ProfilePickerHandler>(version_);
     web_ui_profile_ = GetWebUIProfile();
     web_ui_.set_web_contents(
         web_contents_factory_.CreateWebContents(web_ui_profile_));
@@ -167,7 +167,7 @@ class ProfilePickerHandlerTest : public testing::Test {
   }
 
  private:
-  const bool is_glic_version_;
+  const ProfilePickerHandler::Version version_;
 
   content::BrowserTaskEnvironment task_environment_;
   TestingProfileManager profile_manager_;
@@ -577,7 +577,7 @@ TEST_F(ProfilePickerHandlerTest, ProfilesOrderChangedExternally) {
 class ProfilePickerHandlerGlicVersionTest : public ProfilePickerHandlerTest {
  public:
   ProfilePickerHandlerGlicVersionTest()
-      : ProfilePickerHandlerTest(/*is_glic_version=*/true) {}
+      : ProfilePickerHandlerTest(ProfilePickerHandler::Version::kGlic) {}
 };
 
 TEST_F(ProfilePickerHandlerGlicVersionTest, FilteringProfileEntries) {
@@ -862,5 +862,62 @@ TEST_F(ProfilePickerHandlerTest, ResetPickerButtons) {
   web_ui()->ClearTrackedCalls();
   handler()->ResetPickerButtons();
   EXPECT_FALSE(handler()->IsJavascriptAllowed());
+  EXPECT_TRUE(web_ui()->call_data().empty());
+}
+
+class ProfilePickerHandlerOmniboxEverywhereVersionTest
+    : public ProfilePickerHandlerTest {
+ public:
+  ProfilePickerHandlerOmniboxEverywhereVersionTest()
+      : ProfilePickerHandlerTest(
+            ProfilePickerHandler::Version::kOmniboxEverywhere) {}
+};
+
+TEST_F(ProfilePickerHandlerOmniboxEverywhereVersionTest, AllProfilesDisplayed) {
+  ProfileAttributesEntry* profile_a = CreateTestingProfile("A");
+  ProfileAttributesEntry* profile_b = CreateTestingProfile("B");
+
+  InitializeMainViewAndVerifyProfileList({profile_a, profile_b});
+}
+
+TEST_F(ProfilePickerHandlerOmniboxEverywhereVersionTest,
+       LockedProfileReauthShowsReauthNotAllowed) {
+  signin_util::ScopedForceSigninSetterForTesting force_signin_setter{true};
+  ProfileAttributesEntry* entry = CreateTestingProfile("LockedProfile");
+  InitializeMainViewAndVerifyProfileList({entry});
+
+  entry->SetActiveTimeToNow();
+  entry->LockForceSigninProfile(true);
+  entry->SetAuthInfo(GaiaId("gaia_id"), u"user@gmail.com",
+                     /*is_consented_primary_account=*/false);
+  web_ui()->ClearTrackedCalls();
+
+  base::ListValue args;
+  args.Append(base::FilePathToValue(entry->GetPath()));
+  web_ui()->HandleReceivedMessage("launchSelectedProfile", args);
+
+  ForceSigninUIError::UiTexts expected_error =
+      ForceSigninUIError::ReauthNotAllowed().GetErrorTexts();
+  ASSERT_EQ(web_ui()->call_data().size(), 2u);
+  EXPECT_EQ("display-signin-error-dialog",
+            web_ui()->call_data()[0]->arg1()->GetString());
+  EXPECT_EQ(base::UTF16ToUTF8(expected_error.first),
+            web_ui()->call_data()[0]->arg2()->GetString());
+  EXPECT_EQ("reset-picker-buttons",
+            web_ui()->call_data()[1]->arg1()->GetString());
+  EXPECT_FALSE(web_ui()->call_data()[1]->arg2()->GetBool());
+}
+
+TEST_F(ProfilePickerHandlerOmniboxEverywhereVersionTest,
+       DisabledActionsAreNoOps) {
+  ProfileAttributesEntry* profile_a = CreateTestingProfile("A");
+  InitializeMainViewAndVerifyProfileList({profile_a});
+  web_ui()->ClearTrackedCalls();
+
+  web_ui()->HandleReceivedMessage("selectNewAccount", base::ListValue());
+  web_ui()->HandleReceivedMessage("continueWithoutAccount", base::ListValue());
+  web_ui()->HandleReceivedMessage("launchGuestProfile", base::ListValue());
+  web_ui()->HandleReceivedMessage("cancelProfileSwitch", base::ListValue());
+
   EXPECT_TRUE(web_ui()->call_data().empty());
 }

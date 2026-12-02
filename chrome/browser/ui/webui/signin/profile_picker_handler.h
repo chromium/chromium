@@ -59,7 +59,13 @@ class ProfilePickerHandler : public content::WebUIMessageHandler,
                              public content::WebContentsObserver,
                              public ProfileAttributesStorage::Observer {
  public:
-  explicit ProfilePickerHandler(bool is_glic_version);
+  enum class Version {
+    kRegular,
+    kGlic,
+    kOmniboxEverywhere,
+  };
+
+  explicit ProfilePickerHandler(Version version);
 
   ProfilePickerHandler(const ProfilePickerHandler&) = delete;
   ProfilePickerHandler& operator=(const ProfilePickerHandler&) = delete;
@@ -210,7 +216,7 @@ class ProfilePickerHandler : public content::WebUIMessageHandler,
   // profiles and glic ineligible profiles if applicable.
   std::vector<ProfileAttributesEntry*> GetProfilesAttributesForDisplay();
 
-  const bool is_glic_version_;
+  const Version version_;
 
   // Observes changes to profile attributes, and notifies the WebUI.
   base::ScopedObservation<ProfileAttributesStorage,
