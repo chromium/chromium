@@ -178,8 +178,9 @@ class OverlayPresenterImpl : public OverlayPresenter,
   // set when `presenting_` is set to true, and is reset to nullptr when
   // `presenting_` is reset to false.  May be different from GetActiveRequest()
   // if the front request of the active WebState's request queue is updated
-  // while overlay UI is be presented.
-  raw_ptr<OverlayRequest> presented_request_ = nullptr;
+  // while overlay UI is be presented.  A WeakPtr since the request is owned
+  // by its queue or by `removed_request_awaiting_dismissal_`.
+  base::WeakPtr<OverlayRequest> presented_request_;
   // Whether the WebState that owns `presented_request_` is being detached.
   bool detaching_presenting_web_state_ = false;
   // Used to extend the lifetime of an OverlayRequest after being removed from

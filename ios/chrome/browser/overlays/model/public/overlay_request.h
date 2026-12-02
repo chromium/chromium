@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/memory/weak_ptr.h"
 #include "base/supports_user_data.h"
 #include "base/types/id_type.h"
 
@@ -61,6 +62,9 @@ class OverlayRequest {
 
   // Returns the request identifier.
   virtual OverlayRequestId GetRequestId() const = 0;
+
+  // Returns a weak pointer to the request.
+  virtual base::WeakPtr<OverlayRequest> GetWeakPtr() = 0;
 
  protected:
   OverlayRequest() = default;

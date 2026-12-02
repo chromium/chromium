@@ -106,9 +106,11 @@ void OverlayPresenterImpl::SetPresentationContext(
   presentation_context_ = presentation_context;
 
   // Reset `presenting` since it was tracking the status for the previous
-  // delegate's presentation context.
+  // delegate's presentation context. The previous context's dismissal callbacks
+  // are ignored, so state awaiting them must be reset too.
   presenting_ = false;
   presented_request_ = nullptr;
+  detached_queue_replaced_delegate_ = false;
   previously_presented_requests_.clear();
 
   if (presentation_context_) {
@@ -182,8 +184,10 @@ void OverlayPresenterImpl::SetActiveWebState(web::WebState* web_state) {
   // If presenting_ is true and the previously active request is not the
   // currently presented request, this is likely because the presenting overlay
   // is still in the process of being dismissed and multiple tabs have been
-  // opened in the process.
-  if (previously_active_request != presented_request_) {
+  // opened in the process. There is also nothing to dismiss if the presented
+  // request was already released because its queue's delegate was replaced.
+  if (!presented_request_ ||
+      previously_active_request != presented_request_.get()) {
     return;
   }
 
@@ -191,7 +195,6 @@ void OverlayPresenterImpl::SetActiveWebState(web::WebState* web_state) {
   // presented UI needs to be dismissed before the next overlay for the new
   // active WebState can be shown.  The new active WebState's overlays will be
   // presented when the previous overlay's dismissal callback is executed.
-  DCHECK(previously_active_request);
   if (should_cancel_ui) {
     CancelOverlayUIForRequest(previously_active_request);
   } else {
@@ -267,7 +270,7 @@ void OverlayPresenterImpl::PresentOverlayForActiveRequest() {
   // marked as showing an Overlay.
   DCHECK(!presenting_);
   presenting_ = true;
-  presented_request_ = request;
+  presented_request_ = request->GetWeakPtr();
 
   // Notify the observers that the overlay UI is about to be shown.
   bool initial_presentation = !previously_presented_requests_.contains(request);
@@ -300,7 +303,7 @@ void OverlayPresenterImpl::OverlayWasPresented(
     OverlayPresentationContext* presentation_context,
     OverlayRequest* request) {
   DCHECK_EQ(presentation_context_, presentation_context);
-  DCHECK_EQ(presented_request_, request);
+  DCHECK_EQ(presented_request_.get(), request);
   for (auto& observer : observers_) {
     if (observer.GetRequestSupport(this)->IsRequestSupported(request)) {
       observer.DidShowOverlay(this, request);
@@ -334,7 +337,10 @@ void OverlayPresenterImpl::OverlayWasDismissed(
     return;
   }
 
-  OverlayRequest* request = presented_request_;
+  // `presented_request_` is a WeakPtr, so it is null if the presented request
+  // was destroyed before this presenter released it, which must not happen.
+  // The CHECKs below catch such lifetime bugs before `request` is used.
+  OverlayRequest* request = presented_request_.get();
   if (!request && removed_request_awaiting_dismissal_ &&
       removed_request_awaiting_dismissal_->GetRequestId() == request_id) {
     request = removed_request_awaiting_dismissal_.get();
@@ -352,7 +358,8 @@ void OverlayPresenterImpl::OverlayWasDismissed(
     queue->PopFrontRequest();
     // Popping the request should transfer ownership of the request to the
     // OverlayPresenter until the completion of DidHideOverlay() observer
-    // callbacks below.
+    // callbacks below, rather than destroy it.
+    CHECK(presented_request_);
     DCHECK_EQ(removed_request_awaiting_dismissal_.get(), request);
   }
 
@@ -467,7 +474,7 @@ void OverlayPresenterImpl::OverlayRequestRemoved(
     std::unique_ptr<OverlayRequest> request,
     bool cancelled) {
   OverlayRequest* removed_request = request.get();
-  if (presented_request_ == removed_request) {
+  if (presented_request_.get() == removed_request) {
     removed_request_awaiting_dismissal_ = std::move(request);
     if (detached_presenting_request_queue_) {
       detached_presenting_request_queue_ = nullptr;
@@ -483,7 +490,8 @@ void OverlayPresenterImpl::OverlayRequestQueueWillReplaceDelegate(
     OverlayRequestQueueImpl* queue) {
   // `presented_request_` is not necessarily the front request: a request may
   // have been inserted in front of it while its UI is being hidden.
-  if (!presented_request_ || !queue->ContainsRequest(presented_request_)) {
+  if (!presented_request_ ||
+      !queue->ContainsRequest(presented_request_.get())) {
     return;
   }
   // If `presented_request_` is in the queue that is replacing this presenter
@@ -492,8 +500,8 @@ void OverlayPresenterImpl::OverlayRequestQueueWillReplaceDelegate(
   // and reset its reference.
   for (auto& observer : observers_) {
     if (observer.GetRequestSupport(this)->IsRequestSupported(
-            presented_request_)) {
-      observer.DidHideOverlay(this, presented_request_);
+            presented_request_.get())) {
+      observer.DidHideOverlay(this, presented_request_.get());
     }
   }
   presented_request_ = nullptr;
@@ -534,9 +542,9 @@ void OverlayPresenterImpl::RequestAddedToQueue(OverlayRequestQueueImpl* queue,
   // be hidden so that the UI for `request` can be presented.
   bool should_dismiss_for_inserted_request =
       presented_request_ && queue->size() > 1 &&
-      queue->GetRequest(/*index=*/1) == presented_request_;
+      queue->GetRequest(/*index=*/1) == presented_request_.get();
   if (should_dismiss_for_inserted_request) {
-    presentation_context_->HideOverlayUI(presented_request_);
+    presentation_context_->HideOverlayUI(presented_request_.get());
   }
 }
 
@@ -555,9 +563,9 @@ void OverlayPresenterImpl::
   // Hide the presented overlay UI if the presentation context is transitioning
   // to a state where that UI is not supported.
   if (presented_request_ && !presentation_context->CanShowUIForRequest(
-                                presented_request_, capabilities)) {
+                                presented_request_.get(), capabilities)) {
     DCHECK(presenting_);
-    presentation_context_->HideOverlayUI(presented_request_);
+    presentation_context_->HideOverlayUI(presented_request_.get());
   }
 }
 

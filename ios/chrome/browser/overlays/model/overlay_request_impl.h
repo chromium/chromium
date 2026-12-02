@@ -20,6 +20,7 @@ class OverlayRequestImpl : public OverlayRequest,
   OverlayCallbackManager* GetCallbackManager() override;
   web::WebState* GetQueueWebState() override;
   OverlayRequestId GetRequestId() const override;
+  base::WeakPtr<OverlayRequest> GetWeakPtr() override;
   base::SupportsUserData* data() override;
 
  private:
@@ -34,6 +35,7 @@ class OverlayRequestImpl : public OverlayRequest,
   const OverlayRequestId request_id_;
   base::WeakPtr<web::WebState> queue_web_state_;
   OverlayCallbackManagerImpl callback_manager_;
+  base::WeakPtrFactory<OverlayRequestImpl> weak_factory_{this};
 };
 
 #endif  // IOS_CHROME_BROWSER_OVERLAYS_MODEL_OVERLAY_REQUEST_IMPL_H_

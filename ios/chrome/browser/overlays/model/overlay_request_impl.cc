@@ -41,6 +41,10 @@ OverlayRequestId OverlayRequestImpl::GetRequestId() const {
   return request_id_;
 }
 
+base::WeakPtr<OverlayRequest> OverlayRequestImpl::GetWeakPtr() {
+  return weak_factory_.GetWeakPtr();
+}
+
 base::SupportsUserData* OverlayRequestImpl::data() {
   return this;
 }
