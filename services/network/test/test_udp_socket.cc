@@ -4,7 +4,10 @@
 
 #include "services/network/test/test_udp_socket.h"
 
+#include <utility>
+
 #include "base/notimplemented.h"
+#include "net/base/net_errors.h"
 
 namespace network {
 
@@ -37,6 +40,13 @@ void TestUDPSocket::SetSendBufferSize(int32_t send_buffer_size,
 void TestUDPSocket::SetReceiveBufferSize(int32_t receive_buffer_size,
                                          SetSendBufferSizeCallback callback) {
   NOTIMPLEMENTED();
+}
+
+void TestUDPSocket::SetDiffServCodePoint(
+    uint8_t dscp,
+    SetDiffServCodePointCallback callback) {
+  // DSCP is best effort, so report success rather than dropping the callback.
+  std::move(callback).Run(net::OK);
 }
 
 void TestUDPSocket::JoinGroup(

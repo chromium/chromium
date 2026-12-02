@@ -15,6 +15,7 @@
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
 #include "net/log/net_log.h"
+#include "net/socket/diff_serv_code_point.h"
 #include "net/socket/udp_socket.h"
 
 namespace network {
@@ -91,6 +92,9 @@ class SocketWrapperImpl : public UDPSocket::SocketWrapper {
   int SetReceiveBufferSize(int receive_buffer_size) override {
     return socket_.SetReceiveBufferSize(
         ClampUDPBufferSize(receive_buffer_size));
+  }
+  int SetDiffServCodePoint(net::DiffServCodePoint dscp) override {
+    return socket_.SetDiffServCodePoint(dscp);
   }
   int JoinGroup(const net::IPAddress& group_address,
                 const std::optional<net::IPAddress>& source_address) override {
@@ -243,6 +247,23 @@ void UDPSocket::SetReceiveBufferSize(int32_t receive_buffer_size,
     return;
   }
   int net_result = wrapped_socket_->SetReceiveBufferSize(receive_buffer_size);
+  std::move(callback).Run(net_result);
+}
+
+void UDPSocket::SetDiffServCodePoint(uint8_t dscp,
+                                     SetDiffServCodePointCallback callback) {
+  if (!IsConnectedOrBound()) {
+    std::move(callback).Run(net::ERR_UNEXPECTED);
+    return;
+  }
+  // DSCP is a 6-bit field.
+  constexpr uint8_t kMaxDscp = 63;
+  if (dscp > kMaxDscp) {
+    std::move(callback).Run(net::ERR_INVALID_ARGUMENT);
+    return;
+  }
+  int net_result = wrapped_socket_->SetDiffServCodePoint(
+      static_cast<net::DiffServCodePoint>(dscp));
   std::move(callback).Run(net_result);
 }
 

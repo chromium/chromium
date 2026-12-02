@@ -38,6 +38,7 @@ class UDPSocketTestHelper {
   int SetBroadcastSync(bool broadcast);
   int SetSendBufferSizeSync(int send_buffer_size);
   int SetReceiveBufferSizeSync(int receive_buffer_size);
+  int SetDiffServCodePointSync(uint8_t dscp);
   int JoinGroupSync(
       const net::IPAddress& group_address,
       const std::optional<net::IPAddress>& source_address = std::nullopt);

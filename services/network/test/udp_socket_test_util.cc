@@ -86,6 +86,12 @@ int UDPSocketTestHelper::SetReceiveBufferSizeSync(int receive_buffer_size) {
   return future.Take();
 }
 
+int UDPSocketTestHelper::SetDiffServCodePointSync(uint8_t dscp) {
+  NetErrorFuture future;
+  socket_->SetDiffServCodePoint(dscp, future.GetCallback());
+  return future.Take();
+}
+
 int UDPSocketTestHelper::JoinGroupSync(
     const net::IPAddress& group_address,
     const std::optional<net::IPAddress>& source_address) {

@@ -21,6 +21,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "net/base/net_errors.h"
+#include "net/socket/diff_serv_code_point.h"
 #include "net/socket/udp_socket.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
@@ -72,6 +73,9 @@ class SocketWrapperTestImpl : public UDPSocket::SocketWrapper {
   int SetBroadcast(bool broadcast) override { NOTREACHED(); }
   int SetSendBufferSize(int send_buffer_size) override { NOTREACHED(); }
   int SetReceiveBufferSize(int receive_buffer_size) override { NOTREACHED(); }
+  int SetDiffServCodePoint(net::DiffServCodePoint dscp) override {
+    NOTREACHED();
+  }
   int JoinGroup(const net::IPAddress& group_address,
                 const std::optional<net::IPAddress>& source_address) override {
     NOTREACHED();
@@ -291,6 +295,8 @@ TEST_F(UDPSocketTest, TestUnexpectedSequences) {
   EXPECT_EQ(net::ERR_UNEXPECTED, helper.SetBroadcastSync(true));
   EXPECT_EQ(net::ERR_UNEXPECTED, helper.SetSendBufferSizeSync(4096));
   EXPECT_EQ(net::ERR_UNEXPECTED, helper.SetReceiveBufferSizeSync(4096));
+  EXPECT_EQ(net::ERR_UNEXPECTED,
+            helper.SetDiffServCodePointSync(net::DSCP_AF41));
 
   // Now Bind() the socket.
   ASSERT_EQ(net::OK, helper.BindSync(local_addr, nullptr, &local_addr));
@@ -308,6 +314,35 @@ TEST_F(UDPSocketTest, TestUnexpectedSequences) {
 
   // Re-Bind() is okay.
   ASSERT_EQ(net::OK, helper.BindSync(local_addr, nullptr, &local_addr));
+}
+
+// Tests that SetDiffServCodePoint() validates its argument and is forwarded to
+// the underlying socket once it is bound.
+TEST_F(UDPSocketTest, TestSetDiffServCodePoint) {
+  mojo::Remote<mojom::UDPSocket> socket_remote;
+  factory()->CreateUDPSocket(socket_remote.BindNewPipeAndPassReceiver(),
+                             mojo::NullRemote());
+  test::UDPSocketTestHelper helper(&socket_remote);
+  net::IPEndPoint local_addr(GetLocalHostWithAnyPort());
+  ASSERT_EQ(net::OK, helper.BindSync(local_addr, nullptr, &local_addr));
+
+  // DSCP is a 6-bit field, so anything above 63 is rejected.
+  EXPECT_EQ(net::ERR_INVALID_ARGUMENT, helper.SetDiffServCodePointSync(64));
+  EXPECT_EQ(net::ERR_INVALID_ARGUMENT, helper.SetDiffServCodePointSync(255));
+
+#if BUILDFLAG(IS_WIN)
+  // Windows sets DSCP through qWAVE, which some Windows editions lack.
+  for (net::DiffServCodePoint dscp :
+       {net::DSCP_AF41, net::DSCP_EF, net::DSCP_DEFAULT}) {
+    const int result = helper.SetDiffServCodePointSync(dscp);
+    EXPECT_TRUE(result == net::OK || result == net::ERR_NOT_IMPLEMENTED)
+        << net::ErrorToString(result);
+  }
+#else
+  EXPECT_EQ(net::OK, helper.SetDiffServCodePointSync(net::DSCP_AF41));
+  EXPECT_EQ(net::OK, helper.SetDiffServCodePointSync(net::DSCP_EF));
+  EXPECT_EQ(net::OK, helper.SetDiffServCodePointSync(net::DSCP_DEFAULT));
+#endif
 }
 
 // Tests that if the underlying socket implementation's Send() returned

@@ -53,6 +53,12 @@ void FakeUdpSocket::SetReceiveBufferSize(int32_t receive_buffer_size,
   NOTREACHED();
 }
 
+void FakeUdpSocket::SetDiffServCodePoint(
+    uint8_t dscp,
+    SetDiffServCodePointCallback callback) {
+  NOTREACHED();
+}
+
 void FakeUdpSocket::JoinGroup(
     const net::IPAddress& group_address,
     const std::optional<net::IPAddress>& source_address,

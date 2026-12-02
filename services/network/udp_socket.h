@@ -17,6 +17,7 @@
 #include "net/base/address_family.h"
 #include "net/base/completion_once_callback.h"
 #include "net/base/ip_endpoint.h"
+#include "net/socket/diff_serv_code_point.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/mojom/address_family.mojom.h"
 #include "services/network/public/mojom/ip_endpoint.mojom.h"
@@ -63,6 +64,7 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) UDPSocket : public mojom::UDPSocket {
     virtual int SetBroadcast(bool broadcast) = 0;
     virtual int SetSendBufferSize(int send_buffer_size) = 0;
     virtual int SetReceiveBufferSize(int receive_buffer_size) = 0;
+    virtual int SetDiffServCodePoint(net::DiffServCodePoint dscp) = 0;
     virtual int JoinGroup(
         const net::IPAddress& group_address,
         const std::optional<net::IPAddress>& source_address) = 0;
@@ -95,6 +97,8 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) UDPSocket : public mojom::UDPSocket {
                          SetSendBufferSizeCallback callback) override;
   void SetReceiveBufferSize(int32_t receive_buffer_size,
                             SetSendBufferSizeCallback callback) override;
+  void SetDiffServCodePoint(uint8_t dscp,
+                            SetDiffServCodePointCallback callback) override;
   void JoinGroup(const net::IPAddress& group_address,
                  const std::optional<net::IPAddress>& source_address,
                  JoinGroupCallback callback) override;

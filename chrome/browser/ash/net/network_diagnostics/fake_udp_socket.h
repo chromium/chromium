@@ -43,6 +43,8 @@ class FakeUdpSocket : public network::mojom::UDPSocket {
                          SetSendBufferSizeCallback callback) override;
   void SetReceiveBufferSize(int32_t receive_buffer_size,
                             SetSendBufferSizeCallback callback) override;
+  void SetDiffServCodePoint(uint8_t dscp,
+                            SetDiffServCodePointCallback callback) override;
   void JoinGroup(const net::IPAddress& group_address,
                  const std::optional<net::IPAddress>& source_address,
                  JoinGroupCallback callback) override;

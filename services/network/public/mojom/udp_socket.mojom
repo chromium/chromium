@@ -123,6 +123,15 @@ interface UDPSocket {
   // See |UDPSocketOptions::receive_buffer_size| for more information.
   SetReceiveBufferSize(int32 receive_buffer_size) => (int32 result);
 
+  // Sets the Differentiated Services Code Point (DSCP) on outgoing packets,
+  // as described in RFC 2474. `dscp` is the 6-bit code point, so it must be
+  // in the range [0, 63]. The ECN bits are left unchanged. Should only be
+  // called after Bind() or Connect(). Returns a net error code.
+  // Some platforms do not support DSCP, or only approximate the requested
+  // value. If the value cannot be set, this returns a net error and the socket
+  // keeps working without DSCP marking.
+  SetDiffServCodePoint(uint8 dscp) => (int32 result);
+
   // Joins a multicast group. If |source_address| is provided, only traffic
   // from that source is received (source-specific multicast). Calling
   // JoinGroup multiple times with different source addresses for the same
