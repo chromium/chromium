@@ -135,6 +135,7 @@
                      promoAction:promoAction
                     signinIntent:AddAccountSigninIntent::kAddAccount
                   prefilledEmail:nil
+             optionalHistorySync:YES
             continuationProvider:DoNothingContinuationProvider()];
   __weak __typeof(self) weakSelf = self;
   _addAccountSigninCoordinator.signinCompletion =

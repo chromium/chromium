@@ -176,6 +176,8 @@ class PrefRegistrySyncable;
 // `contextStyle` is used to customize content on screens.
 // `accessPoint` access point from the sign-in where is started.
 // `promoAction` is promo button used to trigger the sign-in.
+// When `optionalHistorySync` is YES, the history sync opt-in can be skipped if
+// the user previously declined it too often.
 // The owner must be aware that the authentication view may have disappeared
 // silently if `viewWillPersist` is NO.
 + (SigninCoordinator*)
@@ -190,6 +192,8 @@ class PrefRegistrySyncable;
                                              promoAction:
                                                  (signin_metrics::PromoAction)
                                                      promoAction
+                                     optionalHistorySync:
+                                         (BOOL)optionalHistorySync
                                     continuationProvider:
                                         (const ChangeProfileContinuationProvider&)
                                             continuationProvider;

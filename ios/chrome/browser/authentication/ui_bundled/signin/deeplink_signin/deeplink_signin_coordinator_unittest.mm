@@ -126,6 +126,7 @@ TEST_F(DeeplinkSigninCoordinatorTest, AddAccountWithInvalidIdentityCancels) {
                                                PROMO_ACTION_NO_SIGNIN_PROMO
                               signinIntent:AddAccountSigninIntent::kAddAccount
                             prefilledEmail:fake_identity_.userEmail
+                       optionalHistorySync:YES
                       continuationProvider:*provider])
       .andReturn(add_account_coordinator_mock_);
 

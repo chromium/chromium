@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 
 #import "components/signin/public/base/signin_metrics.h"
+#import "components/sync/base/user_selectable_type.h"
+#import "ios/chrome/browser/authentication/history_sync/public/pref_names.h"
 #import "ios/chrome/browser/authentication/test/expected_signin_histograms.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey_ui_test_util.h"
@@ -35,10 +37,14 @@ FakeSystemIdentity* const kPrimaryIdentity =
 
 @implementation PostRestoreSigninTestCase
 
-- (void)setUp {
-  [super setUp];
-
+// Signs in with `kPrimaryIdentity`, sets pre-restore history/tabs sync state,
+// and relaunches Chrome to simulate a device restore.
+- (void)simulatePostRestoreWithHistorySyncEnabled:(BOOL)historySyncEnabled {
   [SigninEarlGrey signinWithFakeIdentity:kPrimaryIdentity];
+  [SigninEarlGrey setSelectedType:syncer::UserSelectableType::kHistory
+                          enabled:historySyncEnabled];
+  [SigninEarlGrey setSelectedType:syncer::UserSelectableType::kTabs
+                          enabled:historySyncEnabled];
 
   // Create the config to relaunch Chrome without `kPrimaryIdentity` to simulate
   // the restore.
@@ -66,8 +72,8 @@ FakeSystemIdentity* const kPrimaryIdentity =
       assertWithMatcher:grey_sufficientlyVisible()];
 }
 
-// Test that continue opens the add account view.
-- (void)testContinue {
+// Taps 'Continue' on the post-restore alert and re-adds `kPrimaryIdentity`.
+- (void)tapContinueAndAddPrimaryAccount {
   // Tap on 'Continue' to present the add account view. `kPrimaryIdentity` has
   // no given name, so the button uses the short label.
   [[EarlGrey
@@ -78,13 +84,23 @@ FakeSystemIdentity* const kPrimaryIdentity =
 
   // Add back `kPrimaryIdentity`.
   [SigninEarlGreyUI addFakeAccountInFakeAddAccountMenu:kPrimaryIdentity];
+}
 
-  // Decline History Sync.
-  [[[EarlGrey
-      selectElementWithMatcher:chrome_test_util::ButtonStackSecondaryButton()]
-         usingSearchAction:chrome_test_util::HistoryOptInScrollDown()
-      onElementWithMatcher:chrome_test_util::HistoryOptInPromoMatcher()]
-      performAction:grey_tap()];
+// Verifies sign-in completion, histograms, and the resulting history/tabs sync
+// state.
+- (void)verifyPostRestoreSigninWithHistorySyncEnabled:(BOOL)expectedEnabled {
+  [SigninEarlGrey verifySignedInWithFakeIdentity:kPrimaryIdentity];
+  GREYAssertEqual(
+      [SigninEarlGrey
+          isSelectedTypeEnabled:syncer::UserSelectableType::kHistory],
+      expectedEnabled,
+      expectedEnabled ? @"History sync should be enabled."
+                      : @"History sync should be disabled.");
+  GREYAssertEqual(
+      [SigninEarlGrey isSelectedTypeEnabled:syncer::UserSelectableType::kTabs],
+      expectedEnabled,
+      expectedEnabled ? @"Tabs sync should be enabled."
+                      : @"Tabs sync should be disabled.");
 
   ExpectedSigninHistograms* expecteds = [[ExpectedSigninHistograms alloc]
       initWithAccessPoint:signin_metrics::AccessPoint::
@@ -96,8 +112,68 @@ FakeSystemIdentity* const kPrimaryIdentity =
   [SigninEarlGrey assertExpectedSigninHistograms:expecteds];
 }
 
-// Test that cancel does not opens the add account view.
+// Taps 'Continue', re-adds `kPrimaryIdentity`, accepts or declines History
+// Sync, and verifies sign-in histograms and the resulting history/tabs sync
+// state.
+- (void)continueSignInAndAcceptHistorySync:(BOOL)acceptHistorySync {
+  [self tapContinueAndAddPrimaryAccount];
+
+  id<GREYMatcher> buttonMatcher =
+      acceptHistorySync ? chrome_test_util::ButtonStackPrimaryButton()
+                        : chrome_test_util::ButtonStackSecondaryButton();
+  [[[EarlGrey selectElementWithMatcher:buttonMatcher]
+         usingSearchAction:chrome_test_util::HistoryOptInScrollDown()
+      onElementWithMatcher:chrome_test_util::HistoryOptInPromoMatcher()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
+                      chrome_test_util::HistoryOptInPromoMatcher()];
+
+  [self verifyPostRestoreSigninWithHistorySyncEnabled:acceptHistorySync];
+}
+
+// Tests that declining History Sync keeps History and Tabs Sync disabled even
+// when it was enabled before device restore.
+- (void)testContinueDeclineHistorySyncWhenPreviouslyEnabled {
+  [self simulatePostRestoreWithHistorySyncEnabled:YES];
+  [self continueSignInAndAcceptHistorySync:NO];
+}
+
+// Tests that accepting History Sync keeps History and Tabs Sync enabled even
+// when it was disabled before device restore.
+- (void)testContinueAcceptHistorySyncWhenPreviouslyDisabled {
+  [self simulatePostRestoreWithHistorySyncEnabled:NO];
+  [self continueSignInAndAcceptHistorySync:YES];
+}
+
+// Tests that History Sync opt-in is still presented when it was enabled before
+// restore even if the decline limit was previously reached, and respects a
+// subsequent decline.
+- (void)testContinueShowsHistorySyncWhenPreviouslyEnabledAtDeclineLimit {
+  [ChromeEarlGrey
+      setIntegerValue:2
+          forUserPref:history_sync_prefs::kHistorySyncSuccessiveDeclineCount];
+  [self simulatePostRestoreWithHistorySyncEnabled:YES];
+  [self continueSignInAndAcceptHistorySync:NO];
+}
+
+// Tests that History Sync opt-in is skipped when it was disabled before restore
+// and the decline limit was previously reached.
+- (void)testContinueSkipsHistorySyncWhenPreviouslyDisabledAtDeclineLimit {
+  [ChromeEarlGrey
+      setIntegerValue:2
+          forUserPref:history_sync_prefs::kHistorySyncSuccessiveDeclineCount];
+  [self simulatePostRestoreWithHistorySyncEnabled:NO];
+  [self tapContinueAndAddPrimaryAccount];
+
+  [self verifyPostRestoreSigninWithHistorySyncEnabled:NO];
+  [[EarlGrey
+      selectElementWithMatcher:chrome_test_util::HistoryOptInPromoMatcher()]
+      assertWithMatcher:grey_notVisible()];
+}
+
+// Tests that cancel does not open the add account view.
 - (void)testCancel {
+  [self simulatePostRestoreWithHistorySyncEnabled:NO];
   // Tap on 'Cancel' to present the add account view.
   [[EarlGrey selectElementWithMatcher:
                  chrome_test_util::AlertItemWithAccessibilityLabelId(

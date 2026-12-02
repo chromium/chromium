@@ -12,10 +12,6 @@ namespace signin {
 class IdentityManager;
 }  // namespace signin
 
-namespace syncer {
-class SyncService;
-}  // namespace syncer
-
 class AuthenticationService;
 class PrefService;
 @protocol SceneSignInCommands;
@@ -27,10 +23,10 @@ class PrefService;
 // necessary data and functionality to power both variations of this promo.
 @interface PostRestoreSignInProvider : NSObject <StandardPromoAlertProvider>
 
-- (instancetype)initWithSyncService:(syncer::SyncService*)syncService
-              authenticationService:(AuthenticationService*)authService
-                    identityManager:(signin::IdentityManager*)identityManager
-                        prefService:(PrefService*)prefService
+- (instancetype)
+    initWithAuthenticationService:(AuthenticationService*)authService
+                  identityManager:(signin::IdentityManager*)identityManager
+                      prefService:(PrefService*)prefService
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;

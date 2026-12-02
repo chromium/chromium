@@ -7,15 +7,11 @@
 #import "base/check_op.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
-#import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/identity_manager/account_info.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
-#import "components/sync/service/sync_service.h"
-#import "components/sync/service/sync_user_settings.h"
-#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
 #import "ios/chrome/browser/post_restore_signin/ui_bundled/metrics.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/promo_config.h"
@@ -26,7 +22,6 @@
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/signin/model/signin_util.h"
-#import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/common/ui/promo_style/promo_style_view_controller.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -44,8 +39,6 @@
 @end
 
 @implementation PostRestoreSignInProvider {
-  // Used to configure history and tab sync settings upon sign-in completion.
-  raw_ptr<syncer::SyncService> _syncService;
   // Used to retrieve user's signed-in state.
   raw_ptr<AuthenticationService> _authService;
   // Used to query account info and verify sign-in status.
@@ -58,12 +51,11 @@
 
 #pragma mark - Initializers
 
-- (instancetype)initWithSyncService:(syncer::SyncService*)syncService
-              authenticationService:(AuthenticationService*)authService
-                    identityManager:(signin::IdentityManager*)identityManager
-                        prefService:(PrefService*)prefService {
+- (instancetype)
+    initWithAuthenticationService:(AuthenticationService*)authService
+                  identityManager:(signin::IdentityManager*)identityManager
+                      prefService:(PrefService*)prefService {
   if ((self = [super init])) {
-    _syncService = syncService;
     _authService = authService;
     _identityManager = identityManager;
     _prefService = prefService;
@@ -178,33 +170,14 @@
 - (void)showSignin {
   CHECK(self.sceneSignInHandler, base::NotFatalUntil::M160);
 
-  __weak __typeof(self) weakSelf = self;
-  SigninCoordinatorCompletionCallback completion =
-      ^(SigninCoordinator* coordinator,
-        SigninCoordinatorResultOrIdentity result) {
-        if (result.has_value()) {
-          [weakSelf signinDone];
-        }
-      };
   ShowSigninCommand* command = [[ShowSigninCommand alloc]
       initWithOperation:AuthenticationOperation::kResignin
-               identity:nil
             accessPoint:signin_metrics::AccessPoint::
-                            kPostDeviceRestoreSigninPromo
-            promoAction:signin_metrics::PromoAction::
-                            PROMO_ACTION_NO_SIGNIN_PROMO
-             completion:completion];
+                            kPostDeviceRestoreSigninPromo];
+  // Users who had history sync enabled before restore should still be shown the
+  // History Sync opt-in screen even if the decline limit was reached.
+  command.optionalHistorySync = !_historySyncEnabled;
   [self.sceneSignInHandler showSignin:command baseViewController:nil];
-}
-
-- (void)signinDone {
-  if (![self isSignedIn]) {
-    NOTREACHED();
-  }
-  _syncService->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kHistory, _historySyncEnabled);
-  _syncService->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kTabs, _historySyncEnabled);
 }
 
 // Returns true if the user is signed-in.

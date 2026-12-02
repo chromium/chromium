@@ -48,6 +48,7 @@ class AddAccountSigninCoordinatorTest : public PlatformTest {
                                        PROMO_ACTION_NO_SIGNIN_PROMO
                       signinIntent:AddAccountSigninIntent::kAddAccount
                     prefilledEmail:nil
+               optionalHistorySync:YES
               continuationProvider:DoNothingContinuationProvider()];
 
     add_account_signin_manager_mock_ =

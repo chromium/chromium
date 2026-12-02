@@ -2510,6 +2510,7 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
                                               contextStyle:contextStyle
                                                accessPoint:accessPoint
                                                promoAction:promoAction
+                                       optionalHistorySync:YES
                                       continuationProvider:
                                           DoNothingContinuationProvider()];
   __weak __typeof(self) weakSelf = self;

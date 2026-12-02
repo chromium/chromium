@@ -85,6 +85,8 @@ using signin_metrics::PromoAction;
                                                                    .accessPoint
                                                    promoAction:command
                                                                    .promoAction
+                                           optionalHistorySync:
+                                               command.optionalHistorySync
                                           continuationProvider:
                                               command
                                                   .changeProfileContinuationProvider];
@@ -255,6 +257,7 @@ using signin_metrics::PromoAction;
                      promoAction:PromoAction::PROMO_ACTION_NO_SIGNIN_PROMO
                     signinIntent:AddAccountSigninIntent::kAddAccount
                   prefilledEmail:email
+             optionalHistorySync:YES
             continuationProvider:continuationProvider];
 }
 
@@ -282,6 +285,7 @@ using signin_metrics::PromoAction;
                      promoAction:promoAction
                     signinIntent:AddAccountSigninIntent::kPrimaryAccountReauth
                   prefilledEmail:nil
+             optionalHistorySync:YES
             continuationProvider:continuationProvider];
 }
 
@@ -295,6 +299,8 @@ using signin_metrics::PromoAction;
                                                  (AccessPoint)accessPoint
                                              promoAction:
                                                  (PromoAction)promoAction
+                                     optionalHistorySync:
+                                         (BOOL)optionalHistorySync
                                     continuationProvider:
                                         (const ChangeProfileContinuationProvider&)
                                             continuationProvider {
@@ -309,6 +315,7 @@ using signin_metrics::PromoAction;
                      promoAction:promoAction
                     signinIntent:AddAccountSigninIntent::kResignin
                   prefilledEmail:nil
+             optionalHistorySync:optionalHistorySync
             continuationProvider:continuationProvider];
 }
 

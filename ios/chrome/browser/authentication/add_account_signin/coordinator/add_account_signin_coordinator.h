@@ -34,6 +34,9 @@
 //     change this email. If the user changes the email and finishes the flow
 //     successfully, the coordinator flow is successful and the sign-in callback
 //     returns the added identity.
+// `optionalHistorySync` is only used when `signinIntent` is `kResignin`, and
+//     must be YES for other intents. When YES, the history sync opt-in can be
+//     skipped if the user previously declined it too often.
 - (instancetype)
     initWithBaseViewController:(UIViewController*)viewController
                        browser:(Browser*)browser
@@ -42,6 +45,7 @@
                    promoAction:(signin_metrics::PromoAction)promoAction
                   signinIntent:(AddAccountSigninIntent)signinIntent
                 prefilledEmail:(NSString*)prefilledEmail
+           optionalHistorySync:(BOOL)optionalHistorySync
           continuationProvider:
               (const ChangeProfileContinuationProvider&)continuationProvider
     NS_DESIGNATED_INITIALIZER;

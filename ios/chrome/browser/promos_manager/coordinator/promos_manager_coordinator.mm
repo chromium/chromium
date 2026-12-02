@@ -20,7 +20,6 @@
 #import "components/feature_engagement/public/tracker.h"
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/base/signin_switches.h"
-#import "components/sync/service/sync_service.h"
 #import "ios/chrome/app/tests_hook.h"
 #import "ios/chrome/browser/app_store_rating/coordinator/app_store_rating_display_handler.h"
 #import "ios/chrome/browser/app_store_rating/model/features.h"
@@ -75,7 +74,6 @@
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
-#import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/whats_new/coordinator/promo/whats_new_promo_display_handler.h"
 #import "ios/chrome/browser/whats_new/coordinator/whats_new_util.h"
 #import "ios/chrome/common/ui/confirmation_alert/confirmation_alert_action_handler.h"
@@ -676,11 +674,11 @@
   // Post-restore sign-in promo handler.
   PostRestoreSignInProvider* postRestoreSignInProvider =
       [[PostRestoreSignInProvider alloc]
-            initWithSyncService:SyncServiceFactory::GetForProfile(profile)
-          authenticationService:AuthenticationServiceFactory::GetForProfile(
-                                    profile)
-                identityManager:IdentityManagerFactory::GetForProfile(profile)
-                    prefService:profile->GetPrefs()];
+          initWithAuthenticationService:AuthenticationServiceFactory::
+                                            GetForProfile(profile)
+                        identityManager:IdentityManagerFactory::GetForProfile(
+                                            profile)
+                            prefService:profile->GetPrefs()];
   postRestoreSignInProvider.sceneSignInHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), SceneSignInCommands);
   _alertProviderPromos[promos_manager::Promo::PostRestoreSignInAlert] =

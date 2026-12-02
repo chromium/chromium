@@ -70,6 +70,8 @@ using signin_metrics::PromoAction;
   AddAccountSigninMediator* _mediator;
   // Email to pre-fill.
   NSString* _prefilledEmail;
+  // Whether the history sync opt-in step is optional (for `kResignin`).
+  BOOL _optionalHistorySync;
   BOOL _stopped;
 }
 
@@ -82,6 +84,7 @@ using signin_metrics::PromoAction;
                                promoAction:(PromoAction)promoAction
                               signinIntent:(AddAccountSigninIntent)signinIntent
                             prefilledEmail:(NSString*)email
+                       optionalHistorySync:(BOOL)optionalHistorySync
                       continuationProvider:
                           (const ChangeProfileContinuationProvider&)
                               continuationProvider {
@@ -92,10 +95,13 @@ using signin_metrics::PromoAction;
   if (self) {
     CHECK(continuationProvider);
     CHECK(viewController);
+    CHECK(optionalHistorySync ||
+          signinIntent == AddAccountSigninIntent::kResignin);
     _continuationProvider = continuationProvider;
     _signinIntent = signinIntent;
     _promoAction = promoAction;
     _prefilledEmail = [email copy];
+    _optionalHistorySync = optionalHistorySync;
   }
   return self;
 }
@@ -390,9 +396,9 @@ using signin_metrics::PromoAction;
     return;
   }
 
-  if (history_sync::GetSkipReason(_syncService, _authenticationService,
-                                  self.profile->GetPrefs(), YES) !=
-      history_sync::HistorySyncSkipReason::kNone) {
+  if (history_sync::GetSkipReason(
+          _syncService, _authenticationService, self.profile->GetPrefs(),
+          _optionalHistorySync) != history_sync::HistorySyncSkipReason::kNone) {
     [self addAccountDoneWithSigninResult:std::move(result)];
     return;
   }
@@ -402,7 +408,7 @@ using signin_metrics::PromoAction;
                          browser:self.browser
                    showUserEmail:NO
                signOutIfDeclined:NO
-                      isOptional:YES
+                      isOptional:_optionalHistorySync
                     contextStyle:self.contextStyle
                      accessPoint:self.accessPoint];
   self.historySyncPopupCoordinator.delegate = self;

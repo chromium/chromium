@@ -512,10 +512,9 @@ constexpr char kPreviewGaiaId[] = "preview_gaia";
   }
 
   PostRestoreSignInProvider* provider = [[PostRestoreSignInProvider alloc]
-        initWithSyncService:nullptr
-      authenticationService:nullptr
-            identityManager:nullptr
-                prefService:_previewPrefService.get()];
+      initWithAuthenticationService:nullptr
+                    identityManager:nullptr
+                        prefService:_previewPrefService.get()];
   [self presentAlertProviderPromo:provider];
 }
 

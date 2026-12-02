@@ -9,7 +9,6 @@
 #import "base/test/scoped_feature_list.h"
 #import "components/signin/public/base/signin_pref_names.h"
 #import "components/signin/public/base/signin_switches.h"
-#import "components/sync/test/sync_user_settings_mock.h"
 #import "components/sync/test/test_sync_service.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/post_restore_signin/ui_bundled/metrics.h"
@@ -20,6 +19,7 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 #import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
+#import "ios/chrome/browser/shared/public/commands/show_signin_command.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
@@ -61,11 +61,7 @@ class PostRestoreSignInProviderTest : public PlatformTest {
     auth_service_ = AuthenticationServiceFactory::GetForProfile(profile_);
 
     SetFakePreRestoreAccountInfo();
-    provider_ = [[PostRestoreSignInProvider alloc]
-          initWithSyncService:SyncServiceFactory::GetForProfile(profile_)
-        authenticationService:auth_service_
-              identityManager:IdentityManagerFactory::GetForProfile(profile_)
-                  prefService:pref_service_];
+    RecreateProvider();
   }
 
   void TearDown() override {
@@ -77,15 +73,22 @@ class PostRestoreSignInProviderTest : public PlatformTest {
     PlatformTest::TearDown();
   }
 
-  void SetFakePreRestoreAccountInfo() {
+  void RecreateProvider() {
+    provider_ = [[PostRestoreSignInProvider alloc]
+        initWithAuthenticationService:auth_service_
+                      identityManager:IdentityManagerFactory::GetForProfile(
+                                          profile_)
+                          prefService:pref_service_];
+  }
+
+  void SetFakePreRestoreAccountInfo(bool history_sync_enabled = false) {
     AccountInfo account_info =
         AccountInfo::Builder(GaiaId(kFakePreRestoreAccountGaiaId),
                              kFakePreRestoreAccountEmail)
             .SetGivenName(kFakePreRestoreAccountGivenName)
             .SetFullName(kFakePreRestoreAccountFullName)
             .Build();
-    StorePreRestoreIdentity(pref_service_, account_info,
-                            /*history_sync_enabled=*/false);
+    StorePreRestoreIdentity(pref_service_, account_info, history_sync_enabled);
   }
 
   void ClearUserName() {
@@ -96,11 +99,7 @@ class PostRestoreSignInProviderTest : public PlatformTest {
     StorePreRestoreIdentity(pref_service_, account_info,
                             /*history_sync_enabled=*/false);
     // Reinstantiate a provider so that it picks up the changes.
-    provider_ = [[PostRestoreSignInProvider alloc]
-          initWithSyncService:SyncServiceFactory::GetForProfile(profile_)
-        authenticationService:auth_service_
-              identityManager:IdentityManagerFactory::GetForProfile(profile_)
-                  prefService:pref_service_];
+    RecreateProvider();
   }
 
   void SetupMockHandler() {
@@ -118,6 +117,21 @@ class PostRestoreSignInProviderTest : public PlatformTest {
     system_identity_manager->AddIdentity(fake_identity);
     auth_service_->SignIn(fake_identity,
                           signin_metrics::AccessPoint::kStartPage);
+  }
+
+  void ExpectShowSigninWithOptionalHistorySync(bool expected_optional) {
+    OCMExpect([mock_scene_sign_in_handler_
+                showSignin:[OCMArg checkWithBlock:^BOOL(
+                                       ShowSigninCommand* command) {
+                  return command.operation ==
+                             AuthenticationOperation::kResignin &&
+                         command.accessPoint ==
+                             signin_metrics::AccessPoint::
+                                 kPostDeviceRestoreSigninPromo &&
+                         command.optionalHistorySync == expected_optional &&
+                         command.completion == nil;
+                }]
+        baseViewController:nil]);
   }
 
  protected:
@@ -138,11 +152,24 @@ TEST_F(PostRestoreSignInProviderTest, hasIdentifierAlert) {
             promos_manager::Promo::PostRestoreSignInAlert);
 }
 
-// Tests the default action.
-TEST_F(PostRestoreSignInProviderTest, standardPromoAlertDefaultAction) {
+// Tests that the default action requests optional history sync when history
+// sync was disabled before restore.
+TEST_F(PostRestoreSignInProviderTest,
+       DefaultActionRequestsOptionalHistorySyncWhenDisabled) {
   SetupMockHandler();
-  OCMExpect([mock_scene_sign_in_handler_ showSignin:[OCMArg any]
-                                 baseViewController:nil]);
+  ExpectShowSigninWithOptionalHistorySync(/*expected_optional=*/true);
+  [provider_ standardPromoAlertDefaultAction];
+  EXPECT_OCMOCK_VERIFY(mock_scene_sign_in_handler_);
+}
+
+// Tests that the default action requests required history sync when history
+// sync was enabled before restore.
+TEST_F(PostRestoreSignInProviderTest,
+       DefaultActionRequestsRequiredHistorySyncWhenEnabled) {
+  SetFakePreRestoreAccountInfo(/*history_sync_enabled=*/true);
+  RecreateProvider();
+  SetupMockHandler();
+  ExpectShowSigninWithOptionalHistorySync(/*expected_optional=*/false);
   [provider_ standardPromoAlertDefaultAction];
   EXPECT_OCMOCK_VERIFY(mock_scene_sign_in_handler_);
 }
