@@ -191,6 +191,7 @@ HttpServerProperties::~HttpServerProperties() {
 void HttpServerProperties::Clear(base::OnceClosure callback) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   server_info_map_.Clear();
+  servers_requiring_http_11_.Clear();
   broken_alternative_services_.Clear();
   canonical_alt_svc_map_.clear();
   last_local_address_when_quic_worked_ = IPAddress();

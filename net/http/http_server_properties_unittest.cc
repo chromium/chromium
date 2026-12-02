@@ -3488,6 +3488,41 @@ TEST_F(HttpServerPropertiesTest, RequiresHTTP11) {
   }
 }
 
+TEST_F(HttpServerPropertiesTest, ClearRequiresHTTP11) {
+  AddScopedFeatureList().InitAndEnableFeature(
+      features::kPartitionConnectionsByNetworkIsolationKey);
+
+  HttpServerProperties properties(/*pref_delegate=*/nullptr,
+                                  /*net_log=*/nullptr, test_tick_clock_,
+                                  &test_clock_);
+
+  const url::SchemeHostPort kServer1("https", "foo.test", 443);
+  const url::SchemeHostPort kServer2("https", "bar.test", 443);
+  const url::SchemeHostPort kServer2Wss("wss", "bar.test", 443);
+
+  properties.SetHTTP11Required(kServer1, network_anonymization_key1_);
+  properties.SetHTTP11Required(kServer1, network_anonymization_key2_);
+  properties.SetHTTP11Required(kServer2Wss, network_anonymization_key1_);
+
+  ExpectHttp11Required(properties, kServer1, network_anonymization_key1_);
+  ExpectHttp11Required(properties, kServer1, network_anonymization_key2_);
+  ExpectHttp11Required(properties, kServer2, network_anonymization_key1_);
+  ExpectHttp11Required(properties, kServer2Wss, network_anonymization_key1_);
+
+  base::RunLoop run_loop;
+  properties.Clear(run_loop.QuitClosure());
+  run_loop.Run();
+
+  ExpectHttp11NotRequired(properties, kServer1, network_anonymization_key1_);
+  ExpectHttp11NotRequired(properties, kServer1, network_anonymization_key2_);
+  ExpectHttp11NotRequired(properties, kServer2, network_anonymization_key1_);
+  ExpectHttp11NotRequired(properties, kServer2Wss, network_anonymization_key1_);
+
+  // Ensure entries can still be added after Clear().
+  properties.SetHTTP11Required(kServer1, network_anonymization_key1_);
+  ExpectHttp11Required(properties, kServer1, network_anonymization_key1_);
+}
+
 TEST_F(HttpServerPropertiesTest, TryQuicByDefault) {
   const url::SchemeHostPort kHttpsServer1("https", "foo.test", 443);
   const url::SchemeHostPort kHttpsServer2("https", "bar.test", 8443);

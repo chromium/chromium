@@ -3684,13 +3684,24 @@ TEST_F(NetworkContextTest, ClearHttpServerPropertiesInMemory) {
       network_context->url_request_context()
           ->http_server_properties()
           ->GetSupportsSpdy(kSchemeHostPort, net::NetworkAnonymizationKey()));
+  EXPECT_FALSE(
+      network_context->url_request_context()
+          ->http_server_properties()
+          ->RequiresHTTP11(kSchemeHostPort, net::NetworkAnonymizationKey()));
   network_context->url_request_context()
       ->http_server_properties()
       ->SetSupportsSpdy(kSchemeHostPort, net::NetworkAnonymizationKey(), true);
+  network_context->url_request_context()
+      ->http_server_properties()
+      ->SetHTTP11Required(kSchemeHostPort, net::NetworkAnonymizationKey());
   EXPECT_TRUE(
       network_context->url_request_context()
           ->http_server_properties()
           ->GetSupportsSpdy(kSchemeHostPort, net::NetworkAnonymizationKey()));
+  EXPECT_TRUE(
+      network_context->url_request_context()
+          ->http_server_properties()
+          ->RequiresHTTP11(kSchemeHostPort, net::NetworkAnonymizationKey()));
 
   base::RunLoop run_loop;
   network_context->ClearNetworkingHistoryBetween(
@@ -3701,6 +3712,10 @@ TEST_F(NetworkContextTest, ClearHttpServerPropertiesInMemory) {
       network_context->url_request_context()
           ->http_server_properties()
           ->GetSupportsSpdy(kSchemeHostPort, net::NetworkAnonymizationKey()));
+  EXPECT_FALSE(
+      network_context->url_request_context()
+          ->http_server_properties()
+          ->RequiresHTTP11(kSchemeHostPort, net::NetworkAnonymizationKey()));
 }
 
 // Checks that ClearNetworkingHistoryBetween() clears network quality prefs.
