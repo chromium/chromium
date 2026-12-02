@@ -2885,7 +2885,7 @@ deps = {
     Var('pdfium_git') + '/pdfium.git' + '@' +  Var('pdfium_revision'),
 
   'src/third_party/perfetto':
-    Var('chromium_git') + '/external/github.com/google/perfetto.git' + '@' + 'a15170a32d256e168dd69adb23985ca4d4e8506e',
+    Var('chromium_git') + '/external/github.com/google/perfetto.git' + '@' + 'afb3e864dd6d9246c35405d59affe3c58676e757',
 
   'src/base/tracing/test/data': {
     'bucket': 'perfetto',
