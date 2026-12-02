@@ -3775,6 +3775,12 @@
       status: "stable",
     },
     {
+      // Keeps InlineNodeData intact when InlineNode::SetTextWithOffset() bails
+      // out on a variable-length text-transform. https://crbug.com/591244133
+      name: "InlineNodeSetTextKeepData",
+      status: "stable",
+    },
+    {
       name: "InlineScriptCacheHint",
       status: "experimental",
     },
