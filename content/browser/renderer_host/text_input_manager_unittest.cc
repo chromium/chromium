@@ -816,8 +816,8 @@ TEST_F(TextInputManagerTest, EditContextSelectionBoundsClampedToControlBounds) {
 }
 
 // Runs |callback| the first time an observer is told about an update for
-// |target_view|, simulating a nested message loop (e.g. a third-party IME)
-// running arbitrary tasks from inside the notification.
+// |target_view|, simulating synchronous re-entrancy from inside the
+// notification (see content/browser/SECURITY.md).
 class ReentrantUpdateObserver : public TextInputManager::Observer {
  public:
   ReentrantUpdateObserver(RenderWidgetHostViewBase* target_view,
@@ -887,10 +887,9 @@ class TextInputManagerReentrancyTest : public TextInputManagerTest {
 
 // Regression test for crbug.com/568937999. When a newly focused view replaces
 // the active view, observers are notified that the previously active view lost
-// its text input state. An observer that runs a nested message loop can close
-// the tab, destroying the WebContents and its TextInputManager.
-// UpdateTextInputState() must not touch the destroyed TextInputManager after
-// that notification returns.
+// its text input state. An observer may synchronously destroy the WebContents
+// and its TextInputManager. UpdateTextInputState() must not touch the
+// destroyed TextInputManager after that notification returns.
 TEST_F(TextInputManagerReentrancyTest,
        WebContentsDestroyedDuringActiveViewReset) {
   ASSERT_NO_FATAL_FAILURE(SetUpMainAndChild());
@@ -907,8 +906,8 @@ TEST_F(TextInputManagerReentrancyTest,
   EXPECT_TRUE(contents_deleted);
 }
 
-// Same as above, but the nested message loop only unregisters the newly
-// focused child view without destroying it (e.g. the view moving to another
+// Same as above, but the observer only unregisters the newly focused child
+// view without destroying it (e.g. the view moving to another
 // TextInputManager). The TextInputManager survives, and the still-alive,
 // focused view must not become the active view of a TextInputManager it is no
 // longer registered with.

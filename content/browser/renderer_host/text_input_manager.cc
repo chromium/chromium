@@ -335,10 +335,11 @@ void TextInputManager::UpdateTextInputState(
       new_edit_context_region != view_state.edit_context_selection_region;
   view_state.edit_context_selection_region = std::move(new_edit_context_region);
 
-  // Observers can run nested message loops (e.g. a third-party IME pumping
-  // messages inside InputMethod::OnTextInputTypeChanged()). Those can destroy
-  // the WebContents, and with it |this|, or unregister |view|. Re-validate
-  // both after every notification below before touching any state.
+  // Observers may synchronously destroy the WebContents, and with it |this|,
+  // or unregister |view| (e.g. via native window, focus, or input-method
+  // callbacks reached from InputMethod::OnTextInputTypeChanged(); see
+  // content/browser/SECURITY.md). Re-validate both after every notification
+  // below before touching any state.
   base::WeakPtr<TextInputManager> weak_this = weak_ptr_factory_.GetWeakPtr();
   base::WeakPtr<RenderWidgetHostViewBase> weak_view = view->GetWeakPtr();
 
@@ -585,8 +586,8 @@ void TextInputManager::SyncActiveViewWithFocus(
   }
 
   // Re-verify IsViewFocused(focused_view) in case the observer notification
-  // above ran a nested message loop that changed focus again, or focused_view
-  // is not connected to a focused root widget.
+  // above synchronously changed focus again, or focused_view is not connected
+  // to a focused root widget.
   if (active_view_ || !weak_focused_view || !IsRegistered(focused_view) ||
       !IsViewFocused(focused_view)) {
     return;
