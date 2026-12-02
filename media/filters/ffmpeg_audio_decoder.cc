@@ -366,14 +366,7 @@ bool FFmpegAudioDecoder::OnNewFrame(const DecoderBuffer& buffer,
   if (unread_frames > 0)
     output->TrimEnd(unread_frames);
 
-  // FFmpeg will silently discard opus preroll without providing an updated
-  // timestamp. To avoid double discard, we clamp to zero here.
-  auto time_info = AudioDiscardHelper::TimeInfo::FromBuffer(buffer);
-  if (config_.should_discard_decoder_delay() &&
-      config_.codec() == AudioCodec::kOpus &&
-      time_info.timestamp < base::TimeDelta()) {
-    time_info.timestamp = base::TimeDelta();
-  }
+  const auto time_info = AudioDiscardHelper::TimeInfo::FromBuffer(buffer);
 
   *decoded_frame_this_loop = true;
   if (discard_helper_->ProcessBuffers(time_info, output.get())) {
@@ -413,21 +406,8 @@ bool FFmpegAudioDecoder::ConfigureDecoder(const AudioDecoderConfig& config) {
   if (!config.should_discard_decoder_delay())
     codec_context_->flags2 |= AV_CODEC_FLAG2_SKIP_MANUAL;
 
-  AVDictionary* codec_options = nullptr;
-  if (config.codec() == AudioCodec::kOpus) {
-    codec_context_->request_sample_fmt = AV_SAMPLE_FMT_FLT;
-
-    // Disable phase inversion to avoid artifacts in mono downmix. See
-    // http://crbug.com/806219
-    if (config.target_output_channel_layout() == ChannelLayoutConfig::Mono()) {
-      int result = av_dict_set(&codec_options, "apply_phase_inv", "0", 0);
-      DCHECK_GE(result, 0);
-    }
-  }
-
   const AVCodec* codec = avcodec_find_decoder(codec_context_->codec_id);
-  if (!codec ||
-      avcodec_open2(codec_context_.get(), codec, &codec_options) < 0) {
+  if (!codec || avcodec_open2(codec_context_.get(), codec, nullptr) < 0) {
 #if DCHECK_ALWAYS_ON
     const AVCodecDescriptor* descriptor =
         avcodec_descriptor_get(codec_context_->codec_id);
@@ -439,8 +419,6 @@ bool FFmpegAudioDecoder::ConfigureDecoder(const AudioDecoderConfig& config) {
     state_ = DecoderState::kUninitialized;
     return false;
   }
-  // Verify avcodec_open2() used all given options.
-  DCHECK_EQ(0, av_dict_count(codec_options));
 
   // Success!
   av_sample_format_ = codec_context_->sample_fmt;
@@ -452,9 +430,7 @@ bool FFmpegAudioDecoder::ConfigureDecoder(const AudioDecoderConfig& config) {
 }
 
 void FFmpegAudioDecoder::ResetTimestampState(const AudioDecoderConfig& config) {
-  // Opus codec delay is handled by ffmpeg.
-  const int codec_delay =
-      config.codec() == AudioCodec::kOpus ? 0 : config.codec_delay();
+  const int codec_delay = config.codec_delay();
   // TODO(crbug.com/498560799): Remove delayed discard functionality now that
   // it's no loner used.
   discard_helper_ = std::make_unique<AudioDiscardHelper>(

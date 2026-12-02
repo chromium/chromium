@@ -13,7 +13,8 @@ use symphonia::core::audio::{
 };
 use symphonia_decoder_bridge::{
     copy_channel_to_slice, copy_samples_to_slice, create_audio_buffer, detect_mpeg_audio_codec_id,
-    ffi, init_symphonia_decoder, SymphoniaRawSampleBuffer,
+    ffi, get_flac_bits_per_sample, get_streaminfo_payload, init_symphonia_decoder,
+    SymphoniaRawSampleBuffer,
 };
 
 fn test_conversion<S, E, F>(
@@ -1568,4 +1569,34 @@ fn test_pcm_decoder_edge_cases_and_shifted_fallback() {
         panic!("expected U8");
     };
     expect_eq!(buf.plane(0).unwrap(), &[0x00, 0x50, 0xF0]);
+}
+
+// Returns a 34-byte FLAC STREAMINFO payload for a 44.1 kHz stereo stream with
+// the given bits per sample.
+fn make_streaminfo(bits_per_sample: u8) -> [u8; 34] {
+    let mut streaminfo = [0u8; 34];
+    // 20-bit sample rate, 3-bit channel count minus one, 5-bit bits per sample
+    // minus one, packed starting at byte 10.
+    let sample_rate: u32 = 44100;
+    let channels_minus_one: u32 = 1;
+    let bps_minus_one = u32::from(bits_per_sample - 1);
+    let packed = (sample_rate << 12) | (channels_minus_one << 9) | (bps_minus_one << 4);
+    streaminfo[10..14].copy_from_slice(&packed.to_be_bytes());
+    streaminfo
+}
+
+#[gtest(SymphoniaDecoderBridgeTest, FlacBitsPerSampleFromStreaminfo)]
+fn test_flac_bits_per_sample_from_streaminfo() {
+    for bits in [8u8, 16, 20, 24, 32] {
+        expect_eq!(get_flac_bits_per_sample(&make_streaminfo(bits)), Some(bits));
+    }
+
+    // The same block behind the "fLaC" marker and metadata block header.
+    let mut with_header = b"fLaC\x80\x00\x00\x22".to_vec();
+    with_header.extend_from_slice(&make_streaminfo(24));
+    expect_eq!(get_flac_bits_per_sample(get_streaminfo_payload(&with_header)), Some(24));
+
+    // Anything that isn't a full STREAMINFO block.
+    expect_eq!(get_flac_bits_per_sample(&[]), None);
+    expect_eq!(get_flac_bits_per_sample(&make_streaminfo(16)[..33]), None);
 }

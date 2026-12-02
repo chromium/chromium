@@ -1170,7 +1170,17 @@ const char* GetAllowedAudioDecoders() {
 #define EXTRA_CODECS
 #endif
 
-  // This should match the configured lists in //third_party/ffmpeg.
+  // Audio decoders that FFmpeg may open. FFmpeg checks this list (set as the
+  // `codec_whitelist`) both when FFmpegAudioDecoder opens a decoder and when
+  // FFmpegDemuxer probes streams in avformat_find_stream_info(), which opens a
+  // decoder internally to fill in stream details such as the sample format.
+  // The list only filters decoders that are compiled in, so beyond matching
+  // the configured lists in //third_party/ffmpeg, it is the main guard for
+  // builds that use a system FFmpeg (see //build/linux/unbundle/ffmpeg.gn).
+  //
+  // TODO(crbug.com/40074653): Reduce this to AAC when the FFmpeg configs are
+  // regenerated without the FLAC, MP3, Opus, PCM, and Vorbis decoders, which
+  // SymphoniaAudioDecoder and OpusAudioDecoder now handle.
   static constexpr std::string_view kAllowedAudioCodecs =
       "vorbis,libopus,flac,pcm_u8,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,"
       "mp3,pcm_s16be,pcm_s24be,pcm_mulaw,pcm_alaw" EXTRA_CODECS;

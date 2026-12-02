@@ -229,7 +229,8 @@ std::string AVErrorToString(int errnum);
 // unit test for more information and code for generating the histogram XML.
 MEDIA_EXPORT int32_t HashCodecName(const char* codec_name);
 
-// Returns the list of allowed decoders for audio.
+// Returns the comma-separated list of audio decoders FFmpeg may open, both in
+// FFmpegAudioDecoder and while probing streams in FFmpegDemuxer.
 MEDIA_EXPORT const char* GetAllowedAudioDecoders();
 
 // Converts an FFmpeg timestamp in the given `time_base` to a `base::TimeDelta`.

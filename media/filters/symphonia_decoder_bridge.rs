@@ -601,6 +601,33 @@ pub fn get_streaminfo_payload(extradata: &[u8]) -> &[u8] {
     stripped
 }
 
+/// Returns the bits per sample from a FLAC STREAMINFO payload, as returned by
+/// `get_streaminfo_payload()`, or `None` if it isn't a full STREAMINFO block.
+///
+/// See https://www.ietf.org/archive/id/draft-ietf-cellar-flac-12.html#name-streaminfo
+pub fn get_flac_bits_per_sample(streaminfo: &[u8]) -> Option<u8> {
+    const STREAMINFO_SIZE: usize = 34;
+    if streaminfo.len() != STREAMINFO_SIZE {
+        return None;
+    }
+    // Bits 100-104 hold the bits per sample minus one.
+    Some((((streaminfo[12] & 0x01) << 4) | (streaminfo[13] >> 4)) + 1)
+}
+
+/// Returns the bytes per output sample to use for `config`.
+///
+/// For FLAC, this comes from the stream's STREAMINFO block rather than the
+/// config, since callers such as WebCodecs can't know the bit depth and pass a
+/// placeholder sample format. Like FFmpeg's FLAC decoder, streams up to 16 bits
+/// decode to 16-bit samples and deeper streams to 32-bit samples.
+fn get_bytes_per_sample(config: &ffi::SymphoniaDecoderConfig) -> u8 {
+    if config.codec != ffi::SymphoniaAudioCodec::Flac {
+        return config.bytes_per_sample;
+    }
+    get_flac_bits_per_sample(get_streaminfo_payload(config.extra_data))
+        .map_or(config.bytes_per_sample, |bits| if bits > 16 { 4 } else { 2 })
+}
+
 /// Detailed status code indicating the result of a decoder initialization
 /// attempt.
 #[derive(Debug, Clone)]
@@ -648,9 +675,9 @@ fn get_extra_data(
     raw_extra_data: &[u8],
 ) -> Result<Option<Box<[u8]>>, SymphoniaInitError> {
     match codec {
-        // Depending on what demuxer implementation was used (and in the case of WebCodecs we may
-        // have no idea), the extra data may need to be stripped of the FLAC magic marker
-        // and / or the metadata block header.
+        // Depending on what demuxer implementation was used (and in the case of
+        // WebCodecs we may have no idea), the extra data may need to be
+        // stripped of the FLAC magic marker and / or the metadata block header.
         ffi::SymphoniaAudioCodec::Flac => {
             let payload = get_streaminfo_payload(raw_extra_data);
             Ok((!payload.is_empty()).then(|| Box::from(payload)))
@@ -664,7 +691,7 @@ impl<'a> TryFrom<&ffi::SymphoniaDecoderConfig<'a>> for AudioCodecParameters {
     type Error = SymphoniaInitError;
 
     fn try_from(value: &ffi::SymphoniaDecoderConfig<'a>) -> Result<Self, Self::Error> {
-        let bits_per_sample: u32 = (value.bytes_per_sample as u32) * u8::BITS;
+        let bits_per_sample: u32 = (get_bytes_per_sample(value) as u32) * u8::BITS;
 
         let extra_data = get_extra_data(value.codec, value.extra_data)?;
 
@@ -753,7 +780,7 @@ fn init_symphonia_decoder_impl(config: &ffi::SymphoniaDecoderConfig) -> InitResu
             codec_params,
             current_codec_id,
             last_mpeg_header_sig: None,
-            bytes_per_sample: config.bytes_per_sample,
+            bytes_per_sample: get_bytes_per_sample(config),
             codec: config.codec,
         }),
     })
