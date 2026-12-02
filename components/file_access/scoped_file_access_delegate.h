@@ -124,21 +124,21 @@ class COMPONENT_EXPORT(FILE_ACCESS) ScopedFileAccessDelegate {
   // Overrides the IO-thread callback invoked by `RequestDefaultFilesAccessIO()`
   // for testing.
   class COMPONENT_EXPORT(FILE_ACCESS)
-      ScopedRequestFilesAccessCallbackForTesting {
+      ScopedRequestDefaultFilesAccessIOCallbackForTesting {
    public:
     // If `restore_original_callback` is set, it restores the original callback.
     // Otherwise, it destroys the original callback when this class is
     // destroyed.
-    explicit ScopedRequestFilesAccessCallbackForTesting(
+    explicit ScopedRequestDefaultFilesAccessIOCallbackForTesting(
         RequestFilesAccessIOCallback callback,
         bool restore_original_callback = true);
 
-    virtual ~ScopedRequestFilesAccessCallbackForTesting();
+    virtual ~ScopedRequestDefaultFilesAccessIOCallbackForTesting();
 
-    ScopedRequestFilesAccessCallbackForTesting(
-        const ScopedRequestFilesAccessCallbackForTesting&) = delete;
-    ScopedRequestFilesAccessCallbackForTesting& operator=(
-        const ScopedRequestFilesAccessCallbackForTesting&) = delete;
+    ScopedRequestDefaultFilesAccessIOCallbackForTesting(
+        const ScopedRequestDefaultFilesAccessIOCallbackForTesting&) = delete;
+    ScopedRequestDefaultFilesAccessIOCallbackForTesting& operator=(
+        const ScopedRequestDefaultFilesAccessIOCallbackForTesting&) = delete;
 
     void RunOriginalCallback(
         const std::vector<base::FilePath>& path,

@@ -315,7 +315,7 @@ TEST_F(DlpScopedFileAccessDelegateTaskTest,
   // request_default_files_access_io_callback_ after destructing
   // DlpScopedFileAccessDelegate.
   file_access::ScopedFileAccessDelegate::
-      ScopedRequestFilesAccessCallbackForTesting file_access_callback(
+      ScopedRequestDefaultFilesAccessIOCallbackForTesting file_access_callback(
           base::BindLambdaForTesting(
               [this, &file_access_callback](
                   const std::vector<base::FilePath>& path,

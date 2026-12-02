@@ -51,6 +51,8 @@ class CONTENT_EXPORT FileURLLoaderObserver
 // filesytem links (e.g. Windows shortcuts) or support directory listing.
 // A directory path will always yield a FILE_NOT_FOUND network error.
 //
+// Must be called on the UI thread.
+//
 // TODO(lukasza): Responding with file contents is (a little bit, not quite)
 // duplicated across FileURLLoaderFactory, ContentURLLoaderFactory and
 // ExtensionURLLoaderFactory.  Consider moving file-handling functionality

@@ -196,7 +196,7 @@ TEST_F(LocalFileStreamReaderTest, ReadAllowedByDataLeakPrevention) {
       base::OnceCallback<void(file_access::ScopedFileAccess)>)>
       callback;
   file_access::ScopedFileAccessDelegate::
-      ScopedRequestFilesAccessCallbackForTesting file_access_callback(
+      ScopedRequestDefaultFilesAccessIOCallbackForTesting file_access_callback(
           callback.Get());
   EXPECT_CALL(
       callback,
@@ -222,7 +222,7 @@ TEST_F(LocalFileStreamReaderTest, ReadBlockedByDataLeakPrevention) {
       base::OnceCallback<void(file_access::ScopedFileAccess)>)>
       callback;
   file_access::ScopedFileAccessDelegate::
-      ScopedRequestFilesAccessCallbackForTesting file_access_callback(
+      ScopedRequestDefaultFilesAccessIOCallbackForTesting file_access_callback(
           callback.Get());
   EXPECT_CALL(
       callback,
@@ -263,7 +263,7 @@ TEST_F(LocalFileStreamReaderTest, ReadBlockedByDataLeakPreventionCallback) {
       base::OnceCallback<void(file_access::ScopedFileAccess)>)>
       callback;
   file_access::ScopedFileAccessDelegate::
-      ScopedRequestFilesAccessCallbackForTesting file_access_callback(
+      ScopedRequestDefaultFilesAccessIOCallbackForTesting file_access_callback(
           callback.Get());
   EXPECT_CALL(
       callback,

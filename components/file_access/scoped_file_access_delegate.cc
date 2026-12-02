@@ -60,8 +60,8 @@ ScopedFileAccessDelegate::RequestFilesAccessIOCallback*
     ScopedFileAccessDelegate::request_default_files_access_io_callback_ =
         nullptr;
 
-ScopedFileAccessDelegate::ScopedRequestFilesAccessCallbackForTesting::
-    ScopedRequestFilesAccessCallbackForTesting(
+ScopedFileAccessDelegate::ScopedRequestDefaultFilesAccessIOCallbackForTesting::
+    ScopedRequestDefaultFilesAccessIOCallbackForTesting(
         RequestFilesAccessIOCallback callback,
         bool restore_original_callback)
     : restore_original_callback_(restore_original_callback) {
@@ -71,8 +71,8 @@ ScopedFileAccessDelegate::ScopedRequestFilesAccessCallbackForTesting::
       new RequestFilesAccessIOCallback(std::move(callback));
 }
 
-ScopedFileAccessDelegate::ScopedRequestFilesAccessCallbackForTesting::
-    ~ScopedRequestFilesAccessCallbackForTesting() {
+ScopedFileAccessDelegate::ScopedRequestDefaultFilesAccessIOCallbackForTesting::
+    ~ScopedRequestDefaultFilesAccessIOCallbackForTesting() {
   if (request_default_files_access_io_callback_) {
     delete request_default_files_access_io_callback_;
   }
@@ -82,8 +82,8 @@ ScopedFileAccessDelegate::ScopedRequestFilesAccessCallbackForTesting::
   request_default_files_access_io_callback_ = original_callback_.release();
 }
 
-void ScopedFileAccessDelegate::ScopedRequestFilesAccessCallbackForTesting::
-    RunOriginalCallback(
+void ScopedFileAccessDelegate::
+    ScopedRequestDefaultFilesAccessIOCallbackForTesting::RunOriginalCallback(
         const std::vector<base::FilePath>& path,
         base::OnceCallback<void(file_access::ScopedFileAccess)> callback) {
   original_callback_->Run(path, std::move(callback));
