@@ -4,24 +4,64 @@
 
 #include "components/cast_receiver/browser/streaming_input_observer.h"
 
+#include <memory>
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/test/run_until.h"
+#include "components/cast_receiver/browser/test/capturing_local_frame.h"
+#include "components/cast_receiver/proto/input_event.pb.h"
 #include "components/cast_receiver/proto/keyboard_input_service.pb.h"
 #include "components/cast_receiver/proto/touch_input_service.pb.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/mock_render_process_host.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
 #include "third_party/blink/public/common/input/web_touch_event.h"
+#include "third_party/blink/public/common/messaging/web_message_port.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/dom_key.h"
 #include "ui/events/types/scroll_types.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace cast_receiver {
+namespace {
+
+// Verifies that `event` is a synthetic BrowserBack keyboard event with
+// `expected_action`.
+void ExpectBrowserBackEvent(const InputEvent& event,
+                            KeyboardEvent::ActionType expected_action) {
+  SCOPED_TRACE(testing::Message() << "expected_action=" << expected_action);
+  ASSERT_TRUE(event.has_keyboard_event());
+  const KeyboardEvent& key_event = event.keyboard_event();
+  EXPECT_EQ(key_event.action_type(), expected_action);
+  EXPECT_EQ(key_event.key_code(), "BrowserBack");
+  EXPECT_EQ(key_event.key_value(), "BrowserBack");
+  EXPECT_EQ(event.timestamp_ms(), key_event.timestamp_ms());
+}
+
+// Returns an InputEventCallback that appends each received event to `events`.
+StreamingInputObserver::InputEventCallback MakeEventRecorder(
+    std::vector<InputEvent>* events) {
+  return base::BindRepeating(
+      [](std::vector<InputEvent>* dest, const InputEvent& event) {
+        dest->push_back(event);
+      },
+      base::Unretained(events));
+}
+
+}  // namespace
 
 class StreamingInputObserverTest : public content::RenderViewHostTestHarness {
  protected:
@@ -58,6 +98,15 @@ class StreamingInputObserverTest : public content::RenderViewHostTestHarness {
       StreamingInputObserver& observer,
       const blink::WebKeyboardEvent& key_event) {
     return observer.HandleKeyEvent(key_event);
+  }
+
+  static bool CanPostBackPressMessage(const StreamingInputObserver& observer) {
+    return observer.back_press_port_.CanPostMessage();
+  }
+
+  static void TriggerDomContentLoaded(StreamingInputObserver& observer,
+                                      content::RenderFrameHost* rfh) {
+    observer.DOMContentLoaded(rfh);
   }
 };
 
@@ -455,6 +504,172 @@ TEST_F(StreamingInputObserverTest, CallbackTriggeredOnMouseEvent) {
   EXPECT_EQ(proto.action_type(), MouseEvent::MOUSE_MOVE);
   EXPECT_FLOAT_EQ(proto.x_ratio(), 0.25f);
   EXPECT_FLOAT_EQ(proto.y_ratio(), 0.20f);
+}
+
+TEST_F(StreamingInputObserverTest,
+       BackPressPortBindsWhenDomAlreadyLoadedAndForwardsBrowserBack) {
+  NavigateAndCommit(GURL("data:text/html,"));
+  CapturingLocalFrame fake_local_frame(main_rfh());
+  std::vector<InputEvent> received_events;
+
+  StreamingInputObserver observer(web_contents(),
+                                  MakeEventRecorder(&received_events));
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return fake_local_frame.post_message_count() == 1; }));
+  EXPECT_EQ(fake_local_frame.last_message(), u"init-back-port");
+  EXPECT_EQ(fake_local_frame.last_source_origin(), std::nullopt);
+  EXPECT_EQ(fake_local_frame.last_target_origin(),
+            main_rfh()->GetLastCommittedOrigin());
+  ASSERT_TRUE(fake_local_frame.transferred_port().IsValid());
+
+  ASSERT_TRUE(fake_local_frame.transferred_port().PostMessage(
+      blink::WebMessagePort::Message(u"BrowserBack")));
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return received_events.size() >= 2; }));
+  ASSERT_EQ(received_events.size(), 2u);
+  ExpectBrowserBackEvent(received_events[0], KeyboardEvent::KEY_DOWN);
+  ExpectBrowserBackEvent(received_events[1], KeyboardEvent::KEY_UP);
+}
+
+TEST_F(StreamingInputObserverTest,
+       BackPressPortIgnoresUnexpectedAndExtraPortMessages) {
+  NavigateAndCommit(GURL("data:text/html,"));
+  CapturingLocalFrame fake_local_frame(main_rfh());
+  std::vector<InputEvent> received_events;
+  StreamingInputObserver observer(web_contents(),
+                                  MakeEventRecorder(&received_events));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return fake_local_frame.post_message_count() == 1; }));
+  ASSERT_TRUE(fake_local_frame.transferred_port().IsValid());
+
+  // Post two invalid messages followed by one valid message, then close the
+  // port. Because Mojo delivers messages in FIFO order before peer closure,
+  // waiting for the observer's port to close guarantees all three messages have
+  // been processed without closing on the invalid ones.
+  ASSERT_TRUE(fake_local_frame.transferred_port().PostMessage(
+      blink::WebMessagePort::Message(u"UnexpectedMessage")));
+  auto [extra_port_a, extra_port_b] = blink::WebMessagePort::CreatePair();
+  ASSERT_TRUE(fake_local_frame.transferred_port().PostMessage(
+      blink::WebMessagePort::Message(u"BrowserBack", std::move(extra_port_a))));
+  ASSERT_TRUE(fake_local_frame.transferred_port().PostMessage(
+      blink::WebMessagePort::Message(u"BrowserBack")));
+  fake_local_frame.transferred_port().Close();
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !CanPostBackPressMessage(observer); }));
+  ASSERT_EQ(received_events.size(), 2u);
+  ExpectBrowserBackEvent(received_events[0], KeyboardEvent::KEY_DOWN);
+  ExpectBrowserBackEvent(received_events[1], KeyboardEvent::KEY_UP);
+}
+
+TEST_F(StreamingInputObserverTest,
+       BackPressPortBindsOnDomContentLoadedAndIsIdempotent) {
+  StreamingInputObserver observer(web_contents(), base::DoNothing());
+  std::unique_ptr<content::NavigationSimulator> navigation =
+      content::NavigationSimulator::CreateBrowserInitiated(
+          GURL("data:text/html,"), web_contents());
+  navigation->SetKeepLoading(true);
+  navigation->ReadyToCommit();
+  CapturingLocalFrame fake_local_frame(navigation->GetFinalRenderFrameHost());
+  navigation->Commit();
+
+  // The data: page is committed, but DOMContentLoaded has not fired yet.
+  fake_local_frame.Flush();
+  EXPECT_FALSE(main_rfh()->IsDOMContentLoaded());
+  EXPECT_FALSE(CanPostBackPressMessage(observer));
+  EXPECT_EQ(fake_local_frame.post_message_count(), 0);
+
+  navigation->StopLoading();
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return fake_local_frame.post_message_count() == 1; }));
+  EXPECT_EQ(fake_local_frame.last_message(), u"init-back-port");
+  EXPECT_TRUE(CanPostBackPressMessage(observer));
+
+  // A duplicate DOMContentLoaded notification should not transfer a second
+  // port while the existing port is active.
+  TriggerDomContentLoaded(observer, main_rfh());
+  fake_local_frame.Flush();
+  EXPECT_EQ(fake_local_frame.post_message_count(), 1);
+}
+
+TEST_F(StreamingInputObserverTest, BackPressPortDoesNotBindForNonDataUrl) {
+  NavigateAndCommit(GURL("https://example.com/"));
+  CapturingLocalFrame fake_local_frame(main_rfh());
+
+  StreamingInputObserver observer(web_contents(), base::DoNothing());
+
+  fake_local_frame.Flush();
+  EXPECT_FALSE(CanPostBackPressMessage(observer));
+  EXPECT_EQ(fake_local_frame.post_message_count(), 0);
+}
+
+TEST_F(StreamingInputObserverTest, BackPressPortResetsOnPrimaryPageChanged) {
+  NavigateAndCommit(GURL("data:text/html,"));
+  CapturingLocalFrame fake_local_frame(main_rfh());
+  StreamingInputObserver observer(web_contents(), base::DoNothing());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return fake_local_frame.post_message_count() == 1; }));
+  ASSERT_TRUE(CanPostBackPressMessage(observer));
+
+  NavigateAndCommit(GURL("https://example.com/"));
+
+  EXPECT_FALSE(CanPostBackPressMessage(observer));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return fake_local_frame.transferred_port().is_errored(); }));
+}
+
+TEST_F(StreamingInputObserverTest,
+       BackPressPortResetsOnPrimaryMainFrameRenderProcessGone) {
+  NavigateAndCommit(GURL("data:text/html,"));
+  CapturingLocalFrame fake_local_frame(main_rfh());
+  StreamingInputObserver observer(web_contents(), base::DoNothing());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return fake_local_frame.post_message_count() == 1; }));
+  ASSERT_TRUE(CanPostBackPressMessage(observer));
+
+  process()->SimulateCrash();
+
+  EXPECT_FALSE(CanPostBackPressMessage(observer));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return fake_local_frame.transferred_port().is_errored(); }));
+}
+
+TEST_F(StreamingInputObserverTest,
+       BackPressPortResetsOnPipeErrorAndRebindsAfterReload) {
+  NavigateAndCommit(GURL("data:text/html,"));
+  CapturingLocalFrame initial_frame(main_rfh());
+  std::vector<InputEvent> received_events;
+  StreamingInputObserver observer(web_contents(),
+                                  MakeEventRecorder(&received_events));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return initial_frame.post_message_count() == 1; }));
+  ASSERT_TRUE(CanPostBackPressMessage(observer));
+
+  initial_frame.transferred_port().Close();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !CanPostBackPressMessage(observer); }));
+
+  std::unique_ptr<content::NavigationSimulator> reload =
+      content::NavigationSimulator::CreateBrowserInitiated(
+          GURL("data:text/html,reloaded"), web_contents());
+  reload->ReadyToCommit();
+  CapturingLocalFrame reloaded_frame(reload->GetFinalRenderFrameHost());
+  reload->Commit();
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return reloaded_frame.post_message_count() == 1; }));
+  EXPECT_TRUE(CanPostBackPressMessage(observer));
+
+  ASSERT_TRUE(reloaded_frame.transferred_port().PostMessage(
+      blink::WebMessagePort::Message(u"BrowserBack")));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return received_events.size() >= 2; }));
+  ASSERT_EQ(received_events.size(), 2u);
+  ExpectBrowserBackEvent(received_events[0], KeyboardEvent::KEY_DOWN);
+  ExpectBrowserBackEvent(received_events[1], KeyboardEvent::KEY_UP);
 }
 
 }  // namespace cast_receiver

@@ -4,11 +4,20 @@
 
 #include "components/cast_receiver/browser/streaming_input_observer.h"
 
+#include <stdint.h>
+
 #include <algorithm>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/functional/callback_helpers.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "components/cast_receiver/proto/input_event.pb.h"
+#include "content/public/browser/message_port_provider.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
@@ -20,6 +29,9 @@
 #include "ui/events/keycodes/dom/dom_key.h"
 #include "ui/events/keycodes/dom/keycode_converter.h"
 #include "ui/events/types/scroll_types.h"
+#include "url/gurl.h"
+#include "url/origin.h"
+#include "url/url_constants.h"
 
 namespace cast_receiver {
 namespace {
@@ -89,6 +101,9 @@ KeyboardEvent::ActionType MapKeyActionType(blink::WebInputEvent::Type type) {
 }
 
 constexpr float kPixelsPerLineStep = 40.0f;
+constexpr std::u16string_view kBackPressPortConnectMessage = u"init-back-port";
+constexpr std::u16string_view kBrowserBackMessage = u"BrowserBack";
+constexpr std::string_view kBrowserBackKey = "BrowserBack";
 
 }  // namespace
 
@@ -108,9 +123,11 @@ StreamingInputObserver::StreamingInputObserver(
       observed_widget_->AddInputEventObserver(this);
     }
   }
+  MaybeBindBackPressPort();
 }
 
 StreamingInputObserver::~StreamingInputObserver() {
+  back_press_port_.Reset();
   if (observed_widget_) {
     observed_widget_->RemoveInputEventObserver(this);
     observed_widget_->RemoveObserver(this);
@@ -136,6 +153,24 @@ void StreamingInputObserver::RenderFrameHostChanged(
   }
 }
 
+void StreamingInputObserver::DOMContentLoaded(
+    content::RenderFrameHost* render_frame_host) {
+  if (!web_contents() ||
+      render_frame_host != web_contents()->GetPrimaryMainFrame()) {
+    return;
+  }
+  MaybeBindBackPressPort();
+}
+
+void StreamingInputObserver::PrimaryPageChanged(content::Page& page) {
+  back_press_port_.Reset();
+}
+
+void StreamingInputObserver::PrimaryMainFrameRenderProcessGone(
+    base::TerminationStatus status) {
+  back_press_port_.Reset();
+}
+
 void StreamingInputObserver::RenderWidgetHostDestroyed(
     content::RenderWidgetHost* widget_host) {
   if (observed_widget_ == widget_host) {
@@ -143,6 +178,57 @@ void StreamingInputObserver::RenderWidgetHostDestroyed(
     observed_widget_->RemoveObserver(this);
     observed_widget_ = nullptr;
   }
+}
+
+bool StreamingInputObserver::OnMessage(blink::WebMessagePort::Message message) {
+  if (message.data != kBrowserBackMessage || !message.ports.empty()) {
+    return true;
+  }
+
+  const int64_t timestamp_ms =
+      (base::TimeTicks::Now() - base::TimeTicks()).InMilliseconds();
+  for (KeyboardEvent::ActionType action :
+       {KeyboardEvent::KEY_DOWN, KeyboardEvent::KEY_UP}) {
+    InputEvent input_event;
+    input_event.set_timestamp_ms(timestamp_ms);
+    KeyboardEvent* key_event = input_event.mutable_keyboard_event();
+    key_event->set_action_type(action);
+    key_event->set_key_code(kBrowserBackKey);
+    key_event->set_key_value(kBrowserBackKey);
+    key_event->set_timestamp_ms(timestamp_ms);
+    callback_.Run(input_event);
+  }
+  return true;
+}
+
+void StreamingInputObserver::OnPipeError() {
+  back_press_port_.Reset();
+}
+
+void StreamingInputObserver::MaybeBindBackPressPort() {
+  if (back_press_port_.CanPostMessage() || !web_contents()) {
+    return;
+  }
+  content::RenderFrameHost* rfh = web_contents()->GetPrimaryMainFrame();
+  if (!rfh || !rfh->IsRenderFrameLive() || !rfh->IsDOMContentLoaded() ||
+      rfh->IsErrorDocument() ||
+      !rfh->GetLastCommittedURL().SchemeIs(url::kDataScheme)) {
+    return;
+  }
+
+  back_press_port_.Reset();
+  auto [host_port, page_port] = blink::WebMessagePort::CreatePair();
+  back_press_port_ = std::move(host_port);
+  back_press_port_.SetReceiver(this,
+                               base::SequencedTaskRunner::GetCurrentDefault());
+
+  std::vector<blink::WebMessagePort> ports;
+  ports.push_back(std::move(page_port));
+  const url::Origin& target_origin = rfh->GetLastCommittedOrigin();
+  content::MessagePortProvider::PostMessageToFrame(
+      web_contents()->GetPrimaryPage(), /*source_origin=*/nullptr,
+      &target_origin, std::u16string(kBackPressPortConnectMessage),
+      std::move(ports));
 }
 
 void StreamingInputObserver::OnInputEvent(const content::RenderWidgetHost& host,

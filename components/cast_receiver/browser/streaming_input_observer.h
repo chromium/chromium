@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "base/functional/callback.h"
+#include "base/process/kill.h"
 #include "components/cast_receiver/proto/input_event.pb.h"
 #include "components/cast_receiver/proto/keyboard_input_service.pb.h"
 #include "components/cast_receiver/proto/mouse_input_service.pb.h"
@@ -15,11 +16,13 @@
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_observer.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/blink/public/common/messaging/web_message_port.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace content {
+class Page;
 class RenderFrameHost;
-}
+}  // namespace content
 
 namespace blink {
 class WebKeyboardEvent;
@@ -31,11 +34,13 @@ class WebTouchEvent;
 namespace cast_receiver {
 
 // Observes standard Chromium input events on a WebContents (via
-// RenderWidgetHost) and translates them to the input protos.
+// RenderWidgetHost) as well as synthetic BrowserBack events relayed from the
+// streaming page over a WebMessagePort, and translates them to input protos.
 class StreamingInputObserver
     : public content::WebContentsObserver,
       public content::RenderWidgetHost::InputEventObserver,
-      public content::RenderWidgetHostObserver {
+      public content::RenderWidgetHostObserver,
+      public blink::WebMessagePort::MessageReceiver {
  public:
   using InputEventCallback =
       base::RepeatingCallback<void(const cast_receiver::InputEvent&)>;
@@ -54,6 +59,10 @@ class StreamingInputObserver
   // content::WebContentsObserver overrides:
   void RenderFrameHostChanged(content::RenderFrameHost* old_host,
                               content::RenderFrameHost* new_host) override;
+  void DOMContentLoaded(content::RenderFrameHost* render_frame_host) override;
+  void PrimaryPageChanged(content::Page& page) override;
+  void PrimaryMainFrameRenderProcessGone(
+      base::TerminationStatus status) override;
 
   // content::RenderWidgetHost::InputEventObserver overrides:
   void OnInputEvent(const content::RenderWidgetHost& host,
@@ -64,6 +73,15 @@ class StreamingInputObserver
   void RenderWidgetHostDestroyed(
       content::RenderWidgetHost* widget_host) override;
 
+  // blink::WebMessagePort::MessageReceiver overrides:
+  bool OnMessage(blink::WebMessagePort::Message message) override;
+  void OnPipeError() override;
+
+  // Transfers a WebMessagePort to the primary main frame once its data:
+  // document has completed DOMContentLoaded so synthetic BrowserBack events can
+  // be relayed to `callback_`.
+  void MaybeBindBackPressPort();
+
   // Helper method to translate mouse events. Returns the translated proto if
   // the event should be handled, or std::nullopt if ignored.
   std::optional<cast_receiver::MouseEvent> HandleMouseEvent(
@@ -72,6 +90,9 @@ class StreamingInputObserver
 
   content::RenderWidgetHost* observed_widget_ = nullptr;
   InputEventCallback callback_;
+  // Host-side endpoint of the MessagePort transferred to the streaming page to
+  // receive synthetic BrowserBack notifications.
+  blink::WebMessagePort back_press_port_;
 
   // Helper method to translate touch events. Returns the translated proto if
   // the event should be handled, or std::nullopt if ignored.

@@ -1,0 +1,4 @@
+include_rules = [
+  "+content/public/test",
+  "+third_party/blink/public/mojom/frame",
+]

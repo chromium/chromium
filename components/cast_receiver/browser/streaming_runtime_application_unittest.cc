@@ -8,11 +8,13 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/base64.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/mock_callback.h"
+#include "base/test/run_until.h"
 #include "components/cast/message_port/platform_message_port.h"
 #include "components/cast/message_port/test_message_port_receiver.h"
 #include "components/cast_receiver/browser/application_client.h"
@@ -21,13 +23,19 @@
 #include "components/cast_receiver/browser/public/message_port_service.h"
 #include "components/cast_receiver/browser/public/streaming_config_manager.h"
 #include "components/cast_receiver/browser/streaming_receiver_channel.h"
+#include "components/cast_receiver/browser/test/capturing_local_frame.h"
 #include "components/cast_receiver/proto/display_info.pb.h"
 #include "components/cast_receiver/proto/exo_bootstrap.pb.h"
+#include "components/cast_receiver/proto/input_event.pb.h"
+#include "components/cast_receiver/proto/keyboard_input_service.pb.h"
 #include "components/cast_streaming/common/message_serialization.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/messaging/web_message_port.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/display/test/test_screen.h"
@@ -99,6 +107,36 @@ class ScopedScreenOverride {
   raw_ptr<display::Screen> old_screen_;
 };
 
+// Verifies that `raw_message` is a serialized Exo input Cast message containing
+// a single synthetic BrowserBack keyboard event with `expected_action`.
+void ExpectBrowserBackCastMessage(std::string_view raw_message,
+                                  KeyboardEvent::ActionType expected_action) {
+  SCOPED_TRACE(testing::Message() << "expected_action=" << expected_action);
+  std::string sender_id;
+  std::string message_namespace;
+  std::string data;
+  ASSERT_TRUE(cast_streaming::DeserializeCastMessage(
+      raw_message, &sender_id, &message_namespace, &data));
+  EXPECT_EQ(sender_id, "test-sender");
+  EXPECT_EQ(message_namespace, "urn:x-cast:com.google.cast.exo.input");
+
+  std::string decoded_event_list;
+  ASSERT_TRUE(base::Base64Decode(data, &decoded_event_list));
+  InputEventList event_list;
+  ASSERT_TRUE(event_list.ParseFromString(decoded_event_list));
+  ASSERT_EQ(event_list.serialized_past_events_size(), 1);
+
+  InputEvent input_event;
+  ASSERT_TRUE(
+      input_event.ParseFromString(event_list.serialized_past_events(0)));
+  ASSERT_TRUE(input_event.has_keyboard_event());
+  const KeyboardEvent& key_event = input_event.keyboard_event();
+  EXPECT_EQ(key_event.action_type(), expected_action);
+  EXPECT_EQ(key_event.key_code(), "BrowserBack");
+  EXPECT_EQ(key_event.key_value(), "BrowserBack");
+  EXPECT_EQ(input_event.timestamp_ms(), key_event.timestamp_ms());
+}
+
 }  // namespace
 
 class StreamingRuntimeApplicationTest
@@ -131,6 +169,51 @@ class StreamingRuntimeApplicationTest
     }
   }
 
+  struct LaunchedApp {
+    std::unique_ptr<StreamingRuntimeApplication> app;
+    std::unique_ptr<cast_api_bindings::MessagePort> client_port;
+  };
+
+  // Launches a StreamingRuntimeApplication with extended input enabled and
+  // returns the application together with the captured cast_transport port.
+  LaunchedApp LaunchAppWithExtendedInput() {
+    InitializeDeviceDataManager();
+    ApplicationConfig app_config;
+    app_config.is_extended_input_supported = true;
+    LaunchedApp result;
+    result.app = std::make_unique<StreamingRuntimeApplication>(
+        "test_session", std::move(app_config), app_client_);
+    result.app->SetEmbedderApplication(embedder_app_);
+
+    EXPECT_CALL(message_port_service_,
+                ConnectToPortAsync("cast.__platform__.cast_transport", _))
+        .WillOnce(
+            [&result](std::string_view port_name,
+                      std::unique_ptr<cast_api_bindings::MessagePort> port) {
+              result.client_port = std::move(port);
+            });
+
+    base::MockCallback<RuntimeApplication::StatusCallback> callback;
+    EXPECT_CALL(callback, Run(_));
+    static_cast<RuntimeApplication&>(*result.app).Launch(callback.Get());
+    return result;
+  }
+
+  // Sends a START_BOOTSTRAP Exo message over `client_port`.
+  static void SendStartBootstrap(cast_api_bindings::MessagePort& client_port) {
+    ExoBootstrapMessage request;
+    request.set_session_id(42);
+    request.mutable_bootstrap_action()->set_action(
+        BootstrapAction::START_BOOTSTRAP);
+    std::string serialized_request;
+    ASSERT_TRUE(request.SerializeToString(&serialized_request));
+
+    std::string cast_msg = cast_streaming::SerializeCastMessage(
+        "test-sender", "urn:x-cast:com.google.cast.exo.bootstrap",
+        base::Base64Encode(serialized_request));
+    ASSERT_TRUE(client_port.PostMessage(cast_msg));
+  }
+
   ApplicationClient app_client_;
   NiceMock<MockEmbedderApplication> embedder_app_;
   NiceMock<MockMessagePortService> message_port_service_;
@@ -156,6 +239,19 @@ TEST_F(StreamingRuntimeApplicationTest, LaunchWithoutExtendedInput) {
   base::MockCallback<RuntimeApplication::StatusCallback> callback;
   EXPECT_CALL(callback, Run(_));
   static_cast<RuntimeApplication&>(app).Launch(callback.Get());
+
+  // Without extended input, committing the streaming page should not transfer a
+  // back-press MessagePort.
+  std::unique_ptr<content::NavigationSimulator> navigation =
+      content::NavigationSimulator::CreateFromPending(
+          web_contents()->GetController());
+  ASSERT_TRUE(navigation);
+  navigation->ReadyToCommit();
+  CapturingLocalFrame fake_local_frame(navigation->GetFinalRenderFrameHost());
+  navigation->Commit();
+
+  fake_local_frame.Flush();
+  EXPECT_EQ(fake_local_frame.post_message_count(), 0);
 }
 
 TEST_F(StreamingRuntimeApplicationTest, LaunchWithExtendedInput) {
@@ -183,6 +279,8 @@ TEST_F(StreamingRuntimeApplicationTest, LaunchWithExtendedInput) {
   EXPECT_THAT(nav_url, testing::HasSubstr("user-scalable=no"));
   EXPECT_THAT(nav_url, testing::HasSubstr("object-fit:contain"));
   EXPECT_THAT(nav_url, testing::Not(testing::HasSubstr("object-fit:fill")));
+  EXPECT_THAT(nav_url, testing::HasSubstr("'init-back-port'"));
+  EXPECT_THAT(nav_url, testing::HasSubstr("'BrowserBack'"));
 }
 
 TEST_F(StreamingRuntimeApplicationTest, LaunchWithExtendedInputNoDataManager) {
@@ -208,8 +306,6 @@ TEST_F(StreamingRuntimeApplicationTest, LaunchWithExtendedInputNoDataManager) {
 
 TEST_F(StreamingRuntimeApplicationTest,
        LaunchWithExtendedInputPopulatesPhysicalDisplayInfo) {
-  InitializeDeviceDataManager();
-
   display::Display custom_display(1);
   custom_display.set_bounds(gfx::Rect(0, 0, 1280, 800));
   custom_display.set_device_scale_factor(2.0f);
@@ -221,40 +317,12 @@ TEST_F(StreamingRuntimeApplicationTest,
   ScopedScreenOverride screen_override(&test_screen);
   test_screen.display_list().UpdateDisplay(custom_display);
 
-  ApplicationConfig app_config;
-  app_config.is_extended_input_supported = true;
-
-  StreamingRuntimeApplication app("test_session", std::move(app_config),
-                                  app_client_);
-  app.SetEmbedderApplication(embedder_app_);
-
-  std::unique_ptr<cast_api_bindings::MessagePort> client_port;
-  EXPECT_CALL(message_port_service_,
-              ConnectToPortAsync("cast.__platform__.cast_transport", _))
-      .WillOnce([&](std::string_view port_name,
-                    std::unique_ptr<cast_api_bindings::MessagePort> port) {
-        client_port = std::move(port);
-      });
-
-  base::MockCallback<RuntimeApplication::StatusCallback> callback;
-  EXPECT_CALL(callback, Run(_));
-  static_cast<RuntimeApplication&>(app).Launch(callback.Get());
-
-  ASSERT_TRUE(client_port);
   cast_api_bindings::TestMessagePortReceiver client_receiver;
-  client_port->SetReceiver(&client_receiver);
+  LaunchedApp launched = LaunchAppWithExtendedInput();
+  ASSERT_TRUE(launched.client_port);
+  launched.client_port->SetReceiver(&client_receiver);
 
-  ExoBootstrapMessage request;
-  request.set_session_id(42);
-  request.mutable_bootstrap_action()->set_action(
-      BootstrapAction::START_BOOTSTRAP);
-  std::string serialized_request;
-  ASSERT_TRUE(request.SerializeToString(&serialized_request));
-
-  std::string cast_msg = cast_streaming::SerializeCastMessage(
-      "test-sender", "urn:x-cast:com.google.cast.exo.bootstrap",
-      base::Base64Encode(serialized_request));
-  EXPECT_TRUE(client_port->PostMessage(cast_msg));
+  ASSERT_NO_FATAL_FAILURE(SendStartBootstrap(*launched.client_port));
 
   ASSERT_TRUE(client_receiver.RunUntilMessageCountEqual(1));
   std::string sender_id;
@@ -396,6 +464,57 @@ TEST_F(StreamingRuntimeApplicationTest,
   test_screen.display_list().UpdateDisplay(rotated_display);
   task_environment()->RunUntilIdle();
   EXPECT_EQ(client_receiver.buffer().size(), expected_message_count);
+}
+
+TEST_F(StreamingRuntimeApplicationTest,
+       BrowserBackMessagePortForwardsKeyDownAndKeyUpOverExoInputChannel) {
+  cast_api_bindings::TestMessagePortReceiver client_receiver;
+  LaunchedApp launched = LaunchAppWithExtendedInput();
+  ASSERT_TRUE(launched.client_port);
+
+  // Commit the pending data:text/html navigation. Before bootstrap completes,
+  // no back-press MessagePort should be transferred.
+  std::unique_ptr<content::NavigationSimulator> navigation =
+      content::NavigationSimulator::CreateFromPending(
+          web_contents()->GetController());
+  ASSERT_TRUE(navigation);
+  navigation->ReadyToCommit();
+  CapturingLocalFrame fake_local_frame(navigation->GetFinalRenderFrameHost());
+  navigation->Commit();
+
+  fake_local_frame.Flush();
+  EXPECT_EQ(fake_local_frame.post_message_count(), 0);
+
+  // Complete Exo bootstrap to bind the back-press MessagePort.
+  launched.client_port->SetReceiver(&client_receiver);
+  ASSERT_NO_FATAL_FAILURE(SendStartBootstrap(*launched.client_port));
+  ASSERT_TRUE(client_receiver.RunUntilMessageCountEqual(1));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return fake_local_frame.post_message_count() == 1; }));
+  EXPECT_EQ(fake_local_frame.last_message(), u"init-back-port");
+  ASSERT_TRUE(fake_local_frame.transferred_port().IsValid());
+
+  // Posting "BrowserBack" from the page should forward KEY_DOWN then KEY_UP
+  // over the Exo input channel.
+  const size_t initial_message_count = client_receiver.buffer().size();
+  ASSERT_TRUE(fake_local_frame.transferred_port().PostMessage(
+      blink::WebMessagePort::Message(u"BrowserBack")));
+  ASSERT_TRUE(
+      client_receiver.RunUntilMessageCountEqual(initial_message_count + 2));
+  ExpectBrowserBackCastMessage(
+      client_receiver.buffer()[initial_message_count].first,
+      KeyboardEvent::KEY_DOWN);
+  ExpectBrowserBackCastMessage(
+      client_receiver.buffer()[initial_message_count + 1].first,
+      KeyboardEvent::KEY_UP);
+
+  // Stopping the application tears down StreamingInputObserver and disconnects
+  // the back-press MessagePort.
+  base::MockCallback<RuntimeApplication::StatusCallback> stop_callback;
+  EXPECT_CALL(stop_callback, Run(_));
+  static_cast<RuntimeApplication&>(*launched.app).Stop(stop_callback.Get());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return fake_local_frame.transferred_port().is_errored(); }));
 }
 
 }  // namespace cast_receiver
