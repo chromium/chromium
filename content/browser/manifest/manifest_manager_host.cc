@@ -369,7 +369,13 @@ void ManifestManagerHost::OnRequestManifestAndErrors(
 
 void ManifestManagerHost::ManifestUrlChanged(const GURL& manifest_url) {
   last_manifest_success_result_ = std::nullopt;
+  base::WeakPtr<ManifestManagerHost> weak_this = weak_factory_.GetWeakPtr();
   static_cast<PageImpl&>(page()).UpdateManifestUrl(manifest_url);
+  // Updating the manifest URL synchronously notifies WebContentsObservers,
+  // which may replace or destroy the Page and this host.
+  if (!weak_this) {
+    return;
+  }
   if (HasManifestSubscriptions()) {
     MaybeFetchManifestForSubscriptions();
   }

@@ -1965,6 +1965,13 @@ class CONTENT_EXPORT WebContentsImpl
         NavigationObserverMethod observer_method,
         NavigationHandle* navigation_handle);
 
+    // Notifies observers via DidUpdateWebManifestURL() while `page` remains
+    // alive and primary. Stops immediately if an observer destroys `page` or
+    // causes it to stop being the primary page (for example, via a synchronous
+    // navigation or early RenderFrameHost swap), preventing subsequent
+    // observers from receiving a dangling RenderFrameHost*.
+    void NotifyDidUpdateWebManifestURL(PageImpl& page, GURL manifest_url);
+
     // Exposed to deal with IPC message handlers which need to stop iteration
     // early.
     const base::ObserverList<
