@@ -10,9 +10,6 @@
 #include "base/values.h"
 #include "chrome/browser/ui/webui/ash/settings/pages/os_settings_section.h"
 #include "components/prefs/pref_change_registrar.h"
-#include "content/public/browser/tts_controller.h"
-#include "extensions/browser/extension_registry.h"
-#include "extensions/browser/extension_registry_observer.h"
 
 class ApplicationLocaleStorage;
 class PrefService;
@@ -26,9 +23,7 @@ namespace ash::settings {
 class SearchTagRegistry;
 
 // Provides UI strings and search tags for Accessibility settings.
-class AccessibilitySection : public OsSettingsSection,
-                             public content::VoicesChangedDelegate,
-                             public extensions::ExtensionRegistryObserver {
+class AccessibilitySection : public OsSettingsSection {
  public:
   // `application_locale_storage` must be non-null and must outlive `this`.
   AccessibilitySection(
@@ -50,25 +45,12 @@ class AccessibilitySection : public OsSettingsSection,
   void RegisterHierarchy(HierarchyGenerator* generator) const override;
 
  private:
-  // content::VoicesChangedDelegate:
-  void OnVoicesChanged() override;
-
-  // extensions::ExtensionRegistryObserver:
-  void OnExtensionLoaded(content::BrowserContext* browser_context,
-                         const extensions::Extension* extension) override;
-  void OnExtensionUnloaded(content::BrowserContext* browser_context,
-                           const extensions::Extension* extension,
-                           extensions::UnloadedExtensionReason reason) override;
-
   void AddSelectToSpeakStrings(content::WebUIDataSource* html_source);
   void UpdateSearchTags();
-  void UpdateTextToSpeechVoiceSearchTags();
-  void UpdateTextToSpeechEnginesSearchTags();
 
   const raw_ref<const ApplicationLocaleStorage> application_locale_storage_;
   raw_ptr<PrefService> pref_service_;
   PrefChangeRegistrar pref_change_registrar_;
-  raw_ptr<extensions::ExtensionRegistry> extension_registry_ = nullptr;
 };
 
 }  // namespace ash::settings

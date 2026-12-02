@@ -6,7 +6,6 @@
 
 #include <array>
 #include <memory>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -22,9 +21,6 @@
 #include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
-#include "chrome/browser/extensions/extension_service.h"
-#include "chrome/browser/speech/extension_api/tts_engine_extension_observer_chromeos.h"
-#include "chrome/browser/speech/extension_api/tts_engine_extension_observer_chromeos_factory.h"
 #include "chrome/browser/ui/webui/ash/settings/pages/a11y/accessibility_handler.h"
 #include "chrome/browser/ui/webui/ash/settings/pages/a11y/facegaze_settings_handler.h"
 #include "chrome/browser/ui/webui/ash/settings/pages/a11y/select_to_speak_handler.h"
@@ -42,7 +38,6 @@
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "content/public/common/content_features.h"
-#include "extensions/browser/extension_system.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/accessibility_switches.h"
 #include "ui/accessibility/platform/ax_platform.h"
@@ -297,6 +292,20 @@ base::span<const SearchConcept> GetA11ySearchConcepts() {
        mojom::SearchResultDefaultRank::kMedium,
        mojom::SearchResultType::kSetting,
        {.setting = mojom::Setting::kTextToSpeechVolume}},
+      // Built-in TTS voices and engine extensions are always available on
+      // ChromeOS and load on demand when TTS speaks or the TTS subpage opens.
+      {IDS_OS_SETTINGS_TAG_A11Y_SPEECH_VOICE_PREVIEW,
+       mojom::kTextToSpeechSubpagePath,
+       mojom::SearchResultIcon::kTextToSpeech,
+       mojom::SearchResultDefaultRank::kMedium,
+       mojom::SearchResultType::kSetting,
+       {.setting = mojom::Setting::kTextToSpeechVoice}},
+      {IDS_OS_SETTINGS_TAG_A11Y_SPEECH_ENGINES,
+       mojom::kTextToSpeechSubpagePath,
+       mojom::SearchResultIcon::kTextToSpeech,
+       mojom::SearchResultDefaultRank::kMedium,
+       mojom::SearchResultType::kSetting,
+       {.setting = mojom::Setting::kTextToSpeechEngines}},
       {IDS_OS_SETTINGS_TAG_A11Y_FULLSCREEN_MAGNIFIER,
        mojom::kDisplayAndMagnificationSubpagePath,
        mojom::SearchResultIcon::kFullscreenMagnifier,
@@ -336,32 +345,6 @@ base::span<const SearchConcept> GetA11ySearchConcepts() {
        mojom::SearchResultType::kSetting,
        {.setting = mojom::Setting::kAlwaysShowScrollbarsEnabled}},
   });
-  return tags;
-}
-
-base::span<const SearchConcept> GetTextToSpeechVoiceSearchConcepts() {
-  static constexpr auto tags = std::to_array<SearchConcept>({
-      {IDS_OS_SETTINGS_TAG_A11Y_SPEECH_VOICE_PREVIEW,
-       mojom::kTextToSpeechSubpagePath,
-       mojom::SearchResultIcon::kTextToSpeech,
-       mojom::SearchResultDefaultRank::kMedium,
-       mojom::SearchResultType::kSetting,
-       {.setting = mojom::Setting::kTextToSpeechVoice}},
-  });
-
-  return tags;
-}
-
-base::span<const SearchConcept> GetTextToSpeechEnginesSearchConcepts() {
-  static constexpr auto tags = std::to_array<SearchConcept>({
-      {IDS_OS_SETTINGS_TAG_A11Y_SPEECH_ENGINES,
-       mojom::kTextToSpeechSubpagePath,
-       mojom::SearchResultIcon::kTextToSpeech,
-       mojom::SearchResultDefaultRank::kMedium,
-       mojom::SearchResultType::kSetting,
-       {.setting = mojom::Setting::kTextToSpeechEngines}},
-  });
-
   return tags;
 }
 
@@ -657,27 +640,9 @@ AccessibilitySection::AccessibilitySection(
                           base::Unretained(this)));
 
   UpdateSearchTags();
-
-  // ExtensionService can be null for tests.
-  extensions::ExtensionService* extension_service =
-      extensions::ExtensionSystem::Get(profile)->extension_service();
-  if (!extension_service) {
-    return;
-  }
-  content::TtsController::GetInstance()->AddVoicesChangedDelegate(this);
-  extension_registry_ = extensions::ExtensionRegistry::Get(profile);
-  extension_registry_->AddObserver(this);
-
-  UpdateTextToSpeechVoiceSearchTags();
-  UpdateTextToSpeechEnginesSearchTags();
 }
 
-AccessibilitySection::~AccessibilitySection() {
-  content::TtsController::GetInstance()->RemoveVoicesChangedDelegate(this);
-  if (extension_registry_) {
-    extension_registry_->RemoveObserver(this);
-  }
-}
+AccessibilitySection::~AccessibilitySection() = default;
 
 void AccessibilitySection::AddLoadTimeData(
     content::WebUIDataSource* html_source) {
@@ -1968,43 +1933,6 @@ void AccessibilitySection::RegisterHierarchy(
       mojom::Subpage::kMouseKeysSettings, mojom::SearchResultIcon::kA11y,
       mojom::SearchResultDefaultRank::kMedium,
       mojom::kMouseKeysSettingsSubpagePath);
-}
-
-void AccessibilitySection::OnVoicesChanged() {
-  UpdateTextToSpeechVoiceSearchTags();
-}
-
-void AccessibilitySection::UpdateTextToSpeechVoiceSearchTags() {
-  // Built-in TTS voices are always available; avoid GetVoices() as it loads
-  // TTS engines.
-  SearchTagRegistry::ScopedTagUpdater updater = registry()->StartUpdate();
-  updater.AddSearchTags(GetTextToSpeechVoiceSearchConcepts());
-}
-
-void AccessibilitySection::OnExtensionLoaded(
-    content::BrowserContext* browser_context,
-    const extensions::Extension* extension) {
-  UpdateTextToSpeechEnginesSearchTags();
-}
-
-void AccessibilitySection::OnExtensionUnloaded(
-    content::BrowserContext* browser_context,
-    const extensions::Extension* extension,
-    extensions::UnloadedExtensionReason reason) {
-  UpdateTextToSpeechEnginesSearchTags();
-}
-
-void AccessibilitySection::UpdateTextToSpeechEnginesSearchTags() {
-  // Start with no text-to-speech engines search tags.
-  SearchTagRegistry::ScopedTagUpdater updater = registry()->StartUpdate();
-  updater.RemoveSearchTags(GetTextToSpeechEnginesSearchConcepts());
-
-  const std::set<std::string>& extensions =
-      TtsEngineExtensionObserverChromeOSFactory::GetForProfile(profile())
-          ->engine_extension_ids();
-  if (!extensions.empty()) {
-    updater.AddSearchTags(GetTextToSpeechEnginesSearchConcepts());
-  }
 }
 
 void AccessibilitySection::UpdateSearchTags() {
