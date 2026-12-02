@@ -90,7 +90,11 @@ SUPPORTED_PLATFORMS = ["linux", "windows", "android", "chromeos", "mac"]
 # newly-added annotations (i.e., assume they're present on these platforms).
 #
 # ChromeOS isn't completely supported yet, so exclude it for now.
-DEFAULT_OS_LIST = ["linux", "windows", "android"]
+#
+# Mac is included because most annotations are compiled there. Unlike the other
+# entries, no bot runs the auditor on Mac yet, so nothing corrects this guess
+# for a new annotation that isn't compiled on Mac.
+DEFAULT_OS_LIST = ["linux", "windows", "android", "mac"]
 
 # Earliest valid milestone for added_in_milestone in annotations.xml.
 MIN_MILESTONE = 62

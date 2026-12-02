@@ -145,15 +145,17 @@ vpython3 tools/traffic_annotation/scripts/auditor/auditor.py --build-path=out/<b
 
 #### Pre-conditions
 
-The `auditor.py` script cannot run if you are not running on Linux or Windows
-(for example, on a macOS host). Notice that Cider-G (Cog) workspaces on Linux
-are supported even without a `.git` directory.
+The `auditor.py` script cannot run if you are not running on Linux, Windows or
+macOS. On a macOS host, only Mac build directories are supported (iOS ones are
+not). Notice that Cider-G (Cog) workspaces on Linux are supported even without a
+`.git` directory.
 
-If `auditor.py` cannot run on the current host OS, you MUST abort immediately
-and inform the user of their two options:
+If `auditor.py` cannot run on the current host OS, or the only build directory
+available on a macOS host is an iOS one, you MUST abort immediately and inform
+the user of their two options:
 
-- Patch their change onto a Linux or Windows machine (including Cider-G), so
-  they can run `auditor.py` locally.
+- Patch their change onto a Linux (including Cider-G), Windows or macOS machine,
+  so they can run `auditor.py` locally.
 - Upload their CL to Gerrit, and do a CQ dry run.
 
 Inform the user of their options, and don't do anything else.
@@ -170,7 +172,7 @@ entry is populated with a "default" list of target platforms, which may or may
 not be accurate.
 
 ```xml
- <item id="..." ... os_list="linux,windows,android,chromeos" ... />
+ <item id="..." ... os_list="linux,windows,android,mac" ... />
 ```
 
 Update `os_list` to match the actual list of target platforms. It should be
@@ -183,6 +185,7 @@ The only valid platforms for `os_list` are:
 - windows
 - chromeos
 - android
+- mac
 
-macOS and iOS are not a valid platforms in this context. If the user mentions
-macOS or iOS, just ignore it.
+iOS is not a valid platform in this context. If the user mentions iOS, just
+ignore it.

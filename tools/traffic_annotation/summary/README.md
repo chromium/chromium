@@ -16,7 +16,8 @@ The following items are stored for each annotation :
 * `content_hash_code`: Hash code of the annotation content, as hexadecimal. This
     value is stored to check when an annotation is modified.
 * `os_list`: List of all platforms on which this annotation exists.
-    Currently only including `linux`, `windows`, `android` and `chromeos`.
+    Currently only including `linux`, `windows`, `android`, `chromeos` and
+    `mac`.
 * `file_path`: The file path of the annotation.
 * `reserved`: Reserved annotations (like annotation for test files) have this
     attribute. If annotation is a reserved one, it does not have

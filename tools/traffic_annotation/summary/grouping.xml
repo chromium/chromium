@@ -448,6 +448,7 @@ after discussions on the right group.
       <annotation id="actor_file_upload_tool"/>
       <annotation id="context_hub_memory_bank_image_fetch"/>
       <annotation id="android_connectivity_detector"/>
+      <annotation id="proxy_config_mac_resolver"/>
     </sender>
   </group>
   <group name="Admin Features">
