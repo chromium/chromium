@@ -153,6 +153,7 @@ source_set("impl") {
     deps += [
       "//chrome/browser/pdf",
       "//components/pdf/browser",
+      "//components/pdf/common:constants",
     ]
   }
   if (enable_printing) {
@@ -199,6 +200,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui/webui/side_panel/read_anything",
     "//chrome/test:test_support",
     "//chrome/test/base:browser_test_waiters",
+    "//chrome/test/base:chrome_test_path_utils",
     "//chrome/test/user_education:impl",
     "//components/optimization_guide/core",
     "//components/page_load_metrics/browser:test_support",
@@ -214,6 +216,10 @@ source_set("browser_tests") {
     "//ui/gfx:test_support",
     "//ui/views",
   ]
+
+  if (enable_pdf) {
+    deps += [ "//components/pdf/browser" ]
+  }
 
   if (enable_print_preview) {
     sources += [ "read_anything_printing_browsertest.cc" ]

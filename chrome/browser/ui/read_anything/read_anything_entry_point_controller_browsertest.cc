@@ -4,9 +4,12 @@
 
 #include "chrome/browser/ui/read_anything/read_anything_entry_point_controller.h"
 
+#include <optional>
+
 #include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/command_line.h"
+#include "base/files/file_path.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -35,15 +38,19 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/test/base/chrome_test_path_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/user_education/interactive_feature_promo_test.h"
 #include "chrome/test/user_education/mock_browser_user_education_interface.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/pdf/browser/pdf_document_helper.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -801,6 +808,30 @@ IN_PROC_BROWSER_TEST_F(
       ReadAnythingOmniboxChipDecision::kHideOptimizationGuide, 1);
 }
 
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingEntryPointControllerOmniboxBrowserTest,
+    CheckIfShouldSuggestReadingMode_LocalFileShorterPdfIsNotCandidate) {
+  GURL url = chrome_test_utils::GetTestUrl(
+      base::FilePath(FILE_PATH_LITERAL("pdf")),
+      base::FilePath(FILE_PATH_LITERAL("test.pdf")));
+  ASSERT_TRUE(url.SchemeIsFile());
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  ASSERT_TRUE(pdf_extension_test_util::EnsurePDFHasLoaded(web_contents));
+  base::test::TestFuture<bool> future;
+
+  base::HistogramTester histogram_tester;
+  ReadAnythingEntryPointController::CheckIfShouldSuggestReadingMode(
+      browser(), future.GetCallback());
+
+  EXPECT_TRUE(future.Wait());
+  EXPECT_FALSE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.ReadAnything.OmniboxChipDecision",
+      ReadAnythingOmniboxChipDecision::kHideShortPdf, 1);
+}
+
 IN_PROC_BROWSER_TEST_F(ReadAnythingEntryPointControllerOmniboxBrowserTest,
                        CheckIfShouldSuggestReadingMode_NonHttpIsNotCandidate) {
   EXPECT_TRUE(
@@ -901,6 +932,28 @@ class ReadAnythingEntryPointControllerTabCloseBrowserTest
     return *mock_optimization_guide_keyed_service_;
   }
 
+  void ExpectCheckResultWithoutOptimizationGuide(
+      bool expected_result,
+      ReadAnythingOmniboxChipDecision expected_decision) {
+    EXPECT_CALL(
+        mock_optimization_guide_keyed_service(),
+        CanApplyOptimization(
+            testing::_, optimization_guide::proto::READER_MODE_ELIGIBLE,
+            testing::An<
+                optimization_guide::OptimizationGuideDecisionCallback>()))
+        .Times(0);
+
+    base::test::TestFuture<bool> future;
+    base::HistogramTester histogram_tester;
+    ReadAnythingEntryPointController::CheckIfShouldSuggestReadingMode(
+        browser(), future.GetCallback());
+
+    EXPECT_TRUE(future.Wait());
+    EXPECT_EQ(future.Get(), expected_result);
+    histogram_tester.ExpectUniqueSample(
+        "Accessibility.ReadAnything.OmniboxChipDecision", expected_decision, 1);
+  }
+
  private:
   static void RegisterMockOptimizationGuideKeyedServiceFactory(
       content::BrowserContext* context) {
@@ -962,6 +1015,147 @@ IN_PROC_BROWSER_TEST_F(
 
   EXPECT_TRUE(future.Wait());
   EXPECT_FALSE(future.Get());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingEntryPointControllerTabCloseBrowserTest,
+    CheckIfShouldSuggestReadingMode_LocalFileHtmlIsNotCandidate) {
+  GURL url = chrome_test_utils::GetTestUrl(
+      base::FilePath(),
+      base::FilePath(FILE_PATH_LITERAL("long_text_page.html")));
+  ASSERT_TRUE(url.SchemeIsFile());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  ExpectCheckResultWithoutOptimizationGuide(
+      /*expected_result=*/false, ReadAnythingOmniboxChipDecision::kHideNonHttp);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingEntryPointControllerTabCloseBrowserTest,
+    CheckIfShouldSuggestReadingMode_LocalFileHtmlWithIframePdfIsNotCandidate) {
+  GURL url = chrome_test_utils::GetTestUrl(
+      base::FilePath(FILE_PATH_LITERAL("pdf")),
+      base::FilePath(FILE_PATH_LITERAL("test-iframe.html")));
+  ASSERT_TRUE(url.SchemeIsFile());
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  content::RenderFrameHost* iframe =
+      content::ChildFrameAt(web_contents->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(iframe);
+  ASSERT_TRUE(pdf_extension_test_util::EnsurePDFHasLoaded(iframe));
+
+  ExpectCheckResultWithoutOptimizationGuide(
+      /*expected_result=*/false, ReadAnythingOmniboxChipDecision::kHideNonHttp);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingEntryPointControllerTabCloseBrowserTest,
+    CheckIfShouldSuggestReadingMode_LocalFilePdfDoesNotQueryOptimizationGuide) {
+  base::AutoReset<size_t> min_pdf_text_length =
+      ReadAnythingEntryPointController::SetMinPdfTextLengthForTesting(500);
+  GURL url = chrome_test_utils::GetTestUrl(
+      base::FilePath(FILE_PATH_LITERAL("pdf/accessibility")),
+      base::FilePath(FILE_PATH_LITERAL("paragraphs-and-heading-untagged.pdf")));
+  ASSERT_TRUE(url.SchemeIsFile());
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  ASSERT_TRUE(pdf_extension_test_util::EnsurePDFHasLoaded(web_contents));
+
+  ExpectCheckResultWithoutOptimizationGuide(
+      /*expected_result=*/true, ReadAnythingOmniboxChipDecision::kShowPdf);
+}
+
+namespace {
+
+// Triggers `CheckIfShouldSuggestReadingMode()` as soon as `target_url` commits,
+// before the PDF plugin subframe creates `PDFDocumentHelper`.
+class CheckOnCommitObserver : public content::WebContentsObserver {
+ public:
+  CheckOnCommitObserver(BrowserWindowInterface* browser,
+                        content::WebContents* contents,
+                        GURL target_url,
+                        base::OnceCallback<void(bool)> result_callback)
+      : content::WebContentsObserver(contents),
+        browser_(browser),
+        target_url_(std::move(target_url)),
+        result_callback_(std::move(result_callback)) {}
+
+  void DidFinishNavigation(
+      content::NavigationHandle* navigation_handle) override {
+    if (!result_callback_ || !navigation_handle->IsInPrimaryMainFrame() ||
+        !navigation_handle->HasCommitted() ||
+        navigation_handle->GetURL() != target_url_) {
+      return;
+    }
+    saw_no_helper_at_commit_ =
+        !pdf::PDFDocumentHelper::MaybeGetForFullPagePdf(*web_contents());
+    histogram_tester_.emplace();
+    ReadAnythingEntryPointController::CheckIfShouldSuggestReadingMode(
+        browser_, std::move(result_callback_));
+  }
+
+  bool saw_no_helper_at_commit() const { return saw_no_helper_at_commit_; }
+  const base::HistogramTester& histogram_tester() const {
+    return *histogram_tester_;
+  }
+
+ private:
+  raw_ptr<BrowserWindowInterface> browser_;
+  GURL target_url_;
+  base::OnceCallback<void(bool)> result_callback_;
+  bool saw_no_helper_at_commit_ = false;
+  std::optional<base::HistogramTester> histogram_tester_;
+};
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingEntryPointControllerTabCloseBrowserTest,
+    CheckIfShouldSuggestReadingMode_LocalFilePdfBeforeHelperCreated) {
+  base::AutoReset<size_t> min_pdf_text_length =
+      ReadAnythingEntryPointController::SetMinPdfTextLengthForTesting(500);
+  GURL url = chrome_test_utils::GetTestUrl(
+      base::FilePath(FILE_PATH_LITERAL("pdf/accessibility")),
+      base::FilePath(FILE_PATH_LITERAL("paragraphs-and-heading-untagged.pdf")));
+  ASSERT_TRUE(url.SchemeIsFile());
+
+  // Other features (such as commerce) query unrelated optimization types during
+  // navigation; allow those while asserting READER_MODE_ELIGIBLE is not
+  // queried.
+  EXPECT_CALL(
+      mock_optimization_guide_keyed_service(),
+      CanApplyOptimization(
+          testing::_, testing::_,
+          testing::An<optimization_guide::OptimizationGuideDecisionCallback>()))
+      .Times(testing::AnyNumber());
+  EXPECT_CALL(
+      mock_optimization_guide_keyed_service(),
+      CanApplyOptimization(
+          testing::_, optimization_guide::proto::READER_MODE_ELIGIBLE,
+          testing::An<optimization_guide::OptimizationGuideDecisionCallback>()))
+      .Times(0);
+
+  base::test::TestFuture<bool> future;
+  CheckOnCommitObserver observer(
+      browser(), browser()->GetTabStripModel()->GetActiveWebContents(), url,
+      future.GetCallback());
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  EXPECT_TRUE(observer.saw_no_helper_at_commit());
+  EXPECT_TRUE(future.Wait());
+  EXPECT_TRUE(future.Get());
+  // The tab's omnibox controller may also run a debounced check if the PDF
+  // takes longer than 1s to load on a slow bot, so verify every recorded
+  // decision is `kShowPdf`.
+  const int show_pdf_count = observer.histogram_tester().GetBucketCount(
+      "Accessibility.ReadAnything.OmniboxChipDecision",
+      ReadAnythingOmniboxChipDecision::kShowPdf);
+  EXPECT_GE(show_pdf_count, 1);
+  observer.histogram_tester().ExpectTotalCount(
+      "Accessibility.ReadAnything.OmniboxChipDecision", show_pdf_count);
 }
 
 // In order to test that Omnibox isn't used in automated tests,

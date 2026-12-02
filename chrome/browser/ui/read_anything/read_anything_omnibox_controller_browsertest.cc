@@ -5,16 +5,21 @@
 #include "chrome/browser/ui/read_anything/read_anything_omnibox_controller.h"
 
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_time_message_loop_task_runner.h"
+#include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
@@ -41,6 +46,7 @@
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/animations/side_panel_animations.h"
+#include "chrome/test/base/chrome_test_path_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/user_education/interactive_feature_promo_test.h"
@@ -50,6 +56,10 @@
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/test_navigation_observer.h"
+#include "content/public/test/test_utils.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_source.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -76,6 +86,72 @@ class ManualAnimationRunner : public gfx::AnimationRunner {
  protected:
   void OnStart(base::TimeDelta min_interval, base::TimeDelta elapsed) override {
   }
+};
+
+// Serves a distillable test PDF over HTTP and pauses the body mid-response so
+// tests can exercise the async wait for PDF document load completion.
+class HeldPdfServer {
+ public:
+  HeldPdfServer() {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    base::FilePath pdf_path = chrome_test_utils::GetTestFilePath(
+        base::FilePath(FILE_PATH_LITERAL("pdf/accessibility")),
+        base::FilePath(
+            FILE_PATH_LITERAL("paragraphs-and-heading-untagged.pdf")));
+    CHECK(base::ReadFileToString(pdf_path, &pdf_contents_));
+    CHECK_GT(pdf_contents_.size(), kInitialChunkSize);
+
+    response_ = std::make_unique<net::test_server::ControllableHttpResponse>(
+        &server_, kPdfPath);
+    server_handle_ = server_.StartAndReturnHandle();
+    CHECK(server_handle_);
+  }
+
+  ~HeldPdfServer() {
+    if (started_ && !done_) {
+      response_->Done();
+    }
+  }
+
+  void NavigateAndHold(BrowserWindowInterface* browser) {
+    content::WebContents* web_contents =
+        browser->GetActiveTabInterface()->GetContents();
+    content::TestNavigationObserver nav_observer(web_contents);
+    ui_test_utils::NavigateToURLWithDisposition(
+        browser, server_.GetURL(kPdfPath),
+        ui::mojom::WindowOpenDisposition::kCurrentTab,
+        ui_test_utils::BROWSER_TEST_NO_WAIT);
+    response_->WaitForRequest();
+    started_ = true;
+    response_->Send(
+        base::StringPrintf("HTTP/1.1 200 OK\r\n"
+                           "Content-Type: application/pdf\r\n"
+                           "Content-Length: %zu\r\n"
+                           "\r\n",
+                           pdf_contents_.size()));
+    response_->Send(pdf_contents_.substr(0, kInitialChunkSize));
+    nav_observer.WaitForNavigationFinished();
+    ASSERT_TRUE(nav_observer.last_navigation_succeeded());
+  }
+
+  void FinishResponse() {
+    CHECK(started_);
+    CHECK(!done_);
+    done_ = true;
+    response_->Send(pdf_contents_.substr(kInitialChunkSize));
+    response_->Done();
+  }
+
+ private:
+  static constexpr char kPdfPath[] = "/slow.pdf";
+  static constexpr size_t kInitialChunkSize = 16;
+
+  std::string pdf_contents_;
+  net::test_server::EmbeddedTestServer server_;
+  std::unique_ptr<net::test_server::ControllableHttpResponse> response_;
+  net::test_server::EmbeddedTestServerHandle server_handle_;
+  bool started_ = false;
+  bool done_ = false;
 };
 
 }  // namespace
@@ -278,6 +354,155 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   NavigateToDistillablePage();
   FireDebounceTimer();
   WaitForPageActionShowing(true);
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
+                       PrimaryPageChanged_ShowsChipOnLocalFilePdf) {
+  base::AutoReset<size_t> min_pdf_text_length =
+      ReadAnythingEntryPointController::SetMinPdfTextLengthForTesting(500);
+  RegisterPageActionObserver();
+  GURL url = chrome_test_utils::GetTestUrl(
+      base::FilePath(FILE_PATH_LITERAL("pdf/accessibility")),
+      base::FilePath(FILE_PATH_LITERAL("paragraphs-and-heading-untagged.pdf")));
+  ASSERT_TRUE(url.SchemeIsFile());
+
+  ASSERT_TRUE(NavigateToURL(browser(), url));
+  FireDebounceTimer();
+
+  WaitForPageActionShowing(true);
+  WaitForChipShowing(true);
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
+                       SlowPdf_WaitsForLoadCompleteBeforeShowingChip) {
+  base::AutoReset<size_t> min_pdf_text_length =
+      ReadAnythingEntryPointController::SetMinPdfTextLengthForTesting(500);
+  HeldPdfServer pdf_server;
+  RegisterPageActionObserver();
+  ReadAnythingEntryPointController::ResetCheckCountForTesting();
+  base::HistogramTester histogram_tester;
+
+  pdf_server.NavigateAndHold(browser());
+  FireDebounceTimer();
+  ASSERT_TRUE(base::test::RunUntil([]() {
+    return ReadAnythingEntryPointController::CheckCountForTesting() == 1;
+  }));
+
+  ExpectPageActionStateImmediate(false);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.ReadAnything.OmniboxChipDecision",
+      ReadAnythingOmniboxChipDecision::kShowPdf, 0);
+
+  pdf_server.FinishResponse();
+
+  WaitForPageActionShowing(true);
+  WaitForChipShowing(true);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.ReadAnything.OmniboxChipDecision",
+      ReadAnythingOmniboxChipDecision::kShowPdf, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
+                       SlowPdf_TabSwitchWhileLoadingDoesNotDuplicateCheck) {
+  base::AutoReset<size_t> min_pdf_text_length =
+      ReadAnythingEntryPointController::SetMinPdfTextLengthForTesting(500);
+  HeldPdfServer pdf_server;
+  RegisterPageActionObserver();
+  ReadAnythingEntryPointController::ResetCheckCountForTesting();
+  base::HistogramTester histogram_tester;
+
+  pdf_server.NavigateAndHold(browser());
+  FireDebounceTimer();
+  ASSERT_TRUE(base::test::RunUntil([]() {
+    return ReadAnythingEntryPointController::CheckCountForTesting() == 1;
+  }));
+
+  // Switch away and back while the PDF check is still in flight.
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  EXPECT_FALSE(
+      GetOmniboxController()->GetDebounceTimerForTesting().IsRunning());
+  EXPECT_EQ(ReadAnythingEntryPointController::CheckCountForTesting(), 1);
+
+  pdf_server.FinishResponse();
+
+  WaitForPageActionShowing(true);
+  EXPECT_EQ(ReadAnythingEntryPointController::CheckCountForTesting(), 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.ReadAnything.OmniboxChipDecision",
+      ReadAnythingOmniboxChipDecision::kShowPdf, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
+                       SlowPdf_FinishedInBackgroundShowsChipWhenForegrounded) {
+  base::AutoReset<size_t> min_pdf_text_length =
+      ReadAnythingEntryPointController::SetMinPdfTextLengthForTesting(500);
+  HeldPdfServer pdf_server;
+  RegisterPageActionObserver();
+  ReadAnythingEntryPointController::ResetCheckCountForTesting();
+  base::HistogramTester histogram_tester;
+
+  pdf_server.NavigateAndHold(browser());
+  FireDebounceTimer();
+  ASSERT_TRUE(base::test::RunUntil([]() {
+    return ReadAnythingEntryPointController::CheckCountForTesting() == 1;
+  }));
+
+  // Background the PDF tab before the response finishes.
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+  pdf_server.FinishResponse();
+
+  // Wait for the PDF heuristic to finish while the tab is backgrounded.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histogram_tester.GetBucketCount(
+               "Accessibility.ReadAnything.OmniboxChipDecision",
+               ReadAnythingOmniboxChipDecision::kShowPdf) == 1;
+  }));
+  ExpectPageActionStateImmediate(false);
+
+  // Foregrounding the tab should now show the entry point without re-running
+  // the check.
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  WaitForPageActionShowing(true);
+  WaitForChipShowing(true);
+  EXPECT_EQ(ReadAnythingEntryPointController::CheckCountForTesting(), 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.ReadAnything.OmniboxChipDecision",
+      ReadAnythingOmniboxChipDecision::kShowPdf, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
+                       SlowPdf_TabClosedWhileLoadingDoesNotCrashOrRecord) {
+  base::AutoReset<size_t> min_pdf_text_length =
+      ReadAnythingEntryPointController::SetMinPdfTextLengthForTesting(500);
+  // Keep a second tab open so closing the PDF tab does not close the browser.
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  RegisterPageActionObserver();
+  ReadAnythingEntryPointController::ResetCheckCountForTesting();
+  base::HistogramTester histogram_tester;
+
+  {
+    HeldPdfServer pdf_server;
+    pdf_server.NavigateAndHold(browser());
+    FireDebounceTimer();
+    ASSERT_TRUE(base::test::RunUntil([]() {
+      return ReadAnythingEntryPointController::CheckCountForTesting() == 1;
+    }));
+
+    browser()->GetTabStripModel()->GetActiveTab()->Close();
+    pdf_server.FinishResponse();
+    // Exiting the scope shuts down `pdf_server`, waiting for the IO thread to
+    // finish processing `FinishResponse()`.
+  }
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_EQ(GetOmniboxIgnoredCount(), 0);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.ReadAnything.OmniboxChipDecision",
+      ReadAnythingOmniboxChipDecision::kShowPdf, 0);
 }
 
 IN_PROC_BROWSER_TEST_F(

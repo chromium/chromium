@@ -91,6 +91,12 @@ class ReadAnythingOmniboxController : public tabs::ContentsObservingTabFeature,
   virtual void CheckIfShouldSuggestReadingMode();
 
  private:
+  enum class PageCheckState {
+    kNotChecked,
+    kInFlight,
+    kChecked,
+  };
+
   // The amount of time the omnibox entry point must be showing on the previous
   // page before it seems the user is ignoring it.
   static const int kTimeOnPreviousPageBeforeIgnored = 3000;
@@ -148,8 +154,12 @@ class ReadAnythingOmniboxController : public tabs::ContentsObservingTabFeature,
   // The cached result of CheckIfShouldSuggestReadingMode.
   bool was_last_checked_page_distillable_ = false;
 
-  // Whether the current page has been already been checked for suggesting RM.
-  bool was_page_checked_ = false;
+  // Progress of the suggestion check for the current page.
+  PageCheckState page_check_state_ = PageCheckState::kNotChecked;
+
+  // Whether a positive check finished while this tab was backgrounded and
+  // should show the entry point when the tab becomes active again.
+  bool pending_show_on_foreground_ = false;
 
   // Whether Omnibox was triggered to open reading mode on the current page.
   bool was_triggered_ = false;
@@ -174,6 +184,9 @@ class ReadAnythingOmniboxController : public tabs::ContentsObservingTabFeature,
   raw_ptr<tabs::TabInterface> tab_ = nullptr;
   std::vector<base::CallbackListSubscription> tab_subscriptions_;
 
+  // Invalidated on navigation or contents discard so stale in-flight checks
+  // cannot update the new page.
+  base::WeakPtrFactory<ReadAnythingOmniboxController> check_weak_factory_{this};
   base::WeakPtrFactory<ReadAnythingOmniboxController> weak_factory_{this};
 };
 

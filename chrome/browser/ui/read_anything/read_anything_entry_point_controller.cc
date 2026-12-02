@@ -37,8 +37,16 @@
 #include "ui/accessibility/accessibility_features.h"
 
 #if BUILDFLAG(ENABLE_PDF)
+#include <vector>
+
+#include "base/callback_list.h"
 #include "base/strings/string_util.h"
 #include "components/pdf/browser/pdf_document_helper.h"
+#include "components/pdf/common/constants.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/weak_document_ptr.h"
+#include "content/public/browser/web_contents_observer.h"
+#include "content/public/browser/web_contents_user_data.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 namespace {
@@ -145,6 +153,10 @@ bool IsMostlyAlphaChars(const std::u16string& text) {
 
 void OnPdfTextReceived(base::OnceCallback<void(bool)> result_callback,
                        const std::u16string& text) {
+  if (result_callback.IsCancelled()) {
+    return;
+  }
+
   // Show the omnibox on PDFs above a certain length, with a high percentage of
   // alphabetic characters. In this case, it is likely going to distill well in
   // Reading mode.
@@ -163,10 +175,19 @@ void OnPdfTextReceived(base::OnceCallback<void(bool)> result_callback,
   LogDecision(decision);
 }
 
-void RunPdfDistillableHeuristic(
-    pdf::PDFDocumentHelper* pdf_helper,
-    base::OnceCallback<void(bool)> result_callback) {
-  CHECK(pdf_helper);
+void OnPdfDocumentLoadComplete(content::WeakDocumentPtr pdf_document,
+                               base::OnceCallback<void(bool)> result_callback) {
+  if (result_callback.IsCancelled()) {
+    return;
+  }
+
+  content::RenderFrameHost* rfh = pdf_document.AsRenderFrameHostIfValid();
+  pdf::PDFDocumentHelper* pdf_helper =
+      rfh ? pdf::PDFDocumentHelper::GetForCurrentDocument(rfh) : nullptr;
+  if (!pdf_helper) {
+    std::move(result_callback).Run(false);
+    return;
+  }
 
   // Use the text on the first page of the document to estimate if this could
   // be a distillable PDF.
@@ -174,13 +195,101 @@ void RunPdfDistillableHeuristic(
       /*page_index=*/0,
       base::BindOnce(&OnPdfTextReceived, std::move(result_callback)));
 }
+
+void RunPdfDistillableHeuristicWithHelper(
+    pdf::PDFDocumentHelper* pdf_helper,
+    base::OnceCallback<void(bool)> result_callback) {
+  CHECK(pdf_helper);
+  pdf_helper->RegisterForDocumentLoadComplete(
+      base::BindOnce(&OnPdfDocumentLoadComplete,
+                     pdf_helper->render_frame_host().GetWeakDocumentPtr(),
+                     std::move(result_callback)));
+}
+
+// Holds a `PDFDocumentHelper::RegisterForCreate()` subscription while waiting
+// for the PDF plugin subframe to spin up, and cancels it if the tab navigates
+// away or closes first.
+class PdfDocumentHelperWaiter
+    : public content::WebContentsUserData<PdfDocumentHelperWaiter>,
+      public content::WebContentsObserver {
+ public:
+  ~PdfDocumentHelperWaiter() override = default;
+
+  static void Wait(content::WebContents& contents,
+                   base::OnceCallback<void(bool)> result_callback) {
+    GetOrCreateForWebContents(&contents)->callbacks_.push_back(
+        std::move(result_callback));
+  }
+
+  // content::WebContentsObserver:
+  void PrimaryPageChanged(content::Page& page) override {
+    web_contents()->RemoveUserData(UserDataKey());
+  }
+
+ private:
+  friend class content::WebContentsUserData<PdfDocumentHelperWaiter>;
+
+  explicit PdfDocumentHelperWaiter(content::WebContents* contents)
+      : content::WebContentsUserData<PdfDocumentHelperWaiter>(*contents),
+        content::WebContentsObserver(contents) {
+    subscription_ = pdf::PDFDocumentHelper::RegisterForCreate(
+        *contents, base::BindOnce(&PdfDocumentHelperWaiter::OnHelperCreated,
+                                  base::Unretained(this)));
+  }
+
+  void OnHelperCreated() {
+    base::WeakPtr<content::WebContents> contents_weak =
+        web_contents()->GetWeakPtr();
+    auto callbacks = std::move(callbacks_);
+    // RemoveUserData deletes `this` and cancels `subscription_`.
+    web_contents()->RemoveUserData(UserDataKey());
+
+    for (auto& callback : callbacks) {
+      if (callback.IsCancelled()) {
+        continue;
+      }
+      content::WebContents* contents = contents_weak.get();
+      auto* pdf_helper =
+          contents ? pdf::PDFDocumentHelper::MaybeGetForFullPagePdf(*contents)
+                   : nullptr;
+      if (pdf_helper) {
+        RunPdfDistillableHeuristicWithHelper(pdf_helper, std::move(callback));
+      } else {
+        std::move(callback).Run(false);
+      }
+    }
+  }
+
+  std::vector<base::OnceCallback<void(bool)>> callbacks_;
+  base::CallbackListSubscription subscription_;
+
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(PdfDocumentHelperWaiter);
 #endif
 
-pdf::PDFDocumentHelper* GetFullPagePdf(content::WebContents& contents) {
+bool IsFullPagePdf(content::WebContents& contents) {
 #if BUILDFLAG(ENABLE_PDF)
-  return pdf::PDFDocumentHelper::MaybeGetForFullPagePdf(contents);
+  return contents.GetContentsMimeType() == pdf::kPDFMimeType;
 #else
-  return nullptr;
+  return false;
+#endif
+}
+
+void RunPdfDistillableHeuristic(
+    content::WebContents& contents,
+    base::OnceCallback<void(bool)> result_callback) {
+#if BUILDFLAG(ENABLE_PDF)
+  if (auto* pdf_helper =
+          pdf::PDFDocumentHelper::MaybeGetForFullPagePdf(contents)) {
+    RunPdfDistillableHeuristicWithHelper(pdf_helper,
+                                         std::move(result_callback));
+    return;
+  }
+  PdfDocumentHelperWaiter::Wait(contents, std::move(result_callback));
+#else
+  std::move(result_callback).Run(false);
 #endif
 }
 
@@ -212,10 +321,9 @@ void OnOptimizationGuideDecision(
     return;
   }
 
-  // This check is already done in CheckIfShouldSuggestReadingMode but it's
-  // possible that the page was not detected as a PDF yet so check again.
-  if (auto* pdf_helper = GetFullPagePdf(*contents)) {
-    RunPdfDistillableHeuristic(pdf_helper, std::move(result_callback));
+  // Avoid running Readability if the tab navigated to a PDF while waiting.
+  if (IsFullPagePdf(*contents)) {
+    RunPdfDistillableHeuristic(*contents, std::move(result_callback));
     return;
   }
 
@@ -467,21 +575,22 @@ bool ReadAnythingEntryPointController::CheckIfShouldSuggestReadingModeNaive(
     return false;
   }
 
-  // Don't show the omnibox entrypoint for non-HTTP(S) URLs. These URLs are
-  // not supported by Readability, which is used to check whether the current
-  // page is a good candidate for distillation.
+  // Only allow HTTP(S) URLs and full-page local PDFs. Non-PDF local files are
+  // not supported by Readability, and local file paths must never be sent to
+  // Optimization Guide.
   tabs::TabInterface* tab = bwi->GetActiveTabInterface();
   if (!tab || !tab->GetContents()) {
     return false;
   }
   content::WebContents* contents = tab->GetContents();
   const GURL& url = contents->GetLastCommittedURL();
-  if (!url.SchemeIsHTTPOrHTTPS()) {
+  const bool is_local_pdf = url.SchemeIsFile() && IsFullPagePdf(*contents);
+  if (!url.SchemeIsHTTPOrHTTPS() && !is_local_pdf) {
     LogDecision(ReadAnythingOmniboxChipDecision::kHideNonHttp);
     return false;
   }
 
-  // Don't show the omnibox entrypoint for sites we know don't distill well.
+  // Don't show the omnibox entrypoint for sites that don't distill well.
   for (const char* domain : kDenyList) {
     if (url.DomainIs(domain)) {
       LogDecision(ReadAnythingOmniboxChipDecision::kHideDenyList);
@@ -523,10 +632,11 @@ void ReadAnythingEntryPointController::CheckIfShouldSuggestReadingMode(
     return;
   }
   content::WebContents* contents = tab->GetContents();
-  if (auto* pdf_helper = GetFullPagePdf(*contents)) {
-    RunPdfDistillableHeuristic(pdf_helper, std::move(result_callback));
+  if (IsFullPagePdf(*contents)) {
+    RunPdfDistillableHeuristic(*contents, std::move(result_callback));
     return;
   }
+  CHECK(contents->GetLastCommittedURL().SchemeIsHTTPOrHTTPS());
 
   auto* optimization_guide_decider =
       OptimizationGuideKeyedServiceFactory::GetForProfile(bwi->GetProfile());

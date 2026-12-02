@@ -78,7 +78,12 @@ void ReadAnythingOmniboxController::TabWillDetach(
 }
 
 void ReadAnythingOmniboxController::OnTabForegrounded(tabs::TabInterface* tab) {
-  if (!was_page_checked_) {
+  if (pending_show_on_foreground_) {
+    pending_show_on_foreground_ = false;
+    UpdateVisibility(true);
+    return;
+  }
+  if (page_check_state_ == PageCheckState::kNotChecked) {
     DebounceCheckSuggestion();
   }
 }
@@ -93,6 +98,7 @@ void ReadAnythingOmniboxController::Activate(
     std::optional<base::TimeDelta> completed_session_duration) {
   if (active) {
     last_close_reason_.reset();
+    pending_show_on_foreground_ = false;
     if (iph_response_timer_.IsRunning()) {
       iph_response_timer_.Stop();
       RecordOpenedAfterPromo();
@@ -153,8 +159,10 @@ void ReadAnythingOmniboxController::OnDiscardContents(
   read_anything::ReadAnythingEntryPointController::UpdatePageActionVisibility(
       /*should_show_page_action=*/false, tab_);
   StopTimers();
+  check_weak_factory_.InvalidateWeakPtrs();
   was_last_checked_page_distillable_ = false;
-  was_page_checked_ = false;
+  page_check_state_ = PageCheckState::kNotChecked;
+  pending_show_on_foreground_ = false;
   ResetDwellTime();
   last_close_reason_.reset();
 }
@@ -164,8 +172,10 @@ void ReadAnythingOmniboxController::PrimaryPageChanged(content::Page& page) {
   const bool was_triggered = was_triggered_;
   LogUkm();
   // Reset the distillable indicator when the page changes.
+  check_weak_factory_.InvalidateWeakPtrs();
   was_last_checked_page_distillable_ = false;
-  was_page_checked_ = false;
+  page_check_state_ = PageCheckState::kNotChecked;
+  pending_show_on_foreground_ = false;
   last_close_reason_.reset();
 
   // Hide the previous page's entry point before UpdateIgnored() can collapse
@@ -204,16 +214,17 @@ void ReadAnythingOmniboxController::DebounceCheckSuggestion() {
 }
 
 void ReadAnythingOmniboxController::CheckIfShouldSuggestReadingMode() {
-  if (IsIrrelevant()) {
+  if (IsIrrelevant() || page_check_state_ != PageCheckState::kNotChecked) {
     return;
   }
 
+  page_check_state_ = PageCheckState::kInFlight;
   read_anything::ReadAnythingEntryPointController::
       CheckIfShouldSuggestReadingMode(
           tab_->GetBrowserWindowInterface(),
           base::BindOnce(
               &ReadAnythingOmniboxController::OnShouldSuggestReadingModeResult,
-              weak_factory_.GetWeakPtr()));
+              check_weak_factory_.GetWeakPtr()));
 }
 
 void ReadAnythingOmniboxController::OnShouldSuggestReadingModeResult(
@@ -222,13 +233,16 @@ void ReadAnythingOmniboxController::OnShouldSuggestReadingModeResult(
   // entry point is hidden when the tab is closed, but a closed tab should
   // count as "ignored".
   was_last_checked_page_distillable_ = should_show;
-  was_page_checked_ = true;
+  page_check_state_ = PageCheckState::kChecked;
   if (tab_ && tab_->GetContents() &&
       tab_->GetContents()->GetPrimaryMainFrame()) {
     ukm_source_id_ =
         tab_->GetContents()->GetPrimaryMainFrame()->GetPageUkmSourceId();
   }
   if (IsIrrelevant()) {
+    if (should_show && !tab_->IsActivated()) {
+      pending_show_on_foreground_ = true;
+    }
     return;
   }
 
@@ -326,7 +340,8 @@ bool ReadAnythingOmniboxController::IsIrrelevant() {
 }
 
 void ReadAnythingOmniboxController::LogUkm() {
-  if (ukm_source_id_ != ukm::kInvalidSourceId && was_page_checked_) {
+  if (ukm_source_id_ != ukm::kInvalidSourceId &&
+      page_check_state_ == PageCheckState::kChecked) {
     ukm::builders::Accessibility_ReadAnything_OmniboxEntryPoint(ukm_source_id_)
         .SetShown(was_shown_)
         .SetTriggered(was_triggered_)
