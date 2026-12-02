@@ -636,6 +636,14 @@ NET_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionsDrainDeferredOnAllCanceled);
 // once the experiment has concluded.
 NET_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionsConcurrentKeyRestore);
 
+// Controls changes that make proactive DBSC refreshes more effective, which are
+// evaluated together in one experiment. With this, a proactive refresh can
+// restore a session's binding key from the SessionStore when the key is
+// kKeyNotReady, e.g. after a browser restart.
+// TODO(crbug.com/591070118): Remove once the experiment has concluded.
+NET_EXPORT BASE_DECLARE_FEATURE(
+    kDeviceBoundSessionsProactiveRefreshImprovements);
+
 // Enables more checks when creating a SpdySession for proxy. These checks are
 // already applied to non-proxy SpdySession creations.
 // TODO(crbug.com/343519247): Remove this once we are sure that these checks are

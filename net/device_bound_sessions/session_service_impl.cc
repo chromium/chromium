@@ -2061,13 +2061,26 @@ void SessionServiceImpl::MaybeStartProactiveRefresh(
     return;
   }
 
-  if (!session->unexportable_key_id().has_value()) {
-    // TODO(crbug.com/358137054): If we're otherwise ready for a proactive
-    // refresh, we could start restoring the key. This is lower priority
-    // than regular proactive refresh, since some amount of startup
-    // latency is unavoidable with DBSC.
-    LogProactiveRefreshAttempt(ProactiveRefreshAttempt::kMissingKey);
-    return;
+  // The key may not have been restored from the store yet, e.g. after a
+  // browser restart. If so, `StartSessionRefresh()` restores it first.
+  //
+  // Requests that are deferred while the restore is in flight join this
+  // proactive refresh, so they wait on an unwrap at `kUserVisible` priority
+  // (see `RestoreSessionKey()`) rather than starting their own at
+  // `kUserBlocking`.
+  const bool needs_key_restore = !session->unexportable_key_id().has_value();
+  if (needs_key_restore) {
+    // TODO(crbug.com/591070118): Clean up once
+    // kDeviceBoundSessionsProactiveRefreshImprovements is enabled by default.
+    if (!base::FeatureList::IsEnabled(
+            features::kDeviceBoundSessionsProactiveRefreshImprovements)) {
+      LogProactiveRefreshAttempt(ProactiveRefreshAttempt::kMissingKey);
+      return;
+    }
+    // A persistent restore failure deletes the session, so the key can only be
+    // waiting to be restored.
+    CHECK_EQ(session->unexportable_key_id().error(),
+             unexportable_keys::ServiceError::kKeyNotReady);
   }
 
   auto [_, inserted] = proactive_requests_.try_emplace(session_key);
@@ -2083,7 +2096,9 @@ void SessionServiceImpl::MaybeStartProactiveRefresh(
                             SessionUsage::kInScopeProactiveRefreshAttempted);
   NotifySessionAccess(per_request_callback, SessionAccess::AccessType::kUpdate,
                       session_key, *session);
-  LogProactiveRefreshAttempt(ProactiveRefreshAttempt::kAttempted);
+  LogProactiveRefreshAttempt(
+      needs_key_restore ? ProactiveRefreshAttempt::kAttemptedWithKeyRestore
+                        : ProactiveRefreshAttempt::kAttempted);
   StartSessionRefresh(
       session_key,
       {

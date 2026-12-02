@@ -2165,7 +2165,9 @@ chromium-metrics-reviews@google.com.
     It records the reasons we may not have attempted to refresh despite a bound
     cookie expiring soon. This is logged every time a request is made with a
     bound cookie expiring soon. For the final result of proactive refresh, see
-    Net.DeviceBoundSessions.RefreshResult.Proactive.
+    Net.DeviceBoundSessions.RefreshResult.Proactive. Attempts that first restore
+    the session's binding key are logged separately. If that restore fails, no
+    Net.DeviceBoundSessions.RefreshResult.Proactive is logged.
   </summary>
 </histogram>
 
@@ -2215,7 +2217,9 @@ chromium-metrics-reviews@google.com.
     This records the duration of a proactive refresh of a Device Bound Session
     (https://github.com/w3c/webappsec-dbsc/blob/main/README.md#refresh-procedure).
     This is logged every time a proactive refresh is done, which is triggered by
-    a request with a bound cookie expiring soon.
+    a request with a bound cookie expiring soon. If the session's binding key
+    has to be restored first, this includes the time to restore it, and it is
+    also logged if restoring the key fails.
   </summary>
 </histogram>
 

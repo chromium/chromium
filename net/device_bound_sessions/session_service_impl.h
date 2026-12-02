@@ -74,7 +74,9 @@ class NET_EXPORT SessionServiceImpl : public SessionService {
     kPreviousFailedProactiveRefresh = 4,
     // kSigningQuota = 5,  // no longer used
     kBackoff = 6,
-    kMaxValue = kBackoff,
+    // Attempted, but the session's binding key has to be restored first.
+    kAttemptedWithKeyRestore = 7,
+    kMaxValue = kAttemptedWithKeyRestore,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/net/enums.xml:DeviceBoundSessionProactiveRefreshAttempt)
 
