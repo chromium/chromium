@@ -259,6 +259,7 @@ class FuseboxMediator implements BackPressHandler {
         mModel.set(FuseboxProperties.POPUP_ATTACH_TAB_PICKER_VISIBLE, !mIsDesktopPlatform);
         mModel.set(FuseboxProperties.POPUP_ATTACH_CAMERA_VISIBLE, !mIsDesktopPlatform);
         mModel.set(FuseboxProperties.POPUP_ATTACH_GALLERY_VISIBLE, true);
+        mModel.set(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE, false);
         mModel.set(FuseboxProperties.POPUP_ATTACH_DRIVE_VISIBLE, false);
         mModel.set(FuseboxProperties.POPUP_TOOL_DIVIDER_VISIBLE, false);
         mModel.set(FuseboxProperties.POPUP_TOOL_HEADER_VISIBLE, false);
@@ -352,10 +353,6 @@ class FuseboxMediator implements BackPressHandler {
 
         mComposeboxQueryControllerBridge = controller;
         if (mComposeboxQueryControllerBridge == null) return;
-
-        mModel.set(
-                FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE,
-                mComposeboxQueryControllerBridge.isPdfUploadEligible());
 
         mComposeboxQueryControllerBridge
                 .getInputStateSupplier()
@@ -1634,6 +1631,9 @@ class FuseboxMediator implements BackPressHandler {
         boolean imagesEnabled =
                 inputState == null
                         || !inputState.disabledInputTypes.contains(InputType.INPUT_TYPE_LENS_IMAGE);
+        boolean filesVisible =
+                inputState != null
+                        && inputState.allowedInputTypes.contains(InputType.INPUT_TYPE_LENS_FILE);
         boolean filesEnabled =
                 inputState == null
                         || !inputState.disabledInputTypes.contains(InputType.INPUT_TYPE_LENS_FILE);
@@ -1651,6 +1651,7 @@ class FuseboxMediator implements BackPressHandler {
         mModel.set(FuseboxProperties.POPUP_RECENT_TABS_ENABLED, tabsEnabled);
         mModel.set(FuseboxProperties.POPUP_ATTACH_CAMERA_ENABLED, imagesEnabled);
         mModel.set(FuseboxProperties.POPUP_ATTACH_GALLERY_ENABLED, imagesEnabled);
+        mModel.set(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE, filesVisible);
         mModel.set(FuseboxProperties.POPUP_ATTACH_FILE_ENABLED, filesEnabled);
         mModel.set(FuseboxProperties.POPUP_ATTACH_DRIVE_VISIBLE, driveVisible);
         mModel.set(FuseboxProperties.POPUP_ATTACH_DRIVE_ENABLED, driveEnabled);

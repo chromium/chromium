@@ -214,12 +214,6 @@ public class ComposeboxQueryControllerBridge {
         return ComposeboxQueryControllerBridgeJni.get().isFuseboxEligibleForProfile(profile);
     }
 
-    /** Returns whether the user is eligible for PDF uploads. */
-    boolean isPdfUploadEligible() {
-        return ComposeboxQueryControllerBridgeJni.get()
-                .isPdfUploadEligible(assumeNonNull(mNativeInstance));
-    }
-
     /**
      * @param toolMode The active tool to set.
      */
@@ -330,8 +324,6 @@ public class ComposeboxQueryControllerBridge {
         boolean isFuseboxEligible(JniPtr<NativeComposeboxQueryControllerBridge> self);
 
         boolean isFuseboxEligibleForProfile(@JniType("Profile*") Profile profile);
-
-        boolean isPdfUploadEligible(JniPtr<NativeComposeboxQueryControllerBridge> self);
 
         void setActiveTool(
                 JniPtr<NativeComposeboxQueryControllerBridge> self,

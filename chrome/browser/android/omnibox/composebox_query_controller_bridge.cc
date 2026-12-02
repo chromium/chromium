@@ -485,12 +485,6 @@ bool ComposeboxQueryControllerBridge::IsFuseboxEligible() {
   return IsFuseboxEligibleForProfileInternal(profile_);
 }
 
-bool ComposeboxQueryControllerBridge::IsPdfUploadEligible() {
-  AimEligibilityService* aim_service =
-      AimEligibilityServiceFactory::GetForProfile(profile_);
-  return aim_service && aim_service->IsPdfUploadEligible();
-}
-
 void ComposeboxQueryControllerBridge::SetActiveTool(
     omnibox::ToolMode tool_mode) {
   if (input_state_model_) {

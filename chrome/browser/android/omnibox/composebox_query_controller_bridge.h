@@ -73,7 +73,6 @@ class ComposeboxQueryControllerBridge
       ComposeboxQueryController::CreateSearchUrlRequestInfo& request_info);
   void RemoveAttachment(const std::string& token);
   bool IsFuseboxEligible();
-  bool IsPdfUploadEligible();
   void SetActiveTool(omnibox::ToolMode tool_mode);
   void SetActiveModel(omnibox::ModelMode model_mode);
   // Enters AI Mode explicitly (e.g. from the AI Mode button). Leaving it needs

@@ -693,10 +693,12 @@ public class FuseboxMediatorUnitTest {
     }
 
     private void recreateMediatorWithDriveAndPdfAllowed() {
-        doReturn(true).when(mComposeboxQueryControllerBridge).isPdfUploadEligible();
         recreateMediator();
         setInputState(
-                new InputStateBuilder().withAllowedInputTypes(InputType.INPUT_TYPE_DRIVE).build());
+                new InputStateBuilder()
+                        .withAllowedInputTypes(
+                                InputType.INPUT_TYPE_LENS_FILE, InputType.INPUT_TYPE_DRIVE)
+                        .build());
     }
 
     private static InputTypeConfig createLabelConfig(@InputSource int source, String label) {
@@ -706,7 +708,8 @@ public class FuseboxMediatorUnitTest {
     private void setCustomAttachmentLabelsInputState() {
         setInputState(
                 new InputStateBuilder()
-                        .withAllowedInputTypes(InputType.INPUT_TYPE_DRIVE)
+                        .withAllowedInputTypes(
+                                InputType.INPUT_TYPE_LENS_FILE, InputType.INPUT_TYPE_DRIVE)
                         .withInputTypeConfigs(
                                 createLabelConfig(InputSource.INPUT_SOURCE_CAMERA, "Snap photo"),
                                 createLabelConfig(InputSource.INPUT_SOURCE_GALLERY, "Photos"),
@@ -1851,16 +1854,20 @@ public class FuseboxMediatorUnitTest {
     }
 
     @Test
-    public void onPlusButtonClicked_pdfUploadEligible_showsFileButton() {
-        doReturn(true).when(mComposeboxQueryControllerBridge).isPdfUploadEligible();
-        recreateMediator();
+    public void onPlusButtonClicked_fileInputAllowed_showsFileButton() {
+        setInputState(
+                createDefaultInputStateBuilder()
+                        .withAllowedInputTypes(InputType.INPUT_TYPE_LENS_FILE));
+        mMediator.onPlusButtonClicked();
         assertTrue(mModel.get(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE));
     }
 
     @Test
-    public void onPlusButtonClicked_pdfUploadNotEligible_hidesFileButton() {
-        doReturn(false).when(mComposeboxQueryControllerBridge).isPdfUploadEligible();
-        recreateMediator();
+    public void onPlusButtonClicked_fileInputNotAllowed_hidesFileButton() {
+        setInputState(
+                createDefaultInputStateBuilder()
+                        .withAllowedInputTypes(InputType.INPUT_TYPE_LENS_IMAGE));
+        mMediator.onPlusButtonClicked();
         assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE));
     }
 
@@ -3039,6 +3046,40 @@ public class FuseboxMediatorUnitTest {
     }
 
     @Test
+    public void onInputStateChange_updatesFileButton() {
+        setInputState(new InputStateBuilder().build());
+        mMediator.onPlusButtonClicked();
+        assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE));
+
+        setInputState(
+                createDefaultInputStateBuilder()
+                        .withAllowedInputTypes(InputType.INPUT_TYPE_LENS_FILE)
+                        .withDisabledInputTypes(InputType.INPUT_TYPE_LENS_FILE));
+        assertTrue(mModel.get(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE));
+        assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_FILE_ENABLED));
+
+        setInputState(
+                createDefaultInputStateBuilder()
+                        .withAllowedInputTypes(InputType.INPUT_TYPE_LENS_IMAGE));
+        assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE));
+        assertTrue(mModel.get(FuseboxProperties.POPUP_ATTACH_FILE_ENABLED));
+    }
+
+    @Test
+    public void onInputStateChange_beforePopupOpen_updatesFileButtonVisibility() {
+        setInputState(new InputStateBuilder().build());
+        recreateMediator();
+        assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE));
+
+        setInputState(
+                createDefaultInputStateBuilder()
+                        .withAllowedInputTypes(InputType.INPUT_TYPE_LENS_FILE));
+        mMediator.onPlusButtonClicked();
+
+        assertTrue(mModel.get(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE));
+    }
+
+    @Test
     public void onInputStateChange_updatesDriveButton() {
         setInputState(
                 createDefaultInputStateBuilder()
@@ -4129,8 +4170,6 @@ public class FuseboxMediatorUnitTest {
 
     @Test
     public void attachmentLabels_usesInputStateConfigs() {
-        doReturn(true).when(mComposeboxQueryControllerBridge).isPdfUploadEligible();
-        recreateMediator();
         setInputState(
                 createDefaultInputStateBuilder()
                         .withAllowedInputTypes(
@@ -4177,8 +4216,13 @@ public class FuseboxMediatorUnitTest {
 
     @Test
     public void attachmentLabels_sessionSwapUpdatesFileVisibilityBeforeFallback() {
-        recreateMediatorWithDriveAndPdfAllowed();
-        setInputState(
+        setCustomAttachmentLabelsInputState();
+        mModel.get(FuseboxProperties.PLUS_BUTTON_CLICKED).run();
+        assertTrue(mModel.get(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE));
+
+        SettableMonotonicObservableSupplier<InputState> newInputStateSupplier =
+                ObservableSuppliers.createMonotonic();
+        newInputStateSupplier.set(
                 new InputStateBuilder()
                         .withAllowedInputTypes(InputType.INPUT_TYPE_DRIVE)
                         .withInputTypeConfigs(
@@ -4186,9 +4230,9 @@ public class FuseboxMediatorUnitTest {
                                 createLabelConfig(InputSource.INPUT_SOURCE_GALLERY, "Photos"),
                                 createLabelConfig(InputSource.INPUT_SOURCE_DRIVE, "Cloud Drive"))
                         .build());
-        mModel.get(FuseboxProperties.PLUS_BUTTON_CLICKED).run();
-
-        doReturn(false).when(mComposeboxQueryControllerBridge).isPdfUploadEligible();
+        doReturn(newInputStateSupplier)
+                .when(mComposeboxQueryControllerBridge)
+                .getInputStateSupplier();
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
                         .expectNoRecords(FuseboxMetrics.ATTACHMENT_LABEL_FALLBACK_HISTOGRAM)
@@ -4232,7 +4276,6 @@ public class FuseboxMediatorUnitTest {
 
     @Test
     public void attachmentLabels_nullInputStateAfterSessionSwapResetsToDefaults() {
-        recreateMediatorWithDriveAndPdfAllowed();
         setCustomAttachmentLabelsInputState();
         mModel.get(FuseboxProperties.PLUS_BUTTON_CLICKED).run();
         swapToFreshSessionWithNullInputState();
@@ -4241,12 +4284,12 @@ public class FuseboxMediatorUnitTest {
                         .expectIntRecords(
                                 FuseboxMetrics.ATTACHMENT_LABEL_FALLBACK_HISTOGRAM,
                                 InputSource.INPUT_SOURCE_CAMERA,
-                                InputSource.INPUT_SOURCE_GALLERY,
-                                InputSource.INPUT_SOURCE_FILE_PICKER)
+                                InputSource.INPUT_SOURCE_GALLERY)
                         .build();
 
         mModel.get(FuseboxProperties.PLUS_BUTTON_CLICKED).run();
 
+        assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE));
         assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_DRIVE_VISIBLE));
         assertTrue(mModel.get(FuseboxProperties.POPUP_TOOL_BUTTON_DATA_LIST).isEmpty());
         assertDefaultPhoneAttachmentLabels();
@@ -4291,8 +4334,6 @@ public class FuseboxMediatorUnitTest {
 
     @Test
     public void attachmentIcons_usesInputStateConfigs() {
-        doReturn(true).when(mComposeboxQueryControllerBridge).isPdfUploadEligible();
-        recreateMediator();
         setCustomAttachmentIconsInputState();
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
@@ -4347,7 +4388,6 @@ public class FuseboxMediatorUnitTest {
 
     @Test
     public void attachmentIcons_nullInputStateAfterSessionSwapResetsToDefaults() {
-        recreateMediatorWithDriveAndPdfAllowed();
         setCustomAttachmentIconsInputState();
         mModel.get(FuseboxProperties.PLUS_BUTTON_CLICKED).run();
         swapToFreshSessionWithNullInputState();
@@ -4356,12 +4396,12 @@ public class FuseboxMediatorUnitTest {
                         .expectIntRecords(
                                 FuseboxMetrics.ATTACHMENT_ICON_FALLBACK_HISTOGRAM,
                                 InputSource.INPUT_SOURCE_CAMERA,
-                                InputSource.INPUT_SOURCE_GALLERY,
-                                InputSource.INPUT_SOURCE_FILE_PICKER)
+                                InputSource.INPUT_SOURCE_GALLERY)
                         .build();
 
         mModel.get(FuseboxProperties.PLUS_BUTTON_CLICKED).run();
 
+        assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_FILE_VISIBLE));
         assertFalse(mModel.get(FuseboxProperties.POPUP_ATTACH_DRIVE_VISIBLE));
         assertDefaultAttachmentIcons();
         watcher.assertExpected();
