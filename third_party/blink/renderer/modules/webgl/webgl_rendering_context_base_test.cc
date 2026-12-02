@@ -4,9 +4,12 @@
 
 #include "third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h"
 
+#include <array>
+#include <cstring>
 #include <memory>
 #include <utility>
 
+#include "base/compiler_specific.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
@@ -41,10 +44,12 @@
 #include "third_party/blink/renderer/modules/webgl/webgl_framebuffer.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_rendering_context.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_texture.h"
+#include "third_party/blink/renderer/platform/graphics/exported_canvas_resource.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/drawing_buffer_test_helpers.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
 #include "third_party/blink/renderer/platform/graphics/test/gpu_compositing_test_platform.h"
 #include "third_party/blink/renderer/platform/graphics/test/gpu_test_utils.h"
+#include "third_party/blink/renderer/platform/graphics/test/test_webgraphics_shared_image_interface_provider.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
@@ -55,12 +60,23 @@
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkImage.h"
+#include "third_party/skia/include/core/SkPixmap.h"
 #include "v8/include/cppgc/common.h"
 #include "v8/include/v8-cppgc.h"
 
 namespace blink {
 
 namespace {
+
+class MockReadPixelsGLES2Interface : public GLES2InterfaceForTests {
+ public:
+  MOCK_METHOD(void,
+              ReadPixels,
+              (GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*),
+              (override));
+};
 
 class WebGLTestPlatform : public GpuCompositingTestPlatform {
  public:
@@ -73,10 +89,10 @@ class WebGLTestPlatform : public GpuCompositingTestPlatform {
       Platform::WebGLContextInfo* gl_info,
       Platform::GraphicsContextThread context_thread) override {
     if (gl_info) {
-      gl_info->using_gpu_compositing = true;
+      gl_info->using_gpu_compositing = !IsGpuCompositingDisabled();
     }
     return std::make_unique<WebGraphicsContext3DProviderForTests>(
-        std::make_unique<testing::NiceMock<GLES2InterfaceForTests>>());
+        std::make_unique<testing::NiceMock<MockReadPixelsGLES2Interface>>());
   }
 };
 
@@ -787,6 +803,66 @@ TEST_F(WebGLRenderingContextBaseTest,
       rendering_ctx->PaintRenderingResultsToSnapshot(kBackBuffer);
   ASSERT_NE(snapshot2, nullptr);
   EXPECT_NE(snapshot1, snapshot2);
+}
+
+// Verifies that under software compositing, pushing a WebGL OffscreenCanvas
+// frame to its placeholder HTMLCanvasElement produces a Snapshot() with
+// top-left pixel rows and kOriginTopLeft orientation (as expected by CPU
+// consumers such as toDataURL, toBlob, captureStream, VideoFrame, and
+// createImageBitmap).
+TEST_F(WebGLRenderingContextBaseTest,
+       SoftwareOffscreenCanvasPlaceholderReadbackOrientation) {
+  SharedGpuContext::Reset();
+  platform_->SetGpuCompositingDisabled(true);
+  SharedGpuContext::SetSharedImageInterfaceProviderForTesting(
+      TestWebGraphicsSharedImageInterfaceProvider::Create());
+
+  canvas_->RegisterPlaceholderCanvas(canvas_->GetDomNodeId());
+  auto* offscreen = MakeGarbageCollected<OffscreenCanvas>(
+      page_holder_->GetDocument().GetExecutionContext(), gfx::Size(1, 2), 0, 0,
+      canvas_->GetDomNodeId());
+  CanvasContextCreationAttributesCore attrs;
+  auto* gl_ctx =
+      DynamicTo<WebGLRenderingContextBase>(offscreen->GetCanvasRenderingContext(
+          page_holder_->GetDocument().GetExecutionContext(),
+          CanvasRenderingContext::CanvasRenderingAPI::kWebgl, attrs));
+  ASSERT_NE(gl_ctx, nullptr);
+  ASSERT_FALSE(gl_ctx->GetDrawingBuffer()->IsUsingGpuCompositing());
+
+  // Mock glReadPixels returning 1x2 WebGL bottom-left RGBA rows:
+  // row 0 (bottom) = opaque blue, row 1 (top) = opaque red.
+  ON_CALL(*static_cast<MockReadPixelsGLES2Interface*>(ContextGL(gl_ctx)),
+          ReadPixels(0, 0, 1, 2, GL_RGBA, GL_UNSIGNED_BYTE, testing::_))
+      .WillByDefault(
+          [](GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void* pixels) {
+            constexpr std::array<uint8_t, 8> kBottomBlueTopRed = {
+                0, 0, 255, 255, 255, 0, 0, 255};
+            // SAFETY: GLES2Interface::ReadPixels guarantees `pixels` points to
+            // at least `width * height * 4` (8) bytes for 1x2 GL_RGBA /
+            // GL_UNSIGNED_BYTE with pack alignment 1.
+            UNSAFE_BUFFERS(std::memcpy(pixels, kBottomBlueTopRed.data(),
+                                       kBottomBlueTopRed.size()));
+          });
+
+  gl_ctx->clear(GL_COLOR_BUFFER_BIT);
+  bool should_call_push_frame = false;
+  scoped_refptr<ExportedCanvasResource> resource =
+      static_cast<CanvasRenderingContext*>(gl_ctx)->GetResourceForPushFrame(
+          should_call_push_frame);
+  ASSERT_NE(resource, nullptr);
+  ASSERT_TRUE(should_call_push_frame);
+
+  canvas_->SetOffscreenCanvasResource(std::move(resource));
+  scoped_refptr<StaticBitmapImage> snapshot = canvas_->Snapshot(kBackBuffer);
+  ASSERT_NE(snapshot, nullptr);
+  EXPECT_EQ(ImageOrientationEnum::kOriginTopLeft,
+            snapshot->Orientation().Orientation());
+
+  SkPixmap pixmap;
+  ASSERT_TRUE(snapshot->PaintImageForCurrentFrame().GetSwSkImage()->peekPixels(
+      &pixmap));
+  EXPECT_EQ(SK_ColorRED, pixmap.getColor(0, 0));
+  EXPECT_EQ(SK_ColorBLUE, pixmap.getColor(0, 1));
 }
 
 }  // namespace blink
