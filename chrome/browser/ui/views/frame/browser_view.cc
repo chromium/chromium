@@ -1631,6 +1631,14 @@ bool BrowserView::IsOnCurrentWorkspace() const {
   return gfx::IsWindowOnCurrentVirtualDesktop(
              native_win->GetHost()->GetAcceleratedWidget(),
              virtual_desktop_manager) != false;
+#elif BUILDFLAG(IS_LINUX)
+  // The workspace is unknown on some platforms (e.g. Wayland) or window
+  // managers; assume the window is on the current workspace then.
+  const std::string current_workspace =
+      display::Screen::Get()->GetCurrentWorkspace();
+  const std::string workspace = GetWorkspace();
+  return current_workspace.empty() || workspace.empty() ||
+         IsVisibleOnAllWorkspaces() || workspace == current_workspace;
 #else
   return true;
 #endif  // BUILDFLAG(IS_CHROMEOS)

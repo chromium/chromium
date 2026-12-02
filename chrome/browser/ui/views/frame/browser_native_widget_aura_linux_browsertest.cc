@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/run_until.h"
@@ -18,6 +19,7 @@
 #include "chrome/browser/shell_integration_linux.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_native_widget.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -41,6 +43,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_tree_host.h"
+#include "ui/display/screen.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/x/connection.h"
@@ -276,6 +279,62 @@ IN_PROC_BROWSER_TEST_F(BrowserNativeWidgetAuraLinuxExtensionPopupTest,
                   shell_integration_linux::GetProgramClassName(),
                   shell_integration_linux::GetProgramClassClass(), ""}));
   }
+}
+
+class BrowserNativeWidgetAuraLinuxWorkspaceTest : public InProcessBrowserTest {
+ public:
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    if (ui::OzonePlatform::GetPlatformNameForTest() != "x11") {
+      GTEST_SKIP() << "Workspaces are only known on X11";
+    }
+  }
+
+  void TearDownOnMainThread() override {
+    auto* connection = x11::Connection::Get();
+    connection->DeleteProperty(connection->default_root(),
+                               connection->GetAtom("_NET_CURRENT_DESKTOP"));
+    connection->Flush();
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  // Sets the workspace of the window of `browser()` and the current workspace,
+  // as a window manager would, and waits until Chrome sees both.
+  void SetWorkspaces(uint32_t window_workspace, uint32_t current_workspace) {
+    auto* connection = x11::Connection::Get();
+    BrowserWindow* const window = BrowserWindow::FromBrowser(browser());
+    const auto xwindow = static_cast<x11::Window>(
+        window->GetNativeWindow()->GetHost()->GetAcceleratedWidget());
+    connection->SetProperty(xwindow, connection->GetAtom("_NET_WM_DESKTOP"),
+                            x11::Atom::CARDINAL, window_workspace);
+    connection->SetProperty(connection->default_root(),
+                            connection->GetAtom("_NET_CURRENT_DESKTOP"),
+                            x11::Atom::CARDINAL, current_workspace);
+    connection->Flush();
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return window->GetWorkspace() == base::NumberToString(window_workspace) &&
+             display::Screen::Get()->GetCurrentWorkspace() ==
+                 base::NumberToString(current_workspace);
+    }));
+  }
+};
+
+// A browser window on another workspace is not reused, e.g. when switching
+// to its profile from the profile menu (https://crbug.com/41378918).
+IN_PROC_BROWSER_TEST_F(BrowserNativeWidgetAuraLinuxWorkspaceTest,
+                       FindTabbedBrowserOnCurrentWorkspace) {
+  ProfileBrowserCollection* const browsers =
+      ProfileBrowserCollection::GetForProfile(browser()->GetProfile());
+
+  ASSERT_NO_FATAL_FAILURE(SetWorkspaces(0, 1));
+  EXPECT_FALSE(BrowserWindow::FromBrowser(browser())->IsOnCurrentWorkspace());
+  EXPECT_FALSE(browsers->FindTabbedBrowser(/*match_original_profiles=*/false));
+
+  ASSERT_NO_FATAL_FAILURE(SetWorkspaces(1, 1));
+  EXPECT_TRUE(BrowserWindow::FromBrowser(browser())->IsOnCurrentWorkspace());
+  EXPECT_EQ(browsers->FindTabbedBrowser(/*match_original_profiles=*/false),
+            browser());
 }
 
 }  // namespace

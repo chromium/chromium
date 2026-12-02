@@ -2378,6 +2378,7 @@ source_set("browser_tests") {
         "//extensions/common",
         "//skia",
         "//ui/aura",
+        "//ui/display",
         "//ui/gfx",
         "//ui/gfx/codec",
         "//ui/gfx/x",
