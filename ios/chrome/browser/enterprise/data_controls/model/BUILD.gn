@@ -114,6 +114,7 @@ source_set("unit_tests") {
     "//components/signin/public/identity_manager:test_support",
     "//components/strings",
     "//components/sync_preferences:test_support",
+    "//ios/chrome/browser/browser_content/model",
     "//ios/chrome/browser/enterprise/cloud_content_scanning/model",
     "//ios/chrome/browser/enterprise/cloud_content_scanning/test:test_support",
     "//ios/chrome/browser/enterprise/common/test",
