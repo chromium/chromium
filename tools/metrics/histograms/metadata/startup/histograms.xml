@@ -1123,7 +1123,7 @@ chromium-metrics-reviews@google.com.
   <owner>fdoray@chromium.org</owner>
   <owner>gab@chromium.org</owner>
   <owner>chrdavis@microsoft.com</owner>
-  <owner>louisl@microsoft.com</owner>
+  <owner>toddreif@microsoft.com</owner>
   <summary>
     Whether a WM_COPYDATA payload tagged as a direct launch could be read as a
     URI, and if not, why, including when it holds an empty URI. Recorded once
@@ -1141,7 +1141,7 @@ chromium-metrics-reviews@google.com.
   <owner>fdoray@chromium.org</owner>
   <owner>gab@chromium.org</owner>
   <owner>chrdavis@microsoft.com</owner>
-  <owner>louisl@microsoft.com</owner>
+  <owner>toddreif@microsoft.com</owner>
   <summary>
     The HRESULT of registering with the Windows shell for direct launch.
     Recorded when direct launch is initialized, and again each time the default
@@ -1159,7 +1159,7 @@ chromium-metrics-reviews@google.com.
   <owner>fdoray@chromium.org</owner>
   <owner>gab@chromium.org</owner>
   <owner>chrdavis@microsoft.com</owner>
-  <owner>louisl@microsoft.com</owner>
+  <owner>toddreif@microsoft.com</owner>
   <summary>
     Whether the OS supports direct launch. Recorded once during startup by the
     process singleton for the default user data dir, once it has checked the OS
@@ -1172,7 +1172,7 @@ chromium-metrics-reviews@google.com.
   <owner>fdoray@chromium.org</owner>
   <owner>gab@chromium.org</owner>
   <owner>chrdavis@microsoft.com</owner>
-  <owner>louisl@microsoft.com</owner>
+  <owner>toddreif@microsoft.com</owner>
   <summary>
     Recorded each time the Windows shell hands a launch of the browser's Start
     menu or taskbar tile straight to the running browser process, instead of
@@ -1187,7 +1187,7 @@ chromium-metrics-reviews@google.com.
   <owner>fdoray@chromium.org</owner>
   <owner>gab@chromium.org</owner>
   <owner>chrdavis@microsoft.com</owner>
-  <owner>louisl@microsoft.com</owner>
+  <owner>toddreif@microsoft.com</owner>
   <summary>
     Whether the browser uses a user data dir other than the default one, e.g.
     one given with the --user-data-dir switch, or cannot tell. Such an instance
