@@ -1210,6 +1210,13 @@ BASE_FEATURE(kAutofillUploadPerIframeStructuralSignatures,
 // Enables using a custom address model for Colombia, overriding the legacy one.
 BASE_FEATURE(kAutofillUseCOAddressModel, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Kill switch: When enabled, `PasswordGenerationAgent::GenerationItemInfo`
+// stores `FieldRendererId`s instead of `blink::WebInputElement`s and looks
+// elements up in the current document.
+// TODO(crbug.com/587743352): Remove once rolled out.
+BASE_FEATURE(kAutofillUseFieldRendererIdsInPasswordGeneration,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enables using a custom address model for India, overriding the legacy one.
 BASE_FEATURE(kAutofillUseINAddressModel, base::FEATURE_DISABLED_BY_DEFAULT);
 
