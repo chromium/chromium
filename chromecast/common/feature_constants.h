@@ -41,11 +41,6 @@ extern const char kDisableBackgroundTabTimerThrottle[];
 // false.
 extern const char kDisableBackgroundSuspend[];
 
-
-
-// Enable a standalone demo app to control privileged features.
-extern const char kEnableDemoStandaloneMode[];
-
 // Cast Core constants for ApplicationConfig.extra_features.
 extern const char kCastCoreRendererFeatures[];
 extern const char kCastCoreEnforceFeaturePermissions[];

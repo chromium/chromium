@@ -16,7 +16,6 @@
 #include "chromecast/common/mojom/activity_window.mojom.h"
 #include "chromecast/common/mojom/application_media_capabilities.mojom.h"
 #include "chromecast/common/mojom/audio_socket.mojom.h"
-#include "chromecast/common/mojom/cast_demo.mojom.h"
 #include "chromecast/common/mojom/gesture.mojom.h"
 #include "chromecast/common/mojom/settings_ui.mojom.h"
 #include "components/network_hints/browser/simple_network_hints_handler_impl.h"
@@ -158,9 +157,6 @@ void PopulateCastFrameBinders(
       base::BindRepeating(&BindFromCastWebContentsWithFeature<
                               ::chromecast::mojom::SettingsPlatform>,
                           feature::kEnableSettingsUiMojo));
-  binder_map->Add<mojom::CastDemo>(
-      base::BindRepeating(&BindFromCastWebContentsWithFeature<mojom::CastDemo>,
-                          feature::kEnableDemoStandaloneMode));
 
   binder_map->SetDefaultBinderDeprecated(
       base::BindRepeating(&HandleGenericReceiver));

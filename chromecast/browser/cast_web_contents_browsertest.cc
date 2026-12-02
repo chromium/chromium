@@ -30,7 +30,6 @@
 #include "chromecast/browser/test_interfaces.test-mojom.h"
 #include "chromecast/common/feature_constants.h"
 #include "chromecast/common/mojom/activity_window.mojom.h"
-#include "chromecast/common/mojom/cast_demo.mojom.h"
 #include "chromecast/common/mojom/gesture.mojom.h"
 #include "chromecast/common/mojom/settings_ui.mojom.h"
 #include "chromecast/mojo/interface_bundle.h"
@@ -1291,7 +1290,6 @@ IN_PROC_BROWSER_TEST_F(CastWebContentsBrowserTest,
   int num_activity_window = 0;
   int num_gesture_source = 0;
   int num_settings_platform = 0;
-  int num_cast_demo = 0;
 
   auto* bundle = cast_web_contents_->local_interfaces();
   bundle->AddBinder<::chromecast::mojom::ActivityWindow>(
@@ -1308,11 +1306,6 @@ IN_PROC_BROWSER_TEST_F(CastWebContentsBrowserTest,
       base::BindLambdaForTesting(
           [&](mojo::PendingReceiver<::chromecast::mojom::SettingsPlatform>) {
             ++num_settings_platform;
-          }));
-  bundle->AddBinder<::chromecast::shell::mojom::CastDemo>(
-      base::BindLambdaForTesting(
-          [&](mojo::PendingReceiver<::chromecast::shell::mojom::CastDemo>) {
-            ++num_cast_demo;
           }));
 
   // TestAdder is not in PopulateCastFrameBinders(), so it reaches the bundle
@@ -1337,7 +1330,6 @@ IN_PROC_BROWSER_TEST_F(CastWebContentsBrowserTest,
       "chromecast.mojom.ActivityWindow",
       "chromecast.mojom.GestureSource",
       "chromecast.mojom.SettingsPlatform",
-      "chromecast.shell.mojom.CastDemo",
   };
 
   // No renderer features are configured yet, so every receiver must be
@@ -1350,12 +1342,11 @@ IN_PROC_BROWSER_TEST_F(CastWebContentsBrowserTest,
                    interface_name)));
   }
 
-  // Enable all four features, then request each interface again.
+  // Enable all three features, then request each interface again.
   base::DictValue features;
   features.Set(feature::kEnableWindowControls, base::DictValue());
   features.Set(feature::kEnableSystemGestures, base::DictValue());
   features.Set(feature::kEnableSettingsUiMojo, base::DictValue());
-  features.Set(feature::kEnableDemoStandaloneMode, base::DictValue());
   cast_web_contents_->AddRendererFeatures(std::move(features));
 
   for (const char* interface_name : kGatedInterfaces) {
@@ -1367,7 +1358,7 @@ IN_PROC_BROWSER_TEST_F(CastWebContentsBrowserTest,
   }
 
   // Wait for the canary rather than for the gated binds themselves. Waiting
-  // for four binds could be satisfied by the first batch alone if the gate were
+  // for three binds could be satisfied by the first batch alone if the gate were
   // broken, letting the assertions below run before the second batch arrives.
   ASSERT_TRUE(ExecJs(web_contents_.get(),
                      "Mojo.bindInterface('chromecast.mojom.TestAdder', "
@@ -1379,7 +1370,6 @@ IN_PROC_BROWSER_TEST_F(CastWebContentsBrowserTest,
   EXPECT_EQ(1, num_activity_window);
   EXPECT_EQ(1, num_gesture_source);
   EXPECT_EQ(1, num_settings_platform);
-  EXPECT_EQ(1, num_cast_demo);
 }
 
 namespace {

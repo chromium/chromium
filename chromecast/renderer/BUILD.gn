@@ -12,8 +12,6 @@ cast_source_set("renderer") {
     "cast_content_renderer_client.h",
     "cast_content_settings_client.cc",
     "cast_content_settings_client.h",
-    "cast_demo_bindings.cc",
-    "cast_demo_bindings.h",
     "cast_window_manager_bindings.cc",
     "cast_window_manager_bindings.h",
     "feature_manager.cc",

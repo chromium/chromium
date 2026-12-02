@@ -19,8 +19,6 @@ const char kDisableBackgroundTabTimerThrottle[] =
     "disable_background_tab_timer_throttle";
 const char kDisableBackgroundSuspend[] = "disable_background_suspend";
 
-const char kEnableDemoStandaloneMode[] = "enable_demo_standalone_mode";
-
 const char kKeyAppId[] = "app_id";
 const char kExtendedInputSupported[] = "extended_input_supported";
 const char kRotationSupported[] = "rotation_supported";
