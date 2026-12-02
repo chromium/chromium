@@ -165,8 +165,8 @@ public class PaymentHandlerMediatorUnitTest {
 
     @Test
     public void testPreferredHeightIsSetWhenTheContentIsShown() {
-        // Available: 0.9 * 2000 - 140 (toolbar) - 10 (handlebar, 10dp at mdpi) = 1650.
-        // 300 <= 1650, so the preferred height fits as is.
+        // Available: 0.9 * 2000 - 140 (toolbar) - 14 (handlebar, 14dp at mdpi) = 1646.
+        // 300 <= 1646, so the preferred height fits as is.
         when(mBottomSheetController.getMaxSheetHeight()).thenReturn(TALL_MAX_SHEET_HEIGHT_PX);
         mMediator = createMediator(PREFERRED_CONTENT_HEIGHT_PX);
 
@@ -177,19 +177,19 @@ public class PaymentHandlerMediatorUnitTest {
 
     @Test
     public void testPreferredHeightIsClampedToFullHeightRatio() {
-        // Available: 0.9 * 500 - 140 (toolbar) - 10 (handlebar, 10dp at mdpi) = 300.
-        // 500 > 300, so the preferred height is clamped to 300.
+        // Available: 0.9 * 500 - 140 (toolbar) - 14 (handlebar, 14dp at mdpi) = 296.
+        // 500 > 296, so the preferred height is clamped to 296.
         when(mBottomSheetController.getMaxSheetHeight()).thenReturn(SHORT_MAX_SHEET_HEIGHT_PX);
         mMediator = createMediator(SHORT_MAX_SHEET_HEIGHT_PX);
 
         mMediator.onSheetContentChanged(null);
 
-        assertEquals(300, contentVisibleHeight());
+        assertEquals(296, contentVisibleHeight());
     }
 
     @Test
     public void testPreferredHeightIsRaisedToMinimum() {
-        // Available: 0.9 * 2000 - 140 (toolbar) - 10 (handlebar, 10dp at mdpi) = 1650.
+        // Available: 0.9 * 2000 - 140 (toolbar) - 14 (handlebar, 14dp at mdpi) = 1646.
         // 50 < 146 (minimum, 146dp at mdpi), so the preferred height is raised to 146.
         when(mBottomSheetController.getMaxSheetHeight()).thenReturn(TALL_MAX_SHEET_HEIGHT_PX);
         mMediator = createMediator(/* preferredContentHeightPx= */ 50);
@@ -225,9 +225,9 @@ public class PaymentHandlerMediatorUnitTest {
 
         mMediator.onSheetContentChanged(null);
 
-        // HANDLEBAR_HEIGHT_DP (10) scales with Activity (2.0 -> 20px, not 1.0 -> 10px):
-        // Available: 0.9 * 500 - 140 (toolbar) - 20 (handlebar) = 290.
-        assertEquals(290, contentVisibleHeight());
+        // HANDLEBAR_HEIGHT_DP (14) scales with Activity (2.0 -> 28px, not 1.0 -> 14px):
+        // Available: 0.9 * 500 - 140 (toolbar) - 28 (handlebar) = 282.
+        assertEquals(282, contentVisibleHeight());
     }
 
     @Test
@@ -316,7 +316,7 @@ public class PaymentHandlerMediatorUnitTest {
 
     @Test
     public void testDynamicHeightIsClampedToFullHeightRatio() {
-        // Available: 0.9 * 500 - 140 (toolbar) - 10 (handlebar, 10dp at mdpi) = 300.
+        // Available: 0.9 * 500 - 140 (toolbar) - 14 (handlebar, 14dp at mdpi) = 296.
         when(mBottomSheetController.getMaxSheetHeight()).thenReturn(SHORT_MAX_SHEET_HEIGHT_PX);
         when(mBottomSheetController.isSheetOpen()).thenReturn(true);
         when(mBottomSheetController.isSheetHiding()).thenReturn(false);
@@ -325,7 +325,7 @@ public class PaymentHandlerMediatorUnitTest {
 
         mMediator.onDynamicHeightChanged(SHORT_MAX_SHEET_HEIGHT_PX);
 
-        assertEquals(300, contentVisibleHeight());
+        assertEquals(296, contentVisibleHeight());
     }
 
     @Test

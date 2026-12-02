@@ -51,11 +51,11 @@ import java.lang.annotation.RetentionPolicy;
     /* package */ static final float FULL_HEIGHT_RATIO = 0.9f;
     /* package */ static final float HALF_HEIGHT_RATIO = 0.5f;
 
-    // The height of the bottom sheet's drag handlebar: 6dp padding plus the 4dp drag_handlebar in
+    // The height of the bottom sheet's drag handlebar: 10dp padding plus the 4dp drag_handlebar in
     // bottom_sheet.xml. Must be kept in sync with that layout.
     // TODO(crbug.com/582307863): Get the handlebar height from the bottom sheet instead. The handle
     // bar height is also different on android desktop.
-    private static final float HANDLEBAR_HEIGHT_DP = 10f;
+    private static final float HANDLEBAR_HEIGHT_DP = 14f;
 
     // The minimum height of the payment app's web view when it has a preferred height, so that
     // a too small request still leaves room for a select and a pay button. Matches desktop's

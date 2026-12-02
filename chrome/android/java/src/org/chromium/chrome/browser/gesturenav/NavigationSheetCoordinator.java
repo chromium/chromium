@@ -68,13 +68,12 @@ class NavigationSheetCoordinator implements BottomSheetContent, NavigationSheet 
     private static final float DELTA_IGNORE = 2.f;
 
     // Height components of BottomSheetView's built-in @id/handlebar:
-    // - bottom_sheet.xml: 6dp paddingTop + 4dp @drawable/drag_handlebar.
+    // - bottom_sheet.xml: bottom_sheet_handlebar_padding_top + 4dp @drawable/drag_handlebar.
     // - bottom_sheet_desktop.xml: 2 * bottom_sheet_handlebar_padding_vertical_desktop
     //   + 4dp @drawable/drag_handlebar.
-    // These literals must be kept in sync with bottom_sheet.xml and drag_handlebar.xml.
+    // Must be kept in sync with bottom_sheet.xml, bottom_sheet_desktop.xml, and drag_handlebar.xml.
     // TODO(crbug.com/582307863): Query the handlebar height from BottomSheetController once
     // exposed.
-    private static final float PHONE_HANDLEBAR_PADDING_TOP_DP = 6f;
     private static final float HANDLEBAR_DRAWABLE_HEIGHT_DP = 4f;
 
     private final LayoutInflater mLayoutInflater;
@@ -173,7 +172,8 @@ class NavigationSheetCoordinator implements BottomSheetContent, NavigationSheet 
                         + getSizePx(context, R.dimen.navigation_sheet_content_bottom_padding);
         int handlebarDrawableHeight = ViewUtils.dpToPx(context, HANDLEBAR_DRAWABLE_HEIGHT_DP);
         mPhoneHandlebarHeight =
-                ViewUtils.dpToPx(context, PHONE_HANDLEBAR_PADDING_TOP_DP) + handlebarDrawableHeight;
+                getSizePx(context, R.dimen.bottom_sheet_handlebar_padding_top)
+                        + handlebarDrawableHeight;
         mDesktopHandlebarHeight =
                 2 * getSizePx(context, R.dimen.bottom_sheet_handlebar_padding_vertical_desktop)
                         + handlebarDrawableHeight;
