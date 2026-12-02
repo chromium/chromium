@@ -1177,6 +1177,21 @@ TEST_F(WebAppPolicyManagerTest, WebAppSettingsForceInstallNewApps) {
 class WebAppPolicyManagerDisableListTest : public WebAppPolicyManagerTestBase {
 };
 
+TEST_F(WebAppPolicyManagerDisableListTest, NotifiesWhenDisableModeChanges) {
+  auto* prefs = TestingBrowserProcess::GetGlobal()->GetTestingLocalState();
+  prefs->SetString(policy::policy_prefs::kSystemFeaturesDisableMode,
+                   policy::kSystemFeaturesDisableModeHidden);
+  fake_provider().command_manager().AwaitAllCommandsCompleteForTesting();
+
+  MockAppRegistrarObserver observer;
+  app_registrar().AddObserver(&observer);
+  EXPECT_CALL(observer, OnWebAppsDisabledModeChanged());
+  prefs->SetString(policy::policy_prefs::kSystemFeaturesDisableMode,
+                   policy::kSystemFeaturesDisableModeBlocked);
+  fake_provider().command_manager().AwaitAllCommandsCompleteForTesting();
+  app_registrar().RemoveObserver(&observer);
+}
+
 TEST_F(WebAppPolicyManagerDisableListTest, DisableSystemWebApps) {
   auto disabled_apps = policy_manager().GetDisabledSystemWebApps();
   EXPECT_TRUE(disabled_apps.empty());

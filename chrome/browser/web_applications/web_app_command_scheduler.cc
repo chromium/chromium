@@ -75,6 +75,7 @@
 #include "chrome/browser/web_applications/scheduler/manifest_silent_update_result.h"
 #include "chrome/browser/web_applications/scheduler/update_validated_origin_associations_result.h"
 #include "chrome/browser/web_applications/web_app.h"
+#include "chrome/browser/web_applications/web_app_chromeos_data.h"
 #include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_constants.h"
 #include "chrome/browser/web_applications/web_app_install_params.h"
@@ -509,7 +510,25 @@ void WebAppCommandScheduler::SetAppIsDisabled(const webapps::AppId& app_id,
       base::BindOnce(
           [](const webapps::AppId& app_id, bool is_disabled,
              web_app::AppLock& lock, base::DictValue& debug_value) {
-            lock.sync_bridge().SetAppIsDisabled(lock, app_id, is_disabled);
+            if (!IsChromeOsDataMandatory()) {
+              return;
+            }
+            const WebApp* app = lock.registrar().GetAppById(app_id);
+            if (!app) {
+              return;
+            }
+            std::optional<WebAppChromeOsData> data = app->chromeos_data();
+            CHECK(data.has_value());
+            if (data->is_disabled == is_disabled) {
+              return;
+            }
+            data->is_disabled = is_disabled;
+            {
+              ScopedRegistryUpdate update = lock.sync_bridge().BeginUpdate();
+              update->UpdateApp(app_id)->SetWebAppChromeOsData(std::move(data));
+            }
+            lock.registrar().NotifyWebAppDisabledStateChanged(app_id,
+                                                              is_disabled);
           },
           app_id, is_disabled),
       std::move(callback), location);

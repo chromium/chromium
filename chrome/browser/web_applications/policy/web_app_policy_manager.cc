@@ -46,7 +46,6 @@
 #include "chrome/browser/web_applications/web_app_management_type.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
-#include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
@@ -71,6 +70,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/policy/system_features_disable_list_policy_handler.h"
+#include "chrome/browser/web_applications/locks/all_apps_lock.h"
 #include "chrome/browser/web_applications/policy/app_service_web_app_policy.h"
 #include "chrome/browser/web_applications/web_app_system_web_app_delegate_map_utils.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
@@ -977,7 +977,12 @@ void WebAppPolicyManager::ObserveDisabledSystemFeaturesPolicy() {
 
 void WebAppPolicyManager::OnDisableModePolicyChanged() {
 #if BUILDFLAG(IS_CHROMEOS)
-  provider_->sync_bridge_unsafe().UpdateAppsDisableMode();
+  provider_->scheduler().ScheduleCallback(
+      "NotifyWebAppsDisabledModeChanged", AllAppsLockDescription(),
+      base::BindOnce([](AllAppsLock& lock, base::DictValue&) {
+        lock.registrar().NotifyWebAppsDisabledModeChanged();
+      }),
+      base::DoNothing());
 #endif  // BUILDFLAG(IS_CHROMEOS)
 }
 

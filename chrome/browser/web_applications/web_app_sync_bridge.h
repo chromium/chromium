@@ -47,7 +47,6 @@ enum class InstallResultCode;
 
 namespace web_app {
 
-class AppLock;
 class ScopedRegistryUpdate;
 class WebApp;
 class WebAppProvider;
@@ -158,14 +157,6 @@ class WebAppSyncBridge : public syncer::DataTypeSyncBridge {
   void SetAppUserDisplayModeForTesting(
       const webapps::AppId& app_id,
       mojom::UserDisplayMode user_display_mode);
-
-  // TODO(crbug.com/41490924): Remove this and use a command instead.
-  void SetAppIsDisabled(AppLock& lock,
-                        const webapps::AppId& app_id,
-                        bool is_disabled);
-
-  // TODO(crbug.com/41490924): Remove this and use a command instead.
-  void UpdateAppsDisableMode();
 
   // These methods are used by extensions::AppSorting, which manages the sorting
   // of web apps on chrome://apps.

@@ -33,7 +33,6 @@
 #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"
 #include "chrome/browser/web_applications/user_display_mode.h"
 #include "chrome/browser/web_applications/web_app.h"
-#include "chrome/browser/web_applications/web_app_chromeos_data.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_database.h"
 #include "chrome/browser/web_applications/web_app_filter.h"
@@ -219,44 +218,6 @@ void WebAppSyncBridge::SetAppUserDisplayModeForTesting(
   }
 
   registrar_->NotifyWebAppUserDisplayModeChanged(app_id, user_display_mode);
-}
-
-void WebAppSyncBridge::SetAppIsDisabled(AppLock& lock,
-                                        const webapps::AppId& app_id,
-                                        bool is_disabled) {
-  if (!IsChromeOsDataMandatory()) {
-    return;
-  }
-
-  bool notify = false;
-  {
-    ScopedRegistryUpdate update = BeginUpdate();
-    WebApp* web_app = update->UpdateApp(app_id);
-    if (!web_app) {
-      return;
-    }
-
-    std::optional<WebAppChromeOsData> cros_data = web_app->chromeos_data();
-    CHECK(cros_data.has_value(), base::NotFatalUntil::M162);
-
-    if (cros_data->is_disabled != is_disabled) {
-      cros_data->is_disabled = is_disabled;
-      web_app->SetWebAppChromeOsData(std::move(cros_data));
-      notify = true;
-    }
-  }
-
-  if (notify) {
-    registrar_->NotifyWebAppDisabledStateChanged(app_id, is_disabled);
-  }
-}
-
-void WebAppSyncBridge::UpdateAppsDisableMode() {
-  if (!IsChromeOsDataMandatory()) {
-    return;
-  }
-
-  registrar_->NotifyWebAppsDisabledModeChanged();
 }
 
 void WebAppSyncBridge::SetUserPageOrdinal(const webapps::AppId& app_id,
