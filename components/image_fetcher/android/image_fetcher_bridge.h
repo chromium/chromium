@@ -7,11 +7,16 @@
 
 #include <jni.h>
 
+#include <cstdint>
+#include <string>
+
 #include "base/android/scoped_java_ref.h"
 #include "base/files/file_path.h"
+#include "components/image_fetcher/core/image_fetcher.h"
 #include "components/image_fetcher/core/image_fetcher_types.h"
 #include "components/image_fetcher/core/request_metadata.h"
 #include "ui/gfx/image/image.h"
+#include "url/gurl.h"
 
 using base::android::JavaRef;
 using base::android::ScopedJavaGlobalRef;
@@ -40,6 +45,8 @@ class ImageFetcherBridge {
                              const int32_t j_traffic_annotation_hash,
                              const int32_t j_expiration_interval_mins,
                              const bool j_is_trusted_source,
+                             const bool j_block_local_requests,
+                             const bool j_bound_download_size,
                              const JavaRef<jobject>& j_callback);
 
   static void FetchImage(JNIEnv* j_env,
@@ -51,6 +58,8 @@ class ImageFetcherBridge {
                          const int32_t j_frame_width,
                          const int32_t j_frame_height,
                          const int32_t j_expiration_interval_mins,
+                         const bool j_block_local_requests,
+                         const bool j_bound_download_size,
                          const JavaRef<jobject>& j_callback);
 
   static void ReportEvent(JNIEnv* j_env,
@@ -65,6 +74,24 @@ class ImageFetcherBridge {
       JNIEnv* j_env,
       const JavaRef<jstring>& j_client_name,
       const int64_t start_time_millis);
+
+  static ImageFetcherParams BuildFetchImageDataParams(
+      const GURL& url,
+      const std::string& client_name,
+      int32_t traffic_annotation_hash,
+      int32_t expiration_interval_mins,
+      bool is_trusted_source,
+      bool block_local_requests,
+      bool bound_download_size);
+
+  static ImageFetcherParams BuildFetchImageParams(
+      const std::string& client_name,
+      int32_t traffic_annotation_hash,
+      int32_t frame_width,
+      int32_t frame_height,
+      int32_t expiration_interval_mins,
+      bool block_local_requests,
+      bool bound_download_size);
 
  private:
   ImageFetcherBridge();

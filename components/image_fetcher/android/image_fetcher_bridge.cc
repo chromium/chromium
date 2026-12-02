@@ -6,6 +6,7 @@
 
 #include <jni.h>
 
+#include <cstdint>
 #include <utility>
 
 #include "base/android/callback_android.h"
@@ -22,6 +23,7 @@
 #include "components/image_fetcher/core/image_fetcher_metrics_reporter.h"
 #include "components/image_fetcher/core/image_fetcher_service.h"
 #include "services/data_decoder/public/cpp/data_decoder.h"
+#include "services/network/public/cpp/simple_url_loader.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/image/image.h"
 #include "url/gurl.h"
@@ -78,6 +80,20 @@ data_decoder::DataDecoder* GetDataDecoder() {
   return data_decoder.get();
 }
 
+// Applies optional network restrictions for untrusted URL callers (e.g. synced
+// bookmark metadata).
+void ApplyNetworkRestrictions(ImageFetcherParams& params,
+                              bool block_local_requests,
+                              bool bound_download_size) {
+  if (block_local_requests) {
+    params.set_block_local_requests(true);
+  }
+  if (bound_download_size) {
+    params.set_max_download_size(
+        network::SimpleURLLoader::kMaxBoundedStringDownloadSize);
+  }
+}
+
 }  // namespace
 
 ImageFetcherBridge::~ImageFetcherBridge() = default;
@@ -102,6 +118,53 @@ ScopedJavaLocalRef<jstring> ImageFetcherBridge::GetFilePath(
 }
 
 // static
+ImageFetcherParams ImageFetcherBridge::BuildFetchImageDataParams(
+    const GURL& url,
+    const std::string& client_name,
+    int32_t traffic_annotation_hash,
+    int32_t expiration_interval_mins,
+    bool is_trusted_source,
+    bool block_local_requests,
+    bool bound_download_size) {
+  ImageFetcherParams params(GetTrafficAnnotation(traffic_annotation_hash),
+                            client_name);
+  if (expiration_interval_mins > 0) {
+    params.set_hold_for_expiration_interval(
+        base::Minutes(expiration_interval_mins));
+  }
+  params.set_data_decoder(GetDataDecoder());
+  ApplyNetworkRestrictions(params, block_local_requests, bound_download_size);
+
+  // GIF parsing is not safe in the browser process unless loading from a
+  // trusted source.
+  if (is_trusted_source && url.SchemeIs(url::kHttpsScheme)) {
+    params.set_skip_transcoding(true);
+  }
+  return params;
+}
+
+// static
+ImageFetcherParams ImageFetcherBridge::BuildFetchImageParams(
+    const std::string& client_name,
+    int32_t traffic_annotation_hash,
+    int32_t frame_width,
+    int32_t frame_height,
+    int32_t expiration_interval_mins,
+    bool block_local_requests,
+    bool bound_download_size) {
+  ImageFetcherParams params(GetTrafficAnnotation(traffic_annotation_hash),
+                            client_name);
+  params.set_frame_size(gfx::Size(frame_width, frame_height));
+  if (expiration_interval_mins > 0) {
+    params.set_hold_for_expiration_interval(
+        base::Minutes(expiration_interval_mins));
+  }
+  params.set_data_decoder(GetDataDecoder());
+  ApplyNetworkRestrictions(params, block_local_requests, bound_download_size);
+  return params;
+}
+
+// static
 void ImageFetcherBridge::FetchImageData(
     JNIEnv* j_env,
     const JavaRef<jobject>& j_simple_factory_key,
@@ -111,6 +174,8 @@ void ImageFetcherBridge::FetchImageData(
     const int32_t j_traffic_annotation_hash,
     const int32_t j_expiration_interval_mins,
     const bool j_is_trusted_source,
+    const bool j_block_local_requests,
+    const bool j_bound_download_size,
     const JavaRef<jobject>& j_callback) {
   ScopedJavaGlobalRef<jobject> callback(j_callback);
   ImageFetcherConfig config =
@@ -119,20 +184,10 @@ void ImageFetcherBridge::FetchImageData(
   std::string client_name =
       base::android::ConvertJavaStringToUTF8(j_client_name);
 
-  image_fetcher::ImageFetcherParams params(
-      GetTrafficAnnotation(j_traffic_annotation_hash), client_name);
-  if (j_expiration_interval_mins > 0) {
-    params.set_hold_for_expiration_interval(
-        base::Minutes(j_expiration_interval_mins));
-  }
-  params.set_data_decoder(GetDataDecoder());
-
   GURL gurl(url);
-  // GIF parsing is not safe in the browser process unless loading from a
-  // trusted source.
-  if (j_is_trusted_source && gurl.SchemeIs(url::kHttpsScheme)) {
-    params.set_skip_transcoding(true);
-  }
+  ImageFetcherParams params = BuildFetchImageDataParams(
+      gurl, client_name, j_traffic_annotation_hash, j_expiration_interval_mins,
+      j_is_trusted_source, j_block_local_requests, j_bound_download_size);
   SimpleFactoryKey* key =
       simple_factory_key::SimpleFactoryKeyFromJavaHandle(j_simple_factory_key);
   if (!key) {
@@ -160,6 +215,8 @@ void ImageFetcherBridge::FetchImage(
     const int32_t j_frame_width,
     const int32_t j_frame_height,
     const int32_t j_expiration_interval_mins,
+    const bool j_block_local_requests,
+    const bool j_bound_download_size,
     const JavaRef<jobject>& j_callback) {
   ScopedJavaGlobalRef<jobject> callback(j_callback);
   ImageFetcherConfig config =
@@ -168,14 +225,10 @@ void ImageFetcherBridge::FetchImage(
   std::string client_name =
       base::android::ConvertJavaStringToUTF8(j_client_name);
 
-  ImageFetcherParams params(GetTrafficAnnotation(j_traffic_annotation_hash),
-                            client_name);
-  params.set_frame_size(gfx::Size(j_frame_width, j_frame_height));
-  if (j_expiration_interval_mins > 0) {
-    params.set_hold_for_expiration_interval(
-        base::Minutes(j_expiration_interval_mins));
-  }
-  params.set_data_decoder(GetDataDecoder());
+  ImageFetcherParams params = BuildFetchImageParams(
+      client_name, j_traffic_annotation_hash, j_frame_width, j_frame_height,
+      j_expiration_interval_mins, j_block_local_requests,
+      j_bound_download_size);
 
   SimpleFactoryKey* key =
       simple_factory_key::SimpleFactoryKeyFromJavaHandle(j_simple_factory_key);
@@ -248,11 +301,14 @@ static void JNI_ImageFetcherBridge_FetchImageData(
     const int32_t j_traffic_annotation_hash,
     const int32_t j_expiration_interval_mins,
     const jboolean j_is_trusted_source,
+    const bool j_block_local_requests,
+    const bool j_bound_download_size,
     const JavaRef<jobject>& j_callback) {
   ImageFetcherBridge::FetchImageData(
       j_env, j_simple_factory_key, j_image_fetcher_config, j_url, j_client_name,
       j_traffic_annotation_hash, j_expiration_interval_mins,
-      j_is_trusted_source, j_callback);
+      j_is_trusted_source, j_block_local_requests, j_bound_download_size,
+      j_callback);
 }
 
 // static
@@ -266,11 +322,14 @@ static void JNI_ImageFetcherBridge_FetchImage(
     const int32_t j_frame_width,
     const int32_t j_frame_height,
     const int32_t j_expiration_interval_mins,
+    const bool j_block_local_requests,
+    const bool j_bound_download_size,
     const JavaRef<jobject>& j_callback) {
   ImageFetcherBridge::FetchImage(
       j_env, j_simple_factory_key, j_image_fetcher_config, j_url, j_client_name,
       j_traffic_annotation_hash, j_frame_width, j_frame_height,
-      j_expiration_interval_mins, j_callback);
+      j_expiration_interval_mins, j_block_local_requests, j_bound_download_size,
+      j_callback);
 }
 
 // static

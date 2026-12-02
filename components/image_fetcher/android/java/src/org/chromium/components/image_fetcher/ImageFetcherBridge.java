@@ -81,6 +81,8 @@ public class ImageFetcherBridge {
                         params.getTrafficAnnotationHash(),
                         params.expirationIntervalMinutes,
                         params.isTrustedSource,
+                        params.blockLocalRequests,
+                        params.boundDownloadSize,
                         (ImageDataFetchResult dataFetchResult) -> {
                             callback.onResult(dataFetchResult);
                         });
@@ -108,6 +110,8 @@ public class ImageFetcherBridge {
                         params.width,
                         params.height,
                         params.expirationIntervalMinutes,
+                        params.blockLocalRequests,
+                        params.boundDownloadSize,
                         (ImageFetchResult bitmapFetchResult) -> {
                             if (params.shouldResize) {
                                 callback.onResult(
@@ -143,6 +147,8 @@ public class ImageFetcherBridge {
                         params.width,
                         params.height,
                         params.expirationIntervalMinutes,
+                        params.blockLocalRequests,
+                        params.boundDownloadSize,
                         (ImageFetchResult bitmapFetchResult) -> {
                             if (params.shouldResize) {
                                 callback.onResult(
@@ -225,6 +231,8 @@ public class ImageFetcherBridge {
                 int trafficAnnotationHash,
                 int expirationIntervalMinutes,
                 boolean isTrustedSource,
+                boolean blockLocalRequests,
+                boolean boundDownloadSize,
                 Callback<ImageDataFetchResult> callback);
 
         void fetchImage(
@@ -236,6 +244,8 @@ public class ImageFetcherBridge {
                 int frameWidth,
                 int frameHeight,
                 int expirationIntervalMinutes,
+                boolean blockLocalRequests,
+                boolean boundDownloadSize,
                 Callback<ImageFetchResult> callback);
 
         void reportEvent(String clientName, int eventId);

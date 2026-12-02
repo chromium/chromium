@@ -53,7 +53,20 @@ source_set("android") {
     "//components/image_fetcher/core",
     "//components/image_fetcher/core:metrics",
     "//services/data_decoder/public/cpp",
+    "//services/network/public/cpp",
     "//ui/gfx",
+    "//url",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "android/image_fetcher_bridge_unittest.cc" ]
+  deps = [
+    ":android",
+    "//components/image_fetcher/core",
+    "//services/network/public/cpp",
+    "//testing/gtest",
     "//url",
   ]
 }

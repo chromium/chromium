@@ -246,11 +246,13 @@ public class BookmarkImageFetcher {
                     && UrlConstants.HTTPS_SCHEME.equals(leadImageUrl.getScheme())) {
                 mImageFetcher.fetchImage(
                         ImageFetcher.Params.create(
-                                leadImageUrl,
-                                ImageFetcher.POWER_BOOKMARKS_CLIENT_NAME,
-                                TRAFFIC_ANNOTATION,
-                                imageSize,
-                                imageSize),
+                                        leadImageUrl,
+                                        ImageFetcher.POWER_BOOKMARKS_CLIENT_NAME,
+                                        TRAFFIC_ANNOTATION,
+                                        imageSize,
+                                        imageSize)
+                                .withLocalRequestsBlocked()
+                                .withBoundedDownloadSize(),
                         imageCallback);
                 return;
             }

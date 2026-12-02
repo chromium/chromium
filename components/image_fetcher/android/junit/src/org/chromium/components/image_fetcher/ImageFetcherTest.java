@@ -191,6 +191,8 @@ public class ImageFetcherTest {
         assertFalse(params.shouldResize);
         assertEquals(0, params.expirationIntervalMinutes);
         assertFalse(params.isTrustedSource);
+        assertFalse(params.blockLocalRequests);
+        assertFalse(params.boundDownloadSize);
 
         // Verifies params with trusted source specified.
         params =
@@ -204,6 +206,8 @@ public class ImageFetcherTest {
         assertFalse(params.shouldResize);
         assertEquals(0, params.expirationIntervalMinutes);
         assertTrue(params.isTrustedSource);
+        assertFalse(params.blockLocalRequests);
+        assertFalse(params.boundDownloadSize);
 
         // Verifies params with size.
         params =
@@ -217,6 +221,30 @@ public class ImageFetcherTest {
         assertTrue(params.shouldResize);
         assertEquals(0, params.expirationIntervalMinutes);
         assertFalse(params.isTrustedSource);
+        assertFalse(params.blockLocalRequests);
+        assertFalse(params.boundDownloadSize);
+
+        // Verifies withLocalRequestsBlocked() and withBoundedDownloadSize() preserve all other
+        // fields and compose independently.
+        ImageFetcher.Params blocked = params.withLocalRequestsBlocked();
+        assertEquals(URL.getSpec(), blocked.url);
+        assertEquals(CLIENT_NAME, blocked.clientName);
+        assertSame(TRAFFIC_ANNOTATION_FOR_TESTS, blocked.trafficAnnotation);
+        assertEquals(WIDTH_PX, blocked.width);
+        assertEquals(HEIGHT_PX, blocked.height);
+        assertTrue(blocked.shouldResize);
+        assertEquals(0, blocked.expirationIntervalMinutes);
+        assertFalse(blocked.isTrustedSource);
+        assertTrue(blocked.blockLocalRequests);
+        assertFalse(blocked.boundDownloadSize);
+
+        ImageFetcher.Params bounded = blocked.withBoundedDownloadSize();
+        assertEquals(URL.getSpec(), bounded.url);
+        assertEquals(WIDTH_PX, bounded.width);
+        assertEquals(HEIGHT_PX, bounded.height);
+        assertTrue(bounded.shouldResize);
+        assertTrue(bounded.blockLocalRequests);
+        assertTrue(bounded.boundDownloadSize);
     }
 
     @Test
@@ -238,6 +266,12 @@ public class ImageFetcherTest {
         assertTrue(params.shouldResize);
         assertEquals(EXPIRATION_INTERVAL, params.expirationIntervalMinutes);
         assertFalse(params.isTrustedSource);
+        assertFalse(params.blockLocalRequests);
+        assertFalse(params.boundDownloadSize);
+
+        ImageFetcher.Params blocked = params.withLocalRequestsBlocked();
+        assertEquals(EXPIRATION_INTERVAL, blocked.expirationIntervalMinutes);
+        assertTrue(blocked.blockLocalRequests);
     }
 
     @Test
@@ -253,6 +287,8 @@ public class ImageFetcherTest {
         assertFalse(params.shouldResize);
         assertEquals(0, params.expirationIntervalMinutes);
         assertFalse(params.isTrustedSource);
+        assertFalse(params.blockLocalRequests);
+        assertFalse(params.boundDownloadSize);
 
         params =
                 ImageFetcher.Params.createNoResizing(
@@ -265,6 +301,14 @@ public class ImageFetcherTest {
         assertFalse(params.shouldResize);
         assertEquals(0, params.expirationIntervalMinutes);
         assertFalse(params.isTrustedSource);
+        assertFalse(params.blockLocalRequests);
+        assertFalse(params.boundDownloadSize);
+
+        ImageFetcher.Params blocked = params.withLocalRequestsBlocked();
+        assertEquals(0, blocked.width);
+        assertEquals(0, blocked.height);
+        assertFalse(blocked.shouldResize);
+        assertTrue(blocked.blockLocalRequests);
     }
 
     @Test
@@ -319,6 +363,20 @@ public class ImageFetcherTest {
         params2 =
                 ImageFetcher.Params.createFromTrustedSource(
                         URL, CLIENT_NAME, TRAFFIC_ANNOTATION_FOR_TESTS);
+        assertFalse(params1.equals(params2));
+        assertFalse(params2.equals(params1));
+        assertNotEquals(params1.hashCode(), params2.hashCode());
+
+        // Difference in blockLocalRequests and boundDownloadSize.
+        params1 =
+                ImageFetcher.Params.create(
+                        URL, CLIENT_NAME, TRAFFIC_ANNOTATION_FOR_TESTS, WIDTH_PX, HEIGHT_PX);
+        params2 = params1.withLocalRequestsBlocked();
+        assertFalse(params1.equals(params2));
+        assertFalse(params2.equals(params1));
+        assertNotEquals(params1.hashCode(), params2.hashCode());
+
+        params2 = params1.withBoundedDownloadSize();
         assertFalse(params1.equals(params2));
         assertFalse(params2.equals(params1));
         assertNotEquals(params1.hashCode(), params2.hashCode());

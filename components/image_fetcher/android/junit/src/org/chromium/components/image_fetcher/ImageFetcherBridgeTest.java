@@ -93,6 +93,8 @@ public class ImageFetcherBridgeTest {
                         eq(WIDTH_PX),
                         eq(HEIGHT_PX),
                         eq(0),
+                        /* blockLocalRequests= */ eq(false),
+                        /* boundDownloadSize= */ eq(false),
                         any());
         verify(mNatives)
                 .fetchImageData(
@@ -103,6 +105,79 @@ public class ImageFetcherBridgeTest {
                         eq(-1),
                         eq(0),
                         eq(false),
+                        /* blockLocalRequests= */ eq(false),
+                        /* boundDownloadSize= */ eq(false),
+                        any());
+    }
+
+    @Test
+    public void testNetworkRestrictionParamsPassedToNatives() {
+        ImageFetcher.Params baseParams =
+                ImageFetcher.Params.create(
+                        JUnitTestGURLs.EXAMPLE_URL,
+                        /* clientName= */ "",
+                        mTrafficAnnotation,
+                        WIDTH_PX,
+                        HEIGHT_PX);
+        ImageFetcher.Params localOnly = baseParams.withLocalRequestsBlocked();
+        ImageFetcher.Params boundedOnly = baseParams.withBoundedDownloadSize();
+
+        mBridge.fetchImage(ImageFetcherConfig.NETWORK_ONLY, localOnly, mBitmapCallback);
+        mBridge.fetchImageWithRequestMetadata(
+                ImageFetcherConfig.NETWORK_ONLY, localOnly, mImageFetchResultCallback);
+        mBridge.fetchGif(ImageFetcherConfig.NETWORK_ONLY, localOnly, mGifCallback);
+        mBridge.fetchImage(ImageFetcherConfig.NETWORK_ONLY, boundedOnly, mBitmapCallback);
+        mBridge.fetchGif(ImageFetcherConfig.NETWORK_ONLY, boundedOnly, mGifCallback);
+
+        verify(mNatives, times(2))
+                .fetchImage(
+                        any(),
+                        anyInt(),
+                        anyString(),
+                        anyString(),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        /* blockLocalRequests= */ eq(true),
+                        /* boundDownloadSize= */ eq(false),
+                        any());
+        verify(mNatives)
+                .fetchImage(
+                        any(),
+                        anyInt(),
+                        anyString(),
+                        anyString(),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        /* blockLocalRequests= */ eq(false),
+                        /* boundDownloadSize= */ eq(true),
+                        any());
+        verify(mNatives)
+                .fetchImageData(
+                        any(),
+                        anyInt(),
+                        anyString(),
+                        anyString(),
+                        anyInt(),
+                        anyInt(),
+                        /* isTrustedSource= */ eq(false),
+                        /* blockLocalRequests= */ eq(true),
+                        /* boundDownloadSize= */ eq(false),
+                        any());
+        verify(mNatives)
+                .fetchImageData(
+                        any(),
+                        anyInt(),
+                        anyString(),
+                        anyString(),
+                        anyInt(),
+                        anyInt(),
+                        /* isTrustedSource= */ eq(false),
+                        /* blockLocalRequests= */ eq(false),
+                        /* boundDownloadSize= */ eq(true),
                         any());
     }
 
@@ -129,6 +204,8 @@ public class ImageFetcherBridgeTest {
                         eq(WIDTH_PX),
                         eq(HEIGHT_PX),
                         eq(0),
+                        /* blockLocalRequests= */ eq(false),
+                        /* boundDownloadSize= */ eq(false),
                         callbackCaptor.capture());
 
         mBridge.fetchImage(
@@ -162,6 +239,8 @@ public class ImageFetcherBridgeTest {
                         eq(WIDTH_PX),
                         eq(HEIGHT_PX),
                         eq(EXPIRATION_INTERVAL_MINS),
+                        /* blockLocalRequests= */ eq(false),
+                        /* boundDownloadSize= */ eq(false),
                         callbackCaptor.capture());
 
         mBridge.fetchImage(
@@ -205,6 +284,8 @@ public class ImageFetcherBridgeTest {
                         eq(desiredWidth),
                         eq(desiredHeight),
                         eq(0),
+                        /* blockLocalRequests= */ eq(false),
+                        /* boundDownloadSize= */ eq(false),
                         callbackCaptor.capture());
 
         mBridge.fetchImage(
@@ -245,6 +326,8 @@ public class ImageFetcherBridgeTest {
                         eq(WIDTH_PX),
                         eq(HEIGHT_PX),
                         eq(0),
+                        /* blockLocalRequests= */ eq(false),
+                        /* boundDownloadSize= */ eq(false),
                         callbackCaptor.capture());
 
         mBridge.fetchImageWithRequestMetadata(
@@ -282,6 +365,8 @@ public class ImageFetcherBridgeTest {
                         eq(WIDTH_PX),
                         eq(HEIGHT_PX),
                         eq(EXPIRATION_INTERVAL_MINS),
+                        /* blockLocalRequests= */ eq(false),
+                        /* boundDownloadSize= */ eq(false),
                         callbackCaptor.capture());
 
         mBridge.fetchImageWithRequestMetadata(
@@ -326,6 +411,8 @@ public class ImageFetcherBridgeTest {
                         eq(desiredWidth),
                         eq(desiredHeight),
                         eq(0),
+                        /* blockLocalRequests= */ eq(false),
+                        /* boundDownloadSize= */ eq(false),
                         callbackCaptor.capture());
 
         mBridge.fetchImageWithRequestMetadata(
@@ -370,6 +457,8 @@ public class ImageFetcherBridgeTest {
                         eq(TRAFFIC_ANNOTATION_HASH),
                         eq(0),
                         /* isTrustedSource= */ eq(true),
+                        /* blockLocalRequests= */ eq(false),
+                        /* boundDownloadSize= */ eq(false),
                         callbackCaptor.capture());
 
         mBridge.fetchGif(
@@ -408,6 +497,8 @@ public class ImageFetcherBridgeTest {
                         eq(TRAFFIC_ANNOTATION_HASH),
                         eq(0),
                         /* isTrustedSource= */ eq(false),
+                        /* blockLocalRequests= */ eq(false),
+                        /* boundDownloadSize= */ eq(false),
                         callbackCaptor.capture());
 
         mBridge.fetchGif(-1, ImageFetcher.Params.create("", "", mTrafficAnnotation), mGifCallback);
