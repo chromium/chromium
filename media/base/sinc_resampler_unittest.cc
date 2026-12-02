@@ -164,6 +164,23 @@ TEST(SincResamplerTest, DISABLED_SetRatioBench) {
   printf("SetRatio() took %.2fms.\n", total_time_c_ms);
 }
 
+// Every ratio <= 1 uses the same kernel, so changing between them must keep the
+// kernel and only update the chunk size.
+TEST(SincResamplerTest, SetRatioBelowOneKeepsKernel) {
+  SincResampler resampler(0.5, SincResampler::kDefaultRequestSize,
+                          base::DoNothing());
+  auto kernel =
+      base::HeapArray<float>::CopiedFrom(resampler.get_kernel_for_testing());
+  const int chunk_size = resampler.ChunkSize();
+
+  resampler.SetRatio(0.75);
+  EXPECT_EQ(kernel, resampler.get_kernel_for_testing());
+  EXPECT_NE(chunk_size, resampler.ChunkSize());
+
+  resampler.SetRatio(2.0);
+  EXPECT_NE(kernel, resampler.get_kernel_for_testing());
+}
+
 // Ensure various optimized Convolve() methods return the same value.  Only run
 // this test if other optimized methods exist, otherwise the default Convolve()
 // will be tested by the parameterized SincResampler tests below.

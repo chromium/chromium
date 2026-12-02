@@ -153,6 +153,11 @@ class MEDIA_EXPORT SincResampler {
   // The ratio of input / output sample rates.
   double io_sample_rate_ratio_;
 
+  // The sinc scale factor `kernel_storage_` was built with. The kernel only
+  // depends on the ratio through this value, so SetRatio() can skip rebuilding
+  // the kernel when it does not change.
+  double kernel_sinc_scale_factor_ = 0.0;
+
   // An index on the source input buffer with sub-sample precision.  It must be
   // double precision to avoid drift.
   double virtual_source_idx_;

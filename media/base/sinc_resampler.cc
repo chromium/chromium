@@ -217,6 +217,7 @@ void SincResampler::InitializeKernel() {
   // We generate a range of sub-sample offsets from 0.0 to 1.0.
   const double sinc_scale_factor =
       SincScaleFactor(io_sample_rate_ratio_, kernel_size_);
+  kernel_sinc_scale_factor_ = sinc_scale_factor;
   for (int offset_idx = 0; offset_idx <= kKernelOffsetCount; ++offset_idx) {
     const float subsample_offset =
         static_cast<float>(offset_idx) / kKernelOffsetCount;
@@ -254,10 +255,17 @@ void SincResampler::SetRatio(double io_sample_rate_ratio) {
   io_sample_rate_ratio_ = io_sample_rate_ratio;
   chunk_size_ = CalculateChunkSize(block_size_, io_sample_rate_ratio_);
 
-  // Optimize reinitialization by reusing values which are independent of
-  // |sinc_scale_factor|.  Provides a 3x speedup.
+  // The kernel depends on the ratio only through the sinc scale factor, which
+  // is the same for every ratio <= 1. Skip the rebuild when it is unchanged.
   const double sinc_scale_factor =
       SincScaleFactor(io_sample_rate_ratio_, kernel_size_);
+  if (sinc_scale_factor == kernel_sinc_scale_factor_) {
+    return;
+  }
+  kernel_sinc_scale_factor_ = sinc_scale_factor;
+
+  // Optimize reinitialization by reusing values which are independent of
+  // |sinc_scale_factor|.  Provides a 3x speedup.
   for (int offset_idx = 0; offset_idx <= kKernelOffsetCount; ++offset_idx) {
     for (size_t i = 0; i < kernel_size_; ++i) {
       const int idx = i + offset_idx * kernel_size_;

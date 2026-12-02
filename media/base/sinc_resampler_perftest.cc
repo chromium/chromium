@@ -82,4 +82,34 @@ TEST(SincResamplerPerfTest, Convolve_optimized_unaligned) {
 #endif
 }
 
+// Alternates SetRatio() between two ratios, as drift correction in
+// AudioShifter and playback rate changes do.
+static void RunSetRatioBenchmark(double ratio_a,
+                                 double ratio_b,
+                                 const std::string& trace_name) {
+  static constexpr int kSetRatioIterations = 20000;
+  SincResampler resampler(ratio_a, SincResampler::kDefaultRequestSize,
+                          base::DoNothing());
+  base::TimeTicks start = base::TimeTicks::Now();
+  for (int i = 0; i < kSetRatioIterations; ++i) {
+    resampler.SetRatio(i % 2 ? ratio_a : ratio_b);
+  }
+  double total_time_seconds = (base::TimeTicks::Now() - start).InSecondsF();
+
+  perf_test::PerfResultReporter reporter("sinc_resampler_set_ratio",
+                                         trace_name);
+  reporter.RegisterImportantMetric("_set_ratio", "runs/s");
+  reporter.AddResult("_set_ratio", kSetRatioIterations / total_time_seconds);
+}
+
+// Both ratios are <= 1, so the kernel does not change.
+TEST(SincResamplerPerfTest, SetRatio_same_kernel) {
+  RunSetRatioBenchmark(0.99, 1.0, "same_kernel");
+}
+
+// The ratios straddle 1, so the kernel changes on every call.
+TEST(SincResamplerPerfTest, SetRatio_kernel_changes) {
+  RunSetRatioBenchmark(0.99, 1.01, "kernel_changes");
+}
+
 } // namespace media

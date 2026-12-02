@@ -751,6 +751,7 @@ source_set("perftests") {
     "audio_bus_perftest.cc",
     "audio_converter_perftest.cc",
     "audio_limiter_perftest.cc",
+    "audio_shifter_perftest.cc",
     "run_all_perftests.cc",
     "sinc_resampler_perftest.cc",
     "vector_math_perftest.cc",
