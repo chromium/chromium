@@ -32,14 +32,17 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowActivity;
 
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.IntentUtils;
 import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.IntentRecordingActivity;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
@@ -47,6 +50,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
 import org.chromium.chrome.browser.profiles.ProfileResolverJni;
+import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -156,6 +160,48 @@ public class HistoryManagerUtilsUnitTest {
         Intent intent = Shadows.shadowOf(mActivity).getNextStartedActivity();
         assertNotNull(intent);
         assertEquals(HistoryActivity.class.getName(), intent.getComponent().getClassName());
+        assertTrue(ProfileTokenUtils.hasProfileToken(intent));
+        verify(mProfileResolverNatives).tokenizeProfileToBytes(mProfile);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_DESKTOP_WEB_UI_HISTORY)
+    public void
+            testShowHistoryManager_regularProfileFlagOff_opensHistoryActivityWithProfileToken() {
+        when(mProfile.isOffTheRecord()).thenReturn(false);
+
+        HistoryManagerUtils.showHistoryManager(mWindowAndroid, /* tab= */ null, mProfile);
+
+        assertFalse(mDisclaimerCoordinator.isShowing());
+        Intent intent = Shadows.shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertEquals(HistoryActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals(
+                mActivity.getComponentName(),
+                IntentUtils.safeGetParcelableExtra(intent, IntentHandler.EXTRA_PARENT_COMPONENT));
+        assertTrue(ProfileTokenUtils.hasProfileToken(intent));
+        verify(mProfileResolverNatives).tokenizeProfileToBytes(mProfile);
+    }
+
+    @Test
+    public void testShowAppSpecificHistoryManager_opensHistoryActivityForResultWithProfileToken() {
+        String clientPackageName = "com.example.client";
+
+        HistoryManagerUtils.showAppSpecificHistoryManager(mActivity, mProfile, clientPackageName);
+
+        ShadowActivity.IntentForResult intentForResult =
+                Shadows.shadowOf(mActivity).getNextStartedActivityForResult();
+        assertNotNull(intentForResult);
+        assertEquals(HistoryManagerUtils.HISTORY_REQUEST_CODE, intentForResult.requestCode);
+        Intent intent = intentForResult.intent;
+        assertNotNull(intent);
+        assertEquals(HistoryActivity.class.getName(), intent.getComponent().getClassName());
+        assertTrue(
+                intent.getBooleanExtra(
+                        IntentHandler.EXTRA_APP_SPECIFIC_HISTORY, /* defaultValue= */ false));
+        assertEquals(clientPackageName, intent.getStringExtra(Intent.EXTRA_PACKAGE_NAME));
+        assertTrue(ProfileTokenUtils.hasProfileToken(intent));
+        verify(mProfileResolverNatives).tokenizeProfileToBytes(mProfile);
     }
 
     @Test

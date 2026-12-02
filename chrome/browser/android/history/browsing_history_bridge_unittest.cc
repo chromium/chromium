@@ -69,4 +69,74 @@ TEST_F(BrowsingHistoryBridgeTest,
   EXPECT_EQ("", invalid_url_future.Get());
 }
 
+TEST_F(BrowsingHistoryBridgeTest,
+       GetPageTitleForUrl_IsolatesTitlesAcrossProfiles) {
+  // Setup two distinct profiles with independent HistoryService instances.
+  TestingProfile second_profile;
+  auto* history_service_one = static_cast<history::HistoryService*>(
+      HistoryServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+          &profile_, HistoryServiceFactory::GetDefaultFactory()));
+  auto* history_service_two = static_cast<history::HistoryService*>(
+      HistoryServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+          &second_profile, HistoryServiceFactory::GetDefaultFactory()));
+  ASSERT_TRUE(history_service_one);
+  ASSERT_TRUE(history_service_two);
+  ASSERT_NE(history_service_one, history_service_two);
+
+  const GURL kProfileOneOnlyUrl("https://profile1.example.com");
+  const GURL kProfileTwoOnlyUrl("https://profile2.example.com");
+  const GURL kSharedUrl("https://shared.example.com");
+  const base::Time kVisitTime = base::Time::Now();
+
+  history_service_one->AddPage(kProfileOneOnlyUrl, kVisitTime,
+                               history::SOURCE_BROWSED);
+  history_service_one->SetPageTitle(kProfileOneOnlyUrl, u"Profile One Only");
+  history_service_one->AddPage(kSharedUrl, kVisitTime, history::SOURCE_BROWSED);
+  history_service_one->SetPageTitle(kSharedUrl, u"Profile One Title");
+
+  history_service_two->AddPage(kProfileTwoOnlyUrl, kVisitTime,
+                               history::SOURCE_BROWSED);
+  history_service_two->SetPageTitle(kProfileTwoOnlyUrl, u"Profile Two Only");
+  history_service_two->AddPage(kSharedUrl, kVisitTime, history::SOURCE_BROWSED);
+  history_service_two->SetPageTitle(kSharedUrl, u"Profile Two Title");
+
+  // Act.
+  base::test::TestFuture<std::string> profile_one_only_in_one;
+  BrowsingHistoryBridge::GetPageTitleForUrl(
+      &profile_, kProfileOneOnlyUrl,
+      profile_one_only_in_one.GetCallback<const std::string&>());
+
+  base::test::TestFuture<std::string> profile_one_only_in_two;
+  BrowsingHistoryBridge::GetPageTitleForUrl(
+      &second_profile, kProfileOneOnlyUrl,
+      profile_one_only_in_two.GetCallback<const std::string&>());
+
+  base::test::TestFuture<std::string> profile_two_only_in_one;
+  BrowsingHistoryBridge::GetPageTitleForUrl(
+      &profile_, kProfileTwoOnlyUrl,
+      profile_two_only_in_one.GetCallback<const std::string&>());
+
+  base::test::TestFuture<std::string> profile_two_only_in_two;
+  BrowsingHistoryBridge::GetPageTitleForUrl(
+      &second_profile, kProfileTwoOnlyUrl,
+      profile_two_only_in_two.GetCallback<const std::string&>());
+
+  base::test::TestFuture<std::string> shared_in_one;
+  BrowsingHistoryBridge::GetPageTitleForUrl(
+      &profile_, kSharedUrl, shared_in_one.GetCallback<const std::string&>());
+
+  base::test::TestFuture<std::string> shared_in_two;
+  BrowsingHistoryBridge::GetPageTitleForUrl(
+      &second_profile, kSharedUrl,
+      shared_in_two.GetCallback<const std::string&>());
+
+  // Verify.
+  EXPECT_EQ("Profile One Only", profile_one_only_in_one.Get());
+  EXPECT_EQ("", profile_one_only_in_two.Get());
+  EXPECT_EQ("", profile_two_only_in_one.Get());
+  EXPECT_EQ("Profile Two Only", profile_two_only_in_two.Get());
+  EXPECT_EQ("Profile One Title", shared_in_one.Get());
+  EXPECT_EQ("Profile Two Title", shared_in_two.Get());
+}
+
 }  // namespace
