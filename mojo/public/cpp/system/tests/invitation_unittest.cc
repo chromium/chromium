@@ -41,7 +41,11 @@
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
 
+#include "base/process/process.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/win/access_token.h"
+#include "base/win/scoped_handle.h"
+#include "base/win/windows_handle_util.h"
 #endif
 
 namespace mojo {
@@ -347,6 +351,104 @@ TEST_P(MAYBE_InvitationCppTest, SendElevated) {
 
 DEFINE_TEST_CLIENT(CppSendElevatedClient) {
   auto invitation = AcceptInvitation(MOJO_ACCEPT_INVITATION_FLAG_ELEVATED);
+  auto pipe = invitation.ExtractMessagePipe(0);
+  CHECK_EQ(kTestMessage1, ReadMessage(pipe));
+}
+
+constexpr char kParentPidSwitch[] = "test-parent-pid";
+constexpr char kReplyPipeSwitch[] = "test-reply-pipe";
+
+// Verifies that IncomingInvitation::Accept uses an explicitly provided
+// remote_process handle instead of inferring the remote process from the pipe.
+// Here the accepting child creates the PlatformChannel itself so both pipe ends
+// report the child's own PID (where OpenRemoteProcess() would fail).
+TEST(InvitationCppExplicitRemoteProcessTest,
+     SendElevatedWithExplicitRemoteProcess) {
+  base::test::TaskEnvironment task_environment;
+
+  HANDLE raw_read = nullptr;
+  HANDLE raw_write = nullptr;
+  ASSERT_TRUE(::CreatePipe(&raw_read, &raw_write, nullptr, 0));
+  base::win::ScopedHandle reply_read(raw_read);
+  base::win::ScopedHandle reply_write(raw_write);
+
+  base::CommandLine command_line(
+      base::GetMultiProcessTestChildBaseCommandLine());
+  command_line.AppendSwitchASCII(kParentPidSwitch,
+                                 base::NumberToString(::GetCurrentProcessId()));
+  command_line.AppendSwitchASCII(
+      kReplyPipeSwitch,
+      base::NumberToString(base::win::HandleToUint32(reply_write.get())));
+
+  base::LaunchOptions launch_options;
+  launch_options.start_hidden = true;
+  launch_options.handles_to_inherit.push_back(reply_write.get());
+  base::Process child = base::SpawnMultiProcessTestChild(
+      "CppSendElevatedExplicitRemoteClient", command_line, launch_options);
+  ASSERT_TRUE(child.IsValid());
+  reply_write.Close();
+
+  uint32_t dup_endpoint_u32 = 0;
+  DWORD bytes_read = 0;
+  ASSERT_TRUE(::ReadFile(reply_read.get(), &dup_endpoint_u32,
+                         sizeof(dup_endpoint_u32), &bytes_read, nullptr));
+  ASSERT_EQ(bytes_read, sizeof(dup_endpoint_u32));
+
+  PlatformChannelEndpoint local_endpoint(PlatformHandle(
+      base::win::ScopedHandle(base::win::Uint32ToHandle(dup_endpoint_u32))));
+  ASSERT_TRUE(local_endpoint.is_valid());
+
+  OutgoingInvitation invitation;
+  invitation.set_extra_flags(MOJO_SEND_INVITATION_FLAG_ELEVATED);
+  ScopedMessagePipeHandle pipe = invitation.AttachMessagePipe(0);
+  OutgoingInvitation::Send(std::move(invitation), base::kNullProcessHandle,
+                           std::move(local_endpoint));
+
+  const std::string msg(kTestMessage1);
+  ASSERT_EQ(MOJO_RESULT_OK,
+            WriteMessageRaw(pipe.get(), msg.data(), msg.size(), nullptr, 0,
+                            MOJO_WRITE_MESSAGE_FLAG_NONE));
+
+  int exit_code = -1;
+  ASSERT_TRUE(child.WaitForExitWithTimeout(TestTimeouts::action_max_timeout(),
+                                           &exit_code));
+  EXPECT_EQ(exit_code, 0);
+}
+
+DEFINE_TEST_CLIENT(CppSendElevatedExplicitRemoteClient) {
+  const auto& cmd = *base::CommandLine::ForCurrentProcess();
+  uint32_t parent_pid = 0;
+  uint32_t reply_pipe_u32 = 0;
+  CHECK(base::StringToUint(cmd.GetSwitchValueASCII(kParentPidSwitch),
+                           &parent_pid));
+  CHECK(base::StringToUint(cmd.GetSwitchValueASCII(kReplyPipeSwitch),
+                           &reply_pipe_u32));
+
+  base::Process parent =
+      base::Process::OpenWithAccess(parent_pid, PROCESS_DUP_HANDLE);
+  PCHECK(parent.IsValid());
+
+  PlatformChannel channel;
+  HANDLE dup_in_parent = nullptr;
+  PCHECK(::DuplicateHandle(
+      ::GetCurrentProcess(),
+      channel.TakeLocalEndpoint().TakePlatformHandle().ReleaseHandle(),
+      parent.Handle(), &dup_in_parent, 0, FALSE,
+      DUPLICATE_SAME_ACCESS | DUPLICATE_CLOSE_SOURCE));
+
+  base::win::ScopedHandle reply_write(
+      base::win::Uint32ToHandle(reply_pipe_u32));
+  uint32_t handle_u32 = base::win::HandleToUint32(dup_in_parent);
+  DWORD bytes_written = 0;
+  PCHECK(::WriteFile(reply_write.get(), &handle_u32, sizeof(handle_u32),
+                     &bytes_written, nullptr));
+  CHECK_EQ(bytes_written, sizeof(handle_u32));
+  reply_write.Close();
+
+  auto invitation = IncomingInvitation::Accept(
+      channel.TakeRemoteEndpoint(), MOJO_ACCEPT_INVITATION_FLAG_ELEVATED,
+      parent.Handle());
+  CHECK(invitation.is_valid());
   auto pipe = invitation.ExtractMessagePipe(0);
   CHECK_EQ(kTestMessage1, ReadMessage(pipe));
 }

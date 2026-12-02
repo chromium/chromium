@@ -9,6 +9,8 @@
 #include <shlobj.h>
 #include <wrl/client.h>
 
+#include <cstdint>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -16,8 +18,7 @@
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/process/process.h"
-#include "base/run_loop.h"
-#include "base/test/bind.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/multiprocess_test.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_timeouts.h"
@@ -32,11 +33,13 @@
 #include "chrome/windows_services/service_program/test_support/scoped_medium_integrity.h"
 #include "chrome/windows_services/service_program/test_support/service_environment.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/platform/named_platform_channel.h"
 #include "mojo/public/cpp/platform/platform_channel.h"
 #include "mojo/public/cpp/platform/platform_handle.h"
 #include "mojo/public/cpp/system/invitation.h"
 #include "mojo/public/cpp/system/message_pipe.h"
-#include "mojo/public/cpp/system/simple_watcher.h"
+#include "services/tracing/public/mojom/traced_process.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/multiprocess_func_list.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
@@ -75,25 +78,12 @@ void TestGetServiceProcessHandle() {
                                  /*target_process=*/base::kNullProcessHandle,
                                  channel.TakeLocalEndpoint());
 
-  // Wait for the service to connect to the pipe.
-  mojo::SimpleWatcher pipe_watcher(FROM_HERE,
-                                   mojo::SimpleWatcher::ArmingPolicy::MANUAL);
-  base::RunLoop run_loop;
-  ASSERT_EQ(
-      pipe_watcher.Watch(
-          pipe.get(),
-          MOJO_HANDLE_SIGNAL_WRITABLE | MOJO_HANDLE_SIGNAL_PEER_CLOSED,
-          MOJO_TRIGGER_CONDITION_SIGNALS_SATISFIED,
-          base::BindLambdaForTesting(
-              [quit_closure = run_loop.QuitClosure()](
-                  MojoResult result, const mojo::HandleSignalsState& state) {
-                EXPECT_EQ(result, MOJO_RESULT_OK);
-                EXPECT_EQ(state.satisfied_signals, MOJO_HANDLE_SIGNAL_WRITABLE);
-                quit_closure.Run();
-              })),
-      MOJO_RESULT_OK);
-  pipe_watcher.ArmOrNotify();
-  run_loop.Run();
+  // Verify a full Mojo round-trip against the service's TracedProcess receiver.
+  mojo::Remote<tracing::mojom::TracedProcess> remote(
+      mojo::PendingRemote<tracing::mojom::TracedProcess>(std::move(pipe),
+                                                         /*version=*/0));
+  remote.FlushForTesting();
+  EXPECT_TRUE(remote.is_connected());
 
   // Releasing `trace_session` will trigger termination in the service.
 }
@@ -532,4 +522,180 @@ TEST_F(TracingServiceTest, ServiceTerminatesOnChildTermination) {
                 service_process.Handle(),
                 TestTimeouts::action_max_timeout().InMilliseconds()),
             WAIT_OBJECT_0);
+}
+
+namespace {
+
+constexpr char kPipeNameSwitch[] = "test-pipe-name";
+constexpr char kPipeCreatedEventSwitch[] = "test-pipe-created-event";
+constexpr char kPipeConnectedEventSwitch[] = "test-pipe-connected-event";
+constexpr char kInvitationAcceptedEventSwitch[] =
+    "test-invitation-accepted-event";
+
+HANDLE RawHandleFromSwitch(const base::CommandLine& cmd,
+                           std::string_view switch_name) {
+  uint32_t handle_val = 0;
+  CHECK(base::StringToUint(cmd.GetSwitchValueASCII(switch_name), &handle_val));
+  return base::win::Uint32ToHandle(handle_val);
+}
+
+}  // namespace
+
+MULTIPROCESS_TEST_MAIN(AcceptMismatchedPipeInvitationInChild) {
+  const auto& cmd = *base::CommandLine::ForCurrentProcess();
+  std::wstring pipe_name = cmd.GetSwitchValueNative(kPipeNameSwitch);
+  CHECK(!pipe_name.empty());
+
+  // Keep raw handles and stay alive until terminated by the parent: the service
+  // binds remote_process_ to this process and may invoke DuplicateHandle(...,
+  // DUPLICATE_CLOSE_SOURCE) on an arbitrary handle value received from the
+  // mismatched pipe client, which could otherwise trip ScopedHandle's handle
+  // verifier during destruction.
+  HANDLE pipe_created_event = RawHandleFromSwitch(cmd, kPipeCreatedEventSwitch);
+  HANDLE pipe_connected_event =
+      RawHandleFromSwitch(cmd, kPipeConnectedEventSwitch);
+  HANDLE invitation_accepted_event =
+      RawHandleFromSwitch(cmd, kInvitationAcceptedEventSwitch);
+
+  base::win::ScopedCOMInitializer com_initializer;
+  CHECK(com_initializer.Succeeded());
+
+  HANDLE server_pipe = ::CreateNamedPipeW(
+      pipe_name.c_str(),
+      PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
+      PIPE_TYPE_BYTE | PIPE_READMODE_BYTE, 1, 4096, 4096, 5000, nullptr);
+  PCHECK(server_pipe != INVALID_HANDLE_VALUE);
+
+  PCHECK(::SetEvent(pipe_created_event));
+  CHECK_EQ(::WaitForSingleObject(
+               pipe_connected_event,
+               TestTimeouts::action_max_timeout().InMilliseconds()),
+           WAIT_OBJECT_0);
+
+  ULONG srv_pid = 0;
+  ULONG cli_pid = 0;
+  PCHECK(::GetNamedPipeServerProcessId(server_pipe, &srv_pid));
+  PCHECK(::GetNamedPipeClientProcessId(server_pipe, &cli_pid));
+  CHECK_EQ(srv_pid, ::GetCurrentProcessId());
+  CHECK_NE(cli_pid, ::GetCurrentProcessId());
+
+  Microsoft::WRL::ComPtr<IUnknown> unknown;
+  CHECK(SUCCEEDED(::CoCreateInstance(
+      elevated_tracing_service::kTestSystemTracingSessionClsid, nullptr,
+      CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&unknown))));
+  Microsoft::WRL::ComPtr<ISystemTraceSession> trace_session;
+  CHECK(SUCCEEDED(unknown.As(&trace_session)));
+  unknown.Reset();
+  CHECK(SUCCEEDED(::CoSetProxyBlanket(
+      trace_session.Get(), RPC_C_AUTHN_DEFAULT, RPC_C_AUTHZ_DEFAULT,
+      COLE_DEFAULT_PRINCIPAL, RPC_C_AUTHN_LEVEL_PKT_PRIVACY,
+      RPC_C_IMP_LEVEL_IMPERSONATE, nullptr, EOAC_DYNAMIC_CLOAKING)));
+
+  DWORD service_pid = base::kNullProcessId;
+  CHECK(SUCCEEDED(trace_session->AcceptInvitation(
+      base::win::HandleToUint32(server_pipe), &service_pid)));
+  CHECK_NE(service_pid, base::kNullProcessId);
+
+  // Close this process's duplicate of the server end so that when the service
+  // tears down the channel on handshake failure, the pipe client observes
+  // ERROR_BROKEN_PIPE immediately.
+  PCHECK(::CloseHandle(server_pipe));
+
+  PCHECK(::SetEvent(invitation_accepted_event));
+
+  // Keep the COM session alive while the parent tests the Mojo pipe; the parent
+  // terminates this child once done.
+  ::Sleep(INFINITE);
+  return 0;
+}
+
+// Regression test for https://crbug.com/585388849: verifies that
+// AcceptInvitation binds its Mojo transport's remote process to the
+// RPC-authenticated COM caller rather than the named pipe's client PID.
+TEST_F(TracingServiceTest, AcceptInvitationBindsPeerToCallerNotPipeClient) {
+  std::wstring pipe_name =
+      mojo::NamedPlatformChannel::GetPipeNameFromServerName(
+          mojo::NamedPlatformChannel::GenerateRandomServerName(),
+          mojo::NamedPlatformChannel::PipeNameType::kLocalPipe);
+
+  base::win::ScopedHandle pipe_created_event(
+      ::CreateEventW(nullptr, TRUE, FALSE, nullptr));
+  base::win::ScopedHandle pipe_connected_event(
+      ::CreateEventW(nullptr, TRUE, FALSE, nullptr));
+  base::win::ScopedHandle invitation_accepted_event(
+      ::CreateEventW(nullptr, TRUE, FALSE, nullptr));
+  ASSERT_TRUE(pipe_created_event.is_valid());
+  ASSERT_TRUE(pipe_connected_event.is_valid());
+  ASSERT_TRUE(invitation_accepted_event.is_valid());
+
+  base::CommandLine child_cmd = base::GetMultiProcessTestChildBaseCommandLine();
+  child_cmd.AppendSwitchASCII(switches::kTestChildProcess,
+                              "AcceptMismatchedPipeInvitationInChild");
+  child_cmd.AppendSwitchNative(kPipeNameSwitch, pipe_name);
+  child_cmd.AppendSwitchASCII(kPipeCreatedEventSwitch,
+                              base::NumberToString(base::win::HandleToUint32(
+                                  pipe_created_event.get())));
+  child_cmd.AppendSwitchASCII(kPipeConnectedEventSwitch,
+                              base::NumberToString(base::win::HandleToUint32(
+                                  pipe_connected_event.get())));
+  child_cmd.AppendSwitchASCII(kInvitationAcceptedEventSwitch,
+                              base::NumberToString(base::win::HandleToUint32(
+                                  invitation_accepted_event.get())));
+
+  base::LaunchOptions launch_options;
+  launch_options.handles_to_inherit.push_back(pipe_created_event.get());
+  launch_options.handles_to_inherit.push_back(pipe_connected_event.get());
+  launch_options.handles_to_inherit.push_back(invitation_accepted_event.get());
+  base::Process child = base::LaunchProcess(child_cmd, launch_options);
+  ASSERT_TRUE(child.IsValid());
+  absl::Cleanup child_stopper = [&] {
+    base::Process service_process = GetRunningService();
+    EXPECT_TRUE(child.Terminate(/*exit_code=*/0, /*wait=*/true));
+    if (service_process.IsValid()) {
+      EXPECT_EQ(::WaitForSingleObject(
+                    service_process.Handle(),
+                    TestTimeouts::action_max_timeout().InMilliseconds()),
+                WAIT_OBJECT_0);
+    }
+  };
+
+  ASSERT_EQ(::WaitForSingleObject(
+                pipe_created_event.get(),
+                TestTimeouts::action_max_timeout().InMilliseconds()),
+            WAIT_OBJECT_0);
+
+  // Connect to the child's pipe as the client end. The child will pass its
+  // server end to AcceptInvitation.
+  const DWORD kDesiredAccess =
+      (FILE_GENERIC_READ | FILE_GENERIC_WRITE) & ~FILE_APPEND_DATA;
+  base::win::ScopedHandle client_pipe(::CreateFileW(
+      pipe_name.c_str(), kDesiredAccess, 0, nullptr, OPEN_EXISTING,
+      SECURITY_SQOS_PRESENT | SECURITY_ANONYMOUS | FILE_FLAG_OVERLAPPED,
+      nullptr));
+  ASSERT_TRUE(client_pipe.is_valid());
+
+  ASSERT_TRUE(::SetEvent(pipe_connected_event.get()));
+  ASSERT_EQ(::WaitForSingleObject(
+                invitation_accepted_event.get(),
+                TestTimeouts::action_max_timeout().InMilliseconds()),
+            WAIT_OBJECT_0);
+
+  // Send an elevated Mojo invitation from this process (the pipe client, not
+  // the COM caller). Because the service binds remote_process_ to the COM
+  // caller (the child) rather than GetNamedPipeClientProcessId (this process),
+  // decoding this process's NodeLinkMemory handle fails and the Mojo pipe
+  // disconnects instead of completing the handshake.
+  mojo::OutgoingInvitation invitation;
+  invitation.set_extra_flags(MOJO_SEND_INVITATION_FLAG_ELEVATED);
+  mojo::ScopedMessagePipeHandle pipe = invitation.AttachMessagePipe(/*name=*/0);
+  mojo::OutgoingInvitation::Send(
+      std::move(invitation), /*target_process=*/base::kNullProcessHandle,
+      mojo::PlatformChannelEndpoint(
+          mojo::PlatformHandle(std::move(client_pipe))));
+
+  mojo::Remote<tracing::mojom::TracedProcess> remote(
+      mojo::PendingRemote<tracing::mojom::TracedProcess>(std::move(pipe),
+                                                         /*version=*/0));
+  remote.FlushForTesting();
+  EXPECT_FALSE(remote.is_connected());
 }

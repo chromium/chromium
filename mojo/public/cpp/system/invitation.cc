@@ -5,6 +5,7 @@
 #include "mojo/public/cpp/system/invitation.h"
 
 #include <memory>
+#include <optional>
 #include <tuple>
 #include <utility>
 
@@ -21,8 +22,6 @@
 #endif
 
 #if BUILDFLAG(IS_MAC)
-#include <optional>
-
 #include "base/mac/process_requirement.h"
 #endif
 
@@ -323,7 +322,8 @@ IncomingInvitation& IncomingInvitation::operator=(IncomingInvitation&& other) =
 // static
 IncomingInvitation IncomingInvitation::Accept(
     PlatformChannelEndpoint channel_endpoint,
-    MojoAcceptInvitationFlags flags) {
+    MojoAcceptInvitationFlags flags,
+    std::optional<base::ProcessHandle> remote_process) {
 #if BUILDFLAG(IS_MAC)
   std::optional<base::mac::ProcessRequirement> peer_process_requirement =
       channel_endpoint.TakePeerProcessRequirement();
@@ -346,14 +346,24 @@ IncomingInvitation IncomingInvitation::Accept(
   }
 #endif
 
+  MojoPlatformProcessHandle process_handle;
   MojoAcceptInvitationOptions options;
   options.struct_size = sizeof(options);
   options.flags = flags;
+  if (remote_process.has_value()) {
+    ProcessHandleToMojoProcessHandle(*remote_process, &process_handle);
+    options.remote_process_handle = &process_handle;
+  } else {
+    options.remote_process_handle = nullptr;
+  }
 
   MojoHandle invitation_handle;
   MojoResult result =
       MojoAcceptInvitation(&transport_endpoint, &options, &invitation_handle);
   if (result != MOJO_RESULT_OK) {
+    // Reclaim and close `endpoint_handle`, which `MojoAcceptInvitation` does
+    // not adopt on failure.
+    PlatformHandle::FromMojoPlatformHandle(&endpoint_handle);
     return IncomingInvitation();
   }
 
@@ -425,6 +435,7 @@ ScopedMessagePipeHandle IncomingInvitation::AcceptIsolated(
   MojoAcceptInvitationOptions options;
   options.struct_size = sizeof(options);
   options.flags = MOJO_ACCEPT_INVITATION_FLAG_ISOLATED;
+  options.remote_process_handle = nullptr;
 
   MojoHandle invitation_handle;
   MojoResult result =

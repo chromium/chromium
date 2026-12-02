@@ -358,10 +358,11 @@ MojoResult Invitation::Send(
 }
 
 // static
-MojoHandle Invitation::Accept(
+MojoResult Invitation::Accept(
     const MojoInvitationTransportEndpoint* transport_endpoint,
-    const MojoAcceptInvitationOptions* options) {
-  if (!transport_endpoint ||
+    const MojoAcceptInvitationOptions* options,
+    MojoHandle* invitation_handle) {
+  if (!transport_endpoint || !invitation_handle ||
       transport_endpoint->struct_size < sizeof(*transport_endpoint) ||
       transport_endpoint->num_platform_handles == 0 ||
       !transport_endpoint->platform_handles) {
@@ -376,6 +377,7 @@ MojoHandle Invitation::Accept(
   bool leak_transport = false;
   bool is_isolated = false;
   bool inherit_broker = false;
+  base::Process remote_process;
   if (options) {
     if (options->struct_size < sizeof(*options)) {
       return MOJO_RESULT_INVALID_ARGUMENT;
@@ -385,6 +387,13 @@ MojoHandle Invitation::Accept(
     is_isolated = (options->flags & MOJO_ACCEPT_INVITATION_FLAG_ISOLATED);
     inherit_broker =
         (options->flags & MOJO_ACCEPT_INVITATION_FLAG_INHERIT_BROKER);
+    if (options->remote_process_handle) {
+      if (const MojoResult result = UnwrapAndClonePlatformProcessHandle(
+              options->remote_process_handle, remote_process);
+          result != MOJO_RESULT_OK) {
+        return result;
+      }
+    }
   }
 
   auto invitation = base::MakeRefCounted<Invitation>();
@@ -444,15 +453,15 @@ MojoHandle Invitation::Accept(
           .leak_channel_on_shutdown = leak_transport,
       });
   if (transport == IPCZ_INVALID_DRIVER_HANDLE) {
-    return IPCZ_INVALID_DRIVER_HANDLE;
+    return MOJO_RESULT_INVALID_ARGUMENT;
   }
 
   // In an elevated Windows process our transport needs a handle to the broker's
   // own process. This is required to support transmission of arbitrary Windows
-  // handles to and from the elevated process.
-  base::Process remote_process;
+  // handles to and from the elevated process. Prefer an explicitly provided
+  // remote process handle over inferring it from the pipe.
 #if BUILDFLAG(IS_WIN)
-  if (is_elevated) {
+  if (is_elevated && !options->remote_process_handle) {
     remote_process = OpenRemoteProcess(*transport_endpoint);
   }
 #endif
@@ -478,7 +487,8 @@ MojoHandle Invitation::Accept(
   }
   invitation->num_attachments_ = kMaxAttachments;
   invitation->max_attachment_index_ = kMaxAttachments - 1;
-  return Box(std::move(invitation));
+  *invitation_handle = Box(std::move(invitation));
+  return MOJO_RESULT_OK;
 }
 
 void Invitation::Close() {}

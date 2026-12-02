@@ -827,13 +827,8 @@ MojoResult MojoAcceptInvitationIpcz(
     const MojoInvitationTransportEndpoint* transport_endpoint,
     const MojoAcceptInvitationOptions* options,
     MojoHandle* invitation_handle) {
-  if (!transport_endpoint || !invitation_handle ||
-      (options && options->struct_size < sizeof(*options))) {
-    return MOJO_RESULT_INVALID_ARGUMENT;
-  }
-  *invitation_handle =
-      ipcz_driver::Invitation::Accept(transport_endpoint, options);
-  return MOJO_RESULT_OK;
+  return ipcz_driver::Invitation::Accept(transport_endpoint, options,
+                                         invitation_handle);
 }
 
 MojoResult MojoSetQuotaIpcz(MojoHandle handle,

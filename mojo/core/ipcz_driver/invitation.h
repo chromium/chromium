@@ -55,10 +55,12 @@ class Invitation : public Object<Invitation> {
                   const MojoSendInvitationOptions* options);
 
   // Uses ipcz ConnectNode() to effectively simulate accepting a new invitation
-  // over the givern transport. Returns a new boxed Invitation handle.
-  static MojoHandle Accept(
+  // over the given transport. On success, stores a new boxed Invitation handle
+  // in `*invitation_handle`.
+  static MojoResult Accept(
       const MojoInvitationTransportEndpoint* transport_endpoint,
-      const MojoAcceptInvitationOptions* options);
+      const MojoAcceptInvitationOptions* options,
+      MojoHandle* invitation_handle);
 
   // ObjectBase:
   void Close() override;

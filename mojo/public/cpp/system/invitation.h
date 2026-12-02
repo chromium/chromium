@@ -6,6 +6,7 @@
 #define MOJO_PUBLIC_CPP_SYSTEM_INVITATION_H_
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -185,10 +186,16 @@ class MOJO_CPP_SYSTEM_EXPORT IncomingInvitation {
   // |PlatformChannelServerEndpoint|, then |channel_endpoint| should be created
   // by |NamedPlatformChannel::ConnectToServer|.
   //
+  // |remote_process| is an optional handle to the inviting process. On Windows
+  // with |MOJO_ACCEPT_INVITATION_FLAG_ELEVATED|, if provided (with
+  // PROCESS_DUP_HANDLE access), Mojo binds the transport directly to this
+  // process instead of inferring it from the named pipe endpoint.
+  //
   // Note that this performs blocking I/O on the calling thread.
   static IncomingInvitation Accept(
       PlatformChannelEndpoint channel_endpoint,
-      MojoAcceptInvitationFlags flags = MOJO_ACCEPT_INVITATION_FLAG_NONE);
+      MojoAcceptInvitationFlags flags = MOJO_ACCEPT_INVITATION_FLAG_NONE,
+      std::optional<base::ProcessHandle> remote_process = std::nullopt);
 
   // Like above, but does not perform any blocking I/O. Not all platforms and
   // sandbox configurations are compatible with this API. In such cases, the

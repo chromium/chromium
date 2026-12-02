@@ -237,6 +237,20 @@ TEST_F(MAYBE_InvitationTest, InvalidArguments) {
   EXPECT_EQ(MOJO_RESULT_INVALID_ARGUMENT,
             MojoAcceptInvitation(&valid_endpoint, nullptr, nullptr));
 
+  MojoPlatformProcessHandle invalid_process_handle;
+  invalid_process_handle.struct_size = 0;
+  invalid_process_handle.value = 0;
+  MojoAcceptInvitationOptions invalid_process_accept_options;
+  invalid_process_accept_options.struct_size =
+      sizeof(invalid_process_accept_options);
+  invalid_process_accept_options.flags = MOJO_ACCEPT_INVITATION_FLAG_NONE;
+  invalid_process_accept_options.remote_process_handle =
+      &invalid_process_handle;
+  EXPECT_EQ(
+      MOJO_RESULT_INVALID_ARGUMENT,
+      MojoAcceptInvitation(&valid_endpoint, &invalid_process_accept_options,
+                           &accepted_invitation));
+
   EXPECT_EQ(MOJO_RESULT_OK, MojoClose(invitation));
 }
 
@@ -437,6 +451,7 @@ class TestClientBase : public MAYBE_InvitationTest {
     MojoAcceptInvitationOptions options;
     options.struct_size = sizeof(options);
     options.flags = flags;
+    options.remote_process_handle = nullptr;
     MojoHandle invitation;
     CHECK_EQ(MOJO_RESULT_OK,
              MojoAcceptInvitation(&transport_endpoint, &options, &invitation));

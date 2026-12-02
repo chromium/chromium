@@ -285,8 +285,15 @@ struct MOJO_ALIGNAS(8) MojoAcceptInvitationOptions {
 
   // See |MojoAcceptInvitationFlags|.
   MojoAcceptInvitationFlags flags;
+
+  // An optional handle to the remote process that sent the invitation, or null.
+  // When provided on Windows with |MOJO_ACCEPT_INVITATION_FLAG_ELEVATED|, the
+  // transport uses this process handle directly for handle duplication rather
+  // than inferring the remote process from the pipe endpoint.
+  MOJO_POINTER_FIELD(const struct MojoPlatformProcessHandle*,
+                     remote_process_handle);
 };
-MOJO_STATIC_ASSERT(sizeof(struct MojoAcceptInvitationOptions) == 8,
+MOJO_STATIC_ASSERT(sizeof(struct MojoAcceptInvitationOptions) == 16,
                    "MojoAcceptInvitationOptions has wrong size");
 
 // Flags passed to |MojoSetDefaultProcessErrorHandler()| via

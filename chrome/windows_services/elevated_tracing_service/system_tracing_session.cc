@@ -105,21 +105,20 @@ HRESULT SystemTracingSession::AcceptInvitation(UINT32 endpoint_handle,
     return E_INVALIDARG;  // Invalid endpoint handle.
   }
 
-  // Drop down to only SYNCHRONIZE on the child process's handle. Pass ownership
-  // of `client_process`, as DUPLICATE_CLOSE_SOURCE ensures that it will be
-  // closed even on failure.
+  // Duplicate a SYNCHRONIZE-only handle for the active session registry so it
+  // only retains permission to wait for client termination.
   HANDLE raw_client_handle = nullptr;
-  if (!::DuplicateHandle(::GetCurrentProcess(), client_process.Release(),
+  if (!::DuplicateHandle(::GetCurrentProcess(), client_process.Handle(),
                          ::GetCurrentProcess(), &raw_client_handle, SYNCHRONIZE,
-                         /*bInheritHandle=*/FALSE, DUPLICATE_CLOSE_SOURCE)) {
+                         /*bInheritHandle=*/FALSE, /*dwOptions=*/0)) {
     return kErrorCouldNotDuplicateCallingProcessHandle;
   }
-  client_process = base::Process(std::exchange(raw_client_handle, nullptr));
 
   // This instance is ready to become the active session provided that there
   // isn't one already.
   auto session = SessionRegistry::RegisterActiveSession(
-      CastToUnknown(), std::move(client_process));
+      CastToUnknown(),
+      base::Process(std::exchange(raw_client_handle, nullptr)));
   if (!session) {
     return kErrorSessionInProgress;
   }
@@ -133,7 +132,8 @@ HRESULT SystemTracingSession::AcceptInvitation(UINT32 endpoint_handle,
   }
 
   mojo::IncomingInvitation invitation = mojo::IncomingInvitation::Accept(
-      std::move(endpoint), MOJO_ACCEPT_INVITATION_FLAG_ELEVATED);
+      std::move(endpoint), MOJO_ACCEPT_INVITATION_FLAG_ELEVATED,
+      client_process.Handle());
   if (!invitation.is_valid()) {
     return E_INVALIDARG;
   }
