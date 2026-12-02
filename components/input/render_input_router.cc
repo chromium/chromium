@@ -162,11 +162,18 @@ RenderInputRouter::RenderInputRouter(
 void RenderInputRouter::SetupInputRouter(float device_scale_factor) {
   TRACE_EVENT("input", "RenderInputRouter::SetupInputRouter");
 
+  auto weak_this = weak_factory_.GetWeakPtr();
   in_flight_event_count_ = 0;
   StopInputEventAckTimeout();
   delegate_->RendererIsResponsive();
+  if (!weak_this) {
+    return;
+  }
 
   ClearScrollTrackingState();
+  if (!weak_this) {
+    return;
+  }
 
   bool was_active = input_router_ && input_router_->IsActive();
 
@@ -196,7 +203,11 @@ void RenderInputRouter::ClearScrollTrackingState() {
   // `SendGestureEventWithLatencyInfo()` asserts that `is_in_gesture_scroll_` is
   // true when processing the synthetic `kGestureScrollEnd` from `StopFling()`.
   if (input_router_) {
+    auto weak_this = weak_factory_.GetWeakPtr();
     input_router_->StopFling();
+    if (!weak_this) {
+      return;
+    }
   }
   set_is_currently_scrolling_viewport(false);
   is_in_gesture_scroll_.fill(false);
@@ -390,7 +401,11 @@ blink::mojom::InputEventResultState RenderInputRouter::FilterInputEvent(
     return blink::mojom::InputEventResultState::kUnknown;
   }
 
+  auto weak_this = weak_factory_.GetWeakPtr();
   delegate_->OnInputEventPreDispatch(event);
+  if (!weak_this) {
+    return blink::mojom::InputEventResultState::kUnknown;
+  }
 
   return view_input_ ? view_input_->FilterInputEvent(event)
                      : blink::mojom::InputEventResultState::kNotConsumed;
@@ -475,6 +490,8 @@ void RenderInputRouter::DecrementInFlightEventCount(
     // responsive.
     StopInputEventAckTimeout();
     delegate_->RendererIsResponsive();
+    // Do not add code after this since the Delegate may delete this
+    // RenderInputRouter in RendererIsResponsive.
   } else {
     // Only restart the hang monitor timer if we got a response from the
     // main thread.
@@ -844,6 +861,8 @@ void RenderInputRouter::RenderProcessBlockedStateChanged(bool blocked) {
   if (is_blocked_) {
     StopInputEventAckTimeout();
     delegate_->RendererIsResponsive();
+    // Do not add code after this since the Delegate may delete this
+    // RenderInputRouter in RendererIsResponsive.
   } else {
     RestartInputEventAckTimeoutIfNecessary();
   }

@@ -2497,7 +2497,11 @@ void RenderWidgetHostImpl::ResetStateForCreatedRenderWidget(
   //
   // This also stops the event ack timeout to ensure the hung renderer mechanism
   // is working properly.
+  auto weak_this = weak_factory_.GetWeakPtr();
   SetupInputRouter();
+  if (!weak_this) {
+    return;
+  }
 
   render_frame_metadata_provider_.ResetFrameTokenMessageQueue();
 }
@@ -2790,6 +2794,8 @@ void RenderWidgetHostImpl::RendererIsResponsive() {
     is_unresponsive_ = false;
     if (delegate_) {
       delegate_->RendererResponsive(this);
+      // Do not add code after this since the Delegate may delete this
+      // RenderWidgetHostImpl in RendererResponsive.
     }
   }
 }
