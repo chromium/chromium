@@ -6,11 +6,51 @@
 
 #include <stdint.h>
 
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
 #include "base/containers/span.h"
+#include "base/i18n/transliterator_buildflags.h"
+#include "base/i18n/unicodestring.h"
 #include "base/strings/string_view_util.h"
+#include "base/strings/stringprintf.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/icu/source/common/unicode/normalizer2.h"
+#include "third_party/icu/source/common/unicode/uchar.h"
+#include "third_party/icu/source/common/unicode/unistr.h"
+#include "third_party/icu/source/common/unicode/utf.h"
+#include "third_party/icu/source/common/unicode/utf16.h"
 
 namespace base::i18n {
+
+namespace {
+
+std::u16string CodePointToUtf16(UChar32 c) {
+  if (U_IS_BMP(c)) {
+    return std::u16string(1, static_cast<char16_t>(c));
+  }
+  return {U16_LEAD(c), U16_TRAIL(c)};
+}
+
+std::optional<std::u16string> ExpectedWideOrNarrowFolding(
+    const icu::Normalizer2* nfkc,
+    UChar32 c) {
+  const int32_t type = u_getIntPropertyValue(c, UCHAR_DECOMPOSITION_TYPE);
+  if (type != U_DT_WIDE && type != U_DT_NARROW) {
+    return std::nullopt;
+  }
+  icu::UnicodeString decomposition;
+  if (!nfkc->getRawDecomposition(c, decomposition)) {
+    ADD_FAILURE() << base::StringPrintf("Missing raw decomposition for U+%04X",
+                                        c);
+    return std::nullopt;
+  }
+  return UnicodeStringToString16(decomposition);
+}
+
+}  // namespace
 
 TEST(UnicodeStringUtilTest, ContainsUnicodeControlOrFormat_UTF8) {
   // Empty and normal UTF-8 strings (including multibyte UTF-8 whose
@@ -174,6 +214,198 @@ TEST(UnicodeStringUtilTest, RemoveUnicodeControlAndFormat_U16) {
   str = {u'a', 0xD841, 0x200B, 0xDF0E, u'b'};
   EXPECT_TRUE(RemoveUnicodeControlAndFormat(str));
   EXPECT_EQ(str, u"a\uFFFD\uFFFDb");
+}
+
+TEST(FoldToOrdinaryWidthTest, FullWidthAscii) {
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF01"), u"!");
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF21"), u"A");
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF41"), u"a");
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF10"), u"0");
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF5E"), u"~");
+}
+
+TEST(FoldToOrdinaryWidthTest, IdeographicSpace) {
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\u3000"), u" ");
+}
+
+TEST(FoldToOrdinaryWidthTest, HalfWidthForms) {
+  // HALFWIDTH KATAKANA LETTER KA -> KATAKANA LETTER KA.
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF76"), u"\u30AB");
+  // HALFWIDTH KATAKANA VOICED SOUND MARK -> COMBINING KATAKANA-HIRAGANA VOICED
+  // SOUND MARK.
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF9E"), u"\u3099");
+  // HALFWIDTH IDEOGRAPHIC FULL STOP -> IDEOGRAPHIC FULL STOP.
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF61"), u"\u3002");
+  // FULLWIDTH LEFT/RIGHT WHITE PARENTHESIS (omitted from CLDR
+  // Fullwidth-Halfwidth).
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF5F\uFF60"), u"\u2985\u2986");
+  // FULLWIDTH WON SIGN -> WON SIGN.
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFFE6"), u"\u20A9");
+}
+
+// Only one mapping step is applied, unlike NFKC/NFKD.
+TEST(FoldToOrdinaryWidthTest, SingleStep) {
+  // HALFWIDTH HANGUL LETTER KIYEOK -> HANGUL LETTER KIYEOK, not U+1100.
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFFA1"), u"\u3131");
+  // FULLWIDTH MACRON -> MACRON, not U+0020 U+0304.
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFFE3"), u"\u00AF");
+}
+
+TEST(FoldToOrdinaryWidthTest, NoMapping) {
+  EXPECT_EQ(FoldToOrdinaryWidth(u"A"), std::nullopt);
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\u30AB"), std::nullopt);
+  // U+20A9 WON SIGN has East_Asian_Width=Halfwidth, but no decomposition.
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\u20A9"), std::nullopt);
+  // Hangul Compatibility Jamo (targets of half-width Hangul) stay unchanged.
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\u3131\u3164"), std::nullopt);
+  // Unassigned inside U+FF00..U+FFFF.
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFFBF"), std::nullopt);
+  // Compatibility mappings other than <wide>/<narrow>: <compat> LATIN SMALL
+  // LIGATURE FI, <noBreak> NO-BREAK SPACE and <font> MATHEMATICAL BOLD
+  // CAPITAL A.
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFB01"), std::nullopt);
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\u00A0"), std::nullopt);
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\U0001D400"), std::nullopt);
+}
+
+// Checks every Unicode scalar value against ICU's <wide>/<narrow> decomposition
+// data. Consecutive code points outside key ranges that have neither <wide>
+// nor <narrow> decompositions are batched for speed and individually checked if
+// a batch unexpectedly changes.
+TEST(FoldToOrdinaryWidthTest, MatchesIcu) {
+  UErrorCode status = U_ZERO_ERROR;
+  const icu::Normalizer2* nfkc = icu::Normalizer2::getNFKCInstance(status);
+  ASSERT_TRUE(U_SUCCESS(status));
+
+  constexpr int kMaxFailures = 10;
+  constexpr size_t kBatchSize = 512;
+  int failures = 0;
+
+  auto check_single = [&](UChar32 c) {
+    if (failures >= kMaxFailures) {
+      return;
+    }
+    const std::optional<std::u16string> expected =
+        ExpectedWideOrNarrowFolding(nfkc, c);
+    const std::optional<std::u16string> folded =
+        FoldToOrdinaryWidth(CodePointToUtf16(c));
+    if (folded != expected) {
+      auto format = [](const std::optional<std::u16string>& s) {
+        if (!s) {
+          return std::string("nullopt");
+        }
+        std::string out;
+        for (char16_t u : *s) {
+          if (!out.empty()) {
+            out += ' ';
+          }
+          out += base::StringPrintf("U+%04X", u);
+        }
+        return out;
+      };
+      ADD_FAILURE() << base::StringPrintf("U+%04X", c) << ": folded to "
+                    << format(folded) << ", expected " << format(expected);
+      ++failures;
+    }
+  };
+
+  std::u16string unchanged_batch;
+  std::vector<UChar32> batch_cps;
+  unchanged_batch.reserve(kBatchSize * 2);
+  batch_cps.reserve(kBatchSize);
+
+  auto flush_batch = [&]() {
+    if (batch_cps.empty()) {
+      return;
+    }
+    if (FoldToOrdinaryWidth(unchanged_batch).has_value()) {
+      for (UChar32 c : batch_cps) {
+        check_single(c);
+      }
+    }
+    unchanged_batch.clear();
+    batch_cps.clear();
+  };
+
+  for (UChar32 c = 0; c <= 0x10FFFF && failures < kMaxFailures; ++c) {
+    if (U_IS_SURROGATE(c)) {
+      continue;
+    }
+    const int32_t type = u_getIntPropertyValue(c, UCHAR_DECOMPOSITION_TYPE);
+    const bool test_individually = type == U_DT_WIDE || type == U_DT_NARROW ||
+                                   c == 0x20A9 || c == 0x3000 ||
+                                   (c >= 0xFF00 && c <= 0xFFFF);
+    if (test_individually) {
+      flush_batch();
+      check_single(c);
+    } else {
+      unchanged_batch.append(CodePointToUtf16(c));
+      batch_cps.push_back(c);
+      if (batch_cps.size() >= kBatchSize) {
+        flush_batch();
+      }
+    }
+  }
+  flush_batch();
+
+  EXPECT_LT(failures, kMaxFailures)
+      << "Stopped after " << kMaxFailures << " mismatches";
+}
+
+TEST(FoldToOrdinaryWidthTest, String) {
+  // Nothing to fold.
+  EXPECT_EQ(FoldToOrdinaryWidth(u""), std::nullopt);
+  EXPECT_EQ(FoldToOrdinaryWidth(u"hello"), std::nullopt);
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\u30AB\u30BF\u30AB\u30CA"), std::nullopt);
+  EXPECT_EQ(FoldToOrdinaryWidth(u"a\U0002070Eb"), std::nullopt);
+
+  // Full-width Latin, alone and mixed with other text, at the start, middle
+  // and end.
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF28\uFF45\uFF4C\uFF4C\uFF4F"), u"Hello");
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF21bc"), u"Abc");
+  EXPECT_EQ(FoldToOrdinaryWidth(u"a\uFF22c"), u"aBc");
+  EXPECT_EQ(FoldToOrdinaryWidth(u"ab\uFF23"), u"abC");
+  EXPECT_EQ(FoldToOrdinaryWidth(u"a\u3000b"), u"a b");
+
+  // Half-width katakana; the voiced sound mark folds to a combining mark and
+  // is not composed or reordered with adjacent combining marks.
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF76\uFF9E"), u"\u30AB\u3099");
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF9E\u0300"), u"\u3099\u0300");
+
+  // Embedded NUL code units are preserved.
+  EXPECT_EQ(FoldToOrdinaryWidth(base::MakeStringViewWithNulChars(u"a\0\uFF21")),
+            base::MakeStringViewWithNulChars(u"a\0A"));
+
+  // Supplementary characters are copied whole.
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\U0002070E\uFF21"), u"\U0002070EA");
+  EXPECT_EQ(FoldToOrdinaryWidth(u"\uFF21\U0002070E"), u"A\U0002070E");
+
+  // Unpaired surrogates are preserved on ICU4C and replaced with U+FFFD on
+  // ICU4X (matching Transliterator::Transliterate).
+  const std::u16string lone_lead = {0xD800};
+  const std::u16string lone_trail = {0xDFFF};
+  const std::u16string lead_then_fullwidth = {0xD841, 0xFF21};
+  const std::u16string fullwidth_then_trail = {0xFF21, 0xDF0E};
+  const std::u16string unpaired_unchanged = {0xD841, u'a', 0xDF0E};
+  const std::u16string between_unpaired = {0xD841, 0xFF21, 0xDF0E};
+#if BUILDFLAG(BUILD_RUST_TRANSLIT)
+  EXPECT_EQ(FoldToOrdinaryWidth(lone_lead), u"\uFFFD");
+  EXPECT_EQ(FoldToOrdinaryWidth(lone_trail), u"\uFFFD");
+  EXPECT_EQ(FoldToOrdinaryWidth(lead_then_fullwidth), u"\uFFFDA");
+  EXPECT_EQ(FoldToOrdinaryWidth(fullwidth_then_trail), u"A\uFFFD");
+  EXPECT_EQ(FoldToOrdinaryWidth(unpaired_unchanged), u"\uFFFDa\uFFFD");
+  EXPECT_EQ(FoldToOrdinaryWidth(between_unpaired), u"\uFFFDA\uFFFD");
+#else
+  EXPECT_EQ(FoldToOrdinaryWidth(lone_lead), std::nullopt);
+  EXPECT_EQ(FoldToOrdinaryWidth(lone_trail), std::nullopt);
+  EXPECT_EQ(FoldToOrdinaryWidth(lead_then_fullwidth),
+            (std::u16string{0xD841, u'A'}));
+  EXPECT_EQ(FoldToOrdinaryWidth(fullwidth_then_trail),
+            (std::u16string{u'A', 0xDF0E}));
+  EXPECT_EQ(FoldToOrdinaryWidth(unpaired_unchanged), std::nullopt);
+  EXPECT_EQ(FoldToOrdinaryWidth(between_unpaired),
+            (std::u16string{0xD841, u'A', 0xDF0E}));
+#endif
 }
 
 }  // namespace base::i18n

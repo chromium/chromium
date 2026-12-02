@@ -7,9 +7,16 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/i18n/char_iterator.h"
+#include "base/i18n/transliterator.h"
+#include "base/no_destructor.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversion_utils.h"
 #include "third_party/icu/source/common/unicode/uchar.h"
@@ -19,12 +26,29 @@ namespace base::i18n {
 
 namespace {
 
+// Every code point below U+0378 is assigned in Unicode and has no <wide> or
+// <narrow> decomposition. Under Unicode's Decomposition Mapping Stability
+// policy (https://www.unicode.org/policies/stability_policy.html), assigned
+// characters never gain new decomposition mappings, so any UTF-16 string whose
+// code units are all below U+0378 cannot need folding.
+constexpr char16_t kFastPathLimit = 0x0378;
+
 bool IsUnicodeFormat(UChar32 c) {
   return u_charType(c) == U_FORMAT_CHAR;
 }
 
 bool IsUnicodeControlOrFormat(UChar32 c) {
   return base::IsUnicodeControl(c) || IsUnicodeFormat(c);
+}
+
+const Transliterator& GetWidthFoldingTransliterator() {
+  static const base::NoDestructor<std::unique_ptr<Transliterator>>
+      transliterator([] {
+        auto instance = CreateTransliterator("und-t-und-x0-wfold");
+        CHECK(instance);
+        return instance;
+      }());
+  return **transliterator;
 }
 
 }  // namespace
@@ -69,6 +93,19 @@ bool RemoveUnicodeControlAndFormat(std::u16string& str) {
   }
   str = std::move(sanitized);
   return true;
+}
+
+std::optional<std::u16string> FoldToOrdinaryWidth(std::u16string_view str) {
+  if (!std::ranges::any_of(str,
+                           [](char16_t c) { return c >= kFastPathLimit; })) {
+    return std::nullopt;
+  }
+
+  std::u16string folded = GetWidthFoldingTransliterator().Transliterate(str);
+  if (folded == str) {
+    return std::nullopt;
+  }
+  return folded;
 }
 
 }  // namespace base::i18n

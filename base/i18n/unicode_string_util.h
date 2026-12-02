@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -35,6 +36,30 @@ BASE_I18N_EXPORT bool ContainsUnicodeControlOrFormatLatin1(
 // new character. If `str` contains no Control or Format characters, returns
 // false without modifying `str`.
 BASE_I18N_EXPORT bool RemoveUnicodeControlAndFormat(std::u16string& str);
+
+// Width folding: maps every code point whose compatibility decomposition in
+// UnicodeData.txt is tagged <wide> or <narrow> to that decomposition, its
+// ordinary-width form. This maps full-width Latin, digits and punctuation to
+// ASCII, U+3000 IDEOGRAPHIC SPACE to U+0020 SPACE, and half-width katakana,
+// Hangul and CJK punctuation to their ordinary forms.
+//
+// Unlike NFKC or NFKD, this applies only <wide> and <narrow> mappings, and only
+// one step of them: e.g. U+FFA1 HALFWIDTH HANGUL LETTER KIYEOK maps to U+3131
+// HANGUL LETTER KIYEOK rather than on to U+1100, and U+FFE3 FULLWIDTH MACRON
+// to U+00AF MACRON rather than on to U+0020 U+0304.
+//
+// The half-width voiced and semi-voiced sound marks, U+FF9E and U+FF9F, fold to
+// the combining marks U+3099 and U+309A, so folding a half-width kana followed
+// by one gives a decomposed sequence, e.g. U+FF76 U+FF9E to U+30AB U+3099.
+// Callers that need to compare the result with precomposed text, such as
+// U+30AC KATAKANA LETTER GA, should normalize it to NFC after folding.
+//
+// Backed by the `und-t-und-x0-wfold` transliterator. Returns `str` with every
+// <wide>/<narrow> code point folded, or std::nullopt if folding leaves `str`
+// unchanged. Unpaired UTF-16 surrogates may be replaced with U+FFFD (in which
+// case a modified string is returned even if no width folding occurred).
+BASE_I18N_EXPORT std::optional<std::u16string> FoldToOrdinaryWidth(
+    std::u16string_view str);
 
 }  // namespace base::i18n
 

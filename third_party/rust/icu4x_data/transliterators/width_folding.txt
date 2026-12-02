@@ -1,0 +1,107 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+#
+# Ordinary-width folding (`FoldToOrdinaryWidth`, `und-t-und-x0-wfold`).
+# Used by //base/i18n/unicode_string_util.cc.
+#
+# Maps every code point whose compatibility decomposition in UnicodeData.txt is
+# tagged <wide> or <narrow> to that single-step decomposition (e.g. full-width
+# ASCII to ASCII, U+3000 to U+0020, and half-width katakana/Hangul to their
+# ordinary-width forms), without applying any other compatibility mappings.
+#
+# Design and Unicode Stability Policy guarantees
+# (https://www.unicode.org/policies/stability_policy.html):
+#
+# 1. Unicode's Decomposition Mapping Stability policy (part of Normalization
+#    Stability) guarantees that once a character is assigned, its
+#    Decomposition_Mapping (including compatibility mappings such as <wide>
+#    and <narrow>) never changes.
+# 2. Out of the 226 <wide>/<narrow> code points, 173 have 1-step decomposition
+#    targets with no further compatibility decomposition, so their 1-step
+#    <wide>/<narrow> mapping equals NFKD. Only 53 characters differ because
+#    their 1-step targets decompose further under NFKD: the 52 Halfwidth Hangul
+#    Compatibility Jamo (U+FFA0..U+FFDC -> U+3131..U+3164 Compatibility Jamo,
+#    whereas NFKD maps them on to Conjoining Jamo U+1100..U+11FF) and U+FFE3
+#    FULLWIDTH MACRON (U+FFE3 -> U+00AF MACRON, whereas NFKD maps it to
+#    U+0020 U+0304). By Decomposition Mapping Stability, this set of 53
+#    exceptions is permanently fixed.
+# 3. All remaining current (and any future) <wide>/<narrow> code points are
+#    folded via `::[[:ea=F:][:ea=H:]] NFKD;`. Per UAX #11,
+#    East_Asian_Width=Fullwidth (`ea=F`) is identical to
+#    Decomposition_Type=Wide, and East_Asian_Width=Halfwidth (`ea=H`) is
+#    Decomposition_Type=Narrow plus U+20A9 WON SIGN (which has no decomposition
+#    and is unchanged by NFKD). None of the 53 explicit targets below have
+#    ea=F or ea=H, so the trailing filtered NFKD leaves them untouched. Among
+#    all <wide>/<narrow> targets, only U+3099 and U+309A have non-zero
+#    Canonical_Combining_Class (both ccc=8), so NFKD never reorders any
+#    adjacent pair.
+# 4. The global filter `::[[:ea=F:][:ea=H:]];` skips all non-width-variant
+#    code points so they never enter the rule table.
+#
+# After editing this file, regenerate baked ICU4X data via:
+#   python3 tools/crates/run_icu4x_datagen.py generate
+# While the legacy `!BUILDFLAG(BUILD_RUST_TRANSLIT)` ICU4C fallback remains in
+# //base/i18n/transliterator.cc, keep `CustomRulesForBcp47Id` in sync as well.
+
+::[[:ea=F:][:ea=H:]];
+
+# Explicit 1-step mappings for the 53 <wide>/<narrow> characters whose targets
+# have a further compatibility decomposition under NFKD (permanently fixed
+# under Unicode's Decomposition Mapping Stability policy):
+\uFFA0 > \u3164;  # HALFWIDTH HANGUL FILLER -> HANGUL FILLER
+\uFFA1 > \u3131;  # HALFWIDTH HANGUL LETTER KIYEOK -> HANGUL LETTER KIYEOK
+\uFFA2 > \u3132;  # HALFWIDTH HANGUL LETTER SSANGKIYEOK -> HANGUL LETTER SSANGKIYEOK
+\uFFA3 > \u3133;  # HALFWIDTH HANGUL LETTER KIYEOK-SIOS -> HANGUL LETTER KIYEOK-SIOS
+\uFFA4 > \u3134;  # HALFWIDTH HANGUL LETTER NIEUN -> HANGUL LETTER NIEUN
+\uFFA5 > \u3135;  # HALFWIDTH HANGUL LETTER NIEUN-CIEUC -> HANGUL LETTER NIEUN-CIEUC
+\uFFA6 > \u3136;  # HALFWIDTH HANGUL LETTER NIEUN-HIEUH -> HANGUL LETTER NIEUN-HIEUH
+\uFFA7 > \u3137;  # HALFWIDTH HANGUL LETTER TIKEUT -> HANGUL LETTER TIKEUT
+\uFFA8 > \u3138;  # HALFWIDTH HANGUL LETTER SSANGTIKEUT -> HANGUL LETTER SSANGTIKEUT
+\uFFA9 > \u3139;  # HALFWIDTH HANGUL LETTER RIEUL -> HANGUL LETTER RIEUL
+\uFFAA > \u313A;  # HALFWIDTH HANGUL LETTER RIEUL-KIYEOK -> HANGUL LETTER RIEUL-KIYEOK
+\uFFAB > \u313B;  # HALFWIDTH HANGUL LETTER RIEUL-MIEUM -> HANGUL LETTER RIEUL-MIEUM
+\uFFAC > \u313C;  # HALFWIDTH HANGUL LETTER RIEUL-PIEUP -> HANGUL LETTER RIEUL-PIEUP
+\uFFAD > \u313D;  # HALFWIDTH HANGUL LETTER RIEUL-SIOS -> HANGUL LETTER RIEUL-SIOS
+\uFFAE > \u313E;  # HALFWIDTH HANGUL LETTER RIEUL-THIEUTH -> HANGUL LETTER RIEUL-THIEUTH
+\uFFAF > \u313F;  # HALFWIDTH HANGUL LETTER RIEUL-PHIEUPH -> HANGUL LETTER RIEUL-PHIEUPH
+\uFFB0 > \u3140;  # HALFWIDTH HANGUL LETTER RIEUL-HIEUH -> HANGUL LETTER RIEUL-HIEUH
+\uFFB1 > \u3141;  # HALFWIDTH HANGUL LETTER MIEUM -> HANGUL LETTER MIEUM
+\uFFB2 > \u3142;  # HALFWIDTH HANGUL LETTER PIEUP -> HANGUL LETTER PIEUP
+\uFFB3 > \u3143;  # HALFWIDTH HANGUL LETTER SSANGPIEUP -> HANGUL LETTER SSANGPIEUP
+\uFFB4 > \u3144;  # HALFWIDTH HANGUL LETTER PIEUP-SIOS -> HANGUL LETTER PIEUP-SIOS
+\uFFB5 > \u3145;  # HALFWIDTH HANGUL LETTER SIOS -> HANGUL LETTER SIOS
+\uFFB6 > \u3146;  # HALFWIDTH HANGUL LETTER SSANGSIOS -> HANGUL LETTER SSANGSIOS
+\uFFB7 > \u3147;  # HALFWIDTH HANGUL LETTER IEUNG -> HANGUL LETTER IEUNG
+\uFFB8 > \u3148;  # HALFWIDTH HANGUL LETTER CIEUC -> HANGUL LETTER CIEUC
+\uFFB9 > \u3149;  # HALFWIDTH HANGUL LETTER SSANGCIEUC -> HANGUL LETTER SSANGCIEUC
+\uFFBA > \u314A;  # HALFWIDTH HANGUL LETTER CHIEUCH -> HANGUL LETTER CHIEUCH
+\uFFBB > \u314B;  # HALFWIDTH HANGUL LETTER KHIEUKH -> HANGUL LETTER KHIEUKH
+\uFFBC > \u314C;  # HALFWIDTH HANGUL LETTER THIEUTH -> HANGUL LETTER THIEUTH
+\uFFBD > \u314D;  # HALFWIDTH HANGUL LETTER PHIEUPH -> HANGUL LETTER PHIEUPH
+\uFFBE > \u314E;  # HALFWIDTH HANGUL LETTER HIEUH -> HANGUL LETTER HIEUH
+\uFFC2 > \u314F;  # HALFWIDTH HANGUL LETTER A -> HANGUL LETTER A
+\uFFC3 > \u3150;  # HALFWIDTH HANGUL LETTER AE -> HANGUL LETTER AE
+\uFFC4 > \u3151;  # HALFWIDTH HANGUL LETTER YA -> HANGUL LETTER YA
+\uFFC5 > \u3152;  # HALFWIDTH HANGUL LETTER YAE -> HANGUL LETTER YAE
+\uFFC6 > \u3153;  # HALFWIDTH HANGUL LETTER EO -> HANGUL LETTER EO
+\uFFC7 > \u3154;  # HALFWIDTH HANGUL LETTER E -> HANGUL LETTER E
+\uFFCA > \u3155;  # HALFWIDTH HANGUL LETTER YEO -> HANGUL LETTER YEO
+\uFFCB > \u3156;  # HALFWIDTH HANGUL LETTER YE -> HANGUL LETTER YE
+\uFFCC > \u3157;  # HALFWIDTH HANGUL LETTER O -> HANGUL LETTER O
+\uFFCD > \u3158;  # HALFWIDTH HANGUL LETTER WA -> HANGUL LETTER WA
+\uFFCE > \u3159;  # HALFWIDTH HANGUL LETTER WAE -> HANGUL LETTER WAE
+\uFFCF > \u315A;  # HALFWIDTH HANGUL LETTER OE -> HANGUL LETTER OE
+\uFFD2 > \u315B;  # HALFWIDTH HANGUL LETTER YO -> HANGUL LETTER YO
+\uFFD3 > \u315C;  # HALFWIDTH HANGUL LETTER U -> HANGUL LETTER U
+\uFFD4 > \u315D;  # HALFWIDTH HANGUL LETTER WEO -> HANGUL LETTER WEO
+\uFFD5 > \u315E;  # HALFWIDTH HANGUL LETTER WE -> HANGUL LETTER WE
+\uFFD6 > \u315F;  # HALFWIDTH HANGUL LETTER WI -> HANGUL LETTER WI
+\uFFD7 > \u3160;  # HALFWIDTH HANGUL LETTER YU -> HANGUL LETTER YU
+\uFFDA > \u3161;  # HALFWIDTH HANGUL LETTER EU -> HANGUL LETTER EU
+\uFFDB > \u3162;  # HALFWIDTH HANGUL LETTER YI -> HANGUL LETTER YI
+\uFFDC > \u3163;  # HALFWIDTH HANGUL LETTER I -> HANGUL LETTER I
+\uFFE3 > \u00AF;  # FULLWIDTH MACRON -> MACRON
+
+# Fold all remaining <wide>/<narrow> code points via filtered NFKD.
+::[[:ea=F:][:ea=H:]] NFKD;

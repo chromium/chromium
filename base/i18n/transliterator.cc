@@ -209,6 +209,39 @@ std::optional<std::string_view> CustomRulesForBcp47Id(std::string_view id) {
            "[৪੪୫] > 8;"
            "[૭୨౨] > 9;"
            "[—一―⸺⸻] > \\-;"},
+          // Ordinary-width folding (`FoldToOrdinaryWidth`, used by
+          // //base/i18n/unicode_string_util.cc). Keep in sync with
+          // //third_party/rust/icu4x_data/transliterators/width_folding.txt.
+          // The 53 explicit rules cover every <wide>/<narrow> code point whose
+          // 1-step decomposition target decomposes further under NFKD (the 52
+          // Halfwidth Hangul Compatibility Jamo plus U+FFE3 FULLWIDTH MACRON);
+          // this set is permanently fixed under Unicode's Decomposition
+          // Mapping Stability policy
+          // (https://www.unicode.org/policies/stability_policy.html). All
+          // remaining <wide>/<narrow> code points are folded via
+          // `::[[:ea=F:][:ea=H:]] NFKD;`.
+          {"und-t-und-x0-wfold",
+           "::[[:ea=F:][:ea=H:]];"
+           "\\uFFA0 > \\u3164;"
+           "\\uFFA1 > \\u3131; \\uFFA2 > \\u3132; \\uFFA3 > \\u3133;"
+           "\\uFFA4 > \\u3134; \\uFFA5 > \\u3135; \\uFFA6 > \\u3136;"
+           "\\uFFA7 > \\u3137; \\uFFA8 > \\u3138; \\uFFA9 > \\u3139;"
+           "\\uFFAA > \\u313A; \\uFFAB > \\u313B; \\uFFAC > \\u313C;"
+           "\\uFFAD > \\u313D; \\uFFAE > \\u313E; \\uFFAF > \\u313F;"
+           "\\uFFB0 > \\u3140; \\uFFB1 > \\u3141; \\uFFB2 > \\u3142;"
+           "\\uFFB3 > \\u3143; \\uFFB4 > \\u3144; \\uFFB5 > \\u3145;"
+           "\\uFFB6 > \\u3146; \\uFFB7 > \\u3147; \\uFFB8 > \\u3148;"
+           "\\uFFB9 > \\u3149; \\uFFBA > \\u314A; \\uFFBB > \\u314B;"
+           "\\uFFBC > \\u314C; \\uFFBD > \\u314D; \\uFFBE > \\u314E;"
+           "\\uFFC2 > \\u314F; \\uFFC3 > \\u3150; \\uFFC4 > \\u3151;"
+           "\\uFFC5 > \\u3152; \\uFFC6 > \\u3153; \\uFFC7 > \\u3154;"
+           "\\uFFCA > \\u3155; \\uFFCB > \\u3156; \\uFFCC > \\u3157;"
+           "\\uFFCD > \\u3158; \\uFFCE > \\u3159; \\uFFCF > \\u315A;"
+           "\\uFFD2 > \\u315B; \\uFFD3 > \\u315C; \\uFFD4 > \\u315D;"
+           "\\uFFD5 > \\u315E; \\uFFD6 > \\u315F; \\uFFD7 > \\u3160;"
+           "\\uFFDA > \\u3161; \\uFFDB > \\u3162; \\uFFDC > \\u3163;"
+           "\\uFFE3 > \\u00AF;"
+           "::[[:ea=F:][:ea=H:]] NFKD;"},
       });
   const auto it = kCustomRules.find(base::ToLowerASCII(id));
   if (it == kCustomRules.end()) {

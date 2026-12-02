@@ -140,6 +140,18 @@ TEST(TransliteratorTest, CustomBcp47RuleSets) {
   ASSERT_TRUE(diacritic_stripper);
   EXPECT_EQ(diacritic_stripper->Transliterate(u"Français École cœur København"),
             u"Francais Ecole coeur Kobenhavn");
+
+  std::unique_ptr<Transliterator> width_folder =
+      CreateTransliterator("und-t-und-x0-wfold");
+  ASSERT_TRUE(width_folder);
+  EXPECT_EQ(width_folder->Transliterate(u"\uFF28\uFF45\uFF4C\uFF4C\uFF4F"),
+            u"Hello");
+  EXPECT_EQ(width_folder->Transliterate(u"a\u3000b"), u"a b");
+  EXPECT_EQ(width_folder->Transliterate(u"\uFF5F\uFF60"), u"\u2985\u2986");
+  EXPECT_EQ(width_folder->Transliterate(u"\uFF76\uFF9E"), u"\u30AB\u3099");
+  EXPECT_EQ(width_folder->Transliterate(u"\uFFE3"), u"\u00AF");
+  EXPECT_EQ(width_folder->Transliterate(u"\uFFA1\uFFC2"), u"\u3131\u314F");
+  EXPECT_EQ(width_folder->Transliterate(u"\u20A9"), u"\u20A9");
 }
 
 TEST(TransliteratorTest, UnpairedSurrogatesHandledSafely) {

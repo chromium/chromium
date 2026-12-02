@@ -114,3 +114,8 @@ rules = "::[-~֊־᠆‐‑‒–—―⁓⁻₋−⸺⸻〜〰゠﹘﹣－] Rem
 [[transliterators.custom]]
 bcp47_id = "und-t-und-x0-diacstr"
 rules_file = "third_party/rust/icu4x_data/transliterators/diacritic_stripper.txt"
+
+# `FoldToOrdinaryWidth` (`//base/i18n/unicode_string_util.cc`)
+[[transliterators.custom]]
+bcp47_id = "und-t-und-x0-wfold"
+rules_file = "third_party/rust/icu4x_data/transliterators/width_folding.txt"

@@ -27,9 +27,9 @@ class BASE_I18N_EXPORT Transliterator {
 // Creates a transliterator for `id`: a supported ICU transform ID, `;`-chained
 // sequence of IDs, or pre-baked BCP-47-T transform ID in
 // `//tools/crates/icu4x_datagen/config.toml` (including Chromium's custom
-// `und-t-und-x0-{afill,afillde,dropacc,xconf,rmhyph,diacstr}` rule sets; see
-// `//base/i18n/translit/custom_transliterator.rs`). Hits `DCHECK` and returns
-// `nullptr` for unsupported IDs.
+// `und-t-und-x0-{afill,afillde,dropacc,xconf,rmhyph,diacstr,wfold}` rule sets;
+// see `//base/i18n/translit/custom_transliterator.rs`). Hits `DCHECK` and
+// returns `nullptr` for unsupported IDs.
 BASE_I18N_EXPORT std::unique_ptr<Transliterator> CreateTransliterator(
     std::string_view id);
 

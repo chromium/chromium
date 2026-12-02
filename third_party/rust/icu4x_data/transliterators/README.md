@@ -22,3 +22,5 @@ While the legacy `!BUILDFLAG(BUILD_RUST_TRANSLIT)` ICU4C fallback remains in
   `//components/url_formatter/spoof_checks/skeleton_generator.cc`.
 - `diacritic_stripper.txt` (`und-t-und-x0-diacstr`): `DiacriticStripper` in
   `//chrome/browser/ash/input_method/diacritics_insensitive_string_comparator.cc`.
+- `width_folding.txt` (`und-t-und-x0-wfold`): `base::i18n::FoldToOrdinaryWidth()`
+  in `//base/i18n/unicode_string_util.cc`.

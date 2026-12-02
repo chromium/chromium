@@ -3387,8 +3387,6 @@ component("i18n") {
     "i18n/string_search.h",
     "i18n/time_formatting.cc",
     "i18n/time_formatting.h",
-    "i18n/unicode_string_util.cc",
-    "i18n/unicode_string_util.h",
     "i18n/unicodestring.h",
   ]
   defines = [ "BASE_I18N_IMPLEMENTATION" ]
@@ -3411,6 +3409,8 @@ component("i18n") {
     sources += [
       "i18n/transliterator.cc",
       "i18n/transliterator.h",
+      "i18n/unicode_string_util.cc",
+      "i18n/unicode_string_util.h",
     ]
     deps += [ ":i18n_transliterator" ]
     if (enable_rust_translit) {
@@ -4006,7 +4006,6 @@ test("base_unittests") {
     "i18n/string_search_unittest.cc",
     "i18n/time_formatting_unittest.cc",
     "i18n/timezone_unittest.cc",
-    "i18n/unicode_string_util_unittest.cc",
     "json/json_reader_unittest.cc",
     "json/json_value_converter_unittest.cc",
     "json/json_value_serializer_unittest.cc",
@@ -4313,6 +4312,7 @@ test("base_unittests") {
     # instead of adding a nogncheck is preferred (crbug.com/1400235).
     sources += [
       "i18n/transliterator_unittest.cc",
+      "i18n/unicode_string_util_unittest.cc",
       "location_unittest.cc",
     ]
   }
