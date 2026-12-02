@@ -285,6 +285,39 @@ TEST_F(ManifestTest, BaseModelRecipeModelInterfaces) {
                           proto::BaseModelRecipe::MODEL_INTERFACE_DECISION));
 }
 
+TEST_F(ManifestTest, GetRequiredAssetsForSolution) {
+  auto manifest = CreateCpuManifest(
+      ValidManifest()
+          .Add("adapt_component", OnDemandComponent("adapt_key", "1.0"))
+          .Add("config_component", OnDemandComponent("config_key", "1.0"))
+          .Add("gpu_component", OnDemandComponent("gpu_key", "1.0"))
+          .Add("multi_asset_adaptation",
+               AdaptationRecipe("valid_base",
+                                FileReference("adapt_component", "adapt.bin")))
+          .Add("cpu_solution",
+               SolutionRecipe("multi_asset_adaptation",
+                              FileReference("config_component", "config.pb")))
+          .Add({DeviceCategory::kCpu, "multi_asset_feature"}, "cpu_solution")
+          .Add("gpu_only_solution",
+               SolutionRecipe("valid_base",
+                              FileReference("gpu_component", "gpu_config.pb")))
+          .Add({DeviceCategory::kGpuHighTier, "gpu_feature"},
+               "gpu_only_solution"));
+  ASSERT_TRUE(manifest.has_value());
+
+  base::optional_ref<const absl::flat_hash_set<Manifest::AssetId>> cpu_assets =
+      manifest->GetRequiredAssetsForSolution("cpu_solution");
+  ASSERT_TRUE(cpu_assets.has_value());
+  EXPECT_THAT(*cpu_assets,
+              UnorderedElementsAre("config_component", "adapt_component",
+                                   "valid_component"));
+
+  EXPECT_FALSE(
+      manifest->GetRequiredAssetsForSolution("unknown_solution").has_value());
+  EXPECT_FALSE(
+      manifest->GetRequiredAssetsForSolution("gpu_only_solution").has_value());
+}
+
 }  // namespace
 
 }  // namespace optimization_guide

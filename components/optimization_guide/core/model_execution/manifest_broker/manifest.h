@@ -46,6 +46,7 @@ inline constexpr const base::FilePath::CharType kManifestFileName[] =
 class Manifest final {
  public:
   using AssetId = std::string;
+  using SolutionRecipeId = std::string;
   using UseCaseName = std::string;
 
   enum class ParseError {
@@ -111,8 +112,14 @@ class Manifest final {
   std::vector<UseCaseName> GetUseCasesRequiringAsset(
       const AssetId& asset_id) const;
 
-  // Returns the identifiers of the Assets required for a single use case.
-  // Returns nullopt if the use case is not defined in the manifest.
+  // Returns the identifiers of the Assets required by `solution_id`, or nullopt
+  // if `solution_id` is not defined in the narrowed manifest.
+  base::optional_ref<const absl::flat_hash_set<AssetId>>
+  GetRequiredAssetsForSolution(const SolutionRecipeId& solution_id) const;
+
+  // Returns the identifiers of the Assets required for a single use case's
+  // configured solution. Returns nullopt if the use case is not defined in the
+  // manifest.
   base::optional_ref<const absl::flat_hash_set<AssetId>> GetRequiredAssets(
       const UseCaseName& use_case) const;
   // Returns the identifiers of all of the Assets for the given use_cases.
@@ -140,9 +147,9 @@ class Manifest final {
   proto::Assets assets_;
   // A map from public key to the factory's manifest's OnDemandComponent.
   absl::flat_hash_map<std::string, std::string> asset_id_by_public_key_;
-  // Precomputed required assets for each use case in device_category_config_.
-  absl::flat_hash_map<UseCaseName, absl::flat_hash_set<AssetId>>
-      required_assets_by_use_case_;
+  // Precomputed required assets for each solution in `recipes_`.
+  absl::flat_hash_map<SolutionRecipeId, absl::flat_hash_set<AssetId>>
+      required_assets_by_solution_;
 
   // The reason to give for uninstalling an asset not listed in this manifest.
   UninstallReason uninstall_reason_ = UninstallReason::kObsolete;

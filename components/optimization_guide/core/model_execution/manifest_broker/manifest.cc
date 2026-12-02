@@ -176,18 +176,6 @@ struct References {
     }
   }
 
-  // Adds the solution for the given use case, if it is defined.  Returns true
-  // if the use case was found, false otherwise.
-  bool AddUseCase(const proto::DeviceCategoryConfig& config,
-                  const Manifest::UseCaseName& name) {
-    auto it = config.use_cases().find(name);
-    if (it != config.use_cases().end()) {
-      solutions.insert(it->second.solution_recipe_id());
-      return true;
-    }
-    return false;
-  }
-
   // Adds all of the recipes and assets that are needed to support the already
   // referenced recipes.  Recipes should be a valid transitive closure, and
   // references should be valid against the recipes.
@@ -270,18 +258,17 @@ std::optional<Manifest::ParseError> ValidateUniqueComponent(
   return std::nullopt;
 }
 
-absl::flat_hash_map<Manifest::UseCaseName,
+absl::flat_hash_map<Manifest::SolutionRecipeId,
                     absl::flat_hash_set<Manifest::AssetId>>
-ComputeRequiredAssetsByUseCase(const proto::DeviceCategoryConfig& config,
-                               const proto::Recipes& recipes) {
-  absl::flat_hash_map<Manifest::UseCaseName,
+ComputeRequiredAssetsBySolution(const proto::Recipes& recipes) {
+  absl::flat_hash_map<Manifest::SolutionRecipeId,
                       absl::flat_hash_set<Manifest::AssetId>>
       result;
-  for (const auto& [use_case_name, _] : config.use_cases()) {
+  for (const auto& [solution_id, _] : recipes.solutions()) {
     References references;
-    references.AddUseCase(config, use_case_name);
+    references.solutions.insert(solution_id);
     references.AddDependencies(recipes);
-    result.emplace(use_case_name, std::move(references.assets));
+    result.emplace(solution_id, std::move(references.assets));
   }
   return result;
 }
@@ -359,8 +346,7 @@ Manifest::Manifest(base::FilePath directory,
       recipes_(std::move(recipes)),
       assets_(std::move(assets)),
       asset_id_by_public_key_(ComputeAssetIdByPublicKey(assets_)),
-      required_assets_by_use_case_(
-          ComputeRequiredAssetsByUseCase(device_category_config_, recipes_)) {}
+      required_assets_by_solution_(ComputeRequiredAssetsBySolution(recipes_)) {}
 
 Manifest::~Manifest() = default;
 
@@ -394,9 +380,10 @@ const proto::OnDemandComponent* Manifest::GetAssetByPublicKey(
 std::vector<Manifest::UseCaseName> Manifest::GetUseCasesRequiringAsset(
     const AssetId& asset_id) const {
   std::vector<UseCaseName> use_cases;
-  for (const auto& [use_case_name, required_assets] :
-       required_assets_by_use_case_) {
-    if (required_assets.contains(asset_id)) {
+  for (const auto& [use_case_name, use_case_config] :
+       device_category_config_.use_cases()) {
+    if (required_assets_by_solution_.at(use_case_config.solution_recipe_id())
+            .contains(asset_id)) {
       use_cases.push_back(use_case_name);
     }
   }
@@ -404,21 +391,31 @@ std::vector<Manifest::UseCaseName> Manifest::GetUseCasesRequiringAsset(
 }
 
 base::optional_ref<const absl::flat_hash_set<Manifest::AssetId>>
-Manifest::GetRequiredAssets(const UseCaseName& use_case) const {
-  auto it = required_assets_by_use_case_.find(use_case);
-  if (it == required_assets_by_use_case_.end()) {
+Manifest::GetRequiredAssetsForSolution(
+    const SolutionRecipeId& solution_id) const {
+  auto it = required_assets_by_solution_.find(solution_id);
+  if (it == required_assets_by_solution_.end()) {
     return std::nullopt;
   }
   return it->second;
+}
+
+base::optional_ref<const absl::flat_hash_set<Manifest::AssetId>>
+Manifest::GetRequiredAssets(const UseCaseName& use_case) const {
+  auto it = device_category_config_.use_cases().find(use_case);
+  if (it == device_category_config_.use_cases().end()) {
+    return std::nullopt;
+  }
+  return GetRequiredAssetsForSolution(it->second.solution_recipe_id());
 }
 
 absl::flat_hash_set<Manifest::AssetId> Manifest::GetRequiredAssets(
     const std::vector<UseCaseName>& use_cases) const {
   absl::flat_hash_set<AssetId> assets;
   for (const auto& use_case : use_cases) {
-    if (auto it = required_assets_by_use_case_.find(use_case);
-        it != required_assets_by_use_case_.end()) {
-      assets.insert(it->second.begin(), it->second.end());
+    if (base::optional_ref<const absl::flat_hash_set<AssetId>> required =
+            GetRequiredAssets(use_case)) {
+      assets.insert(required->begin(), required->end());
     }
   }
   return assets;
