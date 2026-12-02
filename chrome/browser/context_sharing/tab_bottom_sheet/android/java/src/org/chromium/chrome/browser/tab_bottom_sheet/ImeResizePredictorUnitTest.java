@@ -54,7 +54,6 @@ import org.chromium.ui.insets.InsetObserver;
 @EnableFeatures({
     ChromeFeatureList.TAB_BOTTOM_SHEET,
     ChromeFeatureList.TAB_BOTTOM_SHEET_EDGE_TO_EDGE,
-    ChromeFeatureList.GLIC_NO_WEBVIEW,
     ChromeFeatureList.TAB_BOTTOM_SHEET_RESIZE_WEBVIEW,
     ChromeFeatureList.TAB_BOTTOM_SHEET_SMOOTH_KEYBOARD_RESIZE
 })

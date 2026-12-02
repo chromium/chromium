@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "base/check.h"
-#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
 #include "base/trace_event/trace_event.h"
@@ -18,7 +17,6 @@
 #include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/host/host.h"
-#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/glic_perf_traits_tracker.h"
@@ -40,10 +38,6 @@
 
 #if BUILDFLAG(ENABLE_PRINTING)
 #include "chrome/browser/printing/printing_init.h"
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/actor/android/background_tabs/offscreen_rendering_manager_android.h"
 #endif
 
 namespace glic {
@@ -88,12 +82,6 @@ GlicWebUIContentsManager::~GlicWebUIContentsManager() {
   page_handler_ = nullptr;
   SetContentsManagerForWebContents(web_contents(), nullptr);
   Observe(nullptr);
-#if BUILDFLAG(IS_ANDROID)
-  if (web_contents_ &&
-      base::FeatureList::IsEnabled(features::kGlicAndroidOffscreenRendering)) {
-    actor::StopOffscreenRenderingForWebContents(web_contents_.get());
-  }
-#endif
   if (web_contents_) {
     web_contents_->ClosePage();
     web_contents_.reset();

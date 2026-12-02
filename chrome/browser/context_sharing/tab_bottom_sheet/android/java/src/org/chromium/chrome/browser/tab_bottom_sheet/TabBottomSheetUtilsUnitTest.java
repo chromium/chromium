@@ -127,6 +127,29 @@ public class TabBottomSheetUtilsUnitTest {
     }
 
     @Test
+    @EnableFeatures({
+        ChromeFeatureList.TAB_BOTTOM_SHEET,
+        ChromeFeatureList.TAB_BOTTOM_SHEET_EDGE_TO_EDGE
+    })
+    public void testIsEdgeToEdgeEnabled_Enabled() {
+        assertTrue(TabBottomSheetUtils.isEdgeToEdgeEnabled());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_BOTTOM_SHEET)
+    @DisableFeatures(ChromeFeatureList.TAB_BOTTOM_SHEET_EDGE_TO_EDGE)
+    public void testIsEdgeToEdgeEnabled_EdgeToEdgeDisabled() {
+        assertFalse(TabBottomSheetUtils.isEdgeToEdgeEnabled());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.TAB_BOTTOM_SHEET)
+    @EnableFeatures(ChromeFeatureList.TAB_BOTTOM_SHEET_EDGE_TO_EDGE)
+    public void testIsEdgeToEdgeEnabled_BottomSheetDisabled() {
+        assertFalse(TabBottomSheetUtils.isEdgeToEdgeEnabled());
+    }
+
+    @Test
     public void testGetResizingPlaceholderType_Default() {
         assertEquals(
                 TabBottomSheetUtils.PLACEHOLDER_LEGACY,

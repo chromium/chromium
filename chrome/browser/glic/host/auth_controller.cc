@@ -7,6 +7,7 @@
 #include "base/command_line.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/task/task_traits.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
@@ -24,10 +25,6 @@
 #include "content/public/browser/browser_thread.h"
 #include "google_apis/gaia/gaia_auth_util.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/glic/android/settings/glic_navigation_utils_android.h"
-#endif
 
 namespace glic {
 
@@ -271,15 +268,15 @@ void AuthController::CookieSyncDone(GlicCookieSyncTrigger trigger,
   std::move(callback).Run(sync_success);
 }
 
-void AuthController::ShowReauthForAccount(content::WebContents* web_contents) {
+void AuthController::ShowReauthForAccount() {
+#if !BUILDFLAG(IS_ANDROID)
   CoreAccountInfo primary_account_info =
       identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
-#if !BUILDFLAG(IS_ANDROID)
   signin_ui_util::ShowReauthForAccount(
       profile_, primary_account_info.email,
       signin_metrics::AccessPoint::kGlicLaunchButton);
 #else
-  glic::ShowSignIn(profile_, web_contents);
+  NOTREACHED();
 #endif
 }
 

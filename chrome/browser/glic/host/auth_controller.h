@@ -16,10 +16,6 @@
 
 class Profile;
 
-namespace content {
-class WebContents;
-}
-
 namespace glic {
 class GlicCookieSynchronizer;
 
@@ -78,10 +74,9 @@ class AuthController : public signin::IdentityManager::Observer {
   // Called when the client reports that it has encountered a transient error.
   void OnClientTransientError(mojo_base::mojom::AbslStatusCode status_code);
 
-  // Show the sign-in page. `web_contents` is used on Android to find the
-  // activity to display the sign-in sheet.
+  // Show the sign-in page.
   // TODO(crbug.com/406529330): Track sign-in flow correctly.
-  void ShowReauthForAccount(content::WebContents* web_contents);
+  void ShowReauthForAccount();
 
   void SetCookieSynchronizerForTesting(
       std::unique_ptr<GlicCookieSynchronizer> synchronizer);

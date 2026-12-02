@@ -415,7 +415,7 @@ void GlicPageHandler::OpenHelpCenterTopicAndClosePanel(
 
 void GlicPageHandler::SignInAndClosePanel() {
   if (auto* auth_controller = GetGlicService()->GetAuthController()) {
-    auth_controller->ShowReauthForAccount(webui_contents_);
+    auth_controller->ShowReauthForAccount();
   }
 }
 

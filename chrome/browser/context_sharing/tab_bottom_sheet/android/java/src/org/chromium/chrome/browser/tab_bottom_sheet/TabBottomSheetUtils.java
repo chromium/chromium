@@ -62,9 +62,7 @@ public final class TabBottomSheetUtils {
     }
 
     public static boolean isEdgeToEdgeEnabled() {
-        return isTabBottomSheetEnabled()
-                && ChromeFeatureList.sTabBottomSheetEdgeToEdge.isEnabled()
-                && ChromeFeatureList.sGlicNoWebview.isEnabled();
+        return isTabBottomSheetEnabled() && ChromeFeatureList.sTabBottomSheetEdgeToEdge.isEnabled();
     }
 
     /** Returns the resizing placeholder type configured by feature flag params. */
