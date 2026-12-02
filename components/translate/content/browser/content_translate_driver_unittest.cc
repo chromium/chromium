@@ -9,12 +9,14 @@
 #include "base/run_loop.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "components/language/core/browser/language_model.h"
 #include "components/language/core/browser/language_prefs.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/translate/core/browser/mock_translate_client.h"
+#include "components/translate/core/browser/language_state.h"
 #include "components/translate/core/browser/mock_translate_ranker.h"
 #include "components/translate/core/browser/translate_manager.h"
 #include "components/translate/core/browser/translate_pref_names.h"
@@ -31,6 +33,7 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "pdf/buildflags.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/accessibility_features.h"
 
@@ -61,6 +64,11 @@ class MockTranslateAgent : public translate::mojom::TranslateAgent {
                       const std::string& target_lang,
                       TranslateFrameCallback callback) override {
     called_translate_ = true;
+    if (hold_translate_callback_) {
+      // Mimic a translation that doesn't finish.
+      pending_translate_callback_ = std::move(callback);
+      return;
+    }
     std::move(callback).Run(false, source_lang, target_lang,
                             translate::TranslateErrors::NONE);
   }
@@ -81,6 +89,8 @@ class MockTranslateAgent : public translate::mojom::TranslateAgent {
 
   bool called_translate_ = false;
   bool called_revert_ = false;
+  bool hold_translate_callback_ = false;
+  TranslateFrameCallback pending_translate_callback_;
 
  private:
   mojo::Receiver<translate::mojom::TranslateAgent> receiver_{this};
@@ -95,6 +105,19 @@ class TestTranslationObserver
 
   void OnIsPageTranslatedChanged(content::WebContents*) override {}
   void OnTranslateEnabledChanged(content::WebContents*) override {}
+};
+
+// A test observer that records the errors of the translations it's notified of.
+class TranslationResultObserver
+    : public ContentTranslateDriver::TranslationObserver {
+ public:
+  void OnPageTranslated(std::string_view source_lang,
+                        std::string_view translated_lang,
+                        TranslateErrors error_type) override {
+    errors.push_back(error_type);
+  }
+
+  std::vector<TranslateErrors> errors;
 };
 
 class MockLanguageModel : public language::LanguageModel {
@@ -181,6 +204,9 @@ class FakePdfListener : public pdf::mojom::PdfListener {
 class ContentTranslateDriverTest : public content::RenderViewHostTestHarness {
  public:
   ContentTranslateDriverTest() = default;
+  explicit ContentTranslateDriverTest(
+      base::test::TaskEnvironment::TimeSource time_source)
+      : content::RenderViewHostTestHarness(time_source) {}
   ~ContentTranslateDriverTest() override = default;
 
   void SetUp() override {
@@ -941,6 +967,197 @@ TEST_F(ContentTranslateDriverTest, MaybeTriggerPendingPdfTranslationTest) {
   EXPECT_FALSE(translate_manager_->GetLanguageState()
                    ->pending_target_language()
                    .has_value());
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+#if !BUILDFLAG(IS_ANDROID)
+class ContentTranslateDriverPdfTimeoutTest : public ContentTranslateDriverTest {
+ public:
+  ContentTranslateDriverPdfTimeoutTest()
+      : ContentTranslateDriverTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
+    scoped_feature_list_.InitAndEnableFeature(translate::kEnableTranslatePdf);
+  }
+
+  void SetUp() override {
+    ContentTranslateDriverTest::SetUp();
+    content::WebContentsTester::For(web_contents())
+        ->SetMainFrameMimeType("application/pdf");
+    // The timeout only runs while the contents are visible.
+    web_contents()->WasShown();
+    driver_->AddTranslationObserver(&observer_);
+  }
+
+  void TearDown() override {
+    driver_->RemoveTranslationObserver(&observer_);
+    ContentTranslateDriverTest::TearDown();
+  }
+
+ protected:
+  // Starts a PDF translation the way TranslateManager does, without
+  // dispatching it.
+  void StartPdfTranslation() {
+    driver_->PrepareToTranslatePage(/*page_seq_no=*/0, "fr", "en",
+                                    /*triggered_from_menu=*/false);
+    translate_manager_->GetLanguageState()->set_translation_pending(true);
+  }
+
+  LanguageState* language_state() {
+    return translate_manager_->GetLanguageState();
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list_;
+  TranslationResultObserver observer_;
+};
+
+// Verifies that a PDF translation that never starts, e.g. because Reading Mode
+// never shows the PDF's content, times out and is reported as failed.
+TEST_F(ContentTranslateDriverPdfTimeoutTest, PendingTranslationTimesOut) {
+  StartPdfTranslation();
+  language_state()->SetPendingTranslationLanguages(
+      base::i18n::GetKnownLanguageTag("fr"),
+      base::i18n::GetKnownLanguageTag("en"));
+
+  task_environment()->FastForwardBy(
+      ContentTranslateDriver::kPdfTranslationTimeout - base::Milliseconds(1));
+  EXPECT_TRUE(language_state()->translation_pending());
+  EXPECT_TRUE(observer_.errors.empty());
+
+  // The translation is reverted, which closes Reading Mode if it was opened
+  // for the translation, and the error is shown.
+  EXPECT_CALL(*mock_translate_client_, RevertPdfTranslation());
+  EXPECT_CALL(*mock_translate_client_,
+              ShowTranslateUI(::testing::_, "fr", "en",
+                              TranslateErrors::TRANSLATION_TIMEOUT,
+                              ::testing::_));
+  task_environment()->FastForwardBy(base::Milliseconds(1));
+  EXPECT_FALSE(language_state()->translation_pending());
+  EXPECT_TRUE(language_state()->translation_error());
+  // The translation won't start later.
+  EXPECT_FALSE(language_state()->pending_source_language().has_value());
+  EXPECT_THAT(observer_.errors,
+              ::testing::ElementsAre(TranslateErrors::TRANSLATION_TIMEOUT));
+}
+
+// Verifies that a PDF translation that's in progress in Reading Mode but never
+// finishes times out, and is reverted.
+TEST_F(ContentTranslateDriverPdfTimeoutTest, InProgressTranslationTimesOut) {
+  MockTranslateAgent side_panel_agent;
+  side_panel_agent.hold_translate_callback_ = true;
+  translate::LanguageDetectionDetails details;
+  details.url = GURL("chrome-untrusted://read-anything-side-panel.top-chrome/");
+  driver_->RegisterPage(side_panel_agent.BindToNewPageRemote(), details,
+                        /*page_level_translation_criteria_met=*/true);
+  translate_manager_->set_current_seq_no(1);
+
+  StartPdfTranslation();
+  driver_->TranslatePage(/*page_seq_no=*/1, "script", "fr", "en");
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(side_panel_agent.called_translate_);
+
+  // The translation is reverted, which closes Reading Mode if it was opened
+  // for the translation, and the error is shown.
+  EXPECT_CALL(*mock_translate_client_, RevertPdfTranslation());
+  EXPECT_CALL(*mock_translate_client_,
+              ShowTranslateUI(::testing::_, "fr", "en",
+                              TranslateErrors::TRANSLATION_TIMEOUT,
+                              ::testing::_));
+  task_environment()->FastForwardBy(
+      ContentTranslateDriver::kPdfTranslationTimeout);
+  task_environment()->RunUntilIdle();
+  EXPECT_TRUE(side_panel_agent.called_revert_);
+  EXPECT_FALSE(language_state()->translation_pending());
+  EXPECT_THAT(observer_.errors,
+              ::testing::ElementsAre(TranslateErrors::TRANSLATION_TIMEOUT));
+
+  // Reverting cancels the translation in the renderer, which reports it as
+  // cancelled. That isn't reported as another result.
+  std::move(side_panel_agent.pending_translate_callback_)
+      .Run(/*cancelled=*/true, "fr", "en", TranslateErrors::NONE);
+  task_environment()->RunUntilIdle();
+  EXPECT_THAT(observer_.errors,
+              ::testing::ElementsAre(TranslateErrors::TRANSLATION_TIMEOUT));
+}
+
+// Verifies that a PDF translation that finishes in time doesn't time out.
+TEST_F(ContentTranslateDriverPdfTimeoutTest,
+       FinishedTranslationDoesNotTimeOut) {
+  EXPECT_CALL(*mock_translate_client_, RevertPdfTranslation()).Times(0);
+  StartPdfTranslation();
+  driver_->OnPageTranslated(/*cancelled=*/false, "fr", "en",
+                            TranslateErrors::NONE);
+
+  task_environment()->FastForwardBy(
+      ContentTranslateDriver::kPdfTranslationTimeout);
+  EXPECT_THAT(observer_.errors, ::testing::ElementsAre(TranslateErrors::NONE));
+}
+
+// Verifies that a cancelled PDF translation, e.g. because Reading Mode closed,
+// doesn't time out.
+TEST_F(ContentTranslateDriverPdfTimeoutTest,
+       CancelledTranslationDoesNotTimeOut) {
+  EXPECT_CALL(*mock_translate_client_, RevertPdfTranslation()).Times(0);
+  StartPdfTranslation();
+  translate_manager_->CancelPendingTranslation();
+
+  task_environment()->FastForwardBy(
+      ContentTranslateDriver::kPdfTranslationTimeout);
+  EXPECT_TRUE(observer_.errors.empty());
+}
+
+// Verifies that only PDF translations time out.
+TEST_F(ContentTranslateDriverPdfTimeoutTest, NonPdfTranslationDoesNotTimeOut) {
+  EXPECT_CALL(*mock_translate_client_, RevertPdfTranslation()).Times(0);
+  content::WebContentsTester::For(web_contents())
+      ->SetMainFrameMimeType("text/html");
+  StartPdfTranslation();
+
+  task_environment()->FastForwardBy(
+      ContentTranslateDriver::kPdfTranslationTimeout);
+  EXPECT_TRUE(language_state()->translation_pending());
+  EXPECT_TRUE(observer_.errors.empty());
+}
+
+// Verifies that a PDF translation doesn't time out while its tab is in the
+// background, since Reading Mode doesn't distill the PDF then, and that the
+// full timeout restarts once the tab is shown again.
+TEST_F(ContentTranslateDriverPdfTimeoutTest, TimeoutPausedWhileHidden) {
+  StartPdfTranslation();
+  task_environment()->FastForwardBy(
+      ContentTranslateDriver::kPdfTranslationTimeout / 2);
+
+  web_contents()->WasHidden();
+  task_environment()->FastForwardBy(
+      ContentTranslateDriver::kPdfTranslationTimeout * 2);
+  EXPECT_TRUE(language_state()->translation_pending());
+  EXPECT_TRUE(observer_.errors.empty());
+
+  web_contents()->WasShown();
+  task_environment()->FastForwardBy(
+      ContentTranslateDriver::kPdfTranslationTimeout - base::Milliseconds(1));
+  EXPECT_TRUE(language_state()->translation_pending());
+
+  EXPECT_CALL(*mock_translate_client_, RevertPdfTranslation());
+  task_environment()->FastForwardBy(base::Milliseconds(1));
+  EXPECT_FALSE(language_state()->translation_pending());
+  EXPECT_THAT(observer_.errors,
+              ::testing::ElementsAre(TranslateErrors::TRANSLATION_TIMEOUT));
+}
+
+// Verifies that a PDF translation that finishes while its tab is in the
+// background doesn't time out once the tab is shown again.
+TEST_F(ContentTranslateDriverPdfTimeoutTest,
+       TranslationFinishedWhileHiddenDoesNotTimeOut) {
+  EXPECT_CALL(*mock_translate_client_, RevertPdfTranslation()).Times(0);
+  StartPdfTranslation();
+  web_contents()->WasHidden();
+  driver_->OnPageTranslated(/*cancelled=*/false, "fr", "en",
+                            TranslateErrors::NONE);
+
+  web_contents()->WasShown();
+  task_environment()->FastForwardBy(
+      ContentTranslateDriver::kPdfTranslationTimeout);
+  EXPECT_THAT(observer_.errors, ::testing::ElementsAre(TranslateErrors::NONE));
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 #endif  // BUILDFLAG(ENABLE_PDF)

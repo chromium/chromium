@@ -6,6 +6,7 @@
 #define COMPONENTS_TRANSLATE_CONTENT_BROWSER_CONTENT_TRANSLATE_DRIVER_H_
 
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -16,6 +17,8 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/scoped_observation_traits.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "components/translate/content/common/translate.mojom.h"
 #include "components/translate/core/browser/translate_driver.h"
 #include "components/translate/core/common/translate_errors.h"
@@ -58,6 +61,17 @@ class ContentTranslateDriver : public TranslateDriver,
                                   translate::TranslateErrors error_type) {}
   };
 
+  // How long a PDF translation can take, from when it's requested until it
+  // finishes, before it's stopped and reported as having timed out. This
+  // includes waiting for Reading Mode to show the PDF's content, since PDFs are
+  // translated in Reading Mode. Time while the contents are hidden doesn't
+  // count, and showing them again restarts the timeout, since Reading Mode
+  // pauses while hidden. This is generous since it scales with the size of the
+  // PDF, and is only meant to catch translations that are stuck.
+  // TODO(b/592213302): Measure how long PDF translations take and adjust this
+  // as needed.
+  static constexpr base::TimeDelta kPdfTranslationTimeout = base::Seconds(60);
+
   ContentTranslateDriver(
       content::WebContents& web_contents,
       language::UrlLanguageHistogram* url_language_histogram);
@@ -95,6 +109,10 @@ class ContentTranslateDriver : public TranslateDriver,
   void OnIsPageTranslatedChanged() override;
   void OnTranslateEnabledChanged() override;
   bool IsLinkNavigation() override;
+  void PrepareToTranslatePage(int page_seq_no,
+                              std::string_view original_source_lang,
+                              std::string_view target_lang,
+                              bool triggered_from_menu) override;
   void TranslatePage(int page_seq_no,
                      std::string_view translate_script,
                      std::string_view source_lang,
@@ -110,6 +128,7 @@ class ContentTranslateDriver : public TranslateDriver,
   // content::WebContentsObserver implementation.
   void DidFinishNavigation(
       content::NavigationHandle* navigation_handle) override;
+  void OnVisibilityChanged(content::Visibility visibility) override;
 
   void OnPageTranslated(bool cancelled,
                         const std::string& source_lang,
@@ -137,6 +156,16 @@ class ContentTranslateDriver : public TranslateDriver,
   };
 
   void OnAllPagesTranslated(const std::vector<TranslationResult>& results);
+
+  // Starts timing the PDF translation in `timed_pdf_translation_`, if the
+  // contents are visible. Starting it again restarts the full timeout.
+  void MaybeStartPdfTranslationTimer();
+  // Stops timing the PDF translation, e.g. because it finished.
+  void StopPdfTranslationTimer();
+
+  // Called when a PDF translation hasn't finished within
+  // kPdfTranslationTimeout. Stops and reverts it, and reports it as failed.
+  void OnPdfTranslationTimeout();
 
   void OnPageAway(int page_seq_no);
   void OnSidePanelAway(int page_seq_no);
@@ -196,6 +225,20 @@ class ContentTranslateDriver : public TranslateDriver,
   // frames may be contained in a single web contents. TranslateAgents get the
   // other end of this receiver in the form of a ContentTranslateDriver.
   mojo::ReceiverSet<translate::mojom::ContentTranslateDriver> receivers_;
+
+  // The source and target languages of the PDF translation that's being
+  // timed, while it's running.
+  struct TimedPdfTranslation {
+    std::string source_lang;
+    std::string target_lang;
+  };
+  std::optional<TimedPdfTranslation> timed_pdf_translation_;
+  // Limits how long a PDF translation can take. PDFs are translated in Reading
+  // Mode, so the translation may never start or finish, e.g. if Reading Mode
+  // never shows the PDF's content. Only runs while the contents are visible,
+  // since Reading Mode doesn't distill the PDF while its tab is in the
+  // background.
+  base::OneShotTimer pdf_translation_timeout_timer_;
 
   base::WeakPtrFactory<ContentTranslateDriver> weak_pointer_factory_{this};
 };

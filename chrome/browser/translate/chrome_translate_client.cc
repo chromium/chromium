@@ -199,9 +199,13 @@ void ChromeTranslateClient::RevertPdfTranslation() {
     opened_side_panel_for_pdf_translation_ = false;
     tabs::TabInterface* tab =
         tabs::TabInterface::MaybeGetFromContents(web_contents());
-    read_anything::ReadAnythingEntryPointController::CloseUI(
-        tab ? tab->GetBrowserWindowInterface() : nullptr,
-        ReadAnythingCloseReason::kClosedByPdfTranslation);
+    // CloseUI() acts on the window's active tab, so only close Reading Mode if
+    // it's this tab, e.g. not when this tab is the inactive side of a split.
+    if (tab && tab->IsActivated()) {
+      read_anything::ReadAnythingEntryPointController::CloseUI(
+          tab->GetBrowserWindowInterface(),
+          ReadAnythingCloseReason::kClosedByPdfTranslation);
+    }
   }
 #endif
 }

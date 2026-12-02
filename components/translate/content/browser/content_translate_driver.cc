@@ -29,6 +29,7 @@
 #include "components/google/core/common/google_util.h"
 #include "components/language/core/browser/url_language_histogram.h"
 #include "components/translate/content/browser/content_record_page_language.h"
+#include "components/translate/core/browser/language_state.h"
 #include "components/translate/core/browser/translate_client.h"
 #include "components/translate/core/browser/translate_download_manager.h"
 #include "components/translate/core/browser/translate_manager.h"
@@ -170,6 +171,39 @@ bool ContentTranslateDriver::IsLinkNavigation() {
                                       ui::PAGE_TRANSITION_LINK);
 }
 
+void ContentTranslateDriver::PrepareToTranslatePage(
+    int page_seq_no,
+    std::string_view original_source_lang,
+    std::string_view target_lang,
+    bool triggered_from_menu) {
+  if (!IsPdfTranslation()) {
+    return;
+  }
+  // A PDF is translated in Reading Mode once it shows the PDF's content, so
+  // the translation may never start or finish. Time it out from when it's
+  // requested, so that the user isn't left waiting for it indefinitely.
+  // Starting the timer again for a new translation restarts the timeout.
+  timed_pdf_translation_ = TimedPdfTranslation{
+      std::string(original_source_lang), std::string(target_lang)};
+  MaybeStartPdfTranslationTimer();
+}
+
+void ContentTranslateDriver::MaybeStartPdfTranslationTimer() {
+  if (!timed_pdf_translation_ ||
+      web_contents()->GetVisibility() == content::Visibility::HIDDEN) {
+    return;
+  }
+  pdf_translation_timeout_timer_.Start(
+      FROM_HERE, kPdfTranslationTimeout,
+      base::BindOnce(&ContentTranslateDriver::OnPdfTranslationTimeout,
+                     weak_pointer_factory_.GetWeakPtr()));
+}
+
+void ContentTranslateDriver::StopPdfTranslationTimer() {
+  timed_pdf_translation_.reset();
+  pdf_translation_timeout_timer_.Stop();
+}
+
 void ContentTranslateDriver::OnTranslateEnabledChanged() {
   for (auto& observer : translation_observers_)
     observer.OnTranslateEnabledChanged(web_contents());
@@ -223,7 +257,8 @@ void ContentTranslateDriver::TranslatePage(int page_seq_no,
                      weak_pointer_factory_.GetWeakPtr()));
 
   for (mojom::TranslateAgent* agent : agents) {
-    (agent == page_agents.main_agent.get()
+    // The main agent may not be bound, e.g. if only Reading Mode's agent is.
+    (page_agents.main_agent.is_bound() && agent == page_agents.main_agent.get()
          ? page_agents.main_agent_translated
          : page_agents.side_panel_agent_translated) = true;
 
@@ -254,6 +289,9 @@ void ContentTranslateDriver::TranslatePage(int page_seq_no,
 }
 
 void ContentTranslateDriver::RevertTranslation(int page_seq_no) {
+  // Reverting also stops a translation that's in progress (see
+  // TranslateManager::CancelPendingTranslation()), so it can't time out.
+  StopPdfTranslationTimer();
   std::map<int, PageAgents>::iterator it = translate_agents_.find(page_seq_no);
   if (it == translate_agents_.end())
     return;  // This page has navigated away.
@@ -385,6 +423,19 @@ void ContentTranslateDriver::MaybeTriggerPendingPdfTranslation() {
 }
 
 // content::WebContentsObserver methods
+void ContentTranslateDriver::OnVisibilityChanged(
+    content::Visibility visibility) {
+  // Reading Mode doesn't distill a PDF while its tab is in the background, so
+  // the PDF's translation can't progress then. Don't time it out while hidden,
+  // and restart the full timeout once the tab is shown again, as Reading Mode
+  // resumes distilling it.
+  if (visibility == content::Visibility::HIDDEN) {
+    pdf_translation_timeout_timer_.Stop();
+  } else if (!pdf_translation_timeout_timer_.IsRunning()) {
+    MaybeStartPdfTranslationTimer();
+  }
+}
+
 void ContentTranslateDriver::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
   if (!navigation_handle->HasCommitted()) {
@@ -559,6 +610,8 @@ void ContentTranslateDriver::OnPageTranslated(
     const std::string& source_lang,
     const std::string& translated_lang,
     TranslateErrors error_type) {
+  // The translation is over, whatever the result.
+  StopPdfTranslationTimer();
   if (cancelled) {
     // Informs the |TranslateMetricsLogger| that the translation was cancelled.
     translate_manager_->GetActiveTranslateMetricsLogger()
@@ -569,6 +622,34 @@ void ContentTranslateDriver::OnPageTranslated(
   translate_manager_->PageTranslated(source_lang, translated_lang, error_type);
   for (auto& observer : translation_observers_)
     observer.OnPageTranslated(source_lang, translated_lang, error_type);
+}
+
+void ContentTranslateDriver::OnPdfTranslationTimeout() {
+  CHECK(timed_pdf_translation_);
+  const TimedPdfTranslation translation = *std::exchange(
+      timed_pdf_translation_, std::nullopt);
+  LanguageState* language_state = translate_manager_->GetLanguageState();
+  // The translation may have ended without the timer being stopped, e.g. if
+  // the user navigated away.
+  if (!language_state->translation_pending()) {
+    return;
+  }
+  // Stop the translation, whether it hasn't started yet or is in progress, and
+  // restore the original content. When the PDF was being retranslated, this
+  // also reverts the previous translation, so update the language state to
+  // match.
+  translate_manager_->CancelPendingTranslation();
+  if (language_state->IsPageTranslated()) {
+    language_state->SetCurrentLanguage(language_state->source_language());
+  }
+  // Like any reverted PDF translation, close Reading Mode if it was opened for
+  // the translation.
+  translate_manager_->translate_client()->RevertPdfTranslation();
+  // Report the translation as failed, so that the translate UI shows the error
+  // and observers, such as Reading Mode, stop waiting for it.
+  OnPageTranslated(/*cancelled=*/false, translation.source_lang,
+                   translation.target_lang,
+                   TranslateErrors::TRANSLATION_TIMEOUT);
 }
 
 int ContentTranslateDriver::UpdatePageSequenceNumber() {
