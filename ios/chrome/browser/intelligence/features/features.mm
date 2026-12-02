@@ -11,6 +11,7 @@
 #import <string_view>
 
 #import "base/check.h"
+#import "base/ios/ios_util.h"
 #import "base/metrics/field_trial_params.h"
 #import "base/notreached.h"
 #import "base/strings/string_split.h"
@@ -750,9 +751,17 @@ bool IsGeminiActorEnabled() {
 }
 
 bool IsGeminiActorBackgroundingEnabled() {
+  // Check the OS version before evaluating feature flags so their field trials
+  // are not activated before iOS 27, where backgrounded scenes cannot keep
+  // rendering or produce screenshots.
+  if (!base::ios::IsRunningOnIOS27OrLater()) {
+    return false;
+  }
+
   if (!IsGeminiActorEnabled() || !IsBackgroundContinuedProcessingEnabled()) {
     return false;
   }
+
   return kGeminiActorBackgrounding.Get();
 }
 

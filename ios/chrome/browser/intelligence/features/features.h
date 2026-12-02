@@ -353,7 +353,9 @@ bool IsGeminiActorEnabled();
 // Parameter to enable or disable backgrounding in Gemini Actor.
 extern const char kGeminiActorBackgroundingParam[];
 
-// Returns true if backgrounding for Gemini Actor is enabled.
+// Returns true if backgrounding for Gemini Actor is enabled; this is always
+// false before iOS 27 because pages in a backgrounded scene can only be kept
+// rendering and produce screenshots on iOS 27 and later.
 bool IsGeminiActorBackgroundingEnabled();
 
 // Parameter for the interval between JS heartbeat pings that keep controlled

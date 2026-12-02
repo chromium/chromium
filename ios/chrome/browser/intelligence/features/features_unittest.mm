@@ -6,10 +6,13 @@
 
 #import "base/i18n/language_tag.h"
 #import "base/i18n/tag_converters.h"
+#import "base/ios/ios_util.h"
+#import "base/metrics/field_trial.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "base/time/time.h"
 #import "components/application_locale_storage/application_locale_storage.h"
+#import "ios/chrome/app/background_mode_buildflags.h"
 #import "ios/chrome/app/background_task/features.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/actor_tool_utils.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -305,7 +308,8 @@ TEST_F(ActorFeaturesTest, GeminiActorEnabledOnlyOnNonDuoPhone) {
 }
 
 // Tests that Gemini Actor backgrounding follows the continued-processing flag
-// on non-Duo iPhones and is disabled on iPad and iPhone Duo.
+// on supported form factors on iOS 27+, and is always false before iOS 27.
+// Only one OS branch runs on a given simulator.
 TEST_F(ActorFeaturesTest, TestGeminiActorBackgroundingEnabled) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
@@ -313,11 +317,80 @@ TEST_F(ActorFeaturesTest, TestGeminiActorBackgroundingEnabled) {
        kEnableBackgroundContinuedProcessing},
       {});
 
-  if (IsUnsupportedGeminiActorFormFactor()) {
+  const bool is_unsupported_environment =
+      !base::ios::IsRunningOnIOS27OrLater() ||
+      IsUnsupportedGeminiActorFormFactor();
+  if (is_unsupported_environment) {
     EXPECT_FALSE(IsGeminiActorBackgroundingEnabled());
   } else {
     EXPECT_EQ(IsBackgroundContinuedProcessingEnabled(),
               IsGeminiActorBackgroundingEnabled());
+  }
+}
+
+// Tests that `IsGeminiActorBackgroundingEnabled()` activates the underlying
+// feature flags' field trials only on iOS 27+ on supported form factors, and
+// leaves them inactive before iOS 27 or on unsupported form factors.
+TEST_F(ActorFeaturesTest,
+       GeminiActorBackgroundingActivatesFieldTrialsOnlyWhenSupported) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{kPageActionMenu, {}},
+       {kActorTools, {}},
+       {kGeminiActor, {}},
+       {kEnableBackgroundContinuedProcessing, {}}},
+      {});
+
+  base::FieldTrial* page_action_menu_trial =
+      base::FeatureList::GetFieldTrial(kPageActionMenu);
+  base::FieldTrial* actor_tools_trial =
+      base::FeatureList::GetFieldTrial(kActorTools);
+  base::FieldTrial* gemini_actor_trial =
+      base::FeatureList::GetFieldTrial(kGeminiActor);
+  base::FieldTrial* continued_processing_trial =
+      base::FeatureList::GetFieldTrial(kEnableBackgroundContinuedProcessing);
+  ASSERT_NE(page_action_menu_trial, nullptr);
+  ASSERT_NE(actor_tools_trial, nullptr);
+  ASSERT_NE(gemini_actor_trial, nullptr);
+  ASSERT_NE(continued_processing_trial, nullptr);
+
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(
+      page_action_menu_trial->trial_name()));
+  EXPECT_FALSE(
+      base::FieldTrialList::IsTrialActive(actor_tools_trial->trial_name()));
+  EXPECT_FALSE(
+      base::FieldTrialList::IsTrialActive(gemini_actor_trial->trial_name()));
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(
+      continued_processing_trial->trial_name()));
+
+  IsGeminiActorBackgroundingEnabled();
+
+  const bool is_unsupported_environment =
+      !base::ios::IsRunningOnIOS27OrLater() ||
+      IsUnsupportedGeminiActorFormFactor();
+  if (is_unsupported_environment) {
+    EXPECT_FALSE(base::FieldTrialList::IsTrialActive(
+        page_action_menu_trial->trial_name()));
+    EXPECT_FALSE(
+        base::FieldTrialList::IsTrialActive(actor_tools_trial->trial_name()));
+    EXPECT_FALSE(
+        base::FieldTrialList::IsTrialActive(gemini_actor_trial->trial_name()));
+    EXPECT_FALSE(base::FieldTrialList::IsTrialActive(
+        continued_processing_trial->trial_name()));
+  } else {
+    EXPECT_TRUE(base::FieldTrialList::IsTrialActive(
+        page_action_menu_trial->trial_name()));
+    EXPECT_TRUE(
+        base::FieldTrialList::IsTrialActive(actor_tools_trial->trial_name()));
+    EXPECT_TRUE(
+        base::FieldTrialList::IsTrialActive(gemini_actor_trial->trial_name()));
+#if BUILDFLAG(IOS_BACKGROUND_CONTINUED_PROCESSING_ENABLED)
+    EXPECT_TRUE(base::FieldTrialList::IsTrialActive(
+        continued_processing_trial->trial_name()));
+#else
+    EXPECT_FALSE(base::FieldTrialList::IsTrialActive(
+        continued_processing_trial->trial_name()));
+#endif
   }
 }
 

@@ -187,14 +187,16 @@ class ActorProfileAgentTest : public PlatformTest {
   std::vector<std::unique_ptr<web::FakeWebState>> owned_web_states_;
 };
 
-// Fixture for tests that need background continued processing to be available;
-// they are skipped in configurations where it is not.
+// Fixture for tests that need Gemini Actor backgrounding to be available;
+// they are skipped in configurations where it is not (e.g. before iOS 27).
 class ActorProfileAgentBackgroundingTest : public ActorProfileAgentTest {
  protected:
   void SetUp() override {
     ActorProfileAgentTest::SetUp();
     if (!IsGeminiActorBackgroundingEnabled()) {
-      GTEST_SKIP() << "Backgrounding is unavailable in this configuration.";
+      GTEST_SKIP() << "Requires Gemini Actor backgrounding (iOS 27+ on "
+                      "supported form factors); disabled behavior is covered "
+                      "by ActorProfileAgentTest.";
     }
   }
 };
@@ -232,17 +234,35 @@ TEST_F(ActorProfileAgentTest, NoRequestsWithoutServiceAndNoServiceCreation) {
 }
 
 // Tests that a service created after an empty ask is picked up by later asks,
-// i.e. the agent does not remember the service's absence.
-TEST_F(ActorProfileAgentBackgroundingTest,
-       RequestsTasksOfServiceCreatedAfterFirstAsk) {
+// i.e. the agent does not remember the service's absence, returning a request
+// when backgrounding is available and recording `kBackgroundingDisabled` when
+// it is not.
+TEST_F(ActorProfileAgentTest, RequestsTasksOfServiceCreatedAfterFirstAsk) {
+  base::HistogramTester histogram_tester;
   [profile_state_ addAgent:agent_];
   ASSERT_NSEQ(@[], agent_.continuedProcessingTaskRequests);
+  histogram_tester.ExpectTotalCount(
+      actor::kActorBackgroundTaskRequestEligibilityHistogram, 0);
 
   actor::ActorTaskId task_id = CreateTask("Task");
   NSArray<BackgroundContinuedProcessingTaskRequest*>* requests =
       agent_.continuedProcessingTaskRequests;
 
-  EXPECT_NSEQ(@[ IdentifierForTaskId(task_id) ], Identifiers(requests));
+  if (IsGeminiActorBackgroundingEnabled()) {
+    EXPECT_NSEQ(@[ IdentifierForTaskId(task_id) ], Identifiers(requests));
+    histogram_tester.ExpectUniqueSample(
+        actor::kActorBackgroundTaskRequestEligibilityHistogram, true, 1);
+    histogram_tester.ExpectTotalCount(
+        actor::kActorBackgroundTaskIneligibilityReasonHistogram, 0);
+  } else {
+    EXPECT_NSEQ(@[], requests);
+    histogram_tester.ExpectUniqueSample(
+        actor::kActorBackgroundTaskRequestEligibilityHistogram, false, 1);
+    histogram_tester.ExpectUniqueSample(
+        actor::kActorBackgroundTaskIneligibilityReasonHistogram,
+        actor::ActorBackgroundTaskIneligibilityReason::kBackgroundingDisabled,
+        1);
+  }
 }
 
 // Tests that the agent builds one request per eligible task, identified by the
@@ -266,9 +286,11 @@ TEST_F(ActorProfileAgentBackgroundingTest, OneRequestPerEligibleTask) {
   EXPECT_NSEQ(@"Second", requests[1].configuration.title);
 }
 
-// Tests that the request eligibility of each active task's background
-// worker is recorded on background entry.
-TEST_F(ActorProfileAgentBackgroundingTest, RecordsRequestEligibilityPerWorker) {
+// Tests that the request eligibility of each active task's background worker
+// is recorded on background entry, returning requests for eligible tasks when
+// backgrounding is available and recording `kBackgroundingDisabled` alongside
+// state ineligibility when it is not.
+TEST_F(ActorProfileAgentTest, RecordsRequestEligibilityPerWorker) {
   base::HistogramTester histogram_tester;
   [profile_state_ addAgent:agent_];
   CreateTask("First");
@@ -281,21 +303,41 @@ TEST_F(ActorProfileAgentBackgroundingTest, RecordsRequestEligibilityPerWorker) {
   NSArray<BackgroundContinuedProcessingTaskRequest*>* requests =
       agent_.continuedProcessingTaskRequests;
 
-  ASSERT_EQ(2u, requests.count);
-  histogram_tester.ExpectBucketCount(
-      actor::kActorBackgroundTaskRequestEligibilityHistogram, true, 2);
-  histogram_tester.ExpectBucketCount(
-      actor::kActorBackgroundTaskRequestEligibilityHistogram, false, 2);
-  histogram_tester.ExpectTotalCount(
-      actor::kActorBackgroundTaskRequestEligibilityHistogram, 4);
-  histogram_tester.ExpectBucketCount(
-      actor::kActorBackgroundTaskIneligibilityReasonHistogram,
-      actor::ActorBackgroundTaskIneligibilityReason::kAlreadyHasContext, 1);
-  histogram_tester.ExpectBucketCount(
-      actor::kActorBackgroundTaskIneligibilityReasonHistogram,
-      actor::ActorBackgroundTaskIneligibilityReason::kStateDoesNotKeepAlive, 1);
-  histogram_tester.ExpectTotalCount(
-      actor::kActorBackgroundTaskIneligibilityReasonHistogram, 2);
+  if (IsGeminiActorBackgroundingEnabled()) {
+    ASSERT_EQ(2u, requests.count);
+    histogram_tester.ExpectBucketCount(
+        actor::kActorBackgroundTaskRequestEligibilityHistogram, true, 2);
+    histogram_tester.ExpectBucketCount(
+        actor::kActorBackgroundTaskRequestEligibilityHistogram, false, 2);
+    histogram_tester.ExpectTotalCount(
+        actor::kActorBackgroundTaskRequestEligibilityHistogram, 4);
+    histogram_tester.ExpectBucketCount(
+        actor::kActorBackgroundTaskIneligibilityReasonHistogram,
+        actor::ActorBackgroundTaskIneligibilityReason::kAlreadyHasContext, 1);
+    histogram_tester.ExpectBucketCount(
+        actor::kActorBackgroundTaskIneligibilityReasonHistogram,
+        actor::ActorBackgroundTaskIneligibilityReason::kStateDoesNotKeepAlive,
+        1);
+    histogram_tester.ExpectTotalCount(
+        actor::kActorBackgroundTaskIneligibilityReasonHistogram, 2);
+  } else {
+    EXPECT_EQ(0u, requests.count);
+    histogram_tester.ExpectUniqueSample(
+        actor::kActorBackgroundTaskRequestEligibilityHistogram, false, 4);
+    histogram_tester.ExpectBucketCount(
+        actor::kActorBackgroundTaskIneligibilityReasonHistogram,
+        actor::ActorBackgroundTaskIneligibilityReason::kBackgroundingDisabled,
+        4);
+    histogram_tester.ExpectBucketCount(
+        actor::kActorBackgroundTaskIneligibilityReasonHistogram,
+        actor::ActorBackgroundTaskIneligibilityReason::kStateDoesNotKeepAlive,
+        1);
+    histogram_tester.ExpectBucketCount(
+        actor::kActorBackgroundTaskIneligibilityReasonHistogram,
+        actor::ActorBackgroundTaskIneligibilityReason::kAlreadyHasContext, 0);
+    histogram_tester.ExpectTotalCount(
+        actor::kActorBackgroundTaskIneligibilityReasonHistogram, 5);
+  }
 }
 
 // Tests that a task is recorded as ineligible with `kBackgroundingDisabled`
@@ -452,12 +494,12 @@ TEST_F(ActorProfileAgentTest, DoesNotObserveForeground) {
       respondsToSelector:@selector(backgroundProcessingBecameUnnecessary)]);
 }
 
-// Tests that scene activation level changes reach the task workers: the
-// heartbeat of a task controlling a shown tab starts as soon as the profile's
-// only scene leaves the foreground active level, keeps running through
-// further levels, and stops when the scene returns to it.
-TEST_F(ActorProfileAgentBackgroundingTest,
-       HeartbeatFollowsSceneActivationLevel) {
+// Tests that scene activation level changes reach the task workers: when
+// backgrounding is available, the heartbeat of a task controlling a shown tab
+// starts as soon as the profile's only scene leaves the foreground active
+// level, keeps running through further levels, and stops when the scene
+// returns; when unavailable, no heartbeat pings are sent.
+TEST_F(ActorProfileAgentTest, HeartbeatFollowsSceneActivationLevel) {
   [profile_state_ addAgent:agent_];
   SceneState* scene_state = ConnectScene(SceneActivationLevelForegroundActive);
   actor::ActorTaskId task_id = CreateTask("Task");
@@ -467,17 +509,22 @@ TEST_F(ActorProfileAgentBackgroundingTest,
   task_environment_.FastForwardBy(base::Milliseconds(800));
   EXPECT_EQ(0u, main_frame->GetJavaScriptCallHistory().size());
 
+  const bool backgrounding_enabled = IsGeminiActorBackgroundingEnabled();
+
   scene_state.activationLevel = SceneActivationLevelForegroundInactive;
   task_environment_.FastForwardBy(base::Milliseconds(400));
-  EXPECT_EQ(1u, main_frame->GetJavaScriptCallHistory().size());
+  EXPECT_EQ(backgrounding_enabled ? 1u : 0u,
+            main_frame->GetJavaScriptCallHistory().size());
 
   scene_state.activationLevel = SceneActivationLevelBackground;
   task_environment_.FastForwardBy(base::Milliseconds(400));
-  EXPECT_EQ(2u, main_frame->GetJavaScriptCallHistory().size());
+  EXPECT_EQ(backgrounding_enabled ? 2u : 0u,
+            main_frame->GetJavaScriptCallHistory().size());
 
   scene_state.activationLevel = SceneActivationLevelForegroundActive;
   task_environment_.FastForwardBy(base::Milliseconds(800));
-  EXPECT_EQ(2u, main_frame->GetJavaScriptCallHistory().size());
+  EXPECT_EQ(backgrounding_enabled ? 2u : 0u,
+            main_frame->GetJavaScriptCallHistory().size());
 }
 
 // Tests that with several scenes, the heartbeat runs while any scene of the

@@ -105,9 +105,8 @@ int CountHeartbeatPingFailures(AggregatedJournal& journal) {
 
 }  // namespace
 
-// Tests `ActorTaskBackgroundWorker` against a fake delegate. Every scene
-// is foreground active unless a test says otherwise. Skipped when
-// backgrounding is unavailable in the current configuration.
+// Tests `ActorTaskBackgroundWorker` against a fake delegate. Every scene is
+// foreground active unless a test says otherwise.
 class ActorTaskBackgroundWorkerTest : public PlatformTest {
  protected:
   void SetUp() override {
@@ -116,9 +115,6 @@ class ActorTaskBackgroundWorkerTest : public PlatformTest {
         {kPageActionMenu, kActorTools, kGeminiActor,
          kEnableBackgroundContinuedProcessing},
         {});
-    if (!IsGeminiActorBackgroundingEnabled()) {
-      GTEST_SKIP() << "Backgrounding is unavailable in this configuration.";
-    }
     worker_ = std::make_unique<ActorTaskBackgroundWorker>(
         &delegate_, ActorTaskId(1), journal_);
   }
@@ -196,21 +192,45 @@ class ActorTaskBackgroundWorkerTest : public PlatformTest {
   std::vector<std::unique_ptr<web::FakeWebState>> owned_web_states_;
 };
 
+// Fixture for tests that need Gemini Actor backgrounding to be available;
+// they are skipped in configurations where it is not (e.g. before iOS 27).
+class ActorTaskBackgroundWorkerBackgroundingTest
+    : public ActorTaskBackgroundWorkerTest {
+ protected:
+  void SetUp() override {
+    ActorTaskBackgroundWorkerTest::SetUp();
+    if (!IsGeminiActorBackgroundingEnabled()) {
+      GTEST_SKIP() << "Requires Gemini Actor backgrounding (iOS 27+ on "
+                      "supported form factors); disabled behavior is covered "
+                      "by ActorTaskBackgroundWorkerTest.";
+    }
+  }
+};
+
 #pragma mark - Background task context
 
-// Tests that `SetContext()` applies the delegate's last task update.
+// Tests that `SetContext()` attaches the context and applies the delegate's
+// last task update when backgrounding is available, and ignores the context
+// when unavailable.
 TEST_F(ActorTaskBackgroundWorkerTest, SetContextAppliesLastTaskUpdate) {
   delegate_.last_task_update = "Foo";
   BackgroundContinuedProcessingTaskContext* context = CreateContext();
 
   worker_->SetContext(context);
 
-  EXPECT_NSEQ(@"Foo", context.subtitle);
+  if (IsGeminiActorBackgroundingEnabled()) {
+    EXPECT_NSEQ(context, BackgroundTaskContext());
+    EXPECT_NSEQ(@"Foo", context.subtitle);
+  } else {
+    EXPECT_EQ(nil, BackgroundTaskContext());
+    EXPECT_NSEQ(@"", context.subtitle);
+  }
 }
 
 // Tests that entering the acting state applies the delegate's last task
 // update as the subtitle, ignoring empty updates.
-TEST_F(ActorTaskBackgroundWorkerTest, ActingStateRefreshesSubtitle) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       ActingStateRefreshesSubtitle) {
   BackgroundContinuedProcessingTaskContext* context = CreateContext();
   worker_->SetContext(context);
 
@@ -223,7 +243,8 @@ TEST_F(ActorTaskBackgroundWorkerTest, ActingStateRefreshesSubtitle) {
 }
 
 // Tests that `OnWillExecuteTool()` advances the context progress.
-TEST_F(ActorTaskBackgroundWorkerTest, OnWillExecuteToolIncrementsProgress) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       OnWillExecuteToolIncrementsProgress) {
   BackgroundContinuedProcessingTaskContext* context = CreateContext();
   worker_->SetContext(context);
   ASSERT_EQ(0, context.completedUnits);
@@ -235,7 +256,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, OnWillExecuteToolIncrementsProgress) {
 
 // Tests that `OnStopped(true)` completes the context with success and fills
 // the remaining progress.
-TEST_F(ActorTaskBackgroundWorkerTest, OnStoppedWithSuccess) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, OnStoppedWithSuccess) {
   BackgroundContinuedProcessingTaskContext* context = CreateContext();
   worker_->SetContext(context);
   worker_->OnWillExecuteTool();
@@ -248,7 +269,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, OnStoppedWithSuccess) {
 }
 
 // Tests that `OnStopped(false)` completes the context with failure.
-TEST_F(ActorTaskBackgroundWorkerTest, OnStoppedWithFailure) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, OnStoppedWithFailure) {
   BackgroundContinuedProcessingTaskContext* context = CreateContext();
   worker_->SetContext(context);
 
@@ -269,7 +290,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, OnStoppedInvalidatesWeakPtrs) {
 }
 
 // Tests that destroying the worker fails a live context.
-TEST_F(ActorTaskBackgroundWorkerTest, DestructorFailsLiveContext) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, DestructorFailsLiveContext) {
   BackgroundContinuedProcessingTaskContext* context = CreateContext();
   worker_->SetContext(context);
   ASSERT_FALSE(context.completed);
@@ -285,7 +306,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, DestructorFailsLiveContext) {
 // Tests that waiting on the user completes the context with success, displays
 // the wait message as the title with the task's title as subtitle, and leaves
 // the progress reached so far unfilled.
-TEST_F(ActorTaskBackgroundWorkerTest,
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
        WaitingOnUserCompletesContextWithoutFillingProgress) {
   BackgroundContinuedProcessingTaskContext* context = CreateContext();
   worker_->SetContext(context);
@@ -310,7 +331,8 @@ TEST_F(ActorTaskBackgroundWorkerTest,
 // Tests that pausing, by the actor or by the user, completes the context with
 // the stopped message as the title, the task's title as subtitle, and leaves
 // the progress unfilled.
-TEST_F(ActorTaskBackgroundWorkerTest, PausedStatesCompleteContextAsStopped) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       PausedStatesCompleteContextAsStopped) {
   delegate_.title = "Book a table";
   for (ActorTaskState paused_state :
        {ActorTaskState::kPausedByActor, ActorTaskState::kPausedByUser}) {
@@ -330,7 +352,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, PausedStatesCompleteContextAsStopped) {
 }
 
 // Tests that the init, acting and reflecting states keep the context.
-TEST_F(ActorTaskBackgroundWorkerTest, ActiveStatesKeepContext) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, ActiveStatesKeepContext) {
   BackgroundContinuedProcessingTaskContext* context = CreateContext();
   worker_->SetContext(context);
 
@@ -346,7 +368,8 @@ TEST_F(ActorTaskBackgroundWorkerTest, ActiveStatesKeepContext) {
 
 // Tests that terminal states don't finalize the context in `OnStateChanged()`,
 // so that `OnStopped()` can report the actual outcome.
-TEST_F(ActorTaskBackgroundWorkerTest, TerminalStatesLeaveContextToStop) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       TerminalStatesLeaveContextToStop) {
   BackgroundContinuedProcessingTaskContext* context = CreateContext();
   worker_->SetContext(context);
 
@@ -362,10 +385,11 @@ TEST_F(ActorTaskBackgroundWorkerTest, TerminalStatesLeaveContextToStop) {
 
 // Tests that an already completed (e.g. expired) context is only cleared when
 // entering a state that waits on the user, without being completed again.
-TEST_F(ActorTaskBackgroundWorkerTest,
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
        CompletedContextIsClearedOnWaitingOnUser) {
   BackgroundContinuedProcessingTaskContext* context = CreateContext();
   worker_->SetContext(context);
+  ASSERT_NSEQ(context, BackgroundTaskContext());
   [context setTaskCompletedWithSuccess:NO];
 
   delegate_.state = ActorTaskState::kPausedByActor;
@@ -406,11 +430,68 @@ TEST_F(ActorTaskBackgroundWorkerTest, InertWhenBackgroundingDisabled) {
   EXPECT_NSEQ(@"", context.subtitle);
 }
 
+// Tests that, with all backgrounding flags enabled, context lifecycle hooks,
+// finalization metrics, and journal entries run when backgrounding is
+// available and stay completely inert when unavailable.
+TEST_F(ActorTaskBackgroundWorkerTest,
+       ContextLifecycleAndMetricsFollowAvailability) {
+  base::HistogramTester histogram_tester;
+  BackgroundContinuedProcessingTaskContext* context = CreateContext();
+
+  worker_->SetContext(context);
+  StartActing("Foo");
+  worker_->OnWillExecuteTool();
+  task_environment_.FastForwardBy(base::Seconds(10));
+
+  if (IsGeminiActorBackgroundingEnabled()) {
+    EXPECT_NSEQ(context, BackgroundTaskContext());
+    EXPECT_NSEQ(@"Foo", context.subtitle);
+    EXPECT_GT(context.completedUnits, 0);
+
+    worker_->OnStopped(/*success=*/true);
+    EXPECT_TRUE(context.completed);
+    EXPECT_DOUBLE_EQ(1.0, context.fractionCompleted);
+    histogram_tester.ExpectUniqueSample(
+        kActorBackgroundTaskEndReasonHistogram,
+        ActorBackgroundTaskEndReason::kSucceeded, 1);
+    histogram_tester.ExpectUniqueTimeSample(
+        kActorBackgroundTaskDurationHistogram, base::Seconds(10), 1);
+    EXPECT_EQ(
+        1u, JournalEventDetails(journal_, kBackgroundTaskStartedEvent).size());
+    EXPECT_EQ(
+        1u,
+        JournalEventDetails(journal_, kBackgroundTaskFinalizedEvent).size());
+  } else {
+    EXPECT_EQ(nil, BackgroundTaskContext());
+    EXPECT_NSEQ(@"", context.subtitle);
+    EXPECT_EQ(0, context.completedUnits);
+
+    delegate_.state = ActorTaskState::kPausedByUser;
+    worker_->OnStateChanged(ActorTaskState::kPausedByUser);
+    delegate_.state = ActorTaskState::kWaitingOnUser;
+    worker_->OnStateChanged(ActorTaskState::kWaitingOnUser);
+    worker_->OnStopped(/*success=*/true);
+    worker_.reset();
+
+    EXPECT_FALSE(context.completed);
+    EXPECT_DOUBLE_EQ(0.0, context.fractionCompleted);
+    EXPECT_NSEQ(@"Test Task", context.title);
+    EXPECT_NSEQ(@"", context.subtitle);
+    histogram_tester.ExpectTotalCount(kActorBackgroundTaskEndReasonHistogram,
+                                      0);
+    histogram_tester.ExpectTotalCount(kActorBackgroundTaskDurationHistogram, 0);
+    EXPECT_TRUE(
+        JournalEventDetails(journal_, kBackgroundTaskStartedEvent).empty());
+    EXPECT_TRUE(
+        JournalEventDetails(journal_, kBackgroundTaskFinalizedEvent).empty());
+  }
+}
+
 #pragma mark - Metrics and journal
 
 // Tests that stopping the task with success records the succeeded end reason
 // and journals the end with full progress.
-TEST_F(ActorTaskBackgroundWorkerTest, RecordsSucceededEndReason) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, RecordsSucceededEndReason) {
   base::HistogramTester histogram_tester;
   worker_->SetContext(CreateContext());
 
@@ -427,7 +508,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, RecordsSucceededEndReason) {
 }
 
 // Tests that stopping the task with failure records the failed end reason.
-TEST_F(ActorTaskBackgroundWorkerTest, RecordsFailedEndReason) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, RecordsFailedEndReason) {
   base::HistogramTester histogram_tester;
   worker_->SetContext(CreateContext());
 
@@ -443,7 +524,8 @@ TEST_F(ActorTaskBackgroundWorkerTest, RecordsFailedEndReason) {
 
 // Tests that entering a state that waits on the user records the
 // waiting-on-user end reason.
-TEST_F(ActorTaskBackgroundWorkerTest, RecordsWaitingOnUserEndReason) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       RecordsWaitingOnUserEndReason) {
   base::HistogramTester histogram_tester;
   worker_->SetContext(CreateContext());
 
@@ -461,7 +543,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, RecordsWaitingOnUserEndReason) {
 
 // Tests that a context that already expired is reported as such, whichever
 // path finalizes it, with its progress at the time it was completed.
-TEST_F(ActorTaskBackgroundWorkerTest, RecordsExpiredEndReason) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, RecordsExpiredEndReason) {
   base::HistogramTester histogram_tester;
   BackgroundContinuedProcessingTaskContext* context = CreateContext();
   worker_->SetContext(context);
@@ -482,7 +564,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, RecordsExpiredEndReason) {
 // Tests that a context that was cancelled from the Live Activity is reported
 // as cancelled, whichever path finalizes it, with its progress at the time it
 // was completed.
-TEST_F(ActorTaskBackgroundWorkerTest, RecordsCancelledEndReason) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, RecordsCancelledEndReason) {
   base::HistogramTester histogram_tester;
   BackgroundContinuedProcessingTaskContext* context =
       OCMPartialMock(CreateContext());
@@ -504,7 +586,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, RecordsCancelledEndReason) {
 
 // Tests that destroying the worker with a live context records the
 // destroyed end reason.
-TEST_F(ActorTaskBackgroundWorkerTest, RecordsDestroyedEndReason) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, RecordsDestroyedEndReason) {
   base::HistogramTester histogram_tester;
   worker_->SetContext(CreateContext());
 
@@ -521,7 +603,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, RecordsDestroyedEndReason) {
 
 // Tests that the duration from receiving the context to ending the background
 // task is recorded.
-TEST_F(ActorTaskBackgroundWorkerTest, RecordsDuration) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, RecordsDuration) {
   base::HistogramTester histogram_tester;
   worker_->SetContext(CreateContext());
 
@@ -548,7 +630,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, RecordsNothingWithoutContext) {
 }
 
 // Tests that a finalized context is recorded once even if later hooks fire.
-TEST_F(ActorTaskBackgroundWorkerTest, RecordsContextOnce) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, RecordsContextOnce) {
   base::HistogramTester histogram_tester;
   worker_->SetContext(CreateContext());
 
@@ -563,14 +645,19 @@ TEST_F(ActorTaskBackgroundWorkerTest, RecordsContextOnce) {
       1u, JournalEventDetails(journal_, kBackgroundTaskFinalizedEvent).size());
 }
 
-// Tests that receiving a context journals the start of the background task.
+// Tests that receiving a context journals the start of the background task
+// when backgrounding is available and logs nothing when unavailable.
 TEST_F(ActorTaskBackgroundWorkerTest, JournalsBackgroundTaskStart) {
   worker_->SetContext(CreateContext());
 
   std::vector<std::map<std::string, std::string>> events =
       JournalEventDetails(journal_, kBackgroundTaskStartedEvent);
-  ASSERT_EQ(1u, events.size());
-  EXPECT_EQ("background_task_started", events[0]["status"]);
+  if (IsGeminiActorBackgroundingEnabled()) {
+    ASSERT_EQ(1u, events.size());
+    EXPECT_EQ("background_task_started", events[0]["status"]);
+  } else {
+    EXPECT_TRUE(events.empty());
+  }
 }
 
 #pragma mark - Accessors
@@ -600,12 +687,13 @@ TEST_F(ActorTaskBackgroundWorkerTest, WeakPtrInvalidatedOnDestruction) {
 #pragma mark - ShouldRequestBackgroundTask
 
 // Tests that a background task is requested only in states that keep one
-// alive (init, acting, reflecting), recording the boolean request eligibility
-// and `kStateDoesNotKeepAlive` when ineligible.
+// alive (init, acting, reflecting) when backgrounding is available, and is
+// never requested when unavailable, recording `kBackgroundingDisabled` and
+// `kStateDoesNotKeepAlive` as applicable.
 TEST_F(ActorTaskBackgroundWorkerTest, ShouldRequestBackgroundTaskPerState) {
   const struct {
     ActorTaskState state;
-    bool expected;
+    bool keeps_alive;
   } kCases[] = {
       {ActorTaskState::kInit, true},
       {ActorTaskState::kActing, true},
@@ -617,20 +705,38 @@ TEST_F(ActorTaskBackgroundWorkerTest, ShouldRequestBackgroundTaskPerState) {
       {ActorTaskState::kFinished, false},
       {ActorTaskState::kFailed, false},
   };
+  const bool backgrounding_enabled = IsGeminiActorBackgroundingEnabled();
   for (const auto& test_case : kCases) {
     base::HistogramTester histogram_tester;
     delegate_.state = test_case.state;
-    EXPECT_EQ(test_case.expected, worker_->ShouldRequestBackgroundTask())
+    const bool expected_eligible =
+        backgrounding_enabled && test_case.keeps_alive;
+    EXPECT_EQ(expected_eligible, worker_->ShouldRequestBackgroundTask())
         << "state: " << static_cast<int>(test_case.state);
     histogram_tester.ExpectUniqueSample(
-        kActorBackgroundTaskRequestEligibilityHistogram, test_case.expected, 1);
-    if (test_case.expected) {
-      histogram_tester.ExpectTotalCount(
-          kActorBackgroundTaskIneligibilityReasonHistogram, 0);
-    } else {
+        kActorBackgroundTaskRequestEligibilityHistogram, expected_eligible, 1);
+    if (backgrounding_enabled) {
+      if (test_case.keeps_alive) {
+        histogram_tester.ExpectTotalCount(
+            kActorBackgroundTaskIneligibilityReasonHistogram, 0);
+      } else {
+        histogram_tester.ExpectUniqueSample(
+            kActorBackgroundTaskIneligibilityReasonHistogram,
+            ActorBackgroundTaskIneligibilityReason::kStateDoesNotKeepAlive, 1);
+      }
+    } else if (test_case.keeps_alive) {
       histogram_tester.ExpectUniqueSample(
           kActorBackgroundTaskIneligibilityReasonHistogram,
+          ActorBackgroundTaskIneligibilityReason::kBackgroundingDisabled, 1);
+    } else {
+      histogram_tester.ExpectBucketCount(
+          kActorBackgroundTaskIneligibilityReasonHistogram,
+          ActorBackgroundTaskIneligibilityReason::kBackgroundingDisabled, 1);
+      histogram_tester.ExpectBucketCount(
+          kActorBackgroundTaskIneligibilityReasonHistogram,
           ActorBackgroundTaskIneligibilityReason::kStateDoesNotKeepAlive, 1);
+      histogram_tester.ExpectTotalCount(
+          kActorBackgroundTaskIneligibilityReasonHistogram, 2);
     }
   }
 }
@@ -638,7 +744,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, ShouldRequestBackgroundTaskPerState) {
 // Tests that a live context blocks a new request, while a completed (e.g.
 // expired) context does not, recording the corresponding request eligibility
 // and `kAlreadyHasContext`.
-TEST_F(ActorTaskBackgroundWorkerTest,
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
        ShouldRequestBackgroundTaskDependsOnContextLiveness) {
   base::HistogramTester histogram_tester;
   ASSERT_TRUE(worker_->ShouldRequestBackgroundTask());
@@ -705,8 +811,8 @@ TEST_F(ActorTaskBackgroundWorkerTest,
 #pragma mark - Heartbeat
 
 // Tests that adding a controlled WebState starts the 400ms heartbeat timer
-// immediately to keep WebContent processes alive, and sends periodic
-// JavaScript pings.
+// immediately and sends periodic JavaScript pings when backgrounding is
+// available, and stays inert when unavailable.
 TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatStartsOnWebStateAdded) {
   auto web_state = std::make_unique<web::FakeWebState>();
   web::FakeWebFrame* main_frame = AttachMainWebFrame(web_state.get());
@@ -714,30 +820,38 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatStartsOnWebStateAdded) {
 
   EXPECT_FALSE(IsHeartbeatTimerRunning());
 
+  const bool backgrounding_enabled = IsGeminiActorBackgroundingEnabled();
+
   AddControlledWebState(web_state.get());
-  EXPECT_TRUE(IsHeartbeatTimerRunning());
+  EXPECT_EQ(backgrounding_enabled, IsHeartbeatTimerRunning());
 
   StartActing("Starting actuation");
-  EXPECT_TRUE(IsHeartbeatTimerRunning());
+  EXPECT_EQ(backgrounding_enabled, IsHeartbeatTimerRunning());
   EXPECT_EQ(0u, main_frame->GetJavaScriptCallHistory().size());
 
   // Fast forward 399ms; timer should not have fired yet.
   task_environment_.FastForwardBy(base::Milliseconds(399));
   EXPECT_EQ(0u, main_frame->GetJavaScriptCallHistory().size());
 
-  // Fast forward 1ms (total 400ms); first ping should have executed.
+  // Fast forward 1ms (total 400ms); first ping executes when enabled.
   task_environment_.FastForwardBy(base::Milliseconds(1));
-  EXPECT_EQ(1u, main_frame->GetJavaScriptCallHistory().size());
-  EXPECT_EQ(u";", main_frame->GetLastJavaScriptCall());
+  if (backgrounding_enabled) {
+    EXPECT_EQ(1u, main_frame->GetJavaScriptCallHistory().size());
+    EXPECT_EQ(u";", main_frame->GetLastJavaScriptCall());
+  } else {
+    EXPECT_EQ(0u, main_frame->GetJavaScriptCallHistory().size());
+  }
 
-  // Fast forward another 800ms; two more pings should have executed.
+  // Fast forward another 800ms; two more pings execute when enabled.
   task_environment_.FastForwardBy(base::Milliseconds(800));
-  EXPECT_EQ(3u, main_frame->GetJavaScriptCallHistory().size());
+  EXPECT_EQ(backgrounding_enabled ? 3u : 0u,
+            main_frame->GetJavaScriptCallHistory().size());
 }
 
 // Tests that entering the acting state starts the heartbeat timer if it was
 // not already running.
-TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatStartsOnActingState) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       HeartbeatStartsOnActingState) {
   base::test::ScopedFeatureList scoped_feature_list;
   // Temporarily disable backgrounding to verify timer does not start initially.
   scoped_feature_list.InitAndDisableFeature(
@@ -766,7 +880,8 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatStartsOnActingState) {
 
 // Tests that the heartbeat timer continues running while the task is
 // reflecting.
-TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatPersistsDuringReflecting) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       HeartbeatPersistsDuringReflecting) {
   auto web_state = std::make_unique<web::FakeWebState>();
   web::FakeWebFrame* main_frame = AttachMainWebFrame(web_state.get());
   ASSERT_TRUE(main_frame);
@@ -788,7 +903,8 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatPersistsDuringReflecting) {
 
 // Tests that a terminal state stops the heartbeat, and that the heartbeat
 // does not start while the task is terminal.
-TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatStartsAndStopsOnTerminalState) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       HeartbeatStartsAndStopsOnTerminalState) {
   // No controlled WebState yet, so the heartbeat must not start.
   StartActing();
   EXPECT_FALSE(IsHeartbeatTimerRunning());
@@ -813,7 +929,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatStartsAndStopsOnTerminalState) {
 }
 
 // Tests that stopping the task stops the heartbeat timer.
-TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatStopsOnStopped) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, HeartbeatStopsOnStopped) {
   auto web_state = std::make_unique<web::FakeWebState>();
   web::FakeWebFrame* main_frame = AttachMainWebFrame(web_state.get());
   ASSERT_TRUE(main_frame);
@@ -837,7 +953,8 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatStopsOnStopped) {
 // Tests that pausing the task does not stop the heartbeat timer so that
 // WebContent processes remain alive throughout the entire duration of the
 // task, and that resuming keeps it running.
-TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatPersistsDuringPause) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       HeartbeatPersistsDuringPause) {
   auto web_state = std::make_unique<web::FakeWebState>();
   web::FakeWebFrame* main_frame = AttachMainWebFrame(web_state.get());
   ASSERT_TRUE(main_frame);
@@ -867,7 +984,8 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatPersistsDuringPause) {
 }
 
 // Tests that waiting on user input does not stop the heartbeat timer.
-TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatPersistsDuringWaitingOnUser) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       HeartbeatPersistsDuringWaitingOnUser) {
   auto web_state = std::make_unique<web::FakeWebState>();
   web::FakeWebFrame* main_frame = AttachMainWebFrame(web_state.get());
   ASSERT_TRUE(main_frame);
@@ -896,7 +1014,8 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatPersistsDuringWaitingOnUser) {
 // Tests that destroying the last controlled WebState stops the heartbeat
 // timer immediately, through the worker's own observation, and that
 // adding a WebState restarts it.
-TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatStopsWhenAllWebStatesDestroyed) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       HeartbeatStopsWhenAllWebStatesDestroyed) {
   auto web_state = std::make_unique<web::FakeWebState>();
   web::FakeWebFrame* main_frame = AttachMainWebFrame(web_state.get());
   ASSERT_TRUE(main_frame);
@@ -925,7 +1044,8 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatStopsWhenAllWebStatesDestroyed) {
 
 // Tests that heartbeat pings are fire-and-forget, logging failures to the
 // journal without stopping the heartbeat.
-TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatPingsFireAndForget) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       HeartbeatPingsFireAndForget) {
   auto web_state = std::make_unique<web::FakeWebState>();
   // Note: Do not add a result for executed JS so FakeWebFrame generates an
   // error.
@@ -948,7 +1068,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatPingsFireAndForget) {
 
 // Tests that successful heartbeat pings do not log failure events to the
 // journal.
-TEST_F(ActorTaskBackgroundWorkerTest,
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
        HeartbeatSuccessfulPingDoesNotLogFailure) {
   auto web_state = std::make_unique<web::FakeWebState>();
   web::FakeWebFrame* main_frame = AttachMainWebFrame(web_state.get());
@@ -990,7 +1110,8 @@ TEST_F(ActorTaskBackgroundWorkerTest,
 
 // Tests that the heartbeat timer uses the interval configured via the feature
 // parameter.
-TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatUsesConfiguredInterval) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       HeartbeatUsesConfiguredInterval) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeatureWithParameters(
       kGeminiActor,
@@ -1015,7 +1136,7 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatUsesConfiguredInterval) {
 // Tests that heartbeat pings are dispatched to multiple controlled WebStates,
 // and that destroying one WebState keeps the timer active for the remaining
 // valid WebStates until all are destroyed.
-TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatMultipleWebStates) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, HeartbeatMultipleWebStates) {
   auto web_state1 = std::make_unique<web::FakeWebState>();
   web::FakeWebFrame* main_frame1 = AttachMainWebFrame(web_state1.get());
   ASSERT_TRUE(main_frame1);
@@ -1056,7 +1177,8 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatMultipleWebStates) {
 
 // Tests that no heartbeat runs while every controlled WebState is visible and
 // every scene is foreground active.
-TEST_F(ActorTaskBackgroundWorkerTest, NoHeartbeatWhenAllWebStatesShown) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       NoHeartbeatWhenAllWebStatesShown) {
   web::FakeWebState* web_state = CreateShownWebState();
 
   AddControlledWebState(web_state);
@@ -1067,9 +1189,9 @@ TEST_F(ActorTaskBackgroundWorkerTest, NoHeartbeatWhenAllWebStatesShown) {
   EXPECT_EQ(0u, MainWebFrame(web_state)->GetJavaScriptCallHistory().size());
 }
 
-// Tests that the heartbeat follows the scenes for a visible WebState: it
-// starts once a scene is no longer foreground active, since the WebState may
-// be in it, and stops once every scene is foreground active again.
+// Tests that the heartbeat follows the scenes for a visible WebState when
+// backgrounding is available (starting once a scene leaves foreground active
+// and stopping when it returns), and stays inert when unavailable.
 TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatFollowsScenesForegroundActive) {
   web::FakeWebState* web_state = CreateShownWebState();
   web::FakeWebFrame* main_frame = MainWebFrame(web_state);
@@ -1077,20 +1199,25 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatFollowsScenesForegroundActive) {
   StartActing();
   ASSERT_FALSE(IsHeartbeatTimerRunning());
 
+  const bool backgrounding_enabled = IsGeminiActorBackgroundingEnabled();
+
   worker_->SetAllScenesForegroundActive(false);
-  EXPECT_TRUE(IsHeartbeatTimerRunning());
+  EXPECT_EQ(backgrounding_enabled, IsHeartbeatTimerRunning());
   task_environment_.FastForwardBy(base::Milliseconds(400));
-  EXPECT_EQ(1u, main_frame->GetJavaScriptCallHistory().size());
+  EXPECT_EQ(backgrounding_enabled ? 1u : 0u,
+            main_frame->GetJavaScriptCallHistory().size());
 
   worker_->SetAllScenesForegroundActive(true);
   EXPECT_FALSE(IsHeartbeatTimerRunning());
   task_environment_.FastForwardBy(base::Milliseconds(800));
-  EXPECT_EQ(1u, main_frame->GetJavaScriptCallHistory().size());
+  EXPECT_EQ(backgrounding_enabled ? 1u : 0u,
+            main_frame->GetJavaScriptCallHistory().size());
 }
 
 // Tests that a scene that is not foreground active does not run the heartbeat
 // on its own: a controlled WebState is needed for pings to make sense.
-TEST_F(ActorTaskBackgroundWorkerTest, NoHeartbeatWithoutControlledWebStates) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       NoHeartbeatWithoutControlledWebStates) {
   worker_->SetAllScenesForegroundActive(false);
   StartActing();
   EXPECT_FALSE(IsHeartbeatTimerRunning());
@@ -1102,7 +1229,8 @@ TEST_F(ActorTaskBackgroundWorkerTest, NoHeartbeatWithoutControlledWebStates) {
 }
 
 // Tests that the heartbeat follows the WebState's own visibility while every
-// scene is foreground active, through the worker's observation.
+// scene is foreground active when backgrounding is available, and stays inert
+// when unavailable.
 TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatFollowsWebStateVisibility) {
   web::FakeWebState* web_state = CreateShownWebState();
   web::FakeWebFrame* main_frame = MainWebFrame(web_state);
@@ -1110,22 +1238,28 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatFollowsWebStateVisibility) {
   StartActing();
   ASSERT_FALSE(IsHeartbeatTimerRunning());
 
-  // Hiding the tab (e.g. switching to another tab) starts the heartbeat.
+  const bool backgrounding_enabled = IsGeminiActorBackgroundingEnabled();
+
+  // Hiding the tab (e.g. switching to another tab) starts the heartbeat when
+  // backgrounding is available.
   web_state->WasHidden();
-  EXPECT_TRUE(IsHeartbeatTimerRunning());
+  EXPECT_EQ(backgrounding_enabled, IsHeartbeatTimerRunning());
   task_environment_.FastForwardBy(base::Milliseconds(400));
-  EXPECT_EQ(1u, main_frame->GetJavaScriptCallHistory().size());
+  EXPECT_EQ(backgrounding_enabled ? 1u : 0u,
+            main_frame->GetJavaScriptCallHistory().size());
 
   // Showing it again stops the heartbeat.
   web_state->WasShown();
   EXPECT_FALSE(IsHeartbeatTimerRunning());
   task_environment_.FastForwardBy(base::Milliseconds(800));
-  EXPECT_EQ(1u, main_frame->GetJavaScriptCallHistory().size());
+  EXPECT_EQ(backgrounding_enabled ? 1u : 0u,
+            main_frame->GetJavaScriptCallHistory().size());
 }
 
 // Tests that a single hidden WebState is enough to run the heartbeat, which
 // pings every controlled WebState, shown or not.
-TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatRunsWhileAnyWebStateHidden) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       HeartbeatRunsWhileAnyWebStateHidden) {
   web::FakeWebState* shown_web_state = CreateShownWebState();
   web::FakeWebState* hidden_web_state = CreateShownWebState();
   hidden_web_state->WasHidden();
@@ -1148,7 +1282,8 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatRunsWhileAnyWebStateHidden) {
 
 // Tests that a ping re-evaluates the policy: the heartbeat stops on its next
 // tick once the task is terminal, even without a notification.
-TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatStopsOnTickOnceTerminal) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       HeartbeatStopsOnTickOnceTerminal) {
   web::FakeWebState* web_state = CreateShownWebState();
   AddControlledWebState(web_state);
   worker_->SetAllScenesForegroundActive(false);
@@ -1165,7 +1300,8 @@ TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatStopsOnTickOnceTerminal) {
 
 // Tests that a destroyed WebState no longer counts: destroying the only hidden
 // WebState stops the heartbeat while a shown one remains, without crashing.
-TEST_F(ActorTaskBackgroundWorkerTest, DestroyedWebStateNoLongerRunsHeartbeat) {
+TEST_F(ActorTaskBackgroundWorkerBackgroundingTest,
+       DestroyedWebStateNoLongerRunsHeartbeat) {
   web::FakeWebState* shown_web_state = CreateShownWebState();
   auto hidden_web_state = std::make_unique<web::FakeWebState>();
   AttachMainWebFrame(hidden_web_state.get());
@@ -1182,6 +1318,76 @@ TEST_F(ActorTaskBackgroundWorkerTest, DestroyedWebStateNoLongerRunsHeartbeat) {
   EXPECT_TRUE(IsHeartbeatTimerRunning());
   DestroyWebState(shown_web_state);
   EXPECT_FALSE(IsHeartbeatTimerRunning());
+}
+
+// Tests that, across state transitions, multiple controlled WebStates, a
+// custom heartbeat interval, and WebState destruction, the heartbeat runs and
+// stops on terminal states when backgrounding is available, and stays
+// completely inert when unavailable.
+TEST_F(ActorTaskBackgroundWorkerTest, HeartbeatTransitionsFollowAvailability) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kGeminiActor,
+      {{kGeminiActorBackgroundWebStateKeepAliveHeartbeatIntervalParam,
+        "250ms"}});
+
+  auto web_state1 = std::make_unique<web::FakeWebState>();
+  web::FakeWebFrame* main_frame1 = AttachMainWebFrame(web_state1.get());
+  ASSERT_TRUE(main_frame1);
+  auto web_state2 = std::make_unique<web::FakeWebState>();
+  web::FakeWebFrame* main_frame2 = AttachMainWebFrame(web_state2.get());
+  ASSERT_TRUE(main_frame2);
+
+  AddControlledWebState(web_state1.get());
+  AddControlledWebState(web_state2.get());
+  StartActing();
+
+  if (IsGeminiActorBackgroundingEnabled()) {
+    EXPECT_TRUE(IsHeartbeatTimerRunning());
+    task_environment_.FastForwardBy(base::Milliseconds(250));
+    EXPECT_EQ(1u, main_frame1->GetJavaScriptCallHistory().size());
+    EXPECT_EQ(1u, main_frame2->GetJavaScriptCallHistory().size());
+
+    for (ActorTaskState state :
+         {ActorTaskState::kReflecting, ActorTaskState::kPausedByUser,
+          ActorTaskState::kWaitingOnUser}) {
+      delegate_.state = state;
+      worker_->OnStateChanged(state);
+      EXPECT_TRUE(IsHeartbeatTimerRunning());
+    }
+
+    web_state1.reset();
+    EXPECT_TRUE(IsHeartbeatTimerRunning());
+
+    delegate_.state = ActorTaskState::kFinished;
+    worker_->OnStateChanged(ActorTaskState::kFinished);
+    EXPECT_FALSE(IsHeartbeatTimerRunning());
+    worker_->OnStopped(/*success=*/true);
+    EXPECT_FALSE(IsHeartbeatTimerRunning());
+  } else {
+    EXPECT_FALSE(IsHeartbeatTimerRunning());
+    for (ActorTaskState state :
+         {ActorTaskState::kReflecting, ActorTaskState::kPausedByUser,
+          ActorTaskState::kWaitingOnUser}) {
+      delegate_.state = state;
+      worker_->OnStateChanged(state);
+      EXPECT_FALSE(IsHeartbeatTimerRunning());
+    }
+
+    task_environment_.FastForwardBy(base::Milliseconds(500));
+    EXPECT_EQ(0u, main_frame1->GetJavaScriptCallHistory().size());
+    EXPECT_EQ(0u, main_frame2->GetJavaScriptCallHistory().size());
+    EXPECT_EQ(0, CountHeartbeatPingFailures(journal_));
+
+    web_state1.reset();
+    EXPECT_FALSE(IsHeartbeatTimerRunning());
+
+    delegate_.state = ActorTaskState::kFinished;
+    worker_->OnStateChanged(ActorTaskState::kFinished);
+    EXPECT_FALSE(IsHeartbeatTimerRunning());
+    worker_->OnStopped(/*success=*/true);
+    EXPECT_FALSE(IsHeartbeatTimerRunning());
+  }
 }
 
 }  // namespace actor
