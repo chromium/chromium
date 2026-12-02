@@ -1376,7 +1376,7 @@ void Tab::UpdateIconVisibility() {
   if (IsActive()) {
     const bool active_tab_declutter_eligible =
         declutter_eligible &&
-        features::kTabStripDeclutterActiveTabCloseHideEnabled.Get();
+        features::IsTabStripDeclutterActiveTabCloseHideEnabled();
     if (!active_tab_declutter_eligible) {
       // Close button is shown on active tabs regardless of the size.
       showing_close_button_ = should_show_close_button;
@@ -1419,7 +1419,7 @@ void Tab::UpdateIconVisibility() {
     showing_close_button_ =
         should_show_close_button && large_enough_for_close_button &&
         !(declutter_eligible &&
-          features::kTabStripDeclutterInactiveTabCloseHideEnabled.Get() &&
+          features::IsTabStripDeclutterInactiveTabCloseHideEnabled() &&
           available_width <=
               features::kTabStripDeclutterMaxTabWidthForCloseHide.Get());
     if (showing_close_button_) {

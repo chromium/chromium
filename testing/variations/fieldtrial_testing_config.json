@@ -20018,6 +20018,29 @@
             ]
         }
     ],
+    "TabStripDeclutterFollowUp": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "TabStripDeclutterActiveTabCloseHideEnabled": "true",
+                        "TabStripDeclutterInactiveTabCloseHideEnabled": "true",
+                        "TabStripDeclutterMaxTabWidthForCloseHide": "90"
+                    },
+                    "enable_features": [
+                        "TabStripDeclutterFollowUp"
+                    ]
+                }
+            ]
+        }
+    ],
     "TabStripUnification": [
         {
             "platforms": [

@@ -320,7 +320,7 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
   if (TabView().active_) {
     const bool active_tab_declutter_eligible =
         declutter_eligible &&
-        features::kTabStripDeclutterActiveTabCloseHideEnabled.Get();
+        features::IsTabStripDeclutterActiveTabCloseHideEnabled();
     if (!active_tab_declutter_eligible) {
       // Close button is shown on active tabs regardless of the size.
       showing_close_button = should_show_close_button;
@@ -362,7 +362,7 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
     showing_close_button =
         should_show_close_button && large_enough_for_close_button &&
         !(declutter_eligible &&
-          features::kTabStripDeclutterInactiveTabCloseHideEnabled.Get() &&
+          features::IsTabStripDeclutterInactiveTabCloseHideEnabled() &&
           available_width <=
               features::kTabStripDeclutterMaxTabWidthForCloseHide.Get());
     if (showing_close_button) {

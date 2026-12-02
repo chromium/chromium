@@ -154,8 +154,7 @@ class TabTest : public ChromeViewsTestBase {
       EXPECT_FALSE(tab.title_->GetVisible());
       EXPECT_FALSE(tab.showing_close_button_);
     } else if (tab.IsActive() &&
-               !(features::IsTabStripDeclutterEnabled() &&
-                 features::kTabStripDeclutterActiveTabCloseHideEnabled.Get())) {
+               !features::IsTabStripDeclutterActiveTabCloseHideEnabled()) {
       EXPECT_TRUE(tab.showing_close_button_);
       switch (VisibleIconCount(tab)) {
         case 1:
@@ -734,8 +733,7 @@ TEST_F(TabTest, SmallTabsHideCloseButton) {
   Tab* tab = widget->SetContentsView(
       std::make_unique<Tab>(tabs::TabHandle(1), controller.get()));
   const bool use_declutter_threshold =
-      features::IsTabStripDeclutterEnabled() &&
-      features::kTabStripDeclutterInactiveTabCloseHideEnabled.Get();
+      features::IsTabStripDeclutterInactiveTabCloseHideEnabled();
   const int width =
       tab->tab_style_views()->GetContentsInsets().width() +
       (use_declutter_threshold
@@ -753,7 +751,8 @@ TEST_F(TabTest, SmallTabsHideCloseButton) {
 
 TEST_F(TabTest, CloseButtonVisibilityInDeclutteredState) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kTabStripDeclutter);
+  feature_list.InitWithFeatures(
+      {features::kTabStripDeclutter, features::kTabStripDeclutterFollowUp}, {});
 
   auto controller = std::make_unique<FakeTabSlotController>();
   std::unique_ptr<views::Widget> widget =
@@ -836,7 +835,8 @@ TEST_F(TabTest, CloseButtonVisibilityInDeclutteredState) {
 
 TEST_F(TabTest, ActiveTabFaviconSwapWithCloseOnHover) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kTabStripDeclutter);
+  feature_list.InitWithFeatures(
+      {features::kTabStripDeclutter, features::kTabStripDeclutterFollowUp}, {});
 
   auto controller = std::make_unique<FakeTabSlotController>();
   std::unique_ptr<views::Widget> widget =
@@ -889,9 +889,12 @@ TEST_F(TabTest, ActiveTabFaviconSwapWithCloseOnHover) {
 
 TEST_F(TabTest, ActiveTabCloseHideDisabledByParam) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      features::kTabStripDeclutter,
-      {{features::kTabStripDeclutterActiveTabCloseHideEnabled.name, "false"}});
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kTabStripDeclutter, {}},
+       {features::kTabStripDeclutterFollowUp,
+        {{features::kTabStripDeclutterActiveTabCloseHideEnabled.name,
+          "false"}}}},
+      {});
 
   auto controller = std::make_unique<FakeTabSlotController>();
   std::unique_ptr<views::Widget> widget =
@@ -929,9 +932,11 @@ TEST_F(TabTest, ActiveTabCloseHideDisabledByParam) {
 
 TEST_F(TabTest, CloseButtonVisibilityCustomMaxTabWidthParam) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      features::kTabStripDeclutter,
-      {{features::kTabStripDeclutterMaxTabWidthForCloseHide.name, "120"}});
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kTabStripDeclutter, {}},
+       {features::kTabStripDeclutterFollowUp,
+        {{features::kTabStripDeclutterMaxTabWidthForCloseHide.name, "120"}}}},
+      {});
 
   auto controller = std::make_unique<FakeTabSlotController>();
   std::unique_ptr<views::Widget> widget =
@@ -962,10 +967,12 @@ TEST_F(TabTest, CloseButtonVisibilityCustomMaxTabWidthParam) {
 
 TEST_F(TabTest, InactiveTabCloseHideDisabledByParam) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      features::kTabStripDeclutter,
-      {{features::kTabStripDeclutterInactiveTabCloseHideEnabled.name,
-        "false"}});
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kTabStripDeclutter, {}},
+       {features::kTabStripDeclutterFollowUp,
+        {{features::kTabStripDeclutterInactiveTabCloseHideEnabled.name,
+          "false"}}}},
+      {});
 
   auto controller = std::make_unique<FakeTabSlotController>();
   std::unique_ptr<views::Widget> widget =
@@ -1070,8 +1077,7 @@ TEST_F(TabTest, ExtraAlertPaddingNotShownOnSmallActiveTab) {
   const views::View* alert = GetAlertIndicator(tab);
   const int original_spacing = close->x() - alert->bounds().right();
 
-  if (features::IsTabStripDeclutterEnabled() &&
-      features::kTabStripDeclutterActiveTabCloseHideEnabled.Get()) {
+  if (features::IsTabStripDeclutterActiveTabCloseHideEnabled()) {
     tab->SetBounds(0, 0, 90, 50);
     EXPECT_TRUE(GetTabIcon(tab)->GetVisible());
     EXPECT_TRUE(close->GetVisible());

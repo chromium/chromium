@@ -115,17 +115,18 @@ BASE_FEATURE(kLinuxPerProfileAppId, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif
 
 BASE_FEATURE(kTabStripDeclutter, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kTabStripDeclutterFollowUp, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE_PARAM(bool,
                    kTabStripDeclutterActiveTabCloseHideEnabled,
-                   &kTabStripDeclutter,
+                   &kTabStripDeclutterFollowUp,
                    true);
 BASE_FEATURE_PARAM(bool,
                    kTabStripDeclutterInactiveTabCloseHideEnabled,
-                   &kTabStripDeclutter,
+                   &kTabStripDeclutterFollowUp,
                    true);
 BASE_FEATURE_PARAM(int,
                    kTabStripDeclutterMaxTabWidthForCloseHide,
-                   &kTabStripDeclutter,
+                   &kTabStripDeclutterFollowUp,
                    100);
 BASE_FEATURE(kToolbarGlowUp, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE_PARAM(bool,
@@ -186,6 +187,18 @@ BASE_FEATURE_PARAM(double,
 bool IsTabStripDeclutterEnabled() {
   return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
          base::FeatureList::IsEnabled(kTabStripDeclutter);
+}
+
+bool IsTabStripDeclutterActiveTabCloseHideEnabled() {
+  return IsTabStripDeclutterEnabled() &&
+         base::FeatureList::IsEnabled(kTabStripDeclutterFollowUp) &&
+         kTabStripDeclutterActiveTabCloseHideEnabled.Get();
+}
+
+bool IsTabStripDeclutterInactiveTabCloseHideEnabled() {
+  return IsTabStripDeclutterEnabled() &&
+         base::FeatureList::IsEnabled(kTabStripDeclutterFollowUp) &&
+         kTabStripDeclutterInactiveTabCloseHideEnabled.Get();
 }
 
 bool IsToolbarGlowUpEnabled() {

@@ -4875,7 +4875,7 @@ const FeatureEntry::FeatureParam
     kTabStripDeclutterNoInactiveCloseHideNoActiveCloseHide[] = {
         {"TabStripDeclutterInactiveTabCloseHideEnabled", "false"},
         {"TabStripDeclutterActiveTabCloseHideEnabled", "false"}};
-const FeatureEntry::FeatureVariation kTabStripDeclutterVariations[] = {
+const FeatureEntry::FeatureVariation kTabStripDeclutterFollowUpVariations[] = {
     {"max inactive close hide width 80, active close hide",
      kTabStripDeclutter80WithActiveCloseHide, nullptr},
     {"max inactive close hide width 80, no active close hide",
@@ -5857,9 +5857,13 @@ const FeatureEntry kFeatureEntries[] = {
          blink::features::kCapabilityDelegationDigitalCredentials)},
     {"tab-strip-declutter", flag_descriptions::kTabStripDeclutterName,
      flag_descriptions::kTabStripDeclutterDescription, kOsDesktop,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(features::kTabStripDeclutter,
-                                    kTabStripDeclutterVariations,
-                                    "TabStripDeclutter")},
+     FEATURE_VALUE_TYPE(features::kTabStripDeclutter)},
+    {"tab-strip-declutter-follow-up",
+     flag_descriptions::kTabStripDeclutterFollowUpName,
+     flag_descriptions::kTabStripDeclutterFollowUpDescription, kOsDesktop,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(features::kTabStripDeclutterFollowUp,
+                                    kTabStripDeclutterFollowUpVariations,
+                                    "TabStripDeclutterFollowUp")},
     {"enable-desktop-pwas-elided-extensions-menu",
      flag_descriptions::kDesktopPWAsElidedExtensionsMenuName,
      flag_descriptions::kDesktopPWAsElidedExtensionsMenuDescription, kOsDesktop,

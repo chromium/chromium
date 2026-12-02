@@ -9446,6 +9446,11 @@
     "expiry_milestone": 165
   },
   {
+    "name": "tab-strip-declutter-follow-up",
+    "owners": [ "emshack@chromium.org", "top-chrome-desktop-ui@google.com" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "tab-strip-layout-transition-debounce-fix",
     "owners": [ "yhanada@chromium.org", "clank-large-form-factors@google.com" ],
     "expiry_milestone": 160

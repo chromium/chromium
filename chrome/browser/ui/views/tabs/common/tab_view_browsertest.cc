@@ -2660,7 +2660,10 @@ class HorizontalTabViewDeclutterTest
       override {
     auto enabled =
         HorizontalTabViewPinnedStylingDisabledTest::GetEnabledFeatures();
-    enabled.emplace_back(features::kTabStripDeclutter, declutter_params_);
+    enabled.emplace_back(features::kTabStripDeclutter,
+                         base::FieldTrialParams{});
+    enabled.emplace_back(features::kTabStripDeclutterFollowUp,
+                         declutter_params_);
     return enabled;
   }
 

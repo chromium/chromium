@@ -621,6 +621,11 @@ inline constexpr char kTabStripDeclutterName[] = "Tab Strip Declutter";
 inline constexpr char kTabStripDeclutterDescription[] =
     "Enables the Tab Strip Declutter feature on Desktop.";
 
+inline constexpr char kTabStripDeclutterFollowUpName[] =
+    "Tab Strip Declutter Follow Up";
+inline constexpr char kTabStripDeclutterFollowUpDescription[] =
+    "Tweaks Tab Strip Declutter close button params on Desktop.";
+
 inline constexpr char kTabStripUnificationName[] = "Tab Strip Unification";
 inline constexpr char kTabStripUnificationDescription[] =
     "Unifies horizontal and vertical tab strips to share infrastructure.";
