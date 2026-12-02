@@ -4,7 +4,7 @@
 
 import {registerChildFrame} from '//components/autofill/ios/form_util/resources/child_frame_registration_lib.js';
 import * as fillConstants from '//components/autofill/ios/form_util/resources/fill_constants.js';
-import type {FormControlElement} from '//components/autofill/ios/form_util/resources/fill_constants.js';
+import type {FormControlElement, PasswordTrackedElement} from '//components/autofill/ios/form_util/resources/fill_constants.js';
 import {inferLabelForElement, inferLabelFromNext} from '//components/autofill/ios/form_util/resources/fill_element_inference.js';
 import * as inferenceUtil from '//components/autofill/ios/form_util/resources/fill_element_inference_util.js';
 import * as fillUtil from '//components/autofill/ios/form_util/resources/fill_util.js';
@@ -155,7 +155,13 @@ export function webFormControlElementToFormField(
 
   field.renderer_id = fillUtil.getUniqueID(element);
 
-  field.form_control_type = element.type;
+  // Treat text inputs that were previously password fields as password fields
+  // so the password is not saved to Autocomplete.
+  field.form_control_type = isTextField(element) &&
+          (element as
+           PasswordTrackedElement)[fillConstants.HAS_BEEN_PASSWORD_SYMBOL] ?
+      'password' :
+      element.type;
   const autocompleteAttribute = element.getAttribute('autocomplete');
   if (autocompleteAttribute) {
     field.autocomplete_attribute = autocompleteAttribute;

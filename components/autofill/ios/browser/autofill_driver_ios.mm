@@ -133,6 +133,42 @@ bool UseXhrFix() {
   return base::FeatureList::IsEnabled(kAutofillFixXhrForXframe);
 }
 
+// Returns a copy of `form` with cached password field types restored (for
+// programmatic submissions), or `std::nullopt` if no update is needed.
+std::optional<FormData> GetFormWithCachedPasswordFieldTypes(
+    const FormData& form,
+    const AutofillManager& manager) {
+  const FormStructure* cached_form =
+      manager.FindCachedFormById(form.global_id());
+  if (!cached_form ||
+      !std::ranges::any_of(cached_form->fields(),
+                           &AutofillField::IsPasswordInputElement)) {
+    return std::nullopt;
+  }
+  std::optional<FormData> updated_form;
+  std::vector<FormFieldData> fields;
+  for (size_t i = 0; i < form.fields().size(); ++i) {
+    const FormFieldData& field = form.fields()[i];
+    if (!field.IsTextInputElement() || field.IsPasswordInputElement()) {
+      continue;
+    }
+    const AutofillField* cached_field =
+        cached_form->GetFieldById(field.global_id());
+    if (!cached_field || !cached_field->IsPasswordInputElement()) {
+      continue;
+    }
+    if (!updated_form) {
+      updated_form = form;
+      fields = updated_form->ExtractFields();
+    }
+    fields[i].set_form_control_type(FormControlType::kInputPassword);
+  }
+  if (updated_form) {
+    updated_form->set_fields(std::move(fields));
+  }
+  return updated_form;
+}
+
 }  // namespace
 
 // static
@@ -623,8 +659,12 @@ void AutofillDriverIOS::FormSubmitted(
     CHECK(webstate_ptr);
     base::UmaHistogramEnumeration(kAutofillSubmissionDetectionSourceHistogram,
                                   submission_source);
-    driver.GetAutofillManager().OnFormSubmitted(
-        WithNewVersion(form), submission_source, /*pass_key=*/{});
+    AutofillManager& manager = driver.GetAutofillManager();
+    std::optional<FormData> updated_form =
+        GetFormWithCachedPasswordFieldTypes(form, manager);
+    manager.OnFormSubmitted(WithNewVersion(updated_form ? *updated_form : form),
+                            submission_source,
+                            /*pass_key=*/{});
     if (UseXhrFix()) {
       // Clear the last interacted form on the child frames to not trigger
       // XHR again in case there were some interactions with forms in these

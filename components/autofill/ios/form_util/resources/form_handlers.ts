@@ -9,7 +9,7 @@
  */
 
 import {processChildFrameMessage} from '//components/autofill/ios/form_util/resources/child_frame_registration_lib.js';
-import {type FormControlElement, HAS_BEEN_PASSWORD_SYMBOL} from '//components/autofill/ios/form_util/resources/fill_constants.js';
+import {type FormControlElement, HAS_BEEN_PASSWORD_SYMBOL, type PasswordTrackedElement} from '//components/autofill/ios/form_util/resources/fill_constants.js';
 import {isAutofillableElement} from '//components/autofill/ios/form_util/resources/fill_element_inference_util.js';
 import * as fillUtil from '//components/autofill/ios/form_util/resources/fill_util.js';
 import {formSubmitted, reportFormSubmissionError, wasEditedByUser} from '//components/autofill/ios/form_util/resources/fill_web_form.js';
@@ -31,14 +31,6 @@ const NATIVE_MESSAGE_HANDLER = 'FormHandlersMessage';
 interface FormMsgBatchMetadata {
   // Number of messages that were dropped while messages were already scheduled.
   dropCount: number;
-}
-
-/**
- * An HTMLInputElement that can be tracked with a Symbol property to indicate
- * it has been a password field.
- */
-interface PasswordTrackedElement extends HTMLInputElement {
-  [key: symbol]: boolean;
 }
 
 /**

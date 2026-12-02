@@ -106,3 +106,11 @@ export const HAS_BEEN_PASSWORD_ATTRIBUTE = '__gCrHasBeenPassword';
  */
 export const HAS_BEEN_PASSWORD_SYMBOL =
     window.Symbol.for(HAS_BEEN_PASSWORD_ATTRIBUTE);
+
+/**
+ * An HTMLInputElement that can be tracked with a Symbol property to indicate
+ * it has been a password field.
+ */
+export interface PasswordTrackedElement extends HTMLInputElement {
+  [key: symbol]: boolean;
+}
