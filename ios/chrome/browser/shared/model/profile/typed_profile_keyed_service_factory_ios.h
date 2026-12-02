@@ -44,7 +44,7 @@
 //
 //  private:
 //   std::unique_ptr<KeyedService>
-//   BuildServiceInstanceFor(ProfileIOS* profile) final {
+//   BuildServiceInstanceFor(ProfileIOS& profile) final {
 //     return std::make_unique<FooService>(...);
 //   }
 // };

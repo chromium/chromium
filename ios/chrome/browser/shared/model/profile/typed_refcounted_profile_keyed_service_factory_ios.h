@@ -45,7 +45,7 @@
 //
 //  private:
 //   scoped_refptr<RefcountedKeyedService>
-//   BuildServiceInstanceFor(ProfileIOS* profile) final {
+//   BuildServiceInstanceFor(ProfileIOS& profile) final {
 //     return base::MakeRefCounted<RefcountedFooService>(...);
 //   }
 // };
