@@ -18,9 +18,11 @@ import org.junit.runner.RunWith;
 import org.robolectric.shadows.ShadowSystemClock;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
+import org.chromium.chrome.browser.multiwindow.MultiInstanceDataProto.InstanceData;
 import org.chromium.chrome.browser.tabmodel.SupportedProfileType;
 
 import java.time.Duration;
@@ -43,6 +45,7 @@ public class ChromeMultiInstancePersistentStoreUnitTest {
     private static final int TASK_ID_2 = 6789;
 
     private static final String URL = "http://google.com";
+    private static final String NTP_URL = "chrome-native://newtab/";
     private static final String WINDOW_TITLE = "window1";
     private static final String TAB_TITLE = "google";
 
@@ -302,6 +305,67 @@ public class ChromeMultiInstancePersistentStoreUnitTest {
         ChromeMultiInstancePersistentStore.writeActiveTabTitle(INSTANCE_ID_0, TAB_TITLE);
         assertEquals(
                 TAB_TITLE, ChromeMultiInstancePersistentStore.readActiveTabTitle(INSTANCE_ID_0));
+    }
+
+    @Test
+    public void testActiveTabTitleAndUrlWrittenLazily() {
+        ChromeMultiInstancePersistentStore.writeLastAccessedTime(INSTANCE_ID_0);
+        RobolectricUtil.runAllBackgroundAndUi();
+        int writeCount = MultiInstancePersistentStore.getWriteCountForTesting();
+
+        ChromeMultiInstancePersistentStore.writeActiveTabUrl(INSTANCE_ID_0, URL);
+        ChromeMultiInstancePersistentStore.writeActiveTabTitle(INSTANCE_ID_0, URL);
+        ChromeMultiInstancePersistentStore.writeActiveTabTitle(INSTANCE_ID_0, TAB_TITLE);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(writeCount, MultiInstancePersistentStore.getWriteCountForTesting());
+
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        assertEquals(writeCount + 1, MultiInstancePersistentStore.getWriteCountForTesting());
+        InstanceData instance =
+                MultiInstancePersistentStore.loadProtoFromFile().getInstancesOrThrow(INSTANCE_ID_0);
+        assertEquals(URL, instance.getActiveTabUrl());
+        assertEquals(TAB_TITLE, instance.getActiveTabTitle());
+    }
+
+    @Test
+    public void testActiveTabUrlNtpChangeWrittenImmediately() {
+        ChromeMultiInstancePersistentStore.writeLastAccessedTime(INSTANCE_ID_0);
+        ChromeMultiInstancePersistentStore.writeTabCount(
+                INSTANCE_ID_0, /* normalTabCount= */ 1, /* incognitoTabCount= */ 0);
+        ChromeMultiInstancePersistentStore.writeActiveTabUrl(INSTANCE_ID_0, URL);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        int writeCount = MultiInstancePersistentStore.getWriteCountForTesting();
+
+        // Crash recovery depends on whether a single-tab window's active tab is the NTP.
+        ChromeMultiInstancePersistentStore.writeActiveTabUrl(INSTANCE_ID_0, NTP_URL);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(writeCount + 1, MultiInstancePersistentStore.getWriteCountForTesting());
+        assertEquals(
+                NTP_URL,
+                MultiInstancePersistentStore.loadProtoFromFile()
+                        .getInstancesOrThrow(INSTANCE_ID_0)
+                        .getActiveTabUrl());
+
+        ChromeMultiInstancePersistentStore.writeActiveTabUrl(INSTANCE_ID_0, URL);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(writeCount + 2, MultiInstancePersistentStore.getWriteCountForTesting());
+        assertEquals(
+                URL,
+                MultiInstancePersistentStore.loadProtoFromFile()
+                        .getInstancesOrThrow(INSTANCE_ID_0)
+                        .getActiveTabUrl());
+    }
+
+    @Test
+    public void testUnchangedInstanceDataNotWritten() {
+        ChromeMultiInstancePersistentStore.writeLastAccessedTime(INSTANCE_ID_0);
+        ChromeMultiInstancePersistentStore.writeTaskId(INSTANCE_ID_0, TASK_ID_0);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        int writeCount = MultiInstancePersistentStore.getWriteCountForTesting();
+
+        ChromeMultiInstancePersistentStore.writeTaskId(INSTANCE_ID_0, TASK_ID_0);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        assertEquals(writeCount, MultiInstancePersistentStore.getWriteCountForTesting());
     }
 
     @Test

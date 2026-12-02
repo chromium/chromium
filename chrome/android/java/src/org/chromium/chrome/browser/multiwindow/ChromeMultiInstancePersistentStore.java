@@ -166,7 +166,19 @@ class ChromeMultiInstancePersistentStore extends MultiInstancePersistentStore {
     static void writeActiveTabUrl(int instanceId, String url) {
         if (!hasInstance(instanceId)) return;
         assert sData != null;
-        putInstance(instanceId, getInstanceFromProto(instanceId).setActiveTabUrl(url));
+        String oldUrl = readActiveTabUrl(instanceId);
+        if (url.equals(oldUrl)) return;
+        InstanceData.Builder builder = getInstanceFromProto(instanceId).setActiveTabUrl(url);
+        // Crash recovery treats windows whose only tab is the NTP differently (see
+        // MultiWindowUtils#hasRestorableRegularTabs), so persist such changes right away. Tab count
+        // changes are written immediately, so only single-tab windows need this.
+        if (readNormalTabCount(instanceId) == 1
+                && MultiWindowUtils.isNtpUrlForRestore(oldUrl)
+                        != MultiWindowUtils.isNtpUrlForRestore(url)) {
+            putInstance(instanceId, builder);
+        } else {
+            putInstanceLazily(instanceId, builder);
+        }
     }
 
     static @Nullable String readActiveTabTitle(int instanceId) {
@@ -178,7 +190,7 @@ class ChromeMultiInstancePersistentStore extends MultiInstancePersistentStore {
     static void writeActiveTabTitle(int instanceId, String title) {
         if (!hasInstance(instanceId)) return;
         assert sData != null;
-        putInstance(instanceId, getInstanceFromProto(instanceId).setActiveTabTitle(title));
+        putInstanceLazily(instanceId, getInstanceFromProto(instanceId).setActiveTabTitle(title));
     }
 
     static @Nullable String readCustomTitle(int instanceId) {
@@ -377,9 +389,21 @@ class ChromeMultiInstancePersistentStore extends MultiInstancePersistentStore {
     }
 
     private static void putInstance(int instanceId, InstanceData.Builder builder) {
+        if (updateInstance(instanceId, builder)) saveProto();
+    }
+
+    /** Like putInstance(), but for data that changes often and need not survive a crash. */
+    private static void putInstanceLazily(int instanceId, InstanceData.Builder builder) {
+        if (updateInstance(instanceId, builder)) saveProtoLazily();
+    }
+
+    /** Returns whether the instance's data changed. */
+    private static boolean updateInstance(int instanceId, InstanceData.Builder builder) {
         assert sData != null;
-        sData = sData.toBuilder().putInstances(instanceId, builder.build()).build();
-        saveProto();
+        InstanceData instance = builder.build();
+        if (instance.equals(sData.getInstancesMap().get(instanceId))) return false;
+        sData = sData.toBuilder().putInstances(instanceId, instance).build();
+        return true;
     }
 
     private static InstanceData.Builder getInstanceFromProto(int instanceId) {

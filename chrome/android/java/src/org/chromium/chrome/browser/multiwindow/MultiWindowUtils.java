@@ -1753,7 +1753,12 @@ public class MultiWindowUtils implements ActivityStateListener {
         if (normalTabCount == 0) return false;
 
         String activeUrl = ChromeMultiInstancePersistentStore.readActiveTabUrl(instanceId);
-        return !UrlUtilities.isNtpUrl(UrlFormatter.fixupUrl(activeUrl));
+        return !isNtpUrlForRestore(activeUrl);
+    }
+
+    /** Whether a persisted active tab URL counts as the NTP for crash recovery. */
+    /* package */ static boolean isNtpUrlForRestore(@Nullable String url) {
+        return UrlUtilities.isNtpUrl(UrlFormatter.fixupUrl(url));
     }
 
     /**

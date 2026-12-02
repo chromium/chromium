@@ -14,6 +14,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
+import org.chromium.chrome.browser.multiwindow.MultiInstanceDataProto.MultiInstanceData;
 import org.chromium.chrome.browser.multiwindow.MultiWindowMetricsUtils.WindowingMode;
 
 import java.util.HashSet;
@@ -214,5 +216,52 @@ public class MultiInstancePersistentStoreUnitTest {
         // Verify that the value is successfully cleared.
         MultiInstancePersistentStore.writeMultiWindowModeActivities(modeIndex, new HashSet<>());
         assertTrue(MultiInstancePersistentStore.readMultiWindowModeActivities(modeIndex).isEmpty());
+    }
+
+    @Test
+    public void testWritesCoalesced() {
+        MultiInstancePersistentStore.writeMaxInstanceLimit(1);
+        MultiInstancePersistentStore.writeMaxInstanceLimit(2);
+        MultiInstancePersistentStore.writeMaxInstanceLimit(3);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertEquals(1, MultiInstancePersistentStore.getWriteCountForTesting());
+        assertEquals(
+                3,
+                MultiInstancePersistentStore.loadProtoFromFile()
+                        .getMultiInstanceMaxInstanceLimit());
+    }
+
+    @Test
+    public void testLazyWriteDelayed() {
+        MultiInstancePersistentStore.sData =
+                MultiInstanceData.newBuilder().setMultiInstanceMaxInstanceLimit(4).build();
+        MultiInstancePersistentStore.saveProtoLazily();
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(0, MultiInstancePersistentStore.getWriteCountForTesting());
+
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        assertEquals(1, MultiInstancePersistentStore.getWriteCountForTesting());
+        assertEquals(
+                4,
+                MultiInstancePersistentStore.loadProtoFromFile()
+                        .getMultiInstanceMaxInstanceLimit());
+    }
+
+    @Test
+    public void testImmediateWriteIncludesLazyChanges() {
+        MultiInstancePersistentStore.sData =
+                MultiInstanceData.newBuilder().setMultiInstanceMaxInstanceLimit(4).build();
+        MultiInstancePersistentStore.saveProtoLazily();
+        MultiInstancePersistentStore.writeCloseWindowSkipConfirm(true);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(1, MultiInstancePersistentStore.getWriteCountForTesting());
+
+        // The delayed write has nothing left to write.
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        assertEquals(1, MultiInstancePersistentStore.getWriteCountForTesting());
+        MultiInstanceData data = MultiInstancePersistentStore.loadProtoFromFile();
+        assertEquals(4, data.getMultiInstanceMaxInstanceLimit());
+        assertTrue(data.getMultiInstanceCloseWindowSkipConfirm());
     }
 }

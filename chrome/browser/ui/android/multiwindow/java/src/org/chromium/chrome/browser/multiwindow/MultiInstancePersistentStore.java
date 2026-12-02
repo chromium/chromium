@@ -9,12 +9,10 @@ import android.util.AtomicFile;
 
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
 import org.chromium.base.StreamUtil;
-import org.chromium.base.task.PostTask;
-import org.chromium.base.task.SequencedTaskRunner;
+import org.chromium.base.task.DebouncedTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -28,6 +26,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Manages persisted multi-instance state. This includes information required to track metrics and
@@ -38,20 +37,62 @@ public class MultiInstancePersistentStore {
     private static final String TAG = "MultiInstanceStore";
     private static final String FILE_NAME = "multi_instance_data.pb";
     private static final String DIR = "multi_instance";
+    private static final long LAZY_WRITE_DELAY_MS = 1000;
 
     protected static @Nullable MultiInstanceData sData;
     private static @Nullable AtomicFile sAtomicFile;
-    private static @Nullable SequencedTaskRunner sTaskRunner;
+    private static @Nullable ProtoWriter sWriter;
+    private static int sWriteCountForTesting;
+
+    /** Writes the latest data, coalescing bursts of changes into a single write. */
+    private static class ProtoWriter {
+        // The latest data that a write has not yet picked up.
+        private final AtomicReference<@Nullable MultiInstanceData> mUnsavedData =
+                new AtomicReference<>();
+        private final DebouncedTask mWriteTask =
+                new DebouncedTask(
+                        TaskTraits.USER_BLOCKING_MAY_BLOCK, LAZY_WRITE_DELAY_MS, this::write);
+
+        void save(MultiInstanceData data, boolean lazily) {
+            mUnsavedData.set(data);
+            if (lazily) {
+                mWriteTask.schedule();
+            } else {
+                mWriteTask.scheduleNow();
+            }
+        }
+
+        void clearUnsavedData() {
+            mUnsavedData.set(null);
+        }
+
+        private void write() {
+            MultiInstanceData data = mUnsavedData.getAndSet(null);
+            if (data == null) return;
+
+            sWriteCountForTesting++;
+            AtomicFile atomicFile = getAtomicFile();
+            FileOutputStream stream = null;
+            try {
+                stream = atomicFile.startWrite();
+                data.writeTo(stream);
+                atomicFile.finishWrite(stream);
+            } catch (IOException e) {
+                if (stream != null) atomicFile.failWrite(stream);
+                Log.e(TAG, "Failed to save multi-instance proto", e);
+            }
+        }
+    }
 
     static {
         ensureInitialized();
     }
 
-    private static SequencedTaskRunner getTaskRunner() {
-        if (sTaskRunner == null) {
-            sTaskRunner = PostTask.createSequencedTaskRunner(TaskTraits.USER_BLOCKING_MAY_BLOCK);
+    private static ProtoWriter getWriter() {
+        if (sWriter == null) {
+            sWriter = new ProtoWriter();
         }
-        return sTaskRunner;
+        return sWriter;
     }
 
     protected MultiInstancePersistentStore() {}
@@ -88,43 +129,20 @@ public class MultiInstancePersistentStore {
     }
 
     protected static void saveProto() {
-        saveProto(null);
-    }
-
-    protected static void saveProto(@Nullable Callback<Boolean> onComplete) {
         MultiInstanceData data = sData;
-        if (data == null) {
-            if (onComplete != null) onComplete.onResult(false);
-            return;
-        }
-
-        getTaskRunner()
-                .execute(
-                        () -> {
-                            boolean success = false;
-                            AtomicFile atomicFile = getAtomicFile();
-                            FileOutputStream stream = null;
-                            try {
-                                stream = atomicFile.startWrite();
-                                data.writeTo(stream);
-                                atomicFile.finishWrite(stream);
-                                success = true;
-                            } catch (IOException e) {
-                                if (stream != null) atomicFile.failWrite(stream);
-                                Log.e(TAG, "Failed to save multi-instance proto", e);
-                            }
-
-                            if (onComplete != null) {
-                                final boolean finalSuccess = success;
-                                PostTask.postTask(
-                                        TaskTraits.UI_DEFAULT, onComplete.bind(finalSuccess));
-                            }
-                        });
+        if (data == null) return;
+        getWriter().save(data, /* lazily= */ false);
     }
 
-    protected static void deleteProtoFile() {
-        sData = null;
-        getTaskRunner().execute(() -> getAtomicFile().delete());
+    /**
+     * Like {@link #saveProto()}, but waits up to {@link #LAZY_WRITE_DELAY_MS} so that bursts of
+     * changes result in a single write. Use for frequently changing data where losing the last
+     * second of changes on a crash is acceptable.
+     */
+    protected static void saveProtoLazily() {
+        MultiInstanceData data = sData;
+        if (data == null) return;
+        getWriter().save(data, /* lazily= */ true);
     }
 
     static boolean containsMultiWindowModeCycleStartTime() {
@@ -341,8 +359,14 @@ public class MultiInstancePersistentStore {
         }
     }
 
+    static int getWriteCountForTesting() {
+        return sWriteCountForTesting;
+    }
+
     public static void resetForTesting() {
-        sTaskRunner = null;
+        if (sWriter != null) sWriter.clearUnsavedData();
+        sWriter = null;
+        sWriteCountForTesting = 0;
 
         // Delete the physical file so the next 'enabled' run starts fresh.
         if (sAtomicFile != null) {
