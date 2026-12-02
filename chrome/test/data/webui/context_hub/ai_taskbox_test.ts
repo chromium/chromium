@@ -11,6 +11,7 @@ import type {LaunchpadTask, SourceReference, TasksGenerationMetadata} from 'chro
 import type {AiTaskboxElement} from 'chrome://context-hub/taskbox/ai_taskbox.js';
 import type {TodoItemElement} from 'chrome://context-hub/taskbox/todo_item.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -74,7 +75,6 @@ suite('AiTaskboxLaunchpad', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       kLaunchpad: true,
-      kAutoTodos: false,
       can_act_on_web: false,
     });
     handler = TestMock.fromClass(PageHandlerRemote);
@@ -137,12 +137,6 @@ suite('AiTaskboxLaunchpad', () => {
     await createTaskbox();
 
     assertEquals(1, handler.getCallCount('getTasks'));
-    assertEquals(0, handler.getCallCount('getAutoTodos'));
-    assertEquals(0, handler.getCallCount('getTodoFeedbacks'));
-
-    // Clear dropdown and menu are hidden when Launchpad is enabled.
-    assertNull($('#workspaceDropdownButton'));
-    assertNull($('#workspaceMenu'));
 
     const refreshButton = $<CrIconButtonElement>('#refreshButton')!;
     assertFalse(refreshButton.disabled);
@@ -402,26 +396,17 @@ suite('AiTaskboxLaunchpad', () => {
       });
 
   test(
-      'prefers Launchpad over ContextHubService when both flags are enabled',
+      'disables refresh and skips getTasks when kLaunchpad is disabled',
       async () => {
         loadTimeData.overrideValues({
-          kLaunchpad: true,
-          kAutoTodos: true,
+          kLaunchpad: false,
           can_act_on_web: false,
         });
 
-        handler.setResultFor('getTasks', Promise.resolve({
-          tasks:
-              [createLaunchpadTask({id: 'lp-1', title: 'Launchpad 1P Task'})],
-          metadata: createMetadata(),
-        }));
-
         await createTaskbox();
 
-        assertEquals(1, handler.getCallCount('getTasks'));
-        assertEquals(0, handler.getCallCount('getAutoTodos'));
-        assertDeepEquals(
-            ['Launchpad 1P Task'], activeItems().map(el => el.heading));
+        assertEquals(0, handler.getCallCount('getTasks'));
+        assertTrue($<CrIconButtonElement>('#refreshButton')!.disabled);
       });
 
   test(
@@ -959,4 +944,80 @@ suite('AiTaskboxLaunchpad', () => {
         assertDeepEquals(
             ['Observer Task'], activeItems().map(el => el.heading));
       });
+
+  test('renders header count with plural and singular to-do text', async () => {
+    handler.setResultFor('getTasks', Promise.resolve({
+      tasks: [
+        createLaunchpadTask({id: 'task-1', title: 'Task 1'}),
+        createLaunchpadTask({id: 'task-2', title: 'Task 2'}),
+      ],
+      metadata: createMetadata(),
+    }));
+    handler.setResultFor('generateTasks', Promise.resolve({
+      tasks: [createLaunchpadTask({id: 'task-1', title: 'Task 1'})],
+    }));
+
+    await createTaskbox();
+
+    const header = $('h1')!;
+    const normalize = (s: string) => s.replace(/\s+/g, ' ').trim();
+    assertEquals(
+        'You have 2 to-dos to catch up on', normalize(header.textContent));
+
+    $<CrIconButtonElement>('#refreshButton')!.click();
+    await microtasksFinished();
+    assertEquals(
+        'You have 1 to-do to catch up on', normalize(header.textContent));
+  });
+
+  test('feedback mode is enabled by default and toggleable', async () => {
+    handler.setResultFor('getTasks', Promise.resolve({
+      tasks: [createLaunchpadTask({id: 'task-1', title: 'Task 1'})],
+      metadata: createMetadata(),
+    }));
+    await createTaskbox();
+
+    const toggle = $<CrToggleElement>('#feedbackModeToggle')!;
+    assertTrue(toggle.checked);
+    assertTrue(!!$('#generalFeedbackButton'));
+
+    const firstItem = activeItems()[0]!;
+    assertTrue(firstItem.feedbackMode);
+    assertTrue(!!firstItem.shadowRoot.querySelector('.thumb-group'));
+
+    toggle.click();
+    await microtasksFinished();
+
+    assertFalse(toggle.checked);
+    assertNull($('#generalFeedbackButton'));
+    assertFalse(firstItem.feedbackMode);
+    assertNull(firstItem.shadowRoot.querySelector('.thumb-group'));
+
+    toggle.click();
+    await microtasksFinished();
+
+    assertTrue(toggle.checked);
+    assertTrue(!!$('#generalFeedbackButton'));
+    assertTrue(firstItem.feedbackMode);
+    assertTrue(!!firstItem.shadowRoot.querySelector('.thumb-group'));
+  });
+
+  test('feedback-changed event updates item liked state', async () => {
+    handler.setResultFor('getTasks', Promise.resolve({
+      tasks: [createLaunchpadTask({id: 'task-1', title: 'Task 1'})],
+      metadata: createMetadata(),
+    }));
+    await createTaskbox();
+
+    const firstItem = activeItems()[0]!;
+    assertNull(firstItem.liked);
+
+    firstItem.fire('feedback-changed', {todoId: 'task-1', liked: true});
+    await microtasksFinished();
+    assertEquals(true, firstItem.liked);
+
+    firstItem.fire('feedback-changed', {todoId: 'task-1', liked: null});
+    await microtasksFinished();
+    assertNull(firstItem.liked);
+  });
 });

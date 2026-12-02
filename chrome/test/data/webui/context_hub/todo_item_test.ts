@@ -2,20 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://context-hub/taskbox/ai_taskbox.js';
 import 'chrome://context-hub/taskbox/todo_item.js';
 
-import {AutoTodoStatus, browserProxyFactory, PageHandlerRemote} from 'chrome://context-hub/context_hub.mojom-webui.js';
-import type {AutoTodoItem, PageRemote, SourceReference} from 'chrome://context-hub/context_hub.mojom-webui.js';
-import type {AiTaskboxElement} from 'chrome://context-hub/taskbox/ai_taskbox.js';
+import {browserProxyFactory, PageHandlerRemote} from 'chrome://context-hub/context_hub.mojom-webui.js';
+import {TaskStatus} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
+import type {SourceReference} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
 import type {TodoItemElement} from 'chrome://context-hub/taskbox/todo_item.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
-import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
@@ -40,17 +37,6 @@ function createGmailRef(messageUrl: string, subject = 'Mail'): SourceReference {
   };
 }
 
-function createSearchQueryRef(
-    query: string, searchUrl: string = ''): SourceReference {
-  return {
-    searchQuery: {
-      query,
-      searchUrl,
-      timestamp: {internalValue: 0n},
-    },
-  };
-}
-
 suite('TodoItem', () => {
   let handler: TestMock<PageHandlerRemote>&PageHandlerRemote;
   let openWindowProxy: TestOpenWindowProxy;
@@ -58,14 +44,14 @@ suite('TodoItem', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    loadTimeData.overrideValues({kAutoTodos: true, can_act_on_web: false});
     handler = TestMock.fromClass(PageHandlerRemote);
     const {instance} = browserProxyFactory.createForTest(handler);
     browserProxyFactory.setInstance(instance);
     handler.setResultFor(
         'openUrlsInTabGroup', Promise.resolve({success: true}));
     handler.setResultFor('runTodoTask', Promise.resolve({success: true}));
-    handler.setResultFor('updateAutoTodo', Promise.resolve({success: true}));
+    handler.setResultFor('setTodoFeedback', Promise.resolve());
+    handler.setResultFor('deleteTodoFeedback', Promise.resolve());
     openWindowProxy = new TestOpenWindowProxy();
     OpenWindowProxyImpl.setInstance(openWindowProxy);
   });
@@ -113,35 +99,6 @@ suite('TodoItem', () => {
     assertEquals('Related Tabs', label);
     assertDeepEquals(['https://example.com/a'], urls);
   });
-
-  test(
-      'search query references render as inline links to the browser-provided search URL',
-      async () => {
-        const searchUrl =
-            'https://www.google.com/search?q=renew+passport+online&sourceid=chrome';
-        await createItem([
-          createSearchQueryRef('renew passport online', searchUrl),
-          // Empty queries have nothing to show and are dropped.
-          createSearchQueryRef('   ', 'https://www.google.com/search?q='),
-          // References without a search URL have nothing to open and are
-          // dropped.
-          createSearchQueryRef('passport photo requirements'),
-        ]);
-
-        const links = item.shadowRoot.querySelectorAll<HTMLAnchorElement>(
-            '.todo-metadata .reference-link');
-        assertEquals(1, links.length);
-        assertEquals('renew passport online', links[0]!.textContent.trim());
-        // The URL comes from the browser as-is; the WebUI never builds one.
-        assertEquals(searchUrl, links[0]!.getAttribute('href'));
-
-        const openTabButton = query<CrButtonElement>('#openTabButton')!;
-        assertFalse(openTabButton.disabled);
-        openTabButton.click();
-
-        const [, urls] = await handler.whenCalled('openUrlsInTabGroup');
-        assertDeepEquals([searchUrl], urls);
-      });
 
   test(
       'open tab falls back to opening individual tabs on failure', async () => {
@@ -212,7 +169,7 @@ suite('TodoItem', () => {
         checkCircle.getAttribute('iron-icon'));
     assertFalse(checkCircle.classList.contains('completed'));
 
-    item.status = AutoTodoStatus.kCompleted;
+    item.status = TaskStatus.kCompleted;
     await microtasksFinished();
 
     assertEquals('cr:check-circle', checkCircle.getAttribute('iron-icon'));
@@ -246,10 +203,8 @@ suite('TodoItem', () => {
     assertEquals('https://example.com/hotel', links[1]!.textContent.trim());
   });
 
-  test('dismiss menu item updates status to dismissed', async () => {
+  test('more menu opens and closes on dismiss or mark active', async () => {
     await createItem([createHistoryRef('https://example.com/a')]);
-    item.id = 'todo-1';
-    await microtasksFinished();
 
     const moreButton = query<CrIconButtonElement>('#moreButton')!;
     assertEquals('menu', moreButton.getAttribute('aria-haspopup'));
@@ -262,119 +217,47 @@ suite('TodoItem', () => {
     assertTrue(menu.open);
 
     query<HTMLButtonElement>('#dismissButton')!.click();
-    const updatedTodo = await handler.whenCalled('updateAutoTodo');
     await microtasksFinished();
     assertFalse(menu.open);
-    assertEquals('todo-1', updatedTodo.id);
-    assertEquals(AutoTodoStatus.kDismissed, updatedTodo.status);
+
+    item.status = TaskStatus.kDismissed;
+    await microtasksFinished();
+
+    assertNull(query('#check-circle'));
+
+    moreButton.click();
+    await microtasksFinished();
+    assertTrue(menu.open);
+    assertNull(query('#dismissButton'));
+
+    query<HTMLButtonElement>('#menuMarkActiveButton')!.click();
+    await microtasksFinished();
+    assertFalse(menu.open);
   });
 
   test(
-      'dismissed todo restores active status via menu without duplicate button',
-      async () => {
-        await createItem([createHistoryRef('https://example.com/a')]);
-        item.id = 'todo-1';
-        item.status = AutoTodoStatus.kDismissed;
-        await microtasksFinished();
-
-        assertNull(query('#markActiveButton'));
-        assertNull(query('#check-circle'));
-
-        query<CrIconButtonElement>('#moreButton')!.click();
-        await microtasksFinished();
-
-        const menu = query<CrActionMenuElement>('#menu')!;
-        assertTrue(menu.open);
-        assertNull(query('#dismissButton'));
-
-        query<HTMLButtonElement>('#menuMarkActiveButton')!.click();
-        const updatedTodo = await handler.whenCalled('updateAutoTodo');
-        await microtasksFinished();
-        assertFalse(menu.open);
-        assertEquals('todo-1', updatedTodo.id);
-        assertEquals(AutoTodoStatus.kActive, updatedTodo.status);
-      });
-
-  test(
-      'run task button renders on left of open tab and invokes runTodoTask',
-      async () => {
-        loadTimeData.overrideValues({kAutoTodos: true, can_act_on_web: true});
+      'hides run task button while RunTodoTask gating is pending', async () => {
+        loadTimeData.overrideValues({can_act_on_web: true});
         await createItem(
             [createHistoryRef('https://example.com/a')], 'Book apartment tour');
 
-        const actions = query('.todo-actions')!;
-        const buttons = actions.querySelectorAll('cr-button');
-        assertEquals(2, buttons.length);
-        assertEquals('runTaskButton', buttons[0]!.id);
-        assertEquals('openTabButton', buttons[1]!.id);
-        assertEquals('Open tab', buttons[1]!.textContent.trim());
-        assertNull(buttons[1]!.querySelector('cr-icon'));
-
-        const icon = buttons[0]!.querySelector('cr-icon')!;
-        assertEquals('context-hub:cursor-spark', icon.getAttribute('icon'));
-
-        buttons[0]!.click();
-        const prompt = await handler.whenCalled('runTodoTask');
-        assertEquals(
-            'Book apartment tour https://example.com/a If you need more ' +
-                'information to complete your task or if you have any ' +
-                'questions, ask.',
-            prompt);
+        assertNull(query('#runTaskButton'));
       });
 
   test(
-      'run task button disables while in flight and during state management',
-      async () => {
-        loadTimeData.overrideValues({kAutoTodos: true, can_act_on_web: true});
-        const resolver = new PromiseResolver<{success: boolean}>();
-        handler.setResultFor('runTodoTask', resolver.promise);
-        await createItem(
-            [createHistoryRef('https://example.com/a')], 'Book tour');
-
-        const runTaskButton = query<CrButtonElement>('#runTaskButton')!;
-        assertFalse(runTaskButton.disabled);
-
-        runTaskButton.click();
-        await microtasksFinished();
-        assertTrue(runTaskButton.disabled);
-
-        // Clicking again while in flight should not trigger a duplicate call.
-        runTaskButton.click();
-        await microtasksFinished();
-        assertEquals(1, handler.getCallCount('runTodoTask'));
-
-        resolver.resolve({success: true});
-        await microtasksFinished();
-        assertFalse(runTaskButton.disabled);
-
+      'disable_state_mgmt disables check-circle and more actions', async () => {
+        await createItem([createHistoryRef('https://example.com/a')]);
         item.disable_state_mgmt = true;
         await microtasksFinished();
-        assertTrue(runTaskButton.disabled);
+
+        assertTrue(query<CrIconButtonElement>('#check-circle')!.disabled);
         assertTrue(query<CrIconButtonElement>('#moreButton')!.disabled);
-      });
+        assertTrue(query<HTMLButtonElement>('#dismissButton')!.disabled);
 
-  test(
-      'run task button is disabled and skips runTodoTask when heading and ' +
-          'url are empty',
-      async () => {
-        loadTimeData.overrideValues({kAutoTodos: true, can_act_on_web: true});
-        await createItem([], /*heading=*/ '   ');
-
-        const runTaskButton = query<CrButtonElement>('#runTaskButton')!;
-        assertTrue(runTaskButton.disabled);
-
-        runTaskButton.click();
+        item.status = TaskStatus.kDismissed;
         await microtasksFinished();
-
-        assertEquals(0, handler.getCallCount('runTodoTask'));
+        assertTrue(query<HTMLButtonElement>('#menuMarkActiveButton')!.disabled);
       });
-  test('hides run task button when kAutoTodos is disabled', async () => {
-    loadTimeData.overrideValues({kAutoTodos: false, can_act_on_web: true});
-    await createItem(
-        [createHistoryRef('https://example.com/a')], 'Book apartment tour');
-
-    assertNull(query('#runTaskButton'));
-  });
 
   test('disable_feedback disables thumb buttons', async () => {
     item = document.createElement('todo-item');
@@ -411,113 +294,81 @@ suite('TodoItem', () => {
     assertEquals(0, handler.getCallCount('deleteTodoFeedback'));
     assertEquals(0, feedbackChangedCount);
   });
-});
 
-suite('AiTaskbox', () => {
-  let handler: TestMock<PageHandlerRemote>&PageHandlerRemote;
-  let callbackRemote: PageRemote;
-  let taskbox: AiTaskboxElement;
-  let todos: AutoTodoItem[];
+  test('thumbs up and down record feedback and open form', async () => {
+    const openedUrls: Array<{url: string, target?: string}> = [];
+    const origOpen = window.open;
+    window.open = ((url?: string|URL, target?: string) => {
+                    openedUrls.push({url: String(url), target});
+                    return null;
+                  }) as typeof window.open;
 
-  setup(async () => {
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    loadTimeData.overrideValues({kAutoTodos: true, can_act_on_web: false});
-    handler = TestMock.fromClass(PageHandlerRemote);
-    const {instance, remote} = browserProxyFactory.createForTest(handler);
-    callbackRemote = remote;
-    browserProxyFactory.setInstance(instance);
-
-    todos = [
-      {
-        id: 'gmail-low',
-        title: 'Low score Gmail todo',
-        description: 'Desc 1',
-        status: AutoTodoStatus.kActive,
-        score: 0.4,
-        data: {
-          firstParty: {
-            actionableUrl: 'https://example.com/1',
-            sourceReferences: [createGmailRef('https://mail.google.com/1')],
-          },
-        },
-      },
-      {
-        id: 'history-high',
-        title: 'High score History todo',
-        description: 'Desc 2',
-        status: AutoTodoStatus.kActive,
-        score: 0.9,
-        data: {
-          firstParty: {
-            actionableUrl: null,
-            sourceReferences: [createHistoryRef('https://example.com/2')],
-          },
-        },
-      },
-    ];
-
-    handler.setResultFor('getAutoTodos', Promise.resolve({
-      firstPartyTodos: todos,
-      thirdPartyTodos: [],
-      firstPartyMetadata:
-          {lastGenerationTime: {internalValue: 0n}, hasError: false},
-      thirdPartyMetadata:
-          {lastGenerationTime: {internalValue: 0n}, hasError: false},
-    }));
-    handler.setResultFor('getTodoFeedbacks', Promise.resolve({feedbacks: []}));
-
-    taskbox = document.createElement('ai-taskbox');
-    document.body.appendChild(taskbox);
-    await microtasksFinished();
-  });
-
-  test(
-      'renders workspace and history todos in one list sorted by score', () => {
-        const items = taskbox.shadowRoot.querySelectorAll<TodoItemElement>(
-            '.todo-list todo-item');
-        assertEquals(2, items.length);
-        assertEquals('High score History todo', items[0]!.heading);
-        assertEquals('Low score Gmail todo', items[1]!.heading);
+    try {
+      item = document.createElement('todo-item');
+      item.id = 'task-1';
+      item.heading = 'Review doc';
+      item.description = 'Read Q4 summary';
+      item.actionableUrl = 'https://docs.google.com/doc/1';
+      item.score = 0.85;
+      item.feedbackMode = true;
+      const events: Array<{todoId: string, liked: boolean | null}> = [];
+      item.addEventListener('feedback-changed', (e: Event) => {
+        events.push(
+            (e as CustomEvent<{todoId: string, liked: boolean | null}>).detail);
       });
+      document.body.appendChild(item);
+      await microtasksFinished();
 
-  test('renders header count with plural and singular to-do text', async () => {
-    const header = taskbox.shadowRoot.querySelector('h1')!;
-    const normalize = (s: string) => s.replace(/\s+/g, ' ').trim();
-    assertEquals(
-        'You have 2 to-dos to catch up on', normalize(header.textContent));
+      const thumbsUp = query<CrIconButtonElement>('#thumbsUp')!;
+      const thumbsDown = query<CrIconButtonElement>('#thumbsDown')!;
 
-    callbackRemote.onAutoTodosChanged([todos[0]!]);
-    await callbackRemote.$.flushForTesting();
-    await microtasksFinished();
-    assertEquals(
-        'You have 1 to-do to catch up on', normalize(header.textContent));
-  });
+      // Clicking thumbs up records positive feedback and opens pre-filled form.
+      thumbsUp.click();
+      const firstFeedback = await handler.whenCalled('setTodoFeedback');
+      await microtasksFinished();
+      assertDeepEquals({todoId: 'task-1', liked: true}, firstFeedback);
+      assertEquals(true, item.liked);
+      assertEquals('cr:thumb-up-filled', thumbsUp.getAttribute('iron-icon'));
+      assertEquals(1, openedUrls.length);
+      assertEquals('_blank', openedUrls[0]!.target);
+      const likedUrl = new URL(openedUrls[0]!.url);
+      assertEquals('Liked', likedUrl.searchParams.get('entry.1262687224'));
+      assertEquals(
+          'Review doc / Read Q4 summary / https://docs.google.com/doc/1 / 0.85',
+          likedUrl.searchParams.get('entry.809272442'));
 
-  test('feedback mode is enabled by default and toggleable', async () => {
-    const toggle = taskbox.shadowRoot.querySelector<CrToggleElement>(
-        '#feedbackModeToggle')!;
-    assertTrue(toggle.checked);
-    assertTrue(!!taskbox.shadowRoot.querySelector('#generalFeedbackButton'));
+      // Clicking thumbs up again clears feedback without opening form.
+      handler.resetResolver('setTodoFeedback');
+      thumbsUp.click();
+      const deletedId = await handler.whenCalled('deleteTodoFeedback');
+      await microtasksFinished();
+      assertEquals('task-1', deletedId);
+      assertNull(item.liked);
+      assertEquals('cr:thumb-up', thumbsUp.getAttribute('iron-icon'));
+      assertEquals(1, openedUrls.length);
 
-    const firstItem =
-        taskbox.shadowRoot.querySelector<TodoItemElement>('todo-item')!;
-    assertTrue(firstItem.feedbackMode);
-    assertTrue(!!firstItem.shadowRoot.querySelector('.thumb-group'));
+      // Clicking thumbs down records negative feedback and opens form.
+      thumbsDown.click();
+      const secondFeedback = await handler.whenCalled('setTodoFeedback');
+      await microtasksFinished();
+      assertDeepEquals({todoId: 'task-1', liked: false}, secondFeedback);
+      assertEquals(false, item.liked);
+      assertEquals(
+          'cr:thumb-down-filled', thumbsDown.getAttribute('iron-icon'));
+      assertEquals(2, openedUrls.length);
+      const dislikedUrl = new URL(openedUrls[1]!.url);
+      assertEquals(
+          'Disliked', dislikedUrl.searchParams.get('entry.1262687224'));
 
-    toggle.click();
-    await microtasksFinished();
-
-    assertFalse(toggle.checked);
-    assertNull(taskbox.shadowRoot.querySelector('#generalFeedbackButton'));
-    assertFalse(firstItem.feedbackMode);
-    assertNull(firstItem.shadowRoot.querySelector('.thumb-group'));
-
-    toggle.click();
-    await microtasksFinished();
-
-    assertTrue(toggle.checked);
-    assertTrue(!!taskbox.shadowRoot.querySelector('#generalFeedbackButton'));
-    assertTrue(firstItem.feedbackMode);
-    assertTrue(!!firstItem.shadowRoot.querySelector('.thumb-group'));
+      assertDeepEquals(
+          [
+            {todoId: 'task-1', liked: true},
+            {todoId: 'task-1', liked: null},
+            {todoId: 'task-1', liked: false},
+          ],
+          events);
+    } finally {
+      window.open = origOpen;
+    }
   });
 });

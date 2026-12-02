@@ -25,18 +25,12 @@ suite('ContextHubApp', () => {
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     resetUrlAndStorage();
-    loadTimeData.overrideValues({kAutoTodos: false, kLaunchpad: false});
+    loadTimeData.overrideValues({kLaunchpad: false});
     handler = TestMock.fromClass(PageHandlerRemote);
     handler.setResultFor(
         'getAllMemoryBankEntries', Promise.resolve({entries: []}));
     handler.setResultFor(
         'getMemoryBankChatHistory', Promise.resolve({history: []}));
-    handler.setResultFor('getAutoTodos', Promise.resolve({
-      firstPartyTodos: [],
-      thirdPartyTodos: [],
-      firstPartyMetadata: {lastGenerationTime: null, hasError: false},
-      thirdPartyMetadata: {lastGenerationTime: null, hasError: false},
-    }));
     handler.setResultFor('getTasks', Promise.resolve({
       tasks: [],
       metadata: {
@@ -45,7 +39,6 @@ suite('ContextHubApp', () => {
         hasError: false,
       },
     }));
-    handler.setResultFor('getTodoFeedbacks', Promise.resolve({feedbacks: []}));
     const {instance} = browserProxyFactory.createForTest(handler);
     browserProxyFactory.setInstance(instance);
   });
@@ -68,7 +61,7 @@ suite('ContextHubApp', () => {
   test(
       'hides launchpad and defaults to memory-banks when disabled',
       async () => {
-        loadTimeData.overrideValues({kAutoTodos: false, kLaunchpad: false});
+        loadTimeData.overrideValues({kLaunchpad: false});
         await createApp();
 
         assertNull(app.shadowRoot.querySelector('a[data-route="launchpad"]'));
@@ -78,7 +71,7 @@ suite('ContextHubApp', () => {
       });
 
   test('falls back to memory-banks when launchpad is disabled', async () => {
-    loadTimeData.overrideValues({kAutoTodos: false, kLaunchpad: false});
+    loadTimeData.overrideValues({kLaunchpad: false});
 
     window.location.hash = '#launchpad';
     await createApp();
@@ -101,13 +94,13 @@ suite('ContextHubApp', () => {
   });
 
   test('defaults to launchpad when enabled after disabled visit', async () => {
-    loadTimeData.overrideValues({kAutoTodos: false, kLaunchpad: false});
+    loadTimeData.overrideValues({kLaunchpad: false});
     await createApp();
     assertEquals('memory-banks', getSelector().selected);
     assertNull(localStorage.getItem('context_hub_current_view'));
     assertEquals('', window.location.hash);
 
-    loadTimeData.overrideValues({kAutoTodos: true, kLaunchpad: false});
+    loadTimeData.overrideValues({kLaunchpad: true});
     await createApp();
     assertTrue(!!app.shadowRoot.querySelector('a[data-route="launchpad"]'));
     assertEquals('launchpad', getSelector().selected);
@@ -116,9 +109,9 @@ suite('ContextHubApp', () => {
   });
 
   test(
-      'shows launchpad and defaults to it when kLaunchpad alone is enabled',
+      'shows launchpad and defaults to it when kLaunchpad is enabled',
       async () => {
-        loadTimeData.overrideValues({kAutoTodos: false, kLaunchpad: true});
+        loadTimeData.overrideValues({kLaunchpad: true});
         await createApp();
 
         assertTrue(!!app.shadowRoot.querySelector('a[data-route="launchpad"]'));
@@ -126,6 +119,5 @@ suite('ContextHubApp', () => {
         assertTrue(!!app.shadowRoot.querySelector('ai-taskbox'));
         assertNull(app.shadowRoot.querySelector('memory-banks'));
         assertEquals(1, handler.getCallCount('getTasks'));
-        assertEquals(0, handler.getCallCount('getAutoTodos'));
       });
 });

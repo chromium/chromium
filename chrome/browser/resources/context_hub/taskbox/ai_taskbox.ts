@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 import './todo_item.js';
-import '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_collapse/cr_collapse.js';
 import '//resources/cr_elements/cr_expand_button/cr_expand_button.js';
@@ -11,14 +10,11 @@ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '//resources/cr_elements/cr_toggle/cr_toggle.js';
 import '//resources/cr_elements/icons.html.js';
 
-import type {CrActionMenuElement} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
-import {assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {Time} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
 
-import {AutoTodoStatus, browserProxyFactory} from '../context_hub.mojom-webui.js';
-import type {AutoTodoItem, SourceReference as ContextHubSourceReference} from '../context_hub.mojom-webui.js';
+import {browserProxyFactory} from '../context_hub.mojom-webui.js';
 import {TaskStatus} from '../launchpad_types.mojom-webui.js';
 import type {LaunchpadTask, TasksGenerationMetadata} from '../launchpad_types.mojom-webui.js';
 
@@ -26,16 +22,6 @@ import {getCss} from './ai_taskbox.css.js';
 import {getHtml} from './ai_taskbox.html.js';
 
 const GENERAL_FEEDBACK_FORM_URL = 'https://forms.gle/sfEC2J7QBuz6zmbD7';
-
-interface TaskListItem {
-  id: string;
-  title: string;
-  description: string;
-  status: AutoTodoStatus;
-  score: number;
-  sourceReferences: ContextHubSourceReference[];
-  actionableUrl: string|null;
-}
 
 function convertMojoTimeToDate(mojoTime: Time|null): Date|null {
   if (!mojoTime || mojoTime.internalValue <= 0n) {
@@ -45,56 +31,12 @@ function convertMojoTimeToDate(mojoTime: Time|null): Date|null {
   return new Date(Number(unixEpochUs / 1000n));
 }
 
-function toAutoTodoStatus(status: TaskStatus): AutoTodoStatus {
-  switch (status) {
-    case TaskStatus.kCompleted:
-      return AutoTodoStatus.kCompleted;
-    case TaskStatus.kDismissed:
-      return AutoTodoStatus.kDismissed;
-    case TaskStatus.kActive:
-      return AutoTodoStatus.kActive;
-    default:
-      assertNotReachedCase(status);
-  }
-}
-
-function launchpadTasksToTaskListItems(tasks: LaunchpadTask[]): TaskListItem[] {
-  return tasks.map(task => ({
-                     id: task.id,
-                     title: task.title,
-                     description: task.description,
-                     status: toAutoTodoStatus(task.status),
-                     score: task.score,
-                     sourceReferences: task.sourceReferences,
-                     actionableUrl: task.actionableUrl,
-                   }));
-}
-
-function firstPartyAutoTodosToTaskListItems(items: AutoTodoItem[]):
-    TaskListItem[] {
-  const tasks: TaskListItem[] = [];
-  for (const item of items) {
-    if (item.data.firstParty) {
-      tasks.push({
-        id: item.id,
-        title: item.title,
-        description: item.description,
-        status: item.status,
-        score: item.score,
-        sourceReferences: item.data.firstParty.sourceReferences,
-        actionableUrl: item.data.firstParty.actionableUrl,
-      });
-    }
-  }
-  return tasks;
-}
-
-function compareTasks(a: TaskListItem, b: TaskListItem): number {
+function compareTasks(a: LaunchpadTask, b: LaunchpadTask): number {
   return b.score - a.score || a.title.localeCompare(b.title);
 }
 
 function filterTasks(
-    tasks: TaskListItem[], status: AutoTodoStatus): TaskListItem[] {
+    tasks: LaunchpadTask[], status: TaskStatus): LaunchpadTask[] {
   return tasks.filter(task => task.status === status).sort(compareTasks);
 }
 
@@ -127,13 +69,10 @@ export class AiTaskboxElement extends CrLitElement {
     };
   }
 
-  accessor todos: TaskListItem[]|null = null;
-  accessor completedTodos: TaskListItem[]|null = null;
-  accessor dismissedTodos: TaskListItem[]|null = null;
+  accessor todos: LaunchpadTask[]|null = null;
+  accessor completedTodos: LaunchpadTask[]|null = null;
+  accessor dismissedTodos: LaunchpadTask[]|null = null;
   protected accessor feedbacks_: Map<string, boolean> = new Map();
-  protected readonly autoTodosEnabled_: boolean =
-      loadTimeData.valueExists('kAutoTodos') &&
-      loadTimeData.getBoolean('kAutoTodos');
   protected accessor feedbackModeEnabled_: boolean = true;
 
   protected accessor isGeneratingGmailTodos_: boolean = false;
@@ -146,9 +85,6 @@ export class AiTaskboxElement extends CrLitElement {
   protected readonly launchpadEnabled_: boolean =
       loadTimeData.valueExists('kLaunchpad') &&
       loadTimeData.getBoolean('kLaunchpad');
-  protected readonly clearAllTodosTooltip_: string =
-      'clears all todos and any context. regeneration after clearing may ' +
-      'result in previously dismissed/cleared todos';
 
   private listenerIds_: number[] = [];
   private updateTimerId_: number|null = null;
@@ -170,49 +106,30 @@ export class AiTaskboxElement extends CrLitElement {
 
   override connectedCallback() {
     super.connectedCallback();
-    if (this.launchpadEnabled_ || this.autoTodosEnabled_) {
+    if (this.launchpadEnabled_) {
       // Update the "Last updated" status every minute.
       this.updateTimerId_ =
           window.setInterval(() => this.requestUpdate(), 60000);
       const {callbackRouter} = browserProxyFactory.getInstance();
-      if (this.launchpadEnabled_) {
-        this.listenerIds_.push(callbackRouter.onTasksChanged.addListener(
-            (tasks: LaunchpadTask[]) => {
-              this.launchpadLoadEpoch_++;
-              this.updateTasks_(launchpadTasksToTaskListItems(tasks));
-            }));
-        this.listenerIds_.push(
-            callbackRouter.onTasksGenerationStateChanged.addListener(
-                (metadata: TasksGenerationMetadata) => {
-                  this.launchpadGenerationStateEpoch_++;
-                  this.applyLaunchpadMetadata_(metadata);
-                }));
-        this.fetchLaunchpadTasks_();
-      } else {
-        this.listenerIds_.push(callbackRouter.onAutoTodosChanged.addListener(
-            (todos: AutoTodoItem[]) => {
-              this.updateTasks_(firstPartyAutoTodosToTaskListItems(todos));
-            }));
-        this.listenerIds_.push(
-            callbackRouter.onFirstPartyAutoTodosGenerationStateChanged
-                .addListener((isGenerating: boolean) => {
-                  this.isGeneratingGmailTodos_ = isGenerating;
-                  if (isGenerating) {
-                    this.hasGmailGenerationError_ = false;
-                  } else if (!this.hasGmailGenerationError_) {
-                    this.lastGmailGenerationTime_ = new Date();
-                    this.hasGeneratedGmail_ = true;
-                  }
-                }));
-        this.fetchAutoTodos_();
-      }
+      this.listenerIds_.push(callbackRouter.onTasksChanged.addListener(
+          (tasks: LaunchpadTask[]) => {
+            this.launchpadLoadEpoch_++;
+            this.updateTasks_(tasks);
+          }));
+      this.listenerIds_.push(
+          callbackRouter.onTasksGenerationStateChanged.addListener(
+              (metadata: TasksGenerationMetadata) => {
+                this.launchpadGenerationStateEpoch_++;
+                this.applyLaunchpadMetadata_(metadata);
+              }));
+      this.fetchLaunchpadTasks_();
     }
   }
 
-  private updateTasks_(tasks: TaskListItem[]) {
-    this.todos = filterTasks(tasks, AutoTodoStatus.kActive);
-    this.completedTodos = filterTasks(tasks, AutoTodoStatus.kCompleted);
-    this.dismissedTodos = filterTasks(tasks, AutoTodoStatus.kDismissed);
+  private updateTasks_(tasks: LaunchpadTask[]) {
+    this.todos = filterTasks(tasks, TaskStatus.kActive);
+    this.completedTodos = filterTasks(tasks, TaskStatus.kCompleted);
+    this.dismissedTodos = filterTasks(tasks, TaskStatus.kDismissed);
   }
 
   private applyLaunchpadMetadata_(metadata: TasksGenerationMetadata) {
@@ -251,7 +168,7 @@ export class AiTaskboxElement extends CrLitElement {
         return;
       }
       if (loadEpoch === this.launchpadLoadEpoch_) {
-        this.updateTasks_(launchpadTasksToTaskListItems(tasks));
+        this.updateTasks_(tasks);
       }
       if (generationStateEpoch === this.launchpadGenerationStateEpoch_) {
         this.applyLaunchpadMetadata_(metadata);
@@ -266,35 +183,7 @@ export class AiTaskboxElement extends CrLitElement {
     }
   }
 
-  private async fetchAutoTodos_() {
-    try {
-      const [
-        {
-          firstPartyTodos,
-          firstPartyMetadata,
-        },
-        {feedbacks},
-      ] =
-          await Promise.all([
-            browserProxyFactory.getInstance().handler.getAutoTodos(),
-            browserProxyFactory.getInstance().handler.getTodoFeedbacks(),
-          ]);
-      this.hasGmailGenerationError_ = firstPartyMetadata.hasError;
-      this.lastGmailGenerationTime_ =
-          convertMojoTimeToDate(firstPartyMetadata.lastGenerationTime);
-      this.hasGeneratedGmail_ = this.lastGmailGenerationTime_ !== null;
-      const feedbackMap = new Map<string, boolean>();
-      for (const feedback of feedbacks) {
-        feedbackMap.set(feedback.todoId, feedback.liked);
-      }
-      this.feedbacks_ = feedbackMap;
-
-      this.updateTasks_(firstPartyAutoTodosToTaskListItems(firstPartyTodos));
-    } catch (e) {
-      console.error('Failed to fetch auto todos:', e);
-    }
-  }
-
+  // TODO(crbug.com/587591147): Make reachable via Launchpad.
   protected onFeedbackChanged_(
       e: CustomEvent<{todoId: string, liked: boolean|null}>) {
     const {todoId, liked} = e.detail;
@@ -345,29 +234,10 @@ export class AiTaskboxElement extends CrLitElement {
   }
 
   protected async onGenerateGmailTodosClick_() {
-    if (this.launchpadEnabled_) {
-      await this.generateLaunchpadTasks_();
+    if (!this.launchpadEnabled_) {
       return;
     }
-    if (!this.autoTodosEnabled_ || this.isGeneratingGmailTodos_) {
-      return;
-    }
-    this.isGeneratingGmailTodos_ = true;
-    this.hasGmailGenerationError_ = false;
-    try {
-      const {success} = await browserProxyFactory.getInstance()
-                            .handler.generateFirstPartyAutoTodos();
-      this.hasGmailGenerationError_ = !success;
-      if (success) {
-        this.hasGeneratedGmail_ = true;
-        this.lastGmailGenerationTime_ = new Date();
-      }
-    } catch (e) {
-      console.error('Failed to generate auto todos:', e);
-      this.hasGmailGenerationError_ = true;
-    } finally {
-      this.isGeneratingGmailTodos_ = false;
-    }
+    await this.generateLaunchpadTasks_();
   }
 
   private shouldApplyGenerateTasksReply_(): boolean {
@@ -393,7 +263,7 @@ export class AiTaskboxElement extends CrLitElement {
         this.remoteLaunchpadHasError_ = tasks === null;
         if (tasks !== null) {
           this.launchpadLoadEpoch_++;
-          this.updateTasks_(launchpadTasksToTaskListItems(tasks));
+          this.updateTasks_(tasks);
           this.hasGeneratedGmail_ = true;
           this.lastGmailGenerationTime_ = new Date();
         }
@@ -438,35 +308,6 @@ export class AiTaskboxElement extends CrLitElement {
     }
     return diffDays === 1 ? 'Last updated 1 day ago' :
                             `Last updated ${diffDays} days ago`;
-  }
-
-  protected onWorkspaceMenuClick_(e: Event) {
-    e.stopPropagation();
-    this.shadowRoot?.querySelector<CrActionMenuElement>('#workspaceMenu')
-        ?.showAt(e.currentTarget as HTMLElement);
-  }
-
-  protected async onClearWorkspaceTodosClick_() {
-    if (this.launchpadEnabled_ || !this.autoTodosEnabled_ ||
-        this.isGeneratingGmailTodos_) {
-      return;
-    }
-    this.shadowRoot?.querySelector<CrActionMenuElement>('#workspaceMenu')
-        ?.close();
-    try {
-      const {success} = await browserProxyFactory.getInstance()
-                            .handler.clearFirstPartyAutoTodos();
-      if (success) {
-        this.todos = null;
-        this.completedTodos = null;
-        this.dismissedTodos = null;
-        this.hasGeneratedGmail_ = false;
-        this.lastGmailGenerationTime_ = null;
-        this.hasGmailGenerationError_ = false;
-      }
-    } catch (e) {
-      console.error('Failed to clear todos:', e);
-    }
   }
 }
 

@@ -56,9 +56,6 @@ ContextHubUI::ContextHubUI(content::WebUI* web_ui)
   source->AddBoolean("kAutoTabGroups",
                      base::FeatureList::IsEnabled(
                          browser::context_hub::mojom::kAutoTabGroups));
-  source->AddBoolean(
-      "kAutoTodos",
-      base::FeatureList::IsEnabled(browser::context_hub::mojom::kAutoTodos));
   source->AddBoolean("kLaunchpad", base::FeatureList::IsEnabled(
                                        launchpad::features::kLaunchpad));
   bool can_act_on_web = false;

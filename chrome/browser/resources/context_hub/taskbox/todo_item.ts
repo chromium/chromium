@@ -10,13 +10,13 @@ import '//resources/cr_elements/icons.html.js';
 import '../icons.html.js';
 
 import type {CrActionMenuElement} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
-import {loadTimeData} from '//resources/js/load_time_data.js';
 import {OpenWindowProxyImpl} from '//resources/js/open_window_proxy.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
-import {AutoTodoStatus, browserProxyFactory} from '../context_hub.mojom-webui.js';
-import type {AutoTodoItem, SourceReference} from '../context_hub.mojom-webui.js';
+import {browserProxyFactory} from '../context_hub.mojom-webui.js';
+import {TaskStatus} from '../launchpad_types.mojom-webui.js';
+import type {SourceReference} from '../launchpad_types.mojom-webui.js';
 
 import {getCss} from './todo_item.css.js';
 import {getHtml} from './todo_item.html.js';
@@ -86,22 +86,19 @@ export class TodoItemElement extends CrLitElement {
   override accessor id: string = '';
   accessor heading: string = '';
   accessor description: string = '';
-  accessor status: AutoTodoStatus = AutoTodoStatus.kActive;
+  accessor status: TaskStatus = TaskStatus.kActive;
   accessor actionableUrl: string = '';
   accessor sourceReferences: SourceReference[] = [];
   accessor score: number|null|undefined = null;
   accessor liked: boolean|null = null;
   accessor feedbackMode: boolean = false;
+  // TODO(b/586299803): Support task status updates for Launchpad tasks.
   accessor disable_state_mgmt: boolean = false;
   // TODO(b/586300169): Support thumbs up/down feedback for Launchpad tasks.
   accessor disable_feedback: boolean = false;
-  // TODO(b/586300169): Allow `canActOnWeb_` with `kLaunchpad` once
+  // TODO(b/587591147): Allow `canActOnWeb_` with `kLaunchpad` once
   // `RunTodoTask` mojom `RuntimeFeature` gating is updated.
-  protected readonly canActOnWeb_: boolean =
-      loadTimeData.valueExists('kAutoTodos') &&
-      loadTimeData.getBoolean('kAutoTodos') &&
-      loadTimeData.valueExists('can_act_on_web') &&
-      loadTimeData.getBoolean('can_act_on_web');
+  protected readonly canActOnWeb_: boolean = false;
   protected accessor isRunningTask_: boolean = false;
   protected accessor references_: SourceReferenceItem[] = [];
 
@@ -117,7 +114,7 @@ export class TodoItemElement extends CrLitElement {
   }
 
   protected getCheckCircleIcon_(): string {
-    return this.status === AutoTodoStatus.kCompleted ?
+    return this.status === TaskStatus.kCompleted ?
         'cr:check-circle' :
         'context-hub:radio-button-unchecked';
   }
@@ -138,6 +135,7 @@ export class TodoItemElement extends CrLitElement {
     await this.onThumbClick_(e, false);
   }
 
+  // TODO(crbug.com/587591147): Add Launchpad support. Currently unreachable.
   private async onThumbClick_(e: Event, like: boolean) {
     e.stopPropagation();
     if (this.disable_feedback) {
@@ -149,8 +147,8 @@ export class TodoItemElement extends CrLitElement {
       try {
         await browserProxyFactory.getInstance().handler.deleteTodoFeedback(
             this.id);
-      } catch (e) {
-        console.error('Failed to delete todo feedback:', e);
+      } catch (err) {
+        console.error('Failed to delete todo feedback:', err);
       }
       this.fire('feedback-changed', {todoId: this.id, liked: null});
       return;
@@ -162,8 +160,8 @@ export class TodoItemElement extends CrLitElement {
         todoId: this.id,
         liked: like,
       });
-    } catch (e) {
-      console.error('Failed to set todo feedback:', e);
+    } catch (err) {
+      console.error('Failed to set todo feedback:', err);
     }
     this.fire('feedback-changed', {todoId: this.id, liked: like});
 
@@ -185,49 +183,33 @@ export class TodoItemElement extends CrLitElement {
     window.open(`${FIRST_PARTY_FORM_URL}?${params.toString()}`, '_blank');
   }
 
-  private async updateStatus_(status: AutoTodoStatus) {
+  protected onCheckCircleClick_(e: Event) {
+    e.stopPropagation();
     if (this.disable_state_mgmt) {
       return;
     }
+    // TODO(b/586299803): Wire task completion status updates to
+    // LaunchpadService.
+  }
 
-    const todo: AutoTodoItem = {
-      id: this.id,
-      title: this.heading,
-      description: this.description,
-      status,
-      score: this.score ?? 0,
-      data: {
-        firstParty: {
-          actionableUrl: this.actionableUrl || null,
-          sourceReferences: this.sourceReferences,
-        },
-      },
-    };
-    try {
-      await browserProxyFactory.getInstance().handler.updateAutoTodo(todo);
-    } catch (e) {
-      console.error('Failed to update auto todo status:', e);
+  protected onDismissButtonClick_(e: Event) {
+    e.stopPropagation();
+    this.$.menu.close();
+    if (this.disable_state_mgmt) {
+      return;
     }
+    // TODO(b/586299803): Wire task dismissal status updates to
+    // LaunchpadService.
   }
 
-  protected async onCheckCircleClick_(e: Event) {
-    e.stopPropagation();
-    const nextStatus = this.status === AutoTodoStatus.kCompleted ?
-        AutoTodoStatus.kActive :
-        AutoTodoStatus.kCompleted;
-    await this.updateStatus_(nextStatus);
-  }
-
-  protected async onDismissButtonClick_(e: Event) {
+  protected onMenuMarkActiveButtonClick_(e: Event) {
     e.stopPropagation();
     this.$.menu.close();
-    await this.updateStatus_(AutoTodoStatus.kDismissed);
-  }
-
-  protected async onMenuMarkActiveButtonClick_(e: Event) {
-    e.stopPropagation();
-    this.$.menu.close();
-    await this.updateStatus_(AutoTodoStatus.kActive);
+    if (this.disable_state_mgmt) {
+      return;
+    }
+    // TODO(b/586299803): Wire task reactivation status updates to
+    // LaunchpadService.
   }
 
   protected onMoreButtonClick_(e: Event) {
@@ -301,12 +283,6 @@ export class TodoItemElement extends CrLitElement {
       } else if (item.chromeHistoryEntry) {
         url = item.chromeHistoryEntry.url;
         label = item.chromeHistoryEntry.title.trim() || url;
-      } else if (item.searchQuery) {
-        // The browser only surfaces search references it could build a
-        // search URL for (Google is the default search provider). A blank
-        // query has nothing to show, so leave `url` empty to drop it below.
-        label = item.searchQuery.query.trim();
-        url = label ? item.searchQuery.searchUrl : '';
       }
       if (isWebUrl(url)) {
         references.push({label, url});

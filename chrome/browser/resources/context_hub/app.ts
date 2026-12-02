@@ -35,10 +35,8 @@ const VALID_VIEWS: Set<ViewType> = new Set([
 const STORAGE_KEY = 'context_hub_current_view';
 
 function isLaunchpadEnabled(): boolean {
-  return (loadTimeData.valueExists('kAutoTodos') &&
-          loadTimeData.getBoolean('kAutoTodos')) ||
-      (loadTimeData.valueExists('kLaunchpad') &&
-       loadTimeData.getBoolean('kLaunchpad'));
+  return loadTimeData.valueExists('kLaunchpad') &&
+      loadTimeData.getBoolean('kLaunchpad');
 }
 
 function normalizeView(view: string|null): ViewType|null {
