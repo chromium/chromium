@@ -98,7 +98,7 @@ NSString* GetFallbackDetailTextForLocalProfile(
 
 #pragma mark - AutofillProfileTableViewController
 
-// TODO(crbug.com/560036149): AutofillProfileTableViewController combines
+// TODO(crbug.com/592141028): AutofillProfileTableViewController combines
 // Coordinator, Mediator, and View Controller responsibilities. Refactor it to
 // follow the CMV pattern.
 @interface AutofillProfileTableViewController () <
