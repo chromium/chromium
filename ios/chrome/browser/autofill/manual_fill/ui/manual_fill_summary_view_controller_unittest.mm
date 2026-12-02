@@ -11,7 +11,9 @@
 #import "ios/chrome/browser/autofill/manual_fill/ui/manual_fill_action.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/manual_fill_summary_item.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/manual_fill_summary_mutator.h"
+#import "ios/chrome/browser/shared/ui/table_view/cells/table_view_text_header_footer_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/content_configuration/table_view_cell_content_configuration.h"
+#import "ios/chrome/browser/shared/ui/table_view/table_view_loading_view.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -146,4 +148,119 @@ TEST_F(ManualFillSummaryViewControllerTest,
   OCMExpect([mock_mutator_ didSelectActionWithIdentifier:@"manage_payments"]);
   [view_controller_ tableView:table_view
       didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+}
+
+// Tests that an empty-state header section is shown above the actions section
+// when no summary items exist, updates across category switches, and disappears
+// once summary items arrive.
+TEST_F(ManualFillSummaryViewControllerTest,
+       ShowsEmptyStateHeaderWhenSummaryItemsAreEmpty) {
+  [view_controller_ loadViewIfNeeded];
+  UITableView* table_view = view_controller_.tableView;
+  table_view.frame = CGRectMake(0, 0, 320, 480);
+
+  [view_controller_ setEmptyStateMessage:@"No saved addresses"];
+  [view_controller_ presentSummaryItems:@[]];
+  [view_controller_
+      presentActions:@[ CreateAction(
+                         @"manage_addresses", @"Manage addresses...",
+                         manual_fill::kManageAddressAccessibilityIdentifier) ]];
+  [table_view layoutIfNeeded];
+
+  ASSERT_EQ([table_view numberOfSections], 2);
+  EXPECT_EQ([table_view numberOfRowsInSection:0], 0);
+  EXPECT_EQ([table_view numberOfRowsInSection:1], 1);
+
+  TableViewTextHeaderFooterView* header =
+      base::apple::ObjCCastStrict<TableViewTextHeaderFooterView>(
+          [table_view headerViewForSection:0]);
+  EXPECT_NSEQ(header.textLabel.text, @"No saved addresses");
+
+  // Switching to another empty category reloads the empty-state header.
+  [view_controller_ setEmptyStateMessage:@"No saved payment methods"];
+  [table_view layoutIfNeeded];
+  header = base::apple::ObjCCastStrict<TableViewTextHeaderFooterView>(
+      [table_view headerViewForSection:0]);
+  EXPECT_NSEQ(header.textLabel.text, @"No saved payment methods");
+
+  // Presenting summary items replaces the empty-state section.
+  [view_controller_ presentSummaryItems:@[
+    CreateSummaryItem(@"item_1", @"123 Main St", @"Mountain View, CA"),
+  ]];
+  [table_view layoutIfNeeded];
+  ASSERT_EQ([table_view numberOfSections], 2);
+  EXPECT_EQ([table_view numberOfRowsInSection:0], 1);
+}
+
+// Tests that setting an empty string or nil clears a shown empty-state header,
+// leaving only the actions section.
+TEST_F(ManualFillSummaryViewControllerTest,
+       ClearsEmptyStateHeaderWhenMessageIsEmptyOrNil) {
+  [view_controller_ loadViewIfNeeded];
+  UITableView* table_view = view_controller_.tableView;
+  table_view.frame = CGRectMake(0, 0, 320, 480);
+
+  [view_controller_ setEmptyStateMessage:@"No saved addresses"];
+  [view_controller_ presentSummaryItems:@[]];
+  [view_controller_
+      presentActions:@[ CreateAction(
+                         @"manage_addresses", @"Manage addresses...",
+                         manual_fill::kManageAddressAccessibilityIdentifier) ]];
+  [table_view layoutIfNeeded];
+  ASSERT_EQ([table_view numberOfSections], 2);
+
+  // Clearing with an empty string leaves only the actions section.
+  [view_controller_ setEmptyStateMessage:@""];
+  [table_view layoutIfNeeded];
+  ASSERT_EQ([table_view numberOfSections], 1);
+  ASSERT_EQ([table_view numberOfRowsInSection:0], 1);
+  UITableViewCell* action_cell = [table_view.dataSource
+                  tableView:table_view
+      cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+  EXPECT_NSEQ(action_cell.accessibilityIdentifier,
+              manual_fill::kManageAddressAccessibilityIdentifier);
+
+  // Re-showing the empty state and clearing with nil leaves only actions.
+  [view_controller_ setEmptyStateMessage:@"No saved addresses"];
+  [table_view layoutIfNeeded];
+  ASSERT_EQ([table_view numberOfSections], 2);
+
+  [view_controller_ setEmptyStateMessage:nil];
+  [table_view layoutIfNeeded];
+  ASSERT_EQ([table_view numberOfSections], 1);
+  ASSERT_EQ([table_view numberOfRowsInSection:0], 1);
+  action_cell = [table_view.dataSource
+                  tableView:table_view
+      cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+  EXPECT_NSEQ(action_cell.accessibilityIdentifier,
+              manual_fill::kManageAddressAccessibilityIdentifier);
+}
+
+// Tests that enabling loading shows `TableViewLoadingView` and suppresses
+// sections, including when re-entering loading after content is shown.
+TEST_F(ManualFillSummaryViewControllerTest,
+       TogglesLoadingStateBeforeShowingContent) {
+  [view_controller_ setEmptyStateMessage:@"No saved passwords"];
+  [view_controller_ setLoading:YES];
+  [view_controller_ presentActions:@[
+    CreateAction(@"manage_passwords", @"Manage passwords...",
+                 manual_fill::kManagePasswordsAccessibilityIdentifier)
+  ]];
+  [view_controller_ loadViewIfNeeded];
+
+  UITableView* table_view = view_controller_.tableView;
+  EXPECT_NE(
+      base::apple::ObjCCast<TableViewLoadingView>(table_view.backgroundView),
+      nil);
+  EXPECT_EQ([table_view numberOfSections], 0);
+
+  [view_controller_ setLoading:NO];
+  EXPECT_EQ(table_view.backgroundView, nil);
+  EXPECT_EQ([table_view numberOfSections], 2);
+
+  [view_controller_ setLoading:YES];
+  EXPECT_NE(
+      base::apple::ObjCCast<TableViewLoadingView>(table_view.backgroundView),
+      nil);
+  EXPECT_EQ([table_view numberOfSections], 0);
 }

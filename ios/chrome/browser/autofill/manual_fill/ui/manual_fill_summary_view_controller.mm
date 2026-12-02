@@ -9,7 +9,9 @@
 #import "ios/chrome/browser/autofill/manual_fill/ui/manual_fill_action.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/manual_fill_summary_item.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/manual_fill_summary_mutator.h"
+#import "ios/chrome/browser/shared/ui/table_view/cells/table_view_text_header_footer_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/content_configuration/table_view_cell_content_configuration.h"
+#import "ios/chrome/browser/shared/ui/table_view/table_view_loading_view.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_utils.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 
@@ -23,6 +25,7 @@ constexpr CGFloat kSectionFooterHeight = 6.0;
 enum class SectionIdentifier : NSInteger {
   kSummaryItems,
   kActions,
+  kEmptyState,
 };
 
 // Boxes `section` as an `NSNumber` for the diffable data source snapshot.
@@ -56,8 +59,14 @@ UITableViewCell* CellProvider(UITableView* table_view,
   NSArray<ManualFillSummaryItem*>* _summaryItems;
   // Footer action items displayed in the bottom section.
   NSArray<ManualFillAction*>* _actions;
+  // Localized empty-state text shown when `_summaryItems` is empty.
+  NSString* _emptyStateMessage;
   // Accessibility identifier cached until `self.tableView` is loaded.
   NSString* _tableViewAccessibilityIdentifier;
+  // Whether async data loading is currently in progress.
+  BOOL _loading;
+  // Active loading view placed on `self.tableView.backgroundView`.
+  TableViewLoadingView* _loadingView;
   // Diffable data source backing `self.tableView`.
   UITableViewDiffableDataSource<NSNumber*, NSObject*>* _dataSource;
 }
@@ -94,12 +103,29 @@ UITableViewCell* CellProvider(UITableView* table_view,
 
 - (void)presentSummaryItems:(NSArray<ManualFillSummaryItem*>*)items {
   _summaryItems = [items copy];
-  [self applySnapshotIfLoaded];
+  [self applySnapshotIfLoadedReloadingEmptyState:NO];
 }
 
 - (void)presentActions:(NSArray<ManualFillAction*>*)actions {
   _actions = [actions copy];
-  [self applySnapshotIfLoaded];
+  [self applySnapshotIfLoadedReloadingEmptyState:NO];
+}
+
+- (void)setEmptyStateMessage:(NSString*)message {
+  if (_emptyStateMessage == message ||
+      [_emptyStateMessage isEqualToString:message]) {
+    return;
+  }
+  _emptyStateMessage = [message copy];
+  [self applySnapshotIfLoadedReloadingEmptyState:YES];
+}
+
+- (void)setLoading:(BOOL)loading {
+  if (_loading == loading) {
+    return;
+  }
+  _loading = loading;
+  [self applySnapshotIfLoadedReloadingEmptyState:NO];
 }
 
 - (void)setTableViewAccessibilityIdentifier:(NSString*)identifier {
@@ -130,16 +156,32 @@ UITableViewCell* CellProvider(UITableView* table_view,
 
 - (CGFloat)tableView:(UITableView*)tableView
     heightForHeaderInSection:(NSInteger)section {
+  if ([self isEmptyStateSection:section]) {
+    return UITableViewAutomaticDimension;
+  }
   return kSectionHeaderHeight;
 }
 
 - (CGFloat)tableView:(UITableView*)tableView
     heightForFooterInSection:(NSInteger)section {
+  if ([self isEmptyStateSection:section]) {
+    return 0;
+  }
   return kSectionFooterHeight;
 }
 
 - (UIView*)tableView:(UITableView*)tableView
     viewForHeaderInSection:(NSInteger)section {
+  if ([self isEmptyStateSection:section]) {
+    TableViewTextHeaderFooterView* header =
+        DequeueTableViewHeaderFooter<TableViewTextHeaderFooterView>(tableView);
+    [header setTitle:_emptyStateMessage];
+    header.textLabel.font =
+        [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    header.textLabel.adjustsFontForContentSizeCategory = YES;
+    header.textLabel.textColor = [UIColor colorNamed:kTextSecondaryColor];
+    return header;
+  }
   return [[UIView alloc] initWithFrame:CGRectZero];
 }
 
@@ -150,9 +192,16 @@ UITableViewCell* CellProvider(UITableView* table_view,
 
 #pragma mark - Private
 
+// Returns whether `section` corresponds to `SectionIdentifier::kEmptyState`.
+- (BOOL)isEmptyStateSection:(NSInteger)section {
+  return [[_dataSource sectionIdentifierForIndex:section]
+      isEqual:SectionNumber(SectionIdentifier::kEmptyState)];
+}
+
 // Configures the diffable data source and applies the initial snapshot.
 - (void)loadModel {
   [TableViewCellContentConfiguration registerCellForTableView:self.tableView];
+  RegisterTableViewHeaderFooter<TableViewTextHeaderFooterView>(self.tableView);
 
   _dataSource = [[UITableViewDiffableDataSource alloc]
       initWithTableView:self.tableView
@@ -161,22 +210,40 @@ UITableViewCell* CellProvider(UITableView* table_view,
              return CellProvider(tableView, indexPath, item);
            }];
 
-  [self applySnapshotIfLoaded];
+  [self applySnapshotIfLoadedReloadingEmptyState:NO];
 }
 
-// Rebuilds and applies the diffable snapshot when `_dataSource` is ready.
-- (void)applySnapshotIfLoaded {
+// Updates the loading view and rebuilds the diffable snapshot when ready.
+// Reloads a surviving empty-state section only when `reloadEmptyState` is YES.
+- (void)applySnapshotIfLoadedReloadingEmptyState:(BOOL)reloadEmptyState {
   if (!_dataSource) {
     return;
   }
 
+  [self updateLoadingView];
+
   NSDiffableDataSourceSnapshot<NSNumber*, NSObject*>* snapshot =
       [[NSDiffableDataSourceSnapshot alloc] init];
+  if (_loading) {
+    [_dataSource applySnapshot:snapshot animatingDifferences:NO];
+    return;
+  }
+
   if (_summaryItems.count > 0) {
     NSNumber* summarySection = SectionNumber(SectionIdentifier::kSummaryItems);
     [snapshot appendSectionsWithIdentifiers:@[ summarySection ]];
     [snapshot appendItemsWithIdentifiers:_summaryItems
                intoSectionWithIdentifier:summarySection];
+  } else if (_emptyStateMessage.length > 0) {
+    NSNumber* emptySection = SectionNumber(SectionIdentifier::kEmptyState);
+    [snapshot appendSectionsWithIdentifiers:@[ emptySection ]];
+    // Header text is not part of the diffable section identity, so reload a
+    // surviving empty-state section when `_emptyStateMessage` changed.
+    if (reloadEmptyState &&
+        [_dataSource.snapshot indexOfSectionIdentifier:emptySection] !=
+            NSNotFound) {
+      [snapshot reloadSectionsWithIdentifiers:@[ emptySection ]];
+    }
   }
   if (_actions.count > 0) {
     NSNumber* actionsSection = SectionNumber(SectionIdentifier::kActions);
@@ -185,6 +252,23 @@ UITableViewCell* CellProvider(UITableView* table_view,
                intoSectionWithIdentifier:actionsSection];
   }
   [_dataSource applySnapshot:snapshot animatingDifferences:NO];
+}
+
+// Synchronizes `self.tableView.backgroundView` with `_loading`.
+- (void)updateLoadingView {
+  if (_loading) {
+    if (!_loadingView) {
+      _loadingView =
+          [[TableViewLoadingView alloc] initWithFrame:self.tableView.bounds
+                                       loadingMessage:@""];
+      self.tableView.backgroundView = _loadingView;
+      [_loadingView startLoadingIndicator];
+    }
+  } else if (_loadingView) {
+    [_loadingView stopLoadingIndicatorWithCompletion:nil];
+    self.tableView.backgroundView = nil;
+    _loadingView = nil;
+  }
 }
 
 @end

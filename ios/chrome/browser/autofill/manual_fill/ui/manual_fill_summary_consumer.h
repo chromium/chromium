@@ -20,6 +20,15 @@
 // Presents `actions` in a separate bottom section.
 - (void)presentActions:(NSArray<ManualFillAction*>*)actions;
 
+// Sets the localized message shown above the actions section when not loading
+// and no summary items exist. Passing nil or an empty string clears it.
+- (void)setEmptyStateMessage:(NSString*)message;
+
+// Sets whether content is loading. While `loading` is YES, a loading indicator
+// replaces all sections, including actions. The caller owns any loading pacing
+// to avoid flashing the spinner on fast loads.
+- (void)setLoading:(BOOL)loading;
+
 // Sets the accessibility identifier applied to the backing `UITableView`.
 - (void)setTableViewAccessibilityIdentifier:(NSString*)identifier;
 
