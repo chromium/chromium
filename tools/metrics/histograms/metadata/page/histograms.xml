@@ -5516,7 +5516,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="PageLoad.InteractiveTiming.FirstInputTimestamp4" units="ms"
-    expires_after="2027-01-03">
+    expires_after="2027-11-24">
   <owner>sullivan@chromium.org</owner>
   <owner>speed-metrics-dev@chromium.org</owner>
   <summary>
@@ -6065,7 +6065,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="PageLoad.PaidContent.State" enum="PaidContentState"
-    expires_after="2026-12-27">
+    expires_after="2027-11-24">
   <owner>gklassen@chromium.org</owner>
   <owner>sullivan@chromium.org</owner>
   <summary>
@@ -6107,7 +6107,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="PageLoad.PaintTiming.ForegroundToFirstContentfulPaint"
-    units="ms" expires_after="2026-12-27">
+    units="ms" expires_after="2027-11-24">
   <owner>sullivan@chromium.org</owner>
   <owner>speed-metrics-dev@chromium.org</owner>
   <summary>
