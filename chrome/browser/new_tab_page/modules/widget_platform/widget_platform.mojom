@@ -40,6 +40,16 @@ interface PageHandler {
   // Initializes the pref with built-in presets if not yet populated (leaving
   // `active_preset_id` unset) and triggers `Page.SetWidgetPlatformState()`.
   UpdateWidgetPlatformState();
+
+  // Resizes `module_id` in place inside the active preset.
+  SetWidgetSize(string module_id, WidgetSize new_size);
+
+  // Moves `module_id` immediately before `insert_before_module_id` inside the
+  // active preset (or appends to the end when null).
+  SetWidgetPosition(string module_id, string? insert_before_module_id);
+
+  // Switches the active preset (persists `active_preset_id`).
+  SetActiveWidgetPreset(string preset_id);
 };
 
 // WebUI-side interface pushed from the browser.

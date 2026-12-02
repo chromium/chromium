@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_NEW_TAB_PAGE_MODULES_WIDGET_PLATFORM_WIDGET_PLATFORM_PAGE_HANDLER_H_
 
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -63,6 +64,13 @@ class WidgetPlatformPageHandler
 
   // ntp::widget_platform::mojom::PageHandler:
   void UpdateWidgetPlatformState() override;
+  void SetWidgetSize(
+      const std::string& module_id,
+      ntp::widget_platform::mojom::WidgetSizePtr new_size) override;
+  void SetWidgetPosition(
+      const std::string& module_id,
+      const std::optional<std::string>& insert_before_module_id) override;
+  void SetActiveWidgetPreset(const std::string& preset_id) override;
 
  private:
   // Pushes the current `WidgetPlatformState` snapshot to `page_` without
