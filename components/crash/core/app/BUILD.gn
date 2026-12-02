@@ -36,7 +36,7 @@ if (!is_ios) {
     deps = [
       "//base",
       "//components/crash/core/common:shared_memory_user_stream",
-      "//third_party/crashpad/crashpad/handler",
+      "//third_party/crashpad/crashpad/handler:common",
       "//third_party/crashpad/crashpad/minidump",
     ]
   }
@@ -180,6 +180,7 @@ static_library("app") {
   if (is_mac) {
     sources += [ "crashpad_mac.mm" ]
     deps += [
+      ":shared_memory_data_source",
       "//third_party/crashpad/crashpad/minidump",
       "//third_party/crashpad/crashpad/snapshot",
     ]
@@ -369,7 +370,15 @@ source_set("unit_tests") {
     }
 
     if (is_mac) {
-      sources += [ "shared_memory_user_stream_mach_port_unittest.cc" ]
+      sources += [
+        "crashpad_mac_unittest.cc",
+        "shared_memory_user_stream_mach_port_unittest.cc",
+      ]
+      deps += [
+        "//third_party/crashpad/crashpad/client",
+        "//third_party/crashpad/crashpad/snapshot",
+        "//third_party/crashpad/crashpad/util",
+      ]
     }
   }
 

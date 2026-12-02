@@ -25,12 +25,14 @@
 #include "base/strings/sys_string_conversions.h"
 #include "build/branding_buildflags.h"
 #include "components/crash/core/app/crash_reporter_client.h"
+#include "components/crash/core/app/shared_memory_user_stream_data_source.h"
 #include "components/crash/core/app/shared_memory_user_stream_mach_port.h"
 #include "third_party/crashpad/crashpad/client/crash_report_database.h"
 #include "third_party/crashpad/crashpad/client/crashpad_client.h"
 #include "third_party/crashpad/crashpad/client/crashpad_info.h"
 #include "third_party/crashpad/crashpad/client/settings.h"
 #include "third_party/crashpad/crashpad/client/simulate_crash.h"
+#include "third_party/crashpad/crashpad/handler/user_stream_data_source.h"
 #include "third_party/crashpad/crashpad/minidump/minidump_file_writer.h"
 #include "third_party/crashpad/crashpad/snapshot/mac/process_snapshot_mac.h"
 
@@ -129,6 +131,15 @@ void DumpProcessWithoutCrashing(task_t task_port) {
 
   crashpad::MinidumpFileWriter minidump;
   minidump.InitializeFromSnapshot(&snapshot);
+
+  // This dump is written here rather than by the Crashpad handler, so add the
+  // shared-memory user streams that the handler would add.
+  crashpad::UserStreamDataSources user_stream_data_sources =
+      internal::CreateSharedMemoryUserStreamDataSources(
+          GetCrashReporterClient()->GetUserStreamSharedMemoryRegions());
+  crashpad::AddUserExtensionStreams(&user_stream_data_sources, &snapshot,
+                                    &minidump);
+
   if (!minidump.WriteEverything(new_report->Writer()))
     return;
 

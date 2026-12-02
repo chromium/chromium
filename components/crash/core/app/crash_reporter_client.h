@@ -234,9 +234,12 @@ class CrashReporterClient {
   // Returns a list of read-only shared memory regions containing user streams.
   // These streams are extracted upon crash and attached to the minidump.
   //
-  // This method is only ever called for the initial client during Crashpad
-  // handler startup to pass and inherit the shared memory handles/descriptors
-  // to the spawned handler process. It is not called for child processes.
+  // This method is only ever called for the initial client, not for child
+  // processes. It is called during Crashpad handler startup to pass and
+  // inherit the shared memory handles/descriptors to the spawned handler
+  // process. On Mac, it is also called when the browser writes a dump of a
+  // hung child process itself (see `DumpProcessWithoutCrashing()`), so it may
+  // be called multiple times.
   //
   // Each region must conform to the double-buffered binary layout defined in
   // `components/crash/core/common/shared_memory_user_stream.h` (typically
