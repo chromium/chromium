@@ -24,15 +24,23 @@ if (enable_printing) {
     resources_package = "org.chromium.chrome.browser.printing"
     srcjar_deps = [ ":jni_headers" ]
     sources = [
+      "java/src/org/chromium/chrome/browser/printing/ChromeThinWebViewPrintingController.java",
       "java/src/org/chromium/chrome/browser/printing/WebContentsPrinter.java",
     ]
     deps = [
       "//base:base_java",
       "//build/android:build_java",
+      "//chrome/browser/contextual_tasks:utils_java",
+      "//chrome/browser/preferences:java",
+      "//chrome/browser/profiles/android:java",
       "//chrome/browser/ui/android/strings:ui_strings_grd",
+      "//components/prefs/android:java",
+      "//components/thin_webview:java",
+      "//components/user_prefs/android:java",
       "//content/public/android:content_java",
       "//printing:printing_java",
       "//third_party/jni_zero:jni_zero_java",
+      "//ui/android:ui_no_recycler_view_java",
       "//url:url_java",
     ]
   }
