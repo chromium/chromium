@@ -64,6 +64,8 @@ class SendTabToSelfScrollObserverBrowserTest : public InProcessBrowserTest {
   raw_ptr<SendTabToSelfModel> model_fake_;
 };
 
+// Verifies that manual scroll volume is recorded in the with-restoration
+// histogram when a received tab includes a text fragment scroll position.
 IN_PROC_BROWSER_TEST_F(SendTabToSelfScrollObserverBrowserTest,
                        RecordsScrollVolumeWithRestoration) {
   GURL test_url = embedded_test_server()->GetURL(
@@ -83,7 +85,7 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfScrollObserverBrowserTest,
 
   // Mimic the user opening the received tab.
   base::HistogramTester histogram_tester;
-  OpenEntryInNewForegroundTab(browser()->GetProfile(), *entry,
+  OpenEntryInNewForegroundTab(browser(), *entry,
                               ShareActivatedEntryPoint::kAutoOpened);
 
   navigation_observer.Wait();
@@ -110,6 +112,8 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfScrollObserverBrowserTest,
       "Sharing.SendTabToSelf.Scroll.Volume.WithoutRestoration", 0);
 }
 
+// Verifies that manual scroll volume is recorded in the without-restoration
+// histogram when a received tab has no scroll position in `PageContext`.
 IN_PROC_BROWSER_TEST_F(SendTabToSelfScrollObserverBrowserTest,
                        RecordsScrollVolumeWithoutRestoration) {
   GURL test_url = embedded_test_server()->GetURL(
@@ -127,7 +131,7 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfScrollObserverBrowserTest,
 
   // Mimic the user opening the received tab.
   base::HistogramTester histogram_tester;
-  OpenEntryInNewForegroundTab(browser()->GetProfile(), *entry,
+  OpenEntryInNewForegroundTab(browser(), *entry,
                               ShareActivatedEntryPoint::kAutoOpened);
 
   navigation_observer.Wait();

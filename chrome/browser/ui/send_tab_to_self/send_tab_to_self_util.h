@@ -27,6 +27,7 @@ enum class ShareActivatedEntryPoint;
 
 }  // namespace send_tab_to_self
 
+class BrowserWindowInterface;
 class Profile;
 
 namespace send_tab_to_self {
@@ -36,17 +37,21 @@ void MarkEntryMatchingGuidActivated(Profile* profile,
                                     const std::string& guid,
                                     ShareActivatedEntryPoint entry_point);
 
-// Opens the given `entry` in a new foreground tab for the given `profile`.
-// Returns a weak pointer to the opened WebContents.
+// Opens the given `entry` in a new foreground tab in `browser` (`browser` must
+// be non-null). Returns a weak pointer to the opened `WebContents`, or
+// `nullptr` without marking the entry opened if `browser` is in locked
+// fullscreen.
 base::WeakPtr<content::WebContents> OpenEntryInNewForegroundTab(
-    Profile* profile,
+    BrowserWindowInterface* browser,
     const SendTabToSelfEntry& entry,
     ShareActivatedEntryPoint entry_point);
 
-// Opens the given `entry` in a new background tab for the given `profile`.
-// Returns a weak pointer to the opened WebContents.
+// Opens the given `entry` in a new background tab in `browser` (`browser` must
+// be non-null). Returns a weak pointer to the opened `WebContents`, or
+// `nullptr` without marking the entry opened if `browser` is in locked
+// fullscreen.
 base::WeakPtr<content::WebContents> OpenEntryInNewBackgroundTab(
-    Profile* profile,
+    BrowserWindowInterface* browser,
     const SendTabToSelfEntry& entry);
 
 // Returns the vector icon corresponding to `form_factor`.

@@ -540,7 +540,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSendTabToSelfSyncTest,
   content::WebContentsAddedObserver web_contents_added_observer;
 
   send_tab_to_self::OpenEntryInNewForegroundTab(
-      GetProfile(0), *entry,
+      GetBrowser(0), *entry,
       send_tab_to_self::ShareActivatedEntryPoint::kAutoOpened);
 
   // Wait until the entry is marked opened in the model.

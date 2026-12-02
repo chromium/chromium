@@ -10,6 +10,7 @@
 
 #include "base/check.h"
 #include "base/strings/utf_string_conversions.h"
+#include "build/build_config.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/send_tab_to_self/send_tab_to_self_scroll_observer.h"
@@ -21,6 +22,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_activation_tracker.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/common/url_constants.h"
@@ -38,23 +40,40 @@
 #include "ui/base/window_open_disposition_utils.h"
 #include "url/origin.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/platform_util.h"
+#endif
+
 namespace send_tab_to_self {
 
 namespace {
 
-// Opens the given `entry` in a new tab with the given `disposition` for the
-// given `profile`.
-// Returns a weak pointer to the opened WebContents.
+// Opens the given `entry` in a new tab with the given `disposition` in
+// `browser` (`browser` must be non-null). Returns a weak pointer to the opened
+// `WebContents`, or `nullptr` if `browser` is in locked fullscreen.
 base::WeakPtr<content::WebContents> OpenEntryInNewTabWithDisposition(
-    Profile* profile,
+    BrowserWindowInterface* browser,
     const SendTabToSelfEntry& entry,
     ui::mojom::WindowOpenDisposition disposition) {
+  CHECK(browser);
+#if BUILDFLAG(IS_CHROMEOS)
+  if (platform_util::IsBrowserLockedFullscreen(browser)) {
+    return nullptr;
+  }
+#endif
+
   RecordHasScrollPositionOnOpened(
       !entry.GetPageContext().scroll_position.IsEmpty());
 
-  NavigateParams params(profile, entry.GetURL(), ui::PAGE_TRANSITION_LINK);
+  Profile* const profile = browser->GetProfile();
+  NavigateParams params(browser, entry.GetURL(), ui::PAGE_TRANSITION_LINK);
   params.disposition = disposition;
   params.window_action = NavigateParams::WindowAction::kShowWindow;
+  // Incoming tabs from another device are not link clicks from the currently
+  // active local tab; append them at the end of the tab strip without
+  // inheriting the active tab as their opener.
+  params.tabstrip_add_types |= AddTabTypes::ADD_FORCE_INDEX;
+  params.user_gesture = false;
 
   std::optional<std::string> scroll_to_text_fragment =
       GetScrollPositionAsTextFragment(&entry);
@@ -153,24 +172,25 @@ void MarkEntryMatchingGuidActivated(Profile* profile,
 }
 
 base::WeakPtr<content::WebContents> OpenEntryInNewForegroundTab(
-    Profile* profile,
+    BrowserWindowInterface* browser,
     const SendTabToSelfEntry& entry,
     ShareActivatedEntryPoint entry_point) {
   base::WeakPtr<content::WebContents> web_contents =
       OpenEntryInNewTabWithDisposition(
-          profile, entry, ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+          browser, entry, ui::mojom::WindowOpenDisposition::kNewForegroundTab);
   if (web_contents) {
-    MarkEntryMatchingGuidActivated(profile, entry.GetGUID(), entry_point);
+    MarkEntryMatchingGuidActivated(browser->GetProfile(), entry.GetGUID(),
+                                   entry_point);
   }
   return web_contents;
 }
 
 base::WeakPtr<content::WebContents> OpenEntryInNewBackgroundTab(
-    Profile* profile,
+    BrowserWindowInterface* browser,
     const SendTabToSelfEntry& entry) {
   base::WeakPtr<content::WebContents> web_contents =
       OpenEntryInNewTabWithDisposition(
-          profile, entry, ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
+          browser, entry, ui::mojom::WindowOpenDisposition::kNewBackgroundTab);
   if (web_contents) {
     SendTabToSelfActivationTracker::CreateForWebContents(web_contents.get(),
                                                          entry.GetGUID());

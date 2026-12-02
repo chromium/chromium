@@ -67,7 +67,8 @@ class SendTabToSelfReceivingUiHandler
   // Switches to the latest tabs received from the remote and opened in
   // background. This opens the first tab in the list of latest tabs opened in
   // background. This is used by the toast action button to switch to the latest
-  // tabs opened.
+  // tabs opened. Does nothing if `browser` is not eligible to display received
+  // tabs (for example, while in locked fullscreen on ChromeOS).
   void SwitchToLatestTabsOpenedInBackground(BrowserWindowInterface* browser);
 
   // Called when the receiving notification toast is closed, either by timeout

@@ -97,6 +97,14 @@ if (!is_android) {
     if (use_ozone) {
       deps += [ "//ui/ozone" ]
     }
+    if (is_chromeos) {
+      deps += [
+        "//chrome/browser:primitives",
+        "//chrome/browser/ui/chromeos/locked_state",
+        "//chrome/common:chrome_features",
+        "//chromeos/ash/components/browser_delegate",
+      ]
+    }
   }
 }
 
@@ -144,6 +152,7 @@ source_set("unit_tests") {
   sources = [
     "send_tab_to_self_activation_tracker_unittest.cc",
     "send_tab_to_self_iph_controller_unittest.cc",
+    "send_tab_to_self_receiving_ui_handler_unittest.cc",
     "send_tab_to_self_sub_menu_model_unittest.cc",
   ]
   deps = [
