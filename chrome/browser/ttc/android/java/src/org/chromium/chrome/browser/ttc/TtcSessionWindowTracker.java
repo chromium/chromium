@@ -45,8 +45,14 @@ class TtcSessionWindowTracker {
     // activity of the same type that isn't among them is still starting.
     private final Set<Activity> mReadyActivities = Collections.newSetFromMap(new WeakHashMap<>());
 
+    // Activity classes seen in onWindowReady(), kept so GC doesn't lose them.
+    private final Set<Class<? extends Activity>> mHostActivityClasses = new HashSet<>();
+
     // Set while the session is being kept alive for an activity that is still starting.
     private boolean mWaitingForWindow;
+
+    // Set once the service has shut down, after which windows are no longer tracked.
+    private boolean mDestroyed;
 
     private final ActivityStateListener mActivityStateListener =
             (activity, newState) -> {
@@ -70,12 +76,15 @@ class TtcSessionWindowTracker {
     void onWindowReady(Activity activity) {
         ThreadUtils.assertOnUiThread();
         mReadyActivities.add(activity);
+        mHostActivityClasses.add(activity.getClass());
         if (mWaitingForWindow) endSessionUnlessWindowStarting();
     }
 
     /** Records that {@code window} is visible and hosting the session UI. Idempotent. */
     void addVisibleWindow(Object window) {
         ThreadUtils.assertOnUiThread();
+        // A window that isn't tracked can't end the session or start a wait when it is removed.
+        if (mDestroyed) return;
         mVisibleWindows.add(window);
         setWaitingForWindow(false);
     }
@@ -89,6 +98,14 @@ class TtcSessionWindowTracker {
         ThreadUtils.assertOnUiThread();
         if (!mVisibleWindows.remove(window)) return;
         if (mVisibleWindows.isEmpty()) endSessionUnlessWindowStarting();
+    }
+
+    /** Unregisters any active listener and stops tracking windows. */
+    void destroy() {
+        ThreadUtils.assertOnUiThread();
+        mDestroyed = true;
+        setWaitingForWindow(false);
+        mVisibleWindows.clear();
     }
 
     private void endSessionUnlessWindowStarting() {
@@ -120,8 +137,8 @@ class TtcSessionWindowTracker {
      */
     private boolean isStartingHostActivity(Activity activity) {
         if (mReadyActivities.contains(activity)) return false;
-        for (Activity ready : mReadyActivities) {
-            if (ready.getClass().isInstance(activity) || activity.getClass().isInstance(ready)) {
+        for (Class<? extends Activity> hostClass : mHostActivityClasses) {
+            if (hostClass.isInstance(activity) || activity.getClass().isAssignableFrom(hostClass)) {
                 return true;
             }
         }

@@ -232,4 +232,31 @@ public class TtcSessionWindowTrackerTest {
         mTracker.removeVisibleWindow(mWindowA);
         assertEquals(0, mEndSessionCount);
     }
+
+    @Test
+    public void testDestroyStopsWaitingForStartingActivity() {
+        addStoppedHostWindow(mWindowA);
+        Activity starting = createActivity(HostActivity.class, ActivityState.RESUMED);
+
+        mTracker.removeVisibleWindow(mWindowA);
+        mTracker.destroy();
+
+        ApplicationStatus.onStateChangeForTesting(starting, ActivityState.STOPPED);
+        assertEquals(0, mEndSessionCount);
+    }
+
+    // A window that shows up after the service shut down mustn't start a new wait.
+    @Test
+    public void testIgnoresWindowsAfterDestroy() {
+        addStoppedHostWindow(mWindowA);
+        mTracker.destroy();
+        Activity starting = createActivity(HostActivity.class, ActivityState.RESUMED);
+
+        mTracker.addVisibleWindow(mWindowB);
+        mTracker.removeVisibleWindow(mWindowB);
+        assertEquals(0, mEndSessionCount);
+
+        ApplicationStatus.onStateChangeForTesting(starting, ActivityState.STOPPED);
+        assertEquals(0, mEndSessionCount);
+    }
 }

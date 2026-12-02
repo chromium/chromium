@@ -159,6 +159,7 @@ public class TtcKeyedService {
     @CalledByNative
     private void clearNativePtr() {
         mNativePtr = 0;
+        mWindowTracker.destroy();
     }
 
     @CalledByNative
