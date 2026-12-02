@@ -6,12 +6,15 @@
 
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "base/time/time.h"
 #include "cc/test/mock_latency_info_swap_promise_monitor.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+using ::testing::_;
+using ::testing::Return;
 using ::testing::StrictMock;
 
 namespace cc {
@@ -25,10 +28,10 @@ class MockSwapPromise : public SwapPromise {
   void DidActivate() override {}
   void WillSwap(viz::CompositorFrameMetadata* metadata) override {}
   void DidSwap() override {}
-  DidNotSwapAction DidNotSwap(DidNotSwapReason reason,
-                              base::TimeTicks ts) override {
-    return DidNotSwapAction::BREAK_PROMISE;
-  }
+  MOCK_METHOD(DidNotSwapAction,
+              DidNotSwap,
+              (DidNotSwapReason, base::TimeTicks),
+              (override));
   MOCK_METHOD0(OnCommit, void());
   int64_t GetTraceId() const override { return 0; }
 };
@@ -60,6 +63,35 @@ TEST(SwapPromiseManagerTest, SwapPromises) {
   manager.WillCommit();
 
   EXPECT_EQ(1u, swap_promise_list.size());
+}
+
+TEST(SwapPromiseManagerTest, BreakSwapPromisesWithReentrantQueue) {
+  SwapPromiseManager manager;
+  auto promise1 = std::make_unique<StrictMock<MockSwapPromise>>();
+  auto promise2 = std::make_unique<StrictMock<MockSwapPromise>>();
+  auto queued_during_break = std::make_unique<StrictMock<MockSwapPromise>>();
+  MockSwapPromise* promise2_ptr = promise2.get();
+  MockSwapPromise* queued_ptr = queued_during_break.get();
+
+  EXPECT_CALL(*promise1, DidNotSwap(SwapPromise::COMMIT_NO_UPDATE, _))
+      .WillOnce([&](SwapPromise::DidNotSwapReason, base::TimeTicks) {
+        manager.QueueSwapPromise(std::move(queued_during_break));
+        return SwapPromise::DidNotSwapAction::BREAK_PROMISE;
+      });
+  EXPECT_CALL(*promise2, DidNotSwap(SwapPromise::COMMIT_NO_UPDATE, _))
+      .WillOnce(Return(SwapPromise::DidNotSwapAction::KEEP_ACTIVE));
+
+  manager.QueueSwapPromise(std::move(promise1));
+  manager.QueueSwapPromise(std::move(promise2));
+  manager.BreakSwapPromises(SwapPromise::COMMIT_NO_UPDATE);
+
+  EXPECT_CALL(*promise2_ptr, OnCommit()).Times(1);
+  EXPECT_CALL(*queued_ptr, OnCommit()).Times(1);
+  manager.WillCommit();
+
+  std::vector<std::unique_ptr<SwapPromise>> remaining_promises =
+      manager.TakeSwapPromises();
+  EXPECT_EQ(2u, remaining_promises.size());
 }
 
 }  // namespace
