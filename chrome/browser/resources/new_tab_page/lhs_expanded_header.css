@@ -1,0 +1,56 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #css_wrapper_metadata_end */
+
+/* :host stays position: static (without overflow: hidden) so #closeTooltip
+ * escapes the parent view's overflow: hidden. */
+:host {
+  align-items: flex-start;
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  padding-block-end: 12px;
+}
+
+/* Search: threads/threads_header.scss &ActionButton, &CloseMenuButton and
+ * &ScootedCloseButton (40x40, y=30, 12px from inline-end, 12px radius). */
+#closeButton {
+  /* NTP: icon and colors match the folded rail's buttons (see
+   * cr_components/composebox/threads_rail.css). */
+  --cr-icon-button-fill-color:
+      var(--color-new-tab-page-threads-rail-primary-font);
+  --cr-icon-button-hover-background-color:
+      var(--color-new-tab-page-threads-rail-hover-background);
+  --cr-icon-button-icon-size: 22px;
+  --cr-icon-button-size: 40px;
+  --cr-icon-image: url(icons/side_nav.svg);
+  border-radius: 12px;
+  margin-block: 30px 0;
+  margin-inline: auto 12px;
+}
+
+/* NTP: styles the close button's tooltip. */
+cr-tooltip {
+  --paper-tooltip-duration-in: 150ms;
+  --paper-tooltip-duration-out: 150ms;
+  --paper-tooltip-opacity: 1;
+}
+
+cr-tooltip::part(tooltip) {
+  align-items: center;
+  border-radius: 4px;
+  box-shadow: var(--cr-elevation-2);
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 400;
+  gap: 8px;
+  justify-content: center;
+  line-height: 16px;
+  min-width: 0;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
