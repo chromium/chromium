@@ -4,9 +4,11 @@
 
 #include "gpu/command_buffer/service/shared_image/gl_texture_holder.h"
 
+#include <algorithm>
 #include <optional>
 
 #include "base/bits.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
 #include "gpu/command_buffer/service/gl_utils.h"
@@ -16,6 +18,7 @@
 #include "gpu/command_buffer/service/skia_utils.h"
 #include "third_party/skia/include/gpu/ganesh/GrContextThreadSafeProxy.h"
 #include "third_party/skia/include/private/chromium/GrPromiseImageTexture.h"
+#include "ui/gfx/skia_span_util.h"
 #include "ui/gl/gl_context.h"
 #include "ui/gl/gl_implementation.h"
 #include "ui/gl/gl_version_info.h"
@@ -63,15 +66,19 @@ constexpr int ComputeBestAlignment(size_t bytes_per_pixel, size_t stride) {
 
 }  // anonymous namespace
 
-GLTextureHolder::GLTextureHolder(viz::SharedImageFormat format,
-                                 int plane_index,
-                                 const gfx::Size& size,
-                                 bool is_passthrough,
-                                 gl::ProgressReporter* progress_reporter)
+GLTextureHolder::GLTextureHolder(
+    viz::SharedImageFormat format,
+    int plane_index,
+    const gfx::Size& size,
+    bool is_passthrough,
+    gl::ProgressReporter* progress_reporter,
+    bool check_graphics_reset_status_after_readback)
     : format_(format),
       size_(size),
       plane_index_(plane_index),
       is_passthrough_(is_passthrough),
+      check_graphics_reset_status_after_readback_(
+          check_graphics_reset_status_after_readback),
       progress_reporter_(progress_reporter) {
   CHECK(format_.IsValidPlaneIndex(plane_index_));
 }
@@ -464,6 +471,19 @@ bool GLTextureHolder::ReadbackToMemory(const SkPixmap& pixmap) {
     gl::ScopedProgressReporter scoped_progress_reporter(progress_reporter_);
     api->glReadPixelsFn(0, 0, plane_size.width(), plane_size.height(),
                         gl_format, gl_type, pixels);
+  }
+
+  // A device reset that occurs while the readback executes can complete it
+  // without error while the destination was never written on certain GPUs. If
+  // this happens, scrub the destination and refuse to deliver the result.
+  // CheckStickyGraphicsResetStatus() marks the context lost when it returns a
+  // non-GL_NO_ERROR status.
+  if (check_graphics_reset_status_after_readback_ &&
+      context_->CheckStickyGraphicsResetStatus() != GL_NO_ERROR) {
+    SetContextLost();
+    DCHECK(pixmap.writable_addr());
+    std::ranges::fill(gfx::SkPixmapToWritableSpan(pixmap), 0);
+    return false;
   }
 
   if (!unpack_buffer.empty()) {

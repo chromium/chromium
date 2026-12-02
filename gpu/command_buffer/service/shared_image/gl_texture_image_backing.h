@@ -31,7 +31,8 @@ class GLTextureImageBacking : public ClearTrackingSharedImageBacking {
       const std::vector<GLCommonImageBackingFactory::FormatInfo>& format_info,
       base::span<const uint8_t> pixel_data,
       gl::ProgressReporter* progress_reporter,
-      bool framebuffer_attachment_angle);
+      bool framebuffer_attachment_angle,
+      bool check_graphics_reset_status_after_readback);
 
   // Determines if access for a given stream and parameters is supported.
   static bool CheckSupportForAccessStream(SharedImageAccessStream stream,

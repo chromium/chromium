@@ -209,8 +209,10 @@ GLTextureImageBackingFactory::CreateSharedImageInternal(
 
   auto result = std::make_unique<GLTextureImageBacking>(mailbox, si_info,
                                                         use_passthrough_);
-  result->InitializeGLTexture(GetFormatInfo(si_info.format), pixel_data,
-                              progress_reporter_, framebuffer_attachment_angle);
+  result->InitializeGLTexture(
+      GetFormatInfo(si_info.format), pixel_data, progress_reporter_,
+      framebuffer_attachment_angle,
+      workarounds_.check_graphics_reset_status_after_readback);
 
   return std::move(result);
 }

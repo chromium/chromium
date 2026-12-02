@@ -26,7 +26,8 @@ class GPU_GLES2_EXPORT GLTextureHolder
                   int plane_index,
                   const gfx::Size& size,
                   bool is_passthrough,
-                  gl::ProgressReporter* progress_reporter);
+                  gl::ProgressReporter* progress_reporter,
+                  bool check_graphics_reset_status_after_readback = false);
 
   gles2::Texture* texture() { return texture_; }
   const scoped_refptr<gles2::TexturePassthrough>& passthrough_texture() {
@@ -81,6 +82,7 @@ class GPU_GLES2_EXPORT GLTextureHolder
 
   bool is_passthrough_;
   bool context_lost_ = false;
+  const bool check_graphics_reset_status_after_readback_;
 
   raw_ptr<gles2::Texture> texture_ = nullptr;
   scoped_refptr<gles2::TexturePassthrough> passthrough_texture_;

@@ -124,6 +124,7 @@ class EGLImageBacking : public ClearTrackingSharedImageBacking {
       GUARDED_BY(lock_);
 
   const bool use_passthrough_;
+  const bool check_graphics_reset_status_after_readback_;
 };
 
 }  // namespace gpu

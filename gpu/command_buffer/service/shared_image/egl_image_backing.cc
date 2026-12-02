@@ -207,7 +207,9 @@ EGLImageBacking::EGLImageBacking(
                                       estimated_size,
                                       true /*is_thread_safe*/),
       format_info_(format_info),
-      use_passthrough_(use_passthrough) {
+      use_passthrough_(use_passthrough),
+      check_graphics_reset_status_after_readback_(
+          workarounds.check_graphics_reset_status_after_readback) {
   created_on_context_ = gl::g_current_gl_context;
   // On some GPUs (NVidia) keeping reference to egl image itself is not enough,
   // we must keep reference to at least one sibling. Note that this workaround
@@ -553,7 +555,8 @@ EGLImageBacking::GenEGLImageSiblings(base::span<const uint8_t> pixel_data) {
   texture_holders.reserve(num_planes);
   for (int plane = 0; plane < num_planes; plane++) {
     auto holder = base::MakeRefCounted<GLTextureHolder>(
-        format(), plane, size(), use_passthrough_, nullptr);
+        format(), plane, size(), use_passthrough_, nullptr,
+        check_graphics_reset_status_after_readback_);
 
     GLFormatDesc format_desc;
     format_desc.target = GL_TEXTURE_2D;

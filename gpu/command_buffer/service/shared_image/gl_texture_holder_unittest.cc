@@ -4,6 +4,9 @@
 
 #include "gpu/command_buffer/service/shared_image/gl_texture_holder.h"
 
+#include <algorithm>
+
+#include "base/containers/span.h"
 #include "base/memory/scoped_refptr.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_format_service_utils.h"
@@ -11,6 +14,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/gfx/skia_span_util.h"
 #include "ui/gl/gl_bindings.h"
 #include "ui/gl/gl_context_stub.h"
 #include "ui/gl/gl_mock.h"
@@ -39,7 +43,7 @@ class GLTextureHolderTest : public ::testing::Test {
     surface_ = base::MakeRefCounted<gl::GLSurfaceStub>();
     context_ = base::MakeRefCounted<gl::GLContextStub>();
     context_->SetGLVersionString("OpenGL ES 2.0");
-    context_->SetExtensionsString("");
+    context_->SetExtensionsString("GL_KHR_robustness");
     context_->Initialize(surface_.get(), {});
     context_->MakeCurrent(surface_.get());
 
@@ -55,6 +59,44 @@ class GLTextureHolderTest : public ::testing::Test {
     gl::GLSurfaceTestSupport::ShutdownGL(display_);
   }
 
+  scoped_refptr<GLTextureHolder> CreateRGBAHolder(
+      const gfx::Size& size,
+      bool check_graphics_reset_status_after_readback = false) {
+    constexpr GLuint kTextureId = 11;
+    auto holder = base::MakeRefCounted<GLTextureHolder>(
+        viz::SinglePlaneFormat::kRGBA_8888, /*plane_index=*/0, size,
+        /*is_passthrough=*/true,
+        /*progress_reporter=*/nullptr,
+        check_graphics_reset_status_after_readback);
+    GLFormatDesc format_desc;
+    format_desc.data_format = GL_RGBA;
+    format_desc.data_type = GL_UNSIGNED_BYTE;
+    format_desc.target = GL_TEXTURE_2D;
+    auto texture = base::MakeRefCounted<gles2::TexturePassthrough>(
+        kTextureId, GL_TEXTURE_2D);
+    holder->InitializeWithTexture(format_desc, std::move(texture));
+    return holder;
+  }
+
+  SkBitmap AllocFilledRGBABitmap(const gfx::Size& size,
+                                 uint8_t fill_value,
+                                 size_t extra_row_bytes = 0) {
+    SkImageInfo info =
+        SkImageInfo::Make(size.width(), size.height(), kRGBA_8888_SkColorType,
+                          kPremul_SkAlphaType);
+    SkBitmap bitmap;
+    bitmap.allocPixels(info, info.minRowBytes() + extra_row_bytes);
+    std::ranges::fill(gfx::SkPixmapToWritableSpan(bitmap.pixmap()), fill_value);
+    return bitmap;
+  }
+
+  void ExpectAllBytesEqual(const SkBitmap& bitmap, uint8_t expected) {
+    base::span<const uint8_t> pixel_span = gfx::SkPixmapToSpan(bitmap.pixmap());
+    for (size_t i = 0; i < pixel_span.size(); ++i) {
+      EXPECT_EQ(expected, pixel_span[i]) << "pixel byte " << i << " mismatch";
+    }
+  }
+
   std::unique_ptr<NiceMock<gl::MockGLInterface>> gl_;
   scoped_refptr<gl::GLContextStub> context_;
   scoped_refptr<gl::GLSurfaceStub> surface_;
@@ -68,25 +110,15 @@ class GLTextureHolderTest : public ::testing::Test {
 // bound FBO across bind transitions; see the
 // ensure_previous_framebuffer_not_deleted driver workaround.
 TEST_F(GLTextureHolderTest, ReadbackToMemoryRestoresFramebufferBeforeDelete) {
-  constexpr GLuint kTextureId = 11;
   constexpr GLuint kTempFboId = 22;
   constexpr GLint kPrevFboId = 33;
   constexpr gfx::Size kSize(4, 4);
 
-  auto holder = base::MakeRefCounted<GLTextureHolder>(
-      viz::SinglePlaneFormat::kRGBA_8888, /*plane_index=*/0, kSize,
-      /*is_passthrough=*/true,
-      /*progress_reporter=*/nullptr);
-  GLFormatDesc format_desc;
-  format_desc.data_format = GL_RGBA;
-  format_desc.data_type = GL_UNSIGNED_BYTE;
-  format_desc.target = GL_TEXTURE_2D;
-  auto texture = base::MakeRefCounted<gles2::TexturePassthrough>(kTextureId,
-                                                                 GL_TEXTURE_2D);
-  holder->InitializeWithTexture(format_desc, texture);
+  auto holder = CreateRGBAHolder(kSize);
 
   ON_CALL(*gl_, GetIntegerv(GL_FRAMEBUFFER_BINDING, _))
       .WillByDefault(SetArgPointee<1>(kPrevFboId));
+  EXPECT_CALL(*gl_, GetGraphicsResetStatusARB()).Times(0);
 
   {
     InSequence seq;
@@ -101,13 +133,87 @@ TEST_F(GLTextureHolderTest, ReadbackToMemoryRestoresFramebufferBeforeDelete) {
     EXPECT_CALL(*gl_, DeleteFramebuffersEXT(1, Pointee(kTempFboId)));
   }
 
-  SkBitmap bitmap;
-  bitmap.allocPixels(SkImageInfo::Make(kSize.width(), kSize.height(),
-                                       kRGBA_8888_SkColorType,
-                                       kPremul_SkAlphaType));
+  SkBitmap bitmap = AllocFilledRGBABitmap(kSize, 0xAA);
   EXPECT_TRUE(holder->ReadbackToMemory(bitmap.pixmap()));
 
-  texture->MarkContextLost();
+  holder->SetContextLost();
+}
+
+// Verifies that when check_graphics_reset_status_after_readback is set and a
+// device reset is reported by the robustness extension, ReadbackToMemory scrubs
+// the destination pixels and returns false.
+TEST_F(GLTextureHolderTest, ReadbackToMemoryScrubsPixelsOnDeviceReset) {
+  constexpr GLuint kTempFboId = 22;
+  constexpr gfx::Size kSize(4, 4);
+
+  auto holder = CreateRGBAHolder(
+      kSize, /*check_graphics_reset_status_after_readback=*/true);
+
+  SkBitmap bitmap = AllocFilledRGBABitmap(kSize, 0xAA);
+  EXPECT_CALL(*gl_, GenFramebuffersEXT(1, _))
+      .WillOnce(SetArgPointee<1>(kTempFboId));
+  EXPECT_CALL(*gl_, ReadPixels(0, 0, kSize.width(), kSize.height(), GL_RGBA,
+                               GL_UNSIGNED_BYTE, _))
+      .WillOnce([&](GLint, GLint, GLsizei, GLsizei, GLenum, GLenum,
+                    void* pixels) {
+        EXPECT_EQ(pixels, bitmap.getPixels());
+        // Simulate driver writing partial/stale bytes before reset.
+        std::ranges::fill(gfx::SkPixmapToWritableSpan(bitmap.pixmap()), 0x42);
+      });
+  EXPECT_CALL(*gl_, GetGraphicsResetStatusARB())
+      .WillOnce(Return(GL_GUILTY_CONTEXT_RESET_KHR));
+
+  EXPECT_FALSE(holder->ReadbackToMemory(bitmap.pixmap()));
+  ExpectAllBytesEqual(bitmap, 0);
+}
+
+// Verifies that ReadbackToMemory scrubs the full destination pixmap even when
+// readback uses an intermediate unpack buffer due to padded destination stride.
+TEST_F(GLTextureHolderTest,
+       ReadbackToMemoryScrubsPaddedStridePixelsOnDeviceReset) {
+  constexpr GLuint kTempFboId = 22;
+  constexpr gfx::Size kSize(4, 4);
+
+  auto holder = CreateRGBAHolder(
+      kSize, /*check_graphics_reset_status_after_readback=*/true);
+
+  EXPECT_CALL(*gl_, GenFramebuffersEXT(1, _))
+      .WillOnce(SetArgPointee<1>(kTempFboId));
+  EXPECT_CALL(*gl_, ReadPixels(0, 0, kSize.width(), kSize.height(), GL_RGBA,
+                               GL_UNSIGNED_BYTE, _));
+  EXPECT_CALL(*gl_, GetGraphicsResetStatusARB())
+      .WillOnce(Return(GL_GUILTY_CONTEXT_RESET_KHR));
+
+  SkBitmap bitmap = AllocFilledRGBABitmap(kSize, 0xAA, /*extra_row_bytes=*/16);
+  EXPECT_FALSE(holder->ReadbackToMemory(bitmap.pixmap()));
+  ExpectAllBytesEqual(bitmap, 0);
+}
+
+// Verifies that healthy readbacks succeed and are not scrubbed when
+// check_graphics_reset_status_after_readback is set.
+TEST_F(GLTextureHolderTest, ReadbackToMemoryNoResetDoesNotScrub) {
+  constexpr GLuint kTempFboId = 22;
+  constexpr gfx::Size kSize(4, 4);
+
+  auto holder = CreateRGBAHolder(
+      kSize, /*check_graphics_reset_status_after_readback=*/true);
+
+  SkBitmap bitmap = AllocFilledRGBABitmap(kSize, 0xAA);
+  EXPECT_CALL(*gl_, GenFramebuffersEXT(1, _))
+      .WillOnce(SetArgPointee<1>(kTempFboId));
+  EXPECT_CALL(*gl_, ReadPixels(0, 0, kSize.width(), kSize.height(), GL_RGBA,
+                               GL_UNSIGNED_BYTE, _))
+      .WillOnce([&](GLint, GLint, GLsizei, GLsizei, GLenum, GLenum,
+                    void* pixels) {
+        EXPECT_EQ(pixels, bitmap.getPixels());
+        std::ranges::fill(gfx::SkPixmapToWritableSpan(bitmap.pixmap()), 0x42);
+      });
+  EXPECT_CALL(*gl_, GetGraphicsResetStatusARB()).WillOnce(Return(GL_NO_ERROR));
+
+  EXPECT_TRUE(holder->ReadbackToMemory(bitmap.pixmap()));
+  ExpectAllBytesEqual(bitmap, 0x42);
+
+  holder->SetContextLost();
 }
 
 }  // namespace
