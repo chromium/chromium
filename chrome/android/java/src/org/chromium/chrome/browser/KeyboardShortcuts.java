@@ -653,9 +653,6 @@ public class KeyboardShortcuts {
                 new KeyCombo(KeyEvent.KEYCODE_F7, NO_MODIFIER),
                 R.string.keyboard_shortcut_toggle_caret_browsing,
                 R.string.keyboard_shortcut_chrome_feature_group_header);
-        // TODO(crbug.com/552592933): Register F11 in createShortcutGroup() and
-        // createUnifiedShortcutGroup() behind sAndroidZoomImmersive so it appears in the Android
-        // keyboard shortcuts helper sheet.
         new KeyboardShortcutDefinition(
                 KeyboardShortcutsSemanticMeaning.TOGGLE_IMMERSIVE,
                 new KeyCombo(KeyEvent.KEYCODE_F11, NO_MODIFIER));
@@ -1080,6 +1077,15 @@ public class KeyboardShortcuts {
                     KeyEvent.KEYCODE_I,
                     KeyEvent.META_ALT_ON | KeyEvent.META_SHIFT_ON);
         }
+        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()) {
+            addShortcut(
+                    context,
+                    shortcutGroupsById,
+                    R.string.keyboard_shortcut_webpage_group_header,
+                    R.string.keyboard_shortcut_toggle_fullscreen,
+                    KeyEvent.KEYCODE_F11,
+                    NO_MODIFIER);
+        }
         if (DevToolsWindowAndroid.isDevToolsAvailable(context)) {
             addShortcut(
                     context,
@@ -1229,6 +1235,12 @@ public class KeyboardShortcuts {
                 page,
                 R.string.keyboard_shortcut_help_center,
                 ChromeCommandIds.HELP_PAGE_VIA_KEYBOARD);
+        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()) {
+            builder.add(
+                    page,
+                    R.string.keyboard_shortcut_toggle_fullscreen,
+                    ChromeCommandIds.FULLSCREEN);
+        }
         KeyboardShortcutGroup dev =
                 builder.startGroup(R.string.keyboard_shortcut_developer_group_header);
         if (DevToolsWindowAndroid.isDevToolsAvailable(context)) {

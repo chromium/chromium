@@ -717,6 +717,34 @@ public class KeyboardShortcutsTest {
                 ctrlShift);
     }
 
+    @Test
+    @SmallTest
+    @Features.EnableFeatures({
+        UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS,
+        ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE
+    })
+    public void testCreateShortcutGroup_UnifiedShortcuts_FullscreenEnabled() {
+        NativeLibraryTestUtils.loadNativeLibraryNoBrowserProcess();
+        Context ctx = ApplicationProvider.getApplicationContext();
+        KeyboardShortcutGroup webpageGroup = KeyboardShortcuts.createShortcutGroup(ctx).get(3);
+        assertShortcut(
+                webpageGroup,
+                R.string.keyboard_shortcut_toggle_fullscreen,
+                KeyEvent.KEYCODE_F11,
+                /* expectedModifiers= */ 0);
+    }
+
+    @Test
+    @SmallTest
+    @Features.EnableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
+    @Features.DisableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testCreateShortcutGroup_UnifiedShortcuts_FullscreenDisabled() {
+        NativeLibraryTestUtils.loadNativeLibraryNoBrowserProcess();
+        Context ctx = ApplicationProvider.getApplicationContext();
+        KeyboardShortcutGroup webpageGroup = KeyboardShortcuts.createShortcutGroup(ctx).get(3);
+        assertNull(findShortcut(webpageGroup, R.string.keyboard_shortcut_toggle_fullscreen));
+    }
+
     private static void assertShortcut(
             KeyboardShortcutGroup group,
             @StringRes int labelResId,
