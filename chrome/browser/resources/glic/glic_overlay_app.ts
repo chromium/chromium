@@ -56,7 +56,10 @@ const PROVIDER_CHANGE_PANELS:
       },
       [ErrorPanelType.kPendingProviderChangeGeicToOtherGeic]: {
         header: 'relaunchRequiredGeicToOtherGeicNoticeHeader',
-        body: ['relaunchRequiredGeicToOtherGeicNotice'],
+        body: [
+          'relaunchRequiredGeicToOtherGeicNotice',
+          'relaunchRequiredGeicToOtherGeicNotice2',
+        ],
         showContinueButton: false,
       },
       [ErrorPanelType.kProviderSwitchNoticeGeminiToGeic]: {

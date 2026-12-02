@@ -109,6 +109,8 @@ GlicOverlayUI::GlicOverlayUI(content::WebUI* web_ui)
        IDS_GLIC_RELAUNCH_REQUIRED_GEIC_TO_OTHER_GEIC_HEADER},
       {"relaunchRequiredGeicToOtherGeicNotice",
        IDS_GLIC_RELAUNCH_REQUIRED_GEIC_TO_OTHER_GEIC_BODY},
+      {"relaunchRequiredGeicToOtherGeicNotice2",
+       IDS_GLIC_RELAUNCH_REQUIRED_GEIC_TO_OTHER_GEIC_BODY_2},
       {"relaunchRequiredNoticeActionButton",
        IDS_GLIC_RELAUNCH_REQUIRED_ACTION_BUTTON},
       {"providerSwitchNoticeGeminiToGeicHeader",

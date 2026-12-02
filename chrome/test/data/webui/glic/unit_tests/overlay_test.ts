@@ -143,7 +143,10 @@ suite('GlicOverlayTest', () => {
           {
             type: ErrorPanelType.kPendingProviderChangeGeicToOtherGeic,
             header: 'relaunchRequiredGeicToOtherGeicNoticeHeader',
-            body: ['relaunchRequiredGeicToOtherGeicNotice'],
+            body: [
+              'relaunchRequiredGeicToOtherGeicNotice',
+              'relaunchRequiredGeicToOtherGeicNotice2',
+            ],
           },
         ];
 

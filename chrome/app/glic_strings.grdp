@@ -157,7 +157,10 @@
     Relaunch to continue browsing with Gemini
   </message>
   <message name="IDS_GLIC_RELAUNCH_REQUIRED_GEIC_TO_OTHER_GEIC_BODY" desc="Body text on the notice shown in the Gemini Enterprise side panel when an administrator has changed the Gemini Enterprise configuration and Chrome must be relaunched to apply the change.">
-    Your organization has updated policies and requires you to relaunch your browser to continue using Gemini Enterprise in Chrome
+    Your organization has updated its policies for Gemini Enterprise in Chrome and requires you to relaunch your browser to continue.
+  </message>
+  <message name="IDS_GLIC_RELAUNCH_REQUIRED_GEIC_TO_OTHER_GEIC_BODY_2" desc="Second paragraph of the body text on the notice shown in the Gemini Enterprise side panel when an administrator has changed the Gemini Enterprise configuration and Chrome must be relaunched to apply the change. Shown above a 'Relaunch Chrome' button.">
+    Your chat history or settings might be affected.
   </message>
   <message name="IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEMINI_TO_GEIC_HEADER" desc="Headline on the notice shown in the Gemini side panel after an administrator configured Gemini Enterprise and Chrome switched to it.">
     Welcome to Gemini Enterprise in Chrome
@@ -178,10 +181,10 @@
     Your chat history won't transfer over.
   </message>
   <message name="IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEIC_TO_OTHER_GEIC_HEADER" desc="Headline on the notice shown in the Gemini side panel after an administrator changed the Gemini Enterprise configuration and Chrome applied it.">
-    Gemini Enterprise was updated
+    Your organization has updated its policies for Gemini Enterprise in Chrome
   </message>
   <message name="IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEIC_TO_OTHER_GEIC_BODY" desc="Body text on the notice shown in the Gemini side panel after an administrator changed the Gemini Enterprise configuration and Chrome applied it.">
-    Your organization updated its policies for Gemini Enterprise in Chrome. Your chat history may not carry over.
+    Your chat history or settings might be affected
   </message>
   <message name="IDS_GLIC_PROVIDER_SWITCH_NOTICE_ACTION_BUTTON" desc="Button label on the notice shown in the Gemini side panel after Chrome switched provider for the user. Dismisses the notice and loads the new provider.">
     Continue
