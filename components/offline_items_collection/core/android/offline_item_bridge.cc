@@ -4,7 +4,10 @@
 
 #include "components/offline_items_collection/core/android/offline_item_bridge.h"
 
+#include <algorithm>
+
 #include "base/android/jni_string.h"
+#include "base/containers/to_vector.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -90,24 +93,58 @@ ScopedJavaLocalRef<jobject> OfflineItemBridge::CreateOfflineItemList(
     const std::vector<OfflineItem>& items) {
   ScopedJavaLocalRef<jobject> jlist =
       Java_OfflineItemBridge_createArrayList(env);
-
-  size_t loaded_count = 0;
   for (const auto& item : items) {
-    ScopedJavaLocalRef<jobject> j_item =
-        JNI_OfflineItemBridge_createOfflineItemAndMaybeAddToList(env, jlist,
-                                                                  item);
-    // If OOM occurred, Java returns null. Stop creating more items and return
-    // what we have so far.
-    if (j_item.is_null()) {
-      Java_OfflineItemBridge_onItemsTruncated(env,
-                                               static_cast<int>(loaded_count),
-                                               static_cast<int>(items.size()));
-      break;
-    }
-    ++loaded_count;
+    JNI_OfflineItemBridge_createOfflineItemAndMaybeAddToList(env, jlist, item);
   }
-
   return jlist;
+}
+
+// static
+ScopedJavaLocalRef<jobject> OfflineItemBridge::CreateOfflineItemList(
+    JNIEnv* env,
+    base::span<const OfflineItem* const> items) {
+  ScopedJavaLocalRef<jobject> jlist =
+      Java_OfflineItemBridge_createArrayList(env);
+  for (const OfflineItem* item : items) {
+    JNI_OfflineItemBridge_createOfflineItemAndMaybeAddToList(env, jlist, *item);
+  }
+  return jlist;
+}
+
+// static
+std::vector<const OfflineItem*> OfflineItemBridge::SelectItemsForJava(
+    base::span<const OfflineItem> items,
+    size_t max_items) {
+  std::vector<const OfflineItem*> kept =
+      base::ToVector(items, [](const OfflineItem& item) { return &item; });
+  if (kept.size() <= max_items) {
+    return kept;
+  }
+  // 0: active, 1: shown by Download Home, 2: usually filtered out by
+  // InvalidStateOfflineItemFilter.java.
+  auto rank = [](const OfflineItem* item) {
+    switch (item->state) {
+      case OfflineItemState::IN_PROGRESS:
+      case OfflineItemState::PENDING:
+      case OfflineItemState::PAUSED:
+        return 0;
+      case OfflineItemState::CANCELLED:
+      case OfflineItemState::FAILED:
+        return 2;
+      default:
+        return item->is_transient || item->externally_removed ? 2 : 1;
+    }
+  };
+  std::ranges::partial_sort(
+      kept, kept.begin() + max_items,
+      [&rank](const OfflineItem* a, const OfflineItem* b) {
+        if (rank(a) != rank(b)) {
+          return rank(a) < rank(b);
+        }
+        return a->creation_time > b->creation_time;
+      });
+  kept.resize(max_items);
+  return kept;
 }
 
 // static

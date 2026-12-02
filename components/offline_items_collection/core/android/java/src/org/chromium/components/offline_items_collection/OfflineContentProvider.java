@@ -52,7 +52,10 @@ public interface OfflineContentProvider {
     /** See OfflineContentProvider::GetItemById(...). */
     void getItemById(ContentId id, Callback<OfflineItem> callback);
 
-    /** See OfflineContentProvider::GetAllItems(). */
+    /**
+     * See OfflineContentProvider::GetAllItems(). Returns at most 1000 items: active downloads
+     * first, then the newest others.
+     */
     void getAllItems(Callback<ArrayList<OfflineItem>> callback);
 
     /** See OfflineContentProvider::GetVisualsForItem(...). */

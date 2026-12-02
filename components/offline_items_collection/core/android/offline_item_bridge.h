@@ -10,6 +10,7 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/containers/span.h"
 #include "components/offline_items_collection/core/offline_item.h"
 #include "components/offline_items_collection/core/update_delta.h"
 
@@ -29,6 +30,16 @@ class OfflineItemBridge {
   static base::android::ScopedJavaLocalRef<jobject> CreateOfflineItemList(
       JNIEnv* env,
       const std::vector<OfflineItem>& items);
+  static base::android::ScopedJavaLocalRef<jobject> CreateOfflineItemList(
+      JNIEnv* env,
+      base::span<const OfflineItem* const> items);
+
+  // Returns pointers to at most |max_items| of |items|, in their original
+  // order when nothing is dropped. Otherwise keeps active downloads first,
+  // then items Download Home shows, then the rest, newest first in each group.
+  static std::vector<const OfflineItem*> SelectItemsForJava(
+      base::span<const OfflineItem> items,
+      size_t max_items);
 
   // Creates a Java UpdateDelta from |update_delta|.
   static base::android::ScopedJavaLocalRef<jobject> CreateUpdateDelta(

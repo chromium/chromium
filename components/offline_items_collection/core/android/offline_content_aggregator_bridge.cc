@@ -77,11 +77,18 @@ void RenameItemCallback(ScopedJavaGlobalRef<jobject> j_callback,
                                        static_cast<int32_t>(result));
 }
 
+// The most items GetAllItems() hands to Java. Marshaling a very large download
+// history can exhaust the Java heap, so Download Home (list, search, filter
+// chips, storage summary) and the availability check see only these.
+constexpr size_t kMaxItemsForJava = 1000;
+
 void RunGetAllItemsCallback(const base::android::JavaRef<jobject>& j_callback,
                             const std::vector<OfflineItem>& items) {
   JNIEnv* env = AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
-      j_callback, OfflineItemBridge::CreateOfflineItemList(env, items));
+      j_callback,
+      OfflineItemBridge::CreateOfflineItemList(
+          env, OfflineItemBridge::SelectItemsForJava(items, kMaxItemsForJava)));
 }
 
 void RunGetItemByIdCallback(const base::android::JavaRef<jobject>& j_callback,
