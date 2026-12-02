@@ -10,7 +10,6 @@
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_detected_face.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_face_detector_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_landmark.h"
@@ -138,22 +137,21 @@ void FaceDetector::OnDetectFaces(
 }
 
 void FaceDetector::OnFaceServiceConnectionError() {
-  for (const auto& request : face_service_requests_) {
+  face_service_.reset();
+
+  HeapHashSet<Member<ScriptPromiseResolver<IDLSequence<DetectedFace>>>>
+      requests;
+  requests.swap(face_service_requests_);
+  for (const auto& request : requests) {
     // Check if callback's resolver is still valid.
     if (!IsInParallelAlgorithmRunnable(request->GetExecutionContext(),
                                        request->GetScriptState())) {
       continue;
     }
-    // Enter into resolver's context to support creating DOMException.
-    ScriptState::Scope script_state_scope(request->GetScriptState());
 
-    request->Reject(V8ThrowDOMException::CreateOrDie(
-        request->GetScriptState()->GetIsolate(),
-        DOMExceptionCode::kNotSupportedError,
-        "Face Detection not implemented."));
+    request->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
+                                    "Face Detection not implemented.");
   }
-  face_service_requests_.clear();
-  face_service_.reset();
 }
 
 void FaceDetector::Trace(Visitor* visitor) const {
