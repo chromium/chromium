@@ -7,6 +7,7 @@
 
 #include <string>
 
+#include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -159,6 +160,9 @@ class PasswordChangeDelegateImpl
 
   void OnTabWillDetach(tabs::TabInterface* tab_interface,
                        tabs::TabInterface::DetachReason reason);
+  void OnTabWillDiscardContents(tabs::TabInterface* tab_interface,
+                                content::WebContents* old_contents,
+                                content::WebContents* new_contents);
 
   void OnLoginStateCheckedWithoutPIResult(LoginCheckResult login_status);
   void OnLoginStateCheckedWithPIResult(LoginCheckResult login_status);
@@ -168,6 +172,10 @@ class PasswordChangeDelegateImpl
   bool IsPrivacyNoticeAcknowledged() const;
 
   void OnCrossOriginNavigationDetected();
+
+  // Cancels any ongoing flow, clears references to `originator_` and
+  // `ui_controller_`, and notifies the owner via `Stop()`.
+  void StopAndClearOriginator();
 
   // Marks an ongoing login check as interrupted, cancels the actuator, and
   // resets all internal helpers.
@@ -213,6 +221,7 @@ class PasswordChangeDelegateImpl
   std::unique_ptr<CrossOriginNavigationObserver> navigation_observer_;
 
   base::CallbackListSubscription tab_will_detach_subscription_;
+  base::CallbackListSubscription tab_will_discard_contents_subscription_;
   // Subscription on the removal or submission of OTP fields in `originator_`.
   // The password change flow may be started directly after submitting a
   // username/password and can only proceed if the user submits an OTP in case

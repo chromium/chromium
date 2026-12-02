@@ -142,6 +142,10 @@ PasswordChangeDelegateImpl::PasswordChangeDelegateImpl(
   tab_will_detach_subscription_ = tab_interface->RegisterWillDetach(
       base::BindRepeating(&PasswordChangeDelegateImpl::OnTabWillDetach,
                           weak_ptr_factory_.GetWeakPtr()));
+  tab_will_discard_contents_subscription_ =
+      tab_interface->RegisterWillDiscardContents(base::BindRepeating(
+          &PasswordChangeDelegateImpl::OnTabWillDiscardContents,
+          weak_ptr_factory_.GetWeakPtr()));
   ui_controller_ =
       std::make_unique<PasswordChangeUIController>(this, tab_interface);
 }
@@ -430,7 +434,21 @@ void PasswordChangeDelegateImpl::OnTabWillDetach(
   base::UmaHistogramEnumeration("PasswordManager.PasswordChange.UserClosedTab",
                                 current_state_);
 
-  // Reset pointers immediately to avoid keeping dangling pointer to the tab.
+  StopAndClearOriginator();
+}
+
+void PasswordChangeDelegateImpl::OnTabWillDiscardContents(
+    tabs::TabInterface* tab_interface,
+    content::WebContents* old_contents,
+    content::WebContents* new_contents) {
+  StopAndClearOriginator();
+}
+
+void PasswordChangeDelegateImpl::StopAndClearOriginator() {
+  // Reset pointers immediately to avoid keeping dangling pointers to the tab or
+  // its `WebContents`.
+  tab_will_detach_subscription_ = {};
+  tab_will_discard_contents_subscription_ = {};
   CancelOngoingFlow();
   originator_ = nullptr;
   ui_controller_.reset();
@@ -541,8 +559,8 @@ PasswordChangeDelegateImpl::GetNewPassword(
 }
 
 void PasswordChangeDelegateImpl::UpdateState(State new_state) {
-  // `OnTabWillDetach()` resets `ui_controller_` synchronously while `this`
-  // stays alive until `DeleteSoon()` runs.
+  // `StopAndClearOriginator()` resets `ui_controller_` synchronously while
+  // `this` stays alive until `DeleteSoon()` runs.
   if (new_state == current_state_ || !ui_controller_) {
     return;
   }
