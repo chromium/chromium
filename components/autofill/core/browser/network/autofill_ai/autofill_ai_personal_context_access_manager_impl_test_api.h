@@ -40,14 +40,6 @@ class AutofillAiPersonalContextAccessManagerImplTestApi {
     manager_->CacheUnmaskedSpiiEntity(std::move(entity));
   }
 
-  void CachePresenceSignal(EntityType type) {
-    manager_->CachePresenceSignal(type);
-  }
-
-  bool IsPresenceSignalCached(EntityType type) const {
-    return manager_->spii_presence_signal_cache_.contains(type);
-  }
-
   std::optional<EntityInstance> ConvertProtoToEntityInstance(
       const personal_context::proto::Entity& entity,
       bool mask_spii = true) {

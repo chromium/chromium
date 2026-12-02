@@ -210,10 +210,6 @@ enum CreditCardSaveManagerObserverEvent : int {
 // Saves a Passport entity with type kServerWallet and returns its GUID.
 + (NSString*)saveServerWalletPassportEntity;
 
-// Marks the Personal Context passport prefetch as pending with a presence
-// signal so that focusing a passport field displays the loading suggestion.
-+ (void)startPersonalContextPassportPrefetch;
-
 // Saves a masked Passport entity with type `kPersonalContext` (Sian), caches
 // its unmasked counterpart for filling, and completes any pending prefetch.
 // Returns `YES` if the entity was saved successfully, or `NO` otherwise.

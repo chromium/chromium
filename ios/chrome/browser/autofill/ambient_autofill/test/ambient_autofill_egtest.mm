@@ -69,15 +69,6 @@ NSString* PersonalContextPassportSuggestionAccessibilityLabel() {
       l10n_util::GetStringUTF16(IDS_AUTOFILL_AI_SUGGESTED_BY_GEMINI));
 }
 
-// Matcher for the "Finding info with Gemini" loading suggestion chip.
-id<GREYMatcher> FetchingAmbientDataChipMatcher() {
-  return grey_allOf(grey_accessibilityLabel(l10n_util::GetNSString(
-                        IDS_AUTOFILL_AI_FETCHING_AMBIENT_DATA)),
-                    grey_ancestor(grey_accessibilityID(
-                        kFormInputAccessoryViewAccessibilityID)),
-                    grey_sufficientlyVisible(), nil);
-}
-
 // Matcher for the Sian (Personal Context) passport suggestion chip.
 id<GREYMatcher> PersonalContextPassportChipMatcher() {
   return grey_allOf(grey_accessibilityLabel(
@@ -158,29 +149,17 @@ void SetUpEligibleUser() {
 
 #pragma mark - Tests
 
-// Tests the full Sian passport flow: showing the "Finding info with Gemini"
-// loading chip while prefetch is in flight, transitioning to the Sian passport
-// suggestion chip once prefetch completes, and filling all passport form fields
-// with the unmasked Sian passport when tapped.
+// Tests the full Sian passport flow: showing the Sian passport suggestion chip
+// when focusing a passport field and filling all passport form fields with the
+// unmasked Sian passport when tapped.
 - (void)testFillPersonalContextPassportForm {
-  [AutofillAppInterface startPersonalContextPassportPrefetch];
+  GREYAssertTrue([AutofillAppInterface savePersonalContextPassportEntity],
+                 @"Failed to save Personal Context passport entity.");
   [self loadPassportPage];
   [self focusPassportNumberField];
 
-  // Verify the "Finding info with Gemini" loading chip appears while prefetch
-  // is pending.
-  [ChromeEarlGrey
-      waitForUIElementToAppearWithMatcher:FetchingAmbientDataChipMatcher()];
-
-  // Complete the prefetch and inject the Sian passport entity.
-  GREYAssertTrue([AutofillAppInterface savePersonalContextPassportEntity],
-                 @"Failed to save Personal Context passport entity.");
-
-  // Verify the Sian passport suggestion chip replaces the loading chip.
   [ChromeEarlGrey
       waitForUIElementToAppearWithMatcher:PersonalContextPassportChipMatcher()];
-  [[EarlGrey selectElementWithMatcher:FetchingAmbientDataChipMatcher()]
-      assertWithMatcher:grey_nil()];
 
   // Tap the Sian passport suggestion chip and verify all passport fields are
   // filled with the unmasked values.

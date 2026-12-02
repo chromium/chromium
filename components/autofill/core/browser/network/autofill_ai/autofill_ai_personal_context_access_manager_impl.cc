@@ -87,7 +87,6 @@ bool IsPersonalContextEligible(
 
 personal_context::proto::ContextMemoryAmbientAutofillRequest
 CreateAmbientAutofillRequest(DenseSet<EntityType> types,
-                             bool return_spii_presence,
                              std::string client_id) {
   personal_context::proto::ContextMemoryAmbientAutofillRequest request;
   for (EntityType type : types) {
@@ -98,9 +97,6 @@ CreateAmbientAutofillRequest(DenseSet<EntityType> types,
   if (base::FeatureList::IsEnabled(
           features::kAutofillAmbientAutofillSpiiCache)) {
     request.set_client_id(std::move(client_id));
-  } else {
-    // Do not request presence if spii cache is enabled.
-    request.set_return_spii_presence(return_spii_presence);
   }
 
   return request;
@@ -224,15 +220,12 @@ void LogRequestLatency(
     base::TimeDelta latency) {
   switch (request_type) {
     using enum AutofillAiPersonalContextAccessManagerImpl::RequestType;
-    case kNonSpiiAndPresence:
+    case kPrefetch:
+      // TODO(crbug.com/548257908): Rename histogram now that prefetching uses a
+      // single request.
       base::UmaHistogramMediumTimes(
           "Autofill.Ai.PersonalContext.RequestLatency."
           "PrefetchNonSpiiAndPresence",
-          latency);
-      break;
-    case kSpiiMasked:
-      base::UmaHistogramMediumTimes(
-          "Autofill.Ai.PersonalContext.RequestLatency.PrefetchSpiiMasked",
           latency);
       break;
     case kSpiiUnmasking:
@@ -301,20 +294,6 @@ std::string_view ExecutionErrorToStringView(
   NOTREACHED();
 }
 
-std::string_view RequestTypeToStringView(
-    AutofillAiPersonalContextAccessManagerImpl::RequestType request_type) {
-  switch (request_type) {
-    using enum AutofillAiPersonalContextAccessManagerImpl::RequestType;
-    case kNonSpiiAndPresence:
-      return "kNonSpiiAndPresence";
-    case kSpiiMasked:
-      return "kSpiiMasked";
-    case kSpiiUnmasking:
-      return "kSpiiUnmasking";
-  }
-  NOTREACHED();
-}
-
 std::string EntityTypesToString(DenseSet<EntityType> types) {
   std::vector<std::string_view> names =
       base::ToVector(types, &EntityType::name_as_string);
@@ -374,16 +353,17 @@ AutofillAiPersonalContextAccessManagerImpl::
 
 void AutofillAiPersonalContextAccessManagerImpl::PrefetchContext(
     DenseSet<EntityType> requested_types) {
-  // Types to request in Request 1 (which includes all non-SPII types and any
-  // SPII types for which we want to check presence signals).
-  DenseSet<EntityType> non_spii_and_presence_to_request;
-  // SPII types for which we want to fetch the actual masked entity data in
-  // Request 2.
-  DenseSet<EntityType> spii_to_request;
+  const bool spii_cache_enabled =
+      base::FeatureList::IsEnabled(features::kAutofillAmbientAutofillSpiiCache);
+  DenseSet<EntityType> types_to_request;
 
   DenseSet<PersonalContextPrefetchTriggerResult> unique_trigger_results;
   LogBuffer trigger_buffer(IsLoggingActive(log_manager_.get()));
   for (EntityType type : requested_types) {
+    if (!spii_cache_enabled && IsPersonalContextSpiiType(type)) {
+      continue;
+    }
+
     PersonalContextPrefetchTriggerResult trigger_result =
         DeterminePrefetchTriggerResult(type);
     unique_trigger_results.insert(trigger_result);
@@ -391,12 +371,8 @@ void AutofillAiPersonalContextAccessManagerImpl::PrefetchContext(
                            << TriggerResultToStringView(trigger_result);
 
     if (trigger_result == PersonalContextPrefetchTriggerResult::kInitiated) {
-      non_spii_and_presence_to_request.insert(type);
       SetTypeStatus(type, RequestStatus::kPending);
-
-      if (IsPersonalContextSpiiType(type)) {
-        spii_to_request.insert(type);
-      }
+      types_to_request.insert(type);
     }
   }
 
@@ -406,63 +382,33 @@ void AutofillAiPersonalContextAccessManagerImpl::PrefetchContext(
 
   LogPersonalContextPrefetchTriggerResults(unique_trigger_results);
 
-  if (non_spii_and_presence_to_request.empty()) {
+  if (types_to_request.empty()) {
     NotifyPrefetchStatusObservers(base::span<const EntityInstance>());
     return;
   }
 
-  const bool has_spii_types = !spii_to_request.empty();
-  const std::string client_id = GetLocalDeviceGuid(device_info_sync_service_);
-
-  // Request 1: collects non-spii entities and asks for spii presence if any of
-  // the requested_types contains SPII types.
-  // If `kAutofillAmbientAutofillSpiiCache` is enabled, presence isn't requested
-  // anymore and spii is part of this request instead.
-  {
-    personal_context::proto::ContextMemoryAmbientAutofillRequest request =
-        CreateAmbientAutofillRequest(non_spii_and_presence_to_request,
-                                     /*return_spii_presence=*/has_spii_types,
-                                     client_id);
-    personal_context_service_->FetchContext(
-        personal_context::proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL,
-        request,
-        /*options=*/{},
-        base::BindOnce(
-            &AutofillAiPersonalContextAccessManagerImpl::
-                OnPrefetchContextRequestComplete,
-            weak_factory_.GetWeakPtr(), non_spii_and_presence_to_request,
-            RequestType::kNonSpiiAndPresence, base::TimeTicks::Now()));
-  }
-
-  // Request 2: collects spii entities without asking for spii presence.
-  // If `kAutofillAmbientAutofillSpiiCache` is enabled, spii is already fetched
-  // in the first request.
-  if (has_spii_types && !base::FeatureList::IsEnabled(
-                            features::kAutofillAmbientAutofillSpiiCache)) {
-    personal_context::proto::ContextMemoryAmbientAutofillRequest request =
-        CreateAmbientAutofillRequest(spii_to_request,
-                                     /*return_spii_presence=*/false, client_id);
-    personal_context_service_->FetchContext(
-        personal_context::proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL,
-        request,
-        /*options=*/{},
-        base::BindOnce(&AutofillAiPersonalContextAccessManagerImpl::
-                           OnPrefetchContextRequestComplete,
-                       weak_factory_.GetWeakPtr(), spii_to_request,
-                       RequestType::kSpiiMasked, base::TimeTicks::Now()));
-  }
+  personal_context::proto::ContextMemoryAmbientAutofillRequest request =
+      CreateAmbientAutofillRequest(
+          types_to_request, GetLocalDeviceGuid(device_info_sync_service_));
+  personal_context_service_->FetchContext(
+      personal_context::proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL, request,
+      /*options=*/{},
+      base::BindOnce(&AutofillAiPersonalContextAccessManagerImpl::
+                         OnPrefetchContextRequestComplete,
+                     weak_factory_.GetWeakPtr(), types_to_request,
+                     base::TimeTicks::Now()));
 }
 
 void AutofillAiPersonalContextAccessManagerImpl::
     OnPrefetchContextRequestComplete(
         DenseSet<EntityType> requested_types,
-        RequestType request_type,
         base::TimeTicks request_start_time,
         personal_context::FetchContextResult result) {
-  LogRequestLatency(request_type, base::TimeTicks::Now() - request_start_time);
+  LogRequestLatency(RequestType::kPrefetch,
+                    base::TimeTicks::Now() - request_start_time);
 
   if (!result.response.has_value()) {
-    HandleFailedResponse(requested_types, request_type, result.response.error(),
+    HandleFailedResponse(requested_types, result.response.error(),
                          result.server_request_id);
     return;
   }
@@ -472,30 +418,19 @@ void AutofillAiPersonalContextAccessManagerImpl::
       parsed_entities = ExtractEntitiesFromResponse(result.response->value());
 
   if (!parsed_entities.has_value()) {
-    HandleFailedResponse(requested_types, request_type, parsed_entities.error(),
+    HandleFailedResponse(requested_types, parsed_entities.error(),
                          result.server_request_id);
     return;
   }
 
-  DenseSet<EntityType> prefetched_types;
-  for (EntityType type : requested_types) {
-    if (base::FeatureList::IsEnabled(
-            features::kAutofillAmbientAutofillSpiiCache) ||
-        request_type == RequestType::kSpiiMasked ||
-        !IsPersonalContextSpiiType(type)) {
-      prefetched_types.insert(type);
-    }
-  }
-
   const size_t parsed_count = parsed_entities->size();
-  const size_t accepted_count = ProcessPrefetchedEntities(
-      prefetched_types, requested_types, std::move(*parsed_entities));
+  const size_t accepted_count =
+      ProcessPrefetchedEntities(requested_types, std::move(*parsed_entities));
 
   LOG_AF(log_manager_.get())
       << LoggingScope::kAutofillAi << LogMessage::kPersonalContextPrefetch
-      << "Response (" << RequestTypeToStringView(request_type) << ") for ["
-      << EntityTypesToString(requested_types) << "]: Success (" << parsed_count
-      << " valid, " << accepted_count
+      << "Response for [" << EntityTypesToString(requested_types)
+      << "]: Success (" << parsed_count << " valid, " << accepted_count
       << " accepted, server_request_id=" << result.server_request_id << ")";
 }
 
@@ -517,15 +452,6 @@ AutofillAiPersonalContextAccessManagerImpl::ExtractEntitiesFromResponse(
   std::vector<ParsedEntity> entities;
   entities.reserve(response.entities_size());
   for (const personal_context::proto::Entity& entity : response.entities()) {
-    if (entity.entity_case() ==
-        personal_context::proto::Entity::kSensitivePiiPresence) {
-      if (std::optional<EntityType> type =
-              ToEntityType(entity.sensitive_pii_presence().type())) {
-        entities.push_back({*type, entity});
-      }
-      continue;
-    }
-
     std::optional<EntityInstance> converted =
         ConvertProtoToEntityInstance(entity, /*mask_spii=*/true);
     if (!converted) {
@@ -700,7 +626,8 @@ AutofillAiPersonalContextAccessManagerImpl::GetPrefetchStatusByEntityType(
 
 bool AutofillAiPersonalContextAccessManagerImpl::ServerHasSpiiPresenceSignal(
     EntityType type) const {
-  return spii_presence_signal_cache_.contains(type);
+  // TODO(crbug.com/548257908): Remove.
+  return false;
 }
 
 void AutofillAiPersonalContextAccessManagerImpl::ResetStateForType(
@@ -721,11 +648,10 @@ void AutofillAiPersonalContextAccessManagerImpl::ResetStateForType(
 }
 
 size_t AutofillAiPersonalContextAccessManagerImpl::ProcessPrefetchedEntities(
-    DenseSet<EntityType> prefetched_types,
     DenseSet<EntityType> requested_types,
     std::vector<ParsedEntity> parsed_entities) {
-  // Evict existing entities for the `prefetched_types`.
-  for (EntityType type : prefetched_types) {
+  // Evict existing entities for the `requested_types`.
+  for (EntityType type : requested_types) {
     LogPrefetchTotalLatency(type);
     ResetStateForType(type);
     SetTypeStatus(type, RequestStatus::kSuccess);
@@ -739,24 +665,13 @@ size_t AutofillAiPersonalContextAccessManagerImpl::ProcessPrefetchedEntities(
   }
 
   // Populates the proto cache and notify observers about the fetched entities.
-  // Also cache presence signals.
   std::vector<EntityInstance> entities;
   entities.reserve(parsed_entities.size());
   const PersonalContextEntityMetadataManager* entity_metadata_manager =
       entity_metadata_observation_.GetSource();
   size_t suppressed_count = 0;
-  size_t cached_signals_count = 0;
   for (ParsedEntity& entity : parsed_entities) {
-    if (const auto* signal =
-            std::get_if<SpiiEntityPresenceSignal>(&entity.instance)) {
-      if (requested_types.contains(*signal)) {
-        CachePresenceSignal(*signal);
-        cached_signals_count++;
-      }
-      continue;
-    }
-
-    EntityInstance& instance = std::get<EntityInstance>(entity.instance);
+    EntityInstance& instance = entity.instance;
     if (!requested_types.contains(instance.type())) {
       LogPersonalContextPrefetchEntityFunnelOutcome(
           instance.type(),
@@ -786,7 +701,7 @@ size_t AutofillAiPersonalContextAccessManagerImpl::ProcessPrefetchedEntities(
   LogEntitySuppressionEntitiesFilteredPerPrefetch(suppressed_count);
   // The funnel outcome of the remaining `entities` is logged by the
   // `EntityDataManager` when it deduplicates them.
-  const size_t accepted_count = entities.size() + cached_signals_count;
+  const size_t accepted_count = entities.size();
   NotifyPrefetchStatusObservers(entities);
   return accepted_count;
 }
@@ -815,30 +730,6 @@ void AutofillAiPersonalContextAccessManagerImpl::CacheUnmaskedSpiiEntity(
       features::kAutofillAmbientAutofillUnmaskedSpiiCacheTTL.Get());
 }
 
-void AutofillAiPersonalContextAccessManagerImpl::CachePresenceSignal(
-    SpiiEntityPresenceSignal signal) {
-  auto [it, inserted] = spii_presence_signal_cache_.insert(signal);
-  if (!inserted) {
-    return;
-  }
-  // Clear the cache entry after `kPrefetchedEntitiesAndSignalsCacheTTL`.
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE,
-      base::BindOnce(
-          [](base::WeakPtr<AutofillAiPersonalContextAccessManagerImpl>
-                 access_manager,
-             const SpiiEntityPresenceSignal signal_to_remove) {
-            if (!access_manager) {
-              return;
-            }
-            // Remove if exists.
-            access_manager->spii_presence_signal_cache_.erase(signal_to_remove);
-          },
-          weak_factory_.GetWeakPtr(), signal),
-      features::kAutofillAmbientAutofillPrefetchedEntitiesAndSignalsCacheTTL
-          .Get());
-}
-
 void AutofillAiPersonalContextAccessManagerImpl::WipeCache() {
   // Invalidate weak pointers to cancel any pending fetches.
   weak_factory_.InvalidateWeakPtrs();
@@ -849,7 +740,6 @@ void AutofillAiPersonalContextAccessManagerImpl::WipeCache() {
   for (const EntityType& type : prefetched_types) {
     ResetStateForType(type);
   }
-  spii_presence_signal_cache_.clear();
 }
 
 void AutofillAiPersonalContextAccessManagerImpl::OnEligibilityStateChanged(
@@ -963,20 +853,14 @@ void AutofillAiPersonalContextAccessManagerImpl::SetTypeStatus(
 
 void AutofillAiPersonalContextAccessManagerImpl::HandleFailedResponse(
     DenseSet<EntityType> requested_types,
-    RequestType request_type,
     personal_context::ContextMemoryError error,
     std::string_view server_request_id) {
   LOG_AF(log_manager_.get())
       << LoggingScope::kAutofillAi << LogMessage::kPersonalContextPrefetch
-      << "Response (" << RequestTypeToStringView(request_type) << ") for ["
-      << EntityTypesToString(requested_types) << "]: Error ("
-      << ExecutionErrorToStringView(error.error())
+      << "Response for [" << EntityTypesToString(requested_types)
+      << "]: Error (" << ExecutionErrorToStringView(error.error())
       << ", server_request_id=" << server_request_id << ")";
   for (EntityType type : requested_types) {
-    if (request_type == RequestType::kNonSpiiAndPresence &&
-        IsPersonalContextSpiiType(type)) {
-      continue;
-    }
     SetTypeStatus(type, RequestStatus::kFailure);
   }
   NotifyPrefetchStatusObservers({});

@@ -59,7 +59,6 @@ using ::base::test::RunOnceCallback;
 using personal_context::ContextMemoryError;
 using ::personal_context::MockPersonalContextEligibilityService;
 using ::personal_context::MockPersonalContextService;
-using ::personal_context::proto::SensitivePiiPresence;
 using ::testing::_;
 using ::testing::AllOf;
 using ::testing::ElementsAre;
@@ -110,29 +109,25 @@ constexpr EntityType kVehicleType{EntityTypeName::kVehicle};
 constexpr EntityType kKnownTravelerNumberType{
     EntityTypeName::kKnownTravelerNumber};
 
-// Checks that ContextMemoryAmbientAutofillRequest matches the `expected_types`
-// and `expected_presence`.
-MATCHER_P2(MatchContextFetchRequest, expected_types, expected_presence, "") {
+// Checks that ContextMemoryAmbientAutofillRequest matches `expected_types`.
+MATCHER_P(MatchContextFetchRequest, expected_types, "") {
   const auto& req = static_cast<
       const personal_context::proto::ContextMemoryAmbientAutofillRequest&>(arg);
 
-  return req.return_spii_presence() == expected_presence &&
-         ExplainMatchResult(UnorderedElementsAreArray(expected_types),
+  return ExplainMatchResult(UnorderedElementsAreArray(expected_types),
                             req.requested_types(), result_listener);
 }
 
-// Checks that ContextMemoryAmbientAutofillRequest matches the `expected_types`,
-// `expected_presence`, and `expected_client_id`.
-MATCHER_P3(MatchContextFetchRequestWithClientId,
+// Checks that ContextMemoryAmbientAutofillRequest matches `expected_types` and
+// `expected_client_id`.
+MATCHER_P2(MatchContextFetchRequestWithClientId,
            expected_types,
-           expected_presence,
            expected_client_id,
            "") {
   const auto& req = static_cast<
       const personal_context::proto::ContextMemoryAmbientAutofillRequest&>(arg);
 
-  return req.return_spii_presence() == expected_presence &&
-         req.client_id() == expected_client_id &&
+  return req.client_id() == expected_client_id &&
          ExplainMatchResult(UnorderedElementsAreArray(expected_types),
                             req.requested_types(), result_listener);
 }
@@ -198,7 +193,8 @@ class AutofillAiPersonalContextAccessManagerImplTest : public testing::Test {
         {{features::kAutofillAmbientAutofill,
           {{features::kAutofillAmbientAutofillSupportedEntityTypes.name,
             kSupportedEntityTypes}}},
-         {features::kAutofillAmbientAutofillFilterEntitiesWithoutSource, {}}},
+         {features::kAutofillAmbientAutofillFilterEntitiesWithoutSource, {}},
+         {features::kAutofillAmbientAutofillSpiiCache, {}}},
         {});
     personal_context::prefs::RegisterProfilePrefs(pref_service_.registry());
     std::unique_ptr<PersonalContextEntityMetadataSyncBridge> bridge =
@@ -270,20 +266,11 @@ class AutofillAiPersonalContextAccessManagerImplTest : public testing::Test {
   //
   // Parameters:
   // - `requested_types`: The list of entity types to prefetch.
-  // - `expected_spii_types`: The subset of `requested_types` that are sensitive
-  //   PII (SPII) and expected to be requested from the backend.
-  // - `non_spii_and_presence_response`: The mocked response for the main
-  //   prefetch request (containing non-SPII entities fully and presence for
-  //   any requested SPII types).
-  // - `spii_response`: The mocked response for the subsequent SPII-specific
-  //   request, if any SPII types are expected.
+  // - `response`: The mocked response for the prefetch request.
   void PrefetchContextSync(
       DenseSet<EntityType> requested_types,
-      DenseSet<EntityType> expected_spii_types,
       const personal_context::proto::ContextMemoryAmbientAutofillResponse&
-          non_spii_and_presence_response,
-      const personal_context::proto::ContextMemoryAmbientAutofillResponse&
-          spii_response = {}) {
+          response = {}) {
     std::vector<personal_context::proto::EntityType> proto_types;
     for (EntityType type : requested_types) {
       if (!access_manager().IsTypePrefetched(type)) {
@@ -292,34 +279,13 @@ class AutofillAiPersonalContextAccessManagerImplTest : public testing::Test {
       }
     }
 
-    std::vector<personal_context::proto::EntityType> proto_spii_types;
-    for (EntityType type : expected_spii_types) {
-      proto_spii_types.push_back(
-          AutofillEntityTypeToPersonalContextEntityType(type));
-    }
-
-    const bool has_spii = !expected_spii_types.empty();
-
-    {
-      InSequence s;
-
+    if (!proto_types.empty()) {
       EXPECT_CALL(
           mock_personal_context_service(),
           FetchContext(
               personal_context::proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL,
-              MatchContextFetchRequest(proto_types, has_spii), _, _))
-          .WillOnce(RunOnceCallback<3>(
-              FetchContextSuccess(non_spii_and_presence_response)));
-
-      if (has_spii) {
-        EXPECT_CALL(
-            mock_personal_context_service(),
-            FetchContext(personal_context::proto::
-                             CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL,
-                         MatchContextFetchRequest(proto_spii_types, false), _,
-                         _))
-            .WillOnce(RunOnceCallback<3>(FetchContextSuccess(spii_response)));
-      }
+              MatchContextFetchRequest(proto_types), _, _))
+          .WillOnce(RunOnceCallback<3>(FetchContextSuccess(response)));
     }
 
     access_manager().PrefetchContext(requested_types);
@@ -328,11 +294,6 @@ class AutofillAiPersonalContextAccessManagerImplTest : public testing::Test {
   // Prefetches a single masked Passport entity and returns its GUID.
   EntityInstance::EntityId PrefetchMaskedPassportAndGetGuid(
       std::string_view passport_number = "P123") {
-    personal_context::proto::ContextMemoryAmbientAutofillResponse
-        presence_response;
-    presence_response.add_entities()
-        ->mutable_sensitive_pii_presence()
-        ->set_type(SensitivePiiPresence::PASSPORT);
     personal_context::proto::ContextMemoryAmbientAutofillResponse spii_response;
     *spii_response.add_entities() = CreatePassportProto(
         {.number = base::UTF8ToUTF16(passport_number).c_str(),
@@ -344,15 +305,68 @@ class AutofillAiPersonalContextAccessManagerImplTest : public testing::Test {
                             MockAutofillAiPersonalContextAccessManagerObserver>
         observation{&local_observer};
     observation.Observe(&access_manager());
-    EXPECT_CALL(local_observer,
-                OnPrefetchContextComplete(_, Optional(IsEmpty())));
-    EXPECT_CALL(local_observer,
-                OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
-        .WillOnce(SaveOptSpanToVector<1>(&entities));
-    PrefetchContextSync({kPassportType}, {kPassportType}, presence_response,
-                        spii_response);
+    ON_CALL(local_observer,
+            OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
+        .WillByDefault(SaveOptSpanToVector<1>(&entities));
+    PrefetchContextSync({kPassportType}, spii_response);
     CHECK_EQ(entities.size(), 1u);
-    return entities[0].guid();
+    return entities.at(0).guid();
+  }
+
+  // Helper to create an encrypted proto entity wrapper.
+  personal_context::proto::Entity CreateEncryptedEntity(
+      std::string_view encrypted_bytes) {
+    personal_context::proto::Entity entity;
+    entity.set_encrypted_entity(std::string(encrypted_bytes));
+    return entity;
+  }
+
+  // Helper to create a decrypted passport proto entity.
+  personal_context::proto::Entity CreateDecryptedPassportEntity(
+      std::string_view passport_number,
+      std::string_view passport_name) {
+    return CreatePassportProto(
+        {.name = base::UTF8ToUTF16(passport_name).c_str(),
+         .number = base::UTF8ToUTF16(passport_number).c_str(),
+         .expiry_date = TodayWithDelta(base::Days(365)).c_str()});
+  }
+
+  // Helper to create a decrypted drivers license proto entity.
+  personal_context::proto::Entity CreateDecryptedDriversLicenseEntity(
+      std::string_view dl_number,
+      std::string_view dl_name) {
+    return CreateDriversLicenseProto(
+        {.name = base::UTF8ToUTF16(dl_name).c_str(),
+         .number = base::UTF8ToUTF16(dl_number).c_str(),
+         .expiration_date = TodayWithDelta(base::Days(365)).c_str()});
+  }
+
+  // Prefetches a single encrypted Passport entity and returns its GUID.
+  EntityInstance::EntityId PrefetchEncryptedPassportAndGetGuid(
+      std::string_view encrypted_bytes = "encrypted_passport_bytes",
+      std::string_view passport_number = "P123",
+      std::string_view passport_name = "John Doe") {
+    personal_context::proto::ContextMemoryAmbientAutofillResponse response;
+    *response.add_entities() = CreateEncryptedEntity(encrypted_bytes);
+
+    ON_CALL(mock_personal_context_service(),
+            DecryptEntity(MatchEncryptedEntity(encrypted_bytes)))
+        .WillByDefault(Return(
+            CreateDecryptedPassportEntity(passport_number, passport_name)));
+
+    std::vector<EntityInstance> entities;
+    MockAutofillAiPersonalContextAccessManagerObserver local_observer;
+    base::ScopedObservation<AutofillAiPersonalContextAccessManagerImpl,
+                            MockAutofillAiPersonalContextAccessManagerObserver>
+        observation{&local_observer};
+    observation.Observe(&access_manager());
+    ON_CALL(local_observer,
+            OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
+        .WillByDefault(SaveOptSpanToVector<1>(&entities));
+
+    PrefetchContextSync({kPassportType}, response);
+    CHECK_EQ(entities.size(), 1u);
+    return entities.at(0).guid();
   }
 
   base::HistogramTester& histogram_tester() { return histogram_tester_; }
@@ -393,7 +407,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest, PrefetchContextSuccess) {
   std::vector<EntityInstance> entities;
   EXPECT_CALL(mock_observer(), OnPrefetchContextComplete)
       .WillOnce(SaveOptSpanToVector<1>(&entities));
-  PrefetchContextSync(requested_types, {}, expected_response);
+  PrefetchContextSync(requested_types, expected_response);
 
   EXPECT_TRUE(access_manager().IsTypePrefetched(kOrderType));
   EXPECT_THAT(entities,
@@ -415,23 +429,19 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
   *response.add_entities() = CreateOrderProto({.id = u"12345",
                                                .date = TodayWithDelta().c_str(),
                                                .merchant_name = u"Amazon"});
-
-  // Add an unrequested kPassport presence signal.
-  personal_context::proto::Entity* passport_presence = response.add_entities();
-  passport_presence->mutable_sensitive_pii_presence()->set_type(
-      SensitivePiiPresence::PASSPORT);
+  // Add an unrequested kPassport entity.
+  *response.add_entities() = CreatePassportProto(
+      {.number = u"P123",
+       .expiry_date = TodayWithDelta(base::Days(365)).c_str()});
 
   std::vector<EntityInstance> entities;
   EXPECT_CALL(mock_observer(), OnPrefetchContextComplete)
       .WillOnce(SaveOptSpanToVector<1>(&entities));
-  PrefetchContextSync({kOrderType}, {}, response);
+  PrefetchContextSync({kOrderType}, response);
 
   // The requested type should be marked as prefetched.
   EXPECT_TRUE(access_manager().IsTypePrefetched(kOrderType));
-
-  // The unrequested kPassport presence signal should NOT be cached.
-  EXPECT_FALSE(
-      test_api(access_manager()).IsPresenceSignalCached(kPassportType));
+  EXPECT_FALSE(access_manager().IsTypePrefetched(kPassportType));
 
   // The returned entities should only contain the requested kOrder.
   EXPECT_THAT(entities,
@@ -461,13 +471,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
       {.number = u"DL98765",
        .expiration_date = TodayWithDelta(base::Days(365)).c_str()});
 
-  personal_context::proto::ContextMemoryAmbientAutofillResponse
-      presence_response;
-  presence_response.add_entities()->mutable_sensitive_pii_presence()->set_type(
-      SensitivePiiPresence::DRIVERS_LICENSE);
-
-  PrefetchContextSync(requested_types, {kDriversLicenseType}, presence_response,
-                      expected_response);
+  PrefetchContextSync(requested_types, expected_response);
 
   // Both should now be prefetched.
   EXPECT_TRUE(access_manager().IsTypePrefetched(kPassportType));
@@ -525,7 +529,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
                         .date = TodayWithDelta().c_str(),
                         .merchant_name = u"Amazon"});
 
-  PrefetchContextSync(requested_types, {}, expected_response);
+  PrefetchContextSync(requested_types, expected_response);
   histogram_tester().ExpectUniqueSample(
       "Autofill.Ai.PersonalContext.Prefetch.TriggerResult",
       PersonalContextPrefetchTriggerResult::kInitiated, 1);
@@ -604,21 +608,17 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
 TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        PrefetchContextTriggerResultLoggingMultipleTypes) {
   personal_context::proto::ContextMemoryAmbientAutofillResponse
-      expected_order_response;
-  *expected_order_response.add_entities() =
+      expected_response;
+  *expected_response.add_entities() =
       CreateOrderProto({.id = u"12345",
                         .date = TodayWithDelta().c_str(),
                         .merchant_name = u"Amazon"});
-
-  personal_context::proto::ContextMemoryAmbientAutofillResponse
-      expected_passport_response;
-  *expected_passport_response.add_entities() = CreatePassportProto(
+  *expected_response.add_entities() = CreatePassportProto(
       {.number = u"12345",
        .expiry_date = TodayWithDelta(base::Days(365)).c_str()});
 
   // Since both types are initiated, we should only log `kInitiated` once.
-  PrefetchContextSync({kOrderType, kPassportType}, {kPassportType},
-                      expected_order_response, expected_passport_response);
+  PrefetchContextSync({kOrderType, kPassportType}, expected_response);
   histogram_tester().ExpectUniqueSample(
       "Autofill.Ai.PersonalContext.Prefetch.TriggerResult",
       PersonalContextPrefetchTriggerResult::kInitiated, 1);
@@ -631,10 +631,6 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
   // Prefetch passport.
   const DenseSet<EntityType> requested_types = {kPassportType};
   personal_context::proto::ContextMemoryAmbientAutofillResponse
-      presence_response;
-  presence_response.add_entities()->mutable_sensitive_pii_presence()->set_type(
-      SensitivePiiPresence::PASSPORT);
-  personal_context::proto::ContextMemoryAmbientAutofillResponse
       expected_response;
   *expected_response.add_entities() = CreatePassportProto(
       {.number = u"P123",
@@ -642,12 +638,9 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
 
   std::vector<EntityInstance> entities;
   EXPECT_CALL(mock_observer(),
-              OnPrefetchContextComplete(_, Optional(IsEmpty())));
-  EXPECT_CALL(mock_observer(),
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
       .WillOnce(SaveOptSpanToVector<1>(&entities));
-  PrefetchContextSync(requested_types, requested_types, presence_response,
-                      expected_response);
+  PrefetchContextSync(requested_types, expected_response);
 
   ASSERT_EQ(entities.size(), 1u);
   EntityInstance::EntityId passport_guid = entities[0].guid();
@@ -673,79 +666,41 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
       base::Milliseconds(456), 1);
 }
 
-// Tests that total prefetch latency for SPII entity types (which require
-// two requests to complete) is correctly recorded when the final request
-// completes.
+// Tests that request latency and total prefetch latency for SPII entity types
+// are correctly recorded when the prefetch request completes.
 TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        PrefetchTotalLatencyLogging_Spii) {
-  personal_context::proto::ContextMemoryAmbientAutofillResponse
-      presence_response;
   personal_context::proto::ContextMemoryAmbientAutofillResponse spii_response;
   *spii_response.add_entities() = CreatePassportProto(
       {.number = u"12345",
        .expiry_date = TodayWithDelta(base::Days(365)).c_str()});
 
-  base::OnceCallback<void(personal_context::FetchContextResult)>
-      presence_callback;
   base::OnceCallback<void(personal_context::FetchContextResult)> spii_callback;
 
-  // Expect Request 1 (collects presence).
   EXPECT_CALL(
       mock_personal_context_service(),
       FetchContext(
           personal_context::proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL,
           MatchContextFetchRequest(
               std::vector<personal_context::proto::EntityType>{
-                  AutofillEntityTypeToPersonalContextEntityType(kPassportType)},
-              true),
-          _, _))
-      .WillOnce(MoveArg<3>(&presence_callback));
-
-  // Expect Request 2 (collects actual SPII entities).
-  EXPECT_CALL(
-      mock_personal_context_service(),
-      FetchContext(
-          personal_context::proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL,
-          MatchContextFetchRequest(
-              std::vector<personal_context::proto::EntityType>{
-                  AutofillEntityTypeToPersonalContextEntityType(kPassportType)},
-              false),
+                  AutofillEntityTypeToPersonalContextEntityType(
+                      kPassportType)}),
           _, _))
       .WillOnce(MoveArg<3>(&spii_callback));
 
   // Trigger prefetch.
   access_manager().PrefetchContext({kPassportType});
 
-  // Fast forward by 100ms.
-  FastForwardBy(base::Milliseconds(100));
+  // Fast forward by 150ms.
+  FastForwardBy(base::Milliseconds(150));
 
-  // Complete Request 1 (collects presence signals).
-  std::move(presence_callback).Run(FetchContextSuccess(presence_response));
-
-  // Verify NonSpiiAndPresence request latency is recorded.
-  histogram_tester().ExpectUniqueTimeSample(
-      "Autofill.Ai.PersonalContext.RequestLatency.PrefetchNonSpiiAndPresence",
-      base::Milliseconds(100), 1);
-  histogram_tester().ExpectTotalCount(
-      "Autofill.Ai.PersonalContext.RequestLatency.PrefetchSpiiMasked", 0);
-  // Total latency is not logged yet.
-  histogram_tester().ExpectTotalCount(
-      "Autofill.Ai.PersonalContext.Prefetch.TotalLatency.Passport", 0);
-
-  // Fast forward by another 50ms (total 150ms).
-  FastForwardBy(base::Milliseconds(50));
-
-  // Complete Request 2 (collects actual entities).
+  // Complete the prefetch request.
   std::move(spii_callback).Run(FetchContextSuccess(spii_response));
 
-  // Verify SpiiMasked request latency is recorded.
+  // Verify request latency and total prefetch latency (150ms) are recorded.
   histogram_tester().ExpectUniqueTimeSample(
-      "Autofill.Ai.PersonalContext.RequestLatency.PrefetchSpiiMasked",
-      base::Milliseconds(150), 1);
-  histogram_tester().ExpectTotalCount(
       "Autofill.Ai.PersonalContext.RequestLatency.PrefetchNonSpiiAndPresence",
-      1);
-  // Verify that the total prefetch latency (150ms) is recorded.
+      base::Milliseconds(150), 1);
   histogram_tester().ExpectUniqueTimeSample(
       "Autofill.Ai.PersonalContext.Prefetch.TotalLatency.Passport",
       base::Milliseconds(150), 1);
@@ -782,7 +737,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
   // Complete the request.
   std::move(callback).Run(FetchContextSuccess(expected_response));
 
-  // Verify NonSpiiAndPresence request latency is recorded.
+  // Verify prefetch request latency is recorded.
   histogram_tester().ExpectUniqueTimeSample(
       "Autofill.Ai.PersonalContext.RequestLatency.PrefetchNonSpiiAndPresence",
       latency, 1);
@@ -799,8 +754,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
 
   // Empty response.
   personal_context::proto::ContextMemoryAmbientAutofillResponse empty_response;
-  PrefetchContextSync(requested_types, {kPassportType}, empty_response,
-                      empty_response);
+  PrefetchContextSync(requested_types, empty_response);
 
   // Both types should be marked as prefetched.
   EXPECT_TRUE(access_manager().IsTypePrefetched(kOrderType));
@@ -821,17 +775,11 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest, PrefetchedEntities_TTL) {
 
   // 2. Prefetch DL at half TTL.
   personal_context::proto::ContextMemoryAmbientAutofillResponse
-      dl_presence_response;
-  dl_presence_response.add_entities()
-      ->mutable_sensitive_pii_presence()
-      ->set_type(SensitivePiiPresence::DRIVERS_LICENSE);
-  personal_context::proto::ContextMemoryAmbientAutofillResponse
       dl_spii_response;
   *dl_spii_response.add_entities() = CreateDriversLicenseProto(
       {.number = u"DL987",
        .expiration_date = TodayWithDelta(base::Days(365)).c_str()});
-  PrefetchContextSync({kDriversLicenseType}, {kDriversLicenseType},
-                      dl_presence_response, dl_spii_response);
+  PrefetchContextSync({kDriversLicenseType}, dl_spii_response);
   EXPECT_TRUE(access_manager().IsTypePrefetched(kPassportType));
   EXPECT_TRUE(access_manager().IsTypePrefetched(kDriversLicenseType));
 
@@ -889,109 +837,6 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
   // Fast forward past TTL (expired).
   FastForwardBy(kUnmaskedSpiiCacheTTL / 2 + base::Seconds(1));
   EXPECT_EQ(GetUnmaskedSpiiEntitySync(passport.guid()), std::nullopt);
-}
-
-// Tests that presence signals are cached with a
-// kPrefetchedEntitiesAndSignalsCacheTTL TTL.
-TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
-       CachePresenceSignal_TTL) {
-  test_api(access_manager()).CachePresenceSignal(kPassportType);
-  EXPECT_TRUE(test_api(access_manager()).IsPresenceSignalCached(kPassportType));
-
-  // Fast forward half TTL (still valid).
-  FastForwardBy(kPrefetchCacheTTL / 2);
-  EXPECT_TRUE(test_api(access_manager()).IsPresenceSignalCached(kPassportType));
-
-  // Fast forward past TTL (expired).
-  FastForwardBy(kPrefetchCacheTTL / 2 + base::Seconds(1));
-  EXPECT_FALSE(
-      test_api(access_manager()).IsPresenceSignalCached(kPassportType));
-}
-
-// Tests that ServerHasSpiiPresenceSignal returns true if presence signals are
-// cached for a type.
-TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
-       ServerHasSpiiPresenceSignal) {
-  EntityInstance passport = test::GetPassportEntityInstance(
-      {.record_type = EntityInstance::RecordType::kPersonalContext});
-
-  // 1. Initially, no data is available.
-  EXPECT_FALSE(access_manager().ServerHasSpiiPresenceSignal(kPassportType));
-
-  // 2. Presence signal cached.
-  test_api(access_manager()).CachePresenceSignal(kPassportType);
-  EXPECT_TRUE(access_manager().ServerHasSpiiPresenceSignal(kPassportType));
-}
-
-// Tests that ServerHasSpiiPresenceSignal remains true even after the masked
-// entity was unmasked (fetched).
-TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
-       ServerHasSpiiPresenceSignal_TrueAfterUnmasking) {
-  // 1. Prefetch (masked) Passport.
-  PrefetchMaskedPassportAndGetGuid();
-  ASSERT_TRUE(access_manager().IsTypePrefetched(kPassportType));
-
-  // Server should have data available after prefetch (presence signal cached).
-  EXPECT_TRUE(access_manager().ServerHasSpiiPresenceSignal(kPassportType));
-}
-
-// Tests that if the masked SPII response finishes first (which populates the
-// prefetch cache and sets the status to Success), a subsequent presence signal
-// response (from the first request) still correctly caches the presence signal,
-// so ServerHasSpiiPresenceSignal() returns true.
-TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
-       PresenceResponseAfterSpiiResponsePopulatesPresenceCache) {
-  base::test::TestFuture<personal_context::FetchContextCallback>
-      presence_callback_future;
-  base::test::TestFuture<personal_context::FetchContextCallback>
-      spii_callback_future;
-
-  std::vector<personal_context::proto::EntityType> expected_types = {
-      personal_context::proto::EntityType::PASSPORT};
-
-  EXPECT_CALL(
-      mock_personal_context_service(),
-      FetchContext(
-          personal_context::proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL,
-          MatchContextFetchRequest(expected_types, true), _, _))
-      .WillOnce(WithArg<3>(InvokeFuture(presence_callback_future)));
-
-  EXPECT_CALL(
-      mock_personal_context_service(),
-      FetchContext(
-          personal_context::proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL,
-          MatchContextFetchRequest(expected_types, false), _, _))
-      .WillOnce(WithArg<3>(InvokeFuture(spii_callback_future)));
-
-  // 1. Trigger the prefetch.
-  access_manager().PrefetchContext({kPassportType});
-
-  // 2. Mock responses.
-  personal_context::proto::ContextMemoryAmbientAutofillResponse spii_response;
-  *spii_response.add_entities() = CreatePassportProto(
-      {.number = u"P123",
-       .expiry_date = TodayWithDelta(base::Days(365)).c_str()});
-
-  personal_context::proto::ContextMemoryAmbientAutofillResponse
-      presence_response;
-  presence_response.add_entities()->mutable_sensitive_pii_presence()->set_type(
-      SensitivePiiPresence::PASSPORT);
-
-  // 3. Complete SPII request (Request 2) first.
-  EXPECT_CALL(mock_observer(),
-              OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))));
-  spii_callback_future.Take().Run(FetchContextSuccess(spii_response));
-
-  EXPECT_TRUE(access_manager().IsTypePrefetched(kPassportType));
-
-  // 4. Complete Presence request (Request 1) second.
-  EXPECT_CALL(mock_observer(),
-              OnPrefetchContextComplete(_, Optional(IsEmpty())));
-  presence_callback_future.Take().Run(FetchContextSuccess(presence_response));
-
-  // `ServerHasSpiiPresenceSignal` should now return true even if the presence
-  // signal arrived after the SPII data was cached.
-  EXPECT_TRUE(access_manager().ServerHasSpiiPresenceSignal(kPassportType));
 }
 
 // Tests that resetting the state for a type evicts any existing prefetched
@@ -1210,14 +1055,12 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
   test_api(access_manager()).CacheUnmaskedSpiiEntity(passport_unmasked);
 
   ASSERT_TRUE(access_manager().IsTypePrefetched(kPassportType));
-  ASSERT_TRUE(access_manager().ServerHasSpiiPresenceSignal(kPassportType));
   ASSERT_EQ(GetUnmaskedSpiiEntitySync(passport_guid), passport_unmasked);
 
   EXPECT_CALL(mock_observer(), OnMaskedEntityTypeEvicted(_, kPassportType));
   access_manager().OnContextSourceDisabled();
 
   EXPECT_FALSE(access_manager().IsTypePrefetched(kPassportType));
-  EXPECT_FALSE(access_manager().ServerHasSpiiPresenceSignal(kPassportType));
   EXPECT_EQ(GetUnmaskedSpiiEntitySync(passport_guid), std::nullopt);
 }
 
@@ -1471,29 +1314,6 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
   EXPECT_EQ(GetUnmaskedSpiiEntitySync(passport.guid()), std::nullopt);
 }
 
-// Tests that presence signals are cached with a configurable TTL.
-TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
-       CachePresenceSignal_TTL_Configurable) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      features::kAutofillAmbientAutofill,
-      {{features::kAutofillAmbientAutofillPrefetchedEntitiesAndSignalsCacheTTL
-            .name,
-        "10m"}});
-
-  test_api(access_manager()).CachePresenceSignal(kPassportType);
-  EXPECT_TRUE(test_api(access_manager()).IsPresenceSignalCached(kPassportType));
-
-  // Fast forward 5 minutes (still valid).
-  FastForwardBy(base::Minutes(5));
-  EXPECT_TRUE(test_api(access_manager()).IsPresenceSignalCached(kPassportType));
-
-  // Fast forward another 6 minutes (expired, Total T = 11m, past the 10m TTL).
-  FastForwardBy(base::Minutes(6));
-  EXPECT_FALSE(
-      test_api(access_manager()).IsPresenceSignalCached(kPassportType));
-}
-
 // Tests that PrefetchContext uses the configurable TTL for cache freshness.
 TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        PrefetchContext_TTL_Configurable) {
@@ -1599,7 +1419,6 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
           MatchContextFetchRequestWithClientId(
               std::vector<personal_context::proto::EntityType>{
                   AutofillEntityTypeToPersonalContextEntityType(kOrderType)},
-              /*expected_presence=*/false,
               /*expected_client_id=*/""),
           _, _));
 
@@ -1627,7 +1446,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
                   _, Optional(ElementsAre(HasAttributeWithValue(
                          AttributeTypeName::kOrderId, u"ORD2")))));
 
-  PrefetchContextSync({kOrderType}, {}, response);
+  PrefetchContextSync({kOrderType}, response);
 
   histogram_tester().ExpectUniqueSample(
       "Autofill.Ai.Suppression.EntitiesFilteredPerPrefetch", 1, 1);
@@ -1646,7 +1465,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
                                                .merchant_name = u"Merchant2"});
 
   EXPECT_CALL(mock_observer(), OnPrefetchContextComplete);
-  PrefetchContextSync({kOrderType}, {}, response);
+  PrefetchContextSync({kOrderType}, response);
 
   InSequence s;
   EXPECT_CALL(mock_observer(),
@@ -1677,7 +1496,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
   entity_metadata_manager().SuppressEntity(order1_instance);
 
   EXPECT_CALL(mock_observer(), OnPrefetchContextComplete);
-  PrefetchContextSync({kOrderType}, {}, response);
+  PrefetchContextSync({kOrderType}, response);
 
   InSequence s;
   EXPECT_CALL(mock_observer(),
@@ -1705,106 +1524,10 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
   entity_metadata_manager().SuppressEntity(passport);
 }
 
-class AutofillAiPersonalContextAccessManagerImplSpiiCacheTest
-    : public AutofillAiPersonalContextAccessManagerImplTest {
- public:
-  AutofillAiPersonalContextAccessManagerImplSpiiCacheTest() = default;
-
-  // Prefetches personal context for `requested_types` in a single request as
-  // expected when `kAutofillAmbientAutofillSpiiCache` is enabled.
-  void PrefetchContextSync(
-      DenseSet<EntityType> requested_types,
-      const personal_context::proto::ContextMemoryAmbientAutofillResponse&
-          response) {
-    std::vector<personal_context::proto::EntityType> proto_types;
-    for (EntityType type : requested_types) {
-      if (!access_manager().IsTypePrefetched(type)) {
-        proto_types.push_back(
-            AutofillEntityTypeToPersonalContextEntityType(type));
-      }
-    }
-
-    if (proto_types.empty()) {
-      access_manager().PrefetchContext(requested_types);
-      return;
-    }
-
-    EXPECT_CALL(
-        mock_personal_context_service(),
-        FetchContext(
-            personal_context::proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL,
-            MatchContextFetchRequest(proto_types, /*expected_presence=*/false),
-            _, _))
-        .WillOnce(RunOnceCallback<3>(FetchContextSuccess(response)));
-
-    access_manager().PrefetchContext(requested_types);
-  }
-
-  // Helper to create an encrypted proto entity wrapper.
-  personal_context::proto::Entity CreateEncryptedEntity(
-      std::string_view encrypted_bytes) {
-    personal_context::proto::Entity entity;
-    entity.set_encrypted_entity(std::string(encrypted_bytes));
-    return entity;
-  }
-
-  // Helper to create a decrypted passport proto entity.
-  personal_context::proto::Entity CreateDecryptedPassportEntity(
-      std::string_view passport_number,
-      std::string_view passport_name) {
-    return CreatePassportProto(
-        {.name = base::UTF8ToUTF16(passport_name).c_str(),
-         .number = base::UTF8ToUTF16(passport_number).c_str(),
-         .expiry_date = TodayWithDelta(base::Days(365)).c_str()});
-  }
-
-  // Helper to create a decrypted drivers license proto entity.
-  personal_context::proto::Entity CreateDecryptedDriversLicenseEntity(
-      std::string_view dl_number,
-      std::string_view dl_name) {
-    return CreateDriversLicenseProto(
-        {.name = base::UTF8ToUTF16(dl_name).c_str(),
-         .number = base::UTF8ToUTF16(dl_number).c_str(),
-         .expiration_date = TodayWithDelta(base::Days(365)).c_str()});
-  }
-
-  // Prefetches a single encrypted Passport entity and returns its GUID.
-  EntityInstance::EntityId PrefetchEncryptedPassportAndGetGuid(
-      std::string_view encrypted_bytes = "encrypted_passport_bytes",
-      std::string_view passport_number = "P123",
-      std::string_view passport_name = "John Doe") {
-    personal_context::proto::ContextMemoryAmbientAutofillResponse response;
-    *response.add_entities() = CreateEncryptedEntity(encrypted_bytes);
-
-    ON_CALL(mock_personal_context_service(),
-            DecryptEntity(MatchEncryptedEntity(encrypted_bytes)))
-        .WillByDefault(Return(
-            CreateDecryptedPassportEntity(passport_number, passport_name)));
-
-    std::vector<EntityInstance> entities;
-    MockAutofillAiPersonalContextAccessManagerObserver local_observer;
-    base::ScopedObservation<AutofillAiPersonalContextAccessManagerImpl,
-                            MockAutofillAiPersonalContextAccessManagerObserver>
-        observation{&local_observer};
-    observation.Observe(&access_manager());
-    ON_CALL(local_observer,
-            OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
-        .WillByDefault(SaveOptSpanToVector<1>(&entities));
-
-    PrefetchContextSync({kPassportType}, response);
-    CHECK_EQ(entities.size(), 1u);
-    return entities.at(0).guid();
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_{
-      features::kAutofillAmbientAutofillSpiiCache};
-};
-
 // Tests that `PrefetchContext` populates the `client_id` field of
 // `ContextMemoryAmbientAutofillRequest` using the cache GUID retrieved from
 // `DeviceInfoSyncService`.
-TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
+TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        PrefetchContext_PopulatesClientIdFromCacheGuid) {
   EXPECT_CALL(
       mock_personal_context_service(),
@@ -1813,7 +1536,6 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
           MatchContextFetchRequestWithClientId(
               std::vector<personal_context::proto::EntityType>{
                   AutofillEntityTypeToPersonalContextEntityType(kOrderType)},
-              /*expected_presence=*/false,
               /*expected_client_id=*/
               fake_device_info_sync_service()
                   .GetLocalDeviceInfoProvider()
@@ -1825,9 +1547,8 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
 }
 
 // Tests that when `kAutofillAmbientAutofillSpiiCache` is enabled, prefetching
-// SPII types sends a single request that does not ask for SPII presence, and
-// directly marks the type as prefetched.
-TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
+// SPII types sends a single request and directly marks the type as prefetched.
+TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        PrefetchContext_SpiiTypesOnlySendsSingleRequestWithMaskedSpii) {
   const DenseSet<EntityType> requested_types = {kPassportType};
 
@@ -1858,9 +1579,8 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
 }
 
 // Tests that prefetching a mix of non-SPII and SPII types sends a single
-// request containing all types without requesting presence, and marks all types
-// as prefetched.
-TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
+// request containing all types and marks all types as prefetched.
+TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        PrefetchContext_MixedTypesOnlySendsSingleRequest) {
   const DenseSet<EntityType> requested_types = {kOrderType, kPassportType};
 
@@ -1901,7 +1621,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
 
 // Tests that if decrypting an encrypted entity fails, the entity is dropped,
 // but the requested type is still marked as prefetched.
-TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
+TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        PrefetchContext_EncryptedEntityDecryptionFails) {
   const DenseSet<EntityType> requested_types = {kPassportType};
 
@@ -1925,7 +1645,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
 
 // Tests that if the decrypted entity type was not in `requested_types`,
 // it is filtered out and not returned to observers.
-TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
+TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        PrefetchContext_FiltersUnrequestedDecryptedTypes) {
   const DenseSet<EntityType> requested_types = {kPassportType};
 
@@ -1949,7 +1669,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
 }
 
 // Tests prefetching multiple encrypted entities in the same response.
-TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
+TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        PrefetchContext_MultipleEncryptedEntities) {
   const DenseSet<EntityType> requested_types = {kPassportType,
                                                 kDriversLicenseType};
@@ -1987,8 +1707,8 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
 
 // Tests that prefetched encrypted entities expire after the 30-minute TTL and
 // can no longer be unmasked once evicted.
-TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
-       PrefetchedEntities_TTL) {
+TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
+       PrefetchedEncryptedEntities_TTL) {
   EntityInstance::EntityId passport_guid =
       PrefetchEncryptedPassportAndGetGuid("enc_bytes", "P123", "John Doe");
   EXPECT_TRUE(access_manager().IsTypePrefetched(kPassportType));
@@ -2010,7 +1730,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
 // Tests that wiping the cache (e.g. when disabling the Personal Context toggle)
 // evicts encrypted protos so they cannot be unmasked or resurrected via
 // `OnEntitySuppressionsChanged`.
-TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
+TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        WipeCacheEvictsEncryptedProtoAndPreventsResurrection) {
   EntityInstance::EntityId passport_guid =
       PrefetchEncryptedPassportAndGetGuid("enc_bytes", "P123", "John Doe");
@@ -2035,7 +1755,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
 // Tests that re-prefetching encrypted entities after TTL expiry evicts prior
 // encrypted protos so `OnEntitySuppressionsChanged` does not re-emit stale
 // entries from earlier prefetches.
-TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
+TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        RePrefetchAfterTtlExpiryReplacesEncryptedProto) {
   EntityInstance::EntityId first_guid =
       PrefetchEncryptedPassportAndGetGuid("enc_bytes_1", "P111", "John Doe");
@@ -2058,7 +1778,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
 // Tests that GetUnmaskedSpiiEntity decrypts and unmasks the entity locally
 // on the first call, and serves it from cache on subsequent calls when
 // SpiiCache is enabled.
-TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
+TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        GetUnmaskedSpiiEntity_SpiiCacheEnabled_Success) {
   EntityInstance::EntityId passport_guid =
       PrefetchEncryptedPassportAndGetGuid("enc_bytes", "P123", "John Doe");
@@ -2089,7 +1809,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
 
 // Tests that if local decryption fails during GetUnmaskedSpiiEntity, it
 // returns nullopt.
-TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
+TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        GetUnmaskedSpiiEntity_SpiiCacheEnabled_DecryptionFailure) {
   EntityInstance::EntityId passport_guid =
       PrefetchEncryptedPassportAndGetGuid("enc_bytes", "P123", "John Doe");
@@ -2107,11 +1827,6 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplSpiiCacheTest,
 TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        PrefetchPassport_ValidatesTtlAndImportConstraints) {
   SetClockToDate("2025-06-01 12:00:00");
-  personal_context::proto::ContextMemoryAmbientAutofillResponse
-      presence_response;
-  presence_response.add_entities()->mutable_sensitive_pii_presence()->set_type(
-      SensitivePiiPresence::PASSPORT);
-
   personal_context::proto::ContextMemoryAmbientAutofillResponse spii_response;
   *spii_response.add_entities() =
       CreatePassportProto({.number = u"VALID", .expiry_date = u"2025-06-01"});
@@ -2125,13 +1840,10 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
 
   std::vector<EntityInstance> entities;
   EXPECT_CALL(mock_observer(),
-              OnPrefetchContextComplete(_, Optional(IsEmpty())));
-  EXPECT_CALL(mock_observer(),
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
       .WillOnce(SaveOptSpanToVector<1>(&entities));
 
-  PrefetchContextSync({kPassportType}, {kPassportType}, presence_response,
-                      spii_response);
+  PrefetchContextSync({kPassportType}, spii_response);
   ASSERT_EQ(entities.size(), 1u);
   EXPECT_EQ(entities[0]
                 .attribute(AttributeType(AttributeTypeName::kPassportNumber))
@@ -2142,11 +1854,6 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
 TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        PrefetchDriversLicense_ValidatesTtlAndImportConstraints) {
   SetClockToDate("2025-06-01 12:00:00");
-  personal_context::proto::ContextMemoryAmbientAutofillResponse
-      presence_response;
-  presence_response.add_entities()->mutable_sensitive_pii_presence()->set_type(
-      SensitivePiiPresence::DRIVERS_LICENSE);
-
   personal_context::proto::ContextMemoryAmbientAutofillResponse spii_response;
   *spii_response.add_entities() = CreateDriversLicenseProto(
       {.number = u"VALID", .expiration_date = u"2025-06-01"});
@@ -2160,13 +1867,10 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
 
   std::vector<EntityInstance> entities;
   EXPECT_CALL(mock_observer(),
-              OnPrefetchContextComplete(_, Optional(IsEmpty())));
-  EXPECT_CALL(mock_observer(),
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
       .WillOnce(SaveOptSpanToVector<1>(&entities));
 
-  PrefetchContextSync({kDriversLicenseType}, {kDriversLicenseType},
-                      presence_response, spii_response);
+  PrefetchContextSync({kDriversLicenseType}, spii_response);
   ASSERT_EQ(entities.size(), 1u);
   EXPECT_EQ(
       entities[0]
@@ -2179,11 +1883,6 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        PrefetchNationalId_ValidatesTtlAndImportConstraints) {
   SetClockToDate("2025-06-01 12:00:00");
   const EntityType nid_type(EntityTypeName::kNationalIdCard);
-  personal_context::proto::ContextMemoryAmbientAutofillResponse
-      presence_response;
-  presence_response.add_entities()->mutable_sensitive_pii_presence()->set_type(
-      SensitivePiiPresence::NATIONAL_ID);
-
   personal_context::proto::ContextMemoryAmbientAutofillResponse spii_response;
   *spii_response.add_entities() =
       CreateNationalIdProto({.number = u"VALID", .expiry_date = u"2025-06-01"});
@@ -2197,12 +1896,10 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
 
   std::vector<EntityInstance> entities;
   EXPECT_CALL(mock_observer(),
-              OnPrefetchContextComplete(_, Optional(IsEmpty())));
-  EXPECT_CALL(mock_observer(),
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
       .WillOnce(SaveOptSpanToVector<1>(&entities));
 
-  PrefetchContextSync({nid_type}, {nid_type}, presence_response, spii_response);
+  PrefetchContextSync({nid_type}, spii_response);
   ASSERT_EQ(entities.size(), 1u);
   EXPECT_EQ(
       entities[0]
@@ -2231,7 +1928,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
       .WillOnce(SaveOptSpanToVector<1>(&entities));
 
-  PrefetchContextSync({kOrderType}, /*expected_spii_types=*/{}, response);
+  PrefetchContextSync({kOrderType}, response);
   ASSERT_EQ(entities.size(), 1u);
   EXPECT_EQ(entities[0]
                 .attribute(AttributeType(AttributeTypeName::kOrderId))
@@ -2265,7 +1962,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
       .WillOnce(SaveOptSpanToVector<1>(&entities));
 
-  PrefetchContextSync({shipment_type}, /*expected_spii_types=*/{}, response);
+  PrefetchContextSync({shipment_type}, response);
   ASSERT_EQ(entities.size(), 1u);
   EXPECT_EQ(
       entities[0]
@@ -2313,7 +2010,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
       .WillOnce(SaveOptSpanToVector<1>(&entities));
 
-  PrefetchContextSync({flight_type}, /*expected_spii_types=*/{}, response);
+  PrefetchContextSync({flight_type}, response);
   ASSERT_EQ(entities.size(), 1u);
   EXPECT_EQ(entities[0]
                 .attribute(AttributeType(
@@ -2337,7 +2034,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
       .WillOnce(SaveOptSpanToVector<1>(&entities));
 
-  PrefetchContextSync({vehicle_type}, /*expected_spii_types=*/{}, response);
+  PrefetchContextSync({vehicle_type}, response);
   EXPECT_EQ(entities.size(), 1u);
   EXPECT_EQ(
       entities[0]
@@ -2362,21 +2059,17 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
       .Times(0);
 
-  PrefetchContextSync(requested_types, /*expected_spii_types=*/{}, response);
+  PrefetchContextSync(requested_types, response);
 }
 
 TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
        Prefetch_RecordsEntityValidationResultMetrics) {
   SetClockToDate("2025-06-01 12:00:00");
 
-  personal_context::proto::ContextMemoryAmbientAutofillResponse
-      presence_response;
-  presence_response.add_entities()->mutable_sensitive_pii_presence()->set_type(
-      SensitivePiiPresence::PASSPORT);
+  personal_context::proto::ContextMemoryAmbientAutofillResponse response;
 
-  // Non-SPII response (first request).
   // 1. Expired Order -> kFailedTtlExpired
-  *presence_response.add_entities() = CreateOrderProto(
+  *response.add_entities() = CreateOrderProto(
       {.id = u"EXPIRED", .date = u"2025-02-01", .merchant_name = u"Store"});
   // 2. Order with malformed date -> kFailedTtlInvalidDate
   personal_context::proto::Entity malformed_order =
@@ -2384,35 +2077,30 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
   malformed_order.mutable_order()->mutable_order_date()->set_year(2025);
   malformed_order.mutable_order()->mutable_order_date()->set_month(6);
   malformed_order.mutable_order()->mutable_order_date()->set_day(32);
-  *presence_response.add_entities() = std::move(malformed_order);
+  *response.add_entities() = std::move(malformed_order);
   // 3. Vehicle missing import constraints (no VIN and no plate) ->
   // kFailedImportConstraints
-  *presence_response.add_entities() =
+  *response.add_entities() =
       CreateVehicleProto({.plate = nullptr, .number = nullptr});
   // 4. Unsupported Entity (KTN) -> kUnsupportedEntityType
-  personal_context::proto::Entity* ktn = presence_response.add_entities();
+  personal_context::proto::Entity* ktn = response.add_entities();
   ktn->mutable_known_traveler_number()->set_number("KTN123");
   ktn->mutable_known_traveler_number()->set_name("Alice");
-
-  // SPII response (second request).
-  personal_context::proto::ContextMemoryAmbientAutofillResponse spii_response;
   // 5. Passport missing expiry date -> kFailedTtlMissingDate
-  *spii_response.add_entities() =
+  *response.add_entities() =
       CreatePassportProto({.number = u"NO_EXPIRY", .expiry_date = nullptr});
   // 6. Valid Passport -> kValid
-  *spii_response.add_entities() =
+  *response.add_entities() =
       CreatePassportProto({.number = u"VALID", .expiry_date = u"2025-06-01"});
 
   std::vector<EntityInstance> entities;
-  EXPECT_CALL(mock_observer(),
-              OnPrefetchContextComplete(_, Optional(IsEmpty())));
   EXPECT_CALL(mock_observer(),
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
       .WillOnce(SaveOptSpanToVector<1>(&entities));
 
   PrefetchContextSync(
       {kPassportType, kOrderType, kVehicleType, kKnownTravelerNumberType},
-      {kPassportType}, presence_response, spii_response);
+      response);
 
   // Only the valid passport should survive.
   ASSERT_EQ(entities.size(), 1u);
@@ -2509,7 +2197,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))))
       .WillOnce(SaveOptSpanToVector<1>(&entities));
 
-  PrefetchContextSync({kOrderType}, /*expected_spii_types=*/{}, response);
+  PrefetchContextSync({kOrderType}, response);
 
   ASSERT_EQ(entities.size(), 1u);
   EXPECT_THAT(entities[0], HasAttributeWithValue(AttributeTypeName::kOrderId,
@@ -2579,8 +2267,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
   EXPECT_CALL(mock_observer(),
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))));
 
-  PrefetchContextSync({kOrderType, kVehicleType}, /*expected_spii_types=*/{},
-                      response);
+  PrefetchContextSync({kOrderType, kVehicleType}, response);
 
   static constexpr std::string_view kSourceCountMetric =
       "Autofill.Ai.PersonalContext.Prefetch.EntitySourceCount";
@@ -2604,7 +2291,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
 
   EXPECT_CALL(mock_observer(),
               OnPrefetchContextComplete(_, Optional(IsEmpty())));
-  PrefetchContextSync({kOrderType}, /*expected_spii_types=*/{}, response);
+  PrefetchContextSync({kOrderType}, response);
 
   histogram_tester().ExpectUniqueSample(
       "Autofill.Ai.PersonalContext.Prefetch.EntityFunnel",
@@ -2625,7 +2312,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
 
   EXPECT_CALL(mock_observer(),
               OnPrefetchContextComplete(_, Optional(IsEmpty())));
-  PrefetchContextSync({kOrderType}, /*expected_spii_types=*/{}, response);
+  PrefetchContextSync({kOrderType}, response);
 
   histogram_tester().ExpectUniqueSample(
       "Autofill.Ai.PersonalContext.Prefetch.EntityFunnel",
@@ -2644,7 +2331,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
 
   EXPECT_CALL(mock_observer(),
               OnPrefetchContextComplete(_, Optional(IsEmpty())));
-  PrefetchContextSync({kOrderType}, /*expected_spii_types=*/{}, response);
+  PrefetchContextSync({kOrderType}, response);
 
   // The vehicle is valid and only dropped because its type was not requested.
   histogram_tester().ExpectUniqueSample(
@@ -2669,7 +2356,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
 
   EXPECT_CALL(mock_observer(),
               OnPrefetchContextComplete(_, Optional(IsEmpty())));
-  PrefetchContextSync({kOrderType}, /*expected_spii_types=*/{}, response);
+  PrefetchContextSync({kOrderType}, response);
 
   histogram_tester().ExpectUniqueSample(
       "Autofill.Ai.PersonalContext.Prefetch.EntityFunnel",
@@ -2689,7 +2376,7 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
 
   EXPECT_CALL(mock_observer(),
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))));
-  PrefetchContextSync({kOrderType}, /*expected_spii_types=*/{}, response);
+  PrefetchContextSync({kOrderType}, response);
 
   histogram_tester().ExpectTotalCount(
       "Autofill.Ai.PersonalContext.Prefetch.EntityFunnel", 0);
@@ -2729,15 +2416,14 @@ TEST_F(AutofillAiPersonalContextAccessManagerImplTest,
         .WillOnce([](const base::DictValue& entry) {
           const std::string log_str = entry.DebugString();
           EXPECT_THAT(log_str, HasSubstr("PersonalContextPrefetch"));
-          EXPECT_THAT(log_str,
-                      HasSubstr("Response (kNonSpiiAndPresence) for [Order]"));
+          EXPECT_THAT(log_str, HasSubstr("Response for [Order]"));
           EXPECT_THAT(log_str, HasSubstr("Success (1 valid, 1 accepted"));
         });
   }
 
   EXPECT_CALL(mock_observer(),
               OnPrefetchContextComplete(_, Optional(Not(IsEmpty()))));
-  PrefetchContextSync({kOrderType}, /*expected_spii_types=*/{}, response);
+  PrefetchContextSync({kOrderType}, response);
 }
 
 }  // namespace

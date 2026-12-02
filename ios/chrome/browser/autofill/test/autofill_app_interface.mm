@@ -813,18 +813,6 @@ class FakeCreditCardServer : public CreditCardSaveManager::ObserverForTest {
   return base::SysUTF8ToNSString(guid_str);
 }
 
-+ (void)startPersonalContextPassportPrefetch {
-  autofill::AutofillAiPersonalContextAccessManagerImpl* accessManager =
-      [self personalContextAccessManager];
-  CHECK(accessManager);
-  autofill::EntityType passportType(autofill::EntityTypeName::kPassport);
-  autofill::test_api(*accessManager)
-      .SetTypeStatus(passportType,
-                     autofill::AutofillAiPersonalContextAccessManager::
-                         RequestStatus::kPending);
-  autofill::test_api(*accessManager).CachePresenceSignal(passportType);
-}
-
 + (BOOL)savePersonalContextPassportEntity {
   autofill::EntityDataManager* entityDataManager = [self entityDataManager];
   autofill::AutofillAiPersonalContextAccessManagerImpl* accessManager =
