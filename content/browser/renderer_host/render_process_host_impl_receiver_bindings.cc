@@ -85,10 +85,6 @@
 #include "components/services/font_data/font_data_service_impl.h"
 #endif
 
-#if BUILDFLAG(ENABLE_PLUGINS)
-#include "content/browser/renderer_host/plugin_registry_impl.h"
-#endif
-
 #if BUILDFLAG(USE_MINIKIN_HYPHENATION)
 #include "content/browser/hyphenation/hyphenation_impl.h"
 #endif
@@ -291,11 +287,6 @@ void RenderProcessHostImpl::RegisterMojoInterfaces() {
                           storage_partition_impl_->GetBlobRegistry(), GetID()));
 
 #if BUILDFLAG(ENABLE_PLUGINS)
-  // Initialization can happen more than once (in the case of a child process
-  // crash), but we don't want to lose the plugin registry in this case.
-  if (!plugin_registry_) {
-    plugin_registry_ = std::make_unique<PluginRegistryImpl>(GetID());
-  }
   AddUIThreadInterface(
       registry.get(),
       base::BindRepeating(&RenderProcessHostImpl::BindPluginRegistry,

@@ -2914,6 +2914,9 @@ void RenderProcessHostImpl::CreateMediaLogRecordHost(
 #if BUILDFLAG(ENABLE_PLUGINS)
 void RenderProcessHostImpl::BindPluginRegistry(
     mojo::PendingReceiver<blink::mojom::PluginRegistry> receiver) {
+  if (!plugin_registry_) {
+    plugin_registry_ = std::make_unique<PluginRegistryImpl>(GetID());
+  }
   plugin_registry_->Bind(std::move(receiver));
 }
 #endif
