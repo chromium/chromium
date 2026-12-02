@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Ketuk “Privasi &amp; Keamanan”.</translation>
 <translation id="1411386976162024013">Penelusuran visual Lens</translation>
 <translation id="1414315029670184034">Jangan izinkan situs menggunakan kamera Anda</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> ingin mendownload file dan membukanya di Wallet Anda.</translation>
 <translation id="1426410128494586442">Ya</translation>
 <translation id="1430915738399379752">Cetak</translation>
 <translation id="1433478348197382180">Mode Baca</translation>
@@ -2594,6 +2595,7 @@ Anda dapat memulai ulang kapan saja.</translation>
 <translation id="8909459547399237818">Pilih Pengelola Sandi, lalu ketuk Tambahkan Widget</translation>
 <translation id="891282356902782456">Sandi ini hanya disimpan ke perangkat ini. Untuk menggunakannya di perangkat lain, simpan sandi di Akun Google Anda, <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Tutup semua</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> ingin mendownload file dan menambahkannya ke kalender Anda.</translation>
 <translation id="892185197271200809">Semua orang akan langsung kehilangan akses ke grup tab “<ph name="GROUP_NAME" />", dan grup tersebut akan dihapus dari semua perangkat</translation>
 <translation id="8923178205567790913">Sandi</translation>
 <translation id="8926498511977337209">Menjelajah dalam mode Samaran</translation>

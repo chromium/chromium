@@ -969,6 +969,11 @@ La "Entrada del usuario" se define con las APIs del sistema operativo y comprend
       Si estableces la política como falsa, los usuarios no podrán agregar ni configurar sus propias impresoras. Tampoco podrán imprimir documentos con las impresoras configuradas previamente.
       </translation>
 <translation id="1613327425322354195">Informar el estado de seguridad del dispositivo</translation>
+<translation id="1613552398317518165">Esta política dejó de estar disponible y no tiene efecto. Las solicitudes de búsqueda predeterminadas siempre se envían con el método GET, por lo que nunca se aplican los parámetros que especifica esta política. En su lugar, usa <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POLICY_NAME" /> para configurar la URL de búsqueda, incluido el marcador de posición <ph name="SEARCH_TERM_MARKER" />.
+
+Los parámetros POST solo se admiten para la búsqueda con imágenes, a través de <ph name="DEFAULT_SEARCH_PROVIDER_IMAGE_URL_POST_PARMS_POLICY_NAME" />.
+
+Anteriormente, si se activaba <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" />, la finalidad de establecer <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POST_PARAMS_POLICY_NAME" /> era especificar los parámetros cuando se buscaba una URL con POST, como pares nombre-valor separados por comas.</translation>
 <translation id="1615221548356595305">Permitir la integración de conexiones HTTP/2 para estos hosts incluso cuando se usan certificados de cliente</translation>
 <translation id="1616280227447957376">Permite continuar desde la página de advertencia de SSL en orígenes específicos</translation>
 <translation id="1617235075406854669">Habilita la eliminación del historial de descargas y del navegador.</translation>
@@ -6183,6 +6188,11 @@ Esta política no tendrá ningún efecto si estableces la política <ph name="DE
 <translation id="4725801978265372736">Solicitar que el nombre del usuario local y el propietario del host de acceso remoto coincidan</translation>
 <translation id="4726228171190098009">No permitir que el dispositivo solicite usar powerwash</translation>
 <translation id="4726895359147376813">Asigna desde IDs persistentes hasta opciones de configuración de VM</translation>
+<translation id="473189306848333308">Esta política dejó de estar disponible y no tiene efecto. Las solicitudes de sugerencias siempre se envían con el método GET, por lo que nunca se aplican los parámetros que especifica esta política. En su lugar, usa <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POLICY_NAME" /> para configurar la URL de sugerencias, incluido el marcador de posición <ph name="SEARCH_TERM_MARKER" />.
+
+Los parámetros POST solo se admiten para la búsqueda con imágenes, a través de <ph name="DEFAULT_SEARCH_PROVIDER_IMAGE_URL_POST_PARMS_POLICY_NAME" />.
+
+Anteriormente, si se activaba <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" />, la finalidad de establecer <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POST_PARAMS_POLICY_NAME" /> era especificar los parámetros durante la búsqueda de sugerencias con POST, como pares nombre-valor separados por comas.</translation>
 <translation id="4732069502693984686">Habilitar la captura de pantalla automática de varias pantallas</translation>
 <translation id="4733471537137819387">Políticas relacionadas con la autenticación de HTTP integrada</translation>
 <translation id="4737832614429402441">Usar el valor predeterminado para el acuerdo de claves poscuántico en TLS</translation>
@@ -9668,9 +9678,6 @@ Si la estableces como falsa o no la estableces, se usará el comportamiento pred
 Si no estableces la política, su comportamiento se determina según la política <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" />.
 
 Para obtener más información sobre el manejo de datos de las funciones potenciadas por IA generativa, consulta https://support.google.com/chrome/a?p=generative_ai_settings.</translation>
-<translation id="6752711782954612641">Si activas <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" />, establecer <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POST_PARAMS_POLICY_NAME" /> especificará los parámetros para la búsqueda de una URL con POST. Se compone de pares de nombre y valor separados por comas. Si un valor es un parámetro de plantilla, como <ph name="SEARCH_TERM_MARKER" />, se reemplazará por datos de términos de búsqueda reales.
-
-      Si no estableces <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POST_PARAMS_POLICY_NAME" />, se enviarán solicitudes de búsqueda con el método GET.</translation>
 <translation id="6757413365906304125">Esta política determina el comportamiento para volver a asignar las teclas RePág/AvPág en
 la subpágina "teclas de reasignación". La subpágina "teclas de reasignación" permite a los usuarios
 personalizar las teclas del teclado. Si la habilitas, esta política evita que los usuarios
@@ -12244,9 +12251,6 @@ Si no la estableces, el control con gestos faciales estará inicialmente inhabil
       Si se habilita esta política, no se programarán otros procesos en el mismo núcleo de CPU cuando se ejecute el proceso de renderización.
       Si inhabilitas esta política, todos los demás procesos se pueden programar en el mismo núcleo de CPU si se está ejecutando un proceso de renderizador en él.
       Si no se establece esta política, todos los demás procesos se pueden programar en el mismo núcleo de CPU si un proceso de renderizador se está ejecutando en el núcleo. Esta configuración predeterminada puede variar según la versión de <ph name="PRODUCT_NAME" />, las pruebas de campo actualmente en ejecución y la plataforma.</translation>
-<translation id="8337114537412769126">Si activas <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" />, establecer <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POST_PARAMS_POLICY_NAME" /> especificará los parámetros durante la búsqueda de sugerencias con POST. Se compone de pares de nombre y valor separados por comas. Si un valor es un parámetro de plantilla, como <ph name="SEARCH_TERM_MARKER" />, se reemplazará por datos de términos de búsqueda reales.
-
-      Si no estableces <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POST_PARAMS_POLICY_NAME" />, se enviarán las solicitudes de búsqueda de sugerencias con el método GET.</translation>
 <translation id="8337200442224446773">Impedir la aleatorización del grupo de sockets para los proxies</translation>
 <translation id="8337961007759352651">Las secuencias de comandos para workers (web workers, service workers, etc.) requieren un tipo de MIME de JavaScript, como <ph name="MIMETYPE_TEXT_JAVASCRIPT" />. Se rechazarán las secuencias de comandos para workers con tipos de MIME heredados, como <ph name="MIMETYPE_TEXT_ASCII" />.</translation>
 <translation id="8339089771335211509">WebRTC solo utilizará la interfaz mediante una conexión pública, pero no se conectará mediante direcciones IP privadas.</translation>

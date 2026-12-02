@@ -505,6 +505,15 @@ Jika kebijakan ini disetel ke PromptInTab, tab baru dengan halaman login Google 
 <translation id="1386369130542976774">Menentukan interval mingguan saat perangkat ChromeOS tidak dapat digunakan</translation>
 <translation id="138847842893090358">Melaporkan status update OS</translation>
 <translation id="1389138080311956934">Penghematan memori maksimum.</translation>
+<translation id="1389862042962362405">Mencegah penghapusan cookie <ph name="YOUTUBE_PRODUCT_NAME" /> secara manual.
+
+Kebijakan ini dimaksudkan untuk mencegah pengguna mengakses <ph name="YOUTUBE_PRODUCT_NAME" /> yang tidak sah setelah menghapus cookie <ph name="YOUTUBE_PRODUCT_NAME" /> secara manual dari halaman setelan situs.
+
+Jika kebijakan ini disetel ke Aktif, cookie <ph name="YOUTUBE_PRODUCT_NAME" /> tidak dapat dihapus secara manual.
+
+Jika kebijakan ini disetel ke Nonaktif atau tidak disetel, cookie <ph name="YOUTUBE_PRODUCT_NAME" /> dapat dihapus secara normal.
+
+Catatan: Kebijakan ini hanya mencegah penghapusan manual dari UI setelan situs. Kebijakan ini tidak mencegah penghapusan otomatis oleh kebijakan <ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" /> atau <ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" />. Pengguna tetap dapat menghapus semua cookie mereka melalui dialog Hapus Data Penjelajahan, terlepas dari kebijakan ini.</translation>
 <translation id="1390529781843037070">Jika kebijakan disetel ke Aktif atau tidak disetel, pengguna akan dapat mencetak ke <ph name="CLOUD_PRINT_NAME" /> dari dialog pencetakan <ph name="PRODUCT_NAME" />. <ph name="PRODUCT_NAME" /> dapat mengirimkan dokumen ke <ph name="CLOUD_PRINT_NAME" /> untuk dicetak. Kebijakan ini tidak menghalangi pengguna mengirimkan pekerjaan cetak di situs web.
 
       Jika kebijakan disetel ke Nonaktif, pengguna tidak akan dapat mencetak ke <ph name="CLOUD_PRINT_NAME" /> dari dialog pencetakan <ph name="PRODUCT_NAME" />.
@@ -967,6 +976,11 @@ Nilai minimumnya adalah 1 menit.
       Jika kebijakan ini disetel ke Salah (False), pengguna tidak akan dapat menambahkan dan mengonfigurasi printernya sendiri. Pengguna juga tidak akan dapat mencetak menggunakan printer yang telah dikonfigurasikan sebelumnya.
       </translation>
 <translation id="1613327425322354195">Melaporkan status keamanan perangkat</translation>
+<translation id="1613552398317518165">Kebijakan ini sudah tidak digunakan lagi dan tidak berpengaruh. Permintaan penelusuran default selalu dikirim menggunakan metode GET, sehingga parameter yang ditentukan oleh kebijakan ini tidak akan pernah diterapkan. Sebagai gantinya, gunakan <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POLICY_NAME" /> untuk mengonfigurasi URL penelusuran, termasuk placeholder <ph name="SEARCH_TERM_MARKER" />.
+
+Parameter POST hanya didukung untuk penelusuran gambar, melalui <ph name="DEFAULT_SEARCH_PROVIDER_IMAGE_URL_POST_PARMS_POLICY_NAME" />.
+
+Sebelumnya, jika <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> aktif, setelan <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POST_PARAMS_POLICY_NAME" /> dimaksudkan untuk menentukan parameter saat menelusuri URL dengan POST, sebagai pasangan nama-nilai yang dipisahkan koma.</translation>
 <translation id="1615221548356595305">Izinkan koneksi HTTP/2 bergabung untuk host ini bahkan saat sertifikat klien digunakan</translation>
 <translation id="1616280227447957376">Mengizinkan untuk melanjutkan dari halaman peringatan SSL di asal tertentu</translation>
 <translation id="1617235075406854669">Aktifkan penghapusan histori download atau browser</translation>
@@ -3873,6 +3887,13 @@ Kebijakan ini berlaku khusus untuk <ph name="PRODUCT_NAME" /> dan tidak memengar
 
       Situs yang dikonfigurasi akan otomatis terbuka di browser selain <ph name="PRODUCT_NAME" />.</translation>
 <translation id="3252724033247471310">Mengizinkan tangkapan Tab Asal yang Sama berdasarkan asal berikut</translation>
+<translation id="3253165262360868986">Memungkinkan untuk menetapkan daftar pola URL yang menentukan situs tempat integrasi aplikasi Gemini tidak dapat langsung berinteraksi di halaman web.
+
+URL yang tidak cocok dengan daftar yang diizinkan atau daftar yang tidak diizinkan menggunakan <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Jika URL cocok dengan daftar yang diizinkan sekaligus daftar yang tidak diizinkan, filter yang paling spesifik akan menentukan apakah URL tersebut diizinkan atau diblokir. Jika filter yang sama-sama spesifik dari kedua daftar cocok, daftar yang diizinkan akan diprioritaskan.
+
+Untuk mengetahui informasi selengkapnya tentang pola URL yang valid, lihat https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="325374928725737694">Jika kebijakan ini disetel ke nonaktif, hal ini menunjukkan bahwa aplikasi web kios tidak dapat berfungsi secara offline. Perintah jaringan akan ditampilkan saat sesi kios dimulai hanya jika perangkat sedang offline. Hal ini akan memastikan bahwa perangkat dalam keadaan online sebelum aplikasi berhasil diluncurkan.
 
 Perintah jaringan ini mungkin tidak ditampilkan jika aplikasi disetel ke peluncuran otomatis dan <ph name="PROMPT_POLICY_NAME" /> (<ph name="PROMPT_POLICY_URL" />) dinonaktifkan.
@@ -4767,6 +4788,8 @@ Di <ph name="MS_WIN_NAME" />, kebijakan ini hanya tersedia di instance yang dihu
 
 Di <ph name="MAC_OS_NAME" />, kebijakan ini hanya tersedia di instance yang dikelola melalui MDM, dihubungkan ke domain melalui MCX, atau didaftarkan di <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="3845318141474759319">Mengizinkan Wallpaper AI Generatif tanpa meningkatkan kualitas model AI</translation>
+<translation id="3847544623017056918">Memprediksi tindakan jaringan di jaringan apa pun selain jaringan seluler.
+          (Tidak digunakan lagi di versi 50, dihapus di versi 52 di platform selain <ph name="IOS_NAME" />. Di <ph name="IOS_NAME" />, menyetel nilai ke 1 akan membatasi pramuat halaman web hanya di koneksi Wi-Fi; pada platform lain setelah versi 52, nilai ini akan dianggap sebagai 0 - memprediksi tindakan jaringan di koneksi jaringan apa pun.)</translation>
 <translation id="3848302969721895938">Nonaktifkan ServiceWorkerAutoPreload</translation>
 <translation id="3849923496599301707">Mengizinkan Aplikasi Chrome secara Paksa dalam mode Kios</translation>
 <translation id="3851443303439635700">Mengontrol batas bertingkat sebelum fungsi setTimeout() JavaScript mulai dibatasi</translation>
@@ -6194,6 +6217,11 @@ Kebijakan ini tidak akan berpengaruh jika kebijakan <ph name="DEVICE_SCREENSAVER
 <translation id="4725801978265372736">Wajibkan pencocokan nama pengguna lokal dengan pemilik host akses jarak jauh</translation>
 <translation id="4726228171190098009">Jangan izinkan perangkat meminta powerwash</translation>
 <translation id="4726895359147376813">Pemetaan dari ID persisten ke konfigurasi VM</translation>
+<translation id="473189306848333308">Kebijakan ini sudah tidak digunakan lagi dan tidak berpengaruh. Permintaan saran selalu dikirim menggunakan metode GET, sehingga parameter yang ditentukan oleh kebijakan ini tidak akan pernah diterapkan. Sebagai gantinya, gunakan <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POLICY_NAME" /> untuk mengonfigurasi URL saran, termasuk placeholder <ph name="SEARCH_TERM_MARKER" />.
+
+Parameter POST hanya didukung untuk penelusuran gambar, melalui <ph name="DEFAULT_SEARCH_PROVIDER_IMAGE_URL_POST_PARMS_POLICY_NAME" />.
+
+Sebelumnya, jika <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> aktif, setelan <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POST_PARAMS_POLICY_NAME" /> dimaksudkan untuk menentukan parameter selama penelusuran yang disarankan dengan POST, sebagai pasangan nama-nilai yang dipisahkan koma.</translation>
 <translation id="4732069502693984686">Mengaktifkan screenshot otomatis beberapa layar</translation>
 <translation id="4733471537137819387">Kebijakan yang terkait dengan autentikasi HTTP terintegrasi.</translation>
 <translation id="4737832614429402441">Gunakan Nilai Default untuk perjanjian kunci pasca-kuantum untuk koneksi TLS</translation>
@@ -8368,6 +8396,11 @@ Kebijakan ini tidak digunakan lagi mulai M124.</translation>
 <translation id="602318745029752898">Mengizinkan suara text-to-speech enhanced network di fitur Klik untuk Diucapkan</translation>
 <translation id="6026722971789064331">Mengontrol penggunaan File System API untuk menulis</translation>
 <translation id="602728333950205286">URL sekejap penyedia penelusuran default</translation>
+<translation id="6029494776986262071">Kebijakan ini mengontrol prediksi jaringan di <ph name="PRODUCT_NAME" />. Kebijakan ini mengontrol pengambilan data di awal DNS, prakoneksi TCP dan SSL, serta pra-rendering halaman web.
+
+      Jika kebijakan ini disetel, pengguna tidak dapat mengubahnya. Jika kebijakan ini tidak disetel, prediksi jaringan akan diaktifkan, tetapi pengguna dapat mengubahnya.
+
+      Di <ph name="IOS_NAME" />, kebijakan ini mengontrol pramuat halaman web di <ph name="PRODUCT_NAME" />, dan jika kebijakan ini disetel ke 1, pramuat halaman web hanya akan dilakukan melalui koneksi Wi-Fi. Jika kebijakan ini tidak disetel, pramuat halaman web akan secara default menggunakan Wi-Fi saja, dan pengguna dapat mengubahnya.</translation>
 <translation id="603410445099326293">Parameter untuk URL yang disarankan yang menggunakan POST</translation>
 <translation id="6034341625190551415">Mengontrol sesi publik dan jenis akun kios.</translation>
 <translation id="6035597431797865964">Mengizinkan Sesi tamu terkelola agar tetap menyimpan properti tampilan</translation>
@@ -9681,9 +9714,6 @@ Nilai 2 = Tidak mengizinkan penggunaan fitur ini.
 Jika kebijakan ini tidak disetel, perilakunya akan ditentukan oleh kebijakan <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" />.
 
 Untuk mengetahui informasi selengkapnya tentang penanganan data untuk fitur AI generatif, lihat https://support.google.com/chrome/a?p=generative_ai_settings.</translation>
-<translation id="6752711782954612641">Jika <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> aktif, menyetel <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POST_PARAMS_POLICY_NAME" /> akan menentukan parameter saat menelusuri URL dengan POST. Kebijakan terdiri dari pasangan nama kunci yang dipisahkan koma. Jika nilai adalah parameter template seperti <ph name="SEARCH_TERM_MARKER" />, data istilah penelusuran nyata akan menggantikannya.
-
-      Jika <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POST_PARAMS_POLICY_NAME" /> tidak disetel, permintaan penelusuran akan dikirimkan menggunakan metode GET.</translation>
 <translation id="6757413365906304125">Kebijakan ini menentukan perilaku untuk konfigurasi ulang tombol PageUp/PageDown
 dalam subhalaman 'konfigurasi ulang tombol'. Subhalaman 'konfigurasi ulang tombol' memungkinkan pengguna
 menyesuaikan tombol keyboard. Jika diaktifkan, kebijakan ini akan mencegah pengguna
@@ -12243,9 +12273,6 @@ Jika kebijakan ini tidak disetel, fitur kontrol dengan wajah mula-mula akan dino
       Jika kebijakan ini disetel ke aktif, semua proses lain tidak akan dijadwalkan pada core CPU yang sama saat proses perender berjalan.
       Jika kebijakan ini disetel ke nonaktif, semua proses lain dapat dijadwalkan pada core CPU yang sama jika proses perender berjalan pada core tersebut.
       Jika kebijakan ini tidak disetel, semua proses lain dapat dijadwalkan pada core CPU yang sama jika proses perender berjalan pada core tersebut. Konfigurasi default ini mungkin bervariasi bergantung pada rilis <ph name="PRODUCT_NAME" />, uji coba kolom yang sedang berjalan, dan platform.</translation>
-<translation id="8337114537412769126">Jika <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> aktif, menyetel <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POST_PARAMS_POLICY_NAME" /> akan menentukan parameter ketika melakukan penelusuran saran dengan POST. Kebijakan terdiri dari pasangan nama kunci yang dipisahkan koma. Jika nilai adalah parameter template seperti <ph name="SEARCH_TERM_MARKER" />, data istilah penelusuran nyata akan menggantikannya.
-
-      Jika <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POST_PARAMS_POLICY_NAME" /> tidak disetel, permintaan penelusuran saran dikirimkan menggunakan metode GET.</translation>
 <translation id="8337200442224446773">Cegah pengacakan pool soket untuk proxy</translation>
 <translation id="8337961007759352651">Skrip untuk pekerja (Pekerja Web, Pekerja Layanan, dll.) memerlukan jenis MIME JavaScript, seperti <ph name="MIMETYPE_TEXT_JAVASCRIPT" />. Skrip pekerja dengan jenis MIME lama, seperti <ph name="MIMETYPE_TEXT_ASCII" />, akan ditolak.</translation>
 <translation id="8339089771335211509">WebRTC hanya akan menggunakan antarmuka yang terhubung ke internet publik, tetapi tidak dapat terhubung menggunakan alamat IP pribadi.</translation>
@@ -12366,6 +12393,13 @@ Jika kebijakan ini tidak disetel, nilai default global akan digunakan untuk semu
 
       Jika tidak disetel, interval default 15 menit akan berlaku.</translation>
 <translation id="8420426128163801949">Izinkan pengguna mengaktifkan atau menonaktifkan Bluetooth</translation>
+<translation id="8420679458381299852">Memungkinkan untuk menetapkan daftar pola URL yang menentukan situs tempat integrasi aplikasi Gemini dapat langsung berinteraksi di halaman web.
+
+URL yang tidak cocok dengan daftar yang diizinkan atau daftar yang tidak diizinkan menggunakan <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Jika URL cocok dengan daftar yang diizinkan sekaligus daftar yang tidak diizinkan, filter yang paling spesifik akan menentukan apakah URL tersebut diizinkan atau diblokir. Jika filter yang sama-sama spesifik dari kedua daftar cocok, daftar yang diizinkan akan diprioritaskan.
+
+Untuk mengetahui informasi selengkapnya tentang pola URL yang valid, lihat https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="8421202694245456861">Mengonfigurasi fitur teks <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="8422658829373743789">Mengontrol perilaku baru untuk pengiriman peristiwa pada kontrol formulir yang dinonaktifkan</translation>
 <translation id="8423237137411858515">Simpan file lokal dalam mode hanya baca</translation>
