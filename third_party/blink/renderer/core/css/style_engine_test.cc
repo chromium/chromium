@@ -5213,7 +5213,12 @@ TEST_F(StyleEngineTest, DynamicViewportUnitsInMediaQueryMatcher) {
   EXPECT_TRUE(listener->notified);
 }
 
-class StyleEngineSimTest : public SimTest {};
+class StyleEngineSimTest : public SimTest {
+ protected:
+  void CheckIFrameAWCPropertyVisibility(std::string_view unchanged_match,
+                                        std::string_view changed_match,
+                                        auto state_change_call);
+};
 
 TEST_F(StyleEngineSimTest, LoadedCascadeLayerOrderInvalidatesStyle) {
   constexpr Color kRed = Color::FromRGB(255, 0, 0);
@@ -5469,6 +5474,142 @@ TEST_F(StyleEngineSimTest, IFramePreferredColorScheme) {
             GetDocument().GetStyleEngine().GetPreferredColorScheme());
   EXPECT_EQ(mojom::blink::PreferredColorScheme::kDark,
             frame_document->GetStyleEngine().GetPreferredColorScheme());
+}
+
+void StyleEngineSimTest::CheckIFrameAWCPropertyVisibility(
+    std::string_view unchanged_match,
+    std::string_view changed_match,
+    auto state_change_call) {
+  ScopedDesktopPWAsAdditionalWindowingControlsForTest scoped_feature(true);
+
+  SimRequest main_resource("https://example.com", "text/html");
+  SimRequest frame_resource("https://example.com/frame.html", "text/html");
+
+  LoadURL("https://example.com");
+
+  main_resource.Complete(Format(R"HTML(
+    <!doctype html>
+    <style>
+      body {{ background-color: black; }}
+      @media ({}) {{
+        body {{ background-color: red; }}
+      }}
+      @media ({}) {{
+        body {{ background-color: lime; }}
+      }}
+    </style>
+    <iframe id="frame" src="https://example.com/frame.html"></iframe>
+  )HTML",
+                                unchanged_match, changed_match));
+
+  frame_resource.Complete(Format(R"HTML(
+    <!doctype html>
+    <style>
+      body {{ background-color: black; }}
+      @media ({}) {{
+        body {{ background-color: red; }}
+      }}
+      @media ({}) {{
+        body {{ background-color: lime; }}
+      }}
+    </style>
+  )HTML",
+                                 unchanged_match, changed_match));
+
+  test::RunPendingTasks();
+  Compositor().BeginFrame();
+
+  auto* frame_element = To<HTMLIFrameElement>(
+      GetDocument().getElementById(AtomicString("frame")));
+  auto* frame_document = frame_element->contentDocument();
+  ASSERT_TRUE(frame_document);
+
+  // Initial state.
+  EXPECT_EQ(Color::FromRGB(/*red*/ 255, 0, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyBackgroundColor()));
+  EXPECT_TRUE(GetDocument()
+                  .domWindow()
+                  ->matchMedia(Format("({})", unchanged_match))
+                  ->matches());
+  EXPECT_FALSE(GetDocument()
+                   .domWindow()
+                   ->matchMedia(Format("({})", changed_match))
+                   ->matches());
+
+  EXPECT_EQ(Color::FromRGB(/*red*/ 255, 0, 0),
+            frame_document->body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyBackgroundColor()));
+  EXPECT_TRUE(frame_document->domWindow()
+                  ->matchMedia(Format("({})", unchanged_match))
+                  ->matches());
+  EXPECT_FALSE(frame_document->domWindow()
+                   ->matchMedia(Format("({})", changed_match))
+                   ->matches());
+
+  Settings* settings = GetDocument().GetSettings();
+  ASSERT_TRUE(settings);
+  state_change_call(*settings);
+  test::RunPendingTasks();
+  Compositor().BeginFrame();
+
+  // In top-level frame the call changed the state.
+  EXPECT_EQ(Color::FromRGB(/*lime*/ 0, 255, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyBackgroundColor()));
+  EXPECT_TRUE(GetDocument()
+                  .domWindow()
+                  ->matchMedia(Format("({})", changed_match))
+                  ->matches());
+  EXPECT_FALSE(GetDocument()
+                   .domWindow()
+                   ->matchMedia(Format("({})", unchanged_match))
+                   ->matches());
+
+  // In child frame the media query should yield the same value as it was
+  // initially - the change should not be visible to prevent fingerprinting.
+  EXPECT_EQ(Color::FromRGB(/*red*/ 255, 0, 0),
+            frame_document->body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyBackgroundColor()));
+  EXPECT_TRUE(frame_document->domWindow()
+                  ->matchMedia(Format("({})", unchanged_match))
+                  ->matches());
+  EXPECT_FALSE(frame_document->domWindow()
+                   ->matchMedia(Format("({})", changed_match))
+                   ->matches());
+}
+
+TEST_F(StyleEngineSimTest, IFrameDisplayStateMaximizedVisibility) {
+  CheckIFrameAWCPropertyVisibility(
+      "display-state: normal", "display-state: maximized",
+      [](Settings& settings) {
+        settings.SetWindowShowState(
+            ui::mojom::blink::WindowShowState::kMaximized);
+      });
+}
+
+TEST_F(StyleEngineSimTest, IFrameDisplayStateMinimizedVisibility) {
+  CheckIFrameAWCPropertyVisibility(
+      "display-state: normal", "display-state: minimized",
+      [](Settings& settings) {
+        settings.SetWindowShowState(
+            ui::mojom::blink::WindowShowState::kMinimized);
+      });
+}
+
+TEST_F(StyleEngineSimTest, IFrameDisplayStateFullscreenVisibility) {
+  CheckIFrameAWCPropertyVisibility(
+      "display-state: normal", "display-state: fullscreen",
+      [](Settings& settings) {
+        settings.SetWindowShowState(
+            ui::mojom::blink::WindowShowState::kFullscreen);
+      });
+}
+
+TEST_F(StyleEngineSimTest, IFrameResizableVisibility) {
+  CheckIFrameAWCPropertyVisibility(
+      "resizable: true", "resizable: false",
+      [](Settings& settings) { settings.SetResizable(false); });
 }
 
 TEST_F(StyleEngineContainerQueryTest,

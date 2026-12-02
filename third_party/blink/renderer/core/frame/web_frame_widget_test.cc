@@ -3698,14 +3698,14 @@ TEST_F(WebFrameWidgetAdditionalWindowingControlsTest, SetResizableTimeout) {
       base::Seconds(5);
   WebView().MainFrameViewWidget()->SetResizableRequested(/*resizable=*/false,
                                                          base::DoNothing());
-  WebView().MainFrameViewWidget()->OnResizableChanged(/*new_resizable=*/false);
+  WebView().MainFrameViewWidget()->SetResizable(/*resizable=*/false);
 
   base::MockOnceCallback<void(bool)> set_resizable_callback;
   EXPECT_CALL(set_resizable_callback, Run(false));
   WebView().MainFrameViewWidget()->SetResizableRequested(
       /*resizable=*/true, set_resizable_callback.Get());
   FastForwardBy(kWindowShowStateChangeTimeout + base::Seconds(1));
-  WebView().MainFrameViewWidget()->OnResizableChanged(/*new_resizable=*/true);
+  WebView().MainFrameViewWidget()->SetResizable(/*resizable=*/true);
 }
 
 class WebFrameWidgetUnboundedSimTest : public SimTest {

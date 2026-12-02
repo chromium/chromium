@@ -6720,18 +6720,10 @@ void WebFrameWidgetImpl::WasMinimized() {
   CHECK(ForMainFrame());
   UpdateLifecycle(WebLifecycleUpdate::kLayout,
                   DocumentUpdateReason::kComputedStyle);
-  for (Frame* frame = GetPage()->MainFrame(); frame;
-       frame = frame->Tree().TraverseNext()) {
-    if (auto* local_frame = DynamicTo<LocalFrame>(frame)) {
-      Document* document = local_frame->GetDocument();
-      CHECK(document);
-      // If the window is minimized, the MediaQueryList change events will be
-      // throttled. To ensure the listeners for `(display-state: minimized)`
-      // change will get executed, we need to dispatch them instead of
-      // enqueuing.
-      document->DispatchMediaQueryListEvents();
-    }
-  }
+  // If the window is minimized, the MediaQueryList change events will be
+  // throttled. To ensure the listeners for `(display-state: minimized)` change
+  // will get executed, we need to dispatch them instead of enqueuing.
+  LocalRootImpl()->GetFrame()->GetDocument()->DispatchMediaQueryListEvents();
   HandleWindowShowStateChangeCallbackWith(WindowShowStateChangeType::kMinimize);
 }
 
