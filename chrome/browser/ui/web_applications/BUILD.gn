@@ -164,6 +164,7 @@ source_set("impl") {
   if (is_mac) {
     sources += [ "web_app_notification_recovery_controller_mac.cc" ]
     deps += [
+      "//chrome/browser/ui/location_bar",
       "//components/content_settings/browser",
       "//third_party/blink/public/common",
       "//third_party/blink/public/mojom:mojom_platform",

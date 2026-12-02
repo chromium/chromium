@@ -44,10 +44,6 @@
 #include "ui/views/controls/focus_ring.h"
 #include "ui/views/drag_controller.h"
 
-#if BUILDFLAG(IS_MAC)
-#include "components/webapps/common/web_app_id.h"
-#endif
-
 #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
 #include "services/device/public/cpp/geolocation/geolocation_system_permission_manager.h"
 #endif  // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
@@ -542,15 +538,6 @@ class LocationBarView
   bool HasAllowedInputs();
 
   content::WebContents* GetWrappedWebContents();
-
-#if BUILDFLAG(IS_MAC)
-  // Called when app shims change.
-  void OnAppShimChanged(const webapps::AppId& app_id);
-
-  // Manage a subscription to AppShimRegistry; used to monitor for changes
-  // to system level notification permissions.
-  base::CallbackListSubscription app_shim_observation_;
-#endif
 
 #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
   // Manage a subscription to GeolocationSystemPermissionManager, which may

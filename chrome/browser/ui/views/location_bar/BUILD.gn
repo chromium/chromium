@@ -330,7 +330,11 @@ source_set("browser_tests") {
     ]
   }
   if (is_mac) {
-    deps += [ "//chrome/browser/ui:browser_commands_mac" ]
+    deps += [
+      "//chrome/browser/apps/app_shim",
+      "//chrome/browser/ui:browser_commands_mac",
+      "//chrome/services/mac_notifications/public/mojom",
+    ]
   }
 }
 

@@ -6,11 +6,14 @@
 
 #include <optional>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/content_settings/content_setting_image_model.h"
 #include "chrome/browser/ui/content_settings/content_setting_image_model_states.h"
+#include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/web_applications/os_integration/mac/app_shim_registry.h"
 #include "chrome/browser/web_applications/os_integration/mac/web_app_shortcut_mac.h"
@@ -39,13 +42,20 @@ WebAppNotificationRecoveryController::MaybeCreate(
     BrowserWindowInterface& browser,
     views::Widget* widget) {
   if (!widget || !AreWebAppsEnabled(browser.GetProfile()) ||
-      !UseNotificationAttributionForWebAppShims() ||
-      (browser.GetType() != BrowserWindowInterface::Type::TYPE_NORMAL &&
-       browser.GetType() != BrowserWindowInterface::Type::TYPE_APP)) {
+      !UseNotificationAttributionForWebAppShims()) {
     return nullptr;
   }
-  return std::make_unique<WebAppNotificationRecoveryController>(browser,
-                                                                *widget);
+  switch (browser.GetType()) {
+    case BrowserWindowInterface::Type::TYPE_NORMAL:
+    case BrowserWindowInterface::Type::TYPE_APP:
+    case BrowserWindowInterface::Type::TYPE_POPUP:
+    case BrowserWindowInterface::Type::TYPE_APP_POPUP:
+      return std::make_unique<WebAppNotificationRecoveryController>(browser,
+                                                                    *widget);
+    case BrowserWindowInterface::Type::TYPE_DEVTOOLS:
+    case BrowserWindowInterface::Type::TYPE_FLOATING:
+      return nullptr;
+  }
 }
 
 // static
@@ -81,16 +91,24 @@ bool WebAppNotificationRecoveryController::
 WebAppNotificationRecoveryController::WebAppNotificationRecoveryController(
     BrowserWindowInterface& browser,
     views::Widget& widget)
-    : widget_(&widget),
-      active_tab_subscription_(
-          browser.RegisterActiveTabDidChange(base::BindRepeating(
-              &WebAppNotificationRecoveryController::OnActiveTabChanged,
-              base::Unretained(this)))),
-      paint_as_active_subscription_(
-          widget.RegisterPaintAsActiveChangedCallback(base::BindRepeating(
-              &WebAppNotificationRecoveryController::OnPaintAsActiveChanged,
+    : browser_(browser),
+      widget_(&widget),
+      app_shim_observation_(AppShimRegistry::Get()->RegisterAppChangedCallback(
+          base::BindRepeating(
+              &WebAppNotificationRecoveryController::OnAppShimChanged,
               base::Unretained(this)))) {
   widget_observation_.Observe(&widget);
+  if (browser.GetType() == BrowserWindowInterface::Type::TYPE_NORMAL ||
+      browser.GetType() == BrowserWindowInterface::Type::TYPE_APP) {
+    active_tab_subscription_ =
+        browser.RegisterActiveTabDidChange(base::BindRepeating(
+            &WebAppNotificationRecoveryController::OnActiveTabChanged,
+            base::Unretained(this)));
+    paint_as_active_subscription_ =
+        widget.RegisterPaintAsActiveChangedCallback(base::BindRepeating(
+            &WebAppNotificationRecoveryController::OnPaintAsActiveChanged,
+            base::Unretained(this)));
+  }
 }
 
 WebAppNotificationRecoveryController::~WebAppNotificationRecoveryController() =
@@ -126,6 +144,7 @@ void WebAppNotificationRecoveryController::OnWidgetDestroying(
     views::Widget* widget) {
   widget_observation_.Reset();
   paint_as_active_subscription_ = {};
+  app_shim_observation_ = {};
   widget_ = nullptr;
 }
 
@@ -149,7 +168,36 @@ void WebAppNotificationRecoveryController::OnPaintAsActiveChanged() {
   MaybeTriggerRecoveryBubble();
 }
 
+void WebAppNotificationRecoveryController::OnAppShimChanged(
+    const webapps::AppId& app_id) {
+  CHECK(widget_);
+  content::WebContents* active_web_contents =
+      browser_->GetTabStripModel()->GetActiveWebContents();
+  // During window creation and teardown it is possible for the active tab to be
+  // null.
+  if (!active_web_contents) {
+    return;
+  }
+  // Use `WebAppTabHelper::GetAppId()` rather than
+  // `GetAppIdForNotificationAttribution()`: it is a cheaper superset of the
+  // attribution app ID, so an extra icon refresh is harmless.
+  const webapps::AppId* id = WebAppTabHelper::GetAppId(active_web_contents);
+  if (!id || *id != app_id) {
+    return;
+  }
+  if (BrowserWindow* window = BrowserWindow::FromBrowser(&browser_.get())) {
+    if (LocationBar* location_bar = window->GetLocationBar();
+        location_bar && location_bar->IsInitialized()) {
+      location_bar->UpdateContentSettingsIcons();
+    }
+  }
+}
+
 void WebAppNotificationRecoveryController::MaybeTriggerRecoveryBubble() {
+  if (browser_->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL &&
+      browser_->GetType() != BrowserWindowInterface::Type::TYPE_APP) {
+    return;
+  }
   // Check `widget_` directly rather than `BrowserWindowInterface::IsActive()`,
   // which `BrowserView::Show()` / `Activate()` set optimistically before the
   // window actually becomes key on macOS.
