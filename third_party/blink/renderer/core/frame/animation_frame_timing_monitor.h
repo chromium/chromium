@@ -121,7 +121,7 @@ class CORE_EXPORT AnimationFrameTimingMonitor final
   void Did(const probe::InvokeEventHandler&);
   void WillRunJavaScriptDialog();
   void DidRunJavaScriptDialog();
-  void DidFinishSyncXHR(base::TimeDelta);
+  void DidFinishSyncXHR(base::TimeTicks start_time, base::TimeTicks end_time);
   void WillHandleInput(LocalFrame*);
 
   void MarkConditional(const AtomicString& name,
@@ -151,13 +151,13 @@ class CORE_EXPORT AnimationFrameTimingMonitor final
     base::TimeTicks start_time;
     base::TimeTicks queue_time;
     base::TimeTicks execution_start_time;
-    base::TimeDelta style_duration;
-    base::TimeDelta layout_duration;
-    // Tracks style duration accumulated during layout (e.g. from container
-    // query style recalc). This is subtracted from layout_duration when the
-    // outermost layout scope ends to avoid double-counting.
-    base::TimeDelta style_duration_during_layout;
-    base::TimeDelta pause_duration;
+    Vector<TimingInterval> style_intervals;
+    Vector<TimingInterval> layout_intervals;
+    // Tracks style intervals that occur during layout (e.g. container
+    // query style recalc). Stored separately so they can be subtracted
+    // from layout duration at reporting time to avoid double-counting.
+    Vector<TimingInterval> style_during_layout_intervals;
+    Vector<TimingInterval> pause_intervals;
     int layout_depth = 0;
     const char* class_like_name = nullptr;
     std::variant<const char*, String> property_like_name;
@@ -170,7 +170,7 @@ class CORE_EXPORT AnimationFrameTimingMonitor final
   ScriptTimingInfo* PopScriptEntryPointInternal(
       ExecutionContext* context,
       base::TimeTicks end_time,
-      const PendingScriptInfo& script_info);
+      PendingScriptInfo&& script_info);
 
   bool PushScriptEntryPoint(ScriptState*);
 
@@ -198,7 +198,7 @@ class CORE_EXPORT AnimationFrameTimingMonitor final
   void ReportPresentationTimeToTrace(
       uint64_t trace_id,
       const viz::FrameTimingDetails& presentation_details);
-  void ApplyTaskDuration(base::TimeDelta task_duration);
+  void AddTaskInterval(base::TimeTicks start, base::TimeTicks end);
 
   std::optional<PendingScriptInfo> pending_script_info_;
   WeakMember<ExecutionContext> pending_script_context_;
@@ -224,14 +224,13 @@ class CORE_EXPORT AnimationFrameTimingMonitor final
   base::TimeTicks first_ui_event_timestamp_;
   base::TimeTicks javascript_dialog_start_;
   base::TimeTicks current_task_start_;
-  base::TimeDelta total_blocking_time_excluding_longest_task_;
-  base::TimeDelta longest_task_duration_;
-  base::TimeDelta render_style_duration_;
-  base::TimeDelta render_layout_duration_;
-  // Tracks style duration accumulated during render-phase layout (e.g. from
-  // container query style recalc). Subtracted from render_layout_duration_
-  // when the outermost layout scope ends.
-  base::TimeDelta render_style_duration_during_layout_;
+  Vector<TimingInterval> task_intervals_;
+  Vector<TimingInterval> render_style_intervals_;
+  Vector<TimingInterval> render_layout_intervals_;
+  // Tracks style intervals accumulated during render-phase layout (e.g. from
+  // container query style recalc). Stored separately so they can be
+  // subtracted from layout duration at reporting time.
+  Vector<TimingInterval> render_style_during_layout_intervals_;
   int render_layout_depth_ = 0;
   bool did_pause_ = false;
   bool did_see_ui_events_ = false;

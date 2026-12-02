@@ -18,6 +18,12 @@
 
 namespace blink {
 
+// A pair of absolute timestamps representing a timed interval (e.g. a single
+// style recalc or layout operation). Storing these rather than pre-computed
+// durations allows coarsening to be applied to the individual absolute
+// timestamps at reporting time.
+using TimingInterval = std::pair<base::TimeTicks, base::TimeTicks>;
+
 class ExecutionContext;
 class SourceLocation;
 class LocalDOMWindow;
@@ -50,20 +56,35 @@ class ScriptTimingInfo : public GarbageCollected<ScriptTimingInfo> {
                    base::TimeTicks start_time,
                    base::TimeTicks execution_start_time,
                    base::TimeTicks end_time,
-                   base::TimeDelta style_duration,
-                   base::TimeDelta layout_duration);
+                   Vector<TimingInterval> style_intervals,
+                   Vector<TimingInterval> layout_intervals,
+                   Vector<TimingInterval> style_during_layout_intervals,
+                   Vector<TimingInterval> pause_intervals);
 
   void Trace(Visitor* visitor) const;
   InvokerType GetInvokerType() const { return invoker_type_; }
   base::TimeTicks StartTime() const { return start_time_; }
   base::TimeTicks ExecutionStartTime() const { return execution_start_time_; }
   base::TimeTicks EndTime() const { return end_time_; }
-  base::TimeDelta PauseDuration() const { return pause_duration_; }
-  void SetPauseDuration(base::TimeDelta duration) {
-    pause_duration_ = duration;
+  // Raw (uncoarsened) pause duration for internal metrics only.
+  base::TimeDelta UnsafePauseDuration() const;
+  const Vector<TimingInterval>& PauseIntervals() const {
+    return pause_intervals_;
   }
-  base::TimeDelta StyleDuration() const { return style_duration_; }
-  base::TimeDelta LayoutDuration() const { return layout_duration_; }
+  // Raw (uncoarsened) durations for internal metrics (UKM/tracing) only.
+  // Web-exposed durations must use the interval vectors with
+  // Performance::CoarsenedIntervalsDuration() instead.
+  base::TimeDelta UnsafeStyleDuration() const;
+  base::TimeDelta UnsafeLayoutDuration() const;
+  const Vector<TimingInterval>& StyleIntervals() const {
+    return style_intervals_;
+  }
+  const Vector<TimingInterval>& LayoutIntervals() const {
+    return layout_intervals_;
+  }
+  const Vector<TimingInterval>& StyleDuringLayoutIntervals() const {
+    return style_during_layout_intervals_;
+  }
   const ScriptSourceLocation& GetSourceLocation() const {
     return source_location_;
   }
@@ -87,9 +108,12 @@ class ScriptTimingInfo : public GarbageCollected<ScriptTimingInfo> {
   base::TimeTicks execution_start_time_;
   base::TimeTicks end_time_;
   base::TimeTicks desired_execution_start_time_;
-  base::TimeDelta style_duration_;
-  base::TimeDelta layout_duration_;
-  base::TimeDelta pause_duration_;
+  Vector<TimingInterval> style_intervals_;
+  Vector<TimingInterval> layout_intervals_;
+  // Style intervals that occurred during layout, tracked separately to
+  // subtract from layout duration (avoiding double-counting).
+  Vector<TimingInterval> style_during_layout_intervals_;
+  Vector<TimingInterval> pause_intervals_;
   ScriptSourceLocation source_location_;
   WeakMember<LocalDOMWindow> window_;
   scoped_refptr<const SecurityOrigin> security_origin_;
@@ -197,24 +221,47 @@ class AnimationFrameTimingInfo final
     conditional_measures_ = std::move(conditional_measures);
   }
 
-  const base::TimeDelta& TotalBlockingDuration() const {
-    return total_blocking_duration_;
+  // Raw (uncoarsened) blocking duration for internal metrics (UKM/tracing)
+  // only. Web-exposed blocking duration must be computed from task/render
+  // intervals using CoarsenedBlockingDuration().
+  base::TimeDelta UnsafeTotalBlockingDuration() const;
+  base::TimeDelta BlockingDurationThreshold() const {
+    return blocking_duration_threshold_;
+  }
+  void SetBlockingDurationThreshold(base::TimeDelta threshold) {
+    blocking_duration_threshold_ = threshold;
   }
 
-  void SetTotalBlockingDuration(base::TimeDelta duration) {
-    total_blocking_duration_ = duration;
+  void SetTaskIntervals(Vector<TimingInterval> intervals) {
+    task_intervals_ = std::move(intervals);
+  }
+  const Vector<TimingInterval>& TaskIntervals() const {
+    return task_intervals_;
   }
 
-  base::TimeDelta StyleDuration() const { return style_duration_; }
+  // Raw (uncoarsened) durations for internal metrics (UKM/tracing) only.
+  // Web-exposed durations must use the interval vectors with
+  // Performance::CoarsenedIntervalsDuration() instead.
+  base::TimeDelta UnsafeStyleDuration() const;
+  base::TimeDelta UnsafeLayoutDuration() const;
 
-  void SetStyleDuration(base::TimeDelta duration) {
-    style_duration_ = duration;
+  void SetStyleIntervals(Vector<TimingInterval> intervals) {
+    style_intervals_ = std::move(intervals);
   }
-
-  base::TimeDelta LayoutDuration() const { return layout_duration_; }
-
-  void SetLayoutDuration(base::TimeDelta duration) {
-    layout_duration_ = duration;
+  void SetLayoutIntervals(Vector<TimingInterval> intervals) {
+    layout_intervals_ = std::move(intervals);
+  }
+  void SetStyleDuringLayoutIntervals(Vector<TimingInterval> intervals) {
+    style_during_layout_intervals_ = std::move(intervals);
+  }
+  const Vector<TimingInterval>& StyleIntervals() const {
+    return style_intervals_;
+  }
+  const Vector<TimingInterval>& LayoutIntervals() const {
+    return layout_intervals_;
+  }
+  const Vector<TimingInterval>& StyleDuringLayoutIntervals() const {
+    return style_during_layout_intervals_;
   }
 
   void SetBeginFrameId(viz::BeginFrameId begin_frame_id) {
@@ -250,14 +297,20 @@ class AnimationFrameTimingInfo final
   // The event timestamp of the first UI event that coincided with the frame.
   base::TimeTicks first_ui_event_time;
 
-  // Collecting durations of all tasks in the LoAF, not including rendering.
-  base::TimeDelta total_blocking_duration_;
+  // Task intervals contributing to blocking duration.
+  Vector<TimingInterval> task_intervals_;
+  // Window LoAFs use 50 ms; worker congested moments use 200 ms.
+  base::TimeDelta blocking_duration_threshold_ = base::Milliseconds(50);
 
-  // Render-phase style recalculation duration.
-  base::TimeDelta style_duration_;
+  // Render-phase style recalculation intervals (absolute timestamp pairs).
+  Vector<TimingInterval> style_intervals_;
 
-  // Render-phase layout duration.
-  base::TimeDelta layout_duration_;
+  // Render-phase layout intervals (absolute timestamp pairs).
+  Vector<TimingInterval> layout_intervals_;
+
+  // Style intervals that occurred during layout, tracked separately to
+  // subtract from layout duration (avoiding double-counting).
+  Vector<TimingInterval> style_during_layout_intervals_;
 
   HeapVector<Member<ScriptTimingInfo>> scripts_;
   HeapVector<Member<ConditionalMarkInfo>> conditional_marks_;

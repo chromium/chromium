@@ -180,7 +180,7 @@ void AnimationFrameTimingMonitor::BeginMainFrame(
   current_frame_timing_info_->SetRenderStartTime(now);
   current_frame_timing_info_->SetBeginFrameId(frame_id);
   state_ = State::kRenderingFrame;
-  ApplyTaskDuration(now - current_task_start_);
+  task_intervals_.push_back(TimingInterval(current_task_start_, now));
 
   WindowPerformance* performance = DOMWindowPerformance::performance(
       *local_root_window.GetFrame()->DomWindow());
@@ -233,8 +233,13 @@ AnimationFrameTimingMonitor::RecordRenderingUpdateEndTime(
     conditional_measures_.clear();
   }
 
-  current_frame_timing_info_->SetStyleDuration(render_style_duration_);
-  current_frame_timing_info_->SetLayoutDuration(render_layout_duration_);
+  current_frame_timing_info_->SetStyleIntervals(
+      std::move(render_style_intervals_));
+  current_frame_timing_info_->SetLayoutIntervals(
+      std::move(render_layout_intervals_));
+  current_frame_timing_info_->SetStyleDuringLayoutIntervals(
+      std::move(render_style_during_layout_intervals_));
+  current_frame_timing_info_->SetTaskIntervals(std::move(task_intervals_));
 
   AnimationFrameTimingInfo* long_animation_frame = nullptr;
   if (current_frame_timing_info_->Duration() >= kLongAnimationFrameDuration) {
@@ -243,25 +248,6 @@ AnimationFrameTimingMonitor::RecordRenderingUpdateEndTime(
       current_frame_timing_info_->SetFirstUIEventTime(
           first_ui_event_timestamp_);
     }
-
-    // Blocking duration is computed as such:
-    // - Count the render duration as part of the longest task's duration
-    // - Sum the durations of the long tasks, reducing 50ms from each.
-    base::TimeDelta render_duration =
-        current_frame_timing_info_->RenderEndTime() -
-        current_frame_timing_info_->RenderStartTime();
-
-    base::TimeDelta render_blocking_duration =
-        longest_task_duration_ + render_duration;
-
-    base::TimeDelta blocking_duration =
-        total_blocking_time_excluding_longest_task_;
-    if (render_blocking_duration > kLongAnimationFrameDuration) {
-      blocking_duration +=
-          render_blocking_duration - kLongAnimationFrameDuration;
-    }
-
-    current_frame_timing_info_->SetTotalBlockingDuration(blocking_duration);
   }
   RecordLongAnimationFrameUKMAndTrace(*current_frame_timing_info_,
                                       local_root_window);
@@ -270,11 +256,10 @@ AnimationFrameTimingMonitor::RecordRenderingUpdateEndTime(
   current_frame_timing_info_.Clear();
   current_scripts_.clear();
   script_count_ = 0;
-  longest_task_duration_ = total_blocking_time_excluding_longest_task_ =
-      base::TimeDelta();
-  render_style_duration_ = base::TimeDelta();
-  render_layout_duration_ = base::TimeDelta();
-  render_style_duration_during_layout_ = base::TimeDelta();
+  task_intervals_.clear();
+  render_style_intervals_.clear();
+  render_layout_intervals_.clear();
+  render_style_during_layout_intervals_.clear();
   render_layout_depth_ = 0;
   state_ = State::kIdle;
   return long_animation_frame;
@@ -290,21 +275,9 @@ void AnimationFrameTimingMonitor::WillProcessTask(base::TimeTicks start_time) {
   task_longtask_reported_ = false;
 }
 
-void AnimationFrameTimingMonitor::ApplyTaskDuration(
-    base::TimeDelta task_duration) {
-  // Instead of saving the list of task durations, we keep the sum of durations
-  // excluding the longest, and the longest separately, and replace the longest
-  // if a newer task duration is longer.
-  if (task_duration > longest_task_duration_) {
-    // New task duration is now the longest, and we apply the previous longest
-    // duration to the sum.
-    std::swap(task_duration, longest_task_duration_);
-  }
-
-  if (task_duration > kLongAnimationFrameDuration) {
-    total_blocking_time_excluding_longest_task_ +=
-        task_duration - kLongAnimationFrameDuration;
-  }
+void AnimationFrameTimingMonitor::AddTaskInterval(base::TimeTicks start,
+                                                  base::TimeTicks end) {
+  task_intervals_.push_back(TimingInterval(start, end));
 }
 
 void AnimationFrameTimingMonitor::DidProcessTask(
@@ -405,7 +378,9 @@ void AnimationFrameTimingMonitor::FinalizeCongestedMoment() {
     info->SetRenderEndTime(congestion_run_end_);
     info->SetScripts(std::move(congestion_scripts_));
     info->SetScriptCount(congestion_script_count_);
-    info->SetTotalBlockingDuration(span - kCongestionThreshold);
+    info->SetTaskIntervals(
+        {TimingInterval(congestion_run_start_, congestion_run_end_)});
+    info->SetBlockingDurationThreshold(kCongestionThreshold);
     client_->ReportCongestedMoment(info);
   }
 
@@ -474,7 +449,7 @@ void AnimationFrameTimingMonitor::OnMainThreadTaskCompleted(
   // If we already need an update and a new task is processed, count its
   // duration towards blockingTime.
   if ((frame || did_see_ui_events) && (state_ == State::kPendingFrame)) {
-    ApplyTaskDuration(task_duration);
+    AddTaskInterval(start_time, end_time);
   }
 
   if (state_ != State::kProcessingTask) {
@@ -496,7 +471,7 @@ void AnimationFrameTimingMonitor::OnMainThreadTaskCompleted(
         MakeGarbageCollected<AnimationFrameTimingInfo>(start_time);
     state_ = State::kPendingFrame;
     if (frame || did_see_ui_events) {
-      ApplyTaskDuration(task_duration);
+      AddTaskInterval(start_time, end_time);
     }
     return;
   }
@@ -519,8 +494,7 @@ void AnimationFrameTimingMonitor::OnMainThreadTaskCompleted(
     std::swap(conditional_measures, conditional_measures_);
   }
 
-  longest_task_duration_ = total_blocking_time_excluding_longest_task_ =
-      base::TimeDelta();
+  task_intervals_.clear();
 
   state_ = State::kIdle;
 
@@ -537,13 +511,11 @@ void AnimationFrameTimingMonitor::OnMainThreadTaskCompleted(
   timing_info->SetRenderEndTime(end_time);
   timing_info->SetScripts(std::move(scripts));
   timing_info->SetScriptCount(script_count);
-  timing_info->SetTotalBlockingDuration(task_duration -
-                                        kLongAnimationFrameDuration);
+  timing_info->SetTaskIntervals({TimingInterval(start_time, end_time)});
   timing_info->SetBeginFrameId(current_begin_frame_id_);
 
-  // No render-phase style/layout since there was no rendering.
-  timing_info->SetStyleDuration(base::TimeDelta());
-  timing_info->SetLayoutDuration(base::TimeDelta());
+  // No render-phase style/layout since there was no rendering;
+  // interval vectors are empty by default.
 
   if (did_pause) {
     timing_info->SetDidPause();
@@ -648,7 +620,7 @@ void AnimationFrameTimingMonitor::RecordLongAnimationFrameTrace(
         auto* event = ctx.event<perfetto::protos::pbzero::ChromeTrackEvent>();
         auto* data = event->set_animation_frame_timing_info();
         data->set_blocking_duration_ms(
-            info.TotalBlockingDuration().InMilliseconds());
+            info.UnsafeTotalBlockingDuration().InMilliseconds());
         data->set_duration_ms(info.Duration().InMilliseconds());
         data->set_num_scripts(info.Scripts().size());
 
@@ -672,10 +644,12 @@ void AnimationFrameTimingMonitor::RecordLongAnimationFrameTrace(
         script->ExecutionStartTime(), [&](perfetto::EventContext ctx) {
           auto* event = ctx.event<perfetto::protos::pbzero::ChromeTrackEvent>();
           auto* data = event->set_animation_frame_script_timing_info();
-          data->set_style_duration_ms(script->StyleDuration().InMilliseconds());
+          data->set_style_duration_ms(
+              script->UnsafeStyleDuration().InMilliseconds());
           data->set_layout_duration_ms(
-              script->LayoutDuration().InMilliseconds());
-          data->set_pause_duration_ms(script->PauseDuration().InMilliseconds());
+              script->UnsafeLayoutDuration().InMilliseconds());
+          data->set_pause_duration_ms(
+              script->UnsafePauseDuration().InMilliseconds());
           data->set_class_like_name(script->ClassLikeName().Utf8());
           data->set_property_like_name(script->PropertyLikeName().Utf8());
           data->set_source_location_url(script->GetSourceLocation().url.Utf8());
@@ -720,7 +694,7 @@ void AnimationFrameTimingMonitor::RecordLongAnimationFrameUKMAndTrace(
   ukm::builders::PerformanceAPI_LongAnimationFrame builder(source_id);
   builder.SetDuration_Total(info.Duration().InMilliseconds());
   builder.SetDuration_EffectiveBlocking(
-      info.TotalBlockingDuration().InMilliseconds());
+      info.UnsafeTotalBlockingDuration().InMilliseconds());
   builder.SetDuration_StyleAndLayout_RenderPhase(
       (info.RenderEndTime() - info.StyleAndLayoutStartTime()).InMilliseconds());
   base::TimeDelta total_compilation_duration;
@@ -738,8 +712,8 @@ void AnimationFrameTimingMonitor::RecordLongAnimationFrameUKMAndTrace(
     base::TimeDelta execution_duration =
         (script->EndTime() - script->ExecutionStartTime());
     total_execution_duration += execution_duration;
-    total_forced_style_and_layout_duration += script->StyleDuration();
-    total_forced_style_and_layout_duration += script->LayoutDuration();
+    total_forced_style_and_layout_duration += script->UnsafeStyleDuration();
+    total_forced_style_and_layout_duration += script->UnsafeLayoutDuration();
     ThirdPartyScriptDetector::Technology third_party_technology =
         ThirdPartyScriptDetector::From(window).Detect(
             script->GetSourceLocation().url);
@@ -879,8 +853,8 @@ ScriptTimingInfo* AnimationFrameTimingMonitor::PopScriptEntryPoint(
     end_time = probe->CaptureEndTime();
   }
 
-  ScriptTimingInfo* timing_info =
-      PopScriptEntryPointInternal(context, end_time, *pending_script_info_);
+  ScriptTimingInfo* timing_info = PopScriptEntryPointInternal(
+      context, end_time, std::move(*pending_script_info_));
   pending_script_info_ = std::nullopt;
   return timing_info;
 }
@@ -888,7 +862,7 @@ ScriptTimingInfo* AnimationFrameTimingMonitor::PopScriptEntryPoint(
 ScriptTimingInfo* AnimationFrameTimingMonitor::PopScriptEntryPointInternal(
     ExecutionContext* context,
     base::TimeTicks end_time,
-    const PendingScriptInfo& script_info) {
+    PendingScriptInfo&& script_info) {
   // Worker contexts are not windows; allow them through in worker mode.
   if (!enabled_ || !context || (!context->IsWindow() && IsMainThread()) ||
       !client_->ShouldReportLongAnimationFrameTiming()) {
@@ -920,8 +894,11 @@ ScriptTimingInfo* AnimationFrameTimingMonitor::PopScriptEntryPointInternal(
 
   ScriptTimingInfo* script_timing_info = MakeGarbageCollected<ScriptTimingInfo>(
       context, script_info.invoker_type, script_info.start_time,
-      script_info.execution_start_time, end_time, script_info.style_duration,
-      script_info.layout_duration);
+      script_info.execution_start_time, end_time,
+      std::move(script_info.style_intervals),
+      std::move(script_info.layout_intervals),
+      std::move(script_info.style_during_layout_intervals),
+      std::move(script_info.pause_intervals));
 
   script_timing_info->SetSourceLocation(script_info.source_location);
   if (script_info.class_like_name) {
@@ -939,8 +916,6 @@ ScriptTimingInfo* AnimationFrameTimingMonitor::PopScriptEntryPointInternal(
           AtomicString(*property_name_string));
     }
   }
-
-  script_timing_info->SetPauseDuration(script_info.pause_duration);
 
   current_scripts_.push_back(script_timing_info);
   return script_timing_info;
@@ -1140,7 +1115,7 @@ void AnimationFrameTimingMonitor::Did(const probe::UserEntryPoint& probe_data) {
   user_entry_point.source_location = CaptureScriptSourceLocation(
       v8::Isolate::GetCurrent(), probe_data.callback_object);
   PopScriptEntryPointInternal(probe_data.context, probe_data.CaptureEndTime(),
-                              user_entry_point);
+                              std::move(user_entry_point));
   user_entry_points_.erase(it);
 }
 
@@ -1187,19 +1162,20 @@ void AnimationFrameTimingMonitor::Will(
 void AnimationFrameTimingMonitor::Did(
     const probe::RecalculateStyle& probe_data) {
   if (pending_script_info_) {
-    probe_data.CaptureEndTime();
-    pending_script_info_->style_duration += probe_data.Duration();
-    // Track style time that occurs during layout (e.g. container query style
-    // recalc) so we can subtract it from layout_duration later.
+    TimingInterval interval(probe_data.CaptureStartTime(),
+                            probe_data.CaptureEndTime());
+    pending_script_info_->style_intervals.push_back(interval);
+    // Track style intervals that occur during layout (e.g. container query
+    // style recalc) so they can be subtracted from layout duration later.
     if (pending_script_info_->layout_depth > 0) {
-      pending_script_info_->style_duration_during_layout +=
-          probe_data.Duration();
+      pending_script_info_->style_during_layout_intervals.push_back(interval);
     }
   } else if (state_ == State::kRenderingFrame) {
-    probe_data.CaptureEndTime();
-    render_style_duration_ += probe_data.Duration();
+    TimingInterval interval(probe_data.CaptureStartTime(),
+                            probe_data.CaptureEndTime());
+    render_style_intervals_.push_back(interval);
     if (render_layout_depth_ > 0) {
-      render_style_duration_during_layout_ += probe_data.Duration();
+      render_style_during_layout_intervals_.push_back(interval);
     }
   }
 }
@@ -1221,22 +1197,16 @@ void AnimationFrameTimingMonitor::Did(const probe::UpdateLayout& probe_data) {
   if (pending_script_info_) {
     pending_script_info_->layout_depth--;
     if (!pending_script_info_->layout_depth) {
-      probe_data.CaptureEndTime();
-      // Subtract style time that occurred during this layout scope (e.g.
-      // container query style recalc) to avoid double-counting it in both
-      // style_duration and layout_duration.
-      pending_script_info_->layout_duration +=
-          probe_data.Duration() -
-          pending_script_info_->style_duration_during_layout;
-      pending_script_info_->style_duration_during_layout = base::TimeDelta();
+      // Store the raw layout interval. Style-during-layout intervals are
+      // tracked separately and subtracted at reporting time.
+      pending_script_info_->layout_intervals.push_back(TimingInterval(
+          probe_data.CaptureStartTime(), probe_data.CaptureEndTime()));
     }
   } else if (state_ == State::kRenderingFrame) {
     render_layout_depth_--;
     if (!render_layout_depth_) {
-      probe_data.CaptureEndTime();
-      render_layout_duration_ +=
-          probe_data.Duration() - render_style_duration_during_layout_;
-      render_style_duration_during_layout_ = base::TimeDelta();
+      render_layout_intervals_.push_back(TimingInterval(
+          probe_data.CaptureStartTime(), probe_data.CaptureEndTime()));
     }
   }
 }
@@ -1253,15 +1223,16 @@ void AnimationFrameTimingMonitor::DidRunJavaScriptDialog() {
     return;
   }
 
-  pending_script_info_->pause_duration +=
-      (base::TimeTicks::Now() - javascript_dialog_start_);
+  pending_script_info_->pause_intervals.push_back(
+      TimingInterval(javascript_dialog_start_, base::TimeTicks::Now()));
   javascript_dialog_start_ = base::TimeTicks();
 }
 
-void AnimationFrameTimingMonitor::DidFinishSyncXHR(
-    base::TimeDelta blocking_time) {
+void AnimationFrameTimingMonitor::DidFinishSyncXHR(base::TimeTicks start_time,
+                                                   base::TimeTicks end_time) {
   if (pending_script_info_) {
-    pending_script_info_->pause_duration += blocking_time;
+    pending_script_info_->pause_intervals.push_back(
+        TimingInterval(start_time, end_time));
   }
 
   // We record did_pause_ regardless of having long scripts (e.g. short scripts

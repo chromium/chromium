@@ -5,6 +5,7 @@
 blink_core_sources_timing = [
   "animation_frame_timing_info.cc",
   "animation_frame_timing_info.h",
+  "coarsened_interval_helpers.h",
   "back_forward_cache_restoration.h",
   "back_forward_cache_restoration.cc",
   "dom_window_performance.cc",
@@ -130,6 +131,7 @@ blink_core_sources_timing = [
 
 blink_core_tests_timing = [
   "background_tracing_helper_test.cc",
+  "coarsened_interval_helpers_test.cc",
   "interaction_effects_monitor_test.cc",
   "memory_info_test.cc",
   "performance_timeline_entry_id_generator_test.cc",

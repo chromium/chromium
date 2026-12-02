@@ -11,6 +11,7 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/performance_entry_names.h"
 #include "third_party/blink/renderer/core/timing/animation_frame_timing_info.h"
+#include "third_party/blink/renderer/core/timing/coarsened_interval_helpers.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/core/timing/performance_server_timing.h"
 #include "third_party/blink/renderer/core/timing/task_attribution_timing.h"
@@ -43,7 +44,17 @@ PerformanceScriptTiming::PerformanceScriptTiming(
                            cross_origin_isolated_capability),
                        source,
                        navigation_id),
-      cross_origin_isolated_capability_(cross_origin_isolated_capability) {
+      pause_duration_(
+          CoarsenedIntervalsDuration(info->PauseIntervals(),
+                                     cross_origin_isolated_capability)) {
+  DOMHighResTimeStamp style_during_layout = CoarsenedIntervalsDuration(
+      info->StyleDuringLayoutIntervals(), cross_origin_isolated_capability);
+  forced_style_duration_ = CoarsenedIntervalsDuration(
+      info->StyleIntervals(), cross_origin_isolated_capability);
+  forced_layout_duration_ =
+      CoarsenedIntervalsDuration(info->LayoutIntervals(),
+                                 cross_origin_isolated_capability) -
+      style_during_layout;
   info_ = info;
   if (!info_->Window() || !source) {
     window_attribution_ = V8ScriptWindowAttribution::Enum::kOther;
@@ -130,27 +141,6 @@ AtomicString PerformanceScriptTiming::invoker() const {
   }
 }
 
-DOMHighResTimeStamp PerformanceScriptTiming::forcedStyleAndLayoutDuration()
-    const {
-  return Performance::ClampTimeResolution(
-      info_->StyleDuration() + info_->LayoutDuration(),
-      cross_origin_isolated_capability_);
-}
-
-DOMHighResTimeStamp PerformanceScriptTiming::forcedStyleDuration() const {
-  return Performance::ClampTimeResolution(info_->StyleDuration(),
-                                          cross_origin_isolated_capability_);
-}
-
-DOMHighResTimeStamp PerformanceScriptTiming::forcedLayoutDuration() const {
-  return Performance::ClampTimeResolution(info_->LayoutDuration(),
-                                          cross_origin_isolated_capability_);
-}
-
-DOMHighResTimeStamp PerformanceScriptTiming::pauseDuration() const {
-  return Performance::ClampTimeResolution(info_->PauseDuration(),
-                                          cross_origin_isolated_capability_);
-}
 
 LocalDOMWindow* PerformanceScriptTiming::window() const {
   LocalDOMWindow* script_window = info_->Window();

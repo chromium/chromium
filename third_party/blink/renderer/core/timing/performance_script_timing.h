@@ -36,10 +36,16 @@ class PerformanceScriptTiming final : public PerformanceEntry {
   PerformanceEntryType EntryTypeEnum() const override;
 
   DOMHighResTimeStamp executionStart() const { return execution_start_; }
-  DOMHighResTimeStamp forcedStyleAndLayoutDuration() const;
-  DOMHighResTimeStamp forcedStyleDuration() const;
-  DOMHighResTimeStamp forcedLayoutDuration() const;
-  DOMHighResTimeStamp pauseDuration() const;
+  DOMHighResTimeStamp forcedStyleAndLayoutDuration() const {
+    return forced_style_duration_ + forced_layout_duration_;
+  }
+  DOMHighResTimeStamp forcedStyleDuration() const {
+    return forced_style_duration_;
+  }
+  DOMHighResTimeStamp forcedLayoutDuration() const {
+    return forced_layout_duration_;
+  }
+  DOMHighResTimeStamp pauseDuration() const { return pause_duration_; }
   // Returns the script's window if it's not detached, and nullptr otherwise.
   LocalDOMWindow* window() const;
   String sourceURL() const;
@@ -58,7 +64,9 @@ class PerformanceScriptTiming final : public PerformanceEntry {
   Member<ScriptTimingInfo> info_;
   V8ScriptWindowAttribution::Enum window_attribution_;
   DOMHighResTimeStamp execution_start_;
-  bool cross_origin_isolated_capability_;
+  DOMHighResTimeStamp forced_style_duration_;
+  DOMHighResTimeStamp forced_layout_duration_;
+  DOMHighResTimeStamp pause_duration_;
 };
 
 }  // namespace blink

@@ -1158,9 +1158,9 @@ void XMLHttpRequest::CreateRequest(scoped_refptr<EncodedFormData> http_body,
   loader_->Start(std::move(request));
 
   if (!async_) {
-    base::TimeDelta blocking_time = base::TimeTicks::Now() - start_time;
+    base::TimeTicks end_time = base::TimeTicks::Now();
 
-    probe::DidFinishSyncXHR(&execution_context, blocking_time);
+    probe::DidFinishSyncXHR(&execution_context, start_time, end_time);
 
     ThrowForLoadFailureIfNeeded(exception_state, String());
   }
