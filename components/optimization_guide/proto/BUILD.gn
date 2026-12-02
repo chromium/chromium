@@ -45,6 +45,7 @@ fuzzable_proto_library("optimization_guide_proto") {
     "features/finds.proto",
     "features/forms_classifications.proto",
     "features/gemini_antiscam_protection.proto",
+    "features/glic_action_first_suggestions.proto",
     "features/history_answer.proto",
     "features/history_query.proto",
     "features/history_query_intent.proto",
