@@ -404,10 +404,107 @@ Each section is structured like so:
 
 ## Key Exchange
 
+### X25519
+
+* Implementations: [boringssl][boringssl]
+* Aliases: Curve25519
+* Recommended: yes
+* Used: pervasively (including TLS, QUIC, WebRTC DTLS, WebCrypto
+  ([source](../components/webcrypto/algorithms/x25519.cc)), HPKE
+  ([source](hpke.cc)), Sync cross-user sharing
+  ([source](../components/sync/nigori/cross_user_sharing_public_private_key_pair.cc)),
+  encrypted reporting ([source](../components/reporting/encryption/primitives.cc)),
+  and Oblivious HTTP)
+* Standard: [RFC 7748][rfc-7748]
+
+### X25519MLKEM768
+
+* Implementations: [boringssl][boringssl]
+* Aliases: `X25519_MLKEM768`
+* Recommended: yes
+* Used: TLS ([source](../net/ssl/ssl_config_service.cc)), QUIC, WebRTC DTLS
+  ([source](../third_party/webrtc/rtc_base/ssl_stream_adapter.cc))
+* Standard: [RFC 10024][rfc-10024]
+
+### MLKEM768-X25519
+
+* Implementations: [boringssl][boringssl]
+* Aliases: X-Wing
+* Used: WebCrypto
+  ([source](../components/webcrypto/algorithms/mlkem768_x25519.cc))
+* Standard: [draft-irtf-cfrg-concrete-hybrid-kems-02][draft-cfrg-hybrid-kems]
+
+### ML-KEM-768
+
+* Implementations: [boringssl][boringssl]
+* Aliases: MLKEM768, `ML_KEM_768`
+* Recommended: yes
+* Used: `//crypto` KEM ([source](kem.cc)) and HPKE ([source](hpke.cc)),
+  WebCrypto ([source](../components/webcrypto/algorithms/ml_kem.cc)), Personal
+  Context key management
+  ([source](../components/personal_context/core/personal_context_key_manager.cc)),
+  and as a component of X25519MLKEM768 and MLKEM768-X25519
+* Standard: [FIPS 203][fips-203]
+
+### ML-KEM-1024
+
+* Implementations: [boringssl][boringssl]
+* Aliases: MLKEM1024, `ML_KEM_1024`
+* Used: TLS CNSA 2.0 preset
+  ([source](../services/network/ssl_config_type_converter.cc)), WebCrypto
+  ([source](../components/webcrypto/algorithms/ml_kem.cc))
+* Standard: [FIPS 203][fips-203], [draft-ietf-tls-mlkem-04][draft-tls-mlkem]
+
+### ECDH P-256
+
+* Implementations: [boringssl][boringssl]
+* Aliases: ECDH secp256r1, ECDH prime256v1, ECDHE P-256
+* Used: pervasively (including TLS, WebRTC DTLS, WebCrypto
+  ([source](../components/webcrypto/algorithms/ecdh.cc)), FIDO/CTAP2 PIN
+  protocol ([source](../device/fido/pin_internal.cc)), FIDO caBLE v2
+  ([source](../device/fido/cable/v2_handshake.cc)), Web Push / GCM
+  ([source](../components/gcm_driver/crypto/p256_key_util.cc)), Trusted Vault
+  SecureBox ([source](../components/trusted_vault/securebox.cc)), ChromeOS Fast
+  Pair ([source](../ash/quick_pair/fast_pair_handshake/fast_pair_encryption.cc)),
+  Private AI ([source](../components/private_ai/crypto/secure_session_impl.cc)),
+  UKEY2 / Nearby
+  ([source](../third_party/ukey2/src/src/main/cpp/src/securegcm/ukey2_handshake.cc)),
+  and Open Screen
+  ([source](../third_party/openscreen/src/osp/public/authentication_base.cc)))
+* Standard: [NIST SP 800-56A Rev. 3][nist-sp-800-56a]
+
+### ECDH P-384
+
+* Implementations: [boringssl][boringssl]
+* Aliases: ECDH secp384r1, ECDHE P-384
+* Used: TLS ([source](../net/ssl/ssl_config_service.cc)), WebRTC DTLS
+  ([source](../third_party/webrtc/rtc_base/ssl_stream_adapter.cc)), WebCrypto
+  ([source](../components/webcrypto/algorithms/ecdh.cc)), Chrome Remote Desktop
+  ([source](../remoting/base/ecdh_key_exchange.cc))
+* Standard: [NIST SP 800-56A Rev. 3][nist-sp-800-56a]
+
+### ECDH P-521
+
+* Implementations: [boringssl][boringssl]
+* Aliases: ECDH secp521r1
+* Used: WebCrypto ([source](../components/webcrypto/algorithms/ecdh.cc))
+* Standard: [NIST SP 800-56A Rev. 3][nist-sp-800-56a]
+
+### SPAKE2
+
+* Implementations: [boringssl][boringssl]
+* Aliases: `SPAKE2_CURVE25519`, SPAKE2-Ed25519
+* Used: Chrome Remote Desktop authentication
+  ([source](../remoting/protocol/spake2_authenticator.cc))
+* Standard: [draft-irtf-cfrg-spake2-02][draft-cfrg-spake2]
+
 ## Other
 
 [anonymous-tokens]: ../third_party/anonymous_tokens
 [boringssl]: ../third_party/boringssl
+[draft-cfrg-hybrid-kems]: https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-concrete-hybrid-kems-02
+[draft-cfrg-spake2]: https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-spake2-02
+[draft-tls-mlkem]: https://datatracker.ietf.org/doc/html/draft-ietf-tls-mlkem-04
 [ffmpeg-aes]: ../third_party/ffmpeg/libavutil/aes.c
 [ffmpeg-aes-ctr]: ../third_party/ffmpeg/libavutil/aes_ctr.c
 [fips-46-3]: https://csrc.nist.gov/pubs/fips/46-3/final
@@ -415,18 +512,22 @@ Each section is structured like so:
 [fips-186-5]: https://csrc.nist.gov/pubs/fips/186-5/final
 [fips-197]: https://csrc.nist.gov/pubs/fips/197/upd1/final
 [fips-198-1]: https://csrc.nist.gov/pubs/fips/198-1/final
+[fips-203]: https://csrc.nist.gov/pubs/fips/203/final
 [fips-204]: https://csrc.nist.gov/pubs/fips/204/final
 [nist-sp-800-38a]: https://csrc.nist.gov/pubs/sp/800/38/a/final
 [nist-sp-800-38d]: https://csrc.nist.gov/pubs/sp/800/38/d/final
+[nist-sp-800-56a]: https://csrc.nist.gov/pubs/sp/800/56a/r3/final
 [nist-sp-800-67]: https://csrc.nist.gov/pubs/sp/800/67/r2/final
 [pdfium-aes]: ../third_party/pdfium/core/fdrm/fx_crypt_aes.cpp
 [pdfium-rc4]: ../third_party/pdfium/core/fdrm/fx_crypt.cpp
+[rfc-10024]: https://www.rfc-editor.org/info/rfc10024/
 [rfc-1320]: https://www.rfc-editor.org/info/rfc1320/
 [rfc-1321]: https://www.rfc-editor.org/info/rfc1321/
 [rfc-2104]: https://www.rfc-editor.org/info/rfc2104/
 [rfc-2268]: https://www.rfc-editor.org/info/rfc2268/
 [rfc-3394]: https://www.rfc-editor.org/info/rfc3394/
 [rfc-5116]: https://www.rfc-editor.org/info/rfc5116/
+[rfc-7748]: https://www.rfc-editor.org/info/rfc7748/
 [rfc-8017]: https://www.rfc-editor.org/info/rfc8017/
 [rfc-8032]: https://www.rfc-editor.org/info/rfc8032/
 [rfc-8439]: https://www.rfc-editor.org/info/rfc8439/
