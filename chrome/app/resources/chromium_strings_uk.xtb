@@ -64,7 +64,6 @@ Chromium потрібен доступ до Bluetooth. <ph name="IDS_SERIAL_DEVI
 <translation id="1722488837206509557">Ви зможете вибирати доступні пристрої і показувати на них контент.</translation>
 <translation id="1733725117201708356">Незабаром Chromium видалить дані веб-перегляду</translation>
 <translation id="1736443181683099871">Chromium спробує перейти на протокол HTTPS</translation>
-<translation id="1736662517232558588">Дані Chromium стерто</translation>
 <translation id="1745121272106313518">Chromium перезапуститься через <ph name="REMAINING_TIME" /></translation>
 <translation id="1749104137266986751">Якщо протокол HTTPS недоступний, Chromium використовуватиме незахищене з’єднання без попередження</translation>
 <translation id="1774152462503052664">Дозволити Chromium працювати у фоновому режимі</translation>

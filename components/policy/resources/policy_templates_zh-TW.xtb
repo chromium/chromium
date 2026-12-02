@@ -6838,6 +6838,15 @@ Attribution Reporting API 已淘汰，因此這項政策已在 <ph name="PRODUCT
 <translation id="532848608876725157">啟用 DNS-over-HTTPS，而且可以改用不安全查詢</translation>
 <translation id="5328965694451556034">回報登入/登出情形</translation>
 <translation id="5329018127554115226">系統將停用高效率模式。</translation>
+<translation id="5329329053077644873">這項政策可控管隔離網頁應用程式 (IWA) 預設能否新增子應用程式。
+
+如果將這項政策設為 1，IWA 來源就能新增子應用程式，並略過使用者手勢或使用者確認要求。
+
+如果將這項政策設為 2，系統會禁止 IWA 來源新增子應用程式。
+
+如果將這項政策設為 3 或未設定，隔離網頁應用程式來源即可在使用者確認後新增子應用程式。
+
+你可以使用 <ph name="SUB_APPS_WITHOUT_PROMPTS_ALLOWED_FOR_ORIGINS_POLICY_NAME" /> 和 <ph name="SUB_APPS_WITHOUT_PROMPTS_BLOCKED_FOR_ORIGINS_POLICY_NAME" /> 政策，針對特定隔離網頁應用程式來源覆寫這項政策。</translation>
 <translation id="5331342092479819688">允許在 TLS 握手程序中使用不安全的雜湊</translation>
 <translation id="5331746669335642668"><ph name="PRODUCT_NAME" /> 雲端政策會覆寫平台政策。</translation>
 <translation id="533287753294126753">允許使用「分頁比較」並改善 AI 模型。</translation>
