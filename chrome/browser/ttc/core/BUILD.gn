@@ -194,6 +194,7 @@ source_set("impl") {
     "//chrome/browser/actor",
   ]
   deps = [
+    ":open_url_policy",
     "//base",
     "//base:i18n",
     "//chrome/app:generated_resources",
@@ -202,6 +203,7 @@ source_set("impl") {
     "//chrome/browser/actor/ui",
     "//chrome/browser/critical_actions",
     "//chrome/browser/glic",
+    "//chrome/browser/lookalikes",
     "//chrome/browser/page_content_annotations:extraction_service",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/search",
@@ -216,6 +218,7 @@ source_set("impl") {
     "//components/actor/core:features",
     "//components/critical_actions/core/browser",
     "//components/keyed_service/core",
+    "//components/lookalikes/core",
     "//components/optimization_guide/content/browser",
     "//components/optimization_guide/content/browser:page_context_eligibility",
     "//components/page_content_annotations/core",
@@ -542,6 +545,7 @@ source_set("browser_tests") {
     "//chrome/browser/actor/ui",
     "//chrome/browser/bookmarks",
     "//chrome/browser/glic",
+    "//chrome/browser/lookalikes:test_support",
     "//chrome/browser/page_content_annotations:extraction_service",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/search_engines",

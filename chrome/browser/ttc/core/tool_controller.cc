@@ -15,6 +15,7 @@
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_writer.h"
 #include "base/location.h"
 #include "base/strings/strcat.h"
@@ -53,10 +54,14 @@
 #include "chrome/browser/actor/tools/type_tool_request.h"
 #include "chrome/browser/actor/tools/window_management_tool_request.h"
 #include "chrome/browser/glic/public/glic_passkeys.h"
+#include "chrome/browser/lookalikes/lookalike_url_service.h"
+#include "chrome/browser/lookalikes/lookalike_url_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ttc/core/buildflags.h"
+#include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/get_pointer_tool.h"
+#include "chrome/browser/ttc/core/open_url_policy.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/session_journal_impl.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -66,6 +71,7 @@
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/actor/core/shared_types.h"
+#include "components/lookalikes/core/lookalike_url_util.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
@@ -203,6 +209,16 @@ ToolController::ToolController(SessionControllerImpl& session_controller)
   if (TemplateURLService* template_url_service =
           TemplateURLServiceFactory::GetForProfile(GetProfile())) {
     template_url_service->Load();
+  }
+
+  // Prewarm the engaged-sites cache so `OpenUrl` lookalike checks can run
+  // synchronously once the model issues an `open_url` call.
+  if (base::FeatureList::IsEnabled(kTtcOpenUrlValidation)) {
+    LookalikeUrlService& lookalike_service =
+        CHECK_DEREF(LookalikeUrlServiceFactory::GetForProfile(GetProfile()));
+    if (lookalike_service.EngagedSitesNeedUpdating()) {
+      lookalike_service.ForceUpdateEngagedSites(base::DoNothing());
+    }
   }
 }
 
@@ -847,6 +863,49 @@ void ToolController::OpenUrl(const base::DictValue& arguments,
     return;
   }
 
+  if (base::FeatureList::IsEnabled(kTtcOpenUrlValidation)) {
+    const OpenUrlPolicyDecision decision = EvaluateOpenUrlPolicy(parsed_url);
+    switch (decision.action) {
+      case OpenUrlPolicyAction::kRejectScheme:
+        RejectOpenUrl(decision.reason,
+                      actor::mojom::ActionResultCode::kActionsBlockedForScheme,
+                      "Only http, https, and New Tab Page URLs are supported",
+                      std::move(callback));
+        return;
+      case OpenUrlPolicyAction::kRejectInvalid:
+        RejectOpenUrl(decision.reason,
+                      actor::mojom::ActionResultCode::kArgumentsInvalid,
+                      "URL is not allowed", std::move(callback));
+        return;
+      case OpenUrlPolicyAction::kRejectLookalike:
+        RejectOpenUrl(
+            decision.reason,
+            actor::mojom::ActionResultCode::kActionsBlockedForSiteRisk,
+            "URL blocked as potential lookalike domain", std::move(callback));
+        return;
+      case OpenUrlPolicyAction::kAllow:
+      case OpenUrlPolicyAction::kFallbackToSearch:
+        // TODO(b/560189107): Route `kFallbackToSearch` to default search in
+        // CL 3.
+        break;
+    }
+
+    LookalikeUrlService& lookalike_service =
+        CHECK_DEREF(LookalikeUrlServiceFactory::GetForProfile(GetProfile()));
+    if (lookalike_service.NeedsEngagedSitesForCheck(parsed_url) &&
+        lookalike_service.EngagedSitesNeedUpdating()) {
+      lookalike_service.ForceUpdateEngagedSites(
+          base::BindOnce(&ToolController::ContinueOpenUrlAfterLookalikeCheck,
+                         weak_factory_.GetWeakPtr(), std::move(parsed_url),
+                         *new_tab, std::move(callback)));
+      return;
+    }
+    ContinueOpenUrlAfterLookalikeCheck(
+        std::move(parsed_url), *new_tab, std::move(callback),
+        lookalike_service.GetLatestEngagedSites());
+    return;
+  }
+
   PerformActionOnTrackedContents(
       [&parsed_url, &new_tab](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
@@ -854,6 +913,47 @@ void ToolController::OpenUrl(const base::DictValue& arguments,
             actor_surface_handle, parsed_url, *new_tab);
       },
       std::move(callback));
+}
+
+void ToolController::ContinueOpenUrlAfterLookalikeCheck(
+    GURL parsed_url,
+    bool new_tab,
+    ToolResponseCallback callback,
+    const std::vector<lookalikes::DomainInfo>& engaged_sites) {
+  LookalikeUrlService& lookalike_service =
+      CHECK_DEREF(LookalikeUrlServiceFactory::GetForProfile(GetProfile()));
+  const LookalikeUrlService::LookalikeUrlCheckResult lookalike_result =
+      lookalike_service.CheckUrlForLookalikes(
+          parsed_url, engaged_sites,
+          /*stop_checking_on_allowlist_or_ignore=*/true);
+  if (lookalike_result.action_type != lookalikes::LookalikeActionType::kNone &&
+      lookalike_result.action_type !=
+          lookalikes::LookalikeActionType::kRecordMetrics) {
+    RejectOpenUrl(OpenUrlPolicyReason::kLookalikeDomain,
+                  actor::mojom::ActionResultCode::kActionsBlockedForSiteRisk,
+                  "URL blocked as potential lookalike domain",
+                  std::move(callback));
+    return;
+  }
+
+  PerformActionOnTrackedContents(
+      [&parsed_url, new_tab](actor::ActorSurfaceHandle actor_surface_handle)
+          -> std::unique_ptr<actor::ToolRequest> {
+        return std::make_unique<actor::OpenUrlToolRequest>(actor_surface_handle,
+                                                           parsed_url, new_tab);
+      },
+      std::move(callback));
+}
+
+void ToolController::RejectOpenUrl(OpenUrlPolicyReason reason,
+                                   actor::mojom::ActionResultCode code,
+                                   std::string message,
+                                   ToolResponseCallback callback) {
+  session_controller_->GetJournal().Log("TtcOpenUrlRejected",
+                                        actor::JournalDetailsBuilder()
+                                            .Add("reason", ToStringView(reason))
+                                            .Build());
+  std::move(callback).Run(ToolResponse::Error(code, std::move(message)));
 }
 
 void ToolController::PauseVideo(ToolResponseCallback callback) {

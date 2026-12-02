@@ -54,6 +54,7 @@
 #include "chrome/browser/actor/tools/type_tool_request.h"
 #include "chrome/browser/actor/tools/window_management_tool_request.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/lookalikes/lookalike_test_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/search.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
@@ -849,6 +850,158 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, OpenUrlInvalidArguments) {
     EXPECT_TOOL_ERROR(response,
                       actor::mojom::ActionResultCode::kArgumentsInvalid);
   }
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, OpenUrlRejectsBlockedUrls) {
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+  const int initial_tab_count = tab_list()->GetTabCount();
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  struct {
+    std::string_view url;
+    actor::mojom::ActionResultCode expected_code;
+  } constexpr kCases[] = {
+      {"file:///etc/passwd",
+       actor::mojom::ActionResultCode::kActionsBlockedForScheme},
+      {"javascript:alert(1)",
+       actor::mojom::ActionResultCode::kActionsBlockedForScheme},
+      {"chrome://settings",
+       actor::mojom::ActionResultCode::kActionsBlockedForScheme},
+      {"about:blank", actor::mojom::ActionResultCode::kActionsBlockedForScheme},
+      {"https://user:pass@example.com/",
+       actor::mojom::ActionResultCode::kArgumentsInvalid},
+      {"https://127.0.0.1/", actor::mojom::ActionResultCode::kArgumentsInvalid},
+      {"https://goog1e.com/",
+       actor::mojom::ActionResultCode::kActionsBlockedForSiteRisk},
+      {"https://xn--80ak6aa92e.com/",
+       actor::mojom::ActionResultCode::kActionsBlockedForSiteRisk},
+  };
+
+  for (const auto& test_case : kCases) {
+    for (bool new_tab : {false, true}) {
+      SCOPED_TRACE(test_case.url);
+      SCOPED_TRACE(new_tab);
+      base::test::TestFuture<ToolResponse> future;
+      ToolRequest tool_request;
+      tool_request.name =
+          std::string(actor::OpenUrlToolRequest::kModelFacingName);
+      tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam,
+                                 test_case.url);
+      tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam,
+                                 new_tab);
+
+      ProcessToolCall(session_controller, std::move(tool_request),
+                      future.GetCallback());
+
+      ToolResponse response = future.Take();
+      EXPECT_TOOL_ERROR(response, test_case.expected_code);
+      EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+      EXPECT_EQ(web_contents()->GetLastCommittedURL(), start_url);
+    }
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, OpenUrlAllowsNewTabPage) {
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name = std::string(actor::OpenUrlToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam,
+                             chrome::kChromeUINewTabURL);
+  tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam, false);
+
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  EXPECT_TRUE(future.Take().Ok());
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents()));
+  const GURL committed_url = web_contents()->GetLastCommittedURL();
+  EXPECT_TRUE(committed_url == GURL(chrome::kChromeUINewTabURL) ||
+              search::IsNTPURL(committed_url))
+      << committed_url;
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       OpenUrlRejectsLookalikeServiceMatch) {
+  LookalikeTestHelper::SetUpLookalikeTestParams();
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+  const int initial_tab_count = tab_list()->GetTabCount();
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  // "goolge.com" passes EvaluateOpenUrlPolicy()'s skeleton check but triggers
+  // LookalikeUrlService's character-swap check against the top-500 test list.
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name = std::string(actor::OpenUrlToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam,
+                             "https://goolge.com/");
+  tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam, true);
+
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  ToolResponse response = future.Take();
+  EXPECT_TOOL_ERROR(response,
+                    actor::mojom::ActionResultCode::kActionsBlockedForSiteRisk);
+  EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), start_url);
+  LookalikeTestHelper::TearDownLookalikeTestParams();
+}
+
+class ToolControllerOpenUrlValidationDisabledBrowserTest
+    : public ToolControllerBrowserTest {
+ public:
+  ToolControllerOpenUrlValidationDisabledBrowserTest() {
+    scoped_feature_list_.InitAndDisableFeature(kTtcOpenUrlValidation);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(ToolControllerOpenUrlValidationDisabledBrowserTest,
+                       OpenUrlAllowsBlockedUrlWhenKillSwitchDisabled) {
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  // Trailing-dot host is rejected by EvaluateOpenUrlPolicy(), so succeeding
+  // here proves kTtcOpenUrlValidation disables TTC-side URL validation.
+  const GURL target_url =
+      embedded_https_test_server().GetURL("example.com.", "/title2.html");
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name = std::string(actor::OpenUrlToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam,
+                             target_url.spec());
+  tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam, false);
+
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  EXPECT_TRUE(future.Take().Ok());
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), target_url);
 }
 
 IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, FindAndHighlight) {

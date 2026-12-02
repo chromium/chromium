@@ -19,8 +19,10 @@
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_surface_handle.h"
+#include "components/actor/public/mojom/actor_types.mojom-forward.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/ttc/app/public/tool_types.h"
+#include "url/gurl.h"
 
 class Profile;
 
@@ -32,8 +34,13 @@ namespace base {
 class ElapsedTimer;
 }  // namespace base
 
+namespace lookalikes {
+struct DomainInfo;
+}  // namespace lookalikes
+
 namespace ttc {
 
+enum class OpenUrlPolicyReason;
 class SessionControllerImpl;
 
 // Executes the session's tool calls in an actor task.
@@ -99,6 +106,15 @@ class ToolController {
   void OpenKnownPage(const base::DictValue& arguments,
                      ToolResponseCallback callback);
   void OpenUrl(const base::DictValue& arguments, ToolResponseCallback callback);
+  void ContinueOpenUrlAfterLookalikeCheck(
+      GURL parsed_url,
+      bool new_tab,
+      ToolResponseCallback callback,
+      const std::vector<lookalikes::DomainInfo>& engaged_sites);
+  void RejectOpenUrl(OpenUrlPolicyReason reason,
+                     actor::mojom::ActionResultCode code,
+                     std::string message,
+                     ToolResponseCallback callback);
   void PauseVideo(ToolResponseCallback callback);
   void PerformSearch(const base::DictValue& arguments,
                      ToolResponseCallback callback);

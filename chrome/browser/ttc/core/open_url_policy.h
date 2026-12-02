@@ -43,6 +43,7 @@ enum class OpenUrlPolicyReason {
   kIpAddress,
   kTrailingDotHost,
   kTopDomainSpoof,
+  kLookalikeDomain,
   kUnsanitizableHost,
   kDisallowedHostShape,
   kHasQuery,

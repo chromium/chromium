@@ -195,6 +195,8 @@ std::string_view ToStringView(OpenUrlPolicyReason reason) {
       return "trailing_dot_host";
     case OpenUrlPolicyReason::kTopDomainSpoof:
       return "top_domain_spoof";
+    case OpenUrlPolicyReason::kLookalikeDomain:
+      return "lookalike_domain";
     case OpenUrlPolicyReason::kUnsanitizableHost:
       return "unsanitizable_host";
     case OpenUrlPolicyReason::kDisallowedHostShape:

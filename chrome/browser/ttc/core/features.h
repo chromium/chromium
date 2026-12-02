@@ -89,6 +89,10 @@ BASE_DECLARE_FEATURE(kTtcHoldToSpeak);
 inline constexpr base::FeatureParam<base::TimeDelta> kTtcHoldToSpeakThreshold{
     &kTtcHoldToSpeak, "hold_threshold", base::Milliseconds(250)};
 
+// Validates model-supplied URLs in ToolController::OpenUrl to block data
+// exfiltration and top-domain impersonation.
+BASE_DECLARE_FEATURE(kTtcOpenUrlValidation);
+
 }  // namespace ttc
 
 #endif  // CHROME_BROWSER_TTC_CORE_FEATURES_H_
