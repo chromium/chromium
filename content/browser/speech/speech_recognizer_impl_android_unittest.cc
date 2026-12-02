@@ -4,6 +4,7 @@
 
 #include "content/browser/speech/speech_recognizer_impl_android.h"
 
+#include <limits>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -22,6 +23,7 @@ namespace content {
 
 namespace {
 
+using ::testing::FloatNear;
 using ::testing::NiceMock;
 
 constexpr int kSessionId = 1;
@@ -92,6 +94,13 @@ class SpeechRecognizerImplAndroidTest : public testing::Test {
         FROM_HERE,
         base::BindOnce(&SpeechRecognizerImplAndroid::OnRecognitionEndOnIOThread,
                        base::Unretained(recognizer_.get())));
+  }
+
+  void SimulateRmsChanged(float rms) {
+    GetIOThreadTaskRunner({})->PostTask(
+        FROM_HERE,
+        base::BindOnce(&SpeechRecognizerImplAndroid::OnRmsChangedOnIOThread,
+                       base::Unretained(recognizer_.get()), rms));
   }
 
   SpeechRecognizerImplAndroid* recognizer() { return recognizer_.get(); }
@@ -177,6 +186,53 @@ TEST_F(SpeechRecognizerImplAndroidTest,
       });
   SimulateRecognitionEnd();
   ASSERT_TRUE(ended_future.Wait());
+}
+
+TEST_F(SpeechRecognizerImplAndroidTest,
+       OnRmsChangedNormalizesDbAndForwardsWhileCapturingAudio) {
+  constexpr float kExpectedNoise = 2.0f / 12.0f;
+
+  // Ignored before audio capture starts.
+  EXPECT_CALL(listener_, OnAudioLevelsChange).Times(0);
+  SimulateRmsChanged(4.0f);
+  FlushIOThread();
+  testing::Mock::VerifyAndClearExpectations(&listener_);
+
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(listener_, OnAudioStart(kSessionId)).Times(1);
+    EXPECT_CALL(listener_,
+                OnAudioLevelsChange(kSessionId, FloatNear(0.0f, 1e-4f),
+                                    FloatNear(kExpectedNoise, 1e-4f)))
+        .Times(2);
+    EXPECT_CALL(listener_, OnAudioLevelsChange(
+                               kSessionId, FloatNear(kExpectedNoise, 1e-4f),
+                               FloatNear(kExpectedNoise, 1e-4f)))
+        .Times(1);
+    EXPECT_CALL(listener_,
+                OnAudioLevelsChange(kSessionId, FloatNear(0.5f, 1e-4f),
+                                    FloatNear(kExpectedNoise, 1e-4f)))
+        .Times(1);
+    EXPECT_CALL(listener_,
+                OnAudioLevelsChange(kSessionId, FloatNear(1.0f, 1e-4f),
+                                    FloatNear(kExpectedNoise, 1e-4f)))
+        .Times(2);
+    EXPECT_CALL(listener_, OnAudioEnd(kSessionId)).Times(1);
+  }
+
+  SimulateAudioStart();
+  SimulateRmsChanged(-2.0f);
+  SimulateRmsChanged(-10.0f);
+  SimulateRmsChanged(0.0f);
+  SimulateRmsChanged(std::numeric_limits<float>::quiet_NaN());
+  SimulateRmsChanged(std::numeric_limits<float>::infinity());
+  SimulateRmsChanged(4.0f);
+  SimulateRmsChanged(10.0f);
+  SimulateRmsChanged(20.0f);
+  SimulateAudioEnd();
+  // Ignored once audio capture has ended.
+  SimulateRmsChanged(4.0f);
+  FlushIOThread();
 }
 
 }  // namespace

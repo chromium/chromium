@@ -59,6 +59,7 @@ class CONTENT_EXPORT SpeechRecognizerImplAndroid : public SpeechRecognizer {
       std::vector<media::mojom::WebSpeechRecognitionResultPtr> results);
   void OnRecognitionErrorOnIOThread(int32_t error);
   void OnRecognitionEndOnIOThread();
+  void OnRmsChangedOnIOThread(float rms);
 
   ~SpeechRecognizerImplAndroid() override;
 

@@ -14,6 +14,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -41,6 +42,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.AdditionalMatchers;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
@@ -1086,5 +1088,169 @@ public class SpeechRecognitionImplTest {
                 SpeechRecognitionErrorCode.NOT_ALLOWED);
         assertErrorMapsTo(SpeechRecognizer.ERROR_CLIENT, SpeechRecognitionErrorCode.ABORTED);
         assertErrorMapsTo(999, SpeechRecognitionErrorCode.ABORTED);
+    }
+
+    @Test
+    public void testOnRmsChangedForwardsFiniteRmsWhileCapturingAudio() {
+        startRecognition(/* continuous= */ false, /* interimResults= */ true);
+
+        // Ignored before onReadyForSpeech (while in STATE_IDLE).
+        mListener.onRmsChanged(4.0f);
+        verify(mNativesMock, never()).onRmsChanged(any(), anyFloat());
+
+        // Forwarded in STATE_AWAITING_SPEECH; non-finite values are ignored.
+        mListener.onReadyForSpeech(new Bundle());
+        mListener.onRmsChanged(-2.0f);
+        mListener.onRmsChanged(0.0f);
+        mListener.onRmsChanged(Float.NaN);
+        mListener.onRmsChanged(Float.POSITIVE_INFINITY);
+        mListener.onRmsChanged(Float.NEGATIVE_INFINITY);
+
+        // Forwarded in STATE_CAPTURING_SPEECH.
+        mListener.onBeginningOfSpeech();
+        mListener.onRmsChanged(4.0f);
+        mListener.onRmsChanged(10.0f);
+
+        InOrder inOrder = inOrder(mNativesMock);
+        inOrder.verify(mNativesMock).onAudioStart(mNativePtr);
+        inOrder.verify(mNativesMock)
+                .onRmsChanged(eq(mNativePtr), AdditionalMatchers.eq(-2.0f, 1e-4f));
+        inOrder.verify(mNativesMock)
+                .onRmsChanged(eq(mNativePtr), AdditionalMatchers.eq(0.0f, 1e-4f));
+        inOrder.verify(mNativesMock).onSoundStart(mNativePtr);
+        inOrder.verify(mNativesMock)
+                .onRmsChanged(eq(mNativePtr), AdditionalMatchers.eq(4.0f, 1e-4f));
+        inOrder.verify(mNativesMock)
+                .onRmsChanged(eq(mNativePtr), AdditionalMatchers.eq(10.0f, 1e-4f));
+
+        // Ignored after onEndOfSpeech transitions to STATE_AWAITING_FINAL_RESULT, and after
+        // session termination.
+        mListener.onEndOfSpeech();
+        mListener.onRmsChanged(6.0f);
+        mListener.onResults(resultsBundle("hello"));
+        mListener.onRmsChanged(6.0f);
+
+        verify(mNativesMock, times(4)).onRmsChanged(any(), anyFloat());
+    }
+
+    private static byte[] makeAlternatingPcmChunk(short amplitude, int sampleCount) {
+        byte[] pcm = new byte[sampleCount * 2];
+        for (int i = 0; i < sampleCount; i++) {
+            short s = (i % 2 == 0) ? amplitude : (short) -amplitude;
+            pcm[i * 2] = (byte) (s & 0xFF);
+            pcm[i * 2 + 1] = (byte) ((s >> 8) & 0xFF);
+        }
+        return pcm;
+    }
+
+    @Test
+    public void testExternalAudioSourceComputesAcousticSnrFromPcmAndIgnoresRecognizerRms()
+            throws Exception {
+        CountDownLatch allowSpeechChunks = new CountDownLatch(1);
+        CountDownLatch allTestChunksRead = new CountDownLatch(1);
+        byte[] ambientChunk = makeAlternatingPcmChunk((short) 100, 320);
+        // ~12 dB acoustic SNR (3.98x noise) -> ~3.33 meter dB (soft speech, not maxed).
+        byte[] softSpeechChunk = makeAlternatingPcmChunk((short) 398, 320);
+        // >36 dB acoustic SNR (~80x initial noise) -> 10.0 meter dB (loud peak).
+        byte[] loudSpeechChunk = makeAlternatingPcmChunk((short) 8000, 320);
+
+        SpeechRecognitionImpl.PcmAudioInput scriptedInput =
+                new SpeechRecognitionImpl.PcmAudioInput() {
+                    private int mStep;
+
+                    @Override
+                    public int read(byte[] buffer, int offset, int length) {
+                        byte[] chunk;
+                        switch (mStep++) {
+                            case 0:
+                                // Pre-onReadyForSpeech chunk seeds the ambient noise floor (100).
+                                chunk = ambientChunk;
+                                break;
+                            case 1:
+                                try {
+                                    if (!allowSpeechChunks.await(5, TimeUnit.SECONDS)) return 0;
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                    return 0;
+                                }
+                                chunk = ambientChunk;
+                                break;
+                            case 2:
+                                chunk = softSpeechChunk;
+                                break;
+                            case 3:
+                            case 4:
+                                chunk = loudSpeechChunk;
+                                break;
+                            case 5:
+                                chunk = ambientChunk;
+                                break;
+                            default:
+                                allTestChunksRead.countDown();
+                                try {
+                                    Thread.sleep(10);
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                    return 0;
+                                }
+                                chunk = ambientChunk;
+                                break;
+                        }
+                        int n = Math.min(chunk.length, length);
+                        System.arraycopy(chunk, 0, buffer, offset, n);
+                        return n;
+                    }
+
+                    @Override
+                    public void close() {}
+                };
+
+        grantRecordAudioPermission();
+        mSpeechRecognition.setPcmAudioInputFactoryForTesting(() -> scriptedInput);
+        mSpeechRecognition.startRecognition(
+                LANGUAGE, /* continuous= */ true, /* interimResults= */ true);
+        runUiThreadTaskFromAudioThread();
+        verify(mRecognizerMock).startListening(mSpeechRecognition.getIntentForTesting());
+
+        try (ParcelFileDescriptor serviceReadFd =
+                        mSpeechRecognition
+                                .getIntentForTesting()
+                                .getParcelableExtra(
+                                        RecognizerIntent.EXTRA_AUDIO_SOURCE,
+                                        ParcelFileDescriptor.class)
+                                .dup();
+                FileInputStream drainStream =
+                        new FileInputStream(serviceReadFd.getFileDescriptor())) {
+            mListener.onReadyForSpeech(new Bundle());
+            mListener.onBeginningOfSpeech();
+
+            // SODA's speech-likelihood callback via RecognitionListener.onRmsChanged() must be
+            // ignored while streaming in-process PCM.
+            mListener.onRmsChanged(9.8f);
+            verify(mNativesMock, never()).onRmsChanged(any(), anyFloat());
+
+            allowSpeechChunks.countDown();
+            assertTrue(allTestChunksRead.await(5, TimeUnit.SECONDS));
+
+            Runnable task;
+            while ((task = mUiThreadTasks.poll()) != null) {
+                task.run();
+            }
+            mSpeechRecognition.stopRecognition();
+
+            InOrder inOrder = inOrder(mNativesMock);
+            // Ambient chunk (~0 dB SNR -> ~0.0 meter dB).
+            inOrder.verify(mNativesMock)
+                    .onRmsChanged(eq(mNativePtr), AdditionalMatchers.eq(0.0f, 0.2f));
+            // Soft speech (~12 dB SNR -> ~3.33 meter dB).
+            inOrder.verify(mNativesMock)
+                    .onRmsChanged(eq(mNativePtr), AdditionalMatchers.eq(3.33f, 0.3f));
+            // Loud speech (~36 dB SNR -> 10.0 meter dB).
+            inOrder.verify(mNativesMock)
+                    .onRmsChanged(eq(mNativePtr), AdditionalMatchers.eq(10.0f, 0.2f));
+            // Return to ambient silence (<= 0.0 meter dB).
+            inOrder.verify(mNativesMock)
+                    .onRmsChanged(eq(mNativePtr), AdditionalMatchers.leq(0.05f));
+        }
     }
 }
