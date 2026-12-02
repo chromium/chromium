@@ -332,9 +332,10 @@ void OmniboxEverywhereContextMenuController::AppendSettingsContextMenu() {
 
   if (IsFuseboxEligible(profile())) {
     if (auto* service = AiModeButtonServiceFactory::GetForProfile(profile())) {
-      if (const AiModeButtonUiConfig* config = service->GetCurrentConfig()) {
-        context_menu_model_->AddCheckItem(kAlwaysShowAiMode,
-                                          config->context_menu_label);
+      if (service->GetCurrentConfig()) {
+        context_menu_model_->AddCheckItemWithStringId(
+            kAlwaysShowAiMode,
+            IDS_OMNIBOX_EVERYWHERE_CONTEXT_MENU_SHOW_LENS_AND_AI_MODE);
       }
     }
   }
@@ -360,7 +361,7 @@ void OmniboxEverywhereContextMenuController::AppendSettingsContextMenu() {
   context_menu_model_->AddSeparator(ui::NORMAL_SEPARATOR);
   if (prefs::AreShortcutsAvailableForProfile(profile())) {
     context_menu_model_->AddCheckItemWithStringId(
-        kShowShortcuts, IDS_SETTINGS_OMNIBOX_EVERYWHERE_SHOW_SHORTCUTS_TITLE);
+        kShowShortcuts, IDS_OMNIBOX_EVERYWHERE_CONTEXT_MENU_SHOW_SHORTCUTS);
   }
   context_menu_model_->AddItemWithStringId(
       kCustomizeKeyboardShortcut,

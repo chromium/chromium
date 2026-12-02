@@ -27,6 +27,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/common/pref_names.h"
+#include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
@@ -848,8 +849,18 @@ TEST_F(OmniboxEverywhereContextMenuControllerTest,
 
   const ui::SimpleMenuModel* model = controller_->model_for_testing();
   ASSERT_TRUE(model);
-  EXPECT_TRUE(
-      model->GetIndexOfCommandId(CommandId::kAlwaysShowAiMode).has_value());
+  std::optional<size_t> ai_mode_index =
+      model->GetIndexOfCommandId(CommandId::kAlwaysShowAiMode);
+  ASSERT_TRUE(ai_mode_index.has_value());
+  EXPECT_EQ(model->GetLabelAt(*ai_mode_index),
+            l10n_util::GetStringUTF16(
+                IDS_OMNIBOX_EVERYWHERE_CONTEXT_MENU_SHOW_LENS_AND_AI_MODE));
+  std::optional<size_t> shortcuts_index =
+      model->GetIndexOfCommandId(CommandId::kShowShortcuts);
+  ASSERT_TRUE(shortcuts_index.has_value());
+  EXPECT_EQ(model->GetLabelAt(*shortcuts_index),
+            l10n_util::GetStringUTF16(
+                IDS_OMNIBOX_EVERYWHERE_CONTEXT_MENU_SHOW_SHORTCUTS));
 }
 
 TEST_F(OmniboxEverywhereContextMenuControllerTest,
