@@ -8,6 +8,8 @@
 #include <tuple>
 #include <utility>
 
+#include "base/cancelable_callback.h"
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/functional/function_ref.h"
@@ -130,8 +132,10 @@ class NavigationWaiter : public content::WebContentsObserver,
     if (callback_.is_null()) {
       return;
     }
+    pending_callback_.Reset(
+        base::BindOnce(std::move(callback_), std::move(url)));
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(callback_), std::move(url)));
+        FROM_HERE, pending_callback_.callback());
   }
 
   // views::WidgetObserver:
@@ -153,6 +157,7 @@ class NavigationWaiter : public content::WebContentsObserver,
   base::ScopedObservation<views::Widget, WidgetObserver> widget_observation_{
       this};
   base::OnceCallback<void(const std::string&)> callback_;
+  base::CancelableOnceClosure pending_callback_;
 };
 
 KioskBrowserWindowHandler::KioskBrowserWindowHandler(
@@ -295,14 +300,19 @@ void KioskBrowserWindowHandler::OnBrowserCreated(
     ash::BrowserDelegate* browser) {
   // At this point no WebContents has been added to the browser, so we need to
   // post once to ensure we have a WebContents.
+  auto [it, inserted] = pending_added_browsers_.try_emplace(
+      browser, base::BindOnce(
+                   &KioskBrowserWindowHandler::OnCompleteBrowserAdded,
+                   weak_ptr_factory_.GetWeakPtr(), base::Unretained(browser)));
+  CHECK(inserted);
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(&KioskBrowserWindowHandler::OnCompleteBrowserAdded,
-                     weak_ptr_factory_.GetWeakPtr(), browser));
+      FROM_HERE, it->second.callback());
 }
 
 void KioskBrowserWindowHandler::OnCompleteBrowserAdded(
     ash::BrowserDelegate* browser) {
+  pending_added_browsers_.erase(browser);
+
   // URL may not be properly loaded yet. Pre-triage without it.
   // If the window is allowed to be shown, do not wait for navigation.
   if (PreTriageNewBrowserWindowWithoutUrl(browser)) {
@@ -327,6 +337,7 @@ void KioskBrowserWindowHandler::OnBrowserNavigationWatchEnded(
 }
 
 void KioskBrowserWindowHandler::OnBrowserClosed(ash::BrowserDelegate* browser) {
+  pending_added_browsers_.erase(browser);
   url_waiters_.erase(browser);
   closing_browsers_.erase(browser);
 

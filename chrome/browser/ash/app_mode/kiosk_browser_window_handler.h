@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 
+#include "base/cancelable_callback.h"
 #include "base/functional/callback_forward.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
@@ -153,6 +154,11 @@ class KioskBrowserWindowHandler : public ash::BrowserController::Observer {
   // before the timer fires, we will crash as we consider the kiosk session
   // compromised.
   std::map<ash::BrowserDelegate*, base::OneShotTimer> closing_browsers_;
+
+  // Pending `OnCompleteBrowserAdded` tasks, keyed by browser so they are
+  // cancelled if the browser closes before the posted task runs.
+  std::map<ash::BrowserDelegate*, base::CancelableOnceClosure>
+      pending_added_browsers_;
 
   std::map<ash::BrowserDelegate*, std::unique_ptr<NavigationWaiter>>
       url_waiters_;
