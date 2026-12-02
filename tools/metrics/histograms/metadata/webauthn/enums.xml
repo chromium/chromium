@@ -905,6 +905,15 @@ chromium-metrics-reviews@google.com.
   <int value="19" label="Blocked by actor task"/>
 </enum>
 
+<!-- LINT.IfChange(WebAuthenticationNonCanonicalRpIdOutcome) -->
+
+<enum name="WebAuthenticationNonCanonicalRpIdOutcome">
+  <int value="0" label="Allowed"/>
+  <int value="1" label="Rejected"/>
+</enum>
+
+<!-- LINT.ThenChange(//content/browser/webauth/webauth_request_security_checker_impl.h:NonCanonicalRpIdOutcome) -->
+
 <!-- LINT.IfChange(ErrorUIEventType) -->
 
 <enum name="WebAuthenticationPasskeyUnlockErrorUiEvent">

@@ -1125,6 +1125,24 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="WebAuthentication.NonCanonicalRpIdOutcome.{RpIdForm}"
+    enum="WebAuthenticationNonCanonicalRpIdOutcome" expires_after="2027-06-30">
+  <owner>nsatragno@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    Records the RP ID validation outcome for a WebAuthn request whose RP ID is
+    not a canonical host and {RpIdForm}.
+  </summary>
+  <token key="RpIdForm">
+    <variant name="CaseOnly"
+        summary="only differs from its canonical form by ASCII case (e.g.
+                 Example.com)"/>
+    <variant name="Other"
+        summary="differs from its canonical form in other ways (e.g. Unicode
+                 or percent-encoded), or is not a valid host"/>
+  </token>
+</histogram>
+
 <histogram name="WebAuthentication.OnboardingEvents" enum="OnboardingEvents"
     expires_after="2027-04-04">
   <owner>natiahlyi@google.com</owner>

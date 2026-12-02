@@ -81,6 +81,22 @@ blink::mojom::AuthenticatorStatus ToAuthenticatorStatus(
           BAD_RELYING_PARTY_ID_WRONG_CONTENT_TYPE;
   }
 }
+
+void RecordNonCanonicalRpIdOutcomeAndRun(
+    webauthn::RpIdCanonicalForm rp_id_form,
+    base::OnceCallback<void(blink::mojom::AuthenticatorStatus)> callback,
+    blink::mojom::AuthenticatorStatus status) {
+  base::UmaHistogramEnumeration(
+      rp_id_form == webauthn::RpIdCanonicalForm::kCanonicalAfterLowercasing
+          ? "WebAuthentication.NonCanonicalRpIdOutcome.CaseOnly"
+          : "WebAuthentication.NonCanonicalRpIdOutcome.Other",
+      status == blink::mojom::AuthenticatorStatus::SUCCESS
+          ? WebAuthRequestSecurityCheckerImpl::NonCanonicalRpIdOutcome::kAllowed
+          : WebAuthRequestSecurityCheckerImpl::NonCanonicalRpIdOutcome::
+                kRejected);
+  std::move(callback).Run(status);
+}
+
 }  // namespace
 
 WebAuthRequestSecurityCheckerImpl::WebAuthRequestSecurityCheckerImpl(
@@ -233,9 +249,14 @@ WebAuthRequestSecurityCheckerImpl::ValidateDomainAndRelyingPartyID(
     return nullptr;
   }
 
-  base::UmaHistogramEnumeration(
-      "WebAuthentication.RpIdCanonicalForm",
-      webauthn::GetRpIdCanonicalForm(relying_party_id));
+  const webauthn::RpIdCanonicalForm rp_id_form =
+      webauthn::GetRpIdCanonicalForm(relying_party_id);
+  base::UmaHistogramEnumeration("WebAuthentication.RpIdCanonicalForm",
+                                rp_id_form);
+  if (rp_id_form != webauthn::RpIdCanonicalForm::kCanonical) {
+    callback = base::BindOnce(&RecordNonCanonicalRpIdOutcomeAndRun, rp_id_form,
+                              std::move(callback));
+  }
 
   if (webauthn::OriginIsAllowedToClaimRelyingPartyId(relying_party_id,
                                                      relying_party_origin)) {

@@ -36,6 +36,19 @@ class CONTENT_EXPORT WebAuthRequestSecurityCheckerImpl
   static constexpr char kGstaticCorpAppId[] =
       "https://www.gstatic.com/securitykey/a/google.com/origins.json";
 
+  // Outcome of RP ID validation for a non-canonical RP ID.
+  //
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  //
+  // LINT.IfChange(NonCanonicalRpIdOutcome)
+  enum class NonCanonicalRpIdOutcome {
+    kAllowed = 0,
+    kRejected = 1,
+    kMaxValue = kRejected,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/webauthn/enums.xml:WebAuthenticationNonCanonicalRpIdOutcome)
+
   explicit WebAuthRequestSecurityCheckerImpl(RenderFrameHost* host);
   WebAuthRequestSecurityCheckerImpl(const WebAuthRequestSecurityCheckerImpl&) =
       delete;
