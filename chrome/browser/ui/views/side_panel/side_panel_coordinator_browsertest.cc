@@ -18,6 +18,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/icu_test_util.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -91,6 +92,7 @@
 #include "ui/views/controls/separator.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/views_test_utils.h"
+#include "ui/views/view_tracker.h"
 
 using testing::_;
 
@@ -3238,4 +3240,65 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   // Verify it is taking up the remaining space roughly.
   // It should be around 400 - padding.
   EXPECT_GT(side_panel->width(), 300);
+}
+
+namespace {
+
+// Runs `on_removed` inside RemovedFromWidget() while View::DoRemoveChildView()
+// is on the stack.
+class CallbackOnRemovedFromWidgetView : public views::View {
+ public:
+  explicit CallbackOnRemovedFromWidgetView(base::OnceClosure on_removed)
+      : on_removed_(std::move(on_removed)) {}
+
+  void RemovedFromWidget() override {
+    views::View::RemovedFromWidget();
+    if (on_removed_) {
+      std::move(on_removed_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure on_removed_;
+};
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(
+    SidePanelCoordinatorTest,
+    TabSwitchDeregisterDuringViewRemovalDoesNotUseAfterFree) {
+  Init();
+  coordinator()->DisableAnimationsForTesting();
+
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  SidePanelRegistry* const tab0_registry = GetActiveTabRegistry();
+  const SidePanelEntry::Key key(SidePanelEntry::Id::kShoppingInsights);
+
+  views::ViewTracker content_view;
+  bool deregistered = false;
+  tab0_registry->Deregister(key);
+  tab0_registry->Register(std::make_unique<SidePanelEntry>(
+      key, base::BindLambdaForTesting([&](SidePanelEntryScope&) {
+        auto view = std::make_unique<CallbackOnRemovedFromWidgetView>(
+            base::BindLambdaForTesting(
+                [&]() { deregistered = tab0_registry->Deregister(key); }));
+        content_view.SetView(view.get());
+        return SidePanelNativeView(std::move(view));
+      }),
+      /*default_content_width_callback=*/base::NullCallback()));
+  base::WeakPtr<SidePanelEntry> weak_entry =
+      tab0_registry->GetEntryForKey(key)->GetWeakPtr();
+
+  coordinator()->Show(key);
+  ASSERT_TRUE(coordinator()->IsSidePanelEntryShowing(key));
+  ASSERT_NE(content_view.view(), nullptr);
+
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+
+  EXPECT_TRUE(deregistered);
+  EXPECT_FALSE(weak_entry);
+  EXPECT_EQ(content_view.view(), nullptr);
+  EXPECT_FALSE(coordinator()->IsSidePanelShowing());
+  EXPECT_FALSE(GetSidePanel()->GetVisible());
+  EXPECT_TRUE(GetSidePanel()->GetContentParentView()->children().empty());
 }
