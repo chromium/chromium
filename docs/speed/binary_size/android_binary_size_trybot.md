@@ -66,6 +66,8 @@ tools/binary_size/diagnose_bloat.py --arm64
 
 - Look at the provided symbol diffs to understand where the size is coming from.
 - See if any of the generic [optimization advice] is applicable.
+    - If the increase comes from `.pb.cc` / protobuf codegen, see
+      [protobufs.md](protobufs.md).
 - If you are writing a new feature or including a new library you might want to
   think about skipping the Android platform and to restrict this new
   feature/library to desktop platforms that might care less about binary size.

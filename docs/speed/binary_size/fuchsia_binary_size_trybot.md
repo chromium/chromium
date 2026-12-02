@@ -85,6 +85,8 @@ size-constrained builds by explicitly setting the GN arg in
 [`size_optimized_cast_receiver_args.gn`](../../../build/config/fuchsia/size_optimized_cast_receiver_args.gn).
 
 - See if any of the generic [optimization advice] is applicable.
+    - If the increase comes from `.pb.cc` / protobuf codegen, see
+      [protobufs.md](protobufs.md).
 - See [the section below](#obvious-regressions)
 - If reduction is not practical, add a rationale for the increase to the commit
   description, and [skip the check](#skipping-the-check). It could include:
