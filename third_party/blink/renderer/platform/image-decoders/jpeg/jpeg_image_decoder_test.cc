@@ -2332,14 +2332,13 @@ TEST(JPEGImageDecoderTest, RustYuvDoesNotPublishUnseenColorComponents) {
   }
 }
 
-// TODO(crbug.com/493315750): Re-enable after the Skia YUVA geometry fix rolls
-// into Chromium, updating the axis-swapping cases to require coded YUV.
-TEST(JPEGImageDecoderTest, DISABLED_RustYuvPreservesExifOrientation) {
+TEST(JPEGImageDecoderTest, RustYuvPreservesExifOrientation) {
   constexpr char kPath[] =
       "/external/wpt/webcodecs/four-colors-limited-range-420-8bpc.jpg";
   const gfx::Size coded_size(320, 240);
   const gfx::Size chroma_size(160, 120);
   std::array<Vector<uint8_t>, cc::kNumYUVPlanes> expected_planes;
+  uint32_t expected_rgb_hash = 0;
   for (int orientation = 1; orientation <= 8; ++orientation) {
     SCOPED_TRACE(orientation);
     Vector<char> data = ReadFile(kPath);
@@ -2352,41 +2351,40 @@ TEST(JPEGImageDecoderTest, DISABLED_RustYuvPreservesExifOrientation) {
     ASSERT_EQ(decoder->Size(), coded_size);
     EXPECT_EQ(decoder->Orientation(),
               static_cast<ImageOrientationEnum>(orientation));
-    if (orientation >= 5) {
-      // Axis-swapping EXIF orientations use RGB for this non-square image.
-      EXPECT_FALSE(decoder->CanDecodeToYUV());
-      const auto* frame = decoder->DecodeFrameBufferAtIndex(0);
-      ASSERT_TRUE(frame);
-      EXPECT_EQ(frame->GetStatus(), ImageFrame::kFrameComplete);
-      EXPECT_EQ(frame->Bitmap().width(), coded_size.width());
-      EXPECT_EQ(frame->Bitmap().height(), coded_size.height());
+    ASSERT_TRUE(decoder->CanDecodeToYUV());
+    std::array<Vector<uint8_t>, cc::kNumYUVPlanes> storage;
+    std::array<void*, cc::kNumYUVPlanes> planes;
+    std::array<wtf_size_t, cc::kNumYUVPlanes> strides;
+    for (int plane = 0; plane < cc::kNumYUVPlanes; ++plane) {
+      const auto index = static_cast<cc::YUVIndex>(plane);
+      const gfx::Size size = decoder->DecodedYUVSize(index);
+      EXPECT_EQ(size, plane == 0 ? coded_size : chroma_size);
+      strides[plane] = decoder->DecodedYUVWidthBytes(index);
+      storage[plane] = Vector<uint8_t>(strides[plane] * size.height(), 0);
+      planes[plane] = storage[plane].data();
+    }
+    decoder->SetImagePlanes(
+        std::make_unique<ImagePlanes>(planes, strides, kR8_unorm_SkColorType));
+    decoder->DecodeToYUV();
+    ASSERT_FALSE(decoder->Failed());
+    ASSERT_TRUE(decoder->HasDisplayableYUVData());
+    for (int plane = 0; plane < cc::kNumYUVPlanes; ++plane) {
+      if (orientation == 1) {
+        expected_planes[plane] = storage[plane];
+      } else {
+        EXPECT_EQ(storage[plane], expected_planes[plane]) << "plane " << plane;
+      }
+    }
+    decoder->SetImagePlanes(nullptr);
+    const auto* frame = decoder->DecodeFrameBufferAtIndex(0);
+    ASSERT_TRUE(frame);
+    EXPECT_EQ(frame->GetStatus(), ImageFrame::kFrameComplete);
+    EXPECT_EQ(frame->Bitmap().width(), coded_size.width());
+    EXPECT_EQ(frame->Bitmap().height(), coded_size.height());
+    if (orientation == 1) {
+      expected_rgb_hash = HashBitmap(frame->Bitmap());
     } else {
-      ASSERT_TRUE(decoder->CanDecodeToYUV());
-      std::array<Vector<uint8_t>, cc::kNumYUVPlanes> storage;
-      std::array<void*, cc::kNumYUVPlanes> planes;
-      std::array<wtf_size_t, cc::kNumYUVPlanes> strides;
-      for (int plane = 0; plane < cc::kNumYUVPlanes; ++plane) {
-        const auto index = static_cast<cc::YUVIndex>(plane);
-        const gfx::Size size = decoder->DecodedYUVSize(index);
-        EXPECT_EQ(size, plane == 0 ? coded_size : chroma_size);
-        strides[plane] = decoder->DecodedYUVWidthBytes(index);
-        storage[plane] = Vector<uint8_t>(strides[plane] * size.height(), 0);
-        planes[plane] = storage[plane].data();
-      }
-      decoder->SetImagePlanes(std::make_unique<ImagePlanes>(
-          planes, strides, kR8_unorm_SkColorType));
-      decoder->DecodeToYUV();
-      ASSERT_FALSE(decoder->Failed());
-      ASSERT_TRUE(decoder->HasDisplayableYUVData());
-      for (int plane = 0; plane < cc::kNumYUVPlanes; ++plane) {
-        if (orientation == 1) {
-          expected_planes[plane] = storage[plane];
-        } else {
-          EXPECT_EQ(storage[plane], expected_planes[plane])
-              << "plane " << plane;
-        }
-      }
-      decoder->SetImagePlanes(nullptr);
+      EXPECT_EQ(expected_rgb_hash, HashBitmap(frame->Bitmap()));
     }
     EXPECT_FALSE(decoder->Failed());
     EXPECT_EQ(decoder->Orientation(),
