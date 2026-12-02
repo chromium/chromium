@@ -6,6 +6,7 @@
 
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "base/base64.h"
@@ -99,8 +100,10 @@ bool ProtocolTypeTraits<std::string>::Deserialize(DeserializerState* state,
   }
   if (tokenizer->TokenTag() == cbor::CBORTokenTag::STRING16) {
     const auto str = tokenizer->GetString16View();
-    base::UTF16ToUTF8(reinterpret_cast<const char16_t*>(str.data()), str.size(),
-                      value);
+    std::ignore = base::UTF16ToUTF8(
+        std::u16string_view(reinterpret_cast<const char16_t*>(str.data()),
+                            str.size()),
+        value);
     return true;
   }
   state->RegisterError(Error::BINDINGS_STRING_VALUE_EXPECTED);
