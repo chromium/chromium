@@ -6,9 +6,12 @@
 #define ASH_PUBLIC_CPP_WALLPAPER_WALLPAPER_CONTROLLER_OBSERVER_H_
 
 #include "ash/public/cpp/ash_public_export.h"
-#include "ash/public/cpp/wallpaper/online_wallpaper_params.h"
+
+class AccountId;
 
 namespace ash {
+
+struct OnlineWallpaperParams;
 
 // Used to listen for wallpaper state changes.
 class ASH_PUBLIC_EXPORT WallpaperControllerObserver {
