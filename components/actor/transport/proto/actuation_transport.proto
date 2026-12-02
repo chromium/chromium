@@ -13,7 +13,7 @@ import "components/optimization_guide/proto/features/common_quality_data.proto";
 
 // Root container for downstream actuation messages sent from the server to the
 // browser.
-// Next ID: 8
+// Next ID: 9
 message ServerToBrowserPayload {
   // Server-chosen task identifier, supporting multi-task multiplexing in one
   // session. Required on every request, including StartTaskRequest. Chrome
@@ -41,12 +41,15 @@ message ServerToBrowserPayload {
 
     // Request to resume a paused task.
     ResumeTaskRequest resume_task = 7;
+
+    // The user's answer to a UserYield returned by the browser.
+    ResolveYieldRequest resolve_yield = 8;
   }
 }
 
 // Root container for upstream actuation messages sent from the browser to the
 // server.
-// Next ID: 8
+// Next ID: 9
 message BrowserToServerPayload {
   // Task identifier echoed from the originating ServerToBrowserPayload.task_id.
   string task_id = 1;
@@ -70,6 +73,9 @@ message BrowserToServerPayload {
 
     // Result and captured observations from a ResumeTaskRequest.
     ResumeTaskResponse resume_task = 7;
+
+    // Result of a ResolveYieldRequest.
+    ResolveYieldResponse resolve_yield = 8;
   }
 }
 
@@ -307,6 +313,63 @@ message UserYield {
 message CredentialSelectionYield {
   // Reference to the encrypted candidate credentials in TabContext storage.
   TabContextItemRef tab_context_item = 1;
+}
+
+// Downstream request answering a UserYield, which lets the paused batch of
+// actions finish.
+// Next ID: 4
+message ResolveYieldRequest {
+  // The `UserYield.yield_id` being answered.
+  string yield_id = 1;
+
+  // Configuration controlling what observations the browser returns once the
+  // batch has finished.
+  ObservationConfig observation_config = 2;
+
+  oneof resolution {
+    // Answer to a CredentialSelectionYield.
+    CredentialSelectionResolution credential_selection = 3;
+  }
+}
+
+// The user's answer to a CredentialSelectionYield.
+// Next ID: 3
+message CredentialSelectionResolution {
+  // True if the user did not choose a credential (e.g. they cancelled, or
+  // answered with something other than a choice). The browser then ends the
+  // login without filling anything.
+  bool denied = 1;
+
+  // Opaque ID of the user's choice. Ignored if `denied`.
+  string opaque_choice_id = 2 [debug_redact = true];
+}
+
+// Upstream response reporting whether the browser accepted the answer to a
+// UserYield and, if so, returning the outcome and observations of the batch of
+// actions that was paused for it.
+// Next ID: 3
+message ResolveYieldResponse {
+  // Whether the browser accepted the answer. Says nothing about how the paused
+  // batch went: that is in `perform_actions.status`.
+  enum Status {
+    // Unset status; treated as a failure by consumers.
+    STATUS_UNSPECIFIED = 0;
+
+    // The browser accepted the answer and resumed the paused batch.
+    STATUS_OK = 1;
+
+    // The browser has no such yield: it expired, was already resolved, or was
+    // lost (e.g. the browser restarted), or `opaque_choice_id` is not one of
+    // its choices.
+    STATUS_YIELD_NOT_FOUND_OR_EXPIRED = 2;
+  }
+
+  // Outcome of the resolve yield request.
+  Status status = 1;
+
+  // Outcome of the paused batch, as if the PerformActionsRequest that yielded
+  // had returned now. Set only with STATUS_OK.
+  PerformActionsResponse perform_actions = 2;
 }
 
 // Observation of a single browser tab. One entry is returned per observed tab,

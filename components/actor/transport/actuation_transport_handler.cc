@@ -89,6 +89,10 @@ void ActuationTransportHandler::OnMessage(
       HandleResumeTask(message.request_id(), message.task_id(),
                        message.resume_task());
       break;
+    case proto::ServerToBrowserPayload::kResolveYield:
+      // TODO(crbug.com/557277384): Route ResolveYieldRequest through
+      // ActuationDelegate.
+      break;
     case proto::ServerToBrowserPayload::PAYLOAD_NOT_SET:
       break;
   }
