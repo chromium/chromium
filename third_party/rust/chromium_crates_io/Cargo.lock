@@ -294,7 +294,8 @@ dependencies = [
  "libc",
  "llguidance",
  "log",
- "minijinja",
+ "minijinja 2.24.0",
+ "minijinja 3.1.0",
  "moxcms",
  "num-traits",
  "ordered-float",
@@ -1614,6 +1615,15 @@ version = "2.24.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 dependencies = [
  "memo-map",
+ "serde",
+]
+
+[[package]]
+name = "minijinja"
+version = "3.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+dependencies = [
+ "indexmap",
  "serde",
 ]
 

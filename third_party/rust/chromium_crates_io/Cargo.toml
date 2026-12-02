@@ -36,7 +36,6 @@ jpeg-encoder = "=0.7.1"
 lazy_static = "1"
 libafl = "0.16.1"
 libc = "0.2"
-minijinja = "2.14.0"
 num-traits = "0.2"
 ordered-float = "5.1.0"
 png = "0.18.1"
@@ -146,6 +145,16 @@ version = "0.4"
 # `release_max_level_info` disables debug and trace logs at compile time
 # when debug asserts are off, which is when DCHECK_IS_ON() is false.
 features = ["std", "release_max_level_info"]
+
+# TODO(https://crbug.com/591898817): Remove direct dependency on minijinja-v2
+# after migrating minijinja_template to minijinja-v3.
+[dependencies.minijinja]
+version = "3"
+features = ["preserve_order", "serde"]
+
+[dependencies.minijinja_v2]
+package = "minijinja"
+version = "2.14.0"
 
 [dependencies.moxcms]
 version = "0.8.1"

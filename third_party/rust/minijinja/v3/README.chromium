@@ -1,0 +1,11 @@
+Name: minijinja
+URL: https://crates.io/crates/minijinja
+Version: 3.1.0
+Revision: 92956d06cd6a423a7669e87a2401453d3edeade1
+Update Mechanism: Manual (https://crbug.com/449898466)
+License: Apache-2.0
+License File: //third_party/rust/chromium_crates_io/vendor/minijinja-v3/LICENSE
+Shipped: yes
+Security Critical: yes
+
+Description: a powerful template engine for Rust with minimal dependencies
