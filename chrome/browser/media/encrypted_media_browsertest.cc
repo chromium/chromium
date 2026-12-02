@@ -7,13 +7,17 @@
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/media/clear_key_cdm_test_helper.h"
 #include "chrome/browser/media/media_browsertest.h"
+#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
@@ -23,6 +27,7 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/prefs/pref_service.h"
 #include "components/ukm/test_ukm_recorder.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
@@ -572,6 +577,22 @@ class ECKEncryptedMediaOutputProtectionTest
     RunMediaTestPage("eme_and_get_display_media.html", query_params,
                      expected_title, /*http=*/true,
                      /*with_transient_activation=*/true);
+
+    // Stop display capture and wait for ScreenCaptureNotificationUIViews to
+    // close before QuitBrowsers() tears down the browser window.
+    content::WebContents* web_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    ASSERT_TRUE(web_contents);
+    scoped_refptr<MediaStreamCaptureIndicator> indicator =
+        MediaCaptureDevicesDispatcher::GetInstance()
+            ->GetMediaStreamCaptureIndicator();
+    indicator->StopMediaCapturing(web_contents,
+                                  MediaStreamCaptureIndicator::kDisplayMedia);
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return !indicator->IsCapturingTab(web_contents) &&
+             !indicator->IsCapturingWindow(web_contents) &&
+             !indicator->IsCapturingDisplay(web_contents);
+    }));
   }
 
  protected:
