@@ -10,6 +10,7 @@
 
 #include "base/auto_reset.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/map_util.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
@@ -630,22 +631,25 @@ ContextualTasksWebContentsUserData::GetOrCreateInputStateModel(
   const bool is_web_contents_session =
       (&session_handle == web_contents_session);
 
-  auto it = input_state_models_.find(session_handle.session_id());
-  if (it != input_state_models_.end()) {
-    it->second->SetIdentityState(
+  if (auto* cached_model = base::FindPtrOrNull(input_state_models_,
+                                               session_handle.session_id())) {
+    // `SetIdentityState()` and `UpdateConfig()` notify subscribers, which can
+    // re-enter this function and mutate `input_state_models_`.
+    auto model_weak = cached_model->AsWeakPtr();
+    model_weak->SetIdentityState(
         identity_state.is_signed_in,
         identity_state.browser_identity_matches_aim_identity);
     if (config) {
-      it->second->UpdateConfig(*config);
+      model_weak->UpdateConfig(*config);
     }
     if (is_web_contents_session || !subscribed_model_) {
-      last_active_model_ = it->second->AsWeakPtr();
+      last_active_model_ = model_weak;
     }
     if (is_web_contents_session) {
-      SubscribeToInputStateModel(it->second->AsWeakPtr());
+      SubscribeToInputStateModel(model_weak);
       MaybeRefreshTabContextSubscription(&session_handle);
     }
-    return it->second->AsWeakPtr();
+    return model_weak;
   }
 
   GURL url = web_contents->GetLastCommittedURL();
