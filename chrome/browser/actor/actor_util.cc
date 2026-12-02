@@ -58,14 +58,20 @@ glic::GlicInstance* GetGlicInstanceForTask(const ActorTask& task) {
     return instance;
   }
 
-  const std::optional<std::string>& source_id = task.source_info().id;
-  if (source_id.has_value() && !source_id->empty()) {
-    if (glic::GlicInstance* instance =
-            coordinator.GetInstanceForConversationId(*source_id)) {
-      return instance;
+  const TaskSourceInfo& source_info = task.source_info();
+  if (source_info.conversation) {
+    switch (source_info.conversation->provider) {
+      case TaskSourceInfo::Conversation::Provider::kGemini:
+        return coordinator.GetInstanceForConversationId(
+            source_info.conversation->id);
     }
   }
-
+  // TODO(crbug.com/589839707): Remove once tasks are created via the actuation
+  // transport and set `conversation` instead.
+  if (source_info.type == TaskSourceInfo::Client::kGlic && source_info.id &&
+      !source_info.id->empty()) {
+    return coordinator.GetInstanceForConversationId(*source_info.id);
+  }
   return nullptr;
 }
 

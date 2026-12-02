@@ -205,7 +205,50 @@ IN_PROC_BROWSER_TEST_F(ActorUtilBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ActorUtilBrowserTest,
-                       GetGlicInstanceForTaskByConversationId) {
+                       GetGlicInstanceForTaskByGeminiConversationId) {
+  glic::GlicInvokeOptions options(
+      glic::Target(*active_tab(), glic::ConversationId("conv-123")),
+      glic::mojom::InvocationSource::kOsButton);
+  options.fre_completion_wait_mode = glic::FreCompletionWaitMode::kNever;
+  base::WeakPtr<glic::GlicInstance> instance =
+      glic_keyed_service()->Invoke(std::move(options)).instance();
+  ASSERT_TRUE(instance);
+
+  TaskId task_id = actor_keyed_service()->CreateTask(
+      TaskSourceInfo(
+          TaskSourceInfo::Client::kBrowserActuator, std::nullopt,
+          TaskSourceInfo::Conversation{
+              TaskSourceInfo::Conversation::Provider::kGemini, "conv-123"}),
+      NoEnterprisePolicyChecker());
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  EXPECT_EQ(GetGlicInstanceForTask(*task), instance.get());
+  EXPECT_TRUE(HasGlicInstanceForTask(*task));
+}
+
+IN_PROC_BROWSER_TEST_F(ActorUtilBrowserTest,
+                       GetGlicInstanceForTaskByGlicConversationId) {
+  glic::GlicInvokeOptions options(
+      glic::Target(*active_tab(), glic::ConversationId("conv-123")),
+      glic::mojom::InvocationSource::kOsButton);
+  options.fre_completion_wait_mode = glic::FreCompletionWaitMode::kNever;
+  base::WeakPtr<glic::GlicInstance> instance =
+      glic_keyed_service()->Invoke(std::move(options)).instance();
+  ASSERT_TRUE(instance);
+
+  TaskId task_id = actor_keyed_service()->CreateTask(
+      TaskSourceInfo(TaskSourceInfo::Client::kGlic, "conv-123"),
+      NoEnterprisePolicyChecker());
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  EXPECT_EQ(GetGlicInstanceForTask(*task), instance.get());
+  EXPECT_TRUE(HasGlicInstanceForTask(*task));
+}
+
+IN_PROC_BROWSER_TEST_F(ActorUtilBrowserTest,
+                       GetGlicInstanceForTaskIgnoresNonGlicSourceId) {
   glic::GlicInvokeOptions options(
       glic::Target(*active_tab(), glic::ConversationId("conv-123")),
       glic::mojom::InvocationSource::kOsButton);
@@ -220,8 +263,8 @@ IN_PROC_BROWSER_TEST_F(ActorUtilBrowserTest,
   ActorTask* task = actor_keyed_service()->GetTask(task_id);
   ASSERT_TRUE(task);
 
-  EXPECT_EQ(GetGlicInstanceForTask(*task), instance.get());
-  EXPECT_TRUE(HasGlicInstanceForTask(*task));
+  EXPECT_EQ(GetGlicInstanceForTask(*task), nullptr);
+  EXPECT_FALSE(HasGlicInstanceForTask(*task));
 }
 
 IN_PROC_BROWSER_TEST_F(ActorUtilBrowserTest,
