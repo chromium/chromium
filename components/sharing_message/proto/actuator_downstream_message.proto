@@ -13,6 +13,15 @@ import "google/protobuf/any.proto";
 option java_multiple_files = true;
 option java_package = "org.chromium.components.sharing_message.proto";
 
+// These mirror the internal downstream transport message protos. Do not modify
+// without updating the corresponding protos.
+//
+// Wire compatibility:
+// Changes must be additive-only so older Chrome milestones remain compatible
+// with the server. Never renumber, reuse, or change the wire type of existing
+// field numbers or enum values. If removing a field or enum value, reserve its
+// number (and name).
+
 // Identifies the routing destination in the Chrome client of an
 // ActuatorDownstreamMessage.
 enum ActuatorDownstreamPayloadType {

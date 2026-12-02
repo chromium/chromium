@@ -12,6 +12,12 @@ import "google/protobuf/any.proto";
 
 // These mirror the internal task ingress message protos. Do not modify
 // without updating the corresponding protos.
+//
+// Wire compatibility:
+// Changes must be additive-only so older Chrome milestones remain compatible
+// with the server. Never renumber, reuse, or change the wire type of existing
+// field numbers or enum values. If removing a field or enum value, reserve its
+// number (and name).
 
 // Identifies the agentic task use case being initiated via Task Ingress.
 // Next ID: 2
