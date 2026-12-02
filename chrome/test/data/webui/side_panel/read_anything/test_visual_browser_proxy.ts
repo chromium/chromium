@@ -18,14 +18,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   fontName: string = 'Poppins';
   supportedFonts: string[] = [];
   allFonts: string[] = ['Poppins', 'Sans-serif', 'Serif'];
-  defaultTheme: number = 0;
-  lightTheme: number = 1;
-  darkTheme: number = 2;
-  yellowTheme: number = 3;
-  blueTheme: number = 4;
-  highContrastTheme: number = 5;
-  lowContrastLightTheme: number = 6;
-  lowContrastDarkTheme: number = 7;
   minFontSize: number = 1;
   maxFontSize: number = 20;
   defaultFontSize: number = 10;
@@ -81,14 +73,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
       'getFontSize',
       'getLetterSpacing',
       'getLetterSpacingValue',
-      'getDefaultTheme',
-      'getLightTheme',
-      'getDarkTheme',
-      'getYellowTheme',
-      'getBlueTheme',
-      'getHighContrastTheme',
-      'getLowContrastLightTheme',
-      'getLowContrastDarkTheme',
       'getColorTheme',
       'requestImageData',
       'getLineFocusOff',
@@ -177,46 +161,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   getFontSize(): number {
     this.methodCalled('getFontSize');
     return this.fontSize;
-  }
-
-  getDefaultTheme(): number {
-    this.methodCalled('getDefaultTheme');
-    return this.defaultTheme;
-  }
-
-  getLightTheme(): number {
-    this.methodCalled('getLightTheme');
-    return this.lightTheme;
-  }
-
-  getDarkTheme(): number {
-    this.methodCalled('getDarkTheme');
-    return this.darkTheme;
-  }
-
-  getYellowTheme(): number {
-    this.methodCalled('getYellowTheme');
-    return this.yellowTheme;
-  }
-
-  getBlueTheme(): number {
-    this.methodCalled('getBlueTheme');
-    return this.blueTheme;
-  }
-
-  getHighContrastTheme(): number {
-    this.methodCalled('getHighContrastTheme');
-    return this.highContrastTheme;
-  }
-
-  getLowContrastLightTheme(): number {
-    this.methodCalled('getLowContrastLightTheme');
-    return this.lowContrastLightTheme;
-  }
-
-  getLowContrastDarkTheme(): number {
-    this.methodCalled('getLowContrastDarkTheme');
-    return this.lowContrastDarkTheme;
   }
 
   getColorTheme(): number {

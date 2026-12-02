@@ -79,14 +79,6 @@ declare namespace chrome {
     let isLineFocusOn: boolean;
 
     // Enum values for various visual theme changes.
-    let defaultTheme: number;
-    let lightTheme: number;
-    let darkTheme: number;
-    let yellowTheme: number;
-    let blueTheme: number;
-    let highContrastTheme: number;
-    let lowContrastLightTheme: number;
-    let lowContrastDarkTheme: number;
     let autoHighlighting: number;
     let wordHighlighting: number;
     let phraseHighlighting: number;

@@ -5,7 +5,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {AppElement, ContentController, LanguageToastElement, LineFocusController, SpeechController, VoiceLanguageController, VoiceNotificationManager} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {ContentType, LineFocusMovement, LineFocusStyle, ReadAloudSettingsChange, ReadAnythingSettingsChange, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {Colors, ContentType, LineFocusMovement, LineFocusStyle, ReadAloudSettingsChange, ReadAnythingSettingsChange, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertArrayEquals, assertEquals, assertFalse, assertLT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome-untrusted://webui-test/keyboard_mock_interactions.js';
 import {hasStyle, microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
@@ -158,28 +158,28 @@ suite('AppReceivesToolbarChanges', () => {
           '--color-read-anything-background-low-contrast-dark',
           'LowContrastDark');
 
-      emitColorTheme(visualBrowserProxy.darkTheme);
+      emitColorTheme(Colors.kDark);
       assertTrue(
           hasStyle(app.$.container, '--background-color', 'DarkSlateGray'));
 
-      emitColorTheme(visualBrowserProxy.lightTheme);
+      emitColorTheme(Colors.kLight);
       assertTrue(hasStyle(app.$.container, '--background-color', 'LightGray'));
 
-      emitColorTheme(visualBrowserProxy.yellowTheme);
+      emitColorTheme(Colors.kYellow);
       assertTrue(hasStyle(app.$.container, '--background-color', 'yellow'));
 
-      emitColorTheme(visualBrowserProxy.blueTheme);
+      emitColorTheme(Colors.kBlue);
       assertTrue(hasStyle(app.$.container, '--background-color', 'blue'));
 
-      emitColorTheme(visualBrowserProxy.highContrastTheme);
+      emitColorTheme(Colors.kHighContrast);
       assertTrue(
           hasStyle(app.$.container, '--background-color', 'HighContrast'));
 
-      emitColorTheme(visualBrowserProxy.lowContrastLightTheme);
+      emitColorTheme(Colors.kLowContrastLight);
       assertTrue(
           hasStyle(app.$.container, '--background-color', 'LowContrastLight'));
 
-      emitColorTheme(visualBrowserProxy.lowContrastDarkTheme);
+      emitColorTheme(Colors.kLowContrastDark);
       assertTrue(
           hasStyle(app.$.container, '--background-color', 'LowContrastDark'));
     });
@@ -188,7 +188,7 @@ suite('AppReceivesToolbarChanges', () => {
       // Set background color css variables. In prod code this is done in a
       // parent element.
       app.style.setProperty('--color-sys-base-container-elevated', 'grey');
-      emitColorTheme(visualBrowserProxy.defaultTheme);
+      emitColorTheme(Colors.kDefault);
 
       assertTrue(hasStyle(app.$.container, '--background-color', 'grey'));
     });
@@ -805,13 +805,13 @@ suite('AppReceivesToolbarChanges', () => {
 
     test('new theme uses colored highlight with highlights on', () => {
       emitHighlight(audioBrowserProxy.wordHighlighting);
-      emitColorTheme(visualBrowserProxy.blueTheme);
+      emitColorTheme(Colors.kBlue);
       assertNotEquals('transparent', highlightColor());
     });
 
     test('new theme uses transparent highlight with highlights off', () => {
       emitHighlight(audioBrowserProxy.noHighlighting);
-      emitColorTheme(visualBrowserProxy.yellowTheme);
+      emitColorTheme(Colors.kYellow);
       assertEquals('transparent', highlightColor());
     });
   });
@@ -881,7 +881,7 @@ suite('AppReceivesToolbarChanges', () => {
     visualBrowserProxy.letterSpacing = 1;
     visualBrowserProxy.lineSpacing = 2;
     visualBrowserProxy.fontName = 'Serif';
-    visualBrowserProxy.colorTheme = visualBrowserProxy.darkTheme;
+    visualBrowserProxy.colorTheme = Colors.kDark;
     visualBrowserProxy.linksEnabled = false;
     visualBrowserProxy.imagesEnabled = false;
     audioBrowserProxy.speechRate = 1.5;
@@ -894,7 +894,7 @@ suite('AppReceivesToolbarChanges', () => {
     assertEquals(1, toolbar.letterSpacing);
     assertEquals(2, toolbar.lineSpacing);
     assertEquals('Serif', toolbar.font);
-    assertEquals(visualBrowserProxy.darkTheme, toolbar.theme);
+    assertEquals(Colors.kDark, toolbar.theme);
     assertFalse(toolbar.linksEnabled);
     assertFalse(toolbar.imagesEnabled);
     assertEquals(1.5, toolbar.speechRate);
@@ -1074,16 +1074,15 @@ suite('AppReceivesToolbarChanges', () => {
 
   suite('settings events write prefs, log, and update toolbar', () => {
     test('theme', async () => {
-      emitColorTheme(visualBrowserProxy.darkTheme);
+      emitColorTheme(Colors.kDark);
       await microtasksFinished();
 
       assertEquals(
-          visualBrowserProxy.darkTheme,
-          await visualBrowserProxy.whenCalled('onThemeChange'));
+          Colors.kDark, await visualBrowserProxy.whenCalled('onThemeChange'));
       assertEquals(
           ReadAnythingSettingsChange.THEME_CHANGE,
           await metrics.whenCalled('recordTextSettingsChange'));
-      assertEquals(visualBrowserProxy.darkTheme, app.$.toolbar.theme);
+      assertEquals(Colors.kDark, app.$.toolbar.theme);
     });
 
     test('line spacing', async () => {

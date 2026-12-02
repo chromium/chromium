@@ -2215,7 +2215,7 @@ Unknown properties are collapsed to zero. -->
   <int value="8" label="Low contrast dark"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/common/read_anything/read_anything.mojom:Colors) -->
+<!-- LINT.ThenChange(//chrome/common/read_anything/read_anything_webui_enums.mojom:Colors) -->
 
 <!-- LINT.IfChange(ReadAnythingDistillationQualityEvaluationStatus) -->
 

@@ -15,6 +15,7 @@ import type {VisualBrowserProxy} from '../app/visual_browser_proxy.js';
 import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
 import {ToolbarEvent} from '../content/read_anything_types.js';
 import type {ShowAtConfigPrefs} from '../content/read_anything_types.js';
+import {Colors} from '../read_anything_webui_enums.mojom-webui.js';
 
 import {getHtml} from './appearance_menu.html.js';
 import type {GroupedActionMenuElement} from './grouped_action_menu.js';
@@ -59,42 +60,42 @@ export class AppearanceMenuElement extends AppearanceMenuElementBase implements
     {
       title: loadTimeData.getString('defaultColorTitle'),
       icon: 'read-anything-20:default-theme-custom',
-      data: this.visualBrowserProxy_.getDefaultTheme(),
+      data: Colors.kDefault,
     },
     {
       title: loadTimeData.getString('lightColorTitle'),
       icon: 'read-anything-20:light-theme-custom',
-      data: this.visualBrowserProxy_.getLightTheme(),
+      data: Colors.kLight,
     },
     {
       title: loadTimeData.getString('darkColorTitle'),
       icon: 'read-anything-20:dark-theme-custom',
-      data: this.visualBrowserProxy_.getDarkTheme(),
+      data: Colors.kDark,
     },
     {
       title: loadTimeData.getString('yellowColorTitle'),
       icon: 'read-anything-20:yellow-theme-custom',
-      data: this.visualBrowserProxy_.getYellowTheme(),
+      data: Colors.kYellow,
     },
     {
       title: loadTimeData.getString('blueColorTitle'),
       icon: 'read-anything-20:blue-theme-custom',
-      data: this.visualBrowserProxy_.getBlueTheme(),
+      data: Colors.kBlue,
     },
     {
       title: loadTimeData.getString('highContrastColorTitle'),
       icon: 'read-anything-20:high-contrast-theme-custom',
-      data: this.visualBrowserProxy_.getHighContrastTheme(),
+      data: Colors.kHighContrast,
     },
     {
       title: loadTimeData.getString('lowContrastLightColorTitle'),
       icon: 'read-anything-20:low-contrast-light-theme-custom',
-      data: this.visualBrowserProxy_.getLowContrastLightTheme(),
+      data: Colors.kLowContrastLight,
     },
     {
       title: loadTimeData.getString('lowContrastDarkColorTitle'),
       icon: 'read-anything-20:low-contrast-dark-theme-custom',
-      data: this.visualBrowserProxy_.getLowContrastDarkTheme(),
+      data: Colors.kLowContrastDark,
     },
   ];
 

@@ -51,14 +51,6 @@ export interface VisualBrowserProxy {
   getLetterSpacing(): number;
   getLetterSpacingValue(letterSpacing: number): number;
 
-  getDefaultTheme(): number;
-  getLightTheme(): number;
-  getDarkTheme(): number;
-  getYellowTheme(): number;
-  getBlueTheme(): number;
-  getHighContrastTheme(): number;
-  getLowContrastLightTheme(): number;
-  getLowContrastDarkTheme(): number;
   getColorTheme(): number;
 
   getOriginalPageMetrics(): OriginalPageMetrics;
@@ -201,38 +193,6 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
 
   getLetterSpacingValue(letterSpacing: number): number {
     return chrome.readingMode.getLetterSpacingValue(letterSpacing);
-  }
-
-  getDefaultTheme(): number {
-    return chrome.readingMode.defaultTheme;
-  }
-
-  getLightTheme(): number {
-    return chrome.readingMode.lightTheme;
-  }
-
-  getDarkTheme(): number {
-    return chrome.readingMode.darkTheme;
-  }
-
-  getYellowTheme(): number {
-    return chrome.readingMode.yellowTheme;
-  }
-
-  getBlueTheme(): number {
-    return chrome.readingMode.blueTheme;
-  }
-
-  getHighContrastTheme(): number {
-    return chrome.readingMode.highContrastTheme;
-  }
-
-  getLowContrastLightTheme(): number {
-    return chrome.readingMode.lowContrastLightTheme;
-  }
-
-  getLowContrastDarkTheme(): number {
-    return chrome.readingMode.lowContrastDarkTheme;
   }
 
   getColorTheme(): number {

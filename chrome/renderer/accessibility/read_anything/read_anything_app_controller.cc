@@ -1367,17 +1367,6 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
       .SetProperty<&ReadAnythingAppController::LastNonDisabledLineFocus>(
           "lastNonDisabledLineFocus")
       .SetProperty<&ReadAnythingAppController::IsLineFocusOn>("isLineFocusOn")
-      .SetProperty<&ReadAnythingAppController::DefaultTheme>("defaultTheme")
-      .SetProperty<&ReadAnythingAppController::LightTheme>("lightTheme")
-      .SetProperty<&ReadAnythingAppController::DarkTheme>("darkTheme")
-      .SetProperty<&ReadAnythingAppController::YellowTheme>("yellowTheme")
-      .SetProperty<&ReadAnythingAppController::BlueTheme>("blueTheme")
-      .SetProperty<&ReadAnythingAppController::HighContrastTheme>(
-          "highContrastTheme")
-      .SetProperty<&ReadAnythingAppController::LowContrastLightTheme>(
-          "lowContrastLightTheme")
-      .SetProperty<&ReadAnythingAppController::LowContrastDarkTheme>(
-          "lowContrastDarkTheme")
       .SetProperty<&ReadAnythingAppController::AutoHighlighting>(
           "autoHighlighting")
       .SetProperty<&ReadAnythingAppController::WordHighlighting>(
@@ -1700,38 +1689,6 @@ int ReadAnythingAppController::LastNonDisabledLineFocus() const {
 
 bool ReadAnythingAppController::IsLineFocusOn() const {
   return model_.line_focus_enabled();
-}
-
-int ReadAnythingAppController::DefaultTheme() const {
-  return std::to_underlying(read_anything::mojom::Colors::kDefault);
-}
-
-int ReadAnythingAppController::LightTheme() const {
-  return std::to_underlying(read_anything::mojom::Colors::kLight);
-}
-
-int ReadAnythingAppController::DarkTheme() const {
-  return std::to_underlying(read_anything::mojom::Colors::kDark);
-}
-
-int ReadAnythingAppController::YellowTheme() const {
-  return std::to_underlying(read_anything::mojom::Colors::kYellow);
-}
-
-int ReadAnythingAppController::BlueTheme() const {
-  return std::to_underlying(read_anything::mojom::Colors::kBlue);
-}
-
-int ReadAnythingAppController::HighContrastTheme() const {
-  return std::to_underlying(read_anything::mojom::Colors::kHighContrast);
-}
-
-int ReadAnythingAppController::LowContrastLightTheme() const {
-  return std::to_underlying(read_anything::mojom::Colors::kLowContrastLight);
-}
-
-int ReadAnythingAppController::LowContrastDarkTheme() const {
-  return std::to_underlying(read_anything::mojom::Colors::kLowContrastDark);
 }
 
 bool ReadAnythingAppController::IsHighlightOn() {
@@ -2484,7 +2441,8 @@ void ReadAnythingAppController::OnLineSpacingChange(int value) {
 }
 
 void ReadAnythingAppController::OnThemeChange(int value) {
-  if (const auto maybe_enum = ToEnum<read_anything::mojom::Colors>(value)) {
+  if (const auto maybe_enum =
+          ToMojomEnum<read_anything::mojom::Colors>(value)) {
     page_handler_->OnColorChange(maybe_enum.value());
     model_.set_color_theme(maybe_enum.value());
   }

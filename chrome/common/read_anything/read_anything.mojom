@@ -106,23 +106,6 @@ interface UntrustedPageHandlerFactory {
   ShouldShowUI();
 };
 
-// Used as identifiers for the Read Anything theme options.
-// Next value: 9
-[Extensible, Stable, Uuid="03f38cfc-a34f-460a-a0a7-faf711f11a64"]
-// LINT.IfChange(Colors)
-enum Colors {
-  [Default]kDefault = 0,
-  kLight = 1,
-  kDark = 2,
-  kYellow = 3,
-  [MinVersion=1] kBlue = 4,
-  [MinVersion=2] kHighContrast = 5,
-  [MinVersion=2] kLowContrastDeprecated = 6,
-  [MinVersion=2] kLowContrastLight = 7,
-  [MinVersion=2] kLowContrastDark = 8,
-};
-// LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingColor)
-
 [Extensible, Stable, Uuid="b8c27619-fe28-44a6-bb89-f4eda846b0f8"]
 // Granularity used for highlighting text as it's spoken.
 enum HighlightGranularity {

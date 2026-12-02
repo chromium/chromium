@@ -1,7 +1,7 @@
 // Copyright 2024 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-import {AppStyleUpdater, LineFocusType} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {AppStyleUpdater, Colors, LineFocusType} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {AppElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertGT, assertNotEquals, assertStringContains} from 'chrome-untrusted://webui-test/chai_assert.js';
 
@@ -77,7 +77,7 @@ suite('AppStyleUpdater', () => {
   });
 
   test('setLineFocusStyle with line focus off hides view', () => {
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastDarkTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastDark;
 
     updater.setLineFocusStyle(LineFocusType.NONE);
 
@@ -88,7 +88,7 @@ suite('AppStyleUpdater', () => {
   });
 
   test('setLineFocusStyle with line focus line shows view', () => {
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastDarkTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastDark;
 
     updater.setLineFocusStyle(LineFocusType.LINE);
 
@@ -142,7 +142,7 @@ suite('AppStyleUpdater', () => {
       'setLineFocusStyle sets themed toolbar icon color in immersive mode ' +
           'for non-window line focus',
       () => {
-        visualBrowserProxy.colorTheme = visualBrowserProxy.yellowTheme;
+        visualBrowserProxy.colorTheme = Colors.kYellow;
         updater.setLineFocusStyle(LineFocusType.LINE);
         assertEquals(
             'var(--color-read-anything-toolbar-icon-yellow)',
@@ -285,19 +285,19 @@ suite('AppStyleUpdater', () => {
     });
     audioBrowserProxy.onHighlightGranularityChanged(
         audioBrowserProxy.autoHighlighting);
-    visualBrowserProxy.colorTheme = visualBrowserProxy.yellowTheme;
+    visualBrowserProxy.colorTheme = Colors.kYellow;
     updater.setHighlight();
     assertEquals(
         expectedYellowColor, computeStyle('--current-highlight-bg-color'));
 
-    visualBrowserProxy.colorTheme = visualBrowserProxy.darkTheme;
+    visualBrowserProxy.colorTheme = Colors.kDark;
     updater.setHighlight();
     assertEquals(
         expectedDarkColor, computeStyle('--current-highlight-bg-color'));
 
     audioBrowserProxy.onHighlightGranularityChanged(
         audioBrowserProxy.noHighlighting);
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lightTheme;
+    visualBrowserProxy.colorTheme = Colors.kLight;
     updater.setHighlight();
     assertEquals('transparent', computeStyle('--current-highlight-bg-color'));
   });
@@ -430,7 +430,7 @@ suite('AppStyleUpdater', () => {
         audioBrowserProxy.autoHighlighting);
 
     // Verify default theme colors.
-    visualBrowserProxy.colorTheme = visualBrowserProxy.defaultTheme;
+    visualBrowserProxy.colorTheme = Colors.kDefault;
     updater.setTheme();
     assertStringContains(computeStyle('background'), expectedDefaultBackground);
     assertStringContains(computeStyle('color'), expectedDefaultForeground);
@@ -451,7 +451,7 @@ suite('AppStyleUpdater', () => {
     assertEquals(expectedDefaultLineFocus, computeStyle('--line-focus-bg'));
 
     // Verify yellow theme colors.
-    visualBrowserProxy.colorTheme = visualBrowserProxy.yellowTheme;
+    visualBrowserProxy.colorTheme = Colors.kYellow;
     updater.setTheme();
     assertStringContains(computeStyle('background'), expectedYellowBackground);
     assertStringContains(computeStyle('color'), expectedYellowForeground);
@@ -472,12 +472,12 @@ suite('AppStyleUpdater', () => {
     assertEquals(expectedLightLineFocus, computeStyle('--line-focus-bg'));
 
     // Verify light theme colors.
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lightTheme;
+    visualBrowserProxy.colorTheme = Colors.kLight;
     updater.setTheme();
     assertEquals(expectedLightLineFocus, computeStyle('--line-focus-bg'));
 
     // Verify dark theme colors.
-    visualBrowserProxy.colorTheme = visualBrowserProxy.darkTheme;
+    visualBrowserProxy.colorTheme = Colors.kDark;
     updater.setTheme();
     assertStringContains(computeStyle('background'), expectedDarkBackground);
     assertStringContains(computeStyle('color'), expectedDarkForeground);
@@ -497,7 +497,7 @@ suite('AppStyleUpdater', () => {
 
     // Verify high contrast theme colors.
     updateStyles({'--google-grey-700': expectedHighContrastEmptyBody});
-    visualBrowserProxy.colorTheme = visualBrowserProxy.highContrastTheme;
+    visualBrowserProxy.colorTheme = Colors.kHighContrast;
     updater.setTheme();
     assertStringContains(
         computeStyle('background'), expectedHighContrastBackground);
@@ -522,7 +522,7 @@ suite('AppStyleUpdater', () => {
 
     // Verify lowContrast light theme colors.
     updateStyles({'--google-grey-700': expectedLowContrastLightEmptyBody});
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastLightTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastLight;
     updater.setTheme();
     assertStringContains(
         computeStyle('background'), expectedLowContrastLightBackground);
@@ -548,7 +548,7 @@ suite('AppStyleUpdater', () => {
 
     // Verify lowContrast dark theme colors.
     updateStyles({'--google-grey-700': expectedLowContrastDarkEmptyBody});
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastDarkTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastDark;
     updater.setTheme();
     assertStringContains(
         computeStyle('background'), expectedLowContrastDarkBackground);
@@ -639,7 +639,7 @@ suite('AppStyleUpdater', () => {
     });
 
     // Default theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.defaultTheme;
+    visualBrowserProxy.colorTheme = Colors.kDefault;
     updater.setTheme();
     assertEquals(
         expectedDefaultBg, computeStyle('--audio-player-background-color'));
@@ -650,7 +650,7 @@ suite('AppStyleUpdater', () => {
         computeStyle('--audio-controls-icon-color'));
 
     // Light theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lightTheme;
+    visualBrowserProxy.colorTheme = Colors.kLight;
     updater.setTheme();
     assertEquals(
         expectedLightBg, computeStyle('--audio-player-background-color'));
@@ -659,7 +659,7 @@ suite('AppStyleUpdater', () => {
         expectedLightControlsIcon, computeStyle('--audio-controls-icon-color'));
 
     // Dark theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.darkTheme;
+    visualBrowserProxy.colorTheme = Colors.kDark;
     updater.setTheme();
     assertEquals(
         expectedDarkBg, computeStyle('--audio-player-background-color'));
@@ -668,7 +668,7 @@ suite('AppStyleUpdater', () => {
         expectedDarkControlsIcon, computeStyle('--audio-controls-icon-color'));
 
     // Yellow theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.yellowTheme;
+    visualBrowserProxy.colorTheme = Colors.kYellow;
     updater.setTheme();
     assertEquals(
         expectedYellowBg, computeStyle('--audio-player-background-color'));
@@ -678,7 +678,7 @@ suite('AppStyleUpdater', () => {
         computeStyle('--audio-controls-icon-color'));
 
     // Blue theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.blueTheme;
+    visualBrowserProxy.colorTheme = Colors.kBlue;
     updater.setTheme();
     assertEquals(
         expectedBlueBg, computeStyle('--audio-player-background-color'));
@@ -687,7 +687,7 @@ suite('AppStyleUpdater', () => {
         expectedBlueControlsIcon, computeStyle('--audio-controls-icon-color'));
 
     // High contrast theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.highContrastTheme;
+    visualBrowserProxy.colorTheme = Colors.kHighContrast;
     updater.setTheme();
     assertEquals(
         expectedHighContrastBg,
@@ -700,7 +700,7 @@ suite('AppStyleUpdater', () => {
 
 
     // LowContrast light theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastLightTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastLight;
     updater.setTheme();
     assertEquals(
         expectedLowContrastLightBg,
@@ -713,7 +713,7 @@ suite('AppStyleUpdater', () => {
         computeStyle('--audio-controls-icon-color'));
 
     // LowContrast dark theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastDarkTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastDark;
     updater.setTheme();
     assertEquals(
         expectedLowContrastDarkBg,
@@ -776,7 +776,7 @@ suite('AppStyleUpdater', () => {
     });
 
     // Default theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.defaultTheme;
+    visualBrowserProxy.colorTheme = Colors.kDefault;
     updater.setTheme();
     assertEquals(
         expectedDefaultInactiveBg,
@@ -786,7 +786,7 @@ suite('AppStyleUpdater', () => {
         computeStyle('--toggle-active-background-color'));
 
     // Light theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lightTheme;
+    visualBrowserProxy.colorTheme = Colors.kLight;
     updater.setTheme();
     assertEquals(
         expectedLightInactiveBg,
@@ -796,7 +796,7 @@ suite('AppStyleUpdater', () => {
         computeStyle('--toggle-active-background-color'));
 
     // Dark theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.darkTheme;
+    visualBrowserProxy.colorTheme = Colors.kDark;
     updater.setTheme();
     assertEquals(
         expectedDarkInactiveBg,
@@ -805,7 +805,7 @@ suite('AppStyleUpdater', () => {
         expectedDarkActiveBg, computeStyle('--toggle-active-background-color'));
 
     // Yellow theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.yellowTheme;
+    visualBrowserProxy.colorTheme = Colors.kYellow;
     updater.setTheme();
     assertEquals(
         expectedYellowInactiveBg,
@@ -815,7 +815,7 @@ suite('AppStyleUpdater', () => {
         computeStyle('--toggle-active-background-color'));
 
     // Blue theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.blueTheme;
+    visualBrowserProxy.colorTheme = Colors.kBlue;
     updater.setTheme();
     assertEquals(
         expectedBlueActiveBg,
@@ -825,7 +825,7 @@ suite('AppStyleUpdater', () => {
         computeStyle('--toggle-active-background-color'));
 
     // High contrast theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.highContrastTheme;
+    visualBrowserProxy.colorTheme = Colors.kHighContrast;
     updater.setTheme();
     assertEquals(
         expectedHighContrastInactiveBg,
@@ -835,7 +835,7 @@ suite('AppStyleUpdater', () => {
         computeStyle('--toggle-active-background-color'));
 
     // LowContrast light theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastLightTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastLight;
     updater.setTheme();
     assertEquals(
         expectedLowContrastLightInactiveBg,
@@ -845,7 +845,7 @@ suite('AppStyleUpdater', () => {
         computeStyle('--toggle-active-background-color'));
 
     // LowContrast dark theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastDarkTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastDark;
     updater.setTheme();
     assertEquals(
         expectedLowContrastDarkInactiveBg,
@@ -879,48 +879,48 @@ suite('AppStyleUpdater', () => {
     });
 
     // Default theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.defaultTheme;
+    visualBrowserProxy.colorTheme = Colors.kDefault;
     updater.setTheme();
     assertEquals(
         expectedDefaultToolbarIcon, computeStyle('--toolbar-icon-color'));
 
     // Light theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lightTheme;
+    visualBrowserProxy.colorTheme = Colors.kLight;
     updater.setTheme();
     assertEquals(
         expectedLightToolbarIcon, computeStyle('--toolbar-icon-color'));
 
     // Dark theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.darkTheme;
+    visualBrowserProxy.colorTheme = Colors.kDark;
     updater.setTheme();
     assertEquals(expectedDarkToolbarIcon, computeStyle('--toolbar-icon-color'));
 
     // Yellow theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.yellowTheme;
+    visualBrowserProxy.colorTheme = Colors.kYellow;
     updater.setTheme();
     assertEquals(
         expectedYellowToolbarIcon, computeStyle('--toolbar-icon-color'));
 
     // Blue theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.blueTheme;
+    visualBrowserProxy.colorTheme = Colors.kBlue;
     updater.setTheme();
     assertEquals(expectedBlueToolbarIcon, computeStyle('--toolbar-icon-color'));
 
     // High contrast theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.highContrastTheme;
+    visualBrowserProxy.colorTheme = Colors.kHighContrast;
     updater.setTheme();
     assertEquals(
         expectedHighContrastToolbarIcon, computeStyle('--toolbar-icon-color'));
 
     // LowContrast light theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastLightTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastLight;
     updater.setTheme();
     assertEquals(
         expectedLowContrastLightToolbarIcon,
         computeStyle('--toolbar-icon-color'));
 
     // LowContrast dark theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastDarkTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastDark;
     updater.setTheme();
     assertEquals(
         expectedLowContrastDarkToolbarIcon,
@@ -936,7 +936,7 @@ suite('AppStyleUpdater', () => {
         const initialColor = 'rgb(255, 0, 0)';
         app.style.setProperty('--toolbar-icon-color', initialColor);
 
-        visualBrowserProxy.colorTheme = visualBrowserProxy.darkTheme;
+        visualBrowserProxy.colorTheme = Colors.kDark;
         updater.setTheme();
 
         assertEquals(initialColor, computeStyle('--toolbar-icon-color'));
@@ -955,7 +955,7 @@ suite('AppStyleUpdater', () => {
           '--color-read-anything-toolbar-icon-dark': expectedDarkToolbarIcon,
         });
 
-        visualBrowserProxy.colorTheme = visualBrowserProxy.darkTheme;
+        visualBrowserProxy.colorTheme = Colors.kDark;
         updater.setTheme();
 
         assertEquals(
@@ -976,7 +976,7 @@ suite('AppStyleUpdater', () => {
           '--color-read-anything-toolbar-icon-dark': expectedDarkToolbarIcon,
         });
 
-        visualBrowserProxy.colorTheme = visualBrowserProxy.darkTheme;
+        visualBrowserProxy.colorTheme = Colors.kDark;
         updater.setTheme();
 
         assertEquals(
@@ -1009,51 +1009,51 @@ suite('AppStyleUpdater', () => {
     });
 
     // Default theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.defaultTheme;
+    visualBrowserProxy.colorTheme = Colors.kDefault;
     updater.setTheme();
     assertEquals(
         expectedDefault, computeStyle('--on-audio-player-focus-outline-color'));
 
     // Light theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lightTheme;
+    visualBrowserProxy.colorTheme = Colors.kLight;
     updater.setTheme();
     assertEquals(
         expectedLight, computeStyle('--on-audio-player-focus-outline-color'));
 
     // Dark theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.darkTheme;
+    visualBrowserProxy.colorTheme = Colors.kDark;
     updater.setTheme();
     assertEquals(
         expectedDark, computeStyle('--on-audio-player-focus-outline-color'));
 
     // Yellow theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.yellowTheme;
+    visualBrowserProxy.colorTheme = Colors.kYellow;
     updater.setTheme();
     assertEquals(
         expectedYellow, computeStyle('--on-audio-player-focus-outline-color'));
 
     // Blue theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.blueTheme;
+    visualBrowserProxy.colorTheme = Colors.kBlue;
     updater.setTheme();
     assertEquals(
         expectedBlue, computeStyle('--on-audio-player-focus-outline-color'));
 
     // High contrast theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.highContrastTheme;
+    visualBrowserProxy.colorTheme = Colors.kHighContrast;
     updater.setTheme();
     assertEquals(
         expectedHighContrast,
         computeStyle('--on-audio-player-focus-outline-color'));
 
     // LowContrast light theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastLightTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastLight;
     updater.setTheme();
     assertEquals(
         expectedLowContrastLight,
         computeStyle('--on-audio-player-focus-outline-color'));
 
     // LowContrast dark theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastDarkTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastDark;
     updater.setTheme();
     assertEquals(
         expectedLowContrastDark,
@@ -1074,15 +1074,15 @@ suite('AppStyleUpdater', () => {
       '--line-focus-bg': expectedLineFocusBg,
     });
 
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastDarkTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastDark;
     updater.setTheme();
     assertEquals(expectedLineFocusBg, computeStyle('--line-focus-bg'));
 
-    visualBrowserProxy.colorTheme = visualBrowserProxy.blueTheme;
+    visualBrowserProxy.colorTheme = Colors.kBlue;
     updater.setTheme();
     assertEquals(expectedLineFocusBg, computeStyle('--line-focus-bg'));
 
-    visualBrowserProxy.colorTheme = visualBrowserProxy.defaultTheme;
+    visualBrowserProxy.colorTheme = Colors.kDefault;
     updater.setTheme();
     assertEquals(expectedLineFocusBg, computeStyle('--line-focus-bg'));
   });
@@ -1093,7 +1093,7 @@ suite('AppStyleUpdater', () => {
     visualBrowserProxy.lineSpacing = 4;
     visualBrowserProxy.letterSpacing = 3;
     visualBrowserProxy.fontName = 'Andika';
-    visualBrowserProxy.colorTheme = visualBrowserProxy.blueTheme;
+    visualBrowserProxy.colorTheme = Colors.kBlue;
     audioBrowserProxy.onHighlightGranularityChanged(
         audioBrowserProxy.autoHighlighting);
     const expectedBlueBackground = 'rgb(1, 2, 3)';
@@ -1167,49 +1167,49 @@ suite('AppStyleUpdater', () => {
     });
 
     // Light theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lightTheme;
+    visualBrowserProxy.colorTheme = Colors.kLight;
     updater.setTheme();
     assertEquals(
         expectedLightFullPageScrollbar,
         computeStyle('--color-read-anything-full-page-scrollbar'));
 
     // Dark theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.darkTheme;
+    visualBrowserProxy.colorTheme = Colors.kDark;
     updater.setTheme();
     assertEquals(
         expectedDarkFullPageScrollbar,
         computeStyle('--color-read-anything-full-page-scrollbar'));
 
     // Yellow theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.yellowTheme;
+    visualBrowserProxy.colorTheme = Colors.kYellow;
     updater.setTheme();
     assertEquals(
         expectedYellowFullPageScrollbar,
         computeStyle('--color-read-anything-full-page-scrollbar'));
 
     // Blue theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.blueTheme;
+    visualBrowserProxy.colorTheme = Colors.kBlue;
     updater.setTheme();
     assertEquals(
         expectedBlueFullPageScrollbar,
         computeStyle('--color-read-anything-full-page-scrollbar'));
 
     // High contrast theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.highContrastTheme;
+    visualBrowserProxy.colorTheme = Colors.kHighContrast;
     updater.setTheme();
     assertEquals(
         expectedHighContrastFullPageScrollbar,
         computeStyle('--color-read-anything-full-page-scrollbar'));
 
     // LowContrast light theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastLightTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastLight;
     updater.setTheme();
     assertEquals(
         expectedLowContrastLightFullPageScrollbar,
         computeStyle('--color-read-anything-full-page-scrollbar'));
 
     // LowContrast dark theme
-    visualBrowserProxy.colorTheme = visualBrowserProxy.lowContrastDarkTheme;
+    visualBrowserProxy.colorTheme = Colors.kLowContrastDark;
     updater.setTheme();
     assertEquals(
         expectedLowContrastDarkFullPageScrollbar,

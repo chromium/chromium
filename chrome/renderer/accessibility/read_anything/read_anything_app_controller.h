@@ -239,14 +239,6 @@ class ReadAnythingAppController
   int LastNonDisabledLineFocus() const;
   bool IsLineFocusOn() const;
   bool IsHighlightOn();
-  int DefaultTheme() const;
-  int LightTheme() const;
-  int DarkTheme() const;
-  int YellowTheme() const;
-  int BlueTheme() const;
-  int HighContrastTheme() const;
-  int LowContrastLightTheme() const;
-  int LowContrastDarkTheme() const;
   int AutoHighlighting() const;
   int WordHighlighting() const;
   int PhraseHighlighting() const;

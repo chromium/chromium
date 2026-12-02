@@ -8,6 +8,23 @@
 // interfaces out of the WebUI bundle.
 module read_anything.mojom;
 
+// Used as identifiers for the Read Anything theme options.
+// Next value: 9
+[Extensible, Stable, Uuid="03f38cfc-a34f-460a-a0a7-faf711f11a64"]
+// LINT.IfChange(Colors)
+enum Colors {
+  [Default]kDefault = 0,
+  kLight = 1,
+  kDark = 2,
+  kYellow = 3,
+  [MinVersion=1] kBlue = 4,
+  [MinVersion=2] kHighContrast = 5,
+  [MinVersion=2] kLowContrastDeprecated = 6,
+  [MinVersion=2] kLowContrastLight = 7,
+  [MinVersion=2] kLowContrastDark = 8,
+};
+// LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingColor)
+
 [Extensible, Stable, Uuid="2B5C793A-D81E-4C76-8CDF-695C7E0A30E2",
  RenamedFrom="read_anything.mojom.Spacing"]
 // LINT.IfChange(LetterSpacing)
