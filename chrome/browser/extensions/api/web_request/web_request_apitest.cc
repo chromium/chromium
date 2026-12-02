@@ -694,18 +694,22 @@ IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest,
           {urls: ['<all_urls>']},
           ['blocking']);
 
-      (async () => {
-        const res = await fetch('./test');
-        const text = await res.text();
-        const expected = 'p {\n  color: __MSG_text_color__;\n}\n';
-        // "__MSG_text_color__" must not be replaced with "red".
-        // We use `includes` because there's also a license in the file.
-        if (text.includes(expected)) {
-          chrome.test.notifyPass();
-        } else {
-          chrome.test.notifyFail('Unexpected content :' + text);
+      chrome.test.sendMessage('ready', async () => {
+        try {
+          const res = await fetch('./test');
+          const text = await res.text();
+          const expected = 'p {\n  color: __MSG_text_color__;\n}\n';
+          // "__MSG_text_color__" must not be replaced with "red".
+          // We use `includes` because there's also a license in the file.
+          if (text.includes(expected)) {
+            chrome.test.notifyPass();
+          } else {
+            chrome.test.notifyFail('Unexpected content :' + text);
+          }
+        } catch (err) {
+          chrome.test.notifyFail('Fetch failed: ' + err);
         }
-      })();
+      });
     )",
           embedded_test_server()->GetURL(
               "/extensions/api_test/content_scripts/css_l10n/test.css")));
@@ -718,8 +722,18 @@ IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest,
                                 .AppendASCII("_locales"),
                             test_dir.UnpackedPath(), true));
   }
+  ExtensionTestMessageListener ready_listener("ready",
+                                              ReplyBehavior::kWillReply);
   ResultCatcher result_catcher;
   ASSERT_TRUE(LoadExtension(test_dir.UnpackedPath()));
+  ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+  // The request is only redirected if the listener is registered in the
+  // browser before the extension fetches. See crbug.com/483855009.
+  auto* router = WebRequestEventRouter::Get(profile());
+  ASSERT_TRUE(router);
+  ASSERT_EQ(1u, router->GetListenerCountForTesting(
+                    profile(), "webRequest.onBeforeRequest"));
+  ready_listener.Reply("");
   ASSERT_TRUE(result_catcher.GetNextResult()) << result_catcher.message();
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
