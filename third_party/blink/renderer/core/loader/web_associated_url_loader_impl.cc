@@ -168,6 +168,7 @@ class WebAssociatedURLLoaderImpl::ClientAdapter final
   HeapTaskRunnerTimer<ClientAdapter> error_timer_;
   bool enable_error_notifications_;
   bool did_fail_;
+  bool client_rejected_redirect_ = false;
 };
 
 WebAssociatedURLLoaderImpl::ClientAdapter::ClientAdapter(
@@ -198,8 +199,10 @@ bool WebAssociatedURLLoaderImpl::ClientAdapter::WillFollowRedirect(
 
   WebURL wrapped_new_url(new_url);
   WrappedResourceResponse wrapped_redirect_response(redirect_response);
-  return client_->WillFollowRedirect(wrapped_new_url,
-                                     wrapped_redirect_response);
+  const bool follow =
+      client_->WillFollowRedirect(wrapped_new_url, wrapped_redirect_response);
+  client_rejected_redirect_ = !follow;
+  return follow;
 }
 
 void WebAssociatedURLLoaderImpl::ClientAdapter::DidSendData(
@@ -293,7 +296,18 @@ void WebAssociatedURLLoaderImpl::ClientAdapter::DidFail(
 
 void WebAssociatedURLLoaderImpl::ClientAdapter::DidFailRedirectCheck(
     uint64_t identifier) {
-  DidFail(identifier, ResourceError::Failure(NullUrl()));
+  // `ThreadableLoader` routes both client-rejected redirects (when
+  // `WillFollowRedirect()` returns false) and Blink security blocks (e.g.,
+  // embedded credentials or access-check failures) through
+  // `DidFailRedirectCheck()`. Report a generic failure for client-initiated
+  // rejections, but preserve `is_web_security_violation()` for Blink-blocked
+  // redirects so callers like media loading treat them as opaque failures.
+  if (client_rejected_redirect_) {
+    DidFail(identifier, ResourceError::Failure(NullUrl()));
+    return;
+  }
+  DidFail(identifier, ResourceError::CancelledDueToAccessCheckError(
+                          NullUrl(), ResourceRequestBlockedReason::kOther));
 }
 
 void WebAssociatedURLLoaderImpl::ClientAdapter::EnableErrorNotifications() {

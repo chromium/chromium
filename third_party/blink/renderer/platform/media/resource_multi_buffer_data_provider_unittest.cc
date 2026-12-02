@@ -466,7 +466,9 @@ TEST_F(ResourceMultiBufferDataProviderTest,
   security_origin_ = SecurityOrigin::Create(KURL(kHttpUrl));
   for (int err :
        {net::ERR_BLOCKED_BY_CLIENT, net::ERR_BLOCKED_BY_CSP,
-        net::ERR_CERT_COMMON_NAME_INVALID, net::ERR_BAD_SSL_CLIENT_AUTH_CERT}) {
+        net::ERR_CERT_COMMON_NAME_INVALID, net::ERR_BAD_SSL_CLIENT_AUTH_CERT,
+        net::ERR_INVALID_URL, net::ERR_DISALLOWED_URL_SCHEME,
+        net::ERR_UNKNOWN_URL_SCHEME, net::ERR_UNSAFE_PORT}) {
     Initialize(kHttpUrl, 100);
     EXPECT_CALL(fetch_context_, CreateUrlLoader(_)).Times(1);
     Start();
@@ -552,6 +554,84 @@ TEST_F(ResourceMultiBufferDataProviderTest,
 
   reader.reset();
   StopWhenLoad();
+}
+
+TEST_F(ResourceMultiBufferDataProviderTest,
+       DidFailRedirectErrorsCrossOriginVsSameOrigin) {
+  constexpr char kAttackerUrl[] = "https://attacker.example/start.mp4";
+  constexpr char kAttackerRedir[] = "https://attacker.example/next.mp4";
+  constexpr char kVictimUrl[] = "https://victim.example/sso";
+
+  // 1. Direct cross-origin redirect failures (`ERR_TOO_MANY_REDIRECTS`,
+  // `ERR_INVALID_REDIRECT`, `ERR_UNSAFE_REDIRECT`) mark `UrlData` as CORS
+  // cross-origin even when `WillFollowRedirect` was not invoked, and do not
+  // retry at non-zero offsets.
+  security_origin_ = SecurityOrigin::Create(KURL(kAttackerUrl));
+  for (int err : {net::ERR_TOO_MANY_REDIRECTS, net::ERR_INVALID_REDIRECT,
+                  net::ERR_UNSAFE_REDIRECT}) {
+    Initialize(kVictimUrl, 100);
+    EXPECT_CALL(fetch_context_, CreateUrlLoader(_)).Times(1);
+    Start();
+    scoped_refptr<UrlData> url_data = url_data_;
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+    loader_.ExtractAsDangling()->DidFail(WebURLError(err, url_));
+    EXPECT_TRUE(url_data->is_cors_cross_origin()) << "err=" << err;
+    task_environment_.FastForwardUntilNoTasksRemain();
+  }
+
+  // 2. Same-origin initial URL that crosses origins via `WillFollowRedirect`
+  // marks `UrlData` as CORS cross-origin on redirect/target-URL failures
+  // without retrying at non-zero offsets, and also marks initial (`pos == 0`)
+  // post-redirect failures as CORS cross-origin.
+  for (int err : {net::ERR_TOO_MANY_REDIRECTS, net::ERR_UNKNOWN_URL_SCHEME,
+                  net::ERR_UNSAFE_PORT}) {
+    Initialize(kAttackerUrl, 100);
+    EXPECT_CALL(fetch_context_, CreateUrlLoader(_)).Times(1);
+    Start();
+    WebURLResponse redir_response(url_);
+    redir_response.SetHttpStatusCode(302);
+    ASSERT_TRUE(
+        loader_->WillFollowRedirect(WebURL(KURL(kVictimUrl)), redir_response));
+    scoped_refptr<UrlData> url_data = url_data_;
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+    loader_.ExtractAsDangling()->DidFail(WebURLError(err, KURL(kVictimUrl)));
+    EXPECT_TRUE(url_data->is_cors_cross_origin()) << "err=" << err;
+    task_environment_.FastForwardUntilNoTasksRemain();
+  }
+
+  Initialize(kAttackerUrl, 0);
+  EXPECT_CALL(fetch_context_, CreateUrlLoader(_)).Times(1);
+  Start();
+  {
+    WebURLResponse redir_response(url_);
+    redir_response.SetHttpStatusCode(302);
+    ASSERT_TRUE(
+        loader_->WillFollowRedirect(WebURL(KURL(kVictimUrl)), redir_response));
+    scoped_refptr<UrlData> url_data = url_data_;
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+    loader_.ExtractAsDangling()->DidFail(
+        WebURLError(net::ERR_CONNECTION_REFUSED, KURL(kVictimUrl)));
+    EXPECT_TRUE(url_data->is_cors_cross_origin());
+  }
+
+  // 3. Purely same-origin redirect failures do not retry at non-zero offsets,
+  // and remain untainted (`is_cors_cross_origin() == false`).
+  for (int err : {net::ERR_TOO_MANY_REDIRECTS, net::ERR_INVALID_REDIRECT,
+                  net::ERR_UNSAFE_REDIRECT}) {
+    Initialize(kAttackerUrl, 100);
+    EXPECT_CALL(fetch_context_, CreateUrlLoader(_)).Times(1);
+    Start();
+    WebURLResponse redir_response(url_);
+    redir_response.SetHttpStatusCode(302);
+    ASSERT_TRUE(loader_->WillFollowRedirect(WebURL(KURL(kAttackerRedir)),
+                                            redir_response));
+    scoped_refptr<UrlData> url_data = url_data_;
+    EXPECT_CALL(*this, RedirectCallback(testing::IsNull()));
+    loader_.ExtractAsDangling()->DidFail(
+        WebURLError(err, KURL(kAttackerRedir)));
+    EXPECT_FALSE(url_data->is_cors_cross_origin()) << "err=" << err;
+    task_environment_.FastForwardUntilNoTasksRemain();
+  }
 }
 
 // Transient errors at a non-zero position are still retried.

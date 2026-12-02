@@ -73,6 +73,19 @@ bool IsCompatibleEncodedOkLength(const UrlData& url_data,
   return url_data.length() == kPositionNotSpecified;
 }
 
+bool IsRedirectError(int reason) {
+  return reason == net::ERR_TOO_MANY_REDIRECTS ||
+         reason == net::ERR_INVALID_REDIRECT ||
+         reason == net::ERR_UNSAFE_REDIRECT;
+}
+
+bool IsInvalidTargetUrlError(int reason) {
+  return reason == net::ERR_INVALID_URL ||
+         reason == net::ERR_DISALLOWED_URL_SCHEME ||
+         reason == net::ERR_UNKNOWN_URL_SCHEME ||
+         reason == net::ERR_UNSAFE_PORT;
+}
+
 }  // namespace
 
 // Defers Accept-Encoding injection to the network layer for media range
@@ -764,8 +777,11 @@ void ResourceMultiBufferDataProvider::DidFail(const WebURLError& error) {
 
   // Service worker responses (synthesized or proxied by script, where retrying
   // exposes internal buffer positions via follow-up Range headers) and
-  // deterministic request-blocked / certificate errors are not retried.
+  // deterministic redirect, target-URL, request-blocked, and certificate errors
+  // are not retried.
   const bool can_retry = !was_fetched_via_service_worker_ &&
+                         !IsRedirectError(error.reason()) &&
+                         !IsInvalidTargetUrlError(error.reason()) &&
                          !net::IsRequestBlockedError(error.reason()) &&
                          !net::IsCertificateError(error.reason()) &&
                          !net::IsClientCertificateError(error.reason());
@@ -782,9 +798,10 @@ void ResourceMultiBufferDataProvider::DidFail(const WebURLError& error) {
   }
 
   // Any pre-response failure for a cross-origin request or redirect (e.g.
-  // DNS/connection failures, HTTP 1xx/407, or CSP-blocked redirects) must also
-  // mark `url_data_` as cross-origin so HTMLMediaElement exposes the same empty
-  // MediaError.message as other opaque cross-origin failures.
+  // DNS/connection failures, HTTP 1xx/407, redirect failures, or CSP-blocked
+  // redirects) must also mark `url_data_` as cross-origin so HTMLMediaElement
+  // exposes the same empty MediaError.message as other opaque cross-origin
+  // failures.
   const KURL error_url(error.url());
   const bool is_cross_origin_failure =
       redirect_state_.has_cross_origin_redirect ||

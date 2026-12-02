@@ -29,6 +29,7 @@
  */
 
 #include <memory>
+#include <optional>
 
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -36,6 +37,7 @@
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/platform/web_url.h"
+#include "third_party/blink/public/platform/web_url_error.h"
 #include "third_party/blink/public/platform/web_url_request.h"
 #include "third_party/blink/public/platform/web_url_response.h"
 #include "third_party/blink/public/web/web_associated_url_loader.h"
@@ -129,7 +131,7 @@ class WebAssociatedURLLoaderTest : public testing::Test,
               redirect_response.HttpStatusCode());
     EXPECT_EQ(expected_redirect_response_.MimeType(),
               redirect_response.MimeType());
-    return true;
+    return follow_redirect_result_;
   }
 
   void DidSendData(uint64_t bytes_sent,
@@ -157,7 +159,10 @@ class WebAssociatedURLLoaderTest : public testing::Test,
 
   void DidFinishLoading() override { did_finish_loading_ = true; }
 
-  void DidFail(const WebURLError& error) override { did_fail_ = true; }
+  void DidFail(const WebURLError& error) override {
+    did_fail_ = true;
+    last_error_ = error;
+  }
 
   void CheckMethodFails(const char* unsafe_method) {
     WebURLRequest request(ToKURL("http://www.test.com/success.html"));
@@ -263,6 +268,8 @@ class WebAssociatedURLLoaderTest : public testing::Test,
   bool did_receive_data_;
   bool did_finish_loading_;
   bool did_fail_;
+  bool follow_redirect_result_ = true;
+  std::optional<WebURLError> last_error_;
 };
 
 // Test a successful same-origin URL load.
@@ -608,6 +615,72 @@ TEST_F(WebAssociatedURLLoaderTest, BypassAccessCheckForLocalURL) {
   EXPECT_TRUE(did_receive_data_);
   EXPECT_TRUE(did_finish_loading_);
   EXPECT_FALSE(did_fail_);
+}
+
+TEST_F(WebAssociatedURLLoaderTest,
+       RedirectBlockedPreservesSecurityViolationExceptClientRejection) {
+  // 1. A redirect blocked by Blink access checks (such as embedded credentials
+  // in a subresource redirect target) must preserve `is_web_security_violation`
+  // via `DidFailRedirectCheck`.
+  KURL url = ToKURL("http://www.other.com/RedirectToCreds");
+  KURL cred_redirect = ToKURL("http://user:pw@www.other.com/Target");
+  WebURLRequest request(url);
+  request.SetRequestContext(mojom::blink::RequestContextType::VIDEO);
+  request.SetMode(network::mojom::RequestMode::kNoCors);
+  request.SetCredentialsMode(network::mojom::CredentialsMode::kInclude);
+
+  expected_redirect_response_ = WebURLResponse();
+  expected_redirect_response_.SetMimeType("text/html");
+  expected_redirect_response_.SetHttpStatusCode(302);
+  expected_redirect_response_.SetHttpHeaderField("Location",
+                                                 cred_redirect.GetString());
+  RegisterMockedURLLoadWithCustomResponse(url, expected_redirect_response_,
+                                          frame_file_path_);
+
+  expected_loader_ = CreateAssociatedURLLoader();
+  expected_loader_->LoadAsynchronously(request, this);
+  ServeRequests();
+  RunPendingTasks();
+
+  EXPECT_FALSE(will_follow_redirect_);
+  EXPECT_TRUE(did_fail_);
+  ASSERT_TRUE(last_error_.has_value());
+  EXPECT_TRUE(last_error_->is_web_security_violation());
+
+  // 2. When the client itself rejects a redirect by returning false from
+  // `WillFollowRedirect`, `DidFailRedirectCheck` must report a normal failure
+  // (`is_web_security_violation() == false`).
+  url_test_helpers::UnregisterAllURLsAndClearMemoryCache();
+  did_fail_ = false;
+  last_error_.reset();
+  follow_redirect_result_ = false;
+
+  KURL client_reject_url = ToKURL("http://www.test.com/ClientRejectRedirect");
+  KURL clean_target = ToKURL("http://www.test.com/Target2");
+  WebURLRequest client_reject_request(client_reject_url);
+  client_reject_request.SetMode(network::mojom::RequestMode::kSameOrigin);
+  client_reject_request.SetCredentialsMode(
+      network::mojom::CredentialsMode::kOmit);
+
+  expected_redirect_response_ = WebURLResponse();
+  expected_redirect_response_.SetCurrentRequestUrl(client_reject_url);
+  expected_redirect_response_.SetMimeType("text/html");
+  expected_redirect_response_.SetHttpStatusCode(302);
+  expected_redirect_response_.SetHttpHeaderField("Location",
+                                                 clean_target.GetString());
+  RegisterMockedURLLoadWithCustomResponse(
+      client_reject_url, expected_redirect_response_, frame_file_path_);
+  expected_new_url_ = WebURL(clean_target);
+
+  expected_loader_ = CreateAssociatedURLLoader();
+  expected_loader_->LoadAsynchronously(client_reject_request, this);
+  ServeRequests();
+  RunPendingTasks();
+
+  EXPECT_TRUE(will_follow_redirect_);
+  EXPECT_TRUE(did_fail_);
+  ASSERT_TRUE(last_error_.has_value());
+  EXPECT_FALSE(last_error_->is_web_security_violation());
 }
 
 #undef MAYBE_UntrustedCheckHeaders
