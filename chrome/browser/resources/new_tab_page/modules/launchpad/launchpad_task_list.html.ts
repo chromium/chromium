@@ -6,13 +6,25 @@ import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {LaunchpadTaskListElement} from './launchpad_task_list.js';
 
+// TODO(b/585642638): Localize See more link label and aria-label once UX copy
+// is finalized.
 export function getHtml(this: LaunchpadTaskListElement) {
   return html`<!--_html_template_start_-->
-<div id="taskList" role="list">
-  ${this.tasks.map(item => html`
-    <ntp-launchpad-task-item role="listitem" .task="${item}">
-    </ntp-launchpad-task-item>
-  `)}
+<div id="container">
+  <div id="taskList" role="list">
+    ${this.tasks.map(item => html`
+      <ntp-launchpad-task-item role="listitem" .task="${item}">
+      </ntp-launchpad-task-item>
+    `)}
+  </div>
+  <div id="seeMore" ?hidden="${this.tasks.length === 0}">
+    <a id="seeMoreLink" href="chrome://context-hub/#launchpad" target="_blank"
+        rel="noopener" aria-label="See more Chrome Launchpad to-dos"
+        @click="${this.onSeeMoreLinkClick_}">
+      See more
+      <div id="seeMoreHoverLayer"></div>
+    </a>
+  </div>
 </div>
 <!--_html_template_end_-->`;
 }

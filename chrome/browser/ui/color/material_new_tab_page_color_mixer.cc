@@ -13,7 +13,9 @@
 #include "ui/color/color_mixer.h"
 #include "ui/color/color_provider.h"
 #include "ui/color/color_recipe.h"
+#include "ui/color/color_transform.h"
 #include "ui/gfx/color_palette.h"
+#include "ui/gfx/color_utils.h"
 
 namespace {
 
@@ -161,6 +163,19 @@ void AddMaterialNewTabPageColorMixer(ui::ColorProvider* provider,
   mixer[kColorNewTabPageModuleCalendarAttachmentScrollbarThumb] = {
       ui::kColorSysTonalOutline};
   mixer[kColorNewTabPageModuleCalendarDividerColor] = {ui::kColorSysDivider};
+
+  mixer[kColorNewTabPageModuleLaunchpadSuccessBackground] =
+      ui::SelectBasedOnDarkInput(
+          kColorNewTabPageModuleItemBackground,
+          ui::AlphaBlend(gfx::kGoogleGreen300,
+                         kColorNewTabPageModuleItemBackground,
+                         /* 16% opacity */ 0.16f * SK_AlphaOPAQUE),
+          gfx::kGoogleGreen050);
+  mixer[kColorNewTabPageModuleLaunchpadSuccessForeground] =
+      ui::PickGoogleColorTwoBackgrounds(
+          gfx::kGoogleGreen700, kColorNewTabPageModuleBackground,
+          kColorNewTabPageModuleLaunchpadSuccessBackground,
+          color_utils::kMinimumReadableContrastRatio);
 
   // Tab group colors.
   mixer[kColorNewTabPageModuleTabGroupsGrey] = {kColorTabGroupBookmarkBarGrey};
