@@ -2279,21 +2279,11 @@ bool RasterDecoderImpl::DoWritePixelsINTERNALDirectTextureUpload(
   SkPixmap pixmap(src_info, pixel_data, row_bytes);
   bool written = false;
   if (gr_context()) {
-    GrGpuFinishedProc finished_proc = nullptr;
-    GrGpuFinishedContext finished_context = nullptr;
-    if (auto ganesh_texture_ref =
-            dest_scoped_access->ganesh_texture_holder(/*plane_index=*/0)) {
-      finished_context = ganesh_texture_ref.release();
-      finished_proc = [](void* context) {
-        static_cast<SkiaImageRepresentation::GaneshTextureHolder*>(context)
-            ->Release();
-      };
-    }
     written = gr_context()->updateBackendTexture(
         dest_scoped_access->promise_image_texture(/*plane_index=*/0)
             ->backendTexture(),
         &pixmap, /*numLevels=*/1, dest_shared_image->surface_origin(),
-        finished_proc, finished_context);
+        /*finishedProc=*/nullptr, /*finishedContext=*/nullptr);
   } else {
     CHECK(graphite_shared_context());
     auto graphite_texture_ref =
