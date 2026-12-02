@@ -105,6 +105,12 @@
 namespace media {
 namespace {
 constexpr size_t kAlignment = 32;
+
+// Largest relative difference between the ideal sinc scale factor (the
+// normalized low-pass cutoff) and the one the current kernel was built with
+// before SetRatio() rebuilds the kernel. 0.1% moves a ~22 kHz cutoff by at
+// most ~22 Hz, far inside the 8-10% margin SincScaleFactor() leaves.
+constexpr double kScaleFactorTolerance = 1e-3;
 }
 
 static double SincScaleFactor(double io_ratio, size_t kernel_size) {
@@ -265,7 +271,14 @@ void SincResampler::SetRatio(double io_sample_rate_ratio) {
   // is the same for every ratio <= 1. Skip the rebuild when it is unchanged.
   const double sinc_scale_factor =
       SincScaleFactor(io_sample_rate_ratio_, kernel_size_);
-  if (sinc_scale_factor == kernel_sinc_scale_factor_) {
+  // Drift correction (AudioShifter, SnooperNode) nudges the ratio by tiny
+  // amounts on most buffers. Above a ratio of 1 every nudge changes the scale
+  // factor slightly, and rebuilding the kernel for it dominated their CPU
+  // use. Keep the current kernel while its cutoff is within
+  // kScaleFactorTolerance of the ideal one; that moves the cutoff by far less
+  // than the anti-aliasing margin built into SincScaleFactor().
+  if (std::abs(sinc_scale_factor - kernel_sinc_scale_factor_) <=
+      kScaleFactorTolerance * sinc_scale_factor) {
     return;
   }
   kernel_sinc_scale_factor_ = sinc_scale_factor;

@@ -186,6 +186,23 @@ TEST(SincResamplerTest, SetRatioBelowOneKeepsKernel) {
   EXPECT_NE(kernel, resampler.get_kernel_for_testing());
 }
 
+// Drift correction nudges ratios above 1 by tiny amounts. Those must keep the
+// kernel, while changes that move the cutoff noticeably must rebuild it.
+TEST(SincResamplerTest, SetRatioTinyChangeAboveOneKeepsKernel) {
+  SincResampler resampler(1.01, SincResampler::kDefaultRequestSize,
+                          base::DoNothing());
+  auto kernel =
+      base::HeapArray<float>::CopiedFrom(resampler.get_kernel_for_testing());
+
+  // About 0.002% change in cutoff.
+  resampler.SetRatio(1.01002);
+  EXPECT_EQ(kernel, resampler.get_kernel_for_testing());
+
+  // About 1% change in cutoff.
+  resampler.SetRatio(1.02);
+  EXPECT_NE(kernel, resampler.get_kernel_for_testing());
+}
+
 // Ensure various optimized Convolve() methods return the same value.  Only run
 // this test if other optimized methods exist, otherwise the default Convolve()
 // will be tested by the parameterized SincResampler tests below.
