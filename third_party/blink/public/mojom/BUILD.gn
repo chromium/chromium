@@ -395,7 +395,7 @@ mojom("mojom_platform") {
   }
 
   enabled_features = []
-  if (use_ozone) {
+  if (use_ozone && !is_chromeos && !is_android) {
     enabled_features += [ "is_selection_clipboard_buffer_possible" ]
   }
 

@@ -37,6 +37,7 @@
 #include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "third_party/blink/public/platform/web_content_settings_client.h"
 #include "third_party/blink/renderer/core/clipboard/clipboard_utilities.h"
 #include "third_party/blink/renderer/core/clipboard/data_transfer.h"
@@ -925,8 +926,10 @@ bool ClipboardCommands::ExecutePasteGlobalSelection(LocalFrame& frame,
                                                     Event*,
                                                     EditorCommandSource source,
                                                     const String&) {
-  if (!frame.GetEditor().Behavior().SupportsGlobalSelection())
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
+  if (!frame.GetEditor().Behavior().SupportsGlobalSelection()) {
     return false;
+  }
   DCHECK_EQ(source, EditorCommandSource::kMenuOrKeyBinding);
 
   const bool old_selection_mode = frame.GetSystemClipboard()->IsSelectionMode();
@@ -934,6 +937,9 @@ bool ClipboardCommands::ExecutePasteGlobalSelection(LocalFrame& frame,
   Paste(frame, source);
   frame.GetSystemClipboard()->SetSelectionMode(old_selection_mode);
   return true;
+#else
+  return false;
+#endif
 }
 
 bool ClipboardCommands::ExecutePasteAndMatchStyle(LocalFrame& frame,

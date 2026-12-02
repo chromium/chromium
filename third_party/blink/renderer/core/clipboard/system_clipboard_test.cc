@@ -102,9 +102,11 @@ class SystemClipboardTest : public testing::Test {
     EXPECT_TRUE(
         system_clipboard().IsValidBufferType(system_clipboard().buffer_));
   }
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
   void SetSelectionBufferAvailable(bool available) {
     system_clipboard().is_selection_buffer_available_ = available;
   }
+#endif
 
   void RunUntilIdle() { test::RunPendingTasks(); }
 
@@ -743,6 +745,19 @@ TEST_F(SystemClipboardTest, DataObjectItemGetAsStringSequenceNumberValidation) {
   EXPECT_TRUE(data.empty());
 }
 
+TEST_F(SystemClipboardTest, SelectionMode) {
+  EXPECT_FALSE(system_clipboard().IsSelectionMode());
+  system_clipboard().SetSelectionMode(true);
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_TRUE(system_clipboard().IsSelectionMode());
+#else
+  EXPECT_FALSE(system_clipboard().IsSelectionMode());
+#endif
+  system_clipboard().SetSelectionMode(false);
+  EXPECT_FALSE(system_clipboard().IsSelectionMode());
+}
+
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
 TEST_F(SystemClipboardTest, CrossBufferSnapshotIsolation) {
   SetSelectionBufferAvailable(true);
 
@@ -780,7 +795,6 @@ TEST_F(SystemClipboardTest, CrossBufferSnapshotIsolation) {
             initial_calls + 2);
 }
 
-#if BUILDFLAG(IS_OZONE)
 TEST_F(SystemClipboardTest, DataObjectItemGetAsFileRespectsSelectionMode) {
   ScopedClipboardPasteImageRespectBufferForTest scoped_feature(true);
   dom_window()->GetFrame()->GetSettings()->SetSelectionClipboardBufferAvailable(

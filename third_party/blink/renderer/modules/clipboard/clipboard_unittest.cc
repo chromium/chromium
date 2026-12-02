@@ -9,6 +9,7 @@
 #include "base/synchronization/waitable_event.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/clipboard/clipboard.mojom-blink.h"
 #include "third_party/blink/public/mojom/permissions/permission.mojom-blink.h"
@@ -1123,6 +1124,7 @@ TEST_F(ClipboardTest, PasteEventReadTextPausedAfterCallRejected) {
       event_type_names::kPaste, listener, /*use_capture=*/false);
 }
 
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
 // A paste event dispatched with the selection buffer active (middle-click
 // on Linux) must not implicitly grant readText(); the request falls through to
 // the permission service. A middle-click paste runs with SystemClipboard in
@@ -1176,6 +1178,7 @@ TEST_F(ClipboardTest, GlobalSelectionPasteEventGrantedReadTextResolves) {
                                                      listener);
 
   GetFrame().GetSystemClipboard()->SetSelectionMode(true);
+  EXPECT_TRUE(GetFrame().GetSystemClipboard()->IsSelectionMode());
   ClipboardCommands::DispatchPasteEvent(GetFrame(), PasteMode::kAllMimeTypes,
                                         EditorCommandSource::kMenuOrKeyBinding);
   GetFrame().GetSystemClipboard()->SetSelectionMode(false);
@@ -1203,6 +1206,7 @@ TEST_F(ClipboardTest, GlobalSelectionPasteEventReadTextRequiresPermission) {
   ExecutionContext* executionContext = GetFrame().DomWindow();
   WritePlainTextToClipboard("StandardBufferText");
   GetFrame().GetSystemClipboard()->CommitWrite();
+  test::RunPendingTasks();
 
   EXPECT_CALL(permission_service_, RequestPermission)
       .WillOnce(WithArg<1>(
@@ -1241,6 +1245,7 @@ TEST_F(ClipboardTest, GlobalSelectionPasteEventReadTextRequiresPermission) {
                                                      listener);
 
   GetFrame().GetSystemClipboard()->SetSelectionMode(true);
+  EXPECT_TRUE(GetFrame().GetSystemClipboard()->IsSelectionMode());
   ClipboardCommands::DispatchPasteEvent(GetFrame(), PasteMode::kAllMimeTypes,
                                         EditorCommandSource::kMenuOrKeyBinding);
   GetFrame().GetSystemClipboard()->SetSelectionMode(false);
@@ -1252,6 +1257,7 @@ TEST_F(ClipboardTest, GlobalSelectionPasteEventReadTextRequiresPermission) {
   executionContext->GetBrowserInterfaceBroker().SetBinderForTesting(
       mojom::blink::PermissionService::Name_, {});
 }
+#endif
 
 // ClipboardItem::supports() reports what write() will actually accept. A worker
 // cannot write html or svg, because building either runs a DOMParser on the

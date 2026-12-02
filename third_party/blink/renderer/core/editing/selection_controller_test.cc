@@ -621,7 +621,7 @@ TEST_F(SelectionControllerTest,
 }
 
 // https://crbug.com/399412221
-#if BUILDFLAG(IS_OZONE)
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
 #define MAYBE_MiddleClickPasteToggle MiddleClickPasteToggle
 #else
 #define MAYBE_MiddleClickPasteToggle DISABLED_MiddleClickPasteToggle
@@ -677,15 +677,21 @@ TEST_F(SelectionControllerTest, PenBarrelReleaseWhileDrawingDoesNotPaste) {
             GetFrame().GetEventHandler().HandleMouseReleaseEvent(
                 barrel_up_while_drawing));
 
-  // Releasing the barrel button while hovering (tip not touching) still pastes.
+  // Releasing the barrel button while hovering pastes only when global
+  // selection is supported.
   WebMouseEvent barrel_up_hovering(WebInputEvent::Type::kMouseUp, point, point,
                                    WebMouseEvent::Button::kMiddle, 1,
                                    WebInputEvent::Modifiers::kNoModifiers,
                                    WebInputEvent::GetStaticTimeStampForTests());
   barrel_up_hovering.pointer_type = WebPointerProperties::PointerType::kPen;
   barrel_up_hovering.SetFrameScale(1);
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
+  constexpr auto kExpectedResult = WebInputEventResult::kHandledSystem;
+#else
+  constexpr auto kExpectedResult = WebInputEventResult::kNotHandled;
+#endif
   EXPECT_EQ(
-      WebInputEventResult::kHandledSystem,
+      kExpectedResult,
       GetFrame().GetEventHandler().HandleMouseReleaseEvent(barrel_up_hovering));
 }
 

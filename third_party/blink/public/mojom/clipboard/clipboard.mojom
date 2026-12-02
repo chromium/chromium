@@ -24,8 +24,7 @@ enum ClipboardBuffer {
   kStandard,
   // Used on platforms like the X Window System that treat selection
   // as a type of clipboard.
-  // TODO(crbug.com/676224): When preprocessing of mojom is available only
-  // define this value for EnableIf=use_ozone.
+  [EnableIf=is_selection_clipboard_buffer_possible]
   kSelection,
 };
 

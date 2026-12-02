@@ -31,6 +31,7 @@
 #include "third_party/blink/renderer/core/clipboard/data_object_item.h"
 
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_data_transfer_token.mojom-blink.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/core/clipboard/system_clipboard.h"
@@ -177,10 +178,13 @@ File* DataObjectItem::GetAsFile() const {
 
   if (GetType() == ui::kMimeTypePng) {
     mojom::blink::ClipboardBuffer buffer =
-        RuntimeEnabledFeatures::ClipboardPasteImageRespectBufferEnabled() &&
-                system_clipboard_->IsSelectionMode()
-            ? mojom::blink::ClipboardBuffer::kSelection
-            : mojom::blink::ClipboardBuffer::kStandard;
+        mojom::blink::ClipboardBuffer::kStandard;
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
+    if (RuntimeEnabledFeatures::ClipboardPasteImageRespectBufferEnabled() &&
+        system_clipboard_->IsSelectionMode()) {
+      buffer = mojom::blink::ClipboardBuffer::kSelection;
+    }
+#endif
     mojo_base::BigBuffer png_data = system_clipboard_->ReadPng(buffer);
 
     auto data = std::make_unique<BlobData>();

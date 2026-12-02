@@ -82,7 +82,7 @@ struct BLINK_COMMON_EXPORT RendererPreferences {
   std::u16string message_font_family_name;
   int32_t message_font_height{0};
 #endif
-#if BUILDFLAG(IS_OZONE)
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
   bool selection_clipboard_buffer_available{false};
 #endif
 #if BUILDFLAG(IS_LINUX)

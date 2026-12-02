@@ -177,6 +177,28 @@ TEST_F(ClipboardHostImplTest, SimpleImage_ReadPng) {
   EXPECT_TRUE(gfx::BitmapsAreEqual(bitmap, actual));
 }
 
+// Regression test for crbug.com/585068203: sending kSelection from a C++
+// ClipboardHost client must round-trip through the mojom enum traits.
+TEST_F(ClipboardHostImplTest, ReadPng_SelectionBuffer) {
+  if (!ui::Clipboard::IsSupportedClipboardBuffer(
+          ui::ClipboardBuffer::kSelection)) {
+    GTEST_SKIP() << "Selection clipboard is not supported on this platform.";
+  }
+  SkBitmap bitmap = gfx::test::CreateBitmap(3, 2);
+  {
+    ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kSelection);
+    writer.WriteImage(bitmap);
+  }
+
+  base::test::TestFuture<mojo_base::BigBuffer> future;
+  mojo_clipboard()->ReadPng(ui::ClipboardBuffer::kSelection,
+                            future.GetCallback());
+  mojo_base::BigBuffer png = future.Take();
+  SkBitmap actual = gfx::PNGCodec::Decode(png.byte_span());
+  ASSERT_FALSE(actual.isNull());
+  EXPECT_TRUE(gfx::BitmapsAreEqual(bitmap, actual));
+}
+
 TEST_F(ClipboardHostImplTest, DoesNotCacheClipboard) {
   absl::uint128 unused_sequence_number;
   mojo_clipboard()->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste,

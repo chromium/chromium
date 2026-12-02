@@ -105,7 +105,7 @@ bool StructTraits<blink::mojom::RendererPreferencesDataView,
     return false;
   out->message_font_height = data.message_font_height();
 #endif
-#if BUILDFLAG(IS_OZONE)
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
   out->selection_clipboard_buffer_available =
       data.selection_clipboard_buffer_available();
 #endif

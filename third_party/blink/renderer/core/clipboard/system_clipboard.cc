@@ -66,7 +66,7 @@ SystemClipboard::SystemClipboard(ExecutionContext* execution_context)
   execution_context->GetBrowserInterfaceBroker().GetInterface(
       clipboard_.BindNewPipeAndPassReceiver(
           execution_context->GetTaskRunner(TaskType::kUserInteraction)));
-#if BUILDFLAG(IS_OZONE)
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
   // Left false for a worker. Nothing can put a worker into selection mode
   // today: SetSelectionMode() is only reached through
   // ClipboardCommands::ExecutePasteGlobalSelection(), which needs a LocalFrame.
@@ -76,16 +76,22 @@ SystemClipboard::SystemClipboard(ExecutionContext* execution_context)
           frame->GetSettings()->GetSelectionClipboardBufferAvailable();
     }
   }
-#endif  // BUILDFLAG(IS_OZONE)
+#endif  // BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
 }
 
 bool SystemClipboard::IsSelectionMode() const {
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
   return buffer_ == mojom::blink::ClipboardBuffer::kSelection;
+#else
+  return false;
+#endif
 }
 
 void SystemClipboard::SetSelectionMode(bool selection_mode) {
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
   buffer_ = selection_mode ? mojom::blink::ClipboardBuffer::kSelection
                            : mojom::blink::ClipboardBuffer::kStandard;
+#endif
 }
 
 bool SystemClipboard::IsFormatAvailable(blink::mojom::ClipboardFormat format) {
@@ -505,8 +511,10 @@ bool SystemClipboard::IsValidBufferType(mojom::blink::ClipboardBuffer buffer) {
   switch (buffer) {
     case mojom::blink::ClipboardBuffer::kStandard:
       return true;
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
     case mojom::blink::ClipboardBuffer::kSelection:
       return is_selection_buffer_available_;
+#endif
   }
   return true;
 }
@@ -721,18 +729,22 @@ mojom::blink::ClipboardFilesPtr SystemClipboard::Snapshot::CloneFiles(
 const SystemClipboard::Snapshot::BufferData*
 SystemClipboard::Snapshot::GetBufferData(
     mojom::blink::ClipboardBuffer buffer) const {
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
   if (buffer == mojom::blink::ClipboardBuffer::kSelection) {
     return &selection_data_;
   }
+#endif
   return &standard_data_;
 }
 
 SystemClipboard::Snapshot::BufferData*
 SystemClipboard::Snapshot::GetOrCreateBufferData(
     mojom::blink::ClipboardBuffer buffer) {
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
   if (buffer == mojom::blink::ClipboardBuffer::kSelection) {
     return &selection_data_;
   }
+#endif
   return &standard_data_;
 }
 

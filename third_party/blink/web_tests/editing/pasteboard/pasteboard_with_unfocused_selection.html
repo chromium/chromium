@@ -108,32 +108,7 @@ test(() => {
     '<a href="http://www.example.com/">link</a>'
   ].join(''));
 }, 'Pasting as plain text with unfocused selection in contenteditable div');
-
-test(() => {
-  assert_own_property(window, 'testRunner', 'This test requires testRunner');
-  assert_own_property(window, 'internals', 'This test requires internal settings');
-  internals.settings.setEditingBehavior('unix');
-
-  assert_selection(
-  [
-    '<div contenteditable>^text|</div>',
-    '<a href="http://www.example.com/">link</a>'
-  ].join(''),
-  (selection, testRunner) => {
-    selection.setClipboardData('foo');
-
-    let pasteFired = false;
-    selection.document.body.addEventListener('paste', () => pasteFired = true);
-
-    const link = selection.document.querySelector('a');
-    link.focus();
-    testRunner.execCommand('pasteGlobalSelection'); // Shouldn't paste
-    assert_equals(selection.document.activeElement, link);
-    assert_true(pasteFired, "'paste' should still be dispatched even when paste command is disabled");
-  },
-  [
-    '<div contenteditable>^text|</div>',
-    '<a href="http://www.example.com/">link</a>'
-  ].join(''));
-}, 'Pasting global selection with unfocused selection in contenteditable div');
+// Global selection is covered by
+// ClipboardCommandsPasteTest.GlobalSelectionPasteWithUnfocusedSelection because
+// dispatching its paste event depends on build-time selection-buffer support.
 </script>

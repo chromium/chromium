@@ -7,7 +7,9 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/webpreferences/web_preferences.mojom-blink.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/renderer/core/clipboard/system_clipboard.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
@@ -104,7 +106,8 @@ void ExpectDefaultPasteResult(const AtomicString* clipboard_change_event_type,
 
 // Paste in kSelection mode (the state ExecutePasteGlobalSelection sets on
 // middle-click) must not leak an image planted on the kStandard buffer
-// through GetFragmentFromClipboard's image fallback.
+// through GetFragmentFromClipboard's image fallback. Without selection-buffer
+// support, the global-selection paste command must not paste kStandard.
 TEST(ClipboardCommandsPasteTest, PasteInSelectionModeDoesNotLeakStandardImage) {
   ScopedClipboardPasteImageRespectBufferForTest scoped_feature(true);
   test::TaskEnvironment task_environment;
@@ -133,14 +136,90 @@ TEST(ClipboardCommandsPasteTest, PasteInSelectionModeDoesNotLeakStandardImage) {
   clipboard_host->CommitWrite();
   test::RunPendingTasks();
 
+#if BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS)
   frame.GetSystemClipboard()->SetSelectionMode(true);
+  EXPECT_TRUE(frame.GetSystemClipboard()->IsSelectionMode());
   frame.GetEditor().ExecuteCommand("Paste");
   frame.GetSystemClipboard()->SetSelectionMode(false);
+#else
+  auto* paste_listener = MakeGarbageCollected<EventCountingListener>();
+  body->addEventListener(event_type_names::kPaste, paste_listener);
+  // Even Unix editing behavior cannot enable an unsupported clipboard buffer.
+  frame.GetSettings()->SetEditingBehaviorType(
+      mojom::blink::EditingBehavior::kEditingUnixBehavior);
+  EXPECT_FALSE(frame.GetEditor().ExecuteCommand("PasteGlobalSelection"));
+  EXPECT_EQ(paste_listener->EventCount(), 0);
+#endif
 
   const String html = body->GetInnerHTMLString();
-  EXPECT_FALSE(html.contains("data:image/png"))
-      << "Image fallback leaked kStandard PNG while buffer_ was kSelection: "
-      << html.Utf8();
+  EXPECT_FALSE(html.contains("data:image/png")) << html.Utf8();
+}
+
+TEST(ClipboardCommandsPasteTest, GlobalSelectionPasteWithUnfocusedSelection) {
+  test::TaskEnvironment task_environment;
+  auto page_holder = std::make_unique<DummyPageHolder>(gfx::Size(1, 1));
+  LocalFrame& frame = page_holder->GetFrame();
+  frame.GetSettings()->SetEditingBehaviorType(
+      mojom::blink::EditingBehavior::kEditingUnixBehavior);
+  frame.GetSettings()->SetSelectionClipboardBufferAvailable(true);
+  PageTestBase::MockClipboardHostProvider mock_clipboard_host_provider(
+      frame.GetBrowserInterfaceBroker());
+  mojom::blink::ClipboardHost* clipboard_host =
+      mock_clipboard_host_provider.clipboard_host();
+  clipboard_host->WriteText("foo");
+  clipboard_host->CommitWrite();
+  test::RunPendingTasks();
+
+  HTMLElement* body = page_holder->GetDocument().body();
+  body->SetInnerHTMLWithoutTrustedTypes(
+      "<div id=editable contenteditable>text</div>"
+      "<a id=link href='http://www.example.com/'>link</a>");
+  Element* editable =
+      page_holder->GetDocument().getElementById(AtomicString("editable"));
+  editable->Focus();
+  frame.GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+  frame.Selection().SetSelection(
+      SelectionInDomTree::Builder().SelectAllChildren(*editable).Build(),
+      SetSelectionOptions());
+  Element* link =
+      page_holder->GetDocument().getElementById(AtomicString("link"));
+  link->Focus();
+  auto* listener = MakeGarbageCollected<EventCountingListener>();
+  body->addEventListener(event_type_names::kPaste, listener);
+  const String original_html = body->GetInnerHTMLString();
+  const SelectionInDomTree original_selection =
+      frame.Selection().GetSelectionInDomTree();
+
+  constexpr bool kSelectionBufferPossible =
+      BUILDFLAG(IS_OZONE) && !BUILDFLAG(IS_CHROMEOS);
+  EXPECT_EQ(frame.GetEditor().ExecuteCommand("PasteGlobalSelection"),
+            kSelectionBufferPossible);
+  EXPECT_EQ(listener->EventCount(), kSelectionBufferPossible ? 1 : 0);
+  EXPECT_EQ(page_holder->GetDocument().FocusedElement(), link);
+  EXPECT_EQ(body->GetInnerHTMLString(), original_html);
+  EXPECT_EQ(frame.Selection().GetSelectionInDomTree(), original_selection);
+}
+
+TEST(ClipboardCommandsPasteTest,
+     GlobalSelectionPasteRejectsNonUnixEditingBehavior) {
+  test::TaskEnvironment task_environment;
+  auto page_holder = std::make_unique<DummyPageHolder>(gfx::Size(1, 1));
+  LocalFrame& frame = page_holder->GetFrame();
+  PageTestBase::MockClipboardHostProvider mock_clipboard_host_provider(
+      frame.GetBrowserInterfaceBroker());
+  auto* listener = MakeGarbageCollected<EventCountingListener>();
+  page_holder->GetDocument().body()->addEventListener(event_type_names::kPaste,
+                                                      listener);
+
+  for (auto behavior :
+       {mojom::blink::EditingBehavior::kEditingWindowsBehavior,
+        mojom::blink::EditingBehavior::kEditingMacBehavior,
+        mojom::blink::EditingBehavior::kEditingChromeOSBehavior,
+        mojom::blink::EditingBehavior::kEditingAndroidBehavior}) {
+    frame.GetSettings()->SetEditingBehaviorType(behavior);
+    EXPECT_FALSE(frame.GetEditor().ExecuteCommand("PasteGlobalSelection"));
+    EXPECT_EQ(listener->EventCount(), 0);
+  }
 }
 
 TEST(ClipboardCommandsPasteTest,
