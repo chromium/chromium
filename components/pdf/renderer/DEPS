@@ -16,6 +16,7 @@ include_rules = [
   "+pdf/pdf_features.h",
   "+pdf/pdf_view_web_plugin.h",
   "+printing/buildflags/buildflags.h",
+  "+printing/units.h",
   "+services/screen_ai",
   "+services/strings",
   "+third_party/blink/public",

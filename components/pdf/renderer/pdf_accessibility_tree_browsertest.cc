@@ -771,6 +771,34 @@ class PdfAccessibilityTreeTest : public content::RenderViewTest {
     return pdf_root->GetChildAtIndex(1u);
   }
 
+  void ExpectOrderedListEndsBeforeIndentedParagraph(float item_two_end_width) {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        {::features::kPdfAccessibilityHeuristicEnhancements},
+        {chrome_pdf::features::kPdfTags});
+
+    const ui::AXNode* page = SetUpUniformHeuristicPage(
+        {"1. Item one start", "Item one end", "2. Item two start",
+         "Item two end", "Indented paragraph start", "Paragraph continuation"},
+        {
+            gfx::RectF(30.0f, 20.0f, 150.0f, 12.0f),
+            gfx::RectF(30.0f, 35.0f, 60.0f, 12.0f),
+            gfx::RectF(30.0f, 50.0f, 150.0f, 12.0f),
+            gfx::RectF(30.0f, 65.0f, item_two_end_width, 12.0f),
+            gfx::RectF(70.0f, 80.0f, 110.0f, 12.0f),
+            gfx::RectF(30.0f, 95.0f, 150.0f, 12.0f),
+        });
+    ASSERT_NE(nullptr, page);
+    ASSERT_EQ(2u, page->GetChildCount());
+
+    CheckOrderedList(
+        page->GetChildAtIndex(0u),
+        {"Item one startItem one end", "Item two startItem two end"},
+        {"1. ", "2. "});
+    CheckParagraph(page->GetChildAtIndex(1u),
+                   "Indented paragraph startParagraph continuation");
+  }
+
   std::unique_ptr<chrome_pdf::AccessibilityDocInfo> CreateAccessibilityDocInfo()
       const {
     auto doc_info = std::make_unique<chrome_pdf::AccessibilityDocInfo>();
@@ -7301,6 +7329,34 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicNestedOnlyMarkerSmallFont) {
   CheckUnorderedList(nested_list, {"Child"}, "– ");
 }
 
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicNestedListIndentRequiresPixelFontSize) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  // 12pt item text has a 4em nesting limit of 64px (not 48px). A sublist
+  // indented 56px from the parent marker nests under it.
+  const ui::AXNode* page =
+      SetUpUniformHeuristicPage({"•", "Parent", "–", "Child"},
+                                {
+                                    gfx::RectF(30.0f, 44.0f, 4.0f, 4.0f),
+                                    gfx::RectF(45.0f, 40.0f, 60.0f, 12.0f),
+                                    gfx::RectF(86.0f, 57.0f, 4.0f, 4.0f),
+                                    gfx::RectF(101.0f, 53.0f, 60.0f, 12.0f),
+                                });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  const ui::AXNode* top_list = page->GetChildAtIndex(0u);
+  ASSERT_NE(nullptr, top_list);
+  ASSERT_EQ(1u, top_list->GetChildCount());
+  const ui::AXNode* nested_list =
+      CheckListItemWithNestedList(top_list->GetChildAtIndex(0u), "Parent");
+  CheckUnorderedList(nested_list, {"Child"}, "– ");
+}
+
 TEST_F(PdfAccessibilityTreeTest, HeuristicNestedUnorderedListWrappedChild) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
@@ -9421,8 +9477,9 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListNarrowRaggedRightColumn) {
   // Demonstrates the right-edge check's known weak spot in a narrow
   // ragged-right column.
   // Item 3 has a wrapped line ending at 115px, 35px short of the next line's
-  // right edge (150px), exceeding the 2.0em = 24px tolerance. So the next line
-  // at the margin (x=30px) becomes a separate paragraph, not a continuation.
+  // right edge (150px), exceeding the 1.5em = 24px tolerance for 12pt text.
+  // So the next line at the margin (x=30px) becomes a separate paragraph, not a
+  // continuation.
   const ui::AXNode* page = SetUpUniformHeuristicPage(
       {"1. Item one start", "Item one continuation at margin",
        "2. Item two start", "Item two continuation at margin",
@@ -9896,7 +9953,7 @@ TEST_F(PdfAccessibilityTreeTest,
   // Item 3 has a short line ending at 110px.
   // The following body paragraph starts at the margin (x=30px, 2.25em outdent)
   // with normal line spacing, but is NOT absorbed into item 3 because item 3's
-  // line ended more than 2.0em short of the paragraph's right edge (150px).
+  // line ended more than 1.5em short of the paragraph's right edge (150px).
   const ui::AXNode* page = SetUpUniformHeuristicPage(
       {"1. First item start", "First item continuation at margin",
        "2. Second item start", "Second item continuation at margin",
@@ -9929,21 +9986,21 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListOutdentBeyondLimitEnds) {
       {::features::kPdfAccessibilityHeuristicEnhancements},
       {chrome_pdf::features::kPdfTags});
 
-  // Markers at x=70px. Items 1 and 2 wrap to x=40px (30px < 3.0em * 12px =
-  // 36px), so they continue. Item 3 wraps to x=30px (40px > 36px), which
-  // exceeds kMaxFirstLineIndentEm and ends the item even though the line above
-  // is full.
+  // Markers at x=70px. Items 1 and 2 wrap to x=30px (36px < 40px < 3.0em *
+  // 16px = 48px for 12pt text), so they continue. Item 3 wraps to x=20px (50px
+  // > 48px), which exceeds kMaxFirstLineIndentEm and ends the item even though
+  // the line above is full.
   const ui::AXNode* page = SetUpUniformHeuristicPage(
       {"1. Item one start", "Item one continuation", "2. Item two start",
        "Item two continuation", "3. Item three start",
        "Line outdented beyond limit"},
       {
           gfx::RectF(70.0f, 20.0f, 80.0f, 12.0f),
-          gfx::RectF(40.0f, 35.0f, 110.0f, 12.0f),
+          gfx::RectF(30.0f, 35.0f, 120.0f, 12.0f),
           gfx::RectF(70.0f, 50.0f, 80.0f, 12.0f),
-          gfx::RectF(40.0f, 65.0f, 110.0f, 12.0f),
+          gfx::RectF(30.0f, 65.0f, 120.0f, 12.0f),
           gfx::RectF(70.0f, 80.0f, 80.0f, 12.0f),
-          gfx::RectF(30.0f, 95.0f, 120.0f, 12.0f),
+          gfx::RectF(20.0f, 95.0f, 130.0f, 12.0f),
       });
   ASSERT_NE(nullptr, page);
   ASSERT_EQ(2u, page->GetChildCount());
@@ -9955,34 +10012,77 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListOutdentBeyondLimitEnds) {
   CheckParagraph(page->GetChildAtIndex(1u), "Line outdented beyond limit");
 }
 
-TEST_F(PdfAccessibilityTreeTest, HeuristicListIndentedParagraphEndsItem) {
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicOrderedListWrapStartingWithSmallRaisedRunContinues) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {::features::kPdfAccessibilityHeuristicEnhancements},
       {chrome_pdf::features::kPdfTags});
 
+  // Item 1's 12pt text ends 20px short of the right edge (within 1.5em = 24px)
+  // and wraps back 40px from the marker (within 3.0em = 48px) onto a line
+  // starting with a 6pt raised run. Limits use the item's 12pt font size, not
+  // the 6pt run's, so the wrapped line stays in item 1.
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{12.0f, 6.0f, 12.0f, 12.0f, 12.0f, 12.0f, 12.0f},
+      std::vector<chrome_pdf::AccessibilityTextStyleInfo>(7,
+                                                          CreateNormalStyle()),
+      MakeCharVector({"1. Item one start", "1", "Item one continuation",
+                      "2. Item two start", "Item two continuation",
+                      "3. Item three start", "Item three continuation"}),
+      {
+          gfx::RectF(70.0f, 20.0f, 60.0f, 12.0f),
+          gfx::RectF(30.0f, 32.0f, 6.0f, 6.0f),
+          gfx::RectF(36.0f, 35.0f, 114.0f, 12.0f),
+          gfx::RectF(70.0f, 50.0f, 80.0f, 12.0f),
+          gfx::RectF(30.0f, 65.0f, 120.0f, 12.0f),
+          gfx::RectF(70.0f, 80.0f, 80.0f, 12.0f),
+          gfx::RectF(30.0f, 95.0f, 120.0f, 12.0f),
+      });
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  const ui::AXNode* list = page->GetChildAtIndex(0u);
+  ASSERT_NE(nullptr, list);
+  EXPECT_EQ(ax::mojom::Role::kList, list->GetRole());
+  ASSERT_EQ(3u, list->GetChildCount());
+
+  const ui::AXNode* first_item = list->GetChildAtIndex(0u);
+  ASSERT_NE(nullptr, first_item);
+  EXPECT_EQ(ax::mojom::Role::kListItem, first_item->GetRole());
+  ASSERT_EQ(4u, first_item->GetChildCount());
+  CheckListMarker(first_item->GetChildAtIndex(0u), "1. ");
+  EXPECT_EQ("Item one start",
+            first_item->GetChildAtIndex(1u)->GetStringAttribute(
+                ax::mojom::StringAttribute::kName));
+  EXPECT_EQ("1", first_item->GetChildAtIndex(2u)->GetStringAttribute(
+                     ax::mojom::StringAttribute::kName));
+  EXPECT_EQ("Item one continuation",
+            first_item->GetChildAtIndex(3u)->GetStringAttribute(
+                ax::mojom::StringAttribute::kName));
+
+  CheckListItem(list->GetChildAtIndex(1u),
+                "Item two startItem two continuation", "2. ");
+  CheckListItem(list->GetChildAtIndex(2u),
+                "Item three startItem three continuation", "3. ");
+}
+
+TEST_F(PdfAccessibilityTreeTest, HeuristicListIndentedParagraphEndsItem) {
   // Markers and wrapped lines share the margin (x=30px), and item text starts
   // at x=60px after "1. ". The paragraph after the list has no extra spacing
   // but is indented to x=70px after a short line, so it ends the last item.
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"1. Item one start", "Item one end", "2. Item two start", "Item two end",
-       "Indented paragraph start", "Paragraph continuation"},
-      {
-          gfx::RectF(30.0f, 20.0f, 150.0f, 12.0f),
-          gfx::RectF(30.0f, 35.0f, 60.0f, 12.0f),
-          gfx::RectF(30.0f, 50.0f, 150.0f, 12.0f),
-          gfx::RectF(30.0f, 65.0f, 60.0f, 12.0f),
-          gfx::RectF(70.0f, 80.0f, 110.0f, 12.0f),
-          gfx::RectF(30.0f, 95.0f, 150.0f, 12.0f),
-      });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(2u, page->GetChildCount());
+  ExpectOrderedListEndsBeforeIndentedParagraph(/*item_two_end_width=*/60.0f);
+}
 
-  CheckOrderedList(page->GetChildAtIndex(0u),
-                   {"Item one startItem one end", "Item two startItem two end"},
-                   {"1. ", "2. "});
-  CheckParagraph(page->GetChildAtIndex(1u),
-                 "Indented paragraph startParagraph continuation");
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicListLineShortByUnderTwoEmEndsItemBeforeIndent) {
+  // Item 2's last line ends 28px short of the right edge (180px), as justified
+  // text often does. That's more than the 1.5em = 24px tolerance for 12pt
+  // text, so the indented line after it starts a paragraph.
+  ExpectOrderedListEndsBeforeIndentedParagraph(/*item_two_end_width=*/122.0f);
 }
 
 TEST_F(PdfAccessibilityTreeTest,

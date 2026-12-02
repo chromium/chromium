@@ -51,6 +51,7 @@ static_library("renderer") {
     "//pdf:features",
     "//pdf:pdf_accessibility_constants_helper",
     "//pdf:pdf_view_web_plugin",
+    "//printing:printing_base",
     "//printing/buildflags",
     "//services/screen_ai/buildflags",
     "//services/strings",

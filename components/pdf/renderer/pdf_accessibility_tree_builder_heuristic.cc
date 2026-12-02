@@ -42,6 +42,7 @@
 #include "components/pdf/renderer/pdf_accessibility_tree_builder.h"
 #include "pdf/accessibility_structs.h"
 #include "pdf/pdf_features.h"
+#include "printing/units.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/icu/source/common/unicode/uchar.h"
 #include "third_party/icu/source/common/unicode/uscript.h"
@@ -243,7 +244,7 @@ constexpr float kMaxFirstLineIndentEm = 3.0f;
 
 // Tolerance in multiples of the item font size for determining whether a line
 // reached close to the column's right edge before wrapping.
-constexpr float kWrapRightEdgeToleranceEm = 2.0f;
+constexpr float kWrapRightEdgeToleranceEm = 1.5f;
 
 // Delimiters that may follow the number or letter in an ordered list marker.
 // TODO(crbug.com/525509231): Support CJK delimiters such as "．" (U+FF0E
@@ -399,6 +400,11 @@ struct OrderedListCheck {
   // otherwise.
   std::optional<size_t> lookahead_lines;
 };
+
+float PointsToPixels(float points) {
+  return printing::ConvertUnitFloat(points, printing::kPointsPerInch,
+                                    printing::kPixelsPerInch);
+}
 
 // Returns whether `heading_level` is in bounds, i.e. whether it corresponds to
 // one of <h1> through <h6>.
@@ -1783,12 +1789,13 @@ base::optional_ref<const OrderedMarker> GetAlignedListMarker(
   return std::nullopt;
 }
 
-// Returns the largest indent that nests a list marker of `form`
-// (`kMaxListNestingIndentEm` of the item text's font size). A standalone
-// marker's font size can differ from its item text's because some authoring
-// tools size bullets separately. For example, PowerPoint sizes bullets as a
-// percentage of the text size, so a 20pt item with a 70% bullet has a 14pt
-// marker run. Standalone markers therefore use the following run.
+// Returns the largest indent, in pixels, that nests a list marker of `form`
+// (`kMaxListNestingIndentEm` of the item text's font size). Font sizes are in
+// points but bounds are in pixels, so the font size is converted first. A
+// standalone marker's font size can differ from its item text's because some
+// authoring tools size bullets separately. For example, PowerPoint sizes
+// bullets as a percentage of the text size, so a 20pt item with a 70% bullet
+// has a 14pt marker run. Standalone markers therefore use the following run.
 float GetMaxListNestingIndent(const TextRunContext& run_context,
                               ListMarkerForm form) {
   float font_size = run_context.run->style.font_size;
@@ -1796,7 +1803,7 @@ float GetMaxListNestingIndent(const TextRunContext& run_context,
     CHECK(run_context.next_run);
     font_size = run_context.next_run->style.font_size;
   }
-  return kMaxListNestingIndentEm * font_size;
+  return kMaxListNestingIndentEm * PointsToPixels(font_size);
 }
 
 // Classifies `text` as a marker used only for nested list levels, without
@@ -2419,14 +2426,14 @@ bool BreakAtListBoundary(
     return true;
   }
   const float next_x = next_run_context.run->bounds.x();
-  const float font_size = next_run_context.run->style.font_size;
   const chrome_pdf::AccessibilityTextRunInfo& prev_line_run =
       GetRunSkippingSmallRaisedRun(
           GetTextRunContext(layout, next_run_index - 1));
+  const float font_size_px = PointsToPixels(prev_line_run.style.font_size);
   const bool prev_line_ends_short =
       prev_line_run.bounds.right() <
       GetLineRightEdge(layout.text_runs, next_run_index) -
-          kWrapRightEdgeToleranceEm * font_size;
+          kWrapRightEdgeToleranceEm * font_size_px;
   if (next_x >= level.marker_x - kListIndentThreshold) {
     // A line indented past both wrap columns (the marker and the item text)
     // after a short line starts a first-line-indented paragraph.
@@ -2439,7 +2446,7 @@ bool BreakAtListBoundary(
   }
   // Ordered items may wrap back left of an indented number, up to a limit, but
   // only after a line that reached the column's right edge.
-  if (next_x < level.marker_x - kMaxFirstLineIndentEm * font_size) {
+  if (next_x < level.marker_x - kMaxFirstLineIndentEm * font_size_px) {
     return true;
   }
   return prev_line_ends_short;
