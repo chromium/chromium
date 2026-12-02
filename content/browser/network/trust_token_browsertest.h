@@ -7,6 +7,7 @@
 
 #include <string_view>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -40,6 +41,7 @@ class TrustTokenBrowsertest : virtual public ContentBrowserTest,
                               public WebContentsObserver {
  public:
   TrustTokenBrowsertest();
+  ~TrustTokenBrowsertest() override;
 
   // Registers the following handlers:
   // - default //content/test/data files;
@@ -70,6 +72,12 @@ class TrustTokenBrowsertest : virtual public ContentBrowserTest,
   // all domains.)
   std::string IssuanceOriginFromHost(const std::string& host) const;
 
+  // Waits until `access_count_` reaches at least `expected_count` (must be
+  // positive). `OnTrustTokensAccessed` notifications arrive over an independent
+  // Mojo pipe from the Network Service and may race with `EvalJs` promise
+  // resolution.
+  void WaitForTrustTokenAccesses(int expected_count);
+
   base::test::ScopedFeatureList features_;
 
   // TODO(davidvc): Extend this to support more than one key set.
@@ -79,6 +87,12 @@ class TrustTokenBrowsertest : virtual public ContentBrowserTest,
 
   // Number of accesses reported by the Trust Token observer.
   int access_count_ = 0;
+
+ private:
+  void QuitAccessWaiterIfReady();
+
+  int expected_access_count_ = 0;
+  base::OnceClosure access_count_quit_closure_;
 };
 
 }  // namespace content
