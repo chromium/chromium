@@ -184,6 +184,11 @@ class MergeError(RuntimeError):
     pass
 
 
+# Raised when builddir child processes remain after the post-benchmark wait.
+class LingeringProcessesError(RuntimeError):
+    pass
+
+
 # Use this custom Namespace to provide type checking and type hinting.
 class OptionsNamespace(argparse.Namespace):
     builddir: str
@@ -618,7 +623,11 @@ def _find_builddir_processes(builddir: str) -> list[psutil.Process]:
     running_processes = []
     for proc in psutil.process_iter(['exe']):
         exe_path = proc.info['exe']
-        if not exe_path:
+        # Ignore non-absolute paths: on Windows, psutil returns bare names
+        # like 'Registry' or 'MemCompression' for kernel-backed processes,
+        # which os.path.abspath() would resolve against cwd (args.builddir
+        # on Swarming) and falsely match.
+        if not exe_path or not os.path.isabs(exe_path):
             continue
         if os.path.abspath(exe_path).lower().startswith(builddir_abs):
             running_processes.append(proc)
@@ -642,6 +651,35 @@ def _wait_for_builddir_processes(builddir: str, max_wait_seconds: int) -> None:
         'Timed out waiting for child processes to exit after '
         f'{max_wait_seconds}s: {[p.pid for p in running_processes]}'
     )
+
+
+def _try_kill_processes(
+    processes: list[psutil.Process], max_wait_seconds: int
+) -> None:
+    '''Kills processes and waits up to max_wait_seconds for them to exit.'''
+    if not processes:
+        return
+    _LOGGER.warning(
+        'Killing lingering child processes: %s', [p.pid for p in processes]
+    )
+    killed: list[psutil.Process] = []
+    for proc in processes:
+        try:
+            proc.kill()
+            killed.append(proc)
+        except psutil.NoSuchProcess:
+            pass
+    if not killed:
+        return
+    # TerminateProcess is asynchronous on Windows and tearing down many
+    # PGO-instrumented processes mid-flush can take several seconds.
+    _, alive = psutil.wait_procs(killed, timeout=max_wait_seconds)
+    if alive:
+        _LOGGER.warning(
+            'Child processes still alive %ds after kill: %s',
+            max_wait_seconds,
+            [p.pid for p in alive],
+        )
 
 
 def run_benchmark(benchmark: Benchmark, args: OptionsNamespace):
@@ -841,18 +879,36 @@ def run_benchmark(benchmark: Benchmark, args: OptionsNamespace):
         )
 
     if not args.dry_run:
-        subprocess.run(
-            cmd,
-            check=True,
-            shell=sys.platform == 'win32',
-            env=env,
-            cwd=_ROOT_DIR,
-        )
+        try:
+            subprocess.run(
+                cmd,
+                check=True,
+                shell=sys.platform == 'win32',
+                env=env,
+                cwd=_ROOT_DIR,
+            )
+        except BaseException:
+            # Kill lingering processes right away without waiting: the failed
+            # attempt's profraw_path will be wiped on retry anyway, and leaving
+            # orphaned processes alive holds files open and fails
+            # shutil.rmtree(profraw_path) with [WinError 32] (sharing
+            # violation).
+            _try_kill_processes(
+                _find_builddir_processes(args.builddir), max_wait_seconds=30
+            )
+            raise
         # When using separate renderer binaries, child processes (e.g.,
         # renderers or helpers) need time to exit cleanly so that LLVM profile
         # handlers write out all .profraw files before classification and
         # merging begin.
         _wait_for_builddir_processes(args.builddir, max_wait_seconds=30)
+        if remaining := _find_builddir_processes(args.builddir):
+            _try_kill_processes(remaining, max_wait_seconds=30)
+            raise LingeringProcessesError(
+                'Child processes did not exit cleanly after benchmark '
+                f'completion (PIDs: {[p.pid for p in remaining]}); '
+                'discarding profile.'
+            )
 
     if args.skip_profdata or args.dry_run:
         _LOGGER.info("Skipping profdata merging")
@@ -923,7 +979,11 @@ def run_benchmark_with_repeats(benchmark: Benchmark, args: OptionsNamespace):
             _LOGGER.info(f"Benchmark succeeded on attempt {idx + 1}")
 
             return idx
-        except (subprocess.CalledProcessError, MergeError) as e:
+        except (
+            subprocess.CalledProcessError,
+            MergeError,
+            LingeringProcessesError,
+        ) as e:
             if isinstance(e, subprocess.CalledProcessError):
                 if e.stdout:
                     _LOGGER.error(f"Stdout:\n{e.stdout}")
