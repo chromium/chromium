@@ -7886,7 +7886,7 @@
   {
     "name": "on-startup-settings-ui-desktop",
     "owners": ["aishwaryarj@google.com", "clank-large-form-factors@google.com"],
-    "expiry_milestone": 160
+    "expiry_milestone": 163
   },
   {
     "name": "on-startup-window-policy",
