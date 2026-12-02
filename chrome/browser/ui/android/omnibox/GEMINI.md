@@ -63,6 +63,9 @@ The Omnibox Java code resides under `chrome/browser/ui/android/omnibox/java/src/
   - Do not cache resources whose value depends on configuration the reset logic does not track (e.g. `-land`/`-wNNNdp`/`-swNNNdp` qualifiers that do not align with the layout size buckets, or `IncognitoColors`/`MaterialColors` results that depend on the color scheme). Resolve those directly from `mContext`, or extend `updateStateAndCache()` to track the missing dimension first.
 - **Listener & Observer Cleanup**: Always remove listeners and observers in the component's `destroy()` method to prevent memory leaks. Observe strict MVC boundaries during destruction: Coordinators and Mediators unregister observers from models, data providers, and child components; View click listeners and UI callback teardowns belong inside the View / `ViewBinder` lifecycle (e.g. `LocationBarLayout.destroy()`), not directly held or cleared in the Coordinator.
 - **Destruction Propagation**: A parent component `X` **must** implement a `destroy()` method if any of the subcomponents it owns implements a `destroy()` method. The parent's `destroy()` method must clean up and invoke `destroy()` on all its children.
+- **Input Session Lifecycle (`beginInput()` / `endInput()`)**:
+  - Prefer `beginInput()` / `endInput()` terminology for Omnibox input-session lifecycle methods across mediators and collaborators.
+  - While `beginInput()` and `endInput()` should be paired, a new `beginInput()` can still occasionally fire without a preceding `endInput()` for now. Per-session state resets should therefore also run in `beginInput()`, not solely in `endInput()`.
 - **Try-With-Resources**:
   - In production code, always use `try`-with-resources blocks (or explicitly document why it cannot be used) whenever referencing a class that supports it (implements `AutoCloseable`, e.g. `TimingMetric`).
   - In test code, the use of `try`-with-resources is recommended but not required.
