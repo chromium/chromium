@@ -75,9 +75,13 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "extensions/browser/api_test_utils.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/viz/privileged/mojom/compositing/features.mojom-features.h"
 #include "ui/aura/window.h"
+#include "ui/base/ime/ash/ime_bridge.h"
+#include "ui/base/ime/ash/mock_ime_engine_handler.h"
+#include "ui/base/ime/ash/text_input_method.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/views/view.h"
@@ -932,6 +936,92 @@ IN_PROC_BROWSER_TEST_P(AutotestPrivateApiTestWithContextType,
   NET_LOG(DEBUG) << "NetworkTestLog";
   USB_LOG(DEBUG) << "USBTestLog";
   ASSERT_TRUE(RunAutotestPrivateExtensionTest("getDeviceEventLog")) << message_;
+}
+
+namespace {
+
+class TestTextInputMethod : public ash::MockIMEEngineHandler {
+ public:
+  TestTextInputMethod(bool is_ready, bool respond_asynchronously)
+      : is_ready_(is_ready), respond_asynchronously_(respond_asynchronously) {}
+  ~TestTextInputMethod() override = default;
+
+  // ash::MockIMEEngineHandler:
+  void IsReadyForTesting(IsReadyForTestingCallback callback) override {
+    if (respond_asynchronously_) {
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(std::move(callback), is_ready_));
+      return;
+    }
+    std::move(callback).Run(is_ready_);
+  }
+
+ private:
+  const bool is_ready_;
+  const bool respond_asynchronously_;
+};
+
+class ScopedEngineHandlerOverride {
+ public:
+  explicit ScopedEngineHandlerOverride(ash::TextInputMethod* engine)
+      : previous_engine_(ash::IMEBridge::Get()->GetCurrentEngineHandler()) {
+    ash::IMEBridge::Get()->SetCurrentEngineHandler(engine);
+  }
+  ScopedEngineHandlerOverride(const ScopedEngineHandlerOverride&) = delete;
+  ScopedEngineHandlerOverride& operator=(const ScopedEngineHandlerOverride&) =
+      delete;
+  ~ScopedEngineHandlerOverride() {
+    ash::IMEBridge::Get()->SetCurrentEngineHandler(previous_engine_);
+  }
+
+ private:
+  raw_ptr<ash::TextInputMethod> previous_engine_;
+};
+
+}  // namespace
+
+class AutotestPrivateDirectApiTest : public AutotestPrivateApiTest {
+ public:
+  AutotestPrivateDirectApiTest() : AutotestPrivateApiTest(ContextType::kNone) {}
+};
+
+IN_PROC_BROWSER_TEST_F(AutotestPrivateDirectApiTest,
+                       IsInputMethodReadyForTesting) {
+  auto run_is_ready = [this]() {
+    return api_test_utils::RunFunctionAndReturnSingleResult(
+        base::MakeRefCounted<
+            AutotestPrivateIsInputMethodReadyForTestingFunction>(),
+        "[]", browser()->GetProfile());
+  };
+
+  {
+    ScopedEngineHandlerOverride no_engine(nullptr);
+    EXPECT_EQ(base::Value(false), run_is_ready());
+  }
+  {
+    TestTextInputMethod sync_not_ready_engine(/*is_ready=*/false,
+                                              /*respond_asynchronously=*/false);
+    ScopedEngineHandlerOverride override_engine(&sync_not_ready_engine);
+    EXPECT_EQ(base::Value(false), run_is_ready());
+  }
+  {
+    TestTextInputMethod sync_ready_engine(/*is_ready=*/true,
+                                          /*respond_asynchronously=*/false);
+    ScopedEngineHandlerOverride override_engine(&sync_ready_engine);
+    EXPECT_EQ(base::Value(true), run_is_ready());
+  }
+  {
+    TestTextInputMethod async_not_ready_engine(/*is_ready=*/false,
+                                               /*respond_asynchronously=*/true);
+    ScopedEngineHandlerOverride override_engine(&async_not_ready_engine);
+    EXPECT_EQ(base::Value(false), run_is_ready());
+  }
+  {
+    TestTextInputMethod async_ready_engine(/*is_ready=*/true,
+                                           /*respond_asynchronously=*/true);
+    ScopedEngineHandlerOverride override_engine(&async_ready_engine);
+    EXPECT_EQ(base::Value(true), run_is_ready());
+  }
 }
 
 // Keeps the device unowned, so `StatsReportingController` only stores pending

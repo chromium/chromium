@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/input_method/mock_input_method_engine.h"
 
 #include <map>
+#include <utility>
 
 namespace ash {
 namespace input_method {
@@ -51,8 +52,9 @@ void MockInputMethodEngine::CandidateClicked(uint32_t index) {}
 void MockInputMethodEngine::AssistiveWindowChanged(
     const ash::ime::AssistiveWindow& window) {}
 
-bool MockInputMethodEngine::IsReadyForTesting() {
-  return true;
+void MockInputMethodEngine::IsReadyForTesting(
+    IsReadyForTestingCallback callback) {
+  std::move(callback).Run(true);
 }
 
 const std::string& MockInputMethodEngine::GetActiveComponentId() const {

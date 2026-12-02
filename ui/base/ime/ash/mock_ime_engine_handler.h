@@ -42,7 +42,7 @@ class COMPONENT_EXPORT(UI_BASE_IME_ASH) MockIMEEngineHandler
   void SetSurroundingText(const std::u16string& text,
                           gfx::Range selection_range,
                           uint32_t offset_pos) override;
-  bool IsReadyForTesting() override;
+  void IsReadyForTesting(IsReadyForTestingCallback callback) override;
 
   const std::string& GetActiveComponentId() const;
 

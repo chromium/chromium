@@ -248,7 +248,7 @@ class InputMethodEngine : virtual public TextInputMethod,
       const ui::ime::AssistiveWindowButton& button) override;
   void AssistiveWindowChanged(const ash::ime::AssistiveWindow& window) override;
   ui::VirtualKeyboardController* GetVirtualKeyboardController() const override;
-  bool IsReadyForTesting() override;
+  void IsReadyForTesting(IsReadyForTestingCallback callback) override;
 
   // SuggestionHandlerInterface overrides.
   bool DismissSuggestion(int context_id, std::string* error) override;

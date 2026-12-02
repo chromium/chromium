@@ -142,7 +142,9 @@ class NativeInputMethodEngineObserver : public InputMethodEngineObserver,
   void OnSuggestionsGathered(RequestSuggestionsCallback request_callback,
                              ime::mojom::SuggestionsResponsePtr response);
 
-  bool IsReadyForTesting();
+  // Queries the native IME asynchronously and invokes `callback` with whether
+  // it is ready for testing (or `false` if disconnected).
+  void IsReadyForTesting(TextInputMethod::IsReadyForTestingCallback callback);
 
   // Flush all relevant Mojo pipes.
   void FlushForTesting();

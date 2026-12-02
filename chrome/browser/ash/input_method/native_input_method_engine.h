@@ -62,7 +62,7 @@ class NativeInputMethodEngine
                   const char* extension_id,
                   Profile* profile) override;
   void CandidateClicked(uint32_t index) override;
-  bool IsReadyForTesting() override;
+  void IsReadyForTesting(IsReadyForTestingCallback callback) override;
 
   // ChromeKeyboardControllerClient:
   void OnKeyboardEnabledChanged(bool enabled) override;

@@ -46,7 +46,7 @@ class MockInputMethodEngine : public TextInputMethod {
   void PropertyActivate(const std::string& property_name) override;
   void CandidateClicked(uint32_t index) override;
   void AssistiveWindowChanged(const ash::ime::AssistiveWindow& window) override;
-  bool IsReadyForTesting() override;
+  void IsReadyForTesting(IsReadyForTestingCallback callback) override;
 
   const std::string& GetActiveComponentId() const;
 

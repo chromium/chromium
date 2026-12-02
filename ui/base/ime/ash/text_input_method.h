@@ -79,6 +79,7 @@ class COMPONENT_EXPORT(UI_BASE_IME_ASH) TextInputMethod {
  public:
   using KeyEventDoneCallback =
       base::OnceCallback<void(ui::ime::KeyEventHandledState)>;
+  using IsReadyForTestingCallback = base::OnceCallback<void(bool)>;
 
   // A information about a focused text input field.
   // A type of each member is based on the html spec, but InputContext can be
@@ -160,8 +161,10 @@ class COMPONENT_EXPORT(UI_BASE_IME_ASH) TextInputMethod {
   // Called when an input's assistive window state is updated.
   virtual void AssistiveWindowChanged(const ime::AssistiveWindow& window) = 0;
 
-  // Returns whether the IME is ready to accept key events for testing.
-  virtual bool IsReadyForTesting() = 0;
+  // Invokes `callback` (either synchronously or asynchronously) with whether
+  // the IME is ready to accept key events for testing. Implementations must
+  // always invoke `callback` (e.g. with `false` if disconnected).
+  virtual void IsReadyForTesting(IsReadyForTestingCallback callback) = 0;
 };
 
 }  // namespace ash

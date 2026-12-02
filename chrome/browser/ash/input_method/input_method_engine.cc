@@ -674,8 +674,8 @@ ui::VirtualKeyboardController* InputMethodEngine::GetVirtualKeyboardController()
   return keyboard::KeyboardUIController::Get()->virtual_keyboard_controller();
 }
 
-bool InputMethodEngine::IsReadyForTesting() {
-  return is_ready_for_testing_;
+void InputMethodEngine::IsReadyForTesting(IsReadyForTestingCallback callback) {
+  std::move(callback).Run(is_ready_for_testing_);
 }
 
 void InputMethodEngine::OnSuggestionsChanged(

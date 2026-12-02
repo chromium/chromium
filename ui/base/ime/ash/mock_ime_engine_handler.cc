@@ -4,6 +4,8 @@
 
 #include "ui/base/ime/ash/mock_ime_engine_handler.h"
 
+#include <utility>
+
 #include "ui/base/ime/text_input_flags.h"
 
 namespace ash {
@@ -71,8 +73,9 @@ void MockIMEEngineHandler::SetSurroundingText(const std::u16string& text,
   last_set_selection_range_ = selection_range;
 }
 
-bool MockIMEEngineHandler::IsReadyForTesting() {
-  return true;
+void MockIMEEngineHandler::IsReadyForTesting(
+    IsReadyForTestingCallback callback) {
+  std::move(callback).Run(true);
 }
 
 const std::string& MockIMEEngineHandler::GetActiveComponentId() const {

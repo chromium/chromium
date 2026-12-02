@@ -1583,6 +1583,8 @@ class AutotestPrivateIsInputMethodReadyForTestingFunction
  private:
   ~AutotestPrivateIsInputMethodReadyForTestingFunction() override;
   ResponseAction Run() override;
+
+  void OnIsInputMethodReady(bool is_ready);
 };
 
 class AutotestPrivateOverrideLobsterResponseForTestingFunction

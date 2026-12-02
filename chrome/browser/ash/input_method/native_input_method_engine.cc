@@ -113,11 +113,13 @@ void NativeInputMethodEngine::CandidateClicked(uint32_t index) {
   }
 }
 
-bool NativeInputMethodEngine::IsReadyForTesting() {
+void NativeInputMethodEngine::IsReadyForTesting(
+    IsReadyForTestingCallback callback) {
   if (ShouldHandleWithoutExtension(use_ime_service_, GetActiveComponentId())) {
-    return GetNativeObserver()->IsReadyForTesting();  // IN-TEST
+    GetNativeObserver()->IsReadyForTesting(std::move(callback));  // IN-TEST
+    return;
   }
-  return InputMethodEngine::IsReadyForTesting();
+  InputMethodEngine::IsReadyForTesting(std::move(callback));  // IN-TEST
 }
 
 void NativeInputMethodEngine::OnKeyboardEnabledChanged(bool enabled) {

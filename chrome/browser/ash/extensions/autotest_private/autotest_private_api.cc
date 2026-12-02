@@ -5908,8 +5908,21 @@ ExtensionFunction::ResponseAction
 AutotestPrivateIsInputMethodReadyForTestingFunction::Run() {
   ash::TextInputMethod* engine =
       ash::IMEBridge::Get()->GetCurrentEngineHandler();
-  return RespondNow(
-      WithArguments(engine && engine->IsReadyForTesting()));  // IN-TEST
+  if (!engine) {
+    return RespondNow(WithArguments(false));
+  }
+  engine->IsReadyForTesting(base::BindOnce(  // IN-TEST
+      &AutotestPrivateIsInputMethodReadyForTestingFunction::
+          OnIsInputMethodReady,
+      this));
+  // `IsReadyForTesting()` responds synchronously for extension-backed or
+  // disconnected engines and asynchronously over Mojo for native engines.
+  return did_respond() ? AlreadyResponded() : RespondLater();
+}
+
+void AutotestPrivateIsInputMethodReadyForTestingFunction::OnIsInputMethodReady(
+    bool is_ready) {
+  Respond(WithArguments(is_ready));
 }
 
 ///////////////////////////////////////////////////////////////////////////////

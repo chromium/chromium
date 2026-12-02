@@ -1242,14 +1242,16 @@ void NativeInputMethodEngineObserver::OnSuggestionsGathered(
   std::move(callback).Run(std::move(response));
 }
 
-bool NativeInputMethodEngineObserver::IsReadyForTesting() {
-  if (input_method_.is_bound() && input_method_.is_connected()) {
-    bool is_ready = false;
-    const bool successful =
-        input_method_->IsReadyForTesting(&is_ready);  // IN-TEST
-    return successful && is_ready;
+void NativeInputMethodEngineObserver::IsReadyForTesting(
+    TextInputMethod::IsReadyForTestingCallback callback) {
+  if (!IsInputMethodConnected()) {
+    std::move(callback).Run(false);
+    return;
   }
-  return false;
+  // Resolve to `false` if the Mojo pipe disconnects before replying so callers
+  // such as `ExtensionFunction` always receive a response.
+  input_method_->IsReadyForTesting(  // IN-TEST
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), false));
 }
 
 void NativeInputMethodEngineObserver::OnSuggestionsChanged(
