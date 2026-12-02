@@ -204,19 +204,9 @@ class ChromeURLDataManagerWebUITrustedTypesTest
     EXPECT_TRUE(console_observer.messages().empty());
   }
 
-  void CheckTrustedTypesEnabled(std::string_view url) {
-    std::unique_ptr<base::test::ScopedRunLoopTimeout> timeout;
-    if (std::ranges::contains(kSlowChromeUrls, url)) {
-      timeout = std::make_unique<base::test::ScopedRunLoopTimeout>(
-          FROM_HERE, GetSlowTestTimeout());
-    }
-
+  void CheckTrustedTypesEnabled() {
     content::WebContents* content =
         browser()->tab_strip_model()->GetActiveWebContents();
-    ASSERT_TRUE(embedded_test_server()->Start());
-    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL(url)));
-    ASSERT_TRUE(content::WaitForLoadStop(content));
-
     const char kIsTrustedTypesEnabled[] =
         "(function isTrustedTypesEnabled() {"
         "  try {"
@@ -240,23 +230,15 @@ class ChromeURLDataManagerWebUITrustedTypesTest
   }
 };
 
-// Verify that there's no Trusted Types violation in any `kChromeUrls`.
+// Verify that there's no Trusted Types violation and that Trusted Types checks
+// are enabled in any `kChromeUrls`.
 IN_PROC_BROWSER_TEST_P(ChromeURLDataManagerWebUITrustedTypesTest,
                        NoTrustedTypesViolation) {
-  CheckNoTrustedTypesViolation(GetParam());
-  WaitBeforeNavigation();
-}
-
-// TODO(crbug.com/488078915): Re-enable this test on MacOS.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_TrustedTypesEnabled DISABLED_TrustedTypesEnabled
-#else
-#define MAYBE_TrustedTypesEnabled TrustedTypesEnabled
+  ASSERT_NO_FATAL_FAILURE(CheckNoTrustedTypesViolation(GetParam()));
+#if !BUILDFLAG(IS_MAC)
+  // TODO(crbug.com/488078915): Re-enable this check on MacOS.
+  CheckTrustedTypesEnabled();
 #endif
-// Verify that Trusted Types checks are actually enabled for all `kChromeUrls`.
-IN_PROC_BROWSER_TEST_P(ChromeURLDataManagerWebUITrustedTypesTest,
-                       MAYBE_TrustedTypesEnabled) {
-  CheckTrustedTypesEnabled(GetParam());
   WaitBeforeNavigation();
 }
 
