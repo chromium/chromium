@@ -907,6 +907,44 @@ TEST_F(DeterminePossibleFieldTypesForUploadTest,
                   HasTypes(UNKNOWN_TYPE)));
 }
 
+// Tests that Autofill AI identifier types do not generate votes on `<select>`
+// elements, while other Autofill AI types still do.
+TEST_F(DeterminePossibleFieldTypesForUploadTest,
+       CrowdsourceAutofillAiTypes_SelectElementSuppression) {
+  FormData form;
+  form.set_fields({
+      // Identifier types on `<select>` elements should not generate votes.
+      CreateTestSelectField("vin-select", "vin-select", "1HGBH41JXMN109186",
+                            {"1HGBH41JXMN109186"}, {"1HGBH41JXMN109186"}),
+      CreateTestSelectField("plate-select", "plate-select", "ABC1234",
+                            {"ABC1234"}, {"ABC1234"}),
+      // Other Autofill AI types on `<select>` elements should still vote.
+      CreateTestSelectField("make-select", "make-select", "BMW", {"BMW"},
+                            {"BMW"}),
+      // Identifier types on `<input>` elements should still vote.
+      CreateTestFormField("vin-input", "vin-input", "1HGBH41JXMN109186",
+                          FormControlType::kInputText),
+  });
+  std::unique_ptr<FormStructure> form_structure =
+      ConstructFormStructureFromFormData(form);
+
+  EntityInstance vehicle = test::GetVehicleEntityInstance({
+      .plate = u"ABC1234",
+      .number = u"1HGBH41JXMN109186",
+      .make = u"BMW",
+  });
+
+  EXPECT_THAT(
+      DeterminePossibleFieldTypesForUpload(
+          std::vector<AutofillProfile>(), std::vector<CreditCard>(),
+          base::span_from_ref(vehicle), std::vector<LoyaltyCard>(),
+          /*fields_that_match_state=*/{},
+          /*last_unlocked_credit_card_cvc=*/u"", std::vector<OneTimeToken>(),
+          base::i18n::GetKnownLanguageTag("en-US"), form_structure->fields()),
+      ElementsAre(HasTypes(UNKNOWN_TYPE), HasTypes(UNKNOWN_TYPE),
+                  HasTypes(VEHICLE_MAKE), HasTypes(VEHICLE_VIN)));
+}
+
 // Tests if the Autofill AI field types for masked attributes are crowdsourced.
 TEST_F(DeterminePossibleFieldTypesForUploadTest,
        CrowdsourceMaskedAutofillAiTypes) {

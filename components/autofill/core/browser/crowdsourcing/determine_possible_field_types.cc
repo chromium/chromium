@@ -54,6 +54,28 @@ using one_time_tokens::OneTimeToken;
 
 namespace {
 
+// Autofill AI identifier types that should not generate votes on `<select>`
+// elements. Free-form user-specific identifiers are rarely legitimate
+// `<select>` fields, and matching `<select>` options causes false-positive
+// votes in two ways:
+// - Polluted stored data (e.g., from previously misclassified `<select>`s) can
+//   match common dropdown options and reinforce misclassifications.
+// - Format-string votes on clean data (e.g., 2-character airline prefixes for
+//   `FLIGHT_RESERVATION_FLIGHT_NUMBER` matching US state/country codes, or
+//   affix matches) readily collide with `<select>` options.
+constexpr FieldTypeSet kNonSelectAutofillAiTypes = {
+    PASSPORT_NUMBER,
+    DRIVERS_LICENSE_NUMBER,
+    NATIONAL_ID_CARD_NUMBER,
+    KNOWN_TRAVELER_NUMBER,
+    REDRESS_NUMBER,
+    VEHICLE_VIN,
+    VEHICLE_LICENSE_PLATE,
+    FLIGHT_RESERVATION_FLIGHT_NUMBER,
+    FLIGHT_RESERVATION_TICKET_NUMBER,
+    FLIGHT_RESERVATION_CONFIRMATION_CODE,
+};
+
 // Returns a vector that contains all `{date, format}` for which `str` contains
 // `date` in `format`.
 std::vector<std::pair<data_util::Date, std::u16string>>
@@ -370,6 +392,7 @@ void AddPossibleAutofillAiTypesForMaskedValue(
 // string to `PossibleTypes::format`.
 void AddPossibleAutofillAiTypes(base::span<const EntityInstance> entities,
                                 std::u16string_view value_u16,
+                                bool is_select_element,
                                 const base::i18n::LanguageTag& app_locale,
                                 PossibleTypes& pt) {
   CHECK(base::FeatureList::IsEnabled(features::kAutofillAiWithDataSchema));
@@ -392,6 +415,10 @@ void AddPossibleAutofillAiTypes(base::span<const EntityInstance> entities,
         continue;
       }
       for (const FieldType field_type : attribute.type().field_subtypes()) {
+        if (is_select_element &&
+            kNonSelectAutofillAiTypes.contains(field_type)) {
+          continue;
+        }
         const std::u16string& value_on_file =
             normalization::NormalizeForComparison(
                 attribute.GetInfo(field_type, app_locale, std::nullopt));
@@ -511,7 +538,8 @@ PossibleTypes GetPossibleTypes(
   }
 
   if (base::FeatureList::IsEnabled(features::kAutofillAiWithDataSchema)) {
-    AddPossibleAutofillAiTypes(entities, value_u16, app_locale, pt);
+    AddPossibleAutofillAiTypes(entities, value_u16, field.IsSelectElement(),
+                               app_locale, pt);
   }
 
   return pt;
