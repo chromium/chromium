@@ -8,7 +8,9 @@
 #include <stddef.h>
 
 #include <memory>
+#include <utility>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "components/input/fling_controller.h"
 #include "components/input/input_router.h"
@@ -95,6 +97,10 @@ class MockInputRouterClient : public input::InputRouterClient,
       MockRenderWidgetHostViewForStylusWriting* view) {
     render_widget_host_view_ = view;
   }
+  void set_on_decrement_in_flight_event_count_closure(
+      base::OnceClosure closure) {
+    on_decrement_in_flight_event_count_closure_ = std::move(closure);
+  }
 
   // FlingControllerSchedulerClient
   void ScheduleFlingProgress(
@@ -123,6 +129,7 @@ class MockInputRouterClient : public input::InputRouterClient,
   MockWidgetInputHandler widget_input_handler_;
   raw_ptr<MockRenderWidgetHostViewForStylusWriting> render_widget_host_view_;
   bool on_start_stylus_writing_called_ = false;
+  base::OnceClosure on_decrement_in_flight_event_count_closure_;
 };
 
 }  // namespace content

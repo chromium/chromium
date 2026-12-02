@@ -11456,8 +11456,14 @@ void WebContentsImpl::RendererUnresponsive(
     }
   }
 
+  base::WeakPtr<WebContentsImpl> weak_this = weak_factory_.GetWeakPtr();
+  base::WeakPtr<RenderWidgetHostImpl> weak_rwh =
+      render_widget_host->GetWeakPtr();
   observers_.NotifyObservers(&WebContentsObserver::OnRendererUnresponsive,
                              render_widget_host->GetProcess());
+  if (!weak_this || !weak_rwh) {
+    return;
+  }
   if (delegate_) {
     delegate_->RendererUnresponsive(this, render_widget_host,
                                     std::move(hang_monitor_restarter));
@@ -11468,8 +11474,14 @@ void WebContentsImpl::RendererResponsive(
     RenderWidgetHostImpl* render_widget_host) {
   OPTIONAL_TRACE_EVENT1("content", "WebContentsImpl::RenderResponsive",
                         "render_widget_host", render_widget_host);
+  base::WeakPtr<WebContentsImpl> weak_this = weak_factory_.GetWeakPtr();
+  base::WeakPtr<RenderWidgetHostImpl> weak_rwh =
+      render_widget_host->GetWeakPtr();
   observers_.NotifyObservers(&WebContentsObserver::OnRendererResponsive,
                              render_widget_host->GetProcess());
+  if (!weak_this || !weak_rwh) {
+    return;
+  }
 
   if (delegate_) {
     delegate_->RendererResponsive(this, render_widget_host);
