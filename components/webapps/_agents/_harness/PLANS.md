@@ -152,4 +152,5 @@ implementation. When orchestrating from an approved Design with
 [harness-project](skills/harness-project/SKILL.md), validate the Plan with
 `chromium_design_reviewer` and execute milestones autonomously. Pause for user
 confirmation between milestones on standalone plans, and escalate during
-orchestrated runs only on Design flaws, blockers, or final handoff.
+orchestrated runs only on Design flaws, proposed Design changes, blockers, or
+final handoff.

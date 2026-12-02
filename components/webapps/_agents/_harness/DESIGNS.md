@@ -161,7 +161,8 @@ belong in Section 8.)
 ## 3. Alternatives Considered
 
 Explore at least one viable alternative. Describe approach and state trade-offs
-(e.g. memory footprint, security sandboxing, performance).
+(e.g. simplicity, readability, memory footprint, security sandboxing,
+performance).
 
 ## 4. Core Principle Considerations
 

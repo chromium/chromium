@@ -22,8 +22,9 @@ implementation, and chain review. Keep planning and audits separate from edits:
 2. **Implement:** Delegate milestone coding, builds, and tests to a
    write-enabled subagent, or the primary agent if none is available.
 3. **Audit:** Run `chromium_design_reviewer` on Designs and Plans, and
-   `code_reviewer` on diffs and the stack. Route findings back to the
-   implementer rather than editing inside a reviewer.
+   `code_reviewer` on diffs and the stack. Give substantive reviews the full
+   artifact or diff, and ask for simpler or clearer alternatives and refactors.
+   Route findings to the implementer instead of editing inside a reviewer.
 
 ## Phase 1: Collaborative Design & Human Gate
 
@@ -46,10 +47,10 @@ the human:
 Once the Design is approved, author the Plan using the
 [Execution Plan template](../../PLANS.md) and the
 [harness-doc-writer](../harness-doc-writer/SKILL.md) workflow. Skip human review
-unless the user asked for a Plan check. Have `chromium_design_reviewer` audit
-the Plan against the **Testability** and **Reviewability** principles in the
-template, and iterate until approved. Return to Phase 1 if planning exposes a
-Design flaw.
+unless the user asked for a Plan check. Have `chromium_design_reviewer` review
+the Plan (including the **Testability** and **Reviewability** principles in the
+template), and iterate until approved. If planning exposes a Design flaw or a
+simpler Design, return to Phase 1.
 
 ## Phase 3: Inner Loop: Serial Stacked-Branch Execution
 
@@ -67,8 +68,9 @@ Execute dependent milestones serially so each builds on a verified parent:
    then run `git cl presubmit -u --force`.
 4. **Escalate Stalls:** If an implementer stalls twice on the same obstacle, try
    a stronger model or take over directly.
-5. **Code Review:** Run `code_reviewer` on the committed `HEAD` diff against the
-   Design and Plan, routing fixes back to the implementer until approved.
+5. **Code Review:** Run `code_reviewer` on the full `HEAD` diff for correctness,
+   Design fit, refactors, and simpler or clearer alternatives. Route fixes to
+   the implementer until approved.
 6. **Update Plan:** Update checkboxes, `Surprises & Discoveries`, and
    `Decision Log` after each milestone.
 
@@ -84,25 +86,29 @@ structural snag. Run `code_reviewer` at the chain tip to inspect `git log` and
 
 1. **Design Fit:** Does the Design hold against code reality, edge cases, memory
    footprint, and binary size?
-2. **Testability & Guards:** Does each milestone compile and pass tests across
+2. **Simplicity & Alternatives:** Would a simpler or easier-to-understand
+   architecture or earlier refactor improve the chain? Flag redundant guards,
+   oversized abstractions, and duplicate helpers or test doubles added during
+   fixes.
+3. **Testability & Guards:** Does each milestone compile and pass tests across
    platforms, guard synced files (such as via lint blocks or tests), and
    preserve earlier fixes?
-3. **Reviewability & Splits:** Can mixed CLs split into smaller mechanical and
+4. **Reviewability & Splits:** Can mixed CLs split into smaller mechanical and
    behavioral CLs while staying compilable? Do CL titles and descriptions follow
    project conventions (see the project's dev skill or `AGENTS.md`)?
-4. **Documentation:** Are code comments, `README.md`, and `AGENTS.md` accurate
+5. **Documentation:** Are code comments, `README.md`, and `AGENTS.md` accurate
    and concise?
 
 Continue vs. Stop rules:
 
-1. **Continue Autonomously:** When review recommends Plan edits, CL splits,
-   guards, or doc fixes preserving the Design, update the Plan, amend or split
-   branches, update `--set-upstream-to`, cascade-rebase children, re-run Phase 3
-   on affected milestones, and re-audit.
-2. **Stop and Escalate:** Stop and present options to the human if code reality
-   invalidates the Design, exposes a major scope trade-off, hits an unresolvable
-   toolchain blocker, or needs human authority (such as Gerrit replies or
-   `CQ+2`).
+1. **Continue Autonomously:** When review recommends simplifications, Plan
+   edits, CL splits, guards, or doc fixes preserving the Design, update the
+   Plan, amend or split branches, update `--set-upstream-to`, cascade-rebase
+   children, re-run Phase 3 on affected milestones, and re-audit.
+2. **Stop and Escalate:** If code reality invalidates the Design or review
+   proposes a simpler or clearer Design, stop and present options. Also stop for
+   major scope trade-offs, unresolvable blockers, or actions needing human
+   authority (such as Gerrit replies or `CQ+2`).
 3. **Stop and Hand Off:** Once the chain passes review, stop and present a
    sitrep of the verified branches for Gerrit upload.
 
@@ -111,9 +117,9 @@ Continue vs. Stop rules:
 Keep Gerrit reviews fast and prevent rebase regressions:
 
 1. **Pre-Upload Gate, Waves & Drafts:** Run a pre-upload read-only review before
-   uploading patchsets. Send large chains in bottom-up waves by `OWNERS`
-   boundary. Verify drafted Gerrit replies against diffs and leave them as
-   drafts unless asked to publish.
+   uploading patchsets (full diff for substantive edits). Send large chains in
+   bottom-up waves by `OWNERS` boundary. Verify drafted Gerrit replies against
+   diffs and leave them as drafts unless asked to publish.
 2. **Preserve Votes:** Amend commits in-place or group minor owner cleanups into
    a tip CL to keep `Code-Review +1` votes intact.
 3. **Rolling Rebases:** When prompted as bottom CLs land (avoid unprompted
@@ -126,3 +132,20 @@ Keep Gerrit reviews fast and prevent rebase regressions:
    `Outcomes & Retrospective`, and set Design `status: implemented` with a
    proportional `Implementation Retrospective`. Run
    [harness-updater](../harness-updater/SKILL.md) to verify links and freshness.
+
+## Gotchas
+
+- **Over-specific review prompts:** Prompts dominated by verification checklists
+  or limited to an interdiff turn a fresh review into checkbox verification. If
+  a prompt focuses on confirming the author's claims, the reviewer misses
+  accumulated complexity and better designs. Instead: lead with an independent
+  review of the full artifact or diff. Note specific items to check (such as
+  reviewer feedback) as secondary context, without pre-answering them. Reserve
+  narrow interdiff checks for trivial edits (comments, formatting, renames).
+  - **Bad:** "Review to verify that X, Y, and Z were addressed: no new test
+    seams, invariant A holds, and comments 1-3 are fixed. Report only
+    regressions or missed items."
+  - **Good:** "Review the full diff of `<branch>` against its goal. Flag
+    defects, unnecessary complexity, and simpler or clearer architectural
+    alternatives or refactors. Also check whether the change addresses the open
+    reviewer comments."

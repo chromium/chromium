@@ -92,7 +92,8 @@ ______________________________________________________________________
    - If you delegate an STE rewrite to a subagent, audit the diff to confirm no
      technical details changed.
    - After substantive edits or an STE rewrite, re-run
-     `chromium_design_reviewer` on the design or plan.
+     `chromium_design_reviewer` on the complete document. Keep the review open
+     to simpler or clearer architectural alternatives.
 
 ### Phase 3: Human Approval & Finalization
 
