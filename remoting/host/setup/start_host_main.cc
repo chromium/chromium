@@ -204,6 +204,7 @@ std::string ReadString(bool no_echo) {
   char* result = UNSAFE_TODO(fgets(&str[0], kMaxLen, stdin));
   if (no_echo) {
     printf("\n");
+    fflush(stdout);
     SetEcho(true);
   }
   if (!result) {
@@ -228,6 +229,7 @@ void OnDone(HostStarter::Result result) {
     case HostStarter::START_COMPLETE:
       g_started = true;
       printf("Host started successfully.\n");
+      fflush(stdout);
       break;
     case HostStarter::NETWORK_ERROR:
       fprintf(stderr, "Couldn't start host: network error.\n");
@@ -421,6 +423,7 @@ int StartHostMain(int argc, char** argv) {
   // google_apis::GetOAuth2ClientID/Secret need a static CommandLine.
   base::CommandLine::Init(argc, argv);
   base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+  std::string process_name = command_line->GetProgram().AsUTF8Unsafe();
 
   // This object instance is required by Chrome code (for example,
   // FilePath, LazyInstance, MessageLoop).
@@ -457,7 +460,7 @@ int StartHostMain(int argc, char** argv) {
 
   if (command_line->HasSwitch("help") || command_line->HasSwitch("h") ||
       command_line->HasSwitch("?") || !command_line->GetArgs().empty()) {
-    PrintDefaultHelpMessage(argv[0]);
+    PrintDefaultHelpMessage(process_name.c_str());
     return 1;
   }
 
@@ -501,8 +504,8 @@ int StartHostMain(int argc, char** argv) {
   // The tool must be run elevated on Windows so the host has access to the
   // directories used to store the configuration JSON files.
   if (!base::IsCurrentProcessElevated()) {
-    UNSAFE_TODO(fprintf(stderr, "Error: %s must be run as an elevated process.",
-                        argv[0]));
+    fprintf(stderr, "Error: %s must be run as an elevated process.",
+            process_name.c_str());
     return 1;
   }
 #endif  // BUILDFLAG(IS_WIN)
@@ -512,16 +515,16 @@ int StartHostMain(int argc, char** argv) {
   bool use_cloud_machine_flow = command_line->HasSwitch(kCloudUserSwitchName);
   if (use_corp_machine_flow) {
     if (!InitializeCorpMachineParams(params, command_line)) {
-      PrintCorpUserHelpMessage(argv[0]);
+      PrintCorpUserHelpMessage(process_name.c_str());
       return 1;
     }
   } else if (use_cloud_machine_flow) {
     if (!InitializeCloudMachineParams(params, command_line)) {
-      PrintCloudUserHelpMessage(argv[0]);
+      PrintCloudUserHelpMessage(process_name.c_str());
       return 1;
     }
   } else if (!InitializeParamsForOAuthFlow(params, command_line)) {
-    PrintDefaultHelpMessage(argv[0]);
+    PrintDefaultHelpMessage(process_name.c_str());
     return 1;
   }
 
@@ -539,6 +542,7 @@ int StartHostMain(int argc, char** argv) {
     fprintf(stdout,
             "*** Warning: This workflow is experimental and not fully "
             "supported at this time ***\n");
+    fflush(stdout);
     host_starter =
         ProvisionCloudInstance(url_loader_factory_owner.GetURLLoaderFactory());
   } else {
