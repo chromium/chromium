@@ -83,6 +83,7 @@ WebUIAllUrlsBrowserTest::WebUIAllUrlsBrowserTest() {
 #endif
 
   enable_feature(features::kTabsFromOtherDevicesSidePanel);
+  enable_feature(features::kActorTaskUi);
   enable_feature(contextual_cueing::kContextualCueingV2);
 
 #if !BUILDFLAG(IS_ANDROID)

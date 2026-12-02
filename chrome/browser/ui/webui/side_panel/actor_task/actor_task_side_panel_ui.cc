@@ -1,0 +1,52 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ui/webui/side_panel/actor_task/actor_task_side_panel_ui.h"
+
+#include <memory>
+
+#include "base/feature_list.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/webui/theme_source.h"
+#include "chrome/common/chrome_features.h"
+#include "chrome/common/webui_url_constants.h"
+#include "chrome/grit/generated_resources.h"
+#include "chrome/grit/side_panel_actor_task_resources.h"
+#include "chrome/grit/side_panel_actor_task_resources_map.h"
+#include "content/public/browser/url_data_source.h"
+#include "content/public/browser/web_ui.h"
+#include "content/public/browser/web_ui_data_source.h"
+#include "content/public/common/url_constants.h"
+#include "ui/webui/webui_util.h"
+
+ActorTaskSidePanelUIConfig::ActorTaskSidePanelUIConfig()
+    : DefaultTopChromeWebUIConfig(content::kChromeUIScheme,
+                                  chrome::kChromeUIActorTaskSidePanelHost) {}
+
+bool ActorTaskSidePanelUIConfig::IsWebUIEnabled(
+    content::BrowserContext* browser_context) {
+  return Profile::FromBrowserContext(browser_context)->IsRegularProfile() &&
+         base::FeatureList::IsEnabled(features::kActorTaskUi);
+}
+
+ActorTaskSidePanelUI::ActorTaskSidePanelUI(content::WebUI* web_ui)
+    : TopChromeWebUIController(web_ui) {
+  Profile* profile = Profile::FromWebUI(web_ui);
+  content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
+      profile, chrome::kChromeUIActorTaskSidePanelHost);
+
+  static constexpr webui::LocalizedString kStrings[] = {
+      {"title", IDS_SIDE_PANEL_ACTOR_TASK_TITLE},
+  };
+  source->AddLocalizedStrings(kStrings);
+
+  webui::SetupWebUIDataSource(source, kSidePanelActorTaskResources,
+                              IDR_SIDE_PANEL_ACTOR_TASK_ACTOR_TASK_HTML);
+
+  content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
+}
+
+ActorTaskSidePanelUI::~ActorTaskSidePanelUI() = default;
+
+WEB_UI_CONTROLLER_TYPE_IMPL(ActorTaskSidePanelUI)

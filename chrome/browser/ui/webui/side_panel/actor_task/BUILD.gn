@@ -1,0 +1,27 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+assert(!is_android)
+
+source_set("actor_task") {
+  public = [ "actor_task_side_panel_ui.h" ]
+  public_deps = [
+    "//chrome/browser/ui/webui/top_chrome",
+    "//content/public/browser",
+  ]
+}
+
+source_set("impl") {
+  sources = [ "actor_task_side_panel_ui.cc" ]
+  public_deps = [ ":actor_task" ]
+  deps = [
+    "//base",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/resources/side_panel/actor_task:resources",
+    "//chrome/browser/ui/webui:theme_source",
+    "//chrome/common",
+    "//chrome/common:chrome_features",
+    "//ui/webui",
+  ]
+}

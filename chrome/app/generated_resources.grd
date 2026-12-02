@@ -8781,6 +8781,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
           Tabs from other devices
         </message>
       </if>
+      <message name="IDS_SIDE_PANEL_ACTOR_TASK_TITLE" desc="Placeholder title of the actor task side panel entry. It will be replaced by the name of the feature that started the task." translateable="false">
+        Actor task
+      </message>
       <message name="IDS_SIDE_PANEL_TOOLBAR_BUTTON_CXMENU_UNPIN" desc="The label of the context menu item for unpinning a side panel toolbar button.">
         Unpin
       </message>
