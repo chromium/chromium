@@ -1282,6 +1282,7 @@ if (!is_android) {
       "//chrome/browser/enterprise/data_protection:browser_tests",
       "//chrome/browser/enterprise/incognito:browser_tests",
       "//chrome/browser/enterprise/platform_auth:browser_tests",
+      "//chrome/browser/enterprise/reporting:browser_tests",
       "//chrome/browser/enterprise/signals:browser_tests",
       "//chrome/browser/enterprise/watermark:browser_tests",
       "//chrome/browser/error_reporting:browser_tests",

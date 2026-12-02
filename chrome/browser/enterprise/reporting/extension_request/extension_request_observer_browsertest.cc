@@ -32,9 +32,9 @@ namespace enterprise_reporting {
 
 namespace {
 
-constexpr char kApprovedNotificationId[] = "extension_approved_notificaiton";
-constexpr char kRejectedNotificationId[] = "extension_rejected_notificaiton";
-constexpr char kInstalledNotificationId[] = "extension_installed_notificaiton";
+constexpr char kApprovedNotificationId[] = "extension_approved_notification";
+constexpr char kRejectedNotificationId[] = "extension_rejected_notification";
+constexpr char kInstalledNotificationId[] = "extension_installed_notification";
 
 constexpr char kExtensionId1[] = "abcdefghijklmnopabcdefghijklmnop";
 constexpr char kExtensionId2[] = "abcdefghijklmnopabcdefghijklmnpo";
