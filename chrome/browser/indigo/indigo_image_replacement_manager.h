@@ -119,6 +119,17 @@ class IndigoImageReplacementManager
   friend class content::PageUserData<IndigoImageReplacementManager>;
   PAGE_USER_DATA_KEY_DECL();
 
+  enum class State {
+    // No active invocation.
+    kIdle,
+    // A primary registered but hasn't sent its original image yet.
+    kWaitingForPrimary,
+    // A generate request is in flight.
+    kGenerating,
+    // The generated image is available to replacements.
+    kImageReady,
+  };
+
   explicit IndigoImageReplacementManager(content::Page& page);
 
   IndigoPageActionController* GetIndigoPageActionController();
@@ -142,7 +153,9 @@ class IndigoImageReplacementManager
   mojo::AssociatedReceiverSet<blink::mojom::ImageReplacementHost,
                               IndigoImageReplacement>
       receivers_;
+  // Cleared when the primary replacement disconnects.
   std::optional<mojo::ReceiverId> primary_receiver_id_;
+  State state_ = State::kIdle;
   std::optional<std::array<uint8_t, crypto::kSHA256Length>>
       cached_input_image_hash_;
   GURL generated_image_url_;
