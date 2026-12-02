@@ -11,7 +11,6 @@ import android.util.ArrayMap;
 
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.Callback;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -25,6 +24,7 @@ import org.chromium.chrome.browser.tabmodel.TabClosingSource;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
+import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshotFactory;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
@@ -42,13 +42,12 @@ import java.util.function.Supplier;
 /**
  * A {@link TabModelObserver} that saves closed tabs and tab groups to {@link HistoricalTabSaver}
  * and, when {@link ChromeFeatureList#sUndoableTabClosureRework} is enabled, captures an {@link
- * UndoClosureSnapshot} to notify the registered undo callback for undoable closures.
+ * UndoClosureSnapshot} and stores it on {@link UndoBarCallbackHost} for undoable closures.
  */
 @NullMarked
 public class HistoricalTabModelObserver implements TabModelObserver {
     private final TabModel mTabModel;
     private final HistoricalTabSaver mHistoricalTabSaver;
-    private @Nullable Callback<UndoClosureSnapshot> mUndoClosureCallback;
 
     /**
      * @param tabModel The tab model to observe tab closures in.
@@ -67,18 +66,8 @@ public class HistoricalTabModelObserver implements TabModelObserver {
 
     /** Removes observers. */
     public void destroy() {
-        mUndoClosureCallback = null;
         mTabModel.removeObserver(this);
         mHistoricalTabSaver.destroy();
-    }
-
-    /**
-     * Sets the callback invoked with an {@link UndoClosureSnapshot} when an undoable closure is
-     * saved to {@link HistoricalTabSaver}.
-     */
-    public void setUndoClosureCallback(
-            @Nullable Callback<UndoClosureSnapshot> undoClosureCallback) {
-        mUndoClosureCallback = undoClosureCallback;
     }
 
     /**
@@ -120,9 +109,9 @@ public class HistoricalTabModelObserver implements TabModelObserver {
 
         @TabRestoreEntryId int entryId = saveToTabRestoreService(tabs);
         if (!isUndoable
-                || mUndoClosureCallback == null
                 || !ChromeFeatureList.sUndoableTabClosureRework.isEnabled()
-                || mTabModel.isIncognitoBranded()) {
+                || mTabModel.isIncognitoBranded()
+                || !UndoBarCallbackHost.hasCallbacks(mTabModel)) {
             return;
         }
         if (entryId == HistoricalTabSaver.INVALID_TAB_RESTORE_ENTRY_ID
@@ -158,7 +147,7 @@ public class HistoricalTabModelObserver implements TabModelObserver {
                 && !snapshot.hasReopenableHiddenGroups()) {
             return;
         }
-        mUndoClosureCallback.onResult(snapshot);
+        UndoBarCallbackHost.setPendingClosure(mTabModel, snapshot);
     }
 
     private @TabRestoreEntryId int saveToTabRestoreService(List<Tab> tabs) {

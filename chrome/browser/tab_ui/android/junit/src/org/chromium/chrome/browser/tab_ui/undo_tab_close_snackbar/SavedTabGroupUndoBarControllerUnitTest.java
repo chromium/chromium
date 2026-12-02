@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.tab_ui.undo_tab_close_snackbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,6 +13,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -32,6 +34,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
 
+import org.chromium.base.UserDataHost;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -45,6 +48,7 @@ import org.chromium.chrome.browser.tabmodel.TabClosingSource;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosureKind;
@@ -82,13 +86,16 @@ public class SavedTabGroupUndoBarControllerUnitTest {
     private final List<Snackbar> mShownSnackbars = new ArrayList<>();
 
     private Context mContext;
+    private UserDataHost mUserDataHost;
     private SavedTabGroupUndoBarController mController;
     private int mAcquiredLeases;
 
     @Before
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
+        mUserDataHost = new UserDataHost();
 
+        when(mTabModel.getUserDataHost()).thenReturn(mUserDataHost);
         when(mTabModelSelector.getModel(/* incognito= */ false)).thenReturn(mTabModel);
         when(mTabModelSelector.getModelForTabId(TAB_ID)).thenReturn(mTabModel);
         when(mSnackbarManageable.getSnackbarManager()).thenReturn(mSnackbarManager);
@@ -114,11 +121,14 @@ public class SavedTabGroupUndoBarControllerUnitTest {
                         },
                         mSnackbarManageable,
                         mTabGroupSyncService);
+        assertTrue(UndoBarCallbackHost.hasCallbacks(mTabModel));
     }
 
     @After
     public void tearDown() {
         mController.destroy();
+        assertFalse(UndoBarCallbackHost.hasCallbacks(mTabModel));
+        mUserDataHost.destroy();
     }
 
     @Test
@@ -131,7 +141,7 @@ public class SavedTabGroupUndoBarControllerUnitTest {
                         "Tab.CloseUndoBar.Undone", Snackbar.UMA_TAB_CLOSE_UNDO);
 
         UndoClosureSnapshot htmoSnapshot = createSnapshot(ENTRY_ID);
-        mController.onUndoableClosure(htmoSnapshot);
+        dispatchUndoClosure(mTabModel, htmoSnapshot);
         mController.triggerSnackbarForTab(mTab);
 
         assertEquals(1, mShownSnackbars.size());
@@ -167,7 +177,7 @@ public class SavedTabGroupUndoBarControllerUnitTest {
                                 createClosedTab(TAB_ID, "Tab 1", /* modelIndex= */ 1),
                                 createClosedTab(SECOND_TAB_ID, "Tab 2", /* modelIndex= */ 4)),
                         ENTRY_ID);
-        mController.onUndoableClosure(htmoSnapshot);
+        dispatchUndoClosure(mTabModel, htmoSnapshot);
         mController.queueUndoBar(List.of(mSecondTab, mTab), Collections.emptyList());
 
         assertEquals(1, mShownSnackbars.size());
@@ -186,7 +196,7 @@ public class SavedTabGroupUndoBarControllerUnitTest {
                         "Tab.CloseUndoBar.Undone", Snackbar.UMA_SINGLE_TAB_GROUP_DELETE_UNDO);
 
         UndoClosureSnapshot htmoSnapshot = createSnapshot(ENTRY_ID);
-        mController.onUndoableClosure(htmoSnapshot);
+        dispatchUndoClosure(mTabModel, htmoSnapshot);
         mController.queueUndoBar(List.of(mTab), List.of(SYNC_ID));
         assertEquals(1, mShownSnackbars.size());
         UndoBarContent barContent = (UndoBarContent) mShownSnackbars.get(0).getActionData();
@@ -219,7 +229,7 @@ public class SavedTabGroupUndoBarControllerUnitTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         "Tab.CloseUndoBar.Dismissed", Snackbar.UMA_SINGLE_TAB_GROUP_DELETE_UNDO);
 
-        mController.onUndoableClosure(createSnapshot(ENTRY_ID));
+        dispatchUndoClosure(mTabModel, createSnapshot(ENTRY_ID));
         mController.queueUndoBar(List.of(mTab), List.of(SYNC_ID));
         assertEquals(1, mShownSnackbars.size());
 
@@ -233,27 +243,27 @@ public class SavedTabGroupUndoBarControllerUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testFlagOn_InvalidEntryIdWithoutSavedGroupsReturnsEarly_SavedGroupStillQueues() {
-        // 1. Tabs with no preceding onUndoableClosure and no saved groups -> returns early.
+        // 1. Tabs with no preceding closure notification and no saved groups -> returns early.
         mController.triggerSnackbarForTab(mTab);
         assertEquals(0, mShownSnackbars.size());
         assertEquals(0, mAcquiredLeases);
 
         // 2. Tabs with INVALID_TAB_RESTORE_ENTRY_ID and no saved groups -> returns early.
-        mController.onUndoableClosure(
-                createSnapshot(TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID));
+        dispatchUndoClosure(
+                mTabModel, createSnapshot(TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID));
         mController.triggerSnackbarForTab(mTab);
         assertEquals(0, mShownSnackbars.size());
         assertEquals(0, mAcquiredLeases);
 
         // 3. Tabs with mismatched pendingSnapshot and no saved groups -> returns early.
-        mController.onUndoableClosure(createSnapshot(OTHER_TAB_ID, ENTRY_ID));
+        dispatchUndoClosure(mTabModel, createSnapshot(OTHER_TAB_ID, ENTRY_ID));
         mController.triggerSnackbarForTab(mTab);
         assertEquals(0, mShownSnackbars.size());
         assertEquals(0, mAcquiredLeases);
 
         // 4. SavedTabGroup closure with no tabs consumes any stale pendingSnapshot and queues
         // snackbar with invalid entryId.
-        mController.onUndoableClosure(createSnapshot(ENTRY_ID));
+        dispatchUndoClosure(mTabModel, createSnapshot(ENTRY_ID));
         mController.triggerSnackbarForSavedTabGroup(SYNC_ID);
         assertEquals(1, mShownSnackbars.size());
         assertEquals(1, mAcquiredLeases);
@@ -276,8 +286,8 @@ public class SavedTabGroupUndoBarControllerUnitTest {
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testFlagOn_InvalidEntryIdWithTabsAndSavedGroups_DropsTabsAndRestoresSavedGroup() {
         // 1. Invalid entryId with tabs + saved group drops tabs and restores saved group.
-        mController.onUndoableClosure(
-                createSnapshot(TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID));
+        dispatchUndoClosure(
+                mTabModel, createSnapshot(TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID));
         mController.queueUndoBar(List.of(mTab), List.of(SYNC_ID));
         assertEquals(1, mShownSnackbars.size());
         assertEquals(1, mAcquiredLeases);
@@ -293,7 +303,7 @@ public class SavedTabGroupUndoBarControllerUnitTest {
 
         // 2. Mismatched pendingSnapshot with tabs + saved group also drops tabs and restores only
         // saved group.
-        mController.onUndoableClosure(createSnapshot(OTHER_TAB_ID, ENTRY_ID));
+        dispatchUndoClosure(mTabModel, createSnapshot(OTHER_TAB_ID, ENTRY_ID));
         mController.queueUndoBar(List.of(mTab), List.of(SYNC_ID));
         assertEquals(2, mShownSnackbars.size());
         assertEquals(2, mAcquiredLeases);
@@ -313,6 +323,7 @@ public class SavedTabGroupUndoBarControllerUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testFlagOff_OnActionAndOnDismissNoAction_UsesLegacyPendingClosures() {
+        clearInvocations(mTabModelSelector);
         mController.queueUndoBar(List.of(mTab), List.of(SYNC_ID));
         assertEquals(1, mShownSnackbars.size());
         UndoBarContent combinedBarContent = (UndoBarContent) mShownSnackbars.get(0).getActionData();
@@ -335,6 +346,11 @@ public class SavedTabGroupUndoBarControllerUnitTest {
         mController.onDismissNoAction(tabOnlyBarContent);
         verify(mTabModel).commitTabClosure(TAB_ID);
         verify(mLease, times(2)).destroy();
+    }
+
+    private static void dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {
+        UndoBarCallbackHost.setPendingClosure(tabModel, snapshot);
+        UndoBarCallbackHost.dispatchPendingClosure(tabModel);
     }
 
     private static UndoClosureSnapshot createSnapshot(@TabRestoreEntryId int entryId) {

@@ -9,6 +9,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.content.Context;
 import android.util.ArraySet;
 
+import org.chromium.base.Callback;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -18,6 +19,7 @@ import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabRestoreEntryId;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshotFactory;
@@ -32,15 +34,17 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * A controller that receives direct events to fire snackbars representsing cancelable tab and
- * {@link SavedTabGroup} closures.
+ * A controller that receives direct events to fire snackbars representing cancelable tab and {@link
+ * SavedTabGroup} closures.
  *
- * <p>This controller mixes both tabs and SavedTabGroups for undo operations, but requires an
- * explicit event to queue a snackbar rather than listen for tab changes to the model.
+ * <p>This controller mixes both tabs and SavedTabGroups for undo operations. It registers with
+ * {@link UndoBarCallbackHost} on the non-incognito {@link TabModel} to capture pre-close {@link
+ * UndoClosureSnapshot}s, while still requiring an explicit trigger to queue each snackbar.
  */
 @NullMarked
 public class SavedTabGroupUndoBarController extends UndoBarController
         implements UndoBarExplicitTrigger, Destroyable {
+    private final Callback<UndoClosureSnapshot> mUndoBarCallback = this::onUndoableClosure;
     private final Supplier<Destroyable> mLeaseSupplier;
     private final @Nullable TabGroupSyncService mTabGroupSyncService;
     private final List<Destroyable> mLeases = new ArrayList<>();
@@ -66,6 +70,8 @@ public class SavedTabGroupUndoBarController extends UndoBarController
         super(context, tabModelSelector, snackbarManageable);
         mLeaseSupplier = leaseSupplier;
         mTabGroupSyncService = tabGroupSyncService;
+        UndoBarCallbackHost.addCallback(
+                mTabModelSelector.getModel(/* incognito= */ false), mUndoBarCallback);
     }
 
     /**
@@ -74,7 +80,7 @@ public class SavedTabGroupUndoBarController extends UndoBarController
      *
      * @param snapshot The pre-captured {@link UndoClosureSnapshot} for the archived tab closure.
      */
-    public void onUndoableClosure(UndoClosureSnapshot snapshot) {
+    private void onUndoableClosure(UndoClosureSnapshot snapshot) {
         if (!ChromeFeatureList.sUndoableTabClosureRework.isEnabled()) return;
         mPendingSnapshot = snapshot;
     }
@@ -119,9 +125,14 @@ public class SavedTabGroupUndoBarController extends UndoBarController
         super.queueUndoBar(snapshot);
     }
 
-    /** Releases any remaining leases held for pending undo snackbars. */
+    /**
+     * Unregisters the undo callback and releases any remaining leases held for pending undo
+     * snackbars.
+     */
     @Override
     public void destroy() {
+        UndoBarCallbackHost.removeCallback(
+                mTabModelSelector.getModel(/* incognito= */ false), mUndoBarCallback);
         mPendingSnapshot = null;
         clearEventQueue();
         mSnackbarManageable.getSnackbarManager().dismissSnackbars(this);

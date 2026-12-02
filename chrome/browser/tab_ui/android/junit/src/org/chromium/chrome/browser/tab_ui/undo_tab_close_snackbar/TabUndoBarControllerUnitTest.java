@@ -5,7 +5,9 @@
 package org.chromium.chrome.browser.tab_ui.undo_tab_close_snackbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -35,6 +37,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.Token;
+import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -50,6 +53,7 @@ import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.GroupData;
@@ -88,6 +92,7 @@ public class TabUndoBarControllerUnitTest {
     private final List<Snackbar> mShownSnackbars = new ArrayList<>();
 
     private Context mContext;
+    private UserDataHost mUserDataHost;
     private UserActionTester mUserActionTester;
     private TabUndoBarController mController;
     private TabModelObserver mObserver;
@@ -96,8 +101,10 @@ public class TabUndoBarControllerUnitTest {
     @Before
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
+        mUserDataHost = new UserDataHost();
         mUserActionTester = new UserActionTester();
 
+        when(mTabModel.getUserDataHost()).thenReturn(mUserDataHost);
         when(mTabModelSelector.getModel(/* incognito= */ false)).thenReturn(mTabModel);
         when(mTabModelSelector.getModelForTabId(TAB_ID)).thenReturn(mTabModel);
         when(mTabModel.index()).thenReturn(TabList.INVALID_TAB_INDEX);
@@ -125,6 +132,7 @@ public class TabUndoBarControllerUnitTest {
                         () -> mIsDialogVisible,
                         () -> mTabGroupUiActionHandler);
         mController.initialize();
+        assertTrue(UndoBarCallbackHost.hasCallbacks(mTabModel));
         verify(mTabModel).addObserver(mTabModelObserverCaptor.capture());
         mObserver = mTabModelObserverCaptor.getValue();
     }
@@ -132,6 +140,8 @@ public class TabUndoBarControllerUnitTest {
     @After
     public void tearDown() {
         mController.destroy();
+        assertFalse(UndoBarCallbackHost.hasCallbacks(mTabModel));
+        mUserDataHost.destroy();
         mUserActionTester.tearDown();
     }
 
@@ -142,8 +152,10 @@ public class TabUndoBarControllerUnitTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         "Tab.CloseUndoBar.Undone", Snackbar.UMA_TAB_CLOSE_UNDO);
 
-        // With the rework flag off, onUndoableClosure is ignored while onTabClosePending queues.
-        mController.onUndoableClosure(
+        // With the rework flag off, UndoBarCallbackHost notifications are ignored while
+        // onTabClosePending queues.
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         assertEquals(0, mShownSnackbars.size());
 
@@ -184,7 +196,8 @@ public class TabUndoBarControllerUnitTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         "Tab.CloseUndoBar.Undone", Snackbar.UMA_TAB_CLOSE_UNDO);
 
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(
                         TAB_ID,
                         "Tab 1",
@@ -211,41 +224,47 @@ public class TabUndoBarControllerUnitTest {
                 .thenReturn(new int[] {101});
 
         // 1. User manually selects a tab after close -> reselect is false.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         mObserver.didSelectTab(mOtherTab, TabSelectionType.FROM_USER, /* lastId= */ TAB_ID);
         assertEquals(1, mShownSnackbars.size());
         mController.onAction(mShownSnackbars.get(0).getActionData());
 
         // 2. Subsequent close resets the flag -> reselect is true.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         assertEquals(2, mShownSnackbars.size());
         mController.onAction(mShownSnackbars.get(1).getActionData());
 
         // 3. Omnibox selection after close -> reselect is false.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         mObserver.didSelectTab(mOtherTab, TabSelectionType.FROM_OMNIBOX, /* lastId= */ TAB_ID);
         assertEquals(3, mShownSnackbars.size());
         mController.onAction(mShownSnackbars.get(2).getActionData());
 
         // 4. Opening a new tab after close -> reselect is false.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         mObserver.didSelectTab(mOtherTab, TabSelectionType.FROM_NEW, /* lastId= */ TAB_ID);
         assertEquals(4, mShownSnackbars.size());
         mController.onAction(mShownSnackbars.get(3).getActionData());
 
         // 5. External undo selection after close -> reselect is false.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         mObserver.didSelectTab(mOtherTab, TabSelectionType.FROM_UNDO, /* lastId= */ TAB_ID);
         assertEquals(5, mShownSnackbars.size());
         mController.onAction(mShownSnackbars.get(4).getActionData());
 
         // 6. Closing a non-selected tab -> reselect is false.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(
                         TAB_ID, "Tab 1", /* wasSelected= */ false, TabClosingSource.UNKNOWN));
         assertEquals(6, mShownSnackbars.size());
@@ -265,9 +284,11 @@ public class TabUndoBarControllerUnitTest {
                 .thenReturn(new int[] {101});
 
         // 1. Two stacked closures undone in LIFO order -> only the newer closure reselects.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(
                         OTHER_TAB_ID, "Tab 2", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         assertEquals(2, mShownSnackbars.size());
@@ -278,9 +299,11 @@ public class TabUndoBarControllerUnitTest {
         mController.onAction(bar1.getActionData());
 
         // 2. Newer closure dismissed via onDismissNoAction -> older closure does not reselect.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(
                         OTHER_TAB_ID, "Tab 2", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         assertEquals(4, mShownSnackbars.size());
@@ -291,9 +314,11 @@ public class TabUndoBarControllerUnitTest {
         mController.onAction(bar3.getActionData());
 
         // 3. Older closure dismissed while newer is active -> newer closure still reselects.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(
                         OTHER_TAB_ID, "Tab 2", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         assertEquals(6, mShownSnackbars.size());
@@ -304,10 +329,12 @@ public class TabUndoBarControllerUnitTest {
         mController.onAction(bar6.getActionData());
 
         // 4. Closure suppressed while TabGridDialog is visible -> disarms older closure.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         mIsDialogVisible = true;
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(
                         OTHER_TAB_ID, "Tab 2", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         mIsDialogVisible = false;
@@ -335,10 +362,12 @@ public class TabUndoBarControllerUnitTest {
         when(mTabModel.restoreClosedTabsForUndo(any(), anyBoolean(), any()))
                 .thenReturn(new int[] {101});
 
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         mObserver.didSelectTab(mOtherTab, TabSelectionType.FROM_USER, /* lastId= */ TAB_ID);
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(
                         OTHER_TAB_ID, "Tab 2", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
 
@@ -362,28 +391,32 @@ public class TabUndoBarControllerUnitTest {
                 .thenReturn(new int[] {101});
 
         // 1. Model deactivated after close -> reselect is false.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         mObserver.onDidActiveStateChange(mTabModel, /* active= */ false);
         assertEquals(1, mShownSnackbars.size());
         mController.onAction(mShownSnackbars.get(0).getActionData());
 
         // 2. Incognito selected at undo time -> reselect is false.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         when(mTabModelSelector.isIncognitoSelected()).thenReturn(true);
         assertEquals(2, mShownSnackbars.size());
         mController.onAction(mShownSnackbars.get(1).getActionData());
 
         // 3. Incognito selected at close time, then regular selected at undo -> reselect is false.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         when(mTabModelSelector.isIncognitoSelected()).thenReturn(false);
         assertEquals(3, mShownSnackbars.size());
         mController.onAction(mShownSnackbars.get(2).getActionData());
 
         // 4. Regular model active and non-incognito selected -> reselect remains true.
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         mObserver.onDidActiveStateChange(mTabModel, /* active= */ true);
         assertEquals(4, mShownSnackbars.size());
@@ -402,7 +435,8 @@ public class TabUndoBarControllerUnitTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         "Tab.CloseUndoBar.Dismissed", Snackbar.UMA_TAB_CLOSE_UNDO);
 
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         assertEquals(1, mShownSnackbars.size());
 
@@ -421,7 +455,8 @@ public class TabUndoBarControllerUnitTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         "Tab.CloseUndoBar.Undone", Snackbar.UMA_TAB_CLOSE_UNDO);
 
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         assertEquals(1, mShownSnackbars.size());
 
@@ -444,7 +479,8 @@ public class TabUndoBarControllerUnitTest {
         when(mTabModel.restoreClosedTabsForUndo(any(), anyBoolean(), any()))
                 .thenReturn(new int[] {101});
 
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         assertEquals(1, mShownSnackbars.size());
 
@@ -465,7 +501,8 @@ public class TabUndoBarControllerUnitTest {
                 List.of(mTab), /* isAllTabs= */ false, TabClosingSource.UNKNOWN);
         verifyNoInteractions(mSnackbarManager);
 
-        mController.onUndoableClosure(
+        dispatchUndoClosure(
+                mTabModel,
                 createSnapshot(TAB_ID, "Tab 1", /* wasSelected= */ true, TabClosingSource.UNKNOWN));
         verify(mSnackbarManager).showSnackbar(any());
         clearInvocations(mSnackbarManager);
@@ -478,19 +515,28 @@ public class TabUndoBarControllerUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
-    public void testFlagOn_TabGridDialogVisible_ShowsWhenEntireGroupClosing() {
+    public void testFlagOn_TabGridDialogVisibility_GatesUndoBar() {
         mIsDialogVisible = true;
 
-        // Partial group closure while TabGridDialog is open -> suppressed (dialog stays open).
-        mController.onUndoableClosure(
-                createGroupSnapshot(TAB_ID, "Tab 1", /* survivesInModel= */ true));
+        // While TabGridDialog is visible, both partial and entire-group closures are suppressed.
+        dispatchUndoClosure(
+                mTabModel, createGroupSnapshot(TAB_ID, "Tab 1", /* survivesInModel= */ true));
+        dispatchUndoClosure(
+                mTabModel, createGroupSnapshot(TAB_ID, "Tab 1", /* survivesInModel= */ false));
         assertEquals(0, mShownSnackbars.size());
 
-        // Entire group closure while TabGridDialog is open -> queued (dialog is closing and
-        // throttles showing the bar until its hide animation finishes).
-        mController.onUndoableClosure(
-                createGroupSnapshot(TAB_ID, "Tab 1", /* survivesInModel= */ false));
-        assertEquals(1, mShownSnackbars.size());
+        // Once TabGridDialog is hidden, closures queue the undo bar.
+        mIsDialogVisible = false;
+        dispatchUndoClosure(
+                mTabModel, createGroupSnapshot(TAB_ID, "Tab 1", /* survivesInModel= */ true));
+        dispatchUndoClosure(
+                mTabModel, createGroupSnapshot(TAB_ID, "Tab 1", /* survivesInModel= */ false));
+        assertEquals(2, mShownSnackbars.size());
+    }
+
+    private static void dispatchUndoClosure(TabModel tabModel, UndoClosureSnapshot snapshot) {
+        UndoBarCallbackHost.setPendingClosure(tabModel, snapshot);
+        UndoBarCallbackHost.dispatchPendingClosure(tabModel);
     }
 
     private static UndoClosureSnapshot createSnapshot(

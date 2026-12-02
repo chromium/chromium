@@ -34,16 +34,14 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
-import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.Token;
+import org.chromium.base.UserDataHost;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
@@ -65,7 +63,7 @@ import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorBase;
-import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
+import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
 import org.chromium.chrome.browser.tasks.tab_management.TabActionListener;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator.LifecycleObserver;
@@ -126,9 +124,9 @@ public class ArchivedTabsDialogCoordinatorUnitTest {
     @Mock private TabGroupUiActionHandler mTabGroupUiActionHandler;
     @Mock private TabModel mCurrentTabModel;
     @Mock private Destroyable mOrchestratorLease;
-    @Captor private ArgumentCaptor<Callback<UndoClosureSnapshot>> mUndoClosureCallbackCaptor;
 
     private Activity mActivity;
+    private UserDataHost mArchivedTabModelUserDataHost;
     private ViewGroup mRootView;
     private ViewGroup mTabSwitcherView;
     private ArchivedTabsDialogCoordinator mCoordinator;
@@ -154,6 +152,7 @@ public class ArchivedTabsDialogCoordinatorUnitTest {
 
     @After
     public void tearDown() {
+        mArchivedTabModelUserDataHost.destroy();
         ArchivedTabModelOrchestrator.setInstanceForTesting(null);
     }
 
@@ -204,6 +203,8 @@ public class ArchivedTabsDialogCoordinatorUnitTest {
     }
 
     private void setUpMocks() {
+        mArchivedTabModelUserDataHost = new UserDataHost();
+        when(mArchivedTabModel.getUserDataHost()).thenReturn(mArchivedTabModelUserDataHost);
         when(mArchivedTabModel.iterator()).thenAnswer(inv -> Collections.emptyList().iterator());
         when(mArchivedTabModelOrchestrator.isTabStateInitialized())
                 .thenAnswer(inv -> mTabStateInitializedSupplier.get());
@@ -492,10 +493,9 @@ public class ArchivedTabsDialogCoordinatorUnitTest {
 
     @Test
     public void testDestroy_cleansUpTranslationLeaseAndSnackbarOverride() {
+        assertTrue(UndoBarCallbackHost.hasCallbacks(mArchivedTabModel));
         mCoordinator.show(mOnTabSelectingListener);
         RobolectricUtil.runAllBackgroundAndUi();
-        verify(mArchivedTabModelOrchestrator)
-                .addUndoClosureObserver(mUndoClosureCallbackCaptor.capture());
         mTabSwitcherView.setTranslationX(-100f);
 
         mCoordinator.destroy();
@@ -504,7 +504,6 @@ public class ArchivedTabsDialogCoordinatorUnitTest {
         assertEquals(0f, mTabSwitcherView.getTranslationX(), 0.01f);
         verify(mOrchestratorLease).destroy();
         verify(mSnackbarManager).popParentViewOverride(eq(ParentOverrideSlot.ARCHIVED_TABS_DIALOG));
-        verify(mArchivedTabModelOrchestrator)
-                .removeUndoClosureObserver(mUndoClosureCallbackCaptor.getValue());
+        assertFalse(UndoBarCallbackHost.hasCallbacks(mArchivedTabModel));
     }
 }
