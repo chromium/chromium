@@ -321,27 +321,16 @@ public class VerticalTabsSideUiCoordinator
     @Override
     public SideUiSize determineShowableSize(
             @Px int availableWidth, @Px int windowWidth, boolean isFullscreen) {
-        // Return before updating collapse or auto-hidden state so hiding for fullscreen (where
-        // availableWidth may be 0) is not treated as a narrow-window collapse or auto-hide.
         if (isFullscreen) {
             return new SideUiSize(0, HeightType.NOT_APPLICABLE);
         }
-        Context context = mRootView.getContext();
-        int availableWidthDp = ViewUtils.pxToDp(context, availableWidth);
-        int windowWidthDp = ViewUtils.pxToDp(context, windowWidth);
-        @WindowWidthBoundary
-        int boundary = VerticalTabUtils.getWindowWidthBoundary(windowWidthDp, availableWidthDp);
+        @WindowWidthBoundary int boundary = getWindowWidthBoundary(availableWidth, windowWidth);
+        if (boundary == WindowWidthBoundary.NOT_SHOWABLE) {
+            return new SideUiSize(0, HeightType.NOT_APPLICABLE);
+        }
 
-        // SideUiCoordinator only dispatches onSideUiSpecsChangeStarted() when there is a non-empty
-        // SideUiSpecs diff. If the window is resized while rail width remains unchanged (e.g.
-        // staying at collapsed 76dp across the narrow-window threshold),
-        // onSideUiSpecsChangeStarted() will be skipped. Feeding the input here makes the
-        // controller re-apply the effective state on forced-collapsed transitions.
-        // If any future internal state changes while rail width (specs) remains unchanged,
-        // synchronize it here or handle the state transition explicitly.
-        mCollapseController.setWindowWidthBoundary(boundary);
-
-        @RailCollapseState int effectiveState = mCollapseController.getEffectiveRailCollapseState();
+        @RailCollapseState
+        int effectiveState = mCollapseController.getEffectiveRailCollapseState(boundary);
         @Px
         int renderedWidth =
                 calculateRenderedWidthPx(boundary, effectiveState, windowWidth, availableWidth);
@@ -353,13 +342,30 @@ public class VerticalTabsSideUiCoordinator
                 effectiveState == RailCollapseState.EXPANDED_FOR_HOVERING
                         ? mCollapsedViewWidth
                         : renderedWidth;
-        boolean shouldHide = boundary == WindowWidthBoundary.NOT_SHOWABLE;
-
-        updateAutoHiddenState(mManualVisible && shouldHide);
-        if (shouldHide) {
-            return new SideUiSize(0, HeightType.NOT_APPLICABLE);
-        }
         return new SideUiSize(reservedWidth, renderedWidth, HeightType.TOOLBAR);
+    }
+
+    @Override
+    public void onLayoutConstraintsUpdated(
+            @Px int availableWidth, @Px int windowWidth, boolean isFullscreen) {
+        // Ignore after destroy (unregistering resumes paused updates) and in fullscreen so hiding
+        // for fullscreen is not treated as a narrow-window collapse or auto-hide.
+        if (mIsDestroyed || isFullscreen) return;
+
+        @WindowWidthBoundary int boundary = getWindowWidthBoundary(availableWidth, windowWidth);
+        // SideUiCoordinator only dispatches onSideUiSpecsChangeStarted() when there is a non-empty
+        // SideUiSpecs diff. Updating the collapse and auto-hidden state here keeps them in sync
+        // across forced-collapsed (e.g. 76dp -> 76dp) and narrow-window (e.g. 0dp -> 0dp) updates.
+        mCollapseController.setWindowWidthBoundary(boundary);
+        updateAutoHiddenState(mManualVisible && boundary == WindowWidthBoundary.NOT_SHOWABLE);
+    }
+
+    private @WindowWidthBoundary int getWindowWidthBoundary(
+            @Px int availableWidth, @Px int windowWidth) {
+        Context context = mRootView.getContext();
+        int availableWidthDp = ViewUtils.pxToDp(context, availableWidth);
+        int windowWidthDp = ViewUtils.pxToDp(context, windowWidth);
+        return VerticalTabUtils.getWindowWidthBoundary(windowWidthDp, availableWidthDp);
     }
 
     private void updateAutoHiddenState(boolean isHiddenDueToNarrowWidth) {

@@ -881,9 +881,6 @@ final class SideUiCoordinatorImpl
             assert minWidth == null || minWidth >= 0;
             if (minWidth == null || minWidth > availableWidth) {
                 containerAvailableWidths.put(id, 0);
-                // TODO(crbug.com/559336138): Move Vertical Tabs' auto-hidden/collapse state updates
-                // out of determineShowableSize() and remove this call.
-                container.determineShowableSize(/* availableWidth= */ 0, windowWidth, isFullscreen);
                 continue;
             }
             allocatedMinWidths.put(id, minWidth);

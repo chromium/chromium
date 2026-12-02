@@ -154,17 +154,34 @@ public class VerticalTabsSideUiCoordinatorUnitTest {
     }
 
     @Test
-    public void testDetermineShowableSize_isAutoHiddenSupplierWhenHiddenDueToNarrow() {
+    public void testOnLayoutConstraintsUpdated_UpdatesAutoHiddenSupplier() {
         mCoordinator.setVisible(/* show= */ true, /* suppressAnimations= */ false);
-        mCoordinator.determineShowableSize(
+        mCoordinator.onLayoutConstraintsUpdated(
                 mCollapsedRailWidth - 1, mWideWindowWidth, /* isFullscreen= */ false);
-
         assertTrue(mCoordinator.getIsAutoHiddenSupplier().get());
+        assertTrue(mCollapseController.isForcedCollapsed());
 
-        mCoordinator.determineShowableSize(
-                mCollapsedRailWidth, mWideWindowWidth, /* isFullscreen= */ false);
+        // Fullscreen ignores layout constraint updates rather than clearing or setting auto-hide or
+        // forced-collapsed state.
+        mCoordinator.onLayoutConstraintsUpdated(
+                mExpandedRailWidth, mWideWindowWidth, /* isFullscreen= */ true);
+        assertTrue(mCoordinator.getIsAutoHiddenSupplier().get());
+        assertTrue(mCollapseController.isForcedCollapsed());
 
+        mCoordinator.onLayoutConstraintsUpdated(
+                mExpandedRailWidth, mWideWindowWidth, /* isFullscreen= */ false);
         assertFalse(mCoordinator.getIsAutoHiddenSupplier().get());
+        assertFalse(mCollapseController.isForcedCollapsed());
+
+        mCoordinator.onLayoutConstraintsUpdated(
+                /* availableWidth= */ 0, mWideWindowWidth, /* isFullscreen= */ true);
+        assertFalse(mCoordinator.getIsAutoHiddenSupplier().get());
+        assertFalse(mCollapseController.isForcedCollapsed());
+
+        mCoordinator.onLayoutConstraintsUpdated(
+                /* availableWidth= */ 0, mWideWindowWidth, /* isFullscreen= */ false);
+        assertTrue(mCoordinator.getIsAutoHiddenSupplier().get());
+        assertTrue(mCollapseController.isForcedCollapsed());
 
         mCoordinator.setVisible(/* show= */ false, /* suppressAnimations= */ false);
         assertFalse(mCoordinator.getIsAutoHiddenSupplier().get());
@@ -192,6 +209,13 @@ public class VerticalTabsSideUiCoordinatorUnitTest {
         verify(mMockSideUiCoordinator).unregisterSideUiContainer(mCoordinator);
         verify(mMockTabListCoordinator).destroy();
         assertFalse(mIsVerticalTabsActiveSupplier.get());
+
+        // Layout constraint updates triggered while destroying (e.g. resuming a paused container)
+        // are ignored.
+        mCoordinator.onLayoutConstraintsUpdated(
+                /* availableWidth= */ 0, mWideWindowWidth, /* isFullscreen= */ false);
+        assertFalse(mCoordinator.getIsAutoHiddenSupplier().get());
+        assertFalse(mCollapseController.isForcedCollapsed());
     }
 
     @Test
@@ -223,18 +247,39 @@ public class VerticalTabsSideUiCoordinatorUnitTest {
 
     @Test
     public void testDetermineShowableSize() {
-        assertEquals(
-                new SideUiSize(0, HeightType.NOT_APPLICABLE),
-                mCoordinator.determineShowableSize(
-                        /* availableWidth= */ mCollapsedRailWidth - 1,
-                        /* windowWidth= */ mWideWindowWidth,
-                        /* isFullscreen= */ false));
+        mCoordinator.setVisible(/* show= */ true, /* suppressAnimations= */ false);
+        clearInvocations(mMockTabListCoordinator);
+
         assertEquals(
                 new SideUiSize(mExpandedRailWidth, HeightType.TOOLBAR),
                 mCoordinator.determineShowableSize(
                         /* availableWidth= */ mExpandedRailWidth,
                         /* windowWidth= */ mWideWindowWidth,
                         /* isFullscreen= */ false));
+        assertEquals(
+                new SideUiSize(0, HeightType.NOT_APPLICABLE),
+                mCoordinator.determineShowableSize(
+                        /* availableWidth= */ mExpandedRailWidth,
+                        /* windowWidth= */ mWideWindowWidth,
+                        /* isFullscreen= */ true));
+        assertEquals(
+                new SideUiSize(mCollapsedRailWidth, HeightType.TOOLBAR),
+                mCoordinator.determineShowableSize(
+                        /* availableWidth= */ mCollapsedRailWidth,
+                        /* windowWidth= */ mNarrowWindowWidth,
+                        /* isFullscreen= */ false));
+        assertEquals(
+                new SideUiSize(0, HeightType.NOT_APPLICABLE),
+                mCoordinator.determineShowableSize(
+                        /* availableWidth= */ mCollapsedRailWidth - 1,
+                        /* windowWidth= */ mWideWindowWidth,
+                        /* isFullscreen= */ false));
+
+        // Pure sizing query: neither auto-hidden nor collapse state is mutated.
+        assertFalse(mCoordinator.getIsAutoHiddenSupplier().get());
+        assertFalse(mCollapseController.isForcedCollapsed());
+        assertEquals(RailCollapseState.EXPANDED, mCoordinator.getRailCollapseStateForTesting());
+        verify(mMockTabListCoordinator, never()).setRailCollapseState(anyInt());
     }
 
     @Test
@@ -249,19 +294,6 @@ public class VerticalTabsSideUiCoordinatorUnitTest {
                         /* availableWidth= */ mCollapsedRailWidth + 10,
                         /* windowWidth= */ mWideWindowWidth,
                         /* isFullscreen= */ false));
-    }
-
-    @Test
-    public void testDetermineShowableSize_FullscreenReturnsZeroWidth() {
-        mCoordinator.setVisible(/* show= */ true, /* suppressAnimations= */ false);
-        clearInvocations(mMockTabListCoordinator);
-
-        assertEquals(
-                new SideUiSize(0, HeightType.NOT_APPLICABLE),
-                mCoordinator.determineShowableSize(
-                        mCollapsedRailWidth - 1, mWideWindowWidth, /* isFullscreen= */ true));
-        assertFalse(mCoordinator.getIsAutoHiddenSupplier().get());
-        assertEquals(RailCollapseState.EXPANDED, mCoordinator.getRailCollapseStateForTesting());
     }
 
     @Test
@@ -661,9 +693,10 @@ public class VerticalTabsSideUiCoordinatorUnitTest {
     public void testNarrowWindow_AutoCollapsesAndDisablesButton() {
         mCoordinator.setVisible(/* show= */ true, /* suppressAnimations= */ false);
         // When window is narrow (< 504dp), determineShowableSize returns collapsed width and
-        // auto-collapses.
+        // onLayoutConstraintsUpdated auto-collapses.
         setWindowWidthPx(mNarrowWindowWidth);
         assertShowableWidth(mCollapsedRailWidth, mNarrowWindowWidth);
+        updateLayoutConstraints(mNarrowWindowWidth);
         verify(mMockTabListCoordinator).setRailCollapseState(RailCollapseState.COLLAPSED);
         verify(mMockTabListCoordinator).setCollapseButtonEnabled(false);
         clearInvocations(mMockTabListCoordinator);
@@ -679,6 +712,7 @@ public class VerticalTabsSideUiCoordinatorUnitTest {
         // When window is wide (>= 504dp), determineShowableSize returns expanded width.
         setWindowWidthPx(mWideWindowWidth);
         assertShowableWidth(mExpandedRailWidth, mWideWindowWidth);
+        updateLayoutConstraints(mWideWindowWidth);
         clearInvocations(mMockTabListCoordinator);
 
         // onSideUiSpecsChangeStarted() should restore expanded state and re-enable collapse button.
@@ -696,18 +730,20 @@ public class VerticalTabsSideUiCoordinatorUnitTest {
         mCollapseController.toggleCollapseState();
         clearInvocations(mMockTabListCoordinator);
 
-        // Shrink window to narrow (< 504dp). determineShowableSize updates button state for empty
-        // spec diff.
+        // Shrink window to narrow (< 504dp). onLayoutConstraintsUpdated updates button state for
+        // empty spec diff.
         setWindowWidthPx(mNarrowWindowWidth);
         assertShowableWidth(mCollapsedRailWidth, mNarrowWindowWidth);
+        updateLayoutConstraints(mNarrowWindowWidth);
         verify(mMockTabListCoordinator).setRailCollapseState(RailCollapseState.COLLAPSED);
         verify(mMockTabListCoordinator).setCollapseButtonEnabled(false);
         clearInvocations(mMockTabListCoordinator);
 
         // Expand window back to wide (>= 504dp). Specs diff is empty (76dp -> 76dp),
-        // determineShowableSize re-enables button.
+        // onLayoutConstraintsUpdated re-enables button.
         setWindowWidthPx(mWideWindowWidth);
         assertShowableWidth(mCollapsedRailWidth, mWideWindowWidth);
+        updateLayoutConstraints(mWideWindowWidth);
         verify(mMockTabListCoordinator).setRailCollapseState(RailCollapseState.COLLAPSED);
         verify(mMockTabListCoordinator).setCollapseButtonEnabled(true);
     }
@@ -729,6 +765,7 @@ public class VerticalTabsSideUiCoordinatorUnitTest {
                                                 * VerticalTabUtils.EXPANDED_WINDOW_WIDTH_RATIO),
                                 availableWidthPx));
         assertShowableWidth(expectedMediumWidth, mMediumWindowWidth);
+        updateLayoutConstraints(mMediumWindowWidth);
         clearInvocations(mMockTabListCoordinator);
         mCoordinator.onSideUiSpecsChangeStarted(
                 new SideUiSpecs(expectedMediumWidth, 0),
@@ -744,6 +781,7 @@ public class VerticalTabsSideUiCoordinatorUnitTest {
         @Px int hiddenWindowWidth = ViewUtils.dpToPx(mActivity, 400);
         setWindowWidthPx(hiddenWindowWidth);
         assertShowableWidth(0, hiddenWindowWidth);
+        updateLayoutConstraints(hiddenWindowWidth);
         clearInvocations(mMockTabListCoordinator);
         mCoordinator.onSideUiSpecsChangeStarted(
                 new SideUiSpecs(0, 0),
@@ -761,6 +799,7 @@ public class VerticalTabsSideUiCoordinatorUnitTest {
         @Px int narrowWidthPx = ViewUtils.dpToPx(mActivity, 503);
         setWindowWidthPx(narrowWidthPx);
         assertShowableWidth(mCollapsedRailWidth, narrowWidthPx);
+        updateLayoutConstraints(narrowWidthPx);
         clearInvocations(mMockTabListCoordinator);
         mCoordinator.onSideUiSpecsChangeStarted(
                 new SideUiSpecs(mCollapsedRailWidth, 0),
@@ -774,6 +813,7 @@ public class VerticalTabsSideUiCoordinatorUnitTest {
         setWindowWidthPx(wideWidthPx);
         @Px int expectedExpandedWidthPx = ViewUtils.dpToPx(mActivity, 92);
         assertShowableWidth(expectedExpandedWidthPx, wideWidthPx);
+        updateLayoutConstraints(wideWidthPx);
         clearInvocations(mMockTabListCoordinator);
         mCoordinator.onSideUiSpecsChangeStarted(
                 new SideUiSpecs(expectedExpandedWidthPx, 0),
@@ -853,7 +893,7 @@ public class VerticalTabsSideUiCoordinatorUnitTest {
         enableManualResize();
 
         // A window too narrow to expand forces the rail collapsed, which removes the handle.
-        mCoordinator.determineShowableSize(
+        mCoordinator.onLayoutConstraintsUpdated(
                 mCollapsedRailWidth, mNarrowWindowWidth, /* isFullscreen= */ false);
         assertFalse(mCoordinator.supportsManualResize());
     }
@@ -1193,12 +1233,20 @@ public class VerticalTabsSideUiCoordinatorUnitTest {
                 determineShowableSize(windowWidth));
     }
 
-    private SideUiSize determineShowableSize(@Px int windowWidth) {
+    private @Px int getAvailableWidth(@Px int windowWidth) {
         int minWebContentsWidthPx =
                 ViewUtils.dpToPx(mActivity, SideUiCoordinator.MIN_WEB_CONTENTS_WIDTH_DP);
-        int availableWidth = windowWidth - minWebContentsWidthPx;
+        return Math.max(windowWidth - minWebContentsWidthPx, 0);
+    }
+
+    private SideUiSize determineShowableSize(@Px int windowWidth) {
         return mCoordinator.determineShowableSize(
-                /* availableWidth= */ availableWidth, windowWidth, /* isFullscreen= */ false);
+                getAvailableWidth(windowWidth), windowWidth, /* isFullscreen= */ false);
+    }
+
+    private void updateLayoutConstraints(@Px int windowWidth) {
+        mCoordinator.onLayoutConstraintsUpdated(
+                getAvailableWidth(windowWidth), windowWidth, /* isFullscreen= */ false);
     }
 
     /** Returns specs for the rail, which is anchored to the left, with no other container. */

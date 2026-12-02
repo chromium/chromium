@@ -325,6 +325,31 @@ public class VerticalTabRailCollapseControllerUnitTest {
     }
 
     @Test
+    public void testGetEffectiveRailCollapseState_CandidateBoundaryDoesNotMutateState() {
+        assertEquals(
+                RailCollapseState.COLLAPSED,
+                mController.getEffectiveRailCollapseState(WindowWidthBoundary.FORCED_COLLAPSED));
+        assertFalse(mController.isForcedCollapsed());
+        assertEquals(RailCollapseState.EXPANDED, mController.getEffectiveRailCollapseState());
+        verify(mMockSetRailStateCallback, never()).onResult(anyInt());
+        verify(mMockCollapseButtonEnabledCallback, never()).onResult(anyBoolean());
+
+        mController.toggleCollapseState();
+        hoverInsideRail();
+        mController.setWindowWidthBoundary(WindowWidthBoundary.FORCED_COLLAPSED);
+        clearInvocations(
+                (Callback<?>) mMockSetRailStateCallback,
+                (Callback<?>) mMockCollapseButtonEnabledCallback);
+        assertEquals(
+                RailCollapseState.EXPANDED_FOR_HOVERING,
+                mController.getEffectiveRailCollapseState(WindowWidthBoundary.FULLY_EXPANDABLE));
+        assertTrue(mController.isForcedCollapsed());
+        assertEquals(RailCollapseState.COLLAPSED, mController.getEffectiveRailCollapseState());
+        verify(mMockSetRailStateCallback, never()).onResult(anyInt());
+        verify(mMockCollapseButtonEnabledCallback, never()).onResult(anyBoolean());
+    }
+
+    @Test
     public void testApplyEffectiveState_CallsCallbacksAndPublishesSupplier() {
         mController.applyEffectiveState();
         verify(mMockSetRailStateCallback).onResult(RailCollapseState.EXPANDED);

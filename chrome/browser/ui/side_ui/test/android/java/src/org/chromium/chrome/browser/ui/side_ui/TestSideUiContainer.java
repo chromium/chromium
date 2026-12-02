@@ -45,6 +45,9 @@ public final class TestSideUiContainer implements SideUiContainer {
     /** Number of times {@link #determineMinWidth} is called. */
     public int mNumDetermineMinWidthCalls;
 
+    /** Number of times {@link #determineShowableSize} is called. */
+    public int mNumDetermineShowableSizeCalls;
+
     /** Number of times {@link #onLayoutConstraintsUpdated} is called. */
     public int mNumOnLayoutConstraintsUpdatedCalls;
 
@@ -192,6 +195,7 @@ public final class TestSideUiContainer implements SideUiContainer {
         assert availableWidth >= 0 && availableWidth <= windowWidth;
         assert mMinWidthDp >= 0 && mMinWidthDp <= mMaxWidthDp;
 
+        mNumDetermineShowableSizeCalls++;
         mLastAvailableWidth = availableWidth;
         mLastWindowWidth = windowWidth;
         mLastIsFullscreen = isFullscreen;

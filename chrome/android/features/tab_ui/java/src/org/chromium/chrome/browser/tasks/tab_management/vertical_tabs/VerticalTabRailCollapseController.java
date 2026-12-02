@@ -241,7 +241,7 @@ public class VerticalTabRailCollapseController implements WindowAndroid.Activity
      * @param boundary The {@link WindowWidthBoundary} for the current window/available width.
      */
     void setWindowWidthBoundary(@WindowWidthBoundary int boundary) {
-        boolean isForcedCollapsed = boundary <= WindowWidthBoundary.FORCED_COLLAPSED;
+        boolean isForcedCollapsed = isForcedCollapsedForBoundary(boundary);
         if (mIsForcedCollapsed == isForcedCollapsed) return;
         mIsForcedCollapsed = isForcedCollapsed;
         applyEffectiveState();
@@ -254,11 +254,28 @@ public class VerticalTabRailCollapseController implements WindowAndroid.Activity
     /** Returns the final effective rail collapse state derived from all inputs. */
     @RailCollapseState
     int getEffectiveRailCollapseState() {
-        if (mIsForcedCollapsed) return RailCollapseState.COLLAPSED;
+        return getEffectiveRailCollapseState(mIsForcedCollapsed);
+    }
+
+    /**
+     * Returns the effective rail collapse state for a candidate {@link WindowWidthBoundary} without
+     * mutating controller state.
+     */
+    @RailCollapseState
+    int getEffectiveRailCollapseState(@WindowWidthBoundary int boundary) {
+        return getEffectiveRailCollapseState(isForcedCollapsedForBoundary(boundary));
+    }
+
+    private @RailCollapseState int getEffectiveRailCollapseState(boolean isForcedCollapsed) {
+        if (isForcedCollapsed) return RailCollapseState.COLLAPSED;
         if (!mIsCollapsedByUser) return RailCollapseState.EXPANDED;
         return mIsHoverExpanded
                 ? RailCollapseState.EXPANDED_FOR_HOVERING
                 : RailCollapseState.COLLAPSED;
+    }
+
+    private static boolean isForcedCollapsedForBoundary(@WindowWidthBoundary int boundary) {
+        return boundary <= WindowWidthBoundary.FORCED_COLLAPSED;
     }
 
     /**

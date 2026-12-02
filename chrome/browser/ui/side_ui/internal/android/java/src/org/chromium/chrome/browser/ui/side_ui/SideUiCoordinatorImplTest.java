@@ -2204,9 +2204,10 @@ public class SideUiCoordinatorImplTest {
 
         // 4. Auto-close low-priority container once both minWidths no longer fit; high-priority
         // re-expands into the freed space.
+        rightContainer.mNumDetermineShowableSizeCalls = 0;
         setWindowWidthDp(699);
         assertEquals(new SideUiSpecs(240, 0), mCoordinator.getCurrentSideUiSpecs());
-        assertEquals(Integer.valueOf(0), rightContainer.mLastAvailableWidth);
+        assertEquals(0, rightContainer.mNumDetermineShowableSizeCalls);
         assertEquals(Integer.valueOf(0), rightContainer.mLastConstraintsAvailableWidth);
         assertEquals(1, rightContainer.mNumOnWillAutoCloseReceived);
         assertEquals(false, rightContainer.mLastIsShowableOnWillAutoClose);
@@ -2305,12 +2306,14 @@ public class SideUiCoordinatorImplTest {
         assertTrue(mCoordinator.canShowSideUi(SideUiId.SIDE_PANEL));
         assertEquals(new SideUiSpecs(176, 212), mCoordinator.getCurrentSideUiSpecs());
 
-        // Null minWidth marks the container unshowable even in a wide window, notifies it with 0
-        // available width, and leaves all space to lower-priority containers.
+        // Null minWidth marks the container unshowable even in a wide window, skips
+        // determineShowableSize, notifies layout constraints with 0 available width, and leaves all
+        // space to lower-priority containers.
         leftContainer.mIsUnshowable = true;
+        leftContainer.mNumDetermineShowableSizeCalls = 0;
         setWindowWidthDp(800);
         assertFalse(mCoordinator.canShowSideUi(SideUiId.VERTICAL_TABS));
-        assertEquals(Integer.valueOf(0), leftContainer.mLastAvailableWidth);
+        assertEquals(0, leftContainer.mNumDetermineShowableSizeCalls);
         assertEquals(Integer.valueOf(0), leftContainer.mLastConstraintsAvailableWidth);
         assertEquals(new SideUiSpecs(0, 360), mCoordinator.getCurrentSideUiSpecs());
     }
@@ -2345,12 +2348,14 @@ public class SideUiCoordinatorImplTest {
         assertEquals(new SideUiSpecs(0, 0), mCoordinator.getCurrentSideUiSpecs());
         clearInvocations(mSideUiObserver);
         leftContainer.mNumOnLayoutConstraintsUpdatedCalls = 0;
+        leftContainer.mNumDetermineShowableSizeCalls = 0;
         leftContainer.mLastConstraintsAvailableWidth = null;
         leftContainer.mLastConstraintsWindowWidth = null;
 
         doReturn(true).when(mFullscreenManager).getPersistentFullscreenMode();
         mCoordinator.onEnterFullscreen(/* tab= */ null, /* options= */ null);
         verify(mSideUiObserver, never()).onSideUiSpecsChangeStarted(any(), any());
+        assertEquals(0, leftContainer.mNumDetermineShowableSizeCalls);
         assertEquals(1, leftContainer.mNumOnLayoutConstraintsUpdatedCalls);
         assertEquals(Integer.valueOf(0), leftContainer.mLastConstraintsAvailableWidth);
         assertEquals(Integer.valueOf(450), leftContainer.mLastConstraintsWindowWidth);
