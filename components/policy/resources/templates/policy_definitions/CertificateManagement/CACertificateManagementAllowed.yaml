@@ -1,26 +1,24 @@
 caption: Allow users to manage installed CA certificates.
 default: 0
-desc: Setting the policy to All (0) or leaving it unset lets users edit trust settings
-  for all CA certificates, remove user-imported certificates, and import certificates
-  using Certificate Manager. Setting the policy to UserOnly (1) lets users manage
-  only user-imported certificates, but not change trust settings of built-in certificates.
-  Setting it to None (2) lets users view (not manage) CA certificates.
-example_value: 1
+desc: |-
+  Setting the policy to All (0) or leaving it unset lets users import, remove, and edit trust settings and constraints of user-imported CA certificates using Certificate Manager. Trust settings of built-in (Chrome Root Store) certificates cannot be changed by users. Setting it to None (2) lets users view (not manage) CA certificates.
+
+  Option UserOnly (1) is deprecated and behaves the same as All (0).
+example_value: 2
 features:
   dynamic_refresh: true
   per_profile: true
 items:
-- caption: Allow users to manage all certificates
+- caption: Allow users to manage user certificates
   name: All
   value: 0
-- caption: Allow users to manage user certificates
+- caption: Allow users to manage user certificates (deprecated)
   name: UserOnly
   value: 1
 - caption: Disallow users from managing certificates
   name: None
   value: 2
 owners:
-- dadrian@chromium.org
 - davidben@chromium.org
 - hchao@chromium.org
 - mattm@chromium.org
