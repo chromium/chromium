@@ -20,6 +20,7 @@ import androidx.annotation.IntDef;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
+import androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback;
 
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
@@ -88,19 +89,9 @@ public class PrivacyGuideFragment extends Fragment
     private final SettableMonotonicObservableSupplier<String> mPageTitle =
             ObservableSuppliers.createMonotonic();
 
-    private PrivacyGuidePagerAdapter mPagerAdapter;
-    private View mView;
-    private ViewPager2 mViewPager;
-    private TabLayout mTabLayout;
-    private ButtonCompat mStartButton;
-    private ButtonCompat mNextButton;
-    private ButtonCompat mBackButton;
-    private ButtonCompat mFinishButton;
-    private ButtonCompat mDoneButton;
+    private @Nullable ViewHolder mViewHolder;
     private PrivacyGuideMetricsDelegate mPrivacyGuideMetricsDelegate;
-    private NavbarVisibilityDelegate mNavbarVisibilityDelegate;
     private Profile mProfile;
-    private ViewPager2.OnPageChangeCallback mOnPageChangeCallback;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -128,89 +119,45 @@ public class PrivacyGuideFragment extends Fragment
             @Nullable ViewGroup container,
             @Nullable Bundle savedInstanceState) {
         modifyAppBar();
-        mView = inflater.inflate(R.layout.privacy_guide_steps, container, false);
+        mViewHolder =
+                new ViewHolder(
+                        this,
+                        inflater.inflate(R.layout.privacy_guide_steps, container, false),
+                        new PrivacyGuidePagerAdapter(
+                                this,
+                                new StepDisplayHandlerImpl(mProfile),
+                                ALL_FRAGMENT_TYPE_ORDER),
+                        createOnPageChangeCallback());
+        return mViewHolder.mView;
+    }
 
-        View mainContentView = mView.findViewById(R.id.main_content);
-        mainContentView.setBackgroundResource(R.drawable.privacy_guide_containment_background);
+    private OnPageChangeCallback createOnPageChangeCallback() {
+        return new OnPageChangeCallback() {
+            @Override
+            public void onPageScrollStateChanged(int state) {
+                super.onPageScrollStateChanged(state);
 
-        mViewPager = (ViewPager2) mView.findViewById(R.id.review_viewpager);
-        mPagerAdapter =
-                new PrivacyGuidePagerAdapter(
-                        this, new StepDisplayHandlerImpl(mProfile), ALL_FRAGMENT_TYPE_ORDER);
-        mNavbarVisibilityDelegate = new NavbarVisibilityDelegate(mPagerAdapter.getItemCount());
-        mViewPager.setAdapter(mPagerAdapter);
-        mViewPager.setPageTransformer(new PrivacyGuidePageTransformer());
-        mViewPager.setUserInputEnabled(false);
+                // We only want to send the accessibility event when the view pager
+                // transition is complete.
+                if (state != ViewPager2.SCROLL_STATE_IDLE) {
+                    return;
+                }
 
-        // Workaround for ViewPager2 bug: https://issuetracker.google.com/issues/284429851.
-        for (int i = 0; i < mViewPager.getChildCount(); i++) {
-            var child = mViewPager.getChildAt(i);
-            if (child instanceof RecyclerView) {
-                child.setFocusable(false);
+                ViewHolder viewHolder = mViewHolder;
+                if (viewHolder == null) {
+                    return;
+                }
+
+                View targetView =
+                        viewHolder.mView.findViewById(
+                                getFragmentFocusViewId(
+                                        viewHolder.mPagerAdapter.getFragmentType(
+                                                viewHolder.mViewPager.getCurrentItem())));
+                if (targetView != null) {
+                    targetView.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED);
+                }
             }
-        }
-
-        mOnPageChangeCallback =
-                new ViewPager2.OnPageChangeCallback() {
-                    @Override
-                    public void onPageScrollStateChanged(int state) {
-                        super.onPageScrollStateChanged(state);
-
-                        // We only want to send the accessibility event when the view pager
-                        // transition is complete.
-                        if (state != ViewPager2.SCROLL_STATE_IDLE) {
-                            return;
-                        }
-
-                        View targetView =
-                                mView.findViewById(
-                                        getFragmentFocusViewId(
-                                                mPagerAdapter.getFragmentType(
-                                                        mViewPager.getCurrentItem())));
-                        if (targetView != null) {
-                            targetView.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED);
-                        }
-                    }
-                };
-        mViewPager.registerOnPageChangeCallback(mOnPageChangeCallback);
-
-        mTabLayout = mView.findViewById(R.id.tab_layout);
-        mTabLayout.setFocusable(false);
-        new TabLayoutMediator(
-                        mTabLayout,
-                        mViewPager,
-                        (tab, position) -> {
-                            tab.view.setFocusable(false);
-                            tab.view.setClickable(false);
-                            tab.view.setImportantForAccessibility(
-                                    View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                            if (position == 0 || position == mPagerAdapter.getItemCount() - 1) {
-                                tab.view.setVisibility(View.GONE);
-                            }
-                        })
-                .attach();
-
-        mStartButton = (ButtonCompat) mView.findViewById(R.id.start_button);
-        mStartButton.setOnClickListener((View v) -> nextStep());
-
-        mNextButton = (ButtonCompat) mView.findViewById(R.id.next_button);
-        mNextButton.setOnClickListener((View v) -> nextStep());
-
-        mBackButton = (ButtonCompat) mView.findViewById(R.id.back_button);
-        mBackButton.setOnClickListener((View v) -> previousStep());
-
-        mFinishButton = (ButtonCompat) mView.findViewById(R.id.finish_button);
-        mFinishButton.setOnClickListener((View v) -> nextStep());
-
-        mDoneButton = (ButtonCompat) mView.findViewById(R.id.done_button);
-        mDoneButton.setOnClickListener(
-                (View v) -> {
-                    PrivacyGuideMetricsDelegate.recordMetricsForDoneButton();
-                    SettingsNavigationFactory.createSettingsNavigation(requireActivity())
-                            .finishCurrentSettings(this);
-                });
-
-        return mView;
+        };
     }
 
     @Override
@@ -231,8 +178,9 @@ public class PrivacyGuideFragment extends Fragment
         if (mOnBackPressedCallback != null) {
             mOnBackPressedCallback.remove();
         }
-        if (mOnPageChangeCallback != null && mViewPager != null) {
-            mViewPager.unregisterOnPageChangeCallback(mOnPageChangeCallback);
+        if (mViewHolder != null) {
+            mViewHolder.mViewPager.unregisterOnPageChangeCallback(
+                    mViewHolder.mOnPageChangeCallback);
         }
     }
 
@@ -241,22 +189,32 @@ public class PrivacyGuideFragment extends Fragment
     }
 
     private void nextStep() {
-        int currentIdx = mViewPager.getCurrentItem();
+        ViewHolder viewHolder = mViewHolder;
+        if (viewHolder == null) {
+            return;
+        }
+
+        int currentIdx = viewHolder.mViewPager.getCurrentItem();
         int nextIdx = currentIdx + 1;
 
-        if (nextIdx >= mPagerAdapter.getItemCount()) {
+        if (nextIdx >= viewHolder.mPagerAdapter.getItemCount()) {
             // There are no allowed next steps.
             return;
         }
 
-        mViewPager.setCurrentItem(nextIdx);
+        viewHolder.mViewPager.setCurrentItem(nextIdx);
         updateButtonVisibility();
         updateBackPressState();
         recordMetricsOnButtonPress(currentIdx, nextIdx);
     }
 
     private void previousStep() {
-        int currentIdx = mViewPager.getCurrentItem();
+        ViewHolder viewHolder = mViewHolder;
+        if (viewHolder == null) {
+            return;
+        }
+
+        int currentIdx = viewHolder.mViewPager.getCurrentItem();
         int prevIdx = currentIdx - 1;
 
         if (currentIdx <= 0) {
@@ -264,41 +222,54 @@ public class PrivacyGuideFragment extends Fragment
             return;
         }
 
-        mViewPager.setCurrentItem(prevIdx);
+        viewHolder.mViewPager.setCurrentItem(prevIdx);
         updateButtonVisibility();
         updateBackPressState();
         recordMetricsOnButtonPress(currentIdx, prevIdx);
     }
 
     private void updateButtonVisibility() {
-        int currentIdx = mViewPager.getCurrentItem();
+        ViewHolder viewHolder = mViewHolder;
+        if (viewHolder == null) {
+            return;
+        }
 
-        mStartButton.setVisibility(mNavbarVisibilityDelegate.getStartButtonVisibility(currentIdx));
-        mNextButton.setVisibility(mNavbarVisibilityDelegate.getNextButtonVisibility(currentIdx));
-        mBackButton.setVisibility(mNavbarVisibilityDelegate.getBackButtonVisibility(currentIdx));
-        mFinishButton.setVisibility(
-                mNavbarVisibilityDelegate.getFinishButtonVisibility(currentIdx));
-        mDoneButton.setVisibility(mNavbarVisibilityDelegate.getDoneButtonVisibility(currentIdx));
+        int currentIdx = viewHolder.mViewPager.getCurrentItem();
 
-        mTabLayout.setVisibility(
-                mNavbarVisibilityDelegate.getProgressIndicatorVisibility(currentIdx));
+        viewHolder.mStartButton.setVisibility(
+                viewHolder.mNavbarVisibilityDelegate.getStartButtonVisibility(currentIdx));
+        viewHolder.mNextButton.setVisibility(
+                viewHolder.mNavbarVisibilityDelegate.getNextButtonVisibility(currentIdx));
+        viewHolder.mBackButton.setVisibility(
+                viewHolder.mNavbarVisibilityDelegate.getBackButtonVisibility(currentIdx));
+        viewHolder.mFinishButton.setVisibility(
+                viewHolder.mNavbarVisibilityDelegate.getFinishButtonVisibility(currentIdx));
+        viewHolder.mDoneButton.setVisibility(
+                viewHolder.mNavbarVisibilityDelegate.getDoneButtonVisibility(currentIdx));
+
+        viewHolder.mTabLayout.setVisibility(
+                viewHolder.mNavbarVisibilityDelegate.getProgressIndicatorVisibility(currentIdx));
     }
 
     private void recordMetricsOnButtonPress(int currentStepIdx, int followingStepIdx) {
+        ViewHolder viewHolder = mViewHolder;
+        if (viewHolder == null) {
+            return;
+        }
         assert currentStepIdx != followingStepIdx : "currentStepIdx is equal to followingStepIdx";
 
         // Record metrics when the user clicks the next/back button
         if (currentStepIdx > followingStepIdx) {
             PrivacyGuideMetricsDelegate.recordMetricsOnBackForCard(
-                    mPagerAdapter.getFragmentType(currentStepIdx));
+                    viewHolder.mPagerAdapter.getFragmentType(currentStepIdx));
         } else {
             mPrivacyGuideMetricsDelegate.recordMetricsOnNextForCard(
-                    mPagerAdapter.getFragmentType(currentStepIdx));
+                    viewHolder.mPagerAdapter.getFragmentType(currentStepIdx));
         }
 
         // Record the initial state of the next/previous card
         mPrivacyGuideMetricsDelegate.setInitialStateForCard(
-                mPagerAdapter.getFragmentType(followingStepIdx));
+                viewHolder.mPagerAdapter.getFragmentType(followingStepIdx));
     }
 
     @Override
@@ -342,7 +313,7 @@ public class PrivacyGuideFragment extends Fragment
     }
 
     private boolean shouldHandleBackPress() {
-        return mViewPager != null && mViewPager.getCurrentItem() > 0;
+        return mViewHolder != null && mViewHolder.mViewPager.getCurrentItem() > 0;
     }
 
     /**
@@ -372,7 +343,8 @@ public class PrivacyGuideFragment extends Fragment
     }
 
     boolean isViewPagerIdleForTesting() {
-        return mViewPager != null && mViewPager.getScrollState() == ViewPager2.SCROLL_STATE_IDLE;
+        return mViewHolder != null
+                && mViewHolder.mViewPager.getScrollState() == ViewPager2.SCROLL_STATE_IDLE;
     }
 
     @Initializer
@@ -384,5 +356,85 @@ public class PrivacyGuideFragment extends Fragment
     @Override
     public @AnimationType int getAnimationType() {
         return AnimationType.PROPERTY;
+    }
+
+    private static final class ViewHolder {
+        final View mView;
+        final ViewPager2 mViewPager;
+        final PrivacyGuidePagerAdapter mPagerAdapter;
+        final TabLayout mTabLayout;
+        final ButtonCompat mStartButton;
+        final ButtonCompat mNextButton;
+        final ButtonCompat mBackButton;
+        final ButtonCompat mFinishButton;
+        final ButtonCompat mDoneButton;
+        final NavbarVisibilityDelegate mNavbarVisibilityDelegate;
+        final OnPageChangeCallback mOnPageChangeCallback;
+
+        ViewHolder(
+                PrivacyGuideFragment fragment,
+                View view,
+                PrivacyGuidePagerAdapter pagerAdapter,
+                OnPageChangeCallback onPageChangeCallback) {
+            mView = view;
+            View mainContentView = mView.findViewById(R.id.main_content);
+            mainContentView.setBackgroundResource(R.drawable.privacy_guide_containment_background);
+
+            mViewPager = mView.findViewById(R.id.review_viewpager);
+            mPagerAdapter = pagerAdapter;
+            mNavbarVisibilityDelegate = new NavbarVisibilityDelegate(mPagerAdapter.getItemCount());
+            mViewPager.setAdapter(mPagerAdapter);
+            mViewPager.setPageTransformer(new PrivacyGuidePageTransformer());
+            mViewPager.setUserInputEnabled(false);
+
+            // Workaround for ViewPager2 bug: https://issuetracker.google.com/issues/284429851.
+            for (int i = 0; i < mViewPager.getChildCount(); i++) {
+                var child = mViewPager.getChildAt(i);
+                if (child instanceof RecyclerView) {
+                    child.setFocusable(false);
+                }
+            }
+
+            mOnPageChangeCallback = onPageChangeCallback;
+
+            mTabLayout = mView.findViewById(R.id.tab_layout);
+            mTabLayout.setFocusable(false);
+            new TabLayoutMediator(
+                            mTabLayout,
+                            mViewPager,
+                            (tab, position) -> {
+                                tab.view.setFocusable(false);
+                                tab.view.setClickable(false);
+                                tab.view.setImportantForAccessibility(
+                                        View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                                if (position == 0 || position == pagerAdapter.getItemCount() - 1) {
+                                    tab.view.setVisibility(View.GONE);
+                                }
+                            })
+                    .attach();
+
+            mStartButton = mView.findViewById(R.id.start_button);
+            mStartButton.setOnClickListener((View v) -> fragment.nextStep());
+
+            mNextButton = mView.findViewById(R.id.next_button);
+            mNextButton.setOnClickListener((View v) -> fragment.nextStep());
+
+            mBackButton = mView.findViewById(R.id.back_button);
+            mBackButton.setOnClickListener((View v) -> fragment.previousStep());
+
+            mFinishButton = mView.findViewById(R.id.finish_button);
+            mFinishButton.setOnClickListener((View v) -> fragment.nextStep());
+
+            mDoneButton = mView.findViewById(R.id.done_button);
+            mDoneButton.setOnClickListener(
+                    (View v) -> {
+                        PrivacyGuideMetricsDelegate.recordMetricsForDoneButton();
+                        SettingsNavigationFactory.createSettingsNavigation(
+                                        fragment.requireActivity())
+                                .finishCurrentSettings(fragment);
+                    });
+
+            mViewPager.registerOnPageChangeCallback(mOnPageChangeCallback);
+        }
     }
 }
