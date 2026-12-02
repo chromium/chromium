@@ -420,6 +420,7 @@ Kui see leht ei tööta ootuspäraselt, proovige optimeerimine lubada.</translat
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Jaga vahelehte Otsinguga}other{Jaga # vahelehte Otsinguga}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{Administraator nõuab, et käivitaksite Chromiumi värskenduse rakendamiseks uuesti. Teie isoleeritud akent ei avata uuesti.}other{Administraator nõuab, et käivitaksite Chromiumi värskenduse rakendamiseks uuesti. Teie # isoleeritud akent ei avata uuesti.}}</translation>
 <translation id="5596627076506792578">Rohkem valikuid</translation>
+<translation id="5602727230429365683">Te jääte ilma uutest funktsioonidest ja turvaparandustest. Chromiumi värskendamiseks kasutage paketihaldurit.</translation>
 <translation id="5608863008645990586">Lülituge Gemini Enterprise’ile, mida haldab <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823"><ph name="IMPORTANT_UPDATE" /> on valmis. Võite kohe uuesti käivitada või seadistada Chromiumi värskendama järgmine kord, kui teie ekraan jääb sisselülitatuks ja seda ei kasutata <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Chromiumi värskendus on saadaval}=1{Chromiumi värskendus on saadaval}other{Chromiumi värskendus on # päeva saadaval olnud}}</translation>

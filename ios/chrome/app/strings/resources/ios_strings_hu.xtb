@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Koppintson az „Adatvédelem és biztonság” lehetőségre.</translation>
 <translation id="1411386976162024013">Lens vizuális keresés</translation>
 <translation id="1414315029670184034">A webhelyek nem használhatják a kamerát</translation>
+<translation id="141484693809490782">A(z) <ph name="WEBSITE" /> egy fájlt szeretne letölteni és megnyitni a Walletben.</translation>
 <translation id="1426410128494586442">Igen</translation>
 <translation id="1430915738399379752">Nyomtatás</translation>
 <translation id="1433478348197382180">Olvasási mód</translation>
@@ -2594,6 +2595,7 @@ Bármikor újraindíthatja.</translation>
 <translation id="8909459547399237818">Válassza ki a Jelszókezelőt, majd koppintson a Modul hozzáadása lehetőségre.</translation>
 <translation id="891282356902782456">Ezt a jelszót csak erre az eszközre menti a rendszer. Ha szeretné más eszközökön is használni, mentse Google-fiókjába (<ph name="EMAIL" />).</translation>
 <translation id="8915916167043355778">Az összes bezárása</translation>
+<translation id="8917404568798356367">A(z) <ph name="WEBSITE" /> egy fájlt szeretne letölteni és hozzáadni az Ön naptárához.</translation>
 <translation id="892185197271200809">Mindenki azonnal elveszíti a(z) „<ph name="GROUP_NAME" />” lapcsoporthoz való hozzáférését, és a lapcsoport az összes eszközről törlődik.</translation>
 <translation id="8923178205567790913">Jelszavak</translation>
 <translation id="8926498511977337209">Böngészés inkognitó módban</translation>

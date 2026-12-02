@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">I-tap ang “Privacy at Seguridad.”</translation>
 <translation id="1411386976162024013">Visual na paghahanap sa Lens</translation>
 <translation id="1414315029670184034">Huwag payagan ang mga site na gamitin ang iyong camera</translation>
+<translation id="141484693809490782">Gusto ng <ph name="WEBSITE" /> na mag-download ng file at buksan ito sa iyong Wallet.</translation>
 <translation id="1426410128494586442">Oo</translation>
 <translation id="1430915738399379752">I-print</translation>
 <translation id="1433478348197382180">Reading Mode</translation>
@@ -2595,6 +2596,7 @@ Puwede kang mag-restart anumang oras.</translation>
 <translation id="8909459547399237818">Piliin ang Password Manager, pagkatapos ay i-tap ang Magdagdag ng Widget</translation>
 <translation id="891282356902782456">Mase-save lang ang password na ito sa device na ito. Para magamit ito sa iba mo pang device, i-save ito sa iyong Google Account, <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Isara lahat</translation>
+<translation id="8917404568798356367">Gusto ng <ph name="WEBSITE" /> na mag-download ng file at idagdag ito sa iyong kalendaryo.</translation>
 <translation id="892185197271200809">Mawawalan kaagad ng access ang lahat sa grupo ng tab na “<ph name="GROUP_NAME" />," at made-delete ito sa lahat ng device</translation>
 <translation id="8923178205567790913">Mga Password</translation>
 <translation id="8926498511977337209">Mag-browse sa Incognito</translation>

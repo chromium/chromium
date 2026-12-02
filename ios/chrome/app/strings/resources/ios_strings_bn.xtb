@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">"গোপনীয়তা ও সুরক্ষা" বিকল্পে ট্যাপ করুন।</translation>
 <translation id="1411386976162024013">Lens-এ ভিজ্যুয়াল সার্চ</translation>
 <translation id="1414315029670184034">সাইটগুলিকে আপনার ক্যামেরা ব্যবহার করার অনুমতি দেয় না</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> একটি ফাইল ডাউনলোড করে সেটি আপনার Wallet-এ খুলতে চায়।</translation>
 <translation id="1426410128494586442">হ্যাঁ</translation>
 <translation id="1430915738399379752">প্রিন্ট</translation>
 <translation id="1433478348197382180">Reading Mode</translation>
@@ -2595,6 +2596,7 @@
 <translation id="8909459547399237818">Password Manager পরিষেবা বেছে নিন, তারপরে 'উইজেট যোগ করুন' বিকল্পে ট্যাপ করুন</translation>
 <translation id="891282356902782456">এই পাসওয়ার্ডটি শুধুমাত্র এই ডিভাইসে সেভ আছে। অন্য ডিভাইসে এটি ব্যবহার করার জন্য, আপনার Google অ্যাকাউন্টে এটি সেভ করুন, <ph name="EMAIL" /></translation>
 <translation id="8915916167043355778">সবকটি বন্ধ করুন</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> একটি ফাইল ডাউনলোড করে সেটি আপনার ক্যালেন্ডারে যোগ করতে চায়।</translation>
 <translation id="892185197271200809">প্রত্যেকে অবিলম্বে "<ph name="GROUP_NAME" />" ট্যাব গ্রুপে অ্যাক্সেস হারাবেন এবং সব ডিভাইস থেকে এটি মুছে দেওয়া হবে</translation>
 <translation id="8923178205567790913">পাসওয়ার্ড</translation>
 <translation id="8926498511977337209">ছদ্মবেশী মোডে ব্রাউজ করুন</translation>
