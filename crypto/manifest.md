@@ -253,17 +253,169 @@ Each section is structured like so:
 
 ## Asymmetric Signatures
 
+### Ed25519
+
+* Implementations: [boringssl][boringssl]
+* Aliases: EdDSA (with Curve25519)
+* Used: TLS, WebCrypto
+  ([source](../components/webcrypto/algorithms/ed25519.cc)), Signed Web Bundles
+  / Isolated Web Apps
+  ([source](../components/web_package/signed_web_bundles/ed25519_signature.cc)),
+  FIDO/WebAuthn ([source](../device/fido/public_key.cc)), Encrypted Reporting
+  ([source](../components/reporting/encryption/primitives.cc)), HTTP Message
+  Signatures for Subresource Integrity
+  ([source](../services/network/public/cpp/sri_message_signatures.cc))
+* Standard: [RFC 8032][rfc-8032]
+
+### ECDSA (P-256)
+
+* Implementations: [boringssl][boringssl], Android JCA (used in
+  [AndroidKeyStore.java](../net/android/java/src/org/chromium/net/AndroidKeyStore.java),
+  [WebApkVerifySignature.java](../components/webapk/android/libs/client/src/org/chromium/components/webapk/lib/client/WebApkVerifySignature.java),
+  [BrowserKey.java](../components/enterprise/client_certificates/android/java/src/org/chromium/components/enterprise/client_certificates/BrowserKey.java),
+  and
+  [BrowserBoundKey.java](../components/payments/content/android/spc/java/src/org/chromium/components/payments/browser_binding/BrowserBoundKey.java)),
+  Apple Security framework (used in
+  [ssl_platform_key_mac.cc](../net/ssl/ssl_platform_key_mac.cc),
+  [unexportable_key_apple.mm](apple/unexportable_key_apple.mm), and
+  [util.mm](../device/fido/mac/util.mm)), Windows CNG (used in
+  [ssl_platform_key_win.cc](../net/ssl/ssl_platform_key_win.cc) and
+  [unexportable_key_win.cc](unexportable_key_win.cc)), NSS (used on
+  Linux/ChromeOS in
+  [ssl_platform_key_nss.cc](../net/ssl/ssl_platform_key_nss.cc) and
+  [platform_keys_service_nss.cc](../chrome/browser/ash/platform_keys/platform_keys_service_nss.cc))
+* Aliases: ES256, ECDSA-P256, secp256r1, prime256v1, SHA256withECDSA
+* Used: pervasively (including TLS, X.509 certificates, Certificate
+  Transparency, WebCrypto, FIDO/WebAuthn, CRX3, Signed Web Bundles, and
+  hardware-backed unexportable keys). ECDSA with SHA-1 is deprecated and only
+  retained for legacy TLS 1.2 client certificates and WebCrypto.
+* Standard: [FIPS 186-5][fips-186-5], [SEC 1][sec-1]
+
+### ECDSA (P-384)
+
+* Implementations: [boringssl][boringssl], Android JCA
+  ([source](../net/ssl/ssl_platform_key_android.cc)), Apple Security framework
+  ([source](../net/ssl/ssl_platform_key_mac.cc)), Windows CNG
+  ([source](../net/ssl/ssl_platform_key_win.cc)), NSS
+  ([source](../net/ssl/ssl_platform_key_nss.cc))
+* Aliases: ES384, ECDSA-P384, secp384r1, SHA384withECDSA
+* Used: TLS, X.509 certificates, WebCrypto
+  ([source](../components/webcrypto/algorithms/ecdsa.cc)), FIDO enclave
+  attestation ([source](../device/fido/enclave/attestation.cc))
+* Standard: [FIPS 186-5][fips-186-5], [SEC 1][sec-1]
+
+### ECDSA (P-521)
+
+* Implementations: [boringssl][boringssl], Android JCA
+  ([source](../net/ssl/ssl_platform_key_android.cc)), Apple Security framework
+  ([source](../net/ssl/ssl_platform_key_mac.cc)), Windows CNG
+  ([source](../net/ssl/ssl_platform_key_win.cc)), NSS
+  ([source](../net/ssl/ssl_platform_key_nss.cc))
+* Aliases: ES512, ECDSA-P521, secp521r1, SHA512withECDSA
+* Used: TLS client certificates, WebCrypto
+  ([source](../components/webcrypto/algorithms/ecdsa.cc))
+* Standard: [FIPS 186-5][fips-186-5], [SEC 1][sec-1]
+
+### RSA-PSS
+
+* Implementations: [boringssl][boringssl], Android JCA
+  ([source](../net/ssl/ssl_platform_key_android.cc)), Apple Security framework
+  ([source](../net/ssl/ssl_platform_key_mac.cc)), Windows CNG
+  ([source](../net/ssl/ssl_platform_key_win.cc)), NSS
+  ([source](../net/ssl/ssl_platform_key_nss.cc))
+* Aliases: RSASSA-PSS, PS1, PS256, PS384, PS512
+* Used: TLS 1.2 and TLS 1.3, X.509 certificates, QUIC
+  ([source](../net/quic/crypto/proof_source_chromium.cc)), WebCrypto
+  ([source](../components/webcrypto/algorithms/rsa_pss.cc)), 2-QWACs
+  ([source](../net/cert/two_qwac.cc))
+* Standard: [RFC 8017][rfc-8017]
+
+### RSA-PKCS1-v1.5
+
+* Implementations: [boringssl][boringssl], Android JCA
+  ([source](../net/ssl/ssl_platform_key_android.cc)), Apple Security framework
+  ([source](../net/ssl/ssl_platform_key_mac.cc)), Windows CNG (used in
+  [ssl_platform_key_win.cc](../net/ssl/ssl_platform_key_win.cc) and
+  [unexportable_key_win.cc](unexportable_key_win.cc)), NSS (used in
+  [ssl_platform_key_nss.cc](../net/ssl/ssl_platform_key_nss.cc) and
+  [platform_keys_service_nss.cc](../chrome/browser/ash/platform_keys/platform_keys_service_nss.cc))
+* Aliases: RSA-PKCS1, `RSASSA-PKCS1-v1_5`, RS1, RS256, RS384, RS512,
+  SHA256withRSA
+* Used: pervasively (including TLS 1.2, X.509 certificates, Certificate
+  Transparency, WebCrypto
+  ([source](../components/webcrypto/algorithms/rsa_ssa.cc)), CRX3
+  ([source](../components/crx_file/crx_verifier.cc)), Cast device certificates
+  ([source](../components/media_router/common/providers/cast/certificate/cast_cert_validator.cc)),
+  FIDO/WebAuthn, and cloud policy verification
+  ([source](../components/policy/core/common/cloud/cloud_policy_validator.cc))).
+  RSA-PKCS1-v1.5 with SHA-1 is deprecated.
+* Standard: [RFC 8017][rfc-8017]
+
+### ML-DSA-44
+
+* Implementations: [boringssl][boringssl], Android JCA
+  ([source](../net/ssl/ssl_platform_key_android.cc)), Windows CNG
+  ([source](../net/ssl/ssl_platform_key_win.cc)), NSS
+  ([source](../net/ssl/ssl_platform_key_nss.cc))
+* Aliases: MLDSA44, `MLDSA_44`
+* Recommended: yes
+* Used: Client Update Protocol (CUP)
+  ([source](../components/client_update_protocol/cup.cc)), Network Time Tracker
+  ([source](../components/network_time/network_time_tracker.cc)), TLS and X.509
+  certificates, WebCrypto (experimental,
+  [source](../components/webcrypto/algorithms/ml_dsa.cc)), FIDO/WebAuthn
+  ([source](../device/fido/public_key.cc))
+* Standard: [FIPS 204][fips-204]
+
+### ML-DSA-65
+
+* Implementations: [boringssl][boringssl], Android JCA
+  ([source](../net/ssl/ssl_platform_key_android.cc)), Windows CNG (used in
+  [ssl_platform_key_win.cc](../net/ssl/ssl_platform_key_win.cc) and
+  [unexportable_key_win.cc](unexportable_key_win.cc)), NSS
+  ([source](../net/ssl/ssl_platform_key_nss.cc))
+* Aliases: MLDSA65, `MLDSA_65`
+* Used: TLS and X.509 certificates, WebCrypto (experimental,
+  [source](../components/webcrypto/algorithms/ml_dsa.cc)), FIDO/WebAuthn
+  ([source](../device/fido/public_key.cc))
+* Standard: [FIPS 204][fips-204]
+
+### ML-DSA-87
+
+* Implementations: [boringssl][boringssl], Android JCA
+  ([source](../net/ssl/ssl_platform_key_android.cc)), Windows CNG
+  ([source](../net/ssl/ssl_platform_key_win.cc)), NSS
+  ([source](../net/ssl/ssl_platform_key_nss.cc))
+* Aliases: MLDSA87, `MLDSA_87`
+* Used: TLS and X.509 certificates, WebCrypto (experimental,
+  [source](../components/webcrypto/algorithms/ml_dsa.cc)), FIDO/WebAuthn
+  ([source](../device/fido/public_key.cc))
+* Standard: [FIPS 204][fips-204]
+
+### RSA Blind Signatures
+
+* Implementations: [anonymous-tokens][anonymous-tokens] (built on
+  [boringssl][boringssl])
+* Aliases: RSABSSA, RSA-BSSA
+* Used: Private AI blind-signed auth tokens
+  ([source](../components/private_ai/phosphor/blind_sign_auth_factory_impl.cc))
+  via QUICHE ([source](../net/third_party/quiche))
+* Standard: [RFC 9474][rfc-9474]
+
 ## Key Exchange
 
 ## Other
 
+[anonymous-tokens]: ../third_party/anonymous_tokens
 [boringssl]: ../third_party/boringssl
 [ffmpeg-aes]: ../third_party/ffmpeg/libavutil/aes.c
 [ffmpeg-aes-ctr]: ../third_party/ffmpeg/libavutil/aes_ctr.c
 [fips-46-3]: https://csrc.nist.gov/pubs/fips/46-3/final
 [fips-180-4]: https://csrc.nist.gov/pubs/fips/180-4/upd1/final
+[fips-186-5]: https://csrc.nist.gov/pubs/fips/186-5/final
 [fips-197]: https://csrc.nist.gov/pubs/fips/197/upd1/final
 [fips-198-1]: https://csrc.nist.gov/pubs/fips/198-1/final
+[fips-204]: https://csrc.nist.gov/pubs/fips/204/final
 [nist-sp-800-38a]: https://csrc.nist.gov/pubs/sp/800/38/a/final
 [nist-sp-800-38d]: https://csrc.nist.gov/pubs/sp/800/38/d/final
 [nist-sp-800-67]: https://csrc.nist.gov/pubs/sp/800/67/r2/final
@@ -275,7 +427,11 @@ Each section is structured like so:
 [rfc-2268]: https://www.rfc-editor.org/info/rfc2268/
 [rfc-3394]: https://www.rfc-editor.org/info/rfc3394/
 [rfc-5116]: https://www.rfc-editor.org/info/rfc5116/
+[rfc-8017]: https://www.rfc-editor.org/info/rfc8017/
+[rfc-8032]: https://www.rfc-editor.org/info/rfc8032/
 [rfc-8439]: https://www.rfc-editor.org/info/rfc8439/
 [rfc-8452]: https://www.rfc-editor.org/info/rfc8452/
+[rfc-9474]: https://www.rfc-editor.org/info/rfc9474/
+[sec-1]: https://www.secg.org/sec1-v2.pdf
 [unrar-hmac]: ../third_party/unrar/src/crypt5.cpp
 [webrtc-hmac]: ../third_party/webrtc/rtc_base/message_digest.cc
