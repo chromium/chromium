@@ -340,7 +340,7 @@ public class CustomTabTabPersistencePolicy implements TabPersistencePolicy {
     }
 
     @Override
-    public void setTabContentManager(TabContentManager cache) {}
+    public void setTabContentManager(@Nullable TabContentManager cache) {}
 
     @Override
     public void notifyStateLoaded(int tabCountAtStartup) {}

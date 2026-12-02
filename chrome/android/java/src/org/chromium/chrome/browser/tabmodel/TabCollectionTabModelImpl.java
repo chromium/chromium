@@ -333,7 +333,6 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     private final TabCreator mRegularTabCreator;
     private final TabCreator mIncognitoTabCreator;
     private final TabModelOrderController mOrderController;
-    private final TabContentManager mTabContentManager;
     private final NextTabPolicySupplier mNextTabPolicySupplier;
     private final TabModelDelegate mModelDelegate;
     private final AsyncTabParamsManager mAsyncTabParamsManager;
@@ -343,6 +342,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     private @Nullable PendingTabClosureManager mPendingTabClosureManager;
     private final TabOpenerTrackerHelper mTabOpenerTrackerHelper;
 
+    private @Nullable TabContentManager mTabContentManager;
     private @Nullable JniUniquePtr<NativeTabCollectionTabModelImpl>
             mNativeTabCollectionTabModelImplPtr;
     private @Nullable JniRawPtr<TabStripCollection> mTabStripCollection;
@@ -467,6 +467,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         mTabModelObservers.clear();
         mTabGroupObservers.clear();
         mClosingTabsCount = null;
+        mTabContentManager = null;
 
         super.destroy();
         return status;
@@ -814,12 +815,20 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         return getTabCreator(isIncognito());
     }
 
+    /** Updates the {@link TabContentManager} used for thumbnail cleanup. */
+    public void setTabContentManager(@Nullable TabContentManager tabContentManager) {
+        assertOnUiThread();
+        mTabContentManager = tabContentManager;
+    }
+
     @Override
     protected void removeTabWithoutDestroy(Tab tab) {
         // Set as closing so the tab gets removed from the tab persistent store.
         tab.setClosing(true);
         removeTab(tab);
-        mTabContentManager.removeTabThumbnail(tab.getId());
+        if (mTabContentManager != null) {
+            mTabContentManager.removeTabThumbnail(tab.getId());
+        }
     }
 
     @Override
@@ -2284,7 +2293,9 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     private void finalizeTabClosure(
             Tab tab, boolean notifyTabClosureCommitted, @TabClosingSource int closingSource) {
         decrementClosingTabsCount();
-        mTabContentManager.removeTabThumbnail(tab.getId());
+        if (mTabContentManager != null) {
+            mTabContentManager.removeTabThumbnail(tab.getId());
+        }
 
         ObserverList.RewindableIterator<TabModelObserver> observers =
                 mTabModelObservers.rewindableIterator();

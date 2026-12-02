@@ -498,7 +498,7 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
     }
 
     @Override
-    public void setTabContentManager(TabContentManager cache) {
+    public void setTabContentManager(@Nullable TabContentManager cache) {
         mTabContentManager = cache;
     }
 

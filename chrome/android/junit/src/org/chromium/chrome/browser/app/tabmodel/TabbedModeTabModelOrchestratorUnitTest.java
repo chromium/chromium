@@ -323,8 +323,7 @@ public class TabbedModeTabModelOrchestratorUnitTest {
                 .initializeHistoricalTabModelObserver(mSupplierCaptor.capture());
 
         orchestrator.destroy();
-        verify(mArchivedTabModelOrchestrator)
-                .removeHistoricalTabModelObserver(mSupplierCaptor.getValue());
+        verify(mArchivedTabModelOrchestrator).onActivityOrchestratorUnregistered(orchestrator);
         verify(mPersistentStoreCleaner).removeTabContentManager(mTabContentManager);
     }
 

@@ -85,6 +85,13 @@ public interface TabWindowManager {
          * new selectors.
          */
         default void onAllTabModelStateInitialized() {}
+
+        /**
+         * Called when all activities have been destroyed (after any recreation grace period) and
+         * loaded tab model state is reset, as well as when the manager itself is destroyed via
+         * {@code TabWindowManagerImpl#destroy()}.
+         */
+        default void onAllWindowsDestroyed() {}
     }
 
     /** Add an observer. */

@@ -150,16 +150,13 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
             }
             mTabContentManager = null;
         }
-        ArchivedTabModelOrchestrator archivedOrchestrator =
-                ArchivedTabModelOrchestrator.getIfInstantiatedForProfile(profile);
-        if (archivedOrchestrator != null) {
-            if (mArchivedHistoricalObserverSupplier != null) {
-                archivedOrchestrator.removeHistoricalTabModelObserver(
-                        mArchivedHistoricalObserverSupplier);
-            }
-        }
         ArchivedTabModelOrchestrator.unregisterTabModelOrchestrator(this);
         return super.destroy();
+    }
+
+    /** Returns whether this orchestrator has been destroyed. */
+    public boolean isDestroyed() {
+        return mIsDestroyed;
     }
 
     @EnsuresNonNull({

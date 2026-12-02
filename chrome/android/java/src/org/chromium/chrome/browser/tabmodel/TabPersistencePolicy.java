@@ -111,12 +111,13 @@ public interface TabPersistencePolicy {
     /**
      * Sets the {@link TabContentManager} to use.
      *
-     * @param cache The {@link TabContentManager} to use.
+     * @param cache The {@link TabContentManager} to use, or null when detached.
      */
-    void setTabContentManager(TabContentManager cache);
+    void setTabContentManager(@Nullable TabContentManager cache);
 
     /**
      * Notified when {@link TabPersistentStore#loadState(boolean)} has completed.
+     *
      * @param tabCountAtStartup The number of tabs to be restored at startup.
      */
     void notifyStateLoaded(int tabCountAtStartup);

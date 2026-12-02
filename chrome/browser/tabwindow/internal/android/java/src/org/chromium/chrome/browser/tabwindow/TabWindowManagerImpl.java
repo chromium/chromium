@@ -132,10 +132,24 @@ public class TabWindowManagerImpl implements TabWindowManager {
     private final AsyncTabParamsManager mAsyncTabParamsManager;
     private final int mMaxSelectors;
     private final CallbackController mCallbackController = new CallbackController();
+
+    private static final class PendingRecreation {
+        final CallbackController mTimer;
+        final int mTaskId;
+        final Class<? extends Activity> mActivityClass;
+
+        PendingRecreation(
+                CallbackController timer, int taskId, Class<? extends Activity> activityClass) {
+            mTimer = timer;
+            mTaskId = taskId;
+            mActivityClass = activityClass;
+        }
+    }
+
     // Windows whose host Activity was destroyed for recreation/reparenting and are within
     // RECREATION_GRACE_PERIOD_MS awaiting a replacement Activity. Each value cancels that window's
-    // grace-period expiration task when it reattaches or loaded state resets.
-    private final Map<@WindowId Integer, CallbackController> mPendingRecreationTimers =
+    // grace-period expiration task when it reattaches, is abandoned, or loaded state resets.
+    private final Map<@WindowId Integer, PendingRecreation> mPendingRecreationTimers =
             new HashMap<>();
     // Registered Activities that signaled programmatic Activity#recreate() (where
     // Activity#isChangingConfigurations() may be false) before their DESTROYED callback arrives;
@@ -884,6 +898,14 @@ public class TabWindowManagerImpl implements TabWindowManager {
         boolean isNotifiedRecreating = mRecreatingActivities.remove(activity);
         TabModelSelector selector = mActivityAssignments.get(activity);
         if (selector == null) {
+            if (activity.isFinishing()) {
+                @WindowId int abandonedWindowId = findPendingRecreationWindowId(activity);
+                if (abandonedWindowId != INVALID_WINDOW_ID) {
+                    cancelWindowRecreationTimer(abandonedWindowId);
+                    onRecreatingWindowExpired(abandonedWindowId);
+                    return;
+                }
+            }
             if (mPendingRecreationTimers.isEmpty()
                     && ApplicationStatus.isEveryActivityDestroyed()) {
                 resetLoadedTabModelsState(/* clearArchivedSelector= */ true);
@@ -902,7 +924,10 @@ public class TabWindowManagerImpl implements TabWindowManager {
         if (isRecreating && windowId != INVALID_WINDOW_ID) {
             cancelWindowRecreationTimer(windowId);
             CallbackController timer = new CallbackController();
-            mPendingRecreationTimers.put(windowId, timer);
+            mPendingRecreationTimers.put(
+                    windowId,
+                    new PendingRecreation(
+                            timer, ApplicationStatus.getTaskId(activity), activity.getClass()));
             if (mAllTabState == AllTabState.INITIALIZED) {
                 mAllTabState = AllTabState.PENDING_RELOAD;
             }
@@ -923,10 +948,25 @@ public class TabWindowManagerImpl implements TabWindowManager {
         }
     }
 
+    private @WindowId int findPendingRecreationWindowId(Activity activity) {
+        if (mPendingRecreationTimers.isEmpty()) return INVALID_WINDOW_ID;
+        int taskId = ApplicationStatus.getTaskId(activity);
+        if (taskId == INVALID_TASK_ID) return INVALID_WINDOW_ID;
+        Class<? extends Activity> activityClass = activity.getClass();
+        for (Map.Entry<@WindowId Integer, PendingRecreation> entry :
+                mPendingRecreationTimers.entrySet()) {
+            PendingRecreation pending = entry.getValue();
+            if (pending.mTaskId == taskId && pending.mActivityClass == activityClass) {
+                return entry.getKey();
+            }
+        }
+        return INVALID_WINDOW_ID;
+    }
+
     private void cancelWindowRecreationTimer(@WindowId int windowId) {
-        CallbackController timer = mPendingRecreationTimers.remove(windowId);
-        if (timer != null) {
-            timer.destroy();
+        PendingRecreation pending = mPendingRecreationTimers.remove(windowId);
+        if (pending != null) {
+            pending.mTimer.destroy();
         }
     }
 
@@ -947,8 +987,8 @@ public class TabWindowManagerImpl implements TabWindowManager {
 
     private void resetLoadedTabModelsState(boolean clearArchivedSelector) {
         destroyAllHeadlessSelectors();
-        for (CallbackController timer : mPendingRecreationTimers.values()) {
-            timer.destroy();
+        for (PendingRecreation pending : mPendingRecreationTimers.values()) {
+            pending.mTimer.destroy();
         }
         mPendingRecreationTimers.clear();
         mRecreatingActivities.clear();
@@ -958,6 +998,9 @@ public class TabWindowManagerImpl implements TabWindowManager {
         mTabStateInitialized = false;
         if (clearArchivedSelector) {
             mArchivedTabModelSelector = null;
+            for (Observer observer : mObservers) {
+                observer.onAllWindowsDestroyed();
+            }
         }
     }
 

@@ -2088,6 +2088,23 @@ public class TabCollectionTabModelImplUnitTest {
                 mTabs);
     }
 
+    @Test
+    public void testSetTabContentManager_NullSkipsThumbnailRemovalAndRebindResumes() {
+        when(mTabModelDelegate.getModel(false)).thenReturn(mTabModel);
+        MockTab tab1 = addTabAtFront(/* tabId= */ 1);
+        MockTab tab2 = addTabAtFront(/* tabId= */ 2);
+
+        mTabModel.setTabContentManager(/* tabContentManager= */ null);
+        mTabModel.removeTabWithoutDestroy(tab1);
+        verify(mTabContentManager, never()).removeTabThumbnail(anyInt());
+
+        TabContentManager newManager = mock(TabContentManager.class);
+        mTabModel.setTabContentManager(newManager);
+        mTabModel.removeTabWithoutDestroy(tab2);
+        verify(newManager).removeTabThumbnail(2);
+        verify(mTabContentManager, never()).removeTabThumbnail(anyInt());
+    }
+
     private void setUpHiddenGroupRestore(MockTab... reopenedTabs) {
         mTabModel.setActive(/* active= */ true);
         when(mTabCollectionTabModelImplJni.getAllTabs(any()))

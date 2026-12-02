@@ -2294,4 +2294,102 @@ public class TabWindowManagerImplUnitTest {
         }
         return model;
     }
+
+    @Test
+    public void testOnAllWindowsDestroyed_FiresOnFinalTeardownGraceExpiryAndDestroy() {
+        setupRecreateSubject();
+        TabWindowManager.Observer observer = mock(TabWindowManager.Observer.class);
+        mSubject.addObserver(observer);
+
+        // Active Activity.recreate() transition must not fire onAllWindowsDestroyed().
+        ActivityController<Activity> activityController0 = createActivity();
+        requestMockSelector(activityController0.get(), 0);
+        activityController0.recreate();
+        ShadowLooper.runUiThreadTasks();
+        verify(observer, never()).onAllWindowsDestroyed();
+
+        requestMockSelector(activityController0.get(), 0);
+        ShadowLooper.idleMainLooper(
+                TabWindowManagerImpl.RECREATION_GRACE_PERIOD_MS, TimeUnit.MILLISECONDS);
+        verify(observer, never()).onAllWindowsDestroyed();
+
+        // Non-recreating last-activity teardown fires onAllWindowsDestroyed().
+        destroyActivity(activityController0);
+        verify(observer, times(1)).onAllWindowsDestroyed();
+
+        // Orphaned recreation grace-period expiry fires onAllWindowsDestroyed() only after expiry.
+        clearInvocations(observer);
+        ActivityController<Activity> activityController1 = createActivity();
+        requestMockSelector(activityController1.get(), 0);
+        mSubject.notifyActivityRecreating(activityController1.get());
+        destroyActivity(activityController1);
+        ShadowLooper.runUiThreadTasks();
+        verify(observer, never()).onAllWindowsDestroyed();
+
+        ShadowLooper.idleMainLooper(
+                TabWindowManagerImpl.RECREATION_GRACE_PERIOD_MS, TimeUnit.MILLISECONDS);
+        verify(observer, times(1)).onAllWindowsDestroyed();
+
+        // Abandoned recreation: unrelated finishing Activities (different task or different class)
+        // do not cancel the grace timer, while a finishing replacement Activity (same task/class)
+        // destroyed before requestSelector() cancels the timer and fires onAllWindowsDestroyed()
+        // once immediately.
+        clearInvocations(observer);
+        TaskIdActivity.sNextTaskId = 10;
+        ActivityController<TaskIdActivity> abandonedOld =
+                Robolectric.buildActivity(TaskIdActivity.class).setup();
+        requestMockSelector(abandonedOld.get(), 0);
+        mSubject.notifyActivityRecreating(abandonedOld.get());
+        abandonedOld.pause().stop().destroy();
+        verify(observer, never()).onAllWindowsDestroyed();
+
+        TaskIdActivity.sNextTaskId = 20;
+        ActivityController<TaskIdActivity> differentTaskFinishing =
+                Robolectric.buildActivity(TaskIdActivity.class).setup();
+        differentTaskFinishing.get().finish();
+        differentTaskFinishing.pause().stop().destroy();
+        verify(observer, never()).onAllWindowsDestroyed();
+
+        ActivityController<OtherActivity> unrelatedFinishing =
+                Robolectric.buildActivity(OtherActivity.class).setup();
+        unrelatedFinishing.get().finish();
+        unrelatedFinishing.pause().stop().destroy();
+        verify(observer, never()).onAllWindowsDestroyed();
+
+        TaskIdActivity.sNextTaskId = 10;
+        ActivityController<TaskIdActivity> abandonedReplacement =
+                Robolectric.buildActivity(TaskIdActivity.class).setup();
+        abandonedReplacement.get().finish();
+        abandonedReplacement.pause().stop().destroy();
+        verify(observer, times(1)).onAllWindowsDestroyed();
+
+        ShadowLooper.idleMainLooper(
+                TabWindowManagerImpl.RECREATION_GRACE_PERIOD_MS, TimeUnit.MILLISECONDS);
+        verify(observer, times(1)).onAllWindowsDestroyed();
+
+        // TabWindowManagerImpl.destroy() also fires onAllWindowsDestroyed() so observers clean up.
+        clearInvocations(observer);
+        ActivityController<Activity> activityController2 = createActivity();
+        requestMockSelector(activityController2.get(), 0);
+        mSubject.destroy();
+        verify(observer, times(1)).onAllWindowsDestroyed();
+        destroyActivity(activityController2);
+    }
+
+    private static class TaskIdActivity extends Activity {
+        static int sNextTaskId;
+        private final int mTaskId = sNextTaskId;
+
+        @Override
+        public int getTaskId() {
+            return mTaskId;
+        }
+    }
+
+    private static class OtherActivity extends Activity {
+        @Override
+        public int getTaskId() {
+            return 10;
+        }
+    }
 }

@@ -16,7 +16,6 @@ import androidx.annotation.CheckResult;
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.ApplicationStatus;
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackController;
 import org.chromium.base.ContextUtils;
@@ -59,6 +58,7 @@ import org.chromium.chrome.browser.tabmodel.ArchivedTabModelSelectorImpl;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParamsManager;
 import org.chromium.chrome.browser.tabmodel.NextTabPolicy;
 import org.chromium.chrome.browser.tabmodel.RecordingTabCreatorManager;
+import org.chromium.chrome.browser.tabmodel.TabCollectionTabModelImpl;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -80,7 +80,9 @@ import org.chromium.ui.base.WindowAndroid;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -138,10 +140,10 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
     private static @Nullable ArchivedTabModelOrchestrator sInstanceForTesting;
 
     // TODO(crbug.com/333572160): Rely on PKM destroy infra when it's working.
-    @VisibleForTesting
-    static final ApplicationStatus.ApplicationStateListener sApplicationStateListener =
-            _ -> {
-                if (ApplicationStatus.isEveryActivityDestroyed()) {
+    private static final TabWindowManager.Observer sTabWindowManagerObserver =
+            new TabWindowManager.Observer() {
+                @Override
+                public void onAllWindowsDestroyed() {
                     destroyProfileKeyedMap();
                 }
             };
@@ -189,7 +191,8 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
     private final AccumulatingTabCreator mIncognitoShadowTabCreator = new AccumulatingTabCreator();
     private final SettableNonNullObservableSupplier<Boolean> mTabStateInitializedSupplier =
             ObservableSuppliers.createNonNull(false);
-    private final Set<TabbedModeTabModelOrchestrator> mPendingRescueOrchestrators = new HashSet<>();
+    private final Set<TabbedModeTabModelOrchestrator> mPendingRescueOrchestrators =
+            Collections.newSetFromMap(new IdentityHashMap<>());
     private final List<Runnable> mPendingDeclutterPassCompletions = new ArrayList<>();
     private final long mCreationTimeMs;
 
@@ -202,7 +205,6 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
     private boolean mLoadStateCalled;
     private boolean mRestoreTabsCalled;
     private boolean mRescueTabsCalled;
-    private boolean mRescueTabsInProgress;
     private boolean mRescueTabGroupsCalled;
     private CallbackController mCallbackController = new CallbackController();
     private @Nullable HistoricalTabModelObserver mHistoricalTabModelObserver;
@@ -344,7 +346,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
                     new ProfileKeyedMap<>(
                             ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL,
                             ArchivedTabModelOrchestrator::destroy);
-            ApplicationStatus.registerApplicationStateListener(sApplicationStateListener);
+            TabWindowManagerSingleton.getInstance().addObserver(sTabWindowManagerObserver);
         }
 
         return sProfileMap.getForProfile(profile, ArchivedTabModelOrchestrator::new);
@@ -355,14 +357,16 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         sSavedActivityOrchestrators.clear();
         ProfileKeyedMap<ArchivedTabModelOrchestrator> profileMap = sProfileMap;
         // This block can be called at times where sProfileMap may be null
-        // (crbug.com/335684785). Probably not necessary now that the application
-        // state listener is unregistered.
+        // (crbug.com/335684785). Probably not necessary now that the observer is unregistered.
         if (profileMap == null) return;
         // Null it out before destroying so mid-destroy lookups and re-entrant
         // calls see no live map, and #getForProfile still works if we go from
         // 1 -> 0 -> 1 activities.
         sProfileMap = null;
-        ApplicationStatus.unregisterApplicationStateListener(sApplicationStateListener);
+        TabWindowManager tabWindowManager = TabWindowManagerSingleton.getInstanceIfCreated();
+        if (tabWindowManager != null) {
+            tabWindowManager.removeObserver(sTabWindowManagerObserver);
+        }
         profileMap.destroy();
     }
 
@@ -606,11 +610,33 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
 
     /**
      * Registers an activity orchestrator so its {@link TabContentManager} and historical observer
-     * supplier are available if the archived orchestrator is initialized on demand.
+     * supplier are available if the archived orchestrator is live or initialized on demand.
      */
     public static void registerActivityOrchestrator(TabbedModeTabModelOrchestrator orchestrator) {
+        ThreadUtils.assertOnUiThread();
         if (!sSavedActivityOrchestrators.contains(orchestrator)) {
             sSavedActivityOrchestrators.add(orchestrator);
+        }
+        ArchivedTabModelOrchestrator archived =
+                getIfInstantiatedForProfile(orchestrator.getOriginalProfile());
+        if (archived != null) {
+            archived.onActivityOrchestratorRegistered(orchestrator);
+        }
+    }
+
+    @VisibleForTesting
+    void onActivityOrchestratorRegistered(TabbedModeTabModelOrchestrator orchestrator) {
+        updateTabContentManager(getTabContentManager());
+        registerHistoricalObserverSupplier(orchestrator);
+    }
+
+    private void registerHistoricalObserverSupplier(TabbedModeTabModelOrchestrator orchestrator) {
+        Profile activityProfile = orchestrator.getOriginalProfile();
+        Supplier<@Nullable TabModel> supplier =
+                orchestrator.getArchivedHistoricalObserverSupplier();
+        if ((activityProfile == null || Objects.equals(activityProfile, mProfile))
+                && supplier != null) {
+            initializeHistoricalTabModelObserver(supplier);
         }
     }
 
@@ -631,7 +657,27 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
 
     /** Unregisters an orchestrator when it's destroyed. */
     public static void unregisterTabModelOrchestrator(TabbedModeTabModelOrchestrator orchestrator) {
+        ThreadUtils.assertOnUiThread();
         sSavedActivityOrchestrators.remove(orchestrator);
+        ArchivedTabModelOrchestrator archived =
+                getIfInstantiatedForProfile(orchestrator.getOriginalProfile());
+        if (archived != null) {
+            archived.onActivityOrchestratorUnregistered(orchestrator);
+        }
+    }
+
+    @VisibleForTesting
+    void onActivityOrchestratorUnregistered(TabbedModeTabModelOrchestrator orchestrator) {
+        updateTabContentManager(getTabContentManager());
+        Supplier<@Nullable TabModel> supplier =
+                orchestrator.getArchivedHistoricalObserverSupplier();
+        if (supplier != null) {
+            removeHistoricalTabModelObserver(supplier);
+        }
+        if (mPendingRescueOrchestrators.remove(orchestrator)
+                && mPendingRescueOrchestrators.isEmpty()) {
+            maybeDestroyRescueLease();
+        }
     }
 
     public static boolean isOrchestratorRegistered(TabbedModeTabModelOrchestrator orchestrator) {
@@ -680,8 +726,18 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
             TabContentManager tabContentManager, CipherFactory cipherFactory) {
         // NullAway complains about the early return. Split the method in two so the inner method
         // is the initializer.
-        if (mInitCalled) return;
+        if (mIsDestroyed || mInitCalled) return;
         maybeCreateAndInitTabModelsInternal(tabContentManager, cipherFactory);
+    }
+
+    private void updateTabContentManager(@Nullable TabContentManager tabContentManager) {
+        if (!areTabModelsInitialized()) return;
+        if (mTabPersistencePolicy != null) {
+            mTabPersistencePolicy.setTabContentManager(tabContentManager);
+        }
+        if (getTabModel() instanceof TabCollectionTabModelImpl tabCollectionModel) {
+            tabCollectionModel.setTabContentManager(tabContentManager);
+        }
     }
 
     @EnsuresNonNull({
@@ -802,13 +858,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         mHistoricalTabModelObserver = new HistoricalTabModelObserver(model);
         mHistoricalTabModelObserver.setUndoClosureCallback(this::notifyUndoClosureObservers);
         for (TabbedModeTabModelOrchestrator activityOrchestrator : sSavedActivityOrchestrators) {
-            Profile activityProfile = activityOrchestrator.getOriginalProfile();
-            Supplier<@Nullable TabModel> supplier =
-                    activityOrchestrator.getArchivedHistoricalObserverSupplier();
-            if ((activityProfile == null || Objects.equals(activityProfile, mProfile))
-                    && supplier != null) {
-                initializeHistoricalTabModelObserver(supplier);
-            }
+            registerHistoricalObserverSupplier(activityOrchestrator);
         }
     }
 
@@ -827,6 +877,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
     }
 
     private void doDeclutterPassImpl(TabbedModeTabModelOrchestrator orchestrator) {
+        if (mIsDestroyed || orchestrator.isDestroyed()) return;
         assertNativeReady();
         if (!getTabArchiveSettings().getArchiveEnabled()) {
             orchestrator.onDeclutterPassCompleted();
@@ -842,7 +893,9 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
                                     mTabArchiver.removeObserver(this);
                                 }
                                 resumeSaveTabList(orchestrator);
-                                orchestrator.onDeclutterPassCompleted();
+                                if (!orchestrator.isDestroyed()) {
+                                    orchestrator.onDeclutterPassCompleted();
+                                }
                             };
 
                     @Override
@@ -877,17 +930,11 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
     public void rescueArchivedTabs(TabbedModeTabModelOrchestrator orchestrator) {
         ThreadUtils.assertOnUiThread();
         if (mRescueTabsCalled) {
-            if (mRescueTabsInProgress) {
-                mPendingRescueOrchestrators.add(orchestrator);
-            } else {
-                orchestrator.onRescueArchivedTabsCompleted();
-            }
+            orchestrator.onRescueArchivedTabsCompleted();
             return;
         }
         assertCreated();
-        mRescueTabsCalled = true;
-        mRescueTabsInProgress = true;
-        mPendingRescueOrchestrators.add(orchestrator);
+        if (!mPendingRescueOrchestrators.add(orchestrator)) return;
         if (mRescueLease == null) {
             mRescueLease = acquireLease(LeaseReason.RESCUE_ARCHIVED_TABS);
         }
@@ -902,6 +949,13 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
 
     private void rescueArchivedTabsImpl(
             TabModelSelector selector, TabbedModeTabModelOrchestrator orchestrator) {
+        if (mIsDestroyed
+                || mRescueTabsCalled
+                || orchestrator.isDestroyed()
+                || !mPendingRescueOrchestrators.contains(orchestrator)) {
+            return;
+        }
+        mRescueTabsCalled = true;
         assertNativeReady();
         pauseSaveTabList(orchestrator);
         mTabArchiver.rescueArchivedTabs(
@@ -911,13 +965,14 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
     }
 
     private void finishRescueArchivedTabs() {
-        mRescueTabsInProgress = false;
         List<TabbedModeTabModelOrchestrator> pendingOrchestrators =
                 new ArrayList<>(mPendingRescueOrchestrators);
         mPendingRescueOrchestrators.clear();
         maybeDestroyRescueLease();
         for (TabbedModeTabModelOrchestrator pendingOrchestrator : pendingOrchestrators) {
-            pendingOrchestrator.onRescueArchivedTabsCompleted();
+            if (!pendingOrchestrator.isDestroyed()) {
+                pendingOrchestrator.onRescueArchivedTabsCompleted();
+            }
         }
     }
 
@@ -1323,7 +1378,9 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         if (mTabPersistentStore != null) {
             mTabPersistentStore.resumeSaveTabList();
         }
-        orchestrator.getTabPersistentStore().resumeSaveTabList();
+        if (!orchestrator.isDestroyed()) {
+            orchestrator.getTabPersistentStore().resumeSaveTabList();
+        }
     }
 
     // Testing-specific methods
@@ -1336,7 +1393,6 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
 
     public void resetRescueArchivedTabsForTesting() {
         mRescueTabsCalled = false;
-        mRescueTabsInProgress = false;
         mPendingRescueOrchestrators.clear();
     }
 
@@ -1372,6 +1428,11 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
 
     public void setTabArchiverForTesting(TabArchiver tabArchiver) {
         mTabArchiver = tabArchiver;
+    }
+
+    void setHistoricalTabModelObserverForTesting(
+            @Nullable HistoricalTabModelObserver historicalTabModelObserver) {
+        mHistoricalTabModelObserver = historicalTabModelObserver;
     }
 
     public void setTabGroupSyncServiceForTesting(TabGroupSyncService tabGroupSyncService) {
