@@ -78,6 +78,7 @@
 #include "sandbox/policy/features.h"
 #include "services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom.h"
 #include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/network_service_buildflags.h"
 #include "services/network/public/cpp/network_switches.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/simple_url_loader.h"
@@ -860,8 +861,10 @@ void FlushCookies(
 }
 
 mojo::PendingRemote<network::mojom::NetworkContext>
-CreateNetworkContextForPaths(network::mojom::NetworkContextFilePathsPtr paths,
-                             const base::FilePath& cache_path) {
+CreateNetworkContextForPaths(
+    network::mojom::NetworkContextFilePathsPtr paths,
+    const base::FilePath& cache_path,
+    [[maybe_unused]] bool enable_sct_auditing = false) {
   network::mojom::NetworkContextParamsPtr context_params =
       network::mojom::NetworkContextParams::New();
   context_params->file_paths = std::move(paths);
@@ -871,6 +874,12 @@ CreateNetworkContextForPaths(network::mojom::NetworkContextFilePathsPtr paths,
   context_params->enable_encrypted_cookies = false;
   context_params->http_cache_enabled = true;
   context_params->file_paths->http_cache_directory = cache_path;
+#if BUILDFLAG(IS_CT_SUPPORTED)
+  if (enable_sct_auditing) {
+    context_params->sct_auditing_mode =
+        network::mojom::SCTAuditingMode::kEnhancedSafeBrowsingReporting;
+  }
+#endif  // BUILDFLAG(IS_CT_SUPPORTED)
 
 #if BUILDFLAG(IS_WIN)
   // TODO(crbug.com/377940976): Remove this once the background sequence runner
@@ -948,6 +957,8 @@ static const base::FilePath::CharType kCookieDatabaseName[] =
     FILE_PATH_LITERAL("TestCookies");
 static const base::FilePath::CharType kDeviceBoundSessionsDatabaseName[] =
     FILE_PATH_LITERAL("TestDeviceBoundSessions");
+static const base::FilePath::CharType kSCTAuditingPendingReportsFileName[] =
+    FILE_PATH_LITERAL("TestSCTAuditingPendingReports");
 static const base::FilePath::CharType kNetworkSubpath[] =
     FILE_PATH_LITERAL("Network");
 
@@ -1491,6 +1502,92 @@ IN_PROC_BROWSER_TEST_F(MAYBE_NetworkServiceDataMigrationBrowserTest,
   EXPECT_FALSE(base::PathExists(sql::Database::JournalPath(new_db)));
   EXPECT_FALSE(base::PathExists(old_db));
   EXPECT_FALSE(base::PathExists(sql::Database::JournalPath(old_db)));
+}
+
+// Creates a network context that reads from `dir`/Network, migrating from
+// `dir`, and waits until the migration has finished. Enables SCT auditing so
+// `SCTAuditingHandler::SetMode()` does not clear the persisted pending reports
+// file on startup.
+void MigrateSCTAuditingPendingReportsIn(const base::FilePath& dir) {
+  auto file_paths = network::mojom::NetworkContextFilePaths::New();
+  file_paths->data_directory = dir.Append(kNetworkSubpath);
+  file_paths->unsandboxed_data_path = dir;
+  file_paths->cookie_database_name = base::FilePath(kCookieDatabaseName);
+  file_paths->sct_auditing_pending_reports_file_name =
+      base::FilePath(kSCTAuditingPendingReportsFileName);
+  file_paths->trigger_migration = true;
+
+  mojo::Remote<network::mojom::NetworkContext> network_context(
+      CreateNetworkContextForPaths(std::move(file_paths),
+                                   dir.Append(FILE_PATH_LITERAL("Cache")),
+                                   /*enable_sct_auditing=*/true));
+  mojo::Remote<network::mojom::CookieManager> cookie_manager;
+  network_context->GetCookieManager(
+      cookie_manager.BindNewPipeAndPassReceiver());
+  GetCookies(cookie_manager);
+}
+
+// Verifies that the SCT auditing pending reports file is copied from the
+// unsandboxed data directory to the sandboxed network data directory and
+// deleted from the unsandboxed directory during migration.
+IN_PROC_BROWSER_TEST_F(MAYBE_NetworkServiceDataMigrationBrowserTest,
+                       MigratesSCTAuditingPendingReports) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+
+  base::FilePath tempdir;
+  ASSERT_TRUE(base::CreateTemporaryDirInDir(
+      shell()->web_contents()->GetBrowserContext()->GetPath(),
+      /*prefix=*/FILE_PATH_LITERAL(""), &tempdir));
+  const base::FilePath old_file =
+      tempdir.Append(kSCTAuditingPendingReportsFileName);
+  const base::FilePath new_file =
+      tempdir.Append(kNetworkSubpath)
+          .Append(kSCTAuditingPendingReportsFileName);
+  ASSERT_TRUE(base::WriteFile(old_file, "reports"));
+
+  base::HistogramTester histogram_tester;
+  MigrateSCTAuditingPendingReportsIn(tempdir);
+  histogram_tester.ExpectUniqueSample("NetworkService.GrantSandboxResult",
+                                      /*sample=kSuccess=*/0,
+                                      /*expected_bucket_count=*/1);
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(new_file, &contents));
+  EXPECT_EQ("reports", contents);
+  EXPECT_FALSE(base::PathExists(old_file));
+}
+
+// Verifies that if migration has already completed, a stale SCT auditing
+// pending reports file remaining in the unsandboxed data directory is deleted
+// without overwriting the file in the sandboxed network data directory.
+IN_PROC_BROWSER_TEST_F(MAYBE_NetworkServiceDataMigrationBrowserTest,
+                       DeletesSCTAuditingPendingReportsLeftBehind) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+
+  base::FilePath tempdir;
+  ASSERT_TRUE(base::CreateTemporaryDirInDir(
+      shell()->web_contents()->GetBrowserContext()->GetPath(),
+      /*prefix=*/FILE_PATH_LITERAL(""), &tempdir));
+  const base::FilePath network_dir = tempdir.Append(kNetworkSubpath);
+  const base::FilePath old_file =
+      tempdir.Append(kSCTAuditingPendingReportsFileName);
+  const base::FilePath new_file =
+      network_dir.Append(kSCTAuditingPendingReportsFileName);
+  ASSERT_TRUE(base::CreateDirectory(network_dir));
+  ASSERT_TRUE(base::WriteFile(network_dir.Append(kCheckpointFileName), ""));
+  ASSERT_TRUE(base::WriteFile(old_file, "stale"));
+  ASSERT_TRUE(base::WriteFile(new_file, "current"));
+
+  base::HistogramTester histogram_tester;
+  MigrateSCTAuditingPendingReportsIn(tempdir);
+  histogram_tester.ExpectUniqueSample("NetworkService.GrantSandboxResult",
+                                      /*sample=kMigrationAlreadySucceeded=*/10,
+                                      /*expected_bucket_count=*/1);
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(new_file, &contents));
+  EXPECT_EQ("current", contents);
+  EXPECT_FALSE(base::PathExists(old_file));
 }
 
 // A test where a caller specifies both `data_directory` and
