@@ -52,6 +52,10 @@ class WebState;
 // visible.
 - (void)dismissBookmarkModalController;
 
+// Tells the consumer to make the current tab (WebView or NTP) first responder
+// if there is no first responder and it is appropriate to do so.
+- (void)makeCurrentTabFirstResponderIfNeeded;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_BROWSER_VIEW_UI_BUNDLED_TAB_CONSUMER_H_

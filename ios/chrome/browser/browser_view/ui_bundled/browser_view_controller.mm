@@ -2808,6 +2808,25 @@ bool IsFullscreenNextIAEnabled() {
   [_bookmarksCoordinator dismissBookmarkModalControllerAnimated:YES];
 }
 
+- (void)makeCurrentTabFirstResponderIfNeeded {
+  web::WebState* activeWebState = self.currentWebState;
+  // If there is no first responder, try to make the NTP or WebView first
+  // responder to have it answer keyboard commands (e.g. space bar to scroll).
+  // This is too late to make the WebView first responder for some features such
+  // as the Gamepad API which requires the WebView to be first responder when
+  // the page load starts. Thus, WebView will also become first responder in
+  // `-viewDidAppear:`.
+  if (!GetFirstResponder() && activeWebState) {
+    if (IsVisibleURLNewTabPage(activeWebState)) {
+      // TODO(crbug.com/40233361): Stop lazy loading in NTPCoordinator and
+      // remove this dependency.
+      [self.ntpCoordinator.viewController becomeFirstResponder];
+    } else {
+      [activeWebState->GetWebViewProxy() becomeFirstResponder];
+    }
+  }
+}
+
 #pragma mark - TabConsumer helpers
 
 // Helper which execute and then clears `foregroundTabWasAddedCompletionBlock`

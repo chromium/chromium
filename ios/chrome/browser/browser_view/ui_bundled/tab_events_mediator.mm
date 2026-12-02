@@ -14,14 +14,12 @@
 #import "ios/chrome/browser/shared/model/web_state_list/all_web_state_observation_forwarder.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer_bridge.h"
-#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/tabs/ui_bundled/switch_to_tab_animation_view.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/side_swipe_toolbar_snapshot_providing.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_type.h"
 #import "ios/chrome/browser/url_loading/model/new_tab_animation_tab_helper.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_observer_bridge.h"
-#import "ios/web/public/ui/crw_web_view_proxy.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_observer_bridge.h"
 
@@ -104,23 +102,8 @@
 #pragma mark - CRWWebStateObserver methods.
 
 - (void)webState:(web::WebState*)webState didLoadPageWithSuccess:(BOOL)success {
-  web::WebState* currentWebState = _webStateList->GetActiveWebState();
-
-  // If there is no first responder, try to make the NTP first responder to have
-  // it answer keyboard commands (e.g. space bar to scroll). This is too late to
-  // make the WebView first responder for some features such as the Gamepad API
-  // which requires the WebView to be first responder when the page load starts.
-  // Thus, Webview will also become first responder in [BrowserViewController
-  // viewDidAppear:].
-  if (!GetFirstResponder() && currentWebState) {
-    if (IsVisibleURLNewTabPage(currentWebState)) {
-      // TODO(crbug.com/40233361): Stop lazy loading in NTPCoordinator and
-      // remove this dependency.
-      UIViewController* viewController = _ntpCoordinator.viewController;
-      [viewController becomeFirstResponder];
-    } else {
-      [currentWebState->GetWebViewProxy() becomeFirstResponder];
-    }
+  if (_webStateList->GetActiveWebState()) {
+    [self.consumer makeCurrentTabFirstResponderIfNeeded];
   }
 }
 
