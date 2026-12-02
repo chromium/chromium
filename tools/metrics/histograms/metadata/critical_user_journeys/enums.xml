@@ -71,6 +71,21 @@ This file defines enums used in Critical User Journey histograms.
 
 <!-- LINT.ThenChange(//chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h:CustomizeChromeJourneySteps) -->
 
+<!-- LINT.IfChange(FocusModeJourneySteps) -->
+
+<enum name="FocusModeJourneySteps">
+  <int value="1" label="Entered group focus via tab context menu"/>
+  <int value="2" label="Entered group focus via editor bubble"/>
+  <int value="3" label="Entered group focus via saved tab group menu"/>
+  <int value="4" label="Entered non-group focus on single tab"/>
+  <int value="5" label="Entered non-group focus on multiple tabs"/>
+  <int value="6" label="Completed focus mode session"/>
+  <int value="7" label="Exited involuntarily"/>
+  <int value="8" label="Exited early before minimum completion dwell"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h:FocusModeJourneySteps) -->
+
 <!-- LINT.IfChange(PinExtensionJourneySteps) -->
 
 <enum name="PinExtensionJourneySteps">

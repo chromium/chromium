@@ -53,6 +53,9 @@ void CriticalUserJourneyRegistry::AddJourneys() {
   tab_search_hats_params.trigger =
       metrics::kHatsSurveyTriggerTabSearchJourney;
 
+  HatsParams focus_mode_hats_params;
+  focus_mode_hats_params.trigger = metrics::kHatsSurveyTriggerFocusModeJourney;
+
   // ---------------------------------------------------------------------------
   // Existing Browser Journeys
   // ---------------------------------------------------------------------------
@@ -275,6 +278,37 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                Branch(kQrCodeSharedEventId, ShareUrlJourneySteps::kQrCodeShared)
                    .SetHatsEntryPoint("qr code")})
           .LaunchHatsSurveyOnCompletion(share_url_hats_params)
+          .Build());
+
+  // Focus Mode (Tab Group & Non-Group Selection Focus)
+  AddJourney(
+      CriticalUserJourney::Builder(&kFocusModeJourney)
+          .AddAnyOf(
+              {Branch(kFocusModeEnteredGroupViaTabContextMenuEventId,
+                      FocusModeJourneySteps::kEnteredGroupViaTabContextMenu)
+                   .SetHatsEntryPoint("group tab context menu"),
+               Branch(kFocusModeEnteredGroupViaEditorBubbleEventId,
+                      FocusModeJourneySteps::kEnteredGroupViaEditorBubble)
+                   .SetHatsEntryPoint("group editor bubble"),
+               Branch(kFocusModeEnteredGroupViaSavedGroupMenuEventId,
+                      FocusModeJourneySteps::kEnteredGroupViaSavedGroupMenu)
+                   .SetHatsEntryPoint("group saved group menu"),
+               Branch(kFocusModeEnteredSingleTabEventId,
+                      FocusModeJourneySteps::kEnteredSingleTab)
+                   .SetHatsEntryPoint("non group single tab context menu"),
+               Branch(kFocusModeEnteredMultiTabEventId,
+                      FocusModeJourneySteps::kEnteredMultiTab)
+                   .SetHatsEntryPoint("non group multi tab context menu")})
+          .SetStepTimeout(base::Hours(24))
+          .AddAnyOf({Branch(kFocusModeCompletedEventId,
+                            FocusModeJourneySteps::kCompleted),
+                     Branch(kFocusModeExitedInvoluntarilyEventId,
+                            FocusModeJourneySteps::kExitedInvoluntarily)
+                         .SetExitBranch(base::Seconds(2)),
+                     Branch(kFocusModeExitedEarlyEventId,
+                            FocusModeJourneySteps::kExitedEarly)
+                         .SetExitBranch(base::Seconds(2))})
+          .LaunchHatsSurveyOnCompletion(focus_mode_hats_params)
           .Build());
 
   // ---------------------------------------------------------------------------

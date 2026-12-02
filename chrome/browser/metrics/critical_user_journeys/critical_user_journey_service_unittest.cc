@@ -14,6 +14,7 @@
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_service_factory.h"
@@ -1001,6 +1002,235 @@ TEST_F(CriticalUserJourneyCustomizeChromeTest,
   histograms.ExpectUniqueSample(
       "CriticalUserJourney.CustomizeChromeJourney.Result",
       CriticalUserJourneySession::JourneyResult::kAbandoned, 1);
+}
+
+class FocusModeCriticalUserJourneyTest : public testing::Test {
+ public:
+  static constexpr char kResultHistogram[] =
+      "CriticalUserJourney.FocusModeJourney.Result";
+  static constexpr char kStepReachedHistogram[] =
+      "CriticalUserJourney.FocusModeJourney.StepReached";
+  static constexpr char kStepAbortedHistogram[] =
+      "CriticalUserJourney.FocusModeJourney.StepAborted";
+
+  FocusModeCriticalUserJourneyTest()
+      : feature_list_({kCriticalUserJourneyService, kFocusModeJourney}, {}) {}
+
+  void SetUp() override {
+    testing::Test::SetUp();
+    HatsServiceFactory::GetInstance()->SetTestingFactory(
+        &profile_, base::BindRepeating(&BuildMockHatsService));
+    ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+  }
+
+  void NotifyEvent(ui::TrackedElement* element,
+                   ui::CustomElementEventType event_type) {
+    ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(element,
+                                                                  event_type);
+  }
+
+  MockHatsService* mock_hats() {
+    return static_cast<MockHatsService*>(HatsServiceFactory::GetForProfile(
+        &profile_, /*create_if_necessary=*/true));
+  }
+
+  void ExpectFocusModeSurvey(SurveyStringData* out_psd) {
+    EXPECT_CALL(*mock_hats(), LaunchSurvey(kHatsSurveyTriggerFocusModeJourney,
+                                           testing::_, testing::_, testing::_,
+                                           testing::_, testing::_, testing::_))
+        .WillOnce([out_psd](auto, base::OnceClosure ok, auto, auto,
+                            const SurveyStringData& psd, auto, auto) {
+          *out_psd = psd;
+          std::move(ok).Run();
+          return HatsService::LaunchError::kNone;
+        });
+  }
+
+ protected:
+  base::test::ScopedFeatureList feature_list_;
+  content::BrowserTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  TestingProfile profile_;
+};
+
+TEST_F(FocusModeCriticalUserJourneyTest,
+       CompletedSessionsEmitExpectedHistogramsAndPsd) {
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
+
+  // A 65-minute session completes cleanly (well below the 24-hour timeout).
+  {
+    base::HistogramTester histograms;
+    SurveyStringData psd;
+    ExpectFocusModeSurvey(&psd);
+
+    NotifyEvent(&browser_view, kFocusModeEnteredGroupViaEditorBubbleEventId);
+    task_environment_.FastForwardBy(base::Minutes(65));
+    NotifyEvent(&browser_view, kFocusModeCompletedEventId);
+    task_environment_.FastForwardBy(base::TimeDelta());
+
+    histograms.ExpectUniqueSample(
+        kResultHistogram, CriticalUserJourneySession::JourneyResult::kCompleted,
+        1);
+    histograms.ExpectBucketCount(
+        kStepReachedHistogram,
+        static_cast<int>(FocusModeJourneySteps::kEnteredGroupViaEditorBubble),
+        1);
+    histograms.ExpectBucketCount(
+        kStepReachedHistogram,
+        static_cast<int>(FocusModeJourneySteps::kCompleted), 1);
+    histograms.ExpectTotalCount(
+        "CriticalUserJourney.FocusModeJourney.Step2ToStep6Duration", 1);
+    EXPECT_EQ(psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+    EXPECT_EQ(psd[kCujEntryStepKey], "group editor bubble");
+    EXPECT_EQ(psd[kCujJourneyDurationKey], ">60s");
+    testing::Mock::VerifyAndClearExpectations(mock_hats());
+  }
+
+  // Completing a non-group multi-tab session records the expected PSD label.
+  {
+    base::HistogramTester histograms;
+    SurveyStringData psd;
+    ExpectFocusModeSurvey(&psd);
+
+    NotifyEvent(&browser_view, kFocusModeEnteredMultiTabEventId);
+    task_environment_.FastForwardBy(base::Seconds(5));
+    NotifyEvent(&browser_view, kFocusModeCompletedEventId);
+    task_environment_.FastForwardBy(base::TimeDelta());
+
+    histograms.ExpectUniqueSample(
+        kResultHistogram, CriticalUserJourneySession::JourneyResult::kCompleted,
+        1);
+    histograms.ExpectBucketCount(
+        kStepReachedHistogram,
+        static_cast<int>(FocusModeJourneySteps::kEnteredMultiTab), 1);
+    histograms.ExpectBucketCount(
+        kStepReachedHistogram,
+        static_cast<int>(FocusModeJourneySteps::kCompleted), 1);
+    histograms.ExpectTotalCount(
+        "CriticalUserJourney.FocusModeJourney.Step5ToStep6Duration", 1);
+    EXPECT_EQ(psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+    EXPECT_EQ(psd[kCujEntryStepKey], "non group multi tab context menu");
+    testing::Mock::VerifyAndClearExpectations(mock_hats());
+  }
+}
+
+TEST_F(FocusModeCriticalUserJourneyTest,
+       ExitBranchesRespectDwellGateAnd24HourTimeout) {
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
+
+  // Early exit below 2s ends with kAbandonedBelowDwell and suppresses HaTS.
+  {
+    base::HistogramTester histograms;
+    EXPECT_CALL(*mock_hats(), LaunchSurvey).Times(0);
+
+    NotifyEvent(&browser_view, kFocusModeEnteredGroupViaEditorBubbleEventId);
+    task_environment_.FastForwardBy(base::Seconds(1));
+    NotifyEvent(&browser_view, kFocusModeExitedEarlyEventId);
+    task_environment_.FastForwardBy(base::TimeDelta());
+
+    histograms.ExpectUniqueSample(
+        kResultHistogram,
+        CriticalUserJourneySession::JourneyResult::kAbandonedBelowDwell, 1);
+    histograms.ExpectUniqueSample(
+        kStepAbortedHistogram,
+        static_cast<int>(FocusModeJourneySteps::kExitedEarly), 1);
+    testing::Mock::VerifyAndClearExpectations(mock_hats());
+  }
+
+  // Early exit at >= 2s records kAbandoned and launches HaTS with the editor
+  // bubble PSD label.
+  {
+    base::HistogramTester histograms;
+    SurveyStringData psd;
+    ExpectFocusModeSurvey(&psd);
+
+    NotifyEvent(&browser_view, kFocusModeEnteredGroupViaEditorBubbleEventId);
+    task_environment_.FastForwardBy(base::Seconds(10));
+    NotifyEvent(&browser_view, kFocusModeExitedEarlyEventId);
+    task_environment_.FastForwardBy(base::TimeDelta());
+
+    histograms.ExpectUniqueSample(
+        kResultHistogram, CriticalUserJourneySession::JourneyResult::kAbandoned,
+        1);
+    histograms.ExpectBucketCount(
+        kStepReachedHistogram,
+        static_cast<int>(FocusModeJourneySteps::kExitedEarly), 1);
+    histograms.ExpectTotalCount(
+        "CriticalUserJourney.FocusModeJourney.Step2ToStep8Duration", 1);
+    EXPECT_EQ(psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeAbandoned);
+    EXPECT_EQ(psd[kCujEntryStepKey], "group editor bubble");
+    testing::Mock::VerifyAndClearExpectations(mock_hats());
+  }
+
+  // Involuntary exit at >= 2s records kAbandoned and launches HaTS with the
+  // saved-group menu PSD label.
+  {
+    base::HistogramTester histograms;
+    SurveyStringData psd;
+    ExpectFocusModeSurvey(&psd);
+
+    NotifyEvent(&browser_view, kFocusModeEnteredGroupViaSavedGroupMenuEventId);
+    task_environment_.FastForwardBy(base::Seconds(45));
+    NotifyEvent(&browser_view, kFocusModeExitedInvoluntarilyEventId);
+    task_environment_.FastForwardBy(base::TimeDelta());
+
+    histograms.ExpectUniqueSample(
+        kResultHistogram, CriticalUserJourneySession::JourneyResult::kAbandoned,
+        1);
+    histograms.ExpectBucketCount(
+        kStepReachedHistogram,
+        static_cast<int>(FocusModeJourneySteps::kExitedInvoluntarily), 1);
+    histograms.ExpectTotalCount(
+        "CriticalUserJourney.FocusModeJourney.Step3ToStep7Duration", 1);
+    EXPECT_EQ(psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeAbandoned);
+    EXPECT_EQ(psd[kCujEntryStepKey], "group saved group menu");
+    testing::Mock::VerifyAndClearExpectations(mock_hats());
+  }
+
+  // Involuntary exit on a single-tab non-group session records kAbandoned with
+  // the single-tab non-group PSD label.
+  {
+    base::HistogramTester histograms;
+    SurveyStringData psd;
+    ExpectFocusModeSurvey(&psd);
+
+    NotifyEvent(&browser_view, kFocusModeEnteredSingleTabEventId);
+    task_environment_.FastForwardBy(base::Seconds(5));
+    NotifyEvent(&browser_view, kFocusModeExitedInvoluntarilyEventId);
+    task_environment_.FastForwardBy(base::TimeDelta());
+
+    histograms.ExpectUniqueSample(
+        kResultHistogram, CriticalUserJourneySession::JourneyResult::kAbandoned,
+        1);
+    histograms.ExpectBucketCount(
+        kStepReachedHistogram,
+        static_cast<int>(FocusModeJourneySteps::kExitedInvoluntarily), 1);
+    EXPECT_EQ(psd[kCujEntryStepKey], "non group single tab context menu");
+    EXPECT_EQ(psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeAbandoned);
+    testing::Mock::VerifyAndClearExpectations(mock_hats());
+  }
+
+  // Reaching the exact 24-hour step timeout records kTimeout without HaTS.
+  {
+    base::HistogramTester histograms;
+    EXPECT_CALL(*mock_hats(), LaunchSurvey).Times(0);
+
+    NotifyEvent(&browser_view, kFocusModeEnteredGroupViaTabContextMenuEventId);
+    task_environment_.FastForwardBy(base::Hours(24) - base::Seconds(1));
+    histograms.ExpectTotalCount(kResultHistogram, 0);
+    task_environment_.FastForwardBy(base::Seconds(1));
+
+    histograms.ExpectUniqueSample(
+        kResultHistogram, CriticalUserJourneySession::JourneyResult::kTimeout,
+        1);
+    histograms.ExpectUniqueSample(
+        kStepAbortedHistogram,
+        static_cast<int>(FocusModeJourneySteps::kEnteredGroupViaTabContextMenu),
+        1);
+    testing::Mock::VerifyAndClearExpectations(mock_hats());
+  }
 }
 
 }  // namespace metrics

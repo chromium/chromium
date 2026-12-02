@@ -134,6 +134,21 @@ enum class TabSearchJourneySteps {
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
+// LINT.IfChange(FocusModeJourneySteps)
+enum class FocusModeJourneySteps {
+  kEnteredGroupViaTabContextMenu = 1,
+  kEnteredGroupViaEditorBubble = 2,
+  kEnteredGroupViaSavedGroupMenu = 3,
+  kEnteredSingleTab = 4,
+  kEnteredMultiTab = 5,
+  kCompleted = 6,
+  kExitedInvoluntarily = 7,
+  kExitedEarly = 8,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:FocusModeJourneySteps)
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
 // LINT.IfChange(SettingsAppearanceThemesJourneySteps)
 enum class SettingsAppearanceThemesJourneySteps {
   kAppearanceNavClicked = 1,

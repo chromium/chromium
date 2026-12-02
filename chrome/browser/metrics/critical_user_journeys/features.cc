@@ -79,4 +79,8 @@ BASE_FEATURE(kHappinessTrackingSurveysForTabSearchJourney,
              base::FEATURE_DISABLED_BY_DEFAULT);
 const char kHatsSurveyTriggerTabSearchJourney[] = "tab-search-journey";
 
+BASE_FEATURE(kHappinessTrackingSurveysForFocusModeJourney,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+const char kHatsSurveyTriggerFocusModeJourney[] = "focus-mode-journey";
+
 }  // namespace metrics

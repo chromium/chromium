@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -38,6 +39,7 @@
 #include "chrome/browser/ui/hats/mock_hats_service.h"
 #include "chrome/browser/ui/qrcode_generator/qrcode_generator_bubble_controller.h"
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_sub_menu_model.h"
+#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/split_view_cuj_controller.h"
@@ -50,6 +52,7 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "chrome/browser/ui/views/qrcode_generator/qrcode_generator_bubble.h"
 #include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_bubble_controller.h"
+#include "chrome/browser/ui/views/test/vertical_tabs_interactive_test_mixin.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/webui/test_support/webui_interactive_test_mixin.h"
 #include "chrome/common/chrome_paths.h"
@@ -1093,5 +1096,80 @@ IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
   EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_preview; }));
 }
 #endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
+
+class FocusModeCriticalUserJourneyInteractiveTest
+    : public VerticalTabsInteractiveTestMixin<InteractiveBrowserTest> {
+ public:
+  const std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
+      override {
+    auto enabled = VerticalTabsInteractiveTestMixin<
+        InteractiveBrowserTest>::GetEnabledFeatures();
+    enabled.push_back({tabs::kTabStripUnification, {}});
+    enabled.push_back({features::kTabGroupsFocusing, {}});
+    enabled.push_back({features::kNonGroupFocus, {}});
+    enabled.push_back({kCriticalUserJourneyService, {}});
+    // Use a 0s completion dwell threshold so clicking the unfocus button
+    // deterministically completes the journey regardless of bot speed.
+    enabled.push_back(
+        {kFocusModeJourney, {{kFocusModeMinCompletionDwell.name, "0s"}}});
+    return enabled;
+  }
+
+  void VerifyCompletedViaUnfocusButton(
+      const base::HistogramTester& histograms,
+      FocusModeJourneySteps expected_entry_step) {
+    constexpr char kResult[] = "CriticalUserJourney.FocusModeJourney.Result";
+    constexpr char kStepReached[] =
+        "CriticalUserJourney.FocusModeJourney.StepReached";
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return histograms.GetBucketCount(
+                 kResult,
+                 CriticalUserJourneySession::JourneyResult::kCompleted) == 1;
+    }));
+    histograms.ExpectUniqueSample(
+        kResult, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+    histograms.ExpectBucketCount(kStepReached,
+                                 static_cast<int>(expected_entry_step), 1);
+    histograms.ExpectBucketCount(
+        kStepReached, static_cast<int>(FocusModeJourneySteps::kCompleted), 1);
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(FocusModeCriticalUserJourneyInteractiveTest,
+                       GroupFocusViaEditorBubbleAndUnfocusButton) {
+  base::HistogramTester histograms;
+  RunTestSequence(
+      ActivateSurface(kBrowserViewElementId),
+      WaitForShow(kNewTabButtonElementId), PressButton(kNewTabButtonElementId),
+      Do([this]() { browser()->GetTabStripModel()->AddToNewGroup({0, 1}); }),
+      WaitForShow(kTabGroupHeaderElementId),
+      FocusElement(kTabGroupHeaderElementId),
+      WaitForShow(kTabGroupEditorBubbleButtonElementId),
+      PressButton(kTabGroupEditorBubbleButtonElementId),
+      InAnyContext(Steps(WaitForShow(kTabGroupEditorBubbleFocusGroupButtonId),
+                         PressButton(kTabGroupEditorBubbleFocusGroupButtonId),
+                         WaitForHide(kTabGroupEditorBubbleFocusGroupButtonId))),
+      WaitForShow(kUnfocusTabGroupButtonElementId),
+      PressButton(kUnfocusTabGroupButtonElementId),
+      WaitForHide(kUnfocusTabGroupButtonElementId));
+  VerifyCompletedViaUnfocusButton(
+      histograms, FocusModeJourneySteps::kEnteredGroupViaEditorBubble);
+}
+
+IN_PROC_BROWSER_TEST_F(FocusModeCriticalUserJourneyInteractiveTest,
+                       NonGroupFocusViaTabContextMenuAndUnfocusButton) {
+  base::HistogramTester histograms;
+  RunTestSequence(ActivateSurface(kBrowserViewElementId),
+                  WaitForShow(kNewTabButtonElementId),
+                  PressButton(kNewTabButtonElementId), Do([this]() {
+                    browser()->GetTabStripModel()->ExecuteContextMenuCommand(
+                        0, TabStripModel::CommandToggleFocusGroup);
+                  }),
+                  WaitForShow(kUnfocusTabGroupButtonElementId),
+                  PressButton(kUnfocusTabGroupButtonElementId),
+                  WaitForHide(kUnfocusTabGroupButtonElementId));
+  VerifyCompletedViaUnfocusButton(histograms,
+                                  FocusModeJourneySteps::kEnteredSingleTab);
+}
 
 }  // namespace metrics
