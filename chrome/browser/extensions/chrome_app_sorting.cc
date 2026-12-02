@@ -627,7 +627,9 @@ void ChromeAppSorting::InitializePageOrdinalMap(
 
     // Ensure that the web store app still isn't found in this list, since
     // it is added after this loop.
-    CHECK(*ext_it != kWebStoreAppId, base::NotFatalUntil::M161);
+    // TODO(crbug.com/589308107): CHECK-exclusion: Convert to a CHECK once we
+    // are confident it won't be triggered.
+    DCHECK(*ext_it != kWebStoreAppId);
     CHECK(*ext_it != app_constants::kChromeAppId, base::NotFatalUntil::M161);
   }
 
