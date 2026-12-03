@@ -5686,9 +5686,6 @@ crbug.com/535451658 http/tests/devtools/console/shadow-element.js [ Failure Pass
 crbug.com/545412300 http/tests/devtools/a11y-axe-core/sources/scope-pane-a11y-test.js [ Failure Pass ]
 crbug.com/545412300 http/tests/devtools/sources/debugger/debugger-scope-resolve-this.js [ Failure Pass ]
 
-# Temporarily disabled to land https://crrev.com/c/8859943
-crbug.com/588590120 http/tests/wasm_streaming/regression860637.html [ Failure Pass ]
-
 # These tests expose issues with host defined options. The way in which they expose those issues is changing
 crbug.com/409953792 external/wpt/html/semantics/scripting-1/the-script-element/module/dynamic-import/code-cache-nonce.html [ Failure Pass ]
 crbug.com/409953792 external/wpt/html/semantics/scripting-1/the-script-element/module/dynamic-import/code-cache-base-url.html [ Failure Pass ]
