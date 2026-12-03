@@ -2010,8 +2010,6 @@ void PopulateServiceWorkerBinders(ServiceWorkerHost* host,
       &RenderProcessHostImpl::BindVideoDecodePerfHistory, host));
   map->Add<media::mojom::WebrtcVideoPerfHistory>(BindServiceWorkerReceiver(
       &RenderProcessHostImpl::BindWebrtcVideoPerfHistory, host));
-  map->Add<blink::mojom::PushMessaging>(BindServiceWorkerReceiver(
-      &RenderProcessHostImpl::BindPushMessaging, host));
 }
 
 void PopulateBinderMapWithContext(
@@ -2043,6 +2041,8 @@ void PopulateBinderMapWithContext(
   map->Add<blink::mojom::PeriodicBackgroundSyncService>(
       BindServiceWorkerReceiverForStorageKey(
           &RenderProcessHostImpl::CreatePeriodicSyncService, host));
+  map->Add<blink::mojom::PushMessaging>(BindServiceWorkerReceiverForStorageKey(
+      &RenderProcessHostImpl::BindPushMessaging, host));
   map->Add<blink::mojom::IDBFactory>(
       BindServiceWorkerReceiverForStorageKeyAndBucketContext(
           &RenderProcessHostImpl::BindIndexedDB, host));

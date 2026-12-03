@@ -2890,9 +2890,11 @@ void RenderProcessHostImpl::CreatePeriodicSyncService(
 }
 
 void RenderProcessHostImpl::BindPushMessaging(
+    const blink::StorageKey& storage_key,
     mojo::PendingReceiver<blink::mojom::PushMessaging> receiver) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M152);
-  push_messaging_manager_->AddPushMessagingReceiver(std::move(receiver));
+  push_messaging_manager_->AddPushMessagingReceiver(std::move(receiver),
+                                                    storage_key);
 }
 
 #if BUILDFLAG(IS_P2P_ENABLED)

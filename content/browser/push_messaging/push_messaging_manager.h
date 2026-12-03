@@ -8,17 +8,19 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
-#include "base/gtest_prod_util.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "content/browser/bad_message.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/permission_result.h"
 #include "content/public/browser/push_messaging_service.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 #include "third_party/blink/public/mojom/push_messaging/push_messaging.mojom.h"
 #include "url/gurl.h"
@@ -35,6 +37,7 @@ class Origin;
 namespace content {
 
 class PushMessagingService;
+class RenderFrameHost;
 class RenderProcessHost;
 class ServiceWorkerContextWrapper;
 
@@ -46,11 +49,17 @@ inline constexpr char kPushSenderIdServiceWorkerKey[] = "push_sender_id";
 inline constexpr char kPushRegistrationIdServiceWorkerKey[] =
     "push_registration_id";
 
-// Owned by RenderFrameHostImpl (if `this` handles requests from a document) or
+// Owned by DocumentUserData (if `this` handles requests from a document) or
 // RenderProcessHostImpl (if `this` handles requests from a service worker).
 // Lives on the UI thread.
 class CONTENT_EXPORT PushMessagingManager : public blink::mojom::PushMessaging {
  public:
+  // Returns the PushMessagingManager associated with the current document in
+  // `render_frame_host`, lazily creating one if needed. The instance is
+  // destroyed when a new document commits in the RenderFrameHost.
+  static PushMessagingManager* GetOrCreateForCurrentDocument(
+      RenderFrameHost* render_frame_host);
+
   PushMessagingManager(
       RenderProcessHost& render_process_host,
       int render_frame_id,
@@ -62,7 +71,8 @@ class CONTENT_EXPORT PushMessagingManager : public blink::mojom::PushMessaging {
   ~PushMessagingManager() override;
 
   void AddPushMessagingReceiver(
-      mojo::PendingReceiver<blink::mojom::PushMessaging> receiver);
+      mojo::PendingReceiver<blink::mojom::PushMessaging> receiver,
+      const blink::StorageKey& storage_key);
 
   base::WeakPtr<PushMessagingManager> AsWeakPtr() {
     return weak_factory_.GetWeakPtr();
@@ -79,9 +89,9 @@ class CONTENT_EXPORT PushMessagingManager : public blink::mojom::PushMessaging {
                        GetSubscriptionCallback callback) override;
 
  private:
-  FRIEND_TEST_ALL_PREFIXES(PushMessagingManagerTest,
-                           TimeOfCheckToTimeOfUse_OriginSecurityCheck);
+  friend class PushMessagingManagerTest;
 
+  struct DocumentPushMessagingManagerHolder;
   struct RegisterData;
 
   void Register(RegisterData data);
@@ -162,8 +172,26 @@ class CONTENT_EXPORT PushMessagingManager : public blink::mojom::PushMessaging {
   void DidGetSubscription(
       GetSubscriptionCallback callback,
       int64_t service_worker_registration_id,
+      const blink::StorageKey& requesting_storage_key,
+      mojo::ReceiverId receiver_id,
       const std::vector<std::string>& push_subscription_id_and_sender_info,
       blink::ServiceWorkerStatusCode service_worker_status);
+
+  // Validates that the process may access `registration_storage_key`'s origin
+  // and that `requesting_storage_key` (the key the receiver was bound with)
+  // exactly matches `registration_storage_key`. Reports the corresponding bad
+  // message and removes `receiver_id` on failure.
+  bool ValidateCallerStorageKey(
+      const blink::StorageKey& registration_storage_key,
+      const blink::StorageKey& requesting_storage_key,
+      mojo::ReceiverId receiver_id,
+      bad_message::BadMessageReason invalid_origin_reason,
+      bad_message::BadMessageReason invalid_storage_key_reason);
+
+  // Removes the receiver first, so the pending reply callback can be dropped
+  // safely. `receiver_id` may refer to a receiver that is already gone.
+  void ReportBadMessageAndRemoveReceiver(bad_message::BadMessageReason reason,
+                                         mojo::ReceiverId receiver_id);
 
   // Returns whether this is a frame-bound instance whose owning frame is nested
   // within a fenced frame.
@@ -183,7 +211,7 @@ class CONTENT_EXPORT PushMessagingManager : public blink::mojom::PushMessaging {
   // Whether the PushMessagingService was available when constructed.
   const bool service_available_;
 
-  mojo::ReceiverSet<blink::mojom::PushMessaging> receivers_;
+  mojo::ReceiverSet<blink::mojom::PushMessaging, blink::StorageKey> receivers_;
 
   base::WeakPtrFactory<PushMessagingManager> weak_factory_{this};
 };

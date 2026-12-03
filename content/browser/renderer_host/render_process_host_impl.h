@@ -835,6 +835,7 @@ class CONTENT_EXPORT RenderProcessHostImpl
   // Binds `receiver` to the `PushMessagingManager` instance owned by the
   // render process host, and is used by workers via `BrowserInterfaceBroker`.
   void BindPushMessaging(
+      const blink::StorageKey& storage_key,
       mojo::PendingReceiver<blink::mojom::PushMessaging> receiver);
 
 #if BUILDFLAG(IS_FUCHSIA)

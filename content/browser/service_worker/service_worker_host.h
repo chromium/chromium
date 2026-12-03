@@ -154,6 +154,11 @@ class CONTENT_EXPORT ServiceWorkerHost : public BucketContext,
 
   RenderProcessHost* GetProcessHost() const;
 
+  mojo::Receiver<blink::mojom::BrowserInterfaceBroker>&
+  browser_interface_broker_receiver_for_testing() {
+    return broker_receiver_;
+  }
+
  private:
   void OnRestrictedCookieManagerDisconnected(mojo::ReceiverId receiver_id);
 

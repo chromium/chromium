@@ -443,6 +443,9 @@ enum BadMessageReason {
   BIBI_BIND_WEBOTP_SERVICE_BLOCKED_BY_PERMISSIONS_POLICY = 413,
   RFHI_WEBMCP_INVALID_INVOCATION_ID = 414,
   RFH_CREATE_NEW_WINDOW_INVALID_ALWAYS_ON_TOP = 415,
+  PMM_SUBSCRIBE_INVALID_STORAGE_KEY = 416,
+  PMM_UNSUBSCRIBE_INVALID_STORAGE_KEY = 417,
+  PMM_GET_SUBSCRIPTION_INVALID_STORAGE_KEY = 418,
 
   // Please add new elements here. The naming convention is abbreviated class
   // name (e.g. RenderFrameHost becomes RFH) plus a unique description of the

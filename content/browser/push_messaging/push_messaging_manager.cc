@@ -29,10 +29,13 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/child_process_host.h"
+#include "content/public/browser/document_user_data.h"
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_descriptor_util.h"
 #include "content/public/browser/permission_request_description.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/common/content_switches.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
@@ -140,6 +143,36 @@ struct PushMessagingManager::RegisterData {
   bool user_gesture;
 };
 
+// A holder owning a document-associated PushMessagingManager. A holder is used
+// because PushMessagingManager itself can't inherit from DocumentUserData, as
+// it can also be owned by RenderProcessHostImpl for service workers.
+struct PushMessagingManager::DocumentPushMessagingManagerHolder
+    : public DocumentUserData<DocumentPushMessagingManagerHolder> {
+  explicit DocumentPushMessagingManagerHolder(RenderFrameHost* rfh)
+      : DocumentUserData<DocumentPushMessagingManagerHolder>(rfh),
+        push_messaging_manager(
+            *rfh->GetProcess(),
+            rfh->GetRoutingID(),
+            base::WrapRefCounted(static_cast<ServiceWorkerContextWrapper*>(
+                rfh->GetStoragePartition()->GetServiceWorkerContext()))) {}
+
+  PushMessagingManager push_messaging_manager;
+
+  DOCUMENT_USER_DATA_KEY_DECL();
+};
+
+DOCUMENT_USER_DATA_KEY_IMPL(
+    PushMessagingManager::DocumentPushMessagingManagerHolder);
+
+// static
+PushMessagingManager* PushMessagingManager::GetOrCreateForCurrentDocument(
+    RenderFrameHost* render_frame_host) {
+  CHECK(render_frame_host);
+  return &DocumentPushMessagingManagerHolder::GetOrCreateForCurrentDocument(
+              render_frame_host)
+              ->push_messaging_manager;
+}
+
 PushMessagingManager::PushMessagingManager(
     RenderProcessHost& render_process_host,
     int render_frame_id,
@@ -156,8 +189,35 @@ PushMessagingManager::PushMessagingManager(
 PushMessagingManager::~PushMessagingManager() {}
 
 void PushMessagingManager::AddPushMessagingReceiver(
-    mojo::PendingReceiver<blink::mojom::PushMessaging> receiver) {
-  receivers_.Add(this, std::move(receiver));
+    mojo::PendingReceiver<blink::mojom::PushMessaging> receiver,
+    const blink::StorageKey& storage_key) {
+  receivers_.Add(this, std::move(receiver), storage_key);
+}
+
+bool PushMessagingManager::ValidateCallerStorageKey(
+    const blink::StorageKey& registration_storage_key,
+    const blink::StorageKey& requesting_storage_key,
+    mojo::ReceiverId receiver_id,
+    bad_message::BadMessageReason invalid_origin_reason,
+    bad_message::BadMessageReason invalid_storage_key_reason) {
+  if (!ChildProcessSecurityPolicyImpl::GetInstance()->CanAccessDataForOrigin(
+          render_process_host_->GetDeprecatedID(),
+          registration_storage_key.origin())) {
+    ReportBadMessageAndRemoveReceiver(invalid_origin_reason, receiver_id);
+    return false;
+  }
+  if (requesting_storage_key != registration_storage_key) {
+    ReportBadMessageAndRemoveReceiver(invalid_storage_key_reason, receiver_id);
+    return false;
+  }
+  return true;
+}
+
+void PushMessagingManager::ReportBadMessageAndRemoveReceiver(
+    bad_message::BadMessageReason reason,
+    mojo::ReceiverId receiver_id) {
+  receivers_.Remove(receiver_id);
+  bad_message::ReceivedBadMessage(&*render_process_host_, reason);
 }
 
 bool PushMessagingManager::IsRequestFromFencedFrame() const {
@@ -179,8 +239,9 @@ void PushMessagingManager::Subscribe(
   // frames and thrown an exception in blink::PushManager. Ignore the request
   // and mark it as bad if it didn't happen for some reason.
   if (IsRequestFromFencedFrame()) {
-    bad_message::ReceivedBadMessage(&*render_process_host_,
-                                    bad_message::PMM_SUBSCRIBE_IN_FENCED_FRAME);
+    ReportBadMessageAndRemoveReceiver(
+        bad_message::PMM_SUBSCRIBE_IN_FENCED_FRAME,
+        receivers_.current_receiver());
     return;
   }
 
@@ -201,8 +262,24 @@ void PushMessagingManager::Subscribe(
   scoped_refptr<ServiceWorkerRegistration> service_worker_registration =
       service_worker_context_->GetLiveRegistration(
           data.service_worker_registration_id);
-  if (!service_worker_registration ||
-      !service_worker_registration->active_version()) {
+  if (!service_worker_registration) {
+    SendSubscriptionError(
+        std::move(data),
+        blink::mojom::PushRegistrationStatus::NO_SERVICE_WORKER);
+    return;
+  }
+
+  const blink::StorageKey& storage_key = service_worker_registration->key();
+
+  if (!ValidateCallerStorageKey(
+          storage_key, receivers_.current_context(),
+          receivers_.current_receiver(),
+          bad_message::PMM_SUBSCRIBE_INVALID_ORIGIN,
+          bad_message::PMM_SUBSCRIBE_INVALID_STORAGE_KEY)) {
+    return;
+  }
+
+  if (!service_worker_registration->active_version()) {
     SendSubscriptionError(
         std::move(data),
         blink::mojom::PushRegistrationStatus::NO_SERVICE_WORKER);
@@ -216,17 +293,9 @@ void PushMessagingManager::Subscribe(
   // own registration.
   if (service_worker_registration->ancestor_frame_type() ==
       blink::mojom::AncestorFrameType::kFencedFrame) {
-    bad_message::ReceivedBadMessage(render_process_host_->GetID(),
-                                    bad_message::PMM_SUBSCRIBE_IN_FENCED_FRAME);
-    return;
-  }
-
-  const blink::StorageKey& storage_key = service_worker_registration->key();
-
-  if (!ChildProcessSecurityPolicyImpl::GetInstance()->CanAccessDataForOrigin(
-          render_process_host_->GetDeprecatedID(), storage_key.origin())) {
-    bad_message::ReceivedBadMessage(&*render_process_host_,
-                                    bad_message::PMM_SUBSCRIBE_INVALID_ORIGIN);
+    ReportBadMessageAndRemoveReceiver(
+        bad_message::PMM_SUBSCRIBE_IN_FENCED_FRAME,
+        receivers_.current_receiver());
     return;
   }
 
@@ -538,8 +607,9 @@ void PushMessagingManager::Unsubscribe(int64_t service_worker_registration_id,
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
 
   if (IsRequestFromFencedFrame()) {
-    bad_message::ReceivedBadMessage(
-        &*render_process_host_, bad_message::PMM_UNSUBSCRIBE_IN_FENCED_FRAME);
+    ReportBadMessageAndRemoveReceiver(
+        bad_message::PMM_UNSUBSCRIBE_IN_FENCED_FRAME,
+        receivers_.current_receiver());
     return;
   }
 
@@ -559,12 +629,13 @@ void PushMessagingManager::Unsubscribe(int64_t service_worker_registration_id,
     return;
   }
 
-  const url::Origin& origin = service_worker_registration->key().origin();
+  const blink::StorageKey& storage_key = service_worker_registration->key();
 
-  if (!ChildProcessSecurityPolicyImpl::GetInstance()->CanAccessDataForOrigin(
-          render_process_host_->GetDeprecatedID(), origin)) {
-    bad_message::ReceivedBadMessage(
-        &*render_process_host_, bad_message::PMM_UNSUBSCRIBE_INVALID_ORIGIN);
+  if (!ValidateCallerStorageKey(
+          storage_key, receivers_.current_context(),
+          receivers_.current_receiver(),
+          bad_message::PMM_UNSUBSCRIBE_INVALID_ORIGIN,
+          bad_message::PMM_UNSUBSCRIBE_INVALID_STORAGE_KEY)) {
     return;
   }
 
@@ -580,8 +651,8 @@ void PushMessagingManager::Unsubscribe(int64_t service_worker_registration_id,
   }
 
   push_service->Unsubscribe(
-      blink::mojom::PushUnregistrationReason::JAVASCRIPT_API, origin.GetURL(),
-      service_worker_registration_id,
+      blink::mojom::PushUnregistrationReason::JAVASCRIPT_API,
+      storage_key.origin().GetURL(), service_worker_registration_id,
       base::BindOnce(&PushMessagingManager::DidUnregister, AsWeakPtr(),
                      std::move(callback)));
 }
@@ -626,9 +697,9 @@ void PushMessagingManager::GetSubscription(
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
 
   if (IsRequestFromFencedFrame()) {
-    bad_message::ReceivedBadMessage(
-        &*render_process_host_,
-        bad_message::PMM_GET_SUBSCRIPTION_IN_FENCED_FRAME);
+    ReportBadMessageAndRemoveReceiver(
+        bad_message::PMM_GET_SUBSCRIPTION_IN_FENCED_FRAME,
+        receivers_.current_receiver());
     return;
   }
 
@@ -639,18 +710,27 @@ void PushMessagingManager::GetSubscription(
     return;
   }
 
+  const blink::StorageKey& requesting_storage_key =
+      receivers_.current_context();
+  const mojo::ReceiverId receiver_id = receivers_.current_receiver();
+
   scoped_refptr<ServiceWorkerRegistration> registration =
       service_worker_context_->GetLiveRegistration(
           service_worker_registration_id);
-  if (registration) {
-    if (!ChildProcessSecurityPolicyImpl::GetInstance()->CanAccessDataForOrigin(
-            render_process_host_->GetDeprecatedID(),
-            registration->key().origin())) {
-      bad_message::ReceivedBadMessage(
-          &*render_process_host_,
-          bad_message::PMM_GET_SUBSCRIPTION_INVALID_ORIGIN);
-      return;
-    }
+  if (!registration) {
+    std::move(callback).Run(
+        blink::mojom::PushGetRegistrationStatus::REGISTRATION_NOT_FOUND,
+        /*subscription=*/nullptr);
+    RecordGetRegistrationStatus(
+        blink::mojom::PushGetRegistrationStatus::REGISTRATION_NOT_FOUND);
+    return;
+  }
+
+  if (!ValidateCallerStorageKey(
+          registration->key(), requesting_storage_key, receiver_id,
+          bad_message::PMM_GET_SUBSCRIPTION_INVALID_ORIGIN,
+          bad_message::PMM_GET_SUBSCRIPTION_INVALID_STORAGE_KEY)) {
+    return;
   }
 
   service_worker_context_->GetRegistrationUserData(
@@ -658,12 +738,15 @@ void PushMessagingManager::GetSubscription(
       {kPushRegistrationIdServiceWorkerKey, kPushSenderIdServiceWorkerKey},
       base::BindOnce(&PushMessagingManager::DidGetSubscription,
                      weak_factory_.GetWeakPtr(), std::move(callback),
-                     service_worker_registration_id));
+                     service_worker_registration_id, requesting_storage_key,
+                     receiver_id));
 }
 
 void PushMessagingManager::DidGetSubscription(
     GetSubscriptionCallback callback,
     int64_t service_worker_registration_id,
+    const blink::StorageKey& requesting_storage_key,
+    mojo::ReceiverId receiver_id,
     const std::vector<std::string>&
         push_subscription_id_and_application_server_key,
     blink::ServiceWorkerStatusCode service_worker_status) {
@@ -697,19 +780,16 @@ void PushMessagingManager::DidGetSubscription(
         break;
       }
 
-      const url::Origin& origin = registration->key().origin();
-
-      // Verify CanAccessDataForOrigin(), potentially a second time.
-      // GetSubscription() attempts this call earlier, but continues if
-      // registration is dormant. At this point it is required.
-      if (!ChildProcessSecurityPolicyImpl::GetInstance()
-               ->CanAccessDataForOrigin(render_process_host_->GetDeprecatedID(),
-                                        origin)) {
-        bad_message::ReceivedBadMessage(
-            &*render_process_host_,
-            bad_message::PMM_GET_SUBSCRIPTION_INVALID_ORIGIN);
+      // Re-verify caller StorageKey and CanAccessDataForOrigin() after the
+      // asynchronous database lookup as defense-in-depth.
+      if (!ValidateCallerStorageKey(
+              registration->key(), requesting_storage_key, receiver_id,
+              bad_message::PMM_GET_SUBSCRIPTION_INVALID_ORIGIN,
+              bad_message::PMM_GET_SUBSCRIPTION_INVALID_STORAGE_KEY)) {
         return;
       }
+
+      const url::Origin& origin = registration->key().origin();
 
       GetSubscriptionInfo(
           origin, service_worker_registration_id, application_server_key,

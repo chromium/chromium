@@ -15937,14 +15937,8 @@ void RenderFrameHostImpl::GetWebAuthenticationService(
 
 void RenderFrameHostImpl::GetPushMessaging(
     mojo::PendingReceiver<blink::mojom::PushMessaging> receiver) {
-  if (!push_messaging_manager_) {
-    auto* rph = GetProcess();
-    push_messaging_manager_ = std::make_unique<PushMessagingManager>(
-        *rph, routing_id_,
-        base::WrapRefCounted(GetStoragePartition()->GetServiceWorkerContext()));
-  }
-
-  push_messaging_manager_->AddPushMessagingReceiver(std::move(receiver));
+  PushMessagingManager::GetOrCreateForCurrentDocument(this)
+      ->AddPushMessagingReceiver(std::move(receiver), GetStorageKey());
 }
 
 bool IsInitialSynchronousAboutBlankCommit(const GURL& url,

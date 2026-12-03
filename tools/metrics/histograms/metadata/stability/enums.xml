@@ -604,6 +604,9 @@ Called by update_bad_message_reasons.py.-->
       label="BIBI_BIND_WEBOTP_SERVICE_BLOCKED_BY_PERMISSIONS_POLICY"/>
   <int value="414" label="RFHI_WEBMCP_INVALID_INVOCATION_ID"/>
   <int value="415" label="RFH_CREATE_NEW_WINDOW_INVALID_ALWAYS_ON_TOP"/>
+  <int value="416" label="PMM_SUBSCRIBE_INVALID_STORAGE_KEY"/>
+  <int value="417" label="PMM_UNSUBSCRIBE_INVALID_STORAGE_KEY"/>
+  <int value="418" label="PMM_GET_SUBSCRIPTION_INVALID_STORAGE_KEY"/>
 </enum>
 
 <enum name="BadMessageReasonExtensions">
