@@ -193,6 +193,8 @@ public final class BaseCustomTabRootUiCoordinatorUnitTest {
     @Mock private ToolbarManager mToolbarManager;
     @Mock private WebsitePreferenceBridge.Natives mWebsitePreferenceBridgeJniMock;
     @Mock private Tracker mTracker;
+    @Mock private CustomTabsConnection mCustomTabsConnection;
+    @Mock private Profile mOtrProfile;
 
     private final View mMenuButtonView = new View(ContextUtils.getApplicationContext());
     private final SettableMonotonicObservableSupplier<EphemeralTabCoordinator>
@@ -565,6 +567,30 @@ public final class BaseCustomTabRootUiCoordinatorUnitTest {
         assertNotNull(
                 "DesktopSiteSettingsIphController should be created for Custom Tab.",
                 mBaseCustomTabRootUiCoordinator.getDesktopSiteSettingsIphControllerForTesting());
+    }
+
+    @Test
+    public void testOnDeferredStartup_UpdateAppAccountForAccountPreview() {
+        CustomTabsConnection.setInstanceForTesting(mCustomTabsConnection);
+
+        mBaseCustomTabRootUiCoordinator.onDeferredStartup();
+        mProfileSupplier.set(mProfile);
+
+        verify(mCustomTabsConnection)
+                .updateAppAccountForAccountPreview(mProfile, mBrowserServicesIntentDataProvider);
+    }
+
+    @Test
+    public void testOnDeferredStartup_UpdateAppAccountPassesSelectedProfile() {
+        CustomTabsConnection.setInstanceForTesting(mCustomTabsConnection);
+        when(mOtrProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mOtrProfile.isOffTheRecord()).thenReturn(true);
+
+        mBaseCustomTabRootUiCoordinator.onDeferredStartup();
+        mProfileSupplier.set(mOtrProfile);
+
+        verify(mCustomTabsConnection)
+                .updateAppAccountForAccountPreview(mOtrProfile, mBrowserServicesIntentDataProvider);
     }
 
     @Test
