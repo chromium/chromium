@@ -4,19 +4,27 @@
 
 package org.chromium.chrome.browser.tabmodel;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import androidx.annotation.IntDef;
 
 import com.google.errorprone.annotations.RestrictedApi;
 
+import org.chromium.base.supplier.NonNullObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.LookAheadObservableSupplier;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.components.split_tabs.SplitTabId;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Tracks the foreground tab(s) in a {@link TabModel}.
@@ -70,15 +78,32 @@ final class ForegroundTabs {
         boolean clearUnlessContains(@Nullable Tab tab);
     }
 
+    /** Callback interface to look up {@link SplitTabData} for a {@link SplitTabId}. */
+    @FunctionalInterface
+    interface SplitTabDataProvider {
+        /**
+         * Returns the {@link SplitTabData} for {@code splitTabId}, or {@code null} if not found.
+         *
+         * @param splitTabId The {@link SplitTabId} to look up.
+         */
+        @Nullable SplitTabData get(SplitTabId splitTabId);
+    }
+
     private final MultiSelectionClearer mMultiSelectionClearer;
+    private final SplitTabDataProvider mSplitTabDataProvider;
     private final SettableLookAheadObservableSupplier<Tab> mActiveTabSupplier =
             new SettableLookAheadObservableSupplier<>();
+    private final SettableNonNullObservableSupplier<List<Tab>> mForegroundTabsSupplier =
+            ObservableSuppliers.createNonNull(Collections.emptyList());
 
     @RestrictedApi(
             explanation = "Should only be instantiated by TabCollectionTabModelImpl.",
             allowedOnPath = ".*/TabCollectionTabModelImpl\\.java$")
-    ForegroundTabs(MultiSelectionClearer multiSelectionClearer) {
+    ForegroundTabs(
+            MultiSelectionClearer multiSelectionClearer,
+            SplitTabDataProvider splitTabDataProvider) {
         mMultiSelectionClearer = multiSelectionClearer;
+        mSplitTabDataProvider = splitTabDataProvider;
     }
 
     @Nullable Tab getActiveTab() {
@@ -87,6 +112,10 @@ final class ForegroundTabs {
 
     LookAheadObservableSupplier<Tab> getActiveTabSupplier() {
         return mActiveTabSupplier;
+    }
+
+    NonNullObservableSupplier<List<Tab>> getForegroundTabsSupplier() {
+        return mForegroundTabsSupplier;
     }
 
     /**
@@ -121,8 +150,32 @@ final class ForegroundTabs {
                 allowClearingMultiSelection
                         && mMultiSelectionClearer.clearUnlessContains(activeTab);
         mActiveTabSupplier.set(activeTab);
+        updateForegroundTabs();
         return cleared
                 ? UpdateResult.MULTI_SELECTION_CLEARED
                 : UpdateResult.MULTI_SELECTION_UNCHANGED;
+    }
+
+    private void updateForegroundTabs() {
+        Tab activeTab = mActiveTabSupplier.get();
+        SplitTabId splitTabId = activeTab != null ? activeTab.getSplitTabId() : null;
+
+        List<Tab> foregroundTabs;
+        if (activeTab == null) {
+            foregroundTabs = Collections.emptyList();
+        } else if (splitTabId == null) {
+            foregroundTabs = List.of(activeTab);
+        } else {
+            SplitTabData splitTabData = assumeNonNull(mSplitTabDataProvider.get(splitTabId));
+            assert splitTabData.tabs.size() == 2;
+            assert splitTabData.tabs.contains(activeTab);
+            foregroundTabs = splitTabData.tabs;
+        }
+
+        // Check equality before calling set() so we do not replace mForegroundTabsSupplier's value
+        // with a different List instance that has identical contents.
+        if (!mForegroundTabsSupplier.get().equals(foregroundTabs)) {
+            mForegroundTabsSupplier.set(foregroundTabs);
+        }
     }
 }

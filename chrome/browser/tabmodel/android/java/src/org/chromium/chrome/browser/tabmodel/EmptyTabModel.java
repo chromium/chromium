@@ -167,6 +167,12 @@ public class EmptyTabModel implements IncognitoTabModelInternal {
     }
 
     @Override
+    public NonNullObservableSupplier<List<Tab>> getForegroundTabsSupplier() {
+        assert false : "This should be unreachable in production, it may be mocked for testing.";
+        return ObservableSuppliers.createNonNull(Collections.emptyList());
+    }
+
+    @Override
     public NextTabPolicySupplier getNextTabPolicySupplier() {
         return () -> NextTabPolicy.HIERARCHICAL;
     }

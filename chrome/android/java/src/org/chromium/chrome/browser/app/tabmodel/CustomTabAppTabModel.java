@@ -184,6 +184,8 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
     private final List<Tab> mUnmodifiableTabs;
     private final List<Tab> mOwnedTabs;
     private final SparseIntArray mTabIdToIndex;
+    private final NonNullObservableSupplier<List<Tab>> mForegroundTabsSupplier =
+            ObservableSuppliers.createNonNull(Collections.emptyList());
     private final SettableNonNullObservableSupplier<Integer> mTabCountSupplier;
 
     private boolean mIsDestroyed;
@@ -517,6 +519,11 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
     @Override
     public NullableObservableSupplier<Tab> getCurrentTabSupplier() {
         return ObservableSuppliers.alwaysNull();
+    }
+
+    @Override
+    public NonNullObservableSupplier<List<Tab>> getForegroundTabsSupplier() {
+        return mForegroundTabsSupplier;
     }
 
     @Override

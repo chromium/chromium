@@ -21,6 +21,7 @@ import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.components.tab_groups.TabGroupId;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -32,6 +33,8 @@ public class StubTabModel extends EmptyTabModel {
     private final boolean mIsIncognito;
     private final String mMessage;
     private final @Nullable Profile mProfile;
+    private final NonNullObservableSupplier<List<Tab>> mForegroundTabsSupplier =
+            ObservableSuppliers.createNonNull(Collections.emptyList());
     private final NonNullObservableSupplier<Integer> mTabCountSupplier =
             ObservableSuppliers.alwaysZero();
     private final TabRemover mTabRemover =
@@ -108,6 +111,11 @@ public class StubTabModel extends EmptyTabModel {
     @Override
     public NullableObservableSupplier<Tab> getCurrentTabSupplier() {
         return ObservableSuppliers.alwaysNull();
+    }
+
+    @Override
+    public NonNullObservableSupplier<List<Tab>> getForegroundTabsSupplier() {
+        return mForegroundTabsSupplier;
     }
 
     @Override

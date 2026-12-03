@@ -418,7 +418,8 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         mTabModelObservers.addObserver(mTabOpenerTrackerHelper);
         mForegroundTabs =
                 new ForegroundTabs(
-                        /* multiSelectionClearer= */ this::clearMultiSelectionUnlessContains);
+                        /* multiSelectionClearer= */ this::clearMultiSelectionUnlessContains,
+                        /* splitTabDataProvider= */ this::getSplitTabData);
 
         initializeNative(activityType, customTabProfileType, tabModelType);
     }
@@ -755,6 +756,11 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     }
 
     @Override
+    public NonNullObservableSupplier<List<Tab>> getForegroundTabsSupplier() {
+        return mForegroundTabs.getForegroundTabsSupplier();
+    }
+
+    @Override
     public NextTabPolicySupplier getNextTabPolicySupplier() {
         return mNextTabPolicySupplier;
     }
@@ -1020,9 +1026,16 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         // preserve Split View state across reparenting.
         detachTabInternal(tab, DetachReason.INSERT_INTO_OTHER_WINDOW);
         invalidateCache();
-        if (mForegroundTabs.getActiveTab() == tab) {
-            mForegroundTabs.updateNow(/* activeTab= */ null);
-        }
+
+        // TODO(crbug.com/592908096): Update mPendingTabClosureManager so mRewoundList does not
+        // retain the detached tab and trip hasPendingClosures() asserts on commitPendingClosures().
+
+        // If the `tab` to detach was the active tab, clear it from foreground tab(s); otherwise,
+        // detaching `tab` may still have unsplit the active tab's Split View (if `tab` was its
+        // inactive partner), so still update foreground tabs with the active tab.
+        @Nullable Tab activeTab = mForegroundTabs.getActiveTab();
+        mForegroundTabs.updateNow(activeTab == tab ? null : activeTab);
+
         mTabCountSupplier.set(getCount());
     }
 
@@ -1737,6 +1750,10 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 mPendingTabClosureManager.resetState();
             }
 
+            // Update foreground tabs before notifying TabModelObservers and TabObservers so
+            // observers see the updated foreground tabs state.
+            mForegroundTabs.updateNow(mForegroundTabs.getActiveTab());
+
             // Notify didMoveTab() if the secondTab changed position.
             //
             // We should invoke didMoveTab() before onSplitTabAdded() to accurately reflect how a
@@ -2416,6 +2433,12 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         // TabStripCollection, mTabIdToTabs, or mForegroundTabs so observers see a consistent
         // TabModel state. If both tabs in a Split View are being removed, the Split View's first
         // tab in "tabsToRemove" will cause the Split View to be unsplit.
+        //
+        // TODO(crbug.com/585321923): Currently unsplitInternal() immediately updates foreground
+        // tabs and notifies Split View observers, before the closing tabs are detached and nextTab
+        // is selected. This notifies foreground-tabs observers while a closing tab is still in the
+        // model, and can briefly emit the closing active tab alone before switching to nextTab.
+        // Defer those notifications until after detaching tabs and updating selection.
         for (Tab tab : tabsToRemove) {
             assert mTabIdToTabs.indexOfKey(tab.getId()) >= 0 : "Tab not found in tab model.";
 
@@ -2911,6 +2934,10 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 TabCollectionTabModelImplJni.get()
                         .unsplit(assertNonNull(mNativeTabCollectionTabModelImplPtr), splitTabId);
         if (unsplitTabs.isEmpty()) return;
+
+        // Update foreground tabs before notifying TabModelObservers and TabObservers so observers
+        // see the updated foreground tabs state.
+        mForegroundTabs.updateNow(mForegroundTabs.getActiveTab());
 
         // Notify TabModelObserver before TabObserver to match Windows/Mac/Linux behavior.
         List<Tab> removedTabs = List.copyOf(unsplitTabs);

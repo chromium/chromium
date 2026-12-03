@@ -157,6 +157,7 @@ public class StubTabModelUnitTest {
     public void testSuppliers() {
         StubTabModel stubTabModel = new StubTabModel(/* isIncognito= */ false, /* profile= */ null);
         assertNull(stubTabModel.getCurrentTabSupplier().get());
+        assertTrue(stubTabModel.getForegroundTabsSupplier().get().isEmpty());
         assertEquals(Integer.valueOf(0), stubTabModel.getTabCountSupplier().get());
     }
 

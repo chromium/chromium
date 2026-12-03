@@ -32,6 +32,7 @@ import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.TabStripCollection;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
@@ -65,6 +66,9 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
     private final Callback<@Nullable Tab> mDelegateModelCurrentTabSupplierObserver;
     private final SettableNullableObservableSupplier<Tab> mCurrentTabSupplier =
             ObservableSuppliers.createNullable();
+    private final Callback<List<Tab>> mDelegateModelForegroundTabsSupplierObserver;
+    private final SettableNonNullObservableSupplier<List<Tab>> mForegroundTabsSupplier =
+            ObservableSuppliers.createNonNull(Collections.emptyList());
     private final Callback<Integer> mDelegateModelTabCountSupplierObserver;
     private final SettableNonNullObservableSupplier<Integer> mTabCountSupplier =
             ObservableSuppliers.createNonNull(0);
@@ -116,6 +120,12 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
         mDelegate = tabModelCreator;
         mDelegateModel = EmptyTabModel.getInstance(true);
         mDelegateModelCurrentTabSupplierObserver = mCurrentTabSupplier::set;
+        mDelegateModelForegroundTabsSupplierObserver =
+                tabs -> {
+                    if (!mForegroundTabsSupplier.get().equals(tabs)) {
+                        mForegroundTabsSupplier.set(tabs);
+                    }
+                };
         mDelegateModelTabCountSupplierObserver = mTabCountSupplier::set;
     }
 
@@ -132,6 +142,9 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
         mDelegateModel
                 .getCurrentTabSupplier()
                 .addSyncObserverAndPostIfNonNull(mDelegateModelCurrentTabSupplierObserver);
+        mDelegateModel
+                .getForegroundTabsSupplier()
+                .addSyncObserverAndPostIfNonNull(mDelegateModelForegroundTabsSupplierObserver);
         mDelegateModel
                 .getTabCountSupplier()
                 .addSyncObserverAndPostIfNonNull(mDelegateModelTabCountSupplierObserver);
@@ -165,9 +178,13 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
         mDelegateModel
                 .getCurrentTabSupplier()
                 .removeObserver(mDelegateModelCurrentTabSupplierObserver);
+        mDelegateModel
+                .getForegroundTabsSupplier()
+                .removeObserver(mDelegateModelForegroundTabsSupplierObserver);
         mDelegateModel.getTabCountSupplier().removeObserver(mDelegateModelTabCountSupplierObserver);
         mDelegateModel.destroy();
         mCurrentTabSupplier.set(null);
+        mForegroundTabsSupplier.set(Collections.emptyList());
         mTabCountSupplier.set(0);
 
         mDelegateModel = EmptyTabModel.getInstance(true);
@@ -281,6 +298,11 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
     @Override
     public NullableObservableSupplier<Tab> getCurrentTabSupplier() {
         return mCurrentTabSupplier;
+    }
+
+    @Override
+    public NonNullObservableSupplier<List<Tab>> getForegroundTabsSupplier() {
+        return mForegroundTabsSupplier;
     }
 
     @Override

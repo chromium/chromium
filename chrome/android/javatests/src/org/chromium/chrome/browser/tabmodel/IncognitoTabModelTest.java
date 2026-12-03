@@ -48,6 +48,9 @@ import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.content_public.browser.LoadUrlParams;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.TimeoutException;
 
 /** Tests for IncognitoTabModel. */
@@ -278,5 +281,77 @@ public class IncognitoTabModelTest {
 
         removeTabOnUiThread();
         verify(mTabCountSupplierObserver).onResult(0);
+    }
+
+    /**
+     * Verifies {@link IncognitoTabModel#getForegroundTabsSupplier()} when its observer is added
+     * before any incognito tab is created (while backed by {@link EmptyTabModel}), across delegate
+     * creation, destruction, and recreation.
+     */
+    @Test
+    @SmallTest
+    public void testForegroundTabsSupplierAddedBefore() {
+        // Arrange:
+        var observer = new TestForegroundTabObserver(mIncognitoTabModel);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mIncognitoTabModel.getForegroundTabsSupplier().addSyncObserver(observer));
+        assertTrue(mIncognitoTabModel.getForegroundTabsSupplier().get().isEmpty());
+        assertTrue(observer.getObservedForegroundTabs().isEmpty());
+
+        // Act & Assert: create first incognito tab (creates delegate model).
+        createTabOnUiThread();
+        Tab tab1 = mActivityTestRule.getActivityTab();
+        assertEquals(List.of(tab1), mIncognitoTabModel.getForegroundTabsSupplier().get());
+        assertEquals(List.of(List.of(tab1)), observer.getObservedForegroundTabs());
+        assertEquals(List.of(tab1), observer.getObservedCurrentTabs());
+
+        // Act & Assert: remove last incognito tab (destroys delegate model).
+        removeTabOnUiThread();
+        assertTrue(mIncognitoTabModel.getForegroundTabsSupplier().get().isEmpty());
+        assertEquals(
+                List.of(List.of(tab1), Collections.emptyList()),
+                observer.getObservedForegroundTabs());
+        assertEquals(Arrays.asList(tab1, null), observer.getObservedCurrentTabs());
+
+        // Act & Assert: create second incognito tab (recreates delegate model).
+        createTabOnUiThread();
+        Tab tab2 = mActivityTestRule.getActivityTab();
+        assertEquals(List.of(tab2), mIncognitoTabModel.getForegroundTabsSupplier().get());
+        assertEquals(
+                List.of(List.of(tab1), Collections.emptyList(), List.of(tab2)),
+                observer.getObservedForegroundTabs());
+        assertEquals(Arrays.asList(tab1, null, tab2), observer.getObservedCurrentTabs());
+
+        // Cleanup:
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mIncognitoTabModel.getForegroundTabsSupplier().removeObserver(observer));
+    }
+
+    /**
+     * Verifies {@link IncognitoTabModel#getForegroundTabsSupplier()} when its observer is added
+     * after an incognito tab has already been created, including when the last incognito tab is
+     * removed.
+     */
+    @Test
+    @SmallTest
+    public void testForegroundTabsSupplierAddedAfter() {
+        // Arrange:
+        createTabOnUiThread();
+        Tab tab1 = mActivityTestRule.getActivityTab();
+        var observer = new TestForegroundTabObserver(mIncognitoTabModel);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mIncognitoTabModel.getForegroundTabsSupplier().addSyncObserver(observer));
+        assertEquals(List.of(tab1), mIncognitoTabModel.getForegroundTabsSupplier().get());
+        assertTrue(observer.getObservedForegroundTabs().isEmpty());
+
+        // Act & Assert: removing last incognito tab emits empty list.
+        removeTabOnUiThread();
+        assertTrue(mIncognitoTabModel.getForegroundTabsSupplier().get().isEmpty());
+        assertEquals(List.of(Collections.emptyList()), observer.getObservedForegroundTabs());
+        assertEquals(Collections.singletonList((Tab) null), observer.getObservedCurrentTabs());
+
+        // Cleanup:
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mIncognitoTabModel.getForegroundTabsSupplier().removeObserver(observer));
     }
 }

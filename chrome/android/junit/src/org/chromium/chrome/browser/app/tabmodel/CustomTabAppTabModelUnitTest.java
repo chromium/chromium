@@ -286,6 +286,7 @@ public class CustomTabAppTabModelUnitTest {
         assertEquals(0, model.findFirstNonPinnedTabIndex());
         assertEquals(0, model.getPinnedTabsCount());
         assertNull(model.getCurrentTabSupplier().get());
+        assertTrue(model.getForegroundTabsSupplier().get().isEmpty());
         assertEquals(Integer.valueOf(6), model.getTabCountSupplier().get());
         assertEquals(6, model.getCount());
 

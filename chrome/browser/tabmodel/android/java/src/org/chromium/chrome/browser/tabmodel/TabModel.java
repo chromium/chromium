@@ -226,6 +226,20 @@ public interface TabModel extends TabList {
      */
     NullableObservableSupplier<Tab> getCurrentTabSupplier();
 
+    /**
+     * Returns a supplier of the foreground {@link Tab}s in this model, in pane order.
+     *
+     * <p>The supplied list is unmodifiable and contains:
+     *
+     * <ul>
+     *   <li>an empty list when no tab is active (i.e. {@code getCurrentTabSupplier().get() ==
+     *       null}),
+     *   <li>a single-element list containing the active tab when it is not in a Split View, or
+     *   <li>the ordered tabs of the active tab's Split View when the active tab is in a Split View.
+     * </ul>
+     */
+    NonNullObservableSupplier<List<Tab>> getForegroundTabsSupplier();
+
     /** Returns the supplier of the next tab policy. */
     NextTabPolicySupplier getNextTabPolicySupplier();
 

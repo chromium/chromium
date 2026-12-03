@@ -13,6 +13,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.Mockito.when;
@@ -5408,6 +5409,285 @@ public class TabCollectionTabModelImplTest {
         assertFalse(closedTab.isDestroyed());
         ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.cancelTabClosure(closedTab.getId()));
         assertTabsInOrderAre(List.of(tab0, tab1, tab2, closedTab));
+    }
+
+    @Test
+    @MediumTest
+    public void testForegroundTabsSupplier_SingleTabModeAndSplitView() {
+        // Arrange:
+        Tab tab0 = getTabAt(/* index= */ 0);
+        Tab tab1 = createTab();
+        assertEquals(tab1, getCurrentTab());
+
+        // Act & Assert: single-tab mode returns an unmodifiable list with the active tab.
+        List<Tab> foregroundTabs = mRegularModel.getForegroundTabsSupplier().get();
+        assertEquals(List.of(tab1), foregroundTabs);
+        assertThrows(UnsupportedOperationException.class, () -> foregroundTabs.add(tab0));
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.setIndex(0, TabSelectionType.FROM_USER));
+        assertEquals(List.of(tab0), mRegularModel.getForegroundTabsSupplier().get());
+
+        // Arrange: create a Split View with tab0 and tab1.
+        var visualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        SplitTabId splitTabId =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mRegularModel.createSplit(List.of(tab0, tab1), visualData));
+        assertNotNull(splitTabId);
+
+        // Act & Assert: Split View returns both panes in pane order regardless of active pane.
+        assertEquals(List.of(tab0, tab1), mRegularModel.getForegroundTabsSupplier().get());
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.setIndex(1, TabSelectionType.FROM_USER));
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab0, tab1), mRegularModel.getForegroundTabsSupplier().get());
+
+        // Arrange: unsplit the Split View.
+        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.unsplit(splitTabId));
+
+        // Act & Assert: returns only the active tab again.
+        assertEquals(List.of(tab1), mRegularModel.getForegroundTabsSupplier().get());
+    }
+
+    @Test
+    @MediumTest
+    public void testForegroundTabsSupplier_SwitchBetweenStandaloneTabAndSplitViews() {
+        // Arrange:
+        Tab tab0 = getTabAt(/* index= */ 0);
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        Tab tab3 = createTab();
+        Tab tab4 = createTab();
+        var visualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        SplitTabId split1Id =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            mRegularModel.setIndex(0, TabSelectionType.FROM_USER);
+                            SplitTabId id1 =
+                                    mRegularModel.createSplit(List.of(tab1, tab2), visualData);
+                            assertNotNull(
+                                    mRegularModel.createSplit(List.of(tab3, tab4), visualData));
+                            return id1;
+                        });
+        assertNotNull(split1Id);
+        assertEquals(List.of(tab0), mRegularModel.getForegroundTabsSupplier().get());
+
+        var observer = new TestForegroundTabObserver(mRegularModel);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.getForegroundTabsSupplier().addSyncObserver(observer));
+
+        // Act: switch standalone -> Split View 1 -> Split View 2 -> standalone, then unsplit an
+        // inactive Split View.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRegularModel.setIndex(mRegularModel.indexOf(tab2), TabSelectionType.FROM_USER);
+                    mRegularModel.setIndex(mRegularModel.indexOf(tab4), TabSelectionType.FROM_USER);
+                    mRegularModel.setIndex(0, TabSelectionType.FROM_USER);
+                    mRegularModel.unsplit(split1Id);
+                });
+
+        // Assert: foreground tabs update in pane order and getCurrentTabSupplier() is already
+        // updated when foreground-tabs observers are notified.
+        assertEquals(List.of(tab0), mRegularModel.getForegroundTabsSupplier().get());
+        assertEquals(
+                List.of(List.of(tab1, tab2), List.of(tab3, tab4), List.of(tab0)),
+                observer.getObservedForegroundTabs());
+        assertEquals(List.of(tab2, tab4, tab0), observer.getObservedCurrentTabs());
+
+        // Cleanup:
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.getForegroundTabsSupplier().removeObserver(observer));
+    }
+
+    @Test
+    @MediumTest
+    public void testForegroundTabsSupplier_SwitchActiveTabInsideSplitView() {
+        // Arrange:
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        var visualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertNotNull(mRegularModel.createSplit(List.of(tab1, tab2), visualData));
+                    mRegularModel.setIndex(mRegularModel.indexOf(tab1), TabSelectionType.FROM_USER);
+                });
+        var observer = new TestForegroundTabObserver(mRegularModel);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.getForegroundTabsSupplier().addSyncObserver(observer));
+
+        // Act: switch active tab between panes of the same Split View.
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mRegularModel.setIndex(
+                                mRegularModel.indexOf(tab2), TabSelectionType.FROM_USER));
+
+        // Assert: current tab changes, but foreground tabs remain unchanged without notifying.
+        assertEquals(tab2, getCurrentTab());
+        assertEquals(List.of(tab1, tab2), mRegularModel.getForegroundTabsSupplier().get());
+        assertTrue(observer.getObservedForegroundTabs().isEmpty());
+
+        // Cleanup:
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mRegularModel.getForegroundTabsSupplier().removeObserver(observer));
+    }
+
+    @Test
+    @MediumTest
+    public void testForegroundTabsSupplier_CloseSplitTabs() {
+        // Arrange:
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        Tab tab3 = createTab();
+        var visualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertNotNull(mRegularModel.createSplit(List.of(tab1, tab2), visualData));
+                    mRegularModel.setIndex(mRegularModel.indexOf(tab1), TabSelectionType.FROM_USER);
+                });
+
+        // Act & Assert: closing the inactive split partner keeps the active tab in the foreground.
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mRegularModel
+                                .getTabRemover()
+                                .closeTabs(
+                                        TabClosureParams.closeTab(tab2).allowUndo(false).build(),
+                                        /* allowDialog= */ false));
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab1), mRegularModel.getForegroundTabsSupplier().get());
+
+        // Arrange: pair the active tab again with tab3.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertNotNull(mRegularModel.createSplit(List.of(tab1, tab3), visualData));
+                    mRegularModel.setIndex(mRegularModel.indexOf(tab1), TabSelectionType.FROM_USER);
+                });
+
+        // Act & Assert: closing the active split pane updates foreground tabs to the next tab.
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mRegularModel
+                                .getTabRemover()
+                                .closeTabs(
+                                        TabClosureParams.closeTab(tab1).allowUndo(false).build(),
+                                        /* allowDialog= */ false));
+        Tab nextTab = getCurrentTab();
+        assertNotNull(nextTab);
+        assertNotEquals(tab1, nextTab);
+        assertEquals(List.of(nextTab), mRegularModel.getForegroundTabsSupplier().get());
+    }
+
+    @Test
+    @MediumTest
+    public void testForegroundTabsSupplier_DetachTabForReparenting() {
+        // Arrange: use the incognito model (no PendingTabClosureManager) because
+        // detachTabForReparenting() currently leaves PendingTabClosureManager out of sync
+        // (crbug.com/592908096).
+        IncognitoNewTabPageStation incognitoPage0 =
+                mInitialPageStation.openNewIncognitoTabOrWindowFast();
+        Tab tab0 = incognitoPage0.getTab();
+        IncognitoNewTabPageStation incognitoPage1 = incognitoPage0.openNewIncognitoTabFast();
+        Tab tab1 = incognitoPage1.getTab();
+        IncognitoNewTabPageStation incognitoPage2 = incognitoPage1.openNewIncognitoTabFast();
+        Tab tab2 = incognitoPage2.getTab();
+        TabModelInternal incognitoModel =
+                (TabModelInternal)
+                        ThreadUtils.runOnUiThreadBlocking(
+                                () ->
+                                        incognitoPage2
+                                                .getTabModelSelector()
+                                                .getModel(/* incognito= */ true));
+        var visualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertNotNull(incognitoModel.createSplit(List.of(tab1, tab2), visualData));
+                    incognitoModel.setIndex(
+                            incognitoModel.indexOf(tab1), TabSelectionType.FROM_USER);
+                });
+
+        // Act & Assert: detaching the inactive split partner updates foreground tabs to [tab1].
+        ThreadUtils.runOnUiThreadBlocking(() -> incognitoModel.detachTabForReparenting(tab2));
+        assertEquals(tab1, incognitoModel.getCurrentTabSupplier().get());
+        assertEquals(List.of(tab1), incognitoModel.getForegroundTabsSupplier().get());
+
+        // Act & Assert: detaching the active tab clears currentTab and foreground tabs.
+        ThreadUtils.runOnUiThreadBlocking(() -> incognitoModel.detachTabForReparenting(tab1));
+        assertNull(incognitoModel.getCurrentTabSupplier().get());
+        assertTrue(incognitoModel.getForegroundTabsSupplier().get().isEmpty());
+
+        // Cleanup:
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    incognitoModel.setIndex(
+                            incognitoModel.indexOf(tab0), TabSelectionType.FROM_USER);
+                    tab1.destroy();
+                    tab2.destroy();
+                });
+    }
+
+    @Test
+    @MediumTest
+    public void testForegroundTabsSupplier_IncognitoTabModel() {
+        // Arrange:
+        IncognitoNewTabPageStation incognitoPage1 =
+                mInitialPageStation.openNewIncognitoTabOrWindowFast();
+        Tab incognitoTab1 = incognitoPage1.getTab();
+        IncognitoNewTabPageStation incognitoPage2 = incognitoPage1.openNewIncognitoTabFast();
+        Tab incognitoTab2 = incognitoPage2.getTab();
+        TabModel incognitoModel =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> incognitoPage2.getTabModelSelector().getModel(/* incognito= */ true));
+        assertEquals(incognitoTab2, incognitoModel.getCurrentTabSupplier().get());
+        var visualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+
+        var observer = new TestForegroundTabObserver(incognitoModel);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> incognitoModel.getForegroundTabsSupplier().addSyncObserver(observer));
+
+        // Act: create Split View, unsplit, then switch active tab.
+        SplitTabId splitTabId =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            SplitTabId id =
+                                    incognitoModel.createSplit(
+                                            List.of(incognitoTab1, incognitoTab2), visualData);
+                            assertNotNull(id);
+                            incognitoModel.unsplit(id);
+                            incognitoModel.setIndex(
+                                    incognitoModel.indexOf(incognitoTab1),
+                                    TabSelectionType.FROM_USER);
+                            return id;
+                        });
+
+        // Assert: IncognitoTabModelImpl forwards Split View foreground tabs and updates
+        // getCurrentTabSupplier() before notifying getForegroundTabsSupplier() observers.
+        assertNotNull(splitTabId);
+        assertEquals(List.of(incognitoTab1), incognitoModel.getForegroundTabsSupplier().get());
+        assertEquals(
+                List.of(
+                        List.of(incognitoTab1, incognitoTab2),
+                        List.of(incognitoTab2),
+                        List.of(incognitoTab1)),
+                observer.getObservedForegroundTabs());
+        assertEquals(
+                List.of(incognitoTab2, incognitoTab2, incognitoTab1),
+                observer.getObservedCurrentTabs());
+
+        // Cleanup:
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> incognitoModel.getForegroundTabsSupplier().removeObserver(observer));
     }
 
     private static final class TestTabObserver implements TabObserver {
