@@ -6,12 +6,14 @@
 #define NET_CERT_INTERNAL_TRUST_STORE_CHROME_H_
 
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/containers/transparent_hash.h"
 #include "base/time/time.h"
+#include "base/types/optional_ref.h"
 #include "base/version.h"
 #include "crypto/sha2.h"
 #include "net/base/bssl_refcounted.h"
@@ -312,7 +314,7 @@ class NET_EXPORT TrustStoreChrome : public bssl::TrustStore {
       base::flat_map<std::array<uint8_t, crypto::kSHA256Length>,
                      std::vector<ChromeRootCertConstraints>>;
 
-  // Additional data about classical anchors that isn't represented in
+  // Additional data about anchors that isn't represented in
   // bssl::CertificateTrust.
   struct NET_EXPORT AnchorExtraData {
     AnchorExtraData();
@@ -325,26 +327,15 @@ class NET_EXPORT TrustStoreChrome : public bssl::TrustStore {
     std::optional<int32_t> crs_root_id;
 
     std::vector<ChromeRootCertConstraints> constraints;
-  };
 
-  // Additional data about MTC anchors that isn't represented in the MTC CA
-  // certificate or bssl::CertificateTrust.
-  struct NET_EXPORT MtcAnchorExtraData {
-    explicit MtcAnchorExtraData(Signer signer_config);
-    ~MtcAnchorExtraData();
-    MtcAnchorExtraData(const MtcAnchorExtraData& other);
-    MtcAnchorExtraData(MtcAnchorExtraData&& other);
-    MtcAnchorExtraData& operator=(const MtcAnchorExtraData& other);
-    MtcAnchorExtraData& operator=(MtcAnchorExtraData&& other);
+    // The Signer data from the SignerSet for this issuer.
+    // Only populated for MTC CAs.
+    std::optional<Signer> signer_config;
 
     // The revocation map key is the end serial (exclusive) and the value is the
     // start serial (inclusive).
+    // Only populated for MTC CAs.
     base::flat_map<uint64_t, uint64_t> revoked_serials;
-
-    // The Signer data from the SignerSet for this issuer.
-    Signer signer_config;
-
-    // TODO(crbug.com/452986180): support constraint overrides for MTC anchors.
   };
 
   // Commandline switch that can be used to specify constraints for testing
@@ -416,7 +407,7 @@ class NET_EXPORT TrustStoreChrome : public bssl::TrustStore {
   bssl::CertificateTrust GetTrust(const bssl::ParsedCertificate* cert) override;
 
   // Returns true if the trust store contains the given bssl::ParsedCertificate
-  // (matches by DER, or by CA ID for MTC CA certificates).
+  // (matches by DER).
   bool Contains(const bssl::ParsedCertificate* cert) const;
 
   // Returns the crs_root_id for `path`, or nullopt if unknown.
@@ -428,10 +419,19 @@ class NET_EXPORT TrustStoreChrome : public bssl::TrustStore {
   base::span<const ChromeRootCertConstraints> GetConstraintsForCert(
       const bssl::CertPathBuilderResultPath* path) const;
 
-  // Returns additional data about the MTC anchor with CA id `ca_id`, or null
-  // if the anchor isn't known or has no additional data.
-  const MtcAnchorExtraData* GetMTCAnchorData(
-      base::span<const uint8_t> ca_id) const;
+  // Returns the SignerSet data for `path`, or nullopt if unknown.
+  base::optional_ref<const Signer> GetSignerConfigForCert(
+      const bssl::CertPathBuilderResultPath* path) const;
+
+  // Returns the additional data for the Chrome Root Store MTC CA with the same
+  // CA ID and key as the MTC CA certificate `mtc_ca_cert`, or null if there is
+  // none. Unlike the other accessors, this does not require `mtc_ca_cert` to be
+  // the Chrome Root Store certificate itself, so that MTC revocation checks
+  // also apply to other certificates for the same MTC CA, such as a locally
+  // trusted copy. This is analogous to how the CRLSet applies regardless of
+  // trust anchor.
+  const AnchorExtraData* GetMtcCaDataForRevocation(
+      const bssl::ParsedCertificate& mtc_ca_cert) const;
 
   int64_t version() const { return version_; }
   std::optional<base::Time> signer_set_timestamp() const {
@@ -476,36 +476,32 @@ class NET_EXPORT TrustStoreChrome : public bssl::TrustStore {
                    ConstraintOverrideMap override_constraints);
 
   static ConstraintOverrideMap InitializeConstraintsOverrides();
-  std::optional<int32_t> GetCrsRootIdForMTC(
-      const bssl::ParsedCertificate* mtc_ca_cert) const;
-  std::optional<int32_t> GetCrsRootIdForClassicalCert(
-      const bssl::ParsedCertificate* cert) const;
-  base::span<const ChromeRootCertConstraints> GetConstraintsForMTC(
-      const bssl::ParsedCertificate* mtc_ca_cert) const;
-  base::span<const ChromeRootCertConstraints> GetConstraintsForClassicalCert(
-      const bssl::ParsedCertificate* cert) const;
 
-  // Returns additional data about the classic anchor with certificate `cert`,
-  // or null if the anchor isn't known or has no additional data.
+  // Returns additional data about the anchor with certificate `cert`, or null
+  // if the anchor isn't known or has no additional data.
   const AnchorExtraData* GetAnchorData(
       const bssl::ParsedCertificate* cert) const;
 
   bssl::TrustStoreInMemory trust_store_;
-
-  // Map from ca_id to additional data for the MTC anchor with the
-  // matching CA id. This stores data that isn't handled in the MTC CA
-  // certificate or bssl::CertificateTrust.
-  absl::flat_hash_map<std::vector<uint8_t>,
-                      MtcAnchorExtraData,
-                      base::TransparentHashAs<base::span<const uint8_t>>,
-                      base::TransparentEqualAs<base::span<const uint8_t>>>
-      mtc_anchor_extra_data_;
 
   // Map from certificate DER bytes to additional data (if any) for that
   // certificate. The DER bytes of the key are owned by the ParsedCertificate
   // stored in `trust_store_`, so this must be below `trust_store_` in the
   // member list.
   base::flat_map<std::string_view, AnchorExtraData> anchor_extra_data_;
+
+  // A map keyed by MTC CA ID, whose values hold the SPKI and DER cert bytes of
+  // the MTC CA cert as found in `trust_store_`, for the lookup of MTC CAs for
+  // MTC-specific revocation checks. This map contains exactly one entry for
+  // every MTC CA entry in `anchor_extra_data_`. The second member of the value
+  // is the key by which the MTC CA can be found in `anchor_extra_data_`, in
+  // order to access information for revocation checks. The data in each
+  // std::string_view is owned by the ParsedCertificate stored in
+  // `trust_store_`, so this must be below `trust_store_` in the member list.
+  absl::flat_hash_map<std::string_view /* CA ID */,
+                      std::pair<std::string_view /* SPKI */,
+                                std::string_view /* DER cert bytes */>>
+      mtc_ca_lookup_map_;
 
   // Map from certificate SHA256 hash to constraints. If a certificate has an
   // entry in this map, it will override the entry in `constraints_` (if any).

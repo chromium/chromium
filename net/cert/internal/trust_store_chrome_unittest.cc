@@ -4,6 +4,8 @@
 
 #include "net/cert/internal/trust_store_chrome.h"
 
+#include <limits>
+
 #include "base/containers/extend.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/containers/span.h"
@@ -13,6 +15,7 @@
 #include "base/strings/string_view_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/values_test_util.h"
+#include "crypto/keypair.h"
 #include "crypto/sha2.h"
 #include "net/base/features.h"
 #include "net/cert/internal/test_helpers.h"
@@ -29,6 +32,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/boringssl/src/pki/cert_errors.h"
+#include "third_party/boringssl/src/pki/encode_certificate.h"
 #include "third_party/boringssl/src/pki/parsed_certificate.h"
 #include "third_party/boringssl/src/pki/signature_algorithm.h"
 #include "third_party/boringssl/src/pki/trust_store.h"
@@ -1984,22 +1988,97 @@ class TrustStoreChromeMtcCosignerPolicyTest : public ::testing::Test {
   base::test::ScopedFeatureList feature_list_;
 };
 
+// Tests that a Chrome Root Store MTC CA is identified by its MTC CA
+// certificate, like other Chrome Root Store roots, while its revocation data
+// applies to any MTC CA certificate with the same CA ID and key.
+TEST_F(TrustStoreChromeMtcCosignerPolicyTest, MtcCaIdentifiedByCertificate) {
+  ca1_signer_->set_min_log_number(3);
+  std::unique_ptr<TrustStoreChrome> trust_store_chrome =
+      CreateTrustStoreChromeWithSignerSetProto();
+  ASSERT_TRUE(trust_store_chrome);
+
+  // The MTC CA certificate that TrustStoreChrome creates for CA 1 has its
+  // Chrome Root Store policy and revocation data.
+  std::shared_ptr<const bssl::ParsedCertificate> ca1_cert =
+      CreateMtcCaCertificateForTesting(
+          kCaId1, bssl::SignatureAlgorithm::kMldsa44, test::MakeTestMtcCaKey());
+  ASSERT_TRUE(ca1_cert);
+  EXPECT_TRUE(trust_store_chrome->Contains(ca1_cert.get()));
+  base::optional_ref<const Signer> ca1_issuer =
+      trust_store_chrome->GetSignerConfigForCert(
+          MakeTestPathForMtcCaCert(ca1_cert).get());
+  ASSERT_TRUE(ca1_issuer.has_value());
+  EXPECT_EQ(1, ca1_issuer->crs_root_id);
+  const TrustStoreChrome::AnchorExtraData* ca1_revocation_data =
+      trust_store_chrome->GetMtcCaDataForRevocation(*ca1_cert);
+  ASSERT_TRUE(ca1_revocation_data);
+  ASSERT_TRUE(ca1_revocation_data->signer_config);
+  EXPECT_EQ(3, ca1_revocation_data->signer_config->min_log_number);
+
+  // A different MTC CA certificate for the same MTC CA (same CA ID and key),
+  // such as a locally trusted one, is not a Chrome Root Store root, so Chrome
+  // Root Store policy does not apply to it. The MTC CA's revocation data
+  // still applies.
+  std::shared_ptr<const bssl::ParsedCertificate> ca1_other_cert =
+      bssl::ParsedCertificate::Create(
+          bssl::EncodeMtcCaCertificate(
+              kCaId1, bssl::SignatureAlgorithm::kMldsa44,
+              test::MakeTestMtcCaKey(), (uint64_t{1} << 48) + 1,
+              std::numeric_limits<uint64_t>::max(), /*pool=*/nullptr),
+          x509_util::DefaultParseCertificateOptions(), /*errors=*/nullptr);
+  ASSERT_TRUE(ca1_other_cert);
+  EXPECT_FALSE(trust_store_chrome->Contains(ca1_other_cert.get()));
+  EXPECT_FALSE(trust_store_chrome
+                   ->GetSignerConfigForCert(
+                       MakeTestPathForMtcCaCert(ca1_other_cert).get())
+                   .has_value());
+  EXPECT_EQ(ca1_revocation_data,
+            trust_store_chrome->GetMtcCaDataForRevocation(*ca1_other_cert));
+
+  // An MTC CA certificate with the same CA ID but a different key is for a
+  // different MTC CA.
+  std::shared_ptr<const bssl::ParsedCertificate> other_key_cert =
+      CreateMtcCaCertificateForTesting(
+          kCaId1, bssl::SignatureAlgorithm::kMldsa44,
+          crypto::keypair::PrivateKey::GenerateMldsa44()
+              .ToSubjectPublicKeyInfo());
+  ASSERT_TRUE(other_key_cert);
+  EXPECT_FALSE(trust_store_chrome->Contains(other_key_cert.get()));
+  EXPECT_FALSE(trust_store_chrome
+                   ->GetSignerConfigForCert(
+                       MakeTestPathForMtcCaCert(other_key_cert).get())
+                   .has_value());
+  EXPECT_FALSE(trust_store_chrome->GetMtcCaDataForRevocation(*other_key_cert));
+}
+
 TEST_F(TrustStoreChromeMtcCosignerPolicyTest, SimpleTests) {
   std::unique_ptr<TrustStoreChrome> trust_store_chrome =
       CreateTrustStoreChromeWithSignerSetProto();
 
-  // GetMTCAnchorData should only return for issuers, not mirrors.
-  const auto* ca1_data = trust_store_chrome->GetMTCAnchorData(kCaId1);
-  ASSERT_TRUE(ca1_data);
-  EXPECT_EQ(1, ca1_data->signer_config.crs_root_id);
+  // GetSignerConfigForCert should only return for issuers, not mirrors.
+  auto mtc_ca_cert_for = [](base::span<const uint8_t> ca_id) {
+    std::shared_ptr<const bssl::ParsedCertificate> cert =
+        CreateMtcCaCertificateForTesting(ca_id,
+                                         bssl::SignatureAlgorithm::kMldsa44,
+                                         test::MakeTestMtcCaKey());
+    CHECK(cert);
+    return cert;
+  };
+  auto signer_config_for = [&](base::span<const uint8_t> ca_id) {
+    return trust_store_chrome->GetSignerConfigForCert(
+        MakeTestPathForMtcCaCert(mtc_ca_cert_for(ca_id)).get());
+  };
+  base::optional_ref<const Signer> ca1_data = signer_config_for(kCaId1);
+  ASSERT_TRUE(ca1_data.has_value());
+  EXPECT_EQ(1, ca1_data->crs_root_id);
 
-  const auto* ca2_data = trust_store_chrome->GetMTCAnchorData(kCaId2);
-  ASSERT_TRUE(ca2_data);
-  EXPECT_EQ(2, ca2_data->signer_config.crs_root_id);
+  base::optional_ref<const Signer> ca2_data = signer_config_for(kCaId2);
+  ASSERT_TRUE(ca2_data.has_value());
+  EXPECT_EQ(2, ca2_data->crs_root_id);
 
-  EXPECT_FALSE(trust_store_chrome->GetMTCAnchorData(kMirrorId1));
-  EXPECT_FALSE(trust_store_chrome->GetMTCAnchorData(kMirrorId2));
-  EXPECT_FALSE(trust_store_chrome->GetMTCAnchorData(kUnknownId));
+  EXPECT_FALSE(signer_config_for(kMirrorId1).has_value());
+  EXPECT_FALSE(signer_config_for(kMirrorId2).has_value());
+  EXPECT_FALSE(signer_config_for(kUnknownId).has_value());
 
   // GetMtcMirrorKey should only return mirrors, not issuers.
   EXPECT_NE(std::nullopt, trust_store_chrome->GetMtcMirrorKey(kMirrorId1));

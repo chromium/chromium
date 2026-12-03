@@ -228,8 +228,13 @@ class DummySystemTrustStore : public net::SystemTrustStore {
     return {};
   }
 
-  const net::TrustStoreChrome::MtcAnchorExtraData* GetMTCAnchorData(
-      base::span<const uint8_t> log_id) const override {
+  base::optional_ref<const net::Signer> GetSignerConfigForCert(
+      const bssl::CertPathBuilderResultPath* path) const override {
+    return std::nullopt;
+  }
+
+  const net::TrustStoreChrome::AnchorExtraData* GetMtcCaDataForRevocation(
+      const bssl::ParsedCertificate& mtc_ca_cert) const override {
     return nullptr;
   }
 

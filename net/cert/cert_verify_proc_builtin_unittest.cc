@@ -268,14 +268,23 @@ class MockSystemTrustStore : public SystemTrustStore {
     return mock_chrome_root_constraints_;
   }
 
-  void SetMockMTCAnchorData(TrustStoreChrome::MtcAnchorExtraData data) {
-    mock_mtc_anchor_extra_data_ = std::move(data);
+  void SetMockSignerConfig(Signer signer_config) {
+    mock_signer_config_ = std::move(signer_config);
   }
 
-  const TrustStoreChrome::MtcAnchorExtraData* GetMTCAnchorData(
-      base::span<const uint8_t> log_id) const override {
-    return mock_mtc_anchor_extra_data_.has_value()
-               ? &mock_mtc_anchor_extra_data_.value()
+  base::optional_ref<const Signer> GetSignerConfigForCert(
+      const bssl::CertPathBuilderResultPath* path) const override {
+    return mock_signer_config_;
+  }
+
+  void SetMockMtcCaDataForRevocation(TrustStoreChrome::AnchorExtraData data) {
+    mock_mtc_ca_data_for_revocation_ = std::move(data);
+  }
+
+  const TrustStoreChrome::AnchorExtraData* GetMtcCaDataForRevocation(
+      const bssl::ParsedCertificate& mtc_ca_cert) const override {
+    return mock_mtc_ca_data_for_revocation_.has_value()
+               ? &mock_mtc_ca_data_for_revocation_.value()
                : nullptr;
   }
 
@@ -358,8 +367,9 @@ class MockSystemTrustStore : public SystemTrustStore {
   int64_t mock_crs_version_ = 0;
   std::optional<base::Time> mock_signer_set_timestamp_;
   std::optional<base::Time> mock_mtc_metadata_update_time_;
-  std::optional<TrustStoreChrome::MtcAnchorExtraData>
-      mock_mtc_anchor_extra_data_;
+  std::optional<Signer> mock_signer_config_;
+  std::optional<TrustStoreChrome::AnchorExtraData>
+      mock_mtc_ca_data_for_revocation_;
   bool mock_is_locally_trusted_root_ = false;
   absl::flat_hash_map<std::vector<uint8_t>,
                       bssl::VerifyCertificateChainDelegate::MTCCosigner,
@@ -592,8 +602,12 @@ class CertVerifyProcBuiltinTest : public ::testing::Test {
     mock_system_trust_store_->SetMockMtcMetadataUpdateTime(update_time);
   }
 
-  void SetMockMTCAnchorData(TrustStoreChrome::MtcAnchorExtraData data) {
-    mock_system_trust_store_->SetMockMTCAnchorData(std::move(data));
+  void SetMockSignerConfig(Signer signer_config) {
+    mock_system_trust_store_->SetMockSignerConfig(std::move(signer_config));
+  }
+
+  void SetMockMtcCaDataForRevocation(TrustStoreChrome::AnchorExtraData data) {
+    mock_system_trust_store_->SetMockMtcCaDataForRevocation(std::move(data));
   }
 
   void SetMockMtcMirrors(
@@ -1300,9 +1314,9 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcLogNumberLimits) {
        .expected_result_for_known_root = ERR_CERT_AUTHORITY_INVALID,
        .load_landmark_data = false},
 
-      // min_log_number doesn't explicitly require known root since it comes
-      // from the MtcAnchorExtraData (in practice that data will only be
-      // populated for known roots though.)
+      // min_log_number doesn't require a known root, since it is revocation
+      // data, which also applies to locally trusted MTC CA certificates for a
+      // Chrome Root Store MTC CA.
       {.log_number = 1,
        .min_log_number = 0,
        .expected_result_for_local_root = OK,
@@ -1374,11 +1388,11 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcLogNumberLimits) {
     ASSERT_TRUE(mtc_ca_cert);
     AddTrustStore(&trust_store);
 
-    Signer signer_config = CreateIssuerSigner(kMtcCaId);
-    signer_config.min_log_number = test.min_log_number;
-    TrustStoreChrome::MtcAnchorExtraData mtc_anchor_extra_data(
-        std::move(signer_config));
-    SetMockMTCAnchorData(mtc_anchor_extra_data);
+    SetMockSignerConfig(CreateIssuerSigner(kMtcCaId));
+    TrustStoreChrome::AnchorExtraData revocation_data;
+    revocation_data.signer_config = CreateIssuerSigner(kMtcCaId);
+    revocation_data.signer_config->min_log_number = test.min_log_number;
+    SetMockMtcCaDataForRevocation(revocation_data);
     SetMockIsMtcCosignerPolicySatisfied(true);
 
     // Results should be the same for both landmark relative and standalone
@@ -1513,9 +1527,7 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcMaxCertLifetime) {
 
     Signer signer_config = CreateIssuerSigner(kMtcCaId);
     signer_config.max_cert_lifetime = test.max_cert_lifetime;
-    TrustStoreChrome::MtcAnchorExtraData mtc_anchor_extra_data(
-        std::move(signer_config));
-    SetMockMTCAnchorData(mtc_anchor_extra_data);
+    SetMockSignerConfig(std::move(signer_config));
     SetMockIsMtcCosignerPolicySatisfied(true);
 
     // Results should be the same for both landmark relative and standalone
@@ -1718,11 +1730,10 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcRevocation) {
   ASSERT_TRUE(mtc_ca_cert);
   AddTrustStore(&trust_store);
 
-  // Test with GetMTCAnchorData returning a non-null MtcAnchorExtraData, but
-  // with revoked_serials empty. Nothing should be revoked.
-  TrustStoreChrome::MtcAnchorExtraData mtc_anchor_extra_data(
-      CreateIssuerSigner(kMtcCaId));
-  SetMockMTCAnchorData(mtc_anchor_extra_data);
+  // Test with GetMtcCaDataForRevocation returning a non-null AnchorExtraData,
+  // but with revoked_serials empty. Nothing should be revoked.
+  TrustStoreChrome::AnchorExtraData revocation_data;
+  SetMockMtcCaDataForRevocation(revocation_data);
   for (const TestCertData& data : test_cert_data) {
     SCOPED_TRACE(data.mtc_log_index);
 
@@ -1749,14 +1760,14 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcRevocation) {
   }
 
   // Set revoked_indicies to mark some certs as revoked.
-  mtc_anchor_extra_data.revoked_serials = base::flat_map<uint64_t, uint64_t>({
+  revocation_data.revoked_serials = base::flat_map<uint64_t, uint64_t>({
       {test_cert_data[3].mtc_serial, test_cert_data[1].mtc_serial},
       {test_cert_data[5].mtc_serial, test_cert_data[4].mtc_serial},
   });
   test_cert_data[1].expect_is_revoked = true;
   test_cert_data[2].expect_is_revoked = true;
   test_cert_data[4].expect_is_revoked = true;
-  SetMockMTCAnchorData(mtc_anchor_extra_data);
+  SetMockMtcCaDataForRevocation(revocation_data);
   for (const TestCertData& data : test_cert_data) {
     SCOPED_TRACE(data.mtc_log_index);
 
@@ -1791,9 +1802,9 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcRevocation) {
   }
 
   // Set revoked_indicies to have a single range that includes all certs.
-  mtc_anchor_extra_data.revoked_serials =
+  revocation_data.revoked_serials =
       base::flat_map<uint64_t, uint64_t>({{(kLogNumber + 1) << 48, 0}});
-  SetMockMTCAnchorData(mtc_anchor_extra_data);
+  SetMockMtcCaDataForRevocation(revocation_data);
   for (const TestCertData& data : test_cert_data) {
     SCOPED_TRACE(data.mtc_log_index);
 

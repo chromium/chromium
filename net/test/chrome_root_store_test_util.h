@@ -38,9 +38,11 @@ chrome_root_store::Signer* AddSignerSetIssuer(
     std::string_view operator_name,
     std::optional<int32_t> crs_root_id);
 
-// Returns the DER-encoded SubjectPublicKeyInfo of a newly generated ML-DSA-44
-// key, for tests that need a well-formed MTC CA key but do not verify
-// signatures with it.
+// Returns the DER-encoded SubjectPublicKeyInfo of a fixed ML-DSA-44 key, for
+// tests that need a well-formed MTC CA key but do not verify signatures with
+// it. Signers added by AddSignerSetIssuer() and AddSignerSetMirror() use this
+// key, so CreateMtcCaCertificateForTesting() with this key returns the same
+// MTC CA certificate that TrustStoreChrome creates for such an issuer.
 std::vector<uint8_t> MakeTestMtcCaKey();
 
 }  // namespace net::test

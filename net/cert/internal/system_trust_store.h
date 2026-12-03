@@ -9,6 +9,7 @@
 
 #include "base/containers/span.h"
 #include "base/time/time.h"
+#include "base/types/optional_ref.h"
 #include "build/build_config.h"
 #include "crypto/crypto_buildflags.h"
 #include "net/base/net_export.h"
@@ -83,8 +84,13 @@ class SystemTrustStore {
   virtual base::span<const ChromeRootCertConstraints> GetChromeRootConstraints(
       const bssl::CertPathBuilderResultPath* path) const = 0;
 
-  virtual const TrustStoreChrome::MtcAnchorExtraData* GetMTCAnchorData(
-      base::span<const uint8_t> ca_id) const = 0;
+  // See TrustStoreChrome::GetSignerConfigForCert().
+  virtual base::optional_ref<const Signer> GetSignerConfigForCert(
+      const bssl::CertPathBuilderResultPath* path) const = 0;
+
+  // See TrustStoreChrome::GetMtcCaDataForRevocation().
+  virtual const TrustStoreChrome::AnchorExtraData* GetMtcCaDataForRevocation(
+      const bssl::ParsedCertificate& mtc_ca_cert) const = 0;
 
   virtual std::optional<bssl::VerifyCertificateChainDelegate::MTCCosigner>
   GetMtcMirrorKey(base::span<const uint8_t> cosigner_id) const = 0;

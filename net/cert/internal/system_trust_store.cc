@@ -171,9 +171,14 @@ class SystemTrustStoreChromeWithUnOwnedSystemStore : public SystemTrustStore {
     return trust_store_chrome_->GetConstraintsForCert(path);
   }
 
-  const TrustStoreChrome::MtcAnchorExtraData* GetMTCAnchorData(
-      base::span<const uint8_t> ca_id) const override {
-    return trust_store_chrome_->GetMTCAnchorData(ca_id);
+  base::optional_ref<const Signer> GetSignerConfigForCert(
+      const bssl::CertPathBuilderResultPath* path) const override {
+    return trust_store_chrome_->GetSignerConfigForCert(path);
+  }
+
+  const TrustStoreChrome::AnchorExtraData* GetMtcCaDataForRevocation(
+      const bssl::ParsedCertificate& mtc_ca_cert) const override {
+    return trust_store_chrome_->GetMtcCaDataForRevocation(mtc_ca_cert);
   }
 
   std::optional<bssl::VerifyCertificateChainDelegate::MTCCosigner>

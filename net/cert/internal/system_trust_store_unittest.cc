@@ -7,6 +7,7 @@
 #include "base/strings/string_view_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "crypto/keypair.h"
 #include "net/base/features.h"
 #include "net/cert/internal/test_helpers.h"
 #include "net/cert/x509_certificate.h"
@@ -211,6 +212,17 @@ TEST(SystemTrustStoreChrome, KnownRootsFromRootStoreProto) {
             kMtcCaId, bssl::SignatureAlgorithm::kMldsa44, mtc_ca_key);
     ASSERT_TRUE(mtc_ca_cert);
     EXPECT_TRUE(system_trust_store->IsKnownRoot(mtc_ca_cert.get()));
+  }
+  {
+    // MTC CAs are matched by certificate, so an MTC CA certificate with the
+    // same CA ID but a different key is not a known root.
+    std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert =
+        CreateMtcCaCertificateForTesting(
+            kMtcCaId, bssl::SignatureAlgorithm::kMldsa44,
+            crypto::keypair::PrivateKey::GenerateMldsa44()
+                .ToSubjectPublicKeyInfo());
+    ASSERT_TRUE(mtc_ca_cert);
+    EXPECT_FALSE(system_trust_store->IsKnownRoot(mtc_ca_cert.get()));
   }
   {
     // The draft-05 issuer is ignored, since draft-05 is no longer supported.
