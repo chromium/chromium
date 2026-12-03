@@ -69,6 +69,7 @@
 #include "third_party/blink/renderer/core/pointer_type_names.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/core/scheduler/task_attribution_util.h"
+#include "third_party/blink/renderer/core/svg/svg_element.h"
 #include "third_party/blink/renderer/core/timing/event_timing.h"
 #include "third_party/blink/renderer/core/workers/worker_or_worklet_global_scope.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -1112,6 +1113,9 @@ bool EventTarget::FireEventListeners(Event& event,
         now - event.PlatformTimeStamp() > blocked_event_threshold;
   }
   bool fired_listener = false;
+  const auto* svg_element = DynamicTo<SVGElement>(ToNode());
+  const bool in_svg_use_shadow_tree =
+      svg_element && svg_element->InUseShadowTree();
 
   // Animation triggers are processed first
   {
@@ -1159,6 +1163,13 @@ bool EventTarget::FireEventListeners(Event& event,
     event.SetHandlingPassive(EventPassiveMode(*registered_listener));
 
     probe::UserCallback probe(context, nullptr, event.type(), false, this);
+
+    if (in_svg_use_shadow_tree && listener->IsJSBasedEventListener()) {
+      UseCounter::Count(context,
+                        listener->IsEventHandlerForContentAttribute()
+                            ? WebFeature::kSVGUseShadowTreeInlineEventHandler
+                            : WebFeature::kSVGUseShadowTreeEventListener);
+    }
 
     // To match Mozilla, the AT_TARGET phase fires both capturing and bubbling
     // event listeners, even though that violates some versions of the DOM spec.

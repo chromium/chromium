@@ -6945,6 +6945,8 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="6170" label="CapabilityDelegationOfPopup"/>
   <int value="6171" label="CSPEmbeddedEnforcementTrustedTypes"/>
   <int value="6172" label="ToolManagerRegisterTool"/>
+  <int value="6173" label="SVGUseShadowTreeInlineEventHandler"/>
+  <int value="6174" label="SVGUseShadowTreeEventListener"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom:WebFeature) -->

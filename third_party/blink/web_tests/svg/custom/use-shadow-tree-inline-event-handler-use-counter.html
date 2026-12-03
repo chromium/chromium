@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<title>SVGUseShadowTreeInlineEventHandler UseCounter</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<svg><defs id="defs"></defs></svg>
+<script>
+const kSVGUseShadowTreeInlineEventHandler = 6173;
+const kSVGUseShadowTreeEventListener = 6174;
+const svgns = 'http://www.w3.org/2000/svg';
+
+async_test(t => {
+  assert_false(internals.isUseCounted(document, kSVGUseShadowTreeInlineEventHandler));
+  assert_false(internals.isUseCounted(document, kSVGUseShadowTreeEventListener));
+
+  window.onImageError = t.step_func(() => {
+    assert_false(internals.isUseCounted(document, kSVGUseShadowTreeInlineEventHandler),
+                 'Light-DOM inline handler should not trigger inline counter');
+    assert_false(internals.isUseCounted(document, kSVGUseShadowTreeEventListener),
+                 'Light-DOM inline handler should not trigger listener counter');
+
+    // Reference it via <use>; the cloned <image> fires onerror inside the shadow tree.
+    window.onImageError = t.step_func_done(() => {
+      assert_true(internals.isUseCounted(document, kSVGUseShadowTreeInlineEventHandler),
+                  'Shadow-tree inline handler should trigger inline counter');
+      assert_false(internals.isUseCounted(document, kSVGUseShadowTreeEventListener),
+                   'Shadow-tree inline handler should not trigger listener counter');
+    });
+
+    const use = document.createElementNS(svgns, 'use');
+    use.setAttribute('href', '#img');
+    document.querySelector('svg').appendChild(use);
+  });
+
+  // Fire onerror on the light-DOM <image> itself (not in a <use> shadow tree).
+  const img = document.createElementNS(svgns, 'image');
+  img.id = 'img';
+  img.setAttribute('onerror', 'onImageError()');
+  img.setAttribute('href', 'data:image/png;base64,AAAA');
+  document.getElementById('defs').appendChild(img);
+}, 'Inline onerror handler inside SVG <use> shadow tree triggers UseCounter');
+</script>
