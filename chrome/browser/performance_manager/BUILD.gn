@@ -177,6 +177,7 @@ source_set("impl") {
     "//components/guest_view/buildflags",
     "//components/no_state_prefetch/browser",
     "//components/performance_manager",
+    "//components/performance_manager/memory_ballast",
     "//components/permissions",
     "//components/tabs:public",
     "//components/url_matcher",

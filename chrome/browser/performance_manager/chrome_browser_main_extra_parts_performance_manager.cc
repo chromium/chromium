@@ -43,6 +43,7 @@
 #include "components/performance_manager/embedder/performance_manager_registry.h"
 #include "components/performance_manager/embedder/scoped_global_scenario_memory.h"
 #include "components/performance_manager/graph/policies/process_priority_policy.h"
+#include "components/performance_manager/memory_ballast/memory_ballast.h"
 #include "components/performance_manager/performance_manager_feature_observer_client.h"
 #include "components/performance_manager/public/decorators/page_live_state_decorator.h"
 #include "components/performance_manager/public/decorators/process_metrics_decorator.h"
@@ -354,6 +355,8 @@ void ChromeBrowserMainExtraPartsPerformanceManager::PostCreateThreads() {
           base::BindOnce(&ChromeBrowserMainExtraPartsPerformanceManager::
                              CreatePoliciesAndDecorators),
           g_browser_process->local_state());
+
+  memory_ballast_ = performance_manager::MemoryBallast::CreateIfEnabled();
 
   // There are no existing loaded profiles.
   CHECK(g_browser_process->profile_manager()->GetLoadedProfiles().empty(),

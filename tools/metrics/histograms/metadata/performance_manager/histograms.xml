@@ -380,6 +380,23 @@ each histogram.
 
 </histogram>
 
+<histogram name="PerformanceManager.MemoryBallast.AllocationSuccess"
+    enum="BooleanSuccess" expires_after="2027-05-23">
+  <owner>fdoray@chromium.org</owner>
+  <owner>catan-team@chromium.org</owner>
+  <summary>
+    Whether the memory ballast of the MemoryBallast experiment was allocated
+    successfully. Recorded once in the browser process at startup, when the
+    MemoryBallast feature is enabled with a non-zero size, in all modes
+    (including the control mode, which frees the ballast after filling it).
+
+    On platforms that commit memory when it is first written rather than when it
+    is allocated (e.g. Linux, Android, macOS), the allocation is expected to
+    almost always succeed, and a client that can't hold the ballast runs out of
+    memory when filling it instead.
+  </summary>
+</histogram>
+
 <histogram
     name="PerformanceManager.RegistryStats.FrontEndHeapDebugOptionsOutcome"
     enum="FrontEndHeapDebugOptionsOutcome" expires_after="2026-06-07">

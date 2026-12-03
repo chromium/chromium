@@ -557,6 +557,7 @@ test("components_unittests") {
       "//components/payments/content/utility:unit_tests",
       "//components/pdf/common:unit_tests",
       "//components/performance_manager:unit_tests",
+      "//components/performance_manager/memory_ballast:unit_tests",
       "//components/performance_manager/scenario_api:unit_tests",
       "//components/permissions:unit_tests",
       "//components/personal_context/first_run:unit_tests",

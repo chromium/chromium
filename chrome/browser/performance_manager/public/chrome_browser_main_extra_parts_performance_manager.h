@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/scoped_multi_source_observation.h"
+#include "base/threading/sequence_bound.h"
 #include "build/build_config.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
 #include "chrome/browser/profiles/profile.h"
@@ -33,6 +34,7 @@ class EnterpriseMemoryLimitPrefObserver;
 
 namespace performance_manager {
 class Graph;
+class MemoryBallast;
 class PageLiveStateDecoratorHelper;
 class PageLoadMetricsObserver;
 class PerformanceManagerFeatureObserverClient;
@@ -98,6 +100,11 @@ class ChromeBrowserMainExtraPartsPerformanceManager
   // browser process.
   std::unique_ptr<performance_manager::PerformanceManagerLifetime>
       performance_manager_lifetime_;
+
+  // Runs the MemoryBallast experiment: allocates and fills memory on a thread
+  // pool sequence and, depending on the experiment's mode, retains it and
+  // periodically reads memory. Null when the feature is disabled.
+  base::SequenceBound<performance_manager::MemoryBallast> memory_ballast_;
 
   const std::unique_ptr<
       performance_manager::PerformanceManagerFeatureObserverClient>
