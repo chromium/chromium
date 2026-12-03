@@ -4,9 +4,6 @@
 
 #import "ios/chrome/browser/app_bar/ui/app_bar_view_controller.h"
 
-#import <utility>
-#import <vector>
-
 #import "base/test/metrics/user_action_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
@@ -41,29 +38,9 @@ using layout_state::LayoutStateTestPassKeyFactory;
 // Narrow frame size used to force button title truncation.
 constexpr CGRect kNarrowAppBarFrame = {{0, 0}, {100, 50}};
 
-// Configures feature overrides before `base::test::TaskEnvironment` starts
-// worker threads and tears them down after they finish.
-class AppBarViewControllerFeatureState {
- protected:
-  explicit AppBarViewControllerFeatureState(
-      std::vector<base::test::FeatureRef> disabled_features) {
-    if (!disabled_features.empty()) {
-      scoped_feature_list_.InitWithFeatures({}, disabled_features);
-    }
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
 // Tests for the AppBarViewController state.
-class AppBarViewControllerTest : private AppBarViewControllerFeatureState,
-                                 public PlatformTest {
+class AppBarViewControllerTest : public PlatformTest {
  protected:
-  explicit AppBarViewControllerTest(
-      std::vector<base::test::FeatureRef> disabled_features = {})
-      : AppBarViewControllerFeatureState(std::move(disabled_features)) {}
-
   void SetUp() override {
     PlatformTest::SetUp();
     layout_state_ = [[SceneLayoutState alloc] init];
@@ -109,13 +86,6 @@ class AppBarViewControllerTest : private AppBarViewControllerFeatureState,
   UIImageView* tabGridSymbolView() {
     return [view_controller_ valueForKey:@"tabGridSymbolView"];
   }
-};
-
-// Tests for the 3-button App Bar layout (button titles and bottom inset).
-class AppBarViewControllerThreeButtonTest : public AppBarViewControllerTest {
- protected:
-  AppBarViewControllerThreeButtonTest()
-      : AppBarViewControllerTest({kFiveButtonAppBarLayout}) {}
 };
 
 // Tests that the new tab button shows the menu as primary action when the
@@ -179,8 +149,7 @@ TEST_F(AppBarViewControllerTest,
 }
 
 // Tests that rotation updates the stack view bottom constraint.
-TEST_F(AppBarViewControllerThreeButtonTest,
-       TestRotationUpdatesStackViewConstraints) {
+TEST_F(AppBarViewControllerTest, TestRotationUpdatesStackViewConstraints) {
   [view_controller_ updateForAngle:0];
 
   NSLayoutConstraint* bottomConstraint =
@@ -341,81 +310,8 @@ TEST_F(AppBarViewControllerTest, TestAssistantButtonHighlightState) {
 }
 
 // Tests that the assistant button in `kAccount` state sets the correct image
-// and hides the title in the default 5-button layout, while preserving
-// accessibility labels and matching avatar size to the symbol.
-TEST_F(AppBarViewControllerTest, TestFiveButtonAssistantButtonStates) {
-  UIButton* button = assistantButton();
-  ASSERT_NE(button, nil);
-
-  // Signed-out account state.
-  [view_controller_ setAssistantButtonState:AppBarAssistantButtonState::kAccount
-                                highlighted:NO
-                                    enabled:YES
-                                     avatar:nil
-                                   signedIn:NO];
-  [button setNeedsUpdateConfiguration];
-  [button layoutIfNeeded];
-  EXPECT_EQ(button.configuration.title, nil);
-  EXPECT_NE(button.configuration.image, nil);
-  EXPECT_NSEQ(button.accessibilityLabel,
-              l10n_util::GetNSString(IDS_IOS_APP_BAR_SIGN_IN));
-  CGSize symbol_size = button.configuration.image.size;
-
-  // Signed-in account state with avatar resized to match symbol dimensions.
-  UIGraphicsImageRenderer* renderer =
-      [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(10, 10)];
-  UIImage* mock_avatar =
-      [renderer imageWithActions:^(UIGraphicsImageRendererContext* context){
-      }];
-  [view_controller_ setAssistantButtonState:AppBarAssistantButtonState::kAccount
-                                highlighted:NO
-                                    enabled:YES
-                                     avatar:mock_avatar
-                                   signedIn:YES];
-  [button setNeedsUpdateConfiguration];
-  [button layoutIfNeeded];
-  EXPECT_EQ(button.configuration.title, nil);
-  ASSERT_NE(button.configuration.image, nil);
-  EXPECT_EQ(button.configuration.image.size.width, symbol_size.width);
-  EXPECT_EQ(button.configuration.image.size.height, symbol_size.height);
-
-  // Incognito account accessibility label.
-  [view_controller_ setIncognito:YES];
-  [button setNeedsUpdateConfiguration];
-  [button layoutIfNeeded];
-  EXPECT_EQ(button.configuration.title, nil);
-  EXPECT_NSEQ(button.accessibilityLabel,
-              l10n_util::GetNSString(IDS_IOS_APP_BAR_ACCOUNT));
-  [view_controller_ setIncognito:NO];
-
-  // AIM state.
-  [view_controller_ setAssistantButtonState:AppBarAssistantButtonState::kAIM
-                                highlighted:NO
-                                    enabled:YES
-                                     avatar:nil
-                                   signedIn:NO];
-  [button setNeedsUpdateConfiguration];
-  [button layoutIfNeeded];
-  EXPECT_EQ(button.configuration.title, nil);
-  EXPECT_NE(button.configuration.image, nil);
-  EXPECT_NSEQ(button.accessibilityLabel,
-              l10n_util::GetNSString(IDS_IOS_APP_BAR_ASK_GOOGLE));
-
-  // Lens state.
-  [view_controller_ setAssistantButtonState:AppBarAssistantButtonState::kLens
-                                highlighted:NO
-                                    enabled:YES
-                                     avatar:nil
-                                   signedIn:NO];
-  [button setNeedsUpdateConfiguration];
-  [button layoutIfNeeded];
-  EXPECT_EQ(button.configuration.title, nil);
-  EXPECT_NE(button.configuration.image, nil);
-}
-
-// Tests that the assistant button in `kAccount` state sets the correct image
-// and title.
-TEST_F(AppBarViewControllerThreeButtonTest, TestAssistantButtonStateAccount) {
+// and no title.
+TEST_F(AppBarViewControllerTest, TestAssistantButtonStateAccount) {
   UIButton* button = assistantButton();
   ASSERT_NE(button, nil);
 
@@ -435,8 +331,7 @@ TEST_F(AppBarViewControllerThreeButtonTest, TestAssistantButtonStateAccount) {
 // Tests that the assistant button in `kAccount` state sets the avatar image
 // sized to match the reference symbol so its label aligns vertically with the
 // other buttons.
-TEST_F(AppBarViewControllerThreeButtonTest,
-       TestAssistantButtonStateAccountWithAvatar) {
+TEST_F(AppBarViewControllerTest, TestAssistantButtonStateAccountWithAvatar) {
   UIButton* button = assistantButton();
   ASSERT_NE(button, nil);
 
@@ -543,7 +438,7 @@ TEST_F(AppBarViewControllerTest, TestTabGridButtonAccessibilityValue) {
 
 // Tests that assistant button in kAIM state sets correct image, title, and
 // accessibility label.
-TEST_F(AppBarViewControllerThreeButtonTest, TestAssistantButtonStateAIM) {
+TEST_F(AppBarViewControllerTest, TestAssistantButtonStateAIM) {
   UIButton* button = assistantButton();
   ASSERT_NE(button, nil);
 
@@ -579,7 +474,7 @@ TEST_F(AppBarViewControllerThreeButtonTest, TestAssistantButtonStateAIM) {
 }
 
 // Tests that assistant button in kLens state sets correct image and title.
-TEST_F(AppBarViewControllerThreeButtonTest, TestAssistantButtonStateLens) {
+TEST_F(AppBarViewControllerTest, TestAssistantButtonStateLens) {
   UIButton* button = assistantButton();
   ASSERT_NE(button, nil);
 
@@ -638,7 +533,7 @@ TEST_F(AppBarViewControllerTest, TestAssistantButtonAccessibilityLabel) {
 
 // Tests that the assistant button in `kAccount` state uses the Account title
 // and accessibility label in incognito, regardless of sign-in status.
-TEST_F(AppBarViewControllerThreeButtonTest,
+TEST_F(AppBarViewControllerTest,
        TestAssistantButtonAccountIncognitoAccessibilityLabel) {
   UIButton* button = assistantButton();
   ASSERT_NE(button, nil);
@@ -708,8 +603,7 @@ TEST_F(AppBarViewControllerTest, TestIdempotentTitleUpdatesWithHiddenLabels) {
 
 // Tests that invoking and dismissing the Gemini floaty hides and restores the
 // button titles.
-TEST_F(AppBarViewControllerThreeButtonTest,
-       TestGeminiFloatyDismissalRestoresTitle) {
+TEST_F(AppBarViewControllerTest, TestGeminiFloatyDismissalRestoresTitle) {
   UIButton* button = assistantButton();
   EXPECT_NE(button.configuration.title, nil);
 

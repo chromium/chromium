@@ -75,7 +75,6 @@ source_set("unit_tests") {
     "//ios/chrome/app/application_delegate:app_state",
     "//ios/chrome/app/application_delegate:test_support",
     "//ios/chrome/browser/feature_engagement/model",
-    "//ios/chrome/browser/fullscreen/model",
     "//ios/chrome/browser/fullscreen/ui_bundled/test",
     "//ios/chrome/browser/intelligence/bwg/first_run/ui",
     "//ios/chrome/browser/intelligence/bwg/metrics",

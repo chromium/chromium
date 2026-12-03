@@ -366,9 +366,6 @@ class GeminiBrowserAgentTest : public PlatformTest {
     web_state->SetLoading(true);
     GeminiTabHelper::CreateForWebState(web_state.get());
     WebViewProxyTabHelper::CreateForWebState(web_state.get());
-    if (activate) {
-      web_state->WasShown();
-    }
     return browser_->GetWebStateList()->InsertWebState(
         std::move(web_state),
         WebStateList::InsertionParams::Automatic().Activate(activate));
@@ -895,7 +892,7 @@ TEST_F(GeminiBrowserAgentTest, TestSwitchToTextModeOnBackgroundingIfLive) {
 // live but the page is ineligible.
 TEST_F(GeminiBrowserAgentTest, TestDismissOnBackgroundingIfLiveAndIneligible) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kGeminiLive}, {kChromeNextIa});
+  scoped_feature_list.InitWithFeatures({kGeminiLive}, {});
 
   SetIsFloatyInvoked(true);
   web_state_->SetCurrentURL(GURL("chrome://newtab/"));
@@ -940,12 +937,6 @@ TEST_F(GeminiBrowserAgentTest, TestNoSwitchOnBackgroundingIfNotLive) {
 // Tests that OnGeminiAvailabilityChanged is called when Gemini availability
 // changes.
 TEST_F(GeminiBrowserAgentTest, TestOnGeminiAvailabilityChanged) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(kChromeNextIa);
-  // Refresh cached availability for the initial NTP `web_state_` now that
-  // `kChromeNextIa` is disabled so activating an eligible page triggers a
-  // false -> true transition.
-  gemini_browser_agent_->OnPageContextUpdated(web_state_);
   TestGeminiObserver observer;
   gemini_browser_agent_->AddObserver(&observer);
 
@@ -1431,7 +1422,7 @@ TEST_F(GeminiBrowserAgentTest, TestSwitchFromLiveToChatEligible) {
 TEST_F(GeminiBrowserAgentTest, TestSwitchFromLiveToChatIneligible) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures({kGeminiLive, kGeminiLiveDormantReasons},
-                                       {kChromeNextIa});
+                                       {});
 
   id mock_snackbar_handler = OCMProtocolMock(@protocol(SnackbarCommands));
   [browser_->GetCommandDispatcher()
@@ -1917,7 +1908,6 @@ TEST_F(GeminiBrowserAgentTest,
   gemini_browser_agent_->StartGeminiFlow(base_view_controller,
                                          CreateAutoSubmitStartupState());
   browser_->GetWebStateList()->ActivateWebStateAt(other_index);
-  browser_->GetWebStateList()->GetActiveWebState()->WasShown();
   // The new tab is still loading, so its presentation waits for its own page
   // context.
   gemini_browser_agent_->StartGeminiFlow(base_view_controller,

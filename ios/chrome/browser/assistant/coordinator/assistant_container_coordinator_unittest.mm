@@ -14,7 +14,6 @@
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_delegate.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
-#import "ios/chrome/browser/assistant/ui/assistant_container_presenter.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_view_controller.h"
 #import "ios/chrome/browser/fullscreen/coordinator/fullscreen_mediator.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
@@ -63,56 +62,6 @@
 
 @end
 
-// Fake presenter conforming to `AssistantContainerPresenter` for hosting the
-// assistant container in unit tests.
-@interface FakeAssistantContainerPresenterViewController
-    : UIViewController <AssistantContainerPresenter>
-@end
-
-@implementation FakeAssistantContainerPresenterViewController {
-  AssistantContainerViewController* _assistantContainerViewController;
-}
-
-- (void)addAssistantContainerViewController:
-    (AssistantContainerViewController*)assistantContainerViewController {
-  _assistantContainerViewController = assistantContainerViewController;
-  [self addChildViewController:assistantContainerViewController];
-  UIView* containerView = assistantContainerViewController.view;
-  containerView.clipsToBounds = YES;
-  containerView.translatesAutoresizingMaskIntoConstraints = NO;
-  [self.view addSubview:containerView];
-  NSLayoutConstraint* bottomConstraint = [containerView.bottomAnchor
-      constraintEqualToAnchor:self.view.bottomAnchor];
-  bottomConstraint.priority = UILayoutPriorityDefaultHigh;
-  [NSLayoutConstraint activateConstraints:@[
-    [containerView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
-    [containerView.leadingAnchor
-        constraintEqualToAnchor:self.view.leadingAnchor],
-    [containerView.trailingAnchor
-        constraintEqualToAnchor:self.view.trailingAnchor],
-    bottomConstraint,
-  ]];
-  [assistantContainerViewController didMoveToParentViewController:self];
-}
-
-- (void)removeAssistantContainerViewController {
-  if (!_assistantContainerViewController) {
-    return;
-  }
-  [_assistantContainerViewController willMoveToParentViewController:nil];
-  [_assistantContainerViewController.view removeFromSuperview];
-  [_assistantContainerViewController removeFromParentViewController];
-  _assistantContainerViewController = nil;
-}
-
-- (void)setAssistantContainerVisible:(BOOL)visible {
-}
-
-- (void)setAssistantPanelActive:(BOOL)active {
-}
-
-@end
-
 namespace {
 
 constexpr CGRect kWindowFrame = {{0.0, 0.0}, {390.0, 844.0}};
@@ -156,8 +105,7 @@ class AssistantContainerCoordinatorTest : public PlatformTest {
     window_ = [[UIWindow alloc]
         initWithWindowScene:chrome_test_util::GetAnyWindowScene()];
     window_.frame = kWindowFrame;
-    base_view_controller_ =
-        [[FakeAssistantContainerPresenterViewController alloc] init];
+    base_view_controller_ = [[UIViewController alloc] init];
     base_view_controller_.view.frame = window_.bounds;
     base_view_controller_.traitOverrides.horizontalSizeClass =
         UIUserInterfaceSizeClassCompact;

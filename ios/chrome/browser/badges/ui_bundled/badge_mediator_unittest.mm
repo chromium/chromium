@@ -97,7 +97,6 @@ class BadgeMediatorTest : public testing::TestWithParam<TestParam> {
         [[BadgeMediator alloc] initWithWebStateList:web_state_list()
                                    overlayPresenter:overlay_presenter_];
     badge_mediator_.consumer = badge_consumer_;
-    badge_mediator_.active = YES;
   }
 
   ~BadgeMediatorTest() override {

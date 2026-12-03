@@ -569,23 +569,15 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   [[EarlGrey selectElementWithMatcher:chrome_test_util::ForwardButton()]
       assertWithMatcher:grey_enabled()];
 
-  // Enter actor-controlled state; back greys out, forward hides when Next IA is
-  // enabled without the 5-button App Bar or old design (and greys out
-  // otherwise), and tapping back shows the snackbar without navigating.
+  // Enter actor-controlled state; back greys out, forward hides on default
+  // Next IA, and tapping back shows the snackbar without navigating.
   [ActorAppInterface setControlState:actor::ActorControlState::kActorControlled
                   forWebStateAtIndex:0];
   [self assertOverlayVisible:YES];
   [[EarlGrey selectElementWithMatcher:chrome_test_util::BackButton()]
       assertWithMatcher:grey_not(grey_enabled())];
-  if ([ChromeEarlGrey isChromeNextEnabled] &&
-      ![ChromeEarlGrey isFiveButtonAppBarLayoutEnabled] &&
-      ![ChromeEarlGrey isNextOldDesignEnabled]) {
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::ForwardButton()]
-        assertWithMatcher:grey_nil()];
-  } else {
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::ForwardButton()]
-        assertWithMatcher:grey_not(grey_enabled())];
-  }
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::ForwardButton()]
+      assertWithMatcher:grey_nil()];
 
   [[EarlGrey selectElementWithMatcher:chrome_test_util::BackButton()]
       performAction:grey_tap()];

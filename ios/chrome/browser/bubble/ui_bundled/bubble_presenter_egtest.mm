@@ -11,7 +11,6 @@
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/omnibox/browser/omnibox_pref_names.h"
 #import "components/strings/grit/components_strings.h"
-#import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey.h"
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_constants.h"
 #import "ios/chrome/browser/bubble/ui_bundled/gesture_iph/gesture_in_product_help_view_egtest_utils.h"
@@ -295,13 +294,9 @@ void ReloadFromOmnibox() {
       @"Swipe back/forward IPH did not appear after tapping back button.", ^{
         [ChromeEarlGrey waitForUIElementToAppearWithMatcher:ForwardButton()
                                                     timeout:base::Seconds(2)];
-        NSString* forwardButtonID =
-            ([ChromeEarlGrey isFiveButtonAppBarLayoutEnabled] &&
-             ![ChromeEarlGrey isRegularXRegularSizeClass])
-                ? kAppBarForwardButtonIdentifier
-                : kToolbarForwardButtonIdentifier;
         [ChromeEarlGrey
-            waitForViewToStopAnimatingWithAccessibilityID:forwardButtonID
+            waitForViewToStopAnimatingWithAccessibilityID:
+                kToolbarForwardButtonIdentifier
                                                   timeout:base::Seconds(2)];
         [[EarlGrey selectElementWithMatcher:ForwardButton()]
             performAction:grey_tap()];

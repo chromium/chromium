@@ -630,7 +630,6 @@ TEST_F(GeminiTabHelperTest, IsGeminiAvailableForWebState_WhenUserIsEligible) {
 // eligible.
 TEST_F(GeminiTabHelperTest,
        IsGeminiAvailableForWebState_WhenUserIsNotEligible) {
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
   web_state_ = std::make_unique<web::FakeWebState>();
   web_state_->SetBrowserState(profile_.get());
   web_state_->WasShown();
@@ -642,7 +641,6 @@ TEST_F(GeminiTabHelperTest,
 // the record.
 TEST_F(GeminiTabHelperTest,
        IsGeminiAvailableForWebState_WhenWebStateIsOffTheRecord) {
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
   web_state_ = std::make_unique<web::FakeWebState>();
   web_state_->SetBrowserState(profile_->GetOffTheRecordProfile());
   web_state_->WasShown();
@@ -673,7 +671,7 @@ TEST_F(GeminiTabHelperTest, IsContextualEntryPointAllowed_ProtectedURL) {
 TEST_F(GeminiTabHelperTest, IsGeminiAvailableForWebState_WhenUrlIsAimUrl) {
   feature_list_.InitWithFeatures(
       /*enabled_features=*/{kPageActionMenu},
-      /*disabled_features=*/{kChromeNextIa});
+      /*disabled_features=*/{});
   web_state_ = std::make_unique<web::FakeWebState>();
   web_state_->SetBrowserState(profile_.get());
   web_state_->WasShown();
@@ -758,9 +756,8 @@ TEST_F(GeminiTabHelperTest,
   EXPECT_TRUE(tab_helper()->IsGeminiAvailableForWebState());
 }
 
-// Tests `IsGeminiAvailableForWebState` with `kChromeNextIa` disabled.
+// Tests `IsGeminiAvailableForWebState` under default configuration (no flags).
 TEST_F(GeminiTabHelperTest, IsGeminiAvailableForWebState_DefaultConfig) {
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
   web_state_->SetContentsMimeType("text/html");
 
   // Valid HTTPS URL should be available.
@@ -790,7 +787,7 @@ TEST_F(GeminiTabHelperTest, IsGeminiAvailableForWebState_DefaultConfig) {
 // Tests `IsGeminiAvailableForWebState` under Copresence configuration.
 TEST_F(GeminiTabHelperTest, IsGeminiAvailableForWebState_Copresence) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kPageActionMenu}, {kChromeNextIa});
+  scoped_feature_list.InitWithFeatures({kPageActionMenu}, {});
 
   web_state_->SetContentsMimeType("text/html");
 

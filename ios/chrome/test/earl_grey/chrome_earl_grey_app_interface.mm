@@ -1992,10 +1992,6 @@ void CollectContextMenuInteractions(
   return IsNextOldDesignEnabled();
 }
 
-+ (BOOL)isFiveButtonAppBarLayoutEnabled {
-  return IsFiveButtonAppBarLayoutEnabled();
-}
-
 + (BOOL)isOverflowMenuNTPRefactorEnabled {
   return IsOverflowMenuNTPRefactorEnabled();
 }
