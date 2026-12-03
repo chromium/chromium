@@ -53,10 +53,13 @@ import android.view.View;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.Lifecycle;
 import androidx.preference.Preference;
+import androidx.preference.PreferenceGroupAdapter;
 import androidx.preference.PreferenceScreen;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.espresso.contrib.RecyclerViewActions;
 import androidx.test.espresso.intent.Intents;
 import androidx.test.filters.LargeTest;
@@ -402,6 +405,65 @@ public class MainSettingsFragmentTest {
 
         assertSectionId(SettingsIaArmHelper.GROUP_SUPPORT, MainSettings.PREF_DEVELOPER);
         Assert.assertEquals(before, getVisibleGroupedKeysInOrder());
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)
+    public void testSettingsIaReorganization_firstRowOfGroupAnnouncesGroupName() {
+        startSettings();
+
+        // Autofill and passwords is the first row of the safety and protection group in every
+        // arm, followed by Privacy and security.
+        CharSequence firstRow = getRowAccessibilityLabel(MainSettings.PREF_AUTOFILL_AND_PASSWORDS);
+        String groupName = mMainSettings.getString(R.string.prefs_group_safety_and_protection);
+        assertTrue(
+                "Unexpected label: " + firstRow,
+                firstRow != null && firstRow.toString().startsWith(groupName + ", "));
+        assertNull(getRowAccessibilityLabel(MainSettings.PREF_PRIVACY));
+    }
+
+    @Test
+    @SmallTest
+    @DisableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)
+    public void testSettingsIaReorganizationDisabled_noGroupNameAnnounced() {
+        startSettings();
+
+        Assert.assertFalse(
+                mMainSettings.getListView().getCompatAccessibilityDelegate()
+                        instanceof SectionTitleAccessibilityDelegate);
+    }
+
+    /** Returns the content description accessibility services get for the row of {@code key}. */
+    private @Nullable CharSequence getRowAccessibilityLabel(String key) {
+        RecyclerView listView = mMainSettings.getListView();
+        int position =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            PreferenceGroupAdapter adapter =
+                                    (PreferenceGroupAdapter) listView.getAdapter();
+                            int adapterPosition =
+                                    adapter.getPreferenceAdapterPosition(
+                                            mMainSettings.findPreference(key));
+                            listView.scrollToPosition(adapterPosition);
+                            return adapterPosition;
+                        });
+        // scrollToPosition() lays out asynchronously, so wait for the row to be bound.
+        CriteriaHelper.pollUiThread(
+                () -> listView.findViewHolderForAdapterPosition(position) != null);
+        return ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    RecyclerView.ViewHolder holder =
+                            listView.findViewHolderForAdapterPosition(position);
+                    Assert.assertNotNull(holder);
+                    // Query the list's item delegate directly: RecyclerView only attaches it to
+                    // rows while an accessibility service is enabled.
+                    AccessibilityNodeInfoCompat info = AccessibilityNodeInfoCompat.obtain();
+                    listView.getCompatAccessibilityDelegate()
+                            .getItemDelegate()
+                            .onInitializeAccessibilityNodeInfo(holder.itemView, info);
+                    return info.getContentDescription();
+                });
     }
 
     @Test

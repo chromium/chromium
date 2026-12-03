@@ -159,6 +159,14 @@ public final class SettingsIaArmHelper {
         return getGroups(getArm());
     }
 
+    /** Returns the name of the group {@code groupId} of the current arm, or 0 if there is none. */
+    static @StringRes int getGroupNameRes(String groupId) {
+        for (Group group : getGroups()) {
+            if (group.id.equals(groupId)) return group.nameRes;
+        }
+        return 0;
+    }
+
     /** Returns the top-level groups of {@code arm} in display order. */
     static List<Group> getGroups(@Arm String arm) {
         switch (arm) {

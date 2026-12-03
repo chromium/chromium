@@ -295,6 +295,23 @@ public class MainSettings extends ChromeBaseSettingsFragment
         if (mSelectionDecoration != null) {
             getListView().addItemDecoration(mSelectionDecoration);
         }
+        if (!mSectionIdByKey.isEmpty()) {
+            // The rows are grouped (SettingsIaReorganization) and the groups have no headers, so
+            // screen readers announce a group's name on its first row instead.
+            var listView = getListView();
+            listView.setAccessibilityDelegateCompat(
+                    new SectionTitleAccessibilityDelegate(
+                            listView,
+                            this,
+                            groupId -> {
+                                int nameRes = SettingsIaArmHelper.getGroupNameRes(groupId);
+                                // Use the list's context: accessibility services can query rows
+                                // while the fragment is detached.
+                                return nameRes != 0
+                                        ? listView.getContext().getString(nameRes)
+                                        : null;
+                            }));
+        }
     }
 
     @Override

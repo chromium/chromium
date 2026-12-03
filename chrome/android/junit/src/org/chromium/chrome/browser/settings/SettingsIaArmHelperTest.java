@@ -81,6 +81,32 @@ public class SettingsIaArmHelperTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION + ":arm/direction_1")
+    public void testGetGroupNameRes_direction1() {
+        assertGroupNamesResolve();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION + ":arm/direction_2")
+    public void testGetGroupNameRes_direction2() {
+        assertGroupNamesResolve();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION + ":arm/direction_3")
+    public void testGetGroupNameRes_direction3() {
+        assertGroupNamesResolve();
+    }
+
+    /** Asserts every group of the current arm resolves to its name, and unknown ids to 0. */
+    private void assertGroupNamesResolve() {
+        for (SettingsIaArmHelper.Group group : SettingsIaArmHelper.getGroups()) {
+            assertEquals(group.id, group.nameRes, SettingsIaArmHelper.getGroupNameRes(group.id));
+        }
+        assertEquals(0, SettingsIaArmHelper.getGroupNameRes("not_a_group"));
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION + ":arm/unknown")
     public void testGetArm_unknownFallsBackToDirection1() {
         assertEquals(SettingsIaArmHelper.Arm.DIRECTION_1, SettingsIaArmHelper.getArm());

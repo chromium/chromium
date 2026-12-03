@@ -223,6 +223,9 @@ CHAR_LIMIT guidelines:
       <message name="IDS_PREFS_GROUP_SUPPORT" desc='Name of the group of top-level settings for general browser use and information, such as languages, downloads, accessibility and About Chrome. This is not customer help or a help center. Shown as a header in settings search results. [CHAR_LIMIT=32]'>
         Support
       </message>
+      <message name="IDS_SETTINGS_ACCESSIBILITY_LABEL_PARTS" is_accessibility_with_no_ui="true" desc="Read by screen readers only, not shown. Joins two parts of a settings row's spoken label, such as the name of the group the row starts and the row's own label, or a row's title and its summary.">
+        <ph name="FIRST_PART">%1$s<ex>Safety and protection</ex></ph>, <ph name="SECOND_PART">%2$s<ex>Autofill and passwords</ex></ph>
+      </message>
       <message name="IDS_PREFS_SUMMARY_PRIVACY" desc='One line summary below the "Privacy and security" row on the main settings page, listing what the page contains. "Safety check" is the name of a settings page. [CHAR_LIMIT=50]'>
         Browsing data, safety check
       </message>
