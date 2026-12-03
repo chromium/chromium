@@ -91,4 +91,87 @@ suite('ViewerJs', function() {
 
     assert.isTrue(wrapCalled, 'Subsequent steps should still run');
   });
+
+  test('AddToPageSanitizesIframesBeforeInsertion', async function() {
+    const {assert} = await import('./index.js');
+
+    const content = $('content');
+    let appendedNode = null;
+    let iframesAtAppend = -1;
+    // Intercept appendChild without attaching to the live document so the
+    // surviving YouTube iframe does not trigger external network navigation.
+    content.appendChild = function(node) {
+      appendedNode = node;
+      iframesAtAppend = node.querySelectorAll('iframe').length;
+      return node;
+    };
+
+    try {
+      content.innerHTML = '';
+      addToPage(
+          '<p>Article text</p>' +
+          '<iframe src="https://evil.example/phish" ' +
+          'data-src="https://www.youtube.com/embed/abc"></iframe>' +
+          '<iframe src="https://www.youtube.com/embed/abc" ' +
+          'srcdoc="<p>phish</p>"></iframe>' +
+          '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>');
+
+      assert.isNotNull(appendedNode);
+      assert.equal(
+          1, iframesAtAppend,
+          'Disallowed iframes should be stripped before DOM insertion');
+      const iframes = appendedNode.querySelectorAll('iframe');
+      assert.equal(1, iframes.length);
+      assert.equal(
+          'https://www.youtube.com/embed/dQw4w9WgXcQ',
+          iframes[0].getAttribute('src'));
+      assert.equal('youtubeIframe', iframes[0].className);
+      assert.equal(
+          1, appendedNode.getElementsByClassName('youtubeContainer').length);
+      assert.include(appendedNode.textContent, 'Article text');
+    } finally {
+      delete content.appendChild;
+      content.innerHTML = '';
+    }
+  });
+
+  test('AddToPagePreservesYouTubeEmbedInHiddenContainer', async function() {
+    const {assert} = await import('./index.js');
+
+    const content = $('content');
+    const originalAppendChild = content.appendChild;
+    let verifiedSrc = null;
+    content.appendChild = function(node) {
+      const iframe = node.querySelector('iframe');
+      if (iframe) {
+        verifiedSrc = iframe.getAttribute('src');
+        // Strip src before attaching to the live DOM so layout and
+        // removeExtraneousElementsFrom() run without external network requests.
+        iframe.removeAttribute('src');
+      }
+      return originalAppendChild.call(this, node);
+    };
+
+    try {
+      content.innerHTML = '';
+      addToPage(
+          '<blockquote hidden>' +
+          '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>' +
+          '</blockquote>');
+
+      assert.equal('https://www.youtube.com/embed/dQw4w9WgXcQ', verifiedSrc);
+      const blockquote = content.querySelector('blockquote');
+      assert.isNotNull(blockquote);
+      const containers = blockquote.getElementsByClassName('youtubeContainer');
+      assert.equal(1, containers.length);
+      const rect = containers[0].getBoundingClientRect();
+      assert.equal(0, rect.width);
+      assert.equal(0, rect.height);
+      assert.equal(
+          1, blockquote.getElementsByClassName('youtubeIframe').length);
+    } finally {
+      delete content.appendChild;
+      content.innerHTML = '';
+    }
+  });
 });

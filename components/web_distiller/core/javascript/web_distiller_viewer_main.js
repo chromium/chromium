@@ -41,12 +41,6 @@ function postProcessElement(element) {
   // Wrap tables to make them scrollable.
   tryStep(wrapTables);
 
-  // The distiller leaves iframes in place, and they need the proper structure
-  // and classes to be styled correctly.
-  tryStep(addClassesToYoutubeIFrames);
-  // WebDistiller will leave placeholders, which need to be replaced with
-  // actual iframes.
-  tryStep(fillYouTubePlaceholders);
   tryStep(sanitizeLinks);
   tryStep(identifyEmptySVGs);
   tryStep((el) => ImageClassifier.processImagesIn(el));
@@ -56,6 +50,7 @@ function postProcessElement(element) {
 function addToPage(html) {
   const div = document.createElement('div');
   div.innerHTML = html;
+  sanitizeIframes(div);
   $('content').appendChild(div);
   postProcessElement(div);
 }

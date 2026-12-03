@@ -295,8 +295,16 @@ TEST_F(WebDistillerViewerSourceTest, ContentSecurityPolicy) {
             source.GetContentSecurityPolicy(CSPDirectiveName::BaseURI));
   EXPECT_EQ("style-src 'self' https://fonts.googleapis.com;",
             source.GetContentSecurityPolicy(CSPDirectiveName::StyleSrc));
-  EXPECT_EQ("child-src *;",
+  EXPECT_EQ("child-src 'none';",
             source.GetContentSecurityPolicy(CSPDirectiveName::ChildSrc));
+  EXPECT_EQ(
+      "frame-src https://www.youtube.com https://youtube.com "
+      "https://www.youtube-nocookie.com;",
+      source.GetContentSecurityPolicy(CSPDirectiveName::FrameSrc));
+  EXPECT_EQ("fenced-frame-src 'none';",
+            source.GetContentSecurityPolicy(CSPDirectiveName::FencedFrameSrc));
+  // worker-src is left empty so that it falls back to child-src 'none'.
+  EXPECT_EQ("", source.GetContentSecurityPolicy(CSPDirectiveName::WorkerSrc));
   // connect-src is left empty so that it inherits default-src 'none'.
   EXPECT_EQ("", source.GetContentSecurityPolicy(CSPDirectiveName::ConnectSrc));
   EXPECT_EQ("", source.GetContentSecurityPolicy(

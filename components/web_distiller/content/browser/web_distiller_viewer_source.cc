@@ -382,8 +382,13 @@ std::string WebDistillerViewerSource::GetContentSecurityPolicy(
       return "base-uri 'none';";
     case network::mojom::CSPDirectiveName::StyleSrc:
       return "style-src 'self' https://fonts.googleapis.com;";
-    case network::mojom::CSPDirectiveName::ChildSrc:
-      return "child-src *;";
+    // LINT.IfChange(AllowedIframeHosts)
+    case network::mojom::CSPDirectiveName::FrameSrc:
+      return "frame-src https://www.youtube.com https://youtube.com "
+             "https://www.youtube-nocookie.com;";
+    // LINT.ThenChange(//components/web_distiller/core/javascript/content_processing.js:AllowedIframeHosts)
+    case network::mojom::CSPDirectiveName::FencedFrameSrc:
+      return "fenced-frame-src 'none';";
     case network::mojom::CSPDirectiveName::RequireTrustedTypesFor:
     case network::mojom::CSPDirectiveName::TrustedTypes:
       // This removes require-trusted-types-for and trusted-types directives
