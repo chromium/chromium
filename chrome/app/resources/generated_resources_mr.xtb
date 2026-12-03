@@ -1525,7 +1525,6 @@
 <translation id="2658941648214598230">मूळ आशय दाखवायचा का?</translation>
 <translation id="2660779039299703961">इव्‍हेंट</translation>
 <translation id="2661315027005813059">बॅक/फॉरवर्ड कॅशे केलेले पेज: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
-<translation id="2662584500881661299">तुम्ही Chrome मधील Gemini वापरणे पुढे सुरू ठेवू शकता, पण ते यापुढे तुमच्या संस्थेद्वारे व्यवस्थापित केलेली माहिती शोधणार नाही किंवा तिचा संदर्भ देणार नाही. तुमचा चॅट इतिहास ट्रान्सफर केला जाणार नाही.</translation>
 <translation id="2662876636500006917">Chrome वेब बाजार</translation>
 <translation id="2665056444046933274">या डिव्हाइसवरील इतर ॲप्स आणि सेवा ॲक्सेस करण्यासाठी साइट हे वैशिष्ट्य वापरू शकतात</translation>
 <translation id="2665394472441560184">एक नवीन शब्द जोडा</translation>
@@ -2584,7 +2583,6 @@
 <translation id="3756806135608816820">साइट या ब्लूटूथ डिव्हाइस शोधण्याची विनंती करू शकतात</translation>
 <translation id="3756823472711156529">गट रिस्टोअर करा</translation>
 <translation id="3757567010566591880">टूलबारवरून अनपिन करा</translation>
-<translation id="3757645900890881944">शोध साधने</translation>
 <translation id="3757733214359997190">कोणत्याही साइट आढळल्या नाहीत</translation>
 <translation id="375841316537350618">प्रॉक्सी स्क्रिप्ट डाउनलोड करत आहे...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> महिना</translation>
@@ -5533,7 +5531,6 @@ I feel - विटांची इमारत</translation>
 <translation id="7017219178341817193">एक नवीन पेज जोडा</translation>
 <translation id="7017354871202642555">विंडो सेट केल्यानंतर मोड सेट करणे शक्य नाही.</translation>
 <translation id="7017401995560463366">या ब्राउझरच्या अ‍ॅडमिनिस्ट्रेटरने Chrome मध्ये Gemini Enterprise सुरू केले आहे. ते <ph name="DOMAIN" /> द्वारे कामासाठी सेट केले आहे. ते संस्थेच्या फाइल आणि सेवा यांमध्ये माहिती शोधू शकते किंवा त्यांवर ग्राउंड केलेली उत्तरे देऊ शकते.</translation>
-<translation id="7020606255631609371">स्विच करण्यासाठी Chrome पुन्हा लाँच करणे आवश्यक आहे.</translation>
 <translation id="7020810150082302220">तुमचा डीफॉल्ट ब्राउझर बदलला गेला आहे</translation>
 <translation id="7020961208013161090">एक्स्टेंशन आणि कौशल्ये</translation>
 <translation id="7022562585984256452">तुमचे होम पेज सेट केले गेले आहे.</translation>
@@ -6783,7 +6780,6 @@ I feel - विटांची इमारत</translation>
 <translation id="8403807918453631441">तुम्ही तुमचे पासवर्ड सेव्ह केल्यावर <ph name="BRAND" /> ते तपासू शकते</translation>
 <translation id="8405118833120731611">{0,plural, =1{ही प्रोफाइल बंद करा}other{या प्रोफाइल बंद करा (# windows)}}</translation>
 <translation id="8407199357649073301">लॉग पातळी:</translation>
-<translation id="8410079205308393430">सूचना दाखवा</translation>
 <translation id="8412136526970428322">अनुमती असलेले <ph name="PERMISSION" /> आणि आणखी <ph name="COUNT" /></translation>
 <translation id="8413795581997394485">धोकादायक म्हणून ओळखल्या जाणार्‍या साइट, डाउनलोड आणि एक्स्टेंशन यापासून संरक्षण करते. तुम्ही साइटला भेट देता, तेव्हा Chrome तुमचा आयपी अ‍ॅड्रेस लपवणार्‍या गोपनीयता सर्व्हरद्वारे Google ला URL चा क्लिष्ट भाग पाठवते. साइटने काहीतरी संशयास्पद केल्यास, पूर्ण URLs आणि पेज आशयाचे भागदेखील पाठवले जातात.</translation>
 <translation id="8414396119627470038"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> वापरून <ph name="SITE_ETLD_PLUS_ONE" /> मध्ये साइन इन करा</translation>

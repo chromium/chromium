@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">जब चाहें, अपने Google खाते में सेव किए गए पासवर्ड का इस्तेमाल करने के लिए, अपनी पहचान की पुष्टि करें</translation>
 <translation id="1187810343066461819">इस कार से बुकमार्क, इतिहास और अन्य जानकारी भी मिटाएं</translation>
 <translation id="1191987227666124897">इस्तेमाल बंद या सीमित करने का अनुरोध</translation>
+<translation id="119220636935771414">इनऐक्टिव टैब, अन्य डिवाइसों के ग्रुप</translation>
 <translation id="1193729455103054076">क्या आपको मज़बूत पासवर्ड बनाना है?</translation>
 <translation id="11947597112837849">ईमेल पता</translation>
 <translation id="1197267115302279827">बुकमार्क ले जाएं</translation>
@@ -115,6 +116,7 @@
 Chrome के अनुभव को बेहतर बनाने के लिए, डेटा का इस्तेमाल करने वाली अन्य सेटिंग के लिए, <ph name="BEGIN_LINK2" />Google की सेवाएं<ph name="END_LINK2" /> पर जाएं.</translation>
 <translation id="1407069428457324124">गहरे रंग वाली थीम</translation>
 <translation id="1407135791313364759">सभी बुकमार्क खोलें</translation>
+<translation id="1408135466133328510">डिफ़ॉल्ट ज़ूम, कैप्शन</translation>
 <translation id="1409879593029778104"><ph name="FILE_NAME" /> डाउनलोड को रोका गया क्‍योंकि फ़ाइल पहले से मौजूद है.</translation>
 <translation id="1413446866325418126">अपने Google खाते में डेटा सेव करें</translation>
 <translation id="1414919006379339073">मौजूदा विंडो बंद करें</translation>
@@ -177,6 +179,7 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="1672586136351118594">फिर से न दिखाएं</translation>
 <translation id="1683774088349393383">\u0020और <ph name="MONTHS_ARCHIVED" /> महीनों के बाद बंद कर दिया जाता है</translation>
 <translation id="1689333818294560261">प्रचलित नाम</translation>
+<translation id="1692712537475336402">ब्राउज़िंग डेटा, सुरक्षा जांच</translation>
 <translation id="1696555181932908973"><ph name="SITE_ETLD_PLUS_ONE" /> पर जारी रखने के लिए, दूसरे तरीके आज़माए जा सकते हैं.</translation>
 <translation id="1702543251015153180">क्या आपको गहरे रंग वाली थीम की सेटिंग को बदलना है?</translation>
 <translation id="1702907158640575240">मैनेज किया गया ब्राउज़र</translation>
@@ -2085,6 +2088,7 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="8863714995118816041"><ph name="SITE_NAME" /> को फिर से अनुमतियां दी गईं</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> को <ph name="APP_NAME" /> के साथ शेयर किया जा रहा है</translation>
 <translation id="8865415417596392024">आपके खाते में मौजूद, Chrome का डेटा</translation>
+<translation id="8866771569205959287">पसंदीदा भाषाएं, अनुवाद</translation>
 <translation id="886968456388055613">ब्राउज़ करने वाले के हिसाब से फ़िल्टर करें</translation>
 <translation id="8872506776304248286">ऐप्लिकेशन में खोलें</translation>
 <translation id="8876112961028111440">अपने सभी डिवाइसों पर बुकमार्क, पासवर्ड, ऑटोमैटिक तरीके से भरी जाने वाली जानकारी वगैरह का ऐक्सेस पाने के लिए साइन इन करें.</translation>
@@ -2159,6 +2163,7 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="9106148373857059373">बुकमार्क सेव फ़्लो बंद है</translation>
 <translation id="9108808586816295166">हो सकता है कि सुरक्षित डीएनएस हर समय उपलब्ध न हो</translation>
 <translation id="9112483451228487295">ब्राउज़िंग डेटा तुरंत मिटाएं</translation>
+<translation id="9114157328827328761">थीम, होमपेज, टूलबार का शॉर्टकट</translation>
 <translation id="9124978074365039456">अपनी फ़ोटो गैलरी और कैमरे का इस्तेमाल करके तस्वीरों में दिखने वाली चीज़ों को खरीदें या उनकी पहचान करें. इसके अलावा, तस्वीरों में मौजूद टेक्स्ट का अनुवाद भी करवाया जा सकता है</translation>
 <translation id="9130135798965366513">जारी रखने के लिए, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> इस साइट के साथ आपका <ph name="FIELDS_STRING" /> शेयर करेगा. इस साइट की <ph name="BEGIN_LINK1" />निजता नीति<ph name="END_LINK1" /> और <ph name="BEGIN_LINK2" />सेवा की शर्तें<ph name="END_LINK2" /> देखें.</translation>
 <translation id="9133397713400217035">ऑफ़लाइन सामग्री देखें</translation>

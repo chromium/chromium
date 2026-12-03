@@ -2570,7 +2570,6 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="3756806135608816820">Nettsteder kan be om å få se etter Bluetooth-enheter</translation>
 <translation id="3756823472711156529">Gjenopprett gruppe</translation>
 <translation id="3757567010566591880">Løsne fra verktøyraden</translation>
-<translation id="3757645900890881944">Søkeverktøy</translation>
 <translation id="3757733214359997190">Fant ingen nettsteder</translation>
 <translation id="375841316537350618">Laster ned mellomtjenerskript ...</translation>
 <translation id="375962596908891207">Måned for <ph name="DROPDOWN_NAME" /></translation>
@@ -5500,7 +5499,6 @@ Du har # passord til som er utsatt for sikkerhetsbrudd. Google Passordlagring an
 <translation id="7015135594296285641">Tillat utvidelser</translation>
 <translation id="7017219178341817193">Legg til en ny side</translation>
 <translation id="7017354871202642555">Kan ikke angi modus etter at vinduet er opprettet.</translation>
-<translation id="7020606255631609371">Du må starte Chrome på nytt for å bytte.</translation>
 <translation id="7020810150082302220">Standardnettleseren din er endret</translation>
 <translation id="7020961208013161090">Utvidelser og ferdigheter</translation>
 <translation id="7022562585984256452">Startsiden din er angitt.</translation>
@@ -6742,7 +6740,6 @@ Oppbevar nøkkelfilen på et trygt sted. Du får bruk for den når du skal oppre
 <translation id="8403807918453631441"><ph name="BRAND" /> kan sjekke passordene dine når du lagrer dem</translation>
 <translation id="8405118833120731611">{0,plural, =1{Lukk denne profilen}other{Lukk denne profilen (# vinduer)}}</translation>
 <translation id="8407199357649073301">Loggnivå:</translation>
-<translation id="8410079205308393430">Vis forslag</translation>
 <translation id="8412136526970428322">Tillot <ph name="PERMISSION" /> og <ph name="COUNT" /> til</translation>
 <translation id="8413795581997394485">Beskytter mot nettsteder, nedlastinger og utvidelser som anses som farlige. Når du besøker nettsteder, sender Chrome en obfuskert del av nettadressen til Google via en personverntjener som skjuler IP-adressen din. Hvis nettsteder gjør noe mistenkelig, sendes også fullstendige nettadresser og deler av sideinnholdet.</translation>
 <translation id="8414396119627470038">Logg på <ph name="SITE_ETLD_PLUS_ONE" /> med <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>

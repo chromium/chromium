@@ -1525,7 +1525,6 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2658941648214598230">Tunjukkan kandungan asal?</translation>
 <translation id="2660779039299703961">Acara</translation>
 <translation id="2661315027005813059">Halaman Dicache Kembali/Maju: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
-<translation id="2662584500881661299">Anda boleh terus menggunakan Gemini dalam Chrome tetapi Gemini tidak akan menemukan atau merujuk maklumat yang diurus oleh organisasi anda lagi. Sejarah sembang anda tidak akan dipindahkan.</translation>
 <translation id="2662876636500006917">Kedai Web Chrome</translation>
 <translation id="2665056444046933274">Laman boleh menggunakan ciri ini untuk mengakses apl dan perkhidmatan lain pada peranti ini</translation>
 <translation id="2665394472441560184">Tambah perkataan baharu</translation>
@@ -2584,7 +2583,6 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3756806135608816820">Laman boleh meminta untuk mencari peranti Bluetooth</translation>
 <translation id="3756823472711156529">Pulihkan kumpulan</translation>
 <translation id="3757567010566591880">Nyahsemat daripada Bar alat</translation>
-<translation id="3757645900890881944">Alatan carian</translation>
 <translation id="3757733214359997190">Tiada tapak ditemui</translation>
 <translation id="375841316537350618">Memuat turun skrip proksi...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> bulan</translation>
@@ -5533,7 +5531,6 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="7017219178341817193">Tambah halaman baharu</translation>
 <translation id="7017354871202642555">Tidak dapat menetapkan mod selepas tetingkap ditetapkan.</translation>
 <translation id="7017401995560463366">Pentadbir penyemak imbas ini telah mendayakan Gemini Enterprise dalam Chrome. Akaun ini disediakan oleh <ph name="DOMAIN" /> untuk kerja. Gemini boleh menemukan maklumat atau memberikan jawapan berdasarkan fail dan perkhidmatan organisasi.</translation>
-<translation id="7020606255631609371">Penukaran memerlukan pelancaran semula Chrome.</translation>
 <translation id="7020810150082302220">Penyemak imbas lalai anda telah ditukar</translation>
 <translation id="7020961208013161090">Sambungan dan kemahiran</translation>
 <translation id="7022562585984256452">Halaman utama anda telah ditetapkan.</translation>
@@ -6783,7 +6780,6 @@ Simpan fail kunci anda di tempat selamat. Anda akan memerlukannya untuk mencipta
 <translation id="8403807918453631441"><ph name="BRAND" /> boleh menyemak kata laluan anda yang disimpan</translation>
 <translation id="8405118833120731611">{0,plural, =1{Tutup profil ini}other{Tutup profil ini (# tetingkap)}}</translation>
 <translation id="8407199357649073301">Tahap Log:</translation>
-<translation id="8410079205308393430">Tunjukkan cadangan</translation>
 <translation id="8412136526970428322"><ph name="PERMISSION" /> dan <ph name="COUNT" /> lagi dibenarkan</translation>
 <translation id="8413795581997394485">Melindungi daripada laman, muat turun dan sambungan yang diketahui berbahaya. Apabila anda melawat laman, Chrome menghantar bahagian pengeliruan URL kepada Google melalui pelayan privasi yang menyembunyikan alamat IP anda. Jika laman melakukan sesuatu yang mencurigakan, URL penuh dan sedikit kandungan halaman turut dihantar.</translation>
 <translation id="8414396119627470038">Log masuk ke <ph name="SITE_ETLD_PLUS_ONE" /> menggunakan <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>

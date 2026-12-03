@@ -2558,7 +2558,6 @@
 <translation id="3756806135608816820">网站可以请求寻找蓝牙设备</translation>
 <translation id="3756823472711156529">恢复分组</translation>
 <translation id="3757567010566591880">取消固定到工具栏</translation>
-<translation id="3757645900890881944">搜索工具</translation>
 <translation id="3757733214359997190">未找到任何网站</translation>
 <translation id="375841316537350618">正在下载代理脚本...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> 个月</translation>
@@ -5486,7 +5485,6 @@
 <translation id="7015135594296285641">允许使用扩展程序</translation>
 <translation id="7017219178341817193">添加新网页</translation>
 <translation id="7017354871202642555">无法在创建窗口后设置模式。</translation>
-<translation id="7020606255631609371">切换需要重新启动 Chrome。</translation>
 <translation id="7020810150082302220">默认浏览器已更改</translation>
 <translation id="7020961208013161090">扩展程序和 skill</translation>
 <translation id="7022562585984256452">您的主页已设置。</translation>
@@ -6728,7 +6726,6 @@
 <translation id="8403807918453631441">您需要先保存密码，然后才能使用 <ph name="BRAND" />的密码检查功能</translation>
 <translation id="8405118833120731611">{0,plural, =1{关闭此个人资料}other{关闭此个人资料（# 个窗口）}}</translation>
 <translation id="8407199357649073301">日志级别：</translation>
-<translation id="8410079205308393430">显示建议</translation>
 <translation id="8412136526970428322">授予了“<ph name="PERMISSION" />”权限和另外 <ph name="COUNT" /> 项权限</translation>
 <translation id="8413795581997394485">防范已知危险的网站、下载内容和扩展程序。当您访问某个网站时，Chrome 会通过可隐藏 IP 地址的隐私保护服务器将经过混淆处理的网址片段发送给 Google。如果网站有可疑行为，系统也会发送完整网址和少量网页内容。</translation>
 <translation id="8414396119627470038">使用 <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> 账号登录 <ph name="SITE_ETLD_PLUS_ONE" /></translation>

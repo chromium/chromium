@@ -2572,7 +2572,6 @@
 <translation id="3756806135608816820">‏אתרים רשאים לבקש הרשאה לאיתור מכשירי Bluetooth</translation>
 <translation id="3756823472711156529">שחזור קבוצת הכרטיסיות</translation>
 <translation id="3757567010566591880">ביטול ההצמדה לסרגל הכלים</translation>
-<translation id="3757645900890881944">כלי החיפוש</translation>
 <translation id="3757733214359997190">לא נמצאו אתרים</translation>
 <translation id="375841316537350618">‏מוריד סקריפט של שרת proxy...</translation>
 <translation id="375962596908891207">חודש <ph name="DROPDOWN_NAME" /></translation>
@@ -5511,7 +5510,6 @@
 <translation id="7015135594296285641">הרשאה לתוספים</translation>
 <translation id="7017219178341817193">הוספת דף חדש</translation>
 <translation id="7017354871202642555">לא ניתן להגדיר מצב לאחר שהחלון הוגדר.</translation>
-<translation id="7020606255631609371">‏כדי לעבור אליו, צריך להפעיל מחדש את Chrome.</translation>
 <translation id="7020810150082302220">דפדפן ברירת המחדל שלך השתנה</translation>
 <translation id="7020961208013161090">תוספים וסקילים</translation>
 <translation id="7022562585984256452">דף הבית שלך הוגדר.</translation>
@@ -6753,7 +6751,6 @@
 <translation id="8403807918453631441">ל<ph name="BRAND" /> יש אפשרות לבדוק את הסיסמאות שלך רק אם שמרת אותן</translation>
 <translation id="8405118833120731611">{0,plural, =1{סגירת הפרופיל הזה}one{סגירת הפרופיל הזה (# חלונות)}two{סגירת הפרופיל הזה (# חלונות)}other{סגירת הפרופיל הזה (# חלונות)}}</translation>
 <translation id="8407199357649073301">רמת הרישום ביומן:</translation>
-<translation id="8410079205308393430">הצגת הצעות</translation>
 <translation id="8412136526970428322">יש אישור להרשאות <ph name="PERMISSION" /> ועוד <ph name="COUNT" /></translation>
 <translation id="8413795581997394485">‏הגנה מפני אתרים, הורדות ותוספים שידועים כמסוכנים. כשמבקרים באתר מסוים, Chrome שולח ל-Google קטע קוד מעורפל מכתובת ה-URL דרך שרת פרטיות שמסתיר את כתובת ה-IP. אם האתר פועל באופן שמעורר חשד, נשלחות גם כתובות URL מלאות וקטעי תוכן מדפים.</translation>
 <translation id="8414396119627470038">כניסה אל <ph name="SITE_ETLD_PLUS_ONE" /> באמצעות <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>

@@ -2560,7 +2560,6 @@
 <translation id="3756806135608816820">საიტებს შეუძლია Bluetooth მოწყობილობების მოძიების მოთხოვნა</translation>
 <translation id="3756823472711156529">ჯგუფის აღდგენა</translation>
 <translation id="3757567010566591880">ხელსაწყოთა ზოლიდან ჩამაგრების მოხსნა</translation>
-<translation id="3757645900890881944">ძიების ინსტრუმენტები</translation>
 <translation id="3757733214359997190">საიტები ვერ მოიძებნა</translation>
 <translation id="375841316537350618">პროქსის სკრიპტის ჩამოტვირთვა…</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> თვე</translation>
@@ -5494,7 +5493,6 @@
 <translation id="7015135594296285641">გაფართოებების დაშვება</translation>
 <translation id="7017219178341817193">ახალი გვერდის დამატება</translation>
 <translation id="7017354871202642555">ფანჯრის დაყენების შემდეგ, რეჟიმი ვერ ყენდება.</translation>
-<translation id="7020606255631609371">გადართვა საჭიროებს Chrome-ის ხელახლა გაშვებას.</translation>
 <translation id="7020810150082302220">თქვენი ნაგულისხმევი ბრაუზერი შეიცვალა</translation>
 <translation id="7020961208013161090">გაფართოებები და უნარები</translation>
 <translation id="7022562585984256452">მთავარი გვერდი დაყენდა.</translation>
@@ -6735,7 +6733,6 @@
 <translation id="8403807918453631441">პაროლების შემოწმებას <ph name="BRAND" /> შეძლებს მათი შენახვის შემდეგ</translation>
 <translation id="8405118833120731611">{0,plural, =1{ამ პროფილის დახურვა}other{ამ პროფილის დახურვა (# ფანჯარა)}}</translation>
 <translation id="8407199357649073301">ჟურნალირების დონე:</translation>
-<translation id="8410079205308393430">შემოთავაზებების ჩვენება</translation>
 <translation id="8412136526970428322">დაშვებულია <ph name="PERMISSION" /> და <ph name="COUNT" /> სხვა</translation>
 <translation id="8413795581997394485">დაგიცავთ ცნობილი სახიფათო საიტებისგან, ჩამოტვირთვებისა და გაფართოებებისგან. თქვენ მიერ საიტის მონახულებისას Chrome გაუგზავნის Google-ს URL-ის შენიღბულ ნაწილს კონფიდენციალური სერვერის მეშვეობით, რომელიც მალავს თქვენს IP მისამართს. თუ საიტი რაიმე საეჭვოს მოიმოქმედებს, გაიგზავნება სრული URL-ები და გვერდების კონტენტის ფრაგმენტებიც.</translation>
 <translation id="8414396119627470038">შედით <ph name="SITE_ETLD_PLUS_ONE" />-ში <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />-ით</translation>

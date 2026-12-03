@@ -2573,7 +2573,6 @@
 <translation id="3756806135608816820">Сајтовите може да прашуваат дали да бараат уреди со Bluetooth</translation>
 <translation id="3756823472711156529">Врати ја групата</translation>
 <translation id="3757567010566591880">Откачи од алатникот</translation>
-<translation id="3757645900890881944">Алатки за пребарување</translation>
 <translation id="3757733214359997190">Не се најдени сајтови</translation>
 <translation id="375841316537350618">Се презема прокси-скрипта...</translation>
 <translation id="375962596908891207">Месец: <ph name="DROPDOWN_NAME" /></translation>
@@ -5509,7 +5508,6 @@
 <translation id="7015135594296285641">Дозволи екстензии</translation>
 <translation id="7017219178341817193">Додај нова страница</translation>
 <translation id="7017354871202642555">Не може да се постави режимот откако ќе се постави прозорецот.</translation>
-<translation id="7020606255631609371">За да се префрлите, треба да го рестартирате Chrome.</translation>
 <translation id="7020810150082302220">Вашиот стандарден прелистувач е променет</translation>
 <translation id="7020961208013161090">Екстензии и вештини</translation>
 <translation id="7022562585984256452">Вашата почетна страница е поставена.</translation>
@@ -6750,7 +6748,6 @@
 <translation id="8403807918453631441"><ph name="BRAND" /> може да ги проверува вашите лозинки кога ги зачувувате.</translation>
 <translation id="8405118833120731611">{0,plural, =1{Затвори го профилов}one{Затвори го профилов (# прозорец)}other{Затвори го профилов (# прозорци)}}</translation>
 <translation id="8407199357649073301">Ниво на евиденција:</translation>
-<translation id="8410079205308393430">Прикажувај предлози</translation>
 <translation id="8412136526970428322">Дозволени: <ph name="PERMISSION" /> и уште <ph name="COUNT" /></translation>
 <translation id="8413795581997394485">Штити од сајтови, преземања и екстензии за коишто се знае дека се опасни. Кога ќе отворите некој сајт, Chrome испраќа замаглен дел од URL-адресата во Google преку сервер за приватност што ја крие вашата IP-адреса. Ако конкретен сајт прави нешто сомнително, ќе се испратат целосните URL-адреси, како и делови од содржините на страницата.</translation>
 <translation id="8414396119627470038">Најавете се на <ph name="SITE_ETLD_PLUS_ONE" /> со <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>

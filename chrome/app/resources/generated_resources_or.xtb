@@ -1514,7 +1514,6 @@
 <translation id="2658941648214598230">ମୂଳ ବିଷୟବସ୍ତୁ ଦେଖାନ୍ତୁ?</translation>
 <translation id="2660779039299703961">ଇଭେଣ୍ଟ</translation>
 <translation id="2661315027005813059">ବ୍ୟାକ୍/ଫରୱାର୍ଡ୍ କ୍ୟାଶ୍ ପୃଷ୍ଠା: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
-<translation id="2662584500881661299">ଆପଣ Chromeରେ Gemini ବ୍ୟବହାର କରିବା ଜାରି ରଖିପାରିବେ, କିନ୍ତୁ ଏହା ଆଉ ଆପଣଙ୍କ ସଂସ୍ଥା ଦ୍ୱାରା ପରିଚାଳିତ ସୂଚନାକୁ ଖୋଜିବ ନାହିଁ କିମ୍ବା ରେଫରେନ୍ସ କରିବ ନାହିଁ। ଆପଣଙ୍କ ଚାଟ ଇତିହାସ ଟ୍ରାନ୍ସଫର ହେବ ନାହିଁ।</translation>
 <translation id="2662876636500006917">Chrome ୱେବ୍ ଷ୍ଟୋର୍</translation>
 <translation id="2665056444046933274">ଏହି ଡିଭାଇସରେ ଅନ୍ୟ ଆପ୍ସ ଏବଂ ସର୍ଭିସକୁ ଆକ୍ସେସ କରିବା ପାଇଁ ସାଇଟଗୁଡ଼ିକ ଏହି ଫିଚରକୁ ବ୍ୟବହାର କରିପାରିବ</translation>
 <translation id="2665394472441560184">ଏକ ନୂତନ ଶବ୍ଦ ଯୋଗ କରନ୍ତୁ</translation>
@@ -2573,7 +2572,6 @@
 <translation id="3756806135608816820">ବ୍ଲୁଟୁଥ ଡିଭାଇସଗୁଡ଼ିକୁ ଖୋଜିବା ପାଇଁ ସାଇଟଗୁଡ଼ିକ ପଚାରିପାରେ</translation>
 <translation id="3756823472711156529">ଗ୍ରୁପକୁ ରିଷ୍ଟୋର କରନ୍ତୁ</translation>
 <translation id="3757567010566591880">ଟୁଲବାରରୁ ଅନପିନ କରନ୍ତୁ</translation>
-<translation id="3757645900890881944">Search ଟୁଲ</translation>
 <translation id="3757733214359997190">କୌଣସି ସାଇଟ୍‍ ମିଳିଲା ନାହିଁ</translation>
 <translation id="375841316537350618">ପ୍ରକ୍ସି ସ୍କ୍ରିପ୍ଟ ଡାଉନ୍‌ଲୋଡ୍ ହେଉଛି...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> ମାସ</translation>
@@ -5517,7 +5515,6 @@
 <translation id="7017219178341817193">ଏକ ନୂଆ ପୃଷ୍ଠା ଯୋଗ କରନ୍ତୁ</translation>
 <translation id="7017354871202642555">ୱିଣ୍ଡୋ ସେଟ୍ ହେବା ପରେ ମୋଡ୍ ସେଟ୍ ହୋଇପାରିବ ନାହିଁ।</translation>
 <translation id="7017401995560463366">ଏହି ବ୍ରାଉଜରର ଆଡମିନିଷ୍ଟ୍ରେଟର Chromeରେ Gemini Enterpriseକୁ ସକ୍ଷମ କରିଛନ୍ତି। ଏହା ୱାର୍କ ପାଇଁ <ph name="DOMAIN" /> ଦ୍ୱାରା ସେଟ ଅପ କରାଯାଇଛି। ଏହା ସୂଚନା ଖୋଜିପାରିବ କିମ୍ବା ସଂସ୍ଥାର ଫାଇଲ ଏବଂ ସର୍ଭିସେସରେ ଗ୍ରାଉଣ୍ଡେଡ ଥିବା ଉତ୍ତର ପ୍ରଦାନ କରିପାରିବ।</translation>
-<translation id="7020606255631609371">ସ୍ୱିଚ କରିବା ପାଇଁ Chromeକୁ ପୁଣି ଲଞ୍ଚ କରିବା ଆବଶ୍ୟକ।</translation>
 <translation id="7020810150082302220">ଆପଣଙ୍କ ଡିଫଲ୍ଟ ବ୍ରାଉଜର ପରିବର୍ତ୍ତନ ହୋଇଛି</translation>
 <translation id="7020961208013161090">ଏକ୍ସଟେନସନ ଏବଂ ସ୍କିଲ</translation>
 <translation id="7022562585984256452">ଆପଣଙ୍କ ମୂଳ ପୃଷ୍ଠାକୁ ସେଟ୍ କରାଯାଇଛି।</translation>
@@ -6765,7 +6762,6 @@
 <translation id="8403807918453631441">ଆପଣ ଆପଣଙ୍କ ପାସୱାର୍ଡଗୁଡ଼ିକୁ ସେଭ କଲେ <ph name="BRAND" /> ସେଗୁଡ଼ିକୁ ଯାଞ୍ଚ କରିପାରିବ</translation>
 <translation id="8405118833120731611">{0,plural, =1{ଏହି ପ୍ରୋଫାଇଲକୁ ବନ୍ଦ କରନ୍ତୁ}other{ଏହି ପ୍ରୋଫାଇଲକୁ ବନ୍ଦ କରନ୍ତୁ (# ୱିଣ୍ଡୋ)}}</translation>
 <translation id="8407199357649073301">ଲଗ୍ ଲେବଲ୍:</translation>
-<translation id="8410079205308393430">ପରାମର୍ଶଗୁଡ଼ିକୁ ଦେଖାନ୍ତୁ</translation>
 <translation id="8412136526970428322"><ph name="PERMISSION" /> ଏବଂ ଅଧିକ <ph name="COUNT" />ଟିକୁ ଅନୁମତି ଦିଆଯାଇଛି</translation>
 <translation id="8413795581997394485">ବିପଦଜନକ ପରି ଜଣାପଡ଼ୁଥିବା ସାଇଟ, ଡାଉନଲୋଡ ଏବଂ ଏକ୍ସଟେନସନଗୁଡ଼ିକଠାରୁ ସୁରକ୍ଷିତ ରଖେ। ଆପଣ ଏକ ସାଇଟକୁ ଭିଜିଟ କଲେ, Chrome ଆପଣଙ୍କ IP ଠିକଣାକୁ ଲୁଚାଉଥିବା ଗୋଟିଏ ଗୋପନୀୟତା ସର୍ଭର ମାଧ୍ୟମରେ URLର ଏକ ଅସ୍ପଷ୍ଟ ଅଂଶ Googleକୁ ପଠାଏ। ଯଦି ଏକ ପୃଷ୍ଠା କିଛି ସନ୍ଦେହଜନକ କାର୍ଯ୍ୟ କରେ, ତେବେ ସମ୍ପୂର୍ଣ୍ଣ URL ଏବଂ ପୃଷ୍ଠାର କିଛି ବିଷୟବସ୍ତୁ ମଧ୍ୟ ପଠାଯାଏ।</translation>
 <translation id="8414396119627470038"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ମାଧ୍ୟମରେ <ph name="SITE_ETLD_PLUS_ONE" />ରେ ସାଇନ ଇନ କରନ୍ତୁ</translation>

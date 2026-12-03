@@ -1515,7 +1515,6 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2658941648214598230">Orijinal kontent göstərilsin?</translation>
 <translation id="2660779039299703961">Tədbir</translation>
 <translation id="2661315027005813059">Geri/İrəli Keşlənmiş Səhifə: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
-<translation id="2662584500881661299">Chrome-da Gemini-dan istifadə etməyə davam edə bilərsiniz, lakin o, artıq təşkilatınız tərəfindən idarə olunan məlumatları tapmayacaq və ya onlara istinad etməyəcək. Çat tarixçəniz köçürülməyəcək.</translation>
 <translation id="2662876636500006917">Chrome Veb Market</translation>
 <translation id="2665056444046933274">Saytlar bu funksiyadan bu cihazdakı digər tətbiq və xidmətlərə daxil olmaq üçün istifadə edə bilər</translation>
 <translation id="2665394472441560184">Yeni söz əlavə edin</translation>
@@ -2574,7 +2573,6 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="3756806135608816820">Saytlar Bluetooth cihazlarını axtarmağı istəyə bilər</translation>
 <translation id="3756823472711156529">Qrupu bərpa edin</translation>
 <translation id="3757567010566591880">Alətlər panelinə bərkitməyin</translation>
-<translation id="3757645900890881944">Axtarış alətləri</translation>
 <translation id="3757733214359997190">Sayt tapılmadı</translation>
 <translation id="375841316537350618">Proksi skripti endirilir...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> ay</translation>
@@ -5521,7 +5519,6 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7017219178341817193">Yeni səhifə əlavə edin</translation>
 <translation id="7017354871202642555">Pəncərə ayarlandıqdan sonra rejim ayarlana bilməz.</translation>
 <translation id="7017401995560463366">Bu brauzerin administratoru Chrome-da Gemini Enterprise-ı aktivləşdirdi. <ph name="DOMAIN" /> tərəfindən iş üçün ayarlanır. O, məlumat tapa və təşkilatın faylları və xidmətləri əsasında cavablar təqdim edə bilər.</translation>
-<translation id="7020606255631609371">Keçid üçün Chrome-u yenidən başlatmaq lazımdır.</translation>
 <translation id="7020810150082302220">Defolt brauzeriniz dəyişdirildi</translation>
 <translation id="7020961208013161090">Artırmalar və bacarıqlar</translation>
 <translation id="7022562585984256452">Əsas səhifəniz ayarlandı.</translation>
@@ -6770,7 +6767,6 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8403807918453631441">Parollarınızı yadda saxladıqda <ph name="BRAND" /> onları yoxlaya bilər</translation>
 <translation id="8405118833120731611">{0,plural, =1{Bu profili bağlayın}other{Bu profili bağlayın (# pəncərə)}}</translation>
 <translation id="8407199357649073301">Giriş Səviyyəsi:</translation>
-<translation id="8410079205308393430">Təkliflər göstərilsin</translation>
 <translation id="8412136526970428322"><ph name="PERMISSION" /> və daha <ph name="COUNT" /> üçün icazə verilib</translation>
 <translation id="8413795581997394485">Təhlükəli sayt, endirmə və artırmalardan qoruyur. Sayta daxil olduqda Chrome IP ünvanını gizlədən məxfilik serveri vasitəsilə URL-in qarışıq bir hissəsini Google-a göndərir. Sayt şübhəli nəsə edərsə, tam URL və kiçik səhifə kontenti nümunələri də göndərilir.</translation>
 <translation id="8414396119627470038"><ph name="SITE_ETLD_PLUS_ONE" /> saytına <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ilə daxil olun</translation>

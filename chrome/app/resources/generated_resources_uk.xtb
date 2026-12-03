@@ -2573,7 +2573,6 @@
 <translation id="3756806135608816820">Сайти можуть просити дозвіл шукати пристрої з Bluetooth</translation>
 <translation id="3756823472711156529">Відновити групу</translation>
 <translation id="3757567010566591880">Відкріпити від панелі інструментів</translation>
-<translation id="3757645900890881944">Інструменти пошуку</translation>
 <translation id="3757733214359997190">Не знайдено сайтів</translation>
 <translation id="375841316537350618">Завантаження сценарію проксі-сервера…</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> (місяць)</translation>
@@ -5508,7 +5507,6 @@
 <translation id="7015135594296285641">Дозволити розширення</translation>
 <translation id="7017219178341817193">Додати нову сторінку</translation>
 <translation id="7017354871202642555">Неможливо вибрати режим після налаштування вікна.</translation>
-<translation id="7020606255631609371">Щоб перейти на помічника Gemini, потрібно перезапустити Chrome.</translation>
 <translation id="7020810150082302220">Вебпереглядач за умовчанням змінено</translation>
 <translation id="7020961208013161090">Розширення й навички</translation>
 <translation id="7022562585984256452">Вашу домашню сторінку налаштовано.</translation>
@@ -6750,7 +6748,6 @@
 <translation id="8403807918453631441"><ph name="BRAND" /> зможе перевірити ваші паролі, коли ви їх збережете</translation>
 <translation id="8405118833120731611">{0,plural, =1{Закрити цей профіль}one{Закрити цей профіль (# вікно)}few{Закрити цей профіль (# вікна)}many{Закрити цей профіль (# вікон)}other{Закрити цей профіль (# вікна)}}</translation>
 <translation id="8407199357649073301">Рівень журналу:</translation>
-<translation id="8410079205308393430">Показати пропозиції</translation>
 <translation id="8412136526970428322">Дозволено: <ph name="PERMISSION" /> і ще <ph name="COUNT" /></translation>
 <translation id="8413795581997394485">Захищає від відомих небезпечних веб-сайтів, завантажень і розширень. Коли ви відвідуєте сайт, Chrome надсилає в Google обфусковану частину URL-адреси через сервер конфіденційності, який приховує вашу IP-адресу. Якщо на сайті виявлено підозрілу поведінку, Chrome також надсилає повні URL-адреси й уривки контенту сторінки.</translation>
 <translation id="8414396119627470038">Увійдіть на сайт <ph name="SITE_ETLD_PLUS_ONE" /> з обліковими даними <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>

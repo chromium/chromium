@@ -1512,7 +1512,6 @@
 <translation id="2658941648214598230">Бастапқы контент көрсетілсін бе?</translation>
 <translation id="2660779039299703961">Оқиға</translation>
 <translation id="2661315027005813059">Алға-артқа өту кэшінде сақталған бет: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
-<translation id="2662584500881661299">Chrome-дағы Gemini-ды пайдалана беруіңізге болады, бірақ ол бұдан былай ұйымыңыз басқаратын ақпаратты таппайды немесе оған сілтеме жасамайды. Чат тарихыңыз тасымалданбайды.</translation>
 <translation id="2662876636500006917">Chrome Web Store</translation>
 <translation id="2665056444046933274">Сайттар бұл функцияны осы құрылғыдағы басқа қолданбалар мен қызметтерді пайдалану үшін қолдана алады.</translation>
 <translation id="2665394472441560184">Жаңа сөз қосу</translation>
@@ -2569,7 +2568,6 @@
 <translation id="3756806135608816820">Сайттар Bluetooth құрылғыларын іздеуді сұрай алады.</translation>
 <translation id="3756823472711156529">Топты қалпына келтіру</translation>
 <translation id="3757567010566591880">Құралдар тақтасынан босату</translation>
-<translation id="3757645900890881944">Іздеу құралдары</translation>
 <translation id="3757733214359997190">Ешқандай сайт табылмады.</translation>
 <translation id="375841316537350618">Прокси сценарийі жүктелуде…</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> ай</translation>
@@ -5513,7 +5511,6 @@
 <translation id="7017219178341817193">Жаңа бет қосу</translation>
 <translation id="7017354871202642555">Терезе орнатылғаннан кейін режимді орнату мүмкін емес.</translation>
 <translation id="7017401995560463366">Бұл браузердің әкімшісі Chrome-дағы Gemini Enterprise-ды қосты. Оны <ph name="DOMAIN" /> жұмыс үшін реттеген. Ол ұйымның файлдары мен қызметтеріне негізделген ақпаратты тауып, жауап бере алады.</translation>
-<translation id="7020606255631609371">Ауысу үшін Chrome-ды қайта іске қосу қажет.</translation>
 <translation id="7020810150082302220">Әдепкі браузеріңіз өзгертілді</translation>
 <translation id="7020961208013161090">Кеңейтімдер және дағдылар</translation>
 <translation id="7022562585984256452">Негізгі бетіңіз орнатылды.</translation>
@@ -6762,7 +6759,6 @@
 <translation id="8403807918453631441">Құпия сөздер сақталған кезде, <ph name="BRAND" /> оларды тексере алады</translation>
 <translation id="8405118833120731611">{0,plural, =1{Бұл профильді жабу}other{Бұл профильді (# терезені) жабу}}</translation>
 <translation id="8407199357649073301">Журнал деңгейі:</translation>
-<translation id="8410079205308393430">Ұсыныстарды көрсету</translation>
 <translation id="8412136526970428322"><ph name="PERMISSION" /> және тағы <ph name="COUNT" /> рұқсат етілді.</translation>
 <translation id="8413795581997394485">Қауіпті деп танылған сайттардан, жүктеп алынғандардан және кеңейтімдерден қорғайды. Сайтқа кірген кезіңізде, Chrome браузері URL мекенжайының бүркемеленген бөлігін IP мекенжайыңызды жасыратын жеке сервер арқылы Google-ға жібереді. Сайтта күдікті әрекеттер орындалса, толық URL мекенжайлары және беттегі контент бөліктері де жіберіледі.</translation>
 <translation id="8414396119627470038"><ph name="SITE_ETLD_PLUS_ONE" /> сайтына <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> арқылы кіріңіз</translation>

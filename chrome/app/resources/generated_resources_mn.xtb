@@ -1524,7 +1524,6 @@
 <translation id="2658941648214598230">Эх контентыг харуулах уу?</translation>
 <translation id="2660779039299703961">Үйл явдал</translation>
 <translation id="2661315027005813059">Back/Forward Cache хийсэн хуудас: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
-<translation id="2662584500881661299">Та Chrome дахь Gemini-г үргэлжлүүлэн ашиглаж болох ч энэ нь цаашид танай байгууллагын удирддаг мэдээллийг олохгүй бөгөөд лавлахгүй. Таны чатын түүхийг шилжүүлэхгүй.</translation>
 <translation id="2662876636500006917">Chrome веб дэлгүүр</translation>
 <translation id="2665056444046933274">Сайтууд энэ онцлогийг энэ төхөөрөмж дээрх бусад апп, үйлчилгээнд хандахад ашиглах боломжтой</translation>
 <translation id="2665394472441560184">Шинэ үг нэмэх</translation>
@@ -2583,7 +2582,6 @@
 <translation id="3756806135608816820">Сайтууд Bluetooth төхөөрөмж хайхыг хүсэх боломжтой</translation>
 <translation id="3756823472711156529">Бүлгийг сэргээх</translation>
 <translation id="3757567010566591880">Самбарт бэхэлснийг болиулах</translation>
-<translation id="3757645900890881944">Хайлтын хэрэгсэл</translation>
 <translation id="3757733214359997190">Сайт олдсонгүй</translation>
 <translation id="375841316537350618">Прокси бичвэрийг татаж авч байна...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> сар</translation>
@@ -5531,7 +5529,6 @@
 <translation id="7017219178341817193">Шинэ хуудас нэмэх</translation>
 <translation id="7017354871202642555">Цонх суулгасны дараагаар горимыг тохируулж болохгүй.</translation>
 <translation id="7017401995560463366">Энэ хөтчийн администратор Chrome дахь Gemini Enterprise-г идэвхжүүлсэн. Үүнийг <ph name="DOMAIN" /> ажилд зориулж тохируулсан. Энэ нь байгууллагын файл, үйлчилгээнд тулгуурласан мэдээлэл олж, хариулт өгөх боломжтой.</translation>
-<translation id="7020606255631609371">Сэлгэх нь Chrome-г дахин ачаалахыг шаарддаг.</translation>
 <translation id="7020810150082302220">Таны өгөгдмөл хөтчийг өөрчилсөн</translation>
 <translation id="7020961208013161090">Өргөтгөл, ур чадвар</translation>
 <translation id="7022562585984256452">Таны нүүр хуудас суугдсан байна.</translation>
@@ -6779,7 +6776,6 @@
 <translation id="8403807918453631441"><ph name="BRAND" /> таныг нууц үгнүүдээ хадгалсан үед тэдгээрийг шалгах боломжтой</translation>
 <translation id="8405118833120731611">{0,plural, =1{Энэ профайлыг хаах}other{Энэ профайлыг хаах (# цонх)}}</translation>
 <translation id="8407199357649073301">Логийн түвшин:</translation>
-<translation id="8410079205308393430">Зөвлөмж харуулах</translation>
 <translation id="8412136526970428322"><ph name="PERMISSION" /> болон бусад <ph name="COUNT" />-г зөвшөөрсөн</translation>
 <translation id="8413795581997394485">Аюултай гэдэг нь мэдэгдсэн сайт, татаж авсан файл болон өргөтгөлүүдээс хамгаална. Таныг сайтад зочлох үед Chrome таны IP хаягийг нуудаг нууцлалын серверээр дамжуулан URL-н будлиулсан хэсгийг Google-д илгээнэ. Хэрэв сайт ямар нэг сэжигтэй зүйл хийвэл бүтэн URL болон хуудасны контентын багахан хэсгийг мөн илгээдэг.</translation>
 <translation id="8414396119627470038"><ph name="SITE_ETLD_PLUS_ONE" />-д <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />-р нэвтэрнэ үү</translation>

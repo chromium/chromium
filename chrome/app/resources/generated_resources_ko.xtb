@@ -2573,7 +2573,6 @@
 <translation id="3756806135608816820">사이트의 블루투스 기기 검색 요청 허용</translation>
 <translation id="3756823472711156529">그룹 복원</translation>
 <translation id="3757567010566591880">툴바에서 고정 해제</translation>
-<translation id="3757645900890881944">Google 검색 도구</translation>
 <translation id="3757733214359997190">사이트를 찾을 수 없습니다.</translation>
 <translation id="375841316537350618">프록시 스크립트 다운로드 중...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" />월</translation>
@@ -5505,7 +5504,6 @@
 <translation id="7015135594296285641">확장 프로그램 허용</translation>
 <translation id="7017219178341817193">새 페이지 추가</translation>
 <translation id="7017354871202642555">창이 설정된 후에는 모드를 설정할 수 없습니다.</translation>
-<translation id="7020606255631609371">전환하려면 Chrome을 다시 실행해야 합니다.</translation>
 <translation id="7020810150082302220">기본 브라우저가 변경됨</translation>
 <translation id="7020961208013161090">확장 프로그램 및 스킬</translation>
 <translation id="7022562585984256452">홈페이지가 설정되었습니다.</translation>
@@ -6747,7 +6745,6 @@
 <translation id="8403807918453631441">비밀번호를 저장하면 <ph name="BRAND" />에서 확인할 수 있습니다.</translation>
 <translation id="8405118833120731611">{0,plural, =1{이 프로필 닫기}other{이 프로필 닫기(창 #개)}}</translation>
 <translation id="8407199357649073301">로그 수준:</translation>
-<translation id="8410079205308393430">추천 표시</translation>
 <translation id="8412136526970428322"><ph name="PERMISSION" /> 외 <ph name="COUNT" />개 허용함</translation>
 <translation id="8413795581997394485">위험하다고 알려진 사이트, 다운로드 항목, 확장 프로그램으로부터 사용자를 보호합니다. 사이트를 방문하면 Chrome에서 사용자의 IP 주소를 숨기는 개인 정보 보호 서버를 통해 URL의 난독화된 부분을 Google로 전송합니다. 사이트에서 의심스러운 작업이 수행되면 전체 URL과 일부 페이지 콘텐츠도 전송됩니다.</translation>
 <translation id="8414396119627470038"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />의 계정으로 <ph name="SITE_ETLD_PLUS_ONE" />에 로그인하세요</translation>

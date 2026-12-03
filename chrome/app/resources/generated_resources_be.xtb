@@ -2559,7 +2559,6 @@
 <translation id="3756806135608816820">Сайты могуць запытваць дазвол на пошук прылад з Bluetooth</translation>
 <translation id="3756823472711156529">Аднавіць групу</translation>
 <translation id="3757567010566591880">Адмацаваць ад панэлі інструментаў</translation>
-<translation id="3757645900890881944">Інструменты пошуку</translation>
 <translation id="3757733214359997190">Сайты не знойдзены</translation>
 <translation id="375841316537350618">Ідзе спампоўванне сцэнарыя проксі-сервера...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" />: месяц</translation>
@@ -5498,7 +5497,6 @@
 <translation id="7015135594296285641">Дазволіць пашырэнні</translation>
 <translation id="7017219178341817193">Дадайце новую старонку</translation>
 <translation id="7017354871202642555">Немагчыма задаць рэжым, калі акно ўжо створана.</translation>
-<translation id="7020606255631609371">Для пераключэння трэба перазапусціць Chrome.</translation>
 <translation id="7020810150082302220">Стандартны браўзер зменены</translation>
 <translation id="7020961208013161090">Пашырэнні і навыкі</translation>
 <translation id="7022562585984256452">Галоўная старонка зададзена.</translation>
@@ -6739,7 +6737,6 @@
 <translation id="8403807918453631441"><ph name="BRAND" /> можа правяраць толькі захаваныя паролі</translation>
 <translation id="8405118833120731611">{0,plural, =1{Закрыць гэты профіль}one{Закрыць гэты профіль (# акно)}few{Закрыць гэты профіль (# акны)}many{Закрыць гэты профіль (# акон)}other{Закрыць гэты профіль (# акна)}}</translation>
 <translation id="8407199357649073301">Узровень гісторыі:</translation>
-<translation id="8410079205308393430">Паказаць прапановы</translation>
 <translation id="8412136526970428322">Дазволена: <ph name="PERMISSION" /> і яшчэ <ph name="COUNT" /></translation>
 <translation id="8413795581997394485">Абараняе ад заведама небяспечных сайтаў, спамповак і пашырэнняў. Калі вы наведваеце сайт, Chrome адпраўляе замаскіраваную частку URL-адраса ў Google праз прыватны сервер, які хавае ваш IP-адрас. Калі сайт робіць нешта падазронае, таксама адпраўляюцца поўныя URL-адрасы і фрагменты змесціва на старонцы.</translation>
 <translation id="8414396119627470038">Увайдзіце на сайт <ph name="SITE_ETLD_PLUS_ONE" />, выкарыстаўшы ідэнтыфікацыйную інфармацыю ад пастаўшчыка <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>

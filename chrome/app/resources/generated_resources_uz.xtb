@@ -1517,7 +1517,6 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="2658941648214598230">Asl kontent chiqarilsinmi?</translation>
 <translation id="2660779039299703961">Hodisa</translation>
 <translation id="2661315027005813059">orqaga qaytarilgan kesh sahifasi: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
-<translation id="2662584500881661299">Chrome ichida Gemini ishlatishda davom etishingiz mumkin, biroq u endi tashkilotingizga tegishli maʼlumotlarni qidirmaydi va ularga tayanmaydi. Chat tarixingiz oʻtkazilmaydi.</translation>
 <translation id="2662876636500006917">Chrome internet-do‘koni</translation>
 <translation id="2665056444046933274">Saytlar bu funksiya yordamida ushbu qurilmadagi boshqa ilova va xizmatlarga ruxsat olishi mumkin</translation>
 <translation id="2665394472441560184">So‘z qo‘shish</translation>
@@ -2574,7 +2573,6 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="3756806135608816820">Saytlar Bluetooth qurilmalarni qidirishga ruxsat olishi mumkin</translation>
 <translation id="3756823472711156529">Guruhni tiklash</translation>
 <translation id="3757567010566591880">Asboblar panelidan yechish</translation>
-<translation id="3757645900890881944">Qidiruv vositalari</translation>
 <translation id="3757733214359997190">Hech qanday sayt topilmadi</translation>
 <translation id="375841316537350618">Proksi-server skripti yuklab olinmoqda...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> oy</translation>
@@ -5522,7 +5520,6 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7017219178341817193">Sahifa qo‘shish</translation>
 <translation id="7017354871202642555">Rejimni oyna sozlamalaridan keyin sozlab bo‘lmaydi.</translation>
 <translation id="7017401995560463366">Bu brauzer administratori Chrome ichida Gemini Enterprise xizmatini yoqdi. U <ph name="DOMAIN" /> tomonidan ish uchun sozlangan. U tashkilot fayllari va xizmatlari asosida maʼlumot topishi yoki javob berishi mumkin.</translation>
-<translation id="7020606255631609371">Almashtirish uchun Chrome qayta ishga tushirilishi kerak.</translation>
 <translation id="7020810150082302220">Birlamchi brauzer oʻzgartirildi</translation>
 <translation id="7020961208013161090">Kengaytmalar va malakalar</translation>
 <translation id="7022562585984256452">Bosh sahifa sozlandi.</translation>
@@ -6771,7 +6768,6 @@ Kalit faylini ishonchli joyda saqlang. U kengaytmaning yangi versiyalarini yarat
 <translation id="8403807918453631441"><ph name="BRAND" /> faqat saqlangan parollaringizni tekshira oladi</translation>
 <translation id="8405118833120731611">{0,plural, =1{Bu profilni yopish}other{Bu profilni yopish (# ta oyna)}}</translation>
 <translation id="8407199357649073301">Jurnalga yozish darajasi:</translation>
-<translation id="8410079205308393430">Variantlar taklif qilish</translation>
 <translation id="8412136526970428322">Ruxsat berildi: <ph name="PERMISSION" /> va yana <ph name="COUNT" /> ta</translation>
 <translation id="8413795581997394485">Xavfli ekanligi maʼlum boʻlgan saytlar, yuklanmalar va kengaytmalardan himoya qiladi. Sayt ochilganda Chrome himoyalangan URL parchasini IP manzilni yashiruvchi maxfiy server orqali Googlega yuboradi. Saytda shubhali harakatlar aniqlansa, toʻliq URL manzillar va sahifa kontentidan parcha ham yuboriladi.</translation>
 <translation id="8414396119627470038"><ph name="SITE_ETLD_PLUS_ONE" /> saytiga <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> hisobi bilan kirish</translation>

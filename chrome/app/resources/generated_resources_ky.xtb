@@ -2573,7 +2573,6 @@
 <translation id="3756806135608816820">Сайттар Bluetooth түзмөктөрүн издөөнү сурай алышат</translation>
 <translation id="3756823472711156529">Топту калыбына келтирүү</translation>
 <translation id="3757567010566591880">Куралдар тилкесинен бошотуу</translation>
-<translation id="3757645900890881944">Издөө куралдары</translation>
 <translation id="3757733214359997190">Эч бир сайт табылган жок</translation>
 <translation id="375841316537350618">Прокси скрипти жүктөлүп алынууда…</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> ай</translation>
@@ -5507,7 +5506,6 @@
 <translation id="7015135594296285641">Кеңейтүүлөрдү колдонууга уруксат берүү</translation>
 <translation id="7017219178341817193">Жаңы бет кошуу</translation>
 <translation id="7017354871202642555">Терезе коюлгандан кийин режимди коюуга болбойт.</translation>
-<translation id="7020606255631609371">Которулуу үчүн Chrome'ду кайра иштетүү талап кылынат.</translation>
 <translation id="7020810150082302220">Демейки серепчиңиз өзгөртүлдү</translation>
 <translation id="7020961208013161090">Кеңейтүүлөр жана жөндөмдөр</translation>
 <translation id="7022562585984256452">Башкы бетиңиз коюлду.</translation>
@@ -6748,7 +6746,6 @@
 <translation id="8403807918453631441">Сырсөздөрүңүздү сактаганда <ph name="BRAND" /> аларды текшере алат</translation>
 <translation id="8405118833120731611">{0,plural, =1{Бул профилди жабуу}other{Бул профилди жабуу (# терезе)}}</translation>
 <translation id="8407199357649073301">Таржымалдын деңгээли:</translation>
-<translation id="8410079205308393430">Сунуштарды көрсөтүү</translation>
 <translation id="8412136526970428322">Төмөнкүлөргө уруксат берилди: <ph name="PERMISSION" /> жана дагы <ph name="COUNT" /></translation>
 <translation id="8413795581997394485">Кооптуу деп таанылган сайттардан, жүктөлүп алынган файлдардан жана кеңейтүүлөрдөн коргойт. Сайтка киргениңизде, Chrome Google'га IP дарегиңизди жашырган купуялык сервери аркылуу URL'дин обфускацияланган бөлүгүн жөнөтөт. Эгер сайтта шектүү аракет болсо, анын толук URL даректери жана барак мазмунунун үлгүлөрү да жөнөтүлөт.</translation>
 <translation id="8414396119627470038"><ph name="SITE_ETLD_PLUS_ONE" /> сайтына <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> менен кириңиз</translation>

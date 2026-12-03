@@ -2573,7 +2573,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3756806135608816820">Sites can ask to look for Bluetooth devices</translation>
 <translation id="3756823472711156529">Restore group</translation>
 <translation id="3757567010566591880">Unpin from Toolbar</translation>
-<translation id="3757645900890881944">Search tools</translation>
 <translation id="3757733214359997190">No sites found</translation>
 <translation id="375841316537350618">Downloading proxy script...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> month</translation>
@@ -5507,7 +5506,6 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7015135594296285641">Allow extensions</translation>
 <translation id="7017219178341817193">Add a new page</translation>
 <translation id="7017354871202642555">Cannot set mode after window is set.</translation>
-<translation id="7020606255631609371">Switching requires relaunching Chrome.</translation>
 <translation id="7020810150082302220">Your default browser was changed</translation>
 <translation id="7020961208013161090">Extensions and skills</translation>
 <translation id="7022562585984256452">Your home page has been set.</translation>
@@ -6749,7 +6747,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8403807918453631441"><ph name="BRAND" /> can check your passwords when you save them</translation>
 <translation id="8405118833120731611">{0,plural, =1{Close this profile}other{Close this profile (# windows)}}</translation>
 <translation id="8407199357649073301">Log level:</translation>
-<translation id="8410079205308393430">Show suggestions</translation>
 <translation id="8412136526970428322">Allowed <ph name="PERMISSION" /> and <ph name="COUNT" /> more</translation>
 <translation id="8413795581997394485">Protects against sites, downloads and extensions that are known to be dangerous. When you visit a site, Chrome sends an obfuscated portion of the URL to Google through a privacy server that hides your IP address. If a site does something suspicious, full URLs and bits of page content are also sent.</translation>
 <translation id="8414396119627470038">Sign in to <ph name="SITE_ETLD_PLUS_ONE" /> with <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>

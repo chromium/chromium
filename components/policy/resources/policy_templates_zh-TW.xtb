@@ -8153,11 +8153,6 @@ IP 位址空間覆寫有兩種形式：
 
       如要進一步瞭解有效的<ph name="URL_LABEL" />模式，請參閱 https://chromeenterprise.google/policies/url-patterns。<ph name="WILDCARD_VALUE" /> 不是這項政策許可的值。</translation>
 <translation id="6187632100458475876">受管理的工具列顯示圖片標籤設定</translation>
-<translation id="6191963383731098056">管理員可以透過這項政策設定 <ph name="PRODUCT_NAME" /> 主題的顏色。輸入的字串應為有效的十六進位顏色字串，格式為「#RRGGBB」。
-
-      將政策設為有效的十六進位顏色，可讓系統根據該顏色自動產生主題，並套用至瀏覽器。使用者將無法變更這項政策設定的主題。
-
-      如果不設定這項政策，使用者則可依照個人偏好變更瀏覽器的主題。</translation>
 <translation id="6195356309340063061">針對清單中的網址啟用「<ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" />」。
 
 你可以透過這項政策指定 <ph name="PRODUCT_NAME" /> 要提供哪些網址，用於啟動受管理瀏覽器的認證流程。後者可讓這些網站從裝置取得一組經認證的情境感知信號。

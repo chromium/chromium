@@ -2572,7 +2572,6 @@
 <translation id="3756806135608816820">Сайтовете могат да извеждат запитвания за търсене на устройства с Bluetooth</translation>
 <translation id="3756823472711156529">Възстановяване на групата</translation>
 <translation id="3757567010566591880">Освобождаване от лентата с инструменти</translation>
-<translation id="3757645900890881944">Инструменти за търсене</translation>
 <translation id="3757733214359997190">Няма намерени сайтове</translation>
 <translation id="375841316537350618">Скриптът за прокси сървъра се изтегля...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> месец</translation>
@@ -5507,7 +5506,6 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="7015135594296285641">Разрешаване на разширенията</translation>
 <translation id="7017219178341817193">Добавяне на нова страница</translation>
 <translation id="7017354871202642555">Не може да се зададе режим, след като е настроен прозорец.</translation>
-<translation id="7020606255631609371">За превключването се изисква повторно стартиране на Chrome.</translation>
 <translation id="7020810150082302220">Основният ви браузър бе променен</translation>
 <translation id="7020961208013161090">Разширения и умения</translation>
 <translation id="7022562585984256452">Началната ви страница е зададена.</translation>
@@ -6749,7 +6747,6 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="8403807918453631441"><ph name="BRAND" /> може да проверява паролите ви, когато ги запазите</translation>
 <translation id="8405118833120731611">{0,plural, =1{Затваряне на този потребителски профил}other{Затваряне на този потребителски профил (# прозореца)}}</translation>
 <translation id="8407199357649073301">Ниво на запис в регистрационния файл:</translation>
-<translation id="8410079205308393430">Показване на предложения</translation>
 <translation id="8412136526970428322">Разрешени са „<ph name="PERMISSION" />“ и още <ph name="COUNT" /></translation>
 <translation id="8413795581997394485">Защитава срещу сайтове, изтегляния и разширения, за които е известно, че са опасни. Когато посещавате сайт, Chrome изпраща до Google усложнена част от URL адреса чрез поверителен сървър, който скрива IP адреса ви. Ако даден сайт направи нещо подозрително, се изпращат и пълните URL адреси, както и част от съдържанието на страницата.</translation>
 <translation id="8414396119627470038">Вход в(ъв) <ph name="SITE_ETLD_PLUS_ONE" /> с(ъс) <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>

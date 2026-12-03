@@ -2573,7 +2573,6 @@
 <translation id="3756806135608816820">साइटें, ब्लूटूथ डिवाइसों को खोजने की अनुमति मांग सकती हैं</translation>
 <translation id="3756823472711156529">ग्रुप को वापस लाएं</translation>
 <translation id="3757567010566591880">टूलबार से अनपिन करें</translation>
-<translation id="3757645900890881944">खोज टूल</translation>
 <translation id="3757733214359997190">कोई साइट नहीं मिली</translation>
 <translation id="375841316537350618">प्रॉक्सी स्क्रिप्ट डाउनलोड हो रही है...</translation>
 <translation id="375962596908891207"><ph name="DROPDOWN_NAME" /> महीना</translation>
@@ -5506,7 +5505,6 @@
 <translation id="7015135594296285641">एक्सटेंशन को अनुमति दें</translation>
 <translation id="7017219178341817193">कोई नया पेज जोड़ें</translation>
 <translation id="7017354871202642555">विंडो के सेट होने के बाद मोड सेट नहीं कर सकता है.</translation>
-<translation id="7020606255631609371">स्विच करने के लिए, Chrome को फिर से लॉन्च करना होगा.</translation>
 <translation id="7020810150082302220">आपका डिफ़ॉल्ट ब्राउज़र बदल दिया गया है</translation>
 <translation id="7020961208013161090">एक्सटेंशन और स्किल</translation>
 <translation id="7022562585984256452">आपका होम पेज सेट कर दिया गया है.</translation>
@@ -6748,7 +6746,6 @@
 <translation id="8403807918453631441">पासवर्ड सेव होने पर ही, <ph name="BRAND" /> आपके पासवर्ड की जांच कर सकता है</translation>
 <translation id="8405118833120731611">{0,plural, =1{इस प्रोफ़ाइल को बंद करें}one{इस प्रोफ़ाइल को बंद करें (# विंडो)}other{इस प्रोफ़ाइल को बंद करें (# विंडो)}}</translation>
 <translation id="8407199357649073301">लॉग लेवल:</translation>
-<translation id="8410079205308393430">सुझाव दिखाएं</translation>
 <translation id="8412136526970428322"><ph name="PERMISSION" /> के साथ-साथ <ph name="COUNT" /> और सेटिंग की अनुमति दी गई</translation>
 <translation id="8413795581997394485">यह मोड, खतरनाक या नुकसान पहुंचाने वाली साइटों, डाउनलोड, और एक्सटेंशन से सुरक्षित रखता है. जब उपयोगकर्ता किसी साइट पर जाता है, तो Chrome निजी सर्वर के ज़रिए Google को उस साइट के यूआरएल का अस्पष्ट हिस्सा भेजता है. यह सर्वर, आपके आईपी पते को छिपा देता है. अगर साइट पर कुछ संदिग्ध गतिविधि मिलती है, तो साइट का पूरा यूआरएल और पेज का कुछ कॉन्टेंट भी भेजा जाता है.</translation>
 <translation id="8414396119627470038"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> की मदद से, <ph name="SITE_ETLD_PLUS_ONE" /> में साइन इन करें</translation>
