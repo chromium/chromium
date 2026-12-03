@@ -835,13 +835,6 @@ inline constexpr char kIsolatedSandboxedIframesDescription[] =
     "grouped into processes based on their URL's site or origin. The default "
     "grouping when enabled is per-site.";
 
-inline constexpr char kAutofillAndroidDesktopSuppressAccessoryOnEmptyName[] =
-    "Enable suppressing keyboard accessory on android desktop";
-inline constexpr char
-    kAutofillAndroidDesktopSuppressAccessoryOnEmptyDescription[] =
-        "When enabled, Autofill will suppress keyboard accessory when the form "
-        "field does not have any autofill suggestions.";
-
 inline constexpr char kAutofillEnableAutofillSettingsEnterprisePolicyName[] =
     "Enable Autofill settings enterprise policy";
 inline constexpr char
