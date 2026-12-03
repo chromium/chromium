@@ -654,6 +654,11 @@ MaybeFetchAddressOnTypingSuggestionData(
   if constexpr (BUILDFLAG(IS_IOS)) {
     return {};
   }
+  if constexpr (!BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)) {
+    if (!trigger_field.should_autocomplete()) {
+      return {};
+    }
+  }
   if (!base::FeatureList::IsEnabled(
           features::kAutofillAddressSuggestionsOnTyping)) {
     return {};
@@ -824,6 +829,7 @@ MaybeFetchAddressOnTypingSuggestionData(
     return {};
   }
 
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   // Evaluate `kAutofillOnTypingIgnoresAutocompleteOff` unconditionally (for
   // both `trigger_field.should_autocomplete()` == true and false) once the
   // input matches stored profile data, and independently of
@@ -837,6 +843,7 @@ MaybeFetchAddressOnTypingSuggestionData(
   if (!trigger_field.should_autocomplete() && !ignore_autocomplete_off) {
     return {};
   }
+#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 
   return suggestion_data;
 }

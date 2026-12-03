@@ -94,7 +94,7 @@ MATCHER(ContainsAddressFooterSuggestions, "") {
   return true;
 }
 
-#if !BUILDFLAG(IS_IOS)
+#if BUILDFLAG(IS_ANDROID)
 // Scopes an inactive Finch `base::FieldTrial` controlling
 // `kAutofillOnTypingIgnoresAutocompleteOff` so tests can verify when
 // `base::FeatureList::IsEnabled()` activates the trial.
@@ -129,7 +129,7 @@ class ScopedAutocompleteOffFieldTrial {
   base::test::ScopedFeatureList isolated_trial_scope_;
   base::test::ScopedFeatureList scoped_feature_list_;
 };
-#endif  // !BUILDFLAG(IS_IOS)
+#endif  // BUILDFLAG(IS_ANDROID)
 
 // TODO(crbug.com/40100455): Add tests for generating icons for suggestions.
 class AddressSuggestionGeneratorTest : public testing::Test {
@@ -278,9 +278,9 @@ TEST_F(AddressSuggestionGeneratorTest,
                   EqualsSuggestion(SuggestionType::kManageAddress)));
 }
 
-// Tests that `SuggestionType::kAddressEntryOnTyping` suggestions are offered
-// when `should_autocomplete` is false (`autocomplete="off"`) only if
-// `kAutofillOnTypingIgnoresAutocompleteOff` is enabled.
+// Tests that `SuggestionType::kAddressEntryOnTyping` suggestions are suppressed
+// when `should_autocomplete` is false (`autocomplete="off"`), except on mobile
+// when `kAutofillOnTypingIgnoresAutocompleteOff` is enabled.
 TEST_F(AddressSuggestionGeneratorTest,
        GetSuggestionsOnTypingForProfile_AutocompleteOff) {
   AddProfileWithValues({{NAME_FULL, u"Sundar pichai"}}, /*use_count=*/1);
@@ -291,6 +291,7 @@ TEST_F(AddressSuggestionGeneratorTest,
   FormData form;
   test_api(form).Append(field);
 
+#if BUILDFLAG(IS_ANDROID)
   {
     base::test::ScopedFeatureList scoped_feature_list;
     scoped_feature_list.InitAndDisableFeature(
@@ -310,8 +311,13 @@ TEST_F(AddressSuggestionGeneratorTest,
                     EqualsSuggestion(SuggestionType::kSeparator),
                     EqualsSuggestion(SuggestionType::kManageAddress)));
   }
+#else
+  EXPECT_THAT(GetSuggestionsOnTypingForProfile(*autofill_client(), form, field),
+              IsEmpty());
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
+#if BUILDFLAG(IS_ANDROID)
 // Tests that `kAutofillOnTypingIgnoresAutocompleteOff` activates symmetrically
 // across both `should_autocomplete() == true` and `false` fields (and both
 // Control and Enabled arms) when the typed text matches stored profile data.
@@ -426,6 +432,7 @@ TEST_F(
     }
   }
 }
+#endif  // BUILDFLAG(IS_ANDROID)
 
 // Tests that `SuggestionType::kAddressEntryOnTyping` suggestions are not
 // offered on `<input type="password">` fields.
@@ -455,12 +462,12 @@ TEST_F(AddressSuggestionGeneratorTest,
       {.fields = {
            {.value = u"Sund", .autocomplete_attribute = "unrecognized"}}});
 
+#if BUILDFLAG(IS_ANDROID)
   for (const bool ignore_autocomplete_off : {false, true}) {
     base::test::ScopedFeatureList scoped_feature_list;
     scoped_feature_list.InitWithFeatureState(
         features::kAutofillOnTypingIgnoresAutocompleteOff,
         ignore_autocomplete_off);
-#if BUILDFLAG(IS_ANDROID)
     EXPECT_THAT(
         GetSuggestionsForProfiles(form, form.fields()[0].global_id(),
                                   {UNKNOWN_TYPE}),
@@ -468,12 +475,12 @@ TEST_F(AddressSuggestionGeneratorTest,
                                      u"Sundar pichai"),
                     EqualsSuggestion(SuggestionType::kSeparator),
                     EqualsSuggestion(SuggestionType::kManageAddress)));
-#else
-    EXPECT_THAT(GetSuggestionsForProfiles(form, form.fields()[0].global_id(),
-                                          {UNKNOWN_TYPE}),
-                IsEmpty());
-#endif
   }
+#else
+  EXPECT_THAT(GetSuggestionsForProfiles(form, form.fields()[0].global_id(),
+                                        {UNKNOWN_TYPE}),
+              IsEmpty());
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 // Tests that when `kAutofillAddressSuggestionsOnTypingLimitPerFieldType` is
