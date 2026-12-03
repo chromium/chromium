@@ -40,6 +40,7 @@
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_search/pref_names.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/omnibox/browser/aim_eligibility_service_features.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/pref_service.h"
@@ -406,6 +407,15 @@ IN_PROC_BROWSER_TEST_F(ContextualSearchboxHandlerBrowserTest,
 // handlers have returned by then; otherwise they would run on in freed memory.
 class NtpSearchboxRendererCrashBrowserTest : public InProcessBrowserTest {
  protected:
+  NtpSearchboxRendererCrashBrowserTest() {
+    // Allow NewTabPageUI to bind composebox::mojom::PageHandlerFactory without
+    // a server AIM eligibility response (for builds where
+    // fieldtrial_testing_config.json is not applied).
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{omnibox::kAimEnabled},
+        /*disabled_features=*/{omnibox::kAimServerEligibilityEnabled});
+  }
+
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
     search_test_utils::WaitForTemplateURLServiceToLoad(
@@ -436,6 +446,9 @@ class NtpSearchboxRendererCrashBrowserTest : public InProcessBrowserTest {
     EXPECT_TRUE(ntp_ui());
     return frame->GetGlobalId();
   }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(NtpSearchboxRendererCrashBrowserTest, SubmitQuery) {
