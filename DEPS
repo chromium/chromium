@@ -3469,7 +3469,7 @@ deps = {
     'packages': [
       {
         'package': 'chromeos_internal/apps/boca_app/app',
-        'version': '3DdSDPIkua5LhwqqGh9GwOkhrXv0XM5mfoqLMfYCAXAC',
+        'version': 't9qbmeXKMzBSaromGKB0-RBGG9UVomO-J19xv9d7s4QC',
       },
     ],
     'condition': 'checkout_chromeos and checkout_src_internal',
