@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <stddef.h>
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -9,11 +11,13 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/extend.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -22,6 +26,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/printing/background_printing_manager.h"
 #include "chrome/browser/printing/browser_printing_context_factory_for_test.h"
+#include "chrome/browser/printing/print_attribution.h"
 #include "chrome/browser/printing/print_error_dialog.h"
 #include "chrome/browser/printing/print_job.h"
 #include "chrome/browser/printing/print_preview_dialog_controller.h"
@@ -46,6 +51,7 @@
 #include "components/input/native_web_keyboard_event.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/url_formatter/url_formatter.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
@@ -60,6 +66,7 @@
 #include "printing/buildflags/buildflags.h"
 #include "printing/printing_context.h"
 #include "printing/printing_features.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_enums.mojom.h"
@@ -121,6 +128,43 @@ std::optional<float> GetLineTop(content::WebContents* preview_dialog,
   // PDF nodes are placed relative to the PDF root, whose transform holds the
   // viewer's zoom and scroll, so the result doesn't change with them.
   return line->GetLocation().y();
+}
+
+// Returns the names of the static text nodes under `node` that contain
+// `text`.
+std::vector<std::string> GetLinesContaining(ui::BrowserAccessibility* node,
+                                            std::string_view text) {
+  std::vector<std::string> lines;
+  if (node->GetRole() == ax::mojom::Role::kStaticText &&
+      node->GetName().contains(text)) {
+    lines.push_back(node->GetName());
+  }
+  for (size_t i = 0; i < node->PlatformChildCount(); ++i) {
+    base::Extend(lines, GetLinesContaining(node->PlatformGetChild(i), text));
+  }
+  return lines;
+}
+
+// Returns the names of the static text nodes in `preview_dialog`'s PDF that
+// contain `text`, or none if the PDF's accessibility tree hasn't loaded yet.
+std::vector<std::string> GetPdfLinesContaining(
+    content::WebContents* preview_dialog,
+    std::string_view text) {
+  if (!content::GetRootAccessibilityNode(preview_dialog)) {
+    return {};
+  }
+  content::FindAccessibilityNodeCriteria criteria;
+  criteria.role = ax::mojom::Role::kPdfRoot;
+  ui::AXPlatformNodeDelegate* pdf =
+      content::FindAccessibilityNode(preview_dialog, criteria);
+  if (!pdf) {
+    return {};
+  }
+  auto* pdf_root = ui::BrowserAccessibility::FromAXPlatformNodeDelegate(pdf);
+  if (!pdf_root) {
+    return {};
+  }
+  return GetLinesContaining(pdf_root, text);
 }
 
 // Used by IrmClosedDuringHiddenPendingPrintCancelsPrint below.
@@ -466,6 +510,38 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingPrintingBrowserTest,
   EXPECT_GE(b, 0xC0u);
 }
 
+// The footer of an IRM print shows the tab's URL, not IRM's.
+IN_PROC_BROWSER_TEST_F(ReadAnythingPrintingBrowserTest,
+                       IrmPrintFooterShowsTabUrl) {
+  NavigateToArticle();
+  content::WebContents* irm_contents = OpenIRM();
+  ASSERT_TRUE(irm_contents);
+  WaitForDistillation(irm_contents);
+
+  printing::TestPrintPreviewObserver observer(/*wait_for_loaded=*/true);
+  chrome::ExecuteCommand(browser(), IDC_PRINT);
+  content::WebContents* preview_dialog =
+      observer.WaitUntilPreviewIsReadyAndReturnPreviewDialog();
+  ASSERT_TRUE(preview_dialog);
+  // IRM must be the one printing, or a print of the tab would pass too.
+  ASSERT_EQ(irm_contents,
+            printing::PrintPreviewDialogController::GetInstance()->GetInitiator(
+                preview_dialog));
+
+  content::ScopedAccessibilityModeOverride mode_override(preview_dialog,
+                                                         ui::kAXModeComplete);
+  content::WaitForAccessibilityTreeToContainNodeWithName(
+      preview_dialog, LineNodeName(kBottomSentinel));
+
+  const std::string tab_url = base::UTF16ToUTF8(url_formatter::FormatUrl(
+      GetActiveTab()->GetContents()->GetLastCommittedURL()));
+  ASSERT_GE(observer.rendered_page_count(), 2u);
+  EXPECT_THAT(GetPdfLinesContaining(preview_dialog, tab_url),
+              testing::SizeIs(observer.rendered_page_count()));
+  EXPECT_THAT(GetPdfLinesContaining(preview_dialog, "chrome-untrusted"),
+              testing::IsEmpty());
+}
+
 // Static line focus pads the IRM content so that the first and last lines can
 // scroll to the middle of the screen. Printing leaves the padding out, so the
 // printout is laid out the same as with line focus off.
@@ -780,8 +856,10 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingPrintingDisabledBrowserTest,
   content::WebContents* irm_contents = OpenIRM();
   ASSERT_TRUE(irm_contents);
 
-  // With flag disabled, PrintViewManager is not attached to the IRM contents.
+  // With flag disabled, `PrintViewManager` and print attribution are not
+  // attached to the IRM contents.
   EXPECT_EQ(printing::PrintViewManager::FromWebContents(irm_contents), nullptr);
+  EXPECT_EQ(printing::GetPrintAttributionContents(*irm_contents), irm_contents);
 
   tabs::TabInterface* tab = GetActiveTab();
   EXPECT_EQ(printing::GetWebContentsToPrint(tab), tab->GetContents());

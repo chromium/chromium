@@ -218,6 +218,7 @@ source_set("unit_tests") {
     "//components/prefs:test_support",
     "//components/printing/common:mojo_interfaces",
     "//components/sync_preferences:test_support",
+    "//components/tabs:test_support",
     "//components/url_formatter",
     "//components/version_info",
     "//components/web_modal",

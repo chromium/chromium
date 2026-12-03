@@ -227,9 +227,11 @@ source_set("browser_tests") {
       "//chrome/browser/printing",
       "//chrome/browser/printing:test_support",
       "//chrome/browser/ui/webui/print_preview",
+      "//components/url_formatter",
       "//components/web_modal",
       "//printing",
       "//printing/backend:test_support",
+      "//testing/gmock",
       "//ui/views:test_support",
     ]
   }

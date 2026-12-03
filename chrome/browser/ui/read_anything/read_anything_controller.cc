@@ -54,6 +54,7 @@
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 #if BUILDFLAG(ENABLE_PRINTING)
+#include "chrome/browser/printing/print_attribution.h"
 #include "chrome/browser/printing/printing_init.h"
 #endif
 
@@ -378,11 +379,12 @@ ReadAnythingContentsWrapper ReadAnythingController::GetOrCreateWebUIWrapper(
     find_in_page::FindTabHelper::CreateForWebContents(
         web_ui_wrapper_->web_contents());
 #if BUILDFLAG(ENABLE_PRINTING)
-    // Lets Immersive Reading Mode print this WebContents. Printing is attached
-    // once, for the WebContents' whole lifetime.
+    // Lets Immersive Reading Mode print this `WebContents`. Printing and print
+    // attribution are attached once, for the `WebContents`'s whole lifetime.
     if (features::IsImmersiveReadAnythingPrintEnabled()) {
       printing::InitializePrintingForWebContents(
           web_ui_wrapper_->web_contents());
+      printing::SetPrintAttributionTab(*web_ui_wrapper_->web_contents(), *tab_);
     }
 #endif
   }

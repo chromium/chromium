@@ -6,6 +6,7 @@
 
 #include <array>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -22,6 +23,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
@@ -30,10 +32,12 @@
 #include "base/test/icu_test_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
 #include "base/unguessable_token.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/printing/print_attribution.h"
 #include "chrome/browser/printing/print_preview_dialog_controller.h"
 #include "chrome/browser/printing/print_test_utils.h"
 #include "chrome/browser/printing/print_view_manager.h"
@@ -49,6 +53,8 @@
 #include "components/enterprise/buildflags/buildflags.h"
 #include "components/prefs/pref_service.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "components/tabs/public/mock_tab_interface.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui_controller.h"
@@ -62,6 +68,7 @@
 #include "printing/printing_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
 #include "chrome/browser/printing/oop_features.h"
@@ -764,6 +771,25 @@ class PrintPreviewHandlerTest : public testing::Test {
         ->GetRemoteAssociatedInterfaces();
   }
 
+  // Requests a preview with headers and footers enabled and returns the footer
+  // URL that the handler sends to `print_render_frame`, or `std::nullopt` if
+  // the request did not finish or omitted `kSettingHeaderFooterURL`.
+  std::optional<std::string_view> GetPreviewFooterUrl(
+      TestPrintPreviewPrintRenderFrame& print_render_frame,
+      int request_id) {
+    base::test::TestFuture<void> future;
+    print_render_frame.SetCompletionClosure(future.GetCallback());
+    base::DictValue print_ticket = GetPrintPreviewTicket();
+    print_ticket.Set(kSettingHeaderFooterEnabled, true);
+    print_ticket.Set(kPreviewRequestID, request_id);
+    handler()->HandleGetPreview(ConstructPreviewArgs(
+        "test-callback-id-" + base::NumberToString(request_id), print_ticket));
+    if (!future.Wait()) {
+      return std::nullopt;
+    }
+    return print_render_frame.GetSettings().FindStr(kSettingHeaderFooterURL);
+  }
+
   sync_preferences::TestingPrefServiceSyncable* prefs() {
     return profile_.GetTestingPrefService();
   }
@@ -1372,6 +1398,39 @@ TEST_F(PrintPreviewHandlerTest, GetPreview) {
     EXPECT_EQ(*value_in, it.second);
   }
   EXPECT_TRUE(preview_id_found);
+}
+
+// The footer shows the attributed tab's URL, without credentials, when the
+// initiator is associated with a tab via `SetPrintAttributionTab()`, and an
+// empty URL if that tab is destroyed.
+TEST_F(PrintPreviewHandlerTest, GetPreviewFooterUrlForAttributedContents) {
+  Initialize();
+  content::WebContents* initiator = handler()->GetInitiator();
+  ASSERT_TRUE(initiator);
+
+  std::unique_ptr<content::WebContents> tab_contents =
+      content::WebContents::Create(
+          content::WebContents::CreateParams(profile()));
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      tab_contents.get(), GURL("https://user:pass@example.com/article?x=1"));
+  tabs::MockTabInterface mock_tab;
+  base::WeakPtrFactory<tabs::TabInterface> weak_factory(&mock_tab);
+  ON_CALL(mock_tab, GetWeakPtr()).WillByDefault([&]() {
+    return weak_factory.GetWeakPtr();
+  });
+  ON_CALL(mock_tab, GetContents())
+      .WillByDefault(testing::Return(tab_contents.get()));
+
+  TestPrintPreviewPrintRenderFrame print_render_frame(
+      GetInitiatorAssociatedInterfaceProvider());
+  EXPECT_EQ(GetPreviewFooterUrl(print_render_frame, 1), "about:blank");
+
+  SetPrintAttributionTab(*initiator, mock_tab);
+  EXPECT_EQ(GetPreviewFooterUrl(print_render_frame, 2),
+            "https://example.com/article?x=1");
+
+  weak_factory.InvalidateWeakPtrs();
+  EXPECT_EQ(GetPreviewFooterUrl(print_render_frame, 3), "");
 }
 
 TEST_F(PrintPreviewHandlerTest, SendPreviewUpdates) {

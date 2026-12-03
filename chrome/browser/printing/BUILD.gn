@@ -9,6 +9,7 @@ import("//printing/buildflags/buildflags.gni")
 if (enable_printing) {
   source_set("printing") {
     public = [
+      "print_attribution.h",
       "print_error_dialog.h",
       "print_job.h",
       "print_job_manager.h",
@@ -105,6 +106,7 @@ if (enable_printing) {
 
   source_set("impl") {
     sources = [
+      "print_attribution.cc",
       "print_error_dialog.cc",
       "print_job.cc",
       "print_job_manager.cc",
@@ -264,18 +266,23 @@ if (enable_printing) {
   source_set("unit_tests") {
     testonly = true
 
-    sources = [ "print_job_unittest.cc" ]
+    sources = [
+      "print_attribution_unittest.cc",
+      "print_job_unittest.cc",
+    ]
 
     deps = [
       ":printing",
       "//base",
       "//chrome/test/base:chrome_render_view_host_test_harness",
+      "//components/tabs:test_support",
       "//content/public/browser",
       "//content/test:test_support",
       "//printing",
       "//printing:test_support",
       "//printing/backend",
       "//printing/mojom",
+      "//testing/gmock",
       "//testing/gtest",
     ]
 
