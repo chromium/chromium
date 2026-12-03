@@ -17,7 +17,6 @@ import("//chrome/version.gni")
 import("//components/cronet/android/cronet_test_templates.gni")
 import("//testing/test.gni")
 import("//third_party/jni_zero/jni_zero.gni")
-import("//third_party/netty4/netty4.gni")
 import("//third_party/protobuf/proto_library.gni")
 import("//tools/binary_size/sizes.gni")
 import("//url/features.gni")
@@ -1630,8 +1629,6 @@ android_library("cronet_test_apk_java") {
   sources = [
     "test/src/org/chromium/net/CronetTestApplication.java",
     "test/src/org/chromium/net/CronetTestUtil.java",
-    "test/src/org/chromium/net/Http2TestHandler.java",
-    "test/src/org/chromium/net/Http2TestServer.java",
     "test/src/org/chromium/net/MockCertVerifier.java",
     "test/src/org/chromium/net/MockUrlRequestJobFactory.java",
     "test/src/org/chromium/net/NativeTestServer.java",
@@ -1652,7 +1649,6 @@ android_library("cronet_test_apk_java") {
     "//third_party/google-truth:google_truth_java",
     "//third_party/jni_zero:jni_zero_java",
     "//third_party/junit",
-    "//third_party/netty4:netty_all_java",
   ]
 }
 
@@ -1887,7 +1883,6 @@ android_library("cronet_javatests") {
     "//third_party/hamcrest:hamcrest_core_java",
     "//third_party/junit",
     "//third_party/mockito:mockito_java",
-    "//third_party/netty4:netty_all_java",
   ]
   deps += cronet_javatests_deps_to_package
   data = [
@@ -2113,7 +2108,6 @@ cronet_test("cronet_unittests_android") {
 _test_deps = cronet_javatests_deps_to_package + [
                ":cronet_build_config_java",
                ":cronet_javatests",
-               "//third_party/netty4:netty_all_java",
              ]
 
 # First, generate an intermediate jar with the various source GEN_JNI classes
