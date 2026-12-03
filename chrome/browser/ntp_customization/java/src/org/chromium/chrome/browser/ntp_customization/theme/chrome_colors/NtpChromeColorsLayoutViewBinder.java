@@ -85,8 +85,12 @@ public class NtpChromeColorsLayoutViewBinder {
         } else if (propertyKey == IS_DAILY_REFRESH_SWITCH_CHECKED) {
             MaterialSwitchWithText dailyRefreshSwitch =
                     view.findViewById(R.id.chrome_colors_switch_button);
+            // Avoid running the toggle listener when updating the switch from code.
+            dailyRefreshSwitch.setOnCheckedChangeListener(null);
             dailyRefreshSwitch.setCheckedWithoutAnimation(
                     model.get(IS_DAILY_REFRESH_SWITCH_CHECKED));
+            dailyRefreshSwitch.setOnCheckedChangeListener(
+                    model.get(DAILY_REFRESH_SWITCH_ON_CHECKED_CHANGE_LISTENER));
         } else if (propertyKey == DAILY_REFRESH_SWITCH_ON_CHECKED_CHANGE_LISTENER) {
             MaterialSwitchWithText dailyRefreshSwitch =
                     view.findViewById(R.id.chrome_colors_switch_button);

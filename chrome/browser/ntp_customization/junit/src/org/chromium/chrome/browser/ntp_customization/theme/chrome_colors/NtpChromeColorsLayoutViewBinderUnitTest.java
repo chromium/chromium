@@ -9,7 +9,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.robolectric.Shadows.shadowOf;
@@ -191,11 +193,19 @@ public class NtpChromeColorsLayoutViewBinderUnitTest {
     public void testSetDailyRefreshSwitchChecked() {
         MaterialSwitchWithText dailyRefreshSwitch =
                 mLayoutView.findViewById(R.id.chrome_colors_switch_button);
+        mModel.set(
+                NtpChromeColorsProperties.DAILY_REFRESH_SWITCH_ON_CHECKED_CHANGE_LISTENER,
+                mOnCheckedChangeListener);
+
         mModel.set(NtpChromeColorsProperties.IS_DAILY_REFRESH_SWITCH_CHECKED, true);
         assertTrue(dailyRefreshSwitch.isChecked());
 
         mModel.set(NtpChromeColorsProperties.IS_DAILY_REFRESH_SWITCH_CHECKED, false);
         assertFalse(dailyRefreshSwitch.isChecked());
+        verify(mOnCheckedChangeListener, never()).onCheckedChanged(any(), anyBoolean());
+
+        dailyRefreshSwitch.performClick();
+        verify(mOnCheckedChangeListener).onCheckedChanged(any(), eq(true));
     }
 
     @Test

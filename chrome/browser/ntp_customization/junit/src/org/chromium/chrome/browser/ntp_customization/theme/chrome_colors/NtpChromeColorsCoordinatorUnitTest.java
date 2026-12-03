@@ -78,6 +78,8 @@ public class NtpChromeColorsCoordinatorUnitTest {
     @Mock private TextWatcher mTextWatcher;
 
     private static final String FILE_ID_HASH = "fileIdHash";
+    private static final String TURN_ON_DAILY_REFRESH_HISTOGRAM =
+            "NewTabPage.Customization.Theme.ChromeColor.TurnOnDailyRefresh";
 
     private NtpChromeColorsCoordinator mCoordinator;
     private NtpCustomizationConfigManager mNtpCustomizationConfigManager;
@@ -224,9 +226,8 @@ public class NtpChromeColorsCoordinatorUnitTest {
 
         dailyRefreshSwitchChangeListener.onCheckedChanged(null, true);
 
-        String histogramName = "NewTabPage.Customization.Theme.ChromeColor.TurnOnDailyRefresh";
         HistogramWatcher histogramWatcher =
-                HistogramWatcher.newSingleRecordWatcher(histogramName, true);
+                HistogramWatcher.newSingleRecordWatcher(TURN_ON_DAILY_REFRESH_HISTOGRAM, true);
         mCoordinator.destroy();
         histogramWatcher.assertExpected();
     }
@@ -243,9 +244,8 @@ public class NtpChromeColorsCoordinatorUnitTest {
 
         dailyRefreshSwitchChangeListener.onCheckedChanged(null, false);
 
-        String histogramName = "NewTabPage.Customization.Theme.ChromeColor.TurnOnDailyRefresh";
         HistogramWatcher histogramWatcher =
-                HistogramWatcher.newSingleRecordWatcher(histogramName, false);
+                HistogramWatcher.newSingleRecordWatcher(TURN_ON_DAILY_REFRESH_HISTOGRAM, false);
         mCoordinator.destroy();
         histogramWatcher.assertExpected();
     }
@@ -263,9 +263,23 @@ public class NtpChromeColorsCoordinatorUnitTest {
         dailyRefreshSwitchChangeListener.onCheckedChanged(null, false);
         dailyRefreshSwitchChangeListener.onCheckedChanged(null, true);
 
-        String histogramName = "NewTabPage.Customization.Theme.ChromeColor.TurnOnDailyRefresh";
         HistogramWatcher histogramWatcher =
-                HistogramWatcher.newSingleRecordWatcher(histogramName, true);
+                HistogramWatcher.newSingleRecordWatcher(TURN_ON_DAILY_REFRESH_HISTOGRAM, true);
+        mCoordinator.destroy();
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void testDestroy_dailyRefreshAlreadyOn_doesNotRecordTurnOnDailyRefresh() {
+        applyBlueChromeColor(/* isDailyRefreshEnabled= */ true);
+        createCoordinator();
+        assertTrue(mPropertyModel.get(NtpChromeColorsProperties.IS_DAILY_REFRESH_SWITCH_CHECKED));
+        assertFalse(mCoordinator.getIsDailyRefreshToggledForTesting());
+
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(TURN_ON_DAILY_REFRESH_HISTOGRAM)
+                        .build();
         mCoordinator.destroy();
         histogramWatcher.assertExpected();
     }
