@@ -1,0 +1,30 @@
+Tests the connection and security fields of a response of a service worker static routing rule with race-network-and-fetch-handler: when the fetch handler wins before the network responds, when the network wins, and when the network returns 404 and the fetch handler returns a synthetic response.
+--- race that the fetch handler wins before the network responds
+status: 200, fromServiceWorker: true, serviceWorkerResponseSource: fallback-code
+router matchedSourceType: race-network-and-fetch-handler, actualSourceType: fetch-event
+securityState: unknown
+has securityDetails: false
+remoteIPAddress: undefined
+remotePort: undefined
+protocol: http/1.1
+body is from the fetch handler: true
+--- race that the network wins
+status: 200, fromServiceWorker: true, serviceWorkerResponseSource: fallback-code
+router matchedSourceType: race-network-and-fetch-handler, actualSourceType: network
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+body is from the fetch handler: false
+--- race where the network returns 404 and the fetch handler responds
+status: 200, fromServiceWorker: true, serviceWorkerResponseSource: fallback-code
+router matchedSourceType: race-network-and-fetch-handler, actualSourceType: fetch-event
+securityState: unknown
+has securityDetails: false
+remoteIPAddress: undefined
+remotePort: undefined
+protocol: http/1.1
+body is from the fetch handler: true
+body: from fetch handler after network 404
+
