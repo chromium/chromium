@@ -9,16 +9,22 @@ import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome-un
 
 class FakeExplainFulfillment implements ExplainFulfillmentInterface {
   consent = true;
+  explanationText = 'An explanation of [Paris](https://a.test).';
   askGeminiCount = 0;
   searchQueries: string[] = [];
+  shownMetrics:
+      Array<{charCount: number, wordCount: number, linkCount: number}> = [];
 
   requestConsent() {
     return Promise.resolve({accepted: this.consent});
   }
 
   getExplanation() {
-    return Promise.resolve(
-        {explanation: 'An explanation of [Paris](https://a.test).'});
+    return Promise.resolve({explanation: this.explanationText});
+  }
+
+  onExplanationShown(charCount: number, wordCount: number, linkCount: number) {
+    this.shownMetrics.push({charCount, wordCount, linkCount});
   }
 
   openTabForSearch(query: string) {
@@ -69,6 +75,54 @@ suite('ExplainFulfillment', () => {
     assertEquals(
         'An explanation of Paris.',
         card.querySelector('.explanation')!.textContent);
+    assertDeepEquals(
+        [{charCount: 24, wordCount: 4, linkCount: 1}],
+        fulfillment.shownMetrics);
+  });
+
+  test('ReportsMarkdownMetrics', async () => {
+    const markdownFulfillment = new FakeExplainFulfillment();
+    markdownFulfillment.explanationText =
+        '**Quantum** uses *two* [qubits](https://a.test)\n' +
+        '- Item [one](https://b.test)\n' +
+        '1. Done [1]';
+    const connectedCard = document.createElement('glic-explain-fulfillment');
+    connectedCard.fulfillment = markdownFulfillment;
+    document.body.appendChild(connectedCard);
+
+    await new Promise(resolve => setTimeout(resolve));
+    assertDeepEquals(
+        [{charCount: 39, wordCount: 8, linkCount: 2}],
+        markdownFulfillment.shownMetrics);
+  });
+
+  test('HandlesEmptyAndDetachedExplanations', async () => {
+    const emptyFulfillment = new FakeExplainFulfillment();
+    emptyFulfillment.explanationText = '';
+    const emptyCard = document.createElement('glic-explain-fulfillment');
+    emptyCard.fulfillment = emptyFulfillment;
+    document.body.appendChild(emptyCard);
+
+    const emptyLinkFulfillment = new FakeExplainFulfillment();
+    emptyLinkFulfillment.explanationText = '[](https://a.test)';
+    const emptyLinkCard = document.createElement('glic-explain-fulfillment');
+    emptyLinkCard.fulfillment = emptyLinkFulfillment;
+    document.body.appendChild(emptyLinkCard);
+
+    const detachedFulfillment = new FakeExplainFulfillment();
+    const detachedCard = document.createElement('glic-explain-fulfillment');
+    detachedCard.fulfillment = detachedFulfillment;
+    document.body.appendChild(detachedCard);
+    detachedCard.remove();
+
+    await new Promise(resolve => setTimeout(resolve));
+    assertDeepEquals(
+        [{charCount: 0, wordCount: 0, linkCount: 0}],
+        emptyFulfillment.shownMetrics);
+    assertDeepEquals(
+        [{charCount: 0, wordCount: 0, linkCount: 1}],
+        emptyLinkFulfillment.shownMetrics);
+    assertDeepEquals([], detachedFulfillment.shownMetrics);
   });
 
   test('LinkSearchesForItsText', () => {

@@ -65,6 +65,48 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="SmartSelection.QuickAnswers.AnswerLatency" units="ms"
+    expires_after="2027-06-30">
+  <owner>wusirui@google.com</owner>
+  <owner>naai-xfn@google.com</owner>
+  <summary>
+    Records the elapsed time from when an inline explanation is requested from
+    the model to when the rendered explanation is shown in the card. Only
+    recorded when a valid answer is shown to the user.
+  </summary>
+</histogram>
+
+<histogram name="SmartSelection.QuickAnswers.AnswerLength" units="characters"
+    expires_after="2027-06-30">
+  <owner>wusirui@google.com</owner>
+  <owner>naai-xfn@google.com</owner>
+  <summary>
+    Records the visible character count of a rendered inline explanation when it
+    is shown to the user.
+  </summary>
+</histogram>
+
+<histogram name="SmartSelection.QuickAnswers.AnswerWordCount" units="words"
+    expires_after="2027-06-30">
+  <owner>wusirui@google.com</owner>
+  <owner>naai-xfn@google.com</owner>
+  <summary>
+    Records the count of visible whitespace-delimited words in a rendered inline
+    explanation when it is shown to the user.
+  </summary>
+</histogram>
+
+<histogram name="SmartSelection.QuickAnswers.SearchLinksCount" units="links"
+    expires_after="2027-06-30">
+  <owner>wusirui@google.com</owner>
+  <owner>naai-xfn@google.com</owner>
+  <summary>
+    Records the number of search links rendered in an inline explanation when it
+    is shown to the user (exact buckets for 0 to 5, with 6+ in the overflow
+    bucket).
+  </summary>
+</histogram>
+
 <histogram name="SmartSelection.Selection.Outcome"
     enum="SmartSelectionSelectionOutcome" expires_after="2027-04-14">
   <owner>schwering@google.com</owner>

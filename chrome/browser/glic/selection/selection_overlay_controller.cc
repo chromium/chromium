@@ -14,6 +14,8 @@
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/metrics/user_metrics.h"
+#include "base/metrics/user_metrics_action.h"
 #include "base/strings/strcat.h"
 #include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
@@ -141,6 +143,11 @@ BASE_FEATURE(kGlicSelectionOverlaySendRegionWithPrompt,
 bool IsSelectionOverlayPromptEnabled() {
   return base::FeatureList::IsEnabled(features::kGlicSelectionOverlayPrompt) ||
          base::FeatureList::IsEnabled(features::kGlicSelectionOverlayPromptBox);
+}
+
+bool IsListenerConnected(
+    const mojo::Remote<selection::SuggestedActionsListener>& listener) {
+  return listener.is_bound() && listener.is_connected();
 }
 
 selection::SuggestedActionIcon GetIconForTool(
@@ -1379,6 +1386,7 @@ void SelectionOverlayController::AdjustRegion(
     region_data->text_surrounding_selection.reset();
     region_data->waiting_for_surrounding_text = false;
     region_data->suggestions.clear();
+    region_data->presented_suggestion_count = 0;
     region_data->suggestions_requested = false;
     region_data->suggestions_complete = false;
     region_data->generation++;
@@ -1448,6 +1456,7 @@ void SelectionOverlayController::SetActivePromptEndpoint(
       // suggestions so stale results are discarded and the next
       // `GetSuggestedActions()` issues a fresh query for the new endpoint.
       region_data.suggestions.clear();
+      region_data.presented_suggestion_count = 0;
       region_data.suggestions_requested = false;
       region_data.suggestions_complete = false;
       region_data.generation++;
@@ -1738,10 +1747,11 @@ void SelectionOverlayController::GetSuggestedActions(
     mojo::PendingRemote<selection::SuggestedActionsListener> listener) {
   session_->suggested_actions_listener.reset();
   session_->suggested_actions_listener.Bind(std::move(listener));
+  session_->suggested_actions_listener.reset_on_disconnect();
   GetSuggestedActionsImpl(base::BindRepeating(
       [](mojo::Remote<selection::SuggestedActionsListener>* remote,
          const std::vector<selection::SuggestedActionPtr>& actions) {
-        if (remote->is_bound()) {
+        if (IsListenerConnected(*remote)) {
           (*remote)->OnSuggestedActionsAvailable(base::ToVector(
               actions, [](const auto& action) { return action.Clone(); }));
         }
@@ -1773,6 +1783,10 @@ void SelectionOverlayController::GetSuggestedActionsImpl(
   if (region_data->suggestions_requested) {
     if (!region_data->suggestions.empty() ||
         region_data->suggestions_complete) {
+      if (IsListenerConnected(session_->suggested_actions_listener) ||
+          session_->suggested_actions_callback_for_testing) {
+        NotifySuggestionsPresented(*region_data);
+      }
       std::vector<selection::SuggestedActionPtr> actions =
           base::ToVector(region_data->suggestions, [](const auto& item) {
             return selection::SuggestedAction::New(
@@ -1834,7 +1848,7 @@ bool SelectionOverlayController::AreSuggestionInputsReady() const {
 void SelectionOverlayController::MaybeRequestSuggestions() {
   if (!IsSelectionOverlayPromptEnabled() ||
       !session_->active_region_id.has_value() || !AreSuggestionInputsReady() ||
-      !(session_->suggested_actions_listener.is_bound() ||
+      !(IsListenerConnected(session_->suggested_actions_listener) ||
         session_->suggested_actions_callback_for_testing) ||
       !::selection::SuggestionService::From(tab_)) {
     return;
@@ -1908,6 +1922,10 @@ void SelectionOverlayController::OnSuggestionsReceived(
     return;
   }
 
+  const bool is_presented =
+      session_->active_region_id == region_id &&
+      (IsListenerConnected(session_->suggested_actions_listener) ||
+       session_->suggested_actions_callback_for_testing);
   if (complete) {
     region_data->suggestions_complete = true;
     if (session_->active_region_id == region_id) {
@@ -1915,9 +1933,7 @@ void SelectionOverlayController::OnSuggestionsReceived(
               features::kGlicSelectionOverlayDogfoodFeedback)) {
         session_->feedback_zip_builder = std::move(feedback_zip_builder);
       }
-      if (session_->metrics_logger &&
-          (session_->suggested_actions_listener.is_bound() ||
-           session_->suggested_actions_callback_for_testing)) {
+      if (session_->metrics_logger && is_presented) {
         session_->metrics_logger->RecordSuggestionsShown(suggestions);
       }
     }
@@ -1933,10 +1949,12 @@ void SelectionOverlayController::OnSuggestionsReceived(
     selection::SuggestedActionIcon icon =
         GetIconForTool(suggestion->GetToolId());
     ::selection::mojom::ActionPtr action = suggestion->GetAction();
-    suggestion->OnSuggestionPresented();
     region_data->suggestions.emplace_back(action_id, std::move(suggestion));
     actions.push_back(selection::SuggestedAction::New(
         action_id, std::move(label), icon, std::move(action)));
+  }
+  if (is_presented) {
+    NotifySuggestionsPresented(*region_data);
   }
 
   // This appends the new ones. The suggested actions listener will be
@@ -1946,10 +1964,20 @@ void SelectionOverlayController::OnSuggestionsReceived(
     if (session_->suggested_actions_callback_for_testing) {
       session_->suggested_actions_callback_for_testing.Run(actions);
     }
-    if (session_->suggested_actions_listener.is_bound()) {
+    if (IsListenerConnected(session_->suggested_actions_listener)) {
       session_->suggested_actions_listener->OnSuggestedActionsAvailable(
           std::move(actions));
     }
+  }
+}
+
+// static
+void SelectionOverlayController::NotifySuggestionsPresented(
+    SelectedRegionData& region_data) {
+  const size_t start = std::exchange(region_data.presented_suggestion_count,
+                                     region_data.suggestions.size());
+  for (size_t i = start; i < region_data.suggestions.size(); ++i) {
+    region_data.suggestions[i].second->OnSuggestionPresented();
   }
 }
 
@@ -2030,6 +2058,10 @@ void SelectionOverlayController::ExecuteSuggestedAction(
 }
 
 void SelectionOverlayController::OpenSettings() {
+  if (!base::FeatureList::IsEnabled(features::kGlicSelectionOverlayPromptBox)) {
+    base::RecordAction(
+        base::UserMetricsAction("SmartSelection.QuickAnswers.SettingsClicked"));
+  }
   Close();
   if (BrowserWindowInterface* browser = tab_->GetBrowserWindowInterface()) {
     chrome::ShowContentSettingsExceptions(browser,

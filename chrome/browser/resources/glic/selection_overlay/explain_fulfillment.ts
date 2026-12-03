@@ -55,7 +55,22 @@ export class ExplainFulfillmentElement extends HTMLElement {
     askGemini.addEventListener('click', () => this.fulfillment?.askGemini());
     this.replaceChildren(content, askGemini);
     this.fulfillment?.getExplanation().then(response => {
+      if (!explanation.isConnected) {
+        return;
+      }
       explanation.replaceChildren(renderMarkdown(response.explanation));
+      let charCount = 0;
+      let wordCount = 0;
+      for (const block of explanation.querySelectorAll('p, li')) {
+        const text = block.textContent;
+        charCount += text.length;
+        const trimmed = text.trim();
+        if (trimmed) {
+          wordCount += trimmed.split(/\s+/).length;
+        }
+      }
+      this.fulfillment?.onExplanationShown(
+          charCount, wordCount, explanation.querySelectorAll('a').length);
     });
   }
 }

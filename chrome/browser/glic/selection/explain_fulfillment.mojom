@@ -16,6 +16,10 @@ interface ExplainFulfillment {
   // Returns the explanation of the selection.
   GetExplanation() => (string explanation);
 
+  // Reports visible character, word, and search-link counts once the rendered
+  // explanation is shown in the card.
+  OnExplanationShown(uint32 char_count, uint32 word_count, uint32 link_count);
+
   // Searches for `query` with the default search engine, in a new tab next to
   // the selection's tab.
   OpenTabForSearch(string query);

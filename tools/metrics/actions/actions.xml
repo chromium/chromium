@@ -37962,6 +37962,71 @@ should be able to be added at any place in this file.
   <description>Please enter the description of this user action.</description>
 </action>
 
+<action name="SmartSelection.QuickAnswers.AskGeminiChipClicked">
+  <owner>wusirui@google.com</owner>
+  <owner>naai-xfn@google.com</owner>
+  <description>
+    Recorded when the user clicks the static Ask Gemini suggestion chip in the
+    Smart Selection overlay.
+  </description>
+</action>
+
+<action name="SmartSelection.QuickAnswers.AskGeminiChipShown"
+    not_user_triggered="true">
+  <owner>wusirui@google.com</owner>
+  <owner>naai-xfn@google.com</owner>
+  <description>
+    Recorded when the static Ask Gemini suggestion chip is presented in the
+    Smart Selection overlay.
+  </description>
+</action>
+
+<action name="SmartSelection.QuickAnswers.CardAskGeminiClicked">
+  <owner>wusirui@google.com</owner>
+  <owner>naai-xfn@google.com</owner>
+  <description>
+    Recorded when the user clicks the Ask Gemini button inside the inline Quick
+    Answers explanation card.
+  </description>
+</action>
+
+<action name="SmartSelection.QuickAnswers.ExplainChipClicked">
+  <owner>wusirui@google.com</owner>
+  <owner>naai-xfn@google.com</owner>
+  <description>
+    Recorded when the user clicks the Explain suggestion chip in the Smart
+    Selection overlay to open an inline Quick Answers explanation card.
+  </description>
+</action>
+
+<action name="SmartSelection.QuickAnswers.ExplainChipShown"
+    not_user_triggered="true">
+  <owner>wusirui@google.com</owner>
+  <owner>naai-xfn@google.com</owner>
+  <description>
+    Recorded when the Explain suggestion chip is presented in the Smart
+    Selection overlay.
+  </description>
+</action>
+
+<action name="SmartSelection.QuickAnswers.SearchLinkClicked">
+  <owner>wusirui@google.com</owner>
+  <owner>naai-xfn@google.com</owner>
+  <description>
+    Recorded when the user clicks a search link inside an inline Quick Answers
+    explanation card to open a search in a new tab.
+  </description>
+</action>
+
+<action name="SmartSelection.QuickAnswers.SettingsClicked">
+  <owner>wusirui@google.com</owner>
+  <owner>naai-xfn@google.com</owner>
+  <description>
+    Recorded when the user clicks the settings button in the Smart Selection
+    overlay while the inline cue suggestion flow is active.
+  </description>
+</action>
+
 <action name="SnapGroups_ActivateViaKeyboard">
   <owner>sophiewen@chromium.org</owner>
   <owner>xdai@chromium.org</owner>

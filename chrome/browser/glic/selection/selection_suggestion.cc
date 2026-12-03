@@ -6,6 +6,10 @@
 
 #include <utility>
 
+#include "base/feature_list.h"
+#include "base/metrics/user_metrics.h"
+#include "base/metrics/user_metrics_action.h"
+#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/selection/selection_overlay_controller.h"
 #include "chrome/browser/selection/mojom/action.mojom.h"
 #include "components/optimization_guide/proto/features/smart_selection_suggestions.pb.h"
@@ -28,9 +32,20 @@ const std::u16string& SelectionSuggestion::GetLabel() const {
   return label_;
 }
 
-void SelectionSuggestion::OnSuggestionPresented() {}
+void SelectionSuggestion::OnSuggestionPresented() {
+  if (!base::FeatureList::IsEnabled(features::kGlicSelectionOverlayPromptBox) &&
+      prompt_.empty()) {
+    base::RecordAction(base::UserMetricsAction(
+        "SmartSelection.QuickAnswers.AskGeminiChipShown"));
+  }
+}
 
 void SelectionSuggestion::OnSuggestionExecuted() {
+  if (!base::FeatureList::IsEnabled(features::kGlicSelectionOverlayPromptBox) &&
+      prompt_.empty()) {
+    base::RecordAction(base::UserMetricsAction(
+        "SmartSelection.QuickAnswers.AskGeminiChipClicked"));
+  }
   if (auto* controller =
           SelectionOverlayController::FromTabWebContents(tab_->GetContents())) {
     // Invoking the endpoint may synchronously close the overlay and destroy

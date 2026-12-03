@@ -13,6 +13,7 @@
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/timer/timer.h"
@@ -3506,8 +3507,14 @@ class SelectionOverlayInteractiveTestWithExplainRegion
 
 IN_PROC_BROWSER_TEST_F(SelectionOverlayInteractiveTestWithExplainRegion,
                        ClickCardAskGeminiWithRegionSendsRegion) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kActiveTab);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOverlayWebContentsId);
+  const DeepQuery kExplanationParagraph = {
+      "selection-overlay-app", "glic-selection-overlay",
+      "#inlineFulfillmentHost > glic-explain-fulfillment > .content > "
+      ".explanation > p"};
   const DeepQuery kAskGemini = {
       "selection-overlay-app", "glic-selection-overlay",
       "#inlineFulfillmentHost > glic-explain-fulfillment > .ask-gemini"};
@@ -3525,6 +3532,7 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayInteractiveTestWithExplainRegion,
       WaitForPageContext(kOverlayWebContentsId),
       WaitForJsResultAt(kOverlayWebContentsId, kSelectionOverlay,
                         kClickExplainChipJs),
+      WaitForElementVisible(kOverlayWebContentsId, kExplanationParagraph),
       WaitForElementVisible(kOverlayWebContentsId, kAskGemini),
       ClickElement(kOverlayWebContentsId, kAskGemini,
                    ExecuteJsMode::kFireAndForget),
@@ -3535,6 +3543,24 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayInteractiveTestWithExplainRegion,
       CheckJsResultAt(kGlicContentsElementId, DeepQuery{"#invocationLog"},
                       "el => el.textContent.includes('\"autoSubmit\": false') "
                       "&& !el.textContent.includes('\"prompts\"')"));
+
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "SmartSelection.QuickAnswers.ExplainChipShown"),
+            1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "SmartSelection.QuickAnswers.ExplainChipClicked"),
+            1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "SmartSelection.QuickAnswers.CardAskGeminiClicked"),
+            1);
+  histogram_tester.ExpectTotalCount("SmartSelection.QuickAnswers.AnswerLatency",
+                                    1);
+  histogram_tester.ExpectUniqueSample(
+      "SmartSelection.QuickAnswers.AnswerLength", 30, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SmartSelection.QuickAnswers.AnswerWordCount", 5, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SmartSelection.QuickAnswers.SearchLinksCount", 0, 1);
 }
 
 // With the side panel open, the small chip starts a capture session through
@@ -3572,6 +3598,7 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayInteractiveTestWithInlineFulfillment,
 
 IN_PROC_BROWSER_TEST_F(SelectionOverlayInteractiveTestWithInlineFulfillment,
                        ClickSettingsButtonOpensInlineCueMenuSettings) {
+  base::UserActionTester user_action_tester;
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kActiveTab);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOverlayWebContentsId);
   const DeepQuery kSettingsButton = {
@@ -3594,6 +3621,9 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayInteractiveTestWithInlineFulfillment,
                 ->GetVisibleURL();
           },
           GURL("chrome://settings/ai/inlineCueMenu")));
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "SmartSelection.QuickAnswers.SettingsClicked"),
+            1);
 }
 
 class SelectionOverlayInteractiveTestWithDogfoodFeedback

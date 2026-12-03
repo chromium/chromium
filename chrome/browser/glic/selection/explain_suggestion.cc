@@ -4,12 +4,19 @@
 
 #include "chrome/browser/glic/selection/explain_suggestion.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/metrics/histogram_functions.h"
+#include "base/metrics/user_metrics.h"
+#include "base/metrics/user_metrics_action.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "chrome/browser/glic/selection/selection_overlay_controller.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
@@ -65,9 +72,15 @@ const std::u16string& ExplainSuggestion::GetLabel() const {
   return label_;
 }
 
-void ExplainSuggestion::OnSuggestionPresented() {}
+void ExplainSuggestion::OnSuggestionPresented() {
+  base::RecordAction(
+      base::UserMetricsAction("SmartSelection.QuickAnswers.ExplainChipShown"));
+}
 
-void ExplainSuggestion::OnSuggestionExecuted() {}
+void ExplainSuggestion::OnSuggestionExecuted() {
+  base::RecordAction(base::UserMetricsAction(
+      "SmartSelection.QuickAnswers.ExplainChipClicked"));
+}
 
 ::selection::mojom::ActionPtr ExplainSuggestion::GetAction() const {
   return ::selection::mojom::Action::NewInlineFulfillment(
@@ -84,6 +97,7 @@ void ExplainSuggestion::RequestConsent(RequestConsentCallback callback) {
 
 void ExplainSuggestion::GetExplanation(GetExplanationCallback callback) {
   weak_ptr_factory_.InvalidateWeakPtrs();
+  explanation_request_start_time_ = base::TimeTicks();
   if (pending_callback_) {
     std::move(pending_callback_)
         .Run(l10n_util::GetStringUTF8(IDS_GLIC_ERROR_NOTICE));
@@ -109,7 +123,35 @@ void ExplainSuggestion::GetExplanation(GetExplanationCallback callback) {
       optimization_guide::ModelBasedCapabilityKey::kQuickAnswers, request_,
       /*options=*/{},
       base::BindOnce(&ExplainSuggestion::OnModelExecutionResponse,
-                     weak_ptr_factory_.GetWeakPtr()));
+                     weak_ptr_factory_.GetWeakPtr(), base::TimeTicks::Now()));
+}
+
+void ExplainSuggestion::OnExplanationShown(uint32_t char_count,
+                                           uint32_t word_count,
+                                           uint32_t link_count) {
+  const base::TimeTicks request_start_time =
+      std::exchange(explanation_request_start_time_, base::TimeTicks());
+  if (request_start_time.is_null()) {
+    return;
+  }
+
+  // Justification: Selection overlay Quick Answers metrics stay with the other
+  // SmartSelection.* metrics and are not split by Glic provider.
+  base::UmaHistogramMediumTimes("SmartSelection.QuickAnswers.AnswerLatency",
+                                base::TimeTicks::Now() - request_start_time);
+  // Justification: Selection overlay Quick Answers metrics stay with the other
+  // SmartSelection.* metrics and are not split by Glic provider.
+  base::UmaHistogramCounts10000("SmartSelection.QuickAnswers.AnswerLength",
+                                base::saturated_cast<int>(char_count));
+  // Justification: Selection overlay Quick Answers metrics stay with the other
+  // SmartSelection.* metrics and are not split by Glic provider.
+  base::UmaHistogramCounts1000("SmartSelection.QuickAnswers.AnswerWordCount",
+                               base::saturated_cast<int>(word_count));
+  // Justification: Selection overlay Quick Answers metrics stay with the other
+  // SmartSelection.* metrics and are not split by Glic provider.
+  base::UmaHistogramExactLinear("SmartSelection.QuickAnswers.SearchLinksCount",
+                                base::saturated_cast<int>(link_count),
+                                /*exclusive_max=*/6);
 }
 
 void ExplainSuggestion::OpenTabForSearch(const std::string& query) {
@@ -132,6 +174,8 @@ void ExplainSuggestion::OpenTabForSearch(const std::string& query) {
   if (!initiator->ConsumeTransientUserActivation()) {
     return;
   }
+  base::RecordAction(
+      base::UserMetricsAction("SmartSelection.QuickAnswers.SearchLinkClicked"));
   content::OpenURLParams params(
       url, content::Referrer(),
       ui::mojom::WindowOpenDisposition::kNewForegroundTab,
@@ -149,6 +193,8 @@ void ExplainSuggestion::OpenTabForSearch(const std::string& query) {
 void ExplainSuggestion::AskGemini() {
   if (auto* controller =
           SelectionOverlayController::FromTabWebContents(tab_->GetContents())) {
+    base::RecordAction(base::UserMetricsAction(
+        "SmartSelection.QuickAnswers.CardAskGeminiClicked"));
     // Invoking the endpoint may synchronously close the overlay and destroy
     // `this`.
     controller->InvokeFromSuggestion(
@@ -161,12 +207,14 @@ void ExplainSuggestion::Bind(
   // Each click shows a new card with its own channel. Drop the old card's.
   weak_ptr_factory_.InvalidateWeakPtrs();
   receiver_.reset();
+  explanation_request_start_time_ = base::TimeTicks();
   pending_callback_.Reset();
   fre_.Close();
   receiver_.Bind(std::move(receiver));
 }
 
 void ExplainSuggestion::OnModelExecutionResponse(
+    base::TimeTicks request_start_time,
     optimization_guide::OptimizationGuideModelExecutionResult result,
     std::unique_ptr<optimization_guide::ModelQualityLogEntry> log_entry) {
   if (!pending_callback_) {
@@ -188,6 +236,7 @@ void ExplainSuggestion::OnModelExecutionResponse(
     return;
   }
 
+  explanation_request_start_time_ = request_start_time;
   std::move(pending_callback_).Run(response->answer());
 }
 

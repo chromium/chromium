@@ -5,11 +5,13 @@
 #ifndef CHROME_BROWSER_GLIC_SELECTION_EXPLAIN_SUGGESTION_H_
 #define CHROME_BROWSER_GLIC_SELECTION_EXPLAIN_SUGGESTION_H_
 
+#include <cstdint>
 #include <memory>
 #include <string>
 
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "chrome/browser/glic/selection/explain_fulfillment.mojom.h"
 #include "chrome/browser/glic/selection/explain_suggestion_fre.h"
 #include "chrome/browser/selection/suggestion.h"
@@ -50,6 +52,9 @@ class ExplainSuggestion : public ::selection::Suggestion,
   // selection::ExplainFulfillment:
   void RequestConsent(RequestConsentCallback callback) override;
   void GetExplanation(GetExplanationCallback callback) override;
+  void OnExplanationShown(uint32_t char_count,
+                          uint32_t word_count,
+                          uint32_t link_count) override;
   void OpenTabForSearch(const std::string& query) override;
   void AskGemini() override;
 
@@ -57,12 +62,16 @@ class ExplainSuggestion : public ::selection::Suggestion,
   void Bind(
       mojo::PendingAssociatedReceiver<selection::ExplainFulfillment> receiver);
   void OnModelExecutionResponse(
+      base::TimeTicks request_start_time,
       optimization_guide::OptimizationGuideModelExecutionResult result,
       std::unique_ptr<optimization_guide::ModelQualityLogEntry> log_entry);
 
   const raw_ref<tabs::TabInterface> tab_;
   const optimization_guide::proto::QuickAnswersRequest request_;
   const std::u16string label_ = u"Explain";
+  // Set when a valid answer is returned by `GetExplanation()`, and cleared once
+  // `OnExplanationShown()` records the shown-answer metrics.
+  base::TimeTicks explanation_request_start_time_;
   GetExplanationCallback pending_callback_;
   ExplainSuggestionFre fre_;
   mojo::AssociatedReceiver<selection::ExplainFulfillment> receiver_{this};
