@@ -56,7 +56,6 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
-import org.chromium.base.test.util.TestThreadUtils;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowDisplayPref;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
@@ -70,7 +69,6 @@ import org.chromium.components.commerce.core.ShoppingService;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.ui.test.util.BlankUiTestActivity;
 import org.chromium.ui.test.util.NightModeTestUtils;
-import org.chromium.ui.test.util.ViewUtils;
 import org.chromium.url.GURL;
 
 import java.util.Arrays;
@@ -315,15 +313,9 @@ public class BookmarkFolderPickerRenderTest {
                 });
     }
 
-    /**
-     * Waits for the folder rows to finish binding, then renders {@code view}. Some row properties
-     * are applied by callbacks that the view binder posts to the looper, so drain it and wait for
-     * the resulting layout pass before capturing.
-     */
-    private void waitForStableViewAndRender(View view, String id) throws Exception {
+    /** Waits for the folder rows to finish binding, then renders {@code view}. */
+    private void waitForRecyclerViewAndRender(View view, String id) throws Exception {
         RecyclerViewTestUtils.waitForStableMvcRecyclerView(mRecyclerView);
-        TestThreadUtils.flushNonDelayedLooperTasks();
-        ViewUtils.waitForStableView(view);
         mRenderTestRule.render(view, id);
     }
 
@@ -347,7 +339,7 @@ public class BookmarkFolderPickerRenderTest {
         createCoordinatorToMoveBookmarkIds(bookmarkId);
 
         waitForFolderRowImages(/* position= */ 0);
-        waitForStableViewAndRender(mContentView, "move_bookmark_from_user_folder");
+        waitForRecyclerViewAndRender(mContentView, "move_bookmark_from_user_folder");
     }
 
     @Test
@@ -368,7 +360,8 @@ public class BookmarkFolderPickerRenderTest {
                                         new GURL("https://test.com")));
         createCoordinatorToMoveBookmarkIds(bookmarkId);
 
-        waitForStableViewAndRender(mContentView, "move_bookmark_from_mobile_bookmarks_shows_root");
+        waitForRecyclerViewAndRender(
+                mContentView, "move_bookmark_from_mobile_bookmarks_shows_root");
     }
 
     @Test
@@ -386,7 +379,7 @@ public class BookmarkFolderPickerRenderTest {
                                         new GURL("https://test.com")));
         createCoordinatorToMoveBookmarkIds(bookmarkId);
 
-        waitForStableViewAndRender(
+        waitForRecyclerViewAndRender(
                 mContentView, "move_bookmark_from_mobile_bookmarks_shows_root_with_account");
     }
 
@@ -412,7 +405,7 @@ public class BookmarkFolderPickerRenderTest {
         createCoordinatorToMoveBookmarkIds(bookmarkId);
 
         waitForFolderRowImages(/* position= */ 0);
-        waitForStableViewAndRender(
+        waitForRecyclerViewAndRender(
                 mCoordinator.getView(), "move_bookmark_from_user_folder_desktop");
     }
 
@@ -436,7 +429,7 @@ public class BookmarkFolderPickerRenderTest {
                                         new GURL("https://test.com")));
         createCoordinatorToMoveBookmarkIds(bookmarkId);
 
-        waitForStableViewAndRender(
+        waitForRecyclerViewAndRender(
                 mCoordinator.getView(), "move_bookmark_from_mobile_bookmarks_shows_root_desktop");
     }
 
@@ -458,7 +451,7 @@ public class BookmarkFolderPickerRenderTest {
                                         new GURL("https://test.com")));
         createCoordinatorToMoveBookmarkIds(bookmarkId);
 
-        waitForStableViewAndRender(
+        waitForRecyclerViewAndRender(
                 mCoordinator.getView(),
                 "move_bookmark_from_mobile_bookmarks_shows_root_with_account_desktop");
     }

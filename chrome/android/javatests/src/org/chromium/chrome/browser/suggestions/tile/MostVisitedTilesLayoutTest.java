@@ -64,7 +64,6 @@ import org.chromium.components.browser_ui.widget.displaystyle.UiConfig;
 import org.chromium.net.test.EmbeddedTestServerRule;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.NightModeTestUtils;
-import org.chromium.ui.test.util.ViewUtils;
 import org.chromium.url.GURL;
 
 import java.io.IOException;
@@ -182,10 +181,10 @@ public class MostVisitedTilesLayoutTest {
         View tilesLayout = renderTiles();
 
         Activity activity = mActivityTestRule.getActivity();
-        setOrientationAndWaitForLayout(activity, tilesLayout, ORIENTATION_PORTRAIT);
+        setOrientationAndWaitForLayout(activity, ORIENTATION_PORTRAIT);
         mRenderTestRule.render(tilesLayout, "modern_tiles_layout_full_portrait" + suffix);
 
-        setOrientationAndWaitForLayout(activity, tilesLayout, ORIENTATION_LANDSCAPE);
+        setOrientationAndWaitForLayout(activity, ORIENTATION_LANDSCAPE);
         mRenderTestRule.render(tilesLayout, "modern_tiles_layout_full_landscape" + suffix);
 
         // Reset device orientation.
@@ -207,18 +206,17 @@ public class MostVisitedTilesLayoutTest {
         View tilesLayout = renderTiles();
 
         Activity activity = mActivityTestRule.getActivity();
-        setOrientationAndWaitForLayout(activity, tilesLayout, ORIENTATION_PORTRAIT);
+        setOrientationAndWaitForLayout(activity, ORIENTATION_PORTRAIT);
         mRenderTestRule.render(tilesLayout, "modern_tiles_layout_two_tiles_portrait_v1");
 
-        setOrientationAndWaitForLayout(activity, tilesLayout, ORIENTATION_LANDSCAPE);
+        setOrientationAndWaitForLayout(activity, ORIENTATION_LANDSCAPE);
         mRenderTestRule.render(tilesLayout, "modern_tiles_layout_two_tiles_landscape_v1");
 
         // Reset device orientation.
         ActivityTestUtils.clearActivityOrientation(activity);
     }
 
-    private static void setOrientationAndWaitForLayout(
-            Activity activity, View tilesLayout, int orientation) {
+    private static void setOrientationAndWaitForLayout(Activity activity, int orientation) {
         ActivityTestUtils.rotateActivityToOrientation(activity, orientation);
         CriteriaHelper.pollUiThread(
                 () -> {
@@ -240,7 +238,6 @@ public class MostVisitedTilesLayoutTest {
                             width > 0 && height > 0 && matchesOrientationBounds,
                             is(true));
                 });
-        ViewUtils.waitForStableView(tilesLayout);
     }
 
     @Test
@@ -322,10 +319,9 @@ public class MostVisitedTilesLayoutTest {
                             assertNotNull(layout);
                             return layout;
                         });
-        // Wait for async LargeIconBridge icon fetches and the resulting layout pass to complete
-        // before capturing render snapshots.
+        // Wait for async LargeIconBridge icon fetches to complete before capturing render
+        // snapshots.
         mLoadCompleteHelper.waitForCallback(callCount);
-        ViewUtils.waitForStableView(mvTilesLayout);
         return mvTilesLayout;
     }
 
