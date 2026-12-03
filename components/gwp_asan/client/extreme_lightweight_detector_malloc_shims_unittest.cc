@@ -4,12 +4,11 @@
 
 #include "components/gwp_asan/client/extreme_lightweight_detector_malloc_shims.h"
 
-#include "partition_alloc/shim/allocator_shim.h"
-
 #include "base/test/multiprocess_test.h"
 #include "base/test/test_timeouts.h"
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/internal/partition_root_internal.h"  // nogncheck
+#include "partition_alloc/shim/allocator_shim.h"
 #include "partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/multiprocess_func_list.h"
@@ -117,7 +116,7 @@ MULTIPROCESS_TEST_MAIN_WITH_SETUP(
     size_t object_size = (~word & 0x00000000FFFF0000u) >> 16;
     bool is_aligned = ~word & 0x0000000100000000u;
     partition_alloc::UntaggedSlotStart slot_start =
-        partition_alloc::SlotStart::Unchecked(object).Untag();
+        partition_alloc::SlotStart::Unchecked(object).StripTag();
     partition_alloc::internal::SlotSpanMetadata* slot_span =
         partition_alloc::internal::SlotSpanMetadata::FromSlotStart(slot_start);
     partition_alloc::PartitionRoot* root =

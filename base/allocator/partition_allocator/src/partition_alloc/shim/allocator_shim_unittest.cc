@@ -2154,7 +2154,7 @@ TEST_F(AllocatorShimTest, AlignedReallocFromIntendedLeakRoot) {
   EXPECT_EQ(reinterpret_cast<uintptr_t>(realloc_ptr) % 16, 0u);
 
   // Moved-from slot must have been intended-leaked and zapped.
-  void* tagged_leak_ptr = partition_alloc::internal::TagPtr(leak_ptr);
+  void* tagged_leak_ptr = partition_alloc::tagging::LoadTagFromMemory(leak_ptr);
   uint64_t leak_marker = *static_cast<const uint64_t*>(tagged_leak_ptr);
   EXPECT_EQ(
       leak_marker & partition_alloc::internal::kIntendedLeakQuarantineMask,
@@ -2172,7 +2172,7 @@ TEST_F(AllocatorShimTest, AlignedReallocFromIntendedLeakRoot) {
 
   chain_head->free_function(realloc_unchecked_ptr, nullptr);
   void* tagged_final_ptr =
-      partition_alloc::internal::TagPtr(realloc_unchecked_ptr);
+      partition_alloc::tagging::LoadTagFromMemory(realloc_unchecked_ptr);
   uint64_t final_marker = *static_cast<const uint64_t*>(tagged_final_ptr);
   EXPECT_EQ(
       final_marker & partition_alloc::internal::kIntendedLeakQuarantineMask,

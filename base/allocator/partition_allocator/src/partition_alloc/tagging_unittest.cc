@@ -72,7 +72,7 @@ TEST(PartitionAllocMemoryTaggingTest,
     EXPECT_EQ(tagging::ExtractTag(tagged), 7u);
     *static_cast<int*>(tagged) = 123;
     EXPECT_EQ(*static_cast<int*>(tagged), 123);
-    EXPECT_EQ(TagPtr(reinterpret_cast<void*>(buffer)), tagged);
+    EXPECT_EQ(untagged.LoadTagFromMemory(), tagged);
     FreePages(buffer, PageAllocationGranularity());
     return;
   }
@@ -107,6 +107,64 @@ TEST(PartitionAllocMemoryTaggingTest, ShouldTagSlotsOfSizeChecks) {
   EXPECT_FALSE(root->ShouldTagSlotsOfSize(kMaxMemoryTaggingSize + 16));
 #endif  // !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
 }
+
+#if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
+TEST(PartitionAllocMemoryTaggingTest,
+     UntaggedAddrAddressAndTagAndTagExclusionMask) {
+  using HwasanX86Spec = tagging::TagSpec<44, 4>;
+  using IntelLam57Spec = tagging::TagSpec<57, 6>;
+  using RiscvPmSpec = tagging::TagSpec<57, 7>;
+
+  constexpr uintptr_t kBase = 0x00000abc12340000ULL;
+
+  const auto mte_untagged =
+      tagging::BasicUntaggedAddr<tagging::MteTagSpec>::FromUntaggedValue(kBase);
+  EXPECT_TRUE(static_cast<bool>(mte_untagged));
+  EXPECT_EQ(mte_untagged.value(), kBase);
+  EXPECT_EQ((mte_untagged + 0x20u) - mte_untagged, 0x20);
+  EXPECT_LT(mte_untagged, mte_untagged + 0x10u);
+
+  // Wraparound arithmetic for OOB bounds checks must not DCHECK.
+  const auto underflowed = mte_untagged - (uintptr_t{512} << 30);
+  EXPECT_NE(underflowed, mte_untagged);
+
+  auto* mte_ptr = mte_untagged.WithTag<uint8_t>(0x0d);
+  auto [split_addr, split_tag] =
+      tagging::SplitTag<tagging::MteTagSpec>(mte_ptr);
+  EXPECT_EQ(split_addr, mte_untagged);
+  EXPECT_EQ(split_tag, 0x0du);
+
+  // Verify non-top-byte `TagSpec` layouts.
+  const auto hwasan_untagged =
+      tagging::BasicUntaggedAddr<HwasanX86Spec>::FromUntaggedValue(kBase);
+  const auto hwasan_raw =
+      reinterpret_cast<uintptr_t>(hwasan_untagged.WithTag(0x0b));
+  EXPECT_EQ(
+      tagging::SplitTag<HwasanX86Spec>(hwasan_raw),
+      (tagging::BasicAddressAndTag<HwasanX86Spec>{hwasan_untagged, 0x0b}));
+
+  const auto lam_untagged =
+      tagging::BasicUntaggedAddr<IntelLam57Spec>::FromUntaggedValue(kBase);
+  const auto lam_raw = reinterpret_cast<uintptr_t>(lam_untagged.WithTag(0x2a));
+  EXPECT_EQ(tagging::SplitTag<IntelLam57Spec>(lam_raw),
+            (tagging::BasicAddressAndTag<IntelLam57Spec>{lam_untagged, 0x2a}));
+
+  const auto riscv_untagged =
+      tagging::BasicUntaggedAddr<RiscvPmSpec>::FromUntaggedValue(kBase);
+  const auto riscv_raw =
+      reinterpret_cast<uintptr_t>(riscv_untagged.WithTag(0x55));
+  EXPECT_EQ(tagging::SplitTag<RiscvPmSpec>(riscv_raw),
+            (tagging::BasicAddressAndTag<RiscvPmSpec>{riscv_untagged, 0x55}));
+
+  // Verify `TagExclusionMask` polarity vs `kPrctlTagAllowList`.
+  const auto excl = tagging::TagExclusionMask::Excluding(0) |
+                    tagging::TagExclusionMask::Excluding(5);
+  EXPECT_TRUE(excl.Excludes(0));
+  EXPECT_TRUE(excl.Excludes(5));
+  EXPECT_FALSE(excl.Excludes(1));
+  EXPECT_EQ(tagging::kPrctlTagAllowList & 1UL, 0UL);
+}
+#endif  // PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
 
 #if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS) && defined(GTEST_HAS_DEATH_TEST) && \
     (PA_BUILDFLAG(HAS_MEMORY_TAGGING) || PA_BUILDFLAG(DCHECKS_ARE_ON))
@@ -307,47 +365,11 @@ TEST(PartitionAllocMemoryTaggingTest, StripTagAndUntagPtrAcceptSentinels) {
 #endif
 }
 
-#if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
-TEST(PartitionAllocMemoryTaggingTest, UntaggedAddrAndTagSpec) {
-  using MteSpec = tagging::MteTagSpec;
-  using AltSpec = tagging::TagSpec<44, 4>;
-
-  constexpr uintptr_t kBase = 0x0000123456780000ULL;
-  const auto untagged =
-      tagging::BasicUntaggedAddr<MteSpec>::FromUntaggedValue(kBase);
-  EXPECT_TRUE(static_cast<bool>(untagged));
-  EXPECT_EQ(untagged.value(), kBase);
-  EXPECT_EQ((untagged + 0x20u) - untagged, 0x20);
-  EXPECT_LT(untagged, untagged + 0x10u);
-
-  // Wraparound arithmetic for OOB bounds checks must not DCHECK.
-  const auto underflowed = untagged - (uintptr_t{512} << 30);
-  EXPECT_NE(underflowed, untagged);
-
-  auto* tagged_ptr = untagged.WithTag<uint8_t>(0x0c);
-  const auto tagged_raw = reinterpret_cast<uintptr_t>(tagged_ptr);
-  EXPECT_EQ(MteSpec::Extract(tagged_raw), 0x0cu);
-  EXPECT_EQ(MteSpec::Strip(tagged_raw), kBase);
-  EXPECT_EQ(tagging::StripTag<MteSpec>(tagged_ptr), untagged);
-
-  // Verify `TagSpec` also supports non-top-byte tag positions (e.g. bits
-  // [47:44]).
-  constexpr uintptr_t kAltBase = 0x0000012345670000ULL;
-  const auto alt_untagged =
-      tagging::BasicUntaggedAddr<AltSpec>::FromUntaggedValue(kAltBase);
-  const auto alt_tagged =
-      reinterpret_cast<uintptr_t>(alt_untagged.WithTag(0x09));
-  EXPECT_EQ(AltSpec::Extract(alt_tagged), 0x09u);
-  EXPECT_EQ(AltSpec::Strip(alt_tagged), kAltBase);
-  EXPECT_EQ(tagging::StripTag<AltSpec>(alt_tagged), alt_untagged);
-}
-#endif  // PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
-
 #if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
 // Compile-time checks verifying that internal pool, reservation-table, and
 // metadata address lookup APIs reject raw `uintptr_t` and `SlotStart`
-// arguments (preventing callers from forgetting `StripTag()` / `Untag()`),
-// while public `IsManagedByPartitionAlloc*` queries accept `uintptr_t` and
+// arguments (preventing callers from forgetting `StripTag()`), while public
+// `IsManagedByPartitionAlloc*` queries accept `uintptr_t` and
 // `UntaggedAddr` without accepting `SlotStart` or `UntaggedSlotStart`.
 namespace {
 template <typename T>
@@ -400,4 +422,5 @@ static_assert(!CanLookupSlotSpan<SlotStart>);
 static_assert(CanLookupSlotSpan<tagging::UntaggedAddr>);
 static_assert(!CanLookupSlotSpan<UntaggedSlotStart>);
 #endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS)
+
 }  // namespace partition_alloc::internal

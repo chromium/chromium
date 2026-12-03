@@ -412,11 +412,9 @@ TEST(PartitionAllocAsMalloc, TryFreeDefaultFallbackToFindZoneAndFree_Nullptr) {
 TEST(PartitionAllocAsMalloc, ZoneFunctionsAcceptTaggedPointers) {
   constexpr size_t kSize = 64;
   const auto apply_distinct_tag = [](void* ptr) {
-    const uintptr_t tag =
-        (partition_alloc::internal::ExtractTagFromPtr(ptr) % 15) + 1;
-    return reinterpret_cast<void*>(
-        partition_alloc::UntagPtr(ptr) |
-        (tag << partition_alloc::internal::kPtrTagShift));
+    const auto [addr, tag] = partition_alloc::tagging::SplitTag(ptr);
+    const uint8_t distinct_tag = static_cast<uint8_t>((tag % 15) + 1);
+    return addr.WithTag(distinct_tag);
   };
 
   void* data =

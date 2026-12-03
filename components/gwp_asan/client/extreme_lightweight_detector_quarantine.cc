@@ -68,7 +68,7 @@ bool ExtremeLightweightDetectorQuarantineBranch::IsQuarantinedForTesting(
     void* object) {
   partition_alloc::internal::ScopedGuard guard(lock_);
   uintptr_t slot_start =
-      partition_alloc::SlotStart::Unchecked(object).Untag().value();
+      partition_alloc::SlotStart::Unchecked(object).StripTag().value();
   for (const auto& slot : slots_) {
     if (slot.slot_start == slot_start) {
       return true;
@@ -189,7 +189,7 @@ ALWAYS_INLINE void ExtremeLightweightDetectorQuarantineBranch::PurgeInternal(
     DCHECK(to_free.slot_start);
     root_->allocator_root_
         ->FreeNoHooksImmediate<partition_alloc::FreeFlags::kNone>(
-            slot_start.Tag(), slot_span);
+            slot_start.LoadTagFromMemory(), slot_span);
 
     freed_count++;
     freed_size_in_bytes += to_free_size;
@@ -253,7 +253,7 @@ ALWAYS_INLINE void ExtremeLightweightDetectorQuarantineBranch::BatchFree(
                slot_start, &root_->allocator_root_.get()));
     root_->allocator_root_
         ->FreeNoHooksImmediate<partition_alloc::FreeFlags::kNone>(
-            slot_start.Tag(), slot_span);
+            slot_start.LoadTagFromMemory(), slot_span);
   }
 }
 

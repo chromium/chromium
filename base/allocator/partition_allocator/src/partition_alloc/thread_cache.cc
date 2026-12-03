@@ -711,7 +711,7 @@ void ThreadCache::FreeAfter(internal::FreelistEntry* head, size_t slot_size) {
   // acquisitions can be expensive.
   internal::ScopedGuard guard(internal::PartitionRootLock(root_));
   while (head) {
-    UntaggedSlotStart slot_start = SlotStart::Unchecked(head).Untag();
+    UntaggedSlotStart slot_start = SlotStart::Unchecked(head).StripTag();
 #if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
     head = head->GetNextForThreadCache(slot_size, offset_lookup_);
 #else
@@ -793,7 +793,7 @@ bool ThreadCache::IsInFreelist(UntaggedSlotStart address,
   size_t index = 0;
   size_t length = bucket.count;
   while (entry != nullptr && index < length) {
-    if (address == SlotStart::Unchecked(entry).Untag()) {
+    if (address == SlotStart::Unchecked(entry).StripTag()) {
       position = index;
       return true;
     }

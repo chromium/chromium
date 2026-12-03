@@ -494,8 +494,9 @@ PA_ALWAYS_INLINE void SlotSpanMetadata::Free(uintptr_t slot_start,
     // static analysis doesn't require the implementation.
     PA_EXCLUSIVE_LOCKS_REQUIRED(PartitionRootLock(root)) {
   DCheckRootLockIsAcquired(root);
-  auto* entry =
-      UntaggedSlotStart::Unchecked(slot_start).Tag().ToObject<FreelistEntry>();
+  auto* entry = UntaggedSlotStart::Unchecked(slot_start)
+                    .LoadTagFromMemory()
+                    .ToObject<FreelistEntry>();
   // Catches an immediate double free.
   PA_CHECK(entry != freelist_head);
 

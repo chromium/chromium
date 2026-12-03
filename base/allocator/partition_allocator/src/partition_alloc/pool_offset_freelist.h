@@ -91,11 +91,11 @@ class EncodedPoolOffset {
     if (!ptr) {
       return kEncodeedNullptr;
     }
-    PoolInfo pool_info = PartitionAddressSpace::GetPoolInfo(
-        SlotStart::Unchecked(ptr).Untag().AsUntaggedAddr());
-    // Save a MTE tag as well as an offset.
-    uintptr_t tagged_offset =
-        reinterpret_cast<uintptr_t>(ptr) & (kPtrTagMask | ~pool_info.base_mask);
+    auto [address, tag] = tagging::SplitTag(ptr);
+    PoolInfo pool_info = PartitionAddressSpace::GetPoolInfo(address);
+    // Save the pointer tag alongside the pool offset.
+    uintptr_t tagged_offset = static_cast<uintptr_t>(
+        tagging::ActiveTagSpec::Attach(pool_info.offset, tag));
     return Transform(tagged_offset);
   }
 
@@ -106,7 +106,7 @@ class EncodedPoolOffset {
     if (!ptr) {
       return kEncodeedNullptr;
     }
-    // Save a MTE tag as well as an offset.
+    // Save the pointer tag alongside the pool offset.
     return Transform(offset_lookup.GetTaggedOffset(ptr));
   }
 
@@ -115,14 +115,17 @@ class EncodedPoolOffset {
     PoolInfo pool_info = GetPoolInfo(tagging::StripTag(this));
     uintptr_t tagged_offset = Transform(encoded_);
 
-    // `tagged_offset` must not have bits set in the pool base mask, except MTE
-    // tag.
-    if (tagged_offset & pool_info.base_mask & ~kPtrTagMask) {
+    // `tagged_offset` must not have bits set in the pool base mask or non-tag
+    // upper bits.
+    if (tagged_offset & (pool_info.base_mask | tagging::kTopByteMask) &
+        ~tagging::ActiveTagSpec::kTagMask) {
       FreelistCorruptionDetected(slot_size);
     }
 
-    // We assume `tagged_offset` contains a proper MTE tag.
-    return reinterpret_cast<FreelistEntry*>(pool_info.base | tagged_offset);
+    auto [offset, tag] = tagging::SplitTag(tagged_offset);
+    return (tagging::UntaggedAddr::FromUntaggedValue(pool_info.base) +
+            offset.value())
+        .WithTag<FreelistEntry>(tag);
   }
 
   // Given `pool_info`, decodes a `tagged_offset` into a tagged pointer.

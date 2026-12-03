@@ -97,7 +97,7 @@ static_assert(std::is_aggregate_v<internal::SlotSpanStart>);
 // Unlike `UntaggedSlotStart`, `SlotStart` intentionally provides no `.value()`
 // or `uintptr_t` comparison operators so a tagged slot address cannot leak into
 // untagged `uintptr_t` math. Convert to a dereferenceable pointer via
-// `ToObject()` / `Offset()`, or strip the tag explicitly via `Untag()`.
+// `ToObject()` / `Offset()`, or strip the tag explicitly via `StripTag()`.
 //
 // NOTE: Must remain an aggregate type (see note above internal::SlotSpanStart)
 // to be returned in %rax under MSVC x64 ABI without hidden pointer (sret).
@@ -141,7 +141,7 @@ class SlotStart {
   PA_EXPORT_IF_DCHECK_IS_ON()
   void Check(const PartitionRoot* root) const PA_EMPTY_BODY_IF_DCHECK_IS_OFF();
 
-  [[nodiscard]] PA_ALWAYS_INLINE constexpr UntaggedSlotStart Untag() const;
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr UntaggedSlotStart StripTag() const;
 
   template <typename T = unsigned char>
   [[nodiscard]] PA_ALWAYS_INLINE T* ToObject() const {
@@ -222,7 +222,7 @@ class UntaggedSlotStart {
   void Check(const PartitionRoot* root) const PA_EMPTY_BODY_IF_DCHECK_IS_OFF();
 
   // Attaches a known tag in register bits with a single OR (cheap alternative
-  // to `Tag()`, which executes an `LDG`).
+  // to `LoadTagFromMemory()`, which executes an `LDG`).
   [[nodiscard]] PA_ALWAYS_INLINE SlotStart WithTag(uint8_t tag) const {
     return SlotStart::Unchecked(addr_.WithTag(tag));
   }
@@ -233,8 +233,10 @@ class UntaggedSlotStart {
     return WithTag(0);
   }
 
-  // Loads the allocation tag from memory (`LDG` on MTE hardware).
-  [[nodiscard]] PA_ALWAYS_INLINE SlotStart Tag() const;
+  // Loads the allocation tag from MTE tag RAM (`LDG` on MTE hardware).
+  [[nodiscard]] PA_ALWAYS_INLINE SlotStart LoadTagFromMemory() const {
+    return SlotStart::Unchecked(addr_.LoadTagFromMemory());
+  }
 
   PA_ALWAYS_INLINE constexpr bool operator==(UntaggedSlotStart other) const {
     return addr_ == other.addr_;
@@ -272,13 +274,8 @@ constexpr UntaggedSlotStart SlotSpanStart::GetNthSlotStart(
 
 }  // namespace internal
 
-inline SlotStart UntaggedSlotStart::Tag() const {
-  return SlotStart::Unchecked(
-      reinterpret_cast<uintptr_t>(internal::TagAddr(addr_.value())));
-}
-
-constexpr UntaggedSlotStart SlotStart::Untag() const {
-  return UntaggedSlotStart::Unchecked(internal::UntagAddr(tagged_address_));
+constexpr UntaggedSlotStart SlotStart::StripTag() const {
+  return UntaggedSlotStart{tagging::StripTag(tagged_address_)};
 }
 
 }  // namespace partition_alloc

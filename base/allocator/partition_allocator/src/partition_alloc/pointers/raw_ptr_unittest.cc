@@ -2499,7 +2499,7 @@ TEST_F(BackupRefPtrTest, QuarantineHook) {
     allocator_.root()->Free(smart_ptr);
     // Access the allocation through the native pointer to avoid triggering
     // dereference checks in debug builds.
-    EXPECT_EQ(*partition_alloc::internal::TagPtr(native_ptr),
+    EXPECT_EQ(*partition_alloc::tagging::LoadTagFromMemory(native_ptr),
               kCustomQuarantineByte);
 
     // Leaving |smart_ptr| filled with |kCustomQuarantineByte| can

@@ -81,8 +81,8 @@ BatchFreeQueue<QuarantineTarget::kMiracleObjects>::Purge() {
 
     // Make sure that we fault *before* locking. See
     // `PartitionRoot::RawFree` for detailed performance reasons.
-    auto* object =
-        entry.slot_start.Tag().template ToObject<volatile uintptr_t>();
+    auto* object = entry.slot_start.LoadTagFromMemory()
+                       .template ToObject<volatile uintptr_t>();
     *object = 0;
 
     // Also we are going to write into |*slot_span|.
@@ -120,7 +120,8 @@ BatchFreeQueue<QuarantineTarget::kSanitizedObjects>::Purge() {
         // the object is still alive.
         root_->FreeNoHooksImmediateInternal<
             FreeFlags::kSchedulerLoopQuarantine | FreeFlags::kNoHooks>(
-            entry.slot_start.Tag(), entry.slot_span, size_details);
+            entry.slot_start.LoadTagFromMemory(), entry.slot_span,
+            size_details);
       } else {
         // We will check whether the object's refcount is equal to zero or not.
         // If the refcount is equal to zero, provide the object for miracle
@@ -131,18 +132,18 @@ BatchFreeQueue<QuarantineTarget::kSanitizedObjects>::Purge() {
           metadata->SetQuarantineRequest();
         } else {
           // Directly invoke miracle object's `SchedulerLoopQuarantine` here.
-          root_->SchedulerLoopQuarantine(entry.slot_start.Tag(),
+          root_->SchedulerLoopQuarantine(entry.slot_start.LoadTagFromMemory(),
                                          entry.slot_span, size_details);
         }
       }
     } else {
       // `metadata` is not available. Invoke miracle object's quarantine here.
-      root_->SchedulerLoopQuarantine(entry.slot_start.Tag(), entry.slot_span,
-                                     size_details);
+      root_->SchedulerLoopQuarantine(entry.slot_start.LoadTagFromMemory(),
+                                     entry.slot_span, size_details);
     }
 #else
-    root_->SchedulerLoopQuarantine(entry.slot_start.Tag(), entry.slot_span,
-                                   size_details);
+    root_->SchedulerLoopQuarantine(entry.slot_start.LoadTagFromMemory(),
+                                   entry.slot_span, size_details);
 #endif
   } while (size_);
 }
@@ -197,7 +198,7 @@ PA_ALWAYS_INLINE bool
 PartitionAllocQuarantineTraits::AllocatorInterface::CompareSlotWithObject(
     QuarantineSlot slot,
     const void* object) {
-  return SlotStart::Unchecked(object).Untag() == slot.slot_start.Untag();
+  return SlotStart::Unchecked(object).StripTag() == slot.slot_start.StripTag();
 }
 
 PA_ALWAYS_INLINE PartitionAllocQuarantineTraits::ThreadId
@@ -221,7 +222,7 @@ PartitionAllocQuarantineTraits::AllocatorInterface::ReleaseDequarantinedSlot(
     PartitionAllocQuarantineTraits::QuarantineUnit unit,
     QueueType& queue,
     PartitionAllocQuarantineTraits::AllocatorThreadCache* tcache) {
-  auto slot_start = unit.slot_start.Untag();
+  auto slot_start = unit.slot_start.StripTag();
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   root->RetagSlotIfNeeded(slot_start, unit.slot_size());
 #endif

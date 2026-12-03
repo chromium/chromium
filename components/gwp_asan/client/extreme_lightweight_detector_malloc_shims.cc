@@ -4,8 +4,6 @@
 
 #include "components/gwp_asan/client/extreme_lightweight_detector_malloc_shims.h"
 
-#include "partition_alloc/slot_start.h"
-
 #include <atomic>
 
 #include "base/compiler_specific.h"
@@ -19,6 +17,7 @@
 #include "partition_alloc/partition_address_space.h"
 #include "partition_alloc/shim/allocator_shim.h"
 #include "partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.h"
+#include "partition_alloc/slot_start.h"
 
 namespace gwp_asan::internal {
 
@@ -157,7 +156,7 @@ inline bool Quarantine(void* object, size_t object_size, size_t alignment) {
   PA_PREFETCH_FOR_WRITE(object);
 
   partition_alloc::UntaggedSlotStart slot_start =
-      partition_alloc::SlotStart::Unchecked(object).Untag();
+      partition_alloc::SlotStart::Unchecked(object).StripTag();
   if (!partition_alloc::IsManagedByPartitionAlloc(slot_start.value()))
       [[unlikely]] {
     return false;

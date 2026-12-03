@@ -428,7 +428,7 @@ static size_t PartitionPurgeSlotSpan(PartitionRoot* root,
   for (FreelistEntry* entry = slot_span->get_freelist_head(); entry;
        entry = entry->GetNext(slot_size)) {
     size_t slot_number = bucket->GetSlotNumber(
-        slot_span_start.offset(SlotStart::Unchecked(entry).Untag().value()));
+        slot_span_start.offset(SlotStart::Unchecked(entry).StripTag()));
     PA_DCHECK(slot_number < num_provisioned_slots);
     slot_usage[slot_number] = 0;
 #if !PA_BUILDFLAG(IS_WIN)
@@ -515,7 +515,7 @@ static size_t PartitionPurgeSlotSpan(PartitionRoot* root,
       // FreelistEntry::EmplaceAndInitNull(back) will override it
       // anyway.
       auto* entry = slot_span_start.GetNthSlotStart(slot_index, slot_size)
-                        .Tag()
+                        .LoadTagFromMemory()
                         .ToObject<FreelistEntry>();
       if (num_new_freelist_entries) {
         back->SetNext(entry);
@@ -534,7 +534,7 @@ static size_t PartitionPurgeSlotSpan(PartitionRoot* root,
       // participate in an optimization related to page discarding (below), due
       // to its next pointer encoded as 0.
       last_slot = bucket->GetSlotNumber(
-          slot_span_start.offset(SlotStart::Unchecked(back).Untag().value()));
+          slot_span_start.offset(SlotStart::Unchecked(back).StripTag()));
 #endif
     } else {
       PA_DCHECK(!back);
@@ -1345,7 +1345,7 @@ bool PartitionRoot::TryReallocInPlaceForDirectMap(
   // Write a new trailing cookie.
 #if PA_BUILDFLAG(USE_PARTITION_COOKIE)
   if (settings_.use_cookie) {
-    auto* object = slot_span_start.AsSlotStart().Tag().ToObject();
+    auto* object = slot_span_start.AsSlotStart().LoadTagFromMemory().ToObject();
     internal::PartitionCookieWriteValue(
         PA_UNSAFE_TODO(object + GetSlotUsableSize(slot_span)));
   }
@@ -1358,7 +1358,7 @@ bool PartitionRoot::TryReallocInPlaceForNormalBuckets(
     void* object,
     internal::SlotSpanMetadata* slot_span,
     size_t new_size) {
-  auto slot_start = SlotStart::Unchecked(object).Untag();
+  auto slot_start = SlotStart::Unchecked(object).StripTag();
   PA_DCHECK(GetReservationOffsetTable().IsManagedByNormalBuckets(
       slot_start.AsUntaggedAddr()));
 
@@ -2075,7 +2075,7 @@ PA_NOINLINE void PartitionRoot::QuarantineForBrp(
 
 PA_NOINLINE size_t
 PartitionRoot::GetSlotSizeForTesting(const void* object) const {
-  auto slot_start = SlotStart::Unchecked(object).Untag();
+  auto slot_start = SlotStart::Unchecked(object).StripTag();
   auto* slot_span = SlotSpanMetadata::FromSlotStart(slot_start, this);
   return slot_span->bucket->slot_size;
 }

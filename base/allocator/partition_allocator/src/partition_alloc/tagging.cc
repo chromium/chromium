@@ -247,6 +247,18 @@ void* AssignRandomTagToMemoryRangeNoOp(uintptr_t addr, size_t sz, uint64_t) {
   PA_DCHECK(CheckTagRegionParameters(addr, sz));
   return reinterpret_cast<void*>(addr);
 }
+
+void* RemaskVoidPtrForMte(void* ptr) {
+  if (ptr) [[likely]] {
+    // Can't look up the tag for a null ptr (segfaults).
+    return __arm_mte_get_tag(ptr);
+  }
+  return nullptr;
+}
+
+void* RemaskVoidPtrNoOp(void* ptr) {
+  return ptr;
+}
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 
 }  // namespace
@@ -259,6 +271,7 @@ using AssignTagToMemoryRangeInternalFn = void*(uintptr_t addr,
 using AssignRandomTagToMemoryRangeInternalFn = void*(uintptr_t addr,
                                                      size_t size,
                                                      uint64_t mask);
+using RemaskPtrInternalFn = void*(void* ptr);
 
 extern "C" ChooseRandomTagInternalFn* ResolveChooseRandomTag(
     uint64_t hwcap,
@@ -283,6 +296,13 @@ ResolveAssignRandomTagToMemoryRange(uint64_t hwcap, struct __ifunc_arg_t* hw) {
              : &AssignRandomTagToMemoryRangeNoOp;
 }
 
+extern "C" RemaskPtrInternalFn* ResolveRemaskPointer(uint64_t hwcap,
+                                                     struct __ifunc_arg_t* hw) {
+  return ::partition_alloc::internal::IsMteEnabled(hwcap, hw)
+             ? &RemaskVoidPtrForMte
+             : &RemaskVoidPtrNoOp;
+}
+
 uint8_t ChooseRandomTagInternal(uint64_t mask)
     __attribute__((ifunc("ResolveChooseRandomTag")));
 void* AssignTagToMemoryRangeInternal(uintptr_t addr, size_t size, uint8_t tag)
@@ -291,48 +311,13 @@ void* AssignRandomTagToMemoryRangeInternal(uintptr_t addr,
                                            size_t size,
                                            uint64_t mask)
     __attribute__((ifunc("ResolveAssignRandomTagToMemoryRange")));
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-
-}  // namespace internal
-
-}  // namespace tagging
-
-namespace internal {
-
-namespace {
-
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-void* RemaskVoidPtrForMTE(void* ptr) {
-  if (ptr) [[likely]] {
-    // Can't look up the tag for a null ptr (segfaults).
-    return __arm_mte_get_tag(ptr);
-  }
-  return nullptr;
-}
-
-void* RemaskVoidPtrNoOp(void* ptr) {
-  return ptr;
-}
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-
-}  // namespace
-
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-using RemaskPtrInternalFn = void*(void* ptr);
-
-extern "C" RemaskPtrInternalFn* ResolveRemaskPointer(uint64_t hwcap,
-                                                     struct __ifunc_arg_t* hw) {
-  if (IsMteEnabled(hwcap, hw)) {
-    return RemaskVoidPtrForMTE;
-  }
-  return RemaskVoidPtrNoOp;
-}
-
 void* RemaskPointerInternal(void* ptr)
     __attribute__((ifunc("ResolveRemaskPointer")));
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 
 }  // namespace internal
+
+}  // namespace tagging
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_ANDROID)
 bool PermissiveMte::enabled_ = false;

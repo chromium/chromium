@@ -76,14 +76,15 @@ TEST_F(SlotStartTest, SlotStartCrashesOnFreedDirectMap) {
   // `buffer` was decommitted by the `Free()` above. We expect this
   // to crash.
   EXPECT_DEATH_IF_SUPPORTED(
-      std::ignore = SlotStart::Checked(buffer, allocator_.root()).Untag(), "");
+      std::ignore = SlotStart::Checked(buffer, allocator_.root()).StripTag(),
+      "");
 }
 
 TEST_F(SlotStartTest, OffsetOutOfBoundsCrashes) {
   void* buffer = allocator_.root()->Alloc(16, "");
   SlotStart slot_start = SlotStart::Checked(buffer, allocator_.root());
   const size_t slot_size =
-      SlotSpanMetadata::FromSlotStart(slot_start.Untag(), allocator_.root())
+      SlotSpanMetadata::FromSlotStart(slot_start.StripTag(), allocator_.root())
           ->bucket->slot_size;
 
   // End-of-slot (`slot_size`) is permitted as a one-past-the-end address, while
@@ -122,7 +123,7 @@ TEST_F(SlotStartTest, WithTagAndOffsetPreserveTag) {
   void* buffer = allocator_.root()->Alloc(32, "");
   SlotStart slot_start = SlotStart::Checked(buffer, allocator_.root());
   const uint8_t tag = slot_start.ExtractTag();
-  UntaggedSlotStart untagged = slot_start.Untag();
+  UntaggedSlotStart untagged = slot_start.StripTag();
 
   EXPECT_EQ(untagged.WithTag(tag), slot_start);
   if (tag == 0) {
@@ -132,8 +133,7 @@ TEST_F(SlotStartTest, WithTagAndOffsetPreserveTag) {
   EXPECT_EQ(
       tagging::ActiveTagSpec::Extract(reinterpret_cast<uintptr_t>(byte_at_8)),
       tag);
-  EXPECT_EQ(internal::UntagAddr(reinterpret_cast<uintptr_t>(byte_at_8)),
-            untagged.value() + 8);
+  EXPECT_EQ(tagging::StripTag(byte_at_8), untagged.AsUntaggedAddr() + 8);
 
   allocator_.root()->Free(buffer);
 }

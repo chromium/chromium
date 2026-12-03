@@ -138,6 +138,10 @@ class BasicUntaggedAddr {
         static_cast<uintptr_t>(Spec::Attach(address_, tag)));
   }
 
+  // Defined inline in `tagging.h` (`LDG` on MTE hardware).
+  template <typename T = void>
+  [[nodiscard]] PA_ALWAYS_INLINE T* LoadTagFromMemory() const;
+
   [[nodiscard]] PA_ALWAYS_INLINE constexpr BasicUntaggedAddr operator+(
       uintptr_t delta) const {
     return BasicUntaggedAddr{address_ + delta};
@@ -176,6 +180,17 @@ static_assert(__is_trivially_destructible(UntaggedAddr));
 static_assert(__is_standard_layout(UntaggedAddr));
 static_assert(__is_aggregate(UntaggedAddr));
 
+template <typename Spec = ActiveTagSpec>
+struct BasicAddressAndTag {
+  BasicUntaggedAddr<Spec> address = {};
+  uint8_t tag = 0;
+
+  PA_ALWAYS_INLINE constexpr bool operator==(const BasicAddressAndTag&) const =
+      default;
+};
+
+using AddressAndTag = BasicAddressAndTag<ActiveTagSpec>;
+
 // Register-only tag extraction (no MTE tag RAM access).
 template <typename Spec = ActiveTagSpec>
 [[nodiscard]] PA_ALWAYS_INLINE constexpr uint8_t ExtractTag(uintptr_t address) {
@@ -204,31 +219,25 @@ template <typename Spec = ActiveTagSpec, typename T>
   return UntaggedAddr{};
 }
 
+template <typename Spec = ActiveTagSpec>
+[[nodiscard]] PA_ALWAYS_INLINE constexpr BasicAddressAndTag<Spec> SplitTag(
+    uintptr_t tagged_address) {
+  return BasicAddressAndTag<Spec>{
+      .address = StripTag<Spec>(tagged_address),
+      .tag = ExtractTag<Spec>(tagged_address),
+  };
+}
+
+template <typename Spec = ActiveTagSpec, typename T>
+[[nodiscard]] PA_ALWAYS_INLINE BasicAddressAndTag<Spec> SplitTag(T* ptr) {
+  return SplitTag<Spec>(reinterpret_cast<uintptr_t>(ptr));
+}
+
 }  // namespace tagging
 
 namespace internal {
 
 using tagging::UntaggedAddr;
-
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-inline constexpr uint64_t kPtrTagMask = 0xff00000000000000uLL;
-inline constexpr size_t kPtrTagShift = 56;
-static_assert(kPtrTagMask == (0xffULL << kPtrTagShift),
-              "kPtrTagMask and kPtrTagShift must be consistent");
-#else
-inline constexpr uint64_t kPtrTagMask = 0;
-inline constexpr size_t kPtrTagShift = 0;
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-inline constexpr uint64_t kPtrUntagMask = ~kPtrTagMask;
-
-// Strips the tag bits off |address|.
-PA_ALWAYS_INLINE constexpr uintptr_t UntagAddr(uintptr_t address) {
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  return address & internal::kPtrUntagMask;
-#else
-  return address;
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-}
 
 }  // namespace internal
 

@@ -48,31 +48,41 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PoolOffsetLookup {
   PoolOffsetLookup()
       : base_address_(0), base_mask_(static_cast<uintptr_t>(-1)) {}
 
-  PA_ALWAYS_INLINE uintptr_t GetOffset(uintptr_t address) const {
+  [[nodiscard]] PA_ALWAYS_INLINE uintptr_t
+  GetOffset(tagging::UntaggedAddr address) const {
     PA_DCHECK(Includes(address));
-    return address & ~base_mask_;
+    return address.value() & ~base_mask_;
   }
 
-  // Similar to `GetOffset()`, but with MTE tag left in the top bits.
-  PA_ALWAYS_INLINE uintptr_t GetTaggedOffset(void* ptr) const {
-    const uintptr_t address = reinterpret_cast<uintptr_t>(ptr);
+  // Compresses `ptr` into a pool offset while preserving its pointer tag bits.
+  [[nodiscard]] PA_ALWAYS_INLINE uintptr_t GetTaggedOffset(void* ptr) const {
+    auto [address, tag] = tagging::SplitTag(ptr);
     PA_DCHECK(Includes(address));
-    return address & (kPtrTagMask | ~base_mask_);
+    const uintptr_t offset = address.value() & ~base_mask_;
+    return static_cast<uintptr_t>(tagging::ActiveTagSpec::Attach(offset, tag));
   }
 
-  PA_ALWAYS_INLINE void* GetPointer(uintptr_t tagged_offset) const {
+  [[nodiscard]] PA_ALWAYS_INLINE void* GetPointer(
+      uintptr_t tagged_offset) const {
     PA_DCHECK(IsValidTaggedOffset(tagged_offset));
-    return reinterpret_cast<void*>(base_address_ | tagged_offset);
+    auto [offset, tag] = tagging::SplitTag(tagged_offset);
+    return (tagging::UntaggedAddr::FromUntaggedValue(base_address_) +
+            offset.value())
+        .WithTag(tag);
   }
 
   // Determines if a given address belongs to address range for this pool.
-  PA_ALWAYS_INLINE bool Includes(uintptr_t address) const {
-    return (UntagAddr(address) & base_mask_) == base_address_;
+  [[nodiscard]] PA_ALWAYS_INLINE bool Includes(
+      tagging::UntaggedAddr address) const {
+    return (address.value() & base_mask_) == base_address_;
   }
 
-  // Ensures that a given offset does not contain a bit for "base" part.
-  PA_ALWAYS_INLINE bool IsValidTaggedOffset(uintptr_t tagged_offset) const {
-    return !(tagged_offset & base_mask_ & ~kPtrTagMask);
+  // Ensures that a given offset does not contain bits in the pool base mask or
+  // non-tag upper bits.
+  [[nodiscard]] PA_ALWAYS_INLINE bool IsValidTaggedOffset(
+      uintptr_t tagged_offset) const {
+    return (tagged_offset & (base_mask_ | tagging::kTopByteMask) &
+            ~tagging::ActiveTagSpec::kTagMask) == 0;
   }
 
  private:

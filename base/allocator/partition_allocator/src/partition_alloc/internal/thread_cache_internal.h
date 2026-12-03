@@ -55,7 +55,6 @@ enum class CacheFillPolicy {
   // target) so synchronous bulk callers avoid `ClearBucket()` freelist walks.
   kCapAtHalfLimit,
 };
-
 constexpr inline size_t kDefaultRootThreadCacheIndex = 0;
 
 #if PA_CONFIG(THREAD_CACHE_FAST_TLS)
@@ -572,7 +571,7 @@ PA_ALWAYS_INLINE std::optional<SlotAddressAndSize> ThreadCache::GetFromCache(
   cached_memory_ -= bucket.slot_size;
 
   return SlotAddressAndSize{
-      .slot_start = SlotStart::Unchecked(entry).Untag(),
+      .slot_start = SlotStart::Unchecked(entry).StripTag(),
       .size = bucket.slot_size,
   };
 }
@@ -617,12 +616,12 @@ PA_ALWAYS_INLINE void ThreadCache::PutInBucket(Bucket& bucket,
 #if !(PA_BUILDFLAG(IS_WIN) && PA_BUILDFLAG(IS_COMPONENT_BUILD)) && \
     PA_HAS_BUILTIN(__builtin_assume_aligned)
     void* slot_start_tagged = __builtin_assume_aligned(
-        slot_start.Tag().ToObject(), internal::kAlignment);
+        slot_start.LoadTagFromMemory().ToObject(), internal::kAlignment);
 #else
     // TODO(crbug.com/40262684): std::assume_aligned introduce an additional
     // dependency: _libcpp_verbose_abort(const char*, ...).  It will cause
     // "undefined symbol" error when linking allocator_shim.dll.
-    void* slot_start_tagged = slot_start.Tag().ToObject();
+    void* slot_start_tagged = slot_start.LoadTagFromMemory().ToObject();
 #endif
 
     uint32_t* address_aligned = static_cast<uint32_t*>(slot_start_tagged);

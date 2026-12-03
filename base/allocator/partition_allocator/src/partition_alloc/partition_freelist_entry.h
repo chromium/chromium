@@ -74,7 +74,7 @@ class FreelistEntry {
   }
   PA_ALWAYS_INLINE static FreelistEntry* EmplaceAndInitNull(
       UntaggedSlotStart slot_start) {
-    return EmplaceAndInitNull(slot_start.Tag().ToObject());
+    return EmplaceAndInitNull(slot_start.LoadTagFromMemory().ToObject());
   }
 
   // Emplaces the freelist entry at the beginning of the given slot span, and
@@ -88,7 +88,7 @@ class FreelistEntry {
       UntaggedSlotStart slot_start,
       FreelistEntry* next,
       Args&&... args) {
-    auto* entry = new (slot_start.Tag().ToObject())
+    auto* entry = new (slot_start.LoadTagFromMemory().ToObject())
         FreelistEntry(next, std::forward<Args>(args)...);
     return entry;
   }
@@ -104,7 +104,7 @@ class FreelistEntry {
       void* next,
       Args&&... args,
       bool make_shadow_match) {
-    new (slot_start.Tag().ToObject())
+    new (slot_start.LoadTagFromMemory().ToObject())
         FreelistEntry(next, std::forward<Args>(args)..., make_shadow_match);
   }
 
@@ -151,9 +151,9 @@ class FreelistEntry {
     //
     // This is most likely a PartitionAlloc bug if this triggers.
     if (entry &&
-        (SlotStart::Unchecked(this).Untag().value() & kSuperPageBaseMask) !=
-            (SlotStart::Unchecked(entry).Untag().value() & kSuperPageBaseMask))
-        [[unlikely]] {
+        (SlotStart::Unchecked(this).StripTag().value() & kSuperPageBaseMask) !=
+            (SlotStart::Unchecked(entry).StripTag().value() &
+             kSuperPageBaseMask)) [[unlikely]] {
       FreelistCorruptionDetected(0);
     }
 #endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
@@ -172,7 +172,7 @@ class FreelistEntry {
 #if PA_CONFIG(HAS_FREELIST_SHADOW_ENTRY)
     shadow_ = 0;
 #endif
-    return SlotStart::Unchecked(this).Untag().value();
+    return SlotStart::Unchecked(this).StripTag().value();
   }
 
   PA_ALWAYS_INLINE constexpr bool IsEncodedNextPtrZero() const {
@@ -225,8 +225,10 @@ class FreelistEntry {
     //   same slot span, but that'd be too expensive to check here).
     // - `next` is marked as free in the free slot bitmap (if present).
 
-    const uintptr_t here_address = SlotStart::Unchecked(here).Untag().value();
-    const uintptr_t next_address = SlotStart::Unchecked(next).Untag().value();
+    const uintptr_t here_address =
+        SlotStart::Unchecked(here).StripTag().value();
+    const uintptr_t next_address =
+        SlotStart::Unchecked(next).StripTag().value();
 
 #if PA_CONFIG(HAS_FREELIST_SHADOW_ENTRY)
     bool shadow_ptr_ok = here->encoded_next_.Inverted() == here->shadow_;

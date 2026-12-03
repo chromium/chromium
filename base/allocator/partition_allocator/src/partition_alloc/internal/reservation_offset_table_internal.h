@@ -146,11 +146,12 @@ PA_ALWAYS_INLINE uintptr_t ReservationOffsetTable::GetDirectMapReservationStart(
       (static_cast<size_t>(*offset_ptr) << kSuperPageShift);
 
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)
+  const auto untagged_reservation_start =
+      tagging::UntaggedAddr::FromUntaggedValue(reservation_start);
 #if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
-  PA_DCHECK(offset_lookup_.Includes(reservation_start));
+  PA_DCHECK(offset_lookup_.Includes(untagged_reservation_start));
 #endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS)
-  PA_DCHECK(*GetOffsetPointer(tagging::UntaggedAddr::FromUntaggedValue(
-                reservation_start)) == 0);
+  PA_DCHECK(*GetOffsetPointer(untagged_reservation_start) == 0);
 #endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
 
   return reservation_start;
@@ -219,8 +220,7 @@ PA_ALWAYS_INLINE uint16_t* ReservationOffsetTable::GetOffsetPointerForTesting(
 PA_ALWAYS_INLINE uint16_t* ReservationOffsetTable::GetOffsetPointer(
     tagging::UntaggedAddr address) const {
 #if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
-  size_t table_index =
-      offset_lookup_.GetOffset(address.value()) >> kSuperPageShift;
+  size_t table_index = offset_lookup_.GetOffset(address) >> kSuperPageShift;
 #else
   size_t table_index = address.value() >> kSuperPageShift;
 #endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS)

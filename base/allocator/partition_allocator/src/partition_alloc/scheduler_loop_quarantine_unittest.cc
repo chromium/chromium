@@ -99,7 +99,7 @@ class SchedulerLoopQuarantineTest : public testing::Test {
   void Quarantine(void* object) {
     SlotStart slot_start = SlotStart::Unchecked(object);
     auto* slot_span = internal::SlotSpanMetadata::FromSlotStart(
-        slot_start.Untag(), GetPartitionRoot());
+        slot_start.StripTag(), GetPartitionRoot());
     auto size_details =
         GetPartitionRoot()->SlotSpanToBucketSizeDetails(slot_span);
     GetQuarantineBranch()->Quarantine(
@@ -109,7 +109,7 @@ class SchedulerLoopQuarantineTest : public testing::Test {
   size_t GetObjectSize(void* object) {
     SlotStart slot_start = SlotStart::Unchecked(object);
     auto* entry_slot_span = internal::SlotSpanMetadata::FromSlotStart(
-        slot_start.Untag(), GetPartitionRoot());
+        slot_start.StripTag(), GetPartitionRoot());
     return entry_slot_span->bucket->slot_size;
   }
 
@@ -352,7 +352,7 @@ TYPED_TEST(SchedulerLoopQuarantineTest, CapacityUnlimited) {
         this->GetPartitionRoot()->Alloc(kObjectSize));
     object->fill(kInitialByte);
     auto* slot_span = internal::SlotSpanMetadata::FromSlotStart(
-        SlotStart::Unchecked(object).Untag(), this->GetPartitionRoot());
+        SlotStart::Unchecked(object).StripTag(), this->GetPartitionRoot());
     EXPECT_TRUE(this->GetQuarantineBranch()->IsQuarantineTarget(
         this->GetPartitionRoot()->SlotSpanToBucketSizeDetails(slot_span)));
     objects.push_back(object);
@@ -422,7 +422,7 @@ TEST(SchedulerLoopQuarantineTest, ExclusionWithInvalidFirstPartition) {
 
     SlotStart slot_start = SlotStart::Unchecked(ptr);
     auto* slot_span =
-        internal::SlotSpanMetadata::FromSlotStart(slot_start.Untag(), root1);
+        internal::SlotSpanMetadata::FromSlotStart(slot_start.StripTag(), root1);
     auto size_details = root1->SlotSpanToBucketSizeDetails(slot_span);
 
     {
@@ -598,7 +598,7 @@ TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
     ptrs.push_back(allocator_root->Alloc(kAllocSize));
   }
   auto* slot_span = internal::SlotSpanMetadata::FromSlotStart(
-      SlotStart::Unchecked(ptrs[0]).Untag(), allocator_root);
+      SlotStart::Unchecked(ptrs[0]).StripTag(), allocator_root);
   const size_t bucket_index =
       allocator_root->SlotSpanToBucketSizeDetails(slot_span).bucket_index();
   const uint8_t limit = tcache->bucket_for_testing(bucket_index)
@@ -650,11 +650,11 @@ TYPED_TEST(SchedulerLoopQuarantineTest, IsActiveAndInactiveFreeFastPath) {
     auto* tcache = allocator_root->thread_cache_for_testing();
     ASSERT_TRUE(internal::ThreadCache::IsValid(tcache));
     auto* slot_span = internal::SlotSpanMetadata::FromSlotStart(
-        SlotStart::Unchecked(ptr).Untag(), allocator_root);
+        SlotStart::Unchecked(ptr).StripTag(), allocator_root);
     const size_t bucket_index =
         allocator_root->SlotSpanToBucketSizeDetails(slot_span).bucket_index();
     size_t pos = 0;
-    EXPECT_TRUE(tcache->IsInFreelist(SlotStart::Unchecked(ptr).Untag(),
+    EXPECT_TRUE(tcache->IsInFreelist(SlotStart::Unchecked(ptr).StripTag(),
                                      bucket_index, pos));
   }
 

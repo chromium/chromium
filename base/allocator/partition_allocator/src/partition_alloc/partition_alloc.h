@@ -30,9 +30,10 @@
 //    Use when the "start of a slot" invariant matters. `SlotStart` carries the
 //    tag (e.g. from `Free(object)` or the freelist) and has no `.value()`;
 //    convert it to a pointer via `ToObject<T>()` or `Offset<T>(n)`, or strip
-//    its tag via `Untag()`. `UntaggedSlotStart` is used when computing a slot
-//    boundary from span/page math without forcing a memory-tag load (`LDG`);
-//    attach a known tag via `WithTag(tag)` or load from memory via `Tag()`.
+//    its tag via `StripTag()`. `UntaggedSlotStart` is used when computing a
+//    slot boundary from span/page math without forcing a memory-tag load
+//    (`LDG`); attach a known tag via `WithTag(tag)`, mark an untagged slot via
+//    `WithoutTag()`, or load from MTE tag RAM via `LoadTagFromMemory()`.
 //
 // 3. `tagging::UntaggedAddr` (tag-stripped boundary receipt):
 //    Returned by `tagging::StripTag(ptr)` and required at internal pool,

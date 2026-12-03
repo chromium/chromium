@@ -178,8 +178,8 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) InSlotMetadata {
       SafeShift<CountType>(1, std::countr_zero(kPtrCountMask));
   static constexpr auto kUnprotectedPtrInc =
       SafeShift<CountType>(1, std::countr_zero(kUnprotectedPtrCountMask));
-  // Once 2^12 (4096) raw_ptrs (protected or not) are assigned we start reporting
-  // umas of how many we've seen assigned to a single pointer
+  // Once 2^12 (4096) raw_ptrs (protected or not) are assigned we start
+  // reporting umas of how many we've seen assigned to a single pointer
   static constexpr CountType kMinTrackedRefCount = 1u << 12;
 
   PA_ALWAYS_INLINE static InSlotMetadata* From(
@@ -642,7 +642,8 @@ PA_ALWAYS_INLINE InSlotMetadata* InSlotMetadata::From(
 #endif
     // TODO(bartekn): Plumb the tag from the callers, so that MTE tag can be
     // included in the pointer arithmetic, and not re-read from memory.
-    return static_cast<InSlotMetadata*>(TagAddr(refcount_address));
+    return tagging::LoadTagFromMemory(
+        reinterpret_cast<InSlotMetadata*>(refcount_address));
   } else {
     // No need to MTE-tag, as the metadata region isn't protected by MTE.
     InSlotMetadata* table_base = reinterpret_cast<InSlotMetadata*>(

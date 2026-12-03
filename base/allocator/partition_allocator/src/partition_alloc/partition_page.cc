@@ -294,7 +294,7 @@ void SlotSpanMetadata::SortFreelist(PartitionRoot* root) {
        head = head->GetNext(slot_size)) {
     ++num_free_slots;
     size_t offset_in_slot_span =
-        slot_span_start.offset(SlotStart::Unchecked(head).Untag().value());
+        slot_span_start.offset(SlotStart::Unchecked(head).StripTag());
     size_t slot_number = bucket->GetSlotNumber(offset_in_slot_span);
     PA_DCHECK(slot_number < num_provisioned_slots);
     free_slots[slot_number] = true;

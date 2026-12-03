@@ -35,7 +35,7 @@ bool IsInFreelist(UntaggedSlotStart slot_start,
   size_t length = slot_span->GetFreelistLength();
   size_t index = 0;
   while (node != nullptr && index < length) {
-    if (UntagAddr(reinterpret_cast<uintptr_t>(node)) == slot_start.value()) {
+    if (UntagPtr(node) == slot_start) {
       // This means `double-free`.
       position = index;
       return true;
