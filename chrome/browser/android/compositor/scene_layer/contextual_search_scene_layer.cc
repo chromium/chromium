@@ -211,6 +211,7 @@ void ContextualSearchSceneLayer::FetchThumbnail(Profile* profile) {
               data:
                 "The URL of the thumbnail."
               destination: GOOGLE_OWNED_SERVICE
+              static_content: true
             }
             policy {
               cookies_allowed: NO
