@@ -31,6 +31,12 @@ public class ModalDialogFacility extends Facility<Station<ChromeTabbedActivity>>
         dialogElement = declareView(ModalDialogView.class, withId(R.id.modal_dialog_view));
     }
 
+    /** Declares the dialog view with {@code dialogOptions}, e.g. an initial settle time. */
+    public ModalDialogFacility(ViewElement.Options dialogOptions) {
+        dialogElement =
+                declareView(ModalDialogView.class, withId(R.id.modal_dialog_view), dialogOptions);
+    }
+
     /** Declare a ViewElement for the title of the dialog, expecting it to show |text|. */
     public void declareTitle(String text) {
         declareTitle();

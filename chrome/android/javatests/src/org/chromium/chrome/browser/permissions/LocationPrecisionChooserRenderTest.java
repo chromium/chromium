@@ -29,9 +29,12 @@ import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.ModalDialogFacility;
 import org.chromium.chrome.test.util.browser.LocationSettingsTestUtil;
 import org.chromium.components.permissions.PermissionsAndroidFeatureList;
-import org.chromium.content_public.browser.test.util.DOMUtils;
+import org.chromium.content_public.browser.test.transit.HtmlElement;
+import org.chromium.content_public.browser.test.transit.WebPageFacility;
 import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.device.geolocation.LocationProviderOverrider;
 import org.chromium.device.geolocation.MockLocationProvider;
@@ -61,9 +64,14 @@ public class LocationPrecisionChooserRenderTest {
     private static final int TEST_PORT = 12345;
 
     private final boolean mNightModeEnabled;
+    private WebPageStation mPage;
     public AutoResetCtaTransitTestRule mActivityTestRule =
             ChromeTransitTestRules.autoResetCtaActivityRule();
     public PermissionTestRule mPermissionRule = new PermissionTestRule(mActivityTestRule);
+
+    private static class GeolocationElementPageFacility extends WebPageFacility {
+        public final HtmlElement geolocation = declareHtmlElement("#geolocation");
+    }
 
     @Rule
     public RuleChain mRuleChain = RuleChain.outerRule(mActivityTestRule).around(mPermissionRule);
@@ -100,7 +108,7 @@ public class LocationPrecisionChooserRenderTest {
 
     @Before
     public void setUp() throws Exception {
-        mActivityTestRule.startOnBlankPage();
+        mPage = mActivityTestRule.startOnBlankPage();
         NightModeTestUtils.setUpNightModeForBlankUiTestActivity(mNightModeEnabled);
     }
 
@@ -138,13 +146,17 @@ public class LocationPrecisionChooserRenderTest {
     public void testGeolocationElementPrompt() throws Exception {
         LocationSettingsTestUtil.setSystemLocationSettingEnabled(true);
         LocationProviderOverrider.setLocationProviderImpl(new MockLocationProvider());
-        mPermissionRule.setUpUrl(TEST_FILE_GEOLOCATION_ELEMENT);
+        GeolocationElementPageFacility pageFacility = new GeolocationElementPageFacility();
+        mPage =
+                mPage.loadPageProgrammatically(
+                        mPermissionRule.getURL(TEST_FILE_GEOLOCATION_ELEMENT),
+                        WebPageStation.newBuilder().withFacility(pageFacility));
         CountDownLatch latch = new CountDownLatch(1);
         latch.await(2, TimeUnit.SECONDS);
-        DOMUtils.clickNode(mActivityTestRule.getWebContents(), "geolocation");
-        mPermissionRule.waitForDialogShownState(true);
+        ModalDialogFacility dialog =
+                pageFacility.geolocation.clickTo().enterFacility(new ModalDialogFacility());
 
-        View modalDialogView = mActivityTestRule.getActivity().findViewById(R.id.modal_dialog_view);
+        View modalDialogView = dialog.dialogElement.value();
         RenderTestRule.sanitize(modalDialogView);
 
         mRenderTestRule.render(modalDialogView, "geolocation_element_prompt");

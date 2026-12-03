@@ -18,7 +18,6 @@ import android.view.ViewGroup;
 
 import androidx.test.filters.MediumTest;
 
-import org.hamcrest.Matchers;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -32,8 +31,6 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
-import org.chromium.base.test.util.Criteria;
-import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Features;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.build.BuildConfig;
@@ -49,6 +46,8 @@ import org.chromium.chrome.browser.ui.hats.SurveyClientFactory;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.ModalDialogFacility;
 import org.chromium.chrome.test.util.browser.LocationSettingsTestUtil;
 import org.chromium.components.browser_ui.site_settings.GeolocationSetting;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridge;
@@ -59,7 +58,8 @@ import org.chromium.components.permissions.EmbeddedPermissionDialogMediator;
 import org.chromium.components.permissions.PermissionDialogController;
 import org.chromium.components.permissions.PermissionDialogDelegate;
 import org.chromium.components.permissions.PermissionsAndroidFeatureList;
-import org.chromium.content_public.browser.test.util.DOMUtils;
+import org.chromium.content_public.browser.test.transit.HtmlElement;
+import org.chromium.content_public.browser.test.transit.WebPageFacility;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
@@ -85,8 +85,23 @@ public class EmbeddedPermissionPromptTest {
 
     private static final String TEST_PAGE = "/content/test/data/android/permission_element.html";
     private static final String LOOPBACK_ADDRESS = "http://127.0.0.1:12345";
-    private static final int TEST_TIMEOUT = 10000;
-    private static final int TEST_POLLING = 1000;
+
+    private static class PermissionElementPageFacility extends WebPageFacility {
+        public final HtmlElement geolocation = declareHtmlElement("#geolocation");
+        public final HtmlElement usermedia = declareHtmlElement("#usermedia");
+        public final HtmlElement camera = declareHtmlElement("#camera");
+        public final HtmlElement microphone = declareHtmlElement("#microphone");
+
+        public HtmlElement getElement(String id) {
+            return switch (id) {
+                case "geolocation" -> geolocation;
+                case "usermedia" -> usermedia;
+                case "camera" -> camera;
+                case "microphone" -> microphone;
+                default -> throw new IllegalArgumentException("Unknown element id: " + id);
+            };
+        }
+    }
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -101,13 +116,15 @@ public class EmbeddedPermissionPromptTest {
     public RuleChain mRuleChain = RuleChain.outerRule(mActivityTestRule).around(mPermissionRule);
 
     private TestAndroidPermissionDelegate mTestAndroidPermissionDelegate;
+    private WebPageStation mPage;
+    private PermissionElementPageFacility mPageFacility;
 
     @Before
     public void setUp() throws Exception {
         SurveyClientFactory.setInstanceForTesting(mSurveyClientFactory);
         doReturn(mSurveyClient).when(mSurveyClientFactory).createClient(any(), any(), any(), any());
         mPermissionRule.getEmbeddedTestServerRule().setServerPort(12345);
-        mActivityTestRule.startOnBlankPage();
+        mPage = mActivityTestRule.startOnBlankPage();
         RuntimePermissionTestUtils.setupGeolocationSystemMock();
         LocationSettingsTestUtil.setSystemAndAndroidLocationSettings(true, true, true);
 
@@ -240,10 +257,6 @@ public class EmbeddedPermissionPromptTest {
         latch.await(seconds, TimeUnit.SECONDS);
     }
 
-    private void clickNodeWithId(String id) throws Exception {
-        DOMUtils.clickNode(mActivityTestRule.getWebContents(), id);
-    }
-
     private PropertyModel getCurrentDialogModel(ChromeActivity activity) {
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -257,17 +270,37 @@ public class EmbeddedPermissionPromptTest {
                 .getDelegateForTest();
     }
 
-    private void dismissDialog(ChromeActivity activity) {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    ModalDialogManager manager = activity.getModalDialogManager();
-                    int dialogType = manager.getCurrentType();
-                    manager.getCurrentPresenterForTest()
-                            .dismissCurrentDialog(
-                                    dialogType == ModalDialogType.APP
-                                            ? DialogDismissalCause.NAVIGATE_BACK_OR_TOUCH_OUTSIDE
-                                            : DialogDismissalCause.NAVIGATE_BACK);
-                });
+    /** Dismisses the permission dialog and waits for it to close. */
+    private void dismissDialog(ModalDialogFacility dialog, ChromeActivity activity) {
+        dialog.runOnUiThreadTo(
+                        () -> {
+                            ModalDialogManager manager = activity.getModalDialogManager();
+                            int dialogType = manager.getCurrentType();
+                            manager.getCurrentPresenterForTest()
+                                    .dismissCurrentDialog(
+                                            dialogType == ModalDialogType.APP
+                                                    ? DialogDismissalCause
+                                                            .NAVIGATE_BACK_OR_TOUCH_OUTSIDE
+                                                    : DialogDismissalCause.NAVIGATE_BACK);
+                        })
+                .exitFacility();
+    }
+
+    /** Replies to the permission dialog and waits for it to close. */
+    private void replyToDialog(
+            ModalDialogFacility dialog,
+            @PermissionTestRule.PromptDecision int decision,
+            ChromeActivity activity) {
+        dialog.runTo(() -> PermissionTestRule.replyToDialog(decision, activity)).exitFacility();
+    }
+
+    /** Like {@link #replyToDialog}, but with a forgiving click. */
+    private void replyToDialogForgiving(
+            ModalDialogFacility dialog,
+            @PermissionTestRule.PromptDecision int decision,
+            ChromeActivity activity) {
+        dialog.runTo(() -> PermissionTestRule.replyToDialogForgiving(decision, activity))
+                .exitFacility();
     }
 
     private View getChooserContainer(PropertyModel dialogModel) {
@@ -290,29 +323,25 @@ public class EmbeddedPermissionPromptTest {
     }
 
     private ChromeActivity prepareActivity() throws Exception {
-        ChromeActivity activity = mActivityTestRule.getActivity();
+        ChromeActivity activity = mPage.getActivity();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     activity.getSnackbarManager().dismissAllSnackbars();
                 });
         activity.getWindowAndroid().setAndroidPermissionDelegate(mTestAndroidPermissionDelegate);
 
-        mPermissionRule.setUpUrl(TEST_PAGE);
+        mPageFacility = new PermissionElementPageFacility();
+        mPage =
+                mPage.loadPageProgrammatically(
+                        mPermissionRule.getURL(TEST_PAGE),
+                        WebPageStation.newBuilder().withFacility(mPageFacility));
         waitOnLatch(2);
 
         return activity;
     }
 
-    private void triggerPrompt(String nodeId) throws Exception {
-        clickNodeWithId(nodeId);
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    boolean isDialogShownForTest =
-                            PermissionDialogController.getInstance().isDialogShownForTest();
-                    Criteria.checkThat(isDialogShownForTest, Matchers.is(true));
-                },
-                TEST_TIMEOUT,
-                TEST_POLLING);
+    private ModalDialogFacility triggerPrompt(String nodeId) {
+        return mPageFacility.getElement(nodeId).clickTo().enterFacility(new ModalDialogFacility());
     }
 
     @Test
@@ -321,7 +350,7 @@ public class EmbeddedPermissionPromptTest {
         setPermission(ContentSetting.ASK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("geolocation");
+        ModalDialogFacility dialog = triggerPrompt("geolocation");
 
         PropertyModel dialogModel = getCurrentDialogModel(activity);
         PermissionDialogDelegate delegate = getPermissionDialogDelegate(dialogModel);
@@ -335,7 +364,7 @@ public class EmbeddedPermissionPromptTest {
 
         assertLocationChooserVisible(dialogModel, true);
 
-        dismissDialog(activity);
+        dismissDialog(dialog, activity);
         waitForTitleUpdate("promptdismiss", activity);
     }
 
@@ -345,7 +374,7 @@ public class EmbeddedPermissionPromptTest {
         setPermission(ContentSetting.BLOCK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("geolocation");
+        ModalDialogFacility dialog = triggerPrompt("geolocation");
 
         PropertyModel dialogModel = getCurrentDialogModel(activity);
         PermissionDialogDelegate delegate = getPermissionDialogDelegate(dialogModel);
@@ -358,7 +387,7 @@ public class EmbeddedPermissionPromptTest {
 
         assertLocationChooserVisible(dialogModel, true);
 
-        dismissDialog(activity);
+        dismissDialog(dialog, activity);
         waitForTitleUpdate("promptdismiss", activity);
     }
 
@@ -368,7 +397,7 @@ public class EmbeddedPermissionPromptTest {
         setPreviouslyGrantedGeolocationPermission();
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("geolocation");
+        ModalDialogFacility dialog = triggerPrompt("geolocation");
 
         PropertyModel dialogModel = getCurrentDialogModel(activity);
         PermissionDialogDelegate delegate = getPermissionDialogDelegate(dialogModel);
@@ -380,7 +409,7 @@ public class EmbeddedPermissionPromptTest {
 
         assertLocationChooserVisible(dialogModel, true);
 
-        dismissDialog(activity);
+        dismissDialog(dialog, activity);
         waitForTitleUpdate("promptdismiss", activity);
     }
 
@@ -397,7 +426,7 @@ public class EmbeddedPermissionPromptTest {
         setPermission(ContentSetting.BLOCK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("geolocation");
+        ModalDialogFacility dialog = triggerPrompt("geolocation");
 
         PropertyModel dialogModel = getCurrentDialogModel(activity);
         PermissionDialogDelegate delegate = getPermissionDialogDelegate(dialogModel);
@@ -411,7 +440,7 @@ public class EmbeddedPermissionPromptTest {
 
         assertLocationChooserVisible(dialogModel, false);
 
-        dismissDialog(activity);
+        dismissDialog(dialog, activity);
         waitForTitleUpdate("promptdismiss", activity);
     }
 
@@ -430,7 +459,7 @@ public class EmbeddedPermissionPromptTest {
         setPermission(ContentSetting.ASK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("geolocation");
+        ModalDialogFacility dialog = triggerPrompt("geolocation");
 
         PropertyModel dialogModel = getCurrentDialogModel(activity);
         PermissionDialogDelegate delegate = getPermissionDialogDelegate(dialogModel);
@@ -444,7 +473,7 @@ public class EmbeddedPermissionPromptTest {
 
         assertLocationChooserVisible(dialogModel, false);
 
-        dismissDialog(activity);
+        dismissDialog(dialog, activity);
         waitForTitleUpdate("promptdismiss", activity);
     }
 
@@ -456,7 +485,7 @@ public class EmbeddedPermissionPromptTest {
         setPermission(ContentSetting.ASK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("geolocation");
+        ModalDialogFacility dialog = triggerPrompt("geolocation");
 
         PropertyModel dialogModel = getCurrentDialogModel(activity);
         PermissionDialogDelegate delegate = getPermissionDialogDelegate(dialogModel);
@@ -470,7 +499,7 @@ public class EmbeddedPermissionPromptTest {
 
         assertLocationChooserVisible(dialogModel, true);
 
-        PermissionTestRule.replyToDialog(PermissionTestRule.PromptDecision.ALLOW, activity);
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.ALLOW, activity);
 
         waitForTitleUpdate("promptaction", activity);
         assertEquals("\"granted\"", getGeolocationPermissionStateFromJS());
@@ -486,7 +515,7 @@ public class EmbeddedPermissionPromptTest {
         setPermission(ContentSetting.ASK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("geolocation");
+        ModalDialogFacility dialog = triggerPrompt("geolocation");
 
         PropertyModel dialogModel = getCurrentDialogModel(activity);
         PermissionDialogDelegate delegate = getPermissionDialogDelegate(dialogModel);
@@ -500,7 +529,7 @@ public class EmbeddedPermissionPromptTest {
 
         assertLocationChooserVisible(dialogModel, true);
 
-        PermissionTestRule.replyToDialog(PermissionTestRule.PromptDecision.ALLOW_ONCE, activity);
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.ALLOW_ONCE, activity);
 
         waitForTitleUpdate("promptaction", activity);
         assertEquals("\"granted\"", getGeolocationPermissionStateFromJS());
@@ -516,7 +545,7 @@ public class EmbeddedPermissionPromptTest {
         setPermission(ContentSetting.ASK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("geolocation");
+        ModalDialogFacility dialog = triggerPrompt("geolocation");
 
         PropertyModel dialogModel = getCurrentDialogModel(activity);
         PermissionDialogDelegate delegate = getPermissionDialogDelegate(dialogModel);
@@ -531,7 +560,7 @@ public class EmbeddedPermissionPromptTest {
         assertLocationChooserVisible(dialogModel, true);
 
         // TODO(crbug.com/531793849): See if we want to keep using ForgivingClickAction.
-        PermissionTestRule.replyToDialogForgiving(PermissionTestRule.PromptDecision.DENY, activity);
+        replyToDialogForgiving(dialog, PermissionTestRule.PromptDecision.DENY, activity);
 
         waitForTitleUpdate("promptdismiss", activity);
         assertEquals("\"prompt\"", getGeolocationPermissionStateFromJS());
@@ -545,7 +574,7 @@ public class EmbeddedPermissionPromptTest {
         setPermission(ContentSetting.BLOCK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("geolocation");
+        ModalDialogFacility dialog = triggerPrompt("geolocation");
 
         PropertyModel dialogModel = getCurrentDialogModel(activity);
         PermissionDialogDelegate delegate = getPermissionDialogDelegate(dialogModel);
@@ -558,7 +587,7 @@ public class EmbeddedPermissionPromptTest {
 
         assertLocationChooserVisible(dialogModel, true);
 
-        PermissionTestRule.replyToDialog(PermissionTestRule.PromptDecision.ALLOW, activity);
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.ALLOW, activity);
 
         waitForTitleUpdate("promptdismiss", activity);
         assertEquals("\"denied\"", getGeolocationPermissionStateFromJS());
@@ -572,7 +601,7 @@ public class EmbeddedPermissionPromptTest {
         setPermission(ContentSetting.BLOCK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("geolocation");
+        ModalDialogFacility dialog = triggerPrompt("geolocation");
 
         PropertyModel dialogModel = getCurrentDialogModel(activity);
         PermissionDialogDelegate delegate = getPermissionDialogDelegate(dialogModel);
@@ -586,7 +615,7 @@ public class EmbeddedPermissionPromptTest {
         assertLocationChooserVisible(dialogModel, true);
 
         // TODO(crbug.com/531793849): See if we want to keep using ForgivingClickAction.
-        PermissionTestRule.replyToDialogForgiving(PermissionTestRule.PromptDecision.DENY, activity);
+        replyToDialogForgiving(dialog, PermissionTestRule.PromptDecision.DENY, activity);
 
         waitForTitleUpdate("promptaction", activity);
         assertEquals("\"granted\"", getGeolocationPermissionStateFromJS());
@@ -610,7 +639,7 @@ public class EmbeddedPermissionPromptTest {
         setPermission(ContentSetting.ALLOW);
         prepareActivity();
 
-        clickNodeWithId("geolocation");
+        mPageFacility.geolocation.clickTo().executeTriggerWithoutTransition();
         assertEquals(
                 "\"location:lat=0,lng=0,hasAcc=true,err=false\"", waitForGeolocationResultFromJS());
         ThreadUtils.runOnUiThreadBlocking(
@@ -635,8 +664,8 @@ public class EmbeddedPermissionPromptTest {
                         + "g.setAttribute('accuracymode', 'precise');"
                         + "g.setAttribute('watch', '');");
 
-        triggerPrompt("geolocation");
-        PermissionTestRule.replyToDialog(PermissionTestRule.PromptDecision.ALLOW, activity);
+        ModalDialogFacility dialog = triggerPrompt("geolocation");
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.ALLOW, activity);
 
         waitForTitleUpdate("promptaction", activity);
         assertEquals("\"granted\"", getGeolocationPermissionStateFromJS());
@@ -681,7 +710,7 @@ public class EmbeddedPermissionPromptTest {
         setPreviouslyGrantedGeolocationPermission();
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("geolocation");
+        ModalDialogFacility dialog = triggerPrompt("geolocation");
 
         PropertyModel dialogModel = getCurrentDialogModel(activity);
         PermissionDialogDelegate delegate = getPermissionDialogDelegate(dialogModel);
@@ -693,7 +722,7 @@ public class EmbeddedPermissionPromptTest {
 
         assertLocationChooserVisible(dialogModel, true);
 
-        PermissionTestRule.replyToDialog(PermissionTestRule.PromptDecision.ALLOW, activity);
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.ALLOW, activity);
 
         waitForTitleUpdate("promptdismiss", activity);
         final String origin = mPermissionRule.getURL(TEST_PAGE);
@@ -718,7 +747,7 @@ public class EmbeddedPermissionPromptTest {
         setPreviouslyGrantedGeolocationPermission();
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("geolocation");
+        ModalDialogFacility dialog = triggerPrompt("geolocation");
 
         PropertyModel dialogModel = getCurrentDialogModel(activity);
         PermissionDialogDelegate delegate = getPermissionDialogDelegate(dialogModel);
@@ -731,7 +760,7 @@ public class EmbeddedPermissionPromptTest {
         assertLocationChooserVisible(dialogModel, true);
 
         // TODO(crbug.com/531793849): See if we want to keep using ForgivingClickAction.
-        PermissionTestRule.replyToDialogForgiving(PermissionTestRule.PromptDecision.DENY, activity);
+        replyToDialogForgiving(dialog, PermissionTestRule.PromptDecision.DENY, activity);
 
         waitForTitleUpdate("promptaction", activity);
         assertEquals("\"denied\"", getGeolocationPermissionStateFromJS());
@@ -760,14 +789,14 @@ public class EmbeddedPermissionPromptTest {
         final String expectedLiveTrack = "\"track:kind=" + trackKind + ",state=live\"";
 
         // 1. Ask flow -> Allow delivers live track via ontrack.
-        triggerPrompt(elementId);
+        ModalDialogFacility askDialog = triggerPrompt(elementId);
         assertMediaDialogTexts(
                 activity,
                 LOOPBACK_ADDRESS + " wants to use your " + permissionLabel,
                 "Allow while visiting the site",
                 "Allow this time",
                 "Don't allow");
-        PermissionTestRule.replyToDialog(PermissionTestRule.PromptDecision.ALLOW, activity);
+        replyToDialog(askDialog, PermissionTestRule.PromptDecision.ALLOW, activity);
         waitForTitleUpdate("promptaction", activity);
         assertEquals(expectedLiveTrack, waitForMediaCaptureResultFromJS(elementId));
 
@@ -779,14 +808,14 @@ public class EmbeddedPermissionPromptTest {
                 isCamera ? ContentSetting.BLOCK : ContentSetting.ASK,
                 isCamera ? ContentSetting.ASK : ContentSetting.BLOCK);
 
-        triggerPrompt(elementId);
+        ModalDialogFacility deniedDialog = triggerPrompt(elementId);
         assertMediaDialogTexts(
                 activity,
                 "You previously didn't allow " + permissionLabel + " for this site",
                 "Continue not allowing",
                 "",
                 "Allow this time");
-        PermissionTestRule.replyToDialogForgiving(PermissionTestRule.PromptDecision.DENY, activity);
+        replyToDialogForgiving(deniedDialog, PermissionTestRule.PromptDecision.DENY, activity);
         waitForTitleUpdate("promptaction", activity);
         assertEquals(expectedLiveTrack, waitForMediaCaptureResultFromJS(elementId));
     }
@@ -797,7 +826,7 @@ public class EmbeddedPermissionPromptTest {
         setMediaPermissions(ContentSetting.ASK, ContentSetting.ASK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("usermedia");
+        ModalDialogFacility dialog = triggerPrompt("usermedia");
         assertMediaDialogTexts(
                 activity,
                 LOOPBACK_ADDRESS + " wants to use your camera and microphone",
@@ -805,7 +834,7 @@ public class EmbeddedPermissionPromptTest {
                 "Allow this time",
                 "Don't allow");
 
-        PermissionTestRule.replyToDialog(PermissionTestRule.PromptDecision.ALLOW, activity);
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.ALLOW, activity);
         waitForTitleUpdate("promptaction", activity);
         assertEquals(
                 "\"stream:active=true,video=1,audio=1\"",
@@ -818,7 +847,7 @@ public class EmbeddedPermissionPromptTest {
         setMediaPermissions(ContentSetting.ASK, ContentSetting.ASK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("usermedia");
+        ModalDialogFacility dialog = triggerPrompt("usermedia");
         assertMediaDialogTexts(
                 activity,
                 LOOPBACK_ADDRESS + " wants to use your camera and microphone",
@@ -826,7 +855,7 @@ public class EmbeddedPermissionPromptTest {
                 "Allow this time",
                 "Don't allow");
 
-        PermissionTestRule.replyToDialog(PermissionTestRule.PromptDecision.ALLOW_ONCE, activity);
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.ALLOW_ONCE, activity);
         waitForTitleUpdate("promptaction", activity);
         assertEquals(
                 "\"stream:active=true,video=1,audio=1\"",
@@ -839,7 +868,7 @@ public class EmbeddedPermissionPromptTest {
         setMediaPermissions(ContentSetting.ASK, ContentSetting.ASK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("usermedia");
+        ModalDialogFacility dialog = triggerPrompt("usermedia");
         assertMediaDialogTexts(
                 activity,
                 LOOPBACK_ADDRESS + " wants to use your camera and microphone",
@@ -847,7 +876,7 @@ public class EmbeddedPermissionPromptTest {
                 "Allow this time",
                 "Don't allow");
 
-        PermissionTestRule.replyToDialogForgiving(PermissionTestRule.PromptDecision.DENY, activity);
+        replyToDialogForgiving(dialog, PermissionTestRule.PromptDecision.DENY, activity);
         waitForTitleUpdate("promptdismiss", activity);
         assertEquals(
                 "\"cancel:error=NotAllowedError\"", waitForMediaCaptureResultFromJS("usermedia"));
@@ -859,7 +888,7 @@ public class EmbeddedPermissionPromptTest {
         setMediaPermissions(ContentSetting.BLOCK, ContentSetting.BLOCK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("usermedia");
+        ModalDialogFacility dialog = triggerPrompt("usermedia");
         assertMediaDialogTexts(
                 activity,
                 "You previously didn't allow camera and microphone for this site",
@@ -867,7 +896,7 @@ public class EmbeddedPermissionPromptTest {
                 "",
                 "Allow this time");
 
-        PermissionTestRule.replyToDialogForgiving(PermissionTestRule.PromptDecision.DENY, activity);
+        replyToDialogForgiving(dialog, PermissionTestRule.PromptDecision.DENY, activity);
         waitForTitleUpdate("promptaction", activity);
         assertEquals(
                 "\"stream:active=true,video=1,audio=1\"",
@@ -880,7 +909,7 @@ public class EmbeddedPermissionPromptTest {
         setMediaPermissions(ContentSetting.BLOCK, ContentSetting.BLOCK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("usermedia");
+        ModalDialogFacility dialog = triggerPrompt("usermedia");
         assertMediaDialogTexts(
                 activity,
                 "You previously didn't allow camera and microphone for this site",
@@ -888,7 +917,7 @@ public class EmbeddedPermissionPromptTest {
                 "",
                 "Allow this time");
 
-        PermissionTestRule.replyToDialog(PermissionTestRule.PromptDecision.ALLOW, activity);
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.ALLOW, activity);
         waitForTitleUpdate("promptdismiss", activity);
         assertEquals(
                 "\"cancel:error=NotAllowedError\"", waitForMediaCaptureResultFromJS("usermedia"));
@@ -904,7 +933,7 @@ public class EmbeddedPermissionPromptTest {
         setMediaPermissions(ContentSetting.ASK, ContentSetting.ASK);
         final ChromeActivity activity = prepareActivity();
 
-        triggerPrompt("usermedia");
+        ModalDialogFacility dialog = triggerPrompt("usermedia");
         assertMediaDialogTexts(
                 activity,
                 "To use your camera and microphone on this site, give " + productName + " access",
@@ -912,7 +941,7 @@ public class EmbeddedPermissionPromptTest {
                 "",
                 "Cancel");
 
-        dismissDialog(activity);
+        dismissDialog(dialog, activity);
         waitForTitleUpdate("promptdismiss", activity);
         assertEquals(
                 "\"cancel:error=NotAllowedError\"", waitForMediaCaptureResultFromJS("usermedia"));
@@ -930,7 +959,7 @@ public class EmbeddedPermissionPromptTest {
         setMediaPermissions(ContentSetting.ALLOW, ContentSetting.ALLOW);
         prepareActivity();
 
-        clickNodeWithId("usermedia");
+        mPageFacility.usermedia.clickTo().executeTriggerWithoutTransition();
         assertEquals(
                 "\"stream:active=true,video=1,audio=1\"",
                 waitForMediaCaptureResultFromJS("usermedia"));

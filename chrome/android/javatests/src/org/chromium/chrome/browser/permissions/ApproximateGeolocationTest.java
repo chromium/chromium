@@ -9,7 +9,6 @@ import android.view.View;
 
 import androidx.test.filters.MediumTest;
 
-import org.hamcrest.Matchers;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -21,9 +20,9 @@ import org.chromium.base.test.params.ParameterAnnotations;
 import org.chromium.base.test.params.ParameterProvider;
 import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
+import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
-import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Features;
 import org.chromium.chrome.R;
@@ -33,15 +32,17 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.ModalDialogFacility;
 import org.chromium.components.browser_ui.site_settings.GeolocationSetting;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridge;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridgeJni;
 import org.chromium.components.browser_ui.widget.RichRadioButtonList;
 import org.chromium.components.content_settings.ContentSetting;
 import org.chromium.components.content_settings.ContentSettingsType;
-import org.chromium.components.permissions.PermissionDialogController;
 import org.chromium.components.permissions.PermissionsAndroidFeatureList;
-import org.chromium.content_public.browser.test.util.DOMUtils;
+import org.chromium.content_public.browser.test.transit.HtmlElement;
+import org.chromium.content_public.browser.test.transit.WebPageFacility;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -65,10 +66,22 @@ public class ApproximateGeolocationTest {
 
     private static final String TEST_FILE =
             "/content/test/data/android/approximate_geolocation.html";
-    private static final int TEST_TIMEOUT = 10000;
+
+    // Permission dialog buttons ignore taps for PROMPT_INPUT_PROTECTION_SHORT_DELAY_MS (600 ms),
+    // counted from the middle of the 200 ms enter fade, which doesn't move the dialog's rect.
+    private static final int DIALOG_SETTLE_TIME_MS = 1000;
+
+    private static class ApproximateGeolocationPageFacility extends WebPageFacility {
+        public final HtmlElement getLocationButton = declareHtmlElement("#get-location-button");
+        public final HtmlElement preciseGeolocationElement =
+                declareHtmlElement("#geolocation-element-precise");
+        public final HtmlElement approximateGeolocationElement =
+                declareHtmlElement("#geolocation-element-approximate");
+    }
 
     private TestAndroidPermissionDelegate mTestAndroidPermissionDelegate;
     private EmbeddedTestServer mTestServer;
+    private ApproximateGeolocationPageFacility mPageFacility;
 
     public static class LocationPrecisionParams implements ParameterProvider {
         @Override
@@ -83,10 +96,14 @@ public class ApproximateGeolocationTest {
     public void setUp() throws Exception {
         mTestServer = mActivityTestRule.getTestServer();
         RuntimePermissionTestUtils.setupGeolocationSystemMock();
-        mActivityTestRule.startOnBlankPage();
+        WebPageStation page = mActivityTestRule.startOnBlankPage();
         setNativeContentSetting();
         setPermissionDelegate();
-        mActivityTestRule.loadUrl(mTestServer.getURL(TEST_FILE));
+        mPageFacility = new ApproximateGeolocationPageFacility();
+        page =
+                page.loadPageProgrammatically(
+                        mTestServer.getURL(TEST_FILE),
+                        WebPageStation.newBuilder().withFacility(mPageFacility));
     }
 
     /** Sets native ContentSetting value to ASK for geolocation. */
@@ -111,14 +128,6 @@ public class ApproximateGeolocationTest {
     }
 
     private void selectLocationPrecision(boolean precise) {
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    boolean isDialogShownForTest =
-                            PermissionDialogController.getInstance().isDialogShownForTest();
-                    Criteria.checkThat(isDialogShownForTest, Matchers.is(true));
-                },
-                TEST_TIMEOUT,
-                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
         ModalDialogManager manager =
                 ThreadUtils.runOnUiThreadBlocking(
                         mActivityTestRule.getActivity()::getModalDialogManager);
@@ -159,14 +168,35 @@ public class ApproximateGeolocationTest {
         latch.await(seconds, TimeUnit.SECONDS);
     }
 
-    private void clickGetLocationButton() throws Exception {
-        DOMUtils.clickNode(mActivityTestRule.getWebContents(), "get-location-button");
+    private ModalDialogFacility clickGetLocationButton() {
+        return clickAndWaitForPermissionDialog(mPageFacility.getLocationButton);
     }
 
-    private void clickGeolocationElement(boolean requestPrecise) throws Exception {
-        String nodeId =
-                requestPrecise ? "geolocation-element-precise" : "geolocation-element-approximate";
-        DOMUtils.clickNode(mActivityTestRule.getWebContents(), nodeId);
+    private ModalDialogFacility clickGeolocationElement(boolean requestPrecise) {
+        return clickAndWaitForPermissionDialog(
+                requestPrecise
+                        ? mPageFacility.preciseGeolocationElement
+                        : mPageFacility.approximateGeolocationElement);
+    }
+
+    /**
+     * Clicks {@code element} and waits for the permission dialog, until its buttons accept taps.
+     */
+    private ModalDialogFacility clickAndWaitForPermissionDialog(HtmlElement element) {
+        return element.clickTo()
+                .enterFacility(
+                        new ModalDialogFacility(
+                                ViewElement.initialSettleTimeOption(DIALOG_SETTLE_TIME_MS)));
+    }
+
+    /** Replies to the permission dialog and waits for it to close. */
+    private void replyToDialog(
+            ModalDialogFacility dialog, @PermissionTestRule.PromptDecision int decision) {
+        dialog.runTo(
+                        () ->
+                                PermissionTestRule.replyToDialog(
+                                        decision, mActivityTestRule.getActivity()))
+                .exitFacility();
     }
 
     private void setPermissionDelegate() {
@@ -202,11 +232,9 @@ public class ApproximateGeolocationTest {
     @MediumTest
     @ParameterAnnotations.UseMethodParameter(LocationPrecisionParams.class)
     public void testAccuracyModeAPI(boolean precise) throws Exception {
-        clickGetLocationButton();
-        waitOnLatch(2);
+        ModalDialogFacility dialog = clickGetLocationButton();
         selectLocationPrecision(precise);
-        PermissionTestRule.replyToDialog(
-                PermissionTestRule.PromptDecision.ALLOW, mActivityTestRule.getActivity());
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.ALLOW);
         checkPermission(precise);
         checkAccuracyMode(precise);
     }
@@ -220,11 +248,9 @@ public class ApproximateGeolocationTest {
         waitOnLatch(2);
         JavaScriptUtils.executeJavaScriptAndWaitForResult(
                 mActivityTestRule.getWebContents(), "initResultPromise()");
-        clickGeolocationElement(/* requestPrecise= */ true);
-        waitOnLatch(2);
+        ModalDialogFacility dialog = clickGeolocationElement(/* requestPrecise= */ true);
         selectLocationPrecision(precise);
-        PermissionTestRule.replyToDialog(
-                PermissionTestRule.PromptDecision.ALLOW, mActivityTestRule.getActivity());
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.ALLOW);
         checkPermission(precise);
         checkAccuracyMode(precise);
     }
@@ -233,8 +259,7 @@ public class ApproximateGeolocationTest {
     @MediumTest
     public void testUpgradeFlow_Strings() throws Exception {
         setGeolocationContentSetting(ContentSetting.ALLOW, ContentSetting.ASK);
-        clickGetLocationButton();
-        waitOnLatch(2);
+        ModalDialogFacility dialog = clickGetLocationButton();
 
         // Verify strings
         CriteriaHelper.pollInstrumentationThread(
@@ -255,19 +280,16 @@ public class ApproximateGeolocationTest {
                 "Dialog with 'Change to precise' not found");
 
         // Clean up dialog for subsequent tests
-        PermissionTestRule.replyToDialog(
-                PermissionTestRule.PromptDecision.DENY, mActivityTestRule.getActivity());
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.DENY);
     }
 
     @Test
     @MediumTest
     public void testUpgradeFlow_ChangeToPrecise() throws Exception {
         setGeolocationContentSetting(ContentSetting.ALLOW, ContentSetting.ASK);
-        clickGetLocationButton();
-        waitOnLatch(2);
+        ModalDialogFacility dialog = clickGetLocationButton();
 
-        PermissionTestRule.replyToDialog(
-                PermissionTestRule.PromptDecision.ALLOW, mActivityTestRule.getActivity());
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.ALLOW);
 
         checkPermission(/* precise= */ true);
         checkAccuracyMode(/* precise= */ true);
@@ -277,11 +299,9 @@ public class ApproximateGeolocationTest {
     @MediumTest
     public void testUpgradeFlow_AllowThisTime() throws Exception {
         setGeolocationContentSetting(ContentSetting.ALLOW, ContentSetting.ASK);
-        clickGetLocationButton();
-        waitOnLatch(2);
+        ModalDialogFacility dialog = clickGetLocationButton();
 
-        PermissionTestRule.replyToDialog(
-                PermissionTestRule.PromptDecision.ALLOW_ONCE, mActivityTestRule.getActivity());
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.ALLOW_ONCE);
 
         // After "Allow this time", both should be ALLOW in the current session.
         checkPermission(/* precise= */ true);
@@ -292,11 +312,9 @@ public class ApproximateGeolocationTest {
     @MediumTest
     public void testUpgradeFlow_KeepApproximate() throws Exception {
         setGeolocationContentSetting(ContentSetting.ALLOW, ContentSetting.ASK);
-        clickGetLocationButton();
-        waitOnLatch(2);
+        ModalDialogFacility dialog = clickGetLocationButton();
 
-        PermissionTestRule.replyToDialog(
-                PermissionTestRule.PromptDecision.DENY, mActivityTestRule.getActivity());
+        replyToDialog(dialog, PermissionTestRule.PromptDecision.DENY);
 
         // Precise should be BLOCK, Approximate remains ALLOW.
         checkPermission(/* precise= */ false);
