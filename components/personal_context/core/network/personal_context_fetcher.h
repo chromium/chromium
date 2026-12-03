@@ -43,13 +43,16 @@ using FetchContextResponseCallback = base::OnceCallback<void(
 using FetchPiiEntitiesResponseCallback = base::OnceCallback<void(
     base::expected<const proto::FetchPiiEntitiesResponse, ContextMemoryError>)>;
 
+using MutateContextResponseCallback = base::OnceCallback<void(
+    base::expected<const proto::MutateContextResponse, ContextMemoryError>)>;
+
 // PersonalContextFetcher is a helper class used to issue network requests to
 // the backend (Context Memory Service).
 //
 // Lifecycle: Each instance is designed to handle exactly one active network
-// request at a time (either a context fetch or a PII entities fetch).
-// Callers (typically the PersonalContextManager) should instantiate a new
-// fetcher for each request. If the fetcher is destroyed while a request is
+// request at a time (a context fetch, a context mutation, or a PII entities
+// fetch). Callers (typically the PersonalContextManager) should instantiate a
+// new fetcher for each request. If the fetcher is destroyed while a request is
 // in flight, the request is cancelled.
 class PersonalContextFetcher {
  public:
@@ -73,9 +76,20 @@ class PersonalContextFetcher {
                         std::optional<base::TimeDelta> timeout,
                         FetchPiiEntitiesResponseCallback callback);
 
+  // Starts the HTTP mutation request with `request_metadata` and invokes
+  // `callback` with the response.
+  void MutateContext(const google::protobuf::MessageLite& request_metadata,
+                     std::optional<base::TimeDelta> timeout,
+                     MutateContextResponseCallback callback);
+
  private:
   // Converts the request metadata to a FetchContextRequest proto.
   static proto::FetchContextRequest ToFetchContextRequest(
+      proto::ContextMemoryFeature feature,
+      const google::protobuf::MessageLite& request_metadata);
+
+  // Converts the request metadata to a `proto::MutateContextRequest`.
+  static proto::MutateContextRequest ToMutateContextRequest(
       proto::ContextMemoryFeature feature,
       const google::protobuf::MessageLite& request_metadata);
 
@@ -102,7 +116,8 @@ class PersonalContextFetcher {
   // asynchronously.
   std::variant<std::monostate,
                FetchContextResponseCallback,
-               FetchPiiEntitiesResponseCallback>
+               FetchPiiEntitiesResponseCallback,
+               MutateContextResponseCallback>
       callback_;
 
   // Holds the currently active url request.

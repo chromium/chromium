@@ -5,14 +5,20 @@
 #include "components/personal_context/core/network/personal_context_fetcher.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/memory/scoped_refptr.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/protobuf_matchers.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test.pb.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
+#include "base/types/expected.h"
+#include "components/personal_context/core/context_memory_error.h"
 #include "components/personal_context/core/personal_context_features.h"
 #include "components/personal_context/proto/context_memory_service.pb.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -20,19 +26,29 @@
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "components/variations/variations_test_utils.h"
 #include "google_apis/gaia/google_service_auth_error.h"
+#include "net/http/http_status_code.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "services/network/test/test_utils.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace personal_context {
 namespace {
+
+using MutateContextExpected =
+    base::expected<const proto::MutateContextResponse, ContextMemoryError>;
 
 const char kTestEndpointUrl[] =
     "https://contextmemoryservice-pa.googleapis.com/v1:fetchContext";
 const char kTestPiiEndpointUrl[] =
     "https://contextmemoryservice-pa.googleapis.com/v1:fetchPiiEntities";
+constexpr char kTestMutateEndpointUrl[] =
+    "https://contextmemoryservice-pa.googleapis.com/v1:mutateContext";
 
 class PersonalContextFetcherTest : public testing::Test {
  public:
@@ -377,6 +393,240 @@ TEST_F(PersonalContextFetcherTest, FetchPiiConcurrentRequestRejection) {
 
   ASSERT_TRUE(future1.Get().has_value());
   EXPECT_EQ(future1.Get().value().entities_size(), 1);
+}
+
+TEST_F(PersonalContextFetcherTest, MutateSuccess) {
+  base::HistogramTester histogram_tester;
+  base::test::TestMessage request_metadata;
+  request_metadata.set_test("mutate_metadata_value");
+
+  base::test::TestFuture<MutateContextExpected> future;
+  fetcher_->MutateContext(request_metadata, std::nullopt, future.GetCallback());
+
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "access_token", base::Time::Now() + base::Hours(1));
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  auto* pending_request = test_url_loader_factory_.GetPendingRequest(0);
+  EXPECT_EQ(pending_request->request.url.spec(), kTestMutateEndpointUrl);
+  EXPECT_EQ(pending_request->request.method, "POST");
+
+  std::string upload_data = network::GetUploadData(pending_request->request);
+  proto::MutateContextRequest request_body;
+  ASSERT_TRUE(request_body.ParseFromString(upload_data));
+  EXPECT_EQ(request_body.feature(),
+            proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL);
+  EXPECT_EQ(request_body.request_metadata().type_url(),
+            "type.googleapis.com/base.test.TestMessage");
+
+  base::test::TestMessage parsed_metadata;
+  ASSERT_TRUE(
+      parsed_metadata.ParseFromString(request_body.request_metadata().value()));
+  EXPECT_EQ(parsed_metadata.test(), "mutate_metadata_value");
+
+  proto::MutateContextResponse mutate_response;
+  mutate_response.set_server_request_id("mutate_request_id");
+  mutate_response.mutable_response_metadata()->set_type_url(
+      "type.googleapis.com/base.test.TestMessage");
+  mutate_response.mutable_response_metadata()->set_value("response_payload");
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestMutateEndpointUrl, mutate_response.SerializeAsString()));
+
+  EXPECT_THAT(future.Get(),
+              base::test::ValueIs(base::test::EqualsProto(mutate_response)));
+
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.ErrorStatus.AmbientAutofill", 0);
+}
+
+TEST_F(PersonalContextFetcherTest, MutateEmptyResponseBodySucceeds) {
+  base::HistogramTester histogram_tester;
+  base::test::TestMessage request_metadata;
+  base::test::TestFuture<MutateContextExpected> future;
+  fetcher_->MutateContext(request_metadata, std::nullopt, future.GetCallback());
+
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "access_token", base::Time::Now() + base::Hours(1));
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestMutateEndpointUrl, ""));
+
+  EXPECT_THAT(future.Get(), base::test::ValueIs(base::test::EqualsProto(
+                                proto::MutateContextResponse())));
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.ErrorStatus.AmbientAutofill", 0);
+}
+
+TEST_F(PersonalContextFetcherTest, MutateWithTimeout) {
+  base::test::TestMessage request_metadata;
+  base::test::TestFuture<MutateContextExpected> future;
+  fetcher_->MutateContext(request_metadata, base::Seconds(20),
+                          future.GetCallback());
+
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "access_token", base::Time::Now() + base::Hours(1));
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  auto* pending_request = test_url_loader_factory_.GetPendingRequest(0);
+  EXPECT_EQ(pending_request->request.url.spec(), kTestMutateEndpointUrl);
+
+  std::optional<std::string> timeout_header =
+      pending_request->request.headers.GetHeader("X-Server-Timeout");
+  ASSERT_TRUE(timeout_header.has_value());
+  EXPECT_EQ(*timeout_header, "20");
+
+  proto::MutateContextResponse mutate_response;
+  mutate_response.set_server_request_id("mutate_timeout_request_id");
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestMutateEndpointUrl, mutate_response.SerializeAsString()));
+
+  const MutateContextExpected& response = future.Get();
+  ASSERT_TRUE(response.has_value());
+  EXPECT_EQ(response->server_request_id(), "mutate_timeout_request_id");
+}
+
+TEST_F(PersonalContextFetcherTest, MutateServerError) {
+  base::HistogramTester histogram_tester;
+  base::test::TestMessage request_metadata;
+  base::test::TestFuture<MutateContextExpected> future;
+  fetcher_->MutateContext(request_metadata, std::nullopt, future.GetCallback());
+
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "access_token", base::Time::Now() + base::Hours(1));
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestMutateEndpointUrl, "", net::HTTP_TOO_MANY_REQUESTS));
+
+  const MutateContextExpected& response = future.Get();
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error().error(),
+            ContextMemoryError::ExecutionError::kRequestThrottled);
+
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.ErrorStatus.AmbientAutofill",
+      ContextMemoryError::ExecutionError::kRequestThrottled, 1);
+}
+
+TEST_F(PersonalContextFetcherTest, MutateNetworkError) {
+  base::HistogramTester histogram_tester;
+  base::test::TestMessage request_metadata;
+  base::test::TestFuture<MutateContextExpected> future;
+  fetcher_->MutateContext(request_metadata, std::nullopt, future.GetCallback());
+
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "access_token", base::Time::Now() + base::Hours(1));
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      GURL(kTestMutateEndpointUrl),
+      network::URLLoaderCompletionStatus(net::ERR_FAILED),
+      network::mojom::URLResponseHead::New(), ""));
+
+  const MutateContextExpected& response = future.Get();
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error().error(),
+            ContextMemoryError::ExecutionError::kGenericFailure);
+
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.ErrorStatus.AmbientAutofill",
+      ContextMemoryError::ExecutionError::kGenericFailure, 1);
+}
+
+TEST_F(PersonalContextFetcherTest, MutateInvalidResponseBody) {
+  base::HistogramTester histogram_tester;
+  base::test::TestMessage request_metadata;
+  base::test::TestFuture<MutateContextExpected> future;
+  fetcher_->MutateContext(request_metadata, std::nullopt, future.GetCallback());
+
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "access_token", base::Time::Now() + base::Hours(1));
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestMutateEndpointUrl, "invalid_payload_bytes"));
+
+  const MutateContextExpected& response = future.Get();
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error().error(),
+            ContextMemoryError::ExecutionError::kResponseParseError);
+  EXPECT_FALSE(response.error().transient());
+
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.ErrorStatus.AmbientAutofill",
+      ContextMemoryError::ExecutionError::kResponseParseError, 1);
+}
+
+TEST_F(PersonalContextFetcherTest, MutateDestructionCancellation) {
+  base::HistogramTester histogram_tester;
+  base::test::TestMessage request_metadata;
+  base::test::TestFuture<MutateContextExpected> future;
+  fetcher_->MutateContext(request_metadata, std::nullopt, future.GetCallback());
+
+  fetcher_.reset();
+
+  const MutateContextExpected& response = future.Get();
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error().error(),
+            ContextMemoryError::ExecutionError::kCancelled);
+
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.ErrorStatus.AmbientAutofill",
+      ContextMemoryError::ExecutionError::kCancelled, 1);
+}
+
+TEST_F(PersonalContextFetcherTest, MutateOAuthTokenFailure) {
+  base::HistogramTester histogram_tester;
+  base::test::TestMessage request_metadata;
+  base::test::TestFuture<MutateContextExpected> future;
+  fetcher_->MutateContext(request_metadata, std::nullopt, future.GetCallback());
+
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithError(
+      GoogleServiceAuthError::FromConnectionError(net::ERR_FAILED));
+
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+  const MutateContextExpected& response = future.Get();
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error().error(),
+            ContextMemoryError::ExecutionError::kPermissionDenied);
+
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.ErrorStatus.AmbientAutofill",
+      ContextMemoryError::ExecutionError::kPermissionDenied, 1);
+}
+
+TEST_F(PersonalContextFetcherTest, MutateConcurrentRequestRejection) {
+  base::HistogramTester histogram_tester;
+  base::test::TestMessage request_metadata1;
+  base::test::TestMessage request_metadata2;
+  base::test::TestFuture<MutateContextExpected> future1;
+  base::test::TestFuture<MutateContextExpected> future2;
+
+  fetcher_->MutateContext(request_metadata1, std::nullopt,
+                          future1.GetCallback());
+  fetcher_->MutateContext(request_metadata2, std::nullopt,
+                          future2.GetCallback());
+
+  const MutateContextExpected& response2 = future2.Get();
+  ASSERT_FALSE(response2.has_value());
+  EXPECT_EQ(response2.error().error(),
+            ContextMemoryError::ExecutionError::kGenericFailure);
+  histogram_tester.ExpectTotalCount(
+      "PersonalContext.MutateContext.ErrorStatus.AmbientAutofill", 0);
+
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "access_token", base::Time::Now() + base::Hours(1));
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  proto::MutateContextResponse mutate_response;
+  mutate_response.set_server_request_id("req_1");
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestMutateEndpointUrl, mutate_response.SerializeAsString()));
+
+  const MutateContextExpected& response1 = future1.Get();
+  ASSERT_TRUE(response1.has_value());
+  EXPECT_EQ(response1->server_request_id(), "req_1");
 }
 
 }  // namespace

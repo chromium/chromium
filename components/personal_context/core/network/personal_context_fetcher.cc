@@ -7,12 +7,17 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <variant>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
+#include "components/personal_context/core/context_memory_error.h"
 #include "components/personal_context/core/context_memory_features.h"
 #include "components/personal_context/proto/context_memory_service.pb.h"
 #include "components/signin/public/base/oauth_consumer_id.h"
@@ -39,6 +44,7 @@ constexpr char kFetchContextMethod[] = ":fetchContext";
 constexpr char kFetchPiiEntitiesMethod[] = ":fetchPiiEntities";
 constexpr char kGoogleAPITypeName[] = "type.googleapis.com/";
 constexpr char kHttpPostMethod[] = "POST";
+constexpr char kMutateContextMethod[] = ":mutateContext";
 constexpr char kRequestContentType[] = "application/x-protobuf";
 constexpr char kServerTimeoutHeader[] = "X-Server-Timeout";
 
@@ -129,6 +135,24 @@ void RecordFetchPiiEntitiesErrorStatusHistogram(
       error);
 }
 
+void RecordMutateContextErrorStatusHistogram(
+    proto::ContextMemoryFeature feature,
+    ContextMemoryError::ExecutionError error) {
+  base::UmaHistogramEnumeration(
+      base::StrCat({"PersonalContext.MutateContext.ErrorStatus.",
+                    GetStringNameForContextMemoryFeature(feature)}),
+      error);
+}
+
+proto::Any BuildAnyMetadata(
+    const google::protobuf::MessageLite& request_metadata) {
+  proto::Any any_metadata;
+  any_metadata.set_type_url(
+      base::StrCat({kGoogleAPITypeName, request_metadata.GetTypeName()}));
+  CHECK(request_metadata.SerializeToString(any_metadata.mutable_value()));
+  return any_metadata;
+}
+
 void OnAccessTokenRequestCompleted(
     std::unique_ptr<signin::PrimaryAccountAccessTokenFetcher>,
     base::OnceCallback<void(std::string_view)> callback,
@@ -169,10 +193,17 @@ proto::FetchContextRequest PersonalContextFetcher::ToFetchContextRequest(
     const google::protobuf::MessageLite& request_metadata) {
   proto::FetchContextRequest request;
   request.set_feature(feature);
-  proto::Any* any_metadata = request.mutable_request_metadata();
-  any_metadata->set_type_url(
-      base::StrCat({kGoogleAPITypeName, request_metadata.GetTypeName()}));
-  request_metadata.SerializeToString(any_metadata->mutable_value());
+  *request.mutable_request_metadata() = BuildAnyMetadata(request_metadata);
+  return request;
+}
+
+// static
+proto::MutateContextRequest PersonalContextFetcher::ToMutateContextRequest(
+    proto::ContextMemoryFeature feature,
+    const google::protobuf::MessageLite& request_metadata) {
+  proto::MutateContextRequest request;
+  request.set_feature(feature);
+  *request.mutable_request_metadata() = BuildAnyMetadata(request_metadata);
   return request;
 }
 
@@ -192,24 +223,30 @@ PersonalContextFetcher::~PersonalContextFetcher() {
 }
 
 void PersonalContextFetcher::RunErrorCallback(ContextMemoryError error) {
-  std::visit(absl::Overload{
-                 [&](FetchContextResponseCallback& callback) {
-                   if (callback) {
-                     RecordFetchContextErrorStatusHistogram(feature_,
-                                                            error.error());
-                     std::move(callback).Run(base::unexpected(error));
-                   }
-                 },
-                 [&](FetchPiiEntitiesResponseCallback& callback) {
-                   if (callback) {
-                     RecordFetchPiiEntitiesErrorStatusHistogram(feature_,
-                                                                error.error());
-                     std::move(callback).Run(base::unexpected(error));
-                   }
-                 },
-                 [](std::monostate) {},
-             },
-             callback_);
+  std::visit(
+      absl::Overload{
+          [&](FetchContextResponseCallback& callback) {
+            if (callback) {
+              RecordFetchContextErrorStatusHistogram(feature_, error.error());
+              std::move(callback).Run(base::unexpected(error));
+            }
+          },
+          [&](FetchPiiEntitiesResponseCallback& callback) {
+            if (callback) {
+              RecordFetchPiiEntitiesErrorStatusHistogram(feature_,
+                                                         error.error());
+              std::move(callback).Run(base::unexpected(error));
+            }
+          },
+          [&](MutateContextResponseCallback& callback) {
+            if (callback) {
+              RecordMutateContextErrorStatusHistogram(feature_, error.error());
+              std::move(callback).Run(base::unexpected(error));
+            }
+          },
+          [](std::monostate) {},
+      },
+      callback_);
 }
 
 template <typename RequestProto, typename CallbackType>
@@ -254,6 +291,14 @@ void PersonalContextFetcher::FetchPiiEntities(
     std::optional<base::TimeDelta> timeout,
     FetchPiiEntitiesResponseCallback callback) {
   Fetch(request, kFetchPiiEntitiesMethod, timeout, std::move(callback));
+}
+
+void PersonalContextFetcher::MutateContext(
+    const google::protobuf::MessageLite& request_metadata,
+    std::optional<base::TimeDelta> timeout,
+    MutateContextResponseCallback callback) {
+  Fetch(ToMutateContextRequest(feature_, request_metadata),
+        kMutateContextMethod, timeout, std::move(callback));
 }
 
 void PersonalContextFetcher::OnAccessTokenReceived(
@@ -347,6 +392,19 @@ void PersonalContextFetcher::OnURLLoadComplete(
               return;
             }
             std::move(callback).Run(base::ok(pii_response));
+          },
+          [&](MutateContextResponseCallback& callback) {
+            if (!callback) {
+              return;
+            }
+            proto::MutateContextResponse mutate_response;
+            if (!response_body ||
+                !mutate_response.ParseFromString(*response_body)) {
+              RunErrorCallback(ContextMemoryError::FromExecutionError(
+                  ContextMemoryError::ExecutionError::kResponseParseError));
+              return;
+            }
+            std::move(callback).Run(base::ok(std::move(mutate_response)));
           },
           [](std::monostate) {},
       },

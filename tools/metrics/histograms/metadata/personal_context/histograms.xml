@@ -166,6 +166,19 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
+    name="PersonalContext.MutateContext.ErrorStatus.{ContextMemoryFeature}"
+    enum="ContextMemoryExecutionError" expires_after="2027-11-15">
+  <owner>akvuong@google.com</owner>
+  <owner>chrome-memory-context-eng@google.com</owner>
+  <summary>
+    Records the specific execution error code when mutating context in the
+    Context Memory Service fails for the {ContextMemoryFeature} capability.
+    Recorded on request failure.
+  </summary>
+  <token key="ContextMemoryFeature" variants="ContextMemoryFeature"/>
+</histogram>
+
+<histogram
     name="PersonalContext.NoticeImpressionsBeforeAck.{ContextMemoryFeature}"
     units="counts" expires_after="2027-03-09">
   <owner>dullweber@chromium.org</owner>
