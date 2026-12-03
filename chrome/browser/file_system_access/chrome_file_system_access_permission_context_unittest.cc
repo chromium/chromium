@@ -5542,7 +5542,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
 
 // Tests that removing a file revokes the read permission grant for that file.
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       NotifyEntryRemoved_NotifyEntryModified_File) {
+       NotifyEntryRemovalAttempted_NotifyEntryModified_File) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
       blink::features::kFileSystemAccessRevokeReadOnRemove);
@@ -5573,7 +5573,8 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       kTestOrigin, file_path_info, HandleType::kFile, GrantType::kWrite));
 
   // 1. Revoke the read permission for the file path.
-  permission_context()->NotifyEntryRemoved(kTestOrigin, file_path_info);
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin,
+                                                    file_path_info);
 
   // Verify the read permission to the file path is revoked; while the write
   // permission is still granted.
@@ -5614,8 +5615,9 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
 
 // Tests that removing a file within a directory that has a read-write
 // permission grant does not revoke the grants for the directory.
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       NotifyEntryRemoved_NotifyEntryModified_FileInReadWriteDirectory) {
+TEST_F(
+    ChromeFileSystemAccessPermissionContextTest,
+    NotifyEntryRemovalAttempted_NotifyEntryModified_FileInReadWriteDirectory) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
       blink::features::kFileSystemAccessRevokeReadOnRemove);
@@ -5667,7 +5669,8 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
 
   // 1. Removing a file within a directory with read-write access should be a
   // no-op in terms of permissions.
-  permission_context()->NotifyEntryRemoved(kTestOrigin, file_path_info);
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin,
+                                                    file_path_info);
 
   // Permissions for the parent directory should be unchanged.
   EXPECT_EQ(dir_write_grant->GetStatus(), PermissionStatus::GRANTED);
@@ -5713,11 +5716,11 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       kTestOrigin, file_path_info.path));
 }
 
-// Tests that calling NotifyEntryRemoved with a directory path correctly revokes
+// Tests that calling NotifyEntryRemovalAttempted with a directory path revokes
 // read permission grants for all descendants of that directory.
 // Regression test for crbug.com/501810874.
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       NotifyEntryRemoved_RecursiveDir_DescendantFileGrantDowngraded) {
+       NotifyEntryRemovalAttempted_RecursiveDir_DescendantFileGrantDowngraded) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
       blink::features::kFileSystemAccessRevokeReadOnRemove);
@@ -5755,7 +5758,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
 
   // Revoke permissions for the directory. This represents a recursive removal
   // of the directory.
-  permission_context()->NotifyEntryRemoved(kTestOrigin, dir_info);
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin, dir_info);
 
   // Verify that the directory's own read permission is downgraded.
   EXPECT_EQ(dir_read_grant->GetStatus(), PermissionStatus::DENIED);
@@ -5809,9 +5812,10 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_EQ(read_grant->GetStatus(), PermissionStatus::GRANTED);
   EXPECT_EQ(write_grant->GetStatus(), PermissionStatus::GRANTED);
 
-  // Calling `NotifyEntryRemoved()` downgrades the read grant and records the
-  // path in `downgraded_read_paths`.
-  permission_context()->NotifyEntryRemoved(kTestOrigin, file_path_info);
+  // Calling `NotifyEntryRemovalAttempted()` downgrades the read grant and
+  // records the path in `downgraded_read_paths`.
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin,
+                                                    file_path_info);
   EXPECT_EQ(read_grant->GetStatus(), PermissionStatus::DENIED);
   EXPECT_EQ(write_grant->GetStatus(), PermissionStatus::GRANTED);
   EXPECT_TRUE(permission_context()->IsPathInDowngradedReadPathsForTesting(
@@ -5870,8 +5874,9 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_EQ(read_grant->GetStatus(), PermissionStatus::GRANTED);
   EXPECT_EQ(write_grant->GetStatus(), PermissionStatus::GRANTED);
 
-  // Downgrade the read grant to `DENIED` via `NotifyEntryRemoved()`.
-  permission_context()->NotifyEntryRemoved(kTestOrigin, file_path_info);
+  // Downgrade the read grant to `DENIED` via `NotifyEntryRemovalAttempted()`.
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin,
+                                                    file_path_info);
   EXPECT_EQ(read_grant->GetStatus(), PermissionStatus::DENIED);
 
   // Moving the handle invokes `PermissionGrantImpl::UpdateGrantPath()`.
@@ -5883,12 +5888,13 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_EQ(read_grant->GetStatus(), PermissionStatus::DENIED);
 }
 
-// Tests that calling NotifyEntryRemoved with a directory path also revokes
+// Tests that calling NotifyEntryRemovalAttempted with a directory path revokes
 // read permission grants for descendants whose stored path differs only in
 // case from the removed directory. Native file pickers on case-insensitive
 // filesystems can return such case-variant paths for the same on-disk entry.
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       NotifyEntryRemoved_RecursiveDir_CaseInsensitiveDescendantDowngraded) {
+TEST_F(
+    ChromeFileSystemAccessPermissionContextTest,
+    NotifyEntryRemovalAttempted_RecursiveDir_CaseInsensitiveDescendantDowngraded) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
       blink::features::kFileSystemAccessRevokeReadOnRemove);
@@ -5936,7 +5942,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
 
   // Revoke permissions for the directory. This represents a recursive removal
   // of the directory.
-  permission_context()->NotifyEntryRemoved(kTestOrigin, dir_info);
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin, dir_info);
 
   // Verify that the directory's own read permission is downgraded.
   EXPECT_EQ(dir_read_grant->GetStatus(), PermissionStatus::DENIED);
@@ -6047,7 +6053,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       kTestOrigin, source, HandleType::kFile, AccessTrigger::kSave);
   auto source_write = permission_context()->GetWritePermissionGrant(
       kTestOrigin, source, HandleType::kFile, AccessTrigger::kSave);
-  permission_context()->NotifyEntryRemoved(kTestOrigin, source);
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin, source);
   ASSERT_EQ(source_read->GetStatus(), PermissionStatus::DENIED);
   ASSERT_EQ(source_write->GetStatus(), PermissionStatus::GRANTED);
 
@@ -6118,10 +6124,10 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
         kTestOrigin, destination, HandleType::kFile, AccessTrigger::kSave);
     auto alias_read = permission_context()->GetReadPermissionGrant(
         kTestOrigin, alias, HandleType::kFile, AccessTrigger::kSave);
-    permission_context()->NotifyEntryRemoved(kTestOrigin, destination);
-    permission_context()->NotifyEntryRemoved(kTestOrigin, unrelated);
+    permission_context()->NotifyEntryRemovalAttempted(kTestOrigin, destination);
+    permission_context()->NotifyEntryRemovalAttempted(kTestOrigin, unrelated);
     if (downgrade_source) {
-      permission_context()->NotifyEntryRemoved(kTestOrigin, source);
+      permission_context()->NotifyEntryRemovalAttempted(kTestOrigin, source);
     }
     for (const auto& path : {destination, alias, unrelated}) {
       ASSERT_TRUE(permission_context()->IsPathInDowngradedReadPathsForTesting(
@@ -6178,7 +6184,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       kTestOrigin, source, HandleType::kFile, AccessTrigger::kSave);
   auto alias_read = permission_context()->GetReadPermissionGrant(
       kTestOrigin, alias, HandleType::kFile, AccessTrigger::kSave);
-  permission_context()->NotifyEntryRemoved(kTestOrigin, source);
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin, source);
   ASSERT_TRUE(permission_context()->IsPathInDowngradedReadPathsForTesting(
       kTestOrigin, alias.path));
 
@@ -6396,8 +6402,9 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       PermissionStatus::GRANTED);
 
   // 1. Revoke the read permission for the file path by calling
-  // NotifyEntryRemoved. This adds the path to downgraded_read_paths.
-  permission_context()->NotifyEntryRemoved(kTestOrigin, file_path_info);
+  // NotifyEntryRemovalAttempted. This adds the path to downgraded_read_paths.
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin,
+                                                    file_path_info);
 
   // Verify the path is added to downgraded_read_paths.
   EXPECT_TRUE(permission_context()->IsPathInDowngradedReadPathsForTesting(
@@ -6443,9 +6450,11 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       PermissionStatus::GRANTED);
 
   // 1. Revoke the read permission for the file paths by calling
-  // NotifyEntryRemoved. This adds the paths to downgraded_read_paths.
-  permission_context()->NotifyEntryRemoved(kTestOrigin, file_path_info1);
-  permission_context()->NotifyEntryRemoved(kTestOrigin, file_path_info2);
+  // NotifyEntryRemovalAttempted. This adds the paths to downgraded_read_paths.
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin,
+                                                    file_path_info1);
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin,
+                                                    file_path_info2);
 
   // Verify the paths are added to downgraded_read_paths.
   EXPECT_TRUE(permission_context()->IsPathInDowngradedReadPathsForTesting(
@@ -6488,8 +6497,9 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       PermissionStatus::GRANTED);
 
   // 1. Revoke the read permission for the file path by calling
-  // NotifyEntryRemoved. This adds the path to downgraded_read_paths.
-  permission_context()->NotifyEntryRemoved(kTestOrigin, file_path_info);
+  // NotifyEntryRemovalAttempted. This adds the path to downgraded_read_paths.
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin,
+                                                    file_path_info);
 
   // Verify the path is added to downgraded_read_paths.
   EXPECT_TRUE(permission_context()->IsPathInDowngradedReadPathsForTesting(
@@ -6757,7 +6767,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
 }
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       ReadGrantDestroyedOnNotifyEntryRemoved) {
+       ReadGrantDestroyedOnNotifyEntryRemovalAttempted) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
       blink::features::kFileSystemAccessRevokeReadOnRemove);
@@ -6771,7 +6781,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   auto observer =
       SelfDestructingPermissionGrantObserver::Create(std::move(grant));
 
-  permission_context()->NotifyEntryRemoved(kTestOrigin, kTestPathInfo);
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin, kTestPathInfo);
   EXPECT_FALSE(observer);
   EXPECT_TRUE(permission_context()->IsPathInDowngradedReadPathsForTesting(
       kTestOrigin, kTestPathInfo.path));
@@ -6884,7 +6894,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
 }
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       NextGrantDestroyedOnNotifyEntryRemoved) {
+       NextGrantDestroyedOnNotifyEntryRemovalAttempted) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
       blink::features::kFileSystemAccessRevokeReadOnRemove);
@@ -6900,7 +6910,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   CallbackPermissionGrantObserver observer(
       grant_a, base::BindLambdaForTesting([&] { grant_b.reset(); }));
 
-  permission_context()->NotifyEntryRemoved(kTestOrigin, kTestPathInfo);
+  permission_context()->NotifyEntryRemovalAttempted(kTestOrigin, kTestPathInfo);
   EXPECT_FALSE(grant_b);
   EXPECT_EQ(grant_a->GetStatus(), PermissionStatus::DENIED);
   EXPECT_EQ(grant_c->GetStatus(), PermissionStatus::DENIED);

@@ -258,11 +258,11 @@ class FileSystemAccessPermissionContext {
   virtual void NotifyEntryModified(const url::Origin& origin,
                                    const PathInfo& path) = 0;
 
-  // Notifies that the underlying file or directory has been removed and updates
-  // permission grants accordingly.
+  // Notifies of a completed attempt to remove `path` and updates permission
+  // grants accordingly.
   // See https://crbug.com/421690393.
-  virtual void NotifyEntryRemoved(const url::Origin& origin,
-                                  const PathInfo& path) = 0;
+  virtual void NotifyEntryRemovalAttempted(const url::Origin& origin,
+                                           const PathInfo& path) = 0;
 
   // Invoked on file creation events originating from
   // `window.showSaveFilePicker()`.

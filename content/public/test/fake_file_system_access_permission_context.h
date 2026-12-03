@@ -87,8 +87,8 @@ class FakeFileSystemAccessPermissionContext
                            const PathInfo& path) override;
 
   // No-op. This class does not manage any permission grants.
-  void NotifyEntryRemoved(const url::Origin& origin,
-                          const PathInfo& path) override;
+  void NotifyEntryRemovalAttempted(const url::Origin& origin,
+                                   const PathInfo& path) override;
 
   void OnFileCreatedFromShowSaveFilePicker(
       const GURL& file_picker_binding_context,

@@ -1166,7 +1166,7 @@ void FileSystemAccessHandleBase::DidRemove(
           blink::features::kFileSystemAccessRevokeReadOnRemove) &&
       result == base::File::FILE_OK && manager()->permission_context() &&
       ShouldTrackUsage(url_)) {
-    manager()->permission_context()->NotifyEntryRemoved(
+    manager()->permission_context()->NotifyEntryRemovalAttempted(
         context_.storage_key.origin(), PathInfo(url.path()));
   }
 

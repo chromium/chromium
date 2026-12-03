@@ -3234,7 +3234,7 @@ void ChromeFileSystemAccessPermissionContext::NotifyEntryMoved(
   }
 }
 
-void ChromeFileSystemAccessPermissionContext::NotifyEntryRemoved(
+void ChromeFileSystemAccessPermissionContext::NotifyEntryRemovalAttempted(
     const url::Origin& origin,
     const content::PathInfo& path) {
   CHECK(base::FeatureList::IsEnabled(
@@ -3247,22 +3247,21 @@ void ChromeFileSystemAccessPermissionContext::NotifyEntryRemoved(
     return;
   }
 
-  const std::vector<base::FilePath::StringType> removed_components =
+  const std::vector<base::FilePath::StringType> path_components =
       path.path.GetComponents();
   auto is_path_or_descendant = [&](const base::FilePath& file_path) {
-    return IsPathOrDescendantIgnoreCase(path.path, removed_components,
-                                        file_path);
+    return IsPathOrDescendantIgnoreCase(path.path, path_components, file_path);
   };
 
   bool updated = false;
   auto it = active_permissions_map_.find(origin);
   if (it != active_permissions_map_.end()) {
     auto& origin_state = it->second;
-    // Always insert the removed path itself into downgraded read paths.
+    // Always insert the target path itself into downgraded read paths.
     origin_state.downgraded_read_paths.insert(path.path);
     updated = true;
 
-    // Revoke active read grants for the removed entry and its descendants.
+    // Revoke active read grants for the target entry and its descendants.
     PermissionGrantImpl::UpdateGrants(
         origin_state.read_grants, is_path_or_descendant,
         [&origin_state](const base::FilePath& grant_path,
@@ -3277,7 +3276,7 @@ void ChromeFileSystemAccessPermissionContext::NotifyEntryRemoved(
     // Active grants are a subset of persisted grants, so we also need to update
     // persisted grants, which is not covered by `DowngradeActiveReadGrant()`
     // above.
-    // Revoke persisted read grants for the removed entry and its descendants.
+    // Revoke persisted read grants for the target entry and its descendants.
     for (const auto& object : GetGrantedObjects(origin)) {
       std::optional<base::FilePath> grant_path =
           base::ValueToFilePath(object->value.Find(kPermissionPathKey));
@@ -3325,8 +3324,8 @@ void ChromeFileSystemAccessPermissionContext::MaybeRestoreReadPermission(
   auto grant_it = origin_state.read_grants.find(path);
   // Exclude the case where the path does not exist in the read_grants map.
   if (grant_it != origin_state.read_grants.end()) {
-    // Since `NotifyEntryRemoved()` revokes both the active and persistent read
-    // permissions, this call must restore both to ensure consistency.
+    // Since `NotifyEntryRemovalAttempted()` revokes both the active and
+    // persistent read permissions, restore both to ensure consistency.
     grant_it->second->SetStatus(
         PermissionStatus::GRANTED,
         PersistedPermissionOptions::kUpdatePersistedPermission);

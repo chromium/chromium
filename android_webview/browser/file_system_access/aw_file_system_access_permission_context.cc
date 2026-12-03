@@ -226,7 +226,7 @@ void AwFileSystemAccessPermissionContext::NotifyEntryModified(
     const url::Origin& origin,
     const content::PathInfo& path) {}
 
-void AwFileSystemAccessPermissionContext::NotifyEntryRemoved(
+void AwFileSystemAccessPermissionContext::NotifyEntryRemovalAttempted(
     const url::Origin& origin,
     const content::PathInfo& path) {}
 

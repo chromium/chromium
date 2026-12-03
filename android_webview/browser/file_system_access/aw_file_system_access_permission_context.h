@@ -75,8 +75,8 @@ class AwFileSystemAccessPermissionContext
                         const content::PathInfo& new_path) override;
   void NotifyEntryModified(const url::Origin& origin,
                            const content::PathInfo& path) override;
-  void NotifyEntryRemoved(const url::Origin& origin,
-                          const content::PathInfo& path) override;
+  void NotifyEntryRemovalAttempted(const url::Origin& origin,
+                                   const content::PathInfo& path) override;
   void OnFileCreatedFromShowSaveFilePicker(
       const GURL& file_picker_binding_context,
       const storage::FileSystemURL& url) override;

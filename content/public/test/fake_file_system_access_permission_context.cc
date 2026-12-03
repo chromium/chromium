@@ -112,7 +112,7 @@ void FakeFileSystemAccessPermissionContext::NotifyEntryModified(
     const url::Origin& origin,
     const PathInfo& path) {}
 
-void FakeFileSystemAccessPermissionContext::NotifyEntryRemoved(
+void FakeFileSystemAccessPermissionContext::NotifyEntryRemovalAttempted(
     const url::Origin& origin,
     const PathInfo& path) {}
 

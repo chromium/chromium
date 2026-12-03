@@ -1664,7 +1664,8 @@ TEST_P(FileSystemAccessDirectoryHandleImplRemoveTest, HasWriteAccess) {
   ASSERT_TRUE(base::CreateDirectory(dir));
 
   if (GetParam().is_feature_enabled) {
-    EXPECT_CALL(permission_context_, NotifyEntryRemoved(_, _)).Times(1);
+    EXPECT_CALL(permission_context_, NotifyEntryRemovalAttempted(_, _))
+        .Times(1);
   }
 
   auto handle = GetHandleWithPermissions(dir, /*read=*/true, /*write=*/true);
@@ -1684,7 +1685,8 @@ TEST_P(FileSystemAccessDirectoryHandleImplRemoveTest, Recurse_NonEmpty) {
   base::FilePath file = dir.AppendASCII("test_file.txt");
   ASSERT_TRUE(base::WriteFile(file, "test data"));
   if (GetParam().is_feature_enabled) {
-    EXPECT_CALL(permission_context_, NotifyEntryRemoved(_, _)).Times(1);
+    EXPECT_CALL(permission_context_, NotifyEntryRemovalAttempted(_, _))
+        .Times(1);
   }
 
   auto handle = GetHandleWithPermissions(dir, /*read=*/true, /*write=*/true);
@@ -1736,7 +1738,8 @@ TEST_P(FileSystemAccessDirectoryHandleImplRemoveTest,
   auto test_dir_path = dir_.GetPath().AppendASCII("test_dir");
 
   if (GetParam().is_feature_enabled) {
-    EXPECT_CALL(permission_context_, NotifyEntryRemoved(_, _)).Times(1);
+    EXPECT_CALL(permission_context_, NotifyEntryRemovalAttempted(_, _))
+        .Times(1);
   } else {
     SetUpGrantExpectations(*mock_read_grant_, PermissionStatus::GRANTED,
                            FileSystemAccessPermissionGrant::
@@ -1828,7 +1831,8 @@ TEST_P(FileSystemAccessDirectoryHandleImplRemoveEntryTest, RemoveEntry) {
   LockType wfs_siloed_lock_type = manager_->GetWFSSiloedLockType();
 
   if (GetParam().is_feature_enabled) {
-    EXPECT_CALL(permission_context_, NotifyEntryRemoved(_, _)).Times(1);
+    EXPECT_CALL(permission_context_, NotifyEntryRemovalAttempted(_, _))
+        .Times(1);
   }
 
   // Calling removeEntry() on an unlocked file should succeed.
@@ -1932,7 +1936,8 @@ TEST_P(FileSystemAccessDirectoryHandleImplRemoveEntryTest,
   base::FilePath file_path = subdir_path.AppendASCII("test_file.txt");
   ASSERT_TRUE(base::WriteFile(file_path, "test data"));
   if (GetParam().is_feature_enabled) {
-    EXPECT_CALL(permission_context_, NotifyEntryRemoved(_, _)).Times(1);
+    EXPECT_CALL(permission_context_, NotifyEntryRemovalAttempted(_, _))
+        .Times(1);
   }
 
   base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr> future;
@@ -1971,7 +1976,8 @@ TEST_P(FileSystemAccessDirectoryHandleImplRemoveEntryTest,
   ASSERT_TRUE(base::WriteFile(file_path, "test data"));
 
   if (GetParam().is_feature_enabled) {
-    EXPECT_CALL(permission_context_, NotifyEntryRemoved(_, _)).Times(1);
+    EXPECT_CALL(permission_context_, NotifyEntryRemovalAttempted(_, _))
+        .Times(1);
   } else {
     SetUpGrantExpectations(*mock_read_grant_, PermissionStatus::GRANTED,
                            FileSystemAccessPermissionGrant::

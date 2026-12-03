@@ -114,7 +114,7 @@ class MockFileSystemAccessPermissionContext
               (override));
 
   MOCK_METHOD(void,
-              NotifyEntryRemoved,
+              NotifyEntryRemovalAttempted,
               (const url::Origin& origin, const PathInfo& new_path),
               (override));
 
