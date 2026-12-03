@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h"
+#include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/browser/ui/views/test/tab_strip_interactive_test_mixin.h"
 #include "chrome/browser/ui/views/test/vertical_tabs_interactive_test_mixin.h"
 #include "chrome/common/webui_url_constants.h"
@@ -51,33 +52,18 @@ const int kShift = ui::EF_LEFT_MOUSE_BUTTON | ui::EF_SHIFT_DOWN;
 
 class TabStripCollectionControllerInteractiveUiTest
     : public TabStripInteractiveTestMixin<
-          VerticalTabsInteractiveTestMixin<InteractiveBrowserTest>>,
+          TabStripBrowserTestMixin<InteractiveBrowserTest>>,
       public testing::WithParamInterface<TabStripOrientation> {
  public:
   TabStripCollectionControllerInteractiveUiTest() = default;
   ~TabStripCollectionControllerInteractiveUiTest() override = default;
 
+  TabStripOrientation GetInitialOrientation() const override {
+    return GetParam();
+  }
   TabStripOrientation orientation() const { return GetParam(); }
   bool is_horizontal() const {
     return orientation() == TabStripOrientation::kHorizontal;
-  }
-
-  void SetUpOnMainThread() override {
-    TabStripInteractiveTestMixin<VerticalTabsInteractiveTestMixin<
-        InteractiveBrowserTest>>::SetUpOnMainThread();
-    if (is_horizontal()) {
-      VerticalTabsBrowserTestMixin<
-          InteractiveBrowserTest>::ExitVerticalTabsMode();
-    }
-  }
-
-  const std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
-      override {
-    auto enabled =
-        TabStripInteractiveTestMixin<VerticalTabsInteractiveTestMixin<
-            InteractiveBrowserTest>>::GetEnabledFeatures();
-    enabled.push_back({tabs::kTabStripUnification, {}});
-    return enabled;
   }
 
   TabStripView* GetTabStripView() {
@@ -94,7 +80,7 @@ class TabStripCollectionControllerInteractiveUiTest
   }
 
   bool CheckMenuHasStringId(int message_id) {
-    ui::SimpleMenuModel* menu_model = vertical_tab_strip_controller()
+    ui::SimpleMenuModel* menu_model = tab_strip_collection_controller()
                                           ->GetTabContextMenuController()
                                           ->GetMenuModel();
     for (size_t i = 0; i < menu_model->GetItemCount(); i++) {
@@ -808,16 +794,8 @@ IN_PROC_BROWSER_TEST_P(TabStripCollectionControllerInteractiveUiTest,
 
 }  // namespace
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    TabStripCollectionControllerInteractiveUiTest,
-    testing::Values(TabStripOrientation::kVertical,
-                    TabStripOrientation::kHorizontal),
-    [](const testing::TestParamInfo<TabStripOrientation>& info) {
-      switch (info.param) {
-        case TabStripOrientation::kVertical:
-          return "Vertical";
-        case TabStripOrientation::kHorizontal:
-          return "Horizontal";
-      }
-    });
+INSTANTIATE_TEST_SUITE_P(All,
+                         TabStripCollectionControllerInteractiveUiTest,
+                         testing::Values(TabStripOrientation::kVertical,
+                                         TabStripOrientation::kHorizontal),
+                         &TabStripOrientationToString);

@@ -18,10 +18,11 @@
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_close_button.h"
-#include "chrome/browser/ui/views/test/vertical_tabs_interactive_test_mixin.h"
+#include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "chrome/test/interaction/interactive_browser_test.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -29,32 +30,18 @@
 #include "ui/views/controls/button/label_button.h"
 
 class TabCollectionNodeInteractiveUiTest
-    : public VerticalTabsInteractiveTestMixin<InteractiveBrowserTest>,
+    : public TabStripBrowserTestMixin<InteractiveBrowserTest>,
       public testing::WithParamInterface<TabStripOrientation> {
  public:
   TabCollectionNodeInteractiveUiTest() = default;
   ~TabCollectionNodeInteractiveUiTest() override = default;
 
+  TabStripOrientation GetInitialOrientation() const override {
+    return GetParam();
+  }
   TabStripOrientation orientation() const { return GetParam(); }
   bool is_horizontal() const {
     return orientation() == TabStripOrientation::kHorizontal;
-  }
-
-  void SetUpOnMainThread() override {
-    VerticalTabsInteractiveTestMixin<
-        InteractiveBrowserTest>::SetUpOnMainThread();
-    if (is_horizontal()) {
-      VerticalTabsBrowserTestMixin<
-          InteractiveBrowserTest>::ExitVerticalTabsMode();
-    }
-  }
-
-  const std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
-      override {
-    auto enabled = VerticalTabsInteractiveTestMixin<
-        InteractiveBrowserTest>::GetEnabledFeatures();
-    enabled.push_back({tabs::kTabStripUnification, {}});
-    return enabled;
   }
 
  protected:
@@ -249,16 +236,8 @@ IN_PROC_BROWSER_TEST_P(TabCollectionNodeInteractiveUiTest,
       [&]() { return second_tab->close_button_for_testing()->GetVisible(); }));
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    TabCollectionNodeInteractiveUiTest,
-    testing::Values(TabStripOrientation::kVertical,
-                    TabStripOrientation::kHorizontal),
-    [](const testing::TestParamInfo<TabStripOrientation>& info) {
-      switch (info.param) {
-        case TabStripOrientation::kVertical:
-          return "Vertical";
-        case TabStripOrientation::kHorizontal:
-          return "Horizontal";
-      }
-    });
+INSTANTIATE_TEST_SUITE_P(All,
+                         TabCollectionNodeInteractiveUiTest,
+                         testing::Values(TabStripOrientation::kVertical,
+                                         TabStripOrientation::kHorizontal),
+                         &TabStripOrientationToString);

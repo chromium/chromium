@@ -51,7 +51,7 @@
 #include "chrome/browser/ui/views/tabs/tab/tab_icon.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_title.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
-#include "chrome/browser/ui/views/test/vertical_tabs_browser_test_mixin.h"
+#include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -170,27 +170,18 @@ class TestContextMenuController : public views::ContextMenuController {
   bool opened_ = false;
 };
 
-class TabViewTestBase
-    : public VerticalTabsBrowserTestMixin<InProcessBrowserTest> {
+class TabViewTestBase : public TabStripBrowserTestMixin<InProcessBrowserTest> {
  public:
-  const std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
-      override {
-    auto enabled = VerticalTabsBrowserTestMixin<
-        InProcessBrowserTest>::GetEnabledFeatures();
-    enabled.push_back({tabs::kTabStripUnification, {}});
-    return enabled;
-  }
-
   void SetUp() override {
 #if defined(USE_MOCK_ACTIVATION_CONTROLLER)
     activation_controller_ =
         std::make_unique<views::test::MockActivationController>();
 #endif
-    VerticalTabsBrowserTestMixin<InProcessBrowserTest>::SetUp();
+    TabStripBrowserTestMixin<InProcessBrowserTest>::SetUp();
   }
 
   void SetUpOnMainThread() override {
-    VerticalTabsBrowserTestMixin<InProcessBrowserTest>::SetUpOnMainThread();
+    TabStripBrowserTestMixin<InProcessBrowserTest>::SetUpOnMainThread();
 #if BUILDFLAG(IS_MAC)
     // MockActivationController bypasses NativeWidgetMacNSWindowHost, preventing
     // InProcessBrowserTest's ScopedFakeFullKeyboardAccess from propagating to
@@ -205,7 +196,7 @@ class TabViewTestBase
 #if defined(USE_MOCK_ACTIVATION_CONTROLLER)
     activation_controller_.reset();
 #endif
-    VerticalTabsBrowserTestMixin<InProcessBrowserTest>::TearDownOnMainThread();
+    TabStripBrowserTestMixin<InProcessBrowserTest>::TearDownOnMainThread();
   }
 
   void WaitForLayout(views::View* view) {
@@ -267,13 +258,13 @@ class TabViewTestBase
   }
 
   void AppendTab() {
-    VerticalTabsBrowserTestMixin<InProcessBrowserTest>::AppendTab();
+    TabStripBrowserTestMixin<InProcessBrowserTest>::AppendTab();
     RunScheduledLayouts();
     ResetTabHoverStates();
   }
 
   void AppendPinnedTab() {
-    VerticalTabsBrowserTestMixin<InProcessBrowserTest>::AppendPinnedTab();
+    TabStripBrowserTestMixin<InProcessBrowserTest>::AppendPinnedTab();
     RunScheduledLayouts();
     ResetTabHoverStates();
   }
@@ -289,6 +280,10 @@ class TabViewTestBase
 class TabViewTest : public TabViewTestBase,
                     public testing::WithParamInterface<TabStripOrientation> {
  public:
+  TabStripOrientation GetInitialOrientation() const override {
+    return GetParam();
+  }
+
   void SwapThemeSupplier(scoped_refptr<CustomThemeSupplier> theme_supplier) {
     ThemeServiceFactory::GetForProfile(browser()->GetProfile())
         ->SwapThemeSupplier(std::move(theme_supplier));
@@ -297,7 +292,6 @@ class TabViewTest : public TabViewTestBase,
   void SetUpOnMainThread() override {
     TabViewTestBase::SetUpOnMainThread();
     if (GetParam() == TabStripOrientation::kHorizontal) {
-      ExitVerticalTabsMode();
       ResetTabHoverStates();
     }
   }
@@ -313,19 +307,11 @@ class TabViewTest : public TabViewTestBase,
   }
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    TabViewTest,
-    testing::Values(TabStripOrientation::kVertical,
-                    TabStripOrientation::kHorizontal),
-    [](const testing::TestParamInfo<TabStripOrientation>& info) {
-      switch (info.param) {
-        case TabStripOrientation::kVertical:
-          return "Vertical";
-        case TabStripOrientation::kHorizontal:
-          return "Horizontal";
-      }
-    });
+INSTANTIATE_TEST_SUITE_P(All,
+                         TabViewTest,
+                         testing::Values(TabStripOrientation::kVertical,
+                                         TabStripOrientation::kHorizontal),
+                         &TabStripOrientationToString);
 
 IN_PROC_BROWSER_TEST_P(TabViewTest, IconDataChanged) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -1295,19 +1281,11 @@ class TabViewDataSharingEnabledTest : public TabViewTest {
           gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    TabViewDataSharingEnabledTest,
-    testing::Values(TabStripOrientation::kVertical,
-                    TabStripOrientation::kHorizontal),
-    [](const testing::TestParamInfo<TabStripOrientation>& info) {
-      switch (info.param) {
-        case TabStripOrientation::kVertical:
-          return "Vertical";
-        case TabStripOrientation::kHorizontal:
-          return "Horizontal";
-      }
-    });
+INSTANTIATE_TEST_SUITE_P(All,
+                         TabViewDataSharingEnabledTest,
+                         testing::Values(TabStripOrientation::kVertical,
+                                         TabStripOrientation::kHorizontal),
+                         &TabStripOrientationToString);
 
 IN_PROC_BROWSER_TEST_P(TabViewDataSharingEnabledTest, LogsTabSwitchMetrics) {
   base::UserActionTester user_action_tester;
@@ -1369,19 +1347,11 @@ class TabViewTabMutingEnabledTest : public TabViewTest {
   }
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    TabViewTabMutingEnabledTest,
-    testing::Values(TabStripOrientation::kVertical,
-                    TabStripOrientation::kHorizontal),
-    [](const testing::TestParamInfo<TabStripOrientation>& info) {
-      switch (info.param) {
-        case TabStripOrientation::kVertical:
-          return "Vertical";
-        case TabStripOrientation::kHorizontal:
-          return "Horizontal";
-      }
-    });
+INSTANTIATE_TEST_SUITE_P(All,
+                         TabViewTabMutingEnabledTest,
+                         testing::Values(TabStripOrientation::kVertical,
+                                         TabStripOrientation::kHorizontal),
+                         &TabStripOrientationToString);
 
 // TODO(crbug.com/579848718): Re-enable this test.
 IN_PROC_BROWSER_TEST_P(TabViewTabMutingEnabledTest,
@@ -1482,7 +1452,12 @@ IN_PROC_BROWSER_TEST_P(TabViewTabMutingEnabledTest, AlertIndicatorMuteToggle) {
   histogram_tester.ExpectBucketCount("Media.Audio.TabAudioMuted", false, 1);
 }
 
-class VerticalTabViewTest : public TabViewTestBase {};
+class VerticalTabViewTest : public TabViewTestBase {
+ public:
+  TabStripOrientation GetInitialOrientation() const override {
+    return TabStripOrientation::kVertical;
+  }
+};
 
 IN_PROC_BROWSER_TEST_F(VerticalTabViewTest, CloseButtonVisibilityActiveTab) {
   TabCollectionNode* tab_node = unpinned_collection_node()->children()[0].get();
@@ -1761,15 +1736,14 @@ IN_PROC_BROWSER_TEST_F(VerticalTabViewTest,
 class HorizontalTabViewTest : public TabViewTestBase {
  public:
   const std::vector<base::test::FeatureRef> GetDisabledFeatures() override {
-    auto disabled = VerticalTabsBrowserTestMixin<
-        InProcessBrowserTest>::GetDisabledFeatures();
+    auto disabled =
+        TabStripBrowserTestMixin<InProcessBrowserTest>::GetDisabledFeatures();
     disabled.push_back(features::kTabStripDeclutter);
     return disabled;
   }
 
   void SetUpOnMainThread() override {
     TabViewTestBase::SetUpOnMainThread();
-    ExitVerticalTabsMode();
     ResetTabHoverStates();
   }
 
@@ -3091,7 +3065,9 @@ IN_PROC_BROWSER_TEST_P(TabViewTest,
   TabIcon* icon = tab_view->GetTabIconForTesting();
   ASSERT_TRUE(icon);
   ASSERT_FALSE(icon->GetContentsBounds().IsEmpty());
-  ASSERT_EQ(icon->layer(), nullptr);
+  // Wait for any startup loading or favicon animation on the initial tab to
+  // finish before measuring layer creation.
+  ASSERT_TRUE(base::test::RunUntil([&]() { return icon->layer() == nullptr; }));
 
   base::HistogramTester histogram_tester;
 

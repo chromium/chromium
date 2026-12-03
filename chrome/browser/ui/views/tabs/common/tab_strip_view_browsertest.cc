@@ -23,7 +23,7 @@
 #include "chrome/browser/ui/views/tabs/tab/glow_hover_controller.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_close_button.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
-#include "chrome/browser/ui/views/test/vertical_tabs_browser_test_mixin.h"
+#include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "content/public/test/browser_test.h"
 #include "ui/compositor/layer.h"
@@ -38,10 +38,14 @@
 #include "ui/views/view_utils.h"
 
 class TabStripViewBrowserTestBase
-    : public VerticalTabsBrowserTestMixin<InProcessBrowserTest> {
+    : public TabStripBrowserTestMixin<InProcessBrowserTest> {
  public:
   TabStripViewBrowserTestBase() = default;
   ~TabStripViewBrowserTestBase() override = default;
+
+  TabStripOrientation GetInitialOrientation() const override {
+    return orientation();
+  }
 
   virtual TabStripOrientation orientation() const = 0;
 
@@ -52,21 +56,6 @@ class TabStripViewBrowserTestBase
   views::LayoutOrientation layout_orientation() const {
     return is_horizontal() ? views::LayoutOrientation::kHorizontal
                            : views::LayoutOrientation::kVertical;
-  }
-
-  void SetUpOnMainThread() override {
-    VerticalTabsBrowserTestMixin<InProcessBrowserTest>::SetUpOnMainThread();
-    if (is_horizontal()) {
-      ExitVerticalTabsMode();
-    }
-  }
-
-  const std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
-      override {
-    auto enabled = VerticalTabsBrowserTestMixin<
-        InProcessBrowserTest>::GetEnabledFeatures();
-    enabled.push_back({tabs::kTabStripUnification, {}});
-    return enabled;
   }
 
   TabStripView* tab_strip_view() {
@@ -245,7 +234,7 @@ IN_PROC_BROWSER_TEST_P(TabStripViewBrowserTest,
 
   // Once the animation completes, the pending-delete tab view should be removed
   // and the pinned scroll view should collapse to 0 along the main axis.
-  vertical_tab_strip_controller()
+  tab_strip_collection_controller()
       ->animation_coordinator()
       .StopAllAnimationsForTesting();
   RunScheduledLayouts();
@@ -292,7 +281,7 @@ IN_PROC_BROWSER_TEST_P(TabStripViewBrowserTest,
 
   // Once the animation completes, the pending-delete views should be removed
   // and the pinned scroll view should collapse to 0 along the main axis.
-  vertical_tab_strip_controller()
+  tab_strip_collection_controller()
       ->animation_coordinator()
       .StopAllAnimationsForTesting();
   RunScheduledLayouts();
@@ -303,19 +292,11 @@ IN_PROC_BROWSER_TEST_P(TabStripViewBrowserTest,
   EXPECT_EQ(GetMainAxisSize(pinned_tabs_scroll_view()), 0);
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    TabStripViewBrowserTest,
-    testing::Values(TabStripOrientation::kVertical,
-                    TabStripOrientation::kHorizontal),
-    [](const testing::TestParamInfo<TabStripOrientation>& info) {
-      switch (info.param) {
-        case TabStripOrientation::kVertical:
-          return "Vertical";
-        case TabStripOrientation::kHorizontal:
-          return "Horizontal";
-      }
-    });
+INSTANTIATE_TEST_SUITE_P(All,
+                         TabStripViewBrowserTest,
+                         testing::Values(TabStripOrientation::kVertical,
+                                         TabStripOrientation::kHorizontal),
+                         &TabStripOrientationToString);
 
 class HorizontalTabStripViewPinnedSeamBrowserTest
     : public TabStripViewBrowserTestBase {
@@ -352,7 +333,7 @@ class HorizontalTabStripViewPinnedSeamBrowserTest
     ResetTabHoverStates();
     pinned_collection_node()->view()->InvalidateLayout();
     unpinned_collection_node()->view()->InvalidateLayout();
-    vertical_tab_strip_controller()
+    tab_strip_collection_controller()
         ->animation_coordinator()
         .StopAllAnimationsForTesting();
     RunScheduledLayouts();

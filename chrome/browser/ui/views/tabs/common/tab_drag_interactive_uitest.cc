@@ -35,7 +35,7 @@
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
-#include "chrome/browser/ui/views/test/vertical_tabs_interactive_test_mixin.h"
+#include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/web_applications/model/display_override.h"
 #include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
@@ -180,11 +180,14 @@ DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ui::test::PollingStateObserver<int>,
                                     kScrollOffsetPoller);
 
 class TabDragTestBase
-    : public VerticalTabsInteractiveTestMixin<InteractiveBrowserTest> {
+    : public TabStripBrowserTestMixin<InteractiveBrowserTest> {
  public:
   TabDragTestBase() = default;
   ~TabDragTestBase() override = default;
 
+  TabStripOrientation GetInitialOrientation() const override {
+    return orientation();
+  }
   virtual TabStripOrientation orientation() const = 0;
   virtual bool is_rtl() const = 0;
   bool is_horizontal() const {
@@ -194,7 +197,7 @@ class TabDragTestBase
   int TrailingStep() const { return -LeadingStep(); }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
-    VerticalTabsInteractiveTestMixin<InteractiveBrowserTest>::SetUpCommandLine(
+    TabStripBrowserTestMixin<InteractiveBrowserTest>::SetUpCommandLine(
         command_line);
     if (is_rtl()) {
       command_line->AppendSwitchASCII(::switches::kForceUIDirection,
@@ -211,26 +214,7 @@ class TabDragTestBase
     // event ack runs the event may not have been processed.
     aura::Env::set_initial_throttle_input_on_resize_for_testing(false);
 #endif
-    VerticalTabsInteractiveTestMixin<InteractiveBrowserTest>::SetUp();
-  }
-
-  void SetUpOnMainThread() override {
-    if (is_horizontal()) {
-      VerticalTabsBrowserTestMixin<
-          InteractiveBrowserTest>::ExitVerticalTabsMode();
-    } else {
-      VerticalTabsBrowserTestMixin<
-          InteractiveBrowserTest>::EnterVerticalTabsMode();
-    }
-    InteractiveBrowserTest::SetUpOnMainThread();
-  }
-
-  const std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
-      override {
-    auto enabled = VerticalTabsInteractiveTestMixin<
-        InteractiveBrowserTest>::GetEnabledFeatures();
-    enabled.push_back({tabs::kTabStripUnification, {}});
-    return enabled;
+    TabStripBrowserTestMixin<InteractiveBrowserTest>::SetUp();
   }
 
  protected:

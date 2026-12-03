@@ -25,7 +25,7 @@
 #include "chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_bottom_container.h"
 #include "chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.h"
-#include "chrome/browser/ui/views/test/vertical_tabs_browser_test_mixin.h"
+#include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_group.h"
@@ -39,23 +39,16 @@
 #include "ui/views/view_utils.h"
 
 class TabStripLinkDragTest
-    : public VerticalTabsBrowserTestMixin<InProcessBrowserTest>,
+    : public TabStripBrowserTestMixin<InProcessBrowserTest>,
       public testing::WithParamInterface<TabStripOrientation> {
  public:
-  const std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
-      override {
-    return {{tabs::kTabStripUnification, {}}};
+  TabStripOrientation GetInitialOrientation() const override {
+    return GetParam();
   }
 
   void SetUpOnMainThread() override {
-    VerticalTabsBrowserTestMixin<InProcessBrowserTest>::SetUpOnMainThread();
+    TabStripBrowserTestMixin<InProcessBrowserTest>::SetUpOnMainThread();
     Tab::SetShowHoverCardOnMouseHoverForTesting(false);
-
-    if (GetParam() == TabStripOrientation::kHorizontal) {
-      ExitVerticalTabsMode();
-    } else {
-      EnterVerticalTabsMode();
-    }
   }
 
   void EnsureTabCount(int count) {
@@ -342,7 +335,7 @@ IN_PROC_BROWSER_TEST_P(TabStripLinkDragTest, DropInCollapsedGroups) {
   tab_groups::TabGroupId group_id = tab_strip_model()->AddToNewGroup({0, 1});
   const TabGroup* group =
       tab_strip_model()->group_model()->GetTabGroup(group_id);
-  vertical_tab_strip_controller()->ToggleTabGroupCollapsedState(
+  tab_strip_collection_controller()->ToggleTabGroupCollapsedState(
       group, ToggleTabGroupCollapsedStateOrigin::kMenuAction);
   RunScheduledLayouts();
 
@@ -645,7 +638,7 @@ IN_PROC_BROWSER_TEST_P(TabStripLinkDragRTLTest, DropInCollapsedGroups) {
              TabStripUserGestureDetails::GestureType::kOther));
   const TabGroup* group = tab_strip_model()->group_model()->GetTabGroup(
       tab_strip_model()->AddToNewGroup({0, 1}));
-  vertical_tab_strip_controller()->ToggleTabGroupCollapsedState(
+  tab_strip_collection_controller()->ToggleTabGroupCollapsedState(
       group, ToggleTabGroupCollapsedStateOrigin::kMenuAction);
   RunScheduledLayouts();
   auto* collapsed_group = WaitForGroupView(/*collapsed=*/true);

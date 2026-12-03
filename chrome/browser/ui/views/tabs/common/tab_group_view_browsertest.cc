@@ -44,7 +44,7 @@
 #include "chrome/browser/ui/views/tabs/horizontal/horizontal_tab_closing_helper.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
-#include "chrome/browser/ui/views/test/vertical_tabs_browser_test_mixin.h"
+#include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/data_sharing/public/features.h"
 #include "components/tab_groups/tab_group_color.h"
@@ -84,16 +84,15 @@
 #endif
 
 class TabGroupViewTestBase
-    : public VerticalTabsBrowserTestMixin<InProcessBrowserTest> {
+    : public TabStripBrowserTestMixin<InProcessBrowserTest> {
  public:
   const std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
       override {
-    auto enabled = VerticalTabsBrowserTestMixin<
-        InProcessBrowserTest>::GetEnabledFeatures();
+    auto enabled =
+        TabStripBrowserTestMixin<InProcessBrowserTest>::GetEnabledFeatures();
     enabled.push_back({data_sharing::features::kDataSharingFeature, {}});
     enabled.push_back({features::kTabGroupsFocusing, {}});
     enabled.push_back({features::kNonGroupFocus, {}});
-    enabled.push_back({tabs::kTabStripUnification, {}});
     return enabled;
   }
 
@@ -284,16 +283,12 @@ class TabGroupViewTest
     : public TabGroupViewTestBase,
       public testing::WithParamInterface<TabStripOrientation> {
  public:
+  TabStripOrientation GetInitialOrientation() const override {
+    return GetParam();
+  }
   TabStripOrientation orientation() const { return GetParam(); }
   bool is_horizontal() const {
     return orientation() == TabStripOrientation::kHorizontal;
-  }
-
-  void SetUpOnMainThread() override {
-    TabGroupViewTestBase::SetUpOnMainThread();
-    if (is_horizontal()) {
-      ExitVerticalTabsMode();
-    }
   }
 };
 
@@ -497,7 +492,7 @@ IN_PROC_BROWSER_TEST_P(TabGroupViewTest, ShiftGroupPrevious_PastSingleTab) {
   EXPECT_EQ(group, model->GetTabGroupForTab(2));
 
   // Shift the group previous past the first un-grouped tab.
-  vertical_tab_strip_controller()->ShiftGroupPrevious(group);
+  tab_strip_collection_controller()->ShiftGroupPrevious(group);
 
   // Verify the group is now at the beginning.
   EXPECT_EQ(group, model->GetTabGroupForTab(0));
@@ -524,7 +519,7 @@ IN_PROC_BROWSER_TEST_P(TabGroupViewTest, ShiftGroupNext_PastTabGroup) {
   EXPECT_EQ(group_b, model->GetTabGroupForTab(3));
 
   // Shift Group A next, skipping group_b.
-  vertical_tab_strip_controller()->ShiftGroupNext(group_a);
+  tab_strip_collection_controller()->ShiftGroupNext(group_a);
 
   // Verify the groups swapped positions: [Group B (0, 1)], [Group A (2, 3)]
   EXPECT_EQ(group_b, model->GetTabGroupForTab(0));
@@ -549,7 +544,7 @@ IN_PROC_BROWSER_TEST_P(TabGroupViewTest, ShiftGroupPrevious_AlreadyAtFirst) {
   EXPECT_FALSE(model->GetTabGroupForTab(2).has_value());
 
   // Attempt to shift the group previous when it is already at the first index.
-  vertical_tab_strip_controller()->ShiftGroupPrevious(group);
+  tab_strip_collection_controller()->ShiftGroupPrevious(group);
 
   // Verify the group has not moved ([Grouped Tab 0, Grouped Tab 1], [Ungrouped
   // Tab 2]).
@@ -574,7 +569,7 @@ IN_PROC_BROWSER_TEST_P(TabGroupViewTest, ShiftGroupNext_AlreadyAtLast) {
   EXPECT_EQ(group, model->GetTabGroupForTab(2));
 
   // Attempt to shift the group next when it is already at the last index.
-  vertical_tab_strip_controller()->ShiftGroupNext(group);
+  tab_strip_collection_controller()->ShiftGroupNext(group);
 
   // Verify the group has not moved ([Ungrouped Tab 0], [Grouped Tab 1, Grouped
   // Tab 2]).
@@ -1029,21 +1024,18 @@ IN_PROC_BROWSER_TEST_P(TabGroupViewTest,
   EXPECT_NE(browser_widget->user_color_override(), std::nullopt);
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    TabGroupViewTest,
-    testing::Values(TabStripOrientation::kVertical,
-                    TabStripOrientation::kHorizontal),
-    [](const testing::TestParamInfo<TabStripOrientation>& info) {
-      switch (info.param) {
-        case TabStripOrientation::kVertical:
-          return "Vertical";
-        case TabStripOrientation::kHorizontal:
-          return "Horizontal";
-      }
-    });
+INSTANTIATE_TEST_SUITE_P(All,
+                         TabGroupViewTest,
+                         testing::Values(TabStripOrientation::kVertical,
+                                         TabStripOrientation::kHorizontal),
+                         &TabStripOrientationToString);
 
-class VerticalTabGroupViewBrowserTest : public TabGroupViewTestBase {};
+class VerticalTabGroupViewBrowserTest : public TabGroupViewTestBase {
+ public:
+  TabStripOrientation GetInitialOrientation() const override {
+    return TabStripOrientation::kVertical;
+  }
+};
 
 IN_PROC_BROWSER_TEST_F(VerticalTabGroupViewBrowserTest,
                        HeaderCollapseIconUpdatesWithCollapseState) {

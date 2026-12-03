@@ -9,6 +9,7 @@ if (!is_android) {
     sources = [
       "split_view_browser_test_mixin.h",
       "split_view_interactive_test_mixin.h",
+      "tab_strip_browser_test_mixin.h",
       "tab_strip_interactive_test_mixin.h",
       "vertical_tabs_browser_test_mixin.h",
       "vertical_tabs_interactive_test_mixin.h",
@@ -20,7 +21,6 @@ if (!is_android) {
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:browser_element_identifiers",
       "//chrome/browser/ui:ui_features",
-      "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/tabs",
       "//chrome/browser/ui/tabs:features",
       "//chrome/browser/ui/tabs/tab_strip_api",

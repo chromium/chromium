@@ -7,8 +7,7 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/tabs/shared/new_tab_button_menu_model.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
-#include "chrome/browser/ui/views/test/vertical_tabs_browser_test_mixin.h"
-#include "chrome/browser/ui/views/test/vertical_tabs_interactive_test_mixin.h"
+#include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "content/public/test/browser_test.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -20,32 +19,18 @@
 #include "ui/views/view.h"
 
 class SplitTabViewInteractiveUiTest
-    : public VerticalTabsInteractiveTestMixin<InteractiveBrowserTest>,
+    : public TabStripBrowserTestMixin<InteractiveBrowserTest>,
       public testing::WithParamInterface<TabStripOrientation> {
  public:
   SplitTabViewInteractiveUiTest() = default;
   ~SplitTabViewInteractiveUiTest() override = default;
 
+  TabStripOrientation GetInitialOrientation() const override {
+    return GetParam();
+  }
   TabStripOrientation orientation() const { return GetParam(); }
   bool is_horizontal() const {
     return orientation() == TabStripOrientation::kHorizontal;
-  }
-
-  void SetUpOnMainThread() override {
-    VerticalTabsInteractiveTestMixin<
-        InteractiveBrowserTest>::SetUpOnMainThread();
-    if (is_horizontal()) {
-      VerticalTabsBrowserTestMixin<
-          InteractiveBrowserTest>::ExitVerticalTabsMode();
-    }
-  }
-
-  const std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
-      override {
-    auto enabled = VerticalTabsInteractiveTestMixin<
-        InteractiveBrowserTest>::GetEnabledFeatures();
-    enabled.push_back({tabs::kTabStripUnification, {}});
-    return enabled;
   }
 
  private:
@@ -119,16 +104,8 @@ IN_PROC_BROWSER_TEST_P(SplitTabViewInteractiveUiTest,
   EXPECT_TRUE(browser_view->IsInSplitView());
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    SplitTabViewInteractiveUiTest,
-    testing::Values(TabStripOrientation::kVertical,
-                    TabStripOrientation::kHorizontal),
-    [](const testing::TestParamInfo<TabStripOrientation>& info) {
-      switch (info.param) {
-        case TabStripOrientation::kVertical:
-          return "Vertical";
-        case TabStripOrientation::kHorizontal:
-          return "Horizontal";
-      }
-    });
+INSTANTIATE_TEST_SUITE_P(All,
+                         SplitTabViewInteractiveUiTest,
+                         testing::Values(TabStripOrientation::kVertical,
+                                         TabStripOrientation::kHorizontal),
+                         &TabStripOrientationToString);
