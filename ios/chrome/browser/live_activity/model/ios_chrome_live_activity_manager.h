@@ -14,22 +14,22 @@
 #import "components/keyed_service/core/keyed_service.h"
 #import "ios/chrome/browser/live_activity/public/constants.h"
 
-@class LiveActivityHandler;
 @class LiveActivityObserverBridge;
 
-// Feature-agnostic profile-scoped `KeyedService` that owns the Swift
-// `@MainActor` `LiveActivityHandler` and dispatches lifecycle notifications to
+@protocol LiveActivityHandling;
+
+// Feature-agnostic `KeyedService` that owns a `@MainActor`
+// `LiveActivityHandling` handler and dispatches lifecycle notifications to
 // registered C++ `Observer`s.
 class IOSChromeLiveActivityManager : public KeyedService {
  public:
-  // Interface for observing profile-scoped `ActivityKit` Live Activity
-  // lifecycle events. Each `activity_id` (the `ActivityKit` `Activity.id`
-  // UUID) maps 1:1 to a single `Activity<T>` instance for one
-  // `LiveActivityFeature`. `feature` routes events across features (including
-  // start failures with no `activity_id`, initial starts before an observer
-  // learns `activity_id`, cold-start/idle transitions, and post-clear
-  // background completions), while `activity_id` disambiguates successive
-  // instances for the same `feature`.
+  // Interface for observing `ActivityKit` Live Activity lifecycle events. Each
+  // `activity_id` (the `ActivityKit` `Activity.id` UUID) maps 1:1 to a single
+  // `Activity<T>` instance for one `LiveActivityFeature`. `feature` routes
+  // events across features (including start failures with no `activity_id`,
+  // initial starts before an observer learns `activity_id`, cold-start/idle
+  // transitions, and post-clear background completions), while `activity_id`
+  // disambiguates successive instances for the same `feature`.
   class Observer : public base::CheckedObserver {
    public:
     // Called when a Live Activity for `feature` starts or updates with
@@ -57,7 +57,7 @@ class IOSChromeLiveActivityManager : public KeyedService {
         LiveActivityOutcome outcome) {}
   };
 
-  explicit IOSChromeLiveActivityManager(std::string_view profile_name);
+  explicit IOSChromeLiveActivityManager(id<LiveActivityHandling> handler);
   IOSChromeLiveActivityManager(const IOSChromeLiveActivityManager&) = delete;
   IOSChromeLiveActivityManager& operator=(const IOSChromeLiveActivityManager&) =
       delete;
@@ -70,9 +70,9 @@ class IOSChromeLiveActivityManager : public KeyedService {
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
 
-  // Returns the profile-scoped Swift `LiveActivityHandler` vending
-  // feature-specific Live Activity managers, or `nil` after `Shutdown()`.
-  LiveActivityHandler* GetLiveActivityHandler() const;
+  // Returns the `LiveActivityHandling` handler vending feature-specific Live
+  // Activity managers, or `nil` after `Shutdown()`.
+  id<LiveActivityHandling> GetLiveActivityHandler() const;
 
   // Called by `LiveActivityObserverBridge` when a Live Activity for `feature`
   // starts or updates with `activity_id`.
@@ -102,11 +102,11 @@ class IOSChromeLiveActivityManager : public KeyedService {
   // destruction (e.g., via `base::ScopedObservation` reset in `Shutdown()`).
   base::ObserverList<Observer, /*check_empty=*/true> observers_;
 
-  // Swift `@MainActor` Live Activity hub owned by this manager, shut down and
+  // `@MainActor` Live Activity handler owned by this manager, shut down and
   // cleared in `Shutdown()`.
-  LiveActivityHandler* handler_ = nil;
+  id<LiveActivityHandling> handler_ = nil;
 
-  // Objective-C observer bridge forwarding `LiveActivityHandler` lifecycle
+  // Objective-C observer bridge forwarding `LiveActivityHandling` lifecycle
   // callbacks to `observers_`, disconnected and cleared in `Shutdown()`.
   LiveActivityObserverBridge* observer_bridge_ = nil;
 };

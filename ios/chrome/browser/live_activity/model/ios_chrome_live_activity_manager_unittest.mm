@@ -9,6 +9,7 @@
 
 #import "base/scoped_observation.h"
 #import "base/test/scoped_feature_list.h"
+#import "ios/chrome/browser/live_activity/model/fake_live_activity_handler.h"
 #import "ios/chrome/browser/live_activity/model/live_activity_observer_bridge.h"
 #import "ios/chrome/browser/live_activity/model/live_activity_swift.h"
 #import "ios/chrome/browser/live_activity/public/features.h"
@@ -53,7 +54,8 @@ class IOSChromeLiveActivityManagerTest : public PlatformTest {
  protected:
   void SetUp() override {
     PlatformTest::SetUp();
-    manager_.emplace("TestProfile");
+    manager_.emplace(
+        [[LiveActivityHandler alloc] initWithProfileName:@"TestProfile"]);
   }
 
   void TearDown() override {
@@ -82,7 +84,7 @@ TEST_F(IOSChromeLiveActivityManagerTest,
       observation(&observer);
   observation.Observe(&*manager_);
 
-  LiveActivityHandler* handler = manager_->GetLiveActivityHandler();
+  id<LiveActivityHandling> handler = manager_->GetLiveActivityHandler();
   ASSERT_NE(handler, nil);
   EXPECT_NSEQ(handler.profileName, @"TestProfile");
 
@@ -143,6 +145,37 @@ TEST_F(IOSChromeLiveActivityManagerTest,
   EXPECT_EQ(handler.observer, nil);
   [handler activityDidStartWithFeature:LiveActivityFeatureObjCFirstRunOnboarding
                             activityID:kTestActivityID];
+}
+
+// Tests that `IOSChromeLiveActivityManager` accepts an injected
+// `FakeLiveActivityHandler`, forwards its observer callbacks, and shuts it down
+// on `Shutdown()`.
+TEST_F(IOSChromeLiveActivityManagerTest,
+       InjectedFakeHandlerForwardsCallbacksAndShutsDown) {
+  FakeLiveActivityHandler* fake_handler =
+      [[FakeLiveActivityHandler alloc] initWithProfileName:@"FakeProfile"];
+  IOSChromeLiveActivityManager fake_manager(fake_handler);
+
+  testing::StrictMock<MockLiveActivityObserver> observer;
+  base::ScopedObservation<IOSChromeLiveActivityManager,
+                          IOSChromeLiveActivityManager::Observer>
+      observation(&observer);
+  observation.Observe(&fake_manager);
+
+  EXPECT_EQ(fake_manager.GetLiveActivityHandler(), fake_handler);
+  EXPECT_NSEQ(fake_manager.GetLiveActivityHandler().profileName,
+              @"FakeProfile");
+  EXPECT_CALL(observer, OnLiveActivityDidStart(
+                            LiveActivityFeature::kFirstRunOnboarding, kID));
+  [fake_handler
+      activityDidStartWithFeature:LiveActivityFeatureObjCFirstRunOnboarding
+                       activityID:kTestActivityID];
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  fake_manager.Shutdown();
+  EXPECT_TRUE(fake_handler.shutdownCalled);
+  EXPECT_EQ(fake_handler.observer, nil);
+  EXPECT_EQ(fake_manager.GetLiveActivityHandler(), nil);
 }
 
 }  // namespace

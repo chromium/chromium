@@ -17,6 +17,7 @@
 #import "ios/chrome/browser/first_run/live_activity/model/first_run_live_activity_service.h"
 #import "ios/chrome/browser/first_run/live_activity/public/features.h"
 #import "ios/chrome/browser/first_run/live_activity/public/first_run_live_activity_constants.h"
+#import "ios/chrome/browser/live_activity/model/fake_live_activity_handler.h"
 #import "ios/chrome/browser/live_activity/model/ios_chrome_live_activity_manager.h"
 #import "ios/chrome/browser/live_activity/public/features.h"
 #import "ios/chrome/browser/screen/ui_bundled/screen_provider+protected.h"
@@ -65,7 +66,7 @@ class FirstRunLiveActivityHelperTest : public PlatformTest {
   void SetUp() override {
     PlatformTest::SetUp();
     local_state_.registry()->RegisterBooleanPref(prefs::kEulaAccepted, false);
-    live_activity_manager_.emplace("TestProfile");
+    live_activity_manager_.emplace([[FakeLiveActivityHandler alloc] init]);
     live_activity_service_.emplace(&*live_activity_manager_);
   }
 

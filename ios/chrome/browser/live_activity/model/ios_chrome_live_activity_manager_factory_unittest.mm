@@ -9,6 +9,7 @@
 
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
+#import "ios/chrome/browser/live_activity/model/fake_live_activity_handler.h"
 #import "ios/chrome/browser/live_activity/model/ios_chrome_live_activity_manager.h"
 #import "ios/chrome/browser/live_activity/model/live_activity_swift.h"
 #import "ios/chrome/browser/live_activity/public/features.h"
@@ -23,6 +24,14 @@ namespace {
 // Unit tests for `IOSChromeLiveActivityManagerFactory`.
 class IOSChromeLiveActivityManagerFactoryTest : public PlatformTest {
  protected:
+  std::unique_ptr<TestProfileIOS> BuildProfileWithTestingFactory(
+      IOSChromeLiveActivityManagerFactory::TestingFactory factory) {
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(
+        IOSChromeLiveActivityManagerFactory::GetInstance(), std::move(factory));
+    return std::move(builder).Build();
+  }
+
   web::WebTaskEnvironment task_environment_;
 };
 
@@ -45,11 +54,8 @@ TEST_F(IOSChromeLiveActivityManagerFactoryTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndDisableFeature(kIOSLiveActivityManager);
 
-  TestProfileIOS::Builder builder;
-  builder.AddTestingFactory(
-      IOSChromeLiveActivityManagerFactory::GetInstance(),
+  std::unique_ptr<TestProfileIOS> profile = BuildProfileWithTestingFactory(
       IOSChromeLiveActivityManagerFactory::GetDefaultFactory());
-  std::unique_ptr<TestProfileIOS> profile = std::move(builder).Build();
 
   EXPECT_EQ(IOSChromeLiveActivityManagerFactory::GetForProfile(*profile),
             nullptr);
@@ -64,11 +70,8 @@ TEST_F(IOSChromeLiveActivityManagerFactoryTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(kIOSLiveActivityManager);
 
-  TestProfileIOS::Builder builder;
-  builder.AddTestingFactory(
-      IOSChromeLiveActivityManagerFactory::GetInstance(),
+  std::unique_ptr<TestProfileIOS> profile = BuildProfileWithTestingFactory(
       IOSChromeLiveActivityManagerFactory::GetDefaultFactory());
-  std::unique_ptr<TestProfileIOS> profile = std::move(builder).Build();
 
   EXPECT_NE(
       IOSChromeLiveActivityManagerFactory::GetForProfileIfExists(*profile),
@@ -86,6 +89,40 @@ TEST_F(IOSChromeLiveActivityManagerFactoryTest,
               IOSChromeLiveActivityManagerFactory::GetDefaultFactory()}});
   EXPECT_EQ(IOSChromeLiveActivityManagerFactory::GetForProfile(*otr_profile),
             nullptr);
+}
+
+// Tests that `CreateFakeLiveActivityManagerFactory` returns `nullptr` when
+// `kIOSLiveActivityManager` is disabled.
+TEST_F(IOSChromeLiveActivityManagerFactoryTest,
+       CreateFakeFactoryReturnsNullWhenFeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kIOSLiveActivityManager);
+
+  FakeLiveActivityHandler* fake_handler =
+      [[FakeLiveActivityHandler alloc] init];
+  std::unique_ptr<TestProfileIOS> profile = BuildProfileWithTestingFactory(
+      CreateFakeLiveActivityManagerFactory(fake_handler));
+
+  EXPECT_EQ(IOSChromeLiveActivityManagerFactory::GetForProfile(*profile),
+            nullptr);
+}
+
+// Tests that `CreateFakeLiveActivityManagerFactory` injects the fake handler
+// when `kIOSLiveActivityManager` is enabled.
+TEST_F(IOSChromeLiveActivityManagerFactoryTest,
+       CreateFakeFactoryInjectsHandlerWhenFeatureEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kIOSLiveActivityManager);
+
+  FakeLiveActivityHandler* fake_handler =
+      [[FakeLiveActivityHandler alloc] init];
+  std::unique_ptr<TestProfileIOS> profile = BuildProfileWithTestingFactory(
+      CreateFakeLiveActivityManagerFactory(fake_handler));
+
+  IOSChromeLiveActivityManager* manager =
+      IOSChromeLiveActivityManagerFactory::GetForProfile(*profile);
+  ASSERT_NE(manager, nullptr);
+  EXPECT_EQ(manager->GetLiveActivityHandler(), fake_handler);
 }
 
 }  // namespace

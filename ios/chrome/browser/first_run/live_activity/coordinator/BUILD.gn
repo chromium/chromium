@@ -34,6 +34,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/first_run/live_activity/public",
     "//ios/chrome/browser/first_run/live_activity/public:features",
     "//ios/chrome/browser/live_activity/model",
+    "//ios/chrome/browser/live_activity/model:test_support",
     "//ios/chrome/browser/live_activity/public:features",
     "//ios/chrome/browser/screen/ui_bundled:screen_provider",
     "//ios/chrome/browser/screen/ui_bundled:screen_provider_protected",

@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import "base/apple/foundation_util.h"
 #import "ios/chrome/browser/live_activity/model/live_activity_swift.h"
 #import "ios/chrome/browser/live_activity/public/constants.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -49,7 +50,9 @@ TEST_F(LiveActivityHandlerTest, ExposesProfileNameAndFirstRunManager) {
       [[LiveActivityHandler alloc] initWithProfileName:kTestProfileName];
   EXPECT_NSEQ(handler.profileName, kTestProfileName);
 
-  FirstRunLiveActivityManager* first_run_manager = handler.firstRunManager;
+  FirstRunLiveActivityManager* first_run_manager =
+      base::apple::ObjCCastStrict<FirstRunLiveActivityManager>(
+          handler.firstRunManager);
   ASSERT_NE(first_run_manager, nil);
   EXPECT_EQ(first_run_manager, handler.firstRunManager);
   EXPECT_NSEQ(first_run_manager.profileName, kTestProfileName);

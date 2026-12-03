@@ -5,18 +5,17 @@
 #import "ios/chrome/browser/live_activity/model/ios_chrome_live_activity_manager.h"
 
 #import "base/check.h"
-#import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/live_activity/model/live_activity_observer_bridge.h"
 #import "ios/chrome/browser/live_activity/model/live_activity_swift.h"
 #import "ios/chrome/browser/live_activity/public/features.h"
 
 IOSChromeLiveActivityManager::IOSChromeLiveActivityManager(
-    std::string_view profile_name)
-    : handler_([[LiveActivityHandler alloc]
-          initWithProfileName:base::SysUTF8ToNSString(profile_name)]),
+    id<LiveActivityHandling> handler)
+    : handler_(handler),
       observer_bridge_(
           [[LiveActivityObserverBridge alloc] initWithManager:this]) {
   CHECK(IsIOSLiveActivityManagerEnabled());
+  CHECK(handler_);
   handler_.observer = observer_bridge_;
 }
 
@@ -41,7 +40,7 @@ void IOSChromeLiveActivityManager::RemoveObserver(Observer* observer) {
   observers_.RemoveObserver(observer);
 }
 
-LiveActivityHandler* IOSChromeLiveActivityManager::GetLiveActivityHandler()
+id<LiveActivityHandling> IOSChromeLiveActivityManager::GetLiveActivityHandler()
     const {
   return handler_;
 }

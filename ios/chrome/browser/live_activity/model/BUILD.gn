@@ -36,6 +36,21 @@ source_set("model") {
   ]
 }
 
+source_set("test_support") {
+  testonly = true
+  sources = [
+    "fake_live_activity_handler.h",
+    "fake_live_activity_handler.mm",
+  ]
+  public_deps = [ ":model" ]
+  deps = [
+    "//base",
+    "//components/keyed_service/core",
+    "//ios/chrome/browser/live_activity/public:features",
+  ]
+  frameworks = [ "Foundation.framework" ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
@@ -46,6 +61,7 @@ source_set("unit_tests") {
   deps = [
     ":live_activity_swift",
     ":model",
+    ":test_support",
     "//base",
     "//base/test:test_support",
     "//ios/chrome/browser/live_activity/public",

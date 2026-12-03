@@ -4,13 +4,32 @@
 
 import Foundation
 
-// Profile-scoped Swift hub owned by `IOSChromeLiveActivityManager` that vends
-// feature-specific Live Activity managers and forwards lifecycle events to its
-// `observer`.
+// Live Activity hub vending feature-specific Live Activity managers and
+// forwarding lifecycle events to its `observer`.
+@objc(LiveActivityHandling)
+@MainActor
+public protocol LiveActivityHandling: LiveActivityObserver {
+  // Originating `ProfileIOS` name used for Multi-Profile (MIM) attribution.
+  var profileName: String { get }
+
+  // Weakly held observer notified of Live Activity lifecycle events.
+  var observer: (any LiveActivityObserver)? { get set }
+
+  // Feature manager for the First Run Experience (FRE) Onboarding Live
+  // Activity, or `nil` after `shutdown()`.
+  var firstRunManager: (any FirstRunLiveActivityManaging)? { get }
+
+  // Shuts down and releases any instantiated feature managers, clears
+  // `observer`, and causes subsequent feature-manager accesses to return `nil`.
+  func shutdown()
+}
+
+// Swift hub owned by `IOSChromeLiveActivityManager` that vends feature-specific
+// Live Activity managers and forwards lifecycle events to its `observer`.
 @objc(LiveActivityHandler)
 @objcMembers
 @MainActor
-public final class LiveActivityHandler: NSObject, LiveActivityObserver {
+public final class LiveActivityHandler: NSObject, LiveActivityHandling {
   // Originating `ProfileIOS` name used for Multi-Profile (MIM) attribution.
   public let profileName: String
 
@@ -25,7 +44,7 @@ public final class LiveActivityHandler: NSObject, LiveActivityObserver {
 
   // Feature manager for the First Run Experience (FRE) Onboarding Live
   // Activity, lazily created on first access, or `nil` after `shutdown()`.
-  public var firstRunManager: FirstRunLiveActivityManager? {
+  public var firstRunManager: (any FirstRunLiveActivityManaging)? {
     guard !isShutdown else { return nil }
     if let manager = cachedFirstRunManager {
       return manager
