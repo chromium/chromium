@@ -75,27 +75,42 @@ action("remoting_me2me_host_archive") {
            # bundle by remoting_postflight.sh.
            "PrivilegedHelperTools/$me2me_host_bundle_name/Contents/MacOS/$native_messaging_host_bundle_name/Contents/Resources/icudtl.dat",
            "PrivilegedHelperTools/$me2me_host_bundle_name/Contents/MacOS/$remote_assistance_host_bundle_name/Contents/Resources/icudtl.dat",
-           "--defs",
-           "VERSION=$chrome_version_full",
-           "VERSION_SHORT=$chrome_version_major.$chrome_version_minor.$chrome_version_build",
-           "VERSION_MAJOR=$chrome_version_major",
-           "VERSION_MINOR=$chrome_version_minor",
-           "HOST_NAME=$host_name",
-           "HOST_BUNDLE_NAME=$me2me_host_bundle_name",
-           "HOST_LEGACY_BUNDLE_NAME=$me2me_host_legacy_bundle_name",
-           "HOST_SERVICE_NAME=$host_service_name",
-           "HOST_UNINSTALLER_NAME=$host_uninstaller_name",
-           "HOST_PKG=$host_name",
-           "HOST_SERVICE_PKG=$host_service_name_nospace",
-           "HOST_UNINSTALLER_PKG=$host_uninstaller_name_nospace",
-           "BUNDLE_ID_HOST=$bundle_prefix.$host_name_nospace",
-           "BUNDLE_ID_HOST_SERVICE=$bundle_prefix.$host_service_name_nospace",
-           "BUNDLE_ID_HOST_UNINSTALLER=$bundle_prefix.$host_uninstaller_name_nospace",
-           "DMG_VOLUME_NAME=$host_name $chrome_version_full",
-           "DMG_FILE_NAME=$host_name_nospace-$chrome_version_full",
-           "NATIVE_MESSAGING_HOST_BUNDLE_NAME=$native_messaging_host_bundle_name",
-           "REMOTE_ASSISTANCE_HOST_BUNDLE_NAME=$remote_assistance_host_bundle_name",
          ]
+
+  if (!is_official_build) {
+    # Non-official builds bundle libremoting_core.dylib into the nested app
+    # bundles so they can run standalone from the build output directory.
+    # Strip the duplicate copies from the installer archive so they share the
+    # parent bundle's signed copy via @executable_path/../../.., matching
+    # official builds.
+    args += [
+      "PrivilegedHelperTools/$me2me_host_bundle_name/Contents/MacOS/$native_messaging_host_bundle_name/Contents/MacOS/libremoting_core.dylib",
+      "PrivilegedHelperTools/$me2me_host_bundle_name/Contents/MacOS/$remote_assistance_host_bundle_name/Contents/MacOS/libremoting_core.dylib",
+    ]
+  }
+
+  args += [
+    "--defs",
+    "VERSION=$chrome_version_full",
+    "VERSION_SHORT=$chrome_version_major.$chrome_version_minor.$chrome_version_build",
+    "VERSION_MAJOR=$chrome_version_major",
+    "VERSION_MINOR=$chrome_version_minor",
+    "HOST_NAME=$host_name",
+    "HOST_BUNDLE_NAME=$me2me_host_bundle_name",
+    "HOST_LEGACY_BUNDLE_NAME=$me2me_host_legacy_bundle_name",
+    "HOST_SERVICE_NAME=$host_service_name",
+    "HOST_UNINSTALLER_NAME=$host_uninstaller_name",
+    "HOST_PKG=$host_name",
+    "HOST_SERVICE_PKG=$host_service_name_nospace",
+    "HOST_UNINSTALLER_PKG=$host_uninstaller_name_nospace",
+    "BUNDLE_ID_HOST=$bundle_prefix.$host_name_nospace",
+    "BUNDLE_ID_HOST_SERVICE=$bundle_prefix.$host_service_name_nospace",
+    "BUNDLE_ID_HOST_UNINSTALLER=$bundle_prefix.$host_uninstaller_name_nospace",
+    "DMG_VOLUME_NAME=$host_name $chrome_version_full",
+    "DMG_FILE_NAME=$host_name_nospace-$chrome_version_full",
+    "NATIVE_MESSAGING_HOST_BUNDLE_NAME=$native_messaging_host_bundle_name",
+    "REMOTE_ASSISTANCE_HOST_BUNDLE_NAME=$remote_assistance_host_bundle_name",
+  ]
 
   deps = [
     ":remoting_host_uninstaller",
