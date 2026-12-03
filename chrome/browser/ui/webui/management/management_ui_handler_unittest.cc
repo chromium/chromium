@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/json/json_reader.h"
 #include "base/memory/raw_ptr.h"
@@ -38,6 +39,7 @@
 #include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/enterprise/connectors/core/common.h"
 #include "components/enterprise/connectors/core/connectors_prefs.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/enterprise/net/core/features.h"
 #include "components/enterprise/net/core/prefs.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
@@ -1921,9 +1923,9 @@ TEST_F(ManagementUIHandlerTests, ThreatReportingInfo) {
                           chrome_policies);
   SetConnectorPolicyValue(policy::key::kOnFileDownloadedEnterpriseConnector,
                           "[]", chrome_policies);
-#if !BUILDFLAG(IS_ANDROID)
   SetConnectorPolicyValue(policy::key::kOnBulkDataEntryEnterpriseConnector,
                           "[]", chrome_policies);
+#if !BUILDFLAG(IS_ANDROID)
   SetConnectorPolicyValue(policy::key::kOnDataCopiedEnterpriseConnector, "[]",
                           chrome_policies);
   SetConnectorPolicyValue(policy::key::kOnPrintEnterpriseConnector, "[]",
@@ -1953,10 +1955,10 @@ TEST_F(ManagementUIHandlerTests, ThreatReportingInfo) {
   enterprise_connectors::test::SetAnalysisConnector(
       profile_->GetPrefs(), enterprise_connectors::FILE_DOWNLOADED,
       "[{\"service_provider\":\"google\"}]");
-#if !BUILDFLAG(IS_ANDROID)
   enterprise_connectors::test::SetAnalysisConnector(
       profile_->GetPrefs(), enterprise_connectors::BULK_DATA_ENTRY,
       "[{\"service_provider\":\"google\"}]");
+#if !BUILDFLAG(IS_ANDROID)
   enterprise_connectors::test::SetAnalysisConnector(
       profile_->GetPrefs(), enterprise_connectors::DATA_COPIED,
       "[{\"service_provider\":\"google\"}]");
@@ -1994,7 +1996,11 @@ TEST_F(ManagementUIHandlerTests, ThreatReportingInfo) {
 #if BUILDFLAG(IS_CHROMEOS)
   const size_t expected_size = 9u;
 #elif BUILDFLAG(IS_ANDROID)
-  const size_t expected_size = 5u;
+  const size_t expected_size =
+      base::FeatureList::IsEnabled(
+          enterprise_connectors::kEnableBulkDataEntryAndroid)
+          ? 6u
+          : 5u;
 #else
   const size_t expected_size = 8u;
 #endif
@@ -2016,7 +2022,15 @@ TEST_F(ManagementUIHandlerTests, ThreatReportingInfo) {
     value.Set("permission", kManagementOnFileDownloadedVisibleData);
     expected_info.Append(std::move(value));
   }
-#if !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_ANDROID)
+  if (base::FeatureList::IsEnabled(
+          enterprise_connectors::kEnableBulkDataEntryAndroid)) {
+    base::DictValue value;
+    value.Set("title", kManagementOnBulkDataEntryEvent);
+    value.Set("permission", kManagementOnBulkDataEntryVisibleData);
+    expected_info.Append(std::move(value));
+  }
+#else
   {
     base::DictValue value;
     value.Set("title", kManagementOnBulkDataEntryEvent);
@@ -2065,6 +2079,47 @@ TEST_F(ManagementUIHandlerTests, ThreatReportingInfo) {
 
   EXPECT_EQ(expected_info, *info.FindList("info"));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(ManagementUIHandlerTests,
+       ThreatReportingInfo_BulkDataEntryAndroidDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      enterprise_connectors::kEnableBulkDataEntryAndroid);
+  ResetTestConfig();
+  ASSERT_TRUE(SetUpProfileAndHandler());
+
+  policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("fake-token"));
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(), enterprise_connectors::BULK_DATA_ENTRY,
+      "[{\"service_provider\":\"google\"}]");
+
+  base::DictValue info = handler_.GetThreatProtectionInfo(profile_);
+  EXPECT_TRUE(info.FindList("info")->empty());
+}
+
+TEST_F(ManagementUIHandlerTests,
+       ThreatReportingInfo_BulkDataEntryAndroidEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      enterprise_connectors::kEnableBulkDataEntryAndroid);
+  ResetTestConfig();
+  ASSERT_TRUE(SetUpProfileAndHandler());
+
+  policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("fake-token"));
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(), enterprise_connectors::BULK_DATA_ENTRY,
+      "[{\"service_provider\":\"google\"}]");
+
+  base::ListValue expected_info;
+  expected_info.Append(
+      base::DictValue()
+          .Set("title", kManagementOnBulkDataEntryEvent)
+          .Set("permission", kManagementOnBulkDataEntryVisibleData));
+
+  base::DictValue info = handler_.GetThreatProtectionInfo(profile_);
+  EXPECT_EQ(expected_info, *info.FindList("info"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 TEST_F(ManagementUIHandlerTests, ThreatReportingInfo_SecureGateway) {
   ResetTestConfig();

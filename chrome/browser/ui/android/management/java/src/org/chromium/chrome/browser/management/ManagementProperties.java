@@ -69,6 +69,17 @@ class ManagementProperties {
             DOWNLOAD_ENTERPRISE_SCAN_DESCRIPTION_TEXT =
                     new PropertyModel.WritableObjectPropertyKey<>();
 
+    public static final PropertyModel.ReadableBooleanPropertyKey
+            BULK_DATA_ENTRY_ENTERPRISE_SCAN_ENABLED =
+                    new PropertyModel.ReadableBooleanPropertyKey();
+
+    public static final PropertyModel.ReadableObjectPropertyKey<SpannableStringBuilder>
+            BULK_DATA_ENTRY_ENTERPRISE_SCAN_TEXT = new PropertyModel.ReadableObjectPropertyKey<>();
+
+    public static final PropertyModel.ReadableObjectPropertyKey<SpannableStringBuilder>
+            BULK_DATA_ENTRY_ENTERPRISE_SCAN_DESCRIPTION_TEXT =
+                    new PropertyModel.ReadableObjectPropertyKey<>();
+
     public static final PropertyKey[] ALL_KEYS = {
         TITLE,
         BROWSER_IS_MANAGED,
@@ -88,5 +99,8 @@ class ManagementProperties {
         DOWNLOAD_ENTERPRISE_SCAN_ENABLED,
         DOWNLOAD_ENTERPRISE_SCAN_TEXT,
         DOWNLOAD_ENTERPRISE_SCAN_DESCRIPTION_TEXT,
+        BULK_DATA_ENTRY_ENTERPRISE_SCAN_ENABLED,
+        BULK_DATA_ENTRY_ENTERPRISE_SCAN_TEXT,
+        BULK_DATA_ENTRY_ENTERPRISE_SCAN_DESCRIPTION_TEXT,
     };
 }

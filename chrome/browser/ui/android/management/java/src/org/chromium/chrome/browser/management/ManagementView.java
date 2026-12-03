@@ -51,6 +51,8 @@ public class ManagementView extends ScrollView {
     @VisibleForTesting TextView mThreatProtectionPageVisitedDescription;
     @VisibleForTesting TextView mThreatProtectionDownload;
     @VisibleForTesting TextView mThreatProtectionDownloadDescription;
+    @VisibleForTesting TextView mThreatProtectionBulkDataEntry;
+    @VisibleForTesting TextView mThreatProtectionBulkDataEntryDescription;
 
     private @Nullable UiConfig mUiConfig;
 
@@ -100,6 +102,9 @@ public class ManagementView extends ScrollView {
         mThreatProtectionDownload = findViewById(R.id.threat_protection_download);
         mThreatProtectionDownloadDescription =
                 findViewById(R.id.threat_protection_download_description);
+        mThreatProtectionBulkDataEntry = findViewById(R.id.threat_protection_bulk_data_entry);
+        mThreatProtectionBulkDataEntryDescription =
+                findViewById(R.id.threat_protection_bulk_data_entry_description);
 
         // Set default management status.
         setManagementNotice(/* isBrowserManaged= */ false, /* isProfileManaged= */ false);
@@ -111,6 +116,7 @@ public class ManagementView extends ScrollView {
         mThreatProtectionSecurityEvent.setEnabled(false);
         mThreatProtectionPageVisited.setEnabled(false);
         mThreatProtectionDownload.setEnabled(false);
+        mThreatProtectionBulkDataEntry.setEnabled(false);
 
         adjustThreatProtectionView();
 
@@ -195,7 +201,8 @@ public class ManagementView extends ScrollView {
     public boolean isThreatProtectionEnabled() {
         return mThreatProtectionSecurityEvent.isEnabled()
                 || mThreatProtectionPageVisited.isEnabled()
-                || mThreatProtectionDownload.isEnabled();
+                || mThreatProtectionDownload.isEnabled()
+                || mThreatProtectionBulkDataEntry.isEnabled();
     }
 
     public void setSecurityEventReportingEnabled(boolean isEnabled) {
@@ -210,6 +217,11 @@ public class ManagementView extends ScrollView {
 
     public void setDownloadEnterpriseScanEnabled(boolean isEnabled) {
         mThreatProtectionDownload.setEnabled(isEnabled);
+        adjustThreatProtectionView();
+    }
+
+    public void setBulkDataEntryEnterpriseScanEnabled(boolean isEnabled) {
+        mThreatProtectionBulkDataEntry.setEnabled(isEnabled);
         adjustThreatProtectionView();
     }
 
@@ -255,6 +267,14 @@ public class ManagementView extends ScrollView {
         mThreatProtectionDownloadDescription.setText(text);
     }
 
+    public void setBulkDataEntryEnterpriseScanText(SpannableStringBuilder text) {
+        mThreatProtectionBulkDataEntry.setText(text);
+    }
+
+    public void setBulkDataEntryEnterpriseScanDescriptionText(SpannableStringBuilder text) {
+        mThreatProtectionBulkDataEntryDescription.setText(text);
+    }
+
     /** Adjusts the threat protection section based on which features are enabled. */
     private void adjustThreatProtectionView() {
         mThreatProtectionTitle.setVisibility(isThreatProtectionEnabled() ? VISIBLE : GONE);
@@ -285,6 +305,15 @@ public class ManagementView extends ScrollView {
                         : GONE);
         mThreatProtectionDownloadDescription.setVisibility(
                 mThreatProtectionDownload.isEnabled() && mThreatProtectionMore.isChecked()
+                        ? VISIBLE
+                        : GONE);
+
+        mThreatProtectionBulkDataEntry.setVisibility(
+                mThreatProtectionBulkDataEntry.isEnabled() && mThreatProtectionMore.isChecked()
+                        ? VISIBLE
+                        : GONE);
+        mThreatProtectionBulkDataEntryDescription.setVisibility(
+                mThreatProtectionBulkDataEntry.isEnabled() && mThreatProtectionMore.isChecked()
                         ? VISIBLE
                         : GONE);
     }

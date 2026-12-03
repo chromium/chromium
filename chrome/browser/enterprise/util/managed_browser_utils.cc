@@ -223,6 +223,20 @@ net::NetworkTrafficAnnotationTag GetTrafficAnnotationForPolicy(
         })");
   }
 }
+
+#if BUILDFLAG(IS_ANDROID)
+bool IsAnalysisConnectorEnabled(
+    Profile* profile,
+    enterprise_connectors::AnalysisConnector connector) {
+  CHECK(profile, base::NotFatalUntil::M161);
+
+  auto* service =
+      enterprise_connectors::ConnectorsServiceFactory::GetForBrowserContext(
+          profile);
+  return service &&
+         !service->GetAnalysisServiceProviderNames(connector).empty();
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 }  // namespace
 
 bool IsBrowserManaged(Profile* profile) {
@@ -547,17 +561,15 @@ static bool
 JNI_ManagedBrowserUtils_IsOnFileDownloadedEnterpriseConnectorEnabled(
     JNIEnv* env,
     Profile* profile) {
-  CHECK(profile, base::NotFatalUntil::M161);
+  return IsAnalysisConnectorEnabled(
+      profile, enterprise_connectors::AnalysisConnector::FILE_DOWNLOADED);
+}
 
-  auto* service =
-      enterprise_connectors::ConnectorsServiceFactory::GetForBrowserContext(
-          profile);
-
-  return service &&
-         !service
-              ->GetAnalysisServiceProviderNames(
-                  enterprise_connectors::AnalysisConnector::FILE_DOWNLOADED)
-              .empty();
+static bool JNI_ManagedBrowserUtils_IsOnBulkDataEntryEnterpriseConnectorEnabled(
+    JNIEnv* env,
+    Profile* profile) {
+  return IsAnalysisConnectorEnabled(
+      profile, enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY);
 }
 
 #endif  // BUILDFLAG(IS_ANDROID)

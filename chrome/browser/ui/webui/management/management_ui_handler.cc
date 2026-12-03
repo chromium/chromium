@@ -500,9 +500,9 @@ base::DictValue ManagementUIHandler::GetThreatProtectionInfo(Profile* profile) {
        kManagementOnFileAttachedVisibleData},
       {enterprise_connectors::FILE_DOWNLOADED, kManagementOnFileDownloadedEvent,
        kManagementOnFileDownloadedVisibleData},
-#if !BUILDFLAG(IS_ANDROID)
       {enterprise_connectors::BULK_DATA_ENTRY, kManagementOnBulkDataEntryEvent,
        kManagementOnBulkDataEntryVisibleData},
+#if !BUILDFLAG(IS_ANDROID)
       {enterprise_connectors::DATA_COPIED, kManagementOnDataCopiedEvent,
        kManagementOnDataCopiedVisibleData},
       {enterprise_connectors::PRINT, kManagementOnPrintEvent,

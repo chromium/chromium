@@ -57,6 +57,11 @@ public class ManagedBrowserUtils {
         return ManagedBrowserUtilsJni.get().isOnFileDownloadedEnterpriseConnectorEnabled(profile);
     }
 
+    /** Wrapper around native call to check if "OnBulkDataEntryEnterpriseConnector" is enabled. */
+    public static boolean isOnBulkDataEntryEnterpriseConnectorEnabled(Profile profile) {
+        return ManagedBrowserUtilsJni.get().isOnBulkDataEntryEnterpriseConnectorEnabled(profile);
+    }
+
     @NativeMethods
     public interface Natives {
         boolean isBrowserManaged(@JniType("Profile*") Profile profile);
@@ -73,5 +78,7 @@ public class ManagedBrowserUtils {
         boolean isEnterpriseRealTimeUrlCheckModeEnabled(@JniType("Profile*") Profile profile);
 
         boolean isOnFileDownloadedEnterpriseConnectorEnabled(@JniType("Profile*") Profile profile);
+
+        boolean isOnBulkDataEntryEnterpriseConnectorEnabled(@JniType("Profile*") Profile profile);
     }
 }

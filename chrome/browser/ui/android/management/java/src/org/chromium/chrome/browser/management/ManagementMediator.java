@@ -92,6 +92,17 @@ public class ManagementMediator {
                         .with(
                                 ManagementProperties.DOWNLOAD_ENTERPRISE_SCAN_DESCRIPTION_TEXT,
                                 getDownloadEnterpriseScanDescriptionText())
+                        .with(
+                                ManagementProperties.BULK_DATA_ENTRY_ENTERPRISE_SCAN_ENABLED,
+                                ManagedBrowserUtils.isOnBulkDataEntryEnterpriseConnectorEnabled(
+                                        profile))
+                        .with(
+                                ManagementProperties.BULK_DATA_ENTRY_ENTERPRISE_SCAN_TEXT,
+                                getBulkDataEntryEnterpriseScanText())
+                        .with(
+                                ManagementProperties
+                                        .BULK_DATA_ENTRY_ENTERPRISE_SCAN_DESCRIPTION_TEXT,
+                                getBulkDataEntryEnterpriseScanDescriptionText())
                         .build();
     }
 
@@ -182,6 +193,20 @@ public class ManagementMediator {
                 .append(buildString(R.string.management_connectors_visible_data))
                 .append(": ")
                 .append(buildString(R.string.management_file_downloaded_visible_data));
+    }
+
+    private SpannableStringBuilder getBulkDataEntryEnterpriseScanText() {
+        return new SpannableStringBuilder()
+                .append(buildString(R.string.management_connectors_event))
+                .append(": ")
+                .append(buildString(R.string.management_text_entered_event));
+    }
+
+    private SpannableStringBuilder getBulkDataEntryEnterpriseScanDescriptionText() {
+        return new SpannableStringBuilder()
+                .append(buildString(R.string.management_connectors_visible_data))
+                .append(": ")
+                .append(buildString(R.string.management_text_entered_visible_data));
     }
 
     private boolean isLegacyTechReportingEnabled(PrefService prefs) {

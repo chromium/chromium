@@ -65,6 +65,17 @@ class ManagementViewBinder {
         } else if (propertyKey == ManagementProperties.DOWNLOAD_ENTERPRISE_SCAN_DESCRIPTION_TEXT) {
             view.setDownloadEnterpriseScanDescriptionText(
                     model.get(ManagementProperties.DOWNLOAD_ENTERPRISE_SCAN_DESCRIPTION_TEXT));
+        } else if (propertyKey == ManagementProperties.BULK_DATA_ENTRY_ENTERPRISE_SCAN_ENABLED) {
+            view.setBulkDataEntryEnterpriseScanEnabled(
+                    model.get(ManagementProperties.BULK_DATA_ENTRY_ENTERPRISE_SCAN_ENABLED));
+        } else if (propertyKey == ManagementProperties.BULK_DATA_ENTRY_ENTERPRISE_SCAN_TEXT) {
+            view.setBulkDataEntryEnterpriseScanText(
+                    model.get(ManagementProperties.BULK_DATA_ENTRY_ENTERPRISE_SCAN_TEXT));
+        } else if (propertyKey
+                == ManagementProperties.BULK_DATA_ENTRY_ENTERPRISE_SCAN_DESCRIPTION_TEXT) {
+            view.setBulkDataEntryEnterpriseScanDescriptionText(
+                    model.get(
+                            ManagementProperties.BULK_DATA_ENTRY_ENTERPRISE_SCAN_DESCRIPTION_TEXT));
         }
     }
 }

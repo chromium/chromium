@@ -256,6 +256,9 @@ public class ManagementViewTest {
         doReturn(false)
                 .when(mMockManagedBrowserUtilNatives)
                 .isOnFileDownloadedEnterpriseConnectorEnabled(mMockProfile);
+        doReturn(false)
+                .when(mMockManagedBrowserUtilNatives)
+                .isOnBulkDataEntryEnterpriseConnectorEnabled(mMockProfile);
 
         createDialog();
 
@@ -272,6 +275,9 @@ public class ManagementViewTest {
                 View.GONE, view.mThreatProtectionPageVisitedDescription.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownload.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownloadDescription.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionBulkDataEntry.getVisibility());
+        Assert.assertEquals(
+                View.GONE, view.mThreatProtectionBulkDataEntryDescription.getVisibility());
     }
 
     @Test
@@ -285,6 +291,9 @@ public class ManagementViewTest {
         doReturn(false)
                 .when(mMockManagedBrowserUtilNatives)
                 .isOnFileDownloadedEnterpriseConnectorEnabled(mMockProfile);
+        doReturn(false)
+                .when(mMockManagedBrowserUtilNatives)
+                .isOnBulkDataEntryEnterpriseConnectorEnabled(mMockProfile);
 
         createDialog();
 
@@ -301,6 +310,9 @@ public class ManagementViewTest {
                 View.GONE, view.mThreatProtectionPageVisitedDescription.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownload.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownloadDescription.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionBulkDataEntry.getVisibility());
+        Assert.assertEquals(
+                View.GONE, view.mThreatProtectionBulkDataEntryDescription.getVisibility());
 
         view.mThreatProtectionMore.performClick();
 
@@ -315,6 +327,9 @@ public class ManagementViewTest {
                 View.GONE, view.mThreatProtectionPageVisitedDescription.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownload.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownloadDescription.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionBulkDataEntry.getVisibility());
+        Assert.assertEquals(
+                View.GONE, view.mThreatProtectionBulkDataEntryDescription.getVisibility());
     }
 
     @Test
@@ -328,6 +343,9 @@ public class ManagementViewTest {
         doReturn(false)
                 .when(mMockManagedBrowserUtilNatives)
                 .isOnFileDownloadedEnterpriseConnectorEnabled(mMockProfile);
+        doReturn(false)
+                .when(mMockManagedBrowserUtilNatives)
+                .isOnBulkDataEntryEnterpriseConnectorEnabled(mMockProfile);
 
         createDialog();
 
@@ -344,6 +362,9 @@ public class ManagementViewTest {
                 View.GONE, view.mThreatProtectionPageVisitedDescription.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownload.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownloadDescription.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionBulkDataEntry.getVisibility());
+        Assert.assertEquals(
+                View.GONE, view.mThreatProtectionBulkDataEntryDescription.getVisibility());
 
         view.mThreatProtectionMore.performClick();
 
@@ -358,6 +379,9 @@ public class ManagementViewTest {
                 View.VISIBLE, view.mThreatProtectionPageVisitedDescription.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownload.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownloadDescription.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionBulkDataEntry.getVisibility());
+        Assert.assertEquals(
+                View.GONE, view.mThreatProtectionBulkDataEntryDescription.getVisibility());
     }
 
     @Test
@@ -371,6 +395,9 @@ public class ManagementViewTest {
         doReturn(true)
                 .when(mMockManagedBrowserUtilNatives)
                 .isOnFileDownloadedEnterpriseConnectorEnabled(mMockProfile);
+        doReturn(false)
+                .when(mMockManagedBrowserUtilNatives)
+                .isOnBulkDataEntryEnterpriseConnectorEnabled(mMockProfile);
 
         createDialog();
 
@@ -387,6 +414,9 @@ public class ManagementViewTest {
                 View.GONE, view.mThreatProtectionPageVisitedDescription.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownload.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownloadDescription.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionBulkDataEntry.getVisibility());
+        Assert.assertEquals(
+                View.GONE, view.mThreatProtectionBulkDataEntryDescription.getVisibility());
 
         view.mThreatProtectionMore.performClick();
 
@@ -402,19 +432,25 @@ public class ManagementViewTest {
         Assert.assertEquals(View.VISIBLE, view.mThreatProtectionDownload.getVisibility());
         Assert.assertEquals(
                 View.VISIBLE, view.mThreatProtectionDownloadDescription.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionBulkDataEntry.getVisibility());
+        Assert.assertEquals(
+                View.GONE, view.mThreatProtectionBulkDataEntryDescription.getVisibility());
     }
 
     @Test
-    public void testThreatProtection_allEnabled() {
-        doReturn(true)
+    public void testThreatProtection_bulkDataEntryEnabled() {
+        doReturn(false)
                 .when(mMockManagedBrowserUtilNatives)
                 .isEnterpriseRealTimeUrlCheckModeEnabled(mMockProfile);
-        doReturn(true)
+        doReturn(false)
                 .when(mMockManagedBrowserUtilNatives)
                 .isOnSecurityEventEnterpriseConnectorEnabled(mMockProfile);
-        doReturn(true)
+        doReturn(false)
                 .when(mMockManagedBrowserUtilNatives)
                 .isOnFileDownloadedEnterpriseConnectorEnabled(mMockProfile);
+        doReturn(true)
+                .when(mMockManagedBrowserUtilNatives)
+                .isOnBulkDataEntryEnterpriseConnectorEnabled(mMockProfile);
 
         createDialog();
 
@@ -431,6 +467,71 @@ public class ManagementViewTest {
                 View.GONE, view.mThreatProtectionPageVisitedDescription.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownload.getVisibility());
         Assert.assertEquals(View.GONE, view.mThreatProtectionDownloadDescription.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionBulkDataEntry.getVisibility());
+        Assert.assertEquals(
+                View.GONE, view.mThreatProtectionBulkDataEntryDescription.getVisibility());
+
+        view.mThreatProtectionMore.performClick();
+
+        Assert.assertEquals(View.VISIBLE, view.mThreatProtectionTitle.getVisibility());
+        Assert.assertEquals(View.VISIBLE, view.mThreatProtectionDescription.getVisibility());
+        Assert.assertEquals(View.VISIBLE, view.mThreatProtectionMore.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionSecurityEvent.getVisibility());
+        Assert.assertEquals(
+                View.GONE, view.mThreatProtectionSecurityEventDescription.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionPageVisited.getVisibility());
+        Assert.assertEquals(
+                View.GONE, view.mThreatProtectionPageVisitedDescription.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionDownload.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionDownloadDescription.getVisibility());
+        Assert.assertEquals(View.VISIBLE, view.mThreatProtectionBulkDataEntry.getVisibility());
+        Assert.assertEquals(
+                View.VISIBLE, view.mThreatProtectionBulkDataEntryDescription.getVisibility());
+        Assert.assertEquals(
+                mActivity.getString(R.string.management_connectors_event)
+                        + ": "
+                        + mActivity.getString(R.string.management_text_entered_event),
+                view.mThreatProtectionBulkDataEntry.getText().toString());
+        Assert.assertEquals(
+                mActivity.getString(R.string.management_connectors_visible_data)
+                        + ": "
+                        + mActivity.getString(R.string.management_text_entered_visible_data),
+                view.mThreatProtectionBulkDataEntryDescription.getText().toString());
+    }
+
+    @Test
+    public void testThreatProtection_allEnabled() {
+        doReturn(true)
+                .when(mMockManagedBrowserUtilNatives)
+                .isEnterpriseRealTimeUrlCheckModeEnabled(mMockProfile);
+        doReturn(true)
+                .when(mMockManagedBrowserUtilNatives)
+                .isOnSecurityEventEnterpriseConnectorEnabled(mMockProfile);
+        doReturn(true)
+                .when(mMockManagedBrowserUtilNatives)
+                .isOnFileDownloadedEnterpriseConnectorEnabled(mMockProfile);
+        doReturn(true)
+                .when(mMockManagedBrowserUtilNatives)
+                .isOnBulkDataEntryEnterpriseConnectorEnabled(mMockProfile);
+
+        createDialog();
+
+        ManagementView view = (ManagementView) mCoordinator.getView();
+
+        Assert.assertEquals(View.VISIBLE, view.mThreatProtectionTitle.getVisibility());
+        Assert.assertEquals(View.VISIBLE, view.mThreatProtectionDescription.getVisibility());
+        Assert.assertEquals(View.VISIBLE, view.mThreatProtectionMore.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionSecurityEvent.getVisibility());
+        Assert.assertEquals(
+                View.GONE, view.mThreatProtectionSecurityEventDescription.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionPageVisited.getVisibility());
+        Assert.assertEquals(
+                View.GONE, view.mThreatProtectionPageVisitedDescription.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionDownload.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionDownloadDescription.getVisibility());
+        Assert.assertEquals(View.GONE, view.mThreatProtectionBulkDataEntry.getVisibility());
+        Assert.assertEquals(
+                View.GONE, view.mThreatProtectionBulkDataEntryDescription.getVisibility());
 
         view.mThreatProtectionMore.performClick();
 
@@ -446,5 +547,8 @@ public class ManagementViewTest {
         Assert.assertEquals(View.VISIBLE, view.mThreatProtectionDownload.getVisibility());
         Assert.assertEquals(
                 View.VISIBLE, view.mThreatProtectionDownloadDescription.getVisibility());
+        Assert.assertEquals(View.VISIBLE, view.mThreatProtectionBulkDataEntry.getVisibility());
+        Assert.assertEquals(
+                View.VISIBLE, view.mThreatProtectionBulkDataEntryDescription.getVisibility());
     }
 }
