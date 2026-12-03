@@ -116,7 +116,9 @@
 #include "components/desks_storage/core/admin_template_service.h"
 #include "components/desks_storage/core/desk_model.h"
 #include "components/desks_storage/core/saved_desk_builder.h"
+#include "components/policy/core/common/policy_pref_names.h"
 #include "components/policy/policy_constants.h"
+#include "components/prefs/pref_service.h"
 #include "components/services/app_service/public/cpp/app_launch_util.h"
 #include "components/services/app_service/public/cpp/app_types.h"
 #include "components/services/app_service/public/cpp/launch_result.h"
@@ -1065,6 +1067,32 @@ IN_PROC_BROWSER_TEST_F(DesksClientTest, LaunchTemplateWithBrowserWindow) {
   EXPECT_EQ(ash::Shell::GetContainer(browser_window->GetRootWindow(),
                                      ash::kShellWindowId_DeskContainerB),
             browser_window->parent());
+}
+
+IN_PROC_BROWSER_TEST_F(DesksClientTest, SkipDisallowedTemplateWindow) {
+  BrowserWindowInterface* source =
+      ash::test::CreateAndShowBrowser(profile(), {GURL(kExampleUrl1)});
+  auto desk_template =
+      CaptureActiveDeskAndSaveTemplate(ash::DeskTemplateType::kTemplate);
+  ASSERT_TRUE(desk_template);
+  ASSERT_TRUE(
+      ash::QueryRestoreData(*desk_template, app_constants::kChromeAppId,
+                            source->GetWindow()->GetNativeWindow()->GetProperty(
+                                app_restore::kWindowIdKey)));
+  const size_t count = GlobalBrowserCollection::GetInstance()->GetSize();
+  profile()->GetPrefs()->SetInteger(
+      policy::policy_prefs::kIncognitoModeAvailability,
+      static_cast<int>(policy::IncognitoModeAvailability::kForced));
+
+  DesksTemplatesAppLaunchHandler handler(
+      profile(), apps::AppServiceProxyFactory::GetForProfile(profile()),
+      DesksTemplatesAppLaunchHandler::Type::kTemplate);
+  handler.LaunchTemplate(*desk_template,
+                         DesksTemplatesAppLaunchHandler::GetNextLaunchId());
+
+  EXPECT_EQ(count, GlobalBrowserCollection::GetInstance()->GetSize());
+  EXPECT_EQ(std::vector<GURL>{GURL(kExampleUrl1)},
+            GetURLsForBrowserWindow(source));
 }
 
 // Tests that launching a template that contains a floated browser window works

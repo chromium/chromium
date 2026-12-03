@@ -162,6 +162,9 @@ void BrowserRestoreObserver::OnSessionRestoreDone(Profile* profile,
       waap::CreateBrowserWindowAndRecordCreationSource(
           std::move(create_params),
           waap::NewWindowCreationSource::kSessionRestore));
+  if (!browser) {
+    return;
+  }
   RestoreUrls(browser);
   browser->Show();
   browser->Activate();

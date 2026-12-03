@@ -278,6 +278,9 @@ void DesksTemplatesAppLaunchHandler::LaunchBrowsers() {
               waap::CreateBrowserWindowAndRecordCreationSource(
                   std::move(create_params),
                   waap::NewWindowCreationSource::kLaunch));
+      if (!browser) {
+        continue;
+      }
 
       std::optional<int32_t> active_tab_index =
           browser_extra_info.active_tab_index;
