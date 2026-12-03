@@ -5,7 +5,9 @@
 #include "chrome/updater/win/manifest_util.h"
 
 #include <string>
+#include <vector>
 
+#include "base/base_paths.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -174,6 +176,7 @@ TEST_P(ManifestUtilIsArchitectureSupportedTest, TestCases) {
 TEST(ManifestUtil, IsPlatformCompatible) {
   EXPECT_TRUE(IsPlatformCompatible({}));
   EXPECT_TRUE(IsPlatformCompatible("win"));
+  EXPECT_TRUE(IsPlatformCompatible("WIN"));
   EXPECT_FALSE(IsPlatformCompatible("mac"));
 }
 
@@ -216,6 +219,21 @@ INSTANTIATE_TEST_SUITE_P(
         test_cases.push_back(
             {current_architecture, "x86,x64,-arm64",
              current_architecture != update_client::kArchArm64});
+        test_cases.push_back(
+            {current_architecture, " x86 , -arm64 ",
+             current_architecture != update_client::kArchArm64});
+        test_cases.push_back(
+            {current_architecture, " x86 , -x64 ",
+             current_architecture != update_client::kArchAmd64});
+        test_cases.push_back({current_architecture, ",,unknown,", false});
+        test_cases.push_back({current_architecture, " , ", true});
+        test_cases.push_back({current_architecture, "-", true});
+        test_cases.push_back({current_architecture, "-,unknown", false});
+        test_cases.push_back({current_architecture, "unknown,x86", true});
+        test_cases.push_back(
+            {current_architecture, "-x64,x86",
+             current_architecture != update_client::kArchAmd64});
+        test_cases.push_back({current_architecture, "--x64", true});
       }
       return test_cases;
     }()));

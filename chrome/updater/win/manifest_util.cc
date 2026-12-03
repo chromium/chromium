@@ -4,14 +4,17 @@
 
 #include "chrome/updater/win/manifest_util.h"
 
+#include <windows.h>
+
 #include <stdint.h>
 
 #include <algorithm>
-#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "base/base_paths.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
@@ -24,7 +27,6 @@
 #include "base/win/windows_version.h"
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/protocol_parser_xml.h"
-#include "components/update_client/protocol_parser.h"
 #include "components/update_client/utils.h"
 
 namespace updater {
@@ -32,9 +34,18 @@ namespace {
 
 constexpr char kArchAmd64Omaha3[] = "x64";
 
+// Returns `true` if `arch` names `current_architecture`, treating the Omaha 3
+// offline manifest name "x64" as `update_client::kArchAmd64`.
+bool IsArchitectureMatch(std::string_view arch,
+                         std::string_view current_architecture) {
+  return arch == current_architecture ||
+         (arch == kArchAmd64Omaha3 &&
+          current_architecture == update_client::kArchAmd64);
+}
+
 std::optional<base::FilePath> GetOfflineManifest(
     const base::FilePath& offline_dir,
-    const std::string& app_id) {
+    std::string_view app_id) {
   // Check manifest with fixed name first.
   base::FilePath manifest_path = offline_dir.Append(L"OfflineManifest.gup");
   if (base::PathExists(manifest_path)) {
@@ -51,7 +62,7 @@ std::optional<base::FilePath> GetOfflineManifest(
 
 std::optional<ProtocolParserXML::Results> ParseOfflineManifest(
     const base::FilePath& offline_dir,
-    const std::string& app_id) {
+    std::string_view app_id) {
   std::optional<base::FilePath> manifest_path =
       GetOfflineManifest(offline_dir, app_id);
   if (!manifest_path) {
@@ -88,8 +99,8 @@ std::optional<ProtocolParserXML::Results> ParseOfflineManifest(
 
 void ReadInstallCommandFromManifest(
     const std::wstring& offline_dir_guid,
-    const std::string& app_id,
-    const std::string& install_data_index,
+    std::string_view app_id,
+    std::string_view install_data_index,
     OfflineManifestSystemRequirements& requirements,
     std::string& installer_version,
     base::FilePath& installer_path,
@@ -169,15 +180,7 @@ void ReadInstallCommandFromManifest(
 
 bool IsArchitectureSupported(std::string_view arch,
                              std::string_view current_architecture) {
-  if (arch.empty()) {
-    return true;
-  }
-
-  // This code accounts for Omaha 3 Offline manifests having `arch` as "x64",
-  // but `GetArchitecture` returning "x86_64" for amd64.
-  if (arch == current_architecture ||
-      (arch == kArchAmd64Omaha3 &&
-       current_architecture == update_client::kArchAmd64)) {
+  if (arch.empty() || IsArchitectureMatch(arch, current_architecture)) {
     return true;
   }
 
@@ -214,38 +217,22 @@ bool IsPlatformCompatible(std::string_view platform) {
 
 bool IsArchitectureCompatible(std::string_view arch_list,
                               std::string_view current_architecture) {
-  std::vector<std::string_view> architectures = base::SplitStringPiece(
-      arch_list, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-
-  if (architectures.empty()) {
-    return true;
+  std::vector<std::string_view> included_archs;
+  for (std::string_view entry : base::SplitStringPiece(
+           arch_list, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY)) {
+    if (const std::optional<std::string_view> excluded_arch =
+            base::RemovePrefix(entry, "-")) {
+      if (IsArchitectureMatch(*excluded_arch, current_architecture)) {
+        return false;
+      }
+    } else {
+      included_archs.push_back(entry);
+    }
   }
-
-  std::ranges::sort(architectures);
-
-  if (std::ranges::find_if(
-          architectures, [current_architecture](std::string_view narch) {
-            if (narch[0] != '-') {
-              return false;
-            }
-
-            std::string_view arch = narch.substr(1);
-
-            // This code accounts for Omaha 3 Offline manifests having `arch` as
-            // "x64", but `GetArchitecture` returning "x86_64" for amd64.
-            return (arch == current_architecture ||
-                    (arch == kArchAmd64Omaha3 &&
-                     current_architecture == update_client::kArchAmd64));
-          }) != architectures.end()) {
-    return false;
-  }
-  std::erase_if(architectures,
-                [](std::string_view arch) { return arch[0] == '-'; });
-  return architectures.empty() ||
-         std::ranges::find_if(
-             architectures, [current_architecture](std::string_view arch) {
-               return IsArchitectureSupported(arch, current_architecture);
-             }) != architectures.end();
+  return included_archs.empty() ||
+         std::ranges::any_of(included_archs, [&](std::string_view arch) {
+           return IsArchitectureSupported(arch, current_architecture);
+         });
 }
 
 bool IsOSVersionCompatible(std::string_view min_os_version) {
@@ -254,7 +241,7 @@ bool IsOSVersionCompatible(std::string_view min_os_version) {
   }
 
   // `base::win::OSInfo` gets the `major`, `minor` and `build` from
-  // `::GetVersionEx`, and the `patch` from the `UBR` value under the registry
+  // `::GetVersionEx()`, and the `patch` from the `UBR` value under the registry
   // path `HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion`.
   const base::win::OSInfo::VersionNumber& version_number =
       base::win::OSInfo::GetInstance()->version_number();

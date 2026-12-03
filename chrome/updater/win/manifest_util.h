@@ -27,12 +27,11 @@ namespace updater {
 // `offline_dir_guid` parameter.
 // * The actual offline directory is at `{CURRENT_PROCESS_DIR}\Offline\{GUID}`.
 // * The offline manifest is at
-// `{CURRENT_PROCESS_DIR}\Offline\{GUID}\OfflineManifest.gup`.
-// * The installer is at
-// `{CURRENT_PROCESS_DIR}\Offline\{GUID}\{app_id}\installer.exe`.
-//   * `installer.exe` may not correspond exactly to the value of the manifest's
-//   `run` attribute, so the code picks the first file it finds in the
-//   directory if that is the case.
+//   `{CURRENT_PROCESS_DIR}\Offline\{GUID}\OfflineManifest.gup`.
+// * The installer is in `{CURRENT_PROCESS_DIR}\Offline\{GUID}\{app_id}`.
+//   `installer_path` is the file in that directory that the manifest's `run`
+//   attribute names, else the first file in the directory. It is empty if
+//   `run` is an absolute path or contains a `..` component.
 //
 // The manifest file contains the update check response in XML format.
 // See https://github.com/google/omaha/blob/master/doc/ServerProtocol.md for
@@ -50,8 +49,8 @@ namespace updater {
 //                   passed to the app installer.
 void ReadInstallCommandFromManifest(
     const std::wstring& offline_dir_guid,
-    const std::string& app_id,
-    const std::string& install_data_index,
+    std::string_view app_id,
+    std::string_view install_data_index,
     OfflineManifestSystemRequirements& requirements,
     std::string& installer_version,
     base::FilePath& installer_path,
@@ -59,40 +58,32 @@ void ReadInstallCommandFromManifest(
     std::string& install_data);
 
 // Returns `true` if:
-//* `arch` is empty, or
-// * `arch` matches the current architecture, or
+// * `arch` is empty, or
+// * `arch` matches `current_architecture` ("x64" matches "x86_64"), or
 // * `arch` is supported on the machine, as determined by
-// `::IsWow64GuestMachineSupported()`.
-//   * If `::IsWow64GuestMachineSupported()` is not available, returns `true`
-//     if `arch` is x86.
+//   `::IsWow64GuestMachineSupported()`.
+//   * If `::IsWow64GuestMachineSupported()` is not available or fails, returns
+//     `true` if `arch` is x86.
 bool IsArchitectureSupported(std::string_view arch,
                              std::string_view current_architecture);
 
-// Returns `true` if `platform` is empty or equals "win".
+// Returns `true` if `platform` is empty or equals "win", ignoring ASCII case.
 bool IsPlatformCompatible(std::string_view platform);
 
-// Checks if the current architecture is compatible with the entries in
+// Checks if `current_architecture` is compatible with the entries in
 // `arch_list`. `arch_list` can be a single entry, or multiple entries separated
 // with `,`. Entries prefixed with `-` (negative entries) indicate
 // non-compatible hosts. Non-prefixed entries indicate compatible guests.
 //
-// Returns `true` if:
-// * `arch_list` is empty, or
-// * none of the negative entries within `arch_list` match the current host
-//   architecture exactly, and there are no non-negative entries, or
-// * one of the non-negative entries within `arch_list` matches the current
-//   architecture, or is compatible with the current architecture (i.e., it is a
-//   compatible guest for the current host) as determined by
-//   `::IsWow64GuestMachineSupported()`.
-//   * If `::IsWow64GuestMachineSupported()` is not available, returns `true`
-//     if `arch` is x86.
+// Returns `false` if a negative entry matches `current_architecture`, where
+// "x64" matches "x86_64". Otherwise, returns `true` if `arch_list` has no
+// non-prefixed entries, or if `IsArchitectureSupported()` accepts one of them.
 //
 // Examples:
-// * `arch_list` == "x86": returns `true` if run on all systems, because the
-//   Updater is x86, and is running the logic to determine compatibility).
-// * `arch_list` == "x64": returns `true` if run on x64 or many arm64 systems.
+// * `arch_list` == "x86": returns `true` on any host that can run x86 code.
+// * `arch_list` == "x64": returns `true` only on x64 hosts.
 // * `arch_list` == "x86,x64,-arm64": returns `false` if the underlying host is
-// arm64.
+//   arm64.
 // * `arch_list` == "-arm64": returns `false` if the underlying host is arm64.
 bool IsArchitectureCompatible(std::string_view arch_list,
                               std::string_view current_architecture);
@@ -101,8 +92,8 @@ bool IsArchitectureCompatible(std::string_view arch_list,
 // current OS version in the format "major.minor.build.patch".
 //
 // A valid `min_os_version` is in the format `major.minor.build.patch`. The
-// `major`, `minor` and `build` are the values returned by `::GetVersionEx`. The
-// `patch` is the `UBR` value under the registry path
+// `major`, `minor` and `build` are the values returned by `::GetVersionEx()`.
+// The `patch` is the `UBR` value under the registry path
 // `HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion`.
 //
 // The `build` and the `patch` components may be omitted if all that is needed
