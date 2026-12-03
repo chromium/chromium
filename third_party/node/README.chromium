@@ -129,9 +129,9 @@ https://github.com/chaijs/chai/issues/1554.
 
 Name: d3
 Short Name: d3
-URL: https://github.com/d3/d3
+URL: https://www.npmjs.com/package/d3
 Version: 7.8.4
-CPEPrefix: cpe:/a:d3.js_project:d3.js:7.8.4::~~~node.js~~
+CPEPrefix: Unknown
 Update Mechanism: Manual
 License: ISC
 License File: node_modules/d3/LICENSE
