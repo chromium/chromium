@@ -6,23 +6,37 @@
 
 #include <stddef.h>
 
+#include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/base_paths.h"
 #include "base/base_paths_win.h"
+#include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/path_service.h"
+#include "base/strings/cstring_view.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_path_override.h"
+#include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/test/test_reg_util_win.h"
 #include "base/test/test_shortcut_win.h"
+#include "base/time/time.h"
 #include "base/win/registry.h"
 #include "base/win/scoped_com_initializer.h"
 #include "build/branding_buildflags.h"
@@ -751,6 +765,462 @@ TEST(ShellIntegrationWinTest, GetAppModelIdForProfileTest) {
   EXPECT_EQ(expected_model_id_without_profile + L".udd.UserDataTest",
             GetAppUserModelIdForApp(app_name, profile_path));
 }
+
+namespace {
+
+constexpr wchar_t kUrlAssociationsKeyPath[] =
+    L"SOFTWARE\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations";
+constexpr std::wstring_view kUserChoiceSuffix = L"\\UserChoice";
+constexpr std::wstring_view kUserChoiceLatestProgIdSuffix =
+    L"\\UserChoiceLatest\\ProgId";
+
+constexpr std::wstring_view kBrowserSchemes[] = {L"http", L"https"};
+constexpr std::wstring_view kMailtoScheme[] = {L"mailto"};
+
+std::wstring UrlAssociationPath(std::wstring_view scheme,
+                                std::wstring_view suffix) {
+  return base::StrCat({kUrlAssociationsKeyPath, L"\\", scheme, suffix});
+}
+
+std::wstring GetExpectedChromeBrowserProgId() {
+  return base::StrCat({install_static::GetBrowserProgIdPrefix(),
+                       ShellUtil::GetCurrentInstallationSuffix(
+                           base::PathService::CheckedGet(base::FILE_EXE))});
+}
+
+void CreateHkcuKey(base::wcstring_view path) {
+  base::win::RegKey key;
+  ASSERT_EQ(key.Create(HKEY_CURRENT_USER, path.c_str(), KEY_WRITE),
+            ERROR_SUCCESS);
+}
+
+void CreateAndWriteHkcuProgId(base::wcstring_view path,
+                              base::wcstring_view prog_id) {
+  base::win::RegKey key;
+  ASSERT_EQ(key.Create(HKEY_CURRENT_USER, path.c_str(), KEY_WRITE),
+            ERROR_SUCCESS);
+  ASSERT_EQ(key.WriteValue(L"ProgId", prog_id.c_str()), ERROR_SUCCESS);
+}
+
+void WriteHkcuProgIdToExistingKey(base::wcstring_view path,
+                                  base::wcstring_view prog_id) {
+  base::win::RegKey key;
+  ASSERT_EQ(key.Open(HKEY_CURRENT_USER, path.c_str(), KEY_WRITE),
+            ERROR_SUCCESS);
+  ASSERT_EQ(key.WriteValue(L"ProgId", prog_id.c_str()), ERROR_SUCCESS);
+}
+
+class OpenSystemSettingsHelperRegistryTest : public testing::Test {
+ protected:
+  OpenSystemSettingsHelperRegistryTest() {
+    feature_list_.InitAndEnableFeatureWithParameters(
+        kOpenSystemSettingsWatchUrlAssociations,
+        {{kOpenSystemSettingsQuietPeriod.name, "0ms"}});
+  }
+
+  void SetUp() override {
+    ASSERT_NO_FATAL_FAILURE(
+        registry_override_manager_.OverrideRegistry(HKEY_CURRENT_USER));
+    ASSERT_NO_FATAL_FAILURE(
+        registry_override_manager_.OverrideRegistry(HKEY_LOCAL_MACHINE));
+    chrome_prog_id_ = GetExpectedChromeBrowserProgId();
+    ASSERT_FALSE(chrome_prog_id_.empty());
+  }
+
+  void TearDown() override { ResetSystemSettingsMonitorForTesting(); }
+
+  void BeginMonitor(base::span<const std::wstring_view> schemes,
+                    base::OnceClosure on_finished_callback) {
+    BeginSystemSettingsMonitorForTesting(
+        schemes, std::move(on_finished_callback),
+        base::BindRepeating(
+            &OpenSystemSettingsHelperRegistryTest::ReadHkcuEffectiveProgId),
+        /*watch_callback=*/{});
+  }
+
+  const std::wstring& chrome_prog_id() const { return chrome_prog_id_; }
+
+ private:
+  static std::optional<std::wstring> ReadHkcuEffectiveProgId(
+      std::wstring_view scheme) {
+    const std::wstring path =
+        UrlAssociationPath(scheme, kUserChoiceLatestProgIdSuffix);
+    base::win::RegKey key;
+    std::wstring prog_id;
+    if (key.Open(HKEY_CURRENT_USER, path.c_str(), KEY_QUERY_VALUE) ==
+            ERROR_SUCCESS &&
+        key.ReadValue(L"ProgId", &prog_id) == ERROR_SUCCESS) {
+      return prog_id;
+    }
+    return std::nullopt;
+  }
+
+  registry_util::RegistryOverrideManager registry_override_manager_;
+  std::wstring chrome_prog_id_;
+  base::test::ScopedFeatureList feature_list_;
+  base::test::SingleThreadTaskEnvironment task_environment_;
+};
+
+TEST_F(OpenSystemSettingsHelperRegistryTest,
+       DetectsUserChoiceLatestWriteWithoutLegacyUserChoice) {
+  // Create only the `UrlAssociations` root key (no per-scheme or `UserChoice`
+  // subkeys yet) and verify newly created `UserChoiceLatest\ProgId` keys are
+  // observed when switching to Chrome.
+  ASSERT_NO_FATAL_FAILURE(CreateHkcuKey(kUrlAssociationsKeyPath));
+
+  const std::wstring http_latest =
+      UrlAssociationPath(L"http", kUserChoiceLatestProgIdSuffix);
+  const std::wstring https_latest =
+      UrlAssociationPath(L"https", kUserChoiceLatestProgIdSuffix);
+
+  base::test::TestFuture<void> chrome_finished;
+  BeginMonitor(kBrowserSchemes, chrome_finished.GetCallback());
+  ASSERT_NO_FATAL_FAILURE(
+      CreateAndWriteHkcuProgId(http_latest, chrome_prog_id()));
+  ASSERT_NO_FATAL_FAILURE(
+      CreateAndWriteHkcuProgId(https_latest, chrome_prog_id()));
+  ASSERT_TRUE(chrome_finished.Wait());
+
+  // Then verify switching existing `UserChoiceLatest\ProgId` keys to a
+  // non-Chrome browser (`FirefoxURL`).
+  base::test::TestFuture<void> firefox_finished;
+  BeginMonitor(kBrowserSchemes, firefox_finished.GetCallback());
+  ASSERT_NO_FATAL_FAILURE(
+      WriteHkcuProgIdToExistingKey(http_latest, L"FirefoxURL"));
+  ASSERT_NO_FATAL_FAILURE(
+      WriteHkcuProgIdToExistingKey(https_latest, L"FirefoxURL"));
+  EXPECT_TRUE(firefox_finished.Wait());
+}
+
+TEST_F(OpenSystemSettingsHelperRegistryTest,
+       SupportsSingleSchemeProtocolCaller) {
+  const std::wstring mailto_latest =
+      UrlAssociationPath(L"mailto", kUserChoiceLatestProgIdSuffix);
+  ASSERT_NO_FATAL_FAILURE(
+      CreateAndWriteHkcuProgId(mailto_latest, L"OldMailApp"));
+
+  // Use a non-Chrome ProgId so completion exercises the changed-ProgId path
+  // rather than short-circuiting on Chrome default equality.
+  base::test::TestFuture<void> finished;
+  BeginMonitor(kMailtoScheme, finished.GetCallback());
+  ASSERT_NO_FATAL_FAILURE(
+      WriteHkcuProgIdToExistingKey(mailto_latest, L"NewMailApp"));
+  EXPECT_TRUE(finished.Wait());
+}
+
+class OpenSystemSettingsHelperStateMachineTest : public testing::Test {
+ protected:
+  OpenSystemSettingsHelperStateMachineTest() {
+    feature_list_.InitAndEnableFeature(kOpenSystemSettingsWatchUrlAssociations);
+  }
+
+  void SetUp() override {
+    ASSERT_NO_FATAL_FAILURE(
+        registry_override_manager_.OverrideRegistry(HKEY_CURRENT_USER));
+    ASSERT_NO_FATAL_FAILURE(
+        registry_override_manager_.OverrideRegistry(HKEY_LOCAL_MACHINE));
+    chrome_prog_id_ = GetExpectedChromeBrowserProgId();
+    ASSERT_FALSE(chrome_prog_id_.empty());
+
+    available_keys_ = {std::wstring(kUrlAssociationsKeyPath),
+                       UrlAssociationPath(L"http", kUserChoiceSuffix),
+                       UrlAssociationPath(L"https", kUserChoiceSuffix)};
+    SetEffectiveProgId(L"http", L"MSEdgeHTM");
+    SetEffectiveProgId(L"https", L"MSEdgeHTM");
+  }
+
+  void TearDown() override { ResetSystemSettingsMonitorForTesting(); }
+
+  void BeginMonitor(
+      base::OnceClosure on_finished_callback,
+      base::span<const std::wstring_view> schemes = kBrowserSchemes) {
+    pending_callbacks_.clear();
+    BeginSystemSettingsMonitorForTesting(
+        schemes, std::move(on_finished_callback),
+        base::BindLambdaForTesting(
+            [this](std::wstring_view scheme) -> std::optional<std::wstring> {
+              ++prog_id_query_count_;
+              const auto it = effective_prog_ids_.find(scheme);
+              return it != effective_prog_ids_.end() ? it->second
+                                                     : std::nullopt;
+            }),
+        base::BindLambdaForTesting(
+            [this](std::wstring_view key_path,
+                   base::OnceClosure on_change_callback) {
+              ++arm_counts_[key_path];
+              if (!available_keys_.contains(key_path)) {
+                return false;
+              }
+              pending_callbacks_[key_path] = std::move(on_change_callback);
+              return true;
+            }));
+  }
+
+  void SetKeyAvailable(std::wstring_view key_path, bool available) {
+    if (available) {
+      available_keys_.emplace(key_path);
+    } else {
+      available_keys_.erase(key_path);
+    }
+  }
+
+  void SetEffectiveProgId(std::wstring_view scheme,
+                          std::optional<std::wstring> prog_id) {
+    effective_prog_ids_[scheme] = std::move(prog_id);
+  }
+
+  void SimulateKeyWrite(std::wstring_view key_path) {
+    auto it = pending_callbacks_.find(key_path);
+    ASSERT_TRUE(it != pending_callbacks_.end());
+    ASSERT_TRUE(it->second);
+    base::OnceClosure callback = std::move(it->second);
+    pending_callbacks_.erase(it);
+    std::move(callback).Run();
+  }
+
+  void SimulateRootWrite() { SimulateKeyWrite(kUrlAssociationsKeyPath); }
+
+  void WriteSchemeProgId(std::wstring_view scheme,
+                         std::optional<std::wstring> prog_id) {
+    SetEffectiveProgId(scheme, std::move(prog_id));
+    SimulateRootWrite();
+  }
+
+  void AdvanceQuietPeriod() {
+    task_environment_.FastForwardBy(kOpenSystemSettingsQuietPeriod.Get());
+  }
+
+  int GetArmCount(std::wstring_view key_path) const {
+    const auto it = arm_counts_.find(key_path);
+    return it != arm_counts_.end() ? it->second : 0;
+  }
+
+  int prog_id_query_count() const { return prog_id_query_count_; }
+  const std::wstring& chrome_prog_id() const { return chrome_prog_id_; }
+  base::test::SingleThreadTaskEnvironment& task_environment() {
+    return task_environment_;
+  }
+
+ private:
+  registry_util::RegistryOverrideManager registry_override_manager_;
+  std::wstring chrome_prog_id_;
+  base::test::ScopedFeatureList feature_list_;
+  base::test::SingleThreadTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  base::flat_set<std::wstring> available_keys_;
+  base::flat_map<std::wstring, base::OnceClosure> pending_callbacks_;
+  base::flat_map<std::wstring, int> arm_counts_;
+  base::flat_map<std::wstring, std::optional<std::wstring>> effective_prog_ids_;
+  int prog_id_query_count_ = 0;
+};
+
+TEST_F(OpenSystemSettingsHelperStateMachineTest,
+       WatchesLegacyUserChoiceKeysWhenFeatureDisabled) {
+  base::test::ScopedFeatureList disabled_feature;
+  disabled_feature.InitAndDisableFeature(
+      kOpenSystemSettingsWatchUrlAssociations);
+
+  const std::wstring http_legacy =
+      UrlAssociationPath(L"http", kUserChoiceSuffix);
+  const std::wstring https_legacy =
+      UrlAssociationPath(L"https", kUserChoiceSuffix);
+
+  base::test::TestFuture<void> finished;
+  BeginMonitor(finished.GetCallback());
+  EXPECT_EQ(GetArmCount(http_legacy), 1);
+  EXPECT_EQ(GetArmCount(https_legacy), 1);
+  EXPECT_EQ(GetArmCount(kUrlAssociationsKeyPath), 0);
+
+  SimulateKeyWrite(http_legacy);
+  EXPECT_FALSE(finished.IsReady());
+  SimulateKeyWrite(https_legacy);
+  EXPECT_TRUE(finished.IsReady());
+}
+
+TEST_F(OpenSystemSettingsHelperStateMachineTest,
+       CoalescesSubtreeWriteBurstAcrossQuietPeriod) {
+  const base::TimeDelta quiet_period = kOpenSystemSettingsQuietPeriod.Get();
+  ASSERT_GT(quiet_period, base::Milliseconds(10));
+
+  base::test::TestFuture<void> finished;
+  BeginMonitor(finished.GetCallback());
+  EXPECT_EQ(GetArmCount(kUrlAssociationsKeyPath), 1);
+
+  // Set both schemes to Chrome before the second write so a non-resetting
+  // (leading-edge) timer would conclude early.
+  SimulateRootWrite();
+  EXPECT_EQ(GetArmCount(kUrlAssociationsKeyPath), 2);
+  task_environment().FastForwardBy(quiet_period - base::Milliseconds(10));
+  EXPECT_FALSE(finished.IsReady());
+
+  SetEffectiveProgId(L"https", chrome_prog_id());
+  WriteSchemeProgId(L"http", chrome_prog_id());
+  EXPECT_EQ(GetArmCount(kUrlAssociationsKeyPath), 3);
+  task_environment().FastForwardBy(quiet_period - base::Milliseconds(1));
+  EXPECT_FALSE(finished.IsReady());
+
+  task_environment().FastForwardBy(base::Milliseconds(1));
+  EXPECT_TRUE(finished.IsReady());
+}
+
+TEST_F(OpenSystemSettingsHelperStateMachineTest,
+       ConcludesEarlyWhenAllSchemesDefaultEvenIfOnlyOneSchemeChanged) {
+  // `https` is already Chrome before Settings opens; only `http` changes.
+  SetEffectiveProgId(L"https", chrome_prog_id());
+
+  base::test::TestFuture<void> finished;
+  BeginMonitor(finished.GetCallback());
+  WriteSchemeProgId(L"http", chrome_prog_id());
+  AdvanceQuietPeriod();
+  EXPECT_TRUE(finished.IsReady());
+}
+
+TEST_F(OpenSystemSettingsHelperStateMachineTest,
+       WaitsForAllSchemesWhenSetOneByOne) {
+  base::test::TestFuture<void> finished;
+  BeginMonitor(finished.GetCallback());
+
+  WriteSchemeProgId(L"http", chrome_prog_id());
+  AdvanceQuietPeriod();
+  EXPECT_FALSE(finished.IsReady());
+
+  task_environment().FastForwardBy(base::Seconds(5));
+  EXPECT_FALSE(finished.IsReady());
+
+  WriteSchemeProgId(L"https", chrome_prog_id());
+  AdvanceQuietPeriod();
+  EXPECT_TRUE(finished.IsReady());
+}
+
+TEST_F(OpenSystemSettingsHelperStateMachineTest,
+       IgnoresBenignWritesAndUnconfirmedQueries) {
+  base::test::TestFuture<void> finished;
+  BeginMonitor(finished.GetCallback());
+
+  // Unrelated or benign write short-circuits on the first unchanged scheme.
+  const int queries_after_begin = prog_id_query_count();
+  SimulateRootWrite();
+  AdvanceQuietPeriod();
+  EXPECT_FALSE(finished.IsReady());
+  EXPECT_EQ(prog_id_query_count(), queries_after_begin + 1);
+
+  // Setting `http` to Chrome followed by a benign write, an empty ProgId, or a
+  // query failure (`std::nullopt`) on `https` must keep waiting.
+  WriteSchemeProgId(L"http", chrome_prog_id());
+  AdvanceQuietPeriod();
+  EXPECT_FALSE(finished.IsReady());
+
+  SimulateRootWrite();
+  AdvanceQuietPeriod();
+  EXPECT_FALSE(finished.IsReady());
+
+  WriteSchemeProgId(L"https", L"");
+  AdvanceQuietPeriod();
+  EXPECT_FALSE(finished.IsReady());
+
+  WriteSchemeProgId(L"https", std::nullopt);
+  AdvanceQuietPeriod();
+  EXPECT_FALSE(finished.IsReady());
+
+  // Once `https` settles on a confirmed different ProgId, conclude early.
+  WriteSchemeProgId(L"https", L"FirefoxURL");
+  AdvanceQuietPeriod();
+  EXPECT_TRUE(finished.IsReady());
+
+  // Unknown initial ProgIds (`std::nullopt`) must not trigger early non-default
+  // on benign writes once queries succeed later, though Chrome still concludes.
+  SetEffectiveProgId(L"http", std::nullopt);
+  SetEffectiveProgId(L"https", std::nullopt);
+  base::test::TestFuture<void> unknown_initial_finished;
+  BeginMonitor(unknown_initial_finished.GetCallback());
+
+  SetEffectiveProgId(L"http", L"MSEdgeHTM");
+  WriteSchemeProgId(L"https", L"MSEdgeHTM");
+  AdvanceQuietPeriod();
+  EXPECT_FALSE(unknown_initial_finished.IsReady());
+
+  SetEffectiveProgId(L"http", chrome_prog_id());
+  WriteSchemeProgId(L"https", chrome_prog_id());
+  AdvanceQuietPeriod();
+  EXPECT_TRUE(unknown_initial_finished.IsReady());
+}
+
+TEST_F(OpenSystemSettingsHelperStateMachineTest,
+       ConcludesNotDefaultEarlyWhenUserSelectsAnotherBrowser) {
+  base::test::TestFuture<void> finished;
+  BeginMonitor(finished.GetCallback());
+
+  SetEffectiveProgId(L"http", L"FirefoxURL");
+  WriteSchemeProgId(L"https", L"FirefoxURL");
+  AdvanceQuietPeriod();
+  EXPECT_TRUE(finished.IsReady());
+}
+
+TEST_F(OpenSystemSettingsHelperStateMachineTest,
+       FallsBackToTwoMinuteTimerWhenNoChangesOrMissingRootKey) {
+  base::test::TestFuture<void> no_change_finished;
+  BeginMonitor(no_change_finished.GetCallback());
+  task_environment().FastForwardBy(base::Minutes(2) - base::Milliseconds(1));
+  EXPECT_FALSE(no_change_finished.IsReady());
+  task_environment().FastForwardBy(base::Milliseconds(1));
+  EXPECT_TRUE(no_change_finished.IsReady());
+
+  // When the `UrlAssociations` root key cannot be watched, skip initial ProgId
+  // queries and wait for the 2-minute fallback timer.
+  SetKeyAvailable(kUrlAssociationsKeyPath, false);
+  const int queries_before = prog_id_query_count();
+  base::test::TestFuture<void> missing_key_finished;
+  BeginMonitor(missing_key_finished.GetCallback());
+  EXPECT_EQ(prog_id_query_count(), queries_before);
+  task_environment().FastForwardBy(base::Minutes(2) - base::Milliseconds(1));
+  EXPECT_FALSE(missing_key_finished.IsReady());
+  task_environment().FastForwardBy(base::Milliseconds(1));
+  EXPECT_TRUE(missing_key_finished.IsReady());
+}
+
+TEST_F(OpenSystemSettingsHelperStateMachineTest,
+       ConcludesEvenIfRearmFailsAfterConfirmedChange) {
+  SetEffectiveProgId(L"mailto", L"OldMailApp");
+  base::test::TestFuture<void> finished;
+  BeginMonitor(finished.GetCallback(), kMailtoScheme);
+
+  SetKeyAvailable(kUrlAssociationsKeyPath, false);
+  WriteSchemeProgId(L"mailto", L"NewMailApp");
+  AdvanceQuietPeriod();
+  EXPECT_TRUE(finished.IsReady());
+}
+
+TEST_F(OpenSystemSettingsHelperStateMachineTest,
+       ReplacesInFlightMonitorAndSupportsReentrantBegin) {
+  base::test::TestFuture<void> first_finished;
+  BeginMonitor(first_finished.GetCallback());
+  // Arm the first monitor's quiet-period timer to ensure replacement cancels
+  // both timers.
+  SimulateRootWrite();
+
+  base::test::TestFuture<void> second_finished;
+  base::test::TestFuture<void> third_finished;
+  BeginMonitor(base::BindLambdaForTesting([&]() {
+    second_finished.SetValue();
+    BeginMonitor(third_finished.GetCallback());
+  }));
+
+  SetEffectiveProgId(L"https", chrome_prog_id());
+  WriteSchemeProgId(L"http", chrome_prog_id());
+  AdvanceQuietPeriod();
+
+  EXPECT_FALSE(first_finished.IsReady());
+  EXPECT_TRUE(second_finished.IsReady());
+  EXPECT_FALSE(third_finished.IsReady());
+
+  // The re-entrantly started third monitor stays alive for its 2-minute
+  // fallback while the superseded first monitor never fires.
+  task_environment().FastForwardBy(base::Minutes(2));
+  EXPECT_FALSE(first_finished.IsReady());
+  EXPECT_TRUE(third_finished.IsReady());
+}
+
+}  // namespace
 
 }  // namespace win
 

@@ -6,10 +6,12 @@
 #define CHROME_BROWSER_SHELL_INTEGRATION_WIN_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
@@ -37,6 +39,15 @@ BASE_DECLARE_FEATURE(kMigrateTaskbarShortcutLocation);
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
                            kTaskbarShortcutMigrationInterval);
 
+// Controls whether system-settings default-client monitoring watches the
+// `UrlAssociations` root key with a trailing-edge quiet period instead of
+// legacy per-scheme `UrlAssociations\<scheme>\UserChoice` keys.
+BASE_DECLARE_FEATURE(kOpenSystemSettingsWatchUrlAssociations);
+
+// Quiet period after the last `UrlAssociations` subtree write before
+// system-settings monitoring evaluates the resulting protocol associations.
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kOpenSystemSettingsQuietPeriod);
+
 // Returns whether the effective Windows registration for `scheme` contains a
 // LocalOnly value. `scheme` must be non-empty ASCII without a trailing colon.
 // Missing registrations and markers return kNotLocalOnly; invalid schemes and
@@ -49,17 +60,59 @@ LocalOnlyAppProtocolState ClassifyLocalOnlyAppProtocolQueryResult(
     HRESULT result);
 
 // Initiates the interaction with the system settings for the default browser.
-// The function takes care of making sure |on_finished_callback| will get called
-// exactly once when the interaction is finished.
+// Runs non-null `on_finished_callback` at most once on the calling sequence
+// when the interaction concludes (destroying it there); a newer call cancels
+// any in-flight monitor and destroys its callback without running it. Must be
+// called on a COM-initialized sequence that allows blocking, and on the same
+// sequence as any in-flight call (cross-sequence calls are currently
+// unsynchronized; see crbug.com/592627117).
 void SetAsDefaultBrowserUsingSystemSettings(
     base::OnceClosure on_finished_callback);
 
 // Initiates the interaction with the system settings for the default handler of
-// |scheme|. The function takes care of making sure |on_finished_callback|
-// will get called exactly once when the interaction is finished.
+// `scheme`. Runs non-null `on_finished_callback` at most once on the calling
+// sequence when the interaction concludes (destroying it there); a newer call
+// cancels any in-flight monitor and destroys its callback without running it.
+// Must be called on a COM-initialized sequence that allows blocking, and on the
+// same sequence as any in-flight call (cross-sequence calls are currently
+// unsynchronized; see crbug.com/592627117).
 void SetAsDefaultClientForSchemeUsingSystemSettings(
     const std::string& scheme,
     base::OnceClosure on_finished_callback);
+
+// Callback used in tests to arm a registry watch on `key_path`. Returns true if
+// the watch was armed, or false if the key is unavailable. Must not invoke
+// `on_change_callback` synchronously, invoke it after the monitor is cancelled
+// or concluded, or re-entrantly call the test hooks below.
+using SystemSettingsRegistryWatchCallback =
+    base::RepeatingCallback<bool(std::wstring_view key_path,
+                                 base::OnceClosure on_change_callback)>;
+
+// Callback used in tests to return the effective ProgId for `scheme`, or
+// `std::nullopt` on query failure / unset association. Must not re-entrantly
+// call the test hooks below.
+using SystemSettingsSchemeProgIdCallback =
+    base::RepeatingCallback<std::optional<std::wstring>(
+        std::wstring_view scheme)>;
+
+// Starts monitoring `schemes` (must be non-empty) without launching Windows
+// Settings, running non-null `on_finished_callback` at most once on the calling
+// sequence (a newer call cancels any in-flight monitor and destroys its
+// callback without running it). Uses `prog_id_callback` (if non-null) instead
+// of COM `UserChoice` queries, and `watch_callback` (if non-null) instead of
+// real registry watches. When `prog_id_callback` is null, must be called on a
+// COM-initialized sequence that allows blocking. Must be called on the same
+// sequence as `ResetSystemSettingsMonitorForTesting` and any prior call.
+void BeginSystemSettingsMonitorForTesting(
+    base::span<const std::wstring_view> schemes,
+    base::OnceClosure on_finished_callback,
+    SystemSettingsSchemeProgIdCallback prog_id_callback,
+    SystemSettingsRegistryWatchCallback watch_callback);
+
+// Cancels any in-flight system-settings monitor without running its completion
+// callback. Must be called on the same sequence as
+// `BeginSystemSettingsMonitorForTesting`.
+void ResetSystemSettingsMonitorForTesting();
 
 // App windows on Windows have an App User Model Id (AUMI) property. This is set
 // in BrowserWindowPropertyManager::UpdateWindowProperties(), when a window is
