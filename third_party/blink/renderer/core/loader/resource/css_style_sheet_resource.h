@@ -31,6 +31,7 @@
 #include "third_party/blink/renderer/core/loader/resource/text_resource.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/loader/fetch/text_resource_decoder_options.h"
+#include "third_party/blink/renderer/platform/weborigin/referrer.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_encoding.h"
 
 namespace blink {
@@ -63,7 +64,7 @@ class CORE_EXPORT CSSStyleSheetResource final : public TextResource {
                          MIMETypeCheck = MIMETypeCheck::kStrict) const;
   StyleSheetContents* CreateParsedStyleSheetFromCache(const CSSParserContext*);
   void SaveParsedStyleSheet(StyleSheetContents*);
-  network::mojom::ReferrerPolicy GetReferrerPolicy() const;
+  Referrer GetReferrer() const;
 
  private:
   class CSSStyleSheetResourceFactory : public ResourceFactory {

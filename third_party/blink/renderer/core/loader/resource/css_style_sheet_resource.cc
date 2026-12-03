@@ -113,8 +113,7 @@ void CSSStyleSheetResource::OnMemoryDump(
                                 String(Partitions::kAllocatedObjectPoolName));
 }
 
-network::mojom::ReferrerPolicy CSSStyleSheetResource::GetReferrerPolicy()
-    const {
+Referrer CSSStyleSheetResource::GetReferrer() const {
   network::mojom::ReferrerPolicy referrer_policy =
       network::mojom::ReferrerPolicy::kDefault;
   String referrer_policy_header =
@@ -124,7 +123,12 @@ network::mojom::ReferrerPolicy CSSStyleSheetResource::GetReferrerPolicy()
         referrer_policy_header, kDoNotSupportReferrerPolicyLegacyKeywords,
         &referrer_policy);
   }
-  return referrer_policy;
+  // Do not expose the post-redirect response URL of an opaque (cross-origin
+  // no-cors) stylesheet as the referrer of its subresources; use the initial
+  // request URL instead, matching CSSStyleSheet.href.
+  const KURL referrer_url =
+      GetResponse().IsCorsSameOrigin() ? GetResponse().ResponseUrl() : Url();
+  return Referrer(referrer_url, referrer_policy);
 }
 
 const String CSSStyleSheetResource::SheetText(
