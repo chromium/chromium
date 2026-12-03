@@ -9,6 +9,8 @@
 #include "ash/constants/notifier_catalogs.h"
 #include "ash/public/cpp/notification_utils.h"
 #include "ash/resources/vector_icons/vector_icons.h"
+#include "ash/root_window_controller.h"
+#include "ash/shelf/shelf.h"
 #include "ash/shell.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/system/privacy/privacy_indicators_controller.h"
@@ -20,11 +22,51 @@
 #include "ui/message_center/message_center.h"
 #include "ui/message_center/public/cpp/notification.h"
 #include "ui/message_center/public/cpp/notification_delegate.h"
+#include "ui/message_center/public/cpp/notification_types.h"
 
 using message_center::MessageCenter;
 using message_center::Notification;
 
 namespace ash {
+
+namespace {
+
+bool IsAnyDisplayInFullscreen() {
+  for (RootWindowController* controller :
+       Shell::Get()->GetAllRootWindowControllers()) {
+    if (!controller->is_shutting_down() && controller->IsInFullscreenMode()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void UpdateShelfVisibility() {
+  for (RootWindowController* controller :
+       Shell::Get()->GetAllRootWindowControllers()) {
+    if (!controller->is_shutting_down() && controller->shelf()) {
+      controller->shelf()->UpdateVisibilityState();
+    }
+  }
+}
+
+void ResetPopupForNotification(const std::string& id) {
+  auto* message_center = MessageCenter::Get();
+  Notification* notification = message_center->FindNotificationById(id);
+  if (!notification) {
+    return;
+  }
+  if (notification->group_child()) {
+    if (Notification* parent =
+            message_center->FindParentNotification(notification)) {
+      message_center->ResetSinglePopup(parent->id());
+      return;
+    }
+  }
+  message_center->ResetSinglePopup(id);
+}
+
+}  // namespace
 
 // It is possible that we are capturing and sharing screen at the same time, so
 // we cannot share the notification IDs for capturing and sharing.
@@ -43,12 +85,10 @@ ScreenSecurityController::~ScreenSecurityController() {
 }
 
 void ScreenSecurityController::StopAllSessions(bool is_screen_access) {
-  if (!features::IsVideoConferenceEnabled() || !is_screen_access) {
-    message_center::MessageCenter::Get()->RemoveNotification(
-        is_screen_access ? kScreenAccessNotificationId
-                         : kRemotingScreenShareNotificationId,
-        /*by_user=*/false);
-  }
+  message_center::MessageCenter::Get()->RemoveNotification(
+      is_screen_access ? kScreenAccessNotificationId
+                       : kRemotingScreenShareNotificationId,
+      /*by_user=*/false);
 
   std::vector<base::OnceClosure> callbacks;
   std::swap(callbacks, is_screen_access ? screen_access_stop_callbacks_
@@ -59,13 +99,23 @@ void ScreenSecurityController::StopAllSessions(bool is_screen_access) {
     }
   }
 
-  change_source_callback_.Reset();
+  if (is_screen_access) {
+    change_source_callback_.Reset();
+    screen_access_app_name_.clear();
+  }
+  UpdateShelfVisibility();
+}
+
+bool ScreenSecurityController::IsScreenSharingActive() const {
+  return !screen_access_stop_callbacks_.empty() ||
+         !remoting_share_stop_callbacks_.empty();
 }
 
 void ScreenSecurityController::CreateNotification(
     const std::u16string& message,
     bool is_screen_access_notification) {
   message_center::RichNotificationData data;
+  data.fullscreen_visibility = message_center::FullscreenVisibility::OVER_USER;
   data.buttons.emplace_back(
       l10n_util::GetStringUTF16(IDS_ASH_STATUS_TRAY_SCREEN_ACCESS_STOP));
   // Only add "Change source" button when there is one session, since there
@@ -82,8 +132,9 @@ void ScreenSecurityController::CreateNotification(
               [](base::WeakPtr<ScreenSecurityController> controller,
                  bool is_screen_access_notification,
                  std::optional<int> button_index) {
-                if (!button_index)
+                if (!controller || !button_index) {
                   return;
+                }
 
                 if (*button_index == 0) {
                   controller->StopAllSessions(
@@ -133,12 +184,8 @@ void ScreenSecurityController::OnScreenAccessStart(
     const std::u16string& access_app_name) {
   screen_access_stop_callbacks_.emplace_back(std::move(stop_callback));
   change_source_callback_ = source_callback;
-
-  // Don't send screen access notifications, because the VideoConferenceTray
-  // serves as the notifier for this.
-  if (features::IsVideoConferenceEnabled()) {
-    return;
-  }
+  screen_access_app_name_ = access_app_name;
+  UpdateShelfVisibility();
 
   // We do not want to show the screen capture notification and the chromecast
   // casting tray notification at the same time.
@@ -147,8 +194,20 @@ void ScreenSecurityController::OnScreenAccessStart(
   // that OnScreenCaptureStart and OnCastingSessionStartedOrStopped
   // get invoked. OnCastingSessionStartedOrStopped currently gets
   // called first.
-  if (is_casting_)
+  if (is_casting_) {
     return;
+  }
+
+  // Outside fullscreen, `VideoConferenceTray` serves as the notifier when
+  // video conference controls are enabled. In fullscreen the shelf is
+  // auto-hidden, so show the notification over fullscreen.
+  if (features::IsVideoConferenceEnabled()) {
+    if (IsAnyDisplayInFullscreen()) {
+      CreateNotification(access_app_name,
+                         /*is_screen_access_notification=*/true);
+    }
+    return;
+  }
 
   CreateNotification(access_app_name, /*is_screen_access_notification=*/true);
   UpdatePrivacyIndicatorsScreenShareStatus(
@@ -171,6 +230,7 @@ void ScreenSecurityController::OnScreenAccessStop() {
 void ScreenSecurityController::OnRemotingScreenShareStart(
     base::OnceClosure stop_callback) {
   remoting_share_stop_callbacks_.emplace_back(std::move(stop_callback));
+  UpdateShelfVisibility();
 
   CreateNotification(
       l10n_util::GetStringUTF16(IDS_ASH_STATUS_TRAY_SCREEN_SHARE_BEING_HELPED),
@@ -189,6 +249,33 @@ void ScreenSecurityController::OnRemotingScreenShareStop() {
 
 void ScreenSecurityController::OnCastingSessionStartedOrStopped(bool started) {
   is_casting_ = started;
+}
+
+void ScreenSecurityController::OnFullscreenStateChanged(
+    bool is_fullscreen,
+    aura::Window* container) {
+  if (!screen_access_stop_callbacks_.empty() && !is_casting_) {
+    if (features::IsVideoConferenceEnabled()) {
+      if (IsAnyDisplayInFullscreen()) {
+        if (MessageCenter::Get()->FindNotificationById(
+                kScreenAccessNotificationId)) {
+          ResetPopupForNotification(kScreenAccessNotificationId);
+        } else {
+          CreateNotification(screen_access_app_name_,
+                             /*is_screen_access_notification=*/true);
+        }
+      } else {
+        MessageCenter::Get()->RemoveNotification(kScreenAccessNotificationId,
+                                                 /*by_user=*/false);
+      }
+    } else if (is_fullscreen) {
+      ResetPopupForNotification(kScreenAccessNotificationId);
+    }
+  }
+
+  if (is_fullscreen && !remoting_share_stop_callbacks_.empty()) {
+    ResetPopupForNotification(kRemotingScreenShareNotificationId);
+  }
 }
 
 }  // namespace ash

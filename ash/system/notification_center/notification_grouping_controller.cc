@@ -20,6 +20,7 @@
 #include "ui/message_center/message_center_types.h"
 #include "ui/message_center/notification_view_controller.h"
 #include "ui/message_center/public/cpp/notification.h"
+#include "ui/message_center/public/cpp/notification_types.h"
 #include "ui/message_center/views/message_view.h"
 
 using message_center::MessageCenter;
@@ -528,6 +529,14 @@ void NotificationGroupingController::AddNotificationToGroup(
   // are pinned.
   if (notification->pinned()) {
     parent_notification->set_pinned(true);
+  }
+
+  // Preserve fullscreen visibility if a child notification should show over
+  // fullscreen windows.
+  if (notification->fullscreen_visibility() !=
+      message_center::FullscreenVisibility::NONE) {
+    parent_notification->set_fullscreen_visibility(
+        notification->fullscreen_visibility());
   }
 
   grouped_notification_list_->AddGroupedNotification(notification_id,

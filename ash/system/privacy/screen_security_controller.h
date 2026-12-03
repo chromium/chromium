@@ -36,6 +36,10 @@ class ASH_EXPORT ScreenSecurityController : public ScreenSecurityObserver,
   // notifications if exist.
   void StopAllSessions(bool is_screen_access);
 
+  // Returns true if any screen access or remoting screen share session is
+  // currently active.
+  bool IsScreenSharingActive() const;
+
  private:
   // Creates the screen security notification. If
   // `is_screen_access_notification`, the notification is created for screen
@@ -57,8 +61,11 @@ class ASH_EXPORT ScreenSecurityController : public ScreenSecurityObserver,
 
   // ShellObserver:
   void OnCastingSessionStartedOrStopped(bool started) override;
+  void OnFullscreenStateChanged(bool is_fullscreen,
+                                aura::Window* container) override;
 
   bool is_casting_ = false;
+  std::u16string screen_access_app_name_;
 
   // There can be multiple cast sessions at the same time. If the user hits the
   // stop button, stops all sessions since there is not a good UI to distinguish

@@ -6,21 +6,31 @@
 
 #include "ash/constants/ash_constants.h"
 #include "ash/constants/ash_features.h"
+#include "ash/constants/notifier_catalogs.h"
+#include "ash/public/cpp/notification_utils.h"
+#include "ash/public/cpp/shelf_types.h"
+#include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/root_window_controller.h"
+#include "ash/shelf/shelf.h"
 #include "ash/shell.h"
 #include "ash/system/notification_center/notification_center_tray.h"
 #include "ash/system/privacy/privacy_indicators_tray_item_view.h"
-#include "ash/system/privacy/screen_security_controller.h"
 #include "ash/system/status_area_widget.h"
 #include "ash/system/system_notification_controller.h"
 #include "ash/system/tray/system_tray_notifier.h"
 #include "ash/system/unified/unified_system_tray.h"
 #include "ash/test/ash_test_base.h"
+#include "ash/wm/window_state.h"
+#include "ash/wm/wm_event.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/test/scoped_feature_list.h"
+#include "ui/aura/window.h"
 #include "ui/color/color_id.h"
 #include "ui/message_center/message_center.h"
+#include "ui/message_center/public/cpp/notification.h"
+#include "ui/message_center/public/cpp/notification_types.h"
+#include "ui/message_center/public/cpp/notifier_id.h"
 
 namespace ash {
 
@@ -246,6 +256,155 @@ TEST_F(ScreenSecurityControllerTest, RemotingScreenShareTrayItemIndicator) {
 
   Shell::Get()->system_tray_notifier()->NotifyRemotingScreenShareStop();
   ExpectPrivacyIndicatorsVisible(/*visible=*/false);
+}
+
+TEST_F(ScreenSecurityControllerTest,
+       ScreenCaptureNotificationAndShelfInFullscreen) {
+  std::unique_ptr<aura::Window> window = CreateToplevelTestWindow();
+  const WMEvent toggle_fullscreen(WM_EVENT_TOGGLE_FULLSCREEN);
+  WindowState::Get(window.get())->OnWMEvent(&toggle_fullscreen);
+  ASSERT_TRUE(WindowState::Get(window.get())->IsFullscreen());
+  EXPECT_EQ(SHELF_HIDDEN, GetPrimaryShelf()->GetVisibilityState());
+
+  Shell::Get()->system_tray_notifier()->NotifyScreenAccessStart(
+      base::DoNothing(), base::RepeatingClosure(), u"Test App");
+  auto* message_center = message_center::MessageCenter::Get();
+  message_center::Notification* notification =
+      FindNotification(kScreenAccessNotificationId);
+  ASSERT_TRUE(notification);
+  EXPECT_EQ(message_center::FullscreenVisibility::OVER_USER,
+            notification->fullscreen_visibility());
+  EXPECT_TRUE(
+      message_center->FindPopupNotificationById(kScreenAccessNotificationId));
+  EXPECT_EQ(SHELF_AUTO_HIDE, GetPrimaryShelf()->GetVisibilityState());
+
+  // Re-entering fullscreen after the initial popup has been dismissed re-shows
+  // the screen access notification popup.
+  message_center->MarkSinglePopupAsShown(kScreenAccessNotificationId,
+                                         /*mark_notification_as_read=*/false);
+  EXPECT_FALSE(
+      message_center->FindPopupNotificationById(kScreenAccessNotificationId));
+  WindowState::Get(window.get())->OnWMEvent(&toggle_fullscreen);
+  ASSERT_FALSE(WindowState::Get(window.get())->IsFullscreen());
+  WindowState::Get(window.get())->OnWMEvent(&toggle_fullscreen);
+  ASSERT_TRUE(WindowState::Get(window.get())->IsFullscreen());
+  EXPECT_TRUE(
+      message_center->FindPopupNotificationById(kScreenAccessNotificationId));
+
+  // Stopping screen access removes the notification and hides the shelf again
+  // while the window remains fullscreen.
+  Shell::Get()->system_tray_notifier()->NotifyScreenAccessStop();
+  EXPECT_FALSE(FindNotification(kScreenAccessNotificationId));
+  EXPECT_EQ(SHELF_HIDDEN, GetPrimaryShelf()->GetVisibilityState());
+}
+
+TEST_F(ScreenSecurityControllerTest,
+       ScreenCaptureNotificationInFullscreenWithVideoConferenceEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kFeatureManagementVideoConference);
+
+  std::unique_ptr<aura::Window> window = CreateToplevelTestWindow();
+  const WMEvent toggle_fullscreen(WM_EVENT_TOGGLE_FULLSCREEN);
+
+  Shell::Get()->system_tray_notifier()->NotifyScreenAccessStart(
+      base::DoNothing(), base::RepeatingClosure(), u"Test App");
+  EXPECT_FALSE(FindNotification(kScreenAccessNotificationId));
+
+  // Entering fullscreen creates the notification over fullscreen and keeps the
+  // shelf auto-hidden instead of hidden.
+  WindowState::Get(window.get())->OnWMEvent(&toggle_fullscreen);
+  ASSERT_TRUE(WindowState::Get(window.get())->IsFullscreen());
+  auto* message_center = message_center::MessageCenter::Get();
+  message_center::Notification* notification =
+      FindNotification(kScreenAccessNotificationId);
+  ASSERT_TRUE(notification);
+  EXPECT_EQ(message_center::FullscreenVisibility::OVER_USER,
+            notification->fullscreen_visibility());
+  EXPECT_TRUE(
+      message_center->FindPopupNotificationById(kScreenAccessNotificationId));
+  EXPECT_EQ(SHELF_AUTO_HIDE, GetPrimaryShelf()->GetVisibilityState());
+
+  // Exiting fullscreen removes the notification because `VideoConferenceTray`
+  // is visible on the shelf again.
+  WindowState::Get(window.get())->OnWMEvent(&toggle_fullscreen);
+  ASSERT_FALSE(WindowState::Get(window.get())->IsFullscreen());
+  EXPECT_FALSE(FindNotification(kScreenAccessNotificationId));
+
+  // Re-entering fullscreen restores the notification, and stopping screen
+  // access removes it and returns the shelf to `SHELF_HIDDEN`.
+  WindowState::Get(window.get())->OnWMEvent(&toggle_fullscreen);
+  ASSERT_TRUE(WindowState::Get(window.get())->IsFullscreen());
+  EXPECT_TRUE(FindNotification(kScreenAccessNotificationId));
+
+  Shell::Get()->system_tray_notifier()->NotifyScreenAccessStop();
+  EXPECT_FALSE(FindNotification(kScreenAccessNotificationId));
+  EXPECT_EQ(SHELF_HIDDEN, GetPrimaryShelf()->GetVisibilityState());
+}
+
+TEST_F(ScreenSecurityControllerTest,
+       RemotingScreenShareNotificationAndShelfInFullscreen) {
+  std::unique_ptr<aura::Window> window = CreateToplevelTestWindow();
+  const WMEvent toggle_fullscreen(WM_EVENT_TOGGLE_FULLSCREEN);
+  WindowState::Get(window.get())->OnWMEvent(&toggle_fullscreen);
+  ASSERT_TRUE(WindowState::Get(window.get())->IsFullscreen());
+  EXPECT_EQ(SHELF_HIDDEN, GetPrimaryShelf()->GetVisibilityState());
+
+  Shell::Get()->system_tray_notifier()->NotifyRemotingScreenShareStart(
+      base::DoNothing());
+  auto* message_center = message_center::MessageCenter::Get();
+  message_center::Notification* notification =
+      FindNotification(kRemotingScreenShareNotificationId);
+  ASSERT_TRUE(notification);
+  EXPECT_EQ(message_center::FullscreenVisibility::OVER_USER,
+            notification->fullscreen_visibility());
+  EXPECT_TRUE(message_center->FindPopupNotificationById(
+      kRemotingScreenShareNotificationId));
+  EXPECT_EQ(SHELF_AUTO_HIDE, GetPrimaryShelf()->GetVisibilityState());
+
+  Shell::Get()->system_tray_notifier()->NotifyRemotingScreenShareStop();
+  EXPECT_FALSE(FindNotification(kRemotingScreenShareNotificationId));
+  EXPECT_EQ(SHELF_HIDDEN, GetPrimaryShelf()->GetVisibilityState());
+}
+
+TEST_F(ScreenSecurityControllerTest,
+       ScreenCaptureNotificationGroupedWithPrivacyIndicatorInFullscreen) {
+  auto* message_center = message_center::MessageCenter::Get();
+  // Add an existing privacy indicator notification with default fullscreen
+  // visibility (`NONE`) so the screen capture notification groups under it.
+  message_center->AddNotification(CreateSystemNotificationPtr(
+      message_center::NOTIFICATION_TYPE_SIMPLE, "privacy-indicator-cam",
+      u"Camera", u"Camera in use", std::u16string(),
+      message_center::NotifierId(message_center::NotifierType::SYSTEM_COMPONENT,
+                                 kPrivacyIndicatorsNotifierId,
+                                 NotificationCatalogName::kPrivacyIndicators),
+      message_center::RichNotificationData(), /*delegate=*/nullptr,
+      kPrivacyIndicatorsIcon,
+      message_center::SystemNotificationWarningLevel::NORMAL));
+
+  Shell::Get()->system_tray_notifier()->NotifyScreenAccessStart(
+      base::DoNothing(), base::RepeatingClosure(), u"Test App");
+
+  message_center::Notification* screen_notification =
+      message_center->FindNotificationById(kScreenAccessNotificationId);
+  ASSERT_TRUE(screen_notification);
+  message_center::Notification* parent_notification =
+      message_center->FindParentNotification(screen_notification);
+  ASSERT_TRUE(parent_notification);
+  EXPECT_EQ(message_center::FullscreenVisibility::OVER_USER,
+            parent_notification->fullscreen_visibility());
+
+  // Entering fullscreen re-shows the grouped parent notification popup.
+  message_center->MarkSinglePopupAsShown(parent_notification->id(),
+                                         /*mark_notification_as_read=*/false);
+  std::unique_ptr<aura::Window> window = CreateToplevelTestWindow();
+  const WMEvent toggle_fullscreen(WM_EVENT_TOGGLE_FULLSCREEN);
+  WindowState::Get(window.get())->OnWMEvent(&toggle_fullscreen);
+  ASSERT_TRUE(WindowState::Get(window.get())->IsFullscreen());
+  EXPECT_TRUE(
+      message_center->FindPopupNotificationById(parent_notification->id()));
+
+  Shell::Get()->system_tray_notifier()->NotifyScreenAccessStop();
 }
 
 }  // namespace ash
