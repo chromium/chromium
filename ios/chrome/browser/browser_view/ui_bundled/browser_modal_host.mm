@@ -2071,13 +2071,15 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 #pragma mark - PasswordProtectionCommands
 
 - (void)showPasswordProtectionWarning:(NSString*)warningText
+                    changePasswordURL:(const GURL&)changePasswordURL
                            completion:(void (^)(safe_browsing::WarningAction))
                                           completion {
   [self dismissPasswordProtectionWarning];
   _passwordProtectionCoordinator = [[PasswordProtectionCoordinator alloc]
       initWithBaseViewController:_baseViewController
                          browser:_browser
-                     warningText:warningText];
+                     warningText:warningText
+               changePasswordURL:changePasswordURL];
   [_passwordProtectionCoordinator startWithCompletion:completion];
 }
 

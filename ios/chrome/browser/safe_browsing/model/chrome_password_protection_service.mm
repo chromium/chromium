@@ -192,7 +192,10 @@ void ChromePasswordProtectionService::ShowModalWarning(
     auto completion_callback = base::BindOnce(
         &ChromePasswordProtectionService::OnUserAction,
         weak_factory_.GetWeakPtr(), request_ios->web_state(), password_type);
-    std::move(callback).Run(warning_text, std::move(completion_callback));
+    // Enterprise `change_password_url` resolution is omitted from this
+    // plumbing change; pass an empty `GURL()` for saved-password warnings.
+    std::move(callback).Run(warning_text, GURL(),
+                            std::move(completion_callback));
   }
 }
 

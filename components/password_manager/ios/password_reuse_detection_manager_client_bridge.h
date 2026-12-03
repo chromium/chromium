@@ -24,9 +24,12 @@ class WebState;
 
 @property(readonly, nonatomic) const GURL& lastCommittedURL;
 
-// Shows Password Protection warning with |warningText|. |completion| should be
-// called when the UI is dismissed with the user's |action|.
+// Shows Password Protection warning with `warningText`. When
+// `changePasswordURL` is a valid HTTP or HTTPS URL, the warning directs the
+// user to open it instead of Saved Passwords Settings. `completion` should be
+// called when the UI is dismissed with the user's `action`.
 - (void)showPasswordProtectionWarning:(NSString*)warningText
+                    changePasswordURL:(const GURL&)changePasswordURL
                            completion:(void (^)(safe_browsing::WarningAction))
                                           completion;
 

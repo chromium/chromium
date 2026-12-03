@@ -80,9 +80,11 @@ class IOSChromePasswordReuseDetectionManagerClient
   void MaybeLogPasswordReuseDetectedEvent() override;
 
   // Shows the password protection UI. `warning_text` is the displayed text.
-  // `callback` is invoked when the user dismisses the UI.
+  // `change_password_url` is the enterprise change password URL when
+  // applicable. `callback` is invoked when the user dismisses the UI.
   void NotifyUserPasswordProtectionWarning(
       const std::u16string& warning_text,
+      const GURL& change_password_url,
       base::OnceCallback<void(safe_browsing::WarningAction)> callback);
 
  private:

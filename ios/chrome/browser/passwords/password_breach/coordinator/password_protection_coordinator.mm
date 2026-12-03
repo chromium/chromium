@@ -54,15 +54,6 @@
   return self;
 }
 
-- (instancetype)initWithBaseViewController:(UIViewController*)baseViewController
-                                   browser:(Browser*)browser
-                               warningText:(NSString*)warningText {
-  return [self initWithBaseViewController:baseViewController
-                                  browser:browser
-                              warningText:warningText
-                        changePasswordURL:GURL()];
-}
-
 - (void)startWithCompletion:(void (^)(safe_browsing::WarningAction))completion {
   DCHECK(completion);
   _stopped = NO;

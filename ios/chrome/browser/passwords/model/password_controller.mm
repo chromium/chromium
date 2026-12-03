@@ -394,10 +394,13 @@ constexpr int kNotifyAutoSigninDuration = 3;  // seconds
 }
 
 - (void)showPasswordProtectionWarning:(NSString*)warningText
+                    changePasswordURL:(const GURL&)changePasswordURL
                            completion:(void (^)(safe_browsing::WarningAction))
                                           completion {
-  [self.passwordProtectionDispatcher showPasswordProtectionWarning:warningText
-                                                        completion:completion];
+  [self.passwordProtectionDispatcher
+      showPasswordProtectionWarning:warningText
+                  changePasswordURL:changePasswordURL
+                         completion:completion];
 }
 
 - (void)showCredentialProviderPromo:(CredentialProviderPromoTrigger)trigger {

@@ -11,6 +11,7 @@
 
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
+#import "base/functional/callback_helpers.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "components/autofill/core/browser/logging/log_manager.h"
@@ -127,13 +128,12 @@ void IOSChromePasswordReuseDetectionManagerClient::CheckProtectedPasswordEntry(
 void IOSChromePasswordReuseDetectionManagerClient::
     NotifyUserPasswordProtectionWarning(
         const std::u16string& warning_text,
+        const GURL& change_password_url,
         base::OnceCallback<void(safe_browsing::WarningAction)> callback) {
-  __block auto block_callback = std::move(callback);
   [bridge_
       showPasswordProtectionWarning:base::SysUTF16ToNSString(warning_text)
-                         completion:^(safe_browsing::WarningAction action) {
-                           std::move(block_callback).Run(action);
-                         }];
+                  changePasswordURL:change_password_url
+                         completion:base::CallbackToBlock(std::move(callback))];
 }
 
 void IOSChromePasswordReuseDetectionManagerClient::

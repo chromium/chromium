@@ -30,10 +30,12 @@ class PasswordProtectionService : public PasswordProtectionServiceBase {
       base::OnceCallback<void(safe_browsing::WarningAction action)>;
 
   // Callback invoked when the password protection UI should be shown.
-  // |warning_text| is the displayed text. |completion_callback| should be
-  // invoked when the user dismisses the UI.
+  // `warning_text` is the displayed text. `change_password_url` is the
+  // enterprise change password URL when applicable (empty for saved passwords).
+  // `completion_callback` should be invoked when the user dismisses the UI.
   using ShowWarningCallback =
       base::OnceCallback<void(const std::u16string& warning_text,
+                              const GURL& change_password_url,
                               WarningCompletionCallback completion_callback)>;
 
   virtual void MaybeStartProtectedPasswordEntryRequest(

@@ -28,12 +28,6 @@ enum class WarningAction;
                          changePasswordURL:(GURL)changePasswordURL
     NS_DESIGNATED_INITIALIZER;
 
-// Convenience initializer for saved-password warnings with an empty change
-// password URL.
-- (instancetype)initWithBaseViewController:(UIViewController*)baseViewController
-                                   browser:(Browser*)browser
-                               warningText:(NSString*)warningText;
-
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser NS_UNAVAILABLE;
 

@@ -1343,6 +1343,7 @@ struct FocusedFieldState {
 }
 
 - (void)showPasswordProtectionWarning:(NSString*)warningText
+                    changePasswordURL:(const GURL&)changePasswordURL
                            completion:(void (^)(safe_browsing::WarningAction))
                                           completion {
   // No op.
