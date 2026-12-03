@@ -27,6 +27,10 @@ namespace ntp {
 // Built-in preset ID for the initial default preset (zero modules enabled).
 inline constexpr char kClassicWidgetPresetId[] = "classic";
 
+// Built-in preset ID for the productivity preset (Google Calendar, Drive, and
+// Launchpad enabled at default size).
+inline constexpr char kProductivityWidgetPresetId[] = "productivity";
+
 // Defaults for a widget's grid span (`col_span` x `row_span`).
 inline constexpr uint8_t kDefaultWidgetColSpan = 1;
 inline constexpr uint8_t kDefaultWidgetRowSpan = 1;
