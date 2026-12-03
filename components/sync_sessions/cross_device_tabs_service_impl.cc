@@ -13,7 +13,9 @@
 #include "build/build_config.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
+#include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
+#include "components/sync/service/sync_user_settings.h"
 #include "components/sync_sessions/session_sync_prefs.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -87,8 +89,17 @@ CrossDeviceTabsService::Snapshot CrossDeviceTabsServiceImpl::GetSnapshot()
     return snapshot;
   }
 
-  // TODO(crbug.com/570417844): Resolve policy gates, local tab sync, and remote
-  // devices.
+  // Check `kTabs` rather than `kHistory && kTabs`: in UNO Account Settings,
+  // the merged History and Tabs toggle sets both together (and renders as on
+  // when `kTabs` is selected), while legacy or migrated accounts with `kTabs`
+  // enabled and `kHistory` off still actively sync `SESSIONS`.
+  if (!sync_service_->GetUserSettings()->GetSelectedTypes().Has(
+          syncer::UserSelectableType::kTabs)) {
+    snapshot.status = CrossDeviceTabsService::Status::kLocalTabSyncOff;
+    return snapshot;
+  }
+
+  // TODO(crbug.com/570417844): Resolve policy gates and remote devices.
   snapshot.status = CrossDeviceTabsService::Status::kNoOtherDevices;
   return snapshot;
 }

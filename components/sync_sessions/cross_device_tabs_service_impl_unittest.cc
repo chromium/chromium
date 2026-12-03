@@ -13,6 +13,7 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/sync/base/user_selectable_type.h"
 #include "components/sync/test/test_sync_service.h"
 #include "components/sync_sessions/cross_device_tabs_service.h"
 #include "google_apis/gaia/google_service_auth_error.h"
@@ -28,6 +29,7 @@ namespace {
 using ::signin::ConsentLevel;
 using ::signin::IdentityTestEnvironment;
 using ::syncer::TestSyncService;
+using ::syncer::UserSelectableType;
 using ::testing::Test;
 
 constexpr char kPrimaryEmail[] = "primary@example.com";
@@ -156,6 +158,28 @@ TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotSignInPendingAndSyncPaused) {
               CREDENTIALS_REJECTED_BY_SERVER));
   EXPECT_EQ(GetSnapshot().status,
             CrossDeviceTabsService::Status::kSignInPending);
+}
+
+// Verifies that disabling local `kTabs` reports `kLocalTabSyncOff`, whereas
+// disabling `kHistory` alone keeps cross-device tabs eligible.
+TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotLocalTabSyncSelection) {
+  SignInPrimaryAccount();
+
+  // Disabling local `kTabs` reports `kLocalTabSyncOff` even when
+  // `kHistory` remains selected.
+  sync_service_.GetUserSettings()->SetSelectedType(UserSelectableType::kTabs,
+                                                   /*is_type_on=*/false);
+  EXPECT_EQ(GetSnapshot().status,
+            CrossDeviceTabsService::Status::kLocalTabSyncOff);
+
+  // Re-enabling `kTabs` while turning off only `kHistory` keeps cross-device
+  // tabs eligible.
+  sync_service_.GetUserSettings()->SetSelectedType(UserSelectableType::kTabs,
+                                                   /*is_type_on=*/true);
+  sync_service_.GetUserSettings()->SetSelectedType(UserSelectableType::kHistory,
+                                                   /*is_type_on=*/false);
+  EXPECT_EQ(GetSnapshot().status,
+            CrossDeviceTabsService::Status::kNoOtherDevices);
 }
 
 // Verifies that `Shutdown()` transitions `GetSnapshot()` to `kUnavailable`,
