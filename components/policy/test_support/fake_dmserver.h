@@ -154,7 +154,10 @@ class FakeDMServer : public policy::EmbeddedPolicyTestServer,
   // On ChromeOS, starts the gRPC server on the same thread as the
   // fake_dmserver_main thread.
   // Starts the FakeFcmServer; an FCM port conflict logs a warning and starts
-  // without FCM. Returns true if the HTTP server starts, and false otherwise.
+  // without FCM. Creates the directories of the policy blob file and of the
+  // client state file, and writes a policy blob file with no policies if there
+  // is none. Returns true if the files are ready and the HTTP server starts,
+  // and false otherwise.
   // If `port` or `fcm_port` is 0, the server listens on a random port. If
   // `fcm_port` is std::nullopt, the FakeFcmServer does not start.
   bool StartFakeServer(int port = 0, std::optional<int> fcm_port = 0);
@@ -232,8 +235,8 @@ class FakeDMServer : public policy::EmbeddedPolicyTestServer,
   bool ParsePolicyBlobs(const base::DictValue* dict);
 
   // Reads and sets the values in the policy blob file, it will return true if
-  // the policy blob file doesn't exist yet or all the values are read
-  // correctly, and false otherwise.
+  // all the values are read correctly, and false otherwise. A file that does
+  // not exist is the same as an empty dict.
   bool ReadPolicyBlobFile();
 
   // Sets the values of the policy `blob` in the server state. Returns false if

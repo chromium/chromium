@@ -47,7 +47,7 @@ All list endpoints return a JSON object with a single array field:
 * `/admin/api/commands`: Issued commands, their status, and results. Command
   status is `PENDING`, `FETCHED`, or `RESULT_AVAILABLE`. `command_id` and
   `timestamp_ms` are numbers.
-* `/admin/api/policies`: Current `policy.json` contents (or `{}`).
+* `/admin/api/policies`: Current `policy.json` contents.
 
 Example request:
 ```bash
@@ -105,8 +105,8 @@ curl -X POST http://127.0.0.1:6112/admin/api/commands \
 
 #### `GET /admin/api/policies`
 
-Returns the raw `policy.json` file contents (`application/json`), or `{}` if
-the file cannot be read.
+Returns the raw `policy.json` file contents (`application/json`), or a file
+with no policies if the file cannot be read.
 
 Example request:
 ```bash

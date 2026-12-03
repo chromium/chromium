@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/base64.h"
+#include "base/base_paths.h"
 #include "base/check.h"
 #include "base/containers/flat_map.h"
 #include "base/files/file.h"
@@ -29,6 +30,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_path_override.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/test/test_mock_time_task_runner.h"
@@ -68,6 +70,10 @@
 namespace fakedms {
 
 namespace {
+
+constexpr char kRegisterPath[] =
+    "/?apptype=Chrome&deviceid=fake_device_id&devicetype=2&"
+    "oauth_token=fake_policy_token&request=register";
 
 constexpr std::string_view kRawExtensionPolicyPayload =
     R"({
@@ -1690,6 +1696,93 @@ TEST_F(FakeDMServerTest, ParseFlagsFcmPort) {
   }
 }
 
+TEST_F(FakeDMServerTest, ParseFlagsDataLocation) {
+  base::ScopedPathOverride home(base::DIR_HOME, base::FilePath("/home/user"),
+                                /*should_skip_check=*/true);
+  {
+    FakeServerConfig config;
+    base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+    ASSERT_EQ(ParseFlags(command_line, config), ParseFlagsResult::kSuccess);
+    EXPECT_EQ(config.policy_blob_path, "/home/user/.fake-dmserver/policy.json");
+    EXPECT_EQ(config.client_state_path, "/home/user/.fake-dmserver/state.json");
+  }
+  {
+    FakeServerConfig config;
+    base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+    command_line.AppendSwitchASCII("data-dir", "/tmp/dm");
+    ASSERT_EQ(ParseFlags(command_line, config), ParseFlagsResult::kSuccess);
+    EXPECT_EQ(config.policy_blob_path, "/tmp/dm/policy.json");
+    EXPECT_EQ(config.client_state_path, "/tmp/dm/state.json");
+  }
+  {
+    FakeServerConfig config;
+    base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+    command_line.AppendSwitchASCII("policy-path", "/tmp/policies/x.json");
+    ASSERT_EQ(ParseFlags(command_line, config), ParseFlagsResult::kSuccess);
+    EXPECT_EQ(config.policy_blob_path, "/tmp/policies/x.json");
+    EXPECT_EQ(config.client_state_path, "/tmp/policies/state.json");
+  }
+  {
+    FakeServerConfig config;
+    base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+    command_line.AppendSwitchASCII("data-dir", "/tmp/dm");
+    command_line.AppendSwitchASCII("policy-path", "/tmp/policies/x.json");
+    ASSERT_EQ(ParseFlags(command_line, config), ParseFlagsResult::kSuccess);
+    EXPECT_EQ(config.policy_blob_path, "/tmp/policies/x.json");
+    EXPECT_EQ(config.client_state_path, "/tmp/dm/state.json");
+  }
+  {
+    FakeServerConfig config;
+    base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+    command_line.AppendSwitchASCII("data-dir", "/tmp/dm");
+    command_line.AppendSwitchASCII("client-state-path", "/tmp/y.json");
+    ASSERT_EQ(ParseFlags(command_line, config), ParseFlagsResult::kSuccess);
+    EXPECT_EQ(config.policy_blob_path, "/tmp/dm/policy.json");
+    EXPECT_EQ(config.client_state_path, "/tmp/y.json");
+  }
+}
+
+TEST_F(FakeDMServerTest, StartFakeServerSeedsPolicyFile) {
+  const base::FilePath data_dir = policy_blob_path_.DirName().AppendASCII("dm");
+  policy_blob_path_ = data_dir.AppendASCII("policy.json");
+  client_state_path_ = data_dir.AppendASCII("state.json");
+  FakeDMServer fake_dmserver = CreateFakeDMServer();
+  ASSERT_TRUE(fake_dmserver.StartFakeServer());
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(policy_blob_path_, &contents));
+  EXPECT_THAT(contents, base::test::IsJson(R"({
+    "policy_user": "username@example.com",
+    "managed_users": ["*"],
+    "machine": {},
+    "recommended_machine": {},
+    "user": {},
+    "recommended_user": {}
+  })"));
+  EXPECT_EQ(SendRequest(fake_dmserver.GetServiceURL(), kRegisterPath).status,
+            net::HTTP_OK);
+}
+
+TEST_F(FakeDMServerTest, StartFakeServerFailsIfDataDirIsAFile) {
+  const base::FilePath data_dir = policy_blob_path_.DirName().AppendASCII("dm");
+  ASSERT_TRUE(base::WriteFile(data_dir, ""));
+  policy_blob_path_ = data_dir.AppendASCII("policy.json");
+  client_state_path_ = data_dir.AppendASCII("state.json");
+  FakeDMServer fake_dmserver = CreateFakeDMServer();
+  EXPECT_FALSE(fake_dmserver.StartFakeServer());
+}
+
+// A policy file that does not exist is the same as an empty policy file, in
+// which all users are managed.
+TEST_F(FakeDMServerTest, RegisterSucceedsWithoutPolicyFile) {
+  FakeDMServer fake_dmserver = CreateFakeDMServer();
+  ASSERT_TRUE(fake_dmserver.StartFakeServer());
+  ASSERT_TRUE(base::DeleteFile(policy_blob_path_));
+
+  EXPECT_EQ(SendRequest(fake_dmserver.GetServiceURL(), kRegisterPath).status,
+            net::HTTP_OK);
+}
+
 TEST_F(FakeDMServerTest, WriteURLToPipeOutputsFcmPort) {
   FakeDMServer fake_dmserver = CreateFakeDMServer();
   EXPECT_TRUE(fake_dmserver.StartFakeServer());
@@ -1813,9 +1906,6 @@ TEST_F(FakeDMServerTest, AdminApiFixesInvalidPolicyFile) {
   FakeDMServer fake_dmserver = CreateFakeDMServer();
   ASSERT_TRUE(fake_dmserver.StartFakeServer());
   const GURL url = fake_dmserver.GetServiceURL();
-  constexpr char kRegisterPath[] =
-      "/?apptype=Chrome&deviceid=fake_device_id&devicetype=2&"
-      "oauth_token=fake_policy_token&request=register";
   ASSERT_EQ(SendRequest(url, kRegisterPath).status,
             net::HTTP_INTERNAL_SERVER_ERROR);
 

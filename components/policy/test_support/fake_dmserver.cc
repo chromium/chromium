@@ -34,6 +34,7 @@
 #include "base/task/bind_post_task.h"
 #include "base/time/time.h"
 #include "base/types/optional_util.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "components/enterprise/common/proto/upload_request_response.pb.h"
 #include "components/enterprise/connectors/core/reporting_event_mappings.h"
@@ -109,6 +110,7 @@ constexpr char kHelpSwitchShort[] = "h";
 constexpr char kPolicyBlobPathSwitch[] = "policy-blob-path";
 constexpr char kPolicyPathSwitch[] = "policy-path";
 constexpr char kClientStatePathSwitch[] = "client-state-path";
+constexpr char kDataDirSwitch[] = "data-dir";
 constexpr char kGrpcUnixSocketUriSwitch[] = "grpc-unix-socket-uri";
 constexpr char kLogPathSwitch[] = "log-path";
 constexpr char kStartupPipeSwitch[] = "startup-pipe";
@@ -120,6 +122,7 @@ constexpr char kNoFcmSwitch[] = "no-fcm";
 
 constexpr auto kKnownSwitches = base::MakeFixedFlatSet<std::string_view>({
     kClientStatePathSwitch,
+    kDataDirSwitch,
     kFcmPortSwitch,
     kGrpcUnixSocketUriSwitch,
     kHelpSwitch,
@@ -364,6 +367,43 @@ void SendInnerResponse(
   net::test_server::HttpResponse* const response_ptr = response.get();
   delegate->AddResponse(std::move(response));
   response_ptr->SendResponse(delegate);
+}
+
+// Returns a policy file with no policies, in which all users are managed.
+std::string SkeletonPoliciesJson() {
+  base::DictValue dict;
+  dict.Set(kPolicyUserKey, policy::kDefaultUsername);
+  dict.Set(kManagedUsersKey, base::ListValue().Append("*"));
+  for (const auto& entry : kPolicyTypeMapping) {
+    dict.Set(entry.config_key, base::DictValue());
+    dict.Set(entry.recommended_config_key, base::DictValue());
+  }
+  return base::WriteJsonWithOptions(dict,
+                                    base::JSONWriter::OPTIONS_PRETTY_PRINT)
+      .value();
+}
+
+bool CreateParentDirectory(const base::FilePath& path) {
+  if (base::CreateDirectory(path.DirName())) {
+    return true;
+  }
+  LOG(ERROR) << "Failed to create directory " << path.DirName();
+  return false;
+}
+
+// Writes the skeleton to `path`, so that the user has a file to edit. Does not
+// change a file that exists.
+bool SeedPolicyBlobFile(const base::FilePath& path) {
+  if (base::PathExists(path)) {
+    return true;
+  }
+  if (!base::ImportantFileWriter::WriteFileAtomically(path,
+                                                      SkeletonPoliciesJson())) {
+    LOG(ERROR) << "Failed to write policy file " << path;
+    return false;
+  }
+  LOG(INFO) << "Created empty policy file at " << path;
+  return true;
 }
 
 }  // namespace
@@ -829,17 +869,24 @@ void InitLogging(const std::optional<std::string>& log_path,
 }
 
 void PrintHelp() {
-  std::cout << R"(Usage: fake_dmserver --policy-path=<path> [options]
+  std::cout << R"(Usage: fake_dmserver [options]
 
 Starts a fake version of the Device Management, for testing enterprise features.
 See components/policy/tools/fake_dmserver/README.md for detailed instructions.
 
 Options:
   --help, -h                   Show this help message.
-  --policy-path=<path>         Path to policy JSON file.
+  --data-dir=<dir>             Directory for policy.json, state.json and
+                               reports (default: ~/.fake-dmserver, or the dir
+                               of --policy-path). The server creates the
+                               directory and policy.json if they do not exist.
+  --policy-path=<path>         Path to policy JSON file (default: policy.json
+                               in --data-dir).
   --policy-blob-path=<path>    Alias for --policy-path.
-  --client-state-path=<path>   Path to client state JSON file (default: same dir
-                               as --policy-path).
+  --client-state-path=<path>   Path to client state JSON file (default:
+                               state.json in --data-dir, or in the same dir as
+                               --policy-path). Reports are saved in this file's
+                               directory.
   --grpc-unix-socket-uri=<uri> Unix domain socket for gRPC (ChromeOS only).
   --log-path=<path>            File path to write logs to.
   --startup-pipe=<fd>          Pipe to write server URL to.
@@ -865,29 +912,32 @@ ParseFlagsResult ParseFlags(const base::CommandLine& command_line,
       return ParseFlagsResult::kError;
     }
   }
-  config.policy_blob_path = kDefaultPolicyBlobFilename;
-  config.client_state_path = kDefaultClientStateFilename;
   config.log_to_console = kDefaultLogToConsole;
   config.min_log_level = kDefaultMinLogLevel;
   config.port = kDefaultPort;
   config.fcm_port = kDefaultFcmPort;
 
   // kPolicyPathSwitch is an alias for kPolicyBlobPathSwitch.
-  if (command_line.HasSwitch(kPolicyBlobPathSwitch) ||
-      command_line.HasSwitch(kPolicyPathSwitch)) {
-    config.policy_blob_path =
-        command_line.GetSwitchValueASCII(kPolicyBlobPathSwitch);
-    if (config.policy_blob_path.empty()) {
-      config.policy_blob_path =
-          command_line.GetSwitchValueASCII(kPolicyPathSwitch);
-    }
-    // If not specified, set client_state_path to the same directory as the
-    // policy blob.
-    config.client_state_path = base::FilePath(config.policy_blob_path)
-                                   .DirName()
-                                   .Append(kDefaultClientStateFilename)
-                                   .AsUTF8Unsafe();
+  std::string policy_path =
+      command_line.GetSwitchValueASCII(kPolicyBlobPathSwitch);
+  if (policy_path.empty()) {
+    policy_path = command_line.GetSwitchValueASCII(kPolicyPathSwitch);
   }
+  base::FilePath data_dir = command_line.GetSwitchValuePath(kDataDirSwitch);
+  if (data_dir.empty()) {
+    // Relative to the home directory.
+    static constexpr char kDefaultDataDirName[] = ".fake-dmserver";
+    data_dir = policy_path.empty()
+                   ? base::PathService::CheckedGet(base::DIR_HOME)
+                         .Append(kDefaultDataDirName)
+                   : base::FilePath(policy_path).DirName();
+  }
+  config.policy_blob_path =
+      policy_path.empty()
+          ? data_dir.Append(kDefaultPolicyBlobFilename).AsUTF8Unsafe()
+          : policy_path;
+  config.client_state_path =
+      data_dir.Append(kDefaultClientStateFilename).AsUTF8Unsafe();
 
   if (command_line.HasSwitch(kLogPathSwitch)) {
     config.log_path = command_line.GetSwitchValueASCII(kLogPathSwitch);
@@ -1005,8 +1055,9 @@ base::FilePath FakeDMServer::GetPoliciesFilePath() const {
 std::string FakeDMServer::GetPoliciesJson() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(fake_dmserver_main_sequence_checker_);
   std::string contents;
-  return base::ReadFileToString(policy_blob_path_, &contents) ? contents
-                                                              : "{\n}\n";
+  return base::ReadFileToString(policy_blob_path_, &contents)
+             ? contents
+             : SkeletonPoliciesJson();
 }
 
 bool FakeDMServer::UpdatePoliciesJson(const std::string& json_content) {
@@ -1038,10 +1089,10 @@ bool FakeDMServer::StartFakeServer(int port, std::optional<int> fcm_port) {
             << policy_blob_path_ << " client_state_path=" << client_state_path_
             << " grpc_unix_socket_uri=" << grpc_unix_socket_uri_;
 
-  if (!policy_blob_path_.empty() && !base::PathExists(policy_blob_path_)) {
-    LOG(ERROR) << "Policy file " << policy_blob_path_
-               << " does not exist. The server will serve empty policies "
-                  "until it is created.";
+  if (!CreateParentDirectory(client_state_path_) ||
+      !CreateParentDirectory(policy_blob_path_) ||
+      !SeedPolicyBlobFile(policy_blob_path_)) {
+    return false;
   }
 
   LoadPersistedReports(client_state_path_.DirName());
@@ -1472,8 +1523,8 @@ bool FakeDMServer::ParsePolicyBlobs(const base::DictValue* dict) {
 bool FakeDMServer::ReadPolicyBlobFile() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(fake_dmserver_main_sequence_checker_);
   if (!base::PathExists(policy_blob_path_)) {
-    LOG(INFO) << "Policy blob file doesn't exist yet.";
-    return true;
+    LOG(INFO) << "Policy blob file doesn't exist.";
+    return ParsePolicyBlob(base::DictValue());
   }
   JSONFileValueDeserializer deserializer(policy_blob_path_);
   int error_code = 0;
