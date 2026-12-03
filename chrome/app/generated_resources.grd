@@ -8594,6 +8594,17 @@ Keep your key file in a safe place. You will need it to create new versions of y
         You're all caught up
       </message>
 
+      <!-- NTP Widget Platform Preset Chip -->
+      <message name="IDS_NTP_PRESET_CHIP_ARIA_LABEL" translateable="false" desc="Accessibility label for a button on the New Tab Page that shows the active layout preset and opens a menu to switch presets. PRESET_NAME is the name of the active preset (for example, Classic).">
+        Preset: <ph name="PRESET_NAME">$1<ex>Classic</ex></ph>
+      </message>
+      <message name="IDS_NTP_PRESET_MENU_EDITED_LABEL" translateable="false" desc="Secondary status label shown next to a New Tab Page layout preset in the presets menu when the user has customized that preset.">
+        Edited
+      </message>
+      <message name="IDS_NTP_PRESET_MENU_MANAGE_ACTION" translateable="false" desc="Menu item label to open a dialog for managing New Tab Page layout presets.">
+        Manage presets…
+      </message>
+
       <!-- Mobile NTP Middle Slot Promo -->
       <message name="IDS_NTP_MOBILE_PROMO_HEADER" desc="Header for a promo that shows on the Desktop NTP prompting user to scan a QR code with their mobile device">
         Get Chrome on your mobile device

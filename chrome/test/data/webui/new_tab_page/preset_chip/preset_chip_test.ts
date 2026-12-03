@@ -1,0 +1,319 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+import 'chrome://new-tab-page/lazy_load.js';
+
+import type {PresetChipElement, PresetItem} from 'chrome://new-tab-page/lazy_load.js';
+import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
+
+const TEST_PRESETS: PresetItem[] = [
+  {id: 'classic', label: 'Classic'},
+  {id: 'productivity', label: 'Productivity'},
+  {id: 'zen', label: 'Zen'},
+];
+
+suite('NewTabPagePresetChipTest', () => {
+  let presetChip: PresetChipElement;
+
+  setup(async () => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    presetChip = document.createElement('ntp-preset-chip');
+    presetChip.presets = [...TEST_PRESETS];
+    presetChip.activePresetId = 'classic';
+    document.body.appendChild(presetChip);
+    await microtasksFinished();
+  });
+
+  function getPresetButton(): HTMLButtonElement|null {
+    return presetChip.shadowRoot.querySelector<HTMLButtonElement>(
+        '#presetButton');
+  }
+
+  function getPresetsMenu(): CrActionMenuElement|null {
+    return presetChip.shadowRoot.querySelector<CrActionMenuElement>(
+        '#presetsMenu');
+  }
+
+  function getManagePresetsButton(): HTMLButtonElement|null {
+    return presetChip.shadowRoot.querySelector<HTMLButtonElement>(
+        '#managePresetsButton');
+  }
+
+  function getPresetRows(): HTMLButtonElement[] {
+    return Array.from(presetChip.shadowRoot.querySelectorAll<HTMLButtonElement>(
+        '.preset-row'));
+  }
+
+  test(
+      'does not render button or menu when presets list is empty', async () => {
+        presetChip.presets = [];
+        presetChip.activePresetId = '';
+        await microtasksFinished();
+
+        assertEquals(null, getPresetButton());
+        assertEquals(null, getPresetsMenu());
+
+        // Restoring presets renders the button again with closed state.
+        presetChip.presets = [...TEST_PRESETS];
+        presetChip.activePresetId = 'classic';
+        await microtasksFinished();
+
+        const button = getPresetButton();
+        assertTrue(!!button);
+        assertEquals('false', button.getAttribute('aria-expanded'));
+      });
+
+  test('renders active chip with icons and ARIA attributes', () => {
+    const button = getPresetButton();
+    assertTrue(!!button);
+    assertEquals('false', button.getAttribute('aria-expanded'));
+    assertEquals('menu', button.getAttribute('aria-haspopup'));
+    assertEquals('presetsMenu', button.getAttribute('aria-controls'));
+    assertEquals('Preset: Classic', button.getAttribute('aria-label'));
+    assertEquals(
+        'Classic', button.querySelector('.preset-label')!.textContent.trim());
+
+    const leadingIcon = button.querySelector('.leading-icon');
+    assertTrue(!!leadingIcon);
+    assertEquals('ntp-preset-chip:grid-view', leadingIcon.getAttribute('icon'));
+
+    const dropdownIcon = button.querySelector('.dropdown-icon');
+    assertTrue(!!dropdownIcon);
+    assertEquals('cr:arrow-drop-down', dropdownIcon.getAttribute('icon'));
+  });
+
+  test('clicking chip opens menu with presets and manage action', async () => {
+    const button = getPresetButton()!;
+    const menu = getPresetsMenu()!;
+    assertFalse(menu.open);
+
+    button.click();
+    await microtasksFinished();
+
+    assertTrue(menu.open);
+    assertEquals('true', button.getAttribute('aria-expanded'));
+    assertEquals(0, menu.querySelectorAll('.section-header').length);
+    assertEquals(1, menu.querySelectorAll('.menu-divider').length);
+    assertEquals(0, menu.querySelectorAll('.preset-edited').length);
+
+    const rows = getPresetRows();
+    assertEquals(3, rows.length);
+    assertDeepEquals(
+        ['classic', 'productivity', 'zen'],
+        rows.map(row => row.dataset['presetId']));
+    assertDeepEquals(
+        ['Classic', 'Productivity', 'Zen'],
+        rows.map(row => row.querySelector('.preset-name')!.textContent.trim()));
+
+    assertEquals('true', rows[0]!.getAttribute('aria-checked'));
+    assertEquals('false', rows[1]!.getAttribute('aria-checked'));
+    assertEquals('false', rows[2]!.getAttribute('aria-checked'));
+
+    const manageButton = getManagePresetsButton()!;
+    assertEquals('Manage presets…', manageButton.textContent.trim());
+    assertEquals(0, manageButton.querySelectorAll('cr-icon').length);
+  });
+
+  test(
+      'falls back to first preset when activePresetId is not set', async () => {
+        presetChip.activePresetId = '';
+        await microtasksFinished();
+
+        const button = getPresetButton()!;
+        assertEquals(
+            'Classic',
+            button.querySelector('.preset-label')!.textContent.trim());
+        assertEquals('Preset: Classic', button.getAttribute('aria-label'));
+
+        button.click();
+        await microtasksFinished();
+
+        const rows = getPresetRows();
+        assertEquals(3, rows.length);
+        assertEquals('true', rows[0]!.getAttribute('aria-checked'));
+        assertEquals('false', rows[1]!.getAttribute('aria-checked'));
+        assertEquals('false', rows[2]!.getAttribute('aria-checked'));
+
+        presetChip.activePresetId = 'unknown';
+        await microtasksFinished();
+
+        assertEquals(
+            'Classic',
+            button.querySelector('.preset-label')!.textContent.trim());
+        assertEquals('Preset: Classic', button.getAttribute('aria-label'));
+        const updatedRows = getPresetRows();
+        assertEquals('true', updatedRows[0]!.getAttribute('aria-checked'));
+        assertEquals('false', updatedRows[1]!.getAttribute('aria-checked'));
+        assertEquals('false', updatedRows[2]!.getAttribute('aria-checked'));
+      });
+
+  test(
+      'clicking preset closes menu and fires preset-selected without ' +
+          'mutating activePresetId',
+      async () => {
+        const button = getPresetButton()!;
+        button.click();
+        await microtasksFinished();
+
+        const selectedPromise = eventToPromise('preset-selected', presetChip);
+        const rows = getPresetRows();
+        const productivityRow = rows[1]!;
+        assertEquals('productivity', productivityRow.dataset['presetId']);
+        productivityRow.click();
+
+        const event = await selectedPromise as CustomEvent<{presetId: string}>;
+        await microtasksFinished();
+
+        assertDeepEquals({presetId: 'productivity'}, event.detail);
+        assertEquals('classic', presetChip.activePresetId);
+        assertEquals(
+            'Classic',
+            button.querySelector('.preset-label')!.textContent.trim());
+        assertEquals('Preset: Classic', button.getAttribute('aria-label'));
+        assertFalse(getPresetsMenu()!.open);
+        assertEquals('false', button.getAttribute('aria-expanded'));
+      });
+
+  test(
+      'updating activePresetId from parent updates chip and menu state',
+      async () => {
+        const button = getPresetButton()!;
+        presetChip.addEventListener(
+            'preset-selected', ((e: CustomEvent<{
+                                  presetId: string,
+                                }>) => {
+                                 presetChip.activePresetId = e.detail.presetId;
+                               }) as EventListener);
+
+        button.click();
+        await microtasksFinished();
+
+        const productivitySelected =
+            eventToPromise('preset-selected', presetChip);
+        const productivityRow = getPresetRows()[1]!;
+        assertEquals('productivity', productivityRow.dataset['presetId']);
+        productivityRow.click();
+        await productivitySelected;
+        await microtasksFinished();
+
+        assertEquals('productivity', presetChip.activePresetId);
+        assertEquals(
+            'Productivity',
+            button.querySelector('.preset-label')!.textContent.trim());
+        assertEquals('Preset: Productivity', button.getAttribute('aria-label'));
+
+        // Reopen menu and verify active state moved to Productivity.
+        button.click();
+        await microtasksFinished();
+
+        const updatedRows = getPresetRows();
+        assertEquals('false', updatedRows[0]!.getAttribute('aria-checked'));
+        assertEquals('true', updatedRows[1]!.getAttribute('aria-checked'));
+        assertEquals('false', updatedRows[2]!.getAttribute('aria-checked'));
+
+        // Select Zen and verify parent update propagates.
+        const zenSelected = eventToPromise('preset-selected', presetChip);
+        const zenRow = updatedRows[2]!;
+        assertEquals('zen', zenRow.dataset['presetId']);
+        zenRow.click();
+        await zenSelected;
+        await microtasksFinished();
+
+        assertEquals('zen', presetChip.activePresetId);
+        assertEquals(
+            'Zen', button.querySelector('.preset-label')!.textContent.trim());
+        assertEquals('Preset: Zen', button.getAttribute('aria-label'));
+      });
+
+  test(
+      'clicking manage presets closes menu and fires manage-presets-click',
+      async () => {
+        getPresetButton()!.click();
+        await microtasksFinished();
+
+        const managePromise =
+            eventToPromise('manage-presets-click', presetChip);
+        getManagePresetsButton()!.click();
+
+        await managePromise;
+        await microtasksFinished();
+
+        assertFalse(getPresetsMenu()!.open);
+        assertEquals('false', getPresetButton()!.getAttribute('aria-expanded'));
+      });
+
+  test('closing menu via close() resets aria-expanded', async () => {
+    const button = getPresetButton()!;
+    const menu = getPresetsMenu()!;
+    button.click();
+    await microtasksFinished();
+    assertEquals('true', button.getAttribute('aria-expanded'));
+
+    const closePromise = eventToPromise('close', menu);
+    menu.close();
+    await closePromise;
+    await microtasksFinished();
+
+    assertFalse(menu.open);
+    assertEquals('false', button.getAttribute('aria-expanded'));
+  });
+
+  test(
+      'showBackgroundImage reflects show-background-image attribute',
+      async () => {
+        assertFalse(presetChip.hasAttribute('show-background-image'));
+
+        presetChip.showBackgroundImage = true;
+        await microtasksFinished();
+        assertTrue(presetChip.hasAttribute('show-background-image'));
+
+        presetChip.showBackgroundImage = false;
+        await microtasksFinished();
+        assertFalse(presetChip.hasAttribute('show-background-image'));
+      });
+
+  test('renders Edited label only for edited presets in menu', async () => {
+    presetChip.presets = [
+      {id: 'classic', label: 'Classic', edited: false},
+      {id: 'productivity', label: 'Productivity', edited: true},
+      {id: 'zen', label: 'Zen'},
+    ];
+    presetChip.activePresetId = 'productivity';
+    await microtasksFinished();
+
+    const button = getPresetButton()!;
+    assertEquals(
+        'Productivity',
+        button.querySelector('.preset-label')!.textContent.trim());
+    assertEquals('Preset: Productivity', button.getAttribute('aria-label'));
+
+    button.click();
+    await microtasksFinished();
+
+    const menu = getPresetsMenu()!;
+    assertTrue(menu.open);
+    const rows = getPresetRows();
+    assertEquals(3, rows.length);
+    assertEquals(null, rows[0]!.querySelector('.preset-edited'));
+    assertEquals('true', rows[1]!.getAttribute('aria-checked'));
+    assertEquals(
+        'Productivity',
+        rows[1]!.querySelector('.preset-name')!.textContent.trim());
+    const editedLabel = rows[1]!.querySelector('.preset-edited');
+    assertTrue(!!editedLabel);
+    assertEquals('Edited', editedLabel.textContent.trim());
+    assertEquals(null, rows[2]!.querySelector('.preset-edited'));
+
+    presetChip.presets = [
+      {id: 'classic', label: 'Classic', edited: false},
+      {id: 'productivity', label: 'Productivity', edited: false},
+      {id: 'zen', label: 'Zen'},
+    ];
+    await microtasksFinished();
+
+    assertEquals(0, menu.querySelectorAll('.preset-edited').length);
+  });
+});

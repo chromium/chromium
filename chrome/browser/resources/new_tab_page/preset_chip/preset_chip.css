@@ -1,0 +1,183 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
+ * #import=chrome://resources/cr_elements/cr_icons_lit.css.js
+ * #include=cr-shared-style-lit cr-icons-lit
+ * #css_wrapper_metadata_end */
+
+:host {
+  display: inline-block;
+}
+
+.preset-chip {
+  align-items: center;
+  background-color: var(--color-new-tab-page-button-background);
+  border: none;
+  border-radius: 100px;
+  box-sizing: border-box;
+  color: var(--color-new-tab-page-button-foreground);
+  cursor: pointer;
+  display: inline-flex;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  gap: 6px;
+  line-height: 18px;
+  min-height: 32px;
+  padding-block: 0;
+  padding-inline: 12px;
+}
+
+.preset-chip:hover {
+  background-image: linear-gradient(
+      var(--color-new-tab-page-button-background-hovered),
+      var(--color-new-tab-page-button-background-hovered));
+}
+
+.preset-chip:focus-visible {
+  outline: 2px solid var(--color-new-tab-page-focus-ring);
+  outline-offset: 2px;
+}
+
+:host([show-background-image]) .preset-chip {
+  background-color: var(--ntp-protected-icon-background-color);
+  color: white;
+}
+
+:host([show-background-image]) .preset-chip:hover {
+  background-color: var(--ntp-protected-icon-background-color-hovered);
+  background-image: none;
+}
+
+.leading-icon {
+  --iron-icon-fill-color: currentColor;
+  --iron-icon-height: 14px;
+  --iron-icon-width: 14px;
+  flex-shrink: 0;
+}
+
+.dropdown-icon {
+  --iron-icon-fill-color: currentColor;
+  --iron-icon-height: 16px;
+  --iron-icon-width: 16px;
+  flex-shrink: 0;
+}
+
+#presetsMenu {
+  --cr-action-menu-padding: 8px 0;
+  --cr-menu-background-focus-color:
+      var(--color-new-tab-page-control-background-hovered);
+  --cr-menu-border-radius: 16px;
+  --cr-menu-shadow: var(--ntp-menu-shadow);
+}
+
+.dropdown-item {
+  box-sizing: border-box;
+  width: 304px;
+}
+
+.preset-row {
+  align-items: center;
+  color: var(--color-new-tab-page-primary-foreground);
+  display: flex;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 10px;
+  justify-content: space-between;
+  line-height: 20px;
+  min-height: 36px;
+  padding: 8px 16px;
+  transition: background-color 120ms;
+}
+
+.preset-row:hover {
+  background-color: var(--color-new-tab-page-control-background-hovered);
+}
+
+.preset-row[aria-checked='true'] {
+  background-color: var(--color-new-tab-page-button-background);
+  color: var(--color-new-tab-page-button-foreground);
+}
+
+.preset-row[aria-checked='true']:hover,
+.preset-row[aria-checked='true']:focus {
+  background-color: var(--color-new-tab-page-button-background);
+  background-image: linear-gradient(
+      var(--color-new-tab-page-button-background-hovered),
+      var(--color-new-tab-page-button-background-hovered));
+}
+
+.preset-name {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.preset-edited {
+  color: var(--color-new-tab-page-secondary-foreground);
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.menu-divider {
+  background-color: var(--color-new-tab-page-module-context-menu-divider);
+  border: none;
+  height: 1px;
+  margin: 6px 0;
+}
+
+.action-row {
+  align-items: center;
+  color: var(--color-new-tab-page-link);
+  display: flex;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 10px;
+  line-height: 20px;
+  min-height: 38px;
+  padding: 9px 16px;
+  text-align: start;
+}
+
+.action-row:hover {
+  background-color: var(--color-new-tab-page-control-background-hovered);
+}
+
+@media (forced-colors: active) {
+  .preset-chip,
+  :host([show-background-image]) .preset-chip {
+    background-color: ButtonFace;
+    border: 1px solid ButtonBorder;
+    color: ButtonText;
+    forced-color-adjust: none;
+  }
+
+  .preset-chip:hover,
+  .preset-chip:focus-visible,
+  :host([show-background-image]) .preset-chip:hover,
+  :host([show-background-image]) .preset-chip:focus-visible {
+    background-color: Highlight;
+    background-image: none;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+
+  .preset-row[aria-checked='true'] {
+    background-color: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .preset-row[aria-checked='true'] .preset-edited {
+    color: HighlightText;
+  }
+}

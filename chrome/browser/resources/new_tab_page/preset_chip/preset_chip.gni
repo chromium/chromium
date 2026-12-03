@@ -1,0 +1,11 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+preset_chip_ts_files = [
+  "preset_chip/icons.html.ts",
+  "preset_chip/preset_chip.html.ts",
+  "preset_chip/preset_chip.ts",
+]
+
+preset_chip_css_files = [ "preset_chip/preset_chip.css" ]

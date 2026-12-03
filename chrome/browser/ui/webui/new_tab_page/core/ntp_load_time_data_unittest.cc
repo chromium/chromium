@@ -9,6 +9,7 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -132,4 +133,12 @@ TEST_F(NtpLoadTimeDataTest, BuildBackgroundColorLoadTimeData) {
   ASSERT_NE(update.FindString("backgroundColor"), nullptr);
   EXPECT_EQ(*update.FindString("backgroundColor"),
             skia::SkColorToHexString(SkColorSetRGB(0xAA, 0xBB, 0xCC)));
+}
+
+TEST_F(NtpLoadTimeDataTest, PresetChipStringsPopulated) {
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  EXPECT_NE(dict.FindString("presetChipAriaLabel"), nullptr);
+  EXPECT_NE(dict.FindString("presetMenuEditedLabel"), nullptr);
+  EXPECT_NE(dict.FindString("presetMenuManageAction"), nullptr);
 }
