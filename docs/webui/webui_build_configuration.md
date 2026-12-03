@@ -43,6 +43,32 @@ the code that should be served at runtime.
   below from within another tool or script, please get a review from one of the
   cross-platform, non-backend WebUI [OWNERS](/ui/webui/PLATFORM_OWNERS).
 
+## Layering
+
+The WebUI build toolchain follows a strict dependency hierarchy:
+
+* **Third-party packages & Mojo (`third_party/lit`, `third_party/polymer`,
+  `mojo/`, `third_party/d3`, etc.):** Must not depend on internal details of the
+  WebUI toolchain (such as the `chrome://resources` implementation,
+  `build_webui()`, or `build_webui_tests()`).
+* **Lower-level WebUI build rules (`ts_library`, `webui_ts_library`,
+  `html_to_wrapper`, `css_to_wrapper`, `bundle_js`, `minify_js`,
+  `generate_grd`, `webui_mojo_library`, etc.):** May depend on third-party,
+  Mojo, and `ui/webui/resources/` targets (e.g.
+  `//ui/webui/resources/mojo:build_ts` or `chrome://resources/` path mappings),
+  but must be self-contained. They must not rely on internal details of
+  `build_webui()` or `build_webui_tests()`, nor depend on feature-specific code
+  or concepts (e.g. `chrome/browser/resources/` or assumptions specific to a
+  single WebUI).
+* **High-level wrapper rules (`build_webui()`, `build_webui_tests()`):**
+  Consume and compose the lower-level rules above. Like the lower-level rules,
+  they must remain general-purpose and must not depend on feature-specific WebUI
+  code or concepts.
+
+For runtime / shared-resource layering (e.g. `ui/webui/resources/` vs.
+feature-specific WebUIs), see
+[Sharing Code in WebUI](webui_code_sharing.md#layering).
+
 ## WebUI build rules
 
 ### **html_to_wrapper, css_to_wrapper**

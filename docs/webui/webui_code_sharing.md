@@ -23,6 +23,30 @@ category a specific piece of code belongs to follow.
 
 ![WebUI code sharing diagram](images/webui_code_sharing.png)
 
+## **Layering**
+
+Shared WebUI code follows a strict dependency direction from lower to higher
+layers:
+
+1. **Third-party libraries & Mojo (`third_party/lit`, `third_party/polymer`,
+   `mojo/`, `third_party/d3`, etc.):** Must not depend on WebUI toolchain
+   internals (`chrome://resources` implementation, `build_webui()`, etc.) or
+   WebUI shared code.
+2. **Widely shared WebUI code (`ui/webui/resources/`):** May depend on
+   third-party and Mojo layers (with `js/` staying independent of Lit/Polymer,
+   and `cr_elements/` staying independent of `$i18n`, `chrome.send`, Mojo, and
+   extension APIs—see below). Must **not** depend on feature-specific code or
+   concepts (e.g. `chrome/browser/resources/` or details of a specific UI).
+3. **Narrowly shared libraries (e.g. `chrome/browser/resources/settings_shared/`,
+   `chrome/browser/resources/side_panel/shared/`):** May depend on layers 1–2,
+   and must **not** depend on the individual WebUIs that consume them (e.g.
+   `settings_shared` must not depend on `settings`).
+4. **Individual WebUIs (`chrome/browser/resources/`, `components/`,
+   `content/browser/resources/`):** Depend on the layers above.
+
+For build-toolchain layering (`build_webui()` vs. lower-level rules), see
+[WebUI Build Configuration](webui_build_configuration.md#layering).
+
 ## **Step 1: Determine whether the code should be widely or narrowly shared.**
 
 **Widely shared code** should be located in `ui/webui/resources/` and will be
