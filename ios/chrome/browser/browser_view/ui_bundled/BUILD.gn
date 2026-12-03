@@ -489,6 +489,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/find_in_page/model",
     "//ios/chrome/browser/first_run/coordinator",
     "//ios/chrome/browser/fullscreen/model",
+    "//ios/chrome/browser/fullscreen/public:metrics",
     "//ios/chrome/browser/fullscreen/ui_bundled",
     "//ios/chrome/browser/fullscreen/ui_bundled:internal",
     "//ios/chrome/browser/fullscreen/ui_bundled:ui",

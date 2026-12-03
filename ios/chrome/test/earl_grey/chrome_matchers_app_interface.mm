@@ -73,6 +73,7 @@
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/confirmation_alert/constants.h"
 #import "ios/chrome/common/ui/promo_style/constants.h"
+#import "ios/chrome/common/ui/util/ui_util.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/tab_test_util.h"
@@ -84,6 +85,39 @@
 #import "ui/base/test/ios/ui_image_test_utils.h"
 
 namespace {
+
+// Returns a matcher for a navigation button that lives in the toolbar in
+// Regular x Regular size classes, in the vertical sidebar on Duo folded, and in
+// the App Bar otherwise when the 5-button App Bar layout is enabled.
+id<GREYMatcher> FiveButtonAppBarOrToolbarButtonMatcher(
+    NSString* toolbar_id,
+    NSString* app_bar_id,
+    NSString* description_text) {
+  GREYMatchesBlock matches = ^BOOL(id element) {
+    UIView* view = base::apple::ObjCCast<UIView>(element);
+    if (!view || !view.window) {
+      return NO;
+    }
+    NSString* view_id = view.accessibilityIdentifier;
+    if (IsRegularXRegularSizeClass(view)) {
+      if (![view_id isEqualToString:toolbar_id]) {
+        return NO;
+      }
+    } else if (![view_id isEqualToString:app_bar_id]) {
+      if (![view_id isEqualToString:toolbar_id] ||
+          ![grey_ancestor(grey_accessibilityID(kVerticalSidebarIdentifier))
+              matches:view]) {
+        return NO;
+      }
+    }
+    return [grey_sufficientlyVisible() matches:element];
+  };
+  GREYDescribeToBlock describe = ^void(id<GREYDescription> description) {
+    [description appendText:description_text];
+  };
+  return [[GREYElementMatcherBlock alloc] initWithMatchesBlock:matches
+                                              descriptionBlock:describe];
+}
 
 // Identifier the for cell at given `index` in the tab grid.
 NSString* IdentifierForGridCellAtIndex(unsigned int index) {
@@ -557,6 +591,11 @@ UIWindow* WindowWithAccessibilityIdentifier(NSString* accessibility_id) {
 
 + (id<GREYMatcher>)forwardButton {
   if (IsChromeNextIaEnabled()) {
+    if (IsFiveButtonAppBarLayoutEnabled()) {
+      return FiveButtonAppBarOrToolbarButtonMatcher(
+          kToolbarForwardButtonIdentifier, kAppBarForwardButtonIdentifier,
+          @"forwardButton");
+    }
     return grey_allOf(grey_accessibilityID(kToolbarForwardButtonIdentifier),
                       grey_sufficientlyVisible(), nil);
   }
@@ -566,6 +605,11 @@ UIWindow* WindowWithAccessibilityIdentifier(NSString* accessibility_id) {
 
 + (id<GREYMatcher>)backButton {
   if (IsChromeNextIaEnabled()) {
+    if (IsFiveButtonAppBarLayoutEnabled()) {
+      return FiveButtonAppBarOrToolbarButtonMatcher(
+          kToolbarBackButtonIdentifier, kAppBarBackButtonIdentifier,
+          @"backButton");
+    }
     return grey_allOf(grey_accessibilityID(kToolbarBackButtonIdentifier),
                       grey_sufficientlyVisible(), nil);
   }

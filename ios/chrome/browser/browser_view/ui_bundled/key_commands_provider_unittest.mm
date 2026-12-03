@@ -44,6 +44,7 @@
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/download_list_commands.h"
 #import "ios/chrome/browser/shared/public/commands/find_in_page_commands.h"
+#import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
 #import "ios/chrome/browser/shared/public/commands/page_side_swipe_commands.h"
@@ -341,7 +342,9 @@ TEST_F(KeyCommandsProviderTest, CanPerform_FindInPageActions) {
   EXPECT_TRUE(CanPerform(@"keyCommand_find"));
 
   // Find UI active.
+  id mock_fullscreen_handler = OCMProtocolMock(@protocol(FullscreenCommands));
   FindTabHelper* helper = FindTabHelper::FromWebState(web_state);
+  helper->SetFullscreenHandler(mock_fullscreen_handler);
   helper->SetFindUIActive(YES);
   EXPECT_TRUE(CanPerform(@"keyCommand_findNext"));
   EXPECT_TRUE(CanPerform(@"keyCommand_findPrevious"));

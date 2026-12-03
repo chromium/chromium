@@ -6,7 +6,7 @@
 
 #import "ios/chrome/browser/shared/public/features/features.h"
 
-BASE_FEATURE(kOverflowMenuNTPRefactor, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kOverflowMenuNTPRefactor, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsOverflowMenuNTPRefactorEnabled() {
   if (!IsChromeNextIaEnabled()) {

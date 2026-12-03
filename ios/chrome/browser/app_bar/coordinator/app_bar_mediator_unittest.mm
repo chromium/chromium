@@ -196,6 +196,14 @@ void ExpectAssistantButtonMenuUserActionCounts(
             tester.GetActionCount(kAssistantButtonMenuAccountUserAction));
 }
 
+// Creates a `FakeWebState` with a `FakeNavigationManager` attached.
+std::unique_ptr<web::FakeWebState> CreateFakeWebState() {
+  auto web_state = std::make_unique<web::FakeWebState>();
+  web_state->SetNavigationManager(
+      std::make_unique<web::FakeNavigationManager>());
+  return web_state;
+}
+
 // A FakeNavigationManager that records calls to `GoToIndex`.
 class TestNavigationManager : public web::FakeNavigationManager {
  public:
@@ -678,14 +686,14 @@ class AppBarMediatorTest : public PlatformTest,
 // Tests that the consumer is updated when a web state is added.
 TEST_F(AppBarMediatorTest, TestDidAddWebState) {
   OCMExpect([consumer_ updateTabCount:1]);
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   regular_web_state_list_->InsertWebState(std::move(web_state));
   EXPECT_OCMOCK_VERIFY(consumer_);
 }
 
 // Tests that the consumer is updated when a web state is detached.
 TEST_F(AppBarMediatorTest, TestDidDetachWebState) {
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   regular_web_state_list_->InsertWebState(std::move(web_state));
 
   OCMExpect([consumer_ updateTabCount:0]);
@@ -699,7 +707,7 @@ TEST_F(AppBarMediatorTest, TestSwitchToIncognitoNonTabGrid) {
   incognito_state_.incognitoContentVisible = NO;
 
   // Add a web state to incognito.
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   incognito_web_state_list_->InsertWebState(std::move(web_state));
 
   // Switch to incognito.
@@ -715,7 +723,7 @@ TEST_F(AppBarMediatorTest, TestSwitchToRegularNonTabGrid) {
   incognito_state_.incognitoContentVisible = NO;
 
   // Add a web state to regular.
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   regular_web_state_list_->InsertWebState(std::move(web_state));
 
   // Switch to incognito (empty).
@@ -737,7 +745,7 @@ TEST_F(AppBarMediatorTest, TestSwitchToIncognitoTabGrid) {
   tab_grid_state_.currentPage = TabGridPageRegularTabs;
 
   // Add a web state to incognito.
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   incognito_web_state_list_->InsertWebState(std::move(web_state));
 
   // Switch to incognito.
@@ -753,7 +761,7 @@ TEST_F(AppBarMediatorTest, TestSwitchToRegularTabGrid) {
   tab_grid_state_.currentPage = TabGridPageRegularTabs;
 
   // Add a web state to regular.
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   regular_web_state_list_->InsertWebState(std::move(web_state));
 
   // Switch to incognito (empty).
@@ -777,12 +785,12 @@ TEST_F(AppBarMediatorTest, TestEnterTabGridCrossModeFromIncognitoToRegular) {
   incognito_state_.incognitoContentVisible = YES;
 
   // 1 tab in incognito, 2 tabs in regular.
-  auto incognito_web_state = std::make_unique<web::FakeWebState>();
+  auto incognito_web_state = CreateFakeWebState();
   incognito_web_state_list_->InsertWebState(std::move(incognito_web_state));
 
-  auto regular_web_state1 = std::make_unique<web::FakeWebState>();
+  auto regular_web_state1 = CreateFakeWebState();
   regular_web_state_list_->InsertWebState(std::move(regular_web_state1));
-  auto regular_web_state2 = std::make_unique<web::FakeWebState>();
+  auto regular_web_state2 = CreateFakeWebState();
   regular_web_state_list_->InsertWebState(std::move(regular_web_state2));
 
   // The active page transitions to regular before tabGridVisible becomes YES.
@@ -834,7 +842,7 @@ TEST_F(AppBarMediatorTest, TestCreateNewTabTabGridInGroup) {
   tab_grid_state_.currentPage = TabGridPageRegularTabs;
 
   // Create a group.
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   regular_web_state_list_->InsertWebState(std::move(web_state));
   const TabGroup* group = regular_web_state_list_->CreateGroup(
       {0},
@@ -872,7 +880,7 @@ TEST_F(AppBarMediatorTest, TestAddNewTabInCurrentTabGroup) {
   tab_grid_state_.currentPage = TabGridPageRegularTabs;
 
   // Create a group.
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   regular_web_state_list_->InsertWebState(std::move(web_state));
   const TabGroup* group = regular_web_state_list_->CreateGroup(
       {0},
@@ -906,7 +914,7 @@ TEST_F(AppBarMediatorTest, TestCreateNewTabTabGridInGroupDisabledByPolicy) {
   tab_grid_state_.currentPage = TabGridPageRegularTabs;
 
   // Create a group.
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   regular_web_state_list_->InsertWebState(std::move(web_state));
   const TabGroup* group = regular_web_state_list_->CreateGroup(
       {0},
@@ -941,7 +949,7 @@ TEST_F(AppBarMediatorTest, TestLaunchInRegularTabNonTabGrid) {
   incognito_state_.lockState = IncognitoLockState::kReauth;
 
   // Add a web state to regular.
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   regular_web_state_list_->InsertWebState(std::move(web_state));
 
   id consumer = OCMProtocolMock(@protocol(AppBarConsumer));
@@ -958,7 +966,7 @@ TEST_F(AppBarMediatorTest, TestSwitchToIncognitoNonTabGridWithAuthentication) {
   incognito_state_.lockState = IncognitoLockState::kReauth;
 
   // Add a web state to incognito.
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   incognito_web_state_list_->InsertWebState(std::move(web_state));
 
   // Switch to incognito.
@@ -976,7 +984,7 @@ TEST_F(AppBarMediatorTest, TestSwitchToRegularNonTabGridWithAuthentication) {
   incognito_state_.lockState = IncognitoLockState::kReauth;
 
   // Add a web state to regular.
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   regular_web_state_list_->InsertWebState(std::move(web_state));
 
   // Switch to incognito (empty).
@@ -1007,7 +1015,7 @@ TEST_F(AppBarMediatorTest, TestSetButtonsDisabledOnAuthenticationRequired) {
 
 // Tests that the consumer is updated when the active web state is in a group.
 TEST_F(AppBarMediatorTest, TestInTabGroup) {
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   regular_web_state_list_->InsertWebState(std::move(web_state));
   regular_web_state_list_->ActivateWebStateAt(0);
 
@@ -1101,7 +1109,7 @@ TEST_P(AppBarMediatorTest, TestAssistantButtonHighlighted_GeminiAvailable) {
   ASSERT_TRUE(agent);
 
   // Add active WebState with GeminiTabHelper.
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   web_state->SetBrowserState(regular_profile_.get());
   web_state->SetContentsMimeType("text/html");
   GeminiTabHelper::CreateForWebState(web_state.get());
@@ -1169,7 +1177,7 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonStateAsk_GeminiAvailable) {
   SignInAndSetCapability(true);
 
   // Add active WebState with GeminiTabHelper.
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   web_state->SetBrowserState(regular_profile_.get());
   web_state->SetContentsMimeType("text/html");
   GeminiTabHelper::CreateForWebState(web_state.get());
@@ -1948,7 +1956,7 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonStateAccountWhenPolicyDisabled) {
 // Tests that selecting a NTP web state updates the consumer with NTP visible
 // and isStartSurface status.
 TEST_F(AppBarMediatorTest, TestWebStateSelectionNTPUpdatesConsumer) {
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   web_state->SetVisibleURL(GURL("chrome://newtab"));
   NewTabPageTabHelper::CreateForWebState(web_state.get());
   NewTabPageTabHelper::FromWebState(web_state.get())
@@ -1963,7 +1971,7 @@ TEST_F(AppBarMediatorTest, TestWebStateSelectionNTPUpdatesConsumer) {
   EXPECT_OCMOCK_VERIFY(consumer_);
 
   // Test Start Surface NTP
-  auto start_web_state = std::make_unique<web::FakeWebState>();
+  auto start_web_state = CreateFakeWebState();
   start_web_state->SetVisibleURL(GURL("chrome://newtab"));
   NewTabPageTabHelper::CreateForWebState(start_web_state.get());
   NewTabPageTabHelper::FromWebState(start_web_state.get())
@@ -2160,7 +2168,7 @@ TEST_F(AppBarMediatorTest, TestSetButtonsEnabledByPolicy) {
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonStateAsk_EnabledByPolicyWhenSignedOut) {
   // Add active WebState with GeminiTabHelper.
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   web_state->SetBrowserState(regular_profile_.get());
   web_state->SetContentsMimeType("text/html");
   GeminiTabHelper::CreateForWebState(web_state.get());
@@ -2897,7 +2905,7 @@ TEST_F(AppBarMediatorTest,
   ASSERT_FALSE(incognito_state_.incognitoContentVisible);
 
   // Insert an incognito tab while `incognitoContentVisible` is still NO.
-  auto incognito_web_state = std::make_unique<web::FakeWebState>();
+  auto incognito_web_state = CreateFakeWebState();
   incognito_web_state_list_->InsertWebState(
       std::move(incognito_web_state),
       WebStateList::InsertionParams::AtIndex(0).Activate());
@@ -3319,7 +3327,7 @@ TEST_F(AppBarMediatorTest, TestWebStateListBatchOperation) {
     WebStateList::ScopedBatchOperation batch =
         web_state_list->StartBatchOperation();
     for (int i = 0; i < 3; ++i) {
-      auto web_state = std::make_unique<web::FakeWebState>();
+      auto web_state = CreateFakeWebState();
       web_state_list->InsertWebState(std::move(web_state));
     }
   }
@@ -3339,7 +3347,7 @@ TEST_F(AppBarMediatorTest, TestConsumerUpdatesDeferredUntilSceneUIEnabled) {
   id deferred_consumer = OCMStrictProtocolMock(@protocol(TestAppBarConsumer));
   mediator_.consumer = deferred_consumer;
 
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   regular_browser_->GetWebStateList()->InsertWebState(std::move(web_state));
   [mediator_ updateAssistantButton];
   EXPECT_OCMOCK_VERIFY(deferred_consumer);
@@ -3463,6 +3471,60 @@ TEST_F(AppBarMediatorTest,
   EXPECT_OCMOCK_VERIFY(closed_consumer);
 }
 
+// Tests that when `kFiveButtonAppBarLayout` is enabled and the active WebState
+// is unrealized, updating the consumer does not crash, does not read its
+// NavigationManager or force realization, and refreshes navigation state and
+// menus once the WebState is realized.
+TEST_F(AppBarMediatorTest,
+       TestFiveButtonAppBarLayout_UnrealizedWebState_DoesNotCrashOrRealize) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kNextOldDesign, kFiveButtonAppBarLayout}, {});
+  RecreateMediator();
+
+  auto web_state = std::make_unique<web::FakeWebState>();
+  auto nav_manager = std::make_unique<TestNavigationManager>();
+  nav_manager->AddItem(GURL("https://example.com/1"), ui::PAGE_TRANSITION_LINK);
+  nav_manager->AddItem(GURL("https://example.com/2"), ui::PAGE_TRANSITION_LINK);
+  nav_manager->SetLastCommittedItemIndex(1);
+  web_state->SetNavigationManager(std::move(nav_manager));
+  web_state->SetIsRealized(false);
+  web::FakeWebState* raw_web_state = web_state.get();
+
+  id unrealized_consumer = OCMProtocolMock(@protocol(TestAppBarConsumer));
+  // Attach the consumer before setting expectations so `-setConsumer:` with no
+  // active WebState does not prematurely satisfy the unrealized-tab check.
+  mediator_.consumer = unrealized_consumer;
+
+  OCMExpect([unrealized_consumer setCanNavigateBack:NO forward:NO]);
+  OCMReject([unrealized_consumer setMenu:[OCMArg any]
+                           forButtonType:AppBarButtonTypeBack]);
+  OCMReject([unrealized_consumer setMenu:[OCMArg any]
+                           forButtonType:AppBarButtonTypeForward]);
+
+  regular_browser_->GetWebStateList()->InsertWebState(
+      std::move(web_state),
+      WebStateList::InsertionParams::AtIndex(0).Activate());
+
+  EXPECT_FALSE(raw_web_state->IsRealized());
+  EXPECT_OCMOCK_VERIFY(unrealized_consumer);
+
+  // Realizing the active WebState should refresh navigation availability and
+  // back/forward menus via `-webStateRealized:`.
+  id realized_consumer = OCMProtocolMock(@protocol(TestAppBarConsumer));
+  mediator_.consumer = realized_consumer;
+  OCMExpect([realized_consumer setCanNavigateBack:YES forward:NO]);
+  OCMExpect([realized_consumer setMenu:[OCMArg isNotNil]
+                         forButtonType:AppBarButtonTypeBack]);
+  OCMExpect([realized_consumer setMenu:[OCMArg isNotNil]
+                         forButtonType:AppBarButtonTypeForward]);
+
+  raw_web_state->ForceRealized();
+
+  EXPECT_TRUE(raw_web_state->IsRealized());
+  EXPECT_OCMOCK_VERIFY(realized_consumer);
+}
+
 // Tests that when `kFiveButtonAppBarLayout` is enabled and there is an active
 // WebState, `navigateToPageForItem:` navigates to the selected item rather than
 // hitting `NOTREACHED()`.
@@ -3472,7 +3534,7 @@ TEST_F(AppBarMediatorTest, TestNavigateToPageForItem_NavigatesToItemIndex) {
       {kNextOldDesign, kFiveButtonAppBarLayout}, {});
   RecreateMediator();
 
-  auto web_state = std::make_unique<web::FakeWebState>();
+  auto web_state = CreateFakeWebState();
   auto nav_manager = std::make_unique<TestNavigationManager>();
   TestNavigationManager* raw_nav_manager = nav_manager.get();
 

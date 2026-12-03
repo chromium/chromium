@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 
+#import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_animator.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_model.h"
@@ -11,6 +12,7 @@
 #import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
 #import "testing/platform_test.h"
 
@@ -73,6 +75,8 @@
 class FullscreenUIUpdaterTest : public PlatformTest {
  public:
   FullscreenUIUpdaterTest() {
+    scoped_feature_list_.InitWithFeatures(
+        {}, {kChromeNextIa, kFullscreenRefactoring});
     profile_ = TestProfileIOS::Builder().Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
     TestFullscreenController::CreateForBrowser(browser_.get());
@@ -86,6 +90,7 @@ class FullscreenUIUpdaterTest : public PlatformTest {
   TestFullscreenUIElement* element() { return element_; }
 
  private:
+  base::test::ScopedFeatureList scoped_feature_list_;
   base::test::TaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
