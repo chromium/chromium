@@ -27,6 +27,7 @@ IOS.NTP.Impression
 IOS.PageLoadCount.Counts
 IOS.ParcelTracking.Tracked.AutoTrack
 IOS.Start.Impression
+InProductHelp.ShouldTriggerHelpUI.IPH_NewTabPageThemeCustomization
 MagicStack.Clank.NewTabPage.Module.Click
 MagicStack.Clank.NewTabPage.Module.TopImpressionV2
 Media.InputStreamDuration

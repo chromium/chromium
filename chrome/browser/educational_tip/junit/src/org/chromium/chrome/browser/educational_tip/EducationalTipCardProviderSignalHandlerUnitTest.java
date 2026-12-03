@@ -42,7 +42,9 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.ui.default_browser_promo.DefaultBrowserPromoUtils;
 import org.chromium.components.feature_engagement.FeatureConstants;
+import org.chromium.components.feature_engagement.FeatureProperties;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.feature_engagement.UiFormat;
 import org.chromium.components.segmentation_platform.InputContext;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
@@ -201,12 +203,24 @@ public class EducationalTipCardProviderSignalHandlerUnitTest {
                 NtpBackgroundType.CHROME_COLOR);
         NtpCustomizationUtils.setThemeTipBottomSheetShownTimestampToSharedPreference(
                 /* timestamp= */ 100L);
-        assertNtpThemePromoSignals(/* expected= */ true);
+        when(mTracker.isInitialized()).thenReturn(true);
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.NEW_TAB_PAGE_THEME_CUSTOMIZATION_MAGIC_STACK_FEATURE,
+                        new FeatureProperties(UiFormat.MAGIC_STACK)))
+                .thenReturn(true);
+        assertNtpThemePromoSignals(/* expected= */ true, /* expectedShownInOtherSurface= */ false);
 
         NtpCustomizationUtils.resetSharedPreferenceForTesting();
         when(mActionDelegate.supportCustomizedNtpTheme()).thenReturn(false);
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(NtpBackgroundType.DEFAULT);
-        assertNtpThemePromoSignals(/* expected= */ false);
+        when(mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.NEW_TAB_PAGE_THEME_CUSTOMIZATION_MAGIC_STACK_FEATURE,
+                        new FeatureProperties(UiFormat.MAGIC_STACK)))
+                .thenReturn(false);
+        assertNtpThemePromoSignals(/* expected= */ false, /* expectedShownInOtherSurface= */ true);
+
+        when(mTracker.isInitialized()).thenReturn(false);
+        assertNtpThemePromoSignals(/* expected= */ false, /* expectedShownInOtherSurface= */ false);
     }
 
     @Test
@@ -263,10 +277,10 @@ public class EducationalTipCardProviderSignalHandlerUnitTest {
         when(mTabModel.getTabById(TAB_ID)).thenReturn(mTab);
     }
 
-    /** Asserts all three boolean signals for {@link ModuleType#NTP_THEME_PROMO}. */
-    private void assertNtpThemePromoSignals(boolean expected) {
+    /** Asserts all four boolean signals for {@link ModuleType#NTP_THEME_PROMO}. */
+    private void assertNtpThemePromoSignals(boolean expected, boolean expectedShownInOtherSurface) {
         InputContext inputContext = createInputContext(ModuleType.NTP_THEME_PROMO);
-        assertEquals(4, inputContext.getSizeForTesting());
+        assertEquals(5, inputContext.getSizeForTesting());
         assertEquals(
                 expected, inputContext.getEntryValue("support_customized_ntp_theme").booleanValue);
         assertEquals(
@@ -274,5 +288,9 @@ public class EducationalTipCardProviderSignalHandlerUnitTest {
         assertEquals(
                 expected,
                 inputContext.getEntryValue("has_theme_tip_bottom_sheet_been_shown").booleanValue);
+        assertEquals(
+                expectedShownInOtherSurface,
+                inputContext.getEntryValue("has_ntp_theme_promo_shown_in_other_surface")
+                        .booleanValue);
     }
 }

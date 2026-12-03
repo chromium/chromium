@@ -77,6 +77,9 @@ const char kHasThemeTipBottomSheetBeenShown[] =
     "has_theme_tip_bottom_sheet_been_shown";
 const char kThemeTipBottomSheetShownCount[] =
     "theme_tip_bottom_sheet_shown_count";
+const char kHasNtpThemePromoShownInOtherSurface[] =
+    "has_ntp_theme_promo_shown_in_other_surface";
+const char kNtpThemeIphShownCount[] = "ntp_theme_iph_shown_count";
 const char kIsEligibleToTipsOptIn[] = "is_eligible_to_tips_opt_in";
 const char kTipsNotificationsPromoShownCount[] =
     "tips_notifications_promo_shown_count";
