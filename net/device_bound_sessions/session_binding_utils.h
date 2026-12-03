@@ -106,11 +106,14 @@ bool NET_EXPORT IsSecure(const GURL& url);
 
 // Translates a Chromium-native `OriginRelation` evaluated between a referring
 // origin and a destination URI into its W3C-standard HTTP string literal
-// representation
-// ("same-origin", "same-site", or "cross-site").
+// representation ("same-origin", "same-site", or "cross-site").
+// For a redirect, `url_chain` must hold the URLs the request already traversed:
+// per the Fetch Metadata spec, the result is the loosest relation across them
+// and `target_url`.
 NET_EXPORT std::string_view SecFetchSiteForReferringOrigin(
     const url::Origin& referring_origin,
-    const GURL& target_url);
+    const GURL& target_url,
+    base::span<const GURL> url_chain);
 
 // Returns the canonical .well-known/device-bound-sessions URL for `origin`.
 // Returns an empty GURL if `origin` is opaque.

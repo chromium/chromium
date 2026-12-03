@@ -560,26 +560,49 @@ TEST_P(SessionBindingUtilsTest, SecFetchSiteForReferringOrigin) {
   // 1. Same-Origin: Matching cryptographic scheme, eTLD+1, and subdomain.
   EXPECT_EQ(
       SecFetchSiteForReferringOrigin(
-          referring_origin, GURL("https://www.example.com/path/to/resource")),
+          referring_origin, GURL("https://www.example.com/path/to/resource"),
+          /*url_chain=*/{}),
       "same-origin");
 
   // 2. Same-Site: Matching cryptographic scheme and eTLD+1, but differing
   // subdomain boundaries.
   EXPECT_EQ(
       SecFetchSiteForReferringOrigin(
-          referring_origin, GURL("https://subdomain.example.com/endpoint")),
+          referring_origin, GURL("https://subdomain.example.com/endpoint"),
+          /*url_chain=*/{}),
       "same-site");
 
   // 3. Cross-Site: Disjoint registrable domain (eTLD+1).
   EXPECT_EQ(SecFetchSiteForReferringOrigin(
-                referring_origin, GURL("https://www.other-origin.org/")),
+                referring_origin, GURL("https://www.other-origin.org/"),
+                /*url_chain=*/{}),
             "cross-site");
 
   // 4. Cryptographic Protocol Mismatch: HTTPS referrer targeting an unencrypted
   // HTTP endpoint yields a cross-site classification due to SchemefulSite
   // isolation.
   EXPECT_EQ(SecFetchSiteForReferringOrigin(
-                referring_origin, GURL("http://www.example.com/insecure")),
+                referring_origin, GURL("http://www.example.com/insecure"),
+                /*url_chain=*/{}),
+            "cross-site");
+
+  // 5. Redirects: the loosest relation across the URL chain wins, so a chain
+  // that stays within the referring origin is same-origin, and returning to the
+  // referring origin doesn't undo a same-site or cross-site hop.
+  EXPECT_EQ(SecFetchSiteForReferringOrigin(
+                referring_origin, GURL("https://www.example.com/final"),
+                {GURL("https://www.example.com/start"),
+                 GURL("https://www.example.com/hop")}),
+            "same-origin");
+  EXPECT_EQ(SecFetchSiteForReferringOrigin(
+                referring_origin, GURL("https://www.example.com/final"),
+                {GURL("https://www.example.com/start"),
+                 GURL("https://subdomain.example.com/hop")}),
+            "same-site");
+  EXPECT_EQ(SecFetchSiteForReferringOrigin(
+                referring_origin, GURL("https://www.example.com/final"),
+                {GURL("https://www.example.com/start"),
+                 GURL("https://www.other-origin.org/hop")}),
             "cross-site");
 }
 

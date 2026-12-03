@@ -31,6 +31,7 @@
 #include "net/ssl/ssl_private_key.h"
 #include "net/ssl/ssl_server_config.h"
 #include "net/test/cert_test_util.h"
+#include "net/test/embedded_test_server/default_handlers.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -334,6 +335,29 @@ TEST_F(URLFetcherTest, RedirectSecureSpecCompliantMetadataSynchronization) {
   // 2. Validate that URLFetcher::OnReceivedRedirect computed and propagated the
   // spec-compliant W3C Fetch-Metadata Sec-Fetch-Site assertion to the wire.
   EXPECT_EQ(captured_sec_fetch_site_header, "same-origin");
+}
+
+TEST_F(URLFetcherTest, RedirectBackToReferringOriginStaysCrossSite) {
+  // Per the Fetch Metadata spec, `Sec-Fetch-Site` reflects every URL in the
+  // redirect chain, so a.test -> b.test -> a.test stays cross-site.
+  EmbeddedTestServer server(EmbeddedTestServer::TYPE_HTTPS);
+  server.SetSSLConfig(EmbeddedTestServer::CERT_TEST_NAMES);
+  test_server::RegisterDefaultHandlers(&server);
+  ASSERT_TRUE(server.Start());
+
+  GURL final_url = server.GetURL("a.test", "/echoheader?Sec-Fetch-Site");
+  GURL bounce_url =
+      server.GetURL("b.test", "/server-redirect-307?" + final_url.spec());
+  GURL start_url =
+      server.GetURL("a.test", "/server-redirect-307?" + bounce_url.spec());
+
+  auto fetcher = CreateFetcher({.context = context(), .url = start_url});
+  base::test::TestFuture<void> future;
+  fetcher->Start(future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+
+  EXPECT_EQ(fetcher->net_error(), OK);
+  EXPECT_EQ(fetcher->data_received(), "cross-site");
 }
 
 TEST_F(URLFetcherTest, RedirectInsecureProtocolDowngradeBlocked) {

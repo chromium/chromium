@@ -184,13 +184,15 @@ void URLFetcher::OnReceivedRedirect(URLRequest* request,
   }
 
   // 2. Fetch-Metadata Synchronization:
-  // Since `Sec-Fetch-Site` is dynamically calculated based on the relationship
-  // between the `referring_origin_` and the target URI, HTTP redirects across
-  // cross-origin boundaries render the initial header state stale.
+  // Per https://w3c.github.io/webappsec-fetch-metadata/#sec-fetch-site-header,
+  // `Sec-Fetch-Site` is the loosest relation between `referring_origin_` and
+  // every URL the request has visited: the URL chain plus the redirect target,
+  // which isn't in the chain until the redirect is followed. So a request that
+  // goes through another site stays cross-site even if it redirects back.
   // Directly append the updated 'Sec-Fetch-Site' assertion onto the active
   // URLRequest before allowing the redirect execution chain to proceed.
-  std::string_view updated_sec_fetch_site =
-      SecFetchSiteForReferringOrigin(referring_origin_, redirect_info.new_url);
+  std::string_view updated_sec_fetch_site = SecFetchSiteForReferringOrigin(
+      referring_origin_, redirect_info.new_url, request->url_chain());
   request->SetExtraRequestHeaderByName(kSecFetchSiteHeaderName,
                                        updated_sec_fetch_site,
                                        /*overwrite=*/true);

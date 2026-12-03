@@ -726,7 +726,8 @@ class RegistrationFetcherImpl : public RegistrationFetcher {
                                         /*overwrite=*/true);
     request.SetExtraRequestHeaderByName(
         kSecFetchSiteHeaderName,
-        SecFetchSiteForReferringOrigin(referring_origin_, request.url()),
+        SecFetchSiteForReferringOrigin(referring_origin_, request.url(),
+                                       /*url_chain=*/{}),
         /*overwrite=*/true);
   }
 

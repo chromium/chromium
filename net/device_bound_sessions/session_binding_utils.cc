@@ -4,6 +4,7 @@
 
 #include "net/device_bound_sessions/session_binding_utils.h"
 
+#include <algorithm>
 #include <optional>
 #include <string_view>
 
@@ -280,8 +281,13 @@ bool IsSecure(const GURL& url) {
 
 std::string_view SecFetchSiteForReferringOrigin(
     const url::Origin& referring_origin,
-    const GURL& target_url) {
-  switch (GetOriginRelation(target_url, referring_origin)) {
+    const GURL& target_url,
+    base::span<const GURL> url_chain) {
+  OriginRelation relation = GetOriginRelation(target_url, referring_origin);
+  for (const GURL& url : url_chain) {
+    relation = std::max(relation, GetOriginRelation(url, referring_origin));
+  }
+  switch (relation) {
     case OriginRelation::kSameOrigin:
       return "same-origin";
     case OriginRelation::kSameSite:
