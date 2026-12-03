@@ -146,12 +146,6 @@ void AddThirdPartyCookieGrants(Profile* profile) {
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 }
 
-bool AreActionChipsEnabled(Profile* profile) {
-  return action_chips::AreActionChipsEligible(profile) &&
-         (!ntp_features::kNtpNextDisablementParam.Get() ||
-          profile->GetPrefs()->GetBoolean(prefs::kNtpToolChipsVisible));
-}
-
 base::DictValue BuildLoadTimeData(Profile* profile,
                                   bool session_allows_drag_and_drop) {
   base::DictValue dict;
@@ -741,7 +735,7 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       ntp_features::kAddTabUploadDelayOnActionChipClick.Get();
   dict.Set("addTabUploadDelayOnActionChipClick",
            add_tab_upload_delay_on_action_chip_click);
-  dict.Set("actionChipsEnabled", AreActionChipsEnabled(profile));
+  dict.Set("actionChipsEnabled", action_chips::AreActionChipsEligible(profile));
   dict.Set(
       "ntpSmallActionChipsEnabled",
       base::FeatureList::IsEnabled(ntp_features::kNtpScaledActionChipsSmall));

@@ -3827,7 +3827,6 @@ suite('NewTabPageAppTest', () => {
         ntpRealboxNextEnabled: true,
         actionChipsEnabled: true,
         addTabUploadDelayOnActionChipClick: true,
-        ntpNextDisablementEnabled: true,
         searchboxShowComposebox: true,
       });
       await recreateApp();
