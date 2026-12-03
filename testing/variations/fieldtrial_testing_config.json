@@ -6474,8 +6474,7 @@
                     "enable_features": [
                         "ContextualCueingV2",
                         "ContextualCueingV2AllowOverridingUcbScoring",
-                        "GlicContextualCueV2ActiveUserBackoff",
-                        "IndigoContextualCueingV2"
+                        "GlicContextualCueV2ActiveUserBackoff"
                     ]
                 }
             ]
