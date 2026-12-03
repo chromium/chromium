@@ -1675,7 +1675,6 @@ public class CustomTabActivityTest {
     /** Same as above, hidden tab matching ignores the fragment, don't wait. */
     @Test
     @SmallTest
-    @DisabledTest(message = "https://crbug.com/40731347")
     public void testHiddenTabAndChangingFragmentDontWait() throws Exception {
         startHiddenTabAndChangeFragment(true, false);
     }
@@ -1782,8 +1781,8 @@ public class CustomTabActivityTest {
                 CriteriaHelper.pollInstrumentationThread(fragmentCriteria, 2000, 200);
             }
         } else {
-            CriteriaHelper.pollInstrumentationThread(
-                    new ElementContentCriteria(tab, "initial-fragment", fragment), 2000, 200);
+            waitForFragmentNavigation(
+                    tab, ignoreFragments, initialFragment, fragment, urlWithFragment);
         }
 
         Assert.assertFalse(tab.canGoForward());
@@ -1793,6 +1792,21 @@ public class CustomTabActivityTest {
         // Fragment misses will trigger two history entries
         // - url#speculated and url#actual are both inserted
         // This should ideally not be the case.
+    }
+
+    private static void waitForFragmentNavigation(
+            Tab tab, boolean ignoreFragments, String initialFragment, String fragment, String url) {
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    Criteria.checkThat(ChromeTabUtils.getUrlStringOnUiThread(tab), is(url));
+                    String initial = getElementInnerHtml(tab, "initial-fragment");
+                    if (ignoreFragments && ("\"" + initialFragment + "\"").equals(initial)) {
+                        Criteria.checkThat(
+                                getElementInnerHtml(tab, "fragment"), is("\"" + fragment + "\""));
+                    } else {
+                        Criteria.checkThat(initial, is("\"" + fragment + "\""));
+                    }
+                });
     }
 
     /**
@@ -2849,33 +2863,40 @@ public class CustomTabActivityTest {
         return getInstrumentation().startActivitySync(emptyIntent);
     }
 
+    private static String getElementInnerHtml(Tab tab, String elementId) {
+        if (tab.getWebContents() == null) {
+            throw new CriteriaNotSatisfiedException("WebContents is null");
+        }
+        try {
+            String js =
+                    "(function () { return document.getElementById(\""
+                            + elementId
+                            + "\").innerHTML; })()";
+            String jsonText =
+                    JavaScriptUtils.executeJavaScriptAndWaitForResult(tab.getWebContents(), js);
+            return jsonText.equalsIgnoreCase("null") ? "" : jsonText;
+        } catch (TimeoutException e) {
+            throw new CriteriaNotSatisfiedException(e);
+        }
+    }
+
     private static class ElementContentCriteria implements Runnable {
         private final Tab mTab;
-        private final String mJsFunction;
+        private final String mElementId;
         private final String mExpected;
 
         public ElementContentCriteria(Tab tab, String elementId, String expected) {
             mTab = tab;
+            mElementId = elementId;
             mExpected = "\"" + expected + "\"";
-            mJsFunction =
-                    "(function () { return document.getElementById(\""
-                            + elementId
-                            + "\").innerHTML; })()";
         }
 
         @Override
         public void run() {
-            String value = null;
-            try {
-                String jsonText =
-                        JavaScriptUtils.executeJavaScriptAndWaitForResult(
-                                mTab.getWebContents(), mJsFunction);
-                if (jsonText.equalsIgnoreCase("null")) jsonText = "";
-                value = jsonText;
-            } catch (TimeoutException e) {
-                throw new CriteriaNotSatisfiedException(e);
-            }
-            Criteria.checkThat("Page element is not as expected.", value, is(mExpected));
+            Criteria.checkThat(
+                    "Page element is not as expected.",
+                    getElementInnerHtml(mTab, mElementId),
+                    is(mExpected));
         }
     }
 
