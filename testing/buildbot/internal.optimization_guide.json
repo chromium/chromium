@@ -1647,7 +1647,6 @@
           "--child-processes=1",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -1834,7 +1833,6 @@
           "--child-processes=1",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -2377,6 +2375,7 @@
           "Google Chrome",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
+        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -2424,7 +2423,6 @@
           "Google Chrome",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -2567,6 +2565,7 @@
           "Google Chrome",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
+        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -2614,7 +2613,6 @@
           "Google Chrome",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -2757,6 +2755,7 @@
           "Google Chrome",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
+        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -2804,7 +2803,6 @@
           "Google Chrome",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -3324,6 +3322,7 @@
           "Google Chrome",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
+        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -3371,7 +3370,6 @@
           "Google Chrome",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -3514,6 +3512,7 @@
           "Google Chrome",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
+        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -3561,7 +3560,6 @@
           "Google Chrome",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -3704,6 +3702,7 @@
           "Google Chrome",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
+        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -3751,7 +3750,6 @@
           "Google Chrome",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -4277,6 +4275,7 @@
           "--child-processes=1",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
+        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -4324,7 +4323,6 @@
           "--child-processes=1",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -4473,6 +4471,7 @@
           "--additional-driver-flag=--enable-features=OnDeviceModelGpuAudioInput:on_device_model_audio_input_vram_min/5000",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
+        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -4522,7 +4521,6 @@
           "--additional-driver-flag=--enable-features=OnDeviceModelGpuAudioInput:on_device_model_audio_input_vram_min/5000",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -4665,6 +4663,7 @@
           "--child-processes=1",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
+        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -4712,7 +4711,6 @@
           "--child-processes=1",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -5497,6 +5495,7 @@
           "--child-processes=1",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
+        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -5542,7 +5541,6 @@
           "--child-processes=1",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -5689,6 +5687,7 @@
           "--additional-driver-flag=--enable-features=OnDeviceModelGpuAudioInput:on_device_model_audio_input_vram_min/5000",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
+        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -5738,7 +5737,6 @@
           "--additional-driver-flag=--enable-features=OnDeviceModelGpuAudioInput:on_device_model_audio_input_vram_min/5000",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -5881,6 +5879,7 @@
           "--child-processes=1",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
+        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
@@ -5928,7 +5927,6 @@
           "--child-processes=1",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json"
         ],
-        "ci_only": true,
         "merge": {
           "args": [
             "--verbose"
