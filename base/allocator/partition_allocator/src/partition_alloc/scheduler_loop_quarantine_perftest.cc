@@ -349,7 +349,9 @@ double RunFreeStorms(const FreeStormParams& params,
 
     const base::TimeTicks start = base::TimeTicks::Now();
     {
-      ScopedSchedulerLoopQuarantineTaskScope task;
+      ScopedSchedulerLoopQuarantineTaskScope<
+          internal::ThreadBoundSchedulerLoopQuarantineBranch>
+          task;
       for (void* object : objects) {
         partition.Free(object, reads);
       }
@@ -390,7 +392,9 @@ double RunSteadyChurn(ObjectReads reads,
 
   base::TimeDelta elapsed;
   {
-    ScopedSchedulerLoopQuarantineTaskScope task;
+    ScopedSchedulerLoopQuarantineTaskScope<
+        internal::ThreadBoundSchedulerLoopQuarantineBranch>
+        task;
     for (size_t i = 0; i < kWarmupIterations; ++i) {
       iterate(i);
     }

@@ -13,8 +13,9 @@
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/internal/thread_cache_internal.h"
 #include "partition_alloc/partition_alloc_base/compiler_specific.h"
+#include "partition_alloc/partition_alloc_base/component_export.h"
 #include "partition_alloc/partition_alloc_base/memory/stack_allocated.h"
-#include "partition_alloc/scheduler_loop_quarantine.h"
+#include "partition_alloc/scheduler_loop_quarantine_impl.h"
 
 // Extra utilities for Scheduler-Loop Quarantine.
 // This is a separate header to avoid cyclic reference between "thread_cache.h"
@@ -24,57 +25,40 @@ namespace partition_alloc {
 
 class PartitionRoot;
 
+namespace internal {
+
 // When this class is alive, Scheduler-Loop Quarantine for this thread is
 // paused and freed allocations will be freed immediately.
-class PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-    ScopedSchedulerLoopQuarantineExclusion {
+template <typename Branch>
+class ScopedSchedulerLoopQuarantineExclusion {
  public:
   ScopedSchedulerLoopQuarantineExclusion();
   ~ScopedSchedulerLoopQuarantineExclusion();
 
  private:
-  std::array<std::optional<internal::ThreadBoundSchedulerLoopQuarantineBranch::
-                               ScopedQuarantineExclusion>,
-             kNumPartitions>
+  std::array<std::optional<typename Branch::ScopedQuarantineExclusion>,
+             Branch::kNumExclusions>
       instances_;
 };
 
 // This class manages the quarantine state during a task execution.
 // It calls `OnTaskStart` in the constructor and `OnTaskFinish`
 // in the destructor.
-class PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-    ScopedSchedulerLoopQuarantineTaskScope {
+template <typename Branch>
+class ScopedSchedulerLoopQuarantineTaskScope {
   // This is `PA_STACK_ALLOCATED()` to ensure that those two calls are made on
   // the same thread, allowing us to omit thread-safety analysis.
   PA_STACK_ALLOCATED();
 
+  PA_ALWAYS_INLINE static Branch* GetQuarantineBranch() {
+    return Branch::Get();
+  }
+  PA_ALWAYS_INLINE static bool IsInitialized() { return true; }
+
  public:
-  PA_ALWAYS_INLINE explicit ScopedSchedulerLoopQuarantineTaskScope(
-      QuarantineTaskType task_type = QuarantineTaskType::kNormal)
-      : task_type_(task_type) {
-    active_ = internal::ThreadCache::IsInitialized();
-    if (!active_) {
-      return;
-    }
-
-    internal::ThreadCache* tcache =
-        internal::ThreadCache::EnsureAndGetForQuarantine();
-    PA_CHECK(internal::ThreadCache::IsValid(tcache));
-
-    tcache->GetSchedulerLoopQuarantineBranch().OnTaskStart(task_type_);
-  }
-
-  PA_ALWAYS_INLINE ~ScopedSchedulerLoopQuarantineTaskScope() {
-    if (!active_) {
-      return;
-    }
-
-    internal::ThreadCache* tcache =
-        internal::ThreadCache::EnsureAndGetForQuarantine();
-    PA_CHECK(internal::ThreadCache::IsValid(tcache));
-
-    tcache->GetSchedulerLoopQuarantineBranch().OnTaskFinish(task_type_);
-  }
+  explicit ScopedSchedulerLoopQuarantineTaskScope(
+      QuarantineTaskType task_type = QuarantineTaskType::kNormal);
+  ~ScopedSchedulerLoopQuarantineTaskScope();
 
   // Returns the entries that this scope's destructor will purge, or empty if
   // it will not purge (for example on a nested task or a branch without
@@ -85,22 +69,49 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC)
       return {};
     }
 
-    internal::ThreadCache* tcache =
-        internal::ThreadCache::EnsureAndGetForQuarantine();
-    PA_CHECK(internal::ThreadCache::IsValid(tcache));
-
-    auto& branch = tcache->GetSchedulerLoopQuarantineBranch();
-    if (!branch.WillPurgeOnTaskFinish()) {
+    auto* branch = GetQuarantineBranch();
+    PA_CHECK(branch);
+    if (!branch->WillPurgeOnTaskFinish()) {
       return {};
     }
-    return branch.GetUsage();
+    return branch->GetUsage();
   }
 
   bool active_ = false;
   const QuarantineTaskType task_type_;
 };
 
-namespace internal {
+// static
+template <>
+PA_ALWAYS_INLINE bool ScopedSchedulerLoopQuarantineTaskScope<
+    ThreadBoundSchedulerLoopQuarantineBranch>::IsInitialized() {
+  return internal::ThreadCache::IsInitialized();
+}
+
+template <typename Branch>
+PA_ALWAYS_INLINE ScopedSchedulerLoopQuarantineTaskScope<Branch>::
+    ScopedSchedulerLoopQuarantineTaskScope(QuarantineTaskType task_type)
+    : task_type_(task_type) {
+  active_ = IsInitialized();
+  if (!active_) {
+    return;
+  }
+  auto* branch = GetQuarantineBranch();
+  PA_CHECK(branch);
+  branch->OnTaskStart(task_type_);
+}
+
+template <typename Branch>
+PA_ALWAYS_INLINE ScopedSchedulerLoopQuarantineTaskScope<
+    Branch>::~ScopedSchedulerLoopQuarantineTaskScope() {
+  if (!active_) {
+    return;
+  }
+  auto* branch = GetQuarantineBranch();
+  PA_CHECK(branch);
+  branch->OnTaskFinish(task_type_);
+}
+
 class PA_COMPONENT_EXPORT(PARTITION_ALLOC)
     ScopedSchedulerLoopQuarantineBranchAccessorForTesting {
  public:
@@ -119,7 +130,19 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC)
       branch_;
 };
 
+extern template class PA_EXPORT_TEMPLATE_DECLARE(
+    PA_COMPONENT_EXPORT(PARTITION_ALLOC))
+    ScopedSchedulerLoopQuarantineExclusion<
+        internal::ThreadBoundSchedulerLoopQuarantineBranch>;
+
 }  // namespace internal
+
+using ScopedSchedulerLoopQuarantineExclusion =
+    internal::ScopedSchedulerLoopQuarantineExclusion<
+        internal::ThreadBoundSchedulerLoopQuarantineBranch>;
+using ScopedSchedulerLoopQuarantineTaskScope =
+    internal::ScopedSchedulerLoopQuarantineTaskScope<
+        internal::ThreadBoundSchedulerLoopQuarantineBranch>;
 
 }  // namespace partition_alloc
 

@@ -47,6 +47,7 @@
 #include "partition_alloc/partition_alloc_base/rand_util.h"
 #include "partition_alloc/partition_alloc_base/thread_annotations.h"
 #include "partition_alloc/partition_alloc_base/threading/platform_thread.h"
+#include "partition_alloc/partition_alloc_constants.h"
 #include "partition_alloc/partition_alloc_forward.h"
 #include "partition_alloc/partition_lock.h"
 #include "partition_alloc/partition_stats.h"
@@ -62,6 +63,7 @@ class LazyBatchFreeQueue;
 
 struct PartitionAllocQuarantineTraits {
   static constexpr bool kEnablePartitionRootChecks = true;
+  static constexpr size_t kNumExclusions = kNumPartitions;
 
   typedef PartitionRoot Allocator;
   typedef ThreadCache AllocatorThreadCache;

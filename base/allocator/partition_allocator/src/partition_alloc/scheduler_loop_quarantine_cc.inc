@@ -478,6 +478,7 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
   g_no_purge.store(true, std::memory_order_relaxed);
 }
 
+
 // static
 template <bool thread_bound,
           QuarantineTarget quarantine_target,

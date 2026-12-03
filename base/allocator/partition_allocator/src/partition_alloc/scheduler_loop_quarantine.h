@@ -166,6 +166,7 @@ class SchedulerLoopQuarantineBranch {
  public:
   static constexpr bool kThreadBound = thread_bound;
   using Root = SchedulerLoopQuarantineRoot<Traits>;
+  static constexpr size_t kNumExclusions = Traits::kNumExclusions;
 
   explicit SchedulerLoopQuarantineBranch(
       Traits::Allocator* allocator_root,

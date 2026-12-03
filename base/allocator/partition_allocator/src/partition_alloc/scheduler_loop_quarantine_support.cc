@@ -6,20 +6,43 @@
 
 #include "partition_alloc/internal/partition_root_internal.h"
 
-namespace partition_alloc {
-ScopedSchedulerLoopQuarantineExclusion::
-    ScopedSchedulerLoopQuarantineExclusion() {
+namespace partition_alloc::internal {
+
+namespace {
+
+template <typename Branch>
+void ExcludeSchedulerLoopQuarantineBranch(
+    std::array<std::optional<typename Branch::ScopedQuarantineExclusion>,
+               Branch::kNumExclusions>& instances) {}
+
+template <>
+void ExcludeSchedulerLoopQuarantineBranch<
+    internal::ThreadBoundSchedulerLoopQuarantineBranch>(
+    std::array<
+        std::optional<internal::ThreadBoundSchedulerLoopQuarantineBranch::
+                          ScopedQuarantineExclusion>,
+        internal::ThreadBoundSchedulerLoopQuarantineBranch::kNumExclusions>&
+        instances) {
   for (size_t index = 0; index < kNumPartitions; ++index) {
     internal::ThreadCache* tcache = internal::ThreadCache::Get(index);
     if (internal::ThreadCache::IsValid(tcache)) {
-      instances_[index].emplace(tcache->GetSchedulerLoopQuarantineBranch());
+      instances[index].emplace(tcache->GetSchedulerLoopQuarantineBranch());
     }
   }
 }
-ScopedSchedulerLoopQuarantineExclusion::
-    ~ScopedSchedulerLoopQuarantineExclusion() {}
 
-namespace internal {
+}  // namespace
+
+template <typename Branch>
+ScopedSchedulerLoopQuarantineExclusion<
+    Branch>::ScopedSchedulerLoopQuarantineExclusion() {
+  ExcludeSchedulerLoopQuarantineBranch<Branch>(instances_);
+}
+
+template <typename Branch>
+ScopedSchedulerLoopQuarantineExclusion<
+    Branch>::~ScopedSchedulerLoopQuarantineExclusion() = default;
+
 ScopedSchedulerLoopQuarantineBranchAccessorForTesting::
     ScopedSchedulerLoopQuarantineBranchAccessorForTesting(
         PartitionRoot* allocator_root) {
@@ -69,5 +92,9 @@ int ScopedSchedulerLoopQuarantineBranchAccessorForTesting::PausedCount() {
     return std::get<1>(branch_)->PausedCountForTesting();
   }
 }
-}  // namespace internal
-}  // namespace partition_alloc
+
+template class PA_EXPORT_TEMPLATE_DEFINE(PA_COMPONENT_EXPORT(PARTITION_ALLOC))
+    ScopedSchedulerLoopQuarantineExclusion<
+        internal::ThreadBoundSchedulerLoopQuarantineBranch>;
+
+}  // namespace partition_alloc::internal
