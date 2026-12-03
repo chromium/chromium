@@ -15,6 +15,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
+#include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/actions/actions.h"
@@ -27,6 +28,7 @@
 #include "ui/compositor/canvas_painter.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/color_utils.h"
+#include "ui/gfx/font_list.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/range/range.h"
 #include "ui/gfx/skia_util.h"
@@ -66,6 +68,16 @@ TEST_F(MenuItemViewUnitTest, AddAndRemoveChildren) {
 
   EXPECT_TRUE(submenu->GetMenuItems().empty());
 }
+
+#if BUILDFLAG(IS_LINUX)
+// Menus use the system UI font size, like native menus, instead of growing it.
+TEST_F(MenuItemViewUnitTest, MenuFontMatchesSystemFont) {
+  const MenuConfig config;
+  EXPECT_EQ(gfx::FontList().GetFontSize(), config.font_list.GetFontSize());
+  EXPECT_EQ(gfx::FontList().GetFontSize(),
+            config.context_menu_font_list.GetFontSize());
+}
+#endif
 
 using MenuItemViewDeathTest = MenuItemViewUnitTest;
 
