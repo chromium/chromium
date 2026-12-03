@@ -19,10 +19,6 @@ using MiniMapControllerCompletionWithString = void (^)(NSString*);
 
 @protocol MiniMapController <NSObject>
 
-// Presents the MiniMapController on top of viewController.
-- (void)presentMapsWithPresentingViewController:
-    (UIViewController*)viewController;
-
 // Presents the MiniMapController in directions mode on top of viewController.
 - (void)presentDirectionsWithPresentingViewController:
     (UIViewController*)viewController;

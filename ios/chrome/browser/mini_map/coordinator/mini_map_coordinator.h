@@ -9,10 +9,12 @@
 
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
+// The way a `MiniMapCoordinator` presents the location.
 enum class MiniMapMode {
-  kMap,
+  // Shows directions to the location.
   kDirections,
-  kMapNativePreviewURL,
+  // Shows the location in Maps Native Preview.
+  kMap,
 };
 
 // A coordinator to display mini maps showing an address.

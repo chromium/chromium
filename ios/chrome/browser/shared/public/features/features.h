@@ -429,9 +429,6 @@ bool IsIPHGestureRecognitionImprovementEnabled();
 // is not in the excluded list).
 bool IsMiniMapUniversalLinkEnabled();
 
-// Feature flag to open linkified address in Maps native preview.
-BASE_DECLARE_FEATURE(kIOSMiniMapLinkifiedAddress);
-
 // Returns whether notification collision management is enabled.
 bool IsNotificationCollisionManagementEnabled();
 

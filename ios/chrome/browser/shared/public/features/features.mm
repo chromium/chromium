@@ -510,8 +510,6 @@ bool IsMiniMapUniversalLinkEnabled() {
   return !IsInExcludedCountry();
 }
 
-BASE_FEATURE(kIOSMiniMapLinkifiedAddress, base::FEATURE_ENABLED_BY_DEFAULT);
-
 bool IsNotificationCollisionManagementEnabled() {
   return base::FeatureList::IsEnabled(kNotificationCollisionManagement);
 }

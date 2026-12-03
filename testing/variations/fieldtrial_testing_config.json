@@ -13483,21 +13483,6 @@
             ]
         }
     ],
-    "MapsNativePreviewLinkifiedAddress": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "IOSMiniMapLinkifiedAddress"
-                    ]
-                }
-            ]
-        }
-    ],
     "MediaCodecBlockModelOutput": [
         {
             "platforms": [

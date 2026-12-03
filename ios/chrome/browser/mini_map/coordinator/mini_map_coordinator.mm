@@ -156,7 +156,7 @@
                        }];
   }
   switch (self.mode) {
-    case MiniMapMode::kMapNativePreviewURL:
+    case MiniMapMode::kMap:
       [self.miniMapController
           presentMapsNativePreviewWithPresentingViewController:
               self.baseViewController];
@@ -164,10 +164,6 @@
     case MiniMapMode::kDirections:
       [self.miniMapController presentDirectionsWithPresentingViewController:
                                   self.baseViewController];
-      break;
-    case MiniMapMode::kMap:
-      [self.miniMapController
-          presentMapsWithPresentingViewController:self.baseViewController];
       break;
   }
 }

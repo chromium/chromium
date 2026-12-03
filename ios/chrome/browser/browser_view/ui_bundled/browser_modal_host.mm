@@ -1903,33 +1903,25 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
 - (void)presentMiniMapWithIPHForText:(NSString*)text {
   [_miniMapCoordinator stop];
-  // TODO(crbug.com/544607135): Do the check inside the coordinator.
-  MiniMapMode mode = base::FeatureList::IsEnabled(kIOSMiniMapLinkifiedAddress)
-                         ? MiniMapMode::kMapNativePreviewURL
-                         : MiniMapMode::kMap;
   _miniMapCoordinator =
       [[MiniMapCoordinator alloc] initWithBaseViewController:_baseViewController
                                                      browser:_browser
                                                         text:text
                                                          URL:nil
                                                      withIPH:YES
-                                                        mode:mode];
+                                                        mode:MiniMapMode::kMap];
   [_miniMapCoordinator start];
 }
 
 - (void)presentMiniMapForText:(NSString*)text {
   [_miniMapCoordinator stop];
-  // TODO(crbug.com/544607135): Do the check inside the coordinator.
-  MiniMapMode mode = base::FeatureList::IsEnabled(kIOSMiniMapLinkifiedAddress)
-                         ? MiniMapMode::kMapNativePreviewURL
-                         : MiniMapMode::kMap;
   _miniMapCoordinator =
       [[MiniMapCoordinator alloc] initWithBaseViewController:_baseViewController
                                                      browser:_browser
                                                         text:text
                                                          URL:nil
                                                      withIPH:NO
-                                                        mode:mode];
+                                                        mode:MiniMapMode::kMap];
   [_miniMapCoordinator start];
 }
 
@@ -1947,13 +1939,13 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
 - (void)presentMiniMapNativePreviewForURL:(NSURL*)URL {
   [_miniMapCoordinator stop];
-  _miniMapCoordinator = [[MiniMapCoordinator alloc]
-      initWithBaseViewController:_baseViewController
-                         browser:_browser
-                            text:nil
-                             URL:URL
-                         withIPH:NO
-                            mode:MiniMapMode::kMapNativePreviewURL];
+  _miniMapCoordinator =
+      [[MiniMapCoordinator alloc] initWithBaseViewController:_baseViewController
+                                                     browser:_browser
+                                                        text:nil
+                                                         URL:URL
+                                                     withIPH:NO
+                                                        mode:MiniMapMode::kMap];
   [_miniMapCoordinator start];
 }
 

@@ -78,7 +78,7 @@ switch (result) {
 
 // Good: Distinct operational modes unified into explicit enum switch dispatch:
 switch (self.mode) {
-  case MiniMapMode::kMapNativePreviewURL:
+  case MiniMapMode::kMap:
     [self.miniMapController presentMapsNativePreview];
     break;
   case MiniMapMode::kDirections:
