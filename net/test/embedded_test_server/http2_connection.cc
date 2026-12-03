@@ -106,6 +106,10 @@ class Http2Connection::ResponseDelegate : public HttpResponseDelegate {
 
   void FinishResponse() override {
     last_frame_ = true;
+    // With no content left to send, an empty DATA frame carries END_STREAM.
+    if (chunks_.empty()) {
+      chunks_.emplace();
+    }
     connection_->adapter()->ResumeStream(stream_id_);
     connection_->SendIfNotProcessing();
   }

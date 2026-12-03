@@ -840,6 +840,23 @@ std::unique_ptr<HttpResponse> HandleInfiniteRequest(
   return std::make_unique<InfiniteResponse>();
 }
 
+// Sends a body, then finishes the response in a later task, once the body has
+// been written.
+class FinishAfterContentsSentResponse : public HttpResponse {
+ public:
+  void SendResponse(base::WeakPtr<HttpResponseDelegate> delegate) override {
+    delegate->SendResponseHeaders(HTTP_OK, "OK", base::StringPairs());
+    delegate->SendContents(
+        "body", base::BindPostTaskToCurrentDefault(base::BindOnce(
+                    &HttpResponseDelegate::FinishResponse, delegate)));
+  }
+};
+
+std::unique_ptr<HttpResponse> HandleFinishAfterContentsSentRequest(
+    const HttpRequest& request) {
+  return std::make_unique<FinishAfterContentsSentResponse>();
+}
+
 }  // anonymous namespace
 
 // Tests the case the connection is closed while the server is sending a
@@ -859,6 +876,18 @@ TEST_P(EmbeddedTestServerTest, CloseDuringWrite) {
       TRAFFIC_ANNOTATION_FOR_TESTS, net::handles::kInvalidNetworkHandle);
   request->Start();
   cancel_delegate.WaitUntilDone();
+}
+
+TEST_P(EmbeddedTestServerTest, FinishResponseAfterContentsSent) {
+  server_->RegisterRequestHandler(base::BindRepeating(
+      &HandlePrefixedRequest, "/finish-after-contents-sent",
+      base::BindRepeating(&HandleFinishAfterContentsSentRequest)));
+  ASSERT_TRUE(StartServerAndSetUpContext());
+
+  std::unique_ptr<CompletedRequest> result =
+      RunRequest("/finish-after-contents-sent");
+  EXPECT_THAT(result->delegate.request_status(), IsOk());
+  EXPECT_EQ(result->delegate.data_received(), "body");
 }
 
 const struct CertificateValuesEntry {
