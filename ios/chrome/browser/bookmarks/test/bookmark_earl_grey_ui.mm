@@ -609,6 +609,12 @@ id<GREYMatcher> SearchIconButton() {
   [[EarlGrey selectElementWithMatcher:destinationFolderMatcher]
       performAction:grey_tap()];
 
+  // Selecting a folder pops the picker after a short delay. The in-app
+  // disappearance wait below does not synchronize with UIKit, and on iOS 26+
+  // the animated pop (with its toolbar transition back to the editor) can
+  // outlast its timeout. Wait for the app to idle so the pop completes first.
+  [ChromeEarlGreyUI waitForAppToIdle];
+
   // Verify folder picker is dismissed.
   [ChromeEarlGrey
       waitForUIElementToDisappearWithMatcher:
