@@ -31,6 +31,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/intent_picker_tab_helper.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/page_action/page_action_icon_type.h"
@@ -67,6 +68,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/url_formatter/elide_url.h"
+#include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "components/webapps/browser/installable/ml_install_operation_tracker.h"
 #include "components/webapps/common/constants.h"
 #include "content/public/browser/page_navigator.h"
@@ -530,6 +532,7 @@ void WebAppInstallFlowDialogDelegate::OnDestroyed() {
   if (received_user_response_) {
     return;
   }
+  received_user_response_ = true;
   CHECK(install_tracker_);
   install_tracker_->ReportResult(webapps::MlInstallUserResponse::kIgnored);
   base::UmaHistogramEnumeration("WebApp.InstallConfirmation.CloseReason",
@@ -637,6 +640,11 @@ void WebAppInstallFlowDialogDelegate::CloseDialogAsIgnored() {
     return;
   }
   dialog_model()->host()->Close();
+}
+
+base::WeakPtr<WebAppModalDialogDelegate>
+WebAppInstallFlowDialogDelegate::GetWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
 }
 
 void WebAppInstallFlowDialogDelegate::MeasureMetricsOnDialogClose(
@@ -922,6 +930,22 @@ WebAppInstallFlowDialogDelegate::Show(
     std::unique_ptr<ProgressDelay> progress_delay,
     std::optional<ui::ImageModel> folder_image_model,
     std::optional<std::u16string> folder_label) {
+  BrowserWindowInterface* browser =
+      web_contents ? GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
+                         web_contents)
+                   : nullptr;
+  const web_modal::WebContentsModalDialogManager* manager =
+      web_contents ? web_modal::WebContentsModalDialogManager::FromWebContents(
+                         web_contents)
+                   : nullptr;
+  if (!browser || !manager || manager->IsDialogActive()) {
+    CHECK(install_tracker);
+    install_tracker.reset();
+    std::move(callback).Run(/*user_accepted=*/false, nullptr,
+                            base::DoNothing());
+    return nullptr;
+  }
+
   auto* browser_context = web_contents->GetBrowserContext();
   Profile* profile = Profile::FromBrowserContext(browser_context);
   PrefService* prefs = profile->GetPrefs();
@@ -1129,6 +1153,9 @@ WebAppInstallFlowDialogDelegate::Show(
 
   views::Widget* widget = constrained_window::ShowWebModalDialogViews(
       dialog.release(), web_contents);
+  if (!delegate_weak_ptr) {
+    return nullptr;
+  }
   if (delegate_weak_ptr->use_app_shim_workaround_) {
     // The app shim can report pre-banner bounds after the final size is set.
     // Intentionally defer layout-based autoclosing until the grace period
@@ -1146,6 +1173,9 @@ WebAppInstallFlowDialogDelegate::Show(
     return nullptr;
   }
   delegate_weak_ptr->OnWidgetShownStartTracking(widget);
+  if (!delegate_weak_ptr) {
+    return nullptr;
+  }
   InstallDialogTestResponse auto_response =
       GetPwaInstallationDialogAutoResponseForTesting();  // IN-TEST
   if (auto_response != InstallDialogTestResponse::kNone) {

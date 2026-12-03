@@ -52,8 +52,14 @@ class WebAppInstallNotSupportedDialogDelegate
     if (!dialog_model() || !dialog_model()->host()) {
       return;
     }
-    std::move(callback_).Run();
+    if (callback_) {
+      std::move(callback_).Run();
+    }
     dialog_model()->host()->Close();
+  }
+
+  base::WeakPtr<WebAppModalDialogDelegate> GetWeakPtr() override {
+    return weak_ptr_factory_.GetWeakPtr();
   }
 
   base::WeakPtr<WebAppInstallNotSupportedDialogDelegate> AsWeakPtr() {
@@ -126,6 +132,9 @@ void ShowInstallNotSupportedDialog(content::WebContents* web_contents,
   views::Widget* install_not_supported_dialog_widget =
       constrained_window::ShowWebModalDialogViews(dialog.release(),
                                                   web_contents);
+  if (!delegate_weak_ptr) {
+    return;
+  }
   delegate_weak_ptr->OnWidgetShownStartTracking(
       install_not_supported_dialog_widget);
 }

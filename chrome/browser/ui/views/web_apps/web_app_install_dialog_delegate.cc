@@ -288,6 +288,7 @@ void WebAppInstallDialogDelegate::OnDestroyed() {
     return;
   }
 
+  received_user_response_ = true;
   install_tracker_->ReportResult(webapps::MlInstallUserResponse::kIgnored);
   base::UmaHistogramEnumeration("WebApp.InstallConfirmation.CloseReason",
                                 views::Widget::ClosedReason::kUnspecified);
@@ -331,9 +332,12 @@ void WebAppInstallDialogDelegate::CloseDialogAsIgnored() {
   if (!dialog_model() || !dialog_model()->host()) {
     return;
   }
-  CHECK(install_tracker_);
-  install_tracker_->ReportResult(webapps::MlInstallUserResponse::kIgnored);
   dialog_model()->host()->Close();
+}
+
+base::WeakPtr<WebAppModalDialogDelegate>
+WebAppInstallDialogDelegate::GetWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
 }
 
 void WebAppInstallDialogDelegate::MeasureIphOnDialogClose() {
