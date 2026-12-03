@@ -1,7 +1,7 @@
 timestamp: {
-  seconds: 1794949200
+  seconds: 1796220000
 }
-version: "5.0.0"
+version: "7.0.0"
 compatibility_version: 1
 operators: {
   name: "mtcs.dev Test CA Operator"
@@ -26,6 +26,10 @@ operators: {
 operators: {
   name: "Sectigo"
   email: "mtcops@sectigo.com"
+}
+operators: {
+  name: "NAVER Cloud Trust Services Corp."
+  email: "dl_rootca@navercorp.com"
 }
 issuers: {
   friendly_name: "mtcs.dev Test CA 2"
@@ -161,6 +165,141 @@ issuers: {
   signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
   spec_version: SPEC_VERSION_DRAFT07
 }
+issuers: {
+  friendly_name: "NAVER Cloud Trust Services Test CA 1"
+  base_id: "67775.1.1.1"
+  state_history: {
+    state: STATE_USABLE
+    state_start: {
+      seconds: 1796050800
+    }
+  }
+  operator_history: {
+    name: "NAVER Cloud Trust Services Corp."
+    operator_start: {
+      seconds: 1796050800
+    }
+  }
+  base_url: "https://mtc-ca.automation.navercloudtrust.com"
+  type: SIGNER_TYPE_ISSUER
+  realm: REALM_UNTRUSTED_VALIDATION_ONLY
+  max_cert_lifetime: {
+    seconds: 604800
+  }
+  key_sha256: "b8d794afd03fb45613a0fa9f03dae175a304b192b77c06164ab21df6a5be89eb"
+  crs_root_id: 116
+  min_log_number: 1
+  signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
+  spec_version: SPEC_VERSION_DRAFT07
+}
+issuers: {
+  friendly_name: "Geomys Magnolia Test CA 1"
+  base_id: "66252.128.1"
+  state_history: {
+    state: STATE_USABLE
+    state_start: {
+      seconds: 1796216400
+    }
+  }
+  operator_history: {
+    name: "Geomys"
+    operator_start: {
+      seconds: 1796216400
+    }
+  }
+  base_url: "https://testing-1.magnolia-ca.dev/log"
+  type: SIGNER_TYPE_ISSUER
+  realm: REALM_UNTRUSTED_VALIDATION_ONLY
+  max_cert_lifetime: {
+    seconds: 604800
+  }
+  key_sha256: "852ee640bed12028c882148c4bd9c883607adafc8c924f96727a65b8d784696a"
+  crs_root_id: 117
+  min_log_number: 1
+  signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
+  spec_version: SPEC_VERSION_DRAFT07
+}
+issuers: {
+  friendly_name: "Geomys Magnolia Test CA 2"
+  base_id: "66252.128.2"
+  state_history: {
+    state: STATE_USABLE
+    state_start: {
+      seconds: 1796216400
+    }
+  }
+  operator_history: {
+    name: "Geomys"
+    operator_start: {
+      seconds: 1796216400
+    }
+  }
+  base_url: "https://testing-2.magnolia-ca.dev/log"
+  type: SIGNER_TYPE_ISSUER
+  realm: REALM_UNTRUSTED_VALIDATION_ONLY
+  max_cert_lifetime: {
+    seconds: 604800
+  }
+  key_sha256: "2a0b42988f4675d35749e4725c4db76dac6f0a97473892e7beada8375cb3e7c8"
+  crs_root_id: 118
+  min_log_number: 1
+  signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
+  spec_version: SPEC_VERSION_DRAFT07
+}
+issuers: {
+  friendly_name: "Geomys Magnolia Test CA 3"
+  base_id: "66252.128.3"
+  state_history: {
+    state: STATE_USABLE
+    state_start: {
+      seconds: 1796216400
+    }
+  }
+  operator_history: {
+    name: "Geomys"
+    operator_start: {
+      seconds: 1796216400
+    }
+  }
+  base_url: "https://testing-3.magnolia-ca.dev/log"
+  type: SIGNER_TYPE_ISSUER
+  realm: REALM_UNTRUSTED_VALIDATION_ONLY
+  max_cert_lifetime: {
+    seconds: 604800
+  }
+  key_sha256: "3d4096269439d8a362dc7f31a01c1b79a32a9f44de8d2656cc782c7f42c7d0d7"
+  crs_root_id: 119
+  min_log_number: 1
+  signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
+  spec_version: SPEC_VERSION_DRAFT07
+}
+issuers: {
+  friendly_name: "Geomys Magnolia Test CA 4"
+  base_id: "66252.128.4"
+  state_history: {
+    state: STATE_USABLE
+    state_start: {
+      seconds: 1796216400
+    }
+  }
+  operator_history: {
+    name: "Geomys"
+    operator_start: {
+      seconds: 1796216400
+    }
+  }
+  base_url: "https://testing-4.magnolia-ca.dev/log"
+  type: SIGNER_TYPE_ISSUER
+  realm: REALM_UNTRUSTED_VALIDATION_ONLY
+  max_cert_lifetime: {
+    seconds: 604800
+  }
+  key_sha256: "05d778e6ad2b75054a62cc640f4ec77f90e9b20c1d121a23de2a813429ff0c2d"
+  crs_root_id: 120
+  min_log_number: 1
+  signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
+  spec_version: SPEC_VERSION_DRAFT07
+}
 mirrors: {
   friendly_name: "mtcs.dev Test Mirror 2"
   base_id: "11129.11.99.4"
@@ -220,12 +359,12 @@ mirrors: {
       seconds: 1787162400
     }
   }
-  base_url: "https://witness.navigli.skylight.geomys.org/mirror/"
+  base_url: "https://witness.navigli.skylight.geomys.org/mirror"
   type: SIGNER_TYPE_MIRROR
   realm: REALM_UNTRUSTED_VALIDATION_ONLY
   key_sha256: "ed9b91b23c895a940807816c3c1bca85c28d62959bc349e2b571d2c3ea9e4cce"
   signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
-  submission_prefix: "https://witness.navigli.sunlight.geomys.org/"
+  submission_prefix: "https://witness.navigli.sunlight.geomys.org"
 }
 mirrors: {
   friendly_name: "DigiCert Test Mirror 1"
@@ -270,4 +409,26 @@ mirrors: {
   key_sha256: "bb42401284016e3b2f7775eeae53e84b19033db4c9194411d8d90674667b599e"
   signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
   submission_prefix: "https://mirrora.sub.mtclabs.sectigo.com"
+}
+mirrors: {
+  friendly_name: "NAVER Cloud Trust Services Test Mirror 1"
+  base_id: "67775.1.2.1"
+  state_history: {
+    state: STATE_USABLE
+    state_start: {
+      seconds: 1796050800
+    }
+  }
+  operator_history: {
+    name: "NAVER Cloud Trust Services Corp."
+    operator_start: {
+      seconds: 1796050800
+    }
+  }
+  base_url: "https://mtc-mirror.automation.navercloudtrust.com/mirror"
+  type: SIGNER_TYPE_MIRROR
+  realm: REALM_UNTRUSTED_VALIDATION_ONLY
+  key_sha256: "d258f22476829a0133fc87fe0b253e70e324e72ae3a4cd085a03302dcb27d41c"
+  signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
+  submission_prefix: "https://mtc-mirror.automation.navercloudtrust.com"
 }
