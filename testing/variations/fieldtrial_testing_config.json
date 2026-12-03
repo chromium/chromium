@@ -11583,6 +11583,24 @@
             ]
         }
     ],
+    "HistoryPageRefresh": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "HistoryPageRefresh"
+                    ]
+                }
+            ]
+        }
+    ],
     "HistoryQueryBatchedLookups": [
         {
             "platforms": [
