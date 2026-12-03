@@ -10,7 +10,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
-#include "third_party/skia/include/core/SkColor.h"
+#include "ui/color/color_variant.h"
 #include "ui/decoration/decoration.h"
 #include "ui/decoration/highlight_border.h"
 #include "ui/decoration/shadow.h"
@@ -46,12 +46,12 @@ class VIEWS_EXPORT ViewDecoration : public ViewObserver {
   ui::decoration::Shadow* shadow();
   const ui::decoration::Shadow* shadow() const;
 
-  // Configures the highlight border on `view`. Because the highlight border is
-  // drawn inside `view`'s bounds, setting a highlight border places the
-  // decoration layer in `LayerRegion::kAbove` (whereas a shadow-only decoration
-  // is placed in `LayerRegion::kBelow`).
-  void SetHighlightBorder(SkColor highlight_color,
-                          SkColor border_color,
+  // Configures the highlight border on `view`. Because the highlight
+  // border is drawn inside `view`'s bounds, setting a highlight border places
+  // the decoration layer in `LayerRegion::kAbove` (whereas a shadow-only
+  // decoration is placed in `LayerRegion::kBelow`).
+  void SetHighlightBorder(ui::ColorVariant highlight_color,
+                          ui::ColorVariant border_color,
                           int thickness = 1);
   void ClearHighlightBorder();
   ui::decoration::HighlightBorder* highlight_border();
@@ -65,15 +65,19 @@ class VIEWS_EXPORT ViewDecoration : public ViewObserver {
   const ui::Decoration* decoration() const { return decoration_.get(); }
 
  private:
+  void UpdateHighlightBorderColors();
   void MoveLayerToRegion(LayerRegion region);
 
   // ViewObserver:
+  void OnViewThemeChanged(View* observed_view) override;
   void OnViewLayerBoundsSet(View* view) override;
   void OnViewIsDeleting(View* view) override;
 
   raw_ptr<View> view_;
   std::unique_ptr<ui::Decoration> decoration_;
   raw_ptr<ui::decoration::ShadowWithHighlightBorder> source_;
+  ui::ColorVariant highlight_color_;
+  ui::ColorVariant border_color_;
 
   base::ScopedObservation<View, ViewObserver> view_observation_{this};
 };

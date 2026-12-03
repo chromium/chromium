@@ -859,11 +859,8 @@ void MenuScrollViewContainer::CreateBubbleBorder() {
     if (background_decoration_) {
       background_decoration_->SetRoundedCorners(GetRoundedCorners());
 #if BUILDFLAG(IS_CHROMEOS)
-      if (const auto* color_provider = GetColorProvider()) {
-        background_decoration_->SetHighlightBorder(
-            color_provider->GetColor(ui::kColorCrosSystemHighlight),
-            color_provider->GetColor(ui::kColorCrosSystemHighlightBorder1));
-      }
+      background_decoration_->SetHighlightBorder(
+          ui::kColorCrosSystemHighlight, ui::kColorCrosSystemHighlightBorder1);
 #endif
     }
   } else {

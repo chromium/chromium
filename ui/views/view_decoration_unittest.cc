@@ -5,15 +5,21 @@
 #include "ui/views/view_decoration.h"
 
 #include <memory>
+#include <utility>
 
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/color/color_id.h"
+#include "ui/color/color_provider.h"
+#include "ui/color/color_provider_key.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_nine_patch.h"
 #include "ui/decoration/highlight_border.h"
 #include "ui/decoration/shadow.h"
+#include "ui/gfx/color_palette.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
 
 namespace views {
 
@@ -143,10 +149,14 @@ TEST_F(ViewDecorationTest, SetRoundedCorners) {
 }
 
 TEST_F(ViewDecorationTest, SetShadowAndHighlightBorder) {
-  View view;
-  view.SetBoundsRect(gfx::Rect(10, 20, 100, 100));
+  std::unique_ptr<Widget> widget =
+      CreateTestWidget(Widget::InitParams::CLIENT_OWNS_WIDGET);
+  View* contents = widget->SetContentsView(std::make_unique<View>());
+  contents->SetPaintToLayer();
+  View* view = contents->AddChildView(std::make_unique<View>());
+  view->SetBoundsRect(gfx::Rect(10, 20, 100, 100));
 
-  ViewDecoration decoration(&view);
+  ViewDecoration decoration(view);
   EXPECT_FALSE(decoration.shadow());
   EXPECT_FALSE(decoration.highlight_border());
   EXPECT_FALSE(
@@ -193,6 +203,54 @@ TEST_F(ViewDecorationTest, SetShadowAndHighlightBorder) {
   EXPECT_FALSE(decoration.highlight_border());
   EXPECT_FALSE(
       decoration.decoration()->decoration_layer_for_testing()->visible());
+}
+
+TEST_F(ViewDecorationTest, SetHighlightBorderWithColorIds) {
+  auto view = std::make_unique<View>();
+  view->SetBoundsRect(gfx::Rect(0, 0, 100, 100));
+
+  ViewDecoration decoration(view.get());
+  decoration.SetHighlightBorder(ui::kColorSysPrimary, ui::kColorSysSecondary,
+                                /*thickness=*/2);
+  // Logical colors use placeholder colors until the view is attached.
+  ASSERT_TRUE(decoration.highlight_border());
+  EXPECT_EQ(gfx::kPlaceholderColor,
+            decoration.highlight_border()->highlight_color());
+  EXPECT_EQ(gfx::kPlaceholderColor,
+            decoration.highlight_border()->border_color());
+  EXPECT_EQ(2, decoration.highlight_border()->thickness());
+
+  std::unique_ptr<Widget> widget =
+      CreateTestWidget(Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetColorModeOverride(ui::ColorProviderKey::ColorMode::kLight);
+  widget->ThemeChanged();
+  widget->SetContentsView(std::move(view));
+
+  const SkColor light_highlight =
+      widget->GetColorProvider()->GetColor(ui::kColorSysPrimary);
+  const SkColor light_border =
+      widget->GetColorProvider()->GetColor(ui::kColorSysSecondary);
+  EXPECT_EQ(light_highlight, decoration.highlight_border()->highlight_color());
+  EXPECT_EQ(light_border, decoration.highlight_border()->border_color());
+
+  // Changing the widget's color mode automatically updates the border colors.
+  widget->SetColorModeOverride(ui::ColorProviderKey::ColorMode::kDark);
+  widget->ThemeChanged();
+  const SkColor dark_highlight =
+      widget->GetColorProvider()->GetColor(ui::kColorSysPrimary);
+  const SkColor dark_border =
+      widget->GetColorProvider()->GetColor(ui::kColorSysSecondary);
+  ASSERT_NE(light_highlight, dark_highlight);
+  ASSERT_NE(light_border, dark_border);
+  EXPECT_EQ(dark_highlight, decoration.highlight_border()->highlight_color());
+  EXPECT_EQ(dark_border, decoration.highlight_border()->border_color());
+
+  // Clearing prevents subsequent theme changes from recreating the border.
+  decoration.ClearHighlightBorder();
+  EXPECT_FALSE(decoration.highlight_border());
+  widget->SetColorModeOverride(ui::ColorProviderKey::ColorMode::kLight);
+  widget->ThemeChanged();
+  EXPECT_FALSE(decoration.highlight_border());
 }
 
 }  // namespace views

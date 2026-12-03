@@ -12,6 +12,7 @@
 #include "ui/decoration/highlight_border.h"
 #include "ui/decoration/shadow.h"
 #include "ui/decoration/shadow_with_highlight_border.h"
+#include "ui/gfx/color_palette.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
@@ -75,22 +76,26 @@ const ui::decoration::Shadow* ViewDecoration::shadow() const {
   return source_ ? source_->shadow() : nullptr;
 }
 
-void ViewDecoration::SetHighlightBorder(SkColor highlight_color,
-                                        SkColor border_color,
+void ViewDecoration::SetHighlightBorder(ui::ColorVariant highlight_color,
+                                        ui::ColorVariant border_color,
                                         int thickness) {
   if (!source_) {
     return;
   }
 
+  highlight_color_ = highlight_color;
+  border_color_ = border_color;
+
   if (auto* existing_border = source_->highlight_border()) {
-    existing_border->SetColors(highlight_color, border_color);
     existing_border->SetThickness(thickness);
-    return;
+  } else {
+    source_->SetHighlightBorder(
+        std::make_unique<ui::decoration::HighlightBorder>(
+            gfx::kPlaceholderColor, gfx::kPlaceholderColor, thickness));
+    MoveLayerToRegion(LayerRegion::kAbove);
   }
 
-  source_->SetHighlightBorder(std::make_unique<ui::decoration::HighlightBorder>(
-      highlight_color, border_color, thickness));
-  MoveLayerToRegion(LayerRegion::kAbove);
+  UpdateHighlightBorderColors();
 }
 
 void ViewDecoration::ClearHighlightBorder() {
@@ -121,10 +126,29 @@ void ViewDecoration::SetRoundedCorners(const gfx::RoundedCornersF& radii) {
   }
 }
 
+void ViewDecoration::UpdateHighlightBorderColors() {
+  auto* border = highlight_border();
+  if (!border) {
+    return;
+  }
+
+  const ui::ColorProvider* color_provider = view_->GetColorProvider();
+  if (!color_provider) {
+    return;
+  }
+
+  border->SetColors(highlight_color_.ResolveToSkColor(color_provider),
+                    border_color_.ResolveToSkColor(color_provider));
+}
+
 void ViewDecoration::MoveLayerToRegion(LayerRegion region) {
   view_->RemoveLayerFromRegionsKeepInLayerTree(decoration_->layer());
   view_->AddLayerToRegion(decoration_->layer(), region);
   decoration_->SetContentBounds(view_->layer()->bounds());
+}
+
+void ViewDecoration::OnViewThemeChanged(View* observed_view) {
+  UpdateHighlightBorderColors();
 }
 
 void ViewDecoration::OnViewLayerBoundsSet(View* view) {
