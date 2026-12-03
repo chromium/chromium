@@ -9865,11 +9865,6 @@
     "expiry_milestone": 160
   },
   {
-    "name": "use-unexportable-key-service-in-browser-process",
-    "owners": ["andrikopouslos@google.com"],
-    "expiry_milestone": 150
-  },
-  {
     "name": "use-unified-locked-state-controller",
     "owners": [ "oshima@chromium.org" ],
     "expiry_milestone": 170

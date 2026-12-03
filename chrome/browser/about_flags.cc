@@ -235,7 +235,6 @@
 #include "media/webrtc/webrtc_features.h"
 #include "net/base/features.h"
 #include "net/base/switches.h"
-#include "net/net_buildflags.h"
 #include "net/nqe/effective_connection_type.h"
 #include "net/nqe/network_quality_estimator_params.h"
 #include "net/websockets/websocket_basic_handshake_stream.h"
@@ -12074,15 +12073,6 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(syncer::kSyncJourney)},
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
         // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
-    {"use-unexportable-key-service-in-browser-process",
-     flag_descriptions::kUseUnexportableKeyServiceInBrowserProcessName,
-     flag_descriptions::kUseUnexportableKeyServiceInBrowserProcessDescription,
-     kOsMac | kOsWin | kOsLinux,
-     FEATURE_VALUE_TYPE(
-         network::features::kUseUnexportableKeyServiceInBrowserProcess)},
-#endif
 
 #if BUILDFLAG(IS_ANDROID)
     {"android-desktop-zoom-scaling",
