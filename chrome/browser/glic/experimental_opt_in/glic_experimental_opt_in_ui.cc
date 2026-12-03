@@ -16,6 +16,7 @@
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/resources/grit/glic_browser_resources.h"
+#include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/webui_url_constants.h"
@@ -123,7 +124,7 @@ GlicExperimentalOptInUI::GlicExperimentalOptInUI(content::WebUI* web_ui)
   required_state_ = service->enabling().GetRequiredExperimentalOptIn();
   RecordExperimentalOptInShown(required_state_);
   if (required_state_ == RequiredExperimentalOptIn::kGlic) {
-    service->metrics()->OnOptInShown(OptInFlow::kExperimentalTriggering);
+    RecordOptInShown(OptInFlow::kExperimentalTriggering);
   }
 
   if (required_state_ == RequiredExperimentalOptIn::kNotNeeded) {

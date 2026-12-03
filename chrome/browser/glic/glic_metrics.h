@@ -40,14 +40,6 @@ enum class EntryPointStatus {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicEntryPointStatus)
 
-// LINT.IfChange(GlicOptInFlowSource)
-enum class OptInFlow {
-  kGlicFre = 0,
-  kExperimentalTriggering = 1,
-  kMaxValue = kExperimentalTriggering,
-};
-// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicOptInFlowSource)
-
 // Records profile-scoped glic metrics, such as FRE/onboarding, entry point
 // and preference metrics. Per-instance metrics are recorded by
 // `GlicInstanceMetrics`. Some stateless glic metrics are logged inline in the
@@ -70,39 +62,15 @@ class GlicMetrics {
   void OnResponseStopped(mojom::ResponseStopCause cause);
 
   // ----Public API called by other glic classes-----
-  // Called when the web client reports that the user completed the
-  // FRE (consented).
-  void OnTrustFirstOnboardingAccept();
-  // Called when the Gemini Enterprise web client reports that the user
-  // completed the FRE. Records the opt-in user action, `FlowSource`, and
-  // provider-split FRE accept histograms; skips `OnFreAccepted()` (so GEiC
-  // does not record `FreToFirstQueryTime*`).
-  void OnGeicOnboardingAccept();
-  // Called whenever an embedder (side panel or floating window) of any glic
-  // instance is closed. Idempotent: if the web client FRE was shown and not
-  // accepted, logs dismiss metrics and clears `onboarding_shown_time_`;
-  // otherwise a no-op.
-  void OnInstanceClosed();
-  // Called when the user accepts the web client FRE (from
-  // OnTrustFirstOnboardingAccept()). Records the acceptance time and
-  // invocation source used by the FRE-to-first-query metrics logged in
+  // Called when the user accepts the consumer FRE. Records the acceptance time
+  // and invocation source used by the FRE-to-first-query metrics logged in
   // OnUserInputSubmitted().
   void OnFreAccepted();
-  // Called when an opt-in dialog or onboarding flow is shown.
-  void OnOptInShown(OptInFlow flow);
-  // Called when an opt-in dialog or onboarding flow finishes loading content.
-  void OnOptInImpression(OptInFlow flow);
-  // Called when an opt-in dialog or onboarding flow is accepted.
-  void OnOptInAccepted(OptInFlow flow);
-  // Called when an opt-in dialog or onboarding flow is implicitly dismissed.
-  void OnOptInDismissed(OptInFlow flow);
-  // Called when an opt-in dialog or onboarding flow is explicitly rejected.
-  void OnOptInRejected(OptInFlow flow);
   // Called by GlicInstanceImpl::Show() on every initial show of an embedder
   // (side panel or floating window) of any glic instance: the first time it
   // is shown, and again each time it is shown after being closed. Overwrites
-  // `invocation_source_`, may record web client FRE "shown" metrics, and
-  // records open metrics (see the implementation).
+  // `invocation_source_` for OnFreAccepted(), and records the Glic.WindowOpen
+  // UKM and Glic.PanelWebUi.ElapsedTimeBetweenSessions.
   void OnGlicWindowStartedOpening(bool attached,
                                   mojom::InvocationSource source);
 
@@ -111,13 +79,6 @@ class GlicMetrics {
   void RecordGlicProfilePreferences();
 
  private:
-  // Called from OnGlicWindowStartedOpening(). If consent has not been given
-  // and the web client FRE is not already showing, records FRE "shown"
-  // metrics and sets `onboarding_shown_time_`. Otherwise this is a no-op.
-  void OnInstanceOpened();
-
-  void RecordFreAcceptHistograms();
-
   // Called when `impression_timer_` fires.
   void OnImpressionTimerFired();
 
@@ -142,10 +103,7 @@ class GlicMetrics {
   base::TimeTicks first_query_after_fre_time_;
 
   // Invocation source passed to the most recent OnGlicWindowStartedOpening()
-  // call, so it is stored on every initial show of an embedder of any
-  // instance (see there). Recorded to
-  // Glic.Fre.{Shown,Accept,Dismissed}.InvocationSource and snapshotted into
-  // `onboarding_invocation_source_` by OnFreAccepted().
+  // call. Snapshotted into `onboarding_invocation_source_` by OnFreAccepted().
   mojom::InvocationSource invocation_source_ =
       mojom::InvocationSource::kUnsupported;
 
@@ -179,11 +137,6 @@ class GlicMetrics {
   // metrics for changes to the last value.
   bool is_pinned_ = false;
   PrefChangeRegistrar pref_registrar_;
-
-  // The time the web client FRE was shown, or null if it is not
-  // currently showing. Set in OnInstanceOpened() and reset, after recording
-  // Glic.Fre.TotalTime.*, when the onboarding is accepted or dismissed.
-  base::TimeTicks onboarding_shown_time_;
 };
 
 // Records the hotkey cleared preference metric.

@@ -14,7 +14,6 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_fre.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_pref_names.h"
-#include "chrome/browser/glic/glic_metrics.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -58,7 +57,7 @@ class GeminiGlicFreStore final : public GlicFreStore {
 
   void CompleteOnboarding(Profile* profile) const override {
     if (auto* glic_service = GlicKeyedService::Get(profile)) {
-      glic_service->metrics()->OnTrustFirstOnboardingAccept();
+      glic_service->OnFreAccepted();
     }
     SetStatus(profile, prefs::FreStatus::kCompleted);
 
@@ -136,9 +135,6 @@ class GeminiEnterpriseGlicFreStore final : public GlicFreStore {
   }
 
   void CompleteOnboarding(Profile* profile) const override {
-    if (auto* glic_service = GlicKeyedService::Get(profile)) {
-      glic_service->metrics()->OnGeicOnboardingAccept();
-    }
     // The OS launcher and IPH side effects don't apply.
     SetStatus(profile, prefs::FreStatus::kCompleted);
   }

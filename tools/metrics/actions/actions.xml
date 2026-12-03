@@ -13994,7 +13994,9 @@ should be able to be added at any place in this file.
   <owner>perrier@chromium.org</owner>
   <owner>sauski@google.com</owner>
   <description>
-    Logged when an onboarding opt-in dialog or flow is implicitly dismissed.
+    Logged when an onboarding opt-in dialog or flow is dismissed (for Glic FRE,
+    this includes both closing the panel and clicking No Thanks). As of M161,
+    Glic FRE dismissals are tracked per instance rather than per profile.
   </description>
 </action>
 
@@ -14050,7 +14052,8 @@ should be able to be added at any place in this file.
   <owner>erikchen@chromium.org</owner>
   <description>
     Logged if the Glic FRE is shown. Logged as soon as the widget is visible.
-    This occurs before the UI is fully loaded.
+    This occurs before the UI is fully loaded. As of M161, tracked per instance
+    rather than per profile.
   </description>
 </action>
 
@@ -14555,7 +14558,8 @@ should be able to be added at any place in this file.
   <owner>dewittj@google.com</owner>
   <owner>perrier@google.com</owner>
   <description>
-    Logged when the opt-in is accepted after being shown.
+    Logged when the opt-in is accepted after being shown. As of M161, Glic FRE
+    opt-ins are tracked per instance rather than per profile.
   </description>
 </action>
 

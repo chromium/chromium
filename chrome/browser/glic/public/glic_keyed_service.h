@@ -223,6 +223,11 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
       const std::optional<int32_t>& window_id,
       glic::mojom::WebClientHandler::CreateTabCallback callback);
 
+  // Called when the user accepts the consumer FRE to record profile-level
+  // FRE-to-first-query metrics. Routed here so callers don't depend on
+  // GlicMetrics directly.
+  void OnFreAccepted();
+
   void OnUserInputSubmitted(glic::mojom::WebClientMode mode);
 
   // Registers a callback to be called any time user input is submitted in the

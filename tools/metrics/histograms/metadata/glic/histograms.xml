@@ -1014,7 +1014,8 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <owner>sauski@google.com</owner>
   <owner>perrier@chromium.org</owner>
   <summary>
-    Records the onboarding flow source where the user accepted Glic opt-in.
+    Records the onboarding flow source where the user accepted Glic opt-in. As
+    of M161, Glic FRE opt-ins are tracked per instance rather than per profile.
   </summary>
 </histogram>
 
@@ -1036,7 +1037,9 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <owner>sauski@google.com</owner>
   <owner>perrier@chromium.org</owner>
   <summary>
-    Records the onboarding flow source where the user dismissed Glic opt-in.
+    Records the onboarding flow source where the user dismissed Glic opt-in. As
+    of M161, Glic FRE dismissals are tracked per instance rather than per
+    profile.
   </summary>
 </histogram>
 
@@ -1126,6 +1129,8 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <owner>perrier@chromium.org</owner>
   <summary>
     Records the onboarding flow source where the user was shown the Glic opt-in.
+    As of M161, Glic FRE displays are tracked per instance rather than per
+    profile.
   </summary>
 </histogram>
 
@@ -2461,8 +2466,9 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <summary>
     Records the invocation source used to trigger the opening of the glic panel
     that led to the user accepting the Trust-First Onboarding. Recorded when the
-    user accepts the Trust-First Onboarding. For Gemini Enterprise, this is the
-    Gemini Enterprise FRE. Scope: {GlicProvider}.
+    user accepts the Trust-First Onboarding. As of M161, tracked per instance
+    rather than per profile. For Gemini Enterprise, this is the Gemini
+    Enterprise FRE. Scope: {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
@@ -2492,8 +2498,9 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <summary>
     Records the invocation source used to trigger the opening of the glic panel
     that led to the user dismissing the Trust-First Onboarding. Recorded when
-    the user dismisses the Trust-First Onboarding. For Gemini Enterprise, this
-    is the Gemini Enterprise FRE. Scope: {GlicProvider}.
+    the user dismisses the Trust-First Onboarding. As of M161, tracked per
+    instance rather than per profile. For Gemini Enterprise, this is the Gemini
+    Enterprise FRE. Scope: {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
@@ -2505,8 +2512,9 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <summary>
     Records the invocation source used to trigger the opening of the glic panel
     when the Trust-First Onboarding is shown. Recorded when the Trust-First
-    Onboarding is shown. For Gemini Enterprise, this is the Gemini Enterprise
-    FRE. Scope: {GlicProvider}.
+    Onboarding is shown. As of M161, tracked per instance rather than per
+    profile. For Gemini Enterprise, this is the Gemini Enterprise FRE. Scope:
+    {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
@@ -2517,8 +2525,9 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <owner>zalmashni@google.com</owner>
   <summary>
     Records the time elapsed from when the Trust-First Onboarding flow (side
-    panel) is first shown until the user accepts it (starts chat). For Gemini
-    Enterprise, this is the Gemini Enterprise FRE. Scope: {GlicProvider}.
+    panel) is first shown until the user accepts it (starts chat). As of M161,
+    tracked per instance rather than per profile. For Gemini Enterprise, this is
+    the Gemini Enterprise FRE. Scope: {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
@@ -2530,8 +2539,8 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <summary>
     Records the time elapsed from when the Trust-First Onboarding flow (side
     panel) is first shown until it is dismissed by the user (e.g. closing the
-    side panel). For Gemini Enterprise, this is the Gemini Enterprise FRE.
-    Scope: {GlicProvider}.
+    side panel). As of M161, tracked per instance rather than per profile. For
+    Gemini Enterprise, this is the Gemini Enterprise FRE. Scope: {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>

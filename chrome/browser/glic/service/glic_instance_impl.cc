@@ -731,7 +731,6 @@ void GlicInstanceImpl::CloseInternal(EmbedderKey key,
 
 void GlicInstanceImpl::OnEmbedderClosed(EmbedderKey key) {
   if (instance_metrics_.ResetShownState(key)) {
-    service_->metrics()->OnInstanceClosed();
     instance_metrics_.OnClose(IsActiveEmbedder(key));
   }
 }

@@ -16,9 +16,7 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
-#include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
-#include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/common/chrome_features.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
@@ -133,87 +131,10 @@ void GlicMetrics::RecordGlicProfilePreferences() {
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
-void GlicMetrics::RecordFreAcceptHistograms() {
-  GlicMetricReporter reporter(profile_);
-  reporter.RecordEnumeration("Fre.Accept.InvocationSource", invocation_source_);
-
-  if (!onboarding_shown_time_.is_null()) {
-    reporter.RecordLongTimes("Fre.TotalTime.Accepted.Onboarding",
-                             base::TimeTicks::Now() - onboarding_shown_time_);
-    onboarding_shown_time_ = base::TimeTicks();
-  }
-}
-
-void GlicMetrics::OnTrustFirstOnboardingAccept() {
-  OnFreAccepted();
-  OnOptInAccepted(OptInFlow::kGlicFre);
-  RecordFreAcceptHistograms();
-}
-
-void GlicMetrics::OnGeicOnboardingAccept() {
-  OnOptInAccepted(OptInFlow::kGlicFre);
-  RecordFreAcceptHistograms();
-}
-
-void GlicMetrics::OnInstanceOpened() {
-  if (!onboarding_shown_time_.is_null()) {
-    return;
-  }
-
-  if (!enabling_->HasConsented()) {
-    OnOptInShown(OptInFlow::kGlicFre);
-    GlicMetricReporter reporter(profile_);
-    reporter.RecordEnumeration("Fre.Shown.InvocationSource",
-                               invocation_source_);
-    onboarding_shown_time_ = base::TimeTicks::Now();
-  }
-}
-
-void GlicMetrics::OnInstanceClosed() {
-  if (onboarding_shown_time_.is_null()) {
-    return;
-  }
-
-  OnOptInDismissed(OptInFlow::kGlicFre);
-  GlicMetricReporter reporter(profile_);
-  reporter.RecordEnumeration("Fre.Dismissed.InvocationSource",
-                             invocation_source_);
-  reporter.RecordLongTimes("Fre.TotalTime.Dismissed.Onboarding",
-                           base::TimeTicks::Now() - onboarding_shown_time_);
-  onboarding_shown_time_ = base::TimeTicks();
-}
-
 void GlicMetrics::OnFreAccepted() {
-  // Store the current time in a instance variable.
+  // Store the current time and invocation source for FRE-to-first-query.
   fre_accepted_time_ = base::TimeTicks::Now();
   onboarding_invocation_source_ = invocation_source_;
-}
-
-void GlicMetrics::OnOptInShown(OptInFlow flow) {
-  base::RecordAction(base::UserMetricsAction("Glic.Fre.Shown"));
-  base::UmaHistogramEnumeration("Glic.Fre.Shown.FlowSource", flow);
-}
-
-void GlicMetrics::OnOptInImpression(OptInFlow flow) {
-  base::RecordAction(
-      base::UserMetricsAction("Glic.Onboarding.OptInImpression"));
-  base::UmaHistogramEnumeration("Glic.Onboarding.OptInImpression.FlowSource",
-                                flow);
-}
-
-void GlicMetrics::OnOptInAccepted(OptInFlow flow) {
-  base::RecordAction(base::UserMetricsAction("Glic.Onboarding.OptInAccept"));
-  base::UmaHistogramEnumeration("Glic.Fre.Accept.FlowSource", flow);
-}
-
-void GlicMetrics::OnOptInDismissed(OptInFlow flow) {
-  base::RecordAction(base::UserMetricsAction("Glic.Fre.Dismissed"));
-  base::UmaHistogramEnumeration("Glic.Fre.Dismissed.FlowSource", flow);
-}
-
-void GlicMetrics::OnOptInRejected(OptInFlow flow) {
-  base::RecordAction(base::UserMetricsAction("Glic.Fre.NoThanks"));
-  base::UmaHistogramEnumeration("Glic.Fre.NoThanks.FlowSource", flow);
 }
 
 void GlicMetrics::OnUserInputSubmitted() {
@@ -250,14 +171,7 @@ void GlicMetrics::OnResponseStopped(mojom::ResponseStopCause cause) {
 
 void GlicMetrics::OnGlicWindowStartedOpening(bool attached,
                                              mojom::InvocationSource source) {
-  // Sets `invocation_source_`, triggers web client FRE metrics via
-  // OnInstanceOpened(), and records the Glic.WindowOpen UKM and
-  // Glic.PanelWebUi.ElapsedTimeBetweenSessions.
   invocation_source_ = source;
-
-  // This method depends on first setting invocation_source_. This is used for
-  // web client FRE metrics.
-  OnInstanceOpened();
 
   // TODO(b/452120577): No tab context is known at this point, so no page
   // source ID is attached.

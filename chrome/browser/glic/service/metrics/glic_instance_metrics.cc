@@ -25,7 +25,6 @@
 #include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
-#include "chrome/browser/glic/glic_metrics.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/features.h"
@@ -322,11 +321,7 @@ void GlicInstanceMetrics::MaybeRecordOptInImpression() {
 }
 
 void GlicInstanceMetrics::RecordOptInImpression() {
-  base::RecordAction(
-      base::UserMetricsAction("Glic.Onboarding.OptInImpression"));
-  // Not split: consumer FRE/opt-in only; GEiC FRE tracked in b/571507463.
-  base::UmaHistogramEnumeration("Glic.Onboarding.OptInImpression.FlowSource",
-                                OptInFlow::kGlicFre);
+  ::glic::RecordOptInImpression(OptInFlow::kGlicFre);
   if (opt_in_shown_callback_) {
     tabs::TabInterface* tab =
         sharing_manager_ ? sharing_manager_->GetFocusedTabData().focus()
@@ -360,6 +355,9 @@ void GlicInstanceMetrics::MaybeStartFreAttempt() {
       .source = last_invocation_source_,
       .start_time = base::TimeTicks::Now(),
   };
+  RecordOptInShown(OptInFlow::kGlicFre);
+  metric_reporter_.RecordEnumeration("Fre.Shown.InvocationSource",
+                                     fre_attempt_->source);
   // A warmed instance, or a guest kept across a close and reopen, has
   // already reported the impression; record it for this attempt now.
   MaybeRecordFreImpression();
@@ -403,21 +401,44 @@ void GlicInstanceMetrics::RecordFreDecision(FreDecision decision) {
   if (!user_decided && GlicEnabling::HasConsentedForProfile(profile_)) {
     decision = FreDecision::kAcceptedElsewhere;
   }
+  const base::TimeTicks now = base::TimeTicks::Now();
+  const mojom::InvocationSource source =
+      attempt ? attempt->source : last_invocation_source_;
 #if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
   metrics::structured::events::v2::glic::FreDecision event;
   event.SetDecision(ToStructuredFreDecision(decision))
-      .SetInvocationSource(
-          static_cast<int>(attempt ? attempt->source : last_invocation_source_))
+      .SetInvocationSource(static_cast<int>(source))
       .SetImpressionRecorded(attempt && attempt->impression_recorded ? 1 : 0);
   if (attempt.has_value()) {
-    event.SetElapsedMs(
-        (base::TimeTicks::Now() - attempt->start_time).InMilliseconds());
+    event.SetElapsedMs((now - attempt->start_time).InMilliseconds());
     if (attempt->invocation_id.has_value()) {
       event.SetInvocationId(*attempt->invocation_id);
     }
   }
   metrics::structured::StructuredMetricsClient::Record(std::move(event));
 #endif
+  if (!attempt.has_value() || GlicEnabling::HasConsentedForProfile(profile_)) {
+    return;
+  }
+  switch (decision) {
+    case FreDecision::kAccepted:
+      RecordOptInAccepted(OptInFlow::kGlicFre);
+      metric_reporter_.RecordEnumeration("Fre.Accept.InvocationSource", source);
+      metric_reporter_.RecordLongTimes("Fre.TotalTime.Accepted.Onboarding",
+                                       now - attempt->start_time);
+      break;
+    case FreDecision::kNoThanks:
+    case FreDecision::kPanelClosed:
+    case FreDecision::kInstanceDestroyed:
+      RecordOptInDismissed(OptInFlow::kGlicFre);
+      metric_reporter_.RecordEnumeration("Fre.Dismissed.InvocationSource",
+                                         source);
+      metric_reporter_.RecordLongTimes("Fre.TotalTime.Dismissed.Onboarding",
+                                       now - attempt->start_time);
+      break;
+    case FreDecision::kAcceptedElsewhere:
+      break;
+  }
 }
 
 void GlicInstanceMetrics::OnTooltipImpression(

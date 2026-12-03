@@ -452,6 +452,16 @@ enum class GlicTabPinnedForSharingResult {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicTabPinnedForSharingResult)
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(GlicOptInFlowSource)
+enum class OptInFlow {
+  kGlicFre = 0,
+  kExperimentalTriggering = 1,
+  kMaxValue = kExperimentalTriggering,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicOptInFlowSource)
+
 std::string GetDaisyChainSourceString(DaisyChainSource source);
 
 ResponseSegmentation GetResponseSegmentation(bool attached,
@@ -462,6 +472,14 @@ std::string GetInvocationSourceString(mojom::InvocationSource source);
 std::string_view GetEmbedderTypeString(EmbedderType type);
 
 ukm::SourceId GetUkmSourceIdForTab(tabs::TabInterface* tab);
+
+// Stateless opt-in flow metrics shared across Glic FRE (consumer and GEiC)
+// and experimental triggering dialogs.
+void RecordOptInShown(OptInFlow flow);
+void RecordOptInImpression(OptInFlow flow);
+void RecordOptInAccepted(OptInFlow flow);
+void RecordOptInDismissed(OptInFlow flow);
+void RecordOptInRejected(OptInFlow flow);
 }  // namespace glic
 
 #endif  // CHROME_BROWSER_GLIC_SERVICE_METRICS_METRICS_TYPES_H_

@@ -540,6 +540,10 @@ void GlicKeyedService::SetContextAccessIndicator(bool show) {
   context_access_indicator_callback_list_.Notify(show);
 }
 
+void GlicKeyedService::OnFreAccepted() {
+  metrics_->OnFreAccepted();
+}
+
 void GlicKeyedService::OnUserInputSubmitted(glic::mojom::WebClientMode mode) {
   user_input_submitted_callback_list_.Notify();
 }

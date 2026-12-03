@@ -1065,7 +1065,7 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="Experimental Triggering Opt-In Modal"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/glic/glic_metrics.h:OptInFlow) -->
+<!-- LINT.ThenChange(//chrome/browser/glic/service/metrics/metrics_types.h:GlicOptInFlowSource) -->
 
 <enum name="GlicPasteFailedEligibilityReason">
   <int value="0" label="PageContextIneligible"/>

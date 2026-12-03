@@ -4,6 +4,9 @@
 
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
 
+#include "base/metrics/histogram_functions.h"
+#include "base/metrics/user_metrics.h"
+#include "base/metrics/user_metrics_action.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -191,6 +194,43 @@ ukm::SourceId GetUkmSourceIdForTab(tabs::TabInterface* tab) {
     return ukm::NoURLSourceId();
   }
   return contents->GetPrimaryMainFrame()->GetPageUkmSourceId();
+}
+
+void RecordOptInShown(OptInFlow flow) {
+  base::RecordAction(base::UserMetricsAction("Glic.Fre.Shown"));
+  // Justification: Shared across Glic FRE (consumer and GEiC) and experimental
+  // triggering opt-in flows.
+  base::UmaHistogramEnumeration("Glic.Fre.Shown.FlowSource", flow);
+}
+
+void RecordOptInImpression(OptInFlow flow) {
+  base::RecordAction(
+      base::UserMetricsAction("Glic.Onboarding.OptInImpression"));
+  // Justification: Shared across Glic FRE (consumer and GEiC) and experimental
+  // triggering opt-in flows.
+  base::UmaHistogramEnumeration("Glic.Onboarding.OptInImpression.FlowSource",
+                                flow);
+}
+
+void RecordOptInAccepted(OptInFlow flow) {
+  base::RecordAction(base::UserMetricsAction("Glic.Onboarding.OptInAccept"));
+  // Justification: Shared across Glic FRE (consumer and GEiC) and experimental
+  // triggering opt-in flows.
+  base::UmaHistogramEnumeration("Glic.Fre.Accept.FlowSource", flow);
+}
+
+void RecordOptInDismissed(OptInFlow flow) {
+  base::RecordAction(base::UserMetricsAction("Glic.Fre.Dismissed"));
+  // Justification: Shared across Glic FRE (consumer and GEiC) and experimental
+  // triggering opt-in flows.
+  base::UmaHistogramEnumeration("Glic.Fre.Dismissed.FlowSource", flow);
+}
+
+void RecordOptInRejected(OptInFlow flow) {
+  base::RecordAction(base::UserMetricsAction("Glic.Fre.NoThanks"));
+  // Justification: Shared across Glic FRE (consumer and GEiC) and experimental
+  // triggering opt-in flows.
+  base::UmaHistogramEnumeration("Glic.Fre.NoThanks.FlowSource", flow);
 }
 
 }  // namespace glic

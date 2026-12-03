@@ -11,6 +11,7 @@
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+#include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/common/webui_url_constants.h"
@@ -65,7 +66,7 @@ void GlicExperimentalOptInPageHandler::Accept() {
 
   RecordExperimentalOptInAccepted(required_state_);
   if (required_state_ == RequiredExperimentalOptIn::kGlic) {
-    service->metrics()->OnOptInAccepted(OptInFlow::kExperimentalTriggering);
+    RecordOptInAccepted(OptInFlow::kExperimentalTriggering);
   }
   service->opt_in_controller().CloseDialog(true);
 }
@@ -74,15 +75,14 @@ void GlicExperimentalOptInPageHandler::Reject() {
   auto* service = GetGlicService();
   RecordExperimentalOptInRejected(required_state_);
   if (required_state_ == RequiredExperimentalOptIn::kGlic) {
-    service->metrics()->OnOptInRejected(OptInFlow::kExperimentalTriggering);
+    RecordOptInRejected(OptInFlow::kExperimentalTriggering);
   }
   service->opt_in_controller().CloseDialog(false);
 }
 
 void GlicExperimentalOptInPageHandler::OnWebviewLoaded() {
   if (required_state_ == RequiredExperimentalOptIn::kGlic) {
-    GetGlicService()->metrics()->OnOptInImpression(
-        OptInFlow::kExperimentalTriggering);
+    RecordOptInImpression(OptInFlow::kExperimentalTriggering);
   }
 }
 

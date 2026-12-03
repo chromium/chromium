@@ -488,10 +488,11 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
   void MaybeRecordOptInImpression();
 
   // An FRE attempt: one open of this instance while the profile has not
-  // consented, keyed by the invocation that opened it. It is the unit the
-  // FreImpression and FreDecision structured events describe, and it is
-  // instance scoped so that several unconsented instances (or a warm-pool
-  // instance that is never shown) cannot be mistaken for one another.
+  // consented, keyed by the invocation that opened it. It drives both the
+  // FreImpression/FreDecision structured events and the per-instance
+  // Fre.{Shown,Dismissed,Accept}* UMA/actions, and is instance-scoped so
+  // concurrent unconsented instances (or a warm-pool instance that is never
+  // shown) cannot interfere with one another.
   struct FreAttempt {
     // The invocation in flight when the attempt started, if any. Kept after
     // the invocation terminates, since a toggle invocation completes as soon
@@ -502,7 +503,8 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
     bool impression_recorded = false;
   };
 
-  // Starts an FRE attempt on open while unconsented.
+  // Starts an FRE attempt and records Fre.Shown* UMA/actions on open while
+  // unconsented.
   void MaybeStartFreAttempt();
   // Records the FreImpression event for the attempt in flight once the guest
   // has reported the opt-in impression and the panel is visible with the
@@ -512,10 +514,12 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
   // Records the FreImpression event for the attempt in flight, once. Called
   // directly when the native FRE card is shown, which needs no web client.
   void RecordFreImpression();
-  // Records a FreDecision event and ends the attempt. Decisions the user
-  // made (kAccepted, kNoThanks) are recorded even without an attempt in
-  // flight; the others only end one, and become kAcceptedElsewhere if the
-  // profile has consented through another instance or surface by then.
+  // Records a FreDecision structured event and the corresponding
+  // Fre.{Accept,Dismissed}* UMA/actions, then ends the attempt. Decisions the
+  // user made (kAccepted, kNoThanks) are recorded as structured events even
+  // without an attempt in flight; the others only end one, and become
+  // kAcceptedElsewhere if the profile has consented through another instance or
+  // surface by then.
   void RecordFreDecision(FreDecision decision);
 
   // Records the duration and prompt count for the first time the side panel is
