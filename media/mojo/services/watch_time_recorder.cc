@@ -14,6 +14,7 @@
 #include "media/base/video_codecs.h"
 #include "media/base/video_decoder.h"
 #include "media/base/watch_time_keys.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 
@@ -102,8 +103,27 @@ WatchTimeRecorder::~WatchTimeRecorder() {
 
 void WatchTimeRecorder::RecordWatchTime(WatchTimeKey key,
                                         base::TimeDelta watch_time) {
-  watch_time_info_[key] = watch_time;
-  MaybeRecordWatchTimeForAutoPipReason(key, watch_time);
+  if (watch_time.is_negative() || watch_time.is_inf()) {
+    CHECK(mojo::IsInMessageDispatch());
+    mojo::ReportBadMessage("Watch time must be non-negative and finite.");
+    return;
+  }
+  // Update any derived Auto-PiP key before `try_emplace()` below so inserting
+  // into `watch_time_info_` cannot invalidate the iterator for `key`.
+  if (!MaybeRecordWatchTimeForAutoPipReason(key, watch_time)) {
+    return;
+  }
+
+  auto [it, inserted] = watch_time_info_.try_emplace(key, watch_time);
+  if (!inserted) {
+    if (watch_time < it->second) {
+      CHECK(mojo::IsInMessageDispatch());
+      mojo::ReportBadMessage(
+          "Watch time must not decrease before finalization.");
+      return;
+    }
+    it->second = watch_time;
+  }
 }
 
 void WatchTimeRecorder::FinalizeWatchTime(
@@ -354,9 +374,7 @@ void WatchTimeRecorder::RecordUkmPlaybackData() {
 
     bool recorded_all_metric = false;
     for (auto& kv : ukm_record.aggregate_watch_time_info) {
-      // TODO(crbug.com/589015321): CHECK-exclusion: Convert to a CHECK once we
-      // are confident it won't be triggered.
-      DCHECK_GE(kv.second, base::TimeDelta());
+      CHECK_GE(kv.second, base::TimeDelta(), base::NotFatalUntil::M163);
 
       if (kv.first == WatchTimeKey::kAudioAll ||
           kv.first == WatchTimeKey::kAudioBackgroundAll ||
@@ -475,12 +493,12 @@ bool WatchTimeRecorder::ShouldRecordUma() const {
   return properties_->media_stream_type == mojom::MediaStreamType::kNone;
 }
 
-void WatchTimeRecorder::MaybeRecordWatchTimeForAutoPipReason(
+bool WatchTimeRecorder::MaybeRecordWatchTimeForAutoPipReason(
     WatchTimeKey key,
     base::TimeDelta watch_time) {
   if (key != WatchTimeKey::kAudioDisplayPictureInPicture &&
       key != WatchTimeKey::kAudioVideoDisplayPictureInPicture) {
-    return;
+    return true;
   }
 
   if (!current_auto_pip_reason_.has_value()) {
@@ -497,19 +515,24 @@ void WatchTimeRecorder::MaybeRecordWatchTimeForAutoPipReason(
        PictureInPictureEventsInfo::AutoPipReason::kMediaPlayback) &&
       (current_auto_pip_reason_ !=
        PictureInPictureEventsInfo::AutoPipReason::kBrowserInitiated)) {
-    return;
+    return true;
   }
 
-  if (key == WatchTimeKey::kAudioVideoDisplayPictureInPicture) {
-    watch_time_info_[WatchTimeKey::kAudioVideoAutoPipMediaPlayback] =
-        watch_time;
-    return;
+  const WatchTimeKey auto_pip_key =
+      key == WatchTimeKey::kAudioVideoDisplayPictureInPicture
+          ? WatchTimeKey::kAudioVideoAutoPipMediaPlayback
+          : WatchTimeKey::kAudioAutoPipMediaPlayback;
+  auto [it, inserted] = watch_time_info_.try_emplace(auto_pip_key, watch_time);
+  if (!inserted) {
+    if (watch_time < it->second) {
+      CHECK(mojo::IsInMessageDispatch());
+      mojo::ReportBadMessage(
+          "Auto-PiP watch time must not decrease before finalization.");
+      return false;
+    }
+    it->second = watch_time;
   }
-
-  if (key == WatchTimeKey::kAudioDisplayPictureInPicture) {
-    watch_time_info_[WatchTimeKey::kAudioAutoPipMediaPlayback] = watch_time;
-    return;
-  }
+  return true;
 }
 
 WatchTimeRecorder::ExtendedMetricsKeyMap::ExtendedMetricsKeyMap(

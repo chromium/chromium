@@ -209,6 +209,16 @@ class WatchTimeReporterTest
             case WatchTimeKey::kVideoAuxiliaryVisibleContent:
               parent_->OnDominantWatchTimeFinalized();
               break;
+            case WatchTimeKey::kAudioVideoMediaFoundationHdrAll:
+            case WatchTimeKey::kAudioVideoMediaFoundationHdrEme:
+            case WatchTimeKey::kAudioVideoMediaFoundationSdrAll:
+            case WatchTimeKey::kAudioVideoMediaFoundationSdrEme:
+            case WatchTimeKey::kAudioVideoHdrAll:
+            case WatchTimeKey::kAudioVideoHdrEme:
+            case WatchTimeKey::kAudioVideoSdrAll:
+            case WatchTimeKey::kAudioVideoSdrEme:
+              parent_->OnHdrWatchTimeFinalized(key);
+              break;
 
             case WatchTimeKey::kAudioAll:
             case WatchTimeKey::kAudioMse:
@@ -254,14 +264,6 @@ class WatchTimeReporterTest
             case WatchTimeKey::kVideoBackgroundEmbeddedExperience:
             case WatchTimeKey::kAudioVideoMediaFoundationAll:
             case WatchTimeKey::kAudioVideoMediaFoundationEme:
-            case WatchTimeKey::kAudioVideoMediaFoundationHdrAll:
-            case WatchTimeKey::kAudioVideoMediaFoundationHdrEme:
-            case WatchTimeKey::kAudioVideoMediaFoundationSdrAll:
-            case WatchTimeKey::kAudioVideoMediaFoundationSdrEme:
-            case WatchTimeKey::kAudioVideoHdrAll:
-            case WatchTimeKey::kAudioVideoHdrEme:
-            case WatchTimeKey::kAudioVideoSdrAll:
-            case WatchTimeKey::kAudioVideoSdrEme:
               // These keys do not support partial finalization.
               FAIL();
           };
@@ -728,6 +730,7 @@ class WatchTimeReporterTest
   MOCK_METHOD0(OnControlsWatchTimeFinalized, void(void));
   MOCK_METHOD0(OnDisplayWatchTimeFinalized, void(void));
   MOCK_METHOD0(OnDominantWatchTimeFinalized, void(void));
+  MOCK_METHOD1(OnHdrWatchTimeFinalized, void(WatchTimeKey));
   MOCK_METHOD2(OnWatchTimeUpdate, void(WatchTimeKey, base::TimeDelta));
   MOCK_METHOD1(OnUnderflowUpdate, void(int));
   MOCK_METHOD2(OnUnderflowDurationUpdate, void(int, base::TimeDelta));
@@ -2493,6 +2496,63 @@ TEST_P(WatchTimeReporterTest, WatchTimeReporterMediaFoundationHdrEme) {
 
     EXPECT_WATCH_TIME_FINALIZED();
   }
+}
+
+// Regression test for crbug.com/589015321: ensure MediaFoundation EME partial
+// HDR finalization includes kAudioVideoHdrEme and kAudioVideoSdrEme so stale
+// values aren't carried across secondary property updates.
+TEST_P(WatchTimeReporterTest,
+       WatchTimeReporterMediaFoundationHdrEmePartialFinalize) {
+  if (!has_audio_ || !has_video_) {
+    return;
+  }
+
+  constexpr base::TimeDelta kWatchTimeEarly = base::Seconds(5);
+  constexpr base::TimeDelta kWatchTimeLate = base::Seconds(10);
+
+  EXPECT_CALL(*this, GetCurrentMediaTime())
+      .WillOnce(testing::Return(base::TimeDelta()))
+      .WillOnce(testing::Return(kWatchTimeEarly))
+      .WillRepeatedly(testing::Return(kWatchTimeLate));
+  Initialize(true, kSizeJustRight, media::DemuxerType::kChunkDemuxer,
+             media::RendererType::kMediaFoundation);
+
+  wtr_->OnPlaying();
+  wtr_->OnHdrChanged(true);
+
+  EXPECT_WATCH_TIME_IF_AUDIO_VIDEO_HDR(MediaFoundationAll, kWatchTimeLate);
+  EXPECT_WATCH_TIME_IF_AUDIO_VIDEO_HDR(MediaFoundationEme, kWatchTimeLate);
+  EXPECT_WATCH_TIME(All, kWatchTimeLate);
+  EXPECT_WATCH_TIME(Mse, kWatchTimeLate);
+  EXPECT_WATCH_TIME(Eme, kWatchTimeLate);
+  EXPECT_WATCH_TIME(Ac, kWatchTimeLate);
+  EXPECT_WATCH_TIME(DisplayInline, kWatchTimeLate);
+  EXPECT_WATCH_TIME_IF_VIDEO(AuxiliaryVisibleContent, kWatchTimeLate);
+  EXPECT_WATCH_TIME(NativeControlsOff, kWatchTimeLate);
+  EXPECT_WATCH_TIME_IF_AUDIO_VIDEO_HDR(MediaFoundationSdrAll, kWatchTimeEarly);
+  EXPECT_WATCH_TIME_IF_AUDIO_VIDEO_HDR(MediaFoundationSdrEme, kWatchTimeEarly);
+  EXPECT_WATCH_TIME_IF_AUDIO_VIDEO_HDR(SdrAll, kWatchTimeEarly);
+  EXPECT_WATCH_TIME_IF_AUDIO_VIDEO_HDR(SdrEme, kWatchTimeEarly);
+
+  for (auto key :
+       {WatchTimeKey::kAudioVideoHdrAll, WatchTimeKey::kAudioVideoSdrAll,
+        WatchTimeKey::kAudioVideoHdrEme, WatchTimeKey::kAudioVideoSdrEme,
+        WatchTimeKey::kAudioVideoMediaFoundationHdrAll,
+        WatchTimeKey::kAudioVideoMediaFoundationSdrAll,
+        WatchTimeKey::kAudioVideoMediaFoundationHdrEme,
+        WatchTimeKey::kAudioVideoMediaFoundationSdrEme}) {
+    EXPECT_CALL(*this, OnHdrWatchTimeFinalized(key));
+  }
+  CycleReportingTimer();
+
+  // Teardown finalizes the subsequent HDR segment [kWatchTimeEarly,
+  // kWatchTimeLate].
+  const base::TimeDelta kHdrWatchTime = kWatchTimeLate - kWatchTimeEarly;
+  EXPECT_WATCH_TIME_IF_AUDIO_VIDEO_HDR(MediaFoundationHdrAll, kHdrWatchTime);
+  EXPECT_WATCH_TIME_IF_AUDIO_VIDEO_HDR(MediaFoundationHdrEme, kHdrWatchTime);
+  EXPECT_WATCH_TIME_IF_AUDIO_VIDEO_HDR(HdrAll, kHdrWatchTime);
+  EXPECT_WATCH_TIME_IF_AUDIO_VIDEO_HDR(HdrEme, kHdrWatchTime);
+  EXPECT_WATCH_TIME_FINALIZED();
 }
 
 // Tests Audio + video HLS SDR support.

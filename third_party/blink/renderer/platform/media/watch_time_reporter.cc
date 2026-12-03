@@ -836,12 +836,11 @@ WatchTimeReporter::CreateHdrComponent() {
     keys_to_finalize.emplace_back(MEDIA_FOUNDATION_HDR_KEY(false, false));
   }
   if (properties_->is_eme) {
+    keys_to_finalize.emplace_back(HDR_KEY(true, true));
+    keys_to_finalize.emplace_back(HDR_KEY(true, false));
     if (is_media_foundation) {
       keys_to_finalize.emplace_back(MEDIA_FOUNDATION_HDR_KEY(true, true));
       keys_to_finalize.emplace_back(MEDIA_FOUNDATION_HDR_KEY(true, false));
-    } else {
-      keys_to_finalize.emplace_back(HDR_KEY(true, true));
-      keys_to_finalize.emplace_back(HDR_KEY(true, false));
     }
   }
 

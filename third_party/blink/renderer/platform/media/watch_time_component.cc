@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/platform/media/watch_time_component.h"
 
+#include <algorithm>
+
 #include "base/time/time.h"
 #include "media/mojo/mojom/watch_time_recorder.mojom-blink.h"
 #include "third_party/blink/public/platform/web_media_player.h"
@@ -74,11 +76,12 @@ void WatchTimeComponent<T>::RecordWatchTime(base::TimeDelta current_timestamp) {
   if (NeedsFinalize() && end_timestamp_ < current_timestamp)
     current_timestamp = end_timestamp_;
 
-  // Don't update watch time if media time hasn't changed since the last run;
-  // this may occur if a seek is taking some time to complete or the playback
-  // is stalled for some reason.
-  if (last_timestamp_ == current_timestamp)
+  // Don't update watch time if media time hasn't advanced since the last run;
+  // this may occur if a seek is taking some time to complete, playback is
+  // stalled, or an internal seek/resume moved media time backwards.
+  if (current_timestamp <= last_timestamp_) {
     return;
+  }
 
   last_timestamp_ = current_timestamp;
   const base::TimeDelta elapsed = last_timestamp_ - start_timestamp_;
@@ -99,6 +102,7 @@ void WatchTimeComponent<T>::RecordWatchTime(base::TimeDelta current_timestamp) {
   // Record watch time using |current_value_| and not |pending_value_| since
   // that transition should not happen until Finalize().
   for (auto key : value_to_key_cb_.Run(current_value_)) {
+    DCHECK(std::ranges::contains(keys_to_finalize_, key));
     recorder_->RecordWatchTime(key, elapsed);
   }
 }

@@ -297,6 +297,29 @@ TEST_F(WatchTimeComponentTest, WithValueToKeyCB) {
   }
 }
 
+// Regression test for crbug.com/589015321: media time moving backwards without
+// restarting reporting must not emit a smaller unfinalized watch time.
+TEST_F(WatchTimeComponentTest, RecordWatchTimeIgnoresDecreasingTimestamp) {
+  auto test_component = CreateComponent<bool>(
+      true, {kTestKey}, WatchTimeComponent<bool>::ValueToKeyCB());
+  const base::TimeDelta kStartTime = base::Seconds(1);
+  test_component->OnReportingStarted(kStartTime);
+
+  const base::TimeDelta kWatchTime1 = base::Seconds(5);
+  EXPECT_CALL(recorder_, RecordWatchTime(kTestKey, kWatchTime1 - kStartTime));
+  test_component->RecordWatchTime(kWatchTime1);
+
+  // Timestamps at or below `kWatchTime1` should be ignored without lowering the
+  // high-water mark.
+  test_component->RecordWatchTime(base::Seconds(3));
+  test_component->RecordWatchTime(base::Seconds(4));
+  test_component->RecordWatchTime(kWatchTime1);
+
+  const base::TimeDelta kWatchTime2 = base::Seconds(6);
+  EXPECT_CALL(recorder_, RecordWatchTime(kTestKey, kWatchTime2 - kStartTime));
+  test_component->RecordWatchTime(kWatchTime2);
+}
+
 // Unlike WatchTimeReporter, WatchTimeComponents have no automatic finalization
 // so creating and destroying one without calls, should do nothing.
 TEST_F(WatchTimeComponentTest, NoAutomaticFinalize) {

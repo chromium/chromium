@@ -71,7 +71,9 @@ class MEDIA_MOJO_EXPORT WatchTimeRecorder : public mojom::WatchTimeRecorder {
   // display type, the Picture in Picture window can be opened/closed (and
   // therefore change the Auto Picture in Picture reason) by the time the `this`
   // receives the message.
-  void MaybeRecordWatchTimeForAutoPipReason(WatchTimeKey key,
+  // Returns false and reports a bad Mojo message if the derived Auto-PiP watch
+  // time would decrease before finalization.
+  bool MaybeRecordWatchTimeForAutoPipReason(WatchTimeKey key,
                                             base::TimeDelta watch_time);
 
   PictureInPictureEventsInfo::AutoPipReasonCallback auto_pip_reason_cb_;
