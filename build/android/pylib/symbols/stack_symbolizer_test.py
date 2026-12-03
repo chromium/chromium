@@ -4,6 +4,7 @@
 # found in the LICENSE file.
 """Unit tests for stack_symbolizer."""
 
+import io
 import os
 import sys
 import tempfile
@@ -253,6 +254,140 @@ class StackSymbolizerTest(unittest.TestCase):
         self.assertEqual(mock_super_transform.call_count, 2)
         mock_super_transform.assert_called_with([frame0, frame1, code_line])
         self.assertEqual(out3, [code_line, '  SYMBOLIZED_STACK'])
+
+    @mock.patch.object(stack_symbolizer.PassThroughSymbolizer, 'start')
+    @mock.patch(
+        'pylib.constants.GetOutDirectory', return_value='/tmp/out/Release'
+    )
+    @mock.patch('os.path.exists', return_value=True)
+    @mock.patch.object(stack_symbolizer, '_EnsureSymbolsDownloaded')
+    @mock.patch.object(stack_symbolizer, '_StartAsyncSymbolsDownload')
+    def testPassThroughSymbolizer_multiSectionHwasanPreservesAllLines(
+        self,
+        _mock_async,
+        _mock_ensure,
+        _mock_exists,
+        _mock_out_dir,
+        _mock_start,
+    ):
+        stack_core = stack_symbolizer.stack_core
+
+        def fake_resolve(lines, _more_info, _symbolizer):
+            trace_lines = []
+            for ln in lines:
+                m = stack_core._SearchAsanTraceLine(ln)
+                if m:
+                    addr = m.group('address')
+                    trace_lines.append((addr, f'chrome::Func_{addr}', 'a.cc:1'))
+            if trace_lines:
+                stack_core.PrintTraceLines(trace_lines)
+
+        def fake_super_transform(lines):
+            out = io.StringIO()
+            stdin_data = ''.join(line + '\n' for line in lines)
+            with (
+                mock.patch('sys.stdin', io.StringIO(stdin_data)),
+                mock.patch('sys.stdout', out),
+                mock.patch.object(
+                    stack_core, 'ResolveCrashSymbol', side_effect=fake_resolve
+                ),
+            ):
+                stack_core.StreamingConvertTrace(
+                    None, {}, False, None, True, None, None, True, True
+                )
+            return out.getvalue().splitlines()
+
+        error_line = (
+            '11-30 22:40:11.100 9637 9637 I app_process64: '
+            '==9637==ERROR: HWAddressSanitizer: tag-mismatch on address 0x1234'
+        )
+        read_line = (
+            '11-30 22:40:11.101 9637 9637 I app_process64: '
+            'READ of size 4 at 0x1234 tags: 12/34 (ptr/mem)'
+        )
+        read_f0 = (
+            '11-30 22:40:11.102 9637 9637 I app_process64:     '
+            '#0 0x74c15ec00544  '
+            '(/data/app/base.apk!/lib/arm64-v8a/libchrome.so+0x174)'
+        )
+        wrap_echo = (
+            '11-30 22:40:11.102 9636 9636 I wrap.sh :     '
+            '#0 0x74c15ec00544  '
+            '(/data/app/base.apk!/lib/arm64-v8a/libchrome.so+0x174)'
+        )
+        read_f1 = (
+            '11-30 22:40:11.103 9637 9637 I app_process64:     '
+            '#1 0x74c15ec00554  '
+            '(/data/app/base.apk!/lib/arm64-v8a/libchrome.so+0x184)'
+        )
+        read_f2 = (
+            '11-30 22:40:11.104 9637 9637 I app_process64:     '
+            '#2 0x74c15ec00564  '
+            '(/data/app/base.apk!/lib/arm64-v8a/libchrome.so+0x194)'
+        )
+        freed_hdr = (
+            '11-30 22:40:11.105 9637 9637 I app_process64: '
+            'freed by thread T1 here:'
+        )
+        freed_f0 = (
+            '11-30 22:40:11.106 9637 9637 I app_process64:     '
+            '#0 0x74c15ec00644  '
+            '(/data/app/base.apk!/lib/arm64-v8a/libchrome.so+0x274)'
+        )
+        freed_f1 = (
+            '11-30 22:40:11.107 9637 9637 I app_process64:     '
+            '#1 0x74c15ec00654  '
+            '(/data/app/base.apk!/lib/arm64-v8a/libchrome.so+0x284)'
+        )
+        summary_line = (
+            '11-30 22:40:11.108 9637 9637 I app_process64: '
+            'SUMMARY: HWAddressSanitizer: tag-mismatch'
+        )
+        trailing_line = '11-30 22:40:11.109 9637 9637 I chromium: done'
+
+        input_lines = [
+            error_line,
+            read_line,
+            read_f0,
+            wrap_echo,
+            read_f1,
+            read_f2,
+            freed_hdr,
+            freed_f0,
+            freed_f1,
+            summary_line,
+            trailing_line,
+        ]
+
+        symbolizer = stack_symbolizer.PassThroughSymbolizer('arm64-v8a')
+        output = []
+        with mock.patch.object(
+            expensive_line_transformer.ExpensiveLineTransformer,
+            'TransformLines',
+            side_effect=fake_super_transform,
+        ):
+            for line in input_lines:
+                output.extend(symbolizer.TransformLines([line]))
+
+        for raw in input_lines:
+            self.assertEqual(output.count(raw), 1, f'Duplicate/missing: {raw}')
+
+        self.assertEqual(output.count('Stack Trace:'), 2)
+        joined = '\n'.join(output)
+        for fn in ('Func_174', 'Func_184', 'Func_194', 'Func_274', 'Func_284'):
+            self.assertIn(fn, joined)
+
+        freed_idx = output.index(freed_hdr)
+        summary_idx = output.index(summary_line)
+        self.assertLess(output.index('Stack Trace:'), freed_idx)
+        self.assertLess(
+            next(i for i, line in enumerate(output) if 'Func_174' in line),
+            freed_idx,
+        )
+        self.assertLess(
+            next(i for i, line in enumerate(output) if 'Func_274' in line),
+            summary_idx,
+        )
 
     @mock.patch(
         'devil.utils.cmd_helper.GetCmdStatusAndOutputWithTimeout',

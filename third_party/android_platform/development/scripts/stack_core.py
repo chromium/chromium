@@ -66,6 +66,19 @@ _GENERIC_USEFUL_LOG_HEADER = re.compile(r'Generic useful log header: .*')
 #   [FATAL:source_file.cc(33)] Check failed: !instances_.empty()
 _LOG_FATAL_LINE = re.compile(r'(\[FATAL\:.*\].*)$')
 
+# Matches ASan / HWASan summary/section header lines, e.g.:
+#   ==13103==ERROR: AddressSanitizer: heap-use-after-free on address ...
+#   ==9637==ERROR: HWAddressSanitizer: tag-mismatch on address ...
+#   READ of size 4 at 0x... thread T13 (CrRendererMain)
+#   freed by thread T13 (CrRendererMain) here:
+#   previously allocated by thread T13 (CrRendererMain) here:
+#   SUMMARY: AddressSanitizer: heap-use-after-free ...
+_ASAN_HEADER_LINE = re.compile(
+    r'(==[0-9]+==(?:ERROR|WARNING): (?:HW)?AddressSanitizer:.*|'
+    r'(?:READ|WRITE) of size [0-9]+ at 0x[0-9a-f]+.*|'
+    r'(?:freed|(?:previously )?allocated) by thread .*|'
+    r'SUMMARY: (?:HW)?AddressSanitizer:.*)')
+
 # Note that both trace and value line matching allow for variable amounts of
 # whitespace (e.g. \t). This is because the we want to allow for the stack
 # tool to operate on AndroidFeedback provided system logs. AndroidFeedback
@@ -87,8 +100,31 @@ _TRACE_LINE = re.compile(
 # This pattern includes the unused named capture groups <symbol_present> and
 # <symbol_name> so that it can interoperate with the |_TRACE_LINE| regex.
 _DEBUG_TRACE_LINE = re.compile(r'^(.*)#(?P<frame>[0-9]+) 0x[0-9a-f]{8,16} '
-                               r'(?P<lib>[^+]+)\+0x(?P<address>[0-9a-f]{8,16})'
+                               r'(?P<lib>[^+\s(][^+]*)\+0x(?P<address>[0-9a-f]{8,16})'
                                r'(?P<symbol_present>)(?P<symbol_name>)')
+
+# Matches AddressSanitizer stack frames emitted on Android, like:
+#   #0 0x74c15ec00544  (/data/app/.../base.apk!/lib/x86_64/libchrome.so+0x1c355544) (BuildId: ...)
+_ASAN_TRACE_LINE = re.compile(
+    r'#(?P<frame>[0-9]+)[ \t]+0x[0-9a-f]{8,16}[ \t]+\('
+    r'(?P<lib>[^+()\s]+)\+0[xX](?P<address>[0-9a-f]+)\)'
+    r'(?P<symbol_present>)(?P<symbol_name>)')
+
+# Android logwrapper echoes wrap.sh stderr under tag "wrap.sh" concurrently with
+# ASan log_to_syslog=true ("app_process64"), interleaving duplicate frames.
+_WRAP_SH_LOGCAT = re.compile(r'(?:^|\s)[VDIWEF](?:\s+wrap\.sh\s*:|/wrap\.sh\b)')
+
+
+def _SearchAsanTraceLine(line):
+  if _WRAP_SH_LOGCAT.search(line):
+    return None
+  return _ASAN_TRACE_LINE.search(line)
+
+
+def _SearchAsanHeaderLine(line):
+  if _WRAP_SH_LOGCAT.search(line):
+    return None
+  return _ASAN_HEADER_LINE.search(line)
 
 # Examples of matched value lines include:
 #   bea4170c  8018e4e9  /data/data/com.my.project/lib/libmyproject.so
@@ -118,7 +154,9 @@ _SHARED_LIB_OFFSET_IN_APK = re.compile(r' \(offset 0x(?P<offset>[0-9a-f]{0,16})\
 
 def IsTraceLine(line):
   """Returns True if |line| is a native backtrace frame (#00 pc ...)."""
-  return bool(_TRACE_LINE.match(line) or _DEBUG_TRACE_LINE.search(line))
+  return bool(_TRACE_LINE.match(line)
+              or _DEBUG_TRACE_LINE.search(line)
+              or _SearchAsanTraceLine(line))
 
 
 def _IsHeaderOrDebugLine(line):
@@ -137,11 +175,13 @@ def _IsHeaderOrDebugLine(line):
 
 
 def IsStackContinuationLine(line):
-  """Returns True if |line| is kept by PreProcessLog during a stack dump."""
+  """Returns True if |line| continues a pass-through stack chunk."""
   if _CODE_LINE.match(line):
     return False
   return bool(_IsHeaderOrDebugLine(line)
               or _TRACE_LINE.match(line)
+              or _SearchAsanTraceLine(line)
+              or _WRAP_SH_LOGCAT.search(line)
               or _VALUE_LINE.match(line))
 
 def _BuildIdFromElf(elf_path):
@@ -241,10 +281,16 @@ def StreamingConvertTrace(_, load_vaddrs, more_info, fallback_so_file,
     if not line: # EOF
       break
     maybe_line, maybe_so_dir = preprocessor([line])
-    useful_lines.extend(maybe_line)
+    # In pass-through mode the raw header line is already echoed below, so keep
+    # it out of useful_lines to avoid duplicate headers from ResolveCrashSymbol
+    # while still flushing the preceding stack chunk.
+    is_asan_header = pass_through and bool(_SearchAsanHeaderLine(line))
+    if not is_asan_header:
+      useful_lines.extend(maybe_line)
     so_dirs.extend(maybe_so_dir)
     if in_stack:
-      if not maybe_line:
+      if (not maybe_line and not _WRAP_SH_LOGCAT.search(line)) or (
+          is_asan_header):
         ConvertStreamingChunk()
         so_dirs = []
         useful_lines = []
@@ -382,7 +428,7 @@ class PreProcessLog:
       else:
         line = ln.decode(encoding='utf8', errors='ignore')
 
-      if _IsHeaderOrDebugLine(line):
+      if _IsHeaderOrDebugLine(line) or _SearchAsanHeaderLine(line):
         useful_log.append(line)
         continue
 
@@ -413,6 +459,14 @@ class PreProcessLog:
         address, lib = match.group('address', 'lib')
         adjusted_address = self._AdjustAddress(address, lib)
         useful_log.append(line.replace(address, adjusted_address, 1))
+        continue
+
+      asan_match = _SearchAsanTraceLine(line)
+      if asan_match:
+        lib = asan_match.group('lib')
+        if lib.endswith('.so') and '.apk!' in lib:
+          line = line.replace('.apk!', '.apk/')
+        useful_log.append(line)
         continue
 
       if _CODE_LINE.match(line):
@@ -451,10 +505,11 @@ def ResolveCrashSymbol(lines, more_info, llvm_symbolizer):
     dalvik_jni_thread_header = _DALVIK_JNI_THREAD_LINE.search(line)
     dalvik_native_thread_header = _DALVIK_NATIVE_THREAD_LINE.search(line)
     log_fatal_header = _LOG_FATAL_LINE.search(line)
+    asan_header = _SearchAsanHeaderLine(line)
     misc_header = _MISC_HEADER.search(line)
     if (process_header or signal_header or register_header or thread_header or
         dalvik_jni_thread_header or dalvik_native_thread_header or
-        log_fatal_header or misc_header):
+        log_fatal_header or asan_header or misc_header):
       if trace_lines or value_lines:
         java_lines = []
         if pid != -1 and pid in java_stderr_by_pid:
@@ -481,11 +536,14 @@ def ResolveCrashSymbol(lines, more_info, llvm_symbolizer):
         print(dalvik_native_thread_header.group(1))
       if log_fatal_header:
         print(log_fatal_header.group(1))
+      if asan_header:
+        print(asan_header.group(1))
       if misc_header:
         print(misc_header.group(0))
       continue
 
-    match = _TRACE_LINE.match(line) or _DEBUG_TRACE_LINE.match(line)
+    match = (_TRACE_LINE.match(line) or _DEBUG_TRACE_LINE.match(line) or
+             _SearchAsanTraceLine(line))
     if match:
       frame, code_addr, area, _, symbol_name = match.group(
           'frame', 'address', 'lib', 'symbol_present', 'symbol_name')

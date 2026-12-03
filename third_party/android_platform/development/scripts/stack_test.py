@@ -4,6 +4,7 @@
 # found in the LICENSE file.
 
 import mock
+import io
 import os
 import re
 import shutil
@@ -386,6 +387,86 @@ class StackDecodeTest(unittest.TestCase):
     sha256_line = 'I/chromium: hash=' + ('0123456789abcdef' * 4) + '\n'
     self.assertIsNone(stack_core._CODE_LINE.match(sha256_line))
 
+
+  def test_AsanStackTrace(self):
+    apks = {
+        'chrome.apk': ['libchrome.so'],
+    }
+    input_trace = textwrap.dedent('''
+      11-30 20:38:26.775 13103 13181 I app_process64: ==13103==ERROR: AddressSanitizer: heap-use-after-free on address 0x1234
+      11-30 20:38:26.775 13102 13102 I wrap.sh : ==13103==ERROR: AddressSanitizer: heap-use-after-free on address 0x1234
+      11-30 20:38:26.775 13103 13181 I app_process64: READ of size 4 at 0x1234 thread T13 (CrRendererMain)
+      11-30 20:38:26.789 13103 13181 I app_process64:     #0 0x74c15ec00544  (/data/app/base.apk!/lib/x86_64/libchrome.so+0x174) (BuildId: abc123)
+      11-30 20:38:26.789 13102 13102 I wrap.sh :     #0 0x74c15ec00544  (/data/app/base.apk!/lib/x86_64/libchrome.so+0x174) (BuildId: abc123)
+      11-30 20:38:26.789 13103 13181 I app_process64:     #1 0x74c15009221a  (/data/app/base.apk!/lib/x86_64/libchrome.so+0x274) (BuildId: abc123)
+      11-30 20:38:26.790 13103 13181 I app_process64: SUMMARY: AddressSanitizer: heap-use-after-free
+      ''')
+    expected_decode = textwrap.dedent('''
+      174   chrome::Func_174         chrome.cc:1:1
+      274   chrome::Func_274         chrome.cc:1:1
+      -----------------------------------------------------
+      SUMMARY: AddressSanitizer: heap-use-after-free
+      ''')
+    self._RunCase(input_trace, expected_decode, apks)
+
+
+  def test_HwasanStackTrace(self):
+    apks = {
+        'chrome.apk': ['libchrome.so'],
+    }
+    input_trace = textwrap.dedent('''
+      11-30 22:40:11.100 9637 9637 I app_process64: ==9637==ERROR: HWAddressSanitizer: tag-mismatch on address 0x005600001234
+      11-30 22:40:11.101 9637 9637 I app_process64: READ of size 4 at 0x005600001234 tags: 12/34 (ptr/mem)
+      11-30 22:40:11.102 9637 9637 I app_process64:     #0 0x74c15ec00544  (/data/app/base.apk!/lib/arm64-v8a/libchrome.so+0x174) (BuildId: abc123)
+      11-30 22:40:11.102 9637 9637 I app_process64: allocated by thread T1 here:
+      11-30 22:40:11.102 9637 9637 I app_process64:     #0 0x74c15ec00644  (/data/app/base.apk!/lib/arm64-v8a/libchrome.so+0x274) (BuildId: abc123)
+      11-30 22:40:11.103 9637 9637 I app_process64: SUMMARY: HWAddressSanitizer: tag-mismatch
+      ''')
+    expected_decode = textwrap.dedent('''
+      174   chrome::Func_174         chrome.cc:1:1
+      -----------------------------------------------------
+      allocated by thread T1 here:
+      Stack Trace:
+        RELADDR   FUNCTION          FILE:LINE
+      274   chrome::Func_274         chrome.cc:1:1
+      -----------------------------------------------------
+      SUMMARY: HWAddressSanitizer: tag-mismatch
+      ''')
+    self._RunCase(input_trace, expected_decode, apks)
+
+  def test_HwasanPassThroughFlushesBetweenSections(self):
+    self.assertFalse(
+        stack_core.IsStackContinuationLine(
+            '11-30 22:40:11.103 9637 9637 I app_process64: '
+            'freed by thread T1 here:'))
+    self.assertFalse(
+        stack_core.IsStackContinuationLine(
+            '11-30 22:40:11.105 9637 9637 I app_process64: '
+            'SUMMARY: HWAddressSanitizer: tag-mismatch'))
+    self.assertTrue(
+        stack_core.IsStackContinuationLine(
+            '11-30 22:40:11.102 9637 9637 I app_process64:     '
+            '#0 0x74c15ec00544  '
+            '(/data/app/base.apk!/lib/arm64-v8a/libchrome.so+0x174)'))
+    stream_in = textwrap.dedent('''\
+      11-30 22:40:11.100 9637 9637 I app_process64: ==9637==ERROR: HWAddressSanitizer: tag-mismatch on address 0x005600001234
+      11-30 22:40:11.101 9637 9637 I app_process64: READ of size 4 at 0x005600001234 tags: 12/34 (ptr/mem)
+      11-30 22:40:11.102 9637 9637 I app_process64:     #0 0x74c15ec00544  (/data/app/base.apk!/lib/arm64-v8a/libchrome.so+0x174) (BuildId: abc123)
+      11-30 22:40:11.103 9637 9637 I app_process64: freed by thread T1 here:
+      11-30 22:40:11.104 9637 9637 I app_process64:     #0 0x74c15ec00644  (/data/app/base.apk!/lib/arm64-v8a/libchrome.so+0x274) (BuildId: abc123)
+      11-30 22:40:11.105 9637 9637 I app_process64: SUMMARY: HWAddressSanitizer: tag-mismatch
+      ''')
+    chunks = []
+    def fake_resolve(lines, _more_info, _symbolizer):
+      chunks.append(lines)
+    with mock.patch('sys.stdin', io.StringIO(stream_in)), \
+         mock.patch('sys.stdout', io.StringIO()), \
+         mock.patch('stack_core.ResolveCrashSymbol', side_effect=fake_resolve):
+      stack_core.StreamingConvertTrace(
+          None, {}, False, None, True, None, None, True, False)
+    self.assertEqual(len(chunks), 2)
+    self.assertIn('+0x174', chunks[0][0])
+    self.assertIn('+0x274', chunks[1][0])
 
 if __name__ == '__main__':
   unittest.main()
