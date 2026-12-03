@@ -21,6 +21,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_file_value_serializer.h"
 #include "base/json/json_reader.h"
 #include "base/location.h"
@@ -72,6 +73,7 @@
 #include "chrome/browser/extensions/pack_extension_job.h"
 #include "chrome/browser/extensions/plugin_manager.h"
 #include "chrome/browser/extensions/preinstalled_extensions.h"
+#include "chrome/browser/extensions/sync/extension_sync_util.h"
 #include "chrome/browser/extensions/test_extension_system.h"
 #include "chrome/browser/extensions/updater/extension_updater.h"
 #include "chrome/browser/notifications/notification_display_service_tester.h"
@@ -125,6 +127,7 @@
 #include "extensions/browser/fake_safe_browsing_database_manager.h"
 #include "extensions/browser/install/crx_install_error.h"
 #include "extensions/browser/install_flag.h"
+#include "extensions/browser/install_prefs_helper.h"
 #include "extensions/browser/isolated_mode_extension_settings.h"
 #include "extensions/browser/load_error_reporter.h"
 #include "extensions/browser/managed_installation_mode.h"
@@ -344,6 +347,21 @@ void PersistExtensionWithPaths(
   base::FilePath manifest_path = extension_dir.Append(kManifestFilename);
   JSONFileValueSerializer(manifest_path).Serialize(manifest);
   EXPECT_TRUE(base::PathExists(manifest_path));
+}
+
+// Stands in for the predicate `ExtensionSyncService` attaches to installs
+// queued by sync, which only accepts syncable extensions.
+bool IsSyncable(const Extension* extension, content::BrowserContext* context) {
+  return sync_util::ShouldSync(context, extension);
+}
+
+// Waits for the tasks already posted to the extension file task runner, such
+// as the deletion of a rejected install's directory.
+void FlushExtensionFileTaskRunner() {
+  base::RunLoop run_loop;
+  GetExtensionFileTaskRunner()->PostTaskAndReply(FROM_HERE, base::DoNothing(),
+                                                 run_loop.QuitClosure());
+  run_loop.Run();
 }
 
 }  // namespace
@@ -3743,14 +3761,119 @@ TEST_F(ExtensionServiceTest, UpdatePendingExtensionFailedShouldInstallTest) {
   base::FilePath path = data_dir().AppendASCII("good.crx");
   UpdateExtension(kGoodId, path, UPDATED);
 
-  // TODO(akalin): Figure out how to check that the extensions
-  // directory is cleaned up properly in OnExtensionInstalled().
+  // The rejected install's files are removed from the install directory.
+  const base::FilePath id_dir = extensions_install_dir().AppendASCII(kGoodId);
+  EXPECT_TRUE(base::DirectoryExists(id_dir));
+  EXPECT_TRUE(base::IsDirectoryEmpty(id_dir));
 
   EXPECT_FALSE(pending_extension_manager()->IsIdPending(kGoodId));
 }
 
+// A rejected install's directory is only deleted if it is inside the install
+// directory.
+TEST_F(ExtensionServiceTest, RejectedPendingInstallOutsideInstallDirIsKept) {
+  InitializeEmptyExtensionService();
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  scoped_refptr<const Extension> extension =
+      ExtensionBuilder("Not a theme")
+          .SetLocation(ManifestLocation::kInternal)
+          .SetPath(temp_dir.GetPath())
+          .Build();
+  ASSERT_TRUE(pending_extension_manager()->AddFromSync(
+      extension->id(), GURL(kGoodUpdateURL), base::Version(), &IsTheme,
+      kGoodRemoteInstall));
+
+  registrar()->OnExtensionInstalled(extension.get(), syncer::StringOrdinal(),
+                                    kInstallFlagInstallImmediately);
+  FlushExtensionFileTaskRunner();
+
+  EXPECT_FALSE(pending_extension_manager()->IsIdPending(extension->id()));
+  EXPECT_FALSE(registry()->GetInstalledExtension(extension->id()));
+  EXPECT_TRUE(base::DirectoryExists(temp_dir.GetPath()));
+}
+
 // TODO(akalin): Figure out how to test that installs of pending
 // unsyncable extensions are blocked.
+
+// Regression test for crbug.com/589688219. Unpacked extensions are not
+// syncable, so loading one whose ID has an install pending from sync used to
+// fail that install's predicate, and the rejection deleted the directory the
+// extension was loaded from. The load should succeed and leave the directory
+// alone.
+TEST_F(ExtensionServiceTest, LoadUnpackedExtensionPendingFromSync) {
+  InitializeEmptyExtensionService();
+
+  // The key pins the unpacked extension's ID to `kId`.
+  static constexpr char kId[] = "lbgjohhgghbkcgejgklgcmfijhbheflf";
+  static constexpr char kKey[] =
+      "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDasz2sLsAlmcF0v7/FGwzWVP/T+"
+      "CLhvWpojKckVp8RH0bN/x3HvQ8FUweTymsaLbqxMHn8LbMOYt9uvLg7MuUcs0puzo"
+      "7vPEwW7FPwLdIke2Fth+uXgkBFUFvtrOoAyIXmiRRFoIi9qfNVQOvIz0nv0c7UEKo"
+      "HT3UnT0ekxSl7lwIDAQAB";
+  base::DictValue manifest;
+  manifest.Set("name", "Unpacked");
+  manifest.Set("version", "1.0");
+  manifest.Set("manifest_version", 3);
+  manifest.Set("key", kKey);
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(manifest);
+  const base::FilePath extension_path = test_dir.UnpackedPath();
+
+  ASSERT_TRUE(pending_extension_manager()->AddFromSync(
+      kId, GURL(kGoodUpdateURL), base::Version(), &IsSyncable,
+      kGoodRemoteInstall));
+
+  // The installer reports completion whether or not the extension ended up
+  // installed.
+  base::RunLoop load_loop;
+  scoped_refptr<UnpackedInstaller> installer =
+      UnpackedInstaller::Create(profile());
+  installer->set_completion_callback(base::BindLambdaForTesting(
+      [&load_loop](const Extension*, const base::FilePath&,
+                   const std::u16string&) { load_loop.Quit(); }));
+  installer->Load(extension_path);
+  load_loop.Run();
+
+  // A rejected install deletes the extension's directory on the extension file
+  // task runner; flush it before checking that the directory is still there.
+  FlushExtensionFileTaskRunner();
+
+  EXPECT_EQ(0u, GetErrors().size());
+  EXPECT_TRUE(base::PathExists(extension_path.Append(kManifestFilename)));
+  EXPECT_FALSE(pending_extension_manager()->IsIdPending(kId));
+  const Extension* extension = registry()->enabled_extensions().GetByID(kId);
+  ASSERT_TRUE(extension);
+  // The pending install would have rejected this extension.
+  EXPECT_FALSE(IsSyncable(extension, profile()));
+}
+
+// An unpacked extension is not the install a pending entry is waiting for, so
+// it does not take that install's parameter either.
+TEST_F(ExtensionServiceTest, LoadUnpackedExtensionIgnoresPendingInstallParam) {
+  InitializeEmptyExtensionService();
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(
+      R"({"name": "Unpacked", "version": "1.0", "manifest_version": 3})");
+  // Without a key, an unpacked extension's ID is derived from its path.
+  const ExtensionId id =
+      crx_file::id_util::GenerateIdForPath(test_dir.UnpackedPath());
+  ASSERT_TRUE(pending_extension_manager()->AddFromExternalUpdateUrl(
+      id, "param", GURL(kGoodUpdateURL),
+      ManifestLocation::kExternalPrefDownload, Extension::NO_FLAGS,
+      /*mark_acknowledged=*/false));
+
+  ChromeTestExtensionLoader loader(profile());
+  loader.set_pack_extension(false);
+  scoped_refptr<const Extension> extension =
+      loader.LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+  ASSERT_EQ(id, extension->id());
+  EXPECT_FALSE(pending_extension_manager()->IsIdPending(id));
+  EXPECT_TRUE(GetInstallParam(prefs(), id).empty());
+}
 
 // Test updating a pending extension for one that is not pending.
 TEST_F(ExtensionServiceTest, UpdatePendingExtensionNotPending) {

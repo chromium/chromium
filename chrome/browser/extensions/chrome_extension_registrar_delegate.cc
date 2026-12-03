@@ -423,7 +423,15 @@ void ChromeExtensionRegistrarDelegate::OnExtensionInstalled(
   }
 
   if (pending_extension_info) {
-    if (!pending_extension_info->ShouldAllowInstall(extension, profile_)) {
+    // `ShouldAllowInstall()` vets the CRX a pending install is waiting for,
+    // and a CRX that fails it is discarded by deleting its directory. An
+    // unpacked extension is never that CRX, and its directory is usually the
+    // one the user loaded it from, which must not be deleted. Let the load go
+    // ahead instead; it consumes the pending entry. See crbug.com/589688219.
+    const bool is_unpacked =
+        Manifest::IsUnpackedLocation(extension->location());
+    if (!is_unpacked &&
+        !pending_extension_info->ShouldAllowInstall(extension, profile_)) {
 #if BUILDFLAG(ENABLE_EXTENSIONS)
       // Note: Theme is unsupported on desktop Android.
       // Hack for crbug.com/40445445, see comment on DeleteThemeDoNotUse.
@@ -442,17 +450,24 @@ void ChromeExtensionRegistrarDelegate::OnExtensionInstalled(
                    << management->GetEffectiveUpdateURL(*extension).spec()
                    << "; not installing";
 
-      // Delete the extension directory since we're not going to
-      // load it.
-      if (!GetExtensionFileTaskRunner()->PostTask(
-              FROM_HERE,
-              base::GetDeletePathRecursivelyCallback(extension->path()))) {
-        NOTREACHED();
+      // Delete the extension directory since we're not going to load it, but
+      // only if it is in this profile's install directory. Anything else
+      // (e.g. a copy shared between users on ChromeOS) is not ours to delete.
+      if (extension_registrar_->install_directory().IsParent(
+              extension->path())) {
+        if (!GetExtensionFileTaskRunner()->PostTask(
+                FROM_HERE,
+                base::GetDeletePathRecursivelyCallback(extension->path()))) {
+          NOTREACHED();
+        }
       }
       return;
     }
 
-    install_parameter = pending_extension_info->install_parameter();
+    // The pending install's parameter is likewise meant for its CRX.
+    if (!is_unpacked) {
+      install_parameter = pending_extension_info->install_parameter();
+    }
     pending_extension_manager->Remove(id);
   }
 
