@@ -318,4 +318,12 @@ public class LauncherShortcutActivity extends Activity {
         sLabelForTesting = label;
         ResettersForTesting.register(() -> sLabelForTesting = null);
     }
+
+    static void clearDynamicShortcutsForTesting(Runnable onComplete) {
+        sTaskRunner.execute(
+                () -> {
+                    removeLauncherShortcuts();
+                    onComplete.run();
+                });
+    }
 }

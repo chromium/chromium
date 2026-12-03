@@ -20,6 +20,8 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TestWatcher;
+import org.junit.runner.Description;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ApplicationStatus;
@@ -53,7 +55,6 @@ import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
@@ -76,7 +77,10 @@ public class LauncherShortcutTest {
         }
     }
 
-    @Rule
+    @Rule(order = 0)
+    public ShortcutCleanupRule mShortcutCleanupRule = new ShortcutCleanupRule();
+
+    @Rule(order = 1)
     public FreshCtaTransitTestRule mActivityTestRule =
             ChromeTransitTestRules.freshChromeTabbedActivityRule();
 
@@ -113,17 +117,6 @@ public class LauncherShortcutTest {
                         mTabModelObserver.destroy();
                     }
                 });
-        ShortcutManager shortcutManager =
-                ContextUtils.getApplicationContext().getSystemService(ShortcutManager.class);
-        List<String> idsToRemove = new ArrayList<>();
-        idsToRemove.add(LauncherShortcutActivity.DYNAMIC_OPEN_NEW_INCOGNITO_TAB_ID);
-        idsToRemove.add(LauncherShortcutActivity.DYNAMIC_OPEN_NEW_WINDOW_ID);
-        shortcutManager.disableShortcuts(idsToRemove);
-        shortcutManager.removeDynamicShortcuts(idsToRemove);
-
-        List<ShortcutInfo> remainingShortcuts = shortcutManager.getDynamicShortcuts();
-        Assert.assertEquals(
-                "Dynamic shortcuts should be cleared in setUp", 0, remainingShortcuts.size());
     }
 
     @Test
@@ -509,5 +502,28 @@ public class LauncherShortcutTest {
                 "Incorrect total tab count. Duplicate intent was not deduplicated.",
                 initialTabCount + 1,
                 tabCount);
+    }
+
+    private static class ShortcutCleanupRule extends TestWatcher {
+        @Override
+        protected void finished(Description description) {
+            // Drain pending shortcut updates on sTaskRunner after mActivityTestRule closes all
+            // activities so no new deferred startup updates can be enqueued, then clear dynamic
+            // shortcuts.
+            CallbackHelper taskRunnerFlushed = new CallbackHelper();
+            LauncherShortcutActivity.clearDynamicShortcutsForTesting(
+                    taskRunnerFlushed::notifyCalled);
+            try {
+                taskRunnerFlushed.waitForOnly();
+            } catch (TimeoutException e) {
+                throw new AssertionError("Timed out clearing dynamic shortcuts", e);
+            }
+
+            ShortcutManager shortcutManager =
+                    ContextUtils.getApplicationContext().getSystemService(ShortcutManager.class);
+            List<ShortcutInfo> remainingShortcuts = shortcutManager.getDynamicShortcuts();
+            Assert.assertEquals(
+                    "Dynamic shortcuts should be cleared", 0, remainingShortcuts.size());
+        }
     }
 }
