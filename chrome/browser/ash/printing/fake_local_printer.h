@@ -43,9 +43,6 @@ class FakeLocalPrinter : public LocalPrinter {
   void GetEulaUrl(const AccountId& accountId,
                   const std::string& printer_id,
                   GetEulaUrlCallback callback) override;
-  void GetOAuthAccessToken(const AccountId& accountId,
-                           const std::string& printer_id,
-                           GetOAuthAccessTokenCallback callback) override;
 
   // Setup methods for testing.
 
@@ -71,18 +68,12 @@ class FakeLocalPrinter : public LocalPrinter {
   // GetEulaUrl. Requires the printer to already exist.
   void SetEulaUrl(const std::string& printer_id, GURL eula_url);
 
-  // Sets the OAuth access token for a specific printer. This will be returned
-  // by GetOAuthAccessToken. Requires the printer to already exist.
-  void SetOAuthAccessToken(const std::string& printer_id,
-                           std::optional<std::string> token);
-
   // Call counters for asserting behavior in tests.
   int get_printers_call_count() const { return get_printers_call_count_; }
   int get_printer_call_count() const { return get_printer_call_count_; }
   int get_capability_call_count() const { return get_capability_call_count_; }
   int get_status_call_count() const { return get_status_call_count_; }
   int get_eula_url_call_count() const { return get_eula_url_call_count_; }
-  int get_oauth_token_call_count() const { return get_oauth_token_call_count_; }
 
  private:
   std::optional<chromeos::Printer> GetPrinterInternal(
@@ -93,14 +84,12 @@ class FakeLocalPrinter : public LocalPrinter {
   int get_capability_call_count_ = 0;
   int get_status_call_count_ = 0;
   int get_eula_url_call_count_ = 0;
-  int get_oauth_token_call_count_ = 0;
   std::vector<chromeos::Printer> printers_;
   absl::flat_hash_map<std::string,
                       std::optional<::printing::PrinterSemanticCapsAndDefaults>>
       capabilities_;
   absl::flat_hash_map<std::string, chromeos::CupsPrinterStatus> statuses_;
   absl::flat_hash_map<std::string, GURL> eula_urls_;
-  absl::flat_hash_map<std::string, std::optional<std::string>> oauth_tokens_;
 };
 
 }  // namespace ash

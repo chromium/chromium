@@ -53,9 +53,6 @@ class LocalPrinterImpl : public LocalPrinter {
   void GetEulaUrl(const AccountId& accountId,
                   const std::string& printer_id,
                   GetEulaUrlCallback callback) override;
-  void GetOAuthAccessToken(const AccountId& accountId,
-                           const std::string& printer_id,
-                           GetOAuthAccessTokenCallback callback) override;
 
  protected:
   virtual std::unique_ptr<chromeos::PpdProvider> CreatePpdProvider(

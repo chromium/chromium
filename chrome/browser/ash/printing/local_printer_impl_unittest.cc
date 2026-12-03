@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ash/printing/local_printer_impl.h"
 
-#include "ash/constants/ash_features.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
@@ -14,9 +13,6 @@
 #include "chrome/browser/ash/login/users/scoped_account_id_annotator.h"
 #include "chrome/browser/ash/printing/cups_printers_manager_factory.h"
 #include "chrome/browser/ash/printing/fake_cups_printers_manager.h"
-#include "chrome/browser/ash/printing/oauth2/authorization_zones_manager_factory.h"
-#include "chrome/browser/ash/printing/oauth2/mock_authorization_zones_manager.h"
-#include "chrome/browser/ash/printing/oauth2/status_code.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
@@ -133,13 +129,6 @@ void RecordCapabilityToFuture(
       printer.has_value() ? std::make_optional(*printer) : std::nullopt, caps);
 }
 
-void RecordOAuthTokenToFuture(
-    base::test::TestFuture<std::optional<std::string>>* future,
-    base::optional_ref<const std::string> token) {
-  future->SetValue(token.has_value() ? std::make_optional(*token)
-                                     : std::nullopt);
-}
-
 }  // namespace
 
 class LocalPrinterImplTestBase : public testing::Test {
@@ -147,12 +136,8 @@ class LocalPrinterImplTestBase : public testing::Test {
   const std::vector<::printing::PrinterSemanticCapsAndDefaults::Paper> kPapers =
       {{"bar", "vendor", gfx::Size(600, 600), gfx::Rect(0, 0, 600, 600)}};
 
-  LocalPrinterImplTestBase(bool use_service,
-                           bool support_fallback,
-                           bool enable_oauth = false)
-      : use_service_(use_service),
-        support_fallback_(support_fallback),
-        enable_oauth_(enable_oauth) {}
+  LocalPrinterImplTestBase(bool use_service, bool support_fallback)
+      : use_service_(use_service), support_fallback_(support_fallback) {}
   LocalPrinterImplTestBase(const LocalPrinterImplTestBase&) = delete;
   LocalPrinterImplTestBase& operator=(const LocalPrinterImplTestBase&) = delete;
   ~LocalPrinterImplTestBase() override = default;
@@ -191,10 +176,6 @@ class LocalPrinterImplTestBase : public testing::Test {
           ::printing::features::kEnableOopPrintDrivers);
     }
 #endif
-    if (enable_oauth_) {
-      features_to_enable.emplace_back(
-          base::test::FeatureRefAndParams(ash::features::kEnableOAuthIpp, {}));
-    }
     feature_list_.InitWithFeaturesAndParameters(features_to_enable,
                                                 features_to_disable);
 
@@ -209,17 +190,6 @@ class LocalPrinterImplTestBase : public testing::Test {
           printers_manager_ = printers_manager.get();
           return printers_manager;
         }));
-
-    if (enable_oauth_) {
-      ash::printing::oauth2::AuthorizationZonesManagerFactory::GetInstance()
-          ->SetTestingFactoryAndUse(
-              profile_,
-              base::BindRepeating([](content::BrowserContext* context)
-                                      -> std::unique_ptr<KeyedService> {
-                return std::make_unique<testing::StrictMock<
-                    ash::printing::oauth2::MockAuthorizationZoneManager>>();
-              }));
-    }
 
     local_printer_ = std::make_unique<TestLocalPrinterImpl>();
 
@@ -322,26 +292,9 @@ class LocalPrinterImplTestBase : public testing::Test {
   }
 #endif
 
-  ash::printing::oauth2::MockAuthorizationZoneManager& auth_manager() {
-    return *static_cast<testing::StrictMock<
-        ash::printing::oauth2::MockAuthorizationZoneManager>*>(
-        ash::printing::oauth2::AuthorizationZonesManagerFactory::
-            GetForBrowserContext(profile_));
-  }
-
-  std::optional<std::string> GetOAuthAccessToken(
-      const std::string& printer_id) {
-    base::test::TestFuture<std::optional<std::string>> future;
-    local_printer_->GetOAuthAccessToken(
-        kAccountId, printer_id,
-        base::BindOnce(&RecordOAuthTokenToFuture, base::Unretained(&future)));
-    return future.Take();
-  }
-
  private:
   const bool use_service_;
   const bool support_fallback_;
-  const bool enable_oauth_;
   base::test::ScopedFeatureList feature_list_;
   content::BrowserTaskEnvironment task_environment_;
   network::TestURLLoaderFactory test_url_loader_factory_;
@@ -774,81 +727,5 @@ TEST_F(LocalPrinterImplServiceTest, GetCapabilityElevatedPermissionsSucceeds) {
   EXPECT_EQ(kPapers, fetched_caps->papers);
 }
 #endif  // BUILDFLAG(ENABLE_OOP_PRINTING)
-
-class LocalPrinterImplWithOAuth2Test : public LocalPrinterImplTestBase {
- public:
-  LocalPrinterImplWithOAuth2Test()
-      : LocalPrinterImplTestBase(
-            /*use_service=*/false,
-            /*support_fallback=*/false,
-            /*enable_oauth=*/true) {}
-  ~LocalPrinterImplWithOAuth2Test() override = default;
-};
-
-TEST_F(LocalPrinterImplWithOAuth2Test, GetOAuthAccessTokenUnknownPrinter) {
-  const std::optional<std::string> result = GetOAuthAccessToken("printer_id");
-  EXPECT_FALSE(result);
-}
-
-TEST_F(LocalPrinterImplWithOAuth2Test, GetOAuthAccessTokenNonOAuthPrinter) {
-  chromeos::Printer saved_printer =
-      CreateTestPrinter("printer_id", "saved", "description1");
-  printers_manager().AddPrinter(saved_printer, chromeos::PrinterClass::kSaved);
-
-  chromeos::CupsPrinterStatus printer_status("printer_id");
-  printers_manager().SetPrinterStatus(printer_status);
-
-  const std::optional<std::string> result = GetOAuthAccessToken("printer_id");
-  EXPECT_FALSE(result);
-}
-
-TEST_F(LocalPrinterImplWithOAuth2Test,
-       GetOAuthAccessTokenOAuthConnectionError) {
-  chromeos::Printer saved_printer =
-      CreateTestPrinter("printer_id", "saved", "description1");
-  printers_manager().AddPrinter(saved_printer, chromeos::PrinterClass::kSaved);
-
-  chromeos::CupsPrinterStatus printer_status("printer_id");
-  printer_status.SetAuthenticationInfo({"https://server/url", "scope"});
-  printers_manager().SetPrinterStatus(printer_status);
-
-  EXPECT_CALL(auth_manager(), GetEndpointAccessToken(testing::_, testing::_,
-                                                     "scope", testing::_))
-      .WillOnce([](const GURL& auth_server, const chromeos::Uri& ipp_endpoint,
-                   const std::string& scope,
-                   ash::printing::oauth2::StatusCallback callback) {
-        EXPECT_EQ(auth_server.spec(), "https://server/url");
-        std::move(callback).Run(
-            ash::printing::oauth2::StatusCode::kConnectionError,
-            "error_message");
-      });
-
-  const std::optional<std::string> result = GetOAuthAccessToken("printer_id");
-  EXPECT_FALSE(result);
-}
-
-TEST_F(LocalPrinterImplWithOAuth2Test, GetOAuthAccessTokenSuccess) {
-  chromeos::Printer saved_printer =
-      CreateTestPrinter("printer_id", "saved", "description1");
-  printers_manager().AddPrinter(saved_printer, chromeos::PrinterClass::kSaved);
-
-  chromeos::CupsPrinterStatus printer_status("printer_id");
-  printer_status.SetAuthenticationInfo({"https://server/url", "scope"});
-  printers_manager().SetPrinterStatus(printer_status);
-
-  EXPECT_CALL(auth_manager(), GetEndpointAccessToken(testing::_, testing::_,
-                                                     "scope", testing::_))
-      .WillOnce([](const GURL& auth_server, const chromeos::Uri& ipp_endpoint,
-                   const std::string& scope,
-                   ash::printing::oauth2::StatusCallback callback) {
-        EXPECT_EQ(auth_server.spec(), "https://server/url");
-        std::move(callback).Run(ash::printing::oauth2::StatusCode::kOK,
-                                "access_token");
-      });
-
-  const std::optional<std::string> result = GetOAuthAccessToken("printer_id");
-  ASSERT_TRUE(result);
-  EXPECT_EQ(result.value(), "access_token");
-}
 
 }  // namespace ash

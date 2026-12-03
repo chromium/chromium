@@ -10,8 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "base/functional/callback.h"
 #include "base/types/optional_ref.h"
-#include "chrome/browser/ash/printing/oauth2/status_code.h"
 #include "chromeos/printing/printer_configuration.h"
 #include "printing/backend/print_backend.h"
 
@@ -30,8 +30,6 @@ class LocalPrinter {
   using GetStatusCallback =
       base::OnceCallback<void(const chromeos::CupsPrinterStatus&)>;
   using GetEulaUrlCallback = base::OnceCallback<void(const GURL&)>;
-  using GetOAuthAccessTokenCallback =
-      base::OnceCallback<void(base::optional_ref<const std::string>)>;
 
   LocalPrinter();
   virtual ~LocalPrinter();
@@ -65,11 +63,6 @@ class LocalPrinter {
   virtual void GetEulaUrl(const AccountId& accountId,
                           const std::string& printer_id,
                           GetEulaUrlCallback callback) = 0;
-
-  // Gets the OAuth Access Token for a printer.
-  virtual void GetOAuthAccessToken(const AccountId& accountId,
-                                   const std::string& printer_id,
-                                   GetOAuthAccessTokenCallback callback) = 0;
 };
 
 }  // namespace ash

@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/printing/fake_local_printer.h"
 
 #include "base/check.h"
+#include "base/functional/callback.h"
 #include "base/notreached.h"
 
 namespace ash {
@@ -76,19 +77,6 @@ void FakeLocalPrinter::GetEulaUrl(const AccountId& accountId,
   std::move(callback).Run(it->second);
 }
 
-void FakeLocalPrinter::GetOAuthAccessToken(
-    const AccountId& accountId,
-    const std::string& printer_id,
-    GetOAuthAccessTokenCallback callback) {
-  get_oauth_token_call_count_++;
-  auto it = oauth_tokens_.find(printer_id);
-  if (it == oauth_tokens_.end()) {
-    std::move(callback).Run(std::nullopt);
-    return;
-  }
-  std::move(callback).Run(it->second);
-}
-
 void FakeLocalPrinter::AddPrinter(chromeos::Printer printer) {
   CHECK(!GetPrinterInternal(printer.id()).has_value());
   printers_.push_back(std::move(printer));
@@ -99,7 +87,6 @@ void FakeLocalPrinter::ClearPrinters() {
   capabilities_.clear();
   statuses_.clear();
   eula_urls_.clear();
-  oauth_tokens_.clear();
 }
 
 void FakeLocalPrinter::SetCapability(
@@ -119,12 +106,6 @@ void FakeLocalPrinter::SetEulaUrl(const std::string& printer_id,
                                   GURL eula_url) {
   CHECK(GetPrinterInternal(printer_id).has_value());
   eula_urls_[printer_id] = std::move(eula_url);
-}
-
-void FakeLocalPrinter::SetOAuthAccessToken(const std::string& printer_id,
-                                           std::optional<std::string> token) {
-  CHECK(GetPrinterInternal(printer_id).has_value());
-  oauth_tokens_[printer_id] = std::move(token);
 }
 
 }  // namespace ash
