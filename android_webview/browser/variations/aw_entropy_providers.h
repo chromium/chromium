@@ -25,16 +25,11 @@ class AwEntropyProviders : public variations::EntropyProviders {
   // non-denylisted studies.
   // `nonembedded_low_entropy_source_denylist`: The set of study names that
   // should NOT use the nonembedded low entropy source.
-  // `limited_entropy_randomization_source`: The limited entropy source used
-  // to randomize limited-layer slots across clients and the groups of
-  // limited-layer-constrained studies across clients.
   AwEntropyProviders(
       std::unique_ptr<const variations::EntropyProviders> standard_providers,
       uint32_t nonembedded_low_entropy_source,
       std::unique_ptr<const std::set<std::string_view>>
-          nonembedded_low_entropy_source_denylist,
-      std::string_view limited_entropy_randomization_source =
-          std::string_view());
+          nonembedded_low_entropy_source_denylist);
 
   ~AwEntropyProviders() override;
 

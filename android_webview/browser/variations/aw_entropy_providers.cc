@@ -18,14 +18,17 @@ AwEntropyProviders::AwEntropyProviders(
     std::unique_ptr<const variations::EntropyProviders> standard_providers,
     uint32_t nonembedded_low_entropy_source,
     std::unique_ptr<const std::set<std::string_view>>
-        nonembedded_low_entropy_source_denylist,
-    std::string_view limited_entropy_randomization_source)
+        nonembedded_low_entropy_source_denylist)
     : variations::EntropyProviders(
-          /*high_entropy_source=*/"",
+          /*high_entropy_source=*/std::string_view(),
           /*low_entropy_source=*/
           {static_cast<uint32_t>(standard_providers->low_entropy_source()),
            static_cast<uint32_t>(standard_providers->low_entropy_domain())},
-          limited_entropy_randomization_source,
+          // WebView has no limited entropy randomization source in the
+          // embedding app.
+          // TODO(crbug.com/591841558): Add a comment to AwEntropyProviders
+          // about limited entropy randomization on Android WebView.
+          /*limited_entropy_source=*/std::string_view(),
           standard_providers->benchmarking_enabled()),
       delegating_provider_(std::move(standard_providers),
                            nonembedded_low_entropy_source,

@@ -20,6 +20,7 @@ import org.chromium.android_webview.common.AwFeatureMap;
 import org.chromium.android_webview.common.AwFeatures;
 import org.chromium.android_webview.common.WebViewCachedFlags;
 import org.chromium.android_webview.common.variations.VariationsUtils;
+import org.chromium.android_webview.proto.AwVariationsSeedOuterClass.AwVariationsSeed;
 import org.chromium.android_webview.test.util.VariationsTestUtils;
 import org.chromium.android_webview.variations.VariationsSeedLoader;
 import org.chromium.base.FieldTrialList;
@@ -42,10 +43,9 @@ import org.chromium.components.variations.StudyOuterClass.Study.Filter;
 import org.chromium.components.variations.StudyOuterClass.Study.Platform;
 import org.chromium.components.variations.VariationsSeedOuterClass.VariationsSeed;
 import org.chromium.components.variations.VariationsSwitches;
-import org.chromium.components.variations.firstrun.VariationsSeedFetcher.SeedInfo;
 
-import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.util.Date;
 
 /** Tests that seeds saved to disk get loaded correctly on WebView startup. */
@@ -67,29 +67,41 @@ public class VariationsTest extends AwParameterizedTest {
                 };
     }
 
-    private void createAndLoadSeedFile(VariationsSeed seed) throws FileNotFoundException {
+    private void createAndLoadSeedFile(VariationsSeed seed) throws IOException {
         createAndLoadSeedFile(
-                seed, /* lowEntropySource= */ -1, /* limitedEntropyRandomizationSource= */ null);
+                seed,
+                /* lowEntropySource= */ -1,
+                /* legacyLimitedEntropyRandomizationSource= */ null);
     }
 
+    // `legacyLimitedEntropyRandomizationSource`, if non-null, is written into the seed file the way
+    // older versions did, to verify that it is ignored.
+    @SuppressWarnings("deprecation") // Writes a legacy limited entropy randomization source.
     private void createAndLoadSeedFile(
             VariationsSeed seed,
             int lowEntropySource,
-            @Nullable String limitedEntropyRandomizationSource)
-            throws FileNotFoundException {
+            @Nullable String legacyLimitedEntropyRandomizationSource)
+            throws IOException {
         // Disable seed verification so we don't reject the fake seed created below.
         VariationsTestUtils.disableSignatureVerificationForTesting();
 
         // Write a fake seed to disk.
-        SeedInfo seedInfo = new SeedInfo();
-        seedInfo.signature = "";
-        seedInfo.country = "US";
-        seedInfo.isGzipCompressed = false;
-        seedInfo.date = new Date().getTime();
-        seedInfo.seedData = seed.toByteArray();
-        FileOutputStream out = new FileOutputStream(VariationsUtils.getNewSeedFile());
-        VariationsUtils.writeSeed(
-                out, seedInfo, lowEntropySource, limitedEntropyRandomizationSource);
+        AwVariationsSeed.Builder builder =
+                AwVariationsSeed.newBuilder()
+                        .setSignature("")
+                        .setCountry("US")
+                        .setDate(new Date().getTime())
+                        .setIsGzipCompressed(false)
+                        .setSeedData(seed.toByteString());
+        if (lowEntropySource != -1) {
+            builder.setLowEntropySource(lowEntropySource);
+        }
+        if (legacyLimitedEntropyRandomizationSource != null) {
+            builder.setLimitedEntropyRandomizationSource(legacyLimitedEntropyRandomizationSource);
+        }
+        try (FileOutputStream out = new FileOutputStream(VariationsUtils.getNewSeedFile())) {
+            builder.build().writeTo(out);
+        }
 
         // Because our tests bypass WebView's glue layer, we need to load the seed manually.
         ThreadUtils.runOnUiThreadBlocking(
@@ -298,18 +310,20 @@ public class VariationsTest extends AwParameterizedTest {
             createAndLoadSeedFile(
                     seed,
                     /* lowEntropySource= */ 123,
-                    /* limitedEntropyRandomizationSource= */ "0123456789ABCDEF0123456789ABCDEF");
+                    /* legacyLimitedEntropyRandomizationSource= */ null);
 
             // The seed should be loaded during browser process startup.
             mActivityTestRule.startBrowserProcess();
 
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
-                        Assert.assertTrue(
-                                "Limited-layer constrained study should exist",
+                        // TODO(crbug.com/591841558): Update this assertion once limited entropy
+                        // randomization is re-added to Android WebView.
+                        Assert.assertFalse(
+                                "Limited-layer-constrained study should not exist",
                                 FieldTrialList.trialExists(limitedStudyName));
                         Assert.assertTrue(
-                                "Low-layer constrained study should exist",
+                                "Low-layer-constrained study should exist",
                                 FieldTrialList.trialExists(lowStudyName));
                         Assert.assertTrue(
                                 "Layerless study should exist",
@@ -327,6 +341,21 @@ public class VariationsTest extends AwParameterizedTest {
     @CommandLineFlags.Add(VariationsSwitches.DISABLE_FIELD_TRIAL_TESTING_CONFIG)
     public void testLimitedLayerConstrainedStudy_noLimitedEntropyRandomizationSource()
             throws Exception {
+        runLimitedLayerLaunchStudyTest(/* legacyLimitedEntropyRandomizationSource= */ null);
+    }
+
+    @Test
+    @MediumTest
+    // Verifies that a legacy limited entropy randomization source in a seed file is ignored.
+    @CommandLineFlags.Add(VariationsSwitches.DISABLE_FIELD_TRIAL_TESTING_CONFIG)
+    public void testLimitedLayerConstrainedStudy_legacyLimitedEntropyRandomizationSourceIgnored()
+            throws Exception {
+        runLimitedLayerLaunchStudyTest(
+                /* legacyLimitedEntropyRandomizationSource= */ "0123456789ABCDEF0123456789ABCDEF");
+    }
+
+    private void runLimitedLayerLaunchStudyTest(
+            @Nullable String legacyLimitedEntropyRandomizationSource) throws Exception {
         String limitedLayerLaunchStudyName = "LimitedLayerLaunchStudy";
         String layerlessLaunchStudyName = "LayerlessLaunchStudy";
 
@@ -392,9 +421,7 @@ public class VariationsTest extends AwParameterizedTest {
 
             WebViewCachedFlags.initForTesting(new InMemorySharedPreferences());
             createAndLoadSeedFile(
-                    seed,
-                    /* lowEntropySource= */ 123,
-                    /* limitedEntropyRandomizationSource= */ null);
+                    seed, /* lowEntropySource= */ 123, legacyLimitedEntropyRandomizationSource);
 
             // The seed should be loaded during browser process startup.
             mActivityTestRule.startBrowserProcess();
