@@ -4,13 +4,16 @@
 
 #include "components/contextual_search/contextual_search_service.h"
 
+#include "base/run_loop.h"
+#include "base/scoped_observation.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/contextual_search/contextual_search_types.h"
 #include "components/contextual_search/fake_variations_client.h"
-#include "components/lens/lens_features.h"
 #include "components/contextual_search/mock_contextual_search_context_controller.h"
 #include "components/contextual_search/pref_names.h"
+#include "components/lens/lens_features.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/search_engines/search_engines_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -622,6 +625,107 @@ TEST_F(ContextualSearchServiceTest,
 
   session_handle->StartFileContextUploadFlow(
       file_token, file_name, file_mime_type, std::move(buffer), std::nullopt);
+}
+
+TEST_F(ContextualSearchServiceTest,
+       ReleaseSession_DefersControllerDestructionDuringObserverCallback) {
+  class ReleasingObserver
+      : public ContextualSearchContextController::ContextUploadStatusObserver {
+   public:
+    ReleasingObserver(ContextualSearchContextController& controller,
+                      base::OnceClosure on_processing,
+                      base::OnceClosure on_destroyed)
+        : on_processing_(std::move(on_processing)),
+          on_destroyed_(std::move(on_destroyed)) {
+      observation_.Observe(&controller);
+    }
+    ~ReleasingObserver() override = default;
+
+    bool controller_destroyed() const { return controller_destroyed_; }
+
+    void OnContextUploadStatusChanged(
+        const base::UnguessableToken& context_token,
+        lens::MimeType mime_type,
+        ContextUploadStatus context_upload_status,
+        const std::optional<ContextUploadErrorType>& error_type) override {
+      if (context_upload_status == ContextUploadStatus::kProcessing &&
+          on_processing_) {
+        std::move(on_processing_).Run();
+      }
+    }
+
+    void OnControllerDestroyed() override {
+      controller_destroyed_ = true;
+      observation_.Reset();
+      if (on_destroyed_) {
+        std::move(on_destroyed_).Run();
+      }
+    }
+
+   private:
+    base::OnceClosure on_processing_;
+    base::OnceClosure on_destroyed_;
+    bool controller_destroyed_ = false;
+    base::ScopedObservation<
+        ContextualSearchContextController,
+        ContextualSearchContextController::ContextUploadStatusObserver>
+        observation_{this};
+  };
+
+  auto config_params =
+      std::make_unique<ContextualSearchContextController::ConfigParams>();
+  auto session_handle = service_->CreateSession(
+      std::move(config_params), ContextualSearchSource::kUnknown,
+      /*invocation_source=*/std::nullopt);
+  ASSERT_THAT(session_handle, NotNull());
+  session_handle->CheckSearchContentSharingSettings(&pref_service_);
+  const base::UnguessableToken session_id = session_handle->session_id();
+  base::WeakPtr<ContextualSearchContextController> weak_controller =
+      session_handle->GetController()->AsWeakPtr();
+
+  base::RunLoop destroy_loop;
+  ReleasingObserver observer(
+      *session_handle->GetController(),
+      base::BindLambdaForTesting([&]() { session_handle.reset(); }),
+      destroy_loop.QuitClosure());
+
+  // Starting an upload notifies `kProcessing` synchronously, which releases the
+  // last session handle. The session is unlinked immediately while controller
+  // destruction is deferred until the next task turn so `StartFileUploadFlow()`
+  // cannot UAF.
+  const base::UnguessableToken file_token =
+      session_handle->CreateContextToken();
+  std::vector<uint8_t> file_bytes = {1, 2, 3};
+  session_handle->StartFileContextUploadFlow(
+      file_token, "test.pdf", "application/pdf",
+      mojo_base::BigBuffer(file_bytes), std::nullopt);
+
+  EXPECT_THAT(service_->GetSession(session_id, std::nullopt), IsNull());
+  EXPECT_TRUE(weak_controller);
+  EXPECT_FALSE(observer.controller_destroyed());
+
+  destroy_loop.Run();
+  EXPECT_TRUE(observer.controller_destroyed());
+  EXPECT_FALSE(weak_controller);
+}
+
+TEST_F(ContextualSearchServiceTest,
+       ReleaseSession_ShutdownDestroysPendingSessionSynchronously) {
+  auto config_params =
+      std::make_unique<ContextualSearchContextController::ConfigParams>();
+  auto session_handle = service_->CreateSession(
+      std::move(config_params), ContextualSearchSource::kUnknown,
+      /*invocation_source=*/std::nullopt);
+  ASSERT_THAT(session_handle, NotNull());
+  session_handle->CheckSearchContentSharingSettings(&pref_service_);
+  base::WeakPtr<ContextualSearchContextController> weak_controller =
+      session_handle->GetController()->AsWeakPtr();
+
+  session_handle.reset();
+  EXPECT_TRUE(weak_controller);
+
+  service_->Shutdown();
+  EXPECT_FALSE(weak_controller);
 }
 
 TEST(ContextualSearchTypesTest, ContextUploadStatus_EnumSize) {

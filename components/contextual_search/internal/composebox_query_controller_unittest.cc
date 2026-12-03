@@ -13,6 +13,7 @@
 #include "base/base64url.h"
 #include "base/memory/raw_ref.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/icu_test_util.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -1215,7 +1216,6 @@ TEST_F(ComposeboxQueryControllerTest,
   EXPECT_EQ(controller().get_num_context_uploading(), 0);
   EXPECT_FALSE(controller().is_any_context_uploading());
 
-  EXPECT_TRUE(url_future.IsReady());
   ASSERT_TRUE(url_future.Wait());
   GURL aim_url = url_future.Take();
   EXPECT_FALSE(aim_url.is_empty());
@@ -1262,7 +1262,6 @@ TEST_F(ComposeboxQueryControllerTest,
   EXPECT_EQ(controller().get_num_context_uploading(), 0);
   EXPECT_FALSE(controller().is_any_context_uploading());
 
-  EXPECT_TRUE(url_future.IsReady());
   ASSERT_TRUE(url_future.Wait());
   GURL aim_url = url_future.Take();
   EXPECT_FALSE(aim_url.is_empty());
@@ -1313,7 +1312,6 @@ TEST_F(ComposeboxQueryControllerTest, CreateSearchUrl_ClearFilesResetsFiles) {
 
   controller().ClearFiles();
 
-  EXPECT_TRUE(url_future.IsReady());
   EXPECT_FALSE(controller().has_stashed_search_url_request());
   EXPECT_EQ(controller().get_num_context_uploading(), 0);
   EXPECT_FALSE(controller().is_any_context_uploading());
@@ -1445,7 +1443,6 @@ TEST_F(ComposeboxQueryControllerTest,
   EXPECT_FALSE(controller().has_stashed_search_url_request());
   EXPECT_EQ(controller().get_num_context_uploading(), 1);
   EXPECT_TRUE(controller().is_any_context_uploading());
-  EXPECT_TRUE(url_future.IsReady());
   GURL aim_url = url_future.Take();
   EXPECT_TRUE(aim_url.is_empty());
 
@@ -1479,7 +1476,6 @@ TEST_F(ComposeboxQueryControllerTest,
   EXPECT_EQ(controller().get_num_context_uploading(), 0);
   EXPECT_FALSE(controller().is_any_context_uploading());
 
-  EXPECT_TRUE(url_future_2.IsReady());
   GURL aim_url_2 = url_future_2.Take();
   EXPECT_FALSE(aim_url_2.is_empty());
 }
@@ -1599,15 +1595,108 @@ TEST_F(ComposeboxQueryControllerTest,
   // Act: Start a second file upload, which supersedes the stashed request.
   StartImageFileUploadFlow(file_token_2, image_bytes, image_options);
 
-  // Assert: The stale request completes immediately with an empty URL, and
+  // Assert: The stale request completes with an empty URL asynchronously, and
   // only the new upload is pending.
-  ASSERT_TRUE(url_future.IsReady());
-  EXPECT_TRUE(url_future.Take().is_empty());
   EXPECT_FALSE(controller().has_stashed_search_url_request());
+  EXPECT_TRUE(url_future.Take().is_empty());
   EXPECT_THAT(controller().get_pending_context_uploads_for_testing(),
               testing::Contains(file_token_2));
   EXPECT_THAT(controller().get_pending_context_uploads_for_testing(),
               testing::Not(testing::Contains(file_token)));
+}
+
+TEST_F(ComposeboxQueryControllerTest,
+       StartFileUploadFlow_ControllerDestroyedDuringStashedSearchUrlCallback) {
+  const base::UnguessableToken file_token = base::UnguessableToken::Create();
+  const base::UnguessableToken file_token_2 = base::UnguessableToken::Create();
+
+  controller().InitializeIfNeeded();
+  lens::ImageEncodingOptions image_options{.max_size = 1000000,
+                                           .max_height = 1000,
+                                           .max_width = 1000,
+                                           .compression_quality = 30};
+  std::vector<uint8_t> image_bytes;
+  StartImageFileUploadFlow(file_token, image_bytes, image_options);
+  WaitForClusterInfo();
+  ASSERT_TRUE(controller().is_any_context_uploading());
+
+  base::WeakPtr<ContextualSearchContextController> weak_controller =
+      controller().AsWeakPtr();
+  auto search_url_request_info = std::make_unique<CreateSearchUrlRequestInfo>();
+  search_url_request_info->query_text = "test";
+  search_url_request_info->query_start_time = kTestQueryStartTime;
+
+  base::RunLoop run_loop;
+  bool callback_called = false;
+  GURL received_url;
+  controller().CreateSearchUrl(std::move(search_url_request_info),
+                               base::BindLambdaForTesting([&](GURL url) {
+                                 callback_called = true;
+                                 received_url = std::move(url);
+                                 ResetController();
+                                 run_loop.Quit();
+                               }));
+  ASSERT_TRUE(controller().has_stashed_search_url_request());
+
+  // Starting a second upload supersedes the stashed search URL request. The
+  // failure callback is posted asynchronously so it cannot destroy the
+  // controller mid-`StartFileUploadFlow()`.
+  StartImageFileUploadFlow(file_token_2, image_bytes, image_options);
+  EXPECT_FALSE(callback_called);
+  EXPECT_TRUE(weak_controller);
+
+  run_loop.Run();
+  EXPECT_TRUE(callback_called);
+  EXPECT_TRUE(received_url.is_empty());
+  EXPECT_FALSE(weak_controller);
+}
+
+TEST_F(ComposeboxQueryControllerTest,
+       DeleteFile_ControllerDestroyedDuringStashedSearchUrlCallback) {
+  const base::UnguessableToken file_token = base::UnguessableToken::Create();
+
+  controller().InitializeIfNeeded();
+  lens::ImageEncodingOptions image_options{.max_size = 1000000,
+                                           .max_height = 1000,
+                                           .max_width = 1000,
+                                           .compression_quality = 30};
+  std::vector<uint8_t> image_bytes;
+  StartImageFileUploadFlow(file_token, image_bytes, image_options);
+  WaitForClusterInfo();
+  ASSERT_TRUE(controller().is_any_context_uploading());
+
+  base::WeakPtr<ContextualSearchContextController> weak_controller =
+      controller().AsWeakPtr();
+  auto search_url_request_info = std::make_unique<CreateSearchUrlRequestInfo>();
+  search_url_request_info->query_text = "test";
+  search_url_request_info->query_start_time = kTestQueryStartTime;
+  search_url_request_info->file_tokens = {file_token};
+
+  base::RunLoop run_loop;
+  bool callback_called = false;
+  bool deleted_file_absent_in_callback = false;
+  GURL received_url;
+  controller().CreateSearchUrl(std::move(search_url_request_info),
+                               base::BindLambdaForTesting([&](GURL url) {
+                                 callback_called = true;
+                                 deleted_file_absent_in_callback =
+                                     controller().GetFileInfo(file_token) ==
+                                     nullptr;
+                                 received_url = std::move(url);
+                                 ResetController();
+                                 run_loop.Quit();
+                               }));
+  ASSERT_TRUE(controller().has_stashed_search_url_request());
+
+  EXPECT_TRUE(controller().DeleteFile(file_token));
+  EXPECT_FALSE(callback_called);
+  EXPECT_TRUE(weak_controller);
+
+  run_loop.Run();
+  EXPECT_TRUE(callback_called);
+  EXPECT_TRUE(deleted_file_absent_in_callback);
+  EXPECT_FALSE(received_url.is_empty());
+  EXPECT_FALSE(weak_controller);
 }
 
 TEST_F(ComposeboxQueryControllerTest,
