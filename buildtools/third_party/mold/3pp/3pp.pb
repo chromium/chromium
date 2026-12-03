@@ -8,13 +8,13 @@ create {
       # TODO(agrieve): Move back to rui314 if PR is accepted:
       #    https://github.com/rui314/mold/pull/1590
       repo: "https://github.com/agrieve/mold.git"
-      fixed_commit: "a1b3d1a6ad03c6de4a287f8393e0a52579a5a3cf"
+      fixed_commit: "cca0067dfc8b85588163d103ae2ef9d8f0154425"
     }
   }
 
   build {
     install: "install.sh"
-    external_tool: "infra/3pp/tools/cmake/${platform}@3@3.31.12.chromium.8"
+    external_tool: "infra/3pp/tools/rust/${platform}@3@1.100.1"
   }
 }
 
