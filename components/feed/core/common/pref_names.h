@@ -69,9 +69,6 @@ extern const char kReliabilityLoggingIdSalt[];
 // Whether the Feed may have data stored, which should be deleted if the Feed
 // is ever turned off.
 extern const char kHasStoredData[];
-// The pref name for storing user actions. Used for personalizing feed for
-// unsigned users. The list is sorted by ascenting time stamp.
-extern const char kFeedOnDeviceUserActionsCollector[];
 // The pref name for the keys of the info cards.
 extern const char kInfoCardStates[];
 // The pref name for storing the server experiments the client is in.

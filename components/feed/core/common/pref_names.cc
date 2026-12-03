@@ -40,7 +40,6 @@ const char kClientInstanceId[] = "feedv2.client_instance_id";
 const char kDiscoverAPIEndpointOverride[] = "feedv2.actions_endpoint_override";
 const char kReliabilityLoggingIdSalt[] = "feedv2.reliability_logging_id_salt";
 const char kHasStoredData[] = "feedv2.has_stored_data";
-const char kFeedOnDeviceUserActionsCollector[] = "feed.user_actions_collection";
 const char kInfoCardStates[] = "feed.info_card_states";
 const char kExperimentsV3[] = "feedv2.experiments_v3";
 const char kInfoCardTrackingStateDict[] = "info-card-tracking-state-dict";
@@ -78,8 +77,6 @@ void RegisterProfilePrefs(PrefRegistrySimple* registry) {
   registry->RegisterIntegerPref(feed::prefs::kNoticeCardClicksCount, 0);
   registry->RegisterUint64Pref(feed::prefs::kReliabilityLoggingIdSalt, 0);
   registry->RegisterBooleanPref(feed::prefs::kHasStoredData, false);
-  registry->RegisterListPref(feed::prefs::kFeedOnDeviceUserActionsCollector,
-                             PrefRegistry::LOSSY_PREF);
   registry->RegisterDictionaryPref(feed::prefs::kInfoCardStates, 0);
   registry->RegisterDictionaryPref(feed::prefs::kExperimentsV3);
   registry->RegisterDictionaryPref(feed::prefs::kInfoCardTrackingStateDict);

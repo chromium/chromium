@@ -232,17 +232,6 @@ static void JNI_FeedSurfaceRendererBridge_ReportOpenVisitComplete(
                                base::Milliseconds(visitTimeMs));
 }
 
-static void JNI_FeedSurfaceRendererBridge_UpdateUserProfileOnLinkClick(
-    Profile* profile,
-    const GURL& url,
-    const std::vector<int64_t>& entity_mids) {
-  FeedApi* feed_api = GetFeedApi(profile);
-  if (!feed_api) {
-    return;
-  }
-  feed_api->UpdateUserProfileOnLinkClick(url, entity_mids);
-}
-
 static void JNI_FeedSurfaceRendererBridge_ReportSliceViewed(
     JNIEnv* env,
     Profile* profile,

@@ -106,8 +106,6 @@ if (use_blink) {
       "test/proto_printer.h",
       "types.cc",
       "types.h",
-      "user_actions_collector.cc",
-      "user_actions_collector.h",
       "view_demotion.cc",
       "view_demotion.h",
       "wire_response_translator.cc",
@@ -202,7 +200,6 @@ if (use_blink) {
       "test/test_util.cc",
       "test/test_util.h",
       "types_unittest.cc",
-      "user_actions_collector_unittest.cc",
       "view_demotion_unittest.cc",
       "xsurface_datastore_unittest.cc",
     ]

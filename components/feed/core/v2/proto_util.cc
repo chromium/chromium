@@ -151,10 +151,6 @@ feedwire::Request CreateFeedQueryRequest(
 
   feed_request.add_client_capability(Capability::READ_LATER);
 
-  if (base::FeatureList::IsEnabled(kPersonalizeFeedUnsignedUsers)) {
-    feed_request.add_client_capability(Capability::ON_DEVICE_USER_PROFILE);
-  }
-
   if (base::FeatureList::IsEnabled(kFeedSignedOutViewDemotion)) {
     feed_request.add_client_capability(Capability::ON_DEVICE_VIEW_HISTORY);
   }

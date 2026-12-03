@@ -1257,6 +1257,12 @@ constexpr char kDefaultSupervisedUserFilteringBehavior[] =
 // Deprecated 11/2026.
 inline constexpr char kLomProfileId[] = "private_metrics.lom.profile_id";
 
+#if BUILDFLAG(IS_ANDROID)
+// Deprecated 11/2026.
+constexpr char kFeedOnDeviceUserActionsCollector[] =
+    "feed.user_actions_collection";
+#endif  // BUILDFLAG(IS_ANDROID)
+
 // Register local state used only for migration (clearing or moving to a new
 // key).
 void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
@@ -1825,6 +1831,11 @@ void RegisterProfilePrefsForMigration(
 
   // Deprecated 11/2026.
   registry->RegisterUint64Pref(kLomProfileId, 0u);
+
+#if BUILDFLAG(IS_ANDROID)
+  // Deprecated 11/2026.
+  registry->RegisterListPref(kFeedOnDeviceUserActionsCollector);
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 }  // namespace
@@ -3376,6 +3387,11 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
 
   // Added 11/2026.
   profile_prefs->ClearPref(kLomProfileId);
+
+#if BUILDFLAG(IS_ANDROID)
+  // Added 11/2026.
+  profile_prefs->ClearPref(kFeedOnDeviceUserActionsCollector);
+#endif  // BUILDFLAG(IS_ANDROID)
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.
   // END_MIGRATE_OBSOLETE_PROFILE_PREFS

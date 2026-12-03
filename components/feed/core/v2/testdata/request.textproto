@@ -50,6 +50,5 @@ feed_request {
   client_capability: MATERIAL_NEXT_BASELINE
   client_capability: CONTENT_LIFETIME
   client_capability: READ_LATER
-  client_capability: ON_DEVICE_USER_PROFILE
 }
 

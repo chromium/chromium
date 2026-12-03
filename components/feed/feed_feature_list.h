@@ -35,10 +35,6 @@ BASE_DECLARE_FEATURE(kFeedLoadingPlaceholder);
 COMPONENT_EXPORT(COMPONENTS_FEED_FEATURE_LIST)
 BASE_DECLARE_FEATURE(kFeedImageMemoryCacheSizePercentage);
 
-// Personalize feed for unsigned users.
-COMPONENT_EXPORT(COMPONENTS_FEED_FEATURE_LIST)
-BASE_DECLARE_FEATURE(kPersonalizeFeedUnsignedUsers);
-
 // Returns the consent level needed to request a personalized feed.
 COMPONENT_EXPORT(COMPONENTS_FEED_FEATURE_LIST)
 signin::ConsentLevel GetConsentLevelNeededForPersonalizedFeed();

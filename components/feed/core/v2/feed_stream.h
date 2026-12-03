@@ -43,7 +43,6 @@
 #include "components/feed/core/v2/tasks/load_more_task.h"
 #include "components/feed/core/v2/tasks/load_stream_task.h"
 #include "components/feed/core/v2/tasks/wait_for_store_initialize_task.h"
-#include "components/feed/core/v2/user_actions_collector.h"
 #include "components/feed/core/v2/wire_response_translator.h"
 #include "components/feed/core/v2/xsurface_datastore.h"
 #include "components/offline_pages/task/task_queue.h"
@@ -113,9 +112,6 @@ class FeedStream : public FeedApi,
   void DestroySurface(SurfaceId surface) override;
   void AttachSurface(SurfaceId surface_id, SurfaceRenderer* renderer) override;
   void DetachSurface(SurfaceId surface_id) override;
-  void UpdateUserProfileOnLinkClick(
-      const GURL& url,
-      const std::vector<int64_t>& entity_mids) override;
   bool IsArticlesListVisible() override;
   void ExecuteRefreshTask() override;
   ImageFetchId FetchImage(
@@ -498,7 +494,6 @@ class FeedStream : public FeedApi,
   bool is_user_feedback_disabled_ = false;
 
   std::vector<GURL> recent_feed_navigations_;
-  UserActionsCollector user_actions_collector_;
 
   base::TimeTicks last_refresh_scheduled_on_interaction_time_{};
 

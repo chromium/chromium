@@ -182,10 +182,6 @@ public class FeedSurfaceRendererBridge {
         FeedSurfaceRendererBridgeJni.get().reportStreamScrollStart(mProfile, mSurfaceId);
     }
 
-    void updateUserProfileOnLinkClick(GURL url, long[] mids) {
-        FeedSurfaceRendererBridgeJni.get().updateUserProfileOnLinkClick(mProfile, url, mids);
-    }
-
     void processThereAndBackAgain(byte[] data, byte[] loggingParameters) {
         FeedSurfaceRendererBridgeJni.get()
                 .processThereAndBackAgain(mProfile, data, loggingParameters);
@@ -301,11 +297,6 @@ public class FeedSurfaceRendererBridge {
                 @JniType("Profile*") Profile profile, int surfaceId, int distanceDp);
 
         void reportStreamScrollStart(@JniType("Profile*") Profile profile, int surfaceId);
-
-        void updateUserProfileOnLinkClick(
-                @JniType("Profile*") Profile profile,
-                @JniType("GURL") GURL url,
-                @JniType("std::vector<int64_t>") long[] mids);
 
         void processThereAndBackAgain(
                 @JniType("Profile*") Profile profile, byte[] data, byte[] loggingParameters);

@@ -55,12 +55,6 @@ class FeedApi {
                              SurfaceRenderer* renderer) = 0;
   virtual void DetachSurface(SurfaceId surface_id) = 0;
 
-  // Notifies |this| that the user clicked on a feed card with its |url| and
-  // |entity_mids| entities.
-  virtual void UpdateUserProfileOnLinkClick(
-      const GURL& url,
-      const std::vector<int64_t>& entity_mids) = 0;
-
   virtual bool IsArticlesListVisible() = 0;
 
   // Returns the client's signed-out session id. This value is reset whenever

@@ -35,9 +35,6 @@ class StubFeedApi : public FeedApi {
   void AttachSurface(SurfaceId surface_id, SurfaceRenderer* renderer) override {
   }
   void DetachSurface(SurfaceId surface_id) override {}
-  void UpdateUserProfileOnLinkClick(
-      const GURL& url,
-      const std::vector<int64_t>& entity_mids) override {}
   bool IsArticlesListVisible() override;
   std::string GetSessionId() const override;
   void ExecuteRefreshTask() override {}

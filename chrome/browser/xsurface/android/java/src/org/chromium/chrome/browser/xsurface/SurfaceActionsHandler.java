@@ -102,8 +102,6 @@ public interface SurfaceActionsHandler {
      * @param entityMids Sorted list (most relevant to least) of entity MIDs that correspond to the
      *     clicked URL
      */
-    default void updateUserProfileOnLinkClick(String url, List<Long> entityMids) {}
-
     default void updateUserProfileOnLinkClick(
             String url, List<Long> entityMids, long contentCategoryMediaType, long cardCategory) {}
 
