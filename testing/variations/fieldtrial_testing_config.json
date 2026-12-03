@@ -8587,6 +8587,25 @@
             ]
         }
     ],
+    "EnableDesktopQrCodeDetection": [
+        {
+            "platforms": [
+                "android",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "EnableDesktopQrCodeDetection"
+                    ]
+                }
+            ]
+        }
+    ],
     "EnableDiscountOnShoppyPagesDesktop": [
         {
             "platforms": [
