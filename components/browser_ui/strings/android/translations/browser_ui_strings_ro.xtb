@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Ștergi nivelurile de zoom salvate?</translation>
 <translation id="3362437373201486687">Se caută dispozitive Bluetooth</translation>
 <translation id="3368138297038111198">Se permite accesul la o fereastră</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Se afișează un articol din {TOTAL_COUNT} din cauza memoriei insuficiente}few{Se afișează # din {TOTAL_COUNT} articole din cauza memoriei insuficiente}other{Se afișează # din {TOTAL_COUNT} de articole din cauza memoriei insuficiente}}</translation>
 <translation id="3386292677130313581">Întreabă înainte de a permite site-urilor să afle locația (recomandat)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Cookie-urile terță parte au fost blocate</translation>

@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Удалить настройки?</translation>
 <translation id="3362437373201486687">Поиск устройств Bluetooth</translation>
 <translation id="3368138297038111198">Вы показываете окно</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Из-за нехватки памяти показан 1 объект из {TOTAL_COUNT}.}one{Из-за нехватки памяти показан # объект из {TOTAL_COUNT}.}few{Из-за нехватки памяти показано # объекта из {TOTAL_COUNT}.}many{Из-за нехватки памяти показано # объектов из {TOTAL_COUNT}.}other{Из-за нехватки памяти показано # объекта из {TOTAL_COUNT}.}}</translation>
 <translation id="3386292677130313581">Запрашивать разрешение на доступ к данным о местоположении (рекомендуется)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Сторонние файлы cookie заблокированы</translation>

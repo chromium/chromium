@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Kayıtlı yakınlaştırma seviyeleri silinsin mi?</translation>
 <translation id="3362437373201486687">Bluetooth cihazları taranıyor</translation>
 <translation id="3368138297038111198">Pencere paylaşılıyor</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Bellek az olduğu için {TOTAL_COUNT} öğeden 1 tanesi gösteriliyor}other{Bellek az olduğu için {TOTAL_COUNT} öğeden # tanesi gösteriliyor}}</translation>
 <translation id="3386292677130313581">Sitelerin, konumunuzu öğrenmesine izin verilmeden önce size sorulsun (önerilir)</translation>
 <translation id="3403537308306431953">%%<ph name="ZOOM_LEVEL" /></translation>
 <translation id="344449859752187052">Üçüncü taraf çerezleri engellendi</translation>

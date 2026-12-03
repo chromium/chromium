@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Ištrinti išsaugotus mastelio lygius?</translation>
 <translation id="3362437373201486687">Nuskaitoma ieškant „Bluetooth“ įrenginių</translation>
 <translation id="3368138297038111198">Bendrinamas langas</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Rodomas 1 elementas iš {TOTAL_COUNT} dėl atminties trūkumo}one{Rodomas # elementas iš {TOTAL_COUNT} dėl atminties trūkumo}few{Rodomi # elementai iš {TOTAL_COUNT} dėl atminties trūkumo}many{Rodoma # elemento iš {TOTAL_COUNT} dėl atminties trūkumo}other{Rodoma # elementų iš {TOTAL_COUNT} dėl atminties trūkumo}}</translation>
 <translation id="3386292677130313581">Klausti prieš leidžiant svetainėms žinoti vietą (rekomenduojama)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Trečiųjų šalių slapukai užblokuoti</translation>

@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Gespeicherte Zoomstufen löschen?</translation>
 <translation id="3362437373201486687">Nach Bluetooth-Geräten wird gesucht</translation>
 <translation id="3368138297038111198">Fenster wird geteilt</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Aufgrund von wenig Speicherplatz wird 1 von {TOTAL_COUNT} Elementen angezeigt}other{Aufgrund von wenig Speicherplatz werden # von {TOTAL_COUNT} Elementen angezeigt}}</translation>
 <translation id="3386292677130313581">Nachfragen, bevor Websites mein Standort angezeigt wird (empfohlen)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Drittanbieter-Cookies blockiert</translation>

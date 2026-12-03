@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">সেভ করা জুম লেভেল মুছতে চান?</translation>
 <translation id="3362437373201486687">ব্লুটুথ ডিভাইসের জন্য স্ক্যান করা হচ্ছে</translation>
 <translation id="3368138297038111198">উইন্ডো শেয়ার করা হচ্ছে</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{কম মেমরির কারণে {TOTAL_COUNT}টি আইটেমের মধ্যে ১টি দেখানো হচ্ছে}one{কম মেমরির কারণে {TOTAL_COUNT}টি আইটেমের মধ্যে # টি দেখানো হচ্ছে}other{কম মেমরির কারণে {TOTAL_COUNT}টি আইটেমের মধ্যে # টি দেখানো হচ্ছে}}</translation>
 <translation id="3386292677130313581">সাইটগুলিকে আপনার লোকেশন জানতে দিতে মঞ্জুরি দেওয়ার আগে জিজ্ঞাসা করুন (প্রস্তাবিত)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">থার্ড-পার্টি কুকি ব্লক করা হয়েছে</translation>

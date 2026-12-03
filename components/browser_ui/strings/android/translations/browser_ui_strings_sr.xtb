@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Бришете нивое зумирања?</translation>
 <translation id="3362437373201486687">Траже се Bluetooth уређаји</translation>
 <translation id="3368138297038111198">Дели се прозор</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Приказује се 1 ставка од {TOTAL_COUNT} због недостатка меморије}one{Приказује се # ставка од {TOTAL_COUNT} због недостатка меморије}few{Приказују се # ставке од {TOTAL_COUNT} због недостатка меморије}other{Приказује се # ставки од {TOTAL_COUNT} због недостатка меморије}}</translation>
 <translation id="3386292677130313581">Питај пре него што дозволиш сајтовима да знају локацију (препоручено)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" />%%</translation>
 <translation id="344449859752187052">Колачићи треће стране су блокирани</translation>

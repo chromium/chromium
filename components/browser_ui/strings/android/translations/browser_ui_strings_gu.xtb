@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">શું ઝૂમ લેવલ ડિલીટ કરીએ?</translation>
 <translation id="3362437373201486687">બ્લૂટૂથ ડિવાઇસ માટે સ્કૅન કરી રહ્યાં છીએ</translation>
 <translation id="3368138297038111198">વિન્ડો શેર કરી રહ્યાં છીએ</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{ઓછી મેમરીને કારણે {TOTAL_COUNT}માંથી 1 આઇટમ બતાવી રહ્યાં છીએ}one{ઓછી મેમરીને કારણે {TOTAL_COUNT}માંથી # આઇટમ બતાવી રહ્યાં છીએ}other{ઓછી મેમરીને કારણે {TOTAL_COUNT}માંથી # આઇટમ બતાવી રહ્યાં છીએ}}</translation>
 <translation id="3386292677130313581">સાઇટને તમારા સ્થાનને જાણવાની મંજૂરી આપતાં પહેલાં પૂછો (સુઝાવ આપેલો છે)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">ત્રીજા પક્ષની કુકી બ્લૉક કરેલી છે</translation>

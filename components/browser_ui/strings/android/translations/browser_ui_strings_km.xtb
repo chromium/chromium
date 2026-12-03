@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">លុបកម្រិតពង្រីកបង្រួមដែលបានរក្សាទុកឬ?</translation>
 <translation id="3362437373201486687">កំពុងស្កេនរកឧបករណ៍ប៊្លូធូស</translation>
 <translation id="3368138297038111198">កំពុង​បង្ហាញ​វិនដូ</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{កំពុង​បង្ហាញ​ធាតុ 1 នៃ {TOTAL_COUNT} ដោយសារតែ​អង្គចងចាំ​នៅសល់តិច}other{កំពុង​បង្ហាញ​ធាតុ # នៃ {TOTAL_COUNT} ដោយសារតែ​អង្គចងចាំ​នៅសល់តិច}}</translation>
 <translation id="3386292677130313581">សួរមុនពេលអនុញ្ញាតឲ្យគេហទំព័រស្គាល់ទីតាំងរបស់អ្នក (បានណែនាំ)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">បានទប់ស្កាត់​ខូគី​ភាគីទីបី</translation>

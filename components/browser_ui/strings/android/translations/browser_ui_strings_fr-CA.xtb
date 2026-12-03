@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Supprimer les niveaux de zoom enregistrés?</translation>
 <translation id="3362437373201486687">Recherche d'appareils Bluetooth en cours…</translation>
 <translation id="3368138297038111198">Partage d'une fenêtre en cours…</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Affichage de 1 élément sur {TOTAL_COUNT} en raison d'un manque de mémoire}one{Affichage de # élément sur {TOTAL_COUNT} en raison d'un manque de mémoire}other{Affichage de # éléments sur {TOTAL_COUNT} en raison d'un manque de mémoire}}</translation>
 <translation id="3386292677130313581">Demander avant d'autoriser des sites à connaître votre emplacement (recommandé)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Témoins tiers bloqués</translation>

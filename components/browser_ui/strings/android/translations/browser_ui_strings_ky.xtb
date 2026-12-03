@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Сакталган масштабдоо деңгээлдери өчүрүлсүнбү?</translation>
 <translation id="3362437373201486687">Bluetooth түзмөктөрү изделип жатат</translation>
 <translation id="3368138297038111198">Терезе бөлүшүлүүдө</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Эстутумда орун аз болгондуктан, {TOTAL_COUNT} ичинен 1 нерсе көрсөтүлүүдө}other{Эстутумда орун аз болгондуктан, {TOTAL_COUNT} ичинен # нерсе көрсөтүлүүдө}}</translation>
 <translation id="3386292677130313581">Сайттарга жайгашкан жериңиз тууралуу маалымат берүүдөн мурун уруксат суралсын (сунушталат)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Үчүнчү тараптын cookie файлдары бөгөттөлдү</translation>

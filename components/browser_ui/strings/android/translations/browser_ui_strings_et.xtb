@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Kas kustutada salvestatud suumitasemed?</translation>
 <translation id="3362437373201486687">Bluetooth-seadmete otsimine</translation>
 <translation id="3368138297038111198">Akna jagamine</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Vähese mälu tõttu kuvatakse üks üksus {TOTAL_COUNT}-st.}other{Vähese mälu tõttu kuvatakse # üksust {TOTAL_COUNT}-st.}}</translation>
 <translation id="3386292677130313581">Küsi enne saitidele minu asukoha avaldamist (soovitatav)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" />%%</translation>
 <translation id="344449859752187052">Kolmanda osapoole küpsisefailid on blokeeritud</translation>

@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Të fshihen nivelet e ruajtura të zmadhimit</translation>
 <translation id="3362437373201486687">Po skanon për pajisje me Bluetooth</translation>
 <translation id="3368138297038111198">Po ndahet një dritare</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Po shfaqet 1 nga {TOTAL_COUNT} artikuj për shkak të nivelit të ulët të memories}other{Po shfaqen # nga {TOTAL_COUNT} artikuj për shkak të nivelit të ulët të memories}}</translation>
 <translation id="3386292677130313581">Pyet përpara se sajtet të lejohen të dinë vendndodhjen tënde (rekomandohet)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Kukit e palëve të treta janë bllokuar</translation>

@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Slette lagr. zoomnivåer?</translation>
 <translation id="3362437373201486687">Skanner etter Bluetooth-enheter</translation>
 <translation id="3368138297038111198">Deler et vindu</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Viser 1 av {TOTAL_COUNT} elementer på grunn av lite minne}other{Viser # av {TOTAL_COUNT} elementer på grunn av lite minne}}</translation>
 <translation id="3386292677130313581">Spør før nettsteder får vite posisjonen min (anbefales)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Informasjonskapsler fra tredjeparter er blokkert</translation>

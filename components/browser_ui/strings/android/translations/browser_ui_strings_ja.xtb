@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">保存したズームレベルを削除しますか？</translation>
 <translation id="3362437373201486687">Bluetooth デバイスをスキャンしています</translation>
 <translation id="3368138297038111198">ウィンドウを共有しています</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{メモリ不足のため、{TOTAL_COUNT} 個中 1 個のアイテムを表示しています}other{メモリ不足のため、{TOTAL_COUNT} 個中 # 個のアイテムを表示しています}}</translation>
 <translation id="3386292677130313581">サイトに現在地の認識を許可する前に確認する（推奨）</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" />%%</translation>
 <translation id="344449859752187052">サードパーティ Cookie がブロックされています</translation>

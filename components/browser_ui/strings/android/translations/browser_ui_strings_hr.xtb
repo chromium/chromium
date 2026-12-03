@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Izbrisati spremljeno?</translation>
 <translation id="3362437373201486687">Traženje Bluetooth uređaja</translation>
 <translation id="3368138297038111198">Dijeljenje prozora</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Zbog nedostatka memorije prikazuje se jedna od {TOTAL_COUNT} stavke}one{Zbog nedostatka memorije prikazuje se # od {TOTAL_COUNT} stavke}few{Zbog nedostatka memorije prikazuje se # od {TOTAL_COUNT} stavki}other{Zbog nedostatka memorije prikazuje se # od {TOTAL_COUNT} stavki}}</translation>
 <translation id="3386292677130313581">Web-lokacije moraju tražiti dopuštenje za pristup lokaciji (preporučeno)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" />%%</translation>
 <translation id="344449859752187052">Blokirani su kolačići trećih strana</translation>

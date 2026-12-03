@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Excluir níveis de zoom?</translation>
 <translation id="3362437373201486687">Procurando dispositivos Bluetooth</translation>
 <translation id="3368138297038111198">Compartilhando uma janela</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Mostrando 1 de {TOTAL_COUNT} item devido à pouca memória}one{Mostrando # de {TOTAL_COUNT} item devido à pouca memória}other{Mostrando # de {TOTAL_COUNT} itens devido à pouca memória}}</translation>
 <translation id="3386292677130313581">Perguntar antes de permitir que sites saibam seu local (recomendado)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" />%%</translation>
 <translation id="344449859752187052">Cookies de terceiros bloqueados</translation>

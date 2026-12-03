@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">למחוק את רמות הזום שנשמרו?</translation>
 <translation id="3362437373201486687">‏מתבצע חיפוש של מכשירי Bluetooth</translation>
 <translation id="3368138297038111198">שיתוף של חלון</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{מוצג פריט אחד מתוך {TOTAL_COUNT} בגלל מחסור בזיכרון}one{מוצגים # מתוך {TOTAL_COUNT} פריטים בגלל מחסור בזיכרון}two{מוצגים # מתוך {TOTAL_COUNT} פריטים בגלל מחסור בזיכרון}other{מוצגים # מתוך {TOTAL_COUNT} פריטים בגלל מחסור בזיכרון}}</translation>
 <translation id="3386292677130313581">יש לשאול לפני שמאפשרים לאתרים לדעת מה המיקום שלך (מומלץ)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">‏קובצי Cookie של צד שלישי נחסמו</translation>

@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Eyða vistuðum aðdráttarstillingum?</translation>
 <translation id="3362437373201486687">Leitar að Bluetooth-tækjum</translation>
 <translation id="3368138297038111198">Deilir glugga</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Sýnir 1 af {TOTAL_COUNT} atriðum vegna lítils minnis}one{Sýnir # af {TOTAL_COUNT} atriðum vegna lítils minnis}other{Sýnir # af {TOTAL_COUNT} atriðum vegna lítils minnis}}</translation>
 <translation id="3386292677130313581">Spyrja áður en vefsvæðum er veitt heimild til að sjá staðsetningu þína (ráðlagt)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Lokað fyrir fótspor þriðju aðila</translation>

@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Elim. livel. zoom salv.?</translation>
 <translation id="3362437373201486687">Ricerca di dispositivi Bluetooth in corso…</translation>
 <translation id="3368138297038111198">Condivisione di una finestra in corso…</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Visualizzazione di 1 elemento su {TOTAL_COUNT} a causa di memoria insufficiente}other{Visualizzazione di # elementi su {TOTAL_COUNT} a causa di memoria insufficiente}}</translation>
 <translation id="3386292677130313581">Chiedi conferma prima di consentire ai siti di conoscere la tua posizione (opzione consigliata)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" />%%</translation>
 <translation id="344449859752187052">Cookie di terze parti bloccati</translation>

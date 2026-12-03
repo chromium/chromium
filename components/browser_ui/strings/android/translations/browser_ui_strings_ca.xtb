@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Vols suprimir els nivells de zoom desats?</translation>
 <translation id="3362437373201486687">S'estan cercant dispositius Bluetooth</translation>
 <translation id="3368138297038111198">S'està compartint una finestra</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{S'està mostrant 1 d’{TOTAL_COUNT} element perquè hi ha poca memòria}other{S'estan mostrant # de {TOTAL_COUNT} elements perquè hi ha poca memòria}}</translation>
 <translation id="3386292677130313581">Pregunta abans de permetre que els llocs web sàpiguen la teva ubicació (opció recomanada)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Galetes de tercers bloquejades</translation>

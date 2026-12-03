@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Ջնջե՞լ պահված մակարդակները</translation>
 <translation id="3362437373201486687">Bluetooth սարքերի որոնում…</translation>
 <translation id="3368138297038111198">Պատուհանի ցուցադրումը միացված է</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Քանի որ հիշությունը բավարար չէ, ցուցադրվում է 1 տարր՝ {TOTAL_COUNT}-ից}one{Քանի որ հիշությունը բավարար չէ, ցուցադրվում է # տարր՝ {TOTAL_COUNT}-ից}other{Քանի որ հիշությունը բավարար չէ, ցուցադրվում է # տարր՝ {TOTAL_COUNT}-ից}}</translation>
 <translation id="3386292677130313581">Հարցնել նախքան ձեր տեղադրությունը կայքերին հասանելի դարձնելը (խորհուրդ է տրվում)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" />%%</translation>
 <translation id="344449859752187052">Երրորդ կողմի քուքիներն արգելափակված են</translation>

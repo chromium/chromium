@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">আপনার Google অ্যাকাউন্টে সবসময় পাসওয়ার্ড যাতে ব্যবহার করতে পারেন তা কনফার্ম করার জন্য, নিজের পরিচয় যাচাই করুন</translation>
 <translation id="1187810343066461819">এছাড়া, এই গাড়ি থেকে বুকমার্ক, ইতিহাস এবং আরও অনেক কিছু মুছে দিন</translation>
 <translation id="1191987227666124897">অপ্ট-আউট করার অনুরোধ</translation>
+<translation id="119220636935771414">চালু না থাকা ট্যাব, অন্যান্য ডিভাইসের গ্রুপ</translation>
 <translation id="1193729455103054076">শক্তিশালী পাসওয়ার্ড ব্যবহার করতে চান?</translation>
 <translation id="11947597112837849">ইমেল অ্যাড্রেস</translation>
 <translation id="1197267115302279827">বুকমার্কগুলি সরান</translation>
@@ -115,6 +116,7 @@
 আপনার Chrome ব্যবহার করার অভিজ্ঞতা উন্নত করতে, ডেটা ব্যবহার করে এমন আরও সেটিংসের জন্য <ph name="BEGIN_LINK2" />Google পরিষেবা<ph name="END_LINK2" /> লিঙ্কে যান।</translation>
 <translation id="1407069428457324124">ডার্ক থিম</translation>
 <translation id="1407135791313364759">সব খুলুন</translation>
+<translation id="1408135466133328510">ডিফল্ট জুম, ক্যাপশন</translation>
 <translation id="1409879593029778104">ফাইল ইতিমধ্যেই থাকায় <ph name="FILE_NAME" /> ডাউনলোড আটকানো হয়েছে।</translation>
 <translation id="1413446866325418126">আপনার Google অ্যাকাউন্টে ডেটা সেভ করুন</translation>
 <translation id="1414919006379339073">বর্তমান উইন্ডো বন্ধ করুন</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">আর দেখতে চাই না</translation>
 <translation id="1683774088349393383">\u0020এবং <ph name="MONTHS_ARCHIVED" /> মাস পরে বন্ধ হয়ে যায়</translation>
 <translation id="1689333818294560261">বিশেষ নাম</translation>
+<translation id="1692712537475336402">ব্রাউজ করা ডেটা, নিরাপত্তা সংক্রান্ত পরীক্ষা</translation>
 <translation id="1696555181932908973"><ph name="SITE_ETLD_PLUS_ONE" />-এ চালিয়ে যেতে অন্য উপায় চেষ্টা করে দেখতে পারেন।</translation>
 <translation id="1702543251015153180">ডার্ক থিম সেটিংস পরিবর্তন করবেন?</translation>
 <translation id="1702907158640575240">ম্যানেজ করা ব্রাউজার</translation>
@@ -2085,6 +2088,7 @@
 <translation id="8863714995118816041"><ph name="SITE_NAME" />-এর জন্য আবার অনুমতি দেওয়া হয়েছে</translation>
 <translation id="8864055848767439877"><ph name="APP_NAME" />-এর সাথে <ph name="TAB_NAME" /> শেয়ার করা হচ্ছে</translation>
 <translation id="8865415417596392024">আপনার অ্যাকাউন্টের Chrome ডেটা</translation>
+<translation id="8866771569205959287">পছন্দের ভাষা, অনুবাদ</translation>
 <translation id="886968456388055613">কে ব্রাউজ করেছেন সেই অনুযায়ী ফিল্টার করুন</translation>
 <translation id="8872506776304248286">অ্যাপ্লিকেশানে খুলুন</translation>
 <translation id="8876112961028111440">আপনার সব ডিভাইস জুড়ে বুকমার্ক, পাসওয়ার্ড, অটোফিল সংক্রান্ত তথ্য ও আরও অনেক কিছু পেতে সাইন-ইন করুন।</translation>
@@ -2159,6 +2163,7 @@
 <translation id="9106148373857059373">বুকমার্ক সেভ ফ্লো বন্ধ করা হয়েছে</translation>
 <translation id="9108808586816295166">নিরাপদ ডিএনএস সবসময় উপলভ্য নাও থাকতে পারে</translation>
 <translation id="9112483451228487295">ব্রাউজ করা ডেটা ঝটপট মুছে দিন</translation>
+<translation id="9114157328827328761">থিম, হোমপেজ, টুলবার শর্টকাট</translation>
 <translation id="9124978074365039456">আপনার ক্যামেরা ও ফটো গ্যালারি ব্যবহার করে যা দেখেন তা কিনুন, অনুবাদ ও শনাক্ত করুন</translation>
 <translation id="9130135798965366513">চালিয়ে যেতে, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> এই সাইটের সাথে আপনার <ph name="FIELDS_STRING" /> শেয়ার করবে। এই সাইটের <ph name="BEGIN_LINK1" />গোপনীয়তা নীতি<ph name="END_LINK1" /> ও <ph name="BEGIN_LINK2" />পরিষেবার শর্তাবলী<ph name="END_LINK2" /> দেখুন।</translation>
 <translation id="9133397713400217035">অফলাইন কন্টেন্ট দেখুন</translation>

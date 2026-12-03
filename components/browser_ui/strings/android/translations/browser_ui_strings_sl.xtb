@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Izbris shr. stop. pov.?</translation>
 <translation id="3362437373201486687">Iskanje naprav Bluetooth</translation>
 <translation id="3368138297038111198">Deljenje okna</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Zaradi pomanjkanja pomnilnika je prikazan 1 od toliko elementov: {TOTAL_COUNT}}one{Zaradi pomanjkanja pomnilnika je prikazan # od toliko elementov: {TOTAL_COUNT}}two{Zaradi pomanjkanja pomnilnik sta prikazana # od toliko elementov: {TOTAL_COUNT}}few{Zaradi pomanjkanja pomnilnika so prikazani # od toliko elementov: {TOTAL_COUNT}}other{Zaradi pomanjkanja pomnilnika je prikazanih # od toliko elementov: {TOTAL_COUNT}}}</translation>
 <translation id="3386292677130313581">Prikaži poziv, preden se spletnim mestom razkrije vaša lokacija (priporočeno)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Piškotki tretjih oseb so blokirani</translation>

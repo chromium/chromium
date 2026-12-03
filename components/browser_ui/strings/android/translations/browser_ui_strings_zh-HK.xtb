@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">要刪除已儲存的縮放等級嗎？</translation>
 <translation id="3362437373201486687">正在掃瞄藍牙裝置</translation>
 <translation id="3368138297038111198">正在分享視窗</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{記憶體不足，只顯示 1 個項目 (共 {TOTAL_COUNT} 個)}other{記憶體不足，只顯示 # 個項目 (共 {TOTAL_COUNT} 個)}}</translation>
 <translation id="3386292677130313581">允許網站存取您的位置前先詢問您 (建議)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">已封鎖第三方 Cookie</translation>

@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Hammasi oʻchirilsinmi?</translation>
 <translation id="3362437373201486687">Bluetooth qurilmalar qidirilmoqda</translation>
 <translation id="3368138297038111198">Oyna ulashilmoqda</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Xotirada joy qolmagani sababli 1/{TOTAL_COUNT} ta obyekt chiqarildi}other{Xotirada joy qolmagani sababli #/{TOTAL_COUNT} ta obyekt chiqarildi}}</translation>
 <translation id="3386292677130313581">Joylashuv ma’lumotini ko‘rishiga ruxsat so‘ralsin (tavsiya etiladi)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Tashqi cookie fayl bloklandi</translation>

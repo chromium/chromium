@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Vill du radera sparade zoomnivåer?</translation>
 <translation id="3362437373201486687">Söker efter Bluetooth-enheter</translation>
 <translation id="3368138297038111198">Dela ett fönster</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Visar 1 av {TOTAL_COUNT} objekt på grund av lågt minne}other{Visar # av {TOTAL_COUNT} objekt på grund av lågt minne}}</translation>
 <translation id="3386292677130313581">Fråga innan webbplatser tillåts att veta var du befinner dig (rekommenderas)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Tredjepartscookies har blockerats</translation>

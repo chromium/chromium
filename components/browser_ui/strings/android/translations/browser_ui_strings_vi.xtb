@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Xoá mức thu phóng đã lưu?</translation>
 <translation id="3362437373201486687">Đang quét tìm thiết bị Bluetooth</translation>
 <translation id="3368138297038111198">Đang chia sẻ một cửa sổ</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Đang hiển thị 1/{TOTAL_COUNT} mục do sắp hết bộ nhớ}other{Đang hiển thị #/{TOTAL_COUNT} mục do sắp hết bộ nhớ}}</translation>
 <translation id="3386292677130313581">Hỏi trước khi cho phép các trang web biết vị trí của bạn (được đề xuất)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Đã chặn cookie của bên thứ ba</translation>

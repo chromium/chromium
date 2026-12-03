@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">要删除已保存的缩放级别？</translation>
 <translation id="3362437373201486687">正在搜寻蓝牙设备</translation>
 <translation id="3368138297038111198">正在共享窗口</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{由于内存不足，目前显示了 1 项（共 {TOTAL_COUNT} 项）}other{由于内存不足，目前显示了 # 项（共 {TOTAL_COUNT} 项）}}</translation>
 <translation id="3386292677130313581">需先询问，得到许可后才允许网站获取您的位置信息（推荐）</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" />%%</translation>
 <translation id="344449859752187052">已阻止第三方 Cookie</translation>

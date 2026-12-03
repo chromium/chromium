@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Выдаліць захаваны маштаб?</translation>
 <translation id="3362437373201486687">Ідзе пошук прылад з Bluetooth</translation>
 <translation id="3368138297038111198">Ідзе абагульванне акна</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{З-за недахопу памяці паказаны 1 элемент з {TOTAL_COUNT}}one{З-за недахопу памяці паказаны # элемент з {TOTAL_COUNT}}few{З-за недахопу памяці паказаны # элементы з {TOTAL_COUNT}}many{З-за недахопу памяці паказаны # элементаў з {TOTAL_COUNT}}other{З-за недахопу памяці паказаны # элемента з {TOTAL_COUNT}}}</translation>
 <translation id="3386292677130313581">Пытацца, перш чым дазволіць сайтам атрымліваць інфармацыю пра ваша месцазнаходжанне (рэкамендуецца)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" />%%</translation>
 <translation id="344449859752187052">Староннія файлы cookie заблакіраваны</translation>

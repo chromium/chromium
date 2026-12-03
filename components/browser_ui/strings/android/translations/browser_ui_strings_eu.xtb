@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Gordetako zoom-mailak ezabatu nahi dituzu?</translation>
 <translation id="3362437373201486687">Bluetooth bidezko gailuak bilatzen</translation>
 <translation id="3368138297038111198">Leiho bat partekatzen</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Memoria gutxi dagoenez, {TOTAL_COUNT} elementutatik bat erakusten da}other{Memoria gutxi dagoenez, {TOTAL_COUNT} elementutatik # erakusten dira}}</translation>
 <translation id="3386292677130313581">Webguneei zure kokapena erakusteko baimena eman aurretik, eskatu onespena (gomendatua)</translation>
 <translation id="3403537308306431953">%% <ph name="ZOOM_LEVEL" /></translation>
 <translation id="344449859752187052">Hirugarrenen cookieak blokeatuta</translation>

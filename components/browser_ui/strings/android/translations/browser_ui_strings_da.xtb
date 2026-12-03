@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">Vil du slette de gemte zoomniveauer?</translation>
 <translation id="3362437373201486687">Søger efter Bluetooth-enheder</translation>
 <translation id="3368138297038111198">Deler et vindue</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{1 af {TOTAL_COUNT} element vises på grund af begrænset hukommelse}one{# af {TOTAL_COUNT} element vises på grund af begrænset hukommelse}other{# af {TOTAL_COUNT} elementer vises på grund af begrænset hukommelse}}</translation>
 <translation id="3386292677130313581">Spørg, om websites må få adgang til din lokation (anbefales)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Tredjepartscookies er blokeret</translation>

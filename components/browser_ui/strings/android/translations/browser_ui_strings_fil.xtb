@@ -240,7 +240,6 @@
 <translation id="3360338140203645771">I-delete ang mga naka-save na level ng pag-zoom?</translation>
 <translation id="3362437373201486687">Nagsa-scan ng mga Bluetooth device</translation>
 <translation id="3368138297038111198">Nagshe-share ng window</translation>
-<translation id="3376322973772560482">{LOADED_COUNT,plural, =1{Ipinapakita ang 1 sa {TOTAL_COUNT} item dahil sa mababang memory}one{Ipinapakita ang # sa {TOTAL_COUNT} item dahil sa mababang memory}other{Ipinapakita ang # sa {TOTAL_COUNT} na item dahil sa mababang memory}}</translation>
 <translation id="3386292677130313581">Magtanong bago payagan ang mga site na malaman ang iyong lokasyon (inirerekomenda)</translation>
 <translation id="3403537308306431953"><ph name="ZOOM_LEVEL" /> %%</translation>
 <translation id="344449859752187052">Naka-block ang third-party na cookies</translation>
