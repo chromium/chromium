@@ -35,8 +35,9 @@ TableRowLayoutAlgorithm::TableRowLayoutAlgorithm(
     : LayoutAlgorithm(params) {}
 
 const LayoutResult* TableRowLayoutAlgorithm::Layout() {
-  const TableConstraintSpaceData& table_data =
-      *GetConstraintSpace().TableData();
+  const TableConstraintSpaceData::ActiveLayoutScope table_data_scope(
+      GetConstraintSpace().TableData());
+  const TableConstraintSpaceData& table_data = *table_data_scope;
   const auto& row = table_data.rows[GetConstraintSpace().TableRowIndex()];
 
   auto CreateCellConstraintSpace =

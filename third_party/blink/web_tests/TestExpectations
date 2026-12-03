@@ -9268,3 +9268,5 @@ crbug.com/566469808 [ Mac ] external/wpt/css/css-overflow/scrollbar-gutter-propa
 # commit of the net::ERR_FILE_NOT_FOUND error page. Fix pending in crrev.com/c/8677279.
 crbug.com/566257733 tables/mozilla/bugs/bug137388-1.html [ Failure Pass ]
 crbug.com/566257733 tables/mozilla/bugs/bug137388-2.html [ Failure Pass ]
+
+crbug.com/591012095 external/wpt/css/css-anchor-position/container-queries/anchored-fallback-merge-anonymous-blocks.html [ Crash Failure ]

@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/notreached.h"
 #include "third_party/blink/renderer/bindings/core/v8/serialization/serialized_script_value.h"
@@ -1278,7 +1279,14 @@ class CORE_EXPORT ConstraintSpace final {
           table_data.IsTableSpecificDataEqual(*(table_row_data_.table_data)));
       DCHECK(table_data.MaySkipRowLayout(*table_row_data_.table_data, row_index,
                                          table_row_data_.row_index));
-      table_row_data_.table_data = &table_data;
+      if (table_row_data_.table_data.get() != &table_data) {
+        // TODO(crbug.com/591996483): Replacing `TableConstraintSpaceData` while
+        // it is actively used on the stack indicates re-entrant table layout,
+        // which would otherwise free the data out from under the active
+        // algorithm.
+        CHECK(!table_row_data_.table_data->HasActiveLayout());
+        table_row_data_.table_data = &table_data;
+      }
       table_row_data_.row_index = row_index;
     }
 
