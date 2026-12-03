@@ -8,7 +8,6 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_time_message_loop_task_runner.h"
 #include "base/test/test_future.h"
 #include "base/test/test_mock_time_task_runner.h"
@@ -38,7 +37,6 @@
 #include "components/policy/core/browser/signin/profile_separation_policies.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/signin/public/base/signin_pref_names.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/accounts_mutator.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -302,9 +300,6 @@ class ProfileManagementDisclaimerServiceBrowserFocusBrowserTest
   }
 
  private:
-  base::test::ScopedFeatureList feature_list_{
-      switches::kEnforceManagementDisclaimer};
-
   base::CallbackListSubscription create_services_subscription_;
 };
 
@@ -489,9 +484,6 @@ class ProfileManagementDisclaimerServiceSigninBrowserTest
   }
 
  private:
-  base::test::ScopedFeatureList feature_list_{
-      switches::kEnforceManagementDisclaimer};
-
   base::CallbackListSubscription create_services_subscription_;
 };
 
@@ -691,8 +683,6 @@ class ProfileManagementDisclaimerServiceBrowserTest
   static void SetMockTime(base::Time time) { fake_time_ = time; }
 
  private:
-  base::test::ScopedFeatureList feature_list_{
-      switches::kEnforceManagementDisclaimer};
   base::CallbackListSubscription create_services_subscription_;
   static base::Time fake_time_;
 };
@@ -853,9 +843,10 @@ IN_PROC_BROWSER_TEST_F(ProfileManagementDisclaimerServiceBrowserTest,
   }
 
   // Move the time to pass the retry delay.
-  SetMockTime(base::Time::Now() +
-              switches::kPolicyDisclaimerRegistrationRetryDelay.Get() +
-              base::Seconds(1));
+  SetMockTime(
+      base::Time::Now() +
+      ProfileManagementDisclaimerService::kPolicyRegistrationRetryDelay +
+      base::Seconds(1));
 
   // Here the registration should be retried since the delay passed with the
   // good dm token and client id. The disclaimer should be shown.
@@ -931,9 +922,10 @@ IN_PROC_BROWSER_TEST_F(
             base::Time::Now());
 
   // Move the time to pass the retry delay.
-  SetMockTime(base::Time::Now() +
-              switches::kPolicyDisclaimerRegistrationRetryDelay.Get() +
-              base::Seconds(1));
+  SetMockTime(
+      base::Time::Now() +
+      ProfileManagementDisclaimerService::kPolicyRegistrationRetryDelay +
+      base::Seconds(1));
 
   {
     base::test::TestFuture<Profile*, bool> future;

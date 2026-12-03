@@ -11,7 +11,6 @@
 #include "chrome/browser/signin/account_consistency_mode_manager_factory.h"
 #include "chrome/browser/signin/dice_web_signin_interceptor_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "components/signin/public/base/signin_switches.h"
 
 // static
 ProfileManagementDisclaimerService*
@@ -29,7 +28,7 @@ ProfileManagementDisclaimerServiceFactory::GetInstance() {
 
 bool ProfileManagementDisclaimerServiceFactory::
     ServiceIsCreatedWithBrowserContext() const {
-  return base::FeatureList::IsEnabled(switches::kEnforceManagementDisclaimer);
+  return true;
 }
 
 ProfileManagementDisclaimerServiceFactory::

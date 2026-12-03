@@ -8,7 +8,6 @@
 #include "base/containers/enum_set.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
-#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/feature_engagement/tracker_factory.h"
@@ -40,7 +39,6 @@
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
 #include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/signin_constants.h"
 #include "components/sync/test/test_sync_service.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
@@ -698,15 +696,10 @@ INSTANTIATE_TEST_SUITE_P(All,
 class
     SigninInterceptFirstRunExperienceDialogEnterpriseManagementHandlingBrowserTest
     : public SigninInterceptFirstRunExperienceDialogEnterpriseUserBrowserTest,
-      public ::testing::WithParamInterface<
-          std::tuple</*enforce_managed_disclaimer=*/bool,
-                     /*with_policies=*/bool>> {
+      public ::testing::WithParamInterface</*with_policies=*/bool> {
  public:
   SigninInterceptFirstRunExperienceDialogEnterpriseManagementHandlingBrowserTest() {
-    feature_list_.InitWithFeatureState(switches::kEnforceManagementDisclaimer,
-                                       std::get<0>(GetParam()));
-
-    if (std::get<1>(GetParam())) {
+    if (GetParam()) {
       // Set a policy not affecting the interception dialog's flow.
       policy::PolicyMap policy_map;
       policy_map.Set(policy::key::kCloudReportingEnabled,
@@ -716,9 +709,6 @@ class
       UpdateChromePolicy(policy_map);
     }
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
 // Tests that management is accepted for managed users, without any action from
@@ -761,11 +751,7 @@ IN_PROC_BROWSER_TEST_P(
 INSTANTIATE_TEST_SUITE_P(
     All,
     SigninInterceptFirstRunExperienceDialogEnterpriseManagementHandlingBrowserTest,
-    ::testing::Combine(::testing::Bool(), ::testing::Bool()),
+    ::testing::Bool(),
     [](const auto& info) {
-      return std::string(std::get<0>(info.param)
-                             ? "WithEnforcedManagedDisclaimer"
-                             : "WithoutEnforcedManagedDisclaimer") +
-             std::string(std::get<1>(info.param) ? "WithPolicies"
-                                                 : "NoPolicies");
+      return info.param ? "WithPolicies" : "NoPolicies";
     });

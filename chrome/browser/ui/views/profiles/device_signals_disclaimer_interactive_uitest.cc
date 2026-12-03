@@ -42,7 +42,6 @@ class DeviceSignalsDisclaimerInteractiveTest
   DeviceSignalsDisclaimerInteractiveTest() {
     scoped_feature_list_.InitWithFeatureStates(
         {{policy::features::kDeviceSignalsBackfillDisclaimer, true},
-         {switches::kEnforceManagementDisclaimer, true},
          {switches::kFirstRunDesktopRefresh, UseRefreshedUi()},
          {switches::kFirstRunDesktopChoiceScreenRefresh, UseRefreshedUi()},
          {switches::kEnterpriseSigninDialogsRefresh, UseRefreshedUi()}});

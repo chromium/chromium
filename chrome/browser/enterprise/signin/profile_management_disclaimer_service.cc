@@ -59,7 +59,6 @@
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "components/signin/public/identity_manager/tribool.h"
@@ -77,7 +76,7 @@ bool CanTryPolicyRegistration(std::optional<base::Time> last_failure_time) {
   }
 
   return base::Time::Now() - last_failure_time.value() >
-         switches::kPolicyDisclaimerRegistrationRetryDelay.Get();
+         ProfileManagementDisclaimerService::kPolicyRegistrationRetryDelay;
 }
 
 bool IsSigninRegistration(signin_metrics::AccessPoint access_point) {
@@ -85,18 +84,6 @@ bool IsSigninRegistration(signin_metrics::AccessPoint access_point) {
                              kEnterpriseManagementDisclaimerAtStartup &&
          access_point != signin_metrics::AccessPoint::
                              kEnterpriseManagementDisclaimerAfterBrowserFocus;
-}
-
-bool AllowDisclaimer(signin_metrics::AccessPoint access_point) {
-  if (base::FeatureList::IsEnabled(switches::kEnforceManagementDisclaimer)) {
-    return true;
-  }
-  return access_point != signin_metrics::AccessPoint::
-                             kEnterpriseManagementDisclaimerAtStartup &&
-         access_point != signin_metrics::AccessPoint::
-                             kEnterpriseManagementDisclaimerAfterBrowserFocus &&
-         access_point != signin_metrics::AccessPoint::
-                             kEnterpriseManagementDisclaimerAfterSignin;
 }
 
 }  // namespace
@@ -225,10 +212,6 @@ void ProfileManagementDisclaimerService::
         const CoreAccountId& account_id,
         signin_metrics::AccessPoint access_point) {
   if (account_id.empty()) {
-    return;
-  }
-
-  if (!AllowDisclaimer(access_point)) {
     return;
   }
 

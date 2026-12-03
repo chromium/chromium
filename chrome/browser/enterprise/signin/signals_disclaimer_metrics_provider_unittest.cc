@@ -55,7 +55,6 @@
 #include "chrome/common/chrome_switches.h"
 #include "components/device_signals/core/browser/pref_names.h"
 #include "components/policy/core/common/features.h"
-#include "components/signin/public/base/signin_switches.h"
 #endif
 
 namespace {
@@ -128,15 +127,6 @@ class ScopedTestBrowser {
 #endif
 };
 
-std::vector<base::test::FeatureRef> GetDefaultEnabledFeatures() {
-#if BUILDFLAG(IS_ANDROID)
-  return {chrome::android::kAndroidDeviceSignalsDisclaimer};
-#else
-  return {policy::features::kDeviceSignalsBackfillDisclaimer,
-          switches::kEnforceManagementDisclaimer};
-#endif
-}
-
 const base::Feature& GetPrimaryDisclaimerFeature() {
 #if BUILDFLAG(IS_ANDROID)
   return chrome::android::kAndroidDeviceSignalsDisclaimer;
@@ -149,7 +139,7 @@ class SignalsDisclaimerMetricsProviderTest : public testing::Test {
  public:
   explicit SignalsDisclaimerMetricsProviderTest(
       const std::vector<base::test::FeatureRef>& enabled_features =
-          GetDefaultEnabledFeatures(),
+          {GetPrimaryDisclaimerFeature()},
       const std::vector<base::test::FeatureRef>& disabled_features = {}) {
     feature_list_.InitWithFeatures(enabled_features, disabled_features);
   }
@@ -272,18 +262,6 @@ class SignalsDisclaimerMetricsProviderPrimaryFeatureDisabledTest
             /*disabled_features=*/{GetPrimaryDisclaimerFeature()}) {}
 };
 
-#if !BUILDFLAG(IS_ANDROID)
-class SignalsDisclaimerMetricsProviderEnforceDisclaimerDisabledTest
-    : public SignalsDisclaimerMetricsProviderTest {
- public:
-  SignalsDisclaimerMetricsProviderEnforceDisclaimerDisabledTest()
-      : SignalsDisclaimerMetricsProviderTest(
-            /*enabled_features=*/{policy::features::
-                                      kDeviceSignalsBackfillDisclaimer},
-            /*disabled_features=*/{switches::kEnforceManagementDisclaimer}) {}
-};
-#endif
-
 TEST_F(SignalsDisclaimerMetricsProviderTest, SkipsIneligibleProfiles) {
   // No profiles loaded.
   ExpectNoSample();
@@ -340,17 +318,6 @@ TEST_F(SignalsDisclaimerMetricsProviderPrimaryFeatureDisabledTest,
 
   ExpectNoSample();
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-TEST_F(SignalsDisclaimerMetricsProviderEnforceDisclaimerDisabledTest,
-       SkipsReportingWhenEnforceDisclaimerDisabled) {
-  TestingProfile* profile = CreateProfile("enforce_disclaimer_disabled");
-  SignInUser(profile, "user@managed.com", /*is_managed=*/true);
-  OpenBrowser(profile, BrowserWindowInterface::TYPE_NORMAL);
-
-  ExpectNoSample();
-}
-#endif
 
 TEST_F(SignalsDisclaimerMetricsProviderTest, RecordsConsented) {
   // Permanent consent takes precedence over first-run disabled and

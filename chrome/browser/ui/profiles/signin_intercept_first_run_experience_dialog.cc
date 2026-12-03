@@ -5,16 +5,14 @@
 #include "chrome/browser/ui/profiles/signin_intercept_first_run_experience_dialog.h"
 
 #include "base/check_op.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/enterprise/signin/profile_management_disclaimer_service.h"
-#include "chrome/browser/enterprise/signin/profile_management_disclaimer_service_factory.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/themes/theme_service.h"
@@ -32,7 +30,6 @@
 #include "chrome/common/webui_url_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_metrics.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/page_transition_types.h"
@@ -228,29 +225,6 @@ SigninInterceptFirstRunExperienceDialog::
   auto_accept_management_ =
       enterprise_util::EnabledAutomaticManagementDisclaimerAcceptanceUntilReset(
           browser_->GetProfile());
-
-  if (!base::FeatureList::IsEnabled(switches::kEnforceManagementDisclaimer)) {
-    // Trigger the disclaimer service to auto-approve the management and fetch
-    // the applicable policies.
-    auto* profile_management_disclaimer_service =
-        ProfileManagementDisclaimerServiceFactory::GetForProfile(
-            browser_->GetProfile());
-    CHECK(profile_management_disclaimer_service);
-    const CoreAccountId account_id_of_ongoing_management_flow =
-        profile_management_disclaimer_service
-            ->GetAccountBeingConsideredForManagementIfAny();
-    // If another account is being made managed then we cannot invoke
-    // `EnsureManagedProfileForAccount` for the present account. However for a
-    // newly created profile this case should not happen.
-    // TODO(crbug.com/418143300): Maybe track this case with a metric.
-    if (account_id_of_ongoing_management_flow.empty() ||
-        account_id_of_ongoing_management_flow == account_id_) {
-      profile_management_disclaimer_service->EnsureManagedProfileForAccount(
-          account_id_,
-          signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience,
-          base::DoNothing());
-    }
-  }
 }
 
 void SigninInterceptFirstRunExperienceDialog::Show() {

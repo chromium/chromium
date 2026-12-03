@@ -628,20 +628,6 @@ const base::FeatureParam<base::TimeDelta> kSearchAIModePromoFrequency{
 BASE_FEATURE(kEnableWebSigninLoadingDialog, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_ANDROID)
 
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-// Enables the management disclaimer for managed signed profiles. All signed in
-// profiles that never saw the management disclaimer will be shown the
-// management disclaimer when they open Chrome. Every time the primary signed in
-// account changes to a managed account, the management disclaimer will be
-// shown. This is only for desktop platforms.
-BASE_FEATURE(kEnforceManagementDisclaimer, base::FEATURE_ENABLED_BY_DEFAULT);
-// The delay between policy registration retry.
-const base::FeatureParam<base::TimeDelta>
-    kPolicyDisclaimerRegistrationRetryDelay{
-        &kEnforceManagementDisclaimer, "PolicyDisclaimerRegistrationRetryDelay",
-        base::Hours(8)};
-#endif
-
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 BASE_FEATURE(kEnterpriseSigninDialogsRefresh,
              base::FEATURE_DISABLED_BY_DEFAULT);

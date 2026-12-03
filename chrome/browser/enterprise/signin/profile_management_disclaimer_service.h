@@ -17,6 +17,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list_types.h"
 #include "base/scoped_observation.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/enterprise/signin/managed_profile_creation_controller.h"
 #include "chrome/browser/enterprise/signin/managed_profile_creator.h"
@@ -50,6 +51,10 @@ class ProfileManagementDisclaimerService
       public signin::IdentityManager::Observer,
       public BrowserCollectionObserver {
  public:
+  // The delay between policy registration retry.
+  static constexpr base::TimeDelta kPolicyRegistrationRetryDelay =
+      base::Hours(8);
+
   explicit ProfileManagementDisclaimerService(Profile* profile);
   ~ProfileManagementDisclaimerService() override;
 

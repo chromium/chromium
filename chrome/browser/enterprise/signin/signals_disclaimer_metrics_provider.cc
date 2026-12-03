@@ -32,7 +32,6 @@
 #include "chrome/common/chrome_switches.h"
 #include "components/device_signals/core/browser/pref_names.h"
 #include "components/policy/core/common/features.h"
-#include "components/signin/public/base/signin_switches.h"
 #endif
 
 namespace {
@@ -42,12 +41,8 @@ bool IsDisclaimerFeatureEnabled() {
   return base::FeatureList::IsEnabled(
       chrome::android::kAndroidDeviceSignalsDisclaimer);
 #else
-  // Check `kEnforceManagementDisclaimer` first to match
-  // `ProfileManagementDisclaimerServiceFactory` and avoid activating
-  // `kDeviceSignalsBackfillDisclaimer` when enforcement is disabled.
-  return base::FeatureList::IsEnabled(switches::kEnforceManagementDisclaimer) &&
-         base::FeatureList::IsEnabled(
-             policy::features::kDeviceSignalsBackfillDisclaimer);
+  return base::FeatureList::IsEnabled(
+      policy::features::kDeviceSignalsBackfillDisclaimer);
 #endif
 }
 
