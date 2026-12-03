@@ -1,0 +1,64 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=//resources/cr_elements/cr_hidden_style_lit.css.js
+ * #include=cr-hidden-style-lit
+ * #scheme=relative
+ * #css_wrapper_metadata_end */
+
+:host {
+  align-items: center;
+  box-sizing: border-box;
+  /* Use the line-focus-aware toolbar color so the header title stays readable
+     over the dark #lineFocus.window-mode scrim on light themes. */
+  color: var(--toolbar-icon-color);
+  display: flex;
+  flex-shrink: 0;
+  /* Pin :host font metrics to Reading Mode's default (Poppins, 2em) so
+     max-width (in ch) aligns with default text without shifting when the user
+     changes font or size; #title stays fixed at 14px below. */
+  font-family: Poppins;
+  font-size: 2em;
+  gap: 8px;
+  margin: 0 auto;
+  max-width: calc(
+      var(--max-width, 60ch) + var(--container-inline-start-padding, 20px) +
+      var(--ai-playback-header-scrollbar-gutter, 0px));
+  min-height: 48px;
+  padding-block: 12px 8px;
+  padding-inline-end: var(--ai-playback-header-scrollbar-gutter, 0);
+  padding-inline-start: var(--container-inline-start-padding, 20px);
+  user-select: none;
+  width: 100%;
+}
+
+/* GM3 label/large-emphasized. */
+#title {
+  font-family: var(--immersive-menu-font,
+      'Google Sans Text', 'Google Sans', system-ui, sans-serif);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  line-height: 20px;
+}
+
+#icon {
+  --iron-icon-height: 20px;
+  --iron-icon-width: 20px;
+  flex-shrink: 0;
+}
+
+@media (forced-colors: active) {
+  #icon {
+    --ai-playback-spark-fill: CanvasText;
+  }
+}
+
+@media print {
+  :host {
+    display: none;
+  }
+}

@@ -299,6 +299,16 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingMochaTest, AiFeedbackDialog) {
                    "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(ReadAnythingMochaTest, AiPlaybackController) {
+  RunSidePanelTest("side_panel/read_anything/ai_playback_controller_test.js",
+                   "mocha.run()");
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingMochaTest, AiPlaybackHeader) {
+  RunSidePanelTest("side_panel/read_anything/ai_playback_header_test.js",
+                   "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(ReadAnythingMochaTest, LanguageMenu) {
   RunSidePanelTest("side_panel/read_anything/language_menu_test.js",
                    "mocha.run()");

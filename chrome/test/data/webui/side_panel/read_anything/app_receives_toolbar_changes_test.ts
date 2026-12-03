@@ -4,14 +4,15 @@
 
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
-import type {AppElement, ContentController, LanguageToastElement, LineFocusController, SpeechController, VoiceLanguageController, VoiceNotificationManager} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import type {AiPlaybackHeaderElement, AppElement, ContentController, LanguageToastElement, LineFocusController, SpeechController, VoiceLanguageController, VoiceNotificationManager} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {Colors, ContentType, HighlightGranularity, LineFocus, LineFocusMovement, LineFocusStyle, ReadAloudSettingsChange, ReadAnythingSettingsChange, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertArrayEquals, assertEquals, assertFalse, assertLT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome-untrusted://webui-test/keyboard_mock_interactions.js';
 import {hasStyle, microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
 
 import type {AppTestFlags} from './common.js';
-import {assertFontsEqual, createAndSetVoices, createSpeechSynthesisVoice, emitEvent, getLineFocusPadding, setContent, setupAppTestEnvironment, setupBasicSpeech} from './common.js';
+import {assertFontsEqual, createAndSetVoices, createSpeechSynthesisVoice, emitEvent, getLineFocusPadding, setContent, setupAppTestEnvironment, setupBasicSpeech, stubAnimationFrame} from './common.js';
 import type {TestAudioBrowserProxy} from './test_audio_browser_proxy.js';
 import type {TestContentBrowserProxy} from './test_content_browser_proxy.js';
 import type {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
@@ -1252,8 +1253,15 @@ suite('AppReceivesToolbarChanges', () => {
     });
   });
 
-  suite('ai playback toggle', () => {
-    test('ignores toggle with flag disabled', async () => {
+  suite('ai playback header', () => {
+    function getAiPlaybackHeader(): AiPlaybackHeaderElement|null {
+      return app.shadowRoot.querySelector<AiPlaybackHeaderElement>(
+          '#aiPlaybackHeader');
+    }
+
+    test('does not render and ignores toggle with flag disabled', async () => {
+      assertFalse(!!getAiPlaybackHeader());
+
       emitEvent(app, ToolbarEvent.AI_PLAYBACK_TOGGLE);
       await microtasksFinished();
       assertFalse(app.$.toolbar.isAiPlaybackActive);
@@ -1262,22 +1270,203 @@ suite('AppReceivesToolbarChanges', () => {
     });
 
     suite('with flag enabled', () => {
-      setup(() => setupApp({experimentalPlaybackUiEnabled: true}));
+      setup(async () => {
+        await setupApp({experimentalPlaybackUiEnabled: true});
+        stubAnimationFrame();
+      });
 
-      test('updates toolbar state and notifies browser on toggle', async () => {
+      async function drawContent(): Promise<void> {
+        // Unhide #containerParent before stubbed rAF runs
+        // onRenderedTextBlocksAvailable_() so container innerText is visible.
+        contentController.setState(ContentType.HAS_CONTENT);
+        await microtasksFinished();
+        app.updateContent();
+      }
+
+      async function drawContentAndEnableAiPlayback(): Promise<void> {
+        await drawContent();
+        emitEvent(app, ToolbarEvent.AI_PLAYBACK_TOGGLE);
+        await microtasksFinished();
+      }
+
+      test('shows header and recalculates line focus on toggle', async () => {
+        await drawContent();
+
+        let textLocationsChangeCount = 0;
+        lineFocusController.onTextLocationsChange = () => {
+          textLocationsChangeCount++;
+        };
+
         emitEvent(app, ToolbarEvent.AI_PLAYBACK_TOGGLE);
         await microtasksFinished();
 
+        const header = getAiPlaybackHeader();
+        assertTrue(!!header);
+        assertFalse(header.hidden);
+        assertTrue(header.classList.contains('notranslate'));
+        assertEquals('no', header.getAttribute('translate'));
         assertTrue(app.$.toolbar.isAiPlaybackActive);
+        assertEquals(1, textLocationsChangeCount);
         assertTrue(
             await audioBrowserProxy.whenCalled('onAiPlaybackStateChanged'));
+      });
 
-        audioBrowserProxy.resetResolver('onAiPlaybackStateChanged');
+      test(
+          'hides header and recalculates line focus when toggled off',
+          async () => {
+            await drawContentAndEnableAiPlayback();
+            audioBrowserProxy.resetResolver('onAiPlaybackStateChanged');
+            let textLocationsChangeCount = 0;
+            lineFocusController.onTextLocationsChange = () => {
+              textLocationsChangeCount++;
+            };
+
+            emitEvent(app, ToolbarEvent.AI_PLAYBACK_TOGGLE);
+            await microtasksFinished();
+
+            const header = getAiPlaybackHeader();
+            assertTrue(!!header);
+            assertTrue(header.hidden);
+            assertFalse(app.$.toolbar.isAiPlaybackActive);
+            assertEquals(1, textLocationsChangeCount);
+            assertFalse(
+                await audioBrowserProxy.whenCalled('onAiPlaybackStateChanged'));
+          });
+
+      test('updates line focus scroll buffer when header toggles', async () => {
+        app.style.height = '500px';
+        await drawContent();
+        emitEvent(app, ToolbarEvent.LINE_FOCUS_TOGGLE, {detail: {data: true}});
+        emitEvent(
+            app, ToolbarEvent.LINE_FOCUS_STYLE,
+            {detail: {data: LineFocusStyle.UNDERLINE}});
+        emitEvent(
+            app, ToolbarEvent.LINE_FOCUS_MOVEMENT,
+            {detail: {data: LineFocusMovement.STATIC}});
+        await microtasksFinished();
+
+        const paddingBefore = getLineFocusPadding(app);
         emitEvent(app, ToolbarEvent.AI_PLAYBACK_TOGGLE);
         await microtasksFinished();
+
+        assertEquals(
+            Math.floor(app.$.containerScroller.offsetHeight / 2),
+            getLineFocusPadding(app));
+        assertLT(getLineFocusPadding(app), paddingBefore);
+      });
+
+      test(
+          'aligns header with default text column and stays fixed on font ' +
+              'changes',
+          async () => {
+            await drawContentAndEnableAiPlayback();
+            const header = getAiPlaybackHeader();
+            assertTrue(!!header);
+            const title =
+                header.shadowRoot.querySelector<HTMLElement>('#title');
+            assertTrue(!!title);
+
+            // Use a wide viewport and Reading Mode's default text styles
+            // (Poppins, 2em) so both boxes hit max-width and center.
+            app.style.width = '1400px';
+            app.style.setProperty('--font-family', 'Poppins');
+            app.style.setProperty('--font-size', '2em');
+            await microtasksFinished();
+            const defaultHeaderLeft =
+                Math.round(header.getBoundingClientRect().left);
+            assertEquals(
+                Math.round(app.$.container.getBoundingClientRect().left),
+                defaultHeaderLeft);
+
+            emitFontSize(true);
+            emitFont('Comic Neue');
+            await microtasksFinished();
+
+            assertEquals('14px', window.getComputedStyle(title).fontSize);
+            assertEquals(
+                defaultHeaderLeft,
+                Math.round(header.getBoundingClientRect().left));
+          });
+
+      test('resets ai playback state on showLoading', async () => {
+        await drawContentAndEnableAiPlayback();
+        audioBrowserProxy.resetResolver('onAiPlaybackStateChanged');
+
+        app.showLoading();
+        await microtasksFinished();
+
         assertFalse(app.$.toolbar.isAiPlaybackActive);
         assertFalse(
             await audioBrowserProxy.whenCalled('onAiPlaybackStateChanged'));
+
+        // Once the new page draws, the header stays hidden until toggled.
+        await drawContent();
+        await microtasksFinished();
+        const header = getAiPlaybackHeader();
+        assertTrue(!!header);
+        assertTrue(header.hidden);
+      });
+
+      test('resets ai playback state on empty content', async () => {
+        await drawContentAndEnableAiPlayback();
+        audioBrowserProxy.resetResolver('onAiPlaybackStateChanged');
+
+        contentController.setEmpty();
+        await microtasksFinished();
+
+        const header = getAiPlaybackHeader();
+        assertTrue(!!header);
+        assertFalse(app.$.toolbar.isAiPlaybackActive);
+        assertTrue(header.hidden);
+        assertFalse(
+            await audioBrowserProxy.whenCalled('onAiPlaybackStateChanged'));
+      });
+
+      test('disables button and ignores toggle when empty', async () => {
+        let textLocationsChanged = false;
+        lineFocusController.onTextLocationsChange = () => {
+          textLocationsChanged = true;
+        };
+
+        const toggleButton =
+            app.$.toolbar.shadowRoot.querySelector<CrIconButtonElement>(
+                '#ai-playback-toggle');
+        assertTrue(!!toggleButton);
+        assertTrue(toggleButton.disabled);
+
+        emitEvent(app, ToolbarEvent.AI_PLAYBACK_TOGGLE);
+        await microtasksFinished();
+
+        const header = getAiPlaybackHeader();
+        assertTrue(!!header);
+        assertTrue(header.hidden);
+        assertFalse(app.$.toolbar.isAiPlaybackActive);
+        assertEquals(
+            0, audioBrowserProxy.getCallCount('onAiPlaybackStateChanged'));
+        assertFalse(textLocationsChanged);
+      });
+
+      test('hovering header does not move line focus', async () => {
+        await drawContentAndEnableAiPlayback();
+        const header = getAiPlaybackHeader();
+        assertTrue(!!header);
+
+        let lineFocusMouseMoveFired = false;
+        let lineFocusToolbarMoveFired = false;
+        lineFocusController.onMouseMove = () => {
+          lineFocusMouseMoveFired = true;
+        };
+        lineFocusController.onMouseMoveInToolbar = () => {
+          lineFocusToolbarMoveFired = true;
+        };
+        header.dispatchEvent(
+            new MouseEvent('mousemove', {bubbles: true, clientY: 12}));
+        assertFalse(lineFocusMouseMoveFired);
+        assertFalse(lineFocusToolbarMoveFired);
+
+        app.$.containerScroller.dispatchEvent(
+            new MouseEvent('mousemove', {bubbles: true, clientY: 100}));
+        assertTrue(lineFocusMouseMoveFired);
       });
     });
   });

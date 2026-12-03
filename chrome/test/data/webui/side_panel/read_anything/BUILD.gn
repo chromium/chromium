@@ -13,6 +13,8 @@ build_webui_tests("build") {
   files = [
     "accent_menu_test.ts",
     "ai_feedback_dialog_test.ts",
+    "ai_playback_controller_test.ts",
+    "ai_playback_header_test.ts",
     "appearance_menu_test.ts",
     "app_content_test.ts",
     "app_line_focus_test.ts",

@@ -7,6 +7,7 @@ import '/strings.m.js';
 import '//read-anything-side-panel.top-chrome/shared/sp_empty_state.js';
 import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_toast/cr_toast.js';
+import '../read_aloud/ai_playback_header.js';
 import '../read_aloud/language_toast.js';
 
 import {ColorChangeUpdater} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
@@ -28,6 +29,8 @@ import {LineFocusType} from '../content/read_anything_types.js';
 import type {LineFocusMovement, LineFocusStyle} from '../content/read_anything_types.js';
 import {SelectionController} from '../content/selection_controller.js';
 import {RATE_OPTIONS} from '../menus/rate_menu.js';
+import {AiPlaybackController} from '../read_aloud/ai_playback_controller.js';
+import type {AiPlaybackListener} from '../read_aloud/ai_playback_controller.js';
 import type {AudioBrowserProxy} from '../read_aloud/audio_browser_proxy.js';
 import {AudioBrowserProxyImpl} from '../read_aloud/audio_browser_proxy.js';
 import type {LanguageToastElement} from '../read_aloud/language_toast.js';
@@ -68,7 +71,8 @@ export interface AppElement {
 export class AppElement extends AppElementBase implements SpeechListener,
                                                           VoiceLanguageListener,
                                                           ContentListener,
-                                                          LineFocusListener {
+                                                          LineFocusListener,
+                                                          AiPlaybackListener {
   static get is() {
     return 'read-anything-app';
   }
@@ -124,7 +128,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
   protected accessor hasValidSelection_: boolean = false;
   protected accessor isReadAnythingPinned_: boolean = false;
   protected accessor isAiPlaybackActive_: boolean = false;
-  private readonly isAiPlaybackUiEnabled_: boolean;
+  protected readonly isAiPlaybackUiEnabled_: boolean;
   private isReadAnythingImprovedUiEnabled_: boolean = false;
 
   // Mirrors ContentController.isHidingContentForTranslation(): content is
@@ -181,6 +185,8 @@ export class AppElement extends AppElementBase implements SpeechListener,
       BlockSelectionHighlighter.getInstance();
   private lineFocusController_: LineFocusController =
       LineFocusController.getInstance();
+  private aiPlaybackController_: AiPlaybackController =
+      AiPlaybackController.getInstance();
   // Animation frame handle for scheduling text block extraction after DOM
   // layout. Tracked so rapid consecutive calls to updateContent can cancel
   // pending frames to avoid desynchronizing text node mapping with the AXTree.
@@ -221,9 +227,8 @@ export class AppElement extends AppElementBase implements SpeechListener,
         this.contentController_.isHidingContentForTranslation();
     this.isReadAnythingImprovedUiEnabled_ =
         this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled();
-    this.isAiPlaybackUiEnabled_ =
-        this.visualBrowserProxy_
-            .isReadAnythingReadAloudExperimentalPlaybackUiEnabled();
+    this.isAiPlaybackUiEnabled_ = this.aiPlaybackController_.isEnabled();
+    this.isAiPlaybackActive_ = this.aiPlaybackController_.isActive();
   }
 
   override connectedCallback() {
@@ -238,7 +243,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
     setTimeout(() => this.visualBrowserProxy_.shouldShowUi(), 0);
     this.styleUpdater_.setMaxLineWidth();
     window.addEventListener('resize', this.onWindowResize_.bind(this));
-    this.$.containerParent.addEventListener('mousemove', mouseEvent => {
+    this.$.containerScroller.addEventListener('mousemove', mouseEvent => {
       this.lineFocusController_.onMouseMove(mouseEvent.clientY);
     });
     this.$.toolbar.addEventListener('mousemove', mouseEvent => {
@@ -252,6 +257,8 @@ export class AppElement extends AppElementBase implements SpeechListener,
     this.contentController_.addListener(this);
     this.speechController_.addListener(this);
     this.voiceLanguageController_.addListener(this);
+    this.aiPlaybackController_.addListener(this);
+    this.onAiPlaybackStateChange();
     this.notificationManager_.addListener(this.$.languageToast);
 
     // Clear state. We don't do this in disconnectedCallback because that's
@@ -332,6 +339,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
     // it is called in tests, and the speech extension timeout can cause
     // flakiness.
     this.voiceLanguageController_.stopWaitingForSpeechExtension();
+    this.aiPlaybackController_.removeListener(this);
     this.cancelRenderedTextBlocksAnimationFrame_();
   }
 
@@ -342,6 +350,16 @@ export class AppElement extends AppElementBase implements SpeechListener,
         this.speechController_.onPlayPauseToggle(this.$.container);
       }
       this.playOnOpen_ = false;
+    }
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    const previousAiPlayback =
+        changedPrivateProperties.get('isAiPlaybackActive_');
+    if (previousAiPlayback !== undefined &&
+        previousAiPlayback !== this.isAiPlaybackActive_ && this.isConnected &&
+        this.computeHasContent()) {
+      // Re-measure line focus after Lit toggles <ai-playback-header> hidden.
+      this.onTextLocationsChange_();
     }
   }
 
@@ -578,7 +596,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
   onScrollBufferForLineFocusChange(needsBuffer: boolean): void {
     const oldPadding = this.styleUpdater_.getPaddingForLineFocus();
     const newPadding =
-        needsBuffer ? Math.floor(this.$.containerParent.offsetHeight / 2) : 0;
+        needsBuffer ? Math.floor(this.$.containerScroller.offsetHeight / 2) : 0;
     if (oldPadding !== newPadding) {
       this.styleUpdater_.setPaddingForLineFocus(newPadding);
       const paddingDiff = newPadding - oldPadding;
@@ -592,6 +610,9 @@ export class AppElement extends AppElementBase implements SpeechListener,
 
   onContentStateChange(): void {
     this.syncContentState_();
+    if (!this.computeHasContent()) {
+      this.aiPlaybackController_.reset();
+    }
     const lineFocusTypeForStyling =
         (this.contentState_.type === ContentType.HAS_CONTENT) ?
         this.lineFocusController_.getCurrentLineFocusType() :
@@ -817,12 +838,12 @@ export class AppElement extends AppElementBase implements SpeechListener,
     }
   }
 
+  onAiPlaybackStateChange(): void {
+    this.isAiPlaybackActive_ = this.aiPlaybackController_.isActive();
+  }
+
   protected onAiPlaybackToggle_() {
-    if (!this.isAiPlaybackUiEnabled_) {
-      return;
-    }
-    this.isAiPlaybackActive_ = !this.isAiPlaybackActive_;
-    this.audioBrowserProxy_.onAiPlaybackStateChanged(this.isAiPlaybackActive_);
+    this.aiPlaybackController_.toggle(this.computeHasContent());
   }
 
   protected onHighlightChange_(event: CustomEvent<{data: number}>) {
@@ -994,8 +1015,6 @@ export class AppElement extends AppElementBase implements SpeechListener,
         assertNotReachedCase(type);
     }
   }
-
-
 }
 
 declare global {

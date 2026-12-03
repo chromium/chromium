@@ -70,7 +70,7 @@ suite('AppLineFocus', () => {
       mouseMoveInToolbar = true;
     };
 
-    app.$.containerParent.dispatchEvent(
+    app.$.containerScroller.dispatchEvent(
         new MouseEvent('mousemove', {clientY: 10}));
 
     assertTrue(mouseMove);

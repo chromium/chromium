@@ -14,6 +14,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  --container-inline-start-padding: 20px;
   --immersive-menu-font: 'Google Sans Text', 'Google Sans', system-ui, sans-serif;
   --immersive-menu-font-size: 13px;
   --immersive-menu-line-height: 20px;
@@ -37,6 +38,21 @@
   box-shadow: var(--line-focus-shadow);
   pointer-events: none;
   z-index: 9997;
+}
+
+/* Stay below #settingsOverlay (9998) while painting above #lineFocus scrim
+   (9997, earlier in DOM order). Direct-child chain avoids matching distilled
+   content IDs. Mirror #containerScroller's stable scrollbar gutter so centered
+   column alignment matches #container to the pixel. */
+:where(:host > #appFlexParent > #containerParent) > #aiPlaybackHeader {
+  --ai-playback-header-scrollbar-gutter: var(--sp-body-padding);
+  position: relative;
+  z-index: 9997;
+}
+
+:where(:host > #appFlexParent.immersive.full-page > #containerParent)
+    > #aiPlaybackHeader {
+  --ai-playback-header-scrollbar-gutter: var(--immersive-scrollbar-width);
 }
 
 #lineFocus.line-mode {
@@ -100,6 +116,7 @@
 #appFlexParent #containerParent {
   background: var(--background-color);
   display: flex;
+  flex-direction: column;
   flex-grow:1;
   height: 100%;
   margin-bottom: var(--sp-card-block-padding);
@@ -208,7 +225,7 @@
   margin: 0 auto;
   max-width: var(--max-width);
   overflow-wrap: break-word;
-  padding-left: 20px;
+  padding-inline-start: var(--container-inline-start-padding);
   padding-top: var(--line-focus-padding);
   padding-bottom: var(--line-focus-padding);
   width: 100%; /* Wrap text to width even with horizontal scroll bar */

@@ -129,6 +129,7 @@ export class ReadAnythingToolbarElement extends ReadAnythingToolbarElementBase {
       lineFocusStyle: {type: Object},
       lineFocusEnabled: {type: Boolean},
       lineFocusMovement: {type: Number},
+      hasContent: {type: Boolean},
       isAiPlaybackActive: {type: Boolean},
       isAiPlaybackUiEnabled_: {type: Boolean},
     };
@@ -169,6 +170,7 @@ export class ReadAnythingToolbarElement extends ReadAnythingToolbarElementBase {
   accessor lineFocusStyle: LineFocusStyle|null = null;
   accessor lineFocusEnabled: boolean = false;
   accessor lineFocusMovement: LineFocusMovement|null = null;
+  accessor hasContent: boolean = false;
   accessor isAiPlaybackActive: boolean = false;
   protected accessor hideSpinner_: boolean = true;
   protected accessor isAiPlaybackUiEnabled_: boolean = false;

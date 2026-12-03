@@ -59,7 +59,7 @@ export function getHtml(this: ReadAnythingToolbarElement) {
   ${this.isAiPlaybackUiEnabled_ ? html`
     <cr-icon-button
         class="toolbar-button ${this.isAiPlaybackActive ? 'active' : ''}"
-        id="ai-playback-toggle"
+        id="ai-playback-toggle" ?disabled="${!this.hasContent}"
         aria-label="${this.isAiPlaybackActive ?
             this.i18n('aiPlaybackTurnOff') :
             this.i18n('aiPlaybackTurnOn')}"

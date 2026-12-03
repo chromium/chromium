@@ -4,7 +4,7 @@
 
 import {LineFocusCursorMoveMode, LineFocusLineStyleMode, LineFocusModel, LineFocusMovement, LineFocusNoneMoveMode, LineFocusStaticMoveMode, LineFocusStyle, LineFocusWindowStyleMode, ReadAloudNode} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {LineFocusMoveMode, MoveModeDelegate, NodeStore, SpeechController} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertGT, assertLT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertGE, assertGT, assertLT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 import {applyContainerStyles, createShortContainer, createWordSegment, setupTestEnvironment} from './common.js';
 import type {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
@@ -1545,6 +1545,63 @@ suite('LineFocusMoveMode', () => {
 
           assertEquals(existingFocalPoint, model.getFocalPoint());
           assertEquals(null, model.getCurrentLineIndex());
+        });
+
+    test(
+        'onTextLocationsChange clamps focal point below minY visually only',
+        () => {
+          const container = createShortContainer();
+          container.style.marginTop = '80px';
+          model.setCurrentLineIndex(null);
+          model.setFocalPoint(10);
+
+          mode.onTextLocationsChange(container, defaultHeight);
+
+          assertGE(model.getFocalPoint(), model.getMinY());
+          assertEquals(null, model.getCurrentLineIndex());
+          assertTrue(notifiedVisualPositionChange);
+          assertFalse(notifiedContentPositionChange);
+        });
+
+    test(
+        'onTextLocationsChange updates window bounds when text shifts up',
+        () => {
+          const container = createShortContainer();
+          container.style.marginTop = '80px';
+          const cursorWindowMode = createWindowMode();
+          cursorWindowMode.onActivated(container, defaultHeight);
+          model.setCurrentLineIndex(null);
+          cursorWindowMode.onMouseMoveInToolbar(0);
+          const previousTop = model.getTop();
+          notifiedVisualPositionChange = false;
+          notifiedContentPositionChange = false;
+
+          container.style.marginTop = '0px';
+          cursorWindowMode.onTextLocationsChange(container, defaultHeight);
+
+          assertLT(model.getTop(), previousTop);
+          assertEquals(null, model.getCurrentLineIndex());
+          assertTrue(notifiedVisualPositionChange);
+          assertFalse(notifiedContentPositionChange);
+        });
+
+    test(
+        'onTextLocationsChange keeps deferred toolbar move quiet when minY ' +
+            'is unchanged',
+        () => {
+          const container = createShortContainer();
+          container.style.marginTop = '80px';
+          const cursorWindowMode = createWindowMode();
+          cursorWindowMode.onActivated(container, defaultHeight);
+          model.setCurrentLineIndex(null);
+          cursorWindowMode.onMouseMoveInToolbar(0);
+          notifiedVisualPositionChange = false;
+          notifiedContentPositionChange = false;
+
+          cursorWindowMode.onTextLocationsChange(container, defaultHeight);
+
+          assertFalse(notifiedVisualPositionChange);
+          assertFalse(notifiedContentPositionChange);
         });
 
     test('onTextLocationsChange moves to new focal point', () => {

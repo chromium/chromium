@@ -217,6 +217,7 @@ ReadAnythingUntrustedUI::ReadAnythingUntrustedUI(content::WebUI* web_ui)
       {"linksLabel", IDS_READING_MODE_LINKS_LABEL},
       {"aiPlaybackTurnOn", IDS_READING_MODE_AI_PLAYBACK_TURN_ON},
       {"aiPlaybackTurnOff", IDS_READING_MODE_AI_PLAYBACK_TURN_OFF},
+      {"aiPlaybackHeaderTitle", IDS_READING_MODE_AI_PLAYBACK_HEADER_TITLE},
       {"aiPlaybackFeedbackDialogTitle",
        IDS_READING_MODE_AI_PLAYBACK_FEEDBACK_DIALOG_TITLE},
       {"aiPlaybackFeedbackDialogSubtitle",

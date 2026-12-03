@@ -337,6 +337,10 @@ suite('Toolbar', () => {
 
       test(
           'click fires toggle event and reflects active property', async () => {
+            assertTrue(aiPlaybackButton.disabled);
+            toolbar.hasContent = true;
+            await microtasksFinished();
+            assertFalse(aiPlaybackButton.disabled);
             assertFalse(aiPlaybackButton.classList.contains('active'));
 
             const whenToggled =

@@ -583,6 +583,7 @@ export class LineFocusCursorMoveMode extends LineFocusMoveMode {
 
   onTextLocationsChange(container: HTMLElement, height: number): void {
     const currentIndex = this.model_.getCurrentLineIndex();
+    const previousMinY = this.model_.getMinY();
 
     this.updateScrollBuffer(container);
     this.updatePositions(container, height);
@@ -599,17 +600,21 @@ export class LineFocusCursorMoveMode extends LineFocusMoveMode {
     if (currentIndex !== null) {
       const newFocalPoint = this.styleMode_.getDesiredCenter(currentIndex);
       this.setFocalPoint(newFocalPoint, LineFocusNotificationType.VISUAL);
-    } else if (this.model_.getFocalPoint() === 0) {
-      // After content finishes rendering, set the focal point. This
-      // prevents scenarios where read aloud starts playing before the focal
-      // point is set (i.e. on a first open if the mouse cursor hasn't
-      // entered the main content panel), which would mean the line focus
-      // window would be missing or "stuck" at the top of the page while
-      // read aloud continues reading behind the scrim.
+    } else if (
+        this.model_.getFocalPoint() === 0 ||
+        this.model_.getMinY() > this.model_.getFocalPoint()) {
+      // Treat initial placement and layout-driven minY clamps (e.g. toggling
+      // the AI Playback header from the toolbar) as visual adjustments so they
+      // do not overwrite a paused Read Aloud resume position.
       const firstVisible = this.getFirstVisibleFocalPoint_();
       this.setFocalPoint(firstVisible, LineFocusNotificationType.VISUAL);
-    } else if (this.model_.getMinY() > this.model_.getFocalPoint()) {
-      this.initializeSnapIndex(/*isForward=*/ true);
+    } else if (this.styleMode_.shouldAdaptToTextBounds()) {
+      // Re-fit window bounds to shifted text; only notify visually when minY
+      // shifted so deferred toolbar moves stay quiet while menus are open.
+      const notificationType = this.model_.getMinY() !== previousMinY ?
+          LineFocusNotificationType.VISUAL :
+          LineFocusNotificationType.NONE;
+      this.setFocalPoint(this.model_.getFocalPoint(), notificationType);
     }
   }
 
