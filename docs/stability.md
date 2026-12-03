@@ -13,6 +13,13 @@ both reliable and comprehensive.
 This document provides an overview of the different ways Chrome monitors
 stability and attempts to improve it.
 
+Note: This document focuses on the Chrome browser. Because Android WebView runs
+embedded inside other Android apps, its crash reporting differs from Chrome's
+in several ways (for example, using Android's operating-system-level crash
+reporting alongside Crashpad). See
+[WebView's crash reporting infrastructure](http://go/webview-crash-reporting)
+(Google employees only) for WebView-specific details.
+
 [TOC]
 
 ## Found a crash - report it! {#found-crash}
