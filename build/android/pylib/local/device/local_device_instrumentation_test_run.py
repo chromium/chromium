@@ -139,6 +139,15 @@ _EXTRA_DISABLE_ANALYTICS = 'disableAnalytics'
 # IME id prefix of the CTS MockIme (CtsMockInputMethod.apk).
 _CTS_MOCK_IME_ID_PREFIX = 'com.android.cts.mockime/'
 
+# Packages whose soft keyboard gets in the way of tests on desktop devices:
+# Gboard, and Speech Services by Google, whose voice keyboard shows as the
+# fallback when Gboard is disabled. Gboard is first so that it is enabled first
+# after the tests and becomes the default keyboard again.
+_DESKTOP_SOFT_KEYBOARD_PACKAGES = (
+    device_utils.GBOARD_PKG,
+    'com.google.android.tts',
+)
+
 # LINT.IfChange
 _EXTRA_WEBVIEW_REBASELINE_MODE = (
     'org.chromium.android_webview.test.RebaselineMode'
@@ -429,6 +438,9 @@ class LocalDeviceInstrumentationTestRun(
         self._context_managers = collections.defaultdict(list)
         self._flag_changers = {}
         self._webview_flag_changers = {}
+        # Per device, the packages that setup disabled and teardown enables
+        # again.
+        self._packages_disabled_for_test = collections.defaultdict(list)
         self._render_tests_device_output_dir = None
         self._skia_gold_session_manager = None
         self._skia_gold_work_dir = None
@@ -820,11 +832,7 @@ class LocalDeviceInstrumentationTestRun(
                 if not dev.IsApplicationInstalled(device_utils.GBOARD_PKG):
                     pass
                 elif is_desktop:
-                    logging.info('Disabling Gboard for desktop environment')
-                    dev.SetAppEnabled(device_utils.GBOARD_PKG, False)
-                    # Disable Voice IME to prevent it from appearing as fallback.
-                    logging.info('Disabling com.google.android.tts package')
-                    dev.SetAppEnabled('com.google.android.tts', False)
+                    self._DisableDesktopSoftKeyboards(dev)
                 elif dev.build_version_sdk >= version_codes.BAKLAVA:
                     logging.info(
                         'Enabling Gboard and setting preferences for '
@@ -971,6 +979,9 @@ class LocalDeviceInstrumentationTestRun(
             # Don't leave CTS MockIme as the default IME for the next task.
             self._ResetLeftoverCtsMockIme(dev)
 
+            # Don't leave a desktop device without its keyboards.
+            self._RestoreDesktopSoftKeyboards(dev)
+
             # Don't leave files published to Downloads for the next task.
             self._CleanDownloads(dev)
 
@@ -991,6 +1002,51 @@ class LocalDeviceInstrumentationTestRun(
                 context.__exit__(*sys.exc_info())
 
         self._env.parallel_devices.pMap(individual_device_tear_down)
+
+    def _DisableDesktopSoftKeyboards(self, dev):
+        """Disables the packages that show a soft keyboard on desktop devices.
+
+        Remembers the ones that were enabled, so that
+        _RestoreDesktopSoftKeyboards() can enable them again. A package that
+        was already disabled is left that way after the tests.
+        """
+        user_id = dev.GetCurrentUser()
+        for package in _DESKTOP_SOFT_KEYBOARD_PACKAGES:
+            # The filter of `pm list packages` matches substrings.
+            was_enabled = f'package:{package}' in dev.RunShellCommand(
+                [
+                    'pm',
+                    'list',
+                    'packages',
+                    '-e',
+                    '--user',
+                    str(user_id),
+                    package,
+                ],
+                check_return=True,
+            )
+            if not was_enabled:
+                continue
+            logging.info('Disabling %s for desktop environment', package)
+            dev.SetAppEnabled(package, False, user_id=user_id)
+            self._packages_disabled_for_test[str(dev)].append(
+                (package, user_id)
+            )
+
+    def _RestoreDesktopSoftKeyboards(self, dev):
+        """Enables the packages that _DisableDesktopSoftKeyboards() disabled.
+
+        Otherwise a developer's device is left without Gboard and without
+        Speech Services by Google, which also provides speech recognition.
+        """
+        for package, user_id in self._packages_disabled_for_test.pop(
+            str(dev), []
+        ):
+            try:
+                logging.info('Enabling %s again', package)
+                dev.SetAppEnabled(package, True, user_id=user_id)
+            except device_errors.CommandFailedError as e:
+                logging.warning('Failed to enable %s again: %s', package, e)
 
     def _ResetLeftoverCtsMockIme(self, dev):
         """Resets the default IME if it was left as the CTS MockIme.

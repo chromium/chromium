@@ -268,6 +268,92 @@ class LocalDeviceInstrumentationTestRunTest(unittest.TestCase):
         # Must not raise.
         self._obj._ResetLeftoverCtsMockIme(device)
 
+    def test_DesktopSoftKeyboards_enabledPackagesAreRestored(self):
+        device = mock.MagicMock()
+        device.GetCurrentUser.return_value = 10
+        device.RunShellCommand.side_effect = [
+            ['package:com.google.android.inputmethod.latin'],
+            ['package:com.google.android.tts'],
+        ]
+        self._obj._DisableDesktopSoftKeyboards(device)
+        device.RunShellCommand.assert_called_with(
+            [
+                'pm',
+                'list',
+                'packages',
+                '-e',
+                '--user',
+                '10',
+                'com.google.android.tts',
+            ],
+            check_return=True,
+        )
+        self.assertListEqual(
+            device.SetAppEnabled.call_args_list,
+            [
+                mock.call(
+                    'com.google.android.inputmethod.latin', False, user_id=10
+                ),
+                mock.call('com.google.android.tts', False, user_id=10),
+            ],
+        )
+
+        device.SetAppEnabled.reset_mock()
+        self._obj._RestoreDesktopSoftKeyboards(device)
+        # Gboard first, so that it becomes the default keyboard again.
+        self.assertListEqual(
+            device.SetAppEnabled.call_args_list,
+            [
+                mock.call(
+                    'com.google.android.inputmethod.latin', True, user_id=10
+                ),
+                mock.call('com.google.android.tts', True, user_id=10),
+            ],
+        )
+
+        # Restoring a second time does nothing.
+        device.SetAppEnabled.reset_mock()
+        self._obj._RestoreDesktopSoftKeyboards(device)
+        device.SetAppEnabled.assert_not_called()
+
+    def test_DesktopSoftKeyboards_disabledPackageStaysDisabled(self):
+        device = mock.MagicMock()
+        device.GetCurrentUser.return_value = 10
+        device.RunShellCommand.side_effect = [
+            ['package:com.google.android.inputmethod.latin'],
+            # Speech Services is not enabled. The filter matches substrings,
+            # so another package can be listed.
+            ['package:com.google.android.tts.other'],
+        ]
+        self._obj._DisableDesktopSoftKeyboards(device)
+        device.SetAppEnabled.assert_called_once_with(
+            'com.google.android.inputmethod.latin', False, user_id=10
+        )
+
+        device.SetAppEnabled.reset_mock()
+        self._obj._RestoreDesktopSoftKeyboards(device)
+        device.SetAppEnabled.assert_called_once_with(
+            'com.google.android.inputmethod.latin', True, user_id=10
+        )
+
+    def test_DesktopSoftKeyboards_restoreFailureIsSwallowed(self):
+        device = mock.MagicMock()
+        device.GetCurrentUser.return_value = 10
+        device.RunShellCommand.side_effect = [
+            ['package:com.google.android.inputmethod.latin'],
+            ['package:com.google.android.tts'],
+        ]
+        self._obj._DisableDesktopSoftKeyboards(device)
+
+        device_errors = local_device_instrumentation_test_run.device_errors
+        device.SetAppEnabled.reset_mock()
+        device.SetAppEnabled.side_effect = device_errors.CommandFailedError(
+            'boom'
+        )
+        # Must not raise, and must still try the second package.
+        self._obj._RestoreDesktopSoftKeyboards(device)
+        self.assertEqual(device.SetAppEnabled.call_count, 2)
+
     def _SetUpRunTestMocks(self, test):
         self._ti = mock.MagicMock()
         self._obj._test_instance = self._ti
