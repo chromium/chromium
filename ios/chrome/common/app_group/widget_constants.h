@@ -24,6 +24,8 @@ extern NSString* const kWidgetKitHostLockscreenLauncherWidget;
 extern NSString* const kWidgetKitHostShortcutsWidget;
 // Host used to identify the Search Passwords widget.
 extern NSString* const kWidgetKitHostSearchPasswordsWidget;
+// Host used to identify the First Run Experience Live Activity.
+extern NSString* const kWidgetKitHostFirstRunActivity;
 
 // Path for search action.
 extern NSString* const kWidgetKitActionSearch;

@@ -5,6 +5,7 @@
 import Foundation
 import SwiftUI
 import WidgetKit
+import ios_chrome_widget_kit_extension_live_activity
 
 @main
 struct ChromeWidgetsMain {
@@ -30,5 +31,6 @@ struct ChromeWidgetsForMIM: WidgetBundle {
       LockscreenLauncherVoiceSearchWidget()
       LockscreenLauncherGameWidget()
     #endif
+    FirstRunLiveActivity()
   }
 }

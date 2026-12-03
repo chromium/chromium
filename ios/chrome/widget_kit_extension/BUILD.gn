@@ -45,6 +45,7 @@ swift_source_set("widget_kit_extension_swift") {
     ":system_strings",
     "//ios/chrome/common/app_group:helper",
     "//ios/chrome/common/ntp_tile",
+    "//ios/chrome/widget_kit_extension/live_activity",
     "//ios/chrome/widget_kit_extension/resources",
     "//ui/base",
   ]

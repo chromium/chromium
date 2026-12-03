@@ -14,6 +14,7 @@ NSString* const kWidgetKitHostLockscreenLauncherWidget =
 NSString* const kWidgetKitHostShortcutsWidget = @"shortcuts-widget";
 NSString* const kWidgetKitHostSearchPasswordsWidget =
     @"search-passwords-widget";
+NSString* const kWidgetKitHostFirstRunActivity = @"first-run-activity";
 
 NSString* const kWidgetKitActionSearch = @"/search";
 NSString* const kWidgetKitActionIncognito = @"/incognito";

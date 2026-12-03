@@ -1,0 +1,19 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/apple/swift_source_set.gni")
+
+swift_source_set("live_activity") {
+  module_name = "ios_chrome_widget_kit_extension_live_activity"
+  bridge_header = "live_activity_swift_bridge.h"
+  sources = [ "first_run_live_activity.swift" ]
+  deps = [ "//ios/chrome/common/app_group:helper" ]
+  public_deps = [ "//ios/chrome/common/live_activity" ]
+  frameworks = [
+    "ActivityKit.framework",
+    "Foundation.framework",
+    "SwiftUI.framework",
+    "WidgetKit.framework",
+  ]
+}
