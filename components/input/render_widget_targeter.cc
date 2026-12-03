@@ -226,7 +226,12 @@ void RenderWidgetTargeter::ResolveTargetingRequest(TargetingRequest request) {
                                                        request_target_location);
   }
   RenderWidgetHostViewInput* target = result.view;
-  if (!is_autoscroll_in_progress_ && result.should_query_view) {
+  const bool should_query_view = result.should_query_view;
+  const std::optional<gfx::PointF> target_location = result.target_location;
+  // Clear `result.view` before dispatching so the stack-local `raw_ptr` cannot
+  // dangle if synchronous event dispatch destroys `target`.
+  result.view = nullptr;
+  if (!is_autoscroll_in_progress_ && should_query_view) {
     if (request.IsWebInputEventRequest() &&
         IsMouseMiddleClick(*request.GetEvent())) {
       middle_click_targeting_pending_ = true;
@@ -246,7 +251,7 @@ void RenderWidgetTargeter::ResolveTargetingRequest(TargetingRequest request) {
     QueryClient(request_target, request_target_location, nullptr, gfx::PointF(),
                 std::move(request));
   } else {
-    FoundTarget(target, result.target_location, &request);
+    FoundTarget(target, target_location, &request);
   }
 }
 
@@ -348,6 +353,8 @@ void RenderWidgetTargeter::QueryClient(
 }
 
 void RenderWidgetTargeter::FlushEventQueue() {
+  base::WeakPtr<RenderWidgetTargeter> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   bool events_being_flushed = false;
   while (!request_in_flight_ && !requests_.empty()) {
     auto request = std::move(requests_.front());
@@ -364,6 +371,9 @@ void RenderWidgetTargeter::FlushEventQueue() {
       events_being_flushed = true;
     }
     ResolveTargetingRequest(std::move(request));
+    if (!weak_this) {
+      return;
+    }
   }
   delegate_->SetEventsBeingFlushed(false);
 }
@@ -481,12 +491,18 @@ void RenderWidgetTargeter::FoundTarget(
     return;
   }
 
+  base::WeakPtr<RenderWidgetTargeter> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   if (request->IsWebInputEventRequest()) {
     delegate_->DispatchEventToTarget(request->GetRootView(), target,
                                      request->GetEvent(), request->GetLatency(),
                                      target_location);
   } else {
     request->RunCallback(target, target_location);
+  }
+
+  if (!weak_this) {
+    return;
   }
 
   FlushEventQueue();
