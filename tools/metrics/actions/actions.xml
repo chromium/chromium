@@ -10661,6 +10661,34 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="ContextualTasks.SearchJourney.Restored.{JourneyType}">
+  <owner>juanmojica@google.com</owner>
+  <owner>chrome-contextual-tasks-eng@google.com</owner>
+  <description>
+    Recorded alongside ContextualTasks.SearchJourney.Restored when an ABA search
+    journey is restored in the Contextual Tasks side panel, for {JourneyType}.
+    These slice actions are not mutually exclusive: a single restore may emit
+    CopyMatch, ContextMenuSearch, and multiple query hint actions simultaneously
+    if more than one applies.
+  </description>
+  <token key="JourneyType">
+    <variant name="ContextMenuSearch"
+        summary="journeys whose query matched text selected for a
+                 context-menu search on the source tab"/>
+    <variant name="CopyMatch"
+        summary="journeys whose query matched text copied or selected for a
+                 context-menu search on the source tab"/>
+    <variant name="EduConceptual"
+        summary="journeys labeled EduConceptual by the search results page"/>
+    <variant name="EduHomework"
+        summary="journeys labeled EduHomework by the search results page"/>
+    <variant name="HowToWebApp"
+        summary="journeys labeled HowToWebApp by the search results page"/>
+    <variant name="NoQueryHint"
+        summary="journeys without a label from the search results page"/>
+  </token>
+</action>
+
 <action name="ContextualTasks.SearchJourney.ReturnedToSourceTab">
   <owner>juanmojica@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>

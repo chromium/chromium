@@ -765,6 +765,24 @@ TEST_F(SearchJourneyTrackerTest, RecordsFunnelAndCueSliceMetrics) {
   EXPECT_EQ(user_action_tester.GetActionCount(
                 "ContextualTasks.SearchJourney.Restored"),
             1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.CopyMatch"),
+            1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.ContextMenuSearch"),
+            1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.EduHomework"),
+            1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.HowToWebApp"),
+            1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.EduConceptual"),
+            0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.NoQueryHint"),
+            0);
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SearchJourney.Cue.Clicked.CopyMatch", true, 1);
   histogram_tester.ExpectUniqueSample(
@@ -778,6 +796,67 @@ TEST_F(SearchJourneyTrackerTest, RecordsFunnelAndCueSliceMetrics) {
       base::Minutes(15), 1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.SearchJourney.Cue.Clicked.QueryHint", 2);
+}
+
+TEST_F(SearchJourneyTrackerTest,
+       RecordsRestoredSliceActionsForCopyAndBaseline) {
+  base::UserActionTester user_action_tester;
+
+  // Clipboard copy with EduConceptual hint records CopyMatch and EduConceptual,
+  // but not ContextMenuSearch or NoQueryHint.
+  const std::u16string kCopyQuery = u"how do ocean tides work";
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, kCopyQuery);
+  StartEligibleJourney(kCopyQuery, {AimPromoQueryHint::kEduConceptual});
+  tracker_.OnJourneyRestored(kSourceTab1);
+
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored"),
+            1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.CopyMatch"),
+            1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.ContextMenuSearch"),
+            0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.EduConceptual"),
+            1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.EduHomework"),
+            0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.HowToWebApp"),
+            0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.NoQueryHint"),
+            0);
+
+  // Baseline journey with no copy match and no hints records only NoQueryHint.
+  user_action_tester.ResetCounts();
+  StartEligibleJourney(u"quantum computing");
+  tracker_.OnJourneyRestored(kSourceTab1);
+
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored"),
+            1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.NoQueryHint"),
+            1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.CopyMatch"),
+            0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.ContextMenuSearch"),
+            0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.EduHomework"),
+            0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.EduConceptual"),
+            0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.HowToWebApp"),
+            0);
 }
 
 TEST_F(SearchJourneyTrackerTest, RecordsAnchoredMessageClickedOutcome) {

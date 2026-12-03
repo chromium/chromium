@@ -122,6 +122,45 @@ SearchJourneyCueOutcome GetCueOutcome(const JourneyState& journey,
   NOTREACHED();
 }
 
+// Records per-slice actions for each journey type that applies to `journey`
+// followed by `ContextualTasks.SearchJourney.Restored` (emitting slices first
+// preserves `Restored`'s immediate successor in UMA user action sequences).
+void RecordRestoredActions(const JourneyState& journey) {
+  if (journey.matched_copy) {
+    base::RecordAction(base::UserMetricsAction(
+        "ContextualTasks.SearchJourney.Restored.CopyMatch"));
+  }
+  if (journey.is_context_menu_search) {
+    base::RecordAction(base::UserMetricsAction(
+        "ContextualTasks.SearchJourney.Restored.ContextMenuSearch"));
+  }
+  if (journey.query_hints.empty()) {
+    base::RecordAction(base::UserMetricsAction(
+        "ContextualTasks.SearchJourney.Restored.NoQueryHint"));
+  } else {
+    for (AimPromoQueryHint hint : journey.query_hints) {
+      switch (hint) {
+        case AimPromoQueryHint::kNone:
+          NOTREACHED();
+        case AimPromoQueryHint::kEduHomework:
+          base::RecordAction(base::UserMetricsAction(
+              "ContextualTasks.SearchJourney.Restored.EduHomework"));
+          break;
+        case AimPromoQueryHint::kEduConceptual:
+          base::RecordAction(base::UserMetricsAction(
+              "ContextualTasks.SearchJourney.Restored.EduConceptual"));
+          break;
+        case AimPromoQueryHint::kHowToWebApp:
+          base::RecordAction(base::UserMetricsAction(
+              "ContextualTasks.SearchJourney.Restored.HowToWebApp"));
+          break;
+      }
+    }
+  }
+  base::RecordAction(
+      base::UserMetricsAction("ContextualTasks.SearchJourney.Restored"));
+}
+
 // Records why `journey` ended and, if its cue was eligible, what happened to
 // the cue, sliced by each journey type that applies.
 void RecordJourneyEnd(const JourneyState& journey,
@@ -442,8 +481,7 @@ void SearchJourneyTracker::OnJourneyRestored(SessionID source_tab_id) {
         base::UserMetricsAction("ContextualTasks.SearchJourney.Cue.Clicked"));
     RecordCueSliceMetrics("Clicked", it->second);
   }
-  base::RecordAction(
-      base::UserMetricsAction("ContextualTasks.SearchJourney.Restored"));
+  RecordRestoredActions(it->second);
   EraseJourney(source_tab_id, SearchJourneyEndReason::kRestored);
 }
 
