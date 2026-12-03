@@ -22,6 +22,7 @@ class Widget;
 namespace context_hub {
 
 class SkillRecordingHudView;
+class SkillRecordingService;
 
 // Owns the floating HUD `views::Widget` and its `views::BubbleDialogDelegate`
 // under `CLIENT_OWNS_WIDGET` ownership, destroying `widget_` before
@@ -36,13 +37,15 @@ class SkillRecordingHud {
   // yet. Callers should store the returned `SkillRecordingHud` before calling
   // `Show()` so any synchronous close triggered during `Show()` can be matched
   // against the stored handle. `on_done_clicked` must be non-null and is
-  // invoked when the user clicks the "Done" button. If `on_closed` is non-null,
-  // it is registered via `MakeCloseSynchronous()` before `Show()` is called.
-  // Returns `nullptr` if `anchor_view`, its widget, or its native view is
-  // unavailable or closing.
+  // invoked when the user clicks the "Done" button. `service` may be null; if
+  // non-null, it is observed for live audio waveform and mute state updates.
+  // If `on_closed` is non-null, it is registered via `MakeCloseSynchronous()`
+  // before `Show()` is called. Returns `nullptr` if `anchor_view`, its widget,
+  // or its native view is unavailable or closing.
   static std::unique_ptr<SkillRecordingHud> Create(
       views::View* anchor_view,
       base::RepeatingClosure on_done_clicked,
+      SkillRecordingService* service = nullptr,
       base::OnceCallback<void(SkillRecordingHud*)> on_closed = {});
 
   SkillRecordingHud(const SkillRecordingHud&) = delete;

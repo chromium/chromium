@@ -69,6 +69,16 @@ class SkillRecordingService final : public KeyedService,
                                     base::TimeDelta timestamp,
                                     bool is_final);
 
+    // Called when the normalized microphone audio RMS level changes during an
+    // active recording session.
+    virtual void OnAudioLevelChanged(float level);
+
+    // Called when the microphone mute state changes.
+    virtual void OnMuteChanged(bool is_muted);
+
+    // Called when microphone audio capture availability changes.
+    virtual void OnAudioAvailabilityChanged(bool is_available);
+
     // Called when a new recording session starts.
     virtual void OnRecordingStarted();
 
@@ -116,6 +126,11 @@ class SkillRecordingService final : public KeyedService,
 
   bool is_recording() const { return start_time_.has_value(); }
 
+  void SetMuted(bool muted);
+  void ToggleMute();
+  bool is_muted() const { return is_muted_; }
+  bool is_audio_available() const { return is_audio_available_; }
+
   std::optional<base::TimeTicks> start_time() const { return start_time_; }
 
   // Captures a user action of the given `type` and, for action types that
@@ -161,6 +176,9 @@ class SkillRecordingService final : public KeyedService,
                                     base::TimeDelta timestamp,
                                     bool is_final);
 
+  void OnAudioLevelChangedForTesting(float level);
+  void OnAudioCaptureStoppedForTesting();
+
   SkillRecordingHud* hud_for_testing() { return hud_.get(); }
 
   // Returns a screenshot completion callback bound to `weak_ptr_factory_` for
@@ -173,10 +191,13 @@ class SkillRecordingService final : public KeyedService,
   void OnHudWidgetClosed(SkillRecordingHud* closed_hud);
   void CloseHudWidget();
   void DestroyClosingHudWidgets();
+  void SetAudioAvailable(bool is_available);
+  void OnAudioCaptureStopped();
 
   void OnTranscriptUpdate(const std::string& text,
                           base::TimeDelta timestamp,
                           bool is_final);
+  void OnAudioLevelChanged(float level);
 
   page_content_annotations::FetchPageContextResultCallback
   BindScreenshotCapturedCallback(size_t action_index);
@@ -193,6 +214,8 @@ class SkillRecordingService final : public KeyedService,
   const raw_ref<Profile> profile_;
   bool is_shut_down_ = false;
   std::optional<base::TimeTicks> start_time_;
+  bool is_muted_ = false;
+  bool is_audio_available_ = true;
   RecordingArtifacts artifacts_;
   base::ObserverList<Observer, /*check_empty=*/true> observers_;
 

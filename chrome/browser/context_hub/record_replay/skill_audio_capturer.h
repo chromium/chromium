@@ -42,11 +42,18 @@ class SkillAudioCapturer
  public:
   using OnTranscriptUpdateCallback = base::RepeatingCallback<
       void(const std::string& text, base::TimeDelta timestamp, bool is_final)>;
+  using OnAudioLevelChangedCallback =
+      base::RepeatingCallback<void(float level)>;
+  using OnAudioCaptureStoppedCallback = base::RepeatingClosure;
 
-  // `profile` and `on_transcript_update_callback` must be non-null. `profile`
-  // must outlive this `SkillAudioCapturer`.
-  SkillAudioCapturer(Profile* profile,
-                     OnTranscriptUpdateCallback on_transcript_update_callback);
+  // `profile`, `on_transcript_update_callback`,
+  // `on_audio_level_changed_callback`, and `on_audio_capture_stopped_callback`
+  // must be non-null. `profile` must outlive this `SkillAudioCapturer`.
+  SkillAudioCapturer(
+      Profile* profile,
+      OnTranscriptUpdateCallback on_transcript_update_callback,
+      OnAudioLevelChangedCallback on_audio_level_changed_callback,
+      OnAudioCaptureStoppedCallback on_audio_capture_stopped_callback);
   SkillAudioCapturer(const SkillAudioCapturer&) = delete;
   SkillAudioCapturer& operator=(const SkillAudioCapturer&) = delete;
   ~SkillAudioCapturer() override;
@@ -59,21 +66,10 @@ class SkillAudioCapturer
   // currently recording.
   void Stop();
 
-  bool is_recording() const { return is_recording_; }
+  void SetMuted(bool muted);
+  bool is_muted() const;
 
-  // Overrides the `media::AudioSystem` used to query input device parameters in
-  // tests.
-  void SetAudioSystemForTesting(
-      std::unique_ptr<media::AudioSystem> audio_system);
-
-  const media::AudioParameters& audio_params_for_testing() const {
-    return audio_params_;
-  }
-
-  // Forwards `audio_bus` to `OnAudioCaptured()` and flushes the speech
-  // recognizer pipe for testing.
-  void OnAudioCapturedForTesting(std::unique_ptr<media::AudioBus> audio_bus,
-                                 base::TimeTicks audio_capture_time);
+  bool is_recording() const;
 
   // media::mojom::SpeechRecognitionRecognizerClient:
   void OnSpeechRecognitionRecognitionEvent(
@@ -84,18 +80,39 @@ class SkillAudioCapturer
   void OnLanguageIdentificationEvent(
       media::mojom::LanguageIdentificationEventPtr event) override;
 
+  // Overrides the `media::AudioSystem` used to query input device parameters in
+  // tests.
+  void SetAudioSystemForTesting(
+      std::unique_ptr<media::AudioSystem> audio_system);
+
+  const media::AudioParameters& audio_params_for_testing() const;
+  bool is_capturing_stream_for_testing() const;
+
+  // Forwards `audio_bus` to `OnAudioCaptured()` and flushes the speech
+  // recognizer pipe for testing.
+  void OnAudioCapturedForTesting(std::unique_ptr<media::AudioBus> audio_bus,
+                                 base::TimeTicks audio_capture_time);
+
  private:
+  void StopInternal(bool notify);
   void InitializeSpeechRecognition();
   void OnRecognizerBound(bool is_multichannel_supported);
   void OnInputStreamParametersReceived(
       const std::optional<media::AudioParameters>& device_params);
+  void StartAudioCaptureStream();
+  void StopAudioCaptureStream();
   void OnAudioCaptured(std::unique_ptr<media::AudioBus> audio_bus,
                        base::TimeTicks audio_capture_time);
 
   const raw_ref<Profile> profile_;
   const OnTranscriptUpdateCallback on_transcript_update_callback_;
+  const OnAudioLevelChangedCallback on_audio_level_changed_callback_;
+  const OnAudioCaptureStoppedCallback on_audio_capture_stopped_callback_;
   bool is_recording_ = false;
   bool is_multichannel_supported_ = false;
+  bool is_muted_ = false;
+  bool has_input_stream_params_ = false;
+  bool is_capturing_stream_ = false;
   base::TimeTicks session_start_time_;
   media::AudioParameters audio_params_;
   media::AudioDataS16Converter audio_converter_;

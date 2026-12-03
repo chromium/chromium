@@ -4,18 +4,23 @@
 
 #include "chrome/browser/context_hub/record_replay/skill_recording_hud_view.h"
 
+#include <limits>
 #include <memory>
 #include <utility>
 
 #include "base/callback_list.h"
 #include "base/check_deref.h"
+#include "base/functional/bind.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
+#include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/context_hub/record_replay/skill_recording_hud.h"
 #include "chrome/browser/context_hub/record_replay/skill_recording_service.h"
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
+#include "chrome/browser/speech/fake_speech_recognition_service.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_manager_service.h"
 #include "chrome/browser/ui/browser_manager_service_factory.h"
@@ -47,7 +52,10 @@
 #include "ui/views/window/non_client_view.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "ash/constants/ash_features.h"  // nogncheck
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/speech/cros_speech_recognition_service_factory.h"  // nogncheck
+#include "components/soda/mock_soda_installer.h"  // nogncheck
 #else
 #include "chrome/browser/speech/speech_recognition_service_factory.h"
 #endif
@@ -68,6 +76,21 @@ void DisableSpeechRecognitionForTest(TestingProfile& profile) {
   SpeechRecognitionServiceFactory::GetInstanceForTest()->SetTestingFactory(
       &profile, ProfileKeyedServiceFactory::TestingFactory());
 #endif
+}
+
+speech::FakeSpeechRecognitionService* EnableFakeSpeechRecognitionForTest(
+    TestingProfile& profile) {
+  ProfileKeyedServiceFactory* factory =
+#if BUILDFLAG(IS_CHROMEOS)
+      CrosSpeechRecognitionServiceFactory::GetInstanceForTest();
+#else
+      SpeechRecognitionServiceFactory::GetInstanceForTest();
+#endif
+  return factory
+      ->SetTestingSubclassFactoryAndUse<speech::FakeSpeechRecognitionService>(
+          &profile, base::BindOnce([](content::BrowserContext*) {
+            return std::make_unique<speech::FakeSpeechRecognitionService>();
+          }));
 }
 
 class TestBrowserElementsViews : public BrowserElementsViews {
@@ -178,7 +201,19 @@ class RecordingStoppedObserver : public SkillRecordingService::Observer {
   int stopped_count_ = 0;
 };
 
-using SkillRecordingHudViewTest = ChromeViewsTestBase;
+#if BUILDFLAG(IS_CHROMEOS)
+struct ScopedSpeechFeatureForTest {
+  base::test::ScopedFeatureList scoped_feature_list{
+      ash::features::kOnDeviceSpeechRecognition};
+};
+#endif
+
+class SkillRecordingHudViewTest :
+#if BUILDFLAG(IS_CHROMEOS)
+    private ScopedSpeechFeatureForTest,
+#endif
+    public ChromeViewsTestBase {
+};
 
 TEST_F(SkillRecordingHudViewTest,
        CreatesFloatingPillAnchoredTopCenterAndInvokesDoneCallback) {
@@ -203,8 +238,12 @@ TEST_F(SkillRecordingHudViewTest,
   SkillRecordingHudView* hud_view = hud->view_for_testing();
   ASSERT_TRUE(hud_view);
   ASSERT_TRUE(hud_view->done_button_for_testing());
+  ASSERT_TRUE(hud_view->mic_button_for_testing());
+  ASSERT_TRUE(hud_view->waveform_for_testing());
   EXPECT_EQ(hud_view->done_button_for_testing()->GetPreferredSize(),
             gfx::Size(52, 36));
+  EXPECT_EQ(hud_view->mic_button_for_testing()->GetPreferredSize(),
+            gfx::Size(24, 24));
 
   auto* frame_view = views::AsViewClass<views::BubbleFrameView>(
       hud_widget->non_client_view()->frame_view());
@@ -297,6 +336,123 @@ TEST_F(SkillRecordingHudViewTest, GetAnchorViewForBrowserFallbackOrder) {
   views::View* multi_contents = AddMultiContentsAnchor(window.get());
   EXPECT_EQ(SkillRecordingHud::GetAnchorViewForBrowser(&browser.mock_bwi()),
             multi_contents);
+}
+
+TEST_F(SkillRecordingHudViewTest, UpdatesVoiceWaveformAndMicToggleButton) {
+#if BUILDFLAG(IS_CHROMEOS)
+  speech::MockSodaInstaller soda_installer;
+#endif
+  TestingProfile profile;
+  EnableFakeSpeechRecognitionForTest(profile);
+  std::unique_ptr<views::Widget> parent_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+                       views::Widget::InitParams::TYPE_WINDOW);
+  parent_widget->SetBounds(gfx::Rect(20, 20, 500, 400));
+  AddMultiContentsAnchor(parent_widget.get());
+  parent_widget->Show();
+
+  TestHudBrowserInstance browser(&profile,
+                                 BrowserWindowInterface::Type::TYPE_NORMAL,
+                                 parent_widget.get());
+  browser.Activate();
+
+  SkillRecordingService service(&profile, /*model_executor=*/nullptr);
+  service.StartRecording();
+  EXPECT_TRUE(service.is_audio_available());
+  ASSERT_NE(service.hud_for_testing(), nullptr);
+
+  SkillRecordingHudView* hud_view =
+      service.hud_for_testing()->view_for_testing();
+  ASSERT_TRUE(hud_view);
+  ASSERT_TRUE(hud_view->mic_button_for_testing());
+  EXPECT_FALSE(hud_view->is_waving_for_testing());
+  EXPECT_FLOAT_EQ(hud_view->audio_level_for_testing(), 0.0f);
+
+  // `NaN` and non-finite audio levels are sanitized to `0.0f`.
+  service.OnAudioLevelChangedForTesting(
+      std::numeric_limits<float>::quiet_NaN());
+  EXPECT_FLOAT_EQ(hud_view->audio_level_for_testing(), 0.0f);
+  EXPECT_FALSE(hud_view->is_waving_for_testing());
+
+  // Muting while silent (`!is_waving_`) still updates the mic state cleanly and
+  // unmuting restores it.
+  views::test::ButtonTestApi(hud_view->mic_button_for_testing())
+      .NotifyDefaultMouseClick();
+  EXPECT_TRUE(service.is_muted());
+  EXPECT_EQ(hud_view->mic_button_for_testing()->GetTooltipText(),
+            u"Unmute microphone");
+  views::test::ButtonTestApi(hud_view->mic_button_for_testing())
+      .NotifyDefaultMouseClick();
+  EXPECT_FALSE(service.is_muted());
+  EXPECT_EQ(hud_view->mic_button_for_testing()->GetTooltipText(),
+            u"Mute microphone");
+
+  // Audio level activates the symmetrical waveform and decays after silence
+  // (even if callbacks stop arriving without a trailing `0.0f`).
+  service.OnAudioLevelChangedForTesting(0.6f);
+  EXPECT_FLOAT_EQ(hud_view->audio_level_for_testing(), 0.6f);
+  EXPECT_TRUE(hud_view->is_waving_for_testing());
+
+  task_environment()->FastForwardBy(base::Milliseconds(1200));
+  EXPECT_FALSE(hud_view->is_waving_for_testing());
+
+  // Clicking the mic button toggles mute directly and stops waving, and
+  // clicking again unmutes so audio resumes waving.
+  service.OnAudioLevelChangedForTesting(0.7f);
+  EXPECT_TRUE(hud_view->is_waving_for_testing());
+  EXPECT_TRUE(hud_view->mic_button_for_testing()->GetEnabled());
+  EXPECT_EQ(hud_view->mic_button_for_testing()->GetTooltipText(),
+            u"Mute microphone");
+  views::test::ButtonTestApi(hud_view->mic_button_for_testing())
+      .NotifyDefaultMouseClick();
+  EXPECT_TRUE(service.is_muted());
+  EXPECT_FALSE(hud_view->is_waving_for_testing());
+  EXPECT_EQ(hud_view->mic_button_for_testing()->GetTooltipText(),
+            u"Unmute microphone");
+
+  views::test::ButtonTestApi(hud_view->mic_button_for_testing())
+      .NotifyDefaultMouseClick();
+  EXPECT_FALSE(service.is_muted());
+  EXPECT_EQ(hud_view->mic_button_for_testing()->GetTooltipText(),
+            u"Mute microphone");
+  service.OnAudioLevelChangedForTesting(0.5f);
+  EXPECT_TRUE(hud_view->is_waving_for_testing());
+
+  // Mid-session async audio capture failure disables `mic_button_` with the
+  // unavailable label.
+  service.OnAudioCaptureStoppedForTesting();
+  EXPECT_FALSE(service.is_audio_available());
+  EXPECT_FALSE(hud_view->mic_button_for_testing()->GetEnabled());
+  EXPECT_EQ(hud_view->mic_button_for_testing()->GetTooltipText(),
+            u"Microphone unavailable");
+
+  {
+    views::test::WidgetDestroyedWaiter destroyed_waiter(
+        service.hud_for_testing()->widget_for_testing());
+    service.StopRecording();
+    destroyed_waiter.Wait();
+  }
+  EXPECT_EQ(service.hud_for_testing(), nullptr);
+
+  // When speech recognition is unavailable at start, the mic button is
+  // disabled.
+  DisableSpeechRecognitionForTest(profile);
+  service.StartRecording();
+  EXPECT_FALSE(service.is_audio_available());
+  ASSERT_NE(service.hud_for_testing(), nullptr);
+  SkillRecordingHudView* unavailable_hud_view =
+      service.hud_for_testing()->view_for_testing();
+  ASSERT_TRUE(unavailable_hud_view);
+  ASSERT_TRUE(unavailable_hud_view->mic_button_for_testing());
+  EXPECT_FALSE(unavailable_hud_view->mic_button_for_testing()->GetEnabled());
+  EXPECT_EQ(unavailable_hud_view->mic_button_for_testing()->GetTooltipText(),
+            u"Microphone unavailable");
+  {
+    views::test::WidgetDestroyedWaiter destroyed_waiter(
+        service.hud_for_testing()->widget_for_testing());
+    service.StopRecording();
+    destroyed_waiter.Wait();
+  }
 }
 
 TEST_F(SkillRecordingHudViewTest,

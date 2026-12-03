@@ -47,6 +47,7 @@ source_set("record_replay") {
   ]
 
   deps = [
+    "//cc/paint",
     "//chrome/app/vector_icons",
     "//chrome/browser/context_hub:features",
     "//chrome/browser/optimization_guide",
@@ -59,6 +60,7 @@ source_set("record_replay") {
     "//components/capture_mode",
     "//components/optimization_guide/core",
     "//components/optimization_guide/proto:optimization_guide_proto",
+    "//components/vector_icons",
     "//content/public/browser",
     "//media",
     "//media/mojo/common",
@@ -71,6 +73,7 @@ source_set("record_replay") {
     "//ui/base/mojom:ui_base_types",
     "//ui/color",
     "//ui/display",
+    "//ui/gfx",
     "//ui/gfx/codec",
     "//ui/gfx/geometry",
     "//ui/views",

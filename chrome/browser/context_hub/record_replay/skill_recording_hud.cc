@@ -42,15 +42,18 @@ class HudBubbleDelegate : public views::BubbleDialogDelegate {
                                     views::BubbleBorder::DIALOG_SHADOW) {
     // Full pill corner radius for the 48px-tall floating HUD (36px Done button
     // + 6px vertical margins on each side).
-    constexpr int kHudCornerRadius = 24;
-    constexpr int kMargin = 6;
+    static constexpr int kHudCornerRadius = 24;
+    static constexpr int kVerticalMargin = 6;
+    static constexpr int kLeftMargin = 8;
+    static constexpr int kRightMargin = 12;
 
     SetBackgroundColor(ui::kColorSysSurface);
     SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
     SetShowCloseButton(false);
     SetShowTitle(false);
     set_corner_radius(kHudCornerRadius);
-    set_margins(gfx::Insets(kMargin));
+    set_margins(gfx::Insets::TLBR(kVerticalMargin, kLeftMargin, kVerticalMargin,
+                                  kRightMargin));
     set_close_on_deactivate(false);
     set_highlight_button_when_shown(false);
     set_focus_traversable_from_anchor_view(false);
@@ -140,6 +143,7 @@ views::View* SkillRecordingHud::GetAnchorViewForBrowser(
 std::unique_ptr<SkillRecordingHud> SkillRecordingHud::Create(
     views::View* anchor_view,
     base::RepeatingClosure on_done_clicked,
+    SkillRecordingService* service,
     base::OnceCallback<void(SkillRecordingHud*)> on_closed) {
   CHECK(on_done_clicked);
   if (!anchor_view || !anchor_view->GetWidget() ||
@@ -148,8 +152,8 @@ std::unique_ptr<SkillRecordingHud> SkillRecordingHud::Create(
     return nullptr;
   }
 
-  auto hud_view =
-      std::make_unique<SkillRecordingHudView>(std::move(on_done_clicked));
+  auto hud_view = std::make_unique<SkillRecordingHudView>(
+      std::move(on_done_clicked), service);
   SkillRecordingHudView* hud_view_ptr = hud_view.get();
 
   auto delegate = std::make_unique<HudBubbleDelegate>(anchor_view);
@@ -181,7 +185,10 @@ void SkillRecordingHud::Show() {
 }
 
 void SkillRecordingHud::Hide() {
-  hud_view_ = nullptr;
+  if (hud_view_) {
+    hud_view_->Detach();
+    hud_view_ = nullptr;
+  }
   delegate_->SetAnchorView(nullptr);
   widget_->Hide();
 }

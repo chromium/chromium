@@ -309,6 +309,23 @@ class TestSkillRecordingServiceObserver
       observation_{this};
 };
 
+class MockObserver : public SkillRecordingService::Observer {
+ public:
+  MockObserver() = default;
+  MockObserver(const MockObserver&) = delete;
+  MockObserver& operator=(const MockObserver&) = delete;
+  ~MockObserver() override = default;
+
+  MOCK_METHOD(void, OnRecordingStarted, (), (override));
+  MOCK_METHOD(void, OnAudioLevelChanged, (float), (override));
+  MOCK_METHOD(void, OnMuteChanged, (bool), (override));
+  MOCK_METHOD(void, OnAudioAvailabilityChanged, (bool), (override));
+  MOCK_METHOD(void,
+              OnRecordingStopped,
+              (const RecordingArtifacts&),
+              (override));
+};
+
 class SkillRecordingServiceTest : public testing::Test {
  public:
   SkillRecordingServiceTest() {
@@ -1476,6 +1493,51 @@ TEST_F(SkillRecordingServiceTest,
 
   std::move(stale_mes_callback)
       .Run(CreateSkillGenerationMesResult("Stale response"), nullptr);
+}
+
+TEST_F(SkillRecordingServiceTest, ResetsMuteOnStartAndIgnoresMutedTranscripts) {
+  MockObserver observer;
+  base::ScopedObservation<SkillRecordingService,
+                          SkillRecordingService::Observer>
+      observation(&observer);
+  observation.Observe(&service_);
+
+  // Pre-muting before `StartRecording()` notifies `OnMuteChanged(false)` after
+  // `OnRecordingStarted()` when a new session starts unmuted, and updates
+  // `OnAudioAvailabilityChanged(false)` when speech recognition is disabled.
+  EXPECT_CALL(observer, OnMuteChanged(true)).Times(1);
+  service_.SetMuted(true);
+  EXPECT_TRUE(service_.is_muted());
+
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(observer, OnRecordingStarted()).Times(1);
+    EXPECT_CALL(observer, OnMuteChanged(false)).Times(1);
+    EXPECT_CALL(observer, OnAudioAvailabilityChanged(false)).Times(1);
+  }
+  service_.StartRecording();
+  EXPECT_FALSE(service_.is_muted());
+  EXPECT_FALSE(service_.is_audio_available());
+
+  // `ToggleMute()` flips mute state, suppresses transcripts, and clamps
+  // `OnAudioLevelChanged` to `0.0f` while muted.
+  EXPECT_CALL(observer, OnMuteChanged(true)).Times(1);
+  service_.ToggleMute();
+  EXPECT_TRUE(service_.is_muted());
+
+  EXPECT_CALL(observer, OnAudioLevelChanged(0.0f)).Times(1);
+  service_.OnAudioLevelChangedForTesting(0.8f);
+  service_.OnTranscriptUpdateForTesting("muted transcript",
+                                        base::Milliseconds(100),
+                                        /*is_final=*/true);
+  EXPECT_TRUE(service_.artifacts().transcripts.empty());
+
+  EXPECT_CALL(observer, OnMuteChanged(false)).Times(1);
+  service_.ToggleMute();
+  EXPECT_FALSE(service_.is_muted());
+
+  EXPECT_CALL(observer, OnRecordingStopped(_)).Times(1);
+  service_.StopRecording();
 }
 }  // namespace
 }  // namespace context_hub

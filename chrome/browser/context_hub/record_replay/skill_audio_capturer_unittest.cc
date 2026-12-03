@@ -4,6 +4,8 @@
 
 #include "chrome/browser/context_hub/record_replay/skill_audio_capturer.h"
 
+#include <cmath>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -32,10 +34,10 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_features.h"
+#include "ash/constants/ash_features.h"  // nogncheck
 #include "base/test/scoped_feature_list.h"
-#include "chrome/browser/speech/cros_speech_recognition_service_factory.h"
-#include "components/soda/mock_soda_installer.h"
+#include "chrome/browser/speech/cros_speech_recognition_service_factory.h"  // nogncheck
+#include "components/soda/mock_soda_installer.h"  // nogncheck
 #else
 #include "chrome/browser/speech/speech_recognition_service_factory.h"
 #endif
@@ -132,6 +134,13 @@ class SkillAudioCapturerTest
     update_count_++;
   }
 
+  void OnAudioLevelChanged(float level) {
+    last_audio_level_ = level;
+    audio_level_count_++;
+  }
+
+  void OnAudioCaptureStopped() { capture_stopped_count_++; }
+
  protected:
 #if BUILDFLAG(IS_CHROMEOS)
   base::test::ScopedFeatureList scoped_feature_list_{
@@ -146,10 +155,19 @@ class SkillAudioCapturerTest
   base::TimeDelta last_timestamp_;
   bool last_is_final_ = false;
   int update_count_ = 0;
+  float last_audio_level_ = -1.0f;
+  int audio_level_count_ = 0;
+  int capture_stopped_count_ = 0;
   const raw_ref<speech::FakeSpeechRecognitionService> fake_speech_service_;
+  // `base::Unretained(this)` is safe because `capturer_` is a member of `this`
+  // and destroyed before `this`.
   SkillAudioCapturer capturer_{
       &profile_,
       base::BindRepeating(&SkillAudioCapturerTest::OnTranscriptUpdate,
+                          base::Unretained(this)),
+      base::BindRepeating(&SkillAudioCapturerTest::OnAudioLevelChanged,
+                          base::Unretained(this)),
+      base::BindRepeating(&SkillAudioCapturerTest::OnAudioCaptureStopped,
                           base::Unretained(this))};
 };
 
@@ -339,6 +357,148 @@ TEST_F(SkillAudioCapturerTest,
   raw_audio_system->ReplyWithInputStreamParameters(valid_params);
   EXPECT_FALSE(capturer_.is_recording());
   EXPECT_EQ(capturer_.audio_params_for_testing().sample_rate(), 16000);
+}
+
+TEST_F(SkillAudioCapturerTest, ComputesMultiChannelRmsAndRespectsMuteState) {
+  capturer_.Start();
+  ASSERT_TRUE(RunUntil([&] { return bind_recognizer_count_ == 1; }));
+  ASSERT_TRUE(bound_recognizer_);
+
+  // Right-channel-only stereo signal (`channel(0) == 0`, `channel(1) == 1.0`)
+  // plus non-finite/out-of-range samples must produce a finite clamped RMS.
+  std::unique_ptr<media::AudioBus> stereo_bus =
+      media::AudioBus::Create(/*channels=*/2, /*frames=*/2);
+  stereo_bus->channel(0)[0] = 0.0f;
+  stereo_bus->channel(0)[1] = std::numeric_limits<float>::quiet_NaN();
+  stereo_bus->channel(1)[0] = 1.0f;
+  stereo_bus->channel(1)[1] = 5.0f;  // Clamped to `1.0f`.
+  capturer_.OnAudioCapturedForTesting(std::move(stereo_bus),
+                                      base::TimeTicks::Now());
+  EXPECT_EQ(audio_level_count_, 1);
+  // Sum of squares across 4 samples `(0, NaN->0, 1, 1)` = `2.0 / 4 = 0.5`.
+  EXPECT_NEAR(last_audio_level_, std::sqrt(0.5f), 1e-4f);
+
+  // Muting immediately emits `0.0f` and suppresses captured audio and
+  // speech-recognition transcripts while still acknowledging IPC callbacks.
+  capturer_.SetMuted(true);
+  EXPECT_TRUE(capturer_.is_muted());
+  EXPECT_EQ(audio_level_count_, 2);
+  EXPECT_FLOAT_EQ(last_audio_level_, 0.0f);
+
+  std::unique_ptr<media::AudioBus> muted_bus =
+      media::AudioBus::Create(/*channels=*/1, /*frames=*/2);
+  muted_bus->channel(0)[0] = 1.0f;
+  muted_bus->channel(0)[1] = 1.0f;
+  capturer_.OnAudioCapturedForTesting(std::move(muted_bus),
+                                      base::TimeTicks::Now());
+  EXPECT_EQ(audio_level_count_, 2);
+
+  bound_recognizer_->SendSpeechRecognitionResult(
+      media::SpeechRecognitionResult("muted speech", /*is_final=*/true));
+  EXPECT_TRUE(
+      RunUntil([&] { return bound_recognizer_->is_capturing_audio(); }));
+  EXPECT_EQ(update_count_, 0);
+
+  // Unmuting resumes forwarding transcripts, and `Stop()` emits `0.0f`.
+  capturer_.SetMuted(false);
+  EXPECT_FALSE(capturer_.is_muted());
+  bound_recognizer_->SendSpeechRecognitionResult(
+      media::SpeechRecognitionResult("unmuted speech", /*is_final=*/true));
+  ASSERT_TRUE(RunUntil([&] { return update_count_ == 1; }));
+  EXPECT_EQ(last_text_, "unmuted speech");
+
+  capturer_.SetMuted(true);
+  capturer_.Stop();
+  EXPECT_FALSE(capturer_.is_muted());
+  EXPECT_FLOAT_EQ(last_audio_level_, 0.0f);
+  EXPECT_EQ(capture_stopped_count_, 1);
+}
+
+TEST_F(SkillAudioCapturerTest,
+       PreMutedStartDefersStreamUntilUnmutedAndNotifiesOnError) {
+  auto audio_system = std::make_unique<FakeAudioSystem>();
+  FakeAudioSystem* audio_system_ptr = audio_system.get();
+  capturer_.SetAudioSystemForTesting(std::move(audio_system));
+
+  capturer_.SetMuted(true);
+  capturer_.Start();
+  ASSERT_TRUE(RunUntil([&] { return bind_recognizer_count_ == 1; }));
+  ASSERT_TRUE(audio_system_ptr->has_pending_params_callback());
+  EXPECT_FALSE(capturer_.is_capturing_stream_for_testing());
+
+  audio_system_ptr->ReplyWithInputStreamParameters(media::AudioParameters(
+      media::AudioParameters::AUDIO_PCM_LOW_LATENCY,
+      media::ChannelLayoutConfig::Stereo(), /*sample_rate=*/48000,
+      /*frames_per_buffer=*/480));
+  EXPECT_FALSE(capturer_.is_capturing_stream_for_testing());
+
+  capturer_.SetMuted(false);
+  EXPECT_TRUE(capturer_.is_capturing_stream_for_testing());
+
+  // Muting and unmuting an active stream toggles capture `true -> false -> true`.
+  capturer_.SetMuted(true);
+  EXPECT_FALSE(capturer_.is_capturing_stream_for_testing());
+  capturer_.SetMuted(false);
+  EXPECT_TRUE(capturer_.is_capturing_stream_for_testing());
+
+  capturer_.OnSpeechRecognitionError();
+  EXPECT_FALSE(capturer_.is_recording());
+  EXPECT_FALSE(capturer_.is_capturing_stream_for_testing());
+  EXPECT_EQ(capture_stopped_count_, 1);
+}
+
+TEST_F(SkillAudioCapturerTest,
+       SurvivesReentrantDestructionFromAudioLevelCallback) {
+  // Re-entrant destruction during `OnAudioCaptured()`.
+  {
+    std::unique_ptr<SkillAudioCapturer> reentrant_capturer;
+    int stopped_count = 0;
+    reentrant_capturer = std::make_unique<SkillAudioCapturer>(
+        &profile_,
+        base::BindRepeating([](const std::string&, base::TimeDelta, bool) {}),
+        base::BindRepeating(
+            [](std::unique_ptr<SkillAudioCapturer>* capturer_ptr, float) {
+              capturer_ptr->reset();
+            },
+            &reentrant_capturer),
+        base::BindRepeating(
+            [](int* count) { ++(*count); }, &stopped_count));
+
+    reentrant_capturer->Start();
+    ASSERT_TRUE(RunUntil([&] { return bind_recognizer_count_ == 1; }));
+
+    std::unique_ptr<media::AudioBus> bus =
+        media::AudioBus::Create(/*channels=*/1, /*frames=*/2);
+    bus->channel(0)[0] = 0.5f;
+    bus->channel(0)[1] = 0.5f;
+    reentrant_capturer->OnAudioCapturedForTesting(std::move(bus),
+                                                  base::TimeTicks::Now());
+    EXPECT_EQ(reentrant_capturer, nullptr);
+    EXPECT_EQ(stopped_count, 0);
+  }
+
+  // Re-entrant destruction during `Stop()`.
+  {
+    std::unique_ptr<SkillAudioCapturer> reentrant_capturer;
+    int stopped_count = 0;
+    reentrant_capturer = std::make_unique<SkillAudioCapturer>(
+        &profile_,
+        base::BindRepeating([](const std::string&, base::TimeDelta, bool) {}),
+        base::BindRepeating(
+            [](std::unique_ptr<SkillAudioCapturer>* capturer_ptr, float) {
+              capturer_ptr->reset();
+            },
+            &reentrant_capturer),
+        base::BindRepeating(
+            [](int* count) { ++(*count); }, &stopped_count));
+
+    reentrant_capturer->Start();
+    ASSERT_TRUE(RunUntil([&] { return bind_recognizer_count_ == 2; }));
+
+    reentrant_capturer->Stop();
+    EXPECT_EQ(reentrant_capturer, nullptr);
+    EXPECT_EQ(stopped_count, 0);
+  }
 }
 
 }  // namespace

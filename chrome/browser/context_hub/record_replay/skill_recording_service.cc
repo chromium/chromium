@@ -152,6 +152,13 @@ void SkillRecordingService::Observer::OnTranscriptUpdate(
     base::TimeDelta timestamp,
     bool is_final) {}
 
+void SkillRecordingService::Observer::OnAudioLevelChanged(float level) {}
+
+void SkillRecordingService::Observer::OnMuteChanged(bool is_muted) {}
+
+void SkillRecordingService::Observer::OnAudioAvailabilityChanged(
+    bool is_available) {}
+
 void SkillRecordingService::Observer::OnRecordingStarted() {}
 
 void SkillRecordingService::Observer::OnActionUpdated(
@@ -189,6 +196,8 @@ void SkillRecordingService::StartRecording() {
   }
   artifacts_ = RecordingArtifacts();
   start_time_ = base::TimeTicks::Now();
+  const bool mute_changed = is_muted_;
+  is_muted_ = false;
   scoped_accessibility_mode_ =
       content::BrowserAccessibilityState::GetInstance()
           ->CreateScopedModeForBrowserContext(
@@ -214,10 +223,27 @@ void SkillRecordingService::StartRecording() {
     audio_capturer_ = std::make_unique<SkillAudioCapturer>(
         &profile_.get(),
         base::BindRepeating(&SkillRecordingService::OnTranscriptUpdate,
+                            base::Unretained(this)),
+        base::BindRepeating(&SkillRecordingService::OnAudioLevelChanged,
+                            base::Unretained(this)),
+        base::BindRepeating(&SkillRecordingService::OnAudioCaptureStopped,
                             base::Unretained(this)));
   }
+  audio_capturer_->SetMuted(is_muted_);
   audio_capturer_->Start();
+  const bool new_audio_available = audio_capturer_->is_recording();
+  const bool audio_available_changed =
+      is_audio_available_ != new_audio_available;
+  is_audio_available_ = new_audio_available;
+
   observers_.Notify(&Observer::OnRecordingStarted);
+  if (is_recording() && mute_changed) {
+    observers_.Notify(&Observer::OnMuteChanged, is_muted_);
+  }
+  if (is_recording() && audio_available_changed) {
+    observers_.Notify(&Observer::OnAudioAvailabilityChanged,
+                      is_audio_available_);
+  }
   if (is_recording()) {
     ShowHudForBrowser(GetLastActiveNormalBrowser(*profile_));
   }
@@ -247,6 +273,25 @@ void SkillRecordingService::StopRecording() {
   }
 
   observers_.Notify(&Observer::OnRecordingStopped, artifacts_);
+}
+
+void SkillRecordingService::SetMuted(bool muted) {
+  if (is_shut_down_ || is_muted_ == muted) {
+    return;
+  }
+  is_muted_ = muted;
+  if (audio_capturer_) {
+    audio_capturer_->SetMuted(is_muted_);
+  } else if (is_muted_ && is_recording()) {
+    OnAudioLevelChanged(0.0f);
+  }
+  if (!is_shut_down_) {
+    observers_.Notify(&Observer::OnMuteChanged, is_muted_);
+  }
+}
+
+void SkillRecordingService::ToggleMute() {
+  SetMuted(!is_muted_);
 }
 
 void SkillRecordingService::CaptureAction(
@@ -448,6 +493,14 @@ void SkillRecordingService::OnTranscriptUpdateForTesting(
   OnTranscriptUpdate(text, timestamp, is_final);
 }
 
+void SkillRecordingService::OnAudioLevelChangedForTesting(float level) {
+  OnAudioLevelChanged(level);
+}
+
+void SkillRecordingService::OnAudioCaptureStoppedForTesting() {
+  OnAudioCaptureStopped();
+}
+
 page_content_annotations::FetchPageContextResultCallback
 SkillRecordingService::BindScreenshotCapturedCallbackForTesting(
     size_t action_index) {
@@ -470,6 +523,7 @@ void SkillRecordingService::ShowHudForBrowser(BrowserWindowInterface* browser) {
       new_anchor,
       base::BindRepeating(&SkillRecordingService::StopRecording,
                           weak_ptr_factory_.GetWeakPtr()),
+      this,
       base::BindOnce(&SkillRecordingService::OnHudWidgetClosed,
                      hud_weak_ptr_factory_.GetWeakPtr()));
   if (hud_) {
@@ -529,10 +583,25 @@ void SkillRecordingService::DestroyClosingHudWidgets() {
   closing_huds.clear();
 }
 
+void SkillRecordingService::SetAudioAvailable(bool is_available) {
+  if (is_audio_available_ == is_available) {
+    return;
+  }
+  is_audio_available_ = is_available;
+  observers_.Notify(&Observer::OnAudioAvailabilityChanged, is_audio_available_);
+}
+
+void SkillRecordingService::OnAudioCaptureStopped() {
+  if (!is_recording()) {
+    return;
+  }
+  SetAudioAvailable(false);
+}
+
 void SkillRecordingService::OnTranscriptUpdate(const std::string& text,
                                                base::TimeDelta timestamp,
                                                bool is_final) {
-  if (!is_recording()) {
+  if (!is_recording() || is_muted_) {
     return;
   }
   if (is_final && artifacts_.transcripts.size() <
@@ -544,6 +613,11 @@ void SkillRecordingService::OnTranscriptUpdate(const std::string& text,
     }
   }
   observers_.Notify(&Observer::OnTranscriptUpdate, text, timestamp, is_final);
+}
+
+void SkillRecordingService::OnAudioLevelChanged(float level) {
+  const float effective_level = is_muted_ ? 0.0f : level;
+  observers_.Notify(&Observer::OnAudioLevelChanged, effective_level);
 }
 
 page_content_annotations::FetchPageContextResultCallback
