@@ -6,19 +6,26 @@
 
 #import <algorithm>
 #import <memory>
+#import <set>
 
+#import "base/check.h"
 #import "base/command_line.h"
 #import "base/memory/scoped_refptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "base/notreached.h"
+#import "base/strings/strcat.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/time/time.h"
+#import "components/application_locale_storage/application_locale_storage.h"
+#import "components/google/core/common/google_util.h"
 #import "components/keyed_service/core/service_access_type.h"
 #import "components/password_manager/core/browser/insecure_credentials_helper.h"
+#import "components/password_manager/core/browser/password_reuse_manager.h"
 #import "components/password_manager/core/browser/password_store/password_store_interface.h"
 #import "components/password_manager/core/browser/ui/password_check_referrer.h"
+#import "components/prefs/pref_change_registrar.h"
 #import "components/prefs/pref_service.h"
 #import "components/safe_browsing/core/browser/metrics_collector/safe_browsing_metrics_collector.h"
 #import "components/safe_browsing/core/browser/user_population.h"
@@ -40,6 +47,7 @@
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_account_password_store_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_profile_password_store_factory.h"
+#import "ios/chrome/browser/safe_browsing/model/features.h"
 #import "ios/chrome/browser/safe_browsing/model/user_population_helper.h"
 #import "ios/chrome/browser/safe_browsing/model/verdict_cache_manager_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -54,6 +62,7 @@
 #import "ios/web/public/web_state.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "url/gurl.h"
+#import "url/url_util.h"
 
 using base::RecordAction;
 using base::UserMetricsAction;
@@ -131,6 +140,42 @@ std::unique_ptr<UserEventSpecifics> GetUserEventSpecifics(
       GetLastCommittedNavigationTimestamp(web_state));
 }
 
+// Returns true if `password_type` is supported for modal warnings on iOS.
+bool IsSupportedWarningAccountType(ReusedPasswordAccountType password_type) {
+  switch (password_type.account_type()) {
+    case ReusedPasswordAccountType::SAVED_PASSWORD:
+    case ReusedPasswordAccountType::NON_GAIA_ENTERPRISE:
+      return true;
+    case ReusedPasswordAccountType::UNKNOWN:
+    case ReusedPasswordAccountType::GSUITE:
+    case ReusedPasswordAccountType::GMAIL:
+    default:
+      return false;
+  }
+}
+
+// Records UMA metrics when the user clicks the change password action in the
+// password protection modal warning.
+void RecordChangePasswordAction(ReusedPasswordAccountType password_type) {
+  RecordAction(UserMetricsAction(
+      "PasswordProtection.ModalWarning.ChangePasswordButtonClicked"));
+  switch (password_type.account_type()) {
+    case ReusedPasswordAccountType::NON_GAIA_ENTERPRISE:
+      RecordAction(UserMetricsAction(
+          "PasswordProtection.NonGaiaEnterprise.ChangePasswordButtonClicked"));
+      break;
+    case ReusedPasswordAccountType::SAVED_PASSWORD:
+      password_manager::LogPasswordCheckReferrer(
+          password_manager::PasswordCheckReferrer::kPhishGuardDialog);
+      break;
+    case ReusedPasswordAccountType::UNKNOWN:
+    case ReusedPasswordAccountType::GSUITE:
+    case ReusedPasswordAccountType::GMAIL:
+    default:
+      NOTREACHED();
+  }
+}
+
 }  // namespace
 
 ChromePasswordProtectionService::ChromePasswordProtectionService(
@@ -139,6 +184,7 @@ ChromePasswordProtectionService::ChromePasswordProtectionService(
     history::HistoryService* history_service,
     safe_browsing::SafeBrowsingMetricsCollector*
         safe_browsing_metrics_collector,
+    password_manager::PasswordReuseManager* password_reuse_manager,
     ChangePhishedCredentialsCallback add_phished_credentials,
     ChangePhishedCredentialsCallback remove_phished_credentials)
     : safe_browsing::PasswordProtectionService(
@@ -152,13 +198,40 @@ ChromePasswordProtectionService::ChromePasswordProtectionService(
           /*try_token_fetch=*/false,
           safe_browsing_metrics_collector),
       profile_(profile),
+      password_reuse_manager_(password_reuse_manager),
       add_phished_credentials_(std::move(add_phished_credentials)),
-      remove_phished_credentials_(std::move(remove_phished_credentials)) {}
+      remove_phished_credentials_(std::move(remove_phished_credentials)) {
+  if (IsEnterprisePasswordProtectionIOSEnabled()) {
+    CHECK(password_reuse_manager_);
+    pref_change_registrar_.Init(GetPrefs());
+    pref_change_registrar_.Add(
+        prefs::kPasswordProtectionLoginURLs,
+        base::BindRepeating(
+            &ChromePasswordProtectionService::OnEnterprisePasswordUrlChanged,
+            base::Unretained(this)));
+    pref_change_registrar_.Add(
+        prefs::kPasswordProtectionChangePasswordURL,
+        base::BindRepeating(
+            &ChromePasswordProtectionService::OnEnterprisePasswordUrlChanged,
+            base::Unretained(this)));
+  }
+}
 
 ChromePasswordProtectionService::~ChromePasswordProtectionService() = default;
 
-// Removes ShowWarningCallbacks after requests have finished, even if they were
-// not called.
+void ChromePasswordProtectionService::Shutdown() {
+  pref_change_registrar_.RemoveAll();
+  CancelPendingRequests();
+  show_warning_callbacks_.clear();
+  warning_requests_.clear();
+  weak_factory_.InvalidateWeakPtrs();
+  password_reuse_manager_ = nullptr;
+  profile_ = nullptr;
+}
+
+// Removes `show_warning_callbacks_` entries after requests finish, and removes
+// canceled warning requests from `warning_requests_` so destroyed `WebState`s
+// do not leave dangling pointers.
 void ChromePasswordProtectionService::RequestFinished(
     safe_browsing::PasswordProtectionRequest* request,
     RequestOutcome outcome,
@@ -167,6 +240,11 @@ void ChromePasswordProtectionService::RequestFinished(
   PasswordProtectionService::RequestFinished(request, outcome,
                                              std::move(response));
   show_warning_callbacks_.erase(request);
+  if (outcome == RequestOutcome::CANCELED) {
+    std::erase_if(warning_requests_, [request](const auto& warning_request) {
+      return warning_request.get() == request;
+    });
+  }
 }
 
 void ChromePasswordProtectionService::ShowModalWarning(
@@ -176,8 +254,10 @@ void ChromePasswordProtectionService::ShowModalWarning(
     ReusedPasswordAccountType password_type) {
   safe_browsing::PasswordProtectionRequestIOS* request_ios =
       static_cast<safe_browsing::PasswordProtectionRequestIOS*>(request);
+  web::WebState* web_state = request_ios->web_state();
+  CHECK(web_state);
   // Don't show warning again if there is already a modal warning showing.
-  if (IsModalWarningShowingInWebState(request_ios->web_state())) {
+  if (IsModalWarningShowingInWebState(web_state)) {
     return;
   }
 
@@ -188,13 +268,17 @@ void ChromePasswordProtectionService::ShowModalWarning(
                                                        request->username());
     const std::u16string warning_text =
         GetWarningDetailText(reused_password_account_type);
+    const GURL change_password_url =
+        reused_password_account_type.account_type() ==
+                ReusedPasswordAccountType::NON_GAIA_ENTERPRISE
+            ? GetEnterpriseChangePasswordURL()
+            : GURL();
+    base::WeakPtr<web::WebState> weak_web_state = web_state->GetWeakPtr();
     // Partial bind WebState and password_type.
     auto completion_callback = base::BindOnce(
         &ChromePasswordProtectionService::OnUserAction,
-        weak_factory_.GetWeakPtr(), request_ios->web_state(), password_type);
-    // Enterprise `change_password_url` resolution is omitted from this
-    // plumbing change; pass an empty `GURL()` for saved-password warnings.
-    std::move(callback).Run(warning_text, GURL(),
+        weak_factory_.GetWeakPtr(), weak_web_state, password_type);
+    std::move(callback).Run(warning_text, change_password_url,
                             std::move(completion_callback));
   }
 }
@@ -205,7 +289,7 @@ void ChromePasswordProtectionService::CacheVerdict(
     ReusedPasswordAccountType password_type,
     const LoginReputationClientResponse& verdict,
     const base::Time& receive_time) {
-  if (!CanGetReputationOfURL(url) || IsIncognito()) {
+  if (!profile_ || !CanGetReputationOfURL(url) || IsIncognito()) {
     return;
   }
   VerdictCacheManagerFactory::GetForProfile(profile_)->CachePhishGuardVerdict(
@@ -218,6 +302,9 @@ ChromePasswordProtectionService::GetCachedVerdict(
     LoginReputationClientRequest::TriggerType trigger_type,
     ReusedPasswordAccountType password_type,
     LoginReputationClientResponse* out_response) {
+  if (!profile_) {
+    return LoginReputationClientResponse::VERDICT_TYPE_UNSPECIFIED;
+  }
   if (HasArtificialCachedVerdict() ||
       (url.is_valid() && CanGetReputationOfURL(url))) {
     return VerdictCacheManagerFactory::GetForProfile(profile_)
@@ -229,6 +316,9 @@ ChromePasswordProtectionService::GetCachedVerdict(
 
 int ChromePasswordProtectionService::GetStoredVerdictCount(
     LoginReputationClientRequest::TriggerType trigger_type) {
+  if (!profile_) {
+    return 0;
+  }
   return VerdictCacheManagerFactory::GetForProfile(profile_)
       ->GetStoredPhishGuardVerdictCount(trigger_type);
 }
@@ -301,6 +391,9 @@ RequestOutcome ChromePasswordProtectionService::GetPingNotSentReason(
     const GURL& url,
     ReusedPasswordAccountType password_type) {
   DCHECK(!CanSendPing(trigger_type, url, password_type));
+  if (!profile_) {
+    return RequestOutcome::SERVICE_DESTROYED;
+  }
   if (IsInExcludedCountry()) {
     return RequestOutcome::EXCLUDED_COUNTRY;
   }
@@ -317,7 +410,7 @@ RequestOutcome ChromePasswordProtectionService::GetPingNotSentReason(
           safe_browsing::PASSWORD_PROTECTION_OFF) {
     return RequestOutcome::TURNED_OFF_BY_ADMIN;
   }
-  PrefService* prefs = profile_->GetPrefs();
+  PrefService* prefs = GetPrefs();
   if (safe_browsing::IsURLAllowlistedByPolicy(url, *prefs)) {
     return RequestOutcome::MATCHED_ENTERPRISE_ALLOWLIST;
   }
@@ -353,16 +446,23 @@ ChromePasswordProtectionService::GetPasswordProtectionWarningTriggerPref(
       ReusedPasswordAccountType::SAVED_PASSWORD) {
     return safe_browsing::PHISHING_REUSE;
   }
+  if (!profile_) {
+    return safe_browsing::PASSWORD_PROTECTION_OFF;
+  }
 
+  PrefService* prefs = GetPrefs();
   bool is_policy_managed =
-      GetPrefs()->HasPrefPath(prefs::kPasswordProtectionWarningTrigger);
+      prefs->HasPrefPath(prefs::kPasswordProtectionWarningTrigger);
   PasswordProtectionTrigger trigger_level =
       static_cast<PasswordProtectionTrigger>(
-          GetPrefs()->GetInteger(prefs::kPasswordProtectionWarningTrigger));
+          prefs->GetInteger(prefs::kPasswordProtectionWarningTrigger));
   return is_policy_managed ? trigger_level : safe_browsing::PHISHING_REUSE;
 }
 
 AccountInfo ChromePasswordProtectionService::GetAccountInfo() const {
+  if (!profile_) {
+    return AccountInfo();
+  }
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile_);
   if (!identity_manager) {
@@ -374,6 +474,9 @@ AccountInfo ChromePasswordProtectionService::GetAccountInfo() const {
 
 AccountInfo ChromePasswordProtectionService::GetAccountInfoForUsername(
     const std::string& username) const {
+  if (!profile_) {
+    return AccountInfo();
+  }
   auto* identity_manager = IdentityManagerFactory::GetForProfile(profile_);
   if (!identity_manager) {
     return AccountInfo();
@@ -428,21 +531,33 @@ bool ChromePasswordProtectionService::CanSendSamplePing() {
 bool ChromePasswordProtectionService::IsPingingEnabled(
     LoginReputationClientRequest::TriggerType trigger_type,
     ReusedPasswordAccountType password_type) {
-  if (!IsSafeBrowsingEnabled()) {
+  if (trigger_type != LoginReputationClientRequest::PASSWORD_REUSE_EVENT ||
+      !IsSafeBrowsingEnabled()) {
     return false;
   }
 
-  // Currently, pinging is only enabled for saved passwords reuse events in iOS.
-  if (trigger_type == LoginReputationClientRequest::PASSWORD_REUSE_EVENT &&
-      password_type.account_type() ==
-          ReusedPasswordAccountType::SAVED_PASSWORD) {
-    return true;
+  switch (password_type.account_type()) {
+    case ReusedPasswordAccountType::SAVED_PASSWORD:
+      return true;
+    case ReusedPasswordAccountType::NON_GAIA_ENTERPRISE: {
+      if (!IsEnterprisePasswordProtectionIOSEnabled()) {
+        return false;
+      }
+      const PasswordProtectionTrigger trigger =
+          GetPasswordProtectionWarningTriggerPref(password_type);
+      return trigger != safe_browsing::PASSWORD_PROTECTION_OFF &&
+             trigger != safe_browsing::PASSWORD_REUSE;
+    }
+    case ReusedPasswordAccountType::UNKNOWN:
+    case ReusedPasswordAccountType::GSUITE:
+    case ReusedPasswordAccountType::GMAIL:
+    default:
+      return false;
   }
-  return false;
 }
 
 bool ChromePasswordProtectionService::IsIncognito() {
-  return profile_->IsOffTheRecord();
+  return profile_ && profile_->IsOffTheRecord();
 }
 
 bool ChromePasswordProtectionService::IsExtendedReporting() {
@@ -451,6 +566,9 @@ bool ChromePasswordProtectionService::IsExtendedReporting() {
 }
 
 bool ChromePasswordProtectionService::IsPrimaryAccountSyncingHistory() const {
+  if (!profile_) {
+    return false;
+  }
   syncer::SyncService* sync = SyncServiceFactory::GetForProfile(profile_);
   return sync &&
          sync->GetActiveDataTypes().Has(syncer::HISTORY_DELETE_DIRECTIVES) &&
@@ -533,7 +651,7 @@ void ChromePasswordProtectionService::MaybeLogPasswordReuseDetectedEvent(
     web::WebState* web_state) {
   DCHECK_CURRENTLY_ON(web::WebThread::UI);
 
-  if (IsIncognito()) {
+  if (!profile_ || IsIncognito()) {
     return;
   }
 
@@ -564,7 +682,7 @@ void ChromePasswordProtectionService::MaybeLogPasswordReuseDialogInteraction(
     InteractionResult interaction_result) {
   DCHECK_CURRENTLY_ON(web::WebThread::UI);
 
-  if (IsIncognito()) {
+  if (!profile_ || IsIncognito()) {
     return;
   }
 
@@ -590,9 +708,52 @@ void ChromePasswordProtectionService::MaybeLogPasswordReuseDialogInteraction(
 
 std::u16string ChromePasswordProtectionService::GetWarningDetailText(
     ReusedPasswordAccountType password_type) const {
-  DCHECK(password_type.account_type() ==
-         ReusedPasswordAccountType::SAVED_PASSWORD);
-  return l10n_util::GetStringUTF16(IDS_PAGE_INFO_CHANGE_PASSWORD_DETAILS_SAVED);
+  CHECK(IsSupportedWarningAccountType(password_type));
+  switch (password_type.account_type()) {
+    case ReusedPasswordAccountType::NON_GAIA_ENTERPRISE:
+      return l10n_util::GetStringUTF16(
+          IDS_PAGE_INFO_CHANGE_PASSWORD_DETAILS_ENTERPRISE);
+    case ReusedPasswordAccountType::SAVED_PASSWORD:
+      return l10n_util::GetStringUTF16(
+          IDS_PAGE_INFO_CHANGE_PASSWORD_DETAILS_SAVED);
+    case ReusedPasswordAccountType::UNKNOWN:
+    case ReusedPasswordAccountType::GSUITE:
+    case ReusedPasswordAccountType::GMAIL:
+    default:
+      NOTREACHED();
+  }
+}
+
+GURL ChromePasswordProtectionService::GetEnterpriseChangePasswordURL() const {
+  if (!profile_) {
+    return GURL();
+  }
+  GURL enterprise_change_password_url =
+      safe_browsing::GetPasswordProtectionChangePasswordURLPref(*GetPrefs());
+  if (!enterprise_change_password_url.is_empty()) {
+    return enterprise_change_password_url;
+  }
+  return GetDefaultChangePasswordURL();
+}
+
+GURL ChromePasswordProtectionService::GetDefaultChangePasswordURL() const {
+  if (!profile_) {
+    return GURL();
+  }
+  const AccountInfo account_info = GetAccountInfo();
+  std::string account_email(account_info.GetEmail());
+  std::string account_url =
+      "https://myaccount.google.com/signinoptions/"
+      "password?utm_source=Google&utm_campaign=PhishGuard";
+  GURL change_password_url = GURL(base::StrCat(
+      {"https://accounts.google.com/AccountChooser?Email=",
+       url::UriComponentEncoder(account_email).view(),
+       "&continue=", url::UriComponentEncoder(account_url).view()}));
+  return google_util::AppendGoogleLocaleParam(
+      change_password_url, std::string(GetApplicationContext()
+                                           ->GetApplicationLocaleStorage()
+                                           ->GetTag()
+                                           .tag_string()));
 }
 
 void ChromePasswordProtectionService::StartRequest(
@@ -611,26 +772,21 @@ void ChromePasswordProtectionService::StartRequest(
           web_state, main_frame_url, web_state->GetContentsMimeType(), username,
           password_type, matching_reused_credentials, trigger_type,
           password_field_exists, this, GetRequestTimeoutInMS()));
-  request->Start();
   show_warning_callbacks_[request.get()] = std::move(show_warning_callback);
-  pending_requests_.insert(std::move(request));
+  pending_requests_.insert(request);
+  request->Start();
 }
 
 void ChromePasswordProtectionService::OnUserAction(
-    web::WebState* web_state,
+    base::WeakPtr<web::WebState> web_state,
     ReusedPasswordAccountType password_type,
     WarningAction action) {
-  // Only SAVED_PASSWORD is supported in iOS.
-  DCHECK_EQ(ReusedPasswordAccountType::SAVED_PASSWORD,
-            password_type.account_type());
+  CHECK(IsSupportedWarningAccountType(password_type));
   LogWarningAction(safe_browsing::WarningUIType::MODAL_DIALOG, action,
                    password_type);
   switch (action) {
     case WarningAction::CHANGE_PASSWORD:
-      RecordAction(UserMetricsAction(
-          "PasswordProtection.ModalWarning.ChangePasswordButtonClicked"));
-      password_manager::LogPasswordCheckReferrer(
-          password_manager::PasswordCheckReferrer::kPhishGuardDialog);
+      RecordChangePasswordAction(password_type);
       break;
     case WarningAction::CLOSE:
       RecordAction(
@@ -639,7 +795,9 @@ void ChromePasswordProtectionService::OnUserAction(
     default:
       NOTREACHED();
   }
-  RemoveWarningRequestsByWebState(web_state);
+  if (web_state) {
+    RemoveWarningRequestsByWebState(web_state.get());
+  }
 }
 
 bool ChromePasswordProtectionService::IsModalWarningShowingInWebState(
@@ -671,6 +829,9 @@ void ChromePasswordProtectionService::RemoveWarningRequestsByWebState(
 void ChromePasswordProtectionService::FillUserPopulation(
     const GURL& main_frame_url,
     LoginReputationClientRequest* request_proto) {
+  if (!profile_) {
+    return;
+  }
   *request_proto->mutable_population() = GetUserPopulationForProfile(profile_);
 
   safe_browsing::VerdictCacheManager* cache_manager =
@@ -716,9 +877,14 @@ ChromePasswordProtectionService::GetAccountPasswordStore() const {
 }
 
 PrefService* ChromePasswordProtectionService::GetPrefs() const {
-  return profile_->GetPrefs();
+  return profile_ ? profile_->GetPrefs() : nullptr;
 }
 
 bool ChromePasswordProtectionService::IsSafeBrowsingEnabled() {
-  return ::safe_browsing::IsSafeBrowsingEnabled(*GetPrefs());
+  return profile_ && ::safe_browsing::IsSafeBrowsingEnabled(*GetPrefs());
+}
+
+void ChromePasswordProtectionService::OnEnterprisePasswordUrlChanged() {
+  CHECK(IsEnterprisePasswordProtectionIOSEnabled());
+  password_reuse_manager_->ScheduleEnterprisePasswordURLUpdate();
 }

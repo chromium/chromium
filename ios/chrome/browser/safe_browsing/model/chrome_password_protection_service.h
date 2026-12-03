@@ -15,14 +15,11 @@
 #import "components/keyed_service/core/keyed_service.h"
 #import "components/password_manager/core/browser/insecure_credentials_helper.h"
 #import "components/password_manager/core/browser/password_reuse_detector.h"
+#import "components/prefs/pref_change_registrar.h"
 #import "components/safe_browsing/core/browser/password_protection/metrics_util.h"
 #import "components/safe_browsing/core/common/proto/csd.pb.h"
 #import "components/safe_browsing/ios/browser/password_protection/password_protection_service.h"
 #import "components/sync/protocol/gaia_password_reuse.pb.h"
-
-namespace password_manager {
-class PasswordStoreInterface;
-}
 
 class GURL;
 class PrefService;
@@ -34,7 +31,8 @@ class HistoryService;
 }
 
 namespace password_manager {
-class PasswordStore;
+class PasswordReuseManager;
+class PasswordStoreInterface;
 }  // namespace password_manager
 
 namespace safe_browsing {
@@ -59,11 +57,15 @@ class ChromePasswordProtectionService
       history::HistoryService* history_service,
       safe_browsing::SafeBrowsingMetricsCollector*
           safe_browsing_metrics_collector,
+      password_manager::PasswordReuseManager* password_reuse_manager,
       ChangePhishedCredentialsCallback add_phished_credentials =
           base::BindRepeating(&password_manager::AddPhishedCredentials),
       ChangePhishedCredentialsCallback remove_phished_credentials =
           base::BindRepeating(&password_manager::RemovePhishedCredentials));
   ~ChromePasswordProtectionService() override;
+
+  // KeyedService:
+  void Shutdown() override;
 
   // PasswordProtectionServiceBase:
   void RequestFinished(
@@ -209,6 +211,20 @@ class ChromePasswordProtectionService
   std::u16string GetWarningDetailText(
       safe_browsing::ReusedPasswordAccountType password_type) const;
 
+ protected:
+  FRIEND_TEST_ALL_PREFIXES(ChromePasswordProtectionServiceTest,
+                           VerifySendsPingForAboutBlank);
+  FRIEND_TEST_ALL_PREFIXES(ChromePasswordProtectionServiceTest,
+                           VerifyEnterpriseChangePasswordURL);
+  FRIEND_TEST_ALL_PREFIXES(
+      ChromePasswordProtectionServiceTest,
+      WebStateDestroyedWhileModalWarningShowingCleansUpWarningRequest);
+
+  void FillUserPopulation(
+      const GURL& main_frame_url,
+      safe_browsing::LoginReputationClientRequest* request_proto) override;
+
+ private:
   // Creates, starts, and tracks a new request.
   void StartRequest(
       web::WebState* web_state,
@@ -222,20 +238,18 @@ class ChromePasswordProtectionService
       safe_browsing::PasswordProtectionService::ShowWarningCallback
           show_warning_callback);
 
+  // Returns the enterprise change password URL from prefs if set, or falls
+  // back to the default GAIA change password URL.
+  GURL GetEnterpriseChangePasswordURL() const;
+
+  // Returns the default GAIA change password URL for the primary account.
+  GURL GetDefaultChangePasswordURL() const;
+
   // Called when user interacts with password protection UIs.
-  void OnUserAction(web::WebState* web_state,
+  void OnUserAction(base::WeakPtr<web::WebState> web_state,
                     safe_browsing::ReusedPasswordAccountType password_type,
                     safe_browsing::WarningAction action);
 
- protected:
-  FRIEND_TEST_ALL_PREFIXES(ChromePasswordProtectionServiceTest,
-                           VerifySendsPingForAboutBlank);
-
-  void FillUserPopulation(
-      const GURL& main_frame_url,
-      safe_browsing::LoginReputationClientRequest* request_proto) override;
-
- private:
   // Returns true if the `web_state` is already showing a warning dialog.
   bool IsModalWarningShowingInWebState(web::WebState* web_state);
   // Removes all warning requests for `web_state`.
@@ -258,12 +272,22 @@ class ChromePasswordProtectionService
   // Returns whether `profile_` has safe browsing service enabled.
   bool IsSafeBrowsingEnabled();
 
+  // Called when an enterprise password URL preference changes.
+  void OnEnterprisePasswordUrlChanged();
+
   // Lookup for a callback for showing a warning for a given request.
   std::map<safe_browsing::PasswordProtectionRequest*,
            safe_browsing::PasswordProtectionService::ShowWarningCallback>
       show_warning_callbacks_;
 
   raw_ptr<ProfileIOS> profile_;
+  // Non-owning pointer to the profile's password reuse manager; non-null when
+  // `kEnterprisePasswordProtectionIOS` is enabled and cleared in `Shutdown()`.
+  raw_ptr<password_manager::PasswordReuseManager> password_reuse_manager_;
+  // Observes `prefs::kPasswordProtectionLoginURLs` and
+  // `prefs::kPasswordProtectionChangePasswordURL` when
+  // `kEnterprisePasswordProtectionIOS` is enabled; cleared in `Shutdown()`.
+  PrefChangeRegistrar pref_change_registrar_;
 
   // Calls `password_manager::AddPhishedCredentials`. Used to facilitate
   // testing.

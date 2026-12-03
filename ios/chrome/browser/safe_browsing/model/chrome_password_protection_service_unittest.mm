@@ -11,13 +11,18 @@
 #import "base/memory/raw_ptr.h"
 #import "base/memory/scoped_refptr.h"
 #import "base/strings/utf_string_conversions.h"
+#import "base/test/metrics/user_action_tester.h"
 #import "base/test/mock_callback.h"
+#import "base/test/scoped_feature_list.h"
+#import "base/test/test_future.h"
 #import "base/values.h"
+#import "components/password_manager/core/browser/mock_password_reuse_manager.h"
 #import "components/password_manager/core/browser/password_manager_metrics_util.h"
 #import "components/password_manager/core/browser/password_manager_test_utils.h"
 #import "components/password_manager/core/browser/password_reuse_detector.h"
 #import "components/password_manager/core/browser/password_store/mock_password_store_interface.h"
 #import "components/prefs/pref_service.h"
+#import "components/safe_browsing/core/browser/db/test_database_manager.h"
 #import "components/safe_browsing/core/browser/password_protection/metrics_util.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #import "components/signin/public/base/consent_level.h"
@@ -28,7 +33,9 @@
 #import "components/sync/protocol/gaia_password_reuse.pb.h"
 #import "components/sync_user_events/fake_user_event_service.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
+#import "ios/chrome/browser/passwords/model/ios_chrome_password_reuse_manager_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_profile_password_store_factory.h"
+#import "ios/chrome/browser/safe_browsing/model/features.h"
 #import "ios/chrome/browser/safe_browsing/model/safe_browsing_metrics_collector_factory.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/sync/model/ios_user_event_service_factory.h"
@@ -61,6 +68,9 @@ using signin::constants::kNoHostedDomainFound;
 namespace {
 
 const char kTestEmail[] = "foo@example.com";
+constexpr char kChangePasswordURL[] =
+    "https://mydomain.com/change_password.html";
+constexpr char kPhishingURL[] = "https://evil.example.com/login";
 
 const unsigned int kMinute = 60;
 const unsigned int kDay = 24 * 60 * kMinute;
@@ -87,6 +97,22 @@ constexpr struct {
     {RequestOutcome::DISABLED_DUE_TO_USER_POPULATION,
      PasswordReuseLookup::REQUEST_FAILURE}};
 
+// Database manager that marks all URLs as unchecked so
+// `PasswordProtectionRequest` proceeds immediately to cached verdict lookup in
+// unit tests.
+class UncheckedSafeBrowsingDatabaseManager
+    : public safe_browsing::TestSafeBrowsingDatabaseManager {
+ public:
+  UncheckedSafeBrowsingDatabaseManager()
+      : safe_browsing::TestSafeBrowsingDatabaseManager(
+            base::SequencedTaskRunner::GetCurrentDefault()) {}
+
+  bool CanCheckUrl(const GURL& url) const override { return false; }
+
+ protected:
+  ~UncheckedSafeBrowsingDatabaseManager() override = default;
+};
+
 }  // namespace
 
 class FakeChromePasswordProtectionService
@@ -98,12 +124,14 @@ class FakeChromePasswordProtectionService
       history::HistoryService* history_service,
       safe_browsing::SafeBrowsingMetricsCollector*
           safe_browsing_metrics_collector,
+      password_manager::PasswordReuseManager* password_reuse_manager,
       ChangePhishedCredentialsCallback add_phished_credentials,
       ChangePhishedCredentialsCallback remove_phished_credentials)
       : ChromePasswordProtectionService(sb_service,
                                         profile,
                                         history_service,
                                         safe_browsing_metrics_collector,
+                                        password_reuse_manager,
                                         add_phished_credentials,
                                         remove_phished_credentials),
         is_incognito_(false),
@@ -148,6 +176,10 @@ class ChromePasswordProtectionServiceTest : public PlatformTest {
         base::BindOnce(&password_manager::BuildPasswordStoreInterface<
                        password_manager::MockPasswordStoreInterface>));
     builder.AddTestingFactory(
+        IOSChromePasswordReuseManagerFactory::GetInstance(),
+        base::BindOnce(&std::make_unique<testing::NiceMock<
+                           password_manager::MockPasswordReuseManager>>));
+    builder.AddTestingFactory(
         IOSUserEventServiceFactory::GetInstance(),
         base::BindOnce(&std::make_unique<syncer::FakeUserEventService>));
     profile_ = std::move(builder).Build();
@@ -163,6 +195,7 @@ class ChromePasswordProtectionServiceTest : public PlatformTest {
         safe_browsing_service_.get(), profile_.get(),
         ios::HistoryServiceFactory::GetForProfile(profile_.get()),
         SafeBrowsingMetricsCollectorFactory::GetForProfile(profile_.get()),
+        IOSChromePasswordReuseManagerFactory::GetForProfile(profile_.get()),
         mock_add_callback_.Get(), mock_remove_callback_.Get());
 
     auto navigation_manager = std::make_unique<web::FakeNavigationManager>();
@@ -226,6 +259,84 @@ class ChromePasswordProtectionServiceTest : public PlatformTest {
 
   size_t GetStoredVerdictCount(LoginReputationClientRequest::TriggerType type) {
     return service_->GetStoredVerdictCount(type);
+  }
+
+  // Creates a service configured with `UncheckedSafeBrowsingDatabaseManager`
+  // and a cached `PHISHING` verdict for `kPhishingURL` and `account_type`.
+  std::unique_ptr<FakeChromePasswordProtectionService>
+  CreateServiceWithCachedPhishingVerdict(
+      ReusedPasswordAccountType::AccountType account_type) {
+    auto db_manager =
+        base::MakeRefCounted<UncheckedSafeBrowsingDatabaseManager>();
+    static_cast<FakeSafeBrowsingService*>(safe_browsing_service_.get())
+        ->SetDatabaseManager(db_manager);
+    auto local_service = std::make_unique<FakeChromePasswordProtectionService>(
+        safe_browsing_service_.get(), profile_.get(),
+        ios::HistoryServiceFactory::GetForProfile(profile_.get()),
+        SafeBrowsingMetricsCollectorFactory::GetForProfile(profile_.get()),
+        IOSChromePasswordReuseManagerFactory::GetForProfile(profile_.get()),
+        mock_add_callback_.Get(), mock_remove_callback_.Get());
+
+    ReusedPasswordAccountType reused_type;
+    reused_type.set_account_type(account_type);
+    local_service->CacheVerdict(
+        GURL(kPhishingURL), LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+        reused_type,
+        CreateVerdictProto(LoginReputationClientResponse::PHISHING,
+                           10 * kMinute, "evil.example.com/"),
+        base::Time::Now());
+    return local_service;
+  }
+
+  // Runs `MaybeStartProtectedPasswordEntryRequest()` for `password_type` with a
+  // cached `PHISHING` verdict and verifies the warning text, passed URL, and
+  // `CHANGE_PASSWORD` user actions.
+  void VerifyShowModalWarningAndUserAction(
+      PasswordType password_type,
+      ReusedPasswordAccountType::AccountType account_type,
+      const std::u16string& expected_warning_text,
+      const GURL& expected_change_password_url,
+      int expected_enterprise_action_count) {
+    auto local_service = CreateServiceWithCachedPhishingVerdict(account_type);
+
+    std::vector<password_manager::MatchingReusedCredential>
+        matching_reused_credentials;
+    if (password_type == PasswordType::SAVED_PASSWORD) {
+      matching_reused_credentials.push_back({"https://saved.example.com",
+                                             GURL("https://saved.example.com/"),
+                                             u"user"});
+      EXPECT_CALL(mock_add_callback_, Run(_, matching_reused_credentials[0]));
+    }
+
+    base::test::TestFuture<
+        const std::u16string&, const GURL&,
+        safe_browsing::PasswordProtectionService::WarningCompletionCallback>
+        future;
+    local_service->MaybeStartProtectedPasswordEntryRequest(
+        web_state(), GURL(kPhishingURL), kTestEmail, password_type,
+        matching_reused_credentials, /*password_field_exists=*/true,
+        future.GetCallback());
+    ASSERT_TRUE(future.Wait());
+
+    auto [warning_text, passed_url, completion_callback] = future.Take();
+    EXPECT_EQ(warning_text, expected_warning_text);
+    EXPECT_EQ(passed_url, expected_change_password_url);
+
+    base::UserActionTester user_action_tester;
+    std::move(completion_callback)
+        .Run(safe_browsing::WarningAction::CHANGE_PASSWORD);
+    EXPECT_EQ(
+        user_action_tester.GetActionCount(
+            "PasswordProtection.ModalWarning.ChangePasswordButtonClicked"),
+        1);
+    EXPECT_EQ(
+        user_action_tester.GetActionCount(
+            "PasswordProtection.NonGaiaEnterprise.ChangePasswordButtonClicked"),
+        expected_enterprise_action_count);
+
+    local_service->Shutdown();
+    static_cast<FakeSafeBrowsingService*>(safe_browsing_service_.get())
+        ->SetDatabaseManager(nullptr);
   }
 
  protected:
@@ -926,4 +1037,207 @@ TEST_F(ChromePasswordProtectionServiceTest, TestDoesNotCacheAboutBlank) {
 
   EXPECT_EQ(0U, GetStoredVerdictCount(
                     LoginReputationClientRequest::PASSWORD_REUSE_EVENT));
+}
+
+// Tests that pinging is enabled for `NON_GAIA_ENTERPRISE` password reuse
+// events when `kEnterprisePasswordProtectionIOS` is enabled and the warning
+// trigger allows phishing reuse.
+TEST_F(ChromePasswordProtectionServiceTest,
+       VerifyPingingEnabledForNonGaiaEnterprise) {
+  LoginReputationClientRequest::TriggerType trigger_type =
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT;
+  ReusedPasswordAccountType reused_password_type;
+  reused_password_type.set_account_type(
+      ReusedPasswordAccountType::NON_GAIA_ENTERPRISE);
+
+  EXPECT_TRUE(service_->IsPingingEnabled(trigger_type, reused_password_type));
+  EXPECT_FALSE(service_->IsPingingEnabled(
+      LoginReputationClientRequest::UNFAMILIAR_LOGIN_PAGE,
+      reused_password_type));
+
+  profile_->GetPrefs()->SetInteger(prefs::kPasswordProtectionWarningTrigger,
+                                   safe_browsing::PASSWORD_PROTECTION_OFF);
+  EXPECT_FALSE(service_->IsPingingEnabled(trigger_type, reused_password_type));
+
+  profile_->GetPrefs()->SetInteger(prefs::kPasswordProtectionWarningTrigger,
+                                   safe_browsing::PASSWORD_REUSE);
+  EXPECT_FALSE(service_->IsPingingEnabled(trigger_type, reused_password_type));
+
+  profile_->GetPrefs()->SetInteger(prefs::kPasswordProtectionWarningTrigger,
+                                   safe_browsing::PHISHING_REUSE);
+  EXPECT_TRUE(service_->IsPingingEnabled(trigger_type, reused_password_type));
+
+  profile_->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled, false);
+  EXPECT_FALSE(service_->IsPingingEnabled(trigger_type, reused_password_type));
+}
+
+// Tests that `GetWarningDetailText()` returns the enterprise warning string
+// for `NON_GAIA_ENTERPRISE`.
+TEST_F(ChromePasswordProtectionServiceTest,
+       VerifyGetWarningDetailTextEnterprise) {
+  std::u16string warning_text = l10n_util::GetStringUTF16(
+      IDS_PAGE_INFO_CHANGE_PASSWORD_DETAILS_ENTERPRISE);
+  ReusedPasswordAccountType reused_password_type;
+  reused_password_type.set_account_type(
+      ReusedPasswordAccountType::NON_GAIA_ENTERPRISE);
+  EXPECT_EQ(warning_text, service_->GetWarningDetailText(reused_password_type));
+}
+
+// Tests that `GetEnterpriseChangePasswordURL()` returns the configured valid
+// HTTP(S) pref URL, and falls back to `GetDefaultChangePasswordURL()` when
+// unset or invalid/non-HTTP(S).
+TEST_F(ChromePasswordProtectionServiceTest, VerifyEnterpriseChangePasswordURL) {
+  GURL default_url = service_->GetDefaultChangePasswordURL();
+  EXPECT_TRUE(default_url.is_valid());
+  EXPECT_EQ(default_url.GetHost(), "accounts.google.com");
+  EXPECT_EQ(default_url, service_->GetEnterpriseChangePasswordURL());
+
+  profile_->GetPrefs()->SetString(prefs::kPasswordProtectionChangePasswordURL,
+                                  "not a valid url");
+  EXPECT_EQ(default_url, service_->GetEnterpriseChangePasswordURL());
+
+  profile_->GetPrefs()->SetString(prefs::kPasswordProtectionChangePasswordURL,
+                                  "javascript:alert(1)");
+  EXPECT_EQ(default_url, service_->GetEnterpriseChangePasswordURL());
+
+  profile_->GetPrefs()->SetString(prefs::kPasswordProtectionChangePasswordURL,
+                                  kChangePasswordURL);
+  EXPECT_EQ(GURL(kChangePasswordURL),
+            service_->GetEnterpriseChangePasswordURL());
+}
+
+// Tests that changing `kPasswordProtectionLoginURLs` or
+// `kPasswordProtectionChangePasswordURL` dynamically notifies
+// `PasswordReuseManager`, and that `Shutdown()` stops observation and clears
+// `profile_` safely.
+TEST_F(ChromePasswordProtectionServiceTest,
+       VerifyEnterprisePasswordUrlDynamicRefreshAndShutdown) {
+  auto* mock_reuse_manager =
+      static_cast<password_manager::MockPasswordReuseManager*>(
+          IOSChromePasswordReuseManagerFactory::GetForProfile(profile_.get()));
+  ASSERT_NE(mock_reuse_manager, nullptr);
+
+  EXPECT_CALL(*mock_reuse_manager, ScheduleEnterprisePasswordURLUpdate())
+      .Times(2);
+  base::ListValue login_urls;
+  login_urls.Append("https://mydomain.com/login.html");
+  profile_->GetPrefs()->SetList(prefs::kPasswordProtectionLoginURLs,
+                                std::move(login_urls));
+  profile_->GetPrefs()->SetString(prefs::kPasswordProtectionChangePasswordURL,
+                                  kChangePasswordURL);
+
+  service_->Shutdown();
+  EXPECT_CALL(*mock_reuse_manager, ScheduleEnterprisePasswordURLUpdate())
+      .Times(0);
+  base::ListValue updated_login_urls;
+  updated_login_urls.Append("https://mydomain.com/other_login.html");
+  profile_->GetPrefs()->SetList(prefs::kPasswordProtectionLoginURLs,
+                                std::move(updated_login_urls));
+  profile_->GetPrefs()->SetString(prefs::kPasswordProtectionChangePasswordURL,
+                                  "https://mydomain.com/other.html");
+
+  ReusedPasswordAccountType enterprise_type;
+  enterprise_type.set_account_type(
+      ReusedPasswordAccountType::NON_GAIA_ENTERPRISE);
+  EXPECT_FALSE(service_->IsPingingEnabled(
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT, enterprise_type));
+  EXPECT_EQ(service_->GetStoredVerdictCount(
+                LoginReputationClientRequest::PASSWORD_REUSE_EVENT),
+            0);
+}
+
+// Tests that `ShowModalWarning()` passes the enterprise change-password URL and
+// records both modal and `NonGaiaEnterprise` UMA user actions.
+TEST_F(ChromePasswordProtectionServiceTest,
+       VerifyShowModalWarningAndOnUserActionEnterprise) {
+  const GURL change_password_url(kChangePasswordURL);
+  profile_->GetPrefs()->SetString(prefs::kPasswordProtectionChangePasswordURL,
+                                  change_password_url.spec());
+  VerifyShowModalWarningAndUserAction(
+      PasswordType::ENTERPRISE_PASSWORD,
+      ReusedPasswordAccountType::NON_GAIA_ENTERPRISE,
+      l10n_util::GetStringUTF16(
+          IDS_PAGE_INFO_CHANGE_PASSWORD_DETAILS_ENTERPRISE),
+      change_password_url, /*expected_enterprise_action_count=*/1);
+}
+
+// Tests that `ShowModalWarning()` passes an empty URL for saved-password reuse
+// and does not record the `NonGaiaEnterprise` UMA user action.
+TEST_F(ChromePasswordProtectionServiceTest,
+       VerifyShowModalWarningSavedPasswordPassesEmptyURL) {
+  VerifyShowModalWarningAndUserAction(
+      PasswordType::SAVED_PASSWORD, ReusedPasswordAccountType::SAVED_PASSWORD,
+      l10n_util::GetStringUTF16(IDS_PAGE_INFO_CHANGE_PASSWORD_DETAILS_SAVED),
+      GURL(), /*expected_enterprise_action_count=*/0);
+}
+
+// Tests that destroying `WebState` while a modal warning is open cancels and
+// removes the warning request from `warning_requests_` without leaving a
+// dangling `WebState` pointer.
+TEST_F(ChromePasswordProtectionServiceTest,
+       WebStateDestroyedWhileModalWarningShowingCleansUpWarningRequest) {
+  auto local_service = CreateServiceWithCachedPhishingVerdict(
+      ReusedPasswordAccountType::NON_GAIA_ENTERPRISE);
+
+  base::test::TestFuture<
+      const std::u16string&, const GURL&,
+      safe_browsing::PasswordProtectionService::WarningCompletionCallback>
+      future;
+  local_service->MaybeStartProtectedPasswordEntryRequest(
+      web_state(), GURL(kPhishingURL), kTestEmail,
+      PasswordType::ENTERPRISE_PASSWORD, {}, /*password_field_exists=*/true,
+      future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+
+  auto [warning_text, passed_url, completion_callback] = future.Take();
+  EXPECT_TRUE(local_service->IsModalWarningShowingInWebState(web_state()));
+
+  web_state_.reset();
+  EXPECT_TRUE(local_service->warning_requests_.empty());
+
+  std::move(completion_callback).Run(safe_browsing::WarningAction::CLOSE);
+  local_service->Shutdown();
+  static_cast<FakeSafeBrowsingService*>(safe_browsing_service_.get())
+      ->SetDatabaseManager(nullptr);
+}
+
+// Holds `base::test::ScopedFeatureList` before `web::WebTaskEnvironment` so
+// feature overrides outlive task teardown.
+struct ScopedFeatureListHolder {
+  ScopedFeatureListHolder() {
+    scoped_feature_list.InitAndDisableFeature(kEnterprisePasswordProtectionIOS);
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list;
+};
+
+// Fixture with `kEnterprisePasswordProtectionIOS` disabled prior to service
+// construction.
+class ChromePasswordProtectionServiceFeatureDisabledTest
+    : private ScopedFeatureListHolder,
+      public ChromePasswordProtectionServiceTest {};
+
+// Tests that `NON_GAIA_ENTERPRISE` pinging and `PrefChangeRegistrar`
+// observation are disabled when `kEnterprisePasswordProtectionIOS` is off.
+TEST_F(ChromePasswordProtectionServiceFeatureDisabledTest,
+       VerifyEnterprisePingingAndPrefObservationDisabled) {
+  ReusedPasswordAccountType reused_password_type;
+  reused_password_type.set_account_type(
+      ReusedPasswordAccountType::NON_GAIA_ENTERPRISE);
+  EXPECT_FALSE(service_->IsPingingEnabled(
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      reused_password_type));
+
+  auto* mock_reuse_manager =
+      static_cast<password_manager::MockPasswordReuseManager*>(
+          IOSChromePasswordReuseManagerFactory::GetForProfile(profile_.get()));
+  ASSERT_NE(mock_reuse_manager, nullptr);
+  EXPECT_CALL(*mock_reuse_manager, ScheduleEnterprisePasswordURLUpdate())
+      .Times(0);
+  base::ListValue login_urls;
+  login_urls.Append("https://mydomain.com/login.html");
+  profile_->GetPrefs()->SetList(prefs::kPasswordProtectionLoginURLs,
+                                std::move(login_urls));
+  profile_->GetPrefs()->SetString(prefs::kPasswordProtectionChangePasswordURL,
+                                  kChangePasswordURL);
 }
