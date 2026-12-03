@@ -2430,12 +2430,15 @@ void ContextualSearchboxHandler::OnGetTabPageContext(
     return;
   }
 
-  auto* contextual_session_handle = tab_context_fetch->session.get();
+  // `GetContextualSessionHandle()` can replace and destroy the session that
+  // started this fetch, so re-check `session` after the lookup.
+  auto* current_session_handle =
+      tab_context_fetch->session ? GetContextualSessionHandle() : nullptr;
   const bool token_active =
-      contextual_session_handle &&
-      contextual_session_handle == GetContextualSessionHandle() &&
-      std::ranges::contains(
-          contextual_session_handle->GetUploadedContextTokens(), context_token);
+      current_session_handle &&
+      current_session_handle == tab_context_fetch->session.get() &&
+      std::ranges::contains(current_session_handle->GetUploadedContextTokens(),
+                            context_token);
 
   if (page_content_data && token_active) {
     if (tab_context_fetch->add_tab_context_callback) {
@@ -2453,8 +2456,8 @@ void ContextualSearchboxHandler::OnGetTabPageContext(
     return;
   }
 
-  if (contextual_session_handle) {
-    contextual_session_handle->RemoveUploadedContextToken(context_token);
+  if (tab_context_fetch->session) {
+    tab_context_fetch->session->RemoveUploadedContextToken(context_token);
   }
   if (!tab_context_fetch->add_tab_context_callback) {
     ReportTabContextFetchFailure(context_token);
