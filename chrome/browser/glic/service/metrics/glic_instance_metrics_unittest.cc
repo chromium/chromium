@@ -415,6 +415,51 @@ TEST_F(GlicInstanceMetricsTest, SubmitQueryCuiOutcomeRecorded_Abandoned) {
                                        GlicCuiOutcome::kAbandoned, 1);
 }
 
+// Regression test for crbug.com/591855812: the web client can report any
+// number of submissions without a response. Each one must resolve the trackers
+// of the turn it supersedes rather than leaving them pending.
+TEST_F(GlicInstanceMetricsTest, RepeatedSubmitsDoNotAccumulateCuiTrackers) {
+  constexpr int kSubmits = 10;
+  metrics_.OnVisibilityChanged(true);
+  for (int i = 0; i < kSubmits; ++i) {
+    metrics_.OnUserInputSubmitted(mojom::WebClientMode::kText,
+                                  mojom::PromptType::kUnspecified);
+  }
+  for (const char* histogram : {"Glic.CUI.SubmitQuery.Outcome",
+                                "Glic.CUI.ResponseCompletion.Outcome"}) {
+    histogram_tester_.ExpectUniqueSample(
+        histogram, GlicCuiOutcome::kUnknownCancel, kSubmits - 1);
+  }
+
+  // Only the last turn is still pending when the panel is hidden.
+  metrics_.OnVisibilityChanged(false);
+  for (const char* histogram : {"Glic.CUI.SubmitQuery.Outcome",
+                                "Glic.CUI.ResponseCompletion.Outcome"}) {
+    histogram_tester_.ExpectBucketCount(histogram, GlicCuiOutcome::kAbandoned,
+                                        1);
+    histogram_tester_.ExpectTotalCount(histogram, kSubmits);
+  }
+}
+
+TEST_F(GlicInstanceMetricsTest,
+       RepeatedOpensDoNotAccumulateFreImpressionCuiTrackers) {
+  constexpr int kOpens = 5;
+  ShowOptions show_options{FloatingShowOptions{}};
+  metrics_.OnVisibilityChanged(true);
+  for (int i = 0; i < kOpens; ++i) {
+    metrics_.OnOpen(mojom::InvocationSource::kTopChromeButton, show_options);
+  }
+  histogram_tester_.ExpectUniqueSample("Glic.CUI.FreImpression.Outcome",
+                                       GlicCuiOutcome::kUnknownCancel,
+                                       kOpens - 1);
+
+  // Only the last tracker is still pending when the panel is hidden.
+  metrics_.OnVisibilityChanged(false);
+  histogram_tester_.ExpectBucketCount("Glic.CUI.FreImpression.Outcome",
+                                      GlicCuiOutcome::kAbandoned, 1);
+  histogram_tester_.ExpectTotalCount("Glic.CUI.FreImpression.Outcome", kOpens);
+}
+
 TEST_F(GlicInstanceMetricsTest, OnShowInFloaty_WhileAlreadyOpen_LogsError) {
   ShowOptions show_options{FloatingShowOptions{}};
   metrics_.OnShowInFloaty(show_options);

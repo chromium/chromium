@@ -131,6 +131,24 @@ TEST_F(GlicCuiTrackerTest, SubmitQueryTrackerResolvesOnEvents) {
                                        GlicCuiOutcome::kSuccess, 1);
 }
 
+TEST_F(GlicCuiTrackerTest, SubmitQueryTrackerCancelsOnNewSubmission) {
+  GlicSubmitQueryCuiTracker tracker;
+  EXPECT_TRUE(tracker.OnEvent(GlicInstanceEvent::kUserInputSubmitted));
+
+  histogram_tester_.ExpectUniqueSample("Glic.CUI.SubmitQuery.Outcome",
+                                       GlicCuiOutcome::kUnknownCancel, 1);
+  histogram_tester_.ExpectTotalCount("Glic.CUI.SubmitQuery.Latency", 0);
+}
+
+TEST_F(GlicCuiTrackerTest, ResponseCompletionTrackerCancelsOnNewSubmission) {
+  GlicResponseCompletionCuiTracker tracker;
+  EXPECT_TRUE(tracker.OnEvent(GlicInstanceEvent::kUserInputSubmitted));
+
+  histogram_tester_.ExpectUniqueSample("Glic.CUI.ResponseCompletion.Outcome",
+                                       GlicCuiOutcome::kUnknownCancel, 1);
+  histogram_tester_.ExpectTotalCount("Glic.CUI.ResponseCompletion.Latency", 0);
+}
+
 TEST_F(GlicCuiTrackerTest, FreImpressionTrackerResolvesOnOptInImpression) {
   {
     GlicFreImpressionCuiTracker tracker;

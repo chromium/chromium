@@ -16,6 +16,9 @@ std::optional<GlicCuiOutcome> GlicSubmitQueryCuiTracker::GetEventOutcome(
   switch (event) {
     case GlicInstanceEvent::kResponseStarted:
       return GlicCuiOutcome::kSuccess;
+    case GlicInstanceEvent::kUserInputSubmitted:
+      // A new submission supersedes a turn that is still pending.
+      return GlicCuiOutcome::kUnknownCancel;
     case GlicInstanceEvent::kWebUiStateError:
     case GlicInstanceEvent::kWebUiStateOffline:
     case GlicInstanceEvent::kWebUiStateUnavailable:

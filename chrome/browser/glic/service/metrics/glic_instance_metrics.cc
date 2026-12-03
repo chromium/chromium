@@ -1377,9 +1377,12 @@ void GlicInstanceMetrics::OnOpen(glic::mojom::InvocationSource source,
     MaybeStartFreAttempt();
     auto fre_tracker = std::make_unique<GlicFreImpressionCuiTracker>();
     if (opt_in_impression_recorded_for_current_open_) {
+      cui_trackers_[static_cast<size_t>(CuiTrackerSlot::kFreImpression)]
+          .reset();
       fre_tracker->OnEvent(GlicInstanceEvent::kOptInImpression);
     } else {
-      cui_trackers_.push_back(std::move(fre_tracker));
+      cui_trackers_[static_cast<size_t>(CuiTrackerSlot::kFreImpression)] =
+          std::move(fre_tracker);
     }
     if (native_fre_state_ == NativeFreState::kWaitingForAccept) {
       base::RecordAction(
@@ -1864,11 +1867,9 @@ void GlicInstanceMetrics::MaybeRecordAcceptToChatActionable(
 }
 
 void GlicInstanceMetrics::LogEvent(GlicInstanceEvent event) {
-  for (auto it = cui_trackers_.begin(); it != cui_trackers_.end();) {
-    if ((*it)->OnEvent(event)) {
-      it = cui_trackers_.erase(it);
-    } else {
-      ++it;
+  for (auto& tracker : cui_trackers_) {
+    if (tracker && tracker->OnEvent(event)) {
+      tracker.reset();
     }
   }
   metric_reporter_.RecordEnumeration("Instance.EventCounts", event);
@@ -1937,8 +1938,10 @@ void GlicInstanceMetrics::OnUserInputSubmitted(mojom::WebClientMode mode,
   }
   session_manager_.OnUserInputSubmitted(mode);
   LogEvent(GlicInstanceEvent::kUserInputSubmitted);
-  cui_trackers_.push_back(std::make_unique<GlicSubmitQueryCuiTracker>());
-  cui_trackers_.push_back(std::make_unique<GlicResponseCompletionCuiTracker>());
+  cui_trackers_[static_cast<size_t>(CuiTrackerSlot::kSubmitQuery)] =
+      std::make_unique<GlicSubmitQueryCuiTracker>();
+  cui_trackers_[static_cast<size_t>(CuiTrackerSlot::kResponseCompletion)] =
+      std::make_unique<GlicResponseCompletionCuiTracker>();
 
   base::RecordAction(base::UserMetricsAction("GlicResponseInputSubmit"));
   metric_reporter_.RecordEnumeration("Turn.PromptType", prompt_type);

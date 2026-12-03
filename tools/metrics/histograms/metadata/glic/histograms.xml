@@ -749,9 +749,12 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <owner>dewittj@chromium.org</owner>
   <owner>glic@google.com</owner>
   <summary>
-    Records the outcome of full turn response completion in Glic. Before M159, a
-    success that took longer than 60 s was recorded as Failed Latency; from M159
-    a slow success is Success (its duration is in the Latency histograms).
+    Records the outcome of full turn response completion in Glic. Unknown Cancel
+    is recorded when a new input is submitted before the previous turn got a
+    response (before M161 such a turn stayed pending and was recorded as
+    Abandoned when the panel was next hidden or closed). Before M159, a success
+    that took longer than 60 s was recorded as Failed Latency; from M159 a slow
+    success is Success (its duration is in the Latency histograms).
   </summary>
 </histogram>
 
@@ -777,7 +780,10 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <owner>dewittj@chromium.org</owner>
   <owner>glic@google.com</owner>
   <summary>
-    Records the outcome of submitting a query in Glic. Before M159, a success
+    Records the outcome of submitting a query in Glic. Unknown Cancel is
+    recorded when a new input is submitted before the previous one got a
+    response (before M161 such a query stayed pending and was recorded as
+    Abandoned when the panel was next hidden or closed). Before M159, a success
     that took longer than 60 s was recorded as Failed Latency; from M159 a slow
     success is Success (its duration is in the Latency histograms).
   </summary>

@@ -19,6 +19,9 @@ std::optional<GlicCuiOutcome> GlicResponseCompletionCuiTracker::GetEventOutcome(
       // which is simply an omitted `cause` (`cause === undefined`) from the web
       // client indicating normal, successful response completion.
       return GlicCuiOutcome::kSuccess;
+    case GlicInstanceEvent::kUserInputSubmitted:
+      // A new submission supersedes a turn that is still pending.
+      return GlicCuiOutcome::kUnknownCancel;
     case GlicInstanceEvent::kResponseStoppedOther:
     case GlicInstanceEvent::kWebUiStateError:
     case GlicInstanceEvent::kWebUiStateOffline:

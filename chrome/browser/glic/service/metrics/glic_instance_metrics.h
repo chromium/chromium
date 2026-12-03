@@ -718,7 +718,19 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
 
   base::flat_set<SafeEmbedderKey> seen_embedders_;
 
-  std::vector<std::unique_ptr<GlicCuiTracker>> cui_trackers_;
+  // Fixed slots for pending CUI trackers (at most one per type). Replacing an
+  // active slot destroys the previous tracker and resolves it as
+  // kUnknownCancel via ~GlicCuiTracker().
+  enum class CuiTrackerSlot : size_t {
+    kFreImpression = 0,
+    kSubmitQuery = 1,
+    kResponseCompletion = 2,
+    kMaxValue = kResponseCompletion,
+  };
+  static constexpr size_t kCuiTrackerSlotCount =
+      static_cast<size_t>(CuiTrackerSlot::kMaxValue) + 1;
+  std::array<std::unique_ptr<GlicCuiTracker>, kCuiTrackerSlotCount>
+      cui_trackers_;
 
   // Number of user prompts submitted while the instance is in side panel mode.
   // Incremented on user input when current_ui_mode_ is kSidePanel, and logged
