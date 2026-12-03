@@ -32,6 +32,8 @@ class TestUkmRecorderImpl : public UkmRecorderImpl {
   TestUkmRecorderImpl() = default;
   ~TestUkmRecorderImpl() override = default;
 
+  using UkmRecorderImpl::RecordNavigation;
+
   bool ShouldUseMetricsConsentRestructure() const override {
     return metrics::MetricsReportingChoiceService::
         ShouldUseMetricsConsentRestructure();
@@ -290,6 +292,43 @@ TEST(UkmRecorderImplTest, PurgeExtensionRecordings) {
   recorder.UpdateSourceURL(id4, GURL("chrome-extension://abc/index.html"));
   EXPECT_FALSE(recorder.recording_state_.Has(UkmConsentType::EXTENSIONS));
   EXPECT_EQ(2U, recorder.sources().size());
+}
+
+TEST(UkmRecorderImplTest, PurgeExtensionRecordingsInRedirectChain) {
+  TestUkmRecorderImpl impl;
+  impl.EnableRecording();
+  impl.UpdateRecording({MSBB, EXTENSIONS});
+  impl.SetSamplingForTesting(1);
+  impl.SetIsWebstoreExtensionCallback(
+      base::BindRepeating([](std::string_view) { return true; }));
+
+  SourceId redirect_from_ext_id =
+      ConvertToSourceId(1, SourceIdType::NAVIGATION_ID);
+  UkmSource::NavigationData redirect_from_ext_data;
+  redirect_from_ext_data.urls = {GURL("chrome-extension://abc/redirect.html"),
+                                 GURL("https://www.example.com/")};
+  impl.RecordNavigation(redirect_from_ext_id, redirect_from_ext_data);
+
+  SourceId https_only_id = ConvertToSourceId(2, SourceIdType::NAVIGATION_ID);
+  UkmSource::NavigationData https_only_data;
+  https_only_data.urls = {GURL("https://www.a.com/"),
+                          GURL("https://www.b.com/")};
+  impl.RecordNavigation(https_only_id, https_only_data);
+
+  TestEvent1(redirect_from_ext_id).Record(&impl);
+  TestEvent1(https_only_id).Record(&impl);
+
+  ASSERT_EQ(2u, impl.sources_for_testing().size());
+  ASSERT_EQ(2u, impl.entries_for_testing().size());
+
+  impl.PurgeRecordingsWithUrlScheme(kExtensionScheme);
+
+  EXPECT_EQ(1u, impl.sources_for_testing().size());
+  EXPECT_FALSE(impl.sources_for_testing().contains(redirect_from_ext_id));
+  EXPECT_TRUE(impl.sources_for_testing().contains(https_only_id));
+
+  ASSERT_EQ(1u, impl.entries_for_testing().size());
+  EXPECT_EQ(https_only_id, impl.entries_for_testing()[0]->source_id);
 }
 
 TEST(UkmRecorderImplTest, WebApkSourceUrl) {

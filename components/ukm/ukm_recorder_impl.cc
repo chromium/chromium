@@ -4,6 +4,7 @@
 
 #include "components/ukm/ukm_recorder_impl.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -299,12 +300,14 @@ void UkmRecorderImpl::PurgeRecordingsWithUrlScheme(
       << "PurgeRecordingsWithUrlScheme [scheme=" << url_scheme << "]";
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  // Discard all sources that have a URL with the given URL scheme as well as
+  // Discard all sources that have any URL with the given URL scheme as well as
   // all the entries associated with these sources.
   std::unordered_set<SourceId> relevant_source_ids;
-  for (const auto& kv : recordings_.sources) {
-    if (kv.second->url().SchemeIs(url_scheme)) {
-      relevant_source_ids.insert(kv.first);
+  for (const auto& [source_id, source] : recordings_.sources) {
+    if (std::ranges::any_of(source->urls(), [&url_scheme](const GURL& url) {
+          return url.SchemeIs(url_scheme);
+        })) {
+      relevant_source_ids.insert(source_id);
     }
   }
 
