@@ -37,7 +37,6 @@ import org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
-import org.chromium.chrome.test.transit.tabmodel.TabGroupCreatedCondition;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -362,16 +361,7 @@ public class MultiTabDragDropTest extends TabStripDragDropTestBase {
         StripLayoutHelper destHelper = TabStripTestUtils.getActiveStripLayoutHelper(destActivity);
 
         // Group tab 0 in destination activity.
-        TabGroupId[] destGroupId = new TabGroupId[1];
-        mCurrentStation
-                .runOnUiThreadTo(
-                        () -> {
-                            TabModel destModel = destActivity.getCurrentTabModel();
-                            destModel.createSingleTabGroup(destModel.getTabAt(0));
-                            destGroupId[0] = destModel.getTabAt(0).getTabGroupId();
-                        })
-                .waitForAnd(new TabGroupCreatedCondition(mCurrentStation.tabModelElement))
-                .reach(mTabStrip.settled());
+        TabGroupId destGroupId = mTabStrip.createTabGroupFast(0);
 
         int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
         int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
@@ -413,11 +403,11 @@ public class MultiTabDragDropTest extends TabStripDragDropTestBase {
                     TabModel destModel = destActivity.getCurrentTabModel();
                     for (int tabId : draggedTabIds) {
                         Tab destTab = destModel.getTabById(tabId);
-                        if (destTab == null || !destGroupId[0].equals(destTab.getTabGroupId())) {
+                        if (destTab == null || !destGroupId.equals(destTab.getTabGroupId())) {
                             return false;
                         }
                     }
-                    return destModel.getTabsInGroup(destGroupId[0]).size() == 3;
+                    return destModel.getTabsInGroup(destGroupId).size() == 3;
                 },
                 "Dropped tabs should merge into destination group.");
 
@@ -440,17 +430,8 @@ public class MultiTabDragDropTest extends TabStripDragDropTestBase {
         StripLayoutHelper destHelper = TabStripTestUtils.getActiveStripLayoutHelper(destActivity);
 
         // Group tab 0 in destination activity and collapse it.
-        TabGroupId[] destGroupId = new TabGroupId[1];
-        mCurrentStation
-                .runOnUiThreadTo(
-                        () -> {
-                            TabModel destModel = destActivity.getCurrentTabModel();
-                            destModel.createSingleTabGroup(destModel.getTabAt(0));
-                            destGroupId[0] = destModel.getTabAt(0).getTabGroupId();
-                            destModel.setTabGroupCollapsed(destGroupId[0], /* isCollapsed= */ true);
-                        })
-                .waitForAnd(new TabGroupCreatedCondition(mCurrentStation.tabModelElement))
-                .reach(mTabStrip.settled());
+        TabGroupId destGroupId = mTabStrip.createTabGroupFast(0);
+        mTabStrip.collapseTabGroupFast(destGroupId);
 
         int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
         int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
@@ -465,7 +446,7 @@ public class MultiTabDragDropTest extends TabStripDragDropTestBase {
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
                             StripLayoutGroupTitle title =
-                                    destHelper.findGroupTitle(destGroupId[0].getToken());
+                                    destHelper.findGroupTitle(destGroupId.getToken());
                             float density = destActivity.getResources().getDisplayMetrics().density;
                             return (title.getDrawX() + title.getWidth() / 2) * density;
                         });
@@ -495,16 +476,13 @@ public class MultiTabDragDropTest extends TabStripDragDropTestBase {
                         assertNotNull("Dropped tab should exist in destination window", destTab);
                         assertNotEquals(
                                 "Dropped tab should not merge into collapsed group",
-                                destGroupId[0],
+                                destGroupId,
                                 destTab.getTabGroupId());
                     }
                     assertEquals(
                             "Destination collapsed group should still have 1 tab",
                             1,
-                            destActivity
-                                    .getCurrentTabModel()
-                                    .getTabsInGroup(destGroupId[0])
-                                    .size());
+                            destActivity.getCurrentTabModel().getTabsInGroup(destGroupId).size());
                 });
     }
 
@@ -512,16 +490,7 @@ public class MultiTabDragDropTest extends TabStripDragDropTestBase {
     @LargeTest
     public void testDragDrop_MultiTab_DragOutOfSourceGroup() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        mCurrentStation
-                .runTo(
-                        () ->
-                                TabStripTestUtils.createTabGroup(
-                                        sourceActivity,
-                                        /* isIncognito= */ false,
-                                        /* firstIndex= */ 0,
-                                        /* secondIndex= */ 1))
-                .waitForAnd(new TabGroupCreatedCondition(mCurrentStation.tabModelElement))
-                .reach(mTabStrip.settled());
+        mTabStrip.createTabGroupFast(0, 1);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
@@ -988,11 +957,11 @@ public class MultiTabDragDropTest extends TabStripDragDropTestBase {
     public void testDragDrop_MultiTab_PinnedTabs_DroppedOverUnpinnedTab_ClampedToPinnedSection()
             throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        pinTabs(0, 1);
+        mTabStrip.pinTabsFast(0, 1);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
-        pinTabs(0);
+        mTabStrip.pinTabsFast(0);
 
         int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
         int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
@@ -1036,7 +1005,7 @@ public class MultiTabDragDropTest extends TabStripDragDropTestBase {
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
         StripLayoutHelper destHelper = TabStripTestUtils.getActiveStripLayoutHelper(destActivity);
-        pinTabs(0, 1);
+        mTabStrip.pinTabsFast(0, 1);
 
         int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
         int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
@@ -1090,11 +1059,11 @@ public class MultiTabDragDropTest extends TabStripDragDropTestBase {
     public void testDragDrop_MultiTab_MixedPinnedAndUnpinned_DroppedOverUnpinnedTab()
             throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        pinTabs(0);
+        mTabStrip.pinTabsFast(0);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
-        pinTabs(0);
+        mTabStrip.pinTabsFast(0);
 
         int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
         int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
@@ -1164,12 +1133,12 @@ public class MultiTabDragDropTest extends TabStripDragDropTestBase {
     public void testDragDrop_MultiTab_MixedPinnedAndUnpinned_DroppedOverPinnedTab()
             throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        pinTabs(0);
+        mTabStrip.pinTabsFast(0);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
         StripLayoutHelper destHelper = TabStripTestUtils.getActiveStripLayoutHelper(destActivity);
-        pinTabs(0, 1);
+        mTabStrip.pinTabsFast(0, 1);
 
         int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
         int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);

@@ -212,11 +212,7 @@ public class TabStripPinUnpinTabsTest {
         // Group the last two tabs.
         int firstGroupedIndex = 3;
         int secondGroupedIndex = 4;
-        TabStripTestUtils.createTabGroup(
-                mActivityTestRule.getActivity(),
-                /* isIncognito= */ false,
-                firstGroupedIndex,
-                secondGroupedIndex);
+        mTabStrip.createTabGroupFast(firstGroupedIndex, secondGroupedIndex);
 
         // Verify group is created with the last two tabs.
         mStripLayoutHelper =

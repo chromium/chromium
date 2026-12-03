@@ -40,7 +40,6 @@ import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabstrip.StripVisibilityState;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
-import org.chromium.chrome.test.transit.tabmodel.TabGroupCreatedCondition;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -61,7 +60,7 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     @LargeTest
     public void testDragDrop_TabGroup_ToSecondWindow_StartIndex() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        TabGroupId sourceGroupId = createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ false);
+        TabGroupId sourceGroupId = mTabStrip.createTabGroupFast(0);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
@@ -122,7 +121,7 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
         ThreadUtils.runOnUiThreadBlocking(() -> LocalizationUtils.setRtlForTesting(true));
 
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        TabGroupId sourceGroupId = createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ false);
+        TabGroupId sourceGroupId = mTabStrip.createTabGroupFast(0);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
@@ -180,7 +179,7 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     @LargeTest
     public void testDragDrop_TabGroup_ToSecondWindow_MiddleIndex() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        TabGroupId sourceGroupId = createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ false);
+        TabGroupId sourceGroupId = mTabStrip.createTabGroupFast(0);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
@@ -237,7 +236,7 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     @LargeTest
     public void testDragDrop_TabGroup_ToSecondWindow_EndIndex() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        TabGroupId sourceGroupId = createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ false);
+        TabGroupId sourceGroupId = mTabStrip.createTabGroupFast(0);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
@@ -296,7 +295,7 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     public void testDragDrop_TabGroup_MultipleTabsInGroup() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
         // Group tabs 0 and 1 into a multi-tab group.
-        TabGroupId sourceGroupId = createTabGroup(/* firstIndex= */ 0, /* secondIndex= */ 1);
+        TabGroupId sourceGroupId = mTabStrip.createTabGroupFast(0, 1);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
@@ -330,7 +329,7 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     public void testDragDrop_TabGroup_LastTabGroupClosesSourceWindow() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 1);
         // Group all tabs in source window.
-        createTabGroup(/* firstIndex= */ 0, /* secondIndex= */ 1);
+        mTabStrip.createTabGroupFast(0, 1);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
@@ -405,13 +404,13 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     @LargeTest
     public void testDragDrop_TabGroup_NearExistingGroup_RemainsSeparate() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        TabGroupId sourceGroupId = createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ false);
+        TabGroupId sourceGroupId = mTabStrip.createTabGroupFast(0);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
 
         // Group tab 0 in destination activity.
-        TabGroupId destGroupId = createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ false);
+        TabGroupId destGroupId = mTabStrip.createTabGroupFast(0);
 
         int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
         int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
@@ -472,13 +471,13 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     @LargeTest
     public void testDragDrop_TabGroup_OverExpandedGroup_RemainsSeparate() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        TabGroupId sourceGroupId = createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ false);
+        TabGroupId sourceGroupId = mTabStrip.createTabGroupFast(0);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
 
         // Group tab 0 and tab 1 into an expanded group in destination activity.
-        TabGroupId destGroupId = createTabGroup(/* firstIndex= */ 0, /* secondIndex= */ 1);
+        TabGroupId destGroupId = mTabStrip.createTabGroupFast(0, 1);
 
         int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
         int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
@@ -541,13 +540,14 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     @LargeTest
     public void testDragDrop_TabGroup_CollapsedGroupDoesNotMerge() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        TabGroupId sourceGroupId = createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ false);
+        TabGroupId sourceGroupId = mTabStrip.createTabGroupFast(0);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
 
         // Group tab 0 in destination activity and collapse it.
-        TabGroupId destGroupId = createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ true);
+        TabGroupId destGroupId = mTabStrip.createTabGroupFast(0);
+        mTabStrip.collapseTabGroupFast(destGroupId);
 
         int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
         int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
@@ -602,7 +602,7 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     @LargeTest
     public void testDragDrop_TabGroup_CancelDrag_RestoresState() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ false);
+        mTabStrip.createTabGroupFast(0);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
@@ -681,7 +681,7 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     @LargeTest
     public void testDragDrop_TabGroup_DropOnToolbar_Ignored() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ false);
+        mTabStrip.createTabGroupFast(0);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
@@ -749,7 +749,7 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     @LargeTest
     public void testDragDrop_TabGroup_HoverExitReenterDrop() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        TabGroupId sourceGroupId = createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ false);
+        TabGroupId sourceGroupId = mTabStrip.createTabGroupFast(0);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 2);
@@ -931,7 +931,8 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     @LargeTest
     public void testDragDrop_TabGroup_CollapsedGroup_ToSecondWindow() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        TabGroupId sourceGroupId = createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ true);
+        TabGroupId sourceGroupId = mTabStrip.createTabGroupFast(0);
+        mTabStrip.collapseTabGroupFast(sourceGroupId);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
@@ -979,7 +980,8 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     @LargeTest
     public void testDragDrop_TabGroup_CollapsedGroup_ExpandsIfTabStripHidden() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        TabGroupId sourceGroupId = createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ true);
+        TabGroupId sourceGroupId = mTabStrip.createTabGroupFast(0);
+        mTabStrip.collapseTabGroupFast(sourceGroupId);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
@@ -1038,7 +1040,7 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
     @LargeTest
     public void testDragDrop_TabGroup_DropOnSourceStrip_RestoresState() throws Exception {
         ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 2);
-        TabGroupId sourceGroupId = createSingleTabGroup(/* tabIndex= */ 0, /* collapsed= */ false);
+        TabGroupId sourceGroupId = mTabStrip.createTabGroupFast(0);
 
         ChromeTabbedActivity destActivity =
                 setupDestinationWindow(sourceActivity, /* additionalTabs= */ 1);
@@ -1083,47 +1085,6 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
                                     .getTabById(draggedTabIds.get(0))
                                     .getTabGroupId());
                 });
-    }
-
-    /**
-     * Groups the tab at |tabIndex| in the current window, collapses the group if |collapsed|, and
-     * waits for the strip to settle.
-     */
-    private TabGroupId createSingleTabGroup(int tabIndex, boolean collapsed) {
-        TabModel model = mCurrentStation.getTabModel();
-        var groupCreated = new TabGroupCreatedCondition(mCurrentStation.tabModelElement);
-        mCurrentStation
-                .runOnUiThreadTo(
-                        () -> {
-                            Tab tab = model.getTabAt(tabIndex);
-                            model.createSingleTabGroup(tab);
-                            if (collapsed) {
-                                model.setTabGroupCollapsed(
-                                        tab.getTabGroupId(), /* isCollapsed= */ true);
-                            }
-                        })
-                .waitForAnd(groupCreated)
-                .reach(mTabStrip.settled());
-        return groupCreated.getFromPast();
-    }
-
-    /**
-     * Groups the tabs at |firstIndex| and |secondIndex| in the current window and waits for the
-     * strip to settle.
-     */
-    private TabGroupId createTabGroup(int firstIndex, int secondIndex) {
-        var groupCreated = new TabGroupCreatedCondition(mCurrentStation.tabModelElement);
-        mCurrentStation
-                .runTo(
-                        () ->
-                                TabStripTestUtils.createTabGroup(
-                                        mCurrentStation.getActivity(),
-                                        /* isIncognito= */ false,
-                                        firstIndex,
-                                        secondIndex))
-                .waitForAnd(groupCreated)
-                .reach(mTabStrip.settled());
-        return groupCreated.getFromPast();
     }
 
     private float getDropXPxForGroupTitle(ChromeTabbedActivity destActivity, TabGroupId groupId) {

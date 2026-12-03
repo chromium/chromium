@@ -78,7 +78,6 @@ import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.tab_strip.StripGroupTitleFacility;
 import org.chromium.chrome.test.transit.tab_strip.TabStripFacility;
 import org.chromium.chrome.test.transit.tab_strip.TabStripGroupContextMenuFacility;
-import org.chromium.chrome.test.transit.tabmodel.TabGroupCreatedCondition;
 import org.chromium.chrome.test.transit.ui.ModalDialogFacility;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogView;
 import org.chromium.components.tab_groups.TabGroupColorId;
@@ -663,8 +662,7 @@ public class TabStripGroupContextMenuTest {
         mPage = mPage.openNewTabFast().loadAboutBlank();
 
         ChromeTabbedActivity activity = (ChromeTabbedActivity) mPage.getActivity();
-        StripGroupTitleFacility<CtaPageStation> groupTitle =
-                createTabGroup(activity, /* isIncognito= */ false);
+        StripGroupTitleFacility<CtaPageStation> groupTitle = createTabGroup();
 
         // Re-initialize helper and manager for the current activity.
         mStripLayoutHelper = TabStripTestUtils.getActiveStripLayoutHelper(activity);
@@ -682,29 +680,18 @@ public class TabStripGroupContextMenuTest {
         // If we opened a new window, ensure the rule tracks it for cleanup.
         mActivityTestRule.getActivityTestRule().setActivity(activity);
 
-        StripGroupTitleFacility<CtaPageStation> groupTitle =
-                createTabGroup(activity, /* isIncognito= */ true);
+        StripGroupTitleFacility<CtaPageStation> groupTitle = createTabGroup();
 
         mStripLayoutHelper = TabStripTestUtils.getActiveStripLayoutHelper(activity);
         mModalDialogManager = activity.getModalDialogManager();
         return groupTitle;
     }
 
-    private StripGroupTitleFacility<CtaPageStation> createTabGroup(
-            ChromeTabbedActivity activity, boolean isIncognito) {
+    private StripGroupTitleFacility<CtaPageStation> createTabGroup() {
         TabStripFacility<CtaPageStation> tabStrip = mPage.expectTabStrip();
-        TabGroupCreatedCondition groupCreated = new TabGroupCreatedCondition(mPage.tabModelElement);
-        mPage.runTo(
-                        () ->
-                                TabStripTestUtils.createTabGroup(
-                                        activity,
-                                        isIncognito,
-                                        /* firstIndex= */ 0,
-                                        /* secondIndex= */ 1))
-                .waitForAnd(groupCreated)
-                .reach(tabStrip.settled());
-        mTabGroupId = TabGroupId.toOptionalToken(groupCreated.getFromPast());
-        return tabStrip.expectGroupTitle(groupCreated.getFromPast());
+        TabGroupId groupId = tabStrip.createTabGroupFast(0, 1);
+        mTabGroupId = TabGroupId.toOptionalToken(groupId);
+        return tabStrip.expectGroupTitle(groupId);
     }
 
     private void confirmActionDialog(

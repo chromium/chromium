@@ -45,7 +45,6 @@ import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tab_strip.TabStripFacility;
-import org.chromium.chrome.test.transit.tabmodel.TabsPinnedStatusCondition;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.dragdrop.DragDropGlobalState;
@@ -144,28 +143,6 @@ public abstract class TabStripDragDropTestBase {
         mDestActivities.add(destActivity);
         mTabStrip = destStation.expectTabStrip();
         return destActivity;
-    }
-
-    /** Pins the tabs at |indices| in the current window and waits for its strip to settle. */
-    protected void pinTabs(int... indices) {
-        TabModel model = mCurrentStation.getTabModel();
-        List<Integer> tabIds = new ArrayList<>();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    for (int index : indices) {
-                        tabIds.add(model.getTabAt(index).getId());
-                    }
-                });
-        mCurrentStation
-                .runOnUiThreadTo(
-                        () -> {
-                            for (int tabId : tabIds) {
-                                model.pinTab(tabId, /* showUngroupDialog= */ false);
-                            }
-                        })
-                .waitForAnd(
-                        new TabsPinnedStatusCondition(model, tabIds, /* shouldBePinned= */ true))
-                .reach(mTabStrip.settled());
     }
 
     protected void startSimulatedDrag(
