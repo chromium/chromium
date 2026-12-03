@@ -44,6 +44,9 @@ internal::SlotSpanMetadata* CheckIsSlotStart(
 void SlotStart::Check(const PartitionRoot* root) const {
   [[maybe_unused]] auto* slot_span_metadata =
       CheckIsSlotStart(StripTag(), root);
+#if PA_X86_DCHECK_POISON_TOP_BYTE
+  PA_DCHECK(!*this || ExtractTag() != 0);
+#endif
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   const PartitionRoot* actual_root =
       root ? root : PartitionRoot::FromSlotSpanMetadata(slot_span_metadata);

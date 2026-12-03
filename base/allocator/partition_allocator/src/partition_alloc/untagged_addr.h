@@ -99,10 +99,28 @@ struct TagSpec {
 using MteTagSpec = TagSpec<kMteTagShift, kNumMteTagBits, kTopByteMask>;
 using NoTagSpec = TagSpec<0, 0, 0>;
 
+// Populates bits [59:56] of `SlotStart` and compressed pool offsets in x86-64
+// DCHECK builds to catch unstripped uses (see `tagging.h` for details).
+#if !PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(PA_ARCH_CPU_X86_64) && \
+    PA_BUILDFLAG(DCHECKS_ARE_ON) &&                                          \
+    !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
+#define PA_X86_DCHECK_POISON_TOP_BYTE 1
+#else
+#define PA_X86_DCHECK_POISON_TOP_BYTE 0
+#endif
+
+inline constexpr uint8_t kX86DcheckPoisonTag = 0x0a;
+
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 using ActiveTagSpec = MteTagSpec;
 #else
 using ActiveTagSpec = NoTagSpec;
+#endif
+
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) || PA_X86_DCHECK_POISON_TOP_BYTE
+using SlotTagSpec = MteTagSpec;
+#else
+using SlotTagSpec = NoTagSpec;
 #endif
 
 // Address with pointer tag bits stripped. Standard-layout aggregate so MSVC x64

@@ -375,7 +375,27 @@ void* RemaskPointerInternal(void* ptr)
     __attribute__((ifunc("ResolveRemaskPointer")));
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 
+#if PA_BUILDFLAG(DCHECKS_ARE_ON)
+namespace {
+constinit thread_local size_t g_tag_load_count_for_dcheck = 0;
+}  // namespace
+
+void IncrementTagLoadCountForDcheck() {
+  ++g_tag_load_count_for_dcheck;
+}
+#endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
+
 }  // namespace internal
+
+#if PA_BUILDFLAG(DCHECKS_ARE_ON)
+void ResetTagLoadCountForTesting() {
+  internal::g_tag_load_count_for_dcheck = 0;
+}
+
+size_t GetTagLoadCountForTesting() {
+  return internal::g_tag_load_count_for_dcheck;
+}
+#endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
 
 }  // namespace tagging
 

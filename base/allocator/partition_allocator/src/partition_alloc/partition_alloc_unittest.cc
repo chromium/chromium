@@ -8297,6 +8297,79 @@ TEST_P(PartitionAllocTest, GetRootFromAddressDirectMap) {
   allocator.root()->Free(normal);
 }
 
+#if PA_BUILDFLAG(DCHECKS_ARE_ON)
+// Guards against reintroducing memory tag loads (`LoadTagFromMemory()` / `LDG`)
+// on the allocation, deallocation, in-place realloc, and scheduler-loop
+// quarantine paths.
+TEST_P(PartitionAllocTest, ZeroTagLoadsOnAllocFreeQuarantineAndRealloc) {
+  PartitionRoot* root = allocator.root();
+
+  // 1. Cold normal-bucket allocation (provisions a new slot span) + Free +
+  //    warm freelist allocation + in-place Realloc.
+  tagging::ResetTagLoadCountForTesting();
+  void* first = root->Alloc(64, type_name);
+  void* second = root->Alloc(64, type_name);
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+
+  root->Free(second);
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+
+  second = root->Alloc(64, type_name);
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+
+  second = root->Realloc(second, 48, type_name);
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+
+  // 2. Direct-mapped allocation + in-place Realloc + Free.
+  constexpr size_t kDirectSize = kMinDirectMappedDownsize + 64u;
+  void* direct = root->Alloc(kDirectSize, type_name);
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+  direct = root->Realloc(direct, kDirectSize - 16u, type_name);
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+  root->Free(direct);
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+
+  // 3. SchedulerLoopQuarantine: quarantine enough slots (> kQueueSize == 16)
+  //    to exercise both `Quarantine()` and batched `Purge()`.
+  std::array<void*, 24> quarantined{};
+  for (void*& slot : quarantined) {
+    slot = root->Alloc(64, type_name);
+  }
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+
+  for (void* slot : quarantined) {
+    root->Free<FreeFlags::kSchedulerLoopQuarantine>(slot);
+  }
+  root->scheduler_loop_quarantine_.Purge();
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+
+  // 4. Positive control: `InSlotMetadataPointerLoadingTag()` on a
+  //    non-page-aligned BRP slot must increment the `LoadTagFromMemory()`
+  //    counter.
+  void* third = root->Alloc(64, type_name);
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+#if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
+  if (root->brp_enabled()) {
+    void* non_page_aligned = (SlotStart::Unchecked(first).StripTag().value() &
+                              SystemPageOffsetMask()) != 0
+                                 ? first
+                                 : third;
+    ASSERT_NE(0u, SlotStart::Unchecked(non_page_aligned).StripTag().value() &
+                      SystemPageOffsetMask());
+    const size_t slot_size = root->GetSlotSizeForTesting(non_page_aligned);
+    std::ignore = internal::InSlotMetadataPointerLoadingTag(
+        SlotStart::Unchecked(non_page_aligned).StripTag(), slot_size);
+    EXPECT_EQ(1u, tagging::GetTagLoadCountForTesting());
+  }
+#endif
+
+  tagging::ResetTagLoadCountForTesting();
+  root->Free(third);
+  root->Free(second);
+  root->Free(first);
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+}
+#endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 // Verifies that `Free()` checks the caller's pointer tag against tag RAM before
 // `STG` overwrites the slot's tag — both on system-page-aligned slots (whose

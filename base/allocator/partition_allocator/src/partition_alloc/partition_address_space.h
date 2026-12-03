@@ -57,17 +57,23 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PoolOffsetLookup {
   // Compresses `ptr` into a pool offset while preserving its pointer tag bits.
   [[nodiscard]] PA_ALWAYS_INLINE uintptr_t GetTaggedOffset(void* ptr) const {
     auto [address, tag] = tagging::SplitTag(ptr);
+#if PA_X86_DCHECK_POISON_TOP_BYTE
+    if (address && tag == 0) {
+      tag = tagging::kX86DcheckPoisonTag;
+    }
+#endif
     PA_DCHECK(Includes(address));
     const uintptr_t offset = address.value() & ~base_mask_;
-    return static_cast<uintptr_t>(tagging::ActiveTagSpec::Attach(offset, tag));
+    return static_cast<uintptr_t>(tagging::SlotTagSpec::Attach(offset, tag));
   }
 
   [[nodiscard]] PA_ALWAYS_INLINE void* GetPointer(
       uintptr_t tagged_offset) const {
     PA_DCHECK(IsValidTaggedOffset(tagged_offset));
-    auto [offset, tag] = tagging::SplitTag(tagged_offset);
-    return (tagging::UntaggedAddr::FromUntaggedValue(base_address_) +
-            offset.value())
+    const uintptr_t offset =
+        static_cast<uintptr_t>(tagging::SlotTagSpec::Strip(tagged_offset));
+    const uint8_t tag = tagging::SlotTagSpec::Extract(tagged_offset);
+    return (tagging::UntaggedAddr::FromUntaggedValue(base_address_) + offset)
         .WithTag(tag);
   }
 
@@ -82,7 +88,7 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PoolOffsetLookup {
   [[nodiscard]] PA_ALWAYS_INLINE bool IsValidTaggedOffset(
       uintptr_t tagged_offset) const {
     return (tagged_offset & (base_mask_ | tagging::kTopByteMask) &
-            ~tagging::ActiveTagSpec::kTagMask) == 0;
+            ~tagging::SlotTagSpec::kTagMask) == 0;
   }
 
  private:

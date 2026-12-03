@@ -1501,6 +1501,34 @@ TEST_P(PartitionAllocThreadCacheTest, AllocationRecordingRealloc) {
             tcache->thread_alloc_stats().dealloc_total_size);
 }
 
+#if PA_BUILDFLAG(DCHECKS_ARE_ON)
+TEST_P(PartitionAllocThreadCacheTest, ZeroTagLoadsOnThreadCachePaths) {
+  auto* tcache = root()->thread_cache_for_testing();
+  ASSERT_TRUE(tcache);
+  tcache->Purge();
+
+  tagging::ResetTagLoadCountForTesting();
+
+  // Batch-fill (`FillBucket()`), hit in cache (`GetFromCache()`), insert into
+  // cache (`MaybePutInCache()`), overflow (`ClearBucket()` -> `FreeAfter()`),
+  // and full `Purge()` must all execute with zero `LoadTagFromMemory()` calls.
+  std::array<void*, 64> ptrs{};
+  const size_t usable_size = root()->AdjustSizeForExtrasSubtract(kSmallSize);
+  for (void*& p : ptrs) {
+    p = root()->Alloc(usable_size, "");
+  }
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+
+  for (void* p : ptrs) {
+    root()->Free(p);
+  }
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+
+  tcache->Purge();
+  EXPECT_EQ(0u, tagging::GetTagLoadCountForTesting());
+}
+#endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
+
 }  // namespace partition_alloc::internal
 
 #endif  // !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR) &&

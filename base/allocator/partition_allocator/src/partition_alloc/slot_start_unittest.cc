@@ -48,6 +48,36 @@ TEST_F(SlotStartTest, SlotStartDoesntCrash) {
   allocator_.root()->Free(buffer);
 }
 
+#if PA_X86_DCHECK_POISON_TOP_BYTE
+TEST_F(SlotStartTest, X86DcheckTopBytePoisonPopulatesTagBits) {
+  void* small = allocator_.root()->Alloc(16, "");
+  SlotStart small_slot = SlotStart::Checked(small, allocator_.root());
+  EXPECT_EQ(small_slot.ExtractTag(), tagging::kX86DcheckPoisonTag);
+  EXPECT_NE(small_slot.tagged_address_ & tagging::kTopByteMask, 0u);
+  EXPECT_EQ(small_slot.StripTag().value() & tagging::kTopByteMask, 0u);
+  EXPECT_EQ(small_slot.ToObject<void>(), small);
+  EXPECT_EQ(small_slot.Offset<uint8_t>(8, 16),
+            reinterpret_cast<uint8_t*>(small_slot.StripTag().value() + 8));
+
+  constexpr size_t kDirectMapSize = BucketIndexLookup::kMaxBucketSize + 1;
+  void* direct = allocator_.root()->Alloc(kDirectMapSize, "");
+  SlotStart direct_slot = SlotStart::Checked(direct, allocator_.root());
+  EXPECT_EQ(direct_slot.ExtractTag(), tagging::kX86DcheckPoisonTag);
+  EXPECT_NE(direct_slot.tagged_address_ & tagging::kTopByteMask, 0u);
+  EXPECT_EQ(direct_slot.ToObject<void>(), direct);
+
+  const auto lookup =
+      PartitionAddressSpace::GetOffsetLookup(GetPool(tagging::StripTag(small)));
+  const uintptr_t tagged_offset = lookup.GetTaggedOffset(small);
+  EXPECT_EQ(tagging::SlotTagSpec::Extract(tagged_offset),
+            tagging::kX86DcheckPoisonTag);
+  EXPECT_EQ(lookup.GetPointer(tagged_offset), small);
+
+  allocator_.root()->Free(direct);
+  allocator_.root()->Free(small);
+}
+#endif  // PA_X86_DCHECK_POISON_TOP_BYTE
+
 #if PA_USE_DEATH_TESTS() && PA_BUILDFLAG(DCHECKS_ARE_ON)
 TEST_F(SlotStartTest, SlotStartCrashes) {
   void* buffer = allocator_.root()->Alloc(16, "");
@@ -104,6 +134,24 @@ TEST_F(SlotStartTest, UntaggedSlotStartRejectsNonZeroTopByte) {
       std::ignore = UntaggedSlotStart::Unchecked(kTaggedFakeAddr), "");
 }
 #endif  // PA_BUILDFLAG(PA_ARCH_CPU_64_BITS) && !PA_BUILDFLAG(IS_HWASAN)
+
+#if PA_X86_DCHECK_POISON_TOP_BYTE
+TEST_F(SlotStartTest, X86DcheckUnstrippedSlotStartAddressCrashes) {
+  void* buffer = allocator_.root()->Alloc(16, "");
+  SlotStart slot_start = SlotStart::Checked(buffer, allocator_.root());
+
+  // Passing `slot_start.tagged_address_` without `.StripTag()` hits the
+  // top-byte DCHECK in `UntaggedSlotStart::Unchecked()`, and dereferencing it
+  // directly faults on the non-canonical x86-64 address.
+  EXPECT_DEATH_IF_SUPPORTED(
+      std::ignore = UntaggedSlotStart::Unchecked(slot_start.tagged_address_),
+      "");
+  EXPECT_DEATH_IF_SUPPORTED(
+      *reinterpret_cast<volatile uint8_t*>(slot_start.tagged_address_) = 1, "");
+
+  allocator_.root()->Free(buffer);
+}
+#endif  // PA_X86_DCHECK_POISON_TOP_BYTE
 #endif  // PA_USE_DEATH_TESTS() && PA_BUILDFLAG(DCHECKS_ARE_ON)
 
 template <typename T>
@@ -130,9 +178,14 @@ TEST_F(SlotStartTest, WithTagAndOffsetPreserveTag) {
     EXPECT_EQ(untagged.WithoutTag(), slot_start);
   }
   auto* byte_at_8 = slot_start.Offset<uint8_t>(8, 32);
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   EXPECT_EQ(
       tagging::ActiveTagSpec::Extract(reinterpret_cast<uintptr_t>(byte_at_8)),
       tag);
+#else
+  EXPECT_EQ(
+      tagging::MteTagSpec::Extract(reinterpret_cast<uintptr_t>(byte_at_8)), 0u);
+#endif
   EXPECT_EQ(tagging::StripTag(byte_at_8), untagged.AsUntaggedAddr() + 8);
 
   allocator_.root()->Free(buffer);

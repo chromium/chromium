@@ -92,10 +92,15 @@ class EncodedPoolOffset {
       return kEncodeedNullptr;
     }
     auto [address, tag] = tagging::SplitTag(ptr);
+#if PA_X86_DCHECK_POISON_TOP_BYTE
+    if (address && tag == 0) {
+      tag = tagging::kX86DcheckPoisonTag;
+    }
+#endif
     PoolInfo pool_info = PartitionAddressSpace::GetPoolInfo(address);
     // Save the pointer tag alongside the pool offset.
     uintptr_t tagged_offset = static_cast<uintptr_t>(
-        tagging::ActiveTagSpec::Attach(pool_info.offset, tag));
+        tagging::SlotTagSpec::Attach(pool_info.offset, tag));
     return Transform(tagged_offset);
   }
 
@@ -118,13 +123,14 @@ class EncodedPoolOffset {
     // `tagged_offset` must not have bits set in the pool base mask or non-tag
     // upper bits.
     if (tagged_offset & (pool_info.base_mask | tagging::kTopByteMask) &
-        ~tagging::ActiveTagSpec::kTagMask) {
+        ~tagging::SlotTagSpec::kTagMask) {
       FreelistCorruptionDetected(slot_size);
     }
 
-    auto [offset, tag] = tagging::SplitTag(tagged_offset);
-    return (tagging::UntaggedAddr::FromUntaggedValue(pool_info.base) +
-            offset.value())
+    const uintptr_t offset =
+        static_cast<uintptr_t>(tagging::SlotTagSpec::Strip(tagged_offset));
+    const uint8_t tag = tagging::SlotTagSpec::Extract(tagged_offset);
+    return (tagging::UntaggedAddr::FromUntaggedValue(pool_info.base) + offset)
         .WithTag<FreelistEntry>(tag);
   }
 

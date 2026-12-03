@@ -112,7 +112,7 @@ class SlotStart {
   // check at all and is faster.
   [[nodiscard]] static SlotStart Checked(uintptr_t tagged_address,
                                          const PartitionRoot* root) {
-    SlotStart ret{tagged_address};
+    SlotStart ret = Unchecked(tagged_address);
     ret.Check(root);
     return ret;
   }
@@ -123,10 +123,17 @@ class SlotStart {
   }
   [[nodiscard]] PA_ALWAYS_INLINE static constexpr SlotStart Unchecked(
       uintptr_t tagged_address) {
+#if PA_X86_DCHECK_POISON_TOP_BYTE
+    if (tagged_address != 0 &&
+        tagging::SlotTagSpec::Extract(tagged_address) == 0) {
+      tagged_address = static_cast<uintptr_t>(tagging::SlotTagSpec::Attach(
+          tagged_address, tagging::kX86DcheckPoisonTag));
+    }
+#endif
     return SlotStart{tagged_address};
   }
   [[nodiscard]] PA_ALWAYS_INLINE static SlotStart Unchecked(const void* ptr) {
-    return SlotStart{reinterpret_cast<uintptr_t>(ptr)};
+    return Unchecked(reinterpret_cast<uintptr_t>(ptr));
   }
 
   PA_ALWAYS_INLINE explicit constexpr operator bool() const {
@@ -134,7 +141,7 @@ class SlotStart {
   }
 
   [[nodiscard]] PA_ALWAYS_INLINE constexpr uint8_t ExtractTag() const {
-    return tagging::ActiveTagSpec::Extract(tagged_address_);
+    return tagging::SlotTagSpec::Extract(tagged_address_);
   }
 
   // Check if this indeed points to the beginning of a slot.
@@ -145,7 +152,12 @@ class SlotStart {
 
   template <typename T = unsigned char>
   [[nodiscard]] PA_ALWAYS_INLINE T* ToObject() const {
+#if PA_X86_DCHECK_POISON_TOP_BYTE
+    return reinterpret_cast<T*>(
+        static_cast<uintptr_t>(tagging::SlotTagSpec::Strip(tagged_address_)));
+#else
     return reinterpret_cast<T*>(tagged_address_);
+#endif
   }
 
   // Advances by `n` bytes within a slot of `slot_size` bytes while preserving
@@ -155,8 +167,13 @@ class SlotStart {
     PA_DCHECK(tagged_address_ != 0 || n == 0);
     PA_DCHECK(n <= slot_size);
     const uintptr_t result = tagged_address_ + n;
-    PA_DCHECK(tagging::ActiveTagSpec::Extract(result) == ExtractTag());
+    PA_DCHECK(tagging::SlotTagSpec::Extract(result) == ExtractTag());
+#if PA_X86_DCHECK_POISON_TOP_BYTE
+    return reinterpret_cast<T*>(
+        static_cast<uintptr_t>(tagging::SlotTagSpec::Strip(result)));
+#else
     return reinterpret_cast<T*>(result);
+#endif
   }
 
   PA_ALWAYS_INLINE constexpr bool operator==(SlotStart other) const {
@@ -223,13 +240,20 @@ class UntaggedSlotStart {
 
   // Attaches a known tag in register bits with a single OR (cheap alternative
   // to `LoadTagFromMemory()`, which executes an `LDG`).
-  [[nodiscard]] PA_ALWAYS_INLINE SlotStart WithTag(uint8_t tag) const {
-    return SlotStart::Unchecked(addr_.WithTag(tag));
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr SlotStart WithTag(
+      uint8_t tag) const {
+#if PA_X86_DCHECK_POISON_TOP_BYTE
+    if (addr_ && tag == 0) {
+      tag = tagging::kX86DcheckPoisonTag;
+    }
+#endif
+    return SlotStart{static_cast<uintptr_t>(
+        tagging::SlotTagSpec::Attach(addr_.value(), tag))};
   }
 
   // Converts to a `SlotStart` for a slot whose memory is not MTE-tagged (such
   // as direct-mapped or large normal-bucket slots).
-  [[nodiscard]] PA_ALWAYS_INLINE SlotStart WithoutTag() const {
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr SlotStart WithoutTag() const {
     return WithTag(0);
   }
 
@@ -275,7 +299,8 @@ constexpr UntaggedSlotStart SlotSpanStart::GetNthSlotStart(
 }  // namespace internal
 
 constexpr UntaggedSlotStart SlotStart::StripTag() const {
-  return UntaggedSlotStart{tagging::StripTag(tagged_address_)};
+  return UntaggedSlotStart::Unchecked(
+      static_cast<uintptr_t>(tagging::SlotTagSpec::Strip(tagged_address_)));
 }
 
 }  // namespace partition_alloc

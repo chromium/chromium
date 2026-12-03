@@ -78,6 +78,20 @@ inline constexpr size_t kMemTagGranuleSize = 16u;
 // for untagged pointers, leaving tags 1..15 (`0xfffe`).
 inline constexpr unsigned long kPrctlTagAllowList = 0xfffeUL;
 
+// Note on `PA_X86_DCHECK_POISON_TOP_BYTE` (defined in `untagged_addr.h`):
+// In x86-64 DCHECK builds without sanitizer overrides, `SlotStart` and
+// compressed pool-offset freelists (`PoolOffsetLookup` / `EncodedPoolOffset`)
+// use `SlotTagSpec` (`MteTagSpec`) and populate bits [59:56] of non-null values
+// with `kX86DcheckPoisonTag`, stripping it when materializing a canonical
+// x86-64 pointer (`ToObject()`, `Offset()`, `GetPointer()`, `Decode()`).
+//
+// Limitations compared to hardware MTE:
+// - Raw pointers (`T*`, `void*`, `FreelistEntry*`) must remain canonical on
+//   x86-64 so the CPU can dereference them without top-byte ignore.
+// - Because `kX86DcheckPoisonTag` is a single constant nibble rather than a
+//   per-allocation tag stored in tag RAM, this catches unstripped type/offset
+//   bugs rather than temporal stale-tag mismatches across retags.
+
 // Strongly typed exclusion mask for `IRG` / `ChooseRandomTag()` /
 // `AssignRandomTagToMemoryRange()`, where a set bit `1 << tag` *excludes* `tag`
 // from selection. Kept distinct from raw integers so it cannot be confused with
@@ -162,12 +176,30 @@ void* RemaskPointerInternal(void* ptr);
 #endif
 }
 
+#if PA_BUILDFLAG(DCHECKS_ARE_ON)
+PA_COMPONENT_EXPORT(PARTITION_ALLOC) void IncrementTagLoadCountForDcheck();
+#endif
+
 }  // namespace internal
+
+#if PA_BUILDFLAG(DCHECKS_ARE_ON)
+// Per-thread instrumentation for `LoadTagFromMemory()` (`LDG` on MTE hardware)
+// so unit tests can assert that allocation and deallocation fast/slow paths do
+// not reintroduce memory tag loads.
+PA_COMPONENT_EXPORT(PARTITION_ALLOC) void ResetTagLoadCountForTesting();
+[[nodiscard]] PA_COMPONENT_EXPORT(PARTITION_ALLOC) size_t
+    GetTagLoadCountForTesting();
+#endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
 
 // Loads the allocation tag stored in MTE tag RAM for `ptr` (`LDG` on MTE
 // hardware) and returns `ptr` carrying that tag in its upper bits.
 template <typename T>
 [[nodiscard]] PA_ALWAYS_INLINE T* LoadTagFromMemory(T* ptr) {
+#if PA_BUILDFLAG(DCHECKS_ARE_ON)
+  if (ptr) {
+    internal::IncrementTagLoadCountForDcheck();
+  }
+#endif
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
   if (!::partition_alloc::internal::HasMteOnApple()) [[likely]] {
     return ptr;
