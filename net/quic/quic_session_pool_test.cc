@@ -94,6 +94,7 @@
 #include "net/quic/quic_socket_data_provider.h"
 #include "net/quic/quic_test_packet_maker.h"
 #include "net/quic/quic_test_packet_printer.h"
+#include "net/quic/quic_zero_rtt_no_ticket_reason.h"
 #include "net/quic/test_task_runner.h"
 #include "net/socket/next_proto.h"
 #include "net/socket/socket_tag.h"
@@ -187,6 +188,20 @@ QuicSessionPool::QuicCryptoClientConfigKey CreateTestQuicCryptoClientConfigKey(
       SecureDnsPolicy::kAllow, /*require_dns_https_alpn=*/false,
       /*disable_cert_verification_network_fetches=*/false,
       handles::kInvalidNetworkHandle));
+}
+
+// The time used by the session ticket helpers below, in seconds since the Unix
+// epoch.
+constexpr uint64_t kTestSessionTicketTimeSeconds = 1'000'000;
+
+// Looks up a session ticket for `server_id` in the session cache of
+// `crypto_config_handle`. Returns whether there was one.
+bool LookupTestSessionTicket(QuicCryptoClientConfigHandle& crypto_config_handle,
+                             const quic::QuicServerId& server_id) {
+  return crypto_config_handle.GetConfig()->session_cache()->Lookup(
+             server_id,
+             quic::QuicWallTime::FromUNIXSeconds(kTestSessionTicketTimeSeconds),
+             /*ctx=*/nullptr) != nullptr;
 }
 
 std::vector<TestParams> GetTestParams() {
@@ -17745,6 +17760,40 @@ void QuicSessionPoolTest::TestYielding(bool use_read_multiple,
   EXPECT_FALSE(stream.get());  // Session is already closed.
   socket_data.ExpectAllReadDataConsumed();
   socket_data.ExpectAllWriteDataConsumed();
+}
+
+// A server that was looked up in the session cache of one crypto config is not
+// a cold start in the others.
+TEST_P(QuicSessionPoolTest, NoTicketReasonWithSeveralCryptoConfigs) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      features::kPartitionConnectionsByNetworkIsolationKey);
+
+  Initialize();
+
+  const quic::QuicServerId server_id(kDefaultServerHostName,
+                                     kDefaultServerPort);
+  const QuicSessionPool::QuicCryptoClientConfigKey key1 =
+      CreateTestQuicCryptoClientConfigKey(
+          NetworkAnonymizationKey::CreateSameSite(
+              SchemefulSite(GURL("https://a.test/"))));
+  const QuicSessionPool::QuicCryptoClientConfigKey key2 =
+      CreateTestQuicCryptoClientConfigKey(
+          NetworkAnonymizationKey::CreateSameSite(
+              SchemefulSite(GURL("https://b.test/"))));
+
+  std::unique_ptr<QuicCryptoClientConfigHandle> crypto_config_handle1 =
+      QuicSessionPoolPeer::GetCryptoConfig(pool_.get(), key1);
+  EXPECT_FALSE(LookupTestSessionTicket(*crypto_config_handle1, server_id));
+  EXPECT_EQ(crypto_config_handle1->TakeNoTicketReasonForLastLookup(server_id),
+            QuicZeroRttNoTicketReason::kColdStart);
+
+  // The server was looked up before, in the session cache of another config.
+  std::unique_ptr<QuicCryptoClientConfigHandle> crypto_config_handle2 =
+      QuicSessionPoolPeer::GetCryptoConfig(pool_.get(), key2);
+  EXPECT_FALSE(LookupTestSessionTicket(*crypto_config_handle2, server_id));
+  EXPECT_EQ(crypto_config_handle2->TakeNoTicketReasonForLastLookup(server_id),
+            QuicZeroRttNoTicketReason::kOther);
 }
 
 TEST_P(QuicSessionPoolTest, YieldAfterPackets) {

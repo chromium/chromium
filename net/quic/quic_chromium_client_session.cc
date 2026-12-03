@@ -373,6 +373,18 @@ std::string_view ZeroRttStateToString(ZeroRttState state) {
   }
 }
 
+// Records why a handshake with the server named `host` had no session ticket
+// to offer.
+void LogZeroRttNoTicketReason(QuicZeroRttNoTicketReason reason,
+                              std::string_view host) {
+  base::UmaHistogramEnumeration("Net.QuicSession.ZeroRttNoTicketReason",
+                                reason);
+  if (IsGoogleHost(host)) {
+    base::UmaHistogramEnumeration(
+        "Net.QuicSession.ZeroRttNoTicketReason.Google", reason);
+  }
+}
+
 void RecordHandshakeState(HandshakeState state) {
   UMA_HISTOGRAM_ENUMERATION("Net.QuicHandshakeState", state,
                             NUM_HANDSHAKE_STATES);
@@ -1709,6 +1721,14 @@ int QuicChromiumClientSession::CryptoConnect(CompletionOnceCallback callback) {
     return ERR_QUIC_HANDSHAKE_FAILED;
   }
 
+  // The TLS handshaker looks up a session ticket synchronously in
+  // CryptoConnect(), so the most recent lookup in `crypto_config_` is the one
+  // made for this session.
+  if (connection()->version().IsIetfQuic()) {
+    no_ticket_reason_ = crypto_config_->TakeNoTicketReasonForLastLookup(
+        session_key_.server_id());
+  }
+
   if (OneRttKeysAvailable()) {
     connect_timing_.connect_end = tick_clock_->NowTicks();
     return OK;
@@ -2070,6 +2090,10 @@ void QuicChromiumClientSession::LogZeroRttStats() {
     UMA_HISTOGRAM_ENUMERATION("Net.QuicSession.ZeroRttReason.NonGoogle",
                               early_data_reason,
                               ssl_early_data_reason_max_value + 1);
+  }
+  if (early_data_reason == ssl_early_data_no_session_offered &&
+      no_ticket_reason_) {
+    LogZeroRttNoTicketReason(*no_ticket_reason_, session_key_.host());
   }
 
   net_log_.AddEvent(NetLogEventType::QUIC_SESSION_ZERO_RTT_STATE, [&] {

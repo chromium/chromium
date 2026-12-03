@@ -8355,6 +8355,31 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Net.QuicSession.ZeroRttNoTicketReason{HostType}"
+    enum="QuicZeroRttNoTicketReason" expires_after="2027-05-17">
+  <owner>aymanm@google.com</owner>
+  <owner>src/net/quic/OWNERS</owner>
+  <summary>
+    Why a QUIC handshake had no TLS session ticket to offer, which rules out
+    0-RTT. Recorded for connections to {HostType} when a QUIC handshake is
+    completed, for the handshakes that Net.QuicSession.ZeroRttReason records in
+    its bucket for a client that did not offer a session. Not recorded for QUIC
+    versions that do not use TLS.
+
+    The reason comes from what a QuicSessionPool (typically one per profile /
+    NetworkContext, not browser-wide) remembers, in memory, about the tickets it
+    looked up since it was created. Cold start means that no ticket was looked
+    up for the server before, so it also counts servers that the client never
+    connected to. At most 4096 servers are tracked. Once that many were looked
+    up, a first lookup for another server is recorded as other, not as cold
+    start.
+  </summary>
+  <token key="HostType">
+    <variant name="" summary="any server"/>
+    <variant name=".Google" summary="Google hosted servers"/>
+  </token>
+</histogram>
+
 <histogram name="Net.QuicSession.ZeroRttReason{HostType}"
     enum="SSLHandshakeEarlyDataReason" expires_after="2027-04-04">
   <owner>dschinazi@chromium.org</owner>

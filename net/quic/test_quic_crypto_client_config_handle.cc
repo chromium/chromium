@@ -7,14 +7,21 @@
 namespace net {
 
 TestQuicCryptoClientConfigHandle::TestQuicCryptoClientConfigHandle(
-    quic::QuicCryptoClientConfig* crypto_config)
-    : crypto_config_(crypto_config) {}
+    quic::QuicCryptoClientConfig* crypto_config,
+    std::optional<QuicZeroRttNoTicketReason> no_ticket_reason)
+    : crypto_config_(crypto_config), no_ticket_reason_(no_ticket_reason) {}
 
 TestQuicCryptoClientConfigHandle::~TestQuicCryptoClientConfigHandle() = default;
 
 quic::QuicCryptoClientConfig* TestQuicCryptoClientConfigHandle::GetConfig()
     const {
   return crypto_config_;
+}
+
+std::optional<QuicZeroRttNoTicketReason>
+TestQuicCryptoClientConfigHandle::TakeNoTicketReasonForLastLookup(
+    const quic::QuicServerId& server_id) {
+  return no_ticket_reason_;
 }
 
 }  // namespace net

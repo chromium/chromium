@@ -19,6 +19,7 @@
 #include "base/containers/lru_cache.h"
 #include "base/containers/unique_ptr_adapters.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/memory_coordinator/async_memory_consumer_registration.h"
@@ -61,10 +62,11 @@
 #include "net/quic/quic_session_attempt.h"
 #include "net/quic/quic_session_key.h"
 #include "net/quic/quic_socket_config_step.h"
+#include "net/quic/quic_tracking_session_cache.h"
+#include "net/quic/quic_zero_rtt_no_ticket_reason.h"
 #include "net/socket/client_socket_pool.h"
 #include "net/spdy/multiplexed_session_creation_initiator.h"
 #include "net/ssl/ssl_config_service.h"
-#include "net/third_party/quiche/src/quiche/quic/core/crypto/quic_client_session_cache.h"
 #include "net/third_party/quiche/src/quiche/quic/core/deterministic_connection_id_generator.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_config.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_connection_id.h"
@@ -1009,6 +1011,11 @@ class NET_EXPORT_PRIVATE QuicSessionPool
   // A map of DNS alias vectors by session keys.
   DnsAliasesBySessionKeyMap dns_aliases_by_session_key_;
 
+  // Shared by the session caches of all QuicCryptoClientConfigs, which it must
+  // outlive. Only used to report why a handshake had no session ticket to
+  // offer.
+  QuicTrackingSessionCache::LookupHistory session_ticket_lookup_history_;
+
   // When a QuicCryptoClientConfig is in use, it has one or more live
   // CryptoClientConfigHandles, and is stored in |active_crypto_config_map_|.
   // Once all the handles are deleted, it's moved to
@@ -1140,7 +1147,7 @@ class QuicSessionPool::QuicCryptoClientConfigOwner
   QuicCryptoClientConfigOwner(
       NetworkAnonymizationKey network_anonymization_key,
       std::unique_ptr<quic::ProofVerifier> proof_verifier,
-      std::unique_ptr<quic::QuicClientSessionCache> session_cache,
+      std::unique_ptr<QuicTrackingSessionCache> session_cache,
       QuicSessionPool* quic_session_pool);
 
   QuicCryptoClientConfigOwner(const QuicCryptoClientConfigOwner&) = delete;
@@ -1150,6 +1157,9 @@ class QuicSessionPool::QuicCryptoClientConfigOwner
   ~QuicCryptoClientConfigOwner() override;
 
   quic::QuicCryptoClientConfig* config() { return &config_; }
+
+  // The session cache used by `config()`.
+  QuicTrackingSessionCache& session_cache() { return *session_cache_; }
 
   int num_refs() const { return num_refs_; }
 
@@ -1176,6 +1186,8 @@ class QuicSessionPool::QuicCryptoClientConfigOwner
   const NetworkAnonymizationKey network_anonymization_key_;
   int num_refs_ = 0;
   quic::QuicCryptoClientConfig config_;
+  // Owned by `config_`.
+  const raw_ref<QuicTrackingSessionCache> session_cache_;
   raw_ptr<base::Clock> clock_;
   const raw_ptr<QuicSessionPool> quic_session_pool_;
   base::AsyncMemoryConsumerRegistration memory_consumer_registration_;
@@ -1223,6 +1235,8 @@ class QuicSessionPool::CryptoClientConfigHandle
   ~CryptoClientConfigHandle() override;
 
   quic::QuicCryptoClientConfig* GetConfig() const override;
+  std::optional<QuicZeroRttNoTicketReason> TakeNoTicketReasonForLastLookup(
+      const quic::QuicServerId& server_id) override;
 
  private:
   QuicCryptoClientConfigMap::iterator map_iterator_;

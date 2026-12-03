@@ -3547,6 +3547,15 @@ Called by update_net_trust_anchors.py.-->
   <int value="6" label="WRITE_STATUS_FAILED_TO_COALESCE_PACKET"/>
 </enum>
 
+<!-- LINT.IfChange(QuicZeroRttNoTicketReason) -->
+
+<enum name="QuicZeroRttNoTicketReason">
+  <int value="0" label="Other"/>
+  <int value="1" label="Cold start (first lookup for the server)"/>
+</enum>
+
+<!-- LINT.ThenChange(//net/quic/quic_zero_rtt_no_ticket_reason.h:QuicZeroRttNoTicketReason) -->
+
 <!-- LINT.IfChange(RequestPriority) -->
 
 <enum name="RequestPriority">

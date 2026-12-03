@@ -12,6 +12,8 @@ namespace net {
 //
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
+//
+// LINT.IfChange(QuicZeroRttNoTicketReason)
 enum class QuicZeroRttNoTicketReason {
   // Anything else. For example, a ticket was looked up for this server before,
   // or the session cache had a ticket that the TLS stack then did not offer.
@@ -22,6 +24,7 @@ enum class QuicZeroRttNoTicketReason {
   kColdStart = 1,
   kMaxValue = kColdStart,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/net/enums.xml:QuicZeroRttNoTicketReason)
 
 }  // namespace net
 

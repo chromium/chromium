@@ -5,10 +5,14 @@
 #ifndef NET_QUIC_QUIC_CRYPTO_CLIENT_CONFIG_HANDLE_H_
 #define NET_QUIC_QUIC_CRYPTO_CLIENT_CONFIG_HANDLE_H_
 
+#include <optional>
+
 #include "net/base/net_export.h"
+#include "net/quic/quic_zero_rtt_no_ticket_reason.h"
 
 namespace quic {
 class QuicCryptoClientConfig;
+class QuicServerId;
 }  // namespace quic
 
 namespace net {
@@ -31,6 +35,14 @@ class NET_EXPORT_PRIVATE QuicCryptoClientConfigHandle {
   virtual ~QuicCryptoClientConfigHandle();
 
   virtual quic::QuicCryptoClientConfig* GetConfig() const = 0;
+
+  // Returns the reason to report if the handshake that made the most recent
+  // session ticket lookup in the config ends up offering no ticket, and
+  // forgets that lookup. Must be called right after the crypto stream's
+  // CryptoConnect() returns, before another handshake uses the config. Returns
+  // nullopt if there was no such lookup or if it was not for `server_id`.
+  virtual std::optional<QuicZeroRttNoTicketReason>
+  TakeNoTicketReasonForLastLookup(const quic::QuicServerId& server_id) = 0;
 
  protected:
   QuicCryptoClientConfigHandle();

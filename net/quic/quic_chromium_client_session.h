@@ -53,6 +53,7 @@
 #include "net/quic/quic_migration_attempt_context.h"
 #include "net/quic/quic_session_alias_key.h"
 #include "net/quic/quic_session_key.h"
+#include "net/quic/quic_zero_rtt_no_ticket_reason.h"
 #include "net/socket/socket_performance_watcher.h"
 #include "net/spdy/http2_priority_dependencies.h"
 #include "net/spdy/multiplexed_session.h"
@@ -1431,6 +1432,10 @@ class NET_EXPORT_PRIVATE QuicChromiumClientSession
   bool ignore_read_error_ = false;
 
   bool attempted_zero_rtt_ = false;
+
+  // The reason to report if the handshake ends up offering no session ticket.
+  // Unset until CryptoConnect() is called, or if the reason is unknown.
+  std::optional<QuicZeroRttNoTicketReason> no_ticket_reason_;
 
   size_t num_migrations_ = 0;
 
