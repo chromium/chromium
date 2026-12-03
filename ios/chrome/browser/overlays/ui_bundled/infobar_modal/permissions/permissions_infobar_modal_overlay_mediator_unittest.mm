@@ -64,6 +64,7 @@ class PermissionsInfobarModalOverlayMediatorTest : public PlatformTest {
     item_->SetURL(url);
     navigation_manager->SetVisibleItem(item_.get());
     web_state_.SetNavigationManager(std::move(navigation_manager));
+    web_state_.SetCurrentURL(url);
     // First parameter is used for banner; not needed for this test.
     std::unique_ptr<PermissionsInfobarDelegate> delegate =
         std::make_unique<PermissionsInfobarDelegate>([NSArray array],

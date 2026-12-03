@@ -64,6 +64,7 @@
 #import "ios/web/public/ui/context_menu_params.h"
 #import "ios/web/public/ui/crw_web_view_proxy.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#import "url/origin.h"
 
 namespace {
 // Callback for HTTP authentication dialogs. This callback is a standalone
@@ -476,6 +477,16 @@ void WebStateDelegateBrowserAgent::HandlePermissionsDecisionRequest(
       RecordDialogSuppressedDuringActuation(*dialog);
     }
     handler(web::PermissionDecisionDeny);
+    return;
+  }
+
+  // Deny requests that don't come from the committed document, e.g. from a
+  // popup whose first navigation hasn't committed yet.
+  if (!url::Origin::Create(source->GetLastCommittedURL())
+           .IsSameOriginWith(origin)) {
+    RecordPermissionRequestResolution(
+        permissions, IOSPermissionRequestResolution::kDeniedOriginMismatch);
+    PostPermissionDecision(handler, web::PermissionDecisionDeny);
     return;
   }
 

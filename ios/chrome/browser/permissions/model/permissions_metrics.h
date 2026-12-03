@@ -57,7 +57,8 @@ enum class IOSPermissionRequestResolution {
   kBlockedBySupervisedUser = 3,
   kDeniedInBackground = 4,
   kDeniedDuringActuation = 5,
-  kMaxValue = kDeniedDuringActuation,
+  kDeniedOriginMismatch = 6,
+  kMaxValue = kDeniedOriginMismatch,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ios/enums.xml:IOSPermissionRequestResolution)
 

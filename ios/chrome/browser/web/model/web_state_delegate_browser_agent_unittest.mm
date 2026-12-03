@@ -598,6 +598,69 @@ TEST_F(WebStateDelegateBrowserAgentTest,
       IOSPermissionRequestResolution::kAllowedBySavedSetting, 1);
 }
 
+// Tests that HandlePermissionsDecisionRequest denies a request from a
+// document that hasn't committed yet, e.g. a popup scripted by its opener while
+// its first navigation is pending, without showing a prompt.
+TEST_F(WebStateDelegateBrowserAgentTest,
+       HandlePermissionsDecisionRequestDeniedBeforeFirstCommit) {
+  base::HistogramTester histogram_tester;
+  web::FakeWebState* web_state = InsertFakeWebState(GURL());
+
+  base::test::TestFuture<web::PermissionDecision> decision_future;
+  delegate()->HandlePermissionsDecisionRequest(
+      web_state, @[ @(web::PermissionMicrophone) ],
+      url::Origin::Create(GURL(kURL1)),
+      base::CallbackToBlock(decision_future.GetCallback()));
+
+  EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
+  EXPECT_EQ(0U, OverlayRequestQueue::FromWebState(
+                    web_state, OverlayModality::kWebContentArea)
+                    ->size());
+  histogram_tester.ExpectUniqueSample(
+      kPermissionRequestResolutionMicrophoneHistogram,
+      IOSPermissionRequestResolution::kDeniedOriginMismatch, 1);
+}
+
+// Tests that HandlePermissionsDecisionRequest denies a request whose origin
+// no longer matches the committed document, e.g. because the requesting
+// document was replaced while the request was in flight.
+TEST_F(WebStateDelegateBrowserAgentTest,
+       HandlePermissionsDecisionRequestDeniedForOtherOrigin) {
+  base::HistogramTester histogram_tester;
+  web::FakeWebState* web_state = InsertFakeWebState(GURL(kURL1));
+
+  base::test::TestFuture<web::PermissionDecision> decision_future;
+  delegate()->HandlePermissionsDecisionRequest(
+      web_state, @[ @(web::PermissionCamera) ],
+      url::Origin::Create(GURL("https://requester.example.com")),
+      base::CallbackToBlock(decision_future.GetCallback()));
+
+  EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
+  EXPECT_EQ(0U, OverlayRequestQueue::FromWebState(
+                    web_state, OverlayModality::kWebContentArea)
+                    ->size());
+  histogram_tester.ExpectUniqueSample(
+      kPermissionRequestResolutionCameraHistogram,
+      IOSPermissionRequestResolution::kDeniedOriginMismatch, 1);
+}
+
+// Tests that HandlePermissionsDecisionRequest prompts for a request from the
+// committed document's origin.
+TEST_F(WebStateDelegateBrowserAgentTest,
+       HandlePermissionsDecisionRequestPromptsForCommittedOrigin) {
+  web::FakeWebState* web_state = InsertFakeWebState(GURL(kURL1));
+
+  delegate()->HandlePermissionsDecisionRequest(
+      web_state, @[ @(web::PermissionCamera) ],
+      url::Origin::Create(GURL(kURL1)),
+      ^(web::PermissionDecision decision){
+      });
+
+  EXPECT_EQ(1U, OverlayRequestQueue::FromWebState(
+                    web_state, OverlayModality::kWebContentArea)
+                    ->size());
+}
+
 // Tests that HandlePermissionsDecisionRequest immediately denies permission
 // when HostContentSettingsMap has an explicit BLOCK rule and
 // kDomainLevelSitePermissions is enabled.

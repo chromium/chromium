@@ -1791,6 +1791,8 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Blocked by parental controls (no prompt)"/>
   <int value="4" label="Denied in background (no prompt)"/>
   <int value="5" label="Denied during actor actuation (no prompt)"/>
+  <int value="6"
+      label="Denied: origin doesn't match the committed document (no prompt)"/>
 </enum>
 
 <!-- LINT.ThenChange(//ios/chrome/browser/permissions/model/permissions_metrics.h:IOSPermissionRequestResolution) -->

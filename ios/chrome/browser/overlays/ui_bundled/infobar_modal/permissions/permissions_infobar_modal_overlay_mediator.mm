@@ -13,8 +13,6 @@
 #import "ios/chrome/browser/permissions/ui_bundled/permission_metrics_util.h"
 #import "ios/chrome/browser/permissions/ui_bundled/permissions_consumer.h"
 #import "ios/chrome/grit/ios_strings.h"
-#import "ios/web/public/navigation/navigation_item.h"
-#import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/permissions/permissions.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_observer_bridge.h"
@@ -58,13 +56,11 @@
   _observer = std::make_unique<web::WebStateObserverBridge>(self);
   self.webState->AddObserver(_observer.get());
 
-  web::NavigationItem* visibleItem =
-      self.webState->GetNavigationManager()->GetVisibleItem();
-  const GURL& URL = visibleItem->GetURL();
-
-  NSString* permissionsDescription =
-      l10n_util::GetNSStringF(IDS_IOS_PERMISSIONS_INFOBAR_MODAL_DESCRIPTION,
-                              base::UTF8ToUTF16(URL.GetHost()));
+  // Permissions are only granted to the committed document, so describe that
+  // site rather than the visible item, which can be pending or null.
+  NSString* permissionsDescription = l10n_util::GetNSStringF(
+      IDS_IOS_PERMISSIONS_INFOBAR_MODAL_DESCRIPTION,
+      base::UTF8ToUTF16(self.webState->GetLastCommittedURL().GetHost()));
 
   if ([_consumer respondsToSelector:@selector(setPermissionsDescription:)]) {
     [_consumer setPermissionsDescription:permissionsDescription];
