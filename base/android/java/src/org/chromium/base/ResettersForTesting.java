@@ -97,8 +97,8 @@ public class ResettersForTesting {
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface State {
-        // Ignore calls to register() if the class has never been initialized (e.g. browsertests).
-        int NOT_ENABLED = 0; // Default state. Call enable() to move to BETWEEN_TESTS.
+        // Ignore calls to register() while disabled (e.g. browsertests).
+        int NOT_ENABLED = 0; // Default state. Call enable() to move to BETWEEN_CLASSES.
         int BETWEEN_CLASSES = 1;
         int CLASS_SCOPED = 2;
         int BETWEEN_METHODS = 3; // Also the state for after all tests & before class tearDown.
@@ -246,6 +246,21 @@ public class ResettersForTesting {
             sState = State.BETWEEN_CLASSES;
             sMethodResetters = new LinkedHashSet<>();
             sClassResetters = new LinkedHashSet<>();
+        }
+    }
+
+    /**
+     * Stops collecting resetters and discards any pending resetters without running them. Call
+     * after {@link #afterClassHooksDidExecute()} to stop collecting resetters between fixtures.
+     * Call {@link #enable()} to resume collecting resetters.
+     */
+    public static void disable() {
+        synchronized (sLock) {
+            assert sState == State.BETWEEN_CLASSES
+                    : "Invalid state transition from state " + sState;
+            sState = State.NOT_ENABLED;
+            sMethodResetters.clear();
+            sClassResetters.clear();
         }
     }
 
