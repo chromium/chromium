@@ -1083,6 +1083,7 @@ TEST_F(ClientSideDetectionHostTest, PhishingDetectionDoneShowInterstitial) {
 }
 
 TEST_F(ClientSideDetectionHostTest, UserReportSkipsAllowlist) {
+  base::HistogramTester histogram_tester;
   GURL url("http://allowlisted.com/");
 
   // Set the URL as allowlisted.
@@ -1108,19 +1109,37 @@ TEST_F(ClientSideDetectionHostTest, UserReportSkipsAllowlist) {
   // TRIGGER_MODELS.
   EXPECT_FALSE(fake_phishing_detector_.phishing_detection_started());
 
-  // Now trigger USER_REPORT. It should skip allowlist and start classification.
-  // CheckCsdAllowlistUrl should NOT be called again.
+  // Now trigger USER_REPORT. It should skip allowlist and send a report
+  // without running image classification scoring. CheckCsdAllowlistUrl should
+  // NOT be called again.
+  ClientPhishingRequest verdict;
+  verdict.set_url(url.spec());
+  verdict.set_client_score(0.0f);
+  verdict.set_is_phishing(false);
+  EXPECT_CALL(*csd_service_, SendClientReportPhishingRequest(
+                                 PartiallyEqualVerdict(verdict), _, _))
+      .Times(1);
+
   base::test::TestFuture<void> future;
   csd_host_->ReportUnsafeSite(SkBitmap(), future.GetCallback());
 
   base::RunLoop().RunUntilIdle();
 
   EXPECT_TRUE(future.IsReady());
-
-  fake_phishing_detector_.CheckMessage(&url);
+  fake_phishing_detector_.CheckMessage(nullptr);
+  histogram_tester.ExpectUniqueSample(
+      "SBClientPhishing.PreClassificationCheckResult.UserReport",
+      PreClassificationCheckResult::CLASSIFY, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SBClientPhishing.PhishingDetectorResult.UserReport",
+      mojom::PhishingDetectorResult::CLASSIFICATION_SKIPPED, 1);
+  histogram_tester.ExpectBucketCount(
+      "SBClientPhishing.ClientSideDetectionTypeRequest",
+      ClientSideDetectionType::USER_REPORT, 1);
 }
 
 TEST_F(ClientSideDetectionHostTest, UserReportSkipsReportLimit) {
+  base::HistogramTester histogram_tester;
   GURL url("http://example.com/");
 
   // Set that we are at the phishing report limit.
@@ -1143,16 +1162,32 @@ TEST_F(ClientSideDetectionHostTest, UserReportSkipsReportLimit) {
   // TRIGGER_MODELS.
   EXPECT_FALSE(fake_phishing_detector_.phishing_detection_started());
 
-  // Now trigger USER_REPORT. It should skip report limit and start
-  // classification.
+  // Now trigger USER_REPORT. It should skip report limit and send a report
+  // without running image classification scoring.
+  ClientPhishingRequest verdict;
+  verdict.set_url(url.spec());
+  verdict.set_client_score(0.0f);
+  verdict.set_is_phishing(false);
+  EXPECT_CALL(*csd_service_, SendClientReportPhishingRequest(
+                                 PartiallyEqualVerdict(verdict), _, _))
+      .Times(1);
+
   base::test::TestFuture<void> future;
   csd_host_->ReportUnsafeSite(SkBitmap(), future.GetCallback());
 
   base::RunLoop().RunUntilIdle();
 
   EXPECT_TRUE(future.IsReady());
-
-  fake_phishing_detector_.CheckMessage(&url);
+  fake_phishing_detector_.CheckMessage(nullptr);
+  histogram_tester.ExpectUniqueSample(
+      "SBClientPhishing.PreClassificationCheckResult.UserReport",
+      PreClassificationCheckResult::CLASSIFY, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SBClientPhishing.PhishingDetectorResult.UserReport",
+      mojom::PhishingDetectorResult::CLASSIFICATION_SKIPPED, 1);
+  histogram_tester.ExpectBucketCount(
+      "SBClientPhishing.ClientSideDetectionTypeRequest",
+      ClientSideDetectionType::USER_REPORT, 1);
 }
 
 #if BUILDFLAG(IS_LINUX) && defined(THREAD_SANITIZER)
@@ -1170,6 +1205,7 @@ TEST_F(ClientSideDetectionHostTest,
     GTEST_SKIP();
   }
 
+  base::HistogramTester histogram_tester;
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(kProactivePasswordProtection);
 
@@ -1189,12 +1225,34 @@ TEST_F(ClientSideDetectionHostTest,
 
   // Trigger UNFAMILIAR_LOGIN_PAGE.
   ExpectPreClassificationChecks(url, &kFalse, &kFalse, nullptr, &kFalse);
+  EXPECT_CALL(*raw_token_fetcher_, Start(_))
+      .WillOnce([](SafeBrowsingTokenFetcher::Callback cb) {
+        std::move(cb).Run("fake_access_token");
+      });
+  ClientPhishingRequest verdict;
+  verdict.set_url(url.spec());
+  verdict.set_client_score(0.0f);
+  verdict.set_is_phishing(false);
+  base::RunLoop run_loop;
+  EXPECT_CALL(*csd_service_,
+              SendClientReportPhishingRequest(PartiallyEqualVerdict(verdict), _,
+                                              "fake_access_token"))
+      .WillOnce(testing::InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
+
   csd_host_->OnUnfamiliarLoginPageDetected();
   WaitAndCheckPreClassificationChecks();
+  run_loop.Run();
 
-  fake_phishing_detector_.CheckMessage(&url);
-  EXPECT_EQ(safe_browsing::mojom::ClientSideDetectionType::kUnfamiliarLoginPage,
-            fake_phishing_detector_.last_request_type());
+  fake_phishing_detector_.CheckMessage(nullptr);
+  histogram_tester.ExpectUniqueSample(
+      "SBClientPhishing.PreClassificationCheckResult.UnfamiliarLoginPage",
+      PreClassificationCheckResult::CLASSIFY, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SBClientPhishing.PhishingDetectorResult.UnfamiliarLoginPage",
+      mojom::PhishingDetectorResult::CLASSIFICATION_SKIPPED, 1);
+  histogram_tester.ExpectBucketCount(
+      "SBClientPhishing.ClientSideDetectionTypeRequest",
+      ClientSideDetectionType::UNFAMILIAR_LOGIN_PAGE, 1);
 }
 
 // TODO(crbug.com/542592773): Flaky on Linux TSAN.
@@ -4239,7 +4297,8 @@ TEST_F(ClientSideDetectionHostNotificationTest,
                                 /*over_phishing_report_limit=*/&kFalse);
 
   ClientPhishingRequest verdict;
-  verdict.set_client_score(0.8f);
+  verdict.set_url(url.spec());
+  verdict.set_client_score(0.0f);
 
   EXPECT_CALL(*csd_service_,
               SendClientReportPhishingRequest(
@@ -4276,9 +4335,9 @@ TEST_F(ClientSideDetectionHostNotificationTest,
 
   EXPECT_TRUE(request_state.granted);
 
-  histogram_tester.ExpectTotalCount(
+  histogram_tester.ExpectUniqueSample(
       "SBClientPhishing.PhishingDetectorResult.NotificationPermissionPrompt",
-      1);
+      mojom::PhishingDetectorResult::CLASSIFICATION_SKIPPED, 1);
   histogram_tester.ExpectBucketCount(
       "SBClientPhishing.ClientSideDetectionTypeRequest",
       ClientSideDetectionType::NOTIFICATION_PERMISSION_PROMPT, 1);
