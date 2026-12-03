@@ -190,9 +190,6 @@ BASE_FEATURE(kGlicContextualCueV2ActiveUserBackoff,
 const base::FeatureParam<int> kMinDaysSinceLastInvocation{
     &kGlicContextualCueV2ActiveUserBackoff, "MinDaysSinceLastInvocation", 2};
 
-BASE_FEATURE(kGlicMessageFirstFreForContextualCue,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kGlicWebDragAndDropFileUpload, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicOptInImpressionMetrics, base::FEATURE_ENABLED_BY_DEFAULT);

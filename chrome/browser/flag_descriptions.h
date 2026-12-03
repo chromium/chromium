@@ -2062,12 +2062,6 @@ inline constexpr char kGlicMessageFirstFreDescription[] =
     "directly to chat with inline consent instead of the standard FRE when "
     "the user has not yet consented.";
 
-inline constexpr char kGlicMessageFirstFreForContextualCueName[] =
-    "Glic Message First FRE for Contextual Cue";
-inline constexpr char kGlicMessageFirstFreForContextualCueDescription[] =
-    "Enables the message-first first run experience (FRE) when auto-submitting "
-    "from a contextual cue.";
-
 inline constexpr char kGlicNativeFreAndroidName[] = "Glic Native FRE";
 inline constexpr char kGlicNativeFreAndroidDescription[] =
     "Enables the native first-run experience (FRE) for Gemini in Chrome on "

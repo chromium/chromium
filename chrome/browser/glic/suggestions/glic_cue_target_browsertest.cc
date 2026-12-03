@@ -4,11 +4,9 @@
 
 #include "chrome/browser/glic/suggestions/glic_cue_target.h"
 
-#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_pref_names_internal.h"
-#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -53,17 +51,6 @@ class GlicCueTargetBrowserTest : public GlicApiBrowserTest {
       scoped_glic_bypass_;
 };
 
-class GlicCueTargetBrowserTestMessageFirstFreEnabled
-    : public GlicCueTargetBrowserTest {
- public:
-  GlicCueTargetBrowserTestMessageFirstFreEnabled() {
-    features_.InitAndEnableFeature(
-        features::kGlicMessageFirstFreForContextualCue);
-  }
-
- private:
-  base::test::ScopedFeatureList features_;
-};
 IN_PROC_BROWSER_TEST_F(GlicCueTargetBrowserTest, testIsEligible) {
   GlicCueTarget target(*service(), nullptr,
                        *GetTabListInterface()->GetActiveTab());
@@ -161,7 +148,7 @@ IN_PROC_BROWSER_TEST_F(GlicCueTargetBrowserTest, testOnEditPrompt) {
       instance->GetSharingManagerInternal().IsTabPinned(tab2->GetHandle()));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicCueTargetBrowserTestMessageFirstFreEnabled,
+IN_PROC_BROWSER_TEST_F(GlicCueTargetBrowserTest,
                        testOnClickMessageFirstFreEnabled) {
   GetProfile()->GetPrefs()->SetInteger(
       prefs::kGlicCompletedFre,
@@ -195,7 +182,7 @@ IN_PROC_BROWSER_TEST_F(GlicCueTargetBrowserTestMessageFirstFreEnabled,
       instance->GetSharingManagerInternal().IsTabPinned(tab2->GetHandle()));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicCueTargetBrowserTestMessageFirstFreEnabled,
+IN_PROC_BROWSER_TEST_F(GlicCueTargetBrowserTest,
                        testOnClickMessageFirstFreEnabledHasConsented) {
   GetProfile()->GetPrefs()->SetInteger(
       prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));

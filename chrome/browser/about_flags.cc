@@ -10707,11 +10707,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kGlicMessageFirstFreDescription,
      kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(features::kGlicMessageFirstFre)},
-    {"glic-message-first-fre-for-contextual-cue",
-     flag_descriptions::kGlicMessageFirstFreForContextualCueName,
-     flag_descriptions::kGlicMessageFirstFreForContextualCueDescription,
-     kOsDesktop,
-     FEATURE_VALUE_TYPE(features::kGlicMessageFirstFreForContextualCue)},
 #if BUILDFLAG(IS_ANDROID)
     {"glic-native-fre-android", flag_descriptions::kGlicNativeFreAndroidName,
      flag_descriptions::kGlicNativeFreAndroidDescription, kOsAndroid,

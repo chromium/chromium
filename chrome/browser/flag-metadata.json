@@ -5947,11 +5947,6 @@
     "expiry_milestone": 160
   },
   {
-    "name": "glic-message-first-fre-for-contextual-cue",
-    "owners": [ "iwells@chromium.org", "//chrome/browser/glic/OWNERS" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "glic-native-fre-android",
     "owners": [
       "ritikagup@google.com",
