@@ -20,7 +20,6 @@
 @protocol OmniboxPopupPresenterDelegate;
 @protocol OmniboxFocusDelegate;
 @protocol ReaderModeChipCommands;
-@protocol ToolbarOmniboxConsumer;
 
 // Location bar coordinator.
 @interface LocationBarCoordinator
@@ -62,9 +61,6 @@
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser NS_UNAVAILABLE;
 
-// Indicates whether the popup has results to show or not.
-- (BOOL)omniboxPopupHasAutocompleteResults;
-
 // Indicates if the omnibox currently displays a popup with suggestions.
 - (BOOL)showingOmniboxPopup;
 
@@ -79,9 +75,6 @@
 
 // Target to forward omnibox-related scribble events to.
 - (UIResponder<UITextInput>*)omniboxScribbleForwardingTarget;
-
-// Returns the toolbar omnibox consumer.
-- (id<ToolbarOmniboxConsumer>)toolbarOmniboxConsumer;
 
 // Sets an object to provide a snapshot of the fakebox buttons to be used during
 // focus and defocus transitions.
