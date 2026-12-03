@@ -107,11 +107,23 @@ void AshMessagePopupCollection::NotifierCollisionHandler::
   // If the popups do not fit in the available space, close the bubble.
   if (popup_collection_->popup_collection_bounds().height() >
       popup_collection_->GetBaseline()) {
-    shelf_pod_bubble->CloseBubbleView();
-    popup_collection_->MoveDownPopups();
+    const int previous_baseline_offset = baseline_offset_;
+    {
+      // Suppress re-entrant bubble visibility or bounds handling while closing
+      // the bubble during a popup height update.
+      base::AutoReset<bool> reset(&is_handling_bubble_change_, true);
+      shelf_pod_bubble->CloseBubbleView();
+      popup_collection_->MoveDownPopups();
 
-    // Reset bounds so popup baseline is updated.
-    popup_collection_->ResetBounds();
+      // Reset bounds so popup baseline is updated.
+      popup_collection_->ResetBounds();
+    }
+    if (baseline_offset_ != previous_baseline_offset && baseline_offset_ != 0 &&
+        popup_collection_->popup_collection_bounds().height() <=
+            popup_collection_->GetBaseline()) {
+      RecordOnTopOfSurfacesPopupCount();
+      RecordSurfaceType();
+    }
   } else {
     // Record metrics if the bubble stays open.
     RecordOnTopOfSurfacesPopupCount();
@@ -158,26 +170,39 @@ int AshMessagePopupCollection::NotifierCollisionHandler::
 void AshMessagePopupCollection::NotifierCollisionHandler::
     OnStatusAreaAnchoredBubbleVisibilityChanged(TrayBubbleView* tray_bubble,
                                                 bool visible) {
-  HandleBubbleVisibilityOrBoundsChanged();
+  const bool bubble_opened =
+      visible && tray_bubble && tray_bubble->IsAnchoredToShelfCorner() &&
+      tray_bubble->GetWidget() && tray_bubble->GetWidget()->GetNativeView() &&
+      Shelf::ForWindow(tray_bubble->GetWidget()->GetNativeView()) ==
+          popup_collection_->shelf_;
+  HandleBubbleVisibilityOrBoundsChanged(bubble_opened);
 }
 
 void AshMessagePopupCollection::NotifierCollisionHandler::
     OnTrayBubbleBoundsChanged(TrayBubbleView* tray_bubble) {
-  HandleBubbleVisibilityOrBoundsChanged();
+  HandleBubbleVisibilityOrBoundsChanged(/*bubble_opened=*/false);
 }
 
 void AshMessagePopupCollection::NotifierCollisionHandler::
-    HandleBubbleVisibilityOrBoundsChanged() {
+    HandleBubbleVisibilityOrBoundsChanged(bool bubble_opened) {
+  if (is_handling_bubble_change_) {
+    return;
+  }
+
   // This is to make sure that we don't close the bubble through
   // `OnPopupCollectionHeightChanged()` to avoid crashes (b/305781721).
   base::AutoReset<bool> reset(&is_handling_bubble_change_, true);
 
-  int previous_baseline_offset = baseline_offset_;
+  const int previous_baseline_offset = baseline_offset_;
+  const int baseline = popup_collection_->GetBaseline();
+  const bool available_space_reduced =
+      (bubble_opened && baseline_offset_ > 0) ||
+      baseline_offset_ > previous_baseline_offset;
 
   // If the popup collection does not fit in the available space when opening a
-  // bubble or updating its height, close all popups.
-  if (popup_collection_->popup_collection_bounds().height() >
-      popup_collection_->GetBaseline()) {
+  // bubble or increasing its height, close all popups.
+  if (popup_collection_->popup_collection_bounds().height() > baseline &&
+      available_space_reduced) {
     popup_collection_->CloseAllPopupsNow();
   }
 
