@@ -220,9 +220,13 @@ public final class ProfileTokenUtils {
         return tagPrefix + NOTIFICATION_TAG_SEPARATOR + encodedToken;
     }
 
+    /* package */ static String encodeTokenBytes(byte[] token) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(token);
+    }
+
     private static String encodeToken(Profile profile) {
         byte[] token = new ProfileResolver().tokenizeToBytes(profile);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(token);
+        return encodeTokenBytes(token);
     }
 
     private static byte @Nullable [] decodeToken(String encodedToken) {

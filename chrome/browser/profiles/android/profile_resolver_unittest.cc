@@ -137,6 +137,14 @@ TEST_F(ProfileResolverTest, TestResolveBadOtrToken) {
   ASSERT_EQ(nullptr, ResolveProfileSync(otr_token_string));
 }
 
+TEST_F(ProfileResolverTest, TestTokenizeProfilePath) {
+  TestingProfile* profile = manager()->CreateTestingProfile("foo");
+  std::string token = TokenizeProfilePath(profile->GetPath());
+  EXPECT_EQ(TokenizeProfile(profile), token);
+  EXPECT_EQ(profile, ResolveProfileSync(token));
+  EXPECT_TRUE(TokenizeProfilePath(base::FilePath()).empty());
+}
+
 TEST_F(ProfileResolverTest, TestResolveUnloadedProfile) {
   TestingProfile* profile = manager()->CreateTestingProfile("foo");
   Profile* primary_otr_profile =

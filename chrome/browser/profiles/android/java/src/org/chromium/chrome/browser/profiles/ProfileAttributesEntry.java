@@ -29,6 +29,24 @@ class ProfileAttributesEntry {
         return mProfilePath;
     }
 
+    /**
+     * Returns the base name of the profile directory (e.g. "Default", "Profile 1"), or null if
+     * removed.
+     */
+    @Nullable String getBaseName() {
+        return ProfileAttributesEntryJni.get().getBaseName(mProfilePath);
+    }
+
+    /**
+     * Returns a string uniquely identifying the regular {@link Profile} at {@code mProfilePath}
+     * that can be later used to retrieve the Profile, or null if removed.
+     */
+    @Nullable String getProfileToken() {
+        byte[] tokenBytes = ProfileAttributesEntryJni.get().getProfileTokenBytes(mProfilePath);
+        if (tokenBytes.length == 0) return null;
+        return ProfileTokenUtils.encodeTokenBytes(tokenBytes);
+    }
+
     /** Returns the Gaia ID of the primary account, or null if signed out or removed. */
     @Nullable GaiaId getGaiaId() {
         return ProfileAttributesEntryJni.get().getGaiaId(mProfilePath);
@@ -41,8 +59,15 @@ class ProfileAttributesEntry {
 
     @NativeMethods
     interface Natives {
+        @JniType("std::optional<std::string>")
+        @Nullable String getBaseName(@JniType("std::string") String profilePath);
+
+        @JniType("std::vector<uint8_t>")
+        byte[] getProfileTokenBytes(@JniType("std::string") String profilePath);
+
         @JniType("std::optional<GaiaId>")
         @Nullable GaiaId getGaiaId(@JniType("std::string") String profilePath);
+
         boolean isOmitted(@JniType("std::string") String profilePath);
     }
 }

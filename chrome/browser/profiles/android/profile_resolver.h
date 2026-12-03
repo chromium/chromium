@@ -11,6 +11,10 @@
 
 class Profile;
 
+namespace base {
+class FilePath;
+}
+
 namespace profile_resolver {
 
 using ProfileCallback = base::OnceCallback<void(Profile*)>;
@@ -23,6 +27,10 @@ void ResolveProfile(std::string token, ProfileCallback callback);
 // later used to retrieve this instance. Works both for regular and
 // off-the-record profiles.
 std::string TokenizeProfile(Profile* profile);
+
+// Generates a string uniquely identifying the regular `Profile` at
+// `profile_path` that can be later used to retrieve the profile.
+std::string TokenizeProfilePath(const base::FilePath& profile_path);
 
 }  // namespace profile_resolver
 

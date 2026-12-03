@@ -71,6 +71,26 @@ void LookupProfileByToken(ProfileToken token_proto, ProfileCallback callback) {
                      std::move(callback)));
 }
 
+// Serializes a `ProfileToken` for the profile at `profile_path`, with
+// `otr_profile_id` set if non-empty. Returns an empty string if `profile_path`
+// is empty.
+std::string SerializeProfileToken(const base::FilePath& profile_path,
+                                  const std::string& otr_profile_id) {
+  if (profile_path.empty()) {
+    return std::string();
+  }
+
+  ProfileToken token_proto;
+  token_proto.set_relative_path(GetRelativeProfilePath(profile_path).value());
+  if (!otr_profile_id.empty()) {
+    token_proto.set_otr_profile_id(otr_profile_id);
+  }
+
+  std::string token_string;
+  token_proto.SerializeToString(&token_string);
+  return token_string;
+}
+
 }  // namespace
 
 void ResolveProfile(std::string token, ProfileCallback callback) {
@@ -86,16 +106,14 @@ std::string TokenizeProfile(Profile* profile) {
     return std::string();
   }
 
-  ProfileToken token_proto;
-  token_proto.set_relative_path(
-      GetRelativeProfilePath(profile->GetPath()).value());
-  if (profile->IsOffTheRecord()) {
-    token_proto.set_otr_profile_id(profile->GetOTRProfileID().Serialize());
-  }
+  return SerializeProfileToken(profile->GetPath(),
+                               profile->IsOffTheRecord()
+                                   ? profile->GetOTRProfileID().Serialize()
+                                   : std::string());
+}
 
-  std::string token_string;
-  token_proto.SerializeToString(&token_string);
-  return token_string;
+std::string TokenizeProfilePath(const base::FilePath& profile_path) {
+  return SerializeProfileToken(profile_path, /*otr_profile_id=*/std::string());
 }
 
 // TODO(crbug.com/40254448): Remove once BackgroundTabPoolManager uses the

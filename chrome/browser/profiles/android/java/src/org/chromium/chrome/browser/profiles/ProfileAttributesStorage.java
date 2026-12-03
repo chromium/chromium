@@ -18,6 +18,7 @@ import org.chromium.google_apis.gaia.GaiaId;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Java counterpart of the C++ {@code ProfileAttributesStorage}, which includes the profiles that
@@ -25,6 +26,42 @@ import java.util.List;
  */
 @NullMarked
 public class ProfileAttributesStorage {
+    /** Summary of a profile in {@link ProfileAttributesStorage}. */
+    public static final class ProfileSummary {
+        private final String mBaseName;
+        private final String mProfileToken;
+
+        public ProfileSummary(String baseName, String profileToken) {
+            mBaseName = baseName;
+            mProfileToken = profileToken;
+        }
+
+        /** Returns the base name of the profile directory (e.g. "Default", "Profile 1"). */
+        public String getBaseName() {
+            return mBaseName;
+        }
+
+        /**
+         * Returns a string uniquely identifying the regular {@link Profile} that can be later used
+         * to retrieve the Profile.
+         */
+        public String getProfileToken() {
+            return mProfileToken;
+        }
+
+        @Override
+        public boolean equals(@Nullable Object other) {
+            if (this == other) return true;
+            if (!(other instanceof ProfileSummary that)) return false;
+            return mBaseName.equals(that.mBaseName) && mProfileToken.equals(that.mProfileToken);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(mBaseName, mProfileToken);
+        }
+    }
+
     /** Observer of the profiles, mirroring C++ {@code ProfileAttributesStorageObserver}. */
     public interface Observer {
         default void onProfileAdded(String profilePath) {}
@@ -59,6 +96,28 @@ public class ProfileAttributesStorage {
     /** Returns one entry per known profile, in no particular order. */
     List<ProfileAttributesEntry> getAllProfilesAttributes() {
         return ProfileAttributesStorageJni.get().getAllProfilesAttributes();
+    }
+
+    /** Returns a unique name that can be assigned to a newly created profile. */
+    public String chooseNameForNewProfile() {
+        return ProfileAttributesStorageJni.get().chooseNameForNewProfile();
+    }
+
+    /**
+     * Returns a list of {@link ProfileSummary}, skipping omitted profiles. Each entry corresponds
+     * to a known profile.
+     */
+    public List<ProfileSummary> getSummariesForAllProfiles() {
+        List<ProfileSummary> summaries = new ArrayList<>();
+        for (ProfileAttributesEntry entry : getAllProfilesAttributes()) {
+            if (entry.isOmitted()) continue;
+            String baseName = entry.getBaseName();
+            String profileToken = entry.getProfileToken();
+            if (baseName != null && profileToken != null) {
+                summaries.add(new ProfileSummary(baseName, profileToken));
+            }
+        }
+        return summaries;
     }
 
     /**
@@ -123,5 +182,8 @@ public class ProfileAttributesStorage {
     interface Natives {
         @JniType("std::vector<jni_zero::ScopedJavaLocalRef<jobject>>")
         List<ProfileAttributesEntry> getAllProfilesAttributes();
+
+        @JniType("std::u16string")
+        String chooseNameForNewProfile();
     }
 }

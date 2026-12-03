@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.profiles;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import androidx.test.filters.MediumTest;
@@ -83,5 +84,31 @@ public class ProfileAttributesStorageIntegrationTest {
                                 ProfileAttributesStorage.get()
                                         .getPrimaryAccountIdsForAllProfiles()
                                         .isEmpty()));
+    }
+
+    @Test
+    @MediumTest
+    public void testGetSummariesForAllProfiles() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    var summaries = ProfileAttributesStorage.get().getSummariesForAllProfiles();
+                    assertEquals(1, summaries.size());
+                    Profile profile = ProfileManager.getLastUsedRegularProfile();
+                    assertEquals(profile.getBaseName(), summaries.get(0).getBaseName());
+                    assertEquals(
+                            ProfileTokenUtils.encodeTokenBytes(
+                                    new ProfileResolver().tokenizeToBytes(profile)),
+                            summaries.get(0).getProfileToken());
+                });
+    }
+
+    @Test
+    @MediumTest
+    public void testChooseNameForNewProfile() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    String name = ProfileAttributesStorage.get().chooseNameForNewProfile();
+                    assertFalse(name.isEmpty());
+                });
     }
 }

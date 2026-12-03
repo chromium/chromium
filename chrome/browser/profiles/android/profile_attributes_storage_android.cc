@@ -11,11 +11,13 @@
 #include "base/android/jni_string.h"
 #include "base/files/file_path.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/profiles/android/profile_resolver.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "content/public/browser/browser_thread.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "third_party/jni_zero/default_conversions.h"
 
 // Must come after all headers that specialize `FromJniType()` / `ToJniType()`.
 #include "chrome/browser/profiles/android/jni_headers/ProfileAttributesEntry_jni.h"
@@ -89,6 +91,36 @@ JNI_ProfileAttributesStorage_GetAllProfilesAttributes(JNIEnv* env) {
         Java_ProfileAttributesEntry_Constructor(env, entry->GetPath().value()));
   }
   return entries;
+}
+
+static std::u16string JNI_ProfileAttributesStorage_ChooseNameForNewProfile(
+    JNIEnv* env) {
+  ProfileAttributesStorage* storage = GetStorage();
+  if (!storage) {
+    return std::u16string();
+  }
+  return storage->ChooseNameForNewProfile();
+}
+
+static std::optional<std::string> JNI_ProfileAttributesEntry_GetBaseName(
+    JNIEnv* env,
+    const std::string& profile_path) {
+  ProfileAttributesEntry* entry = GetEntry(profile_path);
+  if (!entry) {
+    return std::nullopt;
+  }
+  return entry->GetPath().BaseName().value();
+}
+
+static std::vector<uint8_t> JNI_ProfileAttributesEntry_GetProfileTokenBytes(
+    JNIEnv* env,
+    const std::string& profile_path) {
+  ProfileAttributesEntry* entry = GetEntry(profile_path);
+  if (!entry) {
+    return {};
+  }
+  std::string token = profile_resolver::TokenizeProfilePath(entry->GetPath());
+  return std::vector<uint8_t>(token.begin(), token.end());
 }
 
 static std::optional<GaiaId> JNI_ProfileAttributesEntry_GetGaiaId(
