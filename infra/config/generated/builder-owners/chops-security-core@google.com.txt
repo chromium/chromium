@@ -1,2 +1,4 @@
-ssci/chromium-ssci-linux-amd64
+ssci/crowbar-builder-linux-amd64
+ssci/crowbar-promoter-linux-amd64
+ssci/crowbar-resolver-linux-amd64
 try/linux-metadata-validator
