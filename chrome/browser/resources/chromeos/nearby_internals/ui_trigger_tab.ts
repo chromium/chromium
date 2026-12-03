@@ -9,6 +9,7 @@ import './cross_device_internals.js';
 import './shared_style.css.js';
 
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {NearbyPrefsBrowserProxy} from './nearby_prefs_browser_proxy.js';
@@ -336,14 +337,14 @@ class UiTriggerTabElement extends UiTriggerTabElementBase {
    * |discoveryChange|.
    */
   private shareTargetDirectionToString_(
-      discoveryChange: ShareTargetDiscoveryChange): (string|undefined) {
+      discoveryChange: ShareTargetDiscoveryChange): string {
     switch (discoveryChange) {
       case ShareTargetDiscoveryChange.DISCOVERED:
         return 'discovered';
       case ShareTargetDiscoveryChange.LOST:
         return 'lost';
       default:
-        return;
+        assertNotReachedCase(discoveryChange);
     }
   }
 }

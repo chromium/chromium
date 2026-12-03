@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import {loadTimeData} from 'chrome://resources/ash/common/load_time_data.m.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 
 import type {RoutineProperties} from './diagnostics_types.js';
 import {NavigationView} from './diagnostics_types.js';
@@ -237,9 +237,10 @@ export function getRoutineFailureMessage(routineType: RoutineType): string {
     case RoutineType.kCpuFloatingPoint:
     case RoutineType.kCpuPrime:
     case RoutineType.kMemory:
+      assertNotReached();
     default:
       // Values should always be found in the enum.
-      assertNotReached();
+      assertNotReachedCase(routineType);
   }
 }
 
@@ -249,8 +250,12 @@ export function isConnectedOrOnline(state: NetworkState): boolean {
     case NetworkState.kConnected:
     case NetworkState.kConnecting:
       return true;
-    default:
+    case NetworkState.kPortal:
+    case NetworkState.kNotConnected:
+    case NetworkState.kDisabled:
       return false;
+    default:
+      assertNotReachedCase(state);
   }
 }
 

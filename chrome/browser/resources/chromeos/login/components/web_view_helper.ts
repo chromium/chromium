@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assert, assertNotReached} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 
 /**
  * Type of content to load into web view.
@@ -49,7 +49,7 @@ export class WebViewHelper {
           webView.src = 'data:application/pdf;base64,' + data;
           break;
         default:
-          assertNotReached('Unknown content type to load.');
+          assertNotReachedCase(contentType, 'Unknown content type to load.');
       }
     };
 

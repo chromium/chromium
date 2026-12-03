@@ -13,7 +13,7 @@ import 'chrome://resources/ash/common/cr_elements/cr_button/cr_button.js';
 import './google_photos_zero_state_element.js';
 
 import {isNonEmptyArray} from 'chrome://resources/ash/common/sea_pen/sea_pen_utils.js';
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {afterNextRender} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import type {GooglePhotosAlbum, GooglePhotosPhoto, WallpaperProviderInterface} from '../../personalization_app.mojom-webui.js';
@@ -288,7 +288,7 @@ export class GooglePhotosCollectionElement extends WithPersonalizationStore {
         return this.isPhotosByAlbumIdTabZeroStateVisible_(
             albumId, photosByAlbumId, tab);
       default:
-        assertNotReached();
+        assertNotReachedCase(tab);
     }
   }
 }

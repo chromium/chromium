@@ -8,10 +8,10 @@ import './search_page.js';
 import './share_data_page.js';
 import '/strings.m.js';
 
-import {assert} from 'chrome://resources/ash/common/assert.js';
 import {loadTimeData} from 'chrome://resources/ash/common/load_time_data.m.js';
 import {strictQuery} from 'chrome://resources/ash/common/typescript_utils/strict_query.js';
 import {ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {ConfirmationPageElement} from './confirmation_page.js';
@@ -322,7 +322,7 @@ export class FeedbackFlowElement extends PolymerElement {
               'confirmation-page', this.shadowRoot, ConfirmationPageElement);
           break;
         default:
-          console.warn('unexpected state: ', this.currentState);
+          assertNotReachedCase(this.currentState);
       }
       if (page) {
         showScrollingEffects(event, page as HTMLElement);
@@ -497,8 +497,11 @@ export class FeedbackFlowElement extends PolymerElement {
               showScrollingEffectOnStart(confirmationPage);
             });
         break;
-      default:
+      case FeedbackFlowState.CONFIRMATION:
         console.warn('unexpected state: ', customEvent.detail.currentState);
+        break;
+      default:
+        assertNotReachedCase(customEvent.detail.currentState);
     }
   }
 
@@ -525,8 +528,11 @@ export class FeedbackFlowElement extends PolymerElement {
 
         this.navigateToSearchPage();
         break;
-      default:
+      case FeedbackFlowState.SEARCH:
         console.warn('unexpected state: ', customEvent.detail.currentState);
+        break;
+      default:
+        assertNotReachedCase(customEvent.detail.currentState);
     }
   }
 

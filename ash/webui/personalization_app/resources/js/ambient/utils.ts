@@ -6,6 +6,7 @@
  * @fileoverview Utility functions to be used for ambient mode.
  */
 
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {Url} from 'chrome://resources/mojo/url/mojom/url.mojom-webui.js';
 
@@ -35,8 +36,7 @@ export function getTopicSourceName(topicSource: TopicSource): string {
     case TopicSource.kVideo:
       return loadTimeData.getString('ambientModeTopicSourceVideo');
     default:
-      console.warn('Invalid TopicSource value.');
-      return '';
+      assertNotReachedCase(topicSource);
   }
 }
 

@@ -8,7 +8,8 @@ import {loadTimeData} from 'chrome://resources/ash/common/load_time_data.m.js';
 import {VKey as ash_mojom_VKey} from 'chrome://resources/ash/common/shortcut_input_ui/accelerator_keys.mojom-webui.js';
 import type {KeyEvent} from 'chrome://resources/ash/common/shortcut_input_ui/input_device_settings.mojom-webui.js';
 import {ModifierKeyCodes} from 'chrome://resources/ash/common/shortcut_input_ui/shortcut_utils.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
+
 import type {Accelerator, AcceleratorId, AcceleratorInfo, AcceleratorSource, MojoAcceleratorInfo, MojoSearchResult, StandardAcceleratorInfo, TextAcceleratorInfo, TextAcceleratorPart} from './shortcut_types.js';
 import {AcceleratorCategory, AcceleratorConfigResult, AcceleratorKeyState, AcceleratorState, AcceleratorSubcategory, AcceleratorType, Modifier} from './shortcut_types.js';
 
@@ -153,13 +154,11 @@ export const getCategoryNameStringId =
           return `${categoryPrefix}Debug`;
         case AcceleratorCategory.kAccessibility:
           return `${categoryPrefix}Accessibility`;
-        case AcceleratorCategory.kDebug:
-          return `${categoryPrefix}Debug`;
         case AcceleratorCategory.kDeveloper:
           return `${categoryPrefix}Developer`;
         default: {
           // If this case is reached, then an invalid category was passed in.
-          assertNotReached();
+          assertNotReachedCase(category);
         }
       }
     };
@@ -208,7 +207,7 @@ export const getSubcategoryNameStringId =
           return `${subcategoryPrefix}AccessibilityNavigation`;
         default: {
           // If this case is reached, then an invalid category was passed in.
-          assertNotReached();
+          assertNotReachedCase(subcategory);
         }
       }
     };
@@ -310,8 +309,10 @@ export function getModifierString(modifier: Modifier): string {
       return 'fn';
     case Modifier.COMMAND:
       return 'meta';
-    default:
+    case Modifier.NONE:
       assertNotReached();
+    default:
+      assertNotReachedCase(modifier);
   }
 }
 

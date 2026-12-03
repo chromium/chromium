@@ -8,6 +8,7 @@ import './icons.html.js';
 import './print_preview_vars.css.js';
 import '/strings.m.js';
 
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PluralStringProxyImpl} from 'chrome://resources/js/plural_string_proxy.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -35,9 +36,15 @@ export class PrintPreviewHeaderElement extends PrintPreviewHeaderElementBase {
     return {
       destination: Object,
 
-      error: Number,
+      error: {
+        type: Number,
+        value: Error.NONE,
+      },
 
-      state: Number,
+      state: {
+        type: Number,
+        value: State.NOT_READY,
+      },
 
       managed: Boolean,
 
@@ -77,9 +84,16 @@ export class PrintPreviewHeaderElement extends PrintPreviewHeaderElementBase {
       case (State.FATAL_ERROR):
         this.summary_ = this.getErrorMessage_();
         break;
-      default:
+      case (State.NOT_READY):
+      case (State.PRINT_PENDING):
+      case (State.HIDDEN):
+      case (State.SYSTEM_DIALOG):
+      case (State.ERROR):
+      case (State.CLOSING):
         this.summary_ = null;
         break;
+      default:
+        assertNotReachedCase(this.state);
     }
   }
 
@@ -90,8 +104,15 @@ export class PrintPreviewHeaderElement extends PrintPreviewHeaderElementBase {
     switch (this.error) {
       case Error.PRINT_FAILED:
         return loadTimeData.getString('couldNotPrint');
-      default:
+      case Error.NONE:
+      case Error.INVALID_TICKET:
+      case Error.INVALID_PRINTER:
+      case Error.NO_DESTINATIONS:
+      case Error.PREVIEW_FAILED:
+      case Error.MAX_BUCKET:
         return '';
+      default:
+        assertNotReachedCase(this.error);
     }
   }
 

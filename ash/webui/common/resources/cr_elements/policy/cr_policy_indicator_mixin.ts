@@ -10,7 +10,7 @@
  * ui/webui/resources/cr_elements/policy/cr_policy_indicator_mixin.ts
  */
 
-import {assertNotReached} from '//resources/js/assert.js';
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import type {PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {dedupingMixin} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -127,7 +127,7 @@ export const CrPolicyIndicatorMixin = dedupingMixin(
             case CrPolicyIndicatorType.CHILD_RESTRICTION:
               return 'cr20:kite';
             default:
-              assertNotReached();
+              assertNotReachedCase(type);
           }
         }
 

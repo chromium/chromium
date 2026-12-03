@@ -28,7 +28,6 @@ import './scanning_fonts.css.js';
 import './scanning_shared.css.js';
 import './source_select.js';
 
-import {assert} from 'chrome://resources/ash/common/assert.js';
 import {CrButtonElement} from 'chrome://resources/ash/common/cr_elements/cr_button/cr_button.js';
 import type {CrContainerShadowMixinInterface} from 'chrome://resources/ash/common/cr_elements/cr_container_shadow_mixin.js';
 import {CrContainerShadowMixin} from 'chrome://resources/ash/common/cr_elements/cr_container_shadow_mixin.js';
@@ -38,6 +37,7 @@ import type {I18nMixinInterface} from 'chrome://resources/ash/common/cr_elements
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {strictQuery} from 'chrome://resources/ash/common/typescript_utils/strict_query.js';
 import {ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import type {FilePath} from 'chrome://resources/mojo/mojo/public/mojom/base/file_path.mojom-webui.js';
 import type {UnguessableToken} from 'chrome://resources/mojo/mojo/public/mojom/base/unguessable_token.mojom-webui.js';
 import type {IronCollapseElement} from 'chrome://resources/polymer/v3_0/iron-collapse/iron-collapse.js';
@@ -551,7 +551,7 @@ export class ScanningAppElement extends ScanningAppElementBase implements
 
   private computeSelectedSourceColorModes(): ColorMode[] {
     assert(this.capabilities);
-    for (const source of this.capabilities!.sources) {
+    for (const source of this.capabilities.sources) {
       if (source.name === this.selectedSource) {
         return source.colorModes;
       }
@@ -562,7 +562,7 @@ export class ScanningAppElement extends ScanningAppElementBase implements
 
   private computeSelectedSourcePageSizes(): PageSize[] {
     assert(this.capabilities);
-    for (const source of this.capabilities!.sources) {
+    for (const source of this.capabilities.sources) {
       if (source.name === this.selectedSource) {
         return source.pageSizes;
       }
@@ -573,7 +573,7 @@ export class ScanningAppElement extends ScanningAppElementBase implements
 
   private computeSelectedSourceResolutions(): number[] {
     assert(this.capabilities);
-    for (const source of this.capabilities!.sources) {
+    for (const source of this.capabilities.sources) {
       if (source.name === this.selectedSource) {
         return source.resolutions;
       }
@@ -748,7 +748,7 @@ export class ScanningAppElement extends ScanningAppElementBase implements
 
   private onCompleteMultiPageScan(): void {
     assert(this.multiPageScanController);
-    this.multiPageScanController!.completeMultiPageScan();
+    this.multiPageScanController.completeMultiPageScan();
     this.resetMultiPageScanController();
   }
 
@@ -1004,8 +1004,12 @@ export class ScanningAppElement extends ScanningAppElementBase implements
       case ScanResult.kIoError:
         this.scanFailedDialogTextKey = 'scanFailedDialogIoErrorText';
         break;
-      default:
+      case ScanResult.kSuccess:
+      case ScanResult.kUnknownError:
         this.scanFailedDialogTextKey = 'scanFailedDialogUnknownErrorText';
+        break;
+      default:
+        assertNotReachedCase(scanResult);
     }
   }
 
@@ -1194,7 +1198,7 @@ export class ScanningAppElement extends ScanningAppElementBase implements
 
   private setSelectedSourceTypeIfAvailable(sourceName: string): void {
     assert(this.capabilities);
-    if (this.capabilities!.sources.find(source => source.name === sourceName)) {
+    if (this.capabilities.sources.find(source => source.name === sourceName)) {
       this.selectedSource = sourceName;
     }
   }

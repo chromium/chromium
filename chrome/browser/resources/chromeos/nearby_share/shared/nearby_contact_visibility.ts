@@ -20,7 +20,7 @@ import './nearby_shared_icons.html.js';
 import 'chrome://resources/ash/common/cr_elements/cros_color_overrides.css.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {sendWithPromise} from 'chrome://resources/js/cr.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {sanitizeInnerHtml} from 'chrome://resources/js/parse_html_subset.js';
@@ -223,7 +223,7 @@ export class NearbyContactVisibilityElement extends
   /**
    * Maps visibility mojo enum to a string for the radio button selection
    */
-  private visibilityValueToString(visibility: Visibility|null): string|null {
+  private visibilityValueToString(visibility: Visibility): string|null {
     switch (visibility) {
       case Visibility.kAllContacts:
         return 'contacts';
@@ -231,8 +231,11 @@ export class NearbyContactVisibilityElement extends
         return 'yourDevices';
       case Visibility.kNoOne:
         return 'none';
-      default:
+      case Visibility.kUnknown:
+      case Visibility.kSelectedContacts:
         return null;
+      default:
+        assertNotReachedCase(visibility);
     }
   }
 
@@ -312,7 +315,8 @@ export class NearbyContactVisibilityElement extends
   }
 
   private settingsChanged_(): void {
-    if (this.settings && this.settings.visibility !== null) {
+    if (this.settings && this.settings.visibility !== null &&
+        this.settings.visibility !== undefined) {
       this.selectedVisibility =
           this.visibilityValueToString(this.settings.visibility);
     } else {

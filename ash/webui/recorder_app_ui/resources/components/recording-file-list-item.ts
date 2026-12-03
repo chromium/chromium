@@ -28,7 +28,7 @@ import type {RecordingMetadata} from '../core/recording_data_manager.js';
 import {
   TimelineSegmentKind,
 } from '../core/recording_data_manager.js';
-import {assertExhaustive, assertExists} from '../core/utils/assert.js';
+import {assertExists, assertNotReachedCase} from '../core/utils/assert.js';
 import {
   formatDate,
   formatTime,
@@ -375,7 +375,7 @@ export class RecordingFileListItem extends ReactiveLitElement {
         case TimelineSegmentKind.SPEECH_SPEAKER_COLOR_5:
           return 'speaker-5';
         default:
-          assertExhaustive(kind);
+          assertNotReachedCase(kind);
       }
     }
     const {segments} = recording.timelineSegments;

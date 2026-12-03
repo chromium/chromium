@@ -18,6 +18,7 @@ import 'chrome://resources/ash/common/cr_elements/cros_color_overrides.css.js';
 
 import type {CrInputElement} from 'chrome://resources/ash/common/cr_elements/cr_input/cr_input.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {DeviceNameValidationResult, Visibility} from 'chrome://resources/mojo/chromeos/ash/services/nearby/public/mojom/nearby_share_settings.mojom-webui.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -131,7 +132,7 @@ export class NearbyOnboardingOnePageElement extends
       this.set('settings.enabled', true);
       processOnePageOnboardingCompleteMetrics(
           this.entryPoint_, NearbyShareOnboardingFinalState.INITIAL_PAGE,
-          this.getDefaultVisibility_());
+          this.getDefaultVisibility_() ?? null);
       const onboardingCompleteEvent = new CustomEvent('onboarding-complete', {
         bubbles: true,
         composed: true,
@@ -171,9 +172,11 @@ export class NearbyOnboardingOnePageElement extends
         this.errorMessage =
             this.i18n('nearbyShareDeviceNameInvalidCharactersError');
         break;
-      default:
+      case DeviceNameValidationResult.kValid:
         this.errorMessage = '';
         break;
+      default:
+        assertNotReachedCase(validationResult);
     }
   }
 
@@ -191,11 +194,11 @@ export class NearbyOnboardingOnePageElement extends
    * deprecated and default visibility is changed in
    * nearby_share_prefs.cc:kNearbySharingBackgroundVisibilityName
    */
-  private getDefaultVisibility_(): Visibility|null {
-    if (this.settings!.visibility === Visibility.kUnknown) {
+  private getDefaultVisibility_(): Visibility|null|undefined {
+    if (this.settings?.visibility === Visibility.kUnknown) {
       return Visibility.kAllContacts;
     }
-    return this.settings!.visibility;
+    return this.settings?.visibility;
   }
 
   private getVisibilitySelectionButtonText_(): string {
@@ -203,13 +206,17 @@ export class NearbyOnboardingOnePageElement extends
 
     switch (visibility) {
       case Visibility.kAllContacts:
+      case Visibility.kUnknown:
+      case Visibility.kSelectedContacts:
+      case null:
+      case undefined:
         return this.i18n('nearbyShareContactVisiblityContactsButton');
       case Visibility.kYourDevices:
         return this.i18n('nearbyShareContactVisibilityYourDevices');
       case Visibility.kNoOne:
         return this.i18n('nearbyShareContactVisibilityNone');
       default:
-        return this.i18n('nearbyShareContactVisiblityContactsButton');
+        assertNotReachedCase(visibility);
     }
   }
 
@@ -217,13 +224,17 @@ export class NearbyOnboardingOnePageElement extends
     const visibility = this.getDefaultVisibility_();
     switch (visibility) {
       case Visibility.kAllContacts:
+      case Visibility.kUnknown:
+      case Visibility.kSelectedContacts:
+      case null:
+      case undefined:
         return 'contact-all';
       case Visibility.kYourDevices:
         return 'your-devices';
       case Visibility.kNoOne:
         return 'visibility-off';
       default:
-        return 'contact-all';
+        assertNotReachedCase(visibility);
     }
   }
 

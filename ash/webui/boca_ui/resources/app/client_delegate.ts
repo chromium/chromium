@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import type {Value} from '//resources/mojo/mojo/public/mojom/base/values.mojom-webui.js';
 
 import type {Assignment as AssignmentMojom, Config, ControlledTab as ControlledTabMojom, Course, IdentifiedActivity as Activity, Identity as IdentityMojom, Material as MaterialMojom, NetworkInfo as NetworkInfoMojom, PageHandlerInterface, TabInfo, Window} from '../mojom/boca.mojom-webui.js';
@@ -30,7 +31,7 @@ export function getSpeechRecognitionInstallStateMojomToUI(
     case SpeechRecognitionInstallStateMojom.kReady:
       return SpeechRecognitionInstallState.READY;
     default:
-      return SpeechRecognitionInstallState.UNKNOWN;
+      assertNotReachedCase(state);
   }
 }
 
@@ -44,8 +45,10 @@ export function getCrdConnectionStateMojomToUI(state: CrdConnectionStateMojom) {
       return CrdConnectionState.CONNECTED;
     case CrdConnectionStateMojom.kDisconnected:
       return CrdConnectionState.DISCONNECTED;
+    case CrdConnectionStateMojom.kFailed:
+      return CrdConnectionState.FAILED;
     default:
-      return CrdConnectionState.UNKNOWN;
+      assertNotReachedCase(state);
   }
 }
 

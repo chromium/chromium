@@ -9,6 +9,7 @@ import '/strings.m.js';
 
 import {getInstance as getAnnouncerInstance} from 'chrome://resources/ash/common/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
 import type {CrButtonElement} from 'chrome://resources/ash/common/cr_elements/cr_button/cr_button.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PluralStringProxyImpl} from 'chrome://resources/js/plural_string_proxy.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -39,7 +40,10 @@ export class PrintPreviewButtonStripElement extends PolymerElement {
 
       sheetCount: Number,
 
-      state: Number,
+      state: {
+        type: Number,
+        value: State.NOT_READY,
+      },
 
       printButtonEnabled_: {
         type: Boolean,
@@ -122,9 +126,17 @@ export class PrintPreviewButtonStripElement extends PolymerElement {
           this.fire_('print-button-focused');
         }
         break;
-      default:
+      case (State.NOT_READY):
+      case (State.PRINT_PENDING):
+      case (State.HIDDEN):
+      case (State.SYSTEM_DIALOG):
+      case (State.ERROR):
+      case (State.FATAL_ERROR):
+      case (State.CLOSING):
         this.printButtonEnabled_ = false;
         break;
+      default:
+        assertNotReachedCase(this.state);
     }
     this.lastState_ = this.state;
   }

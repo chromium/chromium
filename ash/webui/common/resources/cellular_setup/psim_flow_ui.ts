@@ -8,7 +8,7 @@ import './final_page.js';
 import '//resources/polymer/v3_0/iron-pages/iron-pages.js';
 
 import {I18nMixin} from '//resources/ash/common/cr_elements/i18n_mixin.js';
-import {assert, assertNotReached} from '//resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import type {CarrierPortalHandlerRemote, CellularMetadata, CellularSetupInterface} from '//resources/mojo/chromeos/ash/services/cellular_setup/public/mojom/cellular_setup.mojom-webui.js';
 import {ActivationDelegateReceiver, ActivationResult, CarrierPortalStatus} from '//resources/mojo/chromeos/ash/services/cellular_setup/public/mojom/cellular_setup.mojom-webui.js';
 import {PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -279,7 +279,7 @@ export class PsimFlowUiElement extends PsimFlowUiElementBase {
             PsimSetupFlowResult.NETWORK_ERROR;
         break;
       default:
-        assertNotReached();
+        assertNotReachedCase(this.state_);
     }
 
     assert(resultCode !== null);
@@ -334,8 +334,12 @@ export class PsimFlowUiElement extends PsimFlowUiElementBase {
       case PsimUiState.TIMEOUT_START_ACTIVATION:
         this.state_ = PsimUiState.STARTING_ACTIVATION;
         break;
-      default:
+      case PsimUiState.IDLE:
+      case PsimUiState.STARTING_ACTIVATION:
+      case PsimUiState.WAITING_FOR_ACTIVATION_TO_START:
         assertNotReached();
+      default:
+        assertNotReachedCase(this.state_);
     }
   }
 
@@ -409,7 +413,7 @@ export class PsimFlowUiElement extends PsimFlowUiElementBase {
         };
         break;
       default:
-        assertNotReached();
+        assertNotReachedCase(this.state_);
     }
     this.set('buttonState', buttonState);
   }
@@ -431,7 +435,7 @@ export class PsimFlowUiElement extends PsimFlowUiElementBase {
         this.state_ = PsimUiState.ACTIVATION_FAILURE;
         break;
       default:
-        assertNotReached();
+        assertNotReachedCase(result);
     }
   }
 
@@ -444,16 +448,9 @@ export class PsimFlowUiElement extends PsimFlowUiElementBase {
   }
 
   private updateShowError_(): void {
-    switch (this.state_) {
-      case PsimUiState.TIMEOUT_PORTAL_LOAD:
-      case PsimUiState.TIMEOUT_FINISH_ACTIVATION:
-      case PsimUiState.ACTIVATION_FAILURE:
-        this.showError_ = true;
-        return;
-      default:
-        this.showError_ = false;
-        return;
-    }
+    this.showError_ = this.state_ === PsimUiState.TIMEOUT_PORTAL_LOAD ||
+        this.state_ === PsimUiState.TIMEOUT_FINISH_ACTIVATION ||
+        this.state_ === PsimUiState.ACTIVATION_FAILURE;
   }
 
   private updateSelectedPage_(): void {
@@ -478,7 +475,7 @@ export class PsimFlowUiElement extends PsimFlowUiElementBase {
         this.selectedPsimPageName_ = PsimPageName.FINAL;
         return;
       default:
-        assertNotReached();
+        assertNotReachedCase(this.state_);
     }
   }
 
@@ -508,24 +505,20 @@ export class PsimFlowUiElement extends PsimFlowUiElementBase {
     // The activation attempt failed, so close the connection to the service.
     this.closeActivationConnection_();
 
-    switch (this.state_) {
-      case PsimUiState.STARTING_ACTIVATION:
-        this.startActivationAttempts_++;
-        if (this.startActivationAttempts_ < MAX_START_ACTIVATION_ATTEMPTS) {
-          this.state_ = PsimUiState.TIMEOUT_START_ACTIVATION;
-        } else {
-          this.state_ = PsimUiState.FINAL_TIMEOUT_START_ACTIVATION;
-        }
-        return;
-      case PsimUiState.WAITING_FOR_PORTAL_TO_LOAD:
-        this.state_ = PsimUiState.TIMEOUT_PORTAL_LOAD;
-        return;
-      case PsimUiState.WAITING_FOR_ACTIVATION_TO_FINISH:
-        this.state_ = PsimUiState.TIMEOUT_FINISH_ACTIVATION;
-        return;
-      default:
-        // Only the above states are expected to time out.
-        assertNotReached();
+    if (this.state_ === PsimUiState.STARTING_ACTIVATION) {
+      this.startActivationAttempts_++;
+      if (this.startActivationAttempts_ < MAX_START_ACTIVATION_ATTEMPTS) {
+        this.state_ = PsimUiState.TIMEOUT_START_ACTIVATION;
+      } else {
+        this.state_ = PsimUiState.FINAL_TIMEOUT_START_ACTIVATION;
+      }
+    } else if (this.state_ === PsimUiState.WAITING_FOR_PORTAL_TO_LOAD) {
+      this.state_ = PsimUiState.TIMEOUT_PORTAL_LOAD;
+    } else if (this.state_ === PsimUiState.WAITING_FOR_ACTIVATION_TO_FINISH) {
+      this.state_ = PsimUiState.TIMEOUT_FINISH_ACTIVATION;
+    } else {
+      // Only the above states are expected to time out.
+      assertNotReached();
     }
   }
 

@@ -24,6 +24,7 @@ import {CrDialogElement} from 'chrome://resources/ash/common/cr_elements/cr_dial
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
 import {loadTimeData} from 'chrome://resources/ash/common/load_time_data.m.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {getTemplate} from './confirm_password_change.html.js';
@@ -221,8 +222,13 @@ class ConfirmPasswordChangeElement extends ConfirmPasswordChangeElementBase {
         return this.i18n('incorrectPassword');
       case ValidationErrorType.PASSWORDS_DO_NOT_MATCH:
         return this.i18n('matchError');
-      default:
+      case ValidationErrorType.NO_ERROR:
+      case ValidationErrorType.MISSING_OLD_PASSWORD:
+      case ValidationErrorType.MISSING_NEW_PASSWORD:
+      case ValidationErrorType.MISSING_CONFIRM_NEW_PASSWORD:
         return '';
+      default:
+        assertNotReachedCase(this.currentValidationError_);
     }
   }
 }

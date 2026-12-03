@@ -9,7 +9,7 @@ import '//resources/ash/common/cr_elements/cr_shared_style.css.js';
 import '//resources/ash/common/cr_elements/cr_shared_vars.css.js';
 
 import {I18nMixin} from '//resources/ash/common/cr_elements/i18n_mixin.js';
-import {assert, assertNotReached} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {focusWithoutInk} from '//resources/js/focus_without_ink.js';
 import {PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -97,7 +97,7 @@ export class ButtonBarElement extends ButtonBarElementBase {
       case Button.FORWARD:
         return this.buttonState.forward;
       default:
-        assertNotReached();
+        assertNotReachedCase(button);
     }
   }
 }

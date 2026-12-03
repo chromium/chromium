@@ -7,6 +7,7 @@ import 'chrome://resources/ash/common/bluetooth/bluetooth_battery_icon_percentag
 
 import type {BluetoothBatteryIconPercentageElement} from 'chrome://resources/ash/common/bluetooth/bluetooth_battery_icon_percentage.js';
 import {BatteryType} from 'chrome://resources/ash/common/bluetooth/bluetooth_types.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {DeviceConnectionState} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -82,8 +83,10 @@ suite('CrComponentsBluetoothBatteryIconPercentageTest', function() {
             'bluetoothPairedDeviceItemRightBudTrueWirelessBatteryPercentage';
         break;
       case BatteryType.DEFAULT:
-      default:
         percentageText = 'bluetoothPairedDeviceItemBatteryPercentage';
+        break;
+      default:
+        assertNotReachedCase(batteryType);
     }
 
     const batteryIcon = bluetoothBatteryIconPercentage.$.batteryIcon;

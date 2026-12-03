@@ -14,7 +14,7 @@ import {usePlatformHandler} from '../core/lit/context.js';
 import {GenaiResultType} from '../core/on_device_model/types.js';
 import {ReactiveLitElement} from '../core/reactive/lit.js';
 import {signal} from '../core/reactive/signal.js';
-import {assertExhaustive} from '../core/utils/assert.js';
+import {assertNotReachedCase} from '../core/utils/assert.js';
 
 import {withTooltip} from './directives/with-tooltip.js';
 
@@ -80,7 +80,7 @@ export class GenaiFeedbackButtons extends ReactiveLitElement {
       case GenaiResultType.SUMMARY:
         return eventsSender.sendFeedbackSummaryEvent({isPositive});
       default:
-        assertExhaustive(this.resultType);
+        assertNotReachedCase(this.resultType);
     }
   }
 
@@ -98,8 +98,10 @@ export class GenaiFeedbackButtons extends ReactiveLitElement {
       case GenaiResultType.SUMMARY:
         hashTag += ' #Summary';
         break;
-      default:
+      case null:
         break;
+      default:
+        assertNotReachedCase(this.resultType);
     }
     templateParts.push(hashTag);
     templateParts.push(i18n.genAiFeedbackPrompt);

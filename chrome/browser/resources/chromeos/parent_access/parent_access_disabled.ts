@@ -7,6 +7,7 @@ import 'chrome://resources/ash/common/cr_elements/cros_color_overrides.css.js';
 import 'chrome://resources/ash/common/cr_elements/cr_button/cr_button.js';
 import 'chrome://resources/cros_components/button/button.js';
 
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {ExtensionApprovalsDisabled} from './flows/extension_approvals_disabled.js';
@@ -47,8 +48,10 @@ class ParentAccessDisabled extends PolymerElement implements
         this.shadowRoot!.querySelector('#disabled-screen-content')!.appendChild(
             new ExtensionApprovalsDisabled());
         return;
-      default:
+      case ParentAccessParams_FlowType.kWebsiteAccess:
         return;
+      default:
+        assertNotReachedCase(response!.params.flowType);
     }
   }
 

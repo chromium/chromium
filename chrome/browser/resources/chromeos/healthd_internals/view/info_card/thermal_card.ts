@@ -4,6 +4,7 @@
 
 import './info_card.js';
 
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import type {HealthdApiTelemetryResult, HealthdApiThermalResult} from '../../utils/externs.js';
@@ -106,8 +107,7 @@ export class HealthdInternalsThermalCardElement extends PolymerElement {
         return `${toFixedFloat(temperatureCelsius * 9 / 5 + 32, 4)} °F`;
       }
       default: {
-        console.error('Unknown temperature unit: ', this.temperatureUnit);
-        return 'N/A';
+        assertNotReachedCase(this.temperatureUnit);
       }
     }
   }

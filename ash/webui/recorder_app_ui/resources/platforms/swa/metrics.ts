@@ -49,7 +49,7 @@ import {
   SummaryEnableState,
   TranscriptionEnableState,
 } from '../../core/state/settings.js';
-import {assertExhaustive} from '../../core/utils/assert.js';
+import {assertExhaustive, assertNotReachedCase} from '../../core/utils/assert.js';
 import type {Event} from '../../mojom/event.mojom-webui.js';
 
 import type {PageHandlerRemote} from './types.js';
@@ -72,7 +72,7 @@ function getSpeakerLabelEnableState(
     case SpeakerLabelEnableState.UNKNOWN:
       return CrOSEvents_RecorderAppSpeakerLabelEnableState.UNKNOWN;
     default:
-      assertExhaustive(speakerLabelState);
+      assertNotReachedCase(speakerLabelState);
   }
 }
 
@@ -92,7 +92,7 @@ function getSummaryEnableState(
     case SummaryEnableState.UNKNOWN:
       return CrOSEvents_RecorderAppSummaryEnableState.UNKNOWN;
     default:
-      assertExhaustive(state);
+      assertNotReachedCase(state);
   }
 }
 
@@ -113,7 +113,7 @@ function getTranscriptionEnableState(
     case TranscriptionEnableState.UNKNOWN:
       return CrOSEvents_RecorderAppTranscriptionEnableState.UNKNOWN;
     default:
-      assertExhaustive(state);
+      assertNotReachedCase(state);
   }
 }
 
@@ -201,7 +201,7 @@ function convertTranscriptionLocaleType(
     case LanguageCode.VI_VN:
       return CrOSEvents_RecorderAppTranscriptionLocale.VI_VN;
     default:
-      assertExhaustive(language);
+      assertNotReachedCase(language);
   }
 }
 
@@ -248,7 +248,7 @@ function convertToAudioFormat(
     case ExportAudioFormat.WEBM_ORIGINAL:
       return CrOSEvents_RecorderAppAudioFormat.WEBM_ORIGINAL;
     default:
-      assertExhaustive(settings.audioFormat);
+      assertNotReachedCase(settings.audioFormat);
   }
 }
 
@@ -266,7 +266,7 @@ function convertToTranscriptFormat(
     case ExportTranscriptionFormat.TXT:
       return CrOSEvents_RecorderAppTranscriptFormat.TXT;
     default:
-      assertExhaustive(settings.transcriptionFormat);
+      assertNotReachedCase(settings.transcriptionFormat);
   }
 }
 

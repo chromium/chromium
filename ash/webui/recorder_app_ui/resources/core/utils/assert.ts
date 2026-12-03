@@ -65,6 +65,20 @@ export function assertExhaustive(
   assert(false, optMessage);
 }
 
+/**
+ * Statically and dynamically assert that a switch case on an enum should not be
+ * reached.
+ *
+ * @param value The value to be checked.
+ * @param optMessage An optional error message to throw.
+ */
+export function assertNotReachedCase(
+  value: never,
+  optMessage = `unexpected value ${value}`,
+): never {
+  assert(false, optMessage);
+}
+
 type EnumObj = Record<string, number|string>;
 
 /**

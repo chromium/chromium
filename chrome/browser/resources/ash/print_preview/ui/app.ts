@@ -327,8 +327,10 @@ export class PrintPreviewAppElement extends PrintPreviewAppElementBase {
 
         this.$.state.transitTo(newState);
         break;
-      default:
+      case DestinationState.INIT:
         break;
+      default:
+        assertNotReachedCase(this.destinationState_);
     }
   }
 
@@ -490,8 +492,11 @@ export class PrintPreviewAppElement extends PrintPreviewAppElementBase {
                                                       State.FATAL_ERROR);
         }
         break;
-      default:
+      case PreviewAreaState.LOADING:
+      case PreviewAreaState.OPEN_IN_PREVIEW_LOADING:
         break;
+      default:
+        assertNotReachedCase(this.previewState_);
     }
   }
 

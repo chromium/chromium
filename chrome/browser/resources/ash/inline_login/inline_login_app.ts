@@ -18,7 +18,7 @@ import {Authenticator} from 'chrome://chrome-signin/gaia_auth_host/authenticator
 import type {CrViewManagerElement} from 'chrome://resources/ash/common/cr_elements/cr_view_manager/cr_view_manager.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {isRTL} from 'chrome://resources/js/util.js';
 import type {PaperSpinnerLiteElement} from 'chrome://resources/polymer/v3_0/paper-spinner/paper-spinner-lite.js';
@@ -422,8 +422,10 @@ export class InlineLoginAppElement extends InlineLoginAppElementBase {
       case View.SIGNIN_ERROR:
         this.closeDialog();
         break;
-      default:
+      case View.ADD_ACCOUNT:
         break;
+      default:
+        assertNotReachedCase(this.currentView);
     }
   }
 

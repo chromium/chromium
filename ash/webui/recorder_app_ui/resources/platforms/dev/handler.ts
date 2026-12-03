@@ -28,14 +28,7 @@ import {computed, signal} from '../../core/reactive/signal.js';
 import type {LangPackInfo} from '../../core/soda/language_info.js';
 import {LanguageCode} from '../../core/soda/language_info.js';
 import type {HypothesisPart, SodaEvent, SodaSession, TimeDelta} from '../../core/soda/types.js';
-import {
-  assert,
-  assertEnumVariant,
-  assertExhaustive,
-  assertExists,
-  assertInstanceof,
-  checkEnumVariant,
-} from '../../core/utils/assert.js';
+import {assert, assertEnumVariant, assertExists, assertInstanceof, assertNotReachedCase, checkEnumVariant} from '../../core/utils/assert.js';
 import type {Observer, Unsubscribe} from '../../core/utils/observer_list.js';
 import {ObserverList} from '../../core/utils/observer_list.js';
 import {sleep} from '../../core/utils/utils.js';
@@ -87,7 +80,7 @@ class ModelLoaderDev<T> extends ModelLoader<T> {
       case ModelLoadError.NEEDS_REBOOT:
         return {kind: 'needsReboot'};
       default:
-        return assertExhaustive(loadError);
+        assertNotReachedCase(loadError);
     }
   }
 

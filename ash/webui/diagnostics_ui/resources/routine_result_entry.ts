@@ -7,7 +7,7 @@ import './diagnostics_shared.css.js';
 import './text_badge.js';
 
 import {loadTimeData} from 'chrome://resources/ash/common/load_time_data.m.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {IronA11yAnnouncer} from 'chrome://resources/polymer/v3_0/iron-a11y-announcer/iron-a11y-announcer.js';
 import type {PolymerElementProperties} from 'chrome://resources/polymer/v3_0/polymer/interfaces.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -70,7 +70,7 @@ export function getRoutineType(routineType: RoutineType): string {
     case RoutineType.kGoogleServicesConnectivity:
       return loadTimeData.getString('googleServicesGroupLabel');
     default:
-      return '';
+      assertNotReachedCase(routineType);
   }
 }
 
@@ -239,7 +239,7 @@ export class RoutineResultEntryElement extends PolymerElement {
             BadgeType.WARNING, loadTimeData.getString('testWarningBadgeText'));
         break;
       default:
-        assertNotReached();
+        assertNotReachedCase(this.item.progress);
     }
   }
 

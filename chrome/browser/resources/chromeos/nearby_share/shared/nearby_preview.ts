@@ -14,7 +14,7 @@ import './nearby_shared_icons.html.js';
 import './nearby_shared_share_type_icons.html.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {getTemplate} from './nearby_preview.html.js';
@@ -106,7 +106,8 @@ export class NearbyPreviewElement extends NearbyPreviewElementBase {
       case ShareType.kWifiCredentials:
         return 'nearbysharetype68:wifi-credentials';
       default:
-        assertNotReached(
+        assertNotReachedCase(
+            this.payloadPreview.shareType,
             `No icon defined for share type ${this.payloadPreview.shareType}`);
     }
   }

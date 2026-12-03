@@ -14,7 +14,7 @@ import 'chrome://resources/polymer/v3_0/paper-spinner/paper-spinner-lite.js';
 import './diagnostics_shared.css.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import type {CellularStateProperties, NetworkStateProperties, WiFiStateProperties} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/cros_network_config.mojom-webui.js';
 import {SecurityType as MojomSecurityType} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/cros_network_config.mojom-webui.js';
 import {ConnectionStateType as MojomConnectionStateType, NetworkType as MojomNetworkType} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/network_types.mojom-webui.js';
@@ -97,8 +97,10 @@ function convertNetworkTypeToCrosNetworkType(type: NetworkType):
       return CrosNetworkType.kWiFi;
     case NetworkType.kCellular:
       return CrosNetworkType.kCellular;
-    default:
+    case NetworkType.kUnsupported:
       assertNotReached();
+    default:
+      assertNotReachedCase(type);
   }
 }
 

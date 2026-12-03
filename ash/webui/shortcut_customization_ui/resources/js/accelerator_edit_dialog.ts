@@ -11,7 +11,7 @@ import 'chrome://resources/ash/common/cr_elements/cr_input/cr_input.js';
 import {getInstance as getAnnouncerInstance} from 'chrome://resources/ash/common/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
 import type {CrDialogElement} from 'chrome://resources/ash/common/cr_elements/cr_dialog/cr_dialog.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import type {PolymerElementProperties} from 'chrome://resources/polymer/v3_0/polymer/interfaces.js';
 import type {DomRepeat} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -387,8 +387,10 @@ export class AcceleratorEditDialogElement extends
       case EditAction.RESET:
         message = this.i18n('shortcutRestored');
         break;
-      default:
+      case EditAction.NONE:
         return;  // No action needed.
+      default:
+        assertNotReachedCase(editAction);
     }
     getAnnouncerInstance(this.$.editDialog.getNative()).announce(message);
   }

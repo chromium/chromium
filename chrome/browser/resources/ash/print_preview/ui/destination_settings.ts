@@ -18,7 +18,7 @@ import type {CrButtonElement} from 'chrome://resources/ash/common/cr_elements/cr
 import type {CrLazyRenderElement} from 'chrome://resources/ash/common/cr_elements/cr_lazy_render/cr_lazy_render.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import {beforeNextRender, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -287,7 +287,7 @@ export class PrintPreviewDestinationSettingsElement extends
         this.noDestinations_ = true;
         break;
       default:
-        break;
+        assertNotReachedCase(e.detail);
     }
     this.error = errorType;
   }

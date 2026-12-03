@@ -13,7 +13,7 @@ import '//resources/polymer/v3_0/iron-icon/iron-icon.js';
 
 import {I18nMixin} from '//resources/ash/common/cr_elements/i18n_mixin.js';
 import {strictQuery} from '//resources/ash/common/typescript_utils/strict_query.js';
-
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import type {SearchResult} from './feedback_types.js';
@@ -129,7 +129,7 @@ export class HelpContentElement extends HelpContentElementBase {
       case HelpContentType.kUnknown:
         return ICON_NAME_FOR_ARTICLE;
       default:
-        return ICON_NAME_FOR_ARTICLE;
+        assertNotReachedCase(contentType);
     }
   }
 

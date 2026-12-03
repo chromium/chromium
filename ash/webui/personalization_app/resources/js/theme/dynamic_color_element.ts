@@ -15,6 +15,7 @@ import 'chrome://resources/polymer/v3_0/iron-a11y-keys/iron-a11y-keys.js';
 import 'chrome://resources/polymer/v3_0/iron-selector/iron-selector.js';
 
 import type {CrButtonElement} from 'chrome://resources/ash/common/cr_elements/cr_button/cr_button.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {hexColorToSkColor} from 'chrome://resources/js/color_utils.js';
 import type {SkColor} from 'chrome://resources/mojo/skia/public/mojom/skcolor.mojom-webui.js';
 import type {IronA11yKeysElement} from 'chrome://resources/polymer/v3_0/iron-a11y-keys/iron-a11y-keys.js';
@@ -205,9 +206,11 @@ export class DynamicColorElement extends WithPersonalizationStore {
         return this.i18n('colorSchemeNeutral');
       case ColorScheme.kVibrant:
         return this.i18n('colorSchemeVibrant');
-      default:
+      case ColorScheme.kStatic:
         console.warn('Invalid color scheme value.');
         return '';
+      default:
+        assertNotReachedCase(colorScheme);
     }
   }
 
@@ -229,9 +232,11 @@ export class DynamicColorElement extends WithPersonalizationStore {
         return this.i18n('staticColorDarkGreen');
       case StaticColor.kLightPurple:
         return this.i18n('staticColorLightPurple');
-      default:
+      case StaticColor.kUnknown:
         console.warn('Invalid static color value.');
         return '';
+      default:
+        assertNotReachedCase(staticColor);
     }
   }
 

@@ -16,7 +16,7 @@ import '/strings.m.js';
 import {FocusRowMixin} from 'chrome://resources/ash/common/cr_elements/focus_row_mixin.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {loadTimeData} from 'chrome://resources/ash/common/load_time_data.m.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import type {Time} from 'chrome://resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
 import {IronA11yAnnouncer} from 'chrome://resources/polymer/v3_0/iron-a11y-announcer/iron-a11y-announcer.js';
 import type {PolymerElementProperties} from 'chrome://resources/polymer/v3_0/polymer/interfaces.js';
@@ -383,7 +383,7 @@ export class PrintJobEntryElement extends PrintJobEntryElementBase {
       case PrintJobCompletionStatus.kPrinted:
         return loadTimeData.getString('completionStatusPrinted');
       default:
-        assertNotReached();
+        assertNotReachedCase(mojoCompletionStatus);
     }
   }
 
@@ -513,7 +513,7 @@ export class PrintJobEntryElement extends PrintJobEntryElementBase {
       case PrinterErrorCode.kExpiredCertificate:
         return loadTimeData.getString('expiredCertificate');
       default:
-        assertNotReached();
+        assertNotReachedCase(mojoPrinterErrorCode);
     }
   }
 
@@ -552,7 +552,7 @@ export class PrintJobEntryElement extends PrintJobEntryElementBase {
       case PrinterErrorCode.kPrinterUnreachable:
         return loadTimeData.getString('printerUnreachableStopped');
       default:
-        assertNotReached();
+        assertNotReachedCase(mojoPrinterErrorCode);
     }
   }
 }

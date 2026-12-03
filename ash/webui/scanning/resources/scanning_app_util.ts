@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assertNotReached} from 'chrome://resources/ash/common/assert.js';
 import {loadTimeData} from 'chrome://resources/ash/common/load_time_data.m.js';
+import {assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 
 import type {Scanner} from './scanning.mojom-webui.js';
 import {ColorMode, FileType, PageSize, SourceType} from './scanning.mojom-webui.js';
@@ -22,7 +22,6 @@ export function colorModeFromString(colorModeString: string): ColorMode {
       return ColorMode.kColor;
     default:
       assertNotReached();
-      return ColorMode.kColor;
   }
 }
 
@@ -40,7 +39,6 @@ export function fileTypeFromString(fileTypeString: string): FileType {
       return FileType.kPng;
     default:
       assertNotReached();
-      return FileType.kPdf;
   }
 }
 
@@ -57,8 +55,7 @@ export function getColorModeString(mojoColorMode: ColorMode): string {
     case ColorMode.kColor:
       return loadTimeData.getString('colorOptionText');
     default:
-      assertNotReached();
-      return loadTimeData.getString('blackAndWhiteOptionText');
+      assertNotReachedCase(mojoColorMode);
   }
 }
 
@@ -83,8 +80,7 @@ export function getPageSizeString(pageSize: PageSize): string {
     case PageSize.kMax:
       return loadTimeData.getString('fitToScanAreaOptionText');
     default:
-      assertNotReached();
-      return loadTimeData.getString('letterOptionText');
+      assertNotReachedCase(pageSize);
   }
 }
 
@@ -103,9 +99,9 @@ export function getSourceTypeString(mojoSourceType: SourceType): string {
     case SourceType.kDefault:
       return loadTimeData.getString('defaultSourceOptionText');
     case SourceType.kUnknown:
-    default:
       assertNotReached();
-      return loadTimeData.getString('defaultSourceOptionText');
+    default:
+      assertNotReachedCase(mojoSourceType);
   }
 }
 
@@ -131,7 +127,6 @@ export function pageSizeFromString(pageSizeString: string): PageSize {
       return PageSize.kMax;
     default:
       assertNotReached();
-      return PageSize.kNaLetter;
   }
 }
 

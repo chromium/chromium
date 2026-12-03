@@ -32,7 +32,7 @@ import 'chrome://resources/ash/common/cr_elements/cr_button/cr_button.js';
 
 import type {CrDialogElement} from 'chrome://resources/ash/common/cr_elements/cr_dialog/cr_dialog.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import type {FilePath} from 'chrome://resources/mojo/mojo/public/mojom/base/file_path.mojom-webui.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -982,8 +982,12 @@ export class ShimlessRma extends ShimlessRmaBase {
         return 'shimless-icon:check';
       case UsbLogState.LOG_SAVE_FAIL:
         return 'shimless-icon:warning';
-      default:
+      case UsbLogState.USB_UNPLUGGED:
+      case UsbLogState.USB_READY:
+      case UsbLogState.SAVING_LOGS:
         return '';
+      default:
+        assertNotReachedCase(this.usbLogState);
     }
   }
 

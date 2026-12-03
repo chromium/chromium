@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {Visibility} from 'chrome://resources/mojo/chromeos/ash/services/nearby/public/mojom/nearby_share_settings.mojom-webui.js';
 
 /**
@@ -100,8 +100,10 @@ function processOnboardingEntryPointResultMetrics(
         .NEARBY_DEVICE_TRYING_TO_SHARE_NOTIFICATION:
       entryPointString = 'NearbyDeviceTryingToShareNotification';
       break;
-    default:
+    case NearbyShareOnboardingEntryPoint.MAX:
       assertNotReached('Invalid nearbyShareOnboardingEntryPoint');
+    default:
+      assertNotReachedCase(nearbyShareOnboardingEntryPoint);
   }
 
   chrome.send('metricsHandler:recordInHistogram', [
@@ -216,8 +218,12 @@ function getOnboardingCancelledFlowEvent(
       return NearbyShareOnboardingFlowEvent.CANCEL_ON_INITIAL_PAGE;
     case NearbyShareOnboardingFinalState.VISIBILITY_PAGE:
       return NearbyShareOnboardingFlowEvent.CANCEL_SELECTED_ON_VISIBILITY_PAGE;
-    default:
+    case NearbyShareOnboardingFinalState.DEVICE_NAME_PAGE:
+    case NearbyShareOnboardingFinalState.COMPLETE:
+    case NearbyShareOnboardingFinalState.MAX:
       assertNotReached('Invalid final state for cancel event');
+    default:
+      assertNotReachedCase(nearbyShareOnboardingFinalState);
   }
 }
 
@@ -267,8 +273,12 @@ function getOnboardingCompleteFlowEvent(
       return NearbyShareOnboardingFlowEvent.CONFIRM_ON_INITIAL_PAGE;
     case NearbyShareOnboardingFinalState.VISIBILITY_PAGE:
       return getOnboardingCompleteFlowEventOnVisibilityPage(visibility);
-    default:
+    case NearbyShareOnboardingFinalState.DEVICE_NAME_PAGE:
+    case NearbyShareOnboardingFinalState.COMPLETE:
+    case NearbyShareOnboardingFinalState.MAX:
       assertNotReached('Invalid final state');
+    default:
+      assertNotReachedCase(nearbyShareOnboardingFinalState);
   }
 }
 
@@ -285,8 +295,12 @@ function getOnboardingCompleteFlowEventOnVisibilityPage(
       return NearbyShareOnboardingFlowEvent.YOUR_DEVICES_SELECTED_AND_CONFIRMED;
     case Visibility.kNoOne:
       return NearbyShareOnboardingFlowEvent.HIDDEN_SELECTED_AND_CONFIRMED;
-    default:
+    case Visibility.kUnknown:
+    case Visibility.kSelectedContacts:
+    case null:
       assertNotReached('Invalid visibility');
+    default:
+      assertNotReachedCase(visibility);
   }
 }
 

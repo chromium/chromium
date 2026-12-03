@@ -13,6 +13,7 @@ import 'chrome://resources/ash/common/cr_elements/cr_icons.css.js';
 import 'chrome://resources/polymer/v3_0/iron-icon/iron-icon.js';
 import './nearby_shared_icons.html.js';
 
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {ShareTargetType} from 'chrome://resources/mojo/chromeos/ash/services/nearby/public/mojom/nearby_share_target_types.mojom-webui.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -52,10 +53,11 @@ export class NearbyDeviceIconElement extends PolymerElement {
         return 'nearby-share:smartphone';
       case ShareTargetType.kTablet:
         return 'nearby-share:tablet';
+      case ShareTargetType.kUnknown:
       case ShareTargetType.kLaptop:
         return 'nearby-share:laptop';
       default:
-        return 'nearby-share:laptop';
+        assertNotReachedCase(this.shareTarget.type);
     }
   }
 }

@@ -13,10 +13,10 @@ import 'chrome://resources/polymer/v3_0/iron-icon/iron-icon.js';
 import 'chrome://resources/polymer/v3_0/paper-progress/paper-progress.js';
 import '/strings.m.js';
 
-import {assert, assertNotReached} from 'chrome://resources/ash/common/assert.js';
 import {CrInputElement} from 'chrome://resources/ash/common/cr_elements/cr_input/cr_input.js';
 import {CrSliderElement} from 'chrome://resources/ash/common/cr_elements/cr_slider/cr_slider.js';
 import {loadTimeData} from 'chrome://resources/ash/common/load_time_data.m.js';
+import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {getTemplate} from './app.html.js';
@@ -316,7 +316,7 @@ class CrostiniInstallerAppElement extends PolymerElement {
         // press <esc> key or from mojom "RequestClose()".
         break;
       default:
-        assertNotReached();
+        assertNotReachedCase(this.state_);
     }
   }
 
@@ -346,7 +346,7 @@ class CrostiniInstallerAppElement extends PolymerElement {
         titleId = 'cancelingTitle';
         break;
       default:
-        assertNotReached();
+        assertNotReachedCase(state);
     }
     return loadTimeData.getString(titleId);
   }
@@ -385,8 +385,12 @@ class CrostiniInstallerAppElement extends PolymerElement {
         return loadTimeData.getString('install');
       case State.ERROR:
         return loadTimeData.getString('retry');
-      default:
+      case State.PROMPT:
+      case State.INSTALLING:
+      case State.CANCELING:
         return '';
+      default:
+        assertNotReachedCase(this.state_);
     }
   }
 
@@ -417,8 +421,11 @@ class CrostiniInstallerAppElement extends PolymerElement {
       case InstallerState.kConfigureContainer:
         messageId = 'configureContainerMessage';
         break;
-      default:
+      case InstallerState.kFetchSshKeys_DEPRECATED:
+      case InstallerState.kMountContainer_DEPRECATED:
         assertNotReached();
+      default:
+        assertNotReachedCase(this.installerState_);
     }
 
     return messageId ? loadTimeData.getString(messageId) : '';
@@ -463,8 +470,10 @@ class CrostiniInstallerAppElement extends PolymerElement {
       case InstallerError.kErrorUnknown:
         messageId = 'unknownError';
         break;
-      default:
+      case InstallerError.kNone:
         assertNotReached();
+      default:
+        assertNotReachedCase(error);
     }
 
     return messageId ? loadTimeData.getString(messageId) : '';

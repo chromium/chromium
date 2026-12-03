@@ -15,7 +15,7 @@ import {
   ExportAudioFormat,
   ExportTranscriptionFormat,
 } from './state/settings.js';
-import {assert, assertExhaustive, assertExists} from './utils/assert.js';
+import {assert, assertExists, assertNotReachedCase} from './utils/assert.js';
 import {AsyncJobQueue} from './utils/async_job_queue.js';
 import type {Infer} from './utils/schema.js';
 import {z} from './utils/schema.js';
@@ -663,7 +663,7 @@ export class RecordingDataManager {
         break;
       }
       default:
-        assertExhaustive(format);
+        assertNotReachedCase(format);
     }
   }
 
@@ -689,7 +689,7 @@ export class RecordingDataManager {
         break;
       }
       default:
-        assertExhaustive(format);
+        assertNotReachedCase(format);
     }
   }
 

@@ -10,6 +10,7 @@ import './network_info.js';
 import './network_troubleshooting.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import type {PolymerElementProperties} from 'chrome://resources/polymer/v3_0/polymer/interfaces.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -217,8 +218,11 @@ export class NetworkCardElement extends NetworkCardElementBase {
       case NetworkState.kConnected:
       case NetworkState.kConnecting:
         return true;
-      default:
+      case NetworkState.kNotConnected:
+      case NetworkState.kDisabled:
         return false;
+      default:
+        assertNotReachedCase(this.network.state);
     }
   }
 
@@ -328,12 +332,14 @@ export class NetworkCardElement extends NetworkCardElementBase {
         return this.getMissingIpAddressInfo();
       case TroubleshootingState.MISSING_NAME_SERVERS:
         return this.getMissingNameServersInfo();
-      default:
+      case null:
         return {
           header: '',
           linkText: '',
           url: '',
         };
+      default:
+        assertNotReachedCase(state);
     }
   }
 

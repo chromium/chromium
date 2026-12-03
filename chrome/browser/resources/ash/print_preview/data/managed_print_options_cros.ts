@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
+
 import {DuplexType, QualityIppValue} from './cdd.js';
 
 export interface PrintOption<OptionValueType> {
@@ -67,8 +69,10 @@ export function managedPrintOptionsDuplexToCdd(
       return DuplexType.LONG_EDGE;
     case ManagedPrintOptionsDuplexType.SHORT_EDGE:
       return DuplexType.SHORT_EDGE;
-    default:
+    case ManagedPrintOptionsDuplexType.UNKNOWN_DUPLEX:
       return null;
+    default:
+      assertNotReachedCase(managedPrintOptionsDuplex);
   }
 }
 
@@ -87,8 +91,10 @@ export function managedPrintOptionsQualityToIpp(
       return QualityIppValue.NORMAL;
     case ManagedPrintOptionsQualityType.HIGH:
       return QualityIppValue.HIGH;
-    default:
+    case ManagedPrintOptionsQualityType.UNKNOWN_QUALITY:
       return null;
+    default:
+      assertNotReachedCase(managedPrintOptionsQuality);
   }
 }
 
@@ -103,7 +109,9 @@ export function managedPrintOptionsLayoutToCdd(
       return 'PORTRAIT';
     case ManagedPrintOptionsLayoutType.LANDSCAPE:
       return 'LANDSCAPE';
-    default:
+    case ManagedPrintOptionsLayoutType.UNKNOWN_LAYOUT:
       return null;
+    default:
+      assertNotReachedCase(managedPrintOptionsLayout);
   }
 }

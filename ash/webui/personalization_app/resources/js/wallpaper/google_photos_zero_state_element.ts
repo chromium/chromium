@@ -11,7 +11,7 @@ import 'chrome://resources/ash/common/personalization/wallpaper.css.js';
 import 'chrome://resources/ash/common/cr_elements/localized_link/localized_link.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
-import {assertNotReached} from 'chrome://resources/js/assert.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {GooglePhotosTab} from './google_photos_collection_element.js';
@@ -50,8 +50,7 @@ export class GooglePhotosZeroStateElement extends Base {
       case GooglePhotosTab.PHOTOS_BY_ALBUM_ID:
         return 'googlePhotosAlbumZeroStateMessage';
       default:
-        assertNotReached(
-            `valid 'GooglePhotosTab' expected but received ${tab}`);
+        assertNotReachedCase(tab);
     }
   }
 

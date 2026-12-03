@@ -8,6 +8,7 @@ import 'chrome://resources/ash/common/cr_elements/cros_color_overrides.css.js';
 import 'chrome://resources/ash/common/cr_elements/cr_button/cr_button.js';
 import 'chrome://resources/cros_components/button/button.js';
 
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {ExtensionApprovalsAfter} from './flows/extension_approvals_after.js';
@@ -61,7 +62,7 @@ class ParentAccessAfter extends PolymerElement implements ParentAccessScreen {
             new ExtensionApprovalsAfter());
         return;
       default:
-        return;
+        assertNotReachedCase(response!.params.flowType);
     }
   }
 

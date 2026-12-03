@@ -10,6 +10,7 @@ import 'chrome://resources/ash/common/personalization/personalization_shared_ico
 import './sea_pen.css.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {isSeaPenTextInputEnabled} from './load_time_booleans.js';
@@ -80,8 +81,19 @@ export class SeaPenErrorElement extends SeaPenErrorElementBase {
       case MantaStatusCode.kPerUserQuotaExceeded:
       case MantaStatusCode.kResourceExhausted:
         return 'personalization-shared-illo:resource_error';
-      default:
+      case MantaStatusCode.kOk:
+      case MantaStatusCode.kGenericError:
+      case MantaStatusCode.kInvalidInput:
+      case MantaStatusCode.kBackendFailure:
+      case MantaStatusCode.kMalformedResponse:
+      case MantaStatusCode.kUnsupportedLanguage:
+      case MantaStatusCode.kBlockedOutputs:
+      case MantaStatusCode.kRestrictedCountry:
+      case MantaStatusCode.kNoIdentityManager:
+      case MantaStatusCode.kImageHasPerson:
         return 'personalization-shared-illo:generic_error';
+      default:
+        assertNotReachedCase(statusCode);
     }
   }
 }

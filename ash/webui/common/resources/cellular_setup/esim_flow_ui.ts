@@ -15,7 +15,7 @@ import {I18nMixin} from '//resources/ash/common/cr_elements/i18n_mixin.js';
 import {hasActiveCellularNetwork} from '//resources/ash/common/network/cellular_utils.js';
 import {MojoInterfaceProviderImpl} from '//resources/ash/common/network/mojo_interface_provider.js';
 import {NetworkListenerBehavior} from '//resources/ash/common/network/network_listener_behavior.js';
-import {assert, assertNotReached} from '//resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {ESimManagerInterface, ESimProfileProperties, EuiccRemote} from '//resources/mojo/chromeos/ash/services/cellular_setup/public/mojom/esim_manager.mojom-webui.js';
 import {ESimOperationResult, ProfileInstallMethod, ProfileInstallResult, ProfileState} from '//resources/mojo/chromeos/ash/services/cellular_setup/public/mojom/esim_manager.mojom-webui.js';
@@ -282,7 +282,7 @@ export class EsimFlowUiElement extends EsimFlowUiElementBase {
         resultCode = EsimSetupFlowResult.CANCELLED_INVALID_ACTIVATION_CODE;
         break;
       default:
-        break;
+        assertNotReachedCase(this.lastProfileInstallResult_);
     }
 
     if (this.isOffline_ && resultCode !== EsimSetupFlowResult.SUCCESS) {

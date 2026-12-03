@@ -12,6 +12,7 @@ import 'chrome://resources/polymer/v3_0/iron-icon/iron-icon.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {strictQuery} from 'chrome://resources/ash/common/typescript_utils/strict_query.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import type {String16} from 'chrome://resources/mojo/mojo/public/mojom/base/string16.mojom-webui.js';
 import type {PolymerElementProperties} from 'chrome://resources/polymer/v3_0/polymer/interfaces.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -276,8 +277,11 @@ export class AcceleratorEditViewElement extends AcceleratorEditViewElementBase {
       case MetaKey.kSearch:
         return this.i18n('iconLabelOpenSearch');
       case MetaKey.kLauncher:
-      default:
+      case MetaKey.kExternalMeta:
+      case MetaKey.kCommand:
         return this.i18n('iconLabelOpenLauncher');
+      default:
+        assertNotReachedCase(metaKey);
     }
   }
 

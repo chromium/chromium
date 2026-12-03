@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {assertNotReachedCase} from '//resources/js/assert.js';
+
 import {toFixedFloat} from './number_utils.js';
 
 
@@ -73,8 +75,7 @@ export function getFormattedMemory(
       return `${memory} KB`;
     }
     default: {
-      console.error('Unknown memory unit: ', memoryUnit);
-      return 'N/A';
+      assertNotReachedCase(memoryUnit);
     }
   }
 }

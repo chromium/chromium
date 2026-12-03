@@ -10,6 +10,7 @@ import '/strings.m.js';
 
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {hasKeyModifiers} from 'chrome://resources/js/util.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -84,6 +85,7 @@ export class PrintPreviewPreviewAreaElement extends
       error: {
         type: Number,
         notify: true,
+        value: Error.NONE,
       },
 
       margins: Object,
@@ -279,13 +281,15 @@ export class PrintPreviewPreviewAreaElement extends
       case PreviewAreaState.LOADING:
         return this.i18nAdvanced('loading');
       case PreviewAreaState.DISPLAY_PREVIEW:
+      case PreviewAreaState.OPEN_IN_PREVIEW_LOADING:
+      case PreviewAreaState.OPEN_IN_PREVIEW_LOADED:
         return window.trustedTypes!.emptyHTML;
       case PreviewAreaState.ERROR:
         // The preview area is responsible for displaying all errors except
         // print failed.
         return this.getErrorMessage_();
       default:
-        return window.trustedTypes!.emptyHTML;
+        assertNotReachedCase(this.previewState);
     }
   }
 
@@ -807,8 +811,13 @@ export class PrintPreviewPreviewAreaElement extends
         return this.i18nAdvanced('noDestinationsMessage');
       case Error.PREVIEW_FAILED:
         return this.i18nAdvanced('previewFailed');
-      default:
+      case Error.NONE:
+      case Error.INVALID_TICKET:
+      case Error.PRINT_FAILED:
+      case Error.MAX_BUCKET:
         return window.trustedTypes!.emptyHTML;
+      default:
+        assertNotReachedCase(error);
     }
   }
 

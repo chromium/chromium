@@ -615,13 +615,11 @@ export class ActivationCodePageElement extends ActivationCodePageElementBase {
 
   private isUiElementDisabled_(uiElement: UiElement, state: PageState):
       boolean {
-    switch (uiElement) {
-      case UiElement.SWITCH_CAMERA:
-        return state === PageState.SWITCHING_CAM_USER_TO_ENVIRONMENT ||
-            state === PageState.SWITCHING_CAM_ENVIRONMENT_TO_USER;
-      default:
-        return false;
+    if (uiElement === UiElement.SWITCH_CAMERA) {
+      return state === PageState.SWITCHING_CAM_USER_TO_ENVIRONMENT ||
+          state === PageState.SWITCHING_CAM_ENVIRONMENT_TO_USER;
     }
+    return false;
   }
 
   private getDescription_(): string {
