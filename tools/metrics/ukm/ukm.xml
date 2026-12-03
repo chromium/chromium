@@ -850,7 +850,10 @@ be describing additional metrics about the same event.
     Records metrics associated with a single ad frame for a page load. An ad
     frame includes itself and all of its child frames. Only recorded for frames
     with non-zero bytes. Recorded when a page is destroyed or when the app is
-    backgrounded on mobile.
+    backgrounded on mobile. For prerendered pages, this event is recorded only
+    if activated (frames deleted before activation are recorded on activation);
+    individual metrics include activity during prerendering unless noted
+    otherwise.
   </summary>
   <metric name="CpuTime.PeakWindowedPercent">
     <summary>
@@ -940,7 +943,8 @@ be describing additional metrics about the same event.
   <metric name="Timing.FirstContentfulPaint">
     <summary>
       Number of milliseconds before FirstContentfulpaint was reached in the
-      frame. This is relative to subframe navigation start.
+      frame. This is relative to subframe navigation start. Not recorded for
+      prerendered page loads.
     </summary>
   </metric>
   <metric name="Timing.Interactive">
@@ -975,7 +979,8 @@ be describing additional metrics about the same event.
   <owner>jkarlin@chromium.org</owner>
   <summary>
     Recorded when a page has loaded non-zero ad bytes, and the page is being
-    destroyed/navigated.
+    destroyed/navigated. For prerendered pages, this event is recorded only if
+    activated, including activity during prerendering.
   </summary>
   <metric name="AdBytes">
     <summary>
@@ -1104,7 +1109,8 @@ be describing additional metrics about the same event.
     event to allow it to be recorded on all pages (i.e. not only pages that have
     loaded non-zero ad byte), and to allow a potentially different sampling. For
     all metrics in this event: 1) all detected ad types (e.g., iframes, imgs)
-    are included, and 2) ads obscured by non-ad content are excluded.
+    are included, and 2) ads obscured by non-ad content are excluded. For
+    prerendered pages, this event is recorded only if activated.
   </summary>
   <metric name="AverageViewportAdCountX100">
     <summary>
@@ -17794,7 +17800,9 @@ be describing additional metrics about the same event.
   <summary>
     Metrics about the initiator context of a page load (e.g. whether certain
     condition was true and/or what triggered the page load). Recorded when a
-    page commits. The metrics are specific to ad related conditions or purposes.
+    page commits; for prerendered pages, this event is recorded on activation
+    instead (reflecting the activation navigation), and not recorded if never
+    activated. The metrics are specific to ad related conditions or purposes.
   </summary>
   <metric name="FromAdClick" enum="Boolean">
     <summary>

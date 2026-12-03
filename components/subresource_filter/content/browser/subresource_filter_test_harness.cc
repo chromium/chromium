@@ -136,7 +136,10 @@ void SubresourceFilterTestHarness::TearDown() {
 void SubresourceFilterTestHarness::InsertThrottle(
     content::NavigationThrottleRegistry& registry) {
   content::NavigationHandle& navigation_handle = registry.GetNavigationHandle();
-  if (navigation_handle.IsSameDocument()) {
+  // Like same-document navigations, the navigations that activate an existing
+  // page (e.g. a prerendered one) don't run navigation throttles.
+  if (navigation_handle.IsSameDocument() ||
+      navigation_handle.IsPageActivation()) {
     return;
   }
 

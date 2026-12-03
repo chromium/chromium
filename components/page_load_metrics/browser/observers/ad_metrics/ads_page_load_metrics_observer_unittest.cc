@@ -6,6 +6,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -55,6 +56,7 @@
 #include "content/public/test/fake_local_frame.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_navigation_throttle.h"
 #include "content/public/test/test_navigation_throttle_inserter.h"
 #include "content/public/test/test_renderer_host.h"
@@ -887,11 +889,14 @@ class AdsPageLoadMetricsObserverTest
   }
 
   void RegisterObservers(PageLoadTracker* tracker) {
+    // A prerendered page starts out hidden.
+    const bool is_in_foreground =
+        tracker->GetVisibilityTracker().currently_in_foreground();
     auto observer = std::make_unique<TestAdsPageLoadMetricsObserver>(
         /*heavy_ad_service=*/nullptr,
         /*history_service=*/nullptr,
         base::BindRepeating([]() { return std::string("en-US"); }),
-        /*is_in_foreground=*/true, clock_.get(), test_blocklist_.get());
+        is_in_foreground, clock_.get(), test_blocklist_.get());
     // Mock the noise provider to make tests deterministic. Tests can override
     // this again to test non-zero noise.
     observer->SetHeavyAdThresholdNoiseProviderForTesting(
@@ -908,7 +913,8 @@ class AdsPageLoadMetricsObserverTest
 
     // Swap out the ui::ScopedVisibilityTracker to use the test clock.
     if (clock_) {
-      ui::ScopedVisibilityTracker visibility_tracker(clock_.get(), true);
+      ui::ScopedVisibilityTracker visibility_tracker(clock_.get(),
+                                                     is_in_foreground);
       tracker->SetVisibilityTrackerForTesting(visibility_tracker);
     }
   }
@@ -3785,6 +3791,277 @@ TEST_P(AdsPageLoadMetricsObserverTest,
   test_ukm_recorder().ExpectEntryMetric(
       entries.front(),
       ukm::builders::AdFrameLoad::kTiming_FirstContentfulPaintName, 90);
+}
+
+// Tests of pages that are prerendered. These aren't run with fenced frames,
+// which don't load in a page that is prerendering.
+class AdsPageLoadMetricsObserverPrerenderTest
+    : public AdsPageLoadMetricsObserverTest {
+ public:
+  // On the origin of `kAdUrl`, which lets that ad frame load while the page is
+  // prerendering. Cross-origin frames only load once the page is activated.
+  static constexpr char kPrerenderedUrl[] = "https://ads.com/prerendered";
+
+  void SetUp() override {
+    AdsPageLoadMetricsObserverTest::SetUp();
+    prerender_delegate_.emplace(*web_contents());
+    // A page is prerendered on behalf of a page on its own origin.
+    NavigateMainFrame(kNonAdUrlSameOrigin);
+  }
+
+  void TearDown() override {
+    prerender_delegate_.reset();
+    AdsPageLoadMetricsObserverTest::TearDown();
+  }
+
+  // Prerenders a page and returns its main frame.
+  RenderFrameHost* Prerender() {
+    return content::WebContentsTester::For(web_contents())
+        ->AddPrerenderAndCommitNavigation(GURL(kPrerenderedUrl));
+  }
+
+  void ActivatePrerenderedPage() {
+    content::WebContentsTester::For(web_contents())
+        ->ActivatePrerenderedPage(GURL(kPrerenderedUrl));
+  }
+
+ protected:
+  void SetUpScopedFeatureList() override {
+    // Prerendering has a memory requirement that not every bot meets.
+    scoped_feature_list_.InitAndDisableFeature(
+        blink::features::kPrerender2MemoryControls);
+  }
+
+ private:
+  std::optional<content::test::ScopedPrerenderWebContentsDelegate>
+      prerender_delegate_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         AdsPageLoadMetricsObserverPrerenderTest,
+                         testing::Values(false));
+
+// A page that is prerendered and then activated reports its ad activity from
+// both before and after the activation.
+TEST_P(AdsPageLoadMetricsObserverPrerenderTest, ReportedOnceActivated) {
+  const size_t initial_initiator_entries =
+      test_ukm_recorder()
+          .GetEntriesByName(
+              ukm::builders::PageLoadInitiatorForAdTagging::kEntryName)
+          .size();
+
+  RenderFrameHost* main_frame = Prerender();
+
+  // An ad that loads while the page is prerendering.
+  RenderFrameHost* ad_frame = CreateAndNavigateSubFrame(kAdUrl, main_frame);
+  ResourceDataUpdate(main_frame, ResourceCached::kNotCached, base::KiB(10));
+  ResourceDataUpdate(ad_frame, ResourceCached::kNotCached, base::KiB(10));
+  OnCpuTimingUpdate(ad_frame, base::Milliseconds(500));
+
+  // Page load initiator UKM is deferred until activation.
+  EXPECT_EQ(initial_initiator_entries,
+            test_ukm_recorder()
+                .GetEntriesByName(
+                    ukm::builders::PageLoadInitiatorForAdTagging::kEntryName)
+                .size());
+
+  ActivatePrerenderedPage();
+
+  auto initiator_entries = test_ukm_recorder().GetEntriesByName(
+      ukm::builders::PageLoadInitiatorForAdTagging::kEntryName);
+  ASSERT_EQ(initial_initiator_entries + 1, initiator_entries.size());
+  EXPECT_EQ(tester()->GetDelegateForCommittedLoad().GetPageUkmSourceId(),
+            initiator_entries.back()->source_id);
+
+  // An ad that loads after the activation.
+  RenderFrameHost* other_ad_frame =
+      CreateAndNavigateSubFrame(kOtherAdUrl, main_frame);
+  ResourceDataUpdate(other_ad_frame, ResourceCached::kNotCached, base::KiB(20));
+  OnCpuTimingUpdate(other_ad_frame, base::Milliseconds(300));
+
+  // Navigate again to trigger histograms.
+  NavigateMainFrame(kNonAdUrl);
+
+  TestHistograms(
+      histogram_tester(), test_ukm_recorder(),
+      {{base::ByteSize(0), base::KiB(10)}, {base::ByteSize(0), base::KiB(20)}},
+      /*non_ad_cached=*/base::KiB(0), /*non_ad_uncached=*/base::KiB(10));
+  histogram_tester().ExpectUniqueSample(
+      SuffixedHistogram("Cpu.AdFrames.Aggregate.TotalUsage2"), 800, 1);
+}
+
+// A page that is prerendered but never activated doesn't report anything.
+TEST_P(AdsPageLoadMetricsObserverPrerenderTest, NotReportedIfNeverActivated) {
+  const size_t initial_initiator_entries =
+      test_ukm_recorder()
+          .GetEntriesByName(
+              ukm::builders::PageLoadInitiatorForAdTagging::kEntryName)
+          .size();
+
+  RenderFrameHost* main_frame = Prerender();
+  RenderFrameHost* ad_frame = CreateAndNavigateSubFrame(kAdUrl, main_frame);
+  ResourceDataUpdate(main_frame, ResourceCached::kNotCached, base::KiB(10));
+  ResourceDataUpdate(ad_frame, ResourceCached::kNotCached, base::KiB(10));
+
+  // The prerendered page goes away with its tab.
+  DeleteContents();
+
+  EXPECT_EQ(0u, histogram_tester()
+                    .GetTotalCountsForPrefix("PageLoad.Clients.Ads.")
+                    .size());
+  EXPECT_EQ(0u, test_ukm_recorder()
+                    .GetEntriesByName(ukm::builders::AdFrameLoad::kEntryName)
+                    .size());
+  EXPECT_EQ(initial_initiator_entries,
+            test_ukm_recorder()
+                .GetEntriesByName(
+                    ukm::builders::PageLoadInitiatorForAdTagging::kEntryName)
+                .size());
+}
+
+// An ad frame that is deleted while the page is prerendering has its per-frame
+// metrics deferred until activation, and folded into page totals when the page
+// load ends without being double-counted.
+TEST_P(AdsPageLoadMetricsObserverPrerenderTest,
+       AdFrameDeletedDuringPrerendering) {
+  RenderFrameHost* main_frame = Prerender();
+
+  RenderFrameHost* ad_frame = CreateAndNavigateSubFrame(kAdUrl, main_frame);
+  ResourceDataUpdate(main_frame, ResourceCached::kNotCached, base::KiB(10));
+  ResourceDataUpdate(ad_frame, ResourceCached::kNotCached, base::KiB(10));
+  OnCpuTimingUpdate(ad_frame, base::Milliseconds(500));
+
+  {
+    content::RenderFrameDeletedObserver observer(ad_frame);
+    content::RenderFrameHostTester::For(ad_frame)->Detach();
+    observer.WaitUntilDeleted();
+  }
+
+  // Nothing is reported while the page is still prerendering.
+  EXPECT_EQ(0u, histogram_tester()
+                    .GetTotalCountsForPrefix("PageLoad.Clients.Ads.")
+                    .size());
+  EXPECT_EQ(0u, test_ukm_recorder()
+                    .GetEntriesByName(ukm::builders::AdFrameLoad::kEntryName)
+                    .size());
+
+  ActivatePrerenderedPage();
+
+  // Per-frame metrics and UKM are recorded upon activation, using the
+  // activation's page UKM source ID; page-level totals wait for completion.
+  histogram_tester().ExpectUniqueSample(
+      SuffixedHistogram("Bytes.AdFrames.PerFrame.Total2"), 10, 1);
+  histogram_tester().ExpectTotalCount(
+      SuffixedHistogram("FrameCounts.AdFrames.Total"), 0);
+  auto entries = test_ukm_recorder().GetEntriesByName(
+      ukm::builders::AdFrameLoad::kEntryName);
+  ASSERT_EQ(1u, entries.size());
+  EXPECT_EQ(tester()->GetDelegateForCommittedLoad().GetPageUkmSourceId(),
+            entries.front()->source_id);
+
+  // Navigate away to trigger page-level histograms.
+  NavigateMainFrame(kNonAdUrl);
+
+  TestHistograms(histogram_tester(), test_ukm_recorder(),
+                 {{base::ByteSize(0), base::KiB(10)}},
+                 /*non_ad_cached=*/base::KiB(0),
+                 /*non_ad_uncached=*/base::KiB(10));
+  histogram_tester().ExpectUniqueSample(
+      SuffixedHistogram("Cpu.AdFrames.Aggregate.TotalUsage2"), 500, 1);
+}
+
+// Ad paint timings are not reported for prerendered pages, as they are
+// measured from navigation start rather than activation.
+TEST_P(AdsPageLoadMetricsObserverPrerenderTest, AdPaintTimingNotReported) {
+  RenderFrameHost* main_frame = Prerender();
+  RenderFrameHost* ad_frame = CreateAndNavigateSubFrame(kAdUrl, main_frame);
+  ResourceDataUpdate(ad_frame, ResourceCached::kNotCached, base::KiB(10));
+
+  ActivatePrerenderedPage();
+  SimulateFirstContentfulPaint(ad_frame, base::Milliseconds(90));
+
+  NavigateMainFrame(kNonAdUrl);
+
+  histogram_tester().ExpectTotalCount(
+      SuffixedHistogram("AdPaintTiming.NavigationToFirstContentfulPaint3"), 0);
+  histogram_tester().ExpectTotalCount(
+      SuffixedHistogram(
+          "AdPaintTiming.TopFrameNavigationToFirstContentfulPaint"),
+      0);
+  histogram_tester().ExpectTotalCount(
+      SuffixedHistogram(
+          "AdPaintTiming.TopFrameNavigationToFirstAdFirstContentfulPaint"),
+      0);
+  // Non-timing metrics derived from FCP are still reported.
+  histogram_tester().ExpectUniqueSample(
+      SuffixedHistogram("FrameCounts.AdFrames.PerFrame.CreativeOriginStatus"),
+      OriginStatus::kSame, 1);
+
+  auto entries = test_ukm_recorder().GetEntriesByName(
+      ukm::builders::AdFrameLoad::kEntryName);
+  ASSERT_EQ(1u, entries.size());
+  EXPECT_FALSE(test_ukm_recorder().EntryHasMetric(
+      entries.front(),
+      ukm::builders::AdFrameLoad::kTiming_FirstContentfulPaintName));
+}
+
+// Heavy ad interventions are held off while the page is prerendering and
+// trigger once it is activated.
+TEST_P(AdsPageLoadMetricsObserverPrerenderTest,
+       HeavyAdInterventionDeferredUntilActivation) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      heavy_ad_intervention::features::kHeavyAdIntervention);
+
+  RenderFrameHost* main_frame = Prerender();
+  RenderFrameHost* ad_frame = CreateAndNavigateSubFrame(kAdUrl, main_frame);
+
+  // Exceed the network threshold while the page is still prerendering.
+  ResourceDataUpdate(ad_frame, ResourceCached::kNotCached,
+                     heavy_ad_thresholds::kMaxNetworkBytes + base::KiB(1));
+  EXPECT_FALSE(HasInterventionReportsAfterFlush(ad_frame));
+  histogram_tester().ExpectTotalCount(
+      SuffixedHistogram("HeavyAds.InterventionType2"), 0);
+
+  ActivatePrerenderedPage();
+
+  // The next resource update after activation triggers the intervention.
+  ErrorPageWaiter waiter(web_contents());
+  ResourceDataUpdate(ad_frame, ResourceCached::kNotCached, base::KiB(1));
+  waiter.WaitForError();
+  EXPECT_TRUE(HasInterventionReportsAfterFlush(ad_frame));
+  histogram_tester().ExpectUniqueSample(
+      SuffixedHistogram("HeavyAds.InterventionType2"), HeavyAdStatus::kNetwork,
+      1);
+}
+
+// The viewport ad density is averaged over the time for which the page is
+// visible, which starts when the page is activated.
+TEST_P(AdsPageLoadMetricsObserverPrerenderTest,
+       ViewportAdDensityMeasuredFromActivation) {
+  OverrideWithMockClock();
+
+  RenderFrameHost* main_frame = Prerender();
+
+  mojom::FrameMetadata metadata;
+  metadata.main_frame_rect = gfx::Rect(0, 0, 1, 100);
+  metadata.main_frame_viewport_rect = gfx::Rect(0, 0, 1, 100);
+  metadata.main_frame_ad_rects = {{1, gfx::Rect(0, 0, 1, 50)}};
+  tester()->SimulateMetadataUpdate(metadata, main_frame);
+  AdvancePageDuration(base::Seconds(10));
+
+  ActivatePrerenderedPage();
+  AdvancePageDuration(base::Seconds(1));
+
+  metadata.main_frame_ad_rects = {{1, gfx::Rect(0, 0, 1, 10)}};
+  tester()->SimulateMetadataUpdate(metadata, main_frame);
+  AdvancePageDuration(base::Seconds(1));
+
+  NavigateMainFrame(kNonAdUrl);
+
+  // A density of 50% and then of 10%, for a second each.
+  histogram_tester().ExpectUniqueSample(
+      SuffixedHistogram("AverageViewportAdDensity"), 30, 1);
 }
 
 class AdsPageLoadMetricsObserverAdUrlInHistoryTest : public testing::Test {

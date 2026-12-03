@@ -145,11 +145,11 @@ int64_t GetExponentialBucketForDistributionMoment(double sample) {
 }
 
 void RecordPageLoadInitiatorForAdTaggingUkm(
-    content::NavigationHandle* navigation_handle) {
+    content::NavigationHandle* navigation_handle,
+    ukm::SourceId source_id) {
   auto* ukm_recorder = ukm::UkmRecorder::Get();
 
-  ukm::builders::PageLoadInitiatorForAdTagging builder(
-      navigation_handle->GetRenderFrameHost()->GetPageUkmSourceId());
+  ukm::builders::PageLoadInitiatorForAdTagging builder(source_id);
 
   builder.SetFromUser(!navigation_handle->IsRendererInitiated() ||
                       navigation_handle->StartedWithTransientActivation());
@@ -203,11 +203,6 @@ AdsPageLoadMetricsObserver::CreateIfNeeded(
 bool AdsPageLoadMetricsObserver::IsFrameSameOriginToOutermostMainFrame(
     content::RenderFrameHost* host) {
   DCHECK(host);
-  // In navigation for prerendering, `AdsPageLoadMetricsObserver` is removed
-  // from PageLoadTracker.
-  // TODO(crbug.com/40222513): Enable it if possible.
-  DCHECK_NE(content::RenderFrameHost::LifecycleState::kPrerendering,
-            host->GetLifecycleState());
   content::RenderFrameHost* outermost_main_host = host->GetOutermostMainFrame();
   url::Origin frame_origin = host->GetLastCommittedOrigin();
   url::Origin outermost_mainframe_origin =
@@ -247,6 +242,11 @@ FrameTreeData* AdsPageLoadMetricsObserver::FrameInstance::GetOwnedFrame() {
 const FrameTreeData* AdsPageLoadMetricsObserver::FrameInstance::GetOwnedFrame()
     const {
   return owned_frame_data_.get();
+}
+
+std::unique_ptr<FrameTreeData>
+AdsPageLoadMetricsObserver::FrameInstance::TakeOwnedFrame() {
+  return std::move(owned_frame_data_);
 }
 
 AdsPageLoadMetricsObserver::HeavyAdThresholdNoiseProvider::
@@ -297,16 +297,7 @@ PageLoadMetricsObserver::ObservePolicy AdsPageLoadMetricsObserver::OnStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url,
     bool started_in_foreground) {
-  navigation_id_ = navigation_handle->GetNavigationId();
-  auto* observer_manager =
-      subresource_filter::SubresourceFilterObserverManager::FromWebContents(
-          navigation_handle->GetWebContents());
-  // |observer_manager| isn't constructed if the feature for subresource
-  // filtering isn't enabled.
-  if (observer_manager) {
-    subresource_observation_.Observe(observer_manager);
-  }
-  aggregate_frame_data_ = std::make_unique<AggregateFrameData>();
+  StartObservingPageLoad(navigation_handle);
   return CONTINUE_OBSERVING;
 }
 
@@ -314,24 +305,23 @@ PageLoadMetricsObserver::ObservePolicy
 AdsPageLoadMetricsObserver::OnPrerenderStart(
     content::NavigationHandle* navigation_handle,
     const GURL& currently_committed_url) {
-  // TODO(crbug.com/40222513): Handle Prerendering cases.
-  return STOP_OBSERVING;
+  // A prerendered page is observed like any other page that loads while it's
+  // hidden: the resources and CPU it uses before it's activated count towards
+  // its page load. Until it's activated, though, nothing is recorded and no
+  // intervention is triggered, so a page that is never activated leaves no
+  // trace.
+  StartObservingPageLoad(navigation_handle);
+  return CONTINUE_OBSERVING;
 }
 
 PageLoadMetricsObserver::ObservePolicy AdsPageLoadMetricsObserver::OnCommit(
     content::NavigationHandle* navigation_handle) {
   DCHECK(ad_frames_data_.empty());
 
-  RecordPageLoadInitiatorForAdTaggingUkm(navigation_handle);
-
-  // The navigation activated from a user ad click gesture.
-  if (history_service_ && navigation_handle->StartedWithTransientActivation() &&
-      navigation_handle->StartedByAd()) {
-    // Check the frequency of the navigation URL in history.
-    QueryAdUrlFrequencyInHistory(
-        history_service_.get(), navigation_handle->GetURL(),
-        &query_ad_url_history_task_tracker_,
-        &query_ad_url_etld_plus_one_history_task_tracker_);
+  // The user only gets to a prerendered page once it's activated, so that is
+  // when its initiator is recorded.
+  if (!IsInPrerenderingBeforeActivation()) {
+    RecordPageLoadInitiator(navigation_handle);
   }
 
   page_load_is_reload_ =
@@ -339,10 +329,10 @@ PageLoadMetricsObserver::ObservePolicy AdsPageLoadMetricsObserver::OnCommit(
 
   // The main frame is never considered an ad, so it should reference an empty
   // FrameInstance.
-  ad_frames_data_.emplace(
-      std::piecewise_construct,
-      std::forward_as_tuple(navigation_handle->GetFrameTreeNodeId()),
-      std::forward_as_tuple());
+  main_frame_tree_node_id_ = navigation_handle->GetFrameTreeNodeId();
+  ad_frames_data_.emplace(std::piecewise_construct,
+                          std::forward_as_tuple(main_frame_tree_node_id_),
+                          std::forward_as_tuple());
 
   ProcessOngoingNavigationResource(navigation_handle);
 
@@ -521,11 +511,6 @@ void AdsPageLoadMetricsObserver::ReadyToCommitNextNavigation(
   if (!navigation_handle->IsInMainFrame()) {
     return;
   }
-  // Prerendering navigation doesn't get here since this observer in
-  // prerendering is removed from PageLoadTracker.
-  // TODO(crbug.com/40222513): Consider enabling this observer for
-  // prerendering.
-  DCHECK(!navigation_handle->IsInPrerenderedMainFrame());
   process_display_state_updates_ = false;
 }
 
@@ -612,6 +597,12 @@ void AdsPageLoadMetricsObserver::FrameReceivedUserActivation(
 PageLoadMetricsObserver::ObservePolicy
 AdsPageLoadMetricsObserver::FlushMetricsOnAppEnterBackground(
     const mojom::PageLoadTiming& timing) {
+  // There is nothing to flush for a page that hasn't been activated. If it's
+  // activated later on, its metrics are recorded as usual.
+  if (IsInPrerenderingBeforeActivation()) {
+    return CONTINUE_OBSERVING;
+  }
+
   // The browser may come back, but there is no guarantee. To be safe, record
   // what we have now and keep tracking only for the purposes of interventions.
   if (GetDelegate().DidCommit() && !histograms_recorded_) {
@@ -630,6 +621,11 @@ AdsPageLoadMetricsObserver::FlushMetricsOnAppEnterBackground(
 
 void AdsPageLoadMetricsObserver::OnComplete(
     const mojom::PageLoadTiming& timing) {
+  // A prerendered page that was never activated isn't reported.
+  if (IsInPrerenderingBeforeActivation()) {
+    return;
+  }
+
   // If Chrome was backgrounded previously, then we have already recorded the
   // histograms, otherwise we need to.
   if (!histograms_recorded_) {
@@ -751,7 +747,12 @@ void AdsPageLoadMetricsObserver::OnSubFrameDeleted(
     ancestor_data = id_and_data->second.Get();
   }
 
-  if (ancestor_data) {
+  if (is_root_ad && IsInPrerenderingBeforeActivation()) {
+    // The frame's metrics can't be recorded yet. Hold on to its data so that
+    // they are once the page is activated.
+    ad_frames_deleted_in_prerendering_.push_back(
+        id_and_data->second.TakeOwnedFrame());
+  } else if (ancestor_data) {
     // If an ad frame has been deleted, update the aggregate memory usage by
     // removing the entry for this frame.
     // Moreover, if the root ad frame has been deleted, all child frames should
@@ -763,6 +764,31 @@ void AdsPageLoadMetricsObserver::OnSubFrameDeleted(
 
   // Delete the frame data.
   ad_frames_data_.erase(id_and_data);
+}
+
+void AdsPageLoadMetricsObserver::DidActivatePrerenderedPage(
+    content::NavigationHandle* navigation_handle) {
+  // The activation moves the main frame to the root `FrameTreeNode` of the
+  // primary frame tree. Subframes keep their nodes.
+  auto main_frame_entry = ad_frames_data_.extract(main_frame_tree_node_id_);
+  CHECK(!main_frame_entry.empty());
+  main_frame_tree_node_id_ = navigation_handle->GetFrameTreeNodeId();
+  main_frame_entry.key() = main_frame_tree_node_id_;
+  ad_frames_data_.insert(std::move(main_frame_entry));
+
+  RecordPageLoadInitiator(navigation_handle);
+
+  for (const std::unique_ptr<FrameTreeData>& frame_data :
+       ad_frames_deleted_in_prerendering_) {
+    RecordPerFrameMetrics(*frame_data, GetDelegate().GetPageUkmSourceId());
+  }
+  ad_frames_deleted_in_prerendering_.clear();
+
+  // The page was hidden until now. No `OnShown()` is sent for the activation
+  // itself.
+  if (GetDelegate().WasPrerenderedThenActivatedInForeground()) {
+    page_ad_density_tracker_.OnShown();
+  }
 }
 
 base::TimeDelta AdsPageLoadMetricsObserver::GetTotalAdCpuTime() const {
@@ -805,6 +831,50 @@ AdsPageLoadMetricsObserver::GetAdFrameLiveStats() const {
   return stats;
 }
 
+void AdsPageLoadMetricsObserver::StartObservingPageLoad(
+    content::NavigationHandle* navigation_handle) {
+  navigation_id_ = navigation_handle->GetNavigationId();
+  auto* observer_manager =
+      subresource_filter::SubresourceFilterObserverManager::FromWebContents(
+          navigation_handle->GetWebContents());
+  // `observer_manager` isn't constructed if the feature for subresource
+  // filtering isn't enabled.
+  if (observer_manager) {
+    subresource_observation_.Observe(observer_manager);
+  }
+  aggregate_frame_data_ = std::make_unique<AggregateFrameData>();
+}
+
+bool AdsPageLoadMetricsObserver::IsInPrerenderingBeforeActivation() const {
+  return GetDelegate().GetPrerenderingState() ==
+         PrerenderingState::kInPrerendering;
+}
+
+void AdsPageLoadMetricsObserver::RecordPageLoadInitiator(
+    content::NavigationHandle* navigation_handle) {
+  RecordPageLoadInitiatorForAdTaggingUkm(navigation_handle,
+                                         GetDelegate().GetPageUkmSourceId());
+
+  // The navigation activated from a user ad click gesture.
+  if (history_service_ && navigation_handle->StartedWithTransientActivation() &&
+      navigation_handle->StartedByAd()) {
+    // Check the frequency of the navigation URL in history.
+    QueryAdUrlFrequencyInHistory(
+        history_service_.get(), navigation_handle->GetURL(),
+        &query_ad_url_history_task_tracker_,
+        &query_ad_url_etld_plus_one_history_task_tracker_);
+  }
+}
+
+bool AdsPageLoadMetricsObserver::ShouldRecordAdPaintTiming() const {
+  // Ad paint timings are measured from the navigation start of the ad frame or
+  // of the page. In a page that was prerendered, that includes the time the
+  // page spent waiting to be activated, during which nothing could paint.
+  // TODO(crbug.com/40222513): Measure these timings from the activation.
+  return GetDelegate().GetPrerenderingState() ==
+         PrerenderingState::kNoPrerendering;
+}
+
 void AdsPageLoadMetricsObserver::OnSubresourceFilterGoingAway() {
   subresource_observation_.Reset();
 }
@@ -821,10 +891,6 @@ void AdsPageLoadMetricsObserver::OnPageActivationComputed(
       navigation_handle->GetNavigationId() == navigation_id_ &&
       activation_state.activation_level ==
           subresource_filter::mojom::ActivationLevel::kEnabled) {
-    // Prerendering navigation is filtered out by checking `navigation_id_`.
-    // TODO(crbug.com/40222513): Consider enabling this observer for
-    // prerendering.
-    DCHECK(!navigation_handle->IsInPrerenderedMainFrame());
     DCHECK(!subresource_filter_is_enabled_);
     subresource_filter_is_enabled_ = true;
   }
@@ -1017,7 +1083,7 @@ void AdsPageLoadMetricsObserver::RecordHistograms(ukm::SourceId source_id) {
 
   std::optional<base::TimeDelta> first_ad_fcp_after_main_nav_start =
       aggregate_frame_data_->first_ad_fcp_after_main_nav_start();
-  if (first_ad_fcp_after_main_nav_start) {
+  if (first_ad_fcp_after_main_nav_start && ShouldRecordAdPaintTiming()) {
     PAGE_LOAD_HISTOGRAM(
         "PageLoad.Clients.Ads.AdPaintTiming."
         "TopFrameNavigationToFirstAdFirstContentfulPaint",
@@ -1168,7 +1234,8 @@ void AdsPageLoadMetricsObserver::RecordPerFrameMetrics(
   RecordPerFrameHistogramsForCpuUsage(ad_frame_data);
   RecordPerFrameHistogramsForAdTagging(ad_frame_data);
   RecordPerFrameHistogramsForHeavyAds(ad_frame_data);
-  ad_frame_data.RecordAdFrameLoadUkmEvent(source_id);
+  ad_frame_data.RecordAdFrameLoadUkmEvent(source_id,
+                                          ShouldRecordAdPaintTiming());
 }
 
 void AdsPageLoadMetricsObserver::RecordPerFrameHistogramsForCpuUsage(
@@ -1251,18 +1318,20 @@ void AdsPageLoadMetricsObserver::RecordPerFrameHistogramsForAdTagging(
                   base::UmaHistogramEnumeration, visibility,
                   ad_frame_data.user_activation_status());
 
-    if (auto first_contentful_paint =
-            ad_frame_data.earliest_first_contentful_paint()) {
-      ADS_HISTOGRAM("AdPaintTiming.NavigationToFirstContentfulPaint3",
-                    PAGE_LOAD_LONG_HISTOGRAM, visibility,
-                    first_contentful_paint.value());
-    }
+    if (ShouldRecordAdPaintTiming()) {
+      if (auto first_contentful_paint =
+              ad_frame_data.earliest_first_contentful_paint()) {
+        ADS_HISTOGRAM("AdPaintTiming.NavigationToFirstContentfulPaint3",
+                      PAGE_LOAD_LONG_HISTOGRAM, visibility,
+                      first_contentful_paint.value());
+      }
 
-    if (auto earliest_fcp_since_top_nav_start =
-            ad_frame_data.earliest_fcp_since_top_nav_start()) {
-      ADS_HISTOGRAM("AdPaintTiming.TopFrameNavigationToFirstContentfulPaint",
-                    PAGE_LOAD_LONG_HISTOGRAM, visibility,
-                    earliest_fcp_since_top_nav_start.value());
+      if (auto earliest_fcp_since_top_nav_start =
+              ad_frame_data.earliest_fcp_since_top_nav_start()) {
+        ADS_HISTOGRAM("AdPaintTiming.TopFrameNavigationToFirstContentfulPaint",
+                      PAGE_LOAD_LONG_HISTOGRAM, visibility,
+                      earliest_fcp_since_top_nav_start.value());
+      }
     }
   }
 }
@@ -1346,6 +1415,13 @@ void AdsPageLoadMetricsObserver::MaybeTriggerHeavyAdIntervention(
     FrameTreeData* frame_data) {
   DCHECK(render_frame_host);
   if (frame_data->MaybeTriggerHeavyAdIntervention() == HeavyAdAction::kNone) {
+    return;
+  }
+
+  // The intervention is carried out on, and accounted to, the page that the
+  // tab is showing. Hold off while this page is prerendering: once it's
+  // activated, the frame's next resource or CPU update brings it back here.
+  if (IsInPrerenderingBeforeActivation()) {
     return;
   }
 

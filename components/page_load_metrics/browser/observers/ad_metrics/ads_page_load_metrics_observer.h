@@ -8,6 +8,7 @@
 #include <bitset>
 #include <map>
 #include <memory>
+#include <vector>
 
 #include "base/byte_size.h"
 #include "base/functional/callback_forward.h"
@@ -159,6 +160,8 @@ class AdsPageLoadMetricsObserver
   void OnMainFrameAdRectsChanged(
       const base::flat_map<int, gfx::Rect>& main_frame_ad_rects) override;
   void OnSubFrameDeleted(content::FrameTreeNodeId frame_tree_node_id) override;
+  void DidActivatePrerenderedPage(
+      content::NavigationHandle* navigation_handle) override;
   base::TimeDelta GetTotalAdCpuTime() const;
   int64_t GetTotalAdNetworkBytes() const;
 
@@ -219,6 +222,9 @@ class AdsPageLoadMetricsObserver
     FrameTreeData* GetOwnedFrame();
     const FrameTreeData* GetOwnedFrame() const;
 
+    // Transfers ownership of `owned_frame_data_`, if any, to the caller.
+    std::unique_ptr<FrameTreeData> TakeOwnedFrame();
+
     base::TimeTicks navigation_start() const { return navigation_start_; }
     void set_navigation_start(base::TimeTicks navigation_start) {
       navigation_start_ = navigation_start;
@@ -231,6 +237,22 @@ class AdsPageLoadMetricsObserver
     base::WeakPtr<FrameTreeData> unowned_frame_data_;
     base::TimeTicks navigation_start_;
   };
+
+  // Sets up the state needed to observe the page load that
+  // `navigation_handle` starts.
+  void StartObservingPageLoad(content::NavigationHandle* navigation_handle);
+
+  // Whether the page is prerendering and hasn't been activated. Nothing is
+  // recorded, and no intervention is triggered, for a page in this state.
+  bool IsInPrerenderingBeforeActivation() const;
+
+  // Records how the user got to the page. `navigation_handle` is the
+  // navigation that committed the page, or the one that activated it if the
+  // page was prerendered.
+  void RecordPageLoadInitiator(content::NavigationHandle* navigation_handle);
+
+  // Whether ad paint timings are recorded for this page load.
+  bool ShouldRecordAdPaintTiming() const;
 
   // Checks the current page ad density by height for an better ads standard
   // violation. The better ads standard defines ad density violations as any
@@ -311,6 +333,15 @@ class AdsPageLoadMetricsObserver
   // itself. If the frame is not an ad, the id will point to a FrameInstance
   // where FrameInstance::Get() returns nullptr..
   std::map<content::FrameTreeNodeId, FrameInstance> ad_frames_data_;
+
+  // The key of the main frame in `ad_frames_data_`. The main frame gets a
+  // different `FrameTreeNode` when a prerendered page is activated.
+  content::FrameTreeNodeId main_frame_tree_node_id_;
+
+  // Root ad frames that were deleted while the page was prerendering. Their
+  // per-frame metrics are recorded when the page is activated.
+  std::vector<std::unique_ptr<FrameTreeData>>
+      ad_frames_deleted_in_prerendering_;
 
   int64_t navigation_id_ = -1;
   bool subresource_filter_is_enabled_ = false;

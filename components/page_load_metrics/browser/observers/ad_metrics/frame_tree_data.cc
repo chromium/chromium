@@ -69,7 +69,8 @@ bool FrameTreeData::ShouldRecordFrameForMetrics() const {
   return !resource_data().bytes().is_zero() || !GetTotalCpuUsage().is_zero();
 }
 
-void FrameTreeData::RecordAdFrameLoadUkmEvent(ukm::SourceId source_id) const {
+void FrameTreeData::RecordAdFrameLoadUkmEvent(ukm::SourceId source_id,
+                                              bool include_paint_timing) const {
   if (!ShouldRecordFrameForMetrics())
     return;
 
@@ -117,8 +118,10 @@ void FrameTreeData::RecordAdFrameLoadUkmEvent(ukm::SourceId source_id) const {
 
   builder.SetFrameDepth(frame_depth_);
 
-  if (auto earliest_fcp = earliest_first_contentful_paint()) {
-    builder.SetTiming_FirstContentfulPaint(earliest_fcp->InMilliseconds());
+  if (include_paint_timing) {
+    if (auto earliest_fcp = earliest_first_contentful_paint()) {
+      builder.SetTiming_FirstContentfulPaint(earliest_fcp->InMilliseconds());
+    }
   }
   builder.Record(ukm_recorder->Get());
 }

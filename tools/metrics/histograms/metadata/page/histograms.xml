@@ -1403,7 +1403,8 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the time from the top frame navigation until the first ad-frame on
     the page reaches FirstContentfulPaint. Note that offscreen iframes don't
-    reach FCP until they're scrolled into view, so it can be long.
+    reach FCP until they're scrolled into view, so it can be long. Not recorded
+    for prerendered page loads.
   </summary>
 </histogram>
 
@@ -6665,7 +6666,8 @@ chromium-metrics-reviews@google.com.
     metric is still useful in aggregate.
 
     Recorded for all ad frames with non-zero bytes or cpu usage that receive a
-    FirstContentfulPaint. Recorded when the ad frame or page is destroyed.
+    FirstContentfulPaint. Recorded when the ad frame or page is destroyed. Not
+    recorded for prerendered page loads.
 
     Changes to how cross-origin content is loaded (e.g., security policies,
     network prioritization) or to iframes can certainly affect this metric.
@@ -6688,7 +6690,8 @@ chromium-metrics-reviews@google.com.
     metric is still useful in aggregate.
 
     Recorded for all ad frames with non-zero bytes or cpu usage that receive a
-    FirstContentfulPaint. Recorded when the ad frame or page is destroyed.
+    FirstContentfulPaint. Recorded when the ad frame or page is destroyed. Not
+    recorded for prerendered page loads.
 
     Changes to how cross-origin content is loaded (e.g., security policies,
     network prioritization) or to iframes can certainly affect this metric.

@@ -169,8 +169,10 @@ class FrameTreeData final {
   bool ShouldRecordFrameForMetrics() const;
 
   // Construct and record an AdFrameLoad UKM event for this frame. Only records
-  // events for frames that have non-zero bytes.
-  void RecordAdFrameLoadUkmEvent(ukm::SourceId source_id) const;
+  // events for frames that have non-zero bytes. The event carries the frame's
+  // paint timing only if `include_paint_timing` is set.
+  void RecordAdFrameLoadUkmEvent(ukm::SourceId source_id,
+                                 bool include_paint_timing) const;
 
   // Returns the corresponding enum value to split the creative origin status
   // by whether any frame in the ad frame tree is throttled.

@@ -4,11 +4,13 @@
 
 #include "components/page_load_metrics/browser/observers/ad_metrics/ads_page_load_metrics_observer.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <tuple>
 
 #include "base/byte_size.h"
+#include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -18,7 +20,9 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/timer/elapsed_timer.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
@@ -32,6 +36,7 @@
 #include "components/heavy_ad_intervention/heavy_ad_features.h"
 #include "components/page_load_metrics/browser/ads_page_load_metrics_test_waiter.h"
 #include "components/page_load_metrics/browser/features.h"
+#include "components/page_load_metrics/browser/metrics_web_contents_observer.h"
 #include "components/page_load_metrics/browser/observers/ad_metrics/ad_intervention_browser_test_utils.h"
 #include "components/page_load_metrics/browser/observers/ad_metrics/frame_tree_data.h"
 #include "components/page_load_metrics/browser/observers/use_counter_page_load_metrics_observer.h"
@@ -2983,11 +2988,24 @@ class AdsPageLoadMetricsObserverPrerenderingBrowserTest
     return prerender_helper_;
   }
 
+  // Returns the observer of the primary page, which is where the DevTools Ads
+  // panel gets its metrics from.
+  page_load_metrics::AdsPageLoadMetricsObserver* GetAdsObserver() {
+    return static_cast<page_load_metrics::AdsPageLoadMetricsObserver*>(
+        page_load_metrics::MetricsWebContentsObserver::FromWebContents(
+            web_contents())
+            ->GetMetricsObserver(
+                web_contents()->GetPrimaryMainFrame(),
+                page_load_metrics::AdsPageLoadMetricsObserver::kObserverName)
+            .get());
+  }
+
  private:
   content::test::PrerenderTestHelper prerender_helper_;
 };
 
-// Test that prerendering doesn't have metrics by AdsPageLoadMetricsObserver.
+// Tests that a page that is prerendered but never activated doesn't report ad
+// metrics.
 IN_PROC_BROWSER_TEST_F(AdsPageLoadMetricsObserverPrerenderingBrowserTest,
                        NoMetricsInPrerendering) {
   // Navigate to an initial page.
@@ -3016,7 +3034,7 @@ IN_PROC_BROWSER_TEST_F(AdsPageLoadMetricsObserverPrerenderingBrowserTest,
 
   // Ensure that prerendering doesn't have metrics by
   // AdsPageLoadMetricsObserver.
-  DCHECK_EQ(
+  EXPECT_EQ(
       0u,
       histogram_tester.GetTotalCountsForPrefix("PageLoad.Clients.Ads.").size());
 
@@ -3026,9 +3044,78 @@ IN_PROC_BROWSER_TEST_F(AdsPageLoadMetricsObserverPrerenderingBrowserTest,
   waiter->Wait();
 
   // Navigation in a primary page has metrics by AdsPageLoadMetricsObserver.
-  DCHECK_NE(
+  EXPECT_NE(
       0u,
       histogram_tester.GetTotalCountsForPrefix("PageLoad.Clients.Ads.").size());
+}
+
+// Tests that a page that is prerendered and then activated reports ad metrics,
+// for the ads that it loaded both before and after its activation.
+IN_PROC_BROWSER_TEST_F(AdsPageLoadMetricsObserverPrerenderingBrowserTest,
+                       MetricsReportedOnceActivated) {
+  GURL initial_url = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), initial_url));
+
+  base::HistogramTester histogram_tester;
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  auto waiter = CreatePageLoadMetricsTestWaiter();
+
+  // Prerender a page in which an ad script creates a same-origin ad frame, and
+  // wait for the page, the script and the frame's image to load.
+  GURL prerender_url =
+      embedded_test_server()->GetURL("/ads_observer/srcdoc_embedded_ad.html");
+  content::PrerenderHostId host_id =
+      prerender_helper().AddPrerender(prerender_url);
+  content::test::PrerenderHostObserver prerender_observer(*web_contents(),
+                                                          host_id);
+  waiter->AddMinimumCompleteResourcesExpectation(3);
+  waiter->Wait();
+
+  EXPECT_EQ(
+      0u,
+      histogram_tester.GetTotalCountsForPrefix("PageLoad.Clients.Ads.").size());
+
+  prerender_helper().NavigatePrimaryPage(prerender_url);
+  ASSERT_TRUE(prerender_observer.was_activated());
+
+  using AdFrameLiveStatsMap = base::flat_map<
+      base::UnguessableToken,
+      page_load_metrics::AdsPageLoadMetricsObserver::AdFrameLiveStats>;
+
+  // The ads that loaded while the page was prerendering are reported.
+  ASSERT_TRUE(GetAdsObserver());
+  AdFrameLiveStatsMap ad_frames = GetAdsObserver()->GetAdFrameLiveStats();
+  ASSERT_EQ(1u, ad_frames.size());
+  EXPECT_GT(ad_frames.begin()->second.network_bytes, 0);
+  EXPECT_GT(GetAdsObserver()->GetTotalAdNetworkBytes(), 0);
+
+  // So is an ad that loads now that the page is activated.
+  ASSERT_TRUE(ExecJs(
+      web_contents(),
+      content::JsReplace(
+          "createAdIframeWithSrc($1, 'cross_origin_ad');",
+          embedded_test_server()->GetURL("b.com", "/ads_observer/pixel.png"))));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    AdFrameLiveStatsMap live_stats = GetAdsObserver()->GetAdFrameLiveStats();
+    return live_stats.size() == 2u &&
+           std::ranges::all_of(
+               live_stats, [](const AdFrameLiveStatsMap::value_type& entry) {
+                 return entry.second.network_bytes > 0;
+               });
+  }));
+
+  // Navigate away to force the histogram recording.
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL(url::kAboutBlankURL)));
+
+  auto entries =
+      ukm_recorder.GetEntriesByName(ukm::builders::AdFrameLoad::kEntryName);
+  ASSERT_EQ(2u, entries.size());
+  for (const ukm::mojom::UkmEntry* entry : entries) {
+    ukm_recorder.ExpectEntrySourceHasUrl(entry, prerender_url);
+  }
+  histogram_tester.ExpectBucketCount(
+      "PageLoad.Clients.Ads.FrameCounts.AdFrames.Total", 2, 1);
 }
 
 struct SurfaceTestCase {
