@@ -35,6 +35,7 @@ public class DefaultBrowserPromoCoordinator implements EducationalTipCardProvide
     private final EducationTipModuleActionDelegate mActionDelegate;
 
     private @Nullable DefaultBrowserPromoBottomSheetContent mDefaultBrowserBottomSheetContent;
+    private boolean mIsDestroyed;
 
     /**
      * @param onModuleClickedCallback The callback to be called when the bottom sheet is clicked.
@@ -71,34 +72,60 @@ public class DefaultBrowserPromoCoordinator implements EducationalTipCardProvide
 
     @Override
     public void onCardClicked() {
+        if (mIsDestroyed) return;
+
+        BottomSheetController bottomSheetController = mActionDelegate.getBottomSheetController();
+        // Ignore duplicate taps while the sheet is already showing.
+        if (mDefaultBrowserBottomSheetContent != null
+                && bottomSheetController.getCurrentSheetContent()
+                        == mDefaultBrowserBottomSheetContent) {
+            return;
+        }
+
         DefaultBrowserPromoMetrics.recordPromoClick(
                 DefaultBrowserPromoSourceType.EDUCATIONAL_TIP_PROMO);
 
+        if (mDefaultBrowserBottomSheetContent == null) {
+            mDefaultBrowserBottomSheetContent = createBottomSheetContent(bottomSheetController);
+        }
+
+        bottomSheetController.requestShowContent(
+                assumeNonNull(mDefaultBrowserBottomSheetContent), /* animate= */ true);
+    }
+
+    /** Creates the bottom sheet content and sets up its Settings button. */
+    private DefaultBrowserPromoBottomSheetContent createBottomSheetContent(
+            BottomSheetController bottomSheetController) {
         Context context = mActionDelegate.getContext();
         View defaultBrowserBottomSheetView =
                 LayoutInflater.from(context)
                         .inflate(
                                 R.layout.educational_tip_default_browser_bottom_sheet,
                                 /* root= */ null);
-        mDefaultBrowserBottomSheetContent =
+        DefaultBrowserPromoBottomSheetContent content =
                 new DefaultBrowserPromoBottomSheetContent(defaultBrowserBottomSheetView);
-        BottomSheetController bottomSheetController = mActionDelegate.getBottomSheetController();
-        bottomSheetController.requestShowContent(mDefaultBrowserBottomSheetContent, true);
         ButtonCompat bottomSheetButton = defaultBrowserBottomSheetView.findViewById(R.id.button);
         bottomSheetButton.setOnClickListener(
                 _ -> {
+                    if (mIsDestroyed) return;
+
                     IntentUtils.safeStartActivity(context, createBottomSheetOnClickIntent());
                     bottomSheetController.hideContent(
-                            assumeNonNull(mDefaultBrowserBottomSheetContent),
-                            /* animate= */ true,
-                            StateChangeReason.INTERACTION_COMPLETE);
+                            content, /* animate= */ true, StateChangeReason.INTERACTION_COMPLETE);
                     mOnModuleClickedCallback.run();
                 });
+        return content;
     }
 
     @Override
     public void destroy() {
+        if (mIsDestroyed) return;
+
+        mIsDestroyed = true;
         if (mDefaultBrowserBottomSheetContent != null) {
+            mActionDelegate
+                    .getBottomSheetController()
+                    .hideContent(mDefaultBrowserBottomSheetContent, /* animate= */ false);
             mDefaultBrowserBottomSheetContent.destroy();
             mDefaultBrowserBottomSheetContent = null;
         }
