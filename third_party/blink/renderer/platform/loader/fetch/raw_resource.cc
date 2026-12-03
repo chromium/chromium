@@ -28,8 +28,10 @@
 #include <memory>
 #include <variant>
 
+#include "base/auto_reset.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/task/single_thread_task_runner.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink.h"
 #include "third_party/blink/public/mojom/loader/request_context_frame_type.mojom-blink.h"
@@ -44,6 +46,7 @@
 #include "third_party/blink/renderer/platform/scheduler/public/thread.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/wtf/std_lib_extras.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
@@ -119,24 +122,46 @@ class RawResource::PreloadBytesConsumerClient final
         resource_(resource),
         client_(&client) {}
   void OnStateChange() override {
+    const bool defer_state_change = base::FeatureList::IsEnabled(
+        kDeferBytesConsumerStateChangeInTwoPhaseRead);
+    if (in_on_state_change_ && defer_state_change) {
+      return;
+    }
     auto* client = client_.Get();
     if (!client) {
       return;
     }
+    base::AutoReset<bool> auto_reset(&in_on_state_change_, true);
     while (resource_->HasClient(client)) {
       base::span<const char> buffer;
       auto result = bytes_consumer_->BeginRead(buffer);
-      if (result == BytesConsumer::Result::kShouldWait)
+      if (result == BytesConsumer::Result::kShouldWait) {
         return;
+      }
       if (result == BytesConsumer::Result::kOk) {
-        client->DataReceived(resource_, buffer);
-        result = bytes_consumer_->EndRead(buffer.size());
+        if (defer_state_change) {
+          // Complete the two-phase read before notifying the client, since
+          // DataReceived() may synchronously run script or cancel the load.
+          Vector<char> data(buffer);
+          result = bytes_consumer_->EndRead(buffer.size());
+          client->DataReceived(resource_, data);
+        } else {
+          client->DataReceived(resource_, buffer);
+          result = bytes_consumer_->EndRead(buffer.size());
+        }
       }
       if (result != BytesConsumer::Result::kOk) {
+        if (defer_state_change) {
+          client_ = nullptr;
+          bytes_consumer_->ClearClient();
+        }
         return;
       }
     }
     client_ = nullptr;
+    if (defer_state_change) {
+      bytes_consumer_->ClearClient();
+    }
   }
 
   String DebugName() const override { return "PreloadBytesConsumerClient"; }
@@ -152,6 +177,7 @@ class RawResource::PreloadBytesConsumerClient final
   const Member<BytesConsumer> bytes_consumer_;
   const Member<RawResource> resource_;
   WeakMember<RawResourceClient> client_;
+  bool in_on_state_change_ = false;
 };
 
 void RawResource::DidAddClient(ResourceClient* c) {
