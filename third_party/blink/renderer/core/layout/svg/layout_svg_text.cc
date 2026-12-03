@@ -9,6 +9,7 @@
 #include "third_party/blink/renderer/core/editing/position_with_affinity.h"
 #include "third_party/blink/renderer/core/layout/block_node.h"
 #include "third_party/blink/renderer/core/layout/constraint_space_builder.h"
+#include "third_party/blink/renderer/core/layout/hit_test_result.h"
 #include "third_party/blink/renderer/core/layout/inline/fragment_item.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
@@ -343,7 +344,12 @@ bool LayoutSVGText::NodeAtPoint(HitTestResult& result,
     return false;
   }
 
-  if (HasClipPath() && !ClipPathClipper::HitTest(*this, *local_location)) {
+  // Like PaintLayer::HitTestLayer, occlusion tests skip the exact clip-path
+  // test, which can miss painted area for rect-based locations. Unlike HTML,
+  // SVG children have no clip rect from the clip-path bounds, so the whole
+  // unclipped area occludes.
+  if (HasClipPath() && !result.GetHitTestRequest().IsHitTestVisualOverflow() &&
+      !ClipPathClipper::HitTest(*this, *local_location)) {
     return false;
   }
 

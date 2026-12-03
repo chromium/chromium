@@ -572,7 +572,12 @@ bool LayoutSVGShape::NodeAtPoint(HitTestResult& result,
   TransformedHitTestLocation local_location(hit_test_location, *this);
   if (!local_location)
     return false;
-  if (HasClipPath() && !ClipPathClipper::HitTest(*this, *local_location)) {
+  // Like PaintLayer::HitTestLayer, occlusion tests skip the exact clip-path
+  // test, which can miss painted area for rect-based locations. Unlike HTML,
+  // SVG children have no clip rect from the clip-path bounds, so the whole
+  // unclipped area occludes.
+  if (HasClipPath() && !result.GetHitTestRequest().IsHitTestVisualOverflow() &&
+      !ClipPathClipper::HitTest(*this, *local_location)) {
     return false;
   }
 

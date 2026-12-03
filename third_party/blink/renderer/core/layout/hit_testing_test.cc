@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <array>
+
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "cc/base/region.h"
@@ -21,6 +23,7 @@
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "ui/gfx/geometry/quad_f.h"
 
 namespace blink {
@@ -245,6 +248,100 @@ TEST_F(HitTestingTest, OcclusionHitTestWithClipPath) {
   UpdateAllLifecyclePhasesForTest();
   result = HitTestForOcclusion(*target);
   EXPECT_EQ(result.InnerNode(), occluder);
+}
+
+// Occlusion ignores SVG clip-path, so an SVG occluder counts by its unclipped
+// box, even with an empty or disjoint clip (unlike HTML clip-path bounds).
+TEST_F(HitTestingTest, OcclusionHitTestSVGClipPath) {
+  struct Case {
+    const char* name;
+    String occluder_markup;
+  };
+  // An evenodd path with more than 500 verbs (see CanUseRectHitTestForPath)
+  // covering the occluder except a small hole around the target's center.
+  StringBuilder many_verbs_path;
+  many_verbs_path.Append("M0 0");
+  for (int i = 0; i < 500; ++i) {
+    many_verbs_path.Append(" h0.2");
+  }
+  many_verbs_path.Append(" V100 H0 Z M19 19 h2 v2 h-2 Z");
+  const auto kCases = std::to_array<Case>({
+      {"rect with a clip away from target",
+       R"HTML(<rect id="occluder" width="100" height="100"
+                    clip-path="url(#clip)" />)HTML"},
+      {"g with a clip away from target",
+       R"HTML(<g clip-path="url(#clip)">
+                <rect id="occluder" width="100" height="100" />
+              </g>)HTML"},
+      {"image with a clip away from target",
+       R"HTML(<image id="occluder" width="100" height="100"
+                     clip-path="url(#clip)" />)HTML"},
+      {"text with a clip away from target",
+       R"HTML(<text id="occluder" y="50" font-size="80px"
+                    clip-path="url(#clip)">M</text>)HTML"},
+      {"empty clip-path",
+       R"HTML(<rect id="occluder" width="100" height="100"
+                    style="clip-path: circle(0 at 20px 20px)" />)HTML"},
+      {"many-verb clip-path with a hole at the target center",
+       Format(R"HTML(<rect id="occluder" width="100" height="100"
+                           style="clip-path: path(evenodd, '{}')" />)HTML",
+              many_verbs_path.ToString())},
+  });
+
+  for (const Case& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    // The <svg> root is hidden so that it does not occlude the target itself.
+    SetBodyInnerHTML(Format(R"HTML(
+          <style>
+            body {{ margin: 0; }}
+            svg * {{ visibility: visible; }}
+          </style>
+          <div id="target" style="width: 40px; height: 40px"></div>
+          <svg width="100" height="100"
+               style="position: absolute; top: 0; left: 0; visibility: hidden">
+            <clipPath id="clip">
+              <rect x="60" y="60" width="40" height="40" />
+            </clipPath>
+            {}
+          </svg>
+        )HTML",
+                            test_case.occluder_markup));
+
+    HitTestResult result = HitTestForOcclusion(*GetElementById("target"));
+    EXPECT_EQ(result.InnerElement(), GetElementById("occluder"));
+  }
+
+  // Regular pointer hit-testing must still respect SVG clip-path boundaries.
+  SetBodyInnerHTML(R"HTML(
+    <style>body { margin: 0; }</style>
+    <div id="target" style="width: 40px; height: 40px"></div>
+    <svg width="100" height="100"
+         style="position: absolute; top: 0; left: 0; visibility: hidden">
+      <rect id="occluder" width="100" height="100"
+            style="visibility: visible;
+                   clip-path: polygon(0 0, 50% 0, 0 50%)" />
+    </svg>
+  )HTML");
+  struct PointCase {
+    int x;
+    int y;
+    const char* expected_id;
+  };
+  // (10, 10) is inside the triangle, (35, 35) only inside its bounding box.
+  constexpr std::array<PointCase, 2> kPoints = {{
+      {10, 10, "occluder"},
+      {35, 35, "target"},
+  }};
+  for (const PointCase& point_case : kPoints) {
+    SCOPED_TRACE(point_case.expected_id);
+    HitTestLocation point(PhysicalOffset(point_case.x, point_case.y));
+    HitTestResult pointer_result(
+        HitTestRequest(HitTestRequest::kReadOnly | HitTestRequest::kActive),
+        point);
+    GetLayoutView().HitTest(point, pointer_result);
+    EXPECT_EQ(pointer_result.InnerNode(),
+              GetElementById(point_case.expected_id));
+  }
 }
 
 // Verify occlusion early-out for border-shape stroke mode. Per the spec,
