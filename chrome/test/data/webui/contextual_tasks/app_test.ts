@@ -4,6 +4,7 @@
 
 import 'chrome://contextual-tasks/app.js';
 
+import {ToolbarBrowserProxyImpl} from 'chrome://contextual-tasks/contextual_tasks_toolbar_browser_proxy.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
@@ -12,6 +13,7 @@ import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {assertStyle, createContextualTasksAppElement, fixtureUrl, setupTestHandler, simulateLoadCommit} from './contextual_tasks_test_utils.js';
+import {TestToolbarBrowserProxy} from './test_contextual_tasks_browser_proxy.js';
 
 // clang-format off
 // <if expr="not is_android or enable_webui_contextual_tasks_composebox">
@@ -22,10 +24,11 @@ import {PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as 
 // clang-format on
 
 // <if expr="not is_android or enable_webui_contextual_tasks_composebox">
-// Remove the element to prevent background loadabort events from triggering
-// a race condition with our manual event simulation.
+// Detach the threadFrame load listeners and remove the element so real
+// <webview> events cannot race manual event simulation or Mojo updates.
 async function removeThreadFrameToPreventRaceConditions() {
   const appElement = document.querySelector('contextual-tasks-app');
+  appElement?.removeThreadFrameListenersForTesting();
   const threadFrame = appElement?.$.threadFrame;
 
   if (threadFrame && isVisible(threadFrame)) {
@@ -37,6 +40,10 @@ async function removeThreadFrameToPreventRaceConditions() {
 
 // Captured before any test calls window.history.replaceState().
 const initialUrl = window.location.href;
+// Captured before any test overrides chrome_host.
+const initialChromeHost = loadTimeData.valueExists('chrome_host') ?
+    loadTimeData.getString('chrome_host') :
+    '';
 let metrics: MetricsTracker;
 
 // The tests are split into small suites so that each browser test stays within
@@ -53,6 +60,7 @@ function addCommonSetup() {
       window.history.replaceState({}, '', initialUrl);
     }
     loadTimeData.overrideValues({
+      chrome_host: initialChromeHost,
       enableBasicModeZOrder: true,
       enableComposeboxJumpFix: false,
       isGhostLoaderVisible: false,
@@ -71,6 +79,7 @@ function addCommonSetup() {
     });
     metrics = fakeMetricsPrivate();
     setupTestHandler('http://example.com');
+    ToolbarBrowserProxyImpl.setInstance(new TestToolbarBrowserProxy());
 
     // <if expr="not is_android or enable_webui_contextual_tasks_composebox">
     const mockComposeboxPageHandler =
@@ -89,6 +98,10 @@ function addCommonSetup() {
         mockComposeboxPageHandler, mockSearchboxPageHandler,
         searchboxCallbackRouter));
     // </if>
+  });
+
+  teardown(() => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
   });
 }
 
@@ -367,7 +380,7 @@ suite('ContextualTasksAppPageStateTest', function() {
     handler.setIsShownInTab(false);
 
     callbackRouterRemote.onSidePanelStateChanged();
-    callbackRouterRemote.$.flushForTesting();
+    await callbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
 
     assertTrue(!!appElement.shadowRoot.querySelector('top-toolbar'));
@@ -1091,7 +1104,9 @@ suite('ContextualTasksAppNavigationTest', function() {
         /*setupHandler=*/ undefined,
         /*waitForInitialLoadStart=*/ false);
 
-    // Remove the thread frame to prevent unwanted loadstart events.
+    // Remove the thread frame and detach listeners to prevent unwanted
+    // loadstart/loadcommit events.
+    appElement.removeThreadFrameListenersForTesting();
     const threadFrame = appElement.$.threadFrame;
     appElement.shadowRoot.removeChild(threadFrame);
     await microtasksFinished();
@@ -1175,6 +1190,7 @@ suite('ContextualTasksAppLoadAbortTest', function() {
         await createContextualTasksAppElement(/*url=*/ fixtureUrl);
 
     // Remove the thread frame to prevent unwanted loadstart events.
+    appElement.removeThreadFrameListenersForTesting();
     const threadFrame = appElement.$.threadFrame;
     appElement.shadowRoot.removeChild(threadFrame);
     await microtasksFinished();
@@ -1210,6 +1226,7 @@ suite('ContextualTasksAppLoadAbortTest', function() {
             });
 
         // Remove the thread frame to prevent unwanted loadstart events.
+        appElement.removeThreadFrameListenersForTesting();
         const threadFrame = appElement.$.threadFrame;
         appElement.shadowRoot.removeChild(threadFrame);
         await microtasksFinished();
@@ -1294,6 +1311,7 @@ suite('ContextualTasksAppLoadAbortTest', function() {
         await microtasksFinished();
 
         // Remove the thread frame to prevent unwanted loadstart events.
+        appElement.removeThreadFrameListenersForTesting();
         const threadFrame = appElement.$.threadFrame;
         appElement.shadowRoot.removeChild(threadFrame);
         await microtasksFinished();
@@ -1425,6 +1443,7 @@ suite('ContextualTasksAppZeroStateTest', function() {
           h.setIsZeroState(true);
         },
         /*waitForInitialLoadStart=*/ false);
+    appElement.removeThreadFrameListenersForTesting();
 
     await appElement.updateComplete;
     await microtasksFinished();
@@ -1442,6 +1461,7 @@ suite('ContextualTasksAppZeroStateTest', function() {
                   h.isShownInTab = () => Promise.resolve({isInTab: false});
                 },
                 /*waitForInitialLoadStart=*/ false);
+        appElement.removeThreadFrameListenersForTesting();
 
         callbackRouterRemote.onZeroStateChange(true);
         await callbackRouterRemote.$.flushForTesting();
@@ -1468,6 +1488,7 @@ suite('ContextualTasksAppZeroStateTest', function() {
           h.isZeroState = () => isZeroStatePromise;
         },
         /*waitForInitialLoadStart=*/ false);
+    appElement.removeThreadFrameListenersForTesting();
 
     await appElement.updateComplete;
     await microtasksFinished();
@@ -1499,6 +1520,7 @@ suite('ContextualTasksAppZeroStateTest', function() {
           h.isZeroState = () => new Promise(() => {});
         },
         /*waitForInitialLoadStart=*/ false);
+    appElement.removeThreadFrameListenersForTesting();
 
     await appElement.updateComplete;
     await microtasksFinished();
@@ -1590,6 +1612,7 @@ suite('ContextualTasksAppTooltipTest', function() {
           /*url=*/ fixtureUrl, /*setupHandler=*/ undefined,
           /*waitForInitialLoadStart=*/ false);
       appElement = result.appElement;
+      appElement.removeThreadFrameListenersForTesting();
 
       // Return the same anchor elements on every call, like the real
       // composebox. `updated()` recomputes `askGTooltipTarget_` on every
@@ -1670,6 +1693,7 @@ suite('ContextualTasksAppTooltipTest', function() {
       loadTimeData.overrideValues({
         webUIOmniboxAskGAboutThisPageEnabled: false,
       });
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
       const result = await createContextualTasksAppElement(/*url=*/ fixtureUrl);
       appElement = result.appElement;
       appElement.$.composebox.getComposebox = () => mockCrComposebox;
