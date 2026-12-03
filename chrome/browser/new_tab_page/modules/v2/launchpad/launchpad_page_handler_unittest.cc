@@ -6,36 +6,70 @@
 
 #include <memory>
 #include <optional>
+#include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "chrome/browser/glic/glic_profile_manager.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_invoke_options.h"
+#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+#include "chrome/browser/glic/public/glic_passkeys.h"
+#include "chrome/browser/glic/test_support/mock_glic_instance.h"
+#include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"
 #include "chrome/browser/launchpad/features.h"
 #include "chrome/browser/launchpad/launchpad_service.h"
 #include "chrome/browser/launchpad/launchpad_service_factory.h"
 #include "chrome/browser/launchpad/launchpad_task.h"
 #include "chrome/browser/launchpad/mojom/launchpad.mojom.h"
 #include "chrome/browser/personal_context/personal_context_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_group_model.h"
+#include "chrome/browser/ui/tabs/tab_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "chrome/test/base/testing_profile_manager.h"
 #include "components/keyed_service/content/browser_context_keyed_service_factory.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/personal_context/core/context_memory_error.h"
 #include "components/personal_context/core/mock_personal_context_service.h"
 #include "components/personal_context/core/personal_context_types.h"
 #include "components/personal_context/proto/context_memory_service.pb.h"
 #include "components/personal_context/proto/features/auto_todos.pb.h"
 #include "components/personal_context/proto/features/common_data.pb.h"
+#include "components/tab_groups/tab_group_color.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "components/tab_groups/tab_group_visual_data.h"
+#include "components/tabs/public/tab_group.h"
+#include "content/public/browser/page_navigator.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/test/web_contents_tester.h"
+#include "mojo/public/cpp/bindings/binder_map.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/page_transition_types.h"
+#include "ui/base/test/mock_base_window.h"
 #include "url/gurl.h"
 
 namespace {
@@ -46,18 +80,29 @@ using TasksOptional = std::optional<std::vector<launchpad::LaunchpadTask>>;
 using GetTasksFuture =
     base::test::TestFuture<const std::vector<launchpad::LaunchpadTask>&,
                            const launchpad::TasksGenerationMetadata&>;
+using GenerateTasksFuture = base::test::TestFuture<bool>;
 
-class FakeLaunchpadPage : public launchpad::mojom::Page {
+class MockLaunchpadPage : public launchpad::mojom::Page {
  public:
-  FakeLaunchpadPage() = default;
-  ~FakeLaunchpadPage() override = default;
+  MockLaunchpadPage() = default;
+  ~MockLaunchpadPage() override = default;
 
   mojo::PendingRemote<launchpad::mojom::Page> BindAndGetRemote() {
     receiver_.reset();
     return receiver_.BindNewPipeAndPassRemote();
   }
 
+  void Flush() { receiver_.FlushForTesting(); }
   void Reset() { receiver_.reset(); }
+
+  MOCK_METHOD(void,
+              OnTasksChanged,
+              (const std::vector<launchpad::LaunchpadTask>& tasks),
+              (override));
+  MOCK_METHOD(void,
+              OnTasksGenerationStateChanged,
+              (const launchpad::TasksGenerationMetadata& metadata),
+              (override));
 
  private:
   mojo::Receiver<launchpad::mojom::Page> receiver_{this};
@@ -74,6 +119,11 @@ class LaunchpadPageHandlerTest : public ChromeRenderViewHostTestHarness {
  protected:
   void SetUp() override {
     feature_list_.InitAndEnableFeature(launchpad::features::kLaunchpad);
+
+    profile_manager_ = std::make_unique<TestingProfileManager>(
+        TestingBrowserProcess::GetGlobal());
+    ASSERT_TRUE(profile_manager_->SetUp());
+
     LaunchpadServiceFactory::GetInstance();
     ChromeRenderViewHostTestHarness::SetUp();
 
@@ -82,17 +132,41 @@ class LaunchpadPageHandlerTest : public ChromeRenderViewHostTestHarness {
             PersonalContextServiceFactory::GetForProfile(profile()));
     ASSERT_TRUE(mock_personal_context_service_);
 
+    mock_glic_service_ = static_cast<glic::MockGlicKeyedService*>(
+        glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
+                                                           /*create=*/true));
+    ASSERT_TRUE(mock_glic_service_);
+
+    webui::SetBrowserWindowInterface(web_contents(), &mock_browser_window_);
+    tab_strip_model_delegate_.SetBrowserWindowInterface(&mock_browser_window_);
+    tab_strip_model_ =
+        std::make_unique<TabStripModel>(&tab_strip_model_delegate_, profile(),
+                                        TabGroupModelFactory::GetInstance());
+
+    ON_CALL(mock_browser_window_, GetProfile())
+        .WillByDefault(testing::Return(profile()));
+    ON_CALL(mock_browser_window_, GetTabStripModel())
+        .WillByDefault(testing::Return(tab_strip_model_.get()));
+    ON_CALL(mock_browser_window_, GetWindow())
+        .WillByDefault(testing::Return(&mock_window_));
+
     handler_ = std::make_unique<LaunchpadPageHandler>(
-        remote_.BindNewPipeAndPassReceiver(), fake_page_.BindAndGetRemote(),
+        remote_.BindNewPipeAndPassReceiver(), mock_page_.BindAndGetRemote(),
         web_contents());
   }
 
   void TearDown() override {
     handler_.reset();
     remote_.reset();
-    fake_page_.Reset();
+    mock_page_.Reset();
+    if (tab_strip_model_) {
+      tab_strip_model_->CloseAllTabs();
+      tab_strip_model_.reset();
+    }
+    mock_glic_service_ = nullptr;
     mock_personal_context_service_ = nullptr;
     ChromeRenderViewHostTestHarness::TearDown();
+    profile_manager_.reset();
   }
 
   std::unique_ptr<TestingProfile> CreateTestingProfile() override {
@@ -104,18 +178,65 @@ class LaunchpadPageHandlerTest : public ChromeRenderViewHostTestHarness {
               return std::make_unique<testing::NiceMock<
                   personal_context::MockPersonalContextService>>();
             }));
+    builder.AddTestingFactory(
+        glic::GlicKeyedServiceFactory::GetInstance(),
+        base::BindRepeating(&LaunchpadPageHandlerTest::CreateMockGlicService,
+                            base::Unretained(this)));
     return builder.Build();
   }
 
+  // Configures `mock_browser_window_.OpenURL()` to append a test WebContents to
+  // `tab_strip_model_` and record each opened URL in `opened_urls`.
+  void EnableTestTabOpening(std::vector<GURL>& opened_urls) {
+    ON_CALL(mock_browser_window_, OpenURL(_, _))
+        .WillByDefault(
+            [this, &opened_urls](
+                const content::OpenURLParams& params,
+                base::OnceCallback<void(content::NavigationHandle&)>) {
+              EXPECT_TRUE(ui::PageTransitionCoreTypeIs(
+                  params.transition, ui::PAGE_TRANSITION_AUTO_BOOKMARK));
+              opened_urls.push_back(params.url);
+              std::unique_ptr<content::WebContents> new_contents =
+                  content::WebContentsTester::CreateTestWebContents(profile(),
+                                                                    nullptr);
+              content::WebContents* raw_contents = new_contents.get();
+              tab_strip_model_->AppendWebContents(std::move(new_contents),
+                                                  /*foreground=*/false);
+              return raw_contents;
+            });
+  }
+
   base::test::ScopedFeatureList feature_list_;
+  glic::GlicEnabling::ScopedBypassEnablementChecksForTesting
+      scoped_glic_bypass_;
+  std::unique_ptr<TestingProfileManager> profile_manager_;
+  glic::GlicProfileManager glic_profile_manager_;
   raw_ptr<personal_context::MockPersonalContextService>
       mock_personal_context_service_ = nullptr;
-  FakeLaunchpadPage fake_page_;
+  raw_ptr<glic::MockGlicKeyedService> mock_glic_service_ = nullptr;
+  testing::NiceMock<ui::MockBaseWindow> mock_window_;
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser_window_;
+  const tabs::TabModel::PreventFeatureInitializationForTesting
+      prevent_tab_feature_init_;
+  TestTabStripModelDelegate tab_strip_model_delegate_;
+  std::unique_ptr<TabStripModel> tab_strip_model_;
+  testing::NiceMock<MockLaunchpadPage> mock_page_;
   mojo::Remote<launchpad::mojom::PageHandler> remote_;
   std::unique_ptr<LaunchpadPageHandler> handler_;
+
+ private:
+  std::unique_ptr<KeyedService> CreateMockGlicService(
+      content::BrowserContext* context) {
+    Profile* profile = Profile::FromBrowserContext(context);
+    return std::make_unique<testing::NiceMock<glic::MockGlicKeyedService>>(
+        profile, IdentityManagerFactory::GetForProfile(profile),
+        profile_manager_->profile_manager(), &glic_profile_manager_,
+        /*contextual_cueing_service=*/nullptr,
+        /*actor_keyed_service=*/nullptr);
+  }
 };
 
-TEST_F(LaunchpadPageHandlerTest, GetTasks_ReturnsCachedTasksAndMetadata) {
+TEST_F(LaunchpadPageHandlerTest, GenerateAndGetTasks_MapsFieldsCorrectly) {
   // Initially cache is empty, not generating, no timestamp, and no error.
   GetTasksFuture initial_get_future;
   remote_->GetTasks(initial_get_future.GetCallback());
@@ -155,17 +276,39 @@ TEST_F(LaunchpadPageHandlerTest, GetTasks_ReturnsCachedTasksAndMetadata) {
       .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
           base::ok(SerializeAutoTodosResponse(response)))));
 
-  launchpad::LaunchpadService* service =
-      LaunchpadServiceFactory::GetForProfile(profile());
-  ASSERT_TRUE(service);
-  base::test::TestFuture<const TasksOptional&> generate_future;
-  service->GenerateTasks(generate_future.GetCallback());
-  ASSERT_TRUE(generate_future.Get().has_value());
+  std::vector<launchpad::TasksGenerationMetadata> pushed_metadata;
+  std::vector<launchpad::LaunchpadTask> pushed_tasks;
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(mock_page_, OnTasksGenerationStateChanged(_))
+        .WillOnce([&](const launchpad::TasksGenerationMetadata& metadata) {
+          pushed_metadata.push_back(metadata);
+        });
+    EXPECT_CALL(mock_page_, OnTasksChanged(_))
+        .WillOnce([&](const std::vector<launchpad::LaunchpadTask>& tasks) {
+          pushed_tasks = tasks;
+        });
+    EXPECT_CALL(mock_page_, OnTasksGenerationStateChanged(_))
+        .WillOnce([&](const launchpad::TasksGenerationMetadata& metadata) {
+          pushed_metadata.push_back(metadata);
+        });
+  }
 
-  GetTasksFuture get_future;
-  remote_->GetTasks(get_future.GetCallback());
-  ASSERT_EQ(1u, get_future.Get<0>().size());
-  const launchpad::LaunchpadTask& task = get_future.Get<0>()[0];
+  GenerateTasksFuture generate_future;
+  remote_->GenerateTasks(generate_future.GetCallback());
+  EXPECT_TRUE(generate_future.Get());
+  mock_page_.Flush();
+
+  // Observer notifications pushed generation start, task update, and finish.
+  ASSERT_EQ(2u, pushed_metadata.size());
+  EXPECT_TRUE(pushed_metadata[0].is_generating);
+  EXPECT_FALSE(pushed_metadata[0].has_error);
+  EXPECT_FALSE(pushed_metadata[1].is_generating);
+  EXPECT_TRUE(pushed_metadata[1].last_generation_time.has_value());
+  EXPECT_FALSE(pushed_metadata[1].has_error);
+  ASSERT_EQ(1u, pushed_tasks.size());
+
+  const launchpad::LaunchpadTask& task = pushed_tasks[0];
   EXPECT_EQ("task_1", task.id);
   EXPECT_EQ("Pay utility bill", task.title);
   EXPECT_EQ("Due Friday", task.description);
@@ -186,6 +329,11 @@ TEST_F(LaunchpadPageHandlerTest, GetTasks_ReturnsCachedTasksAndMetadata) {
   EXPECT_EQ(base::Time::UnixEpoch() + base::Seconds(1700000000),
             history->visit_timestamp);
 
+  // Subsequent `GetTasks` returns the cached task and updated metadata.
+  GetTasksFuture get_future;
+  remote_->GetTasks(get_future.GetCallback());
+  ASSERT_EQ(1u, get_future.Get<0>().size());
+  EXPECT_EQ("task_1", get_future.Get<0>()[0].id);
   const launchpad::TasksGenerationMetadata& final_metadata =
       get_future.Get<1>();
   EXPECT_FALSE(final_metadata.is_generating);
@@ -193,17 +341,160 @@ TEST_F(LaunchpadPageHandlerTest, GetTasks_ReturnsCachedTasksAndMetadata) {
   EXPECT_FALSE(final_metadata.has_error);
 }
 
-TEST_F(LaunchpadPageHandlerTest, GetTasks_NullServiceHandledGracefully) {
+TEST_F(LaunchpadPageHandlerTest,
+       GetTasks_TracksInFlightAndExternalGenerationState) {
+  personal_context::FetchContextCallback pending_fetch_callback;
+  EXPECT_CALL(
+      *mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce([&](personal_context::proto::ContextMemoryFeature,
+                    const google::protobuf::MessageLite&,
+                    const personal_context::ContextMemoryRequestOptions&,
+                    personal_context::FetchContextCallback callback) {
+        pending_fetch_callback = std::move(callback);
+      });
+
+  // Trigger generation externally via `LaunchpadService` (simulating another
+  // surface such as Context Hub) and verify this handler's Page is notified.
+  std::vector<launchpad::TasksGenerationMetadata> pushed_metadata;
+  EXPECT_CALL(mock_page_, OnTasksGenerationStateChanged(_))
+      .Times(2)
+      .WillRepeatedly([&](const launchpad::TasksGenerationMetadata& metadata) {
+        pushed_metadata.push_back(metadata);
+      });
+  EXPECT_CALL(mock_page_, OnTasksChanged(testing::IsEmpty())).Times(1);
+
+  launchpad::LaunchpadService* service =
+      LaunchpadServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(service);
+  base::test::TestFuture<const TasksOptional&> external_generate_future;
+  service->GenerateTasks(external_generate_future.GetCallback());
+  mock_page_.Flush();
+
+  ASSERT_EQ(1u, pushed_metadata.size());
+  EXPECT_TRUE(pushed_metadata[0].is_generating);
+
+  GetTasksFuture get_future;
+  remote_->GetTasks(get_future.GetCallback());
+  EXPECT_TRUE(get_future.Get<1>().is_generating);
+
+  personal_context::proto::AutoTodosResponse empty_response;
+  std::move(pending_fetch_callback)
+      .Run(personal_context::FetchContextResult(
+          base::ok(SerializeAutoTodosResponse(empty_response))));
+  ASSERT_TRUE(external_generate_future.Get().has_value());
+  mock_page_.Flush();
+
+  ASSERT_EQ(2u, pushed_metadata.size());
+  EXPECT_FALSE(pushed_metadata[1].is_generating);
+  EXPECT_TRUE(pushed_metadata[1].last_generation_time.has_value());
+  EXPECT_FALSE(pushed_metadata[1].has_error);
+}
+
+TEST_F(LaunchpadPageHandlerTest, GenerateTasks_ErrorReturnsFalse) {
+  EXPECT_CALL(
+      *mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(
+          personal_context::FetchContextResult(base::unexpected(
+              personal_context::ContextMemoryError::FromExecutionError(
+                  personal_context::ContextMemoryError::ExecutionError::
+                      kGenericFailure)))));
+
+  std::vector<launchpad::TasksGenerationMetadata> pushed_metadata;
+  EXPECT_CALL(mock_page_, OnTasksGenerationStateChanged(_))
+      .Times(2)
+      .WillRepeatedly([&](const launchpad::TasksGenerationMetadata& metadata) {
+        pushed_metadata.push_back(metadata);
+      });
+  EXPECT_CALL(mock_page_, OnTasksChanged(_)).Times(0);
+
+  GenerateTasksFuture generate_future;
+  remote_->GenerateTasks(generate_future.GetCallback());
+  EXPECT_FALSE(generate_future.Get());
+  mock_page_.Flush();
+
+  ASSERT_EQ(2u, pushed_metadata.size());
+  EXPECT_TRUE(pushed_metadata[0].is_generating);
+  EXPECT_FALSE(pushed_metadata[1].is_generating);
+  EXPECT_TRUE(pushed_metadata[1].has_error);
+  EXPECT_FALSE(pushed_metadata[1].last_generation_time.has_value());
+
+  GetTasksFuture get_future;
+  remote_->GetTasks(get_future.GetCallback());
+  EXPECT_FALSE(get_future.Get<1>().is_generating);
+  EXPECT_TRUE(get_future.Get<1>().has_error);
+  EXPECT_FALSE(get_future.Get<1>().last_generation_time.has_value());
+}
+
+TEST_F(LaunchpadPageHandlerTest, GenerateTasks_ConcurrentCallsCoalesce) {
+  personal_context::FetchContextCallback pending_fetch_callback;
+  EXPECT_CALL(
+      *mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .Times(1)
+      .WillOnce([&](personal_context::proto::ContextMemoryFeature,
+                    const google::protobuf::MessageLite&,
+                    const personal_context::ContextMemoryRequestOptions&,
+                    personal_context::FetchContextCallback callback) {
+        pending_fetch_callback = std::move(callback);
+      });
+
+  std::vector<launchpad::TasksGenerationMetadata> pushed_metadata;
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(mock_page_, OnTasksGenerationStateChanged(_))
+        .WillOnce([&](const launchpad::TasksGenerationMetadata& metadata) {
+          pushed_metadata.push_back(metadata);
+        });
+    EXPECT_CALL(mock_page_, OnTasksChanged(_)).Times(1);
+    EXPECT_CALL(mock_page_, OnTasksGenerationStateChanged(_))
+        .WillOnce([&](const launchpad::TasksGenerationMetadata& metadata) {
+          pushed_metadata.push_back(metadata);
+        });
+  }
+
+  GenerateTasksFuture first_future;
+  GenerateTasksFuture second_future;
+  remote_->GenerateTasks(first_future.GetCallback());
+  remote_->GenerateTasks(second_future.GetCallback());
+  remote_.FlushForTesting();
+  ASSERT_TRUE(pending_fetch_callback);
+
+  personal_context::proto::AutoTodosResponse response;
+  auto* todo = response.add_todos();
+  todo->set_id("task_coalesced");
+  todo->set_title("Coalesced task");
+  std::move(pending_fetch_callback)
+      .Run(personal_context::FetchContextResult(
+          base::ok(SerializeAutoTodosResponse(response))));
+
+  EXPECT_TRUE(first_future.Get());
+  EXPECT_TRUE(second_future.Get());
+  mock_page_.Flush();
+
+  ASSERT_EQ(2u, pushed_metadata.size());
+  EXPECT_TRUE(pushed_metadata[0].is_generating);
+  EXPECT_FALSE(pushed_metadata[1].is_generating);
+  EXPECT_FALSE(pushed_metadata[1].has_error);
+}
+
+TEST_F(LaunchpadPageHandlerTest, NullServiceHandledGracefully) {
+  // Tear down the existing handler before replacing the service factory so
+  // `LaunchpadService`'s checked observer list is empty on destruction.
   handler_.reset();
   remote_.reset();
-  fake_page_.Reset();
+  mock_page_.Reset();
 
   LaunchpadServiceFactory::GetInstance()->SetTestingFactory(
       profile(), BrowserContextKeyedServiceFactory::TestingFactory());
   ASSERT_EQ(nullptr, LaunchpadServiceFactory::GetForProfile(profile()));
 
   handler_ = std::make_unique<LaunchpadPageHandler>(
-      remote_.BindNewPipeAndPassReceiver(), fake_page_.BindAndGetRemote(),
+      remote_.BindNewPipeAndPassReceiver(), mock_page_.BindAndGetRemote(),
       web_contents());
 
   GetTasksFuture get_future;
@@ -212,6 +503,281 @@ TEST_F(LaunchpadPageHandlerTest, GetTasks_NullServiceHandledGracefully) {
   EXPECT_FALSE(get_future.Get<1>().is_generating);
   EXPECT_FALSE(get_future.Get<1>().last_generation_time.has_value());
   EXPECT_FALSE(get_future.Get<1>().has_error);
+
+  GenerateTasksFuture generate_future;
+  remote_->GenerateTasks(generate_future.GetCallback());
+  EXPECT_FALSE(generate_future.Get());
+
+  base::test::TestFuture<bool> run_future;
+  remote_->RunTask("Book flight", run_future.GetCallback());
+  EXPECT_FALSE(run_future.Get());
+}
+
+TEST_F(LaunchpadPageHandlerTest, RunTask_InvokesGlicAutoBrowse) {
+  testing::NiceMock<glic::MockGlicInstance> mock_instance;
+  std::optional<glic::GlicInvokeOptions> captured_options;
+  EXPECT_CALL(
+      *mock_glic_service_,
+      InvokeWithAutoSubmit(
+          _, _, testing::Matcher<glic::GlicInvokeWithAutoSubmitOptions>(_)))
+      .WillOnce([&](glic::InvokeWithAutoSubmitPasskey,
+                    glic::GlicInvokeOptions options,
+                    glic::GlicInvokeWithAutoSubmitOptions) {
+        captured_options = std::move(options);
+        return mock_instance.GetWeakPtr();
+      });
+
+  base::test::TestFuture<bool> future;
+  remote_->RunTask("Complete RSVP form https://example.com/rsvp",
+                   future.GetCallback());
+  EXPECT_TRUE(future.Get());
+
+  ASSERT_TRUE(captured_options.has_value());
+  EXPECT_EQ(glic::mojom::FeatureMode::kActuation,
+            captured_options->feature_mode);
+  EXPECT_THAT(
+      captured_options->prompts,
+      testing::ElementsAre("Complete RSVP form https://example.com/rsvp"));
+}
+
+TEST_F(LaunchpadPageHandlerTest, RunTask_GuardPathsReturnFalse) {
+  EXPECT_CALL(
+      *mock_glic_service_,
+      InvokeWithAutoSubmit(
+          _, _, testing::Matcher<glic::GlicInvokeWithAutoSubmitOptions>(_)))
+      .Times(0);
+
+  base::test::TestFuture<bool> empty_prompt_future;
+  remote_->RunTask("", empty_prompt_future.GetCallback());
+  EXPECT_FALSE(empty_prompt_future.Get());
+
+  base::test::TestFuture<bool> oversized_prompt_future;
+  remote_->RunTask(
+      std::string(launchpad::mojom::kMaxRunTaskPromptLength + 1, 'a'),
+      oversized_prompt_future.GetCallback());
+  EXPECT_FALSE(oversized_prompt_future.Get());
+
+  webui::SetBrowserWindowInterface(web_contents(), nullptr);
+  base::test::TestFuture<bool> null_window_future;
+  remote_->RunTask("Book flight", null_window_future.GetCallback());
+  EXPECT_FALSE(null_window_future.Get());
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       OpenUrlsInTabGroup_FiltersDisallowedUrlsCapsAtTenAndGroupsTabs) {
+  std::vector<GURL> opened_urls;
+  EnableTestTabOpening(opened_urls);
+
+  std::vector<GURL> input = {
+      GURL("chrome://settings"),
+      GURL("file:///etc/passwd"),
+      GURL("javascript:void(0)"),
+  };
+  std::vector<GURL> expected_urls;
+  const int max_urls =
+      static_cast<int>(launchpad::mojom::kMaxUrlsToOpenInTabGroup);
+  for (int i = 0; i < max_urls + 2; ++i) {
+    GURL url("https://example.com/item/" + base::NumberToString(i));
+    input.push_back(url);
+    if (i < max_urls) {
+      expected_urls.push_back(url);
+    }
+  }
+
+  EXPECT_CALL(mock_window_, Show()).Times(1);
+
+  base::test::TestFuture<bool> future;
+  remote_->OpenUrlsInTabGroup("Apartment Search", input, future.GetCallback());
+  EXPECT_TRUE(future.Get());
+
+  EXPECT_EQ(expected_urls, opened_urls);
+  ASSERT_EQ(max_urls, tab_strip_model_->count());
+  EXPECT_EQ(0, tab_strip_model_->active_index());
+
+  std::optional<tab_groups::TabGroupId> group_id =
+      tab_strip_model_->GetTabGroupForTab(0);
+  ASSERT_TRUE(group_id.has_value());
+  for (int i = 1; i < max_urls; ++i) {
+    EXPECT_EQ(group_id, tab_strip_model_->GetTabGroupForTab(i));
+  }
+  const TabGroup* tab_group =
+      tab_strip_model_->group_model()->GetTabGroup(*group_id);
+  ASSERT_TRUE(tab_group);
+  EXPECT_EQ(u"Apartment Search", tab_group->visual_data()->title());
+  EXPECT_EQ(tab_groups::TabGroupColorId::kBlue,
+            tab_group->visual_data()->color());
+}
+
+TEST_F(
+    LaunchpadPageHandlerTest,
+    OpenUrlsInTabGroup_NonAppendAndGroupedActiveTabGroupsAllAndActivatesFirst) {
+  // Populate [0: active NTP, 1: existing tab] inside an existing tab group.
+  tab_strip_model_->AppendWebContents(
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr),
+      /*foreground=*/true);
+  tab_strip_model_->AppendWebContents(
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr),
+      /*foreground=*/false);
+  const tab_groups::TabGroupId existing_group =
+      tab_strip_model_->AddToNewGroup({0, 1});
+  tab_strip_model_->ActivateTabAt(0);
+
+  // Simulate non-append insertion at index 1 inside `existing_group` so each
+  // new tab shifts earlier opened tabs right AND `AddToNewGroup` must move the
+  // new tabs past `existing_group`.
+  std::vector<content::WebContents*> opened_contents;
+  ON_CALL(mock_browser_window_, OpenURL(_, _))
+      .WillByDefault([this, existing_group, &opened_contents](
+                         const content::OpenURLParams& params,
+                         base::OnceCallback<void(content::NavigationHandle&)>) {
+        EXPECT_TRUE(ui::PageTransitionCoreTypeIs(
+            params.transition, ui::PAGE_TRANSITION_AUTO_BOOKMARK));
+        std::unique_ptr<content::WebContents> new_contents =
+            content::WebContentsTester::CreateTestWebContents(profile(),
+                                                              nullptr);
+        content::WebContents* raw_contents = new_contents.get();
+        opened_contents.push_back(raw_contents);
+        tab_strip_model_->InsertWebContentsAt(
+            1, std::move(new_contents), AddTabTypes::ADD_NONE, existing_group);
+        return raw_contents;
+      });
+
+  EXPECT_CALL(mock_window_, Show()).Times(1);
+
+  base::test::TestFuture<bool> future;
+  remote_->OpenUrlsInTabGroup(
+      "Trip Planning",
+      {GURL("https://example.com/1"), GURL("https://example.com/2"),
+       GURL("https://example.com/3")},
+      future.GetCallback());
+  EXPECT_TRUE(future.Get());
+
+  ASSERT_EQ(5, tab_strip_model_->count());
+  ASSERT_EQ(3u, opened_contents.size());
+
+  // The first opened URL's tab must be active (not the existing tab at index
+  // 1).
+  EXPECT_EQ(opened_contents[0], tab_strip_model_->GetActiveWebContents());
+
+  // All 3 newly opened tabs must belong to the same new blue group, distinct
+  // from `existing_group`.
+  const int first_index =
+      tab_strip_model_->GetIndexOfWebContents(opened_contents[0]);
+  ASSERT_NE(TabStripModel::kNoTab, first_index);
+  std::optional<tab_groups::TabGroupId> new_group =
+      tab_strip_model_->GetTabGroupForTab(first_index);
+  ASSERT_TRUE(new_group.has_value());
+  EXPECT_NE(existing_group, *new_group);
+  for (content::WebContents* contents : opened_contents) {
+    const int idx = tab_strip_model_->GetIndexOfWebContents(contents);
+    ASSERT_NE(TabStripModel::kNoTab, idx);
+    EXPECT_EQ(new_group, tab_strip_model_->GetTabGroupForTab(idx));
+  }
+  const TabGroup* tab_group =
+      tab_strip_model_->group_model()->GetTabGroup(*new_group);
+  ASSERT_TRUE(tab_group);
+  EXPECT_EQ(u"Trip Planning", tab_group->visual_data()->title());
+  EXPECT_EQ(tab_groups::TabGroupColorId::kBlue,
+            tab_group->visual_data()->color());
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       OpenUrlsInTabGroup_NullBrowserWindowOrUnsupportedTabGroupsReturnsFalse) {
+  EXPECT_CALL(mock_browser_window_, OpenURL(_, _)).Times(0);
+
+  webui::SetBrowserWindowInterface(web_contents(), nullptr);
+  base::test::TestFuture<bool> null_window_future;
+  remote_->OpenUrlsInTabGroup("Group", {GURL("https://example.com/1")},
+                              null_window_future.GetCallback());
+  EXPECT_FALSE(null_window_future.Get());
+
+  webui::SetBrowserWindowInterface(web_contents(), &mock_browser_window_);
+  TabStripModel no_groups_tab_strip(&tab_strip_model_delegate_, profile(),
+                                    /*group_model_factory=*/nullptr);
+  ASSERT_FALSE(no_groups_tab_strip.SupportsTabGroups());
+  ON_CALL(mock_browser_window_, GetTabStripModel())
+      .WillByDefault(testing::Return(&no_groups_tab_strip));
+
+  base::test::TestFuture<bool> unsupported_groups_future;
+  remote_->OpenUrlsInTabGroup("Group", {GURL("https://example.com/1")},
+                              unsupported_groups_future.GetCallback());
+  EXPECT_FALSE(unsupported_groups_future.Get());
+
+  ON_CALL(mock_browser_window_, GetTabStripModel())
+      .WillByDefault(testing::Return(tab_strip_model_.get()));
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       OpenUrlsInTabGroup_NoValidWebUrlsReturnsFalse) {
+  EXPECT_CALL(mock_browser_window_, OpenURL(_, _)).Times(0);
+
+  base::test::TestFuture<bool> future;
+  remote_->OpenUrlsInTabGroup(
+      "Invalid Group",
+      {GURL("chrome://settings"), GURL("javascript:alert(1)"), GURL()},
+      future.GetCallback());
+  EXPECT_FALSE(future.Get());
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       OpenUrlsInTabGroup_AllOpenUrlFailuresReturnsFalse) {
+  EXPECT_CALL(mock_browser_window_, OpenURL(_, _))
+      .Times(2)
+      .WillRepeatedly(testing::Return(nullptr));
+  EXPECT_CALL(mock_window_, Show()).Times(0);
+
+  base::test::TestFuture<bool> future;
+  remote_->OpenUrlsInTabGroup(
+      "Failed Group",
+      {GURL("https://example.com/1"), GURL("https://example.com/2")},
+      future.GetCallback());
+  EXPECT_FALSE(future.Get());
+  EXPECT_EQ(0, tab_strip_model_->count());
+}
+
+TEST_F(LaunchpadPageHandlerTest, OpenUrlsInTabGroup_TruncatesLongGroupLabel) {
+  std::vector<GURL> opened_urls;
+  EnableTestTabOpening(opened_urls);
+
+  // Place a 2-byte UTF-8 character (`é`, 0xC3 0xA9) straddling the cap so we
+  // verify truncation stops on a valid UTF-8 code-point boundary.
+  std::string long_label(launchpad::mojom::kMaxTabGroupLabelLength - 1, 'a');
+  long_label += "\xC3\xA9";
+  long_label += "tail";
+
+  base::test::TestFuture<bool> future;
+  remote_->OpenUrlsInTabGroup(long_label, {GURL("https://example.com/1")},
+                              future.GetCallback());
+  EXPECT_TRUE(future.Get());
+
+  ASSERT_EQ(1, tab_strip_model_->count());
+  std::optional<tab_groups::TabGroupId> group_id =
+      tab_strip_model_->GetTabGroupForTab(0);
+  ASSERT_TRUE(group_id.has_value());
+  const TabGroup* tab_group =
+      tab_strip_model_->group_model()->GetTabGroup(*group_id);
+  ASSERT_TRUE(tab_group);
+  EXPECT_EQ(std::u16string(launchpad::mojom::kMaxTabGroupLabelLength - 1, u'a'),
+            tab_group->visual_data()->title());
+}
+
+TEST(LaunchpadPageHandlerFeatureTest, PageHandlerFactoryGatedByLaunchpadFlag) {
+  {
+    base::test::ScopedFeatureList disabled_features;
+    disabled_features.InitAndDisableFeature(launchpad::features::kLaunchpad);
+    mojo::BinderMap map;
+    map.Add<launchpad::mojom::PageHandlerFactory>(base::BindRepeating(
+        [](mojo::PendingReceiver<launchpad::mojom::PageHandlerFactory>) {}));
+    EXPECT_FALSE(map.Contains<launchpad::mojom::PageHandlerFactory>());
+  }
+  {
+    base::test::ScopedFeatureList enabled_features;
+    enabled_features.InitAndEnableFeature(launchpad::features::kLaunchpad);
+    mojo::BinderMap map;
+    map.Add<launchpad::mojom::PageHandlerFactory>(base::BindRepeating(
+        [](mojo::PendingReceiver<launchpad::mojom::PageHandlerFactory>) {}));
+    EXPECT_TRUE(map.Contains<launchpad::mojom::PageHandlerFactory>());
+  }
 }
 
 }  // namespace

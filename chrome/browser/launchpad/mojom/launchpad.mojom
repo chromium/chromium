@@ -4,15 +4,30 @@
 
 module launchpad.mojom;
 
+import "chrome/browser/launchpad/mojom/features.mojom";
 import "chrome/browser/launchpad/mojom/launchpad_types.mojom";
+import "url/mojom/url.mojom";
+
+// Maximum UTF-8 byte length accepted by `PageHandler.RunTask`.
+const uint32 kMaxRunTaskPromptLength = 4096;
+
+// Maximum number of valid HTTP/HTTPS URLs opened by
+// `PageHandler.OpenUrlsInTabGroup`.
+const uint32 kMaxUrlsToOpenInTabGroup = 10;
+
+// Maximum UTF-8 byte length applied to `group_label` in
+// `PageHandler.OpenUrlsInTabGroup` (longer labels are truncated on a UTF-8
+// character boundary).
+const uint32 kMaxTabGroupLabelLength = 128;
 
 // Factory used by WebUI renderer (caller) to create a PageHandler in the
 // browser process (callee).
+[RuntimeFeature=launchpad.mojom.features.kLaunchpad]
 interface PageHandlerFactory {
   // Creates a PageHandler instance and binds it to the given receiver and page
   // remote.
-  CreatePageHandler(pending_remote<Page> page,
-                    pending_receiver<PageHandler> handler);
+  CreatePageHandler(
+      pending_remote<Page> page, pending_receiver<PageHandler> handler);
 };
 
 // Provides access to `LaunchpadService`.
@@ -21,12 +36,42 @@ interface PageHandlerFactory {
 interface PageHandler {
   // Returns stored Launchpad tasks along with generation state and completion
   // metadata, or empty tasks and default metadata when `LaunchpadService` is
-  // unavailable (e.g., when `launchpad::features::kLaunchpad` is disabled).
-  // TODO(crbug.com/587521550): Add kLaunchpad flag to mojom features and guard.
+  // unavailable.
+  [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
   GetTasks()
       => (array<LaunchpadTask> tasks, TasksGenerationMetadata metadata);
+
+  // Triggers task generation. Concurrent requests coalesce onto the in-flight
+  // generation request. Updated tasks and generation state are pushed via
+  // `Page.OnTasksChanged` and `Page.OnTasksGenerationStateChanged`. Returns
+  // `false` if generation fails or `LaunchpadService` is unavailable.
+  [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
+  GenerateTasks() => (bool success);
+
+  // Invokes Glic in actuation (AutoBrowse) mode to execute `prompt` in the
+  // hosting browser window. Rejects empty prompts and prompts longer than
+  // `kMaxRunTaskPromptLength` bytes (returning `false`).
+  // TODO(crbug.com/585642152): Replace `prompt` with a task ID and construct
+  // the actuation prompt browser-side before teamfood launch.
+  [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
+  RunTask(string prompt) => (bool success);
+
+  // Opens up to `kMaxUrlsToOpenInTabGroup` HTTP/HTTPS `urls` in a new tab group
+  // labeled `group_label` (truncated to `kMaxTabGroupLabelLength` UTF-8 bytes)
+  // in the hosting browser window. Non-HTTP(S) URLs are ignored.
+  [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
+  OpenUrlsInTabGroup(string group_label, array<url.mojom.Url> urls)
+      => (bool success);
 };
 
 // Renderer-side callback interface implemented by trusted desktop Launchpad
 // WebUIs (browser caller -> renderer callee).
-interface Page {};
+interface Page {
+  // Notifies the WebUI when Launchpad tasks in the cache change.
+  [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
+  OnTasksChanged(array<LaunchpadTask> tasks);
+
+  // Notifies the WebUI when Launchpad task generation metadata changes.
+  [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
+  OnTasksGenerationStateChanged(TasksGenerationMetadata metadata);
+};

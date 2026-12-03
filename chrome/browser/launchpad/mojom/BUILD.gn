@@ -4,11 +4,12 @@
 
 import("//mojo/public/tools/bindings/mojom.gni")
 
+mojom("features") {
+  sources = [ "features.mojom" ]
+}
+
 mojom("mojo_bindings") {
   sources = [ "launchpad_types.mojom" ]
-  if (!is_android) {
-    sources += [ "launchpad.mojom" ]
-  }
 
   webui_module_path = "/"
 
@@ -16,6 +17,11 @@ mojom("mojo_bindings") {
     "//mojo/public/mojom/base",
     "//url/mojom:url_mojom_gurl",
   ]
+
+  if (!is_android) {
+    sources += [ "launchpad.mojom" ]
+    public_deps += [ ":features" ]
+  }
 
   cpp_typemaps = [
     {

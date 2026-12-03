@@ -26,6 +26,7 @@ source_set("launchpad") {
   public_deps = [
     ":types",
     "//base",
+    "//chrome/browser/launchpad/mojom:features",
     "//chrome/browser/profiles:profile",
     "//components/keyed_service/core",
   ]
