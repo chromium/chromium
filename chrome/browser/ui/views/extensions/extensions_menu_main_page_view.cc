@@ -24,6 +24,7 @@
 #include "chrome/browser/ui/views/controls/hover_button.h"
 #include "chrome/browser/ui/views/extensions/extensions_menu_entry_view.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/vector_icons/vector_icons.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/class_property.h"
@@ -39,6 +40,8 @@
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/bubble/tooltip_icon.h"
 #include "ui/views/controls/button/button.h"
+#include "ui/views/controls/button/image_button.h"
+#include "ui/views/controls/button/image_button_factory.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/button/toggle_button.h"
 #include "ui/views/controls/highlight_path_generator.h"
@@ -180,9 +183,13 @@ END_VIEW_BUILDER
 
 DEFINE_VIEW_BUILDER(/* No Export */, SectionContainer)
 
+DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(ExtensionsMenuMainPageView,
+                                      kBackButtonElementId);
+
 ExtensionsMenuMainPageView::ExtensionsMenuMainPageView(
     BrowserWindowInterface* browser,
-    ExtensionsMenuHandler* menu_handler)
+    ExtensionsMenuHandler* menu_handler,
+    base::RepeatingClosure on_back_button_clicked)
     : browser_(browser), menu_handler_(menu_handler) {
   views::FlexSpecification stretch_specification =
       views::FlexSpecification(views::LayoutOrientation::kHorizontal,
@@ -221,7 +228,7 @@ ExtensionsMenuMainPageView::ExtensionsMenuMainPageView(
       .AddChildren(
           CreateHeaderBuilder(
               /*margins=*/gfx::Insets::VH(0, dialog_insets.left()),
-              stretch_specification),
+              stretch_specification, std::move(on_back_button_clicked)),
           CreateSiteSettingsBuilder(
               /*margins=*/gfx::Insets::VH(control_vertical_spacing,
                                           dialog_insets.left()),
@@ -508,23 +515,50 @@ ExtensionsMenuMainPageView::GetExtensionRequestingAccessEntryForTesting(
 views::Builder<views::FlexLayoutView>
 ExtensionsMenuMainPageView::CreateHeaderBuilder(
     gfx::Insets margins,
-    views::FlexSpecification stretch_specification) {
-  return views::Builder<views::FlexLayoutView>()
-      .SetProperty(views::kMarginsKey, margins)
-      .AddChildren(
-          // Title.
-          views::Builder<views::Label>()
-              .SetText(l10n_util::GetStringUTF16(IDS_EXTENSIONS_MENU_TITLE))
-              .SetHorizontalAlignment(gfx::ALIGN_LEFT)
-              .SetTextContext(views::style::CONTEXT_DIALOG_TITLE)
-              .SetTextStyle(views::style::STYLE_HEADLINE_4)
-              .SetEnabledColor(kColorExtensionsMenuText)
-              .SetProperty(views::kFlexBehaviorKey, stretch_specification),
-          // Close button.
-          views::Builder<views::Button>(
-              views::BubbleFrameView::CreateCloseButton(
-                  base::BindRepeating(&ExtensionsMenuHandler::CloseBubble,
-                                      base::Unretained(menu_handler_)))));
+    views::FlexSpecification stretch_specification,
+    base::RepeatingClosure on_back_button_clicked) {
+  auto header = views::Builder<views::FlexLayoutView>()
+                    .SetCrossAxisAlignment(views::LayoutAlignment::kCenter)
+                    .SetProperty(views::kMarginsKey, margins);
+
+  if (on_back_button_clicked) {
+    ChromeLayoutProvider* const chrome_layout_provider =
+        ChromeLayoutProvider::Get();
+    const int icon_size = chrome_layout_provider->GetDistanceMetric(
+        DISTANCE_EXTENSIONS_MENU_BUTTON_ICON_SIZE);
+    const int horizontal_spacing = chrome_layout_provider->GetDistanceMetric(
+        DISTANCE_RELATED_LABEL_HORIZONTAL_LIST);
+    header.AddChild(
+        views::Builder<views::ImageButton>(
+            views::CreateVectorImageButtonWithNativeTheme(
+                std::move(on_back_button_clicked),
+                features::IsRoundedIconsEnabled()
+                    ? vector_icons::kArrowBackIcon
+                    : vector_icons::kArrowBackOldIcon,
+                icon_size))
+            .SetProperty(views::kElementIdentifierKey, kBackButtonElementId)
+            .SetTooltipText(l10n_util::GetStringUTF16(IDS_ACCNAME_BACK))
+            .SetAccessibleName(l10n_util::GetStringUTF16(IDS_ACCNAME_BACK))
+            .SetProperty(views::kMarginsKey,
+                         gfx::Insets::TLBR(0, 0, 0, horizontal_spacing))
+            .CustomConfigure(base::BindOnce([](views::ImageButton* view) {
+              views::InstallCircleHighlightPathGenerator(view);
+            })));
+  }
+
+  return std::move(header).AddChildren(
+      // Title.
+      views::Builder<views::Label>()
+          .SetText(l10n_util::GetStringUTF16(IDS_EXTENSIONS_MENU_TITLE))
+          .SetHorizontalAlignment(gfx::ALIGN_LEFT)
+          .SetTextContext(views::style::CONTEXT_DIALOG_TITLE)
+          .SetTextStyle(views::style::STYLE_HEADLINE_4)
+          .SetEnabledColor(kColorExtensionsMenuText)
+          .SetProperty(views::kFlexBehaviorKey, stretch_specification),
+      // Close button.
+      views::Builder<views::Button>(views::BubbleFrameView::CreateCloseButton(
+          base::BindRepeating(&ExtensionsMenuHandler::CloseBubble,
+                              base::Unretained(menu_handler_)))));
 }
 
 views::Builder<views::FlexLayoutView>

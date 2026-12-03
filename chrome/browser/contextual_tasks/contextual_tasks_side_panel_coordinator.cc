@@ -83,6 +83,7 @@
 #include "ui/native_theme/native_theme.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/widget/widget.h"
 #include "ui/webui/tracked_element/tracked_element_handler.h"
 #include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
 #endif
@@ -3514,7 +3515,24 @@ void ContextualTasksSidePanelCoordinator::OnSeeExtensionsClicked() {
   } else {
     extensions_container_->SetWebContents(contents);
   }
-  extensions_container_->ShowExtensionsMenu();
+  extensions_container_->ShowExtensionsMenu(base::BindRepeating(
+      [](base::WeakPtr<ContextualTasksSidePanelCoordinator> self) {
+        if (!self) {
+          return;
+        }
+        // `page_info_bubble_suppressor_` treats a closing widget as still
+        // showing until async destruction runs (so focus-loss blur does not
+        // accidentally reopen bubbles). Finish closing the previous Page Info
+        // widget synchronously so returning via the back button is not
+        // suppressed.
+        if (views::Widget* widget =
+                self->page_info_bubble_suppressor_.GetWidget();
+            widget && widget->IsClosed()) {
+          widget->CloseNow();
+        }
+        self->ShowPageInfoBubble(/*is_pointer_interaction=*/false);
+      },
+      weak_ptr_factory_.GetWeakPtr()));
 }
 #endif
 

@@ -12,6 +12,7 @@
 #include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/containers/flat_set.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -21,6 +22,7 @@
 #include "chrome/browser/ui/views/extensions/extensions_menu_dismissal_tracker.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/browser/permissions/site_permissions_helper.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/label_button.h"
@@ -45,22 +47,30 @@ class ExtensionsMenuView : public views::BubbleDialogDelegateView,
   METADATA_HEADER(ExtensionsMenuView, views::BubbleDialogDelegateView)
 
  public:
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kBackButtonElementId);
+
+  // If `on_back_button_clicked` is non-null, renders a back button in the
+  // bubble title view that closes the bubble widget before invoking it.
   ExtensionsMenuView(views::BubbleAnchor anchor,
                      BrowserWindowInterface* browser,
                      ExtensionsContainer* extensions_container,
-                     ExtensionsContainerViews* extensions_container_views);
+                     ExtensionsContainerViews* extensions_container_views,
+                     base::RepeatingClosure on_back_button_clicked = {});
   ExtensionsMenuView(const ExtensionsMenuView&) = delete;
   ExtensionsMenuView& operator=(const ExtensionsMenuView&) = delete;
   ~ExtensionsMenuView() override;
 
   // Displays the ExtensionsMenu with |anchor|, attached to |browser|, and
   // with the associated |extensions_container|.
+  // If `on_back_button_clicked` is non-null, renders a back button in the
+  // bubble title view that closes the bubble widget before invoking it.
   // Only one menu is allowed to be shown at a time (outside of tests).
   static views::Widget* ShowBubble(
       views::BubbleAnchor anchor,
       BrowserWindowInterface* browser,
       ExtensionsContainer* extensions_container,
-      ExtensionsContainerViews* extensions_container_views);
+      ExtensionsContainerViews* extensions_container_views,
+      base::RepeatingClosure on_back_button_clicked = {});
 
   // Returns true if there is currently an ExtensionsMenuView showing (across
   // all browsers and profiles).
@@ -77,6 +87,7 @@ class ExtensionsMenuView : public views::BubbleDialogDelegateView,
       extensions::SitePermissionsHelper::SiteInteraction site_interaction);
 
   // views::BubbleDialogDelegateView:
+  void AddedToWidget() override;
   std::u16string GetAccessibleWindowTitle() const override;
 
   // ToolbarActionsModel::Observer:
@@ -172,6 +183,7 @@ class ExtensionsMenuView : public views::BubbleDialogDelegateView,
       toolbar_model_observation_{this};
   base::CallbackListSubscription active_tab_subscription_;
   base::CallbackListSubscription active_tab_ui_subscription_;
+  base::RepeatingClosure on_back_button_clicked_;
 
   // A collection of all menu item views in the menu. Note that this is
   // *unordered*, since the menu puts extensions into different sections.
@@ -184,6 +196,8 @@ class ExtensionsMenuView : public views::BubbleDialogDelegateView,
   Section cant_access_;
   Section wants_access_;
   Section has_access_;
+
+  base::WeakPtrFactory<ExtensionsMenuView> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_EXTENSIONS_EXTENSIONS_MENU_VIEW_H_

@@ -119,6 +119,8 @@
 #include "chrome/browser/extensions/tab_helper.h"
 #include "chrome/browser/ui/extensions/reload_page_dialog_controller.h"
 #include "chrome/browser/ui/views/extensions/extensions_menu_entry_view.h"
+#include "chrome/browser/ui/views/extensions/extensions_menu_main_page_view.h"
+#include "chrome/browser/ui/views/extensions/extensions_menu_view.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/test/test_extension_dir.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
@@ -2773,33 +2775,43 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-class ContextualTasksExtensionsInteractiveUiTest
-    : public ContextualTasksInteractiveTestBaseT<UserVariation> {
+template <typename ParamType>
+class ContextualTasksExtensionsInteractiveUiTestBase
+    : public ContextualTasksInteractiveTestBaseT<ParamType> {
  public:
-  ContextualTasksExtensionsInteractiveUiTest() = default;
-  ~ContextualTasksExtensionsInteractiveUiTest() override = default;
+  ContextualTasksExtensionsInteractiveUiTestBase() = default;
+  ~ContextualTasksExtensionsInteractiveUiTestBase() override = default;
+
+  virtual bool IsAccessControlMenuEnabled() const { return true; }
 
   void SetUpFeatureList() override {
-    auto enabled = GetDefaultEnabledFeatures();
+    auto enabled = this->GetDefaultEnabledFeatures();
     enabled.push_back({kContextualTasksRearchitecture, {}});
     enabled.push_back({kContextualTasksSidePanelRearchitecture, {}});
-    enabled.push_back({extensions_features::kExtensionsMenuAccessControl, {}});
-    std::vector<base::test::FeatureRef> disabled = GetDefaultDisabledFeatures();
+    std::vector<base::test::FeatureRef> disabled =
+        this->GetDefaultDisabledFeatures();
     std::erase(disabled, kContextualTasksRearchitecture);
     std::erase(disabled, kContextualTasksSidePanelRearchitecture);
-    feature_list_.InitWithFeaturesAndParameters(enabled, disabled);
+    if (IsAccessControlMenuEnabled()) {
+      enabled.push_back(
+          {extensions_features::kExtensionsMenuAccessControl, {}});
+      std::erase(disabled, extensions_features::kExtensionsMenuAccessControl);
+    } else {
+      disabled.push_back(extensions_features::kExtensionsMenuAccessControl);
+    }
+    this->feature_list_.InitWithFeaturesAndParameters(enabled, disabled);
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
-    ContextualTasksInteractiveTestBaseT<UserVariation>::SetUpCommandLine(
+    ContextualTasksInteractiveTestBaseT<ParamType>::SetUpCommandLine(
         command_line);
     command_line->AppendSwitch(
         views::switches::kDisableInputEventActivationProtectionForTesting);
   }
 
   void SetUpOnMainThread() override {
-    ContextualTasksInteractiveTestBaseT<UserVariation>::SetUpOnMainThread();
-    SidePanelUI::From(browser())->DisableAnimationsForTesting();
+    ContextualTasksInteractiveTestBaseT<ParamType>::SetUpOnMainThread();
+    SidePanelUI::From(this->browser())->DisableAnimationsForTesting();
   }
 
   const extensions::Extension* LoadExtensionWithContentScript() {
@@ -2817,7 +2829,7 @@ class ContextualTasksExtensionsInteractiveUiTest
     })";
     dir->WriteManifest(kManifest);
     dir->WriteFile(FILE_PATH_LITERAL("script.js"), "console.log('injected');");
-    extensions::ChromeTestExtensionLoader loader(browser()->GetProfile());
+    extensions::ChromeTestExtensionLoader loader(this->browser()->GetProfile());
     loader.set_allow_incognito_access(true);
     loader.set_grant_permissions(true);
     scoped_refptr<const extensions::Extension> extension =
@@ -2830,6 +2842,9 @@ class ContextualTasksExtensionsInteractiveUiTest
   std::vector<std::unique_ptr<extensions::TestExtensionDir>>
       test_extension_dirs_;
 };
+
+class ContextualTasksExtensionsInteractiveUiTest
+    : public ContextualTasksExtensionsInteractiveUiTestBase<UserVariation> {};
 
 // This tests the following CUJ:
 //  (1) User installs an extension with content scripts and opens a Google
@@ -3029,6 +3044,51 @@ INSTANTIATE_TEST_SUITE_P(All,
                                          UserVariation::kSignedOut,
                                          UserVariation::kIncognito),
                          UserVariationToString);
+
+class ContextualTasksExtensionsBackButtonInteractiveUiTest
+    : public ContextualTasksExtensionsInteractiveUiTestBase<bool> {
+ public:
+  bool IsAccessControlMenuEnabled() const override { return GetParam(); }
+};
+
+IN_PROC_BROWSER_TEST_P(ContextualTasksExtensionsBackButtonInteractiveUiTest,
+                       ExtensionsMenuBackButtonReopensPageInfo) {
+  ASSERT_TRUE(LoadExtensionWithContentScript());
+  ContextualTasksPanelController* controller =
+      ContextualTasksPanelController::From(browser());
+  const ui::ElementIdentifier back_button_id =
+      IsAccessControlMenuEnabled()
+          ? ExtensionsMenuMainPageView::kBackButtonElementId
+          : ExtensionsMenuView::kBackButtonElementId;
+
+  RunTestSequence(
+      Do([controller]() {
+        controller->Show(
+            /*transition_from_tab=*/false,
+            omnibox::ChromeAimEntryPoint::
+                DESKTOP_CHROME_COBROWSE_TOOLBAR_BUTTON);
+      }),
+      WaitForShow(kContextualTasksSidePanelWebViewElementId),
+      InAnyContext(WaitForShow(kContextualTasksSuperGButtonElementId)),
+      Do([controller]() {
+        controller->ShowPageInfoBubble(/*is_pointer_interaction=*/false);
+      }),
+      WaitForShow(PageInfoMainView::kSeeExtensionsButtonElementId),
+      PressButton(PageInfoMainView::kSeeExtensionsButtonElementId),
+      WaitForShow(back_button_id), PressButton(back_button_id),
+      WaitForHide(back_button_id),
+      WaitForShow(PageInfoMainView::kSeeExtensionsButtonElementId),
+      PressButton(PageInfoMainView::kSeeExtensionsButtonElementId),
+      WaitForShow(back_button_id));
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ContextualTasksExtensionsBackButtonInteractiveUiTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "AccessControlMenu"
+                                             : "LegacyMenu";
+                         });
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 class ContextualTasksOnboardingBubbleInteractiveUiTest

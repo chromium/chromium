@@ -5,8 +5,10 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_EXTENSIONS_EXTENSIONS_MENU_DELEGATE_DESKTOP_H_
 #define CHROME_BROWSER_UI_VIEWS_EXTENSIONS_EXTENSIONS_MENU_DELEGATE_DESKTOP_H_
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/extensions/extensions_menu_handler.h"
 #include "chrome/browser/ui/extensions/extensions_menu_view_model.h"
 #include "extensions/browser/permissions_manager.h"
@@ -33,11 +35,14 @@ class ExtensionsMenuDelegateDesktop : public ExtensionsMenuViewModel::Delegate,
                                       public ExtensionsMenuViewModel::Observer,
                                       public ExtensionsMenuHandler {
  public:
+  // If `on_back_button_clicked` is non-null, renders a back button on the main
+  // page header that closes the menu bubble before invoking the callback.
   ExtensionsMenuDelegateDesktop(
       BrowserWindowInterface* browser,
       ExtensionsContainer* extensions_container,
       ExtensionsContainerViews* extensions_container_views,
-      views::View* bubble_contents);
+      views::View* bubble_contents,
+      base::RepeatingClosure on_back_button_clicked = {});
   ExtensionsMenuDelegateDesktop(const ExtensionsMenuDelegateDesktop&) = delete;
   const ExtensionsMenuDelegateDesktop& operator=(
       const ExtensionsMenuDelegateDesktop&) = delete;
@@ -138,6 +143,10 @@ class ExtensionsMenuDelegateDesktop : public ExtensionsMenuViewModel::Delegate,
 
   // The current page visible in `bubble_contents_`.
   views::ViewTracker current_page_;
+
+  base::RepeatingClosure on_back_button_clicked_;
+
+  base::WeakPtrFactory<ExtensionsMenuDelegateDesktop> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_EXTENSIONS_EXTENSIONS_MENU_DELEGATE_DESKTOP_H_

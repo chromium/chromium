@@ -91,14 +91,16 @@ ExtensionsMenuDelegateDesktop::ExtensionsMenuDelegateDesktop(
     BrowserWindowInterface* browser,
     ExtensionsContainer* extensions_container,
     ExtensionsContainerViews* extensions_container_views,
-    views::View* bubble_contents)
+    views::View* bubble_contents,
+    base::RepeatingClosure on_back_button_clicked)
     : browser_(browser),
       extensions_container_(CHECK_DEREF(extensions_container)),
       extensions_container_views_(extensions_container_views),
       bubble_contents_(bubble_contents),
       menu_model_(std::make_unique<ExtensionsMenuViewModel>(browser_,
                                                             /*delegate=*/this)),
-      toolbar_model_(ToolbarActionsModel::Get(browser_->GetProfile())) {
+      toolbar_model_(ToolbarActionsModel::Get(browser_->GetProfile())),
+      on_back_button_clicked_(std::move(on_back_button_clicked)) {
   menu_model_observation_.Observe(menu_model_.get());
 }
 
@@ -415,10 +417,31 @@ void ExtensionsMenuDelegateDesktop::OnUserPermissionsSettingsChanged() {
 }
 
 void ExtensionsMenuDelegateDesktop::OpenMainPage() {
-  auto main_page = std::make_unique<ExtensionsMenuMainPageView>(browser_, this);
+  base::RepeatingClosure back_callback;
+  if (on_back_button_clicked_) {
+    back_callback = base::BindRepeating(
+        [](base::WeakPtr<ExtensionsMenuDelegateDesktop> delegate,
+           base::RepeatingClosure callback) {
+          if (!delegate) {
+            return;
+          }
+          views::Widget* const widget = delegate->bubble_contents_->GetWidget();
+          if (!widget || widget->IsClosed()) {
+            return;
+          }
+          delegate->CloseBubble();
+          callback.Run();
+        },
+        weak_factory_.GetWeakPtr(), on_back_button_clicked_);
+  }
+  auto main_page = std::make_unique<ExtensionsMenuMainPageView>(
+      browser_, this, std::move(back_callback));
   UpdateMainPage(main_page.get());
   PopulateMainPage(main_page.get());
-  if (main_page->GetMenuEntries().empty()) {
+  // Only auto-close an empty menu when returning from a subpage
+  // (`current_page_` is set) after the last extension was removed. On initial
+  // open, always show `main_page` so the menu can open with zero extensions.
+  if (current_page_ && main_page->GetMenuEntries().empty()) {
     CloseBubbleWithReason(views::Widget::ClosedReason::kUnspecified);
     return;
   }

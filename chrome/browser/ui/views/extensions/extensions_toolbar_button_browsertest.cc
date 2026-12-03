@@ -89,8 +89,26 @@ IN_PROC_BROWSER_TEST_F(ExtensionsToolbarButtonBrowserTest, ButtonOpensMenu) {
   // Reopen immediately before the asynchronous widget close task runs.
   extensions_button()->ToggleExtensionsMenu();
   EXPECT_TRUE(extensions_coordinator()->IsShowing());
+}
 
-  extensions_button()->ToggleExtensionsMenu();
+IN_PROC_BROWSER_TEST_F(ExtensionsToolbarButtonBrowserTest,
+                       ButtonDismissesMenuClosingOnFocusLoss) {
+  InstallExtension("Extension");
+
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL("http://www.example.com")));
+  WaitForAnimation();
+
+  ClickExtensionsButton();
+  ASSERT_TRUE(extensions_coordinator()->IsShowing());
+
+  // Clicking the toolbar button after focus-loss deactivation has initiated an
+  // asynchronous widget close must dismiss rather than reopen the menu.
+  views::Widget* menu_widget =
+      extensions_coordinator()->GetExtensionsMenuWidget();
+  ASSERT_NE(menu_widget, nullptr);
+  menu_widget->CloseWithReason(views::Widget::ClosedReason::kLostFocus);
+  ClickExtensionsButton();
   EXPECT_FALSE(extensions_coordinator()->IsShowing());
 }
 

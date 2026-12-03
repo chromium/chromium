@@ -54,17 +54,8 @@ ContextualTasksExtensionsContainer::~ContextualTasksExtensionsContainer() {
   actions_.clear();
 }
 
-void ContextualTasksExtensionsContainer::ShowExtensionsMenu() {
-  if (extensions_menu_coordinator_ &&
-      extensions_menu_coordinator_->IsShowing()) {
-    extensions_menu_coordinator_->Hide();
-    return;
-  }
-  if (ExtensionsMenuView::IsShowing()) {
-    ExtensionsMenuView::Hide();
-    return;
-  }
-
+void ContextualTasksExtensionsContainer::ShowExtensionsMenu(
+    base::RepeatingClosure on_back_button_clicked) {
   // The anchor is resolved at show time; its backing element may have gone
   // away since the menu was last shown.
   views::BubbleAnchor anchor = GetAnchor();
@@ -73,9 +64,14 @@ void ContextualTasksExtensionsContainer::ShowExtensionsMenu() {
   }
 
   if (extensions_menu_coordinator_) {
-    extensions_menu_coordinator_->Show(anchor, this);
+    extensions_menu_coordinator_->Show(anchor, this,
+                                       std::move(on_back_button_clicked));
   } else {
-    ExtensionsMenuView::ShowBubble(anchor, browser_, this, this);
+    if (ExtensionsMenuView::IsShowing()) {
+      ExtensionsMenuView::Hide();
+    }
+    ExtensionsMenuView::ShowBubble(anchor, browser_, this, this,
+                                   std::move(on_back_button_clicked));
   }
 }
 
@@ -132,6 +128,10 @@ bool ContextualTasksExtensionsContainer::ShowToolbarActionPopupForAPICall(
 }
 
 void ContextualTasksExtensionsContainer::ToggleExtensionsMenu() {
+  if (IsExtensionsMenuShowing()) {
+    CloseExtensionsMenuIfOpen();
+    return;
+  }
   ShowExtensionsMenu();
 }
 

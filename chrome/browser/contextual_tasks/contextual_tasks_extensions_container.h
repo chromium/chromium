@@ -58,8 +58,11 @@ class ContextualTasksExtensionsContainer
   ~ContextualTasksExtensionsContainer() override;
 
   // Shows the extensions menu, anchored to the anchor returned by the
-  // container's `AnchorProvider`. Does nothing if there is no valid anchor.
-  void ShowExtensionsMenu();
+  // container's `AnchorProvider`. Replaces any currently open or closing
+  // extensions menu. Does nothing if there is no valid anchor.
+  // If `on_back_button_clicked` is non-null, a back button is rendered in the
+  // menu header that closes the menu bubble before invoking the callback.
+  void ShowExtensionsMenu(base::RepeatingClosure on_back_button_clicked = {});
 
   // Returns whether the extensions menu is currently showing.
   bool IsExtensionsMenuShowing() const;

@@ -1182,6 +1182,8 @@ source_set("interactive_ui_tests") {
       "//chrome/browser/ui/extensions",
       "//chrome/browser/ui/toolbar",
       "//chrome/browser/ui/views/extensions:extensions_menu_entry_view",
+      "//chrome/browser/ui/views/extensions:extensions_menu_main_page_view",
+      "//chrome/browser/ui/views/extensions:extensions_menu_view",
       "//chrome/browser/ui/views/page_info",
       "//extensions:test_support",
       "//extensions/browser",

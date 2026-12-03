@@ -30,6 +30,7 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "extensions/browser/extension_util.h"
@@ -43,6 +44,7 @@
 #include "extensions/test/permissions_manager_waiter.h"
 #include "extensions/test/test_extension_dir.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/gfx/paint_vector_icon.h"
@@ -50,6 +52,8 @@
 #include "ui/views/controls/button/toggle_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/scroll_view.h"
+#include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/test/widget_test.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/views_switches.h"
 
@@ -79,7 +83,7 @@ class ExtensionsMenuMainPageViewBrowserTest
       const ExtensionsMenuMainPageViewBrowserTest&) = delete;
 
   // Opens menu on "main page" by default.
-  void ShowMenu();
+  void ShowMenu(base::RepeatingClosure on_back_button_clicked = {});
 
   // Asserts there is exactly one menu entry and then returns it.
   ExtensionsMenuEntryView* GetOnlyMenuEntry();
@@ -107,6 +111,7 @@ class ExtensionsMenuMainPageViewBrowserTest
   ExtensionsMenuMainPageView* main_page();
   ExtensionsMenuSitePermissionsPageView* site_permissions_page();
   std::vector<ExtensionsMenuEntryView*> menu_entries();
+  views::Button* GetBackButton();
 
   // Appends the embedded test server port to the expected site settings label.
   // In browser tests, embedded_test_server() binds to an ephemeral non-standard
@@ -133,9 +138,11 @@ ExtensionsMenuMainPageViewBrowserTest::ExtensionsMenuMainPageViewBrowserTest() {
       /*disabled_features=*/{features::kWebUIExtensionsContainer});
 }
 
-void ExtensionsMenuMainPageViewBrowserTest::ShowMenu() {
+void ExtensionsMenuMainPageViewBrowserTest::ShowMenu(
+    base::RepeatingClosure on_back_button_clicked) {
   menu_coordinator()->Show(views::BubbleAnchor(extensions_button()),
-                           extensions_container());
+                           extensions_container(),
+                           std::move(on_back_button_clicked));
   if (views::Widget* menu_widget =
           menu_coordinator()->GetExtensionsMenuWidget()) {
     if (auto* bubble_delegate =
@@ -214,6 +221,17 @@ ExtensionsMenuMainPageViewBrowserTest::menu_entries() {
   ExtensionsMenuMainPageView* page = main_page();
   return page ? page->GetMenuEntries()
               : std::vector<ExtensionsMenuEntryView*>();
+}
+
+views::Button* ExtensionsMenuMainPageViewBrowserTest::GetBackButton() {
+  views::Widget* widget = menu_coordinator()->GetExtensionsMenuWidget();
+  if (!widget) {
+    return nullptr;
+  }
+  return views::ElementTrackerViews::GetInstance()
+      ->GetUniqueViewAs<views::Button>(
+          ExtensionsMenuMainPageView::kBackButtonElementId,
+          views::ElementTrackerViews::GetContextForWidget(widget));
 }
 
 void ExtensionsMenuMainPageViewBrowserTest::SetUpCommandLine(
@@ -2229,4 +2247,123 @@ IN_PROC_BROWSER_TEST_F(ExtensionsMenuMainPageViewBrowserTest,
   main_page()->ScrollToMenuEntry(last_extension->id());
   EXPECT_GT(scroll_view->GetVisibleRect().y(), 0);
   EXPECT_EQ(last_entry->GetVisibleBounds(), last_entry->GetLocalBounds());
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionsMenuMainPageViewBrowserTest,
+                       BackButtonVisibilityAndNavigation) {
+  InstallExtensionWithHostPermissions("Extension", {"<all_urls>"});
+  NavigateAndCommit(GURL("http://www.example.com"));
+
+  // Default toolbar invocation does not show a back button.
+  ShowMenu();
+  LayoutMenuIfNecessary();
+  EXPECT_EQ(GetBackButton(), nullptr);
+  menu_coordinator()->Hide();
+
+  // Providing a back callback renders the back button, preserves it across
+  // subpage navigation, and closes the bubble + runs the callback once when
+  // clicked.
+  int back_click_count = 0;
+  auto back_callback =
+      base::BindRepeating([](int* count) { ++(*count); }, &back_click_count);
+  ShowMenu(back_callback);
+  LayoutMenuIfNecessary();
+  views::Button* back_button = GetBackButton();
+  ASSERT_NE(back_button, nullptr);
+  EXPECT_EQ(back_button->GetTooltipText(),
+            l10n_util::GetStringUTF16(IDS_ACCNAME_BACK));
+  EXPECT_EQ(back_button->GetViewAccessibility().GetCachedName(),
+            l10n_util::GetStringUTF16(IDS_ACCNAME_BACK));
+
+  // Navigate to site permissions subpage and back to main page; the main page
+  // back button should still be present.
+  ClickSitePermissionsButton(GetOnlyMenuEntry());
+  ASSERT_NE(site_permissions_page(), nullptr);
+  menu_coordinator()->GetDelegateForTesting()->OpenMainPage();
+  LayoutMenuIfNecessary();
+  back_button = GetBackButton();
+  ASSERT_NE(back_button, nullptr);
+
+  views::Widget* first_widget_raw =
+      menu_coordinator()->GetExtensionsMenuWidget();
+  ASSERT_NE(first_widget_raw, nullptr);
+  base::WeakPtr<views::Widget> first_widget = first_widget_raw->GetWeakPtr();
+
+  // Rapid repeated clicks while closing asynchronously must only invoke the
+  // callback once.
+  ClickButton(back_button);
+  ClickButton(back_button);
+  EXPECT_EQ(back_click_count, 1);
+  EXPECT_TRUE(!first_widget || first_widget->IsClosed());
+
+  // Reopening immediately while the previous widget is still closing tears down
+  // the closing widget synchronously and opens a fresh menu.
+  ShowMenu(back_callback);
+  EXPECT_FALSE(first_widget);
+  LayoutMenuIfNecessary();
+  back_button = GetBackButton();
+  ASSERT_NE(back_button, nullptr);
+
+  views::Widget* second_widget = menu_coordinator()->GetExtensionsMenuWidget();
+  ASSERT_NE(second_widget, nullptr);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(second_widget);
+  ClickButton(back_button);
+  EXPECT_EQ(back_click_count, 2);
+  destroyed_waiter.Wait();
+  EXPECT_FALSE(menu_coordinator()->IsShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionsMenuMainPageViewBrowserTest,
+                       EmptyMenuInitialOpenAndSubpageRemoval) {
+  NavigateAndCommit(GURL("http://www.example.com"));
+
+  // Initial open with zero extensions populates `main_page()` without leaving
+  // `current_page_` null, so subsequent model updates work without crashing.
+  ShowMenu();
+  LayoutMenuIfNecessary();
+  ASSERT_NE(main_page(), nullptr);
+  EXPECT_TRUE(menu_entries().empty());
+  EXPECT_EQ(GetBackButton(), nullptr);
+
+  auto temp_extension = InstallExtension("Temp Extension");
+  LayoutMenuIfNecessary();
+  EXPECT_EQ(menu_entries().size(), 1u);
+  menu_coordinator()->Hide();
+  UninstallExtension(temp_extension->id());
+
+  // Initial open with zero extensions and a back callback keeps the menu open
+  // with the back button visible and functional.
+  bool back_clicked = false;
+  ShowMenu(base::BindRepeating([](bool* clicked) { *clicked = true; },
+                               &back_clicked));
+  LayoutMenuIfNecessary();
+  ASSERT_NE(main_page(), nullptr);
+  EXPECT_TRUE(menu_entries().empty());
+  views::Button* back_button = GetBackButton();
+  ASSERT_NE(back_button, nullptr);
+
+  views::Widget* empty_menu_widget =
+      menu_coordinator()->GetExtensionsMenuWidget();
+  ASSERT_NE(empty_menu_widget, nullptr);
+  views::test::WidgetDestroyedWaiter empty_menu_waiter(empty_menu_widget);
+  ClickButton(back_button);
+  EXPECT_TRUE(back_clicked);
+  empty_menu_waiter.Wait();
+  EXPECT_FALSE(menu_coordinator()->IsShowing());
+
+  // When returning from a site permissions subpage after the last extension is
+  // removed (`current_page_` is non-null), the menu closes automatically.
+  auto extension =
+      InstallExtensionWithHostPermissions("Extension", {"<all_urls>"});
+  ShowMenu(base::DoNothing());
+  LayoutMenuIfNecessary();
+  ClickSitePermissionsButton(GetOnlyMenuEntry());
+  ASSERT_NE(site_permissions_page(), nullptr);
+
+  views::Widget* subpage_widget = menu_coordinator()->GetExtensionsMenuWidget();
+  ASSERT_NE(subpage_widget, nullptr);
+  views::test::WidgetDestroyedWaiter subpage_waiter(subpage_widget);
+  UninstallExtension(extension->id());
+  subpage_waiter.Wait();
+  EXPECT_FALSE(menu_coordinator()->IsShowing());
 }
