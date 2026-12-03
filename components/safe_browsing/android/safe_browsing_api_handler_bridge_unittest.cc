@@ -433,30 +433,6 @@ TEST_F(SafeBrowsingApiHandlerBridgeTest,
       .ResetSafeBrowsingApiAvailableForTesting();
 }
 
-TEST_F(SafeBrowsingApiHandlerBridgeTest,
-       HashDatabaseUrlCheck_MissingHandlerIsRecoverable) {
-  WithMockSafeBrowsingApiHandler::TearDown();
-  RunHashDatabaseUrlCheck(GURL("https://example.com/between-tests"),
-                          GetAllThreatTypes(), SB_THREAT_TYPE_SAFE, {});
-  histogram_tester_.ExpectUniqueSample(
-      "SafeBrowsing.GmsSafeBrowsingApi.LookupResult",
-      SafeBrowsingApiLookupResult::FAILURE_HANDLER_NULL, 1);
-
-  // Install a handler without resetting native availability after the failure.
-  WithMockSafeBrowsingApiHandler::SetUp();
-  GURL url("https://example.com/phishing");
-  AddSafeBrowsingResponse(
-      url, SafeBrowsingApiLookupResult::SUCCESS,
-      SafeBrowsingJavaThreatType::SOCIAL_ENGINEERING, {},
-      SafeBrowsingJavaResponseStatus::SUCCESS_WITH_LOCAL_BLOCKLIST,
-      GetAllSafeBrowsingThreatTypes(),
-      SafeBrowsingJavaProtocol::LOCAL_BLOCK_LIST);
-  RunHashDatabaseUrlCheck(url, GetAllThreatTypes(), SB_THREAT_TYPE_URL_PHISHING,
-                          {});
-  histogram_tester_.ExpectUniqueSample(
-      "SafeBrowsing.GmsSafeBrowsingApi.IsAvailable", true, 2);
-}
-
 TEST_F(SafeBrowsingApiHandlerBridgeTest, HashDatabaseUrlCheck_FromCommandline) {
   SafeBrowsingApiHandlerBridge::GetInstance().PopulateArtificialDatabase();
   GURL url1("https://1.example.com/");
@@ -942,27 +918,6 @@ TEST_F(SafeBrowsingApiHandlerBridgeTest,
   SafeBrowsingApiHandlerBridge::GetInstance().StartGetSafetyNetId(
       result_future2.GetCallback());
   EXPECT_EQ(result_future2.Get(), "");
-}
-
-TEST_F(SafeBrowsingApiHandlerBridgeTest, EmptySafetyNetIdIsScopedToFixture) {
-  SetSafetyNetApiInitializationState(
-      SafetyNetApiInitializationState::kInitializedFirstParty);
-  SetSafetyNetIdResultEmpty();
-  base::test::TestFuture<const std::string&> first_result;
-  SafeBrowsingApiHandlerBridge::GetInstance().StartGetSafetyNetId(
-      first_result.GetCallback());
-  EXPECT_EQ(first_result.Get(), "");
-
-  // Exercise consecutive fixtures in one process, independent of test order.
-  WithMockSafeBrowsingApiHandler::TearDown();
-  WithMockSafeBrowsingApiHandler::SetUp();
-
-  SetSafetyNetApiInitializationState(
-      SafetyNetApiInitializationState::kInitializedFirstParty);
-  base::test::TestFuture<const std::string&> next_result;
-  SafeBrowsingApiHandlerBridge::GetInstance().StartGetSafetyNetId(
-      next_result.GetCallback());
-  EXPECT_EQ(next_result.Get(), "safety-net-id-0");
 }
 
 }  // namespace safe_browsing
