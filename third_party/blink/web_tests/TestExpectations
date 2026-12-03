@@ -8777,3 +8777,5 @@ crbug.com/591173527 [ Debug Linux ] external/wpt/webdriver/tests/classic/perform
 crbug.com/591308525 [ Debug Linux ] external/wpt/resource-timing/resource_nested_dedicated_worker.worker.html [ Failure Pass ]
 crbug.com/591307908 [ Debug Linux ] external/wpt/scroll-animations/scroll-timelines/scroll-animation-effect-phases.tentative.html [ Failure Pass ]
 crbug.com/591308488 [ Debug Linux ] external/wpt/encoding/unsupported-labels.window.html [ Crash Pass ]
+
+crbug.com/591012095 external/wpt/css/css-anchor-position/container-queries/anchored-fallback-merge-anonymous-blocks.html [ Crash Failure ]
