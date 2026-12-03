@@ -3304,6 +3304,9 @@ ContextualTasksWebContentsUserData::GetLensAddedContexts(
   }
   const contextual_search::FileInfo* file_info = &*resolved_file_info;
 
+  // Resolve the tab associated with the overlay only to check whether the user
+  // deselected the auto-suggested tab in the tab picker (region-only uploads
+  // intentionally omit tab metadata and do not upload tab content).
   tabs::TabInterface* active_tab =
       controller ? controller->GetTabInterface() : GetActiveBrowserTab();
   content::WebContents* active_contents =

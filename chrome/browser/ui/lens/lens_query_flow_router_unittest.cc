@@ -1147,7 +1147,7 @@ TEST_F(
 
   // Arrange: Create expected contextual input data (viewport only).
   lens::ContextualInputData expected_input_data;
-  expected_input_data.page_url = GURL();
+  expected_input_data.page_url = std::nullopt;
   expected_input_data.page_title = std::nullopt;
   expected_input_data.primary_content_type = lens::MimeType::kImage;
   expected_input_data.viewport_screenshot = router.GetViewportScreenshot();
@@ -1419,7 +1419,7 @@ TEST_F(
   // Expect empty page URL, title, and tab session ID because we only upload
   // viewport.
   expected_input_data.tab_session_id = std::nullopt;
-  expected_input_data.page_url = GURL();
+  expected_input_data.page_url = std::nullopt;
   expected_input_data.page_title = std::nullopt;
   // Expect kImage because we only upload viewport.
   expected_input_data.primary_content_type = lens::MimeType::kImage;
