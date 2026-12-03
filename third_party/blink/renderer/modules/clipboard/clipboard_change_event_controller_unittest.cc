@@ -513,7 +513,7 @@ TEST_F(ClipboardChangeEventPrerenderTest,
             "NotAllowedError: Document is not focused.");
 
   HeapVector<Member<ClipboardItem>> write_items{
-      MakeGarbageCollected<ClipboardItem>(
+      ClipboardItem::CreateFromRepresentations(
           HeapVector<
               std::pair<String, MemberScriptPromise<V8UnionBlobOrString>>>{})};
   ScriptPromise<IDLUndefined> write_promise = ClipboardPromise::CreateForWrite(

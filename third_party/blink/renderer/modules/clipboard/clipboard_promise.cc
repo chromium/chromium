@@ -347,7 +347,7 @@ void ClipboardPromise::ResolveSyntheticRead(const String& text) {
       ToResolvedPromise<V8UnionBlobOrString>(
           script_state, MakeGarbageCollected<V8UnionBlobOrString>(blob)));
   HeapVector<Member<ClipboardItem>> clipboard_items = {
-      MakeGarbageCollected<ClipboardItem>(items)};
+      ClipboardItem::CreateFromRepresentations(items)};
   script_promise_resolver_->DowncastTo<IDLSequence<ClipboardItem>>()->Resolve(
       clipboard_items);
 }
@@ -373,11 +373,10 @@ void ClipboardPromise::OnReadAvailableFormatNames(
   }
   ScriptState::Scope scope(script_state);
   HeapVector<Member<ClipboardItem>> clipboard_items = {
-      MakeGarbageCollected<ClipboardItem>(
+      ClipboardItem::CreateForLazyRead(
           item_mime_types, sequence_number_at_read_start_,
           GetExecutionContext(),
-          /*sanitize_html_for_lazy_read=*/!will_read_unprocessed_html_,
-          ClipboardItem::AccessMode::kLazy)};
+          /*sanitize_html_for_lazy_read=*/!will_read_unprocessed_html_)};
   script_promise_resolver_->DowncastTo<IDLSequence<ClipboardItem>>()->Resolve(
       clipboard_items);
 }

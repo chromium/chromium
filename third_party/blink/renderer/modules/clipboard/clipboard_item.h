@@ -11,6 +11,7 @@
 #include <optional>
 
 #include "base/metrics/single_sample_metrics.h"
+#include "base/types/pass_key.h"
 #include "third_party/abseil-cpp/absl/numeric/int128.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_blob_string.h"
@@ -39,6 +40,8 @@ class MODULES_EXPORT ClipboardItem final
   DEFINE_WRAPPERTYPEINFO();
 
  public:
+  using PassKey = base::PassKey<ClipboardItem>;
+
   // `kEager`: created by web author for clipboard write.
   // `kLazy`: created by `clipboard.read()` for lazy read.
   enum class AccessMode {
@@ -55,21 +58,30 @@ class MODULES_EXPORT ClipboardItem final
           representations,
       ExceptionState& exception_state);
 
-  // Constructs a `ClipboardItem` instance from `representations`.
+  // Creates a `ClipboardItem` instance from `representations`.
   // Parses the web custom MIME types and stores them in `custom_format_types_`
   // and `representations_`.
-  // If an empty `ClipboardItem` is a valid use-case, use the constructor
-  // directly, else use `Create` method.
-  explicit ClipboardItem(
+  // Allows empty representations; use `Create` to reject them.
+  static ClipboardItem* CreateFromRepresentations(
       const HeapVector<
           std::pair<String, MemberScriptPromise<V8UnionBlobOrString>>>&
-          representations,
-      std::optional<absl::uint128> sequence_number = std::nullopt);
-  explicit ClipboardItem(const HeapVector<String>& mime_types,
+          representations);
+  static ClipboardItem* CreateForLazyRead(
+      const HeapVector<String>& mime_types,
+      std::optional<absl::uint128> sequence_number,
+      ExecutionContext* execution_context,
+      bool sanitize_html_for_lazy_read);
+
+  explicit ClipboardItem(
+      PassKey,
+      const HeapVector<
+          std::pair<String, MemberScriptPromise<V8UnionBlobOrString>>>&
+          representations);
+  explicit ClipboardItem(PassKey,
+                         const HeapVector<String>& mime_types,
                          std::optional<absl::uint128> sequence_number,
                          ExecutionContext* execution_context,
-                         bool sanitize_html_for_lazy_read,
-                         AccessMode access_mode);
+                         bool sanitize_html_for_lazy_read);
 
   // Returns the MIME types contained in the `ClipboardItem`.
   // Spec: https://w3c.github.io/clipboard-apis/#dom-clipboarditem-types
