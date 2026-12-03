@@ -28,6 +28,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherCustomViewManager;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils;
 import org.chromium.chrome.browser.tabmodel.IncognitoTabHostUtils;
+import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
@@ -182,8 +183,16 @@ public class IncognitoReauthCoordinatorFactory {
     Runnable getCloseAllIncognitoTabsRunnable() {
         return () -> {
             Profile otrProfile = mTabModelSelector.getProfile(/* offTheRecord= */ true);
-            if (otrProfile != null) {
-                IncognitoTabHostUtils.closeAllIncognitoTabsForProfile(otrProfile);
+            if (otrProfile == null) return;
+            IncognitoTabHostUtils.closeAllIncognitoTabsForProfile(otrProfile);
+            // Non-popup Incognito CCTs use a unique non-primary OTR profile and are not registered
+            // in IncognitoTabHostRegistry, so close their incognito TabModel directly.
+            if (!mIsTabbedActivity && !otrProfile.isPrimaryOtrProfile()) {
+                mTabModelSelector
+                        .getModel(/* incognito= */ true)
+                        .getTabRemover()
+                        .closeTabs(
+                                TabClosureParams.closeAllTabs().build(), /* allowDialog= */ false);
             }
         };
     }
