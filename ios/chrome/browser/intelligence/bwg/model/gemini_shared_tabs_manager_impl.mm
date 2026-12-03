@@ -4,18 +4,12 @@
 
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_shared_tabs_manager_impl.h"
 
-#import <UIKit/UIKit.h>
-
 #import <cstdint>
 
-#import "base/apple/foundation_util.h"
-#import "base/base64.h"
 #import "base/check.h"
 #import "base/functional/bind.h"
-#import "base/functional/callback_helpers.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
-#import "base/task/thread_pool.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
@@ -26,7 +20,6 @@
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_utils.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
-#import "ios/chrome/browser/snapshots/model/snapshot_browser_agent.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 #import "ios/web/public/web_state.h"
 
@@ -44,29 +37,16 @@ bool IsPageContextEligibleForTabPicker(GeminiPageContext* context) {
              ios::provider::GeminiPageContextComputationState::kPending;
 }
 
-// Encodes `snapshot` as a base64 PNG string on a background thread.
-std::string EncodeSnapshotOnBackgroundThread(UIImage* snapshot) {
-  @autoreleasepool {
-    NSData* image_data = UIImagePNGRepresentation(snapshot);
-    if (!image_data) {
-      return std::string();
-    }
-    return base::Base64Encode(base::apple::NSDataToSpan(image_data));
-  }
-}
-
 }  // namespace
 
 GeminiSharedTabsManagerImpl::GeminiSharedTabsManagerImpl(
     WebStateList* web_state_list,
     PrefService* pref_service,
     PersistTabContextBrowserAgent* persist_tab_context_browser_agent,
-    SnapshotBrowserAgent* snapshot_browser_agent,
     base::RepeatingCallback<bool()> is_gemini_invoked_callback,
     base::RepeatingCallback<bool()> is_tab_grid_visible_callback)
     : web_state_list_(web_state_list),
       persist_tab_context_browser_agent_(persist_tab_context_browser_agent),
-      snapshot_browser_agent_(snapshot_browser_agent),
       is_gemini_invoked_callback_(std::move(is_gemini_invoked_callback)),
       is_tab_grid_visible_callback_(std::move(is_tab_grid_visible_callback)) {
   CHECK(web_state_list_);
@@ -100,7 +80,6 @@ void GeminiSharedTabsManagerImpl::Shutdown() {
   is_tab_grid_visible_callback_.Reset();
   web_state_list_ = nullptr;
   persist_tab_context_browser_agent_ = nullptr;
-  snapshot_browser_agent_ = nullptr;
 }
 
 #pragma mark - GeminiSharedTabsManager
@@ -466,7 +445,7 @@ void GeminiSharedTabsManagerImpl::OnPersistTabContextLookupComplete(
         web::WebStateID::FromSerializedValue(identifier);
 
     if (proto_context.has_value()) {
-      RetrieveCachedPageContextForTab(selected_tab,
+      CompleteCachedPageContextForTab(selected_tab,
                                       std::move(proto_context.value()));
     } else {
       GenerateFullPageContextForTab(selected_tab);
@@ -474,79 +453,12 @@ void GeminiSharedTabsManagerImpl::OnPersistTabContextLookupComplete(
   }
 }
 
-void GeminiSharedTabsManagerImpl::RetrieveCachedPageContextForTab(
-    web::WebStateID selected_tab,
-    std::unique_ptr<optimization_guide::proto::PageContext> proto_context) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // The tab may have been un-shared or closed while the disk lookup was in
-  // flight.
-  if (!GetSharedPageContext(selected_tab)) {
-    return;
-  }
-
-  // `snapshot_browser_agent_` may not be created in unit tests.
-  if (!snapshot_browser_agent_) {
-    CompleteCachedPageContextForTab(selected_tab, std::move(proto_context));
-    return;
-  }
-
-  // Retrieve a color snapshot of the tab asynchronously (since uncached
-  // snapshots must be decoded from disk off the main thread) and attach it to
-  // the page context once available.
-  // TODO(crbug.com/534752184): Move screenshot retrieval to
-  // `PageContextWrapper`.
-  snapshot_browser_agent_->RetrieveSnapshotWithID(
-      SnapshotID(selected_tab), SnapshotKindColor,
-      base::CallbackToBlock(base::BindOnce(
-          &GeminiSharedTabsManagerImpl::OnSnapshotRetrievedForTab,
-          weak_factory_.GetWeakPtr(), selected_tab, std::move(proto_context))));
-}
-
-void GeminiSharedTabsManagerImpl::OnSnapshotRetrievedForTab(
-    web::WebStateID selected_tab,
-    std::unique_ptr<optimization_guide::proto::PageContext> proto_context,
-    UIImage* snapshot) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // The tab may have been un-shared or closed while snapshot retrieval was in
-  // flight.
-  if (!GetSharedPageContext(selected_tab)) {
-    return;
-  }
-
-  if (!snapshot || !proto_context) {
-    CompleteCachedPageContextForTab(selected_tab, std::move(proto_context));
-    return;
-  }
-
-  base::ThreadPool::PostTaskAndReplyWithResult(
-      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-      // Background task performs CPU-intensive PNG and Base64 image encoding
-      // off the main thread to avoid UI jank.
-      base::BindOnce(&EncodeSnapshotOnBackgroundThread, snapshot),
-      // Reply task attaches the encoded screenshot to `proto_context` and
-      // notifies the provider on the main sequence once encoding is complete.
-      base::BindOnce(&GeminiSharedTabsManagerImpl::OnSnapshotEncodedForTab,
-                     weak_factory_.GetWeakPtr(), selected_tab,
-                     std::move(proto_context)));
-}
-
-void GeminiSharedTabsManagerImpl::OnSnapshotEncodedForTab(
-    web::WebStateID selected_tab,
-    std::unique_ptr<optimization_guide::proto::PageContext> proto_context,
-    std::string encoded_snapshot) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (proto_context && !encoded_snapshot.empty()) {
-    proto_context->set_tab_screenshot(std::move(encoded_snapshot));
-  }
-  CompleteCachedPageContextForTab(selected_tab, std::move(proto_context));
-}
-
 void GeminiSharedTabsManagerImpl::CompleteCachedPageContextForTab(
     web::WebStateID selected_tab,
     std::unique_ptr<optimization_guide::proto::PageContext> proto_context) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   GeminiPageContext* partial_context = GetSharedPageContext(selected_tab);
-  // The tab may have been un-shared or closed while background encoding was in
+  // The tab may have been un-shared or closed while the disk lookup was in
   // flight.
   if (!partial_context) {
     return;

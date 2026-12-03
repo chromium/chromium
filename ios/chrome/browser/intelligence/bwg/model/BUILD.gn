@@ -158,7 +158,6 @@ source_set("browser_agent") {
     "//ios/chrome/browser/shared/ui/util:util_swift",
     "//ios/chrome/browser/signin/model",
     "//ios/chrome/browser/signin/model:authentication_service",
-    "//ios/chrome/browser/snapshots/model",
     "//ios/chrome/browser/tabs/model:dependency_installer",
     "//ios/chrome/browser/url_loading/model",
     "//ios/chrome/common/app_group",

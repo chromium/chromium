@@ -9,7 +9,6 @@
 
 #import <memory>
 #import <set>
-#import <string>
 #import <utility>
 #import <vector>
 
@@ -25,7 +24,6 @@
 #import "ios/web/public/web_state_id.h"
 
 class PrefService;
-class SnapshotBrowserAgent;
 class WebStateList;
 
 namespace optimization_guide::proto {
@@ -37,7 +35,6 @@ class WebState;
 }  // namespace web
 
 @class GeminiPageContext;
-@class UIImage;
 
 // Manages the active and inactive shared tabs attached to the Gemini session,
 // including partial and asynchronous full page context retrieval.
@@ -47,7 +44,6 @@ class GeminiSharedTabsManagerImpl : public GeminiSharedTabsManager,
   // Creates a manager for the shared tabs in `web_state_list`, using
   // `pref_service` to observe page content sharing preference changes,
   // `persist_tab_context_browser_agent` for cached page context lookups,
-  // `snapshot_browser_agent` for snapshot retrieval,
   // `is_gemini_invoked_callback` to query whether Gemini is currently invoked,
   // and `is_tab_grid_visible_callback` to query whether the tab grid is
   // currently visible.
@@ -55,7 +51,6 @@ class GeminiSharedTabsManagerImpl : public GeminiSharedTabsManager,
       WebStateList* web_state_list,
       PrefService* pref_service,
       PersistTabContextBrowserAgent* persist_tab_context_browser_agent,
-      SnapshotBrowserAgent* snapshot_browser_agent,
       base::RepeatingCallback<bool()> is_gemini_invoked_callback,
       base::RepeatingCallback<bool()> is_tab_grid_visible_callback);
 
@@ -128,27 +123,6 @@ class GeminiSharedTabsManagerImpl : public GeminiSharedTabsManager,
   void OnPersistTabContextLookupComplete(
       PersistTabContextBrowserAgent::PageContextMap contexts_map);
 
-  // Retrieves a color snapshot for `selected_tab` and attaches it to cached
-  // `proto_context`, calling `OnFullPageContextAvailableForSharedTab` when
-  // complete.
-  void RetrieveCachedPageContextForTab(
-      web::WebStateID selected_tab,
-      std::unique_ptr<optimization_guide::proto::PageContext> proto_context);
-
-  // Called when `snapshot` retrieval completes for `selected_tab` with
-  // `proto_context`.
-  void OnSnapshotRetrievedForTab(
-      web::WebStateID selected_tab,
-      std::unique_ptr<optimization_guide::proto::PageContext> proto_context,
-      UIImage* snapshot);
-
-  // Called when PNG base64 encoding (`encoded_snapshot`) completes for
-  // `selected_tab` with `proto_context`.
-  void OnSnapshotEncodedForTab(
-      web::WebStateID selected_tab,
-      std::unique_ptr<optimization_guide::proto::PageContext> proto_context,
-      std::string encoded_snapshot);
-
   // Creates the full `GeminiPageContext` from `proto_context` for
   // `selected_tab` and forwards it to
   // `OnFullPageContextAvailableForSharedTab`.
@@ -189,9 +163,6 @@ class GeminiSharedTabsManagerImpl : public GeminiSharedTabsManager,
   // Browser agent used to look up cached page contexts for shared tabs.
   raw_ptr<PersistTabContextBrowserAgent> persist_tab_context_browser_agent_ =
       nullptr;
-
-  // Browser agent used to retrieve color snapshots for shared tabs.
-  raw_ptr<SnapshotBrowserAgent> snapshot_browser_agent_ = nullptr;
 
   // Callback returning whether Gemini (floaty or container) is currently
   // invoked.

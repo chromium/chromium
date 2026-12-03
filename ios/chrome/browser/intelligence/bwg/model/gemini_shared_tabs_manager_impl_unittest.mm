@@ -37,7 +37,6 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/signin/model/identity_test_environment_browser_state_adaptor.h"
-#import "ios/chrome/browser/snapshots/model/snapshot_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
@@ -78,7 +77,6 @@ class GeminiSharedTabsManagerImplTest : public PlatformTest {
     shared_tabs_manager_ = std::make_unique<GeminiSharedTabsManagerImpl>(
         browser_->GetWebStateList(), personal_profile_->GetPrefs(),
         PersistTabContextBrowserAgent::FromBrowser(browser_.get()),
-        SnapshotBrowserAgent::FromBrowser(browser_.get()),
         base::BindRepeating(&GeminiSharedTabsManagerImplTest::IsFloatyInvoked,
                             base::Unretained(this)),
         base::BindRepeating([]() { return false; }));
@@ -424,11 +422,13 @@ TEST_F(GeminiSharedTabsManagerImplTest,
       std::make_unique<optimization_guide::proto::PageContext>();
   TriggerPersistTabContextLookupComplete(std::move(cache_map));
 
-  // Since cached APC exists, the page context should be updated to `kSuccess`.
+  // Since cached APC exists, the page context should be updated to `kSuccess`
+  // without attaching a tab snapshot.
   GeminiPageContext* other_context = GetRawAttachedTabContext(other_id);
   EXPECT_EQ(ios::provider::GeminiPageContextComputationState::kSuccess,
             other_context.geminiPageContextComputationState);
-  EXPECT_TRUE(other_context.uniquePageContext != nullptr);
+  ASSERT_TRUE(other_context.uniquePageContext != nullptr);
+  EXPECT_FALSE(other_context.uniquePageContext->has_tab_screenshot());
 }
 
 // Tests that a shared tab's page context fetched while the floaty is invoked is
