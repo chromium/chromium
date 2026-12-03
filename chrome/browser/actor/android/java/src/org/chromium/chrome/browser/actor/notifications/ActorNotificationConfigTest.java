@@ -8,6 +8,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import android.app.Notification;
@@ -797,7 +800,8 @@ public class ActorNotificationConfigTest {
     public void testFactoryParity_LiveUpdatesEnabled() {
         when(mTask.getId()).thenReturn(TASK_ID);
         when(mTask.getTitle()).thenReturn(TASK_TITLE);
-        when(mServiceController.createTrustedBringTabToFrontIntent(mTask))
+        when(mServiceController.createTrustedBringTabToFrontIntent(
+                        eq(TASK_ID), anyInt(), any(), anyInt()))
                 .thenReturn(new Intent("DEFAULT_ACTION"));
         when(mTask.getCurrentActionName()).thenReturn(STEP);
         assertFactoryParity(STEP);
@@ -808,7 +812,8 @@ public class ActorNotificationConfigTest {
     public void testFactoryParity_LiveUpdatesDisabled() {
         when(mTask.getId()).thenReturn(TASK_ID);
         when(mTask.getTitle()).thenReturn(TASK_TITLE);
-        when(mServiceController.createTrustedBringTabToFrontIntent(mTask))
+        when(mServiceController.createTrustedBringTabToFrontIntent(
+                        eq(TASK_ID), anyInt(), any(), anyInt()))
                 .thenReturn(new Intent("DEFAULT_ACTION"));
         assertFactoryParity(/* stepProgressText= */ null);
     }

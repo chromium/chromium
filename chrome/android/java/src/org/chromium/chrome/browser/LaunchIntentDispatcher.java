@@ -254,7 +254,12 @@ public class LaunchIntentDispatcher {
         }
 
         Intent bringToFrontIntent =
-                ActorForegroundServiceController.get().createTrustedBringTabToFrontIntent(task);
+                ActorForegroundServiceController.get()
+                        .createTrustedBringTabToFrontIntent(
+                                task.getId(),
+                                task.getTargetTabId(),
+                                task.getGlicConversationId(),
+                                task.getState());
         if (bringToFrontIntent == null) {
             currentActivity.setResult(Activity.RESULT_CANCELED);
             recordExternalTriggerDispatchResult(

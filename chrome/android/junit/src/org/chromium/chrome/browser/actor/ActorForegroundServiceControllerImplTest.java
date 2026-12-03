@@ -70,7 +70,6 @@ public class ActorForegroundServiceControllerImplTest {
     @Mock private ActorForegroundServiceImpl mServiceImpl;
     @Mock private ActorForegroundServiceImpl.LocalBinder mBinder;
     @Mock private Notification mNotification;
-    @Mock private ActorTask mActorTask;
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private Tab mTab;
     @Mock private ActorTask.Natives mActorTaskJni;
@@ -232,12 +231,9 @@ public class ActorForegroundServiceControllerImplTest {
         int taskId = 456;
         int taskState = ActorTaskState.ACTING;
         String glicConversationId = "conv_test_123";
-        when(mActorTask.getId()).thenReturn(taskId);
-        when(mActorTask.getState()).thenReturn(taskState);
-        when(mActorTask.getTargetTabId()).thenReturn(tabId);
-        when(mActorTask.getGlicConversationId()).thenReturn(glicConversationId);
-
-        Intent intent = mController.createTrustedBringTabToFrontIntent(mActorTask);
+        Intent intent =
+                mController.createTrustedBringTabToFrontIntent(
+                        taskId, tabId, glicConversationId, taskState);
         assertNotNull("Intent should not be null.", intent);
         assertEquals(
                 "Intent extra should contain the correct tabId.",
@@ -267,12 +263,9 @@ public class ActorForegroundServiceControllerImplTest {
         int taskId = 456;
         int taskState = ActorTaskState.ACTING;
         String glicConversationId = "conv_test_123";
-        when(mActorTask.getId()).thenReturn(taskId);
-        when(mActorTask.getState()).thenReturn(taskState);
-        when(mActorTask.getTargetTabId()).thenReturn(tabId);
-        when(mActorTask.getGlicConversationId()).thenReturn(glicConversationId);
-
-        Intent intent = mController.createTrustedBringTabToFrontIntent(mActorTask);
+        Intent intent =
+                mController.createTrustedBringTabToFrontIntent(
+                        taskId, tabId, glicConversationId, taskState);
         assertNotNull("Intent should not be null.", intent);
         assertEquals(
                 "Intent extra should contain the correct tabId.",
@@ -299,11 +292,9 @@ public class ActorForegroundServiceControllerImplTest {
         int tabId = 123;
         int taskId = 456;
         int taskState = ActorTaskState.FINISHED;
-        when(mActorTask.getId()).thenReturn(taskId);
-        when(mActorTask.getState()).thenReturn(taskState);
-        when(mActorTask.getTargetTabId()).thenReturn(tabId);
-
-        Intent intent = mController.createTrustedBringTabToFrontIntent(mActorTask);
+        Intent intent =
+                mController.createTrustedBringTabToFrontIntent(
+                        taskId, tabId, /* glicConversationId= */ null, taskState);
         assertNotNull("Intent should not be null.", intent);
         assertEquals(
                 "Intent extra should contain the preserved tabId after task completion.",
@@ -326,11 +317,9 @@ public class ActorForegroundServiceControllerImplTest {
     public void testCreateTrustedBringTabToFrontIntent_InvalidTabId() {
         int taskId = 456;
         int taskState = ActorTaskState.FINISHED;
-        when(mActorTask.getId()).thenReturn(taskId);
-        when(mActorTask.getState()).thenReturn(taskState);
-        when(mActorTask.getTargetTabId()).thenReturn(Tab.INVALID_TAB_ID);
-
-        Intent intent = mController.createTrustedBringTabToFrontIntent(mActorTask);
+        Intent intent =
+                mController.createTrustedBringTabToFrontIntent(
+                        taskId, Tab.INVALID_TAB_ID, /* glicConversationId= */ null, taskState);
         assertNotNull("Intent should not be null.", intent);
         assertEquals(
                 "Intent extra should contain INVALID_TAB_ID for invalid tab ID.",

@@ -121,7 +121,6 @@ public class ActorNotificationClickIntegrationTest {
 
     @Mock private ActorKeyedService mActorKeyedService;
     @Mock private ActorTask.Natives mActorTaskJni;
-    @Mock private ActorTask mRoutedTask;
     @Mock private GlicKeyedService mGlicKeyedService;
 
     private Context mContext;
@@ -268,7 +267,9 @@ public class ActorNotificationClickIntegrationTest {
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
         intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, state);
         IntentUtils.addTrustedIntentExtras(intent);
-        when(controller.createTrustedBringTabToFrontIntent(task)).thenReturn(intent);
+        when(controller.createTrustedBringTabToFrontIntent(
+                        taskId, Tab.INVALID_TAB_ID, /* glicConversationId= */ null, state))
+                .thenReturn(intent);
 
         // Verify that building a notification for this task produces a PendingIntent.
         var wrapper = ActorNotificationFactory.buildNotification(task, state, false, false);
@@ -517,7 +518,7 @@ public class ActorNotificationClickIntegrationTest {
                             return intent;
                         })
                 .when(controller)
-                .createTrustedBringTabToFrontIntent(any());
+                .createTrustedBringTabToFrontIntent(anyInt(), anyInt(), any(), anyInt());
         ActorForegroundServiceController.setInstanceForTesting(controller);
 
         Profile profile =
@@ -973,14 +974,14 @@ public class ActorNotificationClickIntegrationTest {
 
     /** Builds the intent a notification tap delivers, via the production intent factory. */
     private Intent createNotificationIntentForTab(int taskId, int tabId) {
-        when(mRoutedTask.getId()).thenReturn(taskId);
-        when(mRoutedTask.getState()).thenReturn(ActorTaskState.WAITING_ON_USER);
-        when(mRoutedTask.getTargetTabId()).thenReturn(tabId);
-        when(mRoutedTask.getGlicConversationId()).thenReturn(GLIC_CONVERSATION_ID);
         return ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         new ActorForegroundServiceControllerImpl()
-                                .createTrustedBringTabToFrontIntent(mRoutedTask));
+                                .createTrustedBringTabToFrontIntent(
+                                        taskId,
+                                        tabId,
+                                        GLIC_CONVERSATION_ID,
+                                        ActorTaskState.WAITING_ON_USER));
     }
 
     private static void waitForTabFocusedInBrowsingLayout(

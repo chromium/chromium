@@ -9,7 +9,8 @@ import android.content.Intent;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.actor.ActorTask;
+import org.chromium.chrome.browser.actor.ActorTaskState;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 
 import java.util.Set;
@@ -50,7 +51,11 @@ public class NoOpActorForegroundServiceController implements ActorForegroundServ
     public void transitionActiveTasksToBackground(TabModelSelector selector) {}
 
     @Override
-    public @Nullable Intent createTrustedBringTabToFrontIntent(ActorTask task) {
+    public @Nullable Intent createTrustedBringTabToFrontIntent(
+            int taskId,
+            @TabId int targetTabId,
+            @Nullable String glicConversationId,
+            @ActorTaskState int taskState) {
         return null;
     }
 

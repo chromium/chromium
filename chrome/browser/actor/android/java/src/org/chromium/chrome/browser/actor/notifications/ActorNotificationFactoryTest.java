@@ -10,6 +10,9 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -83,7 +86,8 @@ public class ActorNotificationFactoryTest {
         when(mTask.getId()).thenReturn(1);
         when(mTask.getTitle()).thenReturn(TASK_TITLE);
         when(mTask.getProfile()).thenReturn(mProfile);
-        when(mServiceController.createTrustedBringTabToFrontIntent(mTask))
+        when(mServiceController.createTrustedBringTabToFrontIntent(
+                        anyInt(), anyInt(), any(), anyInt()))
                 .thenReturn(new Intent("DEFAULT_ACTION"));
     }
 
@@ -198,7 +202,11 @@ public class ActorNotificationFactoryTest {
     @Test
     public void testBuildNotification_UsesControllerForTabRouting() {
         Intent mockIntent = new Intent("MOCK_ACTION");
-        when(mServiceController.createTrustedBringTabToFrontIntent(mTask)).thenReturn(mockIntent);
+        when(mTask.getTargetTabId()).thenReturn(42);
+        when(mTask.getGlicConversationId()).thenReturn("conv");
+        when(mServiceController.createTrustedBringTabToFrontIntent(
+                        anyInt(), anyInt(), any(), anyInt()))
+                .thenReturn(mockIntent);
 
         NotificationWrapper wrapper =
                 ActorNotificationFactory.buildNotification(
@@ -207,7 +215,9 @@ public class ActorNotificationFactoryTest {
                         /* isSilent= */ false,
                         /* isWarning= */ false);
 
-        verify(mServiceController, atLeastOnce()).createTrustedBringTabToFrontIntent(mTask);
+        verify(mServiceController, atLeastOnce())
+                .createTrustedBringTabToFrontIntent(
+                        eq(1), eq(42), eq("conv"), eq(ActorTaskState.WAITING_ON_USER));
         Notification notification = wrapper.getNotification();
         assertNotNull("Content intent should not be null", notification.contentIntent);
 
@@ -222,10 +232,26 @@ public class ActorNotificationFactoryTest {
     }
 
     @Test
+    public void testBuildNotification_RoutingReportsConfigTaskState() {
+        when(mTask.getState()).thenReturn(ActorTaskState.ACTING);
+
+        ActorNotificationFactory.buildNotification(
+                mTask,
+                ActorTaskState.PAUSED_BY_USER,
+                /* isSilent= */ false,
+                /* isWarning= */ false);
+
+        verify(mServiceController, atLeastOnce())
+                .createTrustedBringTabToFrontIntent(
+                        eq(1), anyInt(), any(), eq(ActorTaskState.PAUSED_BY_USER));
+    }
+
+    @Test
     public void testBuildNotification_GoToChromeActionRoutesLikeContentIntent() {
         Intent routingIntent = new Intent("MOCK_ACTION");
         routingIntent.putExtra("mock_extra", 7);
-        when(mServiceController.createTrustedBringTabToFrontIntent(mTask))
+        when(mServiceController.createTrustedBringTabToFrontIntent(
+                        anyInt(), anyInt(), any(), anyInt()))
                 .thenReturn(routingIntent);
 
         Notification notification =

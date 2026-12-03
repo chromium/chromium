@@ -113,8 +113,7 @@ public class ActorNotificationFactory {
                         isWarning,
                         isLive,
                         ActorUtils.isLiveNotificationEnabled(),
-                        isSilent),
-                task);
+                        isSilent));
     }
 
     /**
@@ -148,10 +147,9 @@ public class ActorNotificationFactory {
      * Builds the notification described by {@code config}.
      *
      * @param config The resolved {@link ActorNotificationConfig} of the notification.
-     * @param task The task whose tab the notification routes to.
      * @return The built {@link NotificationWrapper}.
      */
-    static NotificationWrapper buildNotification(ActorNotificationConfig config, ActorTask task) {
+    static NotificationWrapper buildNotification(ActorNotificationConfig config) {
         Context context = ContextUtils.getApplicationContext();
         NotificationWrapperBuilder builder =
                 NotificationWrapperBuilderFactory.createNotificationWrapperBuilder(
@@ -171,15 +169,12 @@ public class ActorNotificationFactory {
         }
         String body = config.getBody();
         builder.setContentText(body).setBigTextStyle(body);
-        addTaskContent(builder, context, config, task);
+        addTaskContent(builder, context, config);
         return builder.buildNotificationWrapper();
     }
 
     private static void addTaskContent(
-            NotificationWrapperBuilder builder,
-            Context context,
-            ActorNotificationConfig config,
-            ActorTask task) {
+            NotificationWrapperBuilder builder, Context context, ActorNotificationConfig config) {
         builder.setLocalOnly(true);
         boolean isOngoing = config.isOngoing();
         if (isOngoing) {
@@ -197,12 +192,10 @@ public class ActorNotificationFactory {
             builder.setOngoing(true);
         }
 
-        int notificationId = config.getNotificationId();
         // TODO(crbug.com/564644170): Reuse one routing intent for the content and the action once
         // tests stop expecting one createTrustedBringTabToFrontIntent() call for each.
-        builder.setContentIntent(createTabRoutingIntent(context, notificationId, task));
-        @Nullable PendingIntentProvider actionIntent =
-                createTabRoutingIntent(context, notificationId, task);
+        builder.setContentIntent(createTabRoutingIntent(context, config));
+        @Nullable PendingIntentProvider actionIntent = createTabRoutingIntent(context, config);
         if (actionIntent == null) return;
         builder.addAction(
                 R.drawable.ic_chrome,
@@ -212,12 +205,17 @@ public class ActorNotificationFactory {
     }
 
     private static @Nullable PendingIntentProvider createTabRoutingIntent(
-            Context context, int notificationId, ActorTask task) {
+            Context context, ActorNotificationConfig config) {
         Intent intent =
-                ActorForegroundServiceController.get().createTrustedBringTabToFrontIntent(task);
+                ActorForegroundServiceController.get()
+                        .createTrustedBringTabToFrontIntent(
+                                config.getNotificationId(),
+                                config.getTargetTabId(),
+                                config.getGlicConversationId(),
+                                config.getTaskState());
         if (intent == null) return null;
         return PendingIntentProvider.getActivity(
-                context, notificationId, intent, PendingIntent.FLAG_UPDATE_CURRENT);
+                context, config.getNotificationId(), intent, PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     /**

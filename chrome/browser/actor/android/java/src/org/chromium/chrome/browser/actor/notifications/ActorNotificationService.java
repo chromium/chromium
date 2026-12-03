@@ -127,14 +127,14 @@ public class ActorNotificationService {
                             getStateTrigger(isWarning),
                             isLive,
                             /* isTabVisible= */ true);
-            rebuild(config, task);
+            rebuild(config);
         }
         // The cached notification may be loud, and the repost under the unpinned tag is a new
         // notification to Android, so it is rebuilt silently. The cache keeps the notification
         // that the foreground service may pin again.
         mNotificationManager.notify(
                 ActorNotificationFactory.buildNotification(
-                        resolveForTrigger(config, snapshot, Trigger.REPOST, isLive), task));
+                        resolveForTrigger(config, snapshot, Trigger.REPOST, isLive)));
     }
 
     /**
@@ -320,8 +320,7 @@ public class ActorNotificationService {
                                 config,
                                 snapshotOf(task, config.getTaskState()),
                                 Trigger.REPOST,
-                                isLive),
-                        task));
+                                isLive)));
     }
 
     private void scheduleDemotion(int taskId) {
@@ -404,10 +403,10 @@ public class ActorNotificationService {
         if (previous == null) {
             // Without an observed state, the task's state is still read from the task, so the
             // config is not stored.
-            current = ActorNotificationFactory.buildNotification(config, task);
+            current = ActorNotificationFactory.buildNotification(config);
             mNotificationCache.put(taskId, current);
         } else {
-            current = rebuild(config, task);
+            current = rebuild(config);
         }
         mNotificationManager.notify(current);
 
@@ -443,7 +442,7 @@ public class ActorNotificationService {
         if (!config.shouldRebuild(previous)) {
             return;
         }
-        mNotificationManager.notify(rebuild(config, task));
+        mNotificationManager.notify(rebuild(config));
     }
 
     /**
@@ -540,12 +539,12 @@ public class ActorNotificationService {
             mConfigs.put(taskId, previous.withTaskStateFrom(config));
             return cachedNotification;
         }
-        return rebuild(config, task);
+        return rebuild(config);
     }
 
     // Stores the config and caches the notification built from it.
-    private NotificationWrapper rebuild(ActorNotificationConfig config, ActorTask task) {
-        NotificationWrapper wrapper = ActorNotificationFactory.buildNotification(config, task);
+    private NotificationWrapper rebuild(ActorNotificationConfig config) {
+        NotificationWrapper wrapper = ActorNotificationFactory.buildNotification(config);
         mConfigs.put(config.getNotificationId(), config);
         mNotificationCache.put(config.getNotificationId(), wrapper);
         return wrapper;

@@ -13,6 +13,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -318,7 +319,9 @@ public class ActorNotificationServiceTest {
         when(mTask.getTitle()).thenReturn("Test Task");
         when(mTask.getState()).thenReturn(ActorTaskState.WAITING_ON_USER);
         when(mKeyedService.getTask(taskId)).thenReturn(mTask);
-        when(mServiceController.createTrustedBringTabToFrontIntent(any())).thenReturn(new Intent());
+        when(mServiceController.createTrustedBringTabToFrontIntent(
+                        anyInt(), anyInt(), any(), anyInt()))
+                .thenReturn(new Intent());
 
         // Post waiting on user notification.
         mNotificationService.updateNotificationForTask(
@@ -634,7 +637,9 @@ public class ActorNotificationServiceTest {
     @Test
     public void testTerminalNotificationStates() {
         when(mTask.getTitle()).thenReturn("Test Task");
-        when(mServiceController.createTrustedBringTabToFrontIntent(any())).thenReturn(new Intent());
+        when(mServiceController.createTrustedBringTabToFrontIntent(
+                        anyInt(), anyInt(), any(), anyInt()))
+                .thenReturn(new Intent());
 
         int[] terminalStates = {
             ActorTaskState.FINISHED, ActorTaskState.FAILED, ActorTaskState.CANCELLED
@@ -694,7 +699,9 @@ public class ActorNotificationServiceTest {
         when(mTask.getTitle()).thenReturn("Test Task");
         when(mTask.getState()).thenReturn(ActorTaskState.FINISHED);
         when(mKeyedService.getTask(taskId)).thenReturn(mTask);
-        when(mServiceController.createTrustedBringTabToFrontIntent(any())).thenReturn(new Intent());
+        when(mServiceController.createTrustedBringTabToFrontIntent(
+                        anyInt(), anyInt(), any(), anyInt()))
+                .thenReturn(new Intent());
 
         // Post finished notification.
         mNotificationService.updateNotificationForTask(
@@ -752,7 +759,9 @@ public class ActorNotificationServiceTest {
         when(mTask.getTitle()).thenReturn("Test Task");
         when(mTask.getState()).thenReturn(ActorTaskState.FAILED);
         when(mKeyedService.getTask(taskId)).thenReturn(mTask);
-        when(mServiceController.createTrustedBringTabToFrontIntent(any())).thenReturn(new Intent());
+        when(mServiceController.createTrustedBringTabToFrontIntent(
+                        anyInt(), anyInt(), any(), anyInt()))
+                .thenReturn(new Intent());
 
         // Post stopped notification.
         mNotificationService.updateNotificationForTask(
@@ -1658,13 +1667,15 @@ public class ActorNotificationServiceTest {
         when(mTask.getId()).thenReturn(taskId);
         when(mTask.getTitle()).thenReturn("Test Task");
         when(mKeyedService.getTask(taskId)).thenReturn(mTask);
-        when(mServiceController.createTrustedBringTabToFrontIntent(mTask)).thenReturn(new Intent());
+        when(mServiceController.createTrustedBringTabToFrontIntent(
+                        eq(taskId), anyInt(), any(), anyInt()))
+                .thenReturn(new Intent());
 
         mNotificationService.updateNotificationForTask(
                 taskId, ActorTaskState.CREATED, /* isTabVisible= */ false, /* isWarning= */ false);
         // Each buildNotification calls createTrustedBringTabToFrontIntent twice (content + action).
         verify(mServiceController, org.mockito.Mockito.times(2))
-                .createTrustedBringTabToFrontIntent(mTask);
+                .createTrustedBringTabToFrontIntent(eq(taskId), anyInt(), any(), anyInt());
         assertEquals(1, mMockNotificationManager.getMutationCountAndDecrement());
         assertAlerts(mNotificationService.getCachedNotificationWrapperForTesting(taskId));
 
@@ -1675,7 +1686,7 @@ public class ActorNotificationServiceTest {
         mNotificationService.updateNotificationForTask(
                 taskId, ActorTaskState.ACTING, /* isTabVisible= */ false, /* isWarning= */ false);
         verify(mServiceController, org.mockito.Mockito.times(4))
-                .createTrustedBringTabToFrontIntent(mTask);
+                .createTrustedBringTabToFrontIntent(eq(taskId), anyInt(), any(), anyInt());
         assertEquals(1, mMockNotificationManager.getMutationCountAndDecrement());
         assertAlerts(mNotificationService.getCachedNotificationWrapperForTesting(taskId));
     }
@@ -2520,7 +2531,7 @@ public class ActorNotificationServiceTest {
                             return intent;
                         })
                 .when(controller)
-                .createTrustedBringTabToFrontIntent(any());
+                .createTrustedBringTabToFrontIntent(anyInt(), anyInt(), any(), anyInt());
         ActorForegroundServiceController.setInstanceForTesting(controller);
         return createdIntents;
     }

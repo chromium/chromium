@@ -36,6 +36,7 @@ import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabDelegateFactory;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -198,18 +199,21 @@ public class ActorForegroundServiceControllerImpl implements ActorForegroundServ
     }
 
     @Override
-    public @Nullable Intent createTrustedBringTabToFrontIntent(ActorTask task) {
+    public @Nullable Intent createTrustedBringTabToFrontIntent(
+            int taskId,
+            @TabId int targetTabId,
+            @Nullable String glicConversationId,
+            @ActorTaskState int taskState) {
         Intent intent =
                 IntentHandler.createTrustedBringTabToFrontIntent(
-                        task.getTargetTabId(), IntentHandler.BringToFrontSource.NOTIFICATION);
+                        targetTabId, IntentHandler.BringToFrontSource.NOTIFICATION);
         intent.putExtra(ActorNotificationFactory.EXTRA_SHOW_ACTOR_CONTROL, true);
         if (ChromeFeatureList.sActorNotificationIntentRouting.isEnabled()
-                && !TextUtils.isEmpty(task.getGlicConversationId())) {
-            intent.putExtra(
-                    GlicIntentConstants.EXTRA_CONVERSATION_ID, task.getGlicConversationId());
+                && !TextUtils.isEmpty(glicConversationId)) {
+            intent.putExtra(GlicIntentConstants.EXTRA_CONVERSATION_ID, glicConversationId);
         }
-        intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, task.getId());
-        intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, task.getState());
+        intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, taskId);
+        intent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, taskState);
         return intent;
     }
 

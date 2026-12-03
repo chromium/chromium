@@ -15,6 +15,7 @@ import org.chromium.chrome.browser.actor.ActorTask;
 import org.chromium.chrome.browser.actor.ActorTaskState;
 import org.chromium.chrome.browser.actor.ActorUtils;
 import org.chromium.chrome.browser.actor.ui.R;
+import org.chromium.chrome.browser.tab.TabId;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -76,7 +77,7 @@ final class ActorNotificationConfig {
         public final int taskId;
         public final String title;
         public final @Nullable String stepProgressText;
-        public final int targetTabId;
+        public final @TabId int targetTabId;
         public final @Nullable String glicConversationId;
         public final @ActorTaskState int taskState;
         // Whether the task was experimentally triggered while
@@ -87,7 +88,7 @@ final class ActorNotificationConfig {
                 int taskId,
                 String title,
                 @Nullable String stepProgressText,
-                int targetTabId,
+                @TabId int targetTabId,
                 @Nullable String glicConversationId,
                 @ActorTaskState int taskState,
                 boolean isExperimentalTriggeringSilenceEnabled) {
@@ -512,6 +513,7 @@ final class ActorNotificationConfig {
     }
 
     /** Returns the tab the notification's routing intent brings to the front. */
+    @TabId
     int getTargetTabId() {
         return mTask.targetTabId;
     }

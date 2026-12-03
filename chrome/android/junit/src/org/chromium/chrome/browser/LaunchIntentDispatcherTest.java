@@ -1036,7 +1036,12 @@ public class LaunchIntentDispatcherTest {
                 GlicIntentConstants.EXTRA_CONVERSATION_ID, task.getGlicConversationId());
         bringToFront.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, task.getId());
         bringToFront.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_STATE, task.getState());
-        when(controller.createTrustedBringTabToFrontIntent(task)).thenReturn(bringToFront);
+        when(controller.createTrustedBringTabToFrontIntent(
+                        task.getId(),
+                        task.getTargetTabId(),
+                        task.getGlicConversationId(),
+                        task.getState()))
+                .thenReturn(bringToFront);
         return controller;
     }
 
@@ -1050,7 +1055,12 @@ public class LaunchIntentDispatcherTest {
 
         assertEquals(LaunchIntentDispatcher.Action.FINISH_ACTIVITY, result);
         assertEquals(Activity.RESULT_OK, shadowOf(mActivity).getResultCode());
-        verify(controller).createTrustedBringTabToFrontIntent(task);
+        verify(controller)
+                .createTrustedBringTabToFrontIntent(
+                        task.getId(),
+                        task.getTargetTabId(),
+                        task.getGlicConversationId(),
+                        task.getState());
         verify(mActorKeyedService, never()).addExternalTriggerPendingTask();
 
         Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
