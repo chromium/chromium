@@ -108,4 +108,13 @@ std::optional<std::u16string> FoldToOrdinaryWidth(std::u16string_view str) {
   return folded;
 }
 
+std::u16string_view TruncateUTF16ToCodeUnitSize(std::u16string_view str,
+                                                size_t max_code_units) {
+  if (str.size() <= max_code_units) {
+    return str;
+  }
+  U16_SET_CP_START(str, size_t{0}, max_code_units);
+  return str.substr(0, max_code_units);
+}
+
 }  // namespace base::i18n

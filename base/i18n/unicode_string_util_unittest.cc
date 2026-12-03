@@ -27,6 +27,11 @@ namespace base::i18n {
 
 namespace {
 
+// 4 UTF-16 code units: 'a', 2-unit emoji U+1F600 (0xD83D 0xDE00), and 'b'.
+constexpr std::u16string_view kAsciiAndEmoji = u"a\U0001F600b";
+constexpr char16_t kLeadSurrogate = 0xD83D;
+constexpr char16_t kTrailSurrogate = 0xDE00;
+
 std::u16string CodePointToUtf16(UChar32 c) {
   if (U_IS_BMP(c)) {
     return std::u16string(1, static_cast<char16_t>(c));
@@ -406,6 +411,78 @@ TEST(FoldToOrdinaryWidthTest, String) {
   EXPECT_EQ(FoldToOrdinaryWidth(between_unpaired),
             (std::u16string{0xD841, u'A', 0xDF0E}));
 #endif
+}
+
+// Tests basic length-limiting behavior for `TruncateUTF16ToCodeUnitSize`.
+TEST(UnicodeStringUtilTest, TruncateUTF16ToCodeUnitSize_BasicLimits) {
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(u"", 0), u"");
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(u"abc", 0), u"");
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(u"abc", 3), u"abc");
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(u"abc", 10), u"abc");
+  EXPECT_EQ(
+      TruncateUTF16ToCodeUnitSize(kAsciiAndEmoji, std::u16string_view::npos),
+      kAsciiAndEmoji);
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(u"abcdef", 3), u"abc");
+}
+
+// Tests that `TruncateUTF16ToCodeUnitSize` avoids splitting valid surrogate
+// pairs and does not read past a non-null-terminated view boundary.
+TEST(UnicodeStringUtilTest, TruncateUTF16ToCodeUnitSize_SurrogatePairs) {
+  // Splitting a surrogate pair stops before the lead surrogate.
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(kAsciiAndEmoji, 2), u"a");
+  // Cutting a leading surrogate pair to 1 code unit yields an empty view.
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(u"\U0001F600", 1), u"");
+  // Cutting right after a surrogate pair preserves the complete pair.
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(kAsciiAndEmoji, 3), u"a\U0001F600");
+  // A non-null-terminated view ending at a lead surrogate does not inspect the
+  // trailing surrogate sitting past the view's end in the backing buffer.
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(kAsciiAndEmoji.substr(0, 2), 2),
+            kAsciiAndEmoji.substr(0, 2));
+}
+
+// Tests that pre-existing unpaired and reversed surrogates are left untouched.
+TEST(UnicodeStringUtilTest, TruncateUTF16ToCodeUnitSize_UnpairedSurrogates) {
+  // Leading trail surrogate with limit 0 exercises the `i > 0` boundary guard.
+  const std::u16string leading_trail = {kTrailSurrogate, u'a'};
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(leading_trail, 0), u"");
+
+  const std::u16string unpaired_lead = {u'a', kLeadSurrogate, u'b'};
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(unpaired_lead, 3), unpaired_lead);
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(unpaired_lead, 2),
+            (std::u16string{u'a', kLeadSurrogate}));
+
+  const std::u16string unpaired_trail = {u'a', kTrailSurrogate, u'b'};
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(unpaired_trail, 2),
+            (std::u16string{u'a', kTrailSurrogate}));
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(unpaired_trail, 1), u"a");
+
+  const std::u16string reversed_surrogates = {kTrailSurrogate, kLeadSurrogate};
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(reversed_surrogates, 1),
+            std::u16string{kTrailSurrogate});
+}
+
+// Tests that adjacent unpaired and paired surrogates only back up across valid
+// pairs.
+TEST(UnicodeStringUtilTest, TruncateUTF16ToCodeUnitSize_AdjacentSurrogates) {
+  const std::u16string lead_before_pair = {kLeadSurrogate, kLeadSurrogate,
+                                           kTrailSurrogate};
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(lead_before_pair, 2),
+            std::u16string{kLeadSurrogate});
+
+  const std::u16string pair_before_trail = {kLeadSurrogate, kTrailSurrogate,
+                                            kTrailSurrogate};
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(pair_before_trail, 2),
+            (std::u16string{kLeadSurrogate, kTrailSurrogate}));
+}
+
+// Tests that embedded NUL code units are preserved across truncation.
+TEST(UnicodeStringUtilTest, TruncateUTF16ToCodeUnitSize_EmbeddedNul) {
+  constexpr std::u16string_view kWithNul =
+      base::MakeStringViewWithNulChars(u"a\0\U0001F600b");
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(kWithNul, 3),
+            base::MakeStringViewWithNulChars(u"a\0"));
+  EXPECT_EQ(TruncateUTF16ToCodeUnitSize(kWithNul, 4),
+            base::MakeStringViewWithNulChars(u"a\0\U0001F600"));
 }
 
 }  // namespace base::i18n

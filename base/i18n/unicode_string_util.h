@@ -5,12 +5,14 @@
 #ifndef BASE_I18N_UNICODE_STRING_UTIL_H_
 #define BASE_I18N_UNICODE_STRING_UTIL_H_
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <optional>
 #include <string>
 #include <string_view>
 
+#include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/i18n/base_i18n_export.h"
 
@@ -60,6 +62,14 @@ BASE_I18N_EXPORT bool RemoveUnicodeControlAndFormat(std::u16string& str);
 // case a modified string is returned even if no width folding occurred).
 BASE_I18N_EXPORT std::optional<std::u16string> FoldToOrdinaryWidth(
     std::u16string_view str);
+
+// Truncates `str` to at most `max_code_units` UTF-16 code units without
+// splitting a valid surrogate pair (stopping before the lead surrogate if a
+// pair would be split). Operates on code-point boundaries only, not grapheme
+// clusters; pre-existing unpaired surrogates are left untouched.
+[[nodiscard]] BASE_I18N_EXPORT std::u16string_view TruncateUTF16ToCodeUnitSize(
+    std::u16string_view str LIFETIME_BOUND,
+    size_t max_code_units);
 
 }  // namespace base::i18n
 
