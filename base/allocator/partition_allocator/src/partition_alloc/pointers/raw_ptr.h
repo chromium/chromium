@@ -7,6 +7,7 @@
 #ifndef PARTITION_ALLOC_POINTERS_RAW_PTR_H_
 #define PARTITION_ALLOC_POINTERS_RAW_PTR_H_
 
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -64,6 +65,8 @@ class TextureLayerImpl;
 namespace base::internal {
 class DelayTimerBase;
 class JobTaskSource;
+template <typename T>
+struct RawPtrLookupHelper;
 }  // namespace base::internal
 namespace base::test {
 struct RawPtrCountingImplForTest;
@@ -990,6 +993,20 @@ class PA_TRIVIAL_ABI PA_GSL_POINTER raw_ptr {
                                                     const raw_ptr& rhs) {
     return !!rhs;  // Use !! otherwise the costly implicit cast will be used.
   }
+  // Provide ordering with `std::nullptr_t` using `std::compare_three_way`
+  // (total pointer order) so expressions like `nullptr < ptr` (used by
+  // libc++'s `std::set` when lowering `std::less<raw_ptr<T>>` to `std::less<>`)
+  // use `GetForComparison()` instead of falling back to `operator T*()`.
+  PA_ALWAYS_INLINE friend constexpr auto operator<=>(const raw_ptr& lhs,
+                                                     std::nullptr_t) {
+    return std::compare_three_way{}(lhs.GetForComparison(),
+                                    static_cast<T*>(nullptr));
+  }
+  PA_ALWAYS_INLINE friend constexpr auto operator<=>(std::nullptr_t,
+                                                     const raw_ptr& rhs) {
+    return std::compare_three_way{}(static_cast<T*>(nullptr),
+                                    rhs.GetForComparison());
+  }
 
   PA_ALWAYS_INLINE friend constexpr void swap(raw_ptr& lhs,
                                               raw_ptr& rhs) noexcept {
@@ -1034,6 +1051,9 @@ class PA_TRIVIAL_ABI PA_GSL_POINTER raw_ptr {
 
   template <typename U, base::RawPtrTraits R>
   friend class raw_ptr;
+
+  template <typename U>
+  friend struct internal::RawPtrLookupHelper;
 };
 
 template <typename U, typename V, RawPtrTraits Traits1, RawPtrTraits Traits2>
@@ -1058,6 +1078,27 @@ template <typename T>
 inline constexpr bool IsRawPtr = false;
 template <typename T, RawPtrTraits Traits>
 inline constexpr bool IsRawPtr<raw_ptr<T, Traits>> = true;
+
+namespace internal {
+
+// Shared by std::less, std::hash, and std::equal_to specializations on
+// raw_ptr<T, Traits>. Exists as a single friended helper so all three functors
+// can unwrap via private GetForComparison() (avoiding dangling-pointer checks
+// on lookup) and normalize any compatible pointer key (raw_ptr with different
+// traits or derived type, const T*, nullptr) to `const T*` with identical
+// overload resolution and multiple-inheritance pointer adjustment.
+template <typename T>
+struct RawPtrLookupHelper {
+  template <typename U, RawPtrTraits Traits>
+    requires(std::is_convertible_v<U*, const T*>)
+  static constexpr const T* ToPtr(const raw_ptr<U, Traits>& ptr) {
+    return ptr.GetForComparison();
+  }
+
+  static constexpr const T* ToPtr(const T* ptr) { return ptr; }
+};
+
+}  // namespace internal
 
 template <typename T>
 inline constexpr bool IsRawPtrMayDangle = false;
@@ -1192,40 +1233,53 @@ using MayBeDangling = base::raw_ptr<T, Traits | base::RawPtrTraits::kMayDangle>;
 namespace std {
 
 // Override so set/map lookups do not create extra raw_ptr. This also allows
-// dangling pointers to be used for lookup.
+// dangling pointers, const pointers, and different RawPtrTraits to be used for
+// lookup.
 template <typename T, base::RawPtrTraits Traits>
 struct less<raw_ptr<T, Traits>> {
   using Impl = typename raw_ptr<T, Traits>::Impl;
+  using Helper = base::internal::RawPtrLookupHelper<T>;
   using is_transparent = void;
 
-  bool operator()(const raw_ptr<T, Traits>& lhs,
-                  const raw_ptr<T, Traits>& rhs) const {
+  template <typename L, typename R>
+    requires requires(const L& l, const R& r) {
+      Helper::ToPtr(l);
+      Helper::ToPtr(r);
+    }
+  constexpr bool operator()(const L& lhs, const R& rhs) const {
     Impl::IncrementLessCountForTest();
-    return lhs < rhs;
-  }
-
-  bool operator()(T* lhs, const raw_ptr<T, Traits>& rhs) const {
-    Impl::IncrementLessCountForTest();
-    return lhs < rhs;
-  }
-
-  bool operator()(const raw_ptr<T, Traits>& lhs, T* rhs) const {
-    Impl::IncrementLessCountForTest();
-    return lhs < rhs;
+    return less<const T*>()(Helper::ToPtr(lhs), Helper::ToPtr(rhs));
   }
 };
 
-// Override so flat_hash_set/flat_hash_map lookups do not create extra raw_ptr.
-// This also allows dangling pointers to be used for lookup.
+// Override so unordered_set/unordered_map lookups do not create extra raw_ptr.
+// This also allows dangling pointers, const pointers, and different
+// RawPtrTraits to be used for lookup.
 template <typename T, base::RawPtrTraits Traits>
 struct hash<raw_ptr<T, Traits>> {
+  using Helper = base::internal::RawPtrLookupHelper<T>;
   using is_transparent = void;
 
-  size_t operator()(const raw_ptr<T, Traits>& ptr) const {
-    return hash<T*>()(ptr.get());
+  template <typename U>
+    requires requires(const U& u) { Helper::ToPtr(u); }
+  size_t operator()(const U& ptr) const {
+    return hash<const T*>()(Helper::ToPtr(ptr));
   }
+};
 
-  size_t operator()(T* ptr) const { return hash<T*>()(ptr); }
+template <typename T, base::RawPtrTraits Traits>
+struct equal_to<raw_ptr<T, Traits>> {
+  using Helper = base::internal::RawPtrLookupHelper<T>;
+  using is_transparent = void;
+
+  template <typename L, typename R>
+    requires requires(const L& l, const R& r) {
+      Helper::ToPtr(l);
+      Helper::ToPtr(r);
+    }
+  constexpr bool operator()(const L& lhs, const R& rhs) const {
+    return Helper::ToPtr(lhs) == Helper::ToPtr(rhs);
+  }
 };
 
 // Define for cases where raw_ptr<T> holds a pointer to an array of type T.

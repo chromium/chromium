@@ -6,14 +6,18 @@
 
 #include <array>
 #include <climits>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <variant>
 
@@ -1267,6 +1271,129 @@ TEST_F(RawPtrTest, SetLookupUsesGetForComparison) {
                   .get_for_comparison_cnt = 2,
                   // The comparisons above can be reused.
                   .wrapped_ptr_less_cnt = 0,
+              }),
+              CountersMatch());
+}
+
+TEST_F(RawPtrTest, ContainerTransparentLookup) {
+  int x = 123;
+  int y = 456;
+  const int* const_ptr = &x;
+  CountingRawPtr<int> mut_ptr(&x);
+  CountingRawPtrMayDangle<int> may_dangle_ptr(&x);
+
+  std::set<CountingRawPtr<int>> ordered_set;
+  ordered_set.emplace(&x);
+  ordered_set.emplace(nullptr);
+
+  std::map<CountingRawPtr<int>, int> ordered_map;
+  ordered_map.emplace(&x, 42);
+  ordered_map.emplace(nullptr, 99);
+
+  std::unordered_set<CountingRawPtr<int>> set;
+  set.emplace(&x);
+  set.emplace(nullptr);
+
+  std::unordered_map<CountingRawPtr<int>, int> map;
+  map.emplace(&x, 42);
+  map.emplace(nullptr, 99);
+
+  std::unordered_set<CountingRawPtr<const int>> const_set;
+  const_set.emplace(&x);
+
+  struct BaseA {
+    int a = 1;
+  };
+  struct BaseB {
+    int b = 2;
+  };
+  struct MultiDerived : BaseA, BaseB {};
+  MultiDerived derived;
+  CountingRawPtr<MultiDerived> derived_ptr(&derived);
+  ASSERT_NE(static_cast<const void*>(&derived),
+            static_cast<const void*>(static_cast<BaseB*>(&derived)));
+
+  std::set<CountingRawPtr<BaseB>> base_ordered_set;
+  base_ordered_set.emplace(&derived);
+  std::unordered_set<CountingRawPtr<BaseB>> base_set;
+  base_set.emplace(&derived);
+
+  RawPtrCountingImpl::ClearCounters();
+  EXPECT_TRUE(ordered_set.contains(&x));
+  EXPECT_FALSE(ordered_set.contains(&y));
+  EXPECT_TRUE(ordered_set.contains(const_ptr));
+  EXPECT_TRUE(ordered_set.contains(may_dangle_ptr));
+  EXPECT_TRUE(ordered_set.contains(nullptr));
+  EXPECT_EQ(ordered_map.find(&x)->second, 42);
+  EXPECT_EQ(ordered_map.find(&y), ordered_map.end());
+  EXPECT_EQ(ordered_map.find(const_ptr)->second, 42);
+  EXPECT_EQ(ordered_map.find(may_dangle_ptr)->second, 42);
+  EXPECT_EQ(ordered_map.find(nullptr)->second, 99);
+  EXPECT_TRUE(set.contains(&x));
+  EXPECT_FALSE(set.contains(&y));
+  EXPECT_TRUE(set.contains(const_ptr));
+  EXPECT_TRUE(set.contains(may_dangle_ptr));
+  EXPECT_TRUE(set.contains(nullptr));
+  EXPECT_EQ(map.find(&x)->second, 42);
+  EXPECT_EQ(map.find(&y), map.end());
+  EXPECT_EQ(map.find(const_ptr)->second, 42);
+  EXPECT_EQ(map.find(may_dangle_ptr)->second, 42);
+  EXPECT_EQ(map.find(nullptr)->second, 99);
+  EXPECT_TRUE(const_set.contains(&x));
+  EXPECT_TRUE(const_set.contains(mut_ptr));
+  EXPECT_TRUE(base_ordered_set.contains(&derived));
+  EXPECT_TRUE(base_ordered_set.contains(derived_ptr));
+  EXPECT_TRUE(base_set.contains(&derived));
+  EXPECT_TRUE(base_set.contains(derived_ptr));
+  EXPECT_THAT((CountingRawPtrExpectations{
+                  .wrap_raw_ptr_cnt = 0,
+                  .get_for_dereference_cnt = 0,
+                  .get_for_extraction_cnt = 0,
+              }),
+              CountersMatch());
+
+  // Homogeneous-pair calls, concept checks, and constexpr evaluation.
+  static_assert(std::equivalence_relation<std::equal_to<raw_ptr<int>>,
+                                          raw_ptr<int>, int*>);
+  static_assert(
+      std::strict_weak_order<std::less<raw_ptr<int>>, raw_ptr<int>, int*>);
+  EXPECT_TRUE(std::equal_to<raw_ptr<int>>{}(&x, &x));
+  EXPECT_FALSE(std::equal_to<raw_ptr<int>>{}(&x, &y));
+  EXPECT_TRUE(
+      std::equal_to<raw_ptr<const int>>{}(raw_ptr<int>(&x), raw_ptr<int>(&x)));
+  EXPECT_TRUE(std::equal_to<raw_ptr<BaseB>>{}(raw_ptr<MultiDerived>(&derived),
+                                              raw_ptr<MultiDerived>(&derived)));
+  constexpr raw_ptr<int> kNullPtr(nullptr);
+  static_assert(std::equal_to<raw_ptr<int>>{}(kNullPtr, nullptr));
+  static_assert(!std::less<raw_ptr<int>>{}(kNullPtr, nullptr));
+
+  // Unrelated pointer types are rejected.
+  static_assert(!std::is_invocable_v<std::hash<raw_ptr<int>>, double*>);
+  static_assert(!std::is_invocable_v<std::hash<raw_ptr<int>>, raw_ptr<double>>);
+  static_assert(
+      !std::is_invocable_v<std::equal_to<raw_ptr<int>>, raw_ptr<int>, double*>);
+  static_assert(
+      !std::is_invocable_v<std::less<raw_ptr<BaseB>>, raw_ptr<BaseB>, BaseA*>);
+
+  // Lookup with an actually dangling MayDangle pointer does not extract.
+  auto owned = std::make_unique<int>(7);
+  int* dangling_raw = owned.get();
+  CountingRawPtrMayDangle<int> dangling_ptr(dangling_raw);
+  std::set<CountingRawPtrMayDangle<int>> dangling_ordered_set;
+  dangling_ordered_set.emplace(dangling_raw);
+  std::unordered_set<CountingRawPtrMayDangle<int>> dangling_set;
+  dangling_set.emplace(dangling_raw);
+  owned.reset();
+
+  RawPtrCountingImpl::ClearCounters();
+  EXPECT_TRUE(dangling_ordered_set.contains(dangling_raw));
+  EXPECT_TRUE(dangling_ordered_set.contains(dangling_ptr));
+  EXPECT_TRUE(dangling_set.contains(dangling_raw));
+  EXPECT_TRUE(dangling_set.contains(dangling_ptr));
+  EXPECT_THAT((CountingRawPtrExpectations{
+                  .wrap_raw_ptr_cnt = 0,
+                  .get_for_dereference_cnt = 0,
+                  .get_for_extraction_cnt = 0,
               }),
               CountersMatch());
 }

@@ -4,8 +4,14 @@
 
 #include "partition_alloc/pointers/raw_ref.h"
 
+#include <concepts>
 #include <functional>
+#include <map>
+#include <set>
+#include <string>
 #include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
 
 #include "base/test/gtest_util.h"
 #include "partition_alloc/buildflags.h"
@@ -976,6 +982,112 @@ TEST(RawRef, OperatorsUseGetForComparison) {
                   .get_for_comparison_cnt = 12,
               }),
               CountersMatch());
+}
+
+TEST(RawRef, ContainerTransparentLookup) {
+  int x = 123;
+  int y = 456;
+  const int& const_ref = x;
+  CountingRawRef<int> mut_ref(x);
+  CountingRawRefMayDangle<int> may_dangle_ref(x);
+
+  std::set<CountingRawRef<int>> ordered_set;
+  ordered_set.emplace(x);
+
+  std::map<CountingRawRef<int>, int> ordered_map;
+  ordered_map.emplace(x, 42);
+
+  std::unordered_set<CountingRawRef<int>> set;
+  set.emplace(x);
+
+  std::unordered_map<CountingRawRef<int>, int> map;
+  map.emplace(x, 42);
+
+  std::unordered_set<CountingRawRef<const int>> const_set;
+  const_set.emplace(x);
+
+  struct BaseA {
+    int a = 1;
+  };
+  struct BaseB {
+    int b = 2;
+  };
+  struct MultiDerived : BaseA, BaseB {};
+  MultiDerived derived;
+  CountingRawRef<MultiDerived> derived_ref(derived);
+  ASSERT_NE(static_cast<const void*>(&derived),
+            static_cast<const void*>(static_cast<BaseB*>(&derived)));
+
+  std::set<CountingRawRef<BaseB>> base_ordered_set;
+  base_ordered_set.emplace(derived);
+  std::unordered_set<CountingRawRef<BaseB>> base_set;
+  base_set.emplace(derived);
+
+  RawPtrCountingImpl::ClearCounters();
+  EXPECT_TRUE(ordered_set.contains(x));
+  EXPECT_FALSE(ordered_set.contains(y));
+  EXPECT_TRUE(ordered_set.contains(const_ref));
+  EXPECT_TRUE(ordered_set.contains(may_dangle_ref));
+  EXPECT_EQ(ordered_map.find(x)->second, 42);
+  EXPECT_EQ(ordered_map.find(y), ordered_map.end());
+  EXPECT_EQ(ordered_map.find(const_ref)->second, 42);
+  EXPECT_EQ(ordered_map.find(may_dangle_ref)->second, 42);
+  EXPECT_TRUE(set.contains(x));
+  EXPECT_FALSE(set.contains(y));
+  EXPECT_TRUE(set.contains(const_ref));
+  EXPECT_TRUE(set.contains(may_dangle_ref));
+  EXPECT_EQ(map.find(x)->second, 42);
+  EXPECT_EQ(map.find(y), map.end());
+  EXPECT_EQ(map.find(const_ref)->second, 42);
+  EXPECT_EQ(map.find(may_dangle_ref)->second, 42);
+  EXPECT_TRUE(const_set.contains(x));
+  EXPECT_TRUE(const_set.contains(mut_ref));
+  EXPECT_TRUE(base_ordered_set.contains(derived));
+  EXPECT_TRUE(base_ordered_set.contains(derived_ref));
+  EXPECT_TRUE(base_set.contains(derived));
+  EXPECT_TRUE(base_set.contains(derived_ref));
+  EXPECT_THAT((CountingRawPtrExpectations{
+                  .wrap_raw_ptr_cnt = 0,
+                  .get_for_dereference_cnt = 0,
+                  .get_for_extraction_cnt = 0,
+              }),
+              CountersMatch());
+
+  // Homogeneous-pair calls, concept checks, and constexpr evaluation.
+  static_assert(std::equivalence_relation<std::equal_to<raw_ref<int>>,
+                                          raw_ref<int>, int&>);
+  static_assert(
+      std::strict_weak_order<std::less<raw_ref<int>>, raw_ref<int>, int&>);
+  EXPECT_TRUE(
+      std::equal_to<raw_ref<const int>>{}(raw_ref<int>(x), raw_ref<int>(x)));
+  EXPECT_FALSE(
+      std::less<raw_ref<const int>>{}(raw_ref<int>(x), raw_ref<int>(x)));
+  EXPECT_TRUE(std::equal_to<raw_ref<BaseB>>{}(raw_ref<MultiDerived>(derived),
+                                              raw_ref<MultiDerived>(derived)));
+  EXPECT_FALSE(std::less<raw_ref<BaseB>>{}(raw_ref<MultiDerived>(derived),
+                                           raw_ref<MultiDerived>(derived)));
+  static_assert([] {
+    int arr[2] = {1, 2};
+    return std::equal_to<raw_ref<int>>{}(arr[0], arr[0]) &&
+           std::less<raw_ref<int>>{}(arr[0], arr[1]);
+  }());
+
+  // Reject implicit conversions and direct non-raw_ref rvalue calls (note:
+  // container APIs like std::set::contains take const K&, so exact-type
+  // temporaries still bind as lvalues there).
+  static_assert(
+      !std::is_invocable_v<std::hash<raw_ref<std::string>>, const char (&)[6]>);
+  static_assert(!std::is_invocable_v<std::hash<raw_ref<int>>, short&>);
+  static_assert(!std::is_invocable_v<std::hash<raw_ref<int>>, int&&>);
+  static_assert(
+      !std::is_invocable_v<std::equal_to<raw_ref<int>>, raw_ref<int>, int&&>);
+  static_assert(
+      !std::is_invocable_v<std::equal_to<raw_ref<int>>, raw_ref<int>, short&>);
+  static_assert(
+      !std::is_invocable_v<std::less<raw_ref<int>>, raw_ref<int>, int&&>);
+  static_assert(
+      !std::is_invocable_v<std::less<raw_ref<int>>, raw_ref<int>, short&>);
+  static_assert(std::is_invocable_v<std::hash<raw_ref<int>>, raw_ref<int>&&>);
 }
 
 TEST(RawRef, CrossKindConversion) {

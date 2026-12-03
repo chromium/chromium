@@ -8,6 +8,7 @@
 #define PARTITION_ALLOC_POINTERS_RAW_REF_H_
 
 #include <compare>
+#include <functional>
 #include <memory>
 #include <type_traits>
 #include <utility>
@@ -18,6 +19,11 @@
 #include "partition_alloc/pointers/raw_ptr.h"
 
 namespace base {
+
+namespace internal {
+template <typename T>
+struct RawRefLookupHelper;
+}  // namespace internal
 
 template <class T, RawPtrTraits Traits>
 class raw_ref;
@@ -270,6 +276,9 @@ class PA_TRIVIAL_ABI PA_GSL_POINTER raw_ref {
   template <class U, RawPtrTraits R>
   friend class raw_ref;
 
+  template <typename U>
+  friend struct internal::RawRefLookupHelper;
+
   Inner inner_;
 };
 
@@ -313,6 +322,37 @@ struct RemoveRawRef<raw_ref<T, Traits>> {
 template <typename T>
 using RemoveRawRefT = typename RemoveRawRef<T>::type;
 
+namespace internal {
+
+// Shared by std::less, std::hash, and std::equal_to specializations on
+// raw_ref<T, Traits>. Exists as a single friended helper so all three functors
+// can access `inner_` via GetForComparison() (without dereferencing) and
+// normalize compatible lvalue reference keys to `const T*` while rejecting
+// implicit conversions and direct non-raw_ref rvalue calls (note: container
+// APIs like `std::set::contains(const K&)` still bind exact-type temporaries
+// to `const K&` before invoking the functor).
+template <typename T>
+struct RawRefLookupHelper {
+  template <typename U, RawPtrTraits Traits>
+    requires(std::is_convertible_v<U*, const T*>)
+  static constexpr const T* ToPtr(const raw_ref<U, Traits>& ref) {
+    PA_RAW_PTR_CHECK(ref.inner_);  // Catch use-after-move.
+    return RawPtrLookupHelper<T>::ToPtr(ref.inner_);
+  }
+
+  template <typename U>
+    requires(!IsRawRef<U> && std::is_convertible_v<U*, const T*>)
+  static constexpr const T* ToPtr(const U& ref) {
+    return std::addressof(ref);
+  }
+
+  template <typename U>
+    requires(!IsRawRef<std::remove_cvref_t<U>>)
+  static const T* ToPtr(const U&&) = delete;
+};
+
+}  // namespace internal
+
 }  // namespace base
 
 using base::raw_ref;
@@ -324,27 +364,54 @@ auto ToRawRef(T& ref) {
 
 namespace std {
 
-// Override so set/map lookups do not create extra raw_ref. This also
-// allows C++ references to be used for lookup.
+// Override so set/map lookups do not create extra raw_ref. This also allows
+// C++ references and different RawPtrTraits to be used for lookup.
 template <typename T, base::RawPtrTraits Traits>
 struct less<raw_ref<T, Traits>> {
   using Impl = typename raw_ref<T, Traits>::Impl;
+  using Helper = base::internal::RawRefLookupHelper<T>;
   using is_transparent = void;
 
-  bool operator()(const raw_ref<T, Traits>& lhs,
-                  const raw_ref<T, Traits>& rhs) const {
+  template <typename L, typename R>
+    requires requires(L&& l, R&& r) {
+      Helper::ToPtr(std::forward<L>(l));
+      Helper::ToPtr(std::forward<R>(r));
+    }
+  constexpr bool operator()(L&& lhs, R&& rhs) const {
     Impl::IncrementLessCountForTest();
-    return lhs < rhs;
+    return less<const T*>()(Helper::ToPtr(std::forward<L>(lhs)),
+                            Helper::ToPtr(std::forward<R>(rhs)));
   }
+};
 
-  bool operator()(T& lhs, const raw_ref<T, Traits>& rhs) const {
-    Impl::IncrementLessCountForTest();
-    return lhs < rhs;
+// Override so unordered_set/unordered_map lookups do not create extra raw_ref.
+// This also allows C++ references and different RawPtrTraits to be used for
+// lookup.
+template <typename T, base::RawPtrTraits Traits>
+struct hash<raw_ref<T, Traits>> {
+  using Helper = base::internal::RawRefLookupHelper<T>;
+  using is_transparent = void;
+
+  template <typename U>
+    requires requires(U&& u) { Helper::ToPtr(std::forward<U>(u)); }
+  size_t operator()(U&& ref) const {
+    return hash<const T*>()(Helper::ToPtr(std::forward<U>(ref)));
   }
+};
 
-  bool operator()(const raw_ref<T, Traits>& lhs, T& rhs) const {
-    Impl::IncrementLessCountForTest();
-    return lhs < rhs;
+template <typename T, base::RawPtrTraits Traits>
+struct equal_to<raw_ref<T, Traits>> {
+  using Helper = base::internal::RawRefLookupHelper<T>;
+  using is_transparent = void;
+
+  template <typename L, typename R>
+    requires requires(L&& l, R&& r) {
+      Helper::ToPtr(std::forward<L>(l));
+      Helper::ToPtr(std::forward<R>(r));
+    }
+  constexpr bool operator()(L&& lhs, R&& rhs) const {
+    return Helper::ToPtr(std::forward<L>(lhs)) ==
+           Helper::ToPtr(std::forward<R>(rhs));
   }
 };
 
