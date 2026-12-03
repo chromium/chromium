@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -17,7 +18,9 @@
 #include "third_party/blink/renderer/core/html/html_collection.h"
 #include "third_party/blink/renderer/core/html/html_div_element.h"
 #include "third_party/blink/renderer/core/html/html_slot_element.h"
+#include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
+#include "third_party/blink/renderer/platform/graphics/color.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
@@ -445,6 +448,100 @@ TEST_F(SlotAssignmentTest, AssignedSlotForBindingDoesNotRecalc) {
   manual_root.AppendChild(s3);
   EXPECT_EQ(s3, c3->assignedSlotForBinding());
   EXPECT_TRUE(manual_root.NeedsSlotAssignmentRecalc());
+}
+
+TEST_F(SlotAssignmentTest, NestedSlotChangeDoesNotDirtyInnerShadowRoot) {
+  SetBody(R"HTML(
+    <div id="host1">
+      <template shadowrootmode="open">
+        <div id="host2">
+          <template shadowrootmode="open">
+            <style>
+              slot { color: rgb(255, 0, 0); }
+              slot:has-slotted { color: rgb(0, 128, 0); }
+            </style>
+            <slot id="slot2"></slot>
+          </template>
+          <slot id="slot1"></slot>
+        </div>
+      </template>
+    </div>
+  )HTML");
+
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+
+  Element* host1 = GetDocument().getElementById(AtomicString("host1"));
+  ShadowRoot* root1 = host1->GetShadowRoot();
+  Element* host2 = root1->getElementById(AtomicString("host2"));
+  ShadowRoot* root2 = host2->GetShadowRoot();
+  auto* slot1 =
+      To<HTMLSlotElement>(root1->getElementById(AtomicString("slot1")));
+  auto* slot2 =
+      To<HTMLSlotElement>(root2->getElementById(AtomicString("slot2")));
+
+  EXPECT_FALSE(root1->NeedsSlotAssignmentRecalc());
+  EXPECT_FALSE(root2->NeedsSlotAssignmentRecalc());
+  EXPECT_EQ(Color(255, 0, 0), slot2->GetComputedStyle()->VisitedDependentColor(
+                                  GetCSSPropertyColor()));
+
+  // Appending a child to host1 dirties root1, but should not dirty root2
+  // because slot2's direct assigned nodes ([slot1]) did not change.
+  auto* child = MakeGarbageCollected<HTMLDivElement>(GetDocument());
+  host1->appendChild(child);
+  EXPECT_TRUE(root1->NeedsSlotAssignmentRecalc());
+  EXPECT_FALSE(root2->NeedsSlotAssignmentRecalc());
+
+  // Reading slot2's direct assigned nodes does not trigger recalc of root1.
+  EXPECT_EQ(1u, slot2->AssignedNodes().size());
+  EXPECT_EQ(slot1, slot2->AssignedNodes()[0]);
+  EXPECT_TRUE(root1->NeedsSlotAssignmentRecalc());
+
+  // Lifecycle update recalculates root1 and updates :has-slotted on slot2.
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(root1->NeedsSlotAssignmentRecalc());
+  EXPECT_FALSE(root2->NeedsSlotAssignmentRecalc());
+  EXPECT_EQ(1u, slot2->FlattenedAssignedNodes().size());
+  EXPECT_EQ(child, slot2->FlattenedAssignedNodes()[0]);
+  EXPECT_EQ(Color(0, 128, 0), slot2->GetComputedStyle()->VisitedDependentColor(
+                                  GetCSSPropertyColor()));
+
+  // Removing the child again dirties only root1 and invalidates :has-slotted.
+  child->remove();
+  EXPECT_TRUE(root1->NeedsSlotAssignmentRecalc());
+  EXPECT_FALSE(root2->NeedsSlotAssignmentRecalc());
+
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(slot2->FlattenedAssignedNodes().empty());
+  EXPECT_EQ(Color(255, 0, 0), slot2->GetComputedStyle()->VisitedDependentColor(
+                                  GetCSSPropertyColor()));
+}
+
+TEST_F(SlotAssignmentTest, InsertedSlotWithFallbackDirtiesOwnShadowRoot) {
+  SetBody(R"HTML(
+    <div id="host1">
+      <template shadowrootmode="open"></template>
+    </div>
+  )HTML");
+
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+
+  Element* host1 = GetDocument().getElementById(AtomicString("host1"));
+  ShadowRoot* root1 = host1->GetShadowRoot();
+
+  EXPECT_FALSE(root1->NeedsSlotAssignmentRecalc());
+
+  // Inserting a <slot> with fallback content (and no assigned host children)
+  // calls DidSlotChange(kSuppressSlotChangeEvent) via
+  // CheckFallbackAfterInsertedIntoShadowTree(), which must still dirty root1.
+  auto* slot1 = MakeGarbageCollected<HTMLSlotElement>(GetDocument());
+  auto* fallback = MakeGarbageCollected<HTMLDivElement>(GetDocument());
+  slot1->appendChild(fallback);
+  root1->AppendChild(slot1);
+  EXPECT_TRUE(root1->NeedsSlotAssignmentRecalc());
+
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(root1->NeedsSlotAssignmentRecalc());
+  EXPECT_EQ(fallback, FlatTreeTraversal::FirstChild(*slot1));
 }
 
 }  // namespace blink

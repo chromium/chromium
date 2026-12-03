@@ -713,14 +713,14 @@ void HTMLSlotElement::NotifySlottedNodesOfFlatTreeChange(
 void HTMLSlotElement::DidSlotChangeAfterRemovedFromShadowTree() {
   DCHECK(!ContainingShadowRoot());
   EnqueueSlotChangeEvent();
-  CheckSlotChange(SlotChangeType::kSuppressSlotChangeEvent);
+  CheckSlotChange(SlotChangeType::kNestedSlotChange);
 }
 
 void HTMLSlotElement::DidSlotChangeAfterRenaming() {
   DCHECK(SupportsAssignment());
   EnqueueSlotChangeEvent();
   SetShadowRootNeedsAssignmentRecalc();
-  CheckSlotChange(SlotChangeType::kSuppressSlotChangeEvent);
+  CheckSlotChange(SlotChangeType::kNestedSlotChange);
 }
 
 void HTMLSlotElement::NotifySlottedNodesOfFlatTreeChangeNaive(
@@ -843,31 +843,34 @@ void HTMLSlotElement::SetShadowRootNeedsAssignmentRecalc() {
 void HTMLSlotElement::DidSlotChange(SlotChangeType slot_change_type) {
   DCHECK(SupportsAssignment());
   PseudoStateChanged(CSSSelector::kPseudoHasSlotted);
-  if (slot_change_type == SlotChangeType::kSignalSlotChangeEvent)
+  if (slot_change_type == SlotChangeType::kSignalSlotChangeEvent) {
     EnqueueSlotChangeEvent();
-  SetShadowRootNeedsAssignmentRecalc();
-  // Check slotchange recursively since this slotchange may cause another
-  // slotchange.
-  CheckSlotChange(SlotChangeType::kSuppressSlotChangeEvent);
+  }
+  if (slot_change_type != SlotChangeType::kNestedSlotChange) {
+    SetShadowRootNeedsAssignmentRecalc();
+  }
+  // Propagate to any enclosing slot so it can invalidate :has-slotted.
+  CheckSlotChange(SlotChangeType::kNestedSlotChange);
 }
 
 void HTMLSlotElement::CheckFallbackAfterInsertedIntoShadowTree() {
   DCHECK(SupportsAssignment());
   if (HasSlotableChild()) {
-    // We use kSuppress here because a slotchange event shouldn't be
-    // dispatched if a slot being inserted doesn't get any assigned
-    // node, but has a slotable child, according to DOM Standard.
+    // Call DidSlotChange() on `this` (using kSuppressSlotChangeEvent) because
+    // this slot's own shadow root needs assignment recalc to populate its
+    // fallback flat tree children, even though per DOM Standard no slotchange
+    // event should be dispatched. DidSlotChange() will still propagate
+    // kNestedSlotChange to any enclosing slot.
     DidSlotChange(SlotChangeType::kSuppressSlotChangeEvent);
   }
 }
 
 void HTMLSlotElement::CheckFallbackAfterRemovedFromShadowTree() {
   if (HasSlotableChild()) {
-    // Since a slot was removed from a shadow tree,
-    // we don't need to set dirty flag for a disconnected tree.
-    // However, we need to call CheckSlotChange because we might need to set a
-    // dirty flag for a shadow tree which a parent of the slot may host.
-    CheckSlotChange(SlotChangeType::kSuppressSlotChangeEvent);
+    // Since a slot was removed from a shadow tree, we don't need to dirty its
+    // old shadow tree, but any enclosing slot still needs :has-slotted
+    // invalidation.
+    CheckSlotChange(SlotChangeType::kNestedSlotChange);
   }
 }
 
