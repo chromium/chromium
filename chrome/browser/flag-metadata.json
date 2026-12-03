@@ -1391,6 +1391,11 @@
     "expiry_milestone": 143
   },
   {
+    "name": "autofill-pdf",
+    "owners": [ "perkowski@google.com", "//components/autofill/OWNERS" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "autofill-prefer-buy-now-pay-later-blocklists",
     "owners": [ "vinnypersky@google.com", "payments-autofill-team@google.com"],
     "expiry_milestone": 150

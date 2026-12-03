@@ -983,6 +983,10 @@ BASE_FEATURE(kAutofillParseMonthFromStringByWordBoundary,
 // TODO(crbug.com/354175563): Remove when launched.
 BASE_FEATURE(kAutofillPaymentsFieldSwapping, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// When enabled, Autofill offers to fill supported interactive PDF forms viewed
+// in the built-in PDF Viewer.
+BASE_FEATURE(kAutofillPdf, base::FEATURE_DISABLED_BY_DEFAULT);
+
 // If enabled, the user may be prompted a HaTS survey about the personalization
 // experience and the perceived trust they have in the features.
 // TODO(crbug.com/543741063): Transform to killswitch after some time.

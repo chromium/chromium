@@ -13589,6 +13589,7 @@ from previous Chrome versions.
   <int value="-439778992" label="VisualGuidedSetterDocking:enabled"/>
   <int value="-439728770" label="VidsAppExistingConsumerPreinstall:disabled"/>
   <int value="-439110184" label="AndroidWebAppLaunchHandler:disabled"/>
+  <int value="-438925991" label="AutofillPdf:disabled"/>
   <int value="-438799997" label="EnableAccountMenu:enabled"/>
   <int value="-438529902" label="CaptivePortalErrorPage:enabled"/>
   <int value="-438495497" label="enable-unsafe-swiftshader"/>
@@ -22343,6 +22344,7 @@ from previous Chrome versions.
   <int value="2141463681" label="enable-offer-upload-credit-cards"/>
   <int value="2142286279" label="ScreenSaverDuration:enabled"/>
   <int value="2142661816" label="AllowRemoteContextForNotifications:disabled"/>
+  <int value="2142856916" label="AutofillPdf:enabled"/>
   <int value="2142979536" label="EnableManualFallbacksFilling:disabled"/>
   <int value="2144581598" label="UpcomingSharingFeatures:enabled"/>
   <int value="2145007054"

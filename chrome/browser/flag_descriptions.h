@@ -1247,6 +1247,11 @@ inline constexpr char kAutofillPaymentsFieldSwappingDescription[] =
     "When enabled, swapping autofilled payment suggestions would result"
     "in overriding all of the payments fields with the swapped profile data";
 
+inline constexpr char kAutofillPdfName[] = "Autofill in PDFs";
+inline constexpr char kAutofillPdfDescription[] =
+    "When enabled, Autofill offers to fill supported interactive PDF forms "
+    "viewed in the built-in PDF Viewer.";
+
 inline constexpr char kAutofillPreferBuyNowPayLaterBlocklistsName[] =
     "Prefer blocklists instead of allowlists for Payments Autofill Buy Now Pay "
     "Later (BNPL)";

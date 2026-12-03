@@ -13875,6 +13875,12 @@ const FeatureEntry kFeatureEntries[] = {
      kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(ntp_features::kNtpThreadsRailBrandmarkOverlay)},
 
+#if BUILDFLAG(ENABLE_PDF)
+    {"autofill-pdf", flag_descriptions::kAutofillPdfName,
+     flag_descriptions::kAutofillPdfDescription, kOsDesktop,
+     FEATURE_VALUE_TYPE(autofill::features::kAutofillPdf)},
+#endif  // BUILDFLAG(ENABLE_PDF)
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag
