@@ -15,11 +15,17 @@ import android.util.SparseIntArray;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
+import org.jni_zero.JniRawPtr;
+import org.jni_zero.JniType;
+import org.jni_zero.JniTypeToken;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
+import org.chromium.base.ThreadUtils;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chromecast.media.AudioContentType;
 
 /**
@@ -28,16 +34,18 @@ import org.chromium.chromecast.media.AudioContentType;
  * used for voice calls, so use Android's STREAM_VOICE_CALL. The following mapping is used between
  * Cast's native AudioContentType and Android's internal stream types:
  *
- *   AudioContentType::kMedia         -> AudioManager.STREAM_MUSIC
- *   AudioContentType::kAlarm         -> AudioManager.STREAM_ALARM
- *   AudioContentType::kCommunication -> AudioManager.STREAM_SYSTEM
- *   AudioContentType::kOther         -> AudioManager.STREAM_VOICE_CALL
+ * <p>AudioContentType::kMedia -> AudioManager.STREAM_MUSIC AudioContentType::kAlarm ->
+ * AudioManager.STREAM_ALARM AudioContentType::kCommunication -> AudioManager.STREAM_SYSTEM
+ * AudioContentType::kOther -> AudioManager.STREAM_VOICE_CALL
  *
- * In addition it listens to volume and mute state changes broadcasted by the system via (hidden)
+ * <p>In addition it listens to volume and mute state changes broadcasted by the system via (hidden)
  * intents and reports detected changes back to the native volume controller code.
  */
 @JNINamespace("chromecast::media")
 class VolumeControl {
+    @JniType("::chromecast::media::VolumeControlAndroid")
+    interface NativeVolumeControlAndroid extends JniTypeToken {}
+
     /**
      * Helper class storing settings and reading/writing volume and mute settings from/to Android's
      * AudioManager.
@@ -138,7 +146,7 @@ class VolumeControl {
         ANDROID_TYPE_TO_CAST_TYPE_MAP = array;
     }
 
-    private final long mNativeVolumeControl;
+    private @Nullable JniRawPtr<NativeVolumeControlAndroid> mNativeVolumeControl;
 
     private final Context mContext;
 
@@ -158,17 +166,18 @@ class VolumeControl {
 
     /** Construction */
     @CalledByNative
-    static VolumeControl createVolumeControl(long nativeVolumeControl) {
+    static VolumeControl createVolumeControl(
+            JniRawPtr<NativeVolumeControlAndroid> nativeVolumeControl) {
         Log.i(TAG, "Creating new VolumeControl instance");
         return new VolumeControl(nativeVolumeControl);
     }
 
     /**
-     * Creates a new instance. The given cast type ids are used to create the
-     * settings array, mapping Cast's AudioContentType::{kMedia, kAlarm,
-     * kCommunication} to Android's AudioManager.STREAM_{MUSIC,ALARM,SYSTEM} settings.
+     * Creates a new instance. The given cast type ids are used to create the settings array,
+     * mapping Cast's AudioContentType::{kMedia, kAlarm, kCommunication} to Android's
+     * AudioManager.STREAM_{MUSIC,ALARM,SYSTEM} settings.
      */
-    private VolumeControl(long nativeVolumeControl) {
+    private VolumeControl(JniRawPtr<NativeVolumeControlAndroid> nativeVolumeControl) {
         mNativeVolumeControl = nativeVolumeControl;
 
         mContext = ContextUtils.getApplicationContext();
@@ -182,6 +191,18 @@ class VolumeControl {
         mSettings.append(AudioContentType.OTHER, new Settings(AudioManager.STREAM_VOICE_CALL));
 
         registerIntentListeners();
+    }
+
+    @CalledByNative
+    private void destroy() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    if (mNativeVolumeControl != null) {
+                        mContext.unregisterReceiver(mMediaEventIntentListener);
+                        mNativeVolumeControl.release();
+                        mNativeVolumeControl = null;
+                    }
+                });
     }
 
     /** Registers the intent listeners for volume and mute changes. */
@@ -217,14 +238,18 @@ class VolumeControl {
      * triggering the native callback function if changes are detected.
      */
     private void handleVolumeChange(int androidType) {
+        ThreadUtils.assertOnUiThread();
         int castType = ANDROID_TYPE_TO_CAST_TYPE_MAP.get(androidType);
         Settings s = mSettings.get(castType);
         if (s.refreshVolume()) {
+            float level = s.getVolumeLevel();
             if (DEBUG_LEVEL >= 1) {
-                Log.i(TAG, "New volume for castType " + castType + " is " + s.getVolumeLevel());
+                Log.i(TAG, "New volume for castType " + castType + " is " + level);
             }
-            VolumeControlJni.get()
-                    .onVolumeChange(mNativeVolumeControl, castType, s.getVolumeLevel());
+            if (mNativeVolumeControl == null) {
+                return;
+            }
+            VolumeControlJni.get().onVolumeChange(mNativeVolumeControl, castType, level);
         }
     }
 
@@ -233,13 +258,18 @@ class VolumeControl {
      * the native callback function if changes are detected.
      */
     private void handleMuteChange(int androidType) {
+        ThreadUtils.assertOnUiThread();
         int castType = ANDROID_TYPE_TO_CAST_TYPE_MAP.get(androidType);
         Settings s = mSettings.get(castType);
         if (s.refreshMuteState()) {
+            boolean isMuted = s.isMuted();
             if (DEBUG_LEVEL >= 1) {
-                Log.i(TAG, "New mute state for castType " + castType + " is " + s.isMuted());
+                Log.i(TAG, "New mute state for castType " + castType + " is " + isMuted);
             }
-            VolumeControlJni.get().onMuteChange(mNativeVolumeControl, castType, s.isMuted());
+            if (mNativeVolumeControl == null) {
+                return;
+            }
+            VolumeControlJni.get().onMuteChange(mNativeVolumeControl, castType, isMuted);
         }
     }
 
@@ -282,8 +312,8 @@ class VolumeControl {
 
     @NativeMethods
     interface Natives {
-        void onVolumeChange(long nativeVolumeControlAndroid, int type, float level);
+        void onVolumeChange(JniPtr<NativeVolumeControlAndroid> self, int type, float level);
 
-        void onMuteChange(long nativeVolumeControlAndroid, int type, boolean muted);
+        void onMuteChange(JniPtr<NativeVolumeControlAndroid> self, int type, boolean muted);
     }
 }

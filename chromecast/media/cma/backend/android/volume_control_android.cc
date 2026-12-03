@@ -22,6 +22,7 @@
 #include "base/no_destructor.h"
 #include "chromecast/base/init_command_line_shlib.h"
 #include "chromecast/chromecast_buildflags.h"
+#include "third_party/jni_zero/jni_zero.h"
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chromecast/media/cma/backend/android/audio_track_jni_headers/VolumeControl_jni.h"
 #include "chromecast/media/cma/backend/android/audio_track_jni_headers/VolumeMap_jni.h"
@@ -51,7 +52,7 @@ VolumeControlAndroid::VolumeControlAndroid()
           base::WaitableEvent::InitialState::NOT_SIGNALED) {
   CHECK(j_volume_control_.is_null(), base::NotFatalUntil::M163);
   j_volume_control_.Reset(Java_VolumeControl_createVolumeControl(
-      base::android::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
+      base::android::AttachCurrentThread(), jni_zero::MakeRaw(this)));
 
   base::Thread::Options options;
   options.message_pump_type = base::MessagePumpType::IO;
@@ -63,7 +64,12 @@ VolumeControlAndroid::VolumeControlAndroid()
   initialize_complete_event_.Wait();
 }
 
-VolumeControlAndroid::~VolumeControlAndroid() {}
+VolumeControlAndroid::~VolumeControlAndroid() {
+  if (j_volume_control_) {
+    Java_VolumeControl_destroy(base::android::AttachCurrentThread(),
+                               j_volume_control_);
+  }
+}
 
 void VolumeControlAndroid::AddVolumeObserver(VolumeObserver* observer) {
   base::AutoLock lock(observer_lock_);
