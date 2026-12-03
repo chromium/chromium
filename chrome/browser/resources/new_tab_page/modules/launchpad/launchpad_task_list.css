@@ -5,19 +5,73 @@
 /* #css_wrapper_metadata_start
  * #type=style-lit
  * #import=chrome://resources/cr_elements/cr_hidden_style_lit.css.js
+ * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
  * #include=cr-hidden-style-lit
  * #css_wrapper_metadata_end */
 
 :host {
   --launchpad-task-list-border-radius:
       var(--ntp-module-item-border-radius, 12px);
+  --launchpad-task-list-bottom-border-radius: 4px;
   box-sizing: border-box;
   display: block;
 }
 
+#container,
 #taskList {
   display: flex;
   flex-direction: column;
   gap: 2px;
   width: 100%;
+}
+
+#seeMore {
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: 4px 4px var(--launchpad-task-list-border-radius)
+      var(--launchpad-task-list-border-radius);
+}
+
+#seeMoreLink {
+  border-radius: inherit;
+  box-sizing: border-box;
+  color: var(--color-new-tab-page-link);
+  display: block;
+  font-size: var(--ntp-module-text-size, 13px);
+  font-weight: var(--ntp-module-see-more-font-weight, 500);
+  line-height: var(--ntp-module-line-height, 20px);
+  overflow: hidden;
+  padding: 12px 16px;
+  position: relative;
+  text-decoration: none;
+  width: 100%;
+}
+
+#seeMoreHoverLayer {
+  background: var(--color-new-tab-page-module-item-background-hovered);
+  display: none;
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+#seeMoreLink:hover #seeMoreHoverLayer {
+  display: block;
+}
+
+:host-context(.focus-outline-visible) #seeMoreLink:focus,
+#seeMoreLink:focus-visible {
+  box-shadow: var(--ntp-focus-shadow, 0 0 0 2px var(--cr-focus-outline-color));
+  outline: none;
+}
+
+@media (forced-colors: active) {
+  #seeMore {
+    outline: var(--cr-border-hcm);
+    outline-offset: -2px;
+  }
+
+  :host-context(.focus-outline-visible) #seeMoreLink:focus,
+  #seeMoreLink:focus-visible {
+    outline: var(--cr-focus-outline-hcm);
+  }
 }

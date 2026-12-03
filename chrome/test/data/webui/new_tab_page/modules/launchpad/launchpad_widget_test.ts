@@ -4,13 +4,19 @@
 
 import type {DisableModuleEvent, LaunchpadTaskData, LaunchpadWidgetElement} from 'chrome://new-tab-page/lazy_load.js';
 import {launchpadDescriptor, ModuleRegistry} from 'chrome://new-tab-page/lazy_load.js';
+import type {CrA11yAnnouncerMessagesSentEvent} from 'chrome://new-tab-page/new_tab_page.js';
+import {getAnnouncerInstance} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertLT, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertLT, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 suite('NewTabPageModulesLaunchpadWidgetTest', () => {
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    // TODO(crbug.com/592754522): Stub ariaNotify() so force-accessibility
+    // Linux builds (ATK < 2.50) do not hit a DCHECK in AXTree when layout
+    // changes occur between announcements.
+    getAnnouncerInstance().$.messages.ariaNotify = () => {};
   });
 
   async function createLaunchpadWidget(): Promise<LaunchpadWidgetElement> {
@@ -22,25 +28,51 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
     return module;
   }
 
-  test('shows zero state greeting by default', async () => {
+  function normalizeText(element: HTMLElement): string {
+    return element.textContent.replace(/\s+/g, ' ').trim();
+  }
+
+  test('shows zero state greeting and empty card by default', async () => {
     const module = await createLaunchpadWidget();
 
     assertTrue(isVisible(module.$.moduleHeader));
     assertEquals(
         loadTimeData.getString('modulesLaunchpadTitle'),
         module.$.moduleHeader.headerText);
-    assertTrue(isVisible(module.$.greeting));
+    assertTrue(isVisible(module.$.headerActions));
+    assertTrue(isVisible(module.$.refreshButton));
+    assertEquals('Refresh to-dos', module.$.refreshButton.title);
     assertEquals(
-        loadTimeData.getString('modulesLaunchpadZeroStateGreeting'),
-        module.$.greeting.textContent.trim());
+        'Refresh to-dos', module.$.refreshButton.getAttribute('aria-label'));
+    assertFalse(isVisible(module.$.refreshingStatus));
+    assertFalse(isVisible(module.$.updatedText));
+
+    assertTrue(isVisible(module.$.greeting));
+    assertEquals('You’re all caught up', normalizeText(module.$.greeting));
+    assertTrue(isVisible(module.$.emptyStateCard));
+    assertEquals(
+        'No pending to-dos right now', normalizeText(module.$.emptyStateTitle));
+    assertEquals(
+        'Chrome Launchpad will surface new tasks from your connected apps ' +
+            'as they come up.',
+        normalizeText(module.$.emptyStateDescription));
+    assertFalse(isVisible(module.$.generatingCard));
     assertFalse(isVisible(module.$.taskList));
+
+    module.userName = 'Camille';
+    await microtasksFinished();
+    assertEquals(
+        'Hi Camille 👋 You’re all caught up', normalizeText(module.$.greeting));
+
+    module.userName = '   ';
+    await microtasksFinished();
+    assertEquals('You’re all caught up', normalizeText(module.$.greeting));
   });
 
   test(
-      'renders task cards when tasks are provided and resets to zero state',
-      async () => {
+      'renders task cards, populated greeting, and see more link', async () => {
         const module = await createLaunchpadWidget();
-        const tasks: LaunchpadTaskData[] = [
+        const singleTask: LaunchpadTaskData[] = [
           {
             id: '1',
             title: 'Check in for your flight from LAX-OGG',
@@ -49,6 +81,30 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             ctaLabel: 'Check-in',
             canAutoBrowse: true,
           },
+        ];
+        module.tasks = singleTask;
+        await microtasksFinished();
+
+        assertTrue(isVisible(module.$.greeting));
+        assertEquals(
+            'You have 1 to-do to catch up on',
+            normalizeText(module.$.greeting));
+        assertFalse(isVisible(module.$.emptyStateCard));
+        assertTrue(isVisible(module.$.taskList));
+        assertTrue(isVisible(module.$.taskList.$.seeMore));
+        assertEquals(
+            'chrome://context-hub/#launchpad',
+            module.$.taskList.$.seeMoreLink.href);
+        assertEquals('_blank', module.$.taskList.$.seeMoreLink.target);
+        assertEquals('noopener', module.$.taskList.$.seeMoreLink.rel);
+        assertEquals(
+            'See more', normalizeText(module.$.taskList.$.seeMoreLink));
+        assertEquals(
+            'See more Chrome Launchpad to-dos',
+            module.$.taskList.$.seeMoreLink.getAttribute('aria-label'));
+
+        const tasks: LaunchpadTaskData[] = [
+          ...singleTask,
           {
             id: '2',
             title: 'RSVP to Maya\'s birthday party',
@@ -57,10 +113,15 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             canAutoBrowse: true,
           },
         ];
+        module.userName = 'Camille';
         module.tasks = tasks;
         await microtasksFinished();
 
-        assertFalse(isVisible(module.$.greeting));
+        assertTrue(isVisible(module.$.greeting));
+        assertEquals(
+            'Hi Camille 👋 You have 2 to-dos to catch up on',
+            normalizeText(module.$.greeting));
+        assertFalse(isVisible(module.$.emptyStateCard));
         assertTrue(isVisible(module.$.taskList));
 
         const items = module.$.taskList.shadowRoot.querySelectorAll(
@@ -104,10 +165,121 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
               item.$.moreActionsButton.getAttribute('aria-label'));
         }
 
+        const usageFired = eventToPromise('usage', module);
+        const listenerOptions: AddEventListenerOptions = {once: true};
+        module.$.taskList.$.seeMoreLink.addEventListener(
+            'click', e => e.preventDefault(), listenerOptions);
+        module.$.taskList.$.seeMoreLink.click();
+        await usageFired;
+
         module.tasks = [];
         await microtasksFinished();
         assertTrue(isVisible(module.$.greeting));
+        assertEquals(
+            'Hi Camille 👋 You’re all caught up',
+            normalizeText(module.$.greeting));
+        assertTrue(isVisible(module.$.emptyStateCard));
         assertFalse(isVisible(module.$.taskList));
+      });
+
+  test('shows generating loading card while generating', async () => {
+    const module = await createLaunchpadWidget();
+    const tasks: LaunchpadTaskData[] = [
+      {
+        id: '1',
+        title: 'Check in for your flight from LAX-OGG',
+        description: 'Qatar Airways QR 572',
+        ctaLabel: 'Check-in',
+        canAutoBrowse: true,
+      },
+    ];
+    const announced =
+        eventToPromise('cr-a11y-announcer-messages-sent', document.body);
+    module.tasks = tasks;
+    module.isRunningInitialGeneration = true;
+    module.isRefreshing = true;
+    await microtasksFinished();
+
+    assertTrue(isVisible(module.$.moduleHeader));
+    assertFalse(isVisible(module.$.headerActions));
+    assertFalse(isVisible(module.$.greeting));
+    assertFalse(isVisible(module.$.emptyStateCard));
+    assertFalse(isVisible(module.$.taskList));
+    assertTrue(isVisible(module.$.generatingCard));
+    assertEquals(
+        'Generating your to-dos…', normalizeText(module.$.generatingTitle));
+    assertEquals(
+        'Finding pending tasks in your connected sources.',
+        normalizeText(module.$.generatingDescription));
+    assertEquals(3, module.shadowRoot.querySelectorAll('.shimmer-bar').length);
+    const announcementEvent: CrA11yAnnouncerMessagesSentEvent = await announced;
+    assertDeepEquals(
+        ['Generating your to-dos…'], announcementEvent.detail.messages);
+
+    module.isRefreshing = false;
+    module.isRunningInitialGeneration = false;
+    await microtasksFinished();
+    assertTrue(isVisible(module.$.headerActions));
+    assertTrue(isVisible(module.$.greeting));
+    assertFalse(isVisible(module.$.generatingCard));
+    assertTrue(isVisible(module.$.taskList));
+  });
+
+  test(
+      'shows header refresh status and adapts layout across widths',
+      async () => {
+        const module = await createLaunchpadWidget();
+        module.lastUpdatedText = 'Updated 5m ago';
+        await microtasksFinished();
+
+        for (const width of ['728px', '460px']) {
+          module.style.width = width;
+          module.isRefreshing = false;
+          await microtasksFinished();
+
+          assertEquals('18px', getComputedStyle(module.$.greeting).fontSize);
+          assertTrue(isVisible(module.$.updatedText));
+          assertEquals('Updated 5m ago', normalizeText(module.$.updatedText));
+          assertTrue(isVisible(module.$.refreshButton));
+          assertFalse(isVisible(module.$.refreshingStatus));
+
+          const refreshAnnounced =
+              eventToPromise('cr-a11y-announcer-messages-sent', document.body);
+          module.isRefreshing = true;
+          await microtasksFinished();
+
+          assertFalse(isVisible(module.$.updatedText));
+          assertFalse(isVisible(module.$.refreshButton));
+          assertTrue(isVisible(module.$.refreshingStatus));
+          assertTrue(isVisible(module.$.refreshSpinner));
+          assertTrue(isVisible(module.$.refreshingText));
+          assertEquals('Refreshing…', normalizeText(module.$.refreshingText));
+          const refreshEvent: CrA11yAnnouncerMessagesSentEvent =
+              await refreshAnnounced;
+          assertDeepEquals(['Refreshing to-dos'], refreshEvent.detail.messages);
+        }
+
+        for (const width of ['459px', '360px', '312px']) {
+          module.style.width = width;
+          module.isRefreshing = false;
+          await microtasksFinished();
+
+          assertEquals('15px', getComputedStyle(module.$.greeting).fontSize);
+          assertFalse(isVisible(module.$.updatedText));
+          assertTrue(isVisible(module.$.refreshButton));
+
+          const refreshAnnounced =
+              eventToPromise('cr-a11y-announcer-messages-sent', document.body);
+          module.isRefreshing = true;
+          await microtasksFinished();
+
+          assertTrue(isVisible(module.$.refreshingStatus));
+          assertTrue(isVisible(module.$.refreshSpinner));
+          assertFalse(isVisible(module.$.refreshingText));
+          const refreshEvent: CrA11yAnnouncerMessagesSentEvent =
+              await refreshAnnounced;
+          assertDeepEquals(['Refreshing to-dos'], refreshEvent.detail.messages);
+        }
       });
 
   test('hides autobrowse button when task does not support it', async () => {

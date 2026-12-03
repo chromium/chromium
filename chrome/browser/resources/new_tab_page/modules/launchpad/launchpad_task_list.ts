@@ -12,6 +12,8 @@ import {getHtml} from './launchpad_task_list.html.js';
 
 export interface LaunchpadTaskListElement {
   $: {
+    seeMore: HTMLElement,
+    seeMoreLink: HTMLAnchorElement,
     taskList: HTMLElement,
   };
 }
@@ -39,6 +41,10 @@ export class LaunchpadTaskListElement extends CrLitElement {
   }
 
   accessor tasks: LaunchpadTaskData[] = [];
+
+  protected onSeeMoreLinkClick_() {
+    this.fire('usage');
+  }
 }
 
 declare global {

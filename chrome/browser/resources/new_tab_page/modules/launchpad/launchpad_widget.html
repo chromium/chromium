@@ -9,11 +9,60 @@
       srcset="chrome://theme/current-channel-logo@1x 1x,
               chrome://theme/current-channel-logo@2x 2x"
       alt="">
+  <!-- TODO(b/585642638): Localize header refresh strings once UX copy is
+       finalized. -->
+  <!-- TODO(b/585642152): Wire refresh button click to Launchpad Mojom. -->
+  <div id="headerActions" slot="title-actions"
+      ?hidden="${this.isRunningInitialGeneration}">
+    <div id="refreshingStatus" ?hidden="${!this.isRefreshing}">
+      <span id="refreshSpinner" class="spinner" aria-hidden="true"></span>
+      <span id="refreshingText">Refreshing…</span>
+    </div>
+    <span id="updatedText"
+        ?hidden="${this.isRefreshing || !this.lastUpdatedText}">
+      ${this.lastUpdatedText}
+    </span>
+    <cr-icon-button id="refreshButton" class="icon-refresh no-overlap"
+        title="Refresh to-dos" aria-label="Refresh to-dos"
+        ?hidden="${this.isRefreshing}">
+    </cr-icon-button>
+  </div>
 </ntp-module-header>
-<div id="greeting" ?hidden="${this.tasks.length > 0}">
-  ${this.i18n('modulesLaunchpadZeroStateGreeting')}
+<!-- TODO(b/585642638): Localize greeting, generating, and empty state strings
+     once UX copy is finalized, and clean up the unused
+     modulesLaunchpadZeroStateGreeting /
+     IDS_NTP_MODULES_LAUNCHPAD_ZERO_STATE_GREETING string. -->
+<div id="greeting" ?hidden="${this.isRunningInitialGeneration}">
+  ${this.getDisplayUserName_() ?
+    html`Hi ${this.getDisplayUserName_()} <span aria-hidden="true">👋</span> ` :
+    ''}${this.tasks.length === 0 ?
+    html`You’re <span id="caughtUpText">all caught up</span>` :
+    html`You have <span id="todoCount">${this.getTodoCountText_()}</span>
+        to catch up on`}
+</div>
+<div id="generatingCard" ?hidden="${!this.isRunningInitialGeneration}">
+  <p id="generatingTitle">Generating your to-dos…</p>
+  <p id="generatingDescription">
+    Finding pending tasks in your connected sources.
+  </p>
+  <div id="shimmerBars" aria-hidden="true">
+    <div class="shimmer-bar"></div>
+    <div class="shimmer-bar"></div>
+    <div class="shimmer-bar"></div>
+  </div>
+</div>
+<div id="emptyStateCard"
+    ?hidden="${this.isRunningInitialGeneration || this.tasks.length > 0}">
+  <div id="emptyStateIconContainer" aria-hidden="true">
+    <cr-icon id="emptyStateIcon" icon="cr:check-circle"></cr-icon>
+  </div>
+  <p id="emptyStateTitle">No pending to-dos right now</p>
+  <p id="emptyStateDescription">
+    Chrome Launchpad will surface new tasks from your connected apps as they
+    come up.
+  </p>
 </div>
 <ntp-launchpad-task-list id="taskList"
     .tasks="${this.tasks}"
-    ?hidden="${this.tasks.length === 0}">
+    ?hidden="${this.isRunningInitialGeneration || this.tasks.length === 0}">
 </ntp-launchpad-task-list>
