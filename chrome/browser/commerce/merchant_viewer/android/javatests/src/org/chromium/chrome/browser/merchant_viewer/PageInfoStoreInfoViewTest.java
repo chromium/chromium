@@ -31,6 +31,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.stubbing.Answer;
 
+import org.chromium.base.JavaUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.util.Batch;
@@ -196,8 +197,16 @@ public class PageInfoStoreInfoViewTest {
                 .check(matches(isVisible ? isDisplayed() : not(isDisplayed())));
     }
 
-    private void renderTestForStoreInfoRow(String renderId) throws IOException {
-        mRenderTestRule.render(
-                waitForView(withId(PageInfoStoreInfoController.STORE_INFO_ROW_ID)), renderId);
+    private void renderTestForStoreInfoRow(String renderId) {
+        onView(withId(PageInfoStoreInfoController.STORE_INFO_ROW_ID))
+                .check(
+                        (v, noMatchException) -> {
+                            if (noMatchException != null) throw noMatchException;
+                            try {
+                                mRenderTestRule.render(v, renderId);
+                            } catch (IOException e) {
+                                JavaUtils.throwUnchecked(e);
+                            }
+                        });
     }
 }

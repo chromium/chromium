@@ -28,11 +28,6 @@ import org.junit.runner.Description;
 
 import org.chromium.base.CommandLine;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.test.transit.MoreViewMatchers;
-import org.chromium.base.test.transit.RootSpec;
-import org.chromium.base.test.transit.ViewElement;
-import org.chromium.base.test.transit.ViewFinder;
-import org.chromium.base.test.transit.ViewPresence;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.TestThreadUtils;
 import org.chromium.ui.UiUtils;
@@ -297,30 +292,15 @@ public class RenderTestRule extends TestWatcher {
      * Python test runner code at
      * //build/android/pylib/local/device/local_device_instrumentation_test_run.py).
      *
-     * <p>Must be called off the UI thread.
-     *
      * @throws IOException if the rendered image cannot be saved to the device.
      */
     public void render(final View view, String id) throws IOException {
         Assert.assertNotNull(view);
-        Assert.assertFalse(
-                "RenderTestRule.render() must be called off the UI thread.",
-                ThreadUtils.runningOnUiThread());
         Assert.assertTrue("Render Tests must have the RenderTest feature.", mHasRenderTestFeature);
-        // De-flake by flushing the tasks that are already queued on the Looper's Handler and
-        // waiting for the View to be attached and have no pending layout or draw passes.
-        // TODO(crbug.com/40260566): Remove flushNonDelayedLooperTasks and properly fix flaky tests.
-        TestThreadUtils.flushNonDelayedLooperTasks();
-        ViewFinder.waitForView(
-                MoreViewMatchers.sameViewInstance(view),
-                ViewElement.newOptions()
-                        .unscoped()
-                        .allowDisabled()
-                        .displayingAtLeast(0)
-                        .rootSpec(RootSpec.anyRoot())
-                        .expectNotDirty()
-                        .build());
 
+        // De-flake by flushing the tasks that are already queued on the Looper's Handler.
+        // TODO(crbug.com/40260566): Remove this and properly fix flaky tests.
+        TestThreadUtils.flushNonDelayedLooperTasks();
         Bitmap testBitmap =
                 ThreadUtils.runOnUiThreadBlocking(
                         new Callable<>() {
@@ -342,28 +322,13 @@ public class RenderTestRule extends TestWatcher {
     }
 
     /**
-     * Renders the {@link View} of {@code viewPresence} and compares it to the golden view with the
-     * {@code id}.
-     *
-     * <p>Must be called off the UI thread.
-     *
-     * @see #render(View, String)
-     * @throws IOException if the rendered image cannot be saved to the device.
-     */
-    public void render(ViewPresence<?> viewPresence, String id) throws IOException {
-        Assert.assertNotNull(viewPresence);
-        render(viewPresence.getView(), id);
-    }
-
-    /**
      * Compares the given |testBitmap| to the images in Gold for |id|. Image comparison is performed
-     * on the host after the test has finished running. Comparison will fail if the given image does
-     * not exactly match one of the images in Gold and the image came from a device that should have
-     * baselines maintained (see the RENDER_TEST_MODEL_SDK_CONFIGS constant in the Python test
+     * on the host after the test has finished running. Comparison will fail if the given image
+     * does not exactly match one of the images in Gold and the image came from a device that should
+     * have baselines maintained (see the RENDER_TEST_MODEL_SDK_CONFIGS constant in the Python test
      * runner code at //build/android/pylib/local/device/local_device_instrumentation_test_run.py).
      *
-     * <p>Tests should prefer {@link RenderTestRule#render(View, String) render} to this if
-     * possible.
+     * Tests should prefer {@link RenderTestRule#render(View, String) render} to this if possible.
      *
      * @throws IOException if the rendered image cannot be saved to the device.
      */

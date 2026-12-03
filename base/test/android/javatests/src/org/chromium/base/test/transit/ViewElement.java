@@ -109,8 +109,7 @@ public class ViewElement<ViewT extends View> extends Element<ViewT> implements V
                 .withExpectDisabled(options.mExpectDisabled)
                 .withEffectiveVisibility(options.mExpectedEffectiveVisibility)
                 .withDisplayingAtLeast(options.mDisplayedPercentageRequired)
-                .withSettleTimeMs(options.mInitialSettleTimeMs)
-                .withExpectNotDirty(options.mExpectNotDirty);
+                .withSettleTimeMs(options.mInitialSettleTimeMs);
     }
 
     @Override
@@ -310,7 +309,6 @@ public class ViewElement<ViewT extends View> extends Element<ViewT> implements V
         protected int mExpectedEffectiveVisibility = View.VISIBLE;
         protected int mDisplayedPercentageRequired = ViewElement.MIN_DISPLAYED_PERCENT;
         protected int mInitialSettleTimeMs;
-        protected boolean mExpectNotDirty;
         protected @Nullable RootSpec mRootSpec;
 
         protected Options() {}
@@ -375,15 +373,6 @@ public class ViewElement<ViewT extends View> extends Element<ViewT> implements V
                 return this;
             }
 
-            /**
-             * Waits for the View's root DecorView to have no pending draw ({@code !isDirty()}) when
-             * VISIBLE.
-             */
-            public Builder expectNotDirty() {
-                mExpectNotDirty = true;
-                return this;
-            }
-
             /** Restricts search to root filtered by the supplied RootSpec. */
             public Builder rootSpec(RootSpec rootSpec) {
                 mRootSpec = rootSpec;
@@ -398,7 +387,6 @@ public class ViewElement<ViewT extends View> extends Element<ViewT> implements V
                 mExpectedEffectiveVisibility = optionsToClone.mExpectedEffectiveVisibility;
                 mDisplayedPercentageRequired = optionsToClone.mDisplayedPercentageRequired;
                 mInitialSettleTimeMs = optionsToClone.mInitialSettleTimeMs;
-                mExpectNotDirty = optionsToClone.mExpectNotDirty;
                 mRootSpec = optionsToClone.mRootSpec;
                 return this;
             }
@@ -445,11 +433,6 @@ public class ViewElement<ViewT extends View> extends Element<ViewT> implements V
      */
     public static Options initialSettleTimeOption(int settleTimeMs) {
         return newOptions().initialSettleTime(settleTimeMs).build();
-    }
-
-    /** Convenience {@link Options} setting expectNotDirty(). */
-    public static Options expectNotDirtyOption() {
-        return newOptions().expectNotDirty().build();
     }
 
     /** Convenience {@link Options} setting rootSpec(). */
