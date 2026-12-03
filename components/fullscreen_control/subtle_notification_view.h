@@ -46,6 +46,13 @@ class SubtleNotificationView : public views::View {
   void UpdateContent(const std::u16string& instruction_text,
                      std::vector<std::unique_ptr<views::View>> key_images);
 
+  // Head-elides `text`, which occurs once in `instruction_text`, to fit the
+  // instruction and its styled keys within `available_width`. Does not change
+  // the view's contents. Only supports instructions without key images.
+  std::u16string ElideTextToFit(const std::u16string& text,
+                                const std::u16string& instruction_text,
+                                int available_width) const;
+
   // Creates a Widget containing a SubtleNotificationView.
   static views::Widget* CreatePopupWidget(
       gfx::NativeView parent_view,

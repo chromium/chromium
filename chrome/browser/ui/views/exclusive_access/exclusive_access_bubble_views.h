@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_VIEWS_EXCLUSIVE_ACCESS_EXCLUSIVE_ACCESS_BUBBLE_VIEWS_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_bubble.h"
@@ -127,6 +128,9 @@ class ExclusiveAccessBubbleViews : public ExclusiveAccessBubble,
   // The contents of the popup.
   raw_ptr<SubtleNotificationView> view_;
   std::u16string browser_fullscreen_exit_accelerator_;
+
+  // Invalidated when the notification parameters change.
+  std::optional<int> last_client_area_width_;
 
   // Whether the bubble was updated for a download while showing.
   bool notify_overridden_ = false;

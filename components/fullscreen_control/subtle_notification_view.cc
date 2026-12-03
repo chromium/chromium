@@ -4,6 +4,8 @@
 
 #include "components/fullscreen_control/subtle_notification_view.h"
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 
 #include "base/feature_list.h"
@@ -20,6 +22,9 @@
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/gfx/font_list.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/text_constants.h"
+#include "ui/gfx/text_elider.h"
+#include "ui/gfx/text_utils.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/border.h"
 #include "ui/views/bubble/bubble_border.h"
@@ -27,6 +32,7 @@
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/property_effects.h"
 #include "ui/views/style/typography.h"
+#include "ui/views/style/typography_provider.h"
 #include "ui/views/widget/widget.h"
 namespace {
 
@@ -51,6 +57,14 @@ constexpr int kInstructionTextContext = views::style::CONTEXT_DIALOG_TITLE;
 
 // Delimiter indicating there should be a segment displayed as a keyboard key.
 constexpr char16_t kKeyNameDelimiter[] = u"|";
+
+std::vector<std::u16string> SplitInstructionText(const std::u16string& text) {
+  auto segments = base::SplitString(
+      text, kKeyNameDelimiter, base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
+  // Paired pipes produce an odd number of segments, including empty segments.
+  DCHECK(segments.empty() || segments.size() % 2 == 1);
+  return segments;
+}
 
 // Returns the background color to use for the notification.
 ui::ColorId GetSubtleNotificationBackgroundColor() {
@@ -122,14 +136,7 @@ void SubtleNotificationView::InstructionView::SetTextAndImages(
 
   RemoveAllChildViews();
 
-  // Parse |text|, looking for pipe-delimited segment.
-  std::vector<std::u16string> segments = base::SplitString(
-      text, kKeyNameDelimiter, base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
-  // SplitString() returns empty strings for zero-length segments, so given an
-  // even number of pipes, there should always be an odd number of segments.
-  // The exception is if |text| is entirely empty, in which case the returned
-  // list is also empty (rather than containing a single empty string).
-  DCHECK(segments.empty() || segments.size() % 2 == 1);
+  const auto segments = SplitInstructionText(text);
 
   // Every second segment is formatted as a key, so should have an image
   // specified for it (even if that image is an empty unique_ptr).
@@ -241,6 +248,37 @@ void SubtleNotificationView::UpdateContent(
   instruction_view_->SetTextAndImages(instruction_text, std::move(key_images));
   instruction_view_->SetVisible(!instruction_text.empty());
   DeprecatedLayoutImmediately();
+}
+
+std::u16string SubtleNotificationView::ElideTextToFit(
+    const std::u16string& text,
+    const std::u16string& instruction_text,
+    int available_width) const {
+  const auto& font_list = views::TypographyProvider::Get().GetFont(
+      kInstructionTextContext, views::style::STYLE_PRIMARY);
+  const auto segments = SplitInstructionText(instruction_text);
+  int preferred_width = GetInsets().width() + 2 * kOuterPaddingHorizPx;
+  for (size_t i = 0; i < segments.size(); ++i) {
+    int segment_width = gfx::GetStringWidth(segments[i], font_list);
+    if (i % 2 == 1) {
+      segment_width += 2 * (kKeyNamePaddingPx + kKeyNameBorderPx);
+    }
+    // BoxLayout skips zero-width children, but includes spacing before an
+    // empty trailing segment.
+    if (segment_width > 0) {
+      preferred_width += segment_width;
+      if (i + 1 < segments.size()) {
+        preferred_width += kKeyNameMarginHorizPx;
+      }
+    }
+  }
+  const int overflow = preferred_width - available_width;
+  if (overflow <= 0) {
+    return text;
+  }
+  const float available_text_width = std::max(
+      0.0f, std::floor(gfx::GetStringWidthF(text, font_list) - overflow));
+  return gfx::ElideText(text, font_list, available_text_width, gfx::ELIDE_HEAD);
 }
 
 // static

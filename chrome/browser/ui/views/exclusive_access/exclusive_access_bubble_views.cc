@@ -24,8 +24,10 @@
 #include "chrome/browser/ui/views/frame/top_container_view.h"
 #include "components/fullscreen_control/fullscreen_features.h"
 #include "components/fullscreen_control/subtle_notification_view.h"
+#include "components/url_formatter/elide_url.h"
 #include "components/viz/common/frame_timing_details.h"
 #include "content/public/browser/web_contents.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -33,11 +35,13 @@
 #include "ui/display/screen.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/animation/slide_animation.h"
+#include "ui/gfx/text_elider.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_WIN)
@@ -237,9 +241,14 @@ void ExclusiveAccessBubbleViews::Update(
     params_.origin = params.origin;
     params_.type = params.type;
   }
-  UpdateViewContent(params_.type);
-  view_->SizeToPreferredSize();
-  popup_->SetBounds(GetPopupRect());
+  if (base::FeatureList::IsEnabled(features::kFullscreenBubbleElideOrigin)) {
+    last_client_area_width_.reset();
+    UpdateBounds();
+  } else {
+    UpdateViewContent(params_.type);
+    view_->SizeToPreferredSize();
+    popup_->SetBounds(GetPopupRect());
+  }
 
   if (entering_tab_fullscreen) {
     DismissMenusObscuringBubble();
@@ -283,10 +292,23 @@ views::View* ExclusiveAccessBubbleViews::GetView() {
 }
 
 void ExclusiveAccessBubbleViews::UpdateBounds() {
+  const bool elide_origin =
+      base::FeatureList::IsEnabled(features::kFullscreenBubbleElideOrigin);
+  if (elide_origin &&
+      last_client_area_width_ !=
+          bubble_view_context_->GetClientAreaBoundsInScreen().width()) {
+    // Recompute origin elision for the current client width, including after
+    // resizing to make room for more of the origin.
+    UpdateViewContent(params_.type);
+  }
   gfx::Rect popup_rect(GetPopupRect());
   if (!popup_rect.IsEmpty()) {
     popup_->SetBounds(popup_rect);
-    view_->SetY(popup_rect.height() - view_->height());
+    if (elide_origin) {
+      view_->SetBoundsRect(gfx::Rect(popup_rect.size()));
+    } else {
+      view_->SetY(popup_rect.height() - view_->height());
+    }
   }
 }
 
@@ -303,6 +325,31 @@ std::optional<std::u16string> OriginDisplayName(Profile* profile,
                                     kUrlIdentityAllowedTypes,
                                     kUrlIdentityOptions)
       .name;
+}
+
+bool IsMeaningfulElidedOrigin(const url::Origin& origin,
+                              const std::u16string& elided_origin) {
+  if (elided_origin.empty() || elided_origin == gfx::kEllipsisUTF16) {
+    return false;
+  }
+  const GURL url = origin.GetURL();
+  if (!url.SchemeIsHTTPOrHTTPS()) {
+    return true;
+  }
+
+  const std::string domain =
+      net::registry_controlled_domains::GetDomainAndRegistry(
+          url, net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
+  GURL::Replacements replacements;
+  if (!domain.empty()) {
+    replacements.SetHostStr(domain);
+  }
+  // Keep the entire registrable domain (or IP address) and any port. A suffix
+  // of a registrable domain could misleadingly identify a different site.
+  // i.e. evilgoogle.com eliding to ...google.com
+  return elided_origin.ends_with(url_formatter::FormatUrlForSecurityDisplay(
+      url.ReplaceComponents(replacements),
+      url_formatter::SchemeDisplay::OMIT_HTTP_AND_HTTPS));
 }
 
 }  // namespace
@@ -334,16 +381,39 @@ void ExclusiveAccessBubbleViews::UpdateViewContent(
 #endif
   }
 
-  // This string *may* contain the name of the key surrounded in pipe characters
-  // ('|'), which should be drawn graphically as a key, not displayed literally.
-  // `accelerator` is the name of the key to exit fullscreen mode.
-  view_->UpdateContent(exclusive_access_bubble::GetInstructionTextForType(
-      params_.type, accelerator,
+  auto origin_display_name =
       OriginDisplayName(bubble_view_context_->GetExclusiveAccessManager()
                             ->context()
                             ->GetProfile(),
-                        params_.origin),
-      params_.has_download, notify_overridden_));
+                        params_.origin);
+  // This string *may* contain the name of the key surrounded in pipe characters
+  // ('|'), which should be drawn graphically as a key, not displayed literally.
+  // `accelerator` is the name of the key to exit fullscreen mode.
+  std::u16string instruction_text =
+      exclusive_access_bubble::GetInstructionTextForType(
+          params_.type, accelerator, origin_display_name, params_.has_download,
+          notify_overridden_);
+  const int client_width =
+      bubble_view_context_->GetClientAreaBoundsInScreen().width();
+  if (base::FeatureList::IsEnabled(features::kFullscreenBubbleElideOrigin) &&
+      origin_display_name && !params_.has_download && client_width > 0 &&
+      !exclusive_access_bubble::IsExclusiveAccessModeBrowserFullscreen(
+          params_.type)) {
+    const std::u16string elided_origin = view_->ElideTextToFit(
+        *origin_display_name, instruction_text, client_width);
+    if (elided_origin != *origin_display_name) {
+      if (IsMeaningfulElidedOrigin(params_.origin, elided_origin)) {
+        origin_display_name = elided_origin;
+      } else {
+        origin_display_name.reset();
+      }
+      instruction_text = exclusive_access_bubble::GetInstructionTextForType(
+          params_.type, accelerator, origin_display_name, params_.has_download,
+          notify_overridden_);
+    }
+  }
+  last_client_area_width_ = client_width;
+  view_->UpdateContent(instruction_text);
 }
 
 bool ExclusiveAccessBubbleViews::IsVisible() const {
@@ -471,6 +541,10 @@ void ExclusiveAccessBubbleViews::Hide() {
 void ExclusiveAccessBubbleViews::Show() {
   if (animation_->IsShowing()) {
     return;
+  }
+  if (base::FeatureList::IsEnabled(features::kFullscreenBubbleElideOrigin)) {
+    // Layout skips hidden bubbles, so their available width may have changed.
+    UpdateBounds();
   }
   animation_->SetSlideDuration(base::Milliseconds(350));
   animation_->Show();
