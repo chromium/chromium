@@ -250,7 +250,9 @@ class AutofillDriver {
   // Triggers a form_extraction on all frames of the same frame tree. Calls
   // `form_extraction_finished_callback` when all frames reported back
   // being done. `success == false` indicates that in some frame, a
-  // form_extraction was triggered while another form_extraction was ongoing.
+  // form_extraction was triggered while another form_extraction was ongoing or
+  // form extraction was aborted (e.g., due to frame navigation, detachment, or
+  // renderer process exit).
   //
   // If `force` is true, the form cache in all frames is cleared before
   // extracting forms so that all forms are re-extracted.

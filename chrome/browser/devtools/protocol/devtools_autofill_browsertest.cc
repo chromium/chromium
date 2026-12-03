@@ -32,9 +32,11 @@
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/form_data_test_api.h"
 #include "components/autofill/core/common/unique_ids.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/no_renderer_crashes_assertion.h"
 #include "content/public/test/render_frame_host_test_support.h"
 #include "content/public/test/test_utils.h"
 #include "net/dns/mock_host_resolver.h"
@@ -1131,6 +1133,101 @@ IN_PROC_BROWSER_TEST_P(DevToolsAutofillFormExtractionTest,
   }));
   ASSERT_TRUE(error());
   EXPECT_EQ(error()->FindStr("message"), "Frame was detached or navigated");
+}
+
+// Tests that `Autofill.trigger` still completes when an unrelated OOPIF
+// detaches while form extraction is running across all frames. Regression test
+// for crbug.com/592902897.
+IN_PROC_BROWSER_TEST_F(
+    DevToolsAutofillTest,
+    TriggerCompletesWhenSubframeDetachesDuringFormExtraction) {
+  embedded_test_server()->ServeFilesFromSourceDirectory(
+      "chrome/test/data/autofill");
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(), embedded_test_server()->GetURL(
+                          "a.com", "/autofill_creditcard_form.html")));
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents()));
+  Attach();
+  EXPECT_TRUE(main_autofill_manager().WaitForFormsSeen(1));
+
+  // Add a cross-origin iframe with its own active `ContentAutofillDriver`.
+  const GURL oopif_url =
+      embedded_test_server()->GetURL("b.com", "/autofill_test_form.html");
+  ASSERT_TRUE(content::ExecJs(
+      main_frame(),
+      content::JsReplace("new Promise((resolve) => {"
+                         "  const iframe = document.createElement('iframe');"
+                         "  iframe.src = $1;"
+                         "  iframe.onload = () => resolve(true);"
+                         "  document.body.appendChild(iframe);"
+                         "});",
+                         oopif_url)));
+  content::RenderFrameHost* iframe = content::ChildFrameAt(main_frame(), 0);
+  ASSERT_TRUE(iframe);
+  ASSERT_TRUE(iframe->IsCrossProcessSubframe());
+  ASSERT_TRUE(ContentAutofillDriver::GetForRenderFrameHost(iframe));
+
+  base::DictValue params;
+  params.Set("fieldId", GetBackendNodeIdByIdAttribute("CREDIT_CARD_NUMBER"));
+  params.Set("card", GetTestCreditCard());
+  const int responses_before_trigger = received_responses_count();
+  SendCommandAsync("Autofill.trigger", std::move(params));
+
+  // Detach the OOPIF while form extraction is still pending in the renderer.
+  ASSERT_TRUE(content::ExecJs(main_frame(),
+                              "document.querySelector('iframe').remove();"));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return received_responses_count() == responses_before_trigger + 1;
+  }));
+  ASSERT_TRUE(result());
+  EXPECT_EQ(*result(), base::DictValue());
+  EXPECT_EQ(GetFilledOutForm(""), GetTestCreditCard());
+}
+
+// Tests that `Autofill.trigger` fails cleanly when the targeted OOPIF's
+// renderer process exits during form extraction. Regression test for
+// crbug.com/592902897.
+IN_PROC_BROWSER_TEST_F(
+    DevToolsAutofillTest,
+    TriggerFailsWhenTargetRendererCrashesDuringFormExtraction) {
+  embedded_test_server()->ServeFilesFromSourceDirectory(
+      "chrome/test/data/autofill");
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(), embedded_test_server()->GetURL(
+                          "a.com", "/autofill_creditcard_form_in_oopif.html")));
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents()));
+  Attach();
+  EXPECT_TRUE(main_autofill_manager().WaitForFormWithNFields(4));
+
+  content::RenderFrameHost* iframe = content::ChildFrameAt(main_frame(), 0);
+  ASSERT_TRUE(iframe);
+  ASSERT_TRUE(iframe->IsCrossProcessSubframe());
+
+  std::string frame_target_id = GetOOPIFTargetId();
+  std::string session_id = AttachToTarget(frame_target_id);
+  int backend_node_id =
+      GetBackendNodeIdByIdAttribute("CREDIT_CARD_NUMBER", "", session_id);
+
+  base::DictValue params;
+  params.Set("fieldId", backend_node_id);
+  params.Set("frameId", frame_target_id);
+  params.Set("card", GetTestCreditCard());
+  const int responses_before_trigger = received_responses_count();
+  SendCommandAsync("Autofill.trigger", std::move(params));
+
+  // Shut down the OOPIF renderer process while form extraction is pending.
+  content::ScopedAllowRendererCrashes allow_renderer_crashes(
+      iframe->GetProcess());
+  ASSERT_TRUE(iframe->GetProcess()->Shutdown(0));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return received_responses_count() == responses_before_trigger + 1;
+  }));
+  ASSERT_TRUE(error());
+  EXPECT_EQ(error()->FindStr("message"), "RenderFrameHost is being destroyed");
 }
 
 }  // namespace

@@ -17,6 +17,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/task/bind_post_task.h"
 #include "base/types/pass_key.h"
 #include "components/autofill/content/browser/bad_message.h"
 #include "components/autofill/content/browser/content_autofill_driver_factory.h"
@@ -34,6 +35,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -376,6 +378,10 @@ void ContentAutofillDriver::TriggerFormExtractionInAllFrames(
   std::erase_if(drivers, [](const autofill::AutofillDriver* driver) {
     return !driver->IsActive();
   });
+  // Post `form_extraction_finished_callback` because the default-invoke
+  // wrapper below can run synchronously from `~ContentAutofillDriver()` when
+  // a frame detaches during
+  // `ContentAutofillDriverFactory::RenderFrameDeleted()`.
   auto barrier_callback = base::BarrierCallback<bool>(
       drivers.size(),
       base::BindOnce(
@@ -385,11 +391,15 @@ void ContentAutofillDriver::TriggerFormExtractionInAllFrames(
             std::move(form_extraction_finished_callback)
                 .Run(std::ranges::all_of(successes, std::identity()));
           },
-          std::move(form_extraction_finished_callback)));
+          base::BindPostTaskToCurrentDefault(
+              std::move(form_extraction_finished_callback))));
   for (autofill::AutofillDriver* driver : drivers) {
     static_cast<ContentAutofillDriver*>(driver)
         ->GetAutofillAgent()
-        ->TriggerFormExtractionWithResponse(force, barrier_callback);
+        ->TriggerFormExtractionWithResponse(
+            force, mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+                       base::OnceCallback<void(bool)>(barrier_callback),
+                       /*success=*/false));
   }
 }
 

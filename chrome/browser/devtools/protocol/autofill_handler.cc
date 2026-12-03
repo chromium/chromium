@@ -155,6 +155,11 @@ void AutofillHandler::ContinueTrigger(
         Response::ServerError("Frame was detached or navigated"));
     return;
   }
+  if (!frame_rfh->IsRenderFrameLive()) {
+    callback->sendFailure(
+        Response::ServerError("RenderFrameHost is being destroyed"));
+    return;
+  }
 
   autofill::LocalFrameToken frame_token(frame_rfh->GetFrameToken().value());
   autofill::FieldGlobalId global_field_id = {
