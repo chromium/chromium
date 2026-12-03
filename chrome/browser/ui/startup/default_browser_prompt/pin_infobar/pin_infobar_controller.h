@@ -79,6 +79,7 @@ class PinInfoBarController : public infobars::InfoBarManager::Observer {
   // Checks the following in order:
   // * that Chrome is the default browser
   // * that Chrome can be pinned to the taskbar
+  // * that Chrome or a Chrome profile is not already pinned to the taskbar
   // * that the infobar wasn't shown recently or the max number of times
   // If the above are true, the infobar is shown. Passes `done_callback` a
   // boolean indicating whether the infobar was shown.

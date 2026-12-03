@@ -272,6 +272,7 @@ void PinInfoBarController::OnIsDefaultBrowserResult(
   browser_util::ShouldOfferToPin(
       ShellUtil::GetBrowserModelId(InstallUtil::IsPerUserInstall()),
       browser_util::PinAppToTaskbarChannel::kPinToTaskbarInfoBar,
+      /*check_if_profiles_pinned=*/true,
       base::BindOnce(&PinInfoBarController::OnShouldOfferToPinResult,
                      weak_factory_.GetWeakPtr(), std::move(done_callback)));
 #elif BUILDFLAG(IS_MAC)

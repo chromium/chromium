@@ -165,6 +165,7 @@ bool DefaultBrowserPromptManager::MaybeShowPrompt() {
   browser_util::ShouldOfferToPin(
       ShellUtil::GetBrowserModelId(InstallUtil::IsPerUserInstall()),
       GetPinToTaskbarChannel(GetPromptSurface()),
+      /*check_if_profiles_pinned=*/false,
       base::BindOnce(&DefaultBrowserPromptManager::OnCanPinToTaskbarResult,
                      base::Unretained(this)));
   return true;

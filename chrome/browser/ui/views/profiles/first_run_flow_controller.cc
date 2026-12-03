@@ -380,6 +380,7 @@ class DefaultBrowserStepController : public ProfileManagementStepController {
       browser_util::ShouldOfferToPin(
           ShellUtil::GetBrowserModelId(InstallUtil::IsPerUserInstall()),
           browser_util::PinAppToTaskbarChannel::kFirstRunExperience,
+          /*check_if_profiles_pinned=*/false,
           base::BindOnce(&DefaultBrowserStepController::OnCanPinToTaskbarResult,
                          weak_ptr_factory_.GetWeakPtr()));
       return;
@@ -776,6 +777,7 @@ class FeatureShowcaseStepController : public ProfileManagementStepController {
       browser_util::ShouldOfferToPin(
           ShellUtil::GetBrowserModelId(InstallUtil::IsPerUserInstall()),
           browser_util::PinAppToTaskbarChannel::kFirstRunExperience,
+          /*check_if_profiles_pinned=*/false,
           base::BindOnce(
               &FeatureShowcaseStepController::OnCanPinToTaskbarResult,
               weak_ptr_factory_.GetWeakPtr(), eligible_steps));

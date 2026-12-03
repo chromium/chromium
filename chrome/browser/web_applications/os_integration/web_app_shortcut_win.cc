@@ -705,7 +705,7 @@ bool CreatePlatformShortcuts(const base::FilePath& web_app_path,
 
   browser_util::ShouldOfferToPin(
       app_id, browser_util::PinAppToTaskbarChannel::kPinWebApp,
-      std::move(can_pin_result_callback));
+      /*check_if_profiles_pinned=*/false, std::move(can_pin_result_callback));
   return true;
 }
 

@@ -47,11 +47,16 @@ bool PinLimitedAccessFeatureAvailable();
 // show the Windows confirmation dialog.
 BASE_DECLARE_FEATURE(kWin10TaskbarPinFallback);
 
-// `callback` is called with true if pinning is supported, and the app is not
-// currently pinned to the taskbar, false otherwise. There must be a shortcut
-// with `app_user_model_id` in the start menu for pinning to be supported.
+// `callback` is called with true if:
+// * pinning is supported
+// * the app is not currently pinned to the taskbar
+// * the app's profiles are not currently pinned to the taskbar
+//   (if `check_if_profiles_pinned` is true);
+// false otherwise. There must be a shortcut with `app_user_model_id` in
+// the start menu for pinning to be supported.
 void ShouldOfferToPin(const std::wstring& app_user_model_id,
                       PinAppToTaskbarChannel channel,
+                      bool check_if_profiles_pinned,
                       PinResultCallback callback);
 
 // Pins a Chrome window to the taskbar. `app_user_model_id` is the AUMI for
@@ -126,6 +131,13 @@ using PinFlowCallback = base::OnceCallback<void(base::ScopedClosureRunner)>;
 // Exposed for testing; production code should use the functions above.
 void RunWithProcessAppUserModelId(const std::wstring& app_user_model_id,
                                   PinFlowCallback flow);
+
+// Returns true if Chrome or any Chrome profile (i.e., a badged Chrome icon) is
+// already pinned to the taskbar. Returns false if not pinned or upon failure.
+// Must run in a COM STA.
+//
+// Exposed for testing; production code should use the functions above.
+bool IsAnyProfilePinnedToTaskbar();
 
 }  // namespace internal
 

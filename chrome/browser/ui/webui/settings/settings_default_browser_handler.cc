@@ -165,6 +165,7 @@ void DefaultBrowserHandler::OnDefaultBrowserWorkerFinished(
     browser_util::ShouldOfferToPin(
         ShellUtil::GetBrowserModelId(InstallUtil::IsPerUserInstall()),
         browser_util::PinAppToTaskbarChannel::kSettingsPage,
+        /*check_if_profiles_pinned=*/false,
         base::BindOnce(&DefaultBrowserHandler::OnCanPinToTaskbarResult,
                        weak_ptr_factory_.GetWeakPtr(), js_callback_id, state));
     return;

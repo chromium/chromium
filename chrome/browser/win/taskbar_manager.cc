@@ -37,6 +37,7 @@
 #include "base/win/shortcut.h"
 #include "base/win/windows_version.h"
 #include "build/branding_buildflags.h"
+#include "chrome/browser/shell_integration_win.h"
 #include "chrome/installer/util/install_util.h"
 #include "chrome/installer/util/shell_util.h"
 #include "chrome/installer/util/taskbar_util.h"
@@ -300,6 +301,7 @@ void PinCurrentAppOnUIThread(
 // thread-safe.
 void PinWithLimitedAccessFeature(
     bool check_only,
+    bool check_if_profiles_pinned,
     ResultMetricCallback callback,
     base::ScopedClosureRunner release_app_user_model_id) {
   CHECK(g_pin_task_runner.Get()->RunsTasksInCurrentSequence());
@@ -350,6 +352,11 @@ void PinWithLimitedAccessFeature(
   }
   if (!*is_pinning_allowed) {
     std::move(callback).Run(PinResultMetric::kPinningNotAllowed);
+    return;
+  }
+
+  if (check_if_profiles_pinned && internal::IsAnyProfilePinnedToTaskbar()) {
+    std::move(callback).Run(PinResultMetric::kAlreadyPinned);
     return;
   }
 
@@ -417,7 +424,9 @@ base::FilePath FindShortcutForCurrentExe() {
 // `IPinnedList3` does not show a Windows confirmation dialog, so
 // `check_only=false` must only be used after the user asked Chrome to pin
 // itself.
-void PinWithPinnedList3(bool check_only, ResultMetricCallback callback) {
+void PinWithPinnedList3(bool check_only,
+                        bool check_if_profiles_pinned,
+                        ResultMetricCallback callback) {
   CHECK(g_pin_task_runner.Get()->RunsTasksInCurrentSequence());
   if (IsTaskbarPinningDisabledByPolicy()) {
     std::move(callback).Run(PinResultMetric::kPinningNotAllowed);
@@ -438,6 +447,10 @@ void PinWithPinnedList3(bool check_only, ResultMetricCallback callback) {
     return;
   }
   if (check_only) {
+    if (check_if_profiles_pinned && internal::IsAnyProfilePinnedToTaskbar()) {
+      std::move(callback).Run(PinResultMetric::kAlreadyPinned);
+      return;
+    }
     std::move(callback).Run(PinResultMetric::kSuccess);
     return;
   }
@@ -464,13 +477,15 @@ bool CanUsePinnedList3Fallback(const std::wstring& app_user_model_id) {
 void PinAppToTaskbarInternal(const std::wstring& app_user_model_id,
                              PinAppToTaskbarChannel channel,
                              bool check_only,
+                             bool check_if_profiles_pinned,
                              PinResultCallback callback) {
   // Do the initial work, which does a lot of COM stuff and issues blocking
   // shell RPCs, on the pin sequence.
   if (!g_pin_task_runner.Get()->RunsTasksInCurrentSequence()) {
     g_pin_task_runner.Get()->PostTask(
         FROM_HERE, base::BindOnce(&PinAppToTaskbarInternal, app_user_model_id,
-                                  channel, check_only, std::move(callback)));
+                                  channel, check_only, check_if_profiles_pinned,
+                                  std::move(callback)));
     return;
   }
 
@@ -495,7 +510,8 @@ void PinAppToTaskbarInternal(const std::wstring& app_user_model_id,
 
   if (!PinLimitedAccessFeatureAvailable()) {
     if (CanUsePinnedList3Fallback(app_user_model_id)) {
-      PinWithPinnedList3(check_only, std::move(pin_result_callback));
+      PinWithPinnedList3(check_only, check_if_profiles_pinned,
+                         std::move(pin_result_callback));
       return;
     }
     std::move(pin_result_callback).Run(PinResultMetric::kFeatureNotAvailable);
@@ -507,7 +523,7 @@ void PinAppToTaskbarInternal(const std::wstring& app_user_model_id,
   internal::RunWithProcessAppUserModelId(
       app_user_model_id,
       base::BindOnce(&PinWithLimitedAccessFeature, check_only,
-                     std::move(pin_result_callback)));
+                     check_if_profiles_pinned, std::move(pin_result_callback)));
 }
 
 }  // namespace
@@ -527,11 +543,13 @@ bool PinLimitedAccessFeatureAvailable() {
 
 void ShouldOfferToPin(const std::wstring& app_user_model_id,
                       PinAppToTaskbarChannel channel,
+                      bool check_if_profiles_pinned,
                       PinResultCallback callback) {
   auto callback_on_current_thread =
       base::BindPostTaskToCurrentDefault(std::move(callback), FROM_HERE);
 
   PinAppToTaskbarInternal(app_user_model_id, channel, /*check_only=*/true,
+                          check_if_profiles_pinned,
                           std::move(callback_on_current_thread));
 }
 
@@ -542,6 +560,7 @@ void PinAppToTaskbar(const std::wstring& app_user_model_id,
       base::BindPostTaskToCurrentDefault(std::move(callback), FROM_HERE);
 
   PinAppToTaskbarInternal(app_user_model_id, channel, /*check_only=*/false,
+                          /*check_if_profiles_pinned=*/false,
                           std::move(callback_on_current_thread));
 }
 
@@ -564,6 +583,14 @@ void RunWithProcessAppUserModelId(const std::wstring& app_user_model_id,
   }
 
   StartPinFlow(app_user_model_id, std::move(flow));
+}
+
+// Checking this requires scanning taskbar shortcut directories because the
+// Windows API to check whether an icon is pinned only works on icons with a
+// corresponding Start Menu entry (which per-profile icons don't have).
+bool IsAnyProfilePinnedToTaskbar() {
+  return shell_integration::win::GetIsPinnedToTaskbar3State() ==
+         shell_integration::win::IsPinnedToTaskbarResult::kPinned;
 }
 
 }  // namespace internal

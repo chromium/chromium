@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/barrier_closure.h"
+#include "base/base_paths_win.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -98,6 +99,7 @@ TEST_F(TaskbarManagerTest, ShouldOfferToPin) {
   browser_util::ShouldOfferToPin(
       ShellUtil::GetBrowserModelId(/*is_per_user_install=*/true),
       browser_util::PinAppToTaskbarChannel::kPinToTaskbarInfoBar,
+      /*check_if_profiles_pinned=*/false,
       base::BindOnce(&TaskbarManagerTest::OnCanPinToTaskbarResult,
                      base::Unretained(this)));
 
@@ -155,6 +157,7 @@ TEST_F(TaskbarManagerTest, FallbackUsedForBrowserOnWin10) {
   browser_util::ShouldOfferToPin(
       ShellUtil::GetBrowserModelId(InstallUtil::IsPerUserInstall()),
       browser_util::PinAppToTaskbarChannel::kPinToTaskbarInfoBar,
+      /*check_if_profiles_pinned=*/false,
       base::BindOnce(&TaskbarManagerTest::OnCanPinToTaskbarResult,
                      base::Unretained(this)));
 
@@ -182,6 +185,7 @@ TEST_F(TaskbarManagerTest, FallbackNotUsedForOtherAppUserModelIds) {
   browser_util::ShouldOfferToPin(
       L"Chromium.TaskbarManagerTest.WebApp",
       browser_util::PinAppToTaskbarChannel::kPinWebApp,
+      /*check_if_profiles_pinned=*/false,
       base::BindOnce(&TaskbarManagerTest::OnCanPinToTaskbarResult,
                      base::Unretained(this)));
 
@@ -203,7 +207,7 @@ TEST_F(TaskbarManagerTest, ResultCallbackRunsOnCallingUIThread) {
   browser_util::ShouldOfferToPin(
       ShellUtil::GetBrowserModelId(/*is_per_user_install=*/true),
       browser_util::PinAppToTaskbarChannel::kPinToTaskbarInfoBar,
-      base::BindLambdaForTesting([&](bool) {
+      /*check_if_profiles_pinned=*/false, base::BindLambdaForTesting([&](bool) {
         ran_on_ui_thread =
             content::BrowserThread::CurrentlyOn(content::BrowserThread::UI);
         got_result_.Quit();
@@ -225,6 +229,7 @@ TEST_F(TaskbarManagerTest, ResultCallbackRunsOnCallingBackgroundSequence) {
         browser_util::ShouldOfferToPin(
             ShellUtil::GetBrowserModelId(/*is_per_user_install=*/true),
             browser_util::PinAppToTaskbarChannel::kPinToTaskbarInfoBar,
+            /*check_if_profiles_pinned=*/false,
             base::BindLambdaForTesting([&, calling_task_runner, quit](bool) {
               ran_on_calling_sequence =
                   calling_task_runner->RunsTasksInCurrentSequence();
@@ -234,6 +239,29 @@ TEST_F(TaskbarManagerTest, ResultCallbackRunsOnCallingBackgroundSequence) {
 
   got_result_.Run();
   EXPECT_TRUE(ran_on_calling_sequence);
+}
+
+// `IsAnyProfilePinnedToTaskbar()` should return false when no Chrome profile is
+// pinned, or when searching for pinned profiles fails.
+TEST_F(TaskbarManagerTest, IsAnyProfilePinnedToTaskbar) {
+  base::win::ScopedCOMInitializer com_initializer;
+  ASSERT_TRUE(com_initializer.Succeeded());
+
+  // Set taskbar shortcut folder paths to temp folders so checking for pinned
+  // profiles returns "not pinned".
+  base::ScopedPathOverride taskbar_override(base::DIR_TASKBAR_PINS);
+  base::ScopedPathOverride implicit_override(base::DIR_IMPLICIT_APP_SHORTCUTS);
+  EXPECT_FALSE(browser_util::internal::IsAnyProfilePinnedToTaskbar());
+
+  // Set taskbar shortcut folder paths to empty paths so checking for pinned
+  // profiles fails.
+  base::ScopedPathOverride empty_taskbar_override(base::DIR_TASKBAR_PINS,
+                                                  base::FilePath(),
+                                                  /*should_skip_check=*/true);
+  base::ScopedPathOverride empty_implicit_override(
+      base::DIR_IMPLICIT_APP_SHORTCUTS, base::FilePath(),
+      /*should_skip_check=*/true);
+  EXPECT_FALSE(browser_util::internal::IsAnyProfilePinnedToTaskbar());
 }
 
 // Tests for how taskbar pinning handles the process-wide App User Model ID
@@ -441,7 +469,7 @@ TEST_F(TaskbarManagerAppUserModelIdTest, ConcurrentPublicRequestsAllComplete) {
     browser_util::ShouldOfferToPin(
         ShellUtil::GetBrowserModelId(/*is_per_user_install=*/true),
         browser_util::PinAppToTaskbarChannel::kPinToTaskbarInfoBar,
-        count_result);
+        /*check_if_profiles_pinned=*/false, count_result);
   }
 
   run_loop.Run();
@@ -500,7 +528,7 @@ class TaskbarManagerPinnedList3FallbackTest : public testing::Test {
       browser_util::ShouldOfferToPin(
           app_user_model_id,
           browser_util::PinAppToTaskbarChannel::kPinToTaskbarInfoBar,
-          future.GetCallback());
+          /*check_if_profiles_pinned=*/false, future.GetCallback());
     } else {
       browser_util::PinAppToTaskbar(
           app_user_model_id,
