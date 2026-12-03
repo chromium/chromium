@@ -42,12 +42,12 @@ version of WebView around.
 
 Steps depend on your version of Android:
 
-### Android 10 and later (Q, R, etc.) - Beta channel {#trichrome-beta}
+### Android 10 and later (Q, R, etc.) - Beta channel {#android-10-beta}
 
 We offer a new streamlined experience for joining the WebView Beta channel (if
 you want to opt into Dev or Canary, or you are interested in using WebView
 DevTools to try experimental WebView features, [skip to the next
-section](#trichrome-dev)).
+section](#android-10-dev)).
 
 The easiest way to start testing WebView Beta is to opt into the experience on
 the Google Play Store.
@@ -67,7 +67,7 @@ the Google Play Store.
    fixes.
 
 
-### Android 10 and later (Q, R, etc.) - Dev and Canary channel {#trichrome-dev}
+### Android 10 and later (Q, R, etc.) - Dev and Canary channel {#android-10-dev}
 
 Dev and Canary channels must be downloaded and installed as separate apps, but
 only one must be chosen to provide the system's WebView implementation at any
@@ -82,7 +82,7 @@ later.
 1. Download a pre-release channel of WebView from the play store, available here:
    - [WebView Beta](https://play.google.com/store/apps/details?id=com.google.android.webview.beta)
      may be installed either through this method or through the [streamlined
-     approach mentioned above](#trichrome-beta). Installing through this method
+     approach mentioned above](#android-10-beta). Installing through this method
      will automatically install WebView DevTools.
    - [WebView Dev](https://play.google.com/store/apps/details?id=com.google.android.webview.dev)
    - [WebView Canary](https://play.google.com/store/apps/details?id=com.google.android.webview.canary)

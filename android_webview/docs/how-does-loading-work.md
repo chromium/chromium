@@ -149,8 +149,7 @@ On Android O the WebView zygote, used to spawn renderer processes, doesn't get a
 full classpath set up as expected: only the base WebView APK and its splits (if
 any) are included in the classpath, and any shared library or static shared
 library APKs are omitted. WebView did not normally depend on any library APKs in
-O, so this doesn't usually cause an issue, but it's one of the reasons why it's
-not possible to use Trichrome on O.
+O, so this doesn't usually cause an issue.
 
 In addition, even though the splits are included in the classpath, the WebView
 zygote in O stores the classloader object itself into the cache incorrectly if
@@ -244,7 +243,6 @@ use the Chromium linker to work around it.
 * Android M - P: The native library filename is specified by a metadata tag in
 the APK's manifest, and can be extracted to disk or loaded directly from the
 main WebView APK. It will not be found if it's in a split APK or library APK.
-This is one of the reasons why Trichrome can't be used on O or P.
 
 * Android L MR1 - P: In addition to the above requirements, a bug in the dynamic
 linker introduced in L MR1 means that the native library must not depend on any
@@ -299,9 +297,8 @@ mapping from package IDs to those APKs (explained further below).
 
 * Android L-P: Only the base WebView APK is added to the application's asset
 path. Assets and resources in split APKs or library APKs will not be usable.
-This is one of the reasons why Trichrome can't be used on O or P, and also means
-that all of WebView's assets and resources must be in the base module when using
-bundles.
+This means that all of WebView's assets and resources must be in the base module
+when using bundles.
 
 * Android Q: All the APKs in the WebView's classpath are added to the
 application's asset path.

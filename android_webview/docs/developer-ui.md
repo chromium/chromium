@@ -10,15 +10,8 @@ You can launch WebView DevTools by any of the following:
 ### Launcher icon on pre-stable channels (preferred)
 
 The best way to launch WebView DevTools is to [download WebView Beta, Dev, or
-Canary](prerelease.md). These channels will have a launcher icon which will
-launch WebView DevTools.
-
-*** note
-**Note:** the WebView DevTools icon does not appear by default. To enable the
-launcher icon, first [change your WebView provider](prerelease.md#trichrome-dev)
-and then launch the same Chrome channel or any WebView app (ex. [WebView shell
-browser](webview-shell.md), or open an email in Gmail).
-***
+Canary](prerelease.md#android-10-dev). These channels will have a launcher icon
+which will launch WebView DevTools.
 
 ### Launch via adb
 

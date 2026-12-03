@@ -9,25 +9,25 @@ Currently we only support Android Q and above for new WebView updates. If you
 would like to learn about what we did for old OS versions, see [legacy OS
 behavior](legacy-os-behavior.md).
 
-## Trichrome (Android Q+)
+## Standalone WebView (Android Q+)
 
-For Android Q+, WebView and Chrome are separately installed APKs. However,
-Google began building a separate package of WebView for each of the four Chrome
-channels: Stable, Beta, Dev, and Canary. Users can find each of these four
-channels of WebView on the Play Store and install them simultaneously on a
-single device. Users can use the "WebView implementation" menu to choose which
-installed WebView the system should use.
+For Android Q+, WebView and Chrome are separately installed APKs. Google builds
+a separate package of WebView for each of the four Chrome channels: Stable,
+Beta, Dev, and Canary. Users can find each of these four channels of WebView on
+the Play Store and install them simultaneously on a single device. Users can use
+the "WebView implementation" menu to choose which installed WebView the system
+should use.
 
-Trichrome WebView APKs (of all channels) have a `versionCode` value with a final
-digit of 3 ([to match Trichrome Chrome's
-`versionCode`](https://cs.chromium.org/chromium/src/build/util/android_chrome_version.py)).
+Standalone WebView APKs for these channels have a
+[`versionCode`](/build/util/android_chrome_version.py) with a build variant
+digit of `0` (`WEBVIEW_STABLE`).
 
 Users may also choose to opt into the beta program for Android System WebView
-(com.google.android.webview). Users in this track will get "TrichromeOpenBeta,"
-which is a special build variant with the same version and behavior as
-TrichromeBeta but using WebView's stable channel package name. This variant has
-a [unique `versionCode` value](/build/util/android_chrome_version.py) by using
-a '4' instead of a '3' as the build variant digit.
+(`com.google.android.webview`). Users in this track receive the "Open Beta"
+build variant, which has the same version and behavior as WebView Beta but uses
+WebView's stable channel package name. This variant has a
+[unique `versionCode` value](/build/util/android_chrome_version.py) by using a
+`1` (`WEBVIEW_BETA`) instead of a `0` as the build variant digit.
 
 ## See Also
 
