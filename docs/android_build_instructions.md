@@ -199,24 +199,17 @@ out/Default` from the command line. To compile one, pass the GN label to Ninja
 with no preceding "//" (so, for `//chrome/test:unit_tests` use `autoninja -C
 out/Default chrome/test:unit_tests`).
 
-### Multiple Chrome Targets
+### Chrome Targets
 
-The Google Play Store allows apps to send customized bundles (`.aab` files)
-depending on the version of Android running on a device. Chrome uses this
-feature to package optimized versions for different OS versions.
-
-1. `chrome_public_bundle` & `chrome_public_apk` (`ChromePublic.aab`, `ChromePublic.apk`)
-   * `minSdkVersion=29` (Android 10).
-   * Used for local development.
-   * WebView packaged independently (`system_webview_bundle` / `system_webview_apk`).
-2. `trichrome_chrome_bundle` (`TrichromeChrome.aab`)
-   * `minSdkVersion=29` (Android 10).
-   * Native code shared with WebView through a "Static Shared Library APK": `trichrome_library_apk`
+`chrome_public_bundle` and `chrome_public_apk` build Chrome as a bundle
+(`ChromePublic.aab`) and as an APK (`ChromePublic.apk`). They have
+`minSdkVersion=29` (Android 10). WebView is packaged independently
+(`system_webview_bundle` / `system_webview_apk`).
 
 *** note
 **Notes:**
-* These instructions use `chrome_public_apk`, but any of the other targets can
-  be substituted.
+* These instructions use `chrome_public_apk`, but `chrome_public_bundle` can be
+  substituted.
 * For more about bundles, see [android_dynamic feature modules.md](android_dynamic_feature_modules.md).
 * For more about native library packaging & loading, see [android_native_libraries.md](android_native_libraries.md).
 * There are closed-source equivalents to these targets (for Googlers), which

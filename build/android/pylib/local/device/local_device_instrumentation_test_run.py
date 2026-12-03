@@ -583,9 +583,6 @@ class LocalDeviceInstrumentationTestRun(
                     # applying the context manager up in test_runner. Instead, we
                     # manually invoke its __enter__ and __exit__ methods in setup and
                     # teardown.
-                    # We do this after installing additional APKs so that
-                    # we can install trichrome library before installing the webview
-                    # provider
                     webview_context = webview_app.UseWebViewProvider(
                         dev, self._test_instance.use_webview_provider
                     )

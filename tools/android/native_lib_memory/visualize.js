@@ -223,7 +223,7 @@ function getStartAndEndOfOrderedText(codePages) {
 function createGraph(codePages, reachedPerPage, residency) {
   const PAGE_SIZE = 4096;
 
-  // Offset is relative to the start of libmonochrome.so not to .text
+  // Offset is relative to the start of the native library not to .text
   // All offsets are aligned down to page size.
   let offsets = codePages.map((x) => x.offset).sort((a, b) => a - b);
   // |minOffset| is equal to start of text aligned down to page size.

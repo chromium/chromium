@@ -5,73 +5,40 @@ Chrome on Android.
 [TOC]
 
 ## Library Packaging
-Current Android versions use Trichrome (TrichromeChrome.aab + TrichromeLibrary.apk).
-Monochrome (MonochromePublic.aab) was used for Android N, O, and P but is now
-deprecated. Note that Trichrome continues to use the native library named
-`libmonochrome.so`.
+Chrome and WebView ship as separate apps, each with its own native library.
+Monochrome (MonochromePublic.aab) was used for Android N, O, and P, and
+Trichrome (TrichromeChrome.aab + TrichromeLibrary.apk + TrichromeWebView.aab)
+was used on Android Q+; both have been removed from the codebase.
 
- * Android Q+ (Trichrome):
-   * Trichrome uses the same native library as Monochrome: `libmonochrome.so`.
-   * `libmonochrome.so` is stored in the shared APK (TrichromeLibrary.apk)
-     so that it can be shared with TrichromeWebView.
-   * It is loaded by `libchromium_android_linker.so` using
-     `android_dlopen_ext()` to enable RELRO sharing.
- * (Legacy) Android N, O & P (Monochrome):
-   * `libmonochrome.so` is stored uncompressed within the apk (an
-     AndroidManifest.xml attribute disables extraction).
-   * It is loaded directly from the apk by the system linker.
-   * It exports all JNI symbols and does not use explicit JNI registration.
-   * It is not loaded by `libchromium_android_linker.so` and relies on the
-     system's webview zygote for RELRO sharing.
+ * Chrome (ChromePublic.aab / ChromePublic.apk) packages `libchrome.so`
+   uncompressed within the apk, loaded by `libchromium_android_linker.so` using
+   `android_dlopen_ext()` to enable RELRO sharing.
+ * WebView (SystemWebView.aab / SystemWebView.apk) packages
+   `libwebviewchromium.so` uncompressed within the apk, loaded by the system's
+   WebView loading code, which handles RELRO sharing (see
+   [WebView loading](../android_webview/docs/how-does-loading-work.md)).
 
-## Build Variants (eg. trichrome_library_apk)
-The packaging above extends to cover both 32-bit and 64-bit device
-configurations.
+## Build Variants
+The packaging above extends to cover 32-bit, 64-bit-only, and 64-bit with
+32-bit support device configurations.
 
-Chrome support 64-bit builds, but these do not ship to Stable.
-The system WebView APK that ships to those devices contains a 32-bit library,
-and for 64-bit devices, a 64-bit library as well (32-bit WebView client apps
-will use the 32-bit library, and vice-versa).
+Chrome ships as a single-ABI build (either 32-bit or 64-bit depending on the
+device). `chrome_public_bundle` / `chrome_public_apk` contain a single
+`libchrome.so` for the target ABI.
 
-### Trichrome
-Trichrome uses separate apps for Chrome and WebView, but places shared
-resources in a third shared-library APK (TrichromeLibrary). The table below
-shows which native libraries are packaged where. Note that **dummy**
-placeholder libraries are inserted where needed, since Android determines
-supported ABIs from the presence of native libraries, and the ABIs of a shared
-library APK must match its client app.
+On 64-bit targets with a secondary ABI, `chrome_public_32_bundle` builds a
+32-bit browser instead, but that target only exists for more convenient binary
+size testing (so 32-bit and 64-bit impact can be measured with the same output
+directory).
 
-Trichrome has 4 permutations on 64-bit to support different device
-configurations:
-
-Builds on | Variant | Chrome | Library | WebView
---- | --- | --- | --- | ---
-32-bit | trichrome | `32/dummy` | `32/combined` | `32/dummy`
-64-bit | trichrome | `32/dummy`, `64/dummy` | `32/combined`, `64/dummy` | `32/dummy`, `64/webview`
-64-bit | trichrome_64_32 | `32/dummy`, `64/dummy` | `32/dummy`, `64/combined` | `32/webview`, `64/dummy`
-64-bit | trichrome_64 | `64/dummy` | `64/combined` | `64/dummy`
-64-bit | trichrome_32 | `32/dummy` | `32/combined` | `32/dummy`
-
-### (Legacy) Monochrome
-Monochrome's intent was to eliminate the duplication between the 32-bit Chrome
-and WebView libraries. In 32-bit Monochrome, a single combined library serves
-both Chrome and WebView needs. The 64-bit version adds an extra WebView-only
-library.
-
-In each of these cases, the library name of the combined and WebView-only
-libraries must match (an Android platform requirement), so both libs are named
-`libmonochrome.so` (or `libmonochrome_64.so` in the 64-bit browser case).
-
-Naming scheme for the various targets:
-**monochrome_(browser ABI)_(extra_webview ABI)**
-
-Builds on | Variant | Description
---- | --- | ---
-32-bit | monochrome | The original 32-bit-only version
-64-bit | monochrome | The original 64-bit version, with 32-bit combined lib and 64-bit WebView. This would be named monochrome_32_64_apk if not for legacy naming.
-64-bit | monochrome_64_32 | 64-bit combined lib with 32-bit WebView library.
-64-bit | monochrome_64 | 64-bit combined lib only, for eventual pure 64-bit hardware.
-64-bit | monochrome_32 | A mirror of the original 32-bit-only version on 64-bit.
+WebView must provide a library for every ABI that client apps on the device may
+use: 32-bit only on 32-bit devices, 64-bit only on 64-bit-only devices, and both
+32-bit and 64-bit libraries on 64-bit devices that also run 32-bit apps (32-bit
+client apps use the 32-bit library, and vice-versa). On 64-bit targets,
+`system_webview_64_32_apk` / `system_webview_64_32_bundle` package both a 32-bit
+and a 64-bit `libwebviewchromium.so`, while `system_webview_64_*` and
+`system_webview_32_*` package only one of them. See
+[//android_webview/BUILD.gn](../android_webview/BUILD.gn).
 
 ## Crashpad Packaging
  * Crashpad is a native library providing out-of-process crash dumping. When a
@@ -111,61 +78,40 @@ Builds on | Variant | Description
  * To facilitate heap profiling, we ship unwind information to arm32 canary & dev channels as a separate file: `assets/unwind_cfi_32`
 
 ## JNI Native Methods Resolution
- * For ChromePublic.apk:
-   * `JNI_OnLoad()` is the only exported symbol (enforced by a linker script).
-   * Native methods registered explicitly during start-up by generated code.
- * For TrichromeChrome.aab and (legacy) MonochromePublic.apk:
-   * `JNI_OnLoad()` and `Java_*` symbols are exported by linker script.
-   * No manual JNI registration is done. Symbols are resolved lazily by the runtime.
-
-## Packed Relocations
- * All flavors of `lib(mono)chrome.so` enable "packed relocations", or "APS2 relocations" in order to save binary size.
-   * Refer to [this source file](https://android.googlesource.com/platform/bionic/+/refs/heads/master/tools/relocation_packer/src/delta_encoder.h) for an explanation of the format.
- * To process these relocations:
-   * Pre-M Android: Our custom linker must be used.
-   * M+ Android: The system linker understands the format.
- * To see if relocations are packed, look for `LOOS+#` when running: `readelf -S libchrome.so`
- * Android P+ [supports an even better format](https://android.googlesource.com/platform/bionic/+/8b14256/linker/linker.cpp#2620) known as RELR.
-   * We'll likely switch non-Monochrome apks over to using it once it is implemented in `lld`.
+ * `JNI_OnLoad()` and `Java_*` symbols are exported by linker script.
+ * No manual JNI registration is done. Symbols are resolved lazily by the runtime.
 
 ## RELRO Sharing
 **What is it?**
  * RELRO refers to the ELF segment `GNU_RELRO`. It contains data that the linker marks as read-only after it applies relocations.
    * To inspect the size of the segment: `readelf --segments libchrome.so`
-   * For `lib(mono)chrome.so` the region occupies about 3.1MiB on arm32 and 2.6MiB on arm64
+   * For `libchrome.so` the region occupies about 3.1MiB on arm32 and 2.6MiB on arm64
  * If two processes map this segment to the same virtual address space, then pages of memory within the segment which contain only relative relocations (99% of them) will be byte-for-byte identical.
  * "RELRO sharing" is when this segment is moved into shared memory and shared by multiple processes.
  * Processes `fork()`ed from the app zygote (where the library is loaded) share RELRO (via `fork()`'s copy-on-write semantics), but this region is not shared with other process types (privileged, utility, GPU)
 
 **How does it work?**
  * For a more detailed description, refer to comments in [Linker.java](https://cs.chromium.org/chromium/src/base/android/java/src/org/chromium/base/library_loader/Linker.java).
- * For Android Q+ (Trichrome):
-   * TrichromeWebView works the same way as on Android N-P.
-   * TrichromeChrome uses `android_dlopen_ext()` and `ASharedMemory_create()` to
-     perform RELRO sharing, and then relies on a subsequent call to
-     `System.loadLibrary()` to enable JNI method resolution without loading the
-     library a second time.
-   * For renderer processes, TrichromeChrome `fork()`s from a chrome-specific
-     app zygote. `libmonochrome.so` is loaded in the zygote before `fork()`.
-     * Similar to O-P, app zygote provides copy-on-write memory semantics so
-       RELRO sharing is redundant.
- * For Android R+ (still Trichrome)
-   * The RELRO region is created in the App Zygote, picked up by the Browser
-     process, which then redistributes the region to all other processes. The
-     receiving of the region and remapping it on top of the non-shared RELRO
-     happens asynchronously after the library has been loaded. Native code is
-     generally already running at this point. Hence the replacement must be
-     atomic.
- * (Legacy) For Android N-P (Monochrome):
-   * The OS maintains a RELRO file on disk with the contents of the GNU_RELRO segment.
-   * All Android apps that contain a WebView load `libmonochrome.so` at the same virtual address and apply RELRO sharing against the memory-mapped RELRO file.
-   * Chrome uses `WebViewLibraryPreloader` to call into the same WebView library loading code.
-     * When Monochrome is the WebView provider, `libmonochrome.so` is loaded with the system's cached RELRO's applied.
-   * `System.loadLibrary()` is called afterwards.
-     * When Monochrome is the WebView provider, this only calls JNI_OnLoad, since the library is already loaded. Otherwise, this loads the library and no RELRO sharing occurs.
- * (Legacy) For non-low-end Android O-P (where there's a WebView zygote):
-   * For non-renderer processes, the above Android N+ logic applies.
-   * For renderer processes, the OS starts all Monochrome renderer processes by `fork()`ing the WebView zygote rather than the normal application zygote.
+ * For WebView, the OS maintains a RELRO file on disk with the contents of the
+   `GNU_RELRO` segment; apps using WebView load `libwebviewchromium.so` at the
+   same virtual address and apply RELRO sharing against that memory-mapped file
+   (see [WebView loading](../android_webview/docs/how-does-loading-work.md#loading-native-code-with-relro-sharing)).
+ * Chrome uses `android_dlopen_ext()` and `ASharedMemory_create()` (or
+   `memfd_create()` on Android 17+) to perform RELRO sharing, and then relies
+   on a subsequent call to `System.loadLibrary()` to enable JNI method
+   resolution without loading the library a second time.
+ * For renderer processes, Chrome `fork()`s from a chrome-specific app zygote.
+   `libchrome.so` is loaded in the zygote before `fork()`, providing
+   copy-on-write memory semantics so RELRO sharing is redundant among renderers.
+ * On Android Q-R, the Browser process creates the shared RELRO region and
+   distributes it to non-zygote child processes (the App Zygote falls back to
+   loading with the system linker).
+ * On Android S+, the RELRO region is created in the App Zygote, picked up by
+   the Browser process (via the first forked child), which then redistributes
+   the region to all other processes. Receiving the region and remapping it on
+   top of the non-shared RELRO happens asynchronously after the library has
+   been loaded, while native code is generally already running, so the
+   replacement must be atomic.
 
 **Security properties:**
  * When the Browser process consumes a shared RELRO FD produced by the App
@@ -199,4 +145,5 @@ Builds on | Variant | Description
 
 ## See Also
  * [//docs/android_build_instructions.md](android_build_instructions.md)
+ * [//docs/native_relocations.md](native_relocations.md)
  * [//base/android/linker/BUILD.gn](../base/android/linker/BUILD.gn)

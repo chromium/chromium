@@ -96,7 +96,7 @@ rather than pointers in order to remove the relocations overhead
 
 ```sh
 # For ELF files:
-third_party/llvm-build/Release+Asserts/bin/llvm-readelf --relocs out/Release/libmonochrome.so
+third_party/llvm-build/Release+Asserts/bin/llvm-readelf --relocs out/Release/libchrome.so
 
 # For PE files:
 python tools\win\pe_summarize.py out\Release\chrome.dll

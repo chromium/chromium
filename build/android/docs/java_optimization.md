@@ -141,7 +141,7 @@ Common causes:
       single Java target depend on the `srcjar` and have other targets depend on
       the containing Java target instead.
   * Accidentally enabling APK level generated files for multiple targets that
-    share generated code (ex. Trichrome or App Bundles):
+    share generated code (ex. App Bundles):
     * Solution: Make sure the generated file is only added once.
 
 Debugging ProGuard failures isn't easy, so please message java@chromium.org

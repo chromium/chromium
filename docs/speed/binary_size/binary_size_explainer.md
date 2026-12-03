@@ -81,9 +81,9 @@ Android WebView is used by the majority of Android apps, so overhead (other
 than clean memory) introduced into WebView has a multiplicative effect on the
 OS.  See
 [android\_build\_instructions.md]
-for how packaging of Chrome / WebView changes by OS version.
+for how Chrome / WebView are packaged.
 
-[android\_build\_instructions.md]: /docs/android_build_instructions.md#Multiple-Chrome-Targets
+[android\_build\_instructions.md]: /docs/android_build_instructions.md#Chrome-Targets
 
 ### APK Splits
 

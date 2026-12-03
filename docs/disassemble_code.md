@@ -8,9 +8,9 @@ Sometimes you want to look at the disassembled code of a method,
 e.g. you have a stack trace like
 
 ```
-0xd3c90a78(libmonochrome.so -vector.h:1047 ) blink::EventDispatcher::Dispatch()
+0xd3c90a78(libchrome.so -vector.h:1047 ) blink::EventDispatcher::Dispatch()
 0xde86db5a
-0xd3c8fcdd(libmonochrome.so -event_dispatcher.cc:59 )blink::EventDispatcher::DispatchEvent(blink::Node&, blink::Event*)
+0xd3c8fcdd(libchrome.so -event_dispatcher.cc:59 )blink::EventDispatcher::DispatchEvent(blink::Node&, blink::Event*)
 ```
 
 Where something from `vector.h` has been inlined in `Dispatch()`

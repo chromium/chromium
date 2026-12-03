@@ -37,7 +37,7 @@ For Android:
     # number in static_initializers.gni (this is what the bots use).
     ninja chrome/android:check_chrome_static_initializers
     # or, to dump directly:
-    tools/linux/dump-static-initializers.py out/Release/lib.unstripped/libmonochrome.so
+    tools/linux/dump-static-initializers.py out/Release/lib.unstripped/libchrome.so
 
 ### Option 2 - Ask compiler to report them
 
@@ -66,7 +66,7 @@ You can manually go through the steps that `dump-static-initializers.py` does.
 1. Locate the address range of the .init_array section with:
 ```
 $ third_party/llvm-build/Release+Asserts/bin/llvm-readelf \
-    --hex-dump=.init_array out/Release/lib.unstripped/libmonochrome.so
+    --hex-dump=.init_array out/Release/lib.unstripped/libchrome.so
 Hex dump of section '.init_array':
 0x04064624 294a1a02 154acb00 79d3be01 894c1a02 )J...J..y....L..
 ```
@@ -79,7 +79,7 @@ Hex dump of section '.init_array':
 ```
 # Reverse hex pairs to account for endianness.
 $ third_party/llvm-build/Release+Asserts/bin/llvm-symbolizer \
-    --functions -e out/Release/lib.unstripped/libmonochrome.so 0x021a4a29
+    --functions -e out/Release/lib.unstripped/libchrome.so 0x021a4a29
 _GLOBAL__I_000101
 ./../../buildtools/third_party/libc++/trunk/src/iostream.cpp:0:0
 ```
@@ -90,6 +90,6 @@ within the relocation table. To find the address:
 ```
 # Use the location of ".init_array" printed in step 1, plus an offset for subsequent slots.
 $ third_party/llvm-build/Release+Asserts/bin/llvm-readelf \
-    --relocations out/Release/lib.unstripped/libmonochrome.so | grep 0x04064624
+    --relocations out/Release/lib.unstripped/libchrome.so | grep 0x04064624
 03dfb7b0  00000017 R_ARM_RELATIVE                    0
 ```

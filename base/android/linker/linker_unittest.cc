@@ -106,11 +106,11 @@ int LibraryRangeFinder::VisitLibraryPhdrs(dl_phdr_info* info,
         min_relro_vaddr = PageStart(kPageSize, phdr->p_vaddr);
         max_relro_vaddr = phdr->p_vaddr + phdr->p_memsz;
 
-        // As of 2020-11 in libmonochrome.so RELRO is covered by a LOAD segment.
-        // It is not clear whether this property is going to be guaranteed in
-        // the future. Include the RELRO segment as part of the 'load size'.
-        // This way a potential future change in layout of LOAD segments would
-        // not open address space for racy mmap(MAP_FIXED).
+        // As of 2020-11 in the native library RELRO is covered by a LOAD
+        // segment. It is not clear whether this property is going to be
+        // guaranteed in the future. Include the RELRO segment as part of the
+        // 'load size'. This way a potential future change in layout of LOAD
+        // segments would not open address space for racy mmap(MAP_FIXED).
         if (min_relro_vaddr < min_vaddr) {
           min_vaddr = min_relro_vaddr;
         }
@@ -254,7 +254,7 @@ TEST_F(LinkerTest, FindLibraryRangesWhenLoadAddressWasReset) {
 
 // Check that discovering RELRO segment address ranges and the DSO ranges agrees
 // with the method based on dl_iterate_phdr(3). The check is performed on the
-// test library, not on libmonochrome.
+// test library, not on the native library.
 TEST_F(LinkerTest, LibraryRangesViaIteratePhdr) {
   // Find the ranges using dl_iterate_phdr().
   if (!dl_iterate_phdr) {

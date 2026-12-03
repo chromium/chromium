@@ -185,7 +185,7 @@ extracted to the `/data` partition upon boot.
 
 ### Too Many Splits Break App Zygote
 
-Starting with Android Q / TriChrome, Chrome uses an [Application Zygote]. As
+Starting with Android Q, Chrome uses an [Application Zygote]. As
 part of initialization, Chrome's `ApplicationInfo` object is serialized into a
 fixed size buffer. Each installed split increases the size of the
 `ApplicationInfo` object, and can push it over the buffer's limit.
@@ -231,7 +231,7 @@ for simplicity; Android supports apk splits on the system image.
 
 You can build Chrome's system `.apk` via:
 ```sh
-out/Release/bin/trichrome_chrome_bundle build-bundle-apks --output-apks SystemChrome.apks --build-mode system
+out/Release/bin/chrome_public_bundle build-bundle-apks --output-apks SystemChrome.apks --build-mode system
 unzip SystemChrome.apks system/system.apk
 ```
 

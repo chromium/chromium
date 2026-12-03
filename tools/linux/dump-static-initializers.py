@@ -80,11 +80,11 @@ def _DumpInitArray(binary):
   cmd = [_TOOLCHAIN_PREFIX + 'readobj', '--hex-dump=.init_array', binary]
   output = subprocess.check_output(cmd, encoding='utf8')
   # Example output:
-  # File: lib.unstripped/libmonochrome_64.so
+  # File: lib.unstripped/libchrome.so
   # Format: elf64-littleaarch64
   # Arch: aarch64
   # AddressSize: 64bit
-  # LoadName: libmonochrome_64.so
+  # LoadName: libchrome.so
   # Hex dump of section '.init_array':
   # 0x091f6198 14f80204 00000000 c0cf3003 00000000 ..........0.....
   # 0x091f61a8 68c70104 00000000                   h........^F.....

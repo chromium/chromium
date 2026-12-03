@@ -51,7 +51,7 @@ class LinkerJni implements Linker.Natives {
     }
 
     // Does not use JNI Generator because the native side is in libchromium_linker.so rather
-    // libmonochrome.so
+    // the native library
     private static native void nativeFindMemoryRegionAtRandomAddress(Linker.LibInfo libInfo);
 
     private static native void nativeReserveMemoryForLibrary(Linker.LibInfo libInfo);

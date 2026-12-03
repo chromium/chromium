@@ -421,11 +421,11 @@ bool NativeLibInfo::FindRelroAndLibraryRangesInElf() {
         min_relro_vaddr = PageStart(kPageSize, phdr->p_vaddr);
         max_relro_vaddr = phdr->p_vaddr + phdr->p_memsz;
 
-        // As of 2020-11 in libmonochrome.so RELRO is covered by a LOAD segment.
-        // It is not clear whether this property is going to be guaranteed in
-        // the future. Include the RELRO segment as part of the 'load size'.
-        // This way a potential future change in layout of LOAD segments would
-        // not open address space for racy mmap(MAP_FIXED).
+        // As of 2020-11 in the native library RELRO is covered by a LOAD
+        // segment. It is not clear whether this property is going to be
+        // guaranteed in the future. Include the RELRO segment as part of the
+        // 'load size'. This way a potential future change in layout of LOAD
+        // segments would not open address space for racy mmap(MAP_FIXED).
         if (min_relro_vaddr < min_vaddr) {
           min_vaddr = min_relro_vaddr;
         }

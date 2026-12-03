@@ -359,9 +359,9 @@ def __android_compile_resources_handler(ctx, cmd):
     #   https://crsrc.org/c/build/config/android/system_image.gni;l=58;drc=39debde76e509774287a655285d8556a9b8dc634
     # Sample args:
     #   --aapt2-path ../../third_party/android_build_tools/aapt2/cipd/aapt2
-    #   --android-manifest gen/chrome/android/trichrome_library_system_stub_apk__manifest.xml
-    #   --arsc-package-name=org.chromium.trichromelibrary
-    #   --arsc-path obj/chrome/android/trichrome_library_system_stub_apk.ap_
+    #   --android-manifest gen/android_webview/test/webview_instrumentation_test_apk__test_apk/AndroidManifest.merged.xml
+    #   --arsc-package-name @FileArg\(gen/android_webview/test/webview_instrumentation_test_apk__test_apk.res.build_config.json:arsc_package_name\)
+    #   --arsc-path obj/android_webview/test/webview_instrumentation_test_apk__test_apk.ap_
     #   --debuggable
     #   --dependencies-res-zip-overlays=@FileArg\(gen/chrome/android/webapk/shell_apk/maps_go_webapk.build_config.json:deps_info:dependency_zip_overlays\)
     #   --dependencies-res-zips=@FileArg\(gen/chrome/android/webapk/shell_apk/maps_go_webapk.build_config.json:deps_info:dependency_zips\)
@@ -372,7 +372,7 @@ def __android_compile_resources_handler(ctx, cmd):
     #   --info-path obj/chrome/android/webapk/shell_apk/maps_go_webapk.ap_.info
     #   --min-sdk-version=24
     #   --r-text-out gen/chrome/android/webapk/shell_apk/maps_go_webapk__compile_resources_R.txt
-    #   --rename-manifest-package=org.chromium.trichromelibrary
+    #   --rename-manifest-package=org.chromium.chrome
     #   --srcjar-out gen/chrome/android/webapk/shell_apk/maps_go_webapk__compile_resources.srcjar
     #   --target-sdk-version=33
     #   --version-code 1
@@ -451,11 +451,11 @@ def __android_dex_handler(ctx, cmd):
 def __android_trace_event_bytecode_rewriter(ctx, cmd):
     # Sample command:
     # python3 ../../build/android/gyp/trace_event_bytecode_rewriter.py \
-    #   --stamp obj/chrome/android/trichrome_chrome_bundle.trace_event_rewrite.stamp \
-    #   --depfile gen/chrome/android/trichrome_chrome_bundle__trace_event_rewritten.d \
-    #   --classpath @FileArg\(gen/chrome/android/trichrome_chrome_bundle.build_config.json:android:sdk_jars\) \
-    #   --input-jars @FileArg\(gen/chrome/android/trichrome_chrome_bundle.build_config.json:deps_info:device_classpath\) \
-    #   --output-jars @FileArg\(gen/chrome/android/trichrome_chrome_bundle.build_config.json:deps_info:trace_event_rewritten_device_classpath\)
+    #   --stamp obj/chrome/android/chrome_public_bundle.trace_event_rewrite.stamp \
+    #   --depfile gen/chrome/android/chrome_public_bundle__trace_event_rewritten.d \
+    #   --classpath @FileArg\(gen/chrome/android/chrome_public_bundle.build_config.json:android:sdk_jars\) \
+    #   --input-jars @FileArg\(gen/chrome/android/chrome_public_bundle.build_config.json:deps_info:device_classpath\) \
+    #   --output-jars @FileArg\(gen/chrome/android/chrome_public_bundle.build_config.json:deps_info:trace_event_rewritten_device_classpath\)
     inputs = []
     outputs = []
     for i, arg in enumerate(cmd.args):

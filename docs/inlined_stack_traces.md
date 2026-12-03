@@ -11,13 +11,13 @@ that are missing completely.
 E.g.
 
 ```
-0xd3c90a78(libmonochrome.so -vector.h:1047 ) blink::EventDispatcher::Dispatch()
+0xd3c90a78(libchrome.so -vector.h:1047 ) blink::EventDispatcher::Dispatch()
 0xde86db5a
-0xd3c8fcdd(libmonochrome.so -event_dispatcher.cc:59 )blink::EventDispatcher::DispatchEvent(blink::Node&, blink::Event*)
-0xd3e27bb9(libmonochrome.so -container_node.cc:1279 )blink::ContainerNode::DidInsertNodeVector(blink::HeapVector<blink::Member<blink::Node>, 11u> const&, blink::Node*, blink::HeapVector<blink::Member<blink::Node>, 11u> const&)
-0xd3e27485(libmonochrome.so -container_node.cc:851 )blink::ContainerNode::AppendChild(blink::Node*, blink::ExceptionState&)
-0xd3eedf4f(libmonochrome.so -v8_node.cc:534 )blink::V8Node::insertBeforeMethodCallbackForMainWorld(v8::FunctionCallbackInfo<v8::Value> const&)
-0xd3ddfee3(libmonochrome.so -api-arguments-inl.h:95 )v8::internal::Builtin_Impl_HandleApiCall(v8::internal::BuiltinArguments, v8::internal::Isolate*)
+0xd3c8fcdd(libchrome.so -event_dispatcher.cc:59 )blink::EventDispatcher::DispatchEvent(blink::Node&, blink::Event*)
+0xd3e27bb9(libchrome.so -container_node.cc:1279 )blink::ContainerNode::DidInsertNodeVector(blink::HeapVector<blink::Member<blink::Node>, 11u> const&, blink::Node*, blink::HeapVector<blink::Member<blink::Node>, 11u> const&)
+0xd3e27485(libchrome.so -container_node.cc:851 )blink::ContainerNode::AppendChild(blink::Node*, blink::ExceptionState&)
+0xd3eedf4f(libchrome.so -v8_node.cc:534 )blink::V8Node::insertBeforeMethodCallbackForMainWorld(v8::FunctionCallbackInfo<v8::Value> const&)
+0xd3ddfee3(libchrome.so -api-arguments-inl.h:95 )v8::internal::Builtin_Impl_HandleApiCall(v8::internal::BuiltinArguments, v8::internal::Isolate*)
 ```
 
 This stack trace ends with `blink::EventDispatcher::Dispatch()`
@@ -52,7 +52,7 @@ that tells you the address at which every library and binary has been loaded.
 So, subtracting this from the address in the trace
 give the correct address for looking at the code.
 
-In this example, the `libmonochrome.so` was loaded at `0xd24cd000`
+In this example, the `libchrome.so` was loaded at `0xd24cd000`
 so the code we are interested in is at `0x17c3a78`.
 
 ## Dumping the compiled code

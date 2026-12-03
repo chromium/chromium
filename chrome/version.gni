@@ -379,7 +379,7 @@ if (is_android) {
 
   # Lookup tables for version codes.
   # For the list of configurations that exist, see:
-  #     https://chromium.googlesource.com/chromium/src/+/main/docs/android_native_libraries.md#build-variants-eg_monochrome_64_32_apk
+  #     https://chromium.googlesource.com/chromium/src/+/main/docs/android_native_libraries.md#build-variants
   #
   # For how version codes are computed, see:
   #     //build/util/android_chrome_version.py

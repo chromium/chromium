@@ -14,8 +14,8 @@ following unless directly told otherwise.
     app (does not include code from //clank).
   * `chrome_apk` - for any basic functionality using code directly from the
     `//clank` repo.
-  * `trichrome_chrome_google_bundle` - for the closest thing to the
-    production build, if the user is testing performance.
+  * `chrome_bundle` - for the closest thing to the production build, if the
+    user is testing performance.
 
 ## Installing or Running an APK/Bundle
 To install or run an apk/bundle, use the generated wrapper script in
@@ -23,7 +23,7 @@ To install or run an apk/bundle, use the generated wrapper script in
   * Installing is done via the `install command` - eg.
     `out/Debug/bin/chrome_public_apk install`.
   * "Launch" installs and starts the app - eg.
-    `out/Release/bin/trichrome_chrome_google_bundle launch`.
+    `out/Release/bin/chrome_bundle launch`.
 
 ## Running Tests and Emulators
 When no physical Android device is connected, use prebuilt AVD (Android Virtual

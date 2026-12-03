@@ -58,7 +58,7 @@ Run:
 
 ```bash
 $ tools/android/native_lib_memory/extract_symbols.py \
-  --native-library libmonochrome.so \
+  --native-library libchrome.so \
   --build-directory out/Release \
   --output-directory /tmp/output \
   --start-server
@@ -99,7 +99,7 @@ $ tools/android/native_lib_memory/extract_resident_pages.py \
 Finally, the command to process the data is amended to:
 ```bash
 $ tools/android/native_lib_memory/extract_symbols.py \
-  --native-library libmonochrome.so \
+  --native-library libchrome.so \
   --build-directory out/Release \
   --output-directory /tmp/output \
   --residency residency.json \

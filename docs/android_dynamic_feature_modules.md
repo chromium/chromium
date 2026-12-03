@@ -5,8 +5,8 @@
 ## About Bundles
 [Android App bundles] is a Play Store feature that allows packaging an app as
 multiple `.apk` files, known as "splits". Bundles are zip files with an `.aab`
-extension. See [android_build_instructions.md#multiple-chrome-targets] for a
-list of buildable bundle targets.
+extension. See [android_build_instructions.md#chrome-targets] for a list of
+buildable bundle targets.
 
 Bundles provide three main advantages over monolithic `.apk` files:
 1. Language resources are split into language-specific `.apk` files, known as
@@ -38,7 +38,7 @@ to do so:
  * Not used by WebView
 ***
 
-[android_build_instructions.md#multiple-chrome-targets]: android_build_instructions.md#multiple-chrome-targets
+[android_build_instructions.md#chrome-targets]: android_build_instructions.md#chrome-targets
 [Android App Bundles]: https://developer.android.com/guide/app-bundle
 [isolated splits]: android_isolated_splits.md
 [triggers a crash]: https://chromium.googlesource.com/chromium/src/+/main/docs/android_isolated_splits.md#Conflicting-ClassLoaders-2
