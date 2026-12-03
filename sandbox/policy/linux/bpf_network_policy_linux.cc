@@ -102,7 +102,7 @@ ResultExpr RestrictSetSockoptForNetworkService() {
   ResultExpr socket_optname_switch =
       Switch(optname)
           .Cases({SO_KEEPALIVE, SO_REUSEADDR, SO_REUSEPORT, SO_RCVBUF,
-                  SO_SNDBUF, SO_BROADCAST},
+                  SO_SNDBUF, SO_BROADCAST, SO_TIMESTAMP},
                  Allow())
           .Default(CrashSIGSYSSockopt());
   // glibc's getaddrinfo() needs to enable icmp with IP[V6]_RECVERR, for both
