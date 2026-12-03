@@ -470,7 +470,7 @@ public class TabGroupMenuActionHandlerUnitTest {
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(List.of(groupTab));
 
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(0);
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 

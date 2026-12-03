@@ -8,6 +8,7 @@ import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils.TabMovedCallback;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -95,8 +96,10 @@ class TabGroupListBottomSheetRowMediator {
         RecordUserAction.record("TabGroupParity.BottomSheetRowSelection.ExistingGroup");
 
         assert !tabs.isEmpty();
-        if (!TabGroupUiUtils.isValidDestination(
-                mGroupInfo, mTabGroupSyncService, mTabGroupUiActionHandler)) {
+        Profile profile = mTabModel.getProfile();
+        if (profile == null
+                || !TabGroupUiUtils.isValidDestination(
+                        profile, mGroupInfo, mTabGroupSyncService, mTabGroupUiActionHandler)) {
             return;
         }
         TabGroupUiUtils.addTabsToGroup(

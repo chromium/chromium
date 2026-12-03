@@ -32,13 +32,14 @@ import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils.TabMovedCallback;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabUngrouper;
+import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tasks.tab_management.TabGroupRowView.TabGroupRowViewTitleData;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
@@ -72,10 +73,12 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
     @Mock private TabMovedCallback mTabMovedCallback;
     @Mock private FaviconResolver mFaviconResolver;
     @Mock private Runnable mOnClickRunnable;
+    @Mock private Profile mProfile;
     @Mock private TabModel mTabModel;
     @Mock private TabUngrouper mTabUngrouper;
     @Mock private Tab mTab;
     @Mock private TabWindowManager mTabWindowManager;
+    @Mock private ProfileTabWindowLookup mProfileTabWindowLookup;
     @Mock private MultiInstanceOrchestrator mMultiInstanceOrchestrator;
 
     private final Token mToken = Token.createRandom();
@@ -103,6 +106,7 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
         savedTabGroupTab.localId = TEST_LOCAL_ID;
 
         when(mTab.getId()).thenReturn(TEST_LOCAL_ID);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mTabModel.getTabUngrouper()).thenReturn(mTabUngrouper);
         when(mTabModel.getTabById(TEST_LOCAL_ID)).thenReturn(mTab);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(mToken))).thenReturn(true);
@@ -271,14 +275,13 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
     public void testClickRow_groupInAnotherWindow() {
         MultiInstanceOrchestratorFactory.setInstanceForTesting(mMultiInstanceOrchestrator);
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
+        when(mTabWindowManager.forProfile(mProfile)).thenReturn(mProfileTabWindowLookup);
 
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(mToken))).thenReturn(false);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(mToken)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(mToken)))
                 .thenReturn(2);
-        TabModelSelector destSelector = mock(TabModelSelector.class);
         TabModel destTabModel = mock(TabModel.class);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(destSelector);
-        when(destSelector.getModel(false)).thenReturn(destTabModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(destTabModel);
         when(destTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(mToken)))
                 .thenReturn(List.of(mTab));
 
@@ -301,14 +304,13 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
     public void testClickRow_groupInAnotherWindow_groupedTabs() {
         MultiInstanceOrchestratorFactory.setInstanceForTesting(mMultiInstanceOrchestrator);
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
+        when(mTabWindowManager.forProfile(mProfile)).thenReturn(mProfileTabWindowLookup);
 
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(mToken))).thenReturn(false);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(mToken)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(mToken)))
                 .thenReturn(2);
-        TabModelSelector destSelector = mock(TabModelSelector.class);
         TabModel destTabModel = mock(TabModel.class);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(destSelector);
-        when(destSelector.getModel(false)).thenReturn(destTabModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(destTabModel);
         when(destTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(mToken)))
                 .thenReturn(List.of(mTab));
         when(mTabModel.isTabInTabGroup(mTab)).thenReturn(true);

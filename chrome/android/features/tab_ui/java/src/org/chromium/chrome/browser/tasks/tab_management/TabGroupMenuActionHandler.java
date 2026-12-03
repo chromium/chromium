@@ -160,7 +160,7 @@ public class TabGroupMenuActionHandler {
                 TabGroupUiUtils.getGroupWindowInfo(
                         mContext, mTabModel, mTabGroupSyncService, groupId, syncGroupId);
         if (!TabGroupUiUtils.isValidDestination(
-                destinationGroup, mTabGroupSyncService, mTabGroupUiActionHandler)) {
+                mProfile, destinationGroup, mTabGroupSyncService, mTabGroupUiActionHandler)) {
             return false;
         }
 

@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,6 +21,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
@@ -55,6 +57,7 @@ import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
@@ -67,6 +70,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
 import org.chromium.chrome.browser.tabmodel.TabRemover;
 import org.chromium.chrome.browser.tabmodel.TabUngrouper;
+import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tasks.tab_management.TabGroupUiUtils.OpenTabGroupResult;
 import org.chromium.chrome.tab_ui.R;
@@ -89,9 +93,13 @@ import java.util.List;
 public class TabGroupUiUtilsUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
+    @Mock private Profile mProfile;
+    @Mock private Profile mOtrProfile;
     @Mock private TabModel mTabModel;
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private TabWindowManager mTabWindowManager;
+    @Mock private ProfileTabWindowLookup mProfileTabWindowLookup;
+    @Mock private ProfileTabWindowLookup mOtrProfileTabWindowLookup;
     @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private TabGroupUiActionHandler mUiActionHandler;
     @Mock private Tab mTab;
@@ -101,9 +109,7 @@ public class TabGroupUiUtilsUnitTest {
     @Mock private Tab mClosingTabInWindow2;
     @Mock private TabList mComprehensiveModel;
     @Mock private TabList mOtherComprehensiveModel;
-    @Mock private TabModelSelector mOtherSelector;
     @Mock private TabModel mOtherModel;
-    @Mock private TabModel mOtherIncognitoModel;
     @Mock private TabRemover mTabRemover;
     @Mock private TabRemover mOtherTabRemover;
     @Mock private MultiInstanceOrchestrator mMultiInstanceOrchestrator;
@@ -116,8 +122,11 @@ public class TabGroupUiUtilsUnitTest {
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
+        when(mTabWindowManager.forProfile(mProfile)).thenReturn(mProfileTabWindowLookup);
+        when(mOtrProfile.isOffTheRecord()).thenReturn(true);
+        when(mTabWindowManager.forProfile(mOtrProfile)).thenReturn(mOtrProfileTabWindowLookup);
         MultiInstanceOrchestratorFactory.setInstanceForTesting(mMultiInstanceOrchestrator);
-        when(mOtherSelector.getModel(true)).thenReturn(mOtherIncognitoModel);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mTabModel.getTabRemover()).thenReturn(mTabRemover);
         when(mOtherModel.getTabRemover()).thenReturn(mOtherTabRemover);
         mUserActionTester = new UserActionTester();
@@ -281,17 +290,14 @@ public class TabGroupUiUtilsUnitTest {
         TabUngrouper ungrouper = mock(TabUngrouper.class);
         when(mTabModel.getTabUngrouper()).thenReturn(ungrouper);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
-        when(mTabModel.isIncognito()).thenReturn(false);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(2);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        TabModelSelector destSelector = mock(TabModelSelector.class);
         TabModel destTabModel = mock(TabModel.class);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(destSelector);
-        when(destSelector.getModel(false)).thenReturn(destTabModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(destTabModel);
         when(destTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
         when(mDestTab.getId()).thenReturn(200);
         when(destTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
@@ -382,7 +388,8 @@ public class TabGroupUiUtilsUnitTest {
     @Test
     public void testIsValidDestination_nullGroup() {
         assertFalse(
-                TabGroupUiUtils.isValidDestination(null, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, null, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -391,7 +398,8 @@ public class TabGroupUiUtilsUnitTest {
                 createGroupWindowInfo(
                         /* groupId= */ null, /* syncId= */ null, GroupWindowState.IN_CURRENT);
         assertFalse(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -399,7 +407,8 @@ public class TabGroupUiUtilsUnitTest {
         GroupWindowInfo group =
                 createGroupWindowInfo(Token.createRandom(), GroupWindowState.IN_CURRENT_CLOSING);
         assertFalse(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -407,7 +416,8 @@ public class TabGroupUiUtilsUnitTest {
         GroupWindowInfo group =
                 createGroupWindowInfo(Token.createRandom(), GroupWindowState.IN_CURRENT);
         assertTrue(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -416,7 +426,8 @@ public class TabGroupUiUtilsUnitTest {
         GroupWindowInfo group =
                 createGroupWindowInfo(/* groupId= */ null, "sync_id", GroupWindowState.HIDDEN);
         assertFalse(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -430,16 +441,19 @@ public class TabGroupUiUtilsUnitTest {
                         /* groupId= */ null, /* syncId= */ null, GroupWindowState.HIDDEN);
         assertFalse(
                 TabGroupUiUtils.isValidDestination(
-                        groupWithoutSyncId, mTabGroupSyncService, mUiActionHandler));
+                        mProfile, groupWithoutSyncId, mTabGroupSyncService, mUiActionHandler));
 
         GroupWindowInfo groupWithSyncId =
                 createGroupWindowInfo(/* groupId= */ null, "sync_id", GroupWindowState.HIDDEN);
         assertFalse(
-                TabGroupUiUtils.isValidDestination(groupWithSyncId, mTabGroupSyncService, null));
-        assertFalse(TabGroupUiUtils.isValidDestination(groupWithSyncId, null, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, groupWithSyncId, mTabGroupSyncService, null));
+        assertFalse(
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, groupWithSyncId, null, mUiActionHandler));
         assertTrue(
                 TabGroupUiUtils.isValidDestination(
-                        groupWithSyncId, mTabGroupSyncService, mUiActionHandler));
+                        mProfile, groupWithSyncId, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -448,7 +462,8 @@ public class TabGroupUiUtilsUnitTest {
         GroupWindowInfo group =
                 createGroupWindowInfo(Token.createRandom(), GroupWindowState.IN_ANOTHER);
         assertFalse(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -458,22 +473,21 @@ public class TabGroupUiUtilsUnitTest {
                 createGroupWindowInfo(/* groupId= */ null, "sync_id", GroupWindowState.IN_ANOTHER);
         assertFalse(
                 TabGroupUiUtils.isValidDestination(
-                        groupWithoutLocalId, mTabGroupSyncService, mUiActionHandler));
+                        mProfile, groupWithoutLocalId, mTabGroupSyncService, mUiActionHandler));
 
         Token groupId = Token.createRandom();
         GroupWindowInfo groupWithLocalId =
                 createGroupWindowInfo(groupId, GroupWindowState.IN_ANOTHER);
-        when(mTabWindowManager.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(groupId))))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(groupId))))
                 .thenReturn(2);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
         when(mOtherModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
         assertTrue(
                 TabGroupUiUtils.isValidDestination(
-                        groupWithLocalId, mTabGroupSyncService, mUiActionHandler));
+                        mProfile, groupWithLocalId, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -482,37 +496,32 @@ public class TabGroupUiUtilsUnitTest {
         Token groupId = Token.createRandom();
         GroupWindowInfo group =
                 createGroupWindowInfo(groupId, "sync-123", GroupWindowState.IN_ANOTHER);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
         when(mOtherModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
 
         assertTrue(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
+    @EnableFeatures(
+            ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations/true")
     public void testIsValidDestination_inAnother_incognitoGroup_doesNotAssert() {
         Token groupId = Token.createRandom();
         GroupWindowInfo incognitoGroup =
                 createGroupWindowInfo(groupId, /* syncId= */ null, GroupWindowState.IN_ANOTHER);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mOtrProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-
-        TabModel incognitoModel = mock(TabModel.class);
-        Tab incognitoTab = mock(Tab.class);
-        when(incognitoModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(incognitoTab));
-        when(mOtherSelector.getModel(/* incognito= */ true)).thenReturn(incognitoModel);
 
         assertTrue(
                 TabGroupUiUtils.isValidDestination(
-                        incognitoGroup, mTabGroupSyncService, mUiActionHandler));
+                        mOtrProfile, incognitoGroup, mTabGroupSyncService, mUiActionHandler));
+        verifyNoInteractions(mProfileTabWindowLookup);
     }
 
     @Test
@@ -521,22 +530,16 @@ public class TabGroupUiUtilsUnitTest {
         Token groupId = Token.createRandom();
         GroupWindowInfo group =
                 createGroupWindowInfo(groupId, "sync-123", GroupWindowState.IN_ANOTHER);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mOtrProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-
-        TabModel incognitoModel = mock(TabModel.class);
-        Tab incognitoTab = mock(Tab.class);
-        when(incognitoModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(incognitoTab));
-        when(mOtherSelector.getModel(/* incognito= */ true)).thenReturn(incognitoModel);
 
         assertThrows(
                 AssertionError.class,
                 () ->
                         TabGroupUiUtils.isValidDestination(
-                                group, mTabGroupSyncService, mUiActionHandler));
+                                mOtrProfile, group, mTabGroupSyncService, mUiActionHandler));
+        verifyNoInteractions(mProfileTabWindowLookup);
     }
 
     @Test
@@ -548,15 +551,15 @@ public class TabGroupUiUtilsUnitTest {
         Token groupId = Token.createRandom();
         GroupWindowInfo group =
                 createGroupWindowInfo(groupId, "sync-123", GroupWindowState.IN_ANOTHER);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
         when(mOtherModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
 
         assertTrue(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -565,15 +568,15 @@ public class TabGroupUiUtilsUnitTest {
         Token groupId = Token.createRandom();
         GroupWindowInfo group =
                 createGroupWindowInfo(groupId, "sync-123", GroupWindowState.IN_ANOTHER);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
         when(mOtherModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
 
         assertFalse(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -585,12 +588,13 @@ public class TabGroupUiUtilsUnitTest {
         Token groupId = Token.createRandom();
         GroupWindowInfo group =
                 createGroupWindowInfo(groupId, "sync-123", GroupWindowState.IN_ANOTHER);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
 
         assertTrue(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -602,12 +606,13 @@ public class TabGroupUiUtilsUnitTest {
         Token groupId = Token.createRandom();
         GroupWindowInfo group =
                 createGroupWindowInfo(groupId, /* syncId= */ null, GroupWindowState.IN_ANOTHER);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
 
         assertFalse(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -619,7 +624,8 @@ public class TabGroupUiUtilsUnitTest {
         Token groupId = Token.createRandom();
         GroupWindowInfo group = createGroupWindowInfo(groupId, "sync-123", GroupWindowState.HIDDEN);
         assertTrue(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -628,7 +634,8 @@ public class TabGroupUiUtilsUnitTest {
         Token groupId = Token.createRandom();
         GroupWindowInfo group = createGroupWindowInfo(groupId, "sync-123", GroupWindowState.HIDDEN);
         assertFalse(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -637,7 +644,8 @@ public class TabGroupUiUtilsUnitTest {
         GroupWindowInfo group =
                 createGroupWindowInfo(/* groupId= */ null, "sync_id", GroupWindowState.IN_CURRENT);
         assertFalse(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -649,7 +657,8 @@ public class TabGroupUiUtilsUnitTest {
         GroupWindowInfo group =
                 createGroupWindowInfo(/* groupId= */ null, "sync_id", GroupWindowState.IN_CURRENT);
         assertTrue(
-                TabGroupUiUtils.isValidDestination(group, mTabGroupSyncService, mUiActionHandler));
+                TabGroupUiUtils.isValidDestination(
+                        mProfile, group, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -660,7 +669,7 @@ public class TabGroupUiUtilsUnitTest {
     public void testIsValidDestination_remoteGroup_nullSyncService() {
         GroupWindowInfo group =
                 createGroupWindowInfo(/* groupId= */ null, "sync_id", GroupWindowState.HIDDEN);
-        assertFalse(TabGroupUiUtils.isValidDestination(group, null, mUiActionHandler));
+        assertFalse(TabGroupUiUtils.isValidDestination(mProfile, group, null, mUiActionHandler));
     }
 
     @Test
@@ -961,13 +970,11 @@ public class TabGroupUiUtilsUnitTest {
         Token groupId = Token.createRandom();
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(Collections.emptyList());
-        when(mTabModel.isIncognito()).thenReturn(false);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), eq(true)))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
 
         assertEquals(mOtherModel, TabGroupUiUtils.getTabModelForGroup(mTabModel, groupId));
     }
@@ -979,13 +986,11 @@ public class TabGroupUiUtilsUnitTest {
         Token groupId = Token.createRandom();
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(Collections.emptyList());
-        when(mTabModel.isIncognito()).thenReturn(false);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), eq(true)))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
         when(mOtherModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(List.of(mTab));
 
@@ -1001,13 +1006,11 @@ public class TabGroupUiUtilsUnitTest {
         Token groupId = Token.createRandom();
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(Collections.emptyList());
-        when(mTabModel.isIncognito()).thenReturn(false);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
 
         when(mOtherModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
         when(mOtherModel.getTabCountForGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(3);
@@ -1071,14 +1074,14 @@ public class TabGroupUiUtilsUnitTest {
                 createGroupWindowInfo(groupId, "sync-123", GroupWindowState.IN_CURRENT_CLOSING);
         assertTrue(
                 TabGroupUiUtils.isValidDestination(
-                        closingSynced, mTabGroupSyncService, mUiActionHandler));
+                        mProfile, closingSynced, mTabGroupSyncService, mUiActionHandler));
 
         GroupWindowInfo closingLocalOnly =
                 createGroupWindowInfo(
                         groupId, /* syncId= */ null, GroupWindowState.IN_CURRENT_CLOSING);
         assertFalse(
                 TabGroupUiUtils.isValidDestination(
-                        closingLocalOnly, mTabGroupSyncService, mUiActionHandler));
+                        mProfile, closingLocalOnly, mTabGroupSyncService, mUiActionHandler));
     }
 
     @Test
@@ -1160,13 +1163,10 @@ public class TabGroupUiUtilsUnitTest {
     public void testCommitClosingTabsForGroup_crossWindow() {
         Token groupId = Token.createRandom();
 
-        when(mTabModel.isIncognito()).thenReturn(false);
-
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
 
         when(mClosingTabInWindow2.getId()).thenReturn(88);
         when(mClosingTabInWindow2.getTabGroupId())
@@ -1196,13 +1196,11 @@ public class TabGroupUiUtilsUnitTest {
 
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(Collections.emptyList());
-        when(mTabModel.isIncognito()).thenReturn(false);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
 
         when(mClosingTabInWindow2.getTabGroupId())
                 .thenReturn(TabGroupId.fromOptionalToken(groupId));
@@ -1237,13 +1235,10 @@ public class TabGroupUiUtilsUnitTest {
         Token reopenedGroupId = Token.createRandom();
         String syncId = "sync-closing-cross-win";
 
-        when(mTabModel.isIncognito()).thenReturn(false);
-
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(closingGroupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
 
         when(mClosingTabInWindow2.getId()).thenReturn(88);
         when(mClosingTabInWindow2.getTabGroupId())
@@ -1399,11 +1394,10 @@ public class TabGroupUiUtilsUnitTest {
                 .thenAnswer(inv -> List.of(closingTabInOtherWindow).iterator());
         when(mOtherModel.getComprehensiveModel()).thenReturn(otherTabList);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(oldGroupId)), eq(true)))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
         when(mOtherModel.containsTabGroup(TabGroupId.fromOptionalToken(oldGroupId)))
                 .thenReturn(false);
 
@@ -1413,7 +1407,6 @@ public class TabGroupUiUtilsUnitTest {
         when(mTabGroupSyncService.getGroup(syncId)).thenReturn(reopenedSavedGroup);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(reopenedGroupId)))
                 .thenReturn(false, true);
-        when(mTabModel.isIncognito()).thenReturn(false);
 
         TabList emptyTabList = mock(TabList.class);
         when(emptyTabList.iterator()).thenAnswer(inv -> Collections.emptyIterator());
@@ -1475,15 +1468,13 @@ public class TabGroupUiUtilsUnitTest {
 
         Token groupId = Token.createRandom();
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
-        when(mTabModel.isIncognito()).thenReturn(false);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(groupId))))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(groupId))))
                 .thenReturn(2);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
         when(mOtherModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
         when(mOtherModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(Collections.emptyList());
@@ -1512,9 +1503,9 @@ public class TabGroupUiUtilsUnitTest {
         Token groupId = Token.createRandom();
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(groupId))))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(groupId))))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
 
@@ -1546,15 +1537,13 @@ public class TabGroupUiUtilsUnitTest {
         when(mTabGroupSyncService.getGroup(syncId)).thenReturn(savedGroup);
 
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
-        when(mTabModel.isIncognito()).thenReturn(false);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(groupId))))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(groupId))))
                 .thenReturn(2);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
         when(mOtherModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
 
         assertEquals(
@@ -1586,9 +1575,9 @@ public class TabGroupUiUtilsUnitTest {
         when(mTabGroupSyncService.getGroup(syncId)).thenReturn(savedGroup);
 
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
-        when(mTabWindowManager.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(groupId))))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(groupId))))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
 
@@ -1615,15 +1604,13 @@ public class TabGroupUiUtilsUnitTest {
         when(mTabGroupSyncService.getGroup(syncId)).thenReturn(savedGroup);
 
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
-        when(mTabModel.isIncognito()).thenReturn(false);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(groupId))))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(groupId))))
                 .thenReturn(2);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
         when(mOtherModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
 
         assertEquals(
@@ -1774,12 +1761,10 @@ public class TabGroupUiUtilsUnitTest {
         GroupWindowInfo groupInfo =
                 createGroupWindowInfo(groupId, syncId, GroupWindowState.IN_ANOTHER);
 
-        when(mTabModel.isIncognito()).thenReturn(false);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
         when(mOtherModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(List.of(mTab));
 
@@ -1807,7 +1792,7 @@ public class TabGroupUiUtilsUnitTest {
         GroupWindowInfo groupInfo =
                 createGroupWindowInfo(groupId, syncId, GroupWindowState.IN_ANOTHER);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
 
@@ -1834,12 +1819,10 @@ public class TabGroupUiUtilsUnitTest {
         GroupWindowInfo groupInfo =
                 createGroupWindowInfo(groupId, syncId, GroupWindowState.IN_ANOTHER);
 
-        when(mTabModel.isIncognito()).thenReturn(false);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
         when(mOtherModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(List.of());
 
@@ -2013,12 +1996,10 @@ public class TabGroupUiUtilsUnitTest {
         savedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(groupId));
         when(mTabGroupSyncService.getGroup(syncId)).thenReturn(savedGroup);
 
-        when(mTabModel.isIncognito()).thenReturn(false);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(groupId)), anyBoolean()))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
         when(mOtherModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(List.of(mTab));
 
@@ -2063,7 +2044,7 @@ public class TabGroupUiUtilsUnitTest {
         when(mTab.getId()).thenReturn(1);
         when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(0);
 
         assertTrue(
@@ -2086,12 +2067,12 @@ public class TabGroupUiUtilsUnitTest {
         GroupWindowInfo groupInfo =
                 createGroupWindowInfo(groupId, /* syncId= */ null, GroupWindowState.IN_ANOTHER);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(1);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId), false))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
+                        TabGroupId.fromRawToken(groupId), false))
                 .thenReturn(1);
-        when(mTabWindowManager.getTabModelSelectorById(1)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(1)).thenReturn(mOtherModel);
         when(mOtherModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
         when(mOtherModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(List.of(mTab));
@@ -2131,7 +2112,7 @@ public class TabGroupUiUtilsUnitTest {
         when(mTab.getId()).thenReturn(1);
         when(mTab.getTabGroupId()).thenReturn(restoredGroupId);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(mTabWindowManager.findWindowIdForTabGroup(restoredGroupId)).thenReturn(0);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(restoredGroupId)).thenReturn(0);
 
         assertTrue(
                 TabGroupUiUtils.openTabGroupInNewWindow(
@@ -2170,7 +2151,7 @@ public class TabGroupUiUtilsUnitTest {
         when(mTab.getId()).thenReturn(1);
         when(mTab.getTabGroupId()).thenReturn(restoredGroupId);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(mTabWindowManager.findWindowIdForTabGroup(restoredGroupId)).thenReturn(0);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(restoredGroupId)).thenReturn(0);
 
         assertTrue(
                 TabGroupUiUtils.openTabGroupInNewWindow(
@@ -2212,7 +2193,7 @@ public class TabGroupUiUtilsUnitTest {
     public void testOpenTabGroupInNewWindow_invalidWindowId_returnsFalse() {
         Token groupId = new Token(1L, 2L);
         GroupWindowInfo groupInfo = createGroupWindowInfo(groupId, GroupWindowState.IN_CURRENT);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
 
         assertFalse(
@@ -2233,7 +2214,7 @@ public class TabGroupUiUtilsUnitTest {
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
         when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
                 .thenReturn(Collections.emptyList());
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(0);
 
         assertFalse(
@@ -2257,7 +2238,7 @@ public class TabGroupUiUtilsUnitTest {
         when(mTab.getId()).thenReturn(1);
         when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(0);
 
         assertTrue(
@@ -2275,7 +2256,7 @@ public class TabGroupUiUtilsUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
-    public void testAddTabsToGroup_anotherWindow_inactiveSelector_resolvesViaSyncAndMoves() {
+    public void testAddTabsToGroup_anotherWindow_noTabModel_resolvesViaSyncAndMoves() {
         MultiInstanceOrchestrator orchestrator = mock(MultiInstanceOrchestrator.class);
         MultiInstanceOrchestratorFactory.setInstanceForTesting(orchestrator);
 
@@ -2287,11 +2268,10 @@ public class TabGroupUiUtilsUnitTest {
         when(tab.getTabGroupId()).thenReturn(null);
         when(mTabModel.isTabInTabGroup(tab)).thenReturn(false);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
-        when(mTabModel.isIncognito()).thenReturn(false);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(windowId);
-        when(mTabWindowManager.getTabModelSelectorById(windowId)).thenReturn(null);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(windowId)).thenReturn(null);
 
         SavedTabGroup savedGroup = new SavedTabGroup();
         savedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(groupId));
@@ -2325,7 +2305,7 @@ public class TabGroupUiUtilsUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
     public void
-            testAddTabsToGroup_anotherWindow_headlessSelector_uninitialized_fallsThroughToSyncAndMoves() {
+            testAddTabsToGroup_anotherWindow_headlessModel_uninitialized_fallsThroughToSyncAndMoves() {
         MultiInstanceOrchestrator orchestrator = mock(MultiInstanceOrchestrator.class);
         MultiInstanceOrchestratorFactory.setInstanceForTesting(orchestrator);
 
@@ -2337,15 +2317,12 @@ public class TabGroupUiUtilsUnitTest {
         when(tab.getTabGroupId()).thenReturn(null);
         when(mTabModel.isTabInTabGroup(tab)).thenReturn(false);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
-        when(mTabModel.isIncognito()).thenReturn(false);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(windowId);
-        TabModelSelector headlessSelector = mock(TabModelSelector.class);
         TabModel headlessTabModel = mock(TabModel.class);
-        when(mTabWindowManager.getTabModelSelectorById(windowId)).thenReturn(headlessSelector);
-        when(headlessSelector.getModel(false)).thenReturn(headlessTabModel);
-        when(headlessSelector.isTabStateInitialized()).thenReturn(false);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(windowId)).thenReturn(headlessTabModel);
+        when(headlessTabModel.isTabStateInitialized()).thenReturn(false);
 
         SavedTabGroup savedGroup = new SavedTabGroup();
         savedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(groupId));
@@ -2378,8 +2355,7 @@ public class TabGroupUiUtilsUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
-    public void
-            testAddTabsToGroup_anotherWindow_activeSelectorInitialized_doesNotFallThroughToSync() {
+    public void testAddTabsToGroup_anotherWindow_activeModelInitialized_doesNotFallThroughToSync() {
         MultiInstanceOrchestrator orchestrator = mock(MultiInstanceOrchestrator.class);
         MultiInstanceOrchestratorFactory.setInstanceForTesting(orchestrator);
 
@@ -2390,15 +2366,12 @@ public class TabGroupUiUtilsUnitTest {
         when(tab.getTabGroupId()).thenReturn(null);
         when(mTabModel.isTabInTabGroup(tab)).thenReturn(false);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
-        when(mTabModel.isIncognito()).thenReturn(false);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(windowId);
-        TabModelSelector activeSelector = mock(TabModelSelector.class);
         TabModel activeTabModel = mock(TabModel.class);
-        when(mTabWindowManager.getTabModelSelectorById(windowId)).thenReturn(activeSelector);
-        when(activeSelector.getModel(false)).thenReturn(activeTabModel);
-        when(activeSelector.isTabStateInitialized()).thenReturn(true);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(windowId)).thenReturn(activeTabModel);
+        when(activeTabModel.isTabStateInitialized()).thenReturn(true);
 
         TabMovedCallback callback = mock(TabMovedCallback.class);
         TabGroupUiUtils.addTabsToGroup(
@@ -2431,11 +2404,10 @@ public class TabGroupUiUtilsUnitTest {
         when(tab.getTabGroupId()).thenReturn(null);
         when(mTabModel.isTabInTabGroup(tab)).thenReturn(false);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
-        when(mTabModel.isIncognito()).thenReturn(false);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(windowId);
-        when(mTabWindowManager.getTabModelSelectorById(windowId)).thenReturn(null);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(windowId)).thenReturn(null);
 
         Activity finishingActivity = Robolectric.buildActivity(Activity.class).setup().get();
         finishingActivity.finish();
@@ -2478,11 +2450,10 @@ public class TabGroupUiUtilsUnitTest {
         when(tab.getTabGroupId()).thenReturn(null);
         when(mTabModel.isTabInTabGroup(tab)).thenReturn(false);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(false);
-        when(mTabModel.isIncognito()).thenReturn(true);
+        when(mTabModel.getProfile()).thenReturn(mOtrProfile);
 
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
+        when(mOtrProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
                 .thenReturn(windowId);
-        when(mTabWindowManager.getTabModelSelectorById(windowId)).thenReturn(null);
 
         TabMovedCallback callback = mock(TabMovedCallback.class);
         TabGroupUiUtils.addTabsToGroup(
@@ -2494,6 +2465,7 @@ public class TabGroupUiUtilsUnitTest {
                 callback,
                 /* bringToFront= */ true);
 
+        verifyNoInteractions(mProfileTabWindowLookup);
         verify(mTabGroupSyncService, never()).getGroup(any(String.class));
         verify(mTabGroupSyncService, never()).getGroup(any(LocalTabGroupId.class));
         verify(orchestrator, never())
@@ -2511,9 +2483,10 @@ public class TabGroupUiUtilsUnitTest {
         Token reopenedGroupId = Token.createRandom();
         String syncId = "sync-closed-window-123";
 
-        when(mTabWindowManager.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(oldGroupId))))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
+                        eq(TabGroupId.fromRawToken(oldGroupId))))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(oldGroupId)), anyBoolean()))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
 
@@ -2534,7 +2507,6 @@ public class TabGroupUiUtilsUnitTest {
                 .thenReturn(false);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(reopenedGroupId)))
                 .thenReturn(true);
-        when(mTabModel.isIncognito()).thenReturn(false);
 
         TabList emptyTabList = mock(TabList.class);
         when(emptyTabList.iterator()).thenAnswer(inv -> Collections.emptyIterator());
@@ -2585,13 +2557,14 @@ public class TabGroupUiUtilsUnitTest {
         TabGroupId reopenedGroupId = TabGroupId.generateNew();
         String syncId = "sync-closed-new-win";
 
-        when(mTabWindowManager.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(oldGroupId))))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
+                        eq(TabGroupId.fromRawToken(oldGroupId))))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
-        when(mTabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(oldGroupId)), anyBoolean()))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
-        when(mTabWindowManager.findWindowIdForTabGroup(eq(reopenedGroupId))).thenReturn(1);
-        when(mTabWindowManager.findWindowIdForTabGroup(eq(reopenedGroupId), anyBoolean()))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(reopenedGroupId))).thenReturn(1);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(eq(reopenedGroupId), anyBoolean()))
                 .thenReturn(1);
 
         SavedTabGroup savedGroup = new SavedTabGroup();
@@ -2652,12 +2625,12 @@ public class TabGroupUiUtilsUnitTest {
                 createGroupWindowInfo(oldGroupId, /* syncId= */ null, GroupWindowState.IN_ANOTHER);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(oldGroupId)))
                 .thenReturn(false);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(oldGroupId)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(oldGroupId)))
                 .thenReturn(2);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(oldGroupId), false))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
+                        TabGroupId.fromRawToken(oldGroupId), false))
                 .thenReturn(2);
-        when(mTabWindowManager.getTabModelSelectorById(2)).thenReturn(mOtherSelector);
-        when(mOtherSelector.getModel(false)).thenReturn(mOtherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(mOtherModel);
         when(mOtherModel.getTabModelType()).thenReturn(TabModelType.HEADLESS);
         when(mOtherModel.containsTabGroup(TabGroupId.fromOptionalToken(oldGroupId)))
                 .thenReturn(true);
@@ -2676,5 +2649,38 @@ public class TabGroupUiUtilsUnitTest {
                         mMultiInstanceManager));
 
         verify(mMultiInstanceOrchestrator, never()).moveTabGroupToNewWindow(any(), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
+    public void testNullProfile_openInNewWindowAndAddTabsToGroup_noOp() {
+        Token groupId = new Token(1L, 2L);
+        GroupWindowInfo groupInfo =
+                createGroupWindowInfo(groupId, /* syncId= */ null, GroupWindowState.IN_CURRENT);
+        when(mTabModel.getProfile()).thenReturn(null);
+
+        assertSame(mTabModel, TabGroupUiUtils.getTabModelForGroup(mTabModel, groupId));
+        assertFalse(
+                TabGroupUiUtils.openTabGroupInNewWindow(
+                        mTabModel,
+                        groupInfo,
+                        mTabGroupSyncService,
+                        mUiActionHandler,
+                        mMultiInstanceManager));
+
+        TabGroupUiUtils.addTabsToGroup(
+                mTabModel,
+                List.of(mTabToAdd),
+                groupInfo,
+                mTabGroupSyncService,
+                mUiActionHandler,
+                /* tabMovedCallback= */ null,
+                /* bringToFront= */ true);
+
+        verifyNoInteractions(mTabWindowManager, mProfileTabWindowLookup);
+        verify(mTabModel, never()).mergeListOfTabsToExistingGroup(any(), any(), any(), anyInt());
+        verify(mMultiInstanceOrchestrator, never()).moveTabGroupToNewWindow(any(), anyInt());
+        verify(mMultiInstanceOrchestrator, never())
+                .moveTabsToWindowByIdChecked(anyInt(), any(), anyInt(), anyInt(), anyBoolean());
     }
 }

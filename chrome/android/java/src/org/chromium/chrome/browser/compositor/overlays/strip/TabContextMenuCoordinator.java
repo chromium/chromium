@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.compositor.overlays.strip;
 
+import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.chrome.browser.share.ShareDelegate.ShareOrigin.TAB_STRIP_CONTEXT_MENU;
 import static org.chromium.chrome.browser.tabmodel.TabGroupUtils.createNewGroupForTabs;
@@ -1283,6 +1284,10 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     private List<ListItem> getTabGroups(
             List<Integer> tabIds, @Nullable Token groupToNotBeIncluded, boolean isIncognito) {
         TabModel tabModel = getTabModel();
+        Profile profile = tabModel.getProfile();
+        if (profile == null) {
+            return Collections.emptyList();
+        }
         GroupWindowChecker windowChecker =
                 new GroupWindowChecker(mActivity, mTabGroupSyncService, tabModel);
         List<GroupWindowInfo> sortedTabGroups = windowChecker.getDefaultSortedGroupList();
@@ -1298,7 +1303,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
             }
             boolean isValidDestination =
                     TabGroupUiUtils.isValidDestination(
-                            tabGroup, mTabGroupSyncService, mTabGroupUiActionHandler);
+                            profile, tabGroup, mTabGroupSyncService, mTabGroupUiActionHandler);
             if (!isValidDestination) {
                 continue;
             }
@@ -1366,9 +1371,10 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         if (liveTabGroup == null) {
             return;
         }
+        Profile profile = assertNonNull(tabModel.getProfile());
         boolean isValidDestination =
                 TabGroupUiUtils.isValidDestination(
-                        liveTabGroup, mTabGroupSyncService, mTabGroupUiActionHandler);
+                        profile, liveTabGroup, mTabGroupSyncService, mTabGroupUiActionHandler);
         if (!isValidDestination) {
             return;
         }

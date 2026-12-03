@@ -66,12 +66,13 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.hub.PaneId;
 import org.chromium.chrome.browser.hub.PaneManager;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab_ui.ActionConfirmationManager;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabRemover;
+import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tasks.tab_management.TabGroupFaviconCluster.ClusterData;
 import org.chromium.components.browser_ui.widget.ActionConfirmationResult;
@@ -109,6 +110,9 @@ public class TabGroupRowMediatorUnitTest {
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
+    @Mock private Profile mProfile;
+    @Mock private TabWindowManager mTabWindowManager;
+    @Mock private ProfileTabWindowLookup mProfileTabWindowLookup;
     @Mock private TabModel mTabModel;
     @Mock private TabRemover mTabRemover;
     @Mock private TabGroupSyncService mTabGroupSyncService;
@@ -152,6 +156,9 @@ public class TabGroupRowMediatorUnitTest {
                 new ContextThemeWrapper(
                         ContextUtils.getApplicationContext(), R.style.Theme_BrowserUI_DayNight);
 
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
+        when(mTabWindowManager.forProfile(mProfile)).thenReturn(mProfileTabWindowLookup);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mTabModel.getTabRemover()).thenReturn(mTabRemover);
         when(mCollaborationService.getServiceStatus()).thenReturn(mServiceStatus);
         when(mServiceStatus.isAllowedToJoin()).thenReturn(true);
@@ -367,17 +374,14 @@ public class TabGroupRowMediatorUnitTest {
     @EnableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
     public void testOpen_InAnother_FlagEnabled() {
         MultiWindowTestUtils.enableMultiInstance();
-        TabWindowManager tabWindowManager = mock(TabWindowManager.class);
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(tabWindowManager);
-        when(tabWindowManager.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(GROUP_ID1))))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
+                        eq(TabGroupId.fromRawToken(GROUP_ID1))))
                 .thenReturn(2);
-        when(tabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(GROUP_ID1)), anyBoolean()))
                 .thenReturn(2);
-        TabModelSelector otherSelector = mock(TabModelSelector.class);
         TabModel otherModel = mock(TabModel.class);
-        when(tabWindowManager.getTabModelSelectorById(2)).thenReturn(otherSelector);
-        when(otherSelector.getModel(anyBoolean())).thenReturn(otherModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(otherModel);
         when(otherModel.containsTabGroup(TabGroupId.fromOptionalToken(GROUP_ID1))).thenReturn(true);
 
         when(mFetchGroupState.get()).thenReturn(GroupWindowState.IN_ANOTHER);
@@ -403,11 +407,10 @@ public class TabGroupRowMediatorUnitTest {
     }
 
     private void setupOtherWindowGroupNotFound() {
-        TabWindowManager tabWindowManager = mock(TabWindowManager.class);
-        TabWindowManagerSingleton.setTabWindowManagerForTesting(tabWindowManager);
-        when(tabWindowManager.findWindowIdForTabGroup(eq(TabGroupId.fromRawToken(GROUP_ID1))))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
+                        eq(TabGroupId.fromRawToken(GROUP_ID1))))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
-        when(tabWindowManager.findWindowIdForTabGroup(
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(
                         eq(TabGroupId.fromRawToken(GROUP_ID1)), anyBoolean()))
                 .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
         when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(GROUP_ID1))).thenReturn(false);

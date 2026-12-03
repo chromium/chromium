@@ -13,6 +13,7 @@ import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils.TabGroupCreationCallback;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils.TabMovedCallback;
@@ -167,6 +168,10 @@ public class TabGroupListBottomSheetMediator {
     }
 
     private void populateTabGroups(List<Tab> tabs, @Nullable Token groupToFilter) {
+        Profile profile = mTabModel.getProfile();
+        if (profile == null) {
+            return;
+        }
         GroupWindowChecker windowChecker =
                 new GroupWindowChecker(mContext, mTabGroupSyncService, mTabModel);
         List<GroupWindowInfo> sortedTabGroups = windowChecker.getDefaultSortedGroupList();
@@ -176,7 +181,7 @@ public class TabGroupListBottomSheetMediator {
                 continue;
             }
             if (!TabGroupUiUtils.isValidDestination(
-                    tabGroup, mTabGroupSyncService, mTabGroupUiActionHandler)) {
+                    profile, tabGroup, mTabGroupSyncService, mTabGroupUiActionHandler)) {
                 continue;
             }
 

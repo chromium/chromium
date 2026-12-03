@@ -84,6 +84,7 @@ public class TabGroupListBottomSheetCoordinatorUnitTest {
         mSavedTabGroup.savedTabs = new ArrayList<>(List.of(mSavedTabGroupTab));
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {TAB_GROUP_ID_STRING});
         when(mTabGroupSyncService.getGroup(TAB_GROUP_ID_STRING)).thenReturn(mSavedTabGroup);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
 
         mContext =
                 new ContextThemeWrapper(

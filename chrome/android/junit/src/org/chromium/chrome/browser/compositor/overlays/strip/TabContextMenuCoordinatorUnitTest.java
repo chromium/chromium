@@ -127,7 +127,6 @@ import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils.TabGroupCreationCallback;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabRemover;
 import org.chromium.chrome.browser.tabmodel.TabUngrouper;
 import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
@@ -331,7 +330,6 @@ public class TabContextMenuCoordinatorUnitTest {
     @Mock private Tab mNonUrlTab;
     @Mock private TabRemover mTabRemover;
     @Mock private TabWindowManager mTabWindowManager;
-    @Mock private TabModelSelector mTabModelSelector;
     @Mock private ProfileTabWindowLookup mProfileTabWindowLookup;
     @Mock private TabUngrouper mTabUngrouper;
     @Mock private SendTabToSelfAndroidBridge.Natives mSendTabToSelfAndroidBridgeNatives;
@@ -417,12 +415,9 @@ public class TabContextMenuCoordinatorUnitTest {
         when(mTabOutsideOfGroup.getUrl()).thenReturn(EXAMPLE_URL);
         when(mNonUrlTab.getTabGroupId()).thenReturn(null);
         when(mNonUrlTab.getUrl()).thenReturn(CHROME_SCHEME_URL);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
                 .thenReturn(INSTANCE_ID_1);
-        when(mTabWindowManager.getTabModelSelectorById(INSTANCE_ID_1))
-                .thenReturn(mTabModelSelector);
-        when(mTabModelSelector.getModel(false)).thenReturn(mTabModel);
-        when(mTabModelSelector.getModel(true)).thenReturn(mTabModel);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(INSTANCE_ID_1)).thenReturn(mTabModel);
         when(mTabModel.getTabUngrouper()).thenReturn(mTabUngrouper);
         when(mTabModel.getAllTabGroupIds())
                 .thenReturn(Set.of(TabGroupId.fromRawToken(TAB_GROUP_ID)));
@@ -1576,6 +1571,24 @@ public class TabContextMenuCoordinatorUnitTest {
 
     @Test
     @Feature("Tab Strip Context Menu")
+    public void testAddToGroup_nullProfile_returnsOnlyNewGroupItem() {
+        doReturn(null).when(mTabModel).getProfile();
+        var modelList = new ModelList();
+        AnchorInfo anchorInfo =
+                new AnchorInfo(
+                        TAB_OUTSIDE_OF_GROUP_ID,
+                        Collections.singletonList(TAB_OUTSIDE_OF_GROUP_ID));
+        mTabContextMenuCoordinator.configureMenuItemsForTesting(modelList, anchorInfo);
+
+        String expectedTitle =
+                mActivity.getResources().getQuantityString(R.plurals.add_tab_to_group_menu_item, 1);
+        ListItem addToGroupItem = findItemByTitle(modelList, expectedTitle);
+        assertNotNull(addToGroupItem);
+        assertEquals(1, addToGroupItem.model.get(SUBMENU_PROVIDER).get().size());
+    }
+
+    @Test
+    @Feature("Tab Strip Context Menu")
     public void testAddToGroup_multipleTabsDifferentGroups_doesNotExcludeGroup() {
         TabGroupId groupId1 = TabGroupId.generateNew();
         TabGroupId groupId2 = TabGroupId.generateNew();
@@ -1640,13 +1653,12 @@ public class TabContextMenuCoordinatorUnitTest {
         when(mTabGroupSyncService.getAllGroupIds())
                 .thenReturn(new String[] {TAB_GROUP_ID_STRING, tabGroupId2.toString()});
         when(mTabGroupSyncService.getGroup(tabGroupId2.toString())).thenReturn(savedTabGroup2);
-        when(mTabWindowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(tabGroupId2)))
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(tabGroupId2)))
                 .thenReturn(INSTANCE_ID_2);
 
-        TabModelSelector selectorWindow2 = Mockito.mock(TabModelSelector.class);
         TabModel tabModelWindow2 = Mockito.mock(TabModel.class);
-        when(mTabWindowManager.getTabModelSelectorById(INSTANCE_ID_2)).thenReturn(selectorWindow2);
-        when(selectorWindow2.getModel(false)).thenReturn(tabModelWindow2);
+        when(mProfileTabWindowLookup.getTabModelByWindowId(INSTANCE_ID_2))
+                .thenReturn(tabModelWindow2);
         when(tabModelWindow2.getTabGroupTitle(TabGroupId.fromRawToken(tabGroupId2)))
                 .thenReturn("Window 2 Group");
         when(tabModelWindow2.getTabGroupColorWithFallback(TabGroupId.fromRawToken(tabGroupId2)))

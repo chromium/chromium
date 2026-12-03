@@ -36,7 +36,10 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeatures;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeaturesJni;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils.TabGroupCreationCallback;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils.TabMovedCallback;
 import org.chromium.chrome.browser.tabmodel.TabList;
@@ -71,12 +74,14 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private TabGroupListBottomSheetCoordinatorDelegate mDelegate;
+    @Mock private Profile mProfile;
     @Mock private TabModel mTabModel;
     @Mock private TabUngrouper mTabUngrouper;
     @Mock private TabList mTabList;
     @Mock private TabGroupCreationCallback mTabGroupCreationCallback;
     @Mock private TabMovedCallback mTabMovedCallback;
     @Mock private FaviconResolver mFaviconResolver;
+    @Mock private TabGroupSyncFeatures.Natives mTabGroupSyncFeaturesJniMock;
     @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private TabGroupUiActionHandler mTabGroupUiActionHandler;
     @Mock private Tab mTab1;
@@ -99,6 +104,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
     @Before
     public void setUp() {
+        TabGroupSyncFeaturesJni.setInstanceForTesting(mTabGroupSyncFeaturesJniMock);
         mModelList = spy(new ModelList());
         mMediator =
                 new TabGroupListBottomSheetMediator(
@@ -123,6 +129,7 @@ public class TabGroupListBottomSheetMediatorUnitTest {
         when(mTabList.getTabAtChecked(2)).thenReturn(mTab3);
 
         when(mTabModel.getComprehensiveModel()).thenReturn(mTabList);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mTabModel.getTabUngrouper()).thenReturn(mTabUngrouper);
 
         when(mTab1.getId()).thenReturn(1);
@@ -600,6 +607,16 @@ public class TabGroupListBottomSheetMediatorUnitTest {
 
         mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
         assertEquals(3, mModelList.size());
+        assertEquals(RowType.NEW_GROUP, mModelList.get(0).type);
+    }
+
+    @Test
+    public void testRequestShowContent_nullProfile_addsNoExistingGroups() {
+        when(mDelegate.requestShowContent()).thenReturn(true);
+        when(mTabModel.getProfile()).thenReturn(null);
+
+        mMediator.requestShowContent(Arrays.asList(mTab1, mTab2));
+        assertEquals(1, mModelList.size());
         assertEquals(RowType.NEW_GROUP, mModelList.get(0).type);
     }
 }

@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.tasks.tab_management;
 
+import static org.chromium.build.NullUtil.assertNonNull;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -23,6 +25,7 @@ import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
@@ -33,8 +36,8 @@ import org.chromium.chrome.browser.tabmodel.TabGroupUtils;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils.TabMovedCallback;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
+import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tabwindow.WindowId;
 import org.chromium.chrome.tab_ui.R;
@@ -232,12 +235,13 @@ public class TabGroupUiUtils {
 
     /**
      * Returns the {@link TabModel} containing {@code groupId}, checking {@code currentTabModel}
-     * first, then searching across other windows if cross-window tab group operations are enabled.
+     * first, then searching other windows for the same {@link Profile} if cross-window tab group
+     * operations are enabled.
      *
      * @param currentTabModel The current {@link TabModel}.
      * @param groupId The target tab group ID.
      * @return The {@link TabModel} containing the group, or {@code currentTabModel} if not found
-     *     elsewhere.
+     *     elsewhere or if {@code currentTabModel} has no profile.
      */
     public static TabModel getTabModelForGroup(TabModel currentTabModel, @Nullable Token groupId) {
         if (groupId == null) {
@@ -246,32 +250,27 @@ public class TabGroupUiUtils {
         if (!getLocalTabsInGroup(currentTabModel, groupId).isEmpty()) {
             return currentTabModel;
         }
-        if (isCrossWindowTabGroupOperationsEnabled()) {
-            TabWindowManager windowManager = TabWindowManagerSingleton.getInstance();
-            if (windowManager != null) {
-                @WindowId
-                int windowId =
-                        windowManager.findWindowIdForTabGroup(
-                                TabGroupId.fromRawToken(groupId),
-                                /* includeClosingGroups= */ isRemoteGroupOperationsEnabled());
-                if (windowId != TabWindowManager.INVALID_WINDOW_ID) {
-                    TabModelSelector selector = windowManager.getTabModelSelectorById(windowId);
-                    if (selector != null) {
-                        TabModel otherModel = selector.getModel(currentTabModel.isIncognito());
-                        if (otherModel != null) {
-                            return otherModel;
-                        }
-                    }
-                }
-            }
+        Profile profile = currentTabModel.getProfile();
+        if (profile == null || !isCrossWindowTabGroupOperationsEnabled()) {
+            return currentTabModel;
         }
-        return currentTabModel;
+        ProfileTabWindowLookup lookup = TabWindowManagerSingleton.getForProfile(profile);
+        @WindowId
+        int windowId =
+                lookup.findWindowIdForTabGroup(
+                        TabGroupId.fromRawToken(groupId),
+                        /* includeClosingGroups= */ isRemoteGroupOperationsEnabled());
+        if (windowId == TabWindowManager.INVALID_WINDOW_ID) {
+            return currentTabModel;
+        }
+        TabModel otherModel = lookup.getTabModelByWindowId(windowId);
+        return otherModel != null ? otherModel : currentTabModel;
     }
 
     /**
-     * Returns all tabs belonging to {@code groupId}, checking {@code currentTabModel} first, and
-     * querying other windows if cross-window operations are enabled and the group is not present
-     * locally.
+     * Returns all tabs belonging to {@code groupId}, checking {@code currentTabModel} first, then
+     * querying other windows for the same {@link Profile} if cross-window operations are enabled
+     * and the group is not present locally.
      *
      * @param currentTabModel The current {@link TabModel}.
      * @param groupId The target tab group ID.
@@ -279,38 +278,7 @@ public class TabGroupUiUtils {
      */
     public static List<Tab> getLocalOrCrossWindowTabsInGroup(
             TabModel currentTabModel, @Nullable Token groupId) {
-        if (groupId == null) {
-            return Collections.emptyList();
-        }
-        List<Tab> localTabs = getLocalTabsInGroup(currentTabModel, groupId);
-        if (!localTabs.isEmpty()) {
-            return localTabs;
-        }
-        if (isCrossWindowTabGroupOperationsEnabled()) {
-            TabWindowManager windowManager = TabWindowManagerSingleton.getInstance();
-            if (windowManager != null) {
-                @WindowId
-                int windowId =
-                        windowManager.findWindowIdForTabGroup(
-                                TabGroupId.fromRawToken(groupId),
-                                /* includeClosingGroups= */ isRemoteGroupOperationsEnabled());
-                if (windowId != TabWindowManager.INVALID_WINDOW_ID) {
-                    List<Tab> windowTabs =
-                            windowManager.getGroupedTabsByWindow(
-                                    windowId,
-                                    TabGroupId.fromRawToken(groupId),
-                                    currentTabModel.isIncognito());
-                    if (windowTabs != null && !windowTabs.isEmpty()) {
-                        return windowTabs;
-                    }
-                    TabModel otherModel = getTabModelForGroup(currentTabModel, groupId);
-                    if (otherModel != currentTabModel) {
-                        return getLocalTabsInGroup(otherModel, groupId);
-                    }
-                }
-            }
-        }
-        return Collections.emptyList();
+        return getLocalTabsInGroup(getTabModelForGroup(currentTabModel, groupId), groupId);
     }
 
     /**
@@ -387,43 +355,40 @@ public class TabGroupUiUtils {
         }
     }
 
-    private static boolean isGroupActiveInAnotherWindow(@Nullable Token groupId) {
+    private static boolean isGroupActiveInAnotherWindow(
+            Profile profile, ProfileTabWindowLookup lookup, @Nullable Token groupId) {
         if (groupId == null) {
             return false;
         }
-        TabWindowManager windowManager = TabWindowManagerSingleton.getInstance();
+        assert !profile.isOffTheRecord()
+                : "isGroupActiveInAnotherWindow is only meant for non-incognito groups.";
         @WindowId
         int windowId =
-                windowManager.findWindowIdForTabGroup(
+                lookup.findWindowIdForTabGroup(
                         TabGroupId.fromRawToken(groupId), /* includeClosingGroups= */ false);
         if (windowId == TabWindowManager.INVALID_WINDOW_ID) {
             return false;
         }
-        TabModelSelector selector = windowManager.getTabModelSelectorById(windowId);
-        if (selector == null) {
+        TabModel otherModel = lookup.getTabModelByWindowId(windowId);
+        if (otherModel == null) {
             return false;
         }
-        TabModel incognitoModel = selector.getModel(/* incognito= */ true);
-        assert getLocalTabsInGroup(incognitoModel, groupId).isEmpty()
-                : "isGroupActiveInAnotherWindow is only meant for non-incognito groups.";
-
-        TabModel otherModel = selector.getModel(/* incognito= */ false);
         return otherModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId));
     }
 
-    static boolean isGroupClosingInAnotherWindow(Token groupId) {
-        TabWindowManager windowManager = TabWindowManagerSingleton.getInstance();
+    private static boolean isGroupClosingInAnotherWindow(Profile profile, Token groupId) {
+        ProfileTabWindowLookup lookup = TabWindowManagerSingleton.getForProfile(profile);
         @WindowId
         int windowId =
-                windowManager.findWindowIdForTabGroup(
+                lookup.findWindowIdForTabGroup(
                         TabGroupId.fromRawToken(groupId), /* includeClosingGroups= */ true);
         if (windowId == TabWindowManager.INVALID_WINDOW_ID) {
             return false;
         }
-        return !isGroupActiveInAnotherWindow(groupId);
+        return !isGroupActiveInAnotherWindow(profile, lookup, groupId);
     }
 
-    private static boolean shouldRestoreFromSync(GroupWindowInfo group) {
+    private static boolean shouldRestoreFromSync(Profile profile, GroupWindowInfo group) {
         if (!isRemoteGroupOperationsEnabled() || group.syncId == null) {
             return false;
         }
@@ -434,23 +399,25 @@ public class TabGroupUiUtils {
             return true;
         }
         if (group.groupWindowState == GroupWindowState.IN_ANOTHER) {
-            return !isGroupActiveInAnotherWindow(group.localId);
+            return !isGroupActiveInAnotherWindow(
+                    profile, TabWindowManagerSingleton.getForProfile(profile), group.localId);
         }
         return false;
     }
 
-    private static boolean isValidAnotherWindowDestination(GroupWindowInfo destinationGroup) {
+    private static boolean isValidAnotherWindowDestination(
+            Profile profile, GroupWindowInfo destinationGroup) {
         if (!isCrossWindowTabGroupOperationsEnabled() || destinationGroup.localId == null) {
             return false;
         }
         if (!isRemoteGroupOperationsEnabled()) {
             boolean isClosing =
                     destinationGroup.syncId != null
-                            && isGroupClosingInAnotherWindow(destinationGroup.localId);
+                            && isGroupClosingInAnotherWindow(profile, destinationGroup.localId);
             return !isClosing;
         }
         if (destinationGroup.syncId == null) {
-            return TabWindowManagerSingleton.getInstance()
+            return TabWindowManagerSingleton.getForProfile(profile)
                             .findWindowIdForTabGroup(
                                     TabGroupId.fromRawToken(destinationGroup.localId),
                                     /* includeClosingGroups= */ false)
@@ -460,22 +427,24 @@ public class TabGroupUiUtils {
     }
 
     /**
-     * Determines whether tabs can be added to the destination group based on feature flags, group
+     * Returns whether tabs can be added to the destination group based on feature flags, group
      * window state, and required service dependencies.
      *
+     * @param profile The owning {@link Profile}.
      * @param destinationGroup The target group information.
      * @param syncService The sync service required to resolve restored remote groups.
      * @param uiActionHandler The UI handler required to restore remote groups.
      * @return True if tabs can be added to the destination group, false otherwise.
      */
     public static boolean isValidDestination(
+            Profile profile,
             @Nullable GroupWindowInfo destinationGroup,
             @Nullable TabGroupSyncService syncService,
             @Nullable TabGroupUiActionHandler uiActionHandler) {
         if (destinationGroup == null) {
             return false;
         }
-        if (shouldRestoreFromSync(destinationGroup)) {
+        if (shouldRestoreFromSync(profile, destinationGroup)) {
             return isRemoteGroupOperationsEnabled()
                     && destinationGroup.syncId != null
                     && syncService != null
@@ -486,7 +455,7 @@ public class TabGroupUiUtils {
             return false;
         }
         if (destinationGroup.groupWindowState == GroupWindowState.IN_ANOTHER) {
-            return isValidAnotherWindowDestination(destinationGroup);
+            return isValidAnotherWindowDestination(profile, destinationGroup);
         }
         return destinationGroup.localId != null;
     }
@@ -496,19 +465,21 @@ public class TabGroupUiUtils {
      * cross-window operations are enabled and the group exists in another active window.
      *
      * @param context The current {@link Context}, or null if window activation is not supported.
+     * @param profile The {@link Profile} to scope the window lookup to.
      * @param groupId The {@link Token} ID of the tab group.
      * @param syncId The sync ID of the tab group.
-     * @return True if the intent to open the tab group in the other window was launched; false
+     * @return True if the intent to open the tab group in the other window was launched, false
      *     otherwise.
      */
     private static boolean openTabGroupInOtherWindow(
-            @Nullable Context context, Token groupId, String syncId) {
+            @Nullable Context context, Profile profile, Token groupId, String syncId) {
         if (!isCrossWindowTabGroupOperationsEnabled() || context == null) {
             return false;
         }
-        TabWindowManager windowManager = TabWindowManagerSingleton.getInstance();
         @WindowId
-        int windowId = windowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId));
+        int windowId =
+                TabWindowManagerSingleton.getForProfile(profile)
+                        .findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId));
         if (windowId == TabWindowManager.INVALID_WINDOW_ID) {
             return false;
         }
@@ -547,7 +518,8 @@ public class TabGroupUiUtils {
             TabModel targetModel = getTabModelForGroup(tabModel, groupId);
             if (targetModel != tabModel
                     && targetModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))) {
-                return openTabGroupInOtherWindow(context, groupId, syncId)
+                Profile profile = assertNonNull(tabModel.getProfile());
+                return openTabGroupInOtherWindow(context, profile, groupId, syncId)
                         ? OpenTabGroupResult.ANOTHER_WINDOW
                         : OpenTabGroupResult.NONE;
             }
@@ -688,10 +660,13 @@ public class TabGroupUiUtils {
             @Nullable GroupWindowInfo groupInfo,
             @Nullable TabGroupSyncService syncService,
             @Nullable TabGroupUiActionHandler uiActionHandler) {
-        if (groupInfo == null || !isValidDestination(groupInfo, syncService, uiActionHandler)) {
+        Profile profile = tabModel.getProfile();
+        if (profile == null
+                || groupInfo == null
+                || !isValidDestination(profile, groupInfo, syncService, uiActionHandler)) {
             return null;
         }
-        if (shouldRestoreFromSync(groupInfo)) {
+        if (shouldRestoreFromSync(profile, groupInfo)) {
             return maybeRestoreFromSync(tabModel, groupInfo, syncService, uiActionHandler);
         }
         return groupInfo.groupWindowState != GroupWindowState.HIDDEN ? groupInfo.localId : null;
@@ -741,35 +716,35 @@ public class TabGroupUiUtils {
     }
 
     /**
-     * Resolves the destination tab ID for a cross-window move. If the window's TabModelSelector is
-     * not yet active or initialized, falls back to TabGroupSyncService to look up a constituent tab
-     * ID from the persisted saved group.
+     * Resolves the destination tab ID for a cross-window move. If the window's TabModel is not yet
+     * active or initialized, falls back to TabGroupSyncService to look up a constituent tab ID from
+     * the persisted saved group.
      */
     private static @TabId int resolveDestTabId(
+            Profile profile,
+            ProfileTabWindowLookup lookup,
             @WindowId int windowId,
             GroupWindowInfo destinationGroup,
-            @Nullable TabGroupSyncService syncService,
-            boolean isIncognito) {
+            @Nullable TabGroupSyncService syncService) {
         Token localId = destinationGroup.localId;
         if (localId == null) {
             return Tab.INVALID_TAB_ID;
         }
-        TabModelSelector selector =
-                TabWindowManagerSingleton.getInstance().getTabModelSelectorById(windowId);
-        if (selector != null) {
+        TabModel destModel = lookup.getTabModelByWindowId(windowId);
+        if (destModel != null) {
             @TabId
             int destTabId =
                     TabGroupUtils.getFirstTabIdInGroup(
-                            selector.getModel(isIncognito), TabGroupId.fromOptionalToken(localId));
+                            destModel, TabGroupId.fromOptionalToken(localId));
             if (destTabId != Tab.INVALID_TAB_ID) {
                 return destTabId;
             }
-            if (selector.isTabStateInitialized()) {
-                // If the selector is active and initialized, the live TabModel is authoritative.
+            if (destModel.isTabStateInitialized()) {
+                // If the model is active and initialized, the live TabModel is authoritative.
                 return Tab.INVALID_TAB_ID;
             }
         }
-        if (isIncognito || syncService == null) {
+        if (profile.isOffTheRecord() || syncService == null) {
             return Tab.INVALID_TAB_ID;
         }
         SavedTabGroup savedGroup =
@@ -797,20 +772,18 @@ public class TabGroupUiUtils {
             @Nullable TabGroupSyncService syncService,
             @Nullable TabMovedCallback tabMovedCallback,
             boolean bringToFront) {
+        Profile profile = assertNonNull(sourceTabModel.getProfile());
         if (destinationGroup == null || destinationGroup.localId == null) {
             return;
         }
         Token localId = destinationGroup.localId;
-        TabWindowManager windowManager = TabWindowManagerSingleton.getInstance();
-        @WindowId
-        int windowId = windowManager.findWindowIdForTabGroup(TabGroupId.fromRawToken(localId));
+        ProfileTabWindowLookup lookup = TabWindowManagerSingleton.getForProfile(profile);
+        @WindowId int windowId = lookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(localId));
         if (windowId == TabWindowManager.INVALID_WINDOW_ID) {
             return;
         }
         @TabId
-        int destTabId =
-                resolveDestTabId(
-                        windowId, destinationGroup, syncService, sourceTabModel.isIncognito());
+        int destTabId = resolveDestTabId(profile, lookup, windowId, destinationGroup, syncService);
         if (destTabId == Tab.INVALID_TAB_ID) {
             return;
         }
@@ -892,9 +865,10 @@ public class TabGroupUiUtils {
         if (targetModel.getTabModelType() == TabModelType.HEADLESS) {
             return false;
         }
+        Profile profile = assertNonNull(tabModel.getProfile());
         @WindowId
         int windowId =
-                TabWindowManagerSingleton.getInstance()
+                TabWindowManagerSingleton.getForProfile(profile)
                         .findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId));
         if (windowId == TabWindowManager.INVALID_WINDOW_ID) {
             return false;
