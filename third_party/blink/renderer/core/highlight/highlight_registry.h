@@ -59,7 +59,6 @@ class CORE_EXPORT HighlightRegistry : public ScriptWrappable,
   wtf_size_t size() const { return highlights_.size(); }
 
   const HighlightRegistryMap& GetHighlights() const { return highlights_; }
-  const HashSet<AtomicString>& GetActiveHighlights(const Text& node) const;
   void ValidateHighlightMarkers();
   void ScheduleRepaint();
 
@@ -117,7 +116,7 @@ class CORE_EXPORT HighlightRegistry : public ScriptWrappable,
   HeapHashSet<WeakMember<RegistryLiveIterator>> active_iterators_;
   void NotifyIteratorsWillRemoveEntry(HighlightRegistryMapEntry* entry);
   void NotifyIteratorsWillClear();
-  // Only valid after ValidateHighlightMarkers(), used to optimize painting.
+  // Only valid after ValidateHighlightMarkers(), used to optimize hit testing.
   HeapHashMap<WeakMember<const Text>, HashSet<AtomicString>>
       active_highlights_in_node_;
   uint64_t dom_tree_version_for_validate_highlight_markers_ = 0;

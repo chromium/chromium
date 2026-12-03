@@ -205,12 +205,6 @@ void HighlightRegistry::ValidateHighlightMarkers() {
   }
 }
 
-const HashSet<AtomicString>& HighlightRegistry::GetActiveHighlights(
-    const Text& node) const {
-  DCHECK(active_highlights_in_node_.Contains(&node));
-  return active_highlights_in_node_.find(&node)->value;
-}
-
 void HighlightRegistry::ScheduleRepaint() {
   force_markers_validation_ = true;
   if (LocalFrameView* local_frame_view = frame_->View()) {
