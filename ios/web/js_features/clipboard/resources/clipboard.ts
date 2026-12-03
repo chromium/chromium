@@ -52,14 +52,40 @@ const pendingClipboardRequests: PendingRequest[] = [];
 // The ID to be assigned to the next clipboard request.
 let nextRequestId = 0;
 
-// The original native functions, saved before they are overridden.
-let originalWriteText: ((text: string) => Promise<void>)|null = null;
-let originalWrite: ((data: ClipboardItem[]) => Promise<void>)|null = null;
-let originalReadText: (() => Promise<string>)|null = null;
-let originalRead: (() => Promise<ClipboardItems>)|null = null;
+// Capture built-ins at document start so page overrides of
+// `Function.prototype.apply` or `navigator.userActivation` cannot bypass or
+// break interception.
+const reflectApply = Reflect.apply;
+const navigatorRef = navigator;
+let getUserActivation: (() => UserActivation)|undefined;
+if (typeof Navigator !== 'undefined' && Navigator.prototype) {
+  getUserActivation =
+      Object.getOwnPropertyDescriptor(Navigator.prototype, 'userActivation')
+          ?.get;
+}
+
+let getUserActivationIsActive: (() => boolean)|undefined;
+if (typeof UserActivation !== 'undefined' && UserActivation.prototype) {
+  getUserActivationIsActive =
+      Object.getOwnPropertyDescriptor(UserActivation.prototype, 'isActive')
+          ?.get;
+}
 
 /**
- * Creates a function that overrides a navigator.clipboard method.
+ * Returns whether the window currently has transient user activation, using
+ * getters captured at document start to resist page-world shadowing.
+ */
+function hasActiveUserActivation(): boolean {
+  if (getUserActivation && getUserActivationIsActive) {
+    const activation = reflectApply(getUserActivation, navigatorRef, []);
+    return !!activation &&
+        reflectApply(getUserActivationIsActive, activation, []) === true;
+  }
+  return navigatorRef.userActivation?.isActive === true;
+}
+
+/**
+ * Creates a function that overrides a `Clipboard.prototype` method.
  * The returned function intercepts the call, sends a message to the browser
  * for approval, and only calls the original function after approval is granted.
  * @template T The return type of the original function's promise.
@@ -70,15 +96,15 @@ let originalRead: (() => Promise<ClipboardItems>)|null = null;
  *     'read').
  * @returns A new function that can be used to override the original method.
  */
-function createClipboardOverride<T, A extends any[]>(
+function createClipboardOverride<T, A extends unknown[]>(
     originalFunction: (this: Clipboard, ...args: A) => Promise<T>,
-    command: string): (...args: A) => Promise<T> {
+    command: string): (this: Clipboard, ...args: A) => Promise<T> {
   // Create a new function that will replace the original clipboard method.
   return function(this: Clipboard, ...args: A): Promise<T> {
     // Use the original clipboard function directly and let WebKit deny the
     // clipboard action if there is no user activation.
-    if (!navigator.userActivation.isActive) {
-      return originalFunction.apply(this, args);
+    if (!hasActiveUserActivation()) {
+      return reflectApply(originalFunction, this, args);
     }
 
     // If there are too many pending requests, evict the oldest one.
@@ -99,7 +125,7 @@ function createClipboardOverride<T, A extends any[]>(
         // The new promise will be settled with the result of the original
         // function's promise.
         fulfill: () => {
-          originalFunction.apply(this, args)
+          reflectApply(originalFunction, this, args)
               .then(resolve, reject)
               .finally(() => {
                 if (command === 'read') {
@@ -121,31 +147,50 @@ function createClipboardOverride<T, A extends any[]>(
   };
 }
 
+type ClipboardMethodName = 'writeText'|'write'|'readText'|'read';
+
 /**
- * Installs overrides for the navigator.clipboard API. After the first call,
- * subsequent calls are a no-op. This is a no-op if the API is not available
- * (e.g., in an insecure context).
+ * Installs overrides on `Clipboard.prototype`. This is a no-op if the
+ * Clipboard interface is not available (e.g., in an insecure context).
  */
 function installClipboardOverrides() {
   // TODO(crbug.com/439544714): Override document.execCommand to intercept
   // 'copy', 'paste', and 'cut' commands for a more comprehensive clipboard
   // interception.
-  // The navigator.clipboard API is only available in secure contexts (HTTPS).
-  if (!navigator.clipboard || originalWriteText) {
+  // The Clipboard API is only available in secure contexts (HTTPS).
+  if (typeof Clipboard === 'undefined' || !Clipboard.prototype) {
     return;
   }
 
-  originalWriteText = navigator.clipboard.writeText;
-  originalWrite = navigator.clipboard.write;
-  originalReadText = navigator.clipboard.readText;
-  originalRead = navigator.clipboard.read;
+  const methods: Array<{
+    name: ClipboardMethodName,
+    command: 'write' | 'read',
+  }> =
+      [
+        {name: 'writeText', command: 'write'},
+        {name: 'write', command: 'write'},
+        {name: 'readText', command: 'read'},
+        {name: 'read', command: 'read'},
+      ];
 
-  navigator.clipboard.writeText =
-      createClipboardOverride(originalWriteText, 'write');
-  navigator.clipboard.write = createClipboardOverride(originalWrite, 'write');
-  navigator.clipboard.readText =
-      createClipboardOverride(originalReadText, 'read');
-  navigator.clipboard.read = createClipboardOverride(originalRead, 'read');
+  for (const {name, command} of methods) {
+    const descriptor =
+        Object.getOwnPropertyDescriptor(Clipboard.prototype, name);
+    if (!descriptor || typeof descriptor.value !== 'function') {
+      continue;
+    }
+    const originalMethod =
+        descriptor.value as (this: Clipboard, ...args: unknown[]) =>
+            Promise<unknown>;
+    // Keep WebIDL-compliant writable/configurable attributes so strict-mode
+    // pages that wrap `navigator.clipboard.*` by assignment do not throw.
+    Object.defineProperty(Clipboard.prototype, name, {
+      value: createClipboardOverride(originalMethod, command),
+      writable: true,
+      enumerable: descriptor.enumerable ?? true,
+      configurable: true,
+    });
+  }
 }
 
 /**
