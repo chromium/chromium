@@ -126,10 +126,11 @@ std::string GetHexForWallpaperFilesId(
 
 namespace crypto::obsolete {
 
-// This class is used for computing SHA-1 hashes, either one-shot via
-// SHA1::Hash(), or streaming via constructing a SHA-1 instance, calling
-// Update(), then calling Finish(). It cannot be constructed except by friend
-// classes, and to become a friend class you must talk to a member of
+// This class is used for computing SHA-1 hashes and HMAC-SHA1 MACs, either
+// one-shot via Sha1::Hash(), Sha1::SignHmac(), or Sha1::VerifyHmac(), or
+// streaming via constructing a Sha1 instance, calling Update(), then calling
+// Finish(). It cannot be constructed, nor can its one-shot methods be called,
+// except by friends; to become a friend you must talk to a member of
 // //CRYPTO_OWNERS. You should not use SHA-1 in new production code.
 class CRYPTO_EXPORT Sha1 {
  public:
@@ -151,8 +152,23 @@ class CRYPTO_EXPORT Sha1 {
   static std::array<uint8_t, kSize> HashForTesting(
       base::span<const uint8_t> data);
 
+  // Computes an HMAC-SHA1 tag over `data` using `key`. Only for use in tests.
+  static std::array<uint8_t, kSize> SignHmacForTesting(
+      base::span<const uint8_t> key,
+      base::span<const uint8_t> data);
+
+  // Verifies that `hmac` is a valid HMAC-SHA1 tag over `data` using `key` in
+  // constant time. Only for use in tests.
+  [[nodiscard]] static bool VerifyHmacForTesting(
+      base::span<const uint8_t> key,
+      base::span<const uint8_t> data,
+      base::span<const uint8_t, kSize> hmac);
+
  private:
   FRIEND_TEST_ALL_PREFIXES(Sha1Test, KnownAnswer);
+  FRIEND_TEST_ALL_PREFIXES(Sha1Test, HmacKnownAnswer);
+  FRIEND_TEST_ALL_PREFIXES(Sha1Test, HmacVerifyFailures);
+  FRIEND_TEST_ALL_PREFIXES(Sha1Test, HmacEmptyInputs);
 
   // The friends listed here are the areas required to continue using SHA-1 for
   // compatibility with existing specs, on-disk data, or similar.
@@ -220,6 +236,16 @@ class CRYPTO_EXPORT Sha1 {
   Sha1();
   static std::array<uint8_t, kSize> Hash(std::string_view data);
   static std::array<uint8_t, kSize> Hash(base::span<const uint8_t> data);
+
+  // Computes an HMAC-SHA1 tag over `data` using `key`.
+  static std::array<uint8_t, kSize> SignHmac(base::span<const uint8_t> key,
+                                             base::span<const uint8_t> data);
+
+  // Verifies that `hmac` is a valid HMAC-SHA1 tag over `data` using `key` in
+  // constant time.
+  [[nodiscard]] static bool VerifyHmac(base::span<const uint8_t> key,
+                                       base::span<const uint8_t> data,
+                                       base::span<const uint8_t, kSize> hmac);
 
   bssl::ScopedEVP_MD_CTX ctx_;
 };

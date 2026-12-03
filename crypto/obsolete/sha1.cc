@@ -4,8 +4,12 @@
 
 #include "crypto/obsolete/sha1.h"
 
+#include "base/check.h"
+#include "base/check_op.h"
+#include "crypto/secure_util.h"
 #include "third_party/boringssl/src/include/openssl/digest.h"
 #include "third_party/boringssl/src/include/openssl/evp.h"
+#include "third_party/boringssl/src/include/openssl/hmac.h"
 
 namespace crypto::obsolete {
 
@@ -21,6 +25,23 @@ std::array<uint8_t, kSha1Size> Sha1::Hash(base::span<const uint8_t> data) {
   hasher.Update(data);
   hasher.Finish(result);
   return result;
+}
+
+std::array<uint8_t, Sha1::kSize> Sha1::SignHmac(
+    base::span<const uint8_t> key,
+    base::span<const uint8_t> data) {
+  std::array<uint8_t, kSize> result;
+  unsigned int result_len = 0;
+  CHECK(HMAC(EVP_sha1(), key.data(), key.size(), data.data(), data.size(),
+             result.data(), &result_len));
+  CHECK_EQ(result_len, kSize);
+  return result;
+}
+
+bool Sha1::VerifyHmac(base::span<const uint8_t> key,
+                      base::span<const uint8_t> data,
+                      base::span<const uint8_t, Sha1::kSize> hmac) {
+  return crypto::SecureMemEqual(SignHmac(key, data), hmac);
 }
 
 Sha1::Sha1() {
@@ -56,6 +77,18 @@ Sha1 Sha1::MakeSha1HasherForTesting() {
 std::array<uint8_t, Sha1::kSize> Sha1::HashForTesting(
     base::span<const uint8_t> data) {
   return Hash(data);
+}
+
+std::array<uint8_t, Sha1::kSize> Sha1::SignHmacForTesting(
+    base::span<const uint8_t> key,
+    base::span<const uint8_t> data) {
+  return SignHmac(key, data);
+}
+
+bool Sha1::VerifyHmacForTesting(base::span<const uint8_t> key,
+                                base::span<const uint8_t> data,
+                                base::span<const uint8_t, Sha1::kSize> hmac) {
+  return VerifyHmac(key, data, hmac);
 }
 
 void Sha1::Update(std::string_view data) {
