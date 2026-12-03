@@ -89,16 +89,31 @@ GlicActivityListBubbleRowButton::GlicActivityListBubbleRowButton(
           DISTANCE_RICH_HOVER_BUTTON_ICON_HORIZONTAL) /
       2;
 
+  const bool has_subtitle = !model.subtitle.empty();
+  const gfx::Insets interior_margin =
+      has_subtitle
+          ? gfx::Insets::TLBR(insets.top() - kLayoutInteriorMarginTop,
+                              insets.left(), insets.bottom(),
+                              insets.right() - kLayoutInteriorMarginRight)
+          : gfx::Insets::TLBR(insets.top() - kLayoutInteriorMarginTop / 2,
+                              insets.left(),
+                              insets.bottom() - kLayoutInteriorMarginTop / 2,
+                              insets.right() - kLayoutInteriorMarginRight);
   auto* layout = SetLayoutManager(std::make_unique<views::FlexLayout>());
   layout->SetOrientation(views::LayoutOrientation::kHorizontal)
-      .SetCrossAxisAlignment(views::LayoutAlignment::kStart)
+      .SetCrossAxisAlignment(has_subtitle ? views::LayoutAlignment::kStart
+                                          : views::LayoutAlignment::kCenter)
       .SetMainAxisAlignment(views::LayoutAlignment::kCenter)
       // Top and right interior margins are adjusted to accommodate the redirect
-      // icon's built-in margins for the hover highlight. This also requires the
-      // row icon and labels container to slightly adjust their margins as well.
-      .SetInteriorMargin(gfx::Insets::TLBR(
-          insets.top() - kLayoutInteriorMarginTop, insets.left(),
-          insets.bottom(), insets.right() - kLayoutInteriorMarginRight));
+      // icon's built-in margins for the hover highlight. Two-line rows
+      // top-align the icon and redirect button with the title line; single-line
+      // rows vertically center all elements with symmetric vertical padding.
+      // Reserve at least `kRedirectIconRowHeight` for the content area so
+      // single-line rows (without a subtitle) do not grow when `redirect_icon_`
+      // becomes visible on hover.
+      .SetInteriorMargin(interior_margin)
+      .SetMinimumCrossAxisSize(kRedirectIconRowHeight +
+                               interior_margin.height());
 
   const ui::ColorId icon_and_subtitle_color =
       ResolveRowIconAndSubtitleColor(model.is_enabled, model.is_highlighted);
@@ -109,8 +124,8 @@ GlicActivityListBubbleRowButton::GlicActivityListBubbleRowButton(
             *vector_icon, icon_and_subtitle_color, kBubbleRowIconSize)));
     row_icon_->SetProperty(
         views::kMarginsKey,
-        gfx::Insets::TLBR(kRowIconTopMargin, horizontal_spacing, 0,
-                          horizontal_spacing));
+        gfx::Insets::TLBR(has_subtitle ? kRowIconTopMargin : 0,
+                          horizontal_spacing, 0, horizontal_spacing));
   }
 
   auto* labels_container =
@@ -123,8 +138,8 @@ GlicActivityListBubbleRowButton::GlicActivityListBubbleRowButton(
                                views::MaximumFlexSizeRule::kUnbounded));
   labels_container->SetProperty(
       views::kMarginsKey,
-      gfx::Insets::TLBR(kLabelsContainerTopMargin, horizontal_spacing, 0,
-                        horizontal_spacing));
+      gfx::Insets::TLBR(has_subtitle ? kLabelsContainerTopMargin : 0,
+                        horizontal_spacing, 0, horizontal_spacing));
 
   title_ = labels_container->AddChildView(
       std::make_unique<views::Label>(model.title));
@@ -162,7 +177,12 @@ GlicActivityListBubbleRowButton::GlicActivityListBubbleRowButton(
   redirect_icon_->SetProperty(views::kMarginsKey,
                               gfx::Insets::VH(0, horizontal_spacing));
 
-  // Add the hover highlight for the button row.
+  // Full-bleed bubble rows use an ink-drop focus highlight (matching
+  // `HoverButton`) rather than an outset FocusRing, which gets clipped on the
+  // top/left/right by the ScrollView and bleeds onto the row below.
+  SetInstallFocusRingOnFocus(false);
+
+  // Add the hover and focus highlight for the button row.
   views::InkDrop::Get(this)->SetMode(views::InkDropHost::InkDropMode::ON);
   views::InkDrop::Get(this)->SetBaseColor(kColorHoverButtonBackgroundHovered);
   views::InkDrop::Get(this)->SetVisibleOpacity(1.0f);

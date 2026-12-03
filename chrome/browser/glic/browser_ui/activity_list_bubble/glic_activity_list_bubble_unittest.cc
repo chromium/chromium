@@ -58,6 +58,7 @@
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/layout/flex_layout_view.h"
 #include "ui/views/test/button_test_api.h"
+#include "ui/views/test/views_test_utils.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
@@ -640,6 +641,53 @@ TEST_F(GlicActivityListBubbleTest, RowButtonAppliesHighlightAndDisabledColors) {
     ASSERT_TRUE(subtitle);
     EXPECT_EQ(ui::ColorVariant(test_case.expected_color),
               subtitle->GetRequestedEnabledColor());
+  }
+}
+
+TEST_F(GlicActivityListBubbleTest, RowButtonHeightStableOnHover) {
+  for (const std::u16string& subtitle : {u"", u"Working..."}) {
+    SCOPED_TRACE(subtitle.empty() ? "single_line" : "two_line");
+    GlicActivityRowViewModel model;
+    model.icon = GlicActivityIcon::kChatSpark;
+    model.title = u"Trip Planner";
+    model.subtitle = subtitle;
+    model.has_tab = true;
+    model.is_enabled = true;
+
+    auto button = std::make_unique<GlicActivityListBubbleRowButton>(model);
+    EXPECT_FALSE(button->GetInstallFocusRingOnFocus());
+    ASSERT_FALSE(button->GetRedirectIconForTesting()->GetVisible());
+
+    constexpr int kRowWidth = 320;
+    const int initial_preferred_height = button->GetPreferredSize().height();
+    const int initial_height_for_width = button->GetHeightForWidth(kRowWidth);
+
+    if (subtitle.empty()) {
+      button->SetBounds(0, 0, kRowWidth, initial_height_for_width);
+      button->InvalidateLayout();
+      views::test::RunScheduledLayout(button.get());
+      auto* labels_container =
+          FindChildOfType<views::FlexLayoutView>(button.get());
+      ASSERT_TRUE(labels_container);
+      const int top_padding = labels_container->y();
+      const int bottom_padding =
+          button->height() - labels_container->bounds().bottom();
+      EXPECT_LE(std::abs(top_padding - bottom_padding), 1);
+    }
+
+    ui::MouseEvent enter_event(ui::EventType::kMouseEntered, gfx::Point(),
+                               gfx::Point(), base::TimeTicks(), 0, 0);
+    button->OnMouseEntered(enter_event);
+    EXPECT_TRUE(button->GetRedirectIconForTesting()->GetVisible());
+    EXPECT_EQ(button->GetPreferredSize().height(), initial_preferred_height);
+    EXPECT_EQ(button->GetHeightForWidth(kRowWidth), initial_height_for_width);
+
+    ui::MouseEvent exit_event(ui::EventType::kMouseExited, gfx::Point(),
+                              gfx::Point(), base::TimeTicks(), 0, 0);
+    button->OnMouseExited(exit_event);
+    EXPECT_FALSE(button->GetRedirectIconForTesting()->GetVisible());
+    EXPECT_EQ(button->GetPreferredSize().height(), initial_preferred_height);
+    EXPECT_EQ(button->GetHeightForWidth(kRowWidth), initial_height_for_width);
   }
 }
 

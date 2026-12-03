@@ -217,6 +217,22 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(row_1->GetTitleText(), u"Packing List");
   EXPECT_EQ(row_1->GetSubtitleText(), u"");
 
+  // Hovering a single-line row (empty subtitle) must not change its height.
+  views::test::RunScheduledLayout(bubble_view);
+  const int row1_initial_height = row_1->height();
+  row_1->OnMouseEntered(ui::MouseEvent(ui::EventType::kMouseEntered,
+                                       gfx::Point(), gfx::Point(),
+                                       ui::EventTimeForNow(), 0, 0));
+  views::test::RunScheduledLayout(bubble_view);
+  EXPECT_TRUE(row_1->GetRedirectIconForTesting()->GetVisible());
+  EXPECT_EQ(row_1->height(), row1_initial_height);
+  row_1->OnMouseExited(ui::MouseEvent(ui::EventType::kMouseExited, gfx::Point(),
+                                      gfx::Point(), ui::EventTimeForNow(), 0,
+                                      0));
+  views::test::RunScheduledLayout(bubble_view);
+  EXPECT_FALSE(row_1->GetRedirectIconForTesting()->GetVisible());
+  EXPECT_EQ(row_1->height(), row1_initial_height);
+
   views::test::WidgetDestroyedWaiter bubble_destroyed(bubble_view->GetWidget());
   ClickButton(row_0);
   bubble_destroyed.Wait();
