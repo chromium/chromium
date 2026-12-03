@@ -4,11 +4,14 @@
 
 #include "chrome/browser/profiles/renderer_updater.h"
 
+#include <memory>
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/supports_user_data.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/content_settings_manager_delegate.h"
@@ -46,6 +49,14 @@
 #include "chrome/browser/request_header_integrity/platform_runtime_host.h"  // nogncheck
 #include "net/http/http_request_headers.h"
 #endif
+
+namespace {
+
+// Marks a RenderProcessHost that InitializeRenderer() set up while it was a
+// warm spare, i.e. before it was locked to a SiteInstance.
+const void* const kInitializedAsSpareKey = &kInitializedAsSpareKey;
+
+}  // namespace
 
 RendererUpdater::RendererUpdater(Profile* profile)
     : profile_(profile),
@@ -135,6 +146,15 @@ void RendererUpdater::InitializeRenderer(
       profile_,
       Profile::FromBrowserContext(render_process_host->GetBrowserContext()),
       base::NotFatalUntil::M162);
+  if (render_process_host->IsSpare() &&
+      base::FeatureList::IsEnabled(
+          features::kSpareRendererForPrivilegedWebContents)) {
+    render_process_host->SetUserData(
+        kInitializedAsSpareKey,
+        std::make_unique<base::SupportsUserData::Data>());
+  } else {
+    render_process_host->RemoveUserData(kInitializedAsSpareKey);
+  }
   auto renderer_configuration = GetRendererConfiguration(render_process_host);
 
   mojo::PendingReceiver<chrome::mojom::ChromeOSListener>
@@ -168,6 +188,34 @@ void RendererUpdater::InitializeRenderer(
       std::move(bound_session_request_throttled_handler));
 
   renderer_configuration->SetConfiguration(CreateRendererDynamicParams());
+}
+
+void RendererUpdater::OnRendererProcessLockedStateUpdated(
+    content::RenderProcessHost* render_process_host) {
+  // Other than warm spares, processes are already locked when
+  // InitializeRenderer() binds their ContentSettingsManager (including
+  // privileged processes respawned after a crash), so only a spare adopted by a
+  // privileged SiteInstance needs its initial unprivileged binding replaced.
+  if (!render_process_host->GetUserData(kInitializedAsSpareKey)) {
+    return;
+  }
+  render_process_host->RemoveUserData(kInitializedAsSpareKey);
+  if (!render_process_host->IsPrivileged() ||
+      !render_process_host->IsInitializedAndNotDead()) {
+    return;
+  }
+  auto renderer_configuration = GetRendererConfiguration(render_process_host);
+  if (!renderer_configuration) {
+    return;
+  }
+  mojo::PendingRemote<content_settings::mojom::ContentSettingsManager>
+      content_settings_manager;
+  content_settings::ContentSettingsManagerImpl::Create(
+      render_process_host,
+      content_settings_manager.InitWithNewPipeAndPassReceiver(),
+      std::make_unique<ContentSettingsManagerDelegate>());
+  renderer_configuration->SetContentSettingsManager(
+      std::move(content_settings_manager));
 }
 
 RendererUpdater::RendererConfigurations

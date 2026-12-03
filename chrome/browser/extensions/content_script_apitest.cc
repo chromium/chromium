@@ -45,8 +45,11 @@
 #include "content/public/browser/javascript_dialog_manager.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/browser/spare_render_process_host_manager.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/common/child_process_id.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/referrer.h"
 #include "content/public/test/browser_test.h"
@@ -469,6 +472,123 @@ IN_PROC_BROWSER_TEST_F(ContentScriptApiTest, DetachDuringEvaluation) {
       false,
       content::EvalJs(web_contents,
                       "document.getElementById('detach2-evaluated') !== null"));
+}
+
+class ContentScriptSpareRendererApiTest : public ContentScriptApiTest {
+ public:
+  ContentScriptSpareRendererApiTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kSpareRendererForPrivilegedWebContents);
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ContentScriptApiTest::SetUpCommandLine(command_line);
+    // Ensure cross-origin ordinary navigations allocate a new process and adopt
+    // the warm spare even on platforms without default strict site isolation.
+    content::IsolateAllSitesForTesting(command_line);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Deferring user script delivery for warm spares prevents <all_urls> scripts
+// (both pre-existing and newly loaded while the spare is warm) from entering a
+// spare adopted as a PrivilegedWebContents, while still injecting them when a
+// spare is adopted by an ordinary tab.
+IN_PROC_BROWSER_TEST_F(
+    ContentScriptSpareRendererApiTest,
+    WarmSpareNoInjectionIntoPrivilegedWebContentsAndInjectsIntoOrdinaryTab) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
+  const Extension* ext1 = LoadExtension(
+      test_data_dir_.AppendASCII("content_scripts/privileged_web_contents"));
+  ASSERT_TRUE(ext1);
+
+  const GURL other_url =
+      embedded_test_server()->GetURL("other.test", "/title1.html");
+  const GURL target_url =
+      embedded_test_server()->GetURL("a.test", "/title1.html");
+
+  // Put the ordinary tab on another origin first so navigating to `target_url`
+  // later allocates a fresh process and takes the warm spare.
+  content::WebContents* ordinary = GetActiveWebContents();
+  ASSERT_TRUE(NavigateToURL(ordinary, other_url));
+
+  auto& spare_manager = content::SpareRenderProcessHostManager::Get();
+  spare_manager.CleanupSparesForTesting();
+  content::SpareRenderProcessHostStartedObserver spare_observer1;
+  content::RenderProcessHost* spare1 = spare_manager.WarmupSpare(profile());
+  ASSERT_TRUE(spare1);
+  if (!spare1->IsReady()) {
+    ASSERT_EQ(spare1, spare_observer1.WaitForSpareRenderProcessStarted());
+  }
+  const content::ChildProcessId spare_id1 = spare1->GetID();
+
+  // Load a second <all_urls> document_start extension while spare1 is warm.
+  TestExtensionDir ext2_dir;
+  ext2_dir.WriteManifest(R"({
+    "name": "DocStart AllUrls",
+    "version": "1.0",
+    "manifest_version": 3,
+    "content_scripts": [{
+      "matches": ["<all_urls>"],
+      "js": ["doc_start.js"],
+      "run_at": "document_start"
+    }]
+  })");
+  ext2_dir.WriteFile(
+      FILE_PATH_LITERAL("doc_start.js"),
+      "document.documentElement.setAttribute('data-doc-start', '1');");
+  const Extension* ext2 = LoadExtension(ext2_dir.UnpackedPath());
+  ASSERT_TRUE(ext2);
+
+  // Adopt spare1 in a privileged WebContents: neither script may inject, and
+  // ScriptInjectionTracker must not grant content-script privileges.
+  content::WebContents::CreateParams params(profile());
+  content::WebContents::PrivilegedParams privileged_params;
+  privileged_params.feature_id = 42;
+  params.privileged_params = privileged_params;
+  std::unique_ptr<content::WebContents> privileged =
+      content::WebContents::Create(params);
+  ASSERT_TRUE(content::NavigateToURL(privileged.get(), target_url));
+  content::RenderProcessHost* privileged_process =
+      privileged->GetPrimaryMainFrame()->GetProcess();
+  EXPECT_EQ(spare_id1, privileged_process->GetID());
+  EXPECT_TRUE(privileged_process->IsPrivileged());
+  EXPECT_NE("INJECTED", content::EvalJs(privileged.get(), "document.title"));
+  EXPECT_EQ(
+      false,
+      content::EvalJs(
+          privileged.get(),
+          "document.documentElement.getAttribute('data-doc-start') === '1'"));
+  EXPECT_FALSE(ScriptInjectionTracker::DidProcessRunContentScriptFromExtension(
+      *privileged_process, ext1->id()));
+  EXPECT_FALSE(ScriptInjectionTracker::DidProcessRunContentScriptFromExtension(
+      *privileged_process, ext2->id()));
+
+  // Warm a second spare and adopt it in the ordinary tab: both scripts inject.
+  spare_manager.CleanupSparesForTesting();
+  content::SpareRenderProcessHostStartedObserver spare_observer2;
+  content::RenderProcessHost* spare2 = spare_manager.WarmupSpare(profile());
+  ASSERT_TRUE(spare2);
+  if (!spare2->IsReady()) {
+    ASSERT_EQ(spare2, spare_observer2.WaitForSpareRenderProcessStarted());
+  }
+  const content::ChildProcessId spare_id2 = spare2->GetID();
+
+  ASSERT_TRUE(NavigateToURL(ordinary, target_url));
+  EXPECT_EQ(spare_id2, ordinary->GetPrimaryMainFrame()->GetProcess()->GetID());
+  EXPECT_FALSE(ordinary->GetPrimaryMainFrame()->GetProcess()->IsPrivileged());
+  EXPECT_EQ("INJECTED", content::EvalJs(ordinary, "document.title"));
+  EXPECT_EQ(
+      true,
+      content::EvalJs(
+          ordinary,
+          "document.documentElement.getAttribute('data-doc-start') === '1'"));
+  EXPECT_TRUE(ScriptInjectionTracker::DidProcessRunContentScriptFromExtension(
+      *ordinary->GetPrimaryMainFrame()->GetProcess(), ext1->id()));
+  EXPECT_TRUE(ScriptInjectionTracker::DidProcessRunContentScriptFromExtension(
+      *ordinary->GetPrimaryMainFrame()->GetProcess(), ext2->id()));
 }
 
 // Tests that fetches made by content scripts are exempt from the page's CSP.

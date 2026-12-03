@@ -2019,29 +2019,38 @@ std::optional<GURL> ChromeContentBrowserClient::GetEffectiveURL(
 void ChromeContentBrowserClient::OnRendererProcessLockedStateUpdated(
     content::RenderProcessHost* host,
     const GURL& site_url) {
+  Profile* profile = Profile::FromBrowserContext(host->GetBrowserContext());
+
 #if BUILDFLAG(ENABLE_WEBUI_NTP)
   // If the feature `kInstantUsesSpareRenderer` is not enabled, we continue
   // relying on the `kInstantProcess` command line switch to handle instant
   // process related logic.
-  if (!base::FeatureList::IsEnabled(features::kInstantUsesSpareRenderer)) {
-    return;
+  if (base::FeatureList::IsEnabled(features::kInstantUsesSpareRenderer)) {
+    const bool is_instant_process =
+        search::ShouldAssignURLToInstantRenderer(site_url, profile);
+    if (is_instant_process) {
+      // Grant commit scheme access to chrome-search for instant processes.
+      // Browser-side enforcement ensures non-instant processes cannot access
+      // chrome-search URLs.
+      content::ChildProcessSecurityPolicy::GetInstance()->GrantCommitScheme(
+          host->GetDeprecatedID(), chrome::kChromeSearchScheme);
+    }
+    chrome::mojom::StaticParamsPtr params = chrome::mojom::StaticParams::New();
+    params->is_instant_process = is_instant_process;
+    auto renderer_configuration = GetRendererConfiguration(host);
+    renderer_configuration->SetConfigurationOnProcessLockUpdate(
+        std::move(params));
   }
-  Profile* profile = Profile::FromBrowserContext(host->GetBrowserContext());
-  const bool is_instant_process =
-      search::ShouldAssignURLToInstantRenderer(site_url, profile);
-  if (is_instant_process) {
-    // Grant commit scheme access to chrome-search for instant processes.
-    // Browser-side enforcement ensures non-instant processes cannot access
-    // chrome-search URLs.
-    content::ChildProcessSecurityPolicy::GetInstance()->GrantCommitScheme(
-        host->GetDeprecatedID(), chrome::kChromeSearchScheme);
-  }
-  chrome::mojom::StaticParamsPtr params = chrome::mojom::StaticParams::New();
-  params->is_instant_process = is_instant_process;
-  auto renderer_configuration = GetRendererConfiguration(host);
-  renderer_configuration->SetConfigurationOnProcessLockUpdate(
-      std::move(params));
 #endif
+
+  if (RendererUpdater* service =
+          RendererUpdaterFactory::GetForProfile(profile)) {
+    service->OnRendererProcessLockedStateUpdated(host);
+  }
+
+  for (auto& part : extra_parts_) {
+    part->OnRendererProcessLockedStateUpdated(host, site_url);
+  }
 }
 
 bool ChromeContentBrowserClient::

@@ -17,6 +17,10 @@
 //     renderer-initiated navigation or a server open-redirect.
 //   - Capability bridge gating: only the fully-qualified main frame binds the
 //     bridge; a subframe or a navigation-only origin is terminated.
+//   - Warm spare renderer adoption: adopting a generic spare locks it as
+//     privileged, preserves process/bridge isolation, replaces the initial
+//     unprivileged ContentSettingsManager binding, and bypasses site-level
+//     JIT/V8-optimizer disables.
 //
 // Invariants with heavier or separately-staged fixtures keep their dedicated
 // suites, which this file deliberately does not duplicate:
@@ -42,6 +46,7 @@
 
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/pwc/privileged_web_contents.h"
 #include "chrome/browser/pwc/pwc.mojom.h"
@@ -50,9 +55,14 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/browser/spare_render_process_host_manager.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/child_process_id.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -306,6 +316,203 @@ IN_PROC_BROWSER_TEST_F(PwcSecurityBrowserTest,
   BindPrivilegedBridge(frame, second.BindNewPipeAndPassReceiver());
   exit.Wait();
   EXPECT_FALSE(frame->GetProcess()->IsInitializedAndNotDead());
+}
+
+class PwcSpareRendererSecurityBrowserTest : public PwcSecurityBrowserTest {
+ public:
+  PwcSpareRendererSecurityBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kSpareRendererForPrivilegedWebContents);
+  }
+
+ protected:
+  content::ChildProcessId WarmupReadySpare() {
+    auto& spare_manager = content::SpareRenderProcessHostManager::Get();
+    spare_manager.CleanupSparesForTesting();
+    content::SpareRenderProcessHostStartedObserver spare_observer;
+    content::RenderProcessHost* spare =
+        spare_manager.WarmupSpare(browser()->GetProfile());
+    if (!spare) {
+      ADD_FAILURE() << "WarmupSpare returned null";
+      return content::ChildProcessId();
+    }
+    if (!spare->IsReady()) {
+      EXPECT_EQ(spare, spare_observer.WaitForSpareRenderProcessStarted());
+    }
+    return spare->GetID();
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Navigating a PrivilegedWebContents (and adding cross-origin subframes)
+// safely adopts a warm generic spare renderer and locks it as privileged while
+// preserving full process isolation and capability bridge gating.
+IN_PROC_BROWSER_TEST_F(PwcSpareRendererSecurityBrowserTest,
+                       AdoptsWarmSpareRendererAndEnforcesIsolation) {
+  const GURL capability = https_server_.GetURL("a.test", "/title1.html");
+  const GURL nav_only = https_server_.GetURL("b.test", "/title1.html");
+  const GURL subframe_url = https_server_.GetURL("c.test", "/title1.html");
+
+  const content::ChildProcessId spare_id1 = WarmupReadySpare();
+  ASSERT_TRUE(spare_id1);
+
+  std::unique_ptr<PrivilegedWebContents> privileged =
+      MakePrivileged(capability, nav_only);
+  content::WebContents* web_contents = privileged->web_contents();
+  ASSERT_TRUE(content::NavigateToURL(web_contents, capability));
+
+  EXPECT_EQ(spare_id1,
+            web_contents->GetPrimaryMainFrame()->GetProcess()->GetID());
+  EXPECT_TRUE(
+      web_contents->GetPrimaryMainFrame()->GetProcess()->IsPrivileged());
+  {
+    mojo::Remote<mojom::PrivilegedBridge> remote;
+    BindPrivilegedBridge(web_contents->GetPrimaryMainFrame(),
+                         remote.BindNewPipeAndPassReceiver());
+    remote.FlushForTesting();
+    EXPECT_TRUE(remote.is_connected());
+  }
+
+  const content::ChildProcessId spare_id2 = WarmupReadySpare();
+  ASSERT_TRUE(spare_id2);
+
+  content::RenderFrameHost* subframe = AddSubframe(web_contents, subframe_url);
+  ASSERT_TRUE(subframe);
+  EXPECT_EQ(spare_id2, subframe->GetProcess()->GetID());
+  EXPECT_TRUE(subframe->GetProcess()->IsPrivileged());
+  {
+    content::RenderProcessHostWatcher exit(
+        subframe->GetProcess(),
+        content::RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+    mojo::Remote<mojom::PrivilegedBridge> remote;
+    BindPrivilegedBridge(subframe, remote.BindNewPipeAndPassReceiver());
+    exit.Wait();
+    EXPECT_FALSE(subframe->GetProcess()->IsInitializedAndNotDead());
+  }
+}
+
+// Even when cookies/storage are blocked globally for the profile, a warm
+// generic spare renderer (initially handed an unprivileged
+// ContentSettingsManager) must have its ContentSettingsManager replaced once
+// locked to a privileged SiteInstance so DOM storage access is allowed in the
+// PrivilegedWebContents.
+IN_PROC_BROWSER_TEST_F(
+    PwcSpareRendererSecurityBrowserTest,
+    WarmSpareAdoptedAsPrivilegedAllowsStorageWhenCookiesBlocked) {
+  const GURL other_origin = https_server_.GetURL("d.test", "/title1.html");
+  const GURL capability = https_server_.GetURL("a.test", "/title1.html");
+  const GURL nav_only = https_server_.GetURL("b.test", "/title1.html");
+
+  HostContentSettingsMap* settings_map =
+      HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile());
+  settings_map->SetDefaultContentSetting(ContentSettingsType::COOKIES,
+                                         CONTENT_SETTING_BLOCK);
+
+  // Put the ordinary tab on another origin first so navigating to `capability`
+  // allocates a fresh process and takes the warm spare.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), other_origin));
+
+  const content::ChildProcessId spare_id1 = WarmupReadySpare();
+  ASSERT_TRUE(spare_id1);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), capability));
+  content::WebContents* tab =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  EXPECT_EQ(spare_id1, tab->GetPrimaryMainFrame()->GetProcess()->GetID());
+  EXPECT_FALSE(tab->GetPrimaryMainFrame()->GetProcess()->IsPrivileged());
+  EXPECT_EQ(false, content::EvalJs(tab, R"(
+    (() => {
+      try {
+        localStorage.setItem('pwc_test', '1');
+        return localStorage.getItem('pwc_test') === '1';
+      } catch (e) {
+        return false;
+      }
+    })()
+  )"));
+
+  const content::ChildProcessId spare_id2 = WarmupReadySpare();
+  ASSERT_TRUE(spare_id2);
+
+  std::unique_ptr<PrivilegedWebContents> privileged =
+      MakePrivileged(capability, nav_only);
+  content::WebContents* web_contents = privileged->web_contents();
+  ASSERT_TRUE(content::NavigateToURL(web_contents, capability));
+  EXPECT_EQ(spare_id2,
+            web_contents->GetPrimaryMainFrame()->GetProcess()->GetID());
+  EXPECT_TRUE(
+      web_contents->GetPrimaryMainFrame()->GetProcess()->IsPrivileged());
+  EXPECT_EQ(true, content::EvalJs(web_contents, R"(
+    (() => {
+      try {
+        localStorage.setItem('pwc_test', '1');
+        return localStorage.getItem('pwc_test') === '1';
+      } catch (e) {
+        return false;
+      }
+    })()
+  )"));
+}
+
+// Even when content settings block JIT and V8 optimizations (causing an
+// ordinary tab to refuse the generic spare renderer), a PrivilegedWebContents
+// ignores user site-setting JIT/V8-optimizer disables and still adopts a newly
+// warmed spare renderer (without waiting for IsReady).
+IN_PROC_BROWSER_TEST_F(
+    PwcSpareRendererSecurityBrowserTest,
+    AdoptsSpareEvenWhenJitAndV8OptimizationsDisabledForSite) {
+  const GURL other_origin = https_server_.GetURL("d.test", "/title1.html");
+  const GURL capability = https_server_.GetURL("a.test", "/title1.html");
+  const GURL nav_only = https_server_.GetURL("b.test", "/title1.html");
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), other_origin));
+
+  HostContentSettingsMap* settings_map =
+      HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile());
+  settings_map->SetDefaultContentSetting(ContentSettingsType::JAVASCRIPT_JIT,
+                                         CONTENT_SETTING_BLOCK);
+  settings_map->SetDefaultContentSetting(
+      ContentSettingsType::JAVASCRIPT_OPTIMIZER, CONTENT_SETTING_BLOCK);
+
+  const content::ChildProcessId spare_id1 = WarmupReadySpare();
+  ASSERT_TRUE(spare_id1);
+
+  // An ordinary tab navigating to `capability` must refuse the JIT-enabled
+  // spare renderer and spawn a JIT-less / V8-opt-disabled process.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), capability));
+  content::RenderProcessHost* tab_rph = browser()
+                                            ->tab_strip_model()
+                                            ->GetActiveWebContents()
+                                            ->GetPrimaryMainFrame()
+                                            ->GetProcess();
+  EXPECT_NE(spare_id1, tab_rph->GetID());
+  EXPECT_FALSE(tab_rph->IsPrivileged());
+  EXPECT_TRUE(tab_rph->IsJitDisabled());
+  EXPECT_TRUE(tab_rph->AreV8OptimizationsDisabled());
+
+  // Warm a fresh spare without waiting for IsReady() and navigate a
+  // PrivilegedWebContents to `capability`: it adopts the spare and keeps JIT
+  // and V8 optimizations enabled.
+  auto& spare_manager = content::SpareRenderProcessHostManager::Get();
+  spare_manager.CleanupSparesForTesting();
+  content::RenderProcessHost* spare2 =
+      spare_manager.WarmupSpare(browser()->GetProfile());
+  ASSERT_TRUE(spare2);
+  const content::ChildProcessId spare_id2 = spare2->GetID();
+
+  std::unique_ptr<PrivilegedWebContents> privileged =
+      MakePrivileged(capability, nav_only);
+  content::WebContents* web_contents = privileged->web_contents();
+  ASSERT_TRUE(content::NavigateToURL(web_contents, capability));
+
+  content::RenderProcessHost* pwc_rph =
+      web_contents->GetPrimaryMainFrame()->GetProcess();
+  EXPECT_EQ(spare_id2, pwc_rph->GetID());
+  EXPECT_TRUE(pwc_rph->IsPrivileged());
+  EXPECT_FALSE(pwc_rph->IsJitDisabled());
+  EXPECT_FALSE(pwc_rph->AreV8OptimizationsDisabled());
 }
 
 }  // namespace

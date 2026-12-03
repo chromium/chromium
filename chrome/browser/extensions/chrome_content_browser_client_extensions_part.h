@@ -145,6 +145,8 @@ class ChromeContentBrowserClientExtensionsPart
                            IsolatedOriginsAndHostedAppWebExtents);
 
   // ChromeContentBrowserClientParts:
+  void OnRendererProcessLockedStateUpdated(content::RenderProcessHost* host,
+                                           const GURL& site_url) override;
   void SiteInstanceGotProcessAndSite(
       content::SiteInstance* site_instance) override;
   void OverrideWebPreferences(

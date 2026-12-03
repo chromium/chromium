@@ -60,6 +60,12 @@ class RendererUpdater : public KeyedService
   // Initialize a newly-started renderer process.
   void InitializeRenderer(content::RenderProcessHost* render_process_host);
 
+  // Updates renderer configuration that depends on the process's locked state
+  // (e.g. replacing ContentSettingsManager when a warm spare is locked to a
+  // privileged SiteInstance).
+  void OnRendererProcessLockedStateUpdated(
+      content::RenderProcessHost* render_process_host);
+
  private:
   using RendererConfigurations = std::vector<
       std::pair<content::RenderProcessHost*,

@@ -88,6 +88,16 @@ EmbedderUserScriptLoader* UserScriptManager::GetUserScriptLoaderForEmbedder(
   NOTREACHED();
 }
 
+void UserScriptManager::OnRendererProcessLockedStateUpdated(
+    content::RenderProcessHost* process_host) {
+  // Embedder script loaders (`embedder_script_loaders_`) only target
+  // `IsForGuestsOnly()` processes, which never adopt spares and receive updates
+  // in `OnRenderProcessLaunched()`.
+  for (auto& [extension_id, loader] : extension_script_loaders_) {
+    loader->OnRendererProcessLockedStateUpdated(process_host);
+  }
+}
+
 void UserScriptManager::SetUserScriptSourceEnabledForExtensions(
     UserScript::Source source,
     bool enabled) {

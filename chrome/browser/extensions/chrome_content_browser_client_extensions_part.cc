@@ -50,6 +50,7 @@
 #include "extensions/browser/extension_config_map.h"
 #include "extensions/browser/extension_host.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/browser/extension_system.h"
 #include "extensions/browser/extension_webkit_preferences.h"
 #include "extensions/browser/process_manager.h"
 #include "extensions/browser/process_map.h"
@@ -57,6 +58,7 @@
 #include "extensions/browser/service_worker/service_worker_task_queue.h"
 #include "extensions/browser/url_loader_factory_manager.h"
 #include "extensions/browser/url_request_util.h"
+#include "extensions/browser/user_script_manager.h"
 #include "extensions/browser/view_type_utils.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/api/sockets/sockets_manifest_data.h"
@@ -767,6 +769,21 @@ base::AutoReset<const GURL*> ChromeContentBrowserClientExtensionsPart::
     AllowServiceWorkerUnregistrationForScopeForTesting(const GURL* scope) {
   return base::AutoReset<const GURL*>(
       &g_allow_service_worker_unregistration_scope, scope);
+}
+
+void ChromeContentBrowserClientExtensionsPart::
+    OnRendererProcessLockedStateUpdated(content::RenderProcessHost* host,
+                                        const GURL& site_url) {
+  BrowserContext* context = host->GetBrowserContext();
+  if (AreExtensionsDisabledForProfile(context)) {
+    return;
+  }
+  ExtensionSystem* extension_system = ExtensionSystem::Get(context);
+  if (!extension_system || !extension_system->user_script_manager()) {
+    return;
+  }
+  extension_system->user_script_manager()->OnRendererProcessLockedStateUpdated(
+      host);
 }
 
 void ChromeContentBrowserClientExtensionsPart::SiteInstanceGotProcessAndSite(

@@ -25,6 +25,7 @@
 
 namespace content {
 class BrowserContext;
+class RenderProcessHost;
 }
 
 namespace extensions {
@@ -54,6 +55,15 @@ class UserScriptManager : public ExtensionRegistryObserver {
 
   EmbedderUserScriptLoader* GetUserScriptLoaderForEmbedder(
       const mojom::HostID& host_id);
+
+  // Notifies active extension UserScriptLoaders that `process_host`'s
+  // ProcessLock state has been updated (e.g. when a warm spare renderer is
+  // adopted). Embedders using UserScriptManager must forward
+  // ContentBrowserClient::OnRendererProcessLockedStateUpdated() here so scripts
+  // deferred while `process_host->IsSpare()` are delivered once locked to a
+  // non-privileged SiteInstance.
+  void OnRendererProcessLockedStateUpdated(
+      content::RenderProcessHost* process_host);
 
   // Sets whether scripts of the given `source` should be enabled for
   // (all) extensions. Does not affect embedder script loaders.

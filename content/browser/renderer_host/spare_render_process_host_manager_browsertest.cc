@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -23,6 +24,9 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_instance.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/common/child_process_id.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -305,6 +309,85 @@ IN_PROC_BROWSER_TEST_F(SpareRenderProcessHostManagerTest,
   } else {
     EXPECT_TRUE(spare_manager.GetSpares().empty());
   }
+}
+
+class PrivilegedWebContentsSpareEnabledTest
+    : public SpareRenderProcessHostManagerTest {
+ public:
+  PrivilegedWebContentsSpareEnabledTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kSpareRendererForPrivilegedWebContents);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Verifies that with kSpareRendererForPrivilegedWebContents enabled, a
+// privileged WebContents adopts a warm generic spare renderer and locks it as
+// privileged.
+IN_PROC_BROWSER_TEST_F(PrivilegedWebContentsSpareEnabledTest,
+                       PrivilegedWebContentsAdoptsSpare) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
+  spare_manager.CleanupSparesForTesting();
+  spare_manager.WarmupSpare(browser_context());
+  ASSERT_EQ(1u, spare_manager.GetSpareIds().size());
+  const ChildProcessId spare_id = spare_manager.GetSpareIds()[0];
+
+  WebContents::CreateParams params(browser_context());
+  WebContents::PrivilegedParams privileged_params;
+  privileged_params.feature_id = 42;
+  params.privileged_params = privileged_params;
+  std::unique_ptr<WebContents> privileged = WebContents::Create(params);
+
+  GURL test_url = embedded_test_server()->GetURL("/simple_page.html");
+  ASSERT_TRUE(NavigateToURL(privileged.get(), test_url));
+
+  RenderProcessHost* rph = privileged->GetPrimaryMainFrame()->GetProcess();
+  EXPECT_TRUE(rph->IsPrivileged());
+  EXPECT_EQ(spare_id, rph->GetID());
+}
+
+class PrivilegedWebContentsSpareDisabledTest
+    : public SpareRenderProcessHostManagerTest {
+ public:
+  PrivilegedWebContentsSpareDisabledTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        features::kSpareRendererForPrivilegedWebContents);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Verifies that disabling kSpareRendererForPrivilegedWebContents prevents a
+// privileged WebContents from adopting a warm spare renderer while keeping the
+// spare available.
+IN_PROC_BROWSER_TEST_F(PrivilegedWebContentsSpareDisabledTest,
+                       PrivilegedWebContentsDoesNotAdoptSpare) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
+  spare_manager.CleanupSparesForTesting();
+  spare_manager.WarmupSpare(browser_context());
+  ASSERT_EQ(1u, spare_manager.GetSpareIds().size());
+  const ChildProcessId spare_id = spare_manager.GetSpareIds()[0];
+
+  WebContents::CreateParams params(browser_context());
+  WebContents::PrivilegedParams privileged_params;
+  privileged_params.feature_id = 42;
+  params.privileged_params = privileged_params;
+  std::unique_ptr<WebContents> privileged = WebContents::Create(params);
+
+  GURL test_url = embedded_test_server()->GetURL("/simple_page.html");
+  ASSERT_TRUE(NavigateToURL(privileged.get(), test_url));
+
+  RenderProcessHost* rph = privileged->GetPrimaryMainFrame()->GetProcess();
+  EXPECT_TRUE(rph->IsPrivileged());
+  EXPECT_NE(spare_id, rph->GetID());
+  EXPECT_THAT(spare_manager.GetSpareIds(), Contains(spare_id));
 }
 
 // Verifies that creating a spare renderer without a timeout

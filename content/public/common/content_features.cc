@@ -1287,6 +1287,13 @@ const base::FeatureParam<base::TimeDelta>
 // unrelated tabs.
 BASE_FEATURE(kDisableProcessReuse, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// When enabled, SpareRenderProcessHostManager::MaybeTakeSpare() allows a
+// privileged SiteInstance (SiteInstanceImpl::IsPrivileged()) to adopt a warm
+// generic spare RenderProcessHost instead of refusing it and cold-spawning a
+// new process.
+BASE_FEATURE(kSpareRendererForPrivilegedWebContents,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Controls whether SpareRenderProcessHostManager tries to always have a warm
 // spare renderer process around for the most recently requested BrowserContext.
 // This feature is only consulted in site-per-process mode.

@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/writable_shared_memory_region.h"
 #include "base/observer_list.h"
@@ -24,6 +25,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/common/content_features.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extensions_browser_client.h"
 #include "extensions/browser/renderer_startup_helper.h"
@@ -293,6 +295,21 @@ void UserScriptLoader::OnRenderProcessLaunched(
   SendUpdateIfNeeded(process_host);
 }
 
+void UserScriptLoader::OnRendererProcessLockedStateUpdated(
+    content::RenderProcessHost* process_host) {
+  // Scripts are only deferred for spares when this feature is enabled (see
+  // `SendUpdate()`); otherwise they were already sent during spare warmup.
+  if (!base::FeatureList::IsEnabled(
+          features::kSpareRendererForPrivilegedWebContents)) {
+    return;
+  }
+  if (process_host->IsForGuestsOnly()) {
+    // GuestView script updates wait for `OnRenderProcessLaunched()`.
+    return;
+  }
+  SendUpdateIfNeeded(process_host);
+}
+
 void UserScriptLoader::SendUpdateIfNeeded(
     content::RenderProcessHost* process_host) {
   if (!ExtensionsBrowserClient::Get()->IsSameContext(
@@ -531,6 +548,16 @@ UserScriptLoader::SendUpdateResult UserScriptLoader::SendUpdate(
   // into privileged content. Privileged content always gets its own dedicated
   // process, so this is a clean per-process decision.
   if (process->IsPrivileged()) {
+    return SendUpdateResult::kNoActionTaken;
+  }
+
+  // Defer delivering user scripts to a warm spare renderer until its
+  // ProcessLock is set (`OnRendererProcessLockedStateUpdated`). If locked to a
+  // privileged SiteInstance, `IsPrivileged()` above prevents script delivery;
+  // if locked to an ordinary SiteInstance, scripts are delivered then.
+  if (process->IsSpare() &&
+      base::FeatureList::IsEnabled(
+          features::kSpareRendererForPrivilegedWebContents)) {
     return SendUpdateResult::kNoActionTaken;
   }
 

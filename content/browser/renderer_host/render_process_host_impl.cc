@@ -1661,9 +1661,6 @@ RenderProcessHost* RenderProcessHostImpl::CreateRenderProcessHost(
     if (site_instance->IsPdf()) {
       flags |= RenderProcessFlags::kPdf;
     }
-    if (site_instance->IsPrivileged()) {
-      flags |= RenderProcessFlags::kPrivileged;
-    }
     if (site_instance->AreV8OptimizationsDisabled()) {
       flags |= RenderProcessFlags::kV8OptimizationsDisabled;
     }
@@ -3737,12 +3734,7 @@ bool RenderProcessHostImpl::IsForGuestsOnly() {
 }
 
 bool RenderProcessHostImpl::IsPrivileged() {
-  // The flag is set at process creation (before the process lock is applied),
-  // so that this returns true even before LockProcessIfNeeded() runs. The lock
-  // is also checked as a fallback for processes that become privileged without
-  // going through CreateRenderProcessHost() (e.g. in tests).
-  return !!(flags_ & RenderProcessFlags::kPrivileged) ||
-         GetProcessLock().is_privileged();
+  return GetProcessLock().is_privileged();
 }
 
 bool RenderProcessHostImpl::IsForTopChromeWebUI() const {
@@ -5022,15 +5014,6 @@ bool RenderProcessHostImpl::IsSuitableHost(
   if (host->IsPdf() != site_info.is_pdf())
     return false;
 
-  // Privileged and non-privileged content cannot share processes. This also
-  // ensures a privileged SiteInstance always gets a freshly created process
-  // (which carries the kPrivileged flag) rather than reusing a spare or
-  // existing process.
-  if (host->IsPrivileged() !=
-      site_info.embedder_isolation_info().is_privileged()) {
-    return false;
-  }
-
   ProcessLock process_lock = host->GetProcessLock();
 
   // Check whether the given host and the intended site_info will be using the
@@ -5103,11 +5086,12 @@ bool RenderProcessHostImpl::IsSuitableHost(
     }
 
     // Hosts and destinations with different embedder-imposed isolation (e.g.
-    // PDF vs non-PDF, or differing unique-instance ids) cannot share a
-    // process. Note that the explicit `IsPdf()` check above is still needed
-    // to disallow spare processes from being used for PDF, because PDF
-    // processes (but not unique-instance processes) require a custom
-    // command-line flag that spare processes don't have.
+    // PDF vs non-PDF, privileged vs non-privileged or differing feature ids, or
+    // differing unique-instance ids) cannot share a process. Note that the
+    // explicit `IsPdf()` check above is still needed to disallow spare
+    // processes from being used for PDF, because PDF processes (but not
+    // unique-instance or privileged processes) require a custom command-line
+    // flag that spare processes don't have.
     if (process_lock.embedder_isolation_info() !=
         site_info.embedder_isolation_info()) {
       return false;

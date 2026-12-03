@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -231,6 +232,14 @@ void ChromeRenderThreadObserver::SetConfigurationOnProcessLockUpdate(
   CHECK(!static_renderer_params_set_);
   static_renderer_params_set_ = true;
   process_state::SetIsInstantProcess(params->is_instant_process);
+}
+
+void ChromeRenderThreadObserver::SetContentSettingsManager(
+    mojo::PendingRemote<content_settings::mojom::ContentSettingsManager>
+        content_settings_manager) {
+  CHECK(content_settings_manager);
+  content_settings_manager_.reset();
+  content_settings_manager_.Bind(std::move(content_settings_manager));
 }
 
 void ChromeRenderThreadObserver::OnRendererConfigurationAssociatedRequest(

@@ -11,6 +11,8 @@
 #include "services/service_manager/public/cpp/binder_registry.h"
 #include "storage/browser/file_system/file_system_context.h"
 
+class GURL;
+
 namespace base {
 class CommandLine;
 }
@@ -45,6 +47,9 @@ class ChromeContentBrowserClientParts {
   virtual ~ChromeContentBrowserClientParts() = default;
 
   virtual void RenderProcessWillLaunch(content::RenderProcessHost* host) {}
+  virtual void OnRendererProcessLockedStateUpdated(
+      content::RenderProcessHost* host,
+      const GURL& site_url) {}
   virtual void SiteInstanceGotProcessAndSite(
       content::SiteInstance* site_instance) {}
 

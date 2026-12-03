@@ -119,6 +119,11 @@ class UserScriptLoader : public content::RenderProcessHostCreationObserver {
   // Only used for tests which manually trigger loads.
   void StartLoadForTesting(ScriptsLoadedCallback callback);
 
+  // Delivers user scripts if `process_host` was previously deferred while a
+  // warm spare and has now been locked to a non-privileged SiteInstance.
+  void OnRendererProcessLockedStateUpdated(
+      content::RenderProcessHost* process_host);
+
  protected:
   // Allows the derived classes to have different ways to load user scripts.
   // This may not be synchronous with the calls to Add/Remove/Clear scripts.

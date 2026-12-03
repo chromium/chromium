@@ -48,7 +48,7 @@ struct DynamicParams {
 // The renderer configuration parameters are set during the process lock update
 // and remain unchanged afterward.
 struct StaticParams {
-    bool is_instant_process = false;
+  bool is_instant_process = false;
 };
 
 // Event triggering release of blocked requests.
@@ -114,4 +114,13 @@ interface RendererConfiguration {
   // Update the renderer configuration with settings that won't
   // change after being set.
   SetConfigurationOnProcessLockUpdate(StaticParams params);
+
+  // Replaces the renderer's ContentSettingsManager binding prior to any
+  // RenderFrame creation in the process (when a warm spare renderer is locked
+  // to a privileged SiteInstance upon adoption). Existing RenderFrames clone
+  // their own ContentSettingsManager at RenderFrameCreated time and are not
+  // retroactively updated.
+  SetContentSettingsManager(
+      pending_remote<content_settings.mojom.ContentSettingsManager>
+          content_settings_manager);
 };

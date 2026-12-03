@@ -615,14 +615,14 @@ RenderProcessHost* SpareRenderProcessHostManagerImpl::MaybeTakeSpare(
       //    the kForTopChromeWebUI flag is correctly set on the
       //    RenderProcessHost.
       // 5. The SiteInstance is for privileged content (a WebContents created
-      //    with PrivilegedParams). Like Top Chrome WebUI, privileged content
-      //    needs its process created with its SiteInstance so that the
-      //    kPrivileged flag is set on the RenderProcessHost (an unlocked spare
-      //    would otherwise be taken and then rejected as an unsuitable host).
+      //    with PrivilegedParams) and spare adoption for privileged content is
+      //    disabled.
       site_instance->HasProcess() ||
       !site_instance->CanAssociateWithSpareProcess() ||
       site_instance->GetSecurityPrincipal().IsGuest() ||
-      site_instance->GetSiteInfo().embedder_isolation_info().is_privileged() ||
+      (site_instance->IsPrivileged() &&
+       !base::FeatureList::IsEnabled(
+           features::kSpareRendererForPrivilegedWebContents)) ||
       GetContentClient()->browser()->IsTopChromeWebUIURL(
           site_instance->GetSiteInfo().site_url())) {
     action = SpareProcessMaybeTakeAction::kRefusedBySiteInstance;
@@ -735,23 +735,31 @@ SpareRenderProcessHostManagerImpl::DoesEmbedderAllowSpareUsage(
     return refuse_reason;
   }
 
-  // The spare RenderProcessHost always launches with JIT enabled, so if JIT
-  // is disabled for the site then it's not possible to use this as the JIT
-  // policy will differ.
-  if (GetContentClient()->browser()->IsJitDisabledForSite(
-          browser_context, site_instance->GetSiteInfo().GetProcessLockURL())) {
-    return ContentBrowserClient::SpareProcessRefusedByEmbedderReason::
-        JitDisabled;
-  }
+  // Privileged SiteInstances ignore user site-setting JIT and V8 optimization
+  // disables (see SiteInfo::Create), matching the spare renderer's default
+  // JIT/V8-enabled configuration. Any SiteInfo-level policy mismatches are
+  // still caught by IsJitDisabled() / AreV8OptimizationsDisabled() in
+  // MaybeTakeSpare().
+  if (!site_instance->IsPrivileged()) {
+    // The spare RenderProcessHost always launches with JIT enabled, so if JIT
+    // is disabled for the site then it's not possible to use this as the JIT
+    // policy will differ.
+    if (GetContentClient()->browser()->IsJitDisabledForSite(
+            browser_context,
+            site_instance->GetSiteInfo().GetProcessLockURL())) {
+      return ContentBrowserClient::SpareProcessRefusedByEmbedderReason::
+          JitDisabled;
+    }
 
-  // V8 optimizations are globally enabled or disabled for a whole process,
-  // and spare renderers always have V8 optimizations enabled, so we can never
-  // use them if they're supposed to be disabled for this site.
-  if (!GetContentClient()->browser()->AreV8OptimizationsEnabledForSite(
-          browser_context, std::nullopt,
-          site_instance->GetSiteInfo().GetProcessLockURL())) {
-    return ContentBrowserClient::SpareProcessRefusedByEmbedderReason::
-        V8OptimizationsDisabled;
+    // V8 optimizations are globally enabled or disabled for a whole process,
+    // and spare renderers always have V8 optimizations enabled, so we can never
+    // use them if they're supposed to be disabled for this site.
+    if (!GetContentClient()->browser()->AreV8OptimizationsEnabledForSite(
+            browser_context, std::nullopt,
+            site_instance->GetSiteInfo().GetProcessLockURL())) {
+      return ContentBrowserClient::SpareProcessRefusedByEmbedderReason::
+          V8OptimizationsDisabled;
+    }
   }
 
   // V8 feature flags are globally initialized during renderer process
