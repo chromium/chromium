@@ -1,0 +1,18 @@
+Tests the connection and security fields of a response that a Fetch client fulfills, without a network load and after a network load.
+--- fulfilled at the request stage (no network load)
+status: 200, mimeType: text/plain
+securityState: unknown
+has securityDetails: false
+remoteIPAddress: undefined
+remotePort: undefined
+protocol: http/1.1
+responseStatusCode of the paused request: undefined
+--- fulfilled at the response stage (after the network load)
+status: 200, mimeType: text/plain
+securityState: unknown
+has securityDetails: false
+remoteIPAddress: undefined
+remotePort: undefined
+protocol: http/1.1
+responseStatusCode of the paused request: 200
+
