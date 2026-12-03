@@ -15,11 +15,13 @@ import android.webkit.WebView;
 
 import androidx.annotation.Nullable;
 import androidx.test.espresso.AppNotIdleException;
+import androidx.test.espresso.InjectEventSecurityException;
 import androidx.test.espresso.PerformException;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.action.CoordinatesProvider;
 import androidx.test.espresso.action.GeneralLocation;
+import androidx.test.espresso.action.MotionEvents;
 import androidx.test.espresso.action.PrecisionDescriber;
 import androidx.test.espresso.action.Press;
 import androidx.test.espresso.action.Tap;
@@ -30,6 +32,7 @@ import org.hamcrest.Matcher;
 
 import org.chromium.base.Log;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -41,6 +44,71 @@ public class ForgivingClickAction implements ViewAction {
     private static final String TAG = "ForgivingClickAction";
     private static final String MOTION_EVENTS_CLASS = "androidx.test.espresso.action.MotionEvents";
 
+    // Dispatches ACTION_DOWN and ACTION_UP in one sequence with a 1ms delta so slow frames cannot
+    // delay ACTION_UP past ViewConfiguration#getLongPressTimeout(), while avoiding Tap.SINGLE's
+    // ~200ms settle waits. Used when animations are disabled; perform() falls back to Tap.SINGLE
+    // when animations are enabled.
+    private static final Tapper ATOMIC_SINGLE_TAP =
+            new Tapper() {
+                @Override
+                public Status sendTap(
+                        UiController uiController, float[] coordinates, float[] precision) {
+                    return sendTap(
+                            uiController,
+                            coordinates,
+                            precision,
+                            InputDevice.SOURCE_UNKNOWN,
+                            MotionEvent.BUTTON_PRIMARY);
+                }
+
+                @Override
+                public Status sendTap(
+                        UiController uiController,
+                        float[] coordinates,
+                        float[] precision,
+                        int inputDevice,
+                        int buttonState) {
+                    MotionEvent downEvent =
+                            MotionEvents.obtainDownEvent(
+                                    coordinates, precision, inputDevice, buttonState);
+                    MotionEvent upEvent =
+                            MotionEvents.obtainUpEvent(
+                                    downEvent, downEvent.getDownTime() + 1, coordinates);
+                    boolean injected = false;
+                    try {
+                        boolean success =
+                                uiController.injectMotionEventSequence(List.of(downEvent, upEvent));
+                        injected = true;
+                        if (!success) {
+                            MotionEvents.sendCancel(uiController, downEvent);
+                            return Status.FAILURE;
+                        }
+                    } catch (AppNotIdleException e) {
+                        if (!injected) {
+                            injected = isPostInjectionMainLooperIdle(e);
+                        }
+                        throw e;
+                    } catch (InjectEventSecurityException e) {
+                        injected = true;
+                        throw new RuntimeException(e);
+                    } finally {
+                        // Only recycle if injection is known to have finished; otherwise
+                        // UiController's keyEventExecutor may still be injecting the events on a
+                        // background thread.
+                        if (injected) {
+                            downEvent.recycle();
+                            upEvent.recycle();
+                        }
+                    }
+                    return Status.SUCCESS;
+                }
+
+                @Override
+                public String toString() {
+                    return "ATOMIC_SINGLE_TAP";
+                }
+            };
+
     private final CoordinatesProvider mCoordinatesProvider;
     private final Tapper mTapper;
     private final PrecisionDescriber mPrecisionDescriber;
@@ -48,18 +116,24 @@ public class ForgivingClickAction implements ViewAction {
     private final int mButtonState;
     @Nullable private final ViewAction mRollbackAction;
 
+    /**
+     * Returns a click action that uses an atomic {@code ACTION_DOWN}/{@code ACTION_UP} sequence
+     * when animations are disabled (avoiding spurious long-presses and {@link Tap#SINGLE}'s settle
+     * waits) and falls back to {@link Tap#SINGLE} when animations are enabled.
+     */
     public static ForgivingClickAction forgivingClick() {
-        return new ForgivingClickAction(
-                Tap.SINGLE,
-                GeneralLocation.VISIBLE_CENTER,
-                Press.FINGER,
-                InputDevice.SOURCE_UNKNOWN,
-                MotionEvent.BUTTON_PRIMARY);
+        return forgivingClick(/* rollbackAction= */ null);
     }
 
+    /**
+     * Returns a click action, falling back to {@link Tap#SINGLE} when {@code rollbackAction} is
+     * non-null or when animations are enabled.
+     */
     public static ForgivingClickAction forgivingClick(@Nullable ViewAction rollbackAction) {
         return new ForgivingClickAction(
-                Tap.SINGLE,
+                // ATOMIC_SINGLE_TAP cannot return Status.WARNING, so use Tap.SINGLE when a
+                // rollback action is provided.
+                rollbackAction != null ? Tap.SINGLE : ATOMIC_SINGLE_TAP,
                 GeneralLocation.VISIBLE_CENTER,
                 Press.FINGER,
                 InputDevice.SOURCE_UNKNOWN,
@@ -102,7 +176,7 @@ public class ForgivingClickAction implements ViewAction {
 
     @Override
     public String getDescription() {
-        if (mTapper == Tap.SINGLE) {
+        if (isSingleTap()) {
             return "click";
         } else if (mTapper == Tap.LONG) {
             return "long click";
@@ -125,12 +199,14 @@ public class ForgivingClickAction implements ViewAction {
         float[] coordinates = mCoordinatesProvider.calculateCoordinates(view);
         float[] precision = mPrecisionDescriber.describePrecision();
 
+        Tapper tapper =
+                mTapper == ATOMIC_SINGLE_TAP && TestAnimations.isEnabled() ? Tap.SINGLE : mTapper;
         Tapper.Status status = Tapper.Status.FAILURE;
         int loopCount = 0;
         while (status != Tapper.Status.SUCCESS && loopCount < 3) {
             try {
                 status =
-                        mTapper.sendTap(
+                        tapper.sendTap(
                                 uiController, coordinates, precision, mInputDevice, mButtonState);
                 Log.d(
                         TAG,
@@ -202,7 +278,7 @@ public class ForgivingClickAction implements ViewAction {
                                             coordinates[1],
                                             precision[0],
                                             precision[1],
-                                            mTapper,
+                                            tapper,
                                             mCoordinatesProvider,
                                             mPrecisionDescriber,
                                             loopCount,
@@ -210,12 +286,16 @@ public class ForgivingClickAction implements ViewAction {
                     .build();
         }
 
-        if (mTapper == Tap.SINGLE && view instanceof WebView) {
+        if (isSingleTap() && view instanceof WebView) {
             // WebViews will not process click events until double tap
             // timeout. Not the best place for this - but good for now.
             loopMainThreadForAtLeastForgivingly(
                     uiController, ViewConfiguration.getDoubleTapTimeout());
         }
+    }
+
+    private boolean isSingleTap() {
+        return mTapper == ATOMIC_SINGLE_TAP || mTapper == Tap.SINGLE;
     }
 
     /**
@@ -238,16 +318,17 @@ public class ForgivingClickAction implements ViewAction {
      * Returns whether {@code t} is an {@link AppNotIdleException} raised after the tap's UP event
      * was already injected.
      *
-     * <p>Espresso's UiControllerImpl#injectMotionEvent() submits the injection task and calls
-     * loopUntil(MOTION_INJECTION_HAS_COMPLETED). Once the event is injected and signaled,
-     * Interrogator only checks whether conditions are met when the queue is empty or the head
-     * message is due more than 15ms out (taskDueLong); while a sync barrier is up or the head
-     * message is due within 15ms (taskDueSoon, e.g. 60Hz frame callbacks every 16.6ms), it keeps
-     * looping and eventually fails with MAIN_LOOPER_HAS_IDLED. An AppNotIdleException for
-     * MAIN_LOOPER_HAS_IDLED raised underneath MotionEvents#sendUp() therefore means the whole
-     * DOWN/UP pair was delivered and only the post-injection quiescence check failed. Callers
-     * verify the resulting UI state themselves (Public Transit does so via its arrival Conditions),
-     * so the tap can be reported as successful.
+     * <p>Espresso's UiControllerImpl#injectMotionEvent() and injectMotionEventSequence() submit the
+     * injection task and call loopUntil(MOTION_INJECTION_HAS_COMPLETED). Once the event(s) are
+     * injected and signaled, Interrogator only checks whether conditions are met when the queue is
+     * empty or the head message is due more than 15ms out (taskDueLong); while a sync barrier is up
+     * or the head message is due within 15ms (taskDueSoon, e.g. 60Hz frame callbacks every 16.6ms),
+     * it keeps looping and eventually fails with MAIN_LOOPER_HAS_IDLED. An AppNotIdleException for
+     * MAIN_LOOPER_HAS_IDLED without MOTION_INJECTION_HAS_COMPLETED raised underneath {@link
+     * MotionEvents#sendUp} or {@code ATOMIC_SINGLE_TAP}'s {@code injectMotionEventSequence()} call
+     * therefore means the whole DOWN/UP pair was delivered and only the post-injection quiescence
+     * check failed. Callers verify the resulting UI state themselves (Public Transit does so via
+     * its arrival Conditions), so the tap can be reported as successful.
      *
      * <p>Exceptions raised before the UP event are not forgiven: the gesture would be left open,
      * with no UP or CANCEL, free to decay into a spurious long press.
@@ -256,15 +337,19 @@ public class ForgivingClickAction implements ViewAction {
         // Walking the cause chain is defensive; no Espresso path currently wraps
         // AppNotIdleException, but nothing guarantees that stays true.
         while (t != null) {
-            if (t instanceof AppNotIdleException) {
-                String message = t.getMessage();
-                return message != null
-                        && message.contains("MAIN_LOOPER_HAS_IDLED")
-                        && isRaisedAfterUpEvent(t);
+            if (t instanceof AppNotIdleException e) {
+                return isPostInjectionMainLooperIdle(e) && isRaisedAfterUpEvent(e);
             }
             t = t.getCause();
         }
         return false;
+    }
+
+    private static boolean isPostInjectionMainLooperIdle(AppNotIdleException e) {
+        String message = e.getMessage();
+        return message != null
+                && message.contains("MAIN_LOOPER_HAS_IDLED")
+                && !message.contains("MOTION_INJECTION_HAS_COMPLETED");
     }
 
     private boolean isRaisedAfterUpEvent(Throwable t) {
@@ -276,10 +361,14 @@ public class ForgivingClickAction implements ViewAction {
         }
         // Tap.SINGLE waits a further 1.5 * tapTimeout after sendUp() has returned. That wait has
         // neither sendUp() nor sendDown() on the stack, yet both events are already out, so the
-        // absence of a sendDown() frame is enough to conclude the tap completed. Tap.LONG cannot
-        // use the same deduction: it holds the press by waiting *before* calling sendUp(), so an
-        // exception with no sendUp() frame may well mean the UP was never sent.
-        if (mTapper != Tap.SINGLE) {
+        // absence of a sendDown() frame is enough to conclude the tap completed. ATOMIC_SINGLE_TAP
+        // injects ACTION_DOWN/ACTION_UP together via injectMotionEventSequence() (with completion
+        // confirmed by !message.contains("MOTION_INJECTION_HAS_COMPLETED")), and perform() falls
+        // back to Tap.SINGLE when animations are enabled; in neither case are sendDown() or
+        // sendCancel() on the stack when UP has been delivered. Tap.LONG cannot use the same
+        // deduction: it holds the press by waiting *before* calling sendUp(), so an exception with
+        // no sendUp() frame may well mean the UP was never sent.
+        if (!isSingleTap()) {
             return false;
         }
         return !hasStackFrame(t, MOTION_EVENTS_CLASS, "sendDown")
