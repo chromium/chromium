@@ -16,7 +16,6 @@
 #include "ui/strings/grit/ui_strings.h"
 #include "url/origin.h"
 
-using AccessTrigger = content::FileSystemAccessPermissionContext::AccessTrigger;
 using HandleType = content::FileSystemAccessPermissionContext::HandleType;
 using SensitiveEntryResult =
     content::FileSystemAccessPermissionContext::SensitiveEntryResult;
@@ -32,18 +31,17 @@ class DialogModelHostForTesting : public ui::DialogModelHost {
 
 class TestFileSystemAccessRestrictedDirectoryDialog {
  public:
-  std::unique_ptr<ui::DialogModel> CreateDialogModel(
-      AccessTrigger access_trigger) {
+  std::unique_ptr<ui::DialogModel> CreateDialogModel(bool allow_retry) {
     return CreateFileSystemAccessRestrictedDirectoryDialogForTesting(
-        kTestOrigin, kTestHandleType, access_trigger,
+        kTestOrigin, kTestHandleType, allow_retry,
         base::BindLambdaForTesting(
             [&](SensitiveEntryResult result) { result_ = result; }));
   }
 
   std::unique_ptr<ui::TestDialogModelHost> CreateDialogModelHost(
-      AccessTrigger access_trigger = AccessTrigger::kOpen) {
+      bool allow_retry = true) {
     return std::make_unique<ui::TestDialogModelHost>(
-        CreateDialogModel(access_trigger));
+        CreateDialogModel(allow_retry));
   }
 
   bool CallbackWasCalled() const { return result_.has_value(); }
@@ -110,7 +108,7 @@ TEST_F(FileSystemAccessRestrictedDirectoryDialogTest,
 
 TEST_F(FileSystemAccessRestrictedDirectoryDialogTest, DragAndDropAccept) {
   TestFileSystemAccessRestrictedDirectoryDialog test_dialog;
-  auto host = test_dialog.CreateDialogModelHost(AccessTrigger::kDragAndDrop);
+  auto host = test_dialog.CreateDialogModelHost(/*allow_retry=*/false);
 
   ui::TestDialogModelHost::Accept(std::move(host));
 
@@ -120,7 +118,7 @@ TEST_F(FileSystemAccessRestrictedDirectoryDialogTest, DragAndDropAccept) {
 
 TEST_F(FileSystemAccessRestrictedDirectoryDialogTest, DragAndDropClose) {
   TestFileSystemAccessRestrictedDirectoryDialog test_dialog;
-  auto host = test_dialog.CreateDialogModelHost(AccessTrigger::kDragAndDrop);
+  auto host = test_dialog.CreateDialogModelHost(/*allow_retry=*/false);
 
   ui::TestDialogModelHost::Close(std::move(host));
 
@@ -130,7 +128,7 @@ TEST_F(FileSystemAccessRestrictedDirectoryDialogTest, DragAndDropClose) {
 
 TEST_F(FileSystemAccessRestrictedDirectoryDialogTest, DragAndDropButtons) {
   TestFileSystemAccessRestrictedDirectoryDialog test_dialog;
-  auto dialog = test_dialog.CreateDialogModel(AccessTrigger::kDragAndDrop);
+  auto dialog = test_dialog.CreateDialogModel(/*allow_retry=*/false);
   auto pass_key = DialogModelHostForTesting::GetPassKey();
 
   ASSERT_TRUE(dialog->ok_button(pass_key));

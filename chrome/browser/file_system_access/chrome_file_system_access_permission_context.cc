@@ -212,7 +212,7 @@ void ShowFileSystemAccessRestrictedDirectoryDialogOnUIThread(
     content::GlobalRenderFrameHostId frame_id,
     const url::Origin& origin,
     HandleType handle_type,
-    AccessTrigger access_trigger,
+    bool allow_retry,
     base::OnceCallback<
         void(ChromeFileSystemAccessPermissionContext::SensitiveEntryResult)>
         callback) {
@@ -235,7 +235,7 @@ void ShowFileSystemAccessRestrictedDirectoryDialogOnUIThread(
   }
 
   ShowFileSystemAccessRestrictedDirectoryDialog(
-      origin, handle_type, access_trigger, std::move(callback), web_contents);
+      origin, handle_type, allow_retry, std::move(callback), web_contents);
 }
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
@@ -2926,9 +2926,11 @@ void ChromeFileSystemAccessPermissionContext::DidCheckPathAgainstBlocklist(
         base::BindPostTaskToCurrentDefault(std::move(callback));
     content::GetUIThreadTaskRunner({})->PostTask(
         FROM_HERE,
-        base::BindOnce(&ShowFileSystemAccessRestrictedDirectoryDialogOnUIThread,
-                       frame_id, origin, handle_type, access_trigger,
-                       std::move(result_callback)));
+        base::BindOnce(
+            &ShowFileSystemAccessRestrictedDirectoryDialogOnUIThread, frame_id,
+            origin, handle_type,
+            /*allow_retry=*/access_trigger != AccessTrigger::kDragAndDrop,
+            std::move(result_callback)));
     return;
   }
 

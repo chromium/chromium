@@ -16,11 +16,7 @@ class FileSystemAccessRestrictedDirectoryDialogTest : public DialogBrowserTest {
     ShowFileSystemAccessRestrictedDirectoryDialog(
         url::Origin::Create(GURL("https://example.com")),
         content::FileSystemAccessPermissionContext::HandleType::kDirectory,
-        name == "drag_and_drop"
-            ? content::FileSystemAccessPermissionContext::AccessTrigger::
-                  kDragAndDrop
-            : content::FileSystemAccessPermissionContext::AccessTrigger::kOpen,
-        base::DoNothing(),
+        /*allow_retry=*/name != "drag_and_drop", base::DoNothing(),
         browser()->tab_strip_model()->GetActiveWebContents());
   }
 };

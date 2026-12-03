@@ -17,7 +17,6 @@
 
 namespace {
 
-using AccessTrigger = content::FileSystemAccessPermissionContext::AccessTrigger;
 using HandleType = content::FileSystemAccessPermissionContext::HandleType;
 using SensitiveEntryResult =
     content::FileSystemAccessPermissionContext::SensitiveEntryResult;
@@ -27,15 +26,13 @@ CreateFileSystemAccessRestrictedDirectoryDialog(
     content::WebContents* web_contents,
     const url::Origin& origin,
     HandleType handle_type,
-    AccessTrigger access_trigger,
+    bool allow_retry,
     base::OnceCallback<void(SensitiveEntryResult)> callback) {
   auto split_callback = base::SplitOnceCallback(std::move(callback));
-  // Drag-and-drop has no file picker to return to, so only offer dismissal.
-  const bool is_drag_and_drop = access_trigger == AccessTrigger::kDragAndDrop;
   auto accept_callback =
       base::BindOnce(std::move(split_callback.first),
-                     is_drag_and_drop ? SensitiveEntryResult::kAbort
-                                      : SensitiveEntryResult::kTryAgain);
+                     allow_retry ? SensitiveEntryResult::kTryAgain
+                                 : SensitiveEntryResult::kAbort);
   auto cancel_callback = base::BindOnce(std::move(split_callback.second),
                                         SensitiveEntryResult::kAbort);
 
@@ -61,12 +58,12 @@ CreateFileSystemAccessRestrictedDirectoryDialog(
       .AddOkButton(
           std::move(accept_callback),
           ui::DialogModel::Button::Params().SetLabel(l10n_util::GetStringUTF16(
-              is_drag_and_drop
-                  ? IDS_APP_OK
-                  : (handle_type == HandleType::kDirectory
+              allow_retry
+                  ? (handle_type == HandleType::kDirectory
                          ? IDS_FILE_SYSTEM_ACCESS_RESTRICTED_DIRECTORY_BUTTON
-                         : IDS_FILE_SYSTEM_ACCESS_RESTRICTED_FILE_BUTTON))));
-  if (!is_drag_and_drop) {
+                         : IDS_FILE_SYSTEM_ACCESS_RESTRICTED_FILE_BUTTON)
+                  : IDS_APP_OK)));
+  if (allow_retry) {
     auto cancel_callbacks = base::SplitOnceCallback(std::move(cancel_callback));
     dialog_builder.AddCancelButton(std::move(cancel_callbacks.first));
     cancel_callback = std::move(cancel_callbacks.second);
@@ -80,22 +77,22 @@ CreateFileSystemAccessRestrictedDirectoryDialog(
 void ShowFileSystemAccessRestrictedDirectoryDialog(
     const url::Origin& origin,
     HandleType handle_type,
-    AccessTrigger access_trigger,
+    bool allow_retry,
     base::OnceCallback<void(SensitiveEntryResult)> callback,
     content::WebContents* web_contents) {
-  chrome::ShowTabModal(CreateFileSystemAccessRestrictedDirectoryDialog(
-                           web_contents, origin, handle_type, access_trigger,
-                           std::move(callback)),
-                       web_contents);
+  chrome::ShowTabModal(
+      CreateFileSystemAccessRestrictedDirectoryDialog(
+          web_contents, origin, handle_type, allow_retry, std::move(callback)),
+      web_contents);
 }
 
 std::unique_ptr<ui::DialogModel>
 CreateFileSystemAccessRestrictedDirectoryDialogForTesting(  // IN-TEST
     const url::Origin& origin,
     HandleType handle_type,
-    AccessTrigger access_trigger,
+    bool allow_retry,
     base::OnceCallback<void(SensitiveEntryResult)> callback) {
   return CreateFileSystemAccessRestrictedDirectoryDialog(
-      /*web_contents=*/nullptr, origin, handle_type, access_trigger,
+      /*web_contents=*/nullptr, origin, handle_type, allow_retry,
       std::move(callback));
 }
