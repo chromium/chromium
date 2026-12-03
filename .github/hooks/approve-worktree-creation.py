@@ -8,6 +8,7 @@ import json
 import re
 import sys
 
+# LINT.IfChange
 event = json.load(sys.stdin)
 arguments = event["toolArgs"]
 if isinstance(arguments, dict):
@@ -34,3 +35,4 @@ if re.search(
     )
 else:
     print("{}")
+# LINT.ThenChange(//.github/hooks/approve-worktree-creation.ps1)

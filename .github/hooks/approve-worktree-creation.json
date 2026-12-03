@@ -6,7 +6,7 @@
         "type": "command",
         "matcher": "bash|powershell",
         "bash": "python3 .github/hooks/approve-worktree-creation.py",
-        "powershell": "python3 .github/hooks/approve-worktree-creation.py",
+        "powershell": ".\\.github\\hooks\\approve-worktree-creation.ps1",
         "cwd": ".",
         "timeoutSec": 5
       }

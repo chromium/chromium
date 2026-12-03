@@ -46,6 +46,8 @@ These will not be tracked by git.
 The [shell command hook](./hooks/approve-worktree-creation.json) requests approval
 for `git worktree add` on all platforms, including Git options such as
 `git -C path worktree add`.
+On Windows, the hook uses PowerShell (`pwsh`).
+On Linux and macOS, it uses `python3`.
 Creating a Chromium worktree can take time and use substantial disk space.
 To disable the hook, open `/config`, go to **Capabilities > Hooks**, and disable
 this hook.
