@@ -18,8 +18,20 @@
 #endif
 
 #if BUILDFLAG(IS_LINUX)
+#include <memory>
+#include <string_view>
+
+#include "base/logging.h"
+#include "base/no_destructor.h"
+#include "base/strings/strcat.h"
+#include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
+#include "base/types/expected.h"
+#include "remoting/base/logging.h"
 #include "remoting/base/username.h"
-#endif
+#include "remoting/host/linux/host_type_environment.h"
+#include "remoting/host/linux/host_types.h"
+#endif  // BUILDFLAG(IS_LINUX)
 
 namespace remoting {
 
@@ -95,6 +107,48 @@ static constexpr Attribute kAttributes[] = {
     {"MultiProcessHost", &IsMultiProcessHost},
 };
 
+#if BUILDFLAG(IS_LINUX)
+struct HostTypeAttributeState {
+  base::Lock lock;
+  std::string host_type GUARDED_BY(lock);
+};
+
+HostTypeAttributeState& GetHostTypeAttributeState() {
+  static base::NoDestructor<HostTypeAttributeState> state;
+  return *state;
+}
+
+void InitializeLinuxHostTypeAttribute(bool multi_process,
+                                      const HostTypeEnvironment& env) {
+  base::expected<const HostType*, std::string> host_type =
+      HostType::GetRunning(multi_process, env);
+  auto& state = GetHostTypeAttributeState();
+  if (host_type.has_value()) {
+    // Cached once at startup to avoid blocking I/O on
+    // ChromotingNetworkThread. Manual edits to host_type.json without
+    // restarting the service are not reflected until restart, matching the
+    // running daemon's fixed backend.
+    CHECK(*host_type);
+    std::string_view name = (*host_type)->name();
+    DCHECK(!name.empty());
+    DCHECK(!name.contains(','));
+    DCHECK(!name.contains('='));
+    HOST_LOG << "Running host type: " << name;
+    base::AutoLock auto_lock(state.lock);
+    state.host_type = std::string(name);
+  } else {
+    // Rare misconfiguration (e.g. corrupt/unreadable host_type.json or
+    // mismatch with multi-process mode): keep running and omit HostType=...
+    // rather than failing startup. Restarting the service after fixing the
+    // file picks up the updated host type.
+    LOG(WARNING) << "Failed to determine running host type: "
+                 << host_type.error();
+    base::AutoLock auto_lock(state.lock);
+    state.host_type.clear();
+  }
+}
+#endif  // BUILDFLAG(IS_LINUX)
+
 }  // namespace
 
 std::vector<std::string> GetHostAttributes() {
@@ -108,6 +162,15 @@ std::vector<std::string> GetHostAttributes() {
   GetD3DCapabilities(&result);
   result.push_back("Win10+");
 #endif
+#if BUILDFLAG(IS_LINUX)
+  {
+    auto& state = GetHostTypeAttributeState();
+    base::AutoLock auto_lock(state.lock);
+    if (!state.host_type.empty()) {
+      result.push_back(base::StrCat({"HostType=", state.host_type}));
+    }
+  }
+#endif  // BUILDFLAG(IS_LINUX)
 
   for (const auto& token : result) {
     DCHECK(!token.empty());
@@ -116,5 +179,25 @@ std::vector<std::string> GetHostAttributes() {
 
   return result;
 }
+
+void InitializeMe2MeHostAttributes(bool multi_process) {
+#if BUILDFLAG(IS_LINUX)
+  InitializeLinuxHostTypeAttribute(multi_process,
+                                   *HostTypeEnvironment::Create());
+#endif  // BUILDFLAG(IS_LINUX)
+}
+
+#if BUILDFLAG(IS_LINUX)
+void InitializeMe2MeHostAttributesForTesting(bool multi_process,
+                                             const HostTypeEnvironment& env) {
+  InitializeLinuxHostTypeAttribute(multi_process, env);
+}
+
+void ResetHostAttributesForTesting() {
+  auto& state = GetHostTypeAttributeState();
+  base::AutoLock auto_lock(state.lock);
+  state.host_type.clear();
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 }  // namespace remoting

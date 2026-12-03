@@ -85,6 +85,19 @@ class HostType {
   // Performs blocking operations.
   static const HostType* GetFallbackConfigured(const HostTypeEnvironment& env);
 
+  // Returns the host type for a running Me2Me host without invoking
+  // `systemctl`. When `multi_process` is false, returns the single-process host
+  // type directly without reading the host type record. When `multi_process` is
+  // true, reads `env.GetHostTypeRecordPath()`, falling back to `custom` or
+  // `gdm-managed` based on `env.GetSessionRoutingConfigPath()` if no record
+  // exists. Returns an error if the record is invalid, insecure, or names a
+  // non-multi-process host type while `multi_process` is true. Never returns
+  // nullptr on success. Performs blocking file I/O when `multi_process` is
+  // true.
+  static base::expected<const HostType*, std::string> GetRunning(
+      bool multi_process,
+      const HostTypeEnvironment& env);
+
   virtual ~HostType() = default;
 
   // The name of the host type.

@@ -4,6 +4,7 @@
 
 #include "remoting/host/linux/host_types.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/strings/strcat.h"
+#include "base/strings/stringprintf.h"
 #include "base/test/gmock_expected_support.h"
 #include "remoting/host/linux/host_type_environment.h"
 #include "remoting/host/linux/host_types_test_util.h"
@@ -29,6 +31,7 @@ using testing::AllOf;
 using testing::ElementsAre;
 using testing::HasSubstr;
 using testing::IsEmpty;
+using testing::Not;
 
 constexpr char kUserName[] = "testuser";
 constexpr char kSingleProcessUnit[] = "chrome-remote-desktop@testuser.service";
@@ -840,6 +843,173 @@ TEST_F(HostTypeTest, GdmManagedStopHook_SucceedsWithoutRoutingFile) {
   EXPECT_FALSE(env_->IsUnitActive(kMultiProcessUnit));
   EXPECT_FALSE(base::PathExists(routing_config_path_));
 }
+
+std::string SanitizeTestName(std::string_view name) {
+  std::string result(name);
+  std::ranges::replace(result, '-', '_');
+  return result.empty() ? "empty" : result;
+}
+
+std::vector<std::string> GetAllHostTypeNames() {
+  std::vector<std::string> names;
+  for (const auto& [name, type] : HostType::GetHostTypes()) {
+    names.emplace_back(name);
+  }
+  return names;
+}
+
+TEST_F(HostTypeTest, GetRunning_SingleProcess_NoRecord_ReturnsSingleProcess) {
+  env_->SetListUnitsFails();
+  env_->SetUnitActive(kMultiProcessUnit);
+
+  EXPECT_THAT(HostType::GetRunning(/*multi_process=*/false, *env_),
+              ValueIs(single_process()));
+}
+
+TEST_F(HostTypeTest, GetRunning_SingleProcess_ValidMultiProcessRecord_Ignored) {
+  env_->SetListUnitsFails();
+  WriteRecord(R"({"hostType": "auto-session"})");
+
+  EXPECT_THAT(HostType::GetRunning(/*multi_process=*/false, *env_),
+              ValueIs(single_process()));
+}
+
+TEST_F(HostTypeTest, GetRunning_SingleProcess_MalformedRecord_Ignored) {
+  env_->SetListUnitsFails();
+  WriteRecord("not json");
+
+  EXPECT_THAT(HostType::GetRunning(/*multi_process=*/false, *env_),
+              ValueIs(single_process()));
+}
+
+TEST_F(HostTypeTest, GetRunning_SingleProcess_InsecureRecord_Ignored) {
+  env_->SetListUnitsFails();
+  WriteFileWithMode(record_path_, R"({"hostType": "auto-session"})", 0666);
+
+  EXPECT_THAT(HostType::GetRunning(/*multi_process=*/false, *env_),
+              ValueIs(single_process()));
+}
+
+class GetRunningMultiProcessValidRecordTest
+    : public HostTypeTest,
+      public testing::WithParamInterface<const char*> {};
+
+TEST_P(GetRunningMultiProcessValidRecordTest, ReturnsMatchingHostType) {
+  const char* name = GetParam();
+  env_->SetListUnitsFails();
+  WriteRecord(base::StringPrintf(R"({"hostType": "%s"})", name));
+
+  EXPECT_THAT(HostType::GetRunning(/*multi_process=*/true, *env_),
+              ValueIs(HostType::Find(name)));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    MultiProcessHostTypes,
+    GetRunningMultiProcessValidRecordTest,
+    testing::Values("auto-session", "x11", "custom", "gdm-managed"),
+    [](const testing::TestParamInfo<const char*>& info) {
+      return SanitizeTestName(info.param);
+    });
+
+TEST_F(HostTypeTest,
+       GetRunning_MultiProcess_NoRecord_NoRoutingConfig_ReturnsGdmManaged) {
+  env_->SetListUnitsFails();
+
+  EXPECT_THAT(HostType::GetRunning(/*multi_process=*/true, *env_),
+              ValueIs(gdm_managed()));
+}
+
+TEST_F(HostTypeTest,
+       GetRunning_MultiProcess_NoRecord_WithRoutingConfig_ReturnsCustom) {
+  env_->SetListUnitsFails();
+  WriteRoutingConfig("{}");
+
+  EXPECT_THAT(HostType::GetRunning(/*multi_process=*/true, *env_),
+              ValueIs(custom()));
+}
+
+TEST_F(HostTypeTest,
+       GetRunning_MultiProcess_MissingRecordDirectory_ReturnsGdmManaged) {
+  FakeHostTypeEnvironment missing_dir_env(
+      temp_dir_.GetPath().Append("missing").Append("session_routing.json"));
+  missing_dir_env.SetListUnitsFails();
+
+  EXPECT_THAT(HostType::GetRunning(/*multi_process=*/true, missing_dir_env),
+              ValueIs(gdm_managed()));
+}
+
+TEST_F(HostTypeTest, GetRunning_MultiProcess_SingleProcessRecord_Fails) {
+  WriteRecord(R"({"hostType": "single-process"})");
+
+  EXPECT_THAT(
+      HostType::GetRunning(/*multi_process=*/true, *env_),
+      ErrorIs(AllOf(HasSubstr("Expected a multi-process host type"),
+                    HasSubstr("single-process"), Not(HasSubstr("\n")))));
+}
+
+TEST_F(HostTypeTest, GetRunning_MultiProcess_MalformedRecord_Fails) {
+  WriteRecord("not json");
+
+  EXPECT_THAT(HostType::GetRunning(/*multi_process=*/true, *env_),
+              ErrorIs(AllOf(HasSubstr("It is not a JSON dictionary."),
+                            Not(HasSubstr("\n")))));
+}
+
+TEST_F(HostTypeTest, GetRunning_MultiProcess_UnknownHostTypeRecord_Fails) {
+  WriteRecord(R"({"hostType": "unknown"})");
+
+  EXPECT_THAT(HostType::GetRunning(/*multi_process=*/true, *env_),
+              ErrorIs(AllOf(HasSubstr("Unknown host type 'unknown'"),
+                            Not(HasSubstr("\n")))));
+}
+
+TEST_F(HostTypeTest, GetRunning_MultiProcess_InsecureRecord_Fails) {
+  WriteFileWithMode(record_path_, R"({"hostType": "auto-session"})", 0666);
+
+  EXPECT_THAT(HostType::GetRunning(/*multi_process=*/true, *env_),
+              ErrorIs(AllOf(HasSubstr("Failed to read it securely"),
+                            HasSubstr("is writable by group or others"),
+                            Not(HasSubstr("\n")))));
+}
+
+TEST_F(HostTypeTest, GetRunning_MultiProcess_InsecureRecordDirectory_Fails) {
+  // An insecure parent directory must fail even when host_type.json is absent,
+  // rather than silently falling back to session_routing.json.
+  base::FilePath insecure_dir = temp_dir_.GetPath().Append("insecure");
+  ASSERT_TRUE(base::CreateDirectory(insecure_dir));
+  ASSERT_TRUE(base::SetPosixFilePermissions(insecure_dir, 0777));
+  FakeHostTypeEnvironment insecure_env(
+      insecure_dir.Append("session_routing.json"));
+
+  EXPECT_THAT(HostType::GetRunning(/*multi_process=*/true, insecure_env),
+              ErrorIs(AllOf(HasSubstr("Failed to read it securely"),
+                            HasSubstr("is writable by group or others"),
+                            Not(HasSubstr("\n")))));
+}
+
+TEST_F(HostTypeTest, GetHostTypes_NonEmpty) {
+  EXPECT_FALSE(HostType::GetHostTypes().empty());
+}
+
+class HostTypeAttributeTokenTest : public testing::TestWithParam<std::string> {
+};
+
+TEST_P(HostTypeAttributeTokenTest, NameIsValidAttributeToken) {
+  const std::string& name = GetParam();
+  EXPECT_FALSE(name.empty());
+  EXPECT_FALSE(name.contains(','));
+  EXPECT_FALSE(name.contains('='));
+  const HostType* type = HostType::Find(name);
+  ASSERT_NE(type, nullptr);
+  EXPECT_EQ(type->name(), name);
+}
+
+INSTANTIATE_TEST_SUITE_P(AllHostTypes,
+                         HostTypeAttributeTokenTest,
+                         testing::ValuesIn(GetAllHostTypeNames()),
+                         [](const testing::TestParamInfo<std::string>& info) {
+                           return SanitizeTestName(info.param);
+                         });
 
 }  // namespace
 }  // namespace remoting

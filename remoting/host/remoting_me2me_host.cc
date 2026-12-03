@@ -94,6 +94,7 @@
 #include "remoting/host/ftl_signaling_connector.h"
 #include "remoting/host/heartbeat_sender.h"
 #include "remoting/host/heartbeat_service_client.h"
+#include "remoting/host/host_attributes.h"
 #include "remoting/host/host_config.h"
 #include "remoting/host/host_event_logger.h"
 #include "remoting/host/host_power_save_blocker.h"
@@ -2420,6 +2421,10 @@ int HostProcessMain(bool multi_process) {
   // network thread. base::GetLinuxDistro() caches the result.
   base::GetLinuxDistro();
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+
+  if (!cmd_line->HasSwitch(kReportOfflineReasonSwitchName)) {
+    InitializeMe2MeHostAttributes(multi_process);
+  }
 
   if (cmd_line->HasSwitch(kWebRtcTraceEventFile)) {
     webrtc::tracing::SetupInternalTracer();

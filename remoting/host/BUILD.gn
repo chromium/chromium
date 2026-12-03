@@ -698,7 +698,10 @@ static_library("common") {
       "linux/certificate_watcher.h",
     ]
 
-    deps += [ "//build/config/linux/gtk" ]
+    deps += [
+      "//build/config/linux/gtk",
+      "//remoting/host/linux:host_types",
+    ]
 
     if (remoting_use_x11) {
       deps += [ "linux:x11" ]

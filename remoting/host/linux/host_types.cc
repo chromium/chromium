@@ -59,8 +59,8 @@ bool FileOrSymlinkExists(const base::FilePath& path) {
 // `reason` describes what is wrong with it.
 std::string InvalidHostTypeRecordError(const base::FilePath& path,
                                        std::string_view reason) {
-  return base::StrCat({"The host type record '", path.value(), "' is invalid. ",
-                       reason, "\nFix or delete the file, then try again."});
+  return base::StrCat(
+      {"The host type record '", path.value(), "' is invalid. ", reason});
 }
 
 // Stops and disables `unit` if it is enabled or active. Prints `warning` (may
@@ -174,6 +174,56 @@ const HostType& GetX11HostType() {
   return *instance;
 }
 
+// Reads and validates `env.GetHostTypeRecordPath()`. Returns nullptr if the
+// record does not exist, a non-null HostType* if valid, or an error message if
+// the record is unreadable, insecure, malformed, or names an unknown host type.
+base::expected<const HostType*, std::string> ReadHostTypeRecord(
+    const HostTypeEnvironment& env) {
+  base::FilePath path = env.GetHostTypeRecordPath();
+  // The record decides which host type root sets up (and which running
+  // multi-process host type is reported), so it must only be writable by root.
+  auto content = ReadSecureFile(path, env.GetExpectedOwnerUid(),
+                                kMaxHostTypeRecordSizeBytes);
+  if (!content.has_value()) {
+    return base::unexpected(InvalidHostTypeRecordError(
+        path, base::StrCat({"Failed to read it securely: ",
+                            content.error().ToString()})));
+  }
+  if (!content->has_value()) {
+    return base::ok(nullptr);
+  }
+  std::optional<base::Value> json =
+      base::JSONReader::Read(**content, base::JSON_PARSE_RFC);
+  if (!json.has_value() || !json->is_dict()) {
+    return base::unexpected(
+        InvalidHostTypeRecordError(path, "It is not a JSON dictionary."));
+  }
+  ASSIGN_OR_RETURN(std::string_view name,
+                   json->GetDict().FindStr(kHostTypeRecordKey),
+                   base::unexpected(InvalidHostTypeRecordError(
+                       path, base::StrCat({"It has no string \"",
+                                           kHostTypeRecordKey, "\" field."}))));
+  const HostType* host_type = HostType::Find(name);
+  if (!host_type) {
+    return base::unexpected(InvalidHostTypeRecordError(
+        path, base::StrCat({"Unknown host type '", name, "'."})));
+  }
+  return base::ok(host_type);
+}
+
+// Infers a multi-process host type when no host type record exists.
+// gdm-managed requires that there is no session routing config file, while
+// custom works with any of them. Note that if host_type.json was manually
+// deleted on an auto-session or x11 host while session_routing.json remains,
+// this intentionally falls back to custom without ad-hoc parsing of
+// session_routing.json fields.
+const HostType& GetFallbackMultiProcessHostType(
+    const HostTypeEnvironment& env) {
+  return FileOrSymlinkExists(env.GetSessionRoutingConfigPath())
+             ? GetCustomHostType()
+             : GetGdmManagedHostType();
+}
+
 }  // namespace
 
 HostTypeContext::HostTypeContext(HostTypeEnvironment& env,
@@ -225,47 +275,22 @@ void HostType::PrintHostTypeHelp() {
 // static
 base::expected<const HostType*, std::string> HostType::GetConfigured(
     const HostTypeEnvironment& env) {
-  base::FilePath path = env.GetHostTypeRecordPath();
-  // The record decides which host type root sets up, so it must only be
-  // writable by root.
-  auto content = ReadSecureFile(path, env.GetExpectedOwnerUid(),
-                                kMaxHostTypeRecordSizeBytes);
-  if (!content.has_value()) {
-    return base::unexpected(InvalidHostTypeRecordError(
-        path, base::StrCat({"Failed to read it securely: ",
-                            content.error().ToString()})));
+  base::expected<const HostType*, std::string> record = ReadHostTypeRecord(env);
+  if (!record.has_value()) {
+    return base::unexpected(base::StrCat(
+        {record.error(), "\nFix or delete the file, then try again."}));
   }
-  if (!content->has_value()) {
+  if (!*record) {
     return base::ok(GetFallbackConfigured(env));
   }
-  std::optional<base::Value> json =
-      base::JSONReader::Read(**content, base::JSON_PARSE_RFC);
-  if (!json.has_value() || !json->is_dict()) {
-    return base::unexpected(
-        InvalidHostTypeRecordError(path, "It is not a JSON dictionary."));
-  }
-  ASSIGN_OR_RETURN(std::string_view name,
-                   json->GetDict().FindStr(kHostTypeRecordKey),
-                   base::unexpected(InvalidHostTypeRecordError(
-                       path, base::StrCat({"It has no string \"",
-                                           kHostTypeRecordKey, "\" field."}))));
-  const HostType* host_type = Find(name);
-  if (!host_type) {
-    return base::unexpected(InvalidHostTypeRecordError(
-        path, base::StrCat({"Unknown host type '", name, "'."})));
-  }
-  return base::ok(host_type);
+  return record;
 }
 
 // static
 const HostType* HostType::GetFallbackConfigured(
     const HostTypeEnvironment& env) {
-  // gdm-managed requires that there is no session routing config file, while
-  // custom works with any of them.
   const HostType& multi_process_host_type =
-      FileOrSymlinkExists(env.GetSessionRoutingConfigPath())
-          ? GetCustomHostType()
-          : GetGdmManagedHostType();
+      GetFallbackMultiProcessHostType(env);
   bool has_multi_process_config = env.MultiProcessConfigExists();
 
   // 1. The multi-process host config exists and the multi-process host unit
@@ -292,6 +317,29 @@ const HostType* HostType::GetFallbackConfigured(
   }
 
   return nullptr;
+}
+
+// static
+base::expected<const HostType*, std::string> HostType::GetRunning(
+    bool multi_process,
+    const HostTypeEnvironment& env) {
+  if (!multi_process) {
+    return base::ok(&GetSingleProcessHostType());
+  }
+  base::expected<const HostType*, std::string> record = ReadHostTypeRecord(env);
+  if (!record.has_value()) {
+    return record;
+  }
+  if (!*record) {
+    return base::ok(&GetFallbackMultiProcessHostType(env));
+  }
+  if (!(*record)->is_multi_process()) {
+    return base::unexpected(InvalidHostTypeRecordError(
+        env.GetHostTypeRecordPath(),
+        base::StrCat({"Expected a multi-process host type, got '",
+                      (*record)->name(), "'."})));
+  }
+  return record;
 }
 
 bool HostType::ValidateStartHostHookContext(
