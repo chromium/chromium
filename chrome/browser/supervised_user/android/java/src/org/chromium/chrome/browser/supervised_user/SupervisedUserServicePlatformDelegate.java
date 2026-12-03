@@ -5,20 +5,17 @@
 package org.chromium.chrome.browser.supervised_user;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.tabmodel.IncognitoTabHost;
-import org.chromium.chrome.browser.tabmodel.IncognitoTabHostRegistry;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.tabmodel.IncognitoTabHostUtils;
 
 @NullMarked
 class SupervisedUserServicePlatformDelegate {
-    /** Closes all open incognito tabs */
+    /** Closes all open incognito tabs for the given {@link Profile}. */
     @CalledByNative
-    private static void closeIncognitoTabs() {
-        // TODO(https://crbug.com/429478269): Switch back to IncognitoTabHostUtils helper once
-        // calling things during init is handled for us.
-        for (IncognitoTabHost host : IncognitoTabHostRegistry.getInstance().getHosts()) {
-            host.closeAllIncognitoTabsOnInit();
-        }
+    private static void closeIncognitoTabs(@JniType("Profile*") Profile profile) {
+        IncognitoTabHostUtils.closeAllIncognitoTabsOnInitForProfile(profile);
     }
 }

@@ -4,6 +4,7 @@
 package org.chromium.chrome.browser.tabmodel
 
 import android.util.SparseArray
+import org.chromium.chrome.browser.profiles.OtrProfileId
 import org.chromium.chrome.browser.profiles.Profile
 import org.chromium.chrome.browser.tab.Tab
 
@@ -95,25 +96,41 @@ class AsyncTabParamsManagerImpl internal constructor() : AsyncTabParamsManager {
     }
 
     @SuppressWarnings("UseKtx")
-    override fun closeAllIncognitoTabs() {
+    override fun closeAllIncognitoTabs(originalProfile: Profile?, otrProfileId: OtrProfileId?) {
+      assert(originalProfile != null || otrProfileId == null)
       val params = mAsyncTabParamsManager.mAsyncTabParams
       // Iterate in reverse to avoid SparseArray index shifting / gc() compaction hazards when
       // removing elements.
       for (i in params.size() - 1 downTo 0) {
         val param = params.valueAt(i)
-        if (param.isIncognito) {
+        if (param.isIncognito && param.matchesCloseTarget(originalProfile, otrProfileId)) {
           params.removeAt(i)
           param.destroy()
         }
       }
     }
 
-    override fun closeAllIncognitoTabsOnInit() {
-      closeAllIncognitoTabs()
+    override fun closeAllIncognitoTabsOnInit(
+      originalProfile: Profile?,
+      otrProfileId: OtrProfileId?,
+    ) {
+      closeAllIncognitoTabs(originalProfile, otrProfileId)
     }
 
     override fun isActiveModel(otrProfile: Profile) = false
   }
+}
+
+private fun AsyncTabParams.matchesCloseTarget(
+  originalProfile: Profile?,
+  otrProfileId: OtrProfileId?,
+): Boolean {
+  if (originalProfile == null) return true
+  val entryProfile: Profile? =
+    tabToReparent?.profile ?: webContents?.let { Profile.fromWebContents(it) }
+  if (entryProfile == null) return false
+  if (otrProfileId != null && entryProfile.otrProfileId != otrProfileId) return false
+  return entryProfile == originalProfile || entryProfile.originalProfile == originalProfile
 }
 
 private fun AsyncTabParams.matchesProfile(targetOtrProfile: Profile?): Boolean {

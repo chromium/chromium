@@ -46,6 +46,8 @@ import org.chromium.chrome.browser.hub.PaneManager;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutType;
+import org.chromium.chrome.browser.profiles.OtrProfileId;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherCustomViewManager;
 import org.chromium.chrome.browser.tabmodel.IncognitoTabHost;
 import org.chromium.chrome.browser.tabmodel.IncognitoTabHostRegistry;
@@ -81,6 +83,8 @@ public class IncognitoReauthCoordinatorFactoryTest {
     @Mock private IncognitoTabHost mIncognitoTabHostMock;
     @Mock private HubManager mHubManagerMock;
     @Mock private PaneManager mPaneManagerMock;
+    @Mock private Profile mRegularProfileMock;
+    @Mock private Profile mOtrProfileMock;
 
     private final OnBackPressedCallback mOnBackPressedCallbackMock =
             new OnBackPressedCallback(false) {
@@ -255,9 +259,21 @@ public class IncognitoReauthCoordinatorFactoryTest {
         Runnable closeAllIncognitoTabsRunnable =
                 mIncognitoReauthCoordinatorFactory.getCloseAllIncognitoTabsRunnable();
         IncognitoTabHostRegistry.getInstance().register(mIncognitoTabHostMock);
+
+        when(mTabModelSelectorMock.getProfile(/* offTheRecord= */ true)).thenReturn(null);
+        closeAllIncognitoTabsRunnable.run();
+        verifyNoInteractions(mIncognitoTabHostMock);
+
+        when(mOtrProfileMock.isOffTheRecord()).thenReturn(true);
+        when(mOtrProfileMock.getOriginalProfile()).thenReturn(mRegularProfileMock);
+        when(mOtrProfileMock.getOtrProfileId()).thenReturn(OtrProfileId.getPrimaryOtrProfileId());
+        when(mTabModelSelectorMock.getProfile(/* offTheRecord= */ true))
+                .thenReturn(mOtrProfileMock);
         closeAllIncognitoTabsRunnable.run();
 
-        verify(mIncognitoTabHostMock, times(1)).closeAllIncognitoTabs();
+        verify(mTabModelSelectorMock, times(2)).getProfile(/* offTheRecord= */ true);
+        verify(mIncognitoTabHostMock, times(1))
+                .closeAllIncognitoTabs(mRegularProfileMock, OtrProfileId.getPrimaryOtrProfileId());
     }
 
     @Test

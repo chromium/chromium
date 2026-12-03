@@ -34,6 +34,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileManagerJni;
@@ -225,13 +226,17 @@ public class IncognitoNotificationServiceUnitTest {
                     }
 
                     @Override
-                    public void closeAllIncognitoTabs() {
+                    public void closeAllIncognitoTabs(
+                            @Nullable Profile originalProfile,
+                            @Nullable OtrProfileId otrProfileId) {
                         ApplicationStatus.onStateChangeForTesting(
                                 sharedOtherActivity, ActivityState.DESTROYED);
                     }
 
                     @Override
-                    public void closeAllIncognitoTabsOnInit() {}
+                    public void closeAllIncognitoTabsOnInit(
+                            @Nullable Profile originalProfile,
+                            @Nullable OtrProfileId otrProfileId) {}
 
                     @Override
                     public boolean isActiveModel(Profile otrProfile) {
@@ -327,12 +332,16 @@ public class IncognitoNotificationServiceUnitTest {
                     }
 
                     @Override
-                    public void closeAllIncognitoTabs() {
+                    public void closeAllIncognitoTabs(
+                            @Nullable Profile originalProfile,
+                            @Nullable OtrProfileId otrProfileId) {
                         mHasIncognitoTabs = false;
                     }
 
                     @Override
-                    public void closeAllIncognitoTabsOnInit() {}
+                    public void closeAllIncognitoTabsOnInit(
+                            @Nullable Profile originalProfile,
+                            @Nullable OtrProfileId otrProfileId) {}
 
                     @Override
                     public boolean isActiveModel(Profile otrProfile) {

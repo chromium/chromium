@@ -24,6 +24,7 @@ import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager.IncognitoReauthCallback;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutType;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherCustomViewManager;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils;
 import org.chromium.chrome.browser.tabmodel.IncognitoTabHostUtils;
@@ -179,7 +180,12 @@ public class IncognitoReauthCoordinatorFactory {
      */
     @VisibleForTesting
     Runnable getCloseAllIncognitoTabsRunnable() {
-        return IncognitoTabHostUtils::closeAllIncognitoTabs;
+        return () -> {
+            Profile otrProfile = mTabModelSelector.getProfile(/* offTheRecord= */ true);
+            if (otrProfile != null) {
+                IncognitoTabHostUtils.closeAllIncognitoTabsForProfile(otrProfile);
+            }
+        };
     }
 
     /**

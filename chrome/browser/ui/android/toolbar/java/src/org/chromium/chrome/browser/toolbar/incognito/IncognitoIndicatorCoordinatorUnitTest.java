@@ -20,6 +20,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.view.View;
 import android.widget.ImageView;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.core.widget.ImageViewCompat;
@@ -45,9 +46,14 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+import org.chromium.chrome.browser.profiles.OtrProfileId;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
+import org.chromium.chrome.browser.tabmodel.IncognitoTabHost;
+import org.chromium.chrome.browser.tabmodel.IncognitoTabHostRegistry;
 import org.chromium.chrome.browser.theme.ThemeColorProvider;
 import org.chromium.chrome.browser.toolbar.R;
+import org.chromium.chrome.browser.toolbar.ToolbarDataProvider;
 import org.chromium.chrome.browser.toolbar.top.ToolbarLayout;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.chrome.browser.user_education.IphCommand;
@@ -77,6 +83,10 @@ public class IncognitoIndicatorCoordinatorUnitTest {
     @Mock private UserEducationHelper mUserEducationHelper;
     @Mock private Supplier<@Nullable Tracker> mTrackerSupplier;
     @Mock private Tracker mTracker;
+    @Mock private ToolbarDataProvider mToolbarDataProvider;
+    @Mock private Profile mRegularProfile;
+    @Mock private Profile mOtrProfile;
+    @Mock private IncognitoTabHost mIncognitoTabHost;
 
     private Activity mActivity;
     private int mDefaultFallbackWidth;
@@ -92,6 +102,7 @@ public class IncognitoIndicatorCoordinatorUnitTest {
         ToolbarLayout parentToolbar =
                 (ToolbarLayout)
                         mActivity.getLayoutInflater().inflate(R.layout.toolbar_tablet, null);
+        parentToolbar.setToolbarDataProviderForTesting(mToolbarDataProvider);
         mActivity.setContentView(parentToolbar);
         when(mTrackerSupplier.get()).thenReturn(mTracker);
         mDefaultFallbackWidth =
@@ -116,6 +127,7 @@ public class IncognitoIndicatorCoordinatorUnitTest {
     @After
     public void tearDown() {
         mUserActionTester.tearDown();
+        IncognitoTabHostRegistry.getInstance().clearForTesting();
     }
 
     @Test
@@ -214,11 +226,22 @@ public class IncognitoIndicatorCoordinatorUnitTest {
         assertNotNull("Indicator should be inflated.", mCoordinator.getIncognitoIndicatorView());
 
         MultiWindowUtils.setInstanceCountForTesting(1);
+        registerIncognitoTabHostForProfile();
 
         ModelList modelList = mCoordinator.buildMenuItems(mActivity);
         mCoordinator.createAndShowMenu(mActivity, modelList);
-        assertNotNull(mCoordinator.getMenuWindowForTesting());
-        assertTrue(mCoordinator.getMenuWindowForTesting().isShowing());
+        AnchoredPopupWindow popup = mCoordinator.getMenuWindowForTesting();
+        assertNotNull(popup);
+        assertTrue(popup.isShowing());
+
+        ListView menuList = popup.getContentView().findViewById(R.id.menu_list);
+        assertNotNull(menuList);
+        View itemView = menuList.getAdapter().getView(0, null, menuList);
+        assertTrue(itemView.performClick());
+
+        verify(mIncognitoTabHost)
+                .closeAllIncognitoTabs(mRegularProfile, OtrProfileId.getPrimaryOtrProfileId());
+        assertFalse(popup.isShowing());
     }
 
     @Test
@@ -293,9 +316,13 @@ public class IncognitoIndicatorCoordinatorUnitTest {
         TextView closeButton = contentView.findViewById(R.id.close_all_incognito_windows_button);
         assertNotNull(closeButton);
         assertNotNull(closeButton.getBackground());
+        registerIncognitoTabHostForProfile();
+
         assertEquals("Close 1 Incognito window", closeButton.getText().toString());
         closeButton.performClick();
 
+        verify(mIncognitoTabHost)
+                .closeAllIncognitoTabs(mRegularProfile, OtrProfileId.getPrimaryOtrProfileId());
         assertTrue(
                 mUserActionTester.getActions().contains("MobileIncognitoIndicatorCloseAllWindows"));
         assertFalse(popup.isShowing());
@@ -327,5 +354,13 @@ public class IncognitoIndicatorCoordinatorUnitTest {
         mCoordinator.onTintChanged(focusedTint, focusedTint, 1.0f, BrandedColorScheme.INCOGNITO);
         assertEquals(focusedTint, ImageViewCompat.getImageTintList(icon));
         assertEquals(focusedTint, text.getTextColors());
+    }
+
+    private void registerIncognitoTabHostForProfile() {
+        when(mOtrProfile.isOffTheRecord()).thenReturn(true);
+        when(mOtrProfile.getOriginalProfile()).thenReturn(mRegularProfile);
+        when(mOtrProfile.getOtrProfileId()).thenReturn(OtrProfileId.getPrimaryOtrProfileId());
+        when(mToolbarDataProvider.getProfile()).thenReturn(mOtrProfile);
+        IncognitoTabHostRegistry.getInstance().register(mIncognitoTabHost);
     }
 }

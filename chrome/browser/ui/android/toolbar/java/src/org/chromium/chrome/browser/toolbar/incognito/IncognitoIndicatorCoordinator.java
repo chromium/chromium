@@ -27,6 +27,7 @@ import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
 import org.chromium.chrome.browser.tabmodel.IncognitoTabHostUtils;
 import org.chromium.chrome.browser.theme.ThemeColorProvider;
@@ -265,7 +266,7 @@ public class IncognitoIndicatorCoordinator extends ToolbarChild
                     int menuId = model.get(ListMenuItemProperties.MENU_ITEM_ID);
                     if (menuId == R.id.close_all_incognito_windows_menu_id) {
                         RecordUserAction.record("MobileIncognitoIndicatorCloseAllWindows");
-                        IncognitoTabHostUtils.closeAllIncognitoTabs();
+                        closeAllIncognitoTabs();
                     }
                     if (mMenuWindow != null) {
                         mMenuWindow.dismiss();
@@ -305,7 +306,7 @@ public class IncognitoIndicatorCoordinator extends ToolbarChild
                     if (mMenuWindow != null) {
                         mMenuWindow.dismiss();
                     }
-                    IncognitoTabHostUtils.closeAllIncognitoTabs();
+                    closeAllIncognitoTabs();
                 });
         ContainerStyle style =
                 new ContainmentItemController(context)
@@ -317,6 +318,13 @@ public class IncognitoIndicatorCoordinator extends ToolbarChild
 
         int menuWidth = context.getResources().getDimensionPixelSize(R.dimen.account_menu_width);
         showMenuWindow(context, contentView, menuWidth);
+    }
+
+    private void closeAllIncognitoTabs() {
+        Profile profile = mParentToolbar.getToolbarDataProvider().getProfile();
+        if (profile != null) {
+            IncognitoTabHostUtils.closeAllIncognitoTabsForProfile(profile);
+        }
     }
 
     private void showMenuWindow(Context context, View contentView, int desiredWidth) {

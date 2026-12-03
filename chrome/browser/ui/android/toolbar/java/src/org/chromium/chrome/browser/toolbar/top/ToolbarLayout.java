@@ -550,6 +550,10 @@ public abstract class ToolbarLayout extends FrameLayout
         return mToolbarDataProvider;
     }
 
+    public void setToolbarDataProviderForTesting(ToolbarDataProvider toolbarDataProvider) {
+        mToolbarDataProvider = toolbarDataProvider;
+    }
+
     /**
      * Gives inheriting classes the chance to respond to
      * {@link FindToolbar} state changes.

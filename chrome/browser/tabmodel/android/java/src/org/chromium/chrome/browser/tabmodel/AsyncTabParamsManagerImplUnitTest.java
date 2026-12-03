@@ -26,6 +26,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileJni;
 import org.chromium.chrome.browser.tab.Tab;
@@ -371,6 +372,65 @@ public class AsyncTabParamsManagerImplUnitTest {
         assertFalse(IncognitoTabHostUtils.doIncognitoTabsExistForProfile(profileAOtr));
         assertTrue(IncognitoTabHostUtils.doIncognitoTabsExistForProfile(profileANonPrimaryOtr));
         assertTrue(IncognitoTabHostUtils.doIncognitoTabsExistForProfile(profileBOtr));
+    }
+
+    @Test
+    public void testCloseAllIncognitoTabsForProfile_scopingAndSiblingOtrPreservation() {
+        Profile.Natives profileNatives = mock(Profile.Natives.class);
+        ProfileJni.setInstanceForTesting(profileNatives);
+
+        Profile profileARegular = mock(Profile.class);
+        Profile profileAOtr = mock(Profile.class);
+        when(profileAOtr.isOffTheRecord()).thenReturn(true);
+        when(profileAOtr.getOtrProfileId()).thenReturn(OtrProfileId.getPrimaryOtrProfileId());
+        when(profileAOtr.getOriginalProfile()).thenReturn(profileARegular);
+
+        Profile profileANonPrimaryOtr = mock(Profile.class);
+        when(profileANonPrimaryOtr.isOffTheRecord()).thenReturn(true);
+        when(profileANonPrimaryOtr.getOtrProfileId()).thenReturn(new OtrProfileId("cct::unique_1"));
+        when(profileANonPrimaryOtr.getOriginalProfile()).thenReturn(profileARegular);
+
+        Profile profileBRegular = mock(Profile.class);
+        Profile profileBOtr = mock(Profile.class);
+        when(profileBOtr.isOffTheRecord()).thenReturn(true);
+        when(profileBOtr.getOtrProfileId()).thenReturn(OtrProfileId.getPrimaryOtrProfileId());
+        when(profileBOtr.getOriginalProfile()).thenReturn(profileBRegular);
+
+        AsyncTabParams profileAOtrTabParams =
+                createMockAsyncTabParamsForProfile(/* isIncognito= */ true, profileAOtr);
+        AsyncTabParams profileARegularTabParams =
+                createMockAsyncTabParamsForProfile(/* isIncognito= */ false, profileARegular);
+        AsyncTabParams profileAOtrWebContentsParams =
+                createMockAsyncTabParamsWithWebContents(/* isIncognito= */ true);
+        when(profileNatives.fromWebContents(profileAOtrWebContentsParams.getWebContents()))
+                .thenReturn(profileAOtr);
+        AsyncTabParams profileBOtrTabParams =
+                createMockAsyncTabParamsForProfile(/* isIncognito= */ true, profileBOtr);
+        AsyncTabParams profileANonPrimaryOtrTabParams =
+                createMockAsyncTabParamsForProfile(/* isIncognito= */ true, profileANonPrimaryOtr);
+
+        mManager.add(/* tabId= */ 1, profileAOtrTabParams);
+        mManager.add(/* tabId= */ 2, profileARegularTabParams);
+        mManager.add(/* tabId= */ 3, profileAOtrWebContentsParams);
+        mManager.add(/* tabId= */ 4, profileBOtrTabParams);
+        mManager.add(/* tabId= */ 5, profileANonPrimaryOtrTabParams);
+
+        // Closing primary OTR closes only primary OTR entries for Profile A, preserving sibling
+        // non-primary OTR entries under Profile A, Profile B, and regular entries.
+        IncognitoTabHostUtils.closeAllIncognitoTabsForProfile(profileAOtr);
+
+        verify(profileAOtrTabParams).destroy();
+        verify(profileAOtrWebContentsParams).destroy();
+        verify(profileANonPrimaryOtrTabParams, never()).destroy();
+        verify(profileARegularTabParams, never()).destroy();
+        verify(profileBOtrTabParams, never()).destroy();
+
+        // Closing the regular profile closes remaining OTR entries under Profile A only.
+        IncognitoTabHostUtils.closeAllIncognitoTabsOnInitForProfile(profileARegular);
+
+        verify(profileANonPrimaryOtrTabParams).destroy();
+        verify(profileARegularTabParams, never()).destroy();
+        verify(profileBOtrTabParams, never()).destroy();
     }
 
     private AsyncTabParams createMockAsyncTabParamsForProfile(

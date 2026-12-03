@@ -603,9 +603,20 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 }
 
                 @Override
-                public void closeAllIncognitoTabs() {
+                public void closeAllIncognitoTabs(
+                        @Nullable Profile originalProfile, @Nullable OtrProfileId otrProfileId) {
+                    assert originalProfile != null || otrProfileId == null;
+                    if (otrProfileId != null && !otrProfileId.isPrimaryOtrId()) {
+                        return;
+                    }
                     if (!didFinishNativeInitialization()) {
-                        closeAllIncognitoTabsOnInit();
+                        closeAllIncognitoTabsOnInit(originalProfile, otrProfileId);
+                        return;
+                    }
+
+                    if (originalProfile != null
+                            && !IncognitoTabHostUtils.matchesOriginalProfile(
+                                    getProfileProviderSupplier().get(), originalProfile)) {
                         return;
                     }
 
@@ -624,8 +635,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 }
 
                 @Override
-                public void closeAllIncognitoTabsOnInit() {
-                    if (isActivityFinishingOrDestroyed()) {
+                public void closeAllIncognitoTabsOnInit(
+                        @Nullable Profile originalProfile, @Nullable OtrProfileId otrProfileId) {
+                    assert originalProfile != null || otrProfileId == null;
+                    if (isActivityFinishingOrDestroyed()
+                            || (otrProfileId != null && !otrProfileId.isPrimaryOtrId())) {
                         return;
                     }
                     if (!didFinishNativeInitialization() || mTabModelSelector == null) {
@@ -640,12 +654,20 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                                     @Override
                                     public void onFinishNativeInitialization() {
                                         dispatcher.unregister(this);
-                                        closeAllIncognitoTabsOnInit();
+                                        closeAllIncognitoTabsOnInit(originalProfile, otrProfileId);
                                     }
                                 });
-                    } else if (!mTabModelSelector.isTabStateInitialized()) {
+                        return;
+                    }
+                    if (originalProfile != null
+                            && !IncognitoTabHostUtils.matchesOriginalProfile(
+                                    getProfileProviderSupplier().get(), originalProfile)) {
+                        return;
+                    }
+                    if (!mTabModelSelector.isTabStateInitialized()) {
                         TabModelUtils.runOnTabStateInitialized(
-                                mTabModelSelector, _ -> closeAllIncognitoTabs());
+                                mTabModelSelector,
+                                _ -> closeAllIncognitoTabs(originalProfile, otrProfileId));
                     } else {
                         terminateIncognitoSession();
                     }
