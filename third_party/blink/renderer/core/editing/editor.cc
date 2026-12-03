@@ -157,9 +157,17 @@ bool Editor::HandleTextEvent(TextEvent* event) {
   // TODO(editing-dev): The use of UpdateStyleAndLayout
   // needs to be audited.  See http://crbug.com/590369 for more details.
   frame_->GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+  if (!IsExecutingCommandDocumentCurrent()) {
+    return false;
+  }
 
   if (event->IsPaste()) {
     if (event->PastingFragment()) {
+      if (RuntimeEnabledFeatures::
+              EditingCommandAbortOnDocumentChangeEnabled() &&
+          &event->PastingFragment()->GetDocument() != frame_->GetDocument()) {
+        return false;
+      }
       ReplaceSelectionWithFragment(
           event->PastingFragment(), false, event->ShouldSmartReplace(),
           event->ShouldMatchStyle(), InputEvent::InputType::kInsertFromPaste,
@@ -991,8 +999,46 @@ void Editor::ElementRemoved(Element* element) {
   }
 }
 
+bool Editor::IsExecutingCommandDocumentCurrent() const {
+  if (!RuntimeEnabledFeatures::EditingCommandAbortOnDocumentChangeEnabled()) {
+    return true;
+  }
+  return !executing_command_document_ ||
+         (executing_command_document_.Get() == frame_->GetDocument() &&
+          executing_command_document_->GetFrame() == frame_.Get());
+}
+
+bool Editor::IsExecutingCommandDocumentCurrent(const Document& document) const {
+  if (!RuntimeEnabledFeatures::EditingCommandAbortOnDocumentChangeEnabled()) {
+    return true;
+  }
+  return IsExecutingCommandDocumentCurrent() &&
+         (!executing_command_document_ ||
+          executing_command_document_.Get() == &document);
+}
+
+void Editor::VerifyExecutingCommandDocument() const {
+  if (!RuntimeEnabledFeatures::EditingCommandAbortOnDocumentChangeEnabled()) {
+    return;
+  }
+  if (executing_command_document_) {
+    CHECK_EQ(executing_command_document_.Get(), frame_->GetDocument());
+  }
+}
+
+void Editor::VerifyExecutingCommandDocument(const Document& document) const {
+  if (!RuntimeEnabledFeatures::EditingCommandAbortOnDocumentChangeEnabled()) {
+    return;
+  }
+  if (executing_command_document_) {
+    CHECK_EQ(executing_command_document_.Get(), &document);
+    CHECK_EQ(executing_command_document_.Get(), frame_->GetDocument());
+  }
+}
+
 void Editor::Trace(Visitor* visitor) const {
   visitor->Trace(frame_);
+  visitor->Trace(executing_command_document_);
   visitor->Trace(last_edit_command_);
   visitor->Trace(undo_stack_);
   visitor->Trace(mark_);

@@ -112,6 +112,9 @@ bool InsertCommands::ExecuteInsertHtml(LocalFrame& frame,
   DCHECK(frame.GetDocument());
   DocumentFragment* fragment =
       CreateFragmentFromMarkup(*frame.GetDocument(), value, "");
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return false;
+  }
   if (const auto* text_control = EnclosingTextControl(
           frame.Selection().RootEditableElementOrDocumentElement())) {
     if (IsA<HTMLInputElement>(text_control)) {

@@ -2983,6 +2983,11 @@
       status: "stable",
     },
     {
+      // https://crbug.com/589891966
+      name: "EditingCommandAbortOnDocumentChange",
+      status: "stable",
+    },
+    {
       // Merge a pasted single-item list into an empty list item that is
       // itself the editable root instead of nesting the list inside it.
       // crbug.com/41103797

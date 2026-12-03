@@ -1007,6 +1007,9 @@ static bool ExecuteTranspose(LocalFrame& frame,
   // TODO(editing-dev): The use of UpdateStyleAndLayout
   // needs to be audited.  See http://crbug.com/590369 for more details.
   document->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return false;
+  }
 
   // 'beforeinput' event handler may change selection, we need to re-calculate
   // range.
@@ -1075,14 +1078,18 @@ static bool ExecuteYank(LocalFrame& frame,
     return true;
   }
 
-  // 'beforeinput' event handler may destroy document.
-  if (frame.GetDocument()->GetFrame() != &frame) {
+  // 'beforeinput' event handler may destroy or navigate document.
+  if (frame.GetDocument()->GetFrame() != &frame ||
+      !frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
     return false;
   }
 
   // TODO(editing-dev): The use of UpdateStyleAndLayout
   // needs to be audited. see http://crbug.com/590369 for more details.
   frame.GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return false;
+  }
 
   frame.GetEditor().InsertTextWithoutSendingTextEvent(
       yank_string, false, nullptr, InputEvent::InputType::kInsertFromYank);
@@ -1102,14 +1109,18 @@ static bool ExecuteYankAndSelect(LocalFrame& frame,
     return true;
   }
 
-  // 'beforeinput' event handler may destroy document.
-  if (frame.GetDocument()->GetFrame() != &frame) {
+  // 'beforeinput' event handler may destroy or navigate document.
+  if (frame.GetDocument()->GetFrame() != &frame ||
+      !frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
     return false;
   }
 
   // TODO(editing-dev): The use of UpdateStyleAndLayout
   // needs to be audited. see http://crbug.com/590369 for more details.
   frame.GetDocument()->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+  if (!frame.GetEditor().IsExecutingCommandDocumentCurrent()) {
+    return false;
+  }
 
   frame.GetEditor().InsertTextWithoutSendingTextEvent(
       frame.GetEditor().GetKillRing().Yank(), true, nullptr,
@@ -2266,6 +2277,8 @@ bool EditorCommand::Execute(const String& parameter,
   if (!IsCurrentDocument()) {
     return false;
   }
+  Editor::ScopedExecutingCommandDocument executing_document(frame_->GetEditor(),
+                                                            document_);
   return command_->execute(*frame_, triggering_event, source_, parameter);
 }
 
@@ -2298,6 +2311,8 @@ bool EditorCommand::IsEnabled(Event* triggering_event) const {
   if (!IsSupported() || !IsCurrentDocument()) {
     return false;
   }
+  Editor::ScopedExecutingCommandDocument executing_document(frame_->GetEditor(),
+                                                            document_);
   return command_->is_enabled(*frame_, triggering_event, source_) &&
          IsCurrentDocument();
 }

@@ -28,6 +28,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/node_traversal.h"
 #include "third_party/blink/renderer/core/editing/commands/composite_edit_command.h"
+#include "third_party/blink/renderer/core/editing/editor.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/layout/inline/offset_mapping.h"
@@ -39,6 +40,9 @@ EditCommand::EditCommand(Document& document)
     : document_(&document), parent_(nullptr) {
   DCHECK(document_);
   DCHECK(document_->GetFrame());
+  if (LocalFrame* frame = document_->GetFrame()) {
+    frame->GetEditor().VerifyExecutingCommandDocument(*document_);
+  }
 }
 
 EditCommand::~EditCommand() = default;
