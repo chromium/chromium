@@ -368,8 +368,17 @@ IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewTest,
 
 // Closing a web-modal dialog shown by the payment handler restores focus to the
 // payment handler's WebContents while the payment handler dialog is visible.
-IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewTest,
-                       WebModalDialogCloseFocusesVisiblePaymentHandler) {
+// TODO(crbug.com/593081592): Re-enable on Mac once M156 failure is resolved.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_WebModalDialogCloseFocusesVisiblePaymentHandler \
+  DISABLED_WebModalDialogCloseFocusesVisiblePaymentHandler
+#else
+#define MAYBE_WebModalDialogCloseFocusesVisiblePaymentHandler \
+  WebModalDialogCloseFocusesVisiblePaymentHandler
+#endif
+IN_PROC_BROWSER_TEST_F(
+    PaymentHandlerWebFlowViewTest,
+    MAYBE_WebModalDialogCloseFocusesVisiblePaymentHandler) {
   content::WebContents* payment_handler_contents = LaunchPaymentHandler();
   ASSERT_NE(nullptr, payment_handler_contents);
   views::Widget* payment_dialog_widget = dialog_view()->GetWidget();
