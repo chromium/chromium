@@ -107,7 +107,7 @@
     {
         "name": "biometric",
         "group": "androidx.biometric",
-        "version": "1.4.0-rc01"
+        "version": "1.4.0"
     },
     {
         "name": "browser",
@@ -222,7 +222,7 @@
     {
         "name": "runtime-annotation",
         "group": "androidx.compose.runtime",
-        "version": "1.14.0-alpha01"
+        "version": "1.14.0-alpha02"
     },
     {
         "name": "runtime-annotation-android",
@@ -362,7 +362,7 @@
     {
         "name": "coordinatorlayout",
         "group": "androidx.coordinatorlayout",
-        "version": "1.4.0-beta01"
+        "version": "1.4.0-rc01"
     },
     {
         "name": "core",
@@ -507,7 +507,7 @@
     {
         "name": "dynamicanimation",
         "group": "androidx.dynamicanimation",
-        "version": "1.2.0-SNAPSHOT"
+        "version": "1.2.0-alpha01"
     },
     {
         "name": "emoji2",
@@ -682,12 +682,12 @@
     {
         "name": "lifecycle-common",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "lifecycle-common-java8",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "lifecycle-common-jvm",
@@ -702,7 +702,7 @@
     {
         "name": "lifecycle-livedata-core",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "lifecycle-livedata-core-ktx",
@@ -717,12 +717,12 @@
     {
         "name": "lifecycle-process",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "lifecycle-runtime",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "lifecycle-runtime-android",
@@ -742,7 +742,7 @@
     {
         "name": "lifecycle-runtime-ktx",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "lifecycle-runtime-ktx-android",
@@ -757,7 +757,7 @@
     {
         "name": "lifecycle-viewmodel",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "lifecycle-viewmodel-android",
@@ -777,12 +777,12 @@
     {
         "name": "lifecycle-viewmodel-ktx",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "lifecycle-viewmodel-savedstate",
         "group": "androidx.lifecycle",
-        "version": "2.12.0-alpha06"
+        "version": "2.12.0-alpha07"
     },
     {
         "name": "lifecycle-viewmodel-savedstate-android",
@@ -1027,12 +1027,12 @@
     {
         "name": "savedstate",
         "group": "androidx.savedstate",
-        "version": "1.6.0-alpha06"
+        "version": "1.6.0-alpha07"
     },
     {
         "name": "savedstate-android",
         "group": "androidx.savedstate",
-        "version": "1.6.0-alpha06"
+        "version": "1.6.0-alpha07"
     },
     {
         "name": "savedstate-compose",
@@ -1047,7 +1047,7 @@
     {
         "name": "savedstate-ktx",
         "group": "androidx.savedstate",
-        "version": "1.6.0-alpha06"
+        "version": "1.6.0-alpha07"
     },
     {
         "name": "slidingpanelayout",
@@ -1197,7 +1197,7 @@
     {
         "name": "transition",
         "group": "androidx.transition",
-        "version": "1.8.0-SNAPSHOT"
+        "version": "1.8.0-alpha01"
     },
     {
         "name": "tvprovider",
