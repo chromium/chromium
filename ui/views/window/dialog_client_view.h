@@ -93,7 +93,6 @@ class VIEWS_EXPORT DialogClientView : public ClientView,
   bool AcceleratorPressed(const ui::Accelerator& accelerator) override;
   void ViewHierarchyChanged(
       const ViewHierarchyChangedDetails& details) override;
-  void OnThemeChanged() override;
 
   // Update the `view_shown_time_stamp_` of input protector. A short time
   // from this point onward, input event will be ignored.

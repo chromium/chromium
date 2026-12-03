@@ -21,7 +21,6 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/color/color_id.h"
-#include "ui/color/color_provider.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/background.h"
@@ -277,6 +276,7 @@ void DialogClientView::ViewHierarchyChanged(
   if (details.is_add) {
     if (child == this) {
       UpdateDialogButtons();
+      UpdateBackground();
       GetDialogDelegate()->AddObserver(this);
     }
     return;
@@ -298,12 +298,6 @@ void DialogClientView::ViewHierarchyChanged(
   } else if (child == extra_view_) {
     extra_view_ = nullptr;
   }
-}
-
-void DialogClientView::OnThemeChanged() {
-  ClientView::OnThemeChanged();
-
-  UpdateBackground();
 }
 
 void DialogClientView::UpdateInputProtectorTimeStamp() {
@@ -338,13 +332,17 @@ void DialogClientView::SetBackgroundRadii(const gfx::RoundedCornersF& radii) {
 }
 
 void DialogClientView::UpdateBackground() {
+  if (!GetWidget()) {
+    return;
+  }
+
   // The old dialog style needs an explicit background color, while the new
   // dialog style simply inherits the bubble's frame view color.
   const DialogDelegate* dialog = GetDialogDelegate();
 
   if (dialog && !dialog->use_custom_frame()) {
-    SetBackground(views::CreateRoundedRectBackground(
-        GetColorProvider()->GetColor(background_color_id_), background_radii_));
+    SetBackground(views::CreateRoundedRectBackground(background_color_id_,
+                                                     background_radii_));
   }
 }
 
