@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <ranges>
+#include <string>
 #include <vector>
 
 #include "base/auto_reset.h"
@@ -24,6 +25,7 @@
 #include "ui/message_center/message_center_types.h"
 #include "ui/message_center/notification_view_controller.h"
 #include "ui/message_center/public/cpp/message_center_constants.h"
+#include "ui/message_center/public/cpp/notification.h"
 #include "ui/message_center/public/cpp/notification_types.h"
 #include "ui/message_center/views/message_popup_view.h"
 #include "ui/message_center/views/message_view.h"
@@ -217,35 +219,57 @@ void MessagePopupCollection::ConvertGroupedNotificationViewToNotificationView(
 void MessagePopupCollection::OnChildNotificationViewUpdated(
     const std::string& parent_notification_id,
     const std::string& child_notification_id) {
-  auto* notification =
-      MessageCenter::Get()->FindNotificationById(child_notification_id);
-  if (!notification) {
-    return;
+  // Copy the IDs in case either references a `Notification` that is removed
+  // re-entrantly while updating the popup.
+  const std::string copied_parent_id(parent_notification_id);
+  const std::string copied_child_id(child_notification_id);
+  // Defer `RemoveClosedPopupItems()` and `Update()` when already updating so
+  // nested calls do not mutate `popup_items_` during an outer iteration.
+  const bool was_updating = is_updating_;
+  {
+    base::AutoReset<bool> reset(&is_updating_, true);
+    if (!was_updating) {
+      RemoveClosedPopupItems();
+    }
+
+    if (auto* notification =
+            MessageCenter::Get()->FindNotificationById(copied_child_id)) {
+      if (auto* parent_popup =
+              GetPopupViewForNotificationID(copied_parent_id)) {
+        // Copy the `Notification` before updating the view because updating
+        // emits synchronous accessibility events that can re-entrantly remove
+        // it from `MessageCenter` while `is_updating_` keeps the popup alive.
+        const Notification snapshot(*notification);
+        parent_popup->UpdateContentsForChildNotification(copied_child_id,
+                                                         snapshot);
+      }
+    }
   }
 
-  auto* parent_popup = GetPopupViewForNotificationID(parent_notification_id);
-  if (parent_popup) {
-    parent_popup->UpdateContentsForChildNotification(child_notification_id,
-                                                     *notification);
+  if (!was_updating) {
+    Update();
   }
 }
 
 void MessagePopupCollection::OnNotificationAdded(
     const std::string& notification_id) {
+  // Copy `notification_id` in case the caller aliases a `Notification` that is
+  // removed during `OnNotificationUpdated()`.
+  const std::string copied_id(notification_id);
+
   // Should not call MessagePopupCollection::Update here. Because notification
   // may be removed before animation which is triggered by the previous
   // operation on MessagePopupCollection ends. As result, when a new
   // notification with the same ID is created, calling
   // MessagePopupCollection::Update will not update the popup's content. Then
   // the new notification popup fails to show. (see https://crbug.com/921402)
-  OnNotificationUpdated(notification_id);
+  OnNotificationUpdated(copied_id);
 
   // Notify if the incoming notification is silent.
   const Notification* notification =
-      message_center::MessageCenter::Get()->FindNotificationById(
-          notification_id);
+      message_center::MessageCenter::Get()->FindNotificationById(copied_id);
   if (notification && notification->priority() < DEFAULT_PRIORITY) {
-    NotifySilentNotification(notification->id());
+    NotifySilentNotification(copied_id);
   }
 }
 
@@ -260,32 +284,26 @@ void MessagePopupCollection::OnNotificationUpdated(
   if (is_updating_)
     return;
 
-  // Find Notification object with |notification_id|.
-  const auto& notifications = GetPopupNotifications();
-  auto it = notifications.begin();
-  while (it != notifications.end()) {
-    if ((*it)->id() == notification_id)
-      break;
-    ++it;
-  }
-
-  if (it == notifications.end()) {
-    // If not found, probably |notification_id| is removed from popups by
-    // timeout.
-    Update();
-    return;
-  }
-
+  // Copy `notification_id` in case the caller aliases a `Notification` freed
+  // during update.
+  const std::string copied_id(notification_id);
   {
     base::AutoReset<bool> reset(&is_updating_, true);
 
     RemoveClosedPopupItems();
 
-    // Update contents of the notification.
-    for (const auto& item : popup_items_) {
-      if (item.id == notification_id) {
-        item.popup->UpdateContents(**it);
-        break;
+    // Find `Notification` with `copied_id`. If missing, it was likely removed
+    // from popups by timeout; the trailing `Update()` handles popup removal.
+    const auto notifications = GetPopupNotifications();
+    auto it = std::ranges::find(notifications, copied_id, &Notification::id);
+    if (it != notifications.end()) {
+      if (MessagePopupView* popup = GetPopupViewForNotificationID(copied_id)) {
+        // Copy the `Notification` before updating the popup because updating
+        // emits synchronous accessibility events (`kTextChanged`/`kAlert`)
+        // during which the `MessageCenter`-owned instance may be removed while
+        // `is_updating_` keeps the popup view alive.
+        const Notification snapshot(**it);
+        popup->UpdateContents(snapshot);
       }
     }
   }
@@ -639,11 +657,16 @@ bool MessagePopupCollection::AddPopup() {
   if (new_notification->group_child())
     return false;
 
+  // Copy `new_notification` before creating and showing the popup, as both
+  // emit synchronous accessibility events that may remove it from
+  // `MessageCenter`.
+  const Notification snapshot(*new_notification);
+
   {
     PopupItem item;
-    item.id = new_notification->id();
+    item.id = snapshot.id();
     item.is_animating = true;
-    item.popup = CreatePopup(*new_notification);
+    item.popup = CreatePopup(snapshot);
 
     if (IsNextEdgeOutsideWorkArea(item)) {
       ClosePopupItem(item);
@@ -651,11 +674,20 @@ bool MessagePopupCollection::AddPopup() {
     }
 
     item.widget = item.popup->Show();
+    CHECK(item.widget);
+    if (item.widget->IsClosed()) {
+      // Clear `item.popup` instead of calling `ClosePopupItem(item)` because
+      // `item.popup` may already be destroyed if the widget closed
+      // synchronously during `Show()`. `~PopupItem()` destroys `item.widget`,
+      // deleting any remaining `MessagePopupView`.
+      item.popup = nullptr;
+      return false;
+    }
     popup_items_.push_back(std::move(item));
     NotifyPopupAdded(popup_items_.back().popup);
   }
 
-  MessageCenter::Get()->DisplayedNotification(new_notification->id(),
+  MessageCenter::Get()->DisplayedNotification(snapshot.id(),
                                               DISPLAY_SOURCE_POPUP);
 
   CalculateAndUpdateBounds();

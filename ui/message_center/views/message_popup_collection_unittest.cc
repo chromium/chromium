@@ -4,23 +4,35 @@
 
 #include "ui/message_center/views/message_popup_collection.h"
 
+#include <memory>
+#include <string>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node.h"
 #include "ui/display/display.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/gfx/animation/linear_animation.h"
+#include "ui/gfx/image/image.h"
 #include "ui/message_center/message_center.h"
 #include "ui/message_center/public/cpp/message_center_constants.h"
 #include "ui/message_center/public/cpp/notification_types.h"
 #include "ui/message_center/views/desktop_message_popup_collection.h"
 #include "ui/message_center/views/message_popup_view.h"
 #include "ui/message_center/views/notification_view.h"
+#include "ui/views/accessibility/ax_update_notifier.h"
+#include "ui/views/accessibility/ax_update_observer.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/test/views_test_base.h"
 
@@ -1207,6 +1219,176 @@ TEST_F(MessagePopupCollectionTest, AccessibileAttributes) {
   ui::AXNodeData data;
   GetPopup(id)->GetViewAccessibility().GetAccessibleNodeData(&data);
   EXPECT_EQ(data.role, ax::mojom::Role::kAlertDialog);
+}
+
+namespace {
+
+gfx::Image CreateSolidTestImage(int width, int height, SkColor color) {
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(width, height);
+  bitmap.eraseColor(color);
+  return gfx::Image::CreateFrom1xBitmap(bitmap);
+}
+
+// `DesktopMessagePopupCollection` using real `MessagePopupView` and
+// `NotificationView` instances so synchronous accessibility events fire as in
+// production.
+class RealMessagePopupCollection : public DesktopMessagePopupCollection {
+ public:
+  explicit RealMessagePopupCollection(gfx::NativeWindow context)
+      : context_(context) {}
+  RealMessagePopupCollection(const RealMessagePopupCollection&) = delete;
+  RealMessagePopupCollection& operator=(const RealMessagePopupCollection&) =
+      delete;
+  ~RealMessagePopupCollection() override = default;
+
+  void AnimateUntilIdle() {
+    while (animation()->is_animating()) {
+      animation()->SetCurrentValue(1.0);
+      animation()->End();
+    }
+  }
+
+ protected:
+  void ConfigureWidgetInitParamsForContainer(
+      views::Widget* widget,
+      views::Widget::InitParams* init_params) override {
+    init_params->context = context_;
+  }
+
+ private:
+  gfx::NativeWindow context_;
+};
+
+class AXEventActionObserver : public views::AXUpdateObserver {
+ public:
+  AXEventActionObserver(views::View* target_view,
+                        ax::mojom::Event target_event,
+                        base::OnceClosure action)
+      : target_view_(target_view),
+        target_event_(target_event),
+        action_(std::move(action)) {
+    observation_.Observe(views::AXUpdateNotifier::Get());
+  }
+  AXEventActionObserver(const AXEventActionObserver&) = delete;
+  AXEventActionObserver& operator=(const AXEventActionObserver&) = delete;
+  ~AXEventActionObserver() override = default;
+
+  void OnViewEvent(views::View* view, ax::mojom::Event event_type) override {
+    if (event_type == ax::mojom::Event::kAlert) {
+      ++alert_count_;
+    }
+    if (!action_ || event_type != target_event_) {
+      return;
+    }
+    if (target_view_ && view != target_view_) {
+      return;
+    }
+    triggered_ = true;
+    std::move(action_).Run();
+  }
+
+  bool triggered() const { return triggered_; }
+  int alert_count() const { return alert_count_; }
+
+ private:
+  raw_ptr<views::View> target_view_;
+  ax::mojom::Event target_event_;
+  base::OnceClosure action_;
+  bool triggered_ = false;
+  int alert_count_ = 0;
+  base::ScopedObservation<views::AXUpdateNotifier, views::AXUpdateObserver>
+      observation_{this};
+};
+
+class RealMessagePopupCollectionTest : public views::ViewsTestBase {
+ public:
+  void SetUp() override {
+    views::ViewsTestBase::SetUp();
+    MessageCenter::Initialize();
+    // Ensure control buttons (including Close) stay visible on all platforms,
+    // including ChromeOS.
+    MessageCenter::Get()->SetSpokenFeedbackEnabled(true);
+
+    real_popup_collection_ =
+        std::make_unique<RealMessagePopupCollection>(GetContext());
+    display::Display dummy_display;
+    dummy_display.set_bounds(gfx::Rect(0, 0, 1920, 1080));
+    dummy_display.set_work_area(gfx::Rect(0, 0, 1920, 1070));
+    real_popup_collection_->RecomputeAlignment(dummy_display);
+  }
+
+  void TearDown() override {
+    MessageCenter::Get()->RemoveAllNotifications(
+        /*by_user=*/false, MessageCenter::RemoveType::ALL);
+    real_popup_collection_->AnimateUntilIdle();
+    real_popup_collection_.reset();
+    MessageCenter::Shutdown();
+    views::ViewsTestBase::TearDown();
+  }
+
+  std::unique_ptr<Notification> CreateRichNotification(
+      const std::string& id,
+      const std::u16string& title,
+      const std::u16string& message,
+      bool spoken_feedback_for_updates = true) {
+    RichNotificationData rich_data;
+    rich_data.never_timeout = true;
+    rich_data.settings_button_handler = SettingsButtonHandler::INLINE;
+    rich_data.should_make_spoken_feedback_for_popup_updates =
+        spoken_feedback_for_updates;
+    rich_data.buttons.emplace_back(u"Action");
+    rich_data.image = CreateSolidTestImage(32, 32, SK_ColorBLUE);
+    return std::make_unique<Notification>(
+        NOTIFICATION_TYPE_IMAGE, id, title, message,
+        ui::ImageModel::FromImage(CreateSolidTestImage(16, 16, SK_ColorRED)),
+        u"example.com", GURL("https://example.com"), NotifierId(), rich_data,
+        base::MakeRefCounted<NotificationDelegate>());
+  }
+
+  RealMessagePopupCollection* real_popup_collection() {
+    return real_popup_collection_.get();
+  }
+
+ private:
+  std::unique_ptr<RealMessagePopupCollection> real_popup_collection_;
+};
+
+}  // namespace
+
+TEST_F(RealMessagePopupCollectionTest, CloseDuringAlertOnNotificationUpdated) {
+  const std::string id(32, 'n');
+  MessageCenter::Get()->AddNotification(CreateRichNotification(
+      id, u"Initial notification title", u"Initial notification body"));
+  real_popup_collection()->AnimateUntilIdle();
+  ASSERT_EQ(1u, real_popup_collection()->GetPopupItemsCount());
+
+  MessagePopupView* popup =
+      real_popup_collection()->GetPopupViewForNotificationID(id);
+  ASSERT_TRUE(popup);
+  ASSERT_TRUE(popup->message_view());
+
+  {
+    // Re-entrantly invoke the Close handler inside the synchronous kAlert event
+    // emitted mid-update. Calling `OnCloseButtonPressed()` directly avoids
+    // triggering a nested `AXUpdateNotifier` dispatch inside `observers_` while
+    // keeping `MessagePopupView` and `NotificationView` unmodified.
+    AXEventActionObserver observer(
+        popup, ax::mojom::Event::kAlert,
+        base::BindOnce(&MessageView::OnCloseButtonPressed,
+                       base::Unretained(popup->message_view())));
+
+    MessageCenter::Get()->UpdateNotification(
+        id, CreateRichNotification(id, std::u16string(64, u'T'),
+                                   std::u16string(128, u'M')));
+
+    EXPECT_TRUE(observer.triggered());
+    EXPECT_EQ(1, observer.alert_count());
+  }
+  EXPECT_FALSE(MessageCenter::Get()->FindNotificationById(id));
+
+  real_popup_collection()->AnimateUntilIdle();
+  EXPECT_EQ(0u, real_popup_collection()->GetPopupItemsCount());
 }
 
 }  // namespace message_center
