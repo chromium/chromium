@@ -38,7 +38,6 @@ import org.chromium.chrome.browser.init.EmptyBrowserParts;
 import org.chromium.chrome.browser.notifications.channels.SiteChannelsManager;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
-import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityPreferencesManager;
@@ -223,11 +222,11 @@ public class ManageSpaceActivity extends ChromeBaseAppCompatActivity
 
     /** This refreshes the storage numbers by fetching all site permissions. */
     private void refreshStorageNumbers() {
-        Profile profile = ProfileManager.getLastUsedRegularProfile();
-        WebsitePermissionsFetcher fetcher =
-                new WebsitePermissionsFetcher(assumeNonNull(mChromeSiteSettingsDelegate));
+        ChromeSiteSettingsDelegate delegate = assumeNonNull(mChromeSiteSettingsDelegate);
+        WebsitePermissionsFetcher fetcher = new WebsitePermissionsFetcher(delegate);
         fetcher.fetchPreferencesForCategory(
-                SiteSettingsCategory.createFromType(profile, SiteSettingsCategory.Type.USE_STORAGE),
+                SiteSettingsCategory.createFromType(
+                        delegate.getBrowserContextHandle(), SiteSettingsCategory.Type.USE_STORAGE),
                 new SizeCalculator());
     }
 
@@ -339,12 +338,12 @@ public class ManageSpaceActivity extends ChromeBaseAppCompatActivity
          * asynchronously, and at the end we update the UI with the new storage numbers.
          */
         public void clearData() {
-            Profile profile = ProfileManager.getLastUsedRegularProfile();
-            WebsitePermissionsFetcher fetcher =
-                    new WebsitePermissionsFetcher(assumeNonNull(mChromeSiteSettingsDelegate), true);
+            ChromeSiteSettingsDelegate delegate = assumeNonNull(mChromeSiteSettingsDelegate);
+            WebsitePermissionsFetcher fetcher = new WebsitePermissionsFetcher(delegate, true);
             fetcher.fetchPreferencesForCategory(
                     SiteSettingsCategory.createFromType(
-                            profile, SiteSettingsCategory.Type.USE_STORAGE),
+                            delegate.getBrowserContextHandle(),
+                            SiteSettingsCategory.Type.USE_STORAGE),
                     this);
         }
 
