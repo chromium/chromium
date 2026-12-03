@@ -263,6 +263,22 @@ message SearchToClientMessage {
     CompositionState composition_state = 1;
   }
 
+  // Message synchronized by Search Web to Chrome upon thread load, restoration,
+  // title generation, or rename.
+  message UpdateThreadTitle {
+    // Non-empty resolved display title for the thread (preferring a
+    // user-renamed or server-generated title, then falling back to the user's
+    // query text such as q or mq). Clearing a title on route transitions is
+    // handled via OnPageChanged.
+    string title = 1;
+
+    // Server thread ID (mtid) that title belongs to when assigned. Unset
+    // when sending an initial query-based fallback title before the first
+    // turn streams its mtid, or in ephemeral/signed-out/Incognito sessions
+    // where no persisted server thread ID is created.
+    string thread_id = 2;
+  }
+
   oneof event_message {
     // Handshake response sent by Search Web acknowledging readiness.
     HandshakeResponse handshake_response = 1;
@@ -283,6 +299,9 @@ message SearchToClientMessage {
 
     // Sent to notify Chrome when the AIM input plate state changes.
     OnInputPlateStateChanged on_input_plate_state_changed = 6;
+
+    // Sent to synchronize the current thread's title with Chrome.
+    UpdateThreadTitle update_thread_title = 7;
   }
 }
 

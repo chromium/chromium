@@ -48,6 +48,8 @@ const char* GetSearchToClientMessageName(
       return "OnPageChanged";
     case lens::SearchToClientMessage::kOnInputPlateStateChanged:
       return "OnInputPlateStateChanged";
+    case lens::SearchToClientMessage::kUpdateThreadTitle:
+      return "UpdateThreadTitle";
     case lens::SearchToClientMessage::EVENT_MESSAGE_NOT_SET:
       return "UnknownSearchToClientMessage";
   }

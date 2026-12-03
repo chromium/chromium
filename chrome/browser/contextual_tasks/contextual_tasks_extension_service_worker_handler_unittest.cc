@@ -207,6 +207,29 @@ TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
   EXPECT_EQ(log_observer.entries()[0].proto_type,
             "lens.chrome.SearchToClientMessage");
 
+  // 4. Inbound `UpdateThreadTitle` via Service Worker.
+  log_observer.Clear();
+  lens::SearchToClientMessage update_thread_title;
+  update_thread_title.mutable_update_thread_title()->set_title("Synced Title");
+  update_thread_title.mutable_update_thread_title()->set_thread_id("thread-1");
+  handler_->OnWebviewMessage(SerializeProto(update_thread_title), document_id);
+
+  ASSERT_GE(log_observer.entries().size(), 1u);
+  EXPECT_EQ(log_observer.entries()[0].tag, "OnServiceWorkerMessage");
+  EXPECT_THAT(log_observer.entries()[0].message,
+              testing::AllOf(testing::HasSubstr("UpdateThreadTitle"),
+                             testing::HasSubstr(document_id)));
+  EXPECT_EQ(log_observer.entries()[0].proto_type,
+            "lens.chrome.SearchToClientMessage");
+  ASSERT_TRUE(log_observer.entries()[0].proto_base64.has_value());
+  std::string decoded_title_msg;
+  ASSERT_TRUE(base::Base64Decode(*log_observer.entries()[0].proto_base64,
+                                 &decoded_title_msg));
+  lens::SearchToClientMessage parsed_title_msg;
+  ASSERT_TRUE(parsed_title_msg.ParseFromString(decoded_title_msg));
+  EXPECT_EQ(parsed_title_msg.update_thread_title().title(), "Synced Title");
+  EXPECT_EQ(parsed_title_msg.update_thread_title().thread_id(), "thread-1");
+
   // Ensure none of the Service Worker logs reuse legacy webview/iframe tags.
   for (const auto& entry : log_observer.entries()) {
     EXPECT_NE(entry.tag, "OnWebviewMessage");

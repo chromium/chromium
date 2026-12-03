@@ -959,6 +959,8 @@ bool ContextualTasksWebContentsUserData::OnSearchMessageReceived(
               .composition_state() ==
           lens::SearchToClientMessage::OnInputPlateStateChanged::COMPOSING;
       return true;
+    case lens::SearchToClientMessage::kUpdateThreadTitle:
+      return true;
     case lens::SearchToClientMessage::EVENT_MESSAGE_NOT_SET:
       return false;
   }
