@@ -4340,6 +4340,21 @@ TEST_F(SearchProviderTest, VerbatimAimSuggestion) {
   }
 }
 
+// Tests that the verbatim match in the composebox keeps the plain loupe when
+// the query goes to the Search results page rather than AI Mode.
+TEST_F(SearchProviderTest, VerbatimSearchResultsPageSuggestion) {
+  AutocompleteInput input(u"query", metrics::OmniboxEventProto::NTP_COMPOSEBOX,
+                          ChromeAutocompleteSchemeClassifier(profile_.get()));
+  omnibox::InputState input_state;
+  input_state.will_fulfill_in_aim = false;
+  input.set_input_state(input_state);
+  QueryForInput(input);
+
+  AutocompleteMatch verbatim_match;
+  EXPECT_TRUE(FindMatchWithContents(u"query", &verbatim_match));
+  EXPECT_FALSE(verbatim_match.suggest_template.has_value());
+}
+
 TEST_F(SearchProviderTest, DoesNotProvideOnFocus) {
   AutocompleteInput input(u"f", metrics::OmniboxEventProto::OTHER,
                           ChromeAutocompleteSchemeClassifier(profile_.get()));
