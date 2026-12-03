@@ -5,6 +5,7 @@
 import("//build/config/c++/c++.gni")
 import("//build/rust/rust_api_from_cpp.gni")
 import("//build/rust/rust_static_library.gni")
+import("//build/toolchain/toolchain.gni")
 import("//build_overrides/crubit.gni")
 
 # Public C++ APIs provided by Crubit.
@@ -206,7 +207,6 @@ if (enable_rust_api_from_cpp) {
       {
         sources = [
           "${crubit_src_dir}/support/cc_std_impl/allocator.rs",
-          "${crubit_src_dir}/support/cc_std_impl/non_null.rs",
           "${crubit_src_dir}/support/cc_std_impl/nullable.rs",
           "${crubit_src_dir}/support/cc_std_impl/optional.rs",
           "${crubit_src_dir}/support/cc_std_impl/shared_ptr.rs",
@@ -220,6 +220,11 @@ if (enable_rust_api_from_cpp) {
           "${crubit_src_dir}/support/cc_std_impl/vector.rs",
           "${crubit_src_dir}/support/cc_std_impl/vector_partial_eq.rs",
         ]
+
+        # TODO(b/561501001): Remove next time we roll Crubit
+        if (!rust_force_head_revision) {
+          sources += [ "${crubit_src_dir}/support/cc_std_impl/non_null.rs" ]
+        }
         mod = "std"
       },
     ]
