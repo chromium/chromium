@@ -161,6 +161,99 @@ TEST_F(PersistentSystemProfileTest, ProfileStorage) {
   EXPECT_EQ(90U, proto2.field_trial(2).group_id());
 }
 
+TEST_F(PersistentSystemProfileTest, RecoverProfileBeforeFirstLogCloses) {
+  SystemProfileProto startup_profile;
+  startup_profile.mutable_hardware()->set_cpu_architecture("x86_64");
+  persistent_profile()->SetSystemProfile(startup_profile, /*complete=*/false);
+
+  SystemProfileProto recovered;
+  ASSERT_TRUE(PersistentSystemProfile::GetSystemProfile(*memory_allocator(),
+                                                        &recovered));
+  EXPECT_FALSE(recovered.hardware().has_gpu());
+
+  SystemProfileProto::Hardware::Graphics discovered_gpu;
+  discovered_gpu.set_vendor_id(0x8086);
+  discovered_gpu.set_gl_vendor("Google Inc. (Intel)");
+  discovered_gpu.set_gl_renderer("ANGLE (Intel)");
+  persistent_profile()->RecordGpuInfo(discovered_gpu);
+
+  ASSERT_TRUE(PersistentSystemProfile::GetSystemProfile(*memory_allocator(),
+                                                        &recovered));
+  EXPECT_EQ("Google Inc. (Intel)", recovered.hardware().gpu().gl_vendor());
+  EXPECT_EQ("ANGLE (Intel)", recovered.hardware().gpu().gl_renderer());
+  EXPECT_EQ(0x8086U, recovered.hardware().gpu().vendor_id());
+  EXPECT_EQ("x86_64", recovered.hardware().cpu_architecture());
+}
+
+TEST_F(PersistentSystemProfileTest, GpuInfoSurvivesIncompleteProfileRewrite) {
+  SystemProfileProto startup_profile;
+  startup_profile.mutable_hardware()->set_cpu_architecture("x86_64");
+  persistent_profile()->SetSystemProfile(startup_profile, /*complete=*/false);
+
+  SystemProfileProto::Hardware::Graphics discovered_gpu;
+  discovered_gpu.set_gl_vendor("Google Inc. (Intel)");
+  persistent_profile()->RecordGpuInfo(discovered_gpu);
+  persistent_profile()->SetSystemProfile(startup_profile, /*complete=*/false);
+
+  SystemProfileProto recovered;
+  ASSERT_TRUE(PersistentSystemProfile::GetSystemProfile(*memory_allocator(),
+                                                        &recovered));
+  EXPECT_EQ("Google Inc. (Intel)", recovered.hardware().gpu().gl_vendor());
+
+  startup_profile.mutable_hardware()->mutable_gpu()->set_gl_vendor(
+      "Google Inc. (NVIDIA)");
+  persistent_profile()->SetSystemProfile(startup_profile, /*complete=*/true);
+  ASSERT_TRUE(PersistentSystemProfile::GetSystemProfile(*memory_allocator(),
+                                                        &recovered));
+  EXPECT_EQ("Google Inc. (NVIDIA)", recovered.hardware().gpu().gl_vendor());
+
+  // A complete profile without GPU info also supersedes the cached update and
+  // clears it so a subsequently registered allocator does not receive stale GPU
+  // info on an incomplete profile write.
+  startup_profile.mutable_hardware()->clear_gpu();
+  persistent_profile()->SetSystemProfile(startup_profile, /*complete=*/true);
+  ASSERT_TRUE(PersistentSystemProfile::GetSystemProfile(*memory_allocator(),
+                                                        &recovered));
+  EXPECT_FALSE(recovered.hardware().has_gpu());
+
+  base::LocalPersistentMemoryAllocator second_allocator(64 << 10, 0, "");
+  persistent_profile()->RegisterPersistentAllocator(&second_allocator);
+  persistent_profile()->SetSystemProfile(startup_profile, /*complete=*/false);
+  ASSERT_TRUE(
+      PersistentSystemProfile::GetSystemProfile(second_allocator, &recovered));
+  EXPECT_FALSE(recovered.hardware().has_gpu());
+  persistent_profile()->DeregisterPersistentAllocator(&second_allocator);
+}
+
+TEST_F(PersistentSystemProfileTest,
+       ClearsGpuInfoWhenLastAllocatorDeregistered) {
+  SystemProfileProto startup_profile;
+  startup_profile.mutable_hardware()->set_cpu_architecture("x86_64");
+  persistent_profile()->SetSystemProfile(startup_profile, /*complete=*/false);
+
+  SystemProfileProto::Hardware::Graphics discovered_gpu;
+  discovered_gpu.set_gl_vendor("Google Inc. (Intel)");
+  persistent_profile()->RecordGpuInfo(discovered_gpu);
+
+  persistent_profile()->DeregisterPersistentAllocator(memory_allocator());
+  // Calling RecordGpuInfo() while no allocator is registered should not cache
+  // GPU info for future registrations.
+  persistent_profile()->RecordGpuInfo(discovered_gpu);
+  persistent_profile()->RegisterPersistentAllocator(memory_allocator());
+  persistent_profile()->SetSystemProfile(startup_profile, /*complete=*/false);
+
+  SystemProfileProto recovered;
+  ASSERT_TRUE(PersistentSystemProfile::GetSystemProfile(*memory_allocator(),
+                                                        &recovered));
+  EXPECT_FALSE(recovered.hardware().has_gpu());
+
+  // The same GPU info should be accepted again for the new registration.
+  persistent_profile()->RecordGpuInfo(discovered_gpu);
+  ASSERT_TRUE(PersistentSystemProfile::GetSystemProfile(*memory_allocator(),
+                                                        &recovered));
+  EXPECT_EQ(discovered_gpu.gl_vendor(), recovered.hardware().gpu().gl_vendor());
+}
+
 TEST_F(PersistentSystemProfileTest, ProfileExtensions) {
   persistent_profile()->AddFieldTrial("sna", "foo");
 

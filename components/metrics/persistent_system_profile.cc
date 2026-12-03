@@ -331,6 +331,9 @@ void PersistentSystemProfile::DeregisterPersistentAllocator(
   std::erase_if(allocators_, [=](RecordAllocator& records) {
     return records.allocator() == memory_allocator;
   });
+  if (allocators_.empty()) {
+    serialized_gpu_info_.clear();
+  }
 }
 
 void PersistentSystemProfile::SetSystemProfile(
@@ -351,6 +354,9 @@ void PersistentSystemProfile::SetSystemProfile(
     allocator.Reset();
     // Write out the serialized profile.
     allocator.Write(kSystemProfileProto, serialized_profile);
+    if (!complete && !serialized_gpu_info_.empty()) {
+      allocator.Write(kGpuInfo, serialized_gpu_info_);
+    }
     // Indicate if this is a complete profile.
     if (complete) {
       allocator.set_complete_profile();
@@ -359,6 +365,7 @@ void PersistentSystemProfile::SetSystemProfile(
 
   if (complete) {
     all_have_complete_profile_ = true;
+    serialized_gpu_info_.clear();
   }
 }
 
@@ -376,6 +383,26 @@ void PersistentSystemProfile::SetSystemProfile(
     return;
   }
   SetSystemProfile(serialized_profile, complete);
+}
+
+bool HasInitializedGpuInfo(
+    const SystemProfileProto::Hardware::Graphics& graphics) {
+  return graphics.vendor_id() != 0 || !graphics.gl_vendor().empty();
+}
+
+void PersistentSystemProfile::RecordGpuInfo(
+    const SystemProfileProto::Hardware::Graphics& gpu_info) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (allocators_.empty() || !HasInitializedGpuInfo(gpu_info)) {
+    return;
+  }
+
+  std::string serialized_gpu_info;
+  if (gpu_info.SerializeToString(&serialized_gpu_info) &&
+      serialized_gpu_info != serialized_gpu_info_) {
+    serialized_gpu_info_ = std::move(serialized_gpu_info);
+    WriteToAll(kGpuInfo, serialized_gpu_info_);
+  }
 }
 
 void PersistentSystemProfile::AddFieldTrial(std::string_view trial,
@@ -457,6 +484,8 @@ void PersistentSystemProfile::MergeUpdateRecords(
   std::string record;
   std::map<uint32_t, uint32_t> field_trials;
   bool updated = false;
+  const bool needs_gpu_info =
+      !HasInitializedGpuInfo(system_profile->hardware().gpu());
 
   // This is done separate from the code that gets the profile because it
   // compartmentalizes the code and makes it possible to reuse this section
@@ -471,6 +500,18 @@ void PersistentSystemProfile::MergeUpdateRecords(
       case kSystemProfileProto:
         // Profile was passed in; ignore this one.
         break;
+
+      case kGpuInfo: {
+        if (needs_gpu_info) {
+          SystemProfileProto::Hardware::Graphics gpu_info;
+          if (gpu_info.ParseFromString(record) &&
+              HasInitializedGpuInfo(gpu_info)) {
+            *system_profile->mutable_hardware()->mutable_gpu() =
+                std::move(gpu_info);
+          }
+        }
+        break;
+      }
 
       case kFieldTrialInfo: {
         // Get the set of known trial IDs so duplicates don't get added.

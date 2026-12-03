@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_METRICS_PERSISTENT_SYSTEM_PROFILE_H_
 #define COMPONENTS_METRICS_PERSISTENT_SYSTEM_PROFILE_H_
 
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -19,6 +20,11 @@ class PersistentMemoryAllocator;
 }  // namespace base
 
 namespace metrics {
+
+// Returns true when `graphics` contains initialized GPU info (a non-zero
+// adapter vendor ID or a non-empty GL vendor string).
+bool HasInitializedGpuInfo(
+    const SystemProfileProto::Hardware::Graphics& graphics);
 
 // Manages a copy of the system profile inside persistent memory segments.
 class PersistentSystemProfile {
@@ -46,6 +52,10 @@ class PersistentSystemProfile {
   void SetSystemProfile(const std::string& serialized_profile, bool complete);
   void SetSystemProfile(const SystemProfileProto& profile, bool complete);
 
+  // Records GPU info that became available after the startup profile was saved.
+  // Applied on recovery only when the base profile lacks initialized GPU info.
+  void RecordGpuInfo(const SystemProfileProto::Hardware::Graphics& gpu_info);
+
   // Records the existence of a field trial.
   void AddFieldTrial(std::string_view trial, std::string_view group);
 
@@ -72,6 +82,7 @@ class PersistentSystemProfile {
     kUnusedSpace = 0,  // The default value for empty memory.
     kSystemProfileProto,
     kFieldTrialInfo,
+    kGpuInfo,
   };
 
   // A class for managing record allocations inside a persistent memory segment.
@@ -153,6 +164,10 @@ class PersistentSystemProfile {
   // The list of registered persistent allocators, described by RecordAllocator
   // instances.
   std::vector<RecordAllocator> allocators_;
+
+  // Serialized SystemProfileProto::Hardware::Graphics from the latest
+  // RecordGpuInfo() call, replayed across incomplete profile rewrites.
+  std::string serialized_gpu_info_;
 
   // Indicates if a complete profile has been stored to all allocators.
   bool all_have_complete_profile_ = false;

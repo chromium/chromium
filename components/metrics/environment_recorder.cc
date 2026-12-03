@@ -7,6 +7,7 @@
 #include "base/base64.h"
 #include "base/strings/string_number_conversions.h"
 #include "components/metrics/metrics_pref_names.h"
+#include "components/metrics/persistent_system_profile.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "crypto/obsolete/sha1.h"
@@ -44,6 +45,24 @@ std::string EnvironmentRecorder::SerializeAndRecordEnvironmentToPrefs(
   }
 
   return serialized_system_profile;
+}
+
+bool EnvironmentRecorder::RecordGpuInfoToPrefsIfNeeded(
+    const SystemProfileProto::Hardware::Graphics& gpu_info) {
+  if (!HasInitializedGpuInfo(gpu_info)) {
+    return false;
+  }
+
+  SystemProfileProto system_profile;
+  if (!LoadEnvironmentFromPrefs(&system_profile)) {
+    return false;
+  }
+  if (HasInitializedGpuInfo(system_profile.hardware().gpu())) {
+    return false;
+  }
+
+  *system_profile.mutable_hardware()->mutable_gpu() = gpu_info;
+  return !SerializeAndRecordEnvironmentToPrefs(system_profile).empty();
 }
 
 bool EnvironmentRecorder::LoadEnvironmentFromPrefs(

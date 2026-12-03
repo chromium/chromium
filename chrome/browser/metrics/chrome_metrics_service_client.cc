@@ -96,6 +96,7 @@
 #include "components/metrics/net/network_metrics_provider.h"
 #include "components/metrics/persistent_histograms.h"
 #include "components/metrics/persistent_synthetic_trial_observer.h"
+#include "components/metrics/persistent_system_profile.h"
 #include "components/metrics/sampling_metrics_provider.h"
 #include "components/metrics/stability_metrics_helper.h"
 #include "components/metrics/structured/structured_metrics_features.h"  // nogncheck
@@ -842,7 +843,8 @@ void ChromeMetricsServiceClient::RegisterMetricsServiceProviders() {
           local_state, std::make_unique<ChromeMetricsExtensionsHelper>()));
 
   metrics_service_->RegisterMetricsProvider(
-      std::make_unique<metrics::GPUMetricsProvider>());
+      std::make_unique<metrics::GPUMetricsProvider>(
+          metrics::GlobalPersistentSystemProfile::GetInstance(), local_state));
 
   metrics_service_->RegisterMetricsProvider(
       std::make_unique<metrics::RenderingPerfMetricsProvider>());

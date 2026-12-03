@@ -73,5 +73,52 @@ TEST_F(EnvironmentRecorderTest, LoadEnvironmentFromPrefs) {
   }
 }
 
-}   // namespace
+TEST_F(EnvironmentRecorderTest, RecordGpuInfoToPrefsIfNeeded) {
+  EnvironmentRecorder recorder(&prefs_);
+
+  SystemProfileProto::Hardware::Graphics discovered_gpu;
+  discovered_gpu.set_vendor_id(0x8086);
+  discovered_gpu.set_device_id(0x46a6);
+  discovered_gpu.set_driver_version("31.0.101.5186");
+  discovered_gpu.set_gl_vendor("Google Inc. (Intel)");
+  discovered_gpu.set_gl_renderer("ANGLE (Intel)");
+
+  // Does nothing when no base system profile has been saved yet.
+  EXPECT_FALSE(recorder.RecordGpuInfoToPrefsIfNeeded(discovered_gpu));
+
+  // Save a startup system profile with no GPU submessage (matching
+  // GPUMetricsProvider::ProvideSystemProfileMetricsNormal() before GPU init).
+  SystemProfileProto startup_profile;
+  startup_profile.set_app_version("130.0.0.0");
+  startup_profile.mutable_hardware()->set_cpu_architecture("x86_64");
+  ASSERT_FALSE(
+      recorder.SerializeAndRecordEnvironmentToPrefs(startup_profile).empty());
+
+  // Uninitialized GPU updates are ignored.
+  SystemProfileProto::Hardware::Graphics empty_gpu;
+  EXPECT_FALSE(recorder.RecordGpuInfoToPrefsIfNeeded(empty_gpu));
+
+  // Discovered GPU info updates the saved profile and preserves its hash and
+  // non-GPU fields.
+  EXPECT_TRUE(recorder.RecordGpuInfoToPrefsIfNeeded(discovered_gpu));
+
+  SystemProfileProto loaded;
+  ASSERT_TRUE(recorder.LoadEnvironmentFromPrefs(&loaded));
+  EXPECT_EQ("130.0.0.0", loaded.app_version());
+  EXPECT_EQ("x86_64", loaded.hardware().cpu_architecture());
+  EXPECT_EQ(0x8086U, loaded.hardware().gpu().vendor_id());
+  EXPECT_EQ(0x46a6U, loaded.hardware().gpu().device_id());
+  EXPECT_EQ("31.0.101.5186", loaded.hardware().gpu().driver_version());
+  EXPECT_EQ("Google Inc. (Intel)", loaded.hardware().gpu().gl_vendor());
+  EXPECT_EQ("ANGLE (Intel)", loaded.hardware().gpu().gl_renderer());
+
+  // Does not overwrite a saved profile that already has initialized GPU info.
+  SystemProfileProto::Hardware::Graphics later_gpu;
+  later_gpu.set_gl_vendor("Google Inc. (NVIDIA)");
+  EXPECT_FALSE(recorder.RecordGpuInfoToPrefsIfNeeded(later_gpu));
+  ASSERT_TRUE(recorder.LoadEnvironmentFromPrefs(&loaded));
+  EXPECT_EQ("Google Inc. (Intel)", loaded.hardware().gpu().gl_vendor());
+}
+
+}  // namespace
 }  // namespace metrics

@@ -56,6 +56,7 @@
 #include "components/metrics/net/network_metrics_provider.h"
 #include "components/metrics/persistent_histograms.h"
 #include "components/metrics/persistent_synthetic_trial_observer.h"
+#include "components/metrics/persistent_system_profile.h"
 #include "components/metrics/sampling_metrics_provider.h"
 #include "components/metrics/stability_metrics_helper.h"
 #include "components/metrics/startup_visibility.h"
@@ -427,8 +428,11 @@ void AwMetricsServiceClient::RegisterMetricsProvidersAndInitState() {
   metrics_service_->RegisterMetricsProvider(
       std::make_unique<metrics::DriveMetricsProvider>(
           base::DIR_ANDROID_APP_DATA, local_state_));
+  // WebView does not persist the saved system profile in Local State.
+  // Refresh only the profile in the persistent histogram allocator.
   metrics_service_->RegisterMetricsProvider(
-      std::make_unique<metrics::GPUMetricsProvider>());
+      std::make_unique<metrics::GPUMetricsProvider>(
+          metrics::GlobalPersistentSystemProfile::GetInstance()));
   metrics_service_->RegisterMetricsProvider(
       std::make_unique<metrics::SamplingMetricsProvider>(
           GetUnfilteredSampleRatePerMille()));
