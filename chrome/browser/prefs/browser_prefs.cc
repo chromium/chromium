@@ -2916,6 +2916,14 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
   // active; obsolete per-account prefs are cleaned up internally within it.
   SigninPrefs(*profile_prefs).MigrateObsoleteSigninPrefs();
 
+#if BUILDFLAG(IS_ANDROID)
+  // Do not remove: `android::MigrateSharedPreferencesToProfilePrefs()` should
+  // remain active; obsolete SharedPreferences migrations are added and removed
+  // within it.
+  ::android::MigrateSharedPreferencesToProfilePrefs(profile_prefs,
+                                                    profile_path);
+#endif  // BUILDFLAG(IS_ANDROID)
+
   // Added 10/2025.
   profile_prefs->ClearPref(kSessionRestoreTurnOffFromRestartInfoBarTimesShown);
   profile_prefs->ClearPref(kSessionRestoreTurnOffFromSessionInfoBarTimesShown);

@@ -5,6 +5,9 @@
 #ifndef BASE_ANDROID_SHARED_PREFERENCES_SHARED_PREFERENCES_MANAGER_H_
 #define BASE_ANDROID_SHARED_PREFERENCES_SHARED_PREFERENCES_MANAGER_H_
 
+#include <cstdint>
+#include <string>
+
 #include "base/android/jni_android.h"
 #include "base/base_export.h"
 #include "base/memory/raw_ptr.h"
@@ -25,10 +28,15 @@ class BASE_EXPORT SharedPreferencesManager {
   bool ReadBoolean(const std::string& shared_preference_key,
                    bool default_value);
   int ReadInt(const std::string& shared_preference_key, int default_value);
+  int64_t ReadLong(const std::string& shared_preference_key,
+                   int64_t default_value);
   std::string ReadString(const std::string& shared_preference_key,
                          const std::string& default_value);
   void WriteString(const std::string& shared_preference_key,
                    const std::string& value);
+  void WriteBoolean(const std::string& shared_preference_key, bool value);
+  void WriteInt(const std::string& shared_preference_key, int value);
+  void WriteLong(const std::string& shared_preference_key, int64_t value);
 
  private:
   ScopedJavaLocalRef<jobject> java_obj_;

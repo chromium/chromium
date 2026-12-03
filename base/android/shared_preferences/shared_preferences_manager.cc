@@ -48,6 +48,13 @@ int SharedPreferencesManager::ReadInt(const std::string& shared_preference_key,
       env_, java_obj_, shared_preference_key, default_value);
 }
 
+int64_t SharedPreferencesManager::ReadLong(
+    const std::string& shared_preference_key,
+    int64_t default_value) {
+  return Java_SharedPreferencesManager_readLong(
+      env_, java_obj_, shared_preference_key, default_value);
+}
+
 std::string SharedPreferencesManager::ReadString(
     const std::string& shared_preference_key,
     const std::string& default_value) {
@@ -60,6 +67,27 @@ void SharedPreferencesManager::WriteString(
     const std::string& value) {
   Java_SharedPreferencesManager_writeString(env_, java_obj_,
                                             shared_preference_key, value);
+}
+
+void SharedPreferencesManager::WriteBoolean(
+    const std::string& shared_preference_key,
+    bool value) {
+  Java_SharedPreferencesManager_writeBoolean(env_, java_obj_,
+                                             shared_preference_key, value);
+}
+
+void SharedPreferencesManager::WriteInt(
+    const std::string& shared_preference_key,
+    int value) {
+  Java_SharedPreferencesManager_writeInt(env_, java_obj_, shared_preference_key,
+                                         value);
+}
+
+void SharedPreferencesManager::WriteLong(
+    const std::string& shared_preference_key,
+    int64_t value) {
+  Java_SharedPreferencesManager_writeLong(env_, java_obj_,
+                                          shared_preference_key, value);
 }
 
 }  // namespace base::android

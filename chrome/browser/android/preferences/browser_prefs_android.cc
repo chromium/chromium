@@ -26,4 +26,15 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(prefs::kDesktopSiteWindowSettingEnabled, false);
 }
 
+void MigrateSharedPreferencesToProfilePrefs(
+    PrefService* profile_prefs,
+    const base::FilePath& profile_path) {
+  // Add migrations here, e.g.:
+  //   // Added MM/YYYY.
+  //   shared_preferences::MigrateSharedPreferenceToInitialProfilePref(
+  //       profile_prefs, profile_path, "Chrome.Feature.Key",
+  //       prefs::kFeatureKey,
+  //       shared_preferences::SharedPreferenceType::kBoolean);
+}
+
 }  // namespace android

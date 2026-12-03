@@ -455,7 +455,8 @@ public class SharedPreferencesManager {
      * @param key The name of the preference to modify.
      * @param value The new value for the preference.
      */
-    public void writeInt(String key, int value) {
+    @CalledByNative
+    public void writeInt(@JniType("std::string") String key, int value) {
         checkIsKeyInUse(key);
         writeIntUnchecked(key, value);
     }
@@ -544,7 +545,8 @@ public class SharedPreferencesManager {
      * @param key The name of the preference to modify.
      * @param value The new value for the preference.
      */
-    public void writeLong(String key, long value) {
+    @CalledByNative
+    public void writeLong(@JniType("std::string") String key, long value) {
         SharedPreferences.Editor ed = getEditor();
         ed.putLong(key, value);
         ed.apply();
@@ -580,7 +582,8 @@ public class SharedPreferencesManager {
      * @param defaultValue The default value to return if there's no value stored.
      * @return The value of the preference if stored; defaultValue otherwise.
      */
-    public long readLong(String key, long defaultValue) {
+    @CalledByNative
+    public long readLong(@JniType("std::string") String key, long defaultValue) {
         checkIsKeyInUse(key);
         return getSharedPrefs().getLong(key, defaultValue);
     }
@@ -740,7 +743,8 @@ public class SharedPreferencesManager {
      * @param key The name of the preference to modify.
      * @param value The new value for the preference.
      */
-    public void writeBoolean(String key, boolean value) {
+    @CalledByNative
+    public void writeBoolean(@JniType("std::string") String key, boolean value) {
         SharedPreferences.Editor ed = getEditor();
         ed.putBoolean(key, value);
         ed.apply();

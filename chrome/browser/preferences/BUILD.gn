@@ -50,6 +50,7 @@ android_library("pref_service_java") {
 # target for each pref file.
 java_cpp_strings("java_pref_names_srcjar") {
   sources = [
+    "//chrome/browser/android/preferences/pref_names.h",
     "//chrome/browser/first_run/android/first_run_prefs.cc",
     "//chrome/browser/new_tab_page/prefs/ntp_pref_names.h",
     "//chrome/browser/ttc/core/prefs.h",

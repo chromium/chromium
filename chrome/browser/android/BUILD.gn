@@ -405,6 +405,10 @@ if (is_android) {
     ]
   }
 
+  source_set("pref_names") {
+    sources = [ "preferences/pref_names.h" ]
+  }
+
   source_set("settings_navigation_helper") {
     sources = [ "preferences/autofill/settings_navigation_helper.cc" ]
     public = [ "preferences/autofill/settings_navigation_helper.h" ]
@@ -711,6 +715,7 @@ if (is_android) {
       ":media_state_observer",
       ":oom_intervention",
       ":policy_auditor_bridge",
+      ":pref_names",
       ":profile_key_startup_accessor",
       ":profile_token",
       ":sensitivity_data_proto",
@@ -1278,6 +1283,7 @@ source_set("unit_tests") {
     "oom_intervention/near_oom_reduction_message_delegate_unittest.cc",
     "oom_intervention/oom_intervention_decider_unittest.cc",
     "persisted_tab_data/leveldb_persisted_tab_data_storage_android_factory_unittest.cc",
+    "preferences/shared_preferences_migrator_android_unittest.cc",
     "recently_closed_tabs_bridge_unittest.cc",
     "rlz/rlz_ping_handler_unittest.cc",
     "search_permissions/search_permissions_service_unittest.cc",
@@ -1316,6 +1322,7 @@ source_set("unit_tests") {
     "//chrome/browser/password_manager/factories",
     "//chrome/browser/permissions",
     "//chrome/browser/persisted_state_db",
+    "//chrome/browser/preferences:android",
     "//chrome/browser/prefs:util",
     "//chrome/browser/profiles:profile_manager",
     "//chrome/browser/renderer_host",
@@ -1358,6 +1365,8 @@ source_set("unit_tests") {
     "//components/password_manager/core/browser:test_support",
     "//components/password_manager/core/browser/password_store:test_support",
     "//components/pdf/common:constants",
+    "//components/prefs",
+    "//components/prefs:test_support",
     "//components/search_engines",
     "//components/sessions",
     "//components/sessions:session_id",
