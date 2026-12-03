@@ -16,6 +16,9 @@ crash_reporter::CrashKeyString<16> npu_device_id("npu-devid");
 #if !BUILDFLAG(IS_ANDROID)
 crash_reporter::CrashKeyString<16> gpu_count("gpu_count");
 crash_reporter::CrashKeyString<16> npu_count("npu_count");
+#else
+crash_reporter::CrashKeyString<8> gpu_uid_in_isolated_range(
+    "gpu-uid-in-isolated-range");
 #endif  // !BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(IS_WIN)
 crash_reporter::CrashKeyString<16> gpu_sub_sys_id("gpu-subid");

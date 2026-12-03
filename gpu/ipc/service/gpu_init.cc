@@ -84,6 +84,8 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
+#include "base/process/process_info.h"
+#include "gpu/config/gpu_crash_keys.h"
 #include "ui/gfx/android/android_surface_control_compat.h"
 #endif
 
@@ -446,6 +448,10 @@ bool GpuInitLegacy::InitializeAndStartSandbox(
     crash_key.Set(
         command_line->GetSwitchValueASCII(switches::kGpuRecentCrashCount));
   }
+#if BUILDFLAG(IS_ANDROID)
+  crash_keys::gpu_uid_in_isolated_range.Set(
+      base::IsCurrentProcessUidInIsolatedRange() ? "true" : "false");
+#endif  // BUILDFLAG(IS_ANDROID)
   // Blocklist decisions based on basic GPUInfo may not be final. It might
   // need more context based GPUInfo. In such situations, switching to
   // SwiftShader needs to wait until creating a context.

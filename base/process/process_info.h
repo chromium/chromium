@@ -50,6 +50,13 @@ BASE_EXPORT bool IsCurrentProcessSelfResponsible();
 BASE_EXPORT bool DoesResponsibleProcessHaveBluetoothMetadata();
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+// Returns true if the current process's UID falls in the hard-coded Android
+// isolated process UID range (app IDs 90000-99999 within each user's 100000 UID
+// range, matching android.os.Process.isIsolatedUid). Does not use JNI.
+BASE_EXPORT bool IsCurrentProcessUidInIsolatedRange();
+#endif  // BUILDFLAG(IS_ANDROID)
+
 }  // namespace base
 
 #endif  // BASE_PROCESS_PROCESS_INFO_H_

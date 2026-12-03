@@ -12,9 +12,8 @@
 #include "sandbox/policy/switches.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include <unistd.h>
-
 #include "base/android/jni_android.h"
+#include "base/process/process_info.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -98,11 +97,7 @@ bool Sandbox::IsProcessSandboxed() {
   }
 
   // Fallback for javaless processes where JVM is not initialized.
-  // Check the UID range matching Android's Process.isIsolatedUid
-  // implementation.
-  uid_t uid = getuid();
-  uid_t app_id = uid % 100000;
-  return (app_id >= 90000 && app_id <= 99999);
+  return base::IsCurrentProcessUidInIsolatedRange();
 #elif BUILDFLAG(IS_FUCHSIA)
   // TODO(crbug.com/40126761): Figure out what to do here. Process
   // launching controls the sandbox and there are no ambient capabilities, so
