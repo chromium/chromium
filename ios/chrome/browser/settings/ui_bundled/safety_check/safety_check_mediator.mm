@@ -1106,24 +1106,19 @@ void ResetSettingsCheckItem(SettingsCheckItem* item) {
 
 // Performs the Safe Browsing check and triggers the display update/
 - (void)checkAndReconfigureSafeBrowsingState {
-  if (!self.safeBrowsingPreferenceManaged) {
-    if (self.safeBrowsingPreference.value) {
-      self.safeBrowsingCheckRowState = SafeBrowsingCheckRowStateSafe;
-      base::UmaHistogramEnumeration(kSafetyCheckMetricsSafeBrowsing,
-                                    safety_check::SafeBrowsingStatus::kEnabled);
-    } else {
-      self.safeBrowsingCheckRowState = SafeBrowsingCheckRowStateUnsafe;
-      base::UmaHistogramEnumeration(
-          kSafetyCheckMetricsSafeBrowsing,
-          safety_check::SafeBrowsingStatus::kDisabled);
-    }
-  }
-  if (self.safeBrowsingCheckRowState == SafeBrowsingCheckRowStateUnsafe &&
-      self.safeBrowsingPreferenceManaged) {
+  if (self.safeBrowsingPreference.value) {
+    self.safeBrowsingCheckRowState = SafeBrowsingCheckRowStateSafe;
+    base::UmaHistogramEnumeration(kSafetyCheckMetricsSafeBrowsing,
+                                  safety_check::SafeBrowsingStatus::kEnabled);
+  } else if (self.safeBrowsingPreferenceManaged) {
     self.safeBrowsingCheckRowState = SafeBrowsingCheckRowStateManaged;
     base::UmaHistogramEnumeration(
         kSafetyCheckMetricsSafeBrowsing,
         safety_check::SafeBrowsingStatus::kDisabledByAdmin);
+  } else {
+    self.safeBrowsingCheckRowState = SafeBrowsingCheckRowStateUnsafe;
+    base::UmaHistogramEnumeration(kSafetyCheckMetricsSafeBrowsing,
+                                  safety_check::SafeBrowsingStatus::kDisabled);
   }
 
   [self reconfigureSafeBrowsingCheckItem];

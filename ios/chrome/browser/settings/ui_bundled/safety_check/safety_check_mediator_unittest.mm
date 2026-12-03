@@ -15,6 +15,7 @@
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/values.h"
 #import "components/affiliations/core/browser/fake_affiliation_service.h"
 #import "components/keyed_service/core/service_access_type.h"
 #import "components/password_manager/core/browser/password_form.h"
@@ -468,6 +469,57 @@ TEST_F(SafetyCheckMediatorTest, SafeBrowsingManagedUI) {
       mediator_.safeBrowsingCheckItem.detailText,
       GetNSString(IDS_IOS_SETTINGS_SAFETY_CHECK_SAFE_BROWSING_MANAGED_DESC));
   EXPECT_FALSE(mediator_.safeBrowsingCheckItem.infoButtonHidden);
+}
+
+TEST_F(SafetyCheckMediatorTest,
+       SafeBrowsingManagedDisabledReturnsManagedState) {
+  [mediator_ disconnect];
+  pref_service_->SetManagedPref(prefs::kSafeBrowsingEnabled,
+                                base::Value(false));
+  mediator_ = [[SafetyCheckMediator alloc]
+      initWithUserPrefService:pref_service_.get()
+             localPrefService:local_pref_service_
+         passwordCheckManager:password_check_
+                  authService:auth_service_
+                  syncService:syncService()
+                     referrer:password_manager::PasswordCheckReferrer::
+                                  kSafetyCheck];
+  base::HistogramTester histogram_tester;
+  mediator_.safeBrowsingCheckRowState = SafeBrowsingCheckRowStateRunning;
+  EXPECT_EQ(mediator_.safeBrowsingCheckRowState,
+            SafeBrowsingCheckRowStateRunning);
+
+  [mediator_ checkAndReconfigureSafeBrowsingState];
+
+  EXPECT_EQ(mediator_.safeBrowsingCheckRowState,
+            SafeBrowsingCheckRowStateManaged);
+  histogram_tester.ExpectUniqueSample(
+      kSafetyCheckMetricsSafeBrowsing,
+      safety_check::SafeBrowsingStatus::kDisabledByAdmin, 1);
+}
+
+TEST_F(SafetyCheckMediatorTest, SafeBrowsingManagedEnabledReturnsSafeState) {
+  [mediator_ disconnect];
+  pref_service_->SetManagedPref(prefs::kSafeBrowsingEnabled, base::Value(true));
+  mediator_ = [[SafetyCheckMediator alloc]
+      initWithUserPrefService:pref_service_.get()
+             localPrefService:local_pref_service_
+         passwordCheckManager:password_check_
+                  authService:auth_service_
+                  syncService:syncService()
+                     referrer:password_manager::PasswordCheckReferrer::
+                                  kSafetyCheck];
+  base::HistogramTester histogram_tester;
+  mediator_.safeBrowsingCheckRowState = SafeBrowsingCheckRowStateRunning;
+  EXPECT_EQ(mediator_.safeBrowsingCheckRowState,
+            SafeBrowsingCheckRowStateRunning);
+
+  [mediator_ checkAndReconfigureSafeBrowsingState];
+
+  EXPECT_EQ(mediator_.safeBrowsingCheckRowState, SafeBrowsingCheckRowStateSafe);
+  histogram_tester.ExpectUniqueSample(
+      kSafetyCheckMetricsSafeBrowsing,
+      safety_check::SafeBrowsingStatus::kEnabled, 1);
 }
 
 #pragma mark - Password check tests
