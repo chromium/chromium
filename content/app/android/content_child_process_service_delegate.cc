@@ -21,7 +21,6 @@
 #include "gpu/ipc/common/gpu_surface_lookup.h"
 #include "ui/gl/android/scoped_java_surface.h"
 #include "ui/gl/android/scoped_java_surface_control.h"
-#include "ui/gl/android/surface_texture.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_app_jni/ContentChildProcessServiceDelegate_jni.h"

@@ -411,8 +411,6 @@ component("gl") {
       "android/scoped_java_surface.h",
       "android/scoped_java_surface_control.cc",
       "android/scoped_java_surface_control.h",
-      "android/surface_texture.cc",
-      "android/surface_texture.h",
       "gl_surface_egl_surface_control.cc",
       "gl_surface_egl_surface_control.h",
     ]

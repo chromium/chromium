@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "base/check.h"
-#include "ui/gl/android/surface_texture.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/gl/surface_jni_headers/Surface_jni.h"
@@ -25,15 +24,6 @@ ScopedJavaSurface::ScopedJavaSurface(
     : auto_release_(auto_release), j_surface_(surface) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(env->IsInstanceOf(surface.obj(), android_view_Surface_clazz(env)));
-}
-
-ScopedJavaSurface::ScopedJavaSurface(const SurfaceTexture* surface_texture) {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> tmp(
-      JNI_Surface::Java_Surface_Constructor__android_graphics_SurfaceTexture(
-          env, surface_texture->j_surface_texture()));
-  DCHECK(!tmp.is_null());
-  j_surface_.Reset(tmp);
 }
 
 ScopedJavaSurface::ScopedJavaSurface(ScopedJavaSurface&& rvalue) {
