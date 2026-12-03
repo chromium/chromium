@@ -1,5 +1,6 @@
 include_rules = [
   "+content/public",
+  "+crypto/hash.h",
   "+mojo/public",
   "+net",
   "+services/network/public/mojom/content_security_policy.mojom.h",

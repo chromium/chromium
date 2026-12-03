@@ -28,6 +28,7 @@ if (use_blink) {
       "//base",
       "//components/content_settings/core/browser",
       "//content/public/browser",
+      "//crypto",
       "//services/service_manager/public/cpp",
       "//ui/webui/resources:resources_grit",
     ]
@@ -75,6 +76,24 @@ if (use_blink) {
       "//base",
       "//content/public/browser",
       "//content/test:test_support",
+    ]
+  }
+
+  # Included in //chrome/test:unit_tests so it can depend on //content.
+  source_set("unit_tests") {
+    testonly = true
+
+    sources = [ "webui_util_unittest.cc" ]
+
+    deps = [
+      ":webui",
+      "//base",
+      "//content/public/browser",
+      "//services/network/public/mojom:mojom_content_security_policy",
+      "//testing/gmock",
+      "//testing/gtest",
+      "//ui/base",
+      "//ui/base:test_support",
     ]
   }
 }  # !is_ios

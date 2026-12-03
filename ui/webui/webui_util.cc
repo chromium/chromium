@@ -5,15 +5,20 @@
 #include "ui/webui/webui_util.h"
 
 #include <string>
+#include <string_view>
 
+#include "base/base64.h"
+#include "base/check_op.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "build/build_config.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "content/public/common/url_constants.h"
+#include "crypto/hash.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/webui/resources/grit/webui_resources.h"
@@ -24,11 +29,24 @@
 
 namespace webui {
 
+namespace {
+
+std::string_view GetScheme(content::WebUIDataSource* source) {
+  return base::StartsWith(source->GetSource(),
+                          content::kChromeUIUntrustedScheme)
+             ? content::kChromeUIUntrustedScheme
+             : content::kChromeUIScheme;
+}
+
+std::string GetBaseScriptSrc(std::string_view scheme) {
+  return base::StrCat(
+      {"script-src ", scheme, "://resources ", scheme, "://webui-test 'self'"});
+}
+
+}  // namespace
+
 void SetJSModuleDefaults(content::WebUIDataSource* source) {
-  std::string scheme =
-      base::StartsWith(source->GetSource(), content::kChromeUIUntrustedScheme)
-          ? content::kChromeUIUntrustedScheme
-          : content::kChromeUIScheme;
+  std::string scheme(GetScheme(source));
   // Set the default src to 'self' only. Generally necessary overrides are set
   // below. Additional overrides should generally be added for individual
   // data sources only.
@@ -59,8 +77,7 @@ void SetJSModuleDefaults(content::WebUIDataSource* source) {
   // for all UIs.
   source->OverrideContentSecurityPolicy(
       network::mojom::CSPDirectiveName::ScriptSrc,
-      base::StringPrintf("script-src %s://resources %s://webui-test 'self';",
-                         scheme.c_str(), scheme.c_str()));
+      base::StrCat({GetBaseScriptSrc(scheme), ";"}));
   // Allow loading fonts from //resources.
   source->OverrideContentSecurityPolicy(
       network::mojom::CSPDirectiveName::FontSrc,
@@ -88,6 +105,7 @@ void SetupWebUIDataSource(content::WebUIDataSource* source,
                           int default_resource) {
   SetJSModuleDefaults(source);
   EnableTrustedTypesCSP(source);
+  EnableImportMapCSP(source, default_resource);
   source->AddResourcePaths(resources);
   source->SetDefaultResource(default_resource);
 }
@@ -102,6 +120,31 @@ void EnableTrustedTypesCSP(content::WebUIDataSource* source) {
   source->OverrideContentSecurityPolicy(
       network::mojom::CSPDirectiveName::TrustedTypes,
       base::StrCat({kDefaultTrustedTypesPolicies, ";"}));
+}
+
+void EnableImportMapCSP(content::WebUIDataSource* source,
+                        int html_resource_id) {
+  std::string html =
+      ui::ResourceBundle::GetSharedInstance().LoadDataResourceString(
+          html_resource_id);
+  static constexpr std::string_view kStartTag = "<script type=\"importmap\">";
+  static constexpr std::string_view kEndTag = "</script>";
+  size_t start = html.find(kStartTag);
+  if (start == std::string::npos) {
+    return;
+  }
+  start += kStartTag.size();
+  size_t end = html.find(kEndTag, start);
+  CHECK_NE(end, std::string::npos);
+
+  std::string_view script_content =
+      std::string_view(html).substr(start, end - start);
+  std::string hash_base64 =
+      base::Base64Encode(crypto::hash::Sha256(script_content));
+  source->OverrideContentSecurityPolicy(
+      network::mojom::CSPDirectiveName::ScriptSrc,
+      base::StrCat({GetBaseScriptSrc(GetScheme(source)), " 'sha256-",
+                    hash_base64, "';"}));
 }
 
 void AddLocalizedString(content::WebUIDataSource* source,

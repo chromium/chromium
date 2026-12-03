@@ -793,25 +793,28 @@ rules described earlier.
 
 Under the cover, build_webui() defines the following targets
 
- 1. `preprocess_if_expr("preprocess_ts_files")`
- 2. `preprocess_if_expr("preprocess_html_css_files")`
- 3. `create_js_source_maps("create_source_maps")`
- 4. `html_to_wrapper("html_wrapper_files")`
- 5. `css_to_wrapper("css_wrapper_files")`
- 6. `copy("copy_mojo")`
- 7. `webui_path_mappings("build_path_map")`
- 8. `ts_library("build_ts")`
- 9. `eslint_ts("lint_ts")`
-10. `stylelint("lint_css")`
-11. `group("lint")`
-12. `merge_js_source_maps("merge_source_maps")`
-13. `bundle_js("build_bundle")`
-14. `minify_js("build_min_js")`
-15. `generate_code_cache("build_code_cache")`
-16. `generate_grd("build_grd")`
-17. `generate_grd("build_grdp")`
-18. `grit("resources")`
-19. `generate_zip("build_zip")`
+ 1. `preprocess_if_expr("preprocess_entrypoint_html_files")`
+ 2. `generate_import_map("generate_import_map")`
+ 3. `preprocess_if_expr("preprocess_static_files")`
+ 4. `preprocess_if_expr("preprocess_ts_files")`
+ 5. `preprocess_if_expr("preprocess_html_css_files")`
+ 6. `create_js_source_maps("create_source_maps")`
+ 7. `html_to_wrapper("html_wrapper_files")`
+ 8. `css_to_wrapper("css_wrapper_files")`
+ 9. `copy("copy_mojo")`
+10. `webui_path_mappings("build_path_map")`
+11. `ts_library("build_ts")`
+12. `eslint_ts("lint_ts")`
+13. `stylelint("lint_css")`
+14. `group("lint")`
+15. `merge_js_source_maps("merge_source_maps")`
+16. `bundle_js("build_bundle")`
+17. `minify_js("build_min_js")`
+18. `generate_code_cache("build_code_cache")`
+19. `generate_grd("build_grd")`
+20. `generate_grd("build_grdp")`
+21. `grit("resources")`
+22. `generate_zip("build_zip")`
 
 Some targets are only conditionally defined based on `build_webui()` input
 parameters.
@@ -829,6 +832,15 @@ generated `.code_cache` files.
 ```
 
 List of files params:
+entrypoint_html_files: Optional parameter (required when |mojo_deps| is
+                       specified and |generate_grdp| is false). List of
+                       entrypoint HTML files for the WebUI. Preprocessed via
+                       preprocess_if_expr() and passed to generate_import_map()
+                       to inject an import map (and generate test_loader.html).
+                       Cannot be used when |generate_grdp| is true or when
+                       |grd_resource_path_prefix| is set, and must not overlap
+                       with |static_files|.
+
 static_files: Optional parameter. List of
               1) non Web Component HTML/CSS files (don't confuse with
                  |css_files| below). These are passed to preprocess_if_expr()
@@ -874,6 +886,16 @@ mojo_base_path: Specifies the directory under which Mojo files will be served at
                 Example: Passing 'mojom-webui' would result in Mojo files being
                 served from
                 'chrome://<webui_name>/mojom-webui/foo.mojom-webui.js'.
+
+mojo_deps: List of webui_mojo_library() targets for mojom targets using
+           `webui_module_path = "REPO_PATHS"`. Automatically wires TypeScript
+           dependencies, path mappings, Rollup external paths (when bundled),
+           import map entries (when unbundled), and GRD resources (for unbundled
+           non-grdp builds) for the specified libraries and their transitive
+           Mojo dependencies. Mutually exclusive with |mojo_files|,
+           |mojo_files_deps|, |mojo_base_path|, and |generate_zip|. When
+           |generate_grdp| is false, requires |entrypoint_html_files| and cannot
+           be used with |grd_resource_path_prefix|. Optional parameter.
 
 TypeScript (ts_library()) related params:
 ts_composite: See |composite| in ts_library(). Defaults to false, optional.
@@ -1061,6 +1083,8 @@ ts_composite: See |composite| in ts_library(). Defaults to false, optional.
 ts_definitions: See |definitions| in ts_library(). Optional parameter.
 ts_deps: See |deps| in ts_library(). Required parameter.
 ts_path_mappings: See |path_mappings| in ts_library(). Optional parameter.
+mojo_deps: List of webui_mojo_library() targets used by the tests. Optional
+           parameter.
 
 Grit (generate_grd()) related params:
 resource_path_prefix: See |resource_path_prefix| in generate_grd(). Optional

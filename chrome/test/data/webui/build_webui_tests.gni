@@ -128,6 +128,33 @@ template("build_webui_tests") {
     if (defined(invoker.ts_deps)) {
       deps += invoker.ts_deps
     }
+    if (defined(invoker.mojo_deps)) {
+      assert(invoker.mojo_deps != [], "mojo_deps cannot be empty.")
+      assert(!defined(invoker.mojo_files) && !defined(invoker.mojo_files_deps),
+             "mojo_deps cannot be used with mojo_files or mojo_files_deps.")
+      has_shared_mojo_dep = false
+      if (defined(invoker.ts_deps)) {
+        foreach(_dep, invoker.ts_deps) {
+          if (get_label_info(_dep, "label_no_toolchain") ==
+              "//ui/webui/resources/mojo:build_ts") {
+            has_shared_mojo_dep = true
+          }
+        }
+      }
+      if (!has_shared_mojo_dep) {
+        deps += [ "//ui/webui/resources/mojo:build_ts" ]
+      }
+      manifest_files = []
+      manifest_deps = invoker.mojo_deps
+      foreach(mojo_lib, invoker.mojo_deps) {
+        mojo_lib_dir = get_label_info(mojo_lib, "dir")
+        mojo_lib_name = get_label_info(mojo_lib, "name")
+        mojo_lib_gen_dir = get_label_info(mojo_lib, "target_gen_dir")
+        deps += [ "${mojo_lib_dir}:${mojo_lib_name}_ts" ]
+        manifest_files +=
+            [ "${mojo_lib_gen_dir}/${mojo_lib_name}_manifest.json" ]
+      }
+    }
     extra_deps = [ ":preprocess" ]
 
     if (defined(invoker.mojo_files)) {

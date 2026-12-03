@@ -18,6 +18,7 @@ import("//ui/webui/resources/tools/bundle_js_excludes.gni")
 import("//ui/webui/resources/tools/eslint_ts.gni")
 import("//ui/webui/resources/tools/generate_code_cache.gni")
 import("//ui/webui/resources/tools/generate_grd.gni")
+import("//ui/webui/resources/tools/generate_import_map.gni")
 import("//ui/webui/resources/tools/generate_zip.gni")
 import("//ui/webui/resources/tools/minify_js.gni")
 import("//ui/webui/resources/tools/stylelint.gni")
@@ -111,7 +112,7 @@ template("build_webui") {
   ### Compute the lists of files that are used across multiple targets.
 
   # At least one of `web_component_files`, `css_files`, `mojo_files`, or
-  # 'ts_files` must be defined. Otherwise, the build rule does not actually
+  # `ts_files` must be defined. Otherwise, the build rule does not actually
   # generate any input for TS compiler.
   assert(has_ts_in_files || defined(invoker.css_files) ||
          defined(invoker.mojo_files))
@@ -170,7 +171,68 @@ template("build_webui") {
     }
   }
 
+  has_shared_mojo_dep = false
+  if (defined(invoker.ts_deps)) {
+    foreach(_dep, invoker.ts_deps) {
+      if (get_label_info(_dep, "label_no_toolchain") ==
+          "//ui/webui/resources/mojo:build_ts") {
+        has_shared_mojo_dep = true
+      }
+    }
+  }
+
+  if (defined(invoker.mojo_deps)) {
+    assert(invoker.mojo_deps != [], "mojo_deps cannot be empty.")
+    assert(
+        !defined(invoker.mojo_files) && !defined(invoker.mojo_files_deps) &&
+            !defined(invoker.mojo_base_path),
+        "mojo_deps cannot be used with mojo_files, mojo_files_deps, or mojo_base_path.")
+
+    # `generate_zip` does not wire `mojo_deps` outputs into its RBE `inputs`.
+    assert(!generate_zip, "mojo_deps cannot be used when generate_zip is true.")
+    if (!generate_grdp) {
+      # Non-grdp targets need an import map to resolve bare repo-relative Mojo
+      # specifiers at runtime. Non-empty `entrypoint_html_files` and
+      # `!defined(grd_resource_path_prefix)` are asserted below.
+      assert(
+          defined(invoker.entrypoint_html_files),
+          "entrypoint_html_files must be specified when mojo_deps is used in a non-grdp target.")
+    }
+    mojo_lib_ts_deps = []
+    if (!has_shared_mojo_dep) {
+      mojo_lib_ts_deps += [ "//ui/webui/resources/mojo:build_ts" ]
+      has_shared_mojo_dep = true
+    }
+    mojo_lib_manifests = []
+    foreach(mojo_lib, invoker.mojo_deps) {
+      mojo_lib_dir = get_label_info(mojo_lib, "dir")
+      mojo_lib_name = get_label_info(mojo_lib, "name")
+      mojo_lib_gen_dir = get_label_info(mojo_lib, "target_gen_dir")
+
+      mojo_lib_ts_deps += [ "${mojo_lib_dir}:${mojo_lib_name}_ts" ]
+      mojo_lib_manifests +=
+          [ "${mojo_lib_gen_dir}/${mojo_lib_name}_manifest.json" ]
+    }
+  }
+
+  all_ts_deps = []
+  if (defined(invoker.ts_deps)) {
+    all_ts_deps += invoker.ts_deps
+  }
+  if (defined(mojo_lib_ts_deps)) {
+    all_ts_deps += mojo_lib_ts_deps
+  }
+  if (!bundle && !defined(invoker.entrypoint_html_files)) {
+    not_needed([ "has_shared_mojo_dep" ])
+  }
+
   if (defined(invoker.static_files)) {
+    if (defined(invoker.entrypoint_html_files)) {
+      assert(filter_include(invoker.static_files,
+                            invoker.entrypoint_html_files) == [],
+             "entrypoint_html_files should not be listed in static_files.")
+    }
+
     # Compute which static_files should be preprocessed.
     non_preprocessed_files_filter = [
       "*.jpg",
@@ -201,16 +263,62 @@ template("build_webui") {
   # Specifically the order in which these targets are executed is:
   #
   #   1) preprocess_if_expr()
-  #   2) create_js_source_maps() (only if `invoker.enable_source_maps=true`)
-  #   3) html_to_wrapper(), css_to_wrapper()
-  #   4) ts_library()
-  #   5) eslint_ts() (only if `invoker.enable_type_aware_eslint_checks=true`)
-  #   6) merge_js_source_maps() (only if `invoker.enable_source_maps=true`)
-  #   7) optimize_webui() (only if invoker.optimize && defined(invoker.optimize_webui_in_files))
-  #   8) minify_js() (only if invoker.optimize && !defined(invoker.optimize_webui_in_files))
-  #   9) generate_grd()
-  #  10) grit()
-  #  11) generate_zip() (only if `invoker.generate_zip=true`)
+  #   2) generate_import_map() (only if `defined(invoker.entrypoint_html_files)`)
+  #   3) create_js_source_maps() (only if `invoker.enable_source_maps=true`)
+  #   4) html_to_wrapper(), css_to_wrapper()
+  #   5) ts_library()
+  #   6) eslint_ts() (only if `invoker.enable_type_aware_eslint_checks=true`)
+  #   7) merge_js_source_maps() (only if `invoker.enable_source_maps=true`)
+  #   8) optimize_webui() (only if invoker.optimize && defined(invoker.optimize_webui_in_files))
+  #   9) minify_js() (only if invoker.optimize && !defined(invoker.optimize_webui_in_files))
+  #  10) generate_grd()
+  #  11) grit()
+  #  12) generate_zip() (only if `invoker.generate_zip=true`)
+
+  if (defined(invoker.entrypoint_html_files)) {
+    assert(!generate_grdp,
+           "entrypoint_html_files cannot be used when generate_grdp is true.")
+    assert(invoker.entrypoint_html_files != [],
+           "entrypoint_html_files cannot be empty.")
+    assert(
+        !defined(invoker.grd_resource_path_prefix),
+        "entrypoint_html_files cannot be used with grd_resource_path_prefix.")
+    preprocessed_entrypoints_dir = "${target_gen_dir}/preprocessed_entrypoints"
+    entrypoints_with_importmap_dir = "${target_gen_dir}/html_with_importmap"
+
+    preprocess_if_expr("preprocess_entrypoint_html_files") {
+      visibility = [ ":generate_import_map" ]
+      defines = preprocessor_defines
+      in_folder = "."
+      if (defined(invoker.in_folder)) {
+        in_folder = invoker.in_folder
+      }
+      out_folder = preprocessed_entrypoints_dir
+      in_files = invoker.entrypoint_html_files
+    }
+
+    generate_import_map("generate_import_map") {
+      visibility = [
+        ":$generate_grd_target_name",
+        ":build_zip",
+      ]
+      in_folder = preprocessed_entrypoints_dir
+      out_folder = entrypoints_with_importmap_dir
+      in_files = invoker.entrypoint_html_files
+      out_manifest = "${target_gen_dir}/generate_import_map_manifest.json"
+      deps = [ ":preprocess_entrypoint_html_files" ]
+      manifest_files = []
+      if (has_shared_mojo_dep) {
+        deps += [ "//ui/webui/resources/mojo:mojo_manifest" ]
+        manifest_files +=
+            [ "$root_gen_dir/ui/webui/resources/mojo/mojo_manifest.json" ]
+      }
+      if (defined(invoker.mojo_deps) && !bundle) {
+        deps += invoker.mojo_deps
+        manifest_files += mojo_lib_manifests
+      }
+    }
+  }
 
   if (defined(invoker.static_files)) {
     preprocess_if_expr("preprocess_static_files") {
@@ -442,9 +550,13 @@ template("build_webui") {
     }
   }
 
-  if (defined(invoker.ts_deps)) {
+  if (all_ts_deps != []) {
     webui_path_mappings("build_path_map") {
-      ts_deps = invoker.ts_deps
+      ts_deps = all_ts_deps
+      if (defined(invoker.mojo_deps)) {
+        manifest_files = mojo_lib_manifests
+        manifest_deps = invoker.mojo_deps
+      }
       visibility = [ ":build_ts" ]
 
       webui_context_type = "relative"
@@ -504,7 +616,7 @@ template("build_webui") {
     }
 
     in_files = all_ts_files
-    if (defined(invoker.ts_deps)) {
+    if (all_ts_deps != []) {
       path_mappings_file = "$target_gen_dir/path_mappings_build_path_map.json"
       extra_deps = [ ":build_path_map" ]
     } else {
@@ -528,10 +640,7 @@ template("build_webui") {
       extra_deps += [ ":css_wrapper_files" ]
     }
 
-    deps = [ "//tools/typescript/definitions:build_ts" ]
-    if (defined(invoker.ts_deps)) {
-      deps += invoker.ts_deps
-    }
+    deps = [ "//tools/typescript/definitions:build_ts" ] + all_ts_deps
 
     definitions = [ "//tools/typescript/definitions/strings.d.ts" ]
     if (defined(invoker.ts_definitions)) {
@@ -717,6 +826,16 @@ template("build_webui") {
       }
 
       deps = [ ":build_ts" ]
+      external_paths_manifests = []
+      if (has_shared_mojo_dep) {
+        deps += [ "//ui/webui/resources/mojo:mojo_manifest" ]
+        external_paths_manifests +=
+            [ "$root_gen_dir/ui/webui/resources/mojo/mojo_manifest.json" ]
+      }
+      if (defined(invoker.mojo_deps)) {
+        deps += invoker.mojo_deps
+        external_paths_manifests += mojo_lib_manifests
+      }
     }
   }
 
@@ -864,6 +983,10 @@ template("build_webui") {
       manifest_files +=
           [ "${target_gen_dir}/preprocess_static_files_manifest.json" ]
     }
+    if (defined(invoker.entrypoint_html_files)) {
+      deps += [ ":generate_import_map" ]
+      manifest_files += [ "$target_gen_dir/generate_import_map_manifest.json" ]
+    }
 
     if (optimize) {
       deps += [ ":build_min_js" ]
@@ -885,6 +1008,11 @@ template("build_webui") {
       deps += [ ":build_ts" ]
       manifest_files +=
           filter_include(get_target_outputs(":build_ts"), [ "*_manifest.json" ])
+    }
+
+    if (defined(invoker.mojo_deps) && !bundle && !generate_grdp) {
+      deps += invoker.mojo_deps
+      manifest_files += mojo_lib_manifests
     }
 
     if (defined(invoker.extra_grdp_deps)) {
@@ -957,6 +1085,10 @@ template("build_webui") {
         deps += [ ":preprocess_static_files" ]
         inputs += static_non_preprocessed_files +
                   get_target_outputs(":preprocess_static_files")
+      }
+      if (defined(invoker.entrypoint_html_files)) {
+        deps += [ ":generate_import_map" ]
+        inputs += get_target_outputs(":generate_import_map")
       }
 
       if (optimize) {

@@ -43,6 +43,15 @@ void SetupWebUIDataSource(content::WebUIDataSource* source,
 // default behavior when calling SetupWebUIDataSource().
 void EnableTrustedTypesCSP(content::WebUIDataSource* source);
 
+// Computes the SHA-256 CSP hash of the inline `<script type="importmap">` tag
+// in `html_resource_id` (if present) and overrides `ScriptSrc` on `source` to
+// include `'sha256-<base64>'` alongside the default `script-src` sources.
+// Called automatically by `SetupWebUIDataSource()` for `default_resource`.
+// Note: Calling `source->OverrideContentSecurityPolicy()` for `ScriptSrc`
+// after `SetupWebUIDataSource()` or `EnableImportMapCSP()` will overwrite the
+// `script-src` directive and drop the import map hash.
+void EnableImportMapCSP(content::WebUIDataSource* source, int html_resource_id);
+
 // Adds string for |id| to |source| and removes & from the string to allow for
 // reuse of generic strings.
 void AddLocalizedString(content::WebUIDataSource* source,

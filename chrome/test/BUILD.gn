@@ -2724,6 +2724,7 @@ test("unit_tests") {
     "//testing/perf:unit_tests",
     "//third_party/rust/fend_core/v1/wrapper:unit_tests",
     "//ui/strings:app_locale_settings_grit",
+    "//ui/webui:unit_tests",
   ]
 
   if (enable_devtools_frontend) {
