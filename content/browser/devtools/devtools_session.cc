@@ -882,6 +882,12 @@ DevToolsSession* DevToolsSession::AttachChildSession(
     base::OnceClosure resume_callback) {
   DCHECK(!agent_host->SessionByClient(client));
   DCHECK(!root_session_);
+  // Sessions on external proxies forward messages to the external agent as
+  // is, and messages from it reach the client without a sessionId (see
+  // TurnIntoExternalProxy()), so they cannot be flattened child sessions.
+  if (agent_host->IsExternalProxy()) {
+    return nullptr;
+  }
   std::unique_ptr<DevToolsSession> session(
       new DevToolsSession(client, session_id, this, mode));
   session->SetRuntimeResumeCallback(std::move(resume_callback));

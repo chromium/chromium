@@ -28,6 +28,7 @@ class ForwardingAgentHost : public DevToolsAgentHostImpl {
   // DevToolsAgentHostImpl overrides.
   bool AttachSession(DevToolsSession* session) override;
   void DetachSession(DevToolsSession* session) override;
+  bool IsExternalProxy() const override;
 
   // DevToolsAgentHost implementation.
   std::string GetType() override;

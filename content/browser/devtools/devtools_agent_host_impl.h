@@ -125,6 +125,11 @@ class CONTENT_EXPORT DevToolsAgentHostImpl : public DevToolsAgentHost {
   // or crashed), and false otherwise.
   virtual bool Load();
 
+  // Returns true if sessions attached to this host are forwarded to an
+  // external agent (see DevToolsSession::TurnIntoExternalProxy()). Such hosts
+  // cannot be attached as flattened child sessions.
+  virtual bool IsExternalProxy() const;
+
   base::ProcessId GetProcessId() const { return process_id_; }
 
   DevToolsSession* GetSessionByIdForTesting(const std::string& session_id);

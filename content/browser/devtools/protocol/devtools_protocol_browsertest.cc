@@ -41,6 +41,7 @@
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
 #include "base/thread_annotations.h"
+#include "base/uuid.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/download/public/common/download_file_factory.h"
@@ -69,6 +70,8 @@
 #include "content/common/features.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/devtools_agent_host_client.h"
+#include "content/public/browser/devtools_external_agent_proxy.h"
+#include "content/public/browser/devtools_external_agent_proxy_delegate.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/javascript_dialog_manager.h"
 #include "content/public/browser/navigation_controller.h"
@@ -8881,6 +8884,111 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
   revocable_client.WaitUntilClosed();
   EXPECT_TRUE(revocable_client.agent_host_closed());
   EXPECT_FALSE(sw_host->IsAttached());
+}
+
+namespace {
+
+// Stands in for a remote "tab" target discovered by chrome://inspect, which
+// is exposed locally as a ForwardingAgentHost.
+class FakeRemoteTabDelegate : public DevToolsExternalAgentProxyDelegate {
+ public:
+  explicit FakeRemoteTabDelegate(int* attach_count)
+      : attach_count_(attach_count) {}
+
+  void Attach(DevToolsExternalAgentProxy* proxy) override { ++*attach_count_; }
+  void Detach(DevToolsExternalAgentProxy* proxy) override {}
+  std::string GetType() override { return DevToolsAgentHost::kTypeTab; }
+  std::string GetTitle() override { return "remote"; }
+  std::string GetDescription() override { return std::string(); }
+  GURL GetURL() override { return GURL("data:text/html,remote"); }
+  GURL GetFaviconURL() override { return GURL(); }
+  std::string GetFrontendURL() override { return std::string(); }
+  bool Activate() override { return false; }
+  void Reload() override {}
+  bool Close() override { return false; }
+  base::TimeTicks GetLastActivityTime() override { return base::TimeTicks(); }
+  void SendMessageToBackend(DevToolsExternalAgentProxy* proxy,
+                            base::span<const uint8_t> message) override {}
+
+ private:
+  raw_ptr<int> attach_count_;
+};
+
+}  // namespace
+
+// Regression test for crbug.com/585244202: flattened auto-attach must not
+// attach forwarding (external proxy) hosts as child sessions.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
+                       BrowserAutoAttachSkipsForwardingAgentHosts) {
+  int remote_attach_count = 0;
+  scoped_refptr<DevToolsAgentHost> remote_host = DevToolsAgentHost::Forward(
+      base::Uuid::GenerateRandomV4().AsLowercaseString(),
+      std::make_unique<FakeRemoteTabDelegate>(&remote_attach_count));
+  ASSERT_EQ(DevToolsAgentHost::kTypeTab, remote_host->GetType());
+  scoped_refptr<DevToolsAgentHost> local_tab_host =
+      DevToolsAgentHost::GetOrCreateForTab(shell()->web_contents());
+
+  AttachToBrowserTarget();
+  base::DictValue params;
+  params.Set("autoAttach", true);
+  params.Set("waitForDebuggerOnStart", false);
+  params.Set("flatten", true);
+  // Same filter as the issue report: everything but "page" (pages are reached
+  // through tabs).
+  params.Set("filter",
+             base::ListValue()
+                 .Append(base::DictValue()
+                             .Set("type", DevToolsAgentHost::kTypePage)
+                             .Set("exclude", true))
+                 .Append(base::DictValue()));
+  SendCommandSync("Target.setAutoAttach", std::move(params));
+  ASSERT_FALSE(error());
+
+  // The local tab is still auto-attached.
+  base::DictValue local_tab = WaitForMatchingNotification(
+      "Target.attachedToTarget",
+      base::BindRepeating([](const base::DictValue& notification_params) {
+        std::optional<std::string_view> type =
+            notification_params.FindStrByDottedPath("targetInfo.type");
+        return type == DevToolsAgentHost::kTypeTab;
+      }));
+  EXPECT_EQ(local_tab_host->GetId(),
+            local_tab.FindStrByDottedPath("targetInfo.targetId"));
+
+  // The forwarding host is not.
+  EXPECT_EQ(0, remote_attach_count);
+  EXPECT_FALSE(
+      HasExistingNotificationMatching([&](const base::DictValue& notification) {
+        std::optional<std::string_view> id =
+            notification.FindStrByDottedPath("params.targetInfo.targetId");
+        return id == remote_host->GetId();
+      }));
+}
+
+// Flattened sessions cannot be attached to forwarding hosts explicitly either,
+// while the legacy non-flattened attach keeps working.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
+                       AttachToTargetRejectsFlattenedForwardingAgentHosts) {
+  int remote_attach_count = 0;
+  scoped_refptr<DevToolsAgentHost> remote_host = DevToolsAgentHost::Forward(
+      base::Uuid::GenerateRandomV4().AsLowercaseString(),
+      std::make_unique<FakeRemoteTabDelegate>(&remote_attach_count));
+
+  AttachToBrowserTarget();
+  SendCommandSync("Target.attachToTarget",
+                  base::DictValue()
+                      .Set("targetId", remote_host->GetId())
+                      .Set("flatten", true));
+  EXPECT_TRUE(error());
+  EXPECT_EQ(0, remote_attach_count);
+  EXPECT_FALSE(remote_host->IsAttached());
+
+  SendCommandSync("Target.attachToTarget",
+                  base::DictValue()
+                      .Set("targetId", remote_host->GetId())
+                      .Set("flatten", false));
+  EXPECT_FALSE(error());
+  EXPECT_EQ(1, remote_attach_count);
 }
 
 }  // namespace content

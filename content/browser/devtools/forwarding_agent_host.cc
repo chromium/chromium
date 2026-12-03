@@ -26,6 +26,10 @@ bool ForwardingAgentHost::AttachSession(DevToolsSession* session) {
 
 void ForwardingAgentHost::DetachSession(DevToolsSession* session) {}
 
+bool ForwardingAgentHost::IsExternalProxy() const {
+  return true;
+}
+
 std::string ForwardingAgentHost::GetType() {
   return delegate_->GetType();
 }
