@@ -765,6 +765,7 @@
 #if BUILDFLAG(ENABLE_OFFLINE_PAGES)
 #include "chrome/browser/offline_pages/offline_page_tab_helper.h"
 #include "chrome/browser/offline_pages/offline_page_url_loader_request_interceptor.h"
+#include "chrome/browser/offline_pages/offline_page_url_loader_throttle.h"
 #endif
 
 #if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
@@ -6245,6 +6246,13 @@ ChromeContentBrowserClient::CreateURLLoaderThrottles(
   DCHECK(browser_context);
   Profile* profile = Profile::FromBrowserContext(browser_context);
   DCHECK(profile);
+
+#if BUILDFLAG(ENABLE_OFFLINE_PAGES)
+  // Strip internal X-Chrome-offline headers before network dispatch or
+  // redirect.
+  result.push_back(
+      std::make_unique<offline_pages::OfflinePageURLLoaderThrottle>());
+#endif
 
   ChromeNavigationUIData* chrome_navigation_ui_data =
       static_cast<ChromeNavigationUIData*>(navigation_ui_data);
