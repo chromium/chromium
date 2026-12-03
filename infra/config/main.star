@@ -147,7 +147,7 @@ luci.project(
 )
 
 luci.cq(
-    submit_max_burst = 2,
+    submit_max_burst = 3,
     submit_burst_delay = time.minute,
     status_host = "chromium-cq-status.appspot.com",
     honor_gerrit_linked_accounts = True,
