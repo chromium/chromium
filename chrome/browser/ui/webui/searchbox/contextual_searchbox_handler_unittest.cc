@@ -24,6 +24,7 @@
 #include "base/test/gmock_move_support.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -623,6 +624,10 @@ class ContextualSearchboxHandlerTest
     content::TestNavigationObserver navigation_observer(web_contents());
     handler().SubmitQuery(kQueryText, 1, false, false, false, false,
                           /*is_voice_search=*/false);
+    // The handler posts the navigation rather than starting it directly.
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return web_contents()->GetController().GetPendingEntry() != nullptr;
+    }));
     auto navigation = content::NavigationSimulator::CreateFromPending(
         web_contents()->GetController());
     ASSERT_TRUE(navigation);
@@ -1783,6 +1788,10 @@ class SmartTabSharingTest : public ContextualSearchboxHandlerTestHarness {
     content::TestNavigationObserver navigation_observer(web_contents());
     handler().SubmitQuery(kQueryText, 1, false, false, false, false,
                           /*is_voice_search=*/false);
+    // The handler posts the navigation rather than starting it directly.
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return web_contents()->GetController().GetPendingEntry() != nullptr;
+    }));
     auto navigation = content::NavigationSimulator::CreateFromPending(
         web_contents()->GetController());
     ASSERT_TRUE(navigation);
@@ -3139,6 +3148,10 @@ TEST_F(ContextualSearchboxHandlerTest, SubmitQuery_NoContextualTasksService) {
   content::TestNavigationObserver navigation_observer(web_contents());
   handler_without_service->SubmitQuery(kQueryText, 1, false, false, false,
                                        false, /*is_voice_search=*/false);
+  // The handler posts the navigation rather than starting it directly.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return web_contents()->GetController().GetPendingEntry() != nullptr;
+  }));
   auto navigation = content::NavigationSimulator::CreateFromPending(
       web_contents()->GetController());
   ASSERT_TRUE(navigation);

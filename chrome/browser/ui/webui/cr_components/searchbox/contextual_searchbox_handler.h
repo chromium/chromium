@@ -418,6 +418,9 @@ class ContextualSearchboxHandler
       GURL url,
       const ui::mojom::WindowOpenDisposition disposition);
 
+  // Opens `url`. An override that navigates the tab hosting this handler must
+  // do so with `OpenUrlAsync()`: that navigation can destroy `this`, and
+  // callers keep using `this` after `OpenUrl()` returns.
   virtual void OpenUrl(GURL url,
                        const ui::mojom::WindowOpenDisposition disposition,
                        base::OnceCallback<void(content::NavigationHandle&)>

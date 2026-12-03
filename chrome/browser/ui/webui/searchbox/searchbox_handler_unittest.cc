@@ -16,6 +16,7 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
@@ -3373,8 +3374,12 @@ class TestSearchboxOmniboxClient : public SearchboxOmniboxClient {
 };
 }  // namespace
 
-// Tests the navigation logic within SearchboxOmniboxClient, specifically
-// focusing on edge cases like synchronous object destruction.
+// Tests the navigation logic within SearchboxOmniboxClient. Navigating the tab
+// that hosts a WebUI searchbox can destroy the searchbox's client before
+// `WebContents::OpenURL()` returns, e.g. when the tab's renderer has crashed.
+// `DeletingWebContentsDelegate` stands in for that: it destroys the client as
+// soon as the navigation reaches the delegate, so the client must have returned
+// by then.
 class SearchboxOmniboxClientNavigationTest : public SearchboxHandlerTest {
  public:
   SearchboxOmniboxClientNavigationTest() = default;
@@ -3383,36 +3388,48 @@ class SearchboxOmniboxClientNavigationTest : public SearchboxHandlerTest {
  protected:
   content::RenderViewHostTestEnabler test_render_host_factories_;
   std::unique_ptr<content::WebContents> web_contents_;
+  DeletingWebContentsDelegate delegate_;
+  std::unique_ptr<TestSearchboxOmniboxClient> client_;
 
   void SetUp() override {
     SearchboxHandlerTest::SetUp();
     web_contents_ =
         content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+    web_contents_->SetDelegate(&delegate_);
+    client_ = std::make_unique<TestSearchboxOmniboxClient>(profile(),
+                                                           web_contents_.get());
+    delegate_.set_on_open_url_callback(
+        base::BindLambdaForTesting([&]() { client_.reset(); }));
   }
 };
 
 TEST_F(SearchboxOmniboxClientNavigationTest,
        OnAutocompleteAccept_HandleSynchronousClientDestruction) {
-  auto client = std::make_unique<TestSearchboxOmniboxClient>(
-      profile(), web_contents_.get());
-
-  DeletingWebContentsDelegate delegate;
-  web_contents_->SetDelegate(&delegate);
-  delegate.set_on_open_url_callback(
-      base::BindLambdaForTesting([&]() { client.reset(); }));
-
   AutocompleteMatch match;
   match.type = omnibox::AutocompleteMatchType::kSearchWhatYouTyped;
   match.destination_url = GURL("https://google.com");
 
-  // This should NOT crash.
-  client->OnAutocompleteAccept(
+  client_->OnAutocompleteAccept(
       match.destination_url, /*post_content=*/nullptr,
       ui::mojom::WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_TYPED,
       match.type, base::TimeTicks::Now(),
       /*destination_url_entered_without_scheme=*/false,
       /*destination_url_entered_with_http_scheme=*/false,
       /*text=*/u"google", match, /*alternative_nav_match=*/AutocompleteMatch());
+  // The navigation has not started, so the client is still there.
+  EXPECT_TRUE(client_);
+
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !client_; }));
+}
+
+TEST_F(SearchboxOmniboxClientNavigationTest,
+       OpenUrl_HandleSynchronousClientDestruction) {
+  client_->OpenUrl(GURL("https://google.com"),
+                   ui::mojom::WindowOpenDisposition::kCurrentTab);
+  // The navigation has not started, so the client is still there.
+  EXPECT_TRUE(client_);
+
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !client_; }));
 }
 
 // OmniboxComposeboxHandler is dedicated to the desktop Omnibox Popup and out of
