@@ -699,12 +699,32 @@ IN_PROC_BROWSER_TEST_F(
 }
 #endif
 
-// TODO(crbug.com/480689282): Flaky on ChromeOS debug.
-// TODO(crbug.com/487147580): Re-enable on Linux.
-// TODO(crbug.com/490250939): Flaky elsewhere as well.
 IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
-                       DISABLED_Composebox_MiscInputs) {
-  RunTest("contextual_tasks/composebox_misc_inputs_test.js", "mocha.run();");
+                       Composebox_MiscInputs_DragAndExpand) {
+  RunTest("contextual_tasks/composebox_misc_inputs_test.js",
+          "runMochaSuite('ContextualTasksComposeboxMiscInputsTest "
+          "DragAndExpand');");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_MiscInputs_ToolModeToggleAndSubmit) {
+  RunTest("contextual_tasks/composebox_misc_inputs_test.js",
+          "runMochaSuite('ContextualTasksComposeboxMiscInputsTest "
+          "ToolModeToggleAndSubmit');");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_MiscInputs_ToolModeCancelAndEscape) {
+  RunTest("contextual_tasks/composebox_misc_inputs_test.js",
+          "runMochaSuite('ContextualTasksComposeboxMiscInputsTest "
+          "ToolModeCancelAndEscape');");
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
+                       Composebox_MiscInputs_TabUploadSpinner) {
+  RunTest("contextual_tasks/composebox_misc_inputs_test.js",
+          "runMochaSuite('ContextualTasksComposeboxMiscInputsTest "
+          "TabUploadSpinner');");
 }
 
 // TODO(crbug.com/487147580): Re-enable the test

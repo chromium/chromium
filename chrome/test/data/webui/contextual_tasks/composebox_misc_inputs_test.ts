@@ -6,6 +6,7 @@
 import 'chrome://contextual-tasks/app.js';
 
 import type {ContextualTasksAppElement} from 'chrome://contextual-tasks/app.js';
+import {ToolbarBrowserProxyImpl} from 'chrome://contextual-tasks/contextual_tasks_toolbar_browser_proxy.js';
 import type {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
@@ -23,6 +24,7 @@ import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {disableAnimationsRecursively, FAKE_TOKEN_STRING, fixtureUrl, getSubmitContainer, setupTestHandler} from './contextual_tasks_test_utils.js';
+import {TestToolbarBrowserProxy} from './test_contextual_tasks_browser_proxy.js';
 import {ADD_FILE_CONTEXT_FN, ADD_TAB_CONTEXT_FN} from './test_searchbox_utils.js';
 
 async function dispatchDragAndDropEvent(dropZone: Element, files: File[]) {
@@ -71,23 +73,27 @@ function createDragEvent(type: string, files: File[]): DragEvent {
   return event;
 }
 
-suite('ContextualTasksComposeboxMiscInputsTest', () => {
-  let contextualTasksApp: ContextualTasksAppElement;
-  let composebox: any;
+let contextualTasksApp: ContextualTasksAppElement;
+let composebox: any;
+let mockSearchboxPageHandler: TestMock<SearchboxPageHandlerRemote>&
+    SearchboxPageHandlerRemote;
+let searchboxCallbackRouterRemote: SearchboxPageRemote;
+
+async function setActiveTool(tool: ToolMode) {
+  searchboxCallbackRouterRemote.onInputStateChanged({
+    ...new MockInputState(),
+    activeTool: tool,
+  });
+  await searchboxCallbackRouterRemote.$.flushForTesting();
+  await microtasksFinished();
+}
+
+// Registers the hooks shared by the suites below, which are separate so that
+// each one can run as its own browser test.
+function installComposeboxMiscInputsTestHooks() {
   let mockComposeboxPageHandler: TestMock<ComposeboxPageHandlerRemote>&
       ComposeboxPageHandlerRemote;
-  let mockSearchboxPageHandler: TestMock<SearchboxPageHandlerRemote>&
-      SearchboxPageHandlerRemote;
-  let searchboxCallbackRouterRemote: SearchboxPageRemote;
   let mockTimer: MockTimer;
-
-  async function setActiveTool(tool: ToolMode) {
-    searchboxCallbackRouterRemote.onInputStateChanged({
-      ...new MockInputState(),
-      activeTool: tool,
-    });
-    await microtasksFinished();
-  }
 
   setup(async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
@@ -101,10 +107,21 @@ suite('ContextualTasksComposeboxMiscInputsTest', () => {
       composeboxShowTypedSuggest: true,
       composeboxShowZps: true,
       enableBasicModeZOrder: true,
+      // With the jump fix, the composebox stays hidden on AI pages outside
+      // zero state until composebox bounds are set, which these tests never
+      // do.
+      enableComposeboxJumpFix: false,
       composeboxShowContextMenu: true,
+      // When enabled, every file type is accepted, so 'does not accept wrong
+      // file type' would not check that the file is rejected.
+      lensSendRawFileMediaTypesEnabled: false,
+      // When enabled, tabs are filtered out of the file carousel, so
+      // getThumbnailForTab() would not find their `.file-thumbnail`.
+      tabFaviconChipsToCoinsEnabled: false,
     });
 
     setupTestHandler(fixtureUrl);
+    ToolbarBrowserProxyImpl.setInstance(new TestToolbarBrowserProxy());
 
     mockComposeboxPageHandler = TestMock.fromClass(ComposeboxPageHandlerRemote);
     mockComposeboxPageHandler.setResultFor(
@@ -125,6 +142,7 @@ suite('ContextualTasksComposeboxMiscInputsTest', () => {
     await customElements.whenDefined('contextual-tasks-app');
     document.body.appendChild(contextualTasksApp);
 
+    await contextualTasksApp.updateComplete;
     await microtasksFinished();
 
     disableAnimationsRecursively(contextualTasksApp);
@@ -132,33 +150,38 @@ suite('ContextualTasksComposeboxMiscInputsTest', () => {
     composebox = contextualTasksApp.$.composebox.$.composebox;
 
     searchboxCallbackRouterRemote.onInputStateChanged(new MockInputState());
+    await searchboxCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
   });
 
   teardown(() => {
     mockTimer.uninstall();
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
   });
+}
 
+function getThumbnailForTab(token: string, expectExists: boolean = true):
+    ComposeboxFileThumbnailElement|null {
+  const allThumbnails: ComposeboxFileThumbnailElement[] = Array.from(
+      composebox.$.carousel.shadowRoot.querySelectorAll('.file-thumbnail'));
 
-  function getThumbnailForTab(token: string, expectExists: boolean = true):
-      ComposeboxFileThumbnailElement|null {
-    const allThumbnails: ComposeboxFileThumbnailElement[] = Array.from(
-        composebox.$.carousel.shadowRoot.querySelectorAll('.file-thumbnail'));
+  const tabThumbnail = allThumbnails.find((el) => {
+    const uuid = el.file?.uuid as unknown as ({token?: string} | string);
+    const elementId =
+        typeof uuid === 'object' && uuid !== null ? uuid.token || uuid : uuid;
 
-    const tabThumbnail = allThumbnails.find((el) => {
-      const uuid = el.file?.uuid as unknown as ({token?: string} | string);
-      const elementId =
-          typeof uuid === 'object' && uuid !== null ? uuid.token || uuid : uuid;
-
-      return elementId === token;
-    });
-    if (expectExists) {
-      assertTrue(!!tabThumbnail, 'Could not find the tab thumbnail in the DOM');
-    } else {
-      assertFalse(!!tabThumbnail, 'Tab thumbnail should not exist in the DOM');
-    }
-    return tabThumbnail || null;
+    return elementId === token;
+  });
+  if (expectExists) {
+    assertTrue(!!tabThumbnail, 'Could not find the tab thumbnail in the DOM');
+  } else {
+    assertFalse(!!tabThumbnail, 'Tab thumbnail should not exist in the DOM');
   }
+  return tabThumbnail || null;
+}
+
+suite('ContextualTasksComposeboxMiscInputsTest DragAndExpand', () => {
+  installComposeboxMiscInputsTestHooks();
 
   test('sets is-dragging-file attribute on dragenter', async () => {
     // Get composebox div in cr-composebox
@@ -262,24 +285,32 @@ suite('ContextualTasksComposeboxMiscInputsTest', () => {
     await microtasksFinished();
     assertEquals('expanding', composebox.animationState);
   });
+});
 
-  interface ToolModeInfo {
-    toolMode: ToolMode;
-    text: string;
-  }
+interface ToolModeInfo {
+  toolMode: ToolMode;
+  text: string;
+}
 
-  [{
+const TOOL_MODES: ToolModeInfo[] = [
+  {
     toolMode: ToolMode.kDeepSearch,
     text: 'Deep Search',
   },
-   {
-     toolMode: ToolMode.kImageGen,
-     text: 'Create Images',
-   },
-   {
-     toolMode: ToolMode.kCanvas,
-     text: 'Canvas',
-   }].forEach((toolModeInfo: ToolModeInfo) => {
+  {
+    toolMode: ToolMode.kImageGen,
+    text: 'Create Images',
+  },
+  {
+    toolMode: ToolMode.kCanvas,
+    text: 'Canvas',
+  },
+];
+
+suite('ContextualTasksComposeboxMiscInputsTest ToolModeToggleAndSubmit', () => {
+  installComposeboxMiscInputsTestHooks();
+
+  TOOL_MODES.forEach((toolModeInfo: ToolModeInfo) => {
     test(
         toolModeInfo.text + 'tool click event triggers tool mode change',
         async () => {
@@ -347,7 +378,13 @@ suite('ContextualTasksComposeboxMiscInputsTest', () => {
               toolModeInfo.text + 'chip not should be hidden' +
                   'after submitting');
         });
+  });
+});
 
+suite('ContextualTasksComposeboxMiscInputsTest ToolModeCancelAndEscape', () => {
+  installComposeboxMiscInputsTestHooks();
+
+  TOOL_MODES.forEach((toolModeInfo: ToolModeInfo) => {
     test(toolModeInfo.text + ' mode: cancel resets mode', async () => {
       await setActiveTool(toolModeInfo.toolMode);
 
@@ -356,7 +393,7 @@ suite('ContextualTasksComposeboxMiscInputsTest', () => {
 
       assertTrue(!!toolChip, toolModeInfo.text + ' chip should be present');
       // Simulate cancel button click without having to fully render button.
-      composebox.onCancelClick_();
+      composebox.onCancelClick();
       await setActiveTool(ToolMode.kUnspecified);
 
       await composebox.updateComplete;
@@ -382,6 +419,10 @@ suite('ContextualTasksComposeboxMiscInputsTest', () => {
       assertFalse(!!toolChip, toolModeInfo.text + ' chip should be removed');
     });
   });
+});
+
+suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
+  installComposeboxMiscInputsTestHooks();
 
   test('Tab spinner on regular file upload triggers', async () => {
     // Upload tab.
@@ -395,6 +436,9 @@ suite('ContextualTasksComposeboxMiscInputsTest', () => {
       url: new URL('about:blank'),
       delayUpload: false,
     });
+    await mockSearchboxPageHandler.whenCalled(ADD_TAB_CONTEXT_FN);
+    await microtasksFinished();
+    await composebox.updateComplete;
 
     // Mark the tab as `kNotUploaded`.
     searchboxCallbackRouterRemote.onContextualInputStatusChanged(
@@ -408,12 +452,15 @@ suite('ContextualTasksComposeboxMiscInputsTest', () => {
     await composebox.$.carousel.updateComplete;
     await microtasksFinished();
 
-    // Check that tab spinner does not exist + tab not uploading.
+    // Check that tab spinner does not exist while tab upload is pending.
     let tabThumbnail = getThumbnailForTab(FAKE_TOKEN_STRING);
+    assertFalse(
+        tabThumbnail!.getIsUploadingForTesting(),
+        'Tab thumbnail spinner should not trigger for notUploaded tab');
 
     assertEquals(
-        0, composebox.pendingUploads.size,
-        '0 tab should not be uploading after not uploaded status');
+        1, composebox.pendingUploads.size,
+        '1 tab should be pending while in not uploaded status');
 
     // Start upload.
     searchboxCallbackRouterRemote.onContextualInputStatusChanged(
@@ -536,6 +583,9 @@ suite('ContextualTasksComposeboxMiscInputsTest', () => {
       url: new URL('about:blank'),
       delayUpload: false,
     });
+    await mockSearchboxPageHandler.whenCalled(ADD_TAB_CONTEXT_FN);
+    await microtasksFinished();
+    await composebox.updateComplete;
 
     // Tab is not uploaded yet. Spinner should not trigger
     // and tab should not be uploading.
@@ -555,7 +605,8 @@ suite('ContextualTasksComposeboxMiscInputsTest', () => {
     assertFalse(tabThumbnail!.getIsUploadingForTesting());
 
     assertEquals(
-        0, composebox.pendingUploads.size, '0 tabs should be uploading');
+        1, composebox.pendingUploads.size,
+        '1 tab should be pending while in not uploaded status');
 
     // `delayUpload` is true, but `kProcessing` means the delay already
     // happened.
@@ -617,6 +668,9 @@ suite('ContextualTasksComposeboxMiscInputsTest', () => {
       url: new URL('about:blank'),
       delayUpload: false,
     });
+    await mockSearchboxPageHandler.whenCalled(ADD_TAB_CONTEXT_FN);
+    await microtasksFinished();
+    await composebox.updateComplete;
 
     // `delayUpload` is true, but `kProcessing` means the delay already
     // happened.
@@ -628,15 +682,16 @@ suite('ContextualTasksComposeboxMiscInputsTest', () => {
     );
 
     await searchboxCallbackRouterRemote.$.flushForTesting();
+    await composebox.updateComplete;
     await composebox.$.carousel.updateComplete;
     await microtasksFinished();
     let tabThumbnail = getThumbnailForTab(FAKE_TOKEN_STRING);
     assertEquals(
-        0, composebox.pendingUploads.size,
-        '0 tabs should not be uploading after not uploaded status');
-    assertTrue(
+        1, composebox.pendingUploads.size,
+        '1 tab should be pending while in not uploaded status');
+    assertFalse(
         composebox.fileUploadsComplete,
-        'Tabs should be finished uploading since not uploaded');
+        'Tabs should not be finished uploading while not uploaded');
 
     assertFalse(
         tabThumbnail!.getIsUploadingForTesting(),
