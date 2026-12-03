@@ -120,20 +120,22 @@ class PasswordManagerDriver {
 
   // Tells the driver to fill the currently focused form with the `username` and
   // `password`.
+  // Keep the password protected until serializing it for the renderer.
   virtual void FillSuggestion(
       const std::u16string& username,
-      const std::u16string& password,
+      const PasswordString& password,
       base::OnceCallback<void(bool)> success_callback) = 0;
 
   // Similar to `FillSuggestion` but also passes the FieldRendererIds of the
   // elements to be filled.
   // Also includes the `suggestion_source`, used to update the
   // `FieldPropertiesMask` of the filled field.
+  // Keep the password protected until serializing it for the renderer.
   virtual void FillSuggestionById(
       autofill::FieldRendererId username_element_id,
       autofill::FieldRendererId password_element_id,
       const std::u16string& username,
-      const std::u16string& password,
+      const PasswordString& password,
       autofill::AutofillSuggestionTriggerSource suggestion_source) = 0;
 
   // Tells the renderer to fill the given credential into the focused element.

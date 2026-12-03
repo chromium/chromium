@@ -38,13 +38,13 @@ class StubPasswordManagerDriver : public PasswordManagerDriver {
                  autofill::FieldPropertiesFlags field_properties,
                  base::OnceCallback<void(bool)> success_callback) override;
   void FillSuggestion(const std::u16string& username,
-                      const std::u16string& password,
+                      const PasswordString& password,
                       base::OnceCallback<void(bool)> success_callback) override;
   void FillSuggestionById(
       autofill::FieldRendererId username_element_id,
       autofill::FieldRendererId password_element_id,
       const std::u16string& username,
-      const std::u16string& password,
+      const PasswordString& password,
       autofill::AutofillSuggestionTriggerSource suggestion_source) override;
 #if BUILDFLAG(IS_ANDROID)
   void TriggerFormSubmission() override;

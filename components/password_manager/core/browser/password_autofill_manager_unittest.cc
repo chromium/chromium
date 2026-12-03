@@ -68,6 +68,7 @@
 #include "components/password_manager/core/browser/password_manager.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_manual_fallback_flow.h"
+#include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/password_suggestion_generator.h"
 #include "components/password_manager/core/browser/stub_password_manager_client.h"
 #include "components/password_manager/core/browser/stub_password_manager_driver.h"
@@ -177,7 +178,7 @@ class MockPasswordManagerDriver : public StubPasswordManagerDriver {
   MOCK_METHOD(void,
               FillSuggestion,
               (const std::u16string&,
-               const std::u16string&,
+               const PasswordString&,
                base::OnceCallback<void(bool)>),
               (override));
   MOCK_METHOD(void,
@@ -487,8 +488,10 @@ TEST_F(PasswordAutofillManagerTest, SuccessfulFillSuggestion) {
   NiceMock<MockAutofillClient> autofill_client;
   InitializePasswordAutofillManager(&client, &autofill_client);
 
-  EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, test_password_, _));
+  EXPECT_CALL(
+      *client.mock_driver(),
+      FillSuggestion(test_username_,
+                     PasswordString(std::u16string(test_password_)), _));
   password_autofill_manager_->DidAcceptSuggestion(
       autofill::test::CreateAutofillSuggestion(
           autofill::SuggestionType::kPasswordEntry, test_username_),
@@ -634,8 +637,10 @@ TEST_F(PasswordAutofillManagerTest, ExternalDelegatePasswordSuggestions) {
       AreImagesEqual(std::get<gfx::Image>(open_args.suggestions[0].custom_icon),
                      kTestFavicon));
 
-  EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, test_password_, _));
+  EXPECT_CALL(
+      *client.mock_driver(),
+      FillSuggestion(test_username_,
+                     PasswordString(std::u16string(test_password_)), _));
   // Accepting a suggestion should trigger a call to hide the popup.
   EXPECT_CALL(
       autofill_client,
@@ -702,7 +707,9 @@ TEST_F(PasswordAutofillManagerTest,
   // When selecting the account-stored credential, make sure the filled
   // password belongs to the selected credential (and not to the first match).
   EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, duplicate.password_value, _));
+              FillSuggestion(
+                  test_username_,
+                  PasswordString(std::u16string(duplicate.password_value)), _));
   EXPECT_CALL(
       autofill_client,
       HideSuggestions(autofill::SuggestionHidingReason::kAcceptSuggestion,
@@ -990,8 +997,10 @@ TEST_F(PasswordAutofillManagerTest, PreviewAndFillEmptyUsernameSuggestion) {
   testing::Mock::VerifyAndClearExpectations(client.mock_driver());
 
   // Check that fill of the empty username works.
-  EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(std::u16string(), test_password_, _));
+  EXPECT_CALL(
+      *client.mock_driver(),
+      FillSuggestion(std::u16string(),
+                     PasswordString(std::u16string(test_password_)), _));
   EXPECT_CALL(
       autofill_client,
       HideSuggestions(autofill::SuggestionHidingReason::kAcceptSuggestion,
@@ -1297,8 +1306,10 @@ TEST_P(PasswordAutofillManagerReauthTest, FillsSuggestionIfAuthNotAvailable) {
 
   // Suggestions should always be filled if the authenticator is not available
   // or it cannot be used.
-  EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, test_password_, _));
+  EXPECT_CALL(
+      *client.mock_driver(),
+      FillSuggestion(test_username_,
+                     PasswordString(std::u16string(test_password_)), _));
 
   ON_CALL(client, IsReauthBeforeFillingRequired).WillByDefault(Return(false));
   ON_CALL(client, IsReauthBeforeFillingRequiredLegacy)
@@ -1336,8 +1347,10 @@ TEST_P(PasswordAutofillManagerReauthTest, FillsSuggestionIfAuthSuccessful) {
                   autofill::SuggestionType::kAllSavedPasswordsEntry));
 
   // The suggestion should be filled if the authentication is successful.
-  EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, test_password_, _));
+  EXPECT_CALL(
+      *client.mock_driver(),
+      FillSuggestion(test_username_,
+                     PasswordString(std::u16string(test_password_)), _));
 
   // Accepting a suggestion should trigger a call to hide the popup.
   EXPECT_CALL(
@@ -1394,7 +1407,8 @@ TEST_P(PasswordAutofillManagerReauthTest, DoesntFillSuggestionIfAuthFailed) {
 
   // The suggestion should not be filled if the authentication fails.
   EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, test_password_, _))
+              FillSuggestion(test_username_,
+                             PasswordString(std::u16string(test_password_)), _))
       .Times(0);
   // Accepting a suggestion should trigger a call to hide the popup.
   EXPECT_CALL(
@@ -1443,7 +1457,8 @@ TEST_P(PasswordAutofillManagerReauthTest,
   password_autofill_manager_->ShowSuggestions(kTriggeringField);
 
   EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, test_password_, _))
+              FillSuggestion(test_username_,
+                             PasswordString(std::u16string(test_password_)), _))
       .Times(0);
   EXPECT_CALL(
       autofill_client,
@@ -1497,7 +1512,8 @@ TEST_P(PasswordAutofillManagerReauthTest,
                   autofill::SuggestionType::kSeparator,
                   autofill::SuggestionType::kAllSavedPasswordsEntry));
   EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, test_password_, _))
+              FillSuggestion(test_username_,
+                             PasswordString(std::u16string(test_password_)), _))
       .Times(0);
 
   // The authenticator exists and is available.
@@ -1547,7 +1563,8 @@ TEST_P(PasswordAutofillManagerReauthTest,
                   autofill::SuggestionType::kSeparator,
                   autofill::SuggestionType::kAllSavedPasswordsEntry));
   EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, test_password_, _))
+              FillSuggestion(test_username_,
+                             PasswordString(std::u16string(test_password_)), _))
       .Times(0);
 
   // The authenticator exists and is available.
@@ -1598,7 +1615,8 @@ TEST_P(PasswordAutofillManagerReauthTest,
                   autofill::SuggestionType::kSeparator,
                   autofill::SuggestionType::kAllSavedPasswordsEntry));
   EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, test_password_, _))
+              FillSuggestion(test_username_,
+                             PasswordString(std::u16string(test_password_)), _))
       .Times(0);
 
   // The authenticator exists and is available.
@@ -1712,8 +1730,10 @@ TEST_P(PasswordAutofillManagerReauthTest, MetricsRecordedForBiometricAuth) {
       SuggestionPosition{.multi_index = {1}});
 
   // Simulate successful authentication and expect successful filling.
-  EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, test_password_, _));
+  EXPECT_CALL(
+      *client.mock_driver(),
+      FillSuggestion(test_username_,
+                     PasswordString(std::u16string(test_password_)), _));
   std::move(auth_callback).Run(true);
 
   // Verify reported metrics.
@@ -2597,8 +2617,10 @@ TEST_F(PasswordAutofillManagerTest,
 
   password_autofill_manager_->DeleteFillData();
 
-  EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, test_password_, _));
+  EXPECT_CALL(
+      *client.mock_driver(),
+      FillSuggestion(test_username_,
+                     PasswordString(std::u16string(test_password_)), _));
   std::move(confirmation_callback).Run();
 }
 
@@ -2631,7 +2653,8 @@ TEST_F(PasswordAutofillManagerTest,
       autofill::test::CreateAutofillSuggestion(
           autofill::SuggestionType::kBackupPasswordEntry, test_username_,
           Suggestion::PasswordSuggestionDetails(
-              test_username_, test_password_, backup_password_,
+              test_username_, PasswordString(std::u16string(test_password_)),
+              PasswordString(std::u16string(backup_password_)),
               /*signon_realm=*/"https://grouped.com/",
               /*is_cross_domain=*/true));
 
@@ -2670,7 +2693,8 @@ TEST_F(PasswordAutofillManagerTest,
       autofill::test::CreateAutofillSuggestion(
           autofill::SuggestionType::kBackupPasswordEntry, test_username_,
           Suggestion::PasswordSuggestionDetails(
-              test_username_, test_password_, backup_password_,
+              test_username_, PasswordString(std::u16string(test_password_)),
+              PasswordString(std::u16string(backup_password_)),
               /*signon_realm=*/"", /*is_cross_domain=*/false));
   password_autofill_manager_->DidSelectSuggestion(
       same_domain_backup_suggestion);
@@ -2716,7 +2740,8 @@ TEST_F(PasswordAutofillManagerTest,
   NiceMock<MockAutofillClient> autofill_client;
   InitializePasswordAutofillManager(&client, &autofill_client);
   Suggestion::PasswordSuggestionDetails payload(
-      test_username_, test_password_, backup_password_,
+      test_username_, PasswordString(std::u16string(test_password_)),
+      PasswordString(std::u16string(backup_password_)),
       /*signon_realm=*/"https://grouped.com/", /*is_cross_domain=*/true);
 
   EXPECT_CALL(client, ShowCrossDomainConfirmationPopup);
@@ -2875,11 +2900,14 @@ TEST_F(PasswordAutofillManagerTest,
   NiceMock<MockAutofillClient> autofill_client;
   InitializePasswordAutofillManager(&client, &autofill_client);
   const Suggestion::Payload& payload = Suggestion::PasswordSuggestionDetails(
-      test_username_, test_password_, backup_password_,
+      test_username_, PasswordString(std::u16string(test_password_)),
+      PasswordString(std::u16string(backup_password_)),
       /*signon_realm=*/"", /*is_cross_domain=*/false);
 
-  EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, backup_password_, _));
+  EXPECT_CALL(
+      *client.mock_driver(),
+      FillSuggestion(test_username_,
+                     PasswordString(std::u16string(backup_password_)), _));
   base::HistogramTester histogram;
   password_autofill_manager_->DidAcceptSuggestion(
       autofill::test::CreateAutofillSuggestion(
@@ -2899,7 +2927,8 @@ TEST_F(PasswordAutofillManagerTest,
   TestPasswordManagerClient client;
   InitializePasswordAutofillManager(&client, nullptr);
   const Suggestion::PasswordSuggestionDetails payload(
-      test_username_, test_password_, backup_password_,
+      test_username_, PasswordString(std::u16string(test_password_)),
+      PasswordString(std::u16string(backup_password_)),
       /*signon_realm=*/"", /*is_cross_domain=*/false);
   const Suggestion suggestion = autofill::test::CreateAutofillSuggestion(
       autofill::SuggestionType::kBackupPasswordEntry, test_username_, payload);
@@ -2920,7 +2949,8 @@ TEST_F(PasswordAutofillManagerTest,
   TestPasswordManagerClient client;
   InitializePasswordAutofillManager(&client, nullptr);
   const Suggestion::PasswordSuggestionDetails payload(
-      test_username_, test_password_, backup_password_,
+      test_username_, PasswordString(std::u16string(test_password_)),
+      PasswordString(std::u16string(backup_password_)),
       /*signon_realm=*/"", /*is_cross_domain=*/true);
   const Suggestion suggestion = autofill::test::CreateAutofillSuggestion(
       autofill::SuggestionType::kBackupPasswordEntry, test_username_, payload);
@@ -2945,7 +2975,8 @@ TEST_F(
 
   InitializePasswordAutofillManager(&client, nullptr);
   const Suggestion::PasswordSuggestionDetails payload(
-      test_username_, test_password_, backup_password_,
+      test_username_, PasswordString(std::u16string(test_password_)),
+      PasswordString(std::u16string(backup_password_)),
       /*signon_realm=*/"", /*is_cross_domain=*/false);
   const Suggestion suggestion = autofill::test::CreateAutofillSuggestion(
       autofill::SuggestionType::kBackupPasswordEntry, test_username_, payload);
@@ -2962,11 +2993,14 @@ TEST_F(PasswordAutofillManagerTest,
   NiceMock<MockAutofillClient> autofill_client;
   InitializePasswordAutofillManager(&client, &autofill_client);
   const Suggestion::Payload& payload = Suggestion::PasswordSuggestionDetails(
-      test_username_, test_password_, backup_password_,
+      test_username_, PasswordString(std::u16string(test_password_)),
+      PasswordString(std::u16string(backup_password_)),
       /*signon_realm=*/"", /*is_cross_domain=*/false);
 
-  EXPECT_CALL(*client.mock_driver(),
-              FillSuggestion(test_username_, backup_password_, _));
+  EXPECT_CALL(
+      *client.mock_driver(),
+      FillSuggestion(test_username_,
+                     PasswordString(std::u16string(backup_password_)), _));
   password_autofill_manager_->DidAcceptSuggestion(
       autofill::test::CreateAutofillSuggestion(
           autofill::SuggestionType::kBackupPasswordEntry, test_username_,

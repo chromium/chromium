@@ -30,6 +30,7 @@
 #include "components/autofill/core/browser/webdata/autocomplete/autocomplete_entry.h"
 #include "components/autofill/core/browser/webdata/autocomplete/autocomplete_table_label_sensitive.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
+#include "components/password_manager/core/browser/password_string.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/range/range.h"
 #include "url/gurl.h"
@@ -51,10 +52,10 @@ inline constexpr SuggestionTabIndex kDefaultSuggestionTabIndex(0);
 struct Suggestion {
   struct PasswordSuggestionDetails {
     std::u16string username;
-    std::u16string password;
+    password_manager::PasswordString password;
     // Password used in the recovery flow initiated after failed password
     // change.
-    std::optional<std::u16string> backup_password;
+    std::optional<password_manager::PasswordString> backup_password;
     // The signon realm of the password. Unlike the `display_signon_realm`, it
     // is not necessarily user friendly/readable, but rather has the raw
     // `PasswordForm::signon_realm` value.
@@ -73,14 +74,14 @@ struct Suggestion {
 
     PasswordSuggestionDetails();
     PasswordSuggestionDetails(std::u16string_view username,
-                              std::u16string_view password,
+                              password_manager::PasswordString password,
                               std::string_view signon_realm,
                               std::u16string_view display_signon_realm,
                               bool is_cross_domain);
     // Used to construct the payload of a backup password suggestion.
     PasswordSuggestionDetails(std::u16string_view username,
-                              std::u16string_view password,
-                              std::u16string_view backup_password,
+                              password_manager::PasswordString password,
+                              password_manager::PasswordString backup_password,
                               std::string_view signon_realm,
                               bool is_cross_domain);
     PasswordSuggestionDetails(const PasswordSuggestionDetails&);

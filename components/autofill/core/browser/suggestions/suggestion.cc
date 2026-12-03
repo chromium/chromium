@@ -241,25 +241,25 @@ std::string_view ConvertIconToPrintableString(Suggestion::Icon icon) {
 Suggestion::PasswordSuggestionDetails::PasswordSuggestionDetails() = default;
 Suggestion::PasswordSuggestionDetails::PasswordSuggestionDetails(
     std::u16string_view username,
-    std::u16string_view password,
+    password_manager::PasswordString password,
     std::string_view signon_realm,
     std::u16string_view display_signon_realm,
     bool is_cross_domain)
     : username(username),
-      password(password),
+      password(std::move(password)),
       signon_realm(signon_realm),
       display_signon_realm(display_signon_realm),
       is_cross_domain(is_cross_domain) {}
 
 Suggestion::PasswordSuggestionDetails::PasswordSuggestionDetails(
     std::u16string_view username,
-    std::u16string_view password,
-    std::u16string_view backup_password,
+    password_manager::PasswordString password,
+    password_manager::PasswordString backup_password,
     std::string_view signon_realm,
     bool is_cross_domain)
     : username(username),
-      password(password),
-      backup_password(backup_password),
+      password(std::move(password)),
+      backup_password(std::move(backup_password)),
       signon_realm(signon_realm),
       is_cross_domain(is_cross_domain) {}
 

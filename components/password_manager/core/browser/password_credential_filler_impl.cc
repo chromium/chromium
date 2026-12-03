@@ -12,6 +12,7 @@
 #include "base/functional/callback_helpers.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "components/password_manager/core/browser/password_manager_client.h"
+#include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/password_ui_utils.h"
 #include "components/password_manager/core/common/password_manager_features.h"
 #include "url/origin.h"
@@ -48,7 +49,7 @@ void PasswordCredentialFillerImpl::FillUsernameAndPassword(
   }
 
   driver_->FillSuggestion(
-      username, password,
+      username, PasswordString(std::u16string(password)),
       base::BindOnce(&PasswordCredentialFillerImpl::TryTriggerSubmission,
                      weak_ptr_factory_.GetWeakPtr(), std::move(callback),
                      username));

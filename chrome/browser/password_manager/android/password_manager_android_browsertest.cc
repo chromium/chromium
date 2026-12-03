@@ -190,7 +190,8 @@ IN_PROC_BROWSER_TEST_P(PasswordManagerAndroidBrowserTest,
   // A user accepts a credential in TouchToFill. That fills in the credential
   // and submits it.
   base::test::TestFuture<bool> completion_future;
-  driver->FillSuggestion(u"username", u"password",
+  driver->FillSuggestion(u"username",
+                         password_manager::PasswordString(u"password"),
                          completion_future.GetCallback());
   ASSERT_TRUE(completion_future.Wait());
 

@@ -433,6 +433,43 @@ TEST_F(ContentPasswordManagerDriverTest,
   EXPECT_EQ(new_password, u"new_password");
 }
 
+TEST_F(ContentPasswordManagerDriverTest,
+       FillSuggestionPasswordIsSerializedToRenderer) {
+  NavigateAndCommit(GURL("https://example.com"));
+  ContentPasswordManagerDriver driver(main_rfh(), &password_manager_client_);
+  const PasswordString password(u"secret_password");
+  base::test::TestFuture<bool> suggestion_filled;
+
+  EXPECT_CALL(fake_agent_,
+              FillPasswordSuggestion(std::u16string(u"username"),
+                                     std::u16string(u"secret_password"), _))
+      .WillOnce(base::test::RunOnceCallback<2>(true));
+  driver.FillSuggestion(u"username", password, suggestion_filled.GetCallback());
+  EXPECT_TRUE(suggestion_filled.Get());
+}
+
+TEST_F(ContentPasswordManagerDriverTest,
+       FillSuggestionByIdPasswordIsSerializedToRenderer) {
+  NavigateAndCommit(GURL("https://example.com"));
+  ContentPasswordManagerDriver driver(main_rfh(), &password_manager_client_);
+  const PasswordString password(u"secret_password");
+  const autofill::FieldRendererId username_id(1);
+  const autofill::FieldRendererId password_id(2);
+  base::test::TestFuture<void> suggestion_filled;
+
+  EXPECT_CALL(
+      fake_agent_,
+      FillPasswordSuggestionById(
+          username_id, password_id, std::u16string(u"username"),
+          std::u16string(u"secret_password"),
+          autofill::AutofillSuggestionTriggerSource::kManualFallbackPasswords))
+      .WillOnce([&suggestion_filled] { suggestion_filled.SetValue(); });
+  driver.FillSuggestionById(
+      username_id, password_id, u"username", password,
+      autofill::AutofillSuggestionTriggerSource::kManualFallbackPasswords);
+  ASSERT_TRUE(suggestion_filled.Wait());
+}
+
 TEST_F(ContentPasswordManagerDriverTest, SetFrameAndFormMetaDataOfForm) {
   NavigateAndCommit(GURL("https://username:password@hostname/path?query#hash"));
 

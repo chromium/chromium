@@ -30,6 +30,7 @@
 #include "components/password_manager/core/browser/password_manager_client.h"
 #include "components/password_manager/core/browser/password_manager_driver.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
+#include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/password_sync_util.h"
 #include "components/password_manager/core/browser/password_ui_utils.h"
 #include "components/password_manager/core/browser/ui/credential_ui_entry.h"
@@ -102,9 +103,10 @@ Suggestion::PasswordSuggestionDetails GetSuggestionDetailsForRecoveryFlow(
   CHECK(credential.backup_password_value);
 
   return Suggestion::PasswordSuggestionDetails(
-      credential.username_value, credential.password_value,
-      credential.backup_password_value.value(), credential.realm,
-      credential.is_grouped_affiliation);
+      credential.username_value,
+      PasswordString(std::u16string(credential.password_value)),
+      PasswordString(std::u16string(credential.backup_password_value.value())),
+      credential.realm, credential.is_grouped_affiliation);
 }
 
 void AppendBackupSuggestion(const autofill::PasswordAndMetadata& credential,
@@ -257,7 +259,7 @@ Suggestion CreateFillPasswordChildSuggestion(
           IDS_PASSWORD_MANAGER_MANUAL_FALLBACK_FILL_PASSWORD_ENTRY),
       SuggestionType::kFillPassword);
   fill_password.payload = Suggestion::PasswordSuggestionDetails(
-      credential.username, credential.password.value(),
+      credential.username, credential.password,
       credential.GetFirstSignonRealm(),
       password_manager_util::GetHumanReadableRealm(
           credential.GetFirstSignonRealm()),
@@ -317,8 +319,7 @@ void AppendManualFallbackSuggestions(
         ReplaceEmptyUsername(credential.username, &replaced);
     suggestion.labels = {{autofill::Suggestion::Text(maybe_username)}};
     Suggestion::PasswordSuggestionDetails payload(
-        credential.username, credential.password.value(),
-        domain_info.signon_realm,
+        credential.username, credential.password, domain_info.signon_realm,
         /*display_signon_realm=*/base::UTF8ToUTF16(domain_info.name),
         is_cross_origin.value());
     suggestion.payload = payload;

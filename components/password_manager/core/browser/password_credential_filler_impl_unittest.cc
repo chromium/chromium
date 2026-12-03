@@ -17,6 +17,7 @@
 #include "components/autofill/core/common/signatures.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/password_manager/core/browser/password_manager_client.h"
+#include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/stub_password_manager_driver.h"
 #include "components/password_manager/core/common/password_manager_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -40,7 +41,7 @@ struct MockPasswordManagerDriver : password_manager::StubPasswordManagerDriver {
   MOCK_METHOD(void,
               FillSuggestion,
               (const std::u16string&,
-               const std::u16string&,
+               const password_manager::PasswordString&,
                base::OnceCallback<void(bool)>),
               (override));
   MOCK_METHOD(void, TriggerFormSubmission, (), (override));
@@ -201,7 +202,10 @@ TEST_F(PasswordCredentialFillerBaseTest, FillingFailed) {
 
   ASSERT_EQ(filler.GetSubmissionReadinessState(),
             SubmissionReadinessState::kTwoFields);
-  EXPECT_CALL(driver(), FillSuggestion(kUsername, kPassword, _))
+  EXPECT_CALL(driver(), FillSuggestion(kUsername,
+                                       password_manager::PasswordString(
+                                           std::u16string(kPassword)),
+                                       _))
       .WillOnce(
           base::test::RunOnceCallback<2>(/*was_filling_successful=*/false));
   EXPECT_CALL(driver(), TriggerFormSubmission).Times(0);
@@ -264,7 +268,10 @@ TEST_P(PasswordCredentialFillerV2ParameterTest, FillWithUsername) {
 
   PasswordCredentialFillerImpl filler = PrepareFiller();
 
-  EXPECT_CALL(driver(), FillSuggestion(kUsername, kPassword, _))
+  EXPECT_CALL(driver(), FillSuggestion(kUsername,
+                                       password_manager::PasswordString(
+                                           std::u16string(kPassword)),
+                                       _))
       .WillOnce(
           base::test::RunOnceCallback<2>(/*was_filling_successful=*/true));
   EXPECT_CALL(driver(), TriggerFormSubmission)
@@ -277,7 +284,10 @@ TEST_P(PasswordCredentialFillerV2ParameterTest, FillWithEmptyUsername) {
   PasswordCredentialFillerImpl filler = PrepareFiller();
   const std::u16string kEmptyUsername = u"";
 
-  EXPECT_CALL(driver(), FillSuggestion(kEmptyUsername, kPassword, _))
+  EXPECT_CALL(driver(), FillSuggestion(kEmptyUsername,
+                                       password_manager::PasswordString(
+                                           std::u16string(kPassword)),
+                                       _))
       .WillOnce(
           base::test::RunOnceCallback<2>(/*was_filling_successful=*/true));
   EXPECT_CALL(driver(), TriggerFormSubmission).Times(0);
@@ -290,7 +300,10 @@ TEST_P(PasswordCredentialFillerV2ParameterTest,
   PasswordCredentialFillerImpl filler = PrepareFiller();
   // override SubmissionReadiness by calling UpdateTriggerSubmission:
   filler.UpdateTriggerSubmission(true);
-  EXPECT_CALL(driver(), FillSuggestion(kUsername, kPassword, _))
+  EXPECT_CALL(driver(), FillSuggestion(kUsername,
+                                       password_manager::PasswordString(
+                                           std::u16string(kPassword)),
+                                       _))
       .WillOnce(
           base::test::RunOnceCallback<2>(/*was_filling_successful=*/true));
   EXPECT_CALL(driver(), TriggerFormSubmission).Times(1);
@@ -303,7 +316,10 @@ TEST_P(PasswordCredentialFillerV2ParameterTest,
   PasswordCredentialFillerImpl filler = PrepareFiller();
   // override SubmissionReadiness by calling UpdateTriggerSubmission:
   filler.UpdateTriggerSubmission(false);
-  EXPECT_CALL(driver(), FillSuggestion(kUsername, kPassword, _))
+  EXPECT_CALL(driver(), FillSuggestion(kUsername,
+                                       password_manager::PasswordString(
+                                           std::u16string(kPassword)),
+                                       _))
       .WillOnce(
           base::test::RunOnceCallback<2>(/*was_filling_successful=*/true));
   EXPECT_CALL(driver(), TriggerFormSubmission).Times(0);

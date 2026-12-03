@@ -35,6 +35,7 @@
 #include "components/password_manager/core/browser/password_manager_util.h"
 #include "components/password_manager/core/browser/password_manual_fallback_metrics_recorder.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
+#include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/password_ui_utils.h"
 #include "components/password_manager/core/browser/ui/credential_ui_entry.h"
 #include "url/gurl.h"
@@ -263,7 +264,7 @@ void PasswordManualFallbackFlow::DidSelectSuggestion(
           form->username_element_renderer_id,
           form->password_element_renderer_id,
           GetUsernameFromLabel(suggestion.labels[0][0].value),
-          std::u16string(entry_payload.password.length(), '*'));
+          std::u16string(entry_payload.password.size(), '*'));
       break;
     }
     case autofill::SuggestionType::kPasswordFieldByFieldFilling: {
@@ -363,12 +364,18 @@ void PasswordManualFallbackFlow::DidAcceptSuggestion(
           payload, /*on_allowed=*/base::BindOnce(
               &PasswordManualFallbackFlow::MaybeAuthenticateBeforeFilling,
               weak_ptr_factory_.GetWeakPtr(),
-              base::BindOnce(&PasswordManagerDriver::FillField,
-                             base::Unretained(password_manager_driver_),
-                             field_id_.renderer_id, payload.password,
-                             autofill::FieldPropertiesFlags::
-                                 kAutofilledPasswordFormFilledViaManualFallback,
-                             base::DoNothing()),
+              base::BindOnce(
+                  [](PasswordManagerDriver* driver,
+                     autofill::FieldRendererId field_id,
+                     const PasswordString& password) {
+                    driver->FillField(
+                        field_id, password.value(),
+                        autofill::FieldPropertiesFlags::
+                            kAutofilledPasswordFormFilledViaManualFallback,
+                        base::DoNothing());
+                  },
+                  base::Unretained(password_manager_driver_),
+                  field_id_.renderer_id, payload.password),
 
               // Request reauth if filling the password on a non password field.
               form ? field_id_.renderer_id != form->password_element_renderer_id

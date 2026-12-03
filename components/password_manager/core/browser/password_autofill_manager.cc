@@ -60,6 +60,7 @@
 #include "components/password_manager/core/browser/password_manager_util.h"
 #include "components/password_manager/core/browser/password_manual_fallback_flow.h"
 #include "components/password_manager/core/browser/password_manual_fallback_metrics_recorder.h"
+#include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/password_suggestion_flow.h"
 #include "components/password_manager/core/browser/password_suggestion_generator.h"
 #include "components/password_manager/core/browser/password_ui_utils.h"
@@ -364,7 +365,7 @@ void PasswordAutofillManager::DidSelectSuggestion(
       // leaking sensitive data to the renderer without user confirmation.
       return;
     }
-    size_t password_length = payload.backup_password.value().length();
+    size_t password_length = payload.backup_password->size();
     password_manager_driver_->PreviewSuggestion(
         payload.username, std::u16string(password_length, '*'));
     return;
@@ -891,9 +892,10 @@ void PasswordAutofillManager::FillSuggestion(
     metrics_util::LogFillSuggestionGroupedMatchAccepted(
         password_and_metadata.is_grouped_affiliation);
   }
-  password_manager_driver_->FillSuggestion(password_and_metadata.username_value,
-                                           password_and_metadata.password_value,
-                                           base::DoNothing());
+  password_manager_driver_->FillSuggestion(
+      password_and_metadata.username_value,
+      PasswordString(std::u16string(password_and_metadata.password_value)),
+      base::DoNothing());
   password_client_->GetUndoPasswordChangeController()->OnSuggestionSelected(
       password_and_metadata);
 }
@@ -907,7 +909,9 @@ void PasswordAutofillManager::FillBackupSuggestion(
 
   autofill::PasswordAndMetadata password_and_metadata;
   password_and_metadata.username_value = payload.username;
-  password_and_metadata.backup_password_value = payload.backup_password;
+  // OnSuggestionSelected() only checks whether `backup_password_value` is
+  // present, so avoid decrypting the password into an unzeroed string.
+  password_and_metadata.backup_password_value.emplace();
   password_client_->GetUndoPasswordChangeController()->OnSuggestionSelected(
       password_and_metadata);
 }
@@ -1090,8 +1094,9 @@ std::vector<autofill::Suggestion> PasswordAutofillManager::GetSuggestions(
 
     auto suggestion_details = Suggestion::PasswordSuggestionDetails(
         proactive_recovery_login->username_value,
-        proactive_recovery_login->password_value,
-        proactive_recovery_login->backup_password_value.value(),
+        PasswordString(std::move(proactive_recovery_login->password_value)),
+        PasswordString(
+            std::move(proactive_recovery_login->backup_password_value.value())),
         proactive_recovery_login->realm,
         proactive_recovery_login->is_grouped_affiliation);
     return suggestion_generator_.GetProactiveRecoverySuggestions(

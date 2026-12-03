@@ -1503,6 +1503,7 @@ static_library("browser") {
     "//components/autofill/core/common",
     "//components/autofill/core/common/mojom:mojo_types",
     "//components/leveldb_proto",
+    "//components/password_manager/core/browser:password_string",
     "//components/personal_context/proto:personal_context_proto",
     "//components/resources",
     "//components/security_interstitials/core",

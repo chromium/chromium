@@ -13,6 +13,7 @@
 #import "components/autofill/ios/common/javascript_feature_util.h"
 #import "components/autofill/ios/form_util/form_activity_params.h"
 #import "components/autofill/ios/form_util/test_form_activity_tab_helper.h"
+#import "components/password_manager/core/browser/password_string.h"
 #import "components/password_manager/core/browser/ui/credential_ui_entry.h"
 #import "components/test/ios/test_utils.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/coordinator/form_input_accessory_mediator_handler.h"
@@ -698,7 +699,7 @@ TEST_F(FormInputAccessoryMediatorTest, OpenPasswordEditTriggered) {
   // Setup a password suggestion.
   autofill::Suggestion::PasswordSuggestionDetails details;
   details.username = u"test_user";
-  details.password = u"test_password";
+  details.password = password_manager::PasswordString(u"test_password");
   details.signon_realm = "https://example.com";
 
   autofill::Suggestion::Payload payload(details);
