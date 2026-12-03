@@ -66,6 +66,7 @@ class ScopedUmaHistogramTimer;
 namespace content {
 class NavigationHandle;
 class RenderFrameHost;
+class WeakDocumentPtr;
 class WebContents;
 }  // namespace content
 
@@ -461,13 +462,18 @@ class ExecutionEngine : public ToolDelegate,
   std::vector<InterceptedJavaScriptDialog> TakeInterceptedJavaScriptDialogs(
       const ToolRequest& request);
 
-  // Returns the shared PageStabilityConfig to defer observation for the
-  // currently executing ToolRequest when `kActorStabilizeOncePerBundle` is
-  // enabled and the next queued ToolRequest can reuse the same observation
+  // Returns the deferred observation config and bundle-continuation predicate
+  // for the currently executing ToolRequest when `kActorStabilizeOncePerBundle`
+  // is enabled and the next queued ToolRequest can reuse the same observation
   // delayer; returns `std::nullopt` if the current ToolRequest must wait
   // immediately.
-  std::optional<ObservationDelayController::PageStabilityConfig>
-  GetDeferredObservationConfig() const;
+  std::optional<ToolController::DeferredObservation> GetDeferredObservation()
+      const;
+  // Returns whether the next queued tool request continues the observation
+  // bundle for the given actor surface and target document.
+  bool CanDeferObservationToNextRequest(
+      ActorSurfaceHandle actor_surface,
+      content::WeakDocumentPtr target_document) const;
 
   void LogNavigationGating(const url::Origin& source,
                            base::optional_ref<const url::Origin> initiator,

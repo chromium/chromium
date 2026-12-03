@@ -44,6 +44,7 @@
 #include "chrome/browser/actor/tools/tool_controller.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tool_result.h"
+#include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/actor/tools/wait_tool.h"
 #include "chrome/browser/actor/ui/event_dispatcher.h"
 #include "chrome/browser/actor/ui/test_support/mock_event_dispatcher.h"
@@ -2011,14 +2012,6 @@ INSTANTIATE_TEST_SUITE_P(
 
 class ToolControllerDeferredObservationTest : public ExecutionEngineTest {
  public:
-  ToolControllerDeferredObservationTest() {
-    // This suite drives ToolController directly without going through
-    // ExecutionEngine::Act(), so disable the subframe-gating dry run that
-    // queries ExecutionEngine::GetInProgressToolRequest().
-    subframe_gating_feature_list_.InitAndDisableFeature(
-        kGlicActorSubframeGatingDryRun);
-  }
-
   void SetUp() override {
     ExecutionEngineTest::SetUp();
     // Browser-initiated navigations preconnect a socket when preloading is
@@ -2031,8 +2024,18 @@ class ToolControllerDeferredObservationTest : public ExecutionEngineTest {
         web_contents(), GURL("http://localhost/"));
     fake_chrome_render_frame_.OverrideBinder(main_rfh());
     fake_chrome_render_frame_.set_bind_page_stability_monitors(true);
-    tool_controller_ =
-        std::make_unique<ToolController>(*task_, task_->GetExecutionEngine());
+
+    // This suite drives ToolController directly without going through
+    // ExecutionEngine::Act(), so its delegate forwards what tools need to the
+    // task's engine.
+    ExecutionEngine& engine = task_->GetExecutionEngine();
+    ON_CALL(tool_delegate_, GetProfile())
+        .WillByDefault(testing::ReturnRef(*profile()));
+    ON_CALL(tool_delegate_, GetJournal())
+        .WillByDefault(testing::ReturnRef(engine.GetJournal()));
+    ON_CALL(tool_delegate_, GetEnterprisePolicyChecker())
+        .WillByDefault(testing::ReturnRef(engine.GetEnterprisePolicyChecker()));
+    tool_controller_ = std::make_unique<ToolController>(*task_, tool_delegate_);
   }
 
   void TearDown() override {
@@ -2056,18 +2059,25 @@ class ToolControllerDeferredObservationTest : public ExecutionEngineTest {
                                                             start_delay});
   }
 
+  // Invokes `request`. If `should_defer` is set, `request` is invoked as part
+  // of a bundle whose continuation predicate returns `*should_defer`.
   mojom::ActionResultPtr CreateAndInvoke(
       const ToolRequest& request,
-      std::optional<ObservationDelayController::PageStabilityConfig>
-          deferred_observation_config = std::nullopt) {
+      std::optional<bool> should_defer = std::nullopt) {
     base::test::TestFuture<mojom::ActionResultPtr> created;
     tool_controller_->CreateToolAndValidate(request, created.GetCallback());
     if (mojom::ActionResultPtr res = created.Take(); !IsOk(*res)) {
       return res;
     }
     base::test::TestFuture<ToolResult> invoked;
+    std::optional<ToolController::DeferredObservation> deferred_observation;
+    if (should_defer.has_value()) {
+      deferred_observation.emplace(
+          request.GetObservationPageStabilityConfig(),
+          base::BindOnce([](bool result) { return result; }, *should_defer));
+    }
     tool_controller_->Invoke(invoked.GetCallback(),
-                             std::move(deferred_observation_config));
+                             std::move(deferred_observation));
     return std::move(invoked.Take().deprecated_action_result());
   }
 
@@ -2076,32 +2086,29 @@ class ToolControllerDeferredObservationTest : public ExecutionEngineTest {
         .observation_delays();
   }
 
-  base::test::ScopedFeatureList subframe_gating_feature_list_;
+  testing::NiceMock<MockToolDelegate> tool_delegate_;
   std::unique_ptr<ToolController> tool_controller_;
 };
 
 TEST_F(ToolControllerDeferredObservationTest, NextToolReusesDeferredDelayer) {
-  auto click1 = MakeClickRequest(base::Seconds(1));
-  auto click2 = MakeClickRequest(base::Seconds(2));
-  ASSERT_TRUE(IsOk(
-      *CreateAndInvoke(*click1, click1->GetObservationPageStabilityConfig())));
+  auto click1 = MakeClickRequest(base::Seconds(3));
+  auto click2 = MakeClickRequest(base::Seconds(1));
+  ASSERT_TRUE(IsOk(*CreateAndInvoke(*click1, /*should_defer=*/true)));
   EXPECT_TRUE(tool_controller_->HasPendingObservation());
   EXPECT_THAT(observation_delays(), testing::IsEmpty());
 
-  EXPECT_FALSE(tool_controller_->ShouldSettlePendingObservationBefore(*click2));
   ASSERT_TRUE(IsOk(*CreateAndInvoke(*click2)));
   EXPECT_FALSE(tool_controller_->HasPendingObservation());
   EXPECT_EQ(fake_chrome_render_frame_.page_stability_monitor_count(), 1);
-  EXPECT_THAT(observation_delays(), testing::ElementsAre(base::Seconds(2)));
+  // Uses the max start_delay across the bundle rather than the final tool's.
+  EXPECT_THAT(observation_delays(), testing::ElementsAre(base::Seconds(3)));
 }
 
 TEST_F(ToolControllerDeferredObservationTest, SettlePendingObservation) {
   auto click1 = MakeClickRequest(base::Seconds(1));
   auto click2 = MakeClickRequest(base::Seconds(2));
-  ASSERT_TRUE(IsOk(
-      *CreateAndInvoke(*click1, click1->GetObservationPageStabilityConfig())));
-  ASSERT_TRUE(IsOk(
-      *CreateAndInvoke(*click2, click2->GetObservationPageStabilityConfig())));
+  ASSERT_TRUE(IsOk(*CreateAndInvoke(*click1, /*should_defer=*/true)));
+  ASSERT_TRUE(IsOk(*CreateAndInvoke(*click2, /*should_defer=*/true)));
   ASSERT_TRUE(tool_controller_->HasPendingObservation());
 
   base::test::TestFuture<void> settled;
@@ -2114,15 +2121,13 @@ TEST_F(ToolControllerDeferredObservationTest, SettlePendingObservation) {
 
 TEST_F(ToolControllerDeferredObservationTest, CancelDropsPendingObservation) {
   auto click = MakeClickRequest(base::Seconds(1));
-  ASSERT_TRUE(IsOk(
-      *CreateAndInvoke(*click, click->GetObservationPageStabilityConfig())));
+  ASSERT_TRUE(IsOk(*CreateAndInvoke(*click, /*should_defer=*/true)));
   tool_controller_->Cancel();
   EXPECT_FALSE(tool_controller_->HasPendingObservation());
   task_environment()->RunUntilIdle();
   EXPECT_THAT(observation_delays(), testing::IsEmpty());
 
-  ASSERT_TRUE(IsOk(
-      *CreateAndInvoke(*click, click->GetObservationPageStabilityConfig())));
+  ASSERT_TRUE(IsOk(*CreateAndInvoke(*click, /*should_defer=*/true)));
   bool settled = false;
   tool_controller_->SettlePendingObservation(
       base::BindLambdaForTesting([&]() { settled = true; }));
@@ -2132,41 +2137,42 @@ TEST_F(ToolControllerDeferredObservationTest, CancelDropsPendingObservation) {
   EXPECT_FALSE(tool_controller_->HasPendingObservation());
 }
 
-TEST_F(ToolControllerDeferredObservationTest, ShouldSettleBefore) {
-  auto click = MakeClickRequest(base::Seconds(1));
-  ASSERT_TRUE(IsOk(
-      *CreateAndInvoke(*click, click->GetObservationPageStabilityConfig())));
-  EXPECT_FALSE(tool_controller_->ShouldSettlePendingObservationBefore(
-      *MakeClickRequest(base::Seconds(1))));
-  FakeToolRequest non_page_request(
-      base::DoNothing(), base::DoNothing(),
-      ActorSurfaceHandle::From(GetTab()->GetHandle()));
-  EXPECT_TRUE(
-      tool_controller_->ShouldSettlePendingObservationBefore(non_page_request));
+TEST_F(ToolControllerDeferredObservationTest, WaitsInsteadOfDeferring) {
+  // A navigation while the tool runs ends the bundle, so the tool waits right
+  // away instead of leaving its observation pending.
+  fake_chrome_render_frame_.SetNextToolHook(base::BindLambdaForTesting([&]() {
+    content::NavigationSimulator::CreateRendererInitiated(
+        GURL("http://localhost/#foo"), main_rfh())
+        ->CommitSameDocument();
+  }));
+  auto click1 = MakeClickRequest(base::Seconds(1));
+  ASSERT_TRUE(IsOk(*CreateAndInvoke(*click1, /*should_defer=*/true)));
+  EXPECT_FALSE(tool_controller_->HasPendingObservation());
+  EXPECT_THAT(observation_delays(), testing::ElementsAre(base::Seconds(1)));
 
-  content::NavigationSimulator::CreateRendererInitiated(
-      GURL("http://localhost/#foo"), main_rfh())
-      ->CommitSameDocument();
-  EXPECT_TRUE(tool_controller_->ShouldSettlePendingObservationBefore(
-      *MakeClickRequest(base::Seconds(1))));
+  // So does the deferral predicate returning false (e.g. next request changed
+  // to a follow-up or a different document).
+  auto click2 = MakeClickRequest(base::Seconds(2));
+  ASSERT_TRUE(IsOk(*CreateAndInvoke(*click2, /*should_defer=*/false)));
+  EXPECT_FALSE(tool_controller_->HasPendingObservation());
+  EXPECT_THAT(observation_delays(),
+              testing::ElementsAre(base::Seconds(1), base::Seconds(2)));
 }
 
 TEST_F(ToolControllerDeferredObservationTest, FailedToolHandling) {
   auto click1 = MakeClickRequest(base::Seconds(1));
+  auto click2 = MakeClickRequest(base::Seconds(2));
   fake_chrome_render_frame_.FailNextTool(
       mojom::ActionResultCode::kNotImplemented);
-  EXPECT_EQ(
-      CreateAndInvoke(*click1, click1->GetObservationPageStabilityConfig())
-          ->code,
-      mojom::ActionResultCode::kNotImplemented);
+  EXPECT_EQ(CreateAndInvoke(*click1, /*should_defer=*/true)->code,
+            mojom::ActionResultCode::kNotImplemented);
   EXPECT_FALSE(tool_controller_->HasPendingObservation());
   EXPECT_THAT(observation_delays(), testing::IsEmpty());
 
-  ASSERT_TRUE(IsOk(
-      *CreateAndInvoke(*click1, click1->GetObservationPageStabilityConfig())));
+  ASSERT_TRUE(IsOk(*CreateAndInvoke(*click1, /*should_defer=*/true)));
   fake_chrome_render_frame_.FailNextTool(
       mojom::ActionResultCode::kNotImplemented);
-  EXPECT_EQ(CreateAndInvoke(*MakeClickRequest(base::Seconds(2)))->code,
+  EXPECT_EQ(CreateAndInvoke(*click2)->code,
             mojom::ActionResultCode::kNotImplemented);
   EXPECT_FALSE(tool_controller_->HasPendingObservation());
   EXPECT_THAT(observation_delays(), testing::ElementsAre(base::Seconds(2)));
@@ -2175,8 +2181,7 @@ TEST_F(ToolControllerDeferredObservationTest, FailedToolHandling) {
 TEST_F(ToolControllerDeferredObservationTest,
        CreateToolFailurePreservesPendingObservation) {
   auto click1 = MakeClickRequest(base::Seconds(1));
-  ASSERT_TRUE(IsOk(
-      *CreateAndInvoke(*click1, click1->GetObservationPageStabilityConfig())));
+  ASSERT_TRUE(IsOk(*CreateAndInvoke(*click1, /*should_defer=*/true)));
   ASSERT_TRUE(tool_controller_->HasPendingObservation());
 
   // A request targeting a closed surface fails synchronously in CreateTool()
@@ -2208,8 +2213,7 @@ TEST_F(ToolControllerDeferredObservationTest,
 TEST_F(ToolControllerDeferredObservationTest,
        SettlePendingObservationRestartsOnNavigation) {
   auto click = MakeClickRequest(base::Seconds(1));
-  ASSERT_TRUE(IsOk(
-      *CreateAndInvoke(*click, click->GetObservationPageStabilityConfig())));
+  ASSERT_TRUE(IsOk(*CreateAndInvoke(*click, /*should_defer=*/true)));
   ASSERT_TRUE(tool_controller_->HasPendingObservation());
 
   // Quit from the task that holds the wait. Waiting for the thread to go idle
@@ -2233,6 +2237,40 @@ TEST_F(ToolControllerDeferredObservationTest,
   EXPECT_FALSE(tool_controller_->HasPendingObservation());
   EXPECT_EQ(fake_chrome_render_frame_.page_stability_monitor_count(), 2);
   EXPECT_EQ(observation_delays().size(), 2u);
+}
+
+TEST_F(ToolControllerDeferredObservationTest,
+       TargetTabClosedDuringToolInvokeClearsPendingObservation) {
+  auto click1 = MakeClickRequest(base::Seconds(1));
+  ASSERT_TRUE(IsOk(*CreateAndInvoke(*click1, /*should_defer=*/true)));
+  ASSERT_TRUE(tool_controller_->HasPendingObservation());
+
+  auto click2 = MakeClickRequest(base::Seconds(2));
+  fake_chrome_render_frame_.SetNextToolHook(base::BindLambdaForTesting([&]() {
+    ClearTabInterface();
+    DeleteContents();
+  }));
+  EXPECT_FALSE(IsOk(*CreateAndInvoke(*click2)));
+  EXPECT_FALSE(tool_controller_->HasPendingObservation());
+}
+
+TEST_F(ToolControllerDeferredObservationTest,
+       ResetsStalePendingObservationOnInvokeAfterNavigation) {
+  auto click1 = MakeClickRequest(base::Seconds(1));
+  ASSERT_TRUE(IsOk(*CreateAndInvoke(*click1, /*should_defer=*/true)));
+  ASSERT_TRUE(tool_controller_->HasPendingObservation());
+
+  // A cross-document navigation commits between Tool 1 finishing and Tool 2
+  // starting `Invoke()`.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("http://localhost/next"));
+  fake_chrome_render_frame_.OverrideBinder(main_rfh());
+
+  auto click2 = MakeClickRequest(base::Seconds(2));
+  ASSERT_TRUE(IsOk(*CreateAndInvoke(*click2)));
+  EXPECT_FALSE(tool_controller_->HasPendingObservation());
+  EXPECT_EQ(fake_chrome_render_frame_.page_stability_monitor_count(), 2);
+  EXPECT_THAT(observation_delays(), testing::ElementsAre(base::Seconds(2)));
 }
 
 class ExecutionEngineStabilizeOncePerBundleTest : public ExecutionEngineTest {
@@ -2348,7 +2386,7 @@ TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
   EXPECT_THAT(fake_chrome_render_frame_.monitor_paint_stability_flags(),
               testing::ElementsAre(false, false));
   EXPECT_THAT(observation_delays(),
-              testing::ElementsAre(base::TimeDelta(), base::Seconds(2)));
+              testing::ElementsAre(base::Seconds(1), base::Seconds(2)));
 }
 
 TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
@@ -2376,6 +2414,9 @@ TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
   histograms_.ExpectTotalCount("Actor.Tools.PageStabilization.FakeTool", 1);
   histograms_.ExpectTotalCount("Actor.Tools.PageStabilization.Click", 2);
 
+  // A bundled PageToolRequest that enqueues a follow-up waits right away, and
+  // the follow-up also never defers its wait even if the next request is a
+  // page action on the same document.
   fake_chrome_render_frame_.SetNextToolHook(base::BindLambdaForTesting([&]() {
     task_->GetExecutionEngine().EnqueueFollowupAction(
         MakeBundleClickRequest(base::Seconds(5)));
@@ -2389,9 +2430,8 @@ TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
       observation_delays(),
       testing::ElementsAre(base::Seconds(2), base::Seconds(4), base::Seconds(1),
                            base::Seconds(5), base::Seconds(2)));
-  // Click1 defers then settles before the follow-up, so it isn't recorded; the
-  // follow-up and Click2 run standalone and are recorded.
-  histograms_.ExpectTotalCount("Actor.Tools.PageStabilization.Click", 4);
+  // Click1, the follow-up, and Click2 all run standalone and are recorded.
+  histograms_.ExpectTotalCount("Actor.Tools.PageStabilization.Click", 5);
 
   // Switching tabs mid-sequence settles the first tab's bundle before acting on
   // the second tab.
@@ -2428,7 +2468,7 @@ TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
                            base::Seconds(6)));
   // In res3, Click1 defers and isn't recorded; Click2 runs the shared wait and
   // second_tab_click runs standalone on the other tab, so both are recorded.
-  histograms_.ExpectTotalCount("Actor.Tools.PageStabilization.Click", 6);
+  histograms_.ExpectTotalCount("Actor.Tools.PageStabilization.Click", 7);
   task_->Stop(kTaskComplete);
 }
 
@@ -2571,9 +2611,9 @@ TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
         "Actor.ExecutionEngine.Action.ResultCode.AfterSkippedWait", 0);
   }
 
-  // Navigation after Click1 triggers an early settle of its deferred wait, and
-  // Click2 starts a new coalesced run with Click3. Click1 and Click2 defer and
-  // aren't recorded; Click3 runs the shared wait and is recorded.
+  // Navigation during Click1 makes it wait for its own observation instead of
+  // deferring it, and Click2 starts a new coalesced run with Click3. Click2
+  // defers and isn't recorded; Click1 and Click3 run waits and are recorded.
   {
     fake_chrome_render_frame_.SetNextToolHook(base::BindLambdaForTesting([&]() {
       content::NavigationSimulator::CreateRendererInitiated(
@@ -2586,7 +2626,21 @@ TEST_F(ExecutionEngineStabilizeOncePerBundleTest,
                              MakeBundleClickRequest(base::Seconds(3))),
                res.GetCallback());
     ExpectOkResult(res);
-    histograms_.ExpectTotalCount("Actor.Tools.PageStabilization.Click", 4);
+    histograms_.ExpectTotalCount("Actor.Tools.PageStabilization.Click", 5);
+  }
+
+  // A bundled action followed by a skip-observation-delay action does not defer
+  // its wait.
+  {
+    auto skip = MakeBundleClickRequest(base::Seconds(2));
+    skip->SetSkipObservationDelay(true);
+    ActResultFuture res;
+    task_->Act(ToRequestList(MakeBundleClickRequest(base::Seconds(4)),
+                             std::move(skip)),
+               res.GetCallback());
+    ExpectOkResult(res);
+    EXPECT_EQ(observation_delays().back(), base::Seconds(4));
+    histograms_.ExpectTotalCount("Actor.Tools.PageStabilization.Click", 7);
   }
 }
 

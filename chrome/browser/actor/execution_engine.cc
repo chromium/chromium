@@ -108,6 +108,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "net/base/schemeful_site.h"
@@ -1608,17 +1609,6 @@ void ExecutionEngine::StartExecutingNewRequest() {
   TRACE_EVENT0("actor", "ExecutionEngine::StartExecutingNewRequest");
   CHECK(executing_request_);
 
-  // TODO(b/555808355): Consider how observation deferral should work with
-  // followup/composite tools.
-  if (tool_controller_->HasPendingObservation() &&
-      (GetInProgressToolRequest().IsFollowup() ||
-       IsExecutingNestedDispatcher() ||
-       tool_controller_->ShouldSettlePendingObservationBefore(
-           GetInProgressToolRequest()))) {
-    tool_controller_->SettlePendingObservation(base::BindOnce(
-        &ExecutionEngine::StartExecutingNewRequest, GetActSequenceWeakPtr()));
-    return;
-  }
   // Captured at ToolRequest start: by the time the ToolRequest finishes, the
   // pending wait may have been settled (early termination) or run (bundle end).
   tool_request_started_after_skipped_wait_ =
@@ -1886,7 +1876,7 @@ void ExecutionEngine::FinishedUiPreInvoke(mojom::ActionResultPtr result) {
   SetState(State::kToolInvoke);
   tool_controller_->Invoke(base::BindOnce(&ExecutionEngine::FinishedToolInvoke,
                                           GetActSequenceWeakPtr()),
-                           GetDeferredObservationConfig());
+                           GetDeferredObservation());
 
   if (tool_invoke_callback_for_testing_) {
     std::move(tool_invoke_callback_for_testing_).Run();
@@ -2482,8 +2472,32 @@ ExecutionEngine::TakeInterceptedJavaScriptDialogs(const ToolRequest& request) {
   return JavaScriptDialogInterceptor::TakeInterceptedDialogs(*web_contents);
 }
 
-std::optional<ObservationDelayController::PageStabilityConfig>
-ExecutionEngine::GetDeferredObservationConfig() const {
+namespace {
+
+bool IsRequestInObservationBundle(
+    const ToolRequest& request,
+    ActorSurfaceHandle actor_surface,
+    const content::WeakDocumentPtr& target_document) {
+  const PageToolRequest* page_request = request.AsPageToolRequest();
+  if (!page_request || request.IsFollowup() ||
+      request.ShouldSkipObservationDelay() ||
+      page_request->GetActorSurfaceHandle() != actor_surface) {
+    return false;
+  }
+  content::RenderFrameHost* target_frame =
+      target_document.AsRenderFrameHostIfValid();
+  if (!target_frame) {
+    return false;
+  }
+  content::RenderFrameHost* next_frame =
+      FindTargetLocalRootFrame(actor_surface, page_request->GetTarget());
+  return next_frame && next_frame == target_frame;
+}
+
+}  // namespace
+
+std::optional<ToolController::DeferredObservation>
+ExecutionEngine::GetDeferredObservation() const {
   if (!base::FeatureList::IsEnabled(kActorStabilizeOncePerBundle)) {
     return std::nullopt;
   }
@@ -2510,33 +2524,46 @@ ExecutionEngine::GetDeferredObservationConfig() const {
   if (!target_frame) {
     return std::nullopt;
   }
-  auto is_in_bundle = [&](const ToolRequest& request) {
-    const PageToolRequest* page_request = request.AsPageToolRequest();
-    return page_request && !request.IsFollowup() &&
-           !request.ShouldSkipObservationDelay() &&
-           page_request->GetActorSurfaceHandle() == actor_surface &&
-           FindTargetLocalRootFrame(actor_surface, page_request->GetTarget()) ==
-               target_frame;
-  };
+  const content::WeakDocumentPtr target_document =
+      target_frame->GetWeakDocumentPtr();
 
   base::span<const std::unique_ptr<ToolRequest>> remaining =
       static_cast<const BaseDispatcher&>(CurrentDispatcher())
           .PeekRemainingRequests();
 
-  if (remaining.empty() || !is_in_bundle(*remaining[0])) {
+  if (remaining.empty() || !IsRequestInObservationBundle(
+                               *remaining[0], actor_surface, target_document)) {
     return std::nullopt;
   }
 
   ObservationDelayController::PageStabilityConfig config =
       current_action.GetObservationPageStabilityConfig();
   for (const std::unique_ptr<ToolRequest>& req : remaining) {
-    if (!is_in_bundle(*req)) {
+    if (!IsRequestInObservationBundle(*req, actor_surface, target_document)) {
       break;
     }
     config.supports_paint_stability &=
         req->GetObservationPageStabilityConfig().supports_paint_stability;
   }
-  return config;
+
+  return ToolController::DeferredObservation(
+      config,
+      base::BindOnce(&ExecutionEngine::CanDeferObservationToNextRequest,
+                     base::Unretained(this), actor_surface, target_document));
+}
+
+bool ExecutionEngine::CanDeferObservationToNextRequest(
+    ActorSurfaceHandle actor_surface,
+    content::WeakDocumentPtr target_document) const {
+  if (!IsExecutingBaseDispatcher()) {
+    return false;
+  }
+  base::span<const std::unique_ptr<ToolRequest>> remaining =
+      static_cast<const BaseDispatcher&>(CurrentDispatcher())
+          .PeekRemainingRequests();
+  return !remaining.empty() &&
+         IsRequestInObservationBundle(*remaining[0], actor_surface,
+                                      target_document);
 }
 
 ui::UiEventDispatcher& ExecutionEngine::GetUiEventDispatcher() {

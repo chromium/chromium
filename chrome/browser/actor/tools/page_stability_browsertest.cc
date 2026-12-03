@@ -774,9 +774,7 @@ class ActorStabilizeOncePerBundleBrowserTest
           {{kActorPageStabilityTimeout.name, "30000ms"},
            {kActorPageStabilityMinWait.name, "0ms"},
            {kActorPaintStabilityInitialPaintTimeout.name, "30000ms"},
-           {kActorPaintStabilitySubsequentPaintTimeout.name, "30000ms"}}},
-         {kActorTypeToolObservationStartDelay,
-          {{kActorTypeToolObservationStartDelayDuration.name, "30s"}}}},
+           {kActorPaintStabilitySubsequentPaintTimeout.name, "30000ms"}}}},
         {});
   }
 
@@ -785,7 +783,7 @@ class ActorStabilizeOncePerBundleBrowserTest
 };
 
 IN_PROC_BROWSER_TEST_F(ActorStabilizeOncePerBundleBrowserTest,
-                       FinalWaitCoversAsyncFetchAndSkipsNonFinalStartDelay) {
+                       FinalWaitCoversAsyncFetch) {
   ASSERT_TRUE(
       content::NavigateToURL(web_contents(), GetPageStabilityTestURL()));
   ASSERT_TRUE(ExecJs(web_contents(), R"(

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/tool_controller.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <utility>
@@ -16,8 +17,6 @@
 #include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/actor_tab_data.h"
 #include "chrome/browser/actor/actor_task.h"
-#include "chrome/browser/actor/tools/page_target_util.h"
-#include "chrome/browser/actor/tools/page_tool_request.h"
 #include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "chrome/browser/actor/tools/tool_request.h"
@@ -48,6 +47,19 @@ ToolController::ActiveState::ActiveState(
   CHECK(!this->validate_callback.is_null());
 }
 ToolController::ActiveState::~ActiveState() = default;
+
+ToolController::DeferredObservation::DeferredObservation(
+    ObservationDelayController::PageStabilityConfig config,
+    base::OnceCallback<bool()> should_defer)
+    : config(std::move(config)), should_defer(std::move(should_defer)) {
+  CHECK(this->should_defer);
+}
+ToolController::DeferredObservation::~DeferredObservation() = default;
+ToolController::DeferredObservation::DeferredObservation(
+    DeferredObservation&&) noexcept = default;
+ToolController::DeferredObservation&
+ToolController::DeferredObservation::operator=(DeferredObservation&&) noexcept =
+    default;
 
 ToolController::PendingObservation::PendingObservation(
     std::unique_ptr<ObservationDelayController> delayer,
@@ -214,11 +226,10 @@ void ToolController::PostUpdateTask(mojom::ActionResultPtr result) {
 
 void ToolController::Invoke(
     ToolResultCallback result_callback,
-    std::optional<ObservationDelayController::PageStabilityConfig>
-        deferred_observation_config) {
+    std::optional<DeferredObservation> deferred_observation) {
   SetState(State::kPreInvoke);
   active_state_->invoke_callback = std::move(result_callback);
-  deferred_observation_config_ = std::move(deferred_observation_config);
+  deferred_observation_ = std::move(deferred_observation);
 
   Tool& tool = *active_state_->tool;
 
@@ -259,17 +270,33 @@ void ToolController::Invoke(
   // alive and focused), return error otherwise.
 
   SetState(State::kInvoking);
-  observation_delayer_ = TakePendingObservationDelayer(tool);
-  is_observation_delayer_shared_ =
-      observation_delayer_ || deferred_observation_config_.has_value();
-  if (!observation_delayer_) {
+  // If a navigation committed or the target surface changed between the
+  // previous tool finishing and this tool's `Invoke()`, the pending
+  // observation's delayer cannot be reused.
+  if (pending_observation_ &&
+      (pending_observation_->actor_surface != tool.GetTargetActorSurface() ||
+       !tool.GetTargetFrame() ||
+       !pending_observation_->delayer->IsMonitoringDocumentOf(
+           *tool.GetTargetFrame()))) {
+    pending_observation_.reset();
+  }
+  // A pending observation was left by the previous tool in the bundle after
+  // checking that this tool's request acts on the same document. Its delayer
+  // was armed before the bundle's first tool acted, so a single wait covers the
+  // changes made by every tool of the bundle.
+  if (!pending_observation_) {
     if (skip_observation_delay_) {
       journal().Log(tool.JournalURL(), task_->id(),
                     "ObservationDelay: Skipped by request", {});
-    } else {
-      observation_delayer_ =
-          tool.GetObservationDelayer(deferred_observation_config_.value_or(
-              observation_page_stability_config_));
+    } else if (std::unique_ptr<ObservationDelayController> delayer =
+                   tool.GetObservationDelayer(
+                       deferred_observation_
+                           ? deferred_observation_->config
+                           : observation_page_stability_config_)) {
+      pending_observation_.emplace(
+          std::move(delayer), tool.GetTargetActorSurface(),
+          /*requires_page_stabilization=*/false,
+          observation_page_stability_config_.start_delay);
     }
   }
   tool.Invoke(base::BindOnce(&ToolController::DidFinishToolInvoke,
@@ -295,10 +322,8 @@ void ToolController::ResetActiveTool() {
   // Only cancel callbacks and states if the tool has been created.
   if (state_ != State::kInit && state_ != State::kReady) {
     weak_ptr_factory_.InvalidateWeakPtrs();
-    observation_delayer_.reset();
-    deferred_observation_config_.reset();
-    is_observation_delayer_shared_ = false;
-    carried_requires_page_stabilization_ = false;
+    settling_delayer_.reset();
+    deferred_observation_.reset();
     if (active_state_) {
       active_state_->tool->Cancel();
     }
@@ -319,94 +344,55 @@ void ToolController::DidFinishToolInvoke(ToolResult tool_result) {
         base::TimeTicks::Now();
   }
 
-  const bool carried_requires_page_stabilization =
-      std::exchange(carried_requires_page_stabilization_, false);
-  const bool requires_page_stabilization =
-      RequiresPageStabilization(*tool_result.deprecated_action_result()) ||
-      carried_requires_page_stabilization;
+  if (!pending_observation_) {
+    PostInvokeTool(std::move(tool_result));
+    return;
+  }
 
-  if (deferred_observation_config_ && tool_result.Ok() &&
-      observation_delayer_) {
-    journal().Log(active_state_->tool->JournalURL(), task_->id(),
+  // The observation now covers this tool too: it waits on this tool's surface
+  // (which may have been created during `Invoke()`, e.g. by TabManagementTool)
+  // with the max start delay across the bundle, and requires page stabilization
+  // if any tool that used it does.
+  const Tool& tool = *active_state_->tool;
+  pending_observation_->actor_surface = tool.GetTargetActorSurface();
+  pending_observation_->start_delay =
+      std::max(pending_observation_->start_delay,
+               observation_page_stability_config_.start_delay);
+  pending_observation_->requires_page_stabilization |=
+      RequiresPageStabilization(*tool_result.deprecated_action_result());
+
+  // Leave the observation pending if the next request continues the bundle,
+  // i.e. the caller's predicate confirms it acts on the same document and the
+  // page didn't start navigating. Otherwise the bundle ends here.
+  if (deferred_observation_ && tool_result.Ok() &&
+      !pending_observation_->delayer->DidPrimaryMainFrameNavigateBeforeWait() &&
+      std::move(deferred_observation_->should_defer).Run()) {
+    journal().Log(tool.JournalURL(), task_->id(),
                   "ToolController Deferring Observation", {});
-    pending_observation_.emplace(
-        std::move(observation_delayer_),
-        active_state_->tool->GetTargetActorSurface(),
-        requires_page_stabilization,
-        observation_page_stability_config_.start_delay);
     PostInvokeTool(std::move(tool_result));
     return;
   }
 
-  if (!requires_page_stabilization || !observation_delayer_) {
+  if (!pending_observation_->requires_page_stabilization) {
+    pending_observation_.reset();
     PostInvokeTool(std::move(tool_result));
     return;
   }
 
-  if (is_observation_delayer_shared_) {
-    observation_delayer_->SetStartDelay(
-        observation_page_stability_config_.start_delay);
-  }
-  WaitForObservation(std::move(tool_result));
-}
-
-void ToolController::WaitForObservation(ToolResult tool_result) {
-  if (ActorSurface* target_actor_surface =
-          active_state_->tool->GetTargetActorSurface().Get()) {
-    observation_delayer_->Wait(
-        *target_actor_surface,
-        base::BindOnce(&ToolController::ObservationDelayComplete,
-                       weak_ptr_factory_.GetWeakPtr(), std::move(tool_result)));
-  } else {
+  if (!pending_observation_->actor_surface.Get()) {
     journal().Log(
-        active_state_->tool->JournalURL(), task_->id(),
-        "ToolController DidFinishToolInvoke",
+        tool.JournalURL(), task_->id(), "ToolController DidFinishToolInvoke",
         JournalDetailsBuilder()
             .AddError("Surface is gone when tool finishes successfully")
             .Build());
+    pending_observation_.reset();
     PostInvokeTool(std::move(tool_result));
+    return;
   }
-}
 
-void ToolController::RestartObservationDelayer(
-    std::unique_ptr<ObservationDelayController>& delayer,
-    ActorSurface& actor_surface,
-    const GURL& journal_url,
-    std::string_view journal_event,
-    ObservationDelayController::ReadyCallback callback) {
-  size_t last_navigation_count = delayer->NavigationCount();
-  journal().Log(journal_url, task_->id(), journal_event, {});
-  delayer = std::make_unique<ObservationDelayController>(
-      *actor_surface.GetWebContents()->GetPrimaryMainFrame(), task_->id(),
-      journal(), observation_page_stability_config_);
-  delayer->SetNavigationCount(last_navigation_count + 1);
-  delayer->Wait(actor_surface, std::move(callback));
-}
-
-void ToolController::ObservationDelayComplete(
-    ToolResult tool_result,
-    ObservationDelayController::Result observation_result) {
-  switch (observation_result) {
-    case ObservationDelayController::Result::kOk:
-      PostInvokeTool(std::move(tool_result));
-      break;
-    case ObservationDelayController::Result::kPageNavigated: {
-      if (ActorSurface* actor_surface =
-              active_state_->tool->GetTargetActorSurface().Get()) {
-        // The page navigated, restart the observation.
-        RestartObservationDelayer(
-            observation_delayer_, *actor_surface,
-            active_state_->tool->JournalURL(),
-            "ToolController Restarting Observation",
-            base::BindOnce(&ToolController::ObservationDelayComplete,
-                           weak_ptr_factory_.GetWeakPtr(),
-                           std::move(tool_result)));
-      } else {
-        PostInvokeTool(std::move(tool_result));
-      }
-      break;
-    }
-  }
+  SettlePendingObservation(base::BindOnce(&ToolController::PostInvokeTool,
+                                          weak_ptr_factory_.GetWeakPtr(),
+                                          std::move(tool_result)));
 }
 
 void ToolController::PostInvokeTool(ToolResult tool_result) {
@@ -429,10 +415,7 @@ void ToolController::CompleteToolRequest(ToolResult tool_result) {
   CHECK(tool_result.deprecated_action_result());
 
   SetState(State::kReady);
-  observation_delayer_.reset();
-  deferred_observation_config_.reset();
-  is_observation_delayer_shared_ = false;
-  carried_requires_page_stabilization_ = false;
+  deferred_observation_.reset();
   if (tool_result.Ok()) {
     active_state_->journal_entry->EndEntry(
         JournalDetailsBuilder().Add("result", "success").Build());
@@ -462,26 +445,6 @@ bool ToolController::HasPendingStabilization() const {
          pending_observation_->requires_page_stabilization;
 }
 
-bool ToolController::ShouldSettlePendingObservationBefore(
-    const ToolRequest& request) const {
-  CHECK(pending_observation_);
-
-  if (pending_observation_->delayer->DidPrimaryMainFrameNavigateBeforeWait()) {
-    return true;
-  }
-
-  const PageToolRequest* page_request = request.AsPageToolRequest();
-  if (!page_request || page_request->GetActorSurfaceHandle() !=
-                           pending_observation_->actor_surface) {
-    return true;
-  }
-
-  content::RenderFrameHost* frame = FindTargetLocalRootFrame(
-      page_request->GetActorSurfaceHandle(), page_request->GetTarget());
-  return !frame ||
-         !pending_observation_->delayer->IsMonitoringDocumentOf(*frame);
-}
-
 void ToolController::SettlePendingObservation(base::OnceClosure callback) {
   CHECK(pending_observation_);
   CHECK(!settling_delayer_);
@@ -497,8 +460,7 @@ void ToolController::SettlePendingObservation(base::OnceClosure callback) {
   }
 
   journal().Log(actor_surface->GetWebContents()->GetLastCommittedURL(),
-                task_->id(), "ToolController Settling Deferred Observation",
-                {});
+                task_->id(), "ToolController Settling Observation", {});
   settling_delayer_ = std::move(pending.delayer);
   settling_delayer_->SetStartDelay(pending.start_delay);
   settling_delayer_->Wait(
@@ -519,10 +481,15 @@ void ToolController::OnPendingObservationSettled(
           ObservationDelayController::Result::kPageNavigated &&
       actor_surface) {
     // The page navigated, restart the observation.
-    RestartObservationDelayer(
-        settling_delayer_, *actor_surface,
-        actor_surface->GetWebContents()->GetLastCommittedURL(),
-        "ToolController Restarting Deferred Observation",
+    size_t last_navigation_count = settling_delayer_->NavigationCount();
+    journal().Log(actor_surface->GetWebContents()->GetLastCommittedURL(),
+                  task_->id(), "ToolController Restarting Observation", {});
+    settling_delayer_ = std::make_unique<ObservationDelayController>(
+        *actor_surface->GetWebContents()->GetPrimaryMainFrame(), task_->id(),
+        journal(), observation_page_stability_config_);
+    settling_delayer_->SetNavigationCount(last_navigation_count + 1);
+    settling_delayer_->Wait(
+        *actor_surface,
         base::BindOnce(&ToolController::OnPendingObservationSettled,
                        weak_ptr_factory_.GetWeakPtr(), actor_surface_handle,
                        std::move(callback)));
@@ -531,30 +498,6 @@ void ToolController::OnPendingObservationSettled(
 
   settling_delayer_.reset();
   std::move(callback).Run();
-}
-
-std::unique_ptr<ObservationDelayController>
-ToolController::TakePendingObservationDelayer(const Tool& tool) {
-  if (!pending_observation_) {
-    return nullptr;
-  }
-
-  PendingObservation pending = std::move(*pending_observation_);
-  pending_observation_.reset();
-
-  content::RenderFrameHost* frame = tool.GetTargetFrame();
-  if (pending.actor_surface != tool.GetTargetActorSurface() || !frame ||
-      !pending.delayer->IsMonitoringDocumentOf(*frame)) {
-    journal().Log(tool.JournalURL(), task_->id(),
-                  "ToolController Dropping Deferred Observation",
-                  JournalDetailsBuilder()
-                      .AddError("Tool acts on a different document")
-                      .Build());
-    return nullptr;
-  }
-
-  carried_requires_page_stabilization_ = pending.requires_page_stabilization;
-  return std::move(pending.delayer);
 }
 
 mojom::ActionResultPtr ToolController::ValidateTarget(const Tool& tool) const {
