@@ -42,9 +42,6 @@ class GlicEmptyPinnedTabManager : public GlicPinnedTabManager {
   std::optional<GlicPinnedTabUsage> GetPinnedTabUsage(
       tabs::TabHandle tab_handle) const override;
   std::vector<raw_ptr<tabs::TabInterface>> GetPinnedTabs() const override;
-  void SubscribeToPinCandidates(
-      mojom::GetPinCandidatesOptionsPtr options,
-      mojo::PendingRemote<mojom::PinCandidatesObserver> observer) override;
   void OnPinnedTabContextEvent(
       tabs::TabHandle tab_handle,
       GlicPinnedTabContextEvent context_event) override;

@@ -380,15 +380,6 @@ void GlicStablePinningDelegatingSharingManager::SetDelegate(
       glic_window_active_);
 }
 
-void GlicStablePinningDelegatingSharingManager::SubscribeToPinCandidates(
-    mojom::GetPinCandidatesOptionsPtr options,
-    mojo::PendingRemote<mojom::PinCandidatesObserver> observer) {
-  if (GetDelegate()) {
-    static_cast<GlicSharingManagerImpl*>(GetDelegate())
-        ->SubscribeToPinCandidates(std::move(options), std::move(observer));
-  }
-}
-
 void GlicStablePinningDelegatingSharingManager::OnGlicWindowActivationChanged(
     bool active) {
   glic_window_active_ = active;

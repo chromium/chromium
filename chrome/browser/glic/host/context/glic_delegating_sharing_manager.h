@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_GLIC_HOST_CONTEXT_GLIC_DELEGATING_SHARING_MANAGER_H_
 
 #include "base/memory/raw_ptr.h"
-#include "chrome/browser/glic/host/context/glic_pin_candidate_provider.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 
 namespace glic {
@@ -165,12 +164,7 @@ class GlicDelegatingSharingManagerBase : public GlicSharingManagerInternal {
       this};
 };
 
-// A delegating sharing manager that can set any sharing manager as a delegate,
-// but does not support `SubscribeToPinCandidates`.
-//
-// TODO(crbug.com/444463509): Once we remove single instance mode, split
-// GlicSharingManagerInternal interface so we don't allow calls to
-// `SubscribeToPinCandidates` (currently triggers NOTREACHED).
+// A delegating sharing manager that can set any sharing manager as a delegate.
 class GlicDelegatingSharingManager : public GlicDelegatingSharingManagerBase {
  public:
   GlicDelegatingSharingManager();
@@ -179,10 +173,10 @@ class GlicDelegatingSharingManager : public GlicDelegatingSharingManagerBase {
   using GlicDelegatingSharingManagerBase::SetDelegate;
 };
 
-// A delegating sharing manager that implements `SubscribeToPinCandidates` by
-// treating GlicPinnedTabManager identity as an invariant among delegates.
-// Behaves just like `GlicDelegatingSharingManager`, but crashes if a delegate
-// is set with a different PinnedTabManager instance than the previous delegate.
+// A delegating sharing manager that treats GlicPinnedTabManager identity as an
+// invariant among delegates. Behaves just like `GlicDelegatingSharingManager`,
+// but crashes if a delegate is set with a different PinnedTabManager instance
+// than the previous delegate.
 //
 // Useful for cases where non-pinning sharing behavior must change on the fly,
 // but not pinning behavior (e.g. attach/detach behavior for side panel).
@@ -190,18 +184,11 @@ class GlicDelegatingSharingManager : public GlicDelegatingSharingManagerBase {
 // TODO(crbug.com/444463509): Enforce invariant at compile time and move
 // GlicPinnedTabManager out of WeakPtr.
 class GlicStablePinningDelegatingSharingManager
-    : public GlicDelegatingSharingManagerBase,
-      public GlicPinCandidateProvider {
+    : public GlicDelegatingSharingManagerBase {
  public:
   explicit GlicStablePinningDelegatingSharingManager(
       GlicSharingManagerImpl* sharing_manager_delegate);
   ~GlicStablePinningDelegatingSharingManager() override;
-
-  // Forwards requests to the delegate, under the assumption that the delegate's
-  // GlicPinnedTabManager will never change.
-  void SubscribeToPinCandidates(
-      mojom::GetPinCandidatesOptionsPtr options,
-      mojo::PendingRemote<mojom::PinCandidatesObserver> observer) override;
 
   // Changes the delegate. Crashes if the GlicPinnedTabManager instance is not
   // the same as the current delegate.

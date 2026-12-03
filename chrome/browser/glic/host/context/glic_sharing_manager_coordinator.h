@@ -18,6 +18,8 @@
 namespace glic {
 
 class GlicFocusedBrowserManager;
+class GlicPinCandidateProvider;
+class GlicPinCandidateProviderImpl;
 class GlicPinnedTabManager;
 
 // Coordinates the lifecycle and switching of different
@@ -38,9 +40,7 @@ class GlicSharingManagerCoordinator {
   // internal manager based on current state.
   GlicSharingManagerInternal& GetActiveSharingManager();
 
-  GlicPinCandidateProvider& pin_candidate_provider() {
-    return sharing_manager_;
-  }
+  GlicPinCandidateProvider& pin_candidate_provider();
 
   // Called to update the internal delegate based on state changes.
   void UpdateState(mojom::PanelStateKind panel_state_kind,
@@ -55,6 +55,10 @@ class GlicSharingManagerCoordinator {
   void UpdateSharingManagerDelegate();
 
   std::unique_ptr<GlicPinnedTabManager> pinned_tab_manager_;
+
+  // Ranks and publishes candidate tabs for pinning. Depends on
+  // `pinned_tab_manager_` to exclude already pinned tabs.
+  std::unique_ptr<GlicPinCandidateProviderImpl> pin_candidate_provider_;
 
 #if !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<GlicFocusedBrowserManager> detached_focused_browser_manager_;

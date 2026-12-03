@@ -4,7 +4,6 @@
 
 #include "chrome/browser/glic/host/context/glic_empty_pinned_tab_manager.h"
 
-#include "chrome/browser/glic/host/glic.mojom.h"
 
 namespace glic {
 
@@ -78,10 +77,6 @@ std::vector<raw_ptr<tabs::TabInterface>>
 GlicEmptyPinnedTabManager::GetPinnedTabs() const {
   return {};
 }
-
-void GlicEmptyPinnedTabManager::SubscribeToPinCandidates(
-    mojom::GetPinCandidatesOptionsPtr options,
-    mojo::PendingRemote<mojom::PinCandidatesObserver> observer) {}
 
 void GlicEmptyPinnedTabManager::OnPinnedTabContextEvent(
     tabs::TabHandle tab_handle,

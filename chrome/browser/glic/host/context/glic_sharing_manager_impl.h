@@ -12,7 +12,6 @@
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/glic/host/context/glic_focused_browser_manager.h"
 #include "chrome/browser/glic/host/context/glic_focused_tab_manager_interface.h"
-#include "chrome/browser/glic/host/context/glic_pin_candidate_provider.h"
 #include "chrome/browser/glic/host/context/glic_pinned_tab_manager.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
@@ -25,8 +24,7 @@ class GlicStablePinningDelegatingSharingManager;
 // Implements GlicSharingManagerInternal and provides additional functionality
 // needed by chrome/browser/glic. It also provides some common sharing-related
 // functionality.
-class GlicSharingManagerImpl : public GlicSharingManagerInternal,
-                               public GlicPinCandidateProvider {
+class GlicSharingManagerImpl : public GlicSharingManagerInternal {
  public:
   GlicSharingManagerImpl(
       std::unique_ptr<GlicFocusedTabManagerInterface> focused_tab_manager,
@@ -132,10 +130,6 @@ class GlicSharingManagerImpl : public GlicSharingManagerInternal,
       const std::string& document_id,
       int32_t dom_node_id,
       base::OnceCallback<void(GlicGetImageBytesResult)> callback) override;
-
-  void SubscribeToPinCandidates(
-      mojom::GetPinCandidatesOptionsPtr options,
-      mojo::PendingRemote<mojom::PinCandidatesObserver> observer) override;
 
   void OnConversationTurnSubmitted() override;
 

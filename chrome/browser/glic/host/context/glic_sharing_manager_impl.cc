@@ -384,13 +384,6 @@ std::vector<raw_ptr<tabs::TabInterface>> GlicSharingManagerImpl::GetPinnedTabs()
   return pinned_tab_manager()->GetPinnedTabs();
 }
 
-void GlicSharingManagerImpl::SubscribeToPinCandidates(
-    mojom::GetPinCandidatesOptionsPtr options,
-    mojo::PendingRemote<mojom::PinCandidatesObserver> observer) {
-  pinned_tab_manager()->SubscribeToPinCandidates(std::move(options),
-                                                 std::move(observer));
-}
-
 void GlicSharingManagerImpl::OnConversationTurnSubmitted() {
   pinned_tab_manager()->OnAllPinnedTabsContextEvent(GlicPinnedTabContextEvent(
       GlicPinnedTabContextEventType::kConversationTurnSubmitted));

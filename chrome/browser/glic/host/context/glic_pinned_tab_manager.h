@@ -11,10 +11,8 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
-#include "chrome/browser/glic/host/glic.mojom-forward.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "components/tabs/public/tab_interface.h"
-#include "mojo/public/cpp/bindings/pending_remote.h"
 
 namespace glic {
 
@@ -109,11 +107,6 @@ class GlicPinnedTabManager {
 
   // Fetches the current list of pinned tabs.
   virtual std::vector<raw_ptr<tabs::TabInterface>> GetPinnedTabs() const = 0;
-
-  // Subscribes to changes in pin candidates.
-  virtual void SubscribeToPinCandidates(
-      mojom::GetPinCandidatesOptionsPtr options,
-      mojo::PendingRemote<mojom::PinCandidatesObserver> observer) = 0;
 
   // Callback for tab context events.
   virtual void OnPinnedTabContextEvent(

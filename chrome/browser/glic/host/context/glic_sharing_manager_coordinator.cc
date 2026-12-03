@@ -6,6 +6,7 @@
 
 #include "chrome/browser/glic/host/context/glic_active_pinned_focused_tab_manager.h"
 #include "chrome/browser/glic/host/context/glic_empty_focused_browser_manager.h"
+#include "chrome/browser/glic/host/context/glic_pin_candidate_provider_impl.h"
 #include "chrome/browser/glic/host/context/glic_pinned_tab_manager_impl.h"
 #include "chrome/browser/glic/host/context/glic_sharing_manager_impl.h"
 
@@ -26,6 +27,10 @@ GlicSharingManagerCoordinator::GlicSharingManagerCoordinator(
           std::make_unique<GlicPinnedTabManagerImpl>(profile,
                                                      glic_instance,
                                                      web_tab_delegate)),
+      pin_candidate_provider_(std::make_unique<GlicPinCandidateProviderImpl>(
+          profile,
+          pinned_tab_manager_.get(),
+          web_tab_delegate)),
 #if !BUILDFLAG(IS_ANDROID)
       detached_focused_browser_manager_(
           std::make_unique<GlicFocusedBrowserManagerImpl>(glic_instance,
@@ -58,6 +63,11 @@ GlicSharingManagerCoordinator::~GlicSharingManagerCoordinator() = default;
 GlicSharingManagerInternal&
 GlicSharingManagerCoordinator::GetActiveSharingManager() {
   return sharing_manager_;
+}
+
+GlicPinCandidateProvider&
+GlicSharingManagerCoordinator::pin_candidate_provider() {
+  return *pin_candidate_provider_;
 }
 
 GlicPinnedTabManager* GlicSharingManagerCoordinator::GetPinnedTabManager() {

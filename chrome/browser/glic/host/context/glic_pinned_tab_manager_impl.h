@@ -9,14 +9,11 @@
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
-#include "chrome/browser/glic/common/glic_tab_observer.h"
 #include "chrome/browser/glic/host/context/glic_pinned_tab_manager.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
 #include "chrome/browser/glic/host/context/glic_web_tab_delegate.h"
-#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "components/tabs/public/tab_interface.h"
-#include "mojo/public/cpp/bindings/remote.h"
 
 class Profile;
 
@@ -67,10 +64,6 @@ class GlicPinnedTabManagerImpl : public GlicPinnedTabManager {
 
   std::vector<raw_ptr<tabs::TabInterface>> GetPinnedTabs() const override;
 
-  void SubscribeToPinCandidates(
-      mojom::GetPinCandidatesOptionsPtr options,
-      mojo::PendingRemote<mojom::PinCandidatesObserver> observer) override;
-
   void OnPinnedTabContextEvent(
       tabs::TabHandle tab_handle,
       GlicPinnedTabContextEvent context_event) override;
@@ -81,23 +74,9 @@ class GlicPinnedTabManagerImpl : public GlicPinnedTabManager {
   // Visible for testing.
   virtual bool IsBrowserValidForSharing(BrowserWindowInterface* browser_window);
   virtual bool IsTabValidForPinning(tabs::TabInterface* tab);
-  virtual bool IsValidForSharing(tabs::TabInterface* tab);
   virtual bool HasEngagedGlicSurface();
 
  private:
-  class UpdateThrottler;
-
-  void OnTabEvent(const GlicTabEvent& event);
-
-  void OnPinCandidatesObserverDisconnected();
-
-  // Sends the current list of pin candidates to the observer.
-  void SendPinCandidatesUpdate();
-
-  // Returns a vector of tabs for potential pin candidates. The vector
-  // is not sorted or truncated.
-  std::vector<raw_ptr<tabs::TabInterface>> GetUnsortedPinCandidates();
-
   class PinnedTabObserver;
   friend PinnedTabObserver;
   struct PinnedTabEntry {
@@ -154,7 +133,6 @@ class GlicPinnedTabManagerImpl : public GlicPinnedTabManager {
   base::RepeatingCallbackList<void(tabs::TabInterface*, GlicPinningStatusEvent)>
       pinning_status_event_callback_list_;
 
-  // Enables searching for pin_candidates.
   raw_ptr<Profile> profile_;
 
   raw_ptr<GlicInstance> glic_instance_;
@@ -164,20 +142,6 @@ class GlicPinnedTabManagerImpl : public GlicPinnedTabManager {
   // pinned. Searching for a pinned tab is currently linear.
   std::vector<PinnedTabEntry> pinned_tabs_;
   uint32_t max_pinned_tabs_;
-
-  // The observer for pin candidate changes.
-  mojo::Remote<mojom::PinCandidatesObserver> pin_candidates_observer_;
-
-  // The options for the pin candidate observer.
-  mojom::GetPinCandidatesOptionsPtr pin_candidates_options_;
-
-  // A timer to debounce pin candidate updates.
-  std::unique_ptr<UpdateThrottler> pin_candidate_updater_;
-
-  // Tracks tab events for the current profile.
-  std::unique_ptr<GlicTabObserver> tab_observer_;
-
-  base::WeakPtrFactory<GlicPinnedTabManagerImpl> weak_ptr_factory_{this};
 };
 
 }  // namespace glic
