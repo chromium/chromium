@@ -25,6 +25,7 @@ import {                             //
   ScreenshotEncryptionScheme,        //
   ScriptToolRejectionReason,         //
   ScrollToErrorReason,               //
+  SendTabToSelfErrorReason,          //
   TooltipImpressionType,             //
   WebClientMode,                     //
   WebUseCounter,                     //
@@ -48,6 +49,7 @@ import type {                                  //
              PanelState,                       //
              ScriptToolRejection,              //
              ScrollToError,                    //
+             SendTabToSelfError,               //
              TabContextResult,                 //
              TabData,                          //
              UserConfirmationDialogRequest,    //
@@ -113,6 +115,135 @@ class ApiTests extends ApiTestFixtureBase {
     const devices = await this.host.getSendTabToSelfDevices();
     assertDefined(devices);
     assertEquals(devices.length, 0);
+  }
+
+  async testSendTabToSelfFeatureDisabled() {
+    assertDefined(this.host.getHostCapabilities);
+    const capabilities: Set<HostCapability> =
+        await this.host.getHostCapabilities();
+    assertFalse(capabilities.has(HostCapability.SEND_TAB_TO_SELF));
+    assertUndefined(this.host.sendTabToSelf);
+  }
+
+  async testSendTabToSelfCustomUrl() {
+    assertDefined(this.host.sendTabToSelf);
+    await this.host.sendTabToSelf({
+      targetDeviceGuid: 'device_guid_1',
+      url: 'https://www.example.com/article',
+      title: 'Example Article',
+    });
+    await this.host.sendTabToSelf({
+      targetDeviceGuid: 'device_guid_1',
+      url: 'https://www.example.com/untitled',
+    });
+  }
+
+  async testSendTabToSelfExplicitTabId() {
+    assertDefined(this.host.sendTabToSelf);
+    const tabId = (this.testParams as {tabId: string}).tabId;
+    await this.host.sendTabToSelf({
+      targetDeviceGuid: 'device_guid_1',
+      tabId,
+    });
+  }
+
+  private async assertSendTabToSelfError(
+      promise: Promise<void>,
+      expectedReason: SendTabToSelfErrorReason): Promise<void> {
+    let actualReason: SendTabToSelfErrorReason|undefined;
+    try {
+      await promise;
+    } catch (e) {
+      assertEquals((e as SendTabToSelfError).reasonType, 'sendTabToSelf');
+      actualReason = (e as SendTabToSelfError).reason;
+    }
+    assertEquals(actualReason, expectedReason);
+  }
+
+  async testSendTabToSelfRejectsErrors() {
+    assertDefined(this.host.sendTabToSelf);
+    const params = this.testParams as {
+      invalidUrlTabId: string,
+      otherProfileTabId?: string,
+    };
+
+    await this.assertSendTabToSelfError(
+        this.host.sendTabToSelf({
+          targetDeviceGuid: 'unknown_guid',
+          url: 'https://www.example.com/',
+        }),
+        SendTabToSelfErrorReason.TARGET_DEVICE_NOT_FOUND);
+
+    await this.assertSendTabToSelfError(
+        this.host.sendTabToSelf({
+          targetDeviceGuid: 'device_guid_1',
+          url: 'chrome://flags',
+        }),
+        SendTabToSelfErrorReason.INVALID_URL);
+
+    await this.assertSendTabToSelfError(
+        this.host.sendTabToSelf({
+          targetDeviceGuid: 'device_guid_1',
+          url: '',
+        }),
+        SendTabToSelfErrorReason.INVALID_URL);
+
+    await this.assertSendTabToSelfError(
+        this.host.sendTabToSelf({
+          targetDeviceGuid: 'device_guid_1',
+          url: 'not-a-url',
+        }),
+        SendTabToSelfErrorReason.INVALID_URL);
+
+    // Sending a tab navigated to an internal page (chrome://version) should
+    // reject with INVALID_URL.
+    await this.assertSendTabToSelfError(
+        this.host.sendTabToSelf({
+          targetDeviceGuid: 'device_guid_1',
+          tabId: params.invalidUrlTabId,
+        }),
+        SendTabToSelfErrorReason.INVALID_URL);
+
+    // Omitting both url and tabId should reject with INVALID_REQUEST.
+    await this.assertSendTabToSelfError(
+        this.host.sendTabToSelf({
+          targetDeviceGuid: 'device_guid_1',
+        }),
+        SendTabToSelfErrorReason.INVALID_REQUEST);
+
+    await this.assertSendTabToSelfError(
+        this.host.sendTabToSelf({
+          targetDeviceGuid: 'device_guid_1',
+          url: 'https://www.example.com/',
+          tabId: '1',
+        }),
+        SendTabToSelfErrorReason.INVALID_REQUEST);
+
+    await this.assertSendTabToSelfError(
+        this.host.sendTabToSelf({
+          targetDeviceGuid: 'device_guid_1',
+          tabId: '999999',
+        }),
+        SendTabToSelfErrorReason.TAB_NOT_FOUND);
+
+    if (params.otherProfileTabId) {
+      await this.assertSendTabToSelfError(
+          this.host.sendTabToSelf({
+            targetDeviceGuid: 'device_guid_1',
+            tabId: params.otherProfileTabId,
+          }),
+          SendTabToSelfErrorReason.TAB_NOT_FOUND);
+    }
+  }
+
+  async testSendTabToSelfModelNotReady() {
+    assertDefined(this.host.sendTabToSelf);
+    await this.assertSendTabToSelfError(
+        this.host.sendTabToSelf({
+          targetDeviceGuid: 'device_guid_1',
+          url: 'https://www.example.com/',
+        }),
+        SendTabToSelfErrorReason.MODEL_NOT_READY);
   }
 
   async testRecordUseCounter() {

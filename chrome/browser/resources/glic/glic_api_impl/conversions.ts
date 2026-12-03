@@ -52,6 +52,7 @@ import type {                                                      //
              Screenshot as ScreenshotMojo,                                   //
              ScreenshotCollectionOptions as ScreenshotCollectionOptionsMojo, //
              SendTabToSelfDevice as SendTabToSelfDeviceMojo,                 //
+             SendTabToSelfRequest as SendTabToSelfRequestMojo,               //
              SkillsPayload as SkillsPayloadMojo,                             //
              TabContextOptions as TabContextOptionsMojo,                     //
              TabContextResult as TabContextResultMojo,                       //
@@ -102,6 +103,7 @@ import type {                                                   //
              Screenshot,                                        //
              ScreenshotCollectionOptions,                       //
              SendTabToSelfDevice,                               //
+             SendTabToSelfRequest,                              //
              SkillsPayload,                                     //
              TabContextOptions,                                 //
              TabContextResult,                                  //
@@ -198,6 +200,18 @@ export function sendTabToSelfDeviceToClient(device: SendTabToSelfDeviceMojo):
     deviceName: device.deviceName,
     formFactor: enumToClient(device.formFactor),
     lastUpdatedTime: timeToClient(device.lastUpdatedTime),
+  };
+}
+
+export function sendTabToSelfRequestFromClient(request: SendTabToSelfRequest):
+    SendTabToSelfRequestMojo {
+  return {
+    targetDeviceGuid: request.targetDeviceGuid,
+    url: request.url !== undefined ?
+        (URL.canParse(request.url) ? urlFromClient(request.url) : '') :
+        null,
+    title: request.title ?? null,
+    tabId: idFromClient(request.tabId),
   };
 }
 

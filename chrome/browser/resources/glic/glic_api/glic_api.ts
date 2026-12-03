@@ -113,6 +113,7 @@ export import SelectCredentialDialogResponse =
 export import SelectRolloutStageOptions = generated.SelectRolloutStageOptions;
 export import SelectRolloutStageResponse = generated.SelectRolloutStageResponse;
 export import SendTabToSelfDevice = generated.SendTabToSelfDevice;
+export import SendTabToSelfRequest = generated.SendTabToSelfRequest;
 export import Skill = generated.Skill;
 export import SkillPreview = generated.SkillPreview;
 export import SkillsPayload = generated.SkillsPayload;
@@ -182,6 +183,7 @@ export import ScreenshotImageFormat = generated.ScreenshotImageFormat;
 export import ScriptToolRejectionReason = generated.ScriptToolRejectionReason;
 export import ScrollToErrorReason = generated.ScrollToErrorReason;
 export import SelectRolloutStageResult = generated.SelectRolloutStageResult;
+export import SendTabToSelfErrorReason = generated.SendTabToSelfErrorReason;
 export import SettingsPageField = generated.SettingsPageField;
 export import SkillSource = generated.SkillSource;
 export import SkillsWebClientEvent = generated.SkillsWebClientEvent;
@@ -483,6 +485,15 @@ export declare interface GlicBrowserHost {
    * Resolves to an empty list if sync is disabled or the model is not ready.
    */
   getSendTabToSelfDevices?(): Promise<SendTabToSelfDevice[]>;
+
+  /**
+   * Sends a tab or custom URL to a specific target device.
+   * Resolves once the entry is queued in the local Send Tab to Self sync model
+   * (delivery to the target device depends on sync connectivity).
+   *
+   * @throws {SendTabToSelfError} on failure.
+   */
+  sendTabToSelf?(request: SendTabToSelfRequest): Promise<void>;
 
   /**
    * Set the state of the panel's user drag-to-resize capability, or if the
@@ -2052,6 +2063,7 @@ export declare interface ErrorReasonTypes {
   performActions: PerformActionsErrorReason;
   switchConversation: SwitchConversationErrorReason;
   registerConversation: RegisterConversationErrorReason;
+  sendTabToSelf: SendTabToSelfErrorReason;
 }
 
 /** Reason why the web client could not initialize. */
@@ -2122,6 +2134,9 @@ export type PerformActionsError = ErrorWithReason<'performActions'>;
 
 /** Error type used for scrollTo(). */
 export type ScrollToError = ErrorWithReason<'scrollTo'>;
+
+/** Error type used for sendTabToSelf(). */
+export type SendTabToSelfError = ErrorWithReason<'sendTabToSelf'>;
 
 /**
  * A generic interface for observing a stream of values.

@@ -113,6 +113,7 @@
 #include "components/policy/policy_constants.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/send_tab_to_self/fake_send_tab_to_self_model.h"
+#include "components/send_tab_to_self/send_tab_to_self_entry.h"
 #include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
@@ -795,8 +796,15 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest,
   ExecuteJsTest();
 }
 
+IN_PROC_BROWSER_TEST_P(GlicApiTest, testSendTabToSelfFeatureDisabled) {
+  ASSERT_OK(OpenGlicForActiveTab());
+  ExecuteJsTest();
+}
+
 class GlicApiTestWithSendTabToSelf : public GlicApiTest {
  public:
+  static constexpr char kTargetDeviceGuid[] = "device_guid_1";
+
   GlicApiTestWithSendTabToSelf() {
     send_tab_to_self_features_.InitAndEnableFeature(
         mojom::features::kGlicSendTabToSelf);
@@ -820,19 +828,24 @@ class GlicApiTestWithSendTabToSelf : public GlicApiTest {
     return stub_service ? stub_service->GetFakeSendTabToSelfModel() : nullptr;
   }
 
+  send_tab_to_self::FakeSendTabToSelfModel* SetUpTestTargetDevice() {
+    auto* fake_model = GetFakeSendTabToSelfModel();
+    CHECK(fake_model);
+    fake_model->SetTargetDeviceInfoSortedList({syncer::RemoteDeviceInfo(
+        "My Phone", kTargetDeviceGuid, syncer::DeviceInfo::FormFactor::kPhone,
+        syncer::DeviceInfo::OsType::kAndroid,
+        base::Time::FromMillisecondsSinceUnixEpoch(1700000000000.0),
+        /*has_high_precision_timestamp=*/false)});
+    return fake_model;
+  }
+
  private:
   base::test::ScopedFeatureList send_tab_to_self_features_;
 };
 
 IN_PROC_BROWSER_TEST_P(GlicApiTestWithSendTabToSelf,
                        testGetSendTabToSelfDevicesFeatureEnabled) {
-  auto* fake_model = GetFakeSendTabToSelfModel();
-  ASSERT_TRUE(fake_model);
-  fake_model->SetTargetDeviceInfoSortedList({syncer::RemoteDeviceInfo(
-      "My Phone", "device_guid_1", syncer::DeviceInfo::FormFactor::kPhone,
-      syncer::DeviceInfo::OsType::kAndroid,
-      base::Time::FromMillisecondsSinceUnixEpoch(1700000000000.0),
-      /*has_high_precision_timestamp=*/false)});
+  SetUpTestTargetDevice();
 
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
@@ -840,17 +853,96 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithSendTabToSelf,
 
 IN_PROC_BROWSER_TEST_P(GlicApiTestWithSendTabToSelf,
                        testGetSendTabToSelfDevicesModelNotReady) {
-  auto* fake_model = GetFakeSendTabToSelfModel();
-  ASSERT_TRUE(fake_model);
+  auto* fake_model = SetUpTestTargetDevice();
   fake_model->SetIsReady(false);
-  fake_model->SetTargetDeviceInfoSortedList({syncer::RemoteDeviceInfo(
-      "My Phone", "device_guid_1", syncer::DeviceInfo::FormFactor::kPhone,
-      syncer::DeviceInfo::OsType::kAndroid,
-      base::Time::FromMillisecondsSinceUnixEpoch(1700000000000.0),
-      /*has_high_precision_timestamp=*/false)});
 
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
+}
+
+IN_PROC_BROWSER_TEST_P(GlicApiTestWithSendTabToSelf,
+                       testSendTabToSelfCustomUrl) {
+  auto* fake_model = SetUpTestTargetDevice();
+
+  ASSERT_OK(OpenGlicForActiveTab());
+  ExecuteJsTest();
+
+  std::vector<std::string> guids = fake_model->GetAllGuids();
+  ASSERT_EQ(guids.size(), 2u);
+  const send_tab_to_self::SendTabToSelfEntry* first_entry =
+      fake_model->GetEntryByGUID(guids[0]);
+  const send_tab_to_self::SendTabToSelfEntry* second_entry =
+      fake_model->GetEntryByGUID(guids[1]);
+  ASSERT_TRUE(first_entry);
+  ASSERT_TRUE(second_entry);
+  if (first_entry->GetURL() != GURL("https://www.example.com/article")) {
+    std::swap(first_entry, second_entry);
+  }
+  EXPECT_EQ(first_entry->GetURL(), GURL("https://www.example.com/article"));
+  EXPECT_EQ(first_entry->GetTitle(), "Example Article");
+  EXPECT_EQ(first_entry->GetTargetDeviceSyncCacheGuid(), kTargetDeviceGuid);
+  EXPECT_EQ(second_entry->GetURL(), GURL("https://www.example.com/untitled"));
+  EXPECT_EQ(second_entry->GetTitle(), "");
+  EXPECT_EQ(second_entry->GetTargetDeviceSyncCacheGuid(), kTargetDeviceGuid);
+}
+
+IN_PROC_BROWSER_TEST_P(GlicApiTestWithSendTabToSelf,
+                       testSendTabToSelfExplicitTabId) {
+  auto* fake_model = SetUpTestTargetDevice();
+
+  base::test::TestFuture<std::string> send_guid_future;
+  fake_model->SetSendEntryCallback(base::BindLambdaForTesting(
+      [&](const send_tab_to_self::SendTabToSelfEntry* entry) {
+        send_guid_future.SetValue(entry ? entry->GetGUID() : std::string());
+      }));
+
+  ASSERT_OK(OpenGlicForActiveTab());
+  const GURL second_tab_url =
+      embedded_test_server()->GetURL("/browser_tests/test.html");
+  tabs::TabInterface* second_tab = CreateBackgroundTab(second_tab_url);
+  const int tab_id = second_tab->GetHandle().raw_value();
+
+  ExecuteJsTest({.params = base::Value(base::DictValue().Set(
+                     "tabId", base::NumberToString(tab_id)))});
+
+  const send_tab_to_self::SendTabToSelfEntry* entry =
+      fake_model->GetEntryByGUID(send_guid_future.Get());
+  ASSERT_TRUE(entry);
+  EXPECT_EQ(entry->GetURL(), second_tab_url);
+  EXPECT_EQ(entry->GetTargetDeviceSyncCacheGuid(), kTargetDeviceGuid);
+}
+
+IN_PROC_BROWSER_TEST_P(GlicApiTestWithSendTabToSelf,
+                       testSendTabToSelfRejectsErrors) {
+  auto* fake_model = SetUpTestTargetDevice();
+
+  ASSERT_OK(OpenGlicForActiveTab());
+  tabs::TabInterface* active_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(content::NavigateToURL(active_tab->GetContents(),
+                                     GURL("chrome://version")));
+  base::DictValue params;
+  params.Set("invalidUrlTabId",
+             base::NumberToString(active_tab->GetHandle().raw_value()));
+#if !BUILDFLAG(IS_ANDROID)
+  BrowserWindowInterface* incognito =
+      PlatformBrowserTest::CreateIncognitoBrowser();
+  tabs::TabInterface* incognito_tab = CreateBackgroundTab(
+      incognito, embedded_test_server()->GetURL("/browser_tests/test.html"));
+  params.Set("otherProfileTabId",
+             base::NumberToString(incognito_tab->GetHandle().raw_value()));
+#endif
+  ExecuteJsTest({.params = base::Value(std::move(params))});
+  EXPECT_TRUE(fake_model->GetAllGuids().empty());
+}
+
+IN_PROC_BROWSER_TEST_P(GlicApiTestWithSendTabToSelf,
+                       testSendTabToSelfModelNotReady) {
+  auto* fake_model = SetUpTestTargetDevice();
+  fake_model->SetIsReady(false);
+
+  ASSERT_OK(OpenGlicForActiveTab());
+  ExecuteJsTest();
+  EXPECT_TRUE(fake_model->GetAllGuids().empty());
 }
 
 class GlicOnboardingApiTest : public GlicApiTest {

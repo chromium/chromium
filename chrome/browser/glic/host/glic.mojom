@@ -1213,6 +1213,43 @@ struct SendTabToSelfDevice {
 };
 
 // @generate glic_api
+// Request parameters for `GlicBrowserHost#sendTabToSelf`.
+// Exactly one of `url` or `tab_id` must be specified.
+struct SendTabToSelfRequest {
+  // The `deviceGuid` of the target device to send the tab or URL to.
+  string target_device_guid;
+  // Custom URL to send. Mutually exclusive with `tab_id`. Exactly one of `url`
+  // or `tab_id` must be specified.
+  url.mojom.Url? url;
+  // Optional title for the shared entry when sending a custom `url` (e.g. a
+  // link or citation title from the web client). Ignored when sending a tab
+  // (which uses the tab's title), and defaults to an empty string when `url`
+  // is provided without a `title`.
+  string? title;
+  // ID of the tab to send. Mutually exclusive with `url`. Exactly one of `url`
+  // or `tab_id` must be specified.
+  int32? tab_id;
+};
+
+// @generate glic_api
+// Reason for failure when sending a tab or URL via Send Tab to Self.
+enum SendTabToSelfErrorReason {
+  kUnknown = 0,
+  // The Send Tab to Self sync model is not available or not ready.
+  kModelNotReady = 1,
+  // No target device matching `target_device_guid` was found.
+  kTargetDeviceNotFound = 2,
+  // The requested `tab_id` was not found or belongs to a different profile.
+  kTabNotFound = 3,
+  // The resolved URL is missing or not valid for Send Tab to Self (e.g.
+  // non-HTTP/HTTPS).
+  kInvalidUrl = 4,
+  // The request parameters are invalid (e.g. both `url` and `tab_id` were
+  // specified, or neither was specified).
+  kInvalidRequest = 5,
+};
+
+// @generate glic_api
 // Types of multi-tab sharing tooltip impressions.
 // LINT.IfChange(TooltipImpressionType)
 [Stable, Extensible]
@@ -1620,6 +1657,14 @@ interface WebClientHandler {
   // Returns the list of target devices available for Send Tab to Self.
   [RuntimeFeature=glic.mojom.features.kGlicSendTabToSelf]
   GetSendTabToSelfDevices() => (array<SendTabToSelfDevice> devices);
+
+  // Sends a tab or custom URL to a specific target device.
+  // Returns null once the entry is queued in the local Send Tab to Self sync
+  // model (note: delivery to the target device may still fail if offline), or
+  // an error reason on failure.
+  [RuntimeFeature=glic.mojom.features.kGlicSendTabToSelf]
+  SendTabToSelf(SendTabToSelfRequest request)
+      => (SendTabToSelfErrorReason? error_reason);
 
   // Reports when a multi-tab sharing tooltip is shown to the user in the web
   // client. Records the impression timestamp to track whether the user closes

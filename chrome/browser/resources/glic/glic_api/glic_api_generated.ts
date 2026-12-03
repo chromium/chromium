@@ -375,6 +375,23 @@ export enum CancelActionsResult {
   FAILED = 3,
 }
 
+// Reason for failure when sending a tab or URL via Send Tab to Self.
+export enum SendTabToSelfErrorReason {
+  UNKNOWN = 0,
+  // The Send Tab to Self sync model is not available or not ready.
+  MODEL_NOT_READY = 1,
+  // No target device matching `target_device_guid` was found.
+  TARGET_DEVICE_NOT_FOUND = 2,
+  // The requested `tab_id` was not found or belongs to a different profile.
+  TAB_NOT_FOUND = 3,
+  // The resolved URL is missing or not valid for Send Tab to Self (e.g.
+  // non-HTTP/HTTPS).
+  INVALID_URL = 4,
+  // The request parameters are invalid (e.g. both `url` and `tab_id` were
+  // specified, or neither was specified).
+  INVALID_REQUEST = 5,
+}
+
 // Types of multi-tab sharing tooltip impressions.
 export enum TooltipImpressionType {
   // Default value for unknown or unrecognized tooltip variants.
@@ -1353,6 +1370,24 @@ export declare interface SendTabToSelfDevice {
   formFactor: FormFactor;
   // The time when the device last updated its sync metadata.
   lastUpdatedTime?: Date;
+}
+
+// Request parameters for `GlicBrowserHost#sendTabToSelf`.
+// Exactly one of `url` or `tab_id` must be specified.
+export declare interface SendTabToSelfRequest {
+  // The `deviceGuid` of the target device to send the tab or URL to.
+  targetDeviceGuid: string;
+  // Custom URL to send. Mutually exclusive with `tab_id`. Exactly one of `url`
+  // or `tab_id` must be specified.
+  url?: string;
+  // Optional title for the shared entry when sending a custom `url` (e.g. a
+  // link or citation title from the web client). Ignored when sending a tab
+  // (which uses the tab's title), and defaults to an empty string when `url`
+  // is provided without a `title`.
+  title?: string;
+  // ID of the tab to send. Mutually exclusive with `url`. Exactly one of `url`
+  // or `tab_id` must be specified.
+  tabId?: string;
 }
 
 // Information about a conversation.

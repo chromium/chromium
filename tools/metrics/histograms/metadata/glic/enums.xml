@@ -730,6 +730,7 @@ chromium-metrics-reviews@google.com.
   <int value="115" label="SwitchAssistant"/>
   <int value="116" label="ShowDrivePicker"/>
   <int value="117" label="SubscribeToActionFirstSuggestions"/>
+  <int value="118" label="SendTabToSelf"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/glic/public/glic_api_metrics.h:GlicHostApiRequestId) -->

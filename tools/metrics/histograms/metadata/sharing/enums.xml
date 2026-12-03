@@ -211,6 +211,7 @@ chromium-metrics-reviews@google.com.
   <int value="6" label="Tab Menu"/>
   <int value="7" label="(Obsolete) Gesture"/>
   <int value="8" label="Share Sheet Direct Share"/>
+  <int value="9" label="Glic"/>
 </enum>
 
 <!-- LINT.ThenChange(/components/send_tab_to_self/metrics_util.h:SendTabToSelfShareEntryPoint) -->

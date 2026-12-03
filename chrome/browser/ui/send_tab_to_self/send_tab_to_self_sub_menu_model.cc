@@ -127,6 +127,7 @@ bool IsSubmenuEnabledForEntryPoint(ShareEntryPoint entry_point) {
     case ShareEntryPoint::kOmniboxMenu:
     case ShareEntryPoint::kShareSheet:
     case ShareEntryPoint::kShareSheetDirectShare:
+    case ShareEntryPoint::kGlic:
       return false;
   }
   NOTREACHED();

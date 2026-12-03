@@ -38,7 +38,9 @@ enum class ShareEntryPoint {
   // Deprecated: kGesture = 7,
   // A DirectShare target on the OS-level Share Sheet.
   kShareSheetDirectShare = 8,
-  kMaxValue = kShareSheetDirectShare,
+  // Shared from Glic.
+  kGlic = 9,
+  kMaxValue = kGlic,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/sharing/enums.xml:SendTabToSelfShareEntryPoint)
 

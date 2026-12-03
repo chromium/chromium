@@ -81,6 +81,7 @@
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/safe_browsing/safe_browsing_service.h"
+#include "chrome/browser/send_tab_to_self/send_tab_to_self_page_handler.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -97,6 +98,9 @@
 #include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/security_interstitials/core/unsafe_resource.h"
+#include "components/send_tab_to_self/metrics_util.h"
+#include "components/send_tab_to_self/page_context.h"
+#include "components/send_tab_to_self/send_tab_to_self_entry.h"
 #include "components/send_tab_to_self/send_tab_to_self_model.h"
 #include "components/send_tab_to_self/send_tab_to_self_sync_service.h"
 #include "components/subscription_eligibility/ai_subscription_tier_names.h"
@@ -124,6 +128,7 @@
 #include "chrome/browser/glic/selection/selection_overlay_controller.h"
 #include "chrome/browser/media/audio_ducker.h"
 #include "chrome/browser/ui/profiles/profile_view_utils.h"
+#include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_util.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -202,6 +207,21 @@ GlicUnpinTrigger FromMojomUnpinTrigger(mojom::UnpinTrigger trigger) {
     case mojom::UnpinTrigger::kActuation:
       return GlicUnpinTrigger::kActuation;
   }
+}
+
+bool IsValidTabForSendTabToSelf(tabs::TabInterface* tab,
+                                const Profile* profile) {
+  if (!tab) {
+    return false;
+  }
+  if (!tab->GetContents() || tab->GetContents()->IsBeingDestroyed()) {
+    return false;
+  }
+  // Reject tabs belonging to another profile or an off-the-record window.
+  if (tab->GetProfile() != profile) {
+    return false;
+  }
+  return true;
 }
 
 // Monitors the panel state and the browser widget state. Emits an event any
@@ -1220,6 +1240,88 @@ class GlicWebClientHandler
       result.push_back(std::move(device));
     }
     std::move(callback).Run(std::move(result));
+  }
+
+  void SendTabToSelf(mojom::SendTabToSelfRequestPtr request,
+                     SendTabToSelfCallback callback) override {
+    LogApiRequest(GlicHostApiRequestId::kSendTabToSelf);
+    // Exactly one of `url` or `tab_id` must be specified.
+    if (request->url.has_value() == request->tab_id.has_value()) {
+      std::move(callback).Run(mojom::SendTabToSelfErrorReason::kInvalidRequest);
+      return;
+    }
+
+    send_tab_to_self::SendTabToSelfSyncService* const service =
+        SendTabToSelfSyncServiceFactory::GetForProfile(profile_);
+    send_tab_to_self::SendTabToSelfModel* const model =
+        service ? service->GetSendTabToSelfModel() : nullptr;
+    if (!model || !model->IsReady()) {
+      std::move(callback).Run(mojom::SendTabToSelfErrorReason::kModelNotReady);
+      return;
+    }
+
+    std::optional<syncer::RemoteDeviceInfo> target_device =
+        model->GetTargetDeviceInfo(request->target_device_guid);
+    if (!target_device) {
+      std::move(callback).Run(
+          mojom::SendTabToSelfErrorReason::kTargetDeviceNotFound);
+      return;
+    }
+
+    // 1. Custom URL: send the specified URL directly (e.g. a link or citation
+    // from a model response that is not open in a tab).
+    if (request->url.has_value()) {
+      if (!send_tab_to_self::SendTabToSelfEntry::IsValidUrl(*request->url)) {
+        std::move(callback).Run(mojom::SendTabToSelfErrorReason::kInvalidUrl);
+        return;
+      }
+      model->SendEntry(*request->url, request->title.value_or(""),
+                       request->target_device_guid,
+                       send_tab_to_self::PageContext(),
+                       send_tab_to_self::NavigationHistory(), base::DoNothing(),
+                       send_tab_to_self::ShareEntryPoint::kGlic);
+      // Note: Returning std::nullopt indicates that the entry was queued in the
+      // local SendTabToSelfModel; actual delivery to the target device depends
+      // on sync/network connectivity.
+      std::move(callback).Run(std::nullopt);
+      return;
+    }
+
+    // 2. Explicit tab ID: send the specified tab.
+    CHECK(request->tab_id.has_value());
+    tabs::TabInterface* tab = tabs::TabHandle(*request->tab_id).Get();
+    if (!IsValidTabForSendTabToSelf(tab, profile_)) {
+      std::move(callback).Run(mojom::SendTabToSelfErrorReason::kTabNotFound);
+      return;
+    }
+
+    content::WebContents* web_contents = tab->GetContents();
+    const GURL target_url = web_contents->GetLastCommittedURL();
+    if (!send_tab_to_self::SendTabToSelfEntry::IsValidUrl(target_url)) {
+      std::move(callback).Run(mojom::SendTabToSelfErrorReason::kInvalidUrl);
+      return;
+    }
+
+    const std::string target_title =
+        base::UTF16ToUTF8(web_contents->GetTitle());
+    send_tab_to_self::SendTabToSelfPageHandler* handler =
+        send_tab_to_self::SendTabToSelfPageHandler::GetOrCreateForWebContents(
+            web_contents);
+#if BUILDFLAG(IS_ANDROID)
+    // On Android, the confirmation toast lives in Java
+    // (SendTabToSelfCoordinator), while native callers pass base::DoNothing().
+    base::OnceCallback<void(send_tab_to_self::SendTabToSelfResult)>
+        commit_confirmation = base::DoNothing();
+#else
+    auto commit_confirmation =
+        base::BindOnce(&send_tab_to_self::OnSendTabToDeviceComplete,
+                       web_contents->GetWeakPtr(), target_device->device_name,
+                       target_device->form_factor);
+#endif
+    handler->SendTabToDevice(request->target_device_guid, target_url,
+                             target_title, std::move(commit_confirmation),
+                             send_tab_to_self::ShareEntryPoint::kGlic);
+    std::move(callback).Run(std::nullopt);
   }
 
   void ActivateTab(int32_t tab_id) override {

@@ -127,6 +127,8 @@ std::string GetEntryPointSuffix(ShareEntryPoint entry_point) {
       return "TabMenu";
     case ShareEntryPoint::kShareSheetDirectShare:
       return "ShareSheetDirectShare";
+    case ShareEntryPoint::kGlic:
+      return "Glic";
   }
 }
 
