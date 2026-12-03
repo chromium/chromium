@@ -26,3 +26,15 @@ source_set("ui") {
   ]
   frameworks = [ "UIKit.framework" ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "password_protection_view_controller_unittest.mm" ]
+  deps = [
+    ":ui",
+    "//components/strings",
+    "//ios/chrome/common/ui/button_stack",
+    "//testing/gtest",
+    "//ui/base",
+  ]
+}

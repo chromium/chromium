@@ -32,7 +32,31 @@ source_set("coordinator") {
     "//ios/chrome/common/ui/confirmation_alert",
     "//ios/web/public",
     "//ui/base",
+  ]
+  public_deps = [ "//url" ]
+  frameworks = [ "UIKit.framework" ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "password_protection_coordinator_unittest.mm" ]
+  deps = [
+    ":coordinator",
+    "//base",
+    "//base/test:test_support",
+    "//components/safe_browsing/core/browser/password_protection:password_protection_metrics_util",
+    "//components/strings",
+    "//ios/chrome/browser/passwords/password_breach/ui",
+    "//ios/chrome/browser/shared/model/browser/test:test_support",
+    "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/shared/public/commands",
+    "//ios/chrome/common/ui/button_stack",
+    "//ios/chrome/common/ui/confirmation_alert",
+    "//ios/chrome/test:test_support",
+    "//ios/web/public/test",
+    "//testing/gtest",
+    "//third_party/ocmock",
+    "//ui/base",
     "//url",
   ]
-  frameworks = [ "UIKit.framework" ]
 }
