@@ -53,7 +53,6 @@ PixAccountLinkingManager::CreateAccountLinkingParams() {
 
 void PixAccountLinkingManager::DoOnClientTokenReceived(
     const std::vector<uint8_t>& client_token) {
-  client_token_ = client_token;
   InitiateAccountLinkingNetworkCall(client_token);
 }
 

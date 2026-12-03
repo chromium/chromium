@@ -1033,8 +1033,6 @@ TEST_F(PixAccountLinkingManagerTest, DoOnClientTokenReceived) {
       });
 
   test_api().DoOnClientTokenReceived(expected_token);
-
-  EXPECT_EQ(test_api().client_token(), expected_token);
 }
 
 TEST_F(PixAccountLinkingManagerTest, DoOnAccountLinkingResult_Success) {

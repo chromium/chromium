@@ -77,9 +77,6 @@ class PixAccountLinkingManager : public NativeAccountLinkingHandler {
   // Called by the view to communicate UI events.
   void OnUiScreenEvent(UiEvent ui_event_type);
 
-  // Stores the client token received from FetchClientToken().
-  std::vector<uint8_t> client_token_;
-
   // Track if the user has returned to Chrome tab from the bank app.
   bool has_user_returned_to_chrome_ = false;
 
