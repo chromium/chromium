@@ -139,6 +139,8 @@ class CONTENT_EXPORT NavigationControllerImpl : public NavigationController {
   bool CanGoBack() override;
   bool CanGoForward() override;
   bool CanGoToOffset(int offset) override;
+  std::optional<int> GetIndexForGoBack() override;
+  std::optional<int> GetIndexForGoForward() override;
   bool ShouldEnableBackButton() override;
   bool ShouldEnableForwardButton() override;
   WeakNavigationHandleVector GoBack() override;
@@ -311,22 +313,6 @@ class CONTENT_EXPORT NavigationControllerImpl : public NavigationController {
 
   // Return the index of the entry with the given unique id, or -1 if not found.
   int GetEntryIndexWithUniqueID(int nav_entry_id) const;
-
-  // Returns the index that would be used by `GoBack`. This respects skippable
-  // entries. Returns nullopt if no unskippable back entry exists.
-  //
-  // `performing_navigation` indicates if this calculation is part of an active
-  // navigation attempt, rather than a capability check. Most callers should
-  // leave it as false.
-  std::optional<int> GetIndexForGoBack(bool performing_navigation = false);
-
-  // Returns the index that would be used by `GoForward`. This respects
-  // skippable entries. Returns nullopt if no forward entry exists.
-  //
-  // `performing_navigation` indicates if this calculation is part of an active
-  // navigation attempt, rather than a capability check. Most callers should
-  // leave it as false.
-  std::optional<int> GetIndexForGoForward(bool performing_navigation = false);
 
   // Return the entry with the given unique id, or null if not found.
   NavigationEntryImpl* GetEntryWithUniqueID(int nav_entry_id) const;

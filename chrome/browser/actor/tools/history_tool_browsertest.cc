@@ -1012,6 +1012,161 @@ IN_PROC_BROWSER_TEST_F(ActorHistoryToolBrowserTest,
   EXPECT_EQ(web_contents()->GetURL(), url_c);
 }
 
+// Test that the history tool fails validation when going back skips an
+// unactivated entry and lands on a blocked URL.
+IN_PROC_BROWSER_TEST_F(
+    ActorHistoryToolBrowserTest,
+    HistoryTool_BackSkipsUnactivatedEntryToBlockedUrlFailsValidation) {
+  const GURL url_blocked = embedded_https_test_server().GetURL(
+      "blocked.example.com", "/actor/blank.html?blocked");
+  const GURL url_a =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?a");
+  const GURL url_b =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?b");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_blocked));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_a));
+  // Navigate from the renderer without a user gesture so that `url_a` is marked
+  // to be skipped on back/forward UI.
+  ASSERT_TRUE(content::NavigateToURLFromRendererWithoutUserGesture(
+      web_contents(), url_b));
+
+  content::NavigationController& controller = web_contents()->GetController();
+  ASSERT_TRUE(controller.GetEntryAtOffset(-1));
+  ASSERT_EQ(controller.GetEntryAtOffset(-1)->GetURL(), url_a);
+  std::optional<int> back_index = controller.GetIndexForGoBack();
+  ASSERT_TRUE(back_index.has_value());
+  ASSERT_EQ(controller.GetEntryAtIndex(*back_index)->GetURL(), url_blocked);
+
+  // Attempting a back navigation skips `url_a` and targets `url_blocked`, so
+  // validation should fail.
+  ActResultFuture fut;
+  std::unique_ptr<ToolRequest> action = MakeHistoryBackRequest(*active_tab());
+  actor_task().Act(ToRequestList(action), fut.GetCallback());
+  ExpectErrorResult(fut, mojom::ActionResultCode::kUrlBlocked);
+
+  EXPECT_EQ(web_contents()->GetURL(), url_b);
+}
+
+// Test that the history tool fails validation when going forward skips an
+// unactivated entry and lands on a blocked URL.
+IN_PROC_BROWSER_TEST_F(
+    ActorHistoryToolBrowserTest,
+    HistoryTool_ForwardSkipsUnactivatedEntryToBlockedUrlFailsValidation) {
+  const GURL url_a =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?a");
+  const GURL url_b =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?b");
+  const GURL url_blocked = embedded_https_test_server().GetURL(
+      "blocked.example.com", "/actor/blank.html?blocked");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_a));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_b));
+  // Navigate from the renderer without a user gesture so that `url_b` is marked
+  // to be skipped on back/forward UI.
+  ASSERT_TRUE(content::NavigateToURLFromRendererWithoutUserGesture(
+      web_contents(), url_blocked));
+
+  // Navigate back to `url_a` (skipping `url_b`).
+  GoBack();
+  ASSERT_EQ(web_contents()->GetURL(), url_a);
+
+  content::NavigationController& controller = web_contents()->GetController();
+  ASSERT_TRUE(controller.GetEntryAtOffset(1));
+  ASSERT_EQ(controller.GetEntryAtOffset(1)->GetURL(), url_b);
+  std::optional<int> forward_index = controller.GetIndexForGoForward();
+  ASSERT_TRUE(forward_index.has_value());
+  ASSERT_EQ(controller.GetEntryAtIndex(*forward_index)->GetURL(), url_blocked);
+
+  // Attempting a forward navigation skips `url_b` and targets `url_blocked`, so
+  // validation should fail.
+  ActResultFuture fut;
+  std::unique_ptr<ToolRequest> action =
+      MakeHistoryForwardRequest(*active_tab());
+  actor_task().Act(ToRequestList(action), fut.GetCallback());
+  ExpectErrorResult(fut, mojom::ActionResultCode::kUrlBlocked);
+
+  EXPECT_EQ(web_contents()->GetURL(), url_a);
+}
+
+// Test that the history tool succeeds when going back and forward skips an
+// unactivated blocked entry and lands on an allowed URL.
+IN_PROC_BROWSER_TEST_F(
+    ActorHistoryToolBrowserTest,
+    HistoryTool_BackAndForwardSkipsBlockedEntryToAllowedUrlSucceeds) {
+  const GURL url_a =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?a");
+  const GURL url_blocked = embedded_https_test_server().GetURL(
+      "blocked.example.com", "/actor/blank.html?blocked");
+  const GURL url_c =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?c");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_a));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_blocked));
+  // Navigate from the renderer without a user gesture so that `url_blocked` is
+  // marked to be skipped on back/forward UI.
+  ASSERT_TRUE(content::NavigateToURLFromRendererWithoutUserGesture(
+      web_contents(), url_c));
+
+  content::NavigationController& controller = web_contents()->GetController();
+  ASSERT_TRUE(controller.GetEntryAtOffset(-1));
+  ASSERT_EQ(controller.GetEntryAtOffset(-1)->GetURL(), url_blocked);
+  std::optional<int> back_index = controller.GetIndexForGoBack();
+  ASSERT_TRUE(back_index.has_value());
+  ASSERT_EQ(controller.GetEntryAtIndex(*back_index)->GetURL(), url_a);
+
+  {
+    ActResultFuture result_success;
+    std::unique_ptr<ToolRequest> action = MakeHistoryBackRequest(*active_tab());
+    actor_task().Act(ToRequestList(action), result_success.GetCallback());
+    ExpectOkResult(result_success);
+    EXPECT_EQ(web_contents()->GetURL(), url_a);
+  }
+
+  ASSERT_TRUE(controller.GetEntryAtOffset(1));
+  ASSERT_EQ(controller.GetEntryAtOffset(1)->GetURL(), url_blocked);
+  std::optional<int> forward_index = controller.GetIndexForGoForward();
+  ASSERT_TRUE(forward_index.has_value());
+  ASSERT_EQ(controller.GetEntryAtIndex(*forward_index)->GetURL(), url_c);
+
+  {
+    ActResultFuture result_success;
+    std::unique_ptr<ToolRequest> action =
+        MakeHistoryForwardRequest(*active_tab());
+    actor_task().Act(ToRequestList(action), result_success.GetCallback());
+    ExpectOkResult(result_success);
+    EXPECT_EQ(web_contents()->GetURL(), url_c);
+  }
+}
+
+// Test that going back fails with kHistoryNoBackEntries when all prior entries
+// are skippable, rather than validating a skippable entry.
+IN_PROC_BROWSER_TEST_F(ActorHistoryToolBrowserTest,
+                       HistoryTool_BackAllEntriesSkippableFailsNoBackEntries) {
+  const GURL url_blocked = embedded_https_test_server().GetURL(
+      "blocked.example.com", "/actor/blank.html?blocked");
+  const GURL url_b =
+      embedded_https_test_server().GetURL(kDomainA, "/actor/blank.html?b");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_blocked));
+  web_contents()->GetController().PruneAllButLastCommitted();
+  ASSERT_TRUE(content::NavigateToURLFromRendererWithoutUserGesture(
+      web_contents(), url_b));
+
+  content::NavigationController& controller = web_contents()->GetController();
+  ASSERT_TRUE(controller.GetEntryAtOffset(-1));
+  ASSERT_EQ(controller.GetEntryAtOffset(-1)->GetURL(), url_blocked);
+  ASSERT_FALSE(controller.CanGoBack());
+  ASSERT_FALSE(controller.GetIndexForGoBack().has_value());
+
+  ActResultFuture fut;
+  std::unique_ptr<ToolRequest> action = MakeHistoryBackRequest(*active_tab());
+  actor_task().Act(ToRequestList(action), fut.GetCallback());
+  ExpectErrorResult(fut, mojom::ActionResultCode::kHistoryNoBackEntries);
+
+  EXPECT_EQ(web_contents()->GetURL(), url_b);
+}
+
 // Basic test of the HistoryTool reloading page.
 IN_PROC_BROWSER_TEST_F(ActorHistoryToolBrowserTest, HistoryTool_Reload) {
   const GURL url = embedded_test_server()->GetURL("/actor/blank.html?reload");

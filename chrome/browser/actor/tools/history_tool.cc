@@ -56,13 +56,13 @@ HistoryTool::~HistoryTool() = default;
 
 void HistoryTool::Validate(DeprecatedToolCallback callback) {
   // Get the navigation entry that would be navigated to.
-  int offset = GetTargetOffset();
-  content::NavigationEntry* entry =
-      web_contents()->GetController().GetEntryAtOffset(offset);
+  content::NavigationEntry* entry = GetTargetEntry();
 
-  // When reloading (offset == 0), if the current entry is an initial blank
-  // entry, reload cannot succeed.
-  if (offset == 0 && entry && entry->IsInitialEntry()) {
+  // When reloading, if the current entry is an initial blank entry, reload
+  // cannot succeed.
+  if ((direction_ == Direction::kReload ||
+       direction_ == Direction::kReloadBypassingCache) &&
+      entry && entry->IsInitialEntry()) {
     PostResponseTask(
         std::move(callback),
         MakeResult(mojom::ActionResultCode::kHistoryNoNavigationsCreated,
@@ -97,9 +97,7 @@ mojom::ActionResultPtr HistoryTool::TimeOfUseValidation(
   } else {
     // Ensure the entry being navigated to is the same as when it was
     // validated.
-    int offset = GetTargetOffset();
-    content::NavigationEntry* entry =
-        web_contents()->GetController().GetEntryAtOffset(offset);
+    content::NavigationEntry* entry = GetTargetEntry();
     if (!entry || entry->GetUniqueID() != validated_entry_id_) {
       result =
           MakeResult(mojom::ActionResultCode::kHistoryNavigationEntryChanged);
@@ -256,6 +254,13 @@ void HistoryTool::DidFinishNavigation(NavigationHandle* navigation_handle) {
       result = MakeResult(mojom::ActionResultCode::kHistoryErrorPage,
                           /*requires_page_stabilization=*/false,
                           details_msg(navigation_handle));
+    } else if (content::NavigationEntry* entry =
+                   navigation_handle->GetNavigationEntry();
+               !entry || entry->GetUniqueID() != validated_entry_id_) {
+      result = MakeResult(
+          mojom::ActionResultCode::kHistoryNavigationEntryChanged,
+          /*requires_page_stabilization=*/false,
+          "Committed navigation entry differs from validated entry.");
     } else {
       result = MakeOkResult();
     }
@@ -309,15 +314,20 @@ bool HistoryTool::IsInvokeInProgress() const {
   return !invoke_callback_.is_null();
 }
 
-int HistoryTool::GetTargetOffset() const {
+content::NavigationEntry* HistoryTool::GetTargetEntry() const {
+  NavigationController& controller = web_contents()->GetController();
   switch (direction_) {
-    case Direction::kBack:
-      return -1;
-    case Direction::kForward:
-      return 1;
+    case Direction::kBack: {
+      std::optional<int> index = controller.GetIndexForGoBack();
+      return index ? controller.GetEntryAtIndex(*index) : nullptr;
+    }
+    case Direction::kForward: {
+      std::optional<int> index = controller.GetIndexForGoForward();
+      return index ? controller.GetEntryAtIndex(*index) : nullptr;
+    }
     case Direction::kReload:
     case Direction::kReloadBypassingCache:
-      return 0;
+      return controller.GetEntryAtOffset(0);
   }
 }
 

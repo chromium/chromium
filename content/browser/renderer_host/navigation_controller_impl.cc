@@ -1251,10 +1251,9 @@ int NavigationControllerImpl::GetIndexForOffset(int offset) {
   return GetCurrentEntryIndex() + offset;
 }
 
-std::optional<int> NavigationControllerImpl::GetIndexForGoBack(
-    bool performing_navigation) {
+std::optional<int> NavigationControllerImpl::GetIndexForGoBack() {
   return GetIndexForGoBackWithSkipping(GetCurrentEntryIndex(),
-                                       performing_navigation);
+                                       /*performing_navigation=*/false);
 }
 
 std::optional<int> NavigationControllerImpl::GetIndexForGoBackWithSkipping(
@@ -1288,10 +1287,9 @@ bool NavigationControllerImpl::ShouldEnableBackButton() {
   return false;
 }
 
-std::optional<int> NavigationControllerImpl::GetIndexForGoForward(
-    bool performing_navigation) {
+std::optional<int> NavigationControllerImpl::GetIndexForGoForward() {
   return GetIndexForGoForwardWithSkipping(GetCurrentEntryIndex(),
-                                          performing_navigation);
+                                          /*performing_navigation=*/false);
 }
 
 std::optional<int> NavigationControllerImpl::GetIndexForGoForwardWithSkipping(
@@ -1706,8 +1704,8 @@ NavigationControllerImpl::GoBack() {
     return NavigationController::WeakNavigationHandleVector();
   }
 
-  const std::optional<int> target_index =
-      GetIndexForGoBack(/*performing_navigation=*/true);
+  const std::optional<int> target_index = GetIndexForGoBackWithSkipping(
+      GetCurrentEntryIndex(), /*performing_navigation=*/true);
   CHECK(target_index.has_value());
   return GoToIndex(*target_index);
 }
@@ -1721,8 +1719,8 @@ NavigationControllerImpl::GoForward() {
   // Note that at least one entry (the last one) will be non-skippable since
   // entries are marked skippable only when they add another entry because of
   // redirect or pushState.
-  const std::optional<int> target_index =
-      GetIndexForGoForward(/*performing_navigation=*/true);
+  const std::optional<int> target_index = GetIndexForGoForwardWithSkipping(
+      GetCurrentEntryIndex(), /*performing_navigation=*/true);
   CHECK(target_index.has_value());
   return GoToIndex(*target_index);
 }

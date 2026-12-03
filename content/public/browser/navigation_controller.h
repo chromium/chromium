@@ -659,6 +659,12 @@ class NavigationController {
   virtual bool CanGoForward() = 0;
   virtual bool CanGoToOffset(int offset) = 0;
 
+  // Returns the index of the entry that would be used by `GoBack()` or
+  // `GoForward()`, respectively. This respects skippable entries. Returns
+  // std::nullopt if no unskippable back/forward entry exists.
+  virtual std::optional<int> GetIndexForGoBack() = 0;
+  virtual std::optional<int> GetIndexForGoForward() = 0;
+
   // Whether the back and forward buttons should be enabled in the browser UI.
   // These need to be decoupled from the corresponding `CanGo*` methods; if
   // there are only skippable entries in the navigation history for a direction,

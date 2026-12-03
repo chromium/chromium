@@ -22,6 +22,7 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 namespace content {
+class NavigationEntry;
 class NavigationHandle;
 }  // namespace content
 
@@ -86,7 +87,7 @@ class HistoryTool : public Tool, content::WebContentsObserver {
 
   bool IsInvokeInProgress() const;
 
-  int GetTargetOffset() const;
+  content::NavigationEntry* GetTargetEntry() const;
 
   // Whether the navigation is backwards or forwards in session history.
   Direction direction_;
