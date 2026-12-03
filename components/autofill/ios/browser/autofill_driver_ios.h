@@ -251,9 +251,8 @@ class AutofillDriverIOS final : public AutofillDriver,
 
   void SetParent(base::WeakPtr<AutofillDriverIOS> parent);
 
-  // Sets `this` as the parent of the frame identified by `token` and with
-  // `form` as parent.
-  void SetSelfAsParent(const FormData& form, LocalFrameToken token);
+  // Sets `this` as the parent of the frame identified by `token`.
+  void SetSelfAsParent(LocalFrameToken token);
 
   // Updates the saved information about the last interacted form or formless
   // field.
