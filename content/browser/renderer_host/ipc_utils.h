@@ -37,12 +37,13 @@ bool VerifyDownloadUrlParams(RenderProcessHost* process,
 // Terminates |process| and returns false if the |params| are invalid.
 //
 // This function has to be called on the UI thread.
-bool VerifyOpenURLParams(RenderFrameHostImpl* current_rfh,
-                         RenderProcessHost* process,
-                         const blink::mojom::OpenURLParamsPtr& params,
-                         GURL* out_validated_url,
-                         scoped_refptr<network::SharedURLLoaderFactory>*
-                             out_blob_url_loader_factory);
+CONTENT_EXPORT bool VerifyOpenURLParams(
+    RenderFrameHostImpl* current_rfh,
+    RenderProcessHost* process,
+    const blink::mojom::OpenURLParamsPtr& params,
+    GURL* out_validated_url,
+    scoped_refptr<network::SharedURLLoaderFactory>*
+        out_blob_url_loader_factory);
 
 // Verifies that CommonNavigationParams are valid and can be accessed by
 // |current_rfh|'s process.

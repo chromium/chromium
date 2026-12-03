@@ -7,6 +7,7 @@
 #include <optional>
 #include <utility>
 
+#include "base/containers/enum_set.h"
 #include "base/debug/crash_logging.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
@@ -36,29 +37,30 @@ namespace content {
 
 namespace {
 
-// Validates that the specified `disposition` could be legitimately sent by the
-// renderer, as defined by NavigationPolicyToDisposition() in
-// render_frame_impl.cc.
-bool IsValidRendererDisposition(ui::mojom::WindowOpenDisposition disposition) {
-  switch (disposition) {
-    case ui::mojom::WindowOpenDisposition::kCurrentTab:
-    case ui::mojom::WindowOpenDisposition::kNewForegroundTab:
-    case ui::mojom::WindowOpenDisposition::kNewBackgroundTab:
-    case ui::mojom::WindowOpenDisposition::kNewPopup:
-    case ui::mojom::WindowOpenDisposition::kNewWindow:
-    case ui::mojom::WindowOpenDisposition::kSaveToDisk:
-    case ui::mojom::WindowOpenDisposition::kNewPictureInPicture:
-    case ui::mojom::WindowOpenDisposition::kNewSplitView:
-      return true;
-    default:
-      // Certain dispositions, such as `kSwitchToTab`, are only used internally
-      // within the browser process and should not be triggerable by a renderer
-      // process. Allowing a compromised renderer to send those could let it
-      // manipulate other tabs in unintended ways. See
-      // https://crbug.com/486761170.
-      return false;
-  }
-}
+using DispositionSet = base::EnumSet<ui::mojom::WindowOpenDisposition>;
+
+// Dispositions that a renderer may legitimately send, per IPC. These mirror
+// NavigationPolicyToDisposition() in render_frame_impl.cc. Anything not listed
+// is rejected. Some dispositions, such as `kSwitchToTab`, are only used within
+// the browser process; allowing a compromised renderer to send them could let
+// it manipulate other tabs in unintended ways. See https://crbug.com/486761170.
+
+// CreateNewWindow always creates a new WebContents, so dispositions that target
+// the current tab (`kCurrentTab`, `kSaveToDisk`) are not allowed. See
+// NavigationPolicyForCreateWindow() in Blink.
+constexpr DispositionSet kValidCreateNewWindowDispositions = {
+    ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+    ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+    ui::mojom::WindowOpenDisposition::kNewPopup,
+    ui::mojom::WindowOpenDisposition::kNewWindow,
+    ui::mojom::WindowOpenDisposition::kNewPictureInPicture,
+    ui::mojom::WindowOpenDisposition::kNewSplitView,
+};
+
+constexpr DispositionSet kValidOpenURLDispositions = base::Union(
+    kValidCreateNewWindowDispositions,
+    DispositionSet({ui::mojom::WindowOpenDisposition::kCurrentTab,
+                    ui::mojom::WindowOpenDisposition::kSaveToDisk}));
 
 // Validates that |received_token| is non-null iff associated with a blob: URL.
 bool VerifyBlobToken(
@@ -307,7 +309,7 @@ bool VerifyOpenURLParams(RenderFrameHostImpl* current_rfh,
 
   // Certain dispositions should never be sent from the renderer, so terminate
   // the renderer process if an unexpected disposition is encountered.
-  if (!IsValidRendererDisposition(params->disposition)) {
+  if (!kValidOpenURLDispositions.Has(params->disposition)) {
     bad_message::ReceivedBadMessage(
         process, bad_message::RFH_OPEN_URL_INVALID_DISPOSITION);
     return false;
@@ -442,7 +444,7 @@ bool VerifyCreateNewWindowParams(const RenderFrameHostImpl& current_rfh,
 
   // Certain dispositions should never be sent from the renderer, so terminate
   // the renderer process if an unexpected disposition is encountered.
-  if (!IsValidRendererDisposition(params.disposition)) {
+  if (!kValidCreateNewWindowDispositions.Has(params.disposition)) {
     bad_message::ReceivedBadMessage(
         process, bad_message::RFH_CREATE_NEW_WINDOW_INVALID_DISPOSITION);
     return false;

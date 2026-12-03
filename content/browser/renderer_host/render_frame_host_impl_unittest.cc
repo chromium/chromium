@@ -9,6 +9,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/notreached.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -71,6 +72,7 @@
 #include "third_party/blink/public/common/runtime_feature_state/runtime_feature_state_read_context.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/favicon/favicon_url.mojom.h"
+#include "third_party/blink/public/mojom/frame/frame.mojom.h"
 #include "third_party/blink/public/mojom/notifications/notification_service.mojom.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
@@ -1626,6 +1628,99 @@ TEST_F(RenderFrameHostImplTest, CreateNewWindowInvalidDisposition) {
       ->CreateNewWindow(std::move(params), base::DoNothing());
 
   EXPECT_EQ(1, process()->bad_msg_count());
+}
+
+namespace {
+
+// Exhaustive switch so adding a disposition requires updating the tests.
+bool IsExpectedCreateNewWindowDisposition(
+    ui::mojom::WindowOpenDisposition disposition) {
+  switch (disposition) {
+    case ui::mojom::WindowOpenDisposition::kNewForegroundTab:
+    case ui::mojom::WindowOpenDisposition::kNewBackgroundTab:
+    case ui::mojom::WindowOpenDisposition::kNewPopup:
+    case ui::mojom::WindowOpenDisposition::kNewWindow:
+    case ui::mojom::WindowOpenDisposition::kNewPictureInPicture:
+    case ui::mojom::WindowOpenDisposition::kNewSplitView:
+      return true;
+    case ui::mojom::WindowOpenDisposition::kUnknown:
+    case ui::mojom::WindowOpenDisposition::kCurrentTab:
+    case ui::mojom::WindowOpenDisposition::kSingletonTab:
+    case ui::mojom::WindowOpenDisposition::kSaveToDisk:
+    case ui::mojom::WindowOpenDisposition::kOffTheRecord:
+    case ui::mojom::WindowOpenDisposition::kIgnoreAction:
+    case ui::mojom::WindowOpenDisposition::kSwitchToTab:
+      return false;
+  }
+  NOTREACHED();
+}
+
+bool IsExpectedOpenURLDisposition(
+    ui::mojom::WindowOpenDisposition disposition) {
+  if (disposition == ui::mojom::WindowOpenDisposition::kCurrentTab ||
+      disposition == ui::mojom::WindowOpenDisposition::kSaveToDisk) {
+    return true;
+  }
+  return IsExpectedCreateNewWindowDisposition(disposition);
+}
+
+}  // namespace
+
+TEST_F(RenderFrameHostImplTest, CreateNewWindowDispositionAllowlist) {
+  for (int i = static_cast<int>(ui::mojom::WindowOpenDisposition::kMinValue);
+       i <= static_cast<int>(ui::mojom::WindowOpenDisposition::kMaxValue);
+       ++i) {
+    const auto disposition = static_cast<ui::mojom::WindowOpenDisposition>(i);
+    SCOPED_TRACE(disposition);
+    mojom::CreateNewWindowParamsPtr params =
+        mojom::CreateNewWindowParams::New();
+    params->disposition = disposition;
+    params->features = blink::mojom::WindowFeatures::New();
+
+    base::HistogramTester histograms;
+    const int initial_bad_msg_count = process()->bad_msg_count();
+    const bool expected = IsExpectedCreateNewWindowDisposition(disposition);
+    EXPECT_EQ(expected,
+              VerifyCreateNewWindowParams(
+                  *static_cast<RenderFrameHostImpl*>(main_rfh()), *params));
+    EXPECT_EQ(initial_bad_msg_count + (expected ? 0 : 1),
+              process()->bad_msg_count());
+    histograms.ExpectBucketCount(
+        "Stability.BadMessageTerminated.Content",
+        bad_message::RFH_CREATE_NEW_WINDOW_INVALID_DISPOSITION,
+        expected ? 0 : 1);
+  }
+}
+
+TEST_F(RenderFrameHostImplTest, OpenURLDispositionAllowlist) {
+  NavigateAndCommit(GURL("https://example.com/"));
+  auto* rfh = static_cast<RenderFrameHostImpl*>(main_rfh());
+
+  for (int i = static_cast<int>(ui::mojom::WindowOpenDisposition::kMinValue);
+       i <= static_cast<int>(ui::mojom::WindowOpenDisposition::kMaxValue);
+       ++i) {
+    const auto disposition = static_cast<ui::mojom::WindowOpenDisposition>(i);
+    SCOPED_TRACE(disposition);
+    auto params = blink::mojom::OpenURLParams::New();
+    params->url = GURL("https://example.com/next");
+    params->initiator_origin = rfh->GetLastCommittedOrigin();
+    params->initiator_frame_token = rfh->GetFrameToken();
+    params->disposition = disposition;
+
+    GURL validated_url;
+    scoped_refptr<network::SharedURLLoaderFactory> blob_url_loader_factory;
+    base::HistogramTester histograms;
+    const int initial_bad_msg_count = process()->bad_msg_count();
+    const bool expected = IsExpectedOpenURLDisposition(disposition);
+    EXPECT_EQ(expected,
+              VerifyOpenURLParams(rfh, rfh->GetProcess(), params,
+                                  &validated_url, &blob_url_loader_factory));
+    EXPECT_EQ(initial_bad_msg_count + (expected ? 0 : 1),
+              process()->bad_msg_count());
+    histograms.ExpectBucketCount("Stability.BadMessageTerminated.Content",
+                                 bad_message::RFH_OPEN_URL_INVALID_DISPOSITION,
+                                 expected ? 0 : 1);
+  }
 }
 
 class RenderFrameHostImplWindowOpenSplitTabTest
