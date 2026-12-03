@@ -117,13 +117,21 @@ class PointerTracker {
   std::vector<Location> ResolveLocations(base::TimeTicks turn_start,
                                          base::TimeTicks now);
 
+  // Returns the pointer's position at `time` in root-widget DIPs, or nullopt
+  // if there is no sample at or before `time` or the pointer had not moved for
+  // longer than `idle_limit`. Interpolates between surrounding samples while
+  // the pointer is moving, and returns the earlier sample's position across
+  // gaps at least `min_dwell_duration` long (when the pointer was resting
+  // there). Does not prune samples.
+  std::optional<gfx::PointF> PositionAt(base::TimeTicks time) const;
+
   // Forgets all samples.
   void Clear();
 
-  // Makes ResolveLocations() answer with a press at `point`, whatever is
-  // recorded and whenever the turn started, until this is called with nullopt.
-  // For evals, which simulate where the user points: the machine's own pointer
-  // would otherwise compete with theirs.
+  // Makes ResolveLocations() answer with a press at `point` and PositionAt()
+  // answer with `point`, whatever is recorded and whenever the turn started,
+  // until this is called with nullopt. For evals, which simulate where the user
+  // points: the machine's own pointer would otherwise compete with theirs.
   void SetLocationOverride(std::optional<gfx::PointF> point);
 
   size_t sample_count_for_testing() const { return samples_.size(); }

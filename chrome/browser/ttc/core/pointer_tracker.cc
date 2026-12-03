@@ -130,6 +130,29 @@ std::vector<PointerTracker::Location> PointerTracker::ResolveLocations(
   return results;
 }
 
+std::optional<gfx::PointF> PointerTracker::PositionAt(
+    base::TimeTicks time) const {
+  if (location_override_) {
+    return *location_override_;
+  }
+  auto after = std::ranges::upper_bound(samples_, time, {}, &Sample::time);
+  if (after == samples_.begin()) {
+    return std::nullopt;
+  }
+  const Sample& before = *std::prev(after);
+  if (time - before.time > config_.idle_limit) {
+    return std::nullopt;
+  }
+  if (after == samples_.end() ||
+      after->time - before.time >= config_.min_dwell_duration) {
+    return before.point;
+  }
+  const float fraction =
+      static_cast<float>((time - before.time) / (after->time - before.time));
+  return before.point +
+         gfx::ScaleVector2d(after->point - before.point, fraction);
+}
+
 void PointerTracker::Clear() {
   samples_.clear();
 }

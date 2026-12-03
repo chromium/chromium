@@ -353,5 +353,81 @@ TEST(PointerTrackerTest, LocationOverride) {
       SizeIs(0));
 }
 
+TEST(PointerTrackerTest, PositionAtEmptyOrBeforeFirstSample) {
+  PointerTracker tracker;
+  EXPECT_EQ(tracker.PositionAt(At(base::Seconds(1))), std::nullopt);
+
+  tracker.RecordSample(At(base::Seconds(5)), gfx::PointF(100, 200));
+  EXPECT_EQ(tracker.PositionAt(At(base::Seconds(4))), std::nullopt);
+}
+
+TEST(PointerTrackerTest, PositionAtExactAndInterpolated) {
+  PointerTracker tracker;
+  tracker.RecordSample(At(base::Milliseconds(1000)), gfx::PointF(100, 200));
+  tracker.RecordSample(At(base::Milliseconds(1100)), gfx::PointF(300, 600));
+
+  EXPECT_EQ(tracker.PositionAt(At(base::Milliseconds(1000))),
+            gfx::PointF(100, 200));
+
+  std::optional<gfx::PointF> at_quarter =
+      tracker.PositionAt(At(base::Milliseconds(1025)));
+  ASSERT_TRUE(at_quarter.has_value());
+  EXPECT_POINTF_EQ(gfx::PointF(150, 300), *at_quarter);
+
+  std::optional<gfx::PointF> at_mid =
+      tracker.PositionAt(At(base::Milliseconds(1050)));
+  ASSERT_TRUE(at_mid.has_value());
+  EXPECT_POINTF_EQ(gfx::PointF(200, 400), *at_mid);
+
+  EXPECT_EQ(tracker.PositionAt(At(base::Milliseconds(1100))),
+            gfx::PointF(300, 600));
+}
+
+TEST(PointerTrackerTest, PositionAtDoesNotInterpolateAcrossRestGap) {
+  PointerTracker tracker;
+  tracker.RecordSample(At(base::Seconds(0)), gfx::PointF(50, 75));
+  tracker.RecordSample(At(base::Seconds(17)), gfx::PointF(400, 400));
+
+  // A gap at least min_dwell_duration long means the pointer rested at the
+  // earlier sample rather than drifting smoothly across the gap.
+  EXPECT_EQ(tracker.PositionAt(At(base::Seconds(14))), gfx::PointF(50, 75));
+  EXPECT_EQ(tracker.PositionAt(At(base::Seconds(17))), gfx::PointF(400, 400));
+}
+
+TEST(PointerTrackerTest, PositionAtUsesLatestSampleAtDuplicateTime) {
+  PointerTracker tracker;
+  tracker.RecordSample(At(base::Seconds(1)), gfx::PointF(100, 100));
+  tracker.RecordSample(At(base::Seconds(1)), gfx::PointF(120, 140),
+                       /*is_press=*/true);
+
+  EXPECT_EQ(tracker.PositionAt(At(base::Seconds(1))), gfx::PointF(120, 140));
+}
+
+TEST(PointerTrackerTest, PositionAtAfterLastSampleAndParked) {
+  PointerTracker tracker;
+  tracker.RecordSample(At(base::Seconds(0)), gfx::PointF(50, 75));
+
+  // Within the 15 s idle limit (and right at it), the pointer is resting there.
+  EXPECT_EQ(tracker.PositionAt(At(base::Seconds(15))), gfx::PointF(50, 75));
+
+  // Past the idle limit, it is parked.
+  EXPECT_EQ(tracker.PositionAt(At(base::Seconds(15) + base::Milliseconds(1))),
+            std::nullopt);
+
+  // A later move does not retroactively un-park an earlier time.
+  tracker.RecordSample(At(base::Seconds(17)), gfx::PointF(400, 400));
+  EXPECT_EQ(tracker.PositionAt(At(base::Seconds(16))), std::nullopt);
+  EXPECT_EQ(tracker.PositionAt(At(base::Seconds(17))), gfx::PointF(400, 400));
+}
+
+TEST(PointerTrackerTest, PositionAtLocationOverride) {
+  PointerTracker tracker;
+  tracker.SetLocationOverride(gfx::PointF(300, 200));
+  EXPECT_EQ(tracker.PositionAt(At(base::Seconds(60))), gfx::PointF(300, 200));
+
+  tracker.SetLocationOverride(std::nullopt);
+  EXPECT_EQ(tracker.PositionAt(At(base::Seconds(60))), std::nullopt);
+}
+
 }  // namespace
 }  // namespace ttc
