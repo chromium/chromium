@@ -121,9 +121,10 @@ void AwWebDownload::SaveTo(const base::android::JavaRef<jobject>& java_download,
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   java_download_.Reset(java_download);
   if (!target_callback_) {
-    // Generally unexpected, since AwWebDownload.java rejects saveTo() after
-    // cancel(). It can still happen in niche cases where the download ends
-    // before the embedder decides, e.g. when it is cancelled from DevTools.
+    // The download ended before the embedder decided. AwWebDownload.java
+    // rejects saveTo() after cancel(), but when the two are called on different
+    // threads, cancel() can reach the UI thread first. The download can also
+    // end in niche cases, e.g. when it is cancelled from DevTools.
     ReportResult(Result::kErrorCancelled, /*total_bytes=*/0);
     return;
   }

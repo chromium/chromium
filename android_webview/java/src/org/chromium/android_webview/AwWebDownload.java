@@ -10,7 +10,8 @@ import android.content.ContentResolver;
 import android.net.Uri;
 import android.provider.MediaStore;
 
-import androidx.annotation.UiThread;
+import androidx.annotation.AnyThread;
+import androidx.annotation.GuardedBy;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
@@ -21,7 +22,8 @@ import org.jni_zero.JniUniquePtr;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.android_webview.common.Lifetime;
-import org.chromium.base.ThreadUtils;
+import org.chromium.base.task.PostTask;
+import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -34,8 +36,8 @@ import org.chromium.build.annotations.Nullable;
  * when the object is garbage collected. Once {@link #saveTo} has been called, WebView keeps the
  * download alive until the outcome has been reported.
  *
- * <p>{@link #saveTo} and {@link #cancel()} must be called on the UI thread. The getters can be
- * called from any thread.
+ * <p>All methods can be called on any thread. {@link #saveTo} and {@link #cancel()} do their work
+ * on the UI thread, and post it there if called on another thread.
  */
 @JNINamespace("android_webview")
 @Lifetime.Temporary
@@ -68,9 +70,15 @@ public final class AwWebDownload {
     private @Nullable JniUniquePtr<NativeAwWebDownload> mNativeAwWebDownload;
     // Responsible for deleting the native peer.
     private @Nullable CleanupReference mCleanupReference;
-    private boolean mSaveRequested;
-    private boolean mCancelled;
     private @Nullable SaveCallback mSaveCallback;
+
+    private final Object mLock = new Object();
+
+    @GuardedBy("mLock")
+    private boolean mSaveRequested;
+
+    @GuardedBy("mLock")
+    private boolean mCancelled;
 
     AwWebDownload(
             JniUniquePtr<NativeAwWebDownload> nativeAwWebDownload,
@@ -133,19 +141,19 @@ public final class AwWebDownload {
      * @throws IllegalStateException if called more than once, or after {@link #cancel()}.
      * @throws IllegalArgumentException if {@code destination} is not supported.
      */
-    @UiThread
+    @AnyThread
     public void saveTo(Uri destination, SaveCallback callback) {
-        ThreadUtils.checkUiThread();
         String target = toDownloadTarget(destination);
-        if (mSaveRequested) {
-            throw new IllegalStateException("saveTo() may only be called once.");
+        synchronized (mLock) {
+            if (mSaveRequested) {
+                throw new IllegalStateException("saveTo() may only be called once.");
+            }
+            if (mCancelled) {
+                throw new IllegalStateException("saveTo() may not be called after cancel().");
+            }
+            mSaveRequested = true;
         }
-        if (mCancelled) {
-            throw new IllegalStateException("saveTo() may not be called after cancel().");
-        }
-        mSaveRequested = true;
-        mSaveCallback = callback;
-        AwWebDownloadJni.get().saveTo(assumeNonNull(mNativeAwWebDownload), this, target);
+        PostTask.runOrPostTask(TaskTraits.UI_DEFAULT, () -> saveToOnUiThread(target, callback));
     }
 
     /**
@@ -154,14 +162,28 @@ public final class AwWebDownload {
      * this method returns. Calling this more than once, or after the download finished, has no
      * effect. {@link #saveTo} may not be called afterwards.
      */
-    @UiThread
+    @AnyThread
     public void cancel() {
-        ThreadUtils.checkUiThread();
-        mCancelled = true;
+        boolean saveRequested;
+        synchronized (mLock) {
+            mCancelled = true;
+            saveRequested = mSaveRequested;
+        }
+        PostTask.runOrPostTask(TaskTraits.UI_DEFAULT, () -> cancelOnUiThread(saveRequested));
+    }
+
+    private void saveToOnUiThread(String target, SaveCallback callback) {
+        mSaveCallback = callback;
+        // Once saveTo() has been called, only onFinished() destroys the native peer.
+        AwWebDownloadJni.get().saveTo(assumeNonNull(mNativeAwWebDownload), this, target);
+    }
+
+    private void cancelOnUiThread(boolean saveRequested) {
         if (mNativeAwWebDownload == null) return;
         AwWebDownloadJni.get().cancel(mNativeAwWebDownload);
-        // With a saveTo() request in flight, onFinished() destroys the native peer.
-        if (!mSaveRequested) destroyNative();
+        // With a saveTo() request, onFinished() destroys the native peer. The request may not have
+        // reached the UI thread yet, in which case native saveTo() reports ERROR_CANCELLED.
+        if (!saveRequested) destroyNative();
     }
 
     @CalledByNative
