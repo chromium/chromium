@@ -105,6 +105,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabObscuringHandler;
+import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tab_ui.ActionConfirmationManager;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
@@ -1570,6 +1571,74 @@ public class StripLayoutHelperManagerTest {
                         /* selected= */ eq(false),
                         /* closureCancelled= */ eq(false),
                         /* onStartup= */ eq(false));
+    }
+
+    private MockTabModel setUpTabModelForSelectionTest(boolean tabStateInitialized) {
+        mStripLayoutHelperManager.destroy();
+
+        MockTabModel tabModel = new MockTabModel(mProfile, /* delegate= */ null);
+        when(mTabModelSelector.getModels()).thenReturn(List.of(tabModel));
+        when(mTabModelSelector.getModel(anyBoolean())).thenReturn(tabModel);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(tabModel);
+        when(mTabModelSelector.isTabStateInitialized()).thenReturn(tabStateInitialized);
+
+        mStripLayoutHelperManager = spy(createStripLayoutHelperManager());
+        doReturn(mNormalHelper).when(mStripLayoutHelperManager).getStripLayoutHelper(false);
+        mStripLayoutHelperManager.setTrailingButtonsCoordinatorForTesting(
+                mTrailingButtonsCoordinator);
+        ShadowLooper.idleMainLooper();
+        mStripLayoutHelperManager.setTabStripTreeProviderForTesting(mTabStripTreeProvider);
+        mStripLayoutHelperManager.setTabModelSelector(mTabModelSelector, mTabCreatorManager);
+        mStripLayoutHelperManager.setIsTabStripHiddenByHeightTransition(false);
+
+        when(mUndoTab.getId()).thenReturn(FIRST_TAB_ID);
+        when(mUndoTab.isIncognitoBranded()).thenReturn(false);
+        when(mNewTab.getId()).thenReturn(SECOND_TAB_ID);
+        when(mNewTab.isIncognitoBranded()).thenReturn(false);
+        tabModel.addTab(
+                mUndoTab,
+                TabModel.INVALID_TAB_INDEX,
+                TabLaunchType.FROM_UNDO_CLOSURE,
+                TabCreationState.LIVE_IN_FOREGROUND);
+        tabModel.addTab(
+                mNewTab,
+                TabModel.INVALID_TAB_INDEX,
+                TabLaunchType.FROM_UNDO_CLOSURE,
+                TabCreationState.LIVE_IN_BACKGROUND);
+        clearInvocations(mTrailingButtonsCoordinator);
+        return tabModel;
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testDidSelectTab_UpdatesTrailingButtonsWhenSelectedFromNoTab() {
+        MockTabModel tabModel = setUpTabModelForSelectionTest(/* tabStateInitialized= */ false);
+
+        // Before tab state initialization, selecting from no tab should not update trailing
+        // buttons (onTabStateInitialized handles startup).
+        tabModel.setIndex(0, TabSelectionType.FROM_UNDO);
+        verify(mTrailingButtonsCoordinator, never()).updateTrailingButtons();
+
+        // After tab state initialization, transitioning from no tab to a tab updates trailing
+        // buttons so buttons depending on getCurrentTab() (e.g. Glic) are restored.
+        tabModel.setIndex(TabModel.INVALID_TAB_INDEX, TabSelectionType.FROM_CLOSE);
+        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
+        tabModel.setIndex(0, TabSelectionType.FROM_UNDO);
+        verify(mTrailingButtonsCoordinator).updateTrailingButtons();
+
+        // Switching between two valid tabs does not trigger an extra update.
+        clearInvocations(mTrailingButtonsCoordinator);
+        tabModel.setIndex(1, TabSelectionType.FROM_USER);
+        verify(mTrailingButtonsCoordinator, never()).updateTrailingButtons();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testDidSelectTab_DoesNotUpdateTrailingButtonsWhenReworkDisabled() {
+        MockTabModel tabModel = setUpTabModelForSelectionTest(/* tabStateInitialized= */ true);
+
+        tabModel.setIndex(0, TabSelectionType.FROM_UNDO);
+        verify(mTrailingButtonsCoordinator, never()).updateTrailingButtons();
     }
 
     @Test

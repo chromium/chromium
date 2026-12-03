@@ -1742,6 +1742,15 @@ public class StripLayoutHelperManager
                         if (tab.getId() == lastId) return;
                         getStripLayoutHelper(tab.isIncognitoBranded())
                                 .tabSelected(time(), tab.getId(), lastId);
+                        // Under kUndoableTabClosureRework, didAddTab fires before
+                        // applyUndoSelection sets a current tab, so updateTrailingButtons() in
+                        // didAddTab sees getCurrentTab() == null. Refresh trailing buttons once
+                        // selection transitions from no tab to a tab after tab state init.
+                        if (ChromeFeatureList.sUndoableTabClosureRework.isEnabled()
+                                && lastId == Tab.INVALID_TAB_ID
+                                && mTabModelSelector.isTabStateInitialized()) {
+                            mTrailingButtonsCoordinator.updateTrailingButtons();
+                        }
                     }
 
                     @Override
