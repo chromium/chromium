@@ -8,11 +8,10 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-#include <utility>
+#include <string_view>
 #include <vector>
 
 #include "base/containers/flat_map.h"
-#include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 
 // The tokenizer performs tokenization for on device tail machine learning
@@ -54,11 +53,11 @@ class OnDeviceTailTokenizer {
   bool IsReady() const;
 
   // Fills the Tokenization struct for the given prefix.
-  void CreatePrefixTokenization(const std::string& prefix,
+  void CreatePrefixTokenization(std::string_view prefix,
                                 Tokenization* tokenization) const;
 
   // Tokenizes the previous query greedily.
-  void TokenizePrevQuery(const std::string& prev_query,
+  void TokenizePrevQuery(std::string_view prev_query,
                          TokenIds* prev_query_token_ids) const;
 
   // Resets tokens <-> IDs maps.
@@ -80,13 +79,11 @@ class OnDeviceTailTokenizer {
   bool IsTokenPrintable(TokenId token_id) const;
 
  private:
-  // Determines if the given token is ambiguous.
-  bool IsAmbiguousToken(const std::string& token) const;
+  // Determines if the given vocabulary token is ambiguous (i.e. a prefix of
+  // another vocabulary token).
+  bool IsAmbiguousToken(std::string_view token) const;
 
-  // Initializes the ambiguous tokens map.
-  void InitAmbiguousMap();
-
-  // Encodes the given raw string to its corresponding token and ID pairs.
+  // Encodes the given raw string to its corresponding token IDs.
   // Note we always use the longest tokens in the vocabulary first and gradually
   // switch to shorter tokens until a match for the prefix of the remaining
   // string is found. Then jump to the start of the unmatched part of the string
@@ -98,9 +95,7 @@ class OnDeviceTailTokenizer {
   //    string:abcab  -> tokens:[abc][ab]  -> IDs:[4][5]
   //    string:abcaba -> tokens:[abc][ab][a] -> IDs:[4][5][1]
   //    string:cbacba -> tokens:[c][b][a][c][b][a] -> IDs:[3][2][1][3][2][1]
-  void EncodeRawString(
-      const std::string& raw_string,
-      std::vector<std::pair<std::string, TokenId>>* token_and_ids) const;
+  TokenIds EncodeRawString(std::string_view raw_string) const;
 
   // Inserts token and its ID into tokens <-> IDs maps. Returns false if the
   // token is already present.
@@ -112,9 +107,6 @@ class OnDeviceTailTokenizer {
 
   // The max length of tokens in the vocabulary.
   size_t max_token_length_;
-
-  // The list of ambiguous tokens.
-  base::flat_set<std::string> ambiguous_tokens_;
 };
 
 #endif  // COMPONENTS_OMNIBOX_BROWSER_ON_DEVICE_TAIL_TOKENIZER_H_

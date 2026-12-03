@@ -99,6 +99,31 @@ TEST_F(OnDeviceTailTokenizerTest, CreatePrefixTokenization) {
     EXPECT_EQ("वा", tokenization.constraint_prefix);
     EXPECT_EQ("usल्वाविてるa", tokenization.unambiguous_prefix);
   }
+
+  {
+    SCOPED_TRACE("Test for unambiguous trailing token.");
+    InitializeTokenizer("vocab_i18n_test.txt");
+    OnDeviceTailTokenizer::Tokenization tokenization;
+    // Expect tokens ["us", "ल्", "वावि", "てる"].
+    tokenizer_.CreatePrefixTokenization("usल्वाविてる", &tokenization);
+    EXPECT_THAT(tokenization.unambiguous_ids,
+                testing::ElementsAreArray({257, 259, 260, 263, 264}));
+    EXPECT_EQ("", tokenization.constraint_prefix);
+    EXPECT_EQ("usल्वाविてる", tokenization.unambiguous_prefix);
+  }
+
+  {
+    SCOPED_TRACE("Test for '<' trailing token not treated as ambiguous.");
+    InitializeTokenizer("vocab_i18n_test.txt");
+    OnDeviceTailTokenizer::Tokenization tokenization;
+    // Expect tokens ["a", "<"]. Even though control tokens start with '<',
+    // tokens starting with '<' are never marked ambiguous.
+    tokenizer_.CreatePrefixTokenization("a<", &tokenization);
+    EXPECT_THAT(tokenization.unambiguous_ids,
+                testing::ElementsAreArray({257, 97, 60}));
+    EXPECT_EQ("", tokenization.constraint_prefix);
+    EXPECT_EQ("a<", tokenization.unambiguous_prefix);
+  }
 }
 
 TEST_F(OnDeviceTailTokenizerTest, TokenizePrevQuery) {
