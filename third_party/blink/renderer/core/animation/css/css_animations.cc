@@ -3071,6 +3071,16 @@ void CSSAnimations::CalculateTransitionUpdateForProperty(
       CalculateTransitionUpdateForStandardProperty(
           state, transition_property, transition_index, writing_direction);
       break;
+    case CSSTransitionData::kTransitionLayoutSize: {
+      // TODO(crbug.com/584989408): Decide whether `layout(...)` should also
+      // suppress regular transitions on corresponding `min-*`/`max-*`
+      // properties.
+      const CSSProperty& physical_property =
+          CSSProperty::Get(transition_property.unresolved_property)
+              .ToPhysical(writing_direction);
+      state.update.UnstartTransition(PropertyHandle(physical_property));
+      break;
+    }
     default:
       break;
   }

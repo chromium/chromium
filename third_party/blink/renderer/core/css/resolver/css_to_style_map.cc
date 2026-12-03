@@ -33,6 +33,7 @@
 #include "third_party/blink/renderer/core/animation/effect_model.h"
 #include "third_party/blink/renderer/core/css/css_border_image_slice_value.h"
 #include "third_party/blink/renderer/core/css/css_custom_ident_value.h"
+#include "third_party/blink/renderer/core/css/css_function_value.h"
 #include "third_party/blink/renderer/core/css/css_identifier_value.h"
 #include "third_party/blink/renderer/core/css/css_identifier_value_mappings.h"
 #include "third_party/blink/renderer/core/css/css_math_function_value.h"
@@ -455,6 +456,14 @@ EffectModel::CompositeOperation CSSToStyleMap::MapAnimationComposition(
 CSSTransitionData::TransitionProperty CSSToStyleMap::MapAnimationProperty(
     StyleResolverState& state,
     const CSSValue& value) {
+  if (const auto* func = DynamicTo<CSSFunctionValue>(value)) {
+    DCHECK_EQ(func->FunctionType(), CSSValueID::kLayout);
+    DCHECK_EQ(func->length(), 1u);
+    const auto& arg = To<CSSCustomIdentValue>(func->Item(0));
+    DCHECK(arg.IsKnownPropertyID());
+    return CSSTransitionData::TransitionProperty(
+        CSSTransitionData::kTransitionLayoutSize, arg.ValueAsPropertyID());
+  }
   if (const auto* custom_ident_value = DynamicTo<CSSCustomIdentValue>(value)) {
     if (custom_ident_value->IsKnownPropertyID()) {
       return CSSTransitionData::TransitionProperty(

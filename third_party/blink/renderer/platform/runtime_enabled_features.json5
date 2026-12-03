@@ -4421,6 +4421,12 @@
       status: "stable",
     },
     {
+      // https://crbug.com/584989408
+      // https://github.com/w3c/csswg-drafts/issues/10204
+      name: "LayoutTransitions",
+      status: "test",
+    },
+    {
       // When enabled, brings chromium into compliance with the resolution of:
       //   https://github.com/whatwg/html/issues/10671
       // This flag can be used to easily revert to the old behavior if the new

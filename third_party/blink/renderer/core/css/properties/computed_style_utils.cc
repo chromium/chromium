@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 #include "third_party/blink/renderer/core/css/properties/computed_style_utils.h"
 
+#include <utility>
+
 #include "base/containers/span.h"
 #include "base/memory/values_equivalent.h"
 #include "third_party/blink/renderer/core/css/basic_shape_functions.h"
@@ -3457,17 +3459,26 @@ CSSValue* ComputedStyleUtils::ResolvedTransform(
 
 CSSValue* ComputedStyleUtils::CreateTransitionPropertyValue(
     const CSSTransitionData::TransitionProperty& property) {
-  if (property.property_type == CSSTransitionData::kTransitionNone) {
-    return CSSIdentifierValue::Create(CSSValueID::kNone);
+  switch (property.property_type) {
+    case CSSTransitionData::kTransitionNone:
+      return CSSIdentifierValue::Create(CSSValueID::kNone);
+    case CSSTransitionData::kTransitionUnknownProperty:
+      return MakeGarbageCollected<CSSCustomIdentValue>(
+          property.property_string);
+    case CSSTransitionData::kTransitionLayoutSize: {
+      auto* func = MakeGarbageCollected<CSSFunctionValue>(CSSValueID::kLayout);
+      func->Append(*MakeGarbageCollected<CSSCustomIdentValue>(
+          CSSUnresolvedProperty::Get(property.unresolved_property)
+              .GetPropertyNameAtomicString()));
+      return func;
+    }
+    case CSSTransitionData::kTransitionKnownProperty:
+      return MakeGarbageCollected<CSSCustomIdentValue>(
+          CSSUnresolvedProperty::Get(property.unresolved_property)
+              .GetPropertyNameAtomicString());
   }
-  if (property.property_type == CSSTransitionData::kTransitionUnknownProperty) {
-    return MakeGarbageCollected<CSSCustomIdentValue>(property.property_string);
-  }
-  DCHECK_EQ(property.property_type,
-            CSSTransitionData::kTransitionKnownProperty);
-  return MakeGarbageCollected<CSSCustomIdentValue>(
-      CSSUnresolvedProperty::Get(property.unresolved_property)
-          .GetPropertyNameAtomicString());
+  NOTREACHED() << " Unrecognized type: "
+               << std::to_underlying(property.property_type);
 }
 
 CSSValue* ComputedStyleUtils::CreateTransitionBehaviorValue(

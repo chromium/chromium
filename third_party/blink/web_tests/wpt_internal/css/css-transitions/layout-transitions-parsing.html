@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Transitions: transition-property layout() parsing and computed values</title>
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/10204">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/parsing-testcommon.js"></script>
+<script src="/css/support/computed-testcommon.js"></script>
+<div id="target"></div>
+<div id="scratch"></div>
+<script>
+test_valid_value("transition-property", "layout(width)");
+test_valid_value("transition-property", "layout(height)");
+test_valid_value("transition-property", "layout(inline-size)");
+test_valid_value("transition-property", "layout(block-size)");
+test_valid_value("transition-property", "layout(width), opacity");
+test_valid_value("transition", "layout(height) 1s linear");
+
+test_invalid_value("transition-property", "layout()");
+test_invalid_value("transition-property", "layout(all)");
+test_invalid_value("transition-property", "layout(color)");
+test_invalid_value("transition-property", "layout(width, height)");
+test_invalid_value("transition-property", "layout(10px)");
+test_invalid_value("transition-property", "none, layout(width)");
+test_invalid_value("transition-property", "layout(width), none");
+
+test_computed_value("transition-property", "layout(width)");
+test_computed_value("transition-property", "layout(height)");
+test_computed_value("transition-property", "layout(inline-size)");
+test_computed_value("transition-property", "layout(block-size)");
+
+test(t => {
+  const scratch = document.getElementById("scratch");
+  t.add_cleanup(() => { scratch.innerHTML = ""; });
+  scratch.innerHTML = `<div id="typed" style="transition-property: layout(width)"></div>`;
+  const el = document.getElementById("typed");
+  assert_equals(el.computedStyleMap().get("transition-property").toString(),
+                "layout(width)");
+}, "CSS Typed OM computedStyleMap() preserves layout() function value");
+
+test(t => {
+  const scratch = document.getElementById("scratch");
+  t.add_cleanup(() => { scratch.innerHTML = ""; });
+  scratch.innerHTML = `<div id="box" style="width: 100px; transition: all 10s linear, layout(width) 10s linear"></div>`;
+  const box = document.getElementById("box");
+  assert_equals(box.offsetWidth, 100);
+
+  box.style.width = "200px";
+  assert_equals(box.offsetWidth, 200);
+  assert_equals(box.getAnimations().length, 0);
+}, "layout(width) after all suppresses regular computed-style width transition");
+</script>

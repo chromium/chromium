@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_ANIMATION_CSS_CSS_TRANSITION_DATA_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_ANIMATION_CSS_CSS_TRANSITION_DATA_H_
 
+#include <algorithm>
 #include <memory>
 
 #include "base/check_op.h"
@@ -22,6 +23,7 @@ class CORE_EXPORT CSSTransitionData final : public CSSTimingData {
     kTransitionNone,
     kTransitionKnownProperty,
     kTransitionUnknownProperty,
+    kTransitionLayoutSize,
   };
 
   enum TransitionBehavior { kNormal, kAllowDiscrete };
@@ -42,6 +44,14 @@ class CORE_EXPORT CSSTransitionData final : public CSSTimingData {
     explicit TransitionProperty(TransitionAnimationType type)
         : property_type(type), unresolved_property(CSSPropertyID::kInvalid) {
       DCHECK_EQ(type, kTransitionNone);
+    }
+
+    TransitionProperty(TransitionAnimationType type, CSSPropertyID id)
+        : property_type(type), unresolved_property(id) {
+      DCHECK_EQ(type, kTransitionLayoutSize);
+      DCHECK(id == CSSPropertyID::kWidth || id == CSSPropertyID::kHeight ||
+             id == CSSPropertyID::kInlineSize ||
+             id == CSSPropertyID::kBlockSize);
     }
 
     bool operator==(const TransitionProperty& other) const {
@@ -77,6 +87,13 @@ class CORE_EXPORT CSSTransitionData final : public CSSTimingData {
     return behavior_list_;
   }
   TransitionBehaviorVector& BehaviorList() { return behavior_list_; }
+
+  bool HasLayoutTransitions() const {
+    return std::ranges::any_of(
+        property_list_, [](const TransitionProperty& prop) {
+          return prop.property_type == kTransitionLayoutSize;
+        });
+  }
 
   static std::optional<double> InitialDuration() { return 0; }
 

@@ -5125,4 +5125,49 @@ TEST_F(CSSAnimationsDeathTest,
       "InApplyAnimationUpdate");
 }
 
+TEST_P(CSSAnimationsTest, LayoutTransitionParsingAndSerialization) {
+  ScopedLayoutTransitionsForTest enabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #valid {
+        transition-property: layout(width), layout(height), layout(inline-size), layout(block-size);
+      }
+      #shorthand {
+        transition: layout(height) 1s linear;
+      }
+      #invalid1 { transition-property: layout(); }
+      #invalid2 { transition-property: layout(color); }
+      #invalid3 { transition-property: layout(width, height); }
+    </style>
+    <div id="valid"></div>
+    <div id="shorthand"></div>
+    <div id="invalid1"></div>
+    <div id="invalid2"></div>
+    <div id="invalid3"></div>
+  )HTML");
+
+  auto get_transition_property = [&](const char* id) {
+    Element* el = GetElementById(id);
+    return ComputedStyleUtils::ValueForTransitionProperty(
+               el->ComputedStyleRef().Transitions())
+        ->CssText();
+  };
+
+  EXPECT_EQ(
+      "layout(width), layout(height), layout(inline-size), layout(block-size)",
+      get_transition_property("valid"));
+  EXPECT_EQ("layout(height)", get_transition_property("shorthand"));
+  EXPECT_EQ("all", get_transition_property("invalid1"));
+  EXPECT_EQ("all", get_transition_property("invalid2"));
+  EXPECT_EQ("all", get_transition_property("invalid3"));
+
+  {
+    ScopedLayoutTransitionsForTest disabled(false);
+    SetBodyInnerHTML(R"HTML(
+      <div id="flag_off" style="transition-property: layout(height)"></div>
+    )HTML");
+    EXPECT_EQ("all", get_transition_property("flag_off"));
+  }
+}
+
 }  // namespace blink

@@ -268,7 +268,7 @@ CSSStyleValue* CreateStyleValueWithPropertyInternal(CSSPropertyID property_id,
     case CSSPropertyID::kTouchAction: {
       if (const auto* value_list = DynamicTo<CSSValueList>(value)) {
         // Only single values are supported in level 1.
-        if (value_list->length() == 1U) {
+        if (value_list->length() == 1U && !value.IsFunctionValue()) {
           return CreateStyleValue(value_list->Item(0), fetcher);
         }
       }
