@@ -78,10 +78,7 @@
   tabHelper->SetDelegate(self);
 
   GURL parentAccessURL = supervised_user::GetParentAccessURL(
-      std::string(GetApplicationContext()
-                      ->GetApplicationLocaleStorage()
-                      ->GetTag()
-                      .tag_string()),
+      GetApplicationContext()->GetApplicationLocaleStorage()->GetTag(),
       _targetURL, _filteringBehaviorReason);
   _mediator = [[ParentAccessMediator alloc] initWithWebState:std::move(webState)
                                              parentAccessURL:parentAccessURL];

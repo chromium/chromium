@@ -10,6 +10,7 @@
 #include <variant>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "components/safe_search_api/url_checker.h"
 #include "components/supervised_user/core/browser/proto/families_common.pb.h"
 #include "components/supervised_user/core/browser/proto/parent_access_callback.pb.h"
@@ -100,7 +101,7 @@ GURL NormalizeUrl(const GURL& url);
 // `filtering_reason` is the reason for blocking the url, which is reflected
 // in the subtitle of the PACP widget.
 GURL GetParentAccessURL(
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     const GURL& blocked_url,
     supervised_user::FilteringBehaviorReason filtering_reason);
 }  // namespace supervised_user

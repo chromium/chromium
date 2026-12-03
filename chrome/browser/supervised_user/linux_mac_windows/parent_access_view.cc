@@ -5,7 +5,6 @@
 #include "chrome/browser/supervised_user/linux_mac_windows/parent_access_view.h"
 
 #include <memory>
-#include <string>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -66,10 +65,7 @@ const GURL GetPacpUrl(
     const GURL& blocked_url,
     const supervised_user::FilteringBehaviorReason& filtering_reason) {
   return supervised_user::GetParentAccessURL(
-      std::string(g_browser_process->GetFeatures()
-                      ->application_locale_storage()
-                      ->GetTag()
-                      .tag_string()),
+      g_browser_process->GetFeatures()->application_locale_storage()->GetTag(),
       blocked_url, filtering_reason);
 }
 

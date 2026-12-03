@@ -11,6 +11,7 @@
 
 #include "base/base64.h"
 #include "base/base64url.h"
+#include "base/i18n/language_tag.h"
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
@@ -187,7 +188,7 @@ GURL NormalizeUrl(const GURL& url) {
 #if BUILDFLAG(IS_IOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
     BUILDFLAG(IS_WIN)
 GURL GetParentAccessURL(
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     const GURL& blocked_url,
     supervised_user::FilteringBehaviorReason filtering_reason) {
   // Parent Access widget constants, used in the local web approval
@@ -206,8 +207,9 @@ GURL GetParentAccessURL(
 
   GURL url(kBaseUrl);
   GURL::Replacements replacements;
-  std::string query = base::StrCat(
-      {"callerid=", kCallerId, "&hl=", locale, "&continue=", kContinueUrl});
+  std::string query =
+      base::StrCat({"callerid=", kCallerId, "&hl=", locale.tag_string(),
+                    "&continue=", kContinueUrl});
   if (!blocked_url.GetHost().empty()) {
     // Prepare blocked URL hostname for user-friendly display, including
     // internationalized domain name (IDN) conversion if necessary.
