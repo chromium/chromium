@@ -32,6 +32,7 @@
 
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/dom/qualified_name.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -71,8 +72,19 @@ void MutationObserverRegistration::ObservedSubtreeNodeWillDetach(Node& node) {
   if (!IsSubtree())
     return;
 
-  node.RegisterTransientMutationObserver(this);
+  // Activate the observer even if no registration is added below, so the
+  // mutation observer microtask is queued at removal.
   observer_->SetHasTransientRegistration();
+
+  // A CharacterData node has no children or attributes, so the only records
+  // it can produce are characterData ones.
+  if (node.IsCharacterDataNode() && !(options_ & kMutationTypeCharacterData) &&
+      RuntimeEnabledFeatures::
+          MutationObserverSkipUnusedTransientRegistrationsEnabled()) {
+    return;
+  }
+
+  node.RegisterTransientMutationObserver(this);
 
   if (!transient_registration_nodes_) {
     transient_registration_nodes_ = MakeGarbageCollected<NodeHashSet>();

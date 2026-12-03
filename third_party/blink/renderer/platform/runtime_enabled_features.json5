@@ -4877,6 +4877,12 @@
       status: "experimental",
     },
     {
+      // Kill switch for not adding transient registrations to removed
+      // CharacterData nodes when the observer doesn't observe characterData.
+      name: "MutationObserverSkipUnusedTransientRegistrations",
+      status: "stable",
+    },
+    {
       // Support Nastaliq script. crbug.com/569667449
       name: "NastaliqScript",
       status: "stable",
