@@ -366,7 +366,8 @@ v8::MaybeLocal<v8::Value> MainThreadDebugger::memoryInfo(
   DCHECK(ToLocalDOMWindow(context));
   return ToV8Traits<MemoryInfo>::ToV8(
       ScriptState::From(isolate, context),
-      MakeGarbageCollected<MemoryInfo>(MemoryInfo::Precision::kBucketized));
+      MakeGarbageCollected<MemoryInfo>(isolate,
+                                       MemoryInfo::Precision::kBucketized));
 }
 
 void MainThreadDebugger::installAdditionalCommandLineAPI(

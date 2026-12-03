@@ -32,6 +32,7 @@
 
 #include <limits>
 
+#include "base/check.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/no_destructor.h"
 #include "base/time/default_tick_clock.h"
@@ -46,9 +47,9 @@ namespace blink {
 static constexpr base::TimeDelta kTwentyMinutes = base::Minutes(20);
 static constexpr base::TimeDelta kFiftyMs = base::Milliseconds(50);
 
-static void GetHeapSize(HeapInfo& info) {
+static void GetHeapSize(v8::Isolate* isolate, HeapInfo& info) {
   v8::HeapStatistics heap_statistics;
-  v8::Isolate::GetCurrent()->GetHeapStatistics(&heap_statistics);
+  isolate->GetHeapStatistics(&heap_statistics);
   info.used_js_heap_size =
       heap_statistics.used_heap_size() + heap_statistics.external_memory();
   info.total_js_heap_size =
@@ -64,8 +65,10 @@ class HeapSizeCache {
   HeapSizeCache(const HeapSizeCache&) = delete;
   HeapSizeCache& operator=(const HeapSizeCache&) = delete;
 
-  void GetCachedHeapSize(HeapInfo& info, MemoryInfo::Precision precision) {
-    MaybeUpdate(precision);
+  void GetCachedHeapSize(v8::Isolate* isolate,
+                         HeapInfo& info,
+                         MemoryInfo::Precision precision) {
+    MaybeUpdate(isolate, precision);
     info = info_;
   }
 
@@ -78,7 +81,7 @@ class HeapSizeCache {
   void ResetLastUpdateTimeForTesting() { last_update_time_ = std::nullopt; }
 
  private:
-  void MaybeUpdate(MemoryInfo::Precision precision) {
+  void MaybeUpdate(v8::Isolate* isolate, MemoryInfo::Precision precision) {
     // We rate-limit queries to once every twenty minutes in the Bucketized case
     // to make it more difficult for attackers to compare memory usage before
     // and after some event. We limit to once every 50 ms in the Precise case to
@@ -89,13 +92,13 @@ class HeapSizeCache {
                                                         : kFiftyMs;
     if (!last_update_time_.has_value() ||
         now - last_update_time_.value() >= delta_allowed) {
-      Update(precision);
+      Update(isolate, precision);
       last_update_time_ = now;
     }
   }
 
-  void Update(MemoryInfo::Precision precision) {
-    GetHeapSize(info_);
+  void Update(v8::Isolate* isolate, MemoryInfo::Precision precision) {
+    GetHeapSize(isolate, info_);
     if (precision == MemoryInfo::Precision::kPrecise) {
       return;
     }
@@ -164,15 +167,17 @@ size_t QuantizeMemorySize(size_t size) {
   return (*bucket_size_list)[kNumberOfBuckets - 1];
 }
 
-MemoryInfo::MemoryInfo(Precision precision) {
+MemoryInfo::MemoryInfo(v8::Isolate* isolate, Precision precision) {
+  CHECK(isolate);
   // With the experimental PreciseMemoryInfoEnabled flag on, we will not
   // bucketize or cache values, regardless of the value of |precision|. When the
   // flag is off then our cache is used and |precision| determines the
   // granularity of the values and the timer of the cache we use.
   if (RuntimeEnabledFeatures::PreciseMemoryInfoEnabled()) {
-    GetHeapSize(info_);
+    GetHeapSize(isolate, info_);
   } else {
-    HeapSizeCache::ForCurrentThread().GetCachedHeapSize(info_, precision);
+    HeapSizeCache::ForCurrentThread().GetCachedHeapSize(isolate, info_,
+                                                        precision);
   }
   // The values must have been computed, so totalJSHeapSize must be greater than
   // 0.

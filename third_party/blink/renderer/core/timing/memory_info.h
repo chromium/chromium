@@ -40,6 +40,10 @@ namespace base {
 class TickClock;
 }
 
+namespace v8 {
+class Isolate;
+}
+
 namespace blink {
 
 struct HeapInfo {
@@ -60,7 +64,7 @@ class CORE_EXPORT MemoryInfo final : public ScriptWrappable {
   // bucketized and cached for a long period of time (20 minutes).
   enum class Precision { kPrecise, kBucketized };
 
-  explicit MemoryInfo(Precision precision);
+  MemoryInfo(v8::Isolate* isolate, Precision precision);
 
   uint64_t totalJSHeapSize() const { return info_.total_js_heap_size; }
   uint64_t usedJSHeapSize() const { return info_.used_js_heap_size; }

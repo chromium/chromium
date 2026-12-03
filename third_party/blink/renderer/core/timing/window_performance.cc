@@ -365,8 +365,9 @@ MemoryInfo* WindowPerformance::memory(ScriptState* script_state) const {
   // and the relevant bug is https://crbug.com/807651.
   const bool is_locked_to_site = Platform::Current()->IsLockedToSite();
   auto* memory_info = MakeGarbageCollected<MemoryInfo>(
-      is_locked_to_site ? MemoryInfo::Precision::kPrecise
-                        : MemoryInfo::Precision::kBucketized);
+      script_state->GetIsolate(), is_locked_to_site
+                                      ? MemoryInfo::Precision::kPrecise
+                                      : MemoryInfo::Precision::kBucketized);
   // Record Web Memory UKM.
   const uint64_t kBytesInKB = 1024;
   auto* execution_context = ExecutionContext::From(script_state);

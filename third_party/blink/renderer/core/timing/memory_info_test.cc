@@ -132,8 +132,8 @@ TEST_F(MemoryInfoTest, Bucketized) {
   v8::LocalVector<v8::ArrayBuffer> objects(isolate);
 
   MemoryInfoTestScopedMockTime mock_time(MemoryInfo::Precision::kBucketized);
-  MemoryInfo* bucketized_memory =
-      MakeGarbageCollected<MemoryInfo>(MemoryInfo::Precision::kBucketized);
+  MemoryInfo* bucketized_memory = MakeGarbageCollected<MemoryInfo>(
+      isolate, MemoryInfo::Precision::kBucketized);
 
   // Check that the values are monotone and rounded.
   CheckValues(bucketized_memory, MemoryInfo::Precision::kBucketized);
@@ -143,8 +143,8 @@ TEST_F(MemoryInfoTest, Bucketized) {
   mock_time.AdvanceClock(base::Minutes(1));
   objects.push_back(v8::ArrayBuffer::New(isolate, 100));
 
-  MemoryInfo* bucketized_memory2 =
-      MakeGarbageCollected<MemoryInfo>(MemoryInfo::Precision::kBucketized);
+  MemoryInfo* bucketized_memory2 = MakeGarbageCollected<MemoryInfo>(
+      isolate, MemoryInfo::Precision::kBucketized);
   // The old bucketized values must be equal to the new bucketized values.
   CheckEqual(bucketized_memory, bucketized_memory2);
 
@@ -162,8 +162,8 @@ TEST_F(MemoryInfoTest, Bucketized) {
     // bucketized value recalculate.
     mock_time.AdvanceClock(base::Minutes(30));
     objects.push_back(v8::ArrayBuffer::New(isolate, 100));
-    MemoryInfo* bucketized_memory3 =
-        MakeGarbageCollected<MemoryInfo>(MemoryInfo::Precision::kBucketized);
+    MemoryInfo* bucketized_memory3 = MakeGarbageCollected<MemoryInfo>(
+        isolate, MemoryInfo::Precision::kBucketized);
     CheckValues(bucketized_memory3, MemoryInfo::Precision::kBucketized);
     // The limit should remain unchanged.
     EXPECT_EQ(bucketized_memory3->jsHeapSizeLimit(),
@@ -177,8 +177,8 @@ TEST_F(MemoryInfoTest, Precise) {
   v8::LocalVector<v8::ArrayBuffer> objects(isolate);
 
   MemoryInfoTestScopedMockTime mock_time(MemoryInfo::Precision::kPrecise);
-  MemoryInfo* precise_memory =
-      MakeGarbageCollected<MemoryInfo>(MemoryInfo::Precision::kPrecise);
+  MemoryInfo* precise_memory = MakeGarbageCollected<MemoryInfo>(
+      isolate, MemoryInfo::Precision::kPrecise);
   // Check that the precise values are monotone and not heavily rounded.
   CheckValues(precise_memory, MemoryInfo::Precision::kPrecise);
 
@@ -189,8 +189,8 @@ TEST_F(MemoryInfoTest, Precise) {
   // does not get accidentally GC'd. This single ArrayBuffer should be enough to
   // be noticed by the used heap size in the precise MemoryInfo case.
   objects.push_back(v8::ArrayBuffer::New(isolate, 100));
-  MemoryInfo* precise_memory2 =
-      MakeGarbageCollected<MemoryInfo>(MemoryInfo::Precision::kPrecise);
+  MemoryInfo* precise_memory2 = MakeGarbageCollected<MemoryInfo>(
+      isolate, MemoryInfo::Precision::kPrecise);
   // The old precise values must be equal to the new precise values.
   CheckEqual(precise_memory, precise_memory2);
 
@@ -200,8 +200,8 @@ TEST_F(MemoryInfoTest, Precise) {
     mock_time.AdvanceClock(base::Seconds(30));
     objects.push_back(v8::ArrayBuffer::New(isolate, 100));
 
-    MemoryInfo* new_precise_memory =
-        MakeGarbageCollected<MemoryInfo>(MemoryInfo::Precision::kPrecise);
+    MemoryInfo* new_precise_memory = MakeGarbageCollected<MemoryInfo>(
+        isolate, MemoryInfo::Precision::kPrecise);
 
     CheckValues(new_precise_memory, MemoryInfo::Precision::kPrecise);
     // The old precise used heap size must be different from the new one.
@@ -223,8 +223,8 @@ TEST_F(MemoryInfoTest, FlagEnabled) {
 
   // Using MemoryInfo::Precision::Bucketized to ensure that the runtime-enabled
   // flag overrides the Precision passed onto the method.
-  MemoryInfo* precise_memory =
-      MakeGarbageCollected<MemoryInfo>(MemoryInfo::Precision::kBucketized);
+  MemoryInfo* precise_memory = MakeGarbageCollected<MemoryInfo>(
+      isolate, MemoryInfo::Precision::kBucketized);
   // Check that the precise values are monotone and not heavily rounded.
   CheckValues(precise_memory, MemoryInfo::Precision::kPrecise);
 
@@ -233,8 +233,8 @@ TEST_F(MemoryInfoTest, FlagEnabled) {
   // be noticed by the used heap size immediately since the
   // PreciseMemoryInfoEnabled flag is on.
   objects.push_back(v8::ArrayBuffer::New(isolate, 100));
-  MemoryInfo* precise_memory2 =
-      MakeGarbageCollected<MemoryInfo>(MemoryInfo::Precision::kBucketized);
+  MemoryInfo* precise_memory2 = MakeGarbageCollected<MemoryInfo>(
+      isolate, MemoryInfo::Precision::kBucketized);
   CheckValues(precise_memory2, MemoryInfo::Precision::kPrecise);
   // The old precise JS heap size value must NOT be equal to the new value.
   EXPECT_NE(precise_memory2->usedJSHeapSize(),
@@ -252,8 +252,8 @@ TEST_F(MemoryInfoTest, ZeroTime) {
   v8::LocalVector<v8::ArrayBuffer> objects(isolate);
   objects.push_back(v8::ArrayBuffer::New(isolate, 100));
 
-  MemoryInfo* precise_memory =
-      MakeGarbageCollected<MemoryInfo>(MemoryInfo::Precision::kPrecise);
+  MemoryInfo* precise_memory = MakeGarbageCollected<MemoryInfo>(
+      isolate, MemoryInfo::Precision::kPrecise);
   CheckValues(precise_memory, MemoryInfo::Precision::kPrecise);
   EXPECT_LT(0u, precise_memory->usedJSHeapSize());
   EXPECT_LT(0u, precise_memory->totalJSHeapSize());
