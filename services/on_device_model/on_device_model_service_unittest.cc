@@ -684,7 +684,11 @@ TEST_F(OnDeviceModelServiceTest, AsrStreamTimestamps) {
 }
 
 TEST_F(OnDeviceModelServiceTest, Responds) {
+  base::HistogramTester histogram_tester;
   auto model = LoadModel();
+  histogram_tester.ExpectUniqueSample("OnDeviceModel.LoadModelResult",
+                                      OnDeviceModelLoadModelResult::kSuccess,
+                                      1);
   EXPECT_THAT(GetResponses(*model, "bar"), ElementsAre("bar"));
   // Try another input on  the same model.
   EXPECT_THAT(GetResponses(*model, "cat"), ElementsAre("cat"));
@@ -1732,6 +1736,7 @@ TEST_F(OnDeviceModelServiceTest, GpuBlocked) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(ml::kOnDeviceModelAllowGpuForTesting);
 
+  base::HistogramTester histogram_tester;
   mojo::Remote<mojom::OnDeviceModel> remote;
   auto params = mojom::LoadModelParams::New();
   params->backend_type = ml::ModelBackendType::kGpuBackend;
@@ -1741,6 +1746,10 @@ TEST_F(OnDeviceModelServiceTest, GpuBlocked) {
   service()->LoadModel(std::move(params), remote.BindNewPipeAndPassReceiver(),
                        future.GetCallback());
   EXPECT_EQ(future.Get(), mojom::LoadModelResult::kGpuBlocked);
+  histogram_tester.ExpectUniqueSample("OnDeviceModel.LoadModelResult",
+                                      OnDeviceModelLoadModelResult::kGpuBlocked,
+                                      1);
+  histogram_tester.ExpectTotalCount("OnDeviceModel.LoadModelDuration", 0);
 }
 
 TEST_F(OnDeviceModelServiceTest, CpuModel) {

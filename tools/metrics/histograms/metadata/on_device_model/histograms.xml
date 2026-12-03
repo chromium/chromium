@@ -207,6 +207,18 @@ histograms along with a detailed description for each histogram.
   </summary>
 </histogram>
 
+<histogram name="OnDeviceModel.LoadModelResult"
+    enum="OnDeviceModelLoadModelResult" expires_after="2027-06-02">
+  <owner>memmott@chromium.org</owner>
+  <owner>mustjab@microsoft.com</owner>
+  <owner>src/services/on_device_model/OWNERS</owner>
+  <summary>
+    Records the result of OnDeviceModelService::LoadModel(). Logged for every
+    model load attempt in the OnDeviceModelService, whether it succeeds or
+    fails.
+  </summary>
+</histogram>
+
 <histogram name="OnDeviceModel.LoadPlatformModelStatus"
     enum="LoadPlatformModelStatus" expires_after="2027-01-17">
   <owner>jmpollock@chromium.org</owner>

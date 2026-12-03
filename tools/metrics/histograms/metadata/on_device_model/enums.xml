@@ -102,6 +102,17 @@ histograms-xml-to-struct.py script to generate enums for histograms.
   <int value="9" label="PersistentModeNotEnabled"/>
 </enum>
 
+<!-- LINT.IfChange(OnDeviceModelLoadModelResult) -->
+
+<enum name="OnDeviceModelLoadModelResult">
+  <int value="0" label="Success"/>
+  <int value="1" label="GpuBlocked"/>
+  <int value="2" label="FailedToLoadLibrary"/>
+  <int value="3" label="CrosNeedReboot"/>
+</enum>
+
+<!-- LINT.ThenChange(//services/on_device_model/on_device_model_service.h:OnDeviceModelLoadModelResult) -->
+
 <enum name="VeryLowPerformanceReason">
   <int value="0" label="Low RAM"/>
   <int value="1" label="Slow output"/>

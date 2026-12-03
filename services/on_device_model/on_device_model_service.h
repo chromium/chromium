@@ -27,6 +27,19 @@
 
 namespace on_device_model {
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(OnDeviceModelLoadModelResult)
+enum class OnDeviceModelLoadModelResult {
+  kSuccess = 0,
+  kGpuBlocked = 1,
+  kFailedToLoadLibrary = 2,
+  kCrosNeedReboot = 3,
+  kMaxValue = kCrosNeedReboot,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/on_device_model/enums.xml:OnDeviceModelLoadModelResult)
+
 class COMPONENT_EXPORT(ON_DEVICE_MODEL) OnDeviceModelService
     : public mojom::OnDeviceModelService {
  public:
