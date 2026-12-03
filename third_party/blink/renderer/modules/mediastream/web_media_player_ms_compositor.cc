@@ -81,8 +81,7 @@ enum class ReasonToClearRenderBuffer {
 
 // This function copies |frame| to a new I420 or YV12A media::VideoFrame.
 scoped_refptr<media::VideoFrame> CopyFrame(
-    scoped_refptr<media::VideoFrame> frame,
-    base::WeakPtr<WebMediaPlayerMS> player) {
+    scoped_refptr<media::VideoFrame> frame) {
   scoped_refptr<media::VideoFrame> new_frame;
   if (frame->HasSharedImage()) {
     DCHECK(frame->format() == media::PIXEL_FORMAT_ARGB ||
@@ -92,12 +91,6 @@ scoped_refptr<media::VideoFrame> CopyFrame(
            frame->format() == media::PIXEL_FORMAT_I420 ||
            frame->format() == media::PIXEL_FORMAT_NV12);
     auto provider = Platform::Current()->SharedMainThreadContextProvider();
-    // Creating or accessing the shared main thread context provider can
-    // synchronously flush pending GPU channel callbacks, which may trigger
-    // garbage collection and shut down `player`.
-    if (!player) {
-      return nullptr;
-    }
     if (!provider) {
       // Return a black frame (yuv = {0, 0x80, 0x80}).
       return media::VideoFrame::CreateColorFrame(
@@ -110,8 +103,8 @@ scoped_refptr<media::VideoFrame> CopyFrame(
     cc::SkiaPaintCanvas paint_canvas(bitmap);
 
     DCHECK(provider->RasterInterface());
-    player->GetPaintCanvasVideoRenderer()->Copy(frame.get(), &paint_canvas,
-                                                provider.get());
+    media::PaintCanvasVideoRenderer video_renderer;
+    video_renderer.Copy(frame.get(), &paint_canvas, provider.get());
 
     bitmap.setImmutable();
     new_frame =
@@ -1241,24 +1234,25 @@ void WebMediaPlayerMSCompositor::StopRenderingInternal() {
 void WebMediaPlayerMSCompositor::ReplaceCurrentFrameWithACopy() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   scoped_refptr<media::VideoFrame> current_frame_ref;
+  base::WeakPtr<WebMediaPlayerMS> player;
   {
     base::AutoLock auto_lock(current_frame_lock_);
     if (!current_frame_ || !player_ || current_frame_is_copy_)
       return;
     current_frame_ref = current_frame_;
+    player = player_;
   }
   // Copy the frame so that rendering can show the last received frame.
   // The original frame must not be referenced when the player is paused since
   // there might be a finite number of available buffers. E.g, video that
   // originates from a video camera, HW decoded frames.
-  scoped_refptr<media::VideoFrame> copied_frame =
-      CopyFrame(current_frame_ref, player_);
-  if (!copied_frame) {
+  scoped_refptr<media::VideoFrame> copied_frame = CopyFrame(current_frame_ref);
+  if (!player || !copied_frame) {
     // Pending GPU channel callbacks flushed while `CopyFrame()` accesses the
-    // context provider may trigger garbage collection and run
-    // `WebMediaPlayerMS::Shutdown()`, which posts `this` for deletion on
-    // another thread. Do not access any members of `this` when `copied_frame`
-    // is null.
+    // context provider or copies the frame may trigger garbage collection and
+    // run `WebMediaPlayerMS::Shutdown()`, which posts `this` for deletion on
+    // another thread. Do not access any members of `this` when `player` has
+    // been invalidated.
     return;
   }
   // Copying frame can take time, so only set the copied frame if
