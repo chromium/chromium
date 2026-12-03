@@ -4,9 +4,11 @@
 
 #include "components/enterprise/net/core/enterprise_network_auth_service.h"
 
+#include <memory>
 #include <optional>
 #include <string>
 
+#include "base/functional/callback_helpers.h"
 #include "base/strings/string_util.h"
 #include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -25,8 +27,12 @@
 #include "components/version_info/channel.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "net/base/scheme_host_port_matcher.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace enterprise_net {
 
@@ -54,6 +60,15 @@ class EnterpriseNetworkAuthServiceTest : public testing::Test {
   }
 
  protected:
+  std::unique_ptr<EnterpriseNetworkAuthService> CreateAuthService(
+      EnterpriseNetworkAuthService::GetURLLoaderFactoryCallback
+          url_loader_factory_callback = base::NullCallback()) {
+    return std::make_unique<EnterpriseNetworkAuthService>(
+        identity_test_env_.identity_manager(), &pref_service_,
+        &profile_id_service_, version_info::Channel::UNKNOWN,
+        std::move(url_loader_factory_callback));
+  }
+
   void SetUpManagedPrimaryAccount(
       const std::string& email = "user@managed.com") {
     AccountInfo account_info = identity_test_env_.MakePrimaryAccountAvailable(
@@ -197,31 +212,38 @@ TEST_F(EnterpriseNetworkAuthServiceTest,
 }
 
 TEST_F(EnterpriseNetworkAuthServiceTest, CancelPendingFetchesOnShutdown) {
-  base::HistogramTester histogram_tester;
   SetUpManagedPrimaryAccount();
 
-  auto auth_service = std::make_unique<EnterpriseNetworkAuthService>(
-      identity_test_env_.identity_manager(), &pref_service_,
-      &profile_id_service_, version_info::Channel::UNKNOWN);
+  auto verify_cancels_on = [&](auto trigger) {
+    base::HistogramTester histogram_tester;
+    std::unique_ptr<EnterpriseNetworkAuthService> auth_service =
+        CreateAuthService();
 
-  base::MockCallback<EnterpriseNetworkAuthService::AccessTokenCallback>
-      mock_callback;
-  EXPECT_CALL(
-      mock_callback,
-      Run(AccessTokenResult(base::unexpected(TokenFetchError::kCanceled))));
+    base::test::TestFuture<AccessTokenResult> future;
+    auth_service->FetchAccessToken(AuthScope::kCloudSecureGateway,
+                                   GURL(kTestDestinationUrl),
+                                   future.GetCallback());
+    EXPECT_EQ(1u, auth_service->GetPendingTokenFetchCountForTesting());
 
-  auth_service->FetchAccessToken(AuthScope::kCloudSecureGateway,
-                                 GURL(kTestDestinationUrl),
-                                 mock_callback.Get());
+    task_environment_.AdvanceClock(base::Milliseconds(45));
+    trigger(*auth_service);
 
-  task_environment_.AdvanceClock(base::Milliseconds(45));
-  auth_service->Shutdown();
+    AccessTokenResult result = future.Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(TokenFetchError::kCanceled, result.error());
+    EXPECT_EQ(0u, auth_service->GetPendingTokenFetchCountForTesting());
+    histogram_tester.ExpectBucketCount(kTestHistogramName,
+                                       TokenFetchError::kCanceled, 1);
+    histogram_tester.ExpectUniqueTimeSample(kTestFailureLatencyHistogram,
+                                            base::Milliseconds(45), 1);
+    histogram_tester.ExpectTotalCount(kTestSuccessLatencyHistogram, 0);
+  };
 
-  histogram_tester.ExpectBucketCount(kTestHistogramName,
-                                     TokenFetchError::kCanceled, 1);
-  histogram_tester.ExpectUniqueTimeSample(kTestFailureLatencyHistogram,
-                                          base::Milliseconds(45), 1);
-  histogram_tester.ExpectTotalCount(kTestSuccessLatencyHistogram, 0);
+  verify_cancels_on(
+      [](EnterpriseNetworkAuthService& service) { service.Shutdown(); });
+  verify_cancels_on([&](EnterpriseNetworkAuthService& service) {
+    service.OnIdentityManagerShutdown(identity_test_env_.identity_manager());
+  });
 }
 
 TEST_F(EnterpriseNetworkAuthServiceTest, MapsGoogleServiceAuthErrors) {
@@ -649,6 +671,50 @@ TEST_F(EnterpriseNetworkAuthServiceTest,
   EXPECT_EQ(TokenFetchError::kInapplicableServer, result.error());
   histogram_tester.ExpectUniqueSample(kTestHistogramName,
                                       TokenFetchError::kInapplicableServer, 1);
+}
+
+TEST_F(EnterpriseNetworkAuthServiceTest,
+       FetchAccessToken_UsesURLLoaderFactoryCallbackAndCancelsOnNullFactory) {
+  SetUpManagedPrimaryAccount();
+  network::TestURLLoaderFactory test_url_loader_factory;
+
+  // First call returns a valid `SharedURLLoaderFactory`; second returns
+  // `nullptr` (simulating profile shutdown) and must cancel rather than
+  // falling back to `IdentityManager`'s default factory.
+  base::MockCallback<EnterpriseNetworkAuthService::GetURLLoaderFactoryCallback>
+      factory_callback;
+  EXPECT_CALL(factory_callback, Run())
+      .WillOnce(testing::Return(test_url_loader_factory.GetSafeWeakWrapper()))
+      .WillOnce(testing::Return(nullptr));
+
+  std::unique_ptr<EnterpriseNetworkAuthService> auth_service =
+      CreateAuthService(factory_callback.Get());
+
+  AccessTokenResult valid_result = FetchAccessTokenAsyncSuccess(
+      *auth_service, AuthScope::kCloudSecureGateway, "token_with_factory");
+  ASSERT_TRUE(valid_result.has_value());
+  EXPECT_EQ("token_with_factory", *valid_result);
+
+  base::HistogramTester histogram_tester;
+  AccessTokenResult null_factory_result = FetchAccessTokenSyncFailure(
+      *auth_service, AuthScope::kCloudSecureGateway);
+  ASSERT_FALSE(null_factory_result.has_value());
+  EXPECT_EQ(TokenFetchError::kCanceled, null_factory_result.error());
+  EXPECT_FALSE(identity_test_env_.IsAccessTokenRequestPending());
+  histogram_tester.ExpectUniqueSample(kTestHistogramName,
+                                      TokenFetchError::kCanceled, 1);
+
+  // `Shutdown()` swaps `url_loader_factory_callback_` to a null-returning
+  // callback so late calls still cancel without invoking `factory_callback` or
+  // falling back to `IdentityManager`'s default factory.
+  auth_service->Shutdown();
+  AccessTokenResult post_shutdown_result = FetchAccessTokenSyncFailure(
+      *auth_service, AuthScope::kCloudSecureGateway);
+  ASSERT_FALSE(post_shutdown_result.has_value());
+  EXPECT_EQ(TokenFetchError::kCanceled, post_shutdown_result.error());
+  EXPECT_FALSE(identity_test_env_.IsAccessTokenRequestPending());
+  histogram_tester.ExpectUniqueSample(kTestHistogramName,
+                                      TokenFetchError::kCanceled, 2);
 }
 
 }  // namespace

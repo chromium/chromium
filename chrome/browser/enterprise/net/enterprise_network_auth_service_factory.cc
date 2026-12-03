@@ -4,6 +4,12 @@
 
 #include "chrome/browser/enterprise/net/enterprise_network_auth_service_factory.h"
 
+#include <memory>
+#include <utility>
+
+#include "base/functional/bind.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/enterprise/identifiers/profile_id_service_factory.h"
 #include "chrome/browser/enterprise/isolated_mode/isolated_mode_settings_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -12,6 +18,8 @@
 #include "chrome/common/channel_info.h"
 #include "components/enterprise/net/core/enterprise_network_auth_service.h"
 #include "components/enterprise/net/core/features.h"
+#include "content/public/browser/storage_partition.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
 
 // static
 enterprise_net::EnterpriseNetworkAuthService*
@@ -69,9 +77,20 @@ EnterpriseNetworkAuthServiceFactory::BuildServiceInstanceForBrowserContext(
     // since the primary account and its tokens live there.
     original_profile = profile->GetOriginalProfile();
   }
+  enterprise_net::EnterpriseNetworkAuthService::GetURLLoaderFactoryCallback
+      url_loader_factory_callback = base::BindRepeating(
+          [](base::WeakPtr<Profile> profile)
+              -> scoped_refptr<network::SharedURLLoaderFactory> {
+            if (!profile || profile->ShutdownStarted()) {
+              return nullptr;
+            }
+            return profile->GetDefaultStoragePartition()
+                ->GetURLLoaderFactoryForBrowserProcess();
+          },
+          original_profile->GetWeakPtr());
   return std::make_unique<enterprise_net::EnterpriseNetworkAuthService>(
       IdentityManagerFactory::GetForProfile(original_profile),
       profile->GetPrefs(),
       enterprise::ProfileIdServiceFactory::GetForProfile(profile),
-      chrome::GetChannel());
+      chrome::GetChannel(), std::move(url_loader_factory_callback));
 }

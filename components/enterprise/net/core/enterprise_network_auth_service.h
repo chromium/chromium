@@ -11,7 +11,9 @@
 
 #include "base/containers/id_map.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
@@ -27,10 +29,14 @@
 #include "net/http/http_request_headers.h"
 #include "url/gurl.h"
 
+namespace network {
+class SharedURLLoaderFactory;
+}  // namespace network
+
 namespace signin {
+class AccessTokenFetcher;
 struct AccessTokenInfo;
 class AccountManagedStatusFinder;
-class PrimaryAccountAccessTokenFetcher;
 }  // namespace signin
 
 class PrefService;
@@ -79,11 +85,16 @@ class EnterpriseNetworkAuthService : public KeyedService,
 
   using AccessTokenCallback =
       base::OnceCallback<void(AccessTokenResult result)>;
+  using GetURLLoaderFactoryCallback =
+      base::RepeatingCallback<scoped_refptr<network::SharedURLLoaderFactory>()>;
 
-  EnterpriseNetworkAuthService(signin::IdentityManager* identity_manager,
-                               PrefService* pref_service,
-                               enterprise::ProfileIdService* profile_id_service,
-                               version_info::Channel channel);
+  EnterpriseNetworkAuthService(
+      signin::IdentityManager* identity_manager,
+      PrefService* pref_service,
+      enterprise::ProfileIdService* profile_id_service,
+      version_info::Channel channel,
+      GetURLLoaderFactoryCallback url_loader_factory_callback =
+          base::NullCallback());
   EnterpriseNetworkAuthService(const EnterpriseNetworkAuthService&) = delete;
   EnterpriseNetworkAuthService& operator=(const EnterpriseNetworkAuthService&) =
       delete;
@@ -149,15 +160,14 @@ class EnterpriseNetworkAuthService : public KeyedService,
 
   struct PendingTokenFetch {
     PendingTokenFetch();
-    PendingTokenFetch(
-        std::unique_ptr<signin::PrimaryAccountAccessTokenFetcher> fetcher,
-        AccessTokenCallback callback,
-        base::TimeTicks start_time);
+    PendingTokenFetch(std::unique_ptr<signin::AccessTokenFetcher> fetcher,
+                      AccessTokenCallback callback,
+                      base::TimeTicks start_time);
     PendingTokenFetch(PendingTokenFetch&&) noexcept;
     PendingTokenFetch& operator=(PendingTokenFetch&&) noexcept;
     ~PendingTokenFetch();
 
-    std::unique_ptr<signin::PrimaryAccountAccessTokenFetcher> fetcher;
+    std::unique_ptr<signin::AccessTokenFetcher> fetcher;
     AccessTokenCallback callback;
     base::TimeTicks start_time;
   };
@@ -186,6 +196,7 @@ class EnterpriseNetworkAuthService : public KeyedService,
   const raw_ptr<PrefService> pref_service_;
   const raw_ptr<enterprise::ProfileIdService> profile_id_service_;
   const version_info::Channel channel_;
+  GetURLLoaderFactoryCallback url_loader_factory_callback_;
 
   // In-flight account managed status checks.
   base::IDMap<std::unique_ptr<PendingManagedStatusCheck>>

@@ -16,13 +16,16 @@
 #include "base/time/time.h"
 #include "components/enterprise/browser/identifiers/profile_id_service.h"
 #include "components/enterprise/net/core/auth_scope_metadata.h"
+#include "components/enterprise/net/core/proxy_bypass_url_loader_factory.h"
 #include "components/enterprise/net/core/utils.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/identity_manager/access_token_fetcher.h"
 #include "components/signin/public/identity_manager/access_token_info.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
-#include "components/signin/public/identity_manager/primary_account_access_token_fetcher.h"
+#include "google_apis/gaia/core_account_id.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "url/gurl.h"
 
 namespace enterprise_net {
@@ -64,6 +67,25 @@ void RecordResultAndRunCallback(
                          : "Enterprise.NetworkAuth.TokenFetchLatency.Failure",
       base::TimeTicks::Now() - start_time);
   std::move(callback).Run(std::move(result));
+}
+
+// Creates an immediate-mode `AccessTokenFetcher` for `account_id`, using
+// `url_loader_factory` when supplied or `IdentityManager`'s default factory
+// when null (platforms without a custom `GetURLLoaderFactoryCallback`).
+std::unique_ptr<signin::AccessTokenFetcher> CreateAccessTokenFetcher(
+    signin::IdentityManager* identity_manager,
+    const CoreAccountId& account_id,
+    signin::OAuthConsumerId consumer_id,
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+    signin::AccessTokenFetcher::TokenCallback callback) {
+  if (url_loader_factory) {
+    return identity_manager->CreateAccessTokenFetcherForAccount(
+        account_id, consumer_id, std::move(url_loader_factory),
+        std::move(callback), signin::AccessTokenFetcher::Mode::kImmediate);
+  }
+  return identity_manager->CreateAccessTokenFetcherForAccount(
+      account_id, consumer_id, std::move(callback),
+      signin::AccessTokenFetcher::Mode::kImmediate);
 }
 
 }  // namespace
@@ -111,7 +133,7 @@ EnterpriseNetworkAuthService::PendingManagedStatusCheck::
 
 EnterpriseNetworkAuthService::PendingTokenFetch::PendingTokenFetch() = default;
 EnterpriseNetworkAuthService::PendingTokenFetch::PendingTokenFetch(
-    std::unique_ptr<signin::PrimaryAccountAccessTokenFetcher> fetcher,
+    std::unique_ptr<signin::AccessTokenFetcher> fetcher,
     AccessTokenCallback callback,
     base::TimeTicks start_time)
     : fetcher(std::move(fetcher)),
@@ -131,11 +153,13 @@ EnterpriseNetworkAuthService::EnterpriseNetworkAuthService(
     signin::IdentityManager* identity_manager,
     PrefService* pref_service,
     enterprise::ProfileIdService* profile_id_service,
-    version_info::Channel channel)
+    version_info::Channel channel,
+    GetURLLoaderFactoryCallback url_loader_factory_callback)
     : identity_manager_(identity_manager),
       pref_service_(pref_service),
       profile_id_service_(profile_id_service),
-      channel_(channel) {
+      channel_(channel),
+      url_loader_factory_callback_(std::move(url_loader_factory_callback)) {
   CHECK(identity_manager_);
   CHECK(pref_service_);
   CHECK(profile_id_service_);
@@ -194,10 +218,20 @@ void EnterpriseNetworkAuthService::OnRefreshTokensLoaded() {
 void EnterpriseNetworkAuthService::OnIdentityManagerShutdown(
     signin::IdentityManager* identity_manager) {
   identity_manager_observation_.Reset();
+  ClearPendingTokenFetches();
 }
 
 void EnterpriseNetworkAuthService::Shutdown() {
   identity_manager_observation_.Reset();
+  if (url_loader_factory_callback_) {
+    // Release any bound state (e.g., `Profile` `base::WeakPtr`) while keeping
+    // the callback non-null so late post-shutdown calls cancel instead of
+    // falling back to `IdentityManager`'s default factory.
+    url_loader_factory_callback_ = base::BindRepeating(
+        []() -> scoped_refptr<network::SharedURLLoaderFactory> {
+          return nullptr;
+        });
+  }
   ClearPendingTokenFetches();
   observers_.Clear();
 }
@@ -306,21 +340,49 @@ void EnterpriseNetworkAuthService::StartAccessTokenFetch(
     signin::OAuthConsumerId consumer_id,
     AccessTokenCallback callback,
     base::TimeTicks start_time) {
-  auto token_fetcher =
-      std::make_unique<signin::PrimaryAccountAccessTokenFetcher>(
-          consumer_id, identity_manager_,
-          signin::PrimaryAccountAccessTokenFetcher::Mode::kImmediate,
-          signin::ConsentLevel::kSignin);
+  const CoreAccountId primary_account_id =
+      identity_manager_->GetPrimaryAccountId(signin::ConsentLevel::kSignin);
+  if (primary_account_id.empty()) {
+    RecordResultAndRunCallback(
+        std::move(callback),
+        base::unexpected(TokenFetchError::kNoPrimaryAccount), start_time);
+    return;
+  }
+
+  scoped_refptr<network::SharedURLLoaderFactory> proxy_bypass_factory;
+  if (url_loader_factory_callback_) {
+    scoped_refptr<network::SharedURLLoaderFactory> base_factory =
+        url_loader_factory_callback_.Run();
+    if (!base_factory) {
+      RecordResultAndRunCallback(std::move(callback),
+                                 base::unexpected(TokenFetchError::kCanceled),
+                                 start_time);
+      return;
+    }
+    proxy_bypass_factory = base::MakeRefCounted<ProxyBypassURLLoaderFactory>(
+        std::move(base_factory));
+  }
 
   auto pending_fetch = std::make_unique<PendingTokenFetch>(
-      std::move(token_fetcher), std::move(callback), start_time);
-  auto* token_fetcher_ptr = pending_fetch->fetcher.get();
-
+      /*fetcher=*/nullptr, std::move(callback), start_time);
+  PendingTokenFetch* pending_fetch_ptr = pending_fetch.get();
   int fetch_id = access_token_fetchers_.Add(std::move(pending_fetch));
 
-  token_fetcher_ptr->Start(
-      base::BindOnce(&EnterpriseNetworkAuthService::OnAccessTokenFetched,
-                     weak_factory_.GetWeakPtr(), fetch_id));
+  base::WeakPtr<EnterpriseNetworkAuthService> weak_this =
+      weak_factory_.GetWeakPtr();
+  std::unique_ptr<signin::AccessTokenFetcher> token_fetcher =
+      CreateAccessTokenFetcher(
+          identity_manager_, primary_account_id, consumer_id,
+          std::move(proxy_bypass_factory),
+          base::BindOnce(&EnterpriseNetworkAuthService::OnAccessTokenFetched,
+                         weak_this, fetch_id));
+
+  // `CreateAccessTokenFetcher()` starts the fetch immediately and may invoke
+  // the callback synchronously, removing `fetch_id` or destroying `this`.
+  if (weak_this &&
+      access_token_fetchers_.Lookup(fetch_id) == pending_fetch_ptr) {
+    pending_fetch_ptr->fetcher = std::move(token_fetcher);
+  }
 }
 
 void EnterpriseNetworkAuthService::OnManagedStatusChecked(int check_id) {

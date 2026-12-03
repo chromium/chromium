@@ -31,6 +31,7 @@ static_library("core") {
       "flag_descriptions.h",
       "provisioning_domain_client.h",
       "provisioning_domain_fetcher.h",
+      "proxy_bypass_url_loader_factory.h",
       "proxy_policy_utils.h",
       "proxy_provisioning_domain_manager.h",
       "proxy_provisioning_domains_policy_handler.h",
@@ -47,6 +48,7 @@ static_library("core") {
       "flag_descriptions.cc",
       "provisioning_domain_client.cc",
       "provisioning_domain_fetcher.cc",
+      "proxy_bypass_url_loader_factory.cc",
       "proxy_policy_utils.cc",
       "proxy_provisioning_domain_manager.cc",
       "proxy_provisioning_domains_policy_handler.cc",
@@ -57,6 +59,7 @@ static_library("core") {
     public_deps += [
       "//components/policy/core/browser",
       "//components/proxy_config:dynamic_routing_overlay_provider",
+      "//services/network/public/cpp",
     ]
     deps = [
       "//components/enterprise/browser/identifiers",
@@ -67,7 +70,6 @@ static_library("core") {
       "//components/signin/public/identity_manager",
       "//components/strings:components_strings",
       "//net",
-      "//services/network/public/cpp",
       "//ui/base",
       "//url",
     ]
@@ -87,6 +89,7 @@ source_set("unit_tests") {
       "enterprise_proxy_service_unittest.cc",
       "provisioning_domain_client_unittest.cc",
       "provisioning_domain_fetcher_unittest.cc",
+      "proxy_bypass_url_loader_factory_unittest.cc",
       "proxy_provisioning_domain_manager_unittest.cc",
       "proxy_provisioning_domains_policy_handler_unittest.cc",
       "timer_utils_unittest.cc",
