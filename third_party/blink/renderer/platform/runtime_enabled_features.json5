@@ -7107,6 +7107,10 @@
       status: "stable",
     },
     {
+      name: "SvgAnimationIgnoreAttributeType",
+      status: "stable",
+    },
+    {
       name: "SvgAvoidResettingFilterQualityForTiledPattern",
       status: "stable",
     },
