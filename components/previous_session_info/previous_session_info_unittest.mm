@@ -2,18 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/previous_session_info/previous_session_info.h"
+#import "components/previous_session_info/previous_session_info.h"
 
-#include "base/functional/callback_helpers.h"
-#include "base/strings/sys_string_conversions.h"
-#include "base/test/ios/wait_util.h"
-#include "base/time/time.h"
-#include "components/previous_session_info/previous_session_info_private.h"
-#include "components/version_info/version_info.h"
-#include "ios/web/public/test/web_task_environment.h"
-#include "testing/gtest/include/gtest/gtest.h"
-#include "testing/gtest_mac.h"
-#include "testing/platform_test.h"
+#import <UIKit/UIKit.h>
+
+#import "base/functional/callback_helpers.h"
+#import "base/strings/sys_string_conversions.h"
+#import "base/test/ios/wait_util.h"
+#import "base/test/scoped_feature_list.h"
+#import "base/time/time.h"
+#import "components/previous_session_info/previous_session_info_private.h"
+#import "components/version_info/version_info.h"
+#import "ios/web/public/test/web_task_environment.h"
+#import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
+#import "testing/platform_test.h"
 
 using previous_session_info_constants::kPreviousSessionInfoInactiveTabCount;
 using previous_session_info_constants::kPreviousSessionInfoMemoryFootprint;
@@ -720,6 +723,165 @@ TEST_F(PreviousSessionInfoTest, PausePreviousSessionInfoCollection) {
   [NSUserDefaults.standardUserDefaults
       removeObjectForKey:previous_session_info_constants::
                              kPreviousSessionInfoApplicationState];
+  [PreviousSessionInfo resetSharedInstanceForTesting];
+}
+
+// Tests that data collection pauses when protected data becomes unavailable and
+// resumes when protected data becomes available.
+TEST_F(PreviousSessionInfoTest, ProtectedDataAvailabilityNotifications) {
+  NSUserDefaults* defaults = NSUserDefaults.standardUserDefaults;
+  NSString* const kAppStateKey =
+      previous_session_info_constants::kPreviousSessionInfoApplicationState;
+  [defaults removeObjectForKey:kAppStateKey];
+
+  [PreviousSessionInfo resetSharedInstanceForTesting];
+  [[PreviousSessionInfo sharedInstance] beginRecordingCurrentSession];
+  ASSERT_TRUE([defaults objectForKey:kAppStateKey]);
+
+  // Clear the stored state and post the unavailable notification. Recording
+  // should pause without writing to NSUserDefaults.
+  [defaults removeObjectForKey:kAppStateKey];
+  [NSNotificationCenter.defaultCenter
+      postNotificationName:UIApplicationProtectedDataWillBecomeUnavailable
+                    object:nil];
+  EXPECT_FALSE([defaults objectForKey:kAppStateKey]);
+
+  // Subsequent updates and background/inactive transitions should be no-ops
+  // while protected data is unavailable.
+  [[PreviousSessionInfo sharedInstance] updateApplicationState];
+  [NSNotificationCenter.defaultCenter
+      postNotificationName:UIApplicationWillResignActiveNotification
+                    object:nil];
+  [NSNotificationCenter.defaultCenter
+      postNotificationName:UIApplicationDidEnterBackgroundNotification
+                    object:nil];
+  EXPECT_FALSE([defaults objectForKey:kAppStateKey]);
+
+  // Posting the available notification should resume recording and immediately
+  // update NSUserDefaults.
+  [NSNotificationCenter.defaultCenter
+      postNotificationName:UIApplicationProtectedDataDidBecomeAvailable
+                    object:nil];
+  EXPECT_TRUE([defaults objectForKey:kAppStateKey]);
+
+  // Subsequent updates should work once recording has resumed.
+  [defaults removeObjectForKey:kAppStateKey];
+  [[PreviousSessionInfo sharedInstance] updateApplicationState];
+  EXPECT_TRUE([defaults objectForKey:kAppStateKey]);
+
+  // Cleanup.
+  [defaults removeObjectForKey:kAppStateKey];
+  [PreviousSessionInfo resetSharedInstanceForTesting];
+}
+
+// Tests that disabling `kPausePreviousSessionInfoWhenProtectedDataUnavailable`
+// keeps recording active when protected data becomes unavailable.
+TEST_F(PreviousSessionInfoTest, ProtectedDataWillBecomeUnavailableKillSwitch) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitFromCommandLine(
+      /*enable_features=*/"",
+      /*disable_features=*/
+      "PausePreviousSessionInfoWhenProtectedDataUnavailable");
+
+  NSUserDefaults* defaults = NSUserDefaults.standardUserDefaults;
+  NSString* const kAppStateKey =
+      previous_session_info_constants::kPreviousSessionInfoApplicationState;
+  [defaults removeObjectForKey:kAppStateKey];
+
+  [PreviousSessionInfo resetSharedInstanceForTesting];
+  [[PreviousSessionInfo sharedInstance] beginRecordingCurrentSession];
+  ASSERT_TRUE([defaults objectForKey:kAppStateKey]);
+
+  // Posting the unavailable notification should not pause recording or trigger
+  // an immediate write.
+  [defaults removeObjectForKey:kAppStateKey];
+  [NSNotificationCenter.defaultCenter
+      postNotificationName:UIApplicationProtectedDataWillBecomeUnavailable
+                    object:nil];
+  EXPECT_FALSE([defaults objectForKey:kAppStateKey]);
+
+  // Subsequent updates should still be recorded.
+  [[PreviousSessionInfo sharedInstance] updateApplicationState];
+  EXPECT_TRUE([defaults objectForKey:kAppStateKey]);
+
+  // Cleanup.
+  [defaults removeObjectForKey:kAppStateKey];
+  [PreviousSessionInfo resetSharedInstanceForTesting];
+}
+
+// Tests that `UIApplicationWillEnterForegroundNotification` resumes recording
+// when paused and protected data is available.
+TEST_F(PreviousSessionInfoTest, ResumeRecordingOnWillEnterForeground) {
+  ASSERT_TRUE(UIApplication.sharedApplication.protectedDataAvailable);
+
+  NSUserDefaults* defaults = NSUserDefaults.standardUserDefaults;
+  NSString* const kAppStateKey =
+      previous_session_info_constants::kPreviousSessionInfoApplicationState;
+  [defaults removeObjectForKey:kAppStateKey];
+
+  [PreviousSessionInfo resetSharedInstanceForTesting];
+  [[PreviousSessionInfo sharedInstance] beginRecordingCurrentSession];
+  ASSERT_TRUE([defaults objectForKey:kAppStateKey]);
+
+  [defaults removeObjectForKey:kAppStateKey];
+  [NSNotificationCenter.defaultCenter
+      postNotificationName:UIApplicationProtectedDataWillBecomeUnavailable
+                    object:nil];
+  [[PreviousSessionInfo sharedInstance] updateApplicationState];
+  ASSERT_FALSE([defaults objectForKey:kAppStateKey]);
+
+  // Returning to foreground with protected data available should resume
+  // recording and immediately update NSUserDefaults.
+  [NSNotificationCenter.defaultCenter
+      postNotificationName:UIApplicationWillEnterForegroundNotification
+                    object:nil];
+  EXPECT_TRUE([defaults objectForKey:kAppStateKey]);
+
+  // Subsequent updates should work once recording has resumed.
+  [defaults removeObjectForKey:kAppStateKey];
+  [[PreviousSessionInfo sharedInstance] updateApplicationState];
+  EXPECT_TRUE([defaults objectForKey:kAppStateKey]);
+
+  // Cleanup.
+  [defaults removeObjectForKey:kAppStateKey];
+  [PreviousSessionInfo resetSharedInstanceForTesting];
+}
+
+// Tests that `UIApplicationDidBecomeActiveNotification` resumes recording when
+// paused and protected data is available.
+TEST_F(PreviousSessionInfoTest, ResumeRecordingOnDidBecomeActive) {
+  ASSERT_TRUE(UIApplication.sharedApplication.protectedDataAvailable);
+
+  NSUserDefaults* defaults = NSUserDefaults.standardUserDefaults;
+  NSString* const kAppStateKey =
+      previous_session_info_constants::kPreviousSessionInfoApplicationState;
+  [defaults removeObjectForKey:kAppStateKey];
+
+  [PreviousSessionInfo resetSharedInstanceForTesting];
+  [[PreviousSessionInfo sharedInstance] beginRecordingCurrentSession];
+  ASSERT_TRUE([defaults objectForKey:kAppStateKey]);
+
+  [defaults removeObjectForKey:kAppStateKey];
+  [NSNotificationCenter.defaultCenter
+      postNotificationName:UIApplicationProtectedDataWillBecomeUnavailable
+                    object:nil];
+  [[PreviousSessionInfo sharedInstance] updateApplicationState];
+  ASSERT_FALSE([defaults objectForKey:kAppStateKey]);
+
+  // Becoming active with protected data available should resume recording and
+  // immediately update NSUserDefaults.
+  [NSNotificationCenter.defaultCenter
+      postNotificationName:UIApplicationDidBecomeActiveNotification
+                    object:nil];
+  EXPECT_TRUE([defaults objectForKey:kAppStateKey]);
+
+  // Subsequent updates should work once recording has resumed.
+  [defaults removeObjectForKey:kAppStateKey];
+  [[PreviousSessionInfo sharedInstance] updateApplicationState];
+  EXPECT_TRUE([defaults objectForKey:kAppStateKey]);
+
+  // Cleanup.
+  [defaults removeObjectForKey:kAppStateKey];
   [PreviousSessionInfo resetSharedInstanceForTesting];
 }
 
