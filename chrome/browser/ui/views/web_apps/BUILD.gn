@@ -152,6 +152,7 @@ source_set("browser_tests") {
     "//components/constrained_window",
     "//components/embedder_support",
     "//components/infobars/content",
+    "//components/javascript_dialogs",
     "//components/page_load_metrics/browser:test_support",
     "//components/password_manager/content/common",
     "//components/web_modal",
