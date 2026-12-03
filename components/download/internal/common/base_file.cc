@@ -85,10 +85,12 @@ void InitializeFile(base::File* file, const base::FilePath& file_path) {
 #endif  // BUILDFLAG(IS_ANDROID)
 
   // Use exclusive write to prevent another process from writing the file.
+  // Do not follow symlinks on POSIX so tampered persisted paths cannot
+  // redirect file operations outside download storage directories.
   file->Initialize(
       file_path,
       base::File::FLAG_OPEN_ALWAYS | base::File::FLAG_WRITE |
-          base::File::FLAG_READ |
+          base::File::FLAG_READ | base::File::FLAG_NO_FOLLOW |
           // Don't allow other processes to write to the file while
           // Chrome is writing (Windows-specific).
           base::File::FLAG_WIN_EXCLUSIVE_WRITE |

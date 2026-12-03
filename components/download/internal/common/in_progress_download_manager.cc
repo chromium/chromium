@@ -8,14 +8,17 @@
 
 #include "base/functional/bind.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/uuid.h"
 #include "build/build_config.h"
 #include "components/download/database/download_db_entry.h"
 #include "components/download/database/download_db_impl.h"
 #include "components/download/database/download_namespace.h"
 #include "components/download/internal/common/download_db_cache.h"
 #include "components/download/internal/common/resource_downloader.h"
+#include "components/download/public/common/download_danger_type.h"
 #include "components/download/public/common/download_features.h"
 #include "components/download/public/common/download_file.h"
+#include "components/download/public/common/download_interrupt_reasons.h"
 #include "components/download/public/common/download_item_impl.h"
 #include "components/download/public/common/download_start_observer.h"
 #include "components/download/public/common/download_stats.h"
@@ -28,6 +31,7 @@
 #include "services/device/public/mojom/wake_lock_provider.mojom.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
@@ -38,6 +42,72 @@
 namespace download {
 
 namespace {
+
+// Validates and sanitizes a persisted `DownloadDBEntry` loaded from
+// `DOWNLOAD_DB`. Returns false if the entry must be dropped and removed.
+bool ValidateAndSanitizeInProgressEntry(DownloadDBEntry& entry,
+                                        const base::FilePath& profile_dir) {
+  if (!entry.download_info || !entry.download_info->in_progress_info) {
+    return true;
+  }
+
+  InProgressInfo& info = *entry.download_info->in_progress_info;
+  if (!(info.state == DownloadItem::COMPLETE ||
+        info.state == DownloadItem::INTERRUPTED ||
+        info.state == DownloadItem::CANCELLED) ||
+      !base::Uuid::ParseCaseInsensitive(entry.download_info->guid).is_valid()) {
+    return false;
+  }
+
+  info.danger_type =
+      SanitizePersistedDownloadDangerType(info.danger_type, info.state);
+
+  const GURL& url =
+      info.url_chain.empty() ? GURL::EmptyGURL() : info.url_chain.back();
+  const bool is_terminal =
+      info.state == DownloadItem::CANCELLED ||
+      (info.state == DownloadItem::INTERRUPTED &&
+       IsDownloadDone(url, info.state, info.interrupt_reason));
+  if (is_terminal) {
+    info.current_path.clear();
+  }
+
+  if (info.transient) {
+    // Persisted transient downloads that survive restarts must stay within the
+    // profile directory (`in_progress_db_dir_`); tighter service-specific
+    // containment is enforced by DownloadDriverImpl / ControllerImpl.
+    if (!IsValidPersistedDownloadPath(info.current_path,
+                                      /*allowed_dir=*/profile_dir,
+                                      /*require_crdownload_extension=*/false) ||
+        !IsValidPersistedDownloadPath(info.target_path,
+                                      /*allowed_dir=*/profile_dir,
+                                      /*require_crdownload_extension=*/false)) {
+      return false;
+    }
+  } else if (info.state == DownloadItem::INTERRUPTED && !is_terminal) {
+    if (!IsValidPersistedDownloadPath(info.current_path,
+                                      /*allowed_dir=*/std::nullopt,
+                                      /*require_crdownload_extension=*/true) ||
+        !IsValidPersistedDownloadPath(info.target_path,
+                                      /*allowed_dir=*/std::nullopt,
+                                      /*require_crdownload_extension=*/false)) {
+      info.current_path.clear();
+      info.target_path.clear();
+      info.etag.clear();
+      info.last_modified.clear();
+      info.received_bytes = 0;
+      info.received_slices.clear();
+      info.hash.clear();
+    }
+  }
+
+  if (!info.received_slices.empty() &&
+      (info.current_path.empty() ||
+       !AreReceivedSlicesValid(info.received_slices, info.received_bytes))) {
+    info.received_slices.clear();
+  }
+  return true;
+}
 
 std::unique_ptr<DownloadItemImpl> CreateDownloadItemImpl(
     DownloadItemImplDelegate* delegate,
@@ -207,7 +277,8 @@ InProgressDownloadManager::InProgressDownloadManager(
       download_start_observer_(nullptr),
       is_origin_secure_cb_(is_origin_secure_cb),
       url_security_policy_(url_security_policy),
-      wake_lock_provider_binder_(std::move(wake_lock_provider_binder)) {
+      wake_lock_provider_binder_(std::move(wake_lock_provider_binder)),
+      in_progress_db_dir_(in_progress_db_dir) {
   Initialize(in_progress_db_dir, db_provider);
 }
 
@@ -442,8 +513,15 @@ void InProgressDownloadManager::DetermineDownloadTarget(
                      download->GetInsecureDownloadStatus(),
                      intermediate_path_cb_, download->GetForcedFilePath()));
 #else
-  // For non-Android, the code below is only used by tests.
+  // For non-Android, the code below is only used by tests or transient/forced
+  // downloads. Non-transient persisted downloads must wait for
+  // DownloadManagerImpl to attach as delegate for target determination.
   DownloadTargetInfo target_info;
+  if (!download->IsTransient() && download->GetForcedFilePath().empty()) {
+    target_info.interrupt_reason = DOWNLOAD_INTERRUPT_REASON_FILE_FAILED;
+    std::move(callback).Run(std::move(target_info));
+    return;
+  }
   target_info.target_path = target_path;
   target_info.intermediate_path =
       download->GetFullPath().empty() ? target_path : download->GetFullPath();
@@ -642,8 +720,15 @@ void InProgressDownloadManager::OnDownloadNamesRetrieved(
   std::set<uint32_t> download_ids;
   display_names_ = std::move(display_names);
   for (const auto& entry : *entries) {
+    DownloadDBEntry validated_entry = entry;
+    if (!ValidateAndSanitizeInProgressEntry(validated_entry,
+                                            in_progress_db_dir_)) {
+      RemoveInProgressDownload(validated_entry.download_info->guid);
+      continue;
+    }
     auto item = CreateDownloadItemImpl(
-        this, entry, CreateDownloadEntryFromDownloadDBEntry(entry));
+        this, validated_entry,
+        CreateDownloadEntryFromDownloadDBEntry(validated_entry));
     if (!item)
       continue;
     uint32_t download_id = item->GetId();

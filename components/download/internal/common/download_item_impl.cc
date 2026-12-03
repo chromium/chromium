@@ -2626,6 +2626,7 @@ void DownloadItemImpl::ResumeInterruptedDownload(
       mode == ResumeMode::USER_RESTART) {
     LOG_IF(ERROR, !GetFullPath().empty())
         << "Download full path should be empty before resumption";
+    destination_info_.current_path.clear();
     destination_info_.received_bytes = 0;
     last_modified_time_.clear();
     etag_.clear();

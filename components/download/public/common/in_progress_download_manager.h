@@ -309,6 +309,10 @@ class COMPONENTS_DOWNLOAD_EXPORT InProgressDownloadManager
   // Callback used to bind WakeLockProvider receivers, if not null.
   const WakeLockProviderBinder wake_lock_provider_binder_;
 
+  // Directory hosting `DOWNLOAD_DB` (the profile directory), used to bound
+  // persisted transient download paths loaded from disk.
+  const base::FilePath in_progress_db_dir_;
+
   base::WeakPtrFactory<InProgressDownloadManager> weak_factory_{this};
 };
 

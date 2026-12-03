@@ -6,22 +6,33 @@
 
 #include <memory>
 
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/uuid.h"
+#include "build/build_config.h"
 #include "components/download/database/download_db_conversions.h"
 #include "components/download/database/download_db_entry.h"
 #include "components/download/database/download_db_impl.h"
 #include "components/download/database/in_progress/download_entry.h"
+#include "components/download/public/common/download_danger_type.h"
+#include "components/download/public/common/download_interrupt_reasons.h"
 #include "components/download/public/common/download_item_impl.h"
+#include "components/download/public/common/download_target_info.h"
 #include "components/download/public/common/download_utils.h"
+#include "components/download/public/common/in_progress_download_manager.h"
 #include "components/download/public/common/mock_download_item.h"
+#include "components/leveldb_proto/public/proto_database_provider.h"
 #include "components/leveldb_proto/testing/fake_db.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 using testing::_;
 using testing::Return;
@@ -343,6 +354,227 @@ TEST_F(DownloadDBCacheTest, RemoveWhileModifyExistingEntry) {
   ASSERT_EQ(loaded_entries.size(), 1u);
   CleanUpInProgressEntry(&loaded_entries[0]);
   ASSERT_EQ(remaining, loaded_entries[0]);
+}
+
+TEST_F(DownloadDBCacheTest,
+       InProgressDownloadManagerValidatesPersistedEntries) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath profile_dir = temp_dir.GetPath();
+
+  leveldb_proto::ProtoDatabaseProvider db_provider(profile_dir,
+                                                   /*is_in_memory=*/false);
+
+  auto make_entry = [](uint32_t id, const base::FilePath& current_path,
+                       const base::FilePath& target_path, bool transient,
+                       DownloadDangerType danger_type =
+                           DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS) {
+    DownloadDBEntry entry;
+    DownloadInfo download_info;
+    download_info.guid = base::Uuid::GenerateRandomV4().AsLowercaseString();
+    download_info.id = id;
+    InProgressInfo info;
+    info.url_chain = {GURL("https://example.com/file.bin")};
+    info.current_path = current_path;
+    info.target_path = target_path;
+    info.etag = "\"etag\"";
+    info.received_bytes = 25;
+    info.total_bytes = 100;
+    info.state = DownloadItem::INTERRUPTED;
+    info.danger_type = danger_type;
+    info.interrupt_reason = DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED;
+    info.transient = transient;
+    download_info.in_progress_info = std::move(info);
+    download_info.ukm_info = UkmInfo(DownloadSource::NAVIGATION, 1);
+    entry.download_info = std::move(download_info);
+    return entry;
+  };
+
+  const base::FilePath external_path =
+      profile_dir.DirName().AppendASCII("external_sample.txt");
+  const base::FilePath relative_escape_path(
+      FILE_PATH_LITERAL("../escape_transient.bin"));
+  const base::FilePath valid_transient_path =
+      profile_dir.AppendASCII("transient_item.bin");
+  const base::FilePath valid_crdownload_target =
+      profile_dir.DirName().AppendASCII("report.pdf");
+  const base::FilePath valid_crdownload_intermediate =
+      valid_crdownload_target.AddExtension(FILE_PATH_LITERAL("crdownload"));
+
+  DownloadDBEntry invalid_transient = make_entry(
+      1, relative_escape_path, relative_escape_path, /*transient=*/true);
+  DownloadDBEntry external_transient =
+      make_entry(10, external_path, external_path, /*transient=*/true);
+  DownloadDBEntry valid_transient = make_entry(
+      2, valid_transient_path, valid_transient_path, /*transient=*/true);
+  DownloadDBEntry non_crdownload_interrupted =
+      make_entry(3, external_path, external_path, /*transient=*/false,
+                 DOWNLOAD_DANGER_TYPE_USER_VALIDATED);
+  // Valid `.crdownload` partial download outside the profile dir is preserved.
+  DownloadDBEntry valid_crdownload_interrupted =
+      make_entry(4, valid_crdownload_intermediate, valid_crdownload_target,
+                 /*transient=*/false, DOWNLOAD_DANGER_TYPE_USER_VALIDATED);
+  DownloadDBEntry forged_sparse_slices =
+      make_entry(5, valid_crdownload_intermediate, valid_crdownload_target,
+                 /*transient=*/false);
+  forged_sparse_slices.download_info->in_progress_info->received_bytes = 0;
+  forged_sparse_slices.download_info->in_progress_info->received_slices = {
+      DownloadItem::ReceivedSlice(/*offset=*/0, /*received_bytes=*/1,
+                                  /*finished=*/false)};
+  DownloadDBEntry valid_slices_entry =
+      make_entry(6, valid_crdownload_intermediate, valid_crdownload_target,
+                 /*transient=*/false);
+  valid_slices_entry.download_info->in_progress_info->received_bytes = 30;
+  valid_slices_entry.download_info->in_progress_info->received_slices = {
+      DownloadItem::ReceivedSlice(/*offset=*/0, /*received_bytes=*/10,
+                                  /*finished=*/true),
+      DownloadItem::ReceivedSlice(/*offset=*/20, /*received_bytes=*/20,
+                                  /*finished=*/false)};
+  DownloadDBEntry overlapping_slices_entry =
+      make_entry(7, valid_crdownload_intermediate, valid_crdownload_target,
+                 /*transient=*/false);
+  overlapping_slices_entry.download_info->in_progress_info->received_bytes = 30;
+  overlapping_slices_entry.download_info->in_progress_info->received_slices = {
+      DownloadItem::ReceivedSlice(/*offset=*/0, /*received_bytes=*/20,
+                                  /*finished=*/false),
+      DownloadItem::ReceivedSlice(/*offset=*/10, /*received_bytes=*/10,
+                                  /*finished=*/false)};
+  DownloadDBEntry invalid_guid_entry =
+      make_entry(8, valid_crdownload_intermediate, valid_crdownload_target,
+                 /*transient=*/false);
+  invalid_guid_entry.download_info->guid = "not-a-valid-uuid";
+  DownloadDBEntry deprecated_danger_and_cancelled =
+      make_entry(9, valid_crdownload_intermediate, valid_crdownload_target,
+                 /*transient=*/false, static_cast<DownloadDangerType>(18));
+  deprecated_danger_and_cancelled.download_info->in_progress_info->state =
+      DownloadItem::CANCELLED;
+  DownloadDBEntry zero_byte_trailing_slice =
+      make_entry(11, valid_crdownload_intermediate, valid_crdownload_target,
+                 /*transient=*/false);
+  zero_byte_trailing_slice.download_info->in_progress_info->received_bytes = 25;
+  zero_byte_trailing_slice.download_info->in_progress_info->received_slices = {
+      DownloadItem::ReceivedSlice(/*offset=*/0, /*received_bytes=*/25,
+                                  /*finished=*/false),
+      DownloadItem::ReceivedSlice(/*offset=*/1000000, /*received_bytes=*/0,
+                                  /*finished=*/true)};
+
+  {
+    DownloadDBImpl seed_db(DownloadNamespace::NAMESPACE_BROWSER_DOWNLOAD,
+                           profile_dir, &db_provider);
+    base::test::TestFuture<bool> init_future;
+    seed_db.Initialize(init_future.GetCallback());
+    ASSERT_TRUE(init_future.Get());
+
+    base::test::TestFuture<bool> add_future;
+    seed_db.AddOrReplaceEntries(
+        {invalid_transient, external_transient, valid_transient,
+         non_crdownload_interrupted, valid_crdownload_interrupted,
+         forged_sparse_slices, valid_slices_entry, overlapping_slices_entry,
+         zero_byte_trailing_slice, invalid_guid_entry,
+         deprecated_danger_and_cancelled},
+        add_future.GetCallback());
+    ASSERT_TRUE(add_future.Get());
+  }
+
+  InProgressDownloadManager manager(
+      nullptr, profile_dir, &db_provider,
+      base::BindRepeating([](const GURL&) { return true; }),
+      base::BindRepeating([](int, const GURL&) { return true; }),
+      /*wake_lock_provider_binder=*/base::NullCallback());
+
+  base::RunLoop load_loop;
+  manager.WaitForActiveDownloadsInitialization(load_loop.QuitClosure());
+  load_loop.Run();
+
+  auto loaded_items = manager.TakeInProgressDownloads();
+  auto find_item =
+      [&loaded_items](const std::string& guid) -> DownloadItemImpl* {
+    for (const auto& item : loaded_items) {
+      if (item->GetGuid() == guid) {
+        return item.get();
+      }
+    }
+    return nullptr;
+  };
+
+  // Relative, external transient, and invalid-GUID entries are dropped.
+  EXPECT_EQ(nullptr, find_item(invalid_transient.GetGuid()));
+  EXPECT_EQ(nullptr, find_item(external_transient.GetGuid()));
+  EXPECT_EQ(nullptr, find_item(invalid_guid_entry.GetGuid()));
+
+  // Valid transient entry inside `profile_dir` is preserved.
+  DownloadItemImpl* loaded_valid_transient =
+      find_item(valid_transient.GetGuid());
+  ASSERT_NE(nullptr, loaded_valid_transient);
+  EXPECT_EQ(valid_transient_path, loaded_valid_transient->GetFullPath());
+  EXPECT_EQ(valid_transient_path, loaded_valid_transient->GetTargetFilePath());
+
+  // Non-.crdownload interrupted entry has partial-state paths/validators
+  // cleared and pre-validated danger_type reset.
+  DownloadItemImpl* loaded_sanitized =
+      find_item(non_crdownload_interrupted.GetGuid());
+  ASSERT_NE(nullptr, loaded_sanitized);
+  EXPECT_TRUE(loaded_sanitized->GetFullPath().empty());
+  EXPECT_TRUE(loaded_sanitized->GetTargetFilePath().empty());
+  EXPECT_TRUE(loaded_sanitized->GetETag().empty());
+  EXPECT_EQ(0, loaded_sanitized->GetReceivedBytes());
+  EXPECT_EQ(DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+            loaded_sanitized->GetDangerType());
+
+  // Legitimate `.crdownload` partial download retains its paths and resumption
+  // state while still resetting pre-validated danger_type.
+  DownloadItemImpl* loaded_valid_crdownload =
+      find_item(valid_crdownload_interrupted.GetGuid());
+  ASSERT_NE(nullptr, loaded_valid_crdownload);
+  EXPECT_EQ(valid_crdownload_intermediate,
+            loaded_valid_crdownload->GetFullPath());
+  EXPECT_EQ(valid_crdownload_target,
+            loaded_valid_crdownload->GetTargetFilePath());
+  EXPECT_EQ(25, loaded_valid_crdownload->GetReceivedBytes());
+  EXPECT_EQ(DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+            loaded_valid_crdownload->GetDangerType());
+
+  // Inconsistent or overlapping sparse slices are cleared; valid slices are
+  // preserved.
+  DownloadItemImpl* loaded_forged_slices =
+      find_item(forged_sparse_slices.GetGuid());
+  ASSERT_NE(nullptr, loaded_forged_slices);
+  EXPECT_TRUE(loaded_forged_slices->GetReceivedSlices().empty());
+
+  DownloadItemImpl* loaded_valid_slices =
+      find_item(valid_slices_entry.GetGuid());
+  ASSERT_NE(nullptr, loaded_valid_slices);
+  EXPECT_EQ(2u, loaded_valid_slices->GetReceivedSlices().size());
+
+  DownloadItemImpl* loaded_overlapping_slices =
+      find_item(overlapping_slices_entry.GetGuid());
+  ASSERT_NE(nullptr, loaded_overlapping_slices);
+  EXPECT_TRUE(loaded_overlapping_slices->GetReceivedSlices().empty());
+
+  DownloadItemImpl* loaded_zero_byte_slice =
+      find_item(zero_byte_trailing_slice.GetGuid());
+  ASSERT_NE(nullptr, loaded_zero_byte_slice);
+  EXPECT_TRUE(loaded_zero_byte_slice->GetReceivedSlices().empty());
+
+  // Deprecated danger enum gap 18 is reset and terminal CANCELLED entry clears
+  // `current_path`.
+  DownloadItemImpl* loaded_cancelled =
+      find_item(deprecated_danger_and_cancelled.GetGuid());
+  ASSERT_NE(nullptr, loaded_cancelled);
+  EXPECT_TRUE(loaded_cancelled->GetFullPath().empty());
+  EXPECT_EQ(DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+            loaded_cancelled->GetDangerType());
+
+#if !BUILDFLAG(IS_ANDROID)
+  // Non-transient persisted download without forced_file_path fails target
+  // determination inside InProgressDownloadManager until DownloadManagerImpl
+  // attaches as delegate.
+  base::test::TestFuture<DownloadTargetInfo> target_future;
+  manager.DetermineDownloadTarget(loaded_valid_crdownload,
+                                  target_future.GetCallback());
+  EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_FILE_FAILED,
+            target_future.Get().interrupt_reason);
+#endif
 }
 
 }  // namespace download

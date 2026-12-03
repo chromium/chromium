@@ -197,6 +197,30 @@ COMPONENTS_DOWNLOAD_EXPORT bool TruncateDataUrlAtTheEndIfNeeded(GURL& url);
 COMPONENTS_DOWNLOAD_EXPORT bool TruncateDataUrlAtTheEndIfNeeded(
     std::vector<GURL>* url_chain);
 
+// Sanitizes a persisted `danger_type` loaded from `DOWNLOAD_DB` or History:
+// resets unknown/deprecated enum values (including out-of-range values) and
+// pre-validated danger types on incomplete downloads to
+// `DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS`.
+COMPONENTS_DOWNLOAD_EXPORT DownloadDangerType
+SanitizePersistedDownloadDangerType(DownloadDangerType danger_type,
+                                    DownloadItem::DownloadState state);
+
+// Validates persisted `received_slices` for strictly positive, non-overlapping,
+// overflow-safe byte ranges summing to `received_bytes`.
+COMPONENTS_DOWNLOAD_EXPORT bool AreReceivedSlicesValid(
+    const std::vector<DownloadItem::ReceivedSlice>& slices,
+    int64_t received_bytes);
+
+// Returns true if a persisted `path` is safe to adopt for an incomplete
+// download. Empty paths and (on Android) content URIs are allowed. Otherwise
+// `path` must be absolute, contain no parent references or NULs, optionally end
+// in `.crdownload`, and when `allowed_dir` is provided, lie inside
+// `*allowed_dir` (failing closed if `*allowed_dir` is empty).
+COMPONENTS_DOWNLOAD_EXPORT bool IsValidPersistedDownloadPath(
+    const base::FilePath& path,
+    const std::optional<base::FilePath>& allowed_dir,
+    bool require_crdownload_extension);
+
 }  // namespace download
 
 #endif  // COMPONENTS_DOWNLOAD_PUBLIC_COMMON_DOWNLOAD_UTILS_H_

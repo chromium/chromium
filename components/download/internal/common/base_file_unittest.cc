@@ -1029,4 +1029,25 @@ TEST_F(BaseFileTest, PreserveLastModifiedInvalidString) {
   EXPECT_FALSE(file_info.last_modified.is_null());
 }
 
+#if BUILDFLAG(IS_POSIX)
+TEST_F(BaseFileTest, InitializeRejectsSymlink) {
+  base::FilePath target_path = temp_dir_.GetPath().AppendASCII("target.txt");
+  ASSERT_TRUE(base::WriteFile(target_path, "original secret content"));
+
+  base::FilePath symlink_path =
+      temp_dir_.GetPath().AppendASCII("link.crdownload");
+  ASSERT_TRUE(base::CreateSymbolicLink(target_path, symlink_path));
+
+  DownloadInterruptReason reason = base_file_->Initialize(
+      symlink_path, temp_dir_.GetPath(), base::File(), 0, std::string(),
+      std::nullopt, /*is_sparse_file=*/false, &kTestDataBytesWasted);
+  EXPECT_NE(DOWNLOAD_INTERRUPT_REASON_NONE, reason);
+  set_expected_error(reason);
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(target_path, &contents));
+  EXPECT_EQ("original secret content", contents);
+}
+#endif
+
 }  // namespace download
