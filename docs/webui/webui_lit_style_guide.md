@@ -521,3 +521,12 @@ export interface MyElement {
 // Later in your code
 const button = this.$.submitButton;
 ```
+
+## Styles (.css)
+
+* Scope component-specific CSS variables to `:host` in the component's `.css`
+  file rather than defining them on `:root` in the outer page stylesheet.
+* Keep the outer page stylesheet minimal (e.g., `body` reset styles) and use
+  `<link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">`
+  in the page's `.html` file for base typography instead of defining a custom
+  `font-family`.
