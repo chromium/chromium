@@ -24,6 +24,7 @@
 #include "base/containers/linear_find.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
@@ -5666,9 +5667,27 @@ bool PostTaskToNonUIThreadAndWait(base::OnceCallback<bool()> task) {
   return result;
 }
 
-// Verifies `handle_or_container.IsPrefetchStale()` matches
-// `expected_is_stale` (on the UI thread, and also on a non-UI thread when
-// `HandleOrContainerType` is `CrossThreadPrefetchHandle`).
+// Posts a task to call `PrefetchContainer::GetStalenessAtomicState()` and read
+// `IsStale()` on a non-UI (`base::ThreadPool`) thread while `container` remains
+// alive on the UI thread, verifying identity against `expected_state`.
+bool PostReadContainerStalenessAtomicStateToNonUIThreadAndWait(
+    const PrefetchContainer& container,
+    scoped_refptr<const PrefetchStalenessAtomicState> expected_state) {
+  return PostTaskToNonUIThreadAndWait(base::BindOnce(
+      [](const PrefetchContainer* container,
+         scoped_refptr<const PrefetchStalenessAtomicState> expected) {
+        scoped_refptr<const PrefetchStalenessAtomicState> state =
+            container->GetStalenessAtomicState();
+        EXPECT_EQ(state, expected);
+        return state->IsStale();
+      },
+      base::Unretained(&container), std::move(expected_state)));
+}
+
+// Verifies `handle_or_container.IsPrefetchStale()` (and
+// `PrefetchContainer::GetStalenessAtomicState()` when `HandleOrContainerType`
+// is `PrefetchContainer`) matches `expected_is_stale` (on the UI thread and,
+// for `CrossThreadPrefetchHandle` and `PrefetchContainer`, on a non-UI thread).
 template <typename HandleOrContainerType>
 void CheckIsStale(const HandleOrContainerType& handle_or_container,
                   bool expected_is_stale,
@@ -5682,9 +5701,17 @@ void CheckIsStale(const HandleOrContainerType& handle_or_container,
                   base::BindOnce(&CrossThreadPrefetchHandle::IsPrefetchStale,
                                  base::Unretained(&handle_or_container))),
               expected_is_stale);
+  } else if constexpr (std::is_same_v<HandleOrContainerType,
+                                      PrefetchContainer>) {
+    scoped_refptr<const PrefetchStalenessAtomicState> staleness_atomic_state =
+        handle_or_container.GetStalenessAtomicState();
+    ASSERT_TRUE(staleness_atomic_state);
+    EXPECT_EQ(staleness_atomic_state->IsStale(), expected_is_stale);
+    EXPECT_EQ(PostReadContainerStalenessAtomicStateToNonUIThreadAndWait(
+                  handle_or_container, staleness_atomic_state),
+              expected_is_stale);
   } else {
-    static_assert(std::is_same_v<HandleOrContainerType, PrefetchHandle> ||
-                  std::is_same_v<HandleOrContainerType, PrefetchContainer>);
+    static_assert(std::is_same_v<HandleOrContainerType, PrefetchHandle>);
   }
 }
 
@@ -5765,6 +5792,11 @@ class PrefetchServiceIsPrefetchStaleTest : public PrefetchServiceTest {
     auto [handle_or_container, prefetch_container] =
         MakeHandleFromEmbedder<HandleOrContainerType>(kUrl);
 
+    scoped_refptr<const PrefetchStalenessAtomicState> staleness_atomic_state;
+    if constexpr (std::is_same_v<HandleOrContainerType, PrefetchContainer>) {
+      staleness_atomic_state = prefetch_container->GetStalenessAtomicState();
+    }
+
     MakeResponseAndWait(net::HTTP_OK, net::OK, kHTMLMimeType,
                         /*use_prefetch_proxy=*/false, /*headers=*/{},
                         kHTMLBody);
@@ -5773,6 +5805,12 @@ class PrefetchServiceIsPrefetchStaleTest : public PrefetchServiceTest {
               PrefetchContainer::LoadState::kCompleted);
 
     CheckIsStale(*handle_or_container, false);
+
+    if constexpr (std::is_same_v<HandleOrContainerType, PrefetchContainer>) {
+      Evict(prefetch_container);
+      // Staleness remains readable after `PrefetchContainer` destruction.
+      EXPECT_TRUE(staleness_atomic_state->IsStale());
+    }
   }
 
   // A duplicate request merged into the existing `PrefetchContainer`
@@ -5849,6 +5887,11 @@ class PrefetchServiceIsPrefetchStaleTest : public PrefetchServiceTest {
     auto [handle_or_container, prefetch_container] =
         MakeHandleFromEmbedder<HandleOrContainerType>(kUrl);
 
+    scoped_refptr<const PrefetchStalenessAtomicState> staleness_atomic_state;
+    if constexpr (std::is_same_v<HandleOrContainerType, PrefetchContainer>) {
+      staleness_atomic_state = prefetch_container->GetStalenessAtomicState();
+    }
+
     MakeResponseAndWait(net::HTTP_OK, net::OK, kHTMLMimeType,
                         /*use_prefetch_proxy=*/false, /*headers=*/{},
                         kHTMLBody);
@@ -5861,13 +5904,17 @@ class PrefetchServiceIsPrefetchStaleTest : public PrefetchServiceTest {
     ASSERT_TRUE(prefetch_container);
     // `PrefetchContainer::IsPrefetchStale()` reflects the expiration.
     EXPECT_TRUE(prefetch_container->IsPrefetchStale());
-    if constexpr (!std::is_same_v<HandleOrContainerType, PrefetchContainer>) {
+    if constexpr (std::is_same_v<HandleOrContainerType, PrefetchContainer>) {
+      EXPECT_FALSE(staleness_atomic_state->IsStale());
+    } else {
       // Handles remain non-stale (not notified of expiration).
       CheckIsStale(*handle_or_container, false);
     }
 
     Evict(prefetch_container);
-    if constexpr (!std::is_same_v<HandleOrContainerType, PrefetchContainer>) {
+    if constexpr (std::is_same_v<HandleOrContainerType, PrefetchContainer>) {
+      EXPECT_TRUE(staleness_atomic_state->IsStale());
+    } else {
       // Handles still reflect the container destruction.
       CheckIsStale(*handle_or_container, true);
     }
@@ -5941,6 +5988,19 @@ TEST_P(PrefetchServiceIsPrefetchStaleTest,
 TEST_P(PrefetchServiceIsPrefetchStaleTest,
        CrossThreadPrefetchHandle_BecomesStaleOnDestruction) {
   TestBecomesStaleOnDestruction<CrossThreadPrefetchHandle>();
+}
+
+TEST_P(PrefetchServiceIsPrefetchStaleTest,
+       PrefetchContainer_BecomesStaleOnDestruction) {
+  const GURL kUrl("https://a.test/1");
+  base::WeakPtr<PrefetchContainer> prefetch_container =
+      MakeHandleFromEmbedder<PrefetchContainer>(kUrl).second;
+  scoped_refptr<const PrefetchStalenessAtomicState> staleness_atomic_state =
+      prefetch_container->GetStalenessAtomicState();
+  ASSERT_TRUE(staleness_atomic_state);
+
+  Evict(prefetch_container);
+  EXPECT_TRUE(staleness_atomic_state->IsStale());
 }
 
 TEST_P(PrefetchServiceIsPrefetchStaleTest, PrefetchHandle_CacheableDuration) {

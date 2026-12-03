@@ -13,6 +13,7 @@
 #include "base/debug/dump_without_crashing.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/not_fatal_until.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
@@ -45,7 +46,9 @@
 #include "content/browser/renderer_host/navigation_controller_impl.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/prefetch_handle.h"
 #include "content/public/browser/preloading.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
@@ -590,6 +593,7 @@ PrefetchContainer::PrefetchContainer(
     : request_(std::move(prefetch_request)),
       is_constructed_from_pre_prefetch_(pre_prefetch_container != nullptr),
       container_id_for_testing_(base::UnguessableToken::Create().ToString()),
+      is_stale_notified_(base::MakeRefCounted<PrefetchStalenessAtomicState>()),
       matches_burst_query_param_(CalculateMatchesBurstQueryParam(
           CHECK_DEREF(request_.get()).key().url())) {
   CHECK(request_);
@@ -1792,6 +1796,11 @@ bool PrefetchContainer::IsPrefetchStale() const {
   return servable_state == PrefetchServableState::kNotServable;
 }
 
+scoped_refptr<const PrefetchStalenessAtomicState>
+PrefetchContainer::GetStalenessAtomicState() const {
+  return is_stale_notified_;
+}
+
 std::ostream& operator<<(std::ostream& ostream,
                          const PrefetchContainer& prefetch_container) {
   return ostream << "PrefetchContainer[" << &prefetch_container
@@ -2415,10 +2424,11 @@ void PrefetchContainer::RecordPrefetchContainerServedCountHistogram() {
 // For WebView Prefetch, this is no-op, because `PrefetchCacheableDuration()` is
 // longer than TTL so `PrefetchContainer` is destroyed before that.
 void PrefetchContainer::OnStale() {
-  if (is_stale_notified_) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M163);
+  if (is_stale_notified_->IsStale()) {
     return;
   }
-  is_stale_notified_ = true;
+  is_stale_notified_->SetStale();
   NotifyObservers(&PrefetchContainerObserver::OnPrefetchStale);
 }
 

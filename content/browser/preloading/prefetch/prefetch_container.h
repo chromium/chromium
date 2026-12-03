@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "base/auto_reset.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/observer_list.h"
@@ -55,6 +56,7 @@ class PrefetchResponseReader;
 class PrefetchService;
 class PrefetchServingHandle;
 class PrefetchSingleRedirectHop;
+class PrefetchStalenessAtomicState;
 class PrefetchStreamingURLLoader;
 enum class PrefetchPotentialCandidateServingResult;
 enum class PrefetchProbeResult;
@@ -299,6 +301,22 @@ class CONTENT_EXPORT PrefetchContainer
   // consideration should be taken if updating the underlying implementation (or
   // its dependencies).
   bool IsPrefetchStale() const override;
+
+  // Returns the thread-safe `PrefetchStalenessAtomicState` whose `IsStale()`
+  // becomes `true` in `OnStale()` right before notifying `OnPrefetchStale()` to
+  // observers. The returned state can outlive `this`, is set to stale at the
+  // latest on `this`'s destruction, and can be read on any thread (e.g. for
+  // deduplication off the UI thread), while `IsPrefetchStale()` can be called
+  // only on the UI thread. This method itself can be called on any thread
+  // while `this` is alive, provided non-UI callers externally synchronize
+  // against UI-thread destruction of `this`.
+  //
+  // Note: this can be different from `IsPrefetchStale()` because the
+  // expiration of `PrefetchCacheableDuration()` makes `IsPrefetchStale()`
+  // `true` but doesn't call `OnStale()`. See the comment of `OnStale()` and
+  // https://crbug.com/551306029.
+  scoped_refptr<const PrefetchStalenessAtomicState> GetStalenessAtomicState()
+      const;
 
   // The current URL being fetched.
   GURL GetCurrentURL() const;
@@ -860,14 +878,20 @@ class CONTENT_EXPORT PrefetchContainer
   // True iff the destructor was called.
   bool is_in_dtor_ = false;
 
-  // True if `OnPrefetchStale()` has already been notified to observers.
-  // Per `PrefetchContainerObserver` at-most-once contract, this latch prevents
-  // duplicate notifications across multiple failure transitions and dtor.
+  // Tracks (via `IsStale()`) whether `OnPrefetchStale()` has already been
+  // notified to observers. Per `PrefetchContainerObserver` at-most-once
+  // contract, this latch prevents duplicate notifications across multiple
+  // failure transitions and dtor.
   // TODO(crbug.com/551306029): Eventually this should be the same as the return
   // value of `PrefetchContainer::IsPrefetchStale()`. After that, rename this to
   // `is_stale_` and make `PrefetchContainer::IsPrefetchStale()` refer to
   // `is_stale_`.
-  bool is_stale_notified_ = false;
+  //
+  // This is held in a `PrefetchStalenessAtomicState` (written only on the UI
+  // thread in `OnStale()`) so that it can be read on any thread via
+  // `GetStalenessAtomicState()`, and even after `this` is destroyed. Never
+  // null.
+  const scoped_refptr<PrefetchStalenessAtomicState> is_stale_notified_;
 
   // True during notifying `observers_`.
   // This is used to `DUMP_WILL_BE_CHECK()` the disallowed operations during
