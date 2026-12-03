@@ -344,7 +344,7 @@ void NewTabPageMojoHandlers::CreatePageHandler(
       base::BindRepeating(&NewTabPageMojoHandlers::ClearContextualSessionHandle,
                           base::Unretained(this)));
   if (omnibox::IsDynamicAimFulfillmentEnabledForRealbox()) {
-    composebox_handler_->OptInToDynamicAimFulfillment();
+    composebox_handler_->EnableDynamicAimFulfillment();
   }
 }
 

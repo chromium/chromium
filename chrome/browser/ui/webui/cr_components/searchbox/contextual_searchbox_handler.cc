@@ -1842,8 +1842,8 @@ ContextualSearchboxHandler::GetOrCreateInputStateModelForSession(
   return user_data->GetOrCreateInputStateModel(session_handle);
 }
 
-void ContextualSearchboxHandler::OptInToDynamicAimFulfillment() {
-  opted_in_to_dynamic_aim_fulfillment_ = true;
+void ContextualSearchboxHandler::EnableDynamicAimFulfillment() {
+  dynamic_aim_fulfillment_enabled_ = true;
   if (input_state_model_) {
     input_state_model_->EnableDynamicAimFulfillment();
     UpdateServerSrpInputMode();
@@ -1851,7 +1851,7 @@ void ContextualSearchboxHandler::OptInToDynamicAimFulfillment() {
 }
 
 void ContextualSearchboxHandler::UpdateServerSrpInputMode() {
-  if (!input_state_model_ || !opted_in_to_dynamic_aim_fulfillment_) {
+  if (!input_state_model_ || !dynamic_aim_fulfillment_enabled_) {
     return;
   }
   auto* aim_eligibility_service =
@@ -1872,8 +1872,9 @@ void ContextualSearchboxHandler::InitializeInputStateModel() {
   if (!input_state_model_) {
     return;
   }
-  // The model can be created or replaced here, so apply the opt-in to it.
-  if (opted_in_to_dynamic_aim_fulfillment_) {
+  // `GetOrCreateInputStateModel()` may return a new model, which starts with
+  // dynamic AIM fulfillment disabled, so enable it again.
+  if (dynamic_aim_fulfillment_enabled_) {
     input_state_model_->EnableDynamicAimFulfillment();
     UpdateServerSrpInputMode();
   }
@@ -2357,7 +2358,7 @@ void ContextualSearchboxHandler::ComputeAndOpenQueryUrl(
     UploadSnapshotTabContextIfPresent();
 
     SearchUrlType search_url_type = SearchUrlType::kAim;
-    if (input_state_model_ && opted_in_to_dynamic_aim_fulfillment_) {
+    if (input_state_model_ && dynamic_aim_fulfillment_enabled_) {
       // The query goes where the input state model decided (AIM or SRP), unless
       // its params ask for AIM (e.g. an AI Mode suggestion). Typed queries are
       // submitted as their "search what you typed" match, with no `udm`.
@@ -2595,7 +2596,7 @@ void ContextualSearchboxHandler::ProcessContextAndOpenUrl(
   // A Search results page URL opens like a normal search: skip the AIM side
   // panel and don't hand the session to the target tab, where a later AIM
   // navigation would pick up its context.
-  if (opted_in_to_dynamic_aim_fulfillment_ &&
+  if (dynamic_aim_fulfillment_enabled_ &&
       !contextual_search::UrlRoutesToAim(url)) {
     auto weak_this = weak_ptr_factory_.GetWeakPtr();
     OpenUrl(url, disposition, base::DoNothing());

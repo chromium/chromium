@@ -323,7 +323,7 @@ INSTANTIATE_TEST_SUITE_P(All,
 
 // Callers that read `GetComposeboxInputStateModel()` before
 // `composebox_handler()` binds should see the same dynamic AIM fulfillment
-// opt-in the handler applies once it binds.
+// state that the handler sets once it binds.
 TEST_P(OmniboxPopupUIDynamicAimFulfillmentTest,
        GetComposeboxInputStateModelBeforeHandlerBinds) {
   ASSERT_TRUE(ContextualSearchServiceFactory::GetForProfile(profile()));

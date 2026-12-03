@@ -2869,13 +2869,13 @@ TEST_F(ContextualSearchboxHandlerTest,
   }
 }
 
-// The opt-in applies to the current model and whenever the handler re-attaches.
-TEST_F(ContextualSearchboxHandlerTest, OptInToDynamicAimFulfillment) {
+// Enabling applies to the current model and whenever the handler re-attaches.
+TEST_F(ContextualSearchboxHandlerTest, EnableDynamicAimFulfillment) {
   ASSERT_TRUE(handler().input_state_model());
   EXPECT_FALSE(
       handler().input_state_model()->dynamic_aim_fulfillment_enabled());
 
-  handler().OptInToDynamicAimFulfillment();
+  handler().EnableDynamicAimFulfillment();
   EXPECT_TRUE(handler().input_state_model()->dynamic_aim_fulfillment_enabled());
 
   handler().InitializeInputStateModel();
@@ -2883,10 +2883,10 @@ TEST_F(ContextualSearchboxHandlerTest, OptInToDynamicAimFulfillment) {
   EXPECT_TRUE(handler().input_state_model()->dynamic_aim_fulfillment_enabled());
 }
 
-// Opted in, a query with nothing that needs AIM opens the Search results page
+// Enabled, a query with nothing that needs AIM opens the Search results page
 // without `udm`, and the session isn't handed to the tab.
 TEST_F(ContextualSearchboxHandlerTest, DynamicAimFulfillment_QueryToSrp) {
-  handler().OptInToDynamicAimFulfillment();
+  handler().EnableDynamicAimFulfillment();
   SearchUrlType search_url_type = SearchUrlType::kAim;
   EXPECT_CALL(query_controller(), CreateSearchUrl)
       .WillOnce([&](auto&& request_info,
@@ -2907,9 +2907,9 @@ TEST_F(ContextualSearchboxHandlerTest, DynamicAimFulfillment_QueryToSrp) {
       1);
 }
 
-// Opted in, a query in AI Mode (here, a picked model) still opens AIM.
+// Enabled, a query in AI Mode (here, a picked model) still opens AIM.
 TEST_F(ContextualSearchboxHandlerTest, DynamicAimFulfillment_AimModeToAim) {
-  handler().OptInToDynamicAimFulfillment();
+  handler().EnableDynamicAimFulfillment();
   handler().input_state_model()->SetActiveModel(omnibox::MODEL_MODE_GEMINI_PRO);
   SearchUrlType search_url_type = SearchUrlType::kSrp;
   EXPECT_CALL(query_controller(), CreateSearchUrl)
@@ -2926,11 +2926,11 @@ TEST_F(ContextualSearchboxHandlerTest, DynamicAimFulfillment_AimModeToAim) {
       1);
 }
 
-// Opted in, a submitted match follows its own params: the typed query's match
+// Enabled, a submitted match follows its own params: the typed query's match
 // (no `udm`) opens SRP with its params kept, and an AI Mode suggestion opens
 // AIM.
 TEST_F(ContextualSearchboxHandlerTest, DynamicAimFulfillment_MatchParams) {
-  handler().OptInToDynamicAimFulfillment();
+  handler().EnableDynamicAimFulfillment();
   std::vector<std::pair<SearchUrlType, std::map<std::string, std::string>>>
       requests;
   EXPECT_CALL(query_controller(), CreateSearchUrl)
@@ -2967,9 +2967,9 @@ TEST_F(ContextualSearchboxHandlerTest, DynamicAimFulfillment_MatchParams) {
       "ContextualSearch.DynamicAimFulfillment.Destination.NewTabPage", 2);
 }
 
-// A handler that didn't opt in keeps today's AIM URL, even if its model was
-// opted in by another handler.
-TEST_F(ContextualSearchboxHandlerTest, DynamicAimFulfillment_NotOptedIn) {
+// A handler without dynamic AIM fulfillment enabled keeps today's AIM URL, even
+// if another handler enabled it on the shared model.
+TEST_F(ContextualSearchboxHandlerTest, DynamicAimFulfillment_NotEnabled) {
   handler().input_state_model()->EnableDynamicAimFulfillment();
   SearchUrlType search_url_type = SearchUrlType::kSrp;
   EXPECT_CALL(query_controller(), CreateSearchUrl)
@@ -2989,7 +2989,7 @@ TEST_F(ContextualSearchboxHandlerTest,
        DynamicAimFulfillment_DestinationRecordedForOmniboxSource) {
   GetMetricsRecorderPtr()->UpdateContextualSearchSource(
       contextual_search::ContextualSearchSource::kOmnibox);
-  handler().OptInToDynamicAimFulfillment();
+  handler().EnableDynamicAimFulfillment();
   EXPECT_CALL(query_controller(), CreateSearchUrl).Times(2);
 
   handler().SubmitQuery(kQueryText, 1, false, false, false, false,
@@ -3024,13 +3024,13 @@ TEST_F(ContextualSearchboxHandlerTest, PassesServerSrpInputModeToModel) {
   EXPECT_CALL(*aim_service, GetMostRecentResponse())
       .WillRepeatedly(testing::ReturnRef(response));
 
-  // Without opt-in, model does not receive the server mode.
+  // When not enabled, the model does not receive the server mode.
   ASSERT_TRUE(handler().input_state_model());
   EXPECT_EQ(handler().input_state_model()->server_srp_input_mode(),
             std::nullopt);
 
-  // Opt-in passes the server mode from the response.
-  handler().OptInToDynamicAimFulfillment();
+  // Enabling passes the server mode from the response.
+  handler().EnableDynamicAimFulfillment();
   EXPECT_EQ(handler().input_state_model()->server_srp_input_mode(),
             contextual_search::SrpInputMode::kMultiImage);
 

@@ -449,7 +449,7 @@ InputStateModel::InputStateModel(
   lens_crop_ = new_input_state_model.lens_crop_;
   lens_crop_sequence_ = new_input_state_model.lens_crop_sequence_;
   // The copy goes to the next surface (e.g. AI Mode follow-ups) and doesn't
-  // keep the opt-in, so reset `will_fulfill_in_aim`.
+  // keep dynamic AIM fulfillment enabled, so reset `will_fulfill_in_aim`.
   RecomputeRouting();
 }
 

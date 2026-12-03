@@ -530,7 +530,7 @@ void OmniboxPopupUI::CreatePageHandler(
       base::BindRepeating(&OmniboxPopupUI::ClearContextualSessionHandle,
                           base::Unretained(this)));
   if (omnibox::IsDynamicAimFulfillmentEnabledForOmnibox()) {
-    composebox_handler_->OptInToDynamicAimFulfillment();
+    composebox_handler_->EnableDynamicAimFulfillment();
   }
 
   // The composebox page handler receives the embedded permission prompt

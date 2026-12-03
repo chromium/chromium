@@ -3805,7 +3805,7 @@ TEST_F(OmniboxComposeboxHandlerTest,
        ProcessContextAndOpenUrl_SrpUrlDoesNotOpenInSidePanel) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(omnibox::kContextManagementInComposebox);
-  handler_->OptInToDynamicAimFulfillment();
+  handler_->EnableDynamicAimFulfillment();
 
   auto* mock_ui_service = static_cast<MockContextualTasksUiService*>(
       contextual_tasks::ContextualTasksUiServiceFactory::GetInstance()

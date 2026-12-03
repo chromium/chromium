@@ -919,39 +919,16 @@ const FeatureEntry::FeatureParam kAim3pEntrypointDebugEnabled[] = {
 const FeatureEntry::FeatureVariation kAim3pEntrypointVariations[] = {
     {"with debug config", kAim3pEntrypointDebugEnabled, nullptr}};
 
-const FeatureEntry::FeatureParam kDynamicAimFulfillmentSrpInputNone[] = {
-    {"srp_input_mode", "none"}};
-const FeatureEntry::FeatureParam kDynamicAimFulfillmentSrpInputSingleImage[] = {
-    {"srp_input_mode", "single_image"}};
-const FeatureEntry::FeatureParam kDynamicAimFulfillmentSrpInputMultiImage[] = {
-    {"srp_input_mode", "multi_image"}};
-const FeatureEntry::FeatureParam
-    kDynamicAimFulfillmentSrpInputAnyCombinationImagesFiles[] = {
-        {"srp_input_mode", "any_combination_images_files"}};
-const FeatureEntry::FeatureParam
-    kDynamicAimFulfillmentSrpInputAnyCombinationImagesFilesTabs[] = {
-        {"srp_input_mode", "any_combination_images_files_tabs"}};
-const FeatureEntry::FeatureParam
-    kDynamicAimFulfillmentSrpInputAnyCombinationImagesFilesDrive[] = {
-        {"srp_input_mode", "any_combination_images_files_drive"}};
-const FeatureEntry::FeatureParam
-    kDynamicAimFulfillmentSrpInputAnyCombinationAllTypes[] = {
-        {"srp_input_mode", "any_combination_all_types"}};
+const FeatureEntry::FeatureParam kDynamicAimFulfillmentServerRules[] = {
+    {"use_server_input_rules", "true"}};
+const FeatureEntry::FeatureParam kDynamicAimFulfillmentLocalImagesAndFiles[] = {
+    {"use_server_input_rules", "false"},
+    {"srp_input_mode", "any_combination_images_files"}};
 
 const FeatureEntry::FeatureVariation kDynamicAimFulfillmentVariations[] = {
-    {"- SRP inputs: none", kDynamicAimFulfillmentSrpInputNone, nullptr},
-    {"- SRP inputs: single image", kDynamicAimFulfillmentSrpInputSingleImage,
-     nullptr},
-    {"- SRP inputs: multi image", kDynamicAimFulfillmentSrpInputMultiImage,
-     nullptr},
-    {"- SRP inputs: images and files",
-     kDynamicAimFulfillmentSrpInputAnyCombinationImagesFiles, nullptr},
-    {"- SRP inputs: images, files, and tabs",
-     kDynamicAimFulfillmentSrpInputAnyCombinationImagesFilesTabs, nullptr},
-    {"- SRP inputs: images, files, and Drive files",
-     kDynamicAimFulfillmentSrpInputAnyCombinationImagesFilesDrive, nullptr},
-    {"- SRP inputs: all types",
-     kDynamicAimFulfillmentSrpInputAnyCombinationAllTypes, nullptr}};
+    {"- Server rules", kDynamicAimFulfillmentServerRules, nullptr},
+    {"- Ignores server rules: images and files",
+     kDynamicAimFulfillmentLocalImagesAndFiles, nullptr}};
 
 #if !BUILDFLAG(IS_ANDROID)
 const FeatureEntry::FeatureParam kOmniboxDynamicAimSubmitRhsHint[] = {
