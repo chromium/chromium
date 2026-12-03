@@ -17,6 +17,8 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/metrics/user_metrics.h"
 #include "chrome/browser/ash/certificate_provider/certificate_provider_service.h"
 #include "chrome/browser/ash/certificate_provider/certificate_provider_service_factory.h"
 #include "chrome/browser/ash/login/lock/screen_locker_controller.h"
@@ -35,6 +37,7 @@
 #include "chrome/browser/ui/ash/session/session_controller_client_impl.h"
 #include "chrome/browser/ui/ash/session/test_session_controller.h"
 #include "chrome/common/chrome_constants.h"
+#include "chrome/test/base/browser_process_platform_part_test_api_chromeos.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
@@ -50,10 +53,13 @@
 #include "chromeos/ash/components/system/fake_statistics_provider.h"
 #include "chromeos/dbus/tpm_manager/tpm_manager_client.h"
 #include "components/account_id/account_id.h"
+#include "components/component_updater/ash/fake_component_manager_ash.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/metrics/metrics_service.h"
 #include "components/metrics/metrics_state_manager.h"
 #include "components/metrics/startup_visibility.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
+#include "components/metrics/test/test_metrics_service_client.h"
 #include "components/prefs/pref_service.h"
 #include "components/session_manager/core/fake_session_manager_delegate.h"
 #include "components/session_manager/core/session_manager.h"
@@ -106,6 +112,9 @@ class ScreenLockerUnitTest : public testing::Test {
 
     TestingBrowserProcess::GetGlobal()->SetSharedURLLoaderFactory(
         test_url_loader_factory_.GetSafeWeakWrapper());
+    // Needed by `UserAddingScreen`.
+    browser_process_platform_part_test_api_.InitializeComponentManager(
+        base::MakeRefCounted<component_updater::FakeComponentManagerAsh>());
     PrefService* local_state =
         TestingBrowserProcess::GetGlobal()->local_state();
     metrics_state_manager_ = metrics::MetricsStateManager::Create(
@@ -113,6 +122,13 @@ class ScreenLockerUnitTest : public testing::Test {
         /*backup_registry_key=*/std::wstring(),
         /*user_data_dir=*/base::FilePath(),
         metrics::StartupVisibility::kUnknown);
+    // Needed by `UserAddingScreen`.
+    base::SetRecordActionTaskRunner(
+        task_environment_.GetMainThreadTaskRunner());
+    metrics_service_ = std::make_unique<metrics::MetricsService>(
+        metrics_state_manager_.get(), &metrics_service_client_, local_state);
+    TestingBrowserProcess::GetGlobal()->SetMetricsService(
+        metrics_service_.get());
     test_variations_service_ =
         std::make_unique<variations::TestVariationsService>(
             local_state, metrics_state_manager_.get());
@@ -173,7 +189,26 @@ class ScreenLockerUnitTest : public testing::Test {
 
     // Initialize ScreenLocker dependencies:
     SystemSaltGetter::Initialize();
-    user_adding_screen_ = std::make_unique<UserAddingScreen>();
+    TestingBrowserProcess::GetGlobal()
+        ->platform_part()
+        ->InitializeDeviceRestrictionScheduleController();
+    user_adding_screen_ = std::make_unique<UserAddingScreen>(
+        TestingBrowserProcess::GetGlobal()->local_state(),
+        TestingBrowserProcess::GetGlobal()->metrics_service(),
+        TestingBrowserProcess::GetGlobal()
+            ->GetFeatures()
+            ->application_locale_storage(),
+        TestingBrowserProcess::GetGlobal()->shared_url_loader_factory(),
+        TestingBrowserProcess::GetGlobal()
+            ->platform_part()
+            ->browser_policy_connector_ash(),
+        TestingBrowserProcess::GetGlobal()
+            ->platform_part()
+            ->component_manager_ash(),
+        TestingBrowserProcess::GetGlobal()
+            ->platform_part()
+            ->device_restriction_schedule_controller(),
+        multi_user_sign_in_policy_controller_.get(), system_clock_.get());
     screen_locker_controller_ = std::make_unique<ScreenLockerController>(
         TestingBrowserProcess::GetGlobal()->local_state(),
         TestingBrowserProcess::GetGlobal()
@@ -192,6 +227,9 @@ class ScreenLockerUnitTest : public testing::Test {
   void TearDown() override {
     screen_locker_controller_.reset();
     user_adding_screen_.reset();
+    TestingBrowserProcess::GetGlobal()
+        ->platform_part()
+        ->ShutdownDeviceRestrictionScheduleController();
     assistant_delegate_.reset();
     user_session_manager_->Shutdown();
 
@@ -212,7 +250,10 @@ class ScreenLockerUnitTest : public testing::Test {
 
     TestingBrowserProcess::GetGlobal()->SetVariationsService(nullptr);
     test_variations_service_.reset();
+    TestingBrowserProcess::GetGlobal()->SetMetricsService(nullptr);
+    metrics_service_.reset();
     metrics_state_manager_.reset();
+    browser_process_platform_part_test_api_.ShutdownComponentManager();
     TestingBrowserProcess::GetGlobal()->SetSharedURLLoaderFactory(nullptr);
 
     LoginState::Shutdown();
@@ -260,9 +301,13 @@ class ScreenLockerUnitTest : public testing::Test {
   content::BrowserTaskEnvironment task_environment_;
 
   network::TestURLLoaderFactory test_url_loader_factory_;
+  BrowserProcessPlatformPartTestApi browser_process_platform_part_test_api_{
+      TestingBrowserProcess::GetGlobal()->platform_part()};
   metrics::TestEnabledStateProvider metrics_enabled_state_provider_{
       /*consent=*/false, /*enabled=*/false};
+  metrics::TestMetricsServiceClient metrics_service_client_;
   std::unique_ptr<metrics::MetricsStateManager> metrics_state_manager_;
+  std::unique_ptr<metrics::MetricsService> metrics_service_;
   std::unique_ptr<variations::TestVariationsService> test_variations_service_;
 
   // * MojoSystemInfoDispatcher dependencies:

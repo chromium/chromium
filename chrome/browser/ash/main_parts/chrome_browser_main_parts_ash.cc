@@ -1055,12 +1055,20 @@ void ChromeBrowserMainPartsAsh::PreProfileInit() {
   // Enable per-user metrics support as soon as user_manager is created.
   g_browser_process->metrics_service()->InitPerUserMetrics();
 
-  // TODO(crbug.com/403154552): Pass `DeviceRestrictionScheduleController` to
-  // `UserAddingScreen` once it accepts dependencies via constructor.
   g_browser_process->platform_part()
       ->InitializeDeviceRestrictionScheduleController();
 
-  user_adding_screen_ = std::make_unique<UserAddingScreen>();
+  user_adding_screen_ = std::make_unique<UserAddingScreen>(
+      g_browser_process->local_state(), g_browser_process->metrics_service(),
+      g_browser_process->GetFeatures()->application_locale_storage(),
+      g_browser_process->shared_url_loader_factory(),
+      g_browser_process->platform_part()->browser_policy_connector_ash(),
+      g_browser_process->platform_part()->component_manager_ash(),
+      g_browser_process->platform_part()
+          ->device_restriction_schedule_controller(),
+      g_browser_process->platform_part()
+          ->multi_user_sign_in_policy_controller(),
+      g_browser_process->platform_part()->GetSystemClock());
 
   screen_locker_controller_ = std::make_unique<ScreenLockerController>(
       g_browser_process->local_state(),

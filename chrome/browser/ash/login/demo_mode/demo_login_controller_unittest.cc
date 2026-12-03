@@ -5,13 +5,17 @@
 #include "chrome/browser/ash/login/demo_mode/demo_login_controller.h"
 
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "ash/metrics/demo_session_metrics_recorder.h"
+#include "base/files/file_path.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/metrics/user_metrics.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
@@ -31,6 +35,7 @@
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/ui/ash/login/mock_login_display_host.h"
 #include "chrome/browser/ui/ash/login/user_adding_screen.h"
+#include "chrome/test/base/browser_process_platform_part_test_api_chromeos.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chromeos/ash/components/dbus/dbus_thread_manager.h"
 #include "chromeos/ash/components/dbus/session_manager/fake_session_manager_client.h"
@@ -42,6 +47,11 @@
 #include "chromeos/dbus/power/fake_power_manager_client.h"
 #include "chromeos/dbus/power/power_policy_controller.h"
 #include "components/account_id/account_id.h"
+#include "components/component_updater/ash/fake_component_manager_ash.h"
+#include "components/metrics/metrics_service.h"
+#include "components/metrics/metrics_state_manager.h"
+#include "components/metrics/test/test_enabled_state_provider.h"
+#include "components/metrics/test/test_metrics_service_client.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/mock_cloud_policy_client.h"
 #include "components/policy/core/common/cloud/mock_cloud_policy_manager.h"
@@ -51,6 +61,7 @@
 #include "components/session_manager/core/fake_session_manager_delegate.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/user_manager/fake_user_manager_delegate.h"
+#include "components/user_manager/multi_user/multi_user_sign_in_policy_controller.h"
 #include "components/user_manager/scoped_user_manager.h"
 #include "components/user_manager/test_helper.h"
 #include "components/user_manager/user_manager.h"
@@ -169,8 +180,48 @@ class DemoLoginControllerTest : public testing::Test {
     TestingBrowserProcess::GetGlobal()->SetSharedURLLoaderFactory(
         test_url_loader_factory_.GetSafeWeakWrapper());
 
+    // Needed by `UserAddingScreen`.
+    browser_process_platform_part_test_api_.InitializeComponentManager(
+        base::MakeRefCounted<component_updater::FakeComponentManagerAsh>());
+    base::SetRecordActionTaskRunner(
+        task_environment_.GetMainThreadTaskRunner());
+    metrics_state_manager_ = metrics::MetricsStateManager::Create(
+        TestingBrowserProcess::GetGlobal()->local_state(),
+        &metrics_enabled_state_provider_,
+        /*backup_registry_key=*/std::wstring(),
+        /*user_data_dir=*/base::FilePath());
+    metrics_service_ = std::make_unique<metrics::MetricsService>(
+        metrics_state_manager_.get(), &metrics_service_client_,
+        TestingBrowserProcess::GetGlobal()->local_state());
+    TestingBrowserProcess::GetGlobal()->SetMetricsService(
+        metrics_service_.get());
+    multi_user_sign_in_policy_controller_ =
+        std::make_unique<user_manager::MultiUserSignInPolicyController>(
+            TestingBrowserProcess::GetGlobal()->local_state(),
+            user_manager_.Get());
+    TestingBrowserProcess::GetGlobal()
+        ->platform_part()
+        ->InitializeDeviceRestrictionScheduleController();
+
     // Needed by `ExistingUserController::DeviceSettingsChanged()`.
-    user_adding_screen_ = std::make_unique<UserAddingScreen>();
+    user_adding_screen_ = std::make_unique<UserAddingScreen>(
+        TestingBrowserProcess::GetGlobal()->local_state(),
+        TestingBrowserProcess::GetGlobal()->metrics_service(),
+        TestingBrowserProcess::GetGlobal()
+            ->GetFeatures()
+            ->application_locale_storage(),
+        TestingBrowserProcess::GetGlobal()->shared_url_loader_factory(),
+        TestingBrowserProcess::GetGlobal()
+            ->platform_part()
+            ->browser_policy_connector_ash(),
+        TestingBrowserProcess::GetGlobal()
+            ->platform_part()
+            ->component_manager_ash(),
+        TestingBrowserProcess::GetGlobal()
+            ->platform_part()
+            ->device_restriction_schedule_controller(),
+        multi_user_sign_in_policy_controller_.get(),
+        TestingBrowserProcess::GetGlobal()->platform_part()->GetSystemClock());
     existing_user_controller_ = std::make_unique<ExistingUserController>(
         TestingBrowserProcess::GetGlobal()->local_state(),
         TestingBrowserProcess::GetGlobal()
@@ -189,6 +240,15 @@ class DemoLoginControllerTest : public testing::Test {
   void TearDown() override {
     existing_user_controller_.reset();
     user_adding_screen_.reset();
+    TestingBrowserProcess::GetGlobal()->platform_part()->DestroySystemClock();
+    TestingBrowserProcess::GetGlobal()
+        ->platform_part()
+        ->ShutdownDeviceRestrictionScheduleController();
+    multi_user_sign_in_policy_controller_.reset();
+    TestingBrowserProcess::GetGlobal()->SetMetricsService(nullptr);
+    metrics_service_.reset();
+    metrics_state_manager_.reset();
+    browser_process_platform_part_test_api_.ShutdownComponentManager();
     TestingBrowserProcess::GetGlobal()->SetSharedURLLoaderFactory(nullptr);
     chromeos::PowerPolicyController::Shutdown();
     chromeos::PowerManagerClient::Shutdown();
@@ -300,6 +360,13 @@ class DemoLoginControllerTest : public testing::Test {
  private:
   base::test::ScopedFeatureList features_;
   content::BrowserTaskEnvironment task_environment_;
+  BrowserProcessPlatformPartTestApi browser_process_platform_part_test_api_{
+      TestingBrowserProcess::GetGlobal()->platform_part()};
+  metrics::TestEnabledStateProvider metrics_enabled_state_provider_{
+      /*consent=*/false, /*enabled=*/false};
+  metrics::TestMetricsServiceClient metrics_service_client_;
+  std::unique_ptr<metrics::MetricsStateManager> metrics_state_manager_;
+  std::unique_ptr<metrics::MetricsService> metrics_service_;
 
   testing::NiceMock<ash::MockLoginDisplayHost> mock_login_display_host_;
   system::FakeStatisticsProvider statistics_provider_;
@@ -313,6 +380,8 @@ class DemoLoginControllerTest : public testing::Test {
           TestingBrowserProcess::GetGlobal()->local_state())};
   session_manager::SessionManager session_manager_{
       std::make_unique<session_manager::FakeSessionManagerDelegate>()};
+  std::unique_ptr<user_manager::MultiUserSignInPolicyController>
+      multi_user_sign_in_policy_controller_;
   std::unique_ptr<UserAddingScreen> user_adding_screen_;
   std::unique_ptr<ExistingUserController> existing_user_controller_;
 
