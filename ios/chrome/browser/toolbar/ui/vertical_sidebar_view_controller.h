@@ -17,7 +17,8 @@
 
 // Shows the toolbar's control buttons in the system vertical bar column (iPhone
 // Duo folded), the same way in both IAs: back and forward on top, then new tab
-// and tab grid, and the tools menu at the bottom. It only expects
+// and tab grid, and the tools menu at the bottom. Optionally, it also shows the
+// assistant button, above new tab, while it's visible. It only expects
 // `ToolbarButtonsConsumer` updates while active, as activating it loads its
 // view.
 @interface VerticalSidebarViewController
@@ -28,15 +29,20 @@
 
 // Whether the sidebar is shown. Becoming active, its buttons take the named
 // layout guides of the toolbar's back, forward, tab grid and tools menu
-// buttons, so the toolbars must have hidden theirs first. Becoming inactive,
-// they release the ones they still have. Loads the view.
+// buttons, and of the assistant button while it's shown
+// (`kAppBarAssistantButtonGuide`), so the toolbars must have hidden theirs
+// first. Becoming inactive, they release the ones they still have. Loads the
+// view.
 @property(nonatomic, assign, getter=isActive) BOOL active;
 
 // Initializes with the factory of the buttons, their `actions`, and the
-// `layoutGuideCenter` of their named layout guides.
+// `layoutGuideCenter` of their named layout guides. If
+// `showsAssistantButton`, the sidebar also has the assistant button, while
+// it's visible, as the Next IA's App Bar does.
 - (instancetype)initWithButtonFactory:(ToolbarButtonFactory*)buttonFactory
                               actions:(ToolbarButtonActions*)actions
                     layoutGuideCenter:(LayoutGuideCenter*)layoutGuideCenter
+                 showsAssistantButton:(BOOL)showsAssistantButton
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;

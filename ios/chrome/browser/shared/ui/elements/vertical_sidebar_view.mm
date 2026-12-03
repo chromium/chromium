@@ -206,6 +206,9 @@ void SetPillGroups(UIStackView* stack, NSArray<NSArray<UIView*>*>* groups) {
                                                ? kPillGap
                                                : 0];
   _noOverlapConstraint.active = YES;
+  // As in `-setOuterEdge:`, request a layout for the new pills and constraints,
+  // also when the groups are set again (e.g. to show or hide a view).
+  [self setNeedsLayout];
 }
 
 #pragma mark - UIView

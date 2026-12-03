@@ -350,9 +350,10 @@ TEST_F(VerticalSidebarViewTest, FollowsLandscapeRightBarRegion) {
                    CenterInSidebar(overflow[0], sidebar_).y);
 }
 
-// Tests that the browser's current 5 views (back and forward; new tab and tab
-// grid; menu) fit in both folded landscape regions: the bottom stack stays a
-// pill gap below the top one, and both stay in the region (less the margins).
+// Tests that the browser's views (back and forward; the assistant, while shown,
+// new tab and tab grid; menu) fit in both folded landscape regions: the bottom
+// stack stays a pill gap below the top one, and both stay in the region (less
+// the margins).
 TEST_F(VerticalSidebarViewTest, FitsCurrentViewsInLandscape) {
   const struct {
     UIRectEdge outer_edge;
@@ -361,31 +362,33 @@ TEST_F(VerticalSidebarViewTest, FitsCurrentViewsInLandscape) {
       {UIRectEdgeRight, CGRectMake(12, 2, 48, 382)},
       {UIRectEdgeLeft, CGRectMake(24, 82, 48, 350)},
   };
+  sidebar_.frame = CGRectMake(0, 0, kColumnWidth, kLandscapeColumnHeight);
   for (const auto& test_case : kCases) {
-    sidebar_.frame = CGRectMake(0, 0, kColumnWidth, kLandscapeColumnHeight);
     sidebar_.outerEdge = test_case.outer_edge;
     SetBarRegion(sidebar_, test_case.region);
-    NSArray<UIView*>* top = Buttons(2);
-    NSArray<UIView*>* tabs = Buttons(2);
-    NSArray<UIView*>* overflow = Buttons(1);
-    [sidebar_ setTopGroups:@[ top ] bottomGroups:@[ tabs, overflow ]];
-    [sidebar_ layoutIfNeeded];
+    for (NSUInteger tabs_count : {2u, 3u}) {
+      NSArray<UIView*>* top = Buttons(2);
+      NSArray<UIView*>* tabs = Buttons(tabs_count);
+      NSArray<UIView*>* overflow = Buttons(1);
+      [sidebar_ setTopGroups:@[ top ] bottomGroups:@[ tabs, overflow ]];
+      [sidebar_ layoutIfNeeded];
 
-    CGFloat top_pill_top =
-        CenterInSidebar(top[0], sidebar_).y - kFirstCellCenter;
-    CGFloat top_pill_bottom =
-        CenterInSidebar(top[1], sidebar_).y + kFirstCellCenter;
-    CGFloat tabs_pill_top =
-        CenterInSidebar(tabs[0], sidebar_).y - kFirstCellCenter;
-    CGFloat overflow_pill_bottom =
-        CenterInSidebar(overflow[0], sidebar_).y + kFirstCellCenter;
-    EXPECT_GE(top_pill_top,
-              std::max(kColumnEndMargin, CGRectGetMinY(test_case.region)));
-    EXPECT_GE(tabs_pill_top - top_pill_bottom, kPillGap);
-    EXPECT_DOUBLE_EQ(
-        std::min(kLandscapeColumnHeight - kColumnEndMargin,
-                 CGRectGetMaxY(test_case.region) + kPillOverhangBelowRegion),
-        overflow_pill_bottom);
+      CGFloat top_pill_top =
+          CenterInSidebar(top[0], sidebar_).y - kFirstCellCenter;
+      CGFloat top_pill_bottom =
+          CenterInSidebar(top[1], sidebar_).y + kFirstCellCenter;
+      CGFloat tabs_pill_top =
+          CenterInSidebar(tabs[0], sidebar_).y - kFirstCellCenter;
+      CGFloat overflow_pill_bottom =
+          CenterInSidebar(overflow[0], sidebar_).y + kFirstCellCenter;
+      EXPECT_GE(top_pill_top,
+                std::max(kColumnEndMargin, CGRectGetMinY(test_case.region)));
+      EXPECT_GE(tabs_pill_top - top_pill_bottom, kPillGap);
+      EXPECT_DOUBLE_EQ(
+          std::min(kLandscapeColumnHeight - kColumnEndMargin,
+                   CGRectGetMaxY(test_case.region) + kPillOverhangBelowRegion),
+          overflow_pill_bottom);
+    }
   }
 }
 

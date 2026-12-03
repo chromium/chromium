@@ -67,6 +67,8 @@
 - (BOOL)isVerticalBarColumnActive;
 - (BubbleArrowDirection)toolsMenuArrowDirection;
 - (BubbleAlignment)toolsMenuAlignment;
+- (BubbleArrowDirection)sidebarAssistantButtonArrowDirection;
+- (BubbleAlignment)sidebarAssistantButtonAlignment;
 @end
 
 namespace {
@@ -355,6 +357,29 @@ TEST_F(BubblePresenterTest, NextIaToolsMenuBubbleFollowsButton) {
   EXPECT_EQ(BubbleAlignmentTopOrLeading,
             [bubble_presenter_ toolsMenuAlignment]);
   [mock stopMocking];
+}
+
+// Tests that bubbles pointing at the vertical sidebar's Assistant button point
+// sideways at the sidebar's edge, and extend away from its closer end.
+TEST_F(BubblePresenterTest, AssistantBubbleFollowsVerticalSidebar) {
+  [root_view_controller_.view layoutIfNeeded];
+  bubble_presenter_.rootViewController = root_view_controller_;
+  for (bool at_leading : {true, false}) {
+    for (bool at_bottom : {true, false}) {
+      id mock = OCMPartialMock(bubble_presenter_);
+      OCMStub([mock isGuideAtLeading:kAppBarAssistantButtonGuide])
+          .andReturn(at_leading ? YES : NO);
+      OCMStub([mock isGuideAtBottom:kAppBarAssistantButtonGuide])
+          .andReturn(at_bottom ? YES : NO);
+      EXPECT_EQ(at_leading ? BubbleArrowDirectionLeading
+                           : BubbleArrowDirectionTrailing,
+                [bubble_presenter_ sidebarAssistantButtonArrowDirection]);
+      EXPECT_EQ(at_bottom ? BubbleAlignmentBottomOrTrailing
+                          : BubbleAlignmentTopOrLeading,
+                [bubble_presenter_ sidebarAssistantButtonAlignment]);
+      [mock stopMocking];
+    }
+  }
 }
 
 }  // namespace

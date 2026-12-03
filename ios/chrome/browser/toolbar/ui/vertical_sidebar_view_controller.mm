@@ -29,6 +29,13 @@
   // grid button, which is hidden while the sidebar is shown.
   ToolbarTabGridBadgeButton* _tabGridButton;
   ToolbarButton* _toolsMenuButton;
+  // Whether the sidebar has the assistant button, while it's visible.
+  BOOL _showsAssistantButton;
+  // The assistant button, if `_showsAssistantButton`, once the view is loaded.
+  ToolbarButton* _assistantButton;
+  // The assistant button's state, received before the view is loaded too.
+  BOOL _assistantButtonVisible;
+  BOOL _assistantButtonEnabled;
   // `PopupMenuUIUpdating` state received before the view is loaded.
   BOOL _toolsMenuIPHHighlighted;
   BOOL _overflowMenuHasBlueDot;
@@ -43,12 +50,14 @@
 
 - (instancetype)initWithButtonFactory:(ToolbarButtonFactory*)buttonFactory
                               actions:(ToolbarButtonActions*)actions
-                    layoutGuideCenter:(LayoutGuideCenter*)layoutGuideCenter {
+                    layoutGuideCenter:(LayoutGuideCenter*)layoutGuideCenter
+                 showsAssistantButton:(BOOL)showsAssistantButton {
   self = [super initWithNibName:nil bundle:nil];
   if (self) {
     _buttonFactory = buttonFactory;
     _actions = actions;
     _layoutGuideCenter = layoutGuideCenter;
+    _showsAssistantButton = showsAssistantButton;
   }
   return self;
 }
@@ -85,13 +94,12 @@
   [self setUpButton:_toolsMenuButton ofType:ToolbarButtonTypeTools];
   _toolsMenuButton.iphHighlighted = _toolsMenuIPHHighlighted;
   _toolsMenuButton.hasBlueDot = _overflowMenuHasBlueDot;
-
-  // Grouped like the system vertical bar: navigation on top, then tabs and the
-  // tools menu at the bottom.
-  [view setTopGroups:@[ @[ _backButton, _forwardButton ] ]
-        bottomGroups:@[
-          @[ _newTabButton, _tabGridButton ], @[ _toolsMenuButton ]
-        ]];
+  if (_showsAssistantButton) {
+    _assistantButton = [_buttonFactory makeAssistantButton];
+    [self setUpButton:_assistantButton ofType:ToolbarButtonTypeAssistant];
+    _assistantButton.enabled = _assistantButtonEnabled;
+  }
+  [self updateGroups];
 
   // As in the toolbar, taps on the navigation buttons disabled by the actor
   // tell why they're disabled.
@@ -172,8 +180,19 @@
 }
 
 - (void)setAssistantButtonVisible:(BOOL)visible enabled:(BOOL)enabled {
-  // TODO(crbug.com/585252907): Show the assistant button, which the five
-  // button layout's App Bar has.
+  _assistantButtonEnabled = enabled;
+  _assistantButton.enabled = enabled;
+  // The mediator sends this on every update of the active tab, while the
+  // visibility rarely changes (e.g. on sign-in).
+  if (_assistantButtonVisible == visible) {
+    return;
+  }
+  _assistantButtonVisible = visible;
+  if (!_assistantButton) {
+    return;
+  }
+  [self updateGroups];
+  [self updateLayoutGuides];
 }
 
 - (void)setActorControlled:(BOOL)actorControlled {
@@ -214,18 +233,39 @@
   button.shadowAndBackgroundRemoved = YES;
 }
 
-// Gives the named layout guides to the buttons while the sidebar is active, or
-// releases the ones they have otherwise.
+// Whether the assistant button is in the sidebar.
+- (BOOL)isAssistantButtonShown {
+  return _assistantButton && _assistantButtonVisible;
+}
+
+// Sets the pills, grouped like the system vertical bar: navigation on top, then
+// the assistant button (only while it's visible, so that it leaves no gap) and
+// the tabs, and the tools menu at the bottom.
+- (void)updateGroups {
+  NSArray<UIView*>* tabsGroup =
+      [self isAssistantButtonShown]
+          ? @[ _assistantButton, _newTabButton, _tabGridButton ]
+          : @[ _newTabButton, _tabGridButton ];
+  [self.view setTopGroups:@[ @[ _backButton, _forwardButton ] ]
+             bottomGroups:@[ tabsGroup, @[ _toolsMenuButton ] ]];
+}
+
+// Gives the named layout guides to the shown buttons while the sidebar is
+// active, or releases the ones they have otherwise.
 - (void)updateLayoutGuides {
-  NSDictionary<GuideName*, UIView*>* buttonsByGuide = @{
+  NSMutableDictionary<GuideName*, UIView*>* buttonsByGuide = [@{
     kBackButtonGuide : _backButton,
     kForwardButtonGuide : _forwardButton,
     kTabSwitcherGuide : _tabGridButton,
     kToolsMenuGuide : _toolsMenuButton,
-  };
+  } mutableCopy];
+  if (_assistantButton) {
+    buttonsByGuide[kAppBarAssistantButtonGuide] = _assistantButton;
+  }
   for (GuideName* guide in buttonsByGuide) {
     UIView* button = buttonsByGuide[guide];
-    if (self.active) {
+    BOOL shown = button != _assistantButton || [self isAssistantButtonShown];
+    if (self.active && shown) {
       [_layoutGuideCenter referenceView:button underName:guide];
     } else if ([_layoutGuideCenter referencedViewUnderName:guide] == button) {
       [_layoutGuideCenter referenceView:nil underName:guide];

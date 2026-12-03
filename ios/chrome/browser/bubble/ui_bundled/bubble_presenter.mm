@@ -837,10 +837,16 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
         arrowDirection = BubbleArrowDirectionDown;
         break;
       case AppBarPosition::kNone:
-        // No App Bar position means the app is on iPad, where the Assistant
-        // Button is in the toolbar.
-        arrowDirection = BubbleArrowDirectionUp;
-        alignment = BubbleAlignmentBottomOrTrailing;
+        if ([self isVerticalBarColumnActive]) {
+          // iPhone Duo folded, where the vertical sidebar has the Assistant
+          // button.
+          arrowDirection = [self sidebarAssistantButtonArrowDirection];
+          alignment = [self sidebarAssistantButtonAlignment];
+        } else {
+          // iPad, where the Assistant button is in the toolbar.
+          arrowDirection = BubbleArrowDirectionUp;
+          alignment = BubbleAlignmentBottomOrTrailing;
+        }
         break;
     }
   } else {
@@ -852,8 +858,8 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
 
   UIView* anchorView = [_layoutGuideCenter referencedViewUnderName:anchorGuide];
   if (!anchorView) {
-    // The button can be missing, e.g. the Assistant button on iPhone Duo
-    // folded, which has no App Bar.
+    // The button can be missing, e.g. the Assistant button while Gemini isn't
+    // available, or before the App Bar or the vertical sidebar shows it.
     return;
   }
   CGRect anchorFrameInWindow = [anchorView convertRect:anchorView.bounds
@@ -1009,10 +1015,16 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
         arrowDirection = BubbleArrowDirectionDown;
         break;
       case AppBarPosition::kNone:
-        // No App Bar position means the app is on iPad, where the Assistant
-        // Button is in the toolbar.
-        arrowDirection = BubbleArrowDirectionUp;
-        alignment = BubbleAlignmentBottomOrTrailing;
+        if ([self isVerticalBarColumnActive]) {
+          // iPhone Duo folded, where the vertical sidebar has the Assistant
+          // button.
+          arrowDirection = [self sidebarAssistantButtonArrowDirection];
+          alignment = [self sidebarAssistantButtonAlignment];
+        } else {
+          // iPad, where the Assistant button is in the toolbar.
+          arrowDirection = BubbleArrowDirectionUp;
+          alignment = BubbleAlignmentBottomOrTrailing;
+        }
         break;
     }
   } else {
@@ -1026,8 +1038,8 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
   GuideName* anchorGuide = nextIAEnabled ? kAppBarAssistantButtonGuide
                                          : kPageActionMenuEntrypointGuide;
   if (![_layoutGuideCenter referencedViewUnderName:anchorGuide]) {
-    // The button can be missing, e.g. the Assistant button on iPhone Duo
-    // folded, which has no App Bar.
+    // The button can be missing, e.g. the Assistant button while Gemini isn't
+    // available, or before the App Bar or the vertical sidebar shows it.
     return;
   }
 
@@ -1358,6 +1370,23 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
                  [self isGuideAtLeading:kToolsMenuGuide]
              ? BubbleAlignmentTopOrLeading
              : BubbleAlignmentBottomOrTrailing;
+}
+
+// Returns the direction of the arrow of a bubble pointing at the vertical
+// sidebar's Assistant button: sideways, at the sidebar's edge.
+- (BubbleArrowDirection)sidebarAssistantButtonArrowDirection {
+  return [self isGuideAtLeading:kAppBarAssistantButtonGuide]
+             ? BubbleArrowDirectionLeading
+             : BubbleArrowDirectionTrailing;
+}
+
+// Returns the alignment of a bubble pointing at the vertical sidebar's
+// Assistant button, which extends away from the closer end of the sidebar so
+// that it fits.
+- (BubbleAlignment)sidebarAssistantButtonAlignment {
+  return [self isGuideAtBottom:kAppBarAssistantButtonGuide]
+             ? BubbleAlignmentBottomOrTrailing
+             : BubbleAlignmentTopOrLeading;
 }
 
 // Returns the anchor point for a bubble with an `arrowDirection` pointing to a

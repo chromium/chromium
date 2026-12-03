@@ -813,7 +813,8 @@ constexpr CGRect kLeftVerticalBarColumnFrame = {{0, 0}, {84, 678}};
 constexpr CGRect kLandscapeLeftVerticalBarColumnFrame = {{0, 0}, {84, 466}};
 
 // Number of buttons in the vertical sidebar: back, forward, new tab, tab grid
-// and tools menu.
+// and tools menu. In the Next IA, it also has the assistant button while
+// Gemini is available, which it isn't in these tests.
 constexpr NSUInteger kVerticalSidebarButtonCount = 5;
 
 // Bottom safe area inset of an iPhone in portrait.

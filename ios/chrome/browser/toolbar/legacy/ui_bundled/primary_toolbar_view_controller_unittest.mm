@@ -174,7 +174,8 @@ TEST_F(PrimaryToolbarViewControllerTest, SidebarOwnsGuidesInCompactHeight) {
           initWithButtonFactory:[[ToolbarButtonFactory alloc]
                                     initWithIncognito:NO]
                         actions:[[ToolbarButtonActions alloc] init]
-              layoutGuideCenter:layout_guide_center_];
+              layoutGuideCenter:layout_guide_center_
+           showsAssistantButton:NO];
   [window_ addSubview:sidebar.view];
 
   [view_controller_ setControlButtonsHiddenForVerticalSidebar:YES];

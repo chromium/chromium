@@ -1632,7 +1632,9 @@ inline LayoutStateToolbarPassKey PassKey() {
       [[VerticalSidebarViewController alloc]
           initWithButtonFactory:[self createToolbarButtonFactory]
                         actions:_toolbarButtonActions
-              layoutGuideCenter:LayoutGuideCenterForBrowser(self.browser)];
+              layoutGuideCenter:LayoutGuideCenterForBrowser(self.browser)
+           // In the Legacy IA, the omnibox has the assistant entry point.
+           showsAssistantButton:IsChromeNextIaEnabled()];
   if (incognito) {
     sidebar.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
   }
