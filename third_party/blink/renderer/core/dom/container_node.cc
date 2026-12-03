@@ -474,6 +474,13 @@ void ContainerNode::DidInsertNodeVector(
   Node* unchanged_previous =
       targets.size() > 0 ? targets[0]->previousSibling() : nullptr;
   for (const auto& target_node : targets) {
+    // ChildrenChanged() for an earlier target can run script (e.g. when `this`
+    // is a <script> element) that moves a later target elsewhere. Notifying
+    // `this` about a node that is no longer its child would clobber state that
+    // the node's new parent has set up.
+    if (target_node->parentNode() != this) {
+      continue;
+    }
     ChildrenChanged(ChildrenChange::ForInsertion(
         *target_node, unchanged_previous, next, ChildrenChangeSource::kAPI));
     SoftNavigationHeuristics::InsertedNode(target_node,
