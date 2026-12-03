@@ -18736,15 +18736,18 @@
             ],
             "experiments": [
                 {
-                    "name": "EnabledWithNetworkServiceDelegation",
+                    "name": "EnabledWithSkipUnnecessaryBuffering",
                     "params": {
-                        "off_main_thread": "network_service"
+                        "skip_unnecessary_buffering": "true"
                     },
                     "enable_features": [
                         "AllowPreloadingWithCSPMetaTag",
                         "ServiceWorkerOptimizeSubresourceLoadingWithoutFetchHandler",
                         "ServiceWorkerSyntheticResponse",
-                        "URLLoaderUseProvidedResponseBodyStream"
+                        "ServiceWorkerSyntheticResponseHeaderCheck"
+                    ],
+                    "disable_features": [
+                        "ServiceWorkerStaticRouterStartServiceWorker"
                     ]
                 }
             ]

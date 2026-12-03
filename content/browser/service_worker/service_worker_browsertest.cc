@@ -8691,7 +8691,12 @@ class ServiceWorkerStaticRouterBrowserTest : public ServiceWorkerBrowserTest {
     kRaceNetworkAndFetch,
   };
 
-  ServiceWorkerStaticRouterBrowserTest() = default;
+  ServiceWorkerStaticRouterBrowserTest() {
+    // Explicitly enable automatic worker startup because tests in this fixture
+    // assert that behavior even when field trial configs disable the feature.
+    feature_list_.InitAndEnableFeature(
+        features::kServiceWorkerStaticRouterStartServiceWorker);
+  }
   ~ServiceWorkerStaticRouterBrowserTest() override = default;
 
   void SetUpOnMainThread() override {
@@ -8879,6 +8884,7 @@ class ServiceWorkerStaticRouterBrowserTest : public ServiceWorkerBrowserTest {
     request_log_[request.relative_url].push_back(request);
   }
 
+  base::test::ScopedFeatureList feature_list_;
   std::map<std::string, std::vector<net::test_server::HttpRequest>>
       request_log_;
   scoped_refptr<ServiceWorkerVersion> active_version_;
