@@ -247,7 +247,6 @@ per-file third_party/mutter/src=*
 per-file third_party/nasm=*
 per-file third_party/nearby/src=*
 per-file third_party/neon_2_sse/src=*
-per-file third_party/netty4/src=*
 per-file third_party/nlohmann_json/src=*
 per-file third_party/oak/src=*
 per-file third_party/openh264/src=*

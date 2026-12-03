@@ -447,10 +447,6 @@
 [submodule "third_party/neon_2_sse/src"]
 	path = third_party/neon_2_sse/src
 	url = https://chromium.googlesource.com/external/github.com/intel/ARM_NEON_2_x86_SSE
-[submodule "third_party/netty4/src"]
-	path = third_party/netty4/src
-	url = https://chromium.googlesource.com/external/netty4
-	gclient-condition = checkout_android
 [submodule "third_party/openh264/src"]
 	path = third_party/openh264/src
 	url = https://chromium.googlesource.com/external/github.com/cisco/openh264
