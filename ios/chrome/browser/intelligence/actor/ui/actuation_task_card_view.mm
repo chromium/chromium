@@ -114,6 +114,15 @@ const NSTimeInterval kCollapseAnimationDuration = 0.45;
   return _subtitleLabel.text;
 }
 
+- (void)setAttributedSubtitle:(NSAttributedString*)attributedSubtitle {
+  _subtitleLabel.attributedText = attributedSubtitle;
+  _subtitleLabel.hidden = (attributedSubtitle.length == 0);
+}
+
+- (NSAttributedString*)attributedSubtitle {
+  return _subtitleLabel.attributedText;
+}
+
 - (void)setCollapsed:(BOOL)collapsed {
   [self setCollapsed:collapsed animated:NO];
 }

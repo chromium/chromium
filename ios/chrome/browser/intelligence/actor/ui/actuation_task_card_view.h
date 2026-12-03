@@ -41,8 +41,12 @@ inline constexpr NSString* const
 // Optional top-left header icon image.
 @property(nonatomic, strong) UIImage* headerIcon;
 
-// Optional subtitle text below the top header row.
+// Optional subtitle text below the top header row, replacing
+// `attributedSubtitle`.
 @property(nonatomic, copy) NSString* subtitle;
+
+// Optional subtitle as attributed text, replacing `subtitle`.
+@property(nonatomic, copy) NSAttributedString* attributedSubtitle;
 
 // Enables or disables the top-right collapsible chevron button.
 @property(nonatomic, assign, readonly, getter=isCollapsible) BOOL collapsible;
