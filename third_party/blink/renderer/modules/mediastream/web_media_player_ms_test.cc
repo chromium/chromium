@@ -25,6 +25,8 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "cc/layers/layer.h"
+#include "components/viz/test/test_context_provider.h"
+#include "components/viz/test/test_raster_interface.h"
 #include "gpu/command_buffer/client/client_shared_image.h"
 #include "gpu/command_buffer/client/test_shared_image_interface.h"
 #include "media/base/media_content_type.h"
@@ -731,6 +733,41 @@ class WebMediaPlayerMSTest
       std::vector<base::TimeTicks>* wall_clock_times);
 
   void RunCompositorTaskRunner();
+
+  void EnqueueMappableGpuFrame() {
+    InitializeWebMediaPlayerMS();
+    LoadAndGetFrameProvider(false);
+
+    const gfx::Size frame_size(320, 240);
+    auto shared_image = test_sii_->CreateSharedImage(
+        {viz::MultiPlaneFormat::kNV12, frame_size, gfx::ColorSpace(),
+         gpu::SharedImageUsageSet(gpu::SHARED_IMAGE_USAGE_CPU_WRITE_ONLY |
+                                  gpu::SHARED_IMAGE_USAGE_DISPLAY_READ |
+                                  gpu::SHARED_IMAGE_USAGE_RASTER_READ),
+         "WebMediaPlayerMSTest"},
+        gpu::kNullSurfaceHandle, gfx::BufferUsage::GPU_READ);
+    auto gpu_frame = media::VideoFrame::WrapMappableSharedImage(
+        std::move(shared_image), test_sii_->GenVerifiedSyncToken(),
+        base::NullCallback(), gfx::Rect(frame_size), frame_size,
+        base::TimeDelta());
+
+    compositor_->SetVideoFrameProviderClient(submitter_ptr_);
+    compositor_->EnqueueFrame(std::move(gpu_frame), /*is_copy=*/false);
+    RunCompositorTaskRunner();
+  }
+
+  void ShutdownPlayerAndWaitForCompositorDestruction(
+      bool& compositor_destroyed) {
+    base::RunLoop destroy_loop;
+    EXPECT_CALL(*submitter_ptr_, StopUsingProvider()).WillOnce([&]() {
+      compositor_destroyed = true;
+      destroy_loop.Quit();
+    });
+    compositor_ = nullptr;
+    player_->Shutdown();
+    player_.reset();
+    destroy_loop.Run();
+  }
 
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
@@ -1848,39 +1885,73 @@ TEST_P(WebMediaPlayerMSTest,
     base::OnceClosure on_query_;
   };
 
-  InitializeWebMediaPlayerMS();
-  LoadAndGetFrameProvider(false);
-
-  const gfx::Size frame_size(320, 240);
-  auto shared_image = test_sii_->CreateSharedImage(
-      {viz::MultiPlaneFormat::kNV12, frame_size, gfx::ColorSpace(),
-       gpu::SharedImageUsageSet(gpu::SHARED_IMAGE_USAGE_CPU_WRITE_ONLY |
-                                gpu::SHARED_IMAGE_USAGE_DISPLAY_READ),
-       "WebMediaPlayerMSTest"},
-      gpu::kNullSurfaceHandle, gfx::BufferUsage::GPU_READ);
-  auto gpu_frame = media::VideoFrame::WrapMappableSharedImage(
-      std::move(shared_image), test_sii_->GenVerifiedSyncToken(),
-      base::NullCallback(), gfx::Rect(frame_size), frame_size,
-      base::TimeDelta());
-
-  compositor_->SetVideoFrameProviderClient(submitter_ptr_);
-  compositor_->EnqueueFrame(std::move(gpu_frame), /*is_copy=*/false);
-  RunCompositorTaskRunner();
+  EnqueueMappableGpuFrame();
 
   bool compositor_destroyed = false;
   ScopedTestingPlatformSupport<ContextProviderTestingPlatform,
                                base::OnceClosure>
       platform(base::BindLambdaForTesting([&]() {
-        base::RunLoop destroy_loop;
-        EXPECT_CALL(*submitter_ptr_, StopUsingProvider()).WillOnce([&]() {
-          compositor_destroyed = true;
-          destroy_loop.Quit();
-        });
-        compositor_ = nullptr;
-        player_->Shutdown();
-        player_.reset();
-        destroy_loop.Run();
+        ShutdownPlayerAndWaitForCompositorDestruction(compositor_destroyed);
       }));
+
+  compositor_->ReplaceCurrentFrameWithACopy();
+  EXPECT_TRUE(compositor_destroyed);
+}
+
+TEST_P(WebMediaPlayerMSTest,
+       ReplaceCurrentFrameWithACopyHandlesPlayerShutdownDuringRasterCopy) {
+  class ShutdownOnCopyRasterInterface : public viz::TestRasterInterface {
+   public:
+    explicit ShutdownOnCopyRasterInterface(base::OnceClosure on_copy)
+        : on_copy_(std::move(on_copy)) {}
+
+    void CopySharedImage(const gpu::Mailbox& source_mailbox,
+                         const gpu::Mailbox& dest_mailbox,
+                         GLint xoffset,
+                         GLint yoffset,
+                         GLint x,
+                         GLint y,
+                         GLsizei width,
+                         GLsizei height) override {
+      if (on_copy_) {
+        std::move(on_copy_).Run();
+      }
+    }
+
+   private:
+    base::OnceClosure on_copy_;
+  };
+
+  class ContextProviderTestingPlatform : public TestingPlatformSupport {
+   public:
+    explicit ContextProviderTestingPlatform(
+        scoped_refptr<viz::RasterContextProvider> provider)
+        : provider_(std::move(provider)) {}
+
+    scoped_refptr<viz::RasterContextProvider> SharedMainThreadContextProvider()
+        override {
+      return provider_;
+    }
+
+   private:
+    scoped_refptr<viz::RasterContextProvider> provider_;
+  };
+
+  EnqueueMappableGpuFrame();
+
+  bool compositor_destroyed = false;
+  auto raster_interface = std::make_unique<ShutdownOnCopyRasterInterface>(
+      base::BindLambdaForTesting([&]() {
+        ShutdownPlayerAndWaitForCompositorDestruction(compositor_destroyed);
+      }));
+  auto context_provider =
+      viz::TestContextProvider::CreateRaster(std::move(raster_interface));
+  ASSERT_EQ(context_provider->BindToCurrentSequence(),
+            gpu::ContextResult::kSuccess);
+
+  ScopedTestingPlatformSupport<ContextProviderTestingPlatform,
+                               scoped_refptr<viz::RasterContextProvider>>
+      platform(std::move(context_provider));
 
   compositor_->ReplaceCurrentFrameWithACopy();
   EXPECT_TRUE(compositor_destroyed);
