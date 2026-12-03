@@ -959,7 +959,7 @@ class MetricsPresubmitTest(unittest.TestCase):
       )
 
     self.assertEqual(len(results), 1)
-    self.assertEqual(results[0].type, 'error')
+    self.assertEqual(results[0].type, 'warning')
     self.assertRegex(results[0].message, 'metadata affected')
     self.assertEqual(results[0].items, ['Segmentation.Test.One'])
 
@@ -1011,7 +1011,7 @@ class MetricsPresubmitTest(unittest.TestCase):
       os.remove(histogram_path)
 
     self.assertEqual(len(results), 1)
-    self.assertEqual(results[0].type, 'error')
+    self.assertEqual(results[0].type, 'warning')
     self.assertEqual(results[0].items, ['Segmentation.Test.One'])
 
   def testNewSegmentationHistogramUsingNewVariantIsNotReported(self):

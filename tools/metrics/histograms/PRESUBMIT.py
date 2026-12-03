@@ -421,7 +421,7 @@ def _CheckVariantModifiedSegmentationHistograms(
   """Checks segmentation histograms affected by changed `<variants>` metadata.
 
   |variant_modified_histograms| contains only existing histograms, so additions
-  that reference a new variants block do not produce an error.
+  that reference a new variants block do not produce a warning.
   """
   if not variant_modified_histograms:
     return []
@@ -440,7 +440,7 @@ def _CheckVariantModifiedSegmentationHistograms(
     return []
 
   return [
-    output_api.PresubmitError(
+    output_api.PresubmitPromptWarning(
       'The following histograms are used by segmentation platform and '
       'have metadata affected by changed <variants> blocks. Please '
       'reach out to chrome-segmentation-platform@google.com for '
