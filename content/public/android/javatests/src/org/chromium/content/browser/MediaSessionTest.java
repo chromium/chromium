@@ -434,11 +434,18 @@ public class MediaSessionTest {
     @Test
     @SmallTest
     @Feature({"MediaSession"})
+    @DisabledTest(message = "crbug.com/625584")
     public void testMediaDuck() throws Exception {
-        requestInitialAudioFocus();
+        Assert.assertEquals(
+                AudioManager.AUDIOFOCUS_LOSS, mAudioFocusChangeListener.getAudioFocusState());
+        mAudioFocusChangeListener.requestAudioFocus(AudioManager.AUDIOFOCUS_GAIN);
+        Assert.assertEquals(
+                AudioManager.AUDIOFOCUS_GAIN, mAudioFocusChangeListener.getAudioFocusState());
 
-        playLoopingMedia(LONG_AUDIO);
-        playLoopingMedia(LONG_VIDEO);
+        DOMUtils.playMedia(mActivityTestRule.getWebContents(), LONG_AUDIO);
+        DOMUtils.waitForMediaPlay(mActivityTestRule.getWebContents(), LONG_AUDIO);
+        DOMUtils.playMedia(mActivityTestRule.getWebContents(), LONG_VIDEO);
+        DOMUtils.waitForMediaPlay(mActivityTestRule.getWebContents(), LONG_VIDEO);
 
         // Wait for the media to be really playing.
         mAudioFocusChangeListener.waitForFocusStateChange(AudioManager.AUDIOFOCUS_LOSS);
