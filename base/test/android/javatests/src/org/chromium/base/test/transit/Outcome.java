@@ -84,9 +84,7 @@ public class Outcome<R extends @Nullable Object> {
      */
     public static <StationT extends Station<?>> Outcome<StationT> hopOnAt(
             Activity activity, StationT station) {
-        Outcome<StationT> outcome = enter(station);
-        outcome.mHopOnActivity = activity;
-        return outcome;
+        return enter(station).hoppingOnAt(activity);
     }
 
     /**
@@ -174,6 +172,18 @@ public class Outcome<R extends @Nullable Object> {
         assert mDestination != null : "A new Station needs to be entered in the new task";
         assert mHopOnActivity == null : "Hopping on cannot be combined with a new task";
         mInNewTask = true;
+        return this;
+    }
+
+    /**
+     * Hop on Public Transit at the destination Station in |activity|, without an origin Station.
+     * Same as {@link #hopOnAt(Activity, Station)}, for an Outcome created elsewhere, e.g. by a page
+     * Builder.
+     */
+    public Outcome<R> hoppingOnAt(Activity activity) {
+        assert mDestination != null : "A Station needs to be entered to hop on";
+        assert !mInNewTask : "Hopping on cannot be combined with a new task";
+        mHopOnActivity = activity;
         return this;
     }
 
