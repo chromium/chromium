@@ -35,7 +35,6 @@ import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntent
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.browserservices.intents.WebappIntentUtils;
 import org.chromium.chrome.browser.customtabs.BaseCustomTabActivity;
-import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.CustomTabLocator;
 import org.chromium.chrome.browser.customtabs.content.WebAppLaunchHandler;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
@@ -298,9 +297,8 @@ public class WebappLauncherActivity extends Activity {
             Activity launchingActivity, Intent intent, LaunchData launchData) {
         Intent launchIntent = createIntentToLaunchForWebapp(intent, launchData);
 
-        // Strip spoofed extra
-        IntentUtils.safeRemoveExtra(
-                launchIntent, CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
+        // Strip internal verified-data tokens so external callers cannot supply or replay them.
+        WebAppLaunchHandler.stripVerifiedDataTokens(launchIntent);
 
         // Stash verified share data if present
         if (launchData.isForWebApk && isShareIntent(intent)) {

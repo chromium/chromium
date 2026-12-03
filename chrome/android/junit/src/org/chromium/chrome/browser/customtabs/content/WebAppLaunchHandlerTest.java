@@ -50,6 +50,7 @@ import androidx.browser.trusted.LaunchHandlerClientMode;
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 import androidx.browser.trusted.sharing.ShareData;
 
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -83,6 +84,7 @@ import org.chromium.url.JUnitTestGURLs;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -222,6 +224,11 @@ public class WebAppLaunchHandlerTest {
 
         packageInfo.providers = new ProviderInfo[] {fileProvider, exactProvider};
         shadowOf(pm).installPackage(packageInfo);
+    }
+
+    @After
+    public void tearDown() {
+        WebAppLaunchHandler.clearVerifiedDataForTesting();
     }
 
     @Test
@@ -871,12 +878,8 @@ public class WebAppLaunchHandlerTest {
         mExpectedCanWriteList = new boolean[] {true};
 
         Intent intent = new Intent();
-        FileHandlingData verifiedData = new FileHandlingData(Arrays.asList(authorizedUri));
-        intent.putExtra(
-                CustomTabIntentDataProvider.EXTRA_VERIFIED_FILE_HANDLING_DATA,
-                verifiedData.toBundle());
-        intent.putExtra(
-                CustomTabIntentDataProvider.EXTRA_VERIFIED_FILE_CAN_WRITE, new boolean[] {true});
+        WebAppLaunchHandler.stashVerifiedFileHandlingDataForTesting(
+                intent, Arrays.asList(authorizedUri), new boolean[] {true});
 
         // Deny URI permission to prove we use the stashed data instead.
         mActivity.denyUriPermission(authorizedUri);
@@ -1033,8 +1036,7 @@ public class WebAppLaunchHandlerTest {
         Intent intent = new Intent();
         Uri fileUri = Uri.parse("content://com.example/file.jpg");
         ShareData verifiedData = new ShareData("title", "text", Arrays.asList(fileUri));
-        intent.putExtra(
-                CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA, verifiedData.toBundle());
+        WebAppLaunchHandler.stashVerifiedShareDataForTesting(intent, verifiedData);
 
         CustomTabIntentDataProvider dataProvider = mock(CustomTabIntentDataProvider.class);
         when(dataProvider.getIntent()).thenReturn(intent);
@@ -1213,16 +1215,12 @@ public class WebAppLaunchHandlerTest {
         mActivity.setUriPermission(internalUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
         Intent targetIntent = new Intent();
-        targetIntent.putExtra(
-                CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA,
-                new ShareData("sample_title", "sample_text", Arrays.asList(internalUri))
-                        .toBundle());
+        WebAppLaunchHandler.stashVerifiedShareDataForTesting(
+                targetIntent,
+                new ShareData("sample_title", "sample_text", Arrays.asList(internalUri)));
         WebAppLaunchHandler.copyShareDataPermissions(mActivity, sourceIntent, targetIntent);
 
-        Bundle resultBundle =
-                targetIntent.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
-        Assert.assertNotNull(resultBundle);
-        ShareData result = ShareData.fromBundle(resultBundle);
+        ShareData result = WebAppLaunchHandler.getVerifiedShareDataForTesting(targetIntent);
         Assert.assertNotNull(result);
         Assert.assertEquals(1, result.uris.size());
         Assert.assertEquals(validUri, result.uris.get(0));
@@ -1254,9 +1252,7 @@ public class WebAppLaunchHandlerTest {
     }
 
     private static @Nullable ShareData getVerifiedShareData(Intent intent) {
-        Bundle bundle =
-                intent.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
-        return bundle == null ? null : ShareData.fromBundle(bundle);
+        return WebAppLaunchHandler.getVerifiedShareDataForTesting(intent);
     }
 
     @Test
@@ -1370,10 +1366,7 @@ public class WebAppLaunchHandlerTest {
         WebAppLaunchHandler.copyShareDataPermissionsForWebApk(
                 mActivity, sourceIntent, targetIntent, TEST_PACKAGE_NAME);
 
-        Bundle resultBundle =
-                targetIntent.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
-        Assert.assertNotNull(resultBundle);
-        ShareData result = ShareData.fromBundle(resultBundle);
+        ShareData result = WebAppLaunchHandler.getVerifiedShareDataForTesting(targetIntent);
         Assert.assertNotNull(result);
         Assert.assertEquals(1, result.uris.size());
         Assert.assertEquals(validUri, result.uris.get(0));
@@ -1393,10 +1386,7 @@ public class WebAppLaunchHandlerTest {
         WebAppLaunchHandler.copyShareDataPermissionsForWebApk(
                 mActivity, sourceIntent, targetIntent, TEST_PACKAGE_NAME);
 
-        Bundle resultBundle =
-                targetIntent.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
-        Assert.assertNotNull(resultBundle);
-        ShareData result = ShareData.fromBundle(resultBundle);
+        ShareData result = WebAppLaunchHandler.getVerifiedShareDataForTesting(targetIntent);
         Assert.assertNotNull(result);
         Assert.assertTrue(result.uris.isEmpty());
     }
@@ -1419,10 +1409,7 @@ public class WebAppLaunchHandlerTest {
         WebAppLaunchHandler.copyShareDataPermissionsForWebApk(
                 mActivity, sourceIntent, targetIntent, TEST_PACKAGE_NAME);
 
-        Bundle resultBundle =
-                targetIntent.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
-        Assert.assertNotNull(resultBundle);
-        ShareData result = ShareData.fromBundle(resultBundle);
+        ShareData result = WebAppLaunchHandler.getVerifiedShareDataForTesting(targetIntent);
         Assert.assertNotNull(result);
         Assert.assertEquals(1, result.uris.size());
         Assert.assertEquals(authorizedUri, result.uris.get(0));
@@ -1438,14 +1425,38 @@ public class WebAppLaunchHandlerTest {
         WebAppLaunchHandler.copyShareDataPermissionsForWebApk(
                 mActivity, sourceIntent, targetIntent, TEST_PACKAGE_NAME);
 
-        Bundle resultBundle =
-                targetIntent.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
-        Assert.assertNotNull(resultBundle);
-        ShareData result = ShareData.fromBundle(resultBundle);
-        Assert.assertNotNull(result);
-        Assert.assertEquals("Shared Title", result.title);
-        Assert.assertEquals("Shared Text", result.text);
-        Assert.assertTrue(result.uris == null || result.uris.isEmpty());
+        Assert.assertFalse(
+                targetIntent.hasExtra(WebAppLaunchHandler.EXTRA_VERIFIED_SHARE_DATA_TOKEN));
+        Assert.assertNull(WebAppLaunchHandler.getVerifiedShareDataForTesting(targetIntent));
+    }
+
+    @Test
+    public void testCopyShareDataPermissions_TextOnlyNotStashed() {
+        for (ShareData textOnlyData :
+                new ShareData[] {
+                    new ShareData("title", "text", null),
+                    new ShareData("title", "text", new ArrayList<>())
+                }) {
+            Intent sourceIntent = new Intent();
+            sourceIntent.putExtra(CustomTabsIntent.EXTRA_SESSION, mock(IBinder.class));
+            sourceIntent.putExtra(
+                    TrustedWebActivityIntentBuilder.EXTRA_SHARE_DATA, textOnlyData.toBundle());
+
+            Intent targetIntent = new Intent();
+            WebAppLaunchHandler.copyShareDataPermissions(mActivity, sourceIntent, targetIntent);
+
+            Assert.assertFalse(
+                    targetIntent.hasExtra(WebAppLaunchHandler.EXTRA_VERIFIED_SHARE_DATA_TOKEN));
+            Assert.assertNull(WebAppLaunchHandler.getVerifiedShareDataForTesting(targetIntent));
+
+            CustomTabIntentDataProvider dataProvider = mock(CustomTabIntentDataProvider.class);
+            when(dataProvider.getIntent()).thenReturn(targetIntent);
+            when(dataProvider.getShareData()).thenReturn(textOnlyData);
+            ShareData filtered =
+                    WebAppLaunchHandler.filterShareData(
+                            dataProvider, mActivity, /* caller= */ null);
+            Assert.assertSame(textOnlyData, filtered);
+        }
     }
 
     @Test
@@ -1458,10 +1469,7 @@ public class WebAppLaunchHandlerTest {
         WebAppLaunchHandler.copyShareDataPermissionsForWebApk(
                 mActivity, sourceIntent, targetIntent, "unknown.pkg");
 
-        Bundle resultBundle =
-                targetIntent.getBundleExtra(CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
-        Assert.assertNotNull(resultBundle);
-        ShareData result = ShareData.fromBundle(resultBundle);
+        ShareData result = WebAppLaunchHandler.getVerifiedShareDataForTesting(targetIntent);
         Assert.assertNotNull(result);
         Assert.assertTrue(result.uris.isEmpty());
     }
@@ -1489,23 +1497,17 @@ public class WebAppLaunchHandlerTest {
         mActivity.setUriPermission(internalUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
         Intent targetIntent = new Intent();
-        targetIntent.putExtra(
-                CustomTabIntentDataProvider.EXTRA_VERIFIED_FILE_HANDLING_DATA,
-                new FileHandlingData(Arrays.asList(internalUri)).toBundle());
+        WebAppLaunchHandler.stashVerifiedFileHandlingDataForTesting(
+                targetIntent, Arrays.asList(internalUri), new boolean[] {true});
         WebAppLaunchHandler.copyFilePermissions(mActivity, sourceIntent, targetIntent);
 
-        Bundle resultBundle =
-                targetIntent.getBundleExtra(
-                        CustomTabIntentDataProvider.EXTRA_VERIFIED_FILE_HANDLING_DATA);
-        Assert.assertNotNull(resultBundle);
-        FileHandlingData result = FileHandlingData.fromBundle(resultBundle);
+        FileHandlingData result =
+                WebAppLaunchHandler.getVerifiedFileHandlingDataForTesting(targetIntent);
         Assert.assertNotNull(result);
         Assert.assertEquals(1, result.uris.size());
         Assert.assertEquals(validUri, result.uris.get(0));
 
-        boolean[] canWrite =
-                targetIntent.getBooleanArrayExtra(
-                        CustomTabIntentDataProvider.EXTRA_VERIFIED_FILE_CAN_WRITE);
+        boolean[] canWrite = WebAppLaunchHandler.getVerifiedFileCanWriteForTesting(targetIntent);
         Assert.assertNotNull(canWrite);
         Assert.assertEquals(1, canWrite.length);
         Assert.assertTrue(canWrite[0]);
@@ -1730,16 +1732,405 @@ public class WebAppLaunchHandlerTest {
 
     private static void assertVerifiedSingleFile(
             Intent targetIntent, Uri expectedUri, boolean expectedCanWrite) {
-        Bundle bundle =
-                targetIntent.getBundleExtra(
-                        CustomTabIntentDataProvider.EXTRA_VERIFIED_FILE_HANDLING_DATA);
-        Assert.assertNotNull(bundle);
-        FileHandlingData result = FileHandlingData.fromBundle(bundle);
+        FileHandlingData result =
+                WebAppLaunchHandler.getVerifiedFileHandlingDataForTesting(targetIntent);
+        Assert.assertNotNull(result);
         Assert.assertEquals(Arrays.asList(expectedUri), result.uris);
-        boolean[] canWrite =
-                targetIntent.getBooleanArrayExtra(
-                        CustomTabIntentDataProvider.EXTRA_VERIFIED_FILE_CAN_WRITE);
+        boolean[] canWrite = WebAppLaunchHandler.getVerifiedFileCanWriteForTesting(targetIntent);
         Assert.assertArrayEquals(new boolean[] {expectedCanWrite}, canWrite);
+    }
+
+    @Test
+    public void testFilterShareData_ForgedTokenFailsClosed() {
+        Uri internalUri =
+                Uri.parse(
+                        "content://"
+                                + ContextUtils.getApplicationContext().getPackageName()
+                                + ".FileProvider/net_export/sample.txt");
+        Uri unauthorizedUri = Uri.parse("content://com.victim/secret.pdf");
+        Uri validUri = Uri.parse("content://com.example/valid.jpg");
+
+        Intent intent = new Intent();
+        intent.putExtra(WebAppLaunchHandler.EXTRA_VERIFIED_SHARE_DATA_TOKEN, "forged-share-token");
+
+        ShareData rawData =
+                new ShareData(
+                        "title", "text", Arrays.asList(internalUri, unauthorizedUri, validUri));
+        CustomTabIntentDataProvider dataProvider = mock(CustomTabIntentDataProvider.class);
+        when(dataProvider.getIntent()).thenReturn(intent);
+        when(dataProvider.getShareData()).thenReturn(rawData);
+        when(dataProvider.getSession()).thenReturn(mSessionHolder);
+
+        mActivity.setUriPermission(internalUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        mActivity.denyUriPermission(unauthorizedUri);
+        mActivity.setUriPermission(validUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+        // Even though validUri is permitted for the session UID, a forged token extra must fail
+        // closed and drop all URIs while preserving title/text.
+        ShareData result =
+                WebAppLaunchHandler.filterShareData(dataProvider, mActivity, /* caller= */ null);
+        Assert.assertNotNull(result);
+        Assert.assertEquals("title", result.title);
+        Assert.assertEquals("text", result.text);
+        Assert.assertTrue(result.uris.isEmpty());
+    }
+
+    @Test
+    public void testFileHandling_ForgedTokenFailsClosed() {
+        Uri authorizedUri = Uri.parse("content://com.example/authorized.txt");
+
+        Intent intent = new Intent();
+        intent.putExtra(
+                WebAppLaunchHandler.EXTRA_VERIFIED_FILE_HANDLING_DATA_TOKEN, "forged-file-token");
+
+        // Even though authorizedUri is permitted for the session UID, a forged token extra must
+        // fail closed (NO_FILES) instead of falling back to UID-only checks.
+        mFileHandlingData = new FileHandlingData(Arrays.asList(authorizedUri));
+        mExpectedFileList = new String[0];
+        mExpectedCanWriteList = new boolean[0];
+        mActivity.setUriPermission(
+                authorizedUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+
+        doTestHandleIntent(
+                LaunchHandlerClientMode.AUTO,
+                INITIAL_URL,
+                /* expectedLoadUrl= */ false,
+                /* expectedNotifyQueue= */ true,
+                /* expectedVerificationSuccess= */ true,
+                /* hasSpeculativeNavigation= */ false,
+                intent,
+                /* isTrusted= */ false);
+    }
+
+    @Test
+    public void testLegacyRawVerifiedExtrasIgnored() {
+        Uri spoofedUri = Uri.parse("content://com.victim/spoofed.pdf");
+        Uri rawReadOnlyUri = Uri.parse("content://com.example/raw_readonly.txt");
+
+        // Legacy share extra must be ignored; raw ShareData is filtered instead.
+        Intent shareIntent = new Intent();
+        shareIntent.putExtra(
+                "org.chromium.chrome.browser.customtabs.EXTRA_VERIFIED_SHARE_DATA",
+                new ShareData("spoofed", "spoofed", Arrays.asList(spoofedUri)).toBundle());
+        CustomTabIntentDataProvider shareProvider = mock(CustomTabIntentDataProvider.class);
+        when(shareProvider.getIntent()).thenReturn(shareIntent);
+        when(shareProvider.getShareData())
+                .thenReturn(new ShareData("raw", "raw", Arrays.asList(spoofedUri)));
+        when(shareProvider.getSession()).thenReturn(mSessionHolder);
+        mActivity.denyUriPermission(spoofedUri);
+
+        ShareData shareResult =
+                WebAppLaunchHandler.filterShareData(shareProvider, mActivity, /* caller= */ null);
+        Assert.assertNotNull(shareResult);
+        Assert.assertEquals("raw", shareResult.title);
+        Assert.assertTrue(shareResult.uris.isEmpty());
+
+        // Legacy file-handling and canWrite extras must be ignored; raw FileHandlingData is
+        // filtered and write permissions are checked against the caller.
+        Intent fileIntent = new Intent();
+        fileIntent.putExtra(
+                "org.chromium.chrome.browser.customtabs.EXTRA_VERIFIED_FILE_HANDLING_DATA",
+                new FileHandlingData(Arrays.asList(spoofedUri)).toBundle());
+        fileIntent.putExtra(
+                "org.chromium.chrome.browser.customtabs.EXTRA_VERIFIED_FILE_CAN_WRITE",
+                new boolean[] {true});
+
+        mFileHandlingData = new FileHandlingData(Arrays.asList(spoofedUri, rawReadOnlyUri));
+        mExpectedFileList = new String[] {rawReadOnlyUri.toString()};
+        mExpectedCanWriteList = new boolean[] {false};
+        mActivity.setUriPermission(rawReadOnlyUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+        doTestHandleIntent(
+                LaunchHandlerClientMode.AUTO,
+                INITIAL_URL,
+                /* expectedLoadUrl= */ false,
+                /* expectedNotifyQueue= */ true,
+                /* expectedVerificationSuccess= */ true,
+                /* hasSpeculativeNavigation= */ false,
+                fileIntent,
+                /* isTrusted= */ false);
+    }
+
+    @Test
+    public void testVerifiedDataStores_BoundedEvictionFailsClosed() {
+        Uri unauthorizedUri = Uri.parse("content://com.victim/secret.pdf");
+        Uri authorizedUri = Uri.parse("content://com.example/authorized.txt");
+        mActivity.denyUriPermission(unauthorizedUri);
+        mActivity.setUriPermission(
+                authorizedUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+
+        // 1. Share data bounded eviction: evicted token fails closed even when raw URI is
+        // permitted by clientUid.
+        Intent oldestShareIntent = new Intent();
+        WebAppLaunchHandler.stashVerifiedShareDataForTesting(
+                oldestShareIntent,
+                new ShareData("spoofed", "spoofed", Arrays.asList(unauthorizedUri)));
+        Intent newestShareIntent = null;
+        for (int i = 0; i < WebAppLaunchHandler.MAX_VERIFIED_DATA_ENTRIES; i++) {
+            newestShareIntent = new Intent();
+            WebAppLaunchHandler.stashVerifiedShareDataForTesting(
+                    newestShareIntent, new ShareData("title_" + i, "text_" + i, new ArrayList<>()));
+        }
+
+        Assert.assertNull(WebAppLaunchHandler.getVerifiedShareDataForTesting(oldestShareIntent));
+        Assert.assertNotNull(WebAppLaunchHandler.getVerifiedShareDataForTesting(newestShareIntent));
+
+        CustomTabIntentDataProvider evictedShareProvider = mock(CustomTabIntentDataProvider.class);
+        when(evictedShareProvider.getIntent()).thenReturn(oldestShareIntent);
+        when(evictedShareProvider.getShareData())
+                .thenReturn(new ShareData("raw_title", "raw_text", Arrays.asList(authorizedUri)));
+        when(evictedShareProvider.getSession()).thenReturn(mSessionHolder);
+
+        ShareData evictedShareResult =
+                WebAppLaunchHandler.filterShareData(
+                        evictedShareProvider, mActivity, /* caller= */ null);
+        Assert.assertNotNull(evictedShareResult);
+        Assert.assertEquals("raw_title", evictedShareResult.title);
+        Assert.assertEquals("raw_text", evictedShareResult.text);
+        Assert.assertTrue(evictedShareResult.uris.isEmpty());
+
+        // 2. File handling data bounded eviction: evicted token fails closed (NO_FILES) even when
+        // raw URI is permitted by clientUid.
+        Intent oldestFileIntent = new Intent();
+        WebAppLaunchHandler.stashVerifiedFileHandlingDataForTesting(
+                oldestFileIntent, Arrays.asList(unauthorizedUri), new boolean[] {true});
+        Intent newestFileIntent = null;
+        for (int i = 0; i < WebAppLaunchHandler.MAX_VERIFIED_DATA_ENTRIES; i++) {
+            newestFileIntent = new Intent();
+            WebAppLaunchHandler.stashVerifiedFileHandlingDataForTesting(
+                    newestFileIntent,
+                    Arrays.asList(Uri.parse("content://com.example/" + i)),
+                    new boolean[] {false});
+        }
+
+        Assert.assertNull(
+                WebAppLaunchHandler.getVerifiedFileHandlingDataForTesting(oldestFileIntent));
+        Assert.assertNotNull(
+                WebAppLaunchHandler.getVerifiedFileHandlingDataForTesting(newestFileIntent));
+
+        mFileHandlingData = new FileHandlingData(Arrays.asList(authorizedUri));
+        mExpectedFileList = new String[0];
+        mExpectedCanWriteList = new boolean[0];
+        doTestHandleIntent(
+                LaunchHandlerClientMode.AUTO,
+                INITIAL_URL,
+                /* expectedLoadUrl= */ false,
+                /* expectedNotifyQueue= */ true,
+                /* expectedVerificationSuccess= */ true,
+                /* hasSpeculativeNavigation= */ false,
+                oldestFileIntent,
+                /* isTrusted= */ false);
+    }
+
+    @Test
+    public void testVerifiedTokens_NonStringExtrasFailClosedSafely() {
+        Uri authorizedUri = Uri.parse("content://com.example/authorized.txt");
+        mActivity.setUriPermission(
+                authorizedUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+
+        // Non-String share token fails closed safely without throwing.
+        Intent shareIntent = new Intent();
+        shareIntent.putExtra(WebAppLaunchHandler.EXTRA_VERIFIED_SHARE_DATA_TOKEN, 12345);
+        CustomTabIntentDataProvider shareProvider = mock(CustomTabIntentDataProvider.class);
+        when(shareProvider.getIntent()).thenReturn(shareIntent);
+        when(shareProvider.getShareData())
+                .thenReturn(new ShareData("title", "text", Arrays.asList(authorizedUri)));
+        when(shareProvider.getSession()).thenReturn(mSessionHolder);
+
+        ShareData shareResult =
+                WebAppLaunchHandler.filterShareData(shareProvider, mActivity, /* caller= */ null);
+        Assert.assertNotNull(shareResult);
+        Assert.assertEquals("title", shareResult.title);
+        Assert.assertEquals("text", shareResult.text);
+        Assert.assertTrue(shareResult.uris.isEmpty());
+
+        // Non-String file-handling token fails closed safely (NO_FILES) without throwing.
+        Intent fileIntent = new Intent();
+        fileIntent.putExtra(WebAppLaunchHandler.EXTRA_VERIFIED_FILE_HANDLING_DATA_TOKEN, 12345);
+        mFileHandlingData = new FileHandlingData(Arrays.asList(authorizedUri));
+        mExpectedFileList = new String[0];
+        mExpectedCanWriteList = new boolean[0];
+
+        doTestHandleIntent(
+                LaunchHandlerClientMode.AUTO,
+                INITIAL_URL,
+                /* expectedLoadUrl= */ false,
+                /* expectedNotifyQueue= */ true,
+                /* expectedVerificationSuccess= */ true,
+                /* hasSpeculativeNavigation= */ false,
+                fileIntent,
+                /* isTrusted= */ false);
+    }
+
+    @Test
+    public void testCopyShareDataPermissions_SameSourceAndTargetIntent_PreservesPreFreData() {
+        Uri uri = Uri.parse("content://com.example/shared.jpg");
+        Intent intent = createShareIntentToSelf(uri);
+        mActivity.setUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+        WebAppLaunchHandler.verifyShareDataBeforeFirstRun(mActivity, intent);
+        Assert.assertTrue(hasPreFreToken(intent));
+
+        mActivity.denyUriPermission(uri);
+        WebAppLaunchHandler.copyShareDataPermissions(mActivity, intent, intent);
+
+        Assert.assertFalse(hasPreFreToken(intent));
+        ShareData result = WebAppLaunchHandler.getVerifiedShareDataForTesting(intent);
+        Assert.assertNotNull(result);
+        Assert.assertEquals(Arrays.asList(uri), result.uris);
+    }
+
+    @Test
+    public void testFilterShareData_MutatingReturnedUrisDoesNotMutateStoredData() {
+        Uri uri = Uri.parse("content://com.example/shared.jpg");
+        Intent intent = new Intent();
+        List<Uri> callerUris = new ArrayList<>(Arrays.asList(uri));
+        WebAppLaunchHandler.stashVerifiedShareDataForTesting(
+                intent, new ShareData("title", "text", callerUris));
+
+        // Mutating the caller's list after stashing must not affect the stored entry.
+        callerUris.clear();
+        callerUris.add(Uri.parse("content://mutated/caller"));
+
+        // Mutating the list returned by the non-destructive peek helper must not affect the
+        // stored entry either.
+        ShareData peeked = WebAppLaunchHandler.getVerifiedShareDataForTesting(intent);
+        Assert.assertNotNull(peeked);
+        Assert.assertEquals(Arrays.asList(uri), peeked.uris);
+        peeked.uris.clear();
+        peeked.uris.add(Uri.parse("content://mutated/peeked"));
+
+        CustomTabIntentDataProvider dataProvider = mock(CustomTabIntentDataProvider.class);
+        when(dataProvider.getIntent()).thenReturn(intent);
+
+        ShareData consumed =
+                WebAppLaunchHandler.filterShareData(dataProvider, mActivity, /* caller= */ null);
+        Assert.assertNotNull(consumed);
+        Assert.assertEquals(Arrays.asList(uri), consumed.uris);
+    }
+
+    @Test
+    public void testFilterFileHandlingData_MutatingReturnedDataDoesNotMutateStoredData() {
+        Uri uri = Uri.parse("content://com.example/file.txt");
+        Intent intent = new Intent();
+        List<Uri> callerUris = new ArrayList<>(Arrays.asList(uri));
+        boolean[] callerCanWrite = new boolean[] {true};
+        WebAppLaunchHandler.stashVerifiedFileHandlingDataForTesting(
+                intent, callerUris, callerCanWrite);
+
+        // Mutating caller inputs after stashing must not affect the stored entry.
+        callerUris.clear();
+        callerUris.add(Uri.parse("content://mutated/caller"));
+        callerCanWrite[0] = false;
+
+        // Mutating objects returned by non-destructive peek helpers must not affect the stored
+        // entry either.
+        FileHandlingData firstData =
+                WebAppLaunchHandler.getVerifiedFileHandlingDataForTesting(intent);
+        boolean[] firstCanWrite = WebAppLaunchHandler.getVerifiedFileCanWriteForTesting(intent);
+        Assert.assertNotNull(firstData);
+        Assert.assertNotNull(firstCanWrite);
+        Assert.assertEquals(Arrays.asList(uri), firstData.uris);
+        Assert.assertArrayEquals(new boolean[] {true}, firstCanWrite);
+        firstData.uris.clear();
+        firstData.uris.add(Uri.parse("content://mutated/evil"));
+        firstCanWrite[0] = false;
+
+        mExpectedFileList = new String[] {uri.toString()};
+        mExpectedCanWriteList = new boolean[] {true};
+        doTestHandleIntent(
+                LaunchHandlerClientMode.AUTO,
+                INITIAL_URL,
+                /* expectedLoadUrl= */ false,
+                /* expectedNotifyQueue= */ true,
+                /* expectedVerificationSuccess= */ true,
+                /* hasSpeculativeNavigation= */ false,
+                intent,
+                /* isTrusted= */ false);
+    }
+
+    @Test
+    public void testFilterShareData_TokenIsSingleUse() {
+        Uri stashedUri = Uri.parse("content://com.example/stashed.jpg");
+        Uri rawAuthorizedUri = Uri.parse("content://com.example/raw_authorized.jpg");
+        mActivity.denyUriPermission(stashedUri);
+        mActivity.setUriPermission(rawAuthorizedUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+        Intent intent = new Intent();
+        WebAppLaunchHandler.stashVerifiedShareDataForTesting(
+                intent, new ShareData("stashed_title", "stashed_text", Arrays.asList(stashedUri)));
+
+        CustomTabIntentDataProvider dataProvider = mock(CustomTabIntentDataProvider.class);
+        when(dataProvider.getIntent()).thenReturn(intent);
+        when(dataProvider.getShareData())
+                .thenReturn(
+                        new ShareData("raw_title", "raw_text", Arrays.asList(rawAuthorizedUri)));
+        when(dataProvider.getSession()).thenReturn(mSessionHolder);
+
+        // First call consumes and returns the stashed verified entry.
+        ShareData first =
+                WebAppLaunchHandler.filterShareData(dataProvider, mActivity, /* caller= */ null);
+        Assert.assertNotNull(first);
+        Assert.assertEquals("stashed_title", first.title);
+        Assert.assertEquals("stashed_text", first.text);
+        Assert.assertEquals(Arrays.asList(stashedUri), first.uris);
+        Assert.assertNull(WebAppLaunchHandler.getVerifiedShareDataForTesting(intent));
+
+        // Second call with the same intent must fail closed instead of falling back to UID checks.
+        ShareData second =
+                WebAppLaunchHandler.filterShareData(dataProvider, mActivity, /* caller= */ null);
+        Assert.assertNotNull(second);
+        Assert.assertEquals("raw_title", second.title);
+        Assert.assertEquals("raw_text", second.text);
+        Assert.assertTrue(second.uris.isEmpty());
+    }
+
+    @Test
+    public void testFilterFileHandlingData_TokenIsSingleUse() {
+        Uri stashedUri = Uri.parse("content://com.example/stashed.txt");
+        Uri rawAuthorizedUri = Uri.parse("content://com.example/raw_authorized.txt");
+        mActivity.denyUriPermission(stashedUri);
+        mActivity.setUriPermission(
+                rawAuthorizedUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+
+        Intent intent = new Intent();
+        WebAppLaunchHandler.stashVerifiedFileHandlingDataForTesting(
+                intent, Arrays.asList(stashedUri), new boolean[] {true});
+
+        // First call consumes and returns the stashed verified entry.
+        mFileHandlingData = new FileHandlingData(Arrays.asList(rawAuthorizedUri));
+        mExpectedFileList = new String[] {stashedUri.toString()};
+        mExpectedCanWriteList = new boolean[] {true};
+        doTestHandleIntent(
+                LaunchHandlerClientMode.AUTO,
+                INITIAL_URL,
+                /* expectedLoadUrl= */ false,
+                /* expectedNotifyQueue= */ true,
+                /* expectedVerificationSuccess= */ true,
+                /* hasSpeculativeNavigation= */ false,
+                intent,
+                /* isTrusted= */ false);
+
+        Assert.assertNull(WebAppLaunchHandler.getVerifiedFileHandlingDataForTesting(intent));
+        Assert.assertNull(WebAppLaunchHandler.getVerifiedFileCanWriteForTesting(intent));
+
+        // Second call with the same intent must fail closed (NO_FILES) instead of falling back to
+        // UID checks.
+        mExpectedFileList = new String[0];
+        mExpectedCanWriteList = new boolean[0];
+        doTestHandleIntent(
+                LaunchHandlerClientMode.AUTO,
+                INITIAL_URL,
+                /* expectedLoadUrl= */ false,
+                /* expectedNotifyQueue= */ true,
+                /* expectedVerificationSuccess= */ true,
+                /* hasSpeculativeNavigation= */ false,
+                intent,
+                /* isTrusted= */ false);
     }
 
     private Uri registerExternalProvider(

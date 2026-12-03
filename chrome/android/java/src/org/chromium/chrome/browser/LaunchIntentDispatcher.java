@@ -460,13 +460,10 @@ public class LaunchIntentDispatcher {
             return false;
         }
 
-        // Strip internal verified extras from incoming client intent so that they cannot be
-        // spoofed.
-        IntentUtils.safeRemoveExtra(mIntent, CustomTabIntentDataProvider.EXTRA_VERIFIED_SHARE_DATA);
-        IntentUtils.safeRemoveExtra(
-                mIntent, CustomTabIntentDataProvider.EXTRA_VERIFIED_FILE_HANDLING_DATA);
-        IntentUtils.safeRemoveExtra(
-                mIntent, CustomTabIntentDataProvider.EXTRA_VERIFIED_FILE_CAN_WRITE);
+        // Strip internal verified-data tokens from incoming client intent. Even if stripping is
+        // bypassed (e.g., via pre-Android 13 Parcel mismatch), consumers only honor tokens present
+        // in WebAppLaunchHandler's in-process store.
+        WebAppLaunchHandler.stripVerifiedDataTokens(mIntent);
 
         if (!clearTopIntentsForCustomTabsEnabled(mIntent)) {
             // The old way of delivering intents relies on calling the activity directly via a
