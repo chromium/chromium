@@ -28,7 +28,10 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Handler;
 import android.view.ContextThemeWrapper;
 import android.view.KeyEvent;
@@ -47,9 +50,12 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowBuild;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.shadows.ShadowPackageManager;
 import org.robolectric.shadows.ShadowPausedSystemClock;
 
 import org.chromium.base.Callback;
@@ -86,6 +92,7 @@ import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteCoordinator.O
 import org.chromium.chrome.browser.omnibox.suggestions.SelectionController.TraversalMode;
 import org.chromium.chrome.browser.omnibox.suggestions.SuggestionCommonProperties.RoundSides;
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionDelegateImpl;
+import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionFactory;
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionInSuggest;
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxPedal;
 import org.chromium.chrome.browser.omnibox.suggestions.action.SiteSearchAction;
@@ -159,6 +166,8 @@ public class AutocompleteMediatorUnitTest {
     private static final String PAGE_TITLE = "Page Title";
     private static final String TABS_STARTER_PACK_KEYWORD = "@tabs";
     private static final String SAMPLE_QUERY = "sample query";
+    private static final ComponentName DIALER_ACTIVITY =
+            new ComponentName("com.example.dialer", "com.example.dialer.DialerActivity");
 
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
@@ -225,6 +234,7 @@ public class AutocompleteMediatorUnitTest {
         mResourceProvider =
                 new OmniboxResourceProvider(mContext, BrandedColorScheme.LIGHT_BRANDED_THEME);
 
+        OmniboxActionFactory.setDialerAvailableForTesting(null);
         UserPrefs.setPrefServiceForTesting(mPrefService);
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         PreloadingFeatureMap.setInstanceForTesting(mPreloadingFeatureMap);
@@ -3979,5 +3989,36 @@ public class AutocompleteMediatorUnitTest {
                 mSuggestionsList.get(0), pedalAction, mSuggestionsList.size() + 1);
         verify(mOmniboxActionDelegate).openIncognitoTab();
         verify(mAutocompleteDelegate).clearOmniboxFocus();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLANK_STARTUP_TAB_OPTIMIZATIONS)
+    public void constructor_preloadsDialerAsynchronouslyWhenStartupOptimizationsEnabled() {
+        OmniboxActionFactory.setDialerAvailableForTesting(null);
+        registerDialerActivity();
+        AutocompleteMediator mediator = createMediator();
+        assertFalse(OmniboxActionFactory.isDialerAvailable());
+
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertTrue(OmniboxActionFactory.isDialerAvailable());
+        mediator.destroy();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_STARTUP_TAB_OPTIMIZATIONS)
+    public void constructor_queriesDialerSynchronouslyWhenStartupOptimizationsDisabled() {
+        OmniboxActionFactory.setDialerAvailableForTesting(null);
+        registerDialerActivity();
+        AutocompleteMediator mediator = createMediator();
+        assertTrue(OmniboxActionFactory.isDialerAvailable());
+        mediator.destroy();
+    }
+
+    private static void registerDialerActivity() {
+        ShadowPackageManager shadowPackageManager =
+                Shadows.shadowOf(RuntimeEnvironment.getApplication().getPackageManager());
+        shadowPackageManager.addActivityIfNotPresent(DIALER_ACTIVITY);
+        shadowPackageManager.addIntentFilterForActivity(
+                DIALER_ACTIVITY, new IntentFilter(Intent.ACTION_DIAL));
     }
 }

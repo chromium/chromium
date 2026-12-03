@@ -10,7 +10,6 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.app.Activity;
 import android.content.Context;
-import android.content.Intent;
 import android.os.Build;
 import android.os.Handler;
 import android.os.SystemClock;
@@ -304,9 +303,7 @@ class AutocompleteMediator
                 .getSideUiStateProviderSupplier()
                 .addSyncObserverAndCallIfNonNull(mSideUiStateProviderObserver);
 
-        var pm = context.getPackageManager();
-        var dialIntent = new Intent(Intent.ACTION_DIAL);
-        OmniboxActionFactory.setDialerAvailable(!pm.queryIntentActivities(dialIntent, 0).isEmpty());
+        OmniboxActionFactory.preloadDialerAvailability();
 
         mAnimationDriver = initializeAnimationDriver();
 
