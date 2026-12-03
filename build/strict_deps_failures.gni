@@ -287,9 +287,6 @@ check_includes_strict_exceptions = [
     includer = "//third_party/nearby/*"
   },
   {
-    includer = "//third_party/netty-tcnative/*"
-  },
-  {
     includer = "//third_party/oak/*"
   },
   {

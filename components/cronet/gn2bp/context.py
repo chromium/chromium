@@ -184,9 +184,6 @@ class TranslationContext:
 // this can be removed.""",
                 ),
             ],
-            '//third_party/netty-tcnative:netty-tcnative-so#testing': [
-                ExtendList('cflags', ["-Wno-error=pointer-bool-conversion"])
-            ],
             '//third_party/apache-portable-runtime:apr#testing': [
                 ExtendList(
                     'cflags',

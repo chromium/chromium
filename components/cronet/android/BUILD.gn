@@ -1902,7 +1902,6 @@ cronet_instrumentation_test_apk("cronet_test_instrumentation_apk") {
   android_manifest = "test/javatests/AndroidManifest.xml"
 
   shared_libraries = [ ":cronet_tests" ]
-  loadable_modules = [ "$root_out_dir/libnetty-tcnative.so" ]
 
   sources = cronet_smoketests_native_common_srcs +
             [ "test/smoketests/src/org/chromium/net/smoke/QuicTest.java" ]
@@ -1950,7 +1949,6 @@ cronet_instrumentation_test_apk("cronet_test_instrumentation_apk") {
            "//third_party/hamcrest:hamcrest_core_java",
            "//third_party/junit",
            "//third_party/mockito:mockito_java",
-           "//third_party/netty-tcnative:netty-tcnative-so",
          ] + cronet_tests_androidx_common_srcs
 
   data_deps = [ "//net:test_support" ]
@@ -2274,30 +2272,18 @@ copy("cronet_package_copy_native_lib_unstripped") {
 
 copy("cronet_package_copy_native_test_lib") {
   testonly = true
-  sources = [
-    "$root_out_dir/lib${_cronet_shared_library_for_testing_name}.so",
-    "$root_out_dir/libnetty-tcnative.so",
-  ]
+  sources = [ "$root_out_dir/lib${_cronet_shared_library_for_testing_name}.so" ]
   outputs =
       [ "$_test_package_dir/libs/${android_app_abi}/{{source_file_part}}" ]
-  deps = [
-    ":cronet_tests",
-    "//third_party/netty-tcnative:netty-tcnative-so",
-  ]
+  deps = [ ":cronet_tests" ]
 }
 
 copy("cronet_package_copy_native_test_lib_unstripped") {
   testonly = true
-  sources = [
-    "$root_out_dir/lib.unstripped/lib${_cronet_shared_library_for_testing_name}.so",
-    "$root_out_dir/lib.unstripped/libnetty-tcnative.so",
-  ]
+  sources = [ "$root_out_dir/lib.unstripped/lib${_cronet_shared_library_for_testing_name}.so" ]
   outputs =
       [ "$_test_package_dir/symbols/${android_app_abi}/{{source_file_part}}" ]
-  deps = [
-    ":cronet_tests",
-    "//third_party/netty-tcnative:netty-tcnative-so",
-  ]
+  deps = [ ":cronet_tests" ]
 }
 
 copy("cronet_package_copy_test_assets") {
