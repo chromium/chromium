@@ -76,7 +76,7 @@ class ProfileRegistryKeychainStoreTest : public testing::Test {
   // group, as the co-location proof store would.
   void AddItemUnderOtherService(std::string_view key) {
     static constexpr char kOtherService[] =
-        "com.google.Chrome.local-actuation.other";
+        "com.google.common.gemini-chrome-local-actuation.other";
     NSDictionary* attributes = @{
       CFToNSPtrCast(kSecClass) : CFToNSPtrCast(kSecClassGenericPassword),
       CFToNSPtrCast(kSecAttrAccessGroup) :

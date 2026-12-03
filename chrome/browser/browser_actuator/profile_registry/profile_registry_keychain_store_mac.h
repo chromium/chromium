@@ -12,7 +12,6 @@
 
 #include "base/containers/span.h"
 #include "base/memory/scoped_refptr.h"
-#include "chrome/common/chrome_version.h"
 
 namespace base {
 class SequencedTaskRunner;
@@ -24,7 +23,7 @@ namespace browser_actuator {
 // profile's `GetLocalActuationProfileKey()`. Items live in
 // `kLocalActuationKeychainAccessGroup` (local_actuation_names.h).
 inline constexpr char kProfileRegistryKeychainService[] =
-    MAC_BUNDLE_IDENTIFIER_STRING ".local-actuation.profile-registry";
+    "com.google.common.gemini-chrome-local-actuation.profile-registry";
 
 // One registry item as read back from the Keychain.
 struct ProfileRegistryKeychainItem {

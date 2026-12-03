@@ -19,7 +19,6 @@ source_set("profile_registry") {
   public_deps = [
     "//base",
     "//chrome/browser/profiles:profile",
-    "//chrome/common:version_header",
     "//components/keyed_service/core",
     "//components/signin/public/identity_manager",
     "//components/sync_device_info",
