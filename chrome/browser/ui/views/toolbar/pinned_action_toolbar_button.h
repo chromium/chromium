@@ -163,4 +163,10 @@ extern const ui::ClassProperty<
     CreateCustomPinnedActionToolbarButtonCallback*>* const
     kCustomPinnedActionToolbarButtonFactoryKey;
 
+// Records the `Actions.PinnedToolbarButtonActivation` user action and its
+// per-action variant for a press on the pinned or popped-out toolbar button of
+// `action_id`. Shared by the Views and WebUI toolbars so that both report the
+// same metrics.
+void RecordPinnedToolbarButtonActivation(actions::ActionId action_id);
+
 #endif  // CHROME_BROWSER_UI_VIEWS_TOOLBAR_PINNED_ACTION_TOOLBAR_BUTTON_H_

@@ -71,6 +71,20 @@ DEFINE_OWNED_UI_CLASS_PROPERTY_KEY(
     CreateCustomPinnedActionToolbarButtonCallback,
     kCustomPinnedActionToolbarButtonFactoryKey)
 
+void RecordPinnedToolbarButtonActivation(actions::ActionId action_id) {
+  base::RecordAction(
+      base::UserMetricsAction("Actions.PinnedToolbarButtonActivation"));
+  const std::optional<std::string> metrics_name =
+      actions::ActionIdMap::ActionIdToString(action_id);
+  // ActionIdToStringMappings are not initialized in unit tests, therefore will
+  // not have a value. In the normal case, `metrics_name` should always have a
+  // value.
+  if (metrics_name.has_value()) {
+    base::RecordComputedAction(base::StrCat(
+        {"Actions.PinnedToolbarButtonActivation.", metrics_name.value()}));
+  }
+}
+
 PinnedActionToolbarButton::PinnedActionToolbarButton(
     BrowserWindowInterface* browser,
     actions::ActionId action_id,
@@ -405,19 +419,15 @@ void PinnedActionToolbarButtonActionViewInterface::ActionItemChangedImpl(
 
 void PinnedActionToolbarButtonActionViewInterface::InvokeActionImpl(
     actions::ActionItem* action_item) {
-  base::RecordAction(
-      base::UserMetricsAction("Actions.PinnedToolbarButtonActivation"));
+  // `InvokeAction()` is a no-op for a disabled action, so it must not be
+  // recorded as an activation. A disabled action normally also disables the
+  // button, so this is not expected to be reached.
+  if (!action_item->GetEnabled()) {
+    return;
+  }
   std::optional<actions::ActionId> action_id = action_item->GetActionId();
   CHECK(action_id.has_value());
-  const std::optional<std::string> metrics_name =
-      actions::ActionIdMap::ActionIdToString(action_id.value());
-  // ActionIdToStringMappings are not initialized in unit tests, therefore will
-  // not have a value. In the normal case, `metrics_name` should always have a
-  // value.
-  if (metrics_name.has_value()) {
-    base::RecordComputedAction(base::StrCat(
-        {"Actions.PinnedToolbarButtonActivation.", metrics_name.value()}));
-  }
+  RecordPinnedToolbarButtonActivation(action_id.value());
 
   base::AutoReset<bool> needs_delayed_destruction =
       action_view_->SetNeedsDelayedDestruction(true);

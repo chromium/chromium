@@ -19,6 +19,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
@@ -49,6 +50,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
+#include "components/contextual_tasks/public/features.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -154,6 +156,17 @@ std::optional<ui::AXNodeData> FindAccessibilityNodeData(
     return std::nullopt;
   }
   return *it;
+}
+
+constexpr char kPinnedActivationAction[] =
+    "Actions.PinnedToolbarButtonActivation";
+
+// Returns the per-action variant of `kPinnedActivationAction` for `action_id`.
+std::string GetPinnedActivationActionName(actions::ActionId action_id) {
+  std::optional<std::string> action_name =
+      actions::ActionIdMap::ActionIdToString(action_id);
+  CHECK(action_name.has_value());
+  return base::StrCat({kPinnedActivationAction, ".", *action_name});
 }
 
 }  // namespace
@@ -330,6 +343,65 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest, SidePanelToggle) {
   EXPECT_TRUE(ClickPinnedAction(mojom_action));
   ASSERT_TRUE(
       base::test::RunUntil([&]() { return !is_any_side_panel_showing(); }));
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
+                       PinnedClickRecordsActivationUserActions) {
+  constexpr actions::ActionId kActionId = kActionSidePanelShowCustomizeChrome;
+  constexpr auto kMojomAction =
+      toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowCustomizeChrome;
+  base::UserActionTester user_action_tester;
+
+  model_->UpdatePinnedState(kActionId, true);
+  ASSERT_TRUE(WaitForPinnedActionVisible(kMojomAction));
+
+  ASSERT_TRUE(ClickPinnedAction(kMojomAction));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return user_action_tester.GetActionCount(kPinnedActivationAction) == 1;
+  }));
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   GetPinnedActivationActionName(kActionId)));
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
+                       PoppedOutClickRecordsActivationUserActions) {
+  constexpr actions::ActionId kActionId = kActionSidePanelShowCustomizeChrome;
+  constexpr auto kMojomAction =
+      toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowCustomizeChrome;
+  base::UserActionTester user_action_tester;
+
+  ASSERT_FALSE(model_->Contains(kActionId));
+  GetPinnedToolbarActions()->ShowActionEphemerallyInToolbar(kActionId, true);
+  ASSERT_TRUE(WaitForPinnedActionVisible(kMojomAction));
+
+  ASSERT_TRUE(ClickPinnedAction(kMojomAction));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return user_action_tester.GetActionCount(kPinnedActivationAction) == 1;
+  }));
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   GetPinnedActivationActionName(kActionId)));
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
+                       DisabledActionDoesNotRecordActivationUserActions) {
+  constexpr actions::ActionId kActionId = kActionSidePanelShowCustomizeChrome;
+  constexpr auto kMojomAction =
+      toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowCustomizeChrome;
+  base::UserActionTester user_action_tester;
+  actions::ActionItem* action_item = actions::ActionManager::Get().FindAction(
+      kActionId, BrowserActions::From(browser())->root_action_item());
+  ASSERT_TRUE(action_item);
+
+  model_->UpdatePinnedState(kActionId, true);
+  ASSERT_TRUE(WaitForPinnedActionVisible(kMojomAction));
+
+  // Simulates a click that reaches the browser after the action was disabled
+  // but before the WebUI received the disabled state.
+  action_item->SetEnabled(false);
+  GetPinnedToolbarActions()->Invoke(kMojomAction);
+  EXPECT_EQ(0, user_action_tester.GetActionCount(kPinnedActivationAction));
+  EXPECT_EQ(0, user_action_tester.GetActionCount(
+                   GetPinnedActivationActionName(kActionId)));
 }
 
 IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest, InvokeActions) {
@@ -1566,4 +1638,56 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsSmartSelectionBrowserTest,
   PinAction(
       kActionGlicSmartSelectionToolbar,
       toolbar_ui_api::mojom::PinnedToolbarAction::kGlicSmartSelectionToolbar);
+}
+
+class WebUIPinnedToolbarActionsContextualTasksEphemeralBrowserTest
+    : public WebUIPinnedToolbarActionsBrowserTest {
+ public:
+  WebUIPinnedToolbarActionsContextualTasksEphemeralBrowserTest() {
+    feature_list_.InitWithFeatures(
+        {contextual_tasks::kContextualTasksPinningV2,
+         contextual_tasks::kContextualTasksEphemeralPinButtonRefactor},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Matches the Views toolbar: presses on the unpinned (ephemeral) Contextual
+// Tasks button are not pinned toolbar button activations.
+IN_PROC_BROWSER_TEST_F(
+    WebUIPinnedToolbarActionsContextualTasksEphemeralBrowserTest,
+    UnpinnedButtonSkipsActivationUserActions) {
+  constexpr actions::ActionId kContextualTasksId =
+      kActionSidePanelShowContextualTasks;
+  constexpr auto kContextualTasksMojomAction =
+      toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowContextualTasks;
+  ASSERT_TRUE(
+      contextual_tasks::IsContextualTasksEphemeralPinButtonRefactorEnabled());
+
+  base::UserActionTester user_action_tester;
+  WebUIPinnedToolbarActions* pinned_actions = GetPinnedToolbarActions();
+  actions::ActionItem* contextual_tasks_action =
+      actions::ActionManager::Get().FindAction(
+          kContextualTasksId,
+          BrowserActions::From(browser())->root_action_item());
+  ASSERT_TRUE(contextual_tasks_action);
+
+  // Click the unpinned, popped-out Contextual Tasks button.
+  model_->UpdatePinnedState(kContextualTasksId, false);
+  pinned_actions->ShowActionEphemerallyInToolbar(kContextualTasksId, true);
+  ASSERT_TRUE(WaitForPinnedActionVisible(kContextualTasksMojomAction));
+  ASSERT_FALSE(pinned_actions->IsActionPinned(kContextualTasksId));
+  const int initial_invoke_count = contextual_tasks_action->GetInvokeCount();
+  ASSERT_TRUE(ClickPinnedAction(kContextualTasksMojomAction));
+
+  // Wait until the action runs, so that the click has been fully handled.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return contextual_tasks_action->GetInvokeCount() ==
+           initial_invoke_count + 1;
+  }));
+  EXPECT_EQ(0, user_action_tester.GetActionCount(kPinnedActivationAction));
+  EXPECT_EQ(0, user_action_tester.GetActionCount(
+                   GetPinnedActivationActionName(kContextualTasksId)));
 }

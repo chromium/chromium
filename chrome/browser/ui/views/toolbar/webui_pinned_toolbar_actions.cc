@@ -32,6 +32,7 @@
 #include "chrome/browser/ui/webui/webui_toolbar/utils/toolbar_button_utils.h"
 #include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_ui.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/contextual_tasks/public/features.h"
 #include "ui/actions/actions.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -663,13 +664,29 @@ void WebUIPinnedToolbarActions::Invoke(
   if (!id) {
     return;
   }
-  if (actions::ActionItem* action = GetActionItemFor(*id)) {
-    action->InvokeAction(
-        actions::ActionInvocationContext::Builder()
-            .SetProperty(kSidePanelOpenTriggerKey,
-                         SidePanelOpenTrigger::kPinnedEntryToolbarButton)
-            .Build());
+  actions::ActionItem* action = GetActionItemFor(*id);
+  // `InvokeAction()` is a no-op for a disabled action, so it must not be
+  // recorded as an activation. The WebUI may not have received the disabled
+  // state yet when the user clicks.
+  if (!action || !action->GetEnabled()) {
+    return;
   }
+  // Matches `EphemeralButtonActionViewInterface` in the Views toolbar: an
+  // unpinned Contextual Tasks button is the ephemeral button, whose presses
+  // are recorded by the action itself, so it does not count as a pinned
+  // toolbar button activation.
+  const bool is_unpinned_contextual_tasks_button =
+      *id == kActionSidePanelShowContextualTasks &&
+      contextual_tasks::IsContextualTasksEphemeralPinButtonRefactorEnabled() &&
+      !IsActionPinned(*id);
+  if (!is_unpinned_contextual_tasks_button) {
+    RecordPinnedToolbarButtonActivation(*id);
+  }
+  action->InvokeAction(
+      actions::ActionInvocationContext::Builder()
+          .SetProperty(kSidePanelOpenTriggerKey,
+                       SidePanelOpenTrigger::kPinnedEntryToolbarButton)
+          .Build());
 }
 
 void WebUIPinnedToolbarActions::HandleContextMenu(
