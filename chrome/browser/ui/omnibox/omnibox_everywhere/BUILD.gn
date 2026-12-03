@@ -99,6 +99,7 @@ source_set("impl") {
   public_deps = [ ":omnibox_everywhere" ]
   deps = [
     ":prefs",
+    "desktop_windows",
     "//build:branding_buildflags",
     "//chrome/app:branded_strings",
     "//chrome/app:generated_resources",

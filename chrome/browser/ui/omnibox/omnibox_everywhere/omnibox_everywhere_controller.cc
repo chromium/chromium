@@ -22,6 +22,7 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/desktop_windows/desktop_window_service.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_ui_manager.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service_factory.h"
@@ -85,6 +86,9 @@ OmniboxEverywhereController::OmniboxEverywhereController(
       listener_(listener ? listener
                          : ui::GlobalAcceleratorListener::GetInstance()) {
   CHECK(base::FeatureList::IsEnabled(omnibox::kOmniboxEverywhere));
+  if (base::FeatureList::IsEnabled(omnibox::kOmniboxEverywhereSmartChips)) {
+    desktop_window_service_ = std::make_unique<DesktopWindowService>();
+  }
   if (g_browser_process && g_browser_process->local_state()) {
     enabled_pref_member_.Init(
         prefs::kOmniboxEverywhereEnabled, g_browser_process->local_state(),

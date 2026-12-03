@@ -1,0 +1,19 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("desktop_windows") {
+  sources = [
+    "desktop_window_provider.h",
+    "desktop_window_provider_stub.cc",
+    "desktop_window_service.cc",
+  ]
+  public = [ "desktop_window_service.h" ]
+  public_deps = [
+    "//base",
+    "//content/public/browser",
+    "//ui/display/types",
+    "//ui/gfx/geometry",
+  ]
+  deps = [ "//ui/display" ]
+}

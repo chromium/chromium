@@ -1,0 +1,6 @@
+# Kept independent of Omnibox Everywhere so it can move to a shared directory
+# if other consumers need it.
+include_rules = [
+  "-chrome/browser/ui/omnibox/omnibox_everywhere",
+  "+chrome/browser/ui/omnibox/omnibox_everywhere/desktop_windows",
+]
