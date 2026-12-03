@@ -727,6 +727,13 @@ omnibox::InputType InputTypeForItemType(ComposeboxInputItemType item_type) {
   NSArray<ComposeboxInputItem*>* containedItems = self.items.containedItems;
 
   if ([self isRegularSearch]) {
+    // With dynamic AIM fulfillment, the attachments aren't discarded when
+    // regular search can handle all of them (they can all go to the Search
+    // results page).
+    if ([self isDynamicAIMFulfillmentEnabled] && _inputStateModel &&
+        _inputStateModel->CanAttachmentsGoToSrp()) {
+      return invalidatedItems;
+    }
     // Invalidate all items.
     if (containedItems) {
       [invalidatedItems addObjectsFromArray:containedItems];

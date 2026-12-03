@@ -2011,6 +2011,29 @@ TEST_F(ComposeboxInputStateManagerDynamicAimFulfillmentTest,
   EXPECT_FALSE([manager_ willFulfillInAIM]);
 }
 
+// Tests that toggling AI Mode off keeps attachments that can go to the Search
+// results page and leaves AI Mode.
+TEST_F(ComposeboxInputStateManagerDynamicAimFulfillmentTest,
+       LeavingAIModeKeepsAttachmentsThatCanGoToSrp) {
+  FakeComposeboxInputStateManagerDelegate* delegate =
+      [[FakeComposeboxInputStateManagerDelegate alloc] init];
+  manager_.delegate = delegate;
+  LoadServerConfig();
+  Attach(/*image_count=*/1, /*pdf_count=*/0);
+  [manager_ toggleToolMode:omnibox::ToolMode::TOOL_MODE_AIM
+          activationSource:AiModeActivationSource::kToolMenu];
+  ASSERT_EQ(manager_.activeToolMode, omnibox::ToolMode::TOOL_MODE_AIM);
+
+  [manager_ toggleToolMode:omnibox::ToolMode::TOOL_MODE_AIM
+          activationSource:AiModeActivationSource::kToolMenu];
+
+  EXPECT_EQ(manager_.activeToolMode, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
+  EXPECT_EQ(delegate.lastMode, ComposeboxMode::kRegularSearch);
+  EXPECT_EQ(delegate.lastInvalidatedItems.count, 0u);
+  EXPECT_FALSE([manager_ willFulfillInAIM]);
+  EXPECT_EQ(manager_.activeModel, omnibox::ModelMode::MODEL_MODE_UNSPECIFIED);
+}
+
 // Tests that Create Images follows the SRP input mode (`single_image`): with
 // no attachments or one image it fulfills on the Search results page with no
 // model, and with two images it switches to AI Mode fulfillment.

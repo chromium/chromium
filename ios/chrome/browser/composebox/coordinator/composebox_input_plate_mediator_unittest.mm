@@ -123,6 +123,9 @@
 @property(nonatomic, assign) BOOL showedSnackbarForItemUploadDidFail;
 @property(nonatomic, assign) NSUInteger reloadAutocompleteCallCount;
 @property(nonatomic, assign) BOOL lastReloadAutocompleteRestarting;
+// The mediator's input state when suggestions were last reloaded.
+@property(nonatomic, assign) std::optional<contextual_search::InputState>
+    lastReloadInputState;
 @property(nonatomic, weak) ComposeboxInputPlateMediator* mediator;
 @property(nonatomic, strong) ComposeboxUIInputState* lastDelegateUIInputState;
 @property(nonatomic, assign) NSUInteger uiStateUpdateCallCount;
@@ -132,6 +135,7 @@
 - (void)reloadAutocompleteSuggestionsRestarting:(BOOL)restart {
   _reloadAutocompleteCallCount++;
   _lastReloadAutocompleteRestarting = restart;
+  _lastReloadInputState = [self.mediator inputState];
 }
 - (void)refineWithText:(NSString*)text {
 }
@@ -852,6 +856,33 @@ TEST_F(ComposeboxInputPlateMediatorTest,
       [consumer_ showsControls:ComposeboxInputPlateControls::kLeadingImage]);
   EXPECT_TRUE([consumer_ showsControls:ComposeboxInputPlateControls::kSend]);
   EXPECT_FALSE([consumer_ showsControls:ComposeboxInputPlateControls::kAIM]);
+}
+
+// Tests that, with dynamic AIM fulfillment, closing Create Images reloads the
+// suggestions once the input state has left the tool.
+TEST_F(ComposeboxInputPlateMediatorTest,
+       DynamicAimFulfillmentClosingToolReloadsSuggestionsWithoutTool) {
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitWithFeatures({omnibox::kDynamicAimFulfillment},
+                                        {kComposeboxAIMNudge});
+  SetAIMEligible(true);
+  SetDSEGoogle(true);
+  SetCreateImageEligible(true);
+  TestComposeboxInputPlateMediatorDelegate* delegate =
+      [[TestComposeboxInputPlateMediatorDelegate alloc] init];
+  delegate.mediator = mediator_;
+  mediator_.delegate = delegate;
+  [mediator_ toggleToolMode:omnibox::ToolMode::TOOL_MODE_IMAGE_GEN
+           activationSource:AiModeActivationSource::kToolMenu];
+  ASSERT_EQ([mediator_ inputState]->active_tool,
+            omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+
+  [mediator_ toggleToolMode:omnibox::ToolMode::TOOL_MODE_IMAGE_GEN
+           activationSource:AiModeActivationSource::kToolMenu];
+
+  ASSERT_TRUE(delegate.lastReloadInputState.has_value());
+  EXPECT_EQ(delegate.lastReloadInputState->active_tool,
+            omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
 }
 
 // Tests that, with dynamic AIM fulfillment, accepting a search suggestion with

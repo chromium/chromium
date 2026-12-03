@@ -751,7 +751,15 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
 - (void)toggleToolMode:(omnibox::ToolMode)toolMode
       activationSource:(AiModeActivationSource)activationSource {
   DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
+  // Tapping the active tool again deselects it.
+  BOOL deselectsActiveTool = _stateManager.activeToolMode == toolMode;
   [_stateManager toggleToolMode:toolMode activationSource:activationSource];
+  // With dynamic AIM fulfillment, reloads the suggestions now that the
+  // deselected tool is cleared, so they stop showing that tool's suggestions
+  // (e.g. Create Images suggestions).
+  if (deselectsActiveTool && [self isDynamicAIMFulfillmentEnabled]) {
+    [self reloadSuggestions];
+  }
 }
 
 - (void)setModel:(omnibox::ModelMode)model
@@ -2904,7 +2912,8 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
     [self removeItemFromSession:item];
   }
   [_items removeItems:invalidatedItems];
-  if (mode == ComposeboxMode::kRegularSearch) {
+  // Kept images still hold their upload indexes.
+  if (mode == ComposeboxMode::kRegularSearch && _items.empty) {
     _imageUploadCount = 0;
   }
 
