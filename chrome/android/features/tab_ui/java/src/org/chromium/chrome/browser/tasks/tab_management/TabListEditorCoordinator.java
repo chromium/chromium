@@ -245,12 +245,14 @@ public class TabListEditorCoordinator {
 
                 @Override
                 public void hide() {
+                    notifyIphTabListEditorHidden();
                     mTabListEditorMediator.hide();
                     mNeedsCleanUp = true;
                 }
 
                 @Override
                 public void hideByAction() {
+                    notifyIphTabListEditorHidden();
                     mTabListEditorMediator.hideByAction();
                     mNeedsCleanUp = true;
                 }
@@ -592,6 +594,18 @@ public class TabListEditorCoordinator {
     public void maybeShowSelectTabsIph() {
         assert mIphController != null;
         mIphController.maybeShowSelectTabsIph();
+    }
+
+    /** Notifies the IPH controller that at least one newly added tab was submitted. */
+    public void notifyIphNewTabsSelected() {
+        assert mIphController != null;
+        mIphController.notifyNewTabsSelected();
+    }
+
+    private void notifyIphTabListEditorHidden() {
+        if (mIphController != null) {
+            mIphController.notifyTabListEditorHidden();
+        }
     }
 
     private void createTabListCoordinator() {

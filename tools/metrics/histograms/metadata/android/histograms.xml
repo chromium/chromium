@@ -6837,6 +6837,22 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Android.TabListEditorIphController.SelectTabsIph.Converted"
+    enum="Boolean" expires_after="2027-05-01">
+  <owner>jkoblinsky@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records whether at least one additional tab was selected in the Tab Picker
+    (beyond any tabs already selected before the picker was opened) during a
+    session in which the select-tabs IPH bubble was shown (measuring select-tabs
+    IPH CTR). Recorded once when the Tab Picker is hidden or destroyed if the
+    IPH bubble was shown (true only when submitted with at least one additional
+    tab; false on cancel/back, teardown, or if no additional tabs were
+    selected). Not recorded if the IPH bubble was not shown (e.g., suppressed by
+    Feature Engagement, anchor view unavailable, or no selectable tabs).
+  </summary>
+</histogram>
+
 <histogram name="Android.TabLoadingService.PendingQueueDepth" units="tabs"
     expires_after="2027-07-07">
   <owner>ckitagawa@chromium.org</owner>

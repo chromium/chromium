@@ -104,10 +104,69 @@ public class TabListEditorIphControllerUnitTest {
     }
 
     @Test
-    public void destroy_dismissesIph() {
+    public void destroy_afterIphShown_recordsConvertedFalseAndDismissesIph() {
+        showIph();
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        TabListEditorIphController.SELECT_TABS_IPH_CONVERTED_HISTOGRAM, false);
+
         mController.destroy();
 
+        histogramWatcher.assertExpected();
         verify(mUserEducationHelper).dismissTextBubble();
+    }
+
+    @Test
+    public void notifyTabListEditorHidden_dismissesIph() {
+        mController.notifyTabListEditorHidden();
+
+        verify(mUserEducationHelper).dismissTextBubble();
+    }
+
+    @Test
+    public void notifyTabListEditorHidden_afterIphShownWithNewTabConfirmed_recordsConvertedTrue() {
+        showIph();
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        TabListEditorIphController.SELECT_TABS_IPH_CONVERTED_HISTOGRAM, true);
+
+        mController.notifyNewTabsSelected();
+        mController.notifyTabListEditorHidden();
+
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void notifyTabListEditorHidden_afterIphShownWithoutSelection_recordsConvertedFalse() {
+        showIph();
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        TabListEditorIphController.SELECT_TABS_IPH_CONVERTED_HISTOGRAM, false);
+
+        mController.notifyTabListEditorHidden();
+
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void notifyTabListEditorHidden_whenIphNotShown_recordsNothing() {
+        mController.maybeShowSelectTabsIph();
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(
+                                TabListEditorIphController.SELECT_TABS_IPH_CONVERTED_HISTOGRAM)
+                        .build();
+
+        mController.notifyNewTabsSelected();
+        mController.notifyTabListEditorHidden();
+
+        histogramWatcher.assertExpected();
+    }
+
+    private void showIph() {
+        mController.maybeShowSelectTabsIph();
+        verify(mUserEducationHelper).requestShowIph(mIphCommandCaptor.capture());
+        mIphCommandCaptor.getValue().onShowCallback.run();
     }
 
     private void assertIphDropped() {

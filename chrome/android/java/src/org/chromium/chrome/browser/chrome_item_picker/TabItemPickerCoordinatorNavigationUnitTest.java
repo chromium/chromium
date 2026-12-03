@@ -95,6 +95,7 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
     @Mock private OffscreenRenderingManager mOffscreenRenderingManager;
     @Mock private WebContents mWebContents;
     @Mock private RenderWidgetHostView mRenderWidgetHostView;
+    @Mock private Runnable mNotifyIphNewTabsSelectedRunnable;
     @Captor private ArgumentCaptor<TabObserver> mTabObserverCaptor;
     @Captor private ArgumentCaptor<Callback<Bitmap>> mCallbackCaptor;
 
@@ -183,7 +184,8 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
                         mTabContentManager,
                         mCachedTabIds,
                         mInitialSelectedTabIds,
-                        mItemPickerCoordinator::cancelPicker);
+                        mItemPickerCoordinator::cancelPicker,
+                        mNotifyIphNewTabsSelectedRunnable);
         mItemPickerCoordinator.setNavigationProviderForTesting(mNavigationProvider);
     }
 
@@ -902,6 +904,29 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
         mNavigationProvider.onSelectionStateChange(Collections.emptySet());
 
         watcher.assertExpected();
+    }
+
+    @Test
+    public void testFinishSelection_withNewTab_notifiesIphNewTabsSelected() {
+        TabListEditorItemSelectionId preselected = TabListEditorItemSelectionId.createTabId(1);
+        TabListEditorItemSelectionId newlyAdded = TabListEditorItemSelectionId.createTabId(2);
+        mInitialSelectedTabIds.add(preselected);
+        createNavigationProvider();
+
+        mNavigationProvider.finishSelection(List.of(preselected, newlyAdded));
+
+        verify(mNotifyIphNewTabsSelectedRunnable).run();
+    }
+
+    @Test
+    public void testFinishSelection_onlyPreselectedTabs_doesNotNotifyIphNewTabsSelected() {
+        TabListEditorItemSelectionId preselected = TabListEditorItemSelectionId.createTabId(1);
+        mInitialSelectedTabIds.add(preselected);
+        createNavigationProvider();
+
+        mNavigationProvider.finishSelection(List.of(preselected));
+
+        verify(mNotifyIphNewTabsSelectedRunnable, never()).run();
     }
 
     /**

@@ -24,9 +24,13 @@ import org.chromium.components.feature_engagement.FeatureConstants;
 class TabListEditorIphController {
     static final String RESOLVED_ANCHOR_VIEW_HISTOGRAM =
             "Android.TabListEditorIphController.ResolvedAnchorView";
+    static final String SELECT_TABS_IPH_CONVERTED_HISTOGRAM =
+            "Android.TabListEditorIphController.SelectTabsIph.Converted";
 
     private final UserEducationHelper mUserEducationHelper;
     private final TabListEditorLayout mLayout;
+    private boolean mWasIphShown;
+    private boolean mConverted;
 
     /**
      * @param userEducationHelper The {@link UserEducationHelper} to show user education events.
@@ -59,13 +63,35 @@ class TabListEditorIphController {
                                 /* accessibilityStringId= */ R.string.tabpicker_select_tabs_iph)
                         .setAnchorView(titleView)
                         .setInsetRect(new Rect())
+                        .setOnShowCallback(() -> mWasIphShown = true)
                         .build();
 
         mUserEducationHelper.requestShowIph(command);
     }
 
-    /** Dismisses the IPH bubble if currently showing. */
+    /** Marks that the user submitted a selection with at least one newly added tab. */
+    void notifyNewTabsSelected() {
+        mConverted = true;
+    }
+
+    /**
+     * Dismisses the IPH bubble if currently showing and records conversion if the IPH was shown.
+     */
+    void notifyTabListEditorHidden() {
+        dismissAndRecordConversion();
+    }
+
+    /** Dismisses the IPH bubble and flushes any pending conversion metric. */
     void destroy() {
+        dismissAndRecordConversion();
+    }
+
+    private void dismissAndRecordConversion() {
+        if (mWasIphShown) {
+            RecordHistogram.recordBooleanHistogram(SELECT_TABS_IPH_CONVERTED_HISTOGRAM, mConverted);
+            mWasIphShown = false;
+        }
+        mConverted = false;
         mUserEducationHelper.dismissTextBubble();
     }
 }
