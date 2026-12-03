@@ -512,6 +512,106 @@ class PageContextWrapperTest : public PlatformTest,
     return captured_response;
   }
 
+  // Loads `main_html`, which holds `iframe_count` iframes, then runs a
+  // throwaway extraction with `config` so the extractor assigns each iframe its
+  // remote token. Waits until the parent frame has processed
+  // `registerAsChildFrameAck` (`FRAME_REGISTERED == 10`) for every iframe. Each
+  // iframe keeps its token across extractions, so later extractions do not race
+  // the wrapper's short registration timeout, and no in-flight watchdog retry
+  // can re-register an iframe's token to a document that commits later.
+  void LoadPageAndWaitForIframeRegistration(
+      const std::string& main_html,
+      size_t iframe_count,
+      const PageContextWrapperConfig& config) {
+    // Commit `about:blank` under a generous timeout so WebKit's processes are
+    // running before `LoadHtml`, whose fixed `kWaitForPageLoadTimeout` waits
+    // can expire on this cold start under coverage instrumentation. `LoadHtml`
+    // skips its own `about:blank` load once the navigation manager has an item.
+    web_state()->GetNavigationManager()->LoadURLWithParams(
+        web::NavigationManager::WebLoadParams(GURL(url::kAboutBlankURL)));
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        TestTimeouts::action_max_timeout(), /*run_message_loop=*/true, ^bool {
+          return web_state()->GetNavigationManager()->GetLastCommittedItem() &&
+                 !web_state()->IsLoading();
+        }));
+
+    web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                        test_server_.GetURL(kMainPagePath), web_state());
+
+    auto* frames_manager =
+        web_state()->GetWebFramesManager(web::ContentWorld::kIsolatedWorld);
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForPageLoadTimeout, /*run_message_loop=*/true,
+        ^bool {
+          return frames_manager->GetAllWebFrames().size() == iframe_count + 1;
+        }));
+
+    ASSERT_TRUE(RunPageContextWrapperWithConfig(
+                    web_state(), config,
+                    ^(PageContextWrapper* wrapper) {
+                      wrapper.shouldGetAnnotatedPageContent = YES;
+                    })
+                    .has_value());
+    const std::string all_registered_script = base::StrCat(
+        {"(() => {"
+         "  if (!window.__gCrWeb?.hasRegisteredApi("
+         "          'remoteFrameRegistration')) {"
+         "    return false;"
+         "  }"
+         "  const api = "
+         "window.__gCrWeb.getRegisteredApi('remoteFrameRegistration');"
+         "  if (!api.hasProperty('registrationLogbook')) {"
+         "    return false;"
+         "  }"
+         "  const logbook = api.getProperty('registrationLogbook');"
+         "  const iframes = [...document.querySelectorAll('iframe')];"
+         "  return iframes.length === ",
+         base::NumberToString(iframe_count),
+         " && iframes.every(iframe => {"
+         "    const token = "
+         "iframe.getAttribute('__gCrChildFrameRemoteToken');"
+         "    return token && logbook.get(token) === 10;"
+         "  });"
+         "})()"});
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        TestTimeouts::action_max_timeout(), /*run_message_loop=*/true, ^bool {
+          return [CallJavascript(all_registered_script) isEqual:@YES];
+        }));
+  }
+
+  // Navigates the first iframe to `cross_site_url` via
+  // `contentWindow.location.replace`, which leaves its DOM `src` attribute on
+  // the initial URL and pushes no subframe `WKBackForwardListItem` over
+  // `LoadHtml`'s item. Waits until the navigation commits, so that two iframes
+  // show `cross_site_url`, and `WebFrameBecameUnavailable` evicts
+  // `navigated_remote_token` from `ChildFrameRegistrar`.
+  void NavigateFirstIframeAndWaitForEviction(
+      const GURL& cross_site_url,
+      const autofill::RemoteFrameToken& navigated_remote_token) {
+    CallJavascript(base::StrCat({"window.frames[0].location.replace('",
+                                 cross_site_url.spec(), "'); true;"}));
+
+    autofill::ChildFrameRegistrar* registrar =
+        autofill::ChildFrameRegistrar::FromWebState(web_state());
+    ASSERT_TRUE(registrar);
+    auto* frames_manager =
+        web_state()->GetWebFramesManager(web::ContentWorld::kIsolatedWorld);
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForPageLoadTimeout, /*run_message_loop=*/true,
+        ^bool {
+          if (registrar->LookupChildFrame(navigated_remote_token).has_value()) {
+            return false;
+          }
+          size_t cross_site_frame_count = 0;
+          for (web::WebFrame* frame : frames_manager->GetAllWebFrames()) {
+            if (!frame->IsMainFrame() && frame->GetUrl() == cross_site_url) {
+              ++cross_site_frame_count;
+            }
+          }
+          return cross_site_frame_count == 2;
+        }));
+  }
+
   web::FakeWebClient* GetWebClient() {
     return static_cast<web::FakeWebClient*>(web_client_.Get());
   }
@@ -9996,72 +10096,14 @@ TEST_P(PageContextWrapperTest,
   base::ReplaceSubstringsAfterOffset(&main_html, 0, cross_site_url.spec(),
                                      resolved_cross_site_url.spec());
 
-  // Commit `about:blank` under a generous timeout so WebKit's processes are
-  // running before `LoadHtml`, whose fixed `kWaitForPageLoadTimeout` waits can
-  // expire on this cold start under coverage instrumentation. `LoadHtml` skips
-  // its own `about:blank` load once the navigation manager has an item.
-  web_state()->GetNavigationManager()->LoadURLWithParams(
-      web::NavigationManager::WebLoadParams(GURL(url::kAboutBlankURL)));
-  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
-      TestTimeouts::action_max_timeout(), /*run_message_loop=*/true, ^bool {
-        return web_state()->GetNavigationManager()->GetLastCommittedItem() &&
-               !web_state()->IsLoading();
-      }));
-
-  GURL main_url = test_server_.GetURL(kMainPagePath);
-  web::test::LoadHtml(base::SysUTF8ToNSString(main_html), main_url,
-                      web_state());
-
-  auto* frames_manager =
-      web_state()->GetWebFramesManager(web::ContentWorld::kIsolatedWorld);
-  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
-      base::test::ios::kWaitForPageLoadTimeout, /*run_message_loop=*/true,
-      ^bool {
-        return frames_manager->GetAllWebFrames().size() == 4;
-      }));
-
   PageContextWrapperConfigBuilder config_builder;
   config_builder.SetGraftCrossOriginFrameContent(true);
   config_builder.SetIncludeSameSiteOnly(true);
   config_builder.SetUseRichExtraction(true);
   PageContextWrapperConfig config = config_builder.Build();
 
-  // Run a throwaway extraction so the extractor assigns each iframe its remote
-  // token and starts registration, then wait until the parent frame has
-  // processed `registerAsChildFrameAck` (`FRAME_REGISTERED == 10`) for every
-  // iframe. Each iframe keeps its token across extractions, so the checked
-  // extraction below does not race the wrapper's short registration timeout,
-  // and no in-flight watchdog retry can re-register the navigated iframe's
-  // token to the cross-site document later.
-  ASSERT_TRUE(RunPageContextWrapperWithConfig(
-                  web_state(), config,
-                  ^(PageContextWrapper* wrapper) {
-                    wrapper.shouldGetAnnotatedPageContent = YES;
-                  })
-                  .has_value());
-  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
-      TestTimeouts::action_max_timeout(), /*run_message_loop=*/true, ^bool {
-        id all_registered = CallJavascript(
-            "(() => {"
-            "  if (!window.__gCrWeb?.hasRegisteredApi("
-            "          'remoteFrameRegistration')) {"
-            "    return false;"
-            "  }"
-            "  const api = "
-            "window.__gCrWeb.getRegisteredApi('remoteFrameRegistration');"
-            "  if (!api.hasProperty('registrationLogbook')) {"
-            "    return false;"
-            "  }"
-            "  const logbook = api.getProperty('registrationLogbook');"
-            "  const iframes = [...document.querySelectorAll('iframe')];"
-            "  return iframes.length === 3 && iframes.every(iframe => {"
-            "    const token = "
-            "iframe.getAttribute('__gCrChildFrameRemoteToken');"
-            "    return token && logbook.get(token) === 10;"
-            "  });"
-            "})()");
-        return [all_registered isEqual:@YES];
-      }));
+  ASSERT_NO_FATAL_FAILURE(LoadPageAndWaitForIframeRegistration(
+      main_html, /*iframe_count=*/3, config));
 
   PageContextWrapperCallbackResponse initial_response =
       RunPageContextWrapperWithConfig(
@@ -10093,30 +10135,8 @@ TEST_P(PageContextWrapperTest,
   ASSERT_TRUE(registrar);
   EXPECT_TRUE(registrar->LookupChildFrame(*navigated_remote_token).has_value());
 
-  // Navigate the first iframe cross-site via `contentWindow.location.replace`,
-  // leaving its DOM `src` attribute pointing to the initial same-site URL
-  // without pushing a subframe `WKBackForwardListItem` over `LoadHtml`'s item.
-  CallJavascript(base::StrCat({"window.frames[0].location.replace('",
-                               resolved_cross_site_url.spec(), "'); true;"}));
-
-  // Wait until the cross-site navigation commits and
-  // `WebFrameBecameUnavailable` evicts the initial frame mapping from
-  // `ChildFrameRegistrar`.
-  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
-      base::test::ios::kWaitForPageLoadTimeout, /*run_message_loop=*/true,
-      ^bool {
-        if (registrar->LookupChildFrame(*navigated_remote_token).has_value()) {
-          return false;
-        }
-        size_t cross_site_frame_count = 0;
-        for (web::WebFrame* frame : frames_manager->GetAllWebFrames()) {
-          if (!frame->IsMainFrame() &&
-              frame->GetUrl() == resolved_cross_site_url) {
-            ++cross_site_frame_count;
-          }
-        }
-        return cross_site_frame_count == 2;
-      }));
+  ASSERT_NO_FATAL_FAILURE(NavigateFirstIframeAndWaitForEviction(
+      resolved_cross_site_url, *navigated_remote_token));
 
   PageContextWrapperCallbackResponse second_response =
       RunPageContextWrapperWithConfig(
@@ -10185,6 +10205,112 @@ TEST_P(PageContextWrapperTest,
   EXPECT_EQ(mapped_cross_site_info.url(), resolved_cross_site_url.spec());
   EXPECT_FALSE(mapped_cross_site_info.security_origin().opaque());
   EXPECT_EQ(mapped_cross_site_info.security_origin().value(),
+            url::Origin::Create(resolved_cross_site_url).Serialize());
+}
+
+// Tests that when a same-site iframe is initially extracted/registered and then
+// navigated cross-site via `contentWindow.location`, a subsequent extraction
+// with `include_same_site_only` disabled leaves the unresolved navigated
+// iframe unredacted but without the `url` and `security_origin` of its stale
+// DOM `src` attribute.
+TEST_P(PageContextWrapperTest,
+       ExtractPageContext_SameSiteOnlyDisabled_NavigatedIframeScrubsDomOrigin) {
+  if (!IsRefactored()) {
+    GTEST_SKIP()
+        << "Frame grafter not supported for the non-refactored APC wrapper";
+  }
+
+  auto page_structure = HtmlPage(
+      "Main", Paragraph("Main frame text"),
+      Iframe(TestOrigin::kCrossA,
+             HtmlPage("Subdomain", Paragraph("Initial same-site text")),
+             "navigated_frame"),
+      Iframe(TestOrigin::kCrossB,
+             HtmlPage("CrossSite", Paragraph("Cross-site target text")),
+             "cross_site_target"));
+
+  std::string main_html = page_helper_->Build(page_structure);
+  GURL subdomain_url = page_helper_->GetUrlForId("navigated_frame");
+  GURL cross_site_url = page_helper_->GetUrlForId("cross_site_target");
+  GURL resolved_cross_site_url =
+      xorigin_test_server_b_.GetURL("localhost", cross_site_url.path());
+  base::ReplaceSubstringsAfterOffset(&main_html, 0, cross_site_url.spec(),
+                                     resolved_cross_site_url.spec());
+
+  PageContextWrapperConfigBuilder config_builder;
+  config_builder.SetGraftCrossOriginFrameContent(true);
+  config_builder.SetIncludeSameSiteOnly(false);
+  config_builder.SetUseRichExtraction(true);
+  PageContextWrapperConfig config = config_builder.Build();
+
+  ASSERT_NO_FATAL_FAILURE(LoadPageAndWaitForIframeRegistration(
+      main_html, /*iframe_count=*/2, config));
+
+  PageContextWrapperCallbackResponse initial_response =
+      RunPageContextWrapperWithConfig(
+          web_state(), config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_TRUE(initial_response.has_value());
+  const auto& initial_root =
+      initial_response.value()->annotated_page_content().root_node();
+  ASSERT_EQ(initial_root.children_nodes_size(), 3);
+  const auto& initial_iframe_node = initial_root.children_nodes(1);
+  ASSERT_TRUE(
+      initial_iframe_node.content_attributes().iframe_data().has_frame_data());
+  ASSERT_EQ(
+      initial_iframe_node.content_attributes().iframe_data().frame_data().url(),
+      subdomain_url.spec());
+  ASSERT_EQ(initial_iframe_node.children_nodes_size(), 1);
+
+  std::optional<autofill::RemoteFrameToken> navigated_remote_token =
+      DeserializeFrameIdAsRemoteFrameToken(
+          initial_iframe_node.content_attributes()
+              .iframe_data()
+              .frame_data()
+              .document_identifier()
+              .serialized_token());
+  ASSERT_TRUE(navigated_remote_token.has_value());
+  autofill::ChildFrameRegistrar* registrar =
+      autofill::ChildFrameRegistrar::FromWebState(web_state());
+  ASSERT_TRUE(registrar);
+  ASSERT_TRUE(registrar->LookupChildFrame(*navigated_remote_token).has_value());
+
+  ASSERT_NO_FATAL_FAILURE(NavigateFirstIframeAndWaitForEviction(
+      resolved_cross_site_url, *navigated_remote_token));
+
+  PageContextWrapperCallbackResponse second_response =
+      RunPageContextWrapperWithConfig(
+          web_state(), config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_TRUE(second_response.has_value())
+      << "error=" << static_cast<int>(second_response.error());
+  const auto& root_node =
+      second_response.value()->annotated_page_content().root_node();
+  ASSERT_EQ(root_node.children_nodes_size(), 3);
+
+  // The unresolved navigated iframe stays unredacted with same-site gating
+  // off, but must not report its stale same-site DOM `src` as its `url` or
+  // `security_origin`.
+  const auto& navigated_node = root_node.children_nodes(1);
+  EXPECT_EQ(navigated_node.content_attributes().attribute_type(),
+            optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME);
+  const auto& navigated_iframe_data =
+      navigated_node.content_attributes().iframe_data();
+  ASSERT_TRUE(navigated_iframe_data.has_frame_data());
+  EXPECT_FALSE(navigated_iframe_data.frame_data().has_url());
+  EXPECT_FALSE(navigated_iframe_data.frame_data().has_security_origin());
+  EXPECT_FALSE(navigated_iframe_data.has_redacted_frame_metadata());
+  EXPECT_EQ(navigated_node.children_nodes_size(), 0);
+
+  // The mapped cross-site iframe stays grafted with its committed metadata.
+  const auto& cross_site_iframe_data =
+      root_node.children_nodes(2).content_attributes().iframe_data();
+  ASSERT_TRUE(cross_site_iframe_data.has_frame_data());
+  EXPECT_EQ(cross_site_iframe_data.frame_data().url(),
+            resolved_cross_site_url.spec());
+  EXPECT_EQ(cross_site_iframe_data.frame_data().security_origin().value(),
             url::Origin::Create(resolved_cross_site_url).Serialize());
 }
 

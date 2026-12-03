@@ -94,11 +94,12 @@ void PopulateAutofillInformation(
 // nodes in `apc`'s content tree. Unregistered/orphan frame content that does
 // not match any placeholder in the tree is dropped to prevent node ID
 // collisions. Also populates `apc`'s `screenshot_info` (`screenshot_size` and
-// `iframe_info`) for server-side screenshot redaction. If
-// `include_same_site_only` is true, cross-site frame content (including
-// unresolved placeholders without an authoritative committed same-site
-// `WebFrame` in `web_frames_manager`) is recorded in `screenshot_info` (with
-// `url` and `security_origin` unset when unmapped) and redacted with
+// `iframe_info`) for server-side screenshot redaction. Unresolved placeholders
+// get `url` and `security_origin` only from their committed child `WebFrame`
+// in `web_frames_manager`, never from the DOM, and get neither when no such
+// `WebFrame` exists. If `include_same_site_only` is true, cross-site frame
+// content (including unresolved placeholders without an authoritative committed
+// same-site `WebFrame`) is recorded in `screenshot_info` and redacted with
 // `REASON_CROSS_SITE` rather than grafted into the `AnnotatedPageContent` tree.
 // `web_frames_manager` must correspond to the content world used by the
 // `registrar`'s frame tokens (e.g., `kPageContentWorld`).

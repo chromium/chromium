@@ -811,31 +811,6 @@ void PopulateGeometry(const base::DictValue& geometry_dict,
     }
   }
 }
-// Extracts the placeholder's initial security origin from its `sourceUrl`
-// attribute, falling back to `fallback_origin` if `sourceUrl` is not
-// valid (e.g. about:blank).
-url::Origin ExtractPlaceholderOrigin(const base::DictValue& iframe_data,
-                                     const url::Origin& fallback_origin) {
-  const base::DictValue* content_dict = iframe_data.FindDict(kContentKey);
-  if (!content_dict) {
-    return fallback_origin;
-  }
-  const base::DictValue* local_frame_data =
-      content_dict->FindDict(kLocalFrameDataKey);
-  if (!local_frame_data) {
-    return fallback_origin;
-  }
-  const std::string* url_ptr = local_frame_data->FindString(kSourceURLKey);
-  if (!url_ptr) {
-    return fallback_origin;
-  }
-  GURL source_gurl(*url_ptr);
-  if (source_gurl.is_valid() && !source_gurl.IsAboutBlank() &&
-      !source_gurl.SchemeIs(url::kAboutScheme)) {
-    return url::Origin::Create(source_gurl);
-  }
-  return fallback_origin;
-}
 
 // Maps a frame's local coordinates to main frame coordinates.
 struct FrameTransform {
@@ -1081,23 +1056,32 @@ void PopulateAPCNodeFromContentTree(
                                             kRemoteFrameTokenKey)) {
           // If we have a remote token, it means the content is in another
           // frame (likely cross-origin) and we should register a placeholder.
-          // Populate best-effort placeholder `frame_data` for
-          // `include_same_site_only == false`; when `include_same_site_only` is
-          // true, `ResolveCrossSiteFrameContent` either replaces `url` and
-          // `security_origin` from an authoritative committed `WebFrame` or
-          // scrubs them and redacts the placeholder.
           if (std::optional<autofill::RemoteFrameToken> remote =
                   DeserializeFrameIdAsRemoteFrameToken(*token_string)) {
-            // Derive the placeholder's initial security origin from its own
-            // `sourceUrl` attribute, falling back to the parent frame's
-            // `origin`.
-            url::Origin placeholder_origin =
-                ExtractPlaceholderOrigin(*iframe_data, origin);
             // Populate iframe data before registering placeholder to ensure
-            // `frame_data` is marked present on the node, while preserving
-            // best-effort metadata when same-site gating is disabled.
-            PopulateIframeData(*iframe_data, destination_node,
-                               placeholder_origin, on_frame_extracted);
+            // `frame_data` is marked present on the node.
+            PopulateIframeData(*iframe_data, destination_node, origin,
+                               on_frame_extracted);
+            // The DOM `src` is page-controlled and stays stale after
+            // `contentWindow.location` navigations, so the placeholder never
+            // carries it as `url` or `security_origin`. Grafting swaps in the
+            // child frame's own `frame_data`, and
+            // `ResolveCrossSiteFrameContent` sets both from an authoritative
+            // committed `WebFrame` when one exists. Clearing here also covers
+            // placeholders that `FrameGrafter` skips without calling the
+            // unresolved handler (self-graft or cycle). Only touch
+            // `frame_data` when present, so that the `IframeData.data` oneof
+            // keeps any parsed `redacted_frame_metadata`.
+            if (destination_node->content_attributes()
+                    .iframe_data()
+                    .has_frame_data()) {
+              optimization_guide::proto::FrameData* placeholder_frame_data =
+                  destination_node->mutable_content_attributes()
+                      ->mutable_iframe_data()
+                      ->mutable_frame_data();
+              placeholder_frame_data->clear_url();
+              placeholder_frame_data->clear_security_origin();
+            }
             grafter.RegisterPlaceholder(*remote, destination_node);
             // Break rather than return so that the placeholder node's geometry
             // is populated below
@@ -1352,7 +1336,7 @@ void ResolveCrossSiteFrameContent(
          net::SchemefulSite main_frame_site,
          const autofill::RemoteFrameToken& remote_token,
          optimization_guide::proto::ContentNode* placeholder) {
-        if (!placeholder || !include_same_site_only) {
+        if (!placeholder) {
           return;
         }
         const auto& content_attributes = placeholder->content_attributes();
@@ -1362,15 +1346,17 @@ void ResolveCrossSiteFrameContent(
           return;
         }
 
-        // Check for an authoritative committed child `WebFrame`. Never fall
-        // back to the placeholder's `frame_data.security_origin()`, which comes
-        // from the untrusted DOM `src` attribute (or parent origin) and stays
-        // stale across `contentWindow.location` or targeted navigations.
+        // Check for an authoritative committed child `WebFrame`, regardless of
+        // `include_same_site_only`. Never derive `url` or `security_origin`
+        // from the DOM `src` attribute, which stays stale across
+        // `contentWindow.location` or targeted navigations;
+        // `PopulateAPCNodeFromContentTree` leaves both unset on placeholders.
         web::WebFrame* child_frame =
             FindChildWebFrame(remote_token, registrar, web_frames_manager);
         auto* mutable_frame_data = placeholder->mutable_content_attributes()
                                        ->mutable_iframe_data()
                                        ->mutable_frame_data();
+        std::optional<url::Origin> committed_origin;
         if (child_frame) {
           // Enrich the placeholder's frame data with committed origin and URL
           // if available, preserving `data:` URL scrubbing.
@@ -1383,22 +1369,28 @@ void ResolveCrossSiteFrameContent(
           } else {
             mutable_frame_data->clear_url();
           }
-          url::Origin committed_origin = child_frame->GetSecurityOrigin();
+          committed_origin = child_frame->GetSecurityOrigin();
           optimization_guide::SecurityOriginSerializer::Serialize(
-              committed_origin, mutable_frame_data->mutable_security_origin());
-
-          // Only spare an un-grafted placeholder when backed by a committed
-          // same-site `WebFrame`. An opaque origin will not match.
-          if (main_frame_site == net::SchemefulSite(committed_origin)) {
-            return;
-          }
+              *committed_origin, mutable_frame_data->mutable_security_origin());
         } else {
-          // Without an authoritative child `WebFrame`, scrub untrusted
-          // DOM-derived metadata before `RecordCrossSiteIframePlaceholder`
-          // copies `frame_data` into `ScreenshotInfo::IframeInfo` (matching
-          // Desktop's unset URL and origin when `iframe_rfh` is null).
+          // Without an authoritative child `WebFrame`, leave `url` and
+          // `security_origin` unset (matching Desktop when `iframe_rfh` is
+          // null) before `RecordCrossSiteIframePlaceholder` copies
+          // `frame_data` into `ScreenshotInfo::IframeInfo`. The parser already
+          // leaves both unset; clearing again is defense in depth.
           mutable_frame_data->clear_url();
           mutable_frame_data->clear_security_origin();
+        }
+
+        if (!include_same_site_only) {
+          return;
+        }
+
+        // Only spare an un-grafted placeholder when backed by a committed
+        // same-site `WebFrame`. An opaque origin will not match.
+        if (committed_origin &&
+            main_frame_site == net::SchemefulSite(*committed_origin)) {
+          return;
         }
 
         // Record the cross-site iframe for screenshot redaction before clearing
