@@ -1,0 +1,61 @@
+Tests connection and security fields for an HTTPS HTTP disk cache hit, a 304 revalidation, a cross-frame memory cache hit in one process, and an HTTPS link rel=prefetch.
+--- disk cache seed (network)
+status: 200, fromDiskCache: false, fromPrefetchCache: false
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- HTTPS HTTP disk cache hit
+status: 200, fromDiskCache: true, fromPrefetchCache: false
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- revalidation seed (network)
+status: 200, fromDiskCache: false, fromPrefetchCache: false
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- HTTPS 304 revalidation
+status: 200, fromDiskCache: false, fromPrefetchCache: false
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+body is the body of the seed: true
+--- main frame script (network)
+status: 200, fromDiskCache: false, fromPrefetchCache: false
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- same-process iframe script (memory cache)
+status: 200, fromDiskCache: false, fromPrefetchCache: false
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+iframe script used memory cache: true
+iframe frameId differs from main frameId: true
+--- HTTPS link rel=prefetch
+status: 200, fromDiskCache: false, fromPrefetchCache: false
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- first use of the prefetched HTTPS resource
+status: 200, fromDiskCache: true, fromPrefetchCache: true
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+
