@@ -78,6 +78,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/security_state/core/security_state.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -1176,6 +1177,100 @@ TEST_F(ChromeAutofillClientTest,
 
   // If the enterprise policy flag is OFF, IsAutofillEnabled does not check AI
   // types.
+  EXPECT_FALSE(client()->IsAutofillEnabled());
+}
+
+// Tests that IsAutofillEnabled returns true if only offers and loyalty cards
+// are enabled, and false once they are blocked.
+TEST_F(ChromeAutofillClientTest,
+       IsAutofillEnabled_OnlyOffersAndLoyaltyCardsEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kAutofillEnableOffersAndLoyaltyCardsSettings},
+      {features::kAutofillEnableAutofillSettingsEnterprisePolicy});
+  NavigateAndCommit(GURL("https://example.com"));
+
+  // Disable profile and payments so IsAutofillEnabled depends on offers and
+  // loyalty cards.
+  profile()->GetPrefs()->SetBoolean(prefs::kAutofillProfileEnabled, false);
+  profile()->GetPrefs()->SetBoolean(prefs::kAutofillCreditCardEnabled, false);
+  profile()->GetPrefs()->SetBoolean(
+      prefs::kAutofillOffersAndLoyaltyCardsEnabled, true);
+  EXPECT_TRUE(client()->IsAutofillEnabled());
+
+  // The user turns off offers and loyalty cards.
+  profile()->GetPrefs()->SetBoolean(
+      prefs::kAutofillOffersAndLoyaltyCardsEnabled, false);
+  EXPECT_FALSE(client()->IsAutofillEnabled());
+}
+
+// Tests that IsAutofillEnabled returns false if offers and loyalty cards are
+// blocked by the legacy AutofillCreditCardEnabled policy.
+TEST_F(ChromeAutofillClientTest,
+       IsAutofillEnabled_OffersAndLoyaltyCardsBlockedByCreditCardPolicy) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kAutofillEnableOffersAndLoyaltyCardsSettings},
+      {features::kAutofillEnableAutofillSettingsEnterprisePolicy});
+  NavigateAndCommit(GURL("https://example.com"));
+
+  profile()->GetPrefs()->SetBoolean(prefs::kAutofillProfileEnabled, false);
+  profile()->GetPrefs()->SetBoolean(
+      prefs::kAutofillOffersAndLoyaltyCardsEnabled, true);
+  profile()->GetTestingPrefService()->SetManagedPref(
+      prefs::kAutofillCreditCardEnabled, base::Value(false));
+
+  EXPECT_FALSE(client()->IsAutofillEnabled());
+}
+
+// Tests that IsAutofillEnabled returns false if offers and loyalty cards are
+// blocked by the AutofillSettings policy.
+TEST_F(ChromeAutofillClientTest,
+       IsAutofillEnabled_OffersAndLoyaltyCardsBlockedByAutofillSettingsPolicy) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kAutofillEnableOffersAndLoyaltyCardsSettings,
+       features::kAutofillEnableAutofillSettingsEnterprisePolicy},
+      {});
+  NavigateAndCommit(GURL("https://example.com"));
+
+  profile()->GetPrefs()->SetBoolean(prefs::kAutofillProfileEnabled, false);
+  profile()->GetPrefs()->SetBoolean(prefs::kAutofillCreditCardEnabled, false);
+  profile()->GetPrefs()->SetBoolean(
+      prefs::kAutofillOffersAndLoyaltyCardsEnabled, true);
+
+  // Block the Autofill AI types, so that IsAutofillEnabled depends on offers
+  // and loyalty cards.
+  profile()->GetPrefs()->Set(prefs::kAutofillTypesBlocked,
+                             base::test::ParseJson(
+                                 R"([{"url_pattern": "https://example.com",
+               "blocked_types": ["identity_docs", "travel", "shopping"]}])"));
+  EXPECT_TRUE(client()->IsAutofillEnabled());
+
+  profile()->GetPrefs()->Set(prefs::kAutofillTypesBlocked,
+                             base::test::ParseJson(
+                                 R"([{"url_pattern": "https://example.com",
+               "blocked_types": ["identity_docs", "travel", "shopping",
+                                 "deals_and_rewards"]}])"));
+  EXPECT_FALSE(client()->IsAutofillEnabled());
+}
+
+// Tests that IsAutofillEnabled does not consider offers and loyalty cards when
+// kAutofillEnableOffersAndLoyaltyCardsSettings is disabled, since they are
+// controlled by the payments pref.
+TEST_F(ChromeAutofillClientTest,
+       IsAutofillEnabled_OffersAndLoyaltyCardsGatedBySettingsFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {}, {features::kAutofillEnableOffersAndLoyaltyCardsSettings,
+           features::kAutofillEnableAutofillSettingsEnterprisePolicy});
+  NavigateAndCommit(GURL("https://example.com"));
+
+  profile()->GetPrefs()->SetBoolean(prefs::kAutofillProfileEnabled, false);
+  profile()->GetPrefs()->SetBoolean(prefs::kAutofillCreditCardEnabled, false);
+  profile()->GetPrefs()->SetBoolean(
+      prefs::kAutofillOffersAndLoyaltyCardsEnabled, true);
+
   EXPECT_FALSE(client()->IsAutofillEnabled());
 }
 

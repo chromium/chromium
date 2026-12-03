@@ -1083,6 +1083,17 @@ bool ChromeAutofillClient::IsAutofillEnabled() const {
     return true;
   }
 
+  // Offers and loyalty cards are controlled separately from payments once they
+  // move to their own settings page, so forms must still be parsed if only
+  // they are enabled.
+  if (base::FeatureList::IsEnabled(
+          features::kAutofillEnableOffersAndLoyaltyCardsSettings) &&
+      !IsAutofillTypeBlockedByPolicy(
+          GetLastCommittedPrimaryMainFrameURL(),
+          AutofillPolicyDataCategory::kDealsAndRewards)) {
+    return true;
+  }
+
   if (base::FeatureList::IsEnabled(
           features::kAutofillEnableAutofillSettingsEnterprisePolicy)) {
     const GURL& url = GetLastCommittedPrimaryMainFrameURL();
