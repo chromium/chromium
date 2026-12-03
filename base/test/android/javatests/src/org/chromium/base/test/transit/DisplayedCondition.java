@@ -75,6 +75,9 @@ public class DisplayedCondition<ViewT extends View> extends ConditionWithResult<
         if (mOptions.mExpectDisabled) {
             description.append(", disabled");
         }
+        if (mOptions.mExpectNotDirty) {
+            description.append(", not dirty");
+        }
 
         // TODO(crbug.com/456770151): Add to description which RootSpec was used.
         return description.append(")").toString();
@@ -151,6 +154,8 @@ public class DisplayedCondition<ViewT extends View> extends ConditionWithResult<
             }
         }
 
+        View decorView = displayedMatch.viewAndRoot.root.getDecorView();
+
         // ViewGroups skip layout() on GONE children, leaving PFLAG_FORCE_LAYOUT set on matchedView
         // while GONE; root DecorView still clears its flag once the resulting layout pass finishes.
         boolean layoutRequested = false;
@@ -158,10 +163,22 @@ public class DisplayedCondition<ViewT extends View> extends ConditionWithResult<
             fulfilled = false;
             layoutRequested = true;
             messages.add("layout requested");
-        } else if (displayedMatch.viewAndRoot.root.getDecorView().isLayoutRequested()) {
+        } else if (decorView.isLayoutRequested()) {
             fulfilled = false;
             layoutRequested = true;
             messages.add("root layout requested");
+        }
+
+        // ViewGroups skip draw on non-shown (!isShown()), 0x0, or clipped offscreen children,
+        // leaving PFLAG_DIRTY set on matchedView; real pending draws propagate PFLAG_DIRTY up to
+        // the root DecorView, which clears it once drawn when VISIBLE.
+        boolean dirty = false;
+        if (mOptions.mExpectNotDirty
+                && decorView.getVisibility() == View.VISIBLE
+                && decorView.isDirty()) {
+            fulfilled = false;
+            dirty = true;
+            messages.add(matchedView.isShown() && matchedView.isDirty() ? "dirty" : "root dirty");
         }
 
         if (mOptions.mSettleTimeMs > 0) {
@@ -173,6 +190,7 @@ public class DisplayedCondition<ViewT extends View> extends ConditionWithResult<
             int newWidth = matchedView.getWidth();
             int newHeight = matchedView.getHeight();
             if (layoutRequested
+                    || dirty
                     || mPreviousViewX != newX
                     || mPreviousViewY != newY
                     || mPreviousViewWidth != newWidth
@@ -232,6 +250,7 @@ public class DisplayedCondition<ViewT extends View> extends ConditionWithResult<
         int mExpectedEffectiveVisibility = View.VISIBLE;
         int mDisplayedPercentageRequired = ViewElement.MIN_DISPLAYED_PERCENT;
         int mSettleTimeMs;
+        boolean mExpectNotDirty;
 
         private Options() {}
 
@@ -267,6 +286,15 @@ public class DisplayedCondition<ViewT extends View> extends ConditionWithResult<
             /** How long the View's rect needs to be unchanged. */
             public Options.Builder withSettleTimeMs(int settleTimeMs) {
                 mSettleTimeMs = settleTimeMs;
+                return this;
+            }
+
+            /**
+             * Whether to wait for the View's root DecorView to have no pending draw ({@code
+             * !isDirty()}) when VISIBLE.
+             */
+            public Options.Builder withExpectNotDirty(boolean expectNotDirty) {
+                mExpectNotDirty = expectNotDirty;
                 return this;
             }
         }

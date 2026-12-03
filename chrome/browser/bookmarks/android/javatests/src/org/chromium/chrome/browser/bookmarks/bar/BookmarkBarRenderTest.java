@@ -14,7 +14,6 @@ import android.app.Activity;
 import android.view.ViewGroup.LayoutParams;
 import android.view.ViewStub;
 
-import androidx.test.annotation.UiThreadTest;
 import androidx.test.filters.MediumTest;
 
 import org.junit.Before;
@@ -165,7 +164,6 @@ public class BookmarkBarRenderTest {
 
     @Test
     @MediumTest
-    @UiThreadTest
     @Feature({"RenderTest"})
     public void testEmptyState() throws IOException {
         mRenderTestRule.render(mView, "EmptyState");

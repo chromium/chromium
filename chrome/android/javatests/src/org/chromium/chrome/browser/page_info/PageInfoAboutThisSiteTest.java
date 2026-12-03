@@ -24,8 +24,6 @@ import static org.chromium.base.test.transit.ViewFinder.waitForView;
 
 import android.annotation.SuppressLint;
 
-import androidx.annotation.NonNull;
-import androidx.test.espresso.ViewAssertion;
 import androidx.test.filters.MediumTest;
 
 import org.junit.Before;
@@ -38,6 +36,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.supplier.SupplierUtils;
+import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
@@ -179,17 +178,6 @@ public class PageInfoAboutThisSiteTest {
                 mEphemeralTabCoordinator.isOpened());
     }
 
-    private @NonNull ViewAssertion renderView(String renderId) {
-        return (v, noMatchException) -> {
-            if (noMatchException != null) throw noMatchException;
-            try {
-                mRenderTestRule.render(v, renderId);
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
-        };
-    }
-
     private void mockResponse(SiteInfo.Builder builder) {
         doReturn(builder != null ? builder.build().toByteArray() : null)
                 .when(mMockAboutThisSiteJni)
@@ -249,17 +237,19 @@ public class PageInfoAboutThisSiteTest {
     @Test
     @MediumTest
     @Feature({"RenderTest"})
-    public void testAboutThisSiteRowRendering() {
+    public void testAboutThisSiteRowRendering() throws IOException {
         mockResponse(createDescription());
         openPageInfo();
-        onView(withId(PageInfoAboutThisSiteController.ROW_ID))
-                .check(renderView("page_info_about_this_site_row"));
+        mRenderTestRule.render(
+                waitForView(withId(PageInfoAboutThisSiteController.ROW_ID)),
+                "page_info_about_this_site_row");
     }
 
     @Test
     @MediumTest
     @Feature({"RenderTest"})
-    public void testAboutThisSiteOpensEphemeralTabWithImprovedBottomSheetEnabled() {
+    public void testAboutThisSiteOpensEphemeralTabWithImprovedBottomSheetEnabled()
+            throws IOException {
         mockResponse(createDescription());
         openPageInfo();
 
@@ -274,8 +264,9 @@ public class PageInfoAboutThisSiteTest {
                 mEphemeralTabCoordinator.getUrlForTesting());
         assertEquals(new GURL(moreAboutUrl), mEphemeralTabCoordinator.getFullPageUrlForTesting());
 
-        onView(withId(R.id.bottom_sheet))
-                .check(renderView("page_info_about_this_site_improved_bottomsheet"));
+        mRenderTestRule.render(
+                waitForView(withId(R.id.bottom_sheet), ViewElement.displayingAtLeastOption(0)),
+                "page_info_about_this_site_improved_bottomsheet");
 
         closeBottomSheet();
     }
