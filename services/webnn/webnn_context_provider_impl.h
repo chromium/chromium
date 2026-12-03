@@ -80,8 +80,12 @@ class COMPONENT_EXPORT(WEBNN_SERVICE) WebNNContextProviderImpl
       mojo::PendingRemote<mojom::WebNNBrowserHost> webnn_browser_host);
 
   struct WebNNReceiversParams {
-    // Indicates whether the provider is operating in incognito mode.
+    // Disables persistent/on-disk artifacts across backends (skips Core ML on
+    // Apple and disables temporary external weights files for LiteRT).
     const bool is_incognito;
+    // Skips Core ML on Apple to match Incognito backend selection, while still
+    // allowing temporary external weights files in non-Incognito profiles.
+    const bool are_third_party_cookies_blocked;
     const int32_t client_id;
     const uint64_t client_tracing_id;
   };

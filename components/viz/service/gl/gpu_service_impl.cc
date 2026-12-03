@@ -693,12 +693,14 @@ void GpuServiceImpl::BindWebNNContextProvider(
     mojo::PendingReceiver<webnn::mojom::WebNNContextProvider> pending_receiver,
     int client_id,
     uint64_t client_tracing_id,
-    bool is_incognito) {
+    bool is_incognito,
+    bool are_third_party_cookies_blocked) {
   if (!main_runner_->BelongsToCurrentThread()) {
     main_runner_->PostTask(
         FROM_HERE, base::BindOnce(&GpuServiceImpl::BindWebNNContextProvider,
                                   weak_ptr_, std::move(pending_receiver),
-                                  client_id, client_tracing_id, is_incognito));
+                                  client_id, client_tracing_id, is_incognito,
+                                  are_third_party_cookies_blocked));
     return;
   }
 
@@ -706,7 +708,10 @@ void GpuServiceImpl::BindWebNNContextProvider(
 
   webnn_context_provider_->BindWebNNContextProvider(
       std::move(pending_receiver),
-      {is_incognito, client_id, client_tracing_id});
+      {.is_incognito = is_incognito,
+       .are_third_party_cookies_blocked = are_third_party_cookies_blocked,
+       .client_id = client_id,
+       .client_tracing_id = client_tracing_id});
 }
 
 void GpuServiceImpl::CreateWebNNContextProviderIfNeeded() {

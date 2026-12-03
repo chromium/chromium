@@ -60,7 +60,8 @@ class VIZ_HOST_EXPORT GpuClient : public mojom::Gpu {
   base::WeakPtr<GpuClient> GetWeakPtr();
   void BindWebNNContextProvider(
       mojo::PendingReceiver<webnn::mojom::WebNNContextProvider> receiver,
-      bool is_incognito);
+      bool is_incognito,
+      bool are_third_party_cookies_blocked);
 
   void EstablishGpuChannel(EstablishGpuChannelCallback callback) override;
 

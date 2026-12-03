@@ -219,7 +219,8 @@ class VIZ_SERVICE_EXPORT GpuServiceImpl
           pending_receiver,
       int client_id,
       uint64_t client_tracing_id,
-      bool is_incognito) override;
+      bool is_incognito,
+      bool are_third_party_cookies_blocked) override;
 
   void BindWebNNServiceIntrospection(
       mojo::PendingReceiver<webnn::mojom::WebNNServiceIntrospection>

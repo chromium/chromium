@@ -427,11 +427,15 @@ void WebNNContextProviderImpl::CreateWebNNContext(
   bool use_main_thread = (g_backend_for_testing != nullptr);
 
 #if BUILDFLAG(IS_APPLE)
+  // Skip Core ML in Incognito mode (because Core ML writes compiled model
+  // artifacts to disk) and when third-party cookies are blocked (so backend
+  // differences between Core ML and LiteRT cannot be used to detect Incognito
+  // mode).
   bool should_create_coreml_context = false;
   if (__builtin_available(macOS 14.4, *)) {
     should_create_coreml_context =
         base::FeatureList::IsEnabled(mojom::features::kWebNNCoreML) &&
-        !params.is_incognito
+        !params.is_incognito && !params.are_third_party_cookies_blocked
 #if BUILDFLAG(IS_MAC)
         && base::mac::GetCPUType() == base::mac::CPUType::kArm
 #endif  // BUILDFLAG(IS_MAC)

@@ -152,10 +152,12 @@ base::WeakPtr<GpuClient> GpuClient::GetWeakPtr() {
 
 void GpuClient::BindWebNNContextProvider(
     mojo::PendingReceiver<webnn::mojom::WebNNContextProvider> receiver,
-    bool is_incognito) {
+    bool is_incognito,
+    bool are_third_party_cookies_blocked) {
   if (auto* gpu_host = delegate_->EnsureGpuHost()) {
     gpu_host->gpu_service()->BindWebNNContextProvider(
-        std::move(receiver), client_id_, client_tracing_id_, is_incognito);
+        std::move(receiver), client_id_, client_tracing_id_, is_incognito,
+        are_third_party_cookies_blocked);
   }
 }
 

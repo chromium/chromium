@@ -644,7 +644,8 @@ WebNNTestEnvironment::WebNNTestEnvironment(
 
 void WebNNTestEnvironment::BindWebNNContextProvider(
     mojo::PendingReceiver<mojom::WebNNContextProvider> pending_receiver,
-    bool is_incognito) {
+    bool is_incognito,
+    bool are_third_party_cookies_blocked) {
 #if BUILDFLAG(WEBNN_USE_LITERT)
   if (!WebNNContextProviderImpl::HasBackendForTesting() &&
       base::FeatureList::IsEnabled(
@@ -660,7 +661,10 @@ void WebNNTestEnvironment::BindWebNNContextProvider(
   mojo::PendingRemote<mojom::WebNNContextProvider> gpu_process_remote;
   context_provider_->BindWebNNContextProvider(
       gpu_process_remote.InitWithNewPipeAndPassReceiver(),
-      {is_incognito, kFakeClientIdForTesting, kFakeClientTracingIdForTesting});
+      {.is_incognito = is_incognito,
+       .are_third_party_cookies_blocked = are_third_party_cookies_blocked,
+       .client_id = kFakeClientIdForTesting,
+       .client_tracing_id = kFakeClientTracingIdForTesting});
 
   mojo::MakeSelfOwnedReceiver(
       std::make_unique<InProcessFallbackContextProvider>(

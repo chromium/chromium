@@ -106,7 +106,8 @@ class WebNNTestEnvironment {
 
   void BindWebNNContextProvider(
       mojo::PendingReceiver<mojom::WebNNContextProvider> pending_receiver,
-      bool is_incognito = false);
+      bool is_incognito = false,
+      bool are_third_party_cookies_blocked = false);
 
   // Flushes thread pool tasks and waits for all receivers bound via
   // BindWebNNContextProvider to disconnect. Call in test TearDown after

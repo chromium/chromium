@@ -91,6 +91,7 @@
 #include "content/public/browser/shared_worker_instance.h"
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui_controller_interface_binder.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
@@ -321,6 +322,31 @@ void InitializeWebNNCacheDirAndRun(base::OnceClosure callback) {
 }
 #endif
 
+void BindWebNNContextProvider(
+    RenderProcessHost* process_host,
+    WebContents* web_contents,
+    mojo::PendingReceiver<webnn::mojom::WebNNContextProvider> receiver) {
+  auto* process_host_impl = static_cast<RenderProcessHostImpl*>(process_host);
+  BrowserContext* browser_context = process_host_impl->GetBrowserContext();
+  const bool is_incognito = browser_context->IsOffTheRecord();
+  const bool are_third_party_cookies_blocked =
+      !GetContentClient()->browser()->AreThirdPartyCookiesGenerallyAllowed(
+          browser_context, web_contents);
+#if BUILDFLAG(IS_MAC)
+  // Only Core ML uses this cache directory, and Core ML is skipped in both
+  // modes.
+  if (!is_incognito && !are_third_party_cookies_blocked) {
+    InitializeWebNNCacheDirAndRun(base::BindOnce(
+        &viz::GpuClient::BindWebNNContextProvider,
+        process_host_impl->GetGpuClient()->GetWeakPtr(), std::move(receiver),
+        is_incognito, are_third_party_cookies_blocked));
+    return;
+  }
+#endif
+  process_host_impl->GetGpuClient()->BindWebNNContextProvider(
+      std::move(receiver), is_incognito, are_third_party_cookies_blocked);
+}
+
 void BindWebNNContextProviderForRenderFrame(
     RenderFrameHost* host,
     mojo::PendingReceiver<webnn::mojom::WebNNContextProvider> receiver) {
@@ -333,17 +359,9 @@ void BindWebNNContextProviderForRenderFrame(
     return;
   }
 
-  auto* process_host = static_cast<RenderProcessHostImpl*>(host->GetProcess());
-  const bool is_incognito = host->GetBrowserContext()->IsOffTheRecord();
-#if BUILDFLAG(IS_MAC)
-  InitializeWebNNCacheDirAndRun(
-      base::BindOnce(&viz::GpuClient::BindWebNNContextProvider,
-                     process_host->GetGpuClient()->GetWeakPtr(),
-                     std::move(receiver), is_incognito));
-#else
-  process_host->GetGpuClient()->BindWebNNContextProvider(std::move(receiver),
-                                                         is_incognito);
-#endif
+  BindWebNNContextProvider(host->GetProcess(),
+                           WebContents::FromRenderFrameHost(host),
+                           std::move(receiver));
 }
 
 template <typename WorkerHost>
@@ -374,18 +392,13 @@ void BindWebNNContextProviderForWorker(
     return;
   }
 
-  auto* process_host =
-      static_cast<RenderProcessHostImpl*>(host->GetProcessHost());
-  const bool is_incognito = process_host->GetBrowserContext()->IsOffTheRecord();
-#if BUILDFLAG(IS_MAC)
-  InitializeWebNNCacheDirAndRun(
-      base::BindOnce(&viz::GpuClient::BindWebNNContextProvider,
-                     process_host->GetGpuClient()->GetWeakPtr(),
-                     std::move(receiver), is_incognito));
-#else
-  process_host->GetGpuClient()->BindWebNNContextProvider(std::move(receiver),
-                                                         is_incognito);
-#endif
+  WebContents* web_contents = nullptr;
+  if constexpr (std::is_same_v<WorkerHost, DedicatedWorkerHost>) {
+    web_contents =
+        WebContents::FromRenderFrameHost(host->GetAncestorRenderFrameHost());
+  }
+  BindWebNNContextProvider(host->GetProcessHost(), web_contents,
+                           std::move(receiver));
 }
 
 void BindWebNNWeightsFileCreatorForRenderFrame(

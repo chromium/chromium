@@ -66,7 +66,8 @@ class StubGpuService : public mojom::GpuService {
       mojo::PendingReceiver<webnn::mojom::WebNNContextProvider> receiver,
       int32_t client_id,
       uint64_t client_tracing_id,
-      bool is_incognito) override;
+      bool is_incognito,
+      bool are_third_party_cookies_blocked) override;
   void BindWebNNServiceIntrospection(
       mojo::PendingReceiver<webnn::mojom::WebNNServiceIntrospection> receiver)
       override;

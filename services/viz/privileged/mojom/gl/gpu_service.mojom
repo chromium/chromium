@@ -142,7 +142,8 @@ interface GpuService {
       pending_receiver<webnn.mojom.WebNNContextProvider>? receiver,
       int32 client_id,
       uint64 client_tracing_id,
-      bool is_incognito);
+      bool is_incognito,
+      bool are_third_party_cookies_blocked);
 
   // Binds the pending receiver used to send the WebNN introspection data.
   BindWebNNServiceIntrospection(
