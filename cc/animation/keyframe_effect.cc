@@ -11,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+#include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/notreached.h"
 #include "base/time/time.h"
 #include "cc/animation/animation.h"
@@ -64,6 +66,7 @@ KeyframeEffect::KeyframeEffect(Animation* animation)
       needs_push_properties_(false) {}
 
 KeyframeEffect::~KeyframeEffect() {
+  CHECK(!is_iterating_keyframe_models_);
   DCHECK(!has_bound_element_animations());
 }
 
@@ -124,23 +127,26 @@ bool KeyframeEffect::Tick(base::TimeTicks monotonic_time) {
 
   bool became_inactive = false;
   bool is_effect_active = false;
-  for (auto& keyframe_model : keyframe_models()) {
-    TickKeyframeModel(monotonic_time, keyframe_model.get());
-    bool was_active = last_tick_time_.has_value() &&
-                      keyframe_model->HasActiveTime(*last_tick_time_);
-    bool is_active = keyframe_model->HasActiveTime(monotonic_time);
-    is_effect_active |= is_active;
-    became_inactive |= (was_active && !is_active);
+  {
+    base::AutoReset<bool> iterating(&is_iterating_keyframe_models_, true);
+    for (auto& keyframe_model : keyframe_models()) {
+      TickKeyframeModel(monotonic_time, keyframe_model.get());
+      bool was_active = last_tick_time_.has_value() &&
+                        keyframe_model->HasActiveTime(*last_tick_time_);
+      bool is_active = keyframe_model->HasActiveTime(monotonic_time);
+      is_effect_active |= is_active;
+      became_inactive |= (was_active && !is_active);
 
-    // If we're just starting a paint worklet based effect, we need to ensure
-    // the tracked value for our element gets fully reset, in case there are
-    // stale values from previous effects.
-    bool worklet_effect_started_as_inactive =
-        element_id_ == kReservedElementIdForPaintWorklet &&
-        !last_tick_time_.has_value() && !is_active;
-    if (worklet_effect_started_as_inactive) {
-      ResetCustomPropertyValue(keyframe_model.get(),
-                               keyframe_model->TargetProperty());
+      // If we're just starting a paint worklet based effect, we need to ensure
+      // the tracked value for our element gets fully reset, in case there are
+      // stale values from previous effects.
+      bool worklet_effect_started_as_inactive =
+          element_id_ == kReservedElementIdForPaintWorklet &&
+          !last_tick_time_.has_value() && !is_active;
+      if (worklet_effect_started_as_inactive) {
+        ResetCustomPropertyValue(keyframe_model.get(),
+                                 keyframe_model->TargetProperty());
+      }
     }
   }
 
@@ -193,24 +199,44 @@ void KeyframeEffect::UpdateState(bool start_ready_keyframe_models,
     start_ready_keyframe_models = false;
   }
 
-  if (start_ready_keyframe_models)
-    PromoteStartedKeyframeModels(events);
+  std::vector<AnimationPlaybackEvent> impl_only_events;
+  if (start_ready_keyframe_models) {
+    PromoteStartedKeyframeModels(events, impl_only_events);
+    DispatchImplOnlyEvents(impl_only_events);
+    if (!has_bound_element_animations()) {
+      return;
+    }
+  }
 
   auto last_tick_time = last_tick_time_.value_or(base::TimeTicks());
   MarkFinishedKeyframeModels(last_tick_time);
-  MarkKeyframeModelsForDeletion(last_tick_time, events);
+  MarkKeyframeModelsForDeletion(last_tick_time, events, impl_only_events);
   PurgeKeyframeModelsMarkedForDeletion(/* impl_only */ true);
+  // Dispatch impl-only events only after iterating and purging
+  // `keyframe_models()`, as delegates may re-entrantly add or remove models.
+  DispatchImplOnlyEvents(impl_only_events);
+  if (!has_bound_element_animations()) {
+    return;
+  }
 
-  if (start_ready_keyframe_models) {
-    if (needs_to_start_keyframe_models_) {
-      StartKeyframeModels(last_tick_time);
-      PromoteStartedKeyframeModels(events);
-    }
+  // Re-check `last_tick_time_` and `awaiting_deletion_` because a delegate
+  // callback above may have removed all models and reset ticking state.
+  if (start_ready_keyframe_models && last_tick_time_.has_value() &&
+      !awaiting_deletion_ && needs_to_start_keyframe_models_) {
+    StartKeyframeModels(*last_tick_time_);
+    PromoteStartedKeyframeModels(events, impl_only_events);
+    DispatchImplOnlyEvents(impl_only_events);
   }
 }
 
 void KeyframeEffect::UpdateTickingState() {
   if (!animation_->has_animation_host()) {
+    return;
+  }
+  if (!has_bound_element_animations()) {
+    if (is_ticking_) {
+      RemoveFromTicking();
+    }
     return;
   }
   bool was_ticking = is_ticking_;
@@ -265,6 +291,7 @@ void KeyframeEffect::Pause(base::TimeDelta hold_time,
 
 void KeyframeEffect::AddKeyframeModel(
     std::unique_ptr<gfx::KeyframeModel> keyframe_model) {
+  CHECK(!is_iterating_keyframe_models_);
   KeyframeModel* cc_keyframe_model =
       KeyframeModel::ToCcKeyframeModel(keyframe_model.get());
   DCHECK(!cc_keyframe_model->is_impl_only() ||
@@ -664,6 +691,7 @@ void KeyframeEffect::MarkAbortedKeyframeModelsForDeletion(
 }
 
 void KeyframeEffect::PurgeKeyframeModelsMarkedForDeletion(bool impl_only) {
+  CHECK(!is_iterating_keyframe_models_);
   std::erase_if(keyframe_models(), [impl_only](const auto& keyframe_model) {
     return keyframe_model->run_state() ==
                gfx::KeyframeModel::WAITING_FOR_DELETION &&
@@ -673,6 +701,7 @@ void KeyframeEffect::PurgeKeyframeModelsMarkedForDeletion(bool impl_only) {
 }
 
 void KeyframeEffect::PurgeDeletedKeyframeModels() {
+  CHECK(!is_iterating_keyframe_models_);
   std::erase_if(keyframe_models(), [](const auto& keyframe_model) {
     return keyframe_model->run_state() ==
                gfx::KeyframeModel::WAITING_FOR_DELETION &&
@@ -881,6 +910,7 @@ base::TimeDelta KeyframeEffect::MinimumTickInterval() const {
 void KeyframeEffect::RemoveKeyframeModelRange(
     typename KeyframeModels::iterator to_remove_begin,
     typename KeyframeModels::iterator to_remove_end) {
+  CHECK(!is_iterating_keyframe_models_);
   bool keyframe_model_removed = false;
   for (auto it = to_remove_begin; it != to_remove_end; ++it) {
     if ((*it)->TargetProperty() == TargetProperty::SCROLL_OFFSET) {
@@ -1008,7 +1038,10 @@ void KeyframeEffect::StartKeyframeModels(base::TimeTicks monotonic_time) {
   }
 }
 
-void KeyframeEffect::PromoteStartedKeyframeModels(AnimationEvents* events) {
+void KeyframeEffect::PromoteStartedKeyframeModels(
+    AnimationEvents* events,
+    std::vector<AnimationPlaybackEvent>& impl_only_events) {
+  base::AutoReset<bool> iterating(&is_iterating_keyframe_models_, true);
   for (auto& keyframe_model : keyframe_models()) {
     if (keyframe_model->run_state() == gfx::KeyframeModel::STARTING &&
         KeyframeModel::ToCcKeyframeModel(keyframe_model.get())
@@ -1040,7 +1073,7 @@ void KeyframeEffect::PromoteStartedKeyframeModels(AnimationEvents* events) {
         start_time = last_tick_time_.value_or(base::TimeTicks());
       }
 
-      GenerateEvent(events, *cc_keyframe_model,
+      GenerateEvent(events, impl_only_events, *cc_keyframe_model,
                     AnimationPlaybackEvent::Type::kStarted, start_time);
     }
   }
@@ -1048,7 +1081,8 @@ void KeyframeEffect::PromoteStartedKeyframeModels(AnimationEvents* events) {
 
 void KeyframeEffect::MarkKeyframeModelsForDeletion(
     base::TimeTicks monotonic_time,
-    AnimationEvents* events) {
+    AnimationEvents* events,
+    std::vector<AnimationPlaybackEvent>& impl_only_events) {
   bool marked_keyframe_model_for_deletion = false;
   auto MarkForDeletion = [&](KeyframeModel* keyframe_model) {
     keyframe_model->SetRunState(gfx::KeyframeModel::WAITING_FOR_DELETION);
@@ -1060,76 +1094,85 @@ void KeyframeEffect::MarkKeyframeModelsForDeletion(
   // means that if we don't have an events vector, we must ensure that
   // non-aborted KeyframeModels have received a finished event before marking
   // them for deletion.
-  for (auto& keyframe_model : keyframe_models()) {
-    KeyframeModel* cc_keyframe_model =
-        KeyframeModel::ToCcKeyframeModel(keyframe_model.get());
-    if (cc_keyframe_model->run_state() == gfx::KeyframeModel::ABORTED) {
-      GenerateEvent(events, *cc_keyframe_model,
-                    AnimationPlaybackEvent::Type::kAborted, monotonic_time);
-      // If this is the controlling instance or it has already received finish
-      // event, keyframe model can be marked for deletion.
-      if (!NeedsFinishedEvent(cc_keyframe_model))
-        MarkForDeletion(cc_keyframe_model);
-      continue;
-    }
-
-    // If this is an aborted controlling instance that need completion on the
-    // main thread, generate takeover event.
-    if (cc_keyframe_model->is_controlling_instance() &&
-        cc_keyframe_model->run_state() ==
-            gfx::KeyframeModel::ABORTED_BUT_NEEDS_COMPLETION) {
-      GenerateTakeoverEventForScrollAnimation(events, *cc_keyframe_model,
-                                              monotonic_time);
-      // Remove the keyframe model from the impl thread.
-      MarkForDeletion(cc_keyframe_model);
-      continue;
-    }
-
-    if (cc_keyframe_model->run_state() != gfx::KeyframeModel::FINISHED)
-      continue;
-
-    // Since deleting an animation on the main thread leads to its deletion
-    // on the impl thread, we only mark a FINISHED main thread animation for
-    // deletion once it has received a FINISHED event from the impl thread.
-    if (NeedsFinishedEvent(cc_keyframe_model))
-      continue;
-
-    // If a keyframe model is finished, and not already marked for deletion,
-    // find out if all other keyframe models in the same group are also
-    // finished.
-    std::vector<size_t> keyframe_models_in_same_group =
-        FindAnimationsWithSameGroupId(keyframe_models(),
-                                      cc_keyframe_model->group());
-
-    bool a_keyframe_model_in_same_group_is_not_finished =
-        std::ranges::any_of(keyframe_models_in_same_group, [&](size_t index) {
-          auto* keyframe_model =
-              KeyframeModel::ToCcKeyframeModel(keyframe_models()[index].get());
-          return !keyframe_model->is_finished() ||
-                 (keyframe_model->run_state() == gfx::KeyframeModel::FINISHED &&
-                  NeedsFinishedEvent(keyframe_model));
-        });
-
-    if (a_keyframe_model_in_same_group_is_not_finished)
-      continue;
-
-    // Now remove all the keyframe models which belong to the same group and are
-    // not yet aborted. These will be set to WAITING_FOR_DELETION which also
-    // ensures we don't try to delete them again.
-    for (size_t j = 0; j < keyframe_models_in_same_group.size(); ++j) {
-      KeyframeModel* same_group_keyframe_model =
-          KeyframeModel::ToCcKeyframeModel(
-              keyframe_models()[keyframe_models_in_same_group[j]].get());
-
-      // Skip any keyframe model in this group which is already processed.
-      if (same_group_keyframe_model->run_state() ==
-              gfx::KeyframeModel::WAITING_FOR_DELETION ||
-          same_group_keyframe_model->run_state() == gfx::KeyframeModel::ABORTED)
+  {
+    base::AutoReset<bool> iterating(&is_iterating_keyframe_models_, true);
+    for (auto& keyframe_model : keyframe_models()) {
+      KeyframeModel* cc_keyframe_model =
+          KeyframeModel::ToCcKeyframeModel(keyframe_model.get());
+      if (cc_keyframe_model->run_state() == gfx::KeyframeModel::ABORTED) {
+        GenerateEvent(events, impl_only_events, *cc_keyframe_model,
+                      AnimationPlaybackEvent::Type::kAborted, monotonic_time);
+        // If this is the controlling instance or it has already received finish
+        // event, keyframe model can be marked for deletion.
+        if (!NeedsFinishedEvent(cc_keyframe_model)) {
+          MarkForDeletion(cc_keyframe_model);
+        }
         continue;
+      }
 
-      GenerateEvent(events, *same_group_keyframe_model,
-                    AnimationPlaybackEvent::Type::kFinished, monotonic_time);
-      MarkForDeletion(same_group_keyframe_model);
+      // If this is an aborted controlling instance that need completion on the
+      // main thread, generate takeover event.
+      if (cc_keyframe_model->is_controlling_instance() &&
+          cc_keyframe_model->run_state() ==
+              gfx::KeyframeModel::ABORTED_BUT_NEEDS_COMPLETION) {
+        GenerateTakeoverEventForScrollAnimation(
+            events, impl_only_events, *cc_keyframe_model, monotonic_time);
+        // Remove the keyframe model from the impl thread.
+        MarkForDeletion(cc_keyframe_model);
+        continue;
+      }
+
+      if (cc_keyframe_model->run_state() != gfx::KeyframeModel::FINISHED) {
+        continue;
+      }
+
+      // Since deleting an animation on the main thread leads to its deletion
+      // on the impl thread, we only mark a FINISHED main thread animation for
+      // deletion once it has received a FINISHED event from the impl thread.
+      if (NeedsFinishedEvent(cc_keyframe_model)) {
+        continue;
+      }
+
+      // If a keyframe model is finished, and not already marked for deletion,
+      // find out if all other keyframe models in the same group are also
+      // finished.
+      std::vector<size_t> keyframe_models_in_same_group =
+          FindAnimationsWithSameGroupId(keyframe_models(),
+                                        cc_keyframe_model->group());
+
+      bool a_keyframe_model_in_same_group_is_not_finished =
+          std::ranges::any_of(keyframe_models_in_same_group, [&](size_t index) {
+            auto* keyframe_model = KeyframeModel::ToCcKeyframeModel(
+                keyframe_models()[index].get());
+            return !keyframe_model->is_finished() ||
+                   (keyframe_model->run_state() ==
+                        gfx::KeyframeModel::FINISHED &&
+                    NeedsFinishedEvent(keyframe_model));
+          });
+
+      if (a_keyframe_model_in_same_group_is_not_finished) {
+        continue;
+      }
+
+      // Now remove all the keyframe models which belong to the same group and
+      // are not yet aborted. These will be set to WAITING_FOR_DELETION which
+      // also ensures we don't try to delete them again.
+      for (size_t index : keyframe_models_in_same_group) {
+        KeyframeModel* same_group_keyframe_model =
+            KeyframeModel::ToCcKeyframeModel(keyframe_models()[index].get());
+
+        // Skip any keyframe model in this group which is already processed.
+        if (same_group_keyframe_model->run_state() ==
+                gfx::KeyframeModel::WAITING_FOR_DELETION ||
+            same_group_keyframe_model->run_state() ==
+                gfx::KeyframeModel::ABORTED) {
+          continue;
+        }
+
+        GenerateEvent(events, impl_only_events, *same_group_keyframe_model,
+                      AnimationPlaybackEvent::Type::kFinished, monotonic_time);
+        MarkForDeletion(same_group_keyframe_model);
+      }
     }
   }
 
@@ -1144,32 +1187,35 @@ void KeyframeEffect::MarkFinishedKeyframeModels(
   DCHECK(has_bound_element_animations());
 
   bool keyframe_model_finished = false;
-  for (auto& keyframe_model : keyframe_models()) {
-    // Scroll driven animations are never finished as the user may scroll back
-    // into the active range.
-    if (!animation_->IsScrollLinkedAnimation() &&
-        !keyframe_model->is_finished() &&
-        keyframe_model->IsFinishedAt(monotonic_time)) {
-      keyframe_model->SetRunState(gfx::KeyframeModel::FINISHED);
-      keyframe_model_finished = true;
-      SetNeedsPushProperties();
-    }
-    auto* cc_keyframe_model =
-        KeyframeModel::ToCcKeyframeModel(keyframe_model.get());
+  {
+    base::AutoReset<bool> iterating(&is_iterating_keyframe_models_, true);
+    for (auto& keyframe_model : keyframe_models()) {
+      // Scroll driven animations are never finished as the user may scroll back
+      // into the active range.
+      if (!animation_->IsScrollLinkedAnimation() &&
+          !keyframe_model->is_finished() &&
+          keyframe_model->IsFinishedAt(monotonic_time)) {
+        keyframe_model->SetRunState(gfx::KeyframeModel::FINISHED);
+        keyframe_model_finished = true;
+        SetNeedsPushProperties();
+      }
+      auto* cc_keyframe_model =
+          KeyframeModel::ToCcKeyframeModel(keyframe_model.get());
 
-    if (!cc_keyframe_model->affects_active_elements() &&
-        !cc_keyframe_model->affects_pending_elements()) {
-      switch (keyframe_model->run_state()) {
-        case gfx::KeyframeModel::WAITING_FOR_TARGET_AVAILABILITY:
-        case gfx::KeyframeModel::STARTING:
-        case gfx::KeyframeModel::RUNNING:
-        case gfx::KeyframeModel::PAUSED:
-        case gfx::KeyframeModel::PAUSED_EXCLUSIVE:
-          keyframe_model->SetRunState(gfx::KeyframeModel::FINISHED);
-          keyframe_model_finished = true;
-          break;
-        default:
-          break;
+      if (!cc_keyframe_model->affects_active_elements() &&
+          !cc_keyframe_model->affects_pending_elements()) {
+        switch (keyframe_model->run_state()) {
+          case gfx::KeyframeModel::WAITING_FOR_TARGET_AVAILABILITY:
+          case gfx::KeyframeModel::STARTING:
+          case gfx::KeyframeModel::RUNNING:
+          case gfx::KeyframeModel::PAUSED:
+          case gfx::KeyframeModel::PAUSED_EXCLUSIVE:
+            keyframe_model->SetRunState(gfx::KeyframeModel::FINISHED);
+            keyframe_model_finished = true;
+            break;
+          default:
+            break;
+        }
       }
     }
   }
@@ -1181,10 +1227,12 @@ std::optional<gfx::PointF> KeyframeEffect::ScrollOffsetForAnimation() const {
   return element_animations_->ScrollOffsetForAnimation();
 }
 
-void KeyframeEffect::GenerateEvent(AnimationEvents* events,
-                                   const KeyframeModel& keyframe_model,
-                                   AnimationPlaybackEvent::Type type,
-                                   base::TimeTicks monotonic_time) {
+void KeyframeEffect::GenerateEvent(
+    AnimationEvents* events,
+    std::vector<AnimationPlaybackEvent>& impl_only_events,
+    const KeyframeModel& keyframe_model,
+    AnimationPlaybackEvent::Type type,
+    base::TimeTicks monotonic_time) {
   // An ungrouped model has been replaced by another model so avoid dispatching
   // any events from it.
   if (!events || keyframe_model.group() == KeyframeModel::kInvalidGroup) {
@@ -1196,7 +1244,8 @@ void KeyframeEffect::GenerateEvent(AnimationEvents* events,
       KeyframeModel::ToCcKeyframeModel(&keyframe_model)->is_impl_only();
 
   if (is_impl_only) {
-    // For impl-only animations, create and dispatch the event directly.
+    // Queue impl-only events to be dispatched after iteration completes so
+    // delegates cannot mutate `keyframe_models()` mid-loop.
     AnimationPlaybackEvent event(type,
                                  {animation_->animation_timeline()->id(),
                                   animation_->id(), keyframe_model.id()},
@@ -1204,7 +1253,7 @@ void KeyframeEffect::GenerateEvent(AnimationEvents* events,
                                  keyframe_model.TargetProperty(),
                                  monotonic_time);
     event.is_impl_only = true;
-    animation_->DispatchAndDelegateAnimationEvent(event);
+    impl_only_events.push_back(std::move(event));
   } else {
     // For non-impl-only animations, construct the event directly.
     events->events().emplace_back(AnimationPlaybackEvent(
@@ -1219,6 +1268,7 @@ void KeyframeEffect::GenerateEvent(AnimationEvents* events,
 
 void KeyframeEffect::GenerateTakeoverEventForScrollAnimation(
     AnimationEvents* events,
+    std::vector<AnimationPlaybackEvent>& impl_only_events,
     const KeyframeModel& keyframe_model,
     base::TimeTicks monotonic_time) {
   DCHECK_EQ(keyframe_model.TargetProperty(), TargetProperty::SCROLL_OFFSET);
@@ -1242,7 +1292,7 @@ void KeyframeEffect::GenerateTakeoverEventForScrollAnimation(
           keyframe_model.curve());
   takeover_event.curve = scroll_offset_animation_curve->Clone();
 
-  // Create and dispatch the finished event.
+  // Queue the finished event to be dispatched after iteration completes.
   AnimationPlaybackEvent finished_event(
       AnimationPlaybackEvent::Type::kFinished,
       {animation_->animation_timeline()->id(), animation_->id(),
@@ -1250,7 +1300,20 @@ void KeyframeEffect::GenerateTakeoverEventForScrollAnimation(
       keyframe_model.group(), keyframe_model.TargetProperty(), monotonic_time);
   // Notify the compositor that the animation is finished.
   finished_event.is_impl_only = true;
-  animation_->DispatchAndDelegateAnimationEvent(finished_event);
+  impl_only_events.push_back(std::move(finished_event));
+}
+
+void KeyframeEffect::DispatchImplOnlyEvents(
+    std::vector<AnimationPlaybackEvent>& impl_only_events) {
+  if (impl_only_events.empty()) {
+    return;
+  }
+  CHECK(!is_iterating_keyframe_models_);
+  std::vector<AnimationPlaybackEvent> events = std::move(impl_only_events);
+  impl_only_events.clear();
+  for (const auto& event : events) {
+    animation_->DispatchAndDelegateAnimationEvent(event);
+  }
 }
 
 }  // namespace cc

@@ -197,21 +197,30 @@ class CC_ANIMATION_EXPORT KeyframeEffect : public gfx::KeyframeEffect {
                                 int target_property_id);
 
   void StartKeyframeModels(base::TimeTicks monotonic_time);
-  void PromoteStartedKeyframeModels(AnimationEvents* events);
+  void PromoteStartedKeyframeModels(
+      AnimationEvents* events,
+      std::vector<AnimationPlaybackEvent>& impl_only_events);
   void PurgeDeletedKeyframeModels();
 
-  void MarkKeyframeModelsForDeletion(base::TimeTicks, AnimationEvents* events);
+  void MarkKeyframeModelsForDeletion(
+      base::TimeTicks,
+      AnimationEvents* events,
+      std::vector<AnimationPlaybackEvent>& impl_only_events);
   void MarkFinishedKeyframeModels(base::TimeTicks monotonic_time);
 
   std::optional<gfx::PointF> ScrollOffsetForAnimation() const;
   void GenerateEvent(AnimationEvents* events,
+                     std::vector<AnimationPlaybackEvent>& impl_only_events,
                      const KeyframeModel& keyframe_model,
                      AnimationPlaybackEvent::Type type,
                      base::TimeTicks monotonic_time);
   void GenerateTakeoverEventForScrollAnimation(
       AnimationEvents* events,
+      std::vector<AnimationPlaybackEvent>& impl_only_events,
       const KeyframeModel& keyframe_model,
       base::TimeTicks monotonic_time);
+  void DispatchImplOnlyEvents(
+      std::vector<AnimationPlaybackEvent>& impl_only_events);
 
   raw_ptr<Animation> animation_;
 
@@ -237,6 +246,7 @@ class CC_ANIMATION_EXPORT KeyframeEffect : public gfx::KeyframeEffect {
   std::optional<base::TimeTicks> last_tick_time_;
 
   bool needs_push_properties_;
+  bool is_iterating_keyframe_models_ = false;
 };
 
 }  // namespace cc

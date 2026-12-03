@@ -16422,6 +16422,61 @@ class ConcurrentSnapAnimationsTest : public LayerTreeHostImplTest {
     }
   }
 
+  // Starts a wheel smooth scroll on `scroll_node1_`, advances it partway, then
+  // latches `scroll_node2_` via an animated scrollbar scroll so both containers
+  // have concurrent impl-only smooth scroll animations.
+  void StartConcurrentSmoothScrolls(base::TimeTicks& now,
+                                    MutatorEvents* events,
+                                    float delta1_y = 150.f,
+                                    float delta2_y = 500.f) {
+    auto& handler = GetInputHandler();
+    AnimationHost* animation_host = GetImplAnimationHost();
+    gfx::Point position(50, 50);
+
+    auto begin1 = BeginState(position, gfx::Vector2dF(0, delta1_y),
+                             ui::ScrollInputType::kWheel);
+    begin1->data()->delta_granularity = ui::ScrollGranularity::kScrollByPixel;
+    begin1->data()->set_current_native_scrolling_element(container1_id_);
+    handler.ScrollBegin(begin1.get(), ui::ScrollInputType::kWheel);
+    ASSERT_EQ(host_impl_->GetScrollTree().CurrentlyScrollingNode(),
+              scroll_node1_);
+    ASSERT_TRUE(handler
+                    .ScrollUpdate(AnimatedUpdateState(
+                        position, gfx::Vector2dF(0, delta1_y)))
+                    .did_scroll);
+
+    animation_host->TickAnimations(now, host_impl_->GetScrollTree(), true,
+                                   events);
+    animation_host->UpdateAnimationState(true, events);
+
+    now += base::Milliseconds(100);
+    animation_host->TickAnimations(now, host_impl_->GetScrollTree(), true,
+                                   events);
+    animation_host->UpdateAnimationState(true, events);
+    ASSERT_TRUE(
+        animation_host->ElementHasImplOnlyScrollAnimation(container1_id_));
+
+    auto begin2 = BeginState(position, gfx::Vector2dF(0, delta2_y),
+                             ui::ScrollInputType::kScrollbar);
+    begin2->data()->delta_granularity = ui::ScrollGranularity::kScrollByPixel;
+    begin2->data()->set_current_native_scrolling_element(container2_id_);
+    handler.ScrollBegin(begin2.get(), ui::ScrollInputType::kScrollbar);
+    ASSERT_EQ(host_impl_->GetScrollTree().CurrentlyScrollingNode(),
+              scroll_node2_);
+    ASSERT_TRUE(
+        animation_host->ElementHasImplOnlyScrollAnimation(container1_id_));
+    ASSERT_TRUE(handler
+                    .ScrollUpdate(AnimatedUpdateState(
+                        position, gfx::Vector2dF(0, delta2_y)))
+                    .did_scroll);
+
+    animation_host->TickAnimations(now, host_impl_->GetScrollTree(), true,
+                                   events);
+    animation_host->UpdateAnimationState(true, events);
+    ASSERT_TRUE(
+        animation_host->ElementHasImplOnlyScrollAnimation(container2_id_));
+  }
+
   raw_ptr<LayerImpl> snapping_layer1_ = nullptr;
   raw_ptr<LayerImpl> snapping_layer2_ = nullptr;
   raw_ptr<ScrollNode> scroll_node1_ = nullptr;
@@ -16616,6 +16671,163 @@ TEST_P(ConcurrentSnapAnimationsTest, GestureScrollEndSnapClearsLatchedNode) {
   TickScrollAnimationsUntilIdle();
   handler.ScrollOffsetAnimationFinished(container1_id_);
   EXPECT_FALSE(snap_state_map.contains(container1_id_));
+}
+
+// When an unlatched plain scroller's impl-only smooth scroll finishes while a
+// different snap container is latched and actively animating, it must not snap
+// or disrupt the latched container, and must still deliver its own scrollend.
+TEST_P(ConcurrentSnapAnimationsTest,
+       NonLatchedPlainSmoothScrollDoesNotSnapLatchedContainer) {
+  auto& handler = GetInputHandler();
+  AnimationHost* animation_host = GetImplAnimationHost();
+  base::flat_map<ElementId, InputHandler::SnapAnimationData>& snap_state_map =
+      handler.get_snap_animation_data_map_for_testing();
+
+  // Make container 1 a plain (non-snap) scroller while container 2 remains a
+  // mandatory snap container.
+  scroll_node1_->snap_container_data.reset();
+
+  auto events = animation_host->CreateEvents();
+  base::TimeTicks now = base::TimeTicks() + base::Milliseconds(100);
+  StartConcurrentSmoothScrolls(now, events.get());
+
+  // Tick forward until container 1's smooth scroll completes while container 2
+  // is still animating.
+  while (animation_host->ElementHasImplOnlyScrollAnimation(container1_id_)) {
+    now += base::Milliseconds(16);
+    animation_host->TickAnimations(now, host_impl_->GetScrollTree(), true,
+                                   events.get());
+    animation_host->UpdateAnimationState(true, events.get());
+    ASSERT_LT(now - base::TimeTicks(), base::Seconds(5));
+  }
+
+  EXPECT_EQ(host_impl_->GetScrollTree().CurrentlyScrollingNode(),
+            scroll_node2_);
+  EXPECT_TRUE(
+      animation_host->ElementHasImplOnlyScrollAnimation(container2_id_));
+  EXPECT_FALSE(snap_state_map.contains(container2_id_));
+
+  auto commit_data = host_impl_->ProcessCompositorDeltas(nullptr);
+  EXPECT_TRUE(
+      commit_data->scroll_end_data.done_containers.contains(container1_id_));
+  EXPECT_FALSE(
+      commit_data->scroll_end_data.done_containers.contains(container2_id_));
+
+  animation_host->ScrollAnimationAbort(container2_id_);
+  handler.ScrollEnd(/*should_snap=*/false, std::nullopt);
+}
+
+// When an unlatched mandatory snap container's impl-only smooth scroll finishes
+// while a second snap container is latched and animating, the finished
+// container must snap itself (using its resting offset) and defer its scrollend
+// until snapping completes, without disturbing the latched container.
+TEST_P(ConcurrentSnapAnimationsTest,
+       NonLatchedSnapSmoothScrollSnapsItselfNotLatchedContainer) {
+  auto& handler = GetInputHandler();
+  AnimationHost* animation_host = GetImplAnimationHost();
+  base::flat_map<ElementId, InputHandler::SnapAnimationData>& snap_state_map =
+      handler.get_snap_animation_data_map_for_testing();
+
+  auto events = animation_host->CreateEvents();
+  base::TimeTicks now = base::TimeTicks() + base::Milliseconds(100);
+  StartConcurrentSmoothScrolls(now, events.get());
+
+  // Advance until container 1's smooth scroll finishes and transitions to its
+  // own snap animation.
+  while (!snap_state_map.contains(container1_id_)) {
+    now += base::Milliseconds(16);
+    animation_host->TickAnimations(now, host_impl_->GetScrollTree(), true,
+                                   events.get());
+    animation_host->UpdateAnimationState(true, events.get());
+    ASSERT_LT(now - base::TimeTicks(), base::Seconds(5));
+  }
+
+  // Container 1 snapped toward snap_area_1 (y=0, ElementId(10)) from its
+  // resting offset y=150; container 2 remains latched and untouched.
+  EXPECT_EQ(snap_state_map.at(container1_id_).animating_snap_target_ids_.y,
+            ElementId(10));
+  EXPECT_FALSE(snap_state_map.contains(container2_id_));
+  EXPECT_EQ(host_impl_->GetScrollTree().CurrentlyScrollingNode(),
+            scroll_node2_);
+  EXPECT_TRUE(
+      animation_host->ElementHasImplOnlyScrollAnimation(container1_id_));
+  EXPECT_TRUE(
+      animation_host->ElementHasImplOnlyScrollAnimation(container2_id_));
+
+  // Scrollend for container 1 must not fire while its snap animation is
+  // running.
+  auto mid_commit_data = host_impl_->ProcessCompositorDeltas(nullptr);
+  EXPECT_FALSE(mid_commit_data->scroll_end_data.done_containers.contains(
+      container1_id_));
+  host_impl_->active_tree()->ApplySentScrollAndScaleDeltasFromAbortedCommit(
+      /*next_bmf=*/false, /*main_frame_applied_deltas=*/true);
+
+  // Finish container 1's snap animation.
+  while (snap_state_map.contains(container1_id_)) {
+    now += base::Milliseconds(16);
+    animation_host->TickAnimations(now, host_impl_->GetScrollTree(), true,
+                                   events.get());
+    animation_host->UpdateAnimationState(true, events.get());
+    ASSERT_LT(now - base::TimeTicks(), base::Seconds(10));
+  }
+
+  EXPECT_EQ(host_impl_->GetScrollTree().current_scroll_offset(container1_id_),
+            gfx::PointF(0, 0));
+  EXPECT_EQ(scroll_node1_->snap_container_data->GetTargetSnapAreaElementIds().y,
+            ElementId(10));
+  EXPECT_EQ(host_impl_->GetScrollTree().CurrentlyScrollingNode(),
+            scroll_node2_);
+  auto end_commit_data = host_impl_->ProcessCompositorDeltas(nullptr);
+  EXPECT_TRUE(end_commit_data->scroll_end_data.done_containers.contains(
+      container1_id_));
+
+  animation_host->ScrollAnimationAbort(container2_id_);
+  handler.ScrollEnd(/*should_snap=*/false, std::nullopt);
+}
+
+// When an unlatched proximity snap container's smooth scroll ends out of snap
+// range (SnapPositionData::Type::kNone), its target snap areas must be updated
+// immediately rather than stashed as animating snap targets.
+TEST_P(ConcurrentSnapAnimationsTest,
+       NonLatchedProximitySnapContainerClearsTargetsOnNone) {
+  auto& handler = GetInputHandler();
+  AnimationHost* animation_host = GetImplAnimationHost();
+  base::flat_map<ElementId, InputHandler::SnapAnimationData>& snap_state_map =
+      handler.get_snap_animation_data_map_for_testing();
+
+  scroll_node1_->snap_container_data->set_scroll_snap_type(
+      ScrollSnapType(false, SnapAxis::kY, SnapStrictness::kProximity));
+  scroll_node1_->snap_container_data->set_proximity_range(gfx::PointF(50, 50));
+  scroll_node1_->snap_container_data->SetTargetSnapAreaElementIds(
+      TargetSnapAreaElementIds(ElementId(), ElementId(10)));
+
+  auto events = animation_host->CreateEvents();
+  base::TimeTicks now = base::TimeTicks() + base::Milliseconds(100);
+  // Scroll container 1 to y=150 (outside proximity range of y=0 and y=1200).
+  StartConcurrentSmoothScrolls(now, events.get(), /*delta1_y=*/150.f,
+                               /*delta2_y=*/500.f);
+
+  while (animation_host->ElementHasImplOnlyScrollAnimation(container1_id_)) {
+    now += base::Milliseconds(16);
+    animation_host->TickAnimations(now, host_impl_->GetScrollTree(), true,
+                                   events.get());
+    animation_host->UpdateAnimationState(true, events.get());
+    ASSERT_LT(now - base::TimeTicks(), base::Seconds(5));
+  }
+
+  EXPECT_EQ(scroll_node1_->snap_container_data->GetTargetSnapAreaElementIds(),
+            TargetSnapAreaElementIds());
+  EXPECT_FALSE(snap_state_map.contains(container1_id_));
+  EXPECT_FALSE(snap_state_map.contains(container2_id_));
+  EXPECT_EQ(host_impl_->GetScrollTree().CurrentlyScrollingNode(),
+            scroll_node2_);
+
+  auto commit_data = host_impl_->ProcessCompositorDeltas(nullptr);
+  EXPECT_TRUE(
+      commit_data->scroll_end_data.done_containers.contains(container1_id_));
+
+  animation_host->ScrollAnimationAbort(container2_id_);
+  handler.ScrollEnd(/*should_snap=*/false, std::nullopt);
 }
 
 class ElasticOverscrollTest : public LayerTreeHostImplTest {

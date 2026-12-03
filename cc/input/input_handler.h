@@ -651,8 +651,8 @@ class CC_EXPORT InputHandler : public InputDelegateForCompositor {
   enum class SnapReason { kGestureScrollEnd, kScrollOffsetAnimationFinished };
 
   // Creates an animation curve and returns true if we need to update the
-  // scroll position to a snap point. Otherwise returns false.
-  bool SnapAtScrollEnd(SnapReason reason);
+  // scroll position of `scroll_node` to a snap point. Otherwise returns false.
+  bool SnapAtScrollEnd(ScrollNode& scroll_node, SnapReason reason);
 
   // `layer` is returned from a regular hit test, and
   // `first_scrollable_or_opaque_to_hit_test_layer` is the first scroller,

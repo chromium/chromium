@@ -176,6 +176,8 @@ bool Animation::IsScrollLinkedAnimation() const {
 
 void Animation::UpdateState(bool start_ready_animations,
                             AnimationEvents* events) {
+  // Keep `this` alive across delegate callbacks dispatched during UpdateState.
+  scoped_refptr<Animation> self(this);
   keyframe_effect()->UpdateState(start_ready_animations, events);
   keyframe_effect()->UpdateTickingState();
 }
