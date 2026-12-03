@@ -137,17 +137,17 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorMetricsBrowserTest,
   // Once the guest is showing and the overlay is gone, WebUI footprint must be
   // 0 and Total must equal Client (not 2x Client).
   histogram_tester.ExpectUniqueSample(
-      "Glic.Instance.AvgWebUIPrivateMemoryFootprint.CriticalPressure", 0, 1);
+      "Glic.Instance.AvgWebUIPrivateMemoryFootprint2.CriticalPressure", 0, 1);
   auto client_samples = histogram_tester.GetAllSamples(
-      "Glic.Instance.AvgClientPrivateMemoryFootprint.CriticalPressure");
+      "Glic.Instance.AvgClientPrivateMemoryFootprint2.CriticalPressure");
   auto total_samples = histogram_tester.GetAllSamples(
-      "Glic.Instance.AvgTotalPrivateMemoryFootprint.CriticalPressure");
+      "Glic.Instance.AvgTotalPrivateMemoryFootprint2.CriticalPressure");
   ASSERT_EQ(client_samples.size(), 1u);
   ASSERT_EQ(total_samples.size(), 1u);
   EXPECT_GT(client_samples[0].min, 0);
   EXPECT_EQ(total_samples[0].min, client_samples[0].min);
   histogram_tester.ExpectSampleValueGreaterThan(
-      "Glic.Instance.TotalPrivateMemoryFootprint.CriticalPressure", 0);
+      "Glic.Instance.TotalPrivateMemoryFootprint2.CriticalPressure", 0);
 }
 
 class GlicInstanceCoordinatorMetricsPeriodicTest : public GlicBrowserTest {
@@ -173,21 +173,21 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorMetricsPeriodicTest,
   // Wait for periodic recording to happen at least twice.
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return histogram_tester.GetTotalCount(
-               "Glic.Instance.AvgWebUIPrivateMemoryFootprint.Periodic") >= 2;
+               "Glic.Instance.AvgWebUIPrivateMemoryFootprint2.Periodic") >= 2;
   }));
 
   // Verify that memory histograms are recorded.
   EXPECT_GE(histogram_tester.GetTotalCount(
-                "Glic.Instance.AvgWebUIPrivateMemoryFootprint.Periodic"),
+                "Glic.Instance.AvgWebUIPrivateMemoryFootprint2.Periodic"),
             2);
   EXPECT_GE(histogram_tester.GetTotalCount(
-                "Glic.Instance.AvgClientPrivateMemoryFootprint.Periodic"),
+                "Glic.Instance.AvgClientPrivateMemoryFootprint2.Periodic"),
             2);
   EXPECT_GE(histogram_tester.GetTotalCount(
-                "Glic.Instance.AvgTotalPrivateMemoryFootprint.Periodic"),
+                "Glic.Instance.AvgTotalPrivateMemoryFootprint2.Periodic"),
             2);
   EXPECT_GE(histogram_tester.GetTotalCount(
-                "Glic.Instance.TotalPrivateMemoryFootprint.Periodic"),
+                "Glic.Instance.TotalPrivateMemoryFootprint2.Periodic"),
             2);
 }
 
@@ -264,13 +264,13 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorMetricsWarmingTest,
   // warmed instance.
 
   histogram_tester.ExpectTotalCount(
-      "Glic.Instance.AvgClientPrivateMemoryFootprint.CriticalPressure", 1);
+      "Glic.Instance.AvgClientPrivateMemoryFootprint2.CriticalPressure", 1);
 
   histogram_tester.ExpectSampleValueGreaterThan(
-      "Glic.Instance.AvgTotalPrivateMemoryFootprint.CriticalPressure", 0);
+      "Glic.Instance.AvgTotalPrivateMemoryFootprint2.CriticalPressure", 0);
 
   histogram_tester.ExpectSampleValueGreaterThan(
-      "Glic.Instance.TotalPrivateMemoryFootprint.CriticalPressure", 0);
+      "Glic.Instance.TotalPrivateMemoryFootprint2.CriticalPressure", 0);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorMetricsBrowserTest,

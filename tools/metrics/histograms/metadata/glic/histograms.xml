@@ -2588,39 +2588,43 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram
-    name="Glic{GlicProvider}.Instance.AvgClientPrivateMemoryFootprint.{TriggerEvent}"
+    name="Glic{GlicProvider}.Instance.AvgClientPrivateMemoryFootprint2.{TriggerEvent}"
     units="MB" expires_after="2027-06-01">
   <owner>bryantchandler@google.com</owner>
   <owner>birnie@google.com</owner>
   <summary>
-    Records the average private memory footprint of Client processes across all
-    unhibernated Glic instances, {TriggerEvent}. Scope: {GlicProvider}.
+    Records the average private memory footprint of Client processes (including
+    subframe processes) across all unhibernated Glic instances, {TriggerEvent}.
+    Scope: {GlicProvider}.
   </summary>
   <token key="TriggerEvent" variants="MemoryTriggerEvent"/>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
 
 <histogram
-    name="Glic{GlicProvider}.Instance.AvgTotalPrivateMemoryFootprint.{TriggerEvent}"
+    name="Glic{GlicProvider}.Instance.AvgTotalPrivateMemoryFootprint2.{TriggerEvent}"
     units="MB" expires_after="2027-06-01">
   <owner>bryantchandler@google.com</owner>
   <owner>birnie@google.com</owner>
   <summary>
-    Records the average total private memory footprint of all processes across
-    all unhibernated Glic instances, {TriggerEvent}. Scope: {GlicProvider}.
+    Records the average total private memory footprint of all WebUI and Client
+    processes (including subframe processes, without double-counting NoWebview
+    guest processes) across all unhibernated Glic instances, {TriggerEvent}.
+    Scope: {GlicProvider}.
   </summary>
   <token key="TriggerEvent" variants="MemoryTriggerEvent"/>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
 
 <histogram
-    name="Glic{GlicProvider}.Instance.AvgWebUIPrivateMemoryFootprint.{TriggerEvent}"
+    name="Glic{GlicProvider}.Instance.AvgWebUIPrivateMemoryFootprint2.{TriggerEvent}"
     units="MB" expires_after="2027-06-01">
   <owner>bryantchandler@google.com</owner>
   <owner>birnie@google.com</owner>
   <summary>
-    Records the average private memory footprint of WebUI processes across all
-    unhibernated Glic instances, {TriggerEvent}. Scope: {GlicProvider}.
+    Records the average private memory footprint of WebUI processes (excluding
+    NoWebview guest processes) across all unhibernated Glic instances,
+    {TriggerEvent}. Scope: {GlicProvider}.
   </summary>
   <token key="TriggerEvent" variants="MemoryTriggerEvent"/>
   <token key="GlicProvider" variants="GlicProvider"/>
@@ -3321,13 +3325,15 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram
-    name="Glic{GlicProvider}.Instance.TotalPrivateMemoryFootprint.{TriggerEvent}"
+    name="Glic{GlicProvider}.Instance.TotalPrivateMemoryFootprint2.{TriggerEvent}"
     units="MB" expires_after="2027-06-01">
   <owner>bryantchandler@google.com</owner>
   <owner>birnie@google.com</owner>
   <summary>
-    Records the absolute total private memory footprint of all processes across
-    all unhibernated Glic instances, {TriggerEvent}. Scope: {GlicProvider}.
+    Records the absolute total private memory footprint of all WebUI and Client
+    processes (including subframe processes, without double-counting NoWebview
+    guest processes) across all unhibernated Glic instances, {TriggerEvent}.
+    Scope: {GlicProvider}.
   </summary>
   <token key="TriggerEvent" variants="MemoryTriggerEvent"/>
   <token key="GlicProvider" variants="GlicProvider"/>

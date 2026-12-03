@@ -10,6 +10,7 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
@@ -24,9 +25,13 @@
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/mock_render_process_host.h"
+#include "content/public/test/navigation_simulator.h"
+#include "content/public/test/test_renderer_host.h"
+#include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace glic {
 namespace {
@@ -578,13 +583,13 @@ TEST_F(GlicInstanceCoordinatorMemoryMetricsTest,
   metrics_->RecordPeriodicMemoryMetrics();
 
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.AvgWebUIPrivateMemoryFootprint.Periodic", 30, 1);
+      "Glic.Instance.AvgWebUIPrivateMemoryFootprint2.Periodic", 30, 1);
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.AvgClientPrivateMemoryFootprint.Periodic", 70, 1);
+      "Glic.Instance.AvgClientPrivateMemoryFootprint2.Periodic", 70, 1);
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.AvgTotalPrivateMemoryFootprint.Periodic", 100, 1);
+      "Glic.Instance.AvgTotalPrivateMemoryFootprint2.Periodic", 100, 1);
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.TotalPrivateMemoryFootprint.Periodic", 100, 1);
+      "Glic.Instance.TotalPrivateMemoryFootprint2.Periodic", 100, 1);
 }
 
 TEST_F(GlicInstanceCoordinatorMemoryMetricsTest,
@@ -604,13 +609,13 @@ TEST_F(GlicInstanceCoordinatorMemoryMetricsTest,
   metrics_->RecordPeriodicMemoryMetrics();
 
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.AvgWebUIPrivateMemoryFootprint.Periodic", 0, 1);
+      "Glic.Instance.AvgWebUIPrivateMemoryFootprint2.Periodic", 0, 1);
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.AvgClientPrivateMemoryFootprint.Periodic", 80, 1);
+      "Glic.Instance.AvgClientPrivateMemoryFootprint2.Periodic", 80, 1);
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.AvgTotalPrivateMemoryFootprint.Periodic", 80, 1);
+      "Glic.Instance.AvgTotalPrivateMemoryFootprint2.Periodic", 80, 1);
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.TotalPrivateMemoryFootprint.Periodic", 160, 1);
+      "Glic.Instance.TotalPrivateMemoryFootprint2.Periodic", 160, 1);
 }
 
 TEST_F(GlicInstanceCoordinatorMemoryMetricsTest,
@@ -631,13 +636,13 @@ TEST_F(GlicInstanceCoordinatorMemoryMetricsTest,
   metrics_->RecordPeriodicMemoryMetrics();
 
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.AvgWebUIPrivateMemoryFootprint.Periodic", 50, 1);
+      "Glic.Instance.AvgWebUIPrivateMemoryFootprint2.Periodic", 50, 1);
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.AvgClientPrivateMemoryFootprint.Periodic", 50, 1);
+      "Glic.Instance.AvgClientPrivateMemoryFootprint2.Periodic", 50, 1);
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.AvgTotalPrivateMemoryFootprint.Periodic", 50, 1);
+      "Glic.Instance.AvgTotalPrivateMemoryFootprint2.Periodic", 50, 1);
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.TotalPrivateMemoryFootprint.Periodic", 50, 1);
+      "Glic.Instance.TotalPrivateMemoryFootprint2.Periodic", 50, 1);
 }
 
 TEST_F(GlicInstanceCoordinatorMemoryMetricsTest,
@@ -657,13 +662,57 @@ TEST_F(GlicInstanceCoordinatorMemoryMetricsTest,
   metrics_->RecordPeriodicMemoryMetrics();
 
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.AvgWebUIPrivateMemoryFootprint.Periodic", 0, 1);
+      "Glic.Instance.AvgWebUIPrivateMemoryFootprint2.Periodic", 0, 1);
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.AvgClientPrivateMemoryFootprint.Periodic", 0, 1);
+      "Glic.Instance.AvgClientPrivateMemoryFootprint2.Periodic", 0, 1);
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.AvgTotalPrivateMemoryFootprint.Periodic", 0, 1);
+      "Glic.Instance.AvgTotalPrivateMemoryFootprint2.Periodic", 0, 1);
   histogram_tester_.ExpectUniqueSample(
-      "Glic.Instance.TotalPrivateMemoryFootprint.Periodic", 0, 1);
+      "Glic.Instance.TotalPrivateMemoryFootprint2.Periodic", 0, 1);
+}
+
+TEST_F(GlicInstanceCoordinatorMemoryMetricsTest,
+       IncludesCrossOriginSubframeClientProcesses) {
+  base::test::ScopedCommandLine scoped_command_line;
+  content::IsolateAllSitesForTesting(
+      scoped_command_line.GetProcessCommandLine());
+
+  auto webui_wc = CreateWebContentsWithFootprint(MiB(30));
+  auto client_wc = CreateWebContentsWithFootprint(0);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      client_wc.get(), GURL("https://a.test/"));
+  auto* main_rph = static_cast<FootprintMockRenderProcessHost*>(
+      client_wc->GetPrimaryMainFrame()->GetProcess());
+  main_rph->Init();
+  main_rph->set_private_memory_footprint_bytes(MiB(70));
+
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(client_wc->GetPrimaryMainFrame())
+          ->AppendChild("subframe");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://b.test/"), subframe);
+  ASSERT_NE(subframe->GetProcess(),
+            client_wc->GetPrimaryMainFrame()->GetProcess());
+  auto* subframe_rph =
+      static_cast<FootprintMockRenderProcessHost*>(subframe->GetProcess());
+  subframe_rph->Init();
+  subframe_rph->set_private_memory_footprint_bytes(MiB(25));
+
+  EXPECT_CALL(provider_, GetAllUnhibernatedWebContents())
+      .WillOnce(Return(std::vector<GlicInstanceCoordinatorMetrics::
+                                       DataProvider::InstanceWebContents>{
+          {webui_wc.get(), client_wc.get()}}));
+
+  metrics_->RecordPeriodicMemoryMetrics();
+
+  histogram_tester_.ExpectUniqueSample(
+      "Glic.Instance.AvgWebUIPrivateMemoryFootprint2.Periodic", 30, 1);
+  histogram_tester_.ExpectUniqueSample(
+      "Glic.Instance.AvgClientPrivateMemoryFootprint2.Periodic", 95, 1);
+  histogram_tester_.ExpectUniqueSample(
+      "Glic.Instance.AvgTotalPrivateMemoryFootprint2.Periodic", 125, 1);
+  histogram_tester_.ExpectUniqueSample(
+      "Glic.Instance.TotalPrivateMemoryFootprint2.Periodic", 125, 1);
 }
 
 }  // namespace
