@@ -20,6 +20,10 @@
 #include "partition_alloc/partition_alloc_config.h"
 #include "partition_alloc/untagged_addr.h"
 
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
+#include <atomic>
+#endif
+
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_ANDROID)
 #include <csignal>
 #endif
@@ -38,6 +42,31 @@ enum class TagViolationReportingMode {
   // Imprecise tag violation reports (async mode). Lower overhead.
   kAsynchronous,
 };
+
+namespace internal {
+
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
+// Cached result of `CPU::has_mte()`: -1 = uninitialized, 0 = disabled,
+// 1 = enabled. `constinit` avoids static-initializer ordering issues during
+// early allocator setup and eliminates function-local static guard overhead on
+// hot `LoadTagFromMemory()` / `raw_ptr` paths.
+PA_COMPONENT_EXPORT(PARTITION_ALLOC)
+extern std::atomic<int8_t> g_has_mte_for_apple;
+PA_COMPONENT_EXPORT(PARTITION_ALLOC)
+bool ResolveHasMteForAppleSlow() noexcept;
+PA_COMPONENT_EXPORT(PARTITION_ALLOC)
+void DisableMemoryTaggingForApple() noexcept;
+
+PA_ALWAYS_INLINE bool HasMteOnApple() noexcept {
+  int8_t state = g_has_mte_for_apple.load(std::memory_order_relaxed);
+  if (state >= 0) [[likely]] {
+    return state != 0;
+  }
+  return ResolveHasMteForAppleSlow();
+}
+#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
+
+}  // namespace internal
 
 namespace tagging {
 
@@ -121,7 +150,12 @@ void* RemaskPointerInternal(void* ptr);
 // counters.
 [[nodiscard]] PA_ALWAYS_INLINE const void* PeekTagFromMemoryForDcheck(
     const void* ptr) {
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
+  if (!::partition_alloc::internal::HasMteOnApple()) [[likely]] {
+    return ptr;
+  }
+  return RemaskPointerInternal(const_cast<void*>(ptr));
+#elif PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   return RemaskPointerInternal(const_cast<void*>(ptr));
 #else
   return ptr;
@@ -134,7 +168,13 @@ void* RemaskPointerInternal(void* ptr);
 // hardware) and returns `ptr` carrying that tag in its upper bits.
 template <typename T>
 [[nodiscard]] PA_ALWAYS_INLINE T* LoadTagFromMemory(T* ptr) {
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
+  if (!::partition_alloc::internal::HasMteOnApple()) [[likely]] {
+    return ptr;
+  }
+  return reinterpret_cast<T*>(
+      internal::RemaskPointerInternal(const_cast<std::remove_cv_t<T>*>(ptr)));
+#elif PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   return reinterpret_cast<T*>(
       internal::RemaskPointerInternal(const_cast<std::remove_cv_t<T>*>(ptr)));
 #else
@@ -244,8 +284,11 @@ class [[nodiscard]] PA_COMPONENT_EXPORT(PARTITION_ALLOC)
 
  private:
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  // Sentinel never produced by mrs tco (non-TCO bits of TCO are RES0).
+  static constexpr uint64_t kUnsuspendedTco = ~uint64_t{0};
+
   // Stores the previous value of the Tag Check Override (TCO) register.
-  uint64_t previous_tco_ = 0;
+  uint64_t previous_tco_ = kUnsuspendedTco;
 #endif
 };
 

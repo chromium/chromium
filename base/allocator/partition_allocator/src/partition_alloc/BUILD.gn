@@ -321,7 +321,8 @@ if (is_clang_or_gcc) {
 
   config("memory_tagging") {
     if (current_cpu == "arm64" && is_clang &&
-        (is_linux || is_chromeos || is_android || is_fuchsia)) {
+        (is_linux || is_chromeos || is_android || is_fuchsia ||
+         ((is_ios || is_mac) && has_memory_tagging))) {
       # base/ has access to the MTE intrinsics because it needs to use them,
       # but they're not backwards compatible. Use base::CPU::has_mte()
       # beforehand to confirm or use indirect functions (ifuncs) to select
@@ -1153,7 +1154,8 @@ if (build_with_chromium) {
       }
     }
 
-    if ((is_android || is_linux) && target_cpu == "arm64") {
+    if ((is_android || is_linux || has_memory_tagging) &&
+        target_cpu == "arm64") {
       cflags = [
         "-Xclang",
         "-target-feature",
@@ -1234,7 +1236,8 @@ if (build_with_chromium) {
       ]
     }
 
-    if ((is_android || is_linux) && target_cpu == "arm64") {
+    if ((is_android || is_linux || has_memory_tagging) &&
+        target_cpu == "arm64") {
       cflags = [
         "-Xclang",
         "-target-feature",

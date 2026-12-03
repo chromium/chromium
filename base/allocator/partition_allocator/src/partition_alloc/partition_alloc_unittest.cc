@@ -3098,12 +3098,17 @@ TEST_P(PartitionAllocDeathTest, MTEProtectsFreedPtr) {
   allocator.root()->Free(ptr);
 
   // Writing to ptr after free() should crash
+#if PA_BUILDFLAG(IS_APPLE)
+  // XNU terminates the process via a Mach exception rather than SIGSEGV.
+  EXPECT_DEATH(*ptr = kQuarantined, "");
+#else
   EXPECT_EXIT(
       {
         // Should be in synchronous MTE mode for running this test.
         *ptr = kQuarantined;
       },
       testing::KilledBySignal(SIGSEGV), "");
+#endif
 }
 
 // Check that accessing freed memory will not trigger a crash in
@@ -3139,12 +3144,16 @@ TEST_P(PartitionAllocDeathTest, SuspendTagCheckingScope) {
     *ptr = kQuarantined;
   }
   // Check that access after the scope will crash.
+#if PA_BUILDFLAG(IS_APPLE)
+  EXPECT_DEATH(*ptr = kQuarantined, "");
+#else
   EXPECT_EXIT(
       {
         // Should be in synchronous MTE mode for running this test.
         *ptr = kQuarantined;
       },
       testing::KilledBySignal(SIGSEGV), "");
+#endif
 }
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 

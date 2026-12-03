@@ -281,6 +281,19 @@ TEST(PartitionAllocMemoryTaggingTest,
 }
 #endif  // PA_BUILDFLAG(IS_ANDROID)
 
+#if PA_BUILDFLAG(IS_APPLE)
+TEST(PartitionAllocMemoryTaggingTest, ModeIsProcessWide) {
+  // XNU enables MTE for the whole process based on its entitlements; it can't
+  // be changed per thread, and tag checks are synchronous.
+  base::CPU cpu;
+  const TagViolationReportingMode expected =
+      cpu.has_mte() ? TagViolationReportingMode::kSynchronous
+                    : TagViolationReportingMode::kDisabled;
+  EXPECT_EQ(GetMemoryTaggingModeForCurrentThread(), expected);
+  ChangeMemoryTaggingModeForCurrentThread(TagViolationReportingMode::kDisabled);
+  EXPECT_EQ(GetMemoryTaggingModeForCurrentThread(), expected);
+}
+#else
 TEST(PartitionAllocMemoryTaggingTest, ChangeMemoryTaggingModeForCurrentThread) {
   // If the underlying platform does not support MTE, skip this test to avoid
   // hiding failures.
@@ -317,6 +330,7 @@ TEST(PartitionAllocMemoryTaggingTest, ChangeMemoryTaggingModeForCurrentThread) {
   // Restore mode to original.
   ChangeMemoryTaggingModeForCurrentThread(original_mode);
 }
+#endif  // PA_BUILDFLAG(IS_APPLE)
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 
 template <typename T>

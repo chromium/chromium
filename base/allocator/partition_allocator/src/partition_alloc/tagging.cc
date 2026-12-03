@@ -16,6 +16,9 @@
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 #include <arm_acle.h>
+#endif
+
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && !PA_BUILDFLAG(IS_APPLE)
 #include <asm/hwcap.h>
 #include <sys/auxv.h>
 #include <sys/ifunc.h>
@@ -59,7 +62,11 @@ namespace {
 
 void ChangeMemoryTaggingModeForCurrentThreadNoOp(TagViolationReportingMode) {}
 
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+// On Apple platforms, XNU enables MTE for the whole process at exec time, based
+// on its entitlements, and tag checks are always synchronous. There is no
+// per-thread control, nor indirect functions (ifuncs) in Mach-O, so the
+// MTE-specific implementations below are selected at runtime instead.
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && !PA_BUILDFLAG(IS_APPLE)
 using ChangeMemoryTaggingModeForCurrentThreadInternalFn =
     void(TagViolationReportingMode);
 
@@ -90,12 +97,12 @@ ResolveChangeMemoryTaggingModeForCurrentThread(uint64_t hwcap,
              ? &ChangeMemoryTaggingModeForCurrentThreadForMte
              : &ChangeMemoryTaggingModeForCurrentThreadNoOp;
 }
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING) && !PA_BUILDFLAG(IS_APPLE)
 
 }  // namespace
 
 void ChangeMemoryTaggingModeForCurrentThread(TagViolationReportingMode m)
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && !PA_BUILDFLAG(IS_APPLE)
     __attribute__((ifunc("ResolveChangeMemoryTaggingModeForCurrentThread")));
 #else
 {
@@ -145,13 +152,33 @@ bool ChangeMemoryTaggingModeForAllThreadsPerProcess(
 }
 #endif  // PA_BUILDFLAG(IS_ANDROID)
 
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
+constinit std::atomic<int8_t> g_has_mte_for_apple{-1};
+
+PA_NOINLINE bool ResolveHasMteForAppleSlow() noexcept {
+  const bool has_mte = base::CPU::GetInstanceNoAllocation().has_mte();
+  int8_t expected = -1;
+  if (g_has_mte_for_apple.compare_exchange_strong(expected, has_mte ? 1 : 0,
+                                                  std::memory_order_relaxed)) {
+    return has_mte;
+  }
+  return expected != 0;
+}
+
+void DisableMemoryTaggingForApple() noexcept {
+  g_has_mte_for_apple.store(0, std::memory_order_relaxed);
+}
+#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
+
 namespace {
 
+#if !(PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE))
 TagViolationReportingMode GetMemoryTaggingModeForCurrentThreadNoMte() {
   return TagViolationReportingMode::kUndefined;
 }
+#endif  // !(PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE))
 
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && !PA_BUILDFLAG(IS_APPLE)
 using GetMemoryTaggingModeForCurrentThreadInternalFn =
     TagViolationReportingMode();
 
@@ -175,17 +202,25 @@ ResolveGetMemoryTaggingModeForCurrentThread(uint64_t hwcap,
   return IsMteEnabled(hwcap, hw) ? &GetMemoryTaggingModeForCurrentThreadMte
                                  : &GetMemoryTaggingModeForCurrentThreadNoMte;
 }
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING) && !PA_BUILDFLAG(IS_APPLE)
 
 }  // namespace
 
 TagViolationReportingMode GetMemoryTaggingModeForCurrentThread()
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && !PA_BUILDFLAG(IS_APPLE)
     __attribute__((ifunc("ResolveGetMemoryTaggingModeForCurrentThread")));
-#else
+#elif PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
 {
-  return GetMemoryTaggingModeForCurrentThreadNoMte();
+  // Tag check faults are synchronous on Apple platforms. (With the
+  // `checked-allocations.soft-mode` entitlement, XNU reports them instead of
+  // terminating the process, but they are still detected synchronously.)
+  return HasMteOnApple() ? TagViolationReportingMode::kSynchronous
+                         : TagViolationReportingMode::kDisabled;
 }
+#else
+  {
+    return GetMemoryTaggingModeForCurrentThreadNoMte();
+  }
 #endif
 
 }  // namespace internal
@@ -263,7 +298,32 @@ void* RemaskVoidPtrNoOp(void* ptr) {
 
 }  // namespace
 
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
+uint8_t ChooseRandomTagInternal(uint64_t mask) {
+  return ::partition_alloc::internal::HasMteOnApple()
+             ? ChooseRandomTagForMte(mask)
+             : ChooseRandomTagNoOp(mask);
+}
+
+void* AssignTagToMemoryRangeInternal(uintptr_t addr, size_t size, uint8_t tag) {
+  return ::partition_alloc::internal::HasMteOnApple()
+             ? AssignTagToMemoryRangeForMte(addr, size, tag)
+             : AssignTagToMemoryRangeNoOp(addr, size, tag);
+}
+
+void* AssignRandomTagToMemoryRangeInternal(uintptr_t addr,
+                                           size_t size,
+                                           uint64_t mask) {
+  return ::partition_alloc::internal::HasMteOnApple()
+             ? AssignRandomTagToMemoryRangeForMte(addr, size, mask)
+             : AssignRandomTagToMemoryRangeNoOp(addr, size, mask);
+}
+
+void* RemaskPointerInternal(void* ptr) {
+  return ::partition_alloc::internal::HasMteOnApple() ? RemaskVoidPtrForMte(ptr)
+                                                      : RemaskVoidPtrNoOp(ptr);
+}
+#elif PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 using ChooseRandomTagInternalFn = uint8_t(uint64_t mask);
 using AssignTagToMemoryRangeInternalFn = void*(uintptr_t addr,
                                                size_t size,
@@ -351,8 +411,13 @@ bool PermissiveMte::HandleCrash(int signo,
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_ANDROID)
 
 SuspendTagCheckingScope::SuspendTagCheckingScope() noexcept {
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING) && PA_BUILDFLAG(IS_APPLE)
+  const bool has_mte = internal::HasMteOnApple();
+#elif PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  const bool has_mte = internal::base::CPU::GetInstanceNoAllocation().has_mte();
+#endif
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  if (internal::base::CPU::GetInstanceNoAllocation().has_mte()) [[unlikely]] {
+  if (has_mte) [[unlikely]] {
     asm volatile(
         R"(
         .arch_extension memtag
@@ -366,7 +431,7 @@ SuspendTagCheckingScope::SuspendTagCheckingScope() noexcept {
 
 SuspendTagCheckingScope::~SuspendTagCheckingScope() {
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  if (internal::base::CPU::GetInstanceNoAllocation().has_mte()) [[unlikely]] {
+  if (previous_tco_ != kUnsuspendedTco) [[unlikely]] {
     // Restore previous tco value.
     __asm__ __volatile__(
         R"(

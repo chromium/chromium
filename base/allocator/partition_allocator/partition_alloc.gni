@@ -115,8 +115,17 @@ if (current_cpu == "x64" || current_cpu == "arm64" || current_cpu == "arm64e" ||
 # TODO(crbug.com/329199197): Clean this up when experiments are complete.
 use_large_empty_slot_span_ring = true
 
-has_memory_tagging = current_cpu == "arm64" && is_clang && !is_asan &&
-                     !is_hwasan && (is_linux || is_android)
+declare_args() {
+  # Build PartitionAlloc with support for the Arm Memory Tagging Extension on
+  # Apple platforms. Tagging is used at runtime only if XNU enabled MTE for the
+  # process (via the com.apple.security.hardened-process.checked-allocations
+  # entitlement) and the PartitionAllocMemoryTagging feature is enabled.
+  enable_apple_mte = false
+}
+
+has_memory_tagging =
+    current_cpu == "arm64" && is_clang && !is_asan && !is_hwasan &&
+    (is_linux || is_android || ((is_ios || is_mac) && enable_apple_mte))
 
 declare_args() {
   # Whether PartitionAlloc is built in official mode.

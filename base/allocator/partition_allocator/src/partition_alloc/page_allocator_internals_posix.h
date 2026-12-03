@@ -22,6 +22,7 @@
 #include "partition_alloc/partition_alloc_base/compiler_specific.h"
 #include "partition_alloc/partition_alloc_base/posix/eintr_wrapper.h"
 #include "partition_alloc/partition_alloc_check.h"
+#include "partition_alloc/tagging.h"
 #include "partition_alloc/thread_isolation/thread_isolation.h"
 
 #if PA_BUILDFLAG(IS_ANDROID) || PA_BUILDFLAG(IS_LINUX)
@@ -297,6 +298,10 @@ void DecommitSystemPagesInternal(
     size_t size = std::min(length, 2 * SystemPageSize());
     void* ptr = reinterpret_cast<void*>(address);
     PA_CHECK(mprotect(ptr, size, PROT_WRITE) == 0);
+    // The pages may hold tagged memory, which isn't accessible through the
+    // untagged |ptr|. (This only happens on platforms where decommitted memory
+    // isn't always zeroed, such as Apple ones.)
+    SuspendTagCheckingScope suspend_tag_checking;
     PA_UNSAFE_TODO(memset(ptr, 0xcc, size));
   }
 #endif

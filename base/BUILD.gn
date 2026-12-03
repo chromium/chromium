@@ -4479,14 +4479,16 @@ test("base_unittests") {
     "//tools/metrics/histograms/test_data/histograms.xml",
   ]
 
-  if (use_blink) {
+  if (use_blink || has_memory_tagging) {
+    # TODO(crbug.com/40158212): Move partition_alloc tests into its
+    # repository.
     sources += [
-      "metrics/histogram_shared_memory_unittest.cc",
-
-      # TODO(crbug.com/40158212): Move partition_alloc tests into its
-      # repository.
       "allocator/partition_allocator/src/partition_alloc/tagging_unittest.cc",
     ]
+  }
+
+  if (use_blink) {
+    sources += [ "metrics/histogram_shared_memory_unittest.cc" ]
 
     if (!is_ios) {
       sources += [ "memory/shared_memory_switch_unittest.cc" ]

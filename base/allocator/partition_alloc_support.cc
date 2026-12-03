@@ -1286,6 +1286,22 @@ void PartitionAllocSupport::ReconfigureAfterFeatureListInit(
   // check here too to wrap the GetMemoryTaggingModeForCurrentThread() call.
   if (!base::FeatureList::IsEnabled(
           base::features::kKillPartitionAllocMemoryTagging)) {
+#if BUILDFLAG(IS_APPLE)
+    // On Apple platforms, XNU enables MTE for the whole process at exec time
+    // based on its entitlements, always in synchronous mode, and it can't be
+    // changed afterwards. So unlike below, the startup mode doesn't indicate a
+    // forced configuration: only tag PartitionAlloc memory if the feature (and
+    // its process type configuration) says so.
+    enable_memory_tagging = ShouldEnableMemoryTagging(process_type);
+    memory_tagging_reporting_mode =
+        enable_memory_tagging
+            ? partition_alloc::internal::GetMemoryTaggingModeForCurrentThread()
+            : partition_alloc::TagViolationReportingMode::kDisabled;
+    if (enable_memory_tagging) {
+      VLOG(1) << "PartitionAlloc: Memory tagging enabled (Process: "
+              << process_type << ")";
+    }
+#else
     // If synchronous mode is enabled from startup it means this is a test or it
     // was force enabled in Chrome some how so honor that choice.
     partition_alloc::TagViolationReportingMode
@@ -1362,7 +1378,13 @@ void PartitionAllocSupport::ReconfigureAfterFeatureListInit(
       }
 #endif  // BUILDFLAG(IS_ANDROID)
     }
+#endif  // BUILDFLAG(IS_APPLE)
   }
+#if BUILDFLAG(IS_APPLE)
+  else {
+    partition_alloc::internal::DisableMemoryTaggingForApple();
+  }
+#endif  // BUILDFLAG(IS_APPLE)
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 
   allocator_shim::ConfigurePartitions(

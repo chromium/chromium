@@ -398,6 +398,21 @@ TEST(PartitionAllocPageAllocatorTest,
       testing::KilledBySignal(SIGSEGV), "");
   EXPECT_EQ(GetMemoryTaggingModeForCurrentThread(), parent_tagging_mode);
   FreePages(buffer, PageAllocationGranularity());
+#elif PA_BUILDFLAG(IS_APPLE) && PA_BUILDFLAG(PA_ARCH_CPU_ARM64)
+  // XNU terminates the process on tag check faults, rather than delivering a
+  // signal, so only check that the pages can hold tags.
+  uintptr_t buffer =
+      AllocPages(PageAllocationGranularity(), PageAllocationGranularity(),
+                 PageAccessibilityConfiguration(
+                     PageAccessibilityConfiguration::kReadWriteTagged),
+                 PageTag::kChromium);
+  ASSERT_TRUE(buffer);
+  EXPECT_TRUE(StoreAndLoadRandomTag(buffer));
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  EXPECT_EQ(GetMemoryTaggingModeForCurrentThread(),
+            TagViolationReportingMode::kSynchronous);
+#endif
+  FreePages(buffer, PageAllocationGranularity());
 #else
   PA_NOTREACHED();
 #endif
@@ -461,6 +476,8 @@ TEST(PartitionAllocPageAllocatorTest,
       testing::KilledBySignal(SIGSEGV), "");
   FreePages(buffer, PageAllocationGranularity());
   EXPECT_EQ(GetMemoryTaggingModeForCurrentThread(), parent_tagging_mode);
+#elif PA_BUILDFLAG(IS_APPLE) && PA_BUILDFLAG(PA_ARCH_CPU_ARM64)
+  GTEST_SKIP() << "Tag checks are always synchronous on Apple platforms.";
 #else
   PA_NOTREACHED();
 #endif
