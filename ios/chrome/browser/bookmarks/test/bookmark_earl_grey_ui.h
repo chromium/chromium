@@ -140,8 +140,8 @@ id<GREYMatcher> SearchIconButton();
 - (void)closeContextBarEditMode;
 
 // Selects URLs from Mobile Bookmarks and taps on the context bar button with
-// `buttonLabelId`. Must be called after previously calling
-// `[BookmarkEarlGreyUI openBookmarks]`.
+// `buttonLabelId`, then waits for the bookmarks UI to be dismissed. Must be
+// called after previously calling `[BookmarkEarlGreyUI openBookmarks]`.
 - (void)selectUrlsAndTapOnContextBarButtonWithLabelId:(int)buttonLabelId;
 
 // Dismisses the bookmark context menu.
