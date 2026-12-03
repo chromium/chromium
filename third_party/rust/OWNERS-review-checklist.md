@@ -24,9 +24,9 @@ because ultimately we trust the reviewer’s judgement here.
     - High-level goal: Ensure that an LGTM from `//third_party/rust/OWNERS`
       doesn’t accidentally bypass the requirement for a generic third-party
       review by `//third_party/OWNERS`.
-    - If the new crate is a new transitive dependency of an already approved
-      crate, then we should send an FYI email to ATLs (as discussed
-      [here](https://groups.google.com/a/google.com/g/chrome-atls-discuss/c/xa-tFeJ6BnE/m/vkg89NC1AQAJ)).
+    - Note that since December 2026 there is no longer a need to send an FYI
+      email for new _transitive_ dependencies (as discussed
+      [here](https://groups.google.com/a/google.com/g/chrome-atls-discuss/c/sJDuum1XbIs/m/FoENIic0AAAJ)).
 
 * **`unsafe` code**: Does the crate use `unsafe` Rust?  If so, then check that
   the `unsafe` code is small, encapsulated, and documented as explained in
