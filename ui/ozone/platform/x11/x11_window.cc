@@ -377,6 +377,10 @@ void X11Window::Initialize(PlatformWindowInitProperties properties) {
       window_type = connection_->GetAtom("_NET_WM_WINDOW_TYPE_TOOLTIP");
       break;
     case PlatformWindowType::kBubble:
+      window_type = connection_->GetAtom(
+          override_redirect_ ? "_NET_WM_WINDOW_TYPE_NOTIFICATION"
+                             : "_NET_WM_WINDOW_TYPE_UTILITY");
+      break;
     case PlatformWindowType::kPopup:
       window_type = connection_->GetAtom("_NET_WM_WINDOW_TYPE_NOTIFICATION");
       break;
@@ -399,6 +403,17 @@ void X11Window::Initialize(PlatformWindowInitProperties properties) {
        properties.type == PlatformWindowType::kBubble)) {
     window_properties_.insert(
         connection_->GetAtom("_NET_WM_STATE_SKIP_TASKBAR"));
+    if (!override_redirect_) {
+      window_properties_.insert(
+          connection_->GetAtom("_NET_WM_STATE_SKIP_PAGER"));
+    }
+  }
+
+  if (!override_redirect_ && properties.type == PlatformWindowType::kBubble &&
+      properties.parent_widget != gfx::kNullAcceleratedWidget) {
+    connection_->SetProperty(
+        xwindow_, x11::Atom::WM_TRANSIENT_FOR, x11::Atom::WINDOW,
+        static_cast<x11::Window>(properties.parent_widget));
   }
 
   // If the window should stay on top of other windows, add the
@@ -2144,8 +2159,23 @@ void X11Window::CreateXWindow(const PlatformWindowInitProperties& properties) {
                              ? properties.background_color.value()
                              : connection_->default_screen().white_pixel;
 
+  // Managed bubbles with a managed parent use WM_TRANSIENT_FOR instead of
+  // override_redirect so the window manager stacks them above their parent
+  // without floating above unrelated windows.
+  auto* parent_window =
+      properties.parent_widget != gfx::kNullAcceleratedWidget
+          ? X11WindowManager::GetInstance()->GetWindow(properties.parent_widget)
+          : nullptr;
+  const bool is_managed_bubble =
+      properties.type == PlatformWindowType::kBubble && parent_window &&
+      !parent_window->override_redirect_;
+
   switch (properties.type) {
     case PlatformWindowType::kBubble:
+      if (!is_managed_bubble) {
+        req.override_redirect = x11::Bool32(true);
+      }
+      break;
     case PlatformWindowType::kDrag:
     case PlatformWindowType::kMenu:
     case PlatformWindowType::kPopup:

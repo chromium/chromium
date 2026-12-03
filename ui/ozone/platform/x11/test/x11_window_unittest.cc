@@ -1210,4 +1210,86 @@ TEST_F(X11WindowTest, ShowOnOtherWorkspaceDoesNotActivate) {
   delegate.set_window(nullptr);
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
+// A bubble with a managed parent window must be WM-managed with
+// WM_TRANSIENT_FOR instead of override_redirect so it does not float above
+// unrelated windows, while a bubble anchored to an override-redirect parent
+// (such as a menu) stays override_redirect. https://crbug.com/394644375
+// Guarded to !IS_CHROMEOS because ChromeOS X11Window unconditionally overrides
+// override_redirect based on UseTestConfigForPlatformWindows().
+TEST_F(X11WindowTest, BubbleWithManagedParentUsesTransientFor) {
+  auto* connection = x11::Connection::Get();
+
+  TestPlatformWindowDelegate parent_delegate;
+  auto parent =
+      CreateX11Window(&parent_delegate, gfx::Rect(10, 10, 200, 200), nullptr);
+  const auto parent_xwindow =
+      static_cast<x11::Window>(parent_delegate.widget());
+
+  TestPlatformWindowDelegate bubble_delegate;
+  PlatformWindowInitProperties bubble_params(gfx::Rect(50, 50, 100, 80));
+  bubble_params.type = PlatformWindowType::kBubble;
+  bubble_params.parent_widget = parent_delegate.widget();
+  auto bubble = std::make_unique<X11Window>(&bubble_delegate);
+  bubble_delegate.set_window(bubble.get());
+  bubble->Initialize(std::move(bubble_params));
+  const auto bubble_xwindow =
+      static_cast<x11::Window>(bubble_delegate.widget());
+
+  auto bubble_attrs = connection->GetWindowAttributes({bubble_xwindow}).Sync();
+  ASSERT_TRUE(bubble_attrs);
+  EXPECT_FALSE(bubble_attrs->override_redirect);
+
+  x11::Window transient_for = x11::Window::None;
+  EXPECT_TRUE(connection->GetPropertyAs(
+      bubble_xwindow, x11::Atom::WM_TRANSIENT_FOR, &transient_for));
+  EXPECT_EQ(transient_for, parent_xwindow);
+
+  x11::Atom window_type = x11::Atom::None;
+  EXPECT_TRUE(connection->GetPropertyAs(
+      bubble_xwindow, connection->GetAtom("_NET_WM_WINDOW_TYPE"),
+      &window_type));
+  EXPECT_EQ(window_type, connection->GetAtom("_NET_WM_WINDOW_TYPE_UTILITY"));
+
+  // A bubble anchored to an override-redirect parent (e.g. a menu) must remain
+  // override_redirect so it can stack above that parent.
+  TestPlatformWindowDelegate menu_delegate;
+  PlatformWindowInitProperties menu_params(gfx::Rect(20, 20, 100, 100));
+  menu_params.type = PlatformWindowType::kMenu;
+  auto menu = std::make_unique<X11Window>(&menu_delegate);
+  menu_delegate.set_window(menu.get());
+  menu->Initialize(std::move(menu_params));
+
+  TestPlatformWindowDelegate menu_bubble_delegate;
+  PlatformWindowInitProperties menu_bubble_params(gfx::Rect(60, 60, 100, 80));
+  menu_bubble_params.type = PlatformWindowType::kBubble;
+  menu_bubble_params.parent_widget = menu_delegate.widget();
+  auto menu_bubble = std::make_unique<X11Window>(&menu_bubble_delegate);
+  menu_bubble_delegate.set_window(menu_bubble.get());
+  menu_bubble->Initialize(std::move(menu_bubble_params));
+  const auto menu_bubble_xwindow =
+      static_cast<x11::Window>(menu_bubble_delegate.widget());
+
+  auto menu_bubble_attrs =
+      connection->GetWindowAttributes({menu_bubble_xwindow}).Sync();
+  ASSERT_TRUE(menu_bubble_attrs);
+  EXPECT_TRUE(menu_bubble_attrs->override_redirect);
+
+  x11::Window menu_transient_for = x11::Window::None;
+  EXPECT_FALSE(connection->GetPropertyAs(
+      menu_bubble_xwindow, x11::Atom::WM_TRANSIENT_FOR, &menu_transient_for));
+
+  x11::Atom menu_bubble_type = x11::Atom::None;
+  EXPECT_TRUE(connection->GetPropertyAs(
+      menu_bubble_xwindow, connection->GetAtom("_NET_WM_WINDOW_TYPE"),
+      &menu_bubble_type));
+  EXPECT_EQ(menu_bubble_type,
+            connection->GetAtom("_NET_WM_WINDOW_TYPE_NOTIFICATION"));
+
+  menu_bubble_delegate.set_window(nullptr);
+  menu_delegate.set_window(nullptr);
+  bubble_delegate.set_window(nullptr);
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
 }  // namespace ui
