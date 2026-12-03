@@ -722,6 +722,7 @@ NetworkContext::NetworkContext(
     OnURLRequestContextBuilderConfiguredCallback
         on_url_request_context_builder_configured)
     : network_service_(network_service),
+      http_auth_merged_preferences_(network_service),
       url_request_context_(nullptr),
 #if BUILDFLAG(ENABLE_REPORTING)
       is_observing_reporting_service_(false),
@@ -730,7 +731,6 @@ NetworkContext::NetworkContext(
       on_connection_close_callback_(std::move(on_connection_close_callback)),
       receiver_(std::in_place_type<Receiver>, this),
       cors_preflight_controller_(network_service),
-      http_auth_merged_preferences_(network_service),
       ohttp_handler_(this),
       prefetch_enabled_(
           base::FeatureList::IsEnabled(features::kNetworkContextPrefetch) &&
@@ -929,6 +929,7 @@ NetworkContext::NetworkContext(
     net::URLRequestContext* url_request_context,
     const std::vector<std::string>& cors_exempt_header_list)
     : network_service_(network_service),
+      http_auth_merged_preferences_(network_service),
       url_request_context_(url_request_context),
 #if BUILDFLAG(ENABLE_REPORTING)
       is_observing_reporting_service_(false),
@@ -942,7 +943,6 @@ NetworkContext::NetworkContext(
           std::make_unique<SocketFactory>(url_request_context_->net_log(),
                                           url_request_context)),
       cors_preflight_controller_(network_service),
-      http_auth_merged_preferences_(network_service),
       ohttp_handler_(this),
       prefetch_enabled_(
           base::FeatureList::IsEnabled(features::kNetworkContextPrefetch) &&
