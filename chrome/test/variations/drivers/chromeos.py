@@ -146,12 +146,12 @@ class CrOSDriverFactory(DriverFactory):
     return tunnel
 
   def _copy_seed_file(self, seed_file: str) -> str:
-    assert os.path.exists(seed_file)
-    remote_seed_path = f'/tmp/{os.path.basename(seed_file)}'
+    staged_seed_file = self.prepare_seed_file(seed_file)
+    remote_seed_path = f'/tmp/{os.path.basename(staged_seed_file)}'
     remote_device = self.device.remote
     assert remote_device.IsDirWritable('/tmp/'), 'tmp dir not writable'
     remote_device.CopyToDevice(
-      src=seed_file, dest=remote_seed_path, mode='scp', verbose=True
+      src=staged_seed_file, dest=remote_seed_path, mode='scp', verbose=True
     )
     assert remote_device.IfFileExists(remote_seed_path), (
       'file not pushed to device'
@@ -230,6 +230,7 @@ class CrOSDriverFactory(DriverFactory):
       # We need debugging connection via WebSocket with the browser. By
       # default such connection is blocked so we add this flag to allow it.
       '--remote-allow-origins=*',
+      '--disable-variations-seed-fetch',
     ]
     if seed_file:
       remote_seed_path = self._copy_seed_file(seed_file)
@@ -237,6 +238,7 @@ class CrOSDriverFactory(DriverFactory):
         [
           f'--variations-test-seed-path="{remote_seed_path}"',
           f'--fake-variations-channel={self.channel}',
+          '--accept-empty-variations-seed-signature',
           '--disable-variations-safe-mode',
           '--disable-field-trial-config',
         ]

@@ -42,9 +42,11 @@ class DesktopDriverFactory(driver_factory.DriverFactory):
     options = options or self.default_options
 
     if seed_file:
-      assert os.path.exists(seed_file)
-      options.add_argument(f'variations-test-seed-path={seed_file}')
+      staged_seed_file = self.prepare_seed_file(seed_file)
+      options.add_argument(f'variations-test-seed-path={staged_seed_file}')
       options.add_argument(f'fake-variations-channel={self.channel}')
+      options.add_argument('accept-empty-variations-seed-signature')
+      options.add_argument('disable-variations-seed-fetch')
     options.add_experimental_option(
       'excludeSwitches', ['disable-background-networking']
     )
