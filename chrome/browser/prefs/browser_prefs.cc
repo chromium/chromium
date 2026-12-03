@@ -1263,6 +1263,11 @@ constexpr char kFeedOnDeviceUserActionsCollector[] =
     "feed.user_actions_collection";
 #endif  // BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(ENABLE_WEBUI_NTP)
+// Deprecated 12/2026.
+constexpr char kNtpToolChipsVisible[] = "NewTabPage.ToolChipsVisible";
+#endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
+
 // Register local state used only for migration (clearing or moving to a new
 // key).
 void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
@@ -1836,6 +1841,11 @@ void RegisterProfilePrefsForMigration(
   // Deprecated 11/2026.
   registry->RegisterListPref(kFeedOnDeviceUserActionsCollector);
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(ENABLE_WEBUI_NTP)
+  // Deprecated 12/2026.
+  registry->RegisterBooleanPref(kNtpToolChipsVisible, true);
+#endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
 }
 
 }  // namespace
@@ -3392,6 +3402,11 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
   // Added 11/2026.
   profile_prefs->ClearPref(kFeedOnDeviceUserActionsCollector);
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(ENABLE_WEBUI_NTP)
+  // Added 12/2026.
+  profile_prefs->ClearPref(kNtpToolChipsVisible);
+#endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.
   // END_MIGRATE_OBSOLETE_PROFILE_PREFS
