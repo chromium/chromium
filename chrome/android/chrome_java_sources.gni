@@ -1239,6 +1239,7 @@ chrome_java_sources = [
   "java/src/org/chromium/chrome/browser/tabmodel/ArchivedTabCreator.java",
   "java/src/org/chromium/chrome/browser/tabmodel/ArchivedTabModelSelectorImpl.java",
   "java/src/org/chromium/chrome/browser/tabmodel/ChromeTabCreator.java",
+  "java/src/org/chromium/chrome/browser/tabmodel/ForegroundTabs.java",
   "java/src/org/chromium/chrome/browser/tabmodel/HeadlessTabModelSelectorImpl.java",
   "java/src/org/chromium/chrome/browser/tabmodel/IncognitoTabModelImplCreator.java",
   "java/src/org/chromium/chrome/browser/tabmodel/RedirectTabCreator.java",

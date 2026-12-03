@@ -242,15 +242,16 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
             }
 
             tab.onAddedToTabModel(
-                    mCurrentTabSupplier, TabCollectionTabModelImpl.this::isTabMultiSelected);
+                    mForegroundTabs.getActiveTabSupplier(),
+                    TabCollectionTabModelImpl.this::isTabMultiSelected);
             mTabIdToTabs.put(tab.getId(), tab);
             mTabCountSupplier.set(assumeNonNull(mTabCountSupplier.get()) + 1);
 
             TabUtils.unmuteMedia(tab);
 
-            boolean noTabIsActivated = !(mCurrentTabSupplier.get() != null);
+            boolean noTabIsActivated = mForegroundTabs.getActiveTab() == null;
             if (noTabIsActivated) {
-                setCurrentTab(tab);
+                mForegroundTabs.updateNow(tab);
             }
             if (tabGroupId != null) {
                 mHidingTabGroups.remove(tabGroupId);
@@ -269,12 +270,13 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
             // If there is no selected tab, then trigger a proper selected tab update and
             // notify any observers.
             if (noTabIsActivated && isActiveModel()) {
-                // Intentionally reset directly instead of setCurrentTab() so mMultiSelectedTabs is
-                // not cleared before setIndex() enforces the invariant on the next line.
-                mCurrentTabSupplier.set(null);
+                // Intentionally preserve mMultiSelectedTabs before setIndex() enforces the
+                // invariant on the next line.
+                mForegroundTabs.updateNow(
+                        /* activeTab= */ null, /* allowClearingMultiSelection= */ false);
                 setIndex(finalIndex, TabSelectionType.FROM_UNDO);
             } else if (noTabIsActivated && !isActiveModel()) {
-                setCurrentTab(tab);
+                mForegroundTabs.updateNow(tab);
             }
 
             if (restoredTabGroup) {
@@ -314,10 +316,9 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         }
     }
 
+    private final ForegroundTabs mForegroundTabs;
     private final ObserverList<TabModelObserver> mTabModelObservers = new ObserverList<>();
     private final ObserverList<TabGroupObserver> mTabGroupObservers = new ObserverList<>();
-    private final SettableLookAheadObservableSupplier<Tab> mCurrentTabSupplier =
-            new SettableLookAheadObservableSupplier<>();
     private final SettableNonNullObservableSupplier<Integer> mTabCountSupplier =
             ObservableSuppliers.createNonNull(0);
     private final Set<Integer> mMultiSelectedTabs = new LinkedHashSet<>();
@@ -415,6 +416,9 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         }
         mTabOpenerTrackerHelper = new TabOpenerTrackerHelper();
         mTabModelObservers.addObserver(mTabOpenerTrackerHelper);
+        mForegroundTabs =
+                new ForegroundTabs(
+                        /* multiSelectionClearer= */ this::clearMultiSelectionUnlessContains);
 
         initializeNative(activityType, customTabProfileType, tabModelType);
     }
@@ -493,7 +497,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     public int index() {
         assertOnUiThread();
         if (isArchivedTabModel()) return TabList.INVALID_TAB_INDEX;
-        return indexOf(mCurrentTabSupplier.get());
+        return indexOf(mForegroundTabs.getActiveTab());
     }
 
     @Override
@@ -563,7 +567,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         if (isArchivedTabModel()) return null;
         assertOnUiThread();
         Tab tab = getTabById(id);
-        if (tab == null) return mCurrentTabSupplier.get();
+        if (tab == null) return mForegroundTabs.getActiveTab();
         return NextTabSelectionUtil.getNextTabIfClosed(
                 this,
                 mModelDelegate,
@@ -747,7 +751,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
 
     @Override
     public NullableObservableSupplier<Tab> getCurrentTabSupplier() {
-        return mCurrentTabSupplier;
+        return mForegroundTabs.getActiveTabSupplier();
     }
 
     @Override
@@ -911,8 +915,8 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     @Override
     public int getMultiSelectedTabsCount() {
         assertOnUiThread();
-        Tab oldSelectedTab = mCurrentTabSupplier.get();
-        if (oldSelectedTab == null) return 0;
+        Tab activeTab = mForegroundTabs.getActiveTab();
+        if (activeTab == null) return 0;
         // If no other tabs are in multi-selection, this returns 1, as the active tab is always
         // considered selected.
         return mMultiSelectedTabs.isEmpty() ? 1 : mMultiSelectedTabs.size();
@@ -921,9 +925,9 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     @Override
     public List<Integer> getOrderedMultiSelectedTabIds() {
         assertOnUiThread();
-        Tab currentTab = mCurrentTabSupplier.get();
-        if (mMultiSelectedTabs.isEmpty() && currentTab != null) {
-            return Collections.singletonList(currentTab.getId());
+        Tab activeTab = mForegroundTabs.getActiveTab();
+        if (mMultiSelectedTabs.isEmpty() && activeTab != null) {
+            return Collections.singletonList(activeTab.getId());
         }
         return new ArrayList<>(mMultiSelectedTabs);
     }
@@ -931,9 +935,9 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     @Override
     public List<Tab> getOrderedMultiSelectedTabs() {
         assertOnUiThread();
-        Tab currentTab = mCurrentTabSupplier.get();
-        if (mMultiSelectedTabs.isEmpty() && currentTab != null) {
-            return Collections.singletonList(currentTab);
+        Tab activeTab = mForegroundTabs.getActiveTab();
+        if (mMultiSelectedTabs.isEmpty() && activeTab != null) {
+            return Collections.singletonList(activeTab);
         }
         List<Tab> orderedTabs = new ArrayList<>(mMultiSelectedTabs.size());
         for (Integer id : mMultiSelectedTabs) {
@@ -976,11 +980,11 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         assert !mInitializationComplete : "TabCollectionTabModelImpl initialized multiple times.";
         mInitializationComplete = true;
 
-        if (getCount() != 0 && mCurrentTabSupplier.get() == null) {
+        if (getCount() != 0 && mForegroundTabs.getActiveTab() == null) {
             if (isActiveModel()) {
                 setIndex(0, TabSelectionType.FROM_USER);
             } else {
-                setCurrentTab(getTabAt(0));
+                mForegroundTabs.updateNow(getTabAt(0));
             }
         }
 
@@ -1016,8 +1020,8 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         // preserve Split View state across reparenting.
         detachTabInternal(tab, DetachReason.INSERT_INTO_OTHER_WINDOW);
         invalidateCache();
-        if (mCurrentTabSupplier.get() == tab) {
-            setCurrentTab(/* currentTab= */ null);
+        if (mForegroundTabs.getActiveTab() == tab) {
+            mForegroundTabs.updateNow(/* activeTab= */ null);
         }
         mTabCountSupplier.set(getCount());
     }
@@ -1106,9 +1110,9 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         assertOnUiThread();
         if (mNativeTabCollectionTabModelImplPtr == null) return Collections.emptyList();
         if (mMultiSelectedTabs.isEmpty()) {
-            @Nullable Tab currentTab = mCurrentTabSupplier.get();
-            return currentTab != null
-                    ? Collections.singletonList(currentTab)
+            @Nullable Tab activeTab = mForegroundTabs.getActiveTab();
+            return activeTab != null
+                    ? Collections.singletonList(activeTab)
                     : Collections.emptyList();
         }
         List<Tab> highlightedTabs = new ArrayList<>(mMultiSelectedTabs.size());
@@ -1825,7 +1829,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
             observers.next().willAddTab(tab, type);
         }
 
-        boolean hasAnyTabs = mCurrentTabSupplier.get() != null;
+        boolean hasAnyTabs = mForegroundTabs.getActiveTab() != null;
         boolean selectTab =
                 mOrderController.willOpenInForeground(type, isIncognito())
                         || (!hasAnyTabs && type == TabLaunchType.FROM_LONGPRESS_BACKGROUND);
@@ -1833,7 +1837,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
 
         boolean shouldSelectBackgroundTab = !isActiveModel() && !hasAnyTabs && !selectTab;
         if (shouldSelectBackgroundTab) {
-            mCurrentTabSupplier.willSet(tab);
+            mForegroundTabs.willUpdate(tab);
         }
 
         // TODO(crbug.com/437141942): Update the list of undoable tabs instead of
@@ -1880,10 +1884,10 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
 
         // When adding the first background tab make sure to select it.
         if (shouldSelectBackgroundTab) {
-            setCurrentTab(tab);
+            mForegroundTabs.updateNow(tab);
         }
 
-        tab.onAddedToTabModel(mCurrentTabSupplier, this::isTabMultiSelected);
+        tab.onAddedToTabModel(mForegroundTabs.getActiveTabSupplier(), this::isTabMultiSelected);
         mTabIdToTabs.put(tab.getId(), tab);
         mTabCountSupplier.set(getCount());
 
@@ -2156,8 +2160,8 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
             // When activating a tab in this model it should become the active model.
             if (!isActiveModel()) mModelDelegate.selectModel(isIncognito());
 
-            Tab oldSelectedTab = mCurrentTabSupplier.get();
-            int lastId = (oldSelectedTab == null) ? Tab.INVALID_TAB_ID : oldSelectedTab.getId();
+            Tab oldActiveTab = mForegroundTabs.getActiveTab();
+            int lastId = (oldActiveTab == null) ? Tab.INVALID_TAB_ID : oldActiveTab.getId();
 
             int currentTabCount = getCount();
             final Tab newSelectedTab;
@@ -2167,9 +2171,10 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 newSelectedTab = getTabAt(MathUtils.clamp(i, 0, currentTabCount - 1));
             }
 
-            mCurrentTabSupplier.willSet(newSelectedTab);
+            mForegroundTabs.willUpdate(newSelectedTab);
             mModelDelegate.requestToShowTab(newSelectedTab, type);
-            boolean clearedMultiSelection = setCurrentTab(newSelectedTab);
+            @ForegroundTabs.UpdateResult
+            int updateResult = mForegroundTabs.updateNow(newSelectedTab);
 
             if (newSelectedTab != null) {
                 TabGroupId tabGroupId = newSelectedTab.getTabGroupId();
@@ -2196,7 +2201,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 if (!wasAlreadySelected && type == TabSelectionType.FROM_USER) {
                     RecordUserAction.record("MobileTabSwitched");
                 }
-            } else if (clearedMultiSelection) {
+            } else if (updateResult == ForegroundTabs.UpdateResult.MULTI_SELECTION_CLEARED) {
                 notifyTabsSelectionChanged();
             }
         }
@@ -2208,8 +2213,8 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         }
 
         mModelDelegate.openMostRecentlyClosedEntry(this);
-        Tab oldSelectedTab = mCurrentTabSupplier.get();
-        if (oldSelectedTab == null) {
+        Tab activeTab = mForegroundTabs.getActiveTab();
+        if (activeTab == null) {
             setIndex(0, TabSelectionType.FROM_NEW);
         }
     }
@@ -2349,21 +2354,17 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     }
 
     /**
-     * Updates {@link #mCurrentTabSupplier} to {@code currentTab}, first clearing {@link
-     * #mMultiSelectedTabs} silently if it is non-empty and does not contain {@code currentTab},
-     * maintaining the invariant that any non-empty multi-selection always includes the active tab.
+     * Silently clears {@link #mMultiSelectedTabs} if {@code tab} is not in it.
      *
+     * @param tab The tab to check for membership in {@link #mMultiSelectedTabs}.
      * @return Whether {@link #mMultiSelectedTabs} was cleared.
      */
-    private boolean setCurrentTab(@Nullable Tab currentTab) {
-        boolean cleared = false;
-        if (!mMultiSelectedTabs.isEmpty()
-                && (currentTab == null || !mMultiSelectedTabs.contains(currentTab.getId()))) {
-            clearMultiSelection(/* notifyObservers= */ false);
-            cleared = true;
-        }
-        mCurrentTabSupplier.set(currentTab);
-        return cleared;
+    private boolean clearMultiSelectionUnlessContains(@Nullable Tab tab) {
+        if (mMultiSelectedTabs.isEmpty()) return false;
+        if (tab != null && mMultiSelectedTabs.contains(tab.getId())) return false;
+
+        clearMultiSelection(/* notifyObservers= */ false);
+        return true;
     }
 
     /**
@@ -2375,7 +2376,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     private boolean detachTabInternal(Tab tab, @DetachReason int detachReason) {
         TabCollectionTabModelImplJni.get()
                 .removeTab(assertNonNull(mNativeTabCollectionTabModelImplPtr), tab);
-        tab.onRemovedFromTabModel(mCurrentTabSupplier, detachReason);
+        tab.onRemovedFromTabModel(mForegroundTabs.getActiveTabSupplier(), detachReason);
         mTabIdToTabs.remove(tab.getId());
         return mMultiSelectedTabs.remove(tab.getId());
     }
@@ -2395,7 +2396,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         boolean pauseMedia = isUndoable;
         boolean updatePendingTabClosureManager = !isUndoable;
 
-        Tab currentTabInModel = mCurrentTabSupplier.get();
+        Tab activeTabInModel = mForegroundTabs.getActiveTab();
         if (recommendedNextTab != null && tabsToRemove.contains(recommendedNextTab)) {
             recommendedNextTab = null;
         }
@@ -2412,7 +2413,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         if (updatePendingTabClosureManager) commitPendingClosures(/* notifyIfEmpty= */ false);
 
         // Unsplit any Split Views containing tabs being removed before mutating
-        // TabStripCollection, mTabIdToTabs, or mCurrentTabSupplier so observers see a consistent
+        // TabStripCollection, mTabIdToTabs, or mForegroundTabs so observers see a consistent
         // TabModel state. If both tabs in a Split View are being removed, the Split View's first
         // tab in "tabsToRemove" will cause the Split View to be unsplit.
         for (Tab tab : tabsToRemove) {
@@ -2433,11 +2434,11 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         if ((nextTab == null || nextIsInOtherModel) && closeType != TabCloseType.ALL) {
             nearbyTab =
                     NextTabSelectionUtil.findNearbyNotClosingTab(
-                            this, tabsToRemove.indexOf(currentTabInModel), tabsToRemove);
+                            this, tabsToRemove.indexOf(activeTabInModel), tabsToRemove);
         }
 
-        if (nextTab != currentTabInModel && nextIsInOtherModel) {
-            mCurrentTabSupplier.willSet(nearbyTab);
+        if (nextTab != activeTabInModel && nextIsInOtherModel) {
+            mForegroundTabs.willUpdate(nearbyTab);
         }
 
         boolean removedFromMultiSelection = false;
@@ -2460,9 +2461,13 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         invalidateCache();
         mTabCountSupplier.set(getCount());
 
-        if (nextTab != currentTabInModel) {
+        if (nextTab != activeTabInModel) {
             if (nextIsInOtherModel) {
-                removedFromMultiSelection |= setCurrentTab(nearbyTab);
+                @ForegroundTabs.UpdateResult
+                int updateResult = mForegroundTabs.updateNow(nearbyTab);
+                if (updateResult == ForegroundTabs.UpdateResult.MULTI_SELECTION_CLEARED) {
+                    removedFromMultiSelection = true;
+                }
             }
 
             TabModel nextModel = mModelDelegate.getModel(nextIsIncognito);
@@ -2471,7 +2476,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
             // active; otherwise notify directly if multi-selection or the active tab changed.
             if ((nextIsInOtherModel || getCount() == 0 || isArchivedTabModel())
                     && (removedFromMultiSelection
-                            || currentTabInModel != mCurrentTabSupplier.get())) {
+                            || activeTabInModel != mForegroundTabs.getActiveTab())) {
                 notifyTabsSelectionChanged();
             }
         } else if (removedFromMultiSelection) {
@@ -2838,12 +2843,12 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                                 isPinned);
         invalidateCache();
 
-        // Ensure the current tab is always the last shown tab in its group.
-        Tab currentTab = mCurrentTabSupplier.get();
-        if (currentTab != null) {
-            TabGroupId currentTabGroupId = currentTab.getTabGroupId();
-            if (currentTabGroupId != null) {
-                setLastShownTabForGroup(currentTabGroupId, currentTab);
+        // Ensure the active tab is always the last shown tab in its group.
+        Tab activeTab = mForegroundTabs.getActiveTab();
+        if (activeTab != null) {
+            TabGroupId activeTabGroupId = activeTab.getTabGroupId();
+            if (activeTabGroupId != null) {
+                setLastShownTabForGroup(activeTabGroupId, activeTab);
             }
         }
 
