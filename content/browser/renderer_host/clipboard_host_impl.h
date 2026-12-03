@@ -177,6 +177,11 @@ class CONTENT_EXPORT ClipboardHostImpl : public blink::mojom::ClipboardHost,
   //
   // Performs a check to see if pasting `data` is allowed by data transfer
   // policies and invokes FinishPasteIfAllowed upon completion.
+  //
+  // `seqno` is the clipboard sequence number captured when the read was
+  // requested. If the clipboard has changed since then, `callback` gets
+  // std::nullopt without consulting the policies, as `clipboard_paste_data`
+  // may come from contents that the requester was never allowed to read.
   void PasteIfPolicyAllowed(ui::ClipboardBuffer clipboard_buffer,
                             const ui::ClipboardFormatType& data_type,
                             ui::ClipboardSequenceNumberToken seqno,

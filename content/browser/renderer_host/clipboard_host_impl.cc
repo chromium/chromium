@@ -1230,6 +1230,18 @@ void ClipboardHostImpl::PasteIfPolicyAllowed(
     ui::ClipboardSequenceNumberToken seqno,
     ClipboardPasteData clipboard_paste_data,
     IsClipboardPasteAllowedCallback callback) {
+  // The read was allowed for the clipboard contents identified by `seqno`, but
+  // the platform read can run much later: ClipboardWin reads on a worker
+  // sequence, behind any earlier reads. If the clipboard changed meanwhile,
+  // `clipboard_paste_data` may hold contents written after the read was
+  // allowed, e.g. copied in another application after this document lost
+  // focus. There is no way to tell which contents were read, so return none.
+  if (ui::Clipboard::GetForCurrentThread()->GetSequenceNumber(
+          clipboard_buffer) != seqno) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+
   std::optional<size_t> data_size;
   if (clipboard_paste_data.file_paths.empty()) {
     data_size = clipboard_paste_data.size();

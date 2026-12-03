@@ -2095,10 +2095,13 @@ class SequenceNumberInterceptBrowserClient : public TestContentBrowserClient {
     std::move(callback).Run(std::move(data));
   }
 
-  ui::ClipboardSequenceNumberToken last_seqno() const { return last_seqno_; }
+  // Unset until the paste policy is consulted.
+  std::optional<ui::ClipboardSequenceNumberToken> last_seqno() const {
+    return last_seqno_;
+  }
 
  private:
-  ui::ClipboardSequenceNumberToken last_seqno_;
+  std::optional<ui::ClipboardSequenceNumberToken> last_seqno_;
 };
 
 class RaceConditionTestClipboard : public ui::TestClipboard {
@@ -2281,35 +2284,34 @@ class ClipboardHostImplRaceConditionTest : public ClipboardHostImplTest {
   raw_ptr<RaceConditionTestClipboard> test_clipboard_ = nullptr;
 };
 
-TEST_F(ClipboardHostImplRaceConditionTest, ReadTextUsesCapturedSequenceNumber) {
+// In the tests below, the clipboard changes while a read is in flight. The host
+// cannot tell whether the platform read ran before or after the change, so it
+// must return nothing, and must not ask the paste policy about the data.
+TEST_F(ClipboardHostImplRaceConditionTest,
+       ReadTextDropsDataIfClipboardChanged) {
   {
     ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
     writer.WriteText(u"initial text");
   }
-
-  ui::ClipboardSequenceNumberToken expected_seqno =
-      test_clipboard()->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste);
 
   test_clipboard()->SetCallbackOnRead(base::BindLambdaForTesting([]() {
     ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
     writer.WriteText(u"Benign text to increment sequence number");
   }));
 
-  std::u16string result;
+  std::u16string result = u"non-empty";
   mojo_clipboard()->ReadText(ui::ClipboardBuffer::kCopyPaste, &result);
 
-  EXPECT_EQ(browser_client().last_seqno(), expected_seqno);
-  EXPECT_EQ(result, u"initial text");
+  EXPECT_FALSE(browser_client().last_seqno());
+  EXPECT_TRUE(result.empty());
 }
 
-TEST_F(ClipboardHostImplRaceConditionTest, ReadHtmlUsesCapturedSequenceNumber) {
+TEST_F(ClipboardHostImplRaceConditionTest,
+       ReadHtmlDropsDataIfClipboardChanged) {
   {
     ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
     writer.WriteHTML(u"<b>html</b>", "https://example.com");
   }
-
-  ui::ClipboardSequenceNumberToken expected_seqno =
-      test_clipboard()->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste);
 
   test_clipboard()->SetCallbackOnRead(base::BindLambdaForTesting([]() {
     ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
@@ -2323,18 +2325,16 @@ TEST_F(ClipboardHostImplRaceConditionTest, ReadHtmlUsesCapturedSequenceNumber) {
   mojo_clipboard()->ReadHtml(ui::ClipboardBuffer::kCopyPaste, &markup, &url,
                              &start, &end);
 
-  EXPECT_EQ(browser_client().last_seqno(), expected_seqno);
-  EXPECT_EQ(markup, u"<b>html</b>");
+  EXPECT_FALSE(browser_client().last_seqno());
+  EXPECT_TRUE(markup.empty());
+  EXPECT_TRUE(url.is_empty());
 }
 
-TEST_F(ClipboardHostImplRaceConditionTest, ReadSvgUsesCapturedSequenceNumber) {
+TEST_F(ClipboardHostImplRaceConditionTest, ReadSvgDropsDataIfClipboardChanged) {
   {
     ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
     writer.WriteSvg(u"<svg></svg>");
   }
-
-  ui::ClipboardSequenceNumberToken expected_seqno =
-      test_clipboard()->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste);
 
   test_clipboard()->SetCallbackOnRead(base::BindLambdaForTesting([]() {
     ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
@@ -2346,39 +2346,33 @@ TEST_F(ClipboardHostImplRaceConditionTest, ReadSvgUsesCapturedSequenceNumber) {
                             future.GetCallback());
   ASSERT_TRUE(future.Wait());
 
-  EXPECT_EQ(browser_client().last_seqno(), expected_seqno);
-  EXPECT_EQ(future.Get(), u"<svg></svg>");
+  EXPECT_FALSE(browser_client().last_seqno());
+  EXPECT_TRUE(future.Get().empty());
 }
 
-TEST_F(ClipboardHostImplRaceConditionTest, ReadRtfUsesCapturedSequenceNumber) {
+TEST_F(ClipboardHostImplRaceConditionTest, ReadRtfDropsDataIfClipboardChanged) {
   {
     ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
     writer.WriteRTF("{\\rtf1\\ansi}");
   }
-
-  ui::ClipboardSequenceNumberToken expected_seqno =
-      test_clipboard()->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste);
 
   test_clipboard()->SetCallbackOnRead(base::BindLambdaForTesting([]() {
     ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
     writer.WriteText(u"Benign text to increment sequence number");
   }));
 
-  std::string result;
+  std::string result = "non-empty";
   mojo_clipboard()->ReadRtf(ui::ClipboardBuffer::kCopyPaste, &result);
 
-  EXPECT_EQ(browser_client().last_seqno(), expected_seqno);
-  EXPECT_EQ(result, "{\\rtf1\\ansi}");
+  EXPECT_FALSE(browser_client().last_seqno());
+  EXPECT_TRUE(result.empty());
 }
 
-TEST_F(ClipboardHostImplRaceConditionTest, ReadPngUsesCapturedSequenceNumber) {
+TEST_F(ClipboardHostImplRaceConditionTest, ReadPngDropsDataIfClipboardChanged) {
   SkBitmap bitmap = gfx::test::CreateBitmap(3, 2);
   mojo_clipboard()->WriteImage(bitmap);
   mojo_clipboard()->CommitWrite();
   mojo_clipboard().FlushForTesting();
-
-  ui::ClipboardSequenceNumberToken expected_seqno =
-      test_clipboard()->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste);
 
   test_clipboard()->SetCallbackOnRead(base::BindLambdaForTesting([]() {
     ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
@@ -2390,23 +2384,16 @@ TEST_F(ClipboardHostImplRaceConditionTest, ReadPngUsesCapturedSequenceNumber) {
                             future.GetCallback());
   ASSERT_TRUE(future.Wait());
 
-  EXPECT_EQ(browser_client().last_seqno(), expected_seqno);
-  mojo_base::BigBuffer buffer = future.Take();
-  EXPECT_FALSE(buffer.byte_span().empty());
-  SkBitmap actual = gfx::PNGCodec::Decode(buffer.byte_span());
-  ASSERT_TRUE(!actual.isNull());
-  EXPECT_TRUE(gfx::BitmapsAreEqual(bitmap, actual));
+  EXPECT_FALSE(browser_client().last_seqno());
+  EXPECT_TRUE(future.Take().byte_span().empty());
 }
 
 TEST_F(ClipboardHostImplRaceConditionTest,
-       ReadFilesUsesCapturedSequenceNumber) {
+       ReadFilesDropsDataIfClipboardChanged) {
   {
     ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
     writer.WriteFilenames("file:///test/file");
   }
-
-  ui::ClipboardSequenceNumberToken expected_seqno =
-      test_clipboard()->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste);
 
   test_clipboard()->SetCallbackOnRead(base::BindLambdaForTesting([]() {
     ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
@@ -2416,39 +2403,95 @@ TEST_F(ClipboardHostImplRaceConditionTest,
   blink::mojom::ClipboardFilesPtr result;
   mojo_clipboard()->ReadFiles(ui::ClipboardBuffer::kCopyPaste, &result);
 
-  EXPECT_EQ(browser_client().last_seqno(), expected_seqno);
-  EXPECT_TRUE(result);
-  EXPECT_EQ(result->files.size(), 1u);
-  EXPECT_EQ(result->files[0]->path,
-#if BUILDFLAG(IS_WIN)
-            base::FilePath(FILE_PATH_LITERAL("\\test\\file")));
-#else
-            base::FilePath(FILE_PATH_LITERAL("/test/file")));
-#endif
+  EXPECT_FALSE(browser_client().last_seqno());
+  ASSERT_TRUE(result);
+  EXPECT_TRUE(result->files.empty());
+  EXPECT_FALSE(result->file_system_id);
 }
 
 TEST_F(ClipboardHostImplRaceConditionTest,
-       ReadDataTransferCustomDataUsesCapturedSequenceNumber) {
+       ReadDataTransferCustomDataDropsDataIfClipboardChanged) {
   base::flat_map<std::u16string, std::u16string> custom_data;
   custom_data[u"custom/type"] = u"custom data";
   mojo_clipboard()->WriteDataTransferCustomData(custom_data);
   mojo_clipboard()->CommitWrite();
   mojo_clipboard().FlushForTesting();
 
-  ui::ClipboardSequenceNumberToken expected_seqno =
-      test_clipboard()->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste);
-
   test_clipboard()->SetCallbackOnRead(base::BindLambdaForTesting([]() {
     ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
     writer.WriteText(u"Benign text to increment sequence number");
   }));
 
-  std::u16string result;
+  std::u16string result = u"non-empty";
   mojo_clipboard()->ReadDataTransferCustomData(ui::ClipboardBuffer::kCopyPaste,
                                                u"custom/type", &result);
 
-  EXPECT_EQ(browser_client().last_seqno(), expected_seqno);
-  EXPECT_EQ(result, u"custom data");
+  EXPECT_FALSE(browser_client().last_seqno());
+  EXPECT_TRUE(result.empty());
+}
+
+// Holds ReadText() calls and serves them later from whatever the clipboard
+// holds by then, like ClipboardWin does when it reads on a worker sequence
+// (features::kNonBlockingOsClipboardReads).
+class DeferredReadTextClipboard : public ui::TestClipboard {
+ public:
+  DeferredReadTextClipboard() = default;
+  ~DeferredReadTextClipboard() override = default;
+
+  void ReadText(ui::ClipboardBuffer buffer,
+                const std::optional<ui::DataTransferEndpoint>& data_dst,
+                ReadTextCallback callback) const override {
+    pending_read_text_ = base::BindOnce(
+        [](const DeferredReadTextClipboard* clipboard,
+           ui::ClipboardBuffer buffer,
+           const std::optional<ui::DataTransferEndpoint>& data_dst,
+           ReadTextCallback callback) {
+          clipboard->ui::TestClipboard::ReadText(buffer, data_dst,
+                                                 std::move(callback));
+        },
+        base::Unretained(this), buffer, data_dst, std::move(callback));
+  }
+
+  bool HasPendingReadText() const { return !pending_read_text_.is_null(); }
+
+  void CompleteReadText() { std::move(pending_read_text_).Run(); }
+
+ private:
+  mutable base::OnceClosure pending_read_text_;
+};
+
+// Regression test for crbug.com/585335606: a read that was allowed when it was
+// requested can run much later, e.g. queued behind other reads. If the user
+// copied something else in the meantime, possibly in another application after
+// this document lost focus, the new contents must not reach the document.
+TEST_F(ClipboardHostImplTest,
+       ReadTextDoesNotReturnContentsWrittenAfterRequest) {
+  ui::Clipboard::DestroyClipboardForCurrentThread();
+  auto deferred_clipboard = std::make_unique<DeferredReadTextClipboard>();
+  DeferredReadTextClipboard* deferred_clipboard_ptr = deferred_clipboard.get();
+  ui::Clipboard::SetClipboardForCurrentThread(std::move(deferred_clipboard));
+  base::ScopedClosureRunner cleanup(
+      base::BindLambdaForTesting([this]() { DeleteAndRecreateClipboard(); }));
+
+  {
+    ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
+    writer.WriteText(u"text the document may read");
+  }
+
+  base::test::TestFuture<const std::u16string&> future;
+  mojo_clipboard()->ReadText(ui::ClipboardBuffer::kCopyPaste,
+                             future.GetCallback());
+  mojo_clipboard().FlushForTesting();
+  ASSERT_TRUE(deferred_clipboard_ptr->HasPendingReadText());
+
+  // Another application writes to the clipboard before the read runs.
+  {
+    ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
+    writer.WriteText(u"text copied in another application");
+  }
+  deferred_clipboard_ptr->CompleteReadText();
+
+  EXPECT_TRUE(future.Take().empty());
 }
 
 // Records the size passed to the copy and paste policy checks, and allows both
