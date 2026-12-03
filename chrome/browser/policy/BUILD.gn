@@ -818,6 +818,7 @@ source_set("platform_browser_tests") {
     "policy_prefs_browsertest.cc",
     "test/browsing_history_policy_browsertest.cc",
     "test/dinosaur_easter_egg_policy_browsertest.cc",
+    "test/file_system_write_ask_for_urls_policy_browsertest.cc",
     "test/media_stream_policy_browsertest.cc",
     "test/policy_refresh_rate_browsertest.cc",
   ]
@@ -828,6 +829,7 @@ source_set("platform_browser_tests") {
     "//base/test:test_support",
     "//chrome/browser:browser_process",
     "//chrome/browser/autocomplete",
+    "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/media/webrtc",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/omnibox",
@@ -835,6 +837,7 @@ source_set("platform_browser_tests") {
     "//chrome/common:constants",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_test_utils",
+    "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
     "//components/enterprise:test_support",
     "//components/omnibox/browser",
