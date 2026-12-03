@@ -68,6 +68,7 @@ constexpr int kSampleRate = media::AudioParameters::kAudioCDSampleRate;
 const media::ChannelLayoutConfig kChannelLayoutConfig =
     media::ChannelLayoutConfig::Stereo();
 constexpr int kSamplesPerPacket = kSampleRate / 100;
+constexpr int kMinWriteCount = 10;
 
 #if BUILDFLAG(CHROME_WIDE_ECHO_CANCELLATION)
 // Stream parameters for the voice isolation tests: VoiceIsolationHandler only
@@ -327,22 +328,25 @@ TEST_F(SystemTimeInputControllerTest, CreateRecordAndClose) {
   base::RunLoop loop;
 
   {
-    // Wait for Write() to be called ten times.
+    // Wait for Write() to be called at least `kMinWriteCount` times.
     testing::InSequence s;
-    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _)).Times(Exactly(9));
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
+        .Times(Exactly(kMinWriteCount - 1));
     EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
         .Times(AtLeast(1))
-        .WillOnce([&]() { loop.Quit(); });
+        .WillOnce([&]() { loop.Quit(); })
+        .WillRepeatedly(Return());
+    EXPECT_CALL(sync_writer_, Close());
   }
   controller_->Record();
   loop.Run();
 
-  testing::Mock::VerifyAndClearExpectations(&sync_writer_);
-
-  EXPECT_CALL(sync_writer_, Close());
   controller_->Close();
-  histogram_tester.ExpectTotalCount(
-      "Media.Audio.InputController.Delay.NoAudioServiceAEC", 10);
+  EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                  "Media.Audio.InputController.Delay."),
+              testing::ElementsAre(testing::Pair(
+                  "Media.Audio.InputController.Delay.NoAudioServiceAEC",
+                  testing::Ge(kMinWriteCount))));
 
   task_environment_.RunUntilIdle();
 }
@@ -448,10 +452,10 @@ TEST_F(InputControllerTest, RecordTwice) {
   CreateAudioController();
   ASSERT_TRUE(controller_);
 
+  EXPECT_CALL(sync_writer_, Close());
   controller_->Record();
   controller_->Record();
 
-  EXPECT_CALL(sync_writer_, Close());
   controller_->Close();
 }
 
@@ -460,11 +464,10 @@ TEST_F(InputControllerTest, CloseTwice) {
   CreateAudioController();
   ASSERT_TRUE(controller_);
 
+  EXPECT_CALL(sync_writer_, Close());
   controller_->Record();
 
-  EXPECT_CALL(sync_writer_, Close());
   controller_->Close();
-
   controller_->Close();
 }
 
@@ -951,12 +954,15 @@ TEST_F(SystemTimeInputControllerTestWithReferenceSignalProvider,
   base::RunLoop loop;
 
   {
-    // Wait for Write() to be called ten times.
+    // Wait for Write() to be called at least `kMinWriteCount` times.
     testing::InSequence s;
-    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _)).Times(Exactly(9));
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
+        .Times(Exactly(kMinWriteCount - 1));
     EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
         .Times(AtLeast(1))
-        .WillOnce([&]() { loop.Quit(); });
+        .WillOnce([&]() { loop.Quit(); })
+        .WillRepeatedly(Return());
+    EXPECT_CALL(sync_writer_, Close());
   }
   controller_->Record();
 
@@ -966,9 +972,6 @@ TEST_F(SystemTimeInputControllerTestWithReferenceSignalProvider,
 
   loop.Run();
 
-  testing::Mock::VerifyAndClearExpectations(&sync_writer_);
-
-  EXPECT_CALL(sync_writer_, Close());
   controller_->Close();
 
   // The processing thread should be stopped after controller has closed.
@@ -1081,12 +1084,15 @@ TEST_P(ParameterizedInputControllerUmaDelayTest, CreateRecordAndClose) {
   base::RunLoop loop;
 
   {
-    // Wait for Write() to be called ten times.
+    // Wait for Write() to be called at least `kMinWriteCount` times.
     testing::InSequence s;
-    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _)).Times(Exactly(9));
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
+        .Times(Exactly(kMinWriteCount - 1));
     EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
         .Times(AtLeast(1))
-        .WillOnce([&]() { loop.Quit(); });
+        .WillOnce([&]() { loop.Quit(); })
+        .WillRepeatedly(Return());
+    EXPECT_CALL(sync_writer_, Close());
   }
   controller_->Record();
 
@@ -1096,13 +1102,13 @@ TEST_P(ParameterizedInputControllerUmaDelayTest, CreateRecordAndClose) {
 
   loop.Run();
 
-  testing::Mock::VerifyAndClearExpectations(&sync_writer_);
-
-  EXPECT_CALL(sync_writer_, Close());
   controller_->Close();
 
   // Use the expected_uma_name from the parameter.
-  histogram_tester.ExpectTotalCount(param.expected_uma_name, 10);
+  EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                  "Media.Audio.InputController.Delay."),
+              testing::ElementsAre(testing::Pair(param.expected_uma_name,
+                                                 testing::Ge(kMinWriteCount))));
 
   // The processing thread should be stopped after controller has closed.
   EXPECT_FALSE(helper_->IsUsingProcessingThread());
@@ -1220,14 +1226,18 @@ TEST_F(SystemTimeInputControllerTestWithReferenceSignalProvider,
   EXPECT_FALSE(helper_->HasVoiceIsolation());
 
   base::RunLoop loop;
-  EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
-      .Times(AtLeast(1))
-      .WillOnce([&]() { loop.Quit(); });
+  {
+    testing::InSequence s;
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
+        .Times(AtLeast(1))
+        .WillOnce([&]() { loop.Quit(); })
+        .WillRepeatedly(Return());
+    EXPECT_CALL(sync_writer_, Close());
+  }
 
   controller_->Record();
   loop.Run();
 
-  EXPECT_CALL(sync_writer_, Close());
   controller_->Close();
 }
 
@@ -1244,14 +1254,18 @@ TEST_F(SystemTimeInputControllerTestWithReferenceSignalProvider,
   EXPECT_TRUE(helper_->HasVoiceIsolation());
 
   base::RunLoop loop;
-  EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
-      .Times(AtLeast(1))
-      .WillOnce([&]() { loop.Quit(); });
+  {
+    testing::InSequence s;
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
+        .Times(AtLeast(1))
+        .WillOnce([&]() { loop.Quit(); })
+        .WillRepeatedly(Return());
+    EXPECT_CALL(sync_writer_, Close());
+  }
 
   controller_->Record();
   loop.Run();
 
-  EXPECT_CALL(sync_writer_, Close());
   controller_->Close();
 }
 
