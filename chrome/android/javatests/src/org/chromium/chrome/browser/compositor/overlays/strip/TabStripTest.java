@@ -244,7 +244,7 @@ public class TabStripTest {
     @LargeTest
     @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
     @Feature({"TabStrip"})
-    @DisabledTest(message = "crbug.com/342984901")
+    @DisableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
     public void testNewIncognitoTabFromMenuAtNormalStrip() throws Exception {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         Assert.assertFalse(
@@ -449,7 +449,6 @@ public class TabStripTest {
     @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
     @Feature({"TabStrip"})
     @DisableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
-    @DisabledTest(message = "crbug.com/342984901")
     public void testToggleIncognitoMode() throws Exception {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         Assert.assertFalse(
@@ -639,14 +638,33 @@ public class TabStripTest {
     // TODO(crbug.com/435241931): Remove this test once desktop-like incognito window feature is
     // launched.
     @DisableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
-    @DisabledTest(message = "https://crbug.com/328302523")
     public void testScrollingStripStackersWithIncognito() throws Exception {
         // Open an incognito tab to switch to the incognito model.
         IncognitoNewTabPageStation incognitoNtp =
                 mActivityTestRule.startOnBlankPage().openNewIncognitoTabFast();
 
         // Open enough regular tabs to cause the tab strip to scroll.
-        WebPageStation page = Journeys.createRegularTabsWithWebPages(incognitoNtp, blankUrls(20));
+        var incognitoTabStrip = incognitoNtp.expectTabStrip();
+        int numTabs =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            float stripWidth =
+                                    incognitoTabStrip
+                                            .getStripLayoutHelperManager()
+                                            .getStripLayoutHelper(false)
+                                            .getWidthForTesting();
+                            float effectiveMinTabWidth =
+                                    StripLayoutUtils.getMinTabWidthDp()
+                                            - StripLayoutUtils.TAB_OVERLAP_WIDTH_DP;
+                            return Math.max(
+                                    20, (int) Math.ceil(stripWidth / effectiveMinTabWidth) + 5);
+                        });
+        WebPageStation page =
+                Journeys.createTabsFast(
+                        incognitoNtp,
+                        blankUrls(numTabs),
+                        /* isIncognito= */ false,
+                        WebPageStation::newBuilder);
         var tabStrip = page.expectTabStrip();
 
         // Check scrolling tab strip
@@ -658,7 +676,8 @@ public class TabStripTest {
         TabModel model = mActivityTestRule.getActivity().getTabModelSelector().getModel(false);
         StripLayoutTab tab =
                 stripHelper.findTabById(
-                        ThreadUtils.runOnUiThreadBlocking(() -> model.getTabAt(20).getId()));
+                        ThreadUtils.runOnUiThreadBlocking(
+                                () -> model.getTabAt(model.getCount() - 1).getId()));
         assertTabVisibility(false, tab);
 
         // Create visibility callback helper.
