@@ -675,10 +675,11 @@ bool ClientSharedImage::IsSyncTokenSignaled(
 }
 
 std::vector<SyncToken> ClientSharedImage::GetSyncTokensForDisplayCompositor(
-    const SyncToken& sync_token) {
+    const SyncToken& sync_token,
+    bool readonly) {
   if (base::FeatureList::IsEnabled(
           features::kUseAutomaticSyncTokenManagement)) {
-    return CollectSyncTokens(/*readonly=*/false);
+    return CollectSyncTokens(readonly);
   } else {
     if (sync_token.HasData()) {
       return {sync_token};

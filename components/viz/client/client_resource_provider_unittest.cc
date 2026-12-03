@@ -490,7 +490,7 @@ TEST_P(ClientResourceProviderTest,
     if (base::FeatureList::IsEnabled(
             features::kUseAutomaticSyncTokenManagement)) {
       EXPECT_THAT(tran.shared_image()->GetSyncTokensForDisplayCompositor(
-                      gpu::SyncToken()),
+                      gpu::SyncToken(), /*readonly=*/false),
                   testing::Contains(sync_token));
     }
   }

@@ -1884,7 +1884,7 @@ TEST_F(CompositingStructTraitsTest, CopyOutputResult_Texture) {
   if (base::FeatureList::IsEnabled(
           features::kUseAutomaticSyncTokenManagement)) {
     EXPECT_EQ(input->GetSharedImage()->GetSyncTokensForDisplayCompositor(
-                  gpu::SyncToken()),
+                  gpu::SyncToken(), /*readonly=*/false),
               std::vector<gpu::SyncToken>{sync_token});
   }
 }

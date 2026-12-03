@@ -359,17 +359,19 @@ class GPU_COMMAND_BUFFER_CLIENT_EXPORT ClientSharedImage
       base::OnceClosure callback);
 
   // When the UseAutomaticSyncTokenManagement feature is enabled, this function
-  // returns all tracked SyncTokens for this SharedImage. When the feature is
-  // disabled, this function returns a 1-element vector containing the input
-  // SyncToken (if the input SyncToken is valid), or an empty vector (if the
-  // input SyncToken is empty). Note that all SyncTokens in the returned vector
-  // are non-empty, regardless of whether UseAutomaticSyncTokenManagement is
-  // enabled.
+  // returns the tracked SyncTokens needed before a display compositor access:
+  // only the write SyncToken if `readonly` is true, or both write and read
+  // SyncTokens if `readonly` is false. When the feature is disabled, this
+  // function returns a 1-element vector containing the input SyncToken (if the
+  // input SyncToken is valid), or an empty vector (if the input SyncToken is
+  // empty). Note that all SyncTokens in the returned vector are non-empty,
+  // regardless of whether UseAutomaticSyncTokenManagement is enabled.
   std::vector<SyncToken> GetSyncTokensForDisplayCompositor(
-      const SyncToken& sync_token);
+      const SyncToken& sync_token,
+      bool readonly);
 
-  // Same as GetSyncTokensForDisplayCompositor(), except that this function is
-  // used for VideoFrame synchronization.
+  // Same as GetSyncTokensForDisplayCompositor(..., /*readonly=*/false), except
+  // that this function is used for VideoFrame synchronization.
   std::vector<SyncToken> GetSyncTokensForVideoFrame(
       const SyncToken& sync_token);
 

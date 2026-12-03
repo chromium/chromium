@@ -27,7 +27,8 @@ ExternalUseClient::ImageContext::ImageContext(
     const TransferableResource& resource)
     : mailbox_(resource.mailbox()),
       sync_tokens_(resource.shared_image()->GetSyncTokensForDisplayCompositor(
-          resource.sync_token())),
+          resource.sync_token(),
+          /*readonly=*/true)),
       texture_target_(resource.texture_target()),
       size_(resource.GetSize()),
       format_(resource.GetFormat()),

@@ -30,7 +30,8 @@ DisplayResourceProviderSoftware::~DisplayResourceProviderSoftware() {
 std::unique_ptr<gpu::MemoryImageRepresentation>
 DisplayResourceProviderSoftware::GetSharedImageRepresentation(
     const scoped_refptr<gpu::ClientSharedImage>& shared_image,
-    const gpu::SyncToken& sync_token) {
+    const gpu::SyncToken& sync_token,
+    bool readonly) {
   if (!blocking_sequence_runner_) {
     // There are cases where a nullptr `gpu_scheduler_` is used. In such cases,
     // this method shouldn't be called.
@@ -40,7 +41,7 @@ DisplayResourceProviderSoftware::GetSharedImageRepresentation(
   }
   blocking_sequence_runner_->AddTask(
       base::OnceClosure(base::DoNothing()),
-      shared_image->GetSyncTokensForDisplayCompositor(sync_token),
+      shared_image->GetSyncTokensForDisplayCompositor(sync_token, readonly),
       gpu::SyncToken());
   blocking_sequence_runner_->RunAllTasks();
   return shared_image_manager_->ProduceMemory(shared_image->mailbox(),
@@ -58,9 +59,9 @@ DisplayResourceProviderSoftware::LockForRead(ResourceId id) {
   auto it = resource_shared_images_.find(id);
   if (it == resource_shared_images_.end()) {
     auto access = std::make_unique<SharedImageAccess>();
-    access->representation =
-        GetSharedImageRepresentation(resource->transferable.shared_image(),
-                                     resource->transferable.sync_token());
+    access->representation = GetSharedImageRepresentation(
+        resource->transferable.shared_image(),
+        resource->transferable.sync_token(), /*readonly=*/true);
     if (!access->representation) {
       return nullptr;
     }

@@ -1027,7 +1027,7 @@ void SkiaOutputSurfaceImpl::CopyOutput(
     const auto& blit_request = request->blit_request();
     std::vector<gpu::SyncToken> sync_tokens =
         blit_request.shared_image()->GetSyncTokensForDisplayCompositor(
-            blit_request.sync_token());
+            blit_request.sync_token(), /*readonly=*/false);
     resource_sync_tokens_.insert(resource_sync_tokens_.end(),
                                  sync_tokens.begin(), sync_tokens.end());
   }

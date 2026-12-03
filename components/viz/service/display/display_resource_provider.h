@@ -143,7 +143,8 @@ class VIZ_SERVICE_EXPORT DisplayResourceProvider
     std::vector<gpu::SyncToken> GetSyncTokens() const {
       DCHECK(resource_);
       return resource_->transferable.shared_image()
-          ->GetSyncTokensForDisplayCompositor(resource_->sync_token());
+          ->GetSyncTokensForDisplayCompositor(resource_->sync_token(),
+                                              /*readonly=*/true);
     }
 
     // Sets the given |release_fence| onto this resource.
