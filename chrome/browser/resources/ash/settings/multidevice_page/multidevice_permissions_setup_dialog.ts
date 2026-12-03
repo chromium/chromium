@@ -980,8 +980,9 @@ export class SettingsMultidevicePermissionsSetupDialogElement extends
     }
   }
 
-  private computePhoneHubPermissionsSetupMode_(
-      mode: PhoneHubPermissionsSetupFeatureCombination):
+  // `mode` is a bitmask of `NOTIFICATION_FEATURE`, `CAMERA_ROLL_FEATURE`, and
+  // `APPS_FEATURE`, not a `PhoneHubPermissionsSetupFeatureCombination` value.
+  private computePhoneHubPermissionsSetupMode_(mode: number):
       PhoneHubPermissionsSetupFeatureCombination {
     switch (mode) {
       case NOTIFICATION_FEATURE:

@@ -44,7 +44,10 @@ export interface LogMessage {
   time: string;
   file: string;
   line: number;
-  severity: Severity;
+  // Widened to `number|Severity` because C++ `logging::LogSeverity` is an
+  // `int` that can carry values outside `Severity` (e.g. `LOGGING_FATAL` or
+  // negative VLOG levels).
+  severity: number|Severity;
 }
 
 /**

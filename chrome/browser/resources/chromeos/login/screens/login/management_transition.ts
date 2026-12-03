@@ -45,7 +45,9 @@ const ManagementTransitionScreenBase =
     LoginScreenMixin(MultiStepMixin(OobeI18nMixin(PolymerElement)));
 
 interface ManagementTransitionScreenData {
-  arcTransition: ArcSupervisionTransition;
+  // Widened to `number|ArcSupervisionTransition` because the backend reads an
+  // unvalidated integer pref and OOBE debug flows may pass unexpected values.
+  arcTransition: number|ArcSupervisionTransition;
   managementEntity: string;
 }
 
@@ -123,7 +125,8 @@ class ManagementTransitionScreen extends ManagementTransitionScreenBase {
    * @param arc_transition enum element indicating
    *     transition type
    */
-  private setArcTransition(arcTransition: ArcSupervisionTransition): void {
+  private setArcTransition(arcTransition: number|ArcSupervisionTransition):
+      void {
     switch (arcTransition) {
       case ArcSupervisionTransition.CHILD_TO_REGULAR:
       case ArcSupervisionTransition.REGULAR_TO_CHILD:

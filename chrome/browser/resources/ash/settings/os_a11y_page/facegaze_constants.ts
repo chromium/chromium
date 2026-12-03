@@ -165,10 +165,12 @@ export const FACEGAZE_ACTION_ASSIGN_GESTURE_EVENT_NAME =
 export class FaceGazeUtils {
   /**
    * @param gesture The FacialGesture for which to return the display text.
+   *     Widened to `string|FacialGesture|null` because keys read from synced
+   *     prefs may contain unrecognized values at runtime.
    * @return the name of the string containing user-friendly display text for
    *     the gesture.
    */
-  static getGestureDisplayTextName(gesture: FacialGesture|null): string {
+  static getGestureDisplayTextName(gesture: string|FacialGesture|null): string {
     switch (gesture) {
       case FacialGesture.BROW_INNER_UP:
         return 'faceGazeGestureLabelBrowInnerUp';
@@ -213,7 +215,9 @@ export class FaceGazeUtils {
     }
   }
 
-  static getGestureIconName(gesture: FacialGesture|null): string {
+  // Widened to `string|FacialGesture|null` because keys read from synced prefs
+  // may contain unrecognized values at runtime.
+  static getGestureIconName(gesture: string|FacialGesture|null): string {
     switch (gesture) {
       case FacialGesture.BROW_INNER_UP:
         return 'raise-eyebrows';
@@ -259,11 +263,14 @@ export class FaceGazeUtils {
   }
 
   /**
-   * @param macro The MacroName for which to return the display text.
+   * @param macro The MacroName for which to return the display text. Widened to
+   *     `number|MacroName` because `MacroName` is shared across accessibility
+   *     features (only a subset is supported in FaceGaze) and values are read
+   *     from synced prefs.
    * @return the name of the string containing the user-friendly display text
    *     for the macro.
    */
-  static getMacroDisplayTextName(macro: MacroName): string {
+  static getMacroDisplayTextName(macro: number|MacroName): string {
     switch (macro) {
       case MacroName.TOGGLE_FACEGAZE:
         return 'faceGazeMacroLabelToggleFaceGaze';

@@ -373,7 +373,10 @@ export class KerberosAddAccountDialogElement extends
     event.stopPropagation();
   }
 
-  private updateErrorMessages_(error: KerberosErrorType): void {
+  // Widened to `number|KerberosErrorType` because `kerberos::ErrorType` comes
+  // from an external `cros_system_api` proto as an integer and unhandled or
+  // future error codes intentionally fall back to the generic error message.
+  private updateErrorMessages_(error: number|KerberosErrorType): void {
     this.generalErrorText_ = '';
     this.usernameErrorText_ = '';
     this.passwordErrorText_ = '';

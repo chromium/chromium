@@ -105,8 +105,11 @@ export function getStatusReasonFromPrinterStatus(printerStatus: PrinterStatus):
   return statusReason;
 }
 
+// Widened to `number|PrinterStatusReason|null` because C++
+// `printing::CupsPrinterStatusReason` can send integer values not mirrored in
+// `PrinterStatusReason` (e.g. `kExpiredCertificate = 16`).
 export function computePrinterState(
-    printerStatusReason: (PrinterStatusReason|null)): PrinterState {
+    printerStatusReason: (number|PrinterStatusReason|null)): PrinterState {
   if (printerStatusReason === null) {
     return PrinterState.UNKNOWN;
   }
