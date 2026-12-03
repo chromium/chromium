@@ -3848,7 +3848,9 @@
       status: "stable",
     },
     {
+      // crbug.com/427409139
       name: "HarfRustShaping",
+      status: "test",
     },
     {
       name: "HasUAVisualTransition",
