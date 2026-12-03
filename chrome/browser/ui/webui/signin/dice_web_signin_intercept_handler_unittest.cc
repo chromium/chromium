@@ -10,6 +10,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
+#include "chrome/browser/enterprise/browser_management/management_identity.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/new_tab_page/chrome_colors/selected_colors_info.h"
 #include "chrome/browser/profiles/profile.h"
@@ -33,6 +34,7 @@
 #include "content/public/test/test_web_ui.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
@@ -40,6 +42,9 @@
 using signin::constants::kNoHostedDomainFound;
 
 namespace {
+
+using ::testing::HasSubstr;
+using ::testing::Not;
 
 struct BubbleStrings {
   std::string header_text;
@@ -509,3 +514,52 @@ INSTANTIATE_TEST_SUITE_P(
     testing::Values(signin::Tribool::kTrue,
                     signin::Tribool::kFalse,
                     signin::Tribool::kUnknown));
+
+class DiceWebSigninInterceptHandlerManagedDisclaimerTest
+    : public DiceWebSigninInterceptHandlerTestBase {
+ public:
+  // DiceWebSigninInterceptHandlerTestBase:
+  policy::EnterpriseManagementAuthority management_authority() override {
+    return policy::EnterpriseManagementAuthority::NONE;
+  }
+  WebSigninInterceptor::SigninInterceptionType interception_type() override {
+    return WebSigninInterceptor::SigninInterceptionType::kEnterprise;
+  }
+};
+
+TEST_F(DiceWebSigninInterceptHandlerManagedDisclaimerTest,
+       EscapesHtmlInHostedDomain) {
+  intercepted_account_ = CreateAccount(
+      /*gaia_id=*/GaiaId("intercepted_ID"),
+      /*given_name=*/"Sam",
+      /*full_name=*/"Sam Sample",
+      /*email=*/"sam.sample@intercepted.com",
+      /*hosted_domain=*/
+      R"(<a href="https://attacker.example/" target="_blank">acme.com</a>)");
+
+  const base::DictValue parameters = GetInterceptionParameters();
+  const std::string* const managed_disclaimer =
+      parameters.FindString("managedDisclaimerText");
+  ASSERT_TRUE(managed_disclaimer);
+  EXPECT_THAT(*managed_disclaimer,
+              HasSubstr("&lt;a href=&quot;https://attacker.example/&quot; "
+                        "target=&quot;_blank&quot;&gt;acme.com&lt;/a&gt;"));
+  EXPECT_THAT(*managed_disclaimer,
+              Not(HasSubstr(R"(<a href="https://attacker.example/)")));
+}
+
+TEST_F(DiceWebSigninInterceptHandlerManagedDisclaimerTest,
+       EscapesHtmlInDeviceManagerIdentity) {
+  const ScopedDeviceManagerForTesting device_manager(
+      "<a href='https://attacker.example/'>Soci\xC3\xA9t\xC3\xA9 & Co.</a>");
+
+  const base::DictValue parameters = GetInterceptionParameters();
+  const std::string* const managed_disclaimer =
+      parameters.FindString("managedDisclaimerText");
+  ASSERT_TRUE(managed_disclaimer);
+  EXPECT_THAT(*managed_disclaimer,
+              HasSubstr("&lt;a href=&#39;https://attacker.example/&#39;&gt;"
+                        "Soci\xC3\xA9t\xC3\xA9 &amp; Co.&lt;/a&gt;"));
+  EXPECT_THAT(*managed_disclaimer,
+              Not(HasSubstr("<a href='https://attacker.example/'>")));
+}

@@ -11,6 +11,7 @@
 #include "base/functional/bind.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/notreached.h"
+#include "base/strings/escape.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/browser_management/management_identity.h"
@@ -506,7 +507,8 @@ std::string DiceWebSigninInterceptHandler::GetManagedDisclaimerText() {
 
   return l10n_util::GetStringFUTF8(
       IDS_SIGNIN_DICE_WEB_INTERCEPT_MANAGED_BY_DISCLAIMER,
-      base::ASCIIToUTF16(manager_domain), base::ASCIIToUTF16(learn_more_url));
+      base::EscapeForHTML(base::UTF8ToUTF16(manager_domain)),
+      base::ASCIIToUTF16(learn_more_url));
 }
 
 bool DiceWebSigninInterceptHandler::GetShouldUseV2Design() {
