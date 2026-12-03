@@ -427,6 +427,23 @@ TEST_F(
   }
 }
 
+// Tests that `SuggestionType::kAddressEntryOnTyping` suggestions are not
+// offered on `<input type="password">` fields.
+TEST_F(
+    AddressSuggestionGeneratorTest,
+    GetSuggestionsOnTypingForProfile_PasswordInputElement_NoSuggestionsReturned) {
+  AddProfileWithValues({{NAME_FULL, u"Sundar pichai"}}, /*use_count=*/1);
+
+  FormFieldData field;
+  field.set_value(u"Sund");
+  field.set_form_control_type(FormControlType::kInputPassword);
+  FormData form;
+  test_api(form).Append(field);
+
+  EXPECT_THAT(GetSuggestionsOnTypingForProfile(*autofill_client(), form, field),
+              IsEmpty());
+}
+
 // Tests that `SuggestionType::kAddressEntryOnTyping` suggestions are suppressed
 // on fields with an unrecognized `autocomplete` attribute on desktop, but
 // remain offered on mobile (Android).

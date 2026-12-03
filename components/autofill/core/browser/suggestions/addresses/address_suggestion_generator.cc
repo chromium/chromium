@@ -658,6 +658,11 @@ MaybeFetchAddressOnTypingSuggestionData(
           features::kAutofillAddressSuggestionsOnTyping)) {
     return {};
   }
+  // Never offer plaintext address suggestions on `<input type="password">`
+  // fields.
+  if (trigger_field.IsPasswordInputElement()) {
+    return {};
+  }
   if (trigger_autofill_field &&
       SuppressSuggestionsForAutocompleteUnrecognizedField(
           *trigger_autofill_field, GetAcUnrecognizedBehavior(client))) {
