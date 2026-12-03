@@ -97,7 +97,20 @@ void HTMLConstructionSite::SetAttributes(Element* element,
   if (!is_scripting_content_allowed_) {
     element->StripScriptingAttributes(token->Attributes());
   }
-  element->ParserSetAttributes(token->Attributes());
+  // If a synchronous custom element constructor already ran on `element`, it
+  // may have manipulated attributes, children, or tree connectivity, so
+  // ParserSetAttributes() is no longer safe. This only happens for customized
+  // built-in elements (is="...") in InsertHTMLHtmlStartTagBeforeHTML and
+  // InsertScriptElement, and can be removed if customized built-in elements are
+  // removed.
+  if (element->GetCustomElementState() == CustomElementState::kCustom ||
+      element->GetCustomElementState() == CustomElementState::kFailed) {
+    for (const auto& attribute : token->Attributes()) {
+      element->setAttribute(attribute.GetName(), attribute.Value());
+    }
+  } else {
+    element->ParserSetAttributes(token->Attributes());
+  }
   if (token->HasDuplicateAttribute()) {
     // UseCounter is not free, and only the first call matters. Only call to it
     // if necessary.
@@ -471,6 +484,9 @@ void HTMLConstructionSite::InsertHTMLHtmlStartTagBeforeHTML(
     element = To<HTMLHtmlElement>(document_->CreateElement(
         html_names::kHTMLTag, GetCreateElementFlags(), is_attribute->Value(),
         CustomElementRegistry::DefaultRegistry(*document_)));
+    if (!attachment_root_) {
+      return;
+    }
   } else {
     element = MakeGarbageCollected<HTMLHtmlElement>(*document_);
   }
