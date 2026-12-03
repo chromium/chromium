@@ -81,6 +81,7 @@ export class ContextualEntrypointAndMenuElement extends
         attribute: 'unbounded-menu-enabled',
       },
       sharedTabs: {type: Array},
+      hasVirtualFocus: {type: Boolean},
     };
   }
 
@@ -102,6 +103,7 @@ export class ContextualEntrypointAndMenuElement extends
   accessor recentTabId: number|null = null;
   accessor shareTabsFlyoutOpen: boolean = false;
   accessor unboundedMenuEnabled: boolean = false;
+  accessor hasVirtualFocus: boolean = false;
   accessor tabSuggestionsState: TabSuggestionsState =
       TabSuggestionsState.NOT_STARTED;
   menuOpenDelayMs: number = 200;

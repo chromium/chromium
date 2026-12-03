@@ -984,6 +984,9 @@ const FeatureEntry::Choice kOmniboxLoomChoices[] = {
      "OmniboxEverywhere:Multiline/false,IPH_OmniboxEverywhereLensPromo"},
     {"Enabled with Profile Picker", switches::kEnableFeatures,
      "OmniboxEverywhere:ProfilePicker/true,IPH_OmniboxEverywhereLensPromo"},
+    {"Enabled with Unbounded Menus", switches::kEnableFeatures,
+     "OmniboxEverywhere:OmniboxEverywhereUnbounded/true,"
+     "IPH_OmniboxEverywhereLensPromo"},
     {"Enabled with Small Font (14px)", switches::kEnableFeatures,
      "OmniboxEverywhere:SmallFont/true,IPH_OmniboxEverywhereLensPromo"},
     {"Enabled with Dynamic Sizing (680px, 14px Font)",

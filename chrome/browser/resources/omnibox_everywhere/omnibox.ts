@@ -7,11 +7,13 @@ import '//resources/cr_components/searchbox/searchbox_input.js';
 import '//resources/cr_components/searchbox/searchbox_compose_button.js';
 import '//resources/cr_components/search/animated_glow.js';
 import '//resources/cr_components/composebox/composebox_file_inputs.js';
+import '//resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import '//resources/cr_components/composebox/contextual_entrypoint_button.js';
 import './profile_icon.js';
 
-import {recordContextAdditionMethod} from '//resources/cr_components/composebox/common.js';
-import type {ComposeboxState, ContextualUpload} from '//resources/cr_components/composebox/common.js';
+import {ContextType, getLoadTimeBoolean, recordContextAdditionMethod, recordContextualElementClickedMetric, recordModelModeSelection, recordToolModeSelection, TabSuggestionsState} from '//resources/cr_components/composebox/common.js';
+import type {ComposeboxState, ContextualUpload, SingleTabType, TabUpload} from '//resources/cr_components/composebox/common.js';
+import type {ContextualEntrypointAndMenuElement} from '//resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import {HelpBubbleMixinLit} from '//resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
 import {ComposeboxContextAddedMethod, GlowAnimationState} from '//resources/cr_components/search/constants.js';
 import {DragAndDropHandler} from '//resources/cr_components/search/drag_drop_handler.js';
@@ -31,11 +33,12 @@ import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-import {SelectionLineState} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
-import type {AutocompleteMatch, AutocompleteResult, DriveUploadError, OmniboxPopupSelection, PageCallbackRouter, PageHandlerInterface, SearchEngineInfo, SelectionDirection, SelectionStep} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import {DriveDisclaimerStatus, SelectionLineState, TabAttachmentSource} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import type {AutocompleteMatch, AutocompleteResult, DriveUploadError, OmniboxPopupSelection, PageCallbackRouter, PageHandlerInterface, SearchEngineInfo, SelectionDirection, SelectionStep, TabInfo} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {ModelMode, ToolMode} from '//resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import type {InputState} from '//resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import {MenuSourceType} from '//resources/mojo/ui/base/mojom/menu_source_type.mojom-webui.js';
+import type {Url} from '//resources/mojo/url/mojom/url.mojom-webui.js';
 
 import {getCss} from './omnibox.css.js';
 import {getHtml} from './omnibox.html.js';
@@ -80,6 +83,16 @@ export class OmniboxEverywhereOmniboxElement extends
   }
 
   override openContextMenu(): void {
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      this.pageHandler().activateMetricsFunnel('PlusButton');
+      this.isContextMenuOpen = true;
+      this.finishAnimations_();
+      const context =
+          this.shadowRoot?.querySelector<ContextualEntrypointAndMenuElement>(
+              '#context');
+      context?.openMenu();
+      return;
+    }
     this.onContextMenuEntrypointClick_();
   }
 
@@ -176,12 +189,22 @@ export class OmniboxEverywhereOmniboxElement extends
         attribute: 'is-lens-help-bubble-showing',
       },
       showLensPlaceholder_: {type: Boolean},
+      omniboxEverywhereUnboundedEnabled: {type: Boolean},
+      tabSuggestions_: {type: Array},
+      tabSuggestionsState_: {type: Number},
+      shareTabsFlyoutOpen: {type: Boolean},
     };
   }
 
   accessor isActive: boolean = true;
   accessor isLensHelpBubbleShowing: boolean = false;
   protected accessor showLensPlaceholder_: boolean = false;
+  accessor omniboxEverywhereUnboundedEnabled: boolean =
+      getLoadTimeBoolean('omniboxEverywhereUnboundedEnabled', false);
+  protected accessor tabSuggestions_: TabInfo[] = [];
+  protected accessor tabSuggestionsState_: TabSuggestionsState =
+      TabSuggestionsState.NOT_STARTED;
+  accessor shareTabsFlyoutOpen: boolean = false;
   private readonly lensPlaceholderText_: string =
       this.i18n('searchBoxHintLens', '');
   override accessor multiLineEnabled: boolean =
@@ -232,9 +255,16 @@ export class OmniboxEverywhereOmniboxElement extends
   private pageHandler_: PageHandlerInterface;
   private callbackRouter_: PageCallbackRouter;
   private autocompleteResultChangedListenerId_: number|null = null;
+  private onTabStripChangedListenerId_: number|null = null;
   private inputStateListenerId_: number|null = null;
   private aimPopupEligibilityListenerId_: number|null = null;
   private screenshotMenuClosedListenerId_: number|null = null;
+  private onVisibilityChange_ = () => {
+    if (document.hidden && this.omniboxEverywhereUnboundedEnabled) {
+      this.getContextEntrypoint_()?.closeMenu();
+      this.isContextMenuOpen = false;
+    }
+  };
   private placeholderCycler_: PlaceholderTextCycler|null = null;
   private currentCyclerTextsKey_: string = '';
   private currentCyclerInputEl_: HTMLInputElement|HTMLTextAreaElement|null =
@@ -279,6 +309,7 @@ export class OmniboxEverywhereOmniboxElement extends
   override connectedCallback() {
     super.connectedCallback();
     this.updateDarkMode_();
+    document.addEventListener('visibilitychange', this.onVisibilityChange_);
     this.eventTracker_.add(
         this.darkModeMediaQuery_, 'change', () => this.updateDarkMode_());
     this.eventTracker_.add(
@@ -286,6 +317,16 @@ export class OmniboxEverywhereOmniboxElement extends
     this.autocompleteResultChangedListenerId_ =
         this.callbackRouter_.autocompleteResultChanged.addListener(
             this.onAutocompleteResultChanged.bind(this));
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      this.onTabStripChangedListenerId_ =
+          this.callbackRouter_.onTabStripChanged.addListener(() => {
+            if (this.isContextMenuOpen) {
+              this.refreshTabSuggestions_(/*forceRefresh=*/ true);
+            } else {
+              this.tabSuggestionsState_ = TabSuggestionsState.NOT_STARTED;
+            }
+          });
+    }
     this.inputStateListenerId_ =
         this.callbackRouter_.onInputStateChanged.addListener(
             (inputState: InputState) => {
@@ -308,11 +349,20 @@ export class OmniboxEverywhereOmniboxElement extends
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    document.removeEventListener('visibilitychange', this.onVisibilityChange_);
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      this.getContextEntrypoint_()?.closeMenu();
+    }
+    this.isContextMenuOpen = false;
     this.eventTracker_.removeAll();
     if (this.autocompleteResultChangedListenerId_ !== null) {
       this.callbackRouter_.removeListener(
           this.autocompleteResultChangedListenerId_);
       this.autocompleteResultChangedListenerId_ = null;
+    }
+    if (this.onTabStripChangedListenerId_ !== null) {
+      this.callbackRouter_.removeListener(this.onTabStripChangedListenerId_);
+      this.onTabStripChangedListenerId_ = null;
     }
     if (this.inputStateListenerId_ !== null) {
       this.callbackRouter_.removeListener(this.inputStateListenerId_);
@@ -794,6 +844,16 @@ export class OmniboxEverywhereOmniboxElement extends
         sourceType);
   }
 
+  protected onOpenImageUpload_() {
+    recordContextualElementClickedMetric(
+        this.entrypointName, 'ClassicPopup', ContextType.IMAGE);
+  }
+
+  protected onOpenFileUpload_() {
+    recordContextualElementClickedMetric(
+        this.entrypointName, 'ClassicPopup', ContextType.FILE);
+  }
+
   protected onFileChange_(e: CustomEvent<{files: FileList}>) {
     this.processFiles_(
         e.detail.files, ComposeboxContextAddedMethod.CONTEXT_MENU);
@@ -846,6 +906,12 @@ export class OmniboxEverywhereOmniboxElement extends
   private openComposebox_(
       uploads: ContextualUpload[] = [], mode: ToolMode = ToolMode.kUnspecified,
       model: ModelMode = ModelMode.kUnspecified, error?: DriveUploadError) {
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      // Close the context menu before hiding the searchbox, otherwise the menu
+      // remains in the DOM and intercepts clicks to the composebox.
+      this.getContextEntrypoint_()?.closeMenu();
+      this.isContextMenuOpen = false;
+    }
     this.fire<ComposeboxState>('open-composebox', {
       text: this.$.input.inputElement.value,
       files: uploads,
@@ -865,6 +931,60 @@ export class OmniboxEverywhereOmniboxElement extends
     setTimeout(() => {
       this.openComposebox_([], mode, model);
     }, 300);
+  }
+
+  protected onAddTabContext_(e: CustomEvent<{
+    id: number,
+    title: string,
+    url: Url,
+    delayUpload: boolean,
+    origin?: TabAttachmentSource,
+    singleTabType?: SingleTabType,
+  }>) {
+    recordContextualElementClickedMetric(
+        this.entrypointName, 'ClassicPopup', ContextType.TAB);
+    recordContextAdditionMethod(
+        ComposeboxContextAddedMethod.CONTEXT_MENU, 'OmniboxEverywhere');
+
+    const attachment: TabUpload = {
+      tabId: e.detail.id,
+      url: e.detail.url,
+      title: e.detail.title,
+      delayUpload: e.detail.delayUpload,
+      origin: e.detail.origin ?? TabAttachmentSource.kContextMenu,
+      singleTabType: e.detail.singleTabType,
+    };
+    this.openComposebox_([attachment]);
+  }
+
+  protected onToolClick_(e: CustomEvent<{toolMode: ToolMode}>) {
+    const toolMode = e.detail.toolMode;
+    recordToolModeSelection(toolMode, this.entrypointName, 'ClassicPopup');
+    this.openComposeboxWithMode_(toolMode);
+  }
+
+  protected onModelClick_(e: CustomEvent<{model: ModelMode}>) {
+    recordModelModeSelection(
+        e.detail.model, this.entrypointName, 'ClassicPopup');
+    this.openComposeboxWithMode_(ToolMode.kUnspecified, e.detail.model);
+  }
+
+  protected async onOpenDriveUpload_() {
+    recordContextualElementClickedMetric(
+        this.entrypointName, 'ClassicPopup', ContextType.DRIVE);
+    const {status} = await this.pageHandler().getDriveDisclaimerStatus();
+    if (status === DriveDisclaimerStatus.kRestricted) {
+      return;
+    }
+
+    const {response} = await this.pageHandler().onDriveUploadClicked();
+    if (response.files.length > 0 || response.error !== null) {
+      recordContextAdditionMethod(
+          ComposeboxContextAddedMethod.CONTEXT_MENU, 'OmniboxEverywhere');
+      this.openComposebox_(
+          response.files, ToolMode.kUnspecified, ModelMode.kUnspecified,
+          response.error ?? undefined);
+    }
   }
 
   protected onComposeClick_(e: CustomEvent<ComposeClickEventDetail>) {
@@ -897,6 +1017,9 @@ export class OmniboxEverywhereOmniboxElement extends
     this.pageHandler().activateMetricsFunnel('PlusButton');
     this.isContextMenuOpen = true;
     this.finishAnimations_();
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      return;
+    }
     // `anchorRect` is in WebUI viewport coordinates (CSS DIPs). Forward the
     // full bounding box so C++ can translate it to screen coordinates and
     // position the native context menu.
@@ -912,6 +1035,53 @@ export class OmniboxEverywhereOmniboxElement extends
     }
   }
 
+  protected onContextMenuOpened_() {
+    this.isContextMenuOpen = true;
+  }
+
+  protected onContextMenuClosed_() {
+    this.isContextMenuOpen = false;
+  }
+
+  protected onContextMenuEntrypointHover_() {
+    this.refreshTabSuggestions_();
+  }
+
+  protected onRequestTabSuggestionsLoad_() {
+    this.refreshTabSuggestions_(/*forceRefresh=*/ true);
+  }
+
+  private async refreshTabSuggestions_(forceRefresh: boolean = false) {
+    if (!forceRefresh &&
+        this.tabSuggestionsState_ !== TabSuggestionsState.NOT_STARTED) {
+      return;
+    }
+    this.tabSuggestionsState_ = TabSuggestionsState.LOADING;
+    const response = await this.pageHandler_.getRecentTabs();
+    this.tabSuggestions_ = response?.tabs ? [...response.tabs] : [];
+    this.tabSuggestionsState_ = TabSuggestionsState.LOADED;
+  }
+
+  protected async onGetTabPreview_(e: CustomEvent<{
+    tabId: number,
+    onPreviewFetched: (previewDataUrl: string) => void,
+  }>) {
+    const {previewDataUrl} =
+        await this.pageHandler_.getTabPreview(e.detail.tabId);
+    if (previewDataUrl) {
+      e.detail.onPreviewFetched(previewDataUrl);
+    }
+  }
+
+  protected onShareTabsFlyoutOpenChanged_(e: CustomEvent<{open: boolean}>) {
+    this.shareTabsFlyoutOpen = e.detail.open;
+  }
+
+  private getContextEntrypoint_(): ContextualEntrypointAndMenuElement|null {
+    return this.shadowRoot?.querySelector<ContextualEntrypointAndMenuElement>(
+               '#context') ||
+        null;
+  }
   // Fast-forwards active shadow root animations so native menu anchor rects are
   // sampled at their final resting positions.
   private finishAnimations_() {

@@ -542,7 +542,8 @@ cr-searchbox-input::part(icon),
 /* Overrides the defaults when collapsed to a single-line pill. Set on
  * #inputWrapper (not :host) so outer app.css --cr-searchbox-height: 48px
  * cannot override the 44px collapsed pill height. */
-:host(:not([dropdown-is-visible]):not([has-user-input])) #inputWrapper {
+:host(:not([dropdown-is-visible]):not([has-user-input]):not(
+    [is-context-menu-open])) #inputWrapper {
   --cr-searchbox-border-radius: 22px;
   --cr-searchbox-height: 44px;
   --cr-searchbox-input-height: 44px;
@@ -554,31 +555,38 @@ cr-searchbox-input::part(icon),
   padding-top: 0;
 }
 
-:host(:not([dropdown-is-visible]):not([has-user-input])) #inputWrapper::before,
-:host(:not([dropdown-is-visible]):not([has-user-input])) #inputWrapper::after {
+:host(:not([dropdown-is-visible]):not([has-user-input]):not(
+    [is-context-menu-open])) #inputWrapper::before,
+:host(:not([dropdown-is-visible]):not([has-user-input]):not(
+    [is-context-menu-open])) #inputWrapper::after {
   inset-inline-end: 0;
   inset-inline-start: 0;
 }
 
-:host(:not([dropdown-is-visible]):not([has-user-input])) search-animated-glow {
+:host(:not([dropdown-is-visible]):not([has-user-input]):not(
+    [is-context-menu-open])) search-animated-glow {
   height: 100%;
   inset-inline-start: 0;
   width: 100%;
 }
 
 /* 48px profile offset + 3x28px buttons + 2x4px gaps + 8px clearance. */
-:host(:not([dropdown-is-visible]):not([has-user-input])) cr-searchbox-input {
+:host(:not([dropdown-is-visible]):not([has-user-input]):not(
+    [is-context-menu-open])) cr-searchbox-input {
   padding-inline-end: 148px;
 }
 
-:host(:not([dropdown-is-visible]):not([has-user-input]))
+:host(:not([dropdown-is-visible]):not([has-user-input]):not(
+    [is-context-menu-open]))
     #inputWrapper:has(#profileIcon[is-enterprise-profile]) cr-searchbox-input {
   padding-inline-end: calc(148px + var(--enterprise-profile-clearance));
 }
 
-:host(:not([dropdown-is-visible]):not([has-user-input]))
+:host(:not([dropdown-is-visible]):not([has-user-input]):not(
+    [is-context-menu-open]))
     cr-searchbox-input::part(searchbox-input),
-:host(:not([dropdown-is-visible]):not([has-user-input])) #lensPlaceholder {
+:host(:not([dropdown-is-visible]):not([has-user-input]):not(
+    [is-context-menu-open])) #lensPlaceholder {
   height: var(--cr-searchbox-height, 44px);
   overflow: hidden;
   padding-block: 10px;
@@ -586,19 +594,22 @@ cr-searchbox-input::part(icon),
   white-space: nowrap;
 }
 
-:host(:not([dropdown-is-visible]):not([has-user-input])) #composeButton,
-:host(:not([dropdown-is-visible]):not([has-user-input]))
+:host(:not([dropdown-is-visible]):not([has-user-input]):not(
+    [is-context-menu-open])) #composeButton,
+:host(:not([dropdown-is-visible]):not([has-user-input]):not(
+    [is-context-menu-open]))
     .contextualEntrypointContainer {
   display: none;
 }
 
 /* Pill-only; a focused button stays so ArrowDown on it doesn't drop focus. */
-:host(:is([dropdown-is-visible], [has-user-input]))
+:host(:is([dropdown-is-visible], [has-user-input], [is-context-menu-open]))
     .searchbox-icon-button-container.overflow:not(:focus-within) {
   display: none;
 }
 
-:host(:not([dropdown-is-visible]):not([has-user-input])) #bottomControls {
+:host(:not([dropdown-is-visible]):not([has-user-input]):not(
+    [is-context-menu-open])) #bottomControls {
   inset-inline-end: 48px;
   padding: 0;
   position: absolute;
@@ -606,12 +617,14 @@ cr-searchbox-input::part(icon),
   width: auto;
 }
 
-:host(:not([dropdown-is-visible]):not([has-user-input]))
+:host(:not([dropdown-is-visible]):not([has-user-input]):not(
+    [is-context-menu-open]))
     #inputWrapper:has(#profileIcon[is-enterprise-profile]) #bottomControls {
   inset-inline-end: calc(48px + var(--enterprise-profile-clearance));
 }
 
-:host(:not([dropdown-is-visible]):not([has-user-input]))
+:host(:not([dropdown-is-visible]):not([has-user-input]):not(
+    [is-context-menu-open]))
     #bottomControls .searchbox-icon-button-container {
   height: 28px;
   width: 28px;
@@ -634,7 +647,8 @@ cr-searchbox-input::part(icon),
 
 @media (prefers-reduced-motion: reduce) {
   :host,
-  :host(:not([dropdown-is-visible]):not([has-user-input])) #inputWrapper {
+  :host(:not([dropdown-is-visible]):not([has-user-input]):not(
+      [is-context-menu-open])) #inputWrapper {
     --loomnibox-animation-duration: 0ms;
   }
 }

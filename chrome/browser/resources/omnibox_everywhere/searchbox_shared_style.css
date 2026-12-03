@@ -257,6 +257,7 @@ help-bubble {
 #context,
 #contextEntrypoint {
   --button-height: 32px;
+  -webkit-app-region: no-drag;
   position: relative;
   /* Stack above #bottomControls (z-index: 1000) and suggestion dropdowns. */
   z-index: var(--cr-composebox-context-menu-z-index, 1001);
@@ -270,6 +271,8 @@ help-bubble {
       --color-composebox-context-entrypoint-background);
   --cr-composebox-entrypoint-border-radius: 100px;
   --cr-composebox-entrypoint-height: 32px;
+  --cr-composebox-entrypoint-hover-color: var(
+      --cr-icon-button-hover-background-color);
   --cr-composebox-entrypoint-width: 40px;
   --cr-icon-button-icon-size: 20px;
 }
@@ -282,8 +285,8 @@ help-bubble {
 
 :host([is-context-menu-open]) #context::part(entrypoint-button),
 :host([is-context-menu-open]) #contextEntrypoint::part(entrypoint-button) {
-  --cr-hover-background-color: var(--cr-icon-button-hover-background-color);
-  background-color: var(--cr-icon-button-hover-background-color);
+  background-color: var(--color-searchbox-results-button-hover);
+  box-shadow: none;
 }
 
 /* Keep file drag-and-drop overlay in light mode even in dark theme for parity
