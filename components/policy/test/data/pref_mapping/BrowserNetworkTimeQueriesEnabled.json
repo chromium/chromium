@@ -4,7 +4,8 @@
       "win",
       "linux",
       "mac",
-      "fuchsia"
+      "fuchsia",
+      "android"
     ],
     "simple_policy_pref_mapping_test": {
       "pref_name": "network_time.network_time_queries_enabled",

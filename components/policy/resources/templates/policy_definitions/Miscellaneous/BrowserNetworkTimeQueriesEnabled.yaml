@@ -22,5 +22,6 @@ schema:
   type: boolean
 supported_on:
 - chrome.*:60-
+- android:161-
 tags: []
 type: main
