@@ -12,6 +12,7 @@ features:
   per_profile: false
 future_on:
 - fuchsia
+- android
 items:
 - caption: Perform DNS interception checks
   value: true

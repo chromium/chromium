@@ -3,7 +3,9 @@
 // found in the LICENSE file.
 
 #include <string_view>
+#include <utility>
 
+#include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span_reader.h"
 #include "base/functional/bind.h"
@@ -15,6 +17,7 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/intranet_redirect_detector.h"
 #include "chrome/browser/net/profile_network_context_service.h"
 #include "chrome/browser/net/profile_network_context_service_factory.h"
 #include "chrome/browser/net/system_network_context_manager.h"
@@ -24,9 +27,11 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "components/heap_profiling/in_process/heap_profiler_parameters.h"
+#include "components/omnibox/browser/intranet_redirector_state.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
@@ -52,6 +57,7 @@
 #include "net/test/ssl_test_util.h"
 #include "net/test/test_doh_server.h"
 #include "services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom.h"
+#include "services/network/public/mojom/host_resolver.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/network_service.mojom.h"
 #include "services/network/public/mojom/ssl_config.mojom.h"
@@ -89,10 +95,8 @@
 #include <optional>
 
 #include "base/byte_size.h"
-#include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/numerics/safe_conversions.h"
-#include "chrome/common/chrome_switches.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/generated_code_cache_settings.h"
 #include "content/public/common/content_client.h"
@@ -1402,5 +1406,62 @@ INSTANTIATE_TEST_SUITE_P(All,
                          DiskCacheSizeCommandLinePolicyTest,
                          ::testing::Bool());
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+namespace {
+
+class DNSInterceptionChecksEnabledPolicyTest : public PolicyTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    PolicyTest::SetUpCommandLine(command_line);
+    // Stops `IntranetRedirectDetector` from sending probes, whose results would
+    // overwrite `prefs::kLastKnownIntranetRedirectOrigin`. The detector checks
+    // this switch after its policy check.
+    command_line->AppendSwitch(::switches::kDisableBackgroundNetworking);
+  }
+
+ protected:
+  void SetDetectorPolicies(bool dns_interception_checks_enabled) {
+    PolicyMap policies;
+    SetPolicy(&policies, key::kIntranetRedirectBehavior,
+              base::Value(std::to_underlying(
+                  omnibox::IntranetRedirectorBehavior::
+                      ENABLE_INTERCEPTION_CHECKS_AND_INFOBARS)));
+    SetPolicy(&policies, key::kDNSInterceptionChecksEnabled,
+              base::Value(dns_interception_checks_enabled));
+    UpdateProviderPolicy(policies);
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(DNSInterceptionChecksEnabledPolicyTest,
+                       DisablingClearsLastKnownRedirectOrigin) {
+  static constexpr char kRedirectOrigin[] = "http://redirect.example/";
+  PrefService* local_state = g_browser_process->local_state();
+
+  SetDetectorPolicies(/*dns_interception_checks_enabled=*/true);
+  local_state->SetString(prefs::kLastKnownIntranetRedirectOrigin,
+                         kRedirectOrigin);
+
+  // Verify the browser-wide detector was already created at startup before
+  // seeding; lazy construction here would read `kRedirectOrigin` instead.
+  EXPECT_TRUE(IntranetRedirectDetector::RedirectOrigin().is_empty());
+
+  // The browser-wide detector read the pref at startup, so use a new one that
+  // picks up the seeded origin.
+  IntranetRedirectDetector detector;
+  // `OnDnsConfigChanged()` is private on `IntranetRedirectDetector`, so invoke
+  // it via the public Mojo client interface.
+  network::mojom::DnsConfigChangeManagerClient* dns_client = &detector;
+
+  dns_client->OnDnsConfigChanged();
+  EXPECT_EQ(local_state->GetString(prefs::kLastKnownIntranetRedirectOrigin),
+            kRedirectOrigin);
+
+  SetDetectorPolicies(/*dns_interception_checks_enabled=*/false);
+  dns_client->OnDnsConfigChanged();
+  EXPECT_TRUE(
+      local_state->GetString(prefs::kLastKnownIntranetRedirectOrigin).empty());
+}
+
+}  // namespace
 
 }  // namespace policy
