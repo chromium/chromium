@@ -11,11 +11,13 @@
 #include "base/memory/raw_ptr.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/speech/tts_controller_impl.h"
 #include "content/browser/speech/tts_utterance_impl.h"
 #include "content/public/browser/tts_platform.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_content_browser_client.h"
 #include "content/public/test/test_renderer_host.h"
@@ -223,6 +225,24 @@ class MockTtsControllerDelegate : public TtsControllerDelegate {
 class MockVoicesChangedDelegate : public VoicesChangedDelegate {
  public:
   void OnVoicesChanged() override {}
+};
+
+class MockUtteranceEventDelegate : public UtteranceEventDelegate {
+ public:
+  explicit MockUtteranceEventDelegate(
+      std::optional<TtsEventType>* last_event_type)
+      : last_event_type_(last_event_type) {}
+
+  void OnTtsEvent(TtsUtterance* utterance,
+                  TtsEventType event_type,
+                  int char_index,
+                  int length,
+                  const std::string& error_message) override {
+    *last_event_type_ = event_type;
+  }
+
+ private:
+  raw_ptr<std::optional<TtsEventType>> last_event_type_;
 };
 
 class TestTtsControllerImpl : public TtsControllerImpl {
@@ -964,6 +984,184 @@ TEST_F(TtsControllerTest, StopsWhenWebContentsPrimaryPageChanged) {
   EXPECT_FALSE(TtsControllerCurrentUtterance());
 }
 
+TEST_F(TtsControllerTest,
+       CancelsQueuedUtteranceWhenWebContentsPrimaryPageChanged) {
+  std::unique_ptr<TestWebContents> web_contents1 = CreateWebContents();
+  std::unique_ptr<TestWebContents> web_contents2 = CreateWebContents();
+  std::unique_ptr<TestWebContents> web_contents3 = CreateWebContents();
+  std::unique_ptr<TtsUtteranceImpl> utterance1 =
+      CreateUtteranceImpl(web_contents1.get());
+  const int utterance1_id = utterance1->GetId();
+  std::unique_ptr<TtsUtteranceImpl> utterance2 =
+      CreateUtteranceImpl(web_contents2.get());
+  utterance2->SetShouldClearQueue(false);
+  std::optional<TtsEventType> utterance2_event;
+  utterance2->SetEventDelegate(
+      std::make_unique<MockUtteranceEventDelegate>(&utterance2_event));
+  std::unique_ptr<TtsUtteranceImpl> utterance3 =
+      CreateUtteranceImpl(web_contents3.get());
+  utterance3->SetShouldClearQueue(false);
+  void* raw_utterance3 = utterance3.get();
+
+  controller()->SpeakOrEnqueue(std::move(utterance1));
+  EXPECT_TRUE(TtsControllerCurrentUtterance());
+  EXPECT_TRUE(IsUtteranceListEmpty());
+
+  // Speak |utterance2| and |utterance3|, which should get queued.
+  controller()->SpeakOrEnqueue(std::move(utterance2));
+  controller()->SpeakOrEnqueue(std::move(utterance3));
+  EXPECT_EQ(2, controller()->QueueSize());
+
+  // Navigate the second WebContents to a new primary page while |utterance1|
+  // is still speaking.
+  web_contents2->NavigateAndCommit(GURL("https://example.com"));
+  EXPECT_EQ(2, controller()->QueueSize());
+
+  // Finish |utterance1|, which should cancel |utterance2| because
+  // |web_contents2| navigated away from the document that created |utterance2|,
+  // and start |utterance3|.
+  controller()->OnTtsEvent(utterance1_id, TTS_EVENT_END, 0, 0, {});
+  EXPECT_EQ(TTS_EVENT_CANCELLED, utterance2_event);
+  EXPECT_EQ(raw_utterance3, TtsControllerCurrentUtterance());
+  EXPECT_TRUE(IsUtteranceListEmpty());
+}
+
+TEST_F(TtsControllerTest,
+       CancelsUtteranceOnSpeakOrEnqueueWhenWebContentsPrimaryPageChanged) {
+  std::unique_ptr<TestWebContents> web_contents = CreateWebContents();
+  std::unique_ptr<TtsUtteranceImpl> utterance =
+      CreateUtteranceImpl(web_contents.get());
+  std::optional<TtsEventType> utterance_event;
+  utterance->SetEventDelegate(
+      std::make_unique<MockUtteranceEventDelegate>(&utterance_event));
+
+  // Navigate to a new primary page before speaking |utterance|.
+  web_contents->NavigateAndCommit(GURL("https://example.com"));
+
+  controller()->SpeakOrEnqueue(std::move(utterance));
+  EXPECT_EQ(nullptr, TtsControllerCurrentUtterance());
+  EXPECT_TRUE(IsUtteranceListEmpty());
+  EXPECT_EQ(TTS_EVENT_CANCELLED, utterance_event);
+}
+
+TEST_F(TtsControllerTest,
+       CancelsQueuedUtteranceWhenOriginatingSubframeNavigated) {
+  std::unique_ptr<WebContents> web_contents1 = CreateWebContents();
+  std::unique_ptr<TestWebContents> web_contents2 = CreateWebContents();
+  web_contents2->NavigateAndCommit(GURL("https://example.com"));
+  RenderFrameHost* subframe_rfh =
+      web_contents2->GetPrimaryMainFrame()->AppendChild("subframe");
+  subframe_rfh = NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://example.com/subframe1"), subframe_rfh);
+
+  std::unique_ptr<TtsUtteranceImpl> utterance1 =
+      CreateUtteranceImpl(web_contents1.get());
+  const int utterance1_id = utterance1->GetId();
+  auto utterance2 = std::make_unique<TtsUtteranceImpl>(
+      browser_context(), web_contents2.get(), subframe_rfh);
+  utterance2->SetShouldClearQueue(false);
+  std::optional<TtsEventType> utterance2_event;
+  utterance2->SetEventDelegate(
+      std::make_unique<MockUtteranceEventDelegate>(&utterance2_event));
+
+  controller()->SpeakOrEnqueue(std::move(utterance1));
+  controller()->SpeakOrEnqueue(std::move(utterance2));
+  EXPECT_FALSE(IsUtteranceListEmpty());
+
+  // Navigate only the subframe while the primary main frame stays active.
+  NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://example.com/subframe2"), subframe_rfh);
+  EXPECT_TRUE(web_contents2->GetPrimaryMainFrame()->IsActive());
+
+  controller()->OnTtsEvent(utterance1_id, TTS_EVENT_END, 0, 0, {});
+  EXPECT_EQ(nullptr, TtsControllerCurrentUtterance());
+  EXPECT_TRUE(IsUtteranceListEmpty());
+  EXPECT_EQ(TTS_EVENT_CANCELLED, utterance2_event);
+}
+
+TEST_F(TtsControllerTest,
+       CancelsQueuedUtteranceWhenOriginatingDocumentInactive) {
+  std::unique_ptr<TestWebContents> web_contents1 = CreateWebContents();
+  std::unique_ptr<TestWebContents> web_contents2 = CreateWebContents();
+  std::unique_ptr<TtsUtteranceImpl> utterance1 =
+      CreateUtteranceImpl(web_contents1.get());
+  const int utterance1_id = utterance1->GetId();
+  std::unique_ptr<TtsUtteranceImpl> utterance2 =
+      CreateUtteranceImpl(web_contents2.get());
+  TtsUtteranceImpl* raw_utterance2 = utterance2.get();
+  utterance2->SetShouldClearQueue(false);
+  std::optional<TtsEventType> utterance2_event;
+  utterance2->SetEventDelegate(
+      std::make_unique<MockUtteranceEventDelegate>(&utterance2_event));
+
+  controller()->SpeakOrEnqueue(std::move(utterance1));
+  controller()->SpeakOrEnqueue(std::move(utterance2));
+
+  // Transition the originating frame into BackForwardCache so the document
+  // pointer remains valid (non-null) while IsActive() becomes false.
+  static_cast<RenderFrameHostImpl*>(web_contents2->GetPrimaryMainFrame())
+      ->SetLifecycleState(
+          RenderFrameHostLifecycleStateImpl::kInBackForwardCache);
+  EXPECT_NE(nullptr, raw_utterance2->GetRenderFrameHost());
+  EXPECT_FALSE(raw_utterance2->GetRenderFrameHost()->IsActive());
+
+  controller()->OnTtsEvent(utterance1_id, TTS_EVENT_END, 0, 0, {});
+  EXPECT_EQ(nullptr, TtsControllerCurrentUtterance());
+  EXPECT_TRUE(IsUtteranceListEmpty());
+  EXPECT_EQ(TTS_EVENT_CANCELLED, utterance2_event);
+}
+
+TEST_F(TtsControllerTest, SpeaksQueuedUtteranceAfterSameDocumentNavigation) {
+  std::unique_ptr<TestWebContents> web_contents1 = CreateWebContents();
+  std::unique_ptr<TestWebContents> web_contents2 = CreateWebContents();
+  web_contents2->NavigateAndCommit(GURL("https://example.com/page.html"));
+
+  std::unique_ptr<TtsUtteranceImpl> utterance1 =
+      CreateUtteranceImpl(web_contents1.get());
+  const int utterance1_id = utterance1->GetId();
+  std::unique_ptr<TtsUtteranceImpl> utterance2 =
+      CreateUtteranceImpl(web_contents2.get());
+  utterance2->SetShouldClearQueue(false);
+  void* raw_utterance2 = utterance2.get();
+
+  controller()->SpeakOrEnqueue(std::move(utterance1));
+  controller()->SpeakOrEnqueue(std::move(utterance2));
+
+  NavigationSimulator::CreateRendererInitiated(
+      GURL("https://example.com/page.html#section"),
+      web_contents2->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+
+  controller()->OnTtsEvent(utterance1_id, TTS_EVENT_END, 0, 0, {});
+  EXPECT_EQ(raw_utterance2, TtsControllerCurrentUtterance());
+  EXPECT_TRUE(IsUtteranceListEmpty());
+}
+
+TEST_F(TtsControllerTest, SkipsQueuedUtteranceWhenWebContentsDestroyed) {
+  std::unique_ptr<TestWebContents> web_contents1 = CreateWebContents();
+  std::unique_ptr<TestWebContents> web_contents2 = CreateWebContents();
+  std::unique_ptr<TtsUtteranceImpl> utterance1 =
+      CreateUtteranceImpl(web_contents1.get());
+  const int utterance1_id = utterance1->GetId();
+  std::unique_ptr<TtsUtteranceImpl> utterance2 =
+      CreateUtteranceImpl(web_contents2.get());
+  utterance2->SetShouldClearQueue(false);
+  std::optional<TtsEventType> utterance2_event;
+  utterance2->SetEventDelegate(
+      std::make_unique<MockUtteranceEventDelegate>(&utterance2_event));
+
+  controller()->SpeakOrEnqueue(std::move(utterance1));
+  controller()->SpeakOrEnqueue(std::move(utterance2));
+  web_contents2.reset();
+
+  // Finishing |utterance1| when |web_contents2| was already destroyed should
+  // silently skip |utterance2| without dispatching TTS_EVENT_CANCELLED.
+  controller()->OnTtsEvent(utterance1_id, TTS_EVENT_END, 0, 0, {});
+  EXPECT_EQ(nullptr, TtsControllerCurrentUtterance());
+  EXPECT_TRUE(IsUtteranceListEmpty());
+  EXPECT_EQ(std::nullopt, utterance2_event);
+}
+
 TEST_F(TtsControllerTest, StartsQueuedUtteranceWhenWebContentsDestroyed) {
   std::unique_ptr<WebContents> web_contents1 = CreateWebContents();
   std::unique_ptr<WebContents> web_contents2 = CreateWebContents();
@@ -1036,10 +1234,14 @@ TEST_F(TtsControllerTest,
   web_contents->SetVisibilityAndNotifyObservers(Visibility::HIDDEN);
   std::unique_ptr<TtsUtteranceImpl> utterance =
       CreateUtteranceImpl(web_contents.get());
+  std::optional<TtsEventType> utterance_event;
+  utterance->SetEventDelegate(
+      std::make_unique<MockUtteranceEventDelegate>(&utterance_event));
   controller()->SetStopSpeakingWhenHidden(true);
   controller()->SpeakOrEnqueue(std::move(utterance));
   EXPECT_EQ(nullptr, TtsControllerCurrentUtterance());
   EXPECT_TRUE(IsUtteranceListEmpty());
+  EXPECT_EQ(std::nullopt, utterance_event);
 }
 
 TEST_F(TtsControllerTest, SkipsQueuedUtteranceFromHiddenWebContents) {
@@ -1052,6 +1254,9 @@ TEST_F(TtsControllerTest, SkipsQueuedUtteranceFromHiddenWebContents) {
   std::unique_ptr<TtsUtteranceImpl> utterance2 =
       CreateUtteranceImpl(web_contents2.get());
   utterance2->SetShouldClearQueue(false);
+  std::optional<TtsEventType> utterance2_event;
+  utterance2->SetEventDelegate(
+      std::make_unique<MockUtteranceEventDelegate>(&utterance2_event));
 
   controller()->SpeakOrEnqueue(std::move(utterance1));
   EXPECT_TRUE(TtsControllerCurrentUtterance());
@@ -1071,6 +1276,7 @@ TEST_F(TtsControllerTest, SkipsQueuedUtteranceFromHiddenWebContents) {
   controller()->OnTtsEvent(utterance1_id, TTS_EVENT_END, 0, 0, {});
   EXPECT_EQ(nullptr, TtsControllerCurrentUtterance());
   EXPECT_TRUE(IsUtteranceListEmpty());
+  EXPECT_EQ(std::nullopt, utterance2_event);
 }
 
 TEST_F(TtsControllerTest, SpeakPauseResume) {

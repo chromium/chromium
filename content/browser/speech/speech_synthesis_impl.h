@@ -8,6 +8,7 @@
 #include "base/memory/raw_ptr.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/tts_controller.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/remote_set.h"
 #include "third_party/blink/public/mojom/speech/speech_synthesis.mojom.h"
@@ -51,7 +52,8 @@ class SpeechSynthesisImpl : public blink::mojom::SpeechSynthesis,
   raw_ptr<WebContents> web_contents_;
   GlobalRenderFrameHostId frame_id_;
 
-  mojo::ReceiverSet<blink::mojom::SpeechSynthesis> receiver_set_;
+  mojo::ReceiverSet<blink::mojom::SpeechSynthesis, WeakDocumentPtr>
+      receiver_set_;
   mojo::RemoteSet<blink::mojom::SpeechSynthesisVoiceListObserver> observer_set_;
 };
 

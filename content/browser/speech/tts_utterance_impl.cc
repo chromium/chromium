@@ -6,7 +6,9 @@
 
 #include <memory>
 
+#include "base/check_op.h"
 #include "base/values.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/mojom/speech/speech_synthesis.mojom.h"
 
@@ -55,6 +57,14 @@ std::unique_ptr<TtsUtterance> TtsUtterance::Create() {
 
 TtsUtteranceImpl::TtsUtteranceImpl(BrowserContext* browser_context,
                                    WebContents* web_contents)
+    : TtsUtteranceImpl(
+          browser_context,
+          web_contents,
+          web_contents ? web_contents->GetPrimaryMainFrame() : nullptr) {}
+
+TtsUtteranceImpl::TtsUtteranceImpl(BrowserContext* browser_context,
+                                   WebContents* web_contents,
+                                   RenderFrameHost* render_frame_host)
     : browser_context_(browser_context),
       was_created_with_web_contents_(web_contents != nullptr),
       id_(next_utterance_id_++),
@@ -64,6 +74,10 @@ TtsUtteranceImpl::TtsUtteranceImpl(BrowserContext* browser_context,
       finished_(false) {
   if (web_contents) {
     web_contents_ = web_contents->GetWeakPtr();
+  }
+  if (render_frame_host) {
+    CHECK_EQ(WebContents::FromRenderFrameHost(render_frame_host), web_contents);
+    rfh_weak_doc_ptr_ = render_frame_host->GetWeakDocumentPtr();
   }
 }
 
@@ -219,6 +233,10 @@ bool TtsUtteranceImpl::IsFinished() {
 
 WebContents* TtsUtteranceImpl::GetWebContents() {
   return web_contents_.get();
+}
+
+RenderFrameHost* TtsUtteranceImpl::GetRenderFrameHost() const {
+  return rfh_weak_doc_ptr_.AsRenderFrameHostIfValid();
 }
 
 bool TtsUtteranceImpl::ShouldAlwaysBeSpoken() {

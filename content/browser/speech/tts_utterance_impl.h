@@ -14,15 +14,20 @@
 #include "base/values.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/tts_utterance.h"
+#include "content/public/browser/weak_document_ptr.h"
 
 namespace content {
 class BrowserContext;
+class RenderFrameHost;
 class WebContents;
 
 // Implementation of TtsUtterance.
 class CONTENT_EXPORT TtsUtteranceImpl : public TtsUtterance {
  public:
   TtsUtteranceImpl(BrowserContext* browser_context, WebContents* web_contents);
+  TtsUtteranceImpl(BrowserContext* browser_context,
+                   WebContents* web_contents,
+                   RenderFrameHost* render_frame_host);
   TtsUtteranceImpl(content::BrowserContext* browser_context,
                    bool should_always_be_spoken);
 
@@ -94,6 +99,10 @@ class CONTENT_EXPORT TtsUtteranceImpl : public TtsUtterance {
   // Returns the associated WebContents, may be null.
   WebContents* GetWebContents() override;
 
+  // Returns the originating RenderFrameHost if its document is still valid, or
+  // nullptr if the frame was deleted or navigated to a new document.
+  RenderFrameHost* GetRenderFrameHost() const;
+
   bool ShouldAlwaysBeSpoken() override;
 
  private:
@@ -103,6 +112,7 @@ class CONTENT_EXPORT TtsUtteranceImpl : public TtsUtterance {
   // True if the constructor was supplied with a WebContents.
   const bool was_created_with_web_contents_;
   base::WeakPtr<WebContents> web_contents_;
+  WeakDocumentPtr rfh_weak_doc_ptr_;
 
   // The content embedder engine ID of the engine providing TTS for this
   // utterance, or empty if native TTS is being used.

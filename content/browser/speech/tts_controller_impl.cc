@@ -27,6 +27,7 @@
 #include "build/build_config.h"
 #include "content/browser/speech/tts_utterance_impl.h"
 #include "content/public/browser/content_browser_client.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/tts_utterance.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
@@ -207,9 +208,16 @@ TtsControllerImpl::~TtsControllerImpl() {
 
 void TtsControllerImpl::SpeakOrEnqueue(
     std::unique_ptr<TtsUtterance> utterance) {
-  if (!ShouldSpeakUtterance(utterance.get())) {
-    utterance->Finish();
-    return;
+  switch (ShouldSpeakUtterance(utterance.get())) {
+    case ShouldSpeakAction::kSpeak:
+      break;
+    case ShouldSpeakAction::kSkip:
+      utterance->Finish();
+      return;
+    case ShouldSpeakAction::kCancel:
+      utterance->OnTtsEvent(TTS_EVENT_CANCELLED, kInvalidCharIndex,
+                            kInvalidLength, std::string());
+      return;
   }
 
   // If the TTS platform or tts engine delegate is still loading or
@@ -760,10 +768,18 @@ void TtsControllerImpl::SpeakNextUtterance() {
     uintptr_t utterance_addr = reinterpret_cast<uintptr_t>(utterance.get());
     CHECK(previous_utterance != utterance_addr, base::NotFatalUntil::M159);
 
-    if (ShouldSpeakUtterance(utterance.get()))
-      SpeakNow(std::move(utterance));
-    else
-      utterance->Finish();
+    switch (ShouldSpeakUtterance(utterance.get())) {
+      case ShouldSpeakAction::kSpeak:
+        SpeakNow(std::move(utterance));
+        break;
+      case ShouldSpeakAction::kSkip:
+        utterance->Finish();
+        break;
+      case ShouldSpeakAction::kCancel:
+        utterance->OnTtsEvent(TTS_EVENT_CANCELLED, kInvalidCharIndex,
+                              kInvalidLength, std::string());
+        break;
+    }
 
     previous_utterance = utterance_addr;
   }
@@ -1048,23 +1064,35 @@ bool TtsControllerImpl::StopCurrentUtteranceIfMatches(int utterance_id) {
   return true;
 }
 
-bool TtsControllerImpl::ShouldSpeakUtterance(TtsUtterance* utterance) {
+TtsControllerImpl::ShouldSpeakAction TtsControllerImpl::ShouldSpeakUtterance(
+    TtsUtterance* utterance) {
   TtsUtteranceImpl* utterance_impl = AsUtteranceImpl(utterance);
   if (!utterance_impl->was_created_with_web_contents() ||
       utterance_impl->ShouldAlwaysBeSpoken()) {
-    return true;
+    return ShouldSpeakAction::kSpeak;
   }
 
   // If the WebContents that created the utterance has been destroyed, don't
   // speak it.
-  if (!utterance_impl->GetWebContents())
-    return false;
+  if (!utterance_impl->GetWebContents()) {
+    return ShouldSpeakAction::kSkip;
+  }
+
+  // If the document that created the utterance has been destroyed or become
+  // inactive (e.g. navigated away or entered BackForwardCache), cancel it.
+  RenderFrameHost* rfh = utterance_impl->GetRenderFrameHost();
+  if (!rfh || !rfh->IsActive()) {
+    return ShouldSpeakAction::kCancel;
+  }
 
   // Allow speaking if either the WebContents is visible, or the WebContents
   // isn't required to be visible before speaking.
-  return !stop_speaking_when_hidden_ ||
-         utterance_impl->GetWebContents()->GetVisibility() !=
-             Visibility::HIDDEN;
+  if (stop_speaking_when_hidden_ &&
+      utterance_impl->GetWebContents()->GetVisibility() == Visibility::HIDDEN) {
+    return ShouldSpeakAction::kSkip;
+  }
+
+  return ShouldSpeakAction::kSpeak;
 }
 
 //

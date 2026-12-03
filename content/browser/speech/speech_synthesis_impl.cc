@@ -10,6 +10,7 @@
 #include "content/browser/speech/tts_utterance_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/web_contents.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 
@@ -138,7 +139,11 @@ SpeechSynthesisImpl::~SpeechSynthesisImpl() {
 
 void SpeechSynthesisImpl::AddReceiver(
     mojo::PendingReceiver<blink::mojom::SpeechSynthesis> receiver) {
-  receiver_set_.Add(this, std::move(receiver));
+  RenderFrameHostImpl* rfh = RenderFrameHostImpl::FromID(frame_id_);
+  if (!rfh) {
+    return;
+  }
+  receiver_set_.Add(this, std::move(receiver), rfh->GetWeakDocumentPtr());
 }
 
 void SpeechSynthesisImpl::AddVoiceListObserver(
@@ -164,18 +169,25 @@ void SpeechSynthesisImpl::AddVoiceListObserver(
 void SpeechSynthesisImpl::Speak(
     blink::mojom::SpeechSynthesisUtterancePtr utterance,
     mojo::PendingRemote<blink::mojom::SpeechSynthesisClient> client) {
-  if (web_contents_->IsAudioMuted())
+  auto* rfh = static_cast<RenderFrameHostImpl*>(
+      receiver_set_.current_context().AsRenderFrameHostIfValid());
+  if (!rfh || !rfh->IsActive()) {
+    mojo::Remote<blink::mojom::SpeechSynthesisClient>(std::move(client))
+        ->OnFinishedSpeaking(
+            blink::mojom::SpeechSynthesisErrorCode::kCancelled);
     return;
-
-  RenderFrameHostImpl* rfh = RenderFrameHostImpl::FromID(frame_id_);
-  if (rfh) {
-    ukm::builders::WebSpeech_Usage(rfh->GetPageUkmSourceId())
-        .SetSpeechSynthesisUsed(1)
-        .Record(ukm::UkmRecorder::Get());
   }
 
+  if (web_contents_->IsAudioMuted()) {
+    return;
+  }
+
+  ukm::builders::WebSpeech_Usage(rfh->GetPageUkmSourceId())
+      .SetSpeechSynthesisUsed(1)
+      .Record(ukm::UkmRecorder::Get());
+
   std::unique_ptr<TtsUtterance> tts_utterance =
-      std::make_unique<TtsUtteranceImpl>(browser_context_, web_contents_);
+      std::make_unique<TtsUtteranceImpl>(browser_context_, web_contents_, rfh);
   tts_utterance->SetText(utterance->text);
   tts_utterance->SetLang(utterance->lang);
   tts_utterance->SetVoiceName(utterance->voice);

@@ -190,8 +190,14 @@ class CONTENT_EXPORT TtsControllerImpl
   // Used when the WebContents of the current utterance is destroyed/hidden.
   void StopCurrentUtteranceAndRemoveUtterancesMatching(WebContents* wc);
 
-  // Returns true if the utterance should be spoken.
-  bool ShouldSpeakUtterance(TtsUtterance* utterance);
+  enum class ShouldSpeakAction {
+    kSpeak,
+    kSkip,
+    kCancel,
+  };
+
+  // Determines whether the utterance should be spoken, skipped, or cancelled.
+  ShouldSpeakAction ShouldSpeakUtterance(TtsUtterance* utterance);
 
   // WebContentsObserver methods
   void WebContentsDestroyed() override;
