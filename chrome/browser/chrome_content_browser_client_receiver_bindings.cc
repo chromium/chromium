@@ -25,7 +25,7 @@
 #include "chrome/browser/safe_browsing/extension_telemetry/extension_web_request_reporter_impl.h"
 #include "chrome/browser/signin/google_accounts_private_api_host.h"
 #include "chrome/browser/supervised_user/supervised_user_navigation_observer.h"
-#include "chrome/browser/sync_tab_context/tab_context_decryption_token_tab_helper.h"
+#include "chrome/browser/sync_tab_context/tab_context_decryption_token_binder.h"
 #include "chrome/browser/trusted_vault/trusted_vault_encryption_keys_tab_helper.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_features.h"
@@ -518,9 +518,8 @@ void ChromeContentBrowserClient::
         [](content::RenderFrameHost* render_frame_host,
            mojo::PendingAssociatedReceiver<
                chrome::mojom::TabContextDecryptionTokenExtension> receiver) {
-          TabContextDecryptionTokenTabHelper::
-              BindTabContextDecryptionTokenExtension(std::move(receiver),
-                                                     render_frame_host);
+          sync_tab_context::BindTabContextDecryptionTokenExtension(
+              std::move(receiver), render_frame_host);
         },
         &render_frame_host));
   }

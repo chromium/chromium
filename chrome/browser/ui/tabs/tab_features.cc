@@ -109,7 +109,6 @@
 #include "chrome/browser/sync/sessions/sync_sessions_router_tab_helper.h"
 #include "chrome/browser/sync/sessions/sync_sessions_web_contents_router_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
-#include "chrome/browser/sync_tab_context/tab_context_decryption_token_tab_helper.h"
 #include "chrome/browser/tab_contents/form_interaction_tab_helper.h"
 #include "chrome/browser/tab_contents/navigation_metrics_recorder.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
@@ -1206,9 +1205,6 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
   glic_marketing_page_tab_helper_ =
       glic::GlicMarketingPageTabHelper::MaybeCreate(tab.GetContents());
 
-  tab_context_decryption_token_tab_helper_ =
-      TabContextDecryptionTokenTabHelper::MaybeCreate(tab.GetContents());
-
   v8_compile_hints_tab_helper_ =
       v8_compile_hints::V8CompileHintsTabHelper::MaybeCreate(tab.GetContents());
 
@@ -1862,9 +1858,6 @@ void TabFeatures::WillDiscardContents(tabs::TabInterface* tab,
     glic_marketing_page_tab_helper_ =
         glic::GlicMarketingPageTabHelper::MaybeCreate(new_contents);
   }
-
-  tab_context_decryption_token_tab_helper_ =
-      TabContextDecryptionTokenTabHelper::MaybeCreate(new_contents);
 
   v8_compile_hints_tab_helper_ =
       v8_compile_hints::V8CompileHintsTabHelper::MaybeCreate(new_contents);

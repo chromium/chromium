@@ -3,27 +3,27 @@
 # found in the LICENSE file.
 
 source_set("sync_tab_context") {
-  public = [ "tab_context_decryption_token_tab_helper.h" ]
+  public = [ "tab_context_decryption_token_binder.h" ]
   public_deps = [
-    "//base",
-    "//chrome/browser/profiles:profile",
     "//chrome/common:mojo_bindings",
-    "//components/sync_tab_context",
-    "//content/public/browser",
+    "//mojo/public/cpp/bindings",
   ]
 }
 
 source_set("impl") {
-  sources = [ "tab_context_decryption_token_tab_helper.cc" ]
+  sources = [ "tab_context_decryption_token_binder.cc" ]
   public_deps = [ ":sync_tab_context" ]
   deps = [
+    "//base",
+    "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",
-    "//chrome/browser/signin:google_accounts_private_api",
     "//chrome/browser/sync",
     "//components/signin/public/identity_manager",
     "//components/sync/base",
+    "//components/sync_tab_context",
+    "//content/public/browser",
     "//google_apis",
-    "//services/network/public/cpp",
+    "//url",
   ]
 }
 
@@ -31,21 +31,31 @@ if (!is_android) {
   source_set("browser_tests") {
     testonly = true
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-    sources = [ "tab_context_decryption_token_tab_helper_browsertest.cc" ]
+    sources = [ "tab_context_decryption_token_binder_browsertest.cc" ]
     deps = [
       ":sync_tab_context",
       "//base",
       "//base/test:test_support",
+      "//chrome/browser/profiles:profile",
       "//chrome/browser/signin",
       "//chrome/browser/sync",
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/test:test_support",
-      "//components/network_session_configurator/common",
+      "//components/keyed_service/content",
       "//components/signin/public/identity_manager",
       "//components/signin/public/identity_manager:test_support",
       "//components/sync/base",
+      "//components/sync_tab_context",
       "//components/sync_tab_context:test_support",
+      "//content/public/browser",
+      "//content/public/common",
       "//content/test:test_support",
       "//google_apis",
+      "//net",
+      "//net:test_support",
+      "//testing/gmock",
+      "//url",
     ]
   }
 }

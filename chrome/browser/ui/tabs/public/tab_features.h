@@ -101,7 +101,6 @@ class SoundContentSettingObserver;
 class StorageAccessAPITabHelper;
 class SupervisedUserNavigationObserver;
 class TabCaptureContentsBorderHelper;
-class TabContextDecryptionTokenTabHelper;
 class TabDialogs;
 class TabResourceUsageTabHelper;
 class TabUIHelper;
@@ -860,9 +859,6 @@ class TabFeatures {
 
   std::unique_ptr<TabCaptureContentsBorderHelper>
       tab_capture_contents_border_helper_;
-
-  std::unique_ptr<TabContextDecryptionTokenTabHelper>
-      tab_context_decryption_token_tab_helper_;
 
   std::unique_ptr<v8_compile_hints::V8CompileHintsTabHelper>
       v8_compile_hints_tab_helper_;

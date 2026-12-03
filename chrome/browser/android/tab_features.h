@@ -187,7 +187,6 @@ class SecurityStateEventObserver;
 class SoundContentSettingObserver;
 class StorageAccessAPITabHelper;
 class SupervisedUserNavigationObserver;
-class TabContextDecryptionTokenTabHelper;
 
 #if BUILDFLAG(ENABLE_WEBUI_NTP)
 class SearchTabHelper;
@@ -285,8 +284,6 @@ class TabFeatures {
       actor_ui_tab_controller_;
 
   std::unique_ptr<payments::WebPaymentsObserver> web_payments_observer_;
-  std::unique_ptr<TabContextDecryptionTokenTabHelper>
-      tab_context_decryption_token_tab_helper_;
   std::unique_ptr<v8_compile_hints::V8CompileHintsTabHelper>
       v8_compile_hints_tab_helper_;
   std::unique_ptr<StorageAccessAPITabHelper> storage_access_api_tab_helper_;

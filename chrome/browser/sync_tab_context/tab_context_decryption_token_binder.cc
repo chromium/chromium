@@ -2,15 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/sync_tab_context/tab_context_decryption_token_tab_helper.h"
+#include "chrome/browser/sync_tab_context/tab_context_decryption_token_binder.h"
 
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
-#include "base/memory/ptr_util.h"
-#include "base/no_destructor.h"
 #include "base/uuid.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -21,37 +22,42 @@
 #include "components/sync_tab_context/http_rpc_constants.h"
 #include "components/sync_tab_context/tab_context_sync_service.h"
 #include "content/public/browser/document_user_data.h"
-#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_frame_host_receiver_set.h"
 #include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "google_apis/gaia/gaia_id.h"
-#include "mojo/public/cpp/bindings/message.h"
-#include "url/gurl.h"
 #include "url/origin.h"
+
+namespace sync_tab_context {
 
 namespace {
 
-bool ShouldExposeTabContextPrivateApi(
-    content::NavigationHandle* navigation_handle) {
+bool ShouldExposeTabContextPrivateApi(content::RenderFrameHost* rfh) {
   if (!base::FeatureList::IsEnabled(syncer::kSyncEncryptedTabContext)) {
     return false;
   }
 
-  if (!navigation_handle->HasCommitted() || navigation_handle->IsErrorPage()) {
+  if (!rfh || !rfh->IsActive() || !rfh->IsRenderFrameLive() ||
+      rfh->IsErrorDocument() || rfh->IsNestedWithinFencedFrame()) {
     return false;
   }
 
-  content::RenderFrameHost* const rfh = navigation_handle->GetRenderFrameHost();
+  content::SiteInstance* const site_instance = rfh->GetSiteInstance();
+  const content::SecurityPrincipal& security_principal =
+      site_instance->GetSecurityPrincipal();
+  // Reject <webview> / Controlled Frame guests, whose embedders can inject
+  // scripts into guest frames via executeScript().
+  if (security_principal.IsGuest()) {
+    return false;
+  }
+
   const url::Origin rfh_origin = rfh->GetLastCommittedOrigin();
-  const url::Origin allowed_origin =
-      sync_tab_context::GetAllowedTabContextOrigin();
+  const url::Origin allowed_origin = GetAllowedTabContextOrigin();
   return rfh_origin == allowed_origin &&
-         rfh->GetSiteInstance()->RequiresDedicatedProcess() &&
-         rfh->GetSiteInstance()->GetSecurityPrincipal().GetHost() ==
-             allowed_origin.host();
+         site_instance->RequiresDedicatedProcess() &&
+         security_principal.GetHost() == allowed_origin.host();
 }
 
 class DecryptionTokenApi
@@ -75,12 +81,13 @@ class DecryptionTokenApi
       GetContainerDecryptionTokenCallback callback) override {
     CHECK(base::FeatureList::IsEnabled(syncer::kSyncEncryptedTabContext));
 
-    // Although binding is restricted to allowed origins during navigation,
-    // a compromised renderer attempting to send an unauthorized IPC message
-    // must be terminated via ReportBadMessage rather than a browser CHECK.
+    // Although binding is restricted to allowed origins, a compromised
+    // renderer attempting to send an unauthorized IPC message must be
+    // terminated via ReportBadMessage rather than a browser CHECK.
     if (receivers_.CurrentTargetFrame().GetLastCommittedOrigin() !=
-        sync_tab_context::GetAllowedTabContextOrigin()) {
-      mojo::ReportBadMessage("TabContextDecryptionToken: Unauthorized origin");
+        GetAllowedTabContextOrigin()) {
+      receivers_.ReportBadMessage(
+          "TabContextDecryptionToken: Unauthorized origin");
       return;
     }
 
@@ -100,12 +107,13 @@ class DecryptionTokenApi
 
     const CoreAccountInfo primary_account =
         identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
-    if (primary_account.gaia != GaiaId(obfuscated_gaia_id)) {
+    if (primary_account.gaia.empty() ||
+        primary_account.gaia != GaiaId(obfuscated_gaia_id)) {
       std::move(callback).Run(std::nullopt);
       return;
     }
 
-    sync_tab_context::TabContextSyncService* const service =
+    TabContextSyncService* const service =
         TabContextSyncServiceFactory::GetForProfile(profile);
     if (!service) {
       std::move(callback).Run(std::nullopt);
@@ -113,12 +121,13 @@ class DecryptionTokenApi
     }
 
     if (!container_id.is_valid()) {
-      mojo::ReportBadMessage("TabContextDecryptionToken: Invalid container ID");
+      receivers_.ReportBadMessage(
+          "TabContextDecryptionToken: Invalid container ID");
       return;
     }
 
     service->GetContainerAccessToken(
-        sync_tab_context::ContainerId(container_id),
+        ContainerId(container_id),
         base::BindOnce(
             [](GetContainerDecryptionTokenCallback callback,
                std::optional<std::string> token) {
@@ -149,47 +158,16 @@ DOCUMENT_USER_DATA_KEY_IMPL(DecryptionTokenApi);
 
 }  // namespace
 
-// static
-std::unique_ptr<TabContextDecryptionTokenTabHelper>
-TabContextDecryptionTokenTabHelper::MaybeCreate(
-    content::WebContents* web_contents) {
-  CHECK(web_contents);
-
-  if (!base::FeatureList::IsEnabled(syncer::kSyncEncryptedTabContext)) {
-    return nullptr;
-  }
-
-  return base::WrapUnique(new TabContextDecryptionTokenTabHelper(web_contents));
-}
-
-// static
-void TabContextDecryptionTokenTabHelper::BindTabContextDecryptionTokenExtension(
+void BindTabContextDecryptionTokenExtension(
     mojo::PendingAssociatedReceiver<
         chrome::mojom::TabContextDecryptionTokenExtension> receiver,
     content::RenderFrameHost* rfh) {
-  DecryptionTokenApi* const api =
-      DecryptionTokenApi::GetForCurrentDocument(rfh);
-  if (!api) {
+  if (!ShouldExposeTabContextPrivateApi(rfh)) {
     return;
   }
+  DecryptionTokenApi* const api =
+      DecryptionTokenApi::GetOrCreateForCurrentDocument(rfh);
   api->BindReceiver(std::move(receiver), rfh);
 }
 
-TabContextDecryptionTokenTabHelper::TabContextDecryptionTokenTabHelper(
-    content::WebContents* web_contents)
-    : content::WebContentsObserver(web_contents) {}
-
-TabContextDecryptionTokenTabHelper::~TabContextDecryptionTokenTabHelper() =
-    default;
-
-void TabContextDecryptionTokenTabHelper::DidFinishNavigation(
-    content::NavigationHandle* navigation_handle) {
-  if (navigation_handle->IsSameDocument()) {
-    return;
-  }
-
-  if (ShouldExposeTabContextPrivateApi(navigation_handle)) {
-    DecryptionTokenApi::CreateForCurrentDocument(
-        navigation_handle->GetRenderFrameHost());
-  }
-}
+}  // namespace sync_tab_context
