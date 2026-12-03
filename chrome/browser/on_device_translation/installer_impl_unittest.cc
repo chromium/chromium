@@ -31,6 +31,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
+#include "build/build_config.h"
 #include "chrome/browser/component_updater/translate_kit_language_pack_component_installer.h"
 #include "chrome/browser/data_saver/data_saver.h"
 #include "chrome/browser/on_device_translation/library_source.h"
@@ -111,6 +112,7 @@ class OnDeviceTranslationInstallerTest : public ::testing::Test {
     EXPECT_CALL(*mock_cus, GetOnDemandUpdater())
         .WillRepeatedly(ReturnRef(mock_ondemand_updater_));
     EXPECT_CALL(*mock_cus, UnregisterComponent).WillRepeatedly(Return(true));
+    mock_cus_ = mock_cus.get();
     TestingBrowserProcess::GetGlobal()->SetComponentUpdater(
         std::move(mock_cus));
     local_state_ = TestingBrowserProcess::GetGlobal()->local_state();
@@ -128,7 +130,16 @@ class OnDeviceTranslationInstallerTest : public ::testing::Test {
         std::make_unique<base::ScopedPathOverride>(
             component_updater::DIR_COMPONENT_USER,
             component_user_dir_.GetPath());
+#if BUILDFLAG(IS_ANDROID)
+    // Android bundles TranslateKit in Chrome's APK instead of installing a
+    // component; use a fixed library path so language-pack tests run on
+    // Android.
+    installer_ = std::make_unique<OnDeviceTranslationInstallerImpl>(
+        std::make_unique<FixedPathLibrarySource>(
+            install_dir_.GetPath().AppendASCII("libtranslatekit.so")));
+#else
     installer_ = std::make_unique<OnDeviceTranslationInstallerImpl>();
+#endif
   }
 
   void TearDown() override {
@@ -136,6 +147,8 @@ class OnDeviceTranslationInstallerTest : public ::testing::Test {
     network::TestNetworkConnectionTracker::GetInstance()->SetConnectionType(
         net::NetworkChangeNotifier::CONNECTION_UNKNOWN);
     data_saver::ResetIsDataSaverEnabledForTesting();
+    installer_.reset();
+    mock_cus_ = nullptr;
 #if BUILDFLAG(IS_CHROMEOS)
     fake_image_loader_client_ = nullptr;
     ash::ImageLoaderClient::Shutdown();
@@ -175,6 +188,19 @@ class OnDeviceTranslationInstallerTest : public ::testing::Test {
     }
   }
 
+  void InitLibrary() {
+#if !BUILDFLAG(IS_ANDROID)
+    CreateFakeInstallation(install_dir_.GetPath());
+    EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
+        .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
+#endif
+    base::RunLoop run_loop;
+    OnDeviceTranslationInstaller::GetInstance()->Init(run_loop.QuitClosure());
+    run_loop.Run();
+    ASSERT_TRUE(OnDeviceTranslationInstaller::GetInstance()->IsInit());
+  }
+
+#if !BUILDFLAG(IS_ANDROID)
   void CreateFakeInstallation(const base::FilePath& base_dir) {
 #if BUILDFLAG(IS_CHROMEOS)
     fake_image_loader_client_->SetMountPathForComponent("ChromeTranslateKit",
@@ -202,10 +228,13 @@ class OnDeviceTranslationInstallerTest : public ::testing::Test {
       "min_env_version": "0.0.1"
     })"));
   }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_CHROMEOS)
   raw_ptr<ash::FakeImageLoaderClient> fake_image_loader_client_ = nullptr;
 #endif
+  raw_ptr<testing::NiceMock<component_updater::MockComponentUpdateService>>
+      mock_cus_ = nullptr;
   std::unique_ptr<OnDeviceTranslationInstaller> installer_;
   raw_ptr<PrefService> local_state_ = nullptr;
   testing::NiceMock<MockOnDemandUpdater> mock_ondemand_updater_;
@@ -277,6 +306,9 @@ class FakeObserver : public OnDeviceTranslationInstaller::Observer {
   std::unique_ptr<base::RunLoop> run_loop_;
 };
 
+// TODO(crbug.com/364795294): Split the desktop TranslateKit component installer
+// tests guarded by !BUILDFLAG(IS_ANDROID) out of installer_impl_unittest.cc.
+#if !BUILDFLAG(IS_ANDROID)
 // Tests that the translate kit component can be registered only once.
 TEST_F(OnDeviceTranslationInstallerTest, Init) {
   CreateFakeInstallation(install_dir_.GetPath());
@@ -308,6 +340,7 @@ TEST_F(OnDeviceTranslationInstallerTest, IsNotInitWhileDownloadPending) {
   on_demand_loop.Run();
   EXPECT_FALSE(installer_->IsInit());
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Tests that the translate kit component can be registered only once.
 TEST_F(OnDeviceTranslationInstallerTest, InitWithCli) {
@@ -324,6 +357,7 @@ TEST_F(OnDeviceTranslationInstallerTest, InitWithCli) {
   EXPECT_TRUE(OnDeviceTranslationInstaller::GetInstance()->IsInit());
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 // Tests that `Init()` accepts a null callback, before and after the library is
 // installed.
 TEST_F(OnDeviceTranslationInstallerTest, InitWithNullCallback) {
@@ -341,6 +375,7 @@ TEST_F(OnDeviceTranslationInstallerTest, InitWithNullCallback) {
   // A null callback for an installed library must not be run.
   OnDeviceTranslationInstaller::GetInstance()->Init(base::RepeatingClosure());
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Tests that `Init()` fails right away when the library can never be
 // installed, instead of keeping the callback forever.
@@ -360,6 +395,7 @@ TEST_F(OnDeviceTranslationInstallerTest, InitFailsWhenUnsupported) {
   installer_->RemoveObserver(&observer);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 // Tests that a failed on-demand update of the library is reported.
 TEST_F(OnDeviceTranslationInstallerTest, InitFailsWhenUpdateFails) {
   EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
@@ -382,10 +418,7 @@ TEST_F(OnDeviceTranslationInstallerTest, InitFailsWhenUpdateFails) {
 // Tests that a download error during an on-demand update of the library is
 // reported, even though the update request itself succeeds.
 TEST_F(OnDeviceTranslationInstallerTest, InitFailsWhenDownloadFails) {
-  auto* mock_cus = static_cast<
-      testing::NiceMock<component_updater::MockComponentUpdateService>*>(
-      TestingBrowserProcess::GetGlobal()->component_updater());
-  EXPECT_CALL(*mock_cus, GetComponentDetails)
+  EXPECT_CALL(*mock_cus_, GetComponentDetails)
       .WillRepeatedly(
           [](const std::string& id, component_updater::CrxUpdateItem* item) {
             item->id = id;
@@ -405,20 +438,16 @@ TEST_F(OnDeviceTranslationInstallerTest, InitFailsWhenDownloadFails) {
   run_loop.Run();
   OnDeviceTranslationInstaller::GetInstance()->RemoveObserver(&observer);
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Tests that a language pack download that runs out of disk space is reported.
 TEST_F(OnDeviceTranslationInstallerTest, InstallLanguagePackFailsWhenDiskFull) {
-  CreateFakeInstallation(install_dir_.GetPath());
-  auto* mock_cus = static_cast<
-      testing::NiceMock<component_updater::MockComponentUpdateService>*>(
-      TestingBrowserProcess::GetGlobal()->component_updater());
-  // Only the language pack fails. On ChromeOS the library mounts after its
-  // update ends, so its state must not look like a failed download either.
+  InitLibrary();
   const std::string pack_id = crx_file::id_util::GenerateIdFromHash(
       GetLanguagePackComponentConfig(LanguagePackKey::kEn_Ja).public_key_sha);
-  EXPECT_CALL(*mock_cus, GetComponentDetails)
+  EXPECT_CALL(*mock_cus_, GetComponentDetails)
       .WillRepeatedly(testing::Return(false));
-  EXPECT_CALL(*mock_cus, GetComponentDetails(pack_id, _))
+  EXPECT_CALL(*mock_cus_, GetComponentDetails(pack_id, _))
       .WillRepeatedly(
           [](const std::string& id, component_updater::CrxUpdateItem* item) {
             item->id = id;
@@ -428,15 +457,8 @@ TEST_F(OnDeviceTranslationInstallerTest, InstallLanguagePackFailsWhenDiskFull) {
                 static_cast<int>(update_client::CrxDownloaderError::DISK_FULL);
             return true;
           });
-  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
-      .Times(2)
-      .WillRepeatedly(
-          base::test::RunOnceCallbackRepeatedly<2>(update_client::Error::NONE));
-  {
-    base::RunLoop run_loop;
-    OnDeviceTranslationInstaller::GetInstance()->Init(run_loop.QuitClosure());
-    run_loop.Run();
-  }
+  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(pack_id, _, _))
+      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
 
   testing::NiceMock<MockObserver> observer;
   OnDeviceTranslationInstaller::GetInstance()->AddObserver(&observer);
@@ -459,23 +481,13 @@ TEST_F(OnDeviceTranslationInstallerTest, InstallLanguagePackFailsWhenDiskFull) {
 // on demand instead of registered again.
 TEST_F(OnDeviceTranslationInstallerTest,
        InstallLanguagePackUpdatesRegisteredComponent) {
-  CreateFakeInstallation(install_dir_.GetPath());
-  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
-  {
-    base::RunLoop run_loop;
-    OnDeviceTranslationInstaller::GetInstance()->Init(run_loop.QuitClosure());
-    run_loop.Run();
-  }
+  InitLibrary();
 
   const std::string component_id = crx_file::id_util::GenerateIdFromHash(
       GetLanguagePackComponentConfig(LanguagePackKey::kEn_Ja).public_key_sha);
-  auto* mock_cus = static_cast<
-      testing::NiceMock<component_updater::MockComponentUpdateService>*>(
-      TestingBrowserProcess::GetGlobal()->component_updater());
-  EXPECT_CALL(*mock_cus, GetComponentIDs())
+  EXPECT_CALL(*mock_cus_, GetComponentIDs())
       .WillRepeatedly(Return(std::vector<std::string>{component_id}));
-  EXPECT_CALL(*mock_cus, RegisterComponent).Times(0);
+  EXPECT_CALL(*mock_cus_, RegisterComponent).Times(0);
   base::RunLoop run_loop;
   EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(component_id, _, _))
       .WillOnce([&run_loop](const std::string&,
@@ -494,14 +506,7 @@ TEST_F(OnDeviceTranslationInstallerTest,
 TEST_F(OnDeviceTranslationInstallerTest,
        InstallLanguagePackDoesNotTrackInstalledComponent) {
   base::HistogramTester histogram_tester;
-  CreateFakeInstallation(install_dir_.GetPath());
-  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
-  {
-    base::RunLoop run_loop;
-    OnDeviceTranslationInstaller::GetInstance()->Init(run_loop.QuitClosure());
-    run_loop.Run();
-  }
+  InitLibrary();
 
   const LanguagePackComponentConfig& config =
       GetLanguagePackComponentConfig(LanguagePackKey::kEn_Ja);
@@ -511,17 +516,14 @@ TEST_F(OnDeviceTranslationInstallerTest,
                   ->InstalledLanguagePacks()
                   .contains(LanguagePackKey::kEn_Ja));
 
-  auto* mock_cus = static_cast<
-      testing::NiceMock<component_updater::MockComponentUpdateService>*>(
-      TestingBrowserProcess::GetGlobal()->component_updater());
   // The install gets as far as the check for a registered component.
-  EXPECT_CALL(*mock_cus, GetComponentIDs())
+  EXPECT_CALL(*mock_cus_, GetComponentIDs())
       .Times(testing::AtLeast(1))
       .WillRepeatedly(Return(std::vector<std::string>{
           crx_file::id_util::GenerateIdFromHash(config.public_key_sha)}));
-  EXPECT_CALL(*mock_cus, RegisterComponent).Times(0);
+  EXPECT_CALL(*mock_cus_, RegisterComponent).Times(0);
   // The progress tracker observes the component updater.
-  EXPECT_CALL(*mock_cus, AddObserver).Times(0);
+  EXPECT_CALL(*mock_cus_, AddObserver).Times(0);
   EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate).Times(0);
   OnDeviceTranslationInstaller::GetInstance()->InstallLanguagePack(
       LanguagePackKey::kEn_Ja);
@@ -530,6 +532,7 @@ TEST_F(OnDeviceTranslationInstallerTest,
       "Translate.OnDeviceTranslation.FreeDiskSpaceAtInstall", 0);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 // Tests that the library install fails right away when the device is offline,
 // and concurrent `Init()` calls coalesce into a single failure notification.
 TEST_F(OnDeviceTranslationInstallerTest, InitFailsWhenOffline) {
@@ -548,6 +551,7 @@ TEST_F(OnDeviceTranslationInstallerTest, InitFailsWhenOffline) {
   task_environment_.RunUntilIdle();
   OnDeviceTranslationInstaller::GetInstance()->RemoveObserver(&observer);
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Tests that a language pack download doesn't start when the device is
 // offline and doesn't emit the download histogram.
@@ -576,6 +580,7 @@ TEST_F(OnDeviceTranslationInstallerTest, InstallLanguagePackFailsWhenOffline) {
   OnDeviceTranslationInstaller::GetInstance()->RemoveObserver(&observer);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 // Tests that `Init()` asks for the library again when an on-demand update ends
 // without a result, for example because the periodic update check ran at the
 // same time.
@@ -642,26 +647,21 @@ TEST_F(OnDeviceTranslationInstallerTest, InitKeepsInstallThatRunsWhenOffline) {
   run_loop.Run();
   OnDeviceTranslationInstaller::GetInstance()->RemoveObserver(&observer);
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Tests that a short offline moment doesn't fail a language pack download that
 // runs.
 TEST_F(OnDeviceTranslationInstallerTest,
        InstallLanguagePackKeepsDownloadThatRunsWhenOffline) {
-  CreateFakeInstallation(install_dir_.GetPath());
+  InitLibrary();
   component_updater::Callback pack_update_callback;
   EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE))
       .WillOnce(
           [&pack_update_callback](const std::string&,
                                   component_updater::OnDemandUpdater::Priority,
                                   component_updater::Callback callback) {
             pack_update_callback = std::move(callback);
           });
-  {
-    base::RunLoop run_loop;
-    OnDeviceTranslationInstaller::GetInstance()->Init(run_loop.QuitClosure());
-    run_loop.Run();
-  }
   testing::NiceMock<MockObserver> observer;
   OnDeviceTranslationInstaller::GetInstance()->AddObserver(&observer);
   EXPECT_CALL(observer, OnLanguagePackInstallFailed).Times(0);
@@ -698,30 +698,6 @@ TEST_F(OnDeviceTranslationInstallerTest,
   run_loop.Run();
   histogram_tester.ExpectTotalCount(
       "Translate.OnDeviceTranslation.FreeDiskSpaceAtInstall", 0);
-  OnDeviceTranslationInstaller::GetInstance()->RemoveObserver(&observer);
-}
-
-// Tests that the metered-network killswitch blocks library installs on metered
-// connections without blocking metered connections by default.
-TEST_F(OnDeviceTranslationInstallerTest, InitFailsWhenMeteredDownloadsBlocked) {
-  net::test::ScopedMockNetworkChangeNotifier mock_network_change_notifier;
-  mock_network_change_notifier.mock_network_change_notifier()
-      ->SetConnectionCost(net::NetworkChangeNotifier::CONNECTION_COST_METERED);
-
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      kTranslationAPIBlockDownloadsOnMeteredNetwork);
-
-  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate).Times(0);
-  testing::NiceMock<MockObserver> observer;
-  OnDeviceTranslationInstaller::GetInstance()->AddObserver(&observer);
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(observer,
-              OnLibraryInstallFailed(InstallError::kMeteredConnectionBlocked))
-      .WillOnce([&run_loop]() { run_loop.Quit(); });
-  OnDeviceTranslationInstaller::GetInstance()->Init(base::DoNothing());
-  run_loop.Run();
   OnDeviceTranslationInstaller::GetInstance()->RemoveObserver(&observer);
 }
 
@@ -777,11 +753,8 @@ TEST_F(OnDeviceTranslationInstallerTest,
 // when the killswitch is enabled, and to kFailed when unmetered.
 TEST_F(OnDeviceTranslationInstallerTest,
        MidDownloadMeteredCancelMapsToMeteredError) {
-  CreateFakeInstallation(install_dir_.GetPath());
+  InitLibrary();
   net::test::ScopedMockNetworkChangeNotifier mock_network_change_notifier;
-  auto* mock_cus = static_cast<
-      testing::NiceMock<component_updater::MockComponentUpdateService>*>(
-      TestingBrowserProcess::GetGlobal()->component_updater());
   const std::string pack_id = crx_file::id_util::GenerateIdFromHash(
       GetLanguagePackComponentConfig(LanguagePackKey::kEn_Ja).public_key_sha);
   update_client::ServiceError current_error =
@@ -789,9 +762,9 @@ TEST_F(OnDeviceTranslationInstallerTest,
   net::NetworkChangeNotifier::ConnectionCost cost_during_update =
       net::NetworkChangeNotifier::CONNECTION_COST_METERED;
 
-  EXPECT_CALL(*mock_cus, GetComponentDetails)
+  EXPECT_CALL(*mock_cus_, GetComponentDetails)
       .WillRepeatedly(testing::Return(false));
-  EXPECT_CALL(*mock_cus, GetComponentDetails(pack_id, _))
+  EXPECT_CALL(*mock_cus_, GetComponentDetails(pack_id, _))
       .WillRepeatedly([&current_error](const std::string& id,
                                        component_updater::CrxUpdateItem* item) {
         item->id = id;
@@ -800,8 +773,6 @@ TEST_F(OnDeviceTranslationInstallerTest,
         item->error_code = static_cast<int>(current_error);
         return true;
       });
-  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
   EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(pack_id, _, _))
       .WillRepeatedly([&mock_network_change_notifier, &cost_during_update](
                           const std::string&,
@@ -811,11 +782,6 @@ TEST_F(OnDeviceTranslationInstallerTest,
             ->SetConnectionCost(cost_during_update);
         std::move(callback).Run(update_client::Error::NONE);
       });
-  {
-    base::RunLoop run_loop;
-    OnDeviceTranslationInstaller::GetInstance()->Init(run_loop.QuitClosure());
-    run_loop.Run();
-  }
 
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
@@ -861,6 +827,31 @@ TEST_F(OnDeviceTranslationInstallerTest,
   OnDeviceTranslationInstaller::GetInstance()->RemoveObserver(&observer);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+// Tests that the metered-network killswitch blocks library installs on metered
+// connections without blocking metered connections by default.
+TEST_F(OnDeviceTranslationInstallerTest, InitFailsWhenMeteredDownloadsBlocked) {
+  net::test::ScopedMockNetworkChangeNotifier mock_network_change_notifier;
+  mock_network_change_notifier.mock_network_change_notifier()
+      ->SetConnectionCost(net::NetworkChangeNotifier::CONNECTION_COST_METERED);
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      kTranslationAPIBlockDownloadsOnMeteredNetwork);
+
+  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate).Times(0);
+  testing::NiceMock<MockObserver> observer;
+  OnDeviceTranslationInstaller::GetInstance()->AddObserver(&observer);
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(observer,
+              OnLibraryInstallFailed(InstallError::kMeteredConnectionBlocked))
+      .WillOnce([&run_loop]() { run_loop.Quit(); });
+  OnDeviceTranslationInstaller::GetInstance()->Init(base::DoNothing());
+  run_loop.Run();
+  OnDeviceTranslationInstaller::GetInstance()->RemoveObserver(&observer);
+}
+
 TEST_F(OnDeviceTranslationInstallerTest, InstallationChanged) {
   CreateFakeInstallation(install_dir_.GetPath());
   EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
@@ -886,21 +877,14 @@ TEST_F(OnDeviceTranslationInstallerTest, InstallationChanged) {
     run_loop.Run();
   }
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(OnDeviceTranslationInstallerTest, RemoveObserverWorks) {
-  CreateFakeInstallation(install_dir_.GetPath());
+  InitLibrary();
   CreateFakeLanguagePackInstallation(install_dir_.GetPath(),
                                      {LanguagePackKey::kEn_Ja});
   EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
-      .Times(2)
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE))
       .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
-
-  {
-    base::RunLoop run_loop;
-    OnDeviceTranslationInstaller::GetInstance()->Init(run_loop.QuitClosure());
-    run_loop.Run();
-  }
 
   {
     MockObserver mock_observer;
@@ -965,19 +949,11 @@ TEST_F(OnDeviceTranslationInstallerTest, InstallLanguagesWithCli) {
 
 TEST_F(OnDeviceTranslationInstallerTest, InstallLanguagePack) {
   base::HistogramTester histogram_tester;
-  CreateFakeInstallation(install_dir_.GetPath());
+  InitLibrary();
   CreateFakeLanguagePackInstallation(install_dir_.GetPath(),
                                      {LanguagePackKey::kEn_Ja});
-
   EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
-      .Times(2)
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE))
       .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
-
-  base::RunLoop run_loop;
-  OnDeviceTranslationInstaller::GetInstance()->Init(run_loop.QuitClosure());
-  run_loop.Run();
-  ASSERT_TRUE(OnDeviceTranslationInstaller::GetInstance()->IsInit());
 
   FakeObserver observer;
   OnDeviceTranslationInstaller::GetInstance()->AddObserver(&observer);
@@ -996,31 +972,28 @@ TEST_F(OnDeviceTranslationInstallerTest, InstallLanguagePack) {
   EXPECT_THAT(
       OnDeviceTranslationInstaller::GetInstance()->InstalledLanguagePacks(),
       testing::ElementsAre(LanguagePackKey::kEn_Ja));
-  EXPECT_THAT(OnDeviceTranslationInstaller::GetInstance()
-                  ->GetLanguagePackPath(LanguagePackKey::kEn_Ja)
-                  .MaybeAsASCII(),
-              testing::StartsWith(install_dir_.GetPath()
-                                      .AppendASCII("TranslateKit/models")
-                                      .AppendASCII("en_ja")
-                                      .MaybeAsASCII()));
+  // Resolve symlinks (for example, /data/data -> /data/user/0 on Android)
+  // before comparing paths.
+  const base::FilePath actual_path = base::MakeAbsoluteFilePath(
+      OnDeviceTranslationInstaller::GetInstance()->GetLanguagePackPath(
+          LanguagePackKey::kEn_Ja));
+  const base::FilePath expected_prefix = base::MakeAbsoluteFilePath(
+      install_dir_.GetPath()
+          .Append(on_device_translation::GetLanguagePackRelativeInstallDir())
+          .AppendASCII("en_ja"));
+  ASSERT_FALSE(expected_prefix.empty());
+  EXPECT_THAT(actual_path.MaybeAsASCII(),
+              testing::StartsWith(expected_prefix.MaybeAsASCII()));
 }
 
 TEST_F(OnDeviceTranslationInstallerTest, LanguagePackInstallationChanged) {
-  CreateFakeInstallation(install_dir_.GetPath());
-  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
-      .Times(2)
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE))
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
+  InitLibrary();
   CreateFakeLanguagePackInstallation(install_dir_.GetPath(),
                                      {LanguagePackKey::kEn_Ja});
-  {
-    base::RunLoop run_loop;
-    OnDeviceTranslationInstaller::GetInstance()->Init(run_loop.QuitClosure());
-    run_loop.Run();
-
-    OnDeviceTranslationInstaller::GetInstance()->InstallLanguagePack(
-        LanguagePackKey::kEn_Ja);
-  }
+  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
+      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
+  OnDeviceTranslationInstaller::GetInstance()->InstallLanguagePack(
+      LanguagePackKey::kEn_Ja);
 
   testing::NiceMock<MockObserver> mock_observer;
   OnDeviceTranslationInstaller::GetInstance()->AddObserver(&mock_observer);
@@ -1048,33 +1021,23 @@ TEST_F(OnDeviceTranslationInstallerTest, LanguagePackInstallationChanged) {
 // registered earlier stops once the pack path pref is populated.
 TEST_F(OnDeviceTranslationInstallerTest,
        StopsProgressTrackingOfRegisteredPackOnInstall) {
-  CreateFakeInstallation(install_dir_.GetPath());
-  EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
-  {
-    base::RunLoop run_loop;
-    OnDeviceTranslationInstaller::GetInstance()->Init(run_loop.QuitClosure());
-    run_loop.Run();
-  }
+  InitLibrary();
 
   const LanguagePackComponentConfig& config =
       GetLanguagePackComponentConfig(LanguagePackKey::kEn_Ja);
   const std::string component_id =
       crx_file::id_util::GenerateIdFromHash(config.public_key_sha);
-  auto* mock_cus = static_cast<
-      testing::NiceMock<component_updater::MockComponentUpdateService>*>(
-      TestingBrowserProcess::GetGlobal()->component_updater());
-  EXPECT_CALL(*mock_cus, GetComponentIDs())
+  EXPECT_CALL(*mock_cus_, GetComponentIDs())
       .WillRepeatedly(Return(std::vector<std::string>{component_id}));
-  EXPECT_CALL(*mock_cus, RegisterComponent).Times(0);
+  EXPECT_CALL(*mock_cus_, RegisterComponent).Times(0);
 
   component_updater::ComponentUpdateService::Observer* captured_observer =
       nullptr;
   bool observer_removed = false;
-  EXPECT_CALL(*mock_cus, AddObserver)
+  EXPECT_CALL(*mock_cus_, AddObserver)
       .WillOnce([&](component_updater::ComponentUpdateService::Observer*
                         cus_observer) { captured_observer = cus_observer; });
-  EXPECT_CALL(*mock_cus, RemoveObserver)
+  EXPECT_CALL(*mock_cus_, RemoveObserver)
       .WillRepeatedly([&](component_updater::ComponentUpdateService::Observer*
                               cus_observer) {
         if (cus_observer == captured_observer) {
@@ -1117,20 +1080,15 @@ TEST_F(OnDeviceTranslationInstallerTest,
 }
 
 TEST_F(OnDeviceTranslationInstallerTest, MultipleInstallations) {
-  CreateFakeInstallation(install_dir_.GetPath());
+  InitLibrary();
   CreateFakeLanguagePackInstallation(
       install_dir_.GetPath(),
       {LanguagePackKey::kEn_Ja, LanguagePackKey::kAr_En});
 
   EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
-      .Times(3)
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE))
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE))
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
-
-  base::RunLoop run_loop;
-  OnDeviceTranslationInstaller::GetInstance()->Init(run_loop.QuitClosure());
-  run_loop.Run();
+      .Times(2)
+      .WillRepeatedly(
+          base::test::RunOnceCallbackRepeatedly<2>(update_client::Error::NONE));
 
   FakeObserver observer;
   OnDeviceTranslationInstaller::GetInstance()->AddObserver(&observer);
@@ -1152,17 +1110,11 @@ TEST_F(OnDeviceTranslationInstallerTest, MultipleInstallations) {
 // Tests that the translate kit language pack component can be registered and
 // unregistered.
 TEST_F(OnDeviceTranslationInstallerTest, RegisterAndUnInstallLanguagePack) {
-  CreateFakeInstallation(install_dir_.GetPath());
+  InitLibrary();
   CreateFakeLanguagePackInstallation(install_dir_.GetPath(),
                                      {LanguagePackKey::kEn_Ja});
   EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
-      .Times(2)
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE))
       .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
-
-  base::RunLoop init_loop;
-  OnDeviceTranslationInstaller::GetInstance()->Init(init_loop.QuitClosure());
-  init_loop.Run();
 
   FakeObserver observer;
   OnDeviceTranslationInstaller::GetInstance()->AddObserver(&observer);
@@ -1178,15 +1130,9 @@ TEST_F(OnDeviceTranslationInstallerTest, RegisterAndUnInstallLanguagePack) {
 }
 
 TEST_F(OnDeviceTranslationInstallerTest, ProgressReporting) {
-  CreateFakeInstallation(install_dir_.GetPath());
+  InitLibrary();
   base::RunLoop on_demand_run_loop;
   EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
-      .Times(2)  // Init and InstallLanguagePack
-      .WillOnce([&](const std::string& id,
-                    component_updater::OnDemandUpdater::Priority priority,
-                    component_updater::Callback callback) {
-        std::move(callback).Run(update_client::Error::NONE);
-      })
       .WillOnce([&](const std::string& id,
                     component_updater::OnDemandUpdater::Priority priority,
                     component_updater::Callback callback) {
@@ -1195,21 +1141,14 @@ TEST_F(OnDeviceTranslationInstallerTest, ProgressReporting) {
       });
   component_updater::ComponentUpdateService::Observer* captured_observer =
       nullptr;
-  auto* mock_cus = static_cast<
-      testing::NiceMock<component_updater::MockComponentUpdateService>*>(
-      TestingBrowserProcess::GetGlobal()->component_updater());
-  EXPECT_CALL(*mock_cus, RemoveObserver(testing::_))
+  EXPECT_CALL(*mock_cus_, RemoveObserver(testing::_))
       .Times(testing::AnyNumber());
 
-  EXPECT_CALL(*mock_cus, AddObserver)
+  EXPECT_CALL(*mock_cus_, AddObserver)
       .WillRepeatedly(
           [&](component_updater::ComponentUpdateService::Observer* observer) {
             captured_observer = observer;
           });
-
-  base::RunLoop init_loop;
-  OnDeviceTranslationInstaller::GetInstance()->Init(init_loop.QuitClosure());
-  init_loop.Run();
 
   testing::NiceMock<MockObserver> observer;
   OnDeviceTranslationInstaller::GetInstance()->AddObserver(&observer);
@@ -1284,24 +1223,15 @@ TEST_F(OnDeviceTranslationInstallerTest,
   feature_list.InitAndEnableFeatureWithParameters(
       blink::features::kTranslationAPI,
       {{"TranslationAPILanguagePackMinFreeDiskSpaceMB", "0"}});
-  CreateFakeInstallation(install_dir_.GetPath());
+  InitLibrary();
   CreateFakeLanguagePackInstallation(install_dir_.GetPath(),
                                      {LanguagePackKey::kEn_Ja});
   EXPECT_CALL(mock_ondemand_updater_, OnDemandUpdate(_, _, _))
-      .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE))
       .WillOnce(base::test::RunOnceCallback<2>(update_client::Error::NONE));
-  {
-    base::RunLoop run_loop;
-    OnDeviceTranslationInstaller::GetInstance()->Init(run_loop.QuitClosure());
-    run_loop.Run();
-  }
   FakeObserver observer;
   OnDeviceTranslationInstaller::GetInstance()->AddObserver(&observer);
-  auto* mock_cus = static_cast<
-      testing::NiceMock<component_updater::MockComponentUpdateService>*>(
-      TestingBrowserProcess::GetGlobal()->component_updater());
   bool checked_during_download_start = false;
-  EXPECT_CALL(*mock_cus, GetComponentIDs())
+  EXPECT_CALL(*mock_cus_, GetComponentIDs())
       .WillOnce([&histogram_tester, &checked_during_download_start]() {
         // `DownloadLanguagePack()` runs synchronously in
         // `OnLanguagePackOnlineChecked()` while the async disk-space reply

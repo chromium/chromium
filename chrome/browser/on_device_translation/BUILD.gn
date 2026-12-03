@@ -65,17 +65,13 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "../component_updater/translate_kit_language_pack_component_installer_unittest.cc",
+    "installer_impl_unittest.cc",
     "library_source_unittest.cc",
     "translation_manager_impl_unittest.cc",
   ]
   if (!is_android) {
-    # TODO(crbug.com/364795294): Split desktop TranslateKit component installer
-    # coverage out of installer_impl_unittest.cc so language pack tests also run
-    # on Android.
-    sources += [
-      "../component_updater/translate_kit_component_installer_unittest.cc",
-      "installer_impl_unittest.cc",
-    ]
+    sources +=
+        [ "../component_updater/translate_kit_component_installer_unittest.cc" ]
   }
   deps = [
     ":on_device_translation",
