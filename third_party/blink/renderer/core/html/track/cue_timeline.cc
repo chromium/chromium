@@ -253,7 +253,11 @@ void CueTimeline::TimeMarchesOn() {
       // Every tree entry must be mirrored (and kept alive) by
       // `tree_intervals_`; see the comment on that member.
       DCHECK(tree_intervals_.Contains(interval.Data()));
-      current_cues.push_back(interval.Data());
+      // AllOverlaps() treats intervals as closed, but a cue is current only
+      // if start time <= current playback position < end time.
+      if (interval.Low() <= movie_time && interval.High() > movie_time) {
+        current_cues.push_back(interval.Data());
+      }
     }
   }
 
@@ -285,8 +289,10 @@ void CueTimeline::TimeMarchesOn() {
       // not add cues into `missed_cues` that are also in
       // `newly_introduced_cues_`, as stated in
       // https://html.spec.whatwg.org/multipage/media.html#time-marches-on
+      // Cues ending exactly at `movie_time` are no longer current cues, so
+      // they must be picked up here to still dispatch enter/exit events.
       if (cue.Low() > std::max(last_seek_time, last_time) &&
-          cue.High() < movie_time &&
+          cue.High() <= movie_time &&
           !newly_introduced_cues_.Contains(cue.Data())) {
         missed_cues.push_back(cue.Data());
       }

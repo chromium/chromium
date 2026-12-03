@@ -19,6 +19,8 @@ async_test(function(t) {
         assert_not_equals(getComputedStyle(multiLineCueDisplayElement).lineHeight, '108px');
     });
 
-    video.currentTime = 1.25;
+    // Seek into the multi-line cue [1, 1.25). The cue is not active at its
+    // end time.
+    video.currentTime = 1.1;
 });
 </script>
