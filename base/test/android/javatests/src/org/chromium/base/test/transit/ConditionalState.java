@@ -270,8 +270,8 @@ public abstract class ConditionalState {
         parent.mChildren.add(this);
     }
 
-    /** Returns the parent of this ConditionalState, if any. */
-    @Nullable ConditionalState getParent() {
+    /** Returns the parent of this ConditionalState, or {@code null} if none is set. */
+    public @Nullable ConditionalState getParent() {
         return mParent;
     }
 
