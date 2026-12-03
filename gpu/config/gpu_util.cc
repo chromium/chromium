@@ -344,19 +344,21 @@ GpuFeatureStatus GetSkiaGraphiteFeatureStatus(
     return kGpuFeatureStatusDisabled;
   }
 #if BUILDFLAG(SKIA_USE_DAWN)
-  bool is_win_intel = false;
+  const bool is_graphite_enabled = [&] {
 #if BUILDFLAG(IS_WIN)
-  is_win_intel = (gpu_info.active_gpu().vendor_id == 0x8086);
+    if (!command_line->HasSwitch(switches::kDisableSkiaGraphite) &&
+        !command_line->HasSwitch(switches::kEnableSkiaGraphite)) {
+      const uint32_t vendor_id = gpu_info.active_gpu().vendor_id;
+      if (vendor_id == 0x8086) {
+        return features::IsSkiaGraphiteWinIntelEnabled();
+      }
+      if (vendor_id == 0x4d4f4351) {
+        return features::IsSkiaGraphiteWinQualcommEnabled();
+      }
+    }
 #endif
-
-  bool is_graphite_enabled = false;
-  if (is_win_intel &&
-      !command_line->HasSwitch(switches::kDisableSkiaGraphite) &&
-      !command_line->HasSwitch(switches::kEnableSkiaGraphite)) {
-    is_graphite_enabled = features::IsSkiaGraphiteWinIntelEnabled();
-  } else {
-    is_graphite_enabled = features::IsSkiaGraphiteEnabled(command_line);
-  }
+    return features::IsSkiaGraphiteEnabled(command_line);
+  }();
 
   if (is_graphite_enabled) {
     return kGpuFeatureStatusEnabled;

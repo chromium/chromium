@@ -414,11 +414,11 @@ BASE_FEATURE(kSkiaGraphite,
 BASE_FEATURE(kSkiaGraphiteWinIntel,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_WIN) && defined(ARCH_CPU_ARM64)
-// Allow Graphite on Windows ARM64 through a field trial before launch. The GPU
-// blocklist still restricts the supported Qualcomm devices and driver versions.
-BASE_FEATURE(kSkiaGraphiteQualcommWindows, base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
+// Controls Skia Graphite specifically for Qualcomm GPUs on Windows
+// independently of SkiaGraphite. This feature only works if
+// `kLateGraphiteFeatureCheck` is also enabled and is subject to the GPU
+// blocklist.
+BASE_FEATURE(kSkiaGraphiteWinQualcomm, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // When enabled, this feature allows ClientSharedImage to store and use a
 // scoped_refptr to SharedImageInterface, instead of the raw_ptr as used in
@@ -586,7 +586,9 @@ bool IsSkiaGraphiteSupportedByDevice() {
   // if device would already be using Ganesh/Vulkan.
   return IsUsingVulkan();
 #elif BUILDFLAG(IS_WIN) && defined(ARCH_CPU_ARM64)
-  return base::FeatureList::IsEnabled(kSkiaGraphiteQualcommWindows);
+  // Graphite on Windows ARM64 is gated by vendor-specific features (such as
+  // kSkiaGraphiteWinQualcomm) in GetSkiaGraphiteFeatureStatus().
+  return false;
 #elif BUILDFLAG(IS_WIN)
   return true;
 #else
@@ -633,6 +635,14 @@ bool IsSkiaGraphiteEnabled(const base::CommandLine* command_line) {
 bool IsSkiaGraphiteWinIntelEnabled() {
   if (base::FeatureList::IsEnabled(kSkiaGraphiteWinIntel)) {
     InitSkiaGraphiteFeatureParams(&kSkiaGraphiteWinIntel);
+    return true;
+  }
+  return false;
+}
+
+bool IsSkiaGraphiteWinQualcommEnabled() {
+  if (base::FeatureList::IsEnabled(kSkiaGraphiteWinQualcomm)) {
+    InitSkiaGraphiteFeatureParams(&kSkiaGraphiteWinQualcomm);
     return true;
   }
   return false;

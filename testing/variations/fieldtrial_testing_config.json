@@ -19127,21 +19127,6 @@
             ]
         }
     ],
-    "SkiaGraphiteQualcommWindows": [
-        {
-            "platforms": [
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "SkiaGraphiteQualcommWindows"
-                    ]
-                }
-            ]
-        }
-    ],
     "SkiaGraphiteSmallPathAtlas": [
         {
             "platforms": [
@@ -19189,6 +19174,25 @@
                     },
                     "enable_features": [
                         "SkiaGraphiteWinIntel"
+                    ]
+                }
+            ]
+        }
+    ],
+    "SkiaGraphiteWinQualcomm": [
+        {
+            "platforms": [
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "dawn_backend_validation": "false",
+                        "dawn_skip_validation": "true"
+                    },
+                    "enable_features": [
+                        "SkiaGraphiteWinQualcomm"
                     ]
                 }
             ]

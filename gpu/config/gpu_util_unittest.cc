@@ -6,6 +6,7 @@
 
 #include "base/command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "gpu/config/gpu_blocklist.h"
 #include "gpu/config/gpu_driver_bug_workaround_type.h"
 #include "gpu/config/gpu_feature_info.h"
@@ -15,7 +16,9 @@
 #include "gpu/config/gpu_mode.h"
 #include "gpu/config/gpu_preferences.h"
 #include "gpu/config/gpu_switches.h"
+#include "skia/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gl/gl_implementation.h"
 
 namespace gpu {
 
@@ -36,6 +39,67 @@ std::vector<uint32_t> GetActiveBlocklistEntryIDs() {
             active_blocklist_entry_ids.size());
   return active_blocklist_entry_ids;
 }
+
+#if BUILDFLAG(IS_WIN) && BUILDFLAG(SKIA_USE_DAWN)
+class GpuUtilGraphiteQualcommTest : public testing::Test {
+ protected:
+  static constexpr uint32_t kQualcommVendorId = 0x4d4f4351;
+  static constexpr uint32_t kNvidiaVendorId = 0x10de;
+
+  void SetUp() override {
+    gl::SetGLImplementationParts(
+        gl::GLImplementationParts(gl::ANGLEImplementation::kD3D11));
+  }
+
+  void TearDown() override {
+    gl::SetGLImplementationParts(original_gl_implementation_);
+  }
+
+  GpuFeatureStatus GetGraphiteStatus(base::CommandLine& command_line,
+                                     uint32_t vendor_id) {
+    GPUInfo gpu_info;
+    gpu_info.gpu.vendor_id = vendor_id;
+    GpuPreferences gpu_preferences;
+    gpu_preferences.gr_context_type = GrContextType::kGraphiteDawn;
+    gpu_preferences.ignore_gpu_blocklist = true;
+    return ComputeGpuFeatureInfo(gpu_info, gpu_preferences, &command_line,
+                                 nullptr)
+        .status_values[GPU_FEATURE_TYPE_SKIA_GRAPHITE];
+  }
+
+ private:
+  const gl::GLImplementationParts original_gl_implementation_ =
+      gl::GetGLImplementationParts();
+};
+
+TEST_F(GpuUtilGraphiteQualcommTest, QualcommFeatureEnablesGraphite) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kSkiaGraphiteWinQualcomm},
+                                {features::kSkiaGraphite});
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  EXPECT_EQ(kGpuFeatureStatusEnabled,
+            GetGraphiteStatus(command_line, kQualcommVendorId));
+  EXPECT_EQ(kGpuFeatureStatusDisabled,
+            GetGraphiteStatus(command_line, kNvidiaVendorId));
+
+  command_line.AppendSwitch(switches::kDisableSkiaGraphite);
+  EXPECT_EQ(kGpuFeatureStatusDisabled,
+            GetGraphiteStatus(command_line, kQualcommVendorId));
+}
+
+TEST_F(GpuUtilGraphiteQualcommTest, GenericFeatureDoesNotEnableGraphite) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kSkiaGraphite},
+                                {features::kSkiaGraphiteWinQualcomm});
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  EXPECT_EQ(kGpuFeatureStatusDisabled,
+            GetGraphiteStatus(command_line, kQualcommVendorId));
+
+  command_line.AppendSwitch(switches::kEnableSkiaGraphite);
+  EXPECT_EQ(kGpuFeatureStatusEnabled,
+            GetGraphiteStatus(command_line, kQualcommVendorId));
+}
+#endif  // BUILDFLAG(IS_WIN) && BUILDFLAG(SKIA_USE_DAWN)
 }  // namespace
 
 TEST(GpuUtilTest, GetGpuFeatureInfo_WorkaroundFromCommandLine) {

@@ -57,7 +57,9 @@ class FormControlsBrowserTest : public ContentBrowserTest {
     // also match the baselines in branded builds, where
     // fieldtrial_testing_config is disabled.
     feature_list_.InitWithFeatures(
-        {features::kSkiaGraphite, features::kSkiaGraphiteWinIntel}, {});
+        {features::kSkiaGraphite, features::kSkiaGraphiteWinIntel,
+         features::kSkiaGraphiteWinQualcomm},
+        {});
 #endif
   }
 

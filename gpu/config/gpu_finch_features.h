@@ -70,6 +70,7 @@ GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kForceEnableWebGpuInterop);
 
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kSkiaGraphite);
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kSkiaGraphiteWinIntel);
+GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kSkiaGraphiteWinQualcomm);
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kSkiaGraphitePrecompilation);
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kSkiaGraphiteUsePersistentCache);
 GPU_CONFIG_EXPORT bool SkiaGraphiteUsesPersistentCache();
@@ -137,9 +138,8 @@ struct GPU_CONFIG_EXPORT SkiaGraphiteFeatureParams {
 static_assert(std::is_trivially_destructible_v<SkiaGraphiteFeatureParams>);
 
 // Gets the initialized Skia Graphite feature parameters.
-// Either IsSkiaGraphiteEnabled() or IsSkiaGraphiteWinIntelEnabled() must be
-// called to populate the parameters before calling this function (or
-// InitSkiaGraphiteDefaultParamsForTesting() in tests).
+// The corresponding IsSkiaGraphite*Enabled() function must have returned true,
+// or tests must have called InitSkiaGraphiteDefaultParamsForTesting().
 GPU_CONFIG_EXPORT const SkiaGraphiteFeatureParams&
 GetSkiaGraphiteFeatureParams();
 
@@ -263,6 +263,7 @@ GPU_CONFIG_EXPORT bool NeedThreadSafeAndroidMedia();
 GPU_CONFIG_EXPORT bool IsSkiaGraphiteEnabled(
     const base::CommandLine* command_line);
 GPU_CONFIG_EXPORT bool IsSkiaGraphiteWinIntelEnabled();
+GPU_CONFIG_EXPORT bool IsSkiaGraphiteWinQualcommEnabled();
 GPU_CONFIG_EXPORT bool IsSkiaGraphitePrecompilationEnabled(
     const base::CommandLine* command_line);
 GPU_CONFIG_EXPORT bool EnablePruneOldTransferCacheEntries();
