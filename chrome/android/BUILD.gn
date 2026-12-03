@@ -931,14 +931,7 @@ if (_is_default_toolchain) {
     }
 
     if (enable_printing) {
-      sources += [
-        "java/src/org/chromium/chrome/browser/printing/PrintHelper.java",
-        "java/src/org/chromium/chrome/browser/printing/PrintingDelegateImpl.java",
-      ]
-      deps += [
-        "//chrome/browser/printing/android:impl_java",
-        "//printing:printing_java",
-      ]
+      deps += [ "//chrome/browser/printing/android:impl_java" ]
     }
 
     public_deps = [
