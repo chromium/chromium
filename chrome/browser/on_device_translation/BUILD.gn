@@ -158,6 +158,9 @@ source_set("platform_browser_tests") {
     "on_device_translation_platform_browsertest.h",
   ]
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  if (enable_bundled_translate_kit && translate_kit_android_use_mock_library) {
+    defines += [ "TRANSLATE_KIT_ANDROID_USE_MOCK_LIBRARY" ]
+  }
   deps = [
     ":on_device_translation",
     ":platform_test_support",

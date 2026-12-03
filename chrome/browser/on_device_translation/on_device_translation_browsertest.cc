@@ -409,10 +409,6 @@ class OnDeviceTranslationBrowserTest : public InProcessBrowserTest {
                         0);
   }
 
-  bool RemoveIframe(BrowserWindowInterface* target_browser = nullptr) {
-    return ExecJs("document.body.removeChild(window._iframe);");
-  }
-
  private:
   base::ScopedTempDir tmp_dir_;
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -758,36 +754,6 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest, TranslationFailure) {
             "UnknownError: Other generic failures occurred.");
 }
 
-// Tests the behavior of the crash of calling translate().
-IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest, CrashWhileTranslating) {
-  MockComponentManager mock_component_manager(GetTempDir());
-  mock_component_manager.ExpectCallRegisterTranslateKitComponentAndInstall();
-  mock_component_manager.ExpectCallRegisterLanguagePackComponentAndInstall(
-      {LanguagePackKey::kEn_Ja});
-
-  NavigateToEmptyPage();
-
-  // Tries to translate "CAUSE_CRASH" to Japanese. This "CAUSE_CRASH" causes
-  // a crash in the mock TranslateKit component. See comments in
-  // mock_translate_kit_lib.cc.
-  EXPECT_EQ(EvalJsCatchingError(R"(
-      window._translator = await Translator.create({
-        sourceLanguage: 'en',
-        targetLanguage: 'ja',
-      });
-      return await window._translator.translate('CAUSE_CRASH');
-  )"),
-            "UnknownError: Other generic failures occurred.");
-
-  // After the crash, the translator is not usable.
-  EXPECT_EQ(EvalJsCatchingError(
-                "return await window._translator.translate('hello');"),
-            "UnknownError: Other generic failures occurred.");
-
-  // But a new translator can be created and used.
-  TestSimpleTranslationWorks(browser(), "en", "ja");
-}
-
 // Tests that translateStreaming() fails when the service crashes after the
 // first sentence.
 IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
@@ -1013,42 +979,6 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
             "ok");
 }
 
-// Tests the behavior of streaming translation.
-IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest, TranslateStreaming) {
-  MockComponentManager mock_component_manager(GetTempDir());
-  mock_component_manager.ExpectCallRegisterTranslateKitComponentAndInstall();
-  mock_component_manager.ExpectCallRegisterLanguagePackComponentAndInstall(
-      {LanguagePackKey::kEn_Ja});
-  NavigateToEmptyPage();
-
-  // Create a translator and call translateStreaming().
-  // The mock sentence splitter will split the input by ".".
-  // The mock translator will prepend "en to ja: " to each sentence.
-  // The streaming response will be concatenated with spaces in between.
-  // Confirms correctness of chunk content and the number of chunks streamed.
-  EXPECT_EQ(EvalJsCatchingError(R"(
-      const translator = await Translator.create({
-          sourceLanguage: 'en',
-          targetLanguage: 'ja',
-        });
-      const stream =
-          translator.translateStreaming('Sentence one. Sentence two.');
-      let result = '';
-      const chunks = [];
-      for await (const chunk of stream) {
-        result += chunk;
-        chunks.push(chunk);
-      }
-      if (chunks.length !== 2) return `Expected 2 chunks, got ${chunks.length}`;
-      if (chunks[0] !== 'en to ja: Sentence one')
-        return `Unexpected chunk 0: ${chunks[0]}`;
-      if (chunks[1] !== ' en to ja: Sentence two')
-        return `Unexpected chunk 1: ${chunks[1]}`;
-      return result;
-  )"),
-            "en to ja: Sentence one en to ja: Sentence two");
-}
-
 // Tests that unpaired UTF-16 surrogates are replaced with U+FFFD before
 // reaching the translation service.
 IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
@@ -1082,42 +1012,6 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
       return 'ok';
   )"),
             "ok");
-}
-
-// Tests the FIFO order of multiple parallel TranslateStreaming() invocations.
-IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest, MultipleStreamingCalls) {
-  MockComponentManager mock_component_manager(GetTempDir());
-  mock_component_manager.ExpectCallRegisterTranslateKitComponentAndInstall();
-  mock_component_manager.ExpectCallRegisterLanguagePackComponentAndInstall(
-      {LanguagePackKey::kEn_Ja});
-  NavigateToEmptyPage();
-
-  // Create one translator and call translateStreaming() multiple times in
-  // parallel. The results should be correct and not interfere with each other.
-  EXPECT_EQ(EvalJsCatchingError(R"(
-      const translator = await Translator.create({
-          sourceLanguage: 'en',
-          targetLanguage: 'ja',
-        });
-
-      async function streamAndCollect(input) {
-        const stream = translator.translateStreaming(input);
-        let result = '';
-        for await (const chunk of stream) {
-          result += chunk;
-        }
-        return result;
-      }
-
-      const results = await Promise.all([
-        streamAndCollect('First call. Sentence one.'),
-        streamAndCollect('Second call. Sentence two.'),
-      ]);
-
-      return results.join('|');
-  )"),
-            "en to ja: First call en to ja: Sentence one|en to ja: Second call "
-            "en to ja: Sentence two");
 }
 
 // Tests progress monitor behavior.
@@ -1522,64 +1416,6 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
   WaitForConsoleObserver(*console_observer);
 }
 
-// Tests that the browser process can handle the case that the frame is deleted
-// while creating a translator.
-// Flaky. See crbug.com/484300734
-#if defined(MEMORY_SANITIZER) || defined(UNDEFINED_SANITIZER)
-#define MAYBE_FrameDeletedWhileCreatingATranslator \
-  DISABLED_FrameDeletedWhileCreatingATranslator
-#else
-#define MAYBE_FrameDeletedWhileCreatingATranslator \
-  FrameDeletedWhileCreatingATranslator
-#endif
-IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
-                       MAYBE_FrameDeletedWhileCreatingATranslator) {
-  MockComponentManager mock_component_manager(GetTempDir());
-
-  base::RunLoop run_loop_for_register_translate_kit;
-  EXPECT_CALL(mock_component_manager, RegisterTranslateKitComponentImpl())
-      .WillOnce([&]() { run_loop_for_register_translate_kit.Quit(); });
-
-  base::RunLoop run_loop_for_register_language_pack;
-  EXPECT_CALL(mock_component_manager,
-              RegisterTranslateKitLanguagePackComponent(_))
-      .WillOnce([&](LanguagePackKey key) {
-        EXPECT_EQ(key, LanguagePackKey::kEn_Ja);
-        run_loop_for_register_language_pack.Quit();
-      });
-
-  NavigateToEmptyPage();
-
-  content::RenderFrameHost* iframe = CreateIframe();
-
-  // Create a translator in an iframe.
-  EXPECT_EQ(content::EvalJs(iframe, R"(
-      Translator.create({
-          sourceLanguage: 'en',
-          targetLanguage: 'ja',
-        });
-      'OK';
-    )")
-                .ExtractString(),
-            "OK");
-  // Wait until RegisterTranslateKitComponentImpl() is called.
-  run_loop_for_register_translate_kit.Run();
-  // Wait until RegisterTranslateKitLanguagePackComponent() is called.
-  run_loop_for_register_language_pack.Run();
-
-  // Deletes the iframe after the browser process receives the request.
-  EXPECT_TRUE(RemoveIframe());
-
-  // Install the mock TranslateKit component.
-  mock_component_manager.InstallMockTranslateKitComponent();
-  // Install the mock language pack.
-  mock_component_manager.InstallMockLanguagePack(LanguagePackKey::kEn_Ja);
-
-  // Test that Translator API works even after the frame requesting a translator
-  // is deleted.
-  TestSimpleTranslationWorks(browser(), "en", "ja");
-}
-
 // Tests that the service is terminated when the idle timeout is reached.
 IN_PROC_BROWSER_TEST_F(
     OnDeviceTranslationBrowserTest,
@@ -1592,8 +1428,8 @@ IN_PROC_BROWSER_TEST_F(
   NavigateToEmptyPage();
 
   url::Origin origin = embedded_https_test_server().GetOrigin();
-  auto* manager =
-      ServiceControllerManagerFactory::GetInstance()->Get(browser()->GetProfile());
+  auto* manager = ServiceControllerManagerFactory::GetInstance()->Get(
+      browser()->GetProfile());
   manager->SetServiceIdleTimeoutForTesting(origin, base::Microseconds(100));
 
   // Test that Translator API works.
@@ -1642,8 +1478,8 @@ IN_PROC_BROWSER_TEST_F(
   NavigateToEmptyPage();
   url::Origin origin = embedded_https_test_server().GetOrigin();
 
-  auto* manager =
-      ServiceControllerManagerFactory::GetInstance()->Get(browser()->GetProfile());
+  auto* manager = ServiceControllerManagerFactory::GetInstance()->Get(
+      browser()->GetProfile());
   manager->SetServiceIdleTimeoutForTesting(origin, base::Microseconds(100));
   content::RenderFrameHost* iframe = CreateIframe();
 
@@ -2203,8 +2039,8 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrossOriginBrowserTest,
   fake_installer_.InstallLanguagePackNow(LanguagePackKey::kEn_Ja);
   base::ScopedAllowBlockingForTesting allow_io;
   CHECK(base::CopyFile(GetMockLibraryPath(), fake_installer_.GetLibraryPath()));
-  auto* manager =
-      ServiceControllerManagerFactory::GetInstance()->Get(browser()->GetProfile());
+  auto* manager = ServiceControllerManagerFactory::GetInstance()->Get(
+      browser()->GetProfile());
   manager->SetInstallerForTesting(&fake_installer_);
   NavigateToTestPage(browser());
   size_t i = 0;

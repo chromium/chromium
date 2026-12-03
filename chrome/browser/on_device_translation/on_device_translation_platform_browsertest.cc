@@ -7,7 +7,11 @@
 // The tests use the production translation service, launched in its own
 // process with the mock TranslateKit library. Language packs come from
 // `BrowserTestInstaller`. By default, the library source is a fixed path to the
-// mock library so the library counts as installed from the start.
+// mock library so the library counts as installed from the start; on Android
+// builds that bundle the mock library,
+// `OnDeviceTranslationBundledLibraryBrowserTest` also exercises
+// `BundledLibrarySource` resolving the bundled `libtranslatekit.so` from the
+// APK.
 
 #include "chrome/browser/on_device_translation/on_device_translation_platform_browsertest.h"
 
@@ -22,6 +26,7 @@
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
 #include "base/strings/strcat.h"
+#include "base/strings/stringprintf.h"
 #include "base/test/run_until.h"
 #include "base/threading/thread_restrictions.h"
 #include "build/android_buildflags.h"
@@ -42,6 +47,7 @@
 #include "components/on_device_translation/service_controller_manager.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/network_service_instance.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -91,6 +97,10 @@ network::TestNetworkConnectionTracker& GetTestNetworkConnectionTracker() {
       std::unique_ptr<network::TestNetworkConnectionTracker>>
       tracker(network::TestNetworkConnectionTracker::CreateInstance());
   return **tracker;
+}
+
+GURL GetIframeUrl(size_t index) {
+  return GURL(base::StringPrintf("https://frame-%zu.test/frame.html", index));
 }
 
 }  // namespace
@@ -306,6 +316,45 @@ std::string OnDeviceTranslationPlatformBrowserTest::TranslateWithStartedCreate(
                 input));
 }
 
+std::unique_ptr<content::WebContentsConsoleObserver>
+OnDeviceTranslationPlatformBrowserTest::ObserveConsole(
+    std::string_view pattern) {
+  auto observer =
+      std::make_unique<content::WebContentsConsoleObserver>(GetWebContents());
+  observer->SetPattern(std::string(pattern));
+  return observer;
+}
+
+content::RenderFrameHost* OnDeviceTranslationPlatformBrowserTest::AddIframe(
+    size_t index) {
+  EXPECT_EQ(
+      EvalJsCatchingError(GetWebContents(), JsReplace(R"(
+        window._frames = window._frames || {};
+        const frame = document.createElement('iframe');
+        window._frames[$1] = frame;
+        frame.setAttribute('allow', 'translator');
+        const loaded = new Promise(resolve => {
+          frame.addEventListener('load', () => resolve('loaded'));
+        });
+        frame.src = $1;
+        document.body.appendChild(frame);
+        return await loaded;
+      )",
+                                                      GetIframeUrl(index))),
+      "loaded");
+  return content::ChildFrameAt(GetWebContents(), index);
+}
+
+void OnDeviceTranslationPlatformBrowserTest::RemoveIframe(size_t index) {
+  EXPECT_EQ(
+      EvalJsCatchingError(GetWebContents(), JsReplace(R"(
+        document.body.removeChild(window._frames[$1]);
+        return 'removed';
+      )",
+                                                      GetIframeUrl(index))),
+      "removed");
+}
+
 namespace {
 
 // Tests `availability()` before and after the language pack is installed.
@@ -367,6 +416,184 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
   installer().InstallLanguagePackNow(LanguagePackKey::kEn_Es);
   EXPECT_EQ(TranslateWithStartedCreate("hello"), "en to es: hello");
 }
+
+// Tests a language pack that lands while the service runs for another
+// language pair. The running service gets the new language pack.
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
+                       LanguagePackLandsWhileServiceRuns) {
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
+
+  installer().set_language_pack_behavior(LanguagePackBehavior::kWait);
+  StartCreate("en", "ja");
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return installer().requested_language_packs().size() == 2u; }));
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Ja);
+  EXPECT_EQ(TranslateWithStartedCreate("hello"), "en to ja: hello");
+
+  // The first translator still works.
+  EXPECT_EQ(EvalJsCatchingError(
+                GetWebContents(),
+                "return await window._translator.translate('again');"),
+            "en to es: again");
+}
+
+// Tests `translateStreaming()`. The mock library splits the input into
+// sentences at ".", and the translator streams one chunk per sentence.
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
+                       TranslateStreaming) {
+  EXPECT_EQ(EvalJsCatchingError(GetWebContents(), R"(
+      const translator = await Translator.create({
+        sourceLanguage: 'en',
+        targetLanguage: 'es',
+      });
+      const chunks = [];
+      for await (const chunk of
+                 translator.translateStreaming('Sentence one. Sentence two.')) {
+        chunks.push(chunk);
+      }
+      return chunks.join('|');
+  )"),
+            "en to es: Sentence one| en to es: Sentence two");
+}
+
+// Tests parallel `translateStreaming()` calls on one translator.
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
+                       ParallelStreamingCalls) {
+  EXPECT_EQ(EvalJsCatchingError(GetWebContents(), R"(
+      const translator = await Translator.create({
+        sourceLanguage: 'en',
+        targetLanguage: 'es',
+      });
+      async function collect(input) {
+        let result = '';
+        for await (const chunk of translator.translateStreaming(input)) {
+          result += chunk;
+        }
+        return result;
+      }
+      const results = await Promise.all([
+        collect('First call. Sentence one.'),
+        collect('Second call. Sentence two.'),
+      ]);
+      return results.join('|');
+  )"),
+            "en to es: First call en to es: Sentence one|"
+            "en to es: Second call en to es: Sentence two");
+}
+
+// Tests a translation that fails in the library.
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
+                       TranslationFailure) {
+  // "SIMULATE_ERROR" makes the mock library fail the translation.
+  EXPECT_EQ(CreateAndTranslate("en", "es", "SIMULATE_ERROR"),
+            "UnknownError: Other generic failures occurred.");
+  // The translator still works.
+  EXPECT_EQ(EvalJsCatchingError(
+                GetWebContents(),
+                "return await window._translator.translate('hello');"),
+            "en to es: hello");
+}
+
+// Tests that a new translator works after the translation service crashes.
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
+                       ServiceCrashWhileTranslating) {
+  // "CAUSE_CRASH" makes the mock library crash the service process.
+  EXPECT_EQ(CreateAndTranslate("en", "es", "CAUSE_CRASH"),
+            "UnknownError: Other generic failures occurred.");
+  EXPECT_EQ(EvalJsCatchingError(
+                GetWebContents(),
+                "return await window._translator.translate('hello');"),
+            "UnknownError: Other generic failures occurred.");
+
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
+}
+
+// Tests a failed language pack download, and a retry that succeeds.
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
+                       LanguagePackInstallFails) {
+  static constexpr char kCreateError[] =
+      "NotSupportedError: Unable to create translator for the given source and "
+      "target language.";
+  installer().set_language_pack_behavior(LanguagePackBehavior::kFail);
+  std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
+      ObserveConsole("Failed to download the language pack.");
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), kCreateError);
+  EXPECT_TRUE(console_observer->Wait());
+  EXPECT_EQ(GetAvailability("en", "es"), "downloadable");
+
+  // The next `create()` asks for the language pack again.
+  installer().set_language_pack_behavior(LanguagePackBehavior::kInstall);
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
+  EXPECT_THAT(installer().requested_language_packs(),
+              ElementsAre(LanguagePackKey::kEn_Es, LanguagePackKey::kEn_Es));
+}
+
+// Tests that if an iframe is removed while `create()` is waiting for a
+// language pack to download, the pack still finishes installing and can be
+// used by another origin without downloading again.
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
+                       FrameRemovedWhileCreateWaitsForLanguagePack) {
+  installer().set_language_pack_behavior(LanguagePackBehavior::kWait);
+  StartCreate("en", "es", AddIframe(0));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !installer().requested_language_packs().empty(); }));
+  RemoveIframe(0);
+
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Es);
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
+  EXPECT_THAT(installer().requested_language_packs(),
+              ElementsAre(LanguagePackKey::kEn_Es));
+}
+
+// Tests that two `create()` calls for one language pair share one download.
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
+                       ConcurrentCreatesShareOneDownload) {
+  installer().set_language_pack_behavior(LanguagePackBehavior::kWait);
+  content::RenderFrameHost* frame = AddIframe(0);
+  StartCreate("en", "es");
+  // `create()` consumes the frame tree's transient user activation after an
+  // async availability check, and the `LocalFrameHost` consume IPC is
+  // unordered with respect to `TranslationManager::CreateTranslator()`. Wait
+  // for both to reach the browser before granting a fresh activation to
+  // `frame`.
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !installer().requested_language_packs().empty() &&
+           !GetWebContents()
+                ->GetPrimaryMainFrame()
+                ->HasTransientUserActivation();
+  }));
+  StartCreate("en", "es", frame);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return installer().install_request_count() >= 2u; }));
+
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Es);
+  EXPECT_EQ(TranslateWithStartedCreate("hello"), "en to es: hello");
+  EXPECT_EQ(EvalJsCatchingError(frame,
+                                "return await (await window._createPromise)"
+                                ".translate('world');"),
+            "en to es: world");
+  EXPECT_THAT(installer().requested_language_packs(),
+              ElementsAre(LanguagePackKey::kEn_Es));
+}
+
+#if defined(TRANSLATE_KIT_ANDROID_USE_MOCK_LIBRARY)
+// Tests `BundledLibrarySource` resolving the bundled `libtranslatekit.so` from
+// the APK and running end-to-end translation in the sandboxed service.
+class OnDeviceTranslationBundledLibraryBrowserTest
+    : public OnDeviceTranslationPlatformBrowserTest {
+ protected:
+  std::unique_ptr<TranslateKitLibrarySource> CreateLibrarySource() override {
+    return TranslateKitLibrarySource::Create();
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBundledLibraryBrowserTest,
+                       CreateAndTranslate) {
+  EXPECT_EQ(GetAvailability("en", "es"), "downloadable");
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
+  EXPECT_EQ(GetAvailability("en", "es"), "available");
+}
+#endif  // defined(TRANSLATE_KIT_ANDROID_USE_MOCK_LIBRARY)
 
 }  // namespace
 
