@@ -15,11 +15,14 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "content/browser/navigation_subresource_loader_params.h"
+#include "content/browser/process_lock.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
+#include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/service_worker/embedded_worker_test_helper.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
 #include "content/browser/service_worker/service_worker_main_resource_handle.h"
@@ -32,6 +35,10 @@
 #include "content/browser/worker_host/worker_util.h"
 #include "content/common/features.h"
 #include "content/public/browser/shared_worker_instance.h"
+#include "content/public/browser/site_isolation_policy.h"
+#include "content/public/common/content_client.h"
+#include "content/public/common/content_features.h"
+#include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/test_browser_context.h"
@@ -46,6 +53,7 @@
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/not_implemented_url_loader_factory.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
+#include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/parsed_headers.mojom.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "services/network/test/client_security_state_builder.h"
@@ -1426,5 +1434,233 @@ TEST_F(SharedWorkerHostStartupWatchdogTest, StoppedOnHostDestruction) {
   log.StopCapturingLogs();
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+namespace {
+
+class NoStrictSiteIsolationBrowserClient : public TestContentBrowserClient {
+ public:
+  bool ShouldEnableStrictSiteIsolation() override { return false; }
+};
+
+class ScopedBrowserClient {
+ public:
+  explicit ScopedBrowserClient(ContentBrowserClient* client)
+      : previous_client_(SetBrowserClientForTesting(client)) {}
+  ~ScopedBrowserClient() { SetBrowserClientForTesting(previous_client_); }
+
+ private:
+  raw_ptr<ContentBrowserClient> previous_client_;
+};
+
+}  // namespace
+
+TEST_F(
+    SharedWorkerHostTest,
+    CreateNetworkFactoryParamsForSubresources_UnlockedProcessRestrictsOriginLock) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->RemoveSwitch(
+      switches::kSitePerProcess);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kDefaultSiteInstanceGroups},
+      /*disabled_features=*/{features::kOriginKeyedProcessesByDefault,
+                             features::kStrictOriginIsolation});
+  NoStrictSiteIsolationBrowserClient browser_client;
+  ScopedBrowserClient scoped_browser_client(&browser_client);
+
+  ASSERT_FALSE(SiteIsolationPolicy::UseDedicatedProcessesForAllSites());
+
+  auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
+  const GURL kIsolatedSiteUrl("https://isolated.example.com/");
+  const url::Origin kIsolatedOrigin = url::Origin::Create(kIsolatedSiteUrl);
+  policy->AddFutureIsolatedOrigins(
+      {kIsolatedOrigin}, ChildProcessSecurityPolicy::IsolatedOriginSource::TEST,
+      &browser_context_);
+
+  // Allocate an unlocked default-group SiteInstance and process.
+  scoped_refptr<SiteInstanceImpl> unlocked_si =
+      SiteInstanceImpl::CreateForTesting(&browser_context_,
+                                         GURL("https://other.example.com/"));
+  RenderProcessHost* unlocked_rph = unlocked_si->GetOrCreateProcessForTesting();
+  ASSERT_TRUE(unlocked_rph->Init());
+  ASSERT_FALSE(unlocked_rph->GetProcessLock().IsLockedToSite());
+  ASSERT_FALSE(
+      policy->CanCommitNewOrigin(unlocked_rph->GetID(), kIsolatedOrigin));
+
+  // Allocate a locked SiteInstance and process for `kIsolatedOrigin`.
+  scoped_refptr<SiteInstanceImpl> locked_si =
+      SiteInstanceImpl::CreateForTesting(&browser_context_, kIsolatedSiteUrl);
+  RenderProcessHost* locked_rph = locked_si->GetOrCreateProcessForTesting();
+  ASSERT_TRUE(locked_rph->Init());
+  ASSERT_TRUE(locked_rph->GetProcessLock().IsLockedToSite());
+  ASSERT_TRUE(policy->CanCommitNewOrigin(locked_rph->GetID(), kIsolatedOrigin));
+
+  const GURL kDataWorkerUrl("data:text/javascript,");
+  blink::StorageKey creator_storage_key =
+      blink::StorageKey::CreateFirstParty(kIsolatedOrigin);
+
+  // 1. Whether `is_opaque_origin_enabled` is false or true, a host bound to an
+  // unlocked process without access to `kIsolatedOrigin` must clamp the
+  // subresource factory's initiator lock and IsolationInfo to a precursorless
+  // opaque origin, require cross-site cookie semantics, and clear
+  // `SiteForCookies`.
+  for (bool is_opaque_origin_enabled : {false, true}) {
+    blink::StorageKey worker_storage_key = CalculateWorkerStorageKey(
+        kDataWorkerUrl, creator_storage_key, is_opaque_origin_enabled);
+    url::Origin renderer_origin = CalculateWorkerRendererOrigin(
+        kDataWorkerUrl, worker_storage_key, is_opaque_origin_enabled);
+    SharedWorkerInstance unlocked_instance(
+        kDataWorkerUrl, blink::mojom::ScriptType::kModule,
+        network::mojom::CredentialsMode::kSameOrigin, "unlocked-worker",
+        creator_storage_key, worker_storage_key, renderer_origin,
+        blink::mojom::SharedWorkerCreationContextType::kSecure,
+        blink::mojom::SharedWorkerSameSiteCookies::kAll,
+        /*extended_lifetime=*/false,
+        network::PermissionsPolicyFeaturesBitset());
+    auto unlocked_host = std::make_unique<SharedWorkerHost>(
+        &service_, unlocked_instance, unlocked_si,
+        std::vector<network::mojom::ContentSecurityPolicyPtr>(),
+        base::MakeRefCounted<PolicyContainerHost>(),
+        net::StorageAccessApiStatus::kNone);
+    unlocked_host->set_client_security_state_for_testing(
+        network::mojom::ClientSecurityState::New());
+
+    network::mojom::URLLoaderFactoryParamsPtr unlocked_params =
+        unlocked_host->CreateNetworkFactoryParamsForSubresources();
+    ASSERT_TRUE(unlocked_params->request_initiator_origin_lock.has_value());
+    EXPECT_TRUE(unlocked_params->request_initiator_origin_lock->opaque());
+    EXPECT_FALSE(unlocked_params->request_initiator_origin_lock
+                     ->GetTupleOrPrecursorTupleIfOpaque()
+                     .IsValid());
+    EXPECT_TRUE(unlocked_params->require_cross_site_request_for_cookies);
+    EXPECT_TRUE(unlocked_params->isolation_info.site_for_cookies().IsNull());
+    ASSERT_TRUE(unlocked_params->isolation_info.top_frame_origin().has_value());
+    EXPECT_TRUE(unlocked_params->isolation_info.top_frame_origin()->opaque());
+    ASSERT_TRUE(unlocked_params->isolation_info.frame_origin().has_value());
+    EXPECT_TRUE(unlocked_params->isolation_info.frame_origin()->opaque());
+    EXPECT_TRUE(
+        unlocked_params->isolation_info.network_isolation_key().IsTransient());
+    EXPECT_TRUE(unlocked_host->GetWorkerStorageKey().origin().opaque());
+    EXPECT_FALSE(unlocked_host->GetWorkerStorageKey()
+                     .origin()
+                     .GetTupleOrPrecursorTupleIfOpaque()
+                     .IsValid());
+  }
+
+  // 2. Positive control: when the host runs in a process locked to
+  // `kIsolatedOrigin`, `request_initiator_origin_lock` stays `kIsolatedOrigin`
+  // so module worker static imports continue to work.
+  blink::StorageKey default_worker_storage_key = CalculateWorkerStorageKey(
+      kDataWorkerUrl, creator_storage_key, /*is_opaque_origin_enabled=*/true);
+  url::Origin default_renderer_origin =
+      CalculateWorkerRendererOrigin(kDataWorkerUrl, default_worker_storage_key,
+                                    /*is_opaque_origin_enabled=*/true);
+  SharedWorkerInstance locked_instance(
+      kDataWorkerUrl, blink::mojom::ScriptType::kModule,
+      network::mojom::CredentialsMode::kSameOrigin, "locked-worker",
+      creator_storage_key, default_worker_storage_key, default_renderer_origin,
+      blink::mojom::SharedWorkerCreationContextType::kSecure,
+      blink::mojom::SharedWorkerSameSiteCookies::kAll,
+      /*extended_lifetime=*/false, network::PermissionsPolicyFeaturesBitset());
+  auto locked_host = std::make_unique<SharedWorkerHost>(
+      &service_, locked_instance, locked_si,
+      std::vector<network::mojom::ContentSecurityPolicyPtr>(),
+      base::MakeRefCounted<PolicyContainerHost>(),
+      net::StorageAccessApiStatus::kNone);
+  locked_host->set_client_security_state_for_testing(
+      network::mojom::ClientSecurityState::New());
+
+  network::mojom::URLLoaderFactoryParamsPtr locked_params =
+      locked_host->CreateNetworkFactoryParamsForSubresources();
+  EXPECT_EQ(locked_params->request_initiator_origin_lock, kIsolatedOrigin);
+  EXPECT_FALSE(locked_params->require_cross_site_request_for_cookies);
+}
+
+TEST_F(SharedWorkerHostTest, Start_UnlockedProcessRestrictsCapabilities) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->RemoveSwitch(
+      switches::kSitePerProcess);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kDefaultSiteInstanceGroups},
+      /*disabled_features=*/{features::kOriginKeyedProcessesByDefault,
+                             features::kStrictOriginIsolation});
+  NoStrictSiteIsolationBrowserClient browser_client;
+  ScopedBrowserClient scoped_browser_client(&browser_client);
+  SiteIsolationPolicy::DisableFlagCachingForTesting();
+
+  ASSERT_FALSE(SiteIsolationPolicy::UseDedicatedProcessesForAllSites());
+
+  auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
+  const GURL kIsolatedSiteUrl("https://isolated.example.com/");
+  const url::Origin kIsolatedOrigin = url::Origin::Create(kIsolatedSiteUrl);
+  policy->AddFutureIsolatedOrigins(
+      {kIsolatedOrigin}, ChildProcessSecurityPolicy::IsolatedOriginSource::TEST,
+      &browser_context_);
+
+  scoped_refptr<SiteInstanceImpl> unlocked_si =
+      SiteInstanceImpl::CreateForTesting(&browser_context_,
+                                         GURL("https://other.example.com/"));
+  RenderProcessHost* unlocked_rph = unlocked_si->GetOrCreateProcessForTesting();
+  ASSERT_TRUE(unlocked_rph->Init());
+  ASSERT_FALSE(unlocked_rph->GetProcessLock().IsLockedToSite());
+  ASSERT_FALSE(
+      policy->CanCommitNewOrigin(unlocked_rph->GetID(), kIsolatedOrigin));
+
+  const GURL kDataWorkerUrl("data:text/javascript,");
+  blink::StorageKey creator_storage_key =
+      blink::StorageKey::CreateFirstParty(kIsolatedOrigin);
+  blink::StorageKey worker_storage_key = CalculateWorkerStorageKey(
+      kDataWorkerUrl, creator_storage_key, /*is_opaque_origin_enabled=*/true);
+  url::Origin renderer_origin = CalculateWorkerRendererOrigin(
+      kDataWorkerUrl, worker_storage_key, /*is_opaque_origin_enabled=*/true);
+  SharedWorkerInstance instance(
+      kDataWorkerUrl, blink::mojom::ScriptType::kClassic,
+      network::mojom::CredentialsMode::kSameOrigin, "restricted-worker",
+      creator_storage_key, worker_storage_key, renderer_origin,
+      blink::mojom::SharedWorkerCreationContextType::kSecure,
+      blink::mojom::SharedWorkerSameSiteCookies::kAll,
+      /*extended_lifetime=*/false, network::PermissionsPolicyFeaturesBitset());
+  auto host = std::make_unique<SharedWorkerHost>(
+      &service_, instance, unlocked_si,
+      std::vector<network::mojom::ContentSecurityPolicyPtr>(),
+      base::MakeRefCounted<PolicyContainerHost>(),
+      net::StorageAccessApiStatus::kNone);
+  host->set_client_security_state_for_testing(
+      network::mojom::ClientSecurityState::New());
+
+  EXPECT_TRUE(host->ShouldRestrictCreatorOriginForProcess());
+  EXPECT_TRUE(host->RequiresCrossSiteRequestForCookies());
+  net::IsolationInfo ws_isolation_info =
+      host->ComputeIsolationInfoForNetworkRequest(
+          /*is_websocket_request=*/true);
+  EXPECT_TRUE(ws_isolation_info.site_for_cookies().IsNull());
+  EXPECT_TRUE(ws_isolation_info.network_isolation_key().IsTransient());
+
+  mojo::PendingRemote<blink::mojom::SharedWorkerFactory> factory;
+  MockSharedWorkerFactory factory_impl(
+      factory.InitWithNewPipeAndPassReceiver());
+  auto response_head = network::mojom::URLResponseHead::New();
+  response_head->parsed_headers = network::mojom::ParsedHeaders::New();
+  std::ignore = response_head->cache_storage_side_data_writer
+                    .InitWithNewPipeAndPassReceiver();
+
+  StartWorker(host.get(), std::move(factory), kDataWorkerUrl,
+              std::move(response_head));
+  EXPECT_FALSE(HasServiceWorkerHandle(host.get()));
+  base::RunLoop().RunUntilIdle();
+
+  mojo::Remote<blink::mojom::SharedWorkerHost> worker_host;
+  mojo::PendingReceiver<blink::mojom::SharedWorker> worker_receiver;
+  blink::mojom::WorkerMainScriptLoadParamsPtr main_script_load_params;
+  EXPECT_TRUE(factory_impl.CheckReceivedCreateSharedWorker(
+      host->instance().url(), host->instance().name(),
+      host->content_security_policies(), &worker_host, &worker_receiver,
+      &main_script_load_params));
+  ASSERT_TRUE(main_script_load_params);
+  ASSERT_TRUE(main_script_load_params->response_head);
+  EXPECT_FALSE(main_script_load_params->response_head
+                   ->cache_storage_side_data_writer.is_valid());
+}
 
 }  // namespace content

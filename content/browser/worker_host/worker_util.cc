@@ -9,9 +9,13 @@
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
+#include "content/browser/process_lock.h"
+#include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/common/features.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/content_browser_client.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/shared_cors_origin_access_list.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
@@ -28,6 +32,9 @@
 #include "url/url_util.h"
 
 namespace content {
+
+BASE_FEATURE(kSharedWorkerSiteInstanceFromCreatorOrigin,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 blink::StorageKey DeriveOpaqueStorageKey(const blink::StorageKey& storage_key) {
   url::Origin opaque_origin = storage_key.origin().DeriveNewOpaqueOrigin();
@@ -251,6 +258,45 @@ bool IsCrossOriginWorkerResponseAllowed(
   }
   return !base::FeatureList::IsEnabled(
       features::kEnforceWorkerScriptSameOriginCheck);
+}
+
+std::optional<url::Origin> GetNonOpaqueOrPrecursorOrigin(
+    const url::Origin& origin) {
+  if (!origin.opaque()) {
+    if (origin.scheme() == url::kDataScheme) {
+      return std::nullopt;
+    }
+    return origin;
+  }
+  const url::SchemeHostPort& precursor =
+      origin.GetTupleOrPrecursorTupleIfOpaque();
+  if (!precursor.IsValid() || precursor.scheme() == url::kDataScheme) {
+    return std::nullopt;
+  }
+  return url::Origin::CreateFromNormalizedTuple(
+      precursor.scheme(), precursor.host(), precursor.port());
+}
+
+bool CanWorkerProcessHostOrigin(RenderProcessHost* process_host,
+                                const url::Origin& origin) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
+  CHECK(process_host, base::NotFatalUntil::M160);
+  auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
+  const ChildProcessId process_id = process_host->GetID();
+  const ProcessLock process_lock = policy->GetProcessLock(process_id);
+  if (process_lock.is_invalid()) {
+    return false;
+  }
+  const std::optional<url::Origin> non_opaque_origin =
+      GetNonOpaqueOrPrecursorOrigin(origin);
+  if (!non_opaque_origin.has_value()) {
+    return true;
+  }
+  if (process_lock.is_sandboxed() || process_lock.is_pdf() ||
+      (process_lock.AllowsAnySite() && process_lock.is_unused())) {
+    return false;
+  }
+  return policy->CanCommitNewOrigin(process_id, *non_opaque_origin);
 }
 
 }  // namespace content

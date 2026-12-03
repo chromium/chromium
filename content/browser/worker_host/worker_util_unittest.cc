@@ -9,11 +9,23 @@
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/unguessable_token.h"
+#include "content/browser/embedder_isolation_info.h"
+#include "content/browser/process_lock.h"
+#include "content/browser/renderer_host/render_process_host_impl.h"
+#include "content/browser/security/cpsp/child_process_security_policy_impl.h"
+#include "content/browser/site_instance_impl.h"
+#include "content/browser/url_info.h"
 #include "content/common/features.h"
 #include "content/public/browser/cors_origin_pattern_setter.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/browser/site_isolation_policy.h"
+#include "content/public/common/content_client.h"
+#include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/test_browser_context.h"
+#include "content/public/test/test_content_browser_client.h"
 #include "net/base/schemeful_site.h"
 #include "services/network/public/mojom/cors_origin_pattern.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -361,6 +373,108 @@ TEST_F(CrossOriginWorkerUtilTest,
   EXPECT_TRUE(IsCrossOriginWorkerResponseAllowed(
       kOriginA, kScriptA, kScriptB, {.was_fetched_via_service_worker = true},
       &browser_context_));
+}
+
+TEST(WorkerUtilTest, GetNonOpaqueOrPrecursorOrigin) {
+  const url::Origin kHttpsOrigin =
+      url::Origin::Create(GURL("https://example.com:8443/app"));
+  EXPECT_EQ(GetNonOpaqueOrPrecursorOrigin(kHttpsOrigin), kHttpsOrigin);
+
+  // An opaque origin derived from an HTTPS origin resolves to its precursor.
+  const url::Origin kOpaqueWithPrecursor = kHttpsOrigin.DeriveNewOpaqueOrigin();
+  EXPECT_EQ(GetNonOpaqueOrPrecursorOrigin(kOpaqueWithPrecursor), kHttpsOrigin);
+
+  // A precursorless opaque origin (and a data: origin) has no hostable tuple.
+  const url::Origin kPrecursorlessOpaque;
+  EXPECT_FALSE(GetNonOpaqueOrPrecursorOrigin(kPrecursorlessOpaque).has_value());
+  const url::Origin kDataOrigin =
+      url::Origin::Create(GURL("data:text/javascript,"));
+  EXPECT_FALSE(GetNonOpaqueOrPrecursorOrigin(kDataOrigin).has_value());
+}
+
+TEST(WorkerUtilTest, CanWorkerProcessHostOrigin) {
+  BrowserTaskEnvironment task_environment;
+  TestBrowserContext browser_context;
+  MockRenderProcessHostFactory mock_rph_factory;
+  RenderProcessHostImpl::set_render_process_host_factory_for_testing(
+      &mock_rph_factory);
+  const GURL kTargetUrl("https://target.example.com/");
+  const url::Origin kTargetOrigin = url::Origin::Create(kTargetUrl);
+  const url::Origin kOtherOrigin =
+      url::Origin::Create(GURL("https://other.example.org/"));
+
+  // 1. A process locked to `kTargetOrigin` can host `kTargetOrigin` and its
+  // opaque precursor, as well as precursorless opaque origins, but not
+  // `kOtherOrigin`.
+  scoped_refptr<SiteInstanceImpl> locked_si =
+      SiteInstanceImpl::CreateForUrlInfo(
+          &browser_context, UrlInfo::CreateForTesting(kTargetUrl),
+          /*is_guest=*/false, /*is_fenced=*/false,
+          /*is_fixed_storage_partition=*/false);
+  RenderProcessHost* locked_rph = locked_si->GetOrCreateProcessForTesting();
+  ASSERT_TRUE(locked_rph->Init());
+  if (locked_rph->GetProcessLock().IsLockedToSite()) {
+    EXPECT_TRUE(CanWorkerProcessHostOrigin(locked_rph, kTargetOrigin));
+    EXPECT_TRUE(CanWorkerProcessHostOrigin(
+        locked_rph, kTargetOrigin.DeriveNewOpaqueOrigin()));
+    EXPECT_FALSE(CanWorkerProcessHostOrigin(locked_rph, kOtherOrigin));
+  }
+  EXPECT_TRUE(CanWorkerProcessHostOrigin(locked_rph, url::Origin()));
+
+  // 2. Sandboxed processes cannot host non-opaque origins or their precursors.
+  scoped_refptr<SiteInstanceImpl> sandboxed_si =
+      SiteInstanceImpl::CreateForUrlInfo(
+          &browser_context, UrlInfo(UrlInfoInit(kTargetUrl).WithSandbox(true)),
+          /*is_guest=*/false, /*is_fenced=*/false,
+          /*is_fixed_storage_partition=*/false);
+  RenderProcessHost* sandboxed_rph =
+      sandboxed_si->GetOrCreateProcessForTesting();
+  ASSERT_TRUE(sandboxed_rph->Init());
+  ASSERT_TRUE(sandboxed_rph->GetProcessLock().is_sandboxed());
+  EXPECT_FALSE(CanWorkerProcessHostOrigin(sandboxed_rph, kTargetOrigin));
+  EXPECT_FALSE(CanWorkerProcessHostOrigin(
+      sandboxed_rph, kTargetOrigin.DeriveNewOpaqueOrigin()));
+  EXPECT_TRUE(CanWorkerProcessHostOrigin(sandboxed_rph, url::Origin()));
+
+  // 3. PDF processes cannot host non-opaque origins or their precursors.
+  scoped_refptr<SiteInstanceImpl> pdf_si = SiteInstanceImpl::CreateForUrlInfo(
+      &browser_context,
+      UrlInfo(UrlInfoInit(kTargetUrl)
+                  .WithEmbedderIsolationInfo(
+                      EmbedderIsolationInfo::CreateForPdf())),
+      /*is_guest=*/false, /*is_fenced=*/false,
+      /*is_fixed_storage_partition=*/false);
+  RenderProcessHost* pdf_rph = pdf_si->GetOrCreateProcessForTesting();
+  ASSERT_TRUE(pdf_rph->Init());
+  ASSERT_TRUE(pdf_rph->GetProcessLock().is_pdf());
+  EXPECT_FALSE(CanWorkerProcessHostOrigin(pdf_rph, kTargetOrigin));
+  EXPECT_TRUE(CanWorkerProcessHostOrigin(pdf_rph, url::Origin()));
+
+  // 4. An unused allows-any-site process (under partial Site Isolation) must
+  // not be treated as eligible to host a creator origin.
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->RemoveSwitch(
+      switches::kSitePerProcess);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kDefaultSiteInstanceGroups);
+  class NoStrictSiteIsolationClient : public TestContentBrowserClient {
+   public:
+    bool ShouldEnableStrictSiteIsolation() override { return false; }
+  } no_strict_client;
+  ContentBrowserClient* prev_client =
+      SetBrowserClientForTesting(&no_strict_client);
+  SiteIsolationPolicy::DisableFlagCachingForTesting();
+
+  scoped_refptr<SiteInstanceImpl> unused_si =
+      SiteInstanceImpl::Create(&browser_context);
+  RenderProcessHost* unused_rph = unused_si->GetOrCreateProcessForTesting();
+  ASSERT_TRUE(unused_rph->Init());
+  EXPECT_TRUE(unused_rph->GetProcessLock().AllowsAnySite());
+  EXPECT_TRUE(unused_rph->GetProcessLock().is_unused());
+  EXPECT_FALSE(CanWorkerProcessHostOrigin(unused_rph, kTargetOrigin));
+
+  SetBrowserClientForTesting(prev_client);
+  RenderProcessHostImpl::set_render_process_host_factory_for_testing(nullptr);
 }
 
 }  // namespace content

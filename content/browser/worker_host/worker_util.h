@@ -4,6 +4,9 @@
 #ifndef CONTENT_BROWSER_WORKER_HOST_WORKER_UTIL_H_
 #define CONTENT_BROWSER_WORKER_HOST_WORKER_UTIL_H_
 
+#include <optional>
+
+#include "base/feature_list.h"
 #include "content/common/content_export.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "url/gurl.h"
@@ -16,7 +19,13 @@ struct WebPreferences;
 namespace content {
 
 class BrowserContext;
+class RenderProcessHost;
 
+// Preserves the creator's origin and BrowsingInstance process-isolation state
+// when allocating non-cross-origin-isolated SharedWorker SiteInstances, and
+// verifies worker process eligibility before locking subresource factories to
+// the creator's origin.
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kSharedWorkerSiteInstanceFromCreatorOrigin);
 // Returns the StorageKey that should be used for a worker (dedicated or shared)
 // with the given `script_url`.
 //
@@ -114,6 +123,19 @@ CONTENT_EXPORT bool IsCrossOriginWorkerResponseAllowed(
     const GURL& final_response_url,
     const CrossOriginWorkerResponseOptions& options,
     BrowserContext* browser_context);
+
+// Returns `origin` if non-opaque (excluding non-standard data: origins), an
+// origin constructed from `origin`'s precursor tuple if `origin` is opaque with
+// a valid precursor, or `std::nullopt` if `origin` has no non-data tuple.
+CONTENT_EXPORT std::optional<url::Origin> GetNonOpaqueOrPrecursorOrigin(
+    const url::Origin& origin);
+
+// Returns true if `process_host` has a valid ProcessLock and is permitted by
+// ChildProcessSecurityPolicy (excluding sandboxed, PDF, and unused
+// allows-any-site locks) to commit `origin` (or its precursor when `origin` is
+// opaque). Must be called on the UI thread.
+CONTENT_EXPORT bool CanWorkerProcessHostOrigin(RenderProcessHost* process_host,
+                                               const url::Origin& origin);
 
 }  // namespace content
 
