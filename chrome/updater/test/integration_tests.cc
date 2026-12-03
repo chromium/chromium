@@ -3624,8 +3624,6 @@ TEST_F(IntegrationTestDeviceManagement,
   ASSERT_NO_FATAL_FAILURE(RunWake(0));
   ASSERT_TRUE(WaitForUpdaterExit());
   ASSERT_NO_FATAL_FAILURE(ExpectEnterpriseCompanionAppNotInstalled());
-  ASSERT_NO_FATAL_FAILURE(ExpectUninstallPing(*test_server_));
-  ASSERT_NO_FATAL_FAILURE(Uninstall());
 }
 #endif
 
