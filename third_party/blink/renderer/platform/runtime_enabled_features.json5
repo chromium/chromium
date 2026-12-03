@@ -2113,6 +2113,7 @@
       // Ignore the stylesheet encoding when parsing URLs, always using UTF-8.
       // See crbug.com/1485525.
       name: "CSSParserIgnoreCharsetForURLs",
+      status: "stable",
     },
     {
       // Support `polygon(round <length>, ...)` per CSS Shapes Level 1.

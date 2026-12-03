@@ -159,12 +159,9 @@ CSSParserContext::CSSParserContext(
       referrer_(referrer),
       is_html_document_(is_html_document),
       secure_context_mode_(secure_context_mode),
+      charset_(charset),
       document_(use_counter_document),
-      resource_fetch_restriction_(resource_fetch_restriction) {
-  if (!RuntimeEnabledFeatures::CSSParserIgnoreCharsetForURLsEnabled()) {
-    charset_ = charset;
-  }
-}
+      resource_fetch_restriction_(resource_fetch_restriction) {}
 
 bool CSSParserContext::operator==(const CSSParserContext& other) const {
   return base_url_ == other.base_url_ && origin_clean_ == other.origin_clean_ &&
@@ -211,7 +208,8 @@ KURL CSSParserContext::CompleteURL(const String& url) const {
   if (url.IsNull()) {
     return KURL();
   }
-  if (!Charset().IsValid()) {
+  if (RuntimeEnabledFeatures::CSSParserIgnoreCharsetForURLsEnabled() ||
+      !Charset().IsValid()) {
     return KURL(BaseURL(), url);
   }
   return KURL(BaseURL(), url, Charset());
