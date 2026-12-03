@@ -13,6 +13,7 @@
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/test/with_feature_override.h"
 #include "services/device/generic_sensor/absolute_orientation_euler_angles_fusion_algorithm_using_accelerometer_and_magnetometer.h"
 #include "services/device/generic_sensor/fake_platform_sensor_and_provider.h"
 #include "services/device/generic_sensor/generic_sensor_consts.h"
@@ -20,6 +21,7 @@
 #include "services/device/generic_sensor/platform_sensor.h"
 #include "services/device/generic_sensor/platform_sensor_fusion_algorithm.h"
 #include "services/device/generic_sensor/platform_sensor_provider.h"
+#include "services/device/public/cpp/device_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -126,9 +128,11 @@ class CustomizableFusionAlgorithm : public PlatformSensorFusionAlgorithm {
 
 }  // namespace
 
-class PlatformSensorFusionTest : public testing::Test {
+class PlatformSensorFusionTest : public base::test::WithFeatureOverride,
+                                 public testing::Test {
  public:
-  PlatformSensorFusionTest() {
+  PlatformSensorFusionTest()
+      : base::test::WithFeatureOverride(features::kSensorsOverMojo) {
     provider_ = std::make_unique<NiceMock<FakePlatformSensorProvider>>();
   }
 
@@ -183,7 +187,7 @@ class PlatformSensorFusionTest : public testing::Test {
 // The following code tests creating a fusion sensor that needs one source
 // sensor.
 
-TEST_F(PlatformSensorFusionTest, SourceSensorAlreadyExists) {
+TEST_P(PlatformSensorFusionTest, SourceSensorAlreadyExists) {
   EXPECT_FALSE(provider_->GetSensor(SensorType::ACCELEROMETER));
   CreateAccelerometer();
   // Now the source sensor already exists.
@@ -194,7 +198,7 @@ TEST_F(PlatformSensorFusionTest, SourceSensorAlreadyExists) {
   EXPECT_EQ(SensorType::LINEAR_ACCELERATION, fusion_sensor_->GetType());
 }
 
-TEST_F(PlatformSensorFusionTest, SourceSensorWorksSeparately) {
+TEST_P(PlatformSensorFusionTest, SourceSensorWorksSeparately) {
   CreateAccelerometer();
   EXPECT_TRUE(accelerometer_);
   EXPECT_FALSE(accelerometer_->IsActiveForTesting());
@@ -239,7 +243,7 @@ void CheckConfigsCountForClient(const scoped_refptr<PlatformSensor>& sensor,
 
 }  // namespace
 
-TEST_F(PlatformSensorFusionTest, SourceSensorDoesNotKeepOutdatedConfigs) {
+TEST_P(PlatformSensorFusionTest, SourceSensorDoesNotKeepOutdatedConfigs) {
   CreateAccelerometer();
   EXPECT_TRUE(accelerometer_);
 
@@ -273,7 +277,7 @@ TEST_F(PlatformSensorFusionTest, SourceSensorDoesNotKeepOutdatedConfigs) {
   CheckConfigsCountForClient(accelerometer_, fusion_sensor_.get(), 0u);
 }
 
-TEST_F(PlatformSensorFusionTest, AllSourceSensorsStoppedOnSingleSourceFailure) {
+TEST_P(PlatformSensorFusionTest, AllSourceSensorsStoppedOnSingleSourceFailure) {
   CreateAccelerometer();
   EXPECT_TRUE(accelerometer_);
 
@@ -297,7 +301,7 @@ TEST_F(PlatformSensorFusionTest, AllSourceSensorsStoppedOnSingleSourceFailure) {
   EXPECT_FALSE(magnetometer_->IsActiveForTesting());
 }
 
-TEST_F(PlatformSensorFusionTest, SourceSensorNeedsToBeCreated) {
+TEST_P(PlatformSensorFusionTest, SourceSensorNeedsToBeCreated) {
   EXPECT_FALSE(provider_->GetSensor(SensorType::ACCELEROMETER));
 
   CreateLinearAccelerationFusionSensor();
@@ -305,7 +309,7 @@ TEST_F(PlatformSensorFusionTest, SourceSensorNeedsToBeCreated) {
   EXPECT_EQ(SensorType::LINEAR_ACCELERATION, fusion_sensor_->GetType());
 }
 
-TEST_F(PlatformSensorFusionTest, SourceSensorIsNotAvailable) {
+TEST_P(PlatformSensorFusionTest, SourceSensorIsNotAvailable) {
   // Accelerometer is not available.
   ON_CALL(*provider_, CreateSensorInternal(SensorType::ACCELEROMETER, _))
       .WillByDefault(
@@ -321,7 +325,7 @@ TEST_F(PlatformSensorFusionTest, SourceSensorIsNotAvailable) {
 // The following code tests creating a fusion sensor that needs two source
 // sensors.
 
-TEST_F(PlatformSensorFusionTest, BothSourceSensorsAlreadyExist) {
+TEST_P(PlatformSensorFusionTest, BothSourceSensorsAlreadyExist) {
   EXPECT_FALSE(provider_->GetSensor(SensorType::ACCELEROMETER));
   CreateAccelerometer();
   EXPECT_TRUE(provider_->GetSensor(SensorType::ACCELEROMETER));
@@ -336,7 +340,7 @@ TEST_F(PlatformSensorFusionTest, BothSourceSensorsAlreadyExist) {
             fusion_sensor_->GetType());
 }
 
-TEST_F(PlatformSensorFusionTest, BothSourceSensorsNeedToBeCreated) {
+TEST_P(PlatformSensorFusionTest, BothSourceSensorsNeedToBeCreated) {
   EXPECT_FALSE(provider_->GetSensor(SensorType::ACCELEROMETER));
   EXPECT_FALSE(provider_->GetSensor(SensorType::MAGNETOMETER));
 
@@ -346,7 +350,7 @@ TEST_F(PlatformSensorFusionTest, BothSourceSensorsNeedToBeCreated) {
             fusion_sensor_->GetType());
 }
 
-TEST_F(PlatformSensorFusionTest, BothSourceSensorsAreNotAvailable) {
+TEST_P(PlatformSensorFusionTest, BothSourceSensorsAreNotAvailable) {
   // Failure.
   ON_CALL(*provider_, CreateSensorInternal)
       .WillByDefault(
@@ -359,7 +363,7 @@ TEST_F(PlatformSensorFusionTest, BothSourceSensorsAreNotAvailable) {
   EXPECT_FALSE(fusion_sensor_);
 }
 
-TEST_F(PlatformSensorFusionTest,
+TEST_P(PlatformSensorFusionTest,
        OneSourceSensorAlreadyExistsTheOtherSourceSensorNeedsToBeCreated) {
   EXPECT_FALSE(provider_->GetSensor(SensorType::ACCELEROMETER));
   CreateAccelerometer();
@@ -372,7 +376,7 @@ TEST_F(PlatformSensorFusionTest,
             fusion_sensor_->GetType());
 }
 
-TEST_F(PlatformSensorFusionTest,
+TEST_P(PlatformSensorFusionTest,
        OneSourceSensorAlreadyExistsTheOtherSourceSensorIsNotAvailable) {
   EXPECT_FALSE(provider_->GetSensor(SensorType::ACCELEROMETER));
   CreateAccelerometer();
@@ -390,7 +394,7 @@ TEST_F(PlatformSensorFusionTest,
   EXPECT_FALSE(fusion_sensor_);
 }
 
-TEST_F(PlatformSensorFusionTest,
+TEST_P(PlatformSensorFusionTest,
        OneSourceSensorNeedsToBeCreatedTheOtherSourceSensorIsNotAvailable) {
   EXPECT_FALSE(provider_->GetSensor(SensorType::ACCELEROMETER));
   // Magnetometer is not available.
@@ -405,7 +409,7 @@ TEST_F(PlatformSensorFusionTest,
   EXPECT_FALSE(fusion_sensor_);
 }
 
-TEST_F(PlatformSensorFusionTest,
+TEST_P(PlatformSensorFusionTest,
        FusionSensorMaximumSupportedFrequencyIsTheMaximumOfItsSourceSensors) {
   EXPECT_FALSE(provider_->GetSensor(SensorType::ACCELEROMETER));
   CreateAccelerometer();
@@ -434,7 +438,7 @@ TEST_F(PlatformSensorFusionTest,
       client.get(), PlatformSensorConfiguration(30.0)));
 }
 
-TEST_F(PlatformSensorFusionTest, FusionIsSignificantlyDifferent) {
+TEST_P(PlatformSensorFusionTest, FusionIsSignificantlyDifferent) {
   // Due to inaccuracy of calculations between doubles, difference between two
   // input values has to be bigger than the threshold value used in
   // significantly different check.
@@ -472,7 +476,7 @@ TEST_F(PlatformSensorFusionTest, FusionIsSignificantlyDifferent) {
       reading1, reading2, fusion_sensor_->GetType()));
 }
 
-TEST_F(PlatformSensorFusionTest, OnSensorReadingChanged) {
+TEST_P(PlatformSensorFusionTest, OnSensorReadingChanged) {
   // Accelerometer is selected as low-level sensor.
   CreateAccelerometer();
   EXPECT_TRUE(accelerometer_);
@@ -613,7 +617,7 @@ TEST_F(PlatformSensorFusionTest, OnSensorReadingChanged) {
   }
 }
 
-TEST_F(PlatformSensorFusionTest, ProviderDestroyedWhileCreatingFusedSensor) {
+TEST_P(PlatformSensorFusionTest, ProviderDestroyedWhileCreatingFusedSensor) {
   // In a real PlatformSensorProvider implementation, creating the sensor is an
   // asynchronous task. Delay invoking the callback to simulate that behavior.
   TestFuture<base::OnceClosure> finish_create_sensor_future;
@@ -644,5 +648,7 @@ TEST_F(PlatformSensorFusionTest, ProviderDestroyedWhileCreatingFusedSensor) {
   // already destroyed.
   finish_create_sensor_future.Take().Run();
 }
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(PlatformSensorFusionTest);
 
 }  //  namespace device

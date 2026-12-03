@@ -6,7 +6,9 @@
 #include "services/device/generic_sensor/platform_sensor_android.h"
 
 #include "base/debug/dump_without_crashing.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "services/device/public/cpp/device_features.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -129,7 +131,11 @@ void PlatformSensorAndroid::UpdatePlatformSensorReading(JNIEnv*,
   reading.raw.values[2] = value3;
   reading.raw.values[3] = value4;
 
-  UpdateSharedBufferAndNotifyClients(reading);
+  if (base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    PostNewReading(reading);
+  } else {
+    UpdateSharedBufferAndNotifyClients(reading);
+  }
 }
 
 void PlatformSensorAndroid::SimulateSensorEventFromJavaForTesting(

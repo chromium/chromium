@@ -37,6 +37,8 @@ class PlatformSensor : public base::RefCountedThreadSafe<PlatformSensor> {
   class Client {
    public:
     virtual void OnSensorReadingChanged(mojom::SensorType type) = 0;
+    virtual void OnSensorReadingUpdated(const SensorReading& reading,
+                                        mojom::SensorType type) {}
     virtual void OnSensorError() = 0;
     virtual bool IsSuspended() = 0;
 
@@ -94,6 +96,9 @@ class PlatformSensor : public base::RefCountedThreadSafe<PlatformSensor> {
   bool GetLatestReading(SensorReading* result);
   // Return the last raw (i.e. unrounded) sensor reading.
   bool GetLatestRawReading(SensorReading* result) const;
+  // Returns the last reading after privacy rounding, i.e. the value that was
+  // last published to clients.
+  bool GetLatestRoundedReading(SensorReading* result) const;
   // Returns 'true' if the sensor is started; returns 'false' otherwise.
   bool IsActiveForTesting() const;
   using ConfigMap = std::map<Client*, std::list<PlatformSensorConfiguration>>;
@@ -117,11 +122,17 @@ class PlatformSensor : public base::RefCountedThreadSafe<PlatformSensor> {
       const PlatformSensorConfiguration& configuration) = 0;
   virtual void StopSensor() = 0;
 
+  // Applies privacy rounding and threshold checks, then posts `reading` to
+  // clients on `main_task_runner_` without writing to shared memory.
+  // Note: this method is thread-safe.
+  void PostNewReading(const SensorReading& reading);
+
   // Updates the shared buffer with new sensor reading data and posts a task to
   // invoke NotifySensorReadingChanged() on |main_task_runner_|.
   // Note: this method is thread-safe.
   void UpdateSharedBufferAndNotifyClients(const SensorReading& reading);
 
+  void NotifySensorReadingUpdated(const SensorReading& reading);
   void NotifySensorReadingChanged();
   void NotifySensorError();
 

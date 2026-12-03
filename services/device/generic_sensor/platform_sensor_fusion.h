@@ -57,6 +57,8 @@ class PlatformSensorFusion : public PlatformSensor,
 
   // PlatformSensor::Client:
   void OnSensorReadingChanged(mojom::SensorType type) override;
+  void OnSensorReadingUpdated(const SensorReading& reading,
+                              mojom::SensorType type) override;
   void OnSensorError() override;
   bool IsSuspended() override;
 

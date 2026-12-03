@@ -5,7 +5,11 @@
 #ifndef SERVICES_DEVICE_GENERIC_SENSOR_SENSOR_IMPL_H_
 #define SERVICES_DEVICE_GENERIC_SENSOR_SENSOR_IMPL_H_
 
+#include <optional>
+#include <vector>
+
 #include "base/memory/raw_ptr.h"
+#include "base/time/time.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/device/generic_sensor/platform_sensor.h"
@@ -46,6 +50,8 @@ class SensorImpl final : public mojom::Sensor, public PlatformSensor::Client {
 
   // device::PlatformSensor::Client implementation.
   void OnSensorReadingChanged(mojom::SensorType type) override;
+  void OnSensorReadingUpdated(const SensorReading& reading,
+                              mojom::SensorType type) override;
   void OnSensorError() override;
   bool IsSuspended() override;
 
@@ -55,6 +61,8 @@ class SensorImpl final : public mojom::Sensor, public PlatformSensor::Client {
   void OnControllerSuspend();
   void OnControllerResume();
   void OnControllerDisconnect();
+  std::optional<double> GetMaximumRequestedFrequency() const;
+  void MaybeSendInitialReading();
 
   std::unique_ptr<SensorClientControllerImpl> client_controller_;
 
@@ -64,6 +72,8 @@ class SensorImpl final : public mojom::Sensor, public PlatformSensor::Client {
   bool client_suspended_;
   bool controller_suspended_;
   raw_ptr<SensorProviderImpl> provider_;
+  std::vector<double> active_frequencies_;
+  std::optional<base::TimeDelta> last_sent_timestamp_;
 };
 
 }  // namespace device

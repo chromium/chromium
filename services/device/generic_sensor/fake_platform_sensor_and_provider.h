@@ -90,6 +90,10 @@ class MockPlatformSensorClient : public PlatformSensor::Client {
 
   // PlatformSensor::Client:
   MOCK_METHOD1(OnSensorReadingChanged, void(mojom::SensorType type));
+  void OnSensorReadingUpdated(const SensorReading& reading,
+                              mojom::SensorType type) override {
+    OnSensorReadingChanged(type);
+  }
   MOCK_METHOD0(OnSensorError, void());
   MOCK_METHOD0(IsSuspended, bool());
 

@@ -117,11 +117,14 @@ void SensorProviderImpl::GetSensor(
     provider = it_virtual_provider->second.get();
   }
 
-  auto cloned_region = provider->CloneSharedMemoryRegion();
-  if (!cloned_region.IsValid()) {
-    std::move(callback).Run(mojom::SensorCreationResult::ERROR_NOT_AVAILABLE,
-                            nullptr);
-    return;
+  base::ReadOnlySharedMemoryRegion cloned_region;
+  if (!base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    cloned_region = provider->CloneSharedMemoryRegion();
+    if (!cloned_region.IsValid()) {
+      std::move(callback).Run(mojom::SensorCreationResult::ERROR_NOT_AVAILABLE,
+                              nullptr);
+      return;
+    }
   }
 
   scoped_refptr<PlatformSensor> sensor = provider->GetSensor(type);
@@ -167,9 +170,11 @@ void SensorProviderImpl::SensorCreated(
   sensor_to_receiver_id_[sensor_impl_ptr] = receiver_id;
   init_params->sensor = std::move(pending_sensor);
 
-  init_params->shared_buffer = mojom::SensorSharedBuffer::New(
-      std::move(cloned_region),
-      GetSensorReadingSharedBufferOffset(sensor->GetType()));
+  if (!base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    init_params->shared_buffer = mojom::SensorSharedBuffer::New(
+        std::move(cloned_region),
+        GetSensorReadingSharedBufferOffset(sensor->GetType()));
+  }
   init_params->mode = sensor->GetReportingMode();
 
   double maximum_frequency = sensor->GetMaximumSupportedFrequency();

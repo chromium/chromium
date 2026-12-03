@@ -4,12 +4,24 @@
 
 #include "services/device/generic_sensor/sensor_impl.h"
 
+#include <algorithm>
+#include <cmath>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "services/device/generic_sensor/sensor_provider_impl.h"
+#include "services/device/public/cpp/device_features.h"
 
 namespace device {
+
+namespace {
+
+// Allow a 10% jitter margin below the requested sampling interval so hardware
+// readings arriving slightly early are not dropped.
+constexpr double kPollingIntervalJitterMargin = 0.9;
+
+}  // namespace
 
 // Receives suspend/resume control messages from the browser process via Mojo
 // and forwards them to the associated SensorImpl. This allows the browser
@@ -67,9 +79,20 @@ mojo::PendingReceiver<mojom::SensorClient> SensorImpl::GetClient() {
 void SensorImpl::AddConfiguration(
     const PlatformSensorConfiguration& configuration,
     AddConfigurationCallback callback) {
+  if (!std::isfinite(configuration.frequency())) {
+    std::move(callback).Run(false);
+    return;
+  }
   // TODO(Mikhail): To avoid overflowing browser by repeated AddConfigs
   // (maybe limit the number of configs per client).
-  std::move(callback).Run(sensor_->StartListening(this, configuration));
+  bool started = sensor_->StartListening(this, configuration);
+  if (started) {
+    active_frequencies_.push_back(configuration.frequency());
+  }
+  std::move(callback).Run(started);
+  if (started) {
+    MaybeSendInitialReading();
+  }
 }
 
 void SensorImpl::GetDefaultConfiguration(
@@ -80,6 +103,11 @@ void SensorImpl::GetDefaultConfiguration(
 void SensorImpl::RemoveConfiguration(
     const PlatformSensorConfiguration& configuration) {
   sensor_->StopListening(this, configuration);
+  auto frequency_it =
+      std::ranges::find(active_frequencies_, configuration.frequency());
+  if (frequency_it != active_frequencies_.end()) {
+    active_frequencies_.erase(frequency_it);
+  }
 }
 
 void SensorImpl::Suspend() {
@@ -96,6 +124,7 @@ void SensorImpl::Resume() {
   }
   client_suspended_ = false;
   sensor_->UpdateSensor();
+  MaybeSendInitialReading();
 }
 
 void SensorImpl::OnControllerSuspend() {
@@ -112,6 +141,7 @@ void SensorImpl::OnControllerResume() {
   }
   controller_suspended_ = false;
   sensor_->UpdateSensor();
+  MaybeSendInitialReading();
 }
 
 void SensorImpl::OnControllerDisconnect() {
@@ -130,6 +160,43 @@ void SensorImpl::OnSensorReadingChanged(mojom::SensorType type) {
   }
 }
 
+void SensorImpl::OnSensorReadingUpdated(const SensorReading& reading,
+                                        mojom::SensorType type) {
+  DCHECK(!IsSuspended());
+  if (!client_.is_connected() || !std::isfinite(reading.timestamp())) {
+    return;
+  }
+
+  base::TimeDelta current_timestamp = base::Seconds(reading.timestamp());
+  if (current_timestamp.is_inf()) {
+    return;
+  }
+
+  if (sensor_->GetReportingMode() == mojom::ReportingMode::ON_CHANGE) {
+    if (!reading_notification_enabled_ || active_frequencies_.empty()) {
+      return;
+    }
+    if (last_sent_timestamp_.has_value() &&
+        current_timestamp <= *last_sent_timestamp_) {
+      return;
+    }
+    last_sent_timestamp_ = current_timestamp;
+    client_->SensorReadingChanged(reading);
+  } else {
+    std::optional<double> max_frequency = GetMaximumRequestedFrequency();
+    if (!max_frequency.has_value() || *max_frequency <= 0.0) {
+      return;
+    }
+    base::TimeDelta interval =
+        base::Seconds((1.0 / *max_frequency) * kPollingIntervalJitterMargin);
+    if (!last_sent_timestamp_.has_value() ||
+        current_timestamp - *last_sent_timestamp_ >= interval) {
+      last_sent_timestamp_ = current_timestamp;
+      client_->SensorReadingChanged(reading);
+    }
+  }
+}
+
 void SensorImpl::OnSensorError() {
   if (client_)
     client_->RaiseError();
@@ -140,6 +207,35 @@ bool SensorImpl::IsSuspended() {
     return client_suspended_;
   }
   return client_suspended_ || controller_suspended_;
+}
+
+std::optional<double> SensorImpl::GetMaximumRequestedFrequency() const {
+  if (active_frequencies_.empty()) {
+    return std::nullopt;
+  }
+  return *std::ranges::max_element(active_frequencies_);
+}
+
+void SensorImpl::MaybeSendInitialReading() {
+  if (!base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    return;
+  }
+  if (IsSuspended() || !client_.is_connected() ||
+      !reading_notification_enabled_ || active_frequencies_.empty() ||
+      sensor_->GetReportingMode() != mojom::ReportingMode::ON_CHANGE) {
+    return;
+  }
+  SensorReading reading;
+  if (sensor_->GetLatestRoundedReading(&reading) &&
+      std::isfinite(reading.timestamp())) {
+    base::TimeDelta current_timestamp = base::Seconds(reading.timestamp());
+    if (!current_timestamp.is_inf() &&
+        (!last_sent_timestamp_.has_value() ||
+         current_timestamp > *last_sent_timestamp_)) {
+      last_sent_timestamp_ = current_timestamp;
+      client_->SensorReadingChanged(reading);
+    }
+  }
 }
 
 }  // namespace device

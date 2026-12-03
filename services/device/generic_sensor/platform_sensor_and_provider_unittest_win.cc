@@ -22,6 +22,7 @@
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/test/with_feature_override.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/win/propvarutil.h"
 #include "base/win/scoped_com_initializer.h"
@@ -30,6 +31,7 @@
 #include "services/device/generic_sensor/generic_sensor_consts.h"
 #include "services/device/generic_sensor/platform_sensor_provider_win.h"
 #include "services/device/generic_sensor/platform_sensor_util.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading_shared_buffer.h"
 #include "services/device/public/mojom/sensor_provider.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -193,10 +195,12 @@ class MockISensorDataReport
 // MockISensor           - mocks ISensor intrface.
 // MockISensorDataReport - mocks IDataReport interface that is used to deliver
 //                         data in OnDataUpdated event.
-class PlatformSensorAndProviderTestWin : public ::testing::Test {
+class PlatformSensorAndProviderTestWin : public base::test::WithFeatureOverride,
+                                         public ::testing::Test {
  public:
   PlatformSensorAndProviderTestWin()
-      : task_environment_(base::test::TaskEnvironment::MainThreadType::IO) {}
+      : base::test::WithFeatureOverride(features::kSensorsOverMojo),
+        task_environment_(base::test::TaskEnvironment::MainThreadType::IO) {}
 
   void SetUp() override {
     sensor_ = Microsoft::WRL::Make<NiceMock<MockISensor>>();
@@ -454,14 +458,14 @@ double RoundGyroscopeValue(double value) {
 
 // Tests that PlatformSensorManager returns null sensor when sensor
 // is not implemented.
-TEST_F(PlatformSensorAndProviderTestWin, SensorIsNotImplemented) {
+TEST_P(PlatformSensorAndProviderTestWin, SensorIsNotImplemented) {
   EXPECT_CALL(*(sensor_manager_.Get()), GetSensorsByType(_, _)).Times(0);
   EXPECT_FALSE(CreateSensor(SensorType::RELATIVE_ORIENTATION_EULER_ANGLES));
 }
 
 // Tests that PlatformSensorManager returns null sensor when sensor
 // is implemented, but not supported by the hardware.
-TEST_F(PlatformSensorAndProviderTestWin, SensorIsNotSupported) {
+TEST_P(PlatformSensorAndProviderTestWin, SensorIsNotSupported) {
   EXPECT_CALL(*(sensor_manager_.Get()),
               GetSensorsByType(SENSOR_TYPE_AMBIENT_LIGHT, _))
       .WillOnce([](REFSENSOR_TYPE_ID, ISensorCollection** result) {
@@ -474,7 +478,7 @@ TEST_F(PlatformSensorAndProviderTestWin, SensorIsNotSupported) {
 
 // Tests that PlatformSensorManager returns correct sensor when sensor
 // is supported by the hardware.
-TEST_F(PlatformSensorAndProviderTestWin, SensorIsSupported) {
+TEST_P(PlatformSensorAndProviderTestWin, SensorIsSupported) {
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
   auto sensor = CreateSensor(SensorType::AMBIENT_LIGHT);
   EXPECT_TRUE(sensor);
@@ -483,7 +487,7 @@ TEST_F(PlatformSensorAndProviderTestWin, SensorIsSupported) {
 
 // Tests that PlatformSensor::StartListening fails when provided reporting
 // frequency is above hardware capabilities.
-TEST_F(PlatformSensorAndProviderTestWin, StartFails) {
+TEST_P(PlatformSensorAndProviderTestWin, StartFails) {
   SetSupportedReportingFrequency(1);
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
 
@@ -497,7 +501,7 @@ TEST_F(PlatformSensorAndProviderTestWin, StartFails) {
 
 // Tests that PlatformSensor::StartListening succeeds and notification about
 // modified sensor reading is sent to the PlatformSensor::Client interface.
-TEST_F(PlatformSensorAndProviderTestWin, SensorStarted) {
+TEST_P(PlatformSensorAndProviderTestWin, SensorStarted) {
   SetSupportedReportingFrequency(10);
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
 
@@ -532,7 +536,7 @@ TEST_F(PlatformSensorAndProviderTestWin, SensorStarted) {
 }
 
 // Tests that OnSensorError is called when sensor is disconnected.
-TEST_F(PlatformSensorAndProviderTestWin, SensorRemoved) {
+TEST_P(PlatformSensorAndProviderTestWin, SensorRemoved) {
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
   auto sensor = CreateSensor(SensorType::AMBIENT_LIGHT);
   EXPECT_TRUE(sensor);
@@ -547,7 +551,7 @@ TEST_F(PlatformSensorAndProviderTestWin, SensorRemoved) {
 }
 
 // Tests that OnSensorError is called when sensor is in an error state.
-TEST_F(PlatformSensorAndProviderTestWin, SensorStateChangedToError) {
+TEST_P(PlatformSensorAndProviderTestWin, SensorStateChangedToError) {
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
   auto sensor = CreateSensor(SensorType::AMBIENT_LIGHT);
   EXPECT_TRUE(sensor);
@@ -562,7 +566,7 @@ TEST_F(PlatformSensorAndProviderTestWin, SensorStateChangedToError) {
 }
 
 // Tests that OnSensorError is not called when sensor is in a ready state.
-TEST_F(PlatformSensorAndProviderTestWin, SensorStateChangedToReady) {
+TEST_P(PlatformSensorAndProviderTestWin, SensorStateChangedToReady) {
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
   auto sensor = CreateSensor(SensorType::AMBIENT_LIGHT);
   EXPECT_TRUE(sensor);
@@ -577,7 +581,7 @@ TEST_F(PlatformSensorAndProviderTestWin, SensorStateChangedToReady) {
 }
 
 // Tests that GetMaximumSupportedFrequency provides correct value.
-TEST_F(PlatformSensorAndProviderTestWin, GetMaximumSupportedFrequency) {
+TEST_P(PlatformSensorAndProviderTestWin, GetMaximumSupportedFrequency) {
   SetSupportedReportingFrequency(20);
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
   auto sensor = CreateSensor(SensorType::AMBIENT_LIGHT);
@@ -586,7 +590,7 @@ TEST_F(PlatformSensorAndProviderTestWin, GetMaximumSupportedFrequency) {
 }
 
 // Tests that GetMaximumSupportedFrequency returns fallback value.
-TEST_F(PlatformSensorAndProviderTestWin, GetMaximumSupportedFrequencyFallback) {
+TEST_P(PlatformSensorAndProviderTestWin, GetMaximumSupportedFrequencyFallback) {
   SetSupportedReportingFrequency(0);
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
   auto sensor = CreateSensor(SensorType::AMBIENT_LIGHT);
@@ -595,13 +599,7 @@ TEST_F(PlatformSensorAndProviderTestWin, GetMaximumSupportedFrequencyFallback) {
 }
 
 // Tests that Accelerometer readings are correctly converted.
-TEST_F(PlatformSensorAndProviderTestWin, CheckAccelerometerReadingConversion) {
-  base::ReadOnlySharedMemoryRegion region =
-      provider_->CloneSharedMemoryRegion();
-  base::ReadOnlySharedMemoryMapping mapping = region.MapAt(
-      GetSensorReadingSharedBufferOffset(SensorType::ACCELEROMETER),
-      sizeof(SensorReadingSharedBuffer));
-
+TEST_P(PlatformSensorAndProviderTestWin, CheckAccelerometerReadingConversion) {
   SetSupportedSensor(SENSOR_TYPE_ACCELEROMETER_3D);
   auto sensor = CreateSensor(SensorType::ACCELEROMETER);
   EXPECT_TRUE(sensor);
@@ -625,25 +623,19 @@ TEST_F(PlatformSensorAndProviderTestWin, CheckAccelerometerReadingConversion) {
                             {SENSOR_DATA_TYPE_ACCELERATION_Z_G, pvZ.ptr()}});
 
   base::RunLoop().RunUntilIdle();
-  const SensorReadingSharedBuffer* buffer =
-      mapping.GetMemoryAs<SensorReadingSharedBuffer>();
-  EXPECT_THAT(buffer->reading.accel.x,
+  SensorReading reading;
+  EXPECT_TRUE(sensor->GetLatestReading(&reading));
+  EXPECT_THAT(reading.accel.x,
               RoundAccelerometerValue(-x_accel * base::kMeanGravityDouble));
-  EXPECT_THAT(buffer->reading.accel.y,
+  EXPECT_THAT(reading.accel.y,
               RoundAccelerometerValue(-y_accel * base::kMeanGravityDouble));
-  EXPECT_THAT(buffer->reading.accel.z,
+  EXPECT_THAT(reading.accel.z,
               RoundAccelerometerValue(-z_accel * base::kMeanGravityDouble));
   EXPECT_TRUE(sensor->StopListening(client.get(), configuration));
 }
 
 // Tests that Gyroscope readings are correctly converted.
-TEST_F(PlatformSensorAndProviderTestWin, CheckGyroscopeReadingConversion) {
-  base::ReadOnlySharedMemoryRegion region =
-      provider_->CloneSharedMemoryRegion();
-  base::ReadOnlySharedMemoryMapping mapping =
-      region.MapAt(GetSensorReadingSharedBufferOffset(SensorType::GYROSCOPE),
-                   sizeof(SensorReadingSharedBuffer));
-
+TEST_P(PlatformSensorAndProviderTestWin, CheckGyroscopeReadingConversion) {
   SetSupportedSensor(SENSOR_TYPE_GYROMETER_3D);
   auto sensor = CreateSensor(SensorType::GYROSCOPE);
   EXPECT_TRUE(sensor);
@@ -668,25 +660,16 @@ TEST_F(PlatformSensorAndProviderTestWin, CheckGyroscopeReadingConversion) {
        {SENSOR_DATA_TYPE_ANGULAR_VELOCITY_Z_DEGREES_PER_SECOND, pvZ.ptr()}});
 
   base::RunLoop().RunUntilIdle();
-  const SensorReadingSharedBuffer* buffer =
-      mapping.GetMemoryAs<SensorReadingSharedBuffer>();
-  EXPECT_THAT(buffer->reading.gyro.x,
-              RoundGyroscopeValue(base::DegToRad(x_ang_accel)));
-  EXPECT_THAT(buffer->reading.gyro.y,
-              RoundGyroscopeValue(base::DegToRad(y_ang_accel)));
-  EXPECT_THAT(buffer->reading.gyro.z,
-              RoundGyroscopeValue(base::DegToRad(z_ang_accel)));
+  SensorReading reading;
+  EXPECT_TRUE(sensor->GetLatestReading(&reading));
+  EXPECT_THAT(reading.gyro.x, RoundGyroscopeValue(base::DegToRad(x_ang_accel)));
+  EXPECT_THAT(reading.gyro.y, RoundGyroscopeValue(base::DegToRad(y_ang_accel)));
+  EXPECT_THAT(reading.gyro.z, RoundGyroscopeValue(base::DegToRad(z_ang_accel)));
   EXPECT_TRUE(sensor->StopListening(client.get(), configuration));
 }
 
 // Tests that Magnetometer readings are correctly converted.
-TEST_F(PlatformSensorAndProviderTestWin, CheckMagnetometerReadingConversion) {
-  base::ReadOnlySharedMemoryRegion region =
-      provider_->CloneSharedMemoryRegion();
-  base::ReadOnlySharedMemoryMapping mapping =
-      region.MapAt(GetSensorReadingSharedBufferOffset(SensorType::MAGNETOMETER),
-                   sizeof(SensorReadingSharedBuffer));
-
+TEST_P(PlatformSensorAndProviderTestWin, CheckMagnetometerReadingConversion) {
   SetSupportedSensor(SENSOR_TYPE_COMPASS_3D);
   auto sensor = CreateSensor(SensorType::MAGNETOMETER);
   EXPECT_TRUE(sensor);
@@ -711,25 +694,18 @@ TEST_F(PlatformSensorAndProviderTestWin, CheckMagnetometerReadingConversion) {
        {SENSOR_DATA_TYPE_MAGNETIC_FIELD_STRENGTH_Z_MILLIGAUSS, pvZ.ptr()}});
 
   base::RunLoop().RunUntilIdle();
-  const SensorReadingSharedBuffer* buffer =
-      mapping.GetMemoryAs<SensorReadingSharedBuffer>();
-  EXPECT_THAT(buffer->reading.magn.x, x_magn_field * kMicroteslaInMilligauss);
-  EXPECT_THAT(buffer->reading.magn.y, y_magn_field * kMicroteslaInMilligauss);
-  EXPECT_THAT(buffer->reading.magn.z, z_magn_field * kMicroteslaInMilligauss);
+  SensorReading reading;
+  EXPECT_TRUE(sensor->GetLatestReading(&reading));
+  EXPECT_THAT(reading.magn.x, x_magn_field * kMicroteslaInMilligauss);
+  EXPECT_THAT(reading.magn.y, y_magn_field * kMicroteslaInMilligauss);
+  EXPECT_THAT(reading.magn.z, z_magn_field * kMicroteslaInMilligauss);
   EXPECT_TRUE(sensor->StopListening(client.get(), configuration));
 }
 
 // Tests that AbsoluteOrientationEulerAngles sensor readings are correctly
 // provided.
-TEST_F(PlatformSensorAndProviderTestWin,
+TEST_P(PlatformSensorAndProviderTestWin,
        CheckDeviceOrientationEulerAnglesReadingConversion) {
-  base::ReadOnlySharedMemoryRegion region =
-      provider_->CloneSharedMemoryRegion();
-  base::ReadOnlySharedMemoryMapping mapping =
-      region.MapAt(GetSensorReadingSharedBufferOffset(
-                       SensorType::ABSOLUTE_ORIENTATION_EULER_ANGLES),
-                   sizeof(SensorReadingSharedBuffer));
-
   SetSupportedSensor(SENSOR_TYPE_INCLINOMETER_3D);
   auto sensor = CreateSensor(SensorType::ABSOLUTE_ORIENTATION_EULER_ANGLES);
   EXPECT_TRUE(sensor);
@@ -753,26 +729,19 @@ TEST_F(PlatformSensorAndProviderTestWin,
                             {SENSOR_DATA_TYPE_TILT_Z_DEGREES, pvZ.ptr()}});
 
   base::RunLoop().RunUntilIdle();
-  const SensorReadingSharedBuffer* buffer =
-      mapping.GetMemoryAs<SensorReadingSharedBuffer>();
+  SensorReading reading;
+  EXPECT_TRUE(sensor->GetLatestReading(&reading));
 
-  EXPECT_THAT(buffer->reading.orientation_euler.x, x);
-  EXPECT_THAT(buffer->reading.orientation_euler.y, y);
-  EXPECT_THAT(buffer->reading.orientation_euler.z, z);
+  EXPECT_THAT(reading.orientation_euler.x, x);
+  EXPECT_THAT(reading.orientation_euler.y, y);
+  EXPECT_THAT(reading.orientation_euler.z, z);
   EXPECT_TRUE(sensor->StopListening(client.get(), configuration));
 }
 
 // Tests that AbsoluteOrientationQuaternion sensor readings are correctly
 // provided.
-TEST_F(PlatformSensorAndProviderTestWin,
+TEST_P(PlatformSensorAndProviderTestWin,
        CheckDeviceOrientationQuaternionReadingConversion) {
-  base::ReadOnlySharedMemoryRegion region =
-      provider_->CloneSharedMemoryRegion();
-  base::ReadOnlySharedMemoryMapping mapping =
-      region.MapAt(GetSensorReadingSharedBufferOffset(
-                       SensorType::ABSOLUTE_ORIENTATION_QUATERNION),
-                   sizeof(SensorReadingSharedBuffer));
-
   SetSupportedSensor(SENSOR_TYPE_AGGREGATED_DEVICE_ORIENTATION);
   auto sensor = CreateSensor(SensorType::ABSOLUTE_ORIENTATION_QUATERNION);
   EXPECT_TRUE(sensor);
@@ -808,21 +777,21 @@ TEST_F(PlatformSensorAndProviderTestWin,
   GenerateDataUpdatedEvent({{SENSOR_DATA_TYPE_QUATERNION, pvQuat.ptr()}});
 
   base::RunLoop().RunUntilIdle();
-  const SensorReadingSharedBuffer* buffer =
-      mapping.GetMemoryAs<SensorReadingSharedBuffer>();
+  SensorReading reading;
+  EXPECT_TRUE(sensor->GetLatestReading(&reading));
 
   const float epsilon = 1.0e-3;
-  EXPECT_NEAR(buffer->reading.orientation_quat.x, quat_elements[0], epsilon);
-  EXPECT_NEAR(buffer->reading.orientation_quat.y, quat_elements[1], epsilon);
-  EXPECT_NEAR(buffer->reading.orientation_quat.z, quat_elements[2], epsilon);
-  EXPECT_FLOAT_EQ(buffer->reading.orientation_quat.w, quat_elements[3]);
+  EXPECT_NEAR(reading.orientation_quat.x, quat_elements[0], epsilon);
+  EXPECT_NEAR(reading.orientation_quat.y, quat_elements[1], epsilon);
+  EXPECT_NEAR(reading.orientation_quat.z, quat_elements[2], epsilon);
+  EXPECT_FLOAT_EQ(reading.orientation_quat.w, quat_elements[3]);
   EXPECT_TRUE(sensor->StopListening(client.get(), configuration));
 }
 
 // Tests that when only the quaternion version of the absolute orientation
 // sensor is available the provider falls back to using a fusion algorithm
 // to provide the euler angles version.
-TEST_F(PlatformSensorAndProviderTestWin,
+TEST_P(PlatformSensorAndProviderTestWin,
        CheckDeviceOrientationEulerAnglesFallback) {
   SetUnsupportedSensor(SENSOR_TYPE_INCLINOMETER_3D);
   SetSupportedSensor(SENSOR_TYPE_AGGREGATED_DEVICE_ORIENTATION);
@@ -833,7 +802,7 @@ TEST_F(PlatformSensorAndProviderTestWin,
 
 // Tests that with neither absolute orientation sensor type available
 // the fallback logic does not generate an infinite loop.
-TEST_F(PlatformSensorAndProviderTestWin,
+TEST_P(PlatformSensorAndProviderTestWin,
        CheckDeviceOrientationFallbackFailure) {
   SetUnsupportedSensor(SENSOR_TYPE_INCLINOMETER_3D);
   SetUnsupportedSensor(SENSOR_TYPE_AGGREGATED_DEVICE_ORIENTATION);
@@ -848,7 +817,7 @@ TEST_F(PlatformSensorAndProviderTestWin,
 
 // Tests that rapid start and stop operations are serialized on the COM STA
 // task runner, i.e. that the event sink is alternately set and cleared.
-TEST_F(PlatformSensorAndProviderTestWin, RapidStartAndStop) {
+TEST_P(PlatformSensorAndProviderTestWin, RapidStartAndStop) {
   constexpr int kIterations = 50;
 
   SetSupportedReportingFrequency(10);
@@ -895,7 +864,7 @@ TEST_F(PlatformSensorAndProviderTestWin, RapidStartAndStop) {
 
 // Tests that configurations with invalid frequencies (non-finite, <= 0, or
 // > max) are rejected.
-TEST_F(PlatformSensorAndProviderTestWin, StartWithInvalidFrequency) {
+TEST_P(PlatformSensorAndProviderTestWin, StartWithInvalidFrequency) {
   SetSupportedReportingFrequency(10);
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
 
@@ -922,7 +891,7 @@ TEST_F(PlatformSensorAndProviderTestWin, StartWithInvalidFrequency) {
 
 // Tests that when setting reporting properties fails on the COM thread,
 // the sensor reports an error gracefully to the client.
-TEST_F(PlatformSensorAndProviderTestWin, SensorStartFailsOnComError) {
+TEST_P(PlatformSensorAndProviderTestWin, SensorStartFailsOnComError) {
   SetSupportedReportingFrequency(10);
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
 
@@ -948,7 +917,7 @@ TEST_F(PlatformSensorAndProviderTestWin, SensorStartFailsOnComError) {
 
 // Tests that when setting the event sink fails on the COM thread,
 // the sensor reports an error gracefully to the client.
-TEST_F(PlatformSensorAndProviderTestWin, SensorStartFailsOnSetEventSinkError) {
+TEST_P(PlatformSensorAndProviderTestWin, SensorStartFailsOnSetEventSinkError) {
   SetSupportedReportingFrequency(10);
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
 
@@ -980,7 +949,7 @@ TEST_F(PlatformSensorAndProviderTestWin, SensorStartFailsOnSetEventSinkError) {
 // Tests that an asynchronous start failure is dropped when the client has
 // already stopped listening. PlatformSensor::NotifySensorError() disables the
 // sensor for every client, so a superseded start must not report one.
-TEST_F(PlatformSensorAndProviderTestWin, SupersededStartFailureIsNotReported) {
+TEST_P(PlatformSensorAndProviderTestWin, SupersededStartFailureIsNotReported) {
   SetSupportedReportingFrequency(10);
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
 
@@ -1014,7 +983,7 @@ TEST_F(PlatformSensorAndProviderTestWin, SupersededStartFailureIsNotReported) {
 }
 
 // Tests that multiple configurations can be added and removed safely.
-TEST_F(PlatformSensorAndProviderTestWin, MultipleConfigurations) {
+TEST_P(PlatformSensorAndProviderTestWin, MultipleConfigurations) {
   SetSupportedReportingFrequency(20);
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
 
@@ -1037,7 +1006,7 @@ TEST_F(PlatformSensorAndProviderTestWin, MultipleConfigurations) {
 
 // Tests that active sensor resources are properly cleaned up when the
 // sensor object is released while still listening.
-TEST_F(PlatformSensorAndProviderTestWin, SensorCleanedUpOnDestruction) {
+TEST_P(PlatformSensorAndProviderTestWin, SensorCleanedUpOnDestruction) {
   SetSupportedReportingFrequency(10);
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
 
@@ -1074,7 +1043,7 @@ TEST_F(PlatformSensorAndProviderTestWin, SensorCleanedUpOnDestruction) {
 
 // Tests that PlatformSensorProviderWin properly cleans up COM references
 // on destruction.
-TEST_F(PlatformSensorAndProviderTestWin, ProviderCleanedUpOnDestruction) {
+TEST_P(PlatformSensorAndProviderTestWin, ProviderCleanedUpOnDestruction) {
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
   auto sensor = CreateSensor(SensorType::AMBIENT_LIGHT);
   EXPECT_TRUE(sensor);
@@ -1086,7 +1055,7 @@ TEST_F(PlatformSensorAndProviderTestWin, ProviderCleanedUpOnDestruction) {
 // Tests that a reader whose creation completes while the provider is being
 // destroyed is still released on the COM STA sequence. The provider's reply is
 // dropped in that case, taking the only owning pointer to the reader with it.
-TEST_F(PlatformSensorAndProviderTestWin, ProviderDestroyedWhileCreatingReader) {
+TEST_P(PlatformSensorAndProviderTestWin, ProviderDestroyedWhileCreatingReader) {
   SetSupportedSensor(SENSOR_TYPE_AMBIENT_LIGHT);
 
   base::test::TestFuture<scoped_refptr<PlatformSensor>> sensor_future;
@@ -1105,5 +1074,7 @@ TEST_F(PlatformSensorAndProviderTestWin, ProviderDestroyedWhileCreatingReader) {
   FlushMainSequence();
   FlushComStaTaskRunner();
 }
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(PlatformSensorAndProviderTestWin);
 
 }  // namespace device

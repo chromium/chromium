@@ -6,11 +6,13 @@
 
 #include <algorithm>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "services/device/generic_sensor/linux/sensor_data_linux.h"
 #include "services/device/generic_sensor/platform_sensor_reader_linux.h"
+#include "services/device/public/cpp/device_features.h"
 
 namespace device {
 
@@ -40,7 +42,11 @@ void PlatformSensorLinux::UpdatePlatformSensorReading(SensorReading reading) {
   DCHECK(main_task_runner()->RunsTasksInCurrentSequence());
   reading.raw.timestamp =
       (base::TimeTicks::Now() - base::TimeTicks()).InSecondsF();
-  UpdateSharedBufferAndNotifyClients(reading);
+  if (base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    PostNewReading(reading);
+  } else {
+    UpdateSharedBufferAndNotifyClients(reading);
+  }
 }
 
 void PlatformSensorLinux::NotifyPlatformSensorError() {

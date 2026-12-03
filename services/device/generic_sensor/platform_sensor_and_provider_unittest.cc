@@ -3,16 +3,18 @@
 // found in the LICENSE file.
 
 #include <memory>
-#include "services/device/generic_sensor/platform_sensor_provider.h"
 
 #include "base/functional/bind.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/memory/shared_memory_mapping.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/test/with_feature_override.h"
 #include "services/device/generic_sensor/fake_platform_sensor_and_provider.h"
 #include "services/device/generic_sensor/generic_sensor_consts.h"
+#include "services/device/generic_sensor/platform_sensor_provider.h"
 #include "services/device/generic_sensor/platform_sensor_util.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/generic_sensor/platform_sensor_configuration.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading_shared_buffer.h"
@@ -64,9 +66,11 @@ void AddNewReadingAndExpectReadingChangedEvent(
 
 }  // namespace
 
-class PlatformSensorAndProviderTest : public testing::Test {
+class PlatformSensorAndProviderTest : public base::test::WithFeatureOverride,
+                                      public testing::Test {
  public:
-  PlatformSensorAndProviderTest() {
+  PlatformSensorAndProviderTest()
+      : base::test::WithFeatureOverride(features::kSensorsOverMojo) {
     provider_ = std::make_unique<NiceMock<FakePlatformSensorProvider>>();
   }
 
@@ -97,7 +101,7 @@ class PlatformSensorAndProviderTest : public testing::Test {
   base::test::TaskEnvironment task_environment_;
 };
 
-TEST_F(PlatformSensorAndProviderTest, ResourcesAreFreed) {
+TEST_P(PlatformSensorAndProviderTest, ResourcesAreFreed) {
   EXPECT_CALL(*provider_, FreeResources()).Times(2);
   provider_->CreateSensor(
       mojom::SensorType::AMBIENT_LIGHT,
@@ -114,7 +118,7 @@ TEST_F(PlatformSensorAndProviderTest, ResourcesAreFreed) {
       base::BindOnce([](scoped_refptr<PlatformSensor> s) { EXPECT_FALSE(s); }));
 }
 
-TEST_F(PlatformSensorAndProviderTest, ResourcesAreNotFreedOnPendingRequest) {
+TEST_P(PlatformSensorAndProviderTest, ResourcesAreNotFreedOnPendingRequest) {
   EXPECT_CALL(*provider_, FreeResources()).Times(0);
   // Suspend.
   EXPECT_CALL(*provider_, CreateSensorInternal)
@@ -140,7 +144,7 @@ TEST_F(PlatformSensorAndProviderTest, ResourcesAreNotFreedOnPendingRequest) {
 }
 
 // This test verifies that the shared buffer's default values are 0.
-TEST_F(PlatformSensorAndProviderTest, SharedBufferDefaultValue) {
+TEST_P(PlatformSensorAndProviderTest, SharedBufferDefaultValue) {
   base::ReadOnlySharedMemoryRegion region =
       provider_->CloneSharedMemoryRegion();
   base::ReadOnlySharedMemoryMapping mapping = region.MapAt(
@@ -153,7 +157,7 @@ TEST_F(PlatformSensorAndProviderTest, SharedBufferDefaultValue) {
 
 // This test verifies that when sensor is stopped, shared buffer contents are
 // filled with default values.
-TEST_F(PlatformSensorAndProviderTest, SharedBufferCleared) {
+TEST_P(PlatformSensorAndProviderTest, SharedBufferCleared) {
   provider_->CreateSensor(
       mojom::SensorType::AMBIENT_LIGHT,
       base::BindOnce([](scoped_refptr<PlatformSensor> sensor) {
@@ -175,7 +179,7 @@ TEST_F(PlatformSensorAndProviderTest, SharedBufferCleared) {
 // Rounding to nearest 50 (see kAlsRoundingMultiple). 25 (see
 // kAlsSignificanceThreshold) difference in values reported in significance
 // test, if rounded values differs from previous rounded value.
-TEST_F(PlatformSensorAndProviderTest, SensorValueValidityCheckAmbientLight) {
+TEST_P(PlatformSensorAndProviderTest, SensorValueValidityCheckAmbientLight) {
   scoped_refptr<FakePlatformSensor> fake_sensor =
       CreateSensorSync(SensorType::AMBIENT_LIGHT);
 
@@ -228,7 +232,7 @@ TEST_F(PlatformSensorAndProviderTest, SensorValueValidityCheckAmbientLight) {
   }
 }
 
-TEST_F(PlatformSensorAndProviderTest, ResetLastReadingsOnStop) {
+TEST_P(PlatformSensorAndProviderTest, ResetLastReadingsOnStop) {
   scoped_refptr<FakePlatformSensor> fake_sensor =
       CreateSensorSync(SensorType::AMBIENT_LIGHT);
   ASSERT_EQ(fake_sensor->GetReportingMode(), mojom::ReportingMode::ON_CHANGE);
@@ -258,7 +262,7 @@ TEST_F(PlatformSensorAndProviderTest, ResetLastReadingsOnStop) {
   AddNewReadingAndExpectReadingChangedEvent(client.get(), reading);
 }
 
-TEST_F(PlatformSensorAndProviderTest, DoNotStoreReadingsWhenInactive) {
+TEST_P(PlatformSensorAndProviderTest, DoNotStoreReadingsWhenInactive) {
   scoped_refptr<FakePlatformSensor> fake_sensor =
       CreateSensorSync(SensorType::AMBIENT_LIGHT);
   ASSERT_EQ(fake_sensor->GetReportingMode(), mojom::ReportingMode::ON_CHANGE);
@@ -291,7 +295,7 @@ TEST_F(PlatformSensorAndProviderTest, DoNotStoreReadingsWhenInactive) {
 
 // Rounding to nearest 0.1 (see kAccelerometerRoundingMultiple). New reading
 // event is triggered if rounded values differs from previous rounded value.
-TEST_F(PlatformSensorAndProviderTest, SensorValueValidityCheckAccelerometer) {
+TEST_P(PlatformSensorAndProviderTest, SensorValueValidityCheckAccelerometer) {
   const double kTestValue = 10.0;  // Made up test value.
   scoped_refptr<FakePlatformSensor> fake_sensor =
       CreateSensorSync(SensorType::ACCELEROMETER);
@@ -331,7 +335,7 @@ TEST_F(PlatformSensorAndProviderTest, SensorValueValidityCheckAccelerometer) {
   }
 }
 
-TEST_F(PlatformSensorAndProviderTest, IsSignificantlyDifferentAmbientLight) {
+TEST_P(PlatformSensorAndProviderTest, IsSignificantlyDifferentAmbientLight) {
   // Test for AMBIENT_LIGHT as it has different significance threshold compared
   // to others.
   const double kTestValue = 100.0;  // Made up test value.
@@ -385,7 +389,7 @@ TEST_F(PlatformSensorAndProviderTest, IsSignificantlyDifferentAmbientLight) {
   }
 }
 
-TEST_F(PlatformSensorAndProviderTest, IsSignificantlyDifferentMagnetometer) {
+TEST_P(PlatformSensorAndProviderTest, IsSignificantlyDifferentMagnetometer) {
   // Test for standard sensor with three values.
   scoped_refptr<FakePlatformSensor> fake_sensor =
       CreateSensorSync(SensorType::MAGNETOMETER);
@@ -430,5 +434,7 @@ TEST_F(PlatformSensorAndProviderTest, IsSignificantlyDifferentMagnetometer) {
   EXPECT_TRUE(fake_sensor->IsSignificantlyDifferent(last_reading, new_reading,
                                                     SensorType::MAGNETOMETER));
 }
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(PlatformSensorAndProviderTest);
 
 }  // namespace device

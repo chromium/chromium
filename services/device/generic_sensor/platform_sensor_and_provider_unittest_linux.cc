@@ -21,12 +21,14 @@
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/test/with_feature_override.h"
 #include "base/threading/thread_restrictions.h"
 #include "services/device/generic_sensor/generic_sensor_consts.h"
 #include "services/device/generic_sensor/linux/sensor_data_linux.h"
 #include "services/device/generic_sensor/linux/sensor_device_manager.h"
 #include "services/device/generic_sensor/platform_sensor_provider_linux.h"
 #include "services/device/generic_sensor/platform_sensor_util.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading_shared_buffer.h"
 #include "services/device/public/cpp/generic_sensor/sensor_traits.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -184,6 +186,10 @@ class LinuxMockPlatformSensorClient : public PlatformSensor::Client {
 
   // PlatformSensor::Client interface.
   MOCK_METHOD1(OnSensorReadingChanged, void(mojom::SensorType type));
+  void OnSensorReadingUpdated(const SensorReading& reading,
+                              mojom::SensorType type) override {
+    OnSensorReadingChanged(type);
+  }
   MOCK_METHOD0(OnSensorError, void());
   MOCK_METHOD0(IsSuspended, bool());
 
@@ -191,8 +197,13 @@ class LinuxMockPlatformSensorClient : public PlatformSensor::Client {
   scoped_refptr<PlatformSensor> sensor_;
 };
 
-class PlatformSensorAndProviderLinuxTest : public ::testing::Test {
+class PlatformSensorAndProviderLinuxTest
+    : public base::test::WithFeatureOverride,
+      public ::testing::Test {
  public:
+  PlatformSensorAndProviderLinuxTest()
+      : base::test::WithFeatureOverride(features::kSensorsOverMojo) {}
+
   void SetUp() override {
     provider_ = base::WrapUnique(new PlatformSensorProviderLinux);
     provider_->SetSensorDeviceManagerForTesting(MockSensorDeviceManager::Create(
@@ -355,7 +366,7 @@ class PlatformSensorAndProviderLinuxTest : public ::testing::Test {
 };
 
 // Tests sensor is not returned if not implemented.
-TEST_F(PlatformSensorAndProviderLinuxTest, SensorIsNotImplemented) {
+TEST_P(PlatformSensorAndProviderLinuxTest, SensorIsNotImplemented) {
   double sensor_value[kSensorValuesSize] = {5};
   InitializeSupportedSensor(SensorType::AMBIENT_LIGHT, kZero, kZero, kZero,
                             sensor_value);
@@ -364,7 +375,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest, SensorIsNotImplemented) {
 }
 
 // Tests sensor is not returned if not supported by hardware.
-TEST_F(PlatformSensorAndProviderLinuxTest, SensorIsNotSupported) {
+TEST_P(PlatformSensorAndProviderLinuxTest, SensorIsNotSupported) {
   double sensor_value[kSensorValuesSize] = {5};
   InitializeSupportedSensor(SensorType::AMBIENT_LIGHT, kZero, kZero, kZero,
                             sensor_value);
@@ -373,7 +384,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest, SensorIsNotSupported) {
 }
 
 // Tests sensor is returned if supported.
-TEST_F(PlatformSensorAndProviderLinuxTest, SensorIsSupported) {
+TEST_P(PlatformSensorAndProviderLinuxTest, SensorIsSupported) {
   double sensor_value[kSensorValuesSize] = {5};
   InitializeSupportedSensor(SensorType::AMBIENT_LIGHT, kZero, kZero, kZero,
                             sensor_value);
@@ -387,7 +398,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest, SensorIsSupported) {
 // Tests that a sensor reporting a non-positive sampling frequency is ignored.
 // PlatformSensorConfiguration requires a positive frequency, so such a device
 // must not reach PlatformSensorLinux.
-TEST_F(PlatformSensorAndProviderLinuxTest, SensorWithNonPositiveFrequency) {
+TEST_P(PlatformSensorAndProviderLinuxTest, SensorWithNonPositiveFrequency) {
   double sensor_value[kSensorValuesSize] = {1, 2, 3};
   InitializeSupportedSensor(SensorType::ACCELEROMETER, kZero,
                             kAccelerometerOffsetValue,
@@ -414,7 +425,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest, SensorWithNonPositiveFrequency) {
 
 // Tests that PlatformSensor::StartListening fails when provided reporting
 // frequency is above hardware capabilities.
-TEST_F(PlatformSensorAndProviderLinuxTest, StartFails) {
+TEST_P(PlatformSensorAndProviderLinuxTest, StartFails) {
   double sensor_value[kSensorValuesSize] = {5};
   InitializeSupportedSensor(SensorType::AMBIENT_LIGHT, kZero, kZero, kZero,
                             sensor_value);
@@ -431,7 +442,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest, StartFails) {
 
 // Tests that PlatformSensor::StartListening succeeds and notification about
 // modified sensor reading is sent to the PlatformSensor::Client interface.
-TEST_F(PlatformSensorAndProviderLinuxTest, SensorStarted) {
+TEST_P(PlatformSensorAndProviderLinuxTest, SensorStarted) {
   double sensor_value[kSensorValuesSize] = {5};
   InitializeSupportedSensor(SensorType::AMBIENT_LIGHT, kZero, kZero, kZero,
                             sensor_value);
@@ -449,7 +460,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest, SensorStarted) {
 }
 
 // Tests that OnSensorError is called when sensor is disconnected.
-TEST_F(PlatformSensorAndProviderLinuxTest, SensorRemoved) {
+TEST_P(PlatformSensorAndProviderLinuxTest, SensorRemoved) {
   double sensor_value[kSensorValuesSize] = {1};
   InitializeSupportedSensor(SensorType::AMBIENT_LIGHT, kZero, kZero, kZero,
                             sensor_value);
@@ -469,7 +480,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest, SensorRemoved) {
 
 // Tests that sensor is not returned if not connected and
 // is created after it has been added.
-TEST_F(PlatformSensorAndProviderLinuxTest, SensorAddedAndRemoved) {
+TEST_P(PlatformSensorAndProviderLinuxTest, SensorAddedAndRemoved) {
   double sensor_value[kSensorValuesSize] = {1, 2, 4};
   InitializeSupportedSensor(SensorType::AMBIENT_LIGHT, kZero, kZero, kZero,
                             sensor_value);
@@ -490,7 +501,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest, SensorAddedAndRemoved) {
 }
 
 // Checks the main fields of all sensors and initialized right.
-TEST_F(PlatformSensorAndProviderLinuxTest, CheckAllSupportedSensors) {
+TEST_P(PlatformSensorAndProviderLinuxTest, CheckAllSupportedSensors) {
   double sensor_value[kSensorValuesSize] = {1, 2, 3};
   InitializeSupportedSensor(SensorType::AMBIENT_LIGHT, kZero, kZero, kZero,
                             sensor_value);
@@ -531,7 +542,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest, CheckAllSupportedSensors) {
 }
 
 // Tests that GetMaximumSupportedFrequency provides correct value.
-TEST_F(PlatformSensorAndProviderLinuxTest, GetMaximumSupportedFrequency) {
+TEST_P(PlatformSensorAndProviderLinuxTest, GetMaximumSupportedFrequency) {
   double sensor_value[kSensorValuesSize] = {5};
   InitializeSupportedSensor(
       SensorType::ACCELEROMETER, kAccelerometerFrequencyValue,
@@ -546,7 +557,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest, GetMaximumSupportedFrequency) {
 
 // Tests that GetMaximumSupportedFrequency provides correct value when
 // OS does not provide any information about frequency.
-TEST_F(PlatformSensorAndProviderLinuxTest,
+TEST_P(PlatformSensorAndProviderLinuxTest,
        GetMaximumSupportedFrequencyDefault) {
   double sensor_value[kSensorValuesSize] = {5};
   InitializeSupportedSensor(SensorType::AMBIENT_LIGHT, kZero, kZero, kZero,
@@ -561,13 +572,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
 }
 
 // Tests that Ambient Light sensor is correctly read.
-TEST_F(PlatformSensorAndProviderLinuxTest, CheckAmbientLightReadings) {
-  base::ReadOnlySharedMemoryRegion region =
-      provider_->CloneSharedMemoryRegion();
-  base::ReadOnlySharedMemoryMapping mapping = region.MapAt(
-      GetSensorReadingSharedBufferOffset(mojom::SensorType::AMBIENT_LIGHT),
-      sizeof(SensorReadingSharedBuffer));
-
+TEST_P(PlatformSensorAndProviderLinuxTest, CheckAmbientLightReadings) {
   double sensor_value[kSensorValuesSize] = {50};
   InitializeSupportedSensor(SensorType::AMBIENT_LIGHT, kZero, kZero, kZero,
                             sensor_value);
@@ -585,22 +590,16 @@ TEST_F(PlatformSensorAndProviderLinuxTest, CheckAmbientLightReadings) {
   EXPECT_TRUE(sensor->StartListening(client.get(), configuration));
   WaitOnSensorReadingChangedEvent(client.get(), sensor->GetType());
 
-  const SensorReadingSharedBuffer* buffer =
-      mapping.GetMemoryAs<SensorReadingSharedBuffer>();
-  EXPECT_THAT(buffer->reading.als.value, 50);
+  SensorReading reading;
+  EXPECT_TRUE(sensor->GetLatestReading(&reading));
+  EXPECT_THAT(reading.als.value, 50);
 
   EXPECT_TRUE(sensor->StopListening(client.get(), configuration));
 }
 
 // Tests that Accelerometer readings are correctly converted.
-TEST_F(PlatformSensorAndProviderLinuxTest,
+TEST_P(PlatformSensorAndProviderLinuxTest,
        CheckAccelerometerReadingConversion) {
-  base::ReadOnlySharedMemoryRegion region =
-      provider_->CloneSharedMemoryRegion();
-  base::ReadOnlySharedMemoryMapping mapping = region.MapAt(
-      GetSensorReadingSharedBufferOffset(SensorType::ACCELEROMETER),
-      sizeof(SensorReadingSharedBuffer));
-
   // As long as WaitOnSensorReadingChangedEvent() waits until client gets a
   // a notification about readings changed, the frequency file must not be
   // created to make the sensor device manager identify this sensor with
@@ -627,16 +626,16 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
   EXPECT_TRUE(sensor->StartListening(client.get(), configuration));
   WaitOnSensorReadingChangedEvent(client.get(), sensor->GetType());
 
-  const SensorReadingSharedBuffer* buffer =
-      mapping.GetMemoryAs<SensorReadingSharedBuffer>();
+  SensorReading reading;
+  EXPECT_TRUE(sensor->GetLatestReading(&reading));
   double scaling = kAccelerometerScalingValue;
-  EXPECT_THAT(buffer->reading.accel.x,
+  EXPECT_THAT(reading.accel.x,
               RoundAccelerometerValue(
                   -scaling * (sensor_values[0] + kAccelerometerOffsetValue)));
-  EXPECT_THAT(buffer->reading.accel.y,
+  EXPECT_THAT(reading.accel.y,
               RoundAccelerometerValue(
                   -scaling * (sensor_values[1] + kAccelerometerOffsetValue)));
-  EXPECT_THAT(buffer->reading.accel.z,
+  EXPECT_THAT(reading.accel.z,
               RoundAccelerometerValue(
                   -scaling * (sensor_values[2] + kAccelerometerOffsetValue)));
 
@@ -645,7 +644,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
 
 // Tests that LinearAcceleration sensor is not created if its source sensor is
 // not available.
-TEST_F(PlatformSensorAndProviderLinuxTest,
+TEST_P(PlatformSensorAndProviderLinuxTest,
        CheckLinearAccelerationSensorNotCreatedIfNoAccelerometer) {
   SetServiceStart();
 
@@ -654,12 +653,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
 }
 
 // Tests that LinearAcceleration sensor is successfully created and works.
-TEST_F(PlatformSensorAndProviderLinuxTest, CheckLinearAcceleration) {
-  base::ReadOnlySharedMemoryRegion region =
-      provider_->CloneSharedMemoryRegion();
-  base::ReadOnlySharedMemoryMapping mapping = region.MapAt(
-      GetSensorReadingSharedBufferOffset(SensorType::LINEAR_ACCELERATION),
-      sizeof(SensorReadingSharedBuffer));
+TEST_P(PlatformSensorAndProviderLinuxTest, CheckLinearAcceleration) {
   double sensor_values[kSensorValuesSize] = {0, 0, -base::kMeanGravityDouble};
   InitializeSupportedSensor(SensorType::ACCELEROMETER,
                             kAccelerometerFrequencyValue, kZero, kZero,
@@ -681,24 +675,18 @@ TEST_F(PlatformSensorAndProviderLinuxTest, CheckLinearAcceleration) {
   int kApproximateExpectedAcceleration = 6;
   WaitOnSensorReadingChangedEvent(client.get(), sensor->GetType());
 
-  const SensorReadingSharedBuffer* buffer =
-      mapping.GetMemoryAs<SensorReadingSharedBuffer>();
-  EXPECT_THAT(buffer->reading.accel.x, 0.0);
-  EXPECT_THAT(buffer->reading.accel.y, 0.0);
-  EXPECT_THAT(static_cast<int>(buffer->reading.accel.z),
+  SensorReading reading;
+  EXPECT_TRUE(sensor->GetLatestReading(&reading));
+  EXPECT_THAT(reading.accel.x, 0.0);
+  EXPECT_THAT(reading.accel.y, 0.0);
+  EXPECT_THAT(static_cast<int>(reading.accel.z),
               kApproximateExpectedAcceleration);
 
   EXPECT_TRUE(sensor->StopListening(client.get(), configuration));
 }
 
 // Tests that Gyroscope readings are correctly converted.
-TEST_F(PlatformSensorAndProviderLinuxTest, CheckGyroscopeReadingConversion) {
-  base::ReadOnlySharedMemoryRegion region =
-      provider_->CloneSharedMemoryRegion();
-  base::ReadOnlySharedMemoryMapping mapping =
-      region.MapAt(GetSensorReadingSharedBufferOffset(SensorType::GYROSCOPE),
-                   sizeof(SensorReadingSharedBuffer));
-
+TEST_P(PlatformSensorAndProviderLinuxTest, CheckGyroscopeReadingConversion) {
   // As long as WaitOnSensorReadingChangedEvent() waits until client gets a
   // a notification about readings changed, the frequency file must not be
   // created to make the sensor device manager identify this sensor with
@@ -724,16 +712,16 @@ TEST_F(PlatformSensorAndProviderLinuxTest, CheckGyroscopeReadingConversion) {
   EXPECT_TRUE(sensor->StartListening(client.get(), configuration));
   WaitOnSensorReadingChangedEvent(client.get(), sensor->GetType());
 
-  const SensorReadingSharedBuffer* buffer =
-      mapping.GetMemoryAs<SensorReadingSharedBuffer>();
+  SensorReading reading;
+  EXPECT_TRUE(sensor->GetLatestReading(&reading));
   double scaling = kGyroscopeScalingValue;
-  EXPECT_THAT(buffer->reading.gyro.x,
+  EXPECT_THAT(reading.gyro.x,
               RoundGyroscopeValue(scaling *
                                   (sensor_values[0] + kGyroscopeOffsetValue)));
-  EXPECT_THAT(buffer->reading.gyro.y,
+  EXPECT_THAT(reading.gyro.y,
               RoundGyroscopeValue(scaling *
                                   (sensor_values[1] + kGyroscopeOffsetValue)));
-  EXPECT_THAT(buffer->reading.gyro.z,
+  EXPECT_THAT(reading.gyro.z,
               RoundGyroscopeValue(scaling *
                                   (sensor_values[2] + kGyroscopeOffsetValue)));
 
@@ -741,13 +729,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest, CheckGyroscopeReadingConversion) {
 }
 
 // Tests that Magnetometer readings are correctly converted.
-TEST_F(PlatformSensorAndProviderLinuxTest, CheckMagnetometerReadingConversion) {
-  base::ReadOnlySharedMemoryRegion region =
-      provider_->CloneSharedMemoryRegion();
-  base::ReadOnlySharedMemoryMapping mapping =
-      region.MapAt(GetSensorReadingSharedBufferOffset(SensorType::MAGNETOMETER),
-                   sizeof(SensorReadingSharedBuffer));
-
+TEST_P(PlatformSensorAndProviderLinuxTest, CheckMagnetometerReadingConversion) {
   // As long as WaitOnSensorReadingChangedEvent() waits until client gets a
   // a notification about readings changed, the frequency file must not be
   // created to make the sensor device manager identify this sensor with
@@ -774,16 +756,16 @@ TEST_F(PlatformSensorAndProviderLinuxTest, CheckMagnetometerReadingConversion) {
   EXPECT_TRUE(sensor->StartListening(client.get(), configuration));
   WaitOnSensorReadingChangedEvent(client.get(), sensor->GetType());
 
-  const SensorReadingSharedBuffer* buffer =
-      mapping.GetMemoryAs<SensorReadingSharedBuffer>();
+  SensorReading reading;
+  EXPECT_TRUE(sensor->GetLatestReading(&reading));
   double scaling = kMagnetometerScalingValue * kMicroteslaInGauss;
-  EXPECT_THAT(buffer->reading.magn.x,
+  EXPECT_THAT(reading.magn.x,
               RoundMagnetometerValue(
                   scaling * (sensor_values[0] + kMagnetometerOffsetValue)));
-  EXPECT_THAT(buffer->reading.magn.y,
+  EXPECT_THAT(reading.magn.y,
               RoundMagnetometerValue(
                   scaling * (sensor_values[1] + kMagnetometerOffsetValue)));
-  EXPECT_THAT(buffer->reading.magn.z,
+  EXPECT_THAT(reading.magn.z,
               RoundMagnetometerValue(
                   scaling * (sensor_values[2] + kMagnetometerOffsetValue)));
 
@@ -793,14 +775,8 @@ TEST_F(PlatformSensorAndProviderLinuxTest, CheckMagnetometerReadingConversion) {
 // Tests that Ambient Light sensor client's OnSensorReadingChanged() is called
 // when the Ambient Light sensor's reporting mode is
 // mojom::ReportingMode::CONTINUOUS.
-TEST_F(PlatformSensorAndProviderLinuxTest,
+TEST_P(PlatformSensorAndProviderLinuxTest,
        SensorClientGetReadingChangedNotificationWhenSensorIsInContinuousMode) {
-  base::ReadOnlySharedMemoryRegion region =
-      provider_->CloneSharedMemoryRegion();
-  base::ReadOnlySharedMemoryMapping mapping = region.MapAt(
-      GetSensorReadingSharedBufferOffset(SensorType::AMBIENT_LIGHT),
-      sizeof(SensorReadingSharedBuffer));
-
   double sensor_value[kSensorValuesSize] = {50};
   // Set a non-zero frequency here and sensor's reporting mode will be
   // mojom::ReportingMode::CONTINUOUS.
@@ -823,16 +799,16 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
 
   WaitOnSensorReadingChangedEvent(client.get(), sensor->GetType());
 
-  const SensorReadingSharedBuffer* buffer =
-      mapping.GetMemoryAs<SensorReadingSharedBuffer>();
-  EXPECT_THAT(buffer->reading.als.value, 50);
+  SensorReading reading;
+  EXPECT_TRUE(sensor->GetLatestReading(&reading));
+  EXPECT_THAT(reading.als.value, 50);
 
   EXPECT_TRUE(sensor->StopListening(client.get(), configuration));
 }
 
 // Tests that ABSOLUTE_ORIENTATION_EULER_ANGLES/ABSOLUTE_ORIENTATION_QUATERNION
 // sensor is not created if both of its source sensors are not available.
-TEST_F(
+TEST_P(
     PlatformSensorAndProviderLinuxTest,
     CheckAbsoluteOrientationSensorNotCreatedIfNoAccelerometerAndNoMagnetometer) {
   SetServiceStart();
@@ -850,7 +826,7 @@ TEST_F(
 
 // Tests that ABSOLUTE_ORIENTATION_EULER_ANGLES/ABSOLUTE_ORIENTATION_QUATERNION
 // sensor is not created if accelerometer is not available.
-TEST_F(PlatformSensorAndProviderLinuxTest,
+TEST_P(PlatformSensorAndProviderLinuxTest,
        CheckAbsoluteOrientationSensorNotCreatedIfNoAccelerometer) {
   double sensor_value[kSensorValuesSize] = {1, 2, 3};
   InitializeSupportedSensor(
@@ -871,7 +847,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
 
 // Tests that ABSOLUTE_ORIENTATION_EULER_ANGLES/ABSOLUTE_ORIENTATION_QUATERNION
 // sensor is not created if magnetometer is not available.
-TEST_F(PlatformSensorAndProviderLinuxTest,
+TEST_P(PlatformSensorAndProviderLinuxTest,
        CheckAbsoluteOrientationSensorNotCreatedIfNoMagnetometer) {
   double sensor_value[kSensorValuesSize] = {1, 2, 3};
   InitializeSupportedSensor(
@@ -891,7 +867,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
 }
 
 // Tests that ABSOLUTE_ORIENTATION_EULER_ANGLES sensor is successfully created.
-TEST_F(PlatformSensorAndProviderLinuxTest,
+TEST_P(PlatformSensorAndProviderLinuxTest,
        CheckAbsoluteOrientationEulerAnglesSensor) {
   double sensor_value[kSensorValuesSize] = {1, 2, 3};
   InitializeSupportedSensor(
@@ -907,7 +883,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
 }
 
 // Tests that ABSOLUTE_ORIENTATION_QUATERNION sensor is successfully created.
-TEST_F(PlatformSensorAndProviderLinuxTest,
+TEST_P(PlatformSensorAndProviderLinuxTest,
        CheckAbsoluteOrientationQuaternionSensor) {
   double sensor_value[kSensorValuesSize] = {1, 2, 3};
   InitializeSupportedSensor(
@@ -924,7 +900,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
 
 // Tests that RELATIVE_ORIENTATION_EULER_ANGLES/RELATIVE_ORIENTATION_QUATERNION
 // sensor is not created if both accelerometer and gyroscope are not available.
-TEST_F(
+TEST_P(
     PlatformSensorAndProviderLinuxTest,
     CheckRelativeOrientationSensorNotCreatedIfNoAccelerometerAndNoGyroscope) {
   SetServiceStart();
@@ -942,7 +918,7 @@ TEST_F(
 
 // Tests that RELATIVE_ORIENTATION_EULER_ANGLES/RELATIVE_ORIENTATION_QUATERNION
 // sensor is not created if accelerometer is not available.
-TEST_F(PlatformSensorAndProviderLinuxTest,
+TEST_P(PlatformSensorAndProviderLinuxTest,
        CheckRelativeOrientationSensorNotCreatedIfNoAccelerometer) {
   double sensor_value[kSensorValuesSize] = {1, 2, 3};
   InitializeSupportedSensor(SensorType::GYROSCOPE, kGyroscopeFrequencyValue,
@@ -963,7 +939,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
 
 // Tests that RELATIVE_ORIENTATION_EULER_ANGLES sensor is successfully created
 // if both accelerometer and gyroscope are available.
-TEST_F(
+TEST_P(
     PlatformSensorAndProviderLinuxTest,
     CheckRelativeOrientationEulerAnglesSensorUsingAccelerometerAndGyroscope) {
   double sensor_value[kSensorValuesSize] = {1, 2, 3};
@@ -981,7 +957,7 @@ TEST_F(
 
 // Tests that RELATIVE_ORIENTATION_EULER_ANGLES sensor is successfully created
 // if only accelerometer is available.
-TEST_F(PlatformSensorAndProviderLinuxTest,
+TEST_P(PlatformSensorAndProviderLinuxTest,
        CheckRelativeOrientationEulerAnglesSensorUsingAccelerometer) {
   double sensor_value[kSensorValuesSize] = {1, 2, 3};
   InitializeSupportedSensor(
@@ -995,7 +971,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
 
 // Tests that RELATIVE_ORIENTATION_QUATERNION sensor is successfully created if
 // both accelerometer and gyroscope are available.
-TEST_F(PlatformSensorAndProviderLinuxTest,
+TEST_P(PlatformSensorAndProviderLinuxTest,
        CheckRelativeOrientationQuaternionSensorUsingAccelerometerAndGyroscope) {
   double sensor_value[kSensorValuesSize] = {1, 2, 3};
   InitializeSupportedSensor(SensorType::GYROSCOPE, kGyroscopeFrequencyValue,
@@ -1012,7 +988,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
 
 // Tests that RELATIVE_ORIENTATION_QUATERNION sensor is successfully created if
 // only accelerometer is available.
-TEST_F(PlatformSensorAndProviderLinuxTest,
+TEST_P(PlatformSensorAndProviderLinuxTest,
        CheckRelativeOrientationQuaternionSensorUsingAccelerometer) {
   double sensor_value[kSensorValuesSize] = {1, 2, 3};
   InitializeSupportedSensor(
@@ -1028,7 +1004,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
 // right order. This could be converted into a web test in the future if we
 // stop using mocks there (just setting window.ondevicemotion is enough to
 // trigger similar behavior).
-TEST_F(PlatformSensorAndProviderLinuxTest,
+TEST_P(PlatformSensorAndProviderLinuxTest,
        AccelerometerAndLinearAccelerationEnumeration) {
   double sensor_values[kSensorValuesSize] = {0, 0, -base::kMeanGravityDouble};
   InitializeSupportedSensor(SensorType::ACCELEROMETER,
@@ -1067,7 +1043,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest,
 }
 
 // Tests that queued sensor creation requests are all processed.
-TEST_F(PlatformSensorAndProviderLinuxTest, SensorCreationQueueManagement) {
+TEST_P(PlatformSensorAndProviderLinuxTest, SensorCreationQueueManagement) {
   double sensor_values[kSensorValuesSize] = {1, 2, 3};
   InitializeSupportedSensor(SensorType::ACCELEROMETER,
                             kAccelerometerFrequencyValue, kZero, kZero,
@@ -1102,7 +1078,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest, SensorCreationQueueManagement) {
 
 // Tests that there are no crashes if PlatformSensorProviderLinux is destroyed
 // before DidEnumerateSensors() is called.
-TEST_F(PlatformSensorAndProviderLinuxTest, EarlyProviderDeletion) {
+TEST_P(PlatformSensorAndProviderLinuxTest, EarlyProviderDeletion) {
   double sensor_values[kSensorValuesSize] = {1, 2, 3};
   InitializeSupportedSensor(SensorType::ACCELEROMETER,
                             kAccelerometerFrequencyValue, kZero, kZero,
@@ -1120,5 +1096,7 @@ TEST_F(PlatformSensorAndProviderLinuxTest, EarlyProviderDeletion) {
   task_environment_.RunUntilIdle();
   EXPECT_FALSE(sensor_future.Get());
 }
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(PlatformSensorAndProviderLinuxTest);
 
 }  // namespace device

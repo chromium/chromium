@@ -8,9 +8,11 @@
 #include <iterator>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/generic_sensor/sensor_traits.h"
 
 namespace device {
@@ -126,7 +128,11 @@ void PlatformSensorChromeOS::OnSampleUpdated(
   reading.raw.timestamp =
       base::Nanoseconds(sample.at(channel_indices_.back())).InSecondsF();
 
-  UpdateSharedBufferAndNotifyClients(reading);
+  if (base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    PostNewReading(reading);
+  } else {
+    UpdateSharedBufferAndNotifyClients(reading);
+  }
 }
 
 void PlatformSensorChromeOS::OnErrorOccurred(

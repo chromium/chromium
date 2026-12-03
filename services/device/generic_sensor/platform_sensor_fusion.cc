@@ -219,6 +219,19 @@ void PlatformSensorFusion::OnSensorReadingChanged(mojom::SensorType type) {
   UpdateSharedBufferAndNotifyClients(reading);
 }
 
+void PlatformSensorFusion::OnSensorReadingUpdated(const SensorReading&,
+                                                  mojom::SensorType type) {
+  SensorReading reading;
+  reading.raw.timestamp =
+      (base::TimeTicks::Now() - base::TimeTicks()).InSecondsF();
+
+  if (!fusion_algorithm_->GetFusedData(type, &reading)) {
+    return;
+  }
+
+  PostNewReading(reading);
+}
+
 void PlatformSensorFusion::OnSensorError() {
   NotifySensorError();
 }

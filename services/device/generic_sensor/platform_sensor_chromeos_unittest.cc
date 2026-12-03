@@ -7,6 +7,7 @@
 #include <array>
 #include <memory>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "base/compiler_specific.h"
@@ -14,11 +15,13 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "chromeos/components/sensors/fake_sensor_device.h"
 #include "services/device/generic_sensor/fake_platform_sensor_and_provider.h"
 #include "services/device/generic_sensor/platform_sensor_util.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/generic_sensor/sensor_traits.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -65,7 +68,9 @@ constexpr int64_t kFakeTimestampData = 163176689212344ll;
 
 class PlatformSensorChromeOSTestBase {
  protected:
-  void SetUpBase() {
+  void SetUpBase(bool is_sensors_over_mojo_enabled) {
+    scoped_feature_list_.InitWithFeatureState(features::kSensorsOverMojo,
+                                              is_sensors_over_mojo_enabled);
     provider_ = std::make_unique<FakePlatformSensorProvider>();
 
     pending_receiver_ = sensor_device_remote_.BindNewPipeAndPassReceiver();
@@ -101,18 +106,19 @@ class PlatformSensorChromeOSTestBase {
 
   std::optional<uint32_t> custom_reason_code_;
 
+  base::test::ScopedFeatureList scoped_feature_list_;
   base::test::SingleThreadTaskEnvironment task_environment;
 };
 
 class PlatformSensorChromeOSOneChannelTest
     : public PlatformSensorChromeOSTestBase,
       public ::testing::TestWithParam<
-          std::pair<mojom::SensorType, const char*>> {
+          std::tuple<std::pair<mojom::SensorType, const char*>, bool>> {
  protected:
   void SetUp() override {
-    SetUpBase();
+    SetUpBase(std::get<1>(GetParam()));
 
-    auto type = GetParam().first;
+    auto type = sensor_param().first;
 
     sensor_ = base::MakeRefCounted<PlatformSensorChromeOS>(
         kFakeDeviceId, type, provider_->GetSensorReadingBuffer(type),
@@ -130,6 +136,10 @@ class PlatformSensorChromeOSOneChannelTest
               GetSensorMaxAllowedFrequency(type));
   }
 
+  const std::pair<mojom::SensorType, const char*>& sensor_param() const {
+    return std::get<0>(GetParam());
+  }
+
   void SetChannels(const char channel[], bool set_first_channel) {
     std::vector<chromeos::sensors::FakeSensorDevice::ChannelData> channels_data(
         set_first_channel ? 2 : 1);
@@ -145,11 +155,11 @@ class PlatformSensorChromeOSOneChannelTest
   }
 
   SensorReadingSingle& GetSensorReadingSingle(SensorReading& reading) {
-    switch (GetParam().first) {
+    switch (sensor_param().first) {
       case mojom::SensorType::AMBIENT_LIGHT:
         return reading.als;
       default:
-        LOG(FATAL) << "Invalid type: " << GetParam().first;
+        LOG(FATAL) << "Invalid type: " << sensor_param().first;
     }
   }
 
@@ -165,7 +175,7 @@ class PlatformSensorChromeOSOneChannelTest
       testing::NiceMock<MockPlatformSensorClient>* client) {
     base::RunLoop loop;
     // Wait until a sample is received.
-    EXPECT_CALL(*client, OnSensorReadingChanged(GetParam().first))
+    EXPECT_CALL(*client, OnSensorReadingChanged(sensor_param().first))
         .WillOnce(base::test::RunOnceClosure(loop.QuitClosure()));
     loop.Run();
 
@@ -182,16 +192,17 @@ class PlatformSensorChromeOSOneChannelTest
 };
 
 TEST_P(PlatformSensorChromeOSOneChannelTest, MissingChannels) {
-  SetChannels(GetParam().second, /*set_first_channel=*/false);
+  SetChannels(sensor_param().second, /*set_first_channel=*/false);
 
   auto client = std::make_unique<testing::NiceMock<MockPlatformSensorClient>>();
   sensor_->AddClient(client.get());
-  sensor_->StartListening(client.get(),
-                          PlatformSensorConfiguration(
-                              GetSensorMaxAllowedFrequency(GetParam().first)));
+  sensor_->StartListening(
+      client.get(), PlatformSensorConfiguration(
+                        GetSensorMaxAllowedFrequency(sensor_param().first)));
   EXPECT_TRUE(sensor_->IsActiveForTesting());
 
-  EXPECT_CALL(*client.get(), OnSensorReadingChanged(GetParam().first)).Times(0);
+  EXPECT_CALL(*client.get(), OnSensorReadingChanged(sensor_param().first))
+      .Times(0);
   // Wait until all tasks done and no samples updated.
   base::RunLoop().RunUntilIdle();
 
@@ -199,11 +210,11 @@ TEST_P(PlatformSensorChromeOSOneChannelTest, MissingChannels) {
 }
 
 TEST_P(PlatformSensorChromeOSOneChannelTest, GetSamples) {
-  SetChannels(GetParam().second, /*set_first_channel=*/true);
+  SetChannels(sensor_param().second, /*set_first_channel=*/true);
 
   auto client = std::make_unique<testing::NiceMock<MockPlatformSensorClient>>();
   sensor_->AddClient(client.get());
-  double frequency = GetSensorMaxAllowedFrequency(GetParam().first);
+  double frequency = GetSensorMaxAllowedFrequency(sensor_param().first);
   sensor_->StartListening(client.get(), PlatformSensorConfiguration(frequency));
   EXPECT_TRUE(sensor_->IsActiveForTesting());
 
@@ -215,7 +226,8 @@ TEST_P(PlatformSensorChromeOSOneChannelTest, GetSamples) {
 
   DisableFirstChannel();
 
-  EXPECT_CALL(*client.get(), OnSensorReadingChanged(GetParam().first)).Times(0);
+  EXPECT_CALL(*client.get(), OnSensorReadingChanged(sensor_param().first))
+      .Times(0);
   // Wait until a sample without the first channel is received.
   base::RunLoop().RunUntilIdle();
   // No reading updated.
@@ -239,13 +251,13 @@ TEST_P(PlatformSensorChromeOSOneChannelTest, GetSamples) {
 }
 
 TEST_P(PlatformSensorChromeOSOneChannelTest, ResetOnTooManyFailures) {
-  SetChannels(GetParam().second, /*set_first_channel=*/true);
+  SetChannels(sensor_param().second, /*set_first_channel=*/true);
 
   auto client = std::make_unique<testing::NiceMock<MockPlatformSensorClient>>();
   sensor_->AddClient(client.get());
-  sensor_->StartListening(client.get(),
-                          PlatformSensorConfiguration(
-                              GetSensorMaxAllowedFrequency(GetParam().first)));
+  sensor_->StartListening(
+      client.get(), PlatformSensorConfiguration(
+                        GetSensorMaxAllowedFrequency(sensor_param().first)));
   EXPECT_TRUE(sensor_->IsActiveForTesting());
 
   WaitForAndCheckReading(client.get());
@@ -279,18 +291,21 @@ TEST_P(PlatformSensorChromeOSOneChannelTest, ResetOnTooManyFailures) {
 INSTANTIATE_TEST_SUITE_P(
     PlatformSensorChromeOSOneChannelTestRun,
     PlatformSensorChromeOSOneChannelTest,
-    ::testing::Values(std::make_pair(mojom::SensorType::AMBIENT_LIGHT,
-                                     chromeos::sensors::mojom::kLightChannel)));
+    ::testing::Combine(::testing::Values(std::make_pair(
+                           mojom::SensorType::AMBIENT_LIGHT,
+                           chromeos::sensors::mojom::kLightChannel)),
+                       ::testing::Bool()));
 
 class PlatformSensorChromeOSAxesTest
     : public PlatformSensorChromeOSTestBase,
-      public ::testing::TestWithParam<
-          std::pair<mojom::SensorType, base::span<const std::string_view>>> {
+      public ::testing::TestWithParam<std::tuple<
+          std::pair<mojom::SensorType, base::span<const std::string_view>>,
+          bool>> {
  protected:
   void SetUp() override {
-    SetUpBase();
+    SetUpBase(std::get<1>(GetParam()));
 
-    auto type = GetParam().first;
+    auto type = sensor_param().first;
 
     sensor_ = base::MakeRefCounted<PlatformSensorChromeOS>(
         kFakeDeviceId, type, provider_->GetSensorReadingBuffer(type), nullptr,
@@ -302,6 +317,11 @@ class PlatformSensorChromeOSAxesTest
     EXPECT_EQ(sensor_->GetReportingMode(), mojom::ReportingMode::CONTINUOUS);
     EXPECT_EQ(sensor_->GetDefaultConfiguration().frequency(),
               GetSensorMaxAllowedFrequency(type));
+  }
+
+  const std::pair<mojom::SensorType, base::span<const std::string_view>>&
+  sensor_param() const {
+    return std::get<0>(GetParam());
   }
 
   void SetChannelsWithAxes(base::span<const std::string_view> channels) {
@@ -319,7 +339,7 @@ class PlatformSensorChromeOSAxesTest
   }
 
   SensorReadingXYZ& GetSensorReadingXYZ(SensorReading& reading) {
-    switch (GetParam().first) {
+    switch (sensor_param().first) {
       case mojom::SensorType::ACCELEROMETER:
       case mojom::SensorType::GRAVITY:
         return reading.accel;
@@ -328,7 +348,7 @@ class PlatformSensorChromeOSAxesTest
       case mojom::SensorType::MAGNETOMETER:
         return reading.magn;
       default:
-        LOG(FATAL) << "Invalid type: " << GetParam().first;
+        LOG(FATAL) << "Invalid type: " << sensor_param().first;
     }
   }
 
@@ -338,7 +358,7 @@ class PlatformSensorChromeOSAxesTest
     reading_xyz->z = kFakeAxesSampleData[2] * kScaleValue;
     reading_xyz->timestamp = base::Nanoseconds(kFakeTimestampData).InSecondsF();
 
-    switch (GetParam().first) {
+    switch (sensor_param().first) {
       case mojom::SensorType::ACCELEROMETER:
       case mojom::SensorType::GRAVITY:
         RoundAccelerometerReading(reading_xyz);
@@ -350,7 +370,7 @@ class PlatformSensorChromeOSAxesTest
         RoundMagnetometerReading(reading_xyz);
         break;
       default:
-        LOG(FATAL) << "Invalid type: " << GetParam().first;
+        LOG(FATAL) << "Invalid type: " << sensor_param().first;
     }
   }
 
@@ -358,7 +378,7 @@ class PlatformSensorChromeOSAxesTest
       testing::NiceMock<MockPlatformSensorClient>* client) {
     base::RunLoop loop;
     // Wait until a sample is received.
-    EXPECT_CALL(*client, OnSensorReadingChanged(GetParam().first))
+    EXPECT_CALL(*client, OnSensorReadingChanged(sensor_param().first))
         .WillOnce(base::test::RunOnceClosure(loop.QuitClosure()));
     loop.Run();
 
@@ -377,16 +397,17 @@ class PlatformSensorChromeOSAxesTest
 };
 
 TEST_P(PlatformSensorChromeOSAxesTest, MissingChannels) {
-  SetChannelsWithAxes(GetParam().second.first(kNumberOfAxes - 1));
+  SetChannelsWithAxes(sensor_param().second.first(kNumberOfAxes - 1));
 
   auto client = std::make_unique<testing::NiceMock<MockPlatformSensorClient>>();
   sensor_->AddClient(client.get());
-  sensor_->StartListening(client.get(),
-                          PlatformSensorConfiguration(
-                              GetSensorMaxAllowedFrequency(GetParam().first)));
+  sensor_->StartListening(
+      client.get(), PlatformSensorConfiguration(
+                        GetSensorMaxAllowedFrequency(sensor_param().first)));
   EXPECT_TRUE(sensor_->IsActiveForTesting());
 
-  EXPECT_CALL(*client.get(), OnSensorReadingChanged(GetParam().first)).Times(0);
+  EXPECT_CALL(*client.get(), OnSensorReadingChanged(sensor_param().first))
+      .Times(0);
   // Wait until all tasks done and no samples updated.
   base::RunLoop().RunUntilIdle();
 
@@ -394,11 +415,11 @@ TEST_P(PlatformSensorChromeOSAxesTest, MissingChannels) {
 }
 
 TEST_P(PlatformSensorChromeOSAxesTest, GetSamples) {
-  SetChannelsWithAxes(GetParam().second);
+  SetChannelsWithAxes(sensor_param().second);
 
   auto client = std::make_unique<testing::NiceMock<MockPlatformSensorClient>>();
   sensor_->AddClient(client.get());
-  double frequency = GetSensorMaxAllowedFrequency(GetParam().first);
+  double frequency = GetSensorMaxAllowedFrequency(sensor_param().first);
   sensor_->StartListening(client.get(), PlatformSensorConfiguration(frequency));
   EXPECT_TRUE(sensor_->IsActiveForTesting());
 
@@ -410,7 +431,8 @@ TEST_P(PlatformSensorChromeOSAxesTest, GetSamples) {
 
   DisableFirstChannel();
 
-  EXPECT_CALL(*client.get(), OnSensorReadingChanged(GetParam().first)).Times(0);
+  EXPECT_CALL(*client.get(), OnSensorReadingChanged(sensor_param().first))
+      .Times(0);
   // Wait until a sample without the first channel is received.
   base::RunLoop().RunUntilIdle();
   // No reading updated.
@@ -429,13 +451,15 @@ TEST_P(PlatformSensorChromeOSAxesTest, GetSamples) {
 INSTANTIATE_TEST_SUITE_P(
     PlatformSensorChromeOSAxesTestRun,
     PlatformSensorChromeOSAxesTest,
-    ::testing::Values(std::make_pair(mojom::SensorType::ACCELEROMETER,
-                                     base::span(kAccelerometerChannels)),
-                      std::make_pair(mojom::SensorType::GYROSCOPE,
-                                     base::span(kGyroscopeChannels)),
-                      std::make_pair(mojom::SensorType::MAGNETOMETER,
-                                     base::span(kMagnetometerChannels)),
-                      std::make_pair(mojom::SensorType::GRAVITY,
-                                     base::span(kGravityChannels))));
+    ::testing::Combine(
+        ::testing::Values(std::make_pair(mojom::SensorType::ACCELEROMETER,
+                                         base::span(kAccelerometerChannels)),
+                          std::make_pair(mojom::SensorType::GYROSCOPE,
+                                         base::span(kGyroscopeChannels)),
+                          std::make_pair(mojom::SensorType::MAGNETOMETER,
+                                         base::span(kMagnetometerChannels)),
+                          std::make_pair(mojom::SensorType::GRAVITY,
+                                         base::span(kGravityChannels))),
+        ::testing::Bool()));
 
 }  // namespace device

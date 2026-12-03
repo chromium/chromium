@@ -4,8 +4,11 @@
 
 #include "services/device/generic_sensor/virtual_platform_sensor.h"
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/time/time.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/generic_sensor/platform_sensor_configuration.h"
 #include "services/device/public/cpp/generic_sensor/sensor_traits.h"
 
@@ -42,7 +45,17 @@ void VirtualPlatformSensor::AddReading(const SensorReading& reading) {
 
 void VirtualPlatformSensor::DoAddReadingSync(const SensorReading& reading) {
   current_reading_ = reading;
-  UpdateSharedBufferAndNotifyClients(reading);
+  SensorReading stamped_reading = reading;
+  if (stamped_reading.raw.timestamp == 0.0) {
+    stamped_reading.raw.timestamp =
+        (base::TimeTicks::Now() - base::TimeTicks()).InSecondsF();
+  }
+
+  if (base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    PostNewReading(stamped_reading);
+  } else {
+    UpdateSharedBufferAndNotifyClients(stamped_reading);
+  }
 }
 
 void VirtualPlatformSensor::SimulateSensorRemoval() {

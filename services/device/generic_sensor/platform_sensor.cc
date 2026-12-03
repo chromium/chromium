@@ -4,11 +4,13 @@
 
 #include "services/device/generic_sensor/platform_sensor.h"
 
+#include <algorithm>
 #include <atomic>
 #include <list>
 #include <utility>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
@@ -16,6 +18,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "services/device/generic_sensor/platform_sensor_provider.h"
 #include "services/device/generic_sensor/platform_sensor_util.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/generic_sensor/platform_sensor_configuration.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading_shared_buffer.h"
 #include "services/device/public/cpp/generic_sensor/sensor_reading_shared_buffer_reader.h"
@@ -80,9 +83,11 @@ bool PlatformSensor::StopListening(Client* client,
     return false;
 
   auto& config_list = client_entry->second;
-  if (std::erase(config_list, config) == 0) {
+  auto config_it = std::ranges::find(config_list, config);
+  if (config_it == config_list.end()) {
     return false;
   }
+  config_list.erase(config_it);
 
   return UpdateSensorInternal(config_map_);
 }
@@ -117,6 +122,12 @@ bool PlatformSensor::GetLatestReading(SensorReading* result) {
   if (!reading_buffer_)
     return false;
 
+  if (base::FeatureList::IsEnabled(features::kSensorsOverMojo)) {
+    base::AutoLock auto_lock(lock_);
+    *result = last_rounded_reading_.value_or(SensorReading());
+    return true;
+  }
+
   return SensorReadingSharedBufferReader::GetReading(reading_buffer_, result);
 }
 
@@ -126,6 +137,48 @@ bool PlatformSensor::GetLatestRawReading(SensorReading* result) const {
     return false;
   *result = last_raw_reading_.value();
   return true;
+}
+
+bool PlatformSensor::GetLatestRoundedReading(SensorReading* result) const {
+  base::AutoLock auto_lock(lock_);
+  if (!last_rounded_reading_.has_value()) {
+    return false;
+  }
+  *result = last_rounded_reading_.value();
+  return true;
+}
+
+void PlatformSensor::PostNewReading(const SensorReading& reading) {
+  SensorReading rounded_reading;
+  {
+    base::AutoLock auto_lock(lock_);
+    if (!is_active_) {
+      return;
+    }
+
+    if (GetReportingMode() == mojom::ReportingMode::ON_CHANGE &&
+        last_raw_reading_.has_value() &&
+        !IsSignificantlyDifferent(*last_raw_reading_, reading, type_)) {
+      return;
+    }
+    last_raw_reading_ = reading;
+
+    // Round the reading to guard user privacy. See https://crbug.com/1018180.
+    rounded_reading = reading;
+    RoundSensorReading(&rounded_reading, type_);
+
+    if (GetReportingMode() == mojom::ReportingMode::ON_CHANGE &&
+        last_rounded_reading_.has_value() &&
+        std::ranges::equal(rounded_reading.raw.values,
+                           last_rounded_reading_->raw.values)) {
+      return;
+    }
+    last_rounded_reading_ = rounded_reading;
+  }
+
+  main_task_runner()->PostTask(
+      FROM_HERE, base::BindOnce(&PlatformSensor::NotifySensorReadingUpdated,
+                                base::WrapRefCounted(this), rounded_reading));
 }
 
 void PlatformSensor::UpdateSharedBufferAndNotifyClients(
@@ -181,7 +234,7 @@ bool PlatformSensor::UpdateSharedBuffer(const SensorReading& reading) {
 void PlatformSensor::ResetSharedBuffer() {
   last_raw_reading_.reset();
   last_rounded_reading_.reset();
-  if (is_active_) {
+  if (reading_buffer_ && is_active_) {
     WriteToSharedBuffer(SensorReading());
   }
 }
@@ -192,6 +245,20 @@ void PlatformSensor::WriteToSharedBuffer(const SensorReading& reading) {
   std::atomic_ref(reading_buffer_->reading)
       .store(reading, std::memory_order_relaxed);
   reading_buffer_->seqlock.value().WriteEnd();
+}
+
+void PlatformSensor::NotifySensorReadingUpdated(const SensorReading& reading) {
+  {
+    base::AutoLock auto_lock(lock_);
+    if (!is_active_) {
+      return;
+    }
+  }
+  for (auto& client : clients_) {
+    if (!client.IsSuspended()) {
+      client.OnSensorReadingUpdated(reading, type_);
+    }
+  }
 }
 
 void PlatformSensor::NotifySensorReadingChanged() {
