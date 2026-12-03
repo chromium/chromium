@@ -4,6 +4,9 @@
 
 #include "chrome/browser/chromeos/policy/dlp/dlp_scoped_file_access_delegate.h"
 
+#include <memory>
+
+#include "ash/constants/ash_switches.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -12,7 +15,6 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
-#include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
@@ -20,22 +22,30 @@
 #include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
-#include "chrome/common/chrome_paths.h"
+#include "chrome/browser/ash/login/test/chrome_user_session_test_environment_delegate.h"
+#include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_browser_process_death_test_mixin.h"
+#include "chromeos/ash/components/file_manager/path_util.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "chromeos/dbus/dlp/dlp_client.h"
 #include "chromeos/dbus/dlp/dlp_service.pb.h"
 #include "chromeos/dbus/dlp/fake_dlp_client.h"
+#include "components/account_id/account_id.h"
+#include "components/account_id/account_id_literal.h"
 #include "components/enterprise/data_controls/core/browser/dlp_histogram_helper.h"
 #include "components/file_access/file_access_copy_or_move_delegate_factory.h"
 #include "components/file_access/scoped_file_access.h"
 #include "components/file_access/scoped_file_access_delegate.h"
+#include "components/session_manager/test/user_session_test_environment.h"
+#include "components/user_manager/user.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/test/browser_task_environment.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace policy {
@@ -219,7 +229,33 @@ class DlpScopedFileAccessDelegateTaskTest : public testing::Test {
 
   void SetUp() override {
     file_access::ScopedFileAccessDelegate::DeleteInstance();
-    browser_task_environment_.RunUntilIdle();
+    browser_task_environment_.RunIOThreadUntilIdle();
+
+    // DlpScopedFileAccessDelegate expects the primary user session, so log in
+    // a user. Use <user data dir>/<user dir>/MyFiles as the MyFiles directory,
+    // even when not running on a ChromeOS device.
+    scoped_command_line_.GetProcessCommandLine()->AppendSwitch(
+        ash::switches::kUseMyFilesInUserDataDirForTesting);
+    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    auto* browser_process = TestingBrowserProcess::GetGlobal();
+    user_session_test_environment_ = std::make_unique<
+        ash::test::UserSessionTestEnvironment>(
+        browser_process->local_state(),
+        std::make_unique<ash::test::ChromeUserSessionTestEnvironmentDelegate>(
+            browser_process));
+    const user_manager::User* user =
+        user_session_test_environment_->AddRegularUser(kTestAccountId);
+    ASSERT_TRUE(user);
+    user_session_test_environment_->LogIn(kTestAccountId);
+    my_files_ = file_manager::util::GetMyFilesFolder(*user);
+  }
+
+  void TearDown() override {
+    // Delete the global instance, which may have been initialized by the test,
+    // before the user session is destroyed.
+    file_access::ScopedFileAccessDelegate::DeleteInstance();
+    browser_task_environment_.RunIOThreadUntilIdle();
+    user_session_test_environment_.reset();
   }
 
   void TestPreInit() {
@@ -265,6 +301,18 @@ class DlpScopedFileAccessDelegateTaskTest : public testing::Test {
     DlpScopedFileAccessDelegate::Initialize(base::BindLambdaForTesting(
         [this]() -> chromeos::DlpClient* { return &fake_dlp_client_; }));
   }
+
+  static constexpr AccountId::Literal kTestAccountId =
+      AccountId::Literal::FromUserEmailGaiaId("user@example.com",
+                                              GaiaId::Literal("12345"));
+
+  base::test::ScopedCommandLine scoped_command_line_;
+  // Used by tests as a directory outside of MyFiles.
+  base::ScopedTempDir temp_dir_;
+  std::unique_ptr<ash::test::UserSessionTestEnvironment>
+      user_session_test_environment_;
+  // The primary user's MyFiles directory.
+  base::FilePath my_files_;
 };
 
 TEST_F(DlpScopedFileAccessDelegateTaskTest, TestSync) {
@@ -415,21 +463,17 @@ class DlpScopedFileAccessDelegateUMATest
         }));
     run_loop.Run();
   }
+
   const base::HistogramTester histogram_tester_;
-  base::ScopedTempDir temp_dir_;
 };
 
 // Test if the right UMA histogram is created without the default deny flag set.
 TEST_F(DlpScopedFileAccessDelegateUMATest, TestUMADefaultAllow) {
   InitializeWithFakeClient();
-  ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
   base::FilePath file_path = temp_dir_.GetPath();
-  base::FilePath my_files = file_path.AppendASCII("MyFiles");
-  ASSERT_TRUE(
-      base::PathService::Override(chrome::DIR_USER_DOCUMENTS, my_files));
   RequestDefault(file_path.AppendASCII("file"));
   RequestDefault(file_path.AppendASCII("not").AppendASCII("MyFiles"));
-  RequestDefault(my_files.AppendASCII("file"));
+  RequestDefault(my_files_.AppendASCII("file"));
   EXPECT_THAT(
       histogram_tester_.GetAllSamples(
           data_controls::GetDlpHistogramPrefix() +
@@ -443,17 +487,13 @@ TEST_F(DlpScopedFileAccessDelegateUMATest, TestUMADefaultAllow) {
 // Test if the right UMA histogram is created with the default deny flag set.
 TEST_F(DlpScopedFileAccessDelegateUMATest, TestUMADefaultDeny) {
   InitializeWithFakeClient();
-  ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
   base::FilePath file_path = temp_dir_.GetPath();
-  base::FilePath my_files = file_path.AppendASCII("MyFiles");
-  ASSERT_TRUE(
-      base::PathService::Override(chrome::DIR_USER_DOCUMENTS, my_files));
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(
       chromeos::features::kDataControlsFileAccessDefaultDeny);
   RequestDefault(file_path.AppendASCII("file"));
   RequestDefault(file_path.AppendASCII("not").AppendASCII("MyFiles"));
-  RequestDefault(my_files.AppendASCII("file"));
+  RequestDefault(my_files_.AppendASCII("file"));
   EXPECT_THAT(
       histogram_tester_.GetAllSamples(
           data_controls::GetDlpHistogramPrefix() +

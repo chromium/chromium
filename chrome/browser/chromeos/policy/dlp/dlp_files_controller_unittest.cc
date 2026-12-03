@@ -5,18 +5,21 @@
 
 #include "chrome/browser/chromeos/policy/dlp/dlp_files_controller.h"
 
+#include "ash/constants/ash_switches.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
-#include "base/path_service.h"
 #include "base/process/process_handle.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/mock_callback.h"
 #include "base/test/protobuf_matchers.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/chromeos/policy/dlp/test/dlp_files_test_base.h"
-#include "chrome/common/chrome_paths.h"
+#include "chromeos/ash/components/file_manager/path_util.h"
 #include "chromeos/dbus/dlp/dlp_client.h"
 #include "components/enterprise/data_controls/core/browser/component.h"
+#include "components/user_manager/user.h"
+#include "components/user_manager/user_manager.h"
 #include "storage/browser/file_system/external_mount_points.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -79,18 +82,28 @@ class DlpFilesControllerTest : public DlpFilesTestBase {
     chromeos::DlpClient::InitializeFake();
     chromeos::DlpClient::Get()->GetTestInterface()->SetIsAlive(true);
 
-    base::PathService::Get(chrome::DIR_USER_DOCUMENTS, &my_files_dir_);
+    mount_points_ = storage::ExternalMountPoints::GetSystemInstance();
+    ASSERT_TRUE(mount_points_);
+    // Revoke the mount points before GetMyFilesFolder(), because it checks
+    // the registered mount points first.
+    mount_points_->RevokeAllFileSystems();
+
+    // Use the user's MyFiles directory under the (temporary) user data dir,
+    // even when not running on a ChromeOS device.
+    scoped_command_line_.GetProcessCommandLine()->AppendSwitch(
+        ash::switches::kUseMyFilesInUserDataDirForTesting);
+    const user_manager::User* user =
+        user_manager::UserManager::Get()->FindUser(kAccountId);
+    ASSERT_TRUE(user);
+    my_files_dir_ = file_manager::util::GetMyFilesFolder(*user);
     ASSERT_TRUE(base::CreateDirectory(my_files_dir_));
     my_files_dir_url_ = CreateFileSystemURL(my_files_dir_.value());
 
     ASSERT_TRUE(files_controller_);
-
-    mount_points_ = storage::ExternalMountPoints::GetSystemInstance();
-    ASSERT_TRUE(mount_points_);
-    mount_points_->RevokeAllFileSystems();
   }
 
   void TearDown() override {
+    storage::ExternalMountPoints::GetSystemInstance()->RevokeAllFileSystems();
     DlpFilesTestBase::TearDown();
 
     if (chromeos::DlpClient::Get()) {
@@ -105,6 +118,8 @@ class DlpFilesControllerTest : public DlpFilesTestBase {
   }
 
   std::unique_ptr<MockDlpFilesController> files_controller_;
+
+  base::test::ScopedCommandLine scoped_command_line_;
 
   raw_ptr<storage::ExternalMountPoints> mount_points_ = nullptr;
 

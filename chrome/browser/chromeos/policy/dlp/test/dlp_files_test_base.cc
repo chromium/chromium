@@ -10,19 +10,9 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "components/account_id/account_id.h"
-#include "components/account_id/account_id_literal.h"
 #include "components/session_manager/test/user_session_test_environment.h"
-#include "google_apis/gaia/gaia_id.h"
 
 namespace policy {
-
-namespace {
-
-constexpr AccountId::Literal kAccountId =
-    AccountId::Literal::FromUserEmailGaiaId("test@example.com",
-                                            GaiaId::Literal("12345"));
-
-}  // namespace
 
 DlpFilesTestBase::DlpFilesTestBase()
     : task_environment_(std::make_unique<content::BrowserTaskEnvironment>()) {}

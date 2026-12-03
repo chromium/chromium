@@ -9,7 +9,9 @@
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/chromeos/policy/dlp/test/mock_dlp_rules_manager.h"
+#include "components/account_id/account_id_literal.h"
 #include "content/public/test/browser_task_environment.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash::test {
@@ -30,6 +32,11 @@ class DlpFilesTestBase : public testing::Test {
   DlpFilesTestBase& operator=(const DlpFilesTestBase&) = delete;
 
  protected:
+  // The account ID of the user logged in during SetUp().
+  static constexpr AccountId::Literal kAccountId =
+      AccountId::Literal::FromUserEmailGaiaId("test@example.com",
+                                              GaiaId::Literal("12345"));
+
   DlpFilesTestBase();
   DlpFilesTestBase(
       std::unique_ptr<content::BrowserTaskEnvironment> task_environment);

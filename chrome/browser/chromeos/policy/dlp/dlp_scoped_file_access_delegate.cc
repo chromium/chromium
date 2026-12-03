@@ -4,19 +4,23 @@
 
 #include "chrome/browser/chromeos/policy/dlp/dlp_scoped_file_access_delegate.h"
 
+#include "base/check_deref.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
-#include "base/path_service.h"
 #include "base/process/process_handle.h"
 #include "base/task/bind_post_task.h"
 #include "chrome/browser/chromeos/policy/dlp/dlp_file_access_copy_or_move_delegate_factory.h"
-#include "chrome/common/chrome_paths.h"
+#include "chromeos/ash/components/file_manager/path_util.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "chromeos/dbus/dlp/dlp_client.h"
 #include "components/enterprise/data_controls/core/browser/dlp_histogram_helper.h"
 #include "components/file_access/scoped_file_access.h"
 #include "components/file_access/scoped_file_access_delegate.h"
+#include "components/session_manager/core/session.h"
+#include "components/session_manager/core/session_manager.h"
+#include "components/user_manager/user.h"
+#include "components/user_manager/user_manager.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 
@@ -58,14 +62,18 @@ void RequestDefaultFilesAccessOnIO(
                                 std::move(callback)));
 }
 
-// Returns true if `file_path` is in MyFiles directory.
+// Returns true if `file_path` is in the primary user's MyFiles directory.
 bool IsInLocalFileSystem(const base::FilePath& file_path) {
-  base::FilePath my_files_folder;
-  base::PathService::Get(chrome::DIR_USER_DOCUMENTS, &my_files_folder);
-  if (my_files_folder == file_path || my_files_folder.IsParent(file_path)) {
-    return true;
-  }
-  return false;
+  // DlpScopedFileAccessDelegate is initialized by DlpRulesManagerImpl, which
+  // is created for the primary user's Profile. Thus, the primary session
+  // always exists, and the primary user's home directory is mounted here.
+  const session_manager::Session& primary_session =
+      CHECK_DEREF(session_manager::SessionManager::Get()->GetPrimarySession());
+  const user_manager::User& primary_user = CHECK_DEREF(
+      user_manager::UserManager::Get()->FindUser(primary_session.account_id()));
+  const base::FilePath my_files_folder =
+      file_manager::util::GetMyFilesFolder(primary_user);
+  return my_files_folder == file_path || my_files_folder.IsParent(file_path);
 }
 
 void ReportDefaultFileAccessUMA(bool is_deny,
