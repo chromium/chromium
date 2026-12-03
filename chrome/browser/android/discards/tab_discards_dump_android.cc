@@ -28,9 +28,15 @@
 #include "components/performance_manager/public/graph/graph_operations.h"
 #include "components/performance_manager/public/graph/page_node.h"
 #include "components/performance_manager/public/graph/process_node.h"
+#include "components/performance_manager/public/graph/worker_node.h"
 #include "components/performance_manager/public/performance_manager.h"
+#include "components/performance_manager/public/render_frame_host_proxy.h"
+#include "components/performance_manager/public/render_process_host_proxy.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/process_type.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/TabDiscardState_jni.h"
@@ -129,43 +135,92 @@ int GetTabId(const PageNode* page_node) {
   return TabAndroid::kInvalidTabId;
 }
 
+std::string FormatPidSet(const base::flat_set<base::ProcessId>& pid_set) {
+  std::vector<std::string> pids;
+  pids.reserve(pid_set.size());
+  for (base::ProcessId pid : pid_set) {
+    pids.push_back(base::NumberToString(pid));
+  }
+  return base::JoinString(pids, ", ");
+}
+
 struct PageRendererPids {
   std::string main_frame_pid = "none";
   std::string subframe_pids;
+  std::string bfcache_pids;
+  std::string prerender_pids;
+  std::string pending_pids;
 };
 
-PageRendererPids GetPageRendererPids(const PageNode* page_node) {
+PageRendererPids GetPageRendererPids(
+    const PageNode* page_node,
+    base::flat_set<base::ProcessId>& tab_frame_pids) {
   PageRendererPids result;
   base::ProcessId main_frame_pid = base::kNullProcessId;
-  if (const FrameNode* main_frame = page_node->GetPrimaryMainFrameNode()) {
+  const FrameNode* main_frame = page_node->GetPrimaryMainFrameNode();
+  if (main_frame) {
     if (const ProcessNode* process_node = main_frame->GetProcessNode()) {
       main_frame_pid = process_node->GetProcessId();
       if (main_frame_pid != base::kNullProcessId) {
         result.main_frame_pid = base::NumberToString(main_frame_pid);
+        tab_frame_pids.insert(main_frame_pid);
       }
     }
   }
 
   base::flat_set<base::ProcessId> subframe_pid_set;
+  base::flat_set<base::ProcessId> bfcache_pid_set;
+  base::flat_set<base::ProcessId> prerender_pid_set;
+  base::flat_set<base::ProcessId> pending_pid_set;
+
+  using LifecycleState = content::RenderFrameHost::LifecycleState;
   for (const FrameNode* frame_node :
        GraphOperations::GetFrameNodes(page_node)) {
-    if (frame_node->IsMainFrame()) {
+    if (frame_node == main_frame) {
       continue;
     }
-    if (const ProcessNode* process_node = frame_node->GetProcessNode()) {
-      base::ProcessId pid = process_node->GetProcessId();
-      if (pid != base::kNullProcessId && pid != main_frame_pid) {
+    const ProcessNode* process_node = frame_node->GetProcessNode();
+    if (!process_node) {
+      continue;
+    }
+    base::ProcessId pid = process_node->GetProcessId();
+    if (pid == base::kNullProcessId) {
+      continue;
+    }
+    tab_frame_pids.insert(pid);
+
+    if (content::RenderFrameHost* rfh =
+            frame_node->GetRenderFrameHostProxy().Get()) {
+      if (rfh->IsInLifecycleState(LifecycleState::kActive)) {
+        if (pid != main_frame_pid) {
+          subframe_pid_set.insert(pid);
+        }
+      } else if (rfh->IsInLifecycleState(
+                     LifecycleState::kInBackForwardCache)) {
+        bfcache_pid_set.insert(pid);
+      } else if (rfh->IsInLifecycleState(LifecycleState::kPrerendering)) {
+        prerender_pid_set.insert(pid);
+      } else {
+        pending_pid_set.insert(pid);
+      }
+    } else if (frame_node->IsActive()) {
+      if (pid != main_frame_pid) {
         subframe_pid_set.insert(pid);
       }
+    } else if (frame_node->GetLifecycleState() ==
+               FrameNode::LifecycleState::kFrozen) {
+      bfcache_pid_set.insert(pid);
+    } else if (!frame_node->GetURL().is_empty()) {
+      prerender_pid_set.insert(pid);
+    } else {
+      pending_pid_set.insert(pid);
     }
   }
 
-  std::vector<std::string> subframe_pids;
-  subframe_pids.reserve(subframe_pid_set.size());
-  for (base::ProcessId pid : subframe_pid_set) {
-    subframe_pids.push_back(base::NumberToString(pid));
-  }
-  result.subframe_pids = base::JoinString(subframe_pids, ", ");
+  result.subframe_pids = FormatPidSet(subframe_pid_set);
+  result.bfcache_pids = FormatPidSet(bfcache_pid_set);
+  result.prerender_pids = FormatPidSet(prerender_pid_set);
+  result.pending_pids = FormatPidSet(pending_pid_set);
   return result;
 }
 
@@ -202,6 +257,7 @@ std::string DumpTabDiscardsInfo(Graph* graph) {
   std::string output =
       base::StringPrintf("Tab Discards Info (%zu tabs):\n", candidates.size());
 
+  base::flat_set<base::ProcessId> tab_frame_pids;
   for (const TabCandidate& candidate : candidates) {
     const PageNode* page_node = candidate.page_node;
     int tab_id = GetTabId(page_node);
@@ -217,7 +273,8 @@ std::string DumpTabDiscardsInfo(Graph* graph) {
       last_active_seconds = std::max<int64_t>(0, elapsed.InSeconds());
     }
 
-    PageRendererPids renderer_pids = GetPageRendererPids(page_node);
+    PageRendererPids renderer_pids =
+        GetPageRendererPids(page_node, tab_frame_pids);
 
     base::StrAppend(
         &output,
@@ -228,7 +285,51 @@ std::string DumpTabDiscardsInfo(Graph* graph) {
          base::JoinString(candidate.cannot_discard_reasons, ", "),
          "] last_active=", base::NumberToString(last_active_seconds),
          "s main_frame_pid=", renderer_pids.main_frame_pid, " subframe_pids=[",
-         renderer_pids.subframe_pids, "]\n"});
+         renderer_pids.subframe_pids, "]"});
+    if (!renderer_pids.bfcache_pids.empty()) {
+      base::StrAppend(&output,
+                      {" bfcache_pids=[", renderer_pids.bfcache_pids, "]"});
+    }
+    if (!renderer_pids.prerender_pids.empty()) {
+      base::StrAppend(&output,
+                      {" prerender_pids=[", renderer_pids.prerender_pids, "]"});
+    }
+    if (!renderer_pids.pending_pids.empty()) {
+      base::StrAppend(&output,
+                      {" pending_pids=[", renderer_pids.pending_pids, "]"});
+    }
+    output.push_back('\n');
+  }
+
+  base::flat_set<base::ProcessId> spare_pid_set;
+  base::flat_set<base::ProcessId> worker_pid_set;
+  base::flat_set<base::ProcessId> other_renderer_pid_set;
+  for (const ProcessNode* process_node : graph->GetAllProcessNodes()) {
+    if (process_node->GetProcessType() != content::PROCESS_TYPE_RENDERER) {
+      continue;
+    }
+    base::ProcessId pid = process_node->GetProcessId();
+    if (pid == base::kNullProcessId || tab_frame_pids.contains(pid)) {
+      continue;
+    }
+    content::RenderProcessHost* rph =
+        process_node->GetRenderProcessHostProxy().Get();
+    if (rph && rph->IsSpare()) {
+      spare_pid_set.insert(pid);
+    } else if (!process_node->GetWorkerNodes().empty()) {
+      worker_pid_set.insert(pid);
+    } else {
+      other_renderer_pid_set.insert(pid);
+    }
+  }
+
+  if (!spare_pid_set.empty() || !worker_pid_set.empty() ||
+      !other_renderer_pid_set.empty()) {
+    base::StrAppend(&output,
+                    {"Non-Tab Renderer PIDs: spare_pids=[",
+                     FormatPidSet(spare_pid_set), "] worker_pids=[",
+                     FormatPidSet(worker_pid_set), "] other_pids=[",
+                     FormatPidSet(other_renderer_pid_set), "]\n"});
   }
 
   return output;

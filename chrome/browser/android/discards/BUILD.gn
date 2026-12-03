@@ -16,6 +16,7 @@ source_set("discards") {
     "//chrome/browser/performance_manager:impl",
     "//components/performance_manager",
     "//content/public/browser",
+    "//content/public/common",
   ]
 }
 
@@ -34,6 +35,8 @@ source_set("unit_tests") {
     "//components/performance_manager/test_support",
     "//components/performance_manager/test_support:test_support_common",
     "//content/public/browser",
+    "//content/public/common",
+    "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
     "//url",
