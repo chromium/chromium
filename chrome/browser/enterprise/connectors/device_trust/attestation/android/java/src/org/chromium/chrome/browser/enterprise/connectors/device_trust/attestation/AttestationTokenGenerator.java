@@ -64,8 +64,8 @@ public class AttestationTokenGenerator {
 
     /**
      * Replaces the current delegate and returns the previous one, without registering a resetter.
-     * Used by native unit tests of the JNI bridge, which do not run {@link ResettersForTesting} and
-     * are responsible for swapping the previous delegate back in.
+     * Used by native tests, which do not run {@link ResettersForTesting} and are responsible for
+     * swapping the previous delegate back in.
      *
      * @param delegate The delegate to install.
      * @return The previously installed delegate.
@@ -79,8 +79,7 @@ public class AttestationTokenGenerator {
     }
 
     /**
-     * Creates a fake delegate whose generateToken() returns the given result. Used by native unit
-     * tests of the JNI bridge.
+     * Creates a fake delegate whose generateToken() returns the given result. Used by native tests.
      *
      * @param token The token to return, may be null.
      * @param errorMessage The error message to return, may be null.

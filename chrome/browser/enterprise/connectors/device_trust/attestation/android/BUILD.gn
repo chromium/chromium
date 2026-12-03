@@ -57,6 +57,18 @@ source_set("android") {
   ]
 }
 
+source_set("test_support") {
+  testonly = true
+  configs += [ "//components/enterprise:extra_warnings" ]
+
+  public = [ "test/scoped_fake_attestation_token_generator.h" ]
+
+  sources = [ "test/scoped_fake_attestation_token_generator.cc" ]
+
+  public_deps = [ "//base" ]
+  deps = [ ":jni_headers" ]
+}
+
 source_set("unit_tests") {
   testonly = true
   configs += [ "//components/enterprise:extra_warnings" ]
@@ -65,7 +77,7 @@ source_set("unit_tests") {
 
   deps = [
     ":android",
-    ":jni_headers",
+    ":test_support",
     "//base",
     "//base/test:test_support",
     "//components/policy/core/common",

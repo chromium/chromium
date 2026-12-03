@@ -9,22 +9,14 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_array.h"
-#include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_helpers.h"
 #include "base/test/gtest_util.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
+#include "chrome/browser/enterprise/connectors/device_trust/attestation/android/test/scoped_fake_attestation_token_generator.h"
 #include "components/policy/core/common/policy_logger.h"
 #include "testing/gtest/include/gtest/gtest.h"
-
-// Must come after all headers that specialize FromJniType() / ToJniType().
-#include "chrome/browser/enterprise/connectors/device_trust/attestation/android/jni_headers/AttestationTokenGenerator_jni.h"
-
-using base::android::ScopedJavaLocalRef;
 
 namespace enterprise_connectors {
 
@@ -55,47 +47,6 @@ bool HasPolicyLogMessage(std::string_view substring) {
   }
   return false;
 }
-
-// Installs a fake Java AttestationTokenGeneratorDelegate that returns the given
-// result, or a null result object if `return_null_result` is true. The
-// previously installed delegate is restored on destruction, similar to
-// base::AutoReset.
-class ScopedFakeAttestationTokenGenerator {
- public:
-  ScopedFakeAttestationTokenGenerator(std::optional<std::vector<uint8_t>> token,
-                                      std::optional<std::string> error_message,
-                                      bool return_null_result = false) {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    ScopedJavaLocalRef<jbyteArray> j_token;
-    if (token) {
-      j_token = base::android::ToJavaByteArray(env, *token);
-    }
-    ScopedJavaLocalRef<jstring> j_error_message;
-    if (error_message) {
-      j_error_message =
-          base::android::ConvertUTF8ToJavaString(env, *error_message);
-    }
-    ScopedJavaLocalRef<jobject> fake_delegate =
-        Java_AttestationTokenGenerator_createFakeDelegateForTesting(
-            env, j_token, j_error_message, return_null_result);
-    previous_delegate_.Reset(
-        Java_AttestationTokenGenerator_swapDelegateForTesting(env,
-                                                              fake_delegate));
-  }
-
-  ScopedFakeAttestationTokenGenerator(
-      const ScopedFakeAttestationTokenGenerator&) = delete;
-  ScopedFakeAttestationTokenGenerator& operator=(
-      const ScopedFakeAttestationTokenGenerator&) = delete;
-
-  ~ScopedFakeAttestationTokenGenerator() {
-    Java_AttestationTokenGenerator_swapDelegateForTesting(
-        base::android::AttachCurrentThread(), previous_delegate_);
-  }
-
- private:
-  base::android::ScopedJavaGlobalRef<jobject> previous_delegate_;
-};
 
 }  // namespace
 
