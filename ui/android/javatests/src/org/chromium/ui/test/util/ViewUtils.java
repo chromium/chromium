@@ -7,6 +7,7 @@ package org.chromium.ui.test.util;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 
 import static org.hamcrest.Matchers.instanceOf;
+import static org.hamcrest.Matchers.is;
 
 import android.content.Context;
 import android.graphics.drawable.ColorDrawable;
@@ -26,9 +27,26 @@ import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.junit.Assert;
 
+import org.chromium.base.test.util.Criteria;
+import org.chromium.base.test.util.CriteriaHelper;
+
 /** Collection of utilities helping to clarify expectations on views in tests. */
 public class ViewUtils {
     private ViewUtils() {}
+
+    /**
+     * Wait until the specified view has finished layout updates.
+     *
+     * @param view The specified view.
+     */
+    public static void waitForStableView(final View view) {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat("The view is dirty.", view.isDirty(), is(false));
+                    Criteria.checkThat(
+                            "The view has layout requested.", view.isLayoutRequested(), is(false));
+                });
+    }
 
     public static MotionEvent createMotionEvent(float x, float y) {
         return MotionEvent.obtain(0, 0, 0, x, y, 0);

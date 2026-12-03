@@ -95,6 +95,7 @@ import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 import org.chromium.ui.test.util.RenderTestRule;
 import org.chromium.ui.test.util.RenderTestRule.Component;
+import org.chromium.ui.test.util.ViewUtils;
 import org.chromium.ui.widget.ButtonCompat;
 
 import java.util.ArrayList;
@@ -1353,6 +1354,7 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                                 .getString(
                                         R.string.ewallet_account_linking_prompt_action_no_thanks)));
 
+        ViewUtils.waitForStableView(bottomSheetView);
         mRenderTestRule.render(bottomSheetView, "ewallet_account_linking_prompt");
     }
 

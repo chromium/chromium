@@ -64,6 +64,7 @@ import org.chromium.components.sync.protocol.SyncEnums;
 import org.chromium.ui.test.util.DeviceRestriction;
 import org.chromium.ui.test.util.NightModeTestUtils;
 import org.chromium.ui.test.util.RenderTestRule;
+import org.chromium.ui.test.util.ViewUtils;
 
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -466,9 +467,12 @@ public class AccountPickerBottomSheetRenderTest {
                             .findViewById(R.id.account_picker_continue_as_button)
                             .performClick();
                 });
-        // Wait for the spinner and layout updates, since the progress view height can change after
-        // the view is shown.
-        waitForView(withId(R.id.account_picker_signin_spinner_view));
+        CriteriaHelper.pollUiThread(
+                bottomSheetView.findViewById(R.id.account_picker_signin_spinner_view)::isShown);
+
+        // Wait for the end of layout updates, since the progress view height can change after the
+        // view is shown.
+        ViewUtils.waitForStableView(bottomSheetView);
 
         // Currently the ProgressBar animation cannot be disabled with animations disabled.
         // Hide the ProgressBar manually here to enable checks of other elements on the screen.

@@ -11,6 +11,8 @@ import static org.hamcrest.Matchers.allOf;
 
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
 
+import android.view.View;
+
 import androidx.test.filters.MediumTest;
 
 import org.junit.After;
@@ -45,6 +47,7 @@ import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.NightModeTestUtils.NightModeParams;
+import org.chromium.ui.test.util.ViewUtils;
 
 import java.io.IOException;
 
@@ -199,6 +202,8 @@ public class AccountMenuRenderTest {
     }
 
     private void renderAccountMenu(String renderId) throws IOException {
-        mRenderTestRule.render(waitForView(withId(R.id.account_menu_container)), renderId);
+        View menuView = waitForView(withId(R.id.account_menu_container)).getView();
+        ViewUtils.waitForStableView(menuView);
+        mRenderTestRule.render(menuView, renderId);
     }
 }
