@@ -46,8 +46,11 @@ import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.AccountManagerFacadeProvider;
 import org.chromium.components.signin.AccountUtils;
+import org.chromium.components.signin.SigninFeatureMap;
+import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.signin.identitymanager.IdentityManager;
+import org.chromium.components.signin.identitymanager.IdentityManager.RefreshTokensLoadingState;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.common.ContentProcessInfo;
@@ -243,6 +246,31 @@ public class ChromeBackupAgentImpl extends SplitCompatBackupAgent.Impl {
                 out.writeObject(mNames);
                 out.writeObject(mValues);
             }
+        }
+    }
+
+    private static final class RefreshTokensLoadedObserver
+            implements IdentityManager.Observer, AutoCloseable {
+        private final IdentityManager mIdentityManager;
+        private final CountDownLatch mLatch;
+
+        RefreshTokensLoadedObserver(IdentityManager identityManager, CountDownLatch latch) {
+            mIdentityManager = identityManager;
+            mLatch = latch;
+            mIdentityManager.addObserver(this);
+        }
+
+        /* Implements IdentityManager.Observer */
+        @Override
+        public void onRefreshTokensLoaded(@RefreshTokensLoadingState int state) {
+            mLatch.countDown();
+        }
+
+        /* Implements AutoCloseable */
+        @Override
+        public void close() {
+            PostTask.runSynchronously(
+                    TaskTraits.UI_DEFAULT, () -> mIdentityManager.removeObserver(this));
         }
     }
 
@@ -485,17 +513,9 @@ public class ChromeBackupAgentImpl extends SplitCompatBackupAgent.Impl {
         assertNonNull(mSigninManager);
 
         final CountDownLatch accountsLatch = new CountDownLatch(1);
-        PostTask.runSynchronously(
-                TaskTraits.UI_DEFAULT,
-                () -> {
-                    AccountManagerFacadeProvider.getInstance()
-                            .getAccounts()
-                            .then(
-                                    (ignored) -> {
-                                        accountsLatch.countDown();
-                                    });
-                });
-        try {
+        try (var ignored =
+                PostTask.runSynchronously(
+                        TaskTraits.UI_DEFAULT, () -> countDownWhenAccountsLoaded(accountsLatch))) {
             // Explicit timeout is not needed here. In the scenario where accounts are not
             // available - the restore flow will be stopped several lines below. So, having an
             // explicit timeout would still result in the state not getting restored. Thus, it
@@ -641,6 +661,27 @@ public class ChromeBackupAgentImpl extends SplitCompatBackupAgent.Impl {
         };
     }
 
+    private @Nullable RefreshTokensLoadedObserver countDownWhenAccountsLoaded(
+            CountDownLatch accountsLatch) {
+        if (SigninFeatureMap.isEnabled(
+                SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS_PART2)) {
+            assertNonNull(mIdentityManager);
+            if (mIdentityManager.getRefreshTokensLoadingState()
+                    != RefreshTokensLoadingState.IN_PROGRESS) {
+                accountsLatch.countDown();
+                return null;
+            }
+            return new RefreshTokensLoadedObserver(mIdentityManager, accountsLatch);
+        }
+        AccountManagerFacadeProvider.getInstance()
+                .getAccounts()
+                .then(
+                        (ignored) -> {
+                            accountsLatch.countDown();
+                        });
+        return null;
+    }
+
     private @Nullable AccountInfo getDeviceAccountWithGaiaId(@Nullable GaiaId accountGaiaId) {
         if (accountGaiaId == null) {
             return null;
@@ -653,7 +694,16 @@ public class ChromeBackupAgentImpl extends SplitCompatBackupAgent.Impl {
                 });
     }
 
-    private static List<AccountInfo> getAccounts() {
+    private List<AccountInfo> getAccounts() {
+        if (SigninFeatureMap.isEnabled(
+                SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS_PART2)) {
+            assertNonNull(mIdentityManager);
+            if (mIdentityManager.getRefreshTokensLoadingState()
+                    != RefreshTokensLoadingState.SUCCEEDED) {
+                return List.of();
+            }
+            return mIdentityManager.getExtendedAccountInfoForAccountsWithRefreshToken();
+        }
         return AccountManagerFacadeProvider.getInstance().getAccounts().getResult();
     }
 

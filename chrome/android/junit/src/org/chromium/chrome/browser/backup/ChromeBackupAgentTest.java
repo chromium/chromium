@@ -43,16 +43,20 @@ import org.mockito.invocation.InvocationOnMock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.stubbing.Answer;
+import org.robolectric.ParameterizedRobolectricTestRunner;
+import org.robolectric.ParameterizedRobolectricTestRunner.Parameters;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
+import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
+import org.chromium.base.FeatureOverrides;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
-import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.BaseRobolectricTestRule;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
@@ -65,7 +69,7 @@ import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
 import org.chromium.components.prefs.PrefService;
-import org.chromium.components.signin.base.AccountInfo;
+import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.base.CoreAccountInfo;
 import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.sync.internal.SyncPrefNames;
@@ -80,15 +84,30 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 
-/** Unit tests for {@link org.chromium.chrome.browser.backup.ChromeBackupAgent}. */
-@RunWith(BaseRobolectricTestRunner.class)
+/**
+ * Unit tests for {@link org.chromium.chrome.browser.backup.ChromeBackupAgent}.
+ *
+ * <p>TODO(crbug.com/493130564): Revert to regular runner after
+ * MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS_PART2 launch.
+ */
+@RunWith(ParameterizedRobolectricTestRunner.class)
 @Config(
         shadows = {
             ChromeBackupAgentTest.BackupManagerShadow.class,
         })
 public class ChromeBackupAgentTest {
+    @Parameters(name = "{index}_isIdentityMgrMigration={0}")
+    public static Collection<Object> parameters() {
+        return Arrays.asList(false, true);
+    }
+
+    @Rule(order = -2)
+    public final BaseRobolectricTestRule mBaseRule = new BaseRobolectricTestRule();
+
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Rule public TemporaryFolder mTempDir = new TemporaryFolder();
 
@@ -121,12 +140,16 @@ public class ChromeBackupAgentTest {
     @Mock private PrefService mPrefService;
     @Mock private Profile mProfile;
     @Mock private SigninManager mSigninManager;
+    @Mock private ParcelFileDescriptor mNewState;
 
+    private final boolean mIsIdentityManagerSourceOfAccountsEnabled;
     private ChromeBackupAgentImpl mAgent;
     private AsyncInitTaskRunner mTaskRunner;
     private boolean mIsAccountManaged;
 
-    private final AccountInfo mAccountInfo = TestAccounts.ACCOUNT1;
+    public ChromeBackupAgentTest(boolean isIdentityManagerSourceOfAccountsEnabled) {
+        mIsIdentityManagerSourceOfAccountsEnabled = isIdentityManagerSourceOfAccountsEnabled;
+    }
 
     private static final String SHARED_PREF_NOT_BACKED_UP = "shared_pref_not_backed_up";
     private static final String NATIVE_PREF_NOT_BACKED_UP = "native_pref_not_backed_up";
@@ -159,13 +182,17 @@ public class ChromeBackupAgentTest {
 
         editor.putBoolean(SHARED_PREF_NOT_BACKED_UP, false);
 
-        mAccountManagerTestRule.addAccount(mAccountInfo);
-        mAccountManagerTestRule.getIdentityManager().setPrimaryAccount(mAccountInfo);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mAccountManagerTestRule.getIdentityManager().setPrimaryAccount(TestAccounts.ACCOUNT1);
         editor.apply();
     }
 
     @Before
     public void setUp() {
+        FeatureOverrides.overrideFlag(
+                SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS_PART2,
+                mIsIdentityManagerSourceOfAccountsEnabled);
+
         // Create the agent to test; override fetching the task runner.
         mAgent =
                 new ChromeBackupAgentImpl() {
@@ -203,7 +230,7 @@ public class ChromeBackupAgentTest {
                             return null;
                         })
                 .when(mSigninManager)
-                .signin(eq(mAccountInfo), anyInt(), any());
+                .signin(eq(TestAccounts.ACCOUNT1), anyInt(), any());
 
         doAnswer(
                         (invocation) -> {
@@ -212,7 +239,7 @@ public class ChromeBackupAgentTest {
                             return null;
                         })
                 .when(mSigninManager)
-                .isAccountManaged(eq(mAccountInfo), any());
+                .isAccountManaged(eq(TestAccounts.ACCOUNT1), any());
 
         // Mock initializing the browser
         ChromeBrowserInitializer.setForTesting(mChromeBrowserInitializer);
@@ -266,7 +293,8 @@ public class ChromeBackupAgentTest {
                                 + ChromePreferenceKeys.PRIVACY_METRICS_REPORTING_PERMITTED_BY_USER,
                         1);
 
-        byte[] uidBytes = ApiCompatibilityUtils.getBytesUtf8(mAccountInfo.getGaiaId().toString());
+        byte[] uidBytes =
+                ApiCompatibilityUtils.getBytesUtf8(TestAccounts.ACCOUNT1.getGaiaId().toString());
         verify(backupData)
                 .writeEntityHeader(
                         "AndroidDefault." + ChromeBackupAgentImpl.SIGNED_IN_ACCOUNT_ID_KEY,
@@ -476,7 +504,8 @@ public class ChromeBackupAgentTest {
         // Mock the backup data
         BackupDataInput backupData = mock(BackupDataInput.class);
 
-        String signedInUserGaiaId = hasSignedInUser ? mAccountInfo.getGaiaId().toString() : "";
+        String signedInUserGaiaId =
+                hasSignedInUser ? TestAccounts.ACCOUNT1.getGaiaId().toString() : "";
         ArrayList<Pair<String, byte[]>> keysAndValues =
                 new ArrayList<>(
                         Arrays.asList(
@@ -712,8 +741,8 @@ public class ChromeBackupAgentTest {
     public void testOnRestore_alreadySignedIn() throws IOException {
         BackupDataInput backupData =
                 createMockBackupData(/* hasSignedInUser= */ true, /* hasAccountSettings= */ true);
-        mAccountManagerTestRule.addAccount(mAccountInfo);
-        mAccountManagerTestRule.getIdentityManager().setPrimaryAccount(mAccountInfo);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mAccountManagerTestRule.getIdentityManager().setPrimaryAccount(TestAccounts.ACCOUNT1);
 
         try (ParcelFileDescriptor newState =
                 ParcelFileDescriptor.open(
@@ -724,6 +753,52 @@ public class ChromeBackupAgentTest {
         assertEquals(
                 ChromeBackupAgentImpl.RestoreStatus.ALREADY_SIGNED_IN,
                 ChromeBackupAgentImpl.getRestoreStatus());
+    }
+
+    @Test
+    public void testOnRestore_waitsForAccountsToLoad() throws IOException {
+        RobolectricUtil.uninstallPausedExecutorService();
+        BackupDataInput backupData =
+                createMockBackupData(/* hasSignedInUser= */ true, /* hasAccountSettings= */ true);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+
+        try (var ignored = mAccountManagerTestRule.blockGetAccountsUpdate()) {
+            onRestore(backupData, 0, mNewState);
+            waitUntilRestoreWaitsForAccounts();
+            verify(mSigninManager, never()).signin(any(CoreAccountInfo.class), anyInt(), any());
+        }
+
+        waitUntil(
+                () ->
+                        ChromeBackupAgentImpl.getRestoreStatus()
+                                == ChromeBackupAgentImpl.RestoreStatus.RESTORE_COMPLETED);
+        assertEquals(0, mAccountManagerTestRule.getIdentityManager().getObserverCount());
+        verifyRestoreFinishWithSignin();
+        verifyAccountSettingsBackupRestored(true);
+    }
+
+    @Test
+    public void testOnRestore_accountFetchFailsWhileWaiting() throws IOException {
+        RobolectricUtil.uninstallPausedExecutorService();
+        BackupDataInput backupData =
+                createMockBackupData(/* hasSignedInUser= */ true, /* hasAccountSettings= */ true);
+        mAccountManagerTestRule
+                .getIdentityManager()
+                .addOrUpdateExtendedAccountInfo(TestAccounts.ACCOUNT1);
+
+        try (var ignored = mAccountManagerTestRule.blockGetAccountsUpdate()) {
+            mAccountManagerTestRule.setAccountFetchFailed();
+            onRestore(backupData, 0, mNewState);
+            waitUntilRestoreWaitsForAccounts();
+        }
+
+        waitUntil(
+                () ->
+                        ChromeBackupAgentImpl.getRestoreStatus()
+                                == ChromeBackupAgentImpl.RestoreStatus.ACCOUNT_NOT_FOUND);
+        assertEquals(0, mAccountManagerTestRule.getIdentityManager().getObserverCount());
+        verifyRestoreFinishWithoutSignin();
+        verifyAccountSettingsBackupRestored(false);
     }
 
     /** Test of {@link ChromeBackupAgent#getRestoreStatus} */
@@ -779,7 +854,7 @@ public class ChromeBackupAgentTest {
                 createMockBackupData(
                         /* hasSignedInUser= */ withSignedInUser,
                         /* hasAccountSettings= */ withAccountSettings);
-        mAccountManagerTestRule.addAccount(mAccountInfo);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
 
         try (ParcelFileDescriptor newState =
                 ParcelFileDescriptor.open(
@@ -801,7 +876,7 @@ public class ChromeBackupAgentTest {
 
         // Verify that sign-in is triggered for the given account.
         verify(mSigninManager, timeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL))
-                .signin(eq(mAccountInfo), anyInt(), any());
+                .signin(eq(TestAccounts.ACCOUNT1), anyInt(), any());
 
         if (mIsAccountManaged) {
             verify(mSigninManager).setUserAcceptedAccountManagement(true);
@@ -845,5 +920,23 @@ public class ChromeBackupAgentTest {
                     }
                 });
         RobolectricUtil.runAllBackgroundAndUiAllowBlocking();
+    }
+
+    /**
+     * Runs UI tasks until onRestore() starts waiting for the accounts. This can only be detected
+     * when IdentityManager is the source of accounts.
+     */
+    private void waitUntilRestoreWaitsForAccounts() {
+        if (!mIsIdentityManagerSourceOfAccountsEnabled) return;
+        waitUntil(() -> mAccountManagerTestRule.getIdentityManager().getObserverCount() == 1);
+    }
+
+    /** Runs UI tasks until the given condition is met. */
+    private static void waitUntil(Callable<Boolean> condition) {
+        CriteriaHelper.pollUiThreadForJUnit(
+                () -> {
+                    ShadowLooper.idleMainLooper();
+                    return condition.call();
+                });
     }
 }
