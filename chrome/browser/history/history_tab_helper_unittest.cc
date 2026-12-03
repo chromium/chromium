@@ -5,9 +5,11 @@
 #include "chrome/browser/history/history_tab_helper.h"
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -15,6 +17,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
@@ -32,8 +35,11 @@
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/history/core/browser/url_row.h"
+#include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/translate/core/browser/translate_driver.h"
+#include "components/translate/core/common/language_detection_details.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -42,6 +48,7 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/web_contents_tester.h"
+#include "net/base/net_errors.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -170,6 +177,62 @@ class HistoryTabHelperTest : public ChromeRenderViewHostTestHarness {
         &tracker_);
     loop.Run();
     return visit_duration;
+  }
+
+  std::optional<history::VisitContentAnnotations>
+  QueryLastVisitContentAnnotations(const GURL& url) {
+    std::optional<history::VisitContentAnnotations> content_annotations;
+    base::RunLoop loop;
+    history_service_->GetAnnotatedVisits(
+        history::QueryOptions(),
+        /*compute_redirect_chain_start_properties=*/false,
+        /*get_unclustered_visits_only=*/false,
+        base::BindLambdaForTesting(
+            [&](std::vector<history::AnnotatedVisit> visits) {
+              for (const history::AnnotatedVisit& visit : visits) {
+                if (visit.url_row.url() == url) {
+                  content_annotations = visit.content_annotations;
+                  break;
+                }
+              }
+              loop.Quit();
+            }),
+        &tracker_);
+    loop.Run();
+    return content_annotations;
+  }
+
+  void UseFakeActorService() {
+    actor::ActorKeyedServiceFactory::GetInstance()->SetTestingFactory(
+        profile(), base::BindRepeating([](content::BrowserContext* context)
+                                           -> std::unique_ptr<KeyedService> {
+          return std::make_unique<actor::ActorKeyedServiceFake>(
+              Profile::FromBrowserContext(context));
+        }));
+  }
+
+  // Starts a task that skips history recording and acts on `mock_tab`.
+  actor::TaskId StartSkipHistoryTask(tabs::MockTabInterface& mock_tab) {
+    ON_CALL(mock_tab, GetProfile).WillByDefault(testing::Return(profile()));
+    tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
+                                                         &mock_tab);
+    auto* actor_service = static_cast<actor::ActorKeyedServiceFake*>(
+        actor::ActorKeyedService::Get(profile()));
+    actor_service->GetSurfaceRegistry().OnTabCreated(mock_tab);
+    actor::ActorTaskOptions options;
+    options.skip_history_recording = true;
+    actor::TaskId task_id = actor_service->CreateTaskForTesting(
+        actor::TestTaskSourceInfo(), std::move(options));
+    actor_service->GetTask(task_id)->AddTab(
+        mock_tab.GetHandle(), /*stop_task_on_detach=*/true, base::DoNothing());
+    return task_id;
+  }
+
+  void StopTask(actor::TaskId task_id) {
+    static_cast<actor::ActorKeyedServiceFake*>(
+        actor::ActorKeyedService::Get(profile()))
+        ->StopTaskForTesting(task_id,
+                             actor::ActorTask::StoppedReason::kTaskComplete);
   }
 
   history::MostVisitedURLList QueryMostVisitedURLs() {
@@ -859,6 +922,212 @@ TEST_F(HistoryTabHelperTest,
   static_cast<content::WebContentsObserver*>(history_tab_helper())
       ->DidFinishNavigation(&recorded_handle);
   EXPECT_TRUE(HasURLInHistory(recorded_url));
+}
+
+TEST_F(HistoryTabHelperTest, DoesNotUpdateTitleWhenHistoryRecordingIsSkipped) {
+  base::test::ScopedFeatureList scoped_feature_list(features::kGlicActor);
+  UseFakeActorService();
+
+  web_contents_tester()->NavigateAndCommit(page_url_);
+  web_contents()->UpdateTitleForEntry(
+      web_contents()->GetController().GetLastCommittedEntry(), u"title1");
+  ASSERT_EQ("title1", QueryPageTitleFromHistory(page_url_));
+
+  tabs::MockTabInterface mock_tab;
+  const actor::TaskId task_id = StartSkipHistoryTask(mock_tab);
+  web_contents_tester()->NavigateAndCommit(page_url_);
+  web_contents()->UpdateTitleForEntry(
+      web_contents()->GetController().GetLastCommittedEntry(), u"title2");
+  EXPECT_EQ("title1", QueryPageTitleFromHistory(page_url_));
+
+  StopTask(task_id);
+  web_contents()->UpdateTitleForEntry(
+      web_contents()->GetController().GetLastCommittedEntry(),
+      u"title_after_stop");
+  EXPECT_EQ("title1", QueryPageTitleFromHistory(page_url_));
+
+  web_contents_tester()->NavigateAndCommit(page_url_);
+  web_contents()->UpdateTitleForEntry(
+      web_contents()->GetController().GetLastCommittedEntry(), u"title3");
+  EXPECT_EQ("title3", QueryPageTitleFromHistory(page_url_));
+}
+
+TEST_F(HistoryTabHelperTest,
+       DoesNotAnnotateEarlierVisitWhenHistoryRecordingIsSkipped) {
+  base::test::ScopedFeatureList scoped_feature_list(features::kGlicActor);
+  UseFakeActorService();
+
+  const GURL url1("https://url1.com/1");
+  const GURL url2("https://url1.com/2");
+  web_contents_tester()->NavigateAndCommit(url1);
+  web_contents_tester()->NavigateAndCommit(url2);
+
+  tabs::MockTabInterface mock_tab;
+  const actor::TaskId task_id = StartSkipHistoryTask(mock_tab);
+
+  web_contents_tester()->NavigateAndCommit(url1);
+  translate::LanguageDetectionDetails details;
+  details.adopted_language = "fr";
+  static_cast<translate::TranslateDriver::LanguageDetectionObserver*>(
+      history_tab_helper())
+      ->OnLanguageDetermined(details);
+  std::optional<history::VisitContentAnnotations> content_annotations =
+      QueryLastVisitContentAnnotations(url1);
+  ASSERT_TRUE(content_annotations);
+  EXPECT_TRUE(content_annotations->page_language.empty());
+
+  web_contents_tester()->NavigateAndCommit(url2);
+  history_tab_helper()->OnPasswordStateUpdated(
+      sessions::SerializedNavigationEntry::HAS_PASSWORD_FIELD);
+  content_annotations = QueryLastVisitContentAnnotations(url2);
+  ASSERT_TRUE(content_annotations);
+  EXPECT_EQ(history::VisitContentAnnotations::PasswordState::kUnknown,
+            content_annotations->password_state);
+
+  StopTask(task_id);
+  static_cast<translate::TranslateDriver::LanguageDetectionObserver*>(
+      history_tab_helper())
+      ->OnLanguageDetermined(details);
+  history_tab_helper()->OnPasswordStateUpdated(
+      sessions::SerializedNavigationEntry::HAS_PASSWORD_FIELD);
+  content_annotations = QueryLastVisitContentAnnotations(url2);
+  ASSERT_TRUE(content_annotations);
+  EXPECT_TRUE(content_annotations->page_language.empty());
+  EXPECT_EQ(history::VisitContentAnnotations::PasswordState::kUnknown,
+            content_annotations->password_state);
+
+  web_contents_tester()->NavigateAndCommit(url1);
+  static_cast<translate::TranslateDriver::LanguageDetectionObserver*>(
+      history_tab_helper())
+      ->OnLanguageDetermined(details);
+  content_annotations = QueryLastVisitContentAnnotations(url1);
+  ASSERT_TRUE(content_annotations);
+  EXPECT_EQ("fr", content_annotations->page_language);
+
+  web_contents_tester()->NavigateAndCommit(url2);
+  history_tab_helper()->OnPasswordStateUpdated(
+      sessions::SerializedNavigationEntry::HAS_PASSWORD_FIELD);
+  content_annotations = QueryLastVisitContentAnnotations(url2);
+  ASSERT_TRUE(content_annotations);
+  EXPECT_EQ(history::VisitContentAnnotations::PasswordState::kHasPasswordField,
+            content_annotations->password_state);
+}
+
+TEST_F(HistoryTabHelperTest,
+       DoesNotUpdateTitleOnErrorPageWhenHistoryRecordingIsSkipped) {
+  base::test::ScopedFeatureList scoped_feature_list(features::kGlicActor);
+  UseFakeActorService();
+
+  web_contents_tester()->NavigateAndCommit(page_url_);
+  web_contents()->UpdateTitleForEntry(
+      web_contents()->GetController().GetLastCommittedEntry(), u"title1");
+  ASSERT_EQ("title1", QueryPageTitleFromHistory(page_url_));
+
+  tabs::MockTabInterface mock_tab;
+  const actor::TaskId task_id = StartSkipHistoryTask(mock_tab);
+
+  base::HistogramTester histogram_tester;
+  auto actor_error_simulator =
+      content::NavigationSimulator::CreateBrowserInitiated(page_url_,
+                                                           web_contents());
+  actor_error_simulator->Fail(net::ERR_CONNECTION_FAILED);
+  actor_error_simulator->CommitErrorPage();
+  histogram_tester.ExpectUniqueSample("History.ShouldUpdateHistory", false, 1);
+
+  web_contents()->UpdateTitleForEntry(
+      web_contents()->GetController().GetLastCommittedEntry(), u"error_title");
+  EXPECT_EQ("title1", QueryPageTitleFromHistory(page_url_));
+
+  StopTask(task_id);
+  web_contents()->UpdateTitleForEntry(
+      web_contents()->GetController().GetLastCommittedEntry(),
+      u"error_title_after_stop");
+  EXPECT_EQ("title1", QueryPageTitleFromHistory(page_url_));
+
+  auto user_error_simulator =
+      content::NavigationSimulator::CreateBrowserInitiated(page_url_,
+                                                           web_contents());
+  user_error_simulator->Fail(net::ERR_CONNECTION_FAILED);
+  user_error_simulator->CommitErrorPage();
+  histogram_tester.ExpectUniqueSample("History.ShouldUpdateHistory", false, 2);
+
+  web_contents()->UpdateTitleForEntry(
+      web_contents()->GetController().GetLastCommittedEntry(),
+      u"user_error_title");
+  EXPECT_EQ("user_error_title", QueryPageTitleFromHistory(page_url_));
+}
+
+TEST_F(HistoryTabHelperTest,
+       PreservesSkippedStateAcrossSameDocumentReplaceState) {
+  base::test::ScopedFeatureList scoped_feature_list(features::kGlicActor);
+  UseFakeActorService();
+
+  web_contents_tester()->NavigateAndCommit(page_url_);
+  web_contents()->UpdateTitleForEntry(
+      web_contents()->GetController().GetLastCommittedEntry(), u"title1");
+  ASSERT_EQ("title1", QueryPageTitleFromHistory(page_url_));
+
+  tabs::MockTabInterface mock_tab;
+  const actor::TaskId task_id = StartSkipHistoryTask(mock_tab);
+  web_contents_tester()->NavigateAndCommit(page_url_);
+  StopTask(task_id);
+
+  base::HistogramTester histogram_tester;
+  auto replace_state_simulator =
+      content::NavigationSimulator::CreateRendererInitiated(page_url_,
+                                                            main_rfh());
+  replace_state_simulator->SetHasUserGesture(false);
+  replace_state_simulator->CommitSameDocument();
+  histogram_tester.ExpectUniqueSample("History.ShouldUpdateHistory", false, 1);
+
+  web_contents()->UpdateTitleForEntry(
+      web_contents()->GetController().GetLastCommittedEntry(),
+      u"title_after_replace_state");
+  EXPECT_EQ("title1", QueryPageTitleFromHistory(page_url_));
+
+  const GURL section_url = page_url_.Resolve("#section");
+  auto same_doc_simulator =
+      content::NavigationSimulator::CreateRendererInitiated(section_url,
+                                                            main_rfh());
+  same_doc_simulator->CommitSameDocument();
+  histogram_tester.ExpectBucketCount("History.ShouldUpdateHistory", true, 1);
+
+  web_contents()->UpdateTitleForEntry(
+      web_contents()->GetController().GetLastCommittedEntry(), u"title2");
+  EXPECT_EQ("title1", QueryPageTitleFromHistory(page_url_));
+  EXPECT_EQ("title2", QueryPageTitleFromHistory(section_url));
+}
+
+TEST_F(HistoryTabHelperTest, PreservesSkippedStateAcrossSubframeNavigation) {
+  base::test::ScopedFeatureList scoped_feature_list(features::kGlicActor);
+  UseFakeActorService();
+
+  web_contents_tester()->NavigateAndCommit(page_url_);
+  web_contents()->UpdateTitleForEntry(
+      web_contents()->GetController().GetLastCommittedEntry(), u"title1");
+  ASSERT_EQ("title1", QueryPageTitleFromHistory(page_url_));
+
+  tabs::MockTabInterface mock_tab;
+  const actor::TaskId task_id = StartSkipHistoryTask(mock_tab);
+  web_contents_tester()->NavigateAndCommit(page_url_);
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("subframe");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://subframe1.example.com"), subframe);
+  StopTask(task_id);
+
+  base::HistogramTester histogram_tester;
+  auto subframe_simulator =
+      content::NavigationSimulator::CreateRendererInitiated(
+          GURL("https://subframe2.example.com"), subframe);
+  subframe_simulator->SetTransition(ui::PAGE_TRANSITION_MANUAL_SUBFRAME);
+  subframe_simulator->Commit();
+  histogram_tester.ExpectUniqueSample("History.ShouldUpdateHistory", true, 1);
+
+  web_contents()->UpdateTitleForEntry(
+      web_contents()->GetController().GetLastCommittedEntry(),
+      u"title_after_subframe");
+  EXPECT_EQ("title1", QueryPageTitleFromHistory(page_url_));
 }
 
 #if BUILDFLAG(IS_ANDROID)

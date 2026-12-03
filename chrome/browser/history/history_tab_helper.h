@@ -143,6 +143,11 @@ class HistoryTabHelper
   };
   std::optional<NavigationState> cached_navigation_state_;
 
+  // True if an actor task skipped history recording for the last navigation
+  // committed in the primary main frame. Title, language, and password state
+  // updates are not recorded for that page either.
+  bool actor_skips_history_for_current_page_ = false;
+
   // The package name of an app that opens a Custom Tab and visits a URL.
   std::optional<std::string> app_id_;
 

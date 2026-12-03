@@ -504,6 +504,10 @@ void HistoryTabHelper::OnURLVisited(
 
 void HistoryTabHelper::OnPasswordStateUpdated(
     sessions::SerializedNavigationEntry::PasswordState password_state) {
+  if (actor_skips_history_for_current_page_) {
+    return;
+  }
+
   if (history::HistoryService* hs = GetHistoryService()) {
     NavigationEntry* entry =
         web_contents()->GetController().GetLastCommittedEntry();
@@ -551,6 +555,21 @@ void HistoryTabHelper::DidFinishNavigation(
   // which WillNavigate[Main,Sub]Frame will do before this function is called.
   UMA_HISTOGRAM_BOOLEAN("History.ShouldUpdateHistory",
                         navigation_handle->ShouldUpdateHistory());
+
+  // Update before returning on !ShouldUpdateHistory() so cross-document
+  // navigations like error pages still update the flag, while same-document
+  // navigations that do not update history (e.g. non-gesture replaceState)
+  // leave it unchanged. A history-updating same-document navigation after an
+  // actor task stops acting on the tab is recorded and clears the flag.
+  const bool should_skip_for_actor = ShouldSkipActorHistoryRecording(
+      web_contents(), static_cast<const ChromeNavigationUIData*>(
+                          navigation_handle->GetNavigationUIData()));
+  if (navigation_handle->IsInPrimaryMainFrame() &&
+      (!navigation_handle->IsSameDocument() ||
+       navigation_handle->ShouldUpdateHistory())) {
+    actor_skips_history_for_current_page_ = should_skip_for_actor;
+  }
+
   if (!navigation_handle->ShouldUpdateHistory()) {
     return;
   }
@@ -566,9 +585,7 @@ void HistoryTabHelper::DidFinishNavigation(
     return;
   }
 
-  if (ShouldSkipActorHistoryRecording(
-          web_contents(), static_cast<const ChromeNavigationUIData*>(
-                              navigation_handle->GetNavigationUIData()))) {
+  if (should_skip_for_actor) {
     return;
   }
 
@@ -639,6 +656,10 @@ void HistoryTabHelper::DidOpenRequestedURL(
 
 void HistoryTabHelper::OnLanguageDetermined(
     const translate::LanguageDetectionDetails& details) {
+  if (actor_skips_history_for_current_page_) {
+    return;
+  }
+
   if (history::HistoryService* hs = GetHistoryService()) {
     NavigationEntry* entry =
         web_contents()->GetController().GetLastCommittedEntry();
@@ -652,7 +673,7 @@ void HistoryTabHelper::OnLanguageDetermined(
 }
 
 void HistoryTabHelper::TitleWasSet(NavigationEntry* entry) {
-  if (!entry) {
+  if (!entry || actor_skips_history_for_current_page_) {
     return;
   }
 
