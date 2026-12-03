@@ -562,15 +562,20 @@ template("chrome_common_apk_or_module_tmpl") {
       }
     }
 
-    if (!_is_test && enable_bundled_translate_kit &&
+    if (enable_bundled_translate_kit &&
         !translate_kit_android_use_mock_library) {
       if (android_64bit_target_cpu && !_is_64_bit_browser) {
         # Secondary ABI on x64 is x86, which has no TranslateKit library.
         if (target_cpu != "x64") {
-          secondary_abi_loadable_modules += [ "$translate_kit_android_library_dir/$android_app_secondary_abi/libtranslatekit.so" ]
+          asset_deps += [
+            "${translate_kit_android_target}($android_secondary_abi_toolchain)",
+          ]
+          secondary_abi_loadable_modules +=
+              [ "$_secondary_out_dir/libtranslatekit.so" ]
         }
       } else {
-        loadable_modules += [ "$translate_kit_android_library_dir/$android_app_abi/libtranslatekit.so" ]
+        asset_deps += [ translate_kit_android_target ]
+        loadable_modules += [ "$root_out_dir/libtranslatekit.so" ]
       }
     }
 
