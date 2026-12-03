@@ -4,11 +4,11 @@
 
 #include "components/dbus/menu/menu_property_list.h"
 
+#include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
-#include "base/containers/span.h"
-#include "base/memory/ref_counted_memory.h"
 #include "base/notimplemented.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
@@ -17,9 +17,15 @@
 #include "ui/base/models/image_model.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/events/keycodes/keyboard_code_conversion.h"
+#include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/image/image.h"
+#include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_skia_rep.h"
 
 namespace {
+
+// The scale at which image icons are exported.
+constexpr float kIconScale = 2.0f;
 
 std::string ToDBusKeySym(ui::KeyboardCode code) {
   const uint16_t c =
@@ -78,10 +84,21 @@ MenuItemProperties ComputeMenuPropertiesForMenuItem(ui::MenuModel* menu,
 
   ui::ImageModel icon = menu->GetIconAt(i);
   if (icon.IsImage()) {
-    auto png_bytes = icon.GetImage().As1xPNGBytes();
-    auto span = base::as_byte_span(*png_bytes);
-    properties["icon-data"] = dbus_utils::Variant::Wrap<"ay">(
-        std::vector<uint8_t>(span.begin(), span.end()));
+    // dbusmenu carries a single PNG per item, which hosts scale to the size
+    // at which they show the icon. Export the 2x representation so icons stay
+    // sharp on HiDPI screens; hosts scale it down on 1x screens. Images
+    // without a 2x representation fall back to the closest one.
+    gfx::ImageSkiaRep rep =
+        icon.GetImage().AsImageSkia().GetRepresentation(kIconScale);
+    if (!rep.is_null()) {
+      std::optional<std::vector<uint8_t>> png_bytes =
+          gfx::PNGCodec::EncodeBGRASkBitmap(rep.GetBitmap(),
+                                            /*discard_transparency=*/false);
+      if (png_bytes) {
+        properties["icon-data"] =
+            dbus_utils::Variant::Wrap<"ay">(std::move(*png_bytes));
+      }
+    }
   }
 
   ui::Accelerator accelerator;

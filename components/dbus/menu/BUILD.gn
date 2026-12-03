@@ -13,6 +13,7 @@ source_set("menu") {
     "//base",
     "//base:i18n",
     "//components/dbus",
+    "//ui/gfx/codec",
   ]
   public_deps = [
     "//dbus",
@@ -34,5 +35,6 @@ source_set("unit_tests") {
     "//components/dbus",
     "//testing/gtest",
     "//ui/events:test_support",
+    "//ui/gfx/codec",
   ]
 }

@@ -5,6 +5,9 @@
 #include "components/dbus/menu/menu_property_list.h"
 
 #include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/memory/ref_counted_memory.h"
@@ -18,6 +21,7 @@
 #include "ui/base/models/image_model.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/base/models/menu_separator_types.h"
+#include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
@@ -324,6 +328,33 @@ TEST(MenuPropertyListTest, ComputePropertiesIcon) {
   props["icon-data"] = dbus_utils::Variant::Wrap<"ay">(
       std::vector<uint8_t>(span.begin(), span.end()));
   EXPECT_EQ(menu->ComputeProperties(), props);
+}
+
+// Icons are exported at a scale of 2 when the image has a 2x representation,
+// so that they are sharp on HiDPI screens.
+TEST(MenuPropertyListTest, ComputePropertiesIconHiDpi) {
+  SkBitmap bitmap_1x;
+  bitmap_1x.allocN32Pixels(16, 16);
+  bitmap_1x.eraseARGB(255, 255, 0, 0);
+  SkBitmap bitmap_2x;
+  bitmap_2x.allocN32Pixels(32, 32);
+  bitmap_2x.eraseARGB(255, 0, 0, 255);
+  gfx::ImageSkia image_skia;
+  image_skia.AddRepresentation(gfx::ImageSkiaRep(bitmap_1x, 1.0f));
+  image_skia.AddRepresentation(gfx::ImageSkiaRep(bitmap_2x, 2.0f));
+
+  auto menu = TestMenuModelBuilder().SetIcon(gfx::Image(image_skia)).Build();
+  MenuItemProperties props = menu->ComputeProperties();
+  auto it = props.find("icon-data");
+  ASSERT_NE(it, props.end());
+  std::optional<std::vector<uint8_t>> png_bytes =
+      std::move(it->second).Take<std::vector<uint8_t>>();
+  ASSERT_TRUE(png_bytes.has_value());
+  SkBitmap decoded = gfx::PNGCodec::Decode(*png_bytes);
+  ASSERT_FALSE(decoded.isNull());
+  EXPECT_EQ(decoded.width(), 32);
+  EXPECT_EQ(decoded.height(), 32);
+  EXPECT_EQ(decoded.getColor(0, 0), SK_ColorBLUE);
 }
 
 TEST(MenuPropertyListTest, ComputePropertiesAccelerator) {

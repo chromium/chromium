@@ -16,13 +16,17 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/dbus/menu/menu_property_list.h"
 #include "components/favicon/core/favicon_service.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/keyed_service/core/service_access_type.h"
+#include "components/sessions/core/tab_restore_service.h"
+#include "components/sessions/core/tab_restore_types.h"
 #include "content/public/test/browser_test.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "url/gurl.h"
 
@@ -43,6 +47,16 @@ class DbusAppmenuBrowserTest : public InProcessBrowserTest {
 
   ui::SimpleMenuModel* history_menu() { return appmenu_->history_menu_; }
   ui::SimpleMenuModel* profiles_menu() { return appmenu_->profiles_menu_; }
+
+  size_t history_item_count() const { return appmenu_->history_items_.size(); }
+
+  // Populates the Recently Closed section as when the History menu is first
+  // shown.
+  void ShowHistoryMenu() { appmenu_->OnMenuWillShow(history_menu()); }
+
+  void NotifyTabRestoreServiceChanged(sessions::TabRestoreService* service) {
+    appmenu_->TabRestoreServiceChanged(service);
+  }
 
   void SetMostVisited(const GURL& url, const std::u16string& title) {
     appmenu_->OnTopSitesReceived({history::MostVisitedURL(url, title)});
@@ -99,4 +113,34 @@ IN_PROC_BROWSER_TEST_F(DbusAppmenuBrowserTest, HistoryItemsHaveFavicons) {
         FindExportedItem(history_menu(), "Page");
     return properties && properties->contains("icon-data");
   }));
+}
+
+// Rebuilding the Recently Closed section releases the items of the tabs in
+// the submenus of closed windows, so that they don't accumulate.
+IN_PROC_BROWSER_TEST_F(DbusAppmenuBrowserTest,
+                       ClosedWindowTabItemsAreReleasedOnRebuild) {
+  sessions::TabRestoreService* service =
+      TabRestoreServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+
+  BrowserWindowInterface* closed_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(AddTabAtIndexToBrowser(closed_browser, 1, GURL("about:blank"),
+                                     ui::PAGE_TRANSITION_TYPED));
+  CloseBrowserSynchronously(closed_browser);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !service->entries().empty() &&
+           service->entries().front()->type ==
+               sessions::tab_restore::Type::WINDOW;
+  }));
+
+  ShowHistoryMenu();
+  const size_t count = history_item_count();
+  // The window's submenu item and an item for each of its two tabs.
+  EXPECT_GE(count, 3u);
+
+  for (int i = 0; i < 3; ++i) {
+    NotifyTabRestoreServiceChanged(service);
+    EXPECT_EQ(history_item_count(), count);
+  }
 }

@@ -2352,10 +2352,12 @@ source_set("browser_tests") {
         "//chrome/browser/favicon",
         "//chrome/browser/profiles:profile",
         "//chrome/browser/profiles:profile_manager",
+        "//chrome/browser/sessions",
         "//components/dbus/menu",
         "//components/favicon/core",
         "//components/history/core/browser",
         "//components/keyed_service/core",
+        "//components/sessions",
         "//ui/gfx:test_support",
       ]
     }

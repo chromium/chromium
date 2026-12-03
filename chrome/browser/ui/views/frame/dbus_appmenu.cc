@@ -489,6 +489,14 @@ int DbusAppmenu::ClearHistoryMenuSection(int header_command_id) {
   while (history_menu_->GetCommandIdAt(index++) != header_command_id) {
   }
   while (history_menu_->GetTypeAt(index) != ui::MenuModel::TYPE_SEPARATOR) {
+    // Entries for closed windows, groups and splits are submenus that hold
+    // an item for each of their tabs.
+    if (history_menu_->GetTypeAt(index) == ui::MenuModel::TYPE_SUBMENU) {
+      ui::MenuModel* submenu = history_menu_->GetSubmenuModelAt(index);
+      for (size_t i = 0; i < submenu->GetItemCount(); ++i) {
+        history_items_.erase(submenu->GetCommandIdAt(i));
+      }
+    }
     history_items_.erase(history_menu_->GetCommandIdAt(index));
     history_menu_->RemoveItemAt(index);
   }
