@@ -38,7 +38,10 @@ TEST_F(AgentServiceTest, FactoryReturnsServiceWhenFeatureEnabled) {
   feature_list.InitAndEnableFeature(features::kAgents);
 
   TestingProfile profile;
-  EXPECT_NE(nullptr, AgentServiceFactory::GetForProfile(&profile));
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile);
+  ASSERT_NE(nullptr, service);
+  // TODO(andreaorru): Update once filler agents are removed.
+  EXPECT_FALSE(service->agents().empty());
 }
 
 TEST_F(AgentServiceTest, AgentDefaultsToPlaceholderIcon) {

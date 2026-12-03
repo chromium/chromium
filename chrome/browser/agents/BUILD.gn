@@ -28,6 +28,8 @@ source_set("impl") {
     "agent.cc",
     "agent_service.cc",
     "agent_service_factory.cc",
+    "filler_agents.cc",
+    "filler_agents.h",
   ]
 
   deps = [

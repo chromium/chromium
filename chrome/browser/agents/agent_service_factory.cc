@@ -6,6 +6,7 @@
 
 #include "base/feature_list.h"
 #include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/filler_agents.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_features.h"
 
@@ -35,7 +36,10 @@ AgentServiceFactory::BuildServiceInstanceForBrowserContext(
   if (!base::FeatureList::IsEnabled(features::kAgents)) {
     return nullptr;
   }
-  return std::make_unique<AgentService>();
+  auto service = std::make_unique<AgentService>();
+  // TODO(andreaorru): Temporary. Remove once agents come from extensions.
+  service->SetAgents(CreateFillerAgents());
+  return service;
 }
 
 }  // namespace agents
