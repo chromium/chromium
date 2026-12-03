@@ -123,6 +123,29 @@ try_.builder(
 )
 
 try_.builder(
+    name = "crowbar-verifier-linux-amd64",
+    description_html = "Verifies CLs touching Crowbar-managed third-party packages match their Crowbar specs.",
+    executable = "recipe:chromium/crowbar",
+    builderless = False,
+    cores = 8,
+    os = os.LINUX_DEFAULT,
+    contact_team_email = "chops-security-core@google.com",
+    # TODO(b/464370790): Uncomment cq_settings to enable automatic CQ runs on
+    # Crowbar file changes after verifying end-to-end functionality.
+    # cq_settings = try_.cq_settings(
+    #     location_filters = [
+    #         r"(?:.+/)?crowbar\.txtpb",
+    #         r"(?:.+/)?copy\.bara\.sky",
+    #     ],
+    # ),
+    execution_timeout = 2 * time.hour,
+    properties = {
+        "crowbar_role": "ROLE_TRYJOB_VERIFIER",
+    },
+    service_account = try_constants.DEFAULT_SERVICE_ACCOUNT,
+)
+
+try_.builder(
     name = "mega-cq-launcher",
     # TODO(crbug.com/40189365): Document the Mega-CQ somewhere in markdown, then
     # link to it in the description here.
