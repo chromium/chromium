@@ -734,12 +734,12 @@ android_library("ui_java_test_support") {
     "junit/src/org/chromium/ui/base/MotionEventTestUtils.java",
     "junit/src/org/chromium/ui/base/TestActivity.java",
   ]
+  public_deps = [ "//base/test:public_transit_java" ]
   deps = [
     ":ui_java",
     "//base:base_java",
     "//base:base_java_test_support",
     "//base:ui_java",
-    "//base/test:public_transit_java",
     "//build/android:build_java",
     "//components/browser_ui/modaldialog/android:java",
     "//third_party/android_deps:com_google_code_findbugs_jsr305_java",
