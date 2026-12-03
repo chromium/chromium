@@ -26,6 +26,7 @@
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/wtf/date_math.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
 
 namespace blink {
 
@@ -36,6 +37,21 @@ class MockEventListener final : public NativeEventListener {
   bool invoked = false;
   void Invoke(ExecutionContext*, Event*) override { invoked = true; }
   void ClearInvoked() { invoked = false; }
+};
+
+class OnceActionEventListener final : public NativeEventListener {
+ public:
+  explicit OnceActionEventListener(base::OnceClosure action)
+      : action_(std::move(action)) {}
+
+  void Invoke(ExecutionContext*, Event*) override {
+    if (action_) {
+      std::move(action_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure action_;
 };
 
 class WebKitDirectoryChromeClient : public EmptyChromeClient {
@@ -492,6 +508,135 @@ TEST(FileInputTypeTest, SetFilesFireCorrectEventsCancelWithoutSelection) {
   file_input->SetFilesAndDispatchEvents(selection);
   EXPECT_FALSE(listener_change->invoked);
   EXPECT_TRUE(listener_cancel->invoked);
+}
+
+TEST(FileInputTypeTest, DisconnectDuringCancelNestedLoopAndReopen) {
+  test::TaskEnvironment task_environment;
+  frame_test_helpers::WebViewHelper helper;
+  helper.Initialize();
+  LocalFrame* frame = helper.LocalMainFrame()->GetFrame();
+  ASSERT_TRUE(frame);
+
+  Document& doc = *frame->GetDocument();
+  doc.body()->SetInnerHTMLWithoutTrustedTypes(
+      "<input id=first type=file><input id=second type=file>");
+  auto& first_input =
+      *To<HTMLInputElement>(doc.getElementById(AtomicString("first")));
+  auto& second_input =
+      *To<HTMLInputElement>(doc.getElementById(AtomicString("second")));
+
+  base::RunLoop open_first_loop;
+  MockFileChooser chooser(frame->GetBrowserInterfaceBroker(),
+                          open_first_loop.QuitClosure());
+
+  LocalFrame::NotifyUserActivation(
+      frame, mojom::blink::UserActivationNotificationType::kInteraction);
+  first_input.click();
+  open_first_loop.Run();
+
+  bool cancel_handled = false;
+  base::RunLoop open_second_loop;
+  first_input.addEventListener(
+      event_type_names::kCancel,
+      MakeGarbageCollected<OnceActionEventListener>(blink::BindOnce(
+          [](Document* doc, LocalFrame* frame, HTMLInputElement* first_input,
+             HTMLInputElement* second_input, MockFileChooser* chooser,
+             base::OnceClosure quit_second, bool* cancel_handled) {
+            *cancel_handled = true;
+            EXPECT_EQ(first_input,
+                      doc->QuerySelector(AtomicString("input:open")));
+
+            chooser->SetQuitClosure(std::move(quit_second));
+            chooser->DisconnectReceivers();
+            base::RunLoop(base::RunLoop::Type::kNestableTasksAllowed)
+                .RunUntilIdle();
+
+            // Replace `first_input`'s chooser and queue a chooser on
+            // `second_input` while `DidChooseFiles()` is still on the stack.
+            LocalFrame::NotifyUserActivation(
+                frame,
+                mojom::blink::UserActivationNotificationType::kInteraction);
+            first_input->click();
+
+            LocalFrame::NotifyUserActivation(
+                frame,
+                mojom::blink::UserActivationNotificationType::kInteraction);
+            second_input->click();
+          },
+          WrapPersistent(&doc), WrapPersistent(frame),
+          WrapPersistent(&first_input), WrapPersistent(&second_input),
+          blink::Unretained(&chooser), open_second_loop.QuitClosure(),
+          blink::Unretained(&cancel_handled))));
+
+  chooser.CancelFileChooserWithoutFlush();
+  open_second_loop.Run();
+  EXPECT_TRUE(cancel_handled);
+  EXPECT_EQ(&second_input, doc.QuerySelector(AtomicString("input:open")));
+
+  chooser.ResponseOnOpenFileChooser(FileChooserFileInfoList());
+  EXPECT_EQ(nullptr, doc.QuerySelector(AtomicString("input:open")));
+}
+
+TEST(FileInputTypeTest, DisconnectDuringDirectoryEnumerationNestedLoop) {
+  test::TaskEnvironment task_environment;
+  ScopedNullExecutionContext execution_context;
+  auto* chrome_client = MakeGarbageCollected<WebKitDirectoryChromeClient>();
+  auto page_holder =
+      std::make_unique<DummyPageHolder>(gfx::Size(), chrome_client);
+  Document& doc = page_holder->GetDocument();
+
+  doc.body()->SetInnerHTMLWithoutTrustedTypes(
+      "<input type=file webkitdirectory>");
+  auto& input = *To<HTMLInputElement>(doc.body()->firstChild());
+
+  base::RunLoop first_drop_loop;
+  MockFileChooser chooser(doc.GetFrame()->GetBrowserInterfaceBroker(),
+                          first_drop_loop.QuitClosure());
+
+  base::RunLoop second_drop_loop;
+  bool first_change_handled = false;
+  input.addEventListener(
+      event_type_names::kChange,
+      MakeGarbageCollected<OnceActionEventListener>(blink::BindOnce(
+          [](MockFileChooser* chooser, ExecutionContext* context,
+             HTMLInputElement* input, base::OnceClosure second_drop_quit,
+             bool* first_change_handled) {
+            *first_change_handled = true;
+            chooser->DisconnectReceivers();
+            base::RunLoop(base::RunLoop::Type::kNestableTasksAllowed)
+                .RunUntilIdle();
+
+            // Replace `input`'s active directory chooser while `DidChooseFiles`
+            // is still executing on the stack.
+            chooser->SetQuitClosure(std::move(second_drop_quit));
+            DragData second_drag(DataObject::Create(), gfx::PointF(),
+                                 gfx::PointF(), kDragOperationCopy, false);
+            second_drag.PlatformData()->Add(
+                MakeGarbageCollected<File>(context, "/second/folder"));
+            input->ReceiveDroppedFiles(&second_drag);
+          },
+          blink::Unretained(&chooser),
+          WrapPersistent(&execution_context.GetExecutionContext()),
+          WrapPersistent(&input), second_drop_loop.QuitClosure(),
+          blink::Unretained(&first_change_handled))));
+
+  DragData first_drag(DataObject::Create(), gfx::PointF(), gfx::PointF(),
+                      kDragOperationCopy, false);
+  first_drag.PlatformData()->Add(MakeGarbageCollected<File>(
+      &execution_context.GetExecutionContext(), "/first/folder"));
+  input.ReceiveDroppedFiles(&first_drag);
+  first_drop_loop.Run();
+
+  FileChooserFileInfoList first_files;
+  first_files.push_back(
+      CreateFileChooserFileInfoNative("/first/folder/a.txt", "a.txt"));
+  chooser.ResponseOnOpenFileChooserWithoutFlush(std::move(first_files));
+  second_drop_loop.Run();
+  EXPECT_TRUE(first_change_handled);
+
+  chooser.ResponseOnOpenFileChooser(FileChooserFileInfoList());
+  ASSERT_EQ(1u, input.files()->length());
+  EXPECT_EQ("a.txt", input.files()->item(0)->name());
 }
 
 }  // namespace blink
