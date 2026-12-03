@@ -139,10 +139,10 @@ InfoBarManager::~InfoBarManager() {
 
 void InfoBarManager::OnNavigation(
     const InfoBarDelegate::NavigationDetails& details) {
-  // NOTE: It is not safe to change the following code to count upwards or
-  // use iterators, as the RemoveInfoBar() call synchronously modifies our
-  // delegate list.
-  for (size_t i = infobars_.size(); i > 0; --i) {
+  // Count downward and clamp the index on every step because `RemoveInfoBar`
+  // notifies observers synchronously and may remove additional infobars.
+  for (size_t i = infobars_.size(); i > 0;
+       i = std::min(i - 1, infobars_.size())) {
     InfoBar* infobar = infobars_[i - 1];
     if (infobar->delegate()->ShouldExpire(details)) {
       RemoveInfoBar(infobar);

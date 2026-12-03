@@ -57,12 +57,15 @@ source_set("unit_tests") {
   sources = [
     "infobar_container_unittest.cc",
     "infobar_container_with_priority_unittest.cc",
+    "infobar_manager_unittest.cc",
   ]
 
   deps = [
     ":core",
     "//base",
     "//base/test:test_support",
+    "//testing/gmock",
+    "//testing/gtest",
     "//url",
   ]
 }
