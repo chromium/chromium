@@ -24,7 +24,7 @@ namespace extensions {
 // embedder of MimeHandlerView (in an HTMLPlugInElement) to send messages to
 // the extension loaded inside the MimeHandlerViewGuest process. This class is
 // owned by its Delegate.
-class PostMessageSupport {
+class PostMessageSupport final {
  public:
   // Provides source and target messages used for posting messages. It is
   // expected to be alive for the lifetime of PostMessageSupport.
