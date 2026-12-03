@@ -5,10 +5,11 @@
 create {
   source {
     git {
-      # TODO(agrieve): Move back to rui314 if PR is accepted:
+      # TODO(agrieve): Move back to rui314 if PRs are accepted:
       #    https://github.com/rui314/mold/pull/1590
+      #    https://github.com/rui314/mold/pull/1790
       repo: "https://github.com/agrieve/mold.git"
-      fixed_commit: "cca0067dfc8b85588163d103ae2ef9d8f0154425"
+      fixed_commit: "3882f1ca9006079b4e131e75ae890dd340b9ca8c"
     }
   }
 
