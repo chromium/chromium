@@ -678,11 +678,13 @@ class DnsTransactionImpl final : public DnsTransaction {
       RecordAttemptUma(DnsAttemptType::kUdp);
     }
 
+    // Computed even when the attempt completed synchronously and no timer is
+    // started, so that a TCP retry of a truncated response still has a
+    // fallback period to double.
+    classic_fallback_period_ = resolve_context_->NextClassicFallbackPeriod(
+        server_index, attempt_number, session_.get());
     if (result.rv == ERR_IO_PENDING) {
-      base::TimeDelta fallback_period =
-          resolve_context_->NextClassicFallbackPeriod(
-              server_index, attempt_number, session_.get());
-      timer_.Start(FROM_HERE, fallback_period, this,
+      timer_.Start(FROM_HERE, classic_fallback_period_, this,
                    &DnsTransactionImpl::OnFallbackPeriodExpired);
     }
 
@@ -782,8 +784,10 @@ class DnsTransactionImpl final : public DnsTransaction {
     RecordAttemptUma(DnsAttemptType::kTcpTruncationRetry);
 
     if (result.rv == ERR_IO_PENDING) {
-      // On TCP upgrade, use 2x the upgraded fallback period.
-      base::TimeDelta fallback_period = timer_.GetCurrentDelay() * 2;
+      // On TCP upgrade, use 2x the upgraded fallback period. Not the timer's
+      // current delay: a UDP attempt that completed synchronously never
+      // started the timer, and its delay would be zero.
+      base::TimeDelta fallback_period = classic_fallback_period_ * 2;
       timer_.Start(FROM_HERE, fallback_period, this,
                    &DnsTransactionImpl::OnFallbackPeriodExpired);
     }
@@ -1122,6 +1126,10 @@ class DnsTransactionImpl final : public DnsTransaction {
 
   // Records when an attempt was retried via TCP due to a truncation error.
   bool had_tcp_retry_ = false;
+
+  // The fallback period of the most recent classic attempt, whether or not
+  // |timer_| was started for it.
+  base::TimeDelta classic_fallback_period_;
 
   base::OneShotTimer timer_;
   std::unique_ptr<base::ElapsedTimer> time_from_start_;

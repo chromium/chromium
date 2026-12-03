@@ -3288,6 +3288,29 @@ TEST_F(DnsTransactionTestWithMockTime, LastHttpsAttemptFailsLast) {
   helper.RunUntilComplete();
 }
 
+// The UDP attempt completes synchronously (its connect, its write and its
+// truncated response), so no fallback timer is started for it. The TCP retry
+// must still get a fallback period rather than one of zero, which would
+// expire before its asynchronous response arrives.
+TEST_F(DnsTransactionTest, TcpLookup_UdpRetry_SynchronousTruncatedUdp) {
+  auto udp_data = std::make_unique<DnsSocketData>(
+      base::RandIntInclusive(0, std::numeric_limits<uint16_t>::max()),
+      kT0HostName, kT0Qtype, SYNCHRONOUS, Transport::UDP);
+  udp_data->AddRcode(dns_protocol::kRcodeNOERROR | dns_protocol::kFlagTC,
+                     SYNCHRONOUS);
+  // DnsSocketData connects UDP sockets asynchronously by default.
+  udp_data->GetProvider()->set_connect_data(MockConnect(SYNCHRONOUS, OK));
+  AddSocketData(std::move(udp_data));
+  AddQueryAndResponse(0 /* id */, kT0HostName, kT0Qtype, kT0ResponseDatagram,
+                      ASYNC, Transport::TCP);
+
+  TransactionHelper helper0(kT0RecordCount);
+  helper0.StartTransaction(transaction_factory_.get(), kT0HostName, kT0Qtype,
+                           DnsTransactionFactory::AttemptMode::kClassic,
+                           resolve_context_.get());
+  helper0.RunUntilComplete();
+}
+
 TEST_F(DnsTransactionTest, TcpLookup_UdpRetry) {
   AddAsyncQueryAndRcode(kT0HostName, kT0Qtype,
                         dns_protocol::kRcodeNOERROR | dns_protocol::kFlagTC);
