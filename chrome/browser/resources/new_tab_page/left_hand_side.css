@@ -24,6 +24,13 @@
   width: var(--cr-left-hand-side-width, fit-content);
 }
 
+/* Overrides cr-icon-button's pointer-events: auto inside #folded (and any
+ * sibling folded controls) while pointer hit-testing is suppressed after
+ * collapse. */
+:host([suppress-folded-pointer-hover_]) {
+  --lhs-folded-pointer-events: none;
+}
+
 /* Stack the views in one grid cell and hide each unless it is active. Uses CSS
  * rather than the hidden attribute so the views can cross-fade. */
 #expanded,
@@ -57,8 +64,15 @@
 :host([view_=folded]) #folded,
 :host([view_=expanded]) #expanded {
   opacity: 1;
-  pointer-events: auto;
   visibility: visible;
+}
+
+:host([view_=folded]) #folded {
+  pointer-events: var(--lhs-folded-pointer-events, auto);
+}
+
+:host([view_=expanded]) #expanded {
+  pointer-events: auto;
 }
 
 :host([view_=ghostLoader]) #ghostLoader {

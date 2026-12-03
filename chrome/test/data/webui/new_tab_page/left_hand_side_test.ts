@@ -733,24 +733,53 @@ suite('NewTabPageLeftHandSideTest', () => {
         postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
         await microtasksFinished();
 
+        const rail = folded.shadowRoot.querySelector<HTMLElement>('#rail')!;
         const expandButton =
             folded.shadowRoot.querySelector<HTMLElement>('[data-index="0"]')!;
+        assertFalse(
+            leftHandSide.hasAttribute('suppress-folded-pointer-hover_'));
+        assertEquals('auto', getComputedStyle(expandButton).pointerEvents);
         expandButton.click();
         await microtasksFinished();
         assertTrue(folded.inert);
+        assertFalse(
+            leftHandSide.hasAttribute('suppress-folded-pointer-hover_'));
 
         // Closing the expanded LHS restores #folded while suppressing stale
         // post-layout pointer hit-testing until the next real pointer move.
         postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
         await microtasksFinished();
         assertFalse(folded.inert);
-        assertTrue(folded.hasAttribute('suppress-pointer-hover_'));
+        assertTrue(leftHandSide.hasAttribute('suppress-folded-pointer-hover_'));
+        assertEquals('none', getComputedStyle(rail).pointerEvents);
         assertEquals('none', getComputedStyle(expandButton).pointerEvents);
+
+        // Rail buttons remain keyboard-focusable while hover is suppressed.
+        expandButton.focus();
+        await microtasksFinished();
+        assertEquals(expandButton, folded.shadowRoot.activeElement);
+        assertTrue(leftHandSide.hasAttribute('suppress-folded-pointer-hover_'));
 
         // Once a real pointermove occurs, pointer hit-testing is restored.
         window.dispatchEvent(new PointerEvent('pointermove'));
         await microtasksFinished();
-        assertFalse(folded.hasAttribute('suppress-pointer-hover_'));
+        assertFalse(
+            leftHandSide.hasAttribute('suppress-folded-pointer-hover_'));
+        assertEquals('auto', getComputedStyle(rail).pointerEvents);
+        assertEquals('auto', getComputedStyle(expandButton).pointerEvents);
+
+        // Disconnecting while suppressed resets hover suppression so
+        // reconnecting does not leave pointer hit-testing stuck disabled.
+        expandButton.click();
+        await microtasksFinished();
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
+        await microtasksFinished();
+        assertTrue(leftHandSide.hasAttribute('suppress-folded-pointer-hover_'));
+        leftHandSide.remove();
+        document.body.appendChild(leftHandSide);
+        await microtasksFinished();
+        assertFalse(
+            leftHandSide.hasAttribute('suppress-folded-pointer-hover_'));
         assertEquals('auto', getComputedStyle(expandButton).pointerEvents);
       });
 
