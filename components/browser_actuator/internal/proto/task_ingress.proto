@@ -4,11 +4,11 @@
 
 syntax = "proto3";
 
-option optimize_for = LITE_RUNTIME;
-
 package browser_actuator;
 
 import "google/protobuf/any.proto";
+
+option optimize_for = LITE_RUNTIME;
 
 // These mirror the internal task ingress message protos. Do not modify
 // without updating the corresponding protos.
@@ -28,6 +28,22 @@ enum TaskUseCase {
   TASK_USE_CASE_AUTO_PASSWORD_CHANGE = 1;
 }
 
+// Execution mode requested by the client for surfaces newly created by an
+// agentic task (when `StartTaskCommand.tab_id` is omitted or 0; ignored when
+// `tab_id` is non-zero).
+// Next ID: 3
+enum TaskExecutionMode {
+  // Default value. The server applies the use case's default execution mode
+  // (for example, headless for Automated Password Change). Consumers should
+  // reject unrecognized future values rather than silently falling back to
+  // another visibility mode.
+  TASK_EXECUTION_MODE_UNSPECIFIED = 0;
+  // Standard user-visible actuation with window focus and native UI indicators.
+  TASK_EXECUTION_MODE_HEADED = 1;
+  // Background / off-screen actuation without stealing user focus.
+  TASK_EXECUTION_MODE_HEADLESS = 2;
+}
+
 // Upstream payload packed inside ActuatorUpstreamTypedPayload.proto_payload
 // when payload_type is ACTUATOR_UPSTREAM_PAYLOAD_TYPE_TASK_INGRESS.
 // Next ID: 2
@@ -39,7 +55,7 @@ message TaskIngressUpstreamPayload {
 }
 
 // Command sent from the Chrome client to initiate a new agentic task.
-// Next ID: 5
+// Next ID: 6
 message StartTaskCommand {
   // The feature use case for the task.
   TaskUseCase use_case = 1;
@@ -54,6 +70,13 @@ message StartTaskCommand {
   // Optional pre-created Chrome tab ID (ActorSurfaceId) for the task to claim
   // at start. If 0 or omitted, Chrome creates a new surface for the task.
   int32 tab_id = 4;
+
+  // Optional execution mode for surfaces newly created by the task when
+  // `tab_id` is omitted or 0; ignored when `tab_id` is non-zero (the existing
+  // surface keeps its current mode). When unset or
+  // TASK_EXECUTION_MODE_UNSPECIFIED, the server applies the use case's default
+  // execution mode (headless for Automated Password Change).
+  TaskExecutionMode execution_mode = 5;
 }
 
 // Downstream payload packed inside ActuatorDownstreamTypedPayload.proto_payload
