@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Starting a 2x pending request does not change naturalWidth of the active current request while waiting for the response
+  assert_equals: current request keeps its own pixel density while pending request loads expected 256 but got 0
+Harness: the test ran to completion.
+

@@ -1,4 +1,5 @@
-// Tells the document which created this worker that it ran. A service worker
+// Tells the document which created this worker, or which created the module
+// worker which imported this script statically, that it ran. A service worker
 // doesn't control the document yet, so it tells all window clients.
 if (typeof SharedWorkerGlobalScope !== 'undefined' &&
     self instanceof SharedWorkerGlobalScope) {

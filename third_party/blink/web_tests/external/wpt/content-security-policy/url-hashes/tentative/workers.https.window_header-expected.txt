@@ -5,17 +5,67 @@ This is a testharness.js-based test.
   assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
 [FAIL] worker-src should allow dedicated worker with an absolute URL string by its URL string
   assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] url hashes should allow script imported by a dedicated worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "LOAD_FAILED"
+[FAIL] url hashes should not allow script imported by a dedicated worker with a single-dot segment in its URL string by the URL string without it
+  assert_equals: expected "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js" but got "SCRIPT_RAN"
+[FAIL] url hashes should allow dedicated module worker with an absolute URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] url hashes should allow dedicated module worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] url hashes should allow script imported by a dedicated module worker with an absolute URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/static_import.sub.js?script_url=https%3A%2F%2Fweb-platform.test%3A8444%2Fcontent-security-policy%2Furl-hashes%2Ftentative%2Fsupport%2FworkerScript.js"
+[FAIL] url hashes should allow script imported by a dedicated module worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/static_import.sub.js?script_url=.%2FworkerScript.js"
+[FAIL] url hashes should not allow script imported by a dedicated module worker with a single-dot segment in its URL string by the URL string without it
+  assert_equals: expected "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/static_import.sub.js?script_url=.%2FworkerScript.js"
+[FAIL] url hashes should allow script imported with import() by a dedicated module worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] url hashes should not allow script imported with import() by a dedicated module worker with a single-dot segment in its URL string by the URL string without it
+  assert_equals: expected "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js" but got "SCRIPT_RAN"
 [FAIL] url hashes should allow shared worker with an absolute URL string by its URL string
   assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
 [FAIL] url hashes should allow shared worker with a single-dot segment in its URL string by its URL string
   assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
 [FAIL] worker-src should allow shared worker with an absolute URL string by its URL string
   assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] url hashes should allow script imported by a shared worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "LOAD_FAILED"
+[FAIL] url hashes should not allow script imported by a shared worker with a single-dot segment in its URL string by the URL string without it
+  assert_equals: expected "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js" but got "SCRIPT_RAN"
+[FAIL] url hashes should allow shared module worker with an absolute URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] url hashes should allow shared module worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] url hashes should allow script imported by a shared module worker with an absolute URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/static_import.sub.js?script_url=https%3A%2F%2Fweb-platform.test%3A8444%2Fcontent-security-policy%2Furl-hashes%2Ftentative%2Fsupport%2FworkerScript.js"
+[FAIL] url hashes should allow script imported by a shared module worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/static_import.sub.js?script_url=.%2FworkerScript.js"
+[FAIL] url hashes should not allow script imported by a shared module worker with a single-dot segment in its URL string by the URL string without it
+  assert_equals: expected "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/static_import.sub.js?script_url=.%2FworkerScript.js"
+[FAIL] url hashes should allow script imported with import() by a shared module worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] url hashes should not allow script imported with import() by a shared module worker with a single-dot segment in its URL string by the URL string without it
+  assert_equals: expected "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js" but got "SCRIPT_RAN"
 [FAIL] url hashes should allow service worker with an absolute URL string by its URL string
   assert_equals: expected "SCRIPT_RAN" but got "LOAD_FAILED"
 [FAIL] url hashes should allow service worker with a single-dot segment in its URL string by its URL string
   assert_equals: expected "SCRIPT_RAN" but got "LOAD_FAILED"
 [FAIL] worker-src should allow service worker with an absolute URL string by its URL string
   assert_equals: expected "SCRIPT_RAN" but got "LOAD_FAILED"
+[FAIL] url hashes should allow script imported by a service worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "LOAD_FAILED"
+[FAIL] url hashes should not allow script imported by a service worker with a single-dot segment in its URL string by the URL string without it
+  assert_equals: expected "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js" but got "SCRIPT_RAN"
+[FAIL] url hashes should allow service module worker with an absolute URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "LOAD_FAILED"
+[FAIL] url hashes should allow service module worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "LOAD_FAILED"
+[FAIL] url hashes should allow script imported by a service module worker with an absolute URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "LOAD_FAILED"
+[FAIL] url hashes should allow script imported by a service module worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "LOAD_FAILED"
+[FAIL] url hashes should not allow script imported by a service module worker with a single-dot segment in its URL string by the URL string without it
+  assert_equals: expected "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/static_import.sub.js?script_url=.%2FworkerScript.js"
 Harness: the test ran to completion.
 

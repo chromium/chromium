@@ -166,6 +166,36 @@ async def test_params_headers_header_value_invalid_type(bidi_session,
         )
 
 
+@pytest.mark.parametrize("value", get_invalid_cases("string", nullable=False))
+async def test_params_headers_header_value_type_invalid_type(bidi_session,
+        top_context, value, set_extra_headers):
+    with pytest.raises(error.InvalidArgumentException):
+        await set_extra_headers(
+            headers=[create_header(value_overrides={"type": value})],
+            contexts=[top_context["context"]],
+        )
+
+
+@pytest.mark.parametrize("value", ["", "foo"])
+async def test_params_headers_header_value_type_invalid_value(bidi_session,
+        top_context, value, set_extra_headers):
+    with pytest.raises(error.InvalidArgumentException):
+        await set_extra_headers(
+            headers=[create_header(value_overrides={"type": value})],
+            contexts=[top_context["context"]],
+        )
+
+
+@pytest.mark.parametrize("value", get_invalid_cases("string", nullable=False))
+async def test_params_headers_header_value_value_invalid_type(bidi_session,
+        top_context, value, set_extra_headers):
+    with pytest.raises(error.InvalidArgumentException):
+        await set_extra_headers(
+            headers=[create_header(value_overrides={"value": value})],
+            contexts=[top_context["context"]],
+        )
+
+
 # https://fetch.spec.whatwg.org/#header-value
 @pytest.mark.parametrize("value", [" value",  # leading space
                                    "value ",  # trailing space
