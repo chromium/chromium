@@ -427,6 +427,10 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
     return this.singleTab_ !== null && !this.isStsActiveRow_();
   }
 
+  private isRtl_(): boolean {
+    return getComputedStyle(this).direction === 'rtl';
+  }
+
   // FocusOutlineManager defaults to visible=true and only listens to keydown
   // and mousedown (not pointerenter/pointermove), while cr-action-menu checks
   // FocusOutlineManager.visible on open and calls .focus() on mouseover.
@@ -555,7 +559,8 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
         return;
       }
     }
-    if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') {
+    const openMenuKey = this.isRtl_() ? 'ArrowLeft' : 'ArrowRight';
+    if (e.key === openMenuKey || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       this.shouldOpenMenu_ = true;
       this.cancelCloseTimer_();
@@ -582,7 +587,8 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
 
   protected onMenuKeydown_(e: KeyboardEvent) {
     this.setFocusOutlineVisible_(true);
-    if (e.key === 'ArrowLeft' || e.key === 'Escape') {
+    const closeMenuKey = this.isRtl_() ? 'ArrowRight' : 'ArrowLeft';
+    if (e.key === closeMenuKey || e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();

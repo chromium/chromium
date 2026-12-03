@@ -81,8 +81,9 @@
   justify-content: flex-start;
   line-height: 18px;
   min-height: 38px;
-  padding: 0 20px 0 2px;
-  text-align: left;
+  padding-block: 0;
+  padding-inline: 2px 20px;
+  text-align: start;
   width: 100%;
 }
 
@@ -182,6 +183,10 @@ composebox-favicon-group {
   flex-shrink: 0;
 }
 
+:host-context([dir='rtl']) .share-tabs-arrow {
+  transform: scaleX(-1);
+}
+
 .tab-title {
   display: block;
   overflow: hidden;
@@ -227,7 +232,7 @@ composebox-favicon-group {
   justify-content: flex-start;
   max-width: none;
   padding: 6px 14px;
-  text-align: left;
+  text-align: start;
   width: 100%;
 }
 

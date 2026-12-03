@@ -59,7 +59,7 @@ class TestTabPickerBrowserProxy extends TestBrowserProxy implements
     this.inputState_ = state;
   }
 
-  getInputState(): Promise<{state: InputState|null}> {
+  getInputState(): Promise<{state: InputState | null}> {
     this.methodCalled('getInputState');
     return Promise.resolve({state: this.inputState_});
   }
@@ -194,14 +194,14 @@ suite('TabPickerTest', () => {
     // `[unbounded]:not(:unbounded) { visibility: hidden }` so menu items remain
     // focusable.
     (HTMLElement.prototype as unknown as
-     Record<string, unknown>)['showUnboundedElement'] = function(
-        this: HTMLElement) {
+     Record<string, unknown>)['showUnboundedElement'] =
+        function(this: HTMLElement) {
       this.style.visibility = 'visible';
       return Promise.resolve();
     };
     (HTMLElement.prototype as unknown as
-     Record<string, unknown>)['hideUnboundedElement'] = function(
-        this: HTMLElement) {
+     Record<string, unknown>)['hideUnboundedElement'] =
+        function(this: HTMLElement) {
       this.style.visibility = '';
       return Promise.resolve();
     };
@@ -982,16 +982,14 @@ suite('TabPickerTest', () => {
             app.inputState.disabledInputTypes.includes(InputType.kBrowserTab));
       });
 
-  test(
-      'Resets inputState to null on disconnectedCallback',
-      async () => {
-        await testProxy.whenCalled('getInputState');
-        await microtasksFinished();
-        assertTrue(!!app.inputState);
+  test('Resets inputState to null on disconnectedCallback', async () => {
+    await testProxy.whenCalled('getInputState');
+    await microtasksFinished();
+    assertTrue(!!app.inputState);
 
-        app.remove();
-        assertEquals(null, app.inputState);
-      });
+    app.remove();
+    assertEquals(null, app.inputState);
+  });
 
   test(
       'Late-resolving getInputState does not overwrite existing inputState',
@@ -2341,5 +2339,122 @@ suite('TabPickerTest', () => {
       await microtasksFinished();
       assertFalse(app.$.tabMenu.open);
     });
+  });
+
+  suite('RTL', () => {
+    let originalDir: string;
+
+    setup(() => {
+      originalDir = document.documentElement.dir;
+    });
+
+    teardown(() => {
+      document.documentElement.dir = originalDir;
+    });
+
+    test(
+        'Mirrors chevron, padding, alignment, and feedback button order in RTL',
+        async () => {
+          const arrow = app.$.shareTabsTrigger.querySelector<HTMLElement>(
+              '.share-tabs-arrow');
+          assert(arrow);
+
+          document.documentElement.dir = 'ltr';
+          await microtasksFinished();
+          let triggerStyle = window.getComputedStyle(app.$.shareTabsTrigger);
+          assertEquals('ltr', triggerStyle.direction);
+          assertEquals('2px', triggerStyle.paddingLeft);
+          assertEquals('20px', triggerStyle.paddingRight);
+          assertEquals('start', triggerStyle.textAlign);
+          assertEquals('none', window.getComputedStyle(arrow).transform);
+
+          document.documentElement.dir = 'rtl';
+          app.dogfoodFeedbackEnabled = true;
+          app.selectedTabs = [tab0];
+          await microtasksFinished();
+
+          triggerStyle = window.getComputedStyle(app.$.shareTabsTrigger);
+          assertEquals('rtl', triggerStyle.direction);
+          assertEquals('20px', triggerStyle.paddingLeft);
+          assertEquals('2px', triggerStyle.paddingRight);
+          assertEquals('start', triggerStyle.textAlign);
+          assertEquals(
+              'matrix(-1, 0, 0, 1, 0, 0)',
+              window.getComputedStyle(arrow).transform);
+
+          const button = app.shadowRoot.querySelector<HTMLElement>(
+              '#dogfoodFeedbackButton');
+          const faviconGroup =
+              app.$.shareTabsTrigger.querySelector<HTMLElement>(
+                  'composebox-favicon-group');
+          assert(button);
+          assert(faviconGroup);
+          const arrowRect = arrow.getBoundingClientRect();
+          const buttonRect = button.getBoundingClientRect();
+          const faviconRect = faviconGroup.getBoundingClientRect();
+          assertTrue(
+              Math.round(arrowRect.right) <= Math.round(buttonRect.left));
+          assertTrue(
+              Math.round(buttonRect.right) <= Math.round(faviconRect.left));
+
+          // Open the flyout and verify start alignment in RTL.
+          testProxy.resetResolver('getRecentTabs');
+          app.$.shareTabsTrigger.click();
+          await testProxy.whenCalled('getRecentTabs');
+          await microtasksFinished();
+          assertTrue(app.$.tabMenu.open);
+
+          const [item0] = app.$.tabMenu.querySelectorAll<HTMLButtonElement>(
+              '.dropdown-item');
+          assert(item0);
+          assertEquals('start', window.getComputedStyle(item0).textAlign);
+        });
+
+    test(
+        'Opens menu with ArrowLeft and closes with ArrowRight in RTL',
+        async () => {
+          document.documentElement.dir = 'rtl';
+          await microtasksFinished();
+
+          app.$.shareTabsTrigger.focus();
+          assertFalse(app.$.tabMenu.open);
+
+          // ArrowRight does not open the menu in RTL.
+          app.$.shareTabsTrigger.dispatchEvent(
+              new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
+          await microtasksFinished();
+          assertFalse(app.$.tabMenu.open);
+
+          // ArrowLeft opens the menu and focuses the first item in RTL.
+          testProxy.resetResolver('getRecentTabs');
+          app.$.shareTabsTrigger.dispatchEvent(
+              new KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true}));
+          await testProxy.whenCalled('getRecentTabs');
+          await microtasksFinished();
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          assertTrue(app.$.tabMenu.open);
+
+          const items = app.$.tabMenu.querySelectorAll<HTMLButtonElement>(
+              '.dropdown-item');
+          assertEquals(3, items.length);
+          assertEquals(items[0], app.shadowRoot.activeElement);
+
+          // ArrowLeft inside the menu does not close it in RTL.
+          app.$.tabMenu.dispatchEvent(
+              new KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true}));
+          await microtasksFinished();
+          assertTrue(app.$.tabMenu.open);
+
+          // ArrowRight inside the menu closes it and restores focus to the
+          // trigger in RTL.
+          const closePromise = eventToPromise('close', app.$.tabMenu);
+          app.$.tabMenu.dispatchEvent(
+              new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
+          await closePromise;
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          await microtasksFinished();
+          assertFalse(app.$.tabMenu.open);
+          assertEquals(app.$.shareTabsTrigger, app.shadowRoot.activeElement);
+        });
   });
 });
