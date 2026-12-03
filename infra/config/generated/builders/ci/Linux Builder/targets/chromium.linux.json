@@ -2733,7 +2733,7 @@
     "gtest_tests": [
       {
         "args": [
-          "--enable-features=OriginKeyedProcessesByDefault"
+          "--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation"
         ],
         "merge": {
           "script": "//testing/merge_scripts/standard_gtest_merge.py"
@@ -2753,7 +2753,7 @@
       },
       {
         "args": [
-          "--enable-features=OriginKeyedProcessesByDefault"
+          "--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation"
         ],
         "merge": {
           "script": "//testing/merge_scripts/standard_gtest_merge.py"
@@ -2773,7 +2773,7 @@
       },
       {
         "args": [
-          "--enable-features=OriginKeyedProcessesByDefault"
+          "--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation"
         ],
         "merge": {
           "script": "//testing/merge_scripts/standard_gtest_merge.py"
@@ -2792,7 +2792,7 @@
       },
       {
         "args": [
-          "--enable-features=OriginKeyedProcessesByDefault"
+          "--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation"
         ],
         "merge": {
           "script": "//testing/merge_scripts/standard_gtest_merge.py"
@@ -2815,7 +2815,7 @@
         "args": [
           "--num-retries=3",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json",
-          "--additional-driver-flag=--enable-features=OriginKeyedProcessesByDefault"
+          "--additional-driver-flag=--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation"
         ],
         "merge": {
           "args": [
@@ -2845,7 +2845,7 @@
         "args": [
           "--num-retries=3",
           "--write-run-histories-to=${ISOLATED_OUTDIR}/run_histories.json",
-          "--additional-driver-flag=--enable-features=OriginKeyedProcessesByDefault"
+          "--additional-driver-flag=--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation"
         ],
         "merge": {
           "args": [
@@ -2874,7 +2874,7 @@
       {
         "args": [
           "--test-launcher-filter-file=../../third_party/blink/web_tests/TestLists/chrome.filter",
-          "--additional-driver-flag=--enable-features=OriginKeyedProcessesByDefault"
+          "--additional-driver-flag=--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation"
         ],
         "merge": {
           "args": [

@@ -1413,7 +1413,7 @@ ci.builder(
         per_test_modifications = {
             "browser_tests": targets.mixin(
                 args = [
-                    "--enable-features=OriginKeyedProcessesByDefault",
+                    "--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation",
                 ],
                 swarming = targets.swarming(
                     shards = 33,
@@ -1421,13 +1421,13 @@ ci.builder(
             ),
             "unit_tests": targets.mixin(
                 args = [
-                    "--enable-features=OriginKeyedProcessesByDefault",
+                    "--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation",
                 ],
                 # Default shards = 1 should be ok here.
             ),
             "content_browsertests": targets.mixin(
                 args = [
-                    "--enable-features=OriginKeyedProcessesByDefault",
+                    "--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation",
                 ],
                 swarming = targets.swarming(
                     shards = 8,
@@ -1435,13 +1435,13 @@ ci.builder(
             ),
             "content_unittests": targets.mixin(
                 args = [
-                    "--enable-features=OriginKeyedProcessesByDefault",
+                    "--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation",
                 ],
                 # Default shards = 1 should be ok here.
             ),
             "blink_web_tests": targets.mixin(
                 args = [
-                    "--additional-driver-flag=--enable-features=OriginKeyedProcessesByDefault",
+                    "--additional-driver-flag=--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation",
                 ],
                 swarming = targets.swarming(
                     shards = 9,
@@ -1449,7 +1449,7 @@ ci.builder(
             ),
             "blink_wpt_tests": targets.mixin(
                 args = [
-                    "--additional-driver-flag=--enable-features=OriginKeyedProcessesByDefault",
+                    "--additional-driver-flag=--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation",
                 ],
                 swarming = targets.swarming(
                     shards = 2,
@@ -1457,7 +1457,7 @@ ci.builder(
             ),
             "chrome_wpt_tests": targets.mixin(
                 args = [
-                    "--additional-driver-flag=--enable-features=OriginKeyedProcessesByDefault",
+                    "--additional-driver-flag=--enable-features=OriginKeyedProcessesByDefault,ExcludeAdsFromOriginIsolation",
                 ],
                 # Default shards = 1 should be ok here.
             ),
