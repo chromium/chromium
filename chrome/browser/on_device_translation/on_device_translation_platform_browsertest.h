@@ -7,7 +7,6 @@
 
 #include <memory>
 #include <optional>
-#include <string>
 #include <string_view>
 
 #include "base/files/file_path.h"
@@ -69,13 +68,6 @@ class OnDeviceTranslationPlatformBrowserTest : public PlatformBrowserTest {
   // Sets the connection type that the browser reports.
   void SetOnline(bool online);
 
-  // Runs `script` in an async function in `target`. Returns what the script
-  // returns, or the string of the exception that it throws.
-  std::string EvalJsCatchingError(
-      const content::ToRenderFrameHost& target,
-      std::string_view script,
-      int options = content::EXECUTE_SCRIPT_DEFAULT_OPTIONS);
-
   // Returns the result of `Translator.availability()`.
   content::EvalJsResult GetAvailability(
       std::string_view source_language,
@@ -85,17 +77,18 @@ class OnDeviceTranslationPlatformBrowserTest : public PlatformBrowserTest {
                                         std::string_view target_language);
 
   // Creates a translator, stores it in `window._translator`, and translates
-  // `input`. Returns the translation, or the exception.
-  std::string CreateAndTranslate(std::string_view source_language,
-                                 std::string_view target_language,
-                                 std::string_view input,
-                                 const content::ToRenderFrameHost& target);
-  std::string CreateAndTranslate(std::string_view source_language,
-                                 std::string_view target_language,
-                                 std::string_view input);
+  // `input`.
+  content::EvalJsResult CreateAndTranslate(
+      std::string_view source_language,
+      std::string_view target_language,
+      std::string_view input,
+      const content::ToRenderFrameHost& target);
+  content::EvalJsResult CreateAndTranslate(std::string_view source_language,
+                                           std::string_view target_language,
+                                           std::string_view input);
 
   // Calls `Translator.create()` without transient user activation.
-  std::string CreateAndTranslateWithoutUserGesture(
+  content::EvalJsResult CreateAndTranslateWithoutUserGesture(
       std::string_view source_language,
       std::string_view target_language,
       std::string_view input);
@@ -109,8 +102,7 @@ class OnDeviceTranslationPlatformBrowserTest : public PlatformBrowserTest {
   // Returns whether the promise of `StartCreate()` is resolved or rejected.
   bool IsCreateSettled();
   // Waits for the translator of `StartCreate()`, and translates `input`.
-  // Returns the translation, or the exception.
-  std::string TranslateWithStartedCreate(std::string_view input);
+  content::EvalJsResult TranslateWithStartedCreate(std::string_view input);
 
   // Observes console messages of the main frame that match `pattern`.
   std::unique_ptr<content::WebContentsConsoleObserver> ObserveConsole(
