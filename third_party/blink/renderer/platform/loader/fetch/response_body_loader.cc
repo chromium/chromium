@@ -28,6 +28,9 @@
 
 namespace blink {
 
+BASE_FEATURE(kPreventReentrantResponseBodyLoaderStateChange,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 class ResponseBodyLoader::DelegatingBytesConsumer final
     : public BytesConsumer,
       public BytesConsumer::Client {
@@ -142,7 +145,7 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
     if (result == Result::kDone || result == Result::kError) {
       has_pending_on_state_change_ = false;
     } else if (!in_on_state_change_ && state_ == State::kLoading &&
-               !loader_->IsAborted() &&
+               !loader_->IsAbortedOrFinished() &&
                std::exchange(has_pending_on_state_change_, false)) {
       task_runner_->PostTask(
           FROM_HERE, base::BindOnce(&DelegatingBytesConsumer::OnStateChange,
@@ -278,35 +281,48 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
   }
 
   void OnStateChange() override {
-    if (base::FeatureList::IsEnabled(
+    if ((loader_->IsAbortedOrFinished() || state_ != State::kLoading) &&
+        (base::FeatureList::IsEnabled(
+             kDeferBytesConsumerStateChangeInTwoPhaseRead) ||
+         base::FeatureList::IsEnabled(
+             kPreventReentrantResponseBodyLoaderStateChange))) {
+      return;
+    }
+    if (in_on_state_change_ &&
+        base::FeatureList::IsEnabled(
+            kPreventReentrantResponseBodyLoaderStateChange)) {
+      reentered_on_state_change_ = true;
+      return;
+    }
+    if (in_two_phase_read_ &&
+        base::FeatureList::IsEnabled(
             kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
-      if (loader_->IsAborted() || state_ != State::kLoading) {
-        return;
-      }
-      if (in_two_phase_read_) {
-        has_pending_on_state_change_ = true;
-        return;
-      }
+      has_pending_on_state_change_ = true;
+      return;
     }
     DCHECK(!in_on_state_change_);
     DCHECK(!has_pending_state_change_signal_);
     DCHECK(!waiting_for_lookahead_bytes_);
+    DCHECK(!reentered_on_state_change_);
     base::AutoReset<bool> auto_reset_for_in_on_state_change(
         &in_on_state_change_, true);
     base::AutoReset<bool> auto_reset_for_has_pending_state_change_signal(
         &has_pending_state_change_signal_, false);
     base::AutoReset<bool> auto_reset_for_waiting_for_lookahead_bytes(
         &waiting_for_lookahead_bytes_, false);
+    base::AutoReset<bool> auto_reset_for_reentered_on_state_change(
+        &reentered_on_state_change_, false);
 
     // Do not proceed to read the data if loader is aborted, suspended for non
     // back/forward cache reason, or the state is cancelled.
-    if (loader_->IsAborted() || IsSuspendedButNotForBackForwardCache() ||
-        state_ == State::kCancelled) {
+    if (loader_->IsAbortedOrFinished() ||
+        IsSuspendedButNotForBackForwardCache() || state_ == State::kCancelled) {
       return;
     }
 
     // Proceed to read the data, even if in back/forward cache.
     while (state_ == State::kLoading) {
+      reentered_on_state_change_ = false;
       // Peek available bytes from |bytes_consumer_| and report them to
       // |loader_|.
       base::span<const char> buffer;
@@ -345,15 +361,17 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
       }
     }
 
-    switch (GetPublicState()) {
-      case PublicState::kReadableOrWaiting:
-        break;
-      case PublicState::kClosed:
-        HandleResult(Result::kDone);
-        break;
-      case PublicState::kErrored:
-        HandleResult(Result::kError);
-        break;
+    if (!reentered_on_state_change_) {
+      switch (GetPublicState()) {
+        case PublicState::kReadableOrWaiting:
+          break;
+        case PublicState::kClosed:
+          HandleResult(Result::kDone);
+          break;
+        case PublicState::kErrored:
+          HandleResult(Result::kError);
+          break;
+      }
     }
 
     if (has_pending_state_change_signal_) {
@@ -372,12 +390,20 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
       }
     }
 
-    if (!in_two_phase_read_ && state_ == State::kLoading &&
-        !loader_->IsAborted() &&
-        std::exchange(has_pending_on_state_change_, false)) {
-      task_runner_->PostTask(
-          FROM_HERE, base::BindOnce(&DelegatingBytesConsumer::OnStateChange,
-                                    WrapPersistent(this)));
+    const bool should_repost =
+        std::exchange(has_pending_on_state_change_, false) ||
+        reentered_on_state_change_;
+    if (should_repost && state_ == State::kLoading &&
+        !loader_->IsAbortedOrFinished()) {
+      if (in_two_phase_read_ &&
+          base::FeatureList::IsEnabled(
+              kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+        has_pending_on_state_change_ = true;
+      } else if (!IsSuspendedButNotForBackForwardCache()) {
+        task_runner_->PostTask(
+            FROM_HERE, base::BindOnce(&DelegatingBytesConsumer::OnStateChange,
+                                      WrapPersistent(this)));
+      }
     }
   }
 
@@ -451,6 +477,8 @@ class ResponseBodyLoader::DelegatingBytesConsumer final
   // Set when BeginRead returns kShouldWait due to |lookahead_bytes_| in
   // OnStateChange.
   bool waiting_for_lookahead_bytes_ = false;
+  // Set when OnStateChange is invoked re-entrantly while already executing.
+  bool reentered_on_state_change_ = false;
 };
 
 class ResponseBodyLoader::Buffer final
@@ -473,24 +501,27 @@ class ResponseBodyLoader::Buffer final
   // Dispatches the frontmost chunk in |buffered_data_|. Returns the size of
   // the data that got dispatched.
   size_t DispatchChunk(size_t max_chunk_size) {
-    // Dispatch the chunk at the front of the queue.
-    const Vector<char>& current_chunk = buffered_data_.front();
-    DCHECK_LT(offset_in_current_chunk_, current_chunk.size());
+    // Detach or copy the bytes to dispatch before notifying the owner.
+    const Vector<char>& front_chunk = buffered_data_.front();
+    DCHECK_LT(offset_in_current_chunk_, front_chunk.size());
+    const size_t remaining_size = front_chunk.size() - offset_in_current_chunk_;
     // Send as much of the chunk as possible without exceeding |max_chunk_size|.
-    base::span<const char> span(current_chunk);
-    span = span.subspan(offset_in_current_chunk_);
-    span = span.first(std::min(span.size(), max_chunk_size));
-    owner_->DidReceiveData(span);
-
-    size_t sent_size = span.size();
-    offset_in_current_chunk_ += sent_size;
-    if (offset_in_current_chunk_ == current_chunk.size()) {
-      // We've finished sending the chunk at the front of the queue, pop it so
+    const size_t sent_size = std::min(remaining_size, max_chunk_size);
+    if (sent_size == remaining_size) {
+      // We will finish sending the chunk at the front of the queue; pop it so
       // that we'll send the next chunk next time.
-      offset_in_current_chunk_ = 0;
-      buffered_data_.pop_front();
+      const size_t offset = std::exchange(offset_in_current_chunk_, 0);
+      Vector<char> current_chunk = buffered_data_.TakeFirst();
+      owner_->DidReceiveData(
+          base::span(current_chunk).subspan(offset, sent_size));
+      return sent_size;
     }
 
+    Vector<char> partial_chunk;
+    partial_chunk.append_range(
+        base::span(front_chunk).subspan(offset_in_current_chunk_, sent_size));
+    offset_in_current_chunk_ += sent_size;
+    owner_->DidReceiveData(base::span(partial_chunk));
     return sent_size;
   }
 
@@ -555,9 +586,16 @@ BytesConsumer& ResponseBodyLoader::DrainAsBytesConsumer() {
   return *delegating_bytes_consumer_;
 }
 
+bool ResponseBodyLoader::IsAbortedOrFinished() const {
+  return aborted_ ||
+         (finished_ && base::FeatureList::IsEnabled(
+                           kPreventReentrantResponseBodyLoaderStateChange));
+}
+
 void ResponseBodyLoader::DidReceiveData(base::span<const char> data) {
-  if (aborted_)
+  if (IsAbortedOrFinished()) {
     return;
+  }
 
   if (IsSuspendedForBackForwardCache()) {
     // Track the data size for both total per-process bytes and per-request
@@ -576,14 +614,15 @@ void ResponseBodyLoader::DidReceiveData(base::span<const char> data) {
 void ResponseBodyLoader::DidReceiveDecodedData(
     const String& data,
     std::unique_ptr<SecureStringDigest> digest) {
-  if (aborted_)
+  if (IsAbortedOrFinished()) {
     return;
+  }
 
   client_->DidReceiveDecodedData(data, std::move(digest));
 }
 
 void ResponseBodyLoader::DidFinishLoadingBody() {
-  if (aborted_) {
+  if (IsAbortedOrFinished()) {
     return;
   }
 
@@ -595,11 +634,12 @@ void ResponseBodyLoader::DidFinishLoadingBody() {
   }
 
   finish_signal_is_pending_ = false;
+  finished_ = true;
   client_->DidFinishLoadingBody();
 }
 
 void ResponseBodyLoader::DidFailLoadingBody() {
-  if (aborted_) {
+  if (IsAbortedOrFinished()) {
     return;
   }
 
@@ -611,11 +651,12 @@ void ResponseBodyLoader::DidFailLoadingBody() {
   }
 
   fail_signal_is_pending_ = false;
+  finished_ = true;
   client_->DidFailLoadingBody();
 }
 
 void ResponseBodyLoader::DidCancelLoadingBody() {
-  if (aborted_) {
+  if (IsAbortedOrFinished()) {
     return;
   }
 
@@ -627,6 +668,7 @@ void ResponseBodyLoader::DidCancelLoadingBody() {
   }
 
   cancel_signal_is_pending_ = false;
+  finished_ = true;
   client_->DidCancelLoadingBody();
 }
 
@@ -695,7 +737,7 @@ void ResponseBodyLoader::Suspend(LoaderFreezeMode mode) {
     DCHECK(IsInflightNetworkRequestBackForwardCacheSupportEnabled());
     // If we're already suspended (but not for back-forward cache), we might've
     // ignored some OnStateChange calls.
-    if (was_suspended) {
+    if (was_suspended && !IsAbortedOrFinished()) {
       task_runner_->PostTask(FROM_HERE,
                              base::BindOnce(&ResponseBodyLoader::OnStateChange,
                                             WrapPersistent(this)));
@@ -720,6 +762,10 @@ void ResponseBodyLoader::Resume() {
 
   DCHECK(IsSuspended());
   suspended_state_ = LoaderFreezeMode::kNone;
+
+  if (IsAbortedOrFinished()) {
+    return;
+  }
 
   if (finish_signal_is_pending_) {
     task_runner_->PostTask(
@@ -753,10 +799,19 @@ void ResponseBodyLoader::OnStateChange() {
   if (!started_)
     return;
 
+  if ((in_on_state_change_ || finished_) &&
+      base::FeatureList::IsEnabled(
+          kPreventReentrantResponseBodyLoaderStateChange)) {
+    return;
+  }
+
   TRACE_EVENT0("blink", "ResponseBodyLoader::OnStateChange");
+  base::AutoReset<bool> auto_reset_for_in_on_state_change(&in_on_state_change_,
+                                                          true);
 
   size_t num_bytes_consumed = 0;
-  while (!aborted_ && (!IsSuspended() || IsSuspendedForBackForwardCache())) {
+  while (!IsAbortedOrFinished() &&
+         (!IsSuspended() || IsSuspendedForBackForwardCache())) {
     const size_t chunk_size = network::kMaxNumConsumedBytesInTask;
     if (chunk_size == num_bytes_consumed) {
       // We've already consumed many bytes in this task. Defer the remaining

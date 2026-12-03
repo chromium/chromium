@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_LOADER_FETCH_RESPONSE_BODY_LOADER_H_
 
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/memory/scoped_refptr.h"
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "third_party/blink/public/mojom/navigation/renderer_eviction_reason.mojom-blink-forward.h"
@@ -23,6 +24,9 @@ class SingleThreadTaskRunner;
 }  // namespace base
 
 namespace blink {
+
+PLATFORM_EXPORT BASE_DECLARE_FEATURE(
+    kPreventReentrantResponseBodyLoaderStateChange);
 
 class BackForwardCacheLoaderHelper;
 class ResponseBodyLoader;
@@ -143,6 +147,8 @@ class PLATFORM_EXPORT ResponseBodyLoader final
   void OnStateChange() override;
   String DebugName() const override { return "ResponseBodyLoader"; }
 
+  bool IsAbortedOrFinished() const;
+
   const scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
   Member<Buffer> body_buffer_;
   Member<BytesConsumer> bytes_consumer_;
@@ -152,12 +158,14 @@ class PLATFORM_EXPORT ResponseBodyLoader final
   LoaderFreezeMode suspended_state_ = LoaderFreezeMode::kNone;
   bool started_ = false;
   bool aborted_ = false;
+  bool finished_ = false;
   bool drained_as_datapipe_ = false;
   bool drained_as_bytes_consumer_ = false;
   bool finish_signal_is_pending_ = false;
   bool fail_signal_is_pending_ = false;
   bool cancel_signal_is_pending_ = false;
   bool in_two_phase_read_ = false;
+  bool in_on_state_change_ = false;
 };
 
 }  // namespace blink
