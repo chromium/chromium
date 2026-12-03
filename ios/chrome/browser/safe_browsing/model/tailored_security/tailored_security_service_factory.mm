@@ -11,6 +11,7 @@
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
+#import "services/network/public/cpp/shared_url_loader_factory.h"
 
 TailoredSecurityServiceFactory::TailoredSecurityServiceFactory(PassKey key)
     : TypedProfileKeyedServiceFactoryIOS(std::move(key),
@@ -23,6 +24,7 @@ std::unique_ptr<KeyedService>
 TailoredSecurityServiceFactory::BuildServiceInstanceFor(
     ProfileIOS& profile) const {
   return std::make_unique<safe_browsing::ChromeTailoredSecurityService>(
-      &profile, IdentityManagerFactory::GetForProfile(profile),
-      SyncServiceFactory::GetForProfile(profile));
+      IdentityManagerFactory::GetForProfile(profile),
+      SyncServiceFactory::GetForProfile(profile), profile.GetPrefs(),
+      profile.GetSharedURLLoaderFactory());
 }

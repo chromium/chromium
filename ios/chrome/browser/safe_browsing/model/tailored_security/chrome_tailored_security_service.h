@@ -5,11 +5,15 @@
 #ifndef IOS_CHROME_BROWSER_SAFE_BROWSING_MODEL_TAILORED_SECURITY_CHROME_TAILORED_SECURITY_SERVICE_H_
 #define IOS_CHROME_BROWSER_SAFE_BROWSING_MODEL_TAILORED_SECURITY_CHROME_TAILORED_SECURITY_SERVICE_H_
 
-#import "base/memory/raw_ptr.h"
+#import "base/memory/ref_counted.h"
 #import "base/memory/weak_ptr.h"
 #import "components/safe_browsing/core/browser/tailored_security_service/tailored_security_service.h"
 
-class ProfileIOS;
+class PrefService;
+
+namespace network {
+class SharedURLLoaderFactory;
+}
 
 namespace signin {
 class IdentityManager;
@@ -27,17 +31,22 @@ namespace safe_browsing {
 // features.
 class ChromeTailoredSecurityService : public TailoredSecurityService {
  public:
-  explicit ChromeTailoredSecurityService(
-      ProfileIOS* profile,
+  ChromeTailoredSecurityService(
       signin::IdentityManager* identity_manager,
-      syncer::SyncService* sync_service);
+      syncer::SyncService* sync_service,
+      PrefService* pref_service,
+      const scoped_refptr<network::SharedURLLoaderFactory>& url_loader_factory);
   ~ChromeTailoredSecurityService() override;
 
+  // KeyedService implementation.
+  void Shutdown() override;
+
  protected:
+  // TailoredSecurityService implementation.
   scoped_refptr<network::SharedURLLoaderFactory> GetURLLoaderFactory() override;
 
  private:
-  raw_ptr<ProfileIOS> profile_;
+  scoped_refptr<network::SharedURLLoaderFactory> shared_url_loader_factory_;
 
   // Observers for NSNotificationCenter notifications.
   id application_backgrounding_observer_;

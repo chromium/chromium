@@ -76,21 +76,6 @@ constexpr std::string_view kWarningOutcomeHistogram =
 constexpr std::string_view kUserInteractionHistogram =
     "SafeBrowsing.SuspiciousSiteWarning.UserInteraction";
 
-class MockTailoredSecurityService : public ChromeTailoredSecurityService {
- public:
-  MockTailoredSecurityService(ProfileIOS& profile,
-                              signin::IdentityManager* identity_manager)
-      : ChromeTailoredSecurityService(&profile,
-                                      identity_manager,
-                                      /*sync_service=*/nullptr) {}
-};
-
-std::unique_ptr<KeyedService> BuildMockTailoredSecurityService(
-    ProfileIOS& profile) {
-  return std::make_unique<MockTailoredSecurityService>(
-      profile, IdentityManagerFactory::GetForProfile(profile));
-}
-
 // Starts and finishes a mock navigation successfully.
 void PerformFakeNavigation(const GURL& url, web::FakeWebState* web_state) {
   web::FakeNavigationContext context;
@@ -107,9 +92,6 @@ class SafeBrowsingCoordinatorTest : public PlatformTest {
  protected:
   SafeBrowsingCoordinatorTest() {
     TestProfileIOS::Builder test_profile_builder;
-    test_profile_builder.AddTestingFactory(
-        TailoredSecurityServiceFactory::GetInstance(),
-        base::BindOnce(&BuildMockTailoredSecurityService));
     test_profile_builder.AddTestingFactory(
         SyncServiceFactory::GetInstance(),
         base::BindOnce(&CreateTestSyncService));
@@ -263,9 +245,8 @@ TEST_F(SafeBrowsingCoordinatorTest,
       InfoBarManagerImpl::FromWebState(web_state_);
   EXPECT_EQ(infobar_manager->infobars().size(), 0u);
 
-  MockTailoredSecurityService* service =
-      static_cast<MockTailoredSecurityService*>(
-          TailoredSecurityServiceFactory::GetForProfile(profile_.get()));
+  TailoredSecurityService* service =
+      TailoredSecurityServiceFactory::GetForProfile(profile_.get());
 
   // Simulate handling sync notification.
   {
@@ -305,9 +286,8 @@ TEST_F(SafeBrowsingCoordinatorTest,
       InfoBarManagerImpl::FromWebState(web_state_);
   EXPECT_EQ(infobar_manager->infobars().size(), 0u);
 
-  MockTailoredSecurityService* service =
-      static_cast<MockTailoredSecurityService*>(
-          TailoredSecurityServiceFactory::GetForProfile(profile_.get()));
+  TailoredSecurityService* service =
+      TailoredSecurityServiceFactory::GetForProfile(profile_.get());
 
   TailoredSecurityTabHelper::CreateForWebState(web_state_, service);
   TailoredSecurityTabHelper* tab_helper =

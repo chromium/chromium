@@ -25,56 +25,62 @@ using NotificationCenterBlock = void (^)(NSNotification*);
 
 // Returns a NotificationCenterBlock that ignores its arguments and
 // invokes closure.
-NotificationCenterBlock ClosureToNotificationCenterBlock(
-    base::RepeatingClosure closure) {
-  return base::CallbackToBlock(
-      base::IgnoreArgs<NSNotification*>(std::move(closure)));
+template <typename... Args>
+NotificationCenterBlock ClosureToNotificationCenterBlock(Args&&... args) {
+  return base::CallbackToBlock(base::IgnoreArgs<NSNotification*>(
+      base::BindRepeating(std::forward<Args>(args)...)));
 }
 
 }  // anonymous namespace
 
 ChromeTailoredSecurityService::ChromeTailoredSecurityService(
-    ProfileIOS* profile,
     signin::IdentityManager* identity_manager,
-    syncer::SyncService* sync_service)
-    : TailoredSecurityService(identity_manager,
-                              sync_service,
-                              profile->GetPrefs()),
-      profile_(profile) {
-  application_backgrounding_observer_ = [[NSNotificationCenter defaultCenter]
+    syncer::SyncService* sync_service,
+    PrefService* pref_service,
+    const scoped_refptr<network::SharedURLLoaderFactory>& url_loader_factory)
+    : TailoredSecurityService(identity_manager, sync_service, pref_service),
+      shared_url_loader_factory_(url_loader_factory) {
+  NSNotificationCenter* center = [NSNotificationCenter defaultCenter];
+  application_backgrounding_observer_ = [center
       addObserverForName:UIApplicationDidEnterBackgroundNotification
                   object:nil
                    queue:nil
-              usingBlock:ClosureToNotificationCenterBlock(base::BindRepeating(
+              usingBlock:ClosureToNotificationCenterBlock(
                              &ChromeTailoredSecurityService::SetCanQuery,
                              weak_ptr_factory_.GetWeakPtr(),
-                             /*enter_foreground=*/false))];
+                             /*enter_foreground=*/false)];
 
-  application_foregrounding_observer_ = [[NSNotificationCenter defaultCenter]
+  application_foregrounding_observer_ = [center
       addObserverForName:UIApplicationWillEnterForegroundNotification
                   object:nil
                    queue:nil
-              usingBlock:ClosureToNotificationCenterBlock(base::BindRepeating(
+              usingBlock:ClosureToNotificationCenterBlock(
                              &ChromeTailoredSecurityService::SetCanQuery,
                              weak_ptr_factory_.GetWeakPtr(),
-                             /*enter_foreground=*/true))];
+                             /*enter_foreground=*/true)];
 }
 
-ChromeTailoredSecurityService::~ChromeTailoredSecurityService() {
+ChromeTailoredSecurityService::~ChromeTailoredSecurityService() {}
+
+void ChromeTailoredSecurityService::Shutdown() {
   DCHECK(application_foregrounding_observer_);
   DCHECK(application_backgrounding_observer_);
-  [[NSNotificationCenter defaultCenter]
-      removeObserver:application_backgrounding_observer_];
-  application_backgrounding_observer_ = nil;
 
-  [[NSNotificationCenter defaultCenter]
-      removeObserver:application_foregrounding_observer_];
+  NSNotificationCenter* center = [NSNotificationCenter defaultCenter];
+  [center removeObserver:application_backgrounding_observer_];
+  [center removeObserver:application_foregrounding_observer_];
+
+  application_backgrounding_observer_ = nil;
   application_foregrounding_observer_ = nil;
+
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  shared_url_loader_factory_ = nullptr;
+  TailoredSecurityService::Shutdown();
 }
 
 scoped_refptr<network::SharedURLLoaderFactory>
 ChromeTailoredSecurityService::GetURLLoaderFactory() {
-  return profile_->GetSharedURLLoaderFactory();
+  return shared_url_loader_factory_;
 }
 
 }  // namespace safe_browsing
