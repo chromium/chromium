@@ -42,8 +42,7 @@ class VIZ_SERVICE_EXPORT FrameSinkThrottler {
   void SetCadenceThrottleInterval(base::TimeDelta interval);
 
   // Sets the last known vsync interval, used to calculate simple cadence.
-  void SetLastKnownVsync(base::TimeDelta interval,
-                         base::TimeDelta unthrottled_interval);
+  void SetLastKnownVsync(base::TimeDelta interval);
 
   // Returns the calculated begin frame interval.
   base::TimeDelta begin_frame_interval() const { return begin_frame_interval_; }
@@ -59,8 +58,8 @@ class VIZ_SERVICE_EXPORT FrameSinkThrottler {
   // multiple of the display refresh rate.
   bool IsThrottledBySimpleCadence() const;
 
-  // Explicitly-set throttle_interval, used unless the interaction throttling
-  // results in a larger value or cadence throttling is possible.
+  // Explicitly-set throttle_interval, used unless cadence throttling is
+  // possible.
   base::TimeDelta throttle_interval_;
 
   // If false, the begin frame interval will be base::TimeDelta() regardless of
@@ -83,10 +82,6 @@ class VIZ_SERVICE_EXPORT FrameSinkThrottler {
 
   // The interval of the last vsync. If unknown, the value is 0.
   base::TimeDelta last_known_vsync_interval_;
-
-  // The unthrottled interval of the last vsync, which is the shortest
-  // interval possible for the current display.
-  base::TimeDelta last_known_vsync_unthrottled_interval_;
 };
 
 }  // namespace viz

@@ -173,8 +173,6 @@ class VIZ_SERVICE_EXPORT CompositorFrameSinkSupport
   // regardless of any other throttling.
   void SetAllowThrottling(bool allowed);
 
-  // If other clients are interactive, reduce frame cadence if `throttled`.
-
   // SurfaceClient implementation.
   void OnSurfaceCommitted(Surface* surface) override;
   void OnSurfaceActivated(Surface* surface) override;

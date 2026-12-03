@@ -2056,7 +2056,7 @@ TEST_P(CompositorFrameSinkSupportTest, BeginFrameInterval) {
   support->SetBeginFrameSource(&begin_frame_source);
   support->SetNeedsBeginFrame(true);
   support->GetThrottlerForTesting().SetLastKnownVsync(
-      BeginFrameArgs::DefaultInterval(), BeginFrameArgs::DefaultInterval());
+      BeginFrameArgs::DefaultInterval());
 
   // Check that non perfect cadence throttle does not apply throttling.
   int non_perfect_cadence_fps = BeginFrameArgs::DefaultInterval().ToHz() / 2.5;
@@ -2073,8 +2073,7 @@ TEST_P(CompositorFrameSinkSupportTest, BeginFrameInterval) {
 
   // When vsync cadence is not known perfect cadence cannot be computed so we
   // always apply the throttle interval.
-  support->GetThrottlerForTesting().SetLastKnownVsync(base::TimeDelta(),
-                                                      base::TimeDelta());
+  support->GetThrottlerForTesting().SetLastKnownVsync(base::TimeDelta());
   support->GetThrottlerForTesting().SetCadenceThrottleInterval(
       throttled_interval);
   EXPECT_EQ(support->GetThrottlerForTesting().begin_frame_interval(),
@@ -2083,7 +2082,7 @@ TEST_P(CompositorFrameSinkSupportTest, BeginFrameInterval) {
   // When the last known vsync is known the same throttling signal
   // applies.
   support->GetThrottlerForTesting().SetLastKnownVsync(
-      BeginFrameArgs::DefaultInterval(), BeginFrameArgs::DefaultInterval());
+      BeginFrameArgs::DefaultInterval());
   support->GetThrottlerForTesting().SetCadenceThrottleInterval(
       throttled_interval);
   EXPECT_EQ(support->GetThrottlerForTesting().begin_frame_interval(),
@@ -2985,7 +2984,7 @@ class VideoCadenceThrottlingTest : public CompositorFrameSinkSupportTestBase {
 
 TEST_F(VideoCadenceThrottlingTest, CadenceThrottlingResumes) {
   support_->GetThrottlerForTesting().SetLastKnownVsync(
-      BeginFrameArgs::DefaultInterval(), BeginFrameArgs::DefaultInterval());
+      BeginFrameArgs::DefaultInterval());
 
   // Submit a frame with video content.
   constexpr base::TimeDelta kVideoInterval =
@@ -3034,7 +3033,7 @@ TEST_F(VideoCadenceThrottlingTest, CadenceThrottlingResumes) {
 
 TEST_F(VideoCadenceThrottlingTest, CaptureOverridesCadenceThrottling) {
   support_->GetThrottlerForTesting().SetLastKnownVsync(
-      BeginFrameArgs::DefaultInterval(), BeginFrameArgs::DefaultInterval());
+      BeginFrameArgs::DefaultInterval());
 
   // Start capture.
   support_->OnClientCaptureStarted();

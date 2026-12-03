@@ -4,10 +4,7 @@
 
 #include "components/viz/service/frame_sinks/frame_sink_throttler.h"
 
-#include <algorithm>
-
 #include "components/viz/common/constants.h"
-#include "components/viz/common/frame_sinks/begin_frame_args.h"
 #include "media/filters/video_cadence_estimator.h"
 
 namespace viz {
@@ -36,16 +33,11 @@ void FrameSinkThrottler::SetCadenceThrottleInterval(base::TimeDelta interval) {
   UpdateBeginFrameInterval();
 }
 
-void FrameSinkThrottler::SetLastKnownVsync(
-    base::TimeDelta interval,
-    base::TimeDelta unthrottled_interval) {
-  if (last_known_vsync_interval_ == interval &&
-      last_known_vsync_unthrottled_interval_ == unthrottled_interval) {
+void FrameSinkThrottler::SetLastKnownVsync(base::TimeDelta interval) {
+  if (last_known_vsync_interval_ == interval) {
     return;
   }
   last_known_vsync_interval_ = interval;
-  last_known_vsync_unthrottled_interval_ = unthrottled_interval;
-
   UpdateBeginFrameInterval();
 }
 

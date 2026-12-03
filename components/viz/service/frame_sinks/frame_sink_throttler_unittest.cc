@@ -57,12 +57,12 @@ TEST_F(FrameSinkThrottlerTest, ThrottlingNotAllowed) {
   EXPECT_EQ(throttler_.begin_frame_interval(), base::TimeDelta());
 
   // Cadence throttling with compatible known vsync interval
-  throttler_.SetLastKnownVsync(base::Hertz(60), base::Hertz(60));
+  throttler_.SetLastKnownVsync(base::Hertz(60));
   EXPECT_TRUE(IsThrottledBySimpleCadence());
   EXPECT_EQ(throttler_.begin_frame_interval(), base::TimeDelta());
 
   // Cadence throttling with incompatible known vsync interval
-  throttler_.SetLastKnownVsync(base::Hertz(144), base::Hertz(144));
+  throttler_.SetLastKnownVsync(base::Hertz(144));
   EXPECT_FALSE(IsThrottledBySimpleCadence());
   EXPECT_EQ(throttler_.begin_frame_interval(), base::TimeDelta());
 }
@@ -78,7 +78,7 @@ TEST_F(FrameSinkThrottlerTest, SetCadenceThrottleInterval) {
   EXPECT_EQ(throttler_.begin_frame_interval(), cadence_interval);
 
   // Set a compatible vsync interval (60Hz) triggers throttling.
-  throttler_.SetLastKnownVsync(base::Hertz(60), base::Hertz(60));
+  throttler_.SetLastKnownVsync(base::Hertz(60));
   EXPECT_TRUE(IsThrottledBySimpleCadence());
   EXPECT_EQ(throttler_.begin_frame_interval(), cadence_interval);
 
@@ -93,7 +93,7 @@ TEST_F(FrameSinkThrottlerTest, ThrottleVsCadenceIntervalPriority) {
   base::TimeDelta cadence_interval = base::Hertz(30);
   base::TimeDelta vsync_interval = base::Hertz(60);
 
-  throttler_.SetLastKnownVsync(vsync_interval, vsync_interval);
+  throttler_.SetLastKnownVsync(vsync_interval);
   throttler_.SetCadenceThrottleInterval(cadence_interval);
   throttler_.SetThrottleInterval(throttle_interval);
 
@@ -105,7 +105,7 @@ TEST_F(FrameSinkThrottlerTest, ThrottleVsCadenceIntervalPriority) {
   // Changing the last known vsync interval to not be a multiple of the
   // cadence interval causes the begin_frame_interval() to fall back
   // on the explicit throttle interval.
-  throttler_.SetLastKnownVsync(base::Hertz(144), base::Hertz(144));
+  throttler_.SetLastKnownVsync(base::Hertz(144));
   EXPECT_FALSE(IsThrottledBySimpleCadence());
   EXPECT_EQ(throttler_.begin_frame_interval(), throttle_interval);
 }
