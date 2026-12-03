@@ -592,4 +592,165 @@ public class ParentStateUnitTest {
 
         assertThrows(AssertionError.class, () -> state.setParent(station));
     }
+
+    // TripBuilder#withContext() walking up parent chains.
+
+    private TestStation enterSecondStation(Station<?> firstStation) throws Throwable {
+        TestStation secondStation = new TestStation(/* activityClass= */ null);
+        mTransitRule.runTransition(
+                () -> firstStation.noopTo().reach(Outcome.enter(secondStation).inNewTask()));
+        return secondStation;
+    }
+
+    @Test
+    public void testWithContext_stateWithStationParent_enterFacilityWithTwoStations()
+            throws Throwable {
+        TestStation station1 = hopOn();
+        TestStation station2 = enterSecondStation(station1);
+        State state = enterChildState(station1);
+
+        TestFacility facility = new TestFacility();
+        mTransitRule.runTransition(() -> state.noopTo().enterFacility(facility));
+
+        assertSame(station1, facility.getParent());
+        assertSame(station1, facility.getHostStation());
+        assertEquals(Phase.ACTIVE, facility.getPhase());
+        assertEquals(Phase.ACTIVE, station2.getPhase());
+    }
+
+    @Test
+    public void testWithContext_stateWithFacilityParent_setsFacilityAndStationContext()
+            throws Throwable {
+        TestFacility parentFacility = new TestFacility();
+        TestStation station1 = hopOn(parentFacility);
+        TestStation station2 = enterSecondStation(station1);
+        State state = enterChildState(parentFacility);
+
+        TestFacility entered = new TestFacility();
+        mTransitRule.runTransition(() -> state.noopTo().enterFacility(entered));
+        assertSame(station1, entered.getHostStation());
+        assertEquals(Phase.ACTIVE, station2.getPhase());
+
+        mShown.set(false);
+        mTransitRule.runTransition(() -> state.noopTo().exitFacility());
+
+        assertEquals(Phase.FINISHED, parentFacility.getPhase());
+        assertEquals(Phase.FINISHED, state.getPhase());
+        assertEquals(Phase.ACTIVE, entered.getPhase());
+        assertEquals(Phase.ACTIVE, station1.getPhase());
+    }
+
+    @Test
+    public void testWithContext_elementOfStateWithStationParent_arriveAtWithTwoStations()
+            throws Throwable {
+        TestStation station1 = hopOn();
+        TestStation station2 = enterSecondStation(station1);
+        State state = enterChildState(station1);
+        Element<?> element = state.getElements().getElements().get(0);
+
+        mShown.set(false);
+        TestStation destination = new TestStation();
+        mTransitRule.runTransition(
+                () -> Triggers.noopTo().withContext(element).arriveAt(destination));
+
+        assertEquals(Phase.FINISHED, station1.getPhase());
+        assertEquals(Phase.FINISHED, state.getPhase());
+        assertEquals(Phase.ACTIVE, destination.getPhase());
+        assertEquals(Phase.ACTIVE, station2.getPhase());
+    }
+
+    @Test
+    public void testWithContext_nestedState_walksToStationAndExitsInnerState() throws Throwable {
+        TestStation station1 = hopOn();
+        TestStation station2 = enterSecondStation(station1);
+        State outer = enterChildState(new State("Outer"), station1);
+        State inner = enterChildState(new State("Inner"), outer);
+
+        TestFacility entered = new TestFacility();
+        mTransitRule.runTransition(() -> inner.noopTo().enterFacility(entered));
+        assertSame(station1, entered.getHostStation());
+        assertEquals(Phase.ACTIVE, station2.getPhase());
+
+        mShown.set(false);
+        mTransitRule.runTransition(() -> inner.noopTo().exitState());
+
+        assertEquals(Phase.FINISHED, inner.getPhase());
+        assertEquals(Phase.ACTIVE, outer.getPhase());
+        assertEquals(Phase.ACTIVE, station1.getPhase());
+    }
+
+    @Test
+    public void testWithContext_standaloneState_doesNotSetStationOrFacility() throws Throwable {
+        TestStation station1 = hopOn();
+        enterSecondStation(station1);
+        State standalone = new State("Standalone");
+        mTransitRule.runTransition(() -> Triggers.noopTo().enterState(standalone));
+
+        AssertionError stationError =
+                mTransitRule.runTransitionExpectingThrow(
+                        AssertionError.class,
+                        () -> standalone.noopTo().enterFacility(new TestFacility()));
+        assertTrue(
+                stationError.getMessage(),
+                stationError
+                        .getMessage()
+                        .contains("there isn't exactly one active Station. Had 2"));
+
+        AssertionError facilityError =
+                mTransitRule.runTransitionExpectingThrow(
+                        AssertionError.class, () -> standalone.noopTo().exitFacility());
+        assertTrue(
+                facilityError.getMessage(),
+                facilityError.getMessage().contains("Context Facility not set"));
+
+        mTransitRule.runTransition(() -> standalone.noopTo().exitState());
+        assertEquals(Phase.FINISHED, standalone.getPhase());
+    }
+
+    @Test
+    public void testWithContext_replacesPreviousContext() throws Throwable {
+        TestFacility parentFacility = new TestFacility();
+        TestStation station1 = hopOn(parentFacility);
+        TestStation station2 = enterSecondStation(station1);
+        State childState = enterChildState(parentFacility);
+        State standalone = new State("Standalone");
+        mTransitRule.runTransition(() -> Triggers.noopTo().enterState(standalone));
+
+        // Replacing with a Station clears the previous Facility and State context.
+        AssertionError facilityError =
+                mTransitRule.runTransitionExpectingThrow(
+                        AssertionError.class,
+                        () -> childState.noopTo().withContext(station2).exitFacility());
+        assertTrue(
+                facilityError.getMessage(),
+                facilityError.getMessage().contains("Context Facility not set"));
+        AssertionError stateError =
+                mTransitRule.runTransitionExpectingThrow(
+                        AssertionError.class,
+                        () -> childState.noopTo().withContext(station2).exitState());
+        assertTrue(
+                stateError.getMessage(), stateError.getMessage().contains("Context State not set"));
+
+        // Replacing with a standalone State clears the previous Station and Facility context.
+        AssertionError stationError =
+                mTransitRule.runTransitionExpectingThrow(
+                        AssertionError.class,
+                        () ->
+                                childState
+                                        .noopTo()
+                                        .withContext(standalone)
+                                        .enterFacility(new TestFacility()));
+        assertTrue(
+                stationError.getMessage(),
+                stationError
+                        .getMessage()
+                        .contains("there isn't exactly one active Station. Had 2"));
+        AssertionError standaloneFacilityError =
+                mTransitRule.runTransitionExpectingThrow(
+                        AssertionError.class,
+                        () -> childState.noopTo().withContext(standalone).exitFacility());
+        assertTrue(
+                standaloneFacilityError.getMessage(),
+                standaloneFacilityError.getMessage().contains("Context Facility not set"));
+    }
 }

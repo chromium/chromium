@@ -66,16 +66,23 @@ public class TripBuilder {
     }
 
     /**
-     * Add a |conditionalState| as context.
+     * Set |conditionalState| as context, replacing any previous context.
      *
      * <p>When later any transition methods that involves Stations or Facilities is called, this
      * context is used. e.g. {@link #exitFacility()} without arguments exists the context Facility.
+     *
+     * <p>For a {@link Facility}, its host {@link Station} is also set as context. For a {@link
+     * State}, walking up {@link ConditionalState#getParent()} also sets the nearest ancestor {@link
+     * Facility} (if any) and {@link Station} (if any) as context.
      *
      * <p>The context Facility is typically set by either getting a TripBuilder from a {@link
      * ViewElement} or from a {@link ConditionalState}.
      */
     @CheckReturnValue
     public TripBuilder withContext(ConditionalState conditionalState) {
+        mContextStation = null;
+        mContextFacility = null;
+        mContextState = null;
         if (conditionalState instanceof Station<?> station) {
             mContextStation = station;
         } else if (conditionalState instanceof Facility<?> facility) {
@@ -83,6 +90,18 @@ public class TripBuilder {
             mContextStation = facility.getHostStation();
         } else if (conditionalState instanceof State state) {
             mContextState = state;
+            for (ConditionalState ancestor = state.getParent();
+                    ancestor != null;
+                    ancestor = ancestor.getParent()) {
+                if (ancestor instanceof Facility<?> facility) {
+                    mContextFacility = facility;
+                    mContextStation = facility.getHostStation();
+                    break;
+                } else if (ancestor instanceof Station<?> station) {
+                    mContextStation = station;
+                    break;
+                }
+            }
         }
         return this;
     }
