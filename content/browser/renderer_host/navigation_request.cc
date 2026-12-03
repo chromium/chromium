@@ -2860,9 +2860,16 @@ void NavigationRequest::OnPrerenderingActivationChecksComplete(
   // CommitDeferringConditions, ReserveHostToActivate() returns an invalid
   // PrerenderHostId, and then NavigationRequest continues as regular
   // navigation.
-  reserved_prerender_host_info_ =
+  base::WeakPtr<NavigationRequest> this_ptr(weak_factory_.GetWeakPtr());
+  std::optional<ReservedPrerenderHostInfo> reserved_prerender_host_info =
       GetPrerenderHostRegistry().ReserveHostToActivate(
           *this, candidate_prerender_host_id.value());
+  if (!this_ptr) {
+    // DO NOT ADD CODE after this. The previous call to
+    // ReserveHostToActivate() has destroyed the NavigationRequest.
+    return;
+  }
+  reserved_prerender_host_info_ = std::move(reserved_prerender_host_info);
 
   activating_prerender_host_id_ =
       reserved_prerender_host_info_.has_value()
