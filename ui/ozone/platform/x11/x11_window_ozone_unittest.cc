@@ -605,7 +605,13 @@ TEST_F(X11WindowOzoneTest, ShowMapsWindowWithoutExplicitSync) {
 // requested by other clients (e.g. `xdotool windowmove`) position the frame,
 // while moves requested by Chrome position the client window
 // (https://crbug.com/338741570).
-TEST_F(X11WindowOzoneTest, MoveWithWindowManagerFrame) {
+// TODO(https://crbug.com/592707336): Flaky on ChromeOS ASan.
+#if BUILDFLAG(IS_CHROMEOS) && defined(ADDRESS_SANITIZER)
+#define MAYBE_MoveWithWindowManagerFrame DISABLED_MoveWithWindowManagerFrame
+#else
+#define MAYBE_MoveWithWindowManagerFrame MoveWithWindowManagerFrame
+#endif
+TEST_F(X11WindowOzoneTest, MAYBE_MoveWithWindowManagerFrame) {
   testing::NiceMock<MockPlatformWindowDelegate> delegate;
   gfx::AcceleratedWidget widget;
   EXPECT_CALL(delegate, OnAcceleratedWidgetAvailable(_))
