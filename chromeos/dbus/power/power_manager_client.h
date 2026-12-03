@@ -168,12 +168,14 @@ class COMPONENT_EXPORT(DBUS_POWER) PowerManagerClient {
     // override SuspendDoneEx() will not also get a SuspendDone() callback.
     virtual void SuspendDoneEx(const power_manager::SuspendDone& proto);
 
-    // Called when the system is about to resuspend from a dark resume.  Like
-    // SuspendImminent(), the suspend will be deferred until all observers have
-    // finished running and those observers that wish to asynchronously delay
-    // the suspend should call PowerManagerClient::BlockSuspend()
-    // from within this method.  UnblockSuspend() must be called once the
-    // observer is ready for suspend.
+    // Called immediately when the system wakes into a dark resume, announcing
+    // both that dark resume has started and that powerd intends to resuspend as
+    // soon as possible (there is no separate "dark resume started" signal or
+    // later pre-resuspend signal). Like SuspendImminent(), resuspending is
+    // deferred until all observers have finished running; observers that need
+    // to perform asynchronous work during dark resume before the system
+    // resuspends should call PowerManagerClient::BlockSuspend() from within
+    // this method and UnblockSuspend() once ready for suspend.
     virtual void DarkSuspendImminent() {}
 
     // Called when the browser is about to request system restart. Restart is
