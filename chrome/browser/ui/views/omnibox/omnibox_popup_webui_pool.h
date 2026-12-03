@@ -86,8 +86,8 @@ class OmniboxPopupWebUIPool : public KeyedService, public base::MemoryConsumer {
   // `omnibox::kOmniboxWebUIPopupShareActiveWindowPopupIdleTimeout`: the user is
   // likely to open it again soon, and memory pressure that persists would
   // otherwise reload it on every use. AI Mode popups are opened less often, so
-  // they are always dropped.
-  void DropIdleWebUIContents();
+  // they are always dropped. Returns how many popups it destroyed.
+  size_t DropIdleWebUIContents();
 
   // Returns whether memory pressure at `limit` drops the idle popups.
   static bool ShouldDropIdleWebUIContents(base::MemoryLimit limit);

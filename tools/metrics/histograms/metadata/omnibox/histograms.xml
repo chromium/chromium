@@ -4102,6 +4102,19 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </summary>
 </histogram>
 
+<histogram name="Omnibox.Popup.Shared.IdlePopupsDroppedOnMemoryPressure"
+    units="popups" expires_after="2027-05-02">
+  <owner>achuith@chromium.org</owner>
+  <owner>avivkiss@google.com</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <summary>
+    Records how many idle WebUI omnibox popups of a profile were destroyed to
+    free memory, with OmniboxWebUIPopupShareAcrossWindows. Recorded each time
+    memory pressure reaches the level that drops idle popups, including when
+    none was idle.
+  </summary>
+</histogram>
+
 <histogram name="Omnibox.Popup.WebUI.ConstructionToFirstShownDuration"
     units="ms" expires_after="2027-05-02">
   <owner>mahmadi@chromium.org</owner>

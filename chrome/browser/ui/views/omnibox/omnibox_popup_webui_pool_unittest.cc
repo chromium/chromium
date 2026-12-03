@@ -6,6 +6,7 @@
 
 #include "base/memory_coordinator/memory_limit.h"
 #include "base/memory_coordinator/test_memory_consumer_registry.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -33,6 +34,28 @@ TEST_F(OmniboxPopupWebUIPoolTest, DoesNotRegisterWithoutParam) {
         "false"}});
   OmniboxPopupWebUIPool pool;
   EXPECT_EQ(memory_consumer_registry_.size(), 0u);
+}
+
+// Memory pressure that drops the idle popups records how many it dropped.
+TEST_F(OmniboxPopupWebUIPoolTest, RecordsIdlePopupsDroppedOnMemoryPressure) {
+  feature_list_.InitAndEnableFeatureWithParameters(
+      omnibox::kOmniboxWebUIPopupShareAcrossWindows,
+      {{omnibox::kOmniboxWebUIPopupShareDropIdleOnMemoryPressure.name,
+        "true"}});
+  constexpr char kHistogram[] =
+      "Omnibox.Popup.Shared.IdlePopupsDroppedOnMemoryPressure";
+  base::HistogramTester histograms;
+  OmniboxPopupWebUIPool pool;
+
+  memory_consumer_registry_.NotifyUpdateMemoryLimitAndRelease(
+      base::MemoryLimit::ModeratePressureThreshold());
+
+  histograms.ExpectTotalCount(kHistogram, 0);
+
+  memory_consumer_registry_.NotifyUpdateMemoryLimitAndRelease(
+      base::MemoryLimit::CriticalPressureThreshold());
+
+  histograms.ExpectUniqueSample(kHistogram, 0, 1);
 }
 
 // By default only critical memory pressure drops the idle popups.
