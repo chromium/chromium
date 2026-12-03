@@ -203,31 +203,50 @@ IN_PROC_BROWSER_TEST_F(PrintPreviewBrowserTest, PreviewStartedMetric) {
       /*expected_count=*/1);
 }
 
+class CujEventRecorder {
+ public:
+  CujEventRecorder() = default;
+  CujEventRecorder(const CujEventRecorder&) = delete;
+  CujEventRecorder& operator=(const CujEventRecorder&) = delete;
+  ~CujEventRecorder() = default;
+
+  void Subscribe(ui::CustomElementEventType event_type) {
+    subscriptions_.push_back(
+        ui::ElementTracker::GetElementTracker()
+            ->AddCustomEventInAnyContextCallback(
+                event_type, kBrowserViewElementId,
+                base::BindRepeating(&CujEventRecorder::OnEvent,
+                                    base::Unretained(this), event_type)));
+  }
+
+  const std::vector<ui::CustomElementEventType>& events() const {
+    return events_;
+  }
+
+  void ClearEvents() { events_.clear(); }
+
+ private:
+  void OnEvent(ui::CustomElementEventType event_type, ui::TrackedElement*) {
+    events_.push_back(event_type);
+  }
+
+  std::vector<ui::CustomElementEventType> events_;
+  // Declared after `events_` so subscriptions that point into `events_`
+  // unregister before `events_` is destroyed.
+  std::vector<base::CallbackListSubscription> subscriptions_;
+};
+
 IN_PROC_BROWSER_TEST_F(PrintPreviewBrowserTest, CujEventsPrintInitiatedDedup) {
-  std::vector<ui::CustomElementEventType> events;
-  auto subscribe = [&](ui::CustomElementEventType event_type) {
-    return ui::ElementTracker::GetElementTracker()
-        ->AddCustomEventInAnyContextCallback(
-            event_type,
-            base::BindRepeating(
-                [](std::vector<ui::CustomElementEventType>* out,
-                   ui::CustomElementEventType type, ui::TrackedElement* el) {
-                  if (el->identifier() == kBrowserViewElementId) {
-                    out->push_back(type);
-                  }
-                },
-                &events, event_type));
-  };
-  base::CallbackListSubscription opened_sub =
-      subscribe(kPrintPreviewOpenedEventId);
-  base::CallbackListSubscription initiated_sub =
-      subscribe(kPrintPreviewPrintInitiatedEventId);
-  base::CallbackListSubscription cancelled_sub =
-      subscribe(kPrintPreviewCancelledEventId);
+  CujEventRecorder recorder;
+  recorder.Subscribe(kPrintPreviewOpenedEventId);
+  recorder.Subscribe(kPrintPreviewPrintInitiatedEventId);
+  recorder.Subscribe(kPrintPreviewCancelledEventId);
 
   Print();
-  ASSERT_TRUE(base::test::RunUntil([&]() { return events.size() == 1u; }));
-  EXPECT_THAT(events, testing::ElementsAre(kPrintPreviewOpenedEventId));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return recorder.events().size() == 1u; }));
+  EXPECT_THAT(recorder.events(),
+              testing::ElementsAre(kPrintPreviewOpenedEventId));
 
   content::WebContents* initiator =
       browser()->GetTabStripModel()->GetActiveWebContents();
@@ -246,39 +265,25 @@ IN_PROC_BROWSER_TEST_F(PrintPreviewBrowserTest, CujEventsPrintInitiatedDedup) {
   // dialog teardown.
   print_preview_ui->RecordCujOutcome(
       printing::PrintPreviewUI::CujOutcome::kPrintInitiated);
-  EXPECT_THAT(events, testing::ElementsAre(kPrintPreviewOpenedEventId,
-                                           kPrintPreviewPrintInitiatedEventId));
+  EXPECT_THAT(recorder.events(),
+              testing::ElementsAre(kPrintPreviewOpenedEventId,
+                                   kPrintPreviewPrintInitiatedEventId));
 
   print_preview_ui->OnClosePrintPreviewDialog();
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return dialog_controller->GetPrintPreviewForContents(initiator) == nullptr;
   }));
-  EXPECT_THAT(events, testing::ElementsAre(kPrintPreviewOpenedEventId,
-                                           kPrintPreviewPrintInitiatedEventId));
+  EXPECT_THAT(recorder.events(),
+              testing::ElementsAre(kPrintPreviewOpenedEventId,
+                                   kPrintPreviewPrintInitiatedEventId));
 }
 
 IN_PROC_BROWSER_TEST_F(PrintPreviewBrowserTest,
                        CujEventsCancelInitiatorClosedAndFiltering) {
-  std::vector<ui::CustomElementEventType> events;
-  auto subscribe = [&](ui::CustomElementEventType event_type) {
-    return ui::ElementTracker::GetElementTracker()
-        ->AddCustomEventInAnyContextCallback(
-            event_type,
-            base::BindRepeating(
-                [](std::vector<ui::CustomElementEventType>* out,
-                   ui::CustomElementEventType type, ui::TrackedElement* el) {
-                  if (el->identifier() == kBrowserViewElementId) {
-                    out->push_back(type);
-                  }
-                },
-                &events, event_type));
-  };
-  base::CallbackListSubscription opened_sub =
-      subscribe(kPrintPreviewOpenedEventId);
-  base::CallbackListSubscription cancelled_sub =
-      subscribe(kPrintPreviewCancelledEventId);
-  base::CallbackListSubscription initiator_closed_sub =
-      subscribe(kPrintPreviewInitiatorClosedEventId);
+  CujEventRecorder recorder;
+  recorder.Subscribe(kPrintPreviewOpenedEventId);
+  recorder.Subscribe(kPrintPreviewCancelledEventId);
+  recorder.Subscribe(kPrintPreviewInitiatorClosedEventId);
 
   auto* dialog_controller =
       printing::PrintPreviewDialogController::GetInstance();
@@ -300,45 +305,52 @@ IN_PROC_BROWSER_TEST_F(PrintPreviewBrowserTest,
   BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
   ASSERT_TRUE(open_preview_in(incognito_browser));
   CloseBrowserSynchronously(incognito_browser);
-  EXPECT_THAT(events, testing::IsEmpty());
+  EXPECT_THAT(recorder.events(), testing::IsEmpty());
 
   // Closing the dialog without a prior outcome emits `kCancelled` from
   // `~PrintPreviewUI()`.
   content::WebContents* cancel_dialog = open_preview_in(browser());
   ASSERT_TRUE(cancel_dialog);
-  ASSERT_TRUE(base::test::RunUntil([&]() { return events.size() == 1u; }));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return recorder.events().size() == 1u; }));
   cancel_dialog->GetWebUI()
       ->GetController()
       ->GetAs<printing::PrintPreviewUI>()
       ->OnClosePrintPreviewDialog();
-  ASSERT_TRUE(base::test::RunUntil([&]() { return events.size() == 2u; }));
-  EXPECT_THAT(events, testing::ElementsAre(kPrintPreviewOpenedEventId,
-                                           kPrintPreviewCancelledEventId));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return recorder.events().size() == 2u; }));
+  EXPECT_THAT(recorder.events(),
+              testing::ElementsAre(kPrintPreviewOpenedEventId,
+                                   kPrintPreviewCancelledEventId));
 
   // Closing the initiator tab while the browser stays open emits
   // `kInitiatorClosed`.
-  events.clear();
+  recorder.ClearEvents();
   ASSERT_TRUE(
       AddTabAtIndex(1, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
   browser()->GetTabStripModel()->ActivateTabAt(1);
   ASSERT_TRUE(open_preview_in(browser()));
-  ASSERT_TRUE(base::test::RunUntil([&]() { return events.size() == 1u; }));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return recorder.events().size() == 1u; }));
   browser()->GetTabStripModel()->CloseWebContentsAt(
       1, TabCloseTypes::CLOSE_USER_GESTURE);
-  ASSERT_TRUE(base::test::RunUntil([&]() { return events.size() == 2u; }));
-  EXPECT_THAT(events,
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return recorder.events().size() == 2u; }));
+  EXPECT_THAT(recorder.events(),
               testing::ElementsAre(kPrintPreviewOpenedEventId,
                                    kPrintPreviewInitiatorClosedEventId));
 
   // Closing the entire browser window suppresses `kInitiatorClosed` /
   // `kCancelled`.
-  events.clear();
+  recorder.ClearEvents();
   BrowserWindowInterface* second_browser =
       CreateBrowser(browser()->GetProfile());
   ASSERT_TRUE(open_preview_in(second_browser));
-  ASSERT_TRUE(base::test::RunUntil([&]() { return events.size() == 1u; }));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return recorder.events().size() == 1u; }));
   CloseBrowserSynchronously(second_browser);
-  EXPECT_THAT(events, testing::ElementsAre(kPrintPreviewOpenedEventId));
+  EXPECT_THAT(recorder.events(),
+              testing::ElementsAre(kPrintPreviewOpenedEventId));
 }
 
 }  // namespace

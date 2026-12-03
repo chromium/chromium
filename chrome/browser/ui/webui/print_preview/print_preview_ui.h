@@ -12,7 +12,6 @@
 #include <string>
 #include <vector>
 
-#include "base/callback_list.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
@@ -39,7 +38,6 @@
 #include "chrome/browser/printing/print_backend_service_manager.h"
 #endif
 
-class BrowserWindowInterface;
 class GURL;
 
 namespace base {
@@ -247,6 +245,8 @@ class PrintPreviewUI : public ConstrainedWebDialogUI,
                  std::unique_ptr<PrintPreviewHandler> handler);
 
  private:
+  class CujTracker;
+
   FRIEND_TEST_ALL_PREFIXES(PrintPreviewDialogControllerUnitTest,
                            TitleAfterReload);
   FRIEND_TEST_ALL_PREFIXES(PrintPreviewUIUnitTest,
@@ -306,10 +306,6 @@ class PrintPreviewUI : public ConstrainedWebDialogUI,
   void UnregisterPrintBackendServiceManagerClient();
 #endif  // BUILDFLAG(ENABLE_OOP_PRINTING)
 
-  // Clears `cuj_browser_window_` when the cached browser window finishes
-  // closing.
-  void OnBrowserDidClose(BrowserWindowInterface* browser);
-
   WEB_UI_CONTROLLER_TYPE_DECL();
 
   base::TimeTicks initial_preview_start_time_;
@@ -355,13 +351,8 @@ class PrintPreviewUI : public ConstrainedWebDialogUI,
   // The printable area of the printed document pages.
   gfx::Rect printable_area_;
 
-  // Per-dialog Print Preview CUJ tracking state.
-  base::WeakPtr<content::WebContents> cuj_initiator_;
-  raw_ptr<BrowserWindowInterface> cuj_browser_window_ = nullptr;
-  base::CallbackListSubscription cuj_browser_did_close_subscription_;
-  bool cuj_session_initialized_ = false;
-  bool cuj_eligible_ = false;
-  bool cuj_outcome_emitted_ = false;
+  // Encapsulates per-dialog Print Preview CUJ tracking state and lifecycle.
+  std::unique_ptr<CujTracker> cuj_tracker_;
 
   mojo::AssociatedReceiver<mojom::PrintPreviewUI> receiver_{this};
 

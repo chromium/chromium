@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/check.h"
 #include "base/containers/flat_map.h"
 #include "base/feature_list.h"
@@ -19,6 +20,7 @@
 #include "base/memory/ref_counted_memory.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
+#include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
@@ -496,6 +498,7 @@ std::optional<ui::CustomElementEventType> OutcomeToCujEvent(
     case PrintPreviewUI::CujOutcome::kPolicyBlocked:
       return std::nullopt;
   }
+  NOTREACHED();
 }
 
 void EmitCujEventOnBrowser(BrowserWindowInterface* browser_window,
@@ -529,6 +532,80 @@ bool PrintPreviewUIConfig::ShouldHandleURL(const GURL& url) {
 PrintPreviewUIConfig::~PrintPreviewUIConfig() = default;
 
 WEB_UI_CONTROLLER_TYPE_IMPL(PrintPreviewUI)
+
+class PrintPreviewUI::CujTracker {
+ public:
+  static std::unique_ptr<CujTracker> CreateAndMaybeEmitEvent(
+      WebContents* initiator) {
+    const bool silent_printing = g_browser_process &&
+                                 g_browser_process->local_state() &&
+                                 SilentPrintingEnabled();
+    BrowserWindowInterface* browser_window =
+        silent_printing ? nullptr : ResolveBrowserWindow(initiator);
+    if (!IsEligibleBrowserForCuj(browser_window) ||
+        IsBrowserClosing(browser_window)) {
+      return nullptr;
+    }
+
+    auto tracker = std::make_unique<CujTracker>(initiator, browser_window);
+    EmitCujEventOnBrowser(browser_window, kPrintPreviewOpenedEventId);
+    return tracker;
+  }
+
+  CujTracker(WebContents* initiator, BrowserWindowInterface* browser_window)
+      : initiator_(initiator->GetWeakPtr()),
+        browser_window_(browser_window),
+        browser_did_close_subscription_(browser_window->RegisterBrowserDidClose(
+            base::BindRepeating(&CujTracker::OnBrowserDidClose,
+                                base::Unretained(this)))) {}
+  CujTracker(const CujTracker&) = delete;
+  CujTracker& operator=(const CujTracker&) = delete;
+  ~CujTracker() {
+    // Record `kCancelled` if the preview dialog is destroyed without a prior
+    // CUJ outcome (e.g., Esc / Cmd+. / WebUI `dialogClose(false)`), or
+    // `kInitiatorClosed` if its initiator is already destroyed or being
+    // destroyed.
+    if (!outcome_emitted_) {
+      const CujOutcome outcome = (!initiator_ || initiator_->IsBeingDestroyed())
+                                     ? CujOutcome::kInitiatorClosed
+                                     : CujOutcome::kCancelled;
+      RecordOutcome(outcome);
+    }
+  }
+
+  void RecordOutcome(CujOutcome outcome) {
+    if (outcome_emitted_) {
+      return;
+    }
+    outcome_emitted_ = true;
+
+    std::optional<ui::CustomElementEventType> event_type =
+        OutcomeToCujEvent(outcome);
+    if (!event_type.has_value()) {
+      return;
+    }
+
+    if (BrowserWindowInterface* current_window =
+            ResolveBrowserWindow(initiator_.get());
+        current_window && IsBrowserClosing(current_window)) {
+      return;
+    }
+    EmitCujEventOnBrowser(browser_window_.get(), *event_type);
+  }
+
+ private:
+  void OnBrowserDidClose(BrowserWindowInterface* browser) {
+    if (browser_window_ == browser) {
+      browser_window_ = nullptr;
+      browser_did_close_subscription_ = {};
+    }
+  }
+
+  base::WeakPtr<content::WebContents> initiator_;
+  raw_ptr<BrowserWindowInterface> browser_window_;
+  bool outcome_emitted_ = false;
+  base::CallbackListSubscription browser_did_close_subscription_;
+};
 
 PrintPreviewUI::PrintPreviewUI(content::WebUI* web_ui,
                                std::unique_ptr<PrintPreviewHandler> handler)
@@ -564,17 +641,6 @@ PrintPreviewUI::PrintPreviewUI(content::WebUI* web_ui)
 }
 
 PrintPreviewUI::~PrintPreviewUI() {
-  // Record `kCancelled` if the preview dialog is destroyed without a prior CUJ
-  // outcome (e.g., Esc / Cmd+. / WebUI `dialogClose(false)`), or
-  // `kInitiatorClosed` if its initiator is already destroyed or being
-  // destroyed.
-  if (cuj_eligible_ && !cuj_outcome_emitted_) {
-    const auto outcome = (!cuj_initiator_ || cuj_initiator_->IsBeingDestroyed())
-                             ? CujOutcome::kInitiatorClosed
-                             : CujOutcome::kCancelled;
-    RecordCujOutcome(outcome);
-  }
-
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
   UnregisterPrintBackendServiceManagerClient();
 #endif
@@ -1088,58 +1154,14 @@ void PrintPreviewUI::OnClosePrintPreviewDialog() {
 }
 
 void PrintPreviewUI::MaybeStartCujSession(WebContents* initiator) {
-  if (cuj_session_initialized_) {
-    return;
+  if (!cuj_tracker_) {
+    cuj_tracker_ = CujTracker::CreateAndMaybeEmitEvent(initiator);
   }
-  cuj_session_initialized_ = true;
-
-  const bool silent_printing = g_browser_process &&
-                               g_browser_process->local_state() &&
-                               SilentPrintingEnabled();
-  BrowserWindowInterface* browser_window =
-      silent_printing ? nullptr : ResolveBrowserWindow(initiator);
-  if (!IsEligibleBrowserForCuj(browser_window) ||
-      IsBrowserClosing(browser_window)) {
-    return;
-  }
-
-  cuj_eligible_ = true;
-  cuj_initiator_ = initiator->GetWeakPtr();
-  cuj_browser_window_ = browser_window;
-  cuj_browser_did_close_subscription_ =
-      browser_window->RegisterBrowserDidClose(base::BindRepeating(
-          &PrintPreviewUI::OnBrowserDidClose, base::Unretained(this)));
-  EmitCujEventOnBrowser(browser_window, kPrintPreviewOpenedEventId);
 }
 
 void PrintPreviewUI::RecordCujOutcome(CujOutcome outcome) {
-  if (cuj_outcome_emitted_) {
-    return;
-  }
-  cuj_outcome_emitted_ = true;
-
-  if (!cuj_eligible_) {
-    return;
-  }
-
-  std::optional<ui::CustomElementEventType> event_type =
-      OutcomeToCujEvent(outcome);
-  if (!event_type.has_value()) {
-    return;
-  }
-
-  if (BrowserWindowInterface* current_window =
-          ResolveBrowserWindow(cuj_initiator_.get());
-      current_window && IsBrowserClosing(current_window)) {
-    return;
-  }
-  EmitCujEventOnBrowser(cuj_browser_window_.get(), *event_type);
-}
-
-void PrintPreviewUI::OnBrowserDidClose(BrowserWindowInterface* browser) {
-  if (cuj_browser_window_ == browser) {
-    cuj_browser_window_ = nullptr;
-    cuj_browser_did_close_subscription_ = {};
+  if (cuj_tracker_) {
+    cuj_tracker_->RecordOutcome(outcome);
   }
 }
 
