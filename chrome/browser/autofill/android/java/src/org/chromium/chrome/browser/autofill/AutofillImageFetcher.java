@@ -56,6 +56,7 @@ public class AutofillImageFetcher {
                             "The artwork URL from Autofill data, including image sizing "
                             "parameters. No payment credentials are sent."
                         destination: GOOGLE_OWNED_SERVICE
+                        static_content: true
                         user_data { type: NONE }
                         internal { contacts { owners: "chrome/browser/autofill/OWNERS" } }
                         last_reviewed: "2026-11-17"
