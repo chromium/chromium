@@ -21,5 +21,6 @@ schema:
 supported_on:
 - chrome.*:79-
 - chrome_os:79-
+- android:161-
 tags: []
 type: list

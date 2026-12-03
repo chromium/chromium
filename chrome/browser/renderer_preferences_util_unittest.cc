@@ -5,8 +5,11 @@
 #include "chrome/browser/renderer_preferences_util.h"
 
 #include <array>
+#include <string>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/values.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/content_settings/core/common/content_settings_pattern.h"
@@ -131,6 +134,26 @@ TEST_F(RendererPreferencesUtilTest, WebRTCIPHandlingURLValidEntries) {
       ContentSettingsPattern::Scope::kWithSchemeAndPortWildcard);
   EXPECT_EQ(renderer_preferences.webrtc_ip_handling_urls[1].handling,
             blink::mojom::WebRtcIpHandlingPolicy::kDefault);
+}
+
+TEST_F(RendererPreferencesUtilTest, WebRtcLocalIpsAllowedUrls) {
+  {
+    blink::RendererPreferences renderer_preferences;
+    renderer_preferences_util::UpdateFromSystemSettings(&renderer_preferences,
+                                                        &profile_);
+    EXPECT_TRUE(renderer_preferences.webrtc_local_ips_allowed_urls.empty());
+  }
+
+  profile_.GetTestingPrefService()->SetManagedPref(
+      prefs::kWebRtcLocalIpsAllowedUrls, base::ListValue()
+                                             .Append("https://www.example.com")
+                                             .Append("*example.com*"));
+  blink::RendererPreferences renderer_preferences;
+  renderer_preferences_util::UpdateFromSystemSettings(&renderer_preferences,
+                                                      &profile_);
+  EXPECT_EQ(
+      renderer_preferences.webrtc_local_ips_allowed_urls,
+      (std::vector<std::string>{"https://www.example.com", "*example.com*"}));
 }
 
 TEST_F(RendererPreferencesUtilTest, GlobalPrivacyControlSettingEnabled) {
