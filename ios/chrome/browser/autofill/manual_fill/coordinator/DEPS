@@ -6,7 +6,7 @@ include_rules = [
   "+ios/chrome/browser/menu/ui_bundled",
   "+ios/chrome/browser/net/model",
   "+ios/chrome/browser/passwords/model",
-  "+ios/chrome/browser/settings/ui_bundled/password",
+  "+ios/chrome/browser/settings/password/reauthentication/coordinator",
   "+ios/chrome/browser/signin/model",
   "+ios/chrome/browser/sync/model",
   "+ios/chrome/browser/webauthn/model",

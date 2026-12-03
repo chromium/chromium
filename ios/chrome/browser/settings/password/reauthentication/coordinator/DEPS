@@ -1,0 +1,8 @@
+include_rules = [
+  # keep-sorted start
+  "+ios/chrome/browser/device_reauth/model",
+  "+ios/chrome/browser/settings/password/public",
+  "+ios/chrome/browser/settings/password/reauthentication/public",
+  "+ios/chrome/browser/settings/password/reauthentication/ui",
+  # keep-sorted end
+]

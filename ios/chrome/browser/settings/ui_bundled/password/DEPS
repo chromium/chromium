@@ -6,6 +6,9 @@ include_rules = [
   "+ios/chrome/browser/passwords/ui",
   "+ios/chrome/browser/settings/password/model",
   "+ios/chrome/browser/settings/password/public",
+  "+ios/chrome/browser/settings/password/reauthentication/coordinator",
+  "+ios/chrome/browser/settings/password/reauthentication/public",
+  "+ios/chrome/browser/settings/password/reauthentication/ui",
   # keep-sorted end
 ]
 
