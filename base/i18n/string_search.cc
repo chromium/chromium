@@ -6,19 +6,77 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "third_party/icu/source/i18n/unicode/usearch.h"
 
 namespace base::i18n {
 
+BASE_FEATURE(kAsymmetricDiacriticStringSearch,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+namespace {
+
+StringSearchSensitivity SensitivityFromCaseSensitive(bool case_sensitive) {
+  return case_sensitive ? StringSearchSensitivity::kCaseAndAccentSensitive
+                        : StringSearchSensitivity::kIgnoreCaseAndAccents;
+}
+
+void ConfigureSearchSensitivity(UStringSearch* search,
+                                StringSearchSensitivity sensitivity) {
+  // http://icu-project.org/apiref/icu4c40/ucol_8h.html#6a967f36248b0a1bc7654f538ee8ba96
+  // UCOL_PRIMARY ignores secondary (diacritic) and tertiary (case) weights.
+  // UCOL_SECONDARY + USEARCH_PATTERN_BASE_WEIGHT_IS_WILDCARD ignores case
+  // while treating unmarked base letters as wildcards for diacritics.
+  // UCOL_TERTIARY compares base, diacritic, and case weights.
+  UCollationStrength strength = UCOL_PRIMARY;
+  USearchAttributeValue comparison = USEARCH_STANDARD_ELEMENT_COMPARISON;
+  switch (sensitivity) {
+    case StringSearchSensitivity::kIgnoreCaseAndAccents:
+      strength = UCOL_PRIMARY;
+      comparison = USEARCH_STANDARD_ELEMENT_COMPARISON;
+      break;
+    case StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents:
+      if (base::FeatureList::IsEnabled(kAsymmetricDiacriticStringSearch)) {
+        strength = UCOL_SECONDARY;
+        comparison = USEARCH_PATTERN_BASE_WEIGHT_IS_WILDCARD;
+      } else {
+        strength = UCOL_PRIMARY;
+        comparison = USEARCH_STANDARD_ELEMENT_COMPARISON;
+      }
+      break;
+    case StringSearchSensitivity::kCaseAndAccentSensitive:
+      strength = UCOL_TERTIARY;
+      comparison = USEARCH_STANDARD_ELEMENT_COMPARISON;
+      break;
+  }
+  UCollator* collator = usearch_getCollator(search);
+  ucol_setStrength(collator, strength);
+  usearch_reset(search);
+  // Must be called after usearch_reset(), which resets
+  // USEARCH_ELEMENT_COMPARISON to USEARCH_STANDARD_ELEMENT_COMPARISON.
+  UErrorCode status = U_ZERO_ERROR;
+  usearch_setAttribute(search, USEARCH_ELEMENT_COMPARISON, comparison, &status);
+  DCHECK(U_SUCCESS(status));
+}
+
+}  // namespace
+
 FixedPatternStringSearch::FixedPatternStringSearch(std::u16string find_this,
                                                    bool case_sensitive)
-    : find_this_(std::move(find_this)) {
+    : FixedPatternStringSearch(std::move(find_this),
+                               SensitivityFromCaseSensitive(case_sensitive)) {}
+
+FixedPatternStringSearch::FixedPatternStringSearch(
+    std::u16string find_this,
+    StringSearchSensitivity sensitivity)
+    : find_this_(std::move(find_this)), sensitivity_(sensitivity) {
   UErrorCode status = U_ZERO_ERROR;
   search_ =
       usearch_open(find_this_.data(), find_this_.size(),
@@ -28,17 +86,7 @@ FixedPatternStringSearch::FixedPatternStringSearch(std::u16string find_this,
                    find_this_.data(), find_this_.size(), uloc_getDefault(),
                    /*breakiter=*/nullptr, &status);
   if (U_SUCCESS(status)) {
-    // http://icu-project.org/apiref/icu4c40/ucol_8h.html#6a967f36248b0a1bc7654f538ee8ba96
-    // Set comparison level to UCOL_PRIMARY to ignore secondary and tertiary
-    // differences. Set comparison level to UCOL_TERTIARY to include all
-    // comparison differences.
-    // Diacritical differences on the same base letter represent a
-    // secondary difference.
-    // Uppercase and lowercase versions of the same character represents a
-    // tertiary difference.
-    UCollator* collator = usearch_getCollator(search_);
-    ucol_setStrength(collator, case_sensitive ? UCOL_TERTIARY : UCOL_PRIMARY);
-    usearch_reset(search_);
+    ConfigureSearchSensitivity(search_, sensitivity_);
   }
 }
 
@@ -48,10 +96,12 @@ FixedPatternStringSearch::~FixedPatternStringSearch() {
   }
 }
 
-bool FixedPatternStringSearch::Search(std::u16string_view in_this,
-                                      size_t* match_index,
-                                      size_t* match_length,
-                                      bool forward_search) {
+std::optional<StringSearchResult> FixedPatternStringSearch::Search(
+    std::u16string_view in_this,
+    bool forward_search) {
+  CHECK(forward_search ||
+        sensitivity_ !=
+            StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents);
   UErrorCode status = U_ZERO_ERROR;
   usearch_setText(search_, in_this.data(), in_this.size(), &status);
 
@@ -62,27 +112,35 @@ bool FixedPatternStringSearch::Search(std::u16string_view in_this,
   if (!U_SUCCESS(status)) {
     size_t index = in_this.find(find_this_);
     if (index == std::u16string::npos) {
-      return false;
+      return std::nullopt;
     }
-    if (match_index) {
-      *match_index = index;
-    }
-    if (match_length) {
-      *match_length = find_this_.size();
-    }
-    return true;
+    return StringSearchResult{.match_index = index,
+                              .match_length = find_this_.size()};
   }
 
   int32_t index = forward_search ? usearch_first(search_, &status)
                                  : usearch_last(search_, &status);
   if (!U_SUCCESS(status) || index == USEARCH_DONE) {
+    return std::nullopt;
+  }
+  return StringSearchResult{
+      .match_index = static_cast<size_t>(index),
+      .match_length = static_cast<size_t>(usearch_getMatchedLength(search_))};
+}
+
+bool FixedPatternStringSearch::Search(std::u16string_view in_this,
+                                      size_t* match_index,
+                                      size_t* match_length,
+                                      bool forward_search) {
+  std::optional<StringSearchResult> result = Search(in_this, forward_search);
+  if (!result) {
     return false;
   }
   if (match_index) {
-    *match_index = static_cast<size_t>(index);
+    *match_index = result->match_index;
   }
   if (match_length) {
-    *match_length = static_cast<size_t>(usearch_getMatchedLength(search_));
+    *match_length = result->match_length;
   }
   return true;
 }
@@ -117,9 +175,26 @@ bool StringSearch(std::u16string find_this,
       .Search(in_this, match_index, match_length, forward_search);
 }
 
+std::optional<StringSearchResult> StringSearch(
+    std::u16string find_this,
+    std::u16string_view in_this,
+    StringSearchSensitivity sensitivity,
+    bool forward_search) {
+  return FixedPatternStringSearch(std::move(find_this), sensitivity)
+      .Search(in_this, forward_search);
+}
+
 RepeatingStringSearch::RepeatingStringSearch(std::u16string find_this,
                                              std::u16string in_this,
                                              bool case_sensitive)
+    : RepeatingStringSearch(std::move(find_this),
+                            std::move(in_this),
+                            SensitivityFromCaseSensitive(case_sensitive)) {}
+
+RepeatingStringSearch::RepeatingStringSearch(
+    std::u16string find_this,
+    std::u16string in_this,
+    StringSearchSensitivity sensitivity)
     : find_this_(std::move(find_this)), in_this_(std::move(in_this)) {
   std::string locale = uloc_getDefault();
   UErrorCode status = U_ZERO_ERROR;
@@ -128,17 +203,7 @@ RepeatingStringSearch::RepeatingStringSearch(std::u16string find_this,
                          &status);
   DCHECK(U_SUCCESS(status));
   if (U_SUCCESS(status)) {
-    // http://icu-project.org/apiref/icu4c40/ucol_8h.html#6a967f36248b0a1bc7654f538ee8ba96
-    // Set comparison level to UCOL_PRIMARY to ignore secondary and tertiary
-    // differences. Set comparison level to UCOL_TERTIARY to include all
-    // comparison differences.
-    // Diacritical differences on the same base letter represent a
-    // secondary difference.
-    // Uppercase and lowercase versions of the same character represents a
-    // tertiary difference.
-    UCollator* collator = usearch_getCollator(search_);
-    ucol_setStrength(collator, case_sensitive ? UCOL_TERTIARY : UCOL_PRIMARY);
-    usearch_reset(search_);
+    ConfigureSearchSensitivity(search_, sensitivity);
   }
 }
 

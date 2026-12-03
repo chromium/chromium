@@ -7,10 +7,12 @@
 
 #include <stddef.h>
 
+#include <optional>
 #include <string>
 #include <string_view>
 
 #include "base/compiler_specific.h"
+#include "base/feature_list.h"
 #include "base/i18n/base_i18n_export.h"
 #include "base/memory/raw_ptr.h"
 
@@ -18,6 +20,43 @@ struct UStringSearch;
 
 namespace base {
 namespace i18n {
+
+// Enables UTS #10 §11.2 asymmetric diacritic matching when callers request
+// `StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents`. When disabled,
+// `kCaseInsensitiveAsymmetricAccents` falls back to symmetric primary-strength
+// matching (`kIgnoreCaseAndAccents`).
+BASE_I18N_EXPORT BASE_DECLARE_FEATURE(kAsymmetricDiacriticStringSearch);
+
+// Controls how StringSearch, FixedPatternStringSearch, and
+// RepeatingStringSearch match case and diacritics.
+enum class StringSearchSensitivity {
+  // Case- and accent-insensitive symmetric search (UTS #10 primary strength,
+  // UCOL_PRIMARY). Base letters and accented letters match each other in both
+  // directions (e.g. "e" matches "é" and "é" matches "e").
+  kIgnoreCaseAndAccents,
+  // Case-insensitive asymmetric diacritic search (UTS #10 §11.2:
+  // UCOL_SECONDARY + USEARCH_PATTERN_BASE_WEIGHT_IS_WILDCARD), gated by
+  // `kAsymmetricDiacriticStringSearch` (falls back to `kIgnoreCaseAndAccents`
+  // when disabled). Unmarked base letters in the pattern match accented
+  // variants in the text (e.g. "e" matches "e", "é", "è"), while explicit
+  // diacritics in the pattern only match that specific diacritic (e.g. "é"
+  // matches "é" and "É", not "e" or "è"). Matches WebKit's ICUSearcher
+  // behavior.
+  // Note: Only supported for forward search (`forward_search = true`), as
+  // ICU4C's backward search (`usearch_last`) has a known bug with trailing
+  // secondary collation elements in asymmetric mode.
+  kCaseInsensitiveAsymmetricAccents,
+  // Case- and accent-sensitive search (UCOL_TERTIARY).
+  kCaseAndAccentSensitive,
+};
+
+// Result of a string search match.
+struct StringSearchResult {
+  size_t match_index = 0;
+  size_t match_length = 0;
+
+  bool operator==(const StringSearchResult&) const = default;
+};
 
 // Returns true if |in_this| contains |find_this|. If |match_index| or
 // |match_length| are non-NULL, they are assigned the start position and total
@@ -50,13 +89,32 @@ bool StringSearch(std::u16string find_this,
                   bool case_sensitive,
                   bool forward_search);
 
+// Overload of StringSearch allowing explicit control over case and diacritic
+// matching via StringSearchSensitivity. Returns the start position and total
+// length of the match, or std::nullopt if no match is found.
+// When `forward_search` is true, finds the first instance of `find_this`,
+// otherwise finds the last instance.
+BASE_I18N_EXPORT
+std::optional<StringSearchResult> StringSearch(
+    std::u16string find_this,
+    std::u16string_view in_this,
+    StringSearchSensitivity sensitivity,
+    bool forward_search = true);
+
 // This class is for speeding up multiple StringSearch()
 // with the same |find_this| argument. |find_this| is passed as the constructor
 // argument, and precomputation for searching is done only at that time.
 class BASE_I18N_EXPORT GSL_POINTER FixedPatternStringSearch {
  public:
   FixedPatternStringSearch(std::u16string find_this, bool case_sensitive);
+  FixedPatternStringSearch(std::u16string find_this,
+                           StringSearchSensitivity sensitivity);
   ~FixedPatternStringSearch();
+
+  // Returns the start position and total length of the match if `in_this`
+  // contains `find_this`, or std::nullopt otherwise.
+  std::optional<StringSearchResult> Search(std::u16string_view in_this,
+                                           bool forward_search = true);
 
   // Returns true if |in_this| contains |find_this|. If |match_index| or
   // |match_length| are non-NULL, they are assigned the start position and total
@@ -64,10 +122,11 @@ class BASE_I18N_EXPORT GSL_POINTER FixedPatternStringSearch {
   bool Search(std::u16string_view in_this,
               size_t* match_index,
               size_t* match_length,
-              bool forward_search);
+              bool forward_search = true);
 
  private:
   std::u16string find_this_;
+  StringSearchSensitivity sensitivity_;
   raw_ptr<UStringSearch> search_;
 };
 
@@ -98,6 +157,9 @@ class BASE_I18N_EXPORT GSL_POINTER RepeatingStringSearch {
   RepeatingStringSearch(std::u16string find_this,
                         std::u16string in_this,
                         bool case_sensitive);
+  RepeatingStringSearch(std::u16string find_this,
+                        std::u16string in_this,
+                        StringSearchSensitivity sensitivity);
   ~RepeatingStringSearch();
 
   // Returns true if the next match exists. `match_index` and `match_length` are

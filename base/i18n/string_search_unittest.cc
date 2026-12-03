@@ -7,13 +7,17 @@
 #include <stddef.h>
 
 #include <array>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/i18n/language_tag.h"
 #include "base/i18n/rtl.h"
 #include "base/i18n/test/scoped_icu_locale.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/icu/source/i18n/unicode/usearch.h"
 
@@ -382,6 +386,153 @@ TEST(StringSearchTest, RepeatingStringSearch) {
       EXPECT_EQ(results[i].match_length, kExpectation[i].match_length);
     }
   }
+}
+
+namespace {
+
+void ExpectAsymmetricMatch(std::u16string_view find_this,
+                           std::u16string_view in_this,
+                           size_t expected_start,
+                           size_t expected_len) {
+  SCOPED_TRACE(testing::Message() << "find=" << base::UTF16ToUTF8(find_this)
+                                  << " in=" << base::UTF16ToUTF8(in_this));
+  const StringSearchResult expected{.match_index = expected_start,
+                                    .match_length = expected_len};
+  EXPECT_EQ(
+      expected,
+      StringSearch(std::u16string(find_this), in_this,
+                   StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents));
+
+  FixedPatternStringSearch searcher(
+      std::u16string(find_this),
+      StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents);
+  EXPECT_EQ(expected, searcher.Search(in_this));
+
+  size_t index = 0;
+  size_t length = 0;
+  EXPECT_TRUE(searcher.Search(in_this, &index, &length));
+  EXPECT_EQ(expected_start, index);
+  EXPECT_EQ(expected_len, length);
+}
+
+void ExpectAsymmetricMiss(std::u16string_view find_this,
+                          std::u16string_view in_this) {
+  SCOPED_TRACE(testing::Message() << "find=" << base::UTF16ToUTF8(find_this)
+                                  << " in=" << base::UTF16ToUTF8(in_this));
+  EXPECT_EQ(
+      std::nullopt,
+      StringSearch(std::u16string(find_this), in_this,
+                   StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents));
+
+  FixedPatternStringSearch searcher(
+      std::u16string(find_this),
+      StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents);
+  EXPECT_EQ(std::nullopt, searcher.Search(in_this));
+  EXPECT_FALSE(searcher.Search(in_this, nullptr, nullptr));
+}
+
+}  // namespace
+
+TEST(StringSearchTest, AsymmetricDiacritics) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kAsymmetricDiacriticStringSearch);
+  // Some trybots (e.g. Mac en_US_POSIX) use POSIX collation where ASCII case
+  // differences are primary weights; pin to en-US so expectations are stable.
+  ScopedDefaultIcuLocale scoped_locale(GetKnownLanguageTag("en-US"));
+
+  // Base query matches accented and case variants.
+  ExpectAsymmetricMatch(u"cafe", u"cafe", 0u, 4u);
+  ExpectAsymmetricMatch(u"cafe", u"CAFE", 0u, 4u);
+  ExpectAsymmetricMatch(u"cafe", u"caf\u00e9", 0u, 4u);
+  ExpectAsymmetricMatch(u"cafe", u"CAF\u00c9", 0u, 4u);
+  ExpectAsymmetricMatch(u"cafe", u"cafe\u0301", 0u, 5u);
+  ExpectAsymmetricMatch(u"cafe", u"caf\u00e8", 0u, 4u);
+
+  // Accented query matches the same diacritic case-insensitively (NFC/NFD),
+  // but does not match unmarked base or differently accented variants.
+  ExpectAsymmetricMatch(u"caf\u00e9", u"caf\u00e9", 0u, 4u);
+  ExpectAsymmetricMatch(u"caf\u00e9", u"CAF\u00c9", 0u, 4u);
+  ExpectAsymmetricMatch(u"caf\u00e9", u"cafe\u0301", 0u, 5u);
+  ExpectAsymmetricMatch(u"caf\u00e9", u"CAFE\u0301", 0u, 5u);
+  ExpectAsymmetricMiss(u"caf\u00e9", u"cafe");
+  ExpectAsymmetricMiss(u"caf\u00e9", u"CAFE");
+  ExpectAsymmetricMiss(u"caf\u00e9", u"caf\u00e8");
+
+  // Decomposed accented query matches composed accented text.
+  ExpectAsymmetricMatch(u"cafe\u0301", u"caf\u00e9", 0u, 4u);
+  ExpectAsymmetricMatch(u"cafe\u0301", u"CAF\u00c9", 0u, 4u);
+  ExpectAsymmetricMiss(u"cafe\u0301", u"cafe");
+  ExpectAsymmetricMiss(u"cafe\u0301", u"caf\u00e8");
+
+  // German sharp-s and Russian е/ё.
+  ExpectAsymmetricMatch(u"strasse", u"Stra\u00dfe", 0u, 6u);
+  ExpectAsymmetricMiss(u"Stra\u00dfe", u"Strasse");
+  ExpectAsymmetricMatch(u"\u043c\u0443\u043c\u0438\u0435",
+                        u"\u043c\u0443\u043c\u0438\u0451", 0u, 5u);
+  ExpectAsymmetricMiss(u"\u043c\u0443\u043c\u0438\u0451",
+                       u"\u043c\u0443\u043c\u0438\u0435");
+
+  // Stacked diacritics (Vietnamese-style): base matches stacked marks, single
+  // mark does not match stacked marks, full stacked marks match themselves.
+  ExpectAsymmetricMatch(u"e", u"e\u0301\u0323", 0u, 3u);
+  ExpectAsymmetricMatch(u"e\u0301\u0323", u"e\u0301\u0323", 0u, 3u);
+  ExpectAsymmetricMiss(u"e\u0301", u"e\u0301\u0323");
+
+  // RepeatingStringSearch finds all asymmetric matches across mixed variants.
+  {
+    RepeatingStringSearch searcher(
+        u"caf\u00e9", u"cafe caf\u00e9 CAF\u00c9 caf\u00e8 cafe\u0301",
+        StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents);
+    std::vector<std::pair<int, int>> results;
+    int match_index = 0;
+    int match_length = 0;
+    while (searcher.NextMatchResult(match_index, match_length)) {
+      results.emplace_back(match_index, match_length);
+    }
+    EXPECT_THAT(results, testing::ElementsAre(std::pair{5, 4}, std::pair{10, 4},
+                                              std::pair{20, 5}));
+  }
+
+  // Locale-tailored primary distinctions remain respected (e.g. Danish a vs å).
+  {
+    ScopedDefaultIcuLocale da_locale(GetKnownLanguageTag("da"));
+    ExpectAsymmetricMiss(u"a", u"\u00e5");
+  }
+}
+
+TEST(StringSearchTest, AsymmetricDiacriticsDisabledFallback) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kAsymmetricDiacriticStringSearch);
+
+  // Pin to en-US so expectations are independent of POSIX host locale rules.
+  ScopedDefaultIcuLocale scoped_locale(GetKnownLanguageTag("en-US"));
+
+  const StringSearchResult expected{.match_index = 0u, .match_length = 4u};
+  for (const auto* target : {u"cafe", u"CAFE", u"caf\u00e9", u"caf\u00e8"}) {
+    EXPECT_EQ(expected,
+              StringSearch(
+                  u"caf\u00e9", target,
+                  StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents))
+        << "target=" << base::UTF16ToUTF8(target);
+
+    FixedPatternStringSearch searcher(
+        u"caf\u00e9",
+        StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents);
+    EXPECT_EQ(expected, searcher.Search(target));
+  }
+
+  RepeatingStringSearch repeating(
+      u"caf\u00e9", u"cafe caf\u00e9 CAF\u00c9 caf\u00e8",
+      StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents);
+  std::vector<std::pair<int, int>> results;
+  int match_index = 0;
+  int match_length = 0;
+  while (repeating.NextMatchResult(match_index, match_length)) {
+    results.emplace_back(match_index, match_length);
+  }
+  EXPECT_THAT(results,
+              testing::ElementsAre(std::pair{0, 4}, std::pair{5, 4},
+                                   std::pair{10, 4}, std::pair{15, 4}));
 }
 
 }  // namespace base::i18n
