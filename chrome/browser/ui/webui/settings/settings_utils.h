@@ -8,6 +8,7 @@
 #include <string>
 
 #include "build/build_config.h"
+#include "third_party/blink/public/public_buildflags.h"
 #include "ui/base/interaction/element_tracker.h"
 
 class GURL;
@@ -35,6 +36,21 @@ bool IsSecurityKeysSubpageEnabled();
 // Returns whether Settings shows the universal opt-out controls on the
 // Third-party cookies page to `profile`.
 bool ShouldShowUniversalOptOutSettings(Profile* profile);
+
+// Returns whether Settings shows the Hand tracking site setting. Always false
+// in builds without VR support.
+bool IsHandTrackingContentSettingEnabled();
+
+// Returns whether Settings shows the Local network and Apps on device site
+// settings. They are hidden while Local Network Access checks only warn.
+bool IsLocalNetworkAccessSettingEnabled();
+
+#if BUILDFLAG(ENABLE_SMART_CARD)
+// Returns whether Settings shows the Smart card readers site setting to
+// `profile`, which must not be null. Only Isolated Web Apps can use smart card
+// readers, so they must be enabled for `profile`.
+bool IsSmartCardReadersContentSettingEnabled(Profile* profile);
+#endif
 
 // Invoke UI for network proxy settings.
 void ShowNetworkProxySettings(content::WebContents* web_contents);

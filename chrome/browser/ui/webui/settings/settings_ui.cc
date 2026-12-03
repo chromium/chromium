@@ -155,10 +155,8 @@
 #include "content/public/browser/web_ui_data_source.h"
 #include "content/public/common/content_features.h"
 #include "crypto/crypto_buildflags.h"
-#include "device/vr/buildflags/buildflags.h"
 #include "printing/buildflags/buildflags.h"
 #include "services/device/public/cpp/device_features.h"
-#include "services/network/public/cpp/features.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/public_buildflags.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -218,10 +216,6 @@
 #if BUILDFLAG(IS_WIN)
 #include "chrome/install_static/install_util.h"
 #endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(ENABLE_VR)
-#include "device/vr/public/cpp/features.h"
-#endif
 
 namespace settings {
 
@@ -400,12 +394,9 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
       (!ShouldDisplayManagedUi(profile) && !profile->IsChild());
   html_source->AddBoolean("showPrivacyGuide", show_privacy_guide);
 
-  html_source->AddBoolean("enableHandTrackingContentSetting",
-#if BUILDFLAG(ENABLE_VR)
-                          device::features::IsHandTrackingEnabled());
-#else
-                          false);
-#endif
+  html_source->AddBoolean(
+      "enableHandTrackingContentSetting",
+      settings_utils::IsHandTrackingContentSettingEnabled());
 
   html_source->AddBoolean("sensorsAllowAskBlockPermissionModelEnabled",
                           base::FeatureList::IsEnabled(
@@ -513,8 +504,7 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
 #if BUILDFLAG(ENABLE_SMART_CARD)
   html_source->AddBoolean(
       "enableSmartCardReadersContentSetting",
-      base::FeatureList::IsEnabled(blink::features::kSmartCard) &&
-          content::AreIsolatedWebAppsEnabled(profile));
+      settings_utils::IsSmartCardReadersContentSettingEnabled(profile));
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -542,11 +532,8 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
       "enableWebAppInstallation",
       base::FeatureList::IsEnabled(blink::features::kWebAppInstallation));
 
-  html_source->AddBoolean(
-      "enableLocalNetworkAccessSetting",
-      base::FeatureList::IsEnabled(
-          network::features::kLocalNetworkAccessChecks) &&
-          !network::features::kLocalNetworkAccessChecksWarn.Get());
+  html_source->AddBoolean("enableLocalNetworkAccessSetting",
+                          settings_utils::IsLocalNetworkAccessSettingEnabled());
 
   // Autofill
   const auto& autofill_client =

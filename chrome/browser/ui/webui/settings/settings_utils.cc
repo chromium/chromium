@@ -20,8 +20,12 @@
 #include "components/universal_optout/prefs.h"
 #include "components/universal_optout/universal_optout_service.h"
 #include "components/url_formatter/url_fixer.h"
+#include "content/public/browser/isolated_web_apps_policy.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
+#include "device/vr/buildflags/buildflags.h"
+#include "services/network/public/cpp/features.h"
+#include "third_party/blink/public/common/features.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "url/gurl.h"
 
@@ -32,6 +36,10 @@
 #if BUILDFLAG(IS_WIN)
 #include "device/fido/public/features.h"
 #include "device/fido/win/webauthn_api.h"
+#endif
+
+#if BUILDFLAG(ENABLE_VR)
+#include "device/vr/public/cpp/features.h"
 #endif
 
 namespace settings_utils {
@@ -75,6 +83,28 @@ bool ShouldShowUniversalOptOutSettings(Profile* profile) {
       universal_optout::UniversalOptOutServiceFactory::GetForProfile(profile);
   return service && service->IsEligible();
 }
+
+bool IsHandTrackingContentSettingEnabled() {
+#if BUILDFLAG(ENABLE_VR)
+  return device::features::IsHandTrackingEnabled();
+#else
+  return false;
+#endif
+}
+
+bool IsLocalNetworkAccessSettingEnabled() {
+  return base::FeatureList::IsEnabled(
+             network::features::kLocalNetworkAccessChecks) &&
+         !network::features::kLocalNetworkAccessChecksWarn.Get();
+}
+
+#if BUILDFLAG(ENABLE_SMART_CARD)
+bool IsSmartCardReadersContentSettingEnabled(Profile* profile) {
+  CHECK(profile);
+  return base::FeatureList::IsEnabled(blink::features::kSmartCard) &&
+         content::AreIsolatedWebAppsEnabled(profile);
+}
+#endif
 
 bool FixupAndValidateStartupPage(const std::string& url_string,
                                  GURL* fixed_url) {
