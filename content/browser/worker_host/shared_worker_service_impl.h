@@ -6,6 +6,7 @@
 #define CONTENT_BROWSER_WORKER_HOST_SHARED_WORKER_SERVICE_IMPL_H_
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -21,6 +22,7 @@
 #include "content/public/common/child_process_id.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/storage_access_api/status.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/loader/fetch_client_settings_object.mojom.h"
 #include "third_party/blink/public/mojom/security_context/outside_context_csp_violation_reporter.mojom.h"
@@ -30,7 +32,6 @@
 
 namespace blink {
 class MessagePortChannel;
-class StorageKey;
 }  // namespace blink
 
 namespace url {
@@ -87,7 +88,8 @@ class CONTENT_EXPORT SharedWorkerServiceImpl : public SharedWorkerService {
 
   // Creates the worker if necessary or connects to an already existing worker.
   // `storage_key_override` is used to grant access to unpartitioned workers
-  // in a partitioned context.
+  // in a partitioned context. Passed by value so it cannot dangle if the
+  // calling connector is destroyed during synchronous embedder checks.
   void ConnectToWorker(
       GlobalRenderFrameHostId client_render_frame_host_id,
       blink::mojom::SharedWorkerInfoPtr info,
@@ -95,7 +97,7 @@ class CONTENT_EXPORT SharedWorkerServiceImpl : public SharedWorkerService {
       blink::mojom::SharedWorkerCreationContextType creation_context_type,
       const blink::MessagePortChannel& port,
       scoped_refptr<network::SharedURLLoaderFactory> blob_url_loader_factory,
-      const std::optional<blink::StorageKey>& storage_key_override);
+      std::optional<blink::StorageKey> storage_key_override);
 
   // Returns the SharedWorkerHost associated with this token. Clients should
   // not hold on to the pointer, as it may become invalid when the worker exits.
@@ -168,7 +170,7 @@ class CONTENT_EXPORT SharedWorkerServiceImpl : public SharedWorkerService {
       const blink::StorageKey& storage_key,
       const blink::mojom::SharedWorkerSameSiteCookies same_site_cookies);
 
-  void ScriptLoadFailed(
+  static void ScriptLoadFailed(
       mojo::PendingRemote<blink::mojom::SharedWorkerClient> client,
       const std::string& error_message);
 
