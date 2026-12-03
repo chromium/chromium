@@ -408,14 +408,16 @@ public class AwSupervisedUserTest extends AwParameterizedTest {
 
         injectSpeculationRules(prerenderSafeUrl);
 
-        // We poll for the subresource request "/prerendered_ready.png" to ensure the main page has
-        // been fully downloaded, parsed, and has started prerendering. If we don't wait for
+        // We poll for the subresource request "/prerendered_ready" to ensure the main page has
+        // been fully downloaded, parsed, and has executed its inline script during prerendering.
+        // We use fetch() instead of <img> so this works even when WebSettings.setImagesEnabled is
+        // false (e.g. under webview_instrumentation_test_apk_mutations). If we don't wait for
         // prerendering to start, then the prerender and loadUrl() call will race and this may not
         // count as a prerendered navigation, which defeats the purpose of this test case.
         CriteriaHelper.pollInstrumentationThread(
                 () -> {
                     Criteria.checkThat(
-                            mWebServer.getRequestCount("/prerendered_ready.png"),
+                            mWebServer.getRequestCount("/prerendered_ready"),
                             Matchers.greaterThan(0));
                 });
 
@@ -428,7 +430,7 @@ public class AwSupervisedUserTest extends AwParameterizedTest {
     }
 
     private String setUpPrerenderSafePage() {
-        mWebServer.setResponseWithNoContentStatus("/prerendered_ready.png");
+        mWebServer.setResponseWithNoContentStatus("/prerendered_ready");
         String content =
                 """
                 <html>
@@ -443,11 +445,11 @@ public class AwSupervisedUserTest extends AwParameterizedTest {
                   } else {
                     prerenderStatusListener.postMessage("not_prerendered");
                   }
+                  fetch('/prerendered_ready');
                 </script>
                 </head>
                 <body>
                   <h1>Prerender Safe site</h1>
-                  <img src="/prerendered_ready.png">
                 </body>
                 </html>
                 """;
