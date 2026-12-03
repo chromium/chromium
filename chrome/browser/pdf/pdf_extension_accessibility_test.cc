@@ -1386,6 +1386,12 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionAccessibilityHeuristicsTreeDumpTest,
 }
 
 IN_PROC_BROWSER_TEST_P(PDFExtensionAccessibilityHeuristicsTreeDumpTest,
+                       OrderedListHeuristics) {
+  RunPDFTest(FILE_PATH_LITERAL("ordered-list-heuristics.pdf"),
+             /*expected_subtext=*/"Page 1");
+}
+
+IN_PROC_BROWSER_TEST_P(PDFExtensionAccessibilityHeuristicsTreeDumpTest,
                        TableGridHeuristics) {
   RunPDFTest(FILE_PATH_LITERAL("table-grid-heuristics.pdf"),
              /*expected_subtext=*/"Page 1");

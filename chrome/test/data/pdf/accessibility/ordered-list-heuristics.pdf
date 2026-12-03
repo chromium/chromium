@@ -1,0 +1,134 @@
+%PDF-1.7
+% ò¤ô
+1 0 obj <<
+  /Type /Catalog
+  /Pages 2 0 R
+>>
+endobj
+2 0 obj <<
+  /Type /Pages
+  /MediaBox [0 0 300 400]
+  /Count 1
+  /Kids [3 0 R]
+>>
+endobj
+3 0 obj <<
+  /Type /Page
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /F1 4 0 R
+    >>
+  >>
+  /Contents 5 0 R
+>>
+endobj
+4 0 obj <<
+  /Type /Font
+  /Subtype /Type1
+  /BaseFont /Times-Roman
+  /Encoding /WinAnsiEncoding
+>>
+endobj
+5 0 obj <<
+  /Length 1379
+>>
+stream
+BT
+/F1 10 Tf
+1 0 0 1 10 370 Tm
+(A numbered list follows.) Tj
+ET
+% Decimal markers in their own runs.
+BT
+/F1 10 Tf
+1 0 0 1 20 345 Tm
+(1.) Tj
+1 0 0 1 40 345 Tm
+(First numbered item.) Tj
+1 0 0 1 20 330 Tm
+(2.) Tj
+1 0 0 1 40 330 Tm
+(Second numbered item.) Tj
+ET
+BT
+/F1 10 Tf
+1 0 0 1 10 305 Tm
+(A lettered list follows.) Tj
+ET
+% Lettered markers in the same run as the item text.
+BT
+/F1 10 Tf
+1 0 0 1 20 285 Tm
+(a\) First lettered item.) Tj
+1 0 0 1 20 270 Tm
+(b\) Second lettered item.) Tj
+ET
+BT
+/F1 10 Tf
+1 0 0 1 10 245 Tm
+(A Roman numeral list follows.) Tj
+ET
+% Roman numeral markers. "v." after "iv." is Roman, not a letter.
+BT
+/F1 10 Tf
+1 0 0 1 20 225 Tm
+(i.) Tj
+1 0 0 1 40 225 Tm
+(First Roman item.) Tj
+1 0 0 1 20 210 Tm
+(ii.) Tj
+1 0 0 1 40 210 Tm
+(Second Roman item.) Tj
+1 0 0 1 20 195 Tm
+(iii.) Tj
+1 0 0 1 40 195 Tm
+(Third Roman item.) Tj
+1 0 0 1 20 180 Tm
+(iv.) Tj
+1 0 0 1 40 180 Tm
+(Fourth Roman item.) Tj
+1 0 0 1 20 165 Tm
+(v.) Tj
+1 0 0 1 40 165 Tm
+(Fifth Roman item.) Tj
+ET
+BT
+/F1 10 Tf
+1 0 0 1 10 140 Tm
+(A nested list follows.) Tj
+ET
+% Indented "(i)" items nest under "(a)" as Roman numerals.
+BT
+/F1 10 Tf
+1 0 0 1 20 120 Tm
+(\(a\) First outer item.) Tj
+1 0 0 1 40 105 Tm
+(\(i\) First inner item.) Tj
+1 0 0 1 40 90 Tm
+(\(ii\) Second inner item.) Tj
+1 0 0 1 20 75 Tm
+(\(b\) Second outer item.) Tj
+ET
+BT
+/F1 10 Tf
+1 0 0 1 10 50 Tm
+(Trailing paragraph after the lists.) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000068 00000 n 
+0000000157 00000 n 
+0000000283 00000 n 
+0000000390 00000 n 
+trailer <<
+  /Root 1 0 R
+  /Size 6
+>>
+startxref
+1823
+%%EOF

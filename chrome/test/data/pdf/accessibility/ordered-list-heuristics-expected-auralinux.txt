@@ -1,0 +1,56 @@
+[document frame] name='PDF document containing 1 page'
+++[landmark] name='Page 1'
+++++[paragraph]
+++++++[static] name='A numbered list follows. '
+++++[list]
+++++++[list item]
+++++++++[static] name='1. '
+++++++++[static] name='First numbered item. '
+++++++[list item]
+++++++++[static] name='2. '
+++++++++[static] name='Second numbered item. '
+++++[paragraph]
+++++++[static] name='A lettered list follows. '
+++++[list]
+++++++[list item]
+++++++++[static] name='a) '
+++++++++[static] name='First lettered item. '
+++++++[list item]
+++++++++[static] name='b) '
+++++++++[static] name='Second lettered item. '
+++++[paragraph]
+++++++[static] name='A Roman numeral list follows. '
+++++[list]
+++++++[list item]
+++++++++[static] name='i. '
+++++++++[static] name='First Roman item. '
+++++++[list item]
+++++++++[static] name='ii. '
+++++++++[static] name='Second Roman item. '
+++++++[list item]
+++++++++[static] name='iii. '
+++++++++[static] name='Third Roman item. '
+++++++[list item]
+++++++++[static] name='iv. '
+++++++++[static] name='Fourth Roman item. '
+++++++[list item]
+++++++++[static] name='v. '
+++++++++[static] name='Fifth Roman item. '
+++++[paragraph]
+++++++[static] name='A nested list follows. '
+++++[list]
+++++++[list item]
+++++++++[static] name='(a) '
+++++++++[static] name='First outer item. '
+++++++++[list]
+++++++++++[list item]
+++++++++++++[static] name='(i) '
+++++++++++++[static] name='First inner item. '
+++++++++++[list item]
+++++++++++++[static] name='(ii) '
+++++++++++++[static] name='Second inner item. '
+++++++[list item]
+++++++++[static] name='(b) '
+++++++++[static] name='Second outer item. '
+++++[paragraph]
+++++++[static] name='Trailing paragraph after the lists.'

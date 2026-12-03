@@ -1,0 +1,74 @@
+pdfRoot name='PDF document containing 1 page' restriction=readOnly
+++region name='Page 1' restriction=readOnly isPageBreakingObject=true
+++++paragraph restriction=readOnly
+++++++staticText name='A numbered list follows. ' restriction=readOnly
+++++++++inlineTextBox name='A numbered list follows. ' restriction=readOnly
+++++list restriction=readOnly
+++++++listItem restriction=readOnly
+++++++++listMarker name='1. ' restriction=readOnly
+++++++++staticText name='First numbered item. ' restriction=readOnly
+++++++++++inlineTextBox name='First numbered item. ' restriction=readOnly
+++++++listItem restriction=readOnly
+++++++++listMarker name='2. ' restriction=readOnly
+++++++++staticText name='Second numbered item. ' restriction=readOnly
+++++++++++inlineTextBox name='Second numbered item. ' restriction=readOnly
+++++paragraph restriction=readOnly
+++++++staticText name='A lettered list follows. ' restriction=readOnly
+++++++++inlineTextBox name='A lettered list follows. ' restriction=readOnly
+++++list restriction=readOnly
+++++++listItem restriction=readOnly
+++++++++listMarker name='a) ' restriction=readOnly
+++++++++staticText name='First lettered item. ' restriction=readOnly
+++++++++++inlineTextBox name='First lettered item. ' restriction=readOnly
+++++++listItem restriction=readOnly
+++++++++listMarker name='b) ' restriction=readOnly
+++++++++staticText name='Second lettered item. ' restriction=readOnly
+++++++++++inlineTextBox name='Second lettered item. ' restriction=readOnly
+++++paragraph restriction=readOnly
+++++++staticText name='A Roman numeral list follows. ' restriction=readOnly
+++++++++inlineTextBox name='A Roman numeral list follows. ' restriction=readOnly
+++++list restriction=readOnly
+++++++listItem restriction=readOnly
+++++++++listMarker name='i. ' restriction=readOnly
+++++++++staticText name='First Roman item. ' restriction=readOnly
+++++++++++inlineTextBox name='First Roman item. ' restriction=readOnly
+++++++listItem restriction=readOnly
+++++++++listMarker name='ii. ' restriction=readOnly
+++++++++staticText name='Second Roman item. ' restriction=readOnly
+++++++++++inlineTextBox name='Second Roman item. ' restriction=readOnly
+++++++listItem restriction=readOnly
+++++++++listMarker name='iii. ' restriction=readOnly
+++++++++staticText name='Third Roman item. ' restriction=readOnly
+++++++++++inlineTextBox name='Third Roman item. ' restriction=readOnly
+++++++listItem restriction=readOnly
+++++++++listMarker name='iv. ' restriction=readOnly
+++++++++staticText name='Fourth Roman item. ' restriction=readOnly
+++++++++++inlineTextBox name='Fourth Roman item. ' restriction=readOnly
+++++++listItem restriction=readOnly
+++++++++listMarker name='v. ' restriction=readOnly
+++++++++staticText name='Fifth Roman item. ' restriction=readOnly
+++++++++++inlineTextBox name='Fifth Roman item. ' restriction=readOnly
+++++paragraph restriction=readOnly
+++++++staticText name='A nested list follows. ' restriction=readOnly
+++++++++inlineTextBox name='A nested list follows. ' restriction=readOnly
+++++list restriction=readOnly
+++++++listItem restriction=readOnly
+++++++++listMarker name='(a) ' restriction=readOnly
+++++++++staticText name='First outer item. ' restriction=readOnly
+++++++++++inlineTextBox name='First outer item. ' restriction=readOnly
+++++++++list restriction=readOnly
+++++++++++listItem restriction=readOnly
+++++++++++++listMarker name='(i) ' restriction=readOnly
+++++++++++++staticText name='First inner item. ' restriction=readOnly
+++++++++++++++inlineTextBox name='First inner item. ' restriction=readOnly
+++++++++++listItem restriction=readOnly
+++++++++++++listMarker name='(ii) ' restriction=readOnly
+++++++++++++staticText name='Second inner item. ' restriction=readOnly
+++++++++++++++inlineTextBox name='Second inner item. ' restriction=readOnly
+++++++listItem restriction=readOnly
+++++++++listMarker name='(b) ' restriction=readOnly
+++++++++staticText name='Second outer item. ' restriction=readOnly
+++++++++++inlineTextBox name='Second outer item. ' restriction=readOnly
+++++paragraph restriction=readOnly
+++++++staticText name='Trailing paragraph after the lists.' restriction=readOnly
+++++++++inlineTextBox name='Trailing paragraph after the lists.' restriction=readOnly
