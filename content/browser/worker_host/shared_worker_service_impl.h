@@ -159,8 +159,6 @@ class CONTENT_EXPORT SharedWorkerServiceImpl : public SharedWorkerService {
           outside_fetch_client_settings_object,
       mojo::PendingRemote<blink::mojom::OutsideContextCSPViolationReporter>
           outside_settings_reporter,
-      bool file_url_support,
-      bool allows_cross_origin_by_web_prefs,
       std::optional<WorkerScriptFetcherResult> result);
 
   // Returns nullptr if there is no such host.

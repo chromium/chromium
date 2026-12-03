@@ -409,9 +409,8 @@ SharedWorkerHost* SharedWorkerServiceImpl::GetSharedWorkerHostFromToken(
     const blink::SharedWorkerToken& worker_token) const {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
   auto it = shared_worker_hosts_.find(worker_token);
-  if (it == shared_worker_hosts_.end()) {
+  if (it == shared_worker_hosts_.end())
     return nullptr;
-  }
   return it->second;
 }
 
@@ -435,9 +434,8 @@ void SharedWorkerServiceImpl::NotifyWorkerCreated(
 
 void SharedWorkerServiceImpl::NotifyBeforeWorkerDestroyed(
     const blink::SharedWorkerToken& token) {
-  for (Observer& observer : observers_) {
+  for (Observer& observer : observers_)
     observer.OnBeforeWorkerDestroyed(token);
-  }
 }
 
 void SharedWorkerServiceImpl::NotifyClientAdded(
@@ -452,9 +450,8 @@ void SharedWorkerServiceImpl::NotifyClientAdded(
   // Only notify if this is the first time that this frame connects to that
   // shared worker.
   if (insertion_result.second) {
-    for (Observer& observer : observers_) {
+    for (Observer& observer : observers_)
       observer.OnClientAdded(token, client_render_frame_host_id);
-    }
   }
 }
 
@@ -473,9 +470,8 @@ void SharedWorkerServiceImpl::NotifyClientRemoved(
   // to that shared worker.
   if (count == 0) {
     shared_worker_client_counts_.erase(it);
-    for (Observer& observer : observers_) {
+    for (Observer& observer : observers_)
       observer.OnClientRemoved(token, client_render_frame_host_id);
-    }
   }
 }
 
@@ -634,9 +630,6 @@ SharedWorkerHost* SharedWorkerServiceImpl::CreateWorker(
   bool file_url_support = DoesCreatorAllowFileUrlSupport(
       host->instance().creator_storage_key().origin(), &prefs,
       /*creator_worker_has_file_url_support=*/false);
-  const bool allows_cross_origin_by_web_prefs =
-      DoesWebPreferencesAllowCrossOriginWorkerScript(
-          host->instance().worker_storage_key().origin(), prefs);
 
   WorkerScriptFetcher::CreateAndStart(
       worker_process_host->GetDeprecatedID(), host->token(),
@@ -661,8 +654,7 @@ SharedWorkerHost* SharedWorkerServiceImpl::CreateWorker(
       base::BindOnce(&SharedWorkerServiceImpl::StartWorker,
                      weak_factory_.GetWeakPtr(), weak_host, message_port,
                      std::move(cloned_outside_fetch_client_settings_object),
-                     std::move(outside_settings_reporter), file_url_support,
-                     allows_cross_origin_by_web_prefs));
+                     std::move(outside_settings_reporter)));
 
   // Ensures that WorkerScriptFetcher::CreateAndStart() doesn't synchronously
   // destroy the SharedWorkerHost.
@@ -678,17 +670,14 @@ void SharedWorkerServiceImpl::StartWorker(
         outside_fetch_client_settings_object,
     mojo::PendingRemote<blink::mojom::OutsideContextCSPViolationReporter>
         outside_settings_reporter,
-    bool file_url_support,
-    bool allows_cross_origin_by_web_prefs,
     std::optional<WorkerScriptFetcherResult> result) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
 
   // The host may already be gone if something forcibly terminated the worker
   // before it could start (e.g., in tests, a UI action or the renderer process
   // is gone). Just fail.
-  if (!host) {
+  if (!host)
     return;
-  }
 
   // If the script fetcher failed to load the shared worker's main script,
   // terminate the worker.
@@ -715,33 +704,10 @@ void SharedWorkerServiceImpl::StartWorker(
   //
   // Only grant commit permissions if the URL is same-origin with the worker's
   // expected origin (e.g. for Isolated Web Apps or extensions).
-  if (host->instance().worker_storage_key().origin().IsSameOriginWith(
-          result->final_response_url)) {
+  if (url::Origin::Create(result->final_response_url)
+          .IsSameOriginWith(host->instance().worker_storage_key().origin())) {
     ChildProcessSecurityPolicyImpl::GetInstance()->GrantCommitURL(
         host->GetProcessHost()->GetDeprecatedID(), result->final_response_url);
-  } else {
-    const bool was_fetched_via_service_worker =
-        result->main_script_load_params &&
-        result->main_script_load_params->response_head &&
-        result->main_script_load_params->response_head
-            ->was_fetched_via_service_worker;
-    if (!IsCrossOriginWorkerResponseAllowed(
-            host->instance().worker_storage_key().origin(),
-            host->instance().url(), result->final_response_url,
-            {
-                .worker_type = WorkerScriptType::kSharedWorker,
-                .renderer_origin_is_opaque =
-                    host->instance().renderer_origin().opaque(),
-                .was_fetched_via_service_worker =
-                    was_fetched_via_service_worker,
-                .file_url_support = file_url_support,
-                .allows_cross_origin_by_web_prefs =
-                    allows_cross_origin_by_web_prefs,
-            },
-            storage_partition_->browser_context())) {
-      DestroyHost(host.get());
-      return;
-    }
   }
   if (!ChildProcessSecurityPolicyImpl::GetInstance()->CanCommitURL(
           host->GetProcessHost()->GetID(), result->final_response_url)) {
