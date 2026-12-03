@@ -29,7 +29,7 @@ class VerticalTabsInteractiveTestMixin
   explicit VerticalTabsInteractiveTestMixin(Args&&... args)
       : VerticalTabsBrowserTestMixin<T>(std::forward<Args>(args)...) {}
 
-  auto EnterVerticalTabsMode() {
+  [[nodiscard]] auto EnterVerticalTabsMode() {
     auto result = VerticalTabsBrowserTestMixin<T>::Steps(
         VerticalTabsBrowserTestMixin<T>::Do([this]() {
           VerticalTabsBrowserTestMixin<T>::EnterVerticalTabsMode();
@@ -41,7 +41,7 @@ class VerticalTabsInteractiveTestMixin
     return result;
   }
 
-  auto ExitVerticalTabsMode() {
+  [[nodiscard]] auto ExitVerticalTabsMode() {
     auto result = VerticalTabsBrowserTestMixin<T>::Steps(
         VerticalTabsBrowserTestMixin<T>::Do([this]() {
           VerticalTabsBrowserTestMixin<T>::ExitVerticalTabsMode();

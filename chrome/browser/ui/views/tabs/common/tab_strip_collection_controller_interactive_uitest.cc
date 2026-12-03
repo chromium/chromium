@@ -66,7 +66,8 @@ class TabStripCollectionControllerInteractiveUiTest
     TabStripInteractiveTestMixin<VerticalTabsInteractiveTestMixin<
         InteractiveBrowserTest>>::SetUpOnMainThread();
     if (is_horizontal()) {
-      ExitVerticalTabsMode();
+      VerticalTabsBrowserTestMixin<
+          InteractiveBrowserTest>::ExitVerticalTabsMode();
     }
   }
 

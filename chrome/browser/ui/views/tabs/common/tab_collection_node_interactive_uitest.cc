@@ -25,6 +25,7 @@
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/gfx/animation/animation_test_api.h"
 #include "ui/views/controls/button/label_button.h"
 
 class TabCollectionNodeInteractiveUiTest
@@ -43,7 +44,8 @@ class TabCollectionNodeInteractiveUiTest
     VerticalTabsInteractiveTestMixin<
         InteractiveBrowserTest>::SetUpOnMainThread();
     if (is_horizontal()) {
-      ExitVerticalTabsMode();
+      VerticalTabsBrowserTestMixin<
+          InteractiveBrowserTest>::ExitVerticalTabsMode();
     }
   }
 
@@ -82,6 +84,8 @@ class TabCollectionNodeInteractiveUiTest
 #endif
 IN_PROC_BROWSER_TEST_P(TabCollectionNodeInteractiveUiTest,
                        MAYBE_ValidateViewFocusOrder) {
+  auto animation_mode_reset = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
   // Initial Order: [A, B, C, D, E, F].
   for (size_t i = 0; i < 5; i++) {
     ui_test_utils::NavigateToURLWithDisposition(
@@ -108,6 +112,7 @@ IN_PROC_BROWSER_TEST_P(TabCollectionNodeInteractiveUiTest,
       [&]() { return pinned_node->children().size() == 2u; }));
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return unpinned_node->children().size() == 2u; }));
+  RunScheduledLayouts();
 
   auto* group_view = views::AsViewClass<TabGroupView>(group_node->view());
   CHECK(group_view);
@@ -118,23 +123,34 @@ IN_PROC_BROWSER_TEST_P(TabCollectionNodeInteractiveUiTest,
   }
 
   // Focus Order: D, E, A, B, C, F.
-  std::vector<views::View*> views_focus_order = {
-      pinned_node->children()[0]->view(), pinned_node->children()[1]->view(),
-      group_view->group_header()};
+  std::vector<views::View*> views_focus_order;
+  auto add_tab_view = [&](views::View* view) {
+    views_focus_order.push_back(view);
+    if (auto* tab_view = views::AsViewClass<TabView>(view);
+        tab_view && tab_view->close_button_for_testing()->GetVisible()) {
+      views_focus_order.push_back(tab_view->close_button_for_testing());
+    }
+  };
+  add_tab_view(pinned_node->children()[0]->view());
+  add_tab_view(pinned_node->children()[1]->view());
+  views_focus_order.push_back(group_view->group_header());
   if (editor_button) {
     views_focus_order.push_back(editor_button);
   }
-  views_focus_order.push_back(group_node->children()[0]->view());
-  views_focus_order.push_back(group_node->children()[1]->view());
-  views_focus_order.push_back(group_node->children()[2]->view());
-  views_focus_order.push_back(unpinned_node->children()[1]->view());
+  add_tab_view(group_node->children()[0]->view());
+  add_tab_view(group_node->children()[1]->view());
+  add_tab_view(group_node->children()[2]->view());
+  add_tab_view(unpinned_node->children()[1]->view());
 
   // Assert focus order.
   GetFocusManager()->SetKeyboardAccessible(true);
   for (size_t i = 0; i < views_focus_order.size() - 1; ++i) {
     views::View* next = GetFocusManager()->GetNextFocusableView(
         views_focus_order[i], nullptr, false, true);
-    EXPECT_EQ(next, views_focus_order[i + 1]);
+    EXPECT_EQ(next, views_focus_order[i + 1])
+        << "at index " << i << " (from " << views_focus_order[i]->GetClassName()
+        << " got " << (next ? next->GetClassName() : "null") << " expected "
+        << views_focus_order[i + 1]->GetClassName() << ")";
   }
 }
 
