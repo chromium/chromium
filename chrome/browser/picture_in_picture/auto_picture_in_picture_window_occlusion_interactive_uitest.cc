@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/functional/callback_helpers.h"
 #include "base/test/test_timeouts.h"
 #include "build/build_config.h"
 #include "chrome/browser/picture_in_picture/auto_picture_in_picture_window_occlusion_helper_base.h"
@@ -20,6 +21,10 @@
 
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
+#endif
+
+#if BUILDFLAG(IS_OZONE)
+#include "ui/ozone/public/ozone_platform.h"
 #endif
 
 namespace {
@@ -98,6 +103,15 @@ class AutoPictureInPictureWindowOcclusionInteractiveUiTest
 
 IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWindowOcclusionInteractiveUiTest,
                        DetectsOcclusion) {
+#if BUILDFLAG(IS_OZONE)
+  if (!ui::OzonePlatform::GetInstance()
+           ->GetPlatformProperties()
+           .supports_global_screen_coordinates) {
+    GTEST_SKIP()
+        << "Window occlusion detection requires global screen coordinates.";
+  }
+#endif
+
   // Open the first window.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("a.com", "/title1.html")));
@@ -161,5 +175,23 @@ IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWindowOcclusionInteractiveUiTest,
       occlusion_state_waiter.WaitForOcclusionState(OcclusionState::kHidden));
   EXPECT_EQ(occlusion_helper->GetOcclusionState(), OcclusionState::kHidden);
 }
+
+#if BUILDFLAG(IS_LINUX) && BUILDFLAG(IS_OZONE)
+IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWindowOcclusionInteractiveUiTest,
+                       ReturnsNullWithoutGlobalScreenCoordinates) {
+  if (ui::OzonePlatform::GetInstance()
+          ->GetPlatformProperties()
+          .supports_global_screen_coordinates) {
+    GTEST_SKIP() << "Only applicable on Ozone platforms without global screen "
+                    "coordinates (e.g. Wayland).";
+  }
+
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  auto occlusion_helper = AutoPictureInPictureWindowOcclusionHelperBase::Create(
+      web_contents, base::DoNothing());
+  EXPECT_EQ(nullptr, occlusion_helper);
+}
+#endif
 
 }  // namespace

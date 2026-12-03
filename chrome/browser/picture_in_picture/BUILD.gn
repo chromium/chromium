@@ -425,6 +425,10 @@ if (!is_android) {
         "//ui/views",
       ]
     }
+
+    if (use_ozone) {
+      deps += [ "//ui/ozone" ]
+    }
   }
 
   source_set("test_support_ui") {

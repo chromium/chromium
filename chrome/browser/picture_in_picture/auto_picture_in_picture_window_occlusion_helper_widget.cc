@@ -4,6 +4,7 @@
 
 #include "chrome/browser/picture_in_picture/auto_picture_in_picture_window_occlusion_helper_widget.h"
 
+#include "build/build_config.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -11,9 +12,23 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/views/widget/widget.h"
 
+#if BUILDFLAG(IS_OZONE)
+#include "ui/ozone/public/ozone_platform.h"
+#endif
+
 namespace {
 
 constexpr base::TimeDelta kUpdateDelay = base::Milliseconds(100);
+
+bool SupportsGlobalScreenCoordinates() {
+#if BUILDFLAG(IS_OZONE)
+  return ui::OzonePlatform::GetInstance()
+      ->GetPlatformProperties()
+      .supports_global_screen_coordinates;
+#else
+  return true;
+#endif
+}
 
 }  // namespace
 
@@ -22,6 +37,13 @@ std::unique_ptr<AutoPictureInPictureWindowOcclusionHelperBase>
 AutoPictureInPictureWindowOcclusionHelperBase::CreatePlatformHelper(
     content::WebContents* web_contents,
     OcclusionStateChangedCallback callback) {
+  // Without global screen coordinates (e.g. Wayland), bounds from different
+  // toplevel widgets share origin (0, 0) and cannot be meaningfully compared
+  // to determine occlusion.
+  if (!SupportsGlobalScreenCoordinates()) {
+    return nullptr;
+  }
+
   return std::make_unique<AutoPictureInPictureWindowOcclusionHelperWidget>(
       web_contents, std::move(callback));
 }
@@ -81,6 +103,10 @@ AutoPictureInPictureWindowOcclusionHelperWidget::GetOcclusionState() const {
   views::Widget* current_widget = GetCurrentWidget();
   if (!current_widget || !current_widget->IsVisibleOnScreen()) {
     return OcclusionState::kHidden;
+  }
+
+  if (!SupportsGlobalScreenCoordinates()) {
+    return OcclusionState::kVisible;
   }
 
   const gfx::Rect current_bounds =
