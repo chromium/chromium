@@ -58,6 +58,7 @@
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/url_util.h"
 
 namespace content {
 namespace {
@@ -561,6 +562,153 @@ TEST_P(ChildProcessSecurityPolicyTest, OpaqueBlobAndFileSystemSchemeTest) {
   EXPECT_TRUE(p->CanCommitURL(renderer_id, opaque_blob_url));
   EXPECT_FALSE(p->CanRequestURL(renderer_id, opaque_file_system_url));
   EXPECT_FALSE(p->CanCommitURL(renderer_id, opaque_file_system_url));
+}
+
+TEST_P(ChildProcessSecurityPolicyTest,
+       GrantCommitURLBlobAndFileSystemInnerOrigin) {
+  ChildProcessSecurityPolicyImpl* p =
+      ChildProcessSecurityPolicyImpl::GetInstance();
+
+  // Verify that GrantCommitURL() on a blob: URL embedding a local non-standard
+  // scheme delegates solely to the inner URL and returns immediately, without
+  // falling through to GrantCommitOrigin() on the shared tuple origin when the
+  // inner GrantCommitURL() call returns early without granting origin-wide
+  // commit access.
+  {
+    url::ScopedSchemeRegistryForTests scoped_registry;
+    url::AddLocalScheme("custom-local");
+    RegisterTestScheme("custom-local");
+
+    const GURL blob_local_url("blob:custom-local:///some-guid");
+    const GURL local_resource_url("custom-local:dir/sample.txt");
+    ASSERT_TRUE(blob_local_url.is_valid());
+    ASSERT_TRUE(local_resource_url.is_valid());
+    ASSERT_FALSE(url::Origin::Create(blob_local_url).opaque());
+    ASSERT_EQ(url::Origin::Create(blob_local_url),
+              url::Origin::Create(local_resource_url));
+
+    MockRenderProcessHost process(browser_context());
+    LockProcessIfNeeded(process.GetID(), browser_context(), local_resource_url);
+    const int renderer_id = process.GetDeprecatedID();
+
+    p->RegisterPseudoScheme("custom-local");
+    p->GrantCommitURL(renderer_id, blob_local_url);
+    p->ClearRegisteredSchemeForTesting("custom-local");
+
+    EXPECT_FALSE(p->CanRequestURL(renderer_id, local_resource_url));
+    EXPECT_FALSE(p->CanCommitURL(renderer_id, local_resource_url));
+
+    // When the inner URL itself grants origin access, GrantCommitURL() on the
+    // blob: URL delegates to the inner URL as expected.
+    p->GrantCommitURL(renderer_id, blob_local_url);
+    EXPECT_TRUE(p->CanRequestURL(renderer_id, blob_local_url));
+    EXPECT_TRUE(p->CanCommitURL(renderer_id, blob_local_url));
+    EXPECT_TRUE(p->CanRequestURL(renderer_id, local_resource_url));
+    EXPECT_TRUE(p->CanCommitURL(renderer_id, local_resource_url));
+  }
+
+  // Verify the same non-fallthrough behavior for filesystem: URLs.
+  {
+    url::ScopedSchemeRegistryForTests scoped_registry;
+    url::AddStandardScheme("custom-fs", url::SCHEME_WITH_HOST);
+    RegisterTestScheme("custom-fs");
+
+    const GURL filesystem_url("filesystem:custom-fs://host-a/temporary/a.txt");
+    const GURL inner_resource_url("custom-fs://host-a/other.txt");
+    ASSERT_TRUE(filesystem_url.is_valid());
+    ASSERT_FALSE(url::Origin::Create(filesystem_url).opaque());
+
+    MockRenderProcessHost process(browser_context());
+    LockProcessIfNeeded(process.GetID(), browser_context(), inner_resource_url);
+    const int renderer_id = process.GetDeprecatedID();
+
+    p->RegisterPseudoScheme("custom-fs");
+    p->GrantCommitURL(renderer_id, filesystem_url);
+    p->ClearRegisteredSchemeForTesting("custom-fs");
+
+    EXPECT_FALSE(p->CanRequestURL(renderer_id, inner_resource_url));
+    EXPECT_FALSE(p->CanCommitURL(renderer_id, inner_resource_url));
+  }
+
+  // Verify that GrantCommitURL() on valid blob: and filesystem: URLs embedding
+  // a non-web-safe standard scheme grants commit access to the inner origin and
+  // request access to the inner scheme, while rejecting malformed blob: URLs
+  // and denying commit to other origins of that scheme.
+  {
+    url::ScopedSchemeRegistryForTests scoped_registry;
+    url::AddStandardScheme("custom-std", url::SCHEME_WITH_HOST);
+    RegisterTestScheme("custom-std");
+
+    const GURL origin_a_url("custom-std://host-a/page.html");
+    const GURL origin_b_url("custom-std://host-b/page.html");
+    const GURL blob_origin_a_url("blob:custom-std://host-a/some-guid");
+    const GURL filesystem_origin_b_url(
+        "filesystem:custom-std://host-b/temporary/sample.txt");
+    const GURL malformed_blob_b_url(
+        "blob:custom-std://username@host-b/some-guid");
+    ASSERT_TRUE(blob_origin_a_url.is_valid());
+    ASSERT_TRUE(filesystem_origin_b_url.is_valid());
+    ASSERT_TRUE(malformed_blob_b_url.is_valid());
+    ASSERT_FALSE(url::Origin::Create(blob_origin_a_url).opaque());
+    ASSERT_FALSE(url::Origin::Create(filesystem_origin_b_url).opaque());
+
+    MockRenderProcessHost process_a(browser_context());
+    LockProcessIfNeeded(process_a.GetID(), browser_context(), origin_a_url);
+    const int renderer_a_id = process_a.GetDeprecatedID();
+
+    p->GrantCommitURL(renderer_a_id, malformed_blob_b_url);
+    EXPECT_FALSE(p->CanRequestURL(renderer_a_id, origin_b_url));
+    EXPECT_FALSE(p->CanCommitURL(renderer_a_id, origin_b_url));
+
+    EXPECT_FALSE(p->CanRequestURL(renderer_a_id, blob_origin_a_url));
+    EXPECT_FALSE(p->CanCommitURL(renderer_a_id, blob_origin_a_url));
+    EXPECT_FALSE(p->CanRequestURL(renderer_a_id, origin_a_url));
+    EXPECT_FALSE(p->CanCommitURL(renderer_a_id, origin_a_url));
+
+    p->GrantCommitURL(renderer_a_id, blob_origin_a_url);
+
+    EXPECT_TRUE(p->CanRequestURL(renderer_a_id, blob_origin_a_url));
+    EXPECT_TRUE(p->CanCommitURL(renderer_a_id, blob_origin_a_url));
+    EXPECT_TRUE(p->CanRequestURL(renderer_a_id, origin_a_url));
+    EXPECT_TRUE(p->CanCommitURL(renderer_a_id, origin_a_url));
+    EXPECT_TRUE(p->CanRequestURL(renderer_a_id, origin_b_url));
+    EXPECT_FALSE(p->CanCommitURL(renderer_a_id, origin_b_url));
+
+    MockRenderProcessHost process_b(browser_context());
+    LockProcessIfNeeded(process_b.GetID(), browser_context(), origin_b_url);
+    const int renderer_b_id = process_b.GetDeprecatedID();
+
+    p->GrantCommitURL(renderer_b_id, filesystem_origin_b_url);
+
+    EXPECT_TRUE(p->CanRequestURL(renderer_b_id, filesystem_origin_b_url));
+    EXPECT_TRUE(p->CanCommitURL(renderer_b_id, filesystem_origin_b_url));
+    EXPECT_TRUE(p->CanRequestURL(renderer_b_id, origin_b_url));
+    EXPECT_TRUE(p->CanCommitURL(renderer_b_id, origin_b_url));
+    EXPECT_TRUE(p->CanRequestURL(renderer_b_id, origin_a_url));
+    EXPECT_FALSE(p->CanCommitURL(renderer_b_id, origin_a_url));
+  }
+
+  // Verify that GrantCommitURL() on opaque blob: and filesystem: URLs is a safe
+  // no-op that preserves opaque blob: allowance and opaque filesystem: denial.
+  {
+    const GURL opaque_blob_url("blob:null/some-guid");
+    const GURL opaque_filesystem_url(
+        "filesystem:chrome-error://chromewebdata/temporary/a.gif");
+    ASSERT_TRUE(url::Origin::Create(opaque_blob_url).opaque());
+    ASSERT_TRUE(url::Origin::Create(opaque_filesystem_url).opaque());
+
+    MockRenderProcessHost process(browser_context());
+    LockProcessIfNeeded(process.GetID(), browser_context());
+    const int renderer_id = process.GetDeprecatedID();
+
+    p->GrantCommitURL(renderer_id, opaque_blob_url);
+    p->GrantCommitURL(renderer_id, opaque_filesystem_url);
+
+    EXPECT_TRUE(p->CanRequestURL(renderer_id, opaque_blob_url));
+    EXPECT_TRUE(p->CanCommitURL(renderer_id, opaque_blob_url));
+    EXPECT_FALSE(p->CanRequestURL(renderer_id, opaque_filesystem_url));
+    EXPECT_FALSE(p->CanCommitURL(renderer_id, opaque_filesystem_url));
+  }
 }
 
 TEST_P(ChildProcessSecurityPolicyTest, AboutTest) {
