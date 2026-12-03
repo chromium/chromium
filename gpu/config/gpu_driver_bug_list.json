@@ -3428,6 +3428,22 @@
       "features": [
         "disable_dawn_vulkan_adapter_enumeration"
       ]
+    },
+    {
+      "id": 515,
+      "cr_bugs": [591583380],
+      "description": "Creating a texture with initial data is unreliable on Intel D3D11 drivers",
+      "os": {
+        "type": "win"
+      },
+      "vendor_id": "0x8086",
+      "intel_gpu_generation": {
+        "op": "<=",
+        "value": "12"
+      },
+      "features": [
+        "dont_use_d3d11_initial_data"
+      ]
     }
   ]
 }

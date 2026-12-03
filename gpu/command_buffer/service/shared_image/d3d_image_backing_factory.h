@@ -180,6 +180,9 @@ class GPU_GLES2_EXPORT D3DImageBackingFactory
   // True if using UpdateSubresource1() in UploadFromMemory() is allowed.
   const bool use_update_subresource1_;
 
+  // Gpu driver bug workarounds.
+  gpu::GpuDriverBugWorkarounds workarounds_;
+
   // Allow D3D factory for WebNN even if support is disabled.
   const bool enable_webnn_only_d3d_factory_ = false;
 };

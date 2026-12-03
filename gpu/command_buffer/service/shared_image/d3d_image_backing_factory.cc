@@ -318,6 +318,7 @@ D3DImageBackingFactory::D3DImageBackingFactory(
       angle_d3d11_device_(gl::QueryD3D11DeviceObjectFromANGLE()),
       gl_format_caps_(gl_format_caps),
       use_update_subresource1_(!workarounds.disable_d3d11_update_subresource1),
+      workarounds_(workarounds),
       enable_webnn_only_d3d_factory_(enable_webnn_only_d3d_factory) {
   CHECK(angle_d3d11_device_ || enable_webnn_only_d3d_factory)
       << "D3DImageBackingFactory requires a D3D11 device.";
@@ -820,9 +821,11 @@ std::unique_ptr<SharedImageBacking> D3DImageBackingFactory::CreateSharedImage(
       return nullptr;
     }
 
-    initial_data.pSysMem = pixel_data.data();
-    initial_data.SysMemPitch = format.BytesPerPixel() * size.width();
-    initial_data.SysMemSlicePitch = 0;
+    if (!workarounds_.dont_use_d3d11_initial_data) {
+      initial_data.pSysMem = pixel_data.data();
+      initial_data.SysMemPitch = format.BytesPerPixel() * size.width();
+      initial_data.SysMemSlicePitch = 0;
+    }
   }
 
   Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11_texture;
@@ -832,6 +835,15 @@ std::unique_ptr<SharedImageBacking> D3DImageBackingFactory::CreateSharedImage(
     LOG(ERROR) << "CreateTexture2D failed with size " << size.ToString()
                << " error " << std::hex << hr;
     return nullptr;
+  }
+
+  if (!pixel_data.empty() && workarounds_.dont_use_d3d11_initial_data) {
+    Microsoft::WRL::ComPtr<ID3D11DeviceContext> d3d11_context;
+    d3d11_device_->GetImmediateContext(&d3d11_context);
+    d3d11_context->UpdateSubresource(
+        d3d11_texture.Get(), 0, nullptr, pixel_data.data(),
+        static_cast<UINT>(format.BytesPerPixel() * size.width()),
+        static_cast<UINT>(format.EstimatedSizeInBytes(size)));
   }
 
   std::string debug_label = "D3DSharedImage_" + si_info.debug_label;

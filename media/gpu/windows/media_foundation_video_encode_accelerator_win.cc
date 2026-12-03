@@ -2268,20 +2268,36 @@ HRESULT MediaFoundationVideoEncodeAccelerator::PopulateInputSampleBuffer(
         .BindFlags = D3D11_BIND_VIDEO_ENCODER,
         .CPUAccessFlags = 0,
         .MiscFlags = 0};
-    D3D11_SUBRESOURCE_DATA init_data = {
-        .pSysMem = scoped_buffer.as_span().data(),
-        .SysMemPitch = static_cast<UINT>(dst_y_stride),
-        .SysMemSlicePitch = 0};
     ComD3D11Texture2D input_texture;
-    hr = dxgi_device_manager_->GetDevice()->CreateTexture2D(
-        &input_desc, &init_data, &input_texture);
-    RETURN_ON_HR_FAILURE(hr, "Failed to create input texture for frame", hr);
-    if (vendor_ == DriverVendor::kNvidia) {
-      // When passing an initialized texture to the Nvidia MFT, it may not
-      // "see" the data unless the device is flushed.
+    if (workarounds_.dont_use_d3d11_initial_data) {
+      // Workaround for Intel D3D11 drivers: create the texture without
+      // initial data and upload the frame contents afterwards.
+      hr = dxgi_device_manager_->GetDevice()->CreateTexture2D(
+          &input_desc, nullptr, &input_texture);
+      RETURN_ON_HR_FAILURE(hr, "Failed to create input texture for frame", hr);
       ComD3D11DeviceContext device_context;
       dxgi_device_manager_->GetDevice()->GetImmediateContext(&device_context);
+      device_context->UpdateSubresource(
+          input_texture.Get(), 0, nullptr, scoped_buffer.as_span().data(),
+          static_cast<UINT>(dst_y_stride), static_cast<UINT>(written_size));
+      // The upload is queued on the immediate context; flush it so the MFT
+      // sees the data when the sample is processed.
       device_context->Flush();
+    } else {
+      D3D11_SUBRESOURCE_DATA init_data = {
+          .pSysMem = scoped_buffer.as_span().data(),
+          .SysMemPitch = static_cast<UINT>(dst_y_stride),
+          .SysMemSlicePitch = 0};
+      hr = dxgi_device_manager_->GetDevice()->CreateTexture2D(
+          &input_desc, &init_data, &input_texture);
+      RETURN_ON_HR_FAILURE(hr, "Failed to create input texture for frame", hr);
+      if (vendor_ == DriverVendor::kNvidia) {
+        // When passing an initialized texture to the Nvidia MFT, it may not
+        // "see" the data unless the device is flushed.
+        ComD3D11DeviceContext device_context;
+        dxgi_device_manager_->GetDevice()->GetImmediateContext(&device_context);
+        device_context->Flush();
+      }
     }
     ComMFMediaBuffer input_texture_buffer;
     hr = MFCreateDXGISurfaceBuffer(__uuidof(ID3D11Texture2D),
