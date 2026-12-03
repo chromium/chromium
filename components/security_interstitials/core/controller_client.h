@@ -109,7 +109,9 @@ class ControllerClient {
   // commits.
   virtual void GoBackAfterNavigationCommitted() = 0;
 
-  // Close the error and proceed to the blocked page.
+  // Close the error and proceed to the blocked page. Implementations may
+  // synchronously destroy the interstitial page, this client, and any owning
+  // UI.
   virtual void Proceed() = 0;
 
   // Reload the blocked page to see if it succeeds now.
