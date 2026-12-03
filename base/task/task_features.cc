@@ -81,6 +81,4 @@ BASE_FEATURE_PARAM(TimeDelta,
 
 BASE_FEATURE(kInheritTaskImportanceByDefault, FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kAsyncThreadPoolInit, FEATURE_DISABLED_BY_DEFAULT);
-
 }  // namespace base

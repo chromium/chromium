@@ -330,11 +330,6 @@ public final class ProductionSupportedFlagList {
                 NetFeatures.ASYNC_QUIC_SESSION, "Enables asynchronous QUIC session creation"),
         Flag.baseFeature(NetFeatures.ASYNC_RETRY_ON_TOO_MANY_CONNECTION_ERRORS),
         Flag.baseFeature(
-                BaseFeatures.ASYNC_THREAD_POOL_INIT,
-                "When enabled, thread pool initialization creates various thread groups'"
-                        + " initial threads asynchronously on the service thread instead of"
-                        + " synchronously on UI thread."),
-        Flag.baseFeature(
                 MediaFeatures.AUDIO_RENDERER_MIXER_IMMEDIATE_PAUSE,
                 "Immediately pauses the underlying audio output stream on explicit media"
                         + " player pauses instead of waiting for the 10-second mixer pause delay."),
