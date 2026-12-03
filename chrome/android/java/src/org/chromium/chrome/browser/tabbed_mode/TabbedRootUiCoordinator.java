@@ -256,6 +256,7 @@ import org.chromium.chrome.browser.ui.actions.ActionUtils;
 import org.chromium.chrome.browser.ui.app_rating.AppRatingPromoController;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuBlocker;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuDelegate;
+import org.chromium.chrome.browser.ui.appmenu.AppMenuHandler;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarHostManager;
 import org.chromium.chrome.browser.ui.browser_window.ChromeAndroidTask;
@@ -306,7 +307,9 @@ import org.chromium.components.embedder_support.contextmenu.ContextMenuPopulator
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.FeatureConstants;
+import org.chromium.components.feature_engagement.FeatureProperties;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.feature_engagement.UiFormat;
 import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.signin.AccountManagerFacadeProvider;
 import org.chromium.components.signin.base.AccountInfo;
@@ -1939,33 +1942,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         } else {
             mToolbarButtonInProductHelpController.showColdStartIph();
             mReadLaterIphController.showColdStartIph();
-            String featureName = null;
-            int stringId = 0;
-            int menuId = 0;
-
-            if (MultiWindowUtils.shouldShowInstanceSwitcherIph()) {
-                featureName = FeatureConstants.INSTANCE_SWITCHER;
-                stringId = R.string.iph_instance_switcher_text;
-                menuId = R.id.manage_all_windows_menu_id;
-            } else if (MultiWindowUtils.shouldShowRecentTabsIph()) {
-                featureName = FeatureConstants.RECENT_TABS;
-                stringId = R.string.iph_recent_tabs_text;
-                menuId =
-                        TabbedAppMenuPropertiesDelegate.isSubmenusEnabled(mActivity)
-                                ? R.id.history_parent_menu_id
-                                : R.id.recent_tabs_menu_id;
-            }
-
-            if (featureName != null) {
-                MultiInstanceIphController.maybeShowInProductHelp(
-                        mActivity,
-                        profile,
-                        menuButtonView,
-                        mAppMenuCoordinator.getAppMenuHandler(),
-                        featureName,
-                        stringId,
-                        menuId);
-            }
+            maybeShowMultiInstanceIph(
+                    profile, menuButtonView, mAppMenuCoordinator.getAppMenuHandler());
 
             mDesktopSiteSettingsIphController =
                     DesktopSiteSettingsIphController.create(
@@ -2052,6 +2030,38 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                             mModalDialogManagerSupplier.get(),
                             mActivityLifecycleDispatcher);
         }
+    }
+
+    @VisibleForTesting
+    void maybeShowMultiInstanceIph(
+            Profile profile, View menuButtonView, AppMenuHandler appMenuHandler) {
+        if (mActivity.isFinishing() || mActivity.isDestroyed()) return;
+        boolean useRecentTabs = MultiWindowUtils.isWindowManagerDeprecated();
+        String featureName =
+                useRecentTabs ? FeatureConstants.RECENT_TABS : FeatureConstants.INSTANCE_SWITCHER;
+        // initializeIph() already waits on mTrackerInitializedOneshotSupplier.
+        Tracker tracker = TrackerFactory.getTrackerForProfile(profile);
+        // UiFormat.UNKNOWN applies no cooldown group, so this pre-check is never stricter than
+        // UserEducationHelper#showIph().
+        if (!tracker.wouldTriggerHelpUi(featureName, new FeatureProperties(UiFormat.UNKNOWN))) {
+            return;
+        }
+        int stringId;
+        int menuId;
+        if (useRecentTabs) {
+            if (!MultiWindowUtils.shouldShowRecentTabsIph()) return;
+            stringId = R.string.iph_recent_tabs_text;
+            menuId =
+                    TabbedAppMenuPropertiesDelegate.isSubmenusEnabled(mActivity)
+                            ? R.id.history_parent_menu_id
+                            : R.id.recent_tabs_menu_id;
+        } else {
+            if (!MultiWindowUtils.shouldShowInstanceSwitcherIph()) return;
+            stringId = R.string.iph_instance_switcher_text;
+            menuId = R.id.manage_all_windows_menu_id;
+        }
+        MultiInstanceIphController.maybeShowInProductHelp(
+                mActivity, profile, menuButtonView, appMenuHandler, featureName, stringId, menuId);
     }
 
     private void updateTopControlsHeight() {

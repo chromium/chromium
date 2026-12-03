@@ -593,7 +593,11 @@ public class MultiWindowUtils implements ActivityStateListener {
         return count;
     }
 
-    /* package */ static boolean isWindowManagerDeprecated() {
+    /**
+     * Returns whether the in-app window manager is deprecated and closed windows are surfaced in
+     * Recent Tabs instead.
+     */
+    public static boolean isWindowManagerDeprecated() {
         return ChromeFeatureList.isEnabled(ChromeFeatureList.IN_APP_WINDOW_MANAGER_DEPRECATION)
                 || DeviceInfo.isDesktop();
     }
