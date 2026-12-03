@@ -78,7 +78,8 @@ class WebDataRequest {
   // not this request is active (non-nullptr => active).
   std::atomic<WebDataRequestManager*> atomic_manager_;
 
-  // The originator of the service request.
+  // The originator of the service request. Invoked and destroyed on
+  // `task_runner_` if non-null.
   WebDataServiceRequestCallback consumer_;
 
   // Identifier for this request.
