@@ -66,6 +66,7 @@
 #include "third_party/blink/renderer/modules/speech/speech_recognition_phrase.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_source.h"
@@ -154,9 +155,73 @@ media::mojom::blink::SpeechRecognitionQuality SpeechRecognitionQualityToMojom(
   }
   NOTREACHED();
 }
+
+bool IsMediaStreamTrackEnded(blink::MediaStreamTrack* track) {
+  return track->Ended() ||
+         track->GetReadyState() == blink::MediaStreamSource::kReadyStateEnded ||
+         track->Component()->GetReadyState() ==
+             blink::MediaStreamSource::kReadyStateEnded;
+}
+
+// Only observe a live cross-frame track context; same-frame teardown is
+// handled by `SpeechRecognition::ContextDestroyed()`.
+blink::ExecutionContext* TrackContextToObserve(
+    blink::SpeechRecognition* recognition,
+    blink::MediaStreamTrack* track) {
+  blink::ExecutionContext* track_context = track->GetExecutionContext();
+  if (!track_context || track_context->IsContextDestroyed() ||
+      track_context == recognition->GetExecutionContext()) {
+    return nullptr;
+  }
+  return track_context;
+}
 }  // namespace
 
 namespace blink {
+
+// Observes the input track for one session. `MediaStreamTrack` has no
+// `RemoveObserver()`, so `Disconnect()` makes a stale observer inert.
+class SpeechRecognition::TrackObserver final
+    : public GarbageCollected<TrackObserver>,
+      public MediaStreamTrack::Observer,
+      public ExecutionContextLifecycleObserver {
+ public:
+  TrackObserver(SpeechRecognition* recognition, MediaStreamTrack* track)
+      : ExecutionContextLifecycleObserver(
+            TrackContextToObserve(recognition, track)),
+        recognition_(recognition),
+        track_(track) {}
+
+  void Disconnect() {
+    recognition_ = nullptr;
+    track_ = nullptr;
+  }
+
+  void TrackChangedState() override {
+    if (recognition_ && track_ && IsMediaStreamTrackEnded(track_.Get())) {
+      recognition_->ScheduleStopForEndedTrack(this);
+    }
+  }
+
+  // Destroying a track's context ends it without `TrackChangedState()`, so a
+  // cross-frame track's context is observed too.
+  void ContextDestroyed() override {
+    if (recognition_) {
+      recognition_->ScheduleStopForEndedTrack(this);
+    }
+  }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(recognition_);
+    visitor->Trace(track_);
+    MediaStreamTrack::Observer::Trace(visitor);
+    ExecutionContextLifecycleObserver::Trace(visitor);
+  }
+
+ private:
+  WeakMember<SpeechRecognition> recognition_;
+  WeakMember<MediaStreamTrack> track_;
+};
 
 SpeechRecognition* SpeechRecognition::Create(ExecutionContext* context) {
   return MakeGarbageCollected<SpeechRecognition>(To<LocalDOMWindow>(context));
@@ -187,11 +252,7 @@ void SpeechRecognition::start(MediaStreamTrack* media_stream_track,
                               ExceptionState& exception_state) {
   DCHECK(media_stream_track && media_stream_track->Component());
 
-  if (media_stream_track->Ended() ||
-      media_stream_track->GetReadyState() ==
-          MediaStreamSource::kReadyStateEnded ||
-      media_stream_track->Component()->GetReadyState() ==
-          MediaStreamSource::kReadyStateEnded ||
+  if (IsMediaStreamTrackEnded(media_stream_track) ||
       media_stream_track->Component()->GetSourceType() !=
           MediaStreamSource::kTypeAudio) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
@@ -635,6 +696,10 @@ void SpeechRecognition::AudioEnded() {
 }
 
 void SpeechRecognition::ResetAudioSink() {
+  if (track_observer_) {
+    track_observer_->Disconnect();
+    track_observer_ = nullptr;
+  }
   if (audio_sink_) {
     // WebMediaStreamAudioSink is part of the Blink public API, so it expects a
     // WebMediaStreamTrack wrapper rather than the internal MediaStreamComponent
@@ -757,6 +822,29 @@ void SpeechRecognition::OnConnectionError() {
   Ended();
 }
 
+void SpeechRecognition::ScheduleStopForEndedTrack(TrackObserver* observer) {
+  // `track_observer_` is cleared on stop, abort, end, and context destruction.
+  DCHECK(observer);
+  if (observer != track_observer_.Get()) {
+    return;
+  }
+
+  // Defer stopping so observer callbacks stay re-entrancy safe and
+  // same-task `stop()`/`abort()` calls still take precedence.
+  GetExecutionContext()
+      ->GetTaskRunner(TaskType::kMiscPlatformAPI)
+      ->PostTask(FROM_HERE, BindOnce(&SpeechRecognition::OnTrackEnded,
+                                     WrapWeakPersistent(this),
+                                     WrapWeakPersistent(observer)));
+}
+
+void SpeechRecognition::OnTrackEnded(TrackObserver* observer) {
+  if (!observer || observer != track_observer_.Get()) {
+    return;
+  }
+  stopFunction();
+}
+
 void SpeechRecognition::CheckAvailabilityAndStart(
     ExceptionState* exception_state,
     MediaStreamTrack* media_stream_track) {
@@ -853,12 +941,22 @@ void SpeechRecognition::StartInternal(MediaStreamTrack* media_stream_track) {
   audio_start_ticks_ = base::TimeTicks();
   started_ = true;
   stopping_ = false;
-  stream_track_ = media_stream_track;
+  stream_track_ = nullptr;
 
   auto task_runner =
       GetExecutionContext()->GetTaskRunner(TaskType::kMiscPlatformAPI);
   if (RuntimeEnabledFeatures::MediaStreamTrackWebSpeechEnabled() &&
-      stream_track_) {
+      media_stream_track) {
+    if (IsMediaStreamTrackEnded(media_stream_track)) {
+      // The track ended while `start()` was deferred. Match `stopFunction()`
+      // before capture: `stopping_` makes `stop()`/`abort()` no-ops until end.
+      stopping_ = true;
+      task_runner->PostTask(FROM_HERE, BindOnce(&SpeechRecognition::Ended,
+                                                WrapWeakPersistent(this)));
+      return;
+    }
+
+    stream_track_ = media_stream_track;
     SpeechRecognitionMediaStreamAudioSink* sink =
         MakeGarbageCollected<SpeechRecognitionMediaStreamAudioSink>(
             GetExecutionContext(),
@@ -869,6 +967,9 @@ void SpeechRecognition::StartInternal(MediaStreamTrack* media_stream_track) {
         sink, WebMediaStreamTrack(stream_track_->Component()));
     stream_track_->RegisterSink(sink);
     audio_sink_ = sink;
+    track_observer_ =
+        MakeGarbageCollected<TrackObserver>(this, stream_track_.Get());
+    stream_track_->AddObserver(track_observer_.Get());
   } else {
     StartController(session_.BindNewPipeAndPassReceiver(task_runner));
   }
@@ -934,6 +1035,7 @@ SpeechRecognition::~SpeechRecognition() = default;
 void SpeechRecognition::Trace(Visitor* visitor) const {
   visitor->Trace(stream_track_);
   visitor->Trace(audio_sink_);
+  visitor->Trace(track_observer_);
   visitor->Trace(grammars_);
   visitor->Trace(phrases_);
   visitor->Trace(controller_);

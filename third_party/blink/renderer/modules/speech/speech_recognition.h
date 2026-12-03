@@ -163,6 +163,8 @@ class MODULES_EXPORT SpeechRecognition final
   void Trace(Visitor*) const override;
 
  private:
+  class TrackObserver;
+
   static void OnPhrasesSet(GarbageCollectedMixin*,
                            ScriptState*,
                            V8ObservableArraySpeechRecognitionPhrase&,
@@ -174,6 +176,8 @@ class MODULES_EXPORT SpeechRecognition final
                               uint32_t);
 
   void OnConnectionError();
+  void ScheduleStopForEndedTrack(TrackObserver* observer);
+  void OnTrackEnded(TrackObserver* observer);
   void SchedulePhrasesUpdate();
   void CheckAvailabilityAndStart(ExceptionState* exception_state,
                                  MediaStreamTrack* media_stream_track);
@@ -189,6 +193,7 @@ class MODULES_EXPORT SpeechRecognition final
 
   Member<MediaStreamTrack> stream_track_;
   Member<SpeechRecognitionMediaStreamAudioSink> audio_sink_;
+  Member<TrackObserver> track_observer_;
   Member<SpeechGrammarList> grammars_;
   Member<V8ObservableArraySpeechRecognitionPhrase> phrases_;
   String lang_;

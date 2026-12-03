@@ -8,20 +8,30 @@
 #include <optional>
 #include <utility>
 
+#include "base/check.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
+#include "media/base/audio_bus.h"
+#include "media/base/audio_glitch_info.h"
+#include "media/base/audio_parameters.h"
+#include "media/base/channel_layout.h"
 #include "media/base/media_switches.h"
+#include "media/mojo/mojom/speech_recognition_audio_forwarder.mojom-blink.h"
+#include "media/mojo/mojom/speech_recognition_recognition_context.mojom-blink.h"
 #include "media/mojo/mojom/speech_recognition_result.mojom-blink.h"
 #include "media/mojo/mojom/speech_recognizer.mojom-blink.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/message_pipe.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+#include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_speech_recognition_options.h"
@@ -30,7 +40,9 @@
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/modules/mediastream/media_stream_track_impl.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream_video_track.h"
 #include "third_party/blink/renderer/modules/mediastream/mock_media_stream_track.h"
 #include "third_party/blink/renderer/modules/mediastream/mock_media_stream_video_source.h"
@@ -39,6 +51,9 @@
 #include "third_party/blink/renderer/modules/speech/speech_recognition_result.h"
 #include "third_party/blink/renderer/modules/speech/speech_recognition_result_list.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/mediastream/media_stream_audio_source.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_audio_track.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_component_impl.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_source.h"
@@ -143,6 +158,129 @@ class ScopedFakeOnDeviceSpeechRecognition {
   const BrowserInterfaceBrokerProxy* broker_;
 };
 
+// Fake recognizer; `StopCapture()`/`Abort()` immediately notify `Ended()`.
+class FakeSpeechRecognizer final
+    : public media::mojom::blink::SpeechRecognizer,
+      public media::mojom::blink::SpeechRecognitionSession {
+ public:
+  void Bind(mojo::ScopedMessagePipeHandle handle) {
+    receivers_.Add(this,
+                   mojo::PendingReceiver<media::mojom::blink::SpeechRecognizer>(
+                       std::move(handle)));
+  }
+
+  int start_count() const { return start_count_; }
+  int stop_capture_count() const { return stop_capture_count_; }
+  int abort_count() const { return abort_count_; }
+
+  // media::mojom::blink::SpeechRecognizer:
+  void Start(media::mojom::blink::StartSpeechRecognitionRequestParamsPtr params)
+      override {
+    ++start_count_;
+    session_receiver_.reset();
+    client_.reset();
+    session_receiver_.Bind(std::move(params->session_receiver));
+    client_.Bind(std::move(params->client));
+    audio_forwarder_ = std::move(params->audio_forwarder);
+  }
+
+  // media::mojom::blink::SpeechRecognitionSession:
+  void Abort() override {
+    ++abort_count_;
+    if (client_.is_bound()) {
+      client_->Ended();
+    }
+  }
+
+  void StopCapture() override {
+    ++stop_capture_count_;
+    if (client_.is_bound()) {
+      client_->Ended();
+    }
+  }
+
+  void UpdateRecognitionContext(
+      media::mojom::blink::SpeechRecognitionRecognitionContextPtr) override {}
+
+ private:
+  int start_count_ = 0;
+  int stop_capture_count_ = 0;
+  int abort_count_ = 0;
+  mojo::ReceiverSet<media::mojom::blink::SpeechRecognizer> receivers_;
+  mojo::Receiver<media::mojom::blink::SpeechRecognitionSession>
+      session_receiver_{this};
+  mojo::Remote<media::mojom::blink::SpeechRecognitionSessionClient> client_;
+  mojo::PendingReceiver<media::mojom::blink::SpeechRecognitionAudioForwarder>
+      audio_forwarder_;
+};
+
+// Registers `fake` with the browser interface broker until destruction.
+class ScopedFakeSpeechRecognizer {
+  STACK_ALLOCATED();
+
+ public:
+  ScopedFakeSpeechRecognizer(V8TestingScope& scope, FakeSpeechRecognizer* fake)
+      : broker_(&scope.GetWindow().GetBrowserInterfaceBroker()) {
+    CHECK(broker_->SetBinderForTesting(
+        media::mojom::blink::SpeechRecognizer::Name_,
+        BindRepeating(&FakeSpeechRecognizer::Bind, Unretained(fake))))
+        << "A binder for SpeechRecognizer is already registered; "
+           "SetBinderForTesting() does not overwrite existing entries.";
+  }
+
+  ScopedFakeSpeechRecognizer(const ScopedFakeSpeechRecognizer&) = delete;
+  ScopedFakeSpeechRecognizer& operator=(const ScopedFakeSpeechRecognizer&) =
+      delete;
+
+  ~ScopedFakeSpeechRecognizer() {
+    broker_->SetBinderForTesting(media::mojom::blink::SpeechRecognizer::Name_,
+                                 {});
+  }
+
+ private:
+  const BrowserInterfaceBrokerProxy* broker_;
+};
+
+class FakeMediaStreamAudioSource final : public MediaStreamAudioSource {
+ public:
+  FakeMediaStreamAudioSource()
+      : MediaStreamAudioSource(scheduler::GetSingleThreadTaskRunnerForTesting(),
+                               /*is_local_source=*/true) {}
+
+  void DeliverAudio() {
+    const media::AudioParameters params(
+        media::AudioParameters::AUDIO_PCM_LINEAR,
+        media::ChannelLayoutConfig::Mono(), /*sample_rate=*/16000,
+        /*frames_per_buffer=*/160);
+    SetFormat(params);
+    auto bus = media::AudioBus::Create(params);
+    bus->Zero();
+    DeliverDataToTracks(*bus, base::TimeTicks::Now(), {});
+  }
+};
+
+class AbortRecognitionListener final : public NativeEventListener {
+ public:
+  explicit AbortRecognitionListener(SpeechRecognition* recognition)
+      : recognition_(recognition) {}
+
+  void Invoke(ExecutionContext*, Event*) override {
+    ++count_;
+    recognition_->abort();
+  }
+
+  int count() const { return count_; }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(recognition_);
+    NativeEventListener::Trace(visitor);
+  }
+
+ private:
+  Member<SpeechRecognition> recognition_;
+  int count_ = 0;
+};
+
 // Counts the number of times an event is dispatched.
 class EventCounter final : public NativeEventListener {
  public:
@@ -221,6 +359,34 @@ class SpeechRecognitionTest : public PageTestBase {
     track->SetEnded(track_ready_state == MediaStreamSource::kReadyStateEnded);
     return track;
   }
+
+  struct RealAudioTrack {
+    STACK_ALLOCATED();
+
+   public:
+    MediaStreamTrackImpl* track = nullptr;
+    MediaStreamSource* source = nullptr;
+    FakeMediaStreamAudioSource* platform_source = nullptr;
+  };
+
+  RealAudioTrack CreateRealAudioTrack(ExecutionContext* context) {
+    auto platform_source = std::make_unique<FakeMediaStreamAudioSource>();
+    FakeMediaStreamAudioSource* platform_source_ptr = platform_source.get();
+    auto* source = MakeGarbageCollected<MediaStreamSource>(
+        "id", MediaStreamSource::kTypeAudio, "name", /*remote=*/false,
+        std::move(platform_source));
+    auto* component = MakeGarbageCollected<MediaStreamComponentImpl>(
+        source,
+        std::make_unique<MediaStreamAudioTrack>(/*is_local_track=*/true));
+    CHECK(platform_source_ptr->ConnectToInitializedTrack(component));
+    auto* track =
+        MakeGarbageCollected<MediaStreamTrackImpl>(context, component);
+    RealAudioTrack result;
+    result.track = track;
+    result.source = source;
+    result.platform_source = platform_source_ptr;
+    return result;
+  }
 };
 
 TEST_F(SpeechRecognitionTest, MediaStreamTrackAudioSinkCleanup) {
@@ -238,6 +404,7 @@ TEST_F(SpeechRecognitionTest, MediaStreamTrackAudioSinkCleanup) {
   speech_recognition->addEventListener(event_type_names::kError, error_counter);
 
   EXPECT_CALL(*track, RegisterSink(testing::_)).Times(1);
+  EXPECT_CALL(*track, AddObserver(testing::_)).Times(1);
   EXPECT_CALL(*track, UnregisterSink(testing::_)).Times(1);
 
   speech_recognition->start(track, scope.GetExceptionState());
@@ -270,6 +437,7 @@ TEST_F(SpeechRecognitionTest, StartWithMutedMediaStreamTrackSucceeds) {
   speech_recognition->addEventListener(event_type_names::kError, error_counter);
 
   EXPECT_CALL(*track, RegisterSink(testing::_)).Times(1);
+  EXPECT_CALL(*track, AddObserver(testing::_)).Times(1);
   EXPECT_CALL(*track, UnregisterSink(testing::_)).Times(1);
 
   speech_recognition->start(track, scope.GetExceptionState());
@@ -303,6 +471,7 @@ TEST_F(SpeechRecognitionTest,
   speech_recognition->addEventListener(event_type_names::kError, error_counter);
 
   EXPECT_CALL(*track, RegisterSink(testing::_)).Times(2);
+  EXPECT_CALL(*track, AddObserver(testing::_)).Times(2);
   EXPECT_CALL(*track, UnregisterSink(testing::_)).Times(2);
 
   speech_recognition->start(track, scope.GetExceptionState());
@@ -354,8 +523,10 @@ TEST_F(SpeechRecognitionTest,
   auto* speech_recognition = SpeechRecognition::Create(window);
 
   EXPECT_CALL(*track1, RegisterSink(testing::_)).Times(1);
+  EXPECT_CALL(*track1, AddObserver(testing::_)).Times(1);
   EXPECT_CALL(*track1, UnregisterSink(testing::_)).Times(1);
   EXPECT_CALL(*track2, RegisterSink(testing::_)).Times(0);
+  EXPECT_CALL(*track2, AddObserver(testing::_)).Times(0);
   EXPECT_CALL(*track2, UnregisterSink(testing::_)).Times(0);
 
   speech_recognition->start(track1, scope.GetExceptionState());
@@ -391,6 +562,7 @@ TEST_F(SpeechRecognitionTest,
   auto* speech_recognition = SpeechRecognition::Create(window);
 
   EXPECT_CALL(*track, RegisterSink(testing::_)).Times(1);
+  EXPECT_CALL(*track, AddObserver(testing::_)).Times(1);
   EXPECT_CALL(*track, UnregisterSink(testing::_)).Times(1);
 
   speech_recognition->start(track, scope.GetExceptionState());
@@ -516,6 +688,241 @@ TEST_F(SpeechRecognitionTest, StartWithVideoMediaStreamTrackThrows) {
 
   testing::Mock::VerifyAndClearExpectations(track);
   testing::Mock::AllowLeak(track);
+}
+
+TEST_F(SpeechRecognitionTest, ActiveSessionStopsWhenTrackSourceEnds) {
+  ScopedMediaStreamTrackWebSpeechForTest media_stream_track_web_speech(true);
+
+  FakeSpeechRecognizer fake_recognizer;
+  V8TestingScope scope;
+  ScopedFakeSpeechRecognizer scoped_recognizer(scope, &fake_recognizer);
+  LocalDOMWindow* window = &scope.GetWindow();
+
+  RealAudioTrack real_track = CreateRealAudioTrack(window);
+  Persistent<SpeechRecognition> speech_recognition =
+      SpeechRecognition::Create(window);
+  Persistent<EventCounter> end_counter = MakeGarbageCollected<EventCounter>();
+  Persistent<EventCounter> error_counter = MakeGarbageCollected<EventCounter>();
+  speech_recognition->addEventListener(event_type_names::kEnd,
+                                       end_counter.Get());
+  speech_recognition->addEventListener(event_type_names::kError,
+                                       error_counter.Get());
+
+  speech_recognition->start(real_track.track, scope.GetExceptionState());
+  ASSERT_FALSE(scope.GetExceptionState().HadException());
+  real_track.platform_source->DeliverAudio();
+  test::RunPendingTasks();
+  ASSERT_EQ(fake_recognizer.start_count(), 1);
+
+  // Muting, unmuting, and disabling must not end the session.
+  real_track.source->SetReadyState(MediaStreamSource::kReadyStateMuted);
+  test::RunPendingTasks();
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 0);
+  EXPECT_EQ(end_counter->count(), 0);
+  EXPECT_TRUE(speech_recognition->HasPendingActivity());
+
+  real_track.source->SetReadyState(MediaStreamSource::kReadyStateLive);
+  test::RunPendingTasks();
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 0);
+  EXPECT_EQ(end_counter->count(), 0);
+
+  real_track.track->setEnabled(false);
+  test::RunPendingTasks();
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 0);
+  EXPECT_EQ(end_counter->count(), 0);
+  EXPECT_TRUE(speech_recognition->HasPendingActivity());
+
+  real_track.platform_source->StopSource();
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 0);
+  EXPECT_EQ(end_counter->count(), 0);
+  EXPECT_TRUE(speech_recognition->HasPendingActivity());
+
+  test::RunPendingTasks();
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 1);
+  EXPECT_EQ(fake_recognizer.abort_count(), 0);
+  EXPECT_EQ(end_counter->count(), 1);
+  EXPECT_EQ(error_counter->count(), 0);
+  EXPECT_FALSE(speech_recognition->HasPendingActivity());
+
+  // Destroying a cross-frame track's ExecutionContext also ends the session.
+  auto other_page = std::make_unique<DummyPageHolder>();
+  RealAudioTrack cross_frame_track =
+      CreateRealAudioTrack(other_page->GetFrame().DomWindow());
+  speech_recognition->start(cross_frame_track.track, scope.GetExceptionState());
+  ASSERT_FALSE(scope.GetExceptionState().HadException());
+  cross_frame_track.platform_source->DeliverAudio();
+  test::RunPendingTasks();
+  ASSERT_EQ(fake_recognizer.start_count(), 2);
+
+  other_page.reset();
+  // Collecting the destroyed context makes `Ended()` revert to false; the
+  // queued stop must still run without re-checking the track.
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 1);
+  EXPECT_EQ(end_counter->count(), 1);
+
+  test::RunPendingTasks();
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 2);
+  EXPECT_EQ(fake_recognizer.abort_count(), 0);
+  EXPECT_EQ(end_counter->count(), 2);
+  EXPECT_EQ(error_counter->count(), 0);
+  EXPECT_FALSE(speech_recognition->HasPendingActivity());
+}
+
+TEST_F(SpeechRecognitionTest, SessionEndsWhenTrackStopped) {
+  ScopedMediaStreamTrackWebSpeechForTest media_stream_track_web_speech(true);
+
+  FakeSpeechRecognizer fake_recognizer;
+  V8TestingScope scope;
+  ScopedFakeSpeechRecognizer scoped_recognizer(scope, &fake_recognizer);
+  LocalDOMWindow* window = &scope.GetWindow();
+
+  RealAudioTrack active_track = CreateRealAudioTrack(window);
+  auto* speech_recognition = SpeechRecognition::Create(window);
+  auto* end_counter = MakeGarbageCollected<EventCounter>();
+  auto* error_counter = MakeGarbageCollected<EventCounter>();
+  speech_recognition->addEventListener(event_type_names::kEnd, end_counter);
+  speech_recognition->addEventListener(event_type_names::kError, error_counter);
+
+  speech_recognition->start(active_track.track, scope.GetExceptionState());
+  ASSERT_FALSE(scope.GetExceptionState().HadException());
+  active_track.platform_source->DeliverAudio();
+  test::RunPendingTasks();
+  ASSERT_EQ(fake_recognizer.start_count(), 1);
+
+  active_track.track->stopTrack(window);
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 0);
+  EXPECT_EQ(end_counter->count(), 0);
+  EXPECT_TRUE(speech_recognition->HasPendingActivity());
+
+  test::RunPendingTasks();
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 1);
+  EXPECT_EQ(fake_recognizer.abort_count(), 0);
+  EXPECT_EQ(end_counter->count(), 1);
+  EXPECT_EQ(error_counter->count(), 0);
+  EXPECT_FALSE(speech_recognition->HasPendingActivity());
+
+  // Stopping a track before any audio buffer arrives ends locally without
+  // starting the recognizer.
+  RealAudioTrack silent_track = CreateRealAudioTrack(window);
+  speech_recognition->start(silent_track.track, scope.GetExceptionState());
+  ASSERT_FALSE(scope.GetExceptionState().HadException());
+
+  silent_track.track->stopTrack(window);
+  EXPECT_EQ(end_counter->count(), 1);
+  EXPECT_TRUE(speech_recognition->HasPendingActivity());
+
+  test::RunPendingTasks();
+  EXPECT_EQ(fake_recognizer.start_count(), 1);
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 1);
+  EXPECT_EQ(end_counter->count(), 2);
+  EXPECT_EQ(error_counter->count(), 0);
+  EXPECT_FALSE(speech_recognition->HasPendingActivity());
+
+  // A queued `OnTrackEnded()` from a previous track must not stop a new
+  // session started after an intervening `Ended()`.
+  RealAudioTrack stale_track = CreateRealAudioTrack(window);
+  RealAudioTrack replacement_track = CreateRealAudioTrack(window);
+  speech_recognition->start(stale_track.track, scope.GetExceptionState());
+  ASSERT_FALSE(scope.GetExceptionState().HadException());
+  stale_track.platform_source->DeliverAudio();
+  test::RunPendingTasks();
+  ASSERT_EQ(fake_recognizer.start_count(), 2);
+
+  stale_track.track->stopTrack(window);
+  speech_recognition->Ended();
+  EXPECT_EQ(end_counter->count(), 3);
+  EXPECT_FALSE(speech_recognition->HasPendingActivity());
+
+  speech_recognition->start(replacement_track.track, scope.GetExceptionState());
+  ASSERT_FALSE(scope.GetExceptionState().HadException());
+  replacement_track.platform_source->DeliverAudio();
+  test::RunPendingTasks();
+  EXPECT_EQ(fake_recognizer.start_count(), 3);
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 1);
+  EXPECT_EQ(fake_recognizer.abort_count(), 0);
+  EXPECT_EQ(end_counter->count(), 3);
+  EXPECT_EQ(error_counter->count(), 0);
+  EXPECT_TRUE(speech_recognition->HasPendingActivity());
+
+  replacement_track.track->stopTrack(window);
+  test::RunPendingTasks();
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 2);
+  EXPECT_EQ(fake_recognizer.abort_count(), 0);
+  EXPECT_EQ(end_counter->count(), 4);
+  EXPECT_EQ(error_counter->count(), 0);
+  EXPECT_FALSE(speech_recognition->HasPendingActivity());
+}
+
+TEST_F(SpeechRecognitionTest, AbortInTrackEndedListenerWinsOverImplicitStop) {
+  ScopedMediaStreamTrackWebSpeechForTest media_stream_track_web_speech(true);
+
+  FakeSpeechRecognizer fake_recognizer;
+  V8TestingScope scope;
+  ScopedFakeSpeechRecognizer scoped_recognizer(scope, &fake_recognizer);
+  LocalDOMWindow* window = &scope.GetWindow();
+
+  RealAudioTrack real_track = CreateRealAudioTrack(window);
+  auto* speech_recognition = SpeechRecognition::Create(window);
+  auto* end_counter = MakeGarbageCollected<EventCounter>();
+  auto* error_counter = MakeGarbageCollected<EventCounter>();
+  auto* abort_listener =
+      MakeGarbageCollected<AbortRecognitionListener>(speech_recognition);
+  speech_recognition->addEventListener(event_type_names::kEnd, end_counter);
+  speech_recognition->addEventListener(event_type_names::kError, error_counter);
+  real_track.track->addEventListener(event_type_names::kEnded, abort_listener);
+
+  speech_recognition->start(real_track.track, scope.GetExceptionState());
+  ASSERT_FALSE(scope.GetExceptionState().HadException());
+  real_track.platform_source->DeliverAudio();
+  test::RunPendingTasks();
+  ASSERT_EQ(fake_recognizer.start_count(), 1);
+
+  real_track.platform_source->StopSource();
+  EXPECT_EQ(abort_listener->count(), 1);
+  EXPECT_EQ(end_counter->count(), 0);
+
+  test::RunPendingTasks();
+  EXPECT_EQ(fake_recognizer.abort_count(), 1);
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 0);
+  EXPECT_EQ(end_counter->count(), 1);
+  EXPECT_EQ(error_counter->count(), 0);
+  EXPECT_FALSE(speech_recognition->HasPendingActivity());
+}
+
+TEST_F(SpeechRecognitionTest, TrackEndedDuringAvailabilityCheckEndsCleanly) {
+  ScopedMediaStreamTrackWebSpeechForTest media_stream_track_web_speech(true);
+
+  FakeOnDeviceSpeechRecognition fake_on_device(AvailabilityStatus::kAvailable);
+  FakeSpeechRecognizer fake_recognizer;
+  V8TestingScope scope(KURL("https://example.com/"));
+  ScopedFakeOnDeviceSpeechRecognition scoped_on_device(scope, &fake_on_device);
+  ScopedFakeSpeechRecognizer scoped_recognizer(scope, &fake_recognizer);
+  LocalDOMWindow* window = &scope.GetWindow();
+
+  RealAudioTrack real_track = CreateRealAudioTrack(window);
+  auto* speech_recognition = SpeechRecognition::Create(window);
+  auto* end_counter = MakeGarbageCollected<EventCounter>();
+  auto* error_counter = MakeGarbageCollected<EventCounter>();
+  speech_recognition->addEventListener(event_type_names::kEnd, end_counter);
+  speech_recognition->addEventListener(event_type_names::kError, error_counter);
+  speech_recognition->setProcessLocally(true);
+  speech_recognition->setLang("en-US");
+
+  speech_recognition->start(real_track.track, scope.GetExceptionState());
+  ASSERT_FALSE(scope.GetExceptionState().HadException());
+  EXPECT_FALSE(speech_recognition->HasPendingActivity());
+
+  // End the track before the async availability check completes.
+  real_track.platform_source->StopSource();
+  EXPECT_EQ(end_counter->count(), 0);
+
+  test::RunPendingTasks();
+  EXPECT_EQ(fake_recognizer.start_count(), 0);
+  EXPECT_EQ(fake_recognizer.stop_capture_count(), 0);
+  EXPECT_EQ(end_counter->count(), 1);
+  EXPECT_EQ(error_counter->count(), 0);
+  EXPECT_FALSE(speech_recognition->HasPendingActivity());
 }
 
 // Tests user activation requirements for SpeechRecognition.install().
