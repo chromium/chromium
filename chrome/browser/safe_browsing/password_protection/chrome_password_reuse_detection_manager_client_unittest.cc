@@ -8,6 +8,8 @@
 #include <string>
 #include <utility>
 
+#include "base/functional/callback_helpers.h"
+#include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "build/build_config.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
@@ -78,12 +80,25 @@ class MockChromePasswordReuseDetectionManagerClient
       content::WebContents* web_contents,
       signin::IdentityManager* identity_manager = nullptr,
       password_manager::PasswordManagerClient* password_manager_client =
-          nullptr)
+          nullptr,
+      safe_browsing::PasswordProtectionService* password_protection_service =
+          nullptr,
+      base::OnceClosure on_destroyed = base::DoNothing())
       : ChromePasswordReuseDetectionManagerClient(web_contents,
                                                   identity_manager),
-        password_manager_client_(password_manager_client) {
-    password_protection_service_ =
-        std::make_unique<safe_browsing::MockPasswordProtectionService>();
+        password_protection_service_override_(password_protection_service),
+        password_manager_client_(password_manager_client),
+        on_destroyed_(std::move(on_destroyed)) {
+    if (!password_protection_service_override_) {
+      password_protection_service_ =
+          std::make_unique<safe_browsing::MockPasswordProtectionService>();
+    }
+  }
+
+  ~MockChromePasswordReuseDetectionManagerClient() override {
+    if (on_destroyed_) {
+      std::move(on_destroyed_).Run();
+    }
   }
 
   MockChromePasswordReuseDetectionManagerClient(
@@ -93,7 +108,9 @@ class MockChromePasswordReuseDetectionManagerClient
 
   safe_browsing::PasswordProtectionService* GetPasswordProtectionService()
       const override {
-    return password_protection_service_.get();
+    return password_protection_service_override_
+               ? password_protection_service_override_.get()
+               : password_protection_service_.get();
   }
 
   safe_browsing::MockPasswordProtectionService* password_protection_service() {
@@ -108,7 +125,10 @@ class MockChromePasswordReuseDetectionManagerClient
  private:
   std::unique_ptr<safe_browsing::MockPasswordProtectionService>
       password_protection_service_;
+  raw_ptr<safe_browsing::PasswordProtectionService>
+      password_protection_service_override_;
   raw_ptr<password_manager::PasswordManagerClient> password_manager_client_;
+  base::OnceClosure on_destroyed_;
 };
 
 class ChromePasswordReuseDetectionManagerClientTest
@@ -205,4 +225,40 @@ TEST_F(ChromePasswordReuseDetectionManagerClientTest,
     EXPECT_EQ(test.expected_result,
               client->IsHistorySyncAccountEmail(test.input_username));
   }
+}
+
+TEST_F(ChromePasswordReuseDetectionManagerClientTest,
+       CheckProtectedPasswordEntryHandlesWebContentsDestruction) {
+  safe_browsing::MockPasswordProtectionService mock_pps;
+  bool client_destroyed = false;
+
+  auto owned_client =
+      std::make_unique<MockChromePasswordReuseDetectionManagerClient>(
+          web_contents(), /*identity_manager=*/nullptr,
+          /*password_manager_client=*/nullptr, &mock_pps,
+          base::BindLambdaForTesting([&]() { client_destroyed = true; }));
+  auto* client = owned_client.get();
+  web_contents()->SetUserData(
+      ChromePasswordReuseDetectionManagerClient::UserDataKey(),
+      std::move(owned_client));
+
+  EXPECT_CALL(mock_pps, MaybeStartProtectedPasswordEntryRequest(_, _, "alice",
+                                                                _, _, true))
+      .WillOnce([&]() { DeleteContents(); });
+
+  std::vector<password_manager::MatchingReusedCredential> credentials = {
+      {"saved_domain.com", GURL("https://saved_domain.com/"), u"alice"}};
+
+  // Use a chrome-extension:// domain so the desktop extension telemetry path
+  // is exercised. Destroying `web_contents()` synchronously during
+  // MaybeStartProtectedPasswordEntryRequest() destroys `client` and must not
+  // cause subsequent accesses to `client` or `web_contents()`.
+  client->CheckProtectedPasswordEntry(
+      password_manager::metrics_util::PasswordType::ENTERPRISE_PASSWORD,
+      "alice", credentials, /*password_field_exists=*/true,
+      /*reused_password_hash=*/0,
+      "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/panel.html");
+
+  EXPECT_TRUE(client_destroyed);
+  EXPECT_EQ(web_contents(), nullptr);
 }

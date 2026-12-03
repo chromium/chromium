@@ -277,45 +277,44 @@ void ChromePasswordReuseDetectionManagerClient::CheckProtectedPasswordEntry(
     return;
   }
 
+#if !BUILDFLAG(IS_ANDROID)
+  // Record extension telemetry before MaybeStartProtectedPasswordEntryRequest()
+  // because that call can synchronously open a new foreground tab (e.g., via
+  // ShowInterstitial()) and destroy `web_contents()` and `this`.
+  GURL domain_gurl(domain);
+  if (domain_gurl.SchemeIs(extensions::kExtensionScheme)) {
+    auto* telemetry_service =
+        safe_browsing::ExtensionTelemetryServiceFactory::GetForProfile(
+            profile_);
+    if (telemetry_service && telemetry_service->enabled()) {
+      // Construct password reuse info.
+      safe_browsing::PasswordReuseInfo password_reuse_info;
+      password_reuse_info.matches_signin_password =
+          password_type == PasswordType::PRIMARY_ACCOUNT_PASSWORD;
+      password_reuse_info.matching_domains =
+          GetMatchingDomains(matching_reused_credentials);
+      password_reuse_info.reused_password_account_type =
+          pps->GetPasswordProtectionReusedPasswordAccountType(password_type,
+                                                              username);
+      password_reuse_info.count = 1;
+      password_reuse_info.reused_password_hash = reused_password_hash;
+
+      // Extract the host part of an extension domain, which will be the
+      // extension ID.
+      std::string host = domain_gurl.GetHost();
+      auto password_reuse_signal =
+          std::make_unique<safe_browsing::PasswordReuseSignal>(
+              host, password_reuse_info);
+      telemetry_service->AddSignal(std::move(password_reuse_signal));
+    }
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+  // Note: This may synchronously destroy `web_contents()` and `this`, so `this`
+  // must not be accessed after this call.
   pps->MaybeStartProtectedPasswordEntryRequest(
       web_contents(), web_contents()->GetLastCommittedURL(), username,
       password_type, matching_reused_credentials, password_field_exists);
-
-#if !BUILDFLAG(IS_ANDROID)
-  // Converts the url_string to GURL to avoid constructing it twice.
-  GURL domain_gurl(domain);
-  // If the webpage is not an extension page, do nothing.
-  if (!domain_gurl.SchemeIs(extensions::kExtensionScheme)) {
-    return;
-  }
-  content::BrowserContext* browser_context =
-      web_contents()->GetBrowserContext();
-  auto* telemetry_service =
-      safe_browsing::ExtensionTelemetryServiceFactory::GetForProfile(
-          Profile::FromBrowserContext(browser_context));
-  if (!telemetry_service || !telemetry_service->enabled()) {
-    return;
-  }
-  // Construct password reuse info.
-  safe_browsing::PasswordReuseInfo password_reuse_info;
-  password_reuse_info.matches_signin_password =
-      password_type == PasswordType::PRIMARY_ACCOUNT_PASSWORD;
-  password_reuse_info.matching_domains =
-      GetMatchingDomains(matching_reused_credentials);
-  password_reuse_info.reused_password_account_type =
-      pps->GetPasswordProtectionReusedPasswordAccountType(password_type,
-                                                          username);
-  password_reuse_info.count = 1;
-  password_reuse_info.reused_password_hash = reused_password_hash;
-
-  // Extract the host part of an extension domain, which will be the extension
-  // ID.
-  std::string host = domain_gurl.GetHost();
-  auto password_reuse_signal =
-      std::make_unique<safe_browsing::PasswordReuseSignal>(host,
-                                                           password_reuse_info);
-  telemetry_service->AddSignal(std::move(password_reuse_signal));
-#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 ChromePasswordReuseDetectionManagerClient::
