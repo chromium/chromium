@@ -31,6 +31,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+#include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_browser_utils.h"
 #include "chrome/browser/pdf/pdf_extension_util.h"
 #include "chrome/browser/printing/background_printing_manager.h"
 #include "chrome/browser/printing/pdf_nup_converter_client.h"
@@ -42,10 +43,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
 #include "chrome/browser/ui/chrome_pages.h"
-#include "chrome/browser/ui/interaction/browser_elements.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/metrics_handler.h"
 #include "chrome/browser/ui/webui/plural_string_handler.h"
 #include "chrome/browser/ui/webui/print_preview/print_preview_handler.h"
@@ -458,31 +456,6 @@ BrowserWindowInterface* ResolveBrowserWindow(WebContents* initiator) {
   return nullptr;
 }
 
-bool IsEligibleBrowserForCuj(BrowserWindowInterface* browser_window) {
-  if (!browser_window) {
-    return false;
-  }
-  Profile* profile = browser_window->GetProfile();
-  return profile && profile->IsRegularProfile() &&
-         browser_window->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;
-}
-
-bool IsBrowserClosing(BrowserWindowInterface* browser_window) {
-  if (!browser_window || browser_window->IsDeleteScheduled()) {
-    return true;
-  }
-  if (TabStripModel* tab_strip_model = browser_window->GetTabStripModel();
-      tab_strip_model && tab_strip_model->closing_all()) {
-    return true;
-  }
-  if (DesktopBrowserWindowCapabilities* capabilities =
-          browser_window->capabilities();
-      capabilities && capabilities->IsAttemptingToCloseBrowser()) {
-    return true;
-  }
-  return false;
-}
-
 std::optional<ui::CustomElementEventType> OutcomeToCujEvent(
     PrintPreviewUI::CujOutcome outcome) {
   switch (outcome) {
@@ -499,17 +472,6 @@ std::optional<ui::CustomElementEventType> OutcomeToCujEvent(
       return std::nullopt;
   }
   NOTREACHED();
-}
-
-void EmitCujEventOnBrowser(BrowserWindowInterface* browser_window,
-                           ui::CustomElementEventType event_type) {
-  if (!IsEligibleBrowserForCuj(browser_window) ||
-      IsBrowserClosing(browser_window)) {
-    return;
-  }
-  if (auto* browser_elements = BrowserElements::From(browser_window)) {
-    browser_elements->NotifyEvent(kBrowserViewElementId, event_type);
-  }
 }
 
 }  // namespace
@@ -542,13 +504,12 @@ class PrintPreviewUI::CujTracker {
                                  SilentPrintingEnabled();
     BrowserWindowInterface* browser_window =
         silent_printing ? nullptr : ResolveBrowserWindow(initiator);
-    if (!IsEligibleBrowserForCuj(browser_window) ||
-        IsBrowserClosing(browser_window)) {
+    if (!metrics::IsEligibleBrowserForCuj(browser_window)) {
       return nullptr;
     }
 
     auto tracker = std::make_unique<CujTracker>(initiator, browser_window);
-    EmitCujEventOnBrowser(browser_window, kPrintPreviewOpenedEventId);
+    metrics::EmitBrowserCujEvent(browser_window, kPrintPreviewOpenedEventId);
     return tracker;
   }
 
@@ -587,10 +548,10 @@ class PrintPreviewUI::CujTracker {
 
     if (BrowserWindowInterface* current_window =
             ResolveBrowserWindow(initiator_.get());
-        current_window && IsBrowserClosing(current_window)) {
+        current_window && metrics::IsBrowserClosing(current_window)) {
       return;
     }
-    EmitCujEventOnBrowser(browser_window_.get(), *event_type);
+    metrics::EmitBrowserCujEvent(browser_window_.get(), *event_type);
   }
 
  private:

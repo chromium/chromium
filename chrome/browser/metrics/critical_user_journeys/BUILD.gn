@@ -48,6 +48,21 @@ source_set("impl") {
   ]
 }
 
+source_set("browser_utils") {
+  sources = [
+    "critical_user_journey_browser_utils.cc",
+    "critical_user_journey_browser_utils.h",
+  ]
+  public_deps = [ "//ui/base/interaction" ]
+  deps = [
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui:browser_element_identifiers",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/interaction",
+    "//chrome/browser/ui/tabs:tab_strip",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
