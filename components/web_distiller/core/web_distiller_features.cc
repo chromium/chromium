@@ -26,4 +26,7 @@ bool ShouldStartDistillabilityService() {
 
 BASE_FEATURE(kSyncReaderForAccessibility, base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kWebDistillerIgnoreCssHiddenElements,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace web_distiller

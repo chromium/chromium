@@ -31,6 +31,11 @@ inline constexpr int kHeuristicMinContentLength = 200;
 COMPONENT_EXPORT(WEB_DISTILLER_FEATURES)
 BASE_DECLARE_FEATURE(kSyncReaderForAccessibility);
 
+// Exclude elements hidden via CSS stylesheets (`display: none`) during page
+// distillation.
+COMPONENT_EXPORT(WEB_DISTILLER_FEATURES)
+BASE_DECLARE_FEATURE(kWebDistillerIgnoreCssHiddenElements);
+
 }  // namespace web_distiller
 
 #endif  // COMPONENTS_WEB_DISTILLER_CORE_WEB_DISTILLER_FEATURES_H_

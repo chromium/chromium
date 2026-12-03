@@ -56,6 +56,30 @@ using testing::Not;
 
 namespace {
 
+constexpr char kLoremIpsum[] =
+    "<p>Lorem ipsum dolor sit amet, at alia aliquip vel. Quas inani "
+    "labore an vel. Sed an nemore minimum accusata. Sint inermis "
+    "tacimates est ex, ad movet iracundia mei, delicata iracundia "
+    "laboramus ei eos. Illud principes complectitur te nec, ius alienum "
+    "insolens ea, cu quo oratio omnesque.</p>"
+    "<p>Lorem ipsum dolor sit amet, at alia aliquip vel. Quas inani "
+    "labore an vel. Sed an nemore minimum accusata. Sint inermis "
+    "tacimates est ex, ad movet iracundia mei, delicata iracundia "
+    "laboramus ei eos. Illud principes complectitur te nec, ius alienum "
+    "insolens ea, cu quo oratio omnesque.</p>";
+
+constexpr char kCssHiddenArticleBody[] =
+    "<style>.overlay{display:none}.contents{display:contents}</style>"
+    "<script type=\"application/ld+json\">"
+    "{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\","
+    "\"headline\":\"JSON-LD Headline\"}"
+    "</script>"
+    "<article>"
+    "<div class=\"overlay\"><a href=\"#\">Close overlay</a>"
+    "<p>Hidden overlay bio text long enough to pass Readability link density "
+    "checks when stylesheet visibility is ignored.</p></div>"
+    "<div class=\"contents\"><p>Visible display contents text.</p></div>";
+
 std::unique_ptr<net::test_server::HttpResponse> HandleTestRequests(
     const net::test_server::HttpRequest& request) {
   if (request.GetURL().path() == "/hung") {
@@ -158,6 +182,43 @@ std::unique_ptr<net::test_server::HttpResponse> HandleTestRequests(
         "laboramus ei eos. Illud principes complectitur te nec, ius alienum "
         "insolens ea, cu quo oratio omnesque.</p>"
         "</div></body></html>");
+    return http_response;
+  }
+  if (request.GetURL().path() == "/css-hidden-overlay" ||
+      request.GetURL().path() == "/shadow-dom-css-hidden-overlay" ||
+      request.GetURL().path() == "/body-display-none-overlay" ||
+      request.GetURL().path() == "/shadow-dom-noscript-css-hidden") {
+    auto http_response =
+        std::make_unique<net::test_server::BasicHttpResponse>();
+    http_response->set_code(net::HTTP_OK);
+    http_response->set_content_type("text/html");
+    const bool is_noscript =
+        request.GetURL().path() == "/shadow-dom-noscript-css-hidden";
+    const bool is_shadow =
+        request.GetURL().path() == "/shadow-dom-css-hidden-overlay" ||
+        is_noscript;
+    const bool hide_body =
+        request.GetURL().path() == "/body-display-none-overlay";
+    if (is_noscript) {
+      // Disable page scripts so Blink parses `<noscript>` children as DOM
+      // elements while isolated-world distillation still runs.
+      http_response->AddCustomHeader("Content-Security-Policy", "sandbox");
+    }
+    http_response->set_content(
+        std::string(
+            "<!doctype html><html><head><title>CSS Hidden Test</title>") +
+        (hide_body ? "<style>body{display:none}</style>" : "") +
+        "</head><body>" +
+        (is_shadow ? "<custom-article><template shadowrootmode=\"open\">"
+                   : "") +
+        kCssHiddenArticleBody +
+        (is_noscript
+             ? "<img data-src=\"http://www.google.com/placeholder.png\">"
+               "<noscript class=\"overlay\">"
+               "<img src=\"http://www.google.com/lazy.png\"></noscript>"
+             : "") +
+        kLoremIpsum + "</article>" +
+        (is_shadow ? "</template></custom-article>" : "") + "</body></html>");
     return http_response;
   }
   return nullptr;
@@ -484,6 +545,64 @@ IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
     run_loop.Run();
     EXPECT_THAT(distiller_result_->html(), Not(HasSubstr("Lorem ipsum")));
   }
+}
+
+IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest,
+                       ExcludesStylesheetHiddenOverlays) {
+  DistillerPageWebContents distiller_page(
+      shell()->web_contents()->GetBrowserContext(),
+      shell()->web_contents()->GetContainerBounds().size(),
+      std::unique_ptr<SourcePageHandleWebContents>());
+  base::AutoReset<decltype(distiller_page_)> resetter{&distiller_page_,
+                                                      &distiller_page};
+
+  for (const char* path :
+       {"/css-hidden-overlay", "/shadow-dom-css-hidden-overlay",
+        "/body-display-none-overlay", "/shadow-dom-noscript-css-hidden"}) {
+    base::RunLoop run_loop;
+    DistillPage(run_loop.QuitClosure(), path);
+    run_loop.Run();
+
+    EXPECT_EQ("JSON-LD Headline", distiller_result_->title());
+    EXPECT_THAT(distiller_result_->html(),
+                Not(HasSubstr("Hidden overlay bio text")));
+    EXPECT_THAT(distiller_result_->html(), Not(HasSubstr("Close overlay")));
+    EXPECT_THAT(distiller_result_->html(),
+                HasSubstr("Visible display contents text"));
+    EXPECT_THAT(distiller_result_->html(), HasSubstr("Lorem ipsum"));
+    if (std::string_view(path) == "/shadow-dom-noscript-css-hidden") {
+      EXPECT_THAT(distiller_result_->html(),
+                  HasSubstr("http://www.google.com/lazy.png"));
+    }
+  }
+}
+
+class DistillerPageWebContentsIgnoreCssHiddenDisabledTest
+    : public DistillerPageWebContentsTest {
+ public:
+  DistillerPageWebContentsIgnoreCssHiddenDisabledTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        kWebDistillerIgnoreCssHiddenElements);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsIgnoreCssHiddenDisabledTest,
+                       IncludesStylesheetHiddenOverlayWhenDisabled) {
+  DistillerPageWebContents distiller_page(
+      shell()->web_contents()->GetBrowserContext(),
+      shell()->web_contents()->GetContainerBounds().size(),
+      std::unique_ptr<SourcePageHandleWebContents>());
+  base::AutoReset<decltype(distiller_page_)> resetter{&distiller_page_,
+                                                      &distiller_page};
+
+  base::RunLoop run_loop;
+  DistillPage(run_loop.QuitClosure(), "/css-hidden-overlay");
+  run_loop.Run();
+
+  EXPECT_THAT(distiller_result_->html(), HasSubstr("Hidden overlay bio text"));
 }
 
 IN_PROC_BROWSER_TEST_F(DistillerPageWebContentsTest, HandlesShadowDOM) {

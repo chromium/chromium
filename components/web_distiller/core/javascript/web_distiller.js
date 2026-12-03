@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 // Distills the page content for Reader Mode and returns the extracted article.
-(function(allowedVideoRegex) {
+(function(allowedVideoRegex, ignoreCssHiddenElements) {
 try {
   function initialize() {
     // This include will be processed at build time by grit.
@@ -17,6 +17,52 @@ try {
   const options = {};
   if (allowedVideoRegex) {
     options.allowedVideoRegex = new RegExp('//' + allowedVideoRegex, 'i');
+  }
+
+  /**
+   * Returns whether |el| is hidden via CSS `display: none` (e.g. from an
+   * external stylesheet or `<style>` block). Intentionally checks computed
+   * `display === 'none'` rather than `checkVisibility()` because Blink's
+   * `checkVisibility()` returns false for `display: contents` wrappers whose
+   * children are visibly rendered. Skips `<script>` and `<noscript>` because
+   * Readability reads JSON-LD metadata and lazy-loaded `<noscript>` images
+   * from them.
+   */
+  function isCssDisplayNone(el) {
+    if (el instanceof HTMLScriptElement ||
+        (el instanceof HTMLElement && el.tagName === 'NOSCRIPT')) {
+      return false;
+    }
+    return window.getComputedStyle(el).display === 'none';
+  }
+
+  /**
+   * Walks descendants of |liveRoot| and |clonedRoot| iteratively in lockstep
+   * and sets the `hidden` attribute on cloned elements whose live counterpart
+   * has computed `display: none`, short-circuiting hidden subtrees so
+   * `Readability._isProbablyVisible()` drops them after stylesheets are
+   * stripped. Skips |liveRoot| itself (e.g. `document.body`) so pages that
+   * temporarily hide `body` during load are not emptied.
+   */
+  function markCssHiddenElements(liveRoot, clonedRoot) {
+    const stack = [];
+    const pushChildren = (liveEl, clonedEl) => {
+      const liveChildren = liveEl.children;
+      const clonedChildren = clonedEl.children;
+      const len = Math.min(liveChildren.length, clonedChildren.length);
+      for (let i = len - 1; i >= 0; i--) {
+        stack.push([liveChildren[i], clonedChildren[i]]);
+      }
+    };
+    pushChildren(liveRoot, clonedRoot);
+    while (stack.length > 0) {
+      const [liveEl, clonedEl] = stack.pop();
+      if (isCssDisplayNone(liveEl)) {
+        clonedEl.setAttribute('hidden', '');
+        continue;
+      }
+      pushChildren(liveEl, clonedEl);
+    }
   }
 
   /**
@@ -35,7 +81,7 @@ try {
    * catches that and distillation reports no content.
    */
   function cloneFlattenedTree(node, doc) {
-    function cloneRecur(node) {
+    function cloneRecur(node, inBody) {
       // These are interface checks rather than localName checks because an SVG
       // or MathML element may also be named "slot" or "template" without
       // implementing the corresponding HTML interface.
@@ -45,13 +91,22 @@ try {
         return doc.importNode(node, /*deep=*/ true);
       }
 
+      if (ignoreCssHiddenElements && inBody && node instanceof Element &&
+          isCssDisplayNone(node)) {
+        const clone = doc.importNode(node, /*deep=*/ false);
+        clone.setAttribute('hidden', '');
+        return clone;
+      }
+
+      const childInBody = inBody || node === document.body;
+
       if (node instanceof HTMLSlotElement) {
         // assignedNodes() resolves fallback content and nested re-projection.
         const assignedNodes = node.assignedNodes({flatten: true});
         if (assignedNodes.length) {
           const fragment = doc.createDocumentFragment();
           for (const assigned of assignedNodes) {
-            fragment.appendChild(cloneRecur(assigned));
+            fragment.appendChild(cloneRecur(assigned, childInBody));
           }
           return fragment;
         }
@@ -68,11 +123,11 @@ try {
       const children =
           node.shadowRoot ? node.shadowRoot.childNodes : node.childNodes;
       for (const child of children) {
-        clone.appendChild(cloneRecur(child));
+        clone.appendChild(cloneRecur(child, childInBody));
       }
       return clone;
     }
-    return cloneRecur(node);
+    return cloneRecur(node, /*inBody=*/ false);
   }
 
   /**
@@ -92,26 +147,39 @@ try {
     return false;
   }
 
-  // Fast path: if the document contains no open shadow roots, native
-  // document.cloneNode(true) runs entirely in C++ within Blink. This avoids
-  // per-node JavaScript recursion and V8 binding overhead for the vast
-  // majority of pages that do not use web components.
-  let clonedDoc;
-  if (!hasOpenShadowRoots()) {
-    clonedDoc = document.cloneNode(/*deep=*/ true);
-  } else {
+  /**
+   * Clones the live document for Readability, inlining open shadow roots when
+   * present and marking stylesheet-hidden (`display: none`) elements `hidden`
+   * before Readability strips stylesheets.
+   */
+  function prepareClonedDocument() {
+    // Fast path: if the document contains no open shadow roots, native
+    // document.cloneNode(true) runs entirely in C++ within Blink. This avoids
+    // per-node JavaScript recursion and V8 binding overhead for the vast
+    // majority of pages that do not use web components.
+    if (!hasOpenShadowRoots()) {
+      const clonedDoc = document.cloneNode(/*deep=*/ true);
+      if (ignoreCssHiddenElements && document.body && clonedDoc.body) {
+        markCssHiddenElements(document.body, clonedDoc.body);
+      }
+      return clonedDoc;
+    }
+
     // A shallow clone keeps the document's URL, content type and compatibility
     // mode. Only the document element can host shadow roots, so it alone is
     // flattened; the other top-level nodes (doctype, comments) are cloned
     // natively because WebKit's `importNode()` rejects `DocumentType` nodes.
-    clonedDoc = document.cloneNode(/*deep=*/ false);
+    const clonedDoc = document.cloneNode(/*deep=*/ false);
     for (const child of document.childNodes) {
       clonedDoc.appendChild(
           child === document.documentElement ?
               cloneFlattenedTree(child, clonedDoc) :
               child.cloneNode(/*deep=*/ true));
     }
+    return clonedDoc;
   }
+
+  const clonedDoc = prepareClonedDocument();
   return new Readability(clonedDoc, options).parse();
 } catch (e) {
   window.console.error('Error during distillation: ' + e);
@@ -120,4 +188,4 @@ try {
   }
 }
 return undefined;
-})($$ALLOWED_VIDEO_REGEX);
+})($$ALLOWED_VIDEO_REGEX, $$IGNORE_CSS_HIDDEN_ELEMENTS);

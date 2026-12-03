@@ -329,11 +329,19 @@ TEST_F(DistillerPageTest,
 TEST_F(DistillerPageTest, DistillerScriptOptionsHandling) {
   DistillerOptions custom_options;
   std::string default_script = GetDistillerScript(custom_options);
-  EXPECT_NE(std::string::npos, default_script.find("})(undefined);"));
+  EXPECT_NE(std::string::npos, default_script.find("})(undefined, true);"));
 
   custom_options.allowed_video_regex = "youtube|vimeo";
   std::string custom_script = GetDistillerScript(custom_options);
-  EXPECT_NE(std::string::npos, custom_script.find("})(\"youtube|vimeo\");"));
+  EXPECT_NE(std::string::npos,
+            custom_script.find("})(\"youtube|vimeo\", true);"));
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kWebDistillerIgnoreCssHiddenElements);
+  std::string disabled_script = GetDistillerScript(custom_options);
+  EXPECT_NE(std::string::npos,
+            disabled_script.find("})(\"youtube|vimeo\", false);"));
 }
 
 }  // namespace

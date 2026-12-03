@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/notreached.h"
@@ -24,6 +25,8 @@ namespace {
 const char* kMinScorePlaceholder = "$$MIN_SCORE_PLACEHOLDER";
 const char* kMinContentLengthPlaceholder = "$$MIN_CONTENT_LENGTH_PLACEHOLDER";
 const char* kAllowedVideoRegexPlaceholder = "$$ALLOWED_VIDEO_REGEX";
+const char* kIgnoreCssHiddenElementsPlaceholder =
+    "$$IGNORE_CSS_HIDDEN_ELEMENTS";
 
 void ReplaceScriptPlaceholder(std::string& script,
                               const char* placeholder,
@@ -52,6 +55,12 @@ std::string GetDistillerScript(const DistillerOptions& options) {
   }
   ReplaceScriptPlaceholder(script, kAllowedVideoRegexPlaceholder,
                            allowed_regex_json);
+  std::string ignore_css_hidden_elements =
+      base::FeatureList::IsEnabled(kWebDistillerIgnoreCssHiddenElements)
+          ? "true"
+          : "false";
+  ReplaceScriptPlaceholder(script, kIgnoreCssHiddenElementsPlaceholder,
+                           ignore_css_hidden_elements);
   return script;
 }
 
