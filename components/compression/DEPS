@@ -1,0 +1,6 @@
+specific_include_rules = {
+  r".*_unittest\.cc": [
+    "+third_party/fuzztest/src/fuzztest/fuzztest.h",
+    "+third_party/zlib/google/compression_utils_portable.h",
+  ],
+}

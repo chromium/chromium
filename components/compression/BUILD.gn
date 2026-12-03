@@ -1,0 +1,57 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/rust/rust_static_library.gni")
+
+component("compression") {
+  visibility = [
+    ":*",
+    "//device/fido:*",
+  ]
+
+  # Enforces that `compression.h` does not #include headers from private
+  # `deps`, which also stops GN from forwarding the Crubit bindings'
+  # order-only dependencies to C++ targets depending on `:compression`.
+  check_includes_strict = true
+  public = [ "compression.h" ]
+  sources = [ "compression.cc" ]
+
+  defines = [ "IS_COMPRESSION_IMPL" ]
+
+  public_deps = [ "//base" ]
+
+  deps = [
+    ":compression_rust_bindings",
+    "//build/rust/crubit",
+  ]
+}
+
+rust_static_library("compression_rust") {
+  crate_root = "compression.rs"
+  sources = [ crate_root ]
+  deps = [ "//third_party/rust/flate2/v1:lib" ]
+
+  cpp_api_from_rust = {
+    target_name = "compression_rust_bindings"
+    cpp_namespace = "compression::rust"
+    visibility = [ ":*" ]
+  }
+
+  visibility = [ ":*" ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  visibility = [ "//components:*" ]
+  sources = [ "compression_unittest.cc" ]
+
+  deps = [
+    ":compression",
+    "//base",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//third_party/fuzztest",
+    "//third_party/zlib/google:compression_utils_portable",
+  ]
+}
