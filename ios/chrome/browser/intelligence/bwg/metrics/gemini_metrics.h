@@ -305,7 +305,8 @@ enum class IOSGeminiFirstPromptSubmissionMethod {
   kOnboardingKeepLearning = 26,
   kAppSwitcherSummarize = 27,
   kLivePrompt = 28,
-  kMaxValue = kLivePrompt,
+  kContextualCue = 29,
+  kMaxValue = kContextualCue,
 };
 // LINT.ThenChange(
 //   /tools/metrics/histograms/metadata/ios/enums.xml:IOSGeminiFirstPromptSubmissionMethod,

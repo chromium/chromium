@@ -227,7 +227,10 @@ enum class InputType {
   kAppSwitcherSummarize = 27,
   // Live voice prompt input type.
   kLivePrompt = 28,
-  kMaxValue = kLivePrompt,
+  // Prompt suggested by a contextual cue (infobar banner or omnibox chip),
+  // submitted without being edited.
+  kContextualCue = 29,
+  kMaxValue = kContextualCue,
 };
 // LINT.ThenChange(
 //   /ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h:IOSGeminiFirstPromptSubmissionMethod,
