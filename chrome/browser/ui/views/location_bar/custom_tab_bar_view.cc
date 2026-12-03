@@ -107,13 +107,13 @@ class CustomTabBarTitleOriginView : public views::View {
   METADATA_HEADER(CustomTabBarTitleOriginView, views::View)
 
  public:
-  CustomTabBarTitleOriginView(SkColor background_color,
-                              bool should_show_title) {
+  explicit CustomTabBarTitleOriginView(bool should_show_title) {
     auto location_label = std::make_unique<views::Label>(
         std::u16string(), views::style::CONTEXT_LABEL,
         views::style::STYLE_SECONDARY,
         gfx::DirectionalityMode::DIRECTIONALITY_AS_URL);
 
+    location_label->SetBackgroundColor(kColorPwaToolbarBackground);
     location_label->SetElideBehavior(gfx::ElideBehavior::ELIDE_HEAD);
     location_label->SetHorizontalAlignment(
         gfx::HorizontalAlignment::ALIGN_LEFT);
@@ -127,6 +127,7 @@ class CustomTabBarTitleOriginView : public views::View {
       auto title_label = std::make_unique<views::Label>(
           std::u16string(), views::style::CONTEXT_LABEL);
 
+      title_label->SetBackgroundColor(kColorPwaToolbarBackground);
       title_label->SetElideBehavior(gfx::ElideBehavior::ELIDE_TAIL);
       title_label->SetHorizontalAlignment(gfx::HorizontalAlignment::ALIGN_LEFT);
       title_label->SetProperty(
@@ -151,13 +152,6 @@ class CustomTabBarTitleOriginView : public views::View {
     location_label_->SetElideBehavior(location_elide_behavior);
     location_label_->SetText(location);
     location_label_->SetVisible(!location.empty());
-  }
-
-  void SetColors(SkColor background_color) {
-    if (title_label_) {
-      title_label_->SetBackgroundColor(background_color);
-    }
-    location_label_->SetBackgroundColor(background_color);
   }
 
   int GetMinimumWidth() const {
@@ -234,6 +228,12 @@ CustomTabBarView::CustomTabBarView(BrowserView* browser_view,
       AddChildView(views::CreateVectorImageButton(base::BindRepeating(
           &CustomTabBarView::GoBackToApp, base::Unretained(this))));
   close_button_->SetTooltipText(l10n_util::GetStringUTF16(IDS_APP_CLOSE));
+  views::SetImageFromVectorIconWithColor(
+      close_button_,
+      features::IsRoundedIconsEnabled() ? vector_icons::kCloseIcon
+                                        : vector_icons::kCloseRoundedOldIcon,
+      GetLayoutConstant(LayoutConstant::kLocationBarIconSize),
+      {kColorPwaToolbarButtonIcon, kColorPwaToolbarButtonIconDisabled});
   close_button_->SetBorder(views::CreateEmptyBorder(gfx::Insets(
       GetLayoutConstant(LayoutConstant::kLocationBarChildInteriorPadding))));
   close_button_->SizeToPreferredSize();
@@ -243,13 +243,15 @@ CustomTabBarView::CustomTabBarView(BrowserView* browser_view,
   location_icon_view_ =
       AddChildView(std::make_unique<LocationIconView>(font_list, this, this));
 
-  auto title_origin_view = std::make_unique<CustomTabBarTitleOriginView>(
-      background_color_, GetShowTitle());
+  auto title_origin_view =
+      std::make_unique<CustomTabBarTitleOriginView>(GetShowTitle());
   title_origin_view->SetProperty(
       views::kFlexBehaviorKey,
       views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToMinimum,
                                views::MaximumFlexSizeRule::kUnbounded));
   title_origin_view_ = AddChildView(std::move(title_origin_view));
+
+  SetBackground(views::CreateSolidBackground(kColorPwaToolbarBackground));
 
   // (TODO): This value can change, e.g. when changing from clamshell to tablet
   // mode. Find a better place to set it.
@@ -313,7 +315,9 @@ void CustomTabBarView::OnPaintBackground(gfx::Canvas* canvas) {
   // Don't render the separator if there is already sufficient contrast between
   // the custom tab bar and the title bar.
   constexpr float kMaxContrastForSeparator = 1.1f;
-  if (color_utils::GetContrastRatio(background_color_, title_bar_color_) >
+  if (color_utils::GetContrastRatio(
+          color_provider->GetColor(kColorPwaToolbarBackground),
+          color_provider->GetColor(kColorPwaTheme)) >
       kMaxContrastForSeparator) {
     return;
   }
@@ -326,28 +330,6 @@ void CustomTabBarView::OnPaintBackground(gfx::Canvas* canvas) {
 void CustomTabBarView::ChildPreferredSizeChanged(views::View* child) {
   DeprecatedLayoutImmediately();
   SchedulePaint();
-}
-
-void CustomTabBarView::OnThemeChanged() {
-  views::AccessiblePaneView::OnThemeChanged();
-  const auto* color_provider = GetColorProvider();
-
-  title_bar_color_ = color_provider->GetColor(kColorPwaTheme);
-  const SkColor foreground_color =
-      color_provider->GetColor(kColorPwaToolbarButtonIcon);
-  const SkColor foreground_disabled_color =
-      color_provider->GetColor(kColorPwaToolbarButtonIconDisabled);
-  SetImageFromVectorIconWithColor(
-      close_button_,
-      features::IsRoundedIconsEnabled() ? vector_icons::kCloseIcon
-                                        : vector_icons::kCloseRoundedOldIcon,
-      GetLayoutConstant(LayoutConstant::kLocationBarIconSize),
-      {foreground_color, foreground_disabled_color});
-
-  background_color_ = color_provider->GetColor(kColorPwaToolbarBackground);
-  SetBackground(views::CreateSolidBackground(background_color_));
-
-  title_origin_view_->SetColors(background_color_);
 }
 
 void CustomTabBarView::OnActiveTabChanged(

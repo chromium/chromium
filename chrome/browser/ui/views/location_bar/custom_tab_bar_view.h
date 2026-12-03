@@ -69,7 +69,6 @@ class CustomTabBarView : public views::AccessiblePaneView,
       const views::SizeBounds& available_size) const override;
   void OnPaintBackground(gfx::Canvas* canvas) override;
   void ChildPreferredSizeChanged(views::View* child) override;
-  void OnThemeChanged() override;
 
   // IconLabelBubbleView::Delegate:
   SkColor GetIconLabelBubbleSurroundingForegroundColor() const override;
@@ -128,9 +127,6 @@ class CustomTabBarView : public views::AccessiblePaneView,
   }
 
   bool GetShowTitle() const;
-
-  SkColor title_bar_color_ = SK_ColorTRANSPARENT;
-  SkColor background_color_ = SK_ColorTRANSPARENT;
 
   std::u16string last_title_;
   std::u16string last_location_;
