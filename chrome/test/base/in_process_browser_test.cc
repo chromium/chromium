@@ -1000,8 +1000,7 @@ void InProcessBrowserTest::AddBlankTabAndShow(BrowserWindowInterface* browser,
   // Fallback for tests that call `CreateBrowserWindow()` directly before
   // showing the window via `AddBlankTabAndShow()`.
   if (auto* manager = InitialWebUIWindowMetricsManager::From(browser);
-      manager && manager->GetCreationSourceForTesting() ==
-                     waap::NewWindowCreationSource::kUnknown) {
+      manager && !manager->GetCreationSourceForTesting().has_value()) {
     manager->SetWindowCreationInfo(waap::NewWindowCreationSource::kTest,
                                    base::TimeTicks::Now());
   }

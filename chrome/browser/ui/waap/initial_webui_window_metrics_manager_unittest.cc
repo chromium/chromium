@@ -49,6 +49,10 @@ class InitialWebUIWindowMetricsManagerTest : public testing::Test {
         .WillRepeatedly(testing::ReturnRef(unowned_user_data_host_));
   }
 
+  void TearDown() override {
+    InitialWebUIWindowMetricsManager::ResetForTesting();
+  }
+
   // Verifies that surface sync metrics are emitted with `expected_result` and
   // optional `expected_time_to_paint` (or zero samples if nullopt).
   void VerifySurfaceSyncMetrics(
@@ -387,6 +391,8 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
 
   {
     InitialWebUIWindowMetricsManager manager(&browser_window_);
+    manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kLaunch,
+                                  start_time);
 
     // Simulate show request.
     base::TimeDelta show_request_delay = base::Milliseconds(30);
@@ -702,6 +708,8 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
 
   {
     InitialWebUIWindowMetricsManager manager(&browser_window_);
+    manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kLaunch,
+                                  base::TimeTicks::Now());
     manager.OnBrowserWindowShowRequested(base::TimeTicks::Now());
     manager.OnBrowserWindowFirstPresentation(base::TimeTicks::Now());
     manager.OnReloadButtonFirstPaint(base::TimeTicks::Now(),

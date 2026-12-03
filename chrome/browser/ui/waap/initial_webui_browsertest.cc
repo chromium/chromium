@@ -741,7 +741,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
 class InitialWebUIWindowCreationSourceBrowserTest
     : public InitialWebUIBrowserTestBase {
  protected:
-  static waap::NewWindowCreationSource GetCreationSource(
+  static std::optional<waap::NewWindowCreationSource> GetCreationSource(
       BrowserWindowInterface* browser) {
     auto* manager = InitialWebUIWindowMetricsManager::From(browser);
     CHECK(manager);

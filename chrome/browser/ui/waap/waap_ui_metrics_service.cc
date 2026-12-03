@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/check.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/trace_event/trace_event.h"
@@ -51,7 +52,6 @@ std::string_view CreationSourceToString(waap::NewWindowCreationSource source) {
       return ".Navigation";
     case waap::NewWindowCreationSource::kExtension:
       return ".Extension";
-    case waap::NewWindowCreationSource::kUnknown:
     case waap::NewWindowCreationSource::kTest:
       NOTREACHED();
   }
@@ -179,9 +179,9 @@ void RecordNewWindowPaintMetric(std::string_view paint_metric_base,
                                 bool with_existing_window,
                                 base::TimeTicks start_time,
                                 base::TimeTicks paint_time) {
-  if (start_time.is_null() || paint_time.is_null() ||
-      source == waap::NewWindowCreationSource::kUnknown ||
-      source == waap::NewWindowCreationSource::kTest) {
+  CHECK(!start_time.is_null());
+  CHECK(!paint_time.is_null());
+  if (source == waap::NewWindowCreationSource::kTest) {
     return;
   }
 

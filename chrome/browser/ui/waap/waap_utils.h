@@ -31,7 +31,8 @@ namespace waap {
 // its source.
 // LINT.IfChange(NewWindowCreationSource)
 enum class NewWindowCreationSource {
-  kUnknown = 0,
+  // kUnknown = 0,  // Deprecated; unset source is now represented with
+  //                // `std::optional`.
   // kBrowserInitiated = 1,  // Deprecated; split into specific sources below.
   // Created by dragging tab(s) out of a tab strip into a new window via
   // `TabDragController` or `TabDragWindowAdapterImpl`.

@@ -30,6 +30,8 @@ class WaapUIMetricsServiceTest : public testing::Test {
     WaapUIMetricsService::ResetForTesting();
   }
 
+  void TearDown() override { WaapUIMetricsService::ResetForTesting(); }
+
  protected:
   base::HistogramTester* histogram_tester() { return &histogram_tester_; }
   TestingProfile* profile() { return &profile_; }
@@ -320,4 +322,36 @@ TEST_F(WaapUIMetricsServiceTest, OnCreatedCounts) {
 
   service->OnReloadButtonCreated();
   histogram_tester.ExpectBucketCount("InitialWebUI.View.Creation", 1, 1);
+}
+
+TEST_F(WaapUIMetricsServiceTest, TestCreationSourceSkipsNewWindowMetrics) {
+  WaapUIMetricsService* service =
+      WaapUIMetricsServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(service);
+
+  base::HistogramTester histogram_tester;
+  const auto start_ticks = base::TimeTicks::Now();
+
+  service->OnNewWindowBrowserWindowFirstPresentation(
+      waap::NewWindowCreationSource::kTest,
+      /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency);
+  service->OnNewWindowReloadButtonFirstPaint(
+      waap::NewWindowCreationSource::kTest,
+      /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency);
+  service->OnNewWindowReloadButtonFirstContentfulPaint(
+      waap::NewWindowCreationSource::kTest,
+      /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency);
+  service->OnNewWindowBrowserWindowToReloadButtonFirstPaintGap(
+      waap::NewWindowCreationSource::kTest,
+      /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency);
+  service->OnNewWindowBrowserWindowShowRequestedToFirstPaint(
+      waap::NewWindowCreationSource::kTest,
+      /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency);
+  service->OnNewWindowBrowserWindowClosedBeforeFirstPaint(
+      waap::NewWindowCreationSource::kTest,
+      /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency);
+
+  EXPECT_TRUE(
+      histogram_tester.GetTotalCountsForPrefix("InitialWebUI.NewWindow.")
+          .empty());
 }
