@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/platform/audio/biquad.h"
 
+#include <array>
+
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace blink {
@@ -92,6 +94,36 @@ TEST(BiquadTailFrameTest, ExtremeParametersAllFilters) {
       }
     }
   }
+}
+
+// A filter with copied coefficients must produce exactly the same output as a
+// filter that computed the same coefficients itself.
+TEST(BiquadTest, CopyCoefficientsFromMatchesComputedCoefficients) {
+  static constexpr unsigned kFrames = 128;
+  Biquad source(kFrames);
+  Biquad computed(kFrames);
+  Biquad copied(kFrames);
+
+  source.SetHasSampleAccurateValues(true);
+  computed.SetHasSampleAccurateValues(true);
+  for (unsigned k = 0; k < kFrames; ++k) {
+    const double frequency = 0.01 + 0.3 * k / kFrames;
+    const double q = 1.0 + 0.05 * k;
+    source.SetPeakingParams(k, frequency, q, 6.0);
+    computed.SetPeakingParams(k, frequency, q, 6.0);
+  }
+  copied.CopyCoefficientsFrom(source, kFrames);
+  EXPECT_TRUE(copied.HasSampleAccurateValues());
+
+  std::array<float, kFrames> input;
+  for (unsigned k = 0; k < kFrames; ++k) {
+    input[k] = (k % 7) / 7.0f - 0.5f;
+  }
+  std::array<float, kFrames> computed_output;
+  std::array<float, kFrames> copied_output;
+  computed.Process(input, computed_output);
+  copied.Process(input, copied_output);
+  EXPECT_EQ(computed_output, copied_output);
 }
 
 }  // namespace blink

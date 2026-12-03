@@ -32,6 +32,7 @@
 #include <sys/types.h>
 
 #include <complex>
+#include <cstddef>
 
 #include "base/containers/span.h"
 #include "build/build_config.h"
@@ -68,6 +69,12 @@ class PLATFORM_EXPORT Biquad final {
   void SetPeakingParams(int, double frequency, double q, double db_gain);
   void SetAllpassParams(int, double frequency, double q);
   void SetNotchParams(int, double frequency, double q);
+
+  // Copies the first `frames` sets of filter coefficients, and whether they
+  // are sample-accurate, from `other`. Filter state is not copied. Use this to
+  // share coefficients between per-channel filters instead of recomputing
+  // them.
+  void CopyCoefficientsFrom(const Biquad& other, size_t frames);
 
   // Resets filter state
   void Reset();

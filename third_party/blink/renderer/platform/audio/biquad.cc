@@ -323,6 +323,15 @@ void Biquad::SetHighpassParams(int index, double cutoff, double resonance) {
   }
 }
 
+void Biquad::CopyCoefficientsFrom(const Biquad& other, size_t frames) {
+  has_sample_accurate_values_ = other.has_sample_accurate_values_;
+  b0_.as_span().first(frames).copy_from(other.b0_.as_span().first(frames));
+  b1_.as_span().first(frames).copy_from(other.b1_.as_span().first(frames));
+  b2_.as_span().first(frames).copy_from(other.b2_.as_span().first(frames));
+  a1_.as_span().first(frames).copy_from(other.a1_.as_span().first(frames));
+  a2_.as_span().first(frames).copy_from(other.a2_.as_span().first(frames));
+}
+
 void Biquad::SetNormalizedCoefficients(int index,
                                        double b0,
                                        double b1,

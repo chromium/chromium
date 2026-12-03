@@ -272,24 +272,27 @@ void BiquadFilterHandler::Process(uint32_t frames_to_process) {
               audio_utilities::HasConstantValues(
                   detune_sample_accurate_values_.as_span().first(frames_count));
           size_t needed_frames = is_constant ? 1 : frames_count;
-          // Convert from Hertz to normalized frequency 0 -> 1.
-          for (const auto& biquad : biquads_) {
-            biquad->SetHasSampleAccurateValues(needed_frames > 1);
-
-            for (size_t k = 0; k < needed_frames; ++k) {
-              const double normalized_frequency = NormalizeFrequency(
-                  cutoff_frequency_sample_accurate_values_[k], nyquist_,
-                  detune_sample_accurate_values_[k]);
-              SetBiquadParams(biquad.get(), type_, base::checked_cast<int>(k),
-                              normalized_frequency,
-                              q_sample_accurate_values_[k],
-                              gain_sample_accurate_values_[k]);
-            }
+          // The coefficients only depend on the AudioParams, not on the
+          // channel, so compute them once and copy them to the other
+          // channels' filters.
+          DCHECK(!biquads_.empty());
+          Biquad* first_biquad = biquads_[0].get();
+          first_biquad->SetHasSampleAccurateValues(needed_frames > 1);
+          for (size_t k = 0; k < needed_frames; ++k) {
+            // Convert from Hertz to normalized frequency 0 -> 1.
+            const double normalized_frequency =
+                NormalizeFrequency(cutoff_frequency_sample_accurate_values_[k],
+                                   nyquist_, detune_sample_accurate_values_[k]);
+            SetBiquadParams(first_biquad, type_, base::checked_cast<int>(k),
+                            normalized_frequency, q_sample_accurate_values_[k],
+                            gain_sample_accurate_values_[k]);
+          }
+          for (wtf_size_t i = 1; i < biquads_.size(); ++i) {
+            biquads_[i]->CopyCoefficientsFrom(*first_biquad, needed_frames);
           }
           const int coef_index = base::checked_cast<int>(needed_frames - 1);
-          DCHECK(!biquads_.empty());
           const double tail =
-              biquads_[0]->TailFrame(coef_index, kMaxTailTime * sample_rate_) /
+              first_biquad->TailFrame(coef_index, kMaxTailTime * sample_rate_) /
               sample_rate_;
           tail_time_ = ClampTo(tail, 0.0, kMaxTailTime);
         } else {
