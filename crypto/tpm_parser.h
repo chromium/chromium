@@ -236,7 +236,7 @@ struct CRYPTO_EXPORT SignatureAlgorithms {
 // Builds a serialized TPM2_Create command buffer for an ECDSA Attestation
 // Identity Key (AIK) under `parent_handle` that signs with `hash`. The NIST
 // curve follows from `hash`: P-256 for SHA-256, P-384 for SHA-384 and P-521
-// for SHA-512. `hash` must not be SHA-1.
+// for SHA-512.
 CRYPTO_EXPORT std::vector<uint8_t> BuildCreateEcdsaAikCommand(
     uint32_t parent_handle,
     hash::HashKind hash);

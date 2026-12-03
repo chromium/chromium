@@ -16,7 +16,6 @@
 #include "base/containers/span_writer.h"
 #include "base/containers/to_vector.h"
 #include "base/test/gmock_expected_support.h"
-#include "base/test/gtest_util.h"
 #include "base/types/expected.h"
 #include "crypto/ecdsa_utils.h"
 #include "crypto/hash.h"
@@ -45,21 +44,24 @@ constexpr ByteArray<N> ToByteArray(const uint8_t (&arr)[N]) {
   return std::to_array(arr);
 }
 
-// Builds a serialized TPMT_SIGNATURE containing an RSASSA signature.
+// Builds a serialized TPMT_SIGNATURE containing an RSA signature.
 // TPMT_SIGNATURE layout (TPM 2.0 Part 2, Section 11.1.1):
-// - sigAlg (TPMI_ALG_SIG_SCHEME): 2 bytes (uint16_t, TPM_ALG_RSASSA)
+// - sigAlg (TPMI_ALG_SIG_SCHEME): 2 bytes (uint16_t, sig_alg, e.g.
+//   TPM_ALG_RSASSA or TPM_ALG_RSAPSS)
 // - signature (union based on sigAlg):
-//   For TPMS_SIGNATURE_RSASSA (Section 11.1.3):
+//   For TPMS_SIGNATURE_RSA (Section 11.1.3):
 //   - hash (TPMI_ALG_HASH): 2 bytes (uint16_t, hash_alg, e.g. TPM_ALG_SHA256)
 //   - sig (TPM2B_PUBLIC_KEY_RSA):
 //     - size (uint16_t): 2 bytes
 //     - buffer (bytes): sig.size() bytes
-std::vector<uint8_t> BuildTpmRsaSignature(TpmAlgHash hash_alg,
-                                          base::span<const uint8_t> sig) {
+std::vector<uint8_t> BuildTpmRsaSignature(
+    TpmAlgHash hash_alg,
+    base::span<const uint8_t> sig,
+    TpmAlgSigScheme sig_alg = TPM_ALG_RSASSA) {
   size_t size = 2 + 2 + 2 + sig.size();
   std::vector<uint8_t> tpm_sig(size);
   base::SpanWriter<uint8_t> writer(tpm_sig);
-  writer.WriteEnumBigEndian(TPM_ALG_RSASSA);
+  writer.WriteEnumBigEndian(sig_alg);
   writer.WriteEnumBigEndian(hash_alg);
   writer.WriteU16BigEndian(sig.size());
   writer.Write(sig);
@@ -392,6 +394,18 @@ TEST(TpmCppParserTest, VerifySignature_UnsupportedSignatureAlgorithm) {
   EXPECT_THAT(VerifySignature(spki, kStatement,
                               std::to_array<uint8_t>({0x12, 0x34, 0x00, 0x0B,
                                                       0x00, 0x04, 1, 2, 3, 4})),
+              ErrorIs(SignatureError::kUnsupportedSignatureAlgorithm));
+}
+
+TEST(TpmCppParserTest, VerifySignature_RsaPssUnsupported) {
+  auto rsa_pub = test::FixedRsa2048PublicKeyForTesting();
+  std::vector<uint8_t> spki = rsa_pub.ToSubjectPublicKeyInfo();
+  static constexpr auto kStatement = ToByteArray({1, 2, 3, 4});
+  static constexpr ByteArray<256> kDummySig{};
+
+  EXPECT_THAT(VerifySignature(spki, kStatement,
+                              BuildTpmRsaSignature(TPM_ALG_SHA256, kDummySig,
+                                                   TPM_ALG_RSAPSS)),
               ErrorIs(SignatureError::kUnsupportedSignatureAlgorithm));
 }
 
@@ -830,10 +844,6 @@ TEST(TpmCppParserTest, BuildCreateEcdsaAikCommand) {
     ASSERT_TRUE(reader.Skip(23u));
     EXPECT_EQ(reader.ReadEnumBigEndian<TpmAlgHash>(), test_case.tpm_alg);
   }
-}
-
-TEST(TpmCppParserTest, BuildCreateEcdsaAikCommandSha1Death) {
-  EXPECT_CHECK_DEATH(BuildCreateEcdsaAikCommand(0x81000009, hash::kSha1));
 }
 
 TEST(TpmCppParserTest, ParseCreateResponse_Success) {

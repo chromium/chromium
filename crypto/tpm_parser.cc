@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/containers/span_rust.h"
 #include "base/containers/to_vector.h"
@@ -59,79 +58,58 @@ TpmParseErrorOr<void> MapResponseStatus(const ResponseStatus& status) {
   NOTREACHED();
 }
 
-SignatureErrorOr<hash::HashKind> MapHashAlgorithm(TpmAlgHash hash_alg) {
-  switch (hash_alg) {
-    case TPM_ALG_SHA256:
-      return hash::kSha256;
-    case TPM_ALG_SHA1:
-      return hash::kSha1;
-    default:
-      return base::unexpected(SignatureError::kUnsupportedHashAlgorithm);
-  }
-}
-
 constexpr TpmAlgHash ToTpmAlgHash(hash::HashKind hash_kind) {
   switch (hash_kind) {
-    case hash::kSha1:
-      return TPM_ALG_SHA1;
     case hash::kSha256:
       return TPM_ALG_SHA256;
     case hash::kSha384:
       return TPM_ALG_SHA384;
     case hash::kSha512:
       return TPM_ALG_SHA512;
+    default:
+      // TODO(crbug.com/527094641): Remove `default:` once `hash::kSha1` is
+      // gone, so that the compiler checks this switch again.
+      NOTREACHED();
   }
-  NOTREACHED();
 }
 
-sign::SignatureKind ToSignatureKind(TpmAlgSigScheme alg, hash::HashKind hash) {
+SignatureErrorOr<sign::SignatureKind> ToSignatureKind(TpmAlgSigScheme alg,
+                                                      TpmAlgHash hash) {
   switch (alg) {
-    case TPM_ALG_NULL:
-      NOTREACHED();
     case TPM_ALG_RSASSA:
       switch (hash) {
-        case hash::kSha1:
+        case TPM_ALG_SHA1:
           return sign::RSA_PKCS1_SHA1;
-        case hash::kSha256:
+        case TPM_ALG_SHA256:
           return sign::RSA_PKCS1_SHA256;
-        case hash::kSha384:
-          return sign::RSA_PKCS1_SHA384;
-        case hash::kSha512:
-          return sign::RSA_PKCS1_SHA512;
+        case TPM_ALG_SHA384:
+        case TPM_ALG_SHA512:
+          return base::unexpected(SignatureError::kUnsupportedHashAlgorithm);
       }
-    case TPM_ALG_RSAPSS:
-      switch (hash) {
-        case hash::kSha1:
-          NOTREACHED();
-        case hash::kSha256:
-          return sign::RSA_PSS_SHA256;
-        case hash::kSha384:
-          return sign::RSA_PSS_SHA384;
-        case hash::kSha512:
-          return sign::RSA_PSS_SHA512;
-      }
+      return base::unexpected(SignatureError::kUnsupportedHashAlgorithm);
     case TPM_ALG_ECDSA:
       switch (hash) {
-        case hash::kSha1:
+        case TPM_ALG_SHA1:
           return sign::ECDSA_SHA1;
-        case hash::kSha256:
+        case TPM_ALG_SHA256:
           return sign::ECDSA_SHA256;
-        case hash::kSha384:
-          return sign::ECDSA_SHA384;
-        case hash::kSha512:
-          return sign::ECDSA_SHA512;
+        case TPM_ALG_SHA384:
+        case TPM_ALG_SHA512:
+          return base::unexpected(SignatureError::kUnsupportedHashAlgorithm);
       }
+      return base::unexpected(SignatureError::kUnsupportedHashAlgorithm);
+    case TPM_ALG_NULL:
+    case TPM_ALG_RSAPSS:
+      return base::unexpected(SignatureError::kUnsupportedSignatureAlgorithm);
   }
-  NOTREACHED();
+  return base::unexpected(SignatureError::kUnsupportedSignatureAlgorithm);
 }
 
 SignatureErrorOr<void> VerifyRsaSignature(const keypair::PublicKey& public_key,
                                           base::span<const uint8_t> statement,
-                                          hash::HashKind hash_kind,
+                                          sign::SignatureKind sig_kind,
                                           base::span<const uint8_t> rsa_sig) {
-  bool verified = sign::Verify(ToSignatureKind(TPM_ALG_RSASSA, hash_kind),
-                               public_key, statement, rsa_sig);
-  if (!verified) {
+  if (!sign::Verify(sig_kind, public_key, statement, rsa_sig)) {
     return base::unexpected(SignatureError::kInvalidSignature);
   }
   return base::ok();
@@ -140,15 +118,13 @@ SignatureErrorOr<void> VerifyRsaSignature(const keypair::PublicKey& public_key,
 SignatureErrorOr<void> VerifyEcdsaSignature(
     const keypair::PublicKey& public_key,
     base::span<const uint8_t> statement,
-    hash::HashKind hash_kind,
+    sign::SignatureKind sig_kind,
     base::span<const uint8_t> ecdsa_r,
     base::span<const uint8_t> ecdsa_s) {
   std::optional<std::vector<uint8_t>> der_sig =
       ConvertEcdsaRawComponentsToDer(ecdsa_r, ecdsa_s);
-  bool verified = der_sig.has_value() &&
-                  sign::Verify(ToSignatureKind(TPM_ALG_ECDSA, hash_kind),
-                               public_key, statement, *der_sig);
-  if (!verified) {
+  if (!der_sig.has_value() ||
+      !sign::Verify(sig_kind, public_key, statement, *der_sig)) {
     return base::unexpected(SignatureError::kInvalidSignature);
   }
   return base::ok();
@@ -175,7 +151,6 @@ bool IsHandleError(const TpmParseError& error) {
 
 std::vector<uint8_t> BuildCreateEcdsaAikCommand(uint32_t parent_handle,
                                                 hash::HashKind hash) {
-  CHECK_NE(hash, hash::kSha1);
   return base::ToVector(
       build_create_ecdsa_aik_command(parent_handle, ToTpmAlgHash(hash)));
 }
@@ -357,8 +332,8 @@ SignatureErrorOr<void> VerifySignature(
 
   RETURN_IF_ERROR(MapSignatureParseResult(raw_sig.status));
 
-  ASSIGN_OR_RETURN(hash::HashKind hash_kind,
-                   MapHashAlgorithm(raw_sig.hash_alg));
+  ASSIGN_OR_RETURN(sign::SignatureKind sig_kind,
+                   ToSignatureKind(raw_sig.sig_alg, raw_sig.hash_alg));
 
   // 2. Import public key
   ASSIGN_OR_RETURN(auto public_key,
@@ -368,14 +343,16 @@ SignatureErrorOr<void> VerifySignature(
   // 3. Verify signature
   switch (raw_sig.sig_alg) {
     case TPM_ALG_RSASSA:
-      return VerifyRsaSignature(public_key, statement, hash_kind,
+      return VerifyRsaSignature(public_key, statement, sig_kind,
                                 raw_sig.rsa_sig);
     case TPM_ALG_ECDSA:
-      return VerifyEcdsaSignature(public_key, statement, hash_kind,
+      return VerifyEcdsaSignature(public_key, statement, sig_kind,
                                   raw_sig.ecdsa_r, raw_sig.ecdsa_s);
-    default:
-      return base::unexpected(SignatureError::kUnsupportedSignatureAlgorithm);
+    case TPM_ALG_NULL:
+    case TPM_ALG_RSAPSS:
+      NOTREACHED();
   }
+  NOTREACHED();
 }
 
 }  // namespace crypto::tpm

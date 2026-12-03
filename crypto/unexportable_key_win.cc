@@ -883,9 +883,6 @@ struct HashResult {
 constexpr std::optional<hash::HashKind> ToHashKind(
     sign::SignatureKind algorithm) {
   switch (algorithm) {
-    case sign::RSA_PKCS1_SHA1:
-    case sign::ECDSA_SHA1:
-      return hash::kSha1;
     case sign::RSA_PKCS1_SHA256:
     case sign::ECDSA_SHA256:
     case sign::RSA_PSS_SHA256:
@@ -898,6 +895,8 @@ constexpr std::optional<hash::HashKind> ToHashKind(
     case sign::ECDSA_SHA512:
     case sign::RSA_PSS_SHA512:
       return hash::kSha512;
+    case sign::RSA_PKCS1_SHA1:
+    case sign::ECDSA_SHA1:
     case sign::ED25519:
     case sign::MLDSA_44:
     case sign::MLDSA_65:

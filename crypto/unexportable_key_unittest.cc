@@ -61,7 +61,7 @@ constexpr std::optional<crypto::hash::HashKind> ToHashKind(
     tpm::TpmAlgHash alg) {
   switch (alg) {
     case tpm::TPM_ALG_SHA1:
-      return hash::kSha1;
+      return std::nullopt;
     case tpm::TPM_ALG_SHA256:
       return hash::kSha256;
     case tpm::TPM_ALG_SHA384:
