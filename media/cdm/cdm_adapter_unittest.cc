@@ -2,12 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <string_view>
+#include "media/cdm/cdm_adapter.h"
 
 #include <stdint.h>
 
 #include <array>
 #include <memory>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/command_line.h"
@@ -17,15 +18,18 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "media/base/cdm_callback_promise.h"
 #include "media/base/cdm_factory.h"
 #include "media/base/cdm_key_information.h"
 #include "media/base/content_decryption_module.h"
 #include "media/base/media_switches.h"
 #include "media/base/mock_filters.h"
+#include "media/base/test_helpers.h"
+#include "media/base/video_codecs.h"
 #include "media/cdm/api/content_decryption_module.h"
-#include "media/cdm/cdm_adapter.h"
 #include "media/cdm/cdm_module.h"
 #include "media/cdm/external_clear_key_test_helper.h"
 #include "media/cdm/library_cdm/cdm_host_proxy.h"
@@ -38,6 +42,7 @@
 
 using ::testing::_;
 using ::testing::AllOf;
+using ::testing::An;
 using ::testing::Invoke;
 using ::testing::IsNull;
 using ::testing::NotNull;
@@ -437,6 +442,27 @@ class CdmAdapterTestWithMockCdm : public CdmAdapterTestBase {
     ASSERT_TRUE(cdm_host_proxy_);
   }
 
+  void ExpectInitializeVideoDecoderSuccess() {
+    if (GetCdmInterfaceVersion() >= 12) {
+      EXPECT_CALL(
+          *mock_library_cdm_,
+          InitializeVideoDecoder(An<const cdm::VideoDecoderConfig_3&>()))
+          .WillOnce(Return(cdm::kSuccess));
+    } else {
+      EXPECT_CALL(
+          *mock_library_cdm_,
+          InitializeVideoDecoder(An<const cdm::VideoDecoderConfig_2&>()))
+          .WillOnce(Return(cdm::kSuccess));
+    }
+  }
+
+  bool InitializeVideoDecoder(VideoCodec codec) {
+    base::test::TestFuture<bool> init_result;
+    GetCdmAdapter()->InitializeVideoDecoder(
+        TestVideoConfig::NormalEncrypted(codec), init_result.GetCallback());
+    return init_result.Get();
+  }
+
   // These are both owned by `cdm_`.
   raw_ptr<MockLibraryCdm> mock_library_cdm_ = nullptr;
   raw_ptr<CdmHostProxy> cdm_host_proxy_ = nullptr;
@@ -758,6 +784,35 @@ TEST_P(CdmAdapterTestWithMockCdm, ReportMetricsWithUnexpectedValue) {
   const uint32_t kInvalidMetricName = 99999999;  // Arbitrary large metric name.
   cdm_host_proxy_->ReportMetrics(
       static_cast<cdm::MetricName>(kInvalidMetricName), 12345);
+}
+
+TEST_P(CdmAdapterTestWithMockCdm, InitializeVideoDecoderVp8Disabled) {
+  InitializeWithCdmConfig(GetCdmConfig());
+
+  EXPECT_CALL(*mock_library_cdm_,
+              InitializeVideoDecoder(An<const cdm::VideoDecoderConfig_2&>()))
+      .Times(0);
+  EXPECT_CALL(*mock_library_cdm_,
+              InitializeVideoDecoder(An<const cdm::VideoDecoderConfig_3&>()))
+      .Times(0);
+  EXPECT_FALSE(InitializeVideoDecoder(VideoCodec::kVP8));
+}
+
+TEST_P(CdmAdapterTestWithMockCdm, InitializeVideoDecoderVp9Allowed) {
+  InitializeWithCdmConfig(GetCdmConfig());
+
+  ExpectInitializeVideoDecoderSuccess();
+  EXPECT_TRUE(InitializeVideoDecoder(VideoCodec::kVP9));
+}
+
+TEST_P(CdmAdapterTestWithMockCdm, InitializeVideoDecoderVp8Allowed) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kCdmVp8Support);
+
+  InitializeWithCdmConfig(GetCdmConfig());
+
+  ExpectInitializeVideoDecoderSuccess();
+  EXPECT_TRUE(InitializeVideoDecoder(VideoCodec::kVP8));
 }
 
 }  // namespace media

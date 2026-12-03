@@ -701,7 +701,7 @@ class ParameterizedEncryptedMediaTestBase : public EncryptedMediaTestBase {
   }
 
   void RunInvalidResponseTest() {
-    RunEncryptedMediaTest(kDefaultEmePlayer, "bear-320x240-av_enc-av.webm",
+    RunEncryptedMediaTest(kDefaultEmePlayer, "bear-320x240-opus-av_enc-av.webm",
                           CurrentKeySystem(), CurrentSourceType(),
                           kNoSessionToLoad, true, PlayCount::ONCE,
                           kEmeUpdateFailed);
@@ -837,11 +837,25 @@ INSTANTIATE_TEST_SUITE_P(MSE_Widevine,
                          Values(kWidevineKeySystem));
 #endif  // BUILDFLAG(BUNDLE_WIDEVINE_CDM)
 
-IN_PROC_BROWSER_TEST_P(EncryptedMediaTest, Playback_WebM) {
+IN_PROC_BROWSER_TEST_P(EncryptedMediaTest, Playback_WebM_VP8) {
+#if BUILDFLAG(ENABLE_WIDEVINE)
+  if (IsWidevine(CurrentKeySystem())) {
+    GTEST_SKIP() << "VP8 is disabled for Widevine.";
+  }
+#endif  // BUILDFLAG(ENABLE_WIDEVINE)
   static constexpr const char* kMediaFiles[] = {
       "bear-320x240-av_enc-a.webm",
       "bear-320x240-av_enc-av.webm",
       "bear-320x240-av_enc-v.webm",
+  };
+  for (const char* media_file : kMediaFiles) {
+    SCOPED_TRACE(media_file);
+    TestSimplePlayback(media_file);
+  }
+}
+
+IN_PROC_BROWSER_TEST_P(EncryptedMediaTest, Playback_WebM) {
+  static constexpr const char* kMediaFiles[] = {
       "bear-320x240-v-vp9_fullsample_enc-v.webm",
       "bear-320x240-v-vp9_subsample_enc-v.webm",
       "bear-320x240-opus-av_enc-av.webm",

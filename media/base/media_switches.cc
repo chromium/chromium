@@ -472,6 +472,17 @@ BASE_FEATURE(kCdmProcessPriorityElevation, base::FEATURE_ENABLED_BY_DEFAULT);
 // playback performance.
 BASE_FEATURE(kCdmThreadPriorityElevation, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Controls VP8 support for protected media in software-secure CDMs.
+// Owner: vpasupathy@chromium.org.
+// TODO(crbug.com/580550100): Keep until it can be safely removed; see bug for
+// details.
+BASE_FEATURE(kCdmVp8Support,
+#if BUILDFLAG(ENABLE_LIBRARY_CDMS)
+             base::FEATURE_DISABLED_BY_DEFAULT);
+#else
+             base::FEATURE_ENABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
+
 // Safety switch to allow us to revert to the previous behavior of using the
 // cached bounds when the permission prompt is visible. If this feature is
 // enabled (the default), we will clear the cached bounds, whenever the

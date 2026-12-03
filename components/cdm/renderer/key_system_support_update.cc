@@ -163,7 +163,8 @@ SupportedCodecs GetDolbyVisionCodecs(
 }
 #endif  // BUILDFLAG(ENABLE_PLATFORM_DOLBY_VISION)
 
-SupportedCodecs GetSupportedCodecs(const media::CdmCapability& capability) {
+SupportedCodecs GetSupportedCodecs(const media::CdmCapability& capability,
+                                   bool is_vp8_enabled = true) {
   SupportedCodecs supported_codecs = media::EME_CODEC_NONE;
 
   for (const auto& codec : capability.audio_codecs) {
@@ -216,7 +217,9 @@ SupportedCodecs GetSupportedCodecs(const media::CdmCapability& capability) {
     }
     switch (codec) {
       case media::VideoCodec::kVP8:
-        supported_codecs |= media::EME_CODEC_VP8;
+        if (is_vp8_enabled) {
+          supported_codecs |= media::EME_CODEC_VP8;
+        }
         break;
       case media::VideoCodec::kVP9:
         supported_codecs |= GetVP9Codecs(video_codec_info.supported_profiles);
@@ -324,7 +327,11 @@ void AddWidevine(const media::KeySystemCapability& capability,
   if (capability.sw_cdm_capability_or_status.has_value()) {
     const auto& sw_secure_capability =
         capability.sw_cdm_capability_or_status.value();
-    codecs = GetSupportedCodecs(sw_secure_capability);
+    // TODO(crbug.com/580550100): Keep until it can be safely removed; see bug
+    // for details.
+    codecs =
+        GetSupportedCodecs(sw_secure_capability,
+                           base::FeatureList::IsEnabled(media::kCdmVp8Support));
     encryption_schemes = sw_secure_capability.encryption_schemes;
     session_types = UpdatePersistentLicenseSupport(
         can_persist_data, sw_secure_capability.session_types);

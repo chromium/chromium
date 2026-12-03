@@ -14,6 +14,7 @@
 #include "base/containers/span.h"
 #include "base/containers/span_reader.h"
 #include "base/debug/crash_logging.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
@@ -35,6 +36,8 @@
 #include "media/base/decrypt_config.h"
 #include "media/base/key_systems.h"
 #include "media/base/limits.h"
+#include "media/base/media_switches.h"
+#include "media/base/video_codecs.h"
 #include "media/base/video_decoder_config.h"
 #include "media/base/video_frame.h"
 #include "media/base/video_util.h"
@@ -562,6 +565,17 @@ void CdmAdapter::InitializeVideoDecoder(const VideoDecoderConfig& config,
   if (config.alpha_mode() != VideoDecoderConfig::AlphaMode::kIsOpaque) {
     DVLOG(1) << __func__
              << ": Unsupported config: " << config.AsHumanReadableString();
+    std::move(init_cb).Run(false);
+    return;
+  }
+
+  // Renderer capability checks are advisory, so enforce the VP8 gate here in
+  // the CDM process as well.
+  // TODO(crbug.com/580550100): Keep until it can be safely removed; see bug for
+  // details.
+  if (config.codec() == VideoCodec::kVP8 &&
+      !base::FeatureList::IsEnabled(kCdmVp8Support)) {
+    DVLOG(1) << __func__ << ": VP8 is disabled for library CDMs";
     std::move(init_cb).Run(false);
     return;
   }

@@ -205,8 +205,10 @@ class EncryptedMediaSupportedTypesTest : public InProcessBrowserTest {
 
     audio_webm_codecs_.push_back("vorbis");
 
-    video_webm_codecs_.push_back("vp8");
-    video_webm_codecs_.push_back("vp8.0");
+    // VP8 is kept separate from `video_webm_codecs_` because Widevine disables
+    // VP8 by default unless kCdmVp8Support is enabled.
+    vp8_codecs_.push_back("vp8");
+    vp8_codecs_.push_back("vp8.0");
     video_webm_codecs_.push_back("vp9");    // Legacy VP9 only supported in WebM
     video_webm_codecs_.push_back("vp9.0");  // Legacy VP9 only supported in WebM
 
@@ -291,6 +293,7 @@ class EncryptedMediaSupportedTypesTest : public InProcessBrowserTest {
   }
 
   const CodecVector& opus_codecs() const { return opus_codecs_; }
+  const CodecVector& vp8_codecs() const { return vp8_codecs_; }
   const CodecVector& vp9_profile0_codecs() const {
     return vp9_profile0_codecs_;
   }
@@ -565,6 +568,7 @@ class EncryptedMediaSupportedTypesTest : public InProcessBrowserTest {
   CodecVector video_mp4_hi10p_codecs_;
   CodecVector video_mp4_hevc_codecs_;
   CodecVector opus_codecs_;
+  CodecVector vp8_codecs_;
   CodecVector vp9_profile0_codecs_;
   CodecVector vp9_profile2_codecs_;
   CodecVector av1_codecs_;
@@ -812,6 +816,14 @@ class EncryptedMediaSupportedTypesWidevinePersistentLicenseNotSupported
   }
 };
 
+class EncryptedMediaSupportedTypesWidevineVp8AllowedTest
+    : public EncryptedMediaSupportedTypesWidevineTest {
+ protected:
+  EncryptedMediaSupportedTypesWidevineVp8AllowedTest() {
+    EnableFeature(media::kCdmVp8Support);
+  }
+};
+
 IN_PROC_BROWSER_TEST_F(EncryptedMediaSupportedTypesClearKeyTest,
                        SupportedTypes) {
   // Basic.
@@ -873,6 +885,8 @@ IN_PROC_BROWSER_TEST_F(EncryptedMediaSupportedTypesClearKeyTest,
   // Valid video types.
   EXPECT_SUCCESS(IsSupportedByKeySystem(kClearKey, kVideoWebMMimeType,
                                         video_webm_codecs()));
+  EXPECT_SUCCESS(
+      IsSupportedByKeySystem(kClearKey, kVideoWebMMimeType, vp8_codecs()));
   EXPECT_SUCCESS(IsSupportedByKeySystem(kClearKey, kVideoWebMMimeType,
                                         vp9_profile0_codecs()));
   EXPECT_SUCCESS(IsSupportedByKeySystem(kClearKey, kVideoWebMMimeType,
@@ -1090,6 +1104,8 @@ IN_PROC_BROWSER_TEST_F(EncryptedMediaSupportedTypesExternalClearKeyTest,
   // Valid video types.
   EXPECT_ECK(IsSupportedByKeySystem(kExternalClearKey, kVideoWebMMimeType,
                                     video_webm_codecs()));
+  EXPECT_ECK(IsSupportedByKeySystem(kExternalClearKey, kVideoWebMMimeType,
+                                    vp8_codecs()));
   EXPECT_ECK(IsSupportedByKeySystem(kExternalClearKey, kVideoWebMMimeType,
                                     vp9_profile0_codecs()));
   EXPECT_ECK(IsSupportedByKeySystem(kExternalClearKey, kVideoWebMMimeType,
@@ -1326,6 +1342,10 @@ IN_PROC_BROWSER_TEST_F(EncryptedMediaSupportedTypesWidevineTest,
                                    vp9_profile2_codecs()));
   EXPECT_WV_AV1(
       IsSupportedByKeySystem(kWidevine, kVideoWebMMimeType, av1_codecs()));
+
+  // VP8 is disabled by default for Widevine.
+  EXPECT_UNSUPPORTED(
+      IsSupportedByKeySystem(kWidevine, kVideoWebMMimeType, vp8_codecs()));
 
   // Non-video WebM codecs.
   EXPECT_UNSUPPORTED(IsSupportedByKeySystem(kWidevine, kVideoWebMMimeType,
@@ -1821,6 +1841,9 @@ IN_PROC_BROWSER_TEST_F(EncryptedMediaSupportedTypesPlayReadyHwSecureTest,
   EXPECT_SUCCESS(
       IsSupportedByKeySystem(kPlayReadyKeySystemRecommendationHWSecure,
                              kVideoWebMMimeType, video_webm_codecs()));
+  EXPECT_SUCCESS(
+      IsSupportedByKeySystem(kPlayReadyKeySystemRecommendationHWSecure,
+                             kVideoWebMMimeType, vp8_codecs()));
   EXPECT_UNSUPPORTED(
       IsSupportedByKeySystem(kPlayReadyKeySystemRecommendationHWSecure,
                              kVideoMP4MimeType, video_mp4_codecs()));
@@ -1853,6 +1876,10 @@ IN_PROC_BROWSER_TEST_F(EncryptedMediaSupportedTypesPlayReadyHwSecureTest,
   EXPECT_SUCCESS(IsSupportedByKeySystem(
       kPlayReadyKeySystemRecommendationDefault, kVideoWebMMimeType,
       video_webm_codecs(), SessionType::kTemporary,
+      kPlayReadyHardwareSecureRobustness));
+  EXPECT_SUCCESS(IsSupportedByKeySystem(
+      kPlayReadyKeySystemRecommendationDefault, kVideoWebMMimeType,
+      vp8_codecs(), SessionType::kTemporary,
       kPlayReadyHardwareSecureRobustness));
   EXPECT_UNSUPPORTED(IsSupportedByKeySystem(
       kPlayReadyKeySystemRecommendationDefault, kVideoMP4MimeType,
@@ -1935,6 +1962,12 @@ IN_PROC_BROWSER_TEST_F(
     Basic) {
   EXPECT_UNSUPPORTED(
       IsSessionTypeSupported(kWidevine, SessionType::kPersistentLicense));
+}
+
+IN_PROC_BROWSER_TEST_F(EncryptedMediaSupportedTypesWidevineVp8AllowedTest,
+                       Basic) {
+  EXPECT_WV(
+      IsSupportedByKeySystem(kWidevine, kVideoWebMMimeType, vp8_codecs()));
 }
 
 // Testing the Enterprise policy kProtectedContentIdentifiersAllowed
