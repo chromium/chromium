@@ -1322,17 +1322,15 @@ suite('HistoryListTest', function() {
     // side effects, such as addition of the color theme CSS file.
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     await finishSetup(results, /*finished=*/ false);
+    // Wait two animation frames so the first frame's rendering lifecycle
+    // unlocks cr-lazy-list's content-visibility: auto chunk from
+    // contain-intrinsic-size, and the second frame observes the settled
+    // scrollHeight before scrolling.
+    await new Promise(
+        resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     testProxy.handler.reset();
-    // Make scroll debounce shorter to shorten some wait times below.
-    element.setScrollDebounceForTest(1);
-
-    // Scroll to just under the threshold to make sure more results don't load.
-    scrollToDistanceFromBottom(510);
-    // Wait for the scroll observer to trigger.
-    await eventToPromise('scroll-timeout-for-test', element);
-    assertEquals(0, testProxy.handler.getCallCount('queryHistoryContinuation'));
-
-    // Set up more results.
+    // Set up more results before scrolling so any unexpected continuation call
+    // resolves cleanly and fails the call-count assertion below.
     testProxy.handler.setResultFor('queryHistoryContinuation', Promise.resolve({
       results: {
         info: {finished: false, term: ''},
@@ -1344,6 +1342,14 @@ suite('HistoryListTest', function() {
         ],
       },
     }));
+    // Make scroll debounce shorter to shorten some wait times below.
+    element.setScrollDebounceForTest(1);
+
+    // Scroll to just under the threshold to make sure more results don't load.
+    scrollToDistanceFromBottom(510);
+    // Wait for the scroll observer to trigger.
+    await eventToPromise('scroll-timeout-for-test', element);
+    assertEquals(0, testProxy.handler.getCallCount('queryHistoryContinuation'));
 
     // Scroll to within 500px of the scroll height. More results should be
     // requested.
