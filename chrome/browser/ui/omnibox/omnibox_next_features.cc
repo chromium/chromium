@@ -10,6 +10,7 @@
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/browser_process.h"
@@ -197,6 +198,11 @@ const base::FeatureParam<bool> kOmniboxEverywhereMostVisitedShowTitleParam{
 // Controls showing the New Tab Page promo for OmniboxEverywhere.
 const base::FeatureParam<bool> kOmniboxEverywhereNtpPromoParam{
     &kOmniboxEverywhere, "NtpPromo", true};
+// Controls how long a screen capture session cached by
+// `CachedScreenSessionStore` may go unused before it is released.
+const base::FeatureParam<base::TimeDelta>
+    kOmniboxEverywhereCachedScreenSessionIdleTimeoutParam{
+        &kOmniboxEverywhere, "CachedScreenSessionIdleTimeout", base::Hours(8)};
 // Enables the WebUI for omnibox suggestions without modifying the popup UI.
 BASE_FEATURE(kWebUIOmniboxPopupDebug, DISABLED);
 // Enables side-by-side comparison omnibox suggestions in WebUI and Views.

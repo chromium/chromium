@@ -46,6 +46,7 @@ source_set("searchbox") {
     "//ui/webui/resources/cr_components/composebox:mojo_bindings",
   ]
   if (!is_android) {
+    sources += [ "cached_screen_session_store.h" ]
     deps += [
       "//chrome/browser/ui/views/drive_picker_host:mojo_bindings",
       "//chrome/browser/ui/webui/drive_picker_host",
@@ -113,6 +114,7 @@ source_set("searchbox_impl") {
     deps += [ "//chrome/browser/ui/lens:backend_logic_public" ]
   }
   if (!is_android) {
+    sources += [ "cached_screen_session_store.cc" ]
     deps += [
       "//chrome/browser/new_tab_page",
       "//chrome/browser/ui:browser_window_header",
@@ -161,4 +163,15 @@ source_set("unit_tests") {
     "//testing/gtest",
     "//ui/base",
   ]
+  if (!is_android) {
+    sources += [ "cached_screen_session_store_unittest.cc" ]
+    deps += [
+      ":searchbox",
+      "//chrome/browser/ui/omnibox",
+      "//chrome/test/base:chrome_render_view_host_test_harness",
+      "//content/public/browser",
+      "//content/test:test_support",
+      "//testing/gmock",
+    ]
+  }
 }
