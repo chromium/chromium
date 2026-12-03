@@ -83,7 +83,7 @@
 #include "chrome/browser/ui/views/user_education/impl/browser_feature_promo_preconditions.h"
 #include "chrome/browser/ui/views/user_education/impl/browser_user_education_context.h"
 #include "chrome/browser/ui/views/user_education/ios_promo_bubble_view.h"
-#include "chrome/browser/ui/views/web_apps/web_app_install_dialog_delegate.h"
+#include "chrome/browser/ui/views/web_apps/web_app_install_flow_dialog_delegate.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/webui/customize_buttons/customize_buttons_handler.h"
 #include "chrome/browser/ui/webui/history/history_ui.h"
@@ -2700,14 +2700,13 @@ void MaybeRegisterChromeTutorials(
                 .InSameContext(),
 
             // Bubble step - "Install" row
-            BubbleStep(web_app::WebAppInstallDialogDelegate::
-                           kPwaInstallDialogInstallButton)
+            BubbleStep(web_app::WebAppInstallFlowDialogDelegate::kInstallButton)
                 .SetBubbleBodyText(IDS_TUTORIAL_PASSWORD_MANAGER_CLICK_INSTALL)
                 .SetBubbleArrow(HelpBubbleArrow::kTopRight),
 
             // Event step - Click on "Install"
             EventStep(
-                web_app::WebAppInstallDialogDelegate::kInstalledPWAEventId)
+                web_app::WebAppInstallFlowDialogDelegate::kInstalledPWAEventId)
                 .InSameContext(),
 
             // Completion of the tutorial.

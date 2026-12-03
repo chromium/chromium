@@ -668,6 +668,58 @@ IN_PROC_BROWSER_TEST_P(WebAppInstallDialogClosedTest,
   other_widget.CloseNow();
 }
 
+IN_PROC_BROWSER_TEST_P(WebAppInstallDialogClosedTest,
+                       AcceptFiresInstalledPwaEventForSimpleAndDetailed) {
+  ShowUi("Intro");
+  ASSERT_TRUE(widget_);
+  ASSERT_TRUE(delegate_);
+
+  ui::ElementContext context =
+      views::ElementTrackerViews::GetContextForWidget(widget_.get());
+  auto* element_tracker = ui::ElementTracker::GetElementTracker();
+  EXPECT_NE(element_tracker->GetFirstMatchingElement(
+                WebAppInstallFlowDialogDelegate::kInstallButton, context),
+            nullptr);
+
+  int event_count = 0;
+  ui::ElementIdentifier event_element_id;
+  auto subscription = element_tracker->AddCustomEventCallback(
+      WebAppInstallFlowDialogDelegate::kInstalledPWAEventId, context,
+      base::BindLambdaForTesting([&](ui::TrackedElement* element) {
+        ++event_count;
+        event_element_id = element->identifier();
+      }));
+
+  auto* dialog_delegate = widget_->widget_delegate()->AsDialogDelegate();
+  ASSERT_TRUE(dialog_delegate);
+
+  if (GetOsType() != InstallOsType::kOther) {
+    // Advancing from Intro to InstallOptions must keep `kInstallButton` tracked
+    // in the same context and must not fire the installed event yet.
+    dialog_delegate->AcceptDialog();
+    EXPECT_EQ(delegate_->GetCurrentStepForTesting(),
+              InstallDialogStep::kInstallerOptions);
+    EXPECT_NE(element_tracker->GetFirstMatchingElement(
+                  WebAppInstallFlowDialogDelegate::kInstallButton, context),
+              nullptr);
+    EXPECT_EQ(event_count, 0);
+  }
+
+  // Accepting the final confirmation step triggers OnAccept(), which fires
+  // `kInstalledPWAEventId` on `kInstallButton` for `kSimple` and `kDetailed`.
+  dialog_delegate->AcceptDialog();
+  EXPECT_EQ(delegate_->GetCurrentStepForTesting(),
+            InstallDialogStep::kProgress);
+
+  const bool expect_event = GetDialogType() == InstallDialogType::kSimple ||
+                            GetDialogType() == InstallDialogType::kDetailed;
+  EXPECT_EQ(event_count, expect_event ? 1 : 0);
+  if (expect_event) {
+    EXPECT_EQ(event_element_id,
+              WebAppInstallFlowDialogDelegate::kInstallButton);
+  }
+}
+
 INSTANTIATE_TEST_SUITE_P(
     /** prefix */,
     WebAppInstallDialogClosedTest,

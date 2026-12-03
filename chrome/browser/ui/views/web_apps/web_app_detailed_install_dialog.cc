@@ -67,9 +67,7 @@ namespace cros_events = metrics::structured::events::v2::cr_os_events;
 
 namespace web_app {
 
-DEFINE_ELEMENT_IDENTIFIER_VALUE(kDetailedInstallDialogImageContainer);
-
-// TODO(crbug.com/507106728): Delete this implementation once
+// TODO(crbug.com/571151752): Delete this implementation once
 // kWebAppInstallDialog is enabled by default and WebAppInstallIntroView
 // takes over.
 

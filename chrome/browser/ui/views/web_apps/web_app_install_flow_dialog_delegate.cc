@@ -44,10 +44,10 @@
 #include "chrome/browser/ui/views/page_action/page_action_view_interface.h"
 #include "chrome/browser/ui/views/web_apps/progress_delay.h"
 #include "chrome/browser/ui/views/web_apps/web_app_icon_name_and_origin_view.h"
-#include "chrome/browser/ui/views/web_apps/web_app_install_dialog_delegate.h"
 #include "chrome/browser/ui/views/web_apps/web_app_install_intro_view.h"
 #include "chrome/browser/ui/views/web_apps/web_app_install_options_view.h"
 #include "chrome/browser/ui/views/web_apps/web_app_install_progress_view.h"
+#include "chrome/browser/ui/views/web_apps/web_app_views_utils.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/web_applications/web_app_dialogs.h"
 #include "chrome/browser/ui/web_applications/web_app_info_image_source.h"
@@ -131,6 +131,32 @@ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(WebAppInstallFlowDialogDelegate,
                                       kCancelButtonId);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(WebAppInstallFlowDialogDelegate,
                                       kInstallButton);
+DEFINE_CLASS_CUSTOM_ELEMENT_EVENT_TYPE(WebAppInstallFlowDialogDelegate,
+                                       kInstalledPWAEventId);
+
+std::ostream& operator<<(std::ostream& os, InstallDialogType type) {
+  switch (type) {
+    case InstallDialogType::kSimple:
+      return os << "kSimple";
+    case InstallDialogType::kDetailed:
+      return os << "kDetailed";
+    case InstallDialogType::kDiy:
+      return os << "kDiy";
+  }
+  return os << "Unknown";
+}
+
+MaxAllowedShrinkage GetMaxAllowedShrinkage(InstallDialogType type) {
+  switch (type) {
+    case InstallDialogType::kSimple:
+      return kSimpleMaxShrinkage;
+    case InstallDialogType::kDetailed:
+      return kDetailedMaxShrinkage;
+    case InstallDialogType::kDiy:
+      return kDiyMaxShrinkage;
+  }
+  return kSimpleMaxShrinkage;
+}
 
 std::ostream& operator<<(std::ostream& os, InstallOsType type) {
   switch (type) {
@@ -490,17 +516,28 @@ void WebAppInstallFlowDialogDelegate::OnAccept() {
   }
 
   // The password manager PWA installation tutorial requires the
-  // `kInstalledPWAEventId` event to be fired from the detailed install dialog.
+  // `kInstalledPWAEventId` event to be fired when installing the PWA.
+  // `chrome://password-manager/` has no screenshots so it opens `kSimple`,
+  // while manifests with screenshots open `kDetailed`.
   // See `kPasswordManagerTutorialMetricPrefix` in
   // `MaybeRegisterChromeTutorials()` for more information.
-  if (dialog_type_ == InstallDialogType::kDetailed) {
-    auto* element_tracker = ui::ElementTracker::GetElementTracker();
-    auto* element_framework = ui::ElementTracker::GetFrameworkDelegate();
-    CHECK(element_tracker);
-    auto* ok_button = element_tracker->GetElementInAnyContext(kInstallButton);
-    if (ok_button && element_framework) {
-      element_framework->NotifyCustomEvent(
-          ok_button, WebAppInstallDialogDelegate::kInstalledPWAEventId);
+  if (dialog_type_ == InstallDialogType::kSimple ||
+      dialog_type_ == InstallDialogType::kDetailed) {
+    if (dialog_model() && dialog_model()->host()) {
+      auto* host =
+          static_cast<views::BubbleDialogModelHost*>(dialog_model()->host());
+      if (views::Widget* widget = host->GetWidget()) {
+        auto* element_tracker = ui::ElementTracker::GetElementTracker();
+        auto* element_framework = ui::ElementTracker::GetFrameworkDelegate();
+        CHECK(element_tracker);
+        ui::ElementContext context =
+            views::ElementTrackerViews::GetContextForWidget(widget);
+        auto* ok_button =
+            element_tracker->GetFirstMatchingElement(kInstallButton, context);
+        if (ok_button && element_framework) {
+          element_framework->NotifyCustomEvent(ok_button, kInstalledPWAEventId);
+        }
+      }
     }
   }
 

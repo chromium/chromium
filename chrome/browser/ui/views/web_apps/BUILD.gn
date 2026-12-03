@@ -386,6 +386,8 @@ source_set("web_app_modal_dialog_delegate_impl") {
   sources = [ "web_app_modal_dialog_delegate.cc" ]
   public_deps = [ ":web_app_modal_dialog_delegate" ]
   deps = [
+    "//base",
+    "//build:buildflag_header_h",
     "//chrome/browser:browser_process",
     "//chrome/browser/picture_in_picture",
     "//chrome/browser/profiles:profile",
@@ -395,7 +397,9 @@ source_set("web_app_modal_dialog_delegate_impl") {
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/views/frame:toolbar_button_provider",
     "//chrome/browser/ui/views/page_action",
+    "//chrome/browser/ui/web_applications",
     "//components/tabs:public",
+    "//ui/gfx/geometry",
     "//ui/views",
   ]
 }
@@ -403,6 +407,7 @@ source_set("web_app_modal_dialog_delegate_impl") {
 source_set("web_app_install_dialog_delegate") {
   public = [ "web_app_install_dialog_delegate.h" ]
   public_deps = [
+    ":web_app_install_flow_dialog_delegate",
     ":web_app_modal_dialog_delegate",
     ":web_apps",
     "//base",
@@ -442,7 +447,7 @@ source_set("web_app_install_intro_view") {
   public = [ "web_app_install_intro_view.h" ]
   sources = [ "web_app_install_intro_view.cc" ]
   public_deps = [
-    ":web_app_install_dialog_delegate",
+    ":web_app_install_flow_dialog_delegate",
     "//base",
     "//ui/base/metadata",
     "//ui/views",
@@ -467,7 +472,6 @@ source_set("web_app_install_intro_view") {
 source_set("web_app_install_flow_dialog_delegate") {
   public = [ "web_app_install_flow_dialog_delegate.h" ]
   public_deps = [
-    ":web_app_install_dialog_delegate",
     ":web_app_modal_dialog_delegate",
     "//base",
     "//build:buildflag_header_h",
@@ -476,6 +480,7 @@ source_set("web_app_install_flow_dialog_delegate") {
     "//chrome/browser/web_applications",
     "//components/webapps/common",
     "//ui/base",
+    "//ui/base/interaction",
     "//ui/views",
   ]
 }
@@ -515,6 +520,7 @@ source_set("web_app_install_flow_dialog_delegate_impl") {
     ":web_app_install_intro_view",
     ":web_app_install_options_view",
     ":web_app_install_progress_view",
+    ":web_apps",
     "//base",
     "//chrome/app:generated_resources",
     "//chrome/browser:resources",
@@ -616,6 +622,7 @@ source_set("image_carousel_view_impl") {
     "//chrome/browser/web_applications",
     "//components/webapps/common",
     "//ui/base",
+    "//ui/base/interaction",
     "//ui/display",
     "//ui/gfx",
     "//ui/views",
@@ -801,7 +808,6 @@ source_set("web_app_launch_dialog") {
   sources = [ "web_app_launch_dialog.cc" ]
   public_deps = [ ":web_app_modal_dialog_delegate" ]
   deps = [
-    ":web_app_install_dialog_delegate",
     "//base",
     "//chrome/app:generated_resources",
     "//chrome/browser/profiles:profile",

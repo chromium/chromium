@@ -19,6 +19,7 @@
 #include "chrome/browser/web_applications/web_app_screenshot_fetcher.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/webapps/common/constants.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -46,6 +47,8 @@
 #include "ui/views/widget/widget.h"
 
 namespace web_app {
+
+DEFINE_ELEMENT_IDENTIFIER_VALUE(kDetailedInstallDialogImageContainer);
 
 namespace {
 

@@ -87,88 +87,12 @@ NewPageActionHighlight(content::WebContents& web_contents) {
 
 }  // namespace
 
-std::ostream& operator<<(std::ostream& os, InstallDialogType type) {
-  switch (type) {
-    case InstallDialogType::kSimple:
-      return os << "kSimple";
-    case InstallDialogType::kDetailed:
-      return os << "kDetailed";
-    case InstallDialogType::kDiy:
-      return os << "kDiy";
-  }
-  return os << "Unknown";
-}
-
-MaxAllowedShrinkage GetMaxAllowedShrinkage(InstallDialogType type) {
-  switch (type) {
-    case InstallDialogType::kSimple:
-      return kSimpleMaxShrinkage;
-    case InstallDialogType::kDetailed:
-      return kDetailedMaxShrinkage;
-    case InstallDialogType::kDiy:
-      return kDiyMaxShrinkage;
-  }
-  return kSimpleMaxShrinkage;
-}
-
-bool IsWidgetCurrentSizeSmallerThanPreferredSize(
-    views::Widget* widget,
-    MaxAllowedShrinkage shrinkage) {
-  CHECK(widget);
-#if BUILDFLAG(IS_MAC)
-  // TODO(crbug.com/567218109): Remove this workaround when the
-  // MaxAllowedShrinkage-based origin visibility protection is removed.
-  // The app shim can asynchronously report this initial placeholder after the
-  // dialog is sized. It mirrors ui::kWindowSizeDeterminedLater, which cannot be
-  // included here because it requires Objective-C++.
-  if (widget->GetWindowBoundsInScreen() == gfx::Rect(0, 0, 1, 1)) {
-    return false;
-  }
-#endif
-  views::View* contents_view = widget->GetContentsView();
-  CHECK(contents_view);
-
-  const gfx::Size& current_size = widget->GetSize();
-  const gfx::Size preferred_size = contents_view->GetPreferredSize();
-  int min_width = preferred_size.width() - shrinkage.max_width_shrinkage;
-  int min_height = preferred_size.height() - shrinkage.max_height_shrinkage;
-  if (current_size.width() < min_width || current_size.height() < min_height) {
-    return true;
-  }
-
-  // Ensure views layout is up to date before checking visibility bounds.
-  widget->LayoutRootViewIfNecessary();
-
-  // Check if the app origin/version label is visible within the dialog.
-  // In a small window or when scrolled/clipped, the origin label may be
-  // occluded or cut off by the scroll view viewport fold.
-  views::View* origin_view =
-      views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
-          kSimpleInstallDialogAppInfoLabel,
-          views::ElementTrackerViews::GetContextForWidget(widget));
-  if (origin_view && contents_view->Contains(origin_view)) {
-    if (origin_view->IsDrawn()) {
-      if (origin_view->size().IsEmpty()) {
-        return true;
-      }
-      const gfx::Rect visible_bounds = origin_view->GetVisibleBounds();
-      if (visible_bounds != origin_view->GetLocalBounds()) {
-        return true;
-      }
-    }
-  }
-
-  return false;
-}
-
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(WebAppInstallDialogDelegate,
                                       kDiyAppsDialogOkButtonId);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(WebAppInstallDialogDelegate,
                                       kDiyAppsDialogInputTextId);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(WebAppInstallDialogDelegate,
                                       kPwaInstallDialogInstallButton);
-DEFINE_CLASS_CUSTOM_ELEMENT_EVENT_TYPE(WebAppInstallDialogDelegate,
-                                       kInstalledPWAEventId);
 
 WebAppInstallDialogDelegate::WebAppInstallDialogDelegate(
     content::WebContents* web_contents,
@@ -242,7 +166,8 @@ void WebAppInstallDialogDelegate::OnAccept() {
     auto* ok_button =
         element_tracker->GetElementInAnyContext(kPwaInstallDialogInstallButton);
     if (ok_button && element_framework) {
-      element_framework->NotifyCustomEvent(ok_button, kInstalledPWAEventId);
+      element_framework->NotifyCustomEvent(
+          ok_button, WebAppInstallFlowDialogDelegate::kInstalledPWAEventId);
     }
   }
 

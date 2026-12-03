@@ -4,9 +4,11 @@
 
 #include "chrome/browser/ui/views/web_apps/web_app_modal_dialog_delegate.h"
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/task/sequenced_task_runner.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/profiles/profile.h"
@@ -16,10 +18,65 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/page_action/page_action_view_interface.h"
+#include "chrome/browser/ui/web_applications/web_app_dialogs.h"
 #include "components/tabs/public/tab_interface.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 
 namespace web_app {
+
+bool IsWidgetCurrentSizeSmallerThanPreferredSize(
+    views::Widget* widget,
+    MaxAllowedShrinkage shrinkage) {
+  CHECK(widget);
+#if BUILDFLAG(IS_MAC)
+  // TODO(crbug.com/567218109): Remove this workaround when the
+  // MaxAllowedShrinkage-based origin visibility protection is removed.
+  // The app shim can asynchronously report this initial placeholder after the
+  // dialog is sized. It mirrors ui::kWindowSizeDeterminedLater, which cannot be
+  // included here because it requires Objective-C++.
+  if (widget->GetWindowBoundsInScreen() == gfx::Rect(0, 0, 1, 1)) {
+    return false;
+  }
+#endif
+  views::View* contents_view = widget->GetContentsView();
+  CHECK(contents_view);
+
+  const gfx::Size& current_size = widget->GetSize();
+  const gfx::Size preferred_size = contents_view->GetPreferredSize();
+  int min_width = preferred_size.width() - shrinkage.max_width_shrinkage;
+  int min_height = preferred_size.height() - shrinkage.max_height_shrinkage;
+  if (current_size.width() < min_width || current_size.height() < min_height) {
+    return true;
+  }
+
+  // Ensure views layout is up to date before checking visibility bounds.
+  widget->LayoutRootViewIfNecessary();
+
+  // Check if the app origin/version label is visible within the dialog.
+  // In a small window or when scrolled/clipped, the origin label may be
+  // occluded or cut off by the scroll view viewport fold.
+  views::View* origin_view =
+      views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
+          kSimpleInstallDialogAppInfoLabel,
+          views::ElementTrackerViews::GetContextForWidget(widget));
+  if (origin_view && contents_view->Contains(origin_view)) {
+    if (origin_view->IsDrawn()) {
+      if (origin_view->size().IsEmpty()) {
+        return true;
+      }
+      const gfx::Rect visible_bounds = origin_view->GetVisibleBounds();
+      if (visible_bounds != origin_view->GetLocalBounds()) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
 
 WebAppModalDialogDelegate::WebAppModalDialogDelegate(
     content::WebContents* web_contents)

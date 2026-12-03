@@ -45,10 +45,6 @@ class MlInstallOperationTracker;
 enum class WebappUninstallSource;
 }  // namespace webapps
 
-namespace views {
-class View;
-}  // namespace views
-
 namespace web_app {
 
 enum class NotSupportedReason {
@@ -277,24 +273,6 @@ void ShowInstallNotSupportedDialog(content::WebContents* web_contents,
                                    Profile* profile,
                                    NotSupportedReason reason,
                                    base::OnceClosure callback);
-
-// Creates a simple install dialog view that contains
-// WebAppIconNameAndOriginView.
-std::unique_ptr<views::View> CreateSimpleInstallDialogView(
-    gfx::ImageSkia icon_image,
-    const std::u16string& title,
-    const GURL& start_url,
-    bool is_maskable);
-
-// Creates a view for the DIY install dialog that contains the
-// input dialog.
-std::unique_ptr<views::View> CreateDiyInstallDialogView(
-    gfx::ImageSkia icon_image,
-    const std::u16string& title,
-    const GURL& start_url,
-    content::WebContents* web_contents,
-    base::RepeatingCallback<void(const std::u16string&)>
-        on_textfield_changed_callback);
 
 }  // namespace web_app
 

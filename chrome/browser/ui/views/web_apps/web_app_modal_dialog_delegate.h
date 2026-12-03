@@ -20,6 +20,31 @@ class Widget;
 
 namespace web_app {
 
+// Defines the maximum allowed width and height shrinkage (in pixels) from the
+// preferred size of a dialog before it is considered too small/occluded and
+// automatically closed to prevent UI spoofing.
+struct MaxAllowedShrinkage {
+  int max_width_shrinkage;
+  int max_height_shrinkage;
+};
+
+inline constexpr MaxAllowedShrinkage kSimpleMaxShrinkage = {40, 20};
+inline constexpr MaxAllowedShrinkage kDetailedMaxShrinkage = {100, 75};
+inline constexpr MaxAllowedShrinkage kDiyMaxShrinkage = {50, 50};
+inline constexpr MaxAllowedShrinkage kLaunchMaxShrinkage = {50, 50};
+
+// For some browser windows that are smaller in size, the install dialog's
+// current size is smaller than the preferred size, leading to important
+// security information (such as the app origin) being occluded. This function
+// performs the comparison between the sizes, and additionally verifies that the
+// origin label is fully visible within the dialog, preventing security
+// spoofing. This serves as a stop-gap fix for crbug.com/384962294 and
+// crbug.com/506830581.
+// TODO(crbug.com/346974105): Remove once tab modal dialogs can be sized
+// irrespective of the size of the browser window triggering it.
+bool IsWidgetCurrentSizeSmallerThanPreferredSize(views::Widget* widget,
+                                                 MaxAllowedShrinkage shrinkage);
+
 // Base class for modal web app dialogs (install, launch, etc.)
 // Covers common functionality for web app modal dialogs, such as closing on
 // tab changes, closing on occlusion by the picture in picture dialog, and

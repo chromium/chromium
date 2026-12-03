@@ -18,12 +18,12 @@
 #include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
-#include "chrome/browser/ui/views/web_apps/web_app_install_dialog_delegate.h"
 #include "chrome/browser/ui/views/web_apps/web_app_modal_dialog_delegate.h"
 #include "chrome/browser/ui/web_applications/web_app_dialogs.h"
 #include "chrome/browser/web_applications/web_app_install_params.h"
 #include "components/webapps/common/web_app_id.h"
 #include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/views/controls/button/button.h"
 
 class PrefService;
@@ -48,6 +48,12 @@ class WebAppScreenshotFetcher;
 class WebAppInstallProgressView;
 class WebAppInstallOptionsView;
 struct WebAppInstallInfo;
+
+enum InstallDialogType { kSimple, kDetailed, kDiy, kMaxValue = kDiy };
+
+std::ostream& operator<<(std::ostream& os, InstallDialogType type);
+
+MaxAllowedShrinkage GetMaxAllowedShrinkage(InstallDialogType type);
 
 // LINT.IfChange(InstallDialogStep)
 enum class InstallDialogStep {
@@ -81,6 +87,7 @@ class WebAppInstallFlowDialogDelegate : public WebAppModalDialogDelegate {
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kOptionsViewId);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kProgressViewId);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kSuccessfulViewId);
+  DECLARE_CLASS_CUSTOM_ELEMENT_EVENT_TYPE(kInstalledPWAEventId);
 
   WebAppInstallFlowDialogDelegate(
       content::WebContents* web_contents,
