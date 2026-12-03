@@ -8,21 +8,17 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <vector>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "components/sharing_message/proto/sharing_message.pb.h"
 #include "components/sharing_message/sharing_constants.h"
 #include "components/sharing_message/sharing_send_message_result.h"
 #include "components/sharing_message/sharing_target_device_info.h"
-#include "components/sync/model/syncable_service.h"
 #include "components/sync/protocol/sharing_message_specifics.pb.h"
 #include "components/sync/protocol/unencrypted_sharing_message.pb.h"
-#include "components/sync/service/sync_service_observer.h"
 #include "components/sync_device_info/device_info.h"
 
 namespace gcm {
@@ -33,7 +29,6 @@ enum class GCMEncryptionResult;
 namespace syncer {
 class DeviceInfoTracker;
 class LocalDeviceInfoProvider;
-class SyncService;
 }  // namespace syncer
 
 namespace sync_pb {
@@ -45,7 +40,7 @@ class SharingMessageBridge;
 
 // Responsible for sending Sharing messages over the available delivery
 // channels (FCM and iOS/Chime push).
-class SharingChannelSender : public syncer::SyncServiceObserver {
+class SharingChannelSender {
  public:
   using SharingMessage = components_sharing_message::SharingMessage;
   using SendMessageCallback =
@@ -57,12 +52,10 @@ class SharingChannelSender : public syncer::SyncServiceObserver {
       SharingMessageBridge* sharing_message_bridge,
       gcm::GCMDriver* gcm_driver,
       const syncer::DeviceInfoTracker* device_info_tracker,
-      const syncer::LocalDeviceInfoProvider* local_device_info_provider,
-      syncer::SyncService* sync_service,
-      syncer::SyncableService::StartSyncFlare start_sync_flare);
+      const syncer::LocalDeviceInfoProvider* local_device_info_provider);
   SharingChannelSender(const SharingChannelSender&) = delete;
   SharingChannelSender& operator=(const SharingChannelSender&) = delete;
-  ~SharingChannelSender() override;
+  virtual ~SharingChannelSender();
 
   // Sends an encrypted |message| to |device|. |callback| will be invoked with
   // the send result.
@@ -98,15 +91,6 @@ class SharingChannelSender : public syncer::SyncServiceObserver {
       SharingMessage message,
       SendMessageCallback callback);
 
-  // Fails any pending messages waiting for the sync service to initialize with
-  // `SharingSendMessageResult::kInternalError` and removes them from the queue.
-  // This must be called if the device is unregistered.
-  virtual void FailPendingMessages();
-
-  // syncer::SyncServiceObserver overrides.
-  void OnStateChanged(syncer::SyncService* sync_service) override;
-  void OnSyncShutdown(syncer::SyncService* sync_service) override;
-
   // Used to inject a fake SharingMessageBridge in integration tests.
   void SetSharingMessageBridgeForTesting(
       SharingMessageBridge* sharing_message_bridge);
@@ -128,13 +112,6 @@ class SharingChannelSender : public syncer::SyncServiceObserver {
                           gcm::GCMEncryptionResult result,
                           std::string message);
 
-  void SendMessageViaSync(sync_pb::SharingMessageSpecifics::ChannelConfiguration
-                              channel_configuration,
-                          SharingChannelType channel_type,
-                          std::string message_id,
-                          std::string payload,
-                          SendMessageCallback callback);
-
   void OnMessageSentViaSync(SendMessageCallback callback,
                             const std::string& message_id,
                             SharingChannelType channel_type,
@@ -142,8 +119,8 @@ class SharingChannelSender : public syncer::SyncServiceObserver {
 
   bool SetMessageSenderInfo(SharingMessage* message);
 
-  // Returns whether an unencrypted SendTab push message can be delivered to
-  // `target_device_info` via iOS push.
+  // Returns whether `target_device_info` is opted in to receiving SendTab push
+  // notifications.
   bool CanSendSendTabPushMessage(
       const syncer::DeviceInfo& target_device_info) const;
 
@@ -152,33 +129,6 @@ class SharingChannelSender : public syncer::SyncServiceObserver {
   const raw_ptr<const syncer::DeviceInfoTracker> device_info_tracker_;
   const raw_ptr<const syncer::LocalDeviceInfoProvider>
       local_device_info_provider_;
-  const raw_ptr<syncer::SyncService> sync_service_;
-  syncer::SyncableService::StartSyncFlare start_sync_flare_;
-  base::ScopedObservation<syncer::SyncService, SharingChannelSender>
-      sync_service_observation_{this};
-
-  // Pending messages that are waiting for the sync service to initialize.
-  struct PendingMessage {
-    PendingMessage(sync_pb::SharingMessageSpecifics::ChannelConfiguration
-                       channel_configuration,
-                   SharingChannelType channel_type,
-                   std::string message_id,
-                   std::string payload,
-                   SendMessageCallback callback);
-    PendingMessage(const PendingMessage& other) = delete;
-    PendingMessage& operator=(const PendingMessage& other) = delete;
-    PendingMessage(PendingMessage&& other);
-    PendingMessage& operator=(PendingMessage&& other);
-    ~PendingMessage();
-
-    sync_pb::SharingMessageSpecifics::ChannelConfiguration
-        channel_configuration;
-    SharingChannelType channel_type;
-    std::string message_id;
-    std::string payload;
-    SendMessageCallback callback;
-  };
-  std::vector<PendingMessage> pending_messages_;
 
   base::WeakPtrFactory<SharingChannelSender> weak_ptr_factory_{this};
 };

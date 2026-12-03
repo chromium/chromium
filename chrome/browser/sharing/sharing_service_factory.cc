@@ -147,10 +147,7 @@ SharingServiceFactory::BuildServiceInstanceForBrowserContext(
       device_info_sync_service->GetLocalDeviceInfoProvider();
   auto channel_sender = std::make_unique<SharingChannelSender>(
       message_bridge, gcm_driver, device_info_tracker,
-      local_device_info_provider, sync_service,
-      // TODO(crbug.com/585389233): Remove `start_sync_flare` from
-      // `SharingChannelSender` once its Sync queue is removed.
-      /*start_sync_flare=*/base::DoNothing());
+      local_device_info_provider);
 
   scoped_refptr<base::SingleThreadTaskRunner> task_runner =
       content::GetUIThreadTaskRunner({base::TaskPriority::USER_VISIBLE});

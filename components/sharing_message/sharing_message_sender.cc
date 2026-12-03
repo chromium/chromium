@@ -124,9 +124,8 @@ base::OnceClosure SharingMessageSender::SendIosPushMessageToDevice(
     return base::NullCallback();
   }
 
-  // TODO(crbug.com/40103693): Here we assume the caller gets the |device| from
-  // GetDeviceCandidates, so LocalDeviceInfoProvider is ready. It's better to
-  // queue up the message and wait until LocalDeviceInfoProvider is ready.
+  // TODO(crbug.com/40103693): Queue iOS push messages until
+  // `LocalDeviceInfoProvider` and `SHARING_MESSAGE` sync are ready.
   const syncer::DeviceInfo* local_device_info =
       local_device_info_provider_->GetLocalDeviceInfo();
   if (!local_device_info) {
@@ -251,10 +250,6 @@ void SharingMessageSender::FailPendingMessages() {
                                 SharingSendMessageResult::kInternalError,
                                 /*response=*/nullptr);
     }
-  }
-  // `channel_sender_` may be null in tests using MockSharingMessageSender.
-  if (channel_sender_) {
-    channel_sender_->FailPendingMessages();
   }
 }
 

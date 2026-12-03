@@ -6,10 +6,7 @@
 
 #include <optional>
 #include <utility>
-#include <vector>
 
-#include "base/check.h"
-#include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
@@ -24,7 +21,6 @@
 #include "components/sharing_message/sharing_metrics.h"
 #include "components/sharing_message/sharing_utils.h"
 #include "components/sync/protocol/unencrypted_sharing_message.pb.h"
-#include "components/sync/service/sync_service.h"
 #include "components/sync_device_info/device_info_tracker.h"
 #include "components/sync_device_info/local_device_info_provider.h"
 
@@ -32,22 +28,11 @@ SharingChannelSender::SharingChannelSender(
     SharingMessageBridge* sharing_message_bridge,
     gcm::GCMDriver* gcm_driver,
     const syncer::DeviceInfoTracker* device_info_tracker,
-    const syncer::LocalDeviceInfoProvider* local_device_info_provider,
-    syncer::SyncService* sync_service,
-    syncer::SyncableService::StartSyncFlare start_sync_flare)
+    const syncer::LocalDeviceInfoProvider* local_device_info_provider)
     : sharing_message_bridge_(sharing_message_bridge),
       gcm_driver_(gcm_driver),
       device_info_tracker_(device_info_tracker),
-      local_device_info_provider_(local_device_info_provider),
-      sync_service_(sync_service),
-      start_sync_flare_(std::move(start_sync_flare)) {
-  // `sync_service_` can be null in tests.
-  if (sync_service_) {
-    sync_service_observation_.Observe(sync_service_);
-  } else {
-    CHECK_IS_TEST();
-  }
-}
+      local_device_info_provider_(local_device_info_provider) {}
 
 SharingChannelSender::~SharingChannelSender() = default;
 
@@ -143,8 +128,6 @@ void SharingChannelSender::SendIosPushMessageToDevice(
   chime_configuration->set_type_id(type_id);
   specifics->mutable_unencrypted_payload()->CopyFrom(message);
 
-  // TODO(crbug.com/585389233): Consider postponing iOS push messages when Sync
-  // is initializing.
   sharing_message_bridge_->SendSharingMessage(
       std::move(specifics),
       base::BindOnce(&SharingChannelSender::OnMessageSentViaSync,
@@ -198,48 +181,6 @@ void SharingChannelSender::SendMessageToServerTarget(
                  SharingChannelType::kServer, std::move(callback));
 }
 
-void SharingChannelSender::FailPendingMessages() {
-  std::vector<PendingMessage> pending_messages =
-      std::exchange(pending_messages_, {});
-  for (PendingMessage& pending_message : pending_messages) {
-    std::move(pending_message.callback)
-        .Run(SharingSendMessageResult::kInternalError,
-             /*message_id=*/std::nullopt, pending_message.channel_type);
-  }
-}
-
-void SharingChannelSender::OnStateChanged(syncer::SyncService* sync_service) {
-  if (pending_messages_.empty()) {
-    return;
-  }
-
-  if (IsSyncDisabledForSharing(sync_service)) {
-    FailPendingMessages();
-    return;
-  }
-
-  // Replay pending messages once `SHARING_MESSAGE` is active.
-  if (!sync_service->GetActiveDataTypes().Has(syncer::SHARING_MESSAGE)) {
-    return;
-  }
-
-  std::vector<PendingMessage> pending_messages =
-      std::exchange(pending_messages_, {});
-  for (PendingMessage& pending_message : pending_messages) {
-    SendMessageViaSync(std::move(pending_message.channel_configuration),
-                       pending_message.channel_type,
-                       std::move(pending_message.message_id),
-                       std::move(pending_message.payload),
-                       std::move(pending_message.callback));
-  }
-}
-
-void SharingChannelSender::OnSyncShutdown(syncer::SyncService* sync_service) {
-  // TODO(crbug.com/585389233): Fail pending messages and reset `sync_service_`
-  // on shutdown.
-  sync_service_observation_.Reset();
-}
-
 void SharingChannelSender::EncryptMessage(
     sync_pb::SharingMessageSpecifics::ChannelConfiguration
         channel_configuration,
@@ -248,12 +189,6 @@ void SharingChannelSender::EncryptMessage(
     SharingMessage message,
     SharingChannelType channel_type,
     SendMessageCallback callback) {
-  if (IsSyncDisabledForSharing(sync_service_)) {
-    std::move(callback).Run(SharingSendMessageResult::kInternalError,
-                            /*message_id=*/std::nullopt, channel_type);
-    return;
-  }
-
   std::string message_id = base::Uuid::GenerateRandomV4().AsLowercaseString();
   message.set_message_id(message_id);
   std::string payload;
@@ -281,45 +216,10 @@ void SharingChannelSender::OnMessageEncrypted(
     return;
   }
 
-  SendMessageViaSync(std::move(channel_configuration), channel_type,
-                     std::move(message_id), std::move(message),
-                     std::move(callback));
-}
-
-void SharingChannelSender::SendMessageViaSync(
-    sync_pb::SharingMessageSpecifics::ChannelConfiguration
-        channel_configuration,
-    SharingChannelType channel_type,
-    std::string message_id,
-    std::string payload,
-    SendMessageCallback callback) {
-  CHECK(sync_service_);
-
-  // Fail immediately if Sync is disabled for Sharing (e.g. if Sync was paused
-  // or disabled before an async reply or in-flight encryption completed).
-  if (IsSyncDisabledForSharing(sync_service_)) {
-    std::move(callback).Run(SharingSendMessageResult::kInternalError,
-                            /*message_id=*/std::nullopt, channel_type);
-    return;
-  }
-
-  // Postpone sending the message if `SHARING_MESSAGE` is not active yet (e.g.
-  // while Sync is initializing or configuring).
-  if (!sync_service_->GetActiveDataTypes().Has(syncer::SHARING_MESSAGE)) {
-    pending_messages_.emplace_back(std::move(channel_configuration),
-                                   channel_type, std::move(message_id),
-                                   std::move(payload), std::move(callback));
-    if (start_sync_flare_) {
-      start_sync_flare_.Run(syncer::SHARING_MESSAGE);
-      start_sync_flare_.Reset();
-    }
-    return;
-  }
-
   auto specifics = std::make_unique<sync_pb::SharingMessageSpecifics>();
   *specifics->mutable_channel_configuration() =
       std::move(channel_configuration);
-  specifics->set_payload(std::move(payload));
+  specifics->set_payload(std::move(message));
 
   sharing_message_bridge_->SendSharingMessage(
       std::move(specifics),
@@ -397,25 +297,3 @@ void SharingChannelSender::SetSharingMessageBridgeForTesting(
     SharingMessageBridge* sharing_message_bridge) {
   sharing_message_bridge_ = sharing_message_bridge;
 }
-
-SharingChannelSender::PendingMessage::PendingMessage(
-    sync_pb::SharingMessageSpecifics::ChannelConfiguration
-        channel_configuration,
-    SharingChannelType channel_type,
-    std::string message_id,
-    std::string payload,
-    SendMessageCallback callback)
-    : channel_configuration(std::move(channel_configuration)),
-      channel_type(channel_type),
-      message_id(std::move(message_id)),
-      payload(std::move(payload)),
-      callback(std::move(callback)) {}
-
-SharingChannelSender::PendingMessage::~PendingMessage() = default;
-
-SharingChannelSender::PendingMessage::PendingMessage(PendingMessage&& other) =
-    default;
-
-SharingChannelSender::PendingMessage&
-SharingChannelSender::PendingMessage::operator=(PendingMessage&& other) =
-    default;

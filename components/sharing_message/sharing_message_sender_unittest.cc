@@ -49,15 +49,12 @@ class MockSharingChannelSender : public SharingChannelSender {
  public:
   MockSharingChannelSender(
       syncer::DeviceInfoTracker* device_info_tracker,
-      syncer::LocalDeviceInfoProvider* local_device_info_provider,
-      syncer::SyncService* sync_service)
+      syncer::LocalDeviceInfoProvider* local_device_info_provider)
       : SharingChannelSender(
             /*sharing_message_bridge=*/nullptr,
             /*gcm_driver=*/nullptr,
             device_info_tracker,
-            local_device_info_provider,
-            sync_service,
-            /*start_sync_flare=*/base::DoNothing()) {}
+            local_device_info_provider) {}
   MockSharingChannelSender(const MockSharingChannelSender&) = delete;
   MockSharingChannelSender& operator=(const MockSharingChannelSender&) = delete;
   ~MockSharingChannelSender() override = default;
@@ -78,7 +75,6 @@ class MockSharingChannelSender : public SharingChannelSender {
                server_channel,
            SharingMessage message,
            SendMessageCallback callback));
-  MOCK_METHOD0(FailPendingMessages, void());
 };
 
 // Creates a valid FCM channel configuration for test ack messages.
@@ -132,10 +128,9 @@ class SharingMessageSenderTest : public testing::Test {
  public:
   SharingMessageSenderTest() {
     auto mock_sharing_channel_sender =
-        std::make_unique<NiceMock<MockSharingChannelSender>>(
+        std::make_unique<MockSharingChannelSender>(
             fake_device_info_sync_service_.GetDeviceInfoTracker(),
-            fake_device_info_sync_service_.GetLocalDeviceInfoProvider(),
-            &test_sync_service_);
+            fake_device_info_sync_service_.GetLocalDeviceInfoProvider());
     mock_sharing_channel_sender_ = mock_sharing_channel_sender.get();
     sharing_message_sender_ = std::make_unique<SharingMessageSender>(
         std::move(mock_sharing_channel_sender),
@@ -604,7 +599,7 @@ TEST_F(SharingMessageSenderTest,
 }
 
 // Tests that `FailPendingMessages()` fails outgoing messages waiting for
-// `LocalDeviceInfo` and delegates to `SharingChannelSender`.
+// `LocalDeviceInfo`.
 TEST_F(SharingMessageSenderTest,
        FailPendingMessages_FailsMessagesWaitingForLocalDeviceInfo) {
   fake_device_info_sync_service_.GetLocalDeviceInfoProvider()->SetReady(false);
@@ -621,7 +616,6 @@ TEST_F(SharingMessageSenderTest,
 
   EXPECT_CALL(mock_callback,
               Run(SharingSendMessageResult::kInternalError, IsNull()));
-  EXPECT_CALL(*mock_sharing_channel_sender_, FailPendingMessages());
   sharing_message_sender_->FailPendingMessages();
   testing::Mock::VerifyAndClearExpectations(&mock_callback);
 
