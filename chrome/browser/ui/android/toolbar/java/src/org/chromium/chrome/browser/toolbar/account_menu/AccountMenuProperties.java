@@ -35,7 +35,8 @@ public class AccountMenuProperties {
         ItemType.DIVIDER,
         ItemType.PROMO_CARD,
         ItemType.IDENTITY_CARD,
-        ItemType.ERROR_CARD
+        ItemType.ERROR_CARD,
+        ItemType.PROFILE_ROW
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface ItemType {
@@ -44,6 +45,7 @@ public class AccountMenuProperties {
         int PROMO_CARD = 2;
         int IDENTITY_CARD = 3;
         int ERROR_CARD = 4;
+        int PROFILE_ROW = 5;
     }
 
     /** Properties for menu items in the Account Menu. */
@@ -205,6 +207,35 @@ public class AccountMenuProperties {
                     .with(TYPE, type)
                     .with(ACCOUNT_INFO, accountInfo)
                     .with(BUTTON_CLICK_ACTION, onButtonClick)
+                    .build();
+        }
+    }
+
+    /** Properties for a profile row in the Account Menu. */
+    public static class ProfileRowProperties {
+        /** Display name of the profile. */
+        public static final WritableObjectPropertyKey<String> NAME =
+                new WritableObjectPropertyKey<>();
+
+        /** Whether this row is at the top of a containment section. */
+        public static final WritableBooleanPropertyKey IS_SECTION_TOP =
+                new WritableBooleanPropertyKey();
+
+        /** Whether this row is at the bottom of a containment section. */
+        public static final WritableBooleanPropertyKey IS_SECTION_BOTTOM =
+                new WritableBooleanPropertyKey();
+
+        public static final PropertyKey[] ALL_KEYS = {NAME, IS_SECTION_TOP, IS_SECTION_BOTTOM};
+
+        private ProfileRowProperties() {}
+
+        /** Factory helper to create a PropertyModel. */
+        public static PropertyModel createModel(
+                String name, boolean isSectionTop, boolean isSectionBottom) {
+            return new PropertyModel.Builder(ALL_KEYS)
+                    .with(NAME, name)
+                    .with(IS_SECTION_TOP, isSectionTop)
+                    .with(IS_SECTION_BOTTOM, isSectionBottom)
                     .build();
         }
     }

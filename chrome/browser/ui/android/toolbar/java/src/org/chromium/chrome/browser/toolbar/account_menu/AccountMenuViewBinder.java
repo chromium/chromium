@@ -21,6 +21,7 @@ import org.chromium.chrome.browser.toolbar.R;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.ErrorCardProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.IdentityCardProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.MenuItemProperties;
+import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.ProfileRowProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.PromoCardProperties;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.browser_ui.widget.containment.ContainerStyle;
@@ -168,6 +169,35 @@ public class AccountMenuViewBinder {
                     model.get(ErrorCardProperties.TYPE),
                     model.get(ErrorCardProperties.ACCOUNT_INFO),
                     model.get(ErrorCardProperties.BUTTON_CLICK_ACTION));
+        }
+    }
+
+    /** Binds a profile row in the Account Menu. */
+    public static void bindProfileRow(PropertyModel model, View view, PropertyKey propertyKey) {
+        TextView textView = (TextView) view;
+        if (propertyKey == ProfileRowProperties.NAME) {
+            textView.setText(model.get(ProfileRowProperties.NAME));
+            textView.setCompoundDrawableTintList(
+                    AppCompatResources.getColorStateList(
+                            textView.getContext(), R.color.default_icon_color_tint_list));
+            textView.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    R.drawable.ic_account_circle_24dp, 0, 0, 0);
+        } else if (propertyKey == ProfileRowProperties.IS_SECTION_TOP
+                || propertyKey == ProfileRowProperties.IS_SECTION_BOTTOM) {
+            // Profile rows are only shown with AndroidMultiprofile, which assumes
+            // SigninButtonProfileMenuRefinements is enabled, so unlike bindMenuItem() there is no
+            // legacy styling.
+            ContainerStyle style =
+                    new ContainmentItemController(view.getContext())
+                            .createStandardBuilder(
+                                    model.get(ProfileRowProperties.IS_SECTION_TOP),
+                                    model.get(ProfileRowProperties.IS_SECTION_BOTTOM),
+                                    /* isSingleLine= */ true)
+                            .build();
+            ContainmentViewStyler.applyBackgroundStyle(view, style);
+            ContainmentViewStyler.applyMargins(view, style);
+        } else {
+            assert false : "Unhandled property key: " + propertyKey;
         }
     }
 }

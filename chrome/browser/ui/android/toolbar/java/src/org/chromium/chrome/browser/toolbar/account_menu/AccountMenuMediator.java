@@ -25,6 +25,8 @@ import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
+import org.chromium.chrome.browser.profiles.ProfileAttributesStorage.ProfileSummary;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
@@ -44,6 +46,7 @@ import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.Er
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.IdentityCardProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.ItemType;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.MenuItemProperties;
+import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.ProfileRowProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.PromoCardProperties;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig.NoAccountSigninMode;
@@ -73,6 +76,9 @@ import org.chromium.ui.modelutil.PropertyModel;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 /** Mediator managing business logic and menu items for the Account Menu popup. */
 @NullMarked
@@ -149,6 +155,24 @@ public class AccountMenuMediator
     private final Runnable mDismissCallback;
     private @Nullable CallbackController mCallbackController = new CallbackController();
     private @Nullable ProfileDataCache mProfileDataCache;
+    private @Nullable ProfileAttributesStorage mObservedProfileAttributesStorage;
+    private final ProfileAttributesStorage.Observer mProfileAttributesStorageObserver =
+            new ProfileAttributesStorage.Observer() {
+                @Override
+                public void onProfileAdded(String profilePath) {
+                    updateMenuItems(/* recordShownMetrics= */ false);
+                }
+
+                @Override
+                public void onProfileWasRemoved(String profilePath) {
+                    updateMenuItems(/* recordShownMetrics= */ false);
+                }
+
+                @Override
+                public void onProfileIsOmittedChanged(String profilePath) {
+                    updateMenuItems(/* recordShownMetrics= */ false);
+                }
+            };
     private final SigninManager mSigninManager;
     private final IdentityManager mIdentityManager;
     private final SyncService mSyncService;
@@ -175,6 +199,10 @@ public class AccountMenuMediator
                 assertNonNull(IdentityServicesProvider.get().getIdentityManager(mProfile));
         mSyncService = assertNonNull(SyncServiceFactory.getForProfile(mProfile));
         mSyncService.addSyncStateChangedListener(this);
+        if (ChromeFeatureList.sAndroidMultiprofile.isEnabled()) {
+            mObservedProfileAttributesStorage = ProfileAttributesStorage.get();
+            mObservedProfileAttributesStorage.addObserver(mProfileAttributesStorageObserver);
+        }
 
         updateMenuItems(/* recordShownMetrics= */ false);
     }
@@ -241,12 +269,17 @@ public class AccountMenuMediator
         }
 
         if (ChromeFeatureList.sAndroidMultiprofile.isEnabled()) {
+            addBrowseAsSection();
             mModelList.add(createAddProfileItem());
         }
     }
 
     /** Cleans up observers and resources. */
     public void destroy() {
+        if (mObservedProfileAttributesStorage != null) {
+            mObservedProfileAttributesStorage.removeObserver(mProfileAttributesStorageObserver);
+            mObservedProfileAttributesStorage = null;
+        }
         mSyncService.removeSyncStateChangedListener(this);
         mSigninManager.removeSignInStateObserver(this);
         if (mCallbackController != null) {
@@ -568,5 +601,41 @@ public class AccountMenuMediator
         // TODO(crbug.com/546299633): Open the created profile in a new window once
         // MultiInstanceOrchestrator supports opening a specific profile.
         ProfileManager.createMultiProfileAsync(name, CallbackUtils.emptyCallback());
+    }
+
+    /**
+     * Adds a row for each profile in {@link ProfileAttributesStorage} other than the current one,
+     * showing its profile name.
+     */
+    // TODO(crbug.com/546299633): Switch to the profile using its token when its row is tapped.
+    private void addBrowseAsSection() {
+        String currentProfileBaseName = mProfile.getBaseName();
+        // Only called with AndroidMultiprofile enabled, in which case the storage is observed.
+        List<ProfileSummary> summaries =
+                assumeNonNull(mObservedProfileAttributesStorage).getSummariesForAllProfiles();
+        // Native returns the profiles in hash map order, so sort them for a consistent order.
+        summaries.sort(Comparator.comparing(ProfileSummary::getBaseName));
+        List<ListItem> profileRows = new ArrayList<>();
+        for (ProfileSummary summary : summaries) {
+            if (summary.getBaseName().equals(currentProfileBaseName)) {
+                continue;
+            }
+            profileRows.add(
+                    new ListItem(
+                            ItemType.PROFILE_ROW,
+                            ProfileRowProperties.createModel(
+                                    summary.getBaseName(),
+                                    /* isSectionTop= */ profileRows.isEmpty(),
+                                    /* isSectionBottom= */ false)));
+        }
+
+        if (profileRows.isEmpty()) {
+            return;
+        }
+        profileRows
+                .get(profileRows.size() - 1)
+                .model
+                .set(ProfileRowProperties.IS_SECTION_BOTTOM, true);
+        mModelList.addAll(profileRows);
     }
 }

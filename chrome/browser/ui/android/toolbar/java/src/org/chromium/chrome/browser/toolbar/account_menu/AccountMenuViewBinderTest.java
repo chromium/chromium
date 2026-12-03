@@ -40,6 +40,7 @@ import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.toolbar.R;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.IdentityCardProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.MenuItemProperties;
+import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.ProfileRowProperties;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.PromoCardProperties;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.google_apis.gaia.CoreAccountId;
@@ -290,5 +291,23 @@ public class AccountMenuViewBinderTest {
         PropertyModelChangeProcessor.create(
                 model, cardView, AccountMenuViewBinder::bindIdentityCard);
         return cardView;
+    }
+
+    @Test
+    public void testBindProfileRow() {
+        TextView rowView =
+                (TextView)
+                        LayoutInflater.from(mActivity)
+                                .inflate(
+                                        R.layout.account_menu_item,
+                                        new FrameLayout(mActivity),
+                                        false);
+        PropertyModel model =
+                ProfileRowProperties.createModel(
+                        "Profile 1", /* isSectionTop= */ true, /* isSectionBottom= */ true);
+        PropertyModelChangeProcessor.create(model, rowView, AccountMenuViewBinder::bindProfileRow);
+
+        assertEquals("Profile 1", rowView.getText().toString());
+        assertNotNull(rowView.getCompoundDrawablesRelative()[0]);
     }
 }
