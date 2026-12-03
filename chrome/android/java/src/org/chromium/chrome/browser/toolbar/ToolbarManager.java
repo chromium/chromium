@@ -1778,6 +1778,10 @@ public class ToolbarManager
                 new FullscreenManager.Observer() {
                     @Override
                     public void onEnterFullscreen(Tab tab, FullscreenOptions options) {
+                        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()
+                                && isUrlBarFocused()) {
+                            endFuseboxInput();
+                        }
                         if (mFindToolbarManager != null) mFindToolbarManager.hideToolbar();
                         mFullscreenHairlineToken =
                                 setToolbarShadowVisibilityAndClearOldToken(

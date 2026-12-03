@@ -883,6 +883,31 @@ public class ToolbarManagerUnitTest {
         assertEquals(View.VISIBLE, hairline.getVisibility());
     }
 
+    private void focusOmniboxAndEnterFullscreen() {
+        ArgumentCaptor<FullscreenManager.Observer> captor =
+                ArgumentCaptor.forClass(FullscreenManager.Observer.class);
+        verify(mFullscreenManager).addObserver(captor.capture());
+
+        mToolbarManager.beginFuseboxInput(new AutocompleteInput(OmniboxFocusReason.OMNIBOX_TAP));
+        assertTrue(mToolbarManager.isUrlBarFocused());
+
+        captor.getValue().onEnterFullscreen(/* tab= */ null, /* options= */ null);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testEnterFullscreen_endsOmniboxInput() {
+        focusOmniboxAndEnterFullscreen();
+        assertFalse(mToolbarManager.isUrlBarFocused());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testEnterFullscreen_featureDisabled_keepsOmniboxFocused() {
+        focusOmniboxAndEnterFullscreen();
+        assertTrue(mToolbarManager.isUrlBarFocused());
+    }
+
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testToolbarOptionalButton_shownOnWebPage_hiddenOnNtp_whenBottomBarDisabled() {

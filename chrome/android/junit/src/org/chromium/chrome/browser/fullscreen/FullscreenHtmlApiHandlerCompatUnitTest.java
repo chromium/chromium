@@ -41,6 +41,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
@@ -83,6 +84,8 @@ import org.chromium.chrome.browser.util.AndroidTaskUtils;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.selection.ActionModeCallbackHelper;
+import org.chromium.content_public.browser.selection.SelectionPopupController;
 import org.chromium.url.JUnitTestGURLs;
 
 import java.util.Collections;
@@ -121,6 +124,8 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Mock private TabBrowserControlsConstraintsHelper mTabBrowserControlsConstraintsHelper;
     @Mock private Tab mTab;
     @Mock private WebContents mWebContents;
+    @Mock private SelectionPopupController mSelectionPopupController;
+    @Mock private ActionModeCallbackHelper mActionModeCallbackHelper;
     @Mock private TabModel mTabModel;
     @Mock private TabModelSelector mTabModelSelector;
 
@@ -195,18 +200,22 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         doReturn(ObservableSuppliers.createMonotonic())
                 .when(mTabModelSelector)
                 .getCurrentTabModelSupplier();
+        doReturn(mActionModeCallbackHelper)
+                .when(mSelectionPopupController)
+                .getActionModeCallbackHelper();
 
         mAreControlsHidden = ObservableSuppliers.createNonNull(false);
         mMultiWindowModeStateDispatcher = new MultiWindowModeStateDispatcherImpl(mActivity);
         mFullscreenHtmlApiHandlerCompat =
                 new FullscreenHtmlApiHandlerCompat(
                         mActivity, mAreControlsHidden, false, mMultiWindowModeStateDispatcher) {
-                    // This needs a PopupController, which isn't available in the test since we
-                    // can't mock statics in this version of mockito.  Even if we could mock it, it
-                    // casts to WebContentsImpl and other things that we can't reference due to
-                    // restrictions in DEPS.
+                    // SelectionPopupController.fromWebContents() casts to WebContentsImpl and
+                    // touches PopupController, which can't be used directly in Robolectric due to
+                    // DEPS restrictions; return a mock instead.
                     @Override
-                    public void destroySelectActionMode(Tab tab) {}
+                    SelectionPopupController getSelectionPopupController(WebContents webContents) {
+                        return mSelectionPopupController;
+                    }
 
                     @Override
                     protected void updateMultiTouchZoomSupport(boolean enable) {}
@@ -1817,5 +1826,43 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
             mFullscreenHtmlApiHandlerCompat.onBrowserFullscreenSnackbarShown();
             mFullscreenHtmlApiHandlerCompat.onBrowserFullscreenSnackbarShown();
         }
+    }
+
+    private void enterFullscreenWithWebContents() {
+        doReturn(mWebContents).when(mTab).getWebContents();
+        doReturn(true).when(mTab).isUserInteractable();
+        doReturn(mContentView).when(mTab).getContentView();
+        mAreControlsHidden.set(true);
+        mFullscreenHtmlApiHandlerCompat.setTabForTesting(mTab);
+        mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
+                mTab,
+                new FullscreenOptions(
+                        /* showNavigationBar= */ false,
+                        /* showStatusBar= */ false,
+                        INVALID_DISPLAY));
+    }
+
+    @Test
+    @Features.EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testEnterFullscreen_dismissesSelectActionModeAndWebPopups() {
+        enterFullscreenWithWebContents();
+
+        // Dismiss text selection action mode first so text selection is still cleared, then dismiss
+        // any selection dropdown menu (e.g., right-click text-selection menu) and hide other
+        // web-content popups (e.g., HTML <select> dropdowns).
+        InOrder inOrder = Mockito.inOrder(mSelectionPopupController, mActionModeCallbackHelper);
+        inOrder.verify(mSelectionPopupController).destroySelectActionMode();
+        inOrder.verify(mActionModeCallbackHelper).dismissMenu();
+        inOrder.verify(mSelectionPopupController).hidePopupsAndPreserveSelection();
+    }
+
+    @Test
+    @Features.DisableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testEnterFullscreen_featureDisabled_doesNotHideWebPopups() {
+        enterFullscreenWithWebContents();
+
+        verify(mSelectionPopupController).destroySelectActionMode();
+        verify(mActionModeCallbackHelper, never()).dismissMenu();
+        verify(mSelectionPopupController, never()).hidePopupsAndPreserveSelection();
     }
 }
