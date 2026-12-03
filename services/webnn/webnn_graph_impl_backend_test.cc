@@ -324,6 +324,7 @@ void WebNNGraphImplBackendTest::SetUp() {
   static auto kSupportedTests = base::MakeFixedFlatSet<std::string_view>({
       "BuildAndComputeSingleOperatorClamp",
       "BuildAndComputeConcatWithConstants",
+      "RejectPool2dWithPaddingGreaterOrEqualToWindow",
       "BuildAndComputeSingleOperatorRelu",
       "BuildAndComputeSingleOperatorTanh",
       "BuildAndComputeGraphWithTwoTranspose",
@@ -3955,6 +3956,87 @@ TEST_P(WebNNGraphImplBackendTest, NewGraphInputTensorIsZeroInitialized) {
                                     [](uint8_t byte) { return byte == 0; }));
   }
 }
+
+#if BUILDFLAG(IS_MAC)
+TEST_P(WebNNGraphImplBackendTest,
+       RejectPool2dWithPaddingGreaterOrEqualToWindow) {
+  if (IsIncognito() || base::mac::MacOSVersion() < 14'04'00 ||
+      base::mac::GetCPUType() != base::mac::CPUType::kArm ||
+      !base::FeatureList::IsEnabled(mojom::features::kWebNNCoreML)) {
+    GTEST_SKIP() << "Skipping test because CoreML backend is not active.";
+  }
+
+  // Build a transpose-wrapped NHWC pool2d graph matching Blink's layout
+  // lowering: Transpose([0, 3, 1, 2]) -> Pool2d -> Transpose([0, 2, 3, 1]).
+  auto test_pool2d = [&](mojom::Pool2d::Kind kind,
+                         const std::vector<uint32_t>& window_dimensions,
+                         const std::vector<uint32_t>& padding,
+                         const std::vector<uint32_t>& output_nhwc_shape,
+                         BuildAndComputeExpectation expectation) {
+    mojo::Remote<mojom::WebNNGraphBuilder> remote = BindNewGraphBuilderRemote();
+    GraphInfoBuilder builder(remote);
+
+    OperandId input_nhwc =
+        builder.BuildInput("input", {1, 4, 4, 1}, OperandDataType::kFloat32);
+    OperandId input_nchw = builder.BuildIntermediateOperand(
+        {1, 1, 4, 4}, OperandDataType::kFloat32);
+    builder.BuildTranspose(input_nhwc, input_nchw, {0, 3, 1, 2});
+
+    const std::vector<uint32_t> pool_output_nchw_shape = {
+        output_nhwc_shape[0], output_nhwc_shape[3], output_nhwc_shape[1],
+        output_nhwc_shape[2]};
+    OperandId pool_output_nchw = builder.BuildIntermediateOperand(
+        pool_output_nchw_shape, OperandDataType::kFloat32);
+    builder.BuildPool2d(
+        kind, input_nchw, pool_output_nchw,
+        BuildPool2dAttributes{.window_dimensions = window_dimensions,
+                              .padding = padding,
+                              .strides = {1, 1},
+                              .dilations = {1, 1}});
+
+    OperandId output_nhwc = builder.BuildOutput("output", output_nhwc_shape,
+                                                OperandDataType::kFloat32);
+    builder.BuildTranspose(pool_output_nchw, output_nhwc, {0, 2, 3, 1});
+
+    std::vector<float> input_data(16, 1.0f);
+    base::flat_map<std::string, base::span<const float>> named_inputs;
+    named_inputs.insert({"input", input_data});
+
+    std::ignore =
+        BuildAndCompute(context(), std::move(remote), builder.TakeGraphInfo(),
+                        std::move(named_inputs), expectation);
+  };
+
+  for (mojom::Pool2d::Kind kind :
+       {mojom::Pool2d::Kind::kMaxPool2d, mojom::Pool2d::Kind::kAveragePool2d,
+        mojom::Pool2d::Kind::kL2Pool2d}) {
+    // Top padding > window height (crbug.com/591863283).
+    test_pool2d(kind, /*window_dimensions=*/{1, 1}, /*padding=*/{2, 0, 0, 0},
+                /*output_nhwc_shape=*/{1, 6, 4, 1},
+                BuildAndComputeExpectation::kCreateGraphFailure);
+    // Bottom padding > window height.
+    test_pool2d(kind, /*window_dimensions=*/{1, 1}, /*padding=*/{0, 2, 0, 0},
+                /*output_nhwc_shape=*/{1, 6, 4, 1},
+                BuildAndComputeExpectation::kCreateGraphFailure);
+    // Left padding > window width.
+    test_pool2d(kind, /*window_dimensions=*/{1, 1}, /*padding=*/{0, 0, 2, 0},
+                /*output_nhwc_shape=*/{1, 4, 6, 1},
+                BuildAndComputeExpectation::kCreateGraphFailure);
+    // Right padding > window width.
+    test_pool2d(kind, /*window_dimensions=*/{1, 1}, /*padding=*/{0, 0, 0, 2},
+                /*output_nhwc_shape=*/{1, 4, 6, 1},
+                BuildAndComputeExpectation::kCreateGraphFailure);
+    // Padding == window dimension.
+    test_pool2d(kind, /*window_dimensions=*/{2, 2}, /*padding=*/{2, 0, 0, 0},
+                /*output_nhwc_shape=*/{1, 5, 3, 1},
+                BuildAndComputeExpectation::kCreateGraphFailure);
+    // Padding < window dimension succeeds.
+    test_pool2d(kind, /*window_dimensions=*/{2, 2}, /*padding=*/{1, 1, 1, 1},
+                /*output_nhwc_shape=*/{1, 5, 5, 1},
+                BuildAndComputeExpectation::kSuccess);
+  }
+}
+#endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(WEBNN_USE_LITERT)
 // Verifies that requesting a `kGpu` context in `WebNNContextProviderInRenderer`

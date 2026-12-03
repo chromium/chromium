@@ -4843,6 +4843,25 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderCoreml::AddOperationForPool2d(
     return NewNotSupportedError("Unsupported dilations.");
   }
 
+  // TODO(crbug.com/591863283): Core ML / libBNNS does not support pooling
+  // padding larger than or equal to the window dimensions. When wrapped in NHWC
+  // layout transposes, top or bottom padding larger than the window height
+  // triggers an out-of-bounds read in libBNNS during dispatch, and padding >=
+  // window dimensions produces incorrect outputs (e.g., NaN for averagePool2d
+  // and -inf for maxPool2d). Remove this check if the WebNN spec restricts
+  // pool2d padding in backend-agnostic validation.
+  if (operation.padding->beginning->height >=
+          operation.window_dimensions->height ||
+      operation.padding->ending->height >=
+          operation.window_dimensions->height ||
+      operation.padding->beginning->width >=
+          operation.window_dimensions->width ||
+      operation.padding->ending->width >= operation.window_dimensions->width) {
+    return NewNotSupportedError(
+        "Unsupported padding for pooling, padding must be smaller than window "
+        "dimensions.");
+  }
+
   static constexpr char kParamKernelSizes[] = "kernel_sizes";
   static constexpr char kParamStrides[] = "strides";
   static constexpr char kParamPadType[] = "pad_type";
