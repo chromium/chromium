@@ -4,10 +4,16 @@
 
 #include "chrome/browser/agents/agent_service.h"
 
+#include <utility>
+
 namespace agents {
 
 AgentService::AgentService() = default;
 
 AgentService::~AgentService() = default;
+
+void AgentService::SetAgents(std::vector<Agent> agents) {
+  agents_ = std::move(agents);
+}
 
 }  // namespace agents

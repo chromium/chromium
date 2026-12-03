@@ -17,6 +17,9 @@ source_set("agents") {
     "//base",
     "//chrome/browser/profiles:profile",
     "//components/keyed_service/core",
+    "//extensions/common",
+    "//ui/base",
+    "//url",
   ]
 }
 
@@ -33,6 +36,8 @@ source_set("impl") {
     "//chrome/browser/profiles:profile",
     "//chrome/common:chrome_features",
     "//components/keyed_service/core",
+    "//components/vector_icons",
+    "//ui/color:color_headers",
   ]
 }
 
@@ -50,5 +55,6 @@ source_set("unit_tests") {
     "//chrome/test:test_support",
     "//content/test:test_support",
     "//testing/gtest",
+    "//url",
   ]
 }
