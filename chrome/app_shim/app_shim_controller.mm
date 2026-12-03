@@ -756,22 +756,6 @@ void AppShimController::OnShimConnectedResponse(
   DCHECK_EQ(init_state_, InitState::kHasSentOnShimConnected);
   init_state_ = InitState::kHasReceivedOnShimConnectedResponse;
 
-  // Finalize feature state and finish up initialization that was deferred for
-  // feature state to be fully setup.
-  FinalizeFeatureState(feature_state, params_.io_thread_runner);
-
-  // Reconfigure PartitionAlloc with the finalized feature list.
-  base::allocator::PartitionAllocSupport::Get()
-      ->ReconfigureAfterFeatureListInit(switches::kAppShim);
-
-  base::ThreadPoolInstance::Get()->StartWithDefaultParams();
-
-  // Reconfigure PartitionAlloc after task runner / ThreadPool initialization.
-  base::allocator::PartitionAllocSupport::Get()->ReconfigureAfterTaskRunnerInit(
-      switches::kAppShim);
-
-  SetUpMenu();
-
   if (result != chrome::mojom::AppShimLaunchResult::kSuccess) {
     switch (result) {
       case chrome::mojom::AppShimLaunchResult::kSuccess:
@@ -794,10 +778,27 @@ void AppShimController::OnShimConnectedResponse(
       case chrome::mojom::AppShimLaunchResult::kFailedValidation:
         LOG(ERROR) << "Validation failed.";
         break;
-    };
+    }
     [NSApp terminate:nil];
     return;
   }
+
+  // Finalize feature state and finish up initialization that was deferred for
+  // feature state to be fully setup.
+  FinalizeFeatureState(feature_state, params_.io_thread_runner);
+
+  // Reconfigure PartitionAlloc with the finalized feature list.
+  base::allocator::PartitionAllocSupport::Get()
+      ->ReconfigureAfterFeatureListInit(switches::kAppShim);
+
+  base::ThreadPoolInstance::Get()->StartWithDefaultParams();
+
+  // Reconfigure PartitionAlloc after task runner / ThreadPool initialization.
+  base::allocator::PartitionAllocSupport::Get()->ReconfigureAfterTaskRunnerInit(
+      switches::kAppShim);
+
+  SetUpMenu();
+
   // While the constructor should have created the `notification_service_`
   // instance already, it is possible that the base::FeatureList state at the
   // time did not match the current Chrome state, so make sure to create the
