@@ -18,6 +18,10 @@ namespace fake_ml {
 inline constexpr char kFakeToolCallId[] = "fake_call_1";
 inline constexpr char kFakeToolName[] = "fake_tool";
 
+// The fake ChromeML API fails to append a declaration of a tool with this
+// name, like a real session does for tools it can't be constrained to call.
+inline constexpr char kFakeInvalidToolName[] = "fake_invalid_tool";
+
 // Format prefixes used by PieceToString for tool-related input pieces.
 inline constexpr char kToolDeclPrefix[] = "[ToolDecl:";
 inline constexpr char kToolCallPrefix[] = "[ToolCall:";

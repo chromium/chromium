@@ -41,10 +41,13 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL_ML) SessionAccessor {
   // These methods forward to the relevant ChromeMLSession methods on the task
   // runner.
   Ptr Clone();
+  // `append_failed_callback` is run on the task runner if
+  // `ChromeMLAPI::SessionAppend()` returns false.
   ChromeMLCancelFn Append(const perfetto::Track& perfetto_id,
                           on_device_model::mojom::AppendOptionsPtr options,
                           mojo::ReportBadMessageCallback bad_message_callback,
-                          ChromeMLContextSavedFn context_saved_fn);
+                          ChromeMLContextSavedFn context_saved_fn,
+                          base::OnceClosure append_failed_callback);
   ChromeMLCancelFn Generate(
       const perfetto::Track& perfetto_id,
       on_device_model::mojom::GenerateOptionsPtr options,
@@ -86,6 +89,7 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL_ML) SessionAccessor {
                       on_device_model::mojom::AppendOptionsPtr append_options,
                       mojo::ReportBadMessageCallback bad_message_callback,
                       ChromeMLContextSavedFn context_saved_fn,
+                      base::OnceClosure append_failed_callback,
                       scoped_refptr<Canceler> canceler);
   void GenerateInternal(
       perfetto::Track perfetto_id,

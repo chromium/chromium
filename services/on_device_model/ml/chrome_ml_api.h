@@ -559,6 +559,9 @@ struct ChromeMLAPI {
 
   // Appends input to the Session's context.
   // May be cancelled by calling CancelExecuteModel on cancel.
+  // Returns false if the input was not appended. On a false return,
+  // `options->context_saved_fn` will not be invoked asynchronously; if it was
+  // not already called before returning, treat the request as failed.
   bool (*SessionAppend)(ChromeMLSession session,
                         const ChromeMLAppendOptions* options,
                         ChromeMLCancel cancel);

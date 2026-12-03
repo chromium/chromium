@@ -165,7 +165,9 @@ mojom::InputPiecePtr MakeInvalidToolResponseInputPiece() {
 class ContextClientWaiter : public mojom::ContextClient {
  public:
   mojo::PendingRemote<mojom::ContextClient> BindRemote() {
-    return receiver_.BindNewPipeAndPassRemote();
+    auto remote = receiver_.BindNewPipeAndPassRemote();
+    receiver_.set_disconnect_handler(disconnect_future_.GetCallback());
+    return remote;
   }
 
   void OnComplete(uint32_t tokens_processed,
@@ -179,12 +181,16 @@ class ContextClientWaiter : public mojom::ContextClient {
     return *tokens_processed_;
   }
 
+  // Waits for the pipe to be closed, which also happens after completion.
+  bool WaitForDisconnect() { return disconnect_future_.Wait(); }
+
   bool IsComplete() const { return tokens_processed_.has_value(); }
 
  private:
   base::RunLoop run_loop_;
   mojo::Receiver<mojom::ContextClient> receiver_{this};
   std::optional<int> tokens_processed_;
+  base::test::TestFuture<void> disconnect_future_;
 };
 
 class TestAsrResponder : public mojom::AsrStreamResponder {
@@ -2191,6 +2197,64 @@ TEST_F(OnDeviceModelServiceTest,
             "SessionAccessor::SizeInTokensInternal: failed to convert input");
 }
 
+TEST_F(OnDeviceModelServiceTest, AppendFailureClosesContextClient) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+
+  ml::ToolDeclaration invalid_tool = MakeToolDeclaration();
+  invalid_tool.name = fake_ml::kFakeInvalidToolName;
+  ContextClientWaiter client;
+  session->Append(
+      MakeInput({ml::Token::kSystem, invalid_tool, ml::Token::kEnd}),
+      client.BindRemote());
+
+  // The client isn't told that the input was processed.
+  EXPECT_TRUE(client.WaitForDisconnect());
+  EXPECT_FALSE(client.IsComplete());
+
+  // The failed request doesn't block the ones after it.
+  EXPECT_THAT(GetResponses(*model, "bar"), ElementsAre("bar"));
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       AppendFailureDoesNotClearAwaitingToolResponses) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  SetupToolSession(*model, session);
+  session->Append(MakeInput({ml::Token::kUser, "Please use the test tool"}),
+                  {});
+
+  TestResponseHolder response1;
+  session->Generate(mojom::GenerateOptions::New(), response1.BindRemote());
+  response1.WaitForCompletion();
+  EXPECT_TRUE(response1.complete());
+  ASSERT_TRUE(response1.has_tool_calls());
+
+  // Append a tool response in a request that fails; awaiting_tool_responses_
+  // must remain set so the next Generate() is still rejected.
+  ml::ToolResponse tool_resp;
+  tool_resp.call_id = fake_ml::kFakeToolCallId;
+  tool_resp.name = fake_ml::kFakeToolName;
+  tool_resp.result_json = R"({"output":"42"})";
+  ml::ToolDeclaration invalid_tool = MakeToolDeclaration();
+  invalid_tool.name = fake_ml::kFakeInvalidToolName;
+  ContextClientWaiter client;
+  session->Append(MakeInput({ml::Token::kToolResponse, std::move(tool_resp),
+                             invalid_tool, ml::Token::kEnd}),
+                  client.BindRemote());
+  EXPECT_TRUE(client.WaitForDisconnect());
+  EXPECT_FALSE(client.IsComplete());
+
+  TestResponseHolder response2;
+  session->Generate(mojom::GenerateOptions::New(), response2.BindRemote());
+  response2.WaitForCompletion();
+  EXPECT_TRUE(response2.disconnected());
+  EXPECT_FALSE(response2.complete());
+}
+
 TEST_F(OnDeviceModelServiceTest, ToolDeclarationsIgnoredOutsideSystemPrompt) {
   auto model = LoadModel();
 
@@ -2321,6 +2385,43 @@ TEST_F(OnDeviceModelServiceTest, JSONSchemaConstraintWithPrefix) {
       }
     }
   })");
+  session->Generate(std::move(options), response.BindRemote());
+  response.WaitForCompletion();
+
+  EXPECT_THAT(response.responses(), ElementsAre("aModel: {\"Rating\"", ":1}"));
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       AppendFailureDoesNotUpdateModelResponsePrefix) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+  session->Append(MakeInput({"a", ml::Token::kModel, "{\"Rating\""}), {});
+
+  // A failed append with an invalid prefix must not overwrite the saved prefix.
+  ml::ToolDeclaration invalid_tool = MakeToolDeclaration();
+  invalid_tool.name = fake_ml::kFakeInvalidToolName;
+  ContextClientWaiter client;
+  session->Append(MakeInput({invalid_tool, ml::Token::kModel, "{\"bad\""}),
+                  client.BindRemote());
+  EXPECT_TRUE(client.WaitForDisconnect());
+  EXPECT_FALSE(client.IsComplete());
+
+  auto options = mojom::GenerateOptions::New();
+  options->constraint = mojom::ResponseConstraint::NewJsonSchema(R"({
+    "type": "object",
+    "required": ["Rating"],
+    "additionalProperties": false,
+    "properties": {
+      "Rating": {
+        "type": "number",
+        "minimum": 1,
+        "maximum": 5
+      }
+    }
+  })");
+  TestResponseHolder response;
   session->Generate(std::move(options), response.BindRemote());
   response.WaitForCompletion();
 

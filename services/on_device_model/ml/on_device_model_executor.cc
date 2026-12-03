@@ -484,12 +484,14 @@ class AsrStreamResponder final {
 // request.
 class ContextHolder final {
  public:
-  explicit ContextHolder(
+  ContextHolder(
       mojo::PendingRemote<on_device_model::mojom::ContextClient> client,
       base::OnceCallback<void(ContextHolder*)> on_disconnect,
+      base::OnceClosure on_context_saved,
       base::OnceClosure on_complete)
       : client_(std::move(client)),
         on_disconnect_(std::move(on_disconnect)),
+        on_context_saved_(std::move(on_context_saved)),
         on_complete_(std::move(on_complete)) {
     if (client_) {
       client_.set_disconnect_handler(
@@ -513,6 +515,14 @@ class ContextHolder final {
     return CreateWeakCallbackFn(&ContextHolder::OnComplete, this);
   }
 
+  // Returns a callback to run, on any sequence, if the session fails to append
+  // the input. It has no effect if the session reported that the context was
+  // saved first, since `this` is deleted then.
+  base::OnceClosure CreateAppendFailedCallback() {
+    return base::BindPostTaskToCurrentDefault(base::BindOnce(
+        &ContextHolder::OnAppendFailed, weak_ptr_factory_.GetWeakPtr()));
+  }
+
   base::WeakPtr<ContextHolder> AsWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
   }
@@ -529,9 +539,25 @@ class ContextHolder final {
           "OnDeviceModel.TokensPerSecond.Context",
           CalculateTokensPerSecond(tokens_processed, timer_.Elapsed()));
     }
+    if (on_context_saved_) {
+      std::move(on_context_saved_).Run();
+    }
     if (client_) {
       client_->OnComplete(tokens_processed, timer_.Elapsed());
     }
+    if (!on_complete_.is_null()) {
+      std::move(on_complete_).Run();
+    }
+    OnDisconnect();
+  }
+
+  void OnAppendFailed() {
+    // Ends the `Prefill` trace.
+    TRACE_EVENT_END("optimization_guide", perfetto_id());
+    TRACE_EVENT("optimization_guide", "ContextHolder::OnAppendFailed");
+    // Close the pipe without calling OnComplete(), so that the client doesn't
+    // treat the input as appended.
+    client_.reset();
     if (!on_complete_.is_null()) {
       std::move(on_complete_).Run();
     }
@@ -550,6 +576,7 @@ class ContextHolder final {
   base::ElapsedTimer timer_;
   mojo::Remote<on_device_model::mojom::ContextClient> client_;
   base::OnceCallback<void(ContextHolder*)> on_disconnect_;
+  base::OnceClosure on_context_saved_;
   ChromeMLCancelFn cancel_;
   base::OnceClosure on_complete_;
   base::WeakPtrFactory<ContextHolder> weak_ptr_factory_{this};
@@ -710,25 +737,43 @@ void SessionImpl::Append(
     mojo::ReportBadMessageCallback bad_message_callback,
     base::OnceClosure on_complete) {
   TRACE_EVENT("optimization_guide", "SessionImpl::Append");
-  model_response_prefix_ = GetModelResponsePrefix(options->input->pieces);
-  // Scan input pieces for tool declarations and responses.
+  std::optional<std::string> model_response_prefix =
+      GetModelResponsePrefix(options->input->pieces);
+  // Scan input pieces for tool declarations and responses. Commit the updated
+  // state only once the append completes so failed or cancelled appends don't
+  // leave it out of sync with the model.
+  bool has_tool_declaration = false;
+  bool has_tool_response = false;
   for (const auto& piece : options->input->pieces) {
-    if (has_tool_declarations_ && !awaiting_tool_responses_) {
+    if (has_tool_declaration && has_tool_response) {
       break;
     }
     if (piece->is_tool_declaration()) {
-      has_tool_declarations_ = true;
+      has_tool_declaration = true;
     }
     if (piece->is_tool_response()) {
       // TODO(crbug.com/422803232): Tally expected tool responses and validate
       // call_ids instead of clearing on any tool response.
-      awaiting_tool_responses_ = false;
+      has_tool_response = true;
     }
   }
+  auto on_context_saved = base::BindOnce(
+      [](SessionImpl* self, std::optional<std::string> prefix,
+         bool has_tool_declaration, bool has_tool_response) {
+        self->model_response_prefix_ = std::move(prefix);
+        if (has_tool_declaration) {
+          self->has_tool_declarations_ = true;
+        }
+        if (has_tool_response) {
+          self->awaiting_tool_responses_ = false;
+        }
+      },
+      base::Unretained(this), std::move(model_response_prefix),
+      has_tool_declaration, has_tool_response);
   auto context_holder = std::make_unique<ContextHolder>(
       std::move(client),
       base::BindOnce(&SessionImpl::RemoveContext, base::Unretained(this)),
-      std::move(on_complete));
+      std::move(on_context_saved), std::move(on_complete));
   if (options->max_tokens == 0 || options->max_tokens > max_tokens_) {
     options->max_tokens = max_tokens_;
   }
@@ -740,7 +785,8 @@ void SessionImpl::Append(
                     context_holder->perfetto_id());
   *context_holder->GetCancelFn() =
       session_->Append(context_holder->perfetto_id(), std::move(options),
-                       std::move(bad_message_callback), context_saved_fn);
+                       std::move(bad_message_callback), context_saved_fn,
+                       context_holder->CreateAppendFailedCallback());
 
   context_holders_.insert(std::move(context_holder));
 }

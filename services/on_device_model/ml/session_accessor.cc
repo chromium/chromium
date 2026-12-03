@@ -237,7 +237,8 @@ ChromeMLCancelFn SessionAccessor::Append(
     const perfetto::Track& perfetto_id,
     on_device_model::mojom::AppendOptionsPtr options,
     mojo::ReportBadMessageCallback bad_message_callback,
-    ChromeMLContextSavedFn context_saved_fn) {
+    ChromeMLContextSavedFn context_saved_fn,
+    base::OnceClosure append_failed_callback) {
   TRACE_EVENT("optimization_guide", "SessionAccessor::Append");
   DCHECK(context_saved_fn);
   auto canceler =
@@ -249,7 +250,8 @@ ChromeMLCancelFn SessionAccessor::Append(
       base::BindOnce(&SessionAccessor::AppendInternal, base::Unretained(this),
                      perfetto_id, std::move(options),
                      std::move(bad_message_callback),
-                     std::move(context_saved_fn), canceler));
+                     std::move(context_saved_fn),
+                     std::move(append_failed_callback), canceler));
   return [canceler] { canceler->Cancel(); };
 }
 
@@ -414,6 +416,7 @@ void SessionAccessor::AppendInternal(
     on_device_model::mojom::AppendOptionsPtr append_options,
     mojo::ReportBadMessageCallback bad_message_callback,
     ChromeMLContextSavedFn context_saved_fn,
+    base::OnceClosure append_failed_callback,
     scoped_refptr<Canceler> canceler) {
   // Ends the `Queued` trace.
   TRACE_EVENT_END("optimization_guide", perfetto_id);
@@ -453,7 +456,11 @@ void SessionAccessor::AppendInternal(
       .context_saved_fn = &context_saved_fn,
       .input_source = source,
   };
-  chrome_ml_->SessionAppend(session_, &options, canceler->get());
+  if (!chrome_ml_->SessionAppend(session_, &options, canceler->get())) {
+    // The session won't call `context_saved_fn` anymore, so this ends the
+    // request if it hasn't called it.
+    std::move(append_failed_callback).Run();
+  }
 }
 
 void SessionAccessor::GenerateInternal(

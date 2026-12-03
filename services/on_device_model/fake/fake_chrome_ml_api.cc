@@ -297,6 +297,7 @@ bool SessionAppend(ChromeMLSession session,
   auto* instance = reinterpret_cast<FakeSessionInstance*>(session);
   std::string text;
   bool in_system_prompt = false;
+  bool has_invalid_tool = false;
   for (size_t i = 0; i < options->input_size; i++) {
     // SAFETY: `options->input_size` describes how big `options->input` is.
     const ml::InputPiece& piece = UNSAFE_BUFFERS(options->input[i]);
@@ -309,8 +310,10 @@ bool SessionAppend(ChromeMLSession session,
             [&](const ml::AudioBuffer&) {
               CHECK(instance->enable_audio_input);
             },
-            [&](const ml::ToolDeclaration&) {
-              if (in_system_prompt) {
+            [&](const ml::ToolDeclaration& decl) {
+              if (decl.name == kFakeInvalidToolName) {
+                has_invalid_tool = true;
+              } else if (in_system_prompt) {
                 instance->has_tool_declarations = true;
               } else {
                 LOG(WARNING)
@@ -326,6 +329,10 @@ bool SessionAppend(ChromeMLSession session,
         },
         piece);
     text += PieceToString(piece);
+  }
+  if (has_invalid_tool) {
+    // Fail without calling `context_saved_fn`, see `ChromeMLAPI`.
+    return false;
   }
   if (options->max_tokens < text.size()) {
     text.resize(options->max_tokens);

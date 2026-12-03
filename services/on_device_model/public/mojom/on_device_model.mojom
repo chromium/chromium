@@ -338,7 +338,10 @@ const uint32 kMaxScoreTokensTotalBytes = 8192;
 [Stable]
 interface Session {
   // Appends input to this session. Any input added here will build off of
-  // previous calls to `Append()`. To cancel, close the `client` pipe.
+  // previous calls to `Append()`. To cancel, close the `client` pipe. On some
+  // failures (e.g., invalid tool declarations), the `client` pipe is closed
+  // without calling `OnComplete()`. Other failures (e.g., a full context window
+  // or bad input) still call `OnComplete(0)`.
   [MinVersion=1]
   Append@6(AppendOptions options, pending_remote<ContextClient>? client);
 
