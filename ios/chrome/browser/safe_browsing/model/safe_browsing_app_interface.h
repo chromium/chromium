@@ -37,6 +37,10 @@ NS_ASSUME_NONNULL_BEGIN
 // `SOCIAL_ENGINEERING`) verdict for `url`.
 + (void)cacheSuspiciousSiteVerdictForURL:(NSString*)url;
 
+// Caches a PhishGuard `PHISHING` verdict for `NON_GAIA_ENTERPRISE` password
+// reuse on `URL`.
++ (void)cacheEnterprisePhishGuardVerdictForURL:(NSString*)URL;
+
 // Triggers the completion of visual classification for `url` with `scores`.
 + (void)triggerClassificationDoneWithURL:(NSString*)url
                             visualScores:(NSArray<NSNumber*>*)scores;

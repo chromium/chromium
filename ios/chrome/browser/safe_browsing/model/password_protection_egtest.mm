@@ -7,10 +7,16 @@
 #import <string>
 
 #import "base/ios/ios_util.h"
+#import "base/strings/strcat.h"
+#import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/time/time.h"
+#import "components/policy/policy_constants.h"
+#import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/passwords/model/password_manager_app_interface.h"
 #import "ios/chrome/browser/passwords/password_breach/public/password_breach_constants.h"
+#import "ios/chrome/browser/policy/model/policy_earl_grey_utils.h"
+#import "ios/chrome/browser/safe_browsing/model/safe_browsing_app_interface.h"
 #import "ios/chrome/common/ui/elements/form_input_accessory_view.h"
 #import "ios/chrome/test/earl_grey/chrome_actions.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
@@ -23,12 +29,14 @@
 #import "net/test/embedded_test_server/embedded_test_server.h"
 #import "net/test/embedded_test_server/http_request.h"
 #import "net/test/embedded_test_server/http_response.h"
+#import "ui/base/l10n/l10n_util.h"
 #import "url/gurl.h"
 
 namespace {
 
 constexpr char kInputPage[] = "Input";
 constexpr char kInputElement[] = "input";
+constexpr char kChangePasswordPath[] = "/change_password.html";
 
 id<GREYMatcher> PasswordProtectionMatcher() {
   return grey_accessibilityID(kPasswordProtectionViewAccessibilityIdentifier);
@@ -38,8 +46,24 @@ id<GREYMatcher> PasswordProtectionMatcher() {
 // textfield.
 std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
     const net::test_server::HttpRequest& request) {
+  constexpr char kSubmittedPath[] = "/submitted.html";
   auto http_response = std::make_unique<net::test_server::BasicHttpResponse>();
-  if (request.relative_url.find("bypass=true") != std::string::npos) {
+  if (request.relative_url.find(kChangePasswordPath) != std::string::npos) {
+    http_response->set_content(base::StrCat(
+        {"<!DOCTYPE html><html><body>Change password form."
+         "<form name='login_form' id='signup_form' action='",
+         kSubmittedPath,
+         "'>"
+         "<input type='text' name='username' id='un' "
+         "value='enterprise@example.com'><br/>"
+         "<input type='password' name='password' id='pw' "
+         "value='Secretpass'><br/>"
+         "<button id='submit_button' value='Submit'>Submit</button>"
+         "</form></body></html>"}));
+  } else if (request.relative_url.find(kSubmittedPath) != std::string::npos) {
+    http_response->set_content(
+        "<!DOCTYPE html><html><body>Submitted</body></html>");
+  } else if (request.relative_url.find("bypass=true") != std::string::npos) {
     http_response->set_content(
         "Input: <input type='text' id='input'>"
         "<script>"
@@ -80,6 +104,8 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   GURL _phishingURL;
   // A URL that is allow listed by PhishGuard.
   GURL _allowlistedURL;
+  // The configured enterprise change password URL.
+  GURL _changePasswordURL;
 }
 @end
 
@@ -105,7 +131,9 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       [self isRunningTest:@selector(testPasswordReuseDetectionPasteBypass)] ||
       [self
           isRunningTest:
-              @selector(testPasswordReuseDetectionPasteWithKeyboardShortcut)]) {
+              @selector(testPasswordReuseDetectionPasteWithKeyboardShortcut)] ||
+      [self isRunningTest:@selector(
+                              testEnterprisePasswordReuseDetectionWarning)]) {
     // Use commandline args to save a fake phishing cached verdict.
     config.additional_args.push_back(
         std::string("--mark_as_phish_guard_phishing=") + _phishingURL.spec());
@@ -115,10 +143,12 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 }
 
 - (void)setUp {
-  self.testServer->RegisterRequestHandler(base::BindRepeating(&HandleRequest));
-  bool started = self.testServer->Start();
-  _phishingURL = self.testServer->GetURL("/phishingURL");
-  _allowlistedURL = self.testServer->GetURL("/allowlistedURL");
+  net::test_server::EmbeddedTestServer* testServer = self.testServer;
+  testServer->RegisterRequestHandler(base::BindRepeating(&HandleRequest));
+  bool started = testServer->Start();
+  _phishingURL = testServer->GetURL("/phishingURL");
+  _allowlistedURL = testServer->GetURL("/allowlistedURL");
+  _changePasswordURL = testServer->GetURL(kChangePasswordPath);
   [super setUp];
   GREYAssertTrue(started, @"Server did not start.");
   NSURL* URL = [NSURL URLWithString:@"http://www.example.com"];
@@ -130,6 +160,7 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 }
 
 - (void)tearDownHelper {
+  policy_test_utils::ClearPolicies();
   GREYAssertTrue([PasswordManagerAppInterface clearCredentials],
                  @"Clearing credentials wasn't done.");
   [super tearDownHelper];
@@ -207,6 +238,29 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       waitForUIElementToAppearWithMatcher:PasswordProtectionMatcher()
                                   timeout:base::test::ios::
                                               kWaitForUIElementTimeout];
+}
+
+// Loads `_phishingURL`, focuses the input, pastes `password` with Cmd+V, and
+// waits for the password protection warning modal.
+- (void)pastePasswordOnPhishingPageAndWaitForWarning:(NSString*)password {
+  [ChromeEarlGrey loadURL:_phishingURL];
+  [ChromeEarlGrey waitForWebStateContainingText:kInputPage];
+
+  // Tap input to focus it.
+  [self tapWebInputAndWaitForKeyboard];
+
+  // Copy password to clipboard and simulate Cmd+V paste.
+  [ChromeEarlGrey copyTextToPasteboard:password];
+  [ChromeEarlGrey simulatePhysicalKeyboardEvent:@"v"
+                                          flags:UIKeyModifierCommand];
+
+  [ChromeEarlGrey
+      waitForJavaScriptCondition:
+          [NSString stringWithFormat:
+                        @"document.getElementById('%s').value.includes('%@');",
+                        kInputElement, password]];
+
+  [self waitForPasswordProtectionWarningWithoutSync];
 }
 
 // Tests that password protection UI is shown when saved password is reused on
@@ -291,24 +345,62 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 // Tests that password protection UI is shown when saved password is pasted on a
 // phishing site using a keyboard shortcut (Cmd+V).
 - (void)testPasswordReuseDetectionPasteWithKeyboardShortcut {
-  [ChromeEarlGrey loadURL:_phishingURL];
-  [ChromeEarlGrey waitForWebStateContainingText:kInputPage];
+  [self pastePasswordOnPhishingPageAndWaitForWarning:@"Password"];
+}
 
-  // Tap input to focus it.
-  [self tapWebInputAndWaitForKeyboard];
+// Tests that enterprise password protection UI is shown when an enterprise
+// password is reused on a phishing site and that tapping Change Password opens
+// the configured `PasswordProtectionChangePasswordURL` in a new foreground tab.
+- (void)testEnterprisePasswordReuseDetectionWarning {
+  constexpr char kChangePasswordPageText[] = "Change password form.";
+  constexpr char kSubmittedPageText[] = "Submitted";
 
-  // Copy password to clipboard and simulate Cmd+V paste.
-  [ChromeEarlGrey copyTextToPasteboard:@"Password"];
-  [ChromeEarlGrey simulatePhysicalKeyboardEvent:@"v"
-                                          flags:UIKeyModifierCommand];
+  policy_test_utils::SetPolicyWithStringValue(
+      _changePasswordURL.spec(),
+      policy::key::kPasswordProtectionChangePasswordURL);
+
+  // Submit the form on the configured change password page so `PasswordManager`
+  // captures the enterprise password hash.
+  [ChromeEarlGrey loadURL:_changePasswordURL];
+  [ChromeEarlGrey waitForWebStateContainingText:kChangePasswordPageText];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::WebViewMatcher()]
+      performAction:chrome_test_util::TapWebElementWithId("un")];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::WebViewMatcher()]
+      performAction:chrome_test_util::TapWebElementWithId("pw")];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::WebViewMatcher()]
+      performAction:chrome_test_util::TapWebElementWithId("submit_button")];
+  [ChromeEarlGrey waitForWebStateContainingText:kSubmittedPageText];
+
+  [SafeBrowsingAppInterface
+      cacheEnterprisePhishGuardVerdictForURL:base::SysUTF8ToNSString(
+                                                 _phishingURL.spec())];
+
+  [self pastePasswordOnPhishingPageAndWaitForWarning:@"Secretpass"];
+
+  // Verify enterprise modal title, body, and primary button strings.
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      grey_text(l10n_util::GetNSString(
+                          IDS_PAGE_INFO_CHANGE_PASSWORD_SUMMARY))];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      grey_text(l10n_util::GetNSString(
+                          IDS_PAGE_INFO_CHANGE_PASSWORD_DETAILS_ENTERPRISE))];
+  id<GREYMatcher> changePasswordButton =
+      grey_allOf(chrome_test_util::ButtonWithAccessibilityLabelId(
+                     IDS_PAGE_INFO_CHANGE_PASSWORD_BUTTON),
+                 grey_interactable(), nil);
+  // Disable synchronization while tapping and verifying navigation because
+  // simulating Cmd+V before presenting the modal can leave UIKit's
+  // `_UIKeyboardStateManager` repeat timer and backdrop animations active.
+  ScopedSynchronizationDisabler disabler;
+  [ChromeEarlGrey waitForAndTapButton:changePasswordButton];
 
   [ChromeEarlGrey
-      waitForJavaScriptCondition:
-          [NSString stringWithFormat:
-                        @"document.getElementById('%s').value.includes('%@');",
-                        kInputElement, @"Password"]];
-
-  [self waitForPasswordProtectionWarningWithoutSync];
+      waitForUIElementToDisappearWithMatcher:PasswordProtectionMatcher()];
+  [ChromeEarlGrey waitForMainTabCount:2];
+  [ChromeEarlGrey waitForWebStateContainingText:kChangePasswordPageText];
+  GREYAssertEqual(
+      _changePasswordURL, [ChromeEarlGrey webStateLastCommittedURL],
+      @"Active tab should navigate to PasswordProtectionChangePasswordURL.");
 }
 
 @end

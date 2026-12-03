@@ -10,6 +10,7 @@
 #import "base/strings/strcat.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/bind.h"
+#import "base/time/time.h"
 #import "components/safe_browsing/core/browser/verdict_cache_manager.h"
 #import "components/safe_browsing/core/common/hashprefix_realtime/hash_realtime_utils.h"
 #import "components/safe_browsing/core/common/phishing_classifier/scorer.h"
@@ -148,6 +149,29 @@ GetBrandingPretender() {
       url, safe_browsing::RTLookupResponse::ThreatInfo::WARN,
       safe_browsing::RTLookupResponse::ThreatInfo::SOCIAL_ENGINEERING,
       safe_browsing::RTLookupResponse());
+}
+
++ (void)cacheEnterprisePhishGuardVerdictForURL:(NSString*)URL {
+  const GURL gurl(base::SysNSStringToUTF8(URL));
+  CHECK(gurl.is_valid());
+
+  safe_browsing::ReusedPasswordAccountType reusedPasswordAccountType;
+  reusedPasswordAccountType.set_account_type(
+      safe_browsing::ReusedPasswordAccountType::NON_GAIA_ENTERPRISE);
+
+  safe_browsing::LoginReputationClientResponse verdict;
+  verdict.set_verdict_type(
+      safe_browsing::LoginReputationClientResponse::PHISHING);
+  verdict.set_cache_expression(gurl.GetContentPiece());
+  verdict.set_cache_duration_sec(3000);
+
+  ProfileIOS* profile = chrome_test_util::GetOriginalProfile();
+  safe_browsing::VerdictCacheManager* cacheManager =
+      VerdictCacheManagerFactory::GetForProfile(profile);
+  CHECK(cacheManager);
+  cacheManager->CachePhishGuardVerdict(
+      safe_browsing::LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      reusedPasswordAccountType, verdict, base::Time::Now());
 }
 
 + (void)triggerClassificationDoneWithURL:(NSString*)url
