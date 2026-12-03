@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/barrier_closure.h"
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
@@ -19,6 +20,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "components/favicon_base/select_favicon_frames.h"
 #include "components/webapps/browser/android/webapps_icon_utils.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/data_url.h"
 #include "net/base/network_isolation_key.h"
@@ -56,7 +58,9 @@ WebApkSingleIconHasher::WebApkSingleIconHasher(
     int timeout_ms,
     WebappIcon* webapk_icon,
     base::OnceClosure callback)
-    : icon_(webapk_icon), callback_(std::move(callback)) {
+    : icon_(webapk_icon),
+      request_initiator_(request_initiator),
+      callback_(std::move(callback)) {
   DCHECK(url_loader_factory);
 
   if (!icon_->url().is_valid()) {
@@ -139,18 +143,27 @@ void WebApkSingleIconHasher::OnSimpleLoaderComplete(
     return;
   }
 
+  content::RenderFrameHost* primary_main_frame =
+      web_contents->GetPrimaryMainFrame();
+  CHECK(primary_main_frame);
+  if (request_initiator_.opaque() ||
+      !request_initiator_.IsSameOriginWith(
+          primary_main_frame->GetLastCommittedOrigin())) {
+    RunCallbackAndFinish();
+    return;
+  }
+
   download_timeout_timer_.Start(
       FROM_HERE, base::Milliseconds(timeout_ms),
       base::BindOnce(&WebApkSingleIconHasher::OnDownloadTimedOut,
                      base::Unretained(this)));
 
   const gfx::Size preferred_size(ideal_icon_size, ideal_icon_size);
-  web_contents->DownloadImage(
-      simple_url_loader->GetFinalURL(),
-      false,  // is_favicon
-      preferred_size,
-      std::numeric_limits<int>::max(),  // max size
-      false,                            // normal cache policy
+  web_contents->DownloadImageInFrame(
+      primary_main_frame->GetGlobalId(), simple_url_loader->GetFinalURL(),
+      /*is_favicon=*/false, preferred_size,
+      /*max_bitmap_size=*/std::numeric_limits<int>::max(),
+      /*bypass_cache=*/false,
       base::BindOnce(&WebApkSingleIconHasher::OnImageDownloaded,
                      weak_ptr_factory_.GetWeakPtr(), std::move(response_body),
                      ideal_icon_size));
@@ -199,6 +212,7 @@ void WebApkSingleIconHasher::SetIconDataAndHashFromSkBitmap(
 
 void WebApkSingleIconHasher::OnDownloadTimedOut() {
   simple_url_loader_.reset();
+  weak_ptr_factory_.InvalidateWeakPtrs();
   RunCallbackAndFinish();
 }
 

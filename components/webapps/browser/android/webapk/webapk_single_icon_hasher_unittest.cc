@@ -20,6 +20,7 @@
 #include "components/webapps/browser/android/webapk/webapk_icons_hasher.h"
 #include "components/webapps/browser/android/webapp_icon.h"
 #include "components/webapps/browser/android/webapps_icon_utils.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_browser_context.h"
@@ -105,6 +106,22 @@ class WebApkSingleIconHasherTest : public ::testing::Test {
 
   content::WebContents* web_contents() { return web_contents_; }
 
+  network::mojom::URLResponseHeadPtr CreateSvgResponseHead() {
+    auto head = network::mojom::URLResponseHead::New();
+    std::string headers("HTTP/1.1 200 OK\nContent-type: image/svg+xml\n\n");
+    head->headers = base::MakeRefCounted<net::HttpResponseHeaders>(
+        net::HttpUtil::AssembleRawHeaders(headers));
+    head->mime_type = "image/svg+xml";
+    return head;
+  }
+
+  void AddSvgResponse(const GURL& url, const std::string& body) {
+    network::URLLoaderCompletionStatus status;
+    status.decoded_body_length = base::ByteSize(body.size());
+    test_url_loader_factory()->AddResponse(url, CreateSvgResponseHead(), body,
+                                           status);
+  }
+
  private:
   content::BrowserTaskEnvironment task_environment_;
   network::TestURLLoaderFactory test_url_loader_factory_;
@@ -156,6 +173,7 @@ TEST_F(WebApkSingleIconHasherTest, DataUri) {
 
 TEST_F(WebApkSingleIconHasherTest, SVGImage) {
   GURL icon_url("http://www.google.com/chrome/test/data/android/icon.svg");
+  content::WebContentsTester::For(web_contents())->NavigateAndCommit(icon_url);
   base::FilePath source_path;
   base::FilePath icon_path;
   ASSERT_TRUE(
@@ -199,6 +217,7 @@ TEST_F(WebApkSingleIconHasherTest, SVGImage) {
 
 TEST_F(WebApkSingleIconHasherTest, WebpImage) {
   GURL icon_url("http://www.google.com/chrome/test/data/android/splash.webp");
+  content::WebContentsTester::For(web_contents())->NavigateAndCommit(icon_url);
   base::FilePath source_path;
   base::FilePath icon_path;
   ASSERT_TRUE(
@@ -242,6 +261,7 @@ TEST_F(WebApkSingleIconHasherTest, WebpImage) {
 
 TEST_F(WebApkSingleIconHasherTest, Favicon) {
   GURL icon_url("http://www.google.com/chrome/test/data/android/favicon_1.ico");
+  content::WebContentsTester::For(web_contents())->NavigateAndCommit(icon_url);
   base::FilePath source_path;
   base::FilePath icon_path;
   ASSERT_TRUE(
@@ -286,6 +306,7 @@ TEST_F(WebApkSingleIconHasherTest, Favicon) {
 
 TEST_F(WebApkSingleIconHasherTest, MultiFrameFaviconPicksBestBitmap) {
   GURL icon_url("http://www.google.com/chrome/test/data/android/favicon_1.ico");
+  content::WebContentsTester::For(web_contents())->NavigateAndCommit(icon_url);
   base::FilePath source_path;
   base::FilePath icon_path;
   ASSERT_TRUE(
@@ -398,6 +419,104 @@ TEST_F(WebApkSingleIconHasherTest, HTTPError) {
   runner.Run(test_url_loader_factory(), web_contents(), GURL(icon_url));
   EXPECT_TRUE(runner.icon()->hash().empty());
   EXPECT_TRUE(runner.icon()->unsafe_data().empty());
+}
+
+TEST_F(WebApkSingleIconHasherTest,
+       DownloadImageSkippedAfterCrossOriginNavigation) {
+  const GURL attacker_url("https://attacker.test/index.html");
+  const GURL victim_url("https://victim.test/index.html");
+  const GURL icon_url("https://attacker.test/icon.svg");
+  const std::string svg_data =
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"/>";
+
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(attacker_url);
+
+  auto icon = std::make_unique<WebappIcon>(icon_url);
+  base::test::TestFuture<void> done;
+  auto hasher = std::make_unique<WebApkSingleIconHasher>(
+      WebApkIconsHasher::PassKeyForTesting(), test_url_loader_factory(),
+      web_contents()->GetWeakPtr(), url::Origin::Create(attacker_url),
+      /*timeout_ms=*/300, icon.get(), done.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return test_url_loader_factory()->IsPending(icon_url.spec()); }));
+
+  // Navigate the tab to a cross-origin victim page before Stage 1 completes.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(victim_url);
+
+  network::URLLoaderCompletionStatus status;
+  status.decoded_body_length = base::ByteSize(svg_data.size());
+  ASSERT_TRUE(test_url_loader_factory()->SimulateResponseForPendingRequest(
+      icon_url, status, CreateSvgResponseHead(), svg_data));
+
+  ASSERT_TRUE(done.Wait());
+  EXPECT_FALSE(content::WebContentsTester::For(web_contents())
+                   ->HasPendingDownloadImage(icon_url));
+  EXPECT_TRUE(icon->hash().empty());
+  EXPECT_TRUE(icon->unsafe_data().empty());
+}
+
+TEST_F(WebApkSingleIconHasherTest, DownloadImageSkippedOnOpaqueOrigin) {
+  const GURL icon_url("https://attacker.test/icon.svg");
+  const std::string svg_data =
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"/>";
+  AddSvgResponse(icon_url, svg_data);
+
+  // `web_contents()` has no committed navigation, so its primary main frame has
+  // an opaque origin. Passing that same opaque origin exercises the explicit
+  // `request_initiator_.opaque()` guard even when nonces match.
+  const url::Origin opaque_origin =
+      web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin();
+  ASSERT_TRUE(opaque_origin.opaque());
+
+  auto icon = std::make_unique<WebappIcon>(icon_url);
+  base::test::TestFuture<void> done;
+  auto hasher = std::make_unique<WebApkSingleIconHasher>(
+      WebApkIconsHasher::PassKeyForTesting(), test_url_loader_factory(),
+      web_contents()->GetWeakPtr(), opaque_origin,
+      /*timeout_ms=*/300, icon.get(), done.GetCallback());
+
+  ASSERT_TRUE(done.Wait());
+  EXPECT_FALSE(content::WebContentsTester::For(web_contents())
+                   ->HasPendingDownloadImage(icon_url));
+  EXPECT_TRUE(icon->hash().empty());
+  EXPECT_TRUE(icon->unsafe_data().empty());
+}
+
+TEST_F(WebApkSingleIconHasherTest,
+       CrossOriginCdnIconAllowedWhenTabRemainsSameOrigin) {
+  const GURL page_url("https://app.example.com/index.html");
+  const GURL cdn_icon_url("https://cdn.example.com/icon.svg");
+  const std::string svg_data =
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"/>";
+
+  content::WebContentsTester::For(web_contents())->NavigateAndCommit(page_url);
+  AddSvgResponse(cdn_icon_url, svg_data);
+
+  auto icon = std::make_unique<WebappIcon>(cdn_icon_url);
+  base::test::TestFuture<void> done;
+  auto hasher = std::make_unique<WebApkSingleIconHasher>(
+      WebApkIconsHasher::PassKeyForTesting(), test_url_loader_factory(),
+      web_contents()->GetWeakPtr(), url::Origin::Create(page_url),
+      /*timeout_ms=*/300, icon.get(), done.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::WebContentsTester::For(web_contents())
+        ->HasPendingDownloadImage(cdn_icon_url);
+  }));
+
+  SkBitmap dummy_bitmap;
+  dummy_bitmap.allocN32Pixels(10, 10);
+  dummy_bitmap.setImmutable();
+  EXPECT_TRUE(content::WebContentsTester::For(web_contents())
+                  ->TestDidDownloadImage(
+                      cdn_icon_url, 200, std::vector<SkBitmap>{dummy_bitmap},
+                      std::vector<gfx::Size>{gfx::Size(10, 10)}));
+  ASSERT_TRUE(done.Wait());
+  EXPECT_FALSE(icon->hash().empty());
+  EXPECT_FALSE(icon->unsafe_data().empty());
 }
 
 }  // namespace webapps

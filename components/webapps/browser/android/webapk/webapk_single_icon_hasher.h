@@ -77,6 +77,9 @@ class WebApkSingleIconHasher {
 
   raw_ptr<WebappIcon> icon_;
 
+  // The origin of the page that initiated this icon hash request.
+  const url::Origin request_initiator_;
+
   // Called with the image hash.
   base::OnceClosure callback_;
 
