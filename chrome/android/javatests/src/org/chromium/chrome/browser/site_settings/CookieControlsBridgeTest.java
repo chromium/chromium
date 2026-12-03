@@ -22,7 +22,6 @@ import org.chromium.chrome.browser.browsing_data.BrowsingDataBridge;
 import org.chromium.chrome.browser.browsing_data.BrowsingDataType;
 import org.chromium.chrome.browser.browsing_data.TimePeriod;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
@@ -100,7 +99,7 @@ public class CookieControlsBridgeTest {
                     if (mCookieControlsBridge != null) {
                         mCookieControlsBridge.destroy();
                     }
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
+                    Profile profile = mActivityTestRule.getProfile(/* incognito= */ false);
                     UserPrefs.get(profile).clearPref(PrefNames.COOKIE_CONTROLS_MODE);
                     WebsitePreferenceBridge.setDefaultContentSetting(
                             profile, ContentSettingsType.COOKIES, ContentSetting.DEFAULT);
@@ -119,7 +118,7 @@ public class CookieControlsBridgeTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     // Set CookieControlsMode Pref to Off.
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                             .setInteger(PrefNames.COOKIE_CONTROLS_MODE, CookieControlsMode.OFF);
                 });
         int currentCallCount = mCallbackHelper.getCallCount();
@@ -150,7 +149,7 @@ public class CookieControlsBridgeTest {
     public void testCookieBridgeWith3PCookiesEnabledUserBypass() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                             .setInteger(
                                     PrefNames.COOKIE_CONTROLS_MODE,
                                     CookieControlsMode.BLOCK_THIRD_PARTY);
@@ -218,13 +217,13 @@ public class CookieControlsBridgeTest {
     public void testCookieBridgeWithChangingBlockedCookiesCountUserBypass() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                             .setInteger(
                                     PrefNames.COOKIE_CONTROLS_MODE,
                                     CookieControlsMode.BLOCK_THIRD_PARTY);
                     // Block all cookies.
                     WebsitePreferenceBridge.setCategoryEnabled(
-                            ProfileManager.getLastUsedRegularProfile(),
+                            mActivityTestRule.getProfile(/* incognito= */ false),
                             ContentSettingsType.COOKIES,
                             false);
                 });
@@ -262,7 +261,7 @@ public class CookieControlsBridgeTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     // Set CookieControlsMode Pref to IncognitoOnly.
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                             .setInteger(
                                     PrefNames.COOKIE_CONTROLS_MODE,
                                     CookieControlsMode.INCOGNITO_ONLY);
