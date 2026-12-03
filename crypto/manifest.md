@@ -251,6 +251,74 @@ Each section is structured like so:
 
 ## Asymmetric Encryption
 
+### HPKE
+
+* Implementations: [boringssl][boringssl]
+* Aliases: Hybrid Public Key Encryption
+* Recommended: yes
+* Used: TLS Encrypted Client Hello (ECH)
+  ([source](../net/socket/ssl_client_socket_impl.cc)), Oblivious HTTP (OHTTP)
+  ([source](../services/network/oblivious_http_request_handler.cc), used by Safe
+  Browsing real-time hash prefix lookups), Sync cross-user sharing
+  ([source](../components/sync/nigori/cross_user_sharing_public_private_key_pair.cc)),
+  sign-in hybrid encryption
+  ([source](../components/signin/public/base/hybrid_encryption_key.cc)),
+  variations state encryption in feedback reports
+  ([source](../components/variations/net/variations_command_line.cc),
+  [ChromeOS](../extensions/browser/api/feedback_private/feedback_service.cc)),
+  Personal Context payload encryption with ML-KEM-768
+  ([source](../components/personal_context/core/personal_context_key_manager.h)),
+  DWA / Private Metrics confidential compute encryption
+  ([source](../components/metrics/dwa/dwa_service.cc), via
+  [federated_compute](../third_party/federated_compute))
+* Standard: [RFC 9180][rfc-9180]
+
+### RSA-OAEP
+
+* Implementations: [boringssl][boringssl]
+* Aliases: RSAES-OAEP, `RSA_OAEP`, `RSA_OAEP_SHA1`, RSA-OAEP-256, RSA-OAEP-384,
+  RSA-OAEP-512
+* Used: WebCrypto ([source](../components/webcrypto/algorithms/rsa_oaep.cc)),
+  Windows Credential Provider password recovery (with SHA-1, deprecated;
+  [source](../chrome/credential_provider/gaiacp/password_recovery_manager.cc)),
+  enterprise device trust attestation (with SHA-1, deprecated;
+  [source](../components/enterprise/device_trust/core/attestation/crypto_utility.cc))
+* Standard: [RFC 8017][rfc-8017]
+
+### RSAES-PKCS1-v1.5
+
+* Implementations: [boringssl][boringssl]
+* Aliases: `RSAES-PKCS1-v1_5`, RSA-PKCS1-v1.5, `RSA_PKCS1_PADDING`
+* Deprecated: yes
+* Used: TLS 1.2 RSA key exchange
+  ([source](../net/socket/ssl_client_socket_impl.cc))
+* Standard: [RFC 8017][rfc-8017]
+
+### ECIES
+
+* Implementations: ChromeOS `easy_unlock` daemon (via D-Bus in
+  [secure_message_delegate_impl.cc](../chromeos/ash/components/multidevice/secure_message_delegate_impl.cc))
+  using [SecureMessage](../third_party/securemessage)
+* Aliases: Elliptic Curve Integrated Encryption Scheme
+* Deprecated: yes
+* Used: ChromeOS DeviceSync / CryptAuth v2
+  ([source](../chromeos/ash/services/device_sync/cryptauth_ecies_encryptor_impl.cc))
+* Standard: none (custom P-256 ECDH + AES-256-CBC + HMAC-SHA-256 construction
+  conceptually based on [SEC 1][sec-1])
+
+### Web Push Message Encryption
+
+* Implementations:
+  [gcm_message_cryptographer.cc](../components/gcm_driver/crypto/gcm_message_cryptographer.cc)
+  (using [boringssl][boringssl] primitives)
+* Aliases: Web Push ECE, Message Encryption for Web Push
+* Used: Web Push / GCM
+  ([source](../components/gcm_driver/crypto/gcm_encryption_provider.cc),
+  [RFC 8291 utility](../components/gcm_driver/crypto/rfc8291_util.cc)) and
+  Chrome Sharing
+  ([source](../components/sharing_message/sharing_channel_sender.cc))
+* Standard: [RFC 8291][rfc-8291], [RFC 8188][rfc-8188]
+
 ## Asymmetric Signatures
 
 ### Ed25519
@@ -530,8 +598,11 @@ Each section is structured like so:
 [rfc-7748]: https://www.rfc-editor.org/info/rfc7748/
 [rfc-8017]: https://www.rfc-editor.org/info/rfc8017/
 [rfc-8032]: https://www.rfc-editor.org/info/rfc8032/
+[rfc-8188]: https://www.rfc-editor.org/info/rfc8188/
+[rfc-8291]: https://www.rfc-editor.org/info/rfc8291/
 [rfc-8439]: https://www.rfc-editor.org/info/rfc8439/
 [rfc-8452]: https://www.rfc-editor.org/info/rfc8452/
+[rfc-9180]: https://www.rfc-editor.org/info/rfc9180/
 [rfc-9474]: https://www.rfc-editor.org/info/rfc9474/
 [sec-1]: https://www.secg.org/sec1-v2.pdf
 [unrar-hmac]: ../third_party/unrar/src/crypt5.cpp
