@@ -59,7 +59,9 @@ public class TextBubble implements AnchoredPopupWindow.LayoutObserver {
     private static final SettableNonNullObservableSupplier<Integer> sCountSupplier =
             ObservableSuppliers.createNonNull(0);
 
-    /** Disable assert error if it fails to be displayed. */
+    /**
+     * Skip checking {@link AnchoredPopupWindow#isShowing()} before tracking shown bubbles in tests.
+     */
     private static boolean sSkipShowCheckForTesting;
 
     protected final Context mContext;
@@ -205,10 +207,7 @@ public class TextBubble implements AnchoredPopupWindow.LayoutObserver {
 
         mPopupWindow.show();
 
-        boolean popupShowing = sSkipShowCheckForTesting || mPopupWindow.isShowing();
-        assert popupShowing : "TextBubble is not presented: " + mString;
-
-        if (!popupShowing) return;
+        if (!sSkipShowCheckForTesting && !mPopupWindow.isShowing()) return;
 
         sBubbles.add(this);
         sCountSupplier.set(sBubbles.size());

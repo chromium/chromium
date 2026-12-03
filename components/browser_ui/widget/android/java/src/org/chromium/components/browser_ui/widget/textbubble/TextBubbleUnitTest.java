@@ -4,11 +4,14 @@
 
 package org.chromium.components.browser_ui.widget.textbubble;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 
 import android.app.Activity;
@@ -136,5 +139,26 @@ public class TextBubbleUnitTest {
         textBubble.show();
 
         assertTrue(mSpyPopupWindow.getWidth() <= maxWidthPx);
+    }
+
+    @Test
+    public void testShow_popupFailsToShow_doesNotThrowOrTrack() {
+        TextBubble.setSkipShowCheckForTesting(false);
+        doReturn(false).when(mSpyPopupWindow).isShowing();
+
+        RectProvider anchorRectProvider = new RectProvider(new Rect(100, 100, 200, 200));
+        TextBubble textBubble =
+                new TextBubble.Builder(
+                                mActivity,
+                                mRootView,
+                                anchorRectProvider,
+                                "This is a long test string to exceed minimum size",
+                                "This is a long test string to exceed minimum size")
+                        .build();
+
+        textBubble.show();
+
+        assertEquals(Integer.valueOf(0), TextBubble.getCountSupplier().get());
+        assertFalse(TextBubble.getTextBubbleSetForTesting().contains(textBubble));
     }
 }

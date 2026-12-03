@@ -5,6 +5,7 @@
 package org.chromium.ui.widget;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -13,6 +14,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -41,6 +43,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowView;
 
 import org.chromium.base.ContextUtils;
@@ -51,6 +54,7 @@ import org.chromium.ui.widget.AnchoredPopupWindow.HorizontalOrientation;
 import org.chromium.ui.widget.AnchoredPopupWindow.SpecCalculator;
 import org.chromium.ui.widget.AnchoredPopupWindow.VerticalOrientation;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -61,6 +65,7 @@ public final class AnchoredPopupWindowTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private ChromePopupWindow mPopupWindow;
+    @Mock private PopupWindow.OnDismissListener mClientDismissListener;
     @Mock private UiWidgetFactory mUiWidgetFactory;
 
     private Activity mActivity;
@@ -494,6 +499,153 @@ public final class AnchoredPopupWindowTest {
         popup.onDismissForTesting(/* byInsideTouch= */ false);
         rootView.layout(0, 0, rootView.getWidth() / 2, rootView.getHeight() / 2);
         verify(mPopupWindow, never()).dismiss();
+    }
+
+    @Test
+    public void testShow_BadTokenExceptionDismissesAndStopsObserving() {
+        RectProvider anchorRectProvider = new RectProvider(new Rect(0, 100, 100, 150));
+        AnchoredPopupWindow popupWindow =
+                createPopupWithDismissLifecycle(
+                        new AtomicBoolean(true),
+                        anchorRectProvider,
+                        /* updateOrientationOnChange= */ false);
+
+        popupWindow.show();
+
+        assertFalse(popupWindow.isShowing());
+        verify(mClientDismissListener, never()).onDismiss();
+        verify(mPopupWindow).dismiss();
+
+        clearInvocations(mPopupWindow);
+        anchorRectProvider.setRect(new Rect(0, 200, 100, 250));
+        verify(mPopupWindow, never()).update(anyInt(), anyInt(), anyInt(), anyInt());
+
+        ShadowLooper.runUiThreadTasks();
+        verify(mClientDismissListener, times(1)).onDismiss();
+    }
+
+    @Test
+    public void testShow_BadTokenExceptionThenDismissBeforeLooper_notifiesSynchronouslyOnce() {
+        RectProvider anchorRectProvider = new RectProvider(new Rect(0, 100, 100, 150));
+        AnchoredPopupWindow popupWindow =
+                createPopupWithDismissLifecycle(
+                        new AtomicBoolean(true),
+                        anchorRectProvider,
+                        /* updateOrientationOnChange= */ false);
+
+        popupWindow.show();
+        verify(mClientDismissListener, never()).onDismiss();
+
+        popupWindow.dismiss();
+        verify(mClientDismissListener, times(1)).onDismiss();
+
+        ShadowLooper.runUiThreadTasks();
+        verify(mClientDismissListener, times(1)).onDismiss();
+    }
+
+    @Test
+    public void testShow_BadTokenExceptionThenReshowAndDismiss_notifiesOnce() {
+        AtomicBoolean throwOnShowAtLocation = new AtomicBoolean(true);
+        RectProvider anchorRectProvider = new RectProvider(new Rect(0, 100, 100, 150));
+        AnchoredPopupWindow popupWindow =
+                createPopupWithDismissLifecycle(
+                        throwOnShowAtLocation,
+                        anchorRectProvider,
+                        /* updateOrientationOnChange= */ false);
+
+        popupWindow.show();
+        assertFalse(popupWindow.isShowing());
+        verify(mClientDismissListener, never()).onDismiss();
+
+        throwOnShowAtLocation.set(false);
+        popupWindow.show();
+        assertTrue(popupWindow.isShowing());
+
+        ShadowLooper.runUiThreadTasks();
+        verify(mClientDismissListener, never()).onDismiss();
+
+        popupWindow.dismiss();
+        assertFalse(popupWindow.isShowing());
+
+        ShadowLooper.runUiThreadTasks();
+        verify(mClientDismissListener, times(1)).onDismiss();
+    }
+
+    @Test
+    public void testUpdatePopupLayout_BadTokenExceptionOnRepositionDismisses() {
+        AtomicBoolean throwOnShowAtLocation = new AtomicBoolean(false);
+        setContentViewSize(/* width= */ 200, /* height= */ 200);
+        RectProvider anchorRectProvider = new RectProvider(new Rect(0, 100, 100, 150));
+        AnchoredPopupWindow popupWindow =
+                createPopupWithDismissLifecycle(
+                        throwOnShowAtLocation,
+                        anchorRectProvider,
+                        /* updateOrientationOnChange= */ true);
+
+        popupWindow.show();
+        assertTrue(popupWindow.isShowing());
+        clearInvocations(mPopupWindow);
+
+        // Next showAtLocation throws BadTokenException; moving anchor near bottom flips
+        // isPositionBelow from true to false, forcing dismiss + re-show in updatePopupLayout().
+        throwOnShowAtLocation.set(true);
+        anchorRectProvider.setRect(new Rect(0, 800, 100, 850));
+
+        assertFalse(popupWindow.isShowing());
+        verify(mClientDismissListener, never()).onDismiss();
+        verify(mPopupWindow, never()).update(anyInt(), anyInt(), anyInt(), anyInt());
+
+        anchorRectProvider.setRect(new Rect(0, 700, 100, 750));
+        verify(mPopupWindow, never()).update(anyInt(), anyInt(), anyInt(), anyInt());
+
+        ShadowLooper.runUiThreadTasks();
+        verify(mClientDismissListener, times(1)).onDismiss();
+    }
+
+    private AnchoredPopupWindow createPopupWithDismissLifecycle(
+            AtomicBoolean throwOnShowAtLocation,
+            RectProvider anchorRectProvider,
+            boolean updateOrientationOnChange) {
+        AtomicBoolean isShowing = new AtomicBoolean(false);
+        AtomicReference<PopupWindow.OnDismissListener> capturedDismissListener =
+                new AtomicReference<>();
+        doAnswer(
+                        invocation -> {
+                            capturedDismissListener.set(invocation.getArgument(0));
+                            return null;
+                        })
+                .when(mPopupWindow)
+                .setOnDismissListener(any());
+        when(mPopupWindow.isShowing()).thenAnswer(_ -> isShowing.get());
+        doAnswer(
+                        _ -> {
+                            // AOSP PopupWindow.showAtLocation sets mIsShowing = true before
+                            // WindowManagerGlobal.addView throws BadTokenException.
+                            isShowing.set(true);
+                            if (throwOnShowAtLocation.get()) {
+                                throw new WindowManager.BadTokenException();
+                            }
+                            return null;
+                        })
+                .when(mPopupWindow)
+                .showAtLocation(any(View.class), anyInt(), anyInt(), anyInt());
+        doAnswer(
+                        _ -> {
+                            if (isShowing.compareAndSet(true, false)
+                                    && capturedDismissListener.get() != null) {
+                                capturedDismissListener.get().onDismiss();
+                            }
+                            return null;
+                        })
+                .when(mPopupWindow)
+                .dismiss();
+
+        return new AnchoredPopupWindow.Builder(
+                        mActivity, mView, mDrawable, () -> mContentView, anchorRectProvider)
+                .setViewportRectProvider(new RectProvider(new Rect(0, 0, 1000, 1000)))
+                .setUpdateOrientationOnChange(updateOrientationOnChange)
+                .addOnDismissListener(mClientDismissListener)
+                .build();
     }
 
     private AnchoredPopupWindow createAnchorPopupWindow() {

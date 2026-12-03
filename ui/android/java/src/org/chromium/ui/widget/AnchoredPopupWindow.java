@@ -176,6 +176,17 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
                 }
             };
 
+    private final Runnable mNotifyDismissListenersRunnable =
+            new Runnable() {
+                @Override
+                public void run() {
+                    if (mPopupWindow.isShowing()) return;
+                    for (OnDismissListener listener : mDismissListeners) {
+                        listener.onDismiss();
+                    }
+                }
+            };
+
     private final OnDismissListener mDismissListener =
             new OnDismissListener() {
                 @Override
@@ -191,12 +202,10 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
                     if (mIgnoreDismissal) return;
 
                     mHandler.removeCallbacks(mDismissRunnable);
+                    mHandler.removeCallbacks(mNotifyDismissListenersRunnable);
                     for (OnDismissListener listener : mDismissListeners) listener.onDismiss();
 
-                    detachWindowBoundsChangeDetector();
-                    mRectProvider.stopObserving();
-                    mViewportRectProvider.stopObserving();
-                    mContentView = null;
+                    cleanUpInternalState();
                 }
             };
 
@@ -239,9 +248,9 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
     private int mPreferredHorizontalOrientation = HorizontalOrientation.MAX_AVAILABLE_SPACE;
 
     /**
-     * Tracks whether or not we are in the process of updating the popup, which might include a
-     * dismiss and show. In that case we don't want to let the world know we're dismissing because
-     * it's only temporary.
+     * Tracks whether synchronous dismissal handling should be ignored, either during a temporary
+     * update (dismiss and show) or while posting deferred {@link WindowManager.BadTokenException}
+     * callbacks.
      */
     private boolean mIgnoreDismissal;
 
@@ -718,6 +727,7 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
     /** Shows the popup. Will have no effect if the popup is already showing. */
     public void show() {
         if (mPopupWindow.isShowing()) return;
+        mHandler.removeCallbacks(mNotifyDismissListenersRunnable);
 
         if (mDismissOnScreenSizeChange) {
             detachWindowBoundsChangeDetector();
@@ -741,6 +751,10 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
         mPopupWindow.dismiss();
         if (!mIgnoreDismissal) {
             mContentView = null;
+            if (mHandler.hasCallbacks(mNotifyDismissListenersRunnable)) {
+                mHandler.removeCallbacks(mNotifyDismissListenersRunnable);
+                mNotifyDismissListenersRunnable.run();
+            }
         }
     }
 
@@ -749,6 +763,13 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
             mWindowBoundsChangeDetector.detach();
             mWindowBoundsChangeDetector = null;
         }
+    }
+
+    private void cleanUpInternalState() {
+        detachWindowBoundsChangeDetector();
+        mRectProvider.stopObserving();
+        mViewportRectProvider.stopObserving();
+        mContentView = null;
     }
 
     /** Used for testing only. Explicitly trigger dismiss listeners. */
@@ -1252,6 +1273,7 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
             } finally {
                 mIgnoreDismissal = false;
             }
+            if (!mPopupWindow.isShowing()) return;
         }
 
         if (hasMinimalSize()) {
@@ -1382,8 +1404,21 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
             mPopupWindow.showAtLocation(
                     tokenProxyView, Gravity.TOP | Gravity.START, origin.x, origin.y);
         } catch (WindowManager.BadTokenException e) {
-            // Intentionally ignore BadTokenException. This can happen in a real edge case where
-            // parent.getWindowToken is not valid. See http://crbug.com/826052.
+            // Handle BadTokenException, which can happen when parent.getWindowToken() is no longer
+            // valid (http://crbug.com/826052). PopupWindow.showAtLocation() sets mIsShowing = true
+            // before WindowManager.addView() throws, leaving the PopupWindow in a broken showing
+            // state with an unattached decor view and active RectProvider observers. Clean up
+            // internal state synchronously and post dismiss listener notifications so callers that
+            // clear references on dismiss don't crash if they access them right after show().
+            mIgnoreDismissal = true;
+            if (mPopupWindow.isShowing()) {
+                mPopupWindow.dismiss();
+            }
+            mIgnoreDismissal = false;
+            mHandler.removeCallbacks(mDismissRunnable);
+            mHandler.removeCallbacks(mNotifyDismissListenersRunnable);
+            cleanUpInternalState();
+            mHandler.post(mNotifyDismissListenersRunnable);
         }
     }
 
