@@ -8,6 +8,7 @@
 #include "build/build_config.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
 #include "third_party/blink/renderer/core/editing/ephemeral_range.h"
 #include "third_party/blink/renderer/core/editing/markers/document_marker.h"
@@ -17,9 +18,30 @@
 #include "third_party/blink/renderer/core/editing/markers/suggestion_marker.h"
 #include "third_party/blink/renderer/core/editing/plain_text_range.h"
 #include "third_party/blink/renderer/core/editing/position.h"
+#include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 
 namespace blink {
+
+bool IsFocusedEditingRoot(const Element& root_editable) {
+  const Element* focused_element = root_editable.GetDocument().FocusedElement();
+  if (!focused_element) {
+    return false;
+  }
+  // Text controls own focus through their host, not their inner editor.
+  if (const auto* text_control =
+          DynamicTo<TextControlElement>(focused_element)) {
+    return EnclosingTextControl(&root_editable) == text_control;
+  }
+
+  if (focused_element == &root_editable) {
+    return true;
+  }
+  // Whole-document editing can focus <html> while the editing root is <body>.
+  const Document& document = root_editable.GetDocument();
+  return focused_element == document.documentElement() &&
+         &root_editable == document.body() && IsEditable(*focused_element);
+}
 
 bool ShouldUseAndroidSpellcheckFullApiBlink() {
 #if BUILDFLAG(IS_ANDROID)

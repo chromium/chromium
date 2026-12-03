@@ -108,9 +108,18 @@ const Element* ColdModeSpellCheckRequester::QualifyingEditable() const {
   if (position.IsNull())
     return nullptr;
 
-  const auto* element = DynamicTo<Element>(HighestEditableRoot(position));
-  if (!element || !element->isConnected())
+  const Element* root_editable = RootEditableElementOf(position);
+  if (!root_editable || !root_editable->isConnected() ||
+      (!base::FeatureList::IsEnabled(
+           features::kUnrestrictSpellingAndGrammarForTesting) &&
+       !IsFocusedEditingRoot(*root_editable))) {
     return nullptr;
+  }
+
+  const auto* element = DynamicTo<Element>(HighestEditableRoot(position));
+  if (!element) {
+    return nullptr;
+  }
 
   if (!SpellChecker::IsSpellCheckingEnabledAt(position)) {
     return nullptr;

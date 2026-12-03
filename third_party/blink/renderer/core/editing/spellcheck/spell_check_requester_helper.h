@@ -12,6 +12,12 @@
 namespace blink {
 
 class Document;
+class Element;
+
+// Checks whether the focused editing host or text control owns |root_editable|.
+// Pass RootEditableElementOf(position).
+// Callers apply their interaction checks and testing exemptions separately.
+CORE_EXPORT bool IsFocusedEditingRoot(const Element& root_editable);
 
 // Returns true if the spelling markers info should be sent to the spell checker
 // service. This is required

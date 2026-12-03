@@ -6,20 +6,35 @@
 
 #include <gtest/gtest.h>
 
+#include <initializer_list>
+#include <memory>
+#include <vector>
+
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/platform/web_string.h"
+#include "third_party/blink/public/web/web_spelling_marker.h"
+#include "third_party/blink/public/web/web_text_check_client.h"
+#include "third_party/blink/public/web/web_text_checking_completion.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/range.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/editing/commands/undo_stack.h"
 #include "third_party/blink/renderer/core/editing/commands/undo_step.h"
+#include "third_party/blink/renderer/core/editing/dom_selection.h"
 #include "third_party/blink/renderer/core/editing/editor.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
+#include "third_party/blink/renderer/core/editing/ime/input_method_controller.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
 #include "third_party/blink/renderer/core/editing/spellcheck/spell_check_requester.h"
 #include "third_party/blink/renderer/core/editing/spellcheck/spell_check_test_base.h"
 #include "third_party/blink/renderer/core/editing/spellcheck/spell_checker.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/html/html_object_element.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/keywords.h"
+#include "third_party/blink/renderer/core/loader/empty_clients.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 
@@ -66,7 +81,93 @@ class IdleSpellCheckControllerTest : public SpellCheckTestBase,
 
   bool IsUnrestricted() { return GetParam(); }
 
+  void RunHotModeChecking(bool should_check) {
+    ASSERT_EQ(State::kHotModeRequested, IdleChecker().GetState());
+    InvokeChecking(should_check);
+  }
+
+  void RunColdModeChecking(bool should_check) {
+    ASSERT_EQ(State::kColdModeTimerStarted, IdleChecker().GetState());
+    IdleChecker().SkipColdModeTimerForTesting();
+    InvokeChecking(should_check);
+  }
+
+  void RunHotAndColdModeChecking(bool should_check) {
+    ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(should_check));
+    ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(should_check));
+  }
+
+  // Focuses #lure as the user would, and then moves the selection into #probe
+  // through a live Range, which leaves the focus where it is.
+  void FocusLureAndMoveSelectionToProbe(const char* html,
+                                        bool design_mode = false) {
+    IdleChecker().Deactivate();
+    SetBodyContent(html);
+    LocalFrame::NotifyUserActivation(
+        &GetFrame(), mojom::UserActivationNotificationType::kTest);
+    Element* lure = QuerySelector("#lure");
+    lure->Focus(FocusParams(SelectionBehaviorOnFocus::kRestore,
+                            mojom::blink::FocusType::kMouse,
+                            /*capabilities=*/nullptr));
+    GetFrame().Selection().SetFrameIsFocused(true);
+    UpdateAllLifecyclePhasesForTest();
+
+    DomSelection* selection = GetFrame().DomWindow()->getSelection();
+    selection->collapse(GetDocument().documentElement(), 0,
+                        ASSERT_NO_EXCEPTION);
+    if (design_mode) {
+      GetDocument().setDesignMode("on");
+      UpdateAllLifecyclePhasesForTest();
+    }
+    Element* probe = QuerySelector("#probe");
+    selection->getRangeAt(0, ASSERT_NO_EXCEPTION)
+        ->selectNodeContents(probe, ASSERT_NO_EXCEPTION);
+    UpdateAllLifecyclePhasesForTest();
+
+    ASSERT_EQ(lure, GetDocument().FocusedElement());
+    ASSERT_TRUE(lure->WasLastFocusFromUserGesture());
+    ASSERT_EQ(probe, GetFrame()
+                         .Selection()
+                         .GetSelectionInDomTree()
+                         .Focus()
+                         .ComputeContainerNode());
+  }
+
+  void FocusEditableAtEnd(
+      Element& editor,
+      mojom::blink::FocusType focus_type = mojom::blink::FocusType::kScript) {
+    editor.Focus(FocusParams(SelectionBehaviorOnFocus::kRestore, focus_type,
+                             /*capabilities=*/nullptr));
+    GetFrame().Selection().SetFrameIsFocused(true);
+    UpdateAllLifecyclePhasesForTest();
+    if (auto* control = DynamicTo<TextControlElement>(editor)) {
+      control->SetSelectionRange(control->Value().length(),
+                                 control->Value().length());
+    } else {
+      GetFrame().Selection().SetSelection(
+          SelectionInDomTree::Builder()
+              .Collapse(Position::LastPositionInNode(editor))
+              .Build(),
+          SetSelectionOptions::Builder().SetDoNotSetFocus(true).Build());
+    }
+    UpdateAllLifecyclePhasesForTest();
+    ASSERT_EQ(&editor, GetDocument().FocusedElement());
+  }
+
  private:
+  void InvokeChecking(bool should_check) {
+    const int sequence_before =
+        GetSpellChecker().GetSpellCheckRequester().LastRequestSequence();
+    IdleChecker().ForceInvocationForTesting();
+    const int sequence_after =
+        GetSpellChecker().GetSpellCheckRequester().LastRequestSequence();
+    if (should_check) {
+      EXPECT_GT(sequence_after, sequence_before);
+    } else {
+      EXPECT_EQ(sequence_before, sequence_after);
+    }
+  }
+
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
@@ -380,6 +481,71 @@ TEST_P(IdleSpellCheckControllerTest, ProgrammaticSelectionChangeToNewElement) {
   }
 }
 
+TEST_P(IdleSpellCheckControllerTest,
+       LiveRangeSelectionInDesignModeRequiresFocusedEditable) {
+  ASSERT_NO_FATAL_FAILURE(FocusLureAndMoveSelectionToProbe(
+      "<button id='lure'>Focus</button>"
+      "<div id='probe' spellcheck='true' "
+      "style='position:absolute;left:-9999px'>zzxq notaword</div>",
+      /*design_mode=*/true));
+  ASSERT_NO_FATAL_FAILURE(RunHotAndColdModeChecking(IsUnrestricted()));
+}
+
+TEST_P(IdleSpellCheckControllerTest,
+       ScriptFocusAfterLiveRangeDoesNotAuthorizeHotChecking) {
+  ASSERT_NO_FATAL_FAILURE(FocusLureAndMoveSelectionToProbe(
+      "<button id='lure'>Focus</button>"
+      "<div id='probe' contenteditable spellcheck='true'>zzxq notaword</div>"));
+  ASSERT_EQ(State::kHotModeRequested, IdleChecker().GetState());
+  const int handle = IdleChecker().IdleCallbackHandle();
+  const SelectionInDomTree selection =
+      GetFrame().Selection().GetSelectionInDomTree();
+  Element* probe = QuerySelector("#probe");
+  probe->Focus();
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(probe, GetDocument().FocusedElement());
+  ASSERT_FALSE(probe->WasLastFocusFromUserGesture());
+  ASSERT_EQ(selection, GetFrame().Selection().GetSelectionInDomTree());
+  ASSERT_EQ(handle, IdleChecker().IdleCallbackHandle());
+  ASSERT_NO_FATAL_FAILURE(RunHotAndColdModeChecking(IsUnrestricted()));
+}
+
+TEST_P(IdleSpellCheckControllerTest, UserFocusedShadowEditableIsChecked) {
+  SetBodyContent("<div id='host'></div>");
+  ShadowRoot* shadow_root = SetShadowContent(
+      "<div id='editor' contenteditable spellcheck='true'>zzxq notaword</div>",
+      "host");
+  Element* editor = shadow_root->getElementById(AtomicString("editor"));
+  ASSERT_TRUE(editor);
+  LocalFrame::NotifyUserActivation(
+      &GetFrame(), mojom::UserActivationNotificationType::kTest);
+  ASSERT_NO_FATAL_FAILURE(
+      FocusEditableAtEnd(*editor, mojom::blink::FocusType::kMouse));
+  ASSERT_NO_FATAL_FAILURE(RunHotAndColdModeChecking(true));
+}
+
+TEST_P(IdleSpellCheckControllerTest, UserFocusedDesignModeDocumentIsChecked) {
+  SetBodyContent("<p spellcheck='true'>zzxq notaword</p>");
+  GetDocument().setDesignMode("on");
+  Element* html = GetDocument().documentElement();
+  html->setAttribute(html_names::kTabindexAttr, AtomicString("0"));
+  LocalFrame::NotifyUserActivation(
+      &GetFrame(), mojom::UserActivationNotificationType::kTest);
+  html->Focus(FocusParams(SelectionBehaviorOnFocus::kRestore,
+                          mojom::blink::FocusType::kMouse,
+                          /*capabilities=*/nullptr));
+  GetFrame().Selection().SetFrameIsFocused(true);
+  GetFrame().Selection().SetSelection(
+      SelectionInDomTree::Builder()
+          .Collapse(Position(QuerySelector("p")->firstChild(), 0))
+          .Build(),
+      SetSelectionOptions::Builder().SetDoNotSetFocus(true).Build());
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(html, GetDocument().FocusedElement());
+  ASSERT_TRUE(html->WasLastFocusFromUserGesture());
+  ASSERT_NO_FATAL_FAILURE(RunHotAndColdModeChecking(true));
+}
+
 TEST_P(IdleSpellCheckControllerTest, StaleUndoStepSkippedOnDeactivate) {
   if (IsUnrestricted()) {
     return;
@@ -483,6 +649,227 @@ TEST_P(IdleSpellCheckControllerTest, ColdModeNestedSpellcheckFalse) {
   IdleChecker().ForceInvocationForTesting();
   EXPECT_EQ(sequence_before,
             GetSpellChecker().GetSpellCheckRequester().LastRequestSequence());
+}
+
+namespace {
+
+class RecordingSpellCheckClient final : public WebTextCheckClient {
+ public:
+  bool IsSpellCheckingEnabled() const override { return true; }
+
+  void RequestCheckingOfText(
+      const WebString& text,
+      const std::vector<WebSpellingMarker>&,
+      ShouldForceRefreshTextCheckService,
+      std::unique_ptr<WebTextCheckingCompletion> completion) override {
+    texts_.push_back(text);
+    completion->DidCancelCheckingText();
+  }
+
+  const Vector<String>& Texts() const { return texts_; }
+  void Clear() { texts_.clear(); }
+
+ private:
+  Vector<String> texts_;
+};
+
+}  // namespace
+
+class IdleSpellCheckControllerRequestTextTest
+    : public IdleSpellCheckControllerTest {
+ protected:
+  void SetUp() override {
+    IdleSpellCheckControllerTest::SetUp();
+    static_cast<EmptyLocalFrameClient*>(GetFrame().Client())
+        ->SetTextCheckerClientForTesting(&client_);
+  }
+
+  void TearDown() override {
+    static_cast<EmptyLocalFrameClient*>(GetFrame().Client())
+        ->SetTextCheckerClientForTesting(nullptr);
+    IdleSpellCheckControllerTest::TearDown();
+  }
+
+  RecordingSpellCheckClient client_;
+};
+
+INSTANTIATE_TEST_SUITE_P(,
+                         IdleSpellCheckControllerRequestTextTest,
+                         ::testing::Bool());
+
+TEST_P(IdleSpellCheckControllerRequestTextTest,
+       LiveRangeSelectionRequiresFocusedEditable) {
+  for (const char* html :
+       {// A focused element that isn't editable.
+        "<button id='lure'>Focus</button>"
+        "<div id='probe' contenteditable spellcheck='true' "
+        "style='position:absolute;left:-9999px'>zzxq notaword</div>",
+        // Another editing host.
+        "<div id='lure' contenteditable spellcheck='true'>focused</div>"
+        "<div id='probe' contenteditable spellcheck='true' "
+        "style='position:absolute;left:-9999px'>zzxq notaword</div>",
+        // A text control.
+        "<input id='lure' spellcheck='true' value='focused'>"
+        "<div id='probe' contenteditable spellcheck='true' "
+        "style='position:absolute;left:-9999px'>zzxq notaword</div>",
+        // An element inside the editing host that is checked.
+        "<div contenteditable spellcheck='true'>"
+        "<button id='lure'>Focus</button>"
+        "<span id='probe' style='position:absolute;left:-9999px'>zzxq "
+        "notaword</span></div>",
+        // Focus is in the nested editor; the selection targets its outer
+        // editor.
+        "<div contenteditable spellcheck='true' "
+        "style='position:absolute;left:-9999px'>"
+        "<span id='probe'>zzxq notaword</span>"
+        "<div contenteditable='false'>"
+        "<div id='lure' contenteditable spellcheck='true' "
+        "style='position:fixed;left:0;top:0'>focused</div></div></div>"}) {
+    SCOPED_TRACE(html);
+    ASSERT_NO_FATAL_FAILURE(FocusLureAndMoveSelectionToProbe(html));
+
+    client_.Clear();
+    ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(IsUnrestricted()));
+    if (IsUnrestricted()) {
+      ASSERT_EQ(1u, client_.Texts().size());
+      EXPECT_TRUE(client_.Texts().front().contains("zzxq notaword"));
+    } else {
+      EXPECT_TRUE(client_.Texts().empty());
+    }
+
+    client_.Clear();
+    ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(IsUnrestricted()));
+    if (IsUnrestricted()) {
+      ASSERT_EQ(1u, client_.Texts().size());
+      EXPECT_TRUE(client_.Texts().front().contains("zzxq notaword"));
+    } else {
+      EXPECT_TRUE(client_.Texts().empty());
+    }
+  }
+}
+
+TEST_P(IdleSpellCheckControllerRequestTextTest,
+       FocusedEditablesKeepExistingInputPolicy) {
+  for (auto focus_type :
+       {mojom::blink::FocusType::kScript, mojom::blink::FocusType::kMouse}) {
+    SCOPED_TRACE(static_cast<int>(focus_type));
+    for (const char* html :
+         {"<input id='editor' spellcheck='true' value='zzxq notaword'>",
+          "<textarea id='editor' spellcheck='true'>zzxq notaword</textarea>",
+          "<div contenteditable spellcheck='true'>outer text"
+          "<div contenteditable='false'>"
+          "<div id='editor' contenteditable spellcheck='true'>zzxq "
+          "notaword</div></div></div>"}) {
+      SCOPED_TRACE(html);
+      IdleChecker().Deactivate();
+      SetBodyContent(html);
+      const bool is_user_focus = focus_type == mojom::blink::FocusType::kMouse;
+      Element* editor = QuerySelector("#editor");
+      ASSERT_NO_FATAL_FAILURE(FocusEditableAtEnd(*editor, focus_type));
+      ASSERT_EQ(is_user_focus, editor->WasLastFocusFromUserGesture());
+      // Native IME commits supply activation without requiring a key event.
+      LocalFrame::NotifyUserActivation(
+          &GetFrame(), mojom::UserActivationNotificationType::kTest);
+      if (!is_user_focus) {
+        ASSERT_TRUE(
+            GetFrame().GetInputMethodController().CommitText(" ", {}, 0));
+        UpdateAllLifecyclePhasesForTest();
+        const auto* control = DynamicTo<TextControlElement>(editor);
+        const String text = control ? control->Value() : editor->textContent();
+        EXPECT_EQ(14u, text.length());
+        EXPECT_FALSE(editor->WasLastFocusFromUserGesture());
+        // IME caret updates notify selection; exercise content eligibility.
+        IdleChecker().RespondToChangedContents();
+      }
+
+      client_.Clear();
+      ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(true));
+      ASSERT_EQ(1u, client_.Texts().size());
+      EXPECT_TRUE(client_.Texts().front().contains("zzxq notaword"));
+      EXPECT_FALSE(client_.Texts().front().contains("outer text"));
+
+      client_.Clear();
+      const bool expect_cold_check = is_user_focus || IsUnrestricted();
+      ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(expect_cold_check));
+      if (expect_cold_check) {
+        ASSERT_EQ(1u, client_.Texts().size());
+        // Cold checks can include text from the enclosing editor.
+        EXPECT_TRUE(client_.Texts().front().contains("zzxq notaword"));
+      }
+    }
+  }
+}
+
+TEST_P(IdleSpellCheckControllerRequestTextTest,
+       PendingContentsDoNotAuthorizeAnotherEditable) {
+  SetBodyContent(
+      "<div id='allowed' contenteditable spellcheck='true'>allowedword</div>"
+      "<div id='probe' contenteditable spellcheck='true'>probeword</div>");
+  LocalFrame::NotifyUserActivation(
+      &GetFrame(), mojom::UserActivationNotificationType::kTest);
+  Element* allowed = QuerySelector("#allowed");
+  ASSERT_NO_FATAL_FAILURE(
+      FocusEditableAtEnd(*allowed, mojom::blink::FocusType::kMouse));
+  GetDocument().execCommand("insertText", false, " ", ASSERT_NO_EXCEPTION);
+  DomSelection* selection = GetFrame().DomWindow()->getSelection();
+  selection->collapse(GetDocument().documentElement(), 0, ASSERT_NO_EXCEPTION);
+  selection->getRangeAt(0, ASSERT_NO_EXCEPTION)
+      ->selectNodeContents(QuerySelector("#probe"), ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(allowed, GetDocument().FocusedElement());
+  ASSERT_TRUE(allowed->WasLastFocusFromUserGesture());
+  ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(true));
+  bool checked_allowed = false;
+  bool checked_probe = false;
+  for (const String& text : client_.Texts()) {
+    checked_allowed |= text.contains("allowedword");
+    checked_probe |= text.contains("probeword");
+  }
+  EXPECT_TRUE(checked_allowed);
+  EXPECT_EQ(IsUnrestricted(), checked_probe);
+  ASSERT_NO_FATAL_FAILURE(RunColdModeChecking(IsUnrestricted()));
+}
+
+TEST_P(IdleSpellCheckControllerRequestTextTest,
+       ReparentedUndoStepDoesNotCheckTargetEditable) {
+  SetBodyContent(
+      "<div id='allowed' contenteditable spellcheck='true'>"
+      "<span>keepword</span><span id='moved'>movedword</span></div>"
+      "<div id='probe' contenteditable spellcheck='true'>probeword</div>");
+  LocalFrame::NotifyUserActivation(
+      &GetFrame(), mojom::UserActivationNotificationType::kTest);
+  Element* allowed = QuerySelector("#allowed");
+  Element* moved = QuerySelector("#moved");
+  Element* probe = QuerySelector("#probe");
+  ASSERT_NO_FATAL_FAILURE(
+      FocusEditableAtEnd(*allowed, mojom::blink::FocusType::kMouse));
+  GetFrame().Selection().SetSelection(
+      SelectionInDomTree::Builder()
+          .Collapse(Position::LastPositionInNode(*moved))
+          .Build(),
+      SetSelectionOptions::Builder().SetDoNotSetFocus(true).Build());
+  UpdateAllLifecyclePhasesForTest();
+  GetDocument().execCommand("insertText", false, " ", ASSERT_NO_EXCEPTION);
+  probe->appendChild(moved, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+
+  auto steps = GetFrame().GetEditor().GetUndoStack().UndoSteps();
+  ASSERT_NE(steps.begin(), steps.end());
+  const UndoStep* step = *steps.begin();
+  ASSERT_EQ(allowed, step->EndingRootEditableElement());
+  ASSERT_TRUE(
+      probe->contains(step->EndingSelection().Focus().ComputeContainerNode()));
+
+  client_.Clear();
+  ASSERT_NO_FATAL_FAILURE(RunHotModeChecking(true));
+  bool checked_allowed = false;
+  bool checked_probe = false;
+  for (const String& text : client_.Texts()) {
+    checked_allowed |= text.contains("keepword");
+    checked_probe |= text.contains("probeword");
+  }
+  EXPECT_TRUE(checked_allowed);
+  EXPECT_FALSE(checked_probe);
 }
 
 }  // namespace blink
