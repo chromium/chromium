@@ -27,8 +27,8 @@
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "tflite/converter/schema/schema_generated.h"
 #include "third_party/flatbuffers/src/include/flatbuffers/flatbuffers.h"
-#include "third_party/litert/src/tflite/converter/schema/schema_generated.h"
 #include "third_party/sentencepiece/src/src/sentencepiece_model.pb.h"
 
 namespace on_device_model {

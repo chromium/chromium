@@ -29,6 +29,14 @@
 #       Boolean to compile flatbuffers with the "--gen-mutable" argument, which
 #       generates non-const accessors for mutating FlatBuffers in-place.
 #
+#   proto (optional)
+#       Boolean to compile .proto files to .fbs schemas (via flatc --proto)
+#       before generating C++ headers.
+#
+#   fbs_namespace_override (optional)
+#       String to override the FlatBuffers namespace (by replacing the .proto
+#       package declaration) when proto = true.
+#
 #   deps (optional)
 #       Additional dependencies.
 #
@@ -53,10 +61,14 @@
 #    ]
 #  }
 
-import("//build/compiled_action.gni")
+import("//build/config/sanitizers/sanitizers.gni")
 
 template("flatbuffer") {
   assert(defined(invoker.sources), "Need sources for flatbuffers_library")
+
+  _use_proto = defined(invoker.proto) && invoker.proto
+  assert(!defined(invoker.fbs_namespace_override) || _use_proto,
+         "fbs_namespace_override is only supported when proto = true")
 
   # Helper config and group to automatically collect and propagate all direct
   # and indirect .fbs schema files as Ninja inputs for the flatc action.
@@ -72,6 +84,9 @@ template("flatbuffer") {
 
   group(_flatc_gen_group) {
     public_configs = [ ":${_flatc_sources_config}" ]
+    if (defined(invoker.testonly)) {
+      testonly = invoker.testonly
+    }
     if (defined(invoker.public_deps)) {
       public_deps = []
       foreach(dep, invoker.public_deps) {
@@ -83,13 +98,35 @@ template("flatbuffer") {
   action_name = "${target_name}_gen"
   source_set_name = target_name
 
-  compiled_action_foreach(action_name) {
+  action_foreach(action_name) {
     visibility = [ ":$source_set_name" ]
+    script = "//third_party/flatbuffers/flatc_wrapper.py"
 
-    tool = "//third_party/flatbuffers:flatc"
+    _host_flatc = "//third_party/flatbuffers:flatc($host_toolchain)"
+    _host_flatc_binary = get_label_info(_host_flatc, "root_out_dir") + "/" +
+                         get_label_info(_host_flatc, "name")
+    if (host_os == "win") {
+      _host_flatc_binary += ".exe"
+    }
 
     sources = invoker.sources
-    deps = [ ":${_flatc_gen_group}" ]
+    inputs = [ _host_flatc_binary ]
+    deps = [
+      ":${_flatc_gen_group}",
+      _host_flatc,
+    ]
+    if (defined(invoker.deps)) {
+      deps += invoker.deps
+    }
+    if (defined(invoker.testonly)) {
+      testonly = invoker.testonly
+    }
+    if (build_with_chromium && host_toolchain_is_msan) {
+      configs = [
+        "//third_party/instrumented_libs:msan_runtime_libs($host_toolchain)",
+      ]
+      deps += [ "//third_party/instrumented_libs:ld-linux($host_toolchain)" ]
+    }
 
     if (defined(invoker.flatc_out_dir)) {
       outputs = [ "$target_gen_dir/" + invoker.flatc_out_dir +
@@ -101,36 +138,45 @@ template("flatbuffer") {
     }
 
     args = [
-      "-c",
-      "--keep-prefix",
-      "-o",
+      "--flatc",
+      rebase_path(_host_flatc_binary, root_build_dir),
+      "--input",
+      "{{source}}",
+      "--out-dir",
       out_dir,
-      "-I",
+      "--include-dir",
       rebase_path("//", root_build_dir),
     ]
 
     if (defined(invoker.flatc_include_dirs)) {
       foreach(include_dir, invoker.flatc_include_dirs) {
         args += [
-          "-I",
+          "--include-dir",
           rebase_path(include_dir, root_build_dir),
         ]
       }
     }
 
+    if (_use_proto) {
+      args += [ "--proto" ]
+    }
+
+    if (defined(invoker.fbs_namespace_override)) {
+      args += [
+        "--fbs-namespace-override",
+        invoker.fbs_namespace_override,
+      ]
+    }
+
+    _extra_flatc_args = []
     if (defined(invoker.mutable) && invoker.mutable) {
-      args += [ "--gen-mutable" ]
+      _extra_flatc_args += [ "--gen-mutable" ]
     }
-
     if (defined(invoker.args)) {
-      args += invoker.args
+      _extra_flatc_args += invoker.args
     }
-
-    args += [ "{{source}}" ]
-
-    # The deps may have steps that have to run before running flatc.
-    if (defined(invoker.deps)) {
-      deps += invoker.deps
+    if (_extra_flatc_args != []) {
+      args += [ "--" ] + _extra_flatc_args
     }
   }
 

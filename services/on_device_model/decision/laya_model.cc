@@ -34,6 +34,7 @@
 #include "base/types/expected_macros.h"
 #include "services/on_device_model/decision/laya_query_adapter.h"
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
+#include "tflite/converter/schema/schema_generated.h"
 #include "third_party/abseil-cpp/absl/types/span.h"
 #include "third_party/flatbuffers/src/include/flatbuffers/verifier.h"
 #include "third_party/litert/buildflags.h"
@@ -50,7 +51,6 @@
 #include "third_party/litert/src/litert/cc/litert_ranked_tensor_type.h"
 #include "third_party/litert/src/litert/cc/litert_tensor_buffer.h"
 #include "third_party/litert/src/litert/cc/options/litert_cpu_options.h"
-#include "third_party/litert/src/tflite/converter/schema/schema_generated.h"
 
 #if BUILDFLAG(BUILD_LITERT_WITH_XNNPACK)
 #include "third_party/litert/src/tflite/delegates/xnnpack/file_util.h"

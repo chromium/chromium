@@ -219,8 +219,22 @@ config("tflite_coreml_flags") {
 }
 
 flatbuffer("tflite_schema") {
-  sources = [ "src/tflite/converter/schema/schema.fbs" ]
+  sources = [
+    "src/tflite/converter/schema/conversion_metadata.fbs",
+    "src/tflite/converter/schema/schema.fbs",
+  ]
   args = [ "--gen-object-api" ]
+  visibility = [ ":*" ]
+}
+
+flatbuffer("tflite_configuration_schema") {
+  sources = [ "src/tflite/acceleration/configuration/configuration.proto" ]
+  proto = true
+  fbs_namespace_override = "tflite"
+  args = [
+    "--gen-object-api",
+    "--gen-compare",
+  ]
   visibility = [ ":*" ]
 }
 
@@ -424,6 +438,7 @@ source_set("litert_headers") {
 
   public_deps = [
     ":mutable_tflite_schema",
+    ":tflite_configuration_schema",
     ":tflite_schema",
     "//third_party/abseil-cpp:absl",
     "//third_party/flatbuffers",
@@ -1225,6 +1240,7 @@ if (use_litert_tflite) {
     # The shims files need to access USE_LITERT_TFLITE before completely
     # switching to use LiteRT.
     public_deps = [
+      ":tflite_configuration_schema",
       ":tflite_kernel_common_headers",
       ":tflite_schema",
       "//third_party/tflite:buildflags",

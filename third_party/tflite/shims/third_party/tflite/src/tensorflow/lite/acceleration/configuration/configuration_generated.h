@@ -9,7 +9,7 @@
 #include "third_party/tflite/buildflags.h"
 
 #if BUILDFLAG(USE_LITERT_TFLITE)
-#include "third_party/litert/src/tflite/acceleration/configuration/configuration_generated.h"
+#include "tflite/acceleration/configuration/configuration_generated.h"
 #else
 #include_next "tensorflow/lite/acceleration/configuration/configuration_generated.h"
 #endif
