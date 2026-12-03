@@ -37,7 +37,7 @@
 
 @interface ComposeboxInputStateManager (Testing)
 - (void)didUpdateInputState:(const contextual_search::InputState&)inputState;
-- (omnibox::ModelMode)defaultModel;
+- (omnibox::ModelKey)defaultModel;
 - (BOOL)isAttachmentAllowed:(ComposeboxAttachmentOption)attachmentOption;
 @end
 

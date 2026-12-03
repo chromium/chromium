@@ -79,7 +79,7 @@ class WebStateID;
 // The current active model, or `MODEL_MODE_UNSPECIFIED` when no model applies
 // (e.g. in regular search). Use `setActiveModel:explicitUserAction:` to set the
 // model.
-@property(nonatomic, readonly) omnibox::ModelMode activeModel;
+@property(nonatomic, readonly) omnibox::ModelKey activeModel;
 
 // The current input state.
 @property(nonatomic, readonly) std::optional<contextual_search::InputState>
@@ -121,7 +121,7 @@ class WebStateID;
 
 // Sets the active model if eligible. `MODEL_MODE_UNSPECIFIED` clears the
 // explicit selection. If `explicitUserAction` is `YES`, records metrics.
-- (void)setActiveModel:(omnibox::ModelMode)model
+- (void)setActiveModel:(omnibox::ModelKey)model
     explicitUserAction:(BOOL)explicitUserAction;
 
 // Whether submitting the current composition opens AI Mode rather than the
@@ -158,7 +158,7 @@ class WebStateID;
 - (BOOL)isDSEGoogle;
 
 // Whether the given `model` can be selected.
-- (BOOL)canSelectModel:(omnibox::ModelMode)model;
+- (BOOL)canSelectModel:(omnibox::ModelKey)model;
 
 // Whether more attachments can be added.
 - (BOOL)canAddMoreAttachments;
