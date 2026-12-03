@@ -130,16 +130,18 @@
 }
 
 - (void)stop {
-  [_mediator disconnect];
-  if (![_viewController isMovingFromParentViewController]) {
-    [_viewController.navigationController popViewControllerAnimated:YES];
-  }
   [self stopChildBrowseCoordinator];
+  [_mediator disconnect];
   _mediator = nil;
-  _viewController.delegate = nil;
-  _viewController.driveFilePickerHandler = nil;
-  _viewController.mutator = nil;
+  DriveFilePickerTableViewController* viewController = _viewController;
   _viewController = nil;
+  viewController.delegate = nil;
+  viewController.driveFilePickerHandler = nil;
+  viewController.mutator = nil;
+  if (![viewController isMovingFromParentViewController] &&
+      viewController.navigationController.topViewController == viewController) {
+    [viewController.navigationController popViewControllerAnimated:YES];
+  }
 }
 
 #pragma mark - DriveFilePickerMediatorDelegate
@@ -254,9 +256,11 @@
 #pragma mark - Private
 
 - (void)stopChildBrowseCoordinator {
-  [_childBrowseCoordinator stop];
-  _childBrowseCoordinator.delegate = nil;
+  BrowseDriveFilePickerCoordinator* childBrowseCoordinator =
+      _childBrowseCoordinator;
   _childBrowseCoordinator = nil;
+  childBrowseCoordinator.delegate = nil;
+  [childBrowseCoordinator stop];
 }
 
 @end

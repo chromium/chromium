@@ -9,10 +9,13 @@
 #import "components/signin/public/identity_manager/identity_test_environment.h"
 #import "components/sync/test/test_sync_service.h"
 #import "ios/chrome/browser/drive/model/drive_list.h"
+#import "ios/chrome/browser/drive_file_picker/coordinator/browse_drive_file_picker_coordinator_delegate.h"
 #import "ios/chrome/browser/drive_file_picker/coordinator/drive_file_picker_collection.h"
 #import "ios/chrome/browser/drive_file_picker/coordinator/drive_file_picker_image_fetcher.h"
 #import "ios/chrome/browser/drive_file_picker/coordinator/drive_file_picker_metrics_helper.h"
 #import "ios/chrome/browser/drive_file_picker/coordinator/fake_drive_file_picker_handler.h"
+#import "ios/chrome/browser/drive_file_picker/ui/drive_file_picker_table_view_controller.h"
+#import "ios/chrome/browser/drive_file_picker/ui/drive_file_picker_table_view_controller_delegate.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -35,10 +38,33 @@
 #import "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #import "services/network/test/test_url_loader_factory.h"
 #import "testing/platform_test.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 namespace {
 const FakeSystemIdentity* kPrimaryIdentity = [FakeSystemIdentity fakeIdentity1];
 }
+
+// Navigation controller test double that synchronously notifies the popped
+// view controller's delegate, mirroring UIKit's behavior when popping from a
+// dismissed navigation controller.
+@interface SynchronousPopNavigationController : UINavigationController
+@end
+
+@implementation SynchronousPopNavigationController
+
+- (UIViewController*)popViewControllerAnimated:(BOOL)animated {
+  UIViewController* popped = [super popViewControllerAnimated:NO];
+  if ([popped isKindOfClass:[DriveFilePickerTableViewController class]]) {
+    DriveFilePickerTableViewController* tableViewController =
+        static_cast<DriveFilePickerTableViewController*>(popped);
+    [tableViewController.delegate
+        viewControllerDidDisappear:tableViewController];
+  }
+  return popped;
+}
+
+@end
 
 // Test fixture for testing `BrowseDriveFilePickerCoordinator` class.
 class BrowseDriveFilePickerCoordinatorTest : public PlatformTest {
@@ -50,7 +76,7 @@ class BrowseDriveFilePickerCoordinatorTest : public PlatformTest {
   void SetUp() final {
     PlatformTest::SetUp();
     root_view_controller_ = [[UIViewController alloc] init];
-    navigation_controller_ = [[UINavigationController alloc]
+    navigation_controller_ = [[SynchronousPopNavigationController alloc]
         initWithRootViewController:root_view_controller_];
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
@@ -150,4 +176,21 @@ class BrowseDriveFilePickerCoordinatorTest : public PlatformTest {
 
 TEST_F(BrowseDriveFilePickerCoordinatorTest, StartCoordinator) {
   [coordinator_ start];
+}
+
+// Tests that stopping the coordinator does not re-enter its delegate when UIKit
+// synchronously delivers `viewControllerDidDisappear:` during
+// `popViewControllerAnimated:`.
+TEST_F(BrowseDriveFilePickerCoordinatorTest,
+       StopDoesNotReenterDelegateOnSynchronousPop) {
+  id mock_delegate = OCMStrictProtocolMock(
+      @protocol(BrowseDriveFilePickerCoordinatorDelegate));
+  coordinator_.delegate = mock_delegate;
+
+  [coordinator_ start];
+  ASSERT_EQ(navigation_controller_.viewControllers.count, 2u);
+
+  [coordinator_ stop];
+  EXPECT_EQ(navigation_controller_.viewControllers.count, 1u);
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
 }

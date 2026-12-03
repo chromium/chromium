@@ -409,9 +409,11 @@ void ConfirmChangeProfileWithCompletion(
 }
 
 - (void)stopChildBrowseCoordinator {
-  [_childBrowseCoordinator stop];
-  _childBrowseCoordinator.delegate = nil;
+  BrowseDriveFilePickerCoordinator* childBrowseCoordinator =
+      _childBrowseCoordinator;
   _childBrowseCoordinator = nil;
+  childBrowseCoordinator.delegate = nil;
+  [childBrowseCoordinator stop];
 }
 
 - (void)stopAddAccountCoordinator {
