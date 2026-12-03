@@ -1,0 +1,24 @@
+# Used by the Open Screen repo's client.openscreen.chromium builders. Runs only
+# the components_unittests tests that cover code depending on
+# //third_party/openscreen and don't have a test binary of their own.
+
+# //components/openscreen_platform
+MessagePortTlsConnectionTest.*
+TlsClientConnectionTest.*
+TlsConnectionFactoryTest.*
+
+# //components/media_router/common/providers/cast
+CastAuthUtilTest.*
+CastCertValidatorRevocationTest.*
+CastCertificateTest.*
+CastChannelLoggerTest.*
+CastFramerTest.*
+CastMediaSourceTest.*
+CastMessageHandlerTest.*
+CastMessageUtilTest.*
+CastSocketServiceTest.*
+CastTransportTest.*
+KeepAliveDelegateTest.*
+MockCastSocketTest.*
+SslCastSocketTest.*
+VerifyCastDeviceCertTest.*

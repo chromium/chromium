@@ -152,6 +152,7 @@ source_set("components_unittests_filters") {
   data = [
     "//testing/buildbot/filters/android.mte.components_unittests.filter",
     "//testing/buildbot/filters/fuchsia.debug.components_unittests.filter",
+    "//testing/buildbot/filters/openscreen.components_unittests.filter",
   ]
 }
 

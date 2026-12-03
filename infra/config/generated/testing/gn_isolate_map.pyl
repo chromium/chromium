@@ -433,6 +433,12 @@
     "module_scheme": "gtest",
     "skip_usage_check": True,
   },
+  "cast_streaming_unittests": {
+    "label": "//components/cast_streaming:cast_streaming_unittests",
+    "type": "windowed_test_launcher",
+    "module_scheme": "gtest",
+    "skip_usage_check": True,
+  },
   "cast_test_lists": {
     "label": "//chromecast:cast_test_lists",
     "type": "additional_compile_target",
@@ -1554,6 +1560,12 @@
       "--isolated-script-test-filter=*::-*_unoptimized::*_unaligned::*unoptimized_aligned",
     ],
   },
+  "media_remoting_unittests": {
+    "label": "//media/remoting:media_remoting_unittests",
+    "type": "windowed_test_launcher",
+    "module_scheme": "gtest",
+    "skip_usage_check": True,
+  },
   "media_router_e2e_tests": {
     "label": "//chrome/test/media_router:media_router_e2e_tests",
     "type": "script",
@@ -1595,6 +1607,12 @@
   "minidump_uploader_test": {
     "label": "//components/minidump_uploader:minidump_uploader_test",
     "type": "console_test_launcher",
+    "module_scheme": "gtest",
+    "skip_usage_check": True,
+  },
+  "mirroring_unittests": {
+    "label": "//components/mirroring:mirroring_unittests",
+    "type": "windowed_test_launcher",
     "module_scheme": "gtest",
     "skip_usage_check": True,
   },

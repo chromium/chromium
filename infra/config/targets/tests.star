@@ -495,6 +495,10 @@ targets.tests.gtest_test(
     name = "cast_shell_unittests",
 )
 
+targets.tests.gtest_test(
+    name = "cast_streaming_unittests",
+)
+
 targets.tests.junit_test(
     name = "cast_shell_junit_tests",
     label = "//chromecast/browser/android:cast_shell_junit_tests",
@@ -1762,6 +1766,10 @@ targets.tests.gtest_test(
 )
 
 targets.tests.gtest_test(
+    name = "media_remoting_unittests",
+)
+
+targets.tests.gtest_test(
     name = "media_unittests_skia_graphite_dawn",
     args = [
         "--test-launcher-bot-mode",
@@ -1804,6 +1812,10 @@ targets.tests.isolated_script_test(
 
 targets.tests.gtest_test(
     name = "minidump_uploader_test",
+)
+
+targets.tests.gtest_test(
+    name = "mirroring_unittests",
 )
 
 targets.tests.isolated_script_test(
