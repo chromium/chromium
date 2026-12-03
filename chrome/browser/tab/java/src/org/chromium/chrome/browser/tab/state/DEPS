@@ -7,4 +7,7 @@ specific_include_rules = {
   'ShoppingPersistedTabData.java': [
     "+components/commerce/core/android/java/src/org/chromium/components/commerce/core/ShoppingService.java",
   ],
+  'ShoppingPersistedTabDataServiceUnitTest\\.java': [
+    "+chrome/test/android/javatests/src/org/chromium/chrome/browser/tab/MockTab.java",
+  ],
 }

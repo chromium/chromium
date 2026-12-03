@@ -202,6 +202,7 @@ robolectric_library("junit") {
     "java/src/org/chromium/chrome/browser/tab/state/LevelDBPersistedTabDataStorageFactoryUnitTest.java",
     "java/src/org/chromium/chrome/browser/tab/state/PriceDropMetricsLoggerTest.java",
     "java/src/org/chromium/chrome/browser/tab/state/SendTabToSelfTabCardLabelDataUnitTest.java",
+    "java/src/org/chromium/chrome/browser/tab/state/ShoppingPersistedTabDataServiceUnitTest.java",
     "java/src/org/chromium/chrome/browser/tab/utilities/TabLoadingServiceTest.java",
   ]
 
