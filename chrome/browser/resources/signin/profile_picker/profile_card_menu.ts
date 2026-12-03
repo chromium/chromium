@@ -15,7 +15,7 @@ import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_b
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
-import {htmlEscape, isRTL} from 'chrome://resources/js/util.js';
+import {isRTL} from 'chrome://resources/js/util.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -145,11 +145,8 @@ export class ProfileCardMenuElement extends ProfileCardMenuElementBase {
   }
 
   private computeMoreActionsButtonAriaLabel_(): string {
-    // `localProfileName` has to be escaped because it's user-provided and may
-    // contain HTML tags, which makes `i18n()` unhappy. See
-    // https://crbug.com/400338974.
     return this.i18n(
-        'profileMenuAriaLabel', htmlEscape(this.profileState.localProfileName));
+        'profileMenuAriaLabel', this.profileState.localProfileName);
   }
 
   private computeRemoveWarningText_(): string {

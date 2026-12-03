@@ -14,7 +14,6 @@ import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
 // <if expr="_google_chrome">
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 // </if>
-import {htmlEscape} from 'chrome://resources/js/util.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './iban_list_entry.css.js';
@@ -144,7 +143,7 @@ export class SettingsIbanListEntryElement extends
   protected getMoreActionsTitle_(): string {
     return this.i18n(
         'moreActionsForIban',
-        htmlEscape(this.iban.nickname || this.getA11yIbanDescription_()));
+        this.iban.nickname || this.getA11yIbanDescription_());
   }
 
   // <if expr="_google_chrome">

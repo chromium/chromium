@@ -56,9 +56,10 @@ suite('SharePasswordFamilyPickerDialogTest', function() {
         });
 
     assertVisibleTextContent(dialog.$.header, expectedTitle);
-    assertVisibleTextContent(
-        dialog.$.description,
-        dialog.i18n('sharePasswordFamilyPickerDescription'));
+    assertTrue(isVisible(dialog.$.description));
+    assertEquals(
+        dialog.i18nAdvanced('sharePasswordFamilyPickerDescription').toString(),
+        dialog.$.description.innerHTML);
     assertVisibleTextContent(dialog.$.cancel, dialog.i18n('cancel'));
     assertVisibleTextContent(dialog.$.action, dialog.i18n('share'));
 

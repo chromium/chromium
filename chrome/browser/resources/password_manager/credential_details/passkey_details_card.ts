@@ -12,7 +12,6 @@ import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {htmlEscape} from 'chrome://resources/js/util.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {createEmptyPasswordUiEntry, PasswordManagerImpl, PasswordViewPageInteractions} from '../password_manager_proxy.js';
@@ -87,25 +86,21 @@ export class PasskeyDetailsCardElement extends PasskeyDetailsCardElementBase {
   protected getAriaLabelForPasswordCard_(): string {
     return !this.passkey.username ?
         this.i18n('passkeyDetailsCardNoUsernameAriaLabel') :
-        this.i18n(
-            'passkeyDetailsCardAriaLabel',
-            htmlEscape(this.passkey.username));
+        this.i18n('passkeyDetailsCardAriaLabel', this.passkey.username);
   }
 
   protected getAriaLabelForEditButton_(): string {
     return !this.passkey.username ?
         this.i18n('passkeyDetailsCardEditButtonNoUsernameAriaLabel') :
         this.i18n(
-            'passkeyDetailsCardEditButtonAriaLabel',
-            htmlEscape(this.passkey.username));
+            'passkeyDetailsCardEditButtonAriaLabel', this.passkey.username);
   }
 
   protected getAriaLabelForDeleteButton_(): string {
     return !this.passkey.username ?
         this.i18n('passkeyDetailsCardDeleteButtonNoUsernameAriaLabel') :
         this.i18n(
-            'passkeyDetailsCardDeleteButtonAriaLabel',
-            htmlEscape(this.passkey.username));
+            'passkeyDetailsCardDeleteButtonAriaLabel', this.passkey.username);
   }
 
   protected getInfoLabelText_() {

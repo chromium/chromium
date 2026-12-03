@@ -7,8 +7,7 @@ import {html, nothing} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {LaunchpadTaskItemElement} from './launchpad_task_item.js';
 
 // TODO(b/585642638): Localize button title and aria-label strings via
-// I18nMixinLit (using htmlEscape() for dynamic task titles) once UX copy is
-// finalized.
+// I18nMixinLit once UX copy is finalized.
 export function getHtml(this: LaunchpadTaskItemElement) {
   return html`<!--_html_template_start_-->
 <div id="taskCard">

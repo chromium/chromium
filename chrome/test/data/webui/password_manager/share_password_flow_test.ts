@@ -113,9 +113,11 @@ suite('SharePasswordFlowTest', function() {
 
     assertVisibleTextContent(
         dialog.$.header, shareElement.i18n('shareDialogTitle', SITE));
-    assertVisibleTextContent(
-        dialog.$.description,
-        shareElement.i18n('sharePasswordNoOtherFamilyMembers'));
+    assertTrue(isVisible(dialog.$.description));
+    assertEquals(
+        shareElement.i18nAdvanced('sharePasswordNoOtherFamilyMembers')
+            .toString(),
+        dialog.$.description.innerHTML);
     assertVisibleTextContent(
         dialog.$.action, shareElement.i18n('sharePasswordGotIt'));
   });
@@ -133,9 +135,10 @@ suite('SharePasswordFlowTest', function() {
 
     assertVisibleTextContent(
         dialog.$.header, shareElement.i18n('shareDialogTitle', SITE));
-    assertVisibleTextContent(
-        dialog.$.description,
-        shareElement.i18n('sharePasswordNotFamilyMember'));
+    assertTrue(isVisible(dialog.$.description));
+    assertEquals(
+        shareElement.i18nAdvanced('sharePasswordNotFamilyMember').toString(),
+        dialog.$.description.innerHTML);
     assertVisibleTextContent(
         dialog.$.action, shareElement.i18n('sharePasswordGotIt'));
   });

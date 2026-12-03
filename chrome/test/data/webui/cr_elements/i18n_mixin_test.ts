@@ -13,21 +13,29 @@ customElements.define('test-element', TestElement);
 
 suite('I18nMixinTest', function() {
   const allowedByDefault = '<a href="https://google.com">Google!</a>';
+  const customAttr = '<a is="action-link">Take action!</a>';
+  const optionalTag = '<img>';
+  const javascriptHref = '<a href="javascript:alert(1)">teh hax</a>';
+  const script = '<script>alert(/xss/)</scr' +
+      'ipt>';
   const text = 'I\'m just text, nobody should have a problem with me!';
   const nonBreakingSpace = 'A\u00a0B\u00a0C';  // \u00a0 is a unicode nbsp.
+  const dollarSign = 'Cost: $5';
+  const withSubstitution = 'Hello $1!';
 
   let testElement: TestElement;
 
   suiteSetup(function() {
     loadTimeData.data = {
       'allowedByDefault': allowedByDefault,
-      'customAttr': '<a is="action-link">Take action!</a>',
-      'optionalTag': '<img>',
-      'javascriptHref': '<a href="javascript:alert(1)">teh hax</a>',
-      'script': '<script>alert(/xss/)</scr' +
-          'ipt>',
+      'customAttr': customAttr,
+      'optionalTag': optionalTag,
+      'javascriptHref': javascriptHref,
+      'script': script,
       'text': text,
       'nonBreakingSpace': nonBreakingSpace,
+      'dollarSign': dollarSign,
+      'withSubstitution': withSubstitution,
     };
   });
 
@@ -40,19 +48,17 @@ suite('I18nMixinTest', function() {
   test('i18n', function() {
     assertEquals(text, testElement.i18n('text'));
     assertEquals(nonBreakingSpace, testElement.i18n('nonBreakingSpace'));
+    assertEquals(dollarSign, testElement.i18n('dollarSign'));
+    assertEquals(
+        'Hello <user> & friends!',
+        testElement.i18n('withSubstitution', '<user> & friends'));
 
-    assertThrows(function() {
-      testElement.i18n('customAttr');
-    });
-    assertThrows(function() {
-      testElement.i18n('optionalTag');
-    });
-    assertThrows(function() {
-      testElement.i18n('javascriptHref');
-    });
-    assertThrows(function() {
-      testElement.i18n('script');
-    });
+    // i18n() returns raw plain text without parsing or throwing on HTML tags.
+    assertEquals(allowedByDefault, testElement.i18n('allowedByDefault'));
+    assertEquals(customAttr, testElement.i18n('customAttr'));
+    assertEquals(optionalTag, testElement.i18n('optionalTag'));
+    assertEquals(javascriptHref, testElement.i18n('javascriptHref'));
+    assertEquals(script, testElement.i18n('script'));
   });
 
   test('i18n advanced', function() {
@@ -61,6 +67,19 @@ suite('I18nMixinTest', function() {
         testElement.i18nAdvanced('allowedByDefault').toString());
     testElement.i18nAdvanced('customAttr', {attrs: ['is']});
     testElement.i18nAdvanced('optionalTag', {tags: ['img']});
+
+    assertThrows(function() {
+      testElement.i18nAdvanced('customAttr');
+    });
+    assertThrows(function() {
+      testElement.i18nAdvanced('optionalTag');
+    });
+    assertThrows(function() {
+      testElement.i18nAdvanced('javascriptHref');
+    });
+    assertThrows(function() {
+      testElement.i18nAdvanced('script');
+    });
   });
 
   test('i18n dynamic', function() {

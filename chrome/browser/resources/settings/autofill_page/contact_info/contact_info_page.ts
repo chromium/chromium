@@ -35,7 +35,6 @@ import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_
 import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
-import {htmlEscape} from 'chrome://resources/js/util.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -561,7 +560,7 @@ export class SettingsContactInfoPageElement extends
   }
 
   protected getEmailMoreActionsTitle_(email: string): string {
-    return this.i18n('moreActionsFor', htmlEscape(email));
+    return this.i18n('moreActionsFor', email);
   }
 
   private getEmailVerificationStateEntry_(email: string):
@@ -659,7 +658,7 @@ export class SettingsContactInfoPageElement extends
       messageKey = 'moreActionsForAddress';
     }
 
-    return this.i18n(messageKey, htmlEscape(fullLabel));
+    return this.i18n(messageKey, fullLabel);
   }
 
   private computeShowGmailOtpFillingToggle_(): boolean {

@@ -11,7 +11,6 @@ import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_b
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PluralStringProxyImpl} from 'chrome://resources/js/plural_string_proxy.js';
-import {htmlEscape} from 'chrome://resources/js/util.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -214,7 +213,7 @@ export class PasswordListItemElement extends PasswordListItemElementBase {
     if (this.hasUploadablePasswords_()) {
       return this.deviceOnlyCredentialsAccessibilityLabelText_;
     }
-    return this.i18n('viewPasswordAriaDescription', htmlEscape(this.item.name));
+    return this.i18n('viewPasswordAriaDescription', this.item.name);
   }
 
   protected getCloudUploadIcon_(): string {
