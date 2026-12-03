@@ -25,7 +25,6 @@ import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -68,7 +67,7 @@ public class AskBeforeHttpDialogTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(mActivityTestRule.getProfile(false))
                             .setBoolean(Pref.HTTPS_ONLY_MODE_ENABLED, true);
                 });
     }
@@ -80,7 +79,7 @@ public class AskBeforeHttpDialogTest {
         // Unsets the HFM preference, which also clears the allowlist.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(mActivityTestRule.getProfile(false))
                             .setBoolean(Pref.HTTPS_ONLY_MODE_ENABLED, false);
                 });
     }
