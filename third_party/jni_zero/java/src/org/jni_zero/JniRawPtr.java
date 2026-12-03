@@ -28,6 +28,15 @@ public interface JniRawPtr<T extends JniTypeToken> extends JniPtr<T> {
     void release();
 
     /**
+     * Factory method for creating mock/test instances with an auto-assigned fake pointer.
+     *
+     * <p>The returned handle does not trigger native BackupRefPtr release on {@link #release()}.
+     */
+    static <T extends JniTypeToken> JniRawPtr<T> createForTesting() {
+        return createForTesting(JniPtrImplBase.nextFakePtrForTesting());
+    }
+
+    /**
      * Factory method for creating mock/test instances with a fake pointer.
      *
      * <p>The returned handle does not trigger native BackupRefPtr release on {@link #release()}.

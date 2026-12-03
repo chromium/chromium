@@ -25,6 +25,15 @@ public interface JniUniquePtr<T extends JniTypeToken> extends JniPtr<T> {
     void destroy();
 
     /**
+     * Factory method for creating mock/test instances with an auto-assigned fake pointer.
+     *
+     * <p>The returned unique pointer does not trigger native deletion on {@link #destroy()}.
+     */
+    static <T extends JniTypeToken> JniUniquePtr<T> createForTesting() {
+        return createForTesting(JniPtrImplBase.nextFakePtrForTesting());
+    }
+
+    /**
      * Factory method for creating mock/test instances with a fake pointer.
      *
      * <p>The returned unique pointer does not trigger native deletion on destroy.

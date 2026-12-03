@@ -30,6 +30,7 @@ abstract class JniPtrImplBase<T extends JniTypeToken> implements JniPtr<T> {
         void release(long ptr);
     }
 
+    private static long sNextFakePtr;
     static @Nullable TrackerFactory sTrackerFactory;
     static @Nullable RawPtrReleaser sRawPtrReleaser;
 
@@ -37,6 +38,10 @@ abstract class JniPtrImplBase<T extends JniTypeToken> implements JniPtr<T> {
 
     JniPtrImplBase(long nativePtr) {
         mNativePtr = nativePtr;
+    }
+
+    static synchronized long nextFakePtrForTesting() {
+        return 0x1000_0000L + ++sNextFakePtr;
     }
 
     abstract long getNativePtr();

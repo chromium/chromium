@@ -551,9 +551,9 @@ public class AnimationFrameTimeHistogramTest {
 ```
 
 When mocking `@NativeMethods` that return `JniUniquePtr<T>` or `JniRawPtr<T>`,
-use `JniUniquePtr.createForTesting(fakePtr)` or
-`JniRawPtr.createForTesting(fakePtr)` to construct test handles whose
-`destroy()` and `release()` methods do not invoke native code.
+use `JniUniquePtr.createForTesting()` or `JniRawPtr.createForTesting()` (or the
+`(long fakePtr)` overloads) to construct test handles whose `destroy()` and
+`release()` methods do not invoke native code.
 
 ### Namespacing GEN_JNI (for APK Splits, or apk_under_test)
 

@@ -94,4 +94,29 @@ public final class JniZeroSampleTest {
         Assert.assertEquals(8, Sample.sAccessedInt);
         Assert.assertEquals(33, sample.mAccessedValue);
     }
+
+    @Test
+    public void testCreateForTestingAutoAssignedPointers() {
+        int initialDeleted = Sample.getDeletedCount();
+
+        JniUniquePtr<NativeObjectToken> unique1 = JniUniquePtr.createForTesting();
+        JniUniquePtr<NativeObjectToken> unique2 = JniUniquePtr.createForTesting();
+        JniRawPtr<NativeObjectToken> raw1 = JniRawPtr.createForTesting();
+        JniRawPtr<NativeObjectToken> raw2 = JniRawPtr.createForTesting();
+
+        Assert.assertNotEquals(unique1, unique2);
+        Assert.assertNotEquals(raw1, raw2);
+        Assert.assertNotEquals(unique1, raw1);
+        Assert.assertFalse(Sample.isNullPtr(unique1));
+        Assert.assertFalse(Sample.isNullPtr(raw1));
+
+        unique1.destroy();
+        unique2.destroy();
+        Assert.assertEquals(initialDeleted, Sample.getDeletedCount());
+        Assert.assertThrows(IllegalStateException.class, () -> Sample.isNullPtr(unique1));
+
+        raw1.release();
+        raw2.release();
+        Assert.assertThrows(IllegalStateException.class, () -> Sample.isNullPtr(raw1));
+    }
 }
