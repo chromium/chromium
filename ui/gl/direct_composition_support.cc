@@ -747,6 +747,13 @@ void TryInitializeDirectComposition(
   Microsoft::WRL::ComPtr<IDCompositionDesktopDevice> desktop_device;
   hr =
       create_device3_function(dxgi_device.Get(), IID_PPV_ARGS(&desktop_device));
+  if (hr == E_ACCESSDENIED) {
+    // DirectComposition may be unavailable in non-interactive environments such
+    // as Session 0, even with a valid D3D11 device.
+    LOG(ERROR) << "Skipping DirectComposition initialization: "
+               << logging::SystemErrorCodeToString(hr);
+    return;
+  }
   CHECK_EQ(hr, S_OK) << "DCompositionCreateDevice3 failed: "
                      << logging::SystemErrorCodeToString(hr);
 
