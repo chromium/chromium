@@ -52,6 +52,10 @@
 #include "base/time/time_override.h"
 #include "build/build_config.h"
 
+#if !defined(ARCH_CPU_ARM64)
+#include <optional>
+#endif
+
 namespace base {
 
 namespace {
@@ -772,6 +776,56 @@ ABI::Windows::Foundation::TimeSpan TimeDelta::ToWinrtTimeSpan() const {
 #if !defined(ARCH_CPU_ARM64)
 namespace time_internal {
 
+namespace {
+
+// Temporarily raises the current thread's priority to
+// `THREAD_PRIORITY_HIGHEST`, restoring the previous priority on destruction.
+class ScopedHighestThreadPriority {
+ public:
+  ScopedHighestThreadPriority() {
+    const int previous = ::GetThreadPriority(::GetCurrentThread());
+    // Leave priority untouched on failure (`THREAD_PRIORITY_ERROR_RETURN`).
+    if (previous == THREAD_PRIORITY_ERROR_RETURN) {
+      return;
+    }
+    // Only boost from standard priorities that can be restored via
+    // `::SetThreadPriority()`. Threads already at or above
+    // `THREAD_PRIORITY_HIGHEST` (e.g., realtime audio or display threads) do
+    // not need a boost, and threads in `THREAD_MODE_BACKGROUND_BEGIN` report
+    // negative values such as -3, -4, or -6 that `::SetThreadPriority()`
+    // rejects with `ERROR_INVALID_PARAMETER` on restore -- boosting them would
+    // leave them stuck at `THREAD_PRIORITY_HIGHEST`.
+    const bool is_restorable_lower_priority =
+        previous == THREAD_PRIORITY_IDLE ||
+        (previous >= THREAD_PRIORITY_LOWEST &&
+         previous < THREAD_PRIORITY_HIGHEST);
+    if (!is_restorable_lower_priority) {
+      return;
+    }
+    // If boosting fails, leave `previous_priority_` unset so the destructor
+    // skips the unnecessary restore call.
+    if (::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_HIGHEST)) {
+      previous_priority_ = previous;
+    }
+  }
+
+  ScopedHighestThreadPriority(const ScopedHighestThreadPriority&) = delete;
+  ScopedHighestThreadPriority& operator=(const ScopedHighestThreadPriority&) =
+      delete;
+
+  ~ScopedHighestThreadPriority() {
+    if (previous_priority_.has_value()) {
+      // Ignore restore errors -- there is no recovery path.
+      ::SetThreadPriority(::GetCurrentThread(), *previous_priority_);
+    }
+  }
+
+ private:
+  std::optional<int> previous_priority_;
+};
+
+}  // namespace
+
 bool HasConstantRateTSC() {
   static bool is_supported = CPU().has_non_stop_time_stamp_counter();
   return is_supported;
@@ -789,25 +843,30 @@ double TSCTicksPerSecond() {
     return tsc_ticks_per_second;
   }
 
-  // Increase the thread priority to reduces the chances of having a context
-  // switch during a reading of the TSC and the performance counter.
-  const int previous_priority = ::GetThreadPriority(::GetCurrentThread());
-  ::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+  uint64_t tsc_initial = 0;
+  int64_t perf_counter_initial = 0;
+  int64_t perf_counter_frequency = 0;
+  uint64_t tsc_now = 0;
+  int64_t perf_counter_now = 0;
+  {
+    // Increase the thread priority to reduces the chances of having a context
+    // switch during a reading of the TSC and the performance counter.
+    ScopedHighestThreadPriority priority_boost;
 
-  // The first time that this function is called, make an initial reading of the
-  // TSC and the performance counter.
+    // The first time that this function is called, make an initial reading of
+    // the TSC and the performance counter.
+    static const uint64_t initial_tsc = __rdtsc();
+    static const int64_t initial_perf_counter = QPCNowRaw();
+    static const int64_t frequency = QPFRaw();
+    tsc_initial = initial_tsc;
+    perf_counter_initial = initial_perf_counter;
+    perf_counter_frequency = frequency;
 
-  static const uint64_t tsc_initial = __rdtsc();
-  static const int64_t perf_counter_initial = QPCNowRaw();
-  static const int64_t perf_counter_frequency = QPFRaw();
-
-  // Make a another reading of the TSC and the performance counter every time
-  // that this function is called.
-  const uint64_t tsc_now = __rdtsc();
-  const int64_t perf_counter_now = QPCNowRaw();
-
-  // Reset the thread priority.
-  ::SetThreadPriority(::GetCurrentThread(), previous_priority);
+    // Make another reading of the TSC and the performance counter every time
+    // that this function is called.
+    tsc_now = __rdtsc();
+    perf_counter_now = QPCNowRaw();
+  }
 
   // Make sure that at least 50 ms elapsed between the 2 readings. The first
   // time that this function is called, we don't expect this to be the case.
