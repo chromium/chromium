@@ -60,9 +60,7 @@ NineImagePainter::NineImagePainter(const std::vector<ImageSkia>& images) {
 
 NineImagePainter::NineImagePainter(const ImageSkia& image,
                                    const Insets& insets) {
-  std::vector<gfx::Rect> regions;
-  GetSubsetRegions(image, insets, &regions);
-  DCHECK_EQ(9u, regions.size());
+  const Regions regions = GetSubsetRegions(image, insets);
 
   for (size_t i = 0; i < images_.size(); ++i) {
     images_[i] = ImageSkiaOperations::ExtractSubset(image, regions[i]);
@@ -176,13 +174,13 @@ void NineImagePainter::Paint(Canvas* canvas,
 }
 
 // static
-void NineImagePainter::GetSubsetRegions(const ImageSkia& image,
-                                        const Insets& insets,
-                                        std::vector<Rect>* regions) {
+NineImagePainter::Regions NineImagePainter::GetSubsetRegions(
+    const ImageSkia& image,
+    const Insets& insets) {
   DCHECK_GE(image.width(), insets.width());
   DCHECK_GE(image.height(), insets.height());
 
-  std::vector<Rect> result(9);
+  Regions result;
 
   const auto x = std::to_array<int>({
       0,
@@ -202,7 +200,7 @@ void NineImagePainter::GetSubsetRegions(const ImageSkia& image,
       result[i + j * 3] = Rect(x[i], y[j], x[i + 1] - x[i], y[j + 1] - y[j]);
     }
   }
-  result.swap(*regions);
+  return result;
 }
 
 }  // namespace gfx

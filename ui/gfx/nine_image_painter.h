@@ -12,13 +12,13 @@
 
 #include "base/component_export.h"
 #include "base/gtest_prod_util.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/image/image_skia.h"
 
 namespace gfx {
 
 class Canvas;
 class Insets;
-class Rect;
 
 class COMPONENT_EXPORT(GFX) NineImagePainter {
  public:
@@ -39,10 +39,10 @@ class COMPONENT_EXPORT(GFX) NineImagePainter {
   friend class NineImagePainterTest;
   FRIEND_TEST_ALL_PREFIXES(NineImagePainterTest, GetSubsetRegions);
 
-  // Gets the regions for the subimages into |regions|.
-  static void GetSubsetRegions(const ImageSkia& image,
-                               const Insets& insets,
-                               std::vector<Rect>* regions);
+  using Regions = std::array<Rect, 9>;
+
+  // Returns the nine source regions in row-major order.
+  static Regions GetSubsetRegions(const ImageSkia& image, const Insets& insets);
 
   // Images are numbered as depicted below.
   //  ____________________

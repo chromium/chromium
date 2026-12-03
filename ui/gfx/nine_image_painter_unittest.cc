@@ -51,8 +51,7 @@ TEST(NineImagePainterTest, GetSubsetRegions) {
   src.allocN32Pixels(40, 50);
   const ImageSkia image_skia(ImageSkiaRep(src, 1.0));
   const auto insets = gfx::Insets::TLBR(1, 2, 3, 4);
-  std::vector<Rect> rects;
-  NineImagePainter::GetSubsetRegions(image_skia, insets, &rects);
+  const auto rects = NineImagePainter::GetSubsetRegions(image_skia, insets);
   ASSERT_EQ(9u, rects.size());
   EXPECT_EQ(gfx::Rect(0, 0, 2, 1), rects[0]);
   EXPECT_EQ(gfx::Rect(2, 0, 34, 1), rects[1]);
