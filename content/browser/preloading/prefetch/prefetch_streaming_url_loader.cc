@@ -4,6 +4,7 @@
 
 #include "content/browser/preloading/prefetch/prefetch_streaming_url_loader.h"
 
+#include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
@@ -42,6 +43,8 @@ void PrefetchStreamingURLLoader::Start(
     const network::ResourceRequest& request,
     const net::NetworkTrafficAnnotationTag& network_traffic_annotation,
     base::TimeDelta timeout_duration) {
+  CHECK(self_pointer_);
+
   std::move(on_service_worker_state_determined_callback_)
       .Run(final_service_worker_state);
 
@@ -423,6 +426,14 @@ void PrefetchStreamingURLLoader::ServiceWorkerInterceptorLoaderCallback(
     base::TimeDelta timeout_duration,
     bool is_constructed_from_pre_prefetch,
     std::optional<NavigationLoaderInterceptor::Result> interceptor_result) {
+  // `this` can be cancelled and scheduled for deletion while the ServiceWorker
+  // registration lookup is in flight. This callback can still be called in
+  // that case, because the `base::WeakPtr` remains valid until `DeleteSoon()`
+  // runs.
+  if (!self_pointer_) {
+    return;
+  }
+
   if (!interceptor_result) {
     // Controlling ServiceWorker is not found.
 

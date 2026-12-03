@@ -30,7 +30,10 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/test/bind.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -60,6 +63,11 @@
 #include "content/browser/preloading/preloading_data_impl.h"
 #include "content/browser/preloading/speculation_rules/speculation_rules_tags.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/service_worker/service_worker_context_core.h"
+#include "content/browser/service_worker/service_worker_context_wrapper.h"
+#include "content/browser/service_worker/service_worker_registration.h"
+#include "content/browser/service_worker/service_worker_registry.h"
+#include "content/browser/service_worker/service_worker_test_utils.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/frame_accept_header.h"
 #include "content/public/browser/prefetch_handle.h"
@@ -97,7 +105,10 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/navigation/preloading_headers.h"
+#include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace content {
 namespace {
@@ -9934,6 +9945,75 @@ TEST_P(PrefetchServiceTest, BlockCertainEmbedderPrefetchOnRedirectToSearch) {
   histogram_tester().ExpectUniqueSample(
       "Preloading.Prefetch.PrefetchStatus",
       PrefetchStatus::kPrefetchFailedInvalidRedirect, 1);
+}
+
+// A `PrefetchStreamingURLLoader` can be cancelled (here, by destroying its
+// `PrefetchHandle`, which destroys its `PrefetchContainer`) while the reply of
+// its ServiceWorker registration lookup is already queued. That reply must not
+// start a network request on the loader, whose deletion is already scheduled.
+TEST_P(PrefetchServiceTest,
+       ServiceWorkerLookupReplyAfterCancelDoesNotStartRequest) {
+  if (rearch_param().force_off_the_main_thread) {
+    GTEST_SKIP() << "The prefetch is then started via `PrePrefetchService`, "
+                    "which issues the network request before the ServiceWorker "
+                    "registration lookup.";
+  }
+
+  ServiceWorkerContextCore* sw_context =
+      static_cast<ServiceWorkerContextWrapper*>(
+          browser_context()
+              ->GetDefaultStoragePartition()
+              ->GetServiceWorkerContext())
+          ->context();
+  sw_context->registry().WaitForRegistrationsInitializedForTest();
+
+  // A registration for another scope of the same origin makes the lookup for
+  // `url` asynchronous (it needs a storage lookup), which finds nothing.
+  const GURL scope("https://example.com/other_scope/");
+  scoped_refptr<ServiceWorkerRegistration> registration =
+      CreateServiceWorkerRegistrationAndVersion(
+          sw_context, scope, scope.Resolve("sw.js"),
+          blink::StorageKey::CreateFirstParty(url::Origin::Create(scope)),
+          /*resource_id=*/1);
+  base::test::TestFuture<blink::ServiceWorkerStatusCode> stored;
+  sw_context->registry().StoreRegistration(registration.get(),
+                                           registration->waiting_version(),
+                                           stored.GetCallback());
+  ASSERT_EQ(stored.Get(), blink::ServiceWorkerStatusCode::kOk);
+
+  const GURL url("https://example.com/target");
+  std::unique_ptr<PrefetchHandle> handle = MakePrefetchFromBrowserContext(
+      url, /*no_vary_search_data=*/std::nullopt, /*additional_headers=*/{},
+      /*request_status_listener=*/nullptr);
+
+  // Destroy `handle` in the first task that sees the prefetch started. Because
+  // this polling task is already queued on the UI thread when the prefetch
+  // starts, it runs before the ServiceWorker lookup reply. Inside it, flushing
+  // the ThreadPool waits for the lookup to complete and queue its reply on the
+  // UI thread before `handle.reset()` cancels `PrefetchStreamingURLLoader` and
+  // schedules its deletion via `DeleteSoon()`, so the reply is guaranteed to
+  // run after cancellation and before `DeleteSoon()`.
+  base::RunLoop run_loop;
+  base::RepeatingClosure destroy_handle_when_started;
+  destroy_handle_when_started = base::BindLambdaForTesting([&] {
+    const PrefetchContainer* prefetch_container =
+        prefetch_service().GetPrefetchContainerForTesting(
+            PrefetchKey(/*referring_document_token=*/std::nullopt, url));
+    if (prefetch_container && prefetch_container->GetLoadState() ==
+                                  PrefetchContainer::LoadState::kStarted) {
+      base::ThreadPoolInstance::Get()->FlushForTesting();
+      handle.reset();
+      run_loop.Quit();
+      return;
+    }
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, destroy_handle_when_started);
+  });
+  destroy_handle_when_started.Run();
+  run_loop.Run();
+  task_environment()->RunUntilIdle();
+
+  EXPECT_EQ(test_url_loader_factory_.total_requests(), 0u);
 }
 
 // Verifies that `BrowserContextImpl::ShutdownStoragePartitions()` destroys a
