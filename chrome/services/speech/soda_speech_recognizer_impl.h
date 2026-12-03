@@ -119,6 +119,9 @@ class SodaSpeechRecognizerImpl
   int num_samples_recorded_ = 0;
   bool sound_started_ = false;
   bool waiting_for_final_result_ = false;
+  // Count of queued EVENT_ENGINE_RESULT tasks; prevents stop or timeout from
+  // ending the session before already-received results are dispatched.
+  int pending_engine_results_ = 0;
   const int sample_rate_;
 
   scoped_refptr<base::SequencedTaskRunner> task_runner_;

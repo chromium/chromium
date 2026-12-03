@@ -93,7 +93,9 @@ class SodaSpeechRecognizerImplTest
   // media::mojom::SpeechRecognitionSessionClient implementation.
   void ResultRetrieved(std::vector<media::mojom::WebSpeechRecognitionResultPtr>
                            results) override {
+    EXPECT_FALSE(recognition_ended_);
     result_received_ = true;
+    ++result_count_;
     last_results_ = std::move(results);
     MaybeQuit();
   }
@@ -137,6 +139,7 @@ class SodaSpeechRecognizerImplTest
 
   void Ended() override {
     recognition_ended_ = true;
+    ++recognition_ended_count_;
     CheckEventsConsistency();
     MaybeQuit();
   }
@@ -218,7 +221,9 @@ class SodaSpeechRecognizerImplTest
   std::unique_ptr<SodaSpeechRecognizerImpl> recognizer_;
   bool recognition_started_ = false;
   bool recognition_ended_ = false;
+  int recognition_ended_count_ = 0;
   bool result_received_ = false;
+  int result_count_ = 0;
   bool audio_started_ = false;
   bool audio_ended_ = false;
   bool sound_started_ = false;
@@ -402,6 +407,136 @@ TEST_P(SodaSpeechRecognizerImplTest, StopCaptureThenReceiveFinalResult) {
   // Send final result
   OnSpeechRecognitionRecognitionEvent();
   WaitForCondition([&]() { return recognition_ended_; });
+}
+
+TEST_P(SodaSpeechRecognizerImplTest, StopCaptureThenPartialThenFinalResult) {
+  WaitForCondition([&]() { return recognition_started_; });
+
+  AddAudio();
+  WaitForCondition([&]() { return audio_started_; });
+
+  OnSpeechRecognitionRecognitionEventPartial();
+  WaitForCondition([&]() { return sound_started_ && result_received_; });
+
+  StopCapture();
+  WaitForCondition([&]() { return audio_ended_; });
+  session_client_.FlushForTesting();
+  speech_recognition_recognizer_.FlushForTesting();
+  EXPECT_FALSE(recognition_ended_);
+  EXPECT_TRUE(mark_done_called_);
+
+  // A partial result arriving after stop should be delivered and extend the
+  // final result timeout without ending recognition.
+  environment_.FastForwardBy(base::Seconds(3));
+  result_received_ = false;
+  last_results_.clear();
+  OnSpeechRecognitionRecognitionEventPartial();
+  WaitForCondition([&]() { return result_received_; });
+  session_client_.FlushForTesting();
+  ASSERT_EQ(last_results_.size(), 1u);
+  EXPECT_TRUE(last_results_[0]->is_provisional);
+  EXPECT_FALSE(recognition_ended_);
+  EXPECT_EQ(recognition_ended_count_, 0);
+
+  environment_.FastForwardBy(base::Seconds(4));
+  session_client_.FlushForTesting();
+  EXPECT_FALSE(recognition_ended_);
+
+  // The subsequent final result should be delivered and end recognition once,
+  // without the final result timeout firing (mock time must not advance).
+  result_received_ = false;
+  last_results_.clear();
+  const base::TimeTicks before_final = environment_.NowTicks();
+  OnSpeechRecognitionRecognitionEvent();
+  WaitForCondition([&]() { return recognition_ended_; });
+  session_client_.FlushForTesting();
+  EXPECT_EQ(environment_.NowTicks(), before_final);
+  EXPECT_TRUE(result_received_);
+  ASSERT_EQ(last_results_.size(), 1u);
+  EXPECT_FALSE(last_results_[0]->is_provisional);
+  EXPECT_EQ(recognition_ended_count_, 1);
+  CheckEventsConsistency();
+  CheckFinalEventsConsistency();
+
+  environment_.FastForwardBy(base::Seconds(6));
+  session_client_.FlushForTesting();
+  EXPECT_EQ(recognition_ended_count_, 1);
+}
+
+TEST_P(SodaSpeechRecognizerImplTest, StopCaptureWithQueuedFinalResult) {
+  WaitForCondition([&]() { return recognition_started_; });
+
+  AddAudio();
+  WaitForCondition([&]() { return audio_started_; });
+
+  // Queue a stop and two finals back-to-back: continuous sessions deliver both
+  // before ending, while single-shot sessions end after the first.
+  const base::TimeTicks before_stop = environment_.NowTicks();
+  StopCapture();
+  OnSpeechRecognitionRecognitionEvent();
+  OnSpeechRecognitionRecognitionEvent();
+
+  WaitForCondition([&]() { return recognition_ended_; });
+  session_client_.FlushForTesting();
+  EXPECT_EQ(environment_.NowTicks(), before_stop);
+  EXPECT_TRUE(result_received_);
+  EXPECT_EQ(result_count_, GetParam() ? 2 : 1);
+  ASSERT_EQ(last_results_.size(), 1u);
+  EXPECT_FALSE(last_results_[0]->is_provisional);
+  EXPECT_EQ(recognition_ended_count_, 1);
+  CheckEventsConsistency();
+  CheckFinalEventsConsistency();
+
+  environment_.FastForwardBy(base::Seconds(6));
+  session_client_.FlushForTesting();
+  EXPECT_EQ(recognition_ended_count_, 1);
+}
+
+TEST_P(SodaSpeechRecognizerImplTest, FinalResultThenQueuedPartialResult) {
+  WaitForCondition([&]() { return recognition_started_; });
+
+  AddAudio();
+  WaitForCondition([&]() { return audio_started_; });
+
+  // Queue a final result and a subsequent partial result back-to-back.
+  const base::TimeTicks before_final = environment_.NowTicks();
+  OnSpeechRecognitionRecognitionEvent();
+  OnSpeechRecognitionRecognitionEventPartial();
+
+  if (GetParam()) {
+    WaitForCondition([&]() {
+      return result_received_ && !last_results_.empty() &&
+             last_results_[0]->is_provisional;
+    });
+    session_client_.FlushForTesting();
+    EXPECT_FALSE(recognition_ended_);
+    StopCapture();
+    WaitForCondition([&]() { return audio_ended_; });
+    session_client_.FlushForTesting();
+    EXPECT_FALSE(recognition_ended_);
+    result_received_ = false;
+    last_results_.clear();
+    const base::TimeTicks before_second_final = environment_.NowTicks();
+    OnSpeechRecognitionRecognitionEvent();
+    WaitForCondition([&]() { return recognition_ended_; });
+    session_client_.FlushForTesting();
+    EXPECT_EQ(environment_.NowTicks(), before_second_final);
+    EXPECT_TRUE(result_received_);
+    ASSERT_EQ(last_results_.size(), 1u);
+    EXPECT_FALSE(last_results_[0]->is_provisional);
+    EXPECT_EQ(recognition_ended_count_, 1);
+  } else {
+    WaitForCondition([&]() { return recognition_ended_; });
+    session_client_.FlushForTesting();
+    speech_recognition_recognizer_.FlushForTesting();
+    EXPECT_EQ(environment_.NowTicks(), before_final);
+    EXPECT_TRUE(mark_done_called_);
+    ASSERT_EQ(last_results_.size(), 1u);
+    EXPECT_FALSE(last_results_[0]->is_provisional);
+    EXPECT_EQ(recognition_ended_count_, 1);
+  }
+  CheckEventsConsistency();
+  CheckFinalEventsConsistency();
 }
 
 TEST_P(SodaSpeechRecognizerImplTest, MarkDoneCalledOnStop) {

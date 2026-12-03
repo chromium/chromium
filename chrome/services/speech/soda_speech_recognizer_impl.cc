@@ -4,9 +4,11 @@
 
 #include "chrome/services/speech/soda_speech_recognizer_impl.h"
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/bind_post_task.h"
@@ -109,16 +111,6 @@ void SodaSpeechRecognizerImpl::OnSpeechRecognitionRecognitionEvent(
     OnSpeechRecognitionRecognitionEventCallback reply) {
   std::move(reply).Run(/*success=*/true);
 
-  waiting_for_final_result_ = !recognition_result.is_final;
-
-  if (state_ == STATE_WAITING_FINAL_RESULT && !recognition_result.is_final) {
-    // Extend the timer if we are still waiting for a final result and just
-    // received a partial one.
-    final_result_timer_.Start(
-        FROM_HERE, kFinalResultTimerDuration,
-        base::BindOnce(&SodaSpeechRecognizerImpl::OnFinalResultTimeout,
-                       weak_ptr_factory_.GetWeakPtr()));
-  }
   // Map recognition results.
   std::vector<media::mojom::WebSpeechRecognitionResultPtr> results;
   results.push_back(media::mojom::WebSpeechRecognitionResult::New());
@@ -145,17 +137,10 @@ void SodaSpeechRecognizerImpl::OnSpeechRecognitionRecognitionEvent(
   FSMEventArgs event_args(EVENT_ENGINE_RESULT);
   event_args.engine_results = mojo::Clone(results);
 
-  // We must post the engine result event before calling StopCapture() (which
-  // posts EVENT_STOP_CAPTURE). This ensures the final result is processed
-  // by the FSM while still in STATE_RECOGNIZING, before transitioning to
-  // STATE_ENDED.
+  ++pending_engine_results_;
   task_runner_->PostTask(
       FROM_HERE, base::BindOnce(&SodaSpeechRecognizerImpl::DispatchEvent,
                                 weak_ptr_factory_.GetWeakPtr(), event_args));
-
-  if (recognition_result.is_final && !continuous_) {
-    StopCapture();
-  }
 }
 
 void SodaSpeechRecognizerImpl::OnSpeechRecognitionError() {
@@ -200,7 +185,9 @@ void SodaSpeechRecognizerImpl::SendAudioToSpeechRecognitionService(
 }
 
 void SodaSpeechRecognizerImpl::OnFinalResultTimeout() {
-  if (state_ != STATE_WAITING_FINAL_RESULT) {
+  // Let any already-queued engine result run first; ProcessFinalResult() will
+  // either end the session or restart this timer.
+  if (state_ != STATE_WAITING_FINAL_RESULT || pending_engine_results_ > 0) {
     return;
   }
 
@@ -220,6 +207,9 @@ void SodaSpeechRecognizerImpl::DispatchEvent(const FSMEventArgs& event_args) {
   if (event_args.event == EVENT_AUDIO_DATA) {
     DCHECK(event_args.audio_data.get() != nullptr);
     ProcessAudioPipeline(event_args);
+  } else if (event_args.event == EVENT_ENGINE_RESULT) {
+    CHECK_GT(pending_engine_results_, 0);
+    --pending_engine_results_;
   }
 
   // The audio pipeline must be processed before the event dispatch, otherwise
@@ -344,7 +334,7 @@ SodaSpeechRecognizerImpl::StopCaptureAndWaitForResult(const FSMEventArgs&) {
 
   session_client_->AudioEnded();
 
-  if (waiting_for_final_result_) {
+  if (waiting_for_final_result_ || pending_engine_results_ > 0) {
     // If a final result is not received within the timeout, end the session.
     final_result_timer_.Start(
         FROM_HERE, kFinalResultTimerDuration,
@@ -378,8 +368,10 @@ SodaSpeechRecognizerImpl::FSMState SodaSpeechRecognizerImpl::AbortWithError(
 
 SodaSpeechRecognizerImpl::FSMState SodaSpeechRecognizerImpl::Abort(
     const media::mojom::SpeechRecognitionError& error) {
+  final_result_timer_.Stop();
   if (state_ == STATE_PREPARING) {
     weak_ptr_factory_.InvalidateWeakPtrs();
+    pending_engine_results_ = 0;
   }
 
   if (state_ > STATE_WAITING_FOR_SPEECH &&
@@ -417,7 +409,23 @@ SodaSpeechRecognizerImpl::ProcessIntermediateResult(
     session_client_->SoundStarted();
   }
 
+  waiting_for_final_result_ = std::ranges::any_of(
+      event_args.engine_results,
+      [](const auto& result) { return result->is_provisional; });
   session_client_->ResultRetrieved(mojo::Clone(event_args.engine_results));
+
+  // End single-shot sessions directly rather than posting EVENT_STOP_CAPTURE,
+  // which would let already-queued results run or keep the session open.
+  if (!continuous_ && !waiting_for_final_result_) {
+    if (speech_recognition_recognizer_.is_bound()) {
+      speech_recognition_recognizer_->MarkDone();
+    }
+    session_client_->SoundEnded();
+    sound_started_ = false;
+    session_client_->AudioEnded();
+    session_client_->Ended();
+    return STATE_ENDED;
+  }
 
   return STATE_RECOGNIZING;
 }
@@ -432,6 +440,19 @@ SodaSpeechRecognizerImpl::FSMState SodaSpeechRecognizerImpl::ProcessFinalResult(
     session_client_->ResultRetrieved(mojo::Clone(results));
   }
 
+  const bool has_provisional_result = std::ranges::any_of(
+      results, [](const auto& result) { return result->is_provisional; });
+  if (has_provisional_result || (continuous_ && pending_engine_results_ > 0)) {
+    // Extend the timer while still waiting for remaining results. Single-shot
+    // sessions end on their first final result regardless of queued results.
+    final_result_timer_.Start(
+        FROM_HERE, kFinalResultTimerDuration,
+        base::BindOnce(&SodaSpeechRecognizerImpl::OnFinalResultTimeout,
+                       weak_ptr_factory_.GetWeakPtr()));
+    return STATE_WAITING_FINAL_RESULT;
+  }
+
+  final_result_timer_.Stop();
   session_client_->Ended();
   return STATE_ENDED;
 }
