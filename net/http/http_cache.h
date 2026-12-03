@@ -593,8 +593,7 @@ class NET_EXPORT HttpCache : public HttpTransactionFactory {
 
     // Returns true if this transaction can write headers to the entry.
     bool CanTransactionWriteResponseHeaders(Transaction* transaction,
-                                            bool is_partial,
-                                            bool is_match) const;
+                                            bool is_partial) const;
 
     // Returns the priority-based task runner, considering request priority
     // among all transactions.

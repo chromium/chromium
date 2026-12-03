@@ -1619,8 +1619,7 @@ int HttpCache::Transaction::DoDoneHeadersAddToEntryComplete(int result) {
   done_headers_create_new_entry_ = false;
   entry_ = std::move(new_entry_);
   DCHECK_NE(response_.headers->response_code(), HTTP_NOT_MODIFIED);
-  DCHECK(entry_->CanTransactionWriteResponseHeaders(this, partial_ != nullptr,
-                                                    false));
+  DCHECK(entry_->CanTransactionWriteResponseHeaders(this, partial_ != nullptr));
   TransitionToState(STATE_CACHE_WRITE_RESPONSE);
   return OK;
 }
@@ -2337,6 +2336,20 @@ int HttpCache::Transaction::DoOverwriteCachedResponse() {
     return OK;
   }
 
+  if (response_.headers->response_code() == HTTP_NOT_MODIFIED) {
+    // An unsolicited 304 on the overwrite path cannot be cached as a
+    // standalone entry and must not overwrite or truncate an existing entry.
+    // Keep the entry intact if other transactions are already using it;
+    // otherwise doom it (e.g., if it is a newly created empty entry).
+    const bool keep_entry =
+        entry_ &&
+        !entry_->CanTransactionWriteResponseHeaders(this, partial_ != nullptr);
+    DoneWithEntry(keep_entry);
+    new_response_ = nullptr;
+    TransitionToState(STATE_FINISH_HEADERS);
+    return OK;
+  }
+
   if (handling_206_ && !CanResume(false)) {
     // There is no point in storing this resource because it will never be used.
     // This may change if we support LOAD_ONLY_FROM_CACHE with sparse entries.
@@ -2356,12 +2369,12 @@ int HttpCache::Transaction::DoCacheWriteResponse() {
   TRACE_EVENT_INSTANT(TRACE_DISABLED_BY_DEFAULT("net"), "DoCacheWriteResponse",
                       track_for_state_change_);
   DCHECK(response_.headers);
+  DCHECK_NE(response_.headers->response_code(), HTTP_NOT_MODIFIED);
   // Invalidate any current entry with a successful response if this transaction
   // cannot write to this entry. This transaction then continues to read from
   // the network without writing to the backend.
-  bool is_match = response_.headers->response_code() == HTTP_NOT_MODIFIED;
-  if (entry_ && !entry_->CanTransactionWriteResponseHeaders(
-                    this, partial_ != nullptr, is_match)) {
+  if (entry_ &&
+      !entry_->CanTransactionWriteResponseHeaders(this, partial_ != nullptr)) {
     done_headers_create_new_entry_ = true;
 
     // The transaction needs to overwrite this response. Doom the current entry,

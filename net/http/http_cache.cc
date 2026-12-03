@@ -404,8 +404,7 @@ HttpCache::TransactionList HttpCache::ActiveEntry::TakeAllQueuedTransactions() {
 
 bool HttpCache::ActiveEntry::CanTransactionWriteResponseHeaders(
     Transaction* transaction,
-    bool is_partial,
-    bool is_match) const {
+    bool is_partial) const {
   // If |transaction| is the current writer, do nothing. This can happen for
   // range requests since they can go back to headers phase after starting to
   // write.
@@ -422,14 +421,9 @@ bool HttpCache::ActiveEntry::CanTransactionWriteResponseHeaders(
     return false;
   }
 
-  // If its not a match then check if it is the transaction responsible for
-  // writing the response body.
-  if (!is_match) {
-    return (!writers_ || writers_->IsEmpty()) && done_headers_queue_.empty() &&
-           readers_.empty();
-  }
-
-  return true;
+  // Check if it is the transaction responsible for writing the response body.
+  return (!writers_ || writers_->IsEmpty()) && done_headers_queue_.empty() &&
+         readers_.empty();
 }
 
 const scoped_refptr<base::SingleThreadTaskRunner>&
