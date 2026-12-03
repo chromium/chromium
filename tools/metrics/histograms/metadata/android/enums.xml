@@ -529,7 +529,7 @@ chromium-metrics-reviews@google.com.
 <enum name="AndroidPdfHyperlinkClickResult">
   <int value="0" label="Success: Load initiated"/>
   <int value="1" label="Blocked: Invalid scheme"/>
-  <int value="2" label="Ignored: V2 disabled"/>
+  <int value="2" label="(Obsolete) Ignored: V2 disabled"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/ui/android/pdf/java/src/org/chromium/chrome/browser/pdf/PdfUtils.java:PdfHyperlinkClickResult) -->

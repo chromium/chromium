@@ -150,14 +150,15 @@ public class PdfUtils {
     @IntDef({
         PdfHyperlinkClickResult.SUCCESS_LOAD_INITIATED,
         PdfHyperlinkClickResult.BLOCKED_INVALID_SCHEME,
-        PdfHyperlinkClickResult.IGNORED_V2_DISABLED,
+        PdfHyperlinkClickResult.DEPRECATED_IGNORED_V2_DISABLED,
         PdfHyperlinkClickResult.NUM_ENTRIES
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface PdfHyperlinkClickResult {
         int SUCCESS_LOAD_INITIATED = 0;
         int BLOCKED_INVALID_SCHEME = 1;
-        int IGNORED_V2_DISABLED = 2;
+        // Deprecated in M155 when link handling became ungated (https://crrev.com/c/8324527).
+        int DEPRECATED_IGNORED_V2_DISABLED = 2;
 
         int NUM_ENTRIES = 3;
     }
