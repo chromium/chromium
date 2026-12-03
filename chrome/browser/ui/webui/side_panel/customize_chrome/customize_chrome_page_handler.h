@@ -150,8 +150,6 @@ class CustomizeChromePageHandler
                               bool visible,
                               bool personal_shortcuts_visible) override;
   void UpdateMostVisitedSettings() override;
-  void SetToolChipsVisible(bool visible) override;
-  void UpdateToolChipsSettings() override;
   void SetFooterVisible(bool visible) override;
   void UpdateFooterSettings() override;
   void SetModulesVisible(bool visible) override;

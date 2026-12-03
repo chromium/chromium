@@ -69,7 +69,6 @@ class MockPage : public side_panel::mojom::CustomizeChromePage {
               NtpManagedByNameUpdated,
               (const std::string&, const std::string&),
               (override));
-  MOCK_METHOD(void, SetToolsSettings, (bool), (override));
   MOCK_METHOD(void,
               SetFooterSettings,
               (bool, bool, side_panel::mojom::ManagementNoticeStatePtr),

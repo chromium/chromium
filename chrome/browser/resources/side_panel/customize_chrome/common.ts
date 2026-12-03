@@ -35,6 +35,7 @@ export enum CustomizeChromeAction {
   CHROME_COLOR_CLICKED,
   CUSTOM_COLOR_CLICKED,
   SHOW_FOOTER_TOGGLE_CLICKED,
+  // Obsolete: action chips disablement toggle was removed.
   SHOW_ACTION_CHIPS_TOGGLE_CLICKED,
   MAX_VALUE = SHOW_ACTION_CHIPS_TOGGLE_CLICKED,
 }
