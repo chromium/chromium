@@ -29,21 +29,20 @@ class TabRestoreServiceImpl;
 class TabRestoreServiceClient;
 class LiveTabContext;
 class TabRestoreServiceObserver;
-class TimeFactory;
 
 // Helper class used to implement TabRestoreService. See tab_restore_service.h
 // for method-level comments.
 class SESSIONS_EXPORT TabRestoreServiceHelper
     : public base::trace_event::MemoryDumpProvider {
  public:
-  typedef TabRestoreService::DeletionPredicate DeletionPredicate;
-  typedef TabRestoreService::Entries Entries;
-  typedef tab_restore::Entry Entry;
-  typedef tab_restore::Tab Tab;
-  typedef tab_restore::TimeFactory TimeFactory;
-  typedef tab_restore::Window Window;
-  typedef tab_restore::Group Group;
-  typedef tab_restore::Split Split;
+  using DeletionPredicate = TabRestoreService::DeletionPredicate;
+  using Entries = TabRestoreService::Entries;
+  using Entry = tab_restore::Entry;
+  using Tab = tab_restore::Tab;
+  using TimeFactory = tab_restore::TimeFactory;
+  using Window = tab_restore::Window;
+  using Group = tab_restore::Group;
+  using Split = tab_restore::Split;
 
   // Provides a way for the client to add behavior to the tab restore service
   // helper (e.g. implementing tabs persistence).
@@ -74,9 +73,9 @@ class SESSIONS_EXPORT TabRestoreServiceHelper
   // Max number of entries we'll keep around.
   static const int kMaxEntries = 25;
 
-  // Creates a new TabRestoreServiceHelper and provides an object that provides
-  // the current time. The TabRestoreServiceHelper does not take ownership of
-  // |time_factory| and |observer|. Note that |observer| can also be NULL.
+  // Creates a new `TabRestoreServiceHelper`. Does not take ownership of
+  // `tab_restore_service`, `client`, or `time_factory`. `time_factory` may be
+  // null.
   TabRestoreServiceHelper(TabRestoreService* tab_restore_service,
                           TabRestoreServiceClient* client,
                           TimeFactory* time_factory);
@@ -166,7 +165,8 @@ class SESSIONS_EXPORT TabRestoreServiceHelper
   bool OnMemoryDump(const base::trace_event::MemoryDumpArgs& args,
                     base::trace_event::ProcessMemoryDump* pmd) override;
 
-  // Calls ValidateTab, ValidateWindow, or ValidateGroup as appropriate.
+  // Calls `ValidateTab`, `ValidateWindow`, `ValidateGroup`, or `ValidateSplit`
+  // as appropriate.
   static bool ValidateEntry(const Entry& entry);
 
  private:
@@ -179,17 +179,14 @@ class SESSIONS_EXPORT TabRestoreServiceHelper
                    LiveTabContext* context,
                    LiveTab* live_tab);
 
-  // This is a helper function for RestoreEntryById() for restoring a single
-  // tab. If |context| is NULL, this creates a new window for the entry. This
-  // returns the LiveTabContext into which the tab was restored. |disposition|
-  // will be respected, but if it is UNKNOWN then the tab's original attributes
-  // will be respected instead. If a new LiveTabContext needs to be created for
-  // this tab, If present, |live_tab| will be populated with the LiveTab of the
-  // restored tab.
-  // |original_session_type| indicates the type of session entry the tab
-  // belongs to.
-  // |is_restoring_group_or_window| indicates if the tab is being restored
-  // alongside other tabs inside the same group or window.
+  // Helper for `RestoreEntryById()` that restores a single tab and returns the
+  // `LiveTabContext` into which it was restored (creating a new window if
+  // `context` is null). Respects `disposition`, or the tab's original
+  // attributes when `disposition` is `kUnknown`. If `live_tab` is non-null,
+  // populates it with the restored `LiveTab`.
+  // `session_restore_type` indicates the type of session entry the tab belongs
+  // to. `is_restoring_group_or_window` indicates whether the tab is restored
+  // alongside other tabs in the same group or window.
   LiveTabContext* RestoreTab(const Tab& tab,
                              LiveTabContext* context,
                              ui::mojom::WindowOpenDisposition disposition,
@@ -197,9 +194,8 @@ class SESSIONS_EXPORT TabRestoreServiceHelper
                              LiveTab** live_tab,
                              bool is_restoring_group_or_window);
 
-  // This is a helper function for RestoreEntryById(). Restores a single entry
-  // from the `window`. The entry to restore is denoted by `id` and can either
-  // be a single tab or an entire group.
+  // Helper for `RestoreEntryById()`. Restores a single entry from `window`,
+  // identified by `id`, which may be a tab, group, or split.
   LiveTabContext* RestoreTabOrGroupFromWindow(
       Window& window,
       SessionID id,

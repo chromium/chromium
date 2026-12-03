@@ -17,7 +17,6 @@
 #include <vector>
 
 #include "base/check_op.h"
-#include "base/containers/flat_set.h"
 #include "base/functional/function_ref.h"
 #include "base/metrics/histogram.h"
 #include "base/metrics/histogram_macros.h"
@@ -29,7 +28,6 @@
 #include "base/trace_event/memory_dump_manager.h"
 #include "base/trace_event/memory_usage_estimator.h"
 #include "base/trace_event/process_memory_dump.h"
-#include "base/values.h"
 #include "components/sessions/core/live_tab.h"
 #include "components/sessions/core/live_tab_context.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
@@ -609,7 +607,6 @@ void TabRestoreServiceHelper::ClearEntries() {
 
 bool TabRestoreServiceHelper::DeleteFromTab(const DeletionPredicate& predicate,
                                             Tab* tab) {
-  // TODO(dullweber): Change to DCHECK() when this is tested to be true.
   CHECK(ValidateTab(*tab));
   std::vector<SerializedNavigationEntry> new_navigations;
   int deleted_navigations_count = 0;
@@ -632,7 +629,6 @@ bool TabRestoreServiceHelper::DeleteFromTab(const DeletionPredicate& predicate,
     }
   }
   tab->navigations = std::move(new_navigations);
-  // TODO(dullweber): Change to DCHECK() when this is tested to be true.
   CHECK(tab->navigations.empty() || ValidateTab(*tab));
   return tab->navigations.empty();
 }
@@ -640,7 +636,6 @@ bool TabRestoreServiceHelper::DeleteFromTab(const DeletionPredicate& predicate,
 bool TabRestoreServiceHelper::DeleteFromWindow(
     const DeletionPredicate& predicate,
     Window* window) {
-  // TODO(dullweber): Change to DCHECK() when this is tested to be true.
   CHECK(ValidateWindow(*window));
   std::vector<std::unique_ptr<Tab>> new_tabs;
   int deleted_tabs_count = 0;
@@ -664,7 +659,6 @@ bool TabRestoreServiceHelper::DeleteFromWindow(
     }
   }
   window->tabs = std::move(new_tabs);
-  // TODO(dullweber): Change to DCHECK() when this is tested to be true.
   CHECK(window->tabs.empty() || ValidateWindow(*window));
   return window->tabs.empty();
 }
@@ -880,7 +874,6 @@ LiveTabContext* TabRestoreServiceHelper::RestoreTabOrGroupFromWindow(
       for (size_t tab_i = 0; tab_i < window.tabs.size();) {
         const Tab& tab = *window.tabs[tab_i];
         if (!tab.group.has_value() || tab.group.value() != group_id) {
-          // Different group; Do nothing.
           tab_i++;
           continue;
         }
@@ -1515,7 +1508,6 @@ bool TabRestoreServiceHelper::OnMemoryDump(
           ->system_allocator_pool_name();
 
   if (entries_.empty()) {
-    // Nothing to report
     return true;
   }
 
