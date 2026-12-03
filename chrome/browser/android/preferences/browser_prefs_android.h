@@ -26,8 +26,7 @@ void RegisterPrefs(PrefRegistrySimple* registry);
 void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
 // Moves values from Android SharedPreferences into the prefs of the profile at
-// `profile_path`, using
-// android::shared_preferences::MigrateSharedPreferenceToInitialProfilePref().
+// `profile_path`, using android::shared_preferences::SharedPreferencesMigrator.
 // Called from MigrateObsoleteProfilePrefs(). Like the migrations there, each
 // one should be marked with the date it was added and removed after about a
 // year.

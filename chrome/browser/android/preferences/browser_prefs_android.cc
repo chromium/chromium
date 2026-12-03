@@ -5,6 +5,7 @@
 #include "chrome/browser/android/preferences/browser_prefs_android.h"
 
 #include "chrome/browser/android/preferences/clipboard_android.h"
+#include "chrome/browser/android/preferences/shared_preferences_migrator_android.h"
 #include "chrome/browser/android/search_permissions/search_permissions_service.h"
 #include "chrome/browser/notifications/notification_platform_bridge_android.h"
 #include "chrome/browser/readaloud/android/prefs.h"
@@ -29,12 +30,12 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
 void MigrateSharedPreferencesToProfilePrefs(
     PrefService* profile_prefs,
     const base::FilePath& profile_path) {
+  shared_preferences::SharedPreferencesMigrator migrator(profile_prefs,
+                                                         profile_path);
   // Add migrations here, e.g.:
   //   // Added MM/YYYY.
-  //   shared_preferences::MigrateSharedPreferenceToInitialProfilePref(
-  //       profile_prefs, profile_path, "Chrome.Feature.Key",
-  //       prefs::kFeatureKey,
-  //       shared_preferences::SharedPreferenceType::kBoolean);
+  //   migrator.Migrate("Chrome.Feature.Key", prefs::kFeatureKey,
+  //                    shared_preferences::SharedPreferenceType::kBoolean);
 }
 
 }  // namespace android

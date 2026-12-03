@@ -7,6 +7,9 @@
 
 #include <optional>
 #include <string>
+#include <vector>
+
+#include "base/memory/raw_ptr.h"
 
 class PrefService;
 
@@ -49,23 +52,37 @@ enum class SharedPreferenceType {
   kString,
 };
 
-// Moves a value of type `type` from the Android SharedPreferences key
-// `shared_preference_key` into the initial profile's pref `pref_name`.
+// Moves values from Android SharedPreferences into the initial profile's prefs.
 // SharedPreferences values predate multi-profile and belong to the initial
-// profile, so other profiles are left alone and start empty. To avoid losing
-// the value if `profile_prefs` is not written to disk, this is done across two
-// launches: the first copies the value, and a later one clears the
-// SharedPreferences key once the copy is in `profile_prefs`. A value equal to
-// the pref's default is not copied, since reading the pref already returns it,
-// unless `copy_default_value` is true. Set it when readers use
-// PrefService::HasPrefPath() to tell an explicit choice from no choice.
-void MigrateSharedPreferenceToInitialProfilePref(
-    PrefService* profile_prefs,
-    const base::FilePath& profile_path,
-    const std::string& shared_preference_key,
-    const std::string& pref_name,
-    SharedPreferenceType type,
-    bool copy_default_value = false);
+// profile, so other profiles are left alone and start empty. Each Migrate()
+// copies a value, and the destructor clears the SharedPreferences keys once
+// `profile_prefs` has been written to disk (if Chrome exits first, a later
+// launch copies them again).
+class SharedPreferencesMigrator {
+ public:
+  SharedPreferencesMigrator(PrefService* profile_prefs,
+                            const base::FilePath& profile_path);
+  SharedPreferencesMigrator(const SharedPreferencesMigrator&) = delete;
+  SharedPreferencesMigrator& operator=(const SharedPreferencesMigrator&) =
+      delete;
+  ~SharedPreferencesMigrator();
+
+  // Copies a value of type `type` from `shared_preference_key` into
+  // `pref_name`. A value equal to the pref's default is not copied, since
+  // reading the pref already returns it, unless `copy_default_value` is true.
+  // Set it when readers use PrefService::HasPrefPath() to tell an explicit
+  // choice from no choice.
+  void Migrate(const std::string& shared_preference_key,
+               const std::string& pref_name,
+               SharedPreferenceType type,
+               bool copy_default_value = false);
+
+ private:
+  const raw_ptr<PrefService> profile_prefs_;
+  const bool is_initial_profile_;
+  // Keys to clear once the prefs have been written.
+  std::vector<std::string> keys_to_clear_;
+};
 
 }  // namespace android::shared_preferences
 

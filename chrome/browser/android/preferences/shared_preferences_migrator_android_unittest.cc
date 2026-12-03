@@ -11,6 +11,9 @@
 #include "base/android/shared_preferences/shared_preferences_manager.h"
 #include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/test/task_environment.h"
 #include "base/values.h"
 #include "chrome/browser/preferences/android/chrome_shared_preferences.h"
 #include "chrome/common/chrome_constants.h"
@@ -47,17 +50,24 @@ class SharedPreferencesMigratorAndroidTest : public testing::Test {
     shared_prefs_.RemoveKey(kSharedPreferenceKey);
   }
 
-  void TearDown() override { shared_prefs_.RemoveKey(kSharedPreferenceKey); }
+  void TearDown() override {
+    RunPostedTasks();
+    shared_prefs_.RemoveKey(kSharedPreferenceKey);
+  }
 
-  void Migrate(const std::string& pref_name, SharedPreferenceType type) {
-    MigrateSharedPreferenceToInitialProfilePref(
-        &prefs_, initial_profile_path_, kSharedPreferenceKey, pref_name, type);
+  // Runs tasks posted so far, such as the write's reply.
+  void RunPostedTasks() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
   }
 
   bool ContainsSharedPreference() {
     return shared_prefs_.ContainsKey(kSharedPreferenceKey);
   }
 
+  base::test::TaskEnvironment task_environment_;
   base::ScopedTempDir user_data_dir_;
   base::FilePath initial_profile_path_;
   base::FilePath other_profile_path_;
@@ -69,13 +79,15 @@ class SharedPreferencesMigratorAndroidTest : public testing::Test {
 TEST_F(SharedPreferencesMigratorAndroidTest, MigratesBoolean) {
   shared_prefs_.WriteBoolean(kSharedPreferenceKey, true);
 
-  // The first launch copies the value but keeps the SharedPreferences key.
-  Migrate(kBooleanPref, SharedPreferenceType::kBoolean);
-  EXPECT_TRUE(prefs_.GetBoolean(kBooleanPref));
-  EXPECT_TRUE(ContainsSharedPreference());
-
-  // A later launch finds the copy and clears the SharedPreferences key.
-  Migrate(kBooleanPref, SharedPreferenceType::kBoolean);
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kBooleanPref,
+                     SharedPreferenceType::kBoolean);
+    EXPECT_TRUE(prefs_.GetBoolean(kBooleanPref));
+    EXPECT_TRUE(ContainsSharedPreference());
+  }
+  // The key is cleared once the copy is written.
+  RunPostedTasks();
   EXPECT_TRUE(prefs_.GetBoolean(kBooleanPref));
   EXPECT_FALSE(ContainsSharedPreference());
 }
@@ -83,11 +95,14 @@ TEST_F(SharedPreferencesMigratorAndroidTest, MigratesBoolean) {
 TEST_F(SharedPreferencesMigratorAndroidTest, MigratesInt) {
   shared_prefs_.WriteInt(kSharedPreferenceKey, 42);
 
-  Migrate(kIntPref, SharedPreferenceType::kInt);
-  EXPECT_EQ(42, prefs_.GetInteger(kIntPref));
-  EXPECT_TRUE(ContainsSharedPreference());
-
-  Migrate(kIntPref, SharedPreferenceType::kInt);
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kIntPref,
+                     SharedPreferenceType::kInt);
+    EXPECT_EQ(42, prefs_.GetInteger(kIntPref));
+    EXPECT_TRUE(ContainsSharedPreference());
+  }
+  RunPostedTasks();
   EXPECT_EQ(42, prefs_.GetInteger(kIntPref));
   EXPECT_FALSE(ContainsSharedPreference());
 }
@@ -97,11 +112,14 @@ TEST_F(SharedPreferencesMigratorAndroidTest, MigratesLong) {
   constexpr int64_t kValue = 1LL << 40;
   shared_prefs_.WriteLong(kSharedPreferenceKey, kValue);
 
-  Migrate(kLongPref, SharedPreferenceType::kLong);
-  EXPECT_EQ(kValue, prefs_.GetInt64(kLongPref));
-  EXPECT_TRUE(ContainsSharedPreference());
-
-  Migrate(kLongPref, SharedPreferenceType::kLong);
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kLongPref,
+                     SharedPreferenceType::kLong);
+    EXPECT_EQ(kValue, prefs_.GetInt64(kLongPref));
+    EXPECT_TRUE(ContainsSharedPreference());
+  }
+  RunPostedTasks();
   EXPECT_EQ(kValue, prefs_.GetInt64(kLongPref));
   EXPECT_FALSE(ContainsSharedPreference());
 }
@@ -109,11 +127,14 @@ TEST_F(SharedPreferencesMigratorAndroidTest, MigratesLong) {
 TEST_F(SharedPreferencesMigratorAndroidTest, MigratesString) {
   shared_prefs_.WriteString(kSharedPreferenceKey, "value");
 
-  Migrate(kStringPref, SharedPreferenceType::kString);
-  EXPECT_EQ("value", prefs_.GetString(kStringPref));
-  EXPECT_TRUE(ContainsSharedPreference());
-
-  Migrate(kStringPref, SharedPreferenceType::kString);
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kStringPref,
+                     SharedPreferenceType::kString);
+    EXPECT_EQ("value", prefs_.GetString(kStringPref));
+    EXPECT_TRUE(ContainsSharedPreference());
+  }
+  RunPostedTasks();
   EXPECT_EQ("value", prefs_.GetString(kStringPref));
   EXPECT_FALSE(ContainsSharedPreference());
 }
@@ -123,7 +144,12 @@ TEST_F(SharedPreferencesMigratorAndroidTest, DoesNotCopyDefaultValue) {
 
   // Reading the pref already returns the default, so the key is cleared
   // without copying.
-  Migrate(kIntPref, SharedPreferenceType::kInt);
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kIntPref,
+                     SharedPreferenceType::kInt);
+  }
+  RunPostedTasks();
   EXPECT_FALSE(prefs_.GetUserPrefValue(kIntPref));
   EXPECT_FALSE(ContainsSharedPreference());
 }
@@ -131,16 +157,15 @@ TEST_F(SharedPreferencesMigratorAndroidTest, DoesNotCopyDefaultValue) {
 TEST_F(SharedPreferencesMigratorAndroidTest, CopiesDefaultValueIfRequested) {
   shared_prefs_.WriteInt(kSharedPreferenceKey, 0);
 
-  MigrateSharedPreferenceToInitialProfilePref(
-      &prefs_, initial_profile_path_, kSharedPreferenceKey, kIntPref,
-      SharedPreferenceType::kInt, /*copy_default_value=*/true);
-  ASSERT_TRUE(prefs_.GetUserPrefValue(kIntPref));
-  EXPECT_EQ(0, prefs_.GetUserPrefValue(kIntPref)->GetInt());
-  EXPECT_TRUE(ContainsSharedPreference());
-
-  MigrateSharedPreferenceToInitialProfilePref(
-      &prefs_, initial_profile_path_, kSharedPreferenceKey, kIntPref,
-      SharedPreferenceType::kInt, /*copy_default_value=*/true);
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kIntPref, SharedPreferenceType::kInt,
+                     /*copy_default_value=*/true);
+    ASSERT_TRUE(prefs_.GetUserPrefValue(kIntPref));
+    EXPECT_EQ(0, prefs_.GetUserPrefValue(kIntPref)->GetInt());
+    EXPECT_TRUE(ContainsSharedPreference());
+  }
+  RunPostedTasks();
   EXPECT_TRUE(prefs_.GetUserPrefValue(kIntPref));
   EXPECT_FALSE(ContainsSharedPreference());
 }
@@ -148,15 +173,19 @@ TEST_F(SharedPreferencesMigratorAndroidTest, CopiesDefaultValueIfRequested) {
 TEST_F(SharedPreferencesMigratorAndroidTest, IgnoresOtherProfiles) {
   shared_prefs_.WriteInt(kSharedPreferenceKey, 42);
 
-  MigrateSharedPreferenceToInitialProfilePref(&prefs_, other_profile_path_,
-                                              kSharedPreferenceKey, kIntPref,
-                                              SharedPreferenceType::kInt);
+  {
+    SharedPreferencesMigrator migrator(&prefs_, other_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kIntPref,
+                     SharedPreferenceType::kInt);
+  }
+  RunPostedTasks();
   EXPECT_FALSE(prefs_.GetUserPrefValue(kIntPref));
   EXPECT_TRUE(ContainsSharedPreference());
 }
 
 TEST_F(SharedPreferencesMigratorAndroidTest, DoesNothingWithoutKey) {
-  Migrate(kIntPref, SharedPreferenceType::kInt);
+  SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+  migrator.Migrate(kSharedPreferenceKey, kIntPref, SharedPreferenceType::kInt);
   EXPECT_FALSE(prefs_.GetUserPrefValue(kIntPref));
   EXPECT_FALSE(ContainsSharedPreference());
 }
@@ -165,9 +194,29 @@ TEST_F(SharedPreferencesMigratorAndroidTest, ClearsKeyIfUserValueExists) {
   prefs_.SetInteger(kIntPref, 7);
   shared_prefs_.WriteInt(kSharedPreferenceKey, 42);
 
-  Migrate(kIntPref, SharedPreferenceType::kInt);
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kIntPref,
+                     SharedPreferenceType::kInt);
+  }
+  RunPostedTasks();
   EXPECT_EQ(7, prefs_.GetInteger(kIntPref));
   EXPECT_FALSE(ContainsSharedPreference());
+}
+
+TEST_F(SharedPreferencesMigratorAndroidTest, KeepsKeyIfReadOnly) {
+  // Read-only prefs aren't written, so the value is copied but the key is kept.
+  prefs_.user_prefs_store()->set_read_only(true);
+  shared_prefs_.WriteInt(kSharedPreferenceKey, 42);
+
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kIntPref,
+                     SharedPreferenceType::kInt);
+  }
+  RunPostedTasks();
+  EXPECT_EQ(42, prefs_.GetInteger(kIntPref));
+  EXPECT_TRUE(ContainsSharedPreference());
 }
 
 TEST_F(SharedPreferencesMigratorAndroidTest, MigratesWhenManaged) {
@@ -175,12 +224,63 @@ TEST_F(SharedPreferencesMigratorAndroidTest, MigratesWhenManaged) {
   prefs_.SetManagedPref(kIntPref, base::Value(7));
   shared_prefs_.WriteInt(kSharedPreferenceKey, 42);
 
-  Migrate(kIntPref, SharedPreferenceType::kInt);
-  EXPECT_EQ(42, prefs_.GetUserPrefValue(kIntPref)->GetInt());
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kIntPref,
+                     SharedPreferenceType::kInt);
+    EXPECT_EQ(42, prefs_.GetUserPrefValue(kIntPref)->GetInt());
+    EXPECT_TRUE(ContainsSharedPreference());
+  }
+  RunPostedTasks();
+  EXPECT_FALSE(ContainsSharedPreference());
+}
+
+TEST_F(SharedPreferencesMigratorAndroidTest, KeepsKeyUntilWritten) {
+  shared_prefs_.WriteInt(kSharedPreferenceKey, 42);
+
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kIntPref,
+                     SharedPreferenceType::kInt);
+  }
+  // The write's reply hasn't run yet.
   EXPECT_TRUE(ContainsSharedPreference());
 
-  Migrate(kIntPref, SharedPreferenceType::kInt);
+  RunPostedTasks();
   EXPECT_FALSE(ContainsSharedPreference());
+}
+
+TEST_F(SharedPreferencesMigratorAndroidTest, ClearPrefAfterWriteIsNotUndone) {
+  shared_prefs_.WriteInt(kSharedPreferenceKey, 42);
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kIntPref,
+                     SharedPreferenceType::kInt);
+  }
+  RunPostedTasks();
+
+  // A feature clears the pref, and the next launch must not copy it back.
+  prefs_.ClearPref(kIntPref);
+  SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+  migrator.Migrate(kSharedPreferenceKey, kIntPref, SharedPreferenceType::kInt);
+  EXPECT_FALSE(prefs_.GetUserPrefValue(kIntPref));
+}
+
+TEST_F(SharedPreferencesMigratorAndroidTest, CopiesAgainIfNotWritten) {
+  shared_prefs_.WriteInt(kSharedPreferenceKey, 42);
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kIntPref,
+                     SharedPreferenceType::kInt);
+    // Simulates Chrome exiting before the write, losing the copy.
+    prefs_.ClearPref(kIntPref);
+  }
+  // Don't run the write's reply, so the key is kept.
+  EXPECT_TRUE(ContainsSharedPreference());
+
+  SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+  migrator.Migrate(kSharedPreferenceKey, kIntPref, SharedPreferenceType::kInt);
+  EXPECT_EQ(42, prefs_.GetInteger(kIntPref));
 }
 
 }  // namespace
