@@ -1,0 +1,16 @@
+Tests the connection and security fields of worker main scripts: a dedicated worker started without Network.enable on the page, and an installing service worker.
+--- dedicated worker main script (page Network disabled)
+status: 200
+securityState: unknown
+has securityDetails: false
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+--- installing service worker main script
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+
