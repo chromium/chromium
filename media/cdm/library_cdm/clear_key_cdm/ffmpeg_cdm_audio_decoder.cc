@@ -41,11 +41,8 @@ bool IsValidConfig(const cdm::AudioDecoderConfig_2& config) {
 
 AVCodecID CdmAudioCodecToCodecID(cdm::AudioCodec audio_codec) {
   switch (audio_codec) {
-    case cdm::kCodecVorbis:
-      return AV_CODEC_ID_VORBIS;
     case cdm::kCodecAac:
       return AV_CODEC_ID_AAC;
-    case cdm::kUnknownAudioCodec:
     default:
       NOTREACHED() << "Unsupported cdm::AudioCodec: " << audio_codec;
   }
@@ -150,6 +147,14 @@ FFmpegCdmAudioDecoder::~FFmpegCdmAudioDecoder() {
 bool FFmpegCdmAudioDecoder::Initialize(
     const cdm::AudioDecoderConfig_2& config) {
   DVLOG(1) << "Initialize()";
+
+  // FFmpeg only decodes AAC. For other codecs, failing here makes the media
+  // pipeline decrypt with the CDM and decode with its own decoders instead.
+  if (config.codec != cdm::kCodecAac) {
+    DVLOG(1) << "Initialize(): unsupported codec " << config.codec;
+    return false;
+  }
+
   if (!IsValidConfig(config)) {
     LOG(ERROR) << "Initialize(): invalid audio decoder configuration.";
     return false;

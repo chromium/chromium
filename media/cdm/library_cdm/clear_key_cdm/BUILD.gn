@@ -46,7 +46,8 @@ loadable_module("clear_key_cdm_bin") {
   ]
 
   # TODO(crbug.com/40298390): Convert this to use media::FFmpegAudioDecoder.
-  if (media_use_ffmpeg) {
+  # FFmpeg only decodes AAC, which needs proprietary codecs.
+  if (media_use_ffmpeg && proprietary_codecs) {
     sources += [
       "ffmpeg_cdm_audio_decoder.cc",
       "ffmpeg_cdm_audio_decoder.h",

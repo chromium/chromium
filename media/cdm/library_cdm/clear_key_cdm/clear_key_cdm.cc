@@ -41,12 +41,13 @@
 #include "media/cdm/library_cdm/clear_key_cdm/cdm_video_decoder.h"
 #include "media/media_buildflags.h"
 
-#if defined(CLEAR_KEY_CDM_USE_FFMPEG_DECODER)
-#include "media/cdm/library_cdm/clear_key_cdm/ffmpeg_cdm_audio_decoder.h"
 #if !defined(COMPONENT_BUILD)
 #include "base/at_exit.h"
 #include "base/no_destructor.h"
 #endif  // !defined(COMPONENT_BUILD)
+
+#if defined(CLEAR_KEY_CDM_USE_FFMPEG_DECODER)
+#include "media/cdm/library_cdm/clear_key_cdm/ffmpeg_cdm_audio_decoder.h"
 #endif  // defined(CLEAR_KEY_CDM_USE_FFMPEG_DECODER)
 
 constexpr char kClearKeyCdmVersion[] = "0.1.0.1";
@@ -143,12 +144,11 @@ void ConvertCdmKeysInfo(const media::CdmKeysInfo& keys_info,
 
 void INITIALIZE_CDM_MODULE() {
   DVLOG(1) << __func__;
-#if defined(CLEAR_KEY_CDM_USE_FFMPEG_DECODER) && !defined(COMPONENT_BUILD)
+#if !defined(COMPONENT_BUILD)
   // Non-component builds link a private copy of //base into this loadable
   // module, requiring a module-lifetime AtExitManager for base singletons.
   static base::NoDestructor<base::AtExitManager> exit_manager;
-#endif  // defined(CLEAR_KEY_CDM_USE_FFMPEG_DECODER) &&
-        // !defined(COMPONENT_BUILD)
+#endif  // !defined(COMPONENT_BUILD)
   media::InitializeMediaLibrary();
   g_is_cdm_module_initialized = true;
 }
@@ -656,18 +656,18 @@ cdm::Status ClearKeyCdm::InitializeVideoDecoder(
 
 void ClearKeyCdm::ResetDecoder(cdm::StreamType decoder_type) {
   DVLOG(1) << __func__;
-#if defined(CLEAR_KEY_CDM_USE_FFMPEG_DECODER)
   switch (decoder_type) {
     case cdm::kStreamTypeVideo:
       video_decoder_->Reset();
       break;
     case cdm::kStreamTypeAudio:
+#if defined(CLEAR_KEY_CDM_USE_FFMPEG_DECODER)
       audio_decoder_->Reset();
+#endif
       break;
     default:
       NOTREACHED() << "ResetDecoder(): invalid cdm::StreamType";
   }
-#endif  // CLEAR_KEY_CDM_USE_FFMPEG_DECODER
 }
 
 void ClearKeyCdm::DeinitializeDecoder(cdm::StreamType decoder_type) {
@@ -713,18 +713,6 @@ cdm::Status ClearKeyCdm::DecryptAndDecodeSamples(
     cdm::AudioFrames* audio_frames) {
   DVLOG(1) << __func__;
 
-  // Trigger a crash on purpose for testing purpose.
-  // Only do this after a session has been created since the test also checks
-  // that the session is properly closed. Use
-  // TerminateCurrentProcessImmediately() to avoid Crashpad dump stalls and
-  // Windows fatal error dialogs.
-  if (!last_session_id_.empty() &&
-      key_system_ == kExternalClearKeyCrashKeySystem) {
-    DVLOG(1) << "Terminating process in decrypt-and-decode with crash key "
-                "system.";
-    base::Process::TerminateCurrentProcessImmediately(1);
-  }
-
   scoped_refptr<DecoderBuffer> buffer;
   cdm::Status status = DecryptToMediaDecoderBuffer(encrypted_buffer, &buffer);
 
@@ -744,7 +732,7 @@ cdm::Status ClearKeyCdm::DecryptAndDecodeSamples(
 
   return audio_decoder_->DecodeBuffer(data, size, timestamp, audio_frames);
 #else
-  return cdm::kSuccess;
+  return cdm::kDecodeError;
 #endif  // CLEAR_KEY_CDM_USE_FFMPEG_DECODER
 }
 
@@ -776,6 +764,16 @@ cdm::Status ClearKeyCdm::DecryptToMediaDecoderBuffer(
     const cdm::InputBuffer_2& encrypted_buffer,
     scoped_refptr<DecoderBuffer>* decrypted_buffer) {
   CHECK(decrypted_buffer);
+
+  // Trigger a crash on purpose for testing. Only do this after a session has
+  // been created since the test also checks that the session is properly
+  // closed. Use TerminateCurrentProcessImmediately() to avoid Crashpad dump
+  // stalls and Windows fatal error dialogs.
+  if (!last_session_id_.empty() &&
+      key_system_ == kExternalClearKeyCrashKeySystem) {
+    DVLOG(1) << "Terminating process with crash key system.";
+    base::Process::TerminateCurrentProcessImmediately(1);
+  }
 
   scoped_refptr<DecoderBuffer> buffer = DecoderBufferFrom(encrypted_buffer);
 
