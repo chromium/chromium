@@ -112,6 +112,7 @@
 
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/mac_window_util.h"
+#include "chrome/browser/ui/webui/cr_components/searchbox/cached_screen_session_store.h"
 #endif
 
 namespace omnibox_everywhere {
@@ -540,6 +541,11 @@ void OmniboxEverywhereUIManager::EnsureContentsWrapperInitialized(
     views::WebContentsSetBackgroundColor::CreateForWebContentsWithColor(
         web_contents(), SK_ColorTRANSPARENT);
     OmniboxPopupWebContentsHelper::CreateForWebContents(web_contents());
+#if BUILDFLAG(IS_MAC)
+    // Caches the sessions of the screens that the user picks in the native
+    // screen capture picker, which is only used on macOS.
+    CachedScreenSessionStore::CreateForWebContents(web_contents());
+#endif
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     // Set ViewType::kComponent so `ChromeSpeechRecognitionManagerDelegate`
     // allows speech recognition in `CheckRenderFrameType()`.

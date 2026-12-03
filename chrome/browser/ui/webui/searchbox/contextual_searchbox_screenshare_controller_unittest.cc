@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/webui/cr_components/searchbox/contextual_searchbox_screenshare_controller.h"
 
+#include <stdint.h>
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -24,6 +26,7 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "content/public/browser/desktop_capture.h"
 #include "content/public/browser/desktop_media_id.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/desktop_capture_test_utils.h"
 #include "media/base/media_switches.h"
@@ -39,6 +42,8 @@
 
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
+#include "chrome/browser/ui/webui/cr_components/searchbox/cached_screen_session_store.h"
+#include "third_party/skia/include/core/SkColor.h"
 #endif
 
 namespace {
@@ -1072,5 +1077,240 @@ TEST_F(ContextualSearchboxScreenshareControllerTest,
 
   EXPECT_TRUE(future.Get().has_value());
   EXPECT_EQ(*future.Get(), expected_token);
+}
+
+namespace {
+
+constexpr content::DesktopMediaID::Id kPickedSessionId = 1;
+constexpr content::DesktopMediaID::Id kOtherPickedSessionId = 2;
+constexpr int64_t kPickedDisplayId = 42;
+
+SkBitmap CreateTestBitmap(int width, int height) {
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(width, height);
+  bitmap.eraseColor(SK_ColorRED);
+  return bitmap;
+}
+
+// Returns the id that the controller uses for a screen that was picked in the
+// native picker as the session `session_id`.
+content::DesktopMediaID NativePickerScreen(
+    content::DesktopMediaID::Id session_id) {
+  content::DesktopMediaID media_id(content::DesktopMediaID::TYPE_SCREEN,
+                                   session_id);
+  media_id.id_type = content::DesktopMediaID::IdType::kNativePickerSession;
+  return media_id;
+}
+
+}  // namespace
+
+// Tests that the session of a screen that the user picks in the native picker
+// is retained in the `CachedScreenSessionStore` of the `WebContents`.
+class ContextualSearchboxScreenshareControllerSessionCacheTest
+    : public ContextualSearchboxScreenshareControllerTest {
+ public:
+  void SetUp() override {
+    ContextualSearchboxScreenshareControllerTest::SetUp();
+    if (base::mac::MacOSVersion() < 26'04'00) {
+      GTEST_SKIP() << "Native picker only enabled on macOS 26.4+";
+    }
+    native_picker_features_.InitWithFeatures(
+        /*enabled_features=*/{media::kUseSCContentSharingPicker,
+                              kOmniboxEverywhereNativeScreenPicker},
+        /*disabled_features=*/{});
+    SetupScreenshotUploadConfig();
+    CachedScreenSessionStore::CreateForWebContents(web_contents());
+    ON_CALL(host(), UploadScreenshot)
+        .WillByDefault(
+            [this](std::string file_name, std::string mime_type,
+                   mojo_base::BigBuffer file_bytes,
+                   std::optional<lens::ImageEncodingOptions> image_options,
+                   MockScreenshareHost::AddFileContextCallback callback) {
+              uploaded_screenshot_ = gfx::PNGCodec::Decode(file_bytes);
+              std::move(callback).Run(base::UnguessableToken::Create());
+            });
+  }
+
+  void TearDown() override {
+    native_picker_features_.Reset();
+    ContextualSearchboxScreenshareControllerTest::TearDown();
+  }
+
+  CachedScreenSessionStore* store() {
+    return CachedScreenSessionStore::FromWebContents(web_contents());
+  }
+
+  // Has the user pick the screen `display_id` in the native picker, as the
+  // session `session_id`, for an "Entire screen" request of
+  // `screenshare_controller`. Returns what the request completed with.
+  std::optional<base::UnguessableToken> PickScreen(
+      ContextualSearchboxScreenshareController& screenshare_controller,
+      content::DesktopMediaID::Id session_id,
+      int64_t display_id) {
+    ScopedNativePickerForTesting scoped_picker(
+        ScopedNativePickerForTesting::Action::kSelectSource, session_id,
+        webrtc::DesktopCapturer::Source{session_id, "Mock Screen", display_id});
+    base::test::TestFuture<const std::optional<base::UnguessableToken>&> future;
+    screenshare_controller.StartScreenshare(/*prefer_entire_screen=*/true,
+                                            future.GetCallback());
+    return future.Get();
+  }
+
+ protected:
+  // Makes `RetainNativeScreenCaptureSession()` hand out fake sessions, and
+  // records which sessions were retained and released.
+  content::desktop_capture::
+      ScopedRetainedNativeScreenCaptureSessionFactoryForTesting
+          session_factory_;
+  // The screenshot that was last uploaded to the host.
+  SkBitmap uploaded_screenshot_;
+
+ private:
+  base::test::ScopedFeatureList native_picker_features_;
+};
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       PickedScreenIsRetainedAndCapturedThroughSession) {
+  session_factory_.SetCaptureResult(kPickedSessionId, CreateTestBitmap(40, 30));
+
+  EXPECT_TRUE(
+      PickScreen(controller(), kPickedSessionId, kPickedDisplayId).has_value());
+
+  ASSERT_EQ(session_factory_.retain_calls().size(), 1u);
+  EXPECT_EQ(session_factory_.retain_calls()[0].source,
+            NativePickerScreen(kPickedSessionId));
+  EXPECT_THAT(store()->GetCachedDisplayIds(),
+              testing::ElementsAre(kPickedDisplayId));
+  // The uploaded screenshot is the one that the retained session captured.
+  EXPECT_EQ(uploaded_screenshot_.width(), 40);
+  EXPECT_EQ(uploaded_screenshot_.height(), 30);
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       RegionCaptureRetainsPickedScreen) {
+  session_factory_.SetCaptureResult(kPickedSessionId, CreateTestBitmap(40, 30));
+  EXPECT_CALL(delegate(), ShowRegionSelectOverlay)
+      .WillOnce([](const SkBitmap& screenshot,
+                   const ContextualSearchboxScreenshareController::
+                       RegionCaptureSource& source,
+                   ContextualSearchboxScreenshareController::Delegate::
+                       RegionSelectedCallback callback) {
+        // The overlay shows the screenshot that the retained session captured.
+        EXPECT_EQ(screenshot.width(), 40);
+        EXPECT_EQ(screenshot.height(), 30);
+        EXPECT_EQ(source.display_id, kPickedDisplayId);
+        std::move(callback).Run(screenshot);
+      });
+  ScopedNativePickerForTesting scoped_picker(
+      ScopedNativePickerForTesting::Action::kSelectSource, kPickedSessionId,
+      webrtc::DesktopCapturer::Source{kPickedSessionId, "Mock Screen",
+                                      kPickedDisplayId});
+
+  base::test::TestFuture<const std::optional<base::UnguessableToken>&> future;
+  controller().CaptureRegionScreenshot(future.GetCallback());
+
+  EXPECT_TRUE(future.Get().has_value());
+  ASSERT_EQ(session_factory_.retain_calls().size(), 1u);
+  EXPECT_EQ(session_factory_.retain_calls()[0].source,
+            NativePickerScreen(kPickedSessionId));
+  EXPECT_THAT(store()->GetCachedDisplayIds(),
+              testing::ElementsAre(kPickedDisplayId));
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       PickedWindowIsNotRetained) {
+  content::desktop_capture::ScopedDesktopCapturerForTesting scoped_capturer(
+      std::make_unique<FakeDesktopCapturer>());
+  // The picked window is on a known display, but only screens are retained.
+  ScopedNativePickerForTesting scoped_picker(
+      ScopedNativePickerForTesting::Action::kSelectSource, kPickedSessionId,
+      webrtc::DesktopCapturer::Source{kPickedSessionId, "Mock Window",
+                                      kPickedDisplayId});
+
+  base::test::TestFuture<const std::optional<base::UnguessableToken>&> future;
+  controller().StartScreenshare(/*prefer_entire_screen=*/false,
+                                future.GetCallback());
+
+  EXPECT_TRUE(future.Get().has_value());
+  EXPECT_TRUE(session_factory_.retain_calls().empty());
+  EXPECT_THAT(store()->GetCachedDisplayIds(), testing::IsEmpty());
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       PickingCachedDisplayReplacesItsSession) {
+  ASSERT_TRUE(
+      PickScreen(controller(), kPickedSessionId, kPickedDisplayId).has_value());
+  ASSERT_TRUE(PickScreen(controller(), kOtherPickedSessionId, kPickedDisplayId)
+                  .has_value());
+
+  EXPECT_EQ(session_factory_.retain_calls().size(), 2u);
+  // Retaining the second session released the first one.
+  EXPECT_THAT(session_factory_.released_session_ids(),
+              testing::ElementsAre(kPickedSessionId));
+  EXPECT_THAT(store()->GetCachedDisplayIds(),
+              testing::ElementsAre(kPickedDisplayId));
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       UnavailableRetentionCapturesWithoutSession) {
+  session_factory_.set_retention_available(false);
+  content::desktop_capture::ScopedDesktopCapturerForTesting scoped_capturer(
+      std::make_unique<FakeDesktopCapturer>(webrtc::DesktopSize(50, 30)));
+
+  EXPECT_TRUE(
+      PickScreen(controller(), kPickedSessionId, kPickedDisplayId).has_value());
+
+  // Retaining the session was attempted, but the desktop capturer took the
+  // screenshot.
+  EXPECT_EQ(session_factory_.retain_calls().size(), 1u);
+  EXPECT_THAT(store()->GetCachedDisplayIds(), testing::IsEmpty());
+  EXPECT_EQ(uploaded_screenshot_.width(), 50);
+  EXPECT_EQ(uploaded_screenshot_.height(), 30);
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       MissingStoreCapturesWithoutSession) {
+  web_contents()->RemoveUserData(CachedScreenSessionStore::UserDataKey());
+  content::desktop_capture::ScopedDesktopCapturerForTesting scoped_capturer(
+      std::make_unique<FakeDesktopCapturer>(webrtc::DesktopSize(50, 30)));
+
+  EXPECT_TRUE(
+      PickScreen(controller(), kPickedSessionId, kPickedDisplayId).has_value());
+
+  EXPECT_TRUE(session_factory_.retain_calls().empty());
+  EXPECT_EQ(uploaded_screenshot_.width(), 50);
+  EXPECT_EQ(uploaded_screenshot_.height(), 30);
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       ControllersOfOneWebContentsShareStore) {
+  ASSERT_TRUE(
+      PickScreen(controller(), kPickedSessionId, kPickedDisplayId).has_value());
+
+  ContextualSearchboxScreenshareController other_controller(
+      web_contents(), &host(), &delegate());
+  ASSERT_TRUE(
+      PickScreen(other_controller, kOtherPickedSessionId, kPickedDisplayId)
+          .has_value());
+
+  // The second controller replaced the session that the first one cached.
+  EXPECT_THAT(session_factory_.released_session_ids(),
+              testing::ElementsAre(kPickedSessionId));
+  EXPECT_THAT(store()->GetCachedDisplayIds(),
+              testing::ElementsAre(kPickedDisplayId));
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       FailedCaptureEvictsSession) {
+  // An empty bitmap stands for a session that can no longer be captured.
+  session_factory_.SetCaptureResult(kPickedSessionId, SkBitmap());
+
+  EXPECT_FALSE(
+      PickScreen(controller(), kPickedSessionId, kPickedDisplayId).has_value());
+
+  EXPECT_EQ(session_factory_.retain_calls().size(), 1u);
+  EXPECT_THAT(session_factory_.released_session_ids(),
+              testing::ElementsAre(kPickedSessionId));
+  EXPECT_THAT(store()->GetCachedDisplayIds(), testing::IsEmpty());
 }
 #endif

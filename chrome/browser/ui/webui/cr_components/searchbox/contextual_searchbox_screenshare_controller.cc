@@ -25,6 +25,7 @@
 #include "chrome/browser/media/webrtc/desktop_media_picker_controller.h"
 #include "chrome/browser/media/webrtc/desktop_media_picker_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/webui/cr_components/searchbox/cached_screen_session_store.h"
 #include "chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/grit/branded_strings.h"
@@ -360,6 +361,14 @@ void ContextualSearchboxScreenshareController::OnNativePickerSourceSelected(
     region_source = RegionCaptureSource::ForDisplay(selected_source.display_id);
   }
 
+  if (content::desktop_capture::RetainedNativeScreenCaptureSession* session =
+          TryRetainScreenSession(selected_source.display_id, media_id)) {
+    CaptureAndUploadScreenshotFromCachedSession(
+        *session, selected_source.display_id, std::move(callback),
+        std::move(region_source));
+    return;
+  }
+
   CaptureAndUploadScreenshot(media_id, std::move(callback), region_source);
 }
 
@@ -532,6 +541,42 @@ void ContextualSearchboxScreenshareController::
   }
 }
 
+void ContextualSearchboxScreenshareController::
+    CaptureAndUploadScreenshotFromCachedSession(
+        content::desktop_capture::RetainedNativeScreenCaptureSession& session,
+        int64_t display_id,
+        StartScreenshareCallback callback,
+        std::optional<RegionCaptureSource> region_capture_source) {
+  is_capturing_ = true;
+  auto safe_callback = mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+      std::move(callback), std::nullopt);
+  active_screenshot_request_ = session.CaptureScreenshot(base::BindOnce(
+      &ContextualSearchboxScreenshareController::
+          OnCachedSessionScreenshotCaptured,
+      weak_ptr_factory_.GetWeakPtr(), display_id, std::move(safe_callback),
+      std::move(region_capture_source)));
+  if (!active_screenshot_request_) {
+    // A session that cannot start a capture is of no further use.
+    EvictCachedScreenSession(display_id);
+    NotifyScreensharePickerClosed();
+    is_capturing_ = false;
+  }
+}
+
+void ContextualSearchboxScreenshareController::
+    OnCachedSessionScreenshotCaptured(
+        int64_t display_id,
+        StartScreenshareCallback callback,
+        std::optional<RegionCaptureSource> region_capture_source,
+        const SkBitmap& bitmap) {
+  if (bitmap.empty()) {
+    // An empty bitmap means that the session can no longer be captured.
+    EvictCachedScreenSession(display_id);
+  }
+  OnScreenshotCaptured(std::move(callback), std::move(region_capture_source),
+                       bitmap);
+}
+
 void ContextualSearchboxScreenshareController::OnScreenshotCaptured(
     StartScreenshareCallback callback,
     std::optional<RegionCaptureSource> region_capture_source,
@@ -657,5 +702,33 @@ bool ContextualSearchboxScreenshareController::IsScreenshareInProgress() const {
   return screenshare_picker_controller_ || is_capturing_ ||
          is_native_picker_open_ || is_region_overlay_open_ ||
          pending_screenshare_callback_;
+}
+
+CachedScreenSessionStore*
+ContextualSearchboxScreenshareController::GetCachedScreenSessionStore() {
+  return web_contents_
+             ? CachedScreenSessionStore::FromWebContents(web_contents_)
+             : nullptr;
+}
+
+content::desktop_capture::RetainedNativeScreenCaptureSession*
+ContextualSearchboxScreenshareController::TryRetainScreenSession(
+    int64_t display_id,
+    const content::DesktopMediaID& media_id) {
+  // Retain the session of a picked screen, which keeps the screen available
+  // for later screenshots. Window sessions are not retained.
+  if (media_id.type != content::DesktopMediaID::TYPE_SCREEN ||
+      display_id == webrtc::kInvalidDisplayId) {
+    return nullptr;
+  }
+  CachedScreenSessionStore* store = GetCachedScreenSessionStore();
+  return store ? store->Retain(display_id, media_id) : nullptr;
+}
+
+void ContextualSearchboxScreenshareController::EvictCachedScreenSession(
+    int64_t display_id) {
+  if (CachedScreenSessionStore* store = GetCachedScreenSessionStore()) {
+    store->Evict(display_id);
+  }
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
