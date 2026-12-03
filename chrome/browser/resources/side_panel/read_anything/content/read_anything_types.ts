@@ -5,7 +5,7 @@
 import type {AnchorAlignment} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {ChromeEvent} from '/tools/typescript/definitions/chrome_event.js';
 
-import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
+import {LineFocus} from '../read_anything_webui_enums.mojom-webui.js';
 
 // Helper that implements ChromeEvent to manage and dispatch events from C++
 // backend callbacks (e.g. chrome.readingMode) to registered TypeScript
@@ -105,55 +105,52 @@ export class LineFocusStyle {
 }
 
 interface LineFocusValue {
-  value: number;
+  value: LineFocus;
   style: LineFocusStyle;
   movement: LineFocusMovement;
 }
 
-export const getLineFocusValues = (): Record<number, LineFocusValue> => {
-  const visualBrowserProxy = VisualBrowserProxyImpl.getInstance();
-  return {
-    [visualBrowserProxy.getLineFocusSmallCursorWindow()]: {
-      value: visualBrowserProxy.getLineFocusSmallCursorWindow(),
-      style: LineFocusStyle.SMALL_WINDOW,
-      movement: LineFocusMovement.CURSOR,
-    },
-    [visualBrowserProxy.getLineFocusSmallStaticWindow()]: {
-      value: visualBrowserProxy.getLineFocusSmallStaticWindow(),
-      style: LineFocusStyle.SMALL_WINDOW,
-      movement: LineFocusMovement.STATIC,
-    },
-    [visualBrowserProxy.getLineFocusMediumCursorWindow()]: {
-      value: visualBrowserProxy.getLineFocusMediumCursorWindow(),
-      style: LineFocusStyle.MEDIUM_WINDOW,
-      movement: LineFocusMovement.CURSOR,
-    },
-    [visualBrowserProxy.getLineFocusMediumStaticWindow()]: {
-      value: visualBrowserProxy.getLineFocusMediumStaticWindow(),
-      style: LineFocusStyle.MEDIUM_WINDOW,
-      movement: LineFocusMovement.STATIC,
-    },
-    [visualBrowserProxy.getLineFocusLargeCursorWindow()]: {
-      value: visualBrowserProxy.getLineFocusLargeCursorWindow(),
-      style: LineFocusStyle.LARGE_WINDOW,
-      movement: LineFocusMovement.CURSOR,
-    },
-    [visualBrowserProxy.getLineFocusLargeStaticWindow()]: {
-      value: visualBrowserProxy.getLineFocusLargeStaticWindow(),
-      style: LineFocusStyle.LARGE_WINDOW,
-      movement: LineFocusMovement.STATIC,
-    },
-    [visualBrowserProxy.getLineFocusCursorLine()]: {
-      value: visualBrowserProxy.getLineFocusCursorLine(),
-      style: LineFocusStyle.UNDERLINE,
-      movement: LineFocusMovement.CURSOR,
-    },
-    [visualBrowserProxy.getLineFocusStaticLine()]: {
-      value: visualBrowserProxy.getLineFocusStaticLine(),
-      style: LineFocusStyle.UNDERLINE,
-      movement: LineFocusMovement.STATIC,
-    },
-  };
+export const LINE_FOCUS_VALUES: Record<number, LineFocusValue> = {
+  [LineFocus.kSmallCursorWindow]: {
+    value: LineFocus.kSmallCursorWindow,
+    style: LineFocusStyle.SMALL_WINDOW,
+    movement: LineFocusMovement.CURSOR,
+  },
+  [LineFocus.kSmallStaticWindow]: {
+    value: LineFocus.kSmallStaticWindow,
+    style: LineFocusStyle.SMALL_WINDOW,
+    movement: LineFocusMovement.STATIC,
+  },
+  [LineFocus.kMediumCursorWindow]: {
+    value: LineFocus.kMediumCursorWindow,
+    style: LineFocusStyle.MEDIUM_WINDOW,
+    movement: LineFocusMovement.CURSOR,
+  },
+  [LineFocus.kMediumStaticWindow]: {
+    value: LineFocus.kMediumStaticWindow,
+    style: LineFocusStyle.MEDIUM_WINDOW,
+    movement: LineFocusMovement.STATIC,
+  },
+  [LineFocus.kLargeCursorWindow]: {
+    value: LineFocus.kLargeCursorWindow,
+    style: LineFocusStyle.LARGE_WINDOW,
+    movement: LineFocusMovement.CURSOR,
+  },
+  [LineFocus.kLargeStaticWindow]: {
+    value: LineFocus.kLargeStaticWindow,
+    style: LineFocusStyle.LARGE_WINDOW,
+    movement: LineFocusMovement.STATIC,
+  },
+  [LineFocus.kLineCursor]: {
+    value: LineFocus.kLineCursor,
+    style: LineFocusStyle.UNDERLINE,
+    movement: LineFocusMovement.CURSOR,
+  },
+  [LineFocus.kLineStatic]: {
+    value: LineFocus.kLineStatic,
+    style: LineFocusStyle.UNDERLINE,
+    movement: LineFocusMovement.STATIC,
+  },
 };
 
 // Events emitted from the toolbar to the app

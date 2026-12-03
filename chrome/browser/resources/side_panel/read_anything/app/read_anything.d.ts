@@ -93,17 +93,6 @@ declare namespace chrome {
     let contentFinishedStopSource: number;
     let unexpectedUpdateContentStopSource: number;
 
-    // Enum values for line focus modes.
-    let lineFocusOff: number;
-    let lineFocusSmallStaticWindow: number;
-    let lineFocusMediumStaticWindow: number;
-    let lineFocusLargeStaticWindow: number;
-    let lineFocusSmallCursorWindow: number;
-    let lineFocusMediumCursorWindow: number;
-    let lineFocusLargeCursorWindow: number;
-    let lineFocusStaticLine: number;
-    let lineFocusCursorLine: number;
-
     // Whether the Improved Read Aloud feature flag is enabled.
     let isImprovedReadAloudEnabled: boolean;
 

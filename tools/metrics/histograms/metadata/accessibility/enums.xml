@@ -2346,7 +2346,7 @@ Unknown properties are collapsed to zero. -->
   <int value="11" label="Large Cursor Window"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/common/read_anything/read_anything.mojom:LineFocus) -->
+<!-- LINT.ThenChange(//chrome/common/read_anything/read_anything_webui_enums.mojom:LineFocus) -->
 
 <!-- LINT.IfChange(ReadAnythingLineSpacing) -->
 

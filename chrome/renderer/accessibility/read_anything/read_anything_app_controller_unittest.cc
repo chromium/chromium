@@ -3553,6 +3553,20 @@ TEST_F(ReadAnythingAppControllerTest,
   ASSERT_FALSE(controller().IsLineFocusOn());
 }
 
+TEST_F(ReadAnythingAppControllerTest, OnLineFocusChanged_InvalidValue_Ignored) {
+  EXPECT_CALL(page_handler_, OnLineFocusChanged).Times(0);
+
+  // Removed gap values (1..3) and out-of-range values should be rejected.
+  const int valid =
+      std::to_underlying(read_anything::mojom::LineFocus::kLineCursor);
+  controller().OnLineFocusChanged(1, valid);
+  controller().OnLineFocusChanged(valid, 2);
+  controller().OnLineFocusChanged(
+      -1, std::to_underlying(read_anything::mojom::LineFocus::kMaxValue) + 1);
+
+  EXPECT_FALSE(controller().IsLineFocusOn());
+}
+
 TEST_F(ReadAnythingAppControllerTest, SetLanguageCode_UpdatesModelLanguage) {
   controller().SetLanguageForTesting("es");
   ASSERT_EQ(controller().GetLanguageCodeForSpeech(), "es");

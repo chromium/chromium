@@ -60,15 +60,6 @@ export interface VisualBrowserProxy {
 
   isLineFocusOn(): boolean;
   getLastNonDisabledLineFocus(): number;
-  getLineFocusOff(): number;
-  getLineFocusSmallStaticWindow(): number;
-  getLineFocusMediumStaticWindow(): number;
-  getLineFocusLargeStaticWindow(): number;
-  getLineFocusSmallCursorWindow(): number;
-  getLineFocusMediumCursorWindow(): number;
-  getLineFocusLargeCursorWindow(): number;
-  getLineFocusStaticLine(): number;
-  getLineFocusCursorLine(): number;
 
   onFontChange(font: string): void;
   onLineSpacingChange(value: number): void;
@@ -209,42 +200,6 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
 
   requestImageData(nodeId: number): void {
     chrome.readingMode.requestImageData(nodeId);
-  }
-
-  getLineFocusOff(): number {
-    return chrome.readingMode.lineFocusOff;
-  }
-
-  getLineFocusSmallStaticWindow(): number {
-    return chrome.readingMode.lineFocusSmallStaticWindow;
-  }
-
-  getLineFocusMediumStaticWindow(): number {
-    return chrome.readingMode.lineFocusMediumStaticWindow;
-  }
-
-  getLineFocusLargeStaticWindow(): number {
-    return chrome.readingMode.lineFocusLargeStaticWindow;
-  }
-
-  getLineFocusSmallCursorWindow(): number {
-    return chrome.readingMode.lineFocusSmallCursorWindow;
-  }
-
-  getLineFocusMediumCursorWindow(): number {
-    return chrome.readingMode.lineFocusMediumCursorWindow;
-  }
-
-  getLineFocusLargeCursorWindow(): number {
-    return chrome.readingMode.lineFocusLargeCursorWindow;
-  }
-
-  getLineFocusStaticLine(): number {
-    return chrome.readingMode.lineFocusStaticLine;
-  }
-
-  getLineFocusCursorLine(): number {
-    return chrome.readingMode.lineFocusCursorLine;
   }
 
   onFontChange(font: string): void {

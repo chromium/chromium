@@ -1389,23 +1389,6 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
       .SetProperty<
           &ReadAnythingAppController::UnexpectedUpdateContentStopSource>(
           "unexpectedUpdateContentStopSource")
-      .SetProperty<&ReadAnythingAppController::LineFocusOff>("lineFocusOff")
-      .SetProperty<&ReadAnythingAppController::LineFocusSmallStaticWindow>(
-          "lineFocusSmallStaticWindow")
-      .SetProperty<&ReadAnythingAppController::LineFocusMediumStaticWindow>(
-          "lineFocusMediumStaticWindow")
-      .SetProperty<&ReadAnythingAppController::LineFocusLargeStaticWindow>(
-          "lineFocusLargeStaticWindow")
-      .SetProperty<&ReadAnythingAppController::LineFocusSmallCursorWindow>(
-          "lineFocusSmallCursorWindow")
-      .SetProperty<&ReadAnythingAppController::LineFocusMediumCursorWindow>(
-          "lineFocusMediumCursorWindow")
-      .SetProperty<&ReadAnythingAppController::LineFocusLargeCursorWindow>(
-          "lineFocusLargeCursorWindow")
-      .SetProperty<&ReadAnythingAppController::LineFocusStaticLine>(
-          "lineFocusStaticLine")
-      .SetProperty<&ReadAnythingAppController::LineFocusCursorLine>(
-          "lineFocusCursorLine")
       .SetProperty<&ReadAnythingAppController::MaxLineWidth>("maxLineWidth")
       .SetProperty<&ReadAnythingAppController::WebUiOwner>(
           "activePresentationState")
@@ -1743,48 +1726,6 @@ int ReadAnythingAppController::ContentFinishedStopSource() const {
 int ReadAnythingAppController::UnexpectedUpdateContentStopSource() const {
   return std::to_underlying(
       ReadAloudAppModel::ReadAloudStopSource::kUnexpectedUpdateContent);
-}
-
-int ReadAnythingAppController::LineFocusOff() const {
-  return std::to_underlying(read_anything::mojom::LineFocus::kOff);
-}
-
-int ReadAnythingAppController::LineFocusSmallStaticWindow() const {
-  return std::to_underlying(
-      read_anything::mojom::LineFocus::kSmallStaticWindow);
-}
-
-int ReadAnythingAppController::LineFocusMediumStaticWindow() const {
-  return std::to_underlying(
-      read_anything::mojom::LineFocus::kMediumStaticWindow);
-}
-
-int ReadAnythingAppController::LineFocusLargeStaticWindow() const {
-  return std::to_underlying(
-      read_anything::mojom::LineFocus::kLargeStaticWindow);
-}
-
-int ReadAnythingAppController::LineFocusSmallCursorWindow() const {
-  return std::to_underlying(
-      read_anything::mojom::LineFocus::kSmallCursorWindow);
-}
-
-int ReadAnythingAppController::LineFocusMediumCursorWindow() const {
-  return std::to_underlying(
-      read_anything::mojom::LineFocus::kMediumCursorWindow);
-}
-
-int ReadAnythingAppController::LineFocusLargeCursorWindow() const {
-  return std::to_underlying(
-      read_anything::mojom::LineFocus::kLargeCursorWindow);
-}
-
-int ReadAnythingAppController::LineFocusStaticLine() const {
-  return std::to_underlying(read_anything::mojom::LineFocus::kLineStatic);
-}
-
-int ReadAnythingAppController::LineFocusCursorLine() const {
-  return std::to_underlying(read_anything::mojom::LineFocus::kLineCursor);
 }
 
 int ReadAnythingAppController::MaxLineWidth() const {
@@ -2492,9 +2433,9 @@ void ReadAnythingAppController::OnLineFocusChanged(
     int current_line_focus,
     int last_non_disabled_line_focus) {
   const auto maybe_current =
-      ToEnum<read_anything::mojom::LineFocus>(current_line_focus);
-  const auto maybe_last =
-      ToEnum<read_anything::mojom::LineFocus>(last_non_disabled_line_focus);
+      ToMojomEnum<read_anything::mojom::LineFocus>(current_line_focus);
+  const auto maybe_last = ToMojomEnum<read_anything::mojom::LineFocus>(
+      last_non_disabled_line_focus);
   if (maybe_current && maybe_last) {
     page_handler_->OnLineFocusChanged(maybe_current.value(),
                                       maybe_last.value());

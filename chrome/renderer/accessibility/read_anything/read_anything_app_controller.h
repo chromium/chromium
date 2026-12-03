@@ -250,15 +250,6 @@ class ReadAnythingAppController
   int EngineErrorStopSource() const;
   int ContentFinishedStopSource() const;
   int UnexpectedUpdateContentStopSource() const;
-  int LineFocusOff() const;
-  int LineFocusSmallStaticWindow() const;
-  int LineFocusMediumStaticWindow() const;
-  int LineFocusLargeStaticWindow() const;
-  int LineFocusSmallCursorWindow() const;
-  int LineFocusMediumCursorWindow() const;
-  int LineFocusLargeCursorWindow() const;
-  int LineFocusStaticLine() const;
-  int LineFocusCursorLine() const;
   int MaxLineWidth() const;
   int WebUiOwner() const;
   int InHiddenPresentationState() const;

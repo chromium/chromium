@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {LineFocus} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {OriginalPageMetrics, VisualBrowserProxy} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {FakeChromeEvent} from 'chrome-untrusted://webui-test/fake_chrome_event.js';
 import {TestBrowserProxy} from 'chrome-untrusted://webui-test/test_browser_proxy.js';
@@ -27,17 +28,8 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   distillationTypeScreen2x: number = 0;
   distillationTypeReadability: number = 1;
   lineFocusOn: boolean = false;
-  lineFocusOff: number = 50;
-  lineFocusSmallStaticWindow: number = 51;
-  lineFocusMediumStaticWindow: number = 52;
-  lineFocusLargeStaticWindow: number = 53;
-  lineFocusSmallCursorWindow: number = 54;
-  lineFocusMediumCursorWindow: number = 55;
-  lineFocusLargeCursorWindow: number = 56;
-  lineFocusStaticLine: number = 57;
-  lineFocusCursorLine: number = 58;
-  lineFocusValue: number = 50;
-  lineFocusLastNonDisabledValue: number = 50;
+  lineFocusValue: number = LineFocus.kOff;
+  lineFocusLastNonDisabledValue: number = LineFocus.kOff;
   activePresentationState: number = 1;
   pdf: boolean = false;
   originalPageMetrics: OriginalPageMetrics = {
@@ -75,15 +67,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
       'getLetterSpacingValue',
       'getColorTheme',
       'requestImageData',
-      'getLineFocusOff',
-      'getLineFocusSmallStaticWindow',
-      'getLineFocusMediumStaticWindow',
-      'getLineFocusLargeStaticWindow',
-      'getLineFocusSmallCursorWindow',
-      'getLineFocusMediumCursorWindow',
-      'getLineFocusLargeCursorWindow',
-      'getLineFocusStaticLine',
-      'getLineFocusCursorLine',
       'onFontChange',
       'onLineSpacingChange',
       'onLetterSpacingChange',
@@ -191,51 +174,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   requestImageData(nodeId: number): void {
     this.methodCalled('requestImageData', nodeId);
     this.fetchedImages.push(nodeId);
-  }
-
-  getLineFocusOff(): number {
-    this.methodCalled('getLineFocusOff');
-    return this.lineFocusOff;
-  }
-
-  getLineFocusSmallStaticWindow(): number {
-    this.methodCalled('getLineFocusSmallStaticWindow');
-    return this.lineFocusSmallStaticWindow;
-  }
-
-  getLineFocusMediumStaticWindow(): number {
-    this.methodCalled('getLineFocusMediumStaticWindow');
-    return this.lineFocusMediumStaticWindow;
-  }
-
-  getLineFocusLargeStaticWindow(): number {
-    this.methodCalled('getLineFocusLargeStaticWindow');
-    return this.lineFocusLargeStaticWindow;
-  }
-
-  getLineFocusSmallCursorWindow(): number {
-    this.methodCalled('getLineFocusSmallCursorWindow');
-    return this.lineFocusSmallCursorWindow;
-  }
-
-  getLineFocusMediumCursorWindow(): number {
-    this.methodCalled('getLineFocusMediumCursorWindow');
-    return this.lineFocusMediumCursorWindow;
-  }
-
-  getLineFocusLargeCursorWindow(): number {
-    this.methodCalled('getLineFocusLargeCursorWindow');
-    return this.lineFocusLargeCursorWindow;
-  }
-
-  getLineFocusStaticLine(): number {
-    this.methodCalled('getLineFocusStaticLine');
-    return this.lineFocusStaticLine;
-  }
-
-  getLineFocusCursorLine(): number {
-    this.methodCalled('getLineFocusCursorLine');
-    return this.lineFocusCursorLine;
   }
 
   onFontChange(font: string): void {
