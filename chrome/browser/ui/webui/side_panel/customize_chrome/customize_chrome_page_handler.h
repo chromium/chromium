@@ -163,6 +163,7 @@ class CustomizeChromePageHandler
 
  private:
   void MaybeDisableExtensionOverridingNtp();
+  void NotifyCustomizationApplied();
   void LogEvent(NTPLoggingEventType event);
   void UpdatePrefAndLogEvent(const char* pref_name,
                              bool new_value,

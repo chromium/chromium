@@ -10,6 +10,9 @@
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/search/ntp_features.h"
 #include "extensions/browser/disable_reason.h"
@@ -56,6 +59,18 @@ void MaybeDisableExtensionOverridingNtp(
     extensions::ExtensionRegistrar::Get(browser_context)
         ->DisableExtension(extension_id,
                            {extensions::disable_reason::DISABLE_USER_ACTION});
+  }
+}
+
+void NotifyCustomizationApplied(content::WebContents* web_contents) {
+  if (!web_contents) {
+    return;
+  }
+  if (auto* browser = webui::GetBrowserWindowInterface(web_contents)) {
+    if (auto* browser_elements = BrowserElements::From(browser)) {
+      browser_elements->NotifyEvent(
+          kBrowserViewElementId, kCustomizeChromeCustomizationAppliedEventId);
+    }
   }
 }
 

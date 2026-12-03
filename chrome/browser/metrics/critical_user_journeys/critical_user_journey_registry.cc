@@ -149,6 +149,8 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                    CustomizeChromeJourneySteps::kSidePanelShown)
           .AddAnyOf({Branch(kBrowserThemeChangedEventId,
                             CustomizeChromeJourneySteps::kThemeOrColorSelected),
+                     Branch(kCustomizeChromeCustomizationAppliedEventId,
+                            CustomizeChromeJourneySteps::kCustomizationApplied),
                      Branch(kCustomizeChromeClosedEventId,
                             CustomizeChromeJourneySteps::
                                 kSidePanelClosedWithoutCustomization)

@@ -246,6 +246,7 @@ void CustomizeChromePageHandler::SetBackgroundImage(
       image_url, thumbnail_url, attribution_1, attribution_2, attribution_url,
       collection_id);
   MaybeDisableExtensionOverridingNtp();
+  NotifyCustomizationApplied();
 }
 
 void CustomizeChromePageHandler::SetDailyRefreshCollectionId(
@@ -257,6 +258,7 @@ void CustomizeChromePageHandler::SetDailyRefreshCollectionId(
       /* attribution_line_1= */ "", /* attribution_line_2= */ "",
       /* action_url= */ GURL(), collection_id);
   MaybeDisableExtensionOverridingNtp();
+  NotifyCustomizationApplied();
 }
 
 void CustomizeChromePageHandler::GetBackgroundCollections(
@@ -334,6 +336,7 @@ void CustomizeChromePageHandler::RemoveBackgroundImage() {
   if (ntp_custom_background_service_) {
     ntp_custom_background_service_->ResetCustomBackgroundInfo();
     MaybeDisableExtensionOverridingNtp();
+    NotifyCustomizationApplied();
   }
 }
 
@@ -509,6 +512,7 @@ void CustomizeChromePageHandler::SetMostVisitedSettings(
     bool personal_shortcuts_visible) {
   std::set<ntp_tiles::TileType> types_set(types.begin(), types.end());
   std::set<ntp_tiles::TileType> current_tile_types = GetTileTypes();
+  bool changed = false;
 
   // Disable shortcuts auto-removal upon user interaction.
   DisableShortcutsAutoRemoval(profile_);
@@ -519,6 +523,7 @@ void CustomizeChromePageHandler::SetMostVisitedSettings(
     UpdatePrefAndLogEvent(ntp_prefs::kNtpCustomLinksVisible,
                           types_set.contains(ntp_tiles::TileType::kCustomLinks),
                           NTP_CUSTOMIZE_SHORTCUT_TOGGLE_TYPE);
+    changed = true;
   }
 
   if (current_tile_types.contains(ntp_tiles::TileType::kEnterpriseShortcuts) !=
@@ -529,18 +534,25 @@ void CustomizeChromePageHandler::SetMostVisitedSettings(
           ntp_prefs::kNtpEnterpriseShortcutsVisible,
           types_set.contains(ntp_tiles::TileType::kEnterpriseShortcuts),
           NTP_CUSTOMIZE_ENTERPRISE_SHORTCUT_TOGGLE_VISIBILITY);
+      changed = true;
     }
   }
 
   if (IsShortcutsVisible() != visible) {
     UpdatePrefAndLogEvent(ntp_prefs::kNtpShortcutsVisible, visible,
                           NTP_CUSTOMIZE_SHORTCUT_TOGGLE_VISIBILITY);
+    changed = true;
   }
 
   if (IsPersonalShortcutsVisible() != personal_shortcuts_visible) {
     UpdatePrefAndLogEvent(ntp_prefs::kNtpPersonalShortcutsVisible,
                           personal_shortcuts_visible,
                           NTP_CUSTOMIZE_PERSONAL_SHORTCUT_TOGGLE_VISIBILITY);
+    changed = true;
+  }
+
+  if (changed) {
+    NotifyCustomizationApplied();
   }
 }
 
@@ -587,6 +599,7 @@ void CustomizeChromePageHandler::OnBrowserWindowInterfaceChanged() {
 
 void CustomizeChromePageHandler::SetToolChipsVisible(bool visible) {
   profile_->GetPrefs()->SetBoolean(prefs::kNtpToolChipsVisible, visible);
+  NotifyCustomizationApplied();
 }
 
 void CustomizeChromePageHandler::UpdateToolChipsSettings() {
@@ -596,6 +609,7 @@ void CustomizeChromePageHandler::UpdateToolChipsSettings() {
 
 void CustomizeChromePageHandler::SetFooterVisible(bool visible) {
   profile_->GetPrefs()->SetBoolean(prefs::kNtpFooterVisible, visible);
+  NotifyCustomizationApplied();
 }
 
 void CustomizeChromePageHandler::UpdateFooterSettings() {
@@ -632,6 +646,7 @@ void CustomizeChromePageHandler::UpdateFooterSettings() {
 void CustomizeChromePageHandler::SetModulesVisible(bool visible) {
   DisableModuleAutoRemoval(profile_, ntp_modules::kAllModulesId);
   profile_->GetPrefs()->SetBoolean(prefs::kNtpModulesVisible, visible);
+  NotifyCustomizationApplied();
 }
 
 void CustomizeChromePageHandler::SetModuleDisabled(const std::string& module_id,
@@ -646,6 +661,7 @@ void CustomizeChromePageHandler::SetModuleDisabled(const std::string& module_id,
   } else {
     list.EraseValue(base::Value(module_id));
   }
+  NotifyCustomizationApplied();
 }
 
 void CustomizeChromePageHandler::UpdateModulesSettings() {
@@ -714,6 +730,12 @@ void CustomizeChromePageHandler::UpdateNtpManagedByName() {
 void CustomizeChromePageHandler::MaybeDisableExtensionOverridingNtp() {
 #if !BUILDFLAG(IS_ANDROID)
   customize_chrome::MaybeDisableExtensionOverridingNtp(profile_);
+#endif
+}
+
+void CustomizeChromePageHandler::NotifyCustomizationApplied() {
+#if !BUILDFLAG(IS_ANDROID)
+  customize_chrome::NotifyCustomizationApplied(web_contents_);
 #endif
 }
 
@@ -932,6 +954,7 @@ void CustomizeChromePageHandler::FileSelected(const ui::SelectedFileInfo& file,
     profile_->set_last_selected_directory(file.path().DirName());
     ntp_custom_background_service_->SelectLocalBackgroundImage(file.path());
     MaybeDisableExtensionOverridingNtp();
+    NotifyCustomizationApplied();
   }
   select_file_dialog_ = nullptr;
   LogEvent(NTP_BACKGROUND_UPLOAD_DONE);

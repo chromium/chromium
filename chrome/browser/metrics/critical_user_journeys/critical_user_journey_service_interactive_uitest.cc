@@ -405,7 +405,8 @@ class RealCriticalUserJourneyServiceInteractiveTest
     feature_list_.InitWithFeatures(
         {kCriticalUserJourneyService, kViewDownloadedFileJourney,
          kViewDownloadedFileFromAppMenuJourney, kClearBrowsingHistoryJourney,
-         kPrintPreviewJourney, kShareUrlJourney, kSplitViewJourney},
+         kCustomizeChromeJourney, kPrintPreviewJourney, kShareUrlJourney,
+         kSplitViewJourney},
         {});
   }
   ~RealCriticalUserJourneyServiceInteractiveTest() override = default;
@@ -1096,6 +1097,61 @@ IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
   EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_preview; }));
 }
 #endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
+
+IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
+                       CustomizeChromeJourneyCompletesOnNonThemeCustomization) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kCustomizeChromeWebContentsId);
+  const DeepQuery kShowShortcutsToggle = {
+      "customize-chrome-app", "customize-chrome-shortcuts", "#showToggle"};
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
+                                           GURL(chrome::kChromeUINewTabURL)));
+
+  base::HistogramTester histograms;
+  const std::string step_reached = base::StrCat(
+      {GetMetricJourneyPrefix(kCustomizeChromeJourney), ".StepReached"});
+  const std::string result = base::StrCat(
+      {GetMetricJourneyPrefix(kCustomizeChromeJourney), ".Result"});
+
+  RunTestSequence(
+      Do([this]() {
+        chrome::ExecuteCommand(browser(), IDC_SHOW_CUSTOMIZE_CHROME_SIDE_PANEL);
+      }),
+      WaitForShow(kCustomizeChromeSidePanelWebViewElementId),
+      InstrumentNonTabWebView(kCustomizeChromeWebContentsId,
+                              kCustomizeChromeSidePanelWebViewElementId),
+      WaitForElementToRender(kCustomizeChromeWebContentsId,
+                             kShowShortcutsToggle),
+      ExecuteJsAt(kCustomizeChromeWebContentsId, kShowShortcutsToggle,
+                  "el => el.click()"),
+      WaitForEvent(kBrowserViewElementId,
+                   kCustomizeChromeCustomizationAppliedEventId),
+      PressButton(kSidePanelCloseButtonElementId),
+      WaitForHide(kCustomizeChromeSidePanelWebViewElementId));
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return histograms.GetBucketCount(
+               result, CriticalUserJourneySession::JourneyResult::kCompleted) ==
+           1;
+  }));
+
+  histograms.ExpectBucketCount(
+      step_reached,
+      static_cast<int>(CustomizeChromeJourneySteps::kSidePanelShown), 1);
+  histograms.ExpectBucketCount(
+      step_reached,
+      static_cast<int>(CustomizeChromeJourneySteps::kCustomizationApplied), 1);
+  histograms.ExpectUniqueSample(
+      result, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+  histograms.ExpectTotalCount(
+      base::StrCat({GetMetricJourneyPrefix(kCustomizeChromeJourney),
+                    ".Step1ToStep4Duration"}),
+      1);
+  histograms.ExpectTotalCount(
+      base::StrCat({GetMetricJourneyPrefix(kCustomizeChromeJourney),
+                    ".OverallDuration"}),
+      1);
+}
 
 class FocusModeCriticalUserJourneyInteractiveTest
     : public VerticalTabsInteractiveTestMixin<InteractiveBrowserTest> {

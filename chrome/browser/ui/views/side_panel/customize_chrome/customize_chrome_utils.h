@@ -9,7 +9,8 @@
 
 namespace content {
 class BrowserContext;
-}
+class WebContents;
+}  // namespace content
 class Profile;
 
 namespace customize_chrome {
@@ -20,6 +21,10 @@ bool IsWallpaperSearchEnabledForProfile(Profile* profile);
 // Disables the current NTP extension for |browser_context| if there is one.
 void MaybeDisableExtensionOverridingNtp(
     content::BrowserContext* browser_context);
+
+// Notifies the browser window associated with |web_contents| that the user
+// applied a customization in the Customize Chrome side panel.
+void NotifyCustomizationApplied(content::WebContents* web_contents);
 
 }  // namespace customize_chrome
 

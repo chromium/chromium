@@ -167,11 +167,18 @@ source_set("unit_tests") {
     sources = [ "customize_chrome_page_handler_unittest.cc" ]
     deps += [
       "//chrome/browser/search_engines",
+      "//chrome/browser/ui:browser_element_identifiers",
+      "//chrome/browser/ui:test_support",
       "//chrome/browser/ui:ui_features",
+      "//chrome/browser/ui/interaction",
       "//chrome/browser/ui/search",
       "//chrome/browser/ui/select_file_policy",
+      "//chrome/browser/ui/webui:webui_util",
       "//chrome/test/base:testing_browser_process",
       "//components/ntp_tiles:test_support",
+      "//ui/base/interaction",
+      "//ui/base/interaction:test_support",
+      "//ui/base/unowned_user_data",
     ]
   }
 }

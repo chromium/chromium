@@ -249,13 +249,17 @@ class WallpaperSearchHandlerTest : public testing::Test {
     }
   }
 
-  std::unique_ptr<WallpaperSearchHandler> MakeHandler(int64_t session_id) {
+  std::unique_ptr<WallpaperSearchHandler> MakeHandler(
+      int64_t session_id,
+      base::RepeatingClosure on_customization_applied_callback =
+          base::DoNothing()) {
     auto handler = std::make_unique<WallpaperSearchHandler>(
         mojo::PendingReceiver<
             side_panel::customize_chrome::mojom::WallpaperSearchHandler>(),
         mock_client_.BindAndGetRemote(), profile_.get(), &mock_image_decoder_,
         &mock_wallpaper_search_background_manager_, session_id,
-        &mock_wallpaper_search_string_map_);
+        &mock_wallpaper_search_string_map_,
+        std::move(on_customization_applied_callback));
     mock_client_.FlushForTesting();
     return handler;
   }
@@ -2032,4 +2036,50 @@ TEST_F(WallpaperSearchHandlerTest, SetBackgroundToInspirationImage) {
   histogram_tester().ExpectBucketCount(
       "NewTabPage.WallpaperSearch.SessionSetTheme",
       NtpWallpaperSearchThemeType::kHistory, 0);
+}
+
+TEST_F(WallpaperSearchHandlerTest, InvokesCustomizationAppliedCallbackOnApply) {
+  int applied_count = 0;
+  auto handler = MakeHandler(
+      /*session_id=*/123,
+      base::BindLambdaForTesting([&]() { ++applied_count; }));
+
+  // Network error on inspiration download does NOT invoke callback.
+  const std::string kErrorUrl = "https://example.com/error.png";
+  test_url_loader_factory().AddResponse(kErrorUrl, "", net::HTTP_NOT_FOUND);
+  handler->SetBackgroundToInspirationImage(base::Token::CreateRandom(),
+                                           GURL(kErrorUrl));
+  task_environment().RunUntilIdle();
+  EXPECT_EQ(0, applied_count);
+
+  // Successful inspiration decode and apply invokes callback once.
+  base::OnceCallback<void(const gfx::Image&)> decoder_callback;
+  EXPECT_CALL(mock_image_decoder(), DecodeImage(_, _, _, _))
+      .WillOnce(
+          [&decoder_callback](image_fetcher::ImageData image_data,
+                              const gfx::Size& desired_image_frame_size,
+                              data_decoder::DataDecoder* data_decoder,
+                              image_fetcher::ImageDecodedCallback callback) {
+            decoder_callback = std::move(callback);
+          });
+  EXPECT_CALL(mock_wallpaper_search_background_manager(),
+              SelectLocalBackgroundImage(An<const base::Token&>(),
+                                         An<const SkBitmap&>(), An<bool>(),
+                                         An<base::ElapsedTimer>()))
+      .Times(1);
+
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(16, 16);
+  bitmap.eraseColor(SK_ColorBLUE);
+  std::optional<std::vector<uint8_t>> encoded =
+      gfx::PNGCodec::EncodeBGRASkBitmap(bitmap, /*discard_transparency=*/false);
+  const std::string kSuccessUrl = "https://example.com/ok.png";
+  test_url_loader_factory().AddResponse(
+      kSuccessUrl, std::string(base::as_string_view(encoded.value())));
+
+  handler->SetBackgroundToInspirationImage(base::Token::CreateRandom(),
+                                           GURL(kSuccessUrl));
+  task_environment().RunUntilIdle();
+  std::move(decoder_callback).Run(gfx::Image::CreateFrom1xBitmap(bitmap));
+  EXPECT_EQ(1, applied_count);
 }

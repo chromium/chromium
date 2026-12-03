@@ -32,11 +32,15 @@
 #include "chrome/browser/search_engines/template_url_service_factory_test_util.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/search/ntp_user_data_types.h"
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome.mojom.h"
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_section.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/grit/generated_resources.h"
@@ -63,8 +67,12 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_test_util.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/color/color_provider.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
 #include "ui/native_theme/native_theme.h"
@@ -1568,4 +1576,115 @@ TEST_F(CustomizeChromePageHandlerWithTemplateURLServiceTest,
   EXPECT_EQ(std::string(base::UTF16ToUTF8(kThirdPartyShortName)), name);
   EXPECT_EQ(l10n_util::GetStringUTF8(IDS_NTP_MANAGED_BY_SEARCH_ENGINE),
             description);
+}
+
+namespace {
+
+class TestCustomizeChromeBrowserElements : public BrowserElements {
+ public:
+  DECLARE_SAFE_CAST_TARGET()
+  TestCustomizeChromeBrowserElements(BrowserWindowInterface& browser,
+                                     ui::ElementContext element_context)
+      : BrowserElements(browser), element_context_(element_context) {}
+  ui::ElementContext GetContext() override { return element_context_; }
+
+ private:
+  const ui::ElementContext element_context_;
+};
+DEFINE_SAFE_CAST_TARGET(TestCustomizeChromeBrowserElements)
+
+}  // namespace
+
+TEST_F(CustomizeChromePageHandlerTest,
+       EmitsCustomizationAppliedEventOnUserActions) {
+  scoped_feature_list_.InitAndDisableFeature(ntp_features::kNtpFooter);
+
+  ui::UnownedUserDataHost user_data_host;
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser;
+  ON_CALL(mock_browser, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(user_data_host));
+  const ui::ElementContext kTestContext =
+      ui::ElementContext::CreateFakeContextForTesting(1);
+  TestCustomizeChromeBrowserElements browser_elements(mock_browser,
+                                                      kTestContext);
+  ui::test::TestElement browser_view_element(kBrowserViewElementId,
+                                             kTestContext);
+  browser_view_element.Show();
+  webui::SetBrowserWindowInterface(web_contents_.get(), &mock_browser);
+
+  int event_count = 0;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+          kCustomizeChromeCustomizationAppliedEventId, kBrowserViewElementId,
+          kTestContext, base::BindLambdaForTesting([&](ui::TrackedElement*) {
+            ++event_count;
+          }));
+
+  // Background image, daily refresh, and remove background emit.
+  handler().SetBackgroundImage("a1", "a2", GURL("https://example.com/"),
+                               GURL("https://example.com/1"),
+                               GURL("https://example.com/t1"), "collection_id");
+  EXPECT_EQ(1, event_count);
+
+  handler().SetDailyRefreshCollectionId("collection_id");
+  EXPECT_EQ(2, event_count);
+
+  handler().RemoveBackgroundImage();
+  EXPECT_EQ(3, event_count);
+
+  // Shortcuts: changed emits, unchanged no-op does not emit.
+  SetMostVisitedPrefs(/*custom_links_visible=*/false,
+                      /*enterprise_shortcuts_visible=*/false,
+                      /*shortcuts_visible=*/true,
+                      /*personal_shortcuts_visible=*/true);
+  handler().SetMostVisitedSettings({ntp_tiles::TileType::kTopSites},
+                                   /*visible=*/true,
+                                   /*personal_shortcuts_visible=*/true);
+  EXPECT_EQ(3, event_count);
+
+  handler().SetMostVisitedSettings({ntp_tiles::TileType::kCustomLinks},
+                                   /*visible=*/true,
+                                   /*personal_shortcuts_visible=*/true);
+  EXPECT_EQ(4, event_count);
+
+  // Cards (modules), tools, and footer emit.
+  handler().SetModulesVisible(false);
+  EXPECT_EQ(5, event_count);
+
+  handler().SetModuleDisabled("recipe_tasks", true);
+  EXPECT_EQ(6, event_count);
+
+  handler().SetToolChipsVisible(false);
+  EXPECT_EQ(7, event_count);
+
+  handler().SetFooterVisible(false);
+  EXPECT_EQ(8, event_count);
+
+  // Local background upload: cancel does NOT emit, file selection emits.
+  ui::SelectFileDialog::SetFactory(
+      std::make_unique<TestSelectFileDialogFactory>(/*auto_cancel=*/true));
+  base::MockCallback<
+      CustomizeChromePageHandler::ChooseLocalCustomBackgroundCallback>
+      cancel_callback;
+  EXPECT_CALL(cancel_callback, Run(false)).Times(1);
+  handler().ChooseLocalCustomBackground(cancel_callback.Get());
+  EXPECT_EQ(8, event_count);
+
+  ui::SelectFileDialog::SetFactory(
+      std::make_unique<TestSelectFileDialogFactory>(/*auto_cancel=*/false));
+  base::MockCallback<
+      CustomizeChromePageHandler::ChooseLocalCustomBackgroundCallback>
+      select_callback;
+  EXPECT_CALL(select_callback, Run(true)).Times(1);
+  handler().ChooseLocalCustomBackground(select_callback.Get());
+  EXPECT_EQ(9, event_count);
+
+  // Non-customization navigation links and refresh calls do NOT emit.
+  handler().OpenChromeWebStore();
+  handler().UpdateModulesSettings();
+  handler().UpdateMostVisitedSettings();
+  EXPECT_EQ(9, event_count);
+
+  ui::SelectFileDialog::SetFactory(nullptr);
+  webui::SetBrowserWindowInterface(web_contents_.get(), nullptr);
 }

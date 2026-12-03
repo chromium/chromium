@@ -19,6 +19,7 @@
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/side_panel/customize_chrome/customize_chrome_utils.h"
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar.mojom.h"
 #include "chrome/browser/ui/webui/util/image_util.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
@@ -481,6 +482,7 @@ void CustomizeToolbarHandler::PinAction(
                                                pin ? "Pinned" : "Unpinned",
                                                ".ByCustomizeChromeSidePanel"}));
   }
+  customize_chrome::NotifyCustomizationApplied(web_contents_);
 }
 
 void CustomizeToolbarHandler::GetIsCustomized(
@@ -490,6 +492,7 @@ void CustomizeToolbarHandler::GetIsCustomized(
 
 void CustomizeToolbarHandler::ResetToDefault() {
   model_->ResetToDefault();
+  customize_chrome::NotifyCustomizationApplied(web_contents_);
 }
 
 void CustomizeToolbarHandler::OnActionsChanged() {

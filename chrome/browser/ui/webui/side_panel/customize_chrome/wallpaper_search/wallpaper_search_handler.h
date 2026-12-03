@@ -12,6 +12,8 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -73,7 +75,9 @@ class WallpaperSearchHandler
       image_fetcher::ImageDecoder* image_decoder,
       WallpaperSearchBackgroundManager* wallpaper_search_background_manager,
       int64_t session_id,
-      WallpaperSearchStringMap* string_map);
+      WallpaperSearchStringMap* string_map,
+      base::RepeatingClosure on_customization_applied_callback =
+          base::DoNothing());
 
   WallpaperSearchHandler(const WallpaperSearchHandler&) = delete;
   WallpaperSearchHandler& operator=(const WallpaperSearchHandler&) = delete;
@@ -182,6 +186,7 @@ class WallpaperSearchHandler
       wallpaper_search_results_;
   const int64_t session_id_;
   const raw_ref<const WallpaperSearchStringMap> string_map_;
+  base::RepeatingClosure on_customization_applied_callback_;
 #if BUILDFLAG(IS_CHROMEOS)
   bool skip_show_feedback_page_for_testing_ = false;
 #endif  // BUILDFLAG(IS_CHROMEOS)

@@ -53,6 +53,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/native_theme/native_theme.h"
 #else
+#include "base/functional/bind.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
 #include "chrome/browser/ui/views/side_panel/customize_chrome/customize_chrome_utils.h"
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_toolbar/customize_toolbar_handler.h"
@@ -559,7 +560,9 @@ void CustomizeChromeUI::CreateWallpaperSearchHandler(
   wallpaper_search_handler_ = std::make_unique<WallpaperSearchHandler>(
       std::move(handler), std::move(client), profile_, image_decoder_.get(),
       wallpaper_search_background_manager_.get(), id_,
-      wallpaper_search_string_map_.get());
+      wallpaper_search_string_map_.get(),
+      base::BindRepeating(&customize_chrome::NotifyCustomizationApplied,
+                          base::Unretained(web_contents_)));
 }
 
 void CustomizeChromeUI::CreateCustomizeToolbarHandler(

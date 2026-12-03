@@ -882,6 +882,54 @@ TEST_F(CriticalUserJourneyCustomizeChromeTest, CompletesOnThemeChange) {
   EXPECT_EQ(captured_psd[kCujJourneyNameKey], "CustomizeChromeJourney");
 }
 
+TEST_F(CriticalUserJourneyCustomizeChromeTest,
+       CompletesOnCustomizationApplied) {
+  auto* mock_hats = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetForProfile(&profile_, true));
+  SurveyStringData captured_psd;
+  EXPECT_CALL(*mock_hats, LaunchSurvey(kHatsSurveyTriggerCustomizeChromeJourney,
+                                       testing::_, testing::_, testing::_,
+                                       testing::_, testing::_, testing::_))
+      .WillOnce([&captured_psd](const std::string&,
+                                base::OnceClosure success_cb, base::OnceClosure,
+                                const SurveyBitsData&,
+                                const SurveyStringData& psd,
+                                const std::optional<std::string>&,
+                                const HatsService::SurveyOptions&) {
+        captured_psd = psd;
+        std::move(success_cb).Run();
+        return HatsService::LaunchError::kNone;
+      });
+
+  base::HistogramTester histograms;
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
+  ui::test::TestElement side_panel(kCustomizeChromeSidePanelWebViewElementId,
+                                   kTestContext);
+  side_panel.Show();
+  base::RunLoop().RunUntilIdle();
+
+  ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+      &browser_view, kCustomizeChromeCustomizationAppliedEventId);
+  base::RunLoop().RunUntilIdle();
+
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.CustomizeChromeJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.CustomizeChromeJourney.StepReached",
+      static_cast<int>(CustomizeChromeJourneySteps::kSidePanelShown), 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.CustomizeChromeJourney.StepReached",
+      static_cast<int>(CustomizeChromeJourneySteps::kCustomizationApplied), 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.CustomizeChromeJourney.Step1ToStep4Duration", 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.CustomizeChromeJourney.OverallDuration", 1);
+  EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+  EXPECT_EQ(captured_psd[kCujJourneyNameKey], "CustomizeChromeJourney");
+}
+
 TEST_F(CriticalUserJourneyCustomizeChromeTest, DismissalRespectsMinDwell) {
   auto* mock_hats = static_cast<MockHatsService*>(
       HatsServiceFactory::GetForProfile(&profile_, true));
@@ -988,6 +1036,8 @@ TEST_F(CriticalUserJourneyCustomizeChromeTest,
   task_environment_.FastForwardBy(base::Seconds(2));
   ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
       &browser_view_2, kBrowserThemeChangedEventId);
+  ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+      &browser_view_2, kCustomizeChromeCustomizationAppliedEventId);
   ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
       &browser_view_2, kCustomizeChromeClosedEventId);
   base::RunLoop().RunUntilIdle();
