@@ -81,13 +81,6 @@ void CriticalUserJourneyRegistry::AddJourneys() {
 
   AddJourney(
       CriticalUserJourney::Builder(&kViewDownloadedFileFromAppMenuJourney)
-          .AddStep(kDownloadEndedCustomEventId,
-                   ui::InteractionSequence::StepType::kCustomEvent,
-                   ViewDownloadedFileFromAppMenuJourneySteps::kFinishDownload)
-          .AddStep(
-              kToolbarAppMenuButtonElementId,
-              ui::InteractionSequence::StepType::kActivated,
-              ViewDownloadedFileFromAppMenuJourneySteps::kAppMenuButtonClicked)
           .AddStep(AppMenuModel::kDownloadsMenuItem,
                    ui::InteractionSequence::StepType::kActivated,
                    ViewDownloadedFileFromAppMenuJourneySteps::

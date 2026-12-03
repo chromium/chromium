@@ -64,6 +64,7 @@ source_set("unit_tests") {
     "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/hats",
     "//chrome/browser/ui/hats:test_support",
+    "//chrome/browser/ui/toolbar",
     "//chrome/browser/ui/webui/settings:element_ids",
     "//chrome/test:test_support",
     "//printing/buildflags",

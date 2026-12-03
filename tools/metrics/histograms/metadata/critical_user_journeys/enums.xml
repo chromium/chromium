@@ -215,8 +215,8 @@ This file defines enums used in Critical User Journey histograms.
 <!-- LINT.IfChange(ViewDownloadedFileFromAppMenuJourneySteps) -->
 
 <enum name="ViewDownloadedFileFromAppMenuJourneySteps">
-  <int value="1" label="Finish download"/>
-  <int value="2" label="App menu button clicked"/>
+  <int value="1" label="(Obsolete) Finish download"/>
+  <int value="2" label="(Obsolete) App menu button clicked"/>
   <int value="3" label="Downloads menu item clicked"/>
   <int value="4" label="Downloaded file clicked"/>
 </enum>

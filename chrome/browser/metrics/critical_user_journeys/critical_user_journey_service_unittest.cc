@@ -24,6 +24,7 @@
 #include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/hats/mock_hats_service.h"
 #include "chrome/browser/ui/hats/survey_config.h"
+#include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/settings/settings_element_ids.h"
 #include "chrome/test/base/testing_profile.h"
@@ -813,6 +814,82 @@ TEST_F(CriticalUserJourneyProductionJourneysTest,
       "CriticalUserJourney.PrintPreviewJourney.OverallDuration", 1);
 }
 #endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       ViewDownloadedFileFromAppMenuIgnoresDownloadAndAppMenuOpen) {
+  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+
+  base::HistogramTester histograms;
+  ui::test::TestElement browser_element(kBrowserViewElementId, kTestContext);
+  browser_element.Show();
+  ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+      &browser_element, kDownloadEndedCustomEventId);
+
+  ui::test::TestElement app_menu_button(kToolbarAppMenuButtonElementId,
+                                        kTestContext);
+  app_menu_button.Show();
+  app_menu_button.Activate();
+
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney.StepReached",
+      0);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney.Result", 0);
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       ViewDownloadedFileFromAppMenuStartsAtDownloadsMenuItem) {
+  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+
+  auto* mock_hats_service = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetForProfile(&profile_, true));
+  base::RunLoop run_loop;
+  SurveyStringData captured_psd;
+  EXPECT_CALL(
+      *mock_hats_service,
+      LaunchSurvey(kHatsSurveyTriggerDownloadJourney, testing::_, testing::_,
+                   testing::_, testing::_, testing::_, testing::_))
+      .WillOnce(testing::DoAll(
+          testing::SaveArg<4>(&captured_psd),
+          testing::InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit),
+          testing::Return(HatsService::LaunchError::kNone)));
+
+  base::HistogramTester histograms;
+  ui::test::TestElement downloads_item(AppMenuModel::kDownloadsMenuItem,
+                                       kTestContext);
+  downloads_item.Show();
+  downloads_item.Activate();
+  downloads_item.Hide();
+
+  ui::test::TestElement browser_element(kBrowserViewElementId, kTestContext);
+  browser_element.Show();
+  ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+      &browser_element, kDownloadedFileOpenedCustomEventId);
+  run_loop.Run();
+
+  EXPECT_THAT(histograms.GetAllSamples(
+                  "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney."
+                  "StepReached"),
+              testing::ElementsAre(
+                  base::Bucket(static_cast<int>(
+                                   ViewDownloadedFileFromAppMenuJourneySteps::
+                                       kDownloadsMenuItemClicked),
+                               1),
+                  base::Bucket(static_cast<int>(
+                                   ViewDownloadedFileFromAppMenuJourneySteps::
+                                       kDownloadedFileClicked),
+                               1)));
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney."
+      "Step3ToStep4Duration",
+      1);
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.ViewDownloadedFileFromAppMenuJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+  EXPECT_EQ(captured_psd[kCujJourneyNameKey],
+            "ViewDownloadedFileFromAppMenuJourney");
+  EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+}
 
 class CriticalUserJourneyCustomizeChromeTest : public testing::Test {
  public:

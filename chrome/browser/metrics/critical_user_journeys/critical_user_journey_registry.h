@@ -60,8 +60,8 @@ enum class ClearBrowsingHistoryJourneySteps {
 // numeric values should never be reused.
 // LINT.IfChange(ViewDownloadedFileFromAppMenuJourneySteps)
 enum class ViewDownloadedFileFromAppMenuJourneySteps {
-  kFinishDownload = 1,
-  kAppMenuButtonClicked = 2,
+  // kFinishDownload = 1,        // Obsolete.
+  // kAppMenuButtonClicked = 2,  // Obsolete.
   kDownloadsMenuItemClicked = 3,
   kDownloadedFileClicked = 4,
 };

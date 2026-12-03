@@ -493,6 +493,8 @@ IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
       result, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
 }
 
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
 IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
                        ViewDownloadedFileFromAppMenuCompletion) {
   base::HistogramTester histograms;
@@ -505,48 +507,38 @@ IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
        ".Result"});
 
   RunTestSequence(
-      // Step 1: Trigger a real download and wait for it to complete.
-      DownloadTestFile(),
-
-      // Step 2: Open App Menu
       PressButton(kToolbarAppMenuButtonElementId),
-
-      // Step 3: Click Downloads Menu Item
       SelectMenuItem(AppMenuModel::kDownloadsMenuItem),
-
-      // Step 4: Trigger the custom event for opening the downloaded file.
-      Do([this]() {
+      // Close menu first to verify hiding the trigger item does not abort.
+      WaitForHide(AppMenuModel::kDownloadsMenuItem), Do([this]() {
         auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
         auto* element =
             ui::ElementTracker::GetElementTracker()->GetUniqueElement(
-                kToolbarAppMenuButtonElementId,
-                browser_view->GetElementContext());
-        if (element) {
-          ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
-              element, kDownloadedFileOpenedCustomEventId);
-        }
-      }),
-      // Ensure the menu closes before tearing down the test fixture. This is an
-      // asynchronous process on MacOS.
-      WaitForHide(AppMenuModel::kDownloadsMenuItem));
+                kBrowserViewElementId, browser_view->GetElementContext());
+        ASSERT_TRUE(element);
+        ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+            element, kDownloadedFileOpenedCustomEventId);
+      }));
 
-  // Verification
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return histograms.GetBucketCount(
                result, CriticalUserJourneySession::JourneyResult::kCompleted) >
            0;
   }));
 
-  histograms.ExpectBucketCount(step_reached, 1, 1);  // Download Ended
-  histograms.ExpectBucketCount(step_reached, 2, 1);  // App Menu Clicked
-  histograms.ExpectBucketCount(step_reached, 3,
-                               1);  // Downloads Menu Item Clicked
-  histograms.ExpectBucketCount(step_reached, 4, 1);  // Downloaded File Opened
+  EXPECT_THAT(histograms.GetAllSamples(step_reached),
+              testing::ElementsAre(
+                  base::Bucket(static_cast<int>(
+                                   ViewDownloadedFileFromAppMenuJourneySteps::
+                                       kDownloadsMenuItemClicked),
+                               1),
+                  base::Bucket(static_cast<int>(
+                                   ViewDownloadedFileFromAppMenuJourneySteps::
+                                       kDownloadedFileClicked),
+                               1)));
   histograms.ExpectUniqueSample(
       result, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
 }
-
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
                        ClearBrowsingHistoryViaAppMenu) {
