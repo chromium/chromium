@@ -76,14 +76,37 @@ class ProvisionStarviewDeviceTest(unittest.TestCase):
                     '/usr/bin/adb',
                     'usb-123',
                     ['pm', 'list', 'packages', 'org.chromium'],
+                    timeout=15,
                 ),
                 mock.call(
                     '/usr/bin/adb',
                     'usb-123',
                     ['am', 'force-stop', 'org.chromium.chrome'],
+                    timeout=15,
                 ),
             ]
         )
+
+    @mock.patch('provision_starview.run_shell')
+    def test_force_stop_packages_ignores_shell_errors(
+        self, mock_shell: mock.MagicMock
+    ) -> None:
+        for err in (
+            subprocess.TimeoutExpired('adb', 15),
+            subprocess.CalledProcessError(1, 'adb'),
+            OSError('device disconnected'),
+        ):
+            mock_shell.reset_mock()
+            mock_shell.side_effect = err
+            with self.subTest(err=type(err).__name__):
+                with self.assertLogs(level='WARNING') as logs:
+                    provision_starview_device.force_stop_packages(
+                        '/usr/bin/adb', 'usb-123'
+                    )
+                self.assertIn(
+                    'Failed to clean up packages on usb-123',
+                    '\n'.join(logs.output),
+                )
 
     @mock.patch('provision_starview_device.force_stop_packages')
     @mock.patch('provision_starview.run_shell')

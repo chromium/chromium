@@ -3,7 +3,9 @@
 # found in the LICENSE file.
 """Provisions physical Starview Android devices for Chromium test runs."""
 
+import logging
 import os
+import subprocess
 from typing import List, Optional, Sequence
 
 import provision_starview
@@ -30,17 +32,30 @@ def resolve_devices(
 
 
 def force_stop_packages(adb_path: str, serial: str) -> None:
-    """Force-stops any running or leftover Chromium packages on the device."""
-    for line in provision_starview.run_shell(
-        adb_path, serial, ['pm', 'list', 'packages', 'org.chromium']
-    ).splitlines():
-        line = line.strip()
-        if line.startswith('package:'):
-            pkg = line.split('package:', 1)[1].strip()
-            if 'org.chromium' in pkg:
-                provision_starview.run_shell(
-                    adb_path, serial, ['am', 'force-stop', pkg]
-                )
+    """Force-stops any running or leftover Chromium packages on the device.
+
+    Shell calls time out after 15 seconds; timeouts and other subprocess/OS
+    failures are logged as warnings and swallowed.
+    """
+    try:
+        for line in provision_starview.run_shell(
+            adb_path,
+            serial,
+            ['pm', 'list', 'packages', 'org.chromium'],
+            timeout=15,
+        ).splitlines():
+            line = line.strip()
+            if line.startswith('package:'):
+                pkg = line.split('package:', 1)[1].strip()
+                if 'org.chromium' in pkg:
+                    provision_starview.run_shell(
+                        adb_path,
+                        serial,
+                        ['am', 'force-stop', pkg],
+                        timeout=15,
+                    )
+    except (subprocess.SubprocessError, OSError) as e:
+        logging.warning('Failed to clean up packages on %s: %s', serial, e)
 
 
 def provision_physical_device(
