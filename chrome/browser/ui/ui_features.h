@@ -84,6 +84,9 @@ BASE_DECLARE_FEATURE(kSettingsRefresh2026);
 // and the search WebUI that consumes it. Only takes effect when
 // kSettingsRefresh2026 is also enabled.
 BASE_DECLARE_FEATURE(kSettingsSearch2026);
+// Enables the standalone Toolbar subpage (chrome://settings/appearance/toolbar)
+// in Settings.
+BASE_DECLARE_FEATURE(kSettingsToolbarSubpage);
 // Enables search in the app Chrome menu.
 BASE_DECLARE_FEATURE(kChroMenuSearch);
 // Enables the redesigned History page refresh features.
