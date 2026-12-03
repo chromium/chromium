@@ -1,0 +1,73 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef UI_VIEWS_WIDGET_SCOPED_WIDGET_H_
+#define UI_VIEWS_WIDGET_SCOPED_WIDGET_H_
+
+#include <cstddef>
+#include <memory>
+
+#include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
+#include "ui/views/views_export.h"
+#include "ui/views/widget/widget.h"
+
+namespace views {
+
+// Owns a `CLIENT_OWNS_WIDGET` `Widget` and destroys it when the window closes.
+//
+// When closed, `on_close` runs with the close reason before the widget is
+// destroyed. Destroying or reassigning this handle inside `on_close` is safe.
+//
+// Destroying this handle directly closes and destroys the widget without
+// running `on_close`.
+class VIEWS_EXPORT ScopedWidget {
+ public:
+  using OnCloseCallback = Widget::ClosedCallback;
+
+  class AdoptPassKey {
+   private:
+    friend class ScopedWidgetTest;
+
+    AdoptPassKey() = default;
+  };
+
+  ScopedWidget();
+
+  ScopedWidget(ScopedWidget&& other) noexcept;
+  ScopedWidget& operator=(ScopedWidget&& other) noexcept;
+
+  ~ScopedWidget();
+
+  // Adopts an existing `CLIENT_OWNS_WIDGET` `Widget` whose delegate is owned by
+  // the caller or the View tree. Passkey-protected for migration purposes.
+  static ScopedWidget AdoptWithUnownedDelegate(
+      AdoptPassKey,
+      std::unique_ptr<Widget> widget,
+      OnCloseCallback on_close = base::DoNothing());
+
+  Widget* get() const { return widget_.get(); }
+  Widget& operator*() const { return *widget_; }
+  Widget* operator->() const { return widget_.get(); }
+  explicit operator bool() const { return widget_ != nullptr; }
+
+  friend bool operator==(const ScopedWidget& lhs, std::nullptr_t) {
+    return !lhs;
+  }
+
+ private:
+  ScopedWidget(std::unique_ptr<Widget> widget, OnCloseCallback on_close);
+
+  void BindCloseCallback();
+  void OnCloseRequested(Widget::ClosedReason reason);
+  void DestroyWidget();
+
+  std::unique_ptr<Widget> widget_;
+  OnCloseCallback on_close_;
+  base::WeakPtrFactory<ScopedWidget> weak_ptr_factory_{this};
+};
+
+}  // namespace views
+
+#endif  // UI_VIEWS_WIDGET_SCOPED_WIDGET_H_
