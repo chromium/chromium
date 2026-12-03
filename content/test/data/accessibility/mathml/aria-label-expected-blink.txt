@@ -1,0 +1,7 @@
+rootWebArea
+++genericContainer ignored
+++++genericContainer
+++++++mathMLMath name='label1'
+++++++++mathMLNumber
+++++++++++staticText name='1'
+++++++++++++inlineTextBox name='1'

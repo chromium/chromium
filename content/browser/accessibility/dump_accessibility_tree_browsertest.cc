@@ -4984,6 +4984,10 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, MathMLAnnotationXML) {
   RunMathMLTest(FILE_PATH_LITERAL("annotation-xml.html"));
 }
 
+IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, MathMLAriaLabel) {
+  RunMathMLTest(FILE_PATH_LITERAL("aria-label.html"));
+}
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, MathMLError) {
   RunMathMLTest(FILE_PATH_LITERAL("merror.html"));
 }

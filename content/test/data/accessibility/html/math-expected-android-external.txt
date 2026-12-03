@@ -1,6 +1,6 @@
 WebView focusable focused actions:[CLEAR_FOCUS, AX_FOCUS] bundle:[chromeRole="rootWebArea"]
 ++View actions:[AX_FOCUS] bundle:[chromeRole="genericContainer"]
-++++View actions:[AX_FOCUS] bundle:[chromeRole="mathMLMath", roleDescription="math"] MathInfo:[tag="math"]
+++++View contentDescription:"𝐴 2 + 𝐵 2" actions:[AX_FOCUS] bundle:[chromeRole="mathMLMath", roleDescription="math"] MathInfo:[tag="math"]
 ++++++View actions:[AX_FOCUS] bundle:[chromeRole="mathMLRow"] MathInfo:[tag="mrow"]
 ++++++++View actions:[AX_FOCUS] bundle:[chromeRole="mathMLSup"] MathInfo:[tag="msup"]
 ++++++++++View text:"𝐴" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="mathMLIdentifier"] MathInfo:[tag="mi"]

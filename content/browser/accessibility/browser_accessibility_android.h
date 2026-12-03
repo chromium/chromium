@@ -398,6 +398,11 @@ class CONTENT_EXPORT BrowserAccessibilityAndroid
                                   std::optional<size_t> min_length,
                                   AXStyleData* style_data) const;
 
+  // Helper function that accumulates the text of a MathML root node by
+  // recursively appending text from MathML nodes in its subtree.
+  void AppendSubtreeMathMlTextRecursive(
+      std::vector<std::u16string>& accumulated_text_parts) const;
+
   // This method determines if a node should expose its editable value.
   bool ShouldExposeEditableValue() const;
 

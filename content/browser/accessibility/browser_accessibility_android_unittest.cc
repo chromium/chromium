@@ -4,6 +4,8 @@
 
 #include "content/browser/accessibility/browser_accessibility_android.h"
 
+#include <algorithm>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
@@ -58,6 +60,48 @@ class UniqueAXNodeIdDelegate : public ui::AXNodeIdDelegate {
  private:
   absl::flat_hash_map<ui::AXNodeID, ui::AXUniqueId> unique_ids_;
 };
+
+// Helper class for building test AXNodeData.
+class TestAXNodeDataBuilder {
+ public:
+  ui::AXNodeData Build(ax::mojom::Role role) {
+    ui::AXNodeData data;
+    data.id = next_id_;
+    data.role = role;
+    ++next_id_;
+    return data;
+  }
+
+  ui::AXNodeData BuildStaticText(const std::string& name) {
+    ui::AXNodeData node_data = Build(ax::mojom::Role::kStaticText);
+    node_data.SetName(name);
+    return node_data;
+  }
+
+  ui::AXNodeData BuildInlineTextBox(const std::string& name) {
+    ui::AXNodeData node_data = Build(ax::mojom::Role::kInlineTextBox);
+    node_data.SetName(name);
+    return node_data;
+  }
+
+ private:
+  ui::AXNodeID next_id_ = 1;
+};
+
+// Iterates through `dependency_chain`. Sets the ui::AXNodeData at index i as a
+// child of the ui::AXNodeData at index i-1. A new child is always added at the
+// end of the parent node's current children.
+void SetChildDependencyChain(
+    std::initializer_list<ui::AXNodeData*> dependency_chain) {
+  ui::AXNodeData* parent = nullptr;
+  for (ui::AXNodeData* child : dependency_chain) {
+    if (parent && !std::ranges::contains(parent->child_ids, child->id)) {
+      parent->child_ids.push_back(child->id);
+    }
+    parent = child;
+  }
+}
+
 }  // namespace
 
 using RetargetEventType = ui::AXTreeManager::RetargetEventType;
@@ -962,6 +1006,157 @@ TEST_F(BrowserAccessibilityAndroidTest, TestCanvasInnerText_Annotation) {
   EXPECT_EQ(u"canvas_name", canvas_named_contents->GetTextContentUTF16());
   EXPECT_EQ(u"test_annotation",
             canvas_named_contents->GetAndroidSupplementalDescription());
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       GetAndroidContentDescriptionMathMLMath) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(features::kAccessibilityAndroidMath);
+
+  // rootWebArea
+  // ++mathMLMath
+  // ++++mathMLRow
+  // ++++++mathMLIdentifier
+  // ++++++++staticText 'x'
+  // ++++++++++inlineTextBox 'x'
+  // ++++++mathMLOperator
+  // ++++++++staticText '+'
+  // ++++++++++inlineTextBox '+'
+  // ++++++mathMLFraction
+  // ++++++++mathMLNumber
+  // ++++++++++staticText '1'
+  // ++++++++++++inlineTextBox '1'
+  // ++++++++mathMLNumber
+  // ++++++++++staticText '2'
+  // ++++++++++++inlineTextBox '2'
+  TestAXNodeDataBuilder node_builder;
+  ui::AXNodeData root = node_builder.Build(ax::mojom::Role::kRootWebArea);
+  ui::AXNodeData math = node_builder.Build(ax::mojom::Role::kMathMLMath);
+  ui::AXNodeData row = node_builder.Build(ax::mojom::Role::kMathMLRow);
+  ui::AXNodeData identifier =
+      node_builder.Build(ax::mojom::Role::kMathMLIdentifier);
+  ui::AXNodeData identifier_text = node_builder.BuildStaticText("x");
+  ui::AXNodeData identifier_box = node_builder.BuildInlineTextBox("x");
+  SetChildDependencyChain(
+      {&root, &math, &row, &identifier, &identifier_text, &identifier_box});
+
+  ui::AXNodeData op = node_builder.Build(ax::mojom::Role::kMathMLOperator);
+  ui::AXNodeData op_text = node_builder.BuildStaticText("+");
+  ui::AXNodeData op_box = node_builder.BuildInlineTextBox("+");
+  SetChildDependencyChain({&row, &op, &op_text, &op_box});
+
+  ui::AXNodeData fraction =
+      node_builder.Build(ax::mojom::Role::kMathMLFraction);
+  ui::AXNodeData numerator = node_builder.Build(ax::mojom::Role::kMathMLNumber);
+  ui::AXNodeData numerator_text = node_builder.BuildStaticText("1");
+  ui::AXNodeData numerator_box = node_builder.BuildInlineTextBox("1");
+  SetChildDependencyChain(
+      {&row, &fraction, &numerator, &numerator_text, &numerator_box});
+
+  ui::AXNodeData denominator =
+      node_builder.Build(ax::mojom::Role::kMathMLNumber);
+  ui::AXNodeData denominator_text = node_builder.BuildStaticText("2");
+  ui::AXNodeData denominator_box = node_builder.BuildInlineTextBox("2");
+  SetChildDependencyChain(
+      {&fraction, &denominator, &denominator_text, &denominator_box});
+
+  ui::AXTreeUpdate update;
+  update.has_tree_data = true;
+  update.tree_data.tree_id = ui::AXTreeID::CreateNewAXTreeID();
+  update.tree_data.focused_tree_id = update.tree_data.tree_id;
+  update.tree_data.parent_tree_id = ui::AXTreeIDUnknown();
+  update.root_id = root.id;
+  update.nodes = {root,
+                  math,
+                  row,
+                  identifier,
+                  identifier_text,
+                  identifier_box,
+                  op,
+                  op_text,
+                  op_box,
+                  fraction,
+                  numerator,
+                  numerator_text,
+                  numerator_box,
+                  denominator,
+                  denominator_text,
+                  denominator_box};
+
+  std::unique_ptr<ui::BrowserAccessibilityManager> manager(
+      BrowserAccessibilityManagerAndroid::Create(
+          update, node_id_delegate_,
+          test_browser_accessibility_delegate_.get()));
+
+  auto get_text = [&](const ui::AXNodeData& data) {
+    return static_cast<BrowserAccessibilityAndroid*>(
+               manager->GetFromID(data.id))
+        ->GetAndroidContentDescription();
+  };
+
+  EXPECT_EQ(u"x + 1 2", get_text(math));
+  EXPECT_TRUE(get_text(numerator_text).empty());
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       GetAndroidContentDescriptionMathMLMath_AriaLabel) {
+  for (bool should_enable_supplemental_descriptions : {true, false}) {
+    base::test::ScopedFeatureList scoped_feature_list;
+    if (should_enable_supplemental_descriptions) {
+      scoped_feature_list.InitWithFeatures(
+          /*enabled_features=*/
+          {features::kAccessibilityAndroidMath,
+           features::kAccessibilityPopulateSupplementalDescriptionApi},
+          /*disabled_features=*/{});
+    } else {
+      scoped_feature_list.InitWithFeatures(
+          /*enabled_features=*/{features::kAccessibilityAndroidMath},
+          /*disabled_features=*/{
+              features::kAccessibilityPopulateSupplementalDescriptionApi});
+    }
+
+    const std::u16string kMathAriaLabel = u"aria-label text";
+
+    // rootWebArea
+    // ++mathMLMath
+    // ++++mathMLNumber
+    // ++++++staticText '1'
+    // ++++++++inlineTextBox '1'
+    TestAXNodeDataBuilder node_builder;
+    ui::AXNodeData root = node_builder.Build(ax::mojom::Role::kRootWebArea);
+    ui::AXNodeData math = node_builder.Build(ax::mojom::Role::kMathMLMath);
+    math.SetName(kMathAriaLabel);
+    math.SetNameFrom(ax::mojom::NameFrom::kAttribute);
+    ui::AXNodeData number = node_builder.Build(ax::mojom::Role::kMathMLNumber);
+    ui::AXNodeData text = node_builder.BuildStaticText("1");
+    ui::AXNodeData box = node_builder.BuildInlineTextBox("1");
+    SetChildDependencyChain({&root, &math, &number, &text, &box});
+
+    ui::AXTreeUpdate update;
+    update.has_tree_data = true;
+    update.tree_data.tree_id = ui::AXTreeID::CreateNewAXTreeID();
+    update.tree_data.focused_tree_id = update.tree_data.tree_id;
+    update.tree_data.parent_tree_id = ui::AXTreeIDUnknown();
+    update.root_id = root.id;
+    update.nodes = {root, math, number, text, box};
+
+    std::unique_ptr<ui::BrowserAccessibilityManager> manager(
+        BrowserAccessibilityManagerAndroid::Create(
+            update, node_id_delegate_,
+            test_browser_accessibility_delegate_.get()));
+
+    BrowserAccessibilityAndroid* math_node =
+        static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(math.id));
+    if (should_enable_supplemental_descriptions) {
+      ASSERT_EQ(kMathAriaLabel, math_node->GetAndroidSupplementalDescription());
+      EXPECT_EQ(u"1", math_node->GetAndroidContentDescription());
+    } else {
+      ASSERT_EQ(kMathAriaLabel, math_node->GetTextContentUTF16());
+      // Should be empty because some screen readers ignore the text content if
+      // a content description is provided.
+      EXPECT_EQ(u"", math_node->GetAndroidContentDescription());
+    }
+  }
 }
 
 TEST_F(BrowserAccessibilityAndroidTest, TextStyling_Suggestions) {

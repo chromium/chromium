@@ -1149,6 +1149,26 @@ void BrowserAccessibilityAndroid::AppendSubtreeTextRecursive(
   }
 }
 
+void BrowserAccessibilityAndroid::AppendSubtreeMathMlTextRecursive(
+    std::vector<std::u16string>& accumulated_text_parts) const {
+  if (!ui::IsMath(GetRole()) && !ui::IsText(GetRole())) {
+    return;
+  }
+
+  if (ComputeAndroidNameTo() == AndroidNameTo::kText) {
+    std::u16string text = GetNameAsString16();
+    if (!text.empty()) {
+      accumulated_text_parts.push_back(std::move(text));
+      return;
+    }
+  }
+
+  for (auto it = InternalChildrenBegin(); it != InternalChildrenEnd(); ++it) {
+    static_cast<BrowserAccessibilityAndroid*>(it.get())
+        ->AppendSubtreeMathMlTextRecursive(accumulated_text_parts);
+  }
+}
+
 BrowserAccessibilityAndroid::EarlyExitPredicate
 BrowserAccessibilityAndroid::NonEmptyPredicate() {
   return base::BindRepeating(
@@ -1305,7 +1325,27 @@ std::u16string BrowserAccessibilityAndroid::GetAndroidContainerTitle() const {
 
 std::u16string BrowserAccessibilityAndroid::GetAndroidContentDescription()
     const {
-  if (ComputeAndroidNameTo() != AndroidNameTo::kContentDescription) {
+  AndroidNameTo name_to = ComputeAndroidNameTo();
+  if (name_to != AndroidNameTo::kContentDescription) {
+    if (features::IsAccessibilityAndroidMathEnabled() &&
+        GetRole() == ax::mojom::Role::kMathMLMath) {
+      // Some screen readers ignore {@link AccessibilityNodeInfo#getText()} if a
+      // content description is provided.
+      if (name_to == AndroidNameTo::kText && HasTextContent()) {
+        return u"";
+      }
+
+      // The AccessibilityAndroidMath feature makes the MathML root interesting
+      // and other MathML nodes uninteresting. Add a content description in case
+      // the screen reader does not support "Math content" granularity.
+      std::vector<std::u16string> text_parts;
+      AppendSubtreeMathMlTextRecursive(text_parts);
+
+      // Use a space to join parts to prevent <msup><mn>2</mn><mn>2</mn></msup>
+      // from being read as 22.
+      return base::JoinString(text_parts, u" ");
+    }
+
     return u"";
   }
 

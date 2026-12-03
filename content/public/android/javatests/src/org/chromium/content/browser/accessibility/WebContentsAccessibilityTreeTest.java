@@ -3131,6 +3131,13 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_ANDROID_MATH)
+    public void test_mathAriaLabel() {
+        performMathmlTest("aria-label.html");
+    }
+
+    @Test
+    @SmallTest
     public void test_menu() {
         performHtmlTest("menu.html");
     }

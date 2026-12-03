@@ -7467,6 +7467,10 @@ data/accessibility/mathml/annotation-xml-node-expected-auralinux.txt
 data/accessibility/mathml/annotation-xml-node-expected-mac.txt
 data/accessibility/mathml/annotation-xml.html
 data/accessibility/mathml/annotation.html
+data/accessibility/mathml/aria-label-expected-android-external.txt
+data/accessibility/mathml/aria-label-expected-android.txt
+data/accessibility/mathml/aria-label-expected-blink.txt
+data/accessibility/mathml/aria-label.html
 data/accessibility/mathml/intent-expected-android-external.txt
 data/accessibility/mathml/intent-expected-android.txt
 data/accessibility/mathml/intent-expected-blink.txt

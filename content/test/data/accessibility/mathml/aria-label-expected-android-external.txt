@@ -1,0 +1,4 @@
+WebView focusable focused actions:[CLEAR_FOCUS, AX_FOCUS] bundle:[chromeRole="rootWebArea"]
+++View actions:[AX_FOCUS] bundle:[chromeRole="genericContainer"]
+++++View contentDescription:"1" supplementalDescription:"label1" actions:[AX_FOCUS] bundle:[chromeRole="mathMLMath", roleDescription="math"] MathInfo:[tag="math"]
+++++++View text:"1" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="mathMLNumber"] MathInfo:[tag="mn"]
