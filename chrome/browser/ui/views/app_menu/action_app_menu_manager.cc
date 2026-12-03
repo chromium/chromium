@@ -65,7 +65,6 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
 #include "chrome/browser/ui/profiles/profile_view_utils.h"
-#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/toolbar/app_menu_icon_controller.h"
@@ -1184,8 +1183,7 @@ void ActionAppMenuManager::AddToolsAndActionsActions(
                                       ? kDockToRightIcon
                                       : kDockToLeftOldIcon),
                            ui::kColorMenuIcon,
-                           ui::SimpleMenuModel::kDefaultIconSize),
-                       .new_badge_feature = &tabs::kVerticalTabsNewBadge});
+                           ui::SimpleMenuModel::kDefaultIconSize)});
                 }
               }
 

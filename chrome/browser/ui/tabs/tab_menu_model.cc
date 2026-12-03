@@ -33,7 +33,6 @@
 #include "chrome/browser/ui/tabs/contextual_tasks_tab_sub_menu_model.h"
 #include "chrome/browser/ui/tabs/existing_tab_group_sub_menu_model.h"
 #include "chrome/browser/ui/tabs/existing_window_sub_menu_model.h"
-#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/glic_tab_sub_menu_model.h"
 #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
 #include "chrome/browser/ui/tabs/split_tab_mute_menu_model.h"
@@ -662,17 +661,10 @@ void TabMenuModel::Build(tabs::TabHandle context_tab) {
 #else
         IDS_SWITCH_TO_VERTICAL_TAB;
 #endif
-    if (controller->ShouldDisplayVerticalTabs()) {
-      AddItemWithStringId(TabStripModel::CommandToggleVertical,
-                          switch_to_horizontal_id);
-    } else {
-      AddItemWithStringId(TabStripModel::CommandToggleVertical,
-                          switch_to_vertical_id);
-      const user_education::DisplayNewBadge show_badge =
-          UserEducationService::MaybeShowNewBadge(tab_strip_->profile(),
-                                                  tabs::kVerticalTabsNewBadge);
-      SetIsNewFeatureAt(GetItemCount() - 1, show_badge);
-    }
+    AddItemWithStringId(TabStripModel::CommandToggleVertical,
+                        controller->ShouldDisplayVerticalTabs()
+                            ? switch_to_horizontal_id
+                            : switch_to_vertical_id);
   }
 
   // Append extension items for the 'tab' context if the feature is enabled.

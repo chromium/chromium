@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 
-#include "base/feature_list.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
 #include "build/build_config.h"
@@ -13,7 +12,6 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
-#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/toasts/toast_view.h"
@@ -26,7 +24,6 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
-#include "chrome/test/user_education/interactive_feature_promo_test.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -315,50 +312,6 @@ IN_PROC_BROWSER_TEST_F(VerticalTabStripInteractiveUiTest,
                    kVerticalTabStripCollapsedCustomEventId));
 
   EXPECT_TRUE(SystemMenuContainsStringId(IDS_EXPAND_VERTICAL_TABS));
-}
-
-class VerticalTabStripMenuInteractiveUiTest
-    : public InteractiveFeaturePromoTest {
- public:
-  VerticalTabStripMenuInteractiveUiTest()
-      : InteractiveFeaturePromoTest(
-            UseDefaultTrackerAllowingPromos({tabs::kVerticalTabsNewBadge})) {}
-  ~VerticalTabStripMenuInteractiveUiTest() override = default;
-};
-
-IN_PROC_BROWSER_TEST_F(VerticalTabStripMenuInteractiveUiTest,
-                       ShowBadgeInContextMenuToggle) {
-  BrowserWidget* const browser_widget =
-      BrowserView::GetBrowserViewForBrowser(browser())->browser_widget();
-  ui::MenuModel* menu = browser_widget->GetSystemMenuModel();
-  size_t command_index = 0u;
-  ui::MenuModel::GetModelAndIndexForCommandId(IDC_TOGGLE_VERTICAL_TABS, &menu,
-                                              &command_index);
-  tabs::VerticalTabStripStateController* const vertical_tabs_controller =
-      tabs::VerticalTabStripStateController::From(browser());
-  ASSERT_FALSE(vertical_tabs_controller->ShouldDisplayVerticalTabs());
-
-  // The badge should show while using the horizontal tab strip.
-  std::optional<ui::NewBadgeType> badge_type =
-      menu->GetNewBadgeTypeAt(command_index);
-  ASSERT_TRUE(badge_type.has_value());
-  EXPECT_EQ(badge_type.value(), ui::NewBadgeType::kNew);
-
-  // While using the vertical tab strip, the badge should be hidden.
-  vertical_tabs_controller->SetVerticalTabsEnabled(true);
-  menu = browser_widget->GetSystemMenuModel();
-  std::optional<ui::NewBadgeType> badge_type_in_vertical_tabs =
-      menu->GetNewBadgeTypeAt(command_index);
-  EXPECT_FALSE(badge_type_in_vertical_tabs.has_value());
-
-  // Switching back to the horizontal tab strip should show the badge
-  // again.
-  vertical_tabs_controller->SetVerticalTabsEnabled(false);
-  menu = browser_widget->GetSystemMenuModel();
-  std::optional<ui::NewBadgeType> badge_type_in_horizontal_tabs =
-      menu->GetNewBadgeTypeAt(command_index);
-  ASSERT_TRUE(badge_type_in_horizontal_tabs.has_value());
-  EXPECT_EQ(badge_type_in_horizontal_tabs.value(), ui::NewBadgeType::kNew);
 }
 
 IN_PROC_BROWSER_TEST_F(VerticalTabStripInteractiveUiTest,

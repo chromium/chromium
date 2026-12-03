@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/feature.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/number_formatting.h"
@@ -58,7 +59,6 @@
 #include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"
 #include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
-#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_metrics.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
@@ -172,6 +172,8 @@
 #endif
 
 namespace {
+
+BASE_FEATURE(kTestNewBadgeFeature, base::FEATURE_DISABLED_BY_DEFAULT);
 
 using ::testing::_;
 // Adds `action` to `app_menu_root` just above the footer section, so the
@@ -5092,7 +5094,7 @@ TEST_F(ActionAppMenuTest, DefaultBrowserNotificationHiddenWhenInvisible) {
 TEST_F(ActionAppMenuTest, MenuItemNewBadgeProperty) {
   MockBrowserUserEducationInterface user_education(&mock_window_interface_);
   EXPECT_CALL(user_education,
-              MaybeShowNewBadgeFor(testing::Ref(tabs::kVerticalTabsNewBadge)))
+              MaybeShowNewBadgeFor(testing::Ref(kTestNewBadgeFeature)))
       .WillOnce(testing::Return(
           user_education::DisplayNewBadge::create_for_test(true)));
 
@@ -5107,7 +5109,7 @@ TEST_F(ActionAppMenuTest, MenuItemNewBadgeProperty) {
       FindBaseAction(app_menu_root, kActionPrint);
   ASSERT_NE(print_action, nullptr);
   print_action->SetProperty(AppMenuActionItem::kNewBadgeFeatureKey,
-                            &tabs::kVerticalTabsNewBadge);
+                            &kTestNewBadgeFeature);
 
   menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
   EXPECT_TRUE(menu.IsShowing());

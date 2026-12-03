@@ -48,7 +48,6 @@
 #include "chrome/browser/ui/performance_controls/performance_controls_metrics.h"
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_iph_controller.h"
 #include "chrome/browser/ui/singleton_tabs.h"
-#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/most_recent_shared_tab_update_store.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
@@ -3135,13 +3134,6 @@ void MaybeRegisterChromeNewBadges(user_education::NewBadgeRegistry& registry) {
       user_education::Metadata(
           159, "liuwilliam@google.com",
           "Shown on the glic smart suggestion context menu item.")));
-
-  registry.RegisterFeature(user_education::NewBadgeSpecification(
-      tabs::kVerticalTabsNewBadge,
-      user_education::Metadata(147, "stluong@chromium.org",
-                               "Show the new badge in the system context menu "
-                               "to toggle the horizontal tab strip "
-                               "to be a vertical tab strip")));
 
   registry.RegisterFeature(user_education::NewBadgeSpecification(
       send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2,

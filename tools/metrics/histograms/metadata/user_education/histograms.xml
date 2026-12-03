@@ -71,9 +71,6 @@ chromium-metrics-reviews@google.com.
       summary="Promotion for focusing on a tab group in the tab context menu."/>
   <variant name="TabstripDeclutter"
       summary="Promotion for Close Unused Tabs in the app menu."/>
-  <variant name="VerticalTabsNewBadge"
-      summary="Promotion for toggling to the vertical tab strip in the system
-               context menu."/>
 </variants>
 
 <!-- LINT.IfChange(NtpPromoActions) -->
