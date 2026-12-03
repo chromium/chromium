@@ -540,10 +540,10 @@ void GlicInvokeHandler::Invoke() {
   // responsive. Unlike a bare connection wait, this fails the invocation if the
   // client never loads instead of hanging until the invocation times out.
   //
-  // A client stopped on the sign-in panel is the exception: an invocation
-  // that only shows the panel is done at that point, while one that needs the
-  // client waits for the user to sign in while the panel is visible (see
-  // SignInBehavior and OnTimeout()).
+  // A client stopped on the sign-in panel or the provider switch notice is the
+  // exception: an invocation that only shows the panel is done at that point,
+  // while one that needs the client waits for the user to act while the panel
+  // is visible (see SignInBehavior and OnTimeout()).
   tasks.push_back(std::make_unique<WaitForClientReadyTask>(
       instance_->host(),
       requires_client_invoke_ ? SignInBehavior::kWaits
@@ -687,7 +687,8 @@ void GlicInvokeHandler::OnSuccess() {
   }
 
   // A show-only invocation completes when the host stops on the sign-in panel
-  // (`SignInBehavior::kCompletes`), leaving the host in `kError` (`kSignIn`).
+  // or the provider switch notice (`SignInBehavior::kCompletes`), leaving the
+  // host in `kError` (`kSignIn` or `kProviderSwitchNotice`).
   if (instance_->host().client_load_state() == ClientLoadState::kError &&
       instance_->host().client_load_error_reason().has_value()) {
     metrics_->SetClientLoadErrorReason(
@@ -710,7 +711,8 @@ void GlicInvokeHandler::OnTimeout() {
   // An invocation that needed the client and spent its time on a visible
   // sign-in panel (SignInBehavior::kWaits) did not run out of time for anything
   // the product did; the user did not sign in. Report that rather than a
-  // timeout.
+  // timeout. (Time spent on the provider switch notice is still a kTimeout:
+  // there is no dedicated error for it.)
   const Host& host = instance_->host();
   OnError(instance_->IsShowing() &&
                   host.client_load_state() == ClientLoadState::kError &&

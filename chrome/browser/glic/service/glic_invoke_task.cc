@@ -21,6 +21,7 @@
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/glic_provider_change.h"
 #include "chrome/browser/glic/selection/selection_context.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/profiles/profile.h"
@@ -97,6 +98,11 @@ content::BrowserContext* GetBrowserContext(
 }
 
 }  // namespace
+
+bool IsUserActionPanel(ClientLoadErrorReason reason) {
+  return reason == ClientLoadErrorReason::kSignIn ||
+         reason == ClientLoadErrorReason::kProviderSwitchNotice;
+}
 
 SequentialTaskGroup::SequentialTaskGroup() = default;
 SequentialTaskGroup::SequentialTaskGroup(
@@ -312,7 +318,8 @@ WaitForClientReadyTask::~WaitForClientReadyTask() = default;
 
 void WaitForClientReadyTask::Start(base::OnceClosure done_callback) {
   done_callback_ = std::move(done_callback);
-  if (host_->client_load_state() == ClientLoadState::kReady) {
+  if (host_->client_load_state() == ClientLoadState::kReady &&
+      !WaitsBehindProviderSwitchNotice()) {
     CheckState(ClientLoadState::kReady);
     return;
   }
@@ -344,6 +351,16 @@ void WaitForClientReadyTask::ClientLoadStateChanged(ClientLoadState state) {
   CheckState(state);
 }
 
+bool WaitForClientReadyTask::WaitsBehindProviderSwitchNotice() const {
+  // A client that loaded behind a visible provider switch notice is reloaded
+  // when the user continues from it, so an invocation that needs the client
+  // waits for that reload rather than sending to a client about to go away.
+  // A show-only invocation is done either way.
+  return sign_in_behavior_ == SignInBehavior::kWaits &&
+         host_->provider_switch_notice() != GlicProviderChange::kNone &&
+         host_->instance().IsShowing();
+}
+
 void WaitForClientReadyTask::CheckState(ClientLoadState state) {
   if (!done_callback_) {
     return;
@@ -351,15 +368,19 @@ void WaitForClientReadyTask::CheckState(ClientLoadState state) {
 
   switch (state) {
     case ClientLoadState::kReady:
+      if (WaitsBehindProviderSwitchNotice()) {
+        break;
+      }
       observation_.Reset();
       std::move(done_callback_).Run();
       break;
 
     case ClientLoadState::kError:
-      if (host_->client_load_error_reason() == ClientLoadErrorReason::kSignIn &&
+      if (host_->client_load_error_reason().has_value() &&
+          IsUserActionPanel(*host_->client_load_error_reason()) &&
           host_->instance().IsShowing()) {
-        // The client is waiting for the user on a visible sign-in panel, not
-        // broken. See SignInBehavior.
+        // The client is waiting for the user on a visible sign-in panel or
+        // provider switch notice, not broken. See SignInBehavior.
         if (sign_in_behavior_ == SignInBehavior::kWaits) {
           break;
         }

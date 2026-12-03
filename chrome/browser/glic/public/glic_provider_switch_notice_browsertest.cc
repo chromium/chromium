@@ -13,13 +13,18 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/background/glic/glic_background_mode_manager.h"
 #include "chrome/browser/background/glic/glic_launcher_configuration.h"
 #include "chrome/browser/glic/common/glic_relaunch.h"
+#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_assistant_switcher.h"
 #include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
 #include "chrome/browser/glic/host/glic_overlay.mojom.h"
@@ -27,9 +32,12 @@
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_fre_store.h"
+#include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_provider_change.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
+#include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
+#include "chrome/browser/glic/service/metrics/glic_invoke_metrics.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/profiles/profile.h"
@@ -455,5 +463,148 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
             GlicProviderChange::kNone);
 }
 
+IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
+                       PRE_ShowOnlyInvokeSucceedsOnNotice) {
+  OnboardToGeic();
+}
+
+// The notice is not a failed load: the client loads once the user continues.
+// An invocation that only shows the panel is done once the notice is up, with
+// the notice recorded as the client load error reason.
+IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
+                       ShowOnlyInvokeSucceedsOnNotice) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+
+  GlicInvokeOptions options(Target(*tab),
+                            mojom::InvocationSource::kTopChromeButton);
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+
+  EXPECT_TRUE(success_future.Wait());
+  EXPECT_FALSE(error_future.IsReady());
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_TRUE(instance);
+  EXPECT_TRUE(instance->IsShowing());
+  // It succeeded on the notice, not because the client loaded.
+  EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kError);
+  EXPECT_EQ(instance->host().client_load_error_reason(),
+            ClientLoadErrorReason::kProviderSwitchNotice);
+  EXPECT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini, instance));
+  histogram_tester.ExpectUniqueSample("Glic.InvokeResult2",
+                                      GlicInvokeResult::kSuccess, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
+                       PRE_InvokeWithPromptWaitsForContinue) {
+  OnboardToGeic();
+}
+
+// An invocation that needs the client can do nothing until the user continues
+// from the notice, so it waits on the visible notice instead of failing on it,
+// and completes once the client loads.
+IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
+                       InvokeWithPromptWaitsForContinue) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini, instance));
+  // The client may or may not have loaded behind the notice by now (see
+  // InvokeWithPromptWaitsForClientLoadedBehindNotice); either way the
+  // invocation waits for the user.
+  ASSERT_EQ(instance->host().provider_switch_notice(),
+            GlicProviderChange::kGeicToGemini);
+
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+  GlicInvokeOptions options(Target(*tab),
+                            mojom::InvocationSource::kReshowInactive);
+  options.prompts = {"a prompt"};
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+
+  // Still waiting: the notice does not end the invocation.
+  WaitForDuration(base::Milliseconds(100));
+  EXPECT_FALSE(success_future.IsReady());
+  EXPECT_FALSE(error_future.IsReady());
+  EXPECT_EQ(GetContentsManager(instance)->error_type(),
+            mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini);
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnProviderSwitchNoticeContinueClicked();
+
+  EXPECT_TRUE(success_future.Wait());
+  EXPECT_FALSE(error_future.IsReady());
+  EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kReady);
+  EXPECT_EQ(instance->host().provider_switch_notice(),
+            GlicProviderChange::kNone);
+  EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
+}
+
+// Serves the API bundle to the guest, so its client boots as soon as the page
+// loads, notice or not.
+class GlicProviderSwitchNoticeApiBundleBrowserTest
+    : public GlicProviderSwitchNoticePanelBrowserTest {
+ public:
+  GlicProviderSwitchNoticeApiBundleBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(features::kGlicApiBundleResource);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeApiBundleBrowserTest,
+                       PRE_InvokeWithPromptWaitsForClientLoadedBehindNotice) {
+  OnboardToGeic();
+}
+
+// The guest keeps loading behind the notice and its client can become ready
+// there, which clears the host's client load error. That client is reloaded
+// when the user continues, so an invocation that needs the client still waits
+// for the user rather than sending to a client about to go away.
+IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeApiBundleBrowserTest,
+                       InvokeWithPromptWaitsForClientLoadedBehindNotice) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini, instance));
+  ASSERT_OK(WaitForGlicClient(instance));
+  ASSERT_EQ(GetContentsManager(instance)->error_type(),
+            mojom::ErrorPanelType::kProviderSwitchNoticeGeicToGemini);
+  ASSERT_EQ(instance->host().provider_switch_notice(),
+            GlicProviderChange::kGeicToGemini);
+
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+  GlicInvokeOptions options(Target(*tab),
+                            mojom::InvocationSource::kReshowInactive);
+  options.prompts = {"a prompt"};
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+
+  // Still waiting: a ready client behind the notice does not end it.
+  WaitForDuration(base::Milliseconds(100));
+  EXPECT_FALSE(success_future.IsReady());
+  EXPECT_FALSE(error_future.IsReady());
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnProviderSwitchNoticeContinueClicked();
+
+  EXPECT_TRUE(success_future.Wait());
+  EXPECT_FALSE(error_future.IsReady());
+  EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kReady);
+  EXPECT_EQ(instance->host().provider_switch_notice(),
+            GlicProviderChange::kNone);
+  EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
+}
 }  // namespace
 }  // namespace glic
