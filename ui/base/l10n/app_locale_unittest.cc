@@ -23,6 +23,44 @@ using ::base::i18n::GetKnownLanguageTag;
 using ::base::i18n::LanguageTag;
 using ::testing::ElementsAre;
 
+// Tests that once the application locale has been initialized (on the first
+// call to any function in app_locale.h), the default ICU locale matches it.
+TEST(AppLocaleTest, InitialLocaleIsSyncedToIcuLocale) {
+  const LanguageTag app_locale = GetApplicationLocale();
+  EXPECT_EQ(base::i18n::GetDefaultIcuLocale(), app_locale);
+}
+
+// Tests that setting the application locale also updates the default ICU
+// locale, and that restoring the application locale restores it too.
+TEST(AppLocaleTest, SetApplicationLocaleUpdatesIcuLocale) {
+  const LanguageTag original_locale = GetApplicationLocale();
+
+  {
+    ui::test::ScopedApplicationLocale scoped_locale(GetKnownLanguageTag("fr"));
+    EXPECT_EQ(GetApplicationLocale(), GetKnownLanguageTag("fr"));
+    EXPECT_EQ(base::i18n::GetDefaultIcuLocale(), GetKnownLanguageTag("fr"));
+  }
+
+  EXPECT_EQ(GetApplicationLocale(), original_locale);
+  EXPECT_EQ(base::i18n::GetDefaultIcuLocale(), original_locale);
+}
+
+// Tests that observers are notified of a new application locale only after
+// the default ICU locale has been updated to it.
+TEST(AppLocaleTest, ObserversSeeUpdatedIcuLocale) {
+  std::vector<LanguageTag> icu_locales_on_update;
+  base::CallbackListSubscription subscription =
+      RegisterOnAppLocaleUpdatedCallback(base::BindRepeating(
+          [](std::vector<LanguageTag>* icu_locales, const LanguageTag&) {
+            icu_locales->push_back(base::i18n::GetDefaultIcuLocale());
+          },
+          &icu_locales_on_update));
+
+  ui::test::ScopedApplicationLocale scoped_locale(GetKnownLanguageTag("ja"));
+
+  EXPECT_THAT(icu_locales_on_update, ElementsAre(GetKnownLanguageTag("ja")));
+}
+
 // Tests that `ui::test::ScopedApplicationLocale` temporarily modifies the
 // application locale and restores the previous one upon destruction,
 // including when nested.

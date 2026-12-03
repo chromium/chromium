@@ -16,7 +16,8 @@ class ScopedApplicationLocale;
 }
 
 // Process-wide storage for the application locale, i.e. the locale that the
-// UI is displayed in. Defaults to "en-US" until it is explicitly set.
+// UI is displayed in. It is initialized from the platform settings, falling
+// back to "en-US", and the default ICU locale is kept in sync with it.
 // GetApplicationLocale() and SetApplicationLocale() are safe to call from any
 // thread.
 namespace ui_l10n {

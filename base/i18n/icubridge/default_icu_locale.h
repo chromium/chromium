@@ -65,6 +65,10 @@ COMPONENT_EXPORT(UI_BASE)
 std::string GetApplicationLocale(std::string_view, bool);
 }
 
+namespace ui_l10n {
+void SyncDefaultIcuLocale(const base::i18n::LanguageTag&);
+}
+
 namespace base::i18n {
 
 class ScopedDefaultIcuLocale;
@@ -90,6 +94,7 @@ class BASE_I18N_EXPORT DefaultIcuLocaleSetterKey {
   friend class ::ChromeMainDelegate;
   friend int(::content::RendererMain)(::content::MainFunctionParams);
   friend std::string(::l10n_util::GetApplicationLocale)(std::string_view, bool);
+  friend void(::ui_l10n::SyncDefaultIcuLocale)(const LanguageTag&);
 
   DefaultIcuLocaleSetterKey() = default;
 };
