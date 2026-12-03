@@ -38,10 +38,11 @@ bool MemoryMappedFile::MapFileRegionToMemory(
       DPLOG(ERROR) << "fstat " << file_.GetPlatformFile();
       return false;
     }
-    if (!IsValueInRangeForNumericType<size_t>(file_len)) {
+    std::optional<size_t> maybe_map_size = try_cast<size_t>(file_len);
+    if (!maybe_map_size) {
       return false;
     }
-    map_size = base::checked_cast<size_t>(file_len);
+    map_size = *maybe_map_size;
     byte_size = map_size;
   } else {
     // The region can be arbitrarily aligned. mmap, instead, requires both the

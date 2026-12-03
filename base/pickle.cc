@@ -222,11 +222,12 @@ bool PickleIterator::ReadLong(long* result) {
   if (!ReadInt64(&result_int64)) {
     return false;
   }
-  if (!IsValueInRangeForNumericType<long>(result_int64)) {
+  std::optional<long> maybe_result = try_cast<long>(result_int64);
+  if (!maybe_result) {
     SkipToEnd(reader_);
     return false;
   }
-  *result = static_cast<long>(result_int64);
+  *result = *maybe_result;
   return true;
 }
 
