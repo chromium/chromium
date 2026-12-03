@@ -326,8 +326,11 @@ std::vector<std::unique_ptr<ToolRequest>> ToRequestList(T&& first,
 }
 
 void ExpectOkResult(const mojom::ActionResult& result);
+void ExpectOkResult(const ToolResult& result);
 void ExpectOkResult(base::test::TestFuture<mojom::ActionResultPtr>& future);
 void ExpectOkResult(ActResultFuture& future);
+void ExpectErrorResult(const ToolResult& result,
+                       mojom::ActionResultCode expected_code);
 void ExpectErrorResult(ActResultFuture& future,
                        mojom::ActionResultCode expected_code);
 // Checks the standard disabled-target error and its reason-specific message.

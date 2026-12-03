@@ -21,13 +21,15 @@
 #include "base/notimplemented.h"
 #include "base/notreached.h"
 #include "base/strings/stringprintf.h"
-#include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/one_time_token/actor_login_flow_verifier.h"
 #include "chrome/browser/actor/tools/one_time_token/attempt_otp_filling_metrics.h"
 #include "chrome/browser/actor/tools/page_target_util.h"
+#include "chrome/browser/actor/tools/tool_callbacks.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/autofill/actor/one_time_tokens/actor_login_context.h"
 #include "chrome/browser/autofill/actor/one_time_tokens/actor_one_time_token_filling_service.h"
 #include "chrome/browser/profiles/profile.h"
@@ -538,7 +540,7 @@ mojom::ActionResultPtr AttemptOtpFillingTool::TimeOfUseValidation(
   return action_result;
 }
 
-void AttemptOtpFillingTool::Invoke(DeprecatedToolCallback callback) {
+void AttemptOtpFillingTool::Invoke(ToolResultCallback callback) {
   journal().Log(JournalURL(), task_id(), "AttemptOtpFillingTool::Invoke",
                 JournalDetailsBuilder()
                     .Add("trigger_fields_count", trigger_field_ids_.size())
@@ -563,13 +565,10 @@ void AttemptOtpFillingTool::Invoke(DeprecatedToolCallback callback) {
                     JournalDetailsBuilder()
                         .Add("error", "No frame containing an OTP")
                         .Build());
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(
-            std::move(callback),
-            MakeResult(mojom::ActionResultCode::kOtpTargetFrameNotFound,
-                       /*requires_page_stabilization=*/false,
-                       "Target frame containing OTP fields not found.")));
+    PostResponseTask(
+        std::move(callback),
+        ToolResult(ToolError(mojom::ActionResultCode::kOtpTargetFrameNotFound,
+                             "Target frame containing OTP fields not found.")));
     return;
   }
 
@@ -632,7 +631,7 @@ void AttemptOtpFillingTool::Invoke(DeprecatedToolCallback callback) {
 }
 
 void AttemptOtpFillingTool::OnActorLoginFlowChecked(
-    DeprecatedToolCallback callback,
+    ToolResultCallback callback,
     ActorLoginFlowVerifier::Result result) {
   // The awaited step has finished; see `pending_cancellation_event_` for more
   // details.
@@ -662,9 +661,8 @@ void AttemptOtpFillingTool::OnActorLoginFlowChecked(
   if (!otp_frame) {
     RecordEvent(AttemptOtpFillingToolEvent::kNoTargetFrameWithOtpFound);
     std::move(callback).Run(
-        MakeResult(mojom::ActionResultCode::kOtpTargetFrameNotFound,
-                   /*requires_page_stabilization=*/false,
-                   "Target frame containing OTP fields not found."));
+        ToolResult(ToolError(mojom::ActionResultCode::kOtpTargetFrameNotFound,
+                             "Target frame containing OTP fields not found.")));
     return;
   }
 
@@ -686,7 +684,7 @@ void AttemptOtpFillingTool::OnActorLoginFlowChecked(
 }
 
 void AttemptOtpFillingTool::OnOtpRetrieved(
-    DeprecatedToolCallback callback,
+    ToolResultCallback callback,
     base::expected<autofill::ActorOneTimeTokenFillingService::RetrievedOtp,
                    one_time_tokens::OneTimeTokenRetrievalError> result) {
   // The awaited step has finished; see `pending_cancellation_event_` for more
@@ -753,8 +751,7 @@ void AttemptOtpFillingTool::OnOtpRetrieved(
         break;
     }
     RecordEvent(event);
-    std::move(callback).Run(
-        MakeResult(code, /*requires_page_stabilization=*/false, message));
+    std::move(callback).Run(ToolResult(ToolError(code, std::move(message))));
     return;
   }
 
@@ -779,7 +776,8 @@ void AttemptOtpFillingTool::OnOtpRetrieved(
                         .AddError("Form filling context validation failed")
                         .Build());
     RecordEvent(GetBeforeFillingMetricsEvent(status));
-    std::move(callback).Run(std::move(validation_result));
+    std::move(callback).Run(
+        ToolResult::FromDeprecatedActionResult(std::move(validation_result)));
     return;
   }
 
@@ -814,7 +812,7 @@ void AttemptOtpFillingTool::OnOtpRetrieved(
                      weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
-void AttemptOtpFillingTool::OnOtpFilled(DeprecatedToolCallback callback,
+void AttemptOtpFillingTool::OnOtpFilled(ToolResultCallback callback,
                                         bool success) {
   // The awaited step has finished; see `pending_cancellation_event_` for more
   // details.
@@ -824,12 +822,11 @@ void AttemptOtpFillingTool::OnOtpFilled(DeprecatedToolCallback callback,
 
   if (success) {
     RecordEvent(AttemptOtpFillingToolEvent::kFillingOtpSuccess);
-    std::move(callback).Run(MakeOkResult());
+    std::move(callback).Run(ToolResult::Success());
   } else {
     RecordEvent(AttemptOtpFillingToolEvent::kFillingOtpError);
-    std::move(callback).Run(MakeResult(mojom::ActionResultCode::kOtpFillFailure,
-                                       /*requires_page_stabilization=*/false,
-                                       "Failed to fill OTP."));
+    std::move(callback).Run(ToolResult(ToolError(
+        mojom::ActionResultCode::kOtpFillFailure, "Failed to fill OTP.")));
   }
 }
 
@@ -872,7 +869,7 @@ ActorSurfaceHandle AttemptOtpFillingTool::GetTargetActorSurface() const {
 }
 
 void AttemptOtpFillingTool::OnGmailOtpConfirmationResponse(
-    DeprecatedToolCallback callback,
+    ToolResultCallback callback,
     std::string otp,
     webui::mojom::GmailOtpConfirmationResultPtr response) {
   // The awaited step has finished; see `pending_cancellation_event_` for more
@@ -888,9 +885,8 @@ void AttemptOtpFillingTool::OnGmailOtpConfirmationResponse(
     RecordGmailOtpConfirmationDialogInteraction(
         GmailOtpConfirmationDialogInteraction::kErrorResponse);
     std::move(callback).Run(
-        MakeResult(mojom::ActionResultCode::kOtpUnableToFill,
-                   /*requires_page_stabilization=*/false,
-                   "Gmail OTP confirmation response is null"));
+        ToolResult(ToolError(mojom::ActionResultCode::kOtpUnableToFill,
+                             "Gmail OTP confirmation response is null")));
     return;
   }
 
@@ -904,9 +900,8 @@ void AttemptOtpFillingTool::OnGmailOtpConfirmationResponse(
     RecordGmailOtpConfirmationDialogInteraction(
         GmailOtpConfirmationDialogInteraction::kErrorResponse);
     std::move(callback).Run(
-        MakeResult(mojom::ActionResultCode::kOtpUnableToFill,
-                   /*requires_page_stabilization=*/false,
-                   "Error in Gmail OTP confirmation response"));
+        ToolResult(ToolError(mojom::ActionResultCode::kOtpUnableToFill,
+                             "Error in Gmail OTP confirmation response")));
     return;
   }
 
@@ -922,9 +917,8 @@ void AttemptOtpFillingTool::OnGmailOtpConfirmationResponse(
     RecordGmailOtpConfirmationDialogInteraction(
         GmailOtpConfirmationDialogInteraction::kErrorResponse);
     std::move(callback).Run(
-        MakeResult(mojom::ActionResultCode::kOtpUnableToFill,
-                   /*requires_page_stabilization=*/false,
-                   "Gmail OTP confirmation response is invalid"));
+        ToolResult(ToolError(mojom::ActionResultCode::kOtpUnableToFill,
+                             "Gmail OTP confirmation response is invalid")));
     return;
   }
   bool permission_granted = response->get_response()->permission_granted;
@@ -938,10 +932,9 @@ void AttemptOtpFillingTool::OnGmailOtpConfirmationResponse(
         AttemptOtpFillingToolEvent::kGmailOtpConfirmationDeclinedByUser);
     RecordGmailOtpConfirmationDialogInteraction(
         GmailOtpConfirmationDialogInteraction::kPermissionDenied);
-    std::move(callback).Run(
-        MakeResult(mojom::ActionResultCode::kOtpUserDeclinedFillingConfirmation,
-                   /*requires_page_stabilization=*/false,
-                   "User declined Gmail OTP confirmation."));
+    std::move(callback).Run(ToolResult(
+        ToolError(mojom::ActionResultCode::kOtpUserDeclinedFillingConfirmation,
+                  "User declined Gmail OTP confirmation.")));
     return;
   }
 
@@ -966,7 +959,8 @@ void AttemptOtpFillingTool::OnGmailOtpConfirmationResponse(
                         .AddError("Form filling context validation failed")
                         .Build());
     RecordEvent(GetBeforeFillingMetricsEvent(status));
-    std::move(callback).Run(std::move(validation_result));
+    std::move(callback).Run(
+        ToolResult::FromDeprecatedActionResult(std::move(validation_result)));
     return;
   }
 

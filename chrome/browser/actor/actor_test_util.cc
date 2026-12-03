@@ -27,6 +27,7 @@
 #include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/actor/execution_engine.h"
+#include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/drag_and_release_tool_request.h"
 #include "chrome/browser/actor/tools/find_and_highlight_tool_request.h"
@@ -879,6 +880,16 @@ void ExpectOkResult(const mojom::ActionResult& result) {
       << "Expected OK result, got " << ToDebugString(result);
 }
 
+void ExpectOkResult(const ToolResult& result) {
+  if (!result.Ok()) {
+    const ToolError& error = *result.error();
+    std::string_view message =
+        error.message ? std::string_view(*error.message) : std::string_view();
+    ADD_FAILURE() << "Expected OK result, got error " << error.code
+                  << (message.empty() ? "" : ": ") << message;
+  }
+}
+
 void ExpectOkResult(base::test::TestFuture<mojom::ActionResultPtr>& future) {
   const auto& result = *(future.Get());
   ExpectOkResult(result);
@@ -889,6 +900,16 @@ void ExpectOkResult(ActResultFuture& future) {
   for (const auto& action_result : action_results) {
     ExpectOkResult(*action_result.tool_result.deprecated_action_result());
   }
+}
+
+void ExpectErrorResult(const ToolResult& result,
+                       mojom::ActionResultCode expected_code) {
+  if (result.Ok()) {
+    ADD_FAILURE() << "Expected error code " << expected_code
+                  << ", got OK result.";
+    return;
+  }
+  EXPECT_EQ(result.error()->code, expected_code);
 }
 
 void ExpectErrorResult(ActResultFuture& future,

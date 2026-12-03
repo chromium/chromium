@@ -27,10 +27,13 @@
 #include "base/types/expected.h"
 #include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/actor_surface_impl.h"
+#include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/one_time_token/actor_login_flow_verifier.h"
 #include "chrome/browser/actor/tools/one_time_token/attempt_otp_filling_metrics.h"
 #include "chrome/browser/actor/tools/tool_delegate.h"
 #include "chrome/browser/actor/tools/tool_request.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/autofill/actor/one_time_tokens/actor_login_context.h"
 #include "chrome/browser/autofill/actor/one_time_tokens/actor_one_time_token_filling_service.h"
 #include "chrome/common/actor.mojom.h"
@@ -730,9 +733,9 @@ TEST_F(AttemptOtpFillingToolTest,
     tool.Validate(validate_future.GetCallback());
     ASSERT_EQ(kOk, validate_future.Take()->code);
     SetupSuccessfulTimeOfUseValidation(tool, target);
-    TestFuture<ActionResultPtr> invoke_future;
+    TestFuture<ToolResult> invoke_future;
     tool.Invoke(invoke_future.GetCallback());
-    ASSERT_EQ(kOk, invoke_future.Take()->code);
+    ExpectOkResult(invoke_future.Take());
   }
 
   histogram_tester_.ExpectBucketCount(
@@ -993,10 +996,10 @@ TEST_F(AttemptOtpFillingToolTest, Invoke_HappyPath) {
   base::HistogramTester histogram_tester;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(kOk, future.Take()->code);
+  ExpectOkResult(future.Take());
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
       AttemptOtpFillingToolEvent::kFillingOtpSuccess, 1);
@@ -1035,10 +1038,10 @@ TEST_F(AttemptOtpFillingToolTest,
                  AttemptOtpFillingToolRequest::OtpType::kEmail);
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(kOk, future.Take()->code);
+  ExpectOkResult(future.Take());
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
       AttemptOtpFillingToolEvent::kFillingOtpSuccess, 1);
@@ -1063,10 +1066,10 @@ TEST_F(AttemptOtpFillingToolTest, Invoke_ErrorFilling) {
   SetAutofillGmailOtpFillingEnabled(prefs(), true);
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(kOtpFillFailure, future.Take()->code);
+  ExpectErrorResult(future.Take(), kOtpFillFailure);
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
       AttemptOtpFillingToolEvent::kFillingOtpError, 1);
@@ -1085,7 +1088,7 @@ void AttemptOtpFillingToolTest::InvokeAndExpectAllowPslMatching(
   SetAutofillGmailOtpFillingEnabled(prefs(), true);
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
   EXPECT_TRUE(future.Wait());
 }
@@ -1141,10 +1144,10 @@ TEST_F(AttemptOtpFillingToolTest,
   AttemptOtpFillingTool tool = CreateTool({target}, /*for_signin=*/false);
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(kOk, future.Take()->code);
+  ExpectOkResult(future.Take());
 }
 
 // Login flows bypass the confirmation dialog.
@@ -1163,10 +1166,10 @@ TEST_F(AttemptOtpFillingToolTest,
   AttemptOtpFillingTool tool = CreateTool({target}, /*for_signin=*/true);
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(kOk, future.Take()->code);
+  ExpectOkResult(future.Take());
 }
 
 struct RetrieveOtpErrorTestCase {
@@ -1195,12 +1198,13 @@ TEST_P(AttemptOtpFillingToolRetrieveOtpErrorTest, Invoke_RetrievalError) {
     AttemptOtpFillingTool tool = CreateTool({target});
     SetupSuccessfulTimeOfUseValidation(tool, target);
 
-    TestFuture<ActionResultPtr> future;
+    TestFuture<ToolResult> future;
     tool.Invoke(future.GetCallback());
 
-    ActionResultPtr action_result = future.Take();
-    EXPECT_EQ(test_case.expected_code, action_result->code);
-    EXPECT_EQ(test_case.expected_message, action_result->message);
+    ToolResult result = future.Take();
+    ExpectErrorResult(result, test_case.expected_code);
+    ASSERT_TRUE(result.error().has_value());
+    EXPECT_EQ(test_case.expected_message, result.error()->message);
   }
   histogram_tester_.ExpectUniqueSample(kAttemptOtpFillingToolHistogram,
                                        test_case.expected_event, 1);
@@ -1624,10 +1628,10 @@ TEST_F(AttemptOtpFillingToolTest, Invoke_NoTargetFrameWithOtpFound) {
   EXPECT_CALL(mock_tab(), GetContents()).WillRepeatedly(Return(nullptr));
   AttemptOtpFillingTool tool = CreateTool({PageTarget(gfx::Point(10, 10))});
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(kOtpTargetFrameNotFound, future.Take()->code);
+  ExpectErrorResult(future.Take(), kOtpTargetFrameNotFound);
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
       AttemptOtpFillingToolEvent::kNoTargetFrameWithOtpFound, 1);
@@ -1686,10 +1690,10 @@ TEST_F(AttemptOtpFillingToolTest, Invoke_ActorLoginVerificationFailed) {
       AttemptOtpFillingToolRequest::OtpType::kUnknown, std::move(verifier));
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(kOtpUserDeclinedFillingConfirmation, future.Take()->code);
+  ExpectErrorResult(future.Take(), kOtpUserDeclinedFillingConfirmation);
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
       AttemptOtpFillingToolEvent::kGmailOtpConfirmationDeclinedByUser, 1);
@@ -1718,10 +1722,11 @@ TEST_F(AttemptOtpFillingToolTest, Invoke_InsecureBeforeFilling) {
   SetAutofillGmailOtpFillingEnabled(prefs(), true);
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(mojom::ActionResultCode::kOtpInsecureContext, future.Take()->code);
+  ExpectErrorResult(future.Take(),
+                    mojom::ActionResultCode::kOtpInsecureContext);
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
       AttemptOtpFillingToolEvent::kFormFillingNotSecureBeforeFilling, 1);
@@ -1750,11 +1755,11 @@ TEST_F(AttemptOtpFillingToolTest, Invoke_FormNotFoundBeforeFilling) {
   SetAutofillGmailOtpFillingEnabled(prefs(), true);
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(mojom::ActionResultCode::kFormFillingFieldNotFound,
-            future.Take()->code);
+  ExpectErrorResult(future.Take(),
+                    mojom::ActionResultCode::kFormFillingFieldNotFound);
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
       AttemptOtpFillingToolEvent::kFormNotFoundBeforeFilling, 1);
@@ -1787,10 +1792,10 @@ TEST_F(AttemptOtpFillingToolTest,
   AttemptOtpFillingTool tool = CreateTool({target}, /*for_signin=*/true);
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(mojom::ActionResultCode::kTabWentAway, future.Take()->code);
+  ExpectErrorResult(future.Take(), mojom::ActionResultCode::kTabWentAway);
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
       AttemptOtpFillingToolEvent::kTabNotAvailableBeforeFilling, 1);
@@ -1814,10 +1819,10 @@ TEST_F(AttemptOtpFillingToolTest, Invoke_DomNode_HappyPath) {
   SetAutofillGmailOtpFillingEnabled(prefs(), true);
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(kOk, future.Take()->code);
+  ExpectOkResult(future.Take());
 }
 
 TEST_F(AttemptOtpFillingToolTest, Invoke_NoLoginContextAvailable_Approved) {
@@ -1851,10 +1856,10 @@ TEST_F(AttemptOtpFillingToolTest, Invoke_NoLoginContextAvailable_Approved) {
   AttemptOtpFillingTool tool = CreateTool({target}, /*for_signin=*/true);
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(kOk, future.Take()->code);
+  ExpectOkResult(future.Take());
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
       AttemptOtpFillingToolEvent::kFillingOtpSuccess, 1);
@@ -1898,10 +1903,11 @@ TEST_F(AttemptOtpFillingToolTest, Invoke_ValidationFailsAfterConfirmation) {
   AttemptOtpFillingTool tool = CreateTool({target}, /*for_signin=*/true);
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(mojom::ActionResultCode::kOtpInsecureContext, future.Take()->code);
+  ExpectErrorResult(future.Take(),
+                    mojom::ActionResultCode::kOtpInsecureContext);
   histogram_tester_.ExpectUniqueSample(
       ValidateFormFillingContextHistogram("TimeOfUse"),
       autofill::FormFillingContextValidationResult::kSecure, 1);
@@ -1939,10 +1945,10 @@ TEST_F(AttemptOtpFillingToolTest, Invoke_NoLoginContextAvailable_Declined) {
     AttemptOtpFillingTool tool = CreateTool({target}, /*for_signin=*/true);
     SetupSuccessfulTimeOfUseValidation(tool, target);
 
-    TestFuture<ActionResultPtr> future;
+    TestFuture<ToolResult> future;
     tool.Invoke(future.GetCallback());
 
-    EXPECT_EQ(kOtpUserDeclinedFillingConfirmation, future.Take()->code);
+    ExpectErrorResult(future.Take(), kOtpUserDeclinedFillingConfirmation);
   }
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
@@ -1974,10 +1980,10 @@ TEST_F(AttemptOtpFillingToolTest,
   AttemptOtpFillingTool tool = CreateTool({target}, /*for_signin=*/true);
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(mojom::ActionResultCode::kOtpUnableToFill, future.Take()->code);
+  ExpectErrorResult(future.Take(), mojom::ActionResultCode::kOtpUnableToFill);
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
       AttemptOtpFillingToolEvent::kGmailOtpConfirmationResponseNotValid, 1);
@@ -2038,11 +2044,11 @@ TEST_F(AttemptOtpFillingToolTest, Invoke_FrameLostDuringVerification) {
         AttemptOtpFillingToolRequest::OtpType::kUnknown, std::move(verifier));
     SetupSuccessfulTimeOfUseValidation(tool, target);
 
-    TestFuture<ActionResultPtr> future;
+    TestFuture<ToolResult> future;
     tool.Invoke(future.GetCallback());
 
-    EXPECT_EQ(mojom::ActionResultCode::kOtpTargetFrameNotFound,
-              future.Take()->code);
+    ExpectErrorResult(future.Take(),
+                      mojom::ActionResultCode::kOtpTargetFrameNotFound);
   }
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
@@ -2070,10 +2076,10 @@ TEST_F(AttemptOtpFillingToolTest,
   AttemptOtpFillingTool tool = CreateTool({target}, /*for_signin=*/true);
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> future;
+  TestFuture<ToolResult> future;
   tool.Invoke(future.GetCallback());
 
-  EXPECT_EQ(mojom::ActionResultCode::kOtpUnableToFill, future.Take()->code);
+  ExpectErrorResult(future.Take(), mojom::ActionResultCode::kOtpUnableToFill);
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
       AttemptOtpFillingToolEvent::kGmailOtpConfirmationResponseNotValid, 1);
@@ -2106,9 +2112,9 @@ TEST_F(AttemptOtpFillingToolTest,
 
   SetupSuccessfulTimeOfUseValidation(tool, target);
 
-  TestFuture<ActionResultPtr> invoke_future;
+  TestFuture<ToolResult> invoke_future;
   tool.Invoke(invoke_future.GetCallback());
-  EXPECT_EQ(kOk, invoke_future.Take()->code);
+  ExpectOkResult(invoke_future.Take());
 
   histogram_tester_.ExpectBucketCount(
       kAttemptOtpFillingToolHistogram,
