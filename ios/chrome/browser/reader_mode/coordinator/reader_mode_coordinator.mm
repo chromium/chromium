@@ -31,7 +31,35 @@
 
 #pragma mark - Public
 
-- (void)startAnimated:(BOOL)animated {
+- (UIViewController*)viewController {
+  return _viewController;
+}
+
+- (void)animateIn {
+  [_viewController animateIn];
+}
+
+- (void)stopAnimated:(BOOL)animated completion:(ProceduralBlock)completion {
+  [self.browser->GetCommandDispatcher() stopDispatchingToTarget:self];
+  [self hideReaderModeOptions];
+
+  // Disconnect mediator from model layer.
+  [_mediator disconnect];
+  _mediator = nil;
+  [_viewController invalidateOverscrollActions];
+  ReaderModeViewController* viewController = _viewController;
+  _viewController = nil;
+
+  if (animated && viewController) {
+    [viewController animateOutWithCompletion:completion];
+  } else if (completion) {
+    completion();
+  }
+}
+
+#pragma mark - ChromeCoordinator
+
+- (void)start {
   _viewController = [[ReaderModeViewController alloc] init];
   _viewController.overscrollDelegate = self.overscrollDelegate;
   _viewController.readerModeHandler = HandlerForProtocol(
@@ -49,36 +77,14 @@
         distilledPagePrefs:distilledPagePrefs];
   _mediator.consumer = _viewController;
   _viewController.mutator = _mediator;
-  [self.baseViewController addChildViewController:_viewController];
-  [_viewController moveToParentViewController:self.baseViewController
-                                     animated:animated];
   // Start handling Reader mode options commands.
   [self.browser->GetCommandDispatcher()
       startDispatchingToTarget:self
                    forProtocol:@protocol(ReaderModeOptionsCommands)];
 }
 
-- (void)stopAnimated:(BOOL)animated {
-  // Stop handling Reader mode options commands.
-  [self.browser->GetCommandDispatcher() stopDispatchingToTarget:self];
-  // Ensure the options UI is dismissed.
-  [self hideReaderModeOptions];
-  // Disconnect mediator from model layer.
-  [_mediator disconnect];
-  _mediator = nil;
-  // Dismiss Reader mode UI.
-  [_viewController removeFromParentViewControllerAnimated:animated];
-  _viewController = nil;
-}
-
-#pragma mark - ChromeCoordinator
-
-- (void)start {
-  [self startAnimated:NO];
-}
-
 - (void)stop {
-  [self stopAnimated:NO];
+  [self stopAnimated:NO completion:nil];
 }
 
 #pragma mark - ReaderModeViewControllerDelegate

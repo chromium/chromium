@@ -7,6 +7,7 @@
 
 #import <UIKit/UIKit.h>
 
+#import "base/ios/block_types.h"
 #import "ios/chrome/browser/reader_mode/ui/reader_mode_consumer.h"
 
 @class ReaderModeViewController;
@@ -32,17 +33,15 @@
 @property(nonatomic, weak) id<OverscrollActionsControllerDelegate>
     overscrollDelegate;
 
-// Adds `self` as child view controller of `parent` and does the appropriate
-// calls to `willMoveToParentViewController:` and
-// `didMoveToParentViewController:`. If `animated` then an animation will be
-// used to add the view.
-- (void)moveToParentViewController:(UIViewController*)parent
-                          animated:(BOOL)animated;
-// Removes `self` as child view controller of `parent` and does the appropriate
-// calls to `willMoveToParentViewController:` and
-// `didMoveToParentViewController:`. If `animated` then an animation will be
-// used to remove the view.
-- (void)removeFromParentViewControllerAnimated:(BOOL)animated;
+// Plays the reveal animation for Reader mode content.
+- (void)animateIn;
+
+// Plays the dismissal animation for Reader mode content and runs `completion`
+// when finished.
+- (void)animateOutWithCompletion:(ProceduralBlock)completion;
+
+// Invalidates the overscroll actions controller.
+- (void)invalidateOverscrollActions;
 
 @end
 

@@ -11,9 +11,12 @@
 // Coordinator for displaying a blur overlay over the current context.
 @interface ReaderModeBlurOverlayCoordinator : ChromeCoordinator
 
-// Starts the coordinator with a completion block that is called after the blur
-// animation.
-- (void)startWithCompletion:(ProceduralBlock)completion;
+// The view controller displaying the blur overlay.
+@property(nonatomic, strong, readonly) UIViewController* viewController;
+
+// Animates the blur overlay in after `viewController` has been added to the
+// view hierarchy, invoking `completion` when finished.
+- (void)animateInWithCompletion:(ProceduralBlock)completion;
 
 @end
 

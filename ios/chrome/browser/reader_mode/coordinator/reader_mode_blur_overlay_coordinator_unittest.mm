@@ -14,8 +14,8 @@
 
 using ReaderModeBlurOverlayCoordinatorTest = PlatformTest;
 
-// Tests that invoking start and stop on the coordinator presents and dismisses
-// the blur overlay view, respectively.
+// Tests that invoking start and stop on the coordinator exposes and clears
+// `viewController` without mutating `baseViewController`.
 TEST_F(ReaderModeBlurOverlayCoordinatorTest, StartAndStop) {
   web::WebTaskEnvironment task_environment_;
   __weak UIView* overlay_view;
@@ -29,16 +29,17 @@ TEST_F(ReaderModeBlurOverlayCoordinatorTest, StartAndStop) {
             initWithBaseViewController:base_view_controller
                                browser:browser.get()];
 
-    EXPECT_EQ(0u, [base_view_controller.childViewControllers count]);
+    EXPECT_FALSE(coordinator.viewController);
 
     [coordinator start];
-    EXPECT_EQ(1u, [base_view_controller.childViewControllers count]);
-    overlay_view = [base_view_controller.childViewControllers firstObject].view;
-    EXPECT_TRUE(
+    ASSERT_TRUE(coordinator.viewController);
+    overlay_view = coordinator.viewController.view;
+    EXPECT_EQ(0u, base_view_controller.childViewControllers.count);
+    EXPECT_FALSE(
         [[base_view_controller.view subviews] containsObject:overlay_view]);
 
     [coordinator stop];
-    EXPECT_EQ(0u, [base_view_controller.childViewControllers count]);
+    EXPECT_FALSE(coordinator.viewController);
   }
   EXPECT_FALSE(overlay_view);
 }

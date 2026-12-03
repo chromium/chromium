@@ -10,11 +10,14 @@
 #import "ios/chrome/browser/browser_content/ui_bundled/browser_content_view_controller.h"
 #import "ios/chrome/browser/browser_content/ui_bundled/edit_menu_alert_delegate.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
+#import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent_delegate.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/activity_service_commands.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/reader_mode_commands.h"
+#import "ios/chrome/browser/shared/public/commands/reader_mode_options_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size_browser_agent.h"
@@ -54,6 +57,11 @@ class BrowserContentCoordinatorTest : public PlatformTest {
     [browser_->GetCommandDispatcher()
         startDispatchingToTarget:mocked_application_handler_
                      forProtocol:@protocol(SceneCommands)];
+    mocked_reader_mode_handler_ =
+        OCMStrictProtocolMock(@protocol(ReaderModeCommands));
+    [browser_->GetCommandDispatcher()
+        startDispatchingToTarget:mocked_reader_mode_handler_
+                     forProtocol:@protocol(ReaderModeCommands)];
 
     // FullscreenController depends on ToolbarsSizeBrowserAgent, so the agent
     // must be created first. Please maintain this order.
@@ -78,6 +86,7 @@ class BrowserContentCoordinatorTest : public PlatformTest {
   id mocked_browser_coordinator_handler_;
   id mocked_settings_handler_;
   id mocked_application_handler_;
+  id mocked_reader_mode_handler_;
   ScopedKeyWindow scoped_key_window_;
 };
 
@@ -125,4 +134,68 @@ TEST_F(BrowserContentCoordinatorTest, LinkToTextConsumerLinkGenerationFailed) {
               share_action.title);
   EXPECT_EQ(UIAlertActionStyleDefault, share_action.style);
   [coordinator stop];
+}
+
+// Tests that showing and hiding Reader Mode and its blur overlay attaches and
+// detaches their view controllers on `BrowserContentViewController` below
+// overlay containers.
+TEST_F(BrowserContentCoordinatorTest,
+       ShowAndHideReaderModeUpdatesViewController) {
+  BrowserContentCoordinator* coordinator = CreateAndStartCoordinator();
+  BrowserContentViewController* browser_content_view_controller =
+      coordinator.viewController;
+  id<ReaderModeBrowserAgentDelegate> reader_mode_delegate =
+      static_cast<id<ReaderModeBrowserAgentDelegate>>(coordinator);
+
+  [coordinator showReaderModeBlurOverlay:nil];
+  ASSERT_TRUE(
+      browser_content_view_controller.readerModeBlurOverlayViewController);
+  UIView* blur_view =
+      browser_content_view_controller.readerModeBlurOverlayViewController.view;
+
+  [reader_mode_delegate readerModeBrowserAgent:nullptr showContentAnimated:NO];
+  ASSERT_TRUE(browser_content_view_controller.readerModeViewController);
+  UIView* reader_mode_view =
+      browser_content_view_controller.readerModeViewController.view;
+
+  NSArray<UIView*>* subviews = browser_content_view_controller.view.subviews;
+  UIView* overlay_view = browser_content_view_controller
+                             .webContentsOverlayContainerViewController.view;
+  EXPECT_LT([subviews indexOfObject:blur_view],
+            [subviews indexOfObject:reader_mode_view]);
+  EXPECT_LT([subviews indexOfObject:reader_mode_view],
+            [subviews indexOfObject:overlay_view]);
+
+  [coordinator hideReaderModeBlurOverlay];
+  EXPECT_FALSE(
+      browser_content_view_controller.readerModeBlurOverlayViewController);
+  EXPECT_FALSE(blur_view.superview);
+
+  [reader_mode_delegate readerModeBrowserAgent:nullptr hideContentAnimated:NO];
+  EXPECT_FALSE(browser_content_view_controller.readerModeViewController);
+  EXPECT_FALSE(reader_mode_view.superview);
+
+  [coordinator stop];
+}
+
+// Tests that stopping `BrowserContentCoordinator` stops its child Reader Mode
+// coordinators so deallocating `BrowserContentCoordinator` does not crash.
+TEST_F(BrowserContentCoordinatorTest, StopStopsReaderMode) {
+  @autoreleasepool {
+    BrowserContentCoordinator* coordinator = CreateAndStartCoordinator();
+    [coordinator showReaderModeBlurOverlay:nil];
+
+    id<ReaderModeBrowserAgentDelegate> reader_mode_delegate =
+        static_cast<id<ReaderModeBrowserAgentDelegate>>(coordinator);
+    [reader_mode_delegate readerModeBrowserAgent:nullptr
+                             showContentAnimated:NO];
+
+    CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
+    EXPECT_TRUE([dispatcher
+        dispatchingForProtocol:@protocol(ReaderModeOptionsCommands)]);
+
+    [coordinator stop];
+    EXPECT_FALSE([dispatcher
+        dispatchingForProtocol:@protocol(ReaderModeOptionsCommands)]);
+  }
 }

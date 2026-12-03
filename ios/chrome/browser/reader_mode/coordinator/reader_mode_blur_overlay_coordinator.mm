@@ -5,32 +5,36 @@
 #import "ios/chrome/browser/reader_mode/coordinator/reader_mode_blur_overlay_coordinator.h"
 
 #import "ios/chrome/browser/reader_mode/ui/reader_mode_blur_overlay_view_controller.h"
-#import "ios/chrome/common/ui/util/constraints_ui_util.h"
 
 @implementation ReaderModeBlurOverlayCoordinator {
   // View controller that displays the blur overlay.
   ReaderModeBlurOverlayViewController* _viewController;
 }
 
-- (void)start {
-  [self startWithCompletion:nil];
-}
+#pragma mark - ChromeCoordinator
 
-- (void)startWithCompletion:(ProceduralBlock)completion {
+- (void)start {
   _viewController = [[ReaderModeBlurOverlayViewController alloc] init];
-  [self.baseViewController addChildViewController:_viewController];
-  [self.baseViewController.view addSubview:_viewController.view];
-  [_viewController didMoveToParentViewController:self.baseViewController];
-  _viewController.view.translatesAutoresizingMaskIntoConstraints = NO;
-  AddSameConstraints(self.baseViewController.view, _viewController.view);
-  [_viewController animateInWithCompletion:completion];
 }
 
 - (void)stop {
-  [_viewController willMoveToParentViewController:nil];
-  [_viewController.view removeFromSuperview];
-  [_viewController removeFromParentViewController];
   _viewController = nil;
+}
+
+#pragma mark - Properties
+
+- (UIViewController*)viewController {
+  return _viewController;
+}
+
+#pragma mark - Public
+
+- (void)animateInWithCompletion:(ProceduralBlock)completion {
+  if (_viewController) {
+    [_viewController animateInWithCompletion:completion];
+  } else if (completion) {
+    completion();
+  }
 }
 
 @end

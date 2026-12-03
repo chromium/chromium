@@ -10,11 +10,25 @@
 #import "ios/chrome/browser/browser_content/ui_bundled/browser_content_view_controller_delegate.h"
 #import "ios/chrome/browser/browser_content/ui_bundled/browser_edit_menu_handler.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
+#import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/common/features.h"
 #import "ui/base/l10n/l10n_util.h"
+
+namespace {
+
+// Detaches `view_controller` and its view from its parent view controller if
+// non-nil.
+void RemoveChildContentViewController(UIViewController* view_controller) {
+  [view_controller willMoveToParentViewController:nil];
+  [view_controller.view removeFromSuperview];
+  [view_controller removeFromParentViewController];
+}
+
+}  // namespace
 
 @interface BrowserContentViewController ()
 // Properties backing public setters.
@@ -123,6 +137,50 @@
   }
 }
 
+- (void)setReaderModeBlurOverlayViewController:
+    (UIViewController*)readerModeBlurOverlayViewController {
+  if (_readerModeBlurOverlayViewController ==
+      readerModeBlurOverlayViewController) {
+    return;
+  }
+
+  RemoveChildContentViewController(_readerModeBlurOverlayViewController);
+  _readerModeBlurOverlayViewController = readerModeBlurOverlayViewController;
+
+  if (_readerModeBlurOverlayViewController) {
+    UIView* anchorView = [self webContentAnchorView];
+    [self
+        attachReaderModeChildViewController:readerModeBlurOverlayViewController
+                               aboveSubview:anchorView
+                               belowSubview:_readerModeViewController.view
+                                layoutGuide:self.view];
+  }
+}
+
+- (void)setReaderModeViewController:
+    (UIViewController*)readerModeViewController {
+  if (_readerModeViewController == readerModeViewController) {
+    return;
+  }
+  RemoveChildContentViewController(_readerModeViewController);
+  _readerModeViewController = readerModeViewController;
+  if (readerModeViewController) {
+    UIView* anchorView = _readerModeBlurOverlayViewController
+                             ? _readerModeBlurOverlayViewController.view
+                             : [self webContentAnchorView];
+    UILayoutGuide* contentAreaGuide =
+        [NamedGuide guideWithName:kContentAreaGuide view:self.view];
+    id<EdgeLayoutGuideProvider> layoutGuide = self.view;
+    if (contentAreaGuide) {
+      layoutGuide = contentAreaGuide;
+    }
+    [self attachReaderModeChildViewController:readerModeViewController
+                                 aboveSubview:anchorView
+                                 belowSubview:nil
+                                  layoutGuide:layoutGuide];
+  }
+}
+
 - (void)setContentBlocked:(BOOL)contentBlocked {
   if (_contentBlocked == contentBlocked) {
     return;
@@ -156,12 +214,8 @@
 
 // Unloads and nils any any previous content viewControllers if they exist.
 - (void)removeOldContentViewController {
-  if (_contentViewController) {
-    [_contentViewController willMoveToParentViewController:nil];
-    [_contentViewController.view removeFromSuperview];
-    [_contentViewController removeFromParentViewController];
-    _contentViewController = nil;
-  }
+  RemoveChildContentViewController(_contentViewController);
+  _contentViewController = nil;
 }
 
 // Unloads and nils any any previous content views if they exist.
@@ -171,6 +225,36 @@
     [_contentView removeFromSuperview];
     _contentView = nil;
   }
+}
+
+// Attaches `viewController` as a child view controller and constrains its view
+// to `layoutGuide`. Inserts `viewController.view` below `belowSubview` if
+// `belowSubview.superview == self.view`, else above `aboveSubview` if
+// `aboveSubview.superview == self.view`, falling back to index 0 when neither
+// is a subview of `self.view` (including when both are nil).
+- (void)attachReaderModeChildViewController:(UIViewController*)viewController
+                               aboveSubview:(UIView*)aboveSubview
+                               belowSubview:(UIView*)belowSubview
+                                layoutGuide:
+                                    (id<EdgeLayoutGuideProvider>)layoutGuide {
+  [self addChildViewController:viewController];
+  UIView* childView = viewController.view;
+  childView.translatesAutoresizingMaskIntoConstraints = NO;
+  if (belowSubview.superview == self.view) {
+    [self.view insertSubview:childView belowSubview:belowSubview];
+  } else if (aboveSubview.superview == self.view) {
+    [self.view insertSubview:childView aboveSubview:aboveSubview];
+  } else {
+    [self.view insertSubview:childView atIndex:0];
+  }
+  AddSameConstraints(layoutGuide, childView);
+  [viewController didMoveToParentViewController:self];
+}
+
+// Returns the web-content anchor view.
+- (UIView*)webContentAnchorView {
+  return self.contentViewController ? self.contentViewController.view
+                                    : self.contentView;
 }
 
 @end

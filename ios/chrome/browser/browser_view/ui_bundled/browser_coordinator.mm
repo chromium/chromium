@@ -139,10 +139,6 @@
 #import "ios/chrome/browser/print/coordinator/print_coordinator_impl.h"
 #import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
 #import "ios/chrome/browser/qr_scanner/coordinator/qr_scanner_legacy_coordinator.h"
-#import "ios/chrome/browser/reader_mode/coordinator/reader_mode_blur_overlay_coordinator.h"
-#import "ios/chrome/browser/reader_mode/coordinator/reader_mode_coordinator.h"
-#import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent.h"
-#import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent_delegate.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_tab_helper.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_web_state_utils.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_browser_agent.h"
@@ -299,9 +295,7 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     PrerenderBrowserAgentDelegate,
     PrimaryAccountReauthCommands,
     ReSigninPresenter,
-    ReaderModeBrowserAgentDelegate,
     ReaderModeCommands,
-    ReaderModeCoordinatorDelegate,
     ReadingListCoordinatorDelegate,
     RecentTabsCoordinatorDelegate,
     RepostFormCoordinatorDelegate,
@@ -469,10 +463,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   // The coordinator that manages the BrowserLayoutViewController.
   BrowserLayoutCoordinator* _browserLayoutCoordinator;
 
-  // Coordinator to display a web page in Reader Mode UI.
-  ReaderModeCoordinator* _readerModeCoordinator;
-  ReaderModeBlurOverlayCoordinator* _readerModeBlurOverlayCoordinator;
-
   SafeAreaProvider* _safeAreaProvider;
   // Number of time `showActivityOverlay` was called and its callback not
   // called.
@@ -580,37 +570,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   } else {
     return CGRectGetHeight(bottomToolbar.bounds);
   }
-}
-
-#pragma mark - ReaderModeBrowserAgentDelegate
-
-- (void)readerModeBrowserAgent:(ReaderModeBrowserAgent*)browserAgent
-           showContentAnimated:(BOOL)animated {
-  if (_readerModeCoordinator) {
-    return;
-  }
-  _readerModeCoordinator = [[ReaderModeCoordinator alloc]
-      initWithBaseViewController:self.browserContentCoordinator.viewController
-                         browser:self.browser];
-  _readerModeCoordinator.delegate = self;
-  [_readerModeCoordinator setOverscrollDelegate:self];
-  [_readerModeCoordinator startAnimated:animated];
-}
-
-- (void)readerModeBrowserAgent:(ReaderModeBrowserAgent*)browserAgent
-           hideContentAnimated:(BOOL)animated {
-  if (!_readerModeCoordinator) {
-    return;
-  }
-  [_readerModeCoordinator stopAnimated:animated];
-  _readerModeCoordinator = nil;
-}
-
-#pragma mark - ReaderModeCoordinatorDelegate
-
-- (void)readerModeCoordinatorAnimationDidComplete:
-    (ReaderModeCoordinator*)coordinator {
-  [self hideReaderModeBlurOverlay];
 }
 
 #pragma mark - ChromeCoordinator
@@ -1027,6 +986,7 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   self.browserContentCoordinator =
       [[BrowserContentCoordinator alloc] initWithBaseViewController:nil
                                                             browser:browser];
+  self.browserContentCoordinator.overscrollDelegate = self;
   [self.browserContentCoordinator start];
 
   self.downloadManagerCoordinator = [[DownloadManagerCoordinator alloc]
@@ -1400,9 +1360,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   [self hideComposeboxImmediately:YES completion:nil];
   [self dismissMultimodalActionsMenu];
   [self stopVoiceSearchCoordinator];
-
-  [_readerModeCoordinator stop];
-  _readerModeCoordinator = nil;
 }
 
 // Starts independent mediators owned by this coordinator.
@@ -1987,21 +1944,11 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 }
 
 - (void)showReaderModeBlurOverlay:(ProceduralBlock)completion {
-  if (_readerModeBlurOverlayCoordinator) {
-    if (completion) {
-      completion();
-    }
-    return;
-  }
-  _readerModeBlurOverlayCoordinator = [[ReaderModeBlurOverlayCoordinator alloc]
-      initWithBaseViewController:self.browserContentCoordinator.viewController
-                         browser:self.browser];
-  [_readerModeBlurOverlayCoordinator startWithCompletion:completion];
+  [self.browserContentCoordinator showReaderModeBlurOverlay:completion];
 }
 
 - (void)hideReaderModeBlurOverlay {
-  [_readerModeBlurOverlayCoordinator stop];
-  _readerModeBlurOverlayCoordinator = nil;
+  [self.browserContentCoordinator hideReaderModeBlurOverlay];
 }
 
 #pragma mark - FindInPageCommands
@@ -2264,12 +2211,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   AccountConsistencyBrowserAgent::CreateForBrowser(
       self.browser, self.viewController,
       AuthenticationServiceFactory::GetForProfile(self.profile));
-
-  ReaderModeBrowserAgent* readerModeBrowserAgent =
-      ReaderModeBrowserAgent::FromBrowser(self.browser);
-  if (readerModeBrowserAgent) {
-    readerModeBrowserAgent->SetDelegate(self);
-  }
 }
 
 // Installs delegates for self.profile
@@ -2301,12 +2242,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   WebStateDelegateBrowserAgent::FromBrowser(self.browser)->ClearUIProviders();
 
   SyncErrorBrowserAgent::FromBrowser(self.browser)->ClearUIProviders();
-
-  ReaderModeBrowserAgent* readerModeBrowserAgent =
-      ReaderModeBrowserAgent::FromBrowser(self.browser);
-  if (readerModeBrowserAgent) {
-    readerModeBrowserAgent->SetDelegate(nil);
-  }
 
   // Disconnect the presenter from the context to cancel active overlays.
   OverlayPresenter::FromBrowser(self.browser, OverlayModality::kInfobarBanner)

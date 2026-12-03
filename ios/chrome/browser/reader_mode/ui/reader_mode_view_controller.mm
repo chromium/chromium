@@ -10,9 +10,16 @@
 #import "ios/chrome/browser/reader_mode/ui/constants.h"
 #import "ios/chrome/browser/reader_mode/ui/reader_mode_mutator.h"
 #import "ios/chrome/browser/shared/public/commands/reader_mode_commands.h"
-#import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/common/ui/animations/radial_wipe_animation.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
+
+namespace {
+
+// Start point (top center in unit coordinate space) for the radial wipe
+// reveal/dismiss animation.
+constexpr CGPoint kRadialWipeStartPoint = {0.5, 0.0};
+
+}  // namespace
 
 @interface ReaderModeViewController ()
 
@@ -47,58 +54,39 @@
 
 #pragma mark - Public
 
-- (void)moveToParentViewController:(UIViewController*)parent
-                          animated:(BOOL)animated {
-  [self willMoveToParentViewController:parent];
-  [parent addChildViewController:self];
-  [parent.view addSubview:self.view];
-  AddSameConstraints(
-      [NamedGuide guideWithName:kContentAreaGuide view:parent.view], self.view);
-  if (animated) {
-    [self.view setNeedsLayout];
-    [self.view layoutIfNeeded];
-    _radialWipeAnimation =
-        [[RadialWipeAnimation alloc] initWithWindow:self.view
-                                        targetViews:@[ _contentView ]];
-    _radialWipeAnimation.type = RadialWipeAnimationType::kRevealTarget;
-    _radialWipeAnimation.startPoint = CGPointMake(0.5, 0);
-    self.view.userInteractionEnabled = NO;
-    __weak __typeof(self) weakSelf = self;
-    [_radialWipeAnimation animateWithCompletion:^{
-      [weakSelf radialWipeAnimationDidComplete];
-    }];
-  } else {
-    [self didMoveToParentViewController:parent];
+- (void)animateIn {
+  if (!_contentView) {
+    [self.delegate readerModeViewControllerAnimationDidComplete:self];
+    return;
   }
+  [self.view setNeedsLayout];
+  [self.view layoutIfNeeded];
+  [self startRadialWipeAnimationWithType:RadialWipeAnimationType::kRevealTarget
+                              completion:nil];
 }
 
-- (void)removeFromParentViewControllerAnimated:(BOOL)animated {
-  [self willMoveToParentViewController:nil];
+- (void)animateOutWithCompletion:(ProceduralBlock)completion {
+  [self invalidateOverscrollActions];
+  if (!_contentView) {
+    if (completion) {
+      completion();
+    }
+    return;
+  }
+  [self startRadialWipeAnimationWithType:RadialWipeAnimationType::kHideTarget
+                              completion:completion];
+}
+
+- (void)invalidateOverscrollActions {
   [_overscrollActionsController invalidate];
   _overscrollActionsController = nil;
-  if (animated) {
-    _radialWipeAnimation =
-        [[RadialWipeAnimation alloc] initWithWindow:self.view
-                                        targetViews:@[ _contentView ]];
-    _radialWipeAnimation.startPoint = CGPointMake(0.5, 0);
-    self.view.userInteractionEnabled = NO;
-    __weak __typeof(self) weakSelf = self;
-    [_radialWipeAnimation animateWithCompletion:^{
-      [weakSelf radialWipeAnimationDidComplete];
-    }];
-  } else {
-    [self.view removeFromSuperview];
-    [self removeFromParentViewController];
-    [self didMoveToParentViewController:nil];
-  }
 }
 
 #pragma mark - ReaderModeConsumer
 
 - (void)removeContentView {
   if (_contentView) {
-    [_overscrollActionsController invalidate];
-    _overscrollActionsController = nil;
+    [self invalidateOverscrollActions];
     _contentView.hidden = YES;
     [_contentView removeFromSuperview];
   }
@@ -132,20 +120,42 @@
   }
 }
 
-// First restores user interaction in `self.view`. In case of dismissal, removes
-// the view and view controller from their hierarchy. Then calls
-// `didMoveToParentViewController:` and frees `_radialWipeAnimation`.
-- (void)radialWipeAnimationDidComplete {
-  self.view.userInteractionEnabled = YES;
-  if (_radialWipeAnimation.type == RadialWipeAnimationType::kHideTarget) {
-    [self.view removeFromSuperview];
-    [self removeFromParentViewController];
-  } else {
-    [self.delegate readerModeViewControllerAnimationDidComplete:self];
+// Restores user interaction in `self.view`, frees `_radialWipeAnimation`, and
+// notifies the delegate or `completion` handler.
+- (void)radialWipeAnimationDidComplete:(RadialWipeAnimation*)animation
+                            completion:(ProceduralBlock)completion {
+  if (!animation || animation != _radialWipeAnimation) {
+    return;
   }
-  [self didMoveToParentViewController:self.parentViewController];
+  self.view.userInteractionEnabled = YES;
+  RadialWipeAnimationType animationType = _radialWipeAnimation.type;
   _radialWipeAnimation = nil;
-  [self becomeFirstResponder];
+  if (animationType == RadialWipeAnimationType::kRevealTarget) {
+    [self.delegate readerModeViewControllerAnimationDidComplete:self];
+    [self becomeFirstResponder];
+  }
+  if (completion) {
+    completion();
+  }
+}
+
+// Configures and launches a radial wipe animation with `type` and invokes
+// `completion` once finished.
+- (void)startRadialWipeAnimationWithType:(RadialWipeAnimationType)type
+                              completion:(ProceduralBlock)completion {
+  RadialWipeAnimation* animation =
+      [[RadialWipeAnimation alloc] initWithWindow:self.view
+                                      targetViews:@[ _contentView ]];
+  animation.type = type;
+  animation.startPoint = kRadialWipeStartPoint;
+  _radialWipeAnimation = animation;
+  self.view.userInteractionEnabled = NO;
+  __weak __typeof(self) weakSelf = self;
+  __weak RadialWipeAnimation* weakAnimation = animation;
+  [animation animateWithCompletion:^{
+    [weakSelf radialWipeAnimationDidComplete:weakAnimation
+                                  completion:completion];
+  }];
 }
 
 #pragma mark - UIResponder

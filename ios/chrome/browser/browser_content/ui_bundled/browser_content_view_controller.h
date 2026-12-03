@@ -19,6 +19,13 @@
 @property(nonatomic, strong)
     UIViewController* webContentsOverlayContainerViewController;
 
+// The UIViewController used to display the Reader Mode blur overlay.
+@property(nonatomic, strong)
+    UIViewController* readerModeBlurOverlayViewController;
+
+// The UIViewController used to display Reader Mode content.
+@property(nonatomic, strong) UIViewController* readerModeViewController;
+
 // The delegate that hendles the edit menu.
 @property(nonatomic, weak) id<BrowserContentViewControllerDelegate> delegate;
 

@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/browser_view/ui_bundled/browser_coordinator.h"
 
+#import "base/apple/foundation_util.h"
 #import "base/logging.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
@@ -21,6 +22,7 @@
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_coordinator.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_browser_agent.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_model_factory.h"
+#import "ios/chrome/browser/browser_content/ui_bundled/browser_content_view_controller.h"
 #import "ios/chrome/browser/browser_view/model/browser_view_visibility_notifier_browser_agent.h"
 #import "ios/chrome/browser/browser_view/public/browser_view_visibility_state.h"
 #import "ios/chrome/browser/browser_view/ui_bundled/browser_coordinator+Testing.h"
@@ -42,7 +44,6 @@
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_coordinator.h"
 #import "ios/chrome/browser/omnibox/model/omnibox_focus/omnibox_focus_browser_agent.h"
-#import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent_delegate.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/segmentation_platform/model/segmentation_platform_service_factory.h"
@@ -61,7 +62,7 @@
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/primary_account_reauth_commands.h"
 #import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
-#import "ios/chrome/browser/shared/public/commands/reader_mode_options_commands.h"
+#import "ios/chrome/browser/shared/public/commands/reader_mode_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
@@ -499,31 +500,27 @@ TEST_F(BrowserCoordinatorTest,
   EXPECT_OCMOCK_VERIFY((id)reauth_mock);
 }
 
-// Tests that stopping BrowserCoordinator also stops the child
-// ReaderModeCoordinator so that deallocating BrowserCoordinator does not crash.
-TEST_F(BrowserCoordinatorTest, StopChildCoordinatorsStopsReaderMode) {
-  @autoreleasepool {
-    BrowserCoordinator* browser_coordinator = [[BrowserCoordinator alloc]
-        initWithBaseViewController:base_view_controller_
-                           browser:browser_.get()];
-    [browser_coordinator start];
+// Tests that `ReaderModeCommands` blur overlay methods forward to
+// `BrowserContentCoordinator` and update `BrowserContentViewController`.
+TEST_F(BrowserCoordinatorTest, ReaderModeBlurOverlayCommandsForwarded) {
+  BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
+  [browser_coordinator start];
 
-    id<ReaderModeBrowserAgentDelegate> reader_mode_delegate =
-        static_cast<id<ReaderModeBrowserAgentDelegate>>(browser_coordinator);
-    [reader_mode_delegate readerModeBrowserAgent:nil showContentAnimated:NO];
+  BrowserContentViewController* browser_content_view_controller =
+      base::apple::ObjCCastStrict<BrowserContentViewController>(
+          [browser_coordinator.viewController containerView].nextResponder);
+  id<ReaderModeCommands> reader_mode_handler =
+      HandlerForProtocol(browser_->GetCommandDispatcher(), ReaderModeCommands);
 
-    CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
-    EXPECT_TRUE([dispatcher
-        dispatchingForProtocol:@protocol(ReaderModeOptionsCommands)]);
+  [reader_mode_handler showReaderModeBlurOverlay:nil];
+  EXPECT_TRUE(
+      browser_content_view_controller.readerModeBlurOverlayViewController);
 
-    [browser_coordinator stop];
+  [reader_mode_handler hideReaderModeBlurOverlay];
+  EXPECT_FALSE(
+      browser_content_view_controller.readerModeBlurOverlayViewController);
 
-    EXPECT_FALSE([dispatcher
-        dispatchingForProtocol:@protocol(ReaderModeOptionsCommands)]);
-
-    WebNavigationBrowserAgent::FromBrowser(browser_.get())->SetDelegate(nil);
-    browser_coordinator = nil;
-  }
+  [browser_coordinator stop];
 }
 
 // Tests that showing and hiding the composebox transitions the browser view

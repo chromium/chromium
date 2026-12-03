@@ -111,3 +111,60 @@ TEST_F(BrowserContentViewControllerTest, ReplacingContentViewController) {
   EXPECT_FALSE([content_view_controller2.view superview]);
   EXPECT_EQ(view_controller_.view, content_view2.superview);
 }
+
+// Tests that Reader Mode and its blur overlay are inserted above web content
+// (`contentView` and `contentViewController`) and remain below overlays
+// (watermark, `contentBlockingView`, and
+// `webContentsOverlayContainerViewController`).
+TEST_F(BrowserContentViewControllerTest,
+       ReaderModeViewsRemainBelowOverlayViews) {
+  UIView* watermark_overlay_view = [[UIView alloc] init];
+  [view_controller_.view addSubview:watermark_overlay_view];
+
+  UIViewController* web_contents_overlay_view_controller =
+      [[UIViewController alloc] init];
+  [view_controller_
+      addChildViewController:web_contents_overlay_view_controller];
+  [view_controller_.view addSubview:web_contents_overlay_view_controller.view];
+  [web_contents_overlay_view_controller
+      didMoveToParentViewController:view_controller_];
+  view_controller_.webContentsOverlayContainerViewController =
+      web_contents_overlay_view_controller;
+
+  view_controller_.contentView = content_view_;
+  view_controller_.contentViewController = content_view_controller_;
+  [view_controller_ setContentBlocked:YES];
+
+  UIViewController* blur_view_controller = [[UIViewController alloc] init];
+  view_controller_.readerModeBlurOverlayViewController = blur_view_controller;
+
+  UIViewController* reader_mode_view_controller =
+      [[UIViewController alloc] init];
+  view_controller_.readerModeViewController = reader_mode_view_controller;
+
+  EXPECT_TRUE([view_controller_.childViewControllers
+      containsObject:blur_view_controller]);
+  EXPECT_TRUE([view_controller_.childViewControllers
+      containsObject:reader_mode_view_controller]);
+
+  NSArray<UIView*>* subviews = view_controller_.view.subviews;
+  ASSERT_EQ(subviews.count, 7U);
+  EXPECT_EQ([subviews indexOfObject:content_view_], 0U);
+  EXPECT_EQ([subviews indexOfObject:content_view_controller_.view], 1U);
+  EXPECT_EQ([subviews indexOfObject:blur_view_controller.view], 2U);
+  EXPECT_EQ([subviews indexOfObject:reader_mode_view_controller.view], 3U);
+  EXPECT_EQ([subviews indexOfObject:watermark_overlay_view], 4U);
+  // Index 5 is the private `contentBlockingView`, inserted below
+  // `web_contents_overlay_view_controller.view`.
+  EXPECT_EQ([subviews indexOfObject:web_contents_overlay_view_controller.view],
+            6U);
+
+  view_controller_.readerModeBlurOverlayViewController = nil;
+  view_controller_.readerModeViewController = nil;
+  EXPECT_FALSE([view_controller_.childViewControllers
+      containsObject:blur_view_controller]);
+  EXPECT_FALSE([view_controller_.childViewControllers
+      containsObject:reader_mode_view_controller]);
+  EXPECT_FALSE(blur_view_controller.view.superview);
+  EXPECT_FALSE(reader_mode_view_controller.view.superview);
+}

@@ -253,7 +253,6 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/promos_manager/model:app_store_review_swift",
     "//ios/chrome/browser/push_notification/coordinator:notifications_opt_in",
     "//ios/chrome/browser/qr_scanner/coordinator",
-    "//ios/chrome/browser/reader_mode/coordinator",
     "//ios/chrome/browser/reader_mode/model",
     "//ios/chrome/browser/reading_list/model",
     "//ios/chrome/browser/reading_list/ui_bundled:coordinator",

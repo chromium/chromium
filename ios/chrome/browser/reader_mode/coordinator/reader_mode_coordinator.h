@@ -5,6 +5,7 @@
 #ifndef IOS_CHROME_BROWSER_READER_MODE_COORDINATOR_READER_MODE_COORDINATOR_H_
 #define IOS_CHROME_BROWSER_READER_MODE_COORDINATOR_READER_MODE_COORDINATOR_H_
 
+#import "base/ios/block_types.h"
 #import "ios/chrome/browser/reader_mode/ui/reader_mode_view_controller.h"
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
@@ -22,6 +23,9 @@
 @interface ReaderModeCoordinator
     : ChromeCoordinator <ReaderModeViewControllerDelegate>
 
+// The view controller displaying the Reader mode content.
+@property(nonatomic, strong, readonly) UIViewController* viewController;
+
 // Required to support Overscroll Actions UI, which is displayed when Reader
 // mode is pulled down.
 @property(nonatomic, weak) id<OverscrollActionsControllerDelegate>
@@ -29,10 +33,13 @@
 
 @property(nonatomic, weak) id<ReaderModeCoordinatorDelegate> delegate;
 
-// Starts/stops the coordinator.
-// If `animated` is true then the UI is presented/dismissed with an animation.
-- (void)startAnimated:(BOOL)animated;
-- (void)stopAnimated:(BOOL)animated;
+// Plays the reveal animation after `viewController` has been added to the view
+// hierarchy.
+- (void)animateIn;
+
+// Stops the coordinator, optionally playing the dismissal animation before
+// invoking `completion`.
+- (void)stopAnimated:(BOOL)animated completion:(ProceduralBlock)completion;
 
 @end
 
