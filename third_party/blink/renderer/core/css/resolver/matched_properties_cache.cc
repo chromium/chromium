@@ -414,14 +414,17 @@ bool MatchedPropertiesCache::IsCacheable(const StyleResolverState& state) {
     return false;
   }
 
-  // Do not cache computed styles for shadow root children which have a
-  // different UserModify value than its shadow host.
+  // Do not cache computed styles for shadow root children or slotted elements
+  // which have a different UserModify value than their flat-tree parent.
   //
   // UserModify is modified to not inherit from the shadow host for shadow root
-  // children. That means that if we get a MatchedPropertiesCache match for a
-  // style stored for a shadow root child against a non shadow root child, we
-  // would end up with an incorrect match.
-  if (IsAtShadowBoundary(&state.GetElement()) &&
+  // children, and is inherited from the shadow host (rather than the <slot>
+  // flat-tree parent) for slotted elements. That means that if we get a
+  // MatchedPropertiesCache match for a style stored for such an element
+  // against another element, we would end up with an incorrect match.
+  if ((IsAtShadowBoundary(&state.GetElement()) ||
+       (!state.GetElement().IsPseudoElement() &&
+        state.GetElement().AssignedSlot())) &&
       state.StyleBuilder().UserModify() != parent_style.UserModify()) {
     return false;
   }

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Slotted element UserModify must not leak via MatchedPropertiesCache</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  span { color: green; }
+</style>
+<body>
+<script>
+test(() => {
+  // 1. Create a shadow host with -webkit-user-modify: read-write, a
+  // <slot style="display: block">, and slotted <div> and <span> elements.
+  // Both slotted elements get UserModify=read-write from the host, while their
+  // flat-tree parent (<slot>) has UserModify=read-only.
+  const host = document.createElement('div');
+  host.style.webkitUserModify = 'read-write';
+  const shadow = host.attachShadow({ mode: 'open' });
+  shadow.innerHTML = '<style>slot { display: block; }</style><slot></slot>';
+  const slottedDiv = document.createElement('div');
+  slottedDiv.textContent = 'slotted div';
+  const slottedSpan = document.createElement('span');
+  slottedSpan.textContent = 'slotted span';
+  host.appendChild(slottedDiv);
+  host.appendChild(slottedSpan);
+  document.body.appendChild(host);
+
+  assert_equals(getComputedStyle(slottedDiv).webkitUserModify, 'read-write');
+  assert_equals(getComputedStyle(slottedSpan).webkitUserModify, 'read-write');
+
+  // 2. A normal non-editable <div> and <span> with the same inherited parent
+  // style must NOT get UserModify=read-write from MatchedPropertiesCache.
+  const nonEditableParent = document.createElement('div');
+  const normalDiv = document.createElement('div');
+  normalDiv.textContent = 'normal div';
+  const normalSpan = document.createElement('span');
+  normalSpan.textContent = 'normal span';
+  nonEditableParent.appendChild(normalDiv);
+  nonEditableParent.appendChild(normalSpan);
+  document.body.appendChild(nonEditableParent);
+
+  assert_equals(
+    getComputedStyle(normalDiv).webkitUserModify,
+    'read-only',
+    'Non-editable div must not inherit read-write UserModify via MatchedPropertiesCache'
+  );
+  assert_equals(
+    getComputedStyle(normalSpan).webkitUserModify,
+    'read-only',
+    'Non-editable span must not inherit read-write UserModify via MatchedPropertiesCache'
+  );
+
+  // 3. A shadow root child (at shadow boundary) with the same inherited parent
+  // style must also NOT get UserModify=read-write from MatchedPropertiesCache.
+  const host2 = document.createElement('div');
+  const shadow2 = host2.attachShadow({ mode: 'open' });
+  const shadowChildDiv = document.createElement('div');
+  shadowChildDiv.textContent = 'shadowChild div';
+  shadow2.appendChild(shadowChildDiv);
+  document.body.appendChild(host2);
+
+  assert_equals(
+    getComputedStyle(shadowChildDiv).webkitUserModify,
+    'read-only',
+    'Shadow root child must not inherit read-write UserModify via MatchedPropertiesCache'
+  );
+}, 'MatchedPropertiesCache must not leak read-write UserModify from slotted element (-webkit-user-modify)');
+
+test(() => {
+  // Same scenario using contenteditable="true" on the host, matching the
+  // overflow-wrap and -webkit-line-break inherited properties on the target.
+  const host = document.createElement('div');
+  host.setAttribute('contenteditable', 'true');
+  const shadow = host.attachShadow({ mode: 'open' });
+  shadow.innerHTML = '<style>slot { display: block; }</style><slot></slot>';
+  const slottedDiv = document.createElement('div');
+  slottedDiv.textContent = 'slotted ce';
+  host.appendChild(slottedDiv);
+  document.body.appendChild(host);
+
+  assert_equals(getComputedStyle(slottedDiv).webkitUserModify, 'read-write');
+
+  const host2 = document.createElement('div');
+  host2.style.overflowWrap = 'break-word';
+  host2.style.webkitLineBreak = 'after-white-space';
+  const shadow2 = host2.attachShadow({ mode: 'open' });
+  const shadowChildDiv = document.createElement('div');
+  shadowChildDiv.textContent = 'shadowChild ce';
+  shadow2.appendChild(shadowChildDiv);
+  document.body.appendChild(host2);
+
+  assert_equals(
+    getComputedStyle(shadowChildDiv).webkitUserModify,
+    'read-only',
+    'Shadow root child must not inherit read-write UserModify via MatchedPropertiesCache (contenteditable)'
+  );
+}, 'MatchedPropertiesCache must not leak read-write UserModify from slotted element (contenteditable)');
+</script>
+</body>
