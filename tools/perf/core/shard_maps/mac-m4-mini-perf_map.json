@@ -35,12 +35,6 @@
                     "--enable-field-trials=benchmarking"
                 ]
             },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
             "blink-ai-v4.crossbench": {
                 "crossbench_name": "blink-ai",
                 "arguments": [
@@ -55,7 +49,7 @@
                 "abridged": false
             },
             "blink_perf.accessibility": {
-                "end": 3,
+                "end": 5,
                 "abridged": false
             }
         },
@@ -86,12 +80,6 @@
                     "--stories=all",
                     "--detailed-metrics",
                     "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
                     "--enable-field-trials=benchmarking"
                 ]
             },
@@ -107,8 +95,8 @@
                 "abridged": false
             },
             "blink_perf.accessibility": {
-                "begin": 3,
-                "end": 12,
+                "begin": 5,
+                "end": 17,
                 "abridged": false
             }
         },
@@ -139,12 +127,6 @@
                     "--stories=all",
                     "--detailed-metrics",
                     "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
                     "--enable-field-trials=benchmarking"
                 ]
             }
@@ -156,11 +138,11 @@
                 "abridged": false
             },
             "blink_perf.accessibility": {
-                "begin": 12,
+                "begin": 17,
                 "abridged": false
             },
             "blink_perf.bindings": {
-                "end": 7,
+                "end": 45,
                 "abridged": false
             }
         },
@@ -191,12 +173,6 @@
                     "--stories=all",
                     "--detailed-metrics",
                     "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
                     "--enable-field-trials=benchmarking"
                 ]
             }
@@ -208,11 +184,14 @@
                 "abridged": false
             },
             "blink_perf.bindings": {
-                "begin": 7,
+                "begin": 45,
                 "abridged": false
             },
             "blink_perf.css": {
-                "end": 49,
+                "abridged": false
+            },
+            "blink_perf.dom": {
+                "end": 5,
                 "abridged": false
             }
         },
@@ -243,12 +222,6 @@
                     "--stories=all",
                     "--detailed-metrics",
                     "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
                     "--enable-field-trials=benchmarking"
                 ]
             }
@@ -259,11 +232,18 @@
             "rendering.desktop.notracing": {
                 "abridged": false
             },
-            "blink_perf.css": {
-                "begin": 49,
+            "blink_perf.dom": {
+                "begin": 5,
                 "abridged": false
             },
-            "blink_perf.dom": {
+            "blink_perf.events": {
+                "abridged": false
+            },
+            "blink_perf.image_decoder": {
+                "abridged": false
+            },
+            "blink_perf.layout": {
+                "end": 34,
                 "abridged": false
             }
         },
@@ -296,12 +276,6 @@
                     "--network=live",
                     "--enable-field-trials=benchmarking"
                 ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
             }
         }
     },
@@ -310,14 +284,15 @@
             "rendering.desktop.notracing": {
                 "abridged": false
             },
-            "blink_perf.events": {
-                "abridged": false
-            },
-            "blink_perf.image_decoder": {
-                "abridged": false
-            },
             "blink_perf.layout": {
-                "end": 116,
+                "begin": 34,
+                "abridged": false
+            },
+            "blink_perf.owp_storage": {
+                "abridged": false
+            },
+            "blink_perf.parser": {
+                "end": 16,
                 "abridged": false
             }
         },
@@ -335,12 +310,6 @@
                     "--stories=all",
                     "--detailed-metrics",
                     "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
                     "--enable-field-trials=benchmarking"
                 ]
             }
@@ -351,14 +320,8 @@
             "rendering.desktop.notracing": {
                 "abridged": false
             },
-            "blink_perf.layout": {
-                "begin": 116,
-                "abridged": false
-            },
-            "blink_perf.owp_storage": {
-                "abridged": false
-            },
             "blink_perf.parser": {
+                "begin": 16,
                 "abridged": false
             },
             "blink_perf.service_worker": {
@@ -368,42 +331,6 @@
                 "abridged": false
             },
             "blink_perf.webaudio": {
-                "end": 7,
-                "abridged": false
-            }
-        },
-        "crossbench": {
-            "speedometer3.crossbench": {
-                "crossbench_name": "speedometer_3",
-                "arguments": [
-                    "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "speedometer_main.all.crossbench": {
-                "crossbench_name": "speedometer_main",
-                "arguments": [
-                    "--stories=all",
-                    "--detailed-metrics",
-                    "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
-            }
-        }
-    },
-    "8": {
-        "benchmarks": {
-            "rendering.desktop.notracing": {
-                "abridged": false
-            },
-            "blink_perf.webaudio": {
-                "begin": 7,
                 "abridged": false
             },
             "blink_perf.webcodecs": {
@@ -423,10 +350,6 @@
             },
             "dummy_benchmark.stable_benchmark_1": {
                 "abridged": false
-            },
-            "media.desktop": {
-                "end": 8,
-                "abridged": false
             }
         },
         "crossbench": {
@@ -445,10 +368,33 @@
                     "--network=live",
                     "--enable-field-trials=benchmarking"
                 ]
+            }
+        }
+    },
+    "8": {
+        "benchmarks": {
+            "rendering.desktop.notracing": {
+                "abridged": false
             },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
+            "media.desktop": {
+                "end": 21,
+                "abridged": false
+            }
+        },
+        "crossbench": {
+            "speedometer3.crossbench": {
+                "crossbench_name": "speedometer_3",
                 "arguments": [
+                    "--network=live",
+                    "--enable-field-trials=benchmarking"
+                ]
+            },
+            "speedometer_main.all.crossbench": {
+                "crossbench_name": "speedometer_main",
+                "arguments": [
+                    "--stories=all",
+                    "--detailed-metrics",
+                    "--network=live",
                     "--enable-field-trials=benchmarking"
                 ]
             },
@@ -467,13 +413,16 @@
                 "abridged": false
             },
             "media.desktop": {
-                "begin": 8,
+                "begin": 21,
                 "abridged": false
             },
             "memory.desktop": {
-                "end": 4,
                 "abridged": false,
                 "pageset_repeat": 5
+            },
+            "power.desktop": {
+                "end": 3,
+                "abridged": false
             }
         },
         "crossbench": {
@@ -492,12 +441,6 @@
                     "--network=live",
                     "--enable-field-trials=benchmarking"
                 ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
             }
         }
     },
@@ -506,13 +449,15 @@
             "rendering.desktop.notracing": {
                 "abridged": false
             },
-            "memory.desktop": {
-                "begin": 4,
-                "abridged": false,
-                "pageset_repeat": 5
-            },
             "power.desktop": {
-                "end": 1,
+                "begin": 3,
+                "abridged": false
+            },
+            "rasterize_and_record_micro.top_25": {
+                "abridged": false
+            },
+            "rendering.desktop": {
+                "end": 17,
                 "abridged": false
             }
         },
@@ -521,19 +466,6 @@
                 "crossbench_name": "speedometer_3",
                 "arguments": [
                     "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3-turbolev.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
-                    "--js-flags=--turbolev",
                     "--enable-field-trials=benchmarking"
                 ]
             }
@@ -544,15 +476,9 @@
             "rendering.desktop.notracing": {
                 "abridged": false
             },
-            "power.desktop": {
-                "begin": 1,
-                "abridged": false
-            },
-            "rasterize_and_record_micro.top_25": {
-                "abridged": false
-            },
             "rendering.desktop": {
-                "end": 10,
+                "begin": 17,
+                "end": 67,
                 "abridged": false
             }
         },
@@ -561,12 +487,6 @@
                 "crossbench_name": "speedometer_3",
                 "arguments": [
                     "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
                     "--enable-field-trials=benchmarking"
                 ]
             }
@@ -578,8 +498,8 @@
                 "abridged": false
             },
             "rendering.desktop": {
-                "begin": 10,
-                "end": 55,
+                "begin": 67,
+                "end": 119,
                 "abridged": false
             }
         },
@@ -588,12 +508,6 @@
                 "crossbench_name": "speedometer_3",
                 "arguments": [
                     "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
                     "--enable-field-trials=benchmarking"
                 ]
             }
@@ -605,8 +519,8 @@
                 "abridged": false
             },
             "rendering.desktop": {
-                "begin": 55,
-                "end": 100,
+                "begin": 119,
+                "end": 163,
                 "abridged": false
             }
         },
@@ -615,12 +529,6 @@
                 "crossbench_name": "speedometer_3",
                 "arguments": [
                     "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
                     "--enable-field-trials=benchmarking"
                 ]
             }
@@ -632,8 +540,8 @@
                 "abridged": false
             },
             "rendering.desktop": {
-                "begin": 100,
-                "end": 148,
+                "begin": 163,
+                "end": 210,
                 "abridged": false
             }
         },
@@ -642,12 +550,6 @@
                 "crossbench_name": "speedometer_3",
                 "arguments": [
                     "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
                     "--enable-field-trials=benchmarking"
                 ]
             }
@@ -659,8 +561,8 @@
                 "abridged": false
             },
             "rendering.desktop": {
-                "begin": 148,
-                "end": 184,
+                "begin": 210,
+                "end": 260,
                 "abridged": false
             }
         },
@@ -669,12 +571,6 @@
                 "crossbench_name": "speedometer_3",
                 "arguments": [
                     "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
                     "--enable-field-trials=benchmarking"
                 ]
             }
@@ -686,8 +582,8 @@
                 "abridged": false
             },
             "rendering.desktop": {
-                "begin": 184,
-                "end": 230,
+                "begin": 260,
+                "end": 301,
                 "abridged": false
             }
         },
@@ -696,12 +592,6 @@
                 "crossbench_name": "speedometer_3",
                 "arguments": [
                     "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
                     "--enable-field-trials=benchmarking"
                 ]
             }
@@ -713,8 +603,7 @@
                 "abridged": false
             },
             "rendering.desktop": {
-                "begin": 230,
-                "end": 271,
+                "begin": 301,
                 "abridged": false
             }
         },
@@ -726,9 +615,11 @@
                     "--enable-field-trials=benchmarking"
                 ]
             },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
+            "speedometer3-future.crossbench": {
+                "crossbench_name": "speedometer_3",
                 "arguments": [
+                    "--enable-features=V8VmFuture",
+                    "--network=live",
                     "--enable-field-trials=benchmarking"
                 ]
             }
@@ -739,39 +630,8 @@
             "rendering.desktop.notracing": {
                 "abridged": false
             },
-            "rendering.desktop": {
-                "begin": 271,
-                "end": 309,
-                "abridged": false
-            }
-        },
-        "crossbench": {
-            "speedometer3.crossbench": {
-                "crossbench_name": "speedometer_3",
-                "arguments": [
-                    "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
-            }
-        }
-    },
-    "19": {
-        "benchmarks": {
-            "rendering.desktop.notracing": {
-                "abridged": false
-            },
-            "rendering.desktop": {
-                "begin": 309,
-                "abridged": false
-            },
             "system_health.common_desktop": {
-                "end": 1,
+                "end": 38,
                 "abridged": false
             }
         },
@@ -779,20 +639,6 @@
             "speedometer3.crossbench": {
                 "crossbench_name": "speedometer_3",
                 "arguments": [
-                    "--network=live",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "speedometer3-future.crossbench": {
-                "crossbench_name": "speedometer_3",
-                "arguments": [
-                    "--enable-features=V8VmFuture",
                     "--network=live",
                     "--enable-field-trials=benchmarking"
                 ]
@@ -815,23 +661,45 @@
             }
         }
     },
-    "20": {
+    "19": {
         "benchmarks": {
+            "rendering.desktop.notracing": {
+                "abridged": false
+            },
             "system_health.common_desktop": {
-                "begin": 1,
+                "begin": 38,
                 "end": 75,
                 "abridged": false
             }
+        },
+        "crossbench": {
+            "speedometer3.crossbench": {
+                "crossbench_name": "speedometer_3",
+                "arguments": [
+                    "--network=live",
+                    "--enable-field-trials=benchmarking"
+                ]
+            }
         }
     },
-    "21": {
+    "20": {
         "benchmarks": {
             "system_health.common_desktop": {
                 "begin": 75,
                 "abridged": false
             },
             "system_health.memory_desktop": {
-                "end": 24,
+                "end": 22,
+                "abridged": false,
+                "pageset_repeat": 3
+            }
+        }
+    },
+    "21": {
+        "benchmarks": {
+            "system_health.memory_desktop": {
+                "begin": 22,
+                "end": 48,
                 "abridged": false,
                 "pageset_repeat": 3
             }
@@ -840,8 +708,8 @@
     "22": {
         "benchmarks": {
             "system_health.memory_desktop": {
-                "begin": 24,
-                "end": 59,
+                "begin": 48,
+                "end": 71,
                 "abridged": false,
                 "pageset_repeat": 3
             }
@@ -850,12 +718,12 @@
     "23": {
         "benchmarks": {
             "system_health.memory_desktop": {
-                "begin": 59,
+                "begin": 71,
                 "abridged": false,
                 "pageset_repeat": 3
             },
             "v8.browsing_desktop": {
-                "end": 1,
+                "end": 19,
                 "abridged": false
             }
         }
@@ -863,7 +731,7 @@
     "24": {
         "benchmarks": {
             "v8.browsing_desktop": {
-                "begin": 1,
+                "begin": 19,
                 "abridged": false
             },
             "v8.browsing_desktop-future": {
@@ -878,35 +746,35 @@
         }
     },
     "extra_infos": {
-        "num_stories": 1250,
-        "predicted_min_shard_time": 1467.0,
+        "num_stories": 1232,
+        "predicted_min_shard_time": 1107.0,
         "predicted_min_shard_index": 0,
-        "predicted_max_shard_time": 1590.0,
-        "predicted_max_shard_index": 23,
-        "shard #0": 1467.0,
-        "shard #1": 1531.0,
-        "shard #2": 1518.0,
-        "shard #3": 1521.0,
-        "shard #4": 1523.0,
-        "shard #5": 1521.0,
-        "shard #6": 1523.0,
-        "shard #7": 1528.0,
-        "shard #8": 1524.0,
-        "shard #9": 1517.0,
-        "shard #10": 1508.0,
-        "shard #11": 1516.0,
-        "shard #12": 1519.0,
-        "shard #13": 1525.0,
-        "shard #14": 1528.0,
-        "shard #15": 1520.0,
-        "shard #16": 1521.0,
-        "shard #17": 1514.0,
-        "shard #18": 1523.0,
-        "shard #19": 1525.0,
-        "shard #20": 1542.0,
-        "shard #21": 1518.0,
-        "shard #22": 1506.0,
-        "shard #23": 1590.0,
-        "shard #24": 1470.0
+        "predicted_max_shard_time": 1278.0,
+        "predicted_max_shard_index": 20,
+        "shard #0": 1107.0,
+        "shard #1": 1213.0,
+        "shard #2": 1221.0,
+        "shard #3": 1225.0,
+        "shard #4": 1212.0,
+        "shard #5": 1222.0,
+        "shard #6": 1222.0,
+        "shard #7": 1191.0,
+        "shard #8": 1224.0,
+        "shard #9": 1237.0,
+        "shard #10": 1226.0,
+        "shard #11": 1231.0,
+        "shard #12": 1229.0,
+        "shard #13": 1233.0,
+        "shard #14": 1238.0,
+        "shard #15": 1234.0,
+        "shard #16": 1232.0,
+        "shard #17": 1233.0,
+        "shard #18": 1227.0,
+        "shard #19": 1227.0,
+        "shard #20": 1278.0,
+        "shard #21": 1206.0,
+        "shard #22": 1161.0,
+        "shard #23": 1238.0,
+        "shard #24": 1201.0
     }
 }

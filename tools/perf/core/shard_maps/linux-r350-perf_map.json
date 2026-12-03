@@ -2,7 +2,7 @@
     "0": {
         "benchmarks": {
             "blink_perf.accessibility": {
-                "end": 3,
+                "end": 2,
                 "abridged": false
             }
         },
@@ -48,8 +48,8 @@
     "1": {
         "benchmarks": {
             "blink_perf.accessibility": {
-                "begin": 3,
-                "end": 8,
+                "begin": 2,
+                "end": 7,
                 "abridged": false
             }
         },
@@ -86,8 +86,8 @@
     "2": {
         "benchmarks": {
             "blink_perf.accessibility": {
-                "begin": 8,
-                "end": 21,
+                "begin": 7,
+                "end": 14,
                 "abridged": false
             }
         },
@@ -124,11 +124,8 @@
     "3": {
         "benchmarks": {
             "blink_perf.accessibility": {
-                "begin": 21,
-                "abridged": false
-            },
-            "blink_perf.bindings": {
-                "end": 28,
+                "begin": 14,
+                "end": 26,
                 "abridged": false
             }
         },
@@ -164,12 +161,12 @@
     },
     "4": {
         "benchmarks": {
-            "blink_perf.bindings": {
-                "begin": 28,
+            "blink_perf.accessibility": {
+                "begin": 26,
                 "abridged": false
             },
-            "blink_perf.css": {
-                "end": 42,
+            "blink_perf.bindings": {
+                "end": 48,
                 "abridged": false
             }
         },
@@ -205,12 +202,12 @@
     },
     "5": {
         "benchmarks": {
-            "blink_perf.css": {
-                "begin": 42,
+            "blink_perf.bindings": {
+                "begin": 48,
                 "abridged": false
             },
-            "blink_perf.dom": {
-                "end": 6,
+            "blink_perf.css": {
+                "end": 53,
                 "abridged": false
             }
         },
@@ -246,18 +243,12 @@
     },
     "6": {
         "benchmarks": {
+            "blink_perf.css": {
+                "begin": 53,
+                "abridged": false
+            },
             "blink_perf.dom": {
-                "begin": 6,
-                "abridged": false
-            },
-            "blink_perf.events": {
-                "abridged": false
-            },
-            "blink_perf.image_decoder": {
-                "abridged": false
-            },
-            "blink_perf.layout": {
-                "end": 15,
+                "end": 9,
                 "abridged": false
             }
         },
@@ -293,9 +284,18 @@
     },
     "7": {
         "benchmarks": {
+            "blink_perf.dom": {
+                "begin": 9,
+                "abridged": false
+            },
+            "blink_perf.events": {
+                "abridged": false
+            },
+            "blink_perf.image_decoder": {
+                "abridged": false
+            },
             "blink_perf.layout": {
-                "begin": 15,
-                "end": 65,
+                "end": 17,
                 "abridged": false
             }
         },
@@ -332,8 +332,8 @@
     "8": {
         "benchmarks": {
             "blink_perf.layout": {
-                "begin": 65,
-                "end": 111,
+                "begin": 17,
+                "end": 64,
                 "abridged": false
             }
         },
@@ -370,11 +370,8 @@
     "9": {
         "benchmarks": {
             "blink_perf.layout": {
-                "begin": 111,
-                "abridged": false
-            },
-            "blink_perf.owp_storage": {
-                "end": 9,
+                "begin": 64,
+                "end": 107,
                 "abridged": false
             }
         },
@@ -410,15 +407,12 @@
     },
     "10": {
         "benchmarks": {
+            "blink_perf.layout": {
+                "begin": 107,
+                "abridged": false
+            },
             "blink_perf.owp_storage": {
-                "begin": 9,
-                "abridged": false
-            },
-            "blink_perf.paint": {
-                "abridged": false
-            },
-            "blink_perf.parser": {
-                "end": 6,
+                "end": 7,
                 "abridged": false
             }
         },
@@ -454,12 +448,12 @@
     },
     "11": {
         "benchmarks": {
-            "blink_perf.parser": {
-                "begin": 6,
+            "blink_perf.owp_storage": {
+                "begin": 7,
                 "abridged": false
             },
-            "blink_perf.service_worker": {
-                "end": 8,
+            "blink_perf.paint": {
+                "end": 19,
                 "abridged": false
             }
         },
@@ -495,18 +489,12 @@
     },
     "12": {
         "benchmarks": {
-            "blink_perf.service_worker": {
-                "begin": 8,
+            "blink_perf.paint": {
+                "begin": 19,
                 "abridged": false
             },
-            "blink_perf.shadow_dom": {
-                "abridged": false
-            },
-            "blink_perf.svg": {
-                "abridged": false
-            },
-            "blink_perf.webaudio": {
-                "end": 8,
+            "blink_perf.parser": {
+                "end": 30,
                 "abridged": false
             }
         },
@@ -542,8 +530,53 @@
     },
     "13": {
         "benchmarks": {
+            "blink_perf.parser": {
+                "begin": 30,
+                "abridged": false
+            },
+            "blink_perf.service_worker": {
+                "abridged": false
+            },
+            "blink_perf.shadow_dom": {
+                "abridged": false
+            },
+            "blink_perf.svg": {
+                "abridged": false
+            }
+        },
+        "crossbench": {
+            "jetstream3.crossbench": {
+                "crossbench_name": "jetstream_3",
+                "arguments": [
+                    "--enable-field-trials=benchmarking"
+                ]
+            },
+            "jetstream3-turbolev_future.crossbench": {
+                "crossbench_name": "jetstream_3",
+                "arguments": [
+                    "--js-flags=--turbolev-future",
+                    "--enable-field-trials=benchmarking"
+                ]
+            },
+            "speedometer3.crossbench": {
+                "crossbench_name": "speedometer_3",
+                "arguments": [
+                    "--enable-field-trials=benchmarking"
+                ]
+            },
+            "speedometer_main.all.crossbench": {
+                "crossbench_name": "speedometer_main",
+                "arguments": [
+                    "--stories=all",
+                    "--detailed-metrics",
+                    "--enable-field-trials=benchmarking"
+                ]
+            }
+        }
+    },
+    "14": {
+        "benchmarks": {
             "blink_perf.webaudio": {
-                "begin": 8,
                 "abridged": false
             },
             "blink_perf.webcodecs": {
@@ -553,10 +586,6 @@
                 "abridged": false
             },
             "blink_perf.webgpu": {
-                "abridged": false
-            },
-            "desktop_ui": {
-                "end": 4,
                 "abridged": false
             }
         },
@@ -598,49 +627,10 @@
             }
         }
     },
-    "14": {
-        "benchmarks": {
-            "desktop_ui": {
-                "begin": 4,
-                "end": 6,
-                "abridged": false
-            }
-        },
-        "crossbench": {
-            "jetstream3.crossbench": {
-                "crossbench_name": "jetstream_3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "jetstream3-turbolev_future.crossbench": {
-                "crossbench_name": "jetstream_3",
-                "arguments": [
-                    "--js-flags=--turbolev-future",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "speedometer3.crossbench": {
-                "crossbench_name": "speedometer_3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "speedometer_main.all.crossbench": {
-                "crossbench_name": "speedometer_main",
-                "arguments": [
-                    "--stories=all",
-                    "--detailed-metrics",
-                    "--enable-field-trials=benchmarking"
-                ]
-            }
-        }
-    },
     "15": {
         "benchmarks": {
             "desktop_ui": {
-                "begin": 6,
-                "end": 30,
+                "end": 5,
                 "abridged": false
             }
         },
@@ -677,7 +667,83 @@
     "16": {
         "benchmarks": {
             "desktop_ui": {
-                "begin": 30,
+                "begin": 5,
+                "end": 6,
+                "abridged": false
+            }
+        },
+        "crossbench": {
+            "jetstream3.crossbench": {
+                "crossbench_name": "jetstream_3",
+                "arguments": [
+                    "--enable-field-trials=benchmarking"
+                ]
+            },
+            "jetstream3-turbolev_future.crossbench": {
+                "crossbench_name": "jetstream_3",
+                "arguments": [
+                    "--js-flags=--turbolev-future",
+                    "--enable-field-trials=benchmarking"
+                ]
+            },
+            "speedometer3.crossbench": {
+                "crossbench_name": "speedometer_3",
+                "arguments": [
+                    "--enable-field-trials=benchmarking"
+                ]
+            },
+            "speedometer_main.all.crossbench": {
+                "crossbench_name": "speedometer_main",
+                "arguments": [
+                    "--stories=all",
+                    "--detailed-metrics",
+                    "--enable-field-trials=benchmarking"
+                ]
+            }
+        }
+    },
+    "17": {
+        "benchmarks": {
+            "desktop_ui": {
+                "begin": 6,
+                "end": 29,
+                "abridged": false
+            }
+        },
+        "crossbench": {
+            "jetstream3.crossbench": {
+                "crossbench_name": "jetstream_3",
+                "arguments": [
+                    "--enable-field-trials=benchmarking"
+                ]
+            },
+            "jetstream3-turbolev_future.crossbench": {
+                "crossbench_name": "jetstream_3",
+                "arguments": [
+                    "--js-flags=--turbolev-future",
+                    "--enable-field-trials=benchmarking"
+                ]
+            },
+            "speedometer3.crossbench": {
+                "crossbench_name": "speedometer_3",
+                "arguments": [
+                    "--enable-field-trials=benchmarking"
+                ]
+            },
+            "speedometer_main.all.crossbench": {
+                "crossbench_name": "speedometer_main",
+                "arguments": [
+                    "--stories=all",
+                    "--detailed-metrics",
+                    "--enable-field-trials=benchmarking"
+                ]
+            }
+        }
+    },
+    "18": {
+        "benchmarks": {
+            "desktop_ui": {
+                "begin": 29,
                 "abridged": false
             },
             "dummy_benchmark.noisy_benchmark_1": {
@@ -730,7 +796,7 @@
             }
         }
     },
-    "17": {
+    "19": {
         "benchmarks": {
             "media.desktop": {
                 "end": 10,
@@ -772,108 +838,28 @@
             }
         }
     },
-    "18": {
+    "20": {
         "benchmarks": {
             "media.desktop": {
                 "begin": 10,
-                "end": 13,
-                "abridged": false
-            }
-        },
-        "crossbench": {
-            "jetstream3.crossbench": {
-                "crossbench_name": "jetstream_3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "jetstream3-turbolev_future.crossbench": {
-                "crossbench_name": "jetstream_3",
-                "arguments": [
-                    "--js-flags=--turbolev-future",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "speedometer3.crossbench": {
-                "crossbench_name": "speedometer_3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "speedometer_main.all.crossbench": {
-                "crossbench_name": "speedometer_main",
-                "arguments": [
-                    "--stories=all",
-                    "--detailed-metrics",
-                    "--enable-field-trials=benchmarking"
-                ]
-            }
-        }
-    },
-    "19": {
-        "benchmarks": {
-            "media.desktop": {
-                "begin": 13,
                 "abridged": false
             },
             "memory.desktop": {
-                "end": 3,
+                "end": 6,
                 "abridged": false,
                 "pageset_repeat": 5
-            }
-        },
-        "crossbench": {
-            "jetstream3.crossbench": {
-                "crossbench_name": "jetstream_3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "jetstream3-turbolev_future.crossbench": {
-                "crossbench_name": "jetstream_3",
-                "arguments": [
-                    "--js-flags=--turbolev-future",
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "speedometer3.crossbench": {
-                "crossbench_name": "speedometer_3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
-            },
-            "speedometer_main.all.crossbench": {
-                "crossbench_name": "speedometer_main",
-                "arguments": [
-                    "--stories=all",
-                    "--detailed-metrics",
-                    "--enable-field-trials=benchmarking"
-                ]
-            }
-        }
-    },
-    "20": {
-        "benchmarks": {
-            "memory.desktop": {
-                "begin": 3,
-                "abridged": false,
-                "pageset_repeat": 5
-            }
-        },
-        "crossbench": {
-            "motionmark1.3-turbolev.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
-                    "--js-flags=--turbolev",
-                    "--enable-field-trials=benchmarking"
-                ]
             }
         }
     },
     "21": {
         "benchmarks": {
+            "memory.desktop": {
+                "begin": 6,
+                "abridged": false,
+                "pageset_repeat": 5
+            },
             "power.desktop": {
-                "end": 10,
+                "end": 14,
                 "abridged": false
             }
         },
@@ -885,27 +871,19 @@
                 ],
                 "path": "partition_alloc_perftests"
             }
-        },
-        "crossbench": {
-            "motionmark1.3.crossbench": {
-                "crossbench_name": "motionmark_1.3",
-                "arguments": [
-                    "--enable-field-trials=benchmarking"
-                ]
-            }
         }
     },
     "22": {
         "benchmarks": {
             "power.desktop": {
-                "begin": 10,
+                "begin": 14,
                 "abridged": false
             },
             "rasterize_and_record_micro.top_25": {
                 "abridged": false
             },
             "system_health.memory_desktop": {
-                "end": 15,
+                "end": 16,
                 "abridged": false,
                 "pageset_repeat": 3
             }
@@ -937,8 +915,8 @@
     "23": {
         "benchmarks": {
             "system_health.memory_desktop": {
-                "begin": 15,
-                "end": 28,
+                "begin": 16,
+                "end": 31,
                 "abridged": false,
                 "pageset_repeat": 3
             }
@@ -947,8 +925,8 @@
     "24": {
         "benchmarks": {
             "system_health.memory_desktop": {
-                "begin": 28,
-                "end": 50,
+                "begin": 31,
+                "end": 51,
                 "abridged": false,
                 "pageset_repeat": 3
             }
@@ -957,7 +935,7 @@
     "25": {
         "benchmarks": {
             "system_health.memory_desktop": {
-                "begin": 50,
+                "begin": 51,
                 "end": 72,
                 "abridged": false,
                 "pageset_repeat": 3
@@ -1019,37 +997,37 @@
         }
     },
     "extra_infos": {
-        "num_stories": 878,
-        "predicted_min_shard_time": 686.0,
-        "predicted_min_shard_index": 27,
-        "predicted_max_shard_time": 828.0,
-        "predicted_max_shard_index": 14,
-        "shard #0": 740.0,
-        "shard #1": 769.0,
-        "shard #2": 738.0,
-        "shard #3": 742.0,
-        "shard #4": 743.0,
-        "shard #5": 733.0,
-        "shard #6": 743.0,
-        "shard #7": 744.0,
-        "shard #8": 740.0,
-        "shard #9": 734.0,
-        "shard #10": 746.0,
-        "shard #11": 745.0,
-        "shard #12": 736.0,
-        "shard #13": 722.0,
-        "shard #14": 828.0,
-        "shard #15": 734.0,
-        "shard #16": 783.0,
-        "shard #17": 719.0,
-        "shard #18": 737.0,
-        "shard #19": 767.0,
-        "shard #20": 800.0,
-        "shard #21": 716.0,
-        "shard #22": 773.0,
+        "num_stories": 879,
+        "predicted_min_shard_time": 675.0,
+        "predicted_min_shard_index": 1,
+        "predicted_max_shard_time": 793.0,
+        "predicted_max_shard_index": 18,
+        "shard #0": 721.0,
+        "shard #1": 675.0,
+        "shard #2": 712.0,
+        "shard #3": 714.0,
+        "shard #4": 721.0,
+        "shard #5": 719.0,
+        "shard #6": 729.0,
+        "shard #7": 719.0,
+        "shard #8": 722.0,
+        "shard #9": 724.0,
+        "shard #10": 706.0,
+        "shard #11": 719.0,
+        "shard #12": 727.0,
+        "shard #13": 721.0,
+        "shard #14": 749.0,
+        "shard #15": 705.0,
+        "shard #16": 710.0,
+        "shard #17": 724.0,
+        "shard #18": 793.0,
+        "shard #19": 719.0,
+        "shard #20": 744.0,
+        "shard #21": 728.0,
+        "shard #22": 713.0,
         "shard #23": 705.0,
-        "shard #24": 726.0,
-        "shard #25": 754.0,
+        "shard #24": 699.0,
+        "shard #25": 709.0,
         "shard #26": 786.0,
         "shard #27": 686.0,
         "shard #28": 692.0,
