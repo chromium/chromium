@@ -63,16 +63,9 @@ class TabStateStorageBackend {
 
   void ClearWindow(std::string_view window_tag);
 
-  void ClearDivergentNodesForWindow(std::string_view window_tag,
-                                    bool is_off_the_record);
-
   void ClearDivergenceWindow(std::string_view window_tag);
 
   void ClearAllWindowsExcept(std::vector<std::string> window_tags);
-
-  void ClearNodesForWindowExcept(std::string_view window_tag,
-                                 bool is_off_the_record,
-                                 std::vector<StorageId> ids);
 
   void SetKey(std::string_view window_tag, std::vector<uint8_t> key);
   void RemoveKey(std::string_view window_tag);

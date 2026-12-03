@@ -297,15 +297,20 @@ void TabStateStorageService::ClearAllWindowsExcept(
 void TabStateStorageService::ClearDivergentNodesForWindow(
     std::string_view window_tag,
     bool is_off_the_record) {
-  tab_backend_.ClearDivergentNodesForWindow(window_tag, is_off_the_record);
+  ApplyUpdate([&](TabStateStorageUpdaterBuilder& builder) {
+    builder.ClearDivergentNodesForWindow(std::string(window_tag),
+                                         is_off_the_record);
+  });
 }
 
 void TabStateStorageService::ClearNodesForWindowExcept(
     std::string_view window_tag,
     bool is_off_the_record,
     std::vector<StorageId> ids) {
-  tab_backend_.ClearNodesForWindowExcept(window_tag, is_off_the_record,
-                                         std::move(ids));
+  ApplyUpdate([&](TabStateStorageUpdaterBuilder& builder) {
+    builder.ClearNodesForWindowExcept(std::string(window_tag),
+                                      is_off_the_record, std::move(ids));
+  });
 }
 
 std::string TabStateStorageService::GetWindowTag(
