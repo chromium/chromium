@@ -188,6 +188,13 @@ TEST(MemorySafetyCheckTest, SchedulerLoopQuarantine) {
       is_memory_safety_checked<AdvancedChecks,
                                MemorySafetyCheck::kSchedulerLoopQuarantine>);
 
+  // This test intentionally inspects pointers after `delete` to verify
+  // PartitionAlloc quarantine and zapping behavior.
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunknown-warning-option"
+#pragma clang diagnostic ignored "-Wlifetime-safety-use-after-free"
+#endif
   auto* ptr1 = new DefaultChecks();
   ASSERT_NE(ptr1, nullptr);
   delete ptr1;
@@ -206,6 +213,9 @@ TEST(MemorySafetyCheckTest, SchedulerLoopQuarantine) {
   // affected by changes in PA. Please disable this test if it flakes.
   EXPECT_NE(ptr2->data[0], 'A');
   EXPECT_NE(ptr2->data[15], 'A');
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 
   branch.Purge();
 }
@@ -247,6 +257,13 @@ class TestClass2 {
 };
 
 TEST_F(LeakedSanitizedObjectTest, InfiniteQuarantine) {
+  // This test intentionally inspects `obj1` after `delete` to verify
+  // PartitionAlloc quarantine and zapping behavior.
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunknown-warning-option"
+#pragma clang diagnostic ignored "-Wlifetime-safety-use-after-free"
+#endif
   TestClass1* obj1 = new TestClass1;
   ASSERT_NE(obj1, nullptr);
   // Firstly confirm that the `obj1` was allocated by PartitionAllocator
@@ -264,6 +281,9 @@ TEST_F(LeakedSanitizedObjectTest, InfiniteQuarantine) {
   // Compare between TestClass1::kZapValue and the obj1's zap value.
   EXPECT_EQ((*(uint64_t*)obj1 >> 8) & 0xFFFFFFFFu,
             TestClass1::kPartitionAllocSanitizedObjectTypeId);
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
   // TestClass1 and TestClass2 must have different zap values.
   EXPECT_NE(TestClass1::kPartitionAllocSanitizedObjectTypeId,
             TestClass2::kPartitionAllocSanitizedObjectTypeId);
