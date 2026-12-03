@@ -39,6 +39,7 @@
 #include "chrome/browser/glic/gemini_enterprise/geic_sign_in_controller.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_url_allowlist.h"
 #include "chrome/browser/glic/glic_hotkey.h"
+#include "chrome/browser/glic/glic_network_throttler.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic_assistant_switcher.h"
 #include "chrome/browser/glic/host/glic_client_data_storage.h"
@@ -290,6 +291,7 @@ class CachedOriginMatcher {
 void PrepareGlicGuestWebContents(content::WebContents& guest_contents,
                                  GlicWebContentsManager& contents_manager) {
   GlicGuestObserver::CreateForWebContents(guest_contents, contents_manager);
+  GlicNetworkThrottler::MaybeAttach(&guest_contents);
 
   content::RenderFrameHost* rfh = guest_contents.GetPrimaryMainFrame();
   if (GlicKeyedService::IsNoWebviewEnabled(
@@ -405,10 +407,12 @@ void MarkProcessAsGlic(content::RenderProcessHost* rph) {
 
 void CreateGlicWebUiData(content::WebContents* webui_contents) {
   GlicWebUiData::CreateForWebContents(webui_contents);
+  GlicNetworkThrottler::MaybeAttach(webui_contents);
 }
 
 void CreateGlicOverlayData(content::WebContents* overlay_contents) {
   GlicOverlayData::CreateForWebContents(overlay_contents);
+  GlicNetworkThrottler::MaybeAttach(overlay_contents);
 }
 
 void SetContentsManagerForWebContents(

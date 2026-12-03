@@ -34,6 +34,7 @@
 #include "chrome/browser/glic/experimental_triggering/glic_experimental_triggering_manager.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_metrics.h"
+#include "chrome/browser/glic/glic_network_throttler.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/glic_settings_util.h"
@@ -106,7 +107,6 @@
 #include "components/subscription_eligibility/ai_subscription_tier_names.h"
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/remote_device_info.h"
-#include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
@@ -2014,14 +2014,8 @@ class GlicWebClientHandler
 
   void IsDebuggerAttached(IsDebuggerAttachedCallback callback) override {
     content::RenderFrameHost* guest_main_frame = host_->GetGuestMainFrame();
-    if (!guest_main_frame) {
-      std::move(callback).Run(false);
-      return;
-    }
-    content::WebContents* guest_web_contents =
-        content::WebContents::FromRenderFrameHost(guest_main_frame);
     std::move(callback).Run(
-        content::DevToolsAgentHost::IsDebuggerAttached(guest_web_contents));
+        GlicNetworkThrottler::IsDebuggerAttached(guest_main_frame));
   }
 
   void OnOsPermissionSettingChanged(ContentSettingsType content_type,

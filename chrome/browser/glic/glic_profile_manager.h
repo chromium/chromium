@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_GLIC_GLIC_PROFILE_MANAGER_H_
 #define CHROME_BROWSER_GLIC_GLIC_PROFILE_MANAGER_H_
 
+#include <memory>
+
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list_types.h"
 #include "base/scoped_multi_source_observation.h"
@@ -15,6 +17,8 @@
 class Profile;
 
 namespace glic {
+
+class GlicNetworkThrottler;
 
 // GlicProfileManager is a GlobalFeature that manages multi-profile Glic state.
 // Among other things it is used for determining which profile to launch from an
@@ -80,6 +84,7 @@ class GlicProfileManager : public ProfileManagerObserver,
   // detached glic, if any.
   base::WeakPtr<GlicKeyedService> current_detached_glic_;
   bool did_auto_open_ = false;
+  std::unique_ptr<GlicNetworkThrottler> network_throttler_;
 
   base::ScopedMultiSourceObservation<Profile, ProfileObserver>
       profile_observations_{this};
