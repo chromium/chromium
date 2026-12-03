@@ -84,6 +84,20 @@ class HttpResponse {
   virtual void SendResponse(base::WeakPtr<HttpResponseDelegate> delegate) = 0;
 };
 
+// A response that reads the request body as it arrives. Only HTTP/2
+// connections use it, see
+// EmbeddedTestServer::RegisterStreamingRequestHandler().
+class StreamingRequestHttpResponse : public HttpResponse {
+ public:
+  // Called with each piece of the request body, after SendResponse(). Pieces
+  // can still arrive after the response has finished.
+  virtual void OnRequestBodyData(std::string_view data) = 0;
+
+  // Called once the request has ended. Not called if the stream is reset
+  // first.
+  virtual void OnRequestBodyEnd() = 0;
+};
+
 // This class is used to handle basic HTTP responses with commonly used
 // response headers such as "Content-Type". Sends the response immediately.
 class BasicHttpResponse : public HttpResponse {

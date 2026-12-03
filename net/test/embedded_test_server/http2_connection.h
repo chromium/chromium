@@ -122,6 +122,10 @@ class Http2Connection : public HttpConnection,
 
   void SendIfNotProcessing();
 
+  // Returns the response that reads the body of `stream_id` as it arrives, or
+  // null.
+  StreamingRequestHttpResponse* GetStreamingResponse(StreamId stream_id);
+
   StreamMap<std::unique_ptr<HttpRequest>> request_map_;
   StreamMap<std::unique_ptr<ResponseDelegate>> response_map_;
   StreamMap<HttpRequest::HeaderMap> header_map_;

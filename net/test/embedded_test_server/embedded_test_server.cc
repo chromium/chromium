@@ -960,6 +960,22 @@ void EmbeddedTestServer::HandleRequest(
   DispatchResponseToDelegate(std::move(response), delegate);
 }
 
+StreamingRequestHttpResponse* EmbeddedTestServer::HandleStreamingRequest(
+    base::WeakPtr<HttpResponseDelegate> delegate,
+    const HttpRequest& request) {
+  CHECK(io_thread_->task_runner()->BelongsToCurrentThread());
+  for (const auto& handler : streaming_request_handlers_) {
+    std::unique_ptr<StreamingRequestHttpResponse> response =
+        handler.Run(request);
+    if (response) {
+      StreamingRequestHttpResponse* const response_ptr = response.get();
+      DispatchResponseToDelegate(std::move(response), delegate);
+      return response_ptr;
+    }
+  }
+  return nullptr;
+}
+
 GURL EmbeddedTestServer::GetURL(std::string_view relative_url) const {
   DCHECK(Started()) << "You must start the server first.";
   DCHECK(relative_url.starts_with("/")) << relative_url;
@@ -1196,6 +1212,16 @@ void EmbeddedTestServer::RegisterRequestHandler(
   DCHECK(!io_thread_)
       << "Handlers must be registered before starting the server.";
   request_handlers_.push_back(callback);
+}
+
+void EmbeddedTestServer::RegisterStreamingRequestHandler(
+    const HandleStreamingRequestCallback& callback) {
+  CHECK_EQ(protocol_, HttpConnection::Protocol::kHttp2)
+      << "RegisterStreamingRequestHandler() is only supported for HTTP/2 "
+         "connections";
+  CHECK(!io_thread_)
+      << "Handlers must be registered before starting the server.";
+  streaming_request_handlers_.push_back(callback);
 }
 
 void EmbeddedTestServer::RegisterRequestMonitor(

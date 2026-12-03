@@ -7,6 +7,7 @@
 #include <memory>
 #include <string_view>
 
+#include "base/containers/map_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -20,6 +21,7 @@
 #include "net/socket/stream_socket.h"
 #include "net/ssl/ssl_info.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 
 namespace net {
@@ -140,6 +142,15 @@ class Http2Connection::ResponseDelegate : public HttpResponseDelegate {
     return weak_factory_.GetWeakPtr();
   }
 
+  // The response that reads the request body as it arrives, until the request
+  // ends. It is one of `responses_`.
+  StreamingRequestHttpResponse* streaming_response() {
+    return streaming_response_;
+  }
+  void set_streaming_response(StreamingRequestHttpResponse* response) {
+    streaming_response_ = response;
+  }
+
   Http2VisitorInterface::DataFrameHeaderInfo OnReadyToSendDataForStream(
       StreamId stream_id,
       size_t max_length) {
@@ -195,6 +206,7 @@ class Http2Connection::ResponseDelegate : public HttpResponseDelegate {
 
  private:
   std::vector<std::unique_ptr<HttpResponse>> responses_;
+  raw_ptr<StreamingRequestHttpResponse> streaming_response_ = nullptr;
   StreamId stream_id_;
   const raw_ptr<Http2Connection> connection_;
   std::queue<std::string> chunks_;
@@ -214,6 +226,10 @@ Http2Connection::Http2Connection(
       read_buf_(base::MakeRefCounted<IOBufferWithSize>(4096)) {
   http2::adapter::OgHttp2Adapter::Options options;
   options.perspective = http2::adapter::Perspective::kServer;
+  // A streaming response can finish before its request does. Without a
+  // RST_STREAM the stream then stays open, and keeps its ResponseDelegate,
+  // until the connection closes. See RFC 9113, Section 8.1.
+  options.rst_stream_no_error_when_incomplete = true;
   adapter_ = http2::adapter::OgHttp2Adapter::Create(*this, options);
 }
 
@@ -249,17 +265,21 @@ bool Http2Connection::HandleData(int rv) {
   if (connection_listener_)
     connection_listener_->ReadFromSocket(*socket_, rv);
 
+  // Any frames and data sources will be queued up and sent all at once below.
+  // That includes those of streaming responses, which run while the bytes are
+  // processed, so that a stream they finish can't close under them.
+  DCHECK(!processing_responses_);
+  processing_responses_ = true;
   std::string_view remaining_buffer(read_buf_->data(), rv);
   while (!remaining_buffer.empty()) {
     int result = adapter_->ProcessBytes(remaining_buffer);
-    if (result < 0)
+    if (result < 0) {
+      processing_responses_ = false;
       return false;
+    }
     remaining_buffer = remaining_buffer.substr(result);
   }
 
-  // Any frames and data sources will be queued up and sent all at once below
-  DCHECK(!processing_responses_);
-  processing_responses_ = true;
   while (!ready_streams_.empty()) {
     StreamId stream_id = ready_streams_.front();
     ready_streams_.pop();
@@ -379,6 +399,13 @@ void Http2Connection::SendIfNotProcessing() {
   }
 }
 
+StreamingRequestHttpResponse* Http2Connection::GetStreamingResponse(
+    StreamId stream_id) {
+  ResponseDelegate* const delegate =
+      base::FindPtrOrNull(response_map_, stream_id);
+  return delegate ? delegate->streaming_response() : nullptr;
+}
+
 http2::adapter::Http2VisitorInterface::OnHeaderResult
 Http2Connection::OnHeaderForStream(http2::adapter::Http2StreamId stream_id,
                                    std::string_view key,
@@ -393,7 +420,7 @@ bool Http2Connection::OnEndHeadersForStream(
   auto request = std::make_unique<HttpRequest>();
   // TODO(crbug.com/40242862): Handle proxy cases.
   request->relative_url = header_map[":path"];
-  request->base_url = GURL(header_map[":authority"]);
+  request->base_url = embedded_test_server_->base_url();
   request->method_string = header_map[":method"];
   request->method = HttpRequestParser::GetMethodType(request->method_string);
   request->headers = header_map;
@@ -403,12 +430,32 @@ bool Http2Connection::OnEndHeadersForStream(
   SSLInfo ssl_info;
   DCHECK(socket_->GetSSLInfo(&ssl_info));
   request->ssl_info = ssl_info;
-  request_map_[stream_id] = std::move(request);
 
+  auto delegate = std::make_unique<ResponseDelegate>(this, stream_id);
+  ResponseDelegate* const delegate_ptr = delegate.get();
+  response_map_[stream_id] = std::move(delegate);
+  StreamingRequestHttpResponse* const streaming_response =
+      embedded_test_server_->HandleStreamingRequest(delegate_ptr->GetWeakPtr(),
+                                                    *request);
+  if (!streaming_response) {
+    response_map_.erase(stream_id);
+    request_map_[stream_id] = std::move(request);
+    return true;
+  }
+  delegate_ptr->set_streaming_response(streaming_response);
   return true;
 }
 
 bool Http2Connection::OnEndStream(http2::adapter::Http2StreamId stream_id) {
+  ResponseDelegate* const delegate =
+      base::FindPtrOrNull(response_map_, stream_id);
+  if (delegate && delegate->streaming_response()) {
+    StreamingRequestHttpResponse* const streaming_response =
+        delegate->streaming_response();
+    delegate->set_streaming_response(nullptr);
+    streaming_response->OnRequestBodyEnd();
+    return true;
+  }
   ready_streams_.push(stream_id);
   return true;
 }
@@ -431,14 +478,18 @@ bool Http2Connection::OnBeginDataForStream(StreamId stream_id,
 
 bool Http2Connection::OnDataForStream(StreamId stream_id,
                                       std::string_view data) {
-  auto request = request_map_.find(stream_id);
-  if (request == request_map_.end()) {
-    // We should not receive data before receiving headers.
-    return false;
+  if (StreamingRequestHttpResponse* streaming_response =
+          GetStreamingResponse(stream_id)) {
+    streaming_response->OnRequestBodyData(data);
+  } else {
+    auto request = request_map_.find(stream_id);
+    if (request == request_map_.end()) {
+      // We should not receive data before receiving headers.
+      return false;
+    }
+    request->second->has_content = true;
+    request->second->content.append(data);
   }
-
-  request->second->has_content = true;
-  request->second->content.append(data);
   adapter_->MarkDataConsumedForStream(stream_id, data.size());
   return true;
 }

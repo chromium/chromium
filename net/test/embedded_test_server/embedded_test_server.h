@@ -53,6 +53,7 @@ class HttpConnection;
 class HttpConnectProxyHandler;
 class HttpResponse;
 class HttpResponseDelegate;
+class StreamingRequestHttpResponse;
 struct HttpRequest;
 
 class EmbeddedTestServer;
@@ -424,6 +425,10 @@ class EmbeddedTestServer {
       base::RepeatingCallback<std::unique_ptr<HttpResponse>(
           const HttpRequest& request)>;
 
+  using HandleStreamingRequestCallback =
+      base::RepeatingCallback<std::unique_ptr<StreamingRequestHttpResponse>(
+          const HttpRequest& request)>;
+
   using MonitorRequestCallback =
       base::RepeatingCallback<void(const HttpRequest& request)>;
 
@@ -449,6 +454,13 @@ class EmbeddedTestServer {
   void HandleRequest(base::WeakPtr<HttpResponseDelegate> delegate,
                      std::unique_ptr<HttpRequest> request,
                      const StreamSocket* socket);
+
+  // Sends a request whose headers have arrived to the streaming request
+  // handlers. Returns the response of the first one that takes it, already
+  // sending through `delegate`, or null if none does.
+  StreamingRequestHttpResponse* HandleStreamingRequest(
+      base::WeakPtr<HttpResponseDelegate> delegate,
+      const HttpRequest& request);
 
   // Notify the server that a connection is no longer usable and is safe to
   // destroy. For H/1 connections, this means a single request/response
@@ -649,8 +661,17 @@ class EmbeddedTestServer {
   //    Start*WithHandle() API variants is recommended for this reason.
   void RegisterRequestHandler(const HandleRequestCallback& callback);
 
-  // Adds a request monitor that will be called before any handlers. Monitors
-  // can be used to observe requests, but not to respond to them.
+  // Adds a handler that gets a request right after its headers, so that the
+  // response can start, and then reads the body as it arrives. It runs before
+  // the other handlers, and request monitors and the auth handler don't see
+  // the requests it takes. Only valid with PROTOCOL_HTTP2. See
+  // RegisterRequestHandler() for notes on usage.
+  void RegisterStreamingRequestHandler(
+      const HandleStreamingRequestCallback& callback);
+
+  // Adds a request monitor that will be called before any handlers, except
+  // for requests that a streaming request handler takes. Monitors can be used
+  // to observe requests, but not to respond to them.
   // See RegisterRequestHandler() for notes on usage.
   void RegisterRequestMonitor(const MonitorRequestCallback& callback);
 
@@ -817,6 +838,7 @@ class EmbeddedTestServer {
   // Vector of registered and default request handlers and monitors.
   std::vector<HandleUpgradeRequestCallback> upgrade_request_handlers_;
   std::vector<HandleRequestCallback> request_handlers_;
+  std::vector<HandleStreamingRequestCallback> streaming_request_handlers_;
   std::vector<MonitorRequestCallback> request_monitors_;
   std::vector<HandleRequestCallback> default_request_handlers_;
 
