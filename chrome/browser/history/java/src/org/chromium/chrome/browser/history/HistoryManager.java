@@ -99,7 +99,6 @@ public class HistoryManager
     private final SettableNonNullObservableSupplier<Boolean> mBackPressStateSupplier =
             ObservableSuppliers.createNonNull(false);
 
-    private final PrefService mPrefService;
     private final Profile mProfile;
     private final boolean mIsLargeFormFactorDevice;
     private final HistoryUrlOpener mUrlOpener;
@@ -121,7 +120,8 @@ public class HistoryManager
      * @param activityResultTracker Tracker of activity results.
      * @param tabSupplier Supplies the current tab, null if the history UI will be shown in a
      *     separate activity.
-     * @param historyProvider Provider of methods for querying and managing browsing history.
+     * @param historyProviderSupplier Invoked once for non-Incognito profiles to create the {@link
+     *     HistoryProvider} owned by this manager.
      * @param umaRecorder Records UMA user action/histograms.
      * @param clientPackageName Package name of the client the history UI is launched on top of.
      * @param shouldShowClearData Whether the 'Clear browsing data' button should be shown.
@@ -149,7 +149,7 @@ public class HistoryManager
             Supplier<ModalDialogManager> modalDialogManagerSupplier,
             ActivityResultTracker activityResultTracker,
             @Nullable Supplier<@Nullable Tab> tabSupplier,
-            HistoryProvider historyProvider,
+            Supplier<HistoryProvider> historyProviderSupplier,
             HistoryUmaRecorder umaRecorder,
             @Nullable String clientPackageName,
             boolean shouldShowClearData,
@@ -173,7 +173,6 @@ public class HistoryManager
         mAppId = clientPackageName;
         mUrlOpener = urlOpener;
 
-        mPrefService = UserPrefs.get(mProfile);
         mBackPressStateSupplier.set(false);
 
         // When launched for apps, info header always starts in hidden state.
@@ -188,10 +187,10 @@ public class HistoryManager
             mIsLargeFormFactorDevice = false;
             mSelectableListLayout = null;
             mRootView = getIncognitoHistoryPlaceholderView();
-            historyProvider.destroy();
             return;
         }
 
+        PrefService prefService = UserPrefs.get(mProfile);
         mRootView = new FrameLayout(mActivity);
 
         final boolean isDesktopLayoutEnabled =
@@ -233,7 +232,7 @@ public class HistoryManager
                         tabSupplier,
                         () -> assumeNonNull(mToolbar).hideKeyboard(),
                         mUmaRecorder,
-                        historyProvider,
+                        historyProviderSupplier.get(),
                         clientPackageName,
                         launchedForApp,
                         showAppFilter,
@@ -321,7 +320,7 @@ public class HistoryManager
 
                     @Override
                     public boolean supportsDeletingHistory() {
-                        return mPrefService.getBoolean(Pref.ALLOW_DELETING_BROWSER_HISTORY);
+                        return prefService.getBoolean(Pref.ALLOW_DELETING_BROWSER_HISTORY);
                     }
 
                     @Override

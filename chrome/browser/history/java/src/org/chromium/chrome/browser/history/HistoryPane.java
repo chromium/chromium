@@ -17,6 +17,7 @@ import org.chromium.chrome.browser.hub.Pane;
 import org.chromium.chrome.browser.hub.PaneBase;
 import org.chromium.chrome.browser.hub.PaneHubController;
 import org.chromium.chrome.browser.hub.PaneId;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.AsyncTabLauncher;
@@ -116,9 +117,11 @@ public class HistoryPane extends PaneBase {
     @Override
     public void notifyLoadHint(@LoadHint int loadHint) {
         if (loadHint == LoadHint.HOT && mHistoryManager == null) {
+            Profile originalProfile =
+                    assumeNonNull(mProfileProviderSupplier.get()).getOriginalProfile();
             mHistoryManager =
                     new HistoryManager(
-                            assumeNonNull(mProfileProviderSupplier.get()).getOriginalProfile(),
+                            originalProfile,
                             mWindowAndroid,
                             mActivity,
                             /* isSeparateActivity= */ false,
@@ -127,8 +130,7 @@ public class HistoryPane extends PaneBase {
                             mModalDialogManagerSupplier,
                             mActivityResultTracker,
                             mTabSupplier,
-                            new BrowsingHistoryBridge(
-                                    mProfileProviderSupplier.get().getOriginalProfile()),
+                            () -> new BrowsingHistoryBridge(originalProfile),
                             new HistoryUmaRecorder(),
                             /* clientPackageName= */ null,
                             /* shouldShowClearData= */ true,

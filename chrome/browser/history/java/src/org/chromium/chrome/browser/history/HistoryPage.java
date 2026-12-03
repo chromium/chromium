@@ -91,7 +91,7 @@ public class HistoryPage extends BasicNativePage {
                         modalDialogManagerSupplier,
                         activityResultTracker,
                         tabSupplier,
-                        new BrowsingHistoryBridge(profile.getOriginalProfile()),
+                        () -> new BrowsingHistoryBridge(profile),
                         new HistoryUmaRecorder(),
                         null,
                         /* shouldShowClearData= */ true,

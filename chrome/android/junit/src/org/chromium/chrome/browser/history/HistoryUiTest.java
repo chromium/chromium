@@ -14,6 +14,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
@@ -195,8 +196,10 @@ public class HistoryUiTest {
     @Mock private SnackbarManager mSnackbarManager;
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private Supplier<ModalDialogManager> mModalDialogManagerSupplier;
+    @Mock private Supplier<HistoryProvider> mHistoryProviderSupplier;
     @Mock private ActivityResultTracker mActivityResultTracker;
     @Mock private Profile mProfile;
+    @Mock private Profile mIncognitoProfile;
     @Mock LargeIconBridge.Natives mMockLargeIconBridgeJni;
     @Mock private UserPrefs.Natives mUserPrefsJni;
     @Mock private PrefService mPrefService;
@@ -316,7 +319,7 @@ public class HistoryUiTest {
                         /* modalDialogManagerSupplier= */ mModalDialogManagerSupplier,
                         /* activityResultTracker= */ mActivityResultTracker,
                         /* tabSupplier= */ null,
-                        mHistoryProvider,
+                        SupplierUtils.of(mHistoryProvider),
                         new HistoryUmaRecorder(),
                         clientPackageName,
                         /* shouldShowClearData= */ true,
@@ -1912,6 +1915,52 @@ public class HistoryUiTest {
         assertFalse(
                 "Handler should be disabled when search bar is empty.",
                 historyManager.getHandleBackPressChangedSupplier().get());
+    }
+
+    @Test
+    public void testIncognito_doesNotCreateHistoryProviderOrReadUserPrefs() {
+        clearInvocations(mUserPrefsJni);
+        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
+
+        HistoryManager incognitoHistoryManager =
+                new HistoryManager(
+                        mIncognitoProfile,
+                        mWindowAndroid,
+                        mActivity,
+                        /* isSeparateActivity= */ true,
+                        mSnackbarManager,
+                        SupplierUtils.of(mBottomSheetController),
+                        mModalDialogManagerSupplier,
+                        mActivityResultTracker,
+                        /* tabSupplier= */ null,
+                        mHistoryProviderSupplier,
+                        new HistoryUmaRecorder(),
+                        /* clientPackageName= */ null,
+                        /* shouldShowClearData= */ true,
+                        /* launchedForApp= */ false,
+                        /* showAppFilter= */ false,
+                        /* shouldClusterByDomain= */ false,
+                        /* openHistoryItemCallback= */ null,
+                        /* edgeToEdgePadAdjusterGenerator= */ null,
+                        new ChromeAsyncTabLauncher(/* incognito= */ false, mActivity),
+                        new ChromeAsyncTabLauncher(/* incognito= */ true, mActivity),
+                        new HistoryUrlOpenerImpl(mActivity, /* launchedForApp= */ false),
+                        SigninAndHistorySyncActivityLauncherImpl.get(),
+                        DeviceLockActivityLauncherImpl.get());
+
+        assertNotNull(
+                incognitoHistoryManager
+                        .getView()
+                        .findViewById(R.id.close_history_placeholder_button));
+        assertNotNull(incognitoHistoryManager.getView().findViewById(R.id.incognito_history_image));
+        assertNull(incognitoHistoryManager.getContentManagerForTests());
+        assertNull(incognitoHistoryManager.getSelectableListLayout());
+        assertNull(incognitoHistoryManager.getToolbarForTests());
+
+        incognitoHistoryManager.onDestroyed();
+
+        verify(mHistoryProviderSupplier, never()).get();
+        verify(mUserPrefsJni, never()).get(any());
     }
 
     private @Nullable ValueAnimator getCriticalActionsAnimator(HistoryItemView view) {

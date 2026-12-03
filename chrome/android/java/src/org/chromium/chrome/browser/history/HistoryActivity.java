@@ -71,7 +71,7 @@ public class HistoryActivity extends SnackbarActivity {
                         getModalDialogManagerSupplier().asNonNull(),
                         getActivityResultTracker(),
                         /* Supplier<@Nullable Tab>= */ null,
-                        new BrowsingHistoryBridge(profile.getOriginalProfile()),
+                        () -> new BrowsingHistoryBridge(profile),
                         historyUmaRecorder,
                         clientPackageName,
                         shouldShowClearData,
