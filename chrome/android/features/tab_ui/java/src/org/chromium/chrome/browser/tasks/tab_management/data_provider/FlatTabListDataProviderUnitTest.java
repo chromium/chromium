@@ -861,7 +861,7 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
 
         // Moving mTab3 out of an unrelated group is ignored.
         groupTabs(/* groupId= */ null, mTab3);
-        mTabGroupObserver.didMoveTabOutOfGroup(mTab3, TAB_GROUP_ID_2);
+        mTabGroupObserver.didMoveTabOutOfGroup(mTab3, TabGroupId.fromRawToken(TAB_GROUP_ID_2));
 
         verifyNoInteractions(mObserver);
         assertItems(item(TAB2_ID));

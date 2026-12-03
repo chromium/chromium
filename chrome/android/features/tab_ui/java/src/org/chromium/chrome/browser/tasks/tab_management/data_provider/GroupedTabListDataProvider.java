@@ -151,14 +151,14 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
                     }
 
                     @Override
-                    public void didMoveTabOutOfGroup(Tab movedTab, Token oldTabGroupId) {
+                    public void didMoveTabOutOfGroup(Tab movedTab, TabGroupId oldTabGroupId) {
                         // Sync movedTab only when ungrouped to a standalone tab; group-to-group
                         // merges follow with didMergeTabToGroup.
                         if (movedTab.getTabGroupId() == null) {
                             TabItem existingItem = syncTabItem(movedTab);
                             updateTabItem(existingItem, PayloadType.GROUP_MEMBERSHIP);
                         }
-                        updateGroupItem(oldTabGroupId, PayloadType.GROUP_MEMBERSHIP);
+                        updateGroupItem(oldTabGroupId.getToken(), PayloadType.GROUP_MEMBERSHIP);
                     }
 
                     @Override

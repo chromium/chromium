@@ -2398,7 +2398,9 @@ public class TabGridDialogMediatorUnitTest {
         List<Tab> remainingTabs = new ArrayList<>(Arrays.asList(mTab1));
         mockTabsInGroup(TAB_GROUP_ID, remainingTabs);
 
-        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(mTab2, TAB_GROUP_ID);
+        mTabGroupObserverCaptor
+                .getValue()
+                .didMoveTabOutOfGroup(mTab2, TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         // Header title should update to reflect 1 tab.
         assertEquals(
@@ -2415,7 +2417,9 @@ public class TabGridDialogMediatorUnitTest {
         // Simulate moving the last tab out of the group.
         mockTabsInGroup(TAB_GROUP_ID, List.of());
 
-        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(mTab1, TAB_GROUP_ID);
+        mTabGroupObserverCaptor
+                .getValue()
+                .didMoveTabOutOfGroup(mTab1, TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         // Verify dialog is hidden/dismissed.
         assertFalse(mModel.get(TabGridDialogProperties.IS_DIALOG_VISIBLE));
@@ -2430,7 +2434,7 @@ public class TabGridDialogMediatorUnitTest {
         String originalTitle = mModel.get(TabGridDialogProperties.HEADER_TITLE);
 
         Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE);
-        Token otherGroupId = new Token(3L, 4L);
+        TabGroupId otherGroupId = TabGroupId.generateNew();
         mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(tab3, otherGroupId);
 
         // Header title should remain unchanged since the tab was moved out of a different group.

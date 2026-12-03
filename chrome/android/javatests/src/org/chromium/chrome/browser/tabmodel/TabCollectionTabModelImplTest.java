@@ -1032,7 +1032,7 @@ public class TabCollectionTabModelImplTest {
         ThreadUtils.runOnUiThreadBlocking(() -> mCollectionModel.createSingleTabGroup(tab1));
         assertTabsInOrderAre(List.of(tab0, tab1, tab2));
 
-        Token tab1GroupId = TabGroupId.toOptionalToken(tab1.getTabGroupId());
+        TabGroupId tab1GroupId = tab1.getTabGroupId();
         assertNotNull(tab1GroupId);
 
         CallbackHelper willMoveTabOutOfGroupHelper = new CallbackHelper();
@@ -1048,7 +1048,7 @@ public class TabCollectionTabModelImplTest {
                     }
 
                     @Override
-                    public void didMoveTabOutOfGroup(Tab movedTab, Token oldTabGroupId) {
+                    public void didMoveTabOutOfGroup(Tab movedTab, TabGroupId oldTabGroupId) {
                         assertEquals(tab1, movedTab);
                         assertEquals(tab1GroupId, oldTabGroupId);
                         didMoveTabOutOfGroupHelper.notifyCalled();
@@ -1057,7 +1057,7 @@ public class TabCollectionTabModelImplTest {
                     @Override
                     public void didRemoveTabGroup(
                             Token tabGroupId, @DidRemoveTabGroupReason int reason) {
-                        assertEquals(tab1GroupId, tabGroupId);
+                        assertEquals(tab1GroupId.getToken(), tabGroupId);
                         assertEquals(DidRemoveTabGroupReason.UNGROUP, reason);
                         didRemoveTabGroupHelper.notifyCalled();
                     }
@@ -1283,9 +1283,9 @@ public class TabCollectionTabModelImplTest {
 
                                 @Override
                                 public void didMoveTabOutOfGroup(
-                                        Tab movedTab, Token oldTabGroupId) {
+                                        Tab movedTab, TabGroupId oldTabGroupId) {
                                     assertEquals(tab0, movedTab);
-                                    assertEquals(groupId.getToken(), oldTabGroupId);
+                                    assertEquals(groupId, oldTabGroupId);
                                     didMoveOutOfGroup.notifyCalled();
                                 }
 
@@ -1318,7 +1318,7 @@ public class TabCollectionTabModelImplTest {
         Tab tab1 = createTab();
 
         ThreadUtils.runOnUiThreadBlocking(() -> mCollectionModel.createSingleTabGroup(tab1));
-        Token groupId = TabGroupId.toOptionalToken(tab1.getTabGroupId());
+        TabGroupId groupId = tab1.getTabGroupId();
         assertNotNull(groupId);
         assertTabsInOrderAre(List.of(tab0, tab1));
 
@@ -1334,7 +1334,7 @@ public class TabCollectionTabModelImplTest {
                     }
 
                     @Override
-                    public void didMoveTabOutOfGroup(Tab movedTab, Token oldTabGroupId) {
+                    public void didMoveTabOutOfGroup(Tab movedTab, TabGroupId oldTabGroupId) {
                         assertEquals(tab1, movedTab);
                         assertEquals(groupId, oldTabGroupId);
                         didMoveOutOfGroup.notifyCalled();
@@ -1343,7 +1343,7 @@ public class TabCollectionTabModelImplTest {
                     @Override
                     public void didRemoveTabGroup(
                             Token tabGroupId, @DidRemoveTabGroupReason int reason) {
-                        assertEquals(groupId, tabGroupId);
+                        assertEquals(groupId.getToken(), tabGroupId);
                         assertEquals(DidRemoveTabGroupReason.UNGROUP, reason);
                         didRemoveGroup.notifyCalled();
                     }
@@ -1435,9 +1435,9 @@ public class TabCollectionTabModelImplTest {
                     }
 
                     @Override
-                    public void didMoveTabOutOfGroup(Tab movedTab, Token oldTabGroupId) {
+                    public void didMoveTabOutOfGroup(Tab movedTab, TabGroupId oldTabGroupId) {
                         assertEquals(tab0, movedTab);
-                        assertEquals(groupId.getToken(), oldTabGroupId);
+                        assertEquals(groupId, oldTabGroupId);
                         didMoveOutOfGroup.notifyCalled();
                     }
 

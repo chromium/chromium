@@ -54,7 +54,6 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ObserverList;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
@@ -129,8 +128,8 @@ public class TabGroupUiMediatorUnitTest {
     private static final int POSITION2 = 1;
     private static final int POSITION3 = 2;
     private static final String GROUP_TITLE = "My Group";
-    private static final Token TAB2_GROUP_ID = new Token(1L, 2L);
-    private static final Token TAB3_GROUP_ID = new Token(2L, 3L);
+    private static final TabGroupId TAB2_GROUP_ID = TabGroupId.generateNew();
+    private static final TabGroupId TAB3_GROUP_ID = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -300,9 +299,9 @@ public class TabGroupUiMediatorUnitTest {
         // Set up Tabs.
         mTab1 = prepareTab(TAB1_ID);
         mTab2 = prepareTab(TAB2_ID);
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB2_GROUP_ID));
+        when(mTab2.getTabGroupId()).thenReturn(TAB2_GROUP_ID);
         mTab3 = prepareTab(TAB3_ID);
-        when(mTab3.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB2_GROUP_ID));
+        when(mTab3.getTabGroupId()).thenReturn(TAB2_GROUP_ID);
         mTabGroup2 = new ArrayList<>(Arrays.asList(mTab2, mTab3));
 
         // Setup TabModel.
@@ -343,8 +342,7 @@ public class TabGroupUiMediatorUnitTest {
         doNothing().when(mTab3).addObserver(mTabObserverCaptor.capture());
 
         // Setup TabModel.
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB2_GROUP_ID)))
-                .thenReturn(mTabGroup2);
+        when(mTabModel.getTabsInGroup(TAB2_GROUP_ID)).thenReturn(mTabGroup2);
         doReturn(false).when(mTabModel).isTabInTabGroup(mTab1);
         doReturn(true).when(mTabModel).isTabInTabGroup(mTab2);
         doReturn(true).when(mTabModel).isTabInTabGroup(mTab3);
@@ -766,7 +764,7 @@ public class TabGroupUiMediatorUnitTest {
 
         Tab newTab = prepareTab(TAB4_ID);
         mTabGroup2.add(newTab);
-        when(newTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB2_GROUP_ID));
+        when(newTab.getTabGroupId()).thenReturn(TAB2_GROUP_ID);
 
         mTabModelObserverArgumentCaptor
                 .getValue()
@@ -1005,10 +1003,9 @@ public class TabGroupUiMediatorUnitTest {
         initAndAssertProperties(mTab3);
 
         List<Tab> tabs = new ArrayList<>(Arrays.asList(mTab3));
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB3_GROUP_ID)))
-                .thenReturn(tabs);
+        when(mTabModel.getTabsInGroup(TAB3_GROUP_ID)).thenReturn(tabs);
         doReturn(true).when(mTabModel).isTabInTabGroup(mTab3);
-        doReturn(TabGroupId.fromRawToken(TAB3_GROUP_ID)).when(mTab3).getTabGroupId();
+        doReturn(TAB3_GROUP_ID).when(mTab3).getTabGroupId();
         mTabGroupObserverArgumentCaptor.getValue().didMoveTabOutOfGroup(mTab3, TAB2_GROUP_ID);
 
         verifyResetStrip(true, tabs);
@@ -1019,10 +1016,9 @@ public class TabGroupUiMediatorUnitTest {
         initAndAssertProperties(mTab1);
 
         List<Tab> tabs = new ArrayList<>(Arrays.asList(mTab1, mTab2));
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB2_GROUP_ID)))
-                .thenReturn(tabs);
+        when(mTabModel.getTabsInGroup(TAB2_GROUP_ID)).thenReturn(tabs);
         doReturn(true).when(mTabModel).isTabInTabGroup(mTab1);
-        doReturn(TabGroupId.fromRawToken(TAB2_GROUP_ID)).when(mTab1).getTabGroupId();
+        doReturn(TAB2_GROUP_ID).when(mTab1).getTabGroupId();
         mTabGroupObserverArgumentCaptor
                 .getValue()
                 .didMergeTabToGroup(mTab1, /* isDestinationTab= */ true);

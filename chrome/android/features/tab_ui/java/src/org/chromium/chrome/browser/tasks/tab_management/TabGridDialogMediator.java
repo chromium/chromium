@@ -563,8 +563,9 @@ public class TabGridDialogMediator
                     }
 
                     @Override
-                    public void didMoveTabOutOfGroup(Tab movedTab, Token oldTabGroupId) {
-                        if (!isVisible() || !currentTabGroupIdMatches(oldTabGroupId)) return;
+                    public void didMoveTabOutOfGroup(Tab movedTab, TabGroupId oldTabGroupId) {
+                        if (!isVisible() || !currentTabGroupIdMatches(oldTabGroupId.getToken()))
+                            return;
                         updateDialog();
                     }
 

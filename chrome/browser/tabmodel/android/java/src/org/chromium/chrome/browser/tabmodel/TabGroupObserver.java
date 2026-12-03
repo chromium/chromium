@@ -93,7 +93,7 @@ public interface TabGroupObserver {
      * @param oldTabGroupId The tab group ID of the group where {@code movedTab} was before
      *     ungrouping.
      */
-    default void didMoveTabOutOfGroup(Tab movedTab, Token oldTabGroupId) {}
+    default void didMoveTabOutOfGroup(Tab movedTab, TabGroupId oldTabGroupId) {}
 
     /**
      * This method is called after a group is created and an undo group snackbar should be shown.

@@ -565,7 +565,7 @@ public class NestedLayoutDelegateUnitTest {
 
         when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
-        mDelegate.didMoveTabOutOfGroup(mTab3, TAB_GROUP_ID);
+        mDelegate.didMoveTabOutOfGroup(mTab3, TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         verify(mMediator).clearTabGroupProperties(tab3Model);
         verify(mMediator).updateTabGroupTitle(TAB_GROUP_ID);
@@ -582,7 +582,7 @@ public class NestedLayoutDelegateUnitTest {
         when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
                 .thenReturn(true);
 
-        mDelegate.didMoveTabOutOfGroup(mTab3, TAB_GROUP_ID);
+        mDelegate.didMoveTabOutOfGroup(mTab3, TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         verify(mMediator).addTabInfoToModelForTab(mTab3, 1);
     }
@@ -596,7 +596,7 @@ public class NestedLayoutDelegateUnitTest {
 
         when(mTab3.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
-        mDelegate.didMoveTabOutOfGroup(mTab1, TAB_GROUP_ID);
+        mDelegate.didMoveTabOutOfGroup(mTab1, TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         verify(mMediator).clearTabGroupProperties(tab1Model);
         verify(mMediator).updateTabGroupTitle(TAB_GROUP_ID);
@@ -618,7 +618,7 @@ public class NestedLayoutDelegateUnitTest {
 
         // When group removal is active, updateTabGroupTitle should be suppressed.
         mDelegate.onTabGroupRemoving(TAB_GROUP_ID);
-        mDelegate.didMoveTabOutOfGroup(mTab3, TAB_GROUP_ID);
+        mDelegate.didMoveTabOutOfGroup(mTab3, TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         verify(mMediator).clearTabGroupProperties(tab3Model);
         verify(mMediator, never()).updateTabGroupTitle(any());
@@ -633,7 +633,7 @@ public class NestedLayoutDelegateUnitTest {
         addGroupHeaderToModelList(TAB1_ID);
         PropertyModel tab1Model = addTabToModelList(TAB1_ID, TAB_GROUP_ID);
 
-        mDelegate.didMoveTabOutOfGroup(mTab1, TAB_GROUP_ID);
+        mDelegate.didMoveTabOutOfGroup(mTab1, TabGroupId.fromRawToken(TAB_GROUP_ID));
 
         verify(mMediator).clearTabGroupProperties(tab1Model);
     }

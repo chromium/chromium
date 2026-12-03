@@ -2968,9 +2968,8 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     private boolean wasLastTabInGroupAndNotifyDidMoveTabOutOfGroup(
             Tab tab, TabGroupId oldTabGroupId) {
         boolean isLastTabInGroup = !containsTabGroup(oldTabGroupId);
-        Token oldTabGroupToken = oldTabGroupId.getToken();
         for (TabGroupObserver observer : mTabGroupObservers) {
-            observer.didMoveTabOutOfGroup(tab, oldTabGroupToken);
+            observer.didMoveTabOutOfGroup(tab, oldTabGroupId);
         }
         return isLastTabInGroup;
     }

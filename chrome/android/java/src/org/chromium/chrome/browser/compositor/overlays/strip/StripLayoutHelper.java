@@ -281,17 +281,16 @@ public class StripLayoutHelper
                 }
 
                 @Override
-                public void didMoveTabOutOfGroup(Tab movedTab, Token oldTabGroupId) {
-                    updateGroupTextAndSharedState(oldTabGroupId);
+                public void didMoveTabOutOfGroup(Tab movedTab, TabGroupId oldTabGroupId) {
+                    updateGroupTextAndSharedState(oldTabGroupId.getToken());
                     Token groupIdToHide = mGroupIdToHideSupplier.get();
                     // TODO(crbug.com/430514194): There is a strong possibility this is never true
                     // as didRemoveTabGroup is invoked before this and would make groupIdToHide
                     // null.
                     boolean removedHiddenLastTabInGroup =
-                            oldTabGroupId.equals(groupIdToHide)
+                            oldTabGroupId.getToken().equals(groupIdToHide)
                                     && mModel != null
-                                    && !mModel.containsTabGroup(
-                                            TabGroupId.fromOptionalToken(oldTabGroupId));
+                                    && !mModel.containsTabGroup(oldTabGroupId);
 
                     // Skip if the rebuild will be handled elsewhere after reaching a "proper" tab
                     // state, such as confirming the group deletion.

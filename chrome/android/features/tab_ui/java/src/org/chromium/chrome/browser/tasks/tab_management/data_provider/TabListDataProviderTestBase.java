@@ -267,7 +267,7 @@ abstract class TabListDataProviderTestBase {
             mModelTabs.add(newIndex, tab);
             mTabModelObserver.didMoveTab(tab, newIndex, curIndex);
         }
-        mTabGroupObserver.didMoveTabOutOfGroup(tab, oldGroupId);
+        mTabGroupObserver.didMoveTabOutOfGroup(tab, TabGroupId.fromRawToken(oldGroupId));
     }
 
     void closeTab(Tab tab) {

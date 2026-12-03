@@ -226,7 +226,7 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
     }
 
     @Override
-    public void didMoveTabOutOfGroup(Tab movedTab, Token oldTabGroupId) {
+    public void didMoveTabOutOfGroup(Tab movedTab, TabGroupId oldTabGroupId) {
         syncChildTab(movedTab, oldTabGroupId);
     }
 
@@ -313,10 +313,10 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
      * @param tab The tab whose group state is being updated.
      * @param oldTabGroupId The previous group ID of the tab, if any.
      */
-    private void syncChildTab(Tab tab, @Nullable Token oldTabGroupId) {
+    private void syncChildTab(Tab tab, @Nullable TabGroupId oldTabGroupId) {
         int srcIndex = getIndexFromTabId(tab.getId());
 
-        Token newTabGroupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
+        TabGroupId newTabGroupId = tab.getTabGroupId();
         int desIndex = getInsertionIndexOfTab(tab);
 
         if (srcIndex == TabModel.INVALID_TAB_INDEX && desIndex != TabModel.INVALID_TAB_INDEX) {
@@ -335,17 +335,18 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
 
             if (newTabGroupId != null) {
                 int newTabUiIndex = getIndexFromTabId(tab.getId());
-                ensureGroupHeaderExists(tab, newTabGroupId, newTabUiIndex);
+                ensureGroupHeaderExists(tab, newTabGroupId.getToken(), newTabUiIndex);
             }
         }
 
         if (newTabGroupId != null) {
-            mMediator.updateTabGroupTitle(newTabGroupId);
+            mMediator.updateTabGroupTitle(newTabGroupId.getToken());
         }
-        if (oldTabGroupId != null
-                && !oldTabGroupId.equals(newTabGroupId)
-                && !isRemovingTabGroup(oldTabGroupId)) {
-            mMediator.updateTabGroupTitle(oldTabGroupId);
+        if (oldTabGroupId != null && !oldTabGroupId.equals(newTabGroupId)) {
+            Token oldToken = oldTabGroupId.getToken();
+            if (!isRemovingTabGroup(oldToken)) {
+                mMediator.updateTabGroupTitle(oldToken);
+            }
         }
     }
 
