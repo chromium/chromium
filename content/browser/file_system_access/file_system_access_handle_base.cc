@@ -12,11 +12,15 @@
 #include "base/barrier_callback.h"
 #include "base/base_paths.h"
 #include "base/feature_list.h"
+#include "base/files/file.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/safe_base_name.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/location.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
@@ -35,12 +39,13 @@
 #include "content/public/common/content_client.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "storage/browser/file_system/file_system_operation.h"
+#include "storage/browser/file_system/file_system_operation_runner.h"
 #include "storage/browser/file_system/file_system_url.h"
 #include "storage/common/file_system/file_system_types.h"
 #include "storage/common/file_system/file_system_util.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
-#include "third_party/blink/public/mojom/file_system_access/file_system_access_error.mojom-forward.h"
+#include "third_party/blink/public/mojom/file_system_access/file_system_access_error.mojom.h"
 
 namespace content {
 
@@ -49,6 +54,12 @@ using LockHandle = FileSystemAccessLockManager::LockHandle;
 namespace {
 std::string GetURLDisplayName(const storage::FileSystemURL& url) {
   return base::UTF16ToUTF8(url.path().BaseName().LossyDisplayName());
+}
+
+void RunSecurityError(
+    base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)> callback) {
+  std::move(callback).Run(file_system_access_error::FromStatus(
+      blink::mojom::FileSystemAccessStatus::kSecurityError));
 }
 
 using HandleType = FileSystemAccessPermissionContext::HandleType;
@@ -796,6 +807,33 @@ void FileSystemAccessHandleBase::DidTakeMoveLocks(
     return;
   }
 
+  if (destination_url != url() &&
+      base::FeatureList::IsEnabled(
+          features::kFileSystemAccessRemoveAndMoveSourceBlocklistCheck)) {
+    RunWithSensitiveEntryAccess(
+        url(), /*display_name=*/"", GetHandleType(),
+        AccessTrigger::kProgrammaticWrite,
+        base::BindOnce(&FileSystemAccessHandleBase::
+                           VerifyDestinationSensitiveEntryAccessForMove,
+                       AsWeakPtr(), destination_url, has_overwrite_permission,
+                       has_transient_user_activation, std::move(locks)),
+        base::BindOnce(&RunSecurityError), std::move(callback));
+    return;
+  }
+
+  VerifyDestinationSensitiveEntryAccessForMove(
+      std::move(destination_url), has_overwrite_permission,
+      has_transient_user_activation, std::move(locks), std::move(callback));
+}
+
+void FileSystemAccessHandleBase::VerifyDestinationSensitiveEntryAccessForMove(
+    storage::FileSystemURL destination_url,
+    bool has_overwrite_permission,
+    bool has_transient_user_activation,
+    std::vector<scoped_refptr<LockHandle>> locks,
+    base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)> callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
   // Request a sensitive entry access check which will decide if the destination
   // path should be allowed or blocked, and may spawn a confirmation UI.
   RunWithSensitiveEntryAccess(
@@ -1039,6 +1077,70 @@ void FileSystemAccessHandleBase::DidTakeRemoveLock(
         blink::mojom::FileSystemAccessStatus::kNoModificationAllowedError));
     return;
   }
+
+  if (!base::FeatureList::IsEnabled(
+          features::kFileSystemAccessRemoveAndMoveSourceBlocklistCheck) ||
+      !manager()->permission_context() ||
+      // Skip non-local mounts (such as ChromeOS DriveFS/FSP/ARC and OPFS)
+      // to avoid an extra `GetMetadata` round trip on paths the blocklist
+      // immediately allows.
+      url.type() != storage::FileSystemType::kFileSystemTypeLocal) {
+    PerformRemove(url, recurse, std::move(lock), std::move(callback));
+    return;
+  }
+
+  if (url == url_) {
+    RunWithSensitiveEntryAccess(
+        url, /*display_name=*/"", GetHandleType(),
+        AccessTrigger::kProgrammaticWrite,
+        base::BindOnce(&FileSystemAccessHandleBase::PerformRemove, AsWeakPtr(),
+                       url, recurse, std::move(lock)),
+        base::BindOnce(&RunSecurityError), std::move(callback));
+    return;
+  }
+
+  // Resolve the child's entry type while holding `lock` so blocklist rules
+  // that distinguish files from directories (such as `*/.git` allowlists)
+  // are evaluated accurately and cannot race with concurrent swaps.
+  manager()->DoFileSystemOperation(
+      FROM_HERE, &storage::FileSystemOperationRunner::GetMetadata,
+      base::BindOnce(&FileSystemAccessHandleBase::OnGotRemoveEntryMetadata,
+                     AsWeakPtr(), url, recurse, std::move(lock),
+                     std::move(callback)),
+      url,
+      storage::FileSystemOperation::GetMetadataFieldSet(
+          {storage::FileSystemOperation::GetMetadataField::kIsDirectory}));
+}
+
+void FileSystemAccessHandleBase::OnGotRemoveEntryMetadata(
+    const storage::FileSystemURL& url,
+    bool recurse,
+    scoped_refptr<LockHandle> lock,
+    base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)> callback,
+    base::File::Error result,
+    const base::File::Info& file_info) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (result != base::File::FILE_OK) {
+    lock.reset();
+    std::move(callback).Run(file_system_access_error::FromFileError(result));
+    return;
+  }
+
+  RunWithSensitiveEntryAccess(
+      url, /*display_name=*/"",
+      file_info.is_directory ? HandleType::kDirectory : HandleType::kFile,
+      AccessTrigger::kProgrammaticWrite,
+      base::BindOnce(&FileSystemAccessHandleBase::PerformRemove, AsWeakPtr(),
+                     url, recurse, std::move(lock)),
+      base::BindOnce(&RunSecurityError), std::move(callback));
+}
+
+void FileSystemAccessHandleBase::PerformRemove(
+    const storage::FileSystemURL& url,
+    bool recurse,
+    scoped_refptr<LockHandle> lock,
+    base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)> callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   // Bind the `lock` to the Remove callback to guarantee the lock is held until
   // the operation completes.

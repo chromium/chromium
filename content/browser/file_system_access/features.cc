@@ -84,6 +84,11 @@ BASE_FEATURE_PARAM(size_t,
                    2 << 28  // 1/2GiB
 );
 
+// When enabled, remove(), removeEntry(), and move()/rename() source paths
+// perform sensitive entry access checks for write operations.
+BASE_FEATURE(kFileSystemAccessRemoveAndMoveSourceBlocklistCheck,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // When enabled, rename in the local file system requires write permission to
 // its parent directory.
 BASE_FEATURE(kFileSystemAccessRenameRequiresParentWritePermission,

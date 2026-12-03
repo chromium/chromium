@@ -37,6 +37,8 @@ CONTENT_EXPORT BASE_DECLARE_FEATURE_PARAM(
 CONTENT_EXPORT BASE_DECLARE_FEATURE_PARAM(size_t,
                                           kFileSystemObserverQuotaLimitWindows);
 CONTENT_EXPORT BASE_DECLARE_FEATURE(
+    kFileSystemAccessRemoveAndMoveSourceBlocklistCheck);
+CONTENT_EXPORT BASE_DECLARE_FEATURE(
     kFileSystemAccessRenameRequiresParentWritePermission);
 CONTENT_EXPORT BASE_DECLARE_FEATURE_PARAM(bool, kOnlyInHomedir);
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kFileSystemAccessWriteBlocklistCheck);

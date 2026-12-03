@@ -932,6 +932,32 @@ TEST_F(FileSystemAccessFileHandleImplRemoveTest, HasWriteAccess) {
   EXPECT_FALSE(base::PathExists(file));
 }
 
+TEST_F(FileSystemAccessFileHandleImplRemoveTest, SensitiveEntryBlocked) {
+  testing::StrictMock<MockFileSystemAccessPermissionContext> permission_context;
+  manager_->SetPermissionContextForTesting(&permission_context);
+
+  base::FilePath file;
+  ASSERT_TRUE(base::CreateTemporaryFileInDir(dir_.GetPath(), &file));
+  auto handle = GetHandleWithPermissions(file, /*read_grant=*/allow_grant_,
+                                         /*write_grant=*/allow_grant_);
+
+  EXPECT_CALL(
+      permission_context,
+      ConfirmSensitiveEntryAccess_(
+          test_src_storage_key_.origin(), content::PathInfo(file),
+          FileSystemAccessPermissionContext::HandleType::kFile,
+          FileSystemAccessPermissionContext::AccessTrigger::kProgrammaticWrite,
+          web_contents_->GetPrimaryMainFrame()->GetGlobalId(), testing::_))
+      .WillOnce(base::test::RunOnceCallback<5>(
+          FileSystemAccessPermissionContext::SensitiveEntryResult::kAbort));
+
+  base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr> future;
+  handle->Remove(future.GetCallback());
+  EXPECT_EQ(future.Get()->status, FileSystemAccessStatus::kSecurityError);
+  EXPECT_TRUE(base::PathExists(file));
+  manager_->SetPermissionContextForTesting(nullptr);
+}
+
 TEST_F(FileSystemAccessAccessHandleTest, OpenAccessHandle) {
   blink::mojom::FileSystemAccessErrorPtr result;
   blink::mojom::FileSystemAccessAccessHandleFilePtr file;
@@ -1796,6 +1822,19 @@ class FileSystemAccessFileHandleImplMovePermissionsTest
     }
   }
 
+  void ExpectConfirmSensitiveEntryAccess(
+      const base::FilePath& path,
+      FileSystemAccessPermissionContext::AccessTrigger trigger,
+      FileSystemAccessPermissionContext::SensitiveEntryResult result) {
+    EXPECT_CALL(
+        permission_context_,
+        ConfirmSensitiveEntryAccess_(
+            test_src_storage_key_.origin(), content::PathInfo(path),
+            FileSystemAccessPermissionContext::HandleType::kFile, trigger,
+            web_contents_->GetPrimaryMainFrame()->GetGlobalId(), testing::_))
+        .WillOnce(base::test::RunOnceCallback<5>(result));
+  }
+
   void ExpectRenameResult(
       const base::FilePath& source,
       const base::FilePath& target,
@@ -1805,7 +1844,13 @@ class FileSystemAccessFileHandleImplMovePermissionsTest
       std::optional<FileSystemAccessPermissionContext::SensitiveEntryResult>
           expected_sensitive_entry_result = std::nullopt,
       scoped_refptr<FixedFileSystemAccessPermissionGrant> parent_grant =
-          nullptr) {
+          nullptr,
+      std::optional<FileSystemAccessPermissionContext::SensitiveEntryResult>
+          expected_source_sensitive_entry_result = std::nullopt) {
+    using SensitiveEntryResult =
+        FileSystemAccessPermissionContext::SensitiveEntryResult;
+    using AccessTrigger = FileSystemAccessPermissionContext::AccessTrigger;
+
     auto source_handle =
         GetHandleWithPermissions(source, /*read_grant=*/allow_grant_,
                                  /*write_grant=*/allow_grant_);
@@ -1818,31 +1863,26 @@ class FileSystemAccessFileHandleImplMovePermissionsTest
     EXPECT_CALL(permission_context_, IsFileTypeDangerous_(target_basename))
         .WillRepeatedly(testing::Return(!expects_safe_name));
 
+    auto source_check = expected_source_sensitive_entry_result;
+    auto dest_check = expected_sensitive_entry_result;
     if (expected_status == FileSystemAccessStatus::kOk) {
-      DCHECK(!expected_sensitive_entry_result.has_value() ||
-             *expected_sensitive_entry_result ==
-                 FileSystemAccessPermissionContext::SensitiveEntryResult::
-                     kAllowed);
-      EXPECT_CALL(
-          permission_context_,
-          ConfirmSensitiveEntryAccess_(
-              origin, content::PathInfo(target),
-              FileSystemAccessPermissionContext::HandleType::kFile,
-              FileSystemAccessPermissionContext::AccessTrigger::kSave,
-              web_contents_->GetPrimaryMainFrame()->GetGlobalId(), testing::_))
-          .WillOnce(base::test::RunOnceCallback<5>(
-              FileSystemAccessPermissionContext::SensitiveEntryResult::
-                  kAllowed));
-    } else if (expected_sensitive_entry_result.has_value()) {
-      EXPECT_CALL(
-          permission_context_,
-          ConfirmSensitiveEntryAccess_(
-              origin, content::PathInfo(target),
-              FileSystemAccessPermissionContext::HandleType::kFile,
-              FileSystemAccessPermissionContext::AccessTrigger::kSave,
-              web_contents_->GetPrimaryMainFrame()->GetGlobalId(), testing::_))
-          .WillOnce(
-              base::test::RunOnceCallback<5>(*expected_sensitive_entry_result));
+      DCHECK(!source_check.has_value() ||
+             *source_check == SensitiveEntryResult::kAllowed);
+      DCHECK(!dest_check.has_value() ||
+             *dest_check == SensitiveEntryResult::kAllowed);
+      source_check = SensitiveEntryResult::kAllowed;
+      dest_check = SensitiveEntryResult::kAllowed;
+    } else if (dest_check.has_value() && !source_check.has_value()) {
+      source_check = SensitiveEntryResult::kAllowed;
+    }
+    if (source_check.has_value() && source != target) {
+      ExpectConfirmSensitiveEntryAccess(
+          source, AccessTrigger::kProgrammaticWrite, *source_check);
+    }
+    if (dest_check.has_value() &&
+        source_check != SensitiveEntryResult::kAbort) {
+      ExpectConfirmSensitiveEntryAccess(target, AccessTrigger::kSave,
+                                        *dest_check);
     }
 
     if (!parent_grant) {
@@ -1915,13 +1955,21 @@ class FileSystemAccessFileHandleImplMovePermissionsTest
       std::optional<FileSystemAccessPermissionContext::SensitiveEntryResult>
           expected_sensitive_entry_result = std::nullopt,
       scoped_refptr<FixedFileSystemAccessPermissionGrant> parent_grant =
-          nullptr) {
+          nullptr,
+      std::optional<FileSystemAccessPermissionContext::SensitiveEntryResult>
+          expected_source_sensitive_entry_result = std::nullopt) {
     ExpectRenameResult(source, target, target_grant, result, expects_safe_name,
-                       expected_sensitive_entry_result, parent_grant);
+                       expected_sensitive_entry_result, parent_grant,
+                       expected_source_sensitive_entry_result);
   }
 
   void ExpectFileMoveSuccess(const base::FilePath& source,
-                             const base::FilePath& target) {
+                             const base::FilePath& target,
+                             bool expect_source_blocklist_check = true) {
+    using SensitiveEntryResult =
+        FileSystemAccessPermissionContext::SensitiveEntryResult;
+    using AccessTrigger = FileSystemAccessPermissionContext::AccessTrigger;
+
     base::FilePath target_parent = target.DirName();
     // File move cannot succeed if the site does not have write access to the
     // destination directory.
@@ -1935,15 +1983,13 @@ class FileSystemAccessFileHandleImplMovePermissionsTest
 
     EXPECT_CALL(permission_context_, IsFileTypeDangerous_(target_basename))
         .WillRepeatedly(testing::Return(false));
-    EXPECT_CALL(
-        permission_context_,
-        ConfirmSensitiveEntryAccess_(
-            origin, content::PathInfo(target),
-            FileSystemAccessPermissionContext::HandleType::kFile,
-            FileSystemAccessPermissionContext::AccessTrigger::kSave,
-            web_contents_->GetPrimaryMainFrame()->GetGlobalId(), testing::_))
-        .WillOnce(base::test::RunOnceCallback<5>(
-            FileSystemAccessPermissionContext::SensitiveEntryResult::kAllowed));
+    if (expect_source_blocklist_check && source != target) {
+      ExpectConfirmSensitiveEntryAccess(source,
+                                        AccessTrigger::kProgrammaticWrite,
+                                        SensitiveEntryResult::kAllowed);
+    }
+    ExpectConfirmSensitiveEntryAccess(target, AccessTrigger::kSave,
+                                      SensitiveEntryResult::kAllowed);
 
     // These checks should only be called if the file is successfully moved.
     if (source != target) {
@@ -1985,7 +2031,13 @@ class FileSystemAccessFileHandleImplMovePermissionsTest
       FileSystemAccessStatus result,
       bool expects_safe_name = true,
       std::optional<FileSystemAccessPermissionContext::SensitiveEntryResult>
-          expected_sensitive_entry_result = std::nullopt) {
+          expected_sensitive_entry_result = std::nullopt,
+      std::optional<FileSystemAccessPermissionContext::SensitiveEntryResult>
+          expected_source_sensitive_entry_result = std::nullopt) {
+    using SensitiveEntryResult =
+        FileSystemAccessPermissionContext::SensitiveEntryResult;
+    using AccessTrigger = FileSystemAccessPermissionContext::AccessTrigger;
+
     base::FilePath target_parent = target.DirName();
     // The site has write access to the destination directory.
     auto dest_dir_handle = GetDirectoryHandleWithPermissions(
@@ -1993,21 +2045,23 @@ class FileSystemAccessFileHandleImplMovePermissionsTest
         /*write_grant=*/target_grant);
     auto handle = GetHandleWithPermissions(source, /*read_grant=*/allow_grant_,
                                            /*write_grant=*/allow_grant_);
-    auto origin = test_src_storage_key_.origin();
     auto target_basename = target.BaseName();
 
     EXPECT_CALL(permission_context_, IsFileTypeDangerous_(target_basename))
         .WillRepeatedly(testing::Return(!expects_safe_name));
-    if (expected_sensitive_entry_result.has_value()) {
-      EXPECT_CALL(
-          permission_context_,
-          ConfirmSensitiveEntryAccess_(
-              origin, content::PathInfo(target),
-              FileSystemAccessPermissionContext::HandleType::kFile,
-              FileSystemAccessPermissionContext::AccessTrigger::kSave,
-              web_contents_->GetPrimaryMainFrame()->GetGlobalId(), testing::_))
-          .WillOnce(
-              base::test::RunOnceCallback<5>(*expected_sensitive_entry_result));
+    auto source_check = expected_source_sensitive_entry_result;
+    if (expected_sensitive_entry_result.has_value() &&
+        !source_check.has_value()) {
+      source_check = SensitiveEntryResult::kAllowed;
+    }
+    if (source_check.has_value() && source != target) {
+      ExpectConfirmSensitiveEntryAccess(
+          source, AccessTrigger::kProgrammaticWrite, *source_check);
+    }
+    if (expected_sensitive_entry_result.has_value() &&
+        source_check != SensitiveEntryResult::kAbort) {
+      ExpectConfirmSensitiveEntryAccess(target, AccessTrigger::kSave,
+                                        *expected_sensitive_entry_result);
     }
 
     // No after-write checks needed since the file should not have been moved.
@@ -2023,6 +2077,7 @@ class FileSystemAccessFileHandleImplMovePermissionsTest
 
     // The source file should not have been removed.
     EXPECT_TRUE(base::PathExists(source));
+    EXPECT_EQ(base::PathExists(target), target_present());
   }
 
  protected:
@@ -2218,6 +2273,44 @@ TEST_P(FileSystemAccessFileHandleImplMovePermissionsTest, Move_SensitiveName) {
       /*expects_safe_name=*/true,
       // Let the test fail because the sensitive entry access check is aborted.
       FileSystemAccessPermissionContext::SensitiveEntryResult::kAbort);
+}
+
+TEST_P(FileSystemAccessFileHandleImplMovePermissionsTest,
+       Rename_SensitiveSource) {
+  auto [source, target] = CreateSourceAndMaybeTarget();
+  ExpectFileRenameFailure(
+      source, target, /*target_grant=*/allow_grant_,
+      FileSystemAccessStatus::kSecurityError, /*expects_safe_name=*/true,
+      /*expected_sensitive_entry_result=*/std::nullopt,
+      /*parent_grant=*/nullptr,
+      FileSystemAccessPermissionContext::SensitiveEntryResult::kAbort);
+}
+
+TEST_P(FileSystemAccessFileHandleImplMovePermissionsTest,
+       Move_SensitiveSource) {
+  auto [source, target] = CreateSourceAndMaybeTarget();
+  ExpectFileMoveFailure(
+      source, target, /*target_grant=*/allow_grant_,
+      FileSystemAccessStatus::kSecurityError, /*expects_safe_name=*/true,
+      /*expected_sensitive_entry_result=*/std::nullopt,
+      FileSystemAccessPermissionContext::SensitiveEntryResult::kAbort);
+}
+
+TEST_P(FileSystemAccessFileHandleImplMovePermissionsTest,
+       Move_SourceWriteBlocklistCheckDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kFileSystemAccessRemoveAndMoveSourceBlocklistCheck);
+  auto [source, target] = CreateSourceAndMaybeTarget();
+  EXPECT_CALL(
+      permission_context_,
+      ConfirmSensitiveEntryAccess_(
+          _, content::PathInfo(source), _,
+          FileSystemAccessPermissionContext::AccessTrigger::kProgrammaticWrite,
+          _, _))
+      .Times(0);
+  ExpectFileMoveSuccess(source, target,
+                        /*expect_source_blocklist_check=*/false);
 }
 
 // Base class for file handle tests that require mock permission grants.
@@ -2777,6 +2870,15 @@ TEST_F(FileSystemAccessFileHandleImplRenameOnlyInHomedirTest,
           origin, content::PathInfo(target),
           FileSystemAccessPermissionContext::HandleType::kFile,
           FileSystemAccessPermissionContext::AccessTrigger::kSave,
+          web_contents_->GetPrimaryMainFrame()->GetGlobalId(), testing::_))
+      .WillOnce(base::test::RunOnceCallback<5>(
+          FileSystemAccessPermissionContext::SensitiveEntryResult::kAllowed));
+  EXPECT_CALL(
+      permission_context_,
+      ConfirmSensitiveEntryAccess_(
+          origin, content::PathInfo(source),
+          FileSystemAccessPermissionContext::HandleType::kFile,
+          FileSystemAccessPermissionContext::AccessTrigger::kProgrammaticWrite,
           web_contents_->GetPrimaryMainFrame()->GetGlobalId(), testing::_))
       .WillOnce(base::test::RunOnceCallback<5>(
           FileSystemAccessPermissionContext::SensitiveEntryResult::kAllowed));

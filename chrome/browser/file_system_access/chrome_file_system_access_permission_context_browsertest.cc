@@ -123,8 +123,7 @@ class TestFileSystemAccessPermissionContext
     last_sensitive_entry_path_info_ = path_info;
     last_sensitive_entry_handle_type_ = handle_type;
     last_sensitive_entry_access_trigger_ = access_trigger;
-    if (auto_abort_on_confirm_sensitive_entry_access_ ||
-        (auto_abort_on_save_ && access_trigger == AccessTrigger::kSave)) {
+    if (auto_abort_on_save_ && access_trigger == AccessTrigger::kSave) {
       std::move(callback).Run(SensitiveEntryResult::kAbort);
       return;
     }
@@ -135,10 +134,6 @@ class TestFileSystemAccessPermissionContext
 
   bool confirm_sensitive_entry_access() const {
     return confirm_sensitive_entry_access_;
-  }
-
-  void set_auto_abort_on_confirm_sensitive_entry_access() {
-    auto_abort_on_confirm_sensitive_entry_access_ = true;
   }
 
   // Aborts `ConfirmSensitiveEntryAccess()` for AccessTrigger::kSave only.
@@ -172,7 +167,6 @@ class TestFileSystemAccessPermissionContext
  private:
   bool performed_after_write_checks_ = false;
   bool confirm_sensitive_entry_access_ = false;
-  bool auto_abort_on_confirm_sensitive_entry_access_ = false;
   bool auto_abort_on_save_ = false;
   std::optional<content::PathInfo> last_sensitive_entry_path_info_;
   HandleType last_sensitive_entry_handle_type_ = HandleType::kFile;
@@ -915,6 +909,86 @@ IN_PROC_BROWSER_TEST_F(ChromeFileSystemAccessPermissionContextBrowserTest,
   EXPECT_EQ(move_into_refs("heads.d"), "ALLOWED");
   EXPECT_TRUE(
       base::PathExists(refs_dir.AppendASCII("heads.d").AppendASCII("main")));
+}
+
+// Verifies end-to-end against the real blocklist that `remove()`,
+// `removeEntry()`, and `move()` on sensitive source paths (`.git/hooks` and
+// `.git/hooks/pre-commit`) are rejected with `SecurityError`, while allowed
+// paths succeed.
+IN_PROC_BROWSER_TEST_F(ChromeFileSystemAccessPermissionContextBrowserTest,
+                       GitSensitiveSourceRemoveAndMoveBlocked) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+
+  const base::FilePath test_dir = temp_dir().GetPath().AppendASCII("test");
+  const base::FilePath git_dir = test_dir.AppendASCII(".git");
+  const base::FilePath hooks_dir = git_dir.AppendASCII("hooks");
+  ASSERT_TRUE(base::CreateDirectory(hooks_dir));
+  const base::FilePath hook_file = hooks_dir.AppendASCII("pre-commit");
+  ASSERT_TRUE(base::WriteFile(hook_file, "#!/bin/sh\nexit 0\n"));
+  const base::FilePath index_lock = git_dir.AppendASCII("index.lock");
+  ASSERT_TRUE(base::WriteFile(index_lock, ""));
+  const base::FilePath src_dir = test_dir.AppendASCII("src");
+  ASSERT_TRUE(base::CreateDirectory(src_dir));
+  const base::FilePath src_file = src_dir.AppendASCII("file.txt");
+  ASSERT_TRUE(base::WriteFile(src_file, "hello"));
+
+  const GURL url = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  base::ScopedClosureRunner reset_dialog_factory(
+      base::BindOnce([]() { ui::SelectFileDialog::SetFactory(nullptr); }));
+  ASSERT_NO_FATAL_FAILURE(PickDirectoryAsDirHandle(test_dir));
+
+  auto run_script = [&](std::string_view body) {
+    const std::string script = base::StrCat({R"((async () => {
+          try {
+            const git = await self.dirHandle.getDirectoryHandle('.git');
+            const hooks = await git.getDirectoryHandle('hooks');
+            const src = await self.dirHandle.getDirectoryHandle('src');
+            )",
+                                             body,
+                                             R"(
+            return 'ALLOWED';
+          } catch (e) {
+            return 'BLOCKED: ' + e.name;
+          }
+        })())"});
+    return content::EvalJs(GetWebContents(), script).ExtractString();
+  };
+
+  EXPECT_EQ(run_script("await hooks.removeEntry('pre-commit');"),
+            "BLOCKED: SecurityError");
+  EXPECT_EQ(run_script("await git.removeEntry('hooks', {recursive: true});"),
+            "BLOCKED: SecurityError");
+  EXPECT_EQ(
+      run_script("await (await hooks.getFileHandle('pre-commit')).remove();"),
+      "BLOCKED: SecurityError");
+  EXPECT_EQ(run_script("await hooks.remove({recursive: true});"),
+            "BLOCKED: SecurityError");
+  EXPECT_EQ(run_script("await (await hooks.getFileHandle('pre-commit'))"
+                       ".move(src, 'moved-hook');"),
+            "BLOCKED: SecurityError");
+  EXPECT_EQ(run_script("await hooks.move(src, 'moved-hooks');"),
+            "BLOCKED: SecurityError");
+
+  EXPECT_TRUE(base::PathExists(hook_file));
+  EXPECT_TRUE(base::DirectoryExists(hooks_dir));
+  EXPECT_FALSE(base::PathExists(src_dir.AppendASCII("moved-hook")));
+  EXPECT_FALSE(base::PathExists(src_dir.AppendASCII("moved-hooks")));
+
+  // Negative controls: allowlisted `.git/index.lock` and non-sensitive files
+  // under `src` can be moved and removed.
+  EXPECT_EQ(run_script("await git.removeEntry('index.lock');"), "ALLOWED");
+  EXPECT_FALSE(base::PathExists(index_lock));
+
+  EXPECT_EQ(run_script("const f = await src.getFileHandle('file.txt');"
+                       "await f.move(src, 'renamed.txt');"),
+            "ALLOWED");
+  EXPECT_FALSE(base::PathExists(src_file));
+  EXPECT_TRUE(base::PathExists(src_dir.AppendASCII("renamed.txt")));
+
+  EXPECT_EQ(run_script("await src.removeEntry('renamed.txt');"), "ALLOWED");
+  EXPECT_FALSE(base::PathExists(src_dir.AppendASCII("renamed.txt")));
 }
 
 // Tests that renaming a file to a destination with a pre-existing permission
@@ -2113,12 +2187,12 @@ IN_PROC_BROWSER_TEST_F(
   // `ConfirmSensitiveEntryAccess()`, which prompts the user to confirm saving
   // such file.
 
-  // This line automatically aborts on calling ConfirmSensitiveEntryAccess() to
-  // bypass the SafeBrowsing dialog, as there is no way to accept the prompt
-  // in browser tests.
+  // Automatically abort `ConfirmSensitiveEntryAccess()` only for
+  // `AccessTrigger::kSave` so the move source `kProgrammaticWrite` check runs
+  // normally while the destination check bypasses the SafeBrowsing dialog.
   // Commenting this out will bring up the dialog and fail the test without a
   // manual click.
-  permission_context.set_auto_abort_on_confirm_sensitive_entry_access();
+  permission_context.set_auto_abort_on_save();
 
   // Grant write permission to the parent directory.
   GrantParentDirectoryAccess(

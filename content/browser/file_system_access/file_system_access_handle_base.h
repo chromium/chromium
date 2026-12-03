@@ -6,7 +6,10 @@
 #define CONTENT_BROWSER_FILE_SYSTEM_ACCESS_FILE_SYSTEM_ACCESS_HANDLE_BASE_H_
 
 #include "base/feature_list.h"
+#include "base/files/file.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
@@ -256,6 +259,13 @@ class CONTENT_EXPORT FileSystemAccessHandleBase {
       base::OnceCallback<void(CallbackArgType)> blocked_callback,
       CallbackArgType callback_arg,
       SensitiveEntryResult result);
+  void VerifyDestinationSensitiveEntryAccessForMove(
+      storage::FileSystemURL destination_url,
+      bool has_overwrite_permission,
+      bool has_transient_user_activation,
+      std::vector<scoped_refptr<FileSystemAccessLockManager::LockHandle>> locks,
+      base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)>
+          callback);
   void DidVerifySensitiveEntryAccessForMove(
       storage::FileSystemURL destination_url,
       bool has_overwrite_permission,
@@ -303,6 +313,19 @@ class CONTENT_EXPORT FileSystemAccessHandleBase {
       base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)> callback,
       blink::mojom::FileSystemAccessErrorPtr result);
 
+  void OnGotRemoveEntryMetadata(
+      const storage::FileSystemURL& url,
+      bool recurse,
+      scoped_refptr<FileSystemAccessLockManager::LockHandle> lock,
+      base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)> callback,
+      base::File::Error result,
+      const base::File::Info& file_info);
+  void PerformRemove(
+      const storage::FileSystemURL& url,
+      bool recurse,
+      scoped_refptr<FileSystemAccessLockManager::LockHandle> lock,
+      base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)>
+          callback);
   void DidRemove(
       const storage::FileSystemURL& url,
       scoped_refptr<FileSystemAccessLockManager::LockHandle> lock,
@@ -407,6 +430,7 @@ void FileSystemAccessHandleBase::RunWithSensitiveEntryAccess(
     // evaluated against the sensitive entry blocklist. Synthetic relative paths
     // (e.g. passed via `LaunchQueue`) are not valid local files and must be
     // blocked.
+    callback.Reset();
     std::move(blocked_callback).Run(std::move(callback_arg));
     return;
   }
@@ -448,6 +472,7 @@ void FileSystemAccessHandleBase::DidVerifySensitiveEntryAccess(
       std::move(callback).Run(std::move(callback_arg));
       break;
     case SensitiveEntryResult::kAbort:
+      callback.Reset();
       std::move(blocked_callback).Run(std::move(callback_arg));
       break;
     case SensitiveEntryResult::kTryAgain:
