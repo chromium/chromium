@@ -51,13 +51,6 @@ class GCMDriverDesktop::IOWorker : public GCMClient::Observer {
 
   // Overridden from GCMClient::Observer:
   // Called on IO thread.
-  void OnRegisterFinished(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-      const std::string& registration_id,
-      GCMClient::Result result) override;
-  void OnUnregisterFinished(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-      GCMClient::Result result) override;
   void OnSendFinished(const std::string& app_id,
                       const std::string& message_id,
                       GCMClient::Result result) override;
@@ -182,31 +175,6 @@ void GCMDriverDesktop::IOWorker::Initialize(
   }
 }
 
-void GCMDriverDesktop::IOWorker::OnRegisterFinished(
-    scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-    const std::string& registration_id,
-    GCMClient::Result result) {
-  DCHECK(io_thread_->RunsTasksInCurrentSequence());
-  CHECK(gcm_registration_info);
-
-  ui_thread_->PostTask(
-      FROM_HERE,
-      base::BindOnce(&GCMDriverDesktop::RegisterFinished, service_,
-                     gcm_registration_info->app_id, registration_id, result));
-}
-
-void GCMDriverDesktop::IOWorker::OnUnregisterFinished(
-    scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-    GCMClient::Result result) {
-  DCHECK(io_thread_->RunsTasksInCurrentSequence());
-  CHECK(gcm_registration_info);
-
-  ui_thread_->PostTask(
-      FROM_HERE,
-      base::BindOnce(&GCMDriverDesktop::RemoveEncryptionInfoAfterUnregister,
-                     service_, gcm_registration_info->app_id, result));
-}
-
 void GCMDriverDesktop::IOWorker::OnSendFinished(const std::string& app_id,
                                                 const std::string& message_id,
                                                 GCMClient::Result result) {
@@ -299,7 +267,11 @@ void GCMDriverDesktop::IOWorker::Register(
   auto gcm_info = base::MakeRefCounted<GCMRegistrationInfo>();
   gcm_info->app_id = app_id;
   gcm_info->sender_ids = sender_ids;
-  gcm_client_->Register(std::move(gcm_info));
+  gcm_client_->GetRegistrationManager()->Register(
+      std::move(gcm_info),
+      base::BindPostTask(ui_thread_,
+                         base::BindOnce(&GCMDriverDesktop::RegisterFinished,
+                                        service_, app_id)));
 }
 
 bool GCMDriverDesktop::IOWorker::ValidateRegistration(
@@ -316,7 +288,12 @@ void GCMDriverDesktop::IOWorker::Unregister(const std::string& app_id) {
 
   auto gcm_info = base::MakeRefCounted<GCMRegistrationInfo>();
   gcm_info->app_id = app_id;
-  gcm_client_->Unregister(std::move(gcm_info));
+  gcm_client_->GetRegistrationManager()->Unregister(
+      std::move(gcm_info),
+      base::BindPostTask(
+          ui_thread_,
+          base::BindOnce(&GCMDriverDesktop::RemoveEncryptionInfoAfterUnregister,
+                         service_, app_id)));
 }
 
 void GCMDriverDesktop::IOWorker::Send(const std::string& app_id,

@@ -62,17 +62,6 @@ class MockObserver : public GCMClient::Observer {
   ~MockObserver() override = default;
 
   MOCK_METHOD(void,
-              OnRegisterFinished,
-              (scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-               const std::string& registration_id,
-               GCMClient::Result result),
-              (override));
-  MOCK_METHOD(void,
-              OnUnregisterFinished,
-              (scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-               GCMClient::Result result),
-              (override));
-  MOCK_METHOD(void,
               OnSendFinished,
               (const std::string& app_id,
                const std::string& message_id,
@@ -347,14 +336,15 @@ class GCMClientImplTest : public testing::Test, public GCMClient::Observer {
                        const std::vector<std::string>& sender_ids,
                        const std::string& registration_id);
 
-  // GCMClient::Observer overrides (for verification).
   void OnRegisterFinished(
       scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
       const std::string& registration_id,
-      GCMClient::Result result) override;
+      GCMClient::Result result);
   void OnUnregisterFinished(
       scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-      GCMClient::Result result) override;
+      GCMClient::Result result);
+
+  // GCMClient::Observer overrides (for verification).
   void OnSendFinished(const std::string& app_id,
                       const std::string& message_id,
                       GCMClient::Result result) override {}
@@ -619,13 +609,17 @@ void GCMClientImplTest::Register(const std::string& app_id,
   auto gcm_info = base::MakeRefCounted<GCMRegistrationInfo>();
   gcm_info->app_id = app_id;
   gcm_info->sender_ids = senders;
-  gcm_client()->Register(std::move(gcm_info));
+  gcm_client()->GetRegistrationManager()->Register(
+      gcm_info, base::BindOnce(&GCMClientImplTest::OnRegisterFinished,
+                               base::Unretained(this), gcm_info));
 }
 
 void GCMClientImplTest::Unregister(const std::string& app_id) {
   auto gcm_info = base::MakeRefCounted<GCMRegistrationInfo>();
   gcm_info->app_id = app_id;
-  gcm_client()->Unregister(std::move(gcm_info));
+  gcm_client()->GetRegistrationManager()->Unregister(
+      gcm_info, base::BindOnce(&GCMClientImplTest::OnUnregisterFinished,
+                               base::Unretained(this), gcm_info));
 }
 
 void GCMClientImplTest::ReceiveMessageFromMCS(const MCSMessage& message) {

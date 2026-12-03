@@ -43,13 +43,6 @@ class GCMStatsRecorder;
 // and Instance ID data in `GCMStore`.
 class GCMRegistrationManagerImpl : public GCMRegistrationManager {
  public:
-  using RegisterCallback =
-      base::OnceCallback<void(const std::string& registration_id,
-                              GCMClient::Result result)>;
-  // TODO(b/545115204): Make private once `Unregister()` is migrated from
-  // `GCMClientImpl`.
-  using UnregisterCallback = base::OnceCallback<void(GCMClient::Result result)>;
-
   // `gcm_store`, `clock`, and `recorder` must outlive this instance.
   GCMRegistrationManagerImpl(
       GCMStore& gcm_store,
@@ -89,19 +82,6 @@ class GCMRegistrationManagerImpl : public GCMRegistrationManager {
   std::optional<std::string> GetCachedRegistrationId(
       scoped_refptr<RegistrationInfo> registration_info) const;
 
-  // TODO(b/545115204): Make private once `Register()` is migrated from
-  // `GCMClientImpl`.
-  // Starts a registration request for `registration_info` and tracks it as
-  // pending, invoking `callback` upon completion.
-  void StartRegistrationRequest(
-      scoped_refptr<RegistrationInfo> registration_info,
-      const std::string& category,
-      const std::string& subtype,
-      std::unique_ptr<RegistrationRequest::CustomRequestHandler>
-          request_handler,
-      const std::string& source_to_record,
-      RegisterCallback callback);
-
   // Tracks an in-flight `request` for `registration_info`.
   void AddPendingRegistrationRequest(
       scoped_refptr<RegistrationInfo> registration_info,
@@ -114,32 +94,16 @@ class GCMRegistrationManagerImpl : public GCMRegistrationManager {
                            RegistrationRequest::Status status,
                            const std::string& registration_id);
 
-  // TODO(b/545115204): Make private once `Unregister()` is migrated from
-  // `GCMClientImpl`.
-  // Removes a single matching registration or token from the cache and
-  // persistent store, returning true if found.
-  bool RemoveCachedRegistration(
-      const scoped_refptr<RegistrationInfo>& registration_info);
-
-  // TODO(b/545115204): Make private once `Unregister()` is migrated from
-  // `GCMClientImpl`.
-  // Starts an unregistration request for `registration_info` and tracks it as
-  // pending, invoking `callback` upon completion.
-  void StartUnregistrationRequest(
-      scoped_refptr<RegistrationInfo> registration_info,
-      const std::string& category,
-      const std::string& subtype,
-      std::unique_ptr<UnregistrationRequest::CustomRequestHandler>
-          request_handler,
-      const std::string& source_to_record,
-      UnregisterCallback callback);
-
   // Returns a `WeakPtr` invalidated by `CancelPendingRequests()`.
   base::WeakPtr<GCMRegistrationManagerImpl> GetPendingRequestWeakPtr() {
     return pending_requests_weak_ptr_factory_.GetWeakPtr();
   }
 
   // GCMRegistrationManager implementation:
+  void Register(scoped_refptr<GCMRegistrationInfo> registration_info,
+                RegisterCallback callback) override;
+  void Unregister(scoped_refptr<GCMRegistrationInfo> registration_info,
+                  UnregisterCallback callback) override;
   void GetToken(scoped_refptr<InstanceIDTokenInfo> token_info,
                 GetTokenCallback callback) override;
   void DeleteToken(scoped_refptr<InstanceIDTokenInfo> token_info,
@@ -180,9 +144,36 @@ class GCMRegistrationManagerImpl : public GCMRegistrationManager {
                std::unique_ptr<UnregistrationRequest>,
                RegistrationInfoComparer>;
 
+  // Starts a registration request for `registration_info` and tracks it as
+  // pending, invoking `callback` upon completion.
+  void StartRegistrationRequest(
+      scoped_refptr<RegistrationInfo> registration_info,
+      const std::string& category,
+      const std::string& subtype,
+      std::unique_ptr<RegistrationRequest::CustomRequestHandler>
+          request_handler,
+      const std::string& source_to_record,
+      RegisterCallback callback);
+
+  // Removes a single matching registration or token from the cache and
+  // persistent store, returning true if found.
+  bool RemoveCachedRegistration(
+      const scoped_refptr<RegistrationInfo>& registration_info);
+
   // Removes all cached Instance ID tokens for `app_id` from the cache and
   // persistent store, returning true if at least one token was removed.
   bool RemoveAllCachedInstanceIDTokens(const std::string& app_id);
+
+  // Starts an unregistration request for `registration_info` and tracks it as
+  // pending, invoking `callback` upon completion.
+  void StartUnregistrationRequest(
+      scoped_refptr<RegistrationInfo> registration_info,
+      const std::string& category,
+      const std::string& subtype,
+      std::unique_ptr<UnregistrationRequest::CustomRequestHandler>
+          request_handler,
+      const std::string& source_to_record,
+      UnregisterCallback callback);
 
   // Completes a pending `UnregistrationRequest`, invoking `callback` with the
   // mapped result.

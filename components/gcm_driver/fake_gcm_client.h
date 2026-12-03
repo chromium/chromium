@@ -34,11 +34,6 @@ class FakeGCMClient : public GCMClient {
     FORCE_TO_ALWAYS_DELAY_START_GCM,
   };
 
-  // Generate and return the registration ID/token based on parameters for
-  // testing verification.
-  static std::string GenerateGCMRegistrationID(
-      const std::vector<std::string>& sender_ids);
-
   FakeGCMClient(const scoped_refptr<base::SequencedTaskRunner>& ui_thread,
                 const scoped_refptr<base::SequencedTaskRunner>& io_thread);
 
@@ -64,10 +59,6 @@ class FakeGCMClient : public GCMClient {
   void RemoveObserver(Observer* observer) override;
   void Start(StartMode start_mode) override;
   void Stop() override;
-  void Register(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info) override;
-  void Unregister(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info) override;
   void Send(const std::string& app_id,
             const std::string& receiver_id,
             const OutgoingMessage& message) override;
@@ -97,11 +88,6 @@ class FakeGCMClient : public GCMClient {
   // Called on IO thread.
   void DoStart();
   void Started();
-  void RegisterFinished(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-      const std::string& registrion_id);
-  void UnregisterFinished(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info);
   void SendFinished(const std::string& app_id, const OutgoingMessage& message);
   void MessageReceived(const std::string& app_id,
                        const IncomingMessage& message);

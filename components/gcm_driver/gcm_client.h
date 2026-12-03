@@ -17,7 +17,6 @@
 #include "base/time/time.h"
 #include "components/fcm/fcm_activity.h"
 #include "components/gcm_driver/common/gcm_message.h"
-#include "components/gcm_driver/registration_info.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "services/network/public/mojom/proxy_resolving_socket.mojom-forward.h"
 
@@ -118,24 +117,6 @@ class GCMClient {
   // GCMClient events and messages.
   class Observer : public base::CheckedObserver {
    public:
-    // Called when a legacy GCM registration completed successfully or an error
-    // occurs.
-    // `gcm_registration_info`: registration info containing app ID and sender
-    // IDs.
-    // `registration_id`: non-empty if the registration completed successfully.
-    // `result`: the type of the error if an error occurred, success otherwise.
-    virtual void OnRegisterFinished(
-        scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-        const std::string& registration_id,
-        Result result) {}
-
-    // Called when a legacy GCM unregistration completed.
-    // `gcm_registration_info`: registration info containing app ID.
-    // `result`: result of the unregistration.
-    virtual void OnUnregisterFinished(
-        scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-        Result result) {}
-
     // Called when the message is scheduled to send successfully or an error
     // occurs.
     // |app_id|: application ID.
@@ -215,25 +196,6 @@ class GCMClient {
 
   // Stops using the GCM service. This will not erase the persisted data.
   virtual void Stop() = 0;
-
-  // Registers with the server to access the provided service (used for legacy
-  // GCM registrations only; Instance ID callers should use
-  // `GCMRegistrationManager::GetToken()`). `Observer::OnRegisterFinished()`
-  // will be called asynchronously upon completion.
-  // `gcm_registration_info`: registration info containing app ID and sender
-  // IDs.
-  virtual void Register(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info) = 0;
-
-  // Unregisters from the server to stop accessing the provided service (used
-  // for legacy GCM registrations only; Instance ID callers should use
-  // `GCMRegistrationManager::DeleteToken()`).
-  // `Observer::OnUnregisterFinished()` will be called asynchronously upon
-  // completion.
-  // `gcm_registration_info`: registration info containing app ID (sender IDs
-  // can be ignored).
-  virtual void Unregister(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info) = 0;
 
   // Sends a message to a given receiver. Observer::OnSendFinished will be
   // called asynchronously upon completion.

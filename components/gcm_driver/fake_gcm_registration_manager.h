@@ -19,6 +19,12 @@ namespace gcm {
 
 class FakeGCMRegistrationManager : public GCMRegistrationManager {
  public:
+  // Generates and returns a GCM registration ID based on `sender_ids` for
+  // testing verification (or an empty string if `sender_ids` contains a single
+  // entry with `"error"`).
+  static std::string GenerateGCMRegistrationID(
+      const std::vector<std::string>& sender_ids);
+
   // Generates and returns an Instance ID token based on `authorized_entity` and
   // `scope` for testing verification (or an empty string if `authorized_entity`
   // contains `"error"`).
@@ -34,6 +40,10 @@ class FakeGCMRegistrationManager : public GCMRegistrationManager {
   ~FakeGCMRegistrationManager() override;
 
   // GCMRegistrationManager implementation:
+  void Register(scoped_refptr<GCMRegistrationInfo> registration_info,
+                RegisterCallback callback) override;
+  void Unregister(scoped_refptr<GCMRegistrationInfo> registration_info,
+                  UnregisterCallback callback) override;
   void GetToken(scoped_refptr<InstanceIDTokenInfo> token_info,
                 GetTokenCallback callback) override;
   void DeleteToken(scoped_refptr<InstanceIDTokenInfo> token_info,

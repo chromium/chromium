@@ -421,6 +421,108 @@ TEST_F(GCMRegistrationManagerImplTest, OnRegisterCompletedUntrackedRequest) {
   EXPECT_THAT(gcm_store().registrations(), IsEmpty());
 }
 
+TEST_F(GCMRegistrationManagerImplTest, Register) {
+  scoped_refptr<GCMRegistrationInfo> gcm_info_1 =
+      CreateGCMRegistrationInfo(kExtensionAppId, {kSenderId, kSenderId2});
+
+  // Initial registration sends a network request with comma-joined senders.
+  base::test::TestFuture<const std::string&, GCMClient::Result> future_1;
+  registration_manager().Register(gcm_info_1, future_1.GetCallback());
+  ASSERT_EQ(1, url_loader_factory().NumPending());
+  std::string upload_body = network::GetUploadData(
+      url_loader_factory().GetPendingRequest(0)->request);
+  EXPECT_THAT(upload_body, HasSubstr(base::StrCat({"app=", kExtensionAppId})));
+  EXPECT_THAT(upload_body,
+              HasSubstr(base::StrCat({"sender=", kSenderId, ",", kSenderId2})));
+  EXPECT_THAT(upload_body, Not(HasSubstr("X-subtype=")));
+  ASSERT_TRUE(url_loader_factory().SimulateResponseForPendingRequest(
+      kRegisterUrl, "token=reg_id_1"));
+
+  const auto& [reg_id_1, result_1] = future_1.Get();
+  EXPECT_EQ(reg_id_1, "reg_id_1");
+  EXPECT_EQ(result_1, GCMClient::SUCCESS);
+  EXPECT_TRUE(
+      registration_manager().ValidateRegistration(gcm_info_1, "reg_id_1"));
+  EXPECT_THAT(
+      gcm_store().registrations(),
+      UnorderedElementsAre(Pair(gcm_info_1->GetSerializedKey(),
+                                gcm_info_1->GetSerializedValue("reg_id_1"))));
+
+  // Subsequent registration while fresh returns the cached registration ID
+  // without issuing a network request.
+  clock().Advance(base::Days(1));
+  base::test::TestFuture<const std::string&, GCMClient::Result> cached_future;
+  registration_manager().Register(gcm_info_1, cached_future.GetCallback());
+  EXPECT_EQ(0, url_loader_factory().NumPending());
+  const auto& [cached_reg_id, cached_result] = cached_future.Get();
+  EXPECT_EQ(cached_reg_id, "reg_id_1");
+  EXPECT_EQ(cached_result, GCMClient::SUCCESS);
+
+  // Advancing past the 7-day freshness window causes a new registration
+  // request.
+  clock().Advance(base::Days(7));
+  base::test::TestFuture<const std::string&, GCMClient::Result> stale_future;
+  registration_manager().Register(gcm_info_1, stale_future.GetCallback());
+  ASSERT_EQ(1, url_loader_factory().NumPending());
+  ASSERT_TRUE(url_loader_factory().SimulateResponseForPendingRequest(
+      kRegisterUrl, "token=reg_id_2"));
+  const auto& [stale_reg_id, stale_result] = stale_future.Get();
+  EXPECT_EQ(stale_reg_id, "reg_id_2");
+  EXPECT_EQ(stale_result, GCMClient::SUCCESS);
+
+  // Registering with a different sender list replaces the cached registration.
+  scoped_refptr<GCMRegistrationInfo> gcm_info_2 =
+      CreateGCMRegistrationInfo(kExtensionAppId, {kSenderId});
+  base::test::TestFuture<const std::string&, GCMClient::Result> future_2;
+  registration_manager().Register(gcm_info_2, future_2.GetCallback());
+  ASSERT_EQ(1, url_loader_factory().NumPending());
+  ASSERT_TRUE(url_loader_factory().SimulateResponseForPendingRequest(
+      kRegisterUrl, "token=reg_id_3"));
+  const auto& [reg_id_3, result_3] = future_2.Get();
+  EXPECT_EQ(reg_id_3, "reg_id_3");
+  EXPECT_EQ(result_3, GCMClient::SUCCESS);
+  EXPECT_FALSE(
+      registration_manager().ValidateRegistration(gcm_info_1, "reg_id_2"));
+  EXPECT_TRUE(
+      registration_manager().ValidateRegistration(gcm_info_2, "reg_id_3"));
+}
+
+TEST_F(GCMRegistrationManagerImplTest, Unregister) {
+  scoped_refptr<GCMRegistrationInfo> gcm_info =
+      CreateGCMRegistrationInfo(kExtensionAppId, {kSenderId});
+
+  base::test::TestFuture<const std::string&, GCMClient::Result> reg_future;
+  registration_manager().Register(gcm_info, reg_future.GetCallback());
+  ASSERT_TRUE(url_loader_factory().SimulateResponseForPendingRequest(
+      kRegisterUrl, "token=reg_id_1"));
+  const auto& [reg_id, reg_result] = reg_future.Get();
+  ASSERT_EQ(reg_result, GCMClient::SUCCESS);
+
+  // Unregistering removes the registration from cache and store and sends an
+  // unregistration request.
+  base::test::TestFuture<GCMClient::Result> unreg_future;
+  registration_manager().Unregister(gcm_info, unreg_future.GetCallback());
+  ASSERT_EQ(1, url_loader_factory().NumPending());
+  std::string upload_body = network::GetUploadData(
+      url_loader_factory().GetPendingRequest(0)->request);
+  EXPECT_THAT(upload_body, HasSubstr("delete=true"));
+  EXPECT_THAT(upload_body, HasSubstr(base::StrCat({"app=", kExtensionAppId})));
+  ASSERT_TRUE(url_loader_factory().SimulateResponseForPendingRequest(
+      kRegisterUrl, base::StrCat({"deleted=", kExtensionAppId})));
+
+  EXPECT_EQ(unreg_future.Get(), GCMClient::SUCCESS);
+  EXPECT_THAT(registration_manager().GetRegisteredAppIds(), IsEmpty());
+  EXPECT_THAT(gcm_store().registrations(), IsEmpty());
+
+  // Unregistering when not registered returns INVALID_PARAMETER without
+  // issuing a network request.
+  base::test::TestFuture<GCMClient::Result> repeat_unreg_future;
+  registration_manager().Unregister(gcm_info,
+                                    repeat_unreg_future.GetCallback());
+  EXPECT_EQ(0, url_loader_factory().NumPending());
+  EXPECT_EQ(repeat_unreg_future.Get(), GCMClient::INVALID_PARAMETER);
+}
+
 TEST_F(GCMRegistrationManagerImplTest, GetToken) {
   registration_manager().AddInstanceIDData(kTestAppId, kInstanceId, kExtraData);
   scoped_refptr<InstanceIDTokenInfo> token_info =

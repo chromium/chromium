@@ -112,10 +112,6 @@ class GCMClientImpl : public GCMClient,
   void RemoveObserver(Observer* observer) override;
   void Start(StartMode start_mode) override;
   void Stop() override;
-  void Register(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info) override;
-  void Unregister(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info) override;
   void Send(const std::string& app_id,
             const std::string& receiver_id,
             const OutgoingMessage& message) override;
@@ -192,17 +188,6 @@ class GCMClientImpl : public GCMClient,
 
   // Callback for resetting the GCM store. The store will be reloaded.
   void ResetStoreCallback(bool success);
-
-  // Notifies observers that a legacy GCM registration request has finished.
-  void OnRegisterFinished(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-      const std::string& registration_id,
-      Result result);
-
-  // Notifies observers that an `Unregister()` call has finished.
-  void NotifyUnregisterFinished(
-      scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-      Result result);
 
   // Handles incoming data message and dispatches it to observers of this class.
   void HandleIncomingMessage(const gcm::MCSMessage& message);

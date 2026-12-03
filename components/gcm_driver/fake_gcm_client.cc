@@ -23,29 +23,6 @@
 
 namespace gcm {
 
-// static
-std::string FakeGCMClient::GenerateGCMRegistrationID(
-    const std::vector<std::string>& sender_ids) {
-  // GCMService normalizes the sender IDs by making them sorted.
-  std::vector<std::string> normalized_sender_ids = sender_ids;
-  std::sort(normalized_sender_ids.begin(), normalized_sender_ids.end());
-
-  // Simulate the registration_id by concaternating all sender IDs.
-  // Set registration_id to empty to denote an error if sender_ids contains a
-  // hint.
-  std::string registration_id;
-  if (sender_ids.size() != 1 ||
-      sender_ids[0].find("error") == std::string::npos) {
-    for (size_t i = 0; i < normalized_sender_ids.size(); ++i) {
-      if (i > 0) {
-        registration_id += ",";
-      }
-      registration_id += normalized_sender_ids[i];
-    }
-  }
-  return registration_id;
-}
-
 FakeGCMClient::FakeGCMClient(
     const scoped_refptr<base::SequencedTaskRunner>& ui_thread,
     const scoped_refptr<base::SequencedTaskRunner>& io_thread)
@@ -105,32 +82,6 @@ void FakeGCMClient::DoStart() {
 void FakeGCMClient::Stop() {
   DCHECK(io_thread_->RunsTasksInCurrentSequence());
   started_ = false;
-}
-
-void FakeGCMClient::Register(
-    scoped_refptr<GCMRegistrationInfo> gcm_registration_info) {
-  DCHECK(io_thread_->RunsTasksInCurrentSequence());
-  CHECK(gcm_registration_info);
-
-  std::string registration_id =
-      GenerateGCMRegistrationID(gcm_registration_info->sender_ids);
-
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(&FakeGCMClient::RegisterFinished,
-                     weak_ptr_factory_.GetWeakPtr(),
-                     std::move(gcm_registration_info), registration_id));
-}
-
-void FakeGCMClient::Unregister(
-    scoped_refptr<GCMRegistrationInfo> gcm_registration_info) {
-  DCHECK(io_thread_->RunsTasksInCurrentSequence());
-  CHECK(gcm_registration_info);
-
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(&FakeGCMClient::UnregisterFinished,
-                                weak_ptr_factory_.GetWeakPtr(),
-                                std::move(gcm_registration_info)));
 }
 
 void FakeGCMClient::Send(const std::string& app_id,
@@ -201,20 +152,6 @@ void FakeGCMClient::DeleteMessages(const std::string& app_id) {
 
 void FakeGCMClient::Started() {
   observers_.Notify(&Observer::OnGCMReady);
-}
-
-void FakeGCMClient::RegisterFinished(
-    scoped_refptr<GCMRegistrationInfo> gcm_registration_info,
-    const std::string& registrion_id) {
-  observers_.Notify(&Observer::OnRegisterFinished,
-                    std::move(gcm_registration_info), registrion_id,
-                    registrion_id.empty() ? SERVER_ERROR : SUCCESS);
-}
-
-void FakeGCMClient::UnregisterFinished(
-    scoped_refptr<GCMRegistrationInfo> gcm_registration_info) {
-  observers_.Notify(&Observer::OnUnregisterFinished,
-                    std::move(gcm_registration_info), GCMClient::SUCCESS);
 }
 
 void FakeGCMClient::SendFinished(const std::string& app_id,

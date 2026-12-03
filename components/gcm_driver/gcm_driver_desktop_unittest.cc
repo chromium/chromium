@@ -539,7 +539,7 @@ TEST_F(GCMDriverFunctionalTest, Register) {
   sender_ids.push_back("sender1");
   Register(kTestAppID1, sender_ids, GCMDriverTest::WAIT);
   const std::string expected_registration_id =
-      FakeGCMClient::GenerateGCMRegistrationID(sender_ids);
+      FakeGCMRegistrationManager::GenerateGCMRegistrationID(sender_ids);
 
   EXPECT_EQ(expected_registration_id, registration_id());
   EXPECT_EQ(GCMClient::SUCCESS, registration_result());
@@ -560,7 +560,7 @@ TEST_F(GCMDriverFunctionalTest, RegisterAgainWithSameSenderIDs) {
   sender_ids.push_back("sender2");
   Register(kTestAppID1, sender_ids, GCMDriverTest::WAIT);
   const std::string expected_registration_id =
-      FakeGCMClient::GenerateGCMRegistrationID(sender_ids);
+      FakeGCMRegistrationManager::GenerateGCMRegistrationID(sender_ids);
 
   EXPECT_EQ(expected_registration_id, registration_id());
   EXPECT_EQ(GCMClient::SUCCESS, registration_result());
@@ -585,7 +585,7 @@ TEST_F(GCMDriverFunctionalTest, RegisterAgainWithDifferentSenderIDs) {
   sender_ids.push_back("sender1");
   Register(kTestAppID1, sender_ids, GCMDriverTest::WAIT);
   const std::string expected_registration_id =
-      FakeGCMClient::GenerateGCMRegistrationID(sender_ids);
+      FakeGCMRegistrationManager::GenerateGCMRegistrationID(sender_ids);
 
   EXPECT_EQ(expected_registration_id, registration_id());
   EXPECT_EQ(GCMClient::SUCCESS, registration_result());
@@ -593,7 +593,7 @@ TEST_F(GCMDriverFunctionalTest, RegisterAgainWithDifferentSenderIDs) {
   // Make sender IDs different.
   sender_ids.push_back("sender2");
   const std::string expected_registration_id2 =
-      FakeGCMClient::GenerateGCMRegistrationID(sender_ids);
+      FakeGCMRegistrationManager::GenerateGCMRegistrationID(sender_ids);
 
   // Calling register 2nd time with the different sender IDs will get back a new
   // registration ID.
@@ -708,7 +708,7 @@ TEST_F(GCMDriverFunctionalTest, RegisterAfterUnfinishedUnregister) {
   sender_ids.push_back("sender1");
   Register(kTestAppID1, sender_ids, GCMDriverTest::WAIT);
   EXPECT_EQ(GCMClient::SUCCESS, registration_result());
-  EXPECT_EQ(FakeGCMClient::GenerateGCMRegistrationID(sender_ids),
+  EXPECT_EQ(FakeGCMRegistrationManager::GenerateGCMRegistrationID(sender_ids),
             registration_id());
 
   // Clears the results the would be set by the Register callback in preparation
@@ -726,7 +726,7 @@ TEST_F(GCMDriverFunctionalTest, RegisterAfterUnfinishedUnregister) {
   // uncompleted Unregister.
   WaitForAsyncOperation();
   EXPECT_EQ(GCMClient::SUCCESS, registration_result());
-  EXPECT_EQ(FakeGCMClient::GenerateGCMRegistrationID(sender_ids),
+  EXPECT_EQ(FakeGCMRegistrationManager::GenerateGCMRegistrationID(sender_ids),
             registration_id());
 }
 

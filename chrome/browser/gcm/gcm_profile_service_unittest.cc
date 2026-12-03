@@ -22,6 +22,7 @@
 #include "components/gcm_driver/fake_gcm_app_handler.h"
 #include "components/gcm_driver/fake_gcm_client.h"
 #include "components/gcm_driver/fake_gcm_client_factory.h"
+#include "components/gcm_driver/fake_gcm_registration_manager.h"
 #include "components/gcm_driver/gcm_client.h"
 #include "components/gcm_driver/gcm_client_factory.h"
 #include "components/gcm_driver/gcm_driver.h"
@@ -250,7 +251,7 @@ TEST_F(GCMProfileServiceTest, RegisterAndUnregister) {
   RegisterAndWaitForCompletion(sender_ids);
 
   std::string expected_registration_id =
-      FakeGCMClient::GenerateGCMRegistrationID(sender_ids);
+      FakeGCMRegistrationManager::GenerateGCMRegistrationID(sender_ids);
   EXPECT_EQ(expected_registration_id, registration_id());
   EXPECT_EQ(GCMClient::SUCCESS, registration_result());
 
