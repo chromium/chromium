@@ -712,7 +712,6 @@ class WPTAdapter:
         # This will leave behind a checkout in `/tmp/external/wpt` that can be
         # `git fetch`ed later instead of checked out from scratch.
         local_wpt = LocalWPT(self.host, path=self.tests_root)
-        local_wpt.mirror_url = 'https://github.com/web-platform-tests/wpt.git'
         # Shallow clone the last `depth` revisions instead of the entire
         # history. The `depth` is an estimated upper bound on the number of
         # merged commits in any 3h window.
