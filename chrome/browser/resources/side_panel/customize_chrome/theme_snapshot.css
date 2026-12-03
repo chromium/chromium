@@ -99,3 +99,35 @@ cr-ripple {
   font-weight: 400;
   line-height: 20px;
 }
+
+/* The title sits inside the snapshot background, below the preview, and is
+ * part of the clickable area. */
+:host-context([customize-chrome-refresh]) {
+  .image-background {
+    flex-direction: column;
+    /* With the container's 8px bottom padding, 16px to "Change theme". */
+    margin-bottom: 8px;
+  }
+
+  /* The title is omitted when empty; keep the even padding then. */
+  .image-background:has(.theme-title) {
+    padding-bottom: 12px;
+  }
+
+  /* Only the title's margin-top sets the gap below the preview. */
+  .image-background .image {
+    margin-bottom: 0;
+  }
+
+  .image-background .theme-title {
+    color: var(--color-sys-on-surface);
+    font-size: 12px;
+    line-height: 18px;
+    margin-top: 12px;
+    /* Full width so that long words wrap instead of overflowing the card. */
+    overflow-wrap: break-word;
+    width: 100%;
+    /* Above the hover overlay, like the preview. */
+    z-index: 1;
+  }
+}

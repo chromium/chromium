@@ -4,12 +4,12 @@
 
 import 'chrome://customize-chrome-side-panel.top-chrome/theme_snapshot.js';
 
-import type {CustomizeChromePageRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_chrome.mojom-webui.js';
+import type {CustomizeChromePageRemote, Theme} from 'chrome://customize-chrome-side-panel.top-chrome/customize_chrome.mojom-webui.js';
 import {browserProxyFactory, CustomizeChromePageHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_chrome.mojom-webui.js';
 import type {ThemeSnapshotElement} from 'chrome://customize-chrome-side-panel.top-chrome/theme_snapshot.js';
 import {CustomizeThemeType} from 'chrome://customize-chrome-side-panel.top-chrome/theme_snapshot.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertGT, assertLE, assertLT, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -19,6 +19,11 @@ suite('ThemeSnapshotTest', () => {
   let themeSnapshotElement: ThemeSnapshotElement;
   let callbackRouterRemote: CustomizeChromePageRemote;
   let handler: TestMock<CustomizeChromePageHandlerRemote>;
+
+  suiteSetup(() => {
+    loadTimeData.overrideValues({customizeChromeRefresh: ''});
+    document.documentElement.removeAttribute('customize-chrome-refresh');
+  });
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
@@ -222,4 +227,126 @@ suite('ThemeSnapshotTest', () => {
         // Assert
         assertTrue(clicked);
       });
+
+  async function createSnapshotWithTheme(theme: Theme) {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    createThemeSnapshotElement();
+    callbackRouterRemote.setTheme(theme);
+    await callbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+  }
+
+  function createImageTheme(isUploadedImage: boolean): Theme {
+    const theme = createTheme();
+    theme.backgroundImage = createBackgroundImage('chrome://theme/foo');
+    theme.backgroundImage.title = 'foo';
+    theme.backgroundImage.isUploadedImage = isUploadedImage;
+    return theme;
+  }
+
+  function getThemeTitles(): NodeListOf<HTMLElement> {
+    return themeSnapshotElement.shadowRoot.querySelectorAll<HTMLElement>(
+        '.theme-title');
+  }
+
+  function getOnlyThemeTitle(): HTMLElement {
+    const titles = getThemeTitles();
+    assertEquals(1, titles.length);
+    return titles[0]!;
+  }
+
+  test('theme title is outside the snapshot background', async () => {
+    const themes =
+        [createTheme(), createImageTheme(false), createImageTheme(true)];
+    for (const theme of themes) {
+      await createSnapshotWithTheme(theme);
+
+      assertEquals(
+          $$(themeSnapshotElement, '.snapshot-container'),
+          getOnlyThemeTitle().parentElement);
+    }
+  });
+
+  suite('CustomizeChromeRefresh', () => {
+    suiteSetup(() => {
+      loadTimeData.overrideValues(
+          {customizeChromeRefresh: 'customize-chrome-refresh'});
+      document.documentElement.setAttribute('customize-chrome-refresh', '');
+    });
+
+    suiteTeardown(() => {
+      loadTimeData.overrideValues({customizeChromeRefresh: ''});
+      document.documentElement.removeAttribute('customize-chrome-refresh');
+    });
+
+    // The title must sit inside the snapshot background, below the preview.
+    function assertTitleInsideBackground(
+        backgroundId: string, expectedTitle: string) {
+      const background =
+          $$<HTMLElement>(themeSnapshotElement, `#${backgroundId}`)!;
+      const title = getOnlyThemeTitle();
+      assertEquals(background, title.parentElement);
+      assertEquals(expectedTitle, title.textContent.trim());
+      const previewRect =
+          background.querySelector('img, svg')!.getBoundingClientRect();
+      const titleRect = title.getBoundingClientRect();
+      assertGT(titleRect.top, previewRect.bottom);
+      assertLT(titleRect.bottom, background.getBoundingClientRect().bottom);
+    }
+
+    test('classic chrome title is inside the snapshot', async () => {
+      await createSnapshotWithTheme(createTheme());
+
+      assertTitleInsideBackground('classicChromeBackground', 'Default Chrome');
+    });
+
+    test('custom theme title is inside the snapshot', async () => {
+      await createSnapshotWithTheme(createImageTheme(false));
+
+      assertTitleInsideBackground('customThemeImageBackground', 'foo');
+    });
+
+    test('uploaded image title is inside the snapshot', async () => {
+      await createSnapshotWithTheme(createImageTheme(true));
+
+      assertTitleInsideBackground(
+          'uploadedThemeImageBackground', 'Uploaded image');
+    });
+
+    test('custom theme without a title has no theme title', async () => {
+      const theme = createImageTheme(false);
+      theme.backgroundImage!.title = '';
+      await createSnapshotWithTheme(theme);
+
+      assertEquals(0, getThemeTitles().length);
+    });
+
+    test('long theme title wraps inside the snapshot', async () => {
+      const theme = createImageTheme(false);
+      theme.backgroundImage!.title = 'A'.repeat(100);
+      await createSnapshotWithTheme(theme);
+      themeSnapshotElement.style.width = '320px';
+
+      const backgroundRect =
+          $$(themeSnapshotElement, '#customThemeImageBackground')!
+              .getBoundingClientRect();
+      const title = getOnlyThemeTitle();
+      const titleRect = title.getBoundingClientRect();
+      assertLE(backgroundRect.left, titleRect.left);
+      assertLE(titleRect.right, backgroundRect.right);
+      assertLE(title.scrollWidth, title.clientWidth);
+    });
+
+    test(
+        'clicking the theme title creates edit-theme-click event', async () => {
+          await createSnapshotWithTheme(createTheme());
+          let clicked = false;
+          themeSnapshotElement.addEventListener(
+              'edit-theme-click', () => clicked = true);
+
+          getOnlyThemeTitle().click();
+
+          assertTrue(clicked);
+        });
+  });
 });

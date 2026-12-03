@@ -46,6 +46,8 @@ export class ThemeSnapshotElement extends CrLitElement {
 
   private readonly organizerPanelEnabled_: boolean =
       loadTimeData.getBoolean('organizerPanelEnabled');
+  protected readonly customizeChromeRefreshEnabled_: boolean =
+      loadTimeData.getString('customizeChromeRefresh') !== '';
   protected accessor theme_: Theme|null = null;
   protected accessor themeType_: CustomizeThemeType|null = null;
 
