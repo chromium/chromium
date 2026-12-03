@@ -163,6 +163,27 @@ public class PriceChangeModuleMediatorUnitTest {
     }
 
     @Test
+    public void testShowModule_ServiceNotInitialized_SkipsNullTabs() {
+        MockTab tab1 = new MockTab(456, mProfile);
+        doReturn(tab1).when(mTabModel).getTabById(tab1.getId());
+        doReturn(null).when(mTabModel).getTabById(789);
+        HashSet<String> trackedTabIds =
+                new HashSet<>(Arrays.asList(String.valueOf(tab1.getId()), "789"));
+        mSharedPreferenceManager.writeStringSet(
+                PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP, trackedTabIds);
+        doReturn(false).when(mService).isInitialized();
+
+        mMediator.showModule();
+
+        verify(mService).initialize(eq(new HashSet<>(Arrays.asList(tab1))));
+        verify(mService).getAllShoppingPersistedTabDataWithPriceDrop(MockitoHelper.anyCallback());
+        assertEquals(
+                trackedTabIds,
+                mSharedPreferenceManager.readStringSet(
+                        PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP));
+    }
+
+    @Test
     public void testShowModule_ServiceInitialized() {
         showModuleWithInitializedService();
 

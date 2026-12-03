@@ -129,8 +129,11 @@ public class PriceChangeModuleMediator implements TabModelSelectorObserver {
             Set<Tab> tabList = new HashSet<>();
             for (String tabIdString :
                     manager.readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)) {
-                tabList.add(
-                        mTabModelSelector.getModel(false).getTabById(Integer.valueOf(tabIdString)));
+                Tab tab =
+                        mTabModelSelector.getModel(false).getTabById(Integer.valueOf(tabIdString));
+                if (tab != null) {
+                    tabList.add(tab);
+                }
             }
 
             mShoppingPersistedTabDataService.initialize(tabList);

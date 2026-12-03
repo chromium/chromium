@@ -11,6 +11,7 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.Callback;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.Contract;
 import org.chromium.build.annotations.NullMarked;
@@ -20,6 +21,8 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabObserver;
+import org.chromium.ui.base.WindowAndroid;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -34,14 +37,30 @@ import java.util.concurrent.atomic.AtomicInteger;
  * refactor that will move it out of current folder.
  */
 @NullMarked
-public class ShoppingPersistedTabDataService {
+public class ShoppingPersistedTabDataService implements Destroyable {
     private static @Nullable ProfileKeyedMap<ShoppingPersistedTabDataService>
             sProfileToPriceDropService;
     private static @Nullable ShoppingPersistedTabDataService sServiceForTesting;
 
-    private Set<Tab> mTabsWithPriceDrop;
+    private final TabObserver mTabObserver =
+            new TabObserver() {
+                @Override
+                public void onDestroyed(Tab tab) {
+                    removeTab(tab, tab.isClosing());
+                }
+
+                @Override
+                public void onActivityAttachmentChanged(Tab tab, @Nullable WindowAndroid window) {
+                    // Intentionally do nothing: this Profile-scoped service tracks tabs across
+                    // reparenting and detachment; unregistration happens in
+                    // onDestroyed()/destroy().
+                }
+            };
+
+    private final Set<Tab> mTabsWithPriceDrop;
     private boolean mInitialized;
     private final SharedPreferencesManager mSharedPreferencesManager;
+    private boolean mIsDestroyed;
 
     /**
      * Class for a price change item when externtal components ask for price changes from this
@@ -89,8 +108,7 @@ public class ShoppingPersistedTabDataService {
             return sServiceForTesting;
         }
         if (sProfileToPriceDropService == null) {
-            sProfileToPriceDropService =
-                    new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
+            sProfileToPriceDropService = ProfileKeyedMap.createMapOfDestroyables();
         }
         return sProfileToPriceDropService.getForProfile(
                 profile, _ -> new ShoppingPersistedTabDataService());
@@ -104,11 +122,15 @@ public class ShoppingPersistedTabDataService {
      * @param tabs the tabs that could have price drop.
      */
     public void initialize(Set<Tab> tabs) {
-        if (mInitialized) {
+        if (mInitialized || mIsDestroyed) {
             return;
         }
         mInitialized = true;
-        mTabsWithPriceDrop = new HashSet<>(tabs);
+        for (Tab tab : tabs) {
+            if (!tab.isDestroyed() && mTabsWithPriceDrop.add(tab)) {
+                tab.addObserver(mTabObserver);
+            }
+        }
     }
 
     /**
@@ -129,31 +151,45 @@ public class ShoppingPersistedTabDataService {
     protected void notifyPriceDropStatus(Tab tab, boolean hasDrop) {
         ThreadUtils.runOnUiThread(
                 () -> {
+                    if (mIsDestroyed) {
+                        return;
+                    }
                     // If the service is not initialized at this point, mark the service as
                     // initialized. This usually happens when the service hasn't been initialized
                     // when the deferred initialization of ShoppingPersistedTabData has finished.
                     if (!mInitialized) {
                         mInitialized = true;
                     }
-                    if (tab.isDestroyed()) {
-                        mTabsWithPriceDrop.remove(tab);
-                        mSharedPreferencesManager.removeFromStringSet(
-                                PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP,
-                                String.valueOf(tab.getId()));
+                    if (tab.isDestroyed() || !hasDrop) {
+                        removeTab(tab, /* removeFromPreferences= */ true);
                         return;
                     }
-                    if (hasDrop) {
-                        mTabsWithPriceDrop.add(tab);
-                        mSharedPreferencesManager.addToStringSet(
-                                PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP,
-                                String.valueOf(tab.getId()));
-                    } else {
-                        mTabsWithPriceDrop.remove(tab);
-                        mSharedPreferencesManager.removeFromStringSet(
-                                PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP,
-                                String.valueOf(tab.getId()));
+                    if (mTabsWithPriceDrop.add(tab)) {
+                        tab.addObserver(mTabObserver);
                     }
+                    mSharedPreferencesManager.addToStringSet(
+                            PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP,
+                            String.valueOf(tab.getId()));
                 });
+    }
+
+    private void removeTab(Tab tab, boolean removeFromPreferences) {
+        if (mTabsWithPriceDrop.remove(tab)) {
+            tab.removeObserver(mTabObserver);
+        }
+        if (removeFromPreferences) {
+            mSharedPreferencesManager.removeFromStringSet(
+                    PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP, String.valueOf(tab.getId()));
+        }
+    }
+
+    @Override
+    public void destroy() {
+        mIsDestroyed = true;
+        for (Tab tab : mTabsWithPriceDrop) {
+            tab.removeObserver(mTabObserver);
+        }
+        mTabsWithPriceDrop.clear();
     }
 
     /**
@@ -164,6 +200,9 @@ public class ShoppingPersistedTabDataService {
      */
     public void getAllShoppingPersistedTabDataWithPriceDrop(
             Callback<List<PriceChangeItem>> callback) {
+        if (mIsDestroyed) {
+            return;
+        }
         assert mInitialized;
         if (!ChromeFeatureList.isEnabled(ChromeFeatureList.PRICE_CHANGE_MODULE)
                 || mTabsWithPriceDrop.size() == 0
@@ -173,6 +212,7 @@ public class ShoppingPersistedTabDataService {
         }
 
         Set<Tab> currentTabsWithPriceDrop = new HashSet<>(mTabsWithPriceDrop);
+        int tabCount = currentTabsWithPriceDrop.size();
         AtomicInteger counter = new AtomicInteger();
         List<PriceChangeItem> results = new ArrayList<>();
 
@@ -180,6 +220,9 @@ public class ShoppingPersistedTabDataService {
             ShoppingPersistedTabData.from(
                     tab,
                     result -> {
+                        if (mIsDestroyed) {
+                            return;
+                        }
                         if (isDataEligibleForPriceDrop(result)) {
                             // Do not reuse Tab from outer scope to avoid blocking GC of it.
                             Tab t = result.getTab();
@@ -188,7 +231,7 @@ public class ShoppingPersistedTabDataService {
                             }
                         }
                         // Return when all the data fetching has finished.
-                        if (counter.incrementAndGet() == currentTabsWithPriceDrop.size()) {
+                        if (counter.incrementAndGet() == tabCount) {
                             callback.onResult(sortShoppingPersistedTabDataWithPriceDrops(results));
                         }
                     },

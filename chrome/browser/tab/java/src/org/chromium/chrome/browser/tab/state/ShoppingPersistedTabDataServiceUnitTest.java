@@ -28,11 +28,13 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabObserver;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Unit tests for {@link ShoppingPersistedTabDataService}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -55,6 +57,7 @@ public class ShoppingPersistedTabDataServiceUnitTest {
     public void tearDown() {
         ProfileManager.onProfileDestroyed(mProfile);
         ProfileManager.onProfileDestroyed(mAnotherProfile);
+        mService.destroy();
     }
 
     @Test
@@ -125,7 +128,148 @@ public class ShoppingPersistedTabDataServiceUnitTest {
                         .contains(String.valueOf(tab.getId())));
     }
 
+    @Test
+    public void testNotifyPriceDropStatus_TabDestroyedWhileClosing() {
+        MockTab tab = createTab(123);
+        mService.notifyPriceDropStatus(tab, true);
+        assertTrue(mService.getTabsWithPriceDropForTesting().contains(tab));
+        assertTrue(
+                mSharedPrefsManager
+                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
+                        .contains(String.valueOf(tab.getId())));
+
+        tab.setClosing(true);
+        tab.destroy();
+
+        assertFalse(mService.getTabsWithPriceDropForTesting().contains(tab));
+        assertFalse(
+                mSharedPrefsManager
+                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
+                        .contains(String.valueOf(tab.getId())));
+    }
+
+    @Test
+    public void testNotifyPriceDropStatus_TabDestroyedWithoutClosing() {
+        MockTab tab = createTab(456);
+        mService.notifyPriceDropStatus(tab, true);
+        assertTrue(mService.getTabsWithPriceDropForTesting().contains(tab));
+
+        tab.destroy();
+
+        assertFalse(mService.getTabsWithPriceDropForTesting().contains(tab));
+        assertTrue(
+                mSharedPrefsManager
+                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
+                        .contains(String.valueOf(tab.getId())));
+    }
+
+    @Test
+    public void testInitialize_FiltersDestroyedAndCleansUpOnDestroy() {
+        MockTab destroyedTab = createTab(1);
+        destroyedTab.destroy();
+        MockTab liveTab = createTab(2);
+
+        Set<Tab> tabs = new HashSet<>(Arrays.asList(destroyedTab, liveTab));
+        mService.initialize(tabs);
+
+        assertEquals(
+                new HashSet<>(Arrays.asList(liveTab)), mService.getTabsWithPriceDropForTesting());
+
+        liveTab.destroy();
+        assertTrue(mService.getTabsWithPriceDropForTesting().isEmpty());
+    }
+
+    @Test
+    public void testNotifyPriceDropStatus_FalseRemovesObserver() {
+        MockTab tab = createTab(789);
+        Set<TabObserver> initialObservers = new HashSet<>(tab.getObservers());
+
+        mService.notifyPriceDropStatus(tab, true);
+        TabObserver observer = getAddedObserver(tab, initialObservers);
+        assertTrue(tab.hasObserverForTesting(observer));
+        assertTrue(mService.getTabsWithPriceDropForTesting().contains(tab));
+        assertTrue(
+                mSharedPrefsManager
+                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
+                        .contains(String.valueOf(tab.getId())));
+
+        mService.notifyPriceDropStatus(tab, false);
+        assertFalse(tab.hasObserverForTesting(observer));
+        assertFalse(mService.getTabsWithPriceDropForTesting().contains(tab));
+        assertFalse(
+                mSharedPrefsManager
+                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
+                        .contains(String.valueOf(tab.getId())));
+    }
+
+    @Test
+    public void testProfileDestroyedClearsTabsAndObservers() {
+        ShoppingPersistedTabDataService service =
+                ShoppingPersistedTabDataService.getForProfile(mProfile);
+        MockTab tab = createTab(321);
+        Set<TabObserver> initialObservers = new HashSet<>(tab.getObservers());
+
+        service.notifyPriceDropStatus(tab, true);
+        TabObserver observer = getAddedObserver(tab, initialObservers);
+        assertTrue(tab.hasObserverForTesting(observer));
+        assertTrue(service.getTabsWithPriceDropForTesting().contains(tab));
+
+        ProfileManager.onProfileDestroyed(mProfile);
+
+        assertTrue(service.getTabsWithPriceDropForTesting().isEmpty());
+        assertFalse(tab.hasObserverForTesting(observer));
+    }
+
+    @Test
+    public void testDetachmentKeepsObserverUntilDestroyed() {
+        MockTab tab = createTab(654);
+        Set<TabObserver> initialObservers = new HashSet<>(tab.getObservers());
+        mService.notifyPriceDropStatus(tab, true);
+        TabObserver observer = getAddedObserver(tab, initialObservers);
+
+        tab.updateAttachment(/* window= */ null, /* tabDelegateFactory= */ null);
+        assertTrue(tab.hasObserverForTesting(observer));
+        assertTrue(mService.getTabsWithPriceDropForTesting().contains(tab));
+
+        tab.destroy();
+        assertFalse(tab.hasObserverForTesting(observer));
+        assertFalse(mService.getTabsWithPriceDropForTesting().contains(tab));
+    }
+
+    @Test
+    public void testDestroyBeforeInitialize_DoesNotInvokeCallbackOrAssert() {
+        MockTab liveTab = createTab(987);
+        int initialObserverCount = liveTab.getObservers().size();
+        mService.destroy();
+
+        mService.initialize(new HashSet<>(Arrays.asList(liveTab)));
+        assertFalse(mService.isInitialized());
+        assertEquals(initialObserverCount, liveTab.getObservers().size());
+
+        mService.notifyPriceDropStatus(liveTab, true);
+        assertFalse(mService.isInitialized());
+        assertTrue(mService.getTabsWithPriceDropForTesting().isEmpty());
+        assertEquals(initialObserverCount, liveTab.getObservers().size());
+        assertFalse(
+                mSharedPrefsManager
+                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
+                        .contains(String.valueOf(liveTab.getId())));
+
+        AtomicBoolean called = new AtomicBoolean();
+        mService.getAllShoppingPersistedTabDataWithPriceDrop(items -> called.set(true));
+        assertFalse(called.get());
+    }
+
     private MockTab createTab(int id) {
         return new MockTab(id, mProfile);
+    }
+
+    private static TabObserver getAddedObserver(MockTab tab, Set<TabObserver> initialObservers) {
+        for (TabObserver observer : tab.getObservers()) {
+            if (!initialObservers.contains(observer)) {
+                return observer;
+            }
+        }
+        throw new AssertionError("Expected a new TabObserver to be registered.");
     }
 }
