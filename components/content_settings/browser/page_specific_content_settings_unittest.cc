@@ -76,6 +76,9 @@ class MockPageSpecificContentSettingsDelegate
   MOCK_METHOD(bool,
               IsFrameAllowlistedForJavaScript,
               (content::RenderFrameHost * render_frame_host));
+  MOCK_METHOD(content::WebContents*,
+              MaybeGetSyncedWebContentsForPictureInPicture,
+              (content::WebContents * web_contents));
 };
 
 blink::StorageKey CreateUnpartitionedStorageKey(const GURL& url) {
@@ -1519,6 +1522,146 @@ TEST_F(PageSpecificContentSettingsTest, MediaBlockedStateIsResetIfMediaUsed) {
 
   EXPECT_FALSE(pscs->GetMicrophoneCameraState().Has(
       PageSpecificContentSettings::kMicrophoneBlocked));
+}
+
+TEST_F(PageSpecificContentSettingsTest,
+       PipStopsCameraImmediatelyWhenOpenerMicActive) {
+  NavigateAndCommit(GURL("https://meet.google.com"));
+
+  PageSpecificContentSettings* opener_pscs =
+      PageSpecificContentSettings::GetForFrame(
+          web_contents()->GetPrimaryMainFrame());
+  ASSERT_NE(opener_pscs, nullptr);
+
+  // Opener has microphone and camera active before PiP opens.
+  opener_pscs->OnCapturingStateChanged(ContentSettingsType::MEDIASTREAM_MIC,
+                                       true);
+  opener_pscs->OnCapturingStateChanged(ContentSettingsType::MEDIASTREAM_CAMERA,
+                                       true);
+
+  // Create a PiP WebContents synced to the opener.
+  std::unique_ptr<content::WebContents> pip_web_contents =
+      CreateTestWebContents();
+  PageSpecificContentSettings::CreateForWebContents(
+      pip_web_contents.get(),
+      std::make_unique<
+          testing::NiceMock<MockPageSpecificContentSettingsDelegate>>(
+          prefs(), settings_map()));
+  auto* pip_delegate = static_cast<MockPageSpecificContentSettingsDelegate*>(
+      PageSpecificContentSettings::GetDelegateForWebContents(
+          pip_web_contents.get()));
+  ON_CALL(*pip_delegate,
+          MaybeGetSyncedWebContentsForPictureInPicture(pip_web_contents.get()))
+      .WillByDefault(testing::Return(web_contents()));
+
+  PageSpecificContentSettings* pip_pscs =
+      PageSpecificContentSettings::GetForFrame(
+          pip_web_contents->GetPrimaryMainFrame());
+  ASSERT_NE(pip_pscs, nullptr);
+
+  // Camera stops while opener's microphone remains active. Both opener and PiP
+  // should update immediately without waiting for the hold timer.
+  opener_pscs->OnCapturingStateChanged(ContentSettingsType::MEDIASTREAM_CAMERA,
+                                       false);
+  EXPECT_FALSE(opener_pscs->GetMicrophoneCameraState().Has(
+      PageSpecificContentSettings::kCameraAccessed));
+  EXPECT_TRUE(opener_pscs->GetMicrophoneCameraState().Has(
+      PageSpecificContentSettings::kMicrophoneAccessed));
+
+  EXPECT_CALL(*pip_delegate, UpdateLocationBar()).Times(1);
+  pip_pscs->OnCapturingStateChanged(ContentSettingsType::MEDIASTREAM_CAMERA,
+                                    false);
+  testing::Mock::VerifyAndClearExpectations(pip_delegate);
+}
+
+TEST_F(PageSpecificContentSettingsTest,
+       PipStopsMicImmediatelyWhenOpenerCameraActive) {
+  NavigateAndCommit(GURL("https://meet.google.com"));
+
+  PageSpecificContentSettings* opener_pscs =
+      PageSpecificContentSettings::GetForFrame(
+          web_contents()->GetPrimaryMainFrame());
+  ASSERT_NE(opener_pscs, nullptr);
+
+  opener_pscs->OnCapturingStateChanged(ContentSettingsType::MEDIASTREAM_CAMERA,
+                                       true);
+  opener_pscs->OnCapturingStateChanged(ContentSettingsType::MEDIASTREAM_MIC,
+                                       true);
+
+  std::unique_ptr<content::WebContents> pip_web_contents =
+      CreateTestWebContents();
+  PageSpecificContentSettings::CreateForWebContents(
+      pip_web_contents.get(),
+      std::make_unique<
+          testing::NiceMock<MockPageSpecificContentSettingsDelegate>>(
+          prefs(), settings_map()));
+  auto* pip_delegate = static_cast<MockPageSpecificContentSettingsDelegate*>(
+      PageSpecificContentSettings::GetDelegateForWebContents(
+          pip_web_contents.get()));
+  ON_CALL(*pip_delegate,
+          MaybeGetSyncedWebContentsForPictureInPicture(pip_web_contents.get()))
+      .WillByDefault(testing::Return(web_contents()));
+
+  PageSpecificContentSettings* pip_pscs =
+      PageSpecificContentSettings::GetForFrame(
+          pip_web_contents->GetPrimaryMainFrame());
+  ASSERT_NE(pip_pscs, nullptr);
+
+  opener_pscs->OnCapturingStateChanged(ContentSettingsType::MEDIASTREAM_MIC,
+                                       false);
+
+  EXPECT_CALL(*pip_delegate, UpdateLocationBar()).Times(1);
+  pip_pscs->OnCapturingStateChanged(ContentSettingsType::MEDIASTREAM_MIC,
+                                    false);
+  testing::Mock::VerifyAndClearExpectations(pip_delegate);
+}
+
+TEST_F(PageSpecificContentSettingsTest,
+       PipDefersCameraStopWhenOpenerMicInactiveOrBlocked) {
+  NavigateAndCommit(GURL("https://meet.google.com"));
+
+  PageSpecificContentSettings* opener_pscs =
+      PageSpecificContentSettings::GetForFrame(
+          web_contents()->GetPrimaryMainFrame());
+  ASSERT_NE(opener_pscs, nullptr);
+
+  // Opener has mic blocked (not actively capturing) and camera capturing.
+  opener_pscs->OnMediaStreamPermissionSet(
+      GURL("https://meet.google.com"),
+      {PageSpecificContentSettings::kMicrophoneAccessed,
+       PageSpecificContentSettings::kMicrophoneBlocked});
+  opener_pscs->OnCapturingStateChanged(ContentSettingsType::MEDIASTREAM_CAMERA,
+                                       true);
+
+  std::unique_ptr<content::WebContents> pip_web_contents =
+      CreateTestWebContents();
+  PageSpecificContentSettings::CreateForWebContents(
+      pip_web_contents.get(),
+      std::make_unique<
+          testing::NiceMock<MockPageSpecificContentSettingsDelegate>>(
+          prefs(), settings_map()));
+  auto* pip_delegate = static_cast<MockPageSpecificContentSettingsDelegate*>(
+      PageSpecificContentSettings::GetDelegateForWebContents(
+          pip_web_contents.get()));
+  ON_CALL(*pip_delegate,
+          MaybeGetSyncedWebContentsForPictureInPicture(pip_web_contents.get()))
+      .WillByDefault(testing::Return(web_contents()));
+
+  PageSpecificContentSettings* pip_pscs =
+      PageSpecificContentSettings::GetForFrame(
+          pip_web_contents->GetPrimaryMainFrame());
+  ASSERT_NE(pip_pscs, nullptr);
+
+  // Camera stops while opener's mic is not active: PiP should defer the
+  // location bar update via the hold timer.
+  EXPECT_CALL(*pip_delegate, UpdateLocationBar()).Times(0);
+  pip_pscs->OnCapturingStateChanged(ContentSettingsType::MEDIASTREAM_CAMERA,
+                                    false);
+  testing::Mock::VerifyAndClearExpectations(pip_delegate);
+
+  EXPECT_CALL(*pip_delegate, UpdateLocationBar()).Times(1);
+  task_environment()->FastForwardBy(base::Seconds(5));
+  testing::Mock::VerifyAndClearExpectations(pip_delegate);
 }
 
 #if BUILDFLAG(ENABLE_SMART_CARD)

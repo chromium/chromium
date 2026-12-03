@@ -1598,11 +1598,20 @@ void PageSpecificContentSettings::OnCapturingStateChanged(
     // HCSM.
     content_settings_status_[type].last_used_time = base::Time::Now();
 
-    // Add a delay before the media indicator disappears.
-    if ((type == ContentSettingsType::MEDIASTREAM_CAMERA &&
-         !microphone_camera_state_.Has(kMicrophoneAccessed)) ||
-        (type == ContentSettingsType::MEDIASTREAM_MIC &&
-         !microphone_camera_state_.Has(kCameraAccessed))) {
+    // Add a delay before the media indicator disappears. For a synced PiP
+    // window, include the opener's state so stopping one device while the other
+    // remains active updates the PiP indicator immediately.
+    MicrophoneCameraState effective_state = microphone_camera_state_;
+    if (auto* synced_pscs = MaybeGetSyncedSettingsForPictureInPicture()) {
+      effective_state =
+          Union(effective_state, synced_pscs->GetMicrophoneCameraState());
+    }
+    const bool has_active_mic = effective_state.Has(kMicrophoneAccessed) &&
+                                !effective_state.Has(kMicrophoneBlocked);
+    const bool has_active_camera = effective_state.Has(kCameraAccessed) &&
+                                   !effective_state.Has(kCameraBlocked);
+    if ((type == ContentSettingsType::MEDIASTREAM_CAMERA && !has_active_mic) ||
+        (type == ContentSettingsType::MEDIASTREAM_MIC && !has_active_camera)) {
       base::TimeDelta indicator_display_time =
           base::TimeTicks::Now() - media_indicator_time_;
 
@@ -1619,6 +1628,7 @@ void PageSpecificContentSettings::OnCapturingStateChanged(
               &PageSpecificContentSettings::OnCapturingStateChangedInternal,
               weak_factory_.GetWeakPtr(), type, /*is_capturing=*/false));
     } else {
+      indicators_hiding_delay_timer_.erase(type);
       OnCapturingStateChangedInternal(type, /*is_capturing=*/false);
     }
   }
