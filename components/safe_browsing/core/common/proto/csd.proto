@@ -385,6 +385,8 @@ message ClipboardExtractedData {
   repeated string urls = 6;
   optional bool is_overall_suspicious = 7;
   optional string content = 8;
+  optional int32 variable_expansion_count = 9;
+  optional bool is_obfuscated = 10;
 }
 
 // Verdict based on IntelligentScanInfo included in ClientPhishingRequest

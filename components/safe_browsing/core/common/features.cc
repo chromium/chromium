@@ -121,6 +121,13 @@ constexpr base::FeatureParam<std::string>
     kCsdClipboardCopyApiAdditionalDelimiters{
         &kClientSideDetectionClipboardObfuscationSignals,
         "AdditionalDelimiters", /*default_value=*/"='&"};
+constexpr base::FeatureParam<std::string> kCsdClipboardCopyApiLocators{
+    &kClientSideDetectionClipboardObfuscationSignals, "Locators",
+    /*default_value=*/"where,which"};
+constexpr base::FeatureParam<int>
+    kCsdClipboardCopyApiVariableExpansionThreshold{
+        &kClientSideDetectionClipboardObfuscationSignals,
+        "VariableExpansionThreshold", /*default_value=*/3};
 
 BASE_FEATURE(kClientSideDetectionCopyFromSurface,
              base::FEATURE_DISABLED_BY_DEFAULT);

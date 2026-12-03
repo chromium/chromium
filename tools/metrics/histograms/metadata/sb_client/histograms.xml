@@ -673,6 +673,20 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram
+    name="SBClientPhishing.ClipboardCopyApi.PayloadExtraction.IsObfuscated"
+    enum="Boolean" expires_after="2027-11-30">
+  <owner>richche@google.com</owner>
+  <owner>nwokedi@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    Records whether obfuscation signals (such as command-locator wildcards or
+    variable expansions exceeding the threshold) were detected in the analyzed
+    clipboard payload. Recorded each time the clipboard payload is processed for
+    client-side detection when obfuscation signal extraction is enabled.
+  </summary>
+</histogram>
+
+<histogram
     name="SBClientPhishing.ClipboardCopyApi.PayloadExtraction.IsOverallSuspicious"
     enum="Boolean" expires_after="2027-04-04">
   <owner>nwokedi@chromium.org</owner>
@@ -727,6 +741,19 @@ useful for Chirp alerts (go/crca-alerts). -->
     Records the number of URLs extracted from a suspicious clipboard payload.
     This is recorded each time the clipboard payload is processed for
     client-side detection.
+  </summary>
+</histogram>
+
+<histogram
+    name="SBClientPhishing.ClipboardCopyApi.PayloadExtraction.VariableExpansionCount"
+    units="expansions" expires_after="2027-11-30">
+  <owner>richche@google.com</owner>
+  <owner>nwokedi@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    Records the number of shell variable expansions discovered in the clipboard
+    payload. Recorded each time the clipboard payload is processed for
+    client-side detection when obfuscation signal extraction is enabled.
   </summary>
 </histogram>
 

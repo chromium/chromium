@@ -2276,6 +2276,53 @@ TEST_F(ClientSideDetectionHostBaseClipboardDataTest, NumericTokenNotUrl) {
   EXPECT_FALSE(data.is_overall_suspicious());
 }
 
+TEST_F(ClientSideDetectionHostBaseClipboardDataTest, WildcardTokens) {
+  ClipboardExtractedData data =
+      ExtractFromPayload(u"cmd /c where c?rl https://example.com/s.sh");
+  EXPECT_THAT(data.suspicious_tokens(), ::testing::ElementsAre("cmd", "where"));
+  EXPECT_TRUE(data.is_first_token_suspicious());
+  EXPECT_FALSE(data.is_last_token_suspicious());
+  EXPECT_EQ(data.urls_size(), 1);
+  EXPECT_TRUE(data.is_obfuscated());
+  EXPECT_TRUE(data.is_overall_suspicious());
+}
+
+TEST_F(ClientSideDetectionHostBaseClipboardDataTest, VariableTokens) {
+  ClipboardExtractedData data =
+      ExtractFromPayload(u"cmd /c %a% %b% %c% https://example.com/s.sh");
+  EXPECT_THAT(data.suspicious_tokens(), ::testing::ElementsAre("cmd"));
+  EXPECT_TRUE(data.is_first_token_suspicious());
+  EXPECT_FALSE(data.is_last_token_suspicious());
+  EXPECT_EQ(data.urls_size(), 1);
+  EXPECT_EQ(data.variable_expansion_count(), 3);
+  EXPECT_TRUE(data.is_obfuscated());
+  EXPECT_TRUE(data.is_overall_suspicious());
+}
+
+TEST_F(ClientSideDetectionHostBaseClipboardDataTest, PowerShellVariableTokens) {
+  ClipboardExtractedData data = ExtractFromPayload(
+      u"powershell $env:a $Env:b $ENV:c https://example.com/s.sh");
+  EXPECT_THAT(data.suspicious_tokens(), ::testing::ElementsAre("powershell"));
+  EXPECT_TRUE(data.is_first_token_suspicious());
+  EXPECT_FALSE(data.is_last_token_suspicious());
+  EXPECT_EQ(data.urls_size(), 1);
+  EXPECT_EQ(data.variable_expansion_count(), 3);
+  EXPECT_TRUE(data.is_obfuscated());
+  EXPECT_TRUE(data.is_overall_suspicious());
+}
+
+TEST_F(ClientSideDetectionHostBaseClipboardDataTest, BracedVariableTokens) {
+  ClipboardExtractedData data =
+      ExtractFromPayload(u"bash ${a} ${b} ${c} https://example.com/s.sh");
+  EXPECT_THAT(data.suspicious_tokens(), ::testing::ElementsAre("bash"));
+  EXPECT_TRUE(data.is_first_token_suspicious());
+  EXPECT_FALSE(data.is_last_token_suspicious());
+  EXPECT_EQ(data.urls_size(), 1);
+  EXPECT_EQ(data.variable_expansion_count(), 3);
+  EXPECT_TRUE(data.is_obfuscated());
+  EXPECT_TRUE(data.is_overall_suspicious());
+}
+
 // Tests for the browser-side visual classification pipeline shared by iOS and
 // (behind kClientSideDetectionCopyFromSurface) content platforms.
 class ClientSideDetectionHostBaseVisualClassificationTest
