@@ -1154,12 +1154,12 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.ClassManagementEnabled" enum="ClassManagementEnabled"
-    expires_after="2026-09-13">
+    expires_after="2027-11-01">
   <owner>zifanzhang@google.com</owner>
   <owner>cros-client-wa@google.com</owner>
   <summary>
-    Tracks the Class Management enabled status for users. Recorded when the user
-    session starts.
+    Tracks the Class Management enabled status for affiliated managed users.
+    Recorded when the user session starts.
   </summary>
 </histogram>
 

@@ -110,7 +110,9 @@ void ClassManagementEnabledMetricsProvider::OnUserSessionStarted(
   CHECK(profile);
 
   // Skip unmanaged and unaffiliated users.
-  if (profile->IsOffTheRecord() || primary_user->IsAffiliated()) {
+  if (profile->IsOffTheRecord() ||
+      !primary_user->is_managed().value_or(false) ||
+      !primary_user->IsAffiliated()) {
     return;
   }
 

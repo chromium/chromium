@@ -4,36 +4,37 @@
 
 #include "chrome/browser/metrics/class_management_enabled_metrics_provider.h"
 
+#include <memory>
 #include <optional>
+#include <string_view>
 
 #include "ash/constants/ash_switches.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
-#include "chrome/browser/ash/login/existing_user_controller.h"
 #include "chrome/browser/ash/login/test/logged_in_user_mixin.h"
-#include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
-#include "chrome/browser/ash/login/wizard_controller.h"
 #include "chrome/browser/ash/policy/core/device_policy_cros_browser_test.h"
 #include "chrome/browser/ash/policy/test_support/embedded_policy_test_server_mixin.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/common/chrome_features.h"
-#include "chrome/test/base/fake_gaia_mixin.h"
-#include "chromeos/ash/components/dbus/session_manager/fake_session_manager_client.h"
-#include "components/account_id/account_id.h"
+#include "chrome/test/base/mixin_based_in_process_browser_test.h"
 #include "components/metrics/metrics_service.h"
-#include "components/policy/core/common/cloud/cloud_policy_constants.h"
-#include "components/policy/core/common/cloud/mock_cloud_policy_store.h"
-#include "components/policy/core/common/cloud/test/policy_builder.h"
 #include "components/policy/proto/cloud_policy.pb.h"
 #include "components/policy/proto/device_management_backend.pb.h"
+#include "components/policy/test_support/embedded_policy_test_server.h"
+#include "components/policy/test_support/policy_storage.h"
+#include "components/session_manager/core/session.h"
+#include "components/session_manager/core/session_manager.h"
+#include "components/user_manager/user.h"
+#include "components/user_manager/user_manager.h"
 #include "content/public/test/browser_test.h"
 
 namespace {
 
 using ClassManagementEnabled =
     ClassManagementEnabledMetricsProvider::ClassManagementEnabled;
-using testing::InvokeWithoutArgs;
 
+constexpr char kAffiliationId[] = "test-affiliation-id";
+constexpr char kDifferentAffiliationId[] = "different-affiliation-id";
 constexpr std::string_view kClassManagementDisabled = "disabled";
 constexpr std::string_view kClassManagementStudent = "student";
 constexpr std::string_view kClassManagementTeacher = "teacher";
@@ -54,17 +55,29 @@ void ProvideHistograms() {
       ->OnDidCreateMetricsLog();
 }
 
+const user_manager::User* GetPrimaryUser() {
+  const session_manager::Session* const primary_session =
+      session_manager::SessionManager::Get()->GetPrimarySession();
+  if (!primary_session) {
+    return nullptr;
+  }
+  return user_manager::UserManager::Get()->FindUser(
+      primary_session->account_id());
+}
+
 class TestCase {
  public:
-  explicit TestCase(std::string_view policy_value,
-                    ClassManagementEnabled segment)
+  TestCase(std::optional<std::string_view> policy_value,
+           ClassManagementEnabled segment)
       : policy_value_(policy_value), segment_(segment) {}
 
   ClassManagementEnabled GetSegment() const { return segment_; }
-  std::string_view GetPolicyValue() const { return policy_value_; }
+  std::optional<std::string_view> GetPolicyValue() const {
+    return policy_value_;
+  }
 
  private:
-  const std::string_view policy_value_;
+  const std::optional<std::string_view> policy_value_;
   const ClassManagementEnabled segment_;
 };
 
@@ -76,9 +89,16 @@ class ClassManagementEnabledMetricsProviderTest
     scoped_feature_list_.InitAndEnableFeature(
         features::kClassManagementEnabledMetricsProvider);
   }
+
   void SetUpInProcessBrowserTestFixture() override {
     policy::DevicePolicyCrosBrowserTest::SetUpInProcessBrowserTestFixture();
-    InitializePolicy();
+    auto device_policy_update = device_state_.RequestDevicePolicyUpdate();
+    device_policy_update->policy_data()->add_device_affiliation_ids(
+        kAffiliationId);
+    logged_in_user_mixin_.GetEmbeddedPolicyTestServerMixin()
+        ->server()
+        ->policy_storage()
+        ->add_device_affiliation_id(kAffiliationId);
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
@@ -86,30 +106,22 @@ class ClassManagementEnabledMetricsProviderTest
     DevicePolicyCrosBrowserTest::SetUpCommandLine(command_line);
   }
 
-  void InitializePolicy() {
-    device_policy()->policy_data().set_public_key_version(1);
-  }
-
-  void SetDevicePolicy() {
-    device_local_account_policy_.SetDefaultSigningKey();
-    device_local_account_policy_.Build();
-    logged_in_user_mixin_.GetEmbeddedPolicyTestServerMixin()
-        ->UpdateExternalPolicy(
-            policy::dm_protocol::kChromePublicAccountPolicyType,
-            FakeGaiaMixin::kEnterpriseUser1,
-            device_local_account_policy_.payload().SerializeAsString());
-    session_manager_client()->set_device_local_account_policy(
-        FakeGaiaMixin::kEnterpriseUser1,
-        device_local_account_policy_.GetBlob());
-  }
-
   void LogInUser() {
-    std::unique_ptr<ash::ScopedUserPolicyUpdate> policy =
-        logged_in_user_mixin_.GetUserPolicyMixin()->RequestPolicyUpdate();
-    policy->policy_payload()
-        ->mutable_subproto1()
-        ->mutable_classmanagementenabled()
-        ->set_value(GetParam().GetPolicyValue());
+    {
+      std::unique_ptr<ash::ScopedUserPolicyUpdate> policy =
+          logged_in_user_mixin_.GetUserPolicyMixin()->RequestPolicyUpdate();
+      policy->policy_data()->add_user_affiliation_ids(kAffiliationId);
+      if (GetParam().GetPolicyValue().has_value()) {
+        policy->policy_payload()
+            ->mutable_subproto1()
+            ->mutable_classmanagementenabled()
+            ->set_value(*GetParam().GetPolicyValue());
+      }
+    }
+    logged_in_user_mixin_.GetEmbeddedPolicyTestServerMixin()
+        ->server()
+        ->policy_storage()
+        ->add_user_affiliation_id(kAffiliationId);
     logged_in_user_mixin_.LogInUser();
   }
 
@@ -122,13 +134,10 @@ class ClassManagementEnabledMetricsProviderTest
   ash::LoggedInUserMixin logged_in_user_mixin_{
       &mixin_host_, /*test_base=*/this, embedded_test_server(),
       ash::LoggedInUserMixin::LogInType::kManaged};
-  policy::UserPolicyBuilder device_local_account_policy_;
 };
 
 IN_PROC_BROWSER_TEST_P(ClassManagementEnabledMetricsProviderTest, Uma) {
   base::HistogramTester histogram_tester;
-
-  SetDevicePolicy();
 
   // Simulate calling ProvideHistograms() prior to logging in.
   ProvideHistograms();
@@ -137,6 +146,11 @@ IN_PROC_BROWSER_TEST_P(ClassManagementEnabledMetricsProviderTest, Uma) {
   histogram_tester.ExpectTotalCount(kHistogramName, 0);
 
   LogInUser();
+
+  const user_manager::User* const primary_user = GetPrimaryUser();
+  ASSERT_TRUE(primary_user);
+  ASSERT_EQ(primary_user->is_managed(), true);
+  ASSERT_TRUE(primary_user->IsAffiliated());
 
   // Simulate calling ProvideHistograms() after logging in.
   ProvideHistograms();
@@ -148,7 +162,111 @@ INSTANTIATE_TEST_SUITE_P(
     All,
     ClassManagementEnabledMetricsProviderTest,
     testing::Values(
+        TestCase(std::nullopt, ClassManagementEnabled::kDisabled),
         TestCase(kClassManagementDisabled, ClassManagementEnabled::kDisabled),
         TestCase(kClassManagementStudent, ClassManagementEnabled::kStudent),
         TestCase(kClassManagementTeacher, ClassManagementEnabled::kTeacher)));
+
+class ClassManagementEnabledMetricsProviderUnaffiliatedTest
+    : public policy::DevicePolicyCrosBrowserTest {
+ protected:
+  ClassManagementEnabledMetricsProviderUnaffiliatedTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kClassManagementEnabledMetricsProvider);
+  }
+
+  void SetUpInProcessBrowserTestFixture() override {
+    policy::DevicePolicyCrosBrowserTest::SetUpInProcessBrowserTestFixture();
+    auto device_policy_update = device_state_.RequestDevicePolicyUpdate();
+    device_policy_update->policy_data()->add_device_affiliation_ids(
+        kAffiliationId);
+    logged_in_user_mixin_.GetEmbeddedPolicyTestServerMixin()
+        ->server()
+        ->policy_storage()
+        ->add_device_affiliation_id(kAffiliationId);
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    command_line->AppendSwitch(ash::switches::kOobeSkipPostLogin);
+    DevicePolicyCrosBrowserTest::SetUpCommandLine(command_line);
+  }
+
+  void LogInUnaffiliatedManagedUser() {
+    {
+      std::unique_ptr<ash::ScopedUserPolicyUpdate> policy =
+          logged_in_user_mixin_.GetUserPolicyMixin()->RequestPolicyUpdate();
+      policy->policy_data()->add_user_affiliation_ids(kDifferentAffiliationId);
+      policy->policy_payload()
+          ->mutable_subproto1()
+          ->mutable_classmanagementenabled()
+          ->set_value(kClassManagementTeacher);
+    }
+    logged_in_user_mixin_.GetEmbeddedPolicyTestServerMixin()
+        ->server()
+        ->policy_storage()
+        ->add_user_affiliation_id(kDifferentAffiliationId);
+    logged_in_user_mixin_.LogInUser();
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  ash::LoggedInUserMixin logged_in_user_mixin_{
+      &mixin_host_, /*test_base=*/this, embedded_test_server(),
+      ash::LoggedInUserMixin::LogInType::kManaged};
+};
+
+IN_PROC_BROWSER_TEST_F(ClassManagementEnabledMetricsProviderUnaffiliatedTest,
+                       SkipsUnaffiliatedManagedUser) {
+  base::HistogramTester histogram_tester;
+
+  LogInUnaffiliatedManagedUser();
+
+  const user_manager::User* const primary_user = GetPrimaryUser();
+  ASSERT_TRUE(primary_user);
+  ASSERT_EQ(primary_user->is_managed(), true);
+  ASSERT_FALSE(primary_user->IsAffiliated());
+
+  ProvideHistograms();
+
+  histogram_tester.ExpectTotalCount(kHistogramName, 0);
+}
+
+class ClassManagementEnabledMetricsProviderConsumerTest
+    : public MixinBasedInProcessBrowserTest {
+ protected:
+  ClassManagementEnabledMetricsProviderConsumerTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kClassManagementEnabledMetricsProvider);
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    command_line->AppendSwitch(ash::switches::kOobeSkipPostLogin);
+    MixinBasedInProcessBrowserTest::SetUpCommandLine(command_line);
+  }
+
+  void LogInConsumerUser() { logged_in_user_mixin_.LogInUser(); }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  ash::LoggedInUserMixin logged_in_user_mixin_{
+      &mixin_host_, /*test_base=*/this, embedded_test_server(),
+      ash::LoggedInUserMixin::LogInType::kConsumer};
+};
+
+IN_PROC_BROWSER_TEST_F(ClassManagementEnabledMetricsProviderConsumerTest,
+                       SkipsUnmanagedConsumerUser) {
+  base::HistogramTester histogram_tester;
+
+  LogInConsumerUser();
+
+  const user_manager::User* const primary_user = GetPrimaryUser();
+  ASSERT_TRUE(primary_user);
+  ASSERT_EQ(primary_user->is_managed(), false);
+  ASSERT_FALSE(primary_user->IsAffiliated());
+
+  ProvideHistograms();
+
+  histogram_tester.ExpectTotalCount(kHistogramName, 0);
+}
+
 }  // namespace
