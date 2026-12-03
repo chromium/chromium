@@ -30,9 +30,16 @@ namespace actor {
 // Controls (`Stop()`, `Pause()`, `TakeOver()`, `Resume()`) always record their
 // call count, check `TaskView::allowed_controls`, and deliver any resulting
 // lifecycle transition asynchronously via `Observer::OnTaskUpdated()`.
+//
+// Observers may invoke async controls (`Stop()`, `Pause()`, `TakeOver()`,
+// `Resume()`) or destroy this model inside an observer callback, but must not
+// call synchronous mutators reentrantly (`base::ObserverList` defaults to
+// non-reentrant iteration).
 class FakeActorTaskUiModel : public ActorTaskUiModel {
  public:
-  // Returns the default controls allowed for `lifecycle`.
+  // Returns the default allowed UI controls for `lifecycle`. Used by
+  // `SetLifecycle()` and async control transitions; `AddTask()` does not fill
+  // `allowed_controls` automatically.
   static Controls DefaultControlsForLifecycle(Lifecycle lifecycle);
 
   FakeActorTaskUiModel();
@@ -48,17 +55,30 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
   void TakeOver(TaskUiId id) override;
   void Resume(TaskUiId id) override;
 
-  // Manual test mutators. Each one updates state and notifies observers
-  // synchronously. All mutators other than `AddTask()` `CHECK` that the target
-  // task exists.
+  // Manual test mutators. Each one updates state, clears `user_request` unless
+  // `lifecycle == Lifecycle::kNeedsUser`, and notifies observers synchronously.
+  // All mutators other than `AddTask()` `CHECK` that the target task exists.
+
+  // Adds `task`. Assigns a unique, non-reused `TaskUiId` if `task.id` is null
+  // (`CHECK`s if an explicit ID is already live), defaults null `start_time`
+  // to `base::Time::Now()` and null worklog timestamps to `task.start_time`,
+  // and does not modify `allowed_controls`.
   TaskUiId AddTask(TaskView task);
+  // Replaces the stored `TaskView` for `task.id`.
   void UpdateTask(const TaskView& task);
+  // Appends a worklog entry, defaulting `std::nullopt` `time` to
+  // `base::Time::Now()`.
   void AppendWorklog(TaskUiId id,
                      std::string text,
                      std::optional<base::Time> time = std::nullopt);
+  // Transitions `id` to `lifecycle`, resets `allowed_controls` via
+  // `DefaultControlsForLifecycle()`, and sets `outcome_code` if provided
+  // (preserving any existing value otherwise).
   void SetLifecycle(TaskUiId id,
                     Lifecycle lifecycle,
                     std::optional<std::string> outcome_code = std::nullopt);
+  // Transitions `id` to `Lifecycle::kNeedsUser` with `request` and
+  // `allowed_controls`.
   void SetUserRequest(TaskUiId id,
                       UserRequest request,
                       Controls allowed_controls);
@@ -83,9 +103,12 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
 
   void ScheduleControl(TaskUiId id, Control control);
   void ApplyControl(TaskUiId id, Control control);
+  // Clears `user_request` whenever `lifecycle != Lifecycle::kNeedsUser` to
+  // match `ActorTaskUiModel::TaskView`'s invariant.
   void NormalizeView(TaskView& view) const;
-  void NotifyTaskUpdated(const TaskView& view);
-  void NotifyTaskRemoved(TaskUiId id);
+  // Takes `snapshot` by value so an observer destroying `this` cannot dangle a
+  // reference into `tasks_`.
+  void NotifyTaskUpdated(TaskView snapshot);
 
   SEQUENCE_CHECKER(sequence_checker_);
 

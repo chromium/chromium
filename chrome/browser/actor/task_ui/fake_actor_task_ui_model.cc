@@ -116,7 +116,7 @@ ActorTaskUiModel::TaskUiId FakeActorTaskUiModel::AddTask(TaskView task) {
   if (task.id.is_null()) {
     do {
       task.id = id_generator_.GenerateNextId();
-    } while (tasks_.contains(task.id) || issued_ids_.contains(task.id));
+    } while (issued_ids_.contains(task.id));
   }
   if (task.start_time.is_null()) {
     task.start_time = base::Time::Now();
@@ -129,11 +129,10 @@ ActorTaskUiModel::TaskUiId FakeActorTaskUiModel::AddTask(TaskView task) {
   NormalizeView(task);
 
   TaskUiId id = task.id;
-  TaskView snapshot = task;
-  auto [_, inserted] = tasks_.emplace(id, std::move(task));
+  auto [it, inserted] = tasks_.emplace(id, std::move(task));
   CHECK(inserted) << "Duplicate TaskUiId: " << id;
   issued_ids_.insert(id);
-  NotifyTaskUpdated(snapshot);
+  NotifyTaskUpdated(it->second);
   return id;
 }
 
@@ -143,8 +142,7 @@ void FakeActorTaskUiModel::UpdateTask(const TaskView& task) {
   CHECK(it != tasks_.end());
   it->second = task;
   NormalizeView(it->second);
-  TaskView snapshot = it->second;
-  NotifyTaskUpdated(snapshot);
+  NotifyTaskUpdated(it->second);
 }
 
 void FakeActorTaskUiModel::AppendWorklog(TaskUiId id,
@@ -155,8 +153,7 @@ void FakeActorTaskUiModel::AppendWorklog(TaskUiId id,
   CHECK(it != tasks_.end());
   it->second.worklog.push_back(
       {time.value_or(base::Time::Now()), std::move(text)});
-  TaskView snapshot = it->second;
-  NotifyTaskUpdated(snapshot);
+  NotifyTaskUpdated(it->second);
 }
 
 void FakeActorTaskUiModel::SetLifecycle(
@@ -172,8 +169,7 @@ void FakeActorTaskUiModel::SetLifecycle(
     it->second.outcome_code = std::move(outcome_code);
   }
   NormalizeView(it->second);
-  TaskView snapshot = it->second;
-  NotifyTaskUpdated(snapshot);
+  NotifyTaskUpdated(it->second);
 }
 
 void FakeActorTaskUiModel::SetUserRequest(TaskUiId id,
@@ -185,8 +181,7 @@ void FakeActorTaskUiModel::SetUserRequest(TaskUiId id,
   it->second.lifecycle = Lifecycle::kNeedsUser;
   it->second.user_request = std::move(request);
   it->second.allowed_controls = allowed_controls;
-  TaskView snapshot = it->second;
-  NotifyTaskUpdated(snapshot);
+  NotifyTaskUpdated(it->second);
 }
 
 void FakeActorTaskUiModel::RemoveTask(TaskUiId id) {
@@ -194,7 +189,7 @@ void FakeActorTaskUiModel::RemoveTask(TaskUiId id) {
   auto it = tasks_.find(id);
   CHECK(it != tasks_.end());
   tasks_.erase(it);
-  NotifyTaskRemoved(id);
+  observers_.Notify(&Observer::OnTaskRemoved, id);
 }
 
 int FakeActorTaskUiModel::stop_call_count(TaskUiId id) const {
@@ -234,6 +229,8 @@ void FakeActorTaskUiModel::ScheduleControl(TaskUiId id, Control control) {
 
 void FakeActorTaskUiModel::ApplyControl(TaskUiId id, Control control) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // Re-check after the post: an earlier queued control (such as `Stop()`) or a
+  // manual mutator may have removed or transitioned the task in the meantime.
   auto it = tasks_.find(id);
   if (it == tasks_.end() || !it->second.allowed_controls.Has(control)) {
     return;
@@ -257,8 +254,7 @@ void FakeActorTaskUiModel::ApplyControl(TaskUiId id, Control control) {
   view.allowed_controls = DefaultControlsForLifecycle(view.lifecycle);
 
   NormalizeView(view);
-  TaskView snapshot = view;
-  NotifyTaskUpdated(snapshot);
+  NotifyTaskUpdated(view);
 }
 
 void FakeActorTaskUiModel::NormalizeView(TaskView& view) const {
@@ -267,14 +263,9 @@ void FakeActorTaskUiModel::NormalizeView(TaskView& view) const {
   }
 }
 
-void FakeActorTaskUiModel::NotifyTaskUpdated(const TaskView& view) {
+void FakeActorTaskUiModel::NotifyTaskUpdated(TaskView snapshot) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  observers_.Notify(&Observer::OnTaskUpdated, view);
-}
-
-void FakeActorTaskUiModel::NotifyTaskRemoved(TaskUiId id) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  observers_.Notify(&Observer::OnTaskRemoved, id);
+  observers_.Notify(&Observer::OnTaskUpdated, snapshot);
 }
 
 }  // namespace actor

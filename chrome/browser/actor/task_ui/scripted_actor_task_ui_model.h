@@ -13,8 +13,6 @@
 #include <string_view>
 #include <vector>
 
-#include "base/containers/flat_set.h"
-#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
@@ -44,49 +42,40 @@ inline constexpr char kActorTaskUiFakeScenarioSwitch[] =
 // reentrantly during a callback.
 class ScriptedActorTaskUiModel : public ActorTaskUiModel {
  public:
-  // Controls when a scenario begins playing its tasks and timers.
+  // Controls when a constructor-loaded scenario begins playing its tasks and
+  // timers.
   enum class StartMode {
-    // Starts tasks and timers immediately when constructed or when
-    // `StartScenario()` is called.
+    // Starts tasks and timers immediately during construction.
     kImmediate,
-    // Holds the scenario until an observer is attached so short scenarios do
-    // not finish before a UI surface opens. When the first `AddObserver()`
-    // arrives, playback is posted on the current sequence so `AddObserver()`
-    // never fires observer callbacks synchronously. If an observer is already
-    // attached when `StartScenario()` runs, playback starts immediately.
+    // Holds the scenario until the first `AddObserver()` call so short
+    // scenarios do not finish before a UI surface opens. Playback is posted on
+    // the current sequence so `AddObserver()` never fires observer callbacks
+    // synchronously.
     kOnFirstObserver,
   };
 
   // One scripted mutation on a task. `delay` is measured from the previous step
-  // (or from task creation for the first step).
+  // (or from task creation for the first step). Steps that enter `kPaused`,
+  // `kNeedsUser`, or `kUserInControl` suspend playback until `Resume()` runs.
   struct Step {
     enum class Type {
       kSetLifecycle,
       kAppendWorklog,
       kSetUserRequest,
-      kRemoveTask,
     };
 
-    // Sets `lifecycle`, optional `phase`, optional `outcome_code`, and optional
-    // `allowed_controls`. When `wait_for_resume` is `std::nullopt`, defaults to
-    // true for `kPaused`, `kNeedsUser`, and `kUserInControl`, and false
-    // otherwise.
-    static Step SetLifecycle(
-        Lifecycle lifecycle,
-        base::TimeDelta delay = base::TimeDelta(),
-        std::optional<std::string> phase = std::nullopt,
-        std::optional<std::string> outcome_code = std::nullopt,
-        std::optional<Controls> allowed_controls = std::nullopt,
-        std::optional<bool> wait_for_resume = std::nullopt);
+    static Step SetLifecycle(Lifecycle lifecycle,
+                             base::TimeDelta delay = base::TimeDelta(),
+                             std::optional<std::string> phase = std::nullopt);
+    static Step Finish(Lifecycle lifecycle,
+                       std::string outcome_code,
+                       base::TimeDelta delay = base::TimeDelta());
     static Step AppendWorklog(std::string text,
-                              base::TimeDelta delay = base::TimeDelta(),
-                              bool wait_for_resume = false);
+                              base::TimeDelta delay = base::TimeDelta());
     static Step RequestUser(UserRequest::Kind kind,
                             std::string message,
                             Controls allowed_controls,
-                            base::TimeDelta delay = base::TimeDelta(),
-                            bool wait_for_resume = true);
-    static Step RemoveTask(base::TimeDelta delay = base::TimeDelta());
+                            base::TimeDelta delay = base::TimeDelta());
 
     Step();
     Step(const Step&);
@@ -100,12 +89,9 @@ class ScriptedActorTaskUiModel : public ActorTaskUiModel {
     Lifecycle lifecycle = Lifecycle::kRunning;
     std::optional<std::string> phase;
     std::optional<std::string> outcome_code;
-    std::optional<Controls> allowed_controls;
+    Controls allowed_controls;
     std::string worklog_text;
     std::optional<UserRequest> user_request;
-    // When true, the task's script pauses after applying this step until
-    // `Resume()` runs.
-    bool wait_for_resume = false;
   };
 
   // Script for a single task within a scenario.
@@ -121,9 +107,6 @@ class ScriptedActorTaskUiModel : public ActorTaskUiModel {
     // unique `TaskUiId`. If `start_time` is null, the model uses
     // `base::Time::Now()`.
     TaskView initial_task;
-    // Delay before adding the task after playback begins. Zero adds the task
-    // immediately; a positive delay adds it in a posted task.
-    base::TimeDelta start_delay;
     std::vector<Step> steps;
   };
 
@@ -144,13 +127,12 @@ class ScriptedActorTaskUiModel : public ActorTaskUiModel {
   ~ScriptedActorTaskUiModel() override;
 
   // Replaces any current tasks, pending scripts, and in-flight controls with
-  // `scenario`. Existing tasks trigger `OnTaskRemoved()`.
-  void StartScenario(Scenario scenario,
-                     StartMode start_mode = StartMode::kImmediate);
-  // Starts the named scenario. Returns false and leaves the model unchanged if
-  // `name` is unknown.
-  bool StartNamedScenario(std::string_view name,
-                          StartMode start_mode = StartMode::kImmediate);
+  // `scenario`, starting playback immediately. Existing tasks trigger
+  // `OnTaskRemoved()`.
+  void StartScenario(Scenario scenario);
+  // Starts the named scenario immediately. Returns false and leaves the model
+  // unchanged if `name` is unknown.
+  bool StartNamedScenario(std::string_view name);
 
   // ActorTaskUiModel:
   std::vector<TaskView> GetTasks() const override;
@@ -161,12 +143,6 @@ class ScriptedActorTaskUiModel : public ActorTaskUiModel {
   void Pause(TaskUiId id) override;
   void TakeOver(TaskUiId id) override;
   void Resume(TaskUiId id) override;
-
-  // Per-task control invocation counts, matching `FakeActorTaskUiModel`.
-  int stop_call_count(TaskUiId id) const;
-  int pause_call_count(TaskUiId id) const;
-  int take_over_call_count(TaskUiId id) const;
-  int resume_call_count(TaskUiId id) const;
 
  private:
   // Per-task playback state for an active `TaskScript`.
@@ -184,17 +160,8 @@ class ScriptedActorTaskUiModel : public ActorTaskUiModel {
     bool waiting_for_resume = false;
   };
 
-  // Per-task invocation counts for the four control methods.
-  struct ControlCounts {
-    int stop = 0;
-    int pause = 0;
-    int take_over = 0;
-    int resume = 0;
-  };
-
   void BeginScenario(Scenario scenario);
   void AddScriptedTask(TaskView initial_task, std::vector<Step> steps);
-  void StartDelayedTask(TaskScript script);
   void ScheduleNextStep(TaskUiId id);
   void RunNextStep(TaskUiId id, uint64_t generation);
   void ScheduleControl(TaskUiId id, Control control);
@@ -203,16 +170,12 @@ class ScriptedActorTaskUiModel : public ActorTaskUiModel {
   SEQUENCE_CHECKER(sequence_checker_);
 
   FakeActorTaskUiModel fake_ GUARDED_BY_CONTEXT(sequence_checker_);
-  base::flat_set<raw_ptr<Observer>> active_observers_
-      GUARDED_BY_CONTEXT(sequence_checker_);
   std::optional<Scenario> pending_scenario_
       GUARDED_BY_CONTEXT(sequence_checker_);
   std::map<TaskUiId, ScriptState> scripts_
       GUARDED_BY_CONTEXT(sequence_checker_);
-  std::map<TaskUiId, ControlCounts> control_counts_
-      GUARDED_BY_CONTEXT(sequence_checker_);
 
-  // Invalidated by `StartScenario()` to drop delayed task starts, delayed
+  // Invalidated by `StartScenario()` to drop deferred scenario starts, delayed
   // steps, and in-flight controls from any previous scenario.
   base::WeakPtrFactory<ScriptedActorTaskUiModel> scenario_weak_factory_{this};
 };

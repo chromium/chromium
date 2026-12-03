@@ -54,7 +54,7 @@ class DestroyOnUpdateObserver : public ActorTaskUiModel::Observer {
   int update_count = 0;
 
  private:
-  raw_ref<std::unique_ptr<ScriptedActorTaskUiModel>> model_;
+  const raw_ref<std::unique_ptr<ScriptedActorTaskUiModel>> model_;
 };
 
 class ScriptedActorTaskUiModelTest : public testing::Test {
@@ -86,7 +86,6 @@ TEST_F(ScriptedActorTaskUiModelTest, StopCancelsTaskAndStopsScript) {
   ASSERT_EQ(observer.updated.size(), 1u);
   EXPECT_EQ(observer.updated[0].lifecycle, Lifecycle::kCancelled);
   EXPECT_TRUE(observer.updated[0].worklog.empty());
-  EXPECT_EQ(model.stop_call_count(id), 1);
 }
 
 TEST_F(ScriptedActorTaskUiModelTest, PauseAndResumeSuspendAndContinueScript) {
@@ -96,8 +95,7 @@ TEST_F(ScriptedActorTaskUiModelTest, PauseAndResumeSuspendAndContinueScript) {
       FakeActorTaskUiModel::DefaultControlsForLifecycle(Lifecycle::kRunning);
   script.steps = {
       Step::AppendWorklog("Step 1", base::Seconds(2)),
-      Step::SetLifecycle(Lifecycle::kSucceeded, base::Seconds(2), std::nullopt,
-                         "ok"),
+      Step::Finish(Lifecycle::kSucceeded, "ok", base::Seconds(2)),
   };
 
   ScriptedActorTaskUiModel model({std::move(script)});
@@ -108,7 +106,6 @@ TEST_F(ScriptedActorTaskUiModelTest, PauseAndResumeSuspendAndContinueScript) {
   model.Pause(id);
   task_environment_.FastForwardBy(base::TimeDelta());
   ASSERT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kPaused);
-  EXPECT_EQ(model.pause_call_count(id), 1);
 
   // Script stays suspended while paused.
   task_environment_.FastForwardBy(base::Seconds(10));
@@ -119,7 +116,6 @@ TEST_F(ScriptedActorTaskUiModelTest, PauseAndResumeSuspendAndContinueScript) {
   model.Resume(id);
   task_environment_.FastForwardBy(base::TimeDelta());
   ASSERT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kRunning);
-  EXPECT_EQ(model.resume_call_count(id), 1);
 
   task_environment_.FastForwardBy(base::Seconds(5));
   EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kSucceeded);
@@ -154,7 +150,6 @@ TEST_F(ScriptedActorTaskUiModelTest,
   model.TakeOver(id);
   task_environment_.FastForwardBy(base::TimeDelta());
   ASSERT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kUserInControl);
-  EXPECT_EQ(model.take_over_call_count(id), 1);
   EXPECT_FALSE(model.GetTask(id)->user_request.has_value());
 
   model.Resume(id);
@@ -169,8 +164,7 @@ TEST_F(ScriptedActorTaskUiModelTest, ScriptedPauseStepWaitsForResume) {
       FakeActorTaskUiModel::DefaultControlsForLifecycle(Lifecycle::kRunning);
   script.steps = {
       Step::SetLifecycle(Lifecycle::kPaused, base::Seconds(1)),
-      Step::SetLifecycle(Lifecycle::kSucceeded, base::Seconds(1), std::nullopt,
-                         "ok"),
+      Step::Finish(Lifecycle::kSucceeded, "ok", base::Seconds(1)),
   };
 
   ScriptedActorTaskUiModel model({std::move(script)});
@@ -188,14 +182,13 @@ TEST_F(ScriptedActorTaskUiModelTest, ScriptedPauseStepWaitsForResume) {
   EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kSucceeded);
 }
 
-TEST_F(ScriptedActorTaskUiModelTest, ScriptTimingAndDelayedTaskStart) {
+TEST_F(ScriptedActorTaskUiModelTest, ScriptStepTiming) {
   TaskScript script;
-  script.start_delay = base::Seconds(2);
-  script.initial_task.caller_id = "delayed";
+  script.initial_task.caller_id = "timed";
   script.initial_task.lifecycle = Lifecycle::kStarting;
   script.steps = {
       Step::SetLifecycle(Lifecycle::kRunning, base::Seconds(1), "phase_1"),
-      Step::RemoveTask(base::Seconds(1)),
+      Step::Finish(Lifecycle::kSucceeded, "ok", base::Seconds(1)),
   };
 
   ScriptedActorTaskUiModel model;
@@ -205,9 +198,6 @@ TEST_F(ScriptedActorTaskUiModelTest, ScriptTimingAndDelayedTaskStart) {
   observation.Observe(&model);
 
   model.StartScenario({std::move(script)});
-  EXPECT_TRUE(model.GetTasks().empty());
-
-  task_environment_.FastForwardBy(base::Seconds(2));
   ASSERT_EQ(observer.updated.size(), 1u);
   TaskUiId id = observer.updated[0].id;
   EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kStarting);
@@ -217,8 +207,8 @@ TEST_F(ScriptedActorTaskUiModelTest, ScriptTimingAndDelayedTaskStart) {
   EXPECT_EQ(model.GetTask(id)->phase, "phase_1");
 
   task_environment_.FastForwardBy(base::Seconds(1));
-  EXPECT_FALSE(model.GetTask(id).has_value());
-  EXPECT_THAT(observer.removed, testing::ElementsAre(id));
+  EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kSucceeded);
+  EXPECT_EQ(model.GetTask(id)->outcome_code, "ok");
 }
 
 TEST_F(ScriptedActorTaskUiModelTest, StartModeOnFirstObserverDefersPlayback) {
@@ -251,54 +241,28 @@ TEST_F(ScriptedActorTaskUiModelTest, StartModeOnFirstObserverDefersPlayback) {
 }
 
 TEST_F(ScriptedActorTaskUiModelTest,
-       StartModeOnFirstObserverStartsImmediatelyWhenObserverAlreadyAttached) {
-  ScriptedActorTaskUiModel model;
-  RecordingObserver observer;
-  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
-      observation(&observer);
-  observation.Observe(&model);
-
-  model.StartScenario(*ScriptedActorTaskUiModel::GetScenario("success"),
-                      StartMode::kOnFirstObserver);
-
-  ASSERT_EQ(observer.updated.size(), 1u);
-  EXPECT_EQ(observer.updated[0].lifecycle, Lifecycle::kStarting);
-
-  task_environment_.FastForwardBy(base::Seconds(10));
-  ASSERT_EQ(model.GetTasks().size(), 1u);
-  EXPECT_EQ(model.GetTasks()[0].lifecycle, Lifecycle::kSucceeded);
-}
-
-TEST_F(ScriptedActorTaskUiModelTest,
-       StartScenarioCancelsPendingStartsStepsAndQueuedControls) {
+       StartScenarioCancelsPendingStepsAndQueuedControls) {
   constexpr TaskUiId kExplicitId(42);
 
-  TaskScript first_immediate;
-  first_immediate.initial_task.id = kExplicitId;
-  first_immediate.initial_task.lifecycle = Lifecycle::kRunning;
-  first_immediate.initial_task.allowed_controls =
+  TaskScript first_script;
+  first_script.initial_task.id = kExplicitId;
+  first_script.initial_task.lifecycle = Lifecycle::kRunning;
+  first_script.initial_task.allowed_controls =
       FakeActorTaskUiModel::DefaultControlsForLifecycle(Lifecycle::kRunning);
-  first_immediate.steps = {
+  first_script.steps = {
       Step::AppendWorklog("Stale step", base::Seconds(2)),
   };
 
-  TaskScript first_delayed;
-  first_delayed.start_delay = base::Seconds(2);
-  first_delayed.initial_task.caller_id = "stale_delayed";
-
   ScriptedActorTaskUiModel model;
   RecordingObserver observer;
   base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
       observation(&observer);
   observation.Observe(&model);
 
-  ScriptedActorTaskUiModel::Scenario first_scenario;
-  first_scenario.push_back(std::move(first_immediate));
-  first_scenario.push_back(std::move(first_delayed));
-  model.StartScenario(std::move(first_scenario));
+  model.StartScenario({std::move(first_script)});
 
-  // Queue a Stop() on kExplicitId, then replace the scenario with a new task
-  // reusing kExplicitId before the queued Stop(), delayed task, or step runs.
+  // Queue a `Stop()` on `kExplicitId`, then replace the scenario with a new
+  // task reusing `kExplicitId` before the queued `Stop()` or step runs.
   model.Stop(kExplicitId);
 
   TaskScript second_script;
@@ -317,8 +281,7 @@ TEST_F(ScriptedActorTaskUiModelTest,
   EXPECT_EQ(model.GetTasks()[0].caller_id, "fresh");
   EXPECT_EQ(model.GetTasks()[0].lifecycle, Lifecycle::kRunning);
   EXPECT_TRUE(model.GetTasks()[0].worklog.empty());
-  // Only the two added tasks were reported: no stale step, Stop(), or delayed
-  // task ran.
+  // Only the two added tasks were reported: no stale step or `Stop()` ran.
   EXPECT_THAT(
       observer.updated,
       testing::ElementsAre(testing::Field(&TaskView::caller_id, std::string()),
@@ -362,8 +325,7 @@ TEST_F(ScriptedActorTaskUiModelTest, DestroyModelInsideResumeCallbackIsSafe) {
   DestroyOnUpdateObserver destroying_observer(model);
   RecordingObserver second_observer;
   model->StartScenario({std::move(script)});
-  // Observe after the task is added, so the first update comes from the
-  // scenario.
+  // Observe after the task is added, so the first update comes from `Resume()`.
   model->AddObserver(&destroying_observer);
   model->AddObserver(&second_observer);
 
@@ -409,14 +371,41 @@ TEST_F(ScriptedActorTaskUiModelTest, StartFailedTransitionsDirectlyToFailed) {
 }
 
 TEST_F(ScriptedActorTaskUiModelTest, AllNamedScenariosRunToTerminalStates) {
+  struct ExpectedTaskOutcome {
+    Lifecycle lifecycle;
+    std::string_view outcome_code;
+  };
+  struct ExpectedScenario {
+    std::string_view name;
+    std::vector<ExpectedTaskOutcome> outcomes;
+  };
+  const std::vector<ExpectedScenario> kExpected = {
+      {"success", {{Lifecycle::kSucceeded, "ok"}}},
+      {"sign-in", {{Lifecycle::kSucceeded, "ok"}}},
+      {"confirmation", {{Lifecycle::kSucceeded, "ok"}}},
+      {"reply", {{Lifecycle::kSucceeded, "ok"}}},
+      {"act-on-page", {{Lifecycle::kSucceeded, "ok"}}},
+      {"failure", {{Lifecycle::kFailed, "action_failed"}}},
+      {"start-failed", {{Lifecycle::kFailed, "start_failed"}}},
+      {"cancelled", {{Lifecycle::kCancelled, "cancelled"}}},
+      {"multi-task",
+       {
+           {Lifecycle::kSucceeded, "ok"},
+           {Lifecycle::kFailed, "action_failed"},
+           {Lifecycle::kSucceeded, "ok"},
+           {Lifecycle::kSucceeded, "ok"},
+           {Lifecycle::kSucceeded, "ok"},
+       }},
+  };
+
   std::vector<std::string_view> names =
       ScriptedActorTaskUiModel::GetScenarioNames();
-  ASSERT_FALSE(names.empty());
+  ASSERT_EQ(names.size(), kExpected.size());
 
-  for (std::string_view name : names) {
-    SCOPED_TRACE(name);
+  for (const ExpectedScenario& expected : kExpected) {
+    SCOPED_TRACE(expected.name);
     ScriptedActorTaskUiModel model;
-    ASSERT_TRUE(model.StartNamedScenario(name));
+    ASSERT_TRUE(model.StartNamedScenario(expected.name));
     ASSERT_FALSE(model.GetTasks().empty());
 
     // Advance time and resume any task that pauses or waits for user input.
@@ -430,14 +419,19 @@ TEST_F(ScriptedActorTaskUiModelTest, AllNamedScenariosRunToTerminalStates) {
       task_environment_.FastForwardBy(base::TimeDelta());
     }
 
-    for (const TaskView& task : model.GetTasks()) {
-      EXPECT_TRUE(task.lifecycle == Lifecycle::kSucceeded ||
-                  task.lifecycle == Lifecycle::kFailed ||
-                  task.lifecycle == Lifecycle::kCancelled)
-          << "Scenario " << name << " did not reach a terminal state";
+    std::vector<TaskView> tasks = model.GetTasks();
+    ASSERT_EQ(tasks.size(), expected.outcomes.size());
+    std::vector<std::pair<Lifecycle, std::optional<std::string>>> actual;
+    std::vector<std::pair<Lifecycle, std::optional<std::string>>> want;
+    for (const TaskView& task : tasks) {
       EXPECT_TRUE(task.allowed_controls.empty());
       EXPECT_FALSE(task.user_request.has_value());
+      actual.emplace_back(task.lifecycle, task.outcome_code);
     }
+    for (const ExpectedTaskOutcome& outcome : expected.outcomes) {
+      want.emplace_back(outcome.lifecycle, std::string(outcome.outcome_code));
+    }
+    EXPECT_THAT(actual, testing::UnorderedElementsAreArray(want));
   }
 }
 
