@@ -1,7 +1,7 @@
 Name: Devtools-Frontend
 URL: https://chromium.googlesource.com/devtools/devtools-frontend
 Version: N/A
-Revision: db44420debef5b9a3cab84e76bfe9021a6eb29ff
+Revision: f2332c9b2aa9620c3254cb82f3b220da7edd41a5
 Update Mechanism: Autoroll
 License: BSD-3-Clause
 License File: src/LICENSE
