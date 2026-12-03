@@ -163,7 +163,48 @@ void AddSerializedNavigationEntries(
   }
 }
 
-// Maps LiveTabs for saved groups that bypassed AddRestoredTab.
+// Collects LiveTabs in `context` grouped by their local TabGroupId.
+std::map<tab_groups::TabGroupId, std::vector<LiveTab*>> CollectContextGroupTabs(
+    LiveTabContext* context) {
+  std::map<tab_groups::TabGroupId, std::vector<LiveTab*>> context_group_tabs;
+  for (int i = 0; i < context->GetTabCount(); ++i) {
+    if (std::optional<tab_groups::TabGroupId> tab_group =
+            context->GetTabGroupForTab(i)) {
+      context_group_tabs[*tab_group].push_back(context->GetLiveTabAt(i));
+    }
+  }
+  return context_group_tabs;
+}
+
+// Maps each tab in `expected_tabs` to its restored LiveTab for a saved group
+// that bypassed AddRestoredTab, when the restored group size matches.
+template <typename TabPtr>
+void MapSavedGroupTabsFromContext(
+    LiveTabContext* context,
+    const std::optional<base::Uuid>& saved_group_id,
+    const std::vector<TabPtr>& expected_tabs,
+    const std::map<tab_groups::TabGroupId, std::vector<LiveTab*>>&
+        context_group_tabs,
+    std::map<SessionID, LiveTab*>& restored_tab_map) {
+  if (!saved_group_id.has_value()) {
+    return;
+  }
+  std::optional<tab_groups::TabGroupId> target_group =
+      context->GetGroupIdForSavedGroup(*saved_group_id);
+  if (!target_group.has_value()) {
+    return;
+  }
+  auto group_tabs_it = context_group_tabs.find(*target_group);
+  if (group_tabs_it == context_group_tabs.end() ||
+      group_tabs_it->second.size() != expected_tabs.size()) {
+    return;
+  }
+  for (size_t i = 0; i < expected_tabs.size(); ++i) {
+    restored_tab_map[expected_tabs[i]->id] = group_tabs_it->second[i];
+  }
+}
+
+// Maps LiveTabs for saved groups in a window that bypassed AddRestoredTab.
 void MapSavedGroupTabsToLiveTabs(
     LiveTabContext* context,
     const std::map<tab_groups::TabGroupId, std::unique_ptr<tab_restore::Group>>&
@@ -171,42 +212,13 @@ void MapSavedGroupTabsToLiveTabs(
     const std::map<tab_groups::TabGroupId, std::vector<tab_restore::Tab*>>&
         tabs_by_group,
     std::map<SessionID, LiveTab*>& restored_tab_map) {
-  // Map each local tab group ID to its corresponding vector of LiveTabs.
-  std::map<tab_groups::TabGroupId, std::vector<LiveTab*>> context_group_tabs;
-  for (int i = 0; i < context->GetTabCount(); ++i) {
-    std::optional<tab_groups::TabGroupId> tab_group =
-        context->GetTabGroupForTab(i);
-    if (tab_group.has_value()) {
-      context_group_tabs[tab_group.value()].push_back(context->GetLiveTabAt(i));
-    }
-  }
-
-  // For each saved group in the window, find its mapped LiveTabs and populate
-  // the restored_tab_map mapping.
+  const auto context_group_tabs = CollectContextGroupTabs(context);
   for (const auto& [group_id, group_ptr] : window_groups) {
-    if (!group_ptr->saved_group_id.has_value()) {
-      continue;
-    }
-
-    std::optional<tab_groups::TabGroupId> target_group =
-        context->GetGroupIdForSavedGroup(group_ptr->saved_group_id.value());
-    if (!target_group.has_value()) {
-      continue;
-    }
-
-    auto group_tabs_it = context_group_tabs.find(target_group.value());
-    if (group_tabs_it == context_group_tabs.end()) {
-      continue;
-    }
-    const std::vector<LiveTab*>& local_group_live_tabs = group_tabs_it->second;
-
     auto it = tabs_by_group.find(group_id);
-    if (it != tabs_by_group.end() &&
-        local_group_live_tabs.size() == it->second.size()) {
-      const std::vector<tab_restore::Tab*>& group_window_tabs = it->second;
-      for (size_t i = 0; i < group_window_tabs.size(); ++i) {
-        restored_tab_map[group_window_tabs[i]->id] = local_group_live_tabs[i];
-      }
+    if (it != tabs_by_group.end()) {
+      MapSavedGroupTabsFromContext(context, group_ptr->saved_group_id,
+                                   it->second, context_group_tabs,
+                                   restored_tab_map);
     }
   }
 }
@@ -1251,22 +1263,9 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
         // Because saved tab groups handle the restore process, we need to
         // retrieve the LiveTab pointers from the local tab group.
         if (restored_tab_map.empty() && group.saved_group_id.has_value()) {
-          std::optional<tab_groups::TabGroupId> target_group =
-              context->GetGroupIdForSavedGroup(group.saved_group_id.value());
-          if (target_group.has_value()) {
-            std::vector<LiveTab*> local_group_live_tabs;
-            for (int i = 0; i < context->GetTabCount(); ++i) {
-              if (context->GetTabGroupForTab(i) == target_group) {
-                local_group_live_tabs.push_back(context->GetLiveTabAt(i));
-              }
-            }
-
-            if (local_group_live_tabs.size() == group.tabs.size()) {
-              for (size_t i = 0; i < group.tabs.size(); ++i) {
-                restored_tab_map[group.tabs[i]->id] = local_group_live_tabs[i];
-              }
-            }
-          }
+          MapSavedGroupTabsFromContext(
+              context, group.saved_group_id, group.tabs,
+              CollectContextGroupTabs(context), restored_tab_map);
         }
 
         ReconstructSplits(context, reconstruct_split_tabs, restored_tab_map);
