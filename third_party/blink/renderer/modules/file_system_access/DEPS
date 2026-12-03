@@ -10,3 +10,10 @@ include_rules = [
   "+third_party/blink/renderer/modules/buckets/storage_bucket.h",
   "+third_party/blink/renderer/modules/buckets/storage_bucket_manager.h",
 ]
+
+specific_include_rules = {
+  "file_system_sync_access_handle_test.cc": [
+    "+base/files/file_path.h",
+    "+base/files/scoped_temp_dir.h",
+  ],
+}

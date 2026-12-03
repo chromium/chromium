@@ -30,7 +30,7 @@ class FileSystemAccessFileDelegate
   static MODULES_EXPORT FileSystemAccessFileDelegate* Create(
       ExecutionContext* context,
       mojom::blink::FileSystemAccessRegularFilePtr regular_file);
-  static FileSystemAccessFileDelegate* CreateForIncognito(
+  static MODULES_EXPORT FileSystemAccessFileDelegate* CreateForIncognito(
       ExecutionContext* context,
       mojo::PendingRemote<mojom::blink::FileSystemAccessFileDelegateHost>
           incognito_file_remote);

@@ -12,12 +12,13 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_typedefs.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/modules/file_system_access/file_system_access_file_delegate.h"
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
 
 namespace blink {
 
-class FileSystemSyncAccessHandle final : public ScriptWrappable {
+class MODULES_EXPORT FileSystemSyncAccessHandle final : public ScriptWrappable {
   DEFINE_WRAPPERTYPEINFO();
 
  public:
@@ -55,6 +56,13 @@ class FileSystemSyncAccessHandle final : public ScriptWrappable {
 
  private:
   FileSystemAccessFileDelegate* file_delegate() { return file_delegate_.Get(); }
+
+  // Returns true once `close()` was called or the execution context was
+  // destroyed. Context destruction resets `access_handle_remote_` and the file
+  // delegate's Mojo remotes, but script can keep running for a short time
+  // afterwards (for example when a frozen worker is terminated), so every
+  // method must check this before using the file delegate.
+  bool IsClosed() const;
 
   SEQUENCE_CHECKER(sequence_checker_);
 

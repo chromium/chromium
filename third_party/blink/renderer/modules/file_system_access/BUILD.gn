@@ -58,6 +58,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "file_system_access_regular_file_delegate_test.cc",
+    "file_system_sync_access_handle_test.cc",
     "global_file_system_access_test.cc",
   ]
 
@@ -69,6 +70,7 @@ source_set("unit_tests") {
 
   deps = [
     "//testing/gtest",
+    "//third_party/blink/renderer/controller:blink_bindings_test_sources",
     "//third_party/blink/renderer/core:unit_test_support",
     "//third_party/blink/renderer/modules",
     "//third_party/blink/renderer/platform",

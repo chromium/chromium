@@ -36,9 +36,13 @@ void FileSystemSyncAccessHandle::Trace(Visitor* visitor) const {
   visitor->Trace(access_handle_remote_);
 }
 
+bool FileSystemSyncAccessHandle::IsClosed() const {
+  return is_closed_ || !access_handle_remote_.is_bound();
+}
+
 void FileSystemSyncAccessHandle::close() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (is_closed_ || !access_handle_remote_.is_bound()) {
+  if (IsClosed()) {
     // close() is idempotent.
     return;
   }
@@ -52,7 +56,7 @@ void FileSystemSyncAccessHandle::close() {
 
 void FileSystemSyncAccessHandle::flush(ExceptionState& exception_state) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (is_closed_) {
+  if (IsClosed()) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
                                       "The file was already closed");
     return;
@@ -77,7 +81,7 @@ void FileSystemSyncAccessHandle::flush(ExceptionState& exception_state) {
 
 uint64_t FileSystemSyncAccessHandle::getSize(ExceptionState& exception_state) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (is_closed_) {
+  if (IsClosed()) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
                                       "The file was already closed");
     return 0;
@@ -98,7 +102,7 @@ uint64_t FileSystemSyncAccessHandle::getSize(ExceptionState& exception_state) {
 void FileSystemSyncAccessHandle::truncate(uint64_t size,
                                           ExceptionState& exception_state) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (is_closed_) {
+  if (IsClosed()) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
                                       "The file was already closed");
     return;
@@ -138,7 +142,7 @@ uint64_t FileSystemSyncAccessHandle::read(V8AllowSharedBufferSource* buffer,
                                           ExceptionState& exception_state) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  if (!file_delegate()->IsValid() || is_closed_) {
+  if (IsClosed() || !file_delegate()->IsValid()) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
                                       "The access handle was already closed");
     return 0;
@@ -173,7 +177,7 @@ uint64_t FileSystemSyncAccessHandle::write(base::span<const uint8_t> buffer,
                                            ExceptionState& exception_state) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  if (!file_delegate()->IsValid() || is_closed_) {
+  if (IsClosed() || !file_delegate()->IsValid()) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
                                       "The access handle was already closed");
     return 0;
