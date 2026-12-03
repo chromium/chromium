@@ -5,8 +5,10 @@
 
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "base/containers/heap_array.h"
 #include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/sequenced_task_runner.h"
@@ -251,7 +253,13 @@ void MockConsumer::OnObservableEvents(
 
 void MockConsumer::WaitForAllDataSourcesStarted() {
   base::RunLoop on_started;
-  on_started_runloop_ = &on_started;
+  // `-Wlifetime-safety` sees this as potentially dangling; it has no
+  // way of proving that `on_started_runloop_` is reset to `nullptr`
+  // after use (outside this function). Use `AutoReset` to codify the
+  // expectation that `on_started` cannot be smuggled beyond its
+  // lifetime.
+  base::AutoReset<raw_ptr<base::RunLoop>> reset_on_started(&on_started_runloop_,
+                                                           &on_started);
   CheckForAllDataSourcesStarted();
   if (on_started_runloop_) {
     on_started_runloop_->Run();
@@ -260,7 +268,13 @@ void MockConsumer::WaitForAllDataSourcesStarted() {
 
 void MockConsumer::WaitForAllDataSourcesStopped() {
   base::RunLoop on_stopped;
-  on_stopped_runloop_ = &on_stopped;
+  // `-Wlifetime-safety` sees this as potentially dangling; it has no
+  // way of proving that `on_stopped_runloop_` is reset to `nullptr`
+  // after use (outside this function). Use `AutoReset` to codify the
+  // expectation that `on_stopped` cannot be smuggled beyond its
+  // lifetime.
+  base::AutoReset<raw_ptr<base::RunLoop>> reset_on_stopped(&on_stopped_runloop_,
+                                                           &on_stopped);
   CheckForAllDataSourcesStopped();
   if (on_stopped_runloop_) {
     on_stopped_runloop_->Run();
