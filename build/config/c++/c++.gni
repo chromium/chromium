@@ -106,7 +106,11 @@ declare_args() {
       use_cxx23 &&
       # TODO: crbug.com/440481921 - Fix conflicting function types when enabling
       # fuzzer & coverage with modules.
-      !(use_clang_coverage && use_libfuzzer)
+      !(use_clang_coverage && use_libfuzzer) &&
+      # HWASan enables +tagged-globals via default_sanitizer_flags, so targets
+      # that opt out of default_sanitizer_flags fail to import PCMs compiled
+      # with HWASan (crbug.com/591927119).
+      !is_hwasan
 }
 
 assert(
