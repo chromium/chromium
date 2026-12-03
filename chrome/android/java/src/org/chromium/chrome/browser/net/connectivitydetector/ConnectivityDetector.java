@@ -210,6 +210,7 @@ public class ConnectivityDetector implements NetworkChangeNotifier.ConnectionTyp
                         "cannot report the connectivity state."
                       data: "None."
                       destination: GOOGLE_OWNED_SERVICE
+                      legacy_api_url: "https://www.google.com/generate_204"
                       internal {
                         contacts {
                           email: "offline-dev@chromium.org"
