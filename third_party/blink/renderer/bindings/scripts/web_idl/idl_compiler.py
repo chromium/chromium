@@ -920,6 +920,25 @@ class IdlCompiler(object):
                         ExtendedAttribute(key='Affects', values=affects_value)
                     )
 
+                # [V8Intrinsic=] cannot be used on overloaded operations.
+                v8_intrinsic_values = [
+                    overload.extended_attributes.value_of('V8Intrinsic')
+                    for overload in group
+                    if 'V8Intrinsic' in overload.extended_attributes
+                ]
+                if v8_intrinsic_values:
+                    assert len(group) == 1, (
+                        "[V8Intrinsic] cannot be applied to overloaded "
+                        "operations: {}.{}".format(
+                            new_ir.identifier, group.identifier
+                        )
+                    )
+                    group.extended_attributes.append(
+                        ExtendedAttribute(
+                            key='V8Intrinsic', values=v8_intrinsic_values[0]
+                        )
+                    )
+
                 # Check that overloads with the same number of parameters have
                 # set the [NoAllocDirectCall] attribute consistently.
                 nadc_set = set()

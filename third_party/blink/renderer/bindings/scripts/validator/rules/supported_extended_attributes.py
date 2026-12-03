@@ -44,6 +44,43 @@ def _build_supported_extended_attributes():
             ext_attr.key,
         )
 
+    def pv_v8_intrinsic(assert_, target_object, ext_attr):
+        incompatible = (
+            "Affects",
+            "CallWith",
+            "CEReactions",
+            "CheckSecurity",
+            "CrossOrigin",
+            "CrossOriginIsolated",
+            "CrossOriginIsolatedOrRuntimeEnabled",
+            "Custom",
+            "DeprecateAs",
+            "HighEntropy",
+            "ImplementedAs",
+            "InjectionMitigated",
+            "IsolatedContext",
+            "LegacyLenientThis",
+            "LogActivity",
+            "LogAllWorlds",
+            "Measure",
+            "MeasureAs",
+            "NewObject",
+            "NoAllocDirectCall",
+            "NodeWrapInOwnContext",
+            "PerWorldBindings",
+            "PromiseIDLTypeMismatch",
+            "RaisesException",
+            "RuntimeCallStatsCounter",
+            "RuntimeEnabled",
+            "SecureContext",
+        )
+        for key in incompatible:
+            assert_(
+                key not in target_object.extended_attributes,
+                "[V8Intrinsic] cannot be combined with [{}].",
+                key,
+            )
+
     # Each entry must be in the form of:
     #
     #     E("name of an extended attribute",
@@ -274,6 +311,12 @@ def _build_supported_extended_attributes():
         E("Unscopable", applicable_to=[T.ATTRIBUTE, T.OPERATION]),
         E("V8EnableIndexOf", applicable_to=[T.INTERFACE]),
         E("V8EnableIterableToList", applicable_to=[T.INTERFACE]),
+        E(
+            "V8Intrinsic",
+            applicable_to=[T.OPERATION],
+            forms=F.IDENT,
+            post_validate=pv_v8_intrinsic,
+        ),
     ]
 
     desc_map = dict()

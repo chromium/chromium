@@ -1321,6 +1321,18 @@ interface NodeList {
 
 Setting this attribute makes the bindings generator create an `IndexedPropertyIterableToListCallback` that V8 calls on a fast path of `IterableToList` (used by `Array.from`, array spread and function calls with spread arguments). Having such a callback materializes the whole `v8::Array` in a single C++ call, avoiding JS iterator allocation and multiple V8-Blink boundary crossings.
 
+### [V8Intrinsic]
+
+Summary: `[V8Intrinsic=Name]` binds an unconditional, non-overloaded IDL operation directly to `v8::Intrinsic::kName` via `v8::Template::SetIntrinsicDataProperty` instead of generating a Blink C++ callback.
+
+Usage: `[V8Intrinsic=Name]` can be specified on unconditional, non-overloaded operations whose implementation lives in V8 as an entry in `V8_INTRINSICS_LIST`:
+
+```webidl
+[V8Intrinsic=GlobalQueueMicrotask] void queueMicrotask(VoidFunction callback);
+```
+
+Because `SetIntrinsicDataProperty` installs the intrinsic on a `v8::Template`, `[V8Intrinsic]` cannot be combined with conditional exposure attributes (such as `[RuntimeEnabled]`, `[SecureContext]`, or `[CrossOriginIsolated]`) or Blink callback attributes (such as `[MeasureAs]`, `[CallWith]`, `[RaisesException]`, `[NoAllocDirectCall]`, or `[CrossOrigin]`).
+
 ## Temporary Blink-specific IDL Extended Attributes
 
 These extended attributes are _temporary_ and are only in use while some change is in progress. Unless you are involved with the change, you can generally ignore them, and should not use them.

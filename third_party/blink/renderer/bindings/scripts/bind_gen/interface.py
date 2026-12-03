@@ -5696,14 +5696,20 @@ def _make_property_entry_cross_origin_check(
         return constants[True]
 
 
-def _make_property_entry_location(property_):
+def _property_location(property_):
     if hasattr(property_, "is_static") and property_.is_static:
-        return "unsigned(IDLMemberInstaller::FlagLocation::kInterface)"
+        return "Interface"
     if "Global" in property_.owner.extended_attributes:
-        return "unsigned(IDLMemberInstaller::FlagLocation::kInstance)"
+        return "Instance"
     if "LegacyUnforgeable" in property_.extended_attributes:
-        return "unsigned(IDLMemberInstaller::FlagLocation::kInstance)"
-    return "unsigned(IDLMemberInstaller::FlagLocation::kPrototype)"
+        return "Instance"
+    return "Prototype"
+
+
+def _make_property_entry_location(property_):
+    return "unsigned(IDLMemberInstaller::FlagLocation::k{})".format(
+        _property_location(property_)
+    )
 
 
 def _make_property_entry_receiver_check(property_):
@@ -5730,7 +5736,7 @@ def _make_property_entry_v8_cached_accessor(property_):
     )
 
 
-def _make_property_entry_v8_property_attribute(property_):
+def _v8_property_attribute_values(property_):
     values = []
     if "NotEnumerable" in property_.extended_attributes:
         values.append("v8::DontEnum")
@@ -5740,6 +5746,11 @@ def _make_property_entry_v8_property_attribute(property_):
         values.append("v8::DontDelete")
     if not values:
         values.append("v8::None")
+    return values
+
+
+def _make_property_entry_v8_property_attribute(property_):
+    values = _v8_property_attribute_values(property_)
     if len(values) == 1:
         return "unsigned({})".format(values[0])
     else:
@@ -6182,8 +6193,11 @@ class _PropEntryOperationGroup(_PropEntryBase):
         op_callback_name,
         op_func_length,
         no_alloc_direct_call_callbacks=None,
+        v8_intrinsic=None,
     ):
-        assert isinstance(op_callback_name, str)
+        assert (op_callback_name is None) == (v8_intrinsic is not None)
+        assert _is_none_or_str(op_callback_name)
+        assert _is_none_or_str(v8_intrinsic)
         assert isinstance(op_func_length, int)
 
         _PropEntryBase.__init__(
@@ -6196,6 +6210,7 @@ class _PropEntryOperationGroup(_PropEntryBase):
         self.op_callback_name = op_callback_name
         self.op_func_length = op_func_length
         self.no_alloc_direct_call_callbacks = no_alloc_direct_call_callbacks
+        self.v8_intrinsic = v8_intrinsic
 
 
 def make_property_entries_and_callback_defs(
@@ -6513,6 +6528,26 @@ def make_property_entries_and_callback_defs(
     def process_operation_group(
         operation_group, is_context_dependent, exposure_conditional, world
     ):
+        v8_intrinsic = operation_group.extended_attributes.value_of(
+            "V8Intrinsic"
+        )
+        if v8_intrinsic:
+            assert not is_context_dependent
+            assert exposure_conditional.is_always_true
+            assert world == CodeGenContext.ALL_WORLDS
+            operation_entries.append(
+                _PropEntryOperationGroup(
+                    is_context_dependent=is_context_dependent,
+                    exposure_conditional=exposure_conditional,
+                    world=world,
+                    operation_group=operation_group,
+                    op_callback_name=None,
+                    op_func_length=operation_group.min_num_of_required_arguments,
+                    v8_intrinsic=v8_intrinsic,
+                )
+            )
+            return
+
         cgc = cg_context.make_copy(
             operation_group=operation_group, for_world=world
         )
@@ -7499,7 +7534,10 @@ ${instance_object} = ${v8_context}->Global();\
     )
     entries = list(
         filter(
-            lambda entry: not entry.no_alloc_direct_call_callbacks,
+            lambda entry: (
+                not entry.no_alloc_direct_call_callbacks
+                and not entry.v8_intrinsic
+            ),
             operation_entries,
         )
     )
@@ -7521,6 +7559,44 @@ ${instance_object} = ${v8_context}->Global();\
         _make_operation_registration_table,
         installer_call_text,
     )
+
+    intrinsic_entries = list(
+        filter(lambda entry: entry.v8_intrinsic, operation_entries)
+    )
+    if intrinsic_entries:
+        assert not is_per_context_install
+        template_by_location = {
+            "Interface": "${interface_template}",
+            "Instance": "${instance_template}",
+            "Prototype": "${prototype_template}",
+        }
+        for entry in intrinsic_entries:
+            assert entry.exposure_conditional.is_always_true
+            assert entry.world == CodeGenContext.ALL_WORLDS
+            prop = entry.property_
+            target_template = template_by_location[_property_location(prop)]
+            attr_values = _v8_property_attribute_values(prop)
+            if len(attr_values) == 1:
+                v8_property_attribute = attr_values[0]
+            else:
+                v8_property_attribute = (
+                    "static_cast<v8::PropertyAttribute>({})".format(
+                        " | ".join(attr_values)
+                    )
+                )
+            body.append(
+                FormatNode(
+                    "{target_template}->SetIntrinsicDataProperty("
+                    "V8AtomicString(${{isolate}}, \"{property_name}\"), "
+                    "v8::Intrinsic::k{v8_intrinsic}, "
+                    "{v8_property_attribute});",
+                    target_template=target_template,
+                    property_name=prop.identifier,
+                    v8_intrinsic=entry.v8_intrinsic,
+                    v8_property_attribute=v8_property_attribute,
+                )
+            )
+        body.append(EmptyNode())
 
     return func_decl, func_def, trampoline_def
 
