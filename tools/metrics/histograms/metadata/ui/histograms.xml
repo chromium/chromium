@@ -1158,6 +1158,18 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="InitialWebUI.Toolbar.TabSwitchUpdateRoundTrip" units="ms"
+    expires_after="2027-04-25">
+  <owner>morlovich@chromium.org</owner>
+  <owner>chrome-webium-product-eng@google.com</owner>
+  <summary>
+    Records the time between the location bar receiving a tab change event (in
+    the browser), and the WebUI processing this notification, updating the DOM,
+    notifying the browser of it over Mojo, and the browser receiving the
+    acknowledgement.
+  </summary>
+</histogram>
+
 <histogram name="InitialWebUI.View.Creation" enum="InitialWebUIView"
     expires_after="2027-01-17">
   <owner>mych@chromium.org</owner>

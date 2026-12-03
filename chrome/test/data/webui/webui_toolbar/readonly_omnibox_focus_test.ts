@@ -33,6 +33,7 @@ suite('ReadOnlyOmniboxFocus', function() {
   const initialState = {
     browserVersion: 0,
     uiVersion: 0,
+    tabSwitchVersion: 0,
     textPieces: [],
     placeholder: null,
     inlineAutocompletion: '',

@@ -129,6 +129,7 @@ export function createDefaultLocationBarState(): LocationBarState {
     omniboxViewState: {
       browserVersion: 0,
       uiVersion: 0,
+      tabSwitchVersion: 0,
       formattedFullUrl: '',
       textPieces: [],
       placeholder: null,

@@ -203,6 +203,9 @@ union OmniboxAction {
   OmniboxActionDropFile drop_file;
   // Notifies the browser the user started dragging text out of the omnibox.
   mojo_base.mojom.Empty drag_start;
+
+  // Notifies the browser that given tab switch got rendered into the DOM.
+  uint32 tab_switch_painted;
 };
 
 struct ReloadControlState {
@@ -683,6 +686,9 @@ struct OmniboxViewState {
   // Latest version of the input from the browser side. Used to discard
   // input if something dramatic happened clearing the entire state.
   uint32 browser_version = 0;
+
+  // Identifiers the current tab switch; for metrics only.
+  uint32 tab_switch_version = 0;
 
   // Returns a friendly-ish text formatting form of the page URL that's suitable
   // for editing, which omits fewer things than the default display.

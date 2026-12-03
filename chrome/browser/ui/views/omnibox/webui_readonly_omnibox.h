@@ -8,9 +8,11 @@
 #include <stddef.h>
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 #include "base/gtest_prod_util.h"
@@ -249,6 +251,10 @@ class WebUIReadOnlyOmnibox
   // with popup; the UI end increments it on user user input.
   uint32_t ui_version_ = 0;
   uint32_t browser_version_ = 0;
+
+  // For measurement of latency of rendering tab switch.
+  uint32_t tab_switch_version_ = 0;
+  std::optional<std::pair<uint32_t, base::TimeTicks>> pending_tab_switch_paint_;
 
   // Text and selection (or caret) we were asked to display (e.g. via
   // SetWindowTextAndCaretPos()) by either the base class or OmniboxEditModel.

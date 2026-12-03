@@ -9,9 +9,11 @@
 #include <optional>
 
 #include "base/feature_list.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/supports_user_data.h"
+#include "base/time/time.h"
 #include "chrome/browser/external_protocol/external_protocol_handler.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
@@ -126,6 +128,10 @@ void WebUIReadOnlyOmnibox::OnTabChanged(content::WebContents* web_contents) {
     SetFocusWithTarget(toolbar_ui_api::mojom::FocusRequestTarget::kLocationBar);
   }
 
+  ++tab_switch_version_;
+  pending_tab_switch_paint_.emplace(tab_switch_version_,
+                                    base::TimeTicks::Now());
+
   RequestUpdateWebUI();
 }
 
@@ -160,6 +166,17 @@ WebUIReadOnlyOmnibox::OnOmniboxAction(
 
     case toolbar_ui_api::mojom::OmniboxAction::Tag::kDragStart:
       return OnDragStart();
+
+    case toolbar_ui_api::mojom::OmniboxAction::Tag::kTabSwitchPainted:
+      if (pending_tab_switch_paint_.has_value() &&
+          pending_tab_switch_paint_->first ==
+              action->get_tab_switch_painted()) {
+        UmaHistogramTimes(
+            "InitialWebUI.Toolbar.TabSwitchUpdateRoundTrip",
+            base::TimeTicks::Now() - pending_tab_switch_paint_->second);
+        pending_tab_switch_paint_.reset();
+      }
+      return base::ok(std::monostate());
   }
 }
 
@@ -548,6 +565,7 @@ WebUIReadOnlyOmnibox::ComputeMojoState() {
   auto state = toolbar_ui_api::mojom::OmniboxViewState::New();
   state->ui_version = ui_version_;
   state->browser_version = browser_version_;
+  state->tab_switch_version = tab_switch_version_;
   if (selection_.IsValid()) {
     state->selection = selection_;
   }
