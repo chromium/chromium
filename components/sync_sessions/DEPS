@@ -7,6 +7,7 @@ include_rules = [
   "+components/keyed_service/core",
   "+components/prefs",
   "+components/sessions/core",
+  "+components/signin/core/browser/account_list_utils.h",
   "+components/signin/public/base",
   "+components/signin/public/identity_manager",
   "+components/sync",
@@ -17,3 +18,11 @@ include_rules = [
   "+ui/base/page_transition_types.h",
   "+ui/gfx",
 ]
+
+specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+components/signin/core/browser/account_preview_data_service.h",
+    "+components/signin/core/browser/test_account_preview_data_service.h",
+    "+services/network/test",
+  ],
+}

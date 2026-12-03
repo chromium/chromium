@@ -101,6 +101,10 @@ class CrossDeviceTabsService : public KeyedService {
     ~Snapshot();
 
     Status status = Status::kUnavailable;
+    // Populated for `kSignedOut` when an eligible web-signed-in account exists,
+    // or for `kSignInPending` when `AccountInfo` is available (extended fields
+    // such as full name or avatar may still be loading); `std::nullopt`
+    // otherwise.
     std::optional<AccountInfo> promo_account;
     std::vector<RemoteDeviceTabsEntry> visible_devices;
   };

@@ -15,6 +15,7 @@
 class PrefService;
 
 namespace signin {
+class AccountPreviewDataService;
 class IdentityManager;
 }  // namespace signin
 
@@ -26,11 +27,18 @@ namespace sync_sessions {
 
 class CrossDeviceTabsServiceImpl final : public CrossDeviceTabsService {
  public:
-  // `pref_service`, `sync_service`, and `identity_manager` must be non-null
-  // and remain valid until `Shutdown()` or destruction.
-  CrossDeviceTabsServiceImpl(PrefService* pref_service,
-                             syncer::SyncService* sync_service,
-                             signin::IdentityManager* identity_manager);
+  // `profile_prefs` holds per-profile preferences (`Profile::GetPrefs()`),
+  // whereas `local_state` holds browser-process preferences
+  // (`BrowserProcess::local_state()`, used to check enterprise sign-in
+  // username restrictions). `profile_prefs`, `sync_service`, and
+  // `identity_manager` must be non-null; all other arguments may be null.
+  // Non-null arguments must remain valid until `Shutdown()` or destruction.
+  CrossDeviceTabsServiceImpl(
+      PrefService* profile_prefs,
+      PrefService* local_state,
+      syncer::SyncService* sync_service,
+      signin::IdentityManager* identity_manager,
+      signin::AccountPreviewDataService* account_preview_data_service);
 
   CrossDeviceTabsServiceImpl(const CrossDeviceTabsServiceImpl&) = delete;
   CrossDeviceTabsServiceImpl& operator=(const CrossDeviceTabsServiceImpl&) =
@@ -51,9 +59,11 @@ class CrossDeviceTabsServiceImpl final : public CrossDeviceTabsService {
 
  private:
   bool is_shutdown_ = false;
-  raw_ptr<PrefService> pref_service_;
+  raw_ptr<PrefService> profile_prefs_;
+  raw_ptr<PrefService> local_state_;
   raw_ptr<syncer::SyncService> sync_service_;
   raw_ptr<signin::IdentityManager> identity_manager_;
+  raw_ptr<signin::AccountPreviewDataService> account_preview_data_service_;
 };
 
 }  // namespace sync_sessions

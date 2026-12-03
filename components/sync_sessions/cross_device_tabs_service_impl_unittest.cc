@@ -5,18 +5,24 @@
 #include "components/sync_sessions/cross_device_tabs_service_impl.h"
 
 #include <memory>
+#include <string>
 
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/signin/core/browser/account_preview_data_service.h"
+#include "components/signin/core/browser/test_account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/test/test_sync_service.h"
 #include "components/sync_sessions/cross_device_tabs_service.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
+#include "services/network/test/test_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -26,8 +32,10 @@
 namespace sync_sessions {
 namespace {
 
+using ::signin::AccountPreviewDataService;
 using ::signin::ConsentLevel;
 using ::signin::IdentityTestEnvironment;
+using ::signin::TestAccountPreviewDataService;
 using ::syncer::TestSyncService;
 using ::syncer::UserSelectableType;
 using ::testing::Test;
@@ -38,11 +46,16 @@ class CrossDeviceTabsServiceImplTest : public Test {
  public:
   void SetUp() override {
 #if !BUILDFLAG(IS_CHROMEOS)
-    pref_service_.registry()->RegisterBooleanPref(prefs::kSigninAllowed,
-                                                  /*default_value=*/true);
+    profile_prefs_.registry()->RegisterBooleanPref(prefs::kSigninAllowed,
+                                                   /*default_value=*/true);
+    // Read by `signin::GetSingleAccountForPromos()` from `local_state`.
+    local_state_.registry()->RegisterStringPref(
+        prefs::kGoogleServicesUsernamePattern, std::string());
 #endif
+
     service_ = std::make_unique<CrossDeviceTabsServiceImpl>(
-        &pref_service_, &sync_service_, identity_test_env_.identity_manager());
+        &profile_prefs_, &local_state_, &sync_service_,
+        identity_test_env_.identity_manager(), &account_preview_data_service_);
   }
 
   void TearDown() override {
@@ -67,15 +80,17 @@ class CrossDeviceTabsServiceImplTest : public Test {
   }
 
   base::test::TaskEnvironment task_environment_;
-  TestingPrefServiceSimple pref_service_;
+  network::TestURLLoaderFactory test_url_loader_factory_;
+  TestingPrefServiceSimple profile_prefs_;
+  TestingPrefServiceSimple local_state_;
   TestSyncService sync_service_;
-  IdentityTestEnvironment identity_test_env_;
+  IdentityTestEnvironment identity_test_env_{&test_url_loader_factory_};
+  TestAccountPreviewDataService account_preview_data_service_;
   std::unique_ptr<CrossDeviceTabsServiceImpl> service_;
 };
 
-// Verifies signed-out and web-only signed-in snapshot states across platforms,
-// including `kUnavailable` on ChromeOS, when local sync is enabled, or when
-// browser sign-in is disallowed (`prefs::kSigninAllowed == false`).
+// Verifies signed-out and web-signed-in unavailability states across platforms,
+// including ChromeOS, `prefs::kSigninAllowed == false`, and local sync mode.
 TEST_F(CrossDeviceTabsServiceImplTest,
        GetSnapshotSignedOutAndSigninDisallowedStates) {
   // Local sync (roaming profile mode) reports `kUnavailable` even when signed
@@ -88,50 +103,143 @@ TEST_F(CrossDeviceTabsServiceImplTest,
             CrossDeviceTabsService::Status::kNoOtherDevices);
 
 #if BUILDFLAG(IS_CHROMEOS)
-  // On ChromeOS, in-browser sign-in is unsupported; constructing a signed-out
-  // or web-only signed-in identity environment reports `kUnavailable`.
-  IdentityTestEnvironment signed_out_identity;
+  // In-browser sign-in is unsupported on ChromeOS, so signed-out and
+  // web-signed-in states always report `kUnavailable` without a promo account.
+  IdentityTestEnvironment signed_out_identity(&test_url_loader_factory_);
   CrossDeviceTabsServiceImpl chromeos_signed_out_service(
-      &pref_service_, &sync_service_, signed_out_identity.identity_manager());
-  EXPECT_EQ(chromeos_signed_out_service.GetSnapshot().status,
-            CrossDeviceTabsService::Status::kUnavailable);
-  signed_out_identity.MakeAccountAvailable(kPrimaryEmail);
-  EXPECT_EQ(chromeos_signed_out_service.GetSnapshot().status,
-            CrossDeviceTabsService::Status::kUnavailable);
+      &profile_prefs_, &local_state_, &sync_service_,
+      signed_out_identity.identity_manager(), &account_preview_data_service_);
+  CrossDeviceTabsService::Snapshot signed_out =
+      chromeos_signed_out_service.GetSnapshot();
+  EXPECT_EQ(signed_out.status, CrossDeviceTabsService::Status::kUnavailable);
+  EXPECT_FALSE(signed_out.promo_account.has_value());
+
+  AccountInfo web_account =
+      signed_out_identity.MakeAccountAvailable(kPrimaryEmail);
+  signin::SetCookieAccounts(
+      signed_out_identity.identity_manager(), &test_url_loader_factory_,
+      {{std::string(web_account.GetEmail()), web_account.GetGaiaId()}});
+  CrossDeviceTabsService::Snapshot web_signed_in =
+      chromeos_signed_out_service.GetSnapshot();
+  EXPECT_EQ(web_signed_in.status, CrossDeviceTabsService::Status::kUnavailable);
+  EXPECT_FALSE(web_signed_in.promo_account.has_value());
   chromeos_signed_out_service.Shutdown();
 #else
   identity_test_env_.ClearPrimaryAccount();
   sync_service_.SetSignedOut();
+  // Signed-out with no web accounts reports `kSignedOut` with no promo account,
+  // or `kUnavailable` when sign-in is disallowed.
+  CrossDeviceTabsService::Snapshot signed_out = GetSnapshot();
+  EXPECT_EQ(signed_out.status, CrossDeviceTabsService::Status::kSignedOut);
+  EXPECT_FALSE(signed_out.promo_account.has_value());
 
-  // Signed-out with no web accounts reports `kSignedOut`, or `kUnavailable`
-  // when sign-in is disallowed or local sync is enabled.
-  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kSignedOut);
-
-  pref_service_.SetBoolean(prefs::kSigninAllowed, false);
+  profile_prefs_.SetBoolean(prefs::kSigninAllowed, false);
   EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
-  pref_service_.SetBoolean(prefs::kSigninAllowed, true);
+  profile_prefs_.SetBoolean(prefs::kSigninAllowed, true);
+
+  // When web-signed-in, disallowing sign-in or enabling local sync suppresses
+  // `promo_account` and reports `kUnavailable`.
+  AccountInfo web_account =
+      identity_test_env_.MakeAccountAvailable(kPrimaryEmail);
+  signin::SetCookieAccounts(
+      identity_test_env_.identity_manager(), &test_url_loader_factory_,
+      {{std::string(web_account.GetEmail()), web_account.GetGaiaId()}});
+
+  profile_prefs_.SetBoolean(prefs::kSigninAllowed, false);
+  CrossDeviceTabsService::Snapshot signin_disallowed = GetSnapshot();
+  EXPECT_EQ(signin_disallowed.status,
+            CrossDeviceTabsService::Status::kUnavailable);
+  EXPECT_FALSE(signin_disallowed.promo_account.has_value());
+  profile_prefs_.SetBoolean(prefs::kSigninAllowed, true);
 
   sync_service_.SetLocalSyncEnabled(true);
-  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
-  sync_service_.SetLocalSyncEnabled(false);
-
-  // Web-only signed-in (refresh token without primary account) also reports
-  // `kSignedOut` when sign-in is allowed, and `kUnavailable` when disallowed
-  // or when local sync is enabled.
-  identity_test_env_.MakeAccountAvailable(kPrimaryEmail);
-  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kSignedOut);
-
-  pref_service_.SetBoolean(prefs::kSigninAllowed, false);
-  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
-  pref_service_.SetBoolean(prefs::kSigninAllowed, true);
-
-  sync_service_.SetLocalSyncEnabled(true);
-  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
+  CrossDeviceTabsService::Snapshot local_sync = GetSnapshot();
+  EXPECT_EQ(local_sync.status, CrossDeviceTabsService::Status::kUnavailable);
+  EXPECT_FALSE(local_sync.promo_account.has_value());
 #endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
+// Verifies that web-signed-in promo account resolution defaults to the first
+// cookie account, honors `AccountPreviewDataService` when matching, and ignores
+// unknown preferred Gaia IDs.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotWebPromoSelectsFirstCookieOrPreferredAccount) {
+  sync_service_.SetSignedOut();
+  static constexpr char kSecondaryEmail[] = "secondary@example.com";
+  AccountInfo first = identity_test_env_.MakeAccountAvailable(kPrimaryEmail);
+  AccountInfo second = identity_test_env_.MakeAccountAvailable(kSecondaryEmail);
+  signin::SetCookieAccounts(
+      identity_test_env_.identity_manager(), &test_url_loader_factory_,
+      {{std::string(first.GetEmail()), first.GetGaiaId()},
+       {std::string(second.GetEmail()), second.GetGaiaId()}});
+
+  CrossDeviceTabsService::Snapshot default_promo = GetSnapshot();
+  EXPECT_EQ(default_promo.status, CrossDeviceTabsService::Status::kSignedOut);
+  ASSERT_TRUE(default_promo.promo_account.has_value());
+  EXPECT_EQ(default_promo.promo_account->GetGaiaId(), first.GetGaiaId());
+
+  account_preview_data_service_.SetPreferredAccountForSignin(
+      AccountPreviewDataService::AccountPreviewPreference{
+          .gaia_id = second.GetGaiaId()});
+
+  CrossDeviceTabsService::Snapshot preferred_promo = GetSnapshot();
+  EXPECT_EQ(preferred_promo.status, CrossDeviceTabsService::Status::kSignedOut);
+  ASSERT_TRUE(preferred_promo.promo_account.has_value());
+  EXPECT_EQ(preferred_promo.promo_account->GetGaiaId(), second.GetGaiaId());
+
+  // An unknown preferred Gaia ID leaves cookie ordering unchanged.
+  account_preview_data_service_.SetPreferredAccountForSignin(
+      AccountPreviewDataService::AccountPreviewPreference{
+          .gaia_id = GaiaId("unknown_gaia")});
+  CrossDeviceTabsService::Snapshot unknown_preferred = GetSnapshot();
+  ASSERT_TRUE(unknown_preferred.promo_account.has_value());
+  EXPECT_EQ(unknown_preferred.promo_account->GetGaiaId(), first.GetGaiaId());
+}
+
+// Verifies that null `local_state` and null `AccountPreviewDataService` fall
+// back cleanly to the first web-signed-in cookie account without crashing.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotWebPromoHandlesNullOptionalDependencies) {
+  sync_service_.SetSignedOut();
+  AccountInfo first = identity_test_env_.MakeAccountAvailable(kPrimaryEmail);
+  signin::SetCookieAccounts(
+      identity_test_env_.identity_manager(), &test_url_loader_factory_,
+      {{std::string(first.GetEmail()), first.GetGaiaId()}});
+
+  CrossDeviceTabsServiceImpl null_optional_deps_service(
+      &profile_prefs_, /*local_state=*/nullptr, &sync_service_,
+      identity_test_env_.identity_manager(),
+      /*account_preview_data_service=*/nullptr);
+  CrossDeviceTabsService::Snapshot snapshot =
+      null_optional_deps_service.GetSnapshot();
+  EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kSignedOut);
+  ASSERT_TRUE(snapshot.promo_account.has_value());
+  EXPECT_EQ(snapshot.promo_account->GetGaiaId(), first.GetGaiaId());
+  null_optional_deps_service.Shutdown();
+}
+
+// Verifies that enterprise `prefs::kGoogleServicesUsernamePattern` restrictions
+// in `local_state` suppress `promo_account` while keeping `kSignedOut`.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotWebPromoHonorsUsernamePatternRestriction) {
+  sync_service_.SetSignedOut();
+  AccountInfo first = identity_test_env_.MakeAccountAvailable(kPrimaryEmail);
+  signin::SetCookieAccounts(
+      identity_test_env_.identity_manager(), &test_url_loader_factory_,
+      {{std::string(first.GetEmail()), first.GetGaiaId()}});
+
+  local_state_.SetString(prefs::kGoogleServicesUsernamePattern,
+                         "*@corp-only.example");
+  CrossDeviceTabsService::Snapshot restricted = GetSnapshot();
+  EXPECT_EQ(restricted.status, CrossDeviceTabsService::Status::kSignedOut);
+  EXPECT_FALSE(restricted.promo_account.has_value());
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
 // Verifies that `kSignInPending` and `kSyncPaused` both report `kSignInPending`
-// and recover once the persistent auth error is cleared.
+// with `promo_account` populated, and that clearing the persistent error
+// restores `kNoOtherDevices` with no `promo_account`.
 TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotSignInPendingAndSyncPaused) {
   AccountInfo primary = SignInPrimaryAccount(ConsentLevel::kSignin);
   identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
@@ -139,25 +247,34 @@ TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotSignInPendingAndSyncPaused) {
       GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
           GoogleServiceAuthError::InvalidGaiaCredentialsReason::
               CREDENTIALS_REJECTED_BY_SERVER));
-  EXPECT_EQ(GetSnapshot().status,
-            CrossDeviceTabsService::Status::kSignInPending);
 
-  // Clearing the error transitions out of `kSignInPending`.
+  CrossDeviceTabsService::Snapshot pending = GetSnapshot();
+  EXPECT_EQ(pending.status, CrossDeviceTabsService::Status::kSignInPending);
+  ASSERT_TRUE(pending.promo_account.has_value());
+  EXPECT_EQ(pending.promo_account->GetGaiaId(), primary.GetGaiaId());
+
+  // Clearing the error transitions back to `kNoOtherDevices` with no
+  // `promo_account`.
   identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
       primary.GetAccountId(), GoogleServiceAuthError::AuthErrorNone());
-  EXPECT_EQ(GetSnapshot().status,
-            CrossDeviceTabsService::Status::kNoOtherDevices);
+  CrossDeviceTabsService::Snapshot recovered = GetSnapshot();
+  EXPECT_EQ(recovered.status, CrossDeviceTabsService::Status::kNoOtherDevices);
+  EXPECT_FALSE(recovered.promo_account.has_value());
 
   // Upgrading to `ConsentLevel::kSync` with a persistent error yields
-  // `kSyncPaused`, which also maps to `Status::kSignInPending`.
+  // `kSyncPaused`, which also maps to
+  // `CrossDeviceTabsService::Status::kSignInPending`.
   SignInPrimaryAccount(ConsentLevel::kSync);
   identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
       primary.GetAccountId(),
       GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
           GoogleServiceAuthError::InvalidGaiaCredentialsReason::
               CREDENTIALS_REJECTED_BY_SERVER));
-  EXPECT_EQ(GetSnapshot().status,
-            CrossDeviceTabsService::Status::kSignInPending);
+
+  CrossDeviceTabsService::Snapshot paused = GetSnapshot();
+  EXPECT_EQ(paused.status, CrossDeviceTabsService::Status::kSignInPending);
+  ASSERT_TRUE(paused.promo_account.has_value());
+  EXPECT_EQ(paused.promo_account->GetGaiaId(), primary.GetGaiaId());
 }
 
 // Verifies that disabling local `kTabs` reports `kLocalTabSyncOff`, whereas
@@ -182,35 +299,45 @@ TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotLocalTabSyncSelection) {
             CrossDeviceTabsService::Status::kNoOtherDevices);
 }
 
-// Verifies that `Shutdown()` transitions `GetSnapshot()` to `kUnavailable`,
-// is idempotent across repeated calls, and releases raw pointers so upstream
-// services can be destroyed before `~CrossDeviceTabsServiceImpl()`.
+// Verifies that `Shutdown()` transitions `GetSnapshot()` to `kUnavailable`
+// (clearing any `promo_account`), is idempotent across repeated calls, and
+// releases raw pointers so upstream services can be destroyed before
+// `~CrossDeviceTabsServiceImpl()`.
 TEST_F(CrossDeviceTabsServiceImplTest,
        GetSnapshotReturnsUnavailableAfterShutdown) {
-  SignInPrimaryAccount();
-  ASSERT_EQ(GetSnapshot().status,
-            CrossDeviceTabsService::Status::kNoOtherDevices);
+  // `promo_account` is cleared on `Shutdown()`.
+  AccountInfo primary = SignInPrimaryAccount(ConsentLevel::kSignin);
+  identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
+      primary.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  ASSERT_TRUE(GetSnapshot().promo_account.has_value());
 
   service_->Shutdown();
   service_->Shutdown();
-  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
+  CrossDeviceTabsService::Snapshot after_shutdown = GetSnapshot();
+  EXPECT_EQ(after_shutdown.status,
+            CrossDeviceTabsService::Status::kUnavailable);
+  EXPECT_FALSE(after_shutdown.promo_account.has_value());
 
   // Destroying upstream services after `Shutdown()` and before
   // `~CrossDeviceTabsServiceImpl()` leaves no dangling `raw_ptr`.
-  auto owned_prefs = std::make_unique<TestingPrefServiceSimple>();
+  auto owned_profile_prefs = std::make_unique<TestingPrefServiceSimple>();
 #if !BUILDFLAG(IS_CHROMEOS)
-  owned_prefs->registry()->RegisterBooleanPref(prefs::kSigninAllowed,
-                                               /*default_value=*/true);
+  owned_profile_prefs->registry()->RegisterBooleanPref(prefs::kSigninAllowed,
+                                                       /*default_value=*/true);
 #endif
   auto owned_sync = std::make_unique<TestSyncService>();
   auto owned_identity = std::make_unique<IdentityTestEnvironment>();
 
-  CrossDeviceTabsServiceImpl scoped_service(owned_prefs.get(), owned_sync.get(),
-                                            owned_identity->identity_manager());
+  CrossDeviceTabsServiceImpl scoped_service(
+      owned_profile_prefs.get(), &local_state_, owned_sync.get(),
+      owned_identity->identity_manager(), &account_preview_data_service_);
   scoped_service.Shutdown();
   owned_identity.reset();
   owned_sync.reset();
-  owned_prefs.reset();
+  owned_profile_prefs.reset();
   EXPECT_EQ(scoped_service.GetSnapshot().status,
             CrossDeviceTabsService::Status::kUnavailable);
 }
