@@ -5698,6 +5698,30 @@
             ]
         }
     ],
+    "ClientSideDetectionClipboardObfuscationSignals": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "AdditionalDelimiters": "='&",
+                        "Locators": "where,which",
+                        "SubstringExpansionThreshold": "3",
+                        "VariableExpansionThreshold": "3"
+                    },
+                    "enable_features": [
+                        "ClientSideDetectionClipboardObfuscationSignals"
+                    ]
+                }
+            ]
+        }
+    ],
     "ClientSideDetectionCopyFromSurface": [
         {
             "platforms": [

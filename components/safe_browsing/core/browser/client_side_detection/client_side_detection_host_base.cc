@@ -265,6 +265,51 @@ int CountBracedVariableExpansions(std::string_view raw_payload) {
   return count;
 }
 
+int CountSubstringVariableExpansions(std::string_view raw_payload,
+                                     char delimiter) {
+  int count = 0;
+  size_t pos = 0;
+  while (pos < raw_payload.size()) {
+    size_t start = raw_payload.find(delimiter, pos);
+    if (start == std::string_view::npos) {
+      break;
+    }
+    size_t name_start = start + 1;
+    if (name_start >= raw_payload.size() ||
+        !IsValidVariableStart(raw_payload[name_start])) {
+      pos = name_start;
+      continue;
+    }
+    size_t name_end = name_start + 1;
+    while (name_end < raw_payload.size() &&
+           IsValidVariableChar(raw_payload[name_end])) {
+      ++name_end;
+    }
+    if (name_end >= raw_payload.size() || raw_payload[name_end] != ':') {
+      pos =
+          (name_end < raw_payload.size() && raw_payload[name_end] == delimiter)
+              ? name_end + 1
+              : name_end;
+      continue;
+    }
+    size_t mod_start = name_end + 1;
+    size_t mod_end = raw_payload.find(delimiter, mod_start);
+    if (mod_end == std::string_view::npos) {
+      break;
+    }
+    std::string_view modifier =
+        raw_payload.substr(mod_start, mod_end - mod_start);
+    if (modifier.starts_with('~') ||
+        modifier.find('=') != std::string_view::npos) {
+      ++count;
+      pos = mod_end + 1;
+    } else {
+      pos = mod_end;
+    }
+  }
+  return count;
+}
+
 // Threshold value used to skip the intelligent scan.
 constexpr int kInnerTextMinThresholdBytes = 5;
 
@@ -1281,10 +1326,16 @@ ClipboardExtractedData ClientSideDetectionHostBase::ExtractClipboardData(
     }
   }
 
-  int variable_expansion_count =
-      obfuscation_signals_enabled
-          ? CountBracedVariableExpansions(base::UTF16ToUTF8(payload))
-          : 0;
+  int substring_expansion_count = 0;
+  int variable_expansion_count = 0;
+  if (obfuscation_signals_enabled) {
+    std::string payload_utf8 = base::UTF16ToUTF8(payload);
+    substring_expansion_count =
+        CountSubstringVariableExpansions(payload_utf8, '%') +
+        CountSubstringVariableExpansions(payload_utf8, '!');
+    variable_expansion_count =
+        CountBracedVariableExpansions(payload_utf8) + substring_expansion_count;
+  }
   bool has_locator_wildcard = false;
   for (size_t i = 0; i < tokens.size(); ++i) {
     const std::string& normalized_token = NormalizeToken(tokens[i]);
@@ -1350,8 +1401,12 @@ ClipboardExtractedData ClientSideDetectionHostBase::ExtractClipboardData(
   clipboard_data.set_total_parsed_tokens(tokens.size());
 
   bool has_obfuscation = false;
+  bool has_substring_obfuscation = false;
   if (obfuscation_signals_enabled) {
-    has_obfuscation = has_locator_wildcard ||
+    has_substring_obfuscation =
+        substring_expansion_count >=
+        kCsdClipboardCopyApiSubstringExpansionThreshold.Get();
+    has_obfuscation = has_locator_wildcard || has_substring_obfuscation ||
                       variable_expansion_count >=
                           kCsdClipboardCopyApiVariableExpansionThreshold.Get();
     clipboard_data.set_variable_expansion_count(variable_expansion_count);
@@ -1367,9 +1422,12 @@ ClipboardExtractedData ClientSideDetectionHostBase::ExtractClipboardData(
 
   // If the payload has an endpoint to download from, a token to execute
   // commands, and either a token to download a script or obfuscation signals,
+  // or if it combines a runner with batch substring/substitution obfuscation,
   // it's overall suspicious.
+  bool has_endpoint_and_action =
+      has_endpoint && (has_loader || has_obfuscation);
   bool is_overall_suspicious =
-      has_endpoint && has_runner && (has_loader || has_obfuscation);
+      has_runner && (has_endpoint_and_action || has_substring_obfuscation);
   base::UmaHistogramBoolean(
       "SBClientPhishing.ClipboardCopyApi.PayloadExtraction.IsOverallSuspicious",
       is_overall_suspicious);

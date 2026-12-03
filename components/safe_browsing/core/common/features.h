@@ -91,6 +91,8 @@ extern const base::FeatureParam<std::string>
     kCsdClipboardCopyApiAdditionalDelimiters;
 extern const base::FeatureParam<std::string> kCsdClipboardCopyApiLocators;
 extern const base::FeatureParam<int>
+    kCsdClipboardCopyApiSubstringExpansionThreshold;
+extern const base::FeatureParam<int>
     kCsdClipboardCopyApiVariableExpansionThreshold;
 
 // Runs client-side phishing visual classification and image embedding in the

@@ -2344,6 +2344,17 @@ TEST_F(ClientSideDetectionHostBaseClipboardDataTest, PwshAndEncodedCommand) {
   EXPECT_TRUE(data.is_overall_suspicious());
 }
 
+TEST_F(ClientSideDetectionHostBaseClipboardDataTest, SubstringTokens) {
+  ClipboardExtractedData data =
+      ExtractFromPayload(u"cmd /c !a:~0,1! !b:~1,1! !c:x=y!");
+  EXPECT_THAT(data.suspicious_tokens(), ::testing::ElementsAre("cmd"));
+  EXPECT_TRUE(data.is_first_token_suspicious());
+  EXPECT_FALSE(data.is_last_token_suspicious());
+  EXPECT_EQ(data.variable_expansion_count(), 3);
+  EXPECT_TRUE(data.is_obfuscated());
+  EXPECT_TRUE(data.is_overall_suspicious());
+}
+
 // Tests for the browser-side visual classification pipeline shared by iOS and
 // (behind kClientSideDetectionCopyFromSurface) content platforms.
 class ClientSideDetectionHostBaseVisualClassificationTest

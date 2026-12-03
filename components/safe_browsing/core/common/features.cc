@@ -125,6 +125,10 @@ constexpr base::FeatureParam<std::string> kCsdClipboardCopyApiLocators{
     &kClientSideDetectionClipboardObfuscationSignals, "Locators",
     /*default_value=*/"where,which"};
 constexpr base::FeatureParam<int>
+    kCsdClipboardCopyApiSubstringExpansionThreshold{
+        &kClientSideDetectionClipboardObfuscationSignals,
+        "SubstringExpansionThreshold", /*default_value=*/3};
+constexpr base::FeatureParam<int>
     kCsdClipboardCopyApiVariableExpansionThreshold{
         &kClientSideDetectionClipboardObfuscationSignals,
         "VariableExpansionThreshold", /*default_value=*/3};
