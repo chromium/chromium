@@ -343,6 +343,12 @@ struct ContextualTasksWebContentsUserData::PageSearchState
   std::string last_sent_context_state_serialized =
       SerializeDefaultContextState();
   std::string last_sent_suggest_inputs_serialized;
+  // Synced display title for the active thread on this page, if Search Web has
+  // reported one.
+  std::optional<std::string> synced_thread_title;
+  // Server thread ID (`mtid`) associated with `synced_thread_title`, or
+  // `std::nullopt` when received without an `mtid`.
+  std::optional<std::string> synced_thread_id;
 
   PAGE_USER_DATA_KEY_DECL();
 };
@@ -807,6 +813,8 @@ void ContextualTasksWebContentsUserData::OnDocumentConnected(
     page_state.last_lens_crop_data_uri.clear();
     if (!page_state.connected_document_id.empty()) {
       submit_interaction_tracker_->ResetAudioCapture();
+      page_state.synced_thread_title.reset();
+      page_state.synced_thread_id.reset();
     }
   }
   submit_interaction_tracker_->EnsureObservingPermissionRequestManager();
@@ -960,6 +968,7 @@ bool ContextualTasksWebContentsUserData::OnSearchMessageReceived(
           lens::SearchToClientMessage::OnInputPlateStateChanged::COMPOSING;
       return true;
     case lens::SearchToClientMessage::kUpdateThreadTitle:
+      HandleUpdateThreadTitle(search_to_client_message.update_thread_title());
       return true;
     case lens::SearchToClientMessage::EVENT_MESSAGE_NOT_SET:
       return false;
@@ -1459,11 +1468,54 @@ void ContextualTasksWebContentsUserData::OnPageChanged(bool is_zero_state) {
   auto& page_state = GetPrimaryPageSearchState();
   page_state.is_zero_state = is_zero_state;
   page_state.has_known_page_state = true;
+  page_state.synced_thread_title.reset();
+  page_state.synced_thread_id.reset();
+  thread_title_callbacks_.Notify();
   if (page_state.is_handshake_complete) {
     page_state.handshake_complete_time = base::TimeTicks::Now();
     page_state.has_recorded_first_thread_context_library_update = false;
   }
   UpdateImplicitTabContext();
+}
+
+void ContextualTasksWebContentsUserData::HandleUpdateThreadTitle(
+    const lens::SearchToClientMessage::UpdateThreadTitle& message) {
+  const std::string title = base::UTF16ToUTF8(
+      base::TrimWhitespace(base::UTF8ToUTF16(message.title()), base::TRIM_ALL));
+  if (title.empty()) {
+    return;
+  }
+
+  std::optional<std::string> thread_id;
+  if (message.has_thread_id()) {
+    std::string trimmed_id = base::UTF16ToUTF8(base::TrimWhitespace(
+        base::UTF8ToUTF16(message.thread_id()), base::TRIM_ALL));
+    if (!trimmed_id.empty()) {
+      thread_id = std::move(trimmed_id);
+    }
+  }
+
+  auto& page_state = GetPrimaryPageSearchState();
+  const std::optional<std::string> active_url_thread_id =
+      GetAiModeThreadId(GetWebContents().GetLastCommittedURL());
+
+  if (thread_id.has_value()) {
+    // Ignore background thread renames when viewing another thread or on zero
+    // state.
+    if (active_url_thread_id.has_value()) {
+      if (*active_url_thread_id != *thread_id) {
+        return;
+      }
+    } else if (page_state.is_zero_state) {
+      return;
+    }
+  }
+
+  page_state.synced_thread_title = title;
+  page_state.synced_thread_id =
+      thread_id.has_value() ? thread_id : active_url_thread_id;
+  page_state.is_zero_state = false;
+  thread_title_callbacks_.Notify();
 }
 
 void ContextualTasksWebContentsUserData::HandleOpenLinkInSidePanelMode(
@@ -2875,6 +2927,30 @@ base::CallbackListSubscription
 ContextualTasksWebContentsUserData::RegisterZeroStateCallback(
     base::RepeatingClosure callback) {
   return zero_state_callbacks_.Add(std::move(callback));
+}
+
+base::CallbackListSubscription
+ContextualTasksWebContentsUserData::RegisterThreadTitleChangedCallback(
+    base::RepeatingClosure callback) {
+  return thread_title_callbacks_.Add(std::move(callback));
+}
+
+std::optional<std::string>
+ContextualTasksWebContentsUserData::GetSyncedThreadTitle() const {
+  const auto* page_state = GetPrimaryPageSearchState();
+  if (!page_state || page_state->is_zero_state ||
+      !page_state->synced_thread_title.has_value()) {
+    return std::nullopt;
+  }
+  if (page_state->synced_thread_id.has_value()) {
+    const std::optional<std::string> url_thread_id =
+        GetAiModeThreadId(GetWebContents().GetLastCommittedURL());
+    if (url_thread_id.has_value() &&
+        *url_thread_id != *page_state->synced_thread_id) {
+      return std::nullopt;
+    }
+  }
+  return page_state->synced_thread_title;
 }
 
 void ContextualTasksWebContentsUserData::RefreshActiveTaskContext() {

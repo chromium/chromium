@@ -56,6 +56,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/media_stream_request.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_web_contents_factory.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -5416,6 +5417,147 @@ TEST_F(
   EXPECT_EQ(SubmitQuery("query after denied prompt").added_contexts_size(), 0);
   unactivated_stream.reset();
   prompt_factory.reset();
+}
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       UpdateThreadTitle_ActiveAndBackgroundFiltering) {
+  const GURL active_url(
+      "https://www.google.com/search?udm=50&q=initial&mtid=active-thread");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents_,
+                                                             active_url);
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  int notify_count = 0;
+  base::CallbackListSubscription subscription =
+      user_data->RegisterThreadTitleChangedCallback(
+          base::BindLambdaForTesting([&]() { ++notify_count; }));
+
+  auto send_update_thread_title = [&](const std::string& title,
+                                      std::optional<std::string> thread_id =
+                                          std::nullopt) {
+    lens::SearchToClientMessage message;
+    auto* update = message.mutable_update_thread_title();
+    update->set_title(title);
+    if (thread_id.has_value()) {
+      update->set_thread_id(*thread_id);
+    }
+    std::vector<uint8_t> bytes(message.ByteSizeLong());
+    message.SerializeToArray(bytes.data(), bytes.size());
+    return user_data->OnSearchMessageReceived(bytes);
+  };
+
+  // Whitespace-only titles are ignored.
+  EXPECT_TRUE(send_update_thread_title("   \t\n ", "active-thread"));
+  EXPECT_EQ(notify_count, 0);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), std::nullopt);
+
+  // Active thread update trims whitespace and notifies observers.
+  EXPECT_TRUE(
+      send_update_thread_title("  Generated Title  ", " active-thread "));
+  EXPECT_EQ(notify_count, 1);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), "Generated Title");
+
+  // Background thread rename does not overwrite the active synced title or
+  // fire the active title callback.
+  EXPECT_TRUE(send_update_thread_title("Renamed BG", "bg-thread"));
+  EXPECT_EQ(notify_count, 1);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), "Generated Title");
+
+  // Navigating to another thread's `mtid` does not reuse the prior thread's
+  // synced title.
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://www.google.com/search?udm=50&mtid=bg-thread"),
+      web_contents_->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), std::nullopt);
+}
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       UpdateThreadTitle_EmptyThreadIdAndPreMtidRaceAndOnPageChanged) {
+  const GURL zero_state_url("https://www.google.com/search?udm=50");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents_,
+                                                             zero_state_url);
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  int notify_count = 0;
+  base::CallbackListSubscription subscription =
+      user_data->RegisterThreadTitleChangedCallback(
+          base::BindLambdaForTesting([&]() { ++notify_count; }));
+
+  auto send_update_thread_title = [&](const std::string& title,
+                                      std::optional<std::string> thread_id =
+                                          std::nullopt) {
+    lens::SearchToClientMessage message;
+    auto* update = message.mutable_update_thread_title();
+    update->set_title(title);
+    if (thread_id.has_value()) {
+      update->set_thread_id(*thread_id);
+    }
+    std::vector<uint8_t> bytes(message.ByteSizeLong());
+    message.SerializeToArray(bytes.data(), bytes.size());
+    return user_data->OnSearchMessageReceived(bytes);
+  };
+  auto send_page_changed = [&](bool is_zero_state) {
+    lens::SearchToClientMessage message;
+    message.mutable_on_page_changed()->set_is_zero_state(is_zero_state);
+    std::vector<uint8_t> bytes(message.ByteSizeLong());
+    message.SerializeToArray(bytes.data(), bytes.size());
+    return user_data->OnSearchMessageReceived(bytes);
+  };
+
+  // In zero state, a background thread rename with a non-empty `thread_id` does
+  // not set an active title or notify.
+  EXPECT_TRUE(send_page_changed(/*is_zero_state=*/true));
+  EXPECT_EQ(user_data->GetPageState(),
+            ContextualTasksWebContentsUserData::PageState::kZeroState);
+  EXPECT_EQ(notify_count, 1);
+
+  EXPECT_TRUE(send_update_thread_title("Background Rename", "bg-1"));
+  EXPECT_EQ(notify_count, 1);
+  EXPECT_EQ(user_data->GetPageState(),
+            ContextualTasksWebContentsUserData::PageState::kZeroState);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), std::nullopt);
+
+  // Submitting Turn 1 sends an untagged title (`thread_id` unset) which lifts
+  // zero state and notifies observers.
+  const GURL turn1_url("https://www.google.com/search?udm=50&vsrid=abc");
+  content::NavigationSimulator::CreateRendererInitiated(
+      turn1_url, web_contents_->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  EXPECT_TRUE(send_update_thread_title("Initial Fallback"));
+  EXPECT_EQ(notify_count, 2);
+  EXPECT_EQ(user_data->GetPageState(),
+            ContextualTasksWebContentsUserData::PageState::kThread);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), "Initial Fallback");
+
+  // If the server-generated title with `thread_id="t1"` arrives before
+  // `mtid=t1` commits to the URL, it applies immediately and remains valid once
+  // `mtid=t1` commits via same-document navigation.
+  EXPECT_TRUE(send_update_thread_title("Streamed Title", "t1"));
+  EXPECT_EQ(notify_count, 3);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), "Streamed Title");
+
+  const GURL mtid_url(
+      "https://www.google.com/search?udm=50&vsrid=abc&mtid=t1&mstk=m1");
+  content::NavigationSimulator::CreateRendererInitiated(
+      mtid_url, web_contents_->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), "Streamed Title");
+
+  // Same-document Service Worker reconnect preserves the synced title.
+  user_data->OnDocumentConnected(web_contents_->GetPrimaryMainFrame());
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), "Streamed Title");
+
+  // `OnPageChanged(false)` clears the synced title without marking zero state.
+  EXPECT_TRUE(send_page_changed(/*is_zero_state=*/false));
+  EXPECT_EQ(notify_count, 4);
+  EXPECT_EQ(user_data->GetPageState(),
+            ContextualTasksWebContentsUserData::PageState::kThread);
+  EXPECT_EQ(user_data->GetSyncedThreadTitle(), std::nullopt);
 }
 
 }  // namespace contextual_tasks

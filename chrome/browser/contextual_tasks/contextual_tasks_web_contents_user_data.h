@@ -55,6 +55,7 @@ class ClientToSearchMessage;
 enum class LensOverlayDismissalSource;
 enum class MimeType;
 class SearchToClientMessage_UpdateThreadContextLibrary;
+class SearchToClientMessage_UpdateThreadTitle;
 }  // namespace lens
 
 namespace omnibox {
@@ -180,6 +181,15 @@ class ContextualTasksWebContentsUserData
   // `ContextualTasksPanelThreadObserver`.
   base::CallbackListSubscription RegisterZeroStateCallback(
       base::RepeatingClosure callback);
+
+  // Registers `callback` to run when Search Web updates or clears the active
+  // thread title via `UpdateThreadTitle` or `OnPageChanged`.
+  base::CallbackListSubscription RegisterThreadTitleChangedCallback(
+      base::RepeatingClosure callback);
+
+  // Returns the synced thread title for the primary page's active thread, or
+  // `std::nullopt` if none applies.
+  std::optional<std::string> GetSyncedThreadTitle() const;
 
   void RegisterExtensionFrame(const void* handler_id);
   void UpdateExtensionFrameBound(
@@ -441,6 +451,8 @@ class ContextualTasksWebContentsUserData
   void MaybeFinishPendingSubmit();
   void OnPageContextIneligible();
   void OnPageChanged(bool is_zero_state);
+  void HandleUpdateThreadTitle(
+      const lens::SearchToClientMessage_UpdateThreadTitle& message);
   void AppendTabContextsToOnSubmitQueryResponse(
       lens::ClientToSearchMessage* response_message,
       contextual_search::ContextualSearchSessionHandle* session_handle,
@@ -502,6 +514,7 @@ class ContextualTasksWebContentsUserData
   bool has_unsubmitted_query_ = false;
   std::optional<PendingImageContext> pending_image_context_;
   base::RepeatingClosureList zero_state_callbacks_;
+  base::RepeatingClosureList thread_title_callbacks_;
 
   base::flat_map<base::UnguessableToken,
                  std::unique_ptr<contextual_search::InputStateModel>>
