@@ -60,9 +60,13 @@ export interface ProcessedFile {
 
 // Takes an image file and does the following:
 //   1. Downscales the image so that the longest edge is maxLongestEdgePixels
-//      (default 1000 px). Aspect ratio is preserved.
+//      (default 1000 px). If the updated Desktop image upload params are
+//      enabled, the image is instead downscaled so that its area is at most
+//      the configured max area. Aspect ratio is preserved.
 //   2. Transcodes the image to jpeg, filling in the background with white if
-//      the original image had transparency.
+//      the original image had transparency. The JPEG quality is 0.4, or the
+//      configured quality if the updated Desktop image upload params are
+//      enabled.
 // The processed image is returned along with the new image dimensions.
 export async function processFile(
     file: File, maxLongestEdgePixels: number = MAX_LONGEST_EDGE_PIXELS):
@@ -90,8 +94,18 @@ export async function processFile(
 
   const hasTransparency = checkTransparency(await file.arrayBuffer());
 
+  const useUpdatedUploadParams =
+      loadTimeData.getBoolean('lensDesktopImageUploadParamsEnabled');
+  const maxAreaPixels = useUpdatedUploadParams ?
+      loadTimeData.getInteger('lensDesktopNtpImageUploadMaxArea') :
+      undefined;
+  const jpegQuality = useUpdatedUploadParams ?
+      loadTimeData.getInteger('lensDesktopImageUploadJpegQuality') / 100 :
+      JPEG_QUALITY;
+
   const blobInfo = await processImage(
-      image, DEFAULT_MIME_TYPE, hasTransparency, maxLongestEdgePixels);
+      image, DEFAULT_MIME_TYPE, hasTransparency, jpegQuality,
+      maxLongestEdgePixels, maxAreaPixels);
 
   if (!blobInfo || !blobInfo.blob) {
     return {
@@ -134,8 +148,10 @@ async function readImageFile(file: File): Promise<HTMLImageElement|null> {
 
 function processImage(
     image: HTMLImageElement, mimeType: MimeType, hasTransparency: boolean,
-    maxLongestEdgePixels?: number) {
-  const [width, height] = getDimensions(image, maxLongestEdgePixels);
+    jpegQuality: number, maxLongestEdgePixels?: number,
+    maxAreaPixels?: number) {
+  const [width, height] =
+      getDimensions(image, maxLongestEdgePixels, maxAreaPixels);
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -154,15 +170,27 @@ function processImage(
 
   context.drawImage(image, /*dx=*/ 0, /*dy=*/ 0, width, height);
 
-  return toBlob(canvas, mimeType, JPEG_QUALITY, width, height);
+  return toBlob(canvas, mimeType, jpegQuality, width, height);
 }
 
-function getDimensions(image: HTMLImageElement, maxLongestEdgePixels?: number):
-    [width: number, height: number] {
+// Returns the dimensions to downscale `image` to. If `maxAreaPixels` is set,
+// the image is downscaled so that its area is at most `maxAreaPixels` and
+// `maxLongestEdgePixels` is ignored. Otherwise, the image is downscaled so that
+// its longest edge is at most `maxLongestEdgePixels`.
+function getDimensions(
+    image: HTMLImageElement, maxLongestEdgePixels?: number,
+    maxAreaPixels?: number): [width: number, height: number] {
   let width = image.width;
   let height = image.height;
 
-  if (maxLongestEdgePixels &&
+  if (maxAreaPixels) {
+    if (width * height > maxAreaPixels) {
+      const downscaleRatio = Math.sqrt(maxAreaPixels / (width * height));
+      width *= downscaleRatio;
+      height *= downscaleRatio;
+    }
+  } else if (
+      maxLongestEdgePixels &&
       (width > maxLongestEdgePixels || height > maxLongestEdgePixels)) {
     const downscaleRatio =
         Math.min(maxLongestEdgePixels / width, maxLongestEdgePixels / height);

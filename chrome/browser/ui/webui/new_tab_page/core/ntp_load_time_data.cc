@@ -598,6 +598,12 @@ base::DictValue BuildLoadTimeData(Profile* profile,
   dict.Set("lensBypassCompressionForC2pa",
            base::FeatureList::IsEnabled(
                lens::features::kLensBypassCompressionForC2pa));
+  dict.Set("lensDesktopImageUploadParamsEnabled",
+           lens::features::IsLensDesktopImageUploadParamsEnabled());
+  dict.Set("lensDesktopImageUploadJpegQuality",
+           lens::features::GetLensDesktopImageUploadJpegQuality());
+  dict.Set("lensDesktopNtpImageUploadMaxArea",
+           lens::features::GetLensDesktopNtpImageUploadMaxArea());
   const std::string attachment_mime_types =
       composebox_config.attachment_upload().mime_types_allowed();
   dict.Set("composeboxAttachmentFileTypes", attachment_mime_types);
