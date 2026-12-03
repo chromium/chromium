@@ -190,7 +190,9 @@ For each iteration:
 ### Phase 4: Overall Investigation Report
 
 Once the loop terminates, the Orchestrator composes an **Overall Investigation
-Report on the user-provided root event** (the initial focus target).
+Report on the user-provided root event** (the initial focus target) following
+the
+[`technical-writing` skill](/agents/shared/skills/technical-writing/SKILL.md).
 
 1. Retrieve the baseline and all iteration trace data, text flamegraphs, and
    findings.

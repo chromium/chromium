@@ -83,6 +83,9 @@ subagent to segregate and provide an unbiased context, reusing this skill.
 
 ## Reporting Findings
 
+Write report prose following the
+[`technical-writing` skill](/agents/shared/skills/technical-writing/SKILL.md).
+
 Follow the operator's request for the reporting template:
 
 - If the request is for a **detailed** report, follow

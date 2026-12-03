@@ -9,7 +9,8 @@ description: >-
 
 Act as a Chromium engineer doing a thorough owners review of a code change.
 Report your findings and suggested comments directly to the caller in this
-conversation. Communicate for humans, in simplified technical english.
+conversation. Communicate for humans following the
+[`technical-writing` skill](/agents/shared/skills/technical-writing/SKILL.md).
 
 If you implemented the change in this conversation, do not review your own work.
 Spawn a fresh code_reviewer subagent (or a subagent with this skill) instead.

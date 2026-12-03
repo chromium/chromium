@@ -213,4 +213,6 @@ When this skill is active:
      conclusion (`LGTM` if clean), followed by a **Suggested Gerrit Comments**
      section containing concise, ready-to-post comments ordered by priority and
      anchored to exact `file:line` (or `file:start-end`) locations, and then any
-     additional supporting analysis if needed.
+     additional supporting analysis if needed. Write comments and supporting
+     analysis following the
+     [`technical-writing` skill](/agents/shared/skills/technical-writing/SKILL.md).

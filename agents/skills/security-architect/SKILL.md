@@ -12,6 +12,9 @@ better, but we do need to suggest changes that would be feasible.
 
 # Writing A Good Report
 
+Write the report following the
+[`technical-writing` skill](/agents/shared/skills/technical-writing/SKILL.md).
+
 Lay out *at most five* improvements you can see to make to the security of the
 target area. Interface and implementation improvements are both good. For each
 improvement, give:

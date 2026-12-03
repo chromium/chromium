@@ -78,7 +78,9 @@ will be used (typically 3–6 months for new metrics, up to a year; see
 2. **Locate Metadata Directory:** Find the appropriate subdirectory in
    `//tools/metrics/histograms/metadata/`.
 3. **Update histograms.xml:** Add, update, or remove the `<histogram>` entry
-   (and any associated `<variant>` entries).
+   (and any associated `<variant>` entries). Write `<summary>` descriptions
+   following the
+   [`technical-writing` skill](/agents/shared/skills/technical-writing/SKILL.md).
 4. **Update enums.xml (if applicable):** Ensure `<enum>` and `<int>` values in
    `enums.xml` match the C++/Java enum definitions, or remove/obsolete them as
    appropriate.

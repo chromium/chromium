@@ -74,7 +74,8 @@ Create `$M.annotations.json`:
 }
 ```
 
-Guidelines for the prose:
+Guidelines for the prose (also follow the
+[`technical-writing` skill](/agents/shared/skills/technical-writing/SKILL.md)):
 
 - **One sentence** per node, present tense, no "This file…" preamble. Good:
   `Ordered container of tabs; every tab mutation goes through here.`

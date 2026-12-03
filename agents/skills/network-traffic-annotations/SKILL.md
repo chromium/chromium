@@ -52,7 +52,8 @@ before proceeding.
   Browsing").
 - **description**: Plaintext explanation of the request and its value
   proposition. This is meant for a technical audience, but not Chrome/Chromium
-  developers. Avoid obscure or internal code names.
+  developers. Avoid obscure or internal code names, and follow the
+  [`technical-writing` skill](/agents/shared/skills/technical-writing/SKILL.md).
 - **trigger**: The specific user action that triggers the request.
 - **user_data**: The nature of the data being sent (use enums from
   `chrome/browser/privacy/traffic_annotation.proto`).
