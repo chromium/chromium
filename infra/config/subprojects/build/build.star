@@ -57,7 +57,7 @@ luci.bucket(
     constraints = luci.bucket_constraints(
         pools = [ci_constants.DEFAULT_POOL],
         service_accounts = [
-            "chromium-build-perf-ci-builder@chops-service-accounts.iam.gserviceaccount.com",
+            ci_constants.DEFAULT_SHADOW_SERVICE_ACCOUNT,
         ],
     ),
     bindings = [
@@ -107,6 +107,7 @@ ci.defaults.set(
     priority = ci_constants.DEFAULT_FYI_PRIORITY,
     resultdb_enable = False,
     service_account = "chromium-build-perf-ci-builder@chops-service-accounts.iam.gserviceaccount.com",
+    shadow_service_account = ci_constants.DEFAULT_SHADOW_SERVICE_ACCOUNT,
     siso_configs = [],
     siso_experiments = _DEFAULT_SISO_EXPERIMENTS,
 )
@@ -144,6 +145,7 @@ def ci_build_perf_builder(description_html, **kwargs):
         kwargs["siso_configs"] = ["builder", "remote-link"]
     return ci.builder(
         description_html = description_html + "<br>Build stats are shown in <a href=\"http://shortn/_wiYV1BraSr\">http://shortn/_wiYV1BraSr</a>.",
+        shadow_siso_project = siso.project.TEST_TRUSTED,
         siso_remote_jobs = siso.remote_jobs.DEFAULT,
         siso_project = siso.project.DEFAULT_TRUSTED,
         **kwargs

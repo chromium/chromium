@@ -1,0 +1,17 @@
+{
+  "$build/siso": {
+    "configs": [
+      "builder"
+    ],
+    "enable_cloud_monitoring": true,
+    "enable_cloud_trace": true,
+    "experiments": [
+      "auto-restat-content",
+      "exit-observer"
+    ],
+    "limits": "fastlocal=0",
+    "profile_mode": "cloud",
+    "project": "rbe-chromium-trusted-test",
+    "remote_jobs": 250
+  }
+}
