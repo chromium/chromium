@@ -132,6 +132,10 @@ public class FuseboxMetrics {
     @VisibleForTesting
     static final String CHIP_REMOVED_BY_USER_HISTOGRAM = "Omnibox.MobileFusebox.ChipRemovedByUser";
 
+    @VisibleForTesting
+    static final String ATTACHMENTS_POPUP_BUTTON_CLICKED_IN_SESSION_AFTER_IPH_HISTOGRAM =
+            "Omnibox.MobileFusebox.AttachmentsPopupButtonClickedInSession.AfterIph";
+
     // LINT.IfChange(ToolMode)
     @VisibleForTesting /* package */ static final int TOOL_MODE_HISTOGRAM_BOUND = 13;
     // LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/enums.xml:OmniboxToolMode)
@@ -431,6 +435,7 @@ public class FuseboxMetrics {
     private boolean mSessionStarted;
     private boolean mAttachmentsPopupButtonUsedInSession;
     private boolean mAccordionExpandedInSession;
+    private boolean mPlusButtonIphShownInSession;
     private final boolean[] mAttachmentButtonsShownInSession =
             new boolean[FuseboxAttachmentButtonType.COUNT];
     private final boolean[] mAttachmentButtonsUsedInSession =
@@ -595,6 +600,10 @@ public class FuseboxMetrics {
                 CHIP_REMOVED_BY_USER_HISTOGRAM, chipType, MobileFuseboxChipType.COUNT);
     }
 
+    public void notifyPlusButtonIphShown() {
+        mPlusButtonIphShownInSession = true;
+    }
+
     void notifyOmniboxSessionStarted() {
         mSessionStarted = true;
     }
@@ -618,6 +627,11 @@ public class FuseboxMetrics {
                 ATTACHMENTS_POPUP_BUTTON_CLICKED_IN_SESSION_HISTOGRAM,
                 mAttachmentsPopupButtonUsedInSession,
                 pageClassification);
+        if (mPlusButtonIphShownInSession) {
+            RecordHistogram.recordBooleanHistogram(
+                    ATTACHMENTS_POPUP_BUTTON_CLICKED_IN_SESSION_AFTER_IPH_HISTOGRAM,
+                    mAttachmentsPopupButtonUsedInSession);
+        }
         if (mAttachmentsPopupButtonUsedInSession && OmniboxFeatures.hasAccordion()) {
             RecordHistogram.recordBooleanHistogram(
                     "Omnibox.MobileFusebox.AccordionExpandedInSession",
@@ -660,6 +674,7 @@ public class FuseboxMetrics {
         mSessionStarted = false;
         mAttachmentsPopupButtonUsedInSession = false;
         mAccordionExpandedInSession = false;
+        mPlusButtonIphShownInSession = false;
         Arrays.fill(mAttachmentButtonsShownInSession, false);
         Arrays.fill(mAttachmentButtonsUsedInSession, false);
     }

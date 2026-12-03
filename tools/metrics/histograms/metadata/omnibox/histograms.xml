@@ -3029,6 +3029,21 @@ Keep consistent with active providers. Doesn't need to include every provider in
 </histogram>
 
 <histogram
+    name="Omnibox.MobileFusebox.AttachmentsPopupButtonClickedInSession.AfterIph"
+    enum="Boolean" expires_after="2027-05-01">
+  <owner>jkoblinsky@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records whether the Omnibox plus button was clicked during an Omnibox
+    session in which the Omnibox plus button IPH was shown (measuring Omnibox
+    plus button IPH CTR). Recorded once when the Omnibox session ends if the IPH
+    was shown (including if in guided tour mode). Not recorded if the IPH was
+    not shown (e.g., suppressed by Feature Engagement, landscape phone, or
+    desktop).
+  </summary>
+</histogram>
+
+<histogram
     name="Omnibox.MobileFusebox.AttachmentsPopupButtonClickedInSession{Surface}"
     enum="Boolean" expires_after="2027-10-01">
   <owner>pnoland@google.com</owner>

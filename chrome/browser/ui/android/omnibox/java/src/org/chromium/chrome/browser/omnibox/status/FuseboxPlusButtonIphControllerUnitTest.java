@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.omnibox.status;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -30,8 +31,10 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.omnibox.FuseboxSessionState;
 import org.chromium.chrome.browser.omnibox.R;
 import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxState;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics;
 import org.chromium.chrome.browser.omnibox.status.StatusMediator.StatusIconType;
 import org.chromium.chrome.browser.user_education.IphCommand;
 import org.chromium.chrome.browser.user_education.UserEducationHelper;
@@ -49,6 +52,8 @@ public class FuseboxPlusButtonIphControllerUnitTest {
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private UserEducationHelper mUserEducationHelper;
+    @Mock private FuseboxSessionState mSessionState;
+    @Mock private FuseboxMetrics mMetrics;
     @Captor private ArgumentCaptor<IphCommand> mIphCommandCaptor;
 
     private final SettableNonNullObservableSupplier<@FuseboxState Integer> mFuseboxStateSupplier =
@@ -97,6 +102,8 @@ public class FuseboxPlusButtonIphControllerUnitTest {
 
     @Test
     public void updateVisibility_compactAndPlusButton_showsIph() {
+        doReturn(mMetrics).when(mSessionState).getMetrics();
+        mController.beginInput(mSessionState);
         setIphShowingState();
 
         assertTrue(mController.isShowingForTesting());
@@ -110,6 +117,8 @@ public class FuseboxPlusButtonIphControllerUnitTest {
         assertEquals(
                 mStatusView.getContext().getString(R.string.fusebox_attachment_button_iph),
                 command.contentString);
+        command.onShowCallback.run();
+        verify(mMetrics).notifyPlusButtonIphShown();
     }
 
     @Test
@@ -222,5 +231,30 @@ public class FuseboxPlusButtonIphControllerUnitTest {
 
         assertFalse(controller.isShowingForTesting());
         verifyNoInteractions(mUserEducationHelper);
+    }
+
+    @Test
+    public void updateVisibility_onNotShownCallback_doesNotNotifyMetrics() {
+        doReturn(mMetrics).when(mSessionState).getMetrics();
+        mController.beginInput(mSessionState);
+        setIphShowingState();
+        verify(mUserEducationHelper).requestShowIph(mIphCommandCaptor.capture());
+
+        mIphCommandCaptor.getValue().onBlockedCallback.run();
+
+        verifyNoInteractions(mMetrics);
+    }
+
+    @Test
+    public void onShowCallback_afterEndInput_doesNotNotifyMetrics() {
+        doReturn(mMetrics).when(mSessionState).getMetrics();
+        mController.beginInput(mSessionState);
+        setIphShowingState();
+        verify(mUserEducationHelper).requestShowIph(mIphCommandCaptor.capture());
+
+        mController.endInput();
+        mIphCommandCaptor.getValue().onShowCallback.run();
+
+        verifyNoInteractions(mMetrics);
     }
 }

@@ -10,8 +10,11 @@ import android.view.View;
 import org.chromium.base.Callback;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.omnibox.FuseboxSessionState;
 import org.chromium.chrome.browser.omnibox.R;
 import org.chromium.chrome.browser.omnibox.fusebox.Fusebox.FuseboxState;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics;
 import org.chromium.chrome.browser.omnibox.status.StatusMediator.StatusIconType;
 import org.chromium.chrome.browser.user_education.IphCommand;
 import org.chromium.chrome.browser.user_education.IphCommandBuilder;
@@ -36,6 +39,7 @@ class FuseboxPlusButtonIphController {
     private final Callback<@FuseboxState Integer> mFuseboxStateObserver = _ -> updateVisibility();
     private final Callback<@StatusIconType Integer> mStatusIconTypeObserver =
             _ -> updateVisibility();
+    private @Nullable FuseboxMetrics mMetrics;
     private boolean mIsShowing;
 
     /**
@@ -65,7 +69,16 @@ class FuseboxPlusButtonIphController {
         mStatusIconTypeSupplier.addSyncObserver(mStatusIconTypeObserver);
     }
 
+    void beginInput(FuseboxSessionState sessionState) {
+        mMetrics = sessionState.getMetrics();
+    }
+
+    void endInput() {
+        mMetrics = null;
+    }
+
     void destroy() {
+        mMetrics = null;
         mFuseboxStateSupplier.removeObserver(mFuseboxStateObserver);
         mStatusIconTypeSupplier.removeObserver(mStatusIconTypeObserver);
         dismiss();
@@ -102,6 +115,7 @@ class FuseboxPlusButtonIphController {
                                 /* stringId= */ R.string.fusebox_attachment_button_iph,
                                 /* accessibilityStringId= */ R.string.fusebox_attachment_button_iph)
                         .setAnchorView(mStatusView)
+                        .setOnShowCallback(this::onIphShown)
                         .setOnDismissCallback(() -> mIsShowing = false)
                         .setOnNotShownCallback(() -> mIsShowing = false)
                         .build();
@@ -114,6 +128,12 @@ class FuseboxPlusButtonIphController {
 
         mIsShowing = false;
         mUserEducationHelper.dismissTextBubble();
+    }
+
+    private void onIphShown() {
+        if (mMetrics != null) {
+            mMetrics.notifyPlusButtonIphShown();
+        }
     }
 
     private boolean isLandscapePhone() {

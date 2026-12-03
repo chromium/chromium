@@ -53,6 +53,8 @@ public class FuseboxMetricsUnitTest {
             FuseboxMetrics.getPickerOutcomeHistogram(MobileFuseboxPickerAttachmentType.TABS);
     private static final String HISTOGRAM_POPUP_ITEM_SELECTED =
             FuseboxMetrics.ATTACHMENTS_POPUP_ITEM_SELECTED_HISTOGRAM;
+    private static final String HISTOGRAM_POPUP_BUTTON_CLICKED_AFTER_IPH =
+            FuseboxMetrics.ATTACHMENTS_POPUP_BUTTON_CLICKED_IN_SESSION_AFTER_IPH_HISTOGRAM;
     private static final String HISTOGRAM_POPUP_ITEM_SELECTED_NTP_PLUS_BUTTON =
             FuseboxMetrics.getAttachmentsPopupItemSelectedHistogram(
                     AttachmentsPopupSource.NTP_PLUS_BUTTON);
@@ -1055,6 +1057,56 @@ public class FuseboxMetricsUnitTest {
         watcher.assertExpected();
     }
 
+    @Test
+    public void testNotifyOmniboxSessionEnded_PlusButtonIphShownClicked_RecordsTrue() {
+        mMetrics.notifyOmniboxSessionStarted();
+        mMetrics.notifyPlusButtonIphShown();
+        mMetrics.notifyAttachmentsPopupToggled(/* toShowPopup= */ true, mPropertyModel, mTracker);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        HISTOGRAM_POPUP_BUTTON_CLICKED_AFTER_IPH, true);
+
+        endOmniboxSession();
+
+        watcher.assertExpected();
+
+        // Subsequent session without IPH shown should not emit again.
+        mMetrics.notifyOmniboxSessionStarted();
+        var secondSessionWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(HISTOGRAM_POPUP_BUTTON_CLICKED_AFTER_IPH)
+                        .build();
+        endOmniboxSession();
+        secondSessionWatcher.assertExpected();
+    }
+
+    @Test
+    public void testNotifyOmniboxSessionEnded_PlusButtonIphShownNotClicked_RecordsFalse() {
+        mMetrics.notifyOmniboxSessionStarted();
+        mMetrics.notifyPlusButtonIphShown();
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        HISTOGRAM_POPUP_BUTTON_CLICKED_AFTER_IPH, false);
+
+        endOmniboxSession();
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testNotifyOmniboxSessionEnded_PlusButtonIphNotShown_RecordsNothing() {
+        mMetrics.notifyOmniboxSessionStarted();
+        mMetrics.notifyAttachmentsPopupToggled(/* toShowPopup= */ true, mPropertyModel, mTracker);
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(HISTOGRAM_POPUP_BUTTON_CLICKED_AFTER_IPH)
+                        .build();
+
+        endOmniboxSession();
+
+        watcher.assertExpected();
+    }
+
     private static HistogramWatcher createTabAttachmentCountWatcher(
             @Nullable Integer expectedCount) {
         if (expectedCount == null) {
@@ -1064,6 +1116,15 @@ public class FuseboxMetricsUnitTest {
         }
         return HistogramWatcher.newSingleRecordWatcher(
                 FuseboxMetrics.TAB_ATTACHMENT_COUNT_AT_SUBMISSION_HISTOGRAM, expectedCount);
+    }
+
+    private void endOmniboxSession() {
+        mMetrics.notifyOmniboxSessionEnded(
+                /* userDidNavigate= */ false,
+                PageClassification.INSTANT_NTP_WITH_OMNIBOX_AS_STARTING_FOCUS,
+                AutocompleteRequestType.SEARCH,
+                ModelMode.MODEL_MODE_GEMINI_REGULAR,
+                /* modelList= */ null);
     }
 
     private static FuseboxAttachment createAttachment(@FuseboxAttachmentButtonType int buttonType) {
