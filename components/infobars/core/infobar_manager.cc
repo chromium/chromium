@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/observer_list.h"
 #include "build/branding_buildflags.h"
@@ -52,11 +53,11 @@ void InfoBarManager::Observer::OnManagerWillBeDestroyed(
 InfoBar* InfoBarManager::AddInfoBarInternal(
     std::unique_ptr<InfoBar> new_infobar,
     bool replace_existing) {
-  DCHECK(new_infobar);
+  CHECK(new_infobar);
 
   for (infobars::InfoBar* infobar : infobars_) {
     if (infobar->delegate()->EqualsDelegate(new_infobar->delegate())) {
-      DCHECK_NE(infobar->delegate(), new_infobar->delegate());
+      CHECK_NE(infobar->delegate(), new_infobar->delegate());
       return replace_existing ? ReplaceInfoBar(infobar, std::move(new_infobar))
                               : nullptr;
     }
@@ -90,8 +91,8 @@ void InfoBarManager::RemoveAllInfoBars(bool animate) {
 InfoBar* InfoBarManager::ReplaceInfoBarInternal(
     InfoBar* old_infobar,
     std::unique_ptr<InfoBar> new_infobar) {
-  DCHECK(old_infobar);
-  DCHECK(new_infobar);
+  CHECK(old_infobar);
+  CHECK(new_infobar);
 
   if (!ShouldShowInfoBar(new_infobar.get())) {
     RemoveInfoBar(old_infobar);
@@ -151,7 +152,7 @@ void InfoBarManager::OnNavigation(
 }
 
 void InfoBarManager::RemoveInfoBarInternal(InfoBar* infobar, bool animate) {
-  DCHECK(infobar);
+  CHECK(infobar);
 
   auto i = std::ranges::find(infobars_, infobar);
   CHECK(i != infobars_.end());
@@ -176,7 +177,7 @@ bool InfoBarManager::ShouldHideInFullscreen() const {
 }
 
 bool InfoBarManager::ShouldShowInfoBar(const InfoBar* infobar) const {
-  DCHECK(infobar);
+  CHECK(infobar);
 
   if (infobars_enabled_) {
     return true;

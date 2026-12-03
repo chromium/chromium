@@ -24,7 +24,8 @@ InfoBar::InfoBar(std::unique_ptr<InfoBarDelegate> delegate)
       animation_(notifier_.get()),
       height_(0),
       target_height_(0) {
-  DCHECK(delegate_ != nullptr);
+  CHECK(delegate_);
+
   animation_.SetTweenType(gfx::Tween::LINEAR);
   if (!gfx::Animation::ShouldRenderRichAnimation() ||
       !delegate_->ShouldAnimate()) {
@@ -34,11 +35,13 @@ InfoBar::InfoBar(std::unique_ptr<InfoBarDelegate> delegate)
 }
 
 InfoBar::~InfoBar() {
-  DCHECK(!owner_);
+  CHECK(!owner_);
 }
 
 void InfoBar::SetOwner(InfoBarManager* owner) {
-  DCHECK(!owner_);
+  CHECK(!owner_);
+  CHECK(owner);
+
   owner_ = owner;
   delegate_->set_nav_entry_id(owner->GetActiveEntryID());
   PlatformSpecificSetOwner();
@@ -67,7 +70,7 @@ void InfoBar::Hide(bool animate) {
     animation_.Reset(0.0);
     // We want to remove ourselves from the container immediately even if we
     // still have an owner, which MaybeDelete() won't do.
-    DCHECK(container_);
+    CHECK(container_);
     container_->RemoveInfoBar(this);
     MaybeDelete();  // Necessary if the infobar was already closing.
   }
