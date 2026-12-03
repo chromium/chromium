@@ -52,6 +52,8 @@ import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
+import org.chromium.chrome.browser.tab.TabCreationState;
+import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tab_ui.OnTabSelectingListener;
 import org.chromium.chrome.browser.tab_ui.SuggestionLifecycleObserverHandler;
@@ -329,6 +331,73 @@ public class TabSwitcherMessageManagerUnitTest {
         doReturn(1).when(mTabModel).getCount();
         getTabModelObserver(0).tabClosureUndone(mTab1);
         verify(mMessageUpdateObserver).onRestoreAllAppendedMessage();
+    }
+
+    @Test
+    public void restoreMessageItemsWhenDidAddTabFromUndoClosure() {
+        // Mock that mTab1 is not the only tab in the current tab model.
+        doReturn(2).when(mTabModel).getCount();
+        getTabModelObserver(0)
+                .didAddTab(
+                        mTab1,
+                        TabLaunchType.FROM_UNDO_CLOSURE,
+                        TabCreationState.LIVE_IN_FOREGROUND,
+                        /* markedForSelection= */ false);
+        verify(mMessageUpdateObserver, never()).onRestoreAllAppendedMessage();
+
+        // Mock that mTab1 is the only tab, but added via a non-undo launch type.
+        doReturn(1).when(mTabModel).getCount();
+        getTabModelObserver(0)
+                .didAddTab(
+                        mTab1,
+                        TabLaunchType.FROM_CHROME_UI,
+                        TabCreationState.LIVE_IN_FOREGROUND,
+                        /* markedForSelection= */ false);
+        verify(mMessageUpdateObserver, never()).onRestoreAllAppendedMessage();
+
+        // Mock that mTab1 is the only tab and restored via undo closure.
+        getTabModelObserver(0)
+                .didAddTab(
+                        mTab1,
+                        TabLaunchType.FROM_UNDO_CLOSURE,
+                        TabCreationState.LIVE_IN_FOREGROUND,
+                        /* markedForSelection= */ false);
+        verify(mMessageUpdateObserver).onRestoreAllAppendedMessage();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void restoreMessageItemsWhenDidAddTabFromSyncBackground_reworkEnabled() {
+        doReturn(2).when(mTabModel).getCount();
+        getTabModelObserver(0)
+                .didAddTab(
+                        mTab1,
+                        TabLaunchType.FROM_SYNC_BACKGROUND,
+                        TabCreationState.LIVE_IN_BACKGROUND,
+                        /* markedForSelection= */ false);
+        verify(mMessageUpdateObserver, never()).onRestoreAllAppendedMessage();
+
+        doReturn(1).when(mTabModel).getCount();
+        getTabModelObserver(0)
+                .didAddTab(
+                        mTab1,
+                        TabLaunchType.FROM_SYNC_BACKGROUND,
+                        TabCreationState.LIVE_IN_BACKGROUND,
+                        /* markedForSelection= */ false);
+        verify(mMessageUpdateObserver).onRestoreAllAppendedMessage();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void restoreMessageItemsWhenDidAddTabFromSyncBackground_reworkDisabled() {
+        doReturn(1).when(mTabModel).getCount();
+        getTabModelObserver(0)
+                .didAddTab(
+                        mTab1,
+                        TabLaunchType.FROM_SYNC_BACKGROUND,
+                        TabCreationState.LIVE_IN_BACKGROUND,
+                        /* markedForSelection= */ false);
+        verify(mMessageUpdateObserver, never()).onRestoreAllAppendedMessage();
     }
 
     @Test

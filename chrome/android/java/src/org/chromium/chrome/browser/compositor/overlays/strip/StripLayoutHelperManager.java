@@ -1751,9 +1751,14 @@ public class StripLayoutHelperManager
                             @TabCreationState int creationState,
                             boolean markedForSelection) {
                         boolean onStartup = type == TabLaunchType.FROM_RESTORE;
+                        boolean closureCancelled = type == TabLaunchType.FROM_UNDO_CLOSURE;
                         getStripLayoutHelper(tab.isIncognitoBranded())
                                 .tabCreated(
-                                        time(), tab.getId(), markedForSelection, false, onStartup);
+                                        time(),
+                                        tab.getId(),
+                                        markedForSelection,
+                                        closureCancelled,
+                                        onStartup);
                         // When all tabs are closed, trailing buttons like Glic are hidden because
                         // side UI cannot be shown without a current tab. When the first tab is
                         // added back, update trailing buttons to restore them. On startup, trailing
