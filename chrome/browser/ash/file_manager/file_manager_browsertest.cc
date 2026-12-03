@@ -445,9 +445,7 @@ WRAPPED_INSTANTIATE_TEST_SUITE_P(
                       TestCase("keyboardDeleteFolderDrive"),
                       TestCase("keyboardCopyDownloads").InGuestMode(),
                       TestCase("keyboardCopyDownloads"),
-                      TestCase("keyboardCopyDownloads").EnableConflictDialog(),
                       TestCase("keyboardCopyDrive"),
-                      TestCase("keyboardCopyDrive").EnableConflictDialog(),
 // TODO(crbug.com/40783093): Remove flakiness and enable this test.
 #if !defined(ADDRESS_SANITIZER) && defined(NDEBUG)
                       TestCase("keyboardFocusOutlineVisible"),
@@ -775,7 +773,6 @@ WRAPPED_INSTANTIATE_TEST_SUITE_P(
         TestCase("driveAvailableOfflineActionBar"),
         TestCase("driveAvailableOfflineActionBar").EnableCrosComponents(),
         TestCase("driveLinkToDirectory"),
-        TestCase("driveLinkToDirectory").EnableDriveShortcuts(),
         TestCase("driveLinkOpenFileThroughLinkedDirectory"),
         TestCase("driveLinkOpenFileThroughTransitiveLink"),
         TestCase("driveWelcomeBanner"),

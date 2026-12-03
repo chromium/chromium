@@ -137,9 +137,6 @@ class FileManagerBrowserTestBase
     // Whether Drive should act as if offline.
     bool offline = false;
 
-    // Whether test should enable the conflict dialog.
-    bool enable_conflict_dialog = false;
-
     // Whether test needs a native SMB file system provider.
     bool native_smb = true;
 
@@ -185,9 +182,6 @@ class FileManagerBrowserTestBase
 
     // Whether tests should enable the Google Drive bulk pinning feature.
     bool enable_drive_bulk_pinning = false;
-
-    // Whether to enable Drive shortcuts showing a badge or not.
-    bool enable_drive_shortcuts = false;
 
     // Whether to enable jellybean UI elements.
     bool enable_cros_components = false;

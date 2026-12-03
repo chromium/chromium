@@ -3599,11 +3599,6 @@ void FileManagerBrowserTestBase::OnCommand(const std::string& name,
     return;
   }
 
-  if (name == "isConflictDialogEnabled") {
-    *output = base::ToString(options.enable_conflict_dialog);
-    return;
-  }
-
   if (name == "isSmbEnabled") {
     *output = base::ToString(options.native_smb);
     return;
