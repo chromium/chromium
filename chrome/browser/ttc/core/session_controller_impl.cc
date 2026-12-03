@@ -548,8 +548,16 @@ void SessionControllerImpl::OnPageContextFetched(
     // Share nothing about a page whose context may not be shared, only that it
     // is restricted.
     if (result.error().restriction.has_value()) {
-      conversation_->SendContextUpdate(
-          RestrictedPageContext{*result.error().restriction});
+      const PageRestrictionReason reason = *result.error().restriction;
+      conversation_->SendContextUpdate(RestrictedPageContext{reason});
+      const GURL& url = contents->GetLastCommittedURL();
+      if (session_lifecycle_ != SessionLifecycle::kFinished &&
+          reason != PageRestrictionReason::kRendererUnavailable &&
+          url.is_valid() && !url.IsAboutBlank()) {
+        for (SessionController::Observer& observer : observers_) {
+          observer.OnPageRestricted(reason);
+        }
+      }
       return;
     }
     // Replace the model's context with just the tab, so that it doesn't keep

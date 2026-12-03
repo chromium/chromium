@@ -463,23 +463,21 @@ void ToastService::RegisterToasts() {
             .AddCloseButton()
             .AddActionButton(
                 IDS_AUTOFILL_AI_ENTITY_SUPPRESSION_UNDO_TOAST_ACTION_BUTTON,
-                base::BindRepeating(
-                    [](BrowserWindowInterface* window,
-                       const base::Value& entity_id) {
-                      Profile* profile = window->GetProfile();
-                      if (!profile || !entity_id.is_string()) {
-                        return;
-                      }
-                      using autofill::
-                          PersonalContextEntityMetadataManagerFactory;
-                      if (auto* entity_metadata_manager =
-                              PersonalContextEntityMetadataManagerFactory::
-                                  GetForProfile(profile)) {
-                        entity_metadata_manager->UndoInSessionSuppressedEntity(
-                            autofill::EntityInstance::EntityId(
-                                entity_id.GetString()));
-                      }
-                    }))
+                base::BindRepeating([](BrowserWindowInterface* window,
+                                       const base::Value& entity_id) {
+                  Profile* profile = window->GetProfile();
+                  if (!profile || !entity_id.is_string()) {
+                    return;
+                  }
+                  using autofill::PersonalContextEntityMetadataManagerFactory;
+                  if (auto* entity_metadata_manager =
+                          PersonalContextEntityMetadataManagerFactory::
+                              GetForProfile(profile)) {
+                    entity_metadata_manager->UndoInSessionSuppressedEntity(
+                        autofill::EntityInstance::EntityId(
+                            entity_id.GetString()));
+                  }
+                }))
             .AddGlobalScoped()
             .Build());
   }
@@ -852,6 +850,15 @@ void ToastService::RegisterToasts() {
                                         ? vector_icons::kErrorIcon
                                         : vector_icons::kErrorOldIcon,
                                     IDS_TTC_SAFETY_BLOCKED_ERROR_TOAST)
+            .AddCloseButton()
+            .AddGlobalScoped()
+            .Build());
+    toast_registry_->RegisterToast(
+        ToastId::kTtcPageRestricted,
+        ToastSpecification::Builder(features::IsRoundedIconsEnabled()
+                                        ? vector_icons::kInfoIcon
+                                        : vector_icons::kInfoRefreshOldIcon,
+                                    IDS_TTC_PAGE_RESTRICTED_TOAST)
             .AddCloseButton()
             .AddGlobalScoped()
             .Build());
