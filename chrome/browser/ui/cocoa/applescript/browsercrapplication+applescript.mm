@@ -2,9 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "chrome/browser/ui/cocoa/applescript/browsercrapplication+applescript.h"
+#import <Foundation/Foundation.h>
 
-#include <Foundation/Foundation.h>
+#include <optional>
 
 #import "base/apple/foundation_util.h"
 #include "base/notimplemented.h"
@@ -12,8 +12,10 @@
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #import "chrome/browser/ui/cocoa/applescript/bookmark_folder_applescript.h"
+#import "chrome/browser/ui/cocoa/applescript/browsercrapplication+applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/error_applescript.h"
+#import "chrome/browser/ui/cocoa/applescript/profile_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "ui/base/base_window.h"
@@ -22,8 +24,12 @@ using bookmarks::BookmarkModel;
 
 @implementation BrowserCrApplication (AppleScriptAdditions)
 
+- (NSArray<ProfileAppleScript*>*)appleScriptProfiles {
+  return ProfileAppleScript.nonGuestProfiles;
+}
+
 - (NSArray<WindowAppleScript*>*)appleScriptWindows {
-  return AppleScript::GetWindows();
+  return AppleScript::GetWindowsForContainer(/*profile_path=*/std::nullopt);
 }
 
 - (void)insertInAppleScriptWindows:(WindowAppleScript*)aWindow {
@@ -37,7 +43,8 @@ using bookmarks::BookmarkModel;
   // correct index. Note that while AppleScript is 1-based, this call is
   // scripting KVC, so that offset has already been handled and the index passed
   // in is 0-based.
-  AppleScript::InsertWindowAtIndex(aWindow, index);
+  AppleScript::InsertWindowInContainerAtIndex(aWindow, index,
+                                              /*profile_path=*/std::nullopt);
 }
 
 - (void)removeFromAppleScriptWindowsAtIndex:(int)index {

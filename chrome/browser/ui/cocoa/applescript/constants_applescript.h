@@ -14,6 +14,9 @@ namespace AppleScript {
 // Property to access windows.
 extern NSString* const kWindowsProperty;
 
+// Property to access profiles.
+extern NSString* const kProfilesProperty;
+
 // Property to access tabs.
 extern NSString* const kTabsProperty;
 
@@ -28,6 +31,7 @@ extern NSString* const kNormalWindowMode;
 
 // To indicate a window in incognito mode.
 extern NSString* const kIncognitoWindowMode;
+
 }  // namespace AppleScript
 
 #endif  // CHROME_BROWSER_UI_COCOA_APPLESCRIPT_CONSTANTS_APPLESCRIPT_H_

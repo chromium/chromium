@@ -131,7 +131,8 @@ NSScriptCommand* GetCurrentScriptCommand() {
   return NSScriptCommand.currentCommand;
 }
 
-ScopedCurrentScriptCommand::ScopedCurrentScriptCommand(NSScriptCommand* command) {
+ScopedCurrentScriptCommand::ScopedCurrentScriptCommand(
+    NSScriptCommand* command) {
   CHECK_EQ(nil, gOverrideCurrentScriptCommand);
   gOverrideCurrentScriptCommand = command;
 }

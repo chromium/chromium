@@ -75,6 +75,9 @@
       <property name="mode" code="mode" description="Represents the mode of the window which can be &apos;normal&apos; or &apos;incognito&apos;, can be set only once during creation of the window." type="text">
         <cocoa key="mode"/>
       </property>
+      <property name="profile" code="CrPf" description="The profile associated with the window." type="profile" access="r">
+        <cocoa key="profile"/>
+      </property>
       <property name="active tab index" code="acTI" description="The index of the active tab." type="integer"/>
       <responds-to command="close">
         <cocoa method="handlesCloseScriptCommand:"/>
@@ -150,7 +153,7 @@
     </command>
 
     <command name="make" code="corecrel" description="Make a new object.">
-      <cocoa class="NSCreateCommand"/>
+      <cocoa class="ChromeCreateCommand"/>
       <access-group identifier="*"/>
       <parameter name="new" code="kocl" description="The class of the new object." type="type">
         <cocoa key="ObjectClass"/>
@@ -191,6 +194,9 @@
 
     <class-extension description="The application&apos;s top-level scripting object." extends="application">
       <cocoa class="BrowserCrApplication"/>
+      <element description="The profiles contained within this application." type="profile" access="r">
+        <cocoa key="appleScriptProfiles"/>
+      </element>
       <element description="Contains the bookmarks bar and other bookmarks folder." type="bookmark folder" access="r">
         <cocoa key="bookmarkFolders"/>
       </element>
@@ -201,6 +207,22 @@
         <cocoa key="otherBookmarks"/>
       </property>
     </class-extension>
+
+    <class name="profile" code="CrPf" description="A user profile.">
+      <cocoa class="ProfileAppleScript"/>
+      <element description="The windows contained within this profile, ordered front to back." type="window">
+        <cocoa key="appleScriptWindows"/>
+      </element>
+      <property name="id" code="ID  " description="The unique identifier of the profile." type="text" access="r">
+        <cocoa key="uniqueID"/>
+      </property>
+      <property name="name" code="pnam" description="The display name of the profile." type="text" access="r">
+        <cocoa key="name"/>
+      </property>
+      <property name="email" code="CrEm" description="The signed-in email address of the profile, or &apos;missing value&apos; if not signed in." type="text" access="r">
+        <cocoa key="email"/>
+      </property>
+    </class>
 
     <class name="tab" code="CrTb" description="A tab.">
       <cocoa class="TabAppleScript"/>

@@ -8,6 +8,8 @@ namespace AppleScript {
 
 NSString* const kWindowsProperty = @"appleScriptWindows";
 
+NSString* const kProfilesProperty = @"appleScriptProfiles";
+
 NSString* const kTabsProperty = @"tabs";
 
 NSString* const kBookmarkFoldersProperty = @"bookmarkFolders";
@@ -17,4 +19,5 @@ NSString* const kBookmarkItemsProperty = @"bookmarkItems";
 NSString* const kNormalWindowMode = @"normal";
 
 NSString* const kIncognitoWindowMode = @"incognito";
+
 }  // namespace AppleScript

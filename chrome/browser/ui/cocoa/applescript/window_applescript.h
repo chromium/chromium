@@ -7,10 +7,14 @@
 
 #import <Foundation/Foundation.h>
 
+#include <optional>
+
+#include "base/files/file_path.h"
 #import "chrome/browser/ui/cocoa/applescript/element_applescript.h"
 
 class BrowserWindowInterface;
 class Profile;
+@class ProfileAppleScript;
 @class TabAppleScript;
 
 // Represents a window class.
@@ -36,6 +40,10 @@ class Profile;
 // Mode refers to whether a window is a normal window or an incognito window;
 // it can be set only once while creating the window.
 @property(copy) NSString* mode;
+
+// Returns the profile associated with the window. If the owning profile is a
+// guest profile, returns nil.
+@property(readonly) ProfileAppleScript* profile;
 
 // Sets and gets the currently selected tab.
 @property(strong) TabAppleScript* activeTab;
@@ -74,14 +82,24 @@ class Profile;
 
 @end
 
+// A custom NSCreateCommand. Because window creation might require access to a
+// Profile that is not loaded, this allows customization of the process of
+// creation.
+@interface ChromeCreateCommand : NSCreateCommand
+@end
+
 namespace AppleScript {
 
 // Returns an array of `WindowAppleScript*` for all open non-closing windows,
-// ordered front to back.
-NSArray<WindowAppleScript*>* GetWindows();
+// ordered front to back. If `profile_path` is provided, only windows whose
+// original profile path matches it are included.
+NSArray<WindowAppleScript*>* GetWindowsForContainer(
+    std::optional<base::FilePath> profile_path);
 
-// Orders `window` at 0-based `index` within `GetWindows()`.
-void InsertWindowAtIndex(WindowAppleScript* window, int index);
+// Orders `window` at 0-based `index` within `GetWindowsForContainer()`.
+void InsertWindowInContainerAtIndex(WindowAppleScript* window,
+                                    int index,
+                                    std::optional<base::FilePath> profile_path);
 
 }  // namespace AppleScript
 

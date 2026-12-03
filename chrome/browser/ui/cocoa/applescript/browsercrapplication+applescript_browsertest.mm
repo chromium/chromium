@@ -12,6 +12,7 @@
 #include "chrome/browser/ui/cocoa/applescript/bookmark_folder_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/browsercrapplication+applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
+#import "chrome/browser/ui/cocoa/applescript/profile_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
 #include "chrome/browser/ui/cocoa/test/run_loop_testing.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -27,6 +28,9 @@ using BrowserCrApplicationAppleScriptTest = InProcessBrowserTest;
 IN_PROC_BROWSER_TEST_F(BrowserCrApplicationAppleScriptTest, Creation) {
   // Create additional |BrowserWindowInterface*| objects of different type.
   Profile* profile = browser()->GetProfile();
+  ProfileAppleScript* as_profile =
+      [[ProfileAppleScript alloc] initWithProfile:profile];
+
   BrowserWindowInterface* b1 = CreateBrowserWindow(
       BrowserWindowCreateParams(BrowserWindowInterface::TYPE_POPUP, profile,
                                 /*from_user_gesture=*/true));
@@ -38,7 +42,7 @@ IN_PROC_BROWSER_TEST_F(BrowserCrApplicationAppleScriptTest, Creation) {
   EXPECT_EQ(3U, [NSApp appleScriptWindows].count);
   for (WindowAppleScript* window in [NSApp appleScriptWindows]) {
     EXPECT_NSEQ(AppleScript::kWindowsProperty, window.containerProperty);
-    EXPECT_NSEQ(NSApp, window.container);
+    EXPECT_NSEQ(as_profile, window.container);
   }
 
   // Close the additional browsers.

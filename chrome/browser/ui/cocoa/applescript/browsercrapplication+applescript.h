@@ -10,6 +10,7 @@
 #import "chrome/browser/chrome_browser_application_mac.h"
 
 @class BookmarkFolderAppleScript;
+@class ProfileAppleScript;
 @class WindowAppleScript;
 
 // Represent the top level application scripting object in AppleScript.
@@ -19,6 +20,12 @@
 
 // Always returns nil to indicate that it is the root container object.
 @property(readonly) NSScriptObjectSpecifier* objectSpecifier;
+
+// ----- Profiles -----
+
+// Returns an array of `ProfileAppleScript*` of all user profiles in the
+// application.
+@property(readonly) NSArray<ProfileAppleScript*>* appleScriptProfiles;
 
 // ----- Windows -----
 

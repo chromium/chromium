@@ -5,19 +5,27 @@
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
 
 #import <AppKit/AppKit.h>
-#include <Foundation/Foundation.h>
+#include <Carbon/Carbon.h>
+#import <Foundation/Foundation.h>
 
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <optional>
 
 #import "base/apple/foundation_util.h"
+#include "base/files/file_path.h"
+#include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/strings/sys_string_conversions.h"
 #import "chrome/browser/app_controller_mac.h"
+#include "chrome/browser/browser_process.h"
 #import "chrome/browser/chrome_browser_application_mac.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -28,6 +36,7 @@
 #include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #include "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
+#import "chrome/browser/ui/cocoa/applescript/profile_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
@@ -44,6 +53,233 @@
 #include "ui/base/base_window.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
+
+namespace {
+
+// Recursively resolves an AppleScript something until either it is found to be
+// a ProfileAppleScript or not.
+ProfileAppleScript* ResolveProfileAppleScript(id obj) {
+  if (!obj) {
+    return nil;
+  }
+
+  if (ProfileAppleScript* profile =
+          base::apple::ObjCCast<ProfileAppleScript>(obj)) {
+    return profile;
+  }
+
+  if (NSScriptObjectSpecifier* specifier =
+          base::apple::ObjCCast<NSScriptObjectSpecifier>(obj)) {
+    return ResolveProfileAppleScript(specifier.objectsByEvaluatingSpecifier);
+  }
+
+  if (NSAppleEventDescriptor* descriptor =
+          base::apple::ObjCCast<NSAppleEventDescriptor>(obj);
+      descriptor.descriptorType == typeObjectSpecifier) {
+    return ResolveProfileAppleScript(
+        [NSScriptObjectSpecifier objectSpecifierWithDescriptor:descriptor]);
+  }
+
+  return nil;
+}
+
+// Given a ProfileAppleScript, returns the loaded Profile* which it refers to.
+// If the profile is not loaded into memory, or if there is an error, returns
+// null.
+Profile* GetLoadedProfileForProfileAppleScript(ProfileAppleScript* profile) {
+  if (!g_browser_process || !g_browser_process->profile_manager()) {
+    return nullptr;
+  }
+  return g_browser_process->profile_manager()->GetProfileByPath(
+      profile.profilePath);
+}
+
+// Given an NSScriptCommand, returns any ProfileAppleScript it refers to. If the
+// script command does not refer to a profile, returns nil.
+//
+// Why is this function needed? While the standard AppleScript machinery will do
+// the job of creating a browser window and then "inserting" it into its owning
+// profile, it doesn't understand that the profile is needed to correctly create
+// the window in the first place. That's what this function is for: to do the
+// job of looking into the future of which profile this window will end up being
+// a part of, and using that profile to create the window.
+//
+// This is also why this doesn't have to be perfect. This function can return
+// nil for both the cases of no specified profile or invalid specified profile,
+// because the requirement to know what profile the window will end up being a
+// part of only matters if the window is actually created. If the user specifies
+// an invalid profile, AppleScript itself will fail to resolve the profile, and
+// will error out before getting to browser window creation.
+//
+// Note that this intentionally does not attempt to handle contradictory
+// locations. For example, the command "tell profile p1 to make new window with
+// properties { profile: p2 } at end of windows of profile p3" would likely end
+// up creating a window with profile p2 (because the properties are checked
+// first), but then the AppleScript machinery would probably try to insert it
+// relative to the window list of the profile p3. Maybe? Anyone who tries such
+// shenanigans deserves whatever mess they create.
+ProfileAppleScript* ProfileForCreateCommand(NSScriptCommand* command) {
+  // For create commands of the type
+  //
+  //   make new window with properties { profile: p }
+  //
+  // the profile is specified using "with properties", which in the .sdef file
+  // is given a key of "KeyDictionary". The .sdef specifies that the profile
+  // property has the name "profile".
+
+  NSDictionary* key_dictionary = base::apple::ObjCCast<NSDictionary>(
+      command.evaluatedArguments[@"KeyDictionary"]);
+  ProfileAppleScript* profile =
+      base::apple::ObjCCast<ProfileAppleScript>(key_dictionary[@"profile"]);
+  if (profile) {
+    return profile;
+  }
+
+  // For create commands of the type
+  //
+  //   tell <<profile>> to make new window
+  //
+  // the profile is specified as the subject. This should be exposed as the
+  // -evaluatedReceivers on the NSScriptCommand, but for some reason that's
+  // always nil. Therefore, pull it from the source event and resolve it
+  // manually.
+
+  // For tests.
+  id evaluated_receivers = command.evaluatedReceivers;
+  if ((profile = ResolveProfileAppleScript(evaluated_receivers))) {
+    return profile;
+  }
+
+  if (NSAppleEventDescriptor* subject_desc =
+          [command.appleEvent attributeDescriptorForKeyword:keySubjectAttr]) {
+    if ((profile = ResolveProfileAppleScript(subject_desc))) {
+      return profile;
+    }
+  }
+
+  // For create commands of the type
+  //
+  //   make new window at end of windows of <<profile>>
+  //   make new window at before window 1 of <<profile>>
+  //   make new window at end of <<profile>>
+  //
+  // the receiver is the app, and the profile is only specified by the location.
+  //
+  // Do NOT access `location.insertionContainer` here. This function is called
+  // from -[ChromeCreateCommand performDefaultImplementation] *before*
+  // -[NSCreateCommand performDefaultImplementation] runs, and any evaluation
+  // accessor on NSPositionalSpecifier (`insertionContainer`, `insertionKey`,
+  // `insertionIndex`, etc.) lazily calls -[NSPositionalSpecifier evaluate] and
+  // caches the result behind an internal `_evaluated` flag:
+  //
+  //  1. NSCreateCommand has not yet called -[NSPositionalSpecifier
+  //     setInsertionClassDescription:] on `location`. Evaluating `location`
+  //     with a nil insertion class description fails (for e.g. `at end`),
+  //     marks `location` as `_evaluated = YES` with a nil `insertionContainer`,
+  //     and records an error on NSScriptExecutionContext.
+  //  2. -[NSPositionalSpecifier setInsertionClassDescription:] does NOT reset
+  //     `_evaluated`, so when -[NSCreateCommand performDefaultImplementation]
+  //     later calls `setInsertionClassDescription:` and `evaluate`, `evaluate`
+  //     is a no-op and NSCreateCommand silently bails out returning nil with
+  //     `scriptErrorNumber == 0` without ever creating the window.
+  //  3. Even if `insertionClassDescription` were set early, evaluating
+  //     `location` before suspending to load an unloaded profile would freeze a
+  //     stale `insertionIndex` from before the profile finished loading.
+  //
+  // Instead, read `location.objectSpecifier` (which is a pure getter and does
+  // not trigger evaluation) and walk its `containerSpecifier` chain, only
+  // evaluating specifiers whose `keyClassDescription` is ProfileAppleScript.
+  // Filtering by `keyClassDescription` also avoids evaluating non-profile
+  // sub-specifiers (such as `window 1` on an unloaded profile), which would
+  // fail and poison NSScriptExecutionContext's error state.
+  NSPositionalSpecifier* location =
+      base::apple::ObjCCast<NSPositionalSpecifier>(
+          command.evaluatedArguments[@"Location"]);
+  if (location) {
+    NSString* profile_class_name =
+        NSStringFromClass([ProfileAppleScript class]);
+    for (NSScriptObjectSpecifier* spec = location.objectSpecifier; spec;
+         spec = spec.containerSpecifier) {
+      if ([spec.keyClassDescription.implementationClassName
+              isEqualToString:profile_class_name]) {
+        if ((profile = ResolveProfileAppleScript(spec))) {
+          return profile;
+        }
+      }
+    }
+  }
+
+  return nil;
+}
+
+}  // namespace
+
+@implementation ChromeCreateCommand
+
+- (id)performDefaultImplementation {
+  // Profiles only need to be loaded in the case of window creation, so if this
+  // creation command isn't for a window, let the default implementation
+  // continue.
+  if (![self.createClassDescription.implementationClassName
+          isEqualToString:NSStringFromClass([WindowAppleScript class])]) {
+    return [super performDefaultImplementation];
+  }
+
+  // Suspend the window creation command, load the profile, and when the profile
+  // is loaded, resume.
+  __block bool errorOccurred = false;
+  __block bool executionSuspended = false;
+  __block bool profileLoadedSynchronously = false;
+
+  auto profileLoadedCallback = base::BindOnce(^(Profile* profile) {
+    std::optional<AppleScript::ScopedCurrentScriptCommand> current_command;
+    if (executionSuspended) {
+      current_command.emplace(self);
+    }
+
+    if (!profile) {
+      AppleScript::SetError(AppleScript::Error::kGetProfile);
+      if (executionSuspended) {
+        [self resumeExecutionWithResult:nil];
+      } else {
+        errorOccurred = true;
+      }
+      return;
+    }
+
+    if (executionSuspended) {
+      id result = [super performDefaultImplementation];
+      [self resumeExecutionWithResult:result];
+    } else {
+      profileLoadedSynchronously = true;
+    }
+  });
+
+  if (ProfileAppleScript* specifiedProfile = ProfileForCreateCommand(self)) {
+    app_controller_mac::RunInProfileSafely(
+        specifiedProfile.profilePath, std::move(profileLoadedCallback),
+        app_controller_mac::kIgnoreOnFailure);
+  } else {
+    app_controller_mac::RunInLastProfileSafely(
+        std::move(profileLoadedCallback), app_controller_mac::kIgnoreOnFailure);
+  }
+
+  if (errorOccurred) {
+    return nil;
+  }
+
+  if (profileLoadedSynchronously) {
+    // The profile was loaded successfully, so let the default implementation
+    // continue.
+    return [super performDefaultImplementation];
+  }
+
+  executionSuspended = true;
+  [self suspendExecution];
+  return nil;
+}
+
+@end
 
 @interface WindowAppleScript ()
 
@@ -68,28 +304,39 @@
   NSScriptCommand* command = AppleScript::GetCurrentScriptCommand();
   NSString* mode = command.evaluatedArguments[@"KeyDictionary"][@"mode"];
 
-  Profile* lastProfile = AppController.sharedController.lastProfile;
-  if (!lastProfile) {
+  ProfileAppleScript* specifiedProfile = ProfileForCreateCommand(command);
+  Profile* targetProfile =
+      specifiedProfile ? GetLoadedProfileForProfileAppleScript(specifiedProfile)
+                       : AppController.sharedController.lastProfileIfLoaded;
+
+  // At this point, ChromeCreateCommand has attempted to load any profiles that
+  // are not loaded. If the target profile is still null, there is nothing left
+  // to be done except return an error.
+  if (!targetProfile) {
     AppleScript::SetError(AppleScript::Error::kGetProfile);
     return nil;
   } else {
     // Ensure that the profile is a non-OTR profile, so that it's possible to
     // create a non-OTR window, below.
-    lastProfile = lastProfile->GetOriginalProfile();
+    targetProfile = targetProfile->GetOriginalProfile();
   }
 
   Profile* profile;
   if ([mode isEqualToString:AppleScript::kIncognitoWindowMode]) {
-    profile = lastProfile->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+    profile = targetProfile->GetPrimaryOTRProfile(/*create_if_needed=*/true);
   } else if ([mode isEqualToString:AppleScript::kNormalWindowMode] || !mode) {
-    profile = lastProfile;
+    profile = targetProfile;
   } else {
     // Mode cannot be anything else.
     AppleScript::SetError(AppleScript::Error::kInvalidMode);
     return nil;
   }
-  // Set the mode to nil, to ensure that it is not set once more.
-  [command.evaluatedArguments[@"KeyDictionary"] setValue:nil forKey:@"mode"];
+  // Set mode and profile to nil, to ensure that they are not set once more.
+  id keyDict = command.evaluatedArguments[@"KeyDictionary"];
+  if ([keyDict isKindOfClass:[NSMutableDictionary class]]) {
+    [keyDict setValue:nil forKey:@"mode"];
+    [keyDict setValue:nil forKey:@"profile"];
+  }
 
   return [self initWithProfile:profile];
 }
@@ -128,7 +375,14 @@
     _browser = browser->GetWeakPtr();
     self.uniqueID =
         [NSString stringWithFormat:@"%d", _browser->GetSessionID().id()];
-    [self setContainer:NSApp property:AppleScript::kWindowsProperty];
+
+    // Windows are owned by profiles, unless the profile is a guest profile.
+    //
+    // Guest profiles are not in the list of the app's profiles, so making a
+    // window a child of that profile would be weird. Therefore, make such a
+    // window be owned directly by the app.
+    [self setContainer:self.profile ?: NSApp
+              property:AppleScript::kWindowsProperty];
   }
   return self;
 }
@@ -210,6 +464,14 @@
   if (theMode) {
     AppleScript::SetError(AppleScript::Error::kSetMode);
   }
+}
+
+- (ProfileAppleScript*)profile {
+  if (!_browser || !_browser->GetProfile()) {
+    return nil;
+  }
+
+  return [[ProfileAppleScript alloc] initWithProfile:_browser->GetProfile()];
 }
 
 - (TabAppleScript*)activeTab {
@@ -346,11 +608,18 @@
 
 namespace AppleScript {
 
-NSArray<WindowAppleScript*>* GetWindows() {
+NSArray<WindowAppleScript*>* GetWindowsForContainer(
+    std::optional<base::FilePath> profile_path) {
   std::map<NSWindow*, BrowserWindowInterface*> browsers;
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
       [&](BrowserWindowInterface* browser) {
         if (browser->capabilities()->IsAttemptingToCloseBrowser()) {
+          return true;
+        }
+
+        if (profile_path.has_value() &&
+            browser->GetProfile()->GetOriginalProfile()->GetPath() !=
+                profile_path.value()) {
           return true;
         }
 
@@ -375,14 +644,18 @@ NSArray<WindowAppleScript*>* GetWindows() {
   return result;
 }
 
-void InsertWindowAtIndex(WindowAppleScript* window, int index) {
+void InsertWindowInContainerAtIndex(
+    WindowAppleScript* window,
+    int index,
+    std::optional<base::FilePath> profile_path) {
   if (!window || index < 0) {
     AppleScript::SetError(AppleScript::Error::kWrongIndex);
     return;
   }
 
   NSWindow* target_native_window = window.nativeHandle;
-  NSArray<WindowAppleScript*>* container_windows = GetWindows();
+  NSArray<WindowAppleScript*>* container_windows =
+      GetWindowsForContainer(profile_path);
   NSMutableArray<NSWindow*>* other_windows = [NSMutableArray array];
   for (WindowAppleScript* existing in container_windows) {
     NSWindow* native_window = existing.nativeHandle;
