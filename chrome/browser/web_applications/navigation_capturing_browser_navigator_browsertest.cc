@@ -1575,5 +1575,384 @@ IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,
                   .opaque());
 }
 
+// A link in an iframe with sandbox="allow-popups allow-scripts" (without
+// allow-popups-to-escape-sandbox) must not navigate the open app window and
+// must keep the popup sandboxed with an opaque origin.
+IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,
+                       ScriptsSandboxDoesNotNavigateExistingAppWindow) {
+  const webapps::AppId app_id =
+      InstallWebAppInNewTabAndClose(browser(), GetNavigateExistingUrl());
+  BrowserWindowInterface* app_browser = LaunchWebAppBrowser(app_id);
+  ASSERT_TRUE(app_browser);
+  content::WebContents* app_contents =
+      app_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(app_contents);
+  ASSERT_EQ(GetNavigateExistingUrl(), app_contents->GetLastCommittedURL());
+
+  const GURL host_url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), host_url));
+  content::WebContents* host_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(host_contents);
+
+  const GURL target = GURL(GetNavigateExistingSecondUrl().spec() + "?scripts");
+  ui_test_utils::UrlLoadObserver url_observer(target);
+  ASSERT_NO_FATAL_FAILURE(ClickTargetBlankLinkInSandboxedIframe(
+      host_contents, "allow-popups allow-scripts", target));
+  url_observer.Wait();
+  content::WebContents* loaded_contents = url_observer.web_contents();
+  ASSERT_TRUE(loaded_contents);
+
+  EXPECT_NE(loaded_contents, app_contents);
+  EXPECT_EQ(GetNavigateExistingUrl(), app_contents->GetLastCommittedURL());
+  EXPECT_NE(
+      browser()->GetTabStripModel()->GetIndexOfWebContents(loaded_contents),
+      TabStripModel::kNoTab);
+  EXPECT_TRUE(loaded_contents->GetPrimaryMainFrame()->IsSandboxed(
+      network::mojom::WebSandboxFlags::kOrigin));
+  EXPECT_TRUE(loaded_contents->GetPrimaryMainFrame()
+                  ->GetLastCommittedOrigin()
+                  .opaque());
+  EXPECT_EQ("null", content::EvalJs(loaded_contents, "self.origin"));
+}
+
+// A rel="opener" link inside a sandboxed iframe must also keep the inherited
+// sandbox flags and must not navigate the open app window.
+IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,
+                       SandboxedRelOpenerPopupKeepsSandbox) {
+  const webapps::AppId app_id =
+      InstallWebAppInNewTabAndClose(browser(), GetNavigateExistingUrl());
+  BrowserWindowInterface* app_browser = LaunchWebAppBrowser(app_id);
+  ASSERT_TRUE(app_browser);
+  content::WebContents* app_contents =
+      app_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(app_contents);
+  ASSERT_EQ(GetNavigateExistingUrl(), app_contents->GetLastCommittedURL());
+
+  const GURL host_url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), host_url));
+  content::WebContents* host_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(host_contents);
+
+  const GURL target = GURL(GetNavigateExistingSecondUrl().spec() + "?opener");
+  ui_test_utils::UrlLoadObserver url_observer(target);
+  ASSERT_NO_FATAL_FAILURE(ClickTargetBlankLinkInSandboxedIframe(
+      host_contents, "allow-popups", target, "opener"));
+  url_observer.Wait();
+  content::WebContents* loaded_contents = url_observer.web_contents();
+  ASSERT_TRUE(loaded_contents);
+
+  EXPECT_NE(loaded_contents, app_contents);
+  EXPECT_EQ(GetNavigateExistingUrl(), app_contents->GetLastCommittedURL());
+  EXPECT_NE(
+      browser()->GetTabStripModel()->GetIndexOfWebContents(loaded_contents),
+      TabStripModel::kNoTab);
+  EXPECT_TRUE(loaded_contents->GetPrimaryMainFrame()->IsSandboxed(
+      network::mojom::WebSandboxFlags::kOrigin));
+  EXPECT_TRUE(loaded_contents->GetPrimaryMainFrame()
+                  ->GetLastCommittedOrigin()
+                  .opaque());
+}
+
+// Non-regression: with allow-popups-to-escape-sandbox, navigation capturing
+// into the existing app window still works.
+IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,
+                       EscapeSandboxStillNavigatesExistingAppWindow) {
+  const webapps::AppId app_id =
+      InstallWebAppInNewTabAndClose(browser(), GetNavigateExistingUrl());
+  BrowserWindowInterface* app_browser = LaunchWebAppBrowser(app_id);
+  ASSERT_TRUE(app_browser);
+  content::WebContents* app_contents =
+      app_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(app_contents);
+  ASSERT_EQ(GetNavigateExistingUrl(), app_contents->GetLastCommittedURL());
+
+  const GURL host_url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), host_url));
+  content::WebContents* host_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(host_contents);
+
+  const GURL target = GURL(GetNavigateExistingSecondUrl().spec() + "?escaped");
+  ui_test_utils::UrlLoadObserver url_observer(target);
+  ASSERT_NO_FATAL_FAILURE(ClickTargetBlankLinkInSandboxedIframe(
+      host_contents, "allow-popups allow-popups-to-escape-sandbox", target));
+  url_observer.Wait();
+  content::WebContents* loaded_contents = url_observer.web_contents();
+  ASSERT_TRUE(loaded_contents);
+
+  EXPECT_EQ(loaded_contents, app_contents);
+  EXPECT_EQ(target, app_contents->GetLastCommittedURL());
+  EXPECT_FALSE(app_contents->GetPrimaryMainFrame()->IsSandboxed(
+      network::mojom::WebSandboxFlags::kAll));
+  EXPECT_FALSE(
+      app_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin().opaque());
+}
+
+IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,
+                       SandboxedIframeDoesNotFocusExistingAppWindow) {
+  const webapps::AppId app_id =
+      InstallWebAppInNewTabAndClose(browser(), GetFocusExistingUrl());
+  BrowserWindowInterface* app_browser = LaunchWebAppBrowser(app_id);
+  ASSERT_TRUE(app_browser);
+  content::WebContents* app_contents =
+      app_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(app_contents);
+  apps::test::FlushLaunchQueuesForAllBrowserTabs();
+  ASSERT_THAT(apps::test::GetLaunchParamUrlsInContents(
+                  app_contents, "launchParamsTargetUrls"),
+              testing::ElementsAre(GetFocusExistingUrl()));
+
+  const GURL host_url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), host_url));
+  content::WebContents* host_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(host_contents);
+
+  ui_test_utils::AllBrowserTabAddedWaiter new_tab_observer;
+  ASSERT_NO_FATAL_FAILURE(ClickTargetBlankLinkInSandboxedIframe(
+      host_contents, "allow-popups", GetFocusExistingSecondUrl()));
+  content::WebContents* popup_contents = new_tab_observer.Wait();
+  ASSERT_TRUE(popup_contents);
+  ASSERT_TRUE(content::WaitForLoadStop(popup_contents));
+  apps::test::FlushLaunchQueuesForAllBrowserTabs();
+
+  // The open app window must not receive launch params from the sandboxed
+  // popup, and the popup must commit sandboxed in a normal browser tab.
+  EXPECT_THAT(apps::test::GetLaunchParamUrlsInContents(
+                  app_contents, "launchParamsTargetUrls"),
+              testing::ElementsAre(GetFocusExistingUrl()));
+  EXPECT_NE(
+      browser()->GetTabStripModel()->GetIndexOfWebContents(popup_contents),
+      TabStripModel::kNoTab);
+  EXPECT_EQ(GetFocusExistingSecondUrl(), popup_contents->GetLastCommittedURL());
+  EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()->IsSandboxed(
+      network::mojom::WebSandboxFlags::kOrigin));
+  EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()->IsSandboxed(
+      network::mojom::WebSandboxFlags::kScripts));
+  EXPECT_TRUE(
+      popup_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin().opaque());
+}
+
+IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,
+                       SandboxedIframeDoesNotNavigateTabbedAppHomeTab) {
+  auto web_app_info =
+      WebAppInstallInfo::CreateWithStartUrlForTesting(GetLandingPage());
+  web_app_info->scope = GetLandingPage().GetWithoutFilename();
+  web_app_info->display_mode = blink::mojom::DisplayMode::kStandalone;
+  web_app_info->display_override = {
+      DisplayOverride::Create(blink::mojom::DisplayMode::kTabbed)};
+  web_app_info->user_display_mode = mojom::UserDisplayMode::kTabbed;
+  web_app_info->tab_strip = blink::Manifest::TabStrip();
+  web_app_info->tab_strip->home_tab = blink::Manifest::HomeTabParams();
+  const webapps::AppId app_id =
+      test::InstallWebApp(profile(), std::move(web_app_info));
+  ASSERT_EQ(apps::test::EnableLinkCapturingByUser(profile(), app_id),
+            base::ok());
+
+  BrowserWindowInterface* app_browser = LaunchWebAppBrowser(app_id);
+  ASSERT_TRUE(app_browser);
+  content::WebContents* home_tab_contents =
+      app_browser->GetTabStripModel()->GetWebContentsAt(0);
+  ASSERT_TRUE(home_tab_contents);
+  ASSERT_EQ(GetLandingPage(), home_tab_contents->GetLastCommittedURL());
+
+  // 1. From an external browser tab, clicking a target="_blank" link in a
+  // sandboxed iframe to a home-tab-scope URL must not navigate the pinned home
+  // tab.
+  const GURL host_url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), host_url));
+  content::WebContents* host_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(host_contents);
+  const GURL home_url_with_ref = GetLandingPage().Resolve("#external");
+  {
+    ui_test_utils::AllBrowserTabAddedWaiter new_tab_observer;
+    ASSERT_NO_FATAL_FAILURE(ClickTargetBlankLinkInSandboxedIframe(
+        host_contents, "allow-popups", home_url_with_ref));
+    content::WebContents* popup_contents = new_tab_observer.Wait();
+    ASSERT_TRUE(popup_contents);
+    ASSERT_TRUE(content::WaitForLoadStop(popup_contents));
+
+    EXPECT_EQ(GetLandingPage(), home_tab_contents->GetLastCommittedURL());
+    EXPECT_NE(
+        browser()->GetTabStripModel()->GetIndexOfWebContents(popup_contents),
+        TabStripModel::kNoTab);
+    EXPECT_EQ(home_url_with_ref, popup_contents->GetLastCommittedURL());
+    EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()->IsSandboxed(
+        network::mojom::WebSandboxFlags::kOrigin));
+    EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()
+                    ->GetLastCommittedOrigin()
+                    .opaque());
+  }
+
+  // 2. From a second tab inside the tabbed app window, a sandboxed popup opens
+  // as a new tab in the app window. It must keep its own contents and sandbox
+  // flags, and must not activate or navigate the pinned home tab.
+  // (a) Targeting the exact current home tab URL must not activate tab 0 and
+  // drop the popup in `AdjustNavigateParamsForURL`.
+  content::WebContents* second_app_tab = chrome::AddAndReturnTabAt(
+      app_browser, GetFinalPage(), /*index=*/-1, /*foreground=*/true);
+  ASSERT_TRUE(second_app_tab);
+  ASSERT_TRUE(content::WaitForLoadStop(second_app_tab));
+  TabStripModel* app_tab_strip = app_browser->GetTabStripModel();
+  {
+    const int app_tab_count = app_tab_strip->count();
+    ui_test_utils::AllBrowserTabAddedWaiter new_tab_observer;
+    ASSERT_NO_FATAL_FAILURE(ClickTargetBlankLinkInSandboxedIframe(
+        second_app_tab, "allow-popups", GetLandingPage()));
+    content::WebContents* popup_contents = new_tab_observer.Wait();
+    ASSERT_TRUE(popup_contents);
+    ASSERT_TRUE(content::WaitForLoadStop(popup_contents));
+
+    EXPECT_NE(popup_contents, home_tab_contents);
+    EXPECT_EQ(app_tab_count + 1, app_tab_strip->count());
+    EXPECT_NE(app_tab_strip->GetIndexOfWebContents(popup_contents),
+              TabStripModel::kNoTab);
+    EXPECT_NE(home_tab_contents, app_tab_strip->GetActiveWebContents());
+    EXPECT_EQ(GetLandingPage(), popup_contents->GetLastCommittedURL());
+    EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()->IsSandboxed(
+        network::mojom::WebSandboxFlags::kOrigin));
+    EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()
+                    ->GetLastCommittedOrigin()
+                    .opaque());
+  }
+
+  // (b) Targeting a different URL in home-tab scope (`#inapp`) must not
+  // navigate the pinned home tab through `TabbedWebAppNavigationThrottle`.
+  app_tab_strip->ActivateTabAt(
+      app_tab_strip->GetIndexOfWebContents(second_app_tab));
+  const GURL home_url_in_app_ref = GetLandingPage().Resolve("#inapp");
+  {
+    const int app_tab_count = app_tab_strip->count();
+    ui_test_utils::AllBrowserTabAddedWaiter new_tab_observer;
+    ASSERT_NO_FATAL_FAILURE(ClickTargetBlankLinkInSandboxedIframe(
+        second_app_tab, "allow-popups", home_url_in_app_ref));
+    content::WebContents* popup_contents = new_tab_observer.Wait();
+    ASSERT_TRUE(popup_contents);
+    ASSERT_TRUE(content::WaitForLoadStop(popup_contents));
+
+    EXPECT_EQ(GetLandingPage(), home_tab_contents->GetLastCommittedURL());
+    EXPECT_EQ(app_tab_count + 1, app_tab_strip->count());
+    EXPECT_NE(app_tab_strip->GetIndexOfWebContents(popup_contents),
+              TabStripModel::kNoTab);
+    EXPECT_EQ(home_url_in_app_ref, popup_contents->GetLastCommittedURL());
+    EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()->IsSandboxed(
+        network::mojom::WebSandboxFlags::kOrigin));
+    EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()
+                    ->GetLastCommittedOrigin()
+                    .opaque());
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,
+                       CspSandboxedOpenerPopupRespectsEscapeSandbox) {
+  const webapps::AppId app_id =
+      InstallWebAppInNewTabAndClose(browser(), GetLandingPage());
+  BrowserWindowInterface* app_browser = LaunchWebAppBrowser(app_id);
+  ASSERT_TRUE(app_browser);
+  content::WebContents* app_contents =
+      app_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(app_contents);
+
+  // 1. A CSP-sandboxed in-app document without `allow-popups-to-escape-sandbox`
+  // opening an auxiliary window with `opener` must not open an app window.
+  const GURL csp_sandboxed_no_escape = embedded_test_server()->GetURL(
+      "/set-header?Content-Security-Policy: sandbox allow-scripts "
+      "allow-popups");
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(app_browser, csp_sandboxed_no_escape));
+  {
+    ui_test_utils::AllBrowserTabAddedWaiter new_tab_observer;
+    ASSERT_TRUE(content::ExecJs(
+        app_contents,
+        content::JsReplace("window.open($1, '_blank');", GetFinalPage())));
+    content::WebContents* popup_contents = new_tab_observer.Wait();
+    ASSERT_TRUE(popup_contents);
+    ASSERT_TRUE(content::WaitForLoadStop(popup_contents));
+
+    EXPECT_NE(
+        browser()->GetTabStripModel()->GetIndexOfWebContents(popup_contents),
+        TabStripModel::kNoTab);
+    EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()
+                    ->GetLastCommittedOrigin()
+                    .opaque());
+    EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()->IsSandboxed(
+        network::mojom::WebSandboxFlags::kOrigin));
+  }
+
+  // 2. With `allow-popups-to-escape-sandbox`, even though the popup's initial
+  // empty document clones the opener's CSP sandbox, the browsing context itself
+  // escapes the sandbox and auxiliary-context app window creation succeeds.
+  const GURL csp_sandboxed_with_escape = embedded_test_server()->GetURL(
+      "/set-header?Content-Security-Policy: sandbox allow-scripts "
+      "allow-popups allow-popups-to-escape-sandbox");
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(app_browser, csp_sandboxed_with_escape));
+  {
+    ui_test_utils::BrowserCreatedObserver browser_created_observer;
+    ASSERT_TRUE(content::ExecJs(
+        app_contents,
+        content::JsReplace("window.open($1, '_blank');", GetFinalPage())));
+    BrowserWindowInterface* aux_app_browser = browser_created_observer.Wait();
+    ASSERT_TRUE(aux_app_browser);
+    EXPECT_TRUE(WebAppBrowserController::IsForWebApp(aux_app_browser, app_id));
+    content::WebContents* aux_contents =
+        aux_app_browser->GetTabStripModel()->GetActiveWebContents();
+    ASSERT_TRUE(aux_contents);
+    ASSERT_TRUE(content::WaitForLoadStop(aux_contents));
+    EXPECT_EQ(GetFinalPage(), aux_contents->GetLastCommittedURL());
+    EXPECT_FALSE(
+        aux_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin().opaque());
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(
+    NavigationCapturingWithRedirectionBrowserNavigatorTest,
+    SandboxedIframeRedirectDoesNotNavigateExistingAppWindow) {
+  // The app uses navigate-existing and has an open window.
+  const webapps::AppId app_id =
+      InstallWebAppInNewTabAndClose(browser(), GetNavigateExistingUrl());
+  BrowserWindowInterface* app_browser = LaunchWebAppBrowser(app_id);
+  ASSERT_TRUE(app_browser);
+  content::WebContents* app_contents =
+      app_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(app_contents);
+  ASSERT_EQ(GetNavigateExistingUrl(), app_contents->GetLastCommittedURL());
+
+  const GURL host_url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), host_url));
+  content::WebContents* host_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(host_contents);
+
+  // Click an out-of-scope target="_blank" link that server-redirects into the
+  // app's scope. Without the sandbox checks in navigation capturing, the
+  // redirect handling navigates `app_contents` to the final URL and closes the
+  // sandboxed popup. With them, the initial check already disables capturing,
+  // so the redirect is not handled. The popup must stay a sandboxed browser
+  // tab.
+  const GURL redirect_url = embedded_test_server()->GetURL(
+      "/server-redirect?" + GetNavigateExistingSecondUrl().spec());
+  ui_test_utils::UrlLoadObserver url_observer(GetNavigateExistingSecondUrl());
+  ASSERT_NO_FATAL_FAILURE(ClickTargetBlankLinkInSandboxedIframe(
+      host_contents, "allow-popups", redirect_url));
+  url_observer.Wait();
+  content::WebContents* loaded_contents = url_observer.web_contents();
+  ASSERT_TRUE(loaded_contents);
+
+  EXPECT_NE(loaded_contents, app_contents);
+  EXPECT_EQ(GetNavigateExistingUrl(), app_contents->GetLastCommittedURL());
+  EXPECT_NE(
+      browser()->GetTabStripModel()->GetIndexOfWebContents(loaded_contents),
+      TabStripModel::kNoTab);
+  EXPECT_TRUE(loaded_contents->GetPrimaryMainFrame()->IsSandboxed(
+      network::mojom::WebSandboxFlags::kOrigin));
+  EXPECT_TRUE(loaded_contents->GetPrimaryMainFrame()
+                  ->GetLastCommittedOrigin()
+                  .opaque());
+}
+
 }  // namespace
 }  // namespace web_app
