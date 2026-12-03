@@ -267,6 +267,12 @@ void NewTabPageUI::BindInterface(
 
 #if !BUILDFLAG(IS_ANDROID)
 void NewTabPageUI::BindInterface(
+    mojo::PendingReceiver<launchpad::mojom::PageHandlerFactory>
+        pending_receiver) {
+  handlers_->Bind(std::move(pending_receiver));
+}
+
+void NewTabPageUI::BindInterface(
     mojo::PendingReceiver<ntp::tab_groups::mojom::PageHandler>
         pending_page_handler) {
   handlers_->Bind(std::move(pending_page_handler));

@@ -6,6 +6,9 @@ import("//mojo/public/tools/bindings/mojom.gni")
 
 mojom("mojo_bindings") {
   sources = [ "launchpad_types.mojom" ]
+  if (!is_android) {
+    sources += [ "launchpad.mojom" ]
+  }
 
   webui_module_path = "/"
 

@@ -34,6 +34,7 @@
 #include "ui/webui/resources/js/browser_command/browser_command.mojom.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/launchpad/mojom/launchpad.mojom.h"  // nogncheck
 #include "chrome/browser/ui/webui/new_tab_page/ntp_promo/ntp_promo.mojom.h"  // nogncheck
 #endif
 
@@ -54,6 +55,7 @@ class NewTabPageHandler;
 class Profile;
 class RealboxHandler;
 #if !BUILDFLAG(IS_ANDROID)
+class LaunchpadPageHandler;
 class MicrosoftFilesPageHandler;
 class NtpPromoHandler;
 class OutlookCalendarPageHandler;
@@ -95,6 +97,7 @@ class NewTabPageMojoHandlers
       public customize_buttons::mojom::CustomizeButtonsHandlerFactory,
       public help_bubble::mojom::HelpBubbleHandlerFactory,
 #if !BUILDFLAG(IS_ANDROID)
+      public launchpad::mojom::PageHandlerFactory,
       public ntp_promo::mojom::NtpPromoHandlerFactory,
 #endif
       public browser_command::mojom::CommandHandlerFactory {
@@ -157,6 +160,8 @@ class NewTabPageMojoHandlers
           pending_receiver);
 #if !BUILDFLAG(IS_ANDROID)
   void Bind(mojo::PendingReceiver<ntp_promo::mojom::NtpPromoHandlerFactory>
+                pending_receiver);
+  void Bind(mojo::PendingReceiver<launchpad::mojom::PageHandlerFactory>
                 pending_receiver);
   void Bind(mojo::PendingReceiver<ntp::tab_groups::mojom::PageHandler>
                 pending_receiver);
@@ -228,6 +233,12 @@ class NewTabPageMojoHandlers
       override;
 
 #if !BUILDFLAG(IS_ANDROID)
+  // launchpad::mojom::PageHandlerFactory:
+  void CreatePageHandler(
+      mojo::PendingRemote<launchpad::mojom::Page> pending_page,
+      mojo::PendingReceiver<launchpad::mojom::PageHandler> pending_page_handler)
+      override;
+
   // ntp_promo::mojom::NtpPromoHandlerFactory:
   void CreateNtpPromoHandler(
       mojo::PendingRemote<ntp_promo::mojom::NtpPromoClient> client,
@@ -276,6 +287,9 @@ class NewTabPageMojoHandlers
   std::unique_ptr<NtpPromoHandler> ntp_promo_handler_;
   mojo::Receiver<ntp_promo::mojom::NtpPromoHandlerFactory>
       ntp_promo_handler_factory_receiver_{this};
+  std::unique_ptr<LaunchpadPageHandler> launchpad_handler_;
+  mojo::Receiver<launchpad::mojom::PageHandlerFactory>
+      launchpad_page_factory_receiver_{this};
   std::unique_ptr<MicrosoftFilesPageHandler> microsoft_files_handler_;
   std::unique_ptr<OutlookCalendarPageHandler> outlook_calendar_handler_;
   std::unique_ptr<TabGroupsPageHandler> tab_groups_handler_;

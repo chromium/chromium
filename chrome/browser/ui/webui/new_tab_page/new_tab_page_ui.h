@@ -39,6 +39,7 @@
 #include "ui/webui/resources/js/browser_command/browser_command.mojom.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/launchpad/mojom/launchpad.mojom.h"  // nogncheck
 #include "chrome/browser/ui/webui/new_tab_page/ntp_promo/ntp_promo.mojom.h"  // nogncheck
 #include "components/user_education/webui/help_bubble_handler.h"  // nogncheck
 #endif
@@ -129,6 +130,8 @@ class NewTabPageUI : public ui::MojoWebUIController,
       mojo::PendingReceiver<help_bubble::mojom::HelpBubbleHandlerFactory>
           pending_receiver);
 #if !BUILDFLAG(IS_ANDROID)
+  void BindInterface(mojo::PendingReceiver<launchpad::mojom::PageHandlerFactory>
+                         pending_receiver);
   void BindInterface(mojo::PendingReceiver<ntp::tab_groups::mojom::PageHandler>
                          pending_page_handler);
   void BindInterface(
