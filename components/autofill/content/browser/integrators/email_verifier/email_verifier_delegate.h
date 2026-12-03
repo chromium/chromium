@@ -162,8 +162,8 @@ class EmailVerifierDelegate : public AutofillManager::Observer,
                        const std::optional<std::string>& nonce);
 
   // Initiates the verification of the given `email_value` by checking the
-  // user pref and strike database, prompting the user for verification, and
-  // sending the token to the renderer on completion.
+  // user pref, origin trial, and strike database, prompting the user for
+  // verification, and sending the token to the renderer on completion.
   void TriggerVerification(AutofillManager& manager,
                            FieldGlobalId email_field_id,
                            gfx::RectF email_field_bounds,

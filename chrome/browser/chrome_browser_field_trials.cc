@@ -408,9 +408,6 @@ void ChromeBrowserFieldTrials::RegisterFeatureOverrides(
   feature_overrides.EnableFeature(
       chrome::android::kAndroidDesktopBookmarkLayout);
 
-  // Email Verification Protocol is not yet supported on desktop Android.
-  feature_overrides.DisableFeature(::features::kEmailVerificationProtocol);
-
 #endif  // BUILDFLAG(IS_DESKTOP_ANDROID)
   // Desktop-first features which are past incubation should either end up here,
   // or to a finch trial that enables it for all form factors.

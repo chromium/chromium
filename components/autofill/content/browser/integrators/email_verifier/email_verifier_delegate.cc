@@ -19,6 +19,7 @@
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
+#include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
@@ -47,6 +48,7 @@
 #include "components/strike_database/strike_database.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/runtime_feature_state/runtime_feature_state_document_data.h"
 #include "content/public/browser/webid/email_verifier.h"
 #include "content/public/common/content_features.h"
 #include "net/base/schemeful_site.h"
@@ -117,15 +119,66 @@ void MaybeUpdateStoredIssuerLogoUrl(PrefService* prefs,
   }
 }
 
-// Returns the `EmailVerifier` for `rfh`, or null if `rfh` is null or
-// `features::kEmailVerificationProtocol` is disabled, e.g. by a Finch kill
-// switch.
+std::optional<url::Origin> GetOriginFromEmail(std::string_view email) {
+  auto parts = base::RSplitStringOnce(email, "@");
+  if (!parts || parts->first.empty() || parts->second.empty()) {
+    return std::nullopt;
+  }
+  GURL url("https://" + std::string(parts->second));
+  if (!url.is_valid() || !url.has_host() ||
+      !base::EqualsCaseInsensitiveASCII(url.GetHost(), parts->second)) {
+    return std::nullopt;
+  }
+  url::Origin origin = url::Origin::Create(url);
+  if (origin.opaque()) {
+    return std::nullopt;
+  }
+  return origin;
+}
+
 content::webid::EmailVerifier* GetOrCreateEmailVerifier(
-    content::RenderFrameHost* rfh) {
-  if (!rfh ||
-      !base::FeatureList::IsEnabled(::features::kEmailVerificationProtocol)) {
+    AutofillClient& client,
+    content::RenderFrameHost* rfh,
+    const std::optional<url::Origin>& email_origin = std::nullopt) {
+  if (!rfh) {
     return nullptr;
   }
+
+  std::optional<bool> overridden_state =
+      base::FeatureList::GetStateIfOverridden(
+          ::features::kEmailVerificationProtocol);
+  if (overridden_state == std::make_optional(false)) {
+    // If the flag is overridden to be disabled (e.g. via Finch), respect that.
+    return nullptr;
+  }
+
+  if (overridden_state == std::make_optional(true)) {
+    // If the flag is overridden to enabled, we enable no matter what the
+    // OT status is.
+    return content::webid::EmailVerifier::GetOrCreateForFrame(rfh);
+  }
+
+  // In the non-overridden experiment state, EVT is enabled if the feature
+  // is enabled globally (via the default state) and the web site opts in
+  // via Origin trial token (first-party or third-party for the email origin).
+  const bool globally_enabled =
+      base::FeatureList::IsEnabled(::features::kEmailVerificationProtocol);
+  content::RuntimeFeatureStateDocumentData* const document_data =
+      content::RuntimeFeatureStateDocumentData::GetForCurrentDocument(rfh);
+  bool enabled_for_page =
+      document_data && document_data->runtime_feature_state_read_context()
+                           .IsEmailVerificationProtocolEnabled();
+
+  if (!enabled_for_page && document_data && email_origin) {
+    enabled_for_page = document_data->runtime_feature_state_read_context()
+                           .IsEmailVerificationProtocolEnabledForThirdParty(
+                               base::span_from_ref(*email_origin));
+  }
+
+  if (!globally_enabled || !enabled_for_page) {
+    return nullptr;
+  }
+
   return content::webid::EmailVerifier::GetOrCreateForFrame(rfh);
 }
 
@@ -170,8 +223,8 @@ std::string_view FlowResultToString(EvpAutofillFlowResult result) {
              "prompt for this email address too many times.";
     case EvpAutofillFlowResult::kVerifierUnavailable:
       return "The email verifier is unavailable because the "
-             "EmailVerificationProtocol feature is disabled or the frame no "
-             "longer exists.";
+             "EmailVerificationProtocol feature or origin trial is not enabled "
+             "for this frame.";
     case EvpAutofillFlowResult::kNotVerifiable:
       return "The email address is not verifiable.";
     case EvpAutofillFlowResult::kUserDeclinedPermissionPrompt:
@@ -212,7 +265,8 @@ void EmailVerifierDelegate::Verify(
   content::RenderFrameHost* rfh = FindRenderFrameHostByToken(
       *static_cast<ContentAutofillClient&>(manager->client()).web_contents(),
       email_field_id.frame_token);
-  content::webid::EmailVerifier* verifier = GetOrCreateEmailVerifier(rfh);
+  content::webid::EmailVerifier* verifier = GetOrCreateEmailVerifier(
+      manager->client(), rfh, GetOriginFromEmail(email));
   if (!verifier) {
     manager->client().HideEmailVerificationPopup();
     NotifyFlowCompleted(email_field_id,
@@ -778,7 +832,8 @@ void EmailVerifierDelegate::TriggerVerification(AutofillManager& manager,
   const std::string email = base::UTF16ToUTF8(email_value);
   const std::string normalized_email = base::ToLowerASCII(email);
 
-  content::webid::EmailVerifier* verifier = GetOrCreateEmailVerifier(rfh);
+  content::webid::EmailVerifier* verifier = GetOrCreateEmailVerifier(
+      manager.client(), rfh, GetOriginFromEmail(email));
   if (!verifier) {
     NotifyFlowCompleted(email_field_id,
                         EvpAutofillFlowResult::kVerifierUnavailable);
@@ -786,9 +841,10 @@ void EmailVerifierDelegate::TriggerVerification(AutofillManager& manager,
   }
 
   // Record that the page has triggered the email verification protocol and
-  // the feature is active. Note that the use counter shouldn't depend on the
-  // status of strike or verify. It only represents whether the API is
-  // triggered on the website.
+  // the feature is active. We record this use counter when verification is
+  // first triggered on a page that successfully opted into the origin trial.
+  // Note that the use counter shouldn't depend on the status of strike or
+  // verify. It only represents whether the API is triggered on the website.
   page_load_metrics::MetricsWebContentsObserver::RecordFeatureUsage(
       rfh, blink::mojom::WebFeature::kEmailVerificationProtocol);
 
