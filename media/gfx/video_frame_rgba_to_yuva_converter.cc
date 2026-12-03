@@ -9,6 +9,7 @@
 #include "base/check.h"
 #include "base/logging.h"
 #include "components/viz/common/gpu/raster_context_provider.h"
+#include "components/viz/common/resources/shared_image_format.h"
 #include "gpu/command_buffer/client/client_shared_image.h"
 #include "gpu/command_buffer/client/raster_interface.h"
 #include "gpu/command_buffer/client/shared_image_interface.h"
@@ -26,7 +27,10 @@ std::optional<gpu::SyncToken> CopyRGBATextureToVideoFrame(
     VideoFrame* dst_video_frame) {
   const auto dst_shared_image_format =
       VideoPixelFormatToSharedImageFormat(dst_video_frame->format());
-  CHECK(dst_shared_image_format && dst_shared_image_format->is_multi_plane());
+  CHECK(dst_shared_image_format &&
+        (dst_shared_image_format->is_multi_plane() ||
+         *dst_shared_image_format == viz::SinglePlaneFormat::kY410 ||
+         *dst_shared_image_format == viz::SinglePlaneFormat::kY210));
   CHECK(dst_video_frame->HasSharedImage());
   auto* ri = provider->RasterInterface();
   DCHECK(ri);

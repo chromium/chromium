@@ -171,7 +171,12 @@ gfx::Size GetCodedSizeForVideoPixelFormat(VideoPixelFormat format,
     case PIXEL_FORMAT_ARGB:
     case PIXEL_FORMAT_ABGR:
     case PIXEL_FORMAT_RGBAF16:
+    case PIXEL_FORMAT_Y410:
       return visible_size;
+    case PIXEL_FORMAT_Y210:
+      // Two pixels share one texel, so the width must be even.
+      return {cc::MathUtil::CheckedRoundUp(visible_size.width(), 2),
+              visible_size.height()};
     case PIXEL_FORMAT_NV12:
       // 4:2:0 needs even coded size. Also round width up to 4. That 4-wide
       // stride used to be required because SharedImage SHMEM treated the Y
@@ -201,7 +206,8 @@ bool FrameResources::Initialize(VideoPixelFormat format,
         format == PIXEL_FORMAT_RGBAF16 || format == PIXEL_FORMAT_NV12 ||
         format == PIXEL_FORMAT_NV16 || format == PIXEL_FORMAT_NV24 ||
         format == PIXEL_FORMAT_P010LE || format == PIXEL_FORMAT_P210LE ||
-        format == PIXEL_FORMAT_P410LE)
+        format == PIXEL_FORMAT_P410LE || format == PIXEL_FORMAT_Y410 ||
+        format == PIXEL_FORMAT_Y210)
       << format;
 
   auto* context = pool_->GetContext();
