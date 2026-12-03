@@ -309,10 +309,6 @@ GlicE2ETest::WaitForAndInstrumentGlic() {
   // WebContents directly once the web client connects; waiting for the client
   // to connect first ensures kGlicContentsElementId refers to the guest, not
   // the overlay.
-  MultiStep instrument =
-      Steps(InstrumentNonTabWebView(kGlicContentsElementId, kGlicViewElementId),
-            InstrumentNonTabWebView(kGlicHostElementId, kGlicViewElementId));
-
   MultiStep steps(Steps(
       UninstrumentWebContents(kGlicContentsElementId, false),
       UninstrumentWebContents(kGlicHostElementId, false),
@@ -320,8 +316,10 @@ GlicE2ETest::WaitForAndInstrumentGlic() {
                 [this]() { return IsGlicReadyAndShowing(); }),
       WaitForState(kGlicReadyAndShowingState, true),
       StopObservingState(kGlicReadyAndShowingState),
-      InAnyContext(Steps(std::move(instrument),
-                         WaitForWebContentsReady(kGlicContentsElementId)))));
+      InAnyContext(Steps(
+          InstrumentNonTabWebView(kGlicContentsElementId, kGlicViewElementId),
+          InstrumentNonTabWebView(kGlicHostElementId, kGlicViewElementId),
+          WaitForWebContentsReady(kGlicContentsElementId)))));
 
   AddDescriptionPrefix(steps, "WaitForAndInstrumentGlic");
   return steps;

@@ -80,13 +80,6 @@
 
 namespace glic::test {
 
-enum class TargetWebContents {
-  kGlicWebUi,
-  kGlicClient,
-};
-
-std::ostream& operator<<(std::ostream& os, const TargetWebContents& value);
-
 // =============================================================================
 // DEPRECATED: Do not use this test fixture for new code.
 // Please use `chrome/browser/glic/test_support/glic_browser_test.h` instead.
@@ -127,7 +120,6 @@ class InteractiveGlicTestMixin : public T {
     // Does not instrument either.
     kNone
   };
-  using TargetWebContents = glic::test::TargetWebContents;
 
   // Constructor that takes `FieldTrialParams` and a
   // `GlicTestEnvironmentConfig`, then forwards the rest of the args.
@@ -538,94 +530,12 @@ class InteractiveGlicTestMixin : public T {
     });
   }
 
-  auto ClickWebuiCloseButton() {
-    return ClickWebElement(TargetWebContents::kGlicWebUi, ".close-button");
-  }
-
   auto Detach() {
     return Api::Do([this]() {
       auto* host = GetHost();
       CHECK(host);
       host->DetachPanel();
     });
-  }
-
-  base::expected<content::RenderFrameHost*, std::string> GetWebFrame(
-      TargetWebContents target) {
-    auto* host = GetHost();
-    if (!host) {
-      return base::unexpected("GetWebFrame: no host");
-    }
-    switch (target) {
-      case TargetWebContents::kGlicWebUi: {
-        auto* host_contents = host->webui_contents();
-        if (!host_contents) {
-          return base::unexpected("GetWebFrame: no host web contents");
-        }
-        auto* frame = host_contents->GetPrimaryMainFrame();
-        if (!frame) {
-          return base::unexpected("GetWebFrame: no primary main frame");
-        }
-        return base::ok(frame);
-      }
-      case TargetWebContents::kGlicClient: {
-        auto* frame = FindGlicGuestMainFrame();
-        if (!frame) {
-          return base::unexpected("GetWebFrame: no client frame");
-        }
-        return frame;
-      }
-    }
-  }
-
-  auto WaitForWebElementShown(TargetWebContents contents, std::string query) {
-    std::string script = R"js(
-    (()=>{
-      const el = document.querySelector(`$1`);
-      if (!el) { return `$1 element not found`; }
-      if (!el.checkVisibility()) { return `$1 element not visible`; }
-      return "shown";
-    })()
-    )js";
-    script = base::ReplaceStringPlaceholders(
-        script, base::span<const std::string>({query}), nullptr);
-    return WaitUntil(
-        base::BindRepeating(base::BindLambdaForTesting(
-                                [this](TargetWebContents contents,
-                                       std::string script) -> std::string {
-                                  auto frame = GetWebFrame(contents);
-                                  CHECK(frame.has_value()) << frame.error();
-                                  auto result =
-                                      content::EvalJs(frame.value(), script);
-                                  return result.ExtractString();
-                                }),
-                            contents, script),
-        "shown");
-  }
-
-  auto ClickWebElement(TargetWebContents contents,
-                       std::string query,
-                       bool wait = true) {
-    std::string script = R"js(
-    (()=>{
-      const wait = $2;
-      if (wait) {
-        document.querySelector(`$1`).click();
-      } else {
-        setTimeout(() => document.querySelector(`$1`).click(), 100);
-      }
-    })()
-    )js";
-    script = base::ReplaceStringPlaceholders(
-        script, base::span<const std::string>({query, wait ? "true" : "false"}),
-        nullptr);
-
-    return Api::Steps(
-        WaitForWebElementShown(contents, query),
-        Api::Check(base::BindLambdaForTesting([this, contents, script]() {
-          bool ok = content::ExecJs(GetWebFrame(contents).value(), script);
-          return ok;
-        })));
   }
 
   // Ensures a mock glic button is present and then clicks it. Works even if the
