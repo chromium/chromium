@@ -25,6 +25,7 @@ import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UrlUtils;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
@@ -57,6 +58,7 @@ import java.util.Locale;
 @CommandLineFlags.Add({ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE})
 @DoNotBatch(reason = "Keyboard and browser controls state must not leak between tests.")
 @DisableIf.Device(DeviceFormFactor.DESKTOP) // No on-screen keyboard: https://crbug.com/375710620
+@EnableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
 public class VirtualKeyboardVisualViewportTest {
     private static final String TAG = "VKVisualViewport";
     private static final String INPUT_ID = "input";
