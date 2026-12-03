@@ -82,6 +82,31 @@ def _GetDeviceDateTime(device):
     )
 
 
+_TOMBSTONE_HEADER_LINES = 100
+
+
+def _GetTombstoneHeader(device, tombstone_file):
+    """Retrieve the leading lines of a tombstone for fast pre-filtering.
+
+    Args:
+      device: An instance of DeviceUtils.
+      tombstone_file: the tombstone to inspect.
+
+    Returns:
+      A list of up to _TOMBSTONE_HEADER_LINES lines.
+    """
+    return device.RunShellCommand(
+        [
+            'head',
+            '-n',
+            str(_TOMBSTONE_HEADER_LINES),
+            '/data/tombstones/' + tombstone_file,
+        ],
+        as_root=True,
+        check_return=True,
+    )
+
+
 def _GetTombstoneData(device, tombstone_file):
     """Retrieve the tombstone data from the device
 
@@ -109,6 +134,29 @@ def _EraseTombstone(device, tombstone_file):
         as_root=True,
         check_return=True,
     )
+
+
+def _IsBenignWrapperInitSeccompTombstone(lines):
+    """Returns True for benign Android WrapperInit idmap SIGSYS tombstones.
+
+    When an app launches via wrap.sh (e.g. HWASan/ASan), Android's WrapperInit
+    runs ZygoteInit.preload() inside the app's seccomp sandbox, causing
+    OverlayConfig.createImmutableFrameworkIdmapsInZygote to fork a helper that
+    is killed by SIGSYS (SYS_SECCOMP) on setgid without affecting the app.
+    """
+    has_seccomp_sigsys = False
+    has_wrapper_init = False
+    has_idmap_preload = False
+    for line in lines:
+        if 'signal 31 (SIGSYS), code 1 (SYS_SECCOMP)' in line:
+            has_seccomp_sigsys = True
+        elif 'com.android.internal.os.WrapperInit.main' in line:
+            has_wrapper_init = True
+        elif 'createImmutableFrameworkIdmapsInZygote' in line:
+            has_idmap_preload = True
+        if has_seccomp_sigsys and has_wrapper_init and has_idmap_preload:
+            return True
+    return False
 
 
 def _ResolveTombstone(args):
@@ -177,34 +225,49 @@ def _GetTombstonesForDevice(
         logging.warning('No tombstones.')
         return ret
 
-    # Sort the tombstones in date order, descending
-    all_tombstones.sort(key=lambda a: a[1], reverse=True)
+    # Skip binary protobuf companions (.pb) when reading/symbolizing text
+    # tombstones, while still deleting all files below if wipe_tombstones.
+    text_tombstones = [t for t in all_tombstones if not t[0].endswith('.pb')]
+    if text_tombstones:
+        # Sort the tombstones in date order, descending.
+        text_tombstones.sort(key=lambda a: a[1], reverse=True)
 
-    # Only resolve the most recent unless --all-tombstones given.
-    tombstones = (
-        all_tombstones if resolve_all_tombstones else [all_tombstones[0]]
-    )
-
-    device_now = _GetDeviceDateTime(device)
-    try:
-        for tombstone_file, tombstone_time in tombstones:
-            ret += [
-                {
-                    'serial': str(device),
-                    'device_abi': device.product_cpu_abi,
-                    'device_now': device_now,
-                    'time': tombstone_time,
-                    'file': tombstone_file,
-                    'stack': include_stack_symbols,
-                    'data': _GetTombstoneData(device, tombstone_file),
-                }
-            ]
-    except device_errors.CommandFailedError:
-        for entry in device.StatDirectory(
-            '/data/tombstones', as_root=True, timeout=60
-        ):
-            logging.info('%s: %s', str(device), entry)
-        raise
+        device_now = _GetDeviceDateTime(device)
+        skipped_benign = 0
+        try:
+            for tombstone_file, tombstone_time in text_tombstones:
+                if _IsBenignWrapperInitSeccompTombstone(
+                    _GetTombstoneHeader(device, tombstone_file)
+                ):
+                    skipped_benign += 1
+                    continue
+                data = _GetTombstoneData(device, tombstone_file)
+                ret += [
+                    {
+                        'serial': str(device),
+                        'device_abi': device.product_cpu_abi,
+                        'device_now': device_now,
+                        'time': tombstone_time,
+                        'file': tombstone_file,
+                        'stack': include_stack_symbols,
+                        'data': data,
+                    }
+                ]
+                # Only resolve the most recent non-benign tombstone unless
+                # --all-tombstones is given.
+                if not resolve_all_tombstones:
+                    break
+        except device_errors.CommandFailedError:
+            for entry in device.StatDirectory(
+                '/data/tombstones', as_root=True, timeout=60
+            ):
+                logging.info('%s: %s', str(device), entry)
+            raise
+        if skipped_benign:
+            logging.info(
+                'Skipped %d benign WrapperInit SIGSYS tombstone(s).',
+                skipped_benign,
+            )
 
     # Erase all the tombstones if desired.
     if wipe_tombstones:
