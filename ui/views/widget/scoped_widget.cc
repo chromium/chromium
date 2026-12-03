@@ -10,15 +10,34 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/task/single_thread_task_runner.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
 
 namespace views {
+
+namespace {
+
+void ScheduleDelegateDeletion(std::unique_ptr<WidgetDelegate> delegate) {
+  if (!delegate) {
+    return;
+  }
+
+  base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(
+      FROM_HERE, std::move(delegate));
+}
+
+}  // namespace
 
 ScopedWidget::ScopedWidget() = default;
 
 ScopedWidget::ScopedWidget(std::unique_ptr<Widget> widget,
+                           std::unique_ptr<WidgetDelegate> owned_delegate,
                            OnCloseCallback on_close)
-    : widget_(std::move(widget)), on_close_(std::move(on_close)) {
+    : owned_delegate_(std::move(owned_delegate)),
+      widget_(std::move(widget)),
+      on_close_(std::move(on_close)) {
   CHECK(widget_);
   CHECK_EQ(widget_->ownership(), Widget::InitParams::CLIENT_OWNS_WIDGET)
       << "ScopedWidget requires CLIENT_OWNS_WIDGET ownership.";
@@ -35,9 +54,10 @@ ScopedWidget& ScopedWidget::operator=(ScopedWidget&& other) noexcept {
     return *this;
   }
 
-  DestroyWidget();
+  DestroyWidgetAndScheduleDelegate();
   other.weak_ptr_factory_.InvalidateWeakPtrs();
 
+  owned_delegate_ = std::move(other.owned_delegate_);
   widget_ = std::move(other.widget_);
   on_close_ = std::move(other.on_close_);
 
@@ -46,7 +66,31 @@ ScopedWidget& ScopedWidget::operator=(ScopedWidget&& other) noexcept {
 }
 
 ScopedWidget::~ScopedWidget() {
-  DestroyWidget();
+  DestroyWidgetAndScheduleDelegate();
+}
+
+// static
+ScopedWidget ScopedWidget::Adopt(AdoptPassKey,
+                                 std::unique_ptr<Widget> widget,
+                                 std::unique_ptr<WidgetDelegate> owned_delegate,
+                                 OnCloseCallback on_close) {
+  if (!widget) {
+    CHECK(!owned_delegate)
+        << "Cannot transfer delegate ownership for a null Widget.";
+    return ScopedWidget();
+  }
+
+  if (owned_delegate) {
+    CHECK(!owned_delegate->owned_by_widget())
+        << "WidgetDelegate is already owned by the Widget.";
+    CHECK(!owned_delegate->AsView(WidgetDelegate::AsViewPassKey()))
+        << "View-derived WidgetDelegate must use AdoptWithUnownedDelegate().";
+    CHECK_EQ(widget->widget_delegate(), owned_delegate.get())
+        << "Owned delegate must be attached to this Widget.";
+  }
+
+  return ScopedWidget(std::move(widget), std::move(owned_delegate),
+                      std::move(on_close));
 }
 
 // static
@@ -54,8 +98,8 @@ ScopedWidget ScopedWidget::AdoptWithUnownedDelegate(
     AdoptPassKey,
     std::unique_ptr<Widget> widget,
     OnCloseCallback on_close) {
-  return widget ? ScopedWidget(std::move(widget), std::move(on_close))
-                : ScopedWidget();
+  return Adopt(AdoptPassKey(), std::move(widget), /*owned_delegate=*/nullptr,
+               std::move(on_close));
 }
 
 void ScopedWidget::BindCloseCallback() {
@@ -77,16 +121,19 @@ void ScopedWidget::OnCloseRequested(Widget::ClosedReason reason) {
     }
   }
 
-  DestroyWidget();
+  DestroyWidgetAndScheduleDelegate();
 }
 
-void ScopedWidget::DestroyWidget() {
+void ScopedWidget::DestroyWidgetAndScheduleDelegate() {
   on_close_.Reset();
   weak_ptr_factory_.InvalidateWeakPtrs();
 
   // Move out first so observer teardown cannot re-enter `~Widget`.
   auto widget = std::move(widget_);
+  auto owned_delegate = std::move(owned_delegate_);
   widget.reset();
+
+  ScheduleDelegateDeletion(std::move(owned_delegate));
 }
 
 }  // namespace views
