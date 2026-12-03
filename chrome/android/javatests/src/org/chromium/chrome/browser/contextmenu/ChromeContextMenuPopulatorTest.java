@@ -5001,4 +5001,28 @@ public class ChromeContextMenuPopulatorTest {
         verify(mItemDelegate).startDownload(eq(GURL.emptyGURL()), eq(false));
         verify(mNativeDelegate).startDownload(eq(GURL.emptyGURL()), eq(true));
     }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
+    public void testMailtoWithoutRecipientOmitsCopy() {
+        setAllMandatoryFlowsComplete();
+        when(mItemDelegate.supportsSendEmailMessage()).thenReturn(true);
+        when(mItemDelegate.supportsAddToContacts()).thenReturn(true);
+        when(mItemDelegate.getWebContents()).thenReturn(mWebContents);
+        when(mWebContents.getMainFrame()).thenReturn(mRenderFrameHost);
+
+        ContextMenuParams emptyMailtoParams = getLinkParams("mailto:?subject=Hello");
+        initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.NORMAL, emptyMailtoParams);
+        doNothing().when(mPopulator).recordContextMenuSelection(anyInt());
+        List<ModelList> mailtoMenu = mPopulator.buildContextMenu();
+        assertNotNull(findItemWithId(mailtoMenu, R.id.contextmenu_send_message));
+        assertNull(findItemWithId(mailtoMenu, R.id.contextmenu_add_to_contacts));
+        assertNull(findItemWithId(mailtoMenu, R.id.contextmenu_copy));
+
+        mPopulator.onItemSelected(R.id.contextmenu_copy);
+        verify(mDataProtectionBridgeMock, never())
+                .verifyCopyTextIsAllowedByPolicy(any(), any(), any());
+        verify(mItemDelegate, never()).onSaveToClipboard(any(), anyInt());
+    }
 }

@@ -817,7 +817,9 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                 }
             }
             if (UrlUtilities.isTelScheme(mParams.getLinkUrl())
-                    || MailTo.isMailTo(mParams.getLinkUrl().getSpec())) {
+                    || (MailTo.isMailTo(mParams.getLinkUrl().getSpec())
+                            && !TextUtils.isEmpty(
+                                    MailTo.parse(mParams.getLinkUrl().getSpec()).getTo()))) {
                 linkGroup.add(createListItem(Item.COPY));
             }
             if (!linkGroup.isEmpty()) {
@@ -1195,13 +1197,16 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
             mItemDelegate.onAddToContacts(mParams.getLinkUrl());
         } else if (itemId == R.id.contextmenu_copy) {
             if (MailTo.isMailTo(mParams.getLinkUrl().getSpec())) {
-                recordContextMenuSelection(ContextMenuUma.Action.COPY_EMAIL_ADDRESS);
-                copyLinkTextIfAllowedByPolicy(
-                        MailTo.parse(mParams.getLinkUrl().getSpec()).getTo(),
-                        () ->
-                                mItemDelegate.onSaveToClipboard(
-                                        MailTo.parse(mParams.getLinkUrl().getSpec()).getTo(),
-                                        TabContextMenuItemDelegate.ClipboardType.LINK_URL));
+                String email = MailTo.parse(mParams.getLinkUrl().getSpec()).getTo();
+                if (!TextUtils.isEmpty(email)) {
+                    recordContextMenuSelection(ContextMenuUma.Action.COPY_EMAIL_ADDRESS);
+                    copyLinkTextIfAllowedByPolicy(
+                            email,
+                            () ->
+                                    mItemDelegate.onSaveToClipboard(
+                                            email,
+                                            TabContextMenuItemDelegate.ClipboardType.LINK_URL));
+                }
             } else if (UrlUtilities.isTelScheme(mParams.getLinkUrl())) {
                 recordContextMenuSelection(ContextMenuUma.Action.COPY_PHONE_NUMBER);
                 copyLinkTextIfAllowedByPolicy(
