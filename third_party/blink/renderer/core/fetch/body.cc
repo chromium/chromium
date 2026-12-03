@@ -73,10 +73,11 @@ class BodyConsumerBase : public GarbageCollected<BodyConsumerBase>,
   // a bit. See https://crbug.com/507169.
   // TODO(yhirano): Fix this problem in a more sophisticated way.
   template <typename IDLType, typename T>
-  void ResolveLater(const T& object) {
-    task_runner_->PostTask(FROM_HERE,
-                           BindOnce(&BodyConsumerBase::ResolveNow<IDLType, T>,
-                                    WrapPersistent(this), object));
+  void ResolveLater(T&& object) {
+    task_runner_->PostTask(
+        FROM_HERE,
+        BindOnce(&BodyConsumerBase::ResolveNow<IDLType, std::decay_t<T>>,
+                 WrapPersistent(this), std::forward<T>(object)));
   }
 
   void Trace(Visitor* visitor) const override {
@@ -97,8 +98,8 @@ class BodyConsumerBase : public GarbageCollected<BodyConsumerBase>,
   template <typename IDLType, typename T>
     requires(!std::is_same<IDLType, IDLAny>::value &&
              !IsNotShared<IDLType>::value)
-  void ResolveNow(const T& object) {
-    resolver_->DowncastTo<IDLType>()->Resolve(object);
+  void ResolveNow(T&& object) {
+    resolver_->DowncastTo<IDLType>()->Resolve(std::forward<T>(object));
   }
 
   template <typename IDLType, typename T>
