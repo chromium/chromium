@@ -1185,12 +1185,6 @@ Called by update_protocol_commands_enum.py.-->
   <int value="112" label="plusButton"/>
 </enum>
 
-<enum name="DevToolsExtensionEvalTarget">
-  <int value="0" label="Web Page"/>
-  <int value="1" label="Same Extension"/>
-  <int value="2" label="Other Extension"/>
-</enum>
-
 <enum name="DevToolsFrontendLocation">
   <int value="0" label="Local"/>
   <int value="1" label="Remote"/>
