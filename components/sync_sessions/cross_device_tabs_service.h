@@ -30,13 +30,16 @@ class CrossDeviceTabsService : public KeyedService {
   // High-level availability state for cross-device tab UIs, evaluated as a
   // prioritized list in declaration order (the first matching state wins).
   enum class Status {
-    // Unavailable (disabled by policy/settings, missing dependency, or shut
-    // down).
+    // Unavailable due to shutdown, local sync mode, policy/settings
+    // restrictions, or sign-in being unsupported or disallowed
+    // (`prefs::kSigninAllowed` false or ChromeOS) while signed out.
     kUnavailable,
     // Signed out (`Snapshot::promo_account` is populated when an
     // eligible web-signed-in account is available).
     kSignedOut,
-    // Primary account requires reauthentication.
+    // Primary account requires reauthentication
+    // (`signin::SignedInState::kSignInPending` or
+    // `signin::SignedInState::kSyncPaused`).
     kSignInPending,
     // Signed in, but local tab sync is off (not opted in).
     kLocalTabSyncOff,

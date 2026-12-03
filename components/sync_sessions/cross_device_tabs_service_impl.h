@@ -8,14 +8,29 @@
 #include <string_view>
 #include <vector>
 
+#include "base/memory/raw_ptr.h"
 #include "components/sync_sessions/cross_device_tabs_service.h"
 #include "components/sync_sessions/session_sync_prefs.h"
+
+class PrefService;
+
+namespace signin {
+class IdentityManager;
+}  // namespace signin
+
+namespace syncer {
+class SyncService;
+}  // namespace syncer
 
 namespace sync_sessions {
 
 class CrossDeviceTabsServiceImpl final : public CrossDeviceTabsService {
  public:
-  CrossDeviceTabsServiceImpl();
+  // `pref_service`, `sync_service`, and `identity_manager` must be non-null
+  // and remain valid until `Shutdown()` or destruction.
+  CrossDeviceTabsServiceImpl(PrefService* pref_service,
+                             syncer::SyncService* sync_service,
+                             signin::IdentityManager* identity_manager);
 
   CrossDeviceTabsServiceImpl(const CrossDeviceTabsServiceImpl&) = delete;
   CrossDeviceTabsServiceImpl& operator=(const CrossDeviceTabsServiceImpl&) =
@@ -33,6 +48,12 @@ class CrossDeviceTabsServiceImpl final : public CrossDeviceTabsService {
 
   // KeyedService:
   void Shutdown() override;
+
+ private:
+  bool is_shutdown_ = false;
+  raw_ptr<PrefService> pref_service_;
+  raw_ptr<syncer::SyncService> sync_service_;
+  raw_ptr<signin::IdentityManager> identity_manager_;
 };
 
 }  // namespace sync_sessions

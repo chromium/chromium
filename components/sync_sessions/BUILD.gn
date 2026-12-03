@@ -66,6 +66,7 @@ static_library("sync_sessions") {
     "//components/history/core/common",
     "//components/keyed_service/core",
     "//components/prefs",
+    "//components/signin/public/base",
     "//components/sync_user_events",
     "//components/version_info",
     "//google_apis",
@@ -112,6 +113,7 @@ static_library("test_support") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "cross_device_tabs_service_impl_unittest.cc",
     "local_session_event_handler_impl_unittest.cc",
     "open_tabs_ui_delegate_impl_unittest.cc",
     "session_store_unittest.cc",
@@ -131,6 +133,8 @@ source_set("unit_tests") {
     "//components/favicon/core/test:test_support",
     "//components/prefs:test_support",
     "//components/sessions:test_support",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager:test_support",
     "//components/sync:test_support",
     "//testing/gmock",
     "//testing/gtest",
