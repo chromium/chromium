@@ -611,6 +611,13 @@ build_webui("build") {
     ]
   }
 
+  if (is_win || is_mac || is_linux) {
+    ts_files += [
+      "a11y_page/a11y_captions_page.html.ts",
+      "a11y_page/a11y_captions_page.ts",
+    ]
+  }
+
   if (is_mac) {
     ts_files += [
       "autofill_page/passwords/passkey_edit_dialog.html.ts",
@@ -653,6 +660,7 @@ build_webui("build") {
     "ai_page/inline_cue_menu_page.css",
     "ai_page/offer_writing_help_page.css",
     "ai_page/skills_page.css",
+    "a11y_page/a11y_captions_page.css",
     "a11y_page/page_content_page.css",
     "a11y_page/a11y_page_index.css",
     "a11y_page/captions_page.css",

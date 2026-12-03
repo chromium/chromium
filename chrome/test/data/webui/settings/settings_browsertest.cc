@@ -84,6 +84,10 @@ using SettingsTest = SettingsBrowserTest;
 // Note: Keep tests below in alphabetical ordering.
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+IN_PROC_BROWSER_TEST_F(SettingsTest, A11yCaptionsPage) {
+  RunTest("settings/a11y_captions_page_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(SettingsTest, A11yPage) {
   RunTest("settings/a11y_page_test.js", "mocha.run()");
 }

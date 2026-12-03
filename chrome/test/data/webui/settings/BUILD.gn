@@ -299,6 +299,7 @@ build_webui_tests("build") {
 
   if (is_win || is_mac || is_linux) {
     files += [
+      "a11y_captions_page_test.ts",
       "a11y_page_test.ts",
       "page_content_page_test.ts",
     ]

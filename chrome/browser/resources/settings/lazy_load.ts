@@ -149,6 +149,9 @@ export {browserProxyFactory as batchUploadPromoProxyFactory} from 'chrome://reso
 export type {PageHandlerInterface, PageRemote} from 'chrome://resources/js/batch_upload_promo.mojom-webui.js';
 export {AccessibilityBrowserProxyImpl} from './a11y_page/a11y_browser_proxy.js';
 export type {AccessibilityBrowserProxy} from './a11y_page/a11y_browser_proxy.js';
+// <if expr="is_win or is_linux or is_macosx">
+export {A11yCaptionsPageElement} from './a11y_page/a11y_captions_page.js';
+// </if>
 export {SettingsA11yPageElement, ToastAlertLevel} from './a11y_page/a11y_page.js';
 export {SettingsA11yPageIndexElement} from './a11y_page/a11y_page_index.js';
 // <if expr="not is_chromeos">

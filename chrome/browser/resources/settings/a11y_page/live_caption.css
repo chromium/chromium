@@ -9,6 +9,13 @@
  * #include=cr-shared-style-lit settings-shared-lit
  * #css_wrapper_metadata_end */
 
+:host-context([settings-refresh-2026]) {
+  settings-live-translate {
+    display: block;
+    margin-top: 2px;
+  }
+}
+
 /* Override the default padding of a cr-row to 0. The template inside has
    left and right padding. */
 .cr-row-with-template {
