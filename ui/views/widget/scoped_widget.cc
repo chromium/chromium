@@ -5,6 +5,7 @@
 #include "ui/views/widget/scoped_widget.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
@@ -56,12 +57,20 @@ ScopedWidget& ScopedWidget::operator=(ScopedWidget&& other) noexcept {
 
   DestroyWidgetAndScheduleDelegate();
   other.weak_ptr_factory_.InvalidateWeakPtrs();
+  other.in_close_callback_ = false;
 
   owned_delegate_ = std::move(other.owned_delegate_);
   widget_ = std::move(other.widget_);
   on_close_ = std::move(other.on_close_);
+  pending_close_reason_ =
+      std::exchange(other.pending_close_reason_, std::nullopt);
 
   BindCloseCallback();
+
+  if (pending_close_reason_.has_value()) {
+    PostCloseTask(*pending_close_reason_);
+  }
+
   return *this;
 }
 
@@ -142,6 +151,15 @@ ScopedWidget ScopedWidget::AdoptWithUnownedDelegate(
                std::move(on_close));
 }
 
+void ScopedWidget::Close(Widget::ClosedReason reason) {
+  if (!widget_ || in_close_callback_ || pending_close_reason_.has_value()) {
+    return;
+  }
+
+  pending_close_reason_ = reason;
+  PostCloseTask(reason);
+}
+
 void ScopedWidget::BindCloseCallback() {
   if (widget_) {
     widget_->MakeCloseSynchronous(base::BindOnce(
@@ -149,16 +167,36 @@ void ScopedWidget::BindCloseCallback() {
   }
 }
 
+void ScopedWidget::PostCloseTask(Widget::ClosedReason reason) {
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostNonNestableTask(
+      FROM_HERE, base::BindOnce(&ScopedWidget::ExecuteDeferredClose,
+                                weak_ptr_factory_.GetWeakPtr(), reason));
+}
+
+void ScopedWidget::ExecuteDeferredClose(Widget::ClosedReason reason) {
+  pending_close_reason_.reset();
+
+  if (!widget_) {
+    return;
+  }
+
+  widget_->CloseWithReason(reason);
+}
+
 void ScopedWidget::OnCloseRequested(Widget::ClosedReason reason) {
+  pending_close_reason_.reset();
   auto weak_self = weak_ptr_factory_.GetWeakPtr();
 
   if (on_close_) {
+    in_close_callback_ = true;
     auto on_close = std::move(on_close_);
     std::move(on_close).Run(reason);
 
     if (!weak_self) {
       return;
     }
+
+    in_close_callback_ = false;
   }
 
   DestroyWidgetAndScheduleDelegate();
@@ -166,6 +204,8 @@ void ScopedWidget::OnCloseRequested(Widget::ClosedReason reason) {
 
 void ScopedWidget::DestroyWidgetAndScheduleDelegate() {
   on_close_.Reset();
+  in_close_callback_ = false;
+  pending_close_reason_.reset();
   weak_ptr_factory_.InvalidateWeakPtrs();
 
   // Move out first so observer teardown cannot re-enter `~Widget`.

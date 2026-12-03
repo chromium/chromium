@@ -8,6 +8,7 @@
 #include <concepts>
 #include <cstddef>
 #include <memory>
+#include <optional>
 
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
@@ -28,8 +29,9 @@ namespace views {
 // destroyed so it always outlives the widget. When a View-derived delegate is
 // passed to `Create`, the widget's View tree takes ownership of it instead.
 //
-// Destroying this handle directly closes and destroys the widget without
-// running `on_close`.
+// To dismiss the widget while the owner stays alive, call `Close` to close it
+// asynchronously on a fresh task. Destroying this handle closes and destroys
+// the widget immediately without running `on_close`.
 class VIEWS_EXPORT ScopedWidget {
  public:
   using OnCloseCallback = Widget::ClosedCallback;
@@ -87,6 +89,10 @@ class VIEWS_EXPORT ScopedWidget {
       std::unique_ptr<Widget> widget,
       OnCloseCallback on_close = base::DoNothing());
 
+  // Posts a non-nestable task to close the widget with `reason`. Cancelled if
+  // this `ScopedWidget` is destroyed or the widget closes first.
+  void Close(Widget::ClosedReason reason = Widget::ClosedReason::kUnspecified);
+
   Widget* get() const { return widget_.get(); }
   Widget& operator*() const { return *widget_; }
   Widget* operator->() const { return widget_.get(); }
@@ -102,12 +108,16 @@ class VIEWS_EXPORT ScopedWidget {
                OnCloseCallback on_close);
 
   void BindCloseCallback();
+  void PostCloseTask(Widget::ClosedReason reason);
+  void ExecuteDeferredClose(Widget::ClosedReason reason);
   void OnCloseRequested(Widget::ClosedReason reason);
   void DestroyWidgetAndScheduleDelegate();
 
   std::unique_ptr<WidgetDelegate> owned_delegate_;
   std::unique_ptr<Widget> widget_;
   OnCloseCallback on_close_;
+  bool in_close_callback_ = false;
+  std::optional<Widget::ClosedReason> pending_close_reason_;
   base::WeakPtrFactory<ScopedWidget> weak_ptr_factory_{this};
 };
 

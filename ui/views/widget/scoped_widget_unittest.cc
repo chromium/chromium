@@ -12,9 +12,11 @@
 
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -26,6 +28,13 @@ namespace views {
 namespace {
 
 using ::testing::ElementsAre;
+
+void FlushCurrentTaskRunner() {
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostNonNestableTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+}
 
 template <typename T>
 concept CanAdopt = requires(ScopedWidget::AdoptPassKey k,
@@ -237,6 +246,125 @@ TEST_F(ScopedWidgetTest, CreateWithUnownedDelegateSelfDestructingOwner) {
   EXPECT_EQ(controller, nullptr);
   EXPECT_TRUE(destroyed);
   EXPECT_FALSE(weak_widget);
+}
+
+TEST_F(ScopedWidgetTest, CloseNowInvokesOnCloseAndReapsWidgetAndDelegate) {
+  bool on_close_called = false;
+  base::RunLoop run_loop;
+  auto delegate =
+      std::make_unique<TrackingWidgetDelegate>(run_loop.QuitClosure());
+  base::WeakPtr<TrackingWidgetDelegate> weak_delegate = delegate->GetWeakPtr();
+  Widget::InitParams params = CreateWindowParams();
+  params.delegate = delegate.get();
+  ScopedWidget widget = ScopedWidget::Adopt(
+      AdoptPassKey(), std::make_unique<Widget>(std::move(params)),
+      std::move(delegate),
+      base::BindLambdaForTesting(
+          [&](Widget::ClosedReason) { on_close_called = true; }));
+  base::WeakPtr<Widget> weak_widget = widget->GetWeakPtr();
+
+  widget->CloseNow();
+  EXPECT_TRUE(on_close_called);
+  EXPECT_FALSE(widget);
+  EXPECT_FALSE(weak_widget);
+  EXPECT_TRUE(weak_delegate);
+
+  run_loop.Run();
+  EXPECT_FALSE(weak_delegate);
+}
+
+TEST_F(ScopedWidgetTest, CloseIsAsynchronous) {
+  ScopedWidget empty;
+  empty.Close();
+  empty.Close(Widget::ClosedReason::kEscKeyPressed);
+
+  std::optional<Widget::ClosedReason> received_reason;
+  base::RunLoop run_loop;
+  auto delegate =
+      std::make_unique<TrackingWidgetDelegate>(run_loop.QuitClosure());
+  base::WeakPtr<TrackingWidgetDelegate> weak_delegate = delegate->GetWeakPtr();
+  base::WeakPtr<Widget> weak_widget;
+  ScopedWidget widget = ScopedWidget::Create(
+      CreateWindowParams(), std::move(delegate),
+      base::BindLambdaForTesting([&](Widget::ClosedReason reason) {
+        EXPECT_TRUE(weak_widget);
+        received_reason = reason;
+      }));
+  weak_widget = widget->GetWeakPtr();
+
+  widget.Close(Widget::ClosedReason::kAcceptButtonClicked);
+  widget.Close(Widget::ClosedReason::kCancelButtonClicked);
+  EXPECT_TRUE(widget);
+  EXPECT_TRUE(weak_widget);
+  EXPECT_TRUE(weak_delegate);
+  EXPECT_FALSE(received_reason.has_value());
+
+  run_loop.Run();
+  EXPECT_FALSE(widget);
+  EXPECT_FALSE(weak_widget);
+  EXPECT_FALSE(weak_delegate);
+  EXPECT_EQ(received_reason, Widget::ClosedReason::kAcceptButtonClicked);
+}
+
+TEST_F(ScopedWidgetTest, CloseDoesNotRunInNestedRunLoop) {
+  base::RunLoop closed_loop;
+  ScopedWidget widget = ScopedWidget::Create(
+      CreateWindowParams(), nullptr,
+      base::BindLambdaForTesting(
+          [&](Widget::ClosedReason) { closed_loop.Quit(); }));
+  bool nested_ran = false;
+
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        widget.Close();
+
+        base::RunLoop nested(base::RunLoop::Type::kNestableTasksAllowed);
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindLambdaForTesting([&]() {
+              nested_ran = true;
+              EXPECT_TRUE(widget);
+              nested.Quit();
+            }));
+        nested.Run();
+      }));
+
+  closed_loop.Run();
+  EXPECT_TRUE(nested_ran);
+  EXPECT_FALSE(widget);
+}
+
+TEST_F(ScopedWidgetTest, OwnerDestructionCancelsPendingAsyncClose) {
+  bool on_close_called = false;
+  {
+    ScopedWidget widget = ScopedWidget::Create(
+        CreateWindowParams(), nullptr,
+        base::BindLambdaForTesting(
+            [&](Widget::ClosedReason) { on_close_called = true; }));
+    widget.Close();
+    EXPECT_TRUE(widget);
+  }
+
+  FlushCurrentTaskRunner();
+  EXPECT_FALSE(on_close_called);
+}
+
+TEST_F(ScopedWidgetTest, WidgetSideCloseCancelsPendingAsyncClose) {
+  int close_count = 0;
+  std::optional<Widget::ClosedReason> received_reason;
+  ScopedWidget widget = ScopedWidget::Create(
+      CreateWindowParams(), nullptr,
+      base::BindLambdaForTesting([&](Widget::ClosedReason reason) {
+        ++close_count;
+        received_reason = reason;
+      }));
+
+  widget.Close(Widget::ClosedReason::kUnspecified);
+  widget->CloseWithReason(Widget::ClosedReason::kEscKeyPressed);
+  EXPECT_FALSE(widget);
+
+  FlushCurrentTaskRunner();
+  EXPECT_EQ(close_count, 1);
+  EXPECT_EQ(received_reason, Widget::ClosedReason::kEscKeyPressed);
 }
 
 }  // namespace views
