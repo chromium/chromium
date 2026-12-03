@@ -134,6 +134,8 @@ if (is_android) {
       "java/src/org/chromium/chrome/browser/history/BrowserHistoryInfoHeaderPref.java",
       "java/src/org/chromium/chrome/browser/history/BrowsingHistoryBridge.java",
       "java/src/org/chromium/chrome/browser/history/CriticalAction.java",
+      "java/src/org/chromium/chrome/browser/history/CriticalActionItem.java",
+      "java/src/org/chromium/chrome/browser/history/CriticalActionLinkoutLauncher.java",
       "java/src/org/chromium/chrome/browser/history/CriticalActionsCoordinator.java",
       "java/src/org/chromium/chrome/browser/history/CriticalActionsExpansionAnimator.java",
       "java/src/org/chromium/chrome/browser/history/CriticalActionsMediator.java",

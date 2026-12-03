@@ -83,6 +83,7 @@ public class HistoryActivity extends SnackbarActivity {
                         new ChromeAsyncTabLauncher(/* incognito= */ false, this),
                         new ChromeAsyncTabLauncher(/* incognito= */ true, this),
                         new HistoryUrlOpenerImpl(this, appSpecificHistory),
+                        CriticalActionLinkoutLauncherImpl::new,
                         SigninAndHistorySyncActivityLauncherImpl.get(),
                         DeviceLockActivityLauncherImpl.get());
         ViewGroup contentView = mHistoryManager.getView();

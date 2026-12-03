@@ -143,6 +143,52 @@ public class CriticalActionsViewBinderTest {
         assertEquals("Filled a form", view.getText().toString());
     }
 
+    @Test
+    public void testBindActionItem_Click() {
+        TextView view = new TextView(mActivity);
+        PropertyModel itemModel = new PropertyModel(CriticalActionsProperties.ACTION_ITEM_KEYS);
+        PropertyModelChangeProcessor.create(
+                itemModel, view, CriticalActionsViewBinder::bindActionItem);
+
+        int[] clickCount = new int[1];
+        itemModel.set(CriticalActionsProperties.CLICK_HANDLER, () -> clickCount[0]++);
+        assertTrue(view.isClickable());
+        assertTrue(view.isFocusable());
+        assertNotNull(view.getBackground());
+        view.performClick();
+        assertEquals(1, clickCount[0]);
+
+        // Rows that aren't clickable don't have a ripple.
+        itemModel.set(CriticalActionsProperties.CLICK_HANDLER, null);
+        assertFalse(view.hasOnClickListeners());
+        assertFalse(view.isClickable());
+        assertFalse(view.isFocusable());
+        assertNull(view.getBackground());
+        view.performClick();
+        assertEquals(1, clickCount[0]);
+    }
+
+    @Test
+    public void testBindActionItem_ClickLabel() {
+        TextView view = new TextView(mActivity);
+        PropertyModel itemModel = new PropertyModel(CriticalActionsProperties.ACTION_ITEM_KEYS);
+        PropertyModelChangeProcessor.create(
+                itemModel, view, CriticalActionsViewBinder::bindActionItem);
+
+        itemModel.set(CriticalActionsProperties.CLICK_LABEL, "Go to downloads");
+        assertEquals("Go to downloads", view.getTooltipText());
+        assertEquals("Go to downloads", getClickActionLabel(view));
+
+        itemModel.set(CriticalActionsProperties.CLICK_LABEL, null);
+        assertNull(view.getTooltipText());
+        assertNull(getClickActionLabel(view));
+
+        // Empty labels aren't announced.
+        itemModel.set(CriticalActionsProperties.CLICK_LABEL, "");
+        assertNull(view.getTooltipText());
+        assertNull(getClickActionLabel(view));
+    }
+
     private static @Nullable CharSequence getClickActionLabel(View view) {
         for (AccessibilityNodeInfo.AccessibilityAction action :
                 view.createAccessibilityNodeInfo().getActionList()) {

@@ -161,6 +161,7 @@ import org.chromium.chrome.browser.gesturenav.NavigationSheet;
 import org.chromium.chrome.browser.glic.GlicKeyedService;
 import org.chromium.chrome.browser.glic.toolbar_button.GlicButtonDelegate;
 import org.chromium.chrome.browser.handoff.HandoffController;
+import org.chromium.chrome.browser.history.CriticalActionLinkoutLauncherImpl;
 import org.chromium.chrome.browser.history.HistoryFeatures;
 import org.chromium.chrome.browser.history.HistoryManagerUtils;
 import org.chromium.chrome.browser.history.HistoryPane;
@@ -1452,6 +1453,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 new ChromeAsyncTabLauncher(/* incognito= */ false, this),
                 new ChromeAsyncTabLauncher(/* incognito= */ true, this),
                 new HistoryUrlOpenerImpl(this, /* launchedForApp= */ false),
+                CriticalActionLinkoutLauncherImpl::new,
                 SigninAndHistorySyncActivityLauncherImpl.get(),
                 DeviceLockActivityLauncherImpl.get());
     }

@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.history;
 
+import android.text.TextUtils;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -58,9 +60,37 @@ class CriticalActionsViewBinder {
     }
 
     /** Binds an action's model to its row in the panel's list. */
-    static void bindActionItem(PropertyModel model, View view, PropertyKey key) {
+    static void bindActionItem(PropertyModel model, TextView view, PropertyKey key) {
         if (key == CriticalActionsProperties.LABEL) {
-            ((TextView) view).setText(model.get(CriticalActionsProperties.LABEL));
+            view.setText(model.get(CriticalActionsProperties.LABEL));
+        } else if (key == CriticalActionsProperties.CLICK_HANDLER) {
+            Runnable handler = model.get(CriticalActionsProperties.CLICK_HANDLER);
+            view.setOnClickListener(handler == null ? null : v -> handler.run());
+            view.setClickable(handler != null);
+            view.setFocusable(handler != null);
+            // Only clickable rows have a ripple. Taps on other rows go to the panel, which would
+            // otherwise make them show its pressed state.
+            setSelectableBackground(view, handler != null);
+        } else if (key == CriticalActionsProperties.CLICK_LABEL) {
+            CharSequence label = model.get(CriticalActionsProperties.CLICK_LABEL);
+            // Fall back to the default click action rather than announcing an empty label.
+            if (TextUtils.isEmpty(label)) label = null;
+            view.setTooltipText(label);
+            // The row is a plain TextView, so replacing its accessibility delegate is safe.
+            ViewCompat.replaceAccessibilityAction(
+                    view, AccessibilityActionCompat.ACTION_CLICK, label, null);
         }
+    }
+
+    private static void setSelectableBackground(View view, boolean selectable) {
+        if (!selectable) {
+            view.setBackground(null);
+            return;
+        }
+        TypedValue background = new TypedValue();
+        view.getContext()
+                .getTheme()
+                .resolveAttribute(android.R.attr.selectableItemBackground, background, true);
+        view.setBackgroundResource(background.resourceId);
     }
 }

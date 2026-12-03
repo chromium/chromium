@@ -6,9 +6,9 @@ found in the LICENSE file.
 -->
 
 <!-- "Gemini actions" panel shown below a history row when expanded. It's
-     clickable so that taps on it don't collapse it like taps on the row. It's
-     not exposed to screen readers, which read its labels as part of the row
-     instead. -->
+     clickable so that taps on its background don't open the page like taps
+     on the row. The panel itself isn't exposed to screen readers, but its
+     action rows are. -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/critical_actions_panel"

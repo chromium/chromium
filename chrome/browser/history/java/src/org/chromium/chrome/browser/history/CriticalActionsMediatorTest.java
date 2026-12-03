@@ -33,7 +33,12 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 @EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
 public class CriticalActionsMediatorTest {
-    private static final List<String> LABELS = List.of("Filled a form", "Used a password");
+    private static final Runnable ACTION_CLICK = () -> {};
+    private static final List<CriticalActionItem> ACTIONS =
+            List.of(
+                    new CriticalActionItem("Filled a form", "Go to Autofill", ACTION_CLICK),
+                    new CriticalActionItem(
+                            "Used a tool", /* tooltip= */ null, /* onClick= */ null));
 
     private PropertyModel mModel;
     private ModelList mModelList;
@@ -49,8 +54,23 @@ public class CriticalActionsMediatorTest {
                         ApplicationProvider.getApplicationContext(), mModel, mModelList);
     }
 
-    private void attach(List<String> labels, boolean expanded, boolean selectionActive) {
-        mMediator.attachToHistoryItem(labels, expanded, selectionActive, mExpansionChanges::add);
+    private void attach(
+            List<CriticalActionItem> actions, boolean expanded, boolean selectionActive) {
+        mMediator.attachToHistoryItem(actions, expanded, selectionActive, mExpansionChanges::add);
+    }
+
+    private void assertActionClicksEnabled(boolean enabled) {
+        PropertyModel clickableItem = mModelList.get(0).model;
+        assertEquals(
+                enabled ? ACTION_CLICK : null,
+                clickableItem.get(CriticalActionsProperties.CLICK_HANDLER));
+        assertEquals(
+                enabled ? "Go to Autofill" : null,
+                clickableItem.get(CriticalActionsProperties.CLICK_LABEL));
+
+        PropertyModel nonClickableItem = mModelList.get(1).model;
+        assertNull(nonClickableItem.get(CriticalActionsProperties.CLICK_HANDLER));
+        assertNull(nonClickableItem.get(CriticalActionsProperties.CLICK_LABEL));
     }
 
     private void assertHidden() {
@@ -64,7 +84,7 @@ public class CriticalActionsMediatorTest {
 
     @Test
     public void testAttach_Collapsed() {
-        attach(LABELS, /* expanded= */ false, /* selectionActive= */ false);
+        attach(ACTIONS, /* expanded= */ false, /* selectionActive= */ false);
 
         assertTrue(mModel.get(CriticalActionsProperties.EXPAND_ICON_VISIBLE));
         assertEquals(
@@ -78,16 +98,18 @@ public class CriticalActionsMediatorTest {
                 mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_ACCESSIBILITY_LABEL));
 
         assertEquals(2, mModelList.size());
-        for (int i = 0; i < LABELS.size(); i++) {
+        for (int i = 0; i < ACTIONS.size(); i++) {
             assertEquals(ItemType.ACTION, mModelList.get(i).type);
             assertEquals(
-                    LABELS.get(i), mModelList.get(i).model.get(CriticalActionsProperties.LABEL));
+                    ACTIONS.get(i).label,
+                    mModelList.get(i).model.get(CriticalActionsProperties.LABEL));
         }
+        assertActionClicksEnabled(true);
     }
 
     @Test
     public void testAttach_Expanded() {
-        attach(LABELS, /* expanded= */ true, /* selectionActive= */ false);
+        attach(ACTIONS, /* expanded= */ true, /* selectionActive= */ false);
 
         assertSame(Expansion.EXPANDED, mModel.get(CriticalActionsProperties.EXPANSION));
         assertEquals(
@@ -103,14 +125,14 @@ public class CriticalActionsMediatorTest {
 
     @Test
     public void testReattach_ClearsPreviousItem() {
-        attach(LABELS, /* expanded= */ true, /* selectionActive= */ false);
+        attach(ACTIONS, /* expanded= */ true, /* selectionActive= */ false);
         attach(List.of(), /* expanded= */ false, /* selectionActive= */ false);
         assertHidden();
     }
 
     @Test
     public void testToggle() {
-        attach(LABELS, /* expanded= */ false, /* selectionActive= */ false);
+        attach(ACTIONS, /* expanded= */ false, /* selectionActive= */ false);
         Runnable expandIconClickHandler =
                 mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_HANDLER);
         assertNotNull(expandIconClickHandler);
@@ -133,7 +155,7 @@ public class CriticalActionsMediatorTest {
 
     @Test
     public void testExpandIconClickHandlerUnchangedByToggleAndSelection() {
-        attach(LABELS, /* expanded= */ false, /* selectionActive= */ false);
+        attach(ACTIONS, /* expanded= */ false, /* selectionActive= */ false);
         Runnable expandIconClickHandler =
                 mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_HANDLER);
         assertNotNull(expandIconClickHandler);
@@ -147,50 +169,55 @@ public class CriticalActionsMediatorTest {
 
     @Test
     public void testDestroy() {
-        attach(LABELS, /* expanded= */ false, /* selectionActive= */ false);
+        attach(ACTIONS, /* expanded= */ false, /* selectionActive= */ false);
 
         mMediator.destroy();
         assertNull(mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_HANDLER));
         assertNull(mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_ACCESSIBILITY_LABEL));
+        // The action rows, and so their click handlers, are released.
+        assertEquals(0, mModelList.size());
     }
 
     @Test
     public void testReattachAfterToggle_NotAnimated() {
-        attach(LABELS, /* expanded= */ false, /* selectionActive= */ false);
+        attach(ACTIONS, /* expanded= */ false, /* selectionActive= */ false);
         Runnable expandIconClickHandler =
                 mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_HANDLER);
         assertNotNull(expandIconClickHandler);
         expandIconClickHandler.run();
         assertSame(Expansion.ANIMATE_TO_EXPANDED, mModel.get(CriticalActionsProperties.EXPANSION));
 
-        attach(LABELS, /* expanded= */ false, /* selectionActive= */ false);
+        attach(ACTIONS, /* expanded= */ false, /* selectionActive= */ false);
         assertSame(Expansion.COLLAPSED, mModel.get(CriticalActionsProperties.EXPANSION));
     }
 
     @Test
     public void testSelectionActive() {
-        attach(LABELS, /* expanded= */ true, /* selectionActive= */ true);
+        attach(ACTIONS, /* expanded= */ true, /* selectionActive= */ true);
         assertFalse(mModel.get(CriticalActionsProperties.EXPAND_ICON_VISIBLE));
         assertNull(mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_ACCESSIBILITY_LABEL));
-        // The panel stays expanded while selecting items.
+        // The panel stays expanded while selecting items, but tapping its rows does nothing.
         assertSame(Expansion.EXPANDED, mModel.get(CriticalActionsProperties.EXPANSION));
+        assertActionClicksEnabled(false);
 
         mMediator.setSelectionActive(false);
         assertTrue(mModel.get(CriticalActionsProperties.EXPAND_ICON_VISIBLE));
         assertEquals(
                 "Collapse section",
                 mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_ACCESSIBILITY_LABEL));
+        assertActionClicksEnabled(true);
 
         mMediator.setSelectionActive(true);
         assertFalse(mModel.get(CriticalActionsProperties.EXPAND_ICON_VISIBLE));
         assertNull(mModel.get(CriticalActionsProperties.EXPAND_ICON_CLICK_ACCESSIBILITY_LABEL));
+        assertActionClicksEnabled(false);
     }
 
     @Test
     @DisableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
     public void testFeatureDisabled() {
-        attach(LABELS, /* expanded= */ true, /* selectionActive= */ false);
+        attach(ACTIONS, /* expanded= */ true, /* selectionActive= */ false);
         assertHidden();
-        assertFalse(CriticalActionsMediator.shouldShowCriticalActions(LABELS));
+        assertFalse(CriticalActionsMediator.shouldShowCriticalActions(ACTIONS));
     }
 }

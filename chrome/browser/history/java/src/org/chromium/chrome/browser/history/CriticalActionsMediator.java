@@ -30,6 +30,7 @@ class CriticalActionsMediator {
     private boolean mExpanded;
     private boolean mSelectionActive;
     private @Nullable Callback<Boolean> mOnExpansionChanged;
+    private List<CriticalActionItem> mActions = List.of();
 
     CriticalActionsMediator(Context context, PropertyModel model, ModelList modelList) {
         mContext = context;
@@ -37,35 +38,40 @@ class CriticalActionsMediator {
         mModelList = modelList;
     }
 
-    /** Returns whether critical actions should be shown for the given action labels. */
-    static boolean shouldShowCriticalActions(List<String> actionLabels) {
-        return !actionLabels.isEmpty() && ChromeFeatureList.sCriticalActionHistory.isEnabled();
+    /** Returns whether critical actions should be shown for the given actions. */
+    static boolean shouldShowCriticalActions(List<CriticalActionItem> actions) {
+        return !actions.isEmpty() && ChromeFeatureList.sCriticalActionHistory.isEnabled();
     }
 
     /** Shows the critical actions of the history item now displayed in the row. */
     void attachToHistoryItem(
-            List<String> actionLabels,
+            List<CriticalActionItem> actions,
             boolean expanded,
             boolean selectionActive,
             @Nullable Callback<Boolean> onExpansionChanged) {
-        boolean show = shouldShowCriticalActions(actionLabels);
+        boolean show = shouldShowCriticalActions(actions);
         mHasCriticalActions = show;
         mExpanded = show && expanded;
         mSelectionActive = selectionActive;
         mOnExpansionChanged = show ? onExpansionChanged : null;
+        mActions = show ? actions : List.of();
 
         mModelList.clear();
         if (show) {
-            for (String label : actionLabels) {
+            for (CriticalActionItem action : actions) {
                 PropertyModel itemModel =
                         new PropertyModel.Builder(CriticalActionsProperties.ACTION_ITEM_KEYS)
-                                .with(CriticalActionsProperties.LABEL, label)
+                                .with(CriticalActionsProperties.LABEL, action.label)
+                                .with(
+                                        CriticalActionsProperties.CLICK_HANDLER,
+                                        getClickHandler(action))
+                                .with(CriticalActionsProperties.CLICK_LABEL, getClickLabel(action))
                                 .build();
                 mModelList.add(new ListItem(ItemType.ACTION, itemModel));
             }
         }
 
-        int count = actionLabels.size();
+        int count = actions.size();
         mModel.set(
                 CriticalActionsProperties.EXPAND_ICON_CONTENT_DESCRIPTION,
                 show
@@ -89,13 +95,20 @@ class CriticalActionsMediator {
         if (!mHasCriticalActions) return;
         updateExpandIconVisibility();
         updateClickAccessibilityLabel();
+        updateClickHandlers();
     }
 
-    /** Stops the chevron from toggling the critical actions, e.g. when it's no longer used. */
+    /**
+     * Stops the chevron from toggling the critical actions and removes the action rows, e.g. when
+     * they're no longer used.
+     */
     void destroy() {
         mOnExpansionChanged = null;
         mModel.set(CriticalActionsProperties.EXPAND_ICON_CLICK_HANDLER, null);
         mModel.set(CriticalActionsProperties.EXPAND_ICON_CLICK_ACCESSIBILITY_LABEL, null);
+        // Release the rows' click handlers, which reference the history UI's activity.
+        mActions = List.of();
+        mModelList.clear();
     }
 
     private void toggleExpanded() {
@@ -129,6 +142,25 @@ class CriticalActionsMediator {
                                         ? R.string.accessibility_collapse_section
                                         : R.string.accessibility_expand_section)
                         : null);
+    }
+
+    /** Updates the action rows' click handlers, e.g. when selection mode starts or ends. */
+    private void updateClickHandlers() {
+        for (int i = 0; i < mModelList.size(); i++) {
+            CriticalActionItem action = mActions.get(i);
+            PropertyModel itemModel = mModelList.get(i).model;
+            itemModel.set(CriticalActionsProperties.CLICK_HANDLER, getClickHandler(action));
+            itemModel.set(CriticalActionsProperties.CLICK_LABEL, getClickLabel(action));
+        }
+    }
+
+    /** Returns the action row's click handler. Taps on rows do nothing in selection mode. */
+    private @Nullable Runnable getClickHandler(CriticalActionItem action) {
+        return mSelectionActive ? null : action.onClick;
+    }
+
+    private @Nullable String getClickLabel(CriticalActionItem action) {
+        return getClickHandler(action) != null ? action.tooltip : null;
     }
 
     private boolean isExpandIconVisible() {

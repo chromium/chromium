@@ -16,6 +16,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.history.BrowsingHistoryBridge;
+import org.chromium.chrome.browser.history.CriticalActionLinkoutLauncherImpl;
 import org.chromium.chrome.browser.history.HistoryContentManager;
 import org.chromium.chrome.browser.history.HistoryItem;
 import org.chromium.chrome.browser.history.HistoryProvider;
@@ -103,7 +104,8 @@ public class PageInfoHistoryController
                         new ChromeAsyncTabLauncher(
                                 /* incognito= */ false, mMainController.getActivity()),
                         new ChromeAsyncTabLauncher(
-                                /* incognito= */ true, mMainController.getActivity()));
+                                /* incognito= */ true, mMainController.getActivity()),
+                        CriticalActionLinkoutLauncherImpl::new);
         mContentManager.startLoadingItems();
         return mContentManager.getRecyclerView();
     }

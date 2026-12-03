@@ -948,11 +948,15 @@ if (is_android) {
   robolectric_library(
       "chrome_junit_tests_org.chromium.chrome.browser.history") {
     sources = [
+      "src/org/chromium/chrome/browser/history/CriticalActionLinkoutLauncherImplUnitTest.java",
       "src/org/chromium/chrome/browser/history/HistoryManagerUtilsUnitTest.java",
       "src/org/chromium/chrome/browser/history/HistoryUiTest.java",
     ]
 
-    deps = [ ":chrome_junit_tests_helper" ]
+    deps = [
+      ":chrome_junit_tests_helper",
+      "//components/critical_actions/core/browser:critical_actions_enums_java",
+    ]
   }
 
   robolectric_library(

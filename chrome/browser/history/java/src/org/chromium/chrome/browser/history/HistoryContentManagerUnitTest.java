@@ -122,6 +122,10 @@ public class HistoryContentManagerUnitTest {
     @Mock private AsyncTabLauncher mRegularAsyncTabLauncher;
     @Mock private AsyncTabLauncher mIncognitoAsyncTabLauncher;
     @Mock private HistoryUrlOpener mUrlOpener;
+    @Mock private CriticalActionLinkoutLauncher mCriticalActionLinkoutLauncher;
+    private final CriticalActionLinkoutLauncher.Factory mCriticalActionLinkoutLauncherFactory =
+            (activity, profile, modalDialogManagerSupplier, tabSupplier) ->
+                    mCriticalActionLinkoutLauncher;
     @Mock private SigninAndHistorySyncActivityLauncher mSigninAndHistorySyncActivityLauncher;
     @Mock private BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
     @Mock private DeviceLockActivityLauncher mDeviceLockActivityLauncher;
@@ -195,6 +199,7 @@ public class HistoryContentManagerUnitTest {
                         mRegularAsyncTabLauncher,
                         mIncognitoAsyncTabLauncher,
                         mUrlOpener,
+                        mCriticalActionLinkoutLauncherFactory,
                         mSigninAndHistorySyncActivityLauncher,
                         mDeviceLockActivityLauncher);
     }
@@ -269,6 +274,7 @@ public class HistoryContentManagerUnitTest {
                         mRegularAsyncTabLauncher,
                         mIncognitoAsyncTabLauncher,
                         mUrlOpener,
+                        mCriticalActionLinkoutLauncherFactory,
                         mSigninAndHistorySyncActivityLauncher,
                         mDeviceLockActivityLauncher);
         GURL url = new GURL("https://test.com");
@@ -354,7 +360,8 @@ public class HistoryContentManagerUnitTest {
                         mUmaRecorder,
                         mHistoryProvider,
                         mRegularAsyncTabLauncher,
-                        mIncognitoAsyncTabLauncher);
+                        mIncognitoAsyncTabLauncher,
+                        mCriticalActionLinkoutLauncherFactory);
         pageInfoContentManager.startLoadingItems();
 
         assertFalse(pageInfoContentManager.showAppFilter());
@@ -426,6 +433,7 @@ public class HistoryContentManagerUnitTest {
                                 mRegularAsyncTabLauncher,
                                 mIncognitoAsyncTabLauncher,
                                 mUrlOpener,
+                                mCriticalActionLinkoutLauncherFactory,
                                 mSigninAndHistorySyncActivityLauncher,
                                 mDeviceLockActivityLauncher));
 
@@ -452,7 +460,8 @@ public class HistoryContentManagerUnitTest {
                                 mUmaRecorder,
                                 mUnusedHistoryProvider,
                                 mRegularAsyncTabLauncher,
-                                mIncognitoAsyncTabLauncher));
+                                mIncognitoAsyncTabLauncher,
+                                mCriticalActionLinkoutLauncherFactory));
 
         verify(mUnusedHistoryProvider, never()).setObserver(any());
         verify(mSigninManager, never()).addSignInStateObserver(any());

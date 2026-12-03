@@ -10,6 +10,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import org.chromium.base.Callback;
 import org.chromium.base.lifetime.Destroyable;
@@ -66,22 +67,22 @@ public class CriticalActionsCoordinator implements Destroyable {
     /**
      * Shows the critical actions of the history item now displayed in the row.
      *
-     * @param actionLabels Localized labels of the item's critical actions, or empty if none.
+     * @param actions The item's critical actions, or empty if none.
      * @param expanded Whether the panel is currently expanded for this item.
      * @param selectionActive Whether list selection mode is currently active.
      * @param onExpansionChanged Callback invoked when the user expands or collapses this item.
      */
     public void attachToHistoryItem(
-            List<String> actionLabels,
+            List<CriticalActionItem> actions,
             boolean expanded,
             boolean selectionActive,
             @Nullable Callback<Boolean> onExpansionChanged) {
-        if (CriticalActionsMediator.shouldShowCriticalActions(actionLabels)) {
+        if (CriticalActionsMediator.shouldShowCriticalActions(actions)) {
             ensurePanelInflated();
         }
         // Finish expanding or collapsing the previously attached item, as the row is being reused.
         mExpansionAnimator.endAnimation();
-        mMediator.attachToHistoryItem(actionLabels, expanded, selectionActive, onExpansionChanged);
+        mMediator.attachToHistoryItem(actions, expanded, selectionActive, onExpansionChanged);
     }
 
     /** Updates whether list selection mode is active. */
@@ -92,7 +93,8 @@ public class CriticalActionsCoordinator implements Destroyable {
     @Override
     public void destroy() {
         mExpansionAnimator.destroy();
-        // Clear the chevron's click handler and label while the binder is still attached.
+        // Clear the chevron's click handler and label, and remove the action rows, while the
+        // binders are still attached.
         mMediator.destroy();
         mPropertyModelChangeProcessor.destroy();
         if (mViewGroupAdapter != null) {
@@ -117,14 +119,18 @@ public class CriticalActionsCoordinator implements Destroyable {
                 new ViewGroupAdapter.Builder(listView, mModelList)
                         .registerType(
                                 ItemType.ACTION,
-                                parent ->
-                                        LayoutInflater.from(parent.getContext())
-                                                .inflate(
-                                                        R.layout.history_item_critical_action,
-                                                        parent,
-                                                        /* attachToRoot= */ false),
+                                CriticalActionsCoordinator::inflateActionItem,
                                 CriticalActionsViewBinder::bindActionItem)
                         .build();
+    }
+
+    private static TextView inflateActionItem(ViewGroup parent) {
+        return (TextView)
+                LayoutInflater.from(parent.getContext())
+                        .inflate(
+                                R.layout.history_item_critical_action,
+                                parent,
+                                /* attachToRoot= */ false);
     }
 
     /** Returns the running expand/collapse animation, if any. */

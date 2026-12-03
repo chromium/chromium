@@ -2037,9 +2037,10 @@ chromium-metrics-reviews@google.com.
   <owner>polonium@google.com</owner>
   <summary>
     Records the category of critical action (e.g. form fill, password manager
-    login, federated login, download, or OTP) opened from the chrome://history
-    page. Recorded in WebUI when the user clicks an action linkout row under a
-    history visit to navigate to its external management surface.
+    login, federated login, download, or OTP) opened from the history page.
+    Recorded when the user clicks an action linkout row under a history visit to
+    navigate to its management surface: in the chrome://history WebUI, and in
+    the native history UI on Android.
   </summary>
 </histogram>
 

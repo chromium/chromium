@@ -5,11 +5,17 @@ Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
 
-<!-- Action row in the "Gemini actions" panel of a history item. -->
+<!-- Action row in the "Gemini actions" panel of a history item. Rows with a
+     review surface are made clickable, with a ripple, by the view binder. All
+     rows are separate screen reader stops, so that they aren't read as part of
+     the history row. -->
 <TextView
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/critical_action_label"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/min_touch_target_size"
     android:padding="@dimen/critical_action_padding"
+    android:screenReaderFocusable="true"
     android:textAppearance="@style/TextAppearance.TextMedium.Primary" />

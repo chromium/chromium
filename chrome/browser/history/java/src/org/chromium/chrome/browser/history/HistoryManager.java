@@ -136,6 +136,7 @@ public class HistoryManager
      * @param regularAsyncTabLauncher Launcher for opening regular tabs asynchronously.
      * @param incognitoAsyncTabLauncher Launcher for opening incognito tabs asynchronously.
      * @param urlOpener Opens history URLs and full Chrome history from a separate activity.
+     * @param criticalActionLinkoutLauncherFactory Creates the launcher of critical action linkouts.
      * @param signinAndHistorySyncActivityLauncher Launcher for sign-in and history sync.
      * @param deviceLockActivityLauncher Launcher for the device lock activity.
      */
@@ -162,6 +163,7 @@ public class HistoryManager
             AsyncTabLauncher regularAsyncTabLauncher,
             AsyncTabLauncher incognitoAsyncTabLauncher,
             HistoryUrlOpener urlOpener,
+            CriticalActionLinkoutLauncher.Factory criticalActionLinkoutLauncherFactory,
             SigninAndHistorySyncActivityLauncher signinAndHistorySyncActivityLauncher,
             DeviceLockActivityLauncher deviceLockActivityLauncher) {
         mProfile = profile;
@@ -242,6 +244,7 @@ public class HistoryManager
                         regularAsyncTabLauncher,
                         incognitoAsyncTabLauncher,
                         mUrlOpener,
+                        criticalActionLinkoutLauncherFactory,
                         signinAndHistorySyncActivityLauncher,
                         deviceLockActivityLauncher);
         mSelectableListLayout.initializeRecyclerView(

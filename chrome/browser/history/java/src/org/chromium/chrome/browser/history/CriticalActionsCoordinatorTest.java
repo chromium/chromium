@@ -33,6 +33,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.ui.base.TestActivity;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -75,7 +76,7 @@ public class CriticalActionsCoordinatorTest {
     public void testAttachAndToggle() {
         AtomicReference<Boolean> recordedExpanded = new AtomicReference<>();
         mCoordinator.attachToHistoryItem(
-                List.of("Filled a form", "Used a password"),
+                items("Filled a form", "Used a password"),
                 /* expanded= */ false,
                 /* selectionActive= */ false,
                 recordedExpanded::set);
@@ -118,7 +119,7 @@ public class CriticalActionsCoordinatorTest {
     public void testDestroy_ClearsExpandIconClickHandler() {
         AtomicReference<Boolean> recordedExpanded = new AtomicReference<>();
         mCoordinator.attachToHistoryItem(
-                List.of("Filled a form"),
+                items("Filled a form"),
                 /* expanded= */ false,
                 /* selectionActive= */ false,
                 recordedExpanded::set);
@@ -136,9 +137,9 @@ public class CriticalActionsCoordinatorTest {
 
     @Test
     public void testReattachEndsAnimation() {
-        List<String> labels = List.of("Filled a form");
+        List<CriticalActionItem> actions = items("Filled a form");
         mCoordinator.attachToHistoryItem(
-                labels,
+                actions,
                 /* expanded= */ false,
                 /* selectionActive= */ false,
                 /* onExpansionChanged= */ null);
@@ -157,7 +158,7 @@ public class CriticalActionsCoordinatorTest {
 
         // Reattaching it to an expanded item shows it expanded right away.
         mCoordinator.attachToHistoryItem(
-                labels,
+                actions,
                 /* expanded= */ true,
                 /* selectionActive= */ false,
                 /* onExpansionChanged= */ null);
@@ -168,9 +169,9 @@ public class CriticalActionsCoordinatorTest {
 
     @Test
     public void testReattachWithSameStateEndsAnimation() {
-        List<String> labels = List.of("Filled a form");
+        List<CriticalActionItem> actions = items("Filled a form");
         mCoordinator.attachToHistoryItem(
-                labels,
+                actions,
                 /* expanded= */ false,
                 /* selectionActive= */ false,
                 /* onExpansionChanged= */ null);
@@ -179,7 +180,7 @@ public class CriticalActionsCoordinatorTest {
 
         // Reattaching the same item, now expanded, finishes expanding it right away.
         mCoordinator.attachToHistoryItem(
-                labels,
+                actions,
                 /* expanded= */ true,
                 /* selectionActive= */ false,
                 /* onExpansionChanged= */ null);
@@ -192,7 +193,7 @@ public class CriticalActionsCoordinatorTest {
     @Test
     public void testSelectionModeHidesExpandIcon() {
         mCoordinator.attachToHistoryItem(
-                List.of("Filled a form"),
+                items("Filled a form"),
                 /* expanded= */ false,
                 /* selectionActive= */ false,
                 /* onExpansionChanged= */ null);
@@ -212,7 +213,7 @@ public class CriticalActionsCoordinatorTest {
     @DisableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
     public void testFeatureDisabledDoesNotInflatePanel() {
         mCoordinator.attachToHistoryItem(
-                List.of("Filled a form"),
+                items("Filled a form"),
                 /* expanded= */ true,
                 /* selectionActive= */ false,
                 /* onExpansionChanged= */ null);
@@ -235,5 +236,13 @@ public class CriticalActionsCoordinatorTest {
             if (action.getId() == AccessibilityNodeInfo.ACTION_CLICK) return action.getLabel();
         }
         return null;
+    }
+
+    private static List<CriticalActionItem> items(String... labels) {
+        List<CriticalActionItem> items = new ArrayList<>();
+        for (String label : labels) {
+            items.add(new CriticalActionItem(label, /* tooltip= */ null, /* onClick= */ null));
+        }
+        return items;
     }
 }

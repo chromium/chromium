@@ -171,6 +171,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
 
     private final @Nullable Supplier<BottomSheetController> mBottomSheetControllerSupplier;
     private final @Nullable Supplier<@Nullable Tab> mTabSupplier;
+    private final CriticalActionLinkoutLauncher mCriticalActionLinkoutLauncher;
     private final AppInfoCache mAppInfoCache;
     private final @Nullable Runnable mOpenHistoryItemCallback;
     // Null when shown in the Page Info UI.
@@ -212,6 +213,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
      *     opened in a new tab.
      * @param incognitoAsyncTabLauncher Class to launch incognito tabs asynchronously when a history
      *     item is opened in a new tab.
+     * @param criticalActionLinkoutLauncherFactory Creates the launcher of critical action linkouts.
      */
     public static HistoryContentManager createForPageInfo(
             Activity activity,
@@ -222,7 +224,8 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
             HistoryUmaRecorder umaRecorder,
             HistoryProvider historyProvider,
             AsyncTabLauncher regularAsyncTabLauncher,
-            AsyncTabLauncher incognitoAsyncTabLauncher) {
+            AsyncTabLauncher incognitoAsyncTabLauncher,
+            CriticalActionLinkoutLauncher.Factory criticalActionLinkoutLauncherFactory) {
 
         return new HistoryContentManager(
                 /* windowAndroid= */ null,
@@ -255,6 +258,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
                 regularAsyncTabLauncher,
                 incognitoAsyncTabLauncher,
                 /* urlOpener= */ null,
+                criticalActionLinkoutLauncherFactory,
                 /* signinAndHistorySyncActivityLauncher= */ null,
                 /* deviceLockActivityLauncher= */ null);
     }
@@ -298,6 +302,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
      *     item is opened in a new tab.
      * @param urlOpener Opens history URLs for separate-activity opens and multi-item incognito
      *     opens from HistoryPage/HistoryPane.
+     * @param criticalActionLinkoutLauncherFactory Creates the launcher of critical action linkouts.
      * @param signinAndHistorySyncActivityLauncher Launches the sign-in and history sync activity.
      * @param deviceLockActivityLauncher Launches the device lock activity.
      */
@@ -326,6 +331,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
             AsyncTabLauncher regularAsyncTabLauncher,
             AsyncTabLauncher incognitoAsyncTabLauncher,
             HistoryUrlOpener urlOpener,
+            CriticalActionLinkoutLauncher.Factory criticalActionLinkoutLauncherFactory,
             SigninAndHistorySyncActivityLauncher signinAndHistorySyncActivityLauncher,
             DeviceLockActivityLauncher deviceLockActivityLauncher) {
 
@@ -360,6 +366,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
                 regularAsyncTabLauncher,
                 incognitoAsyncTabLauncher,
                 urlOpener,
+                criticalActionLinkoutLauncherFactory,
                 signinAndHistorySyncActivityLauncher,
                 deviceLockActivityLauncher);
     }
@@ -395,6 +402,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
             AsyncTabLauncher regularAsyncTabLauncher,
             AsyncTabLauncher incognitoAsyncTabLauncher,
             @Nullable HistoryUrlOpener urlOpener,
+            CriticalActionLinkoutLauncher.Factory criticalActionLinkoutLauncherFactory,
             @Nullable SigninAndHistorySyncActivityLauncher signinAndHistorySyncActivityLauncher,
             @Nullable DeviceLockActivityLauncher deviceLockActivityLauncher) {
         assert !profile.isOffTheRecord();
@@ -442,6 +450,9 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
                             }
                         };
         mTabSupplier = tabSupplier;
+        mCriticalActionLinkoutLauncher =
+                criticalActionLinkoutLauncherFactory.create(
+                        activity, profile, modalDialogManagerSupplier, tabSupplier);
 
         if (canShowSigninPromo) {
             assert signinAndHistorySyncActivityLauncher != null;
@@ -1113,6 +1124,11 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
         }
         mObserver.onItemClicked(item);
         openUrl(item.getUrl(), null, false, true);
+    }
+
+    /** Returns the launcher that opens the review surfaces of critical actions. */
+    CriticalActionLinkoutLauncher getCriticalActionLinkoutLauncher() {
+        return mCriticalActionLinkoutLauncher;
     }
 
     /** Toggles the expansion state of a clustered item. */

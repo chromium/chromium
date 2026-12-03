@@ -77,10 +77,12 @@ import org.chromium.base.test.BaseRobolectricTestRule;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.app.download.home.DownloadActivity;
 import org.chromium.chrome.browser.back_press.BackPressHelper;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
@@ -111,6 +113,7 @@ import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectableItemViewBase;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectableItemViewHolder;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectableListToolbar.NavigationButton;
+import org.chromium.components.critical_actions.ActionType;
 import org.chromium.components.favicon.LargeIconBridge;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.prefs.PrefChangeRegistrar;
@@ -332,6 +335,7 @@ public class HistoryUiTest {
                         new ChromeAsyncTabLauncher(/* incognito= */ false, mActivity),
                         new ChromeAsyncTabLauncher(/* incognito= */ true, mActivity),
                         new HistoryUrlOpenerImpl(mActivity, launchedForApp),
+                        CriticalActionLinkoutLauncherImpl::new,
                         SigninAndHistorySyncActivityLauncherImpl.get(),
                         DeviceLockActivityLauncherImpl.get());
         mCreatedHistoryManagers.add(historyManager);
@@ -701,6 +705,56 @@ public class HistoryUiTest {
         animator.end();
         Assert.assertEquals(View.GONE, panelContainer.getVisibility());
         Assert.assertEquals(collapsedHeight, measureHeight(view));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
+    public void testCriticalActionRows() {
+        long timestamp = mItem2.getTimestamp() - 1000;
+        GURL url = JUnitTestGURLs.URL_1;
+        mHistoryProvider.addItem(
+                new HistoryItem(
+                        url,
+                        "www.one.com",
+                        "Bar",
+                        /* appId= */ null,
+                        timestamp,
+                        Map.of(url, new long[] {timestamp * 1000}),
+                        /* blockedVisit= */ false,
+                        /* isActorVisit= */ true,
+                        List.of(
+                                new CriticalAction(
+                                        "id1",
+                                        ActionType.DOWNLOAD,
+                                        "File downloaded",
+                                        "Go to downloads"),
+                                new CriticalAction(
+                                        "id2",
+                                        ActionType.WEB_MCP_TOOL,
+                                        "Book flight",
+                                        "See website actions"))));
+        loadItems();
+        ViewGroup list = expandCriticalActions(/* position= */ 4);
+
+        // Tapping a row opens the surface where the action can be reviewed.
+        View downloadRow = list.getChildAt(0);
+        Assert.assertTrue(downloadRow.isClickable());
+        Assert.assertNotNull(downloadRow.getBackground());
+        assertClickActionLabel(downloadRow, "Go to downloads");
+        try (HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "HistoryPage.CriticalAction.Click", ActionType.DOWNLOAD)) {
+            downloadRow.performClick();
+        }
+        Intent intent = shadowOf(mActivity).getNextStartedActivity();
+        Assert.assertNotNull(intent);
+        Assert.assertEquals(DownloadActivity.class.getName(), intent.getComponent().getClassName());
+
+        // WebMCP tool use has nothing to review.
+        View toolRow = list.getChildAt(1);
+        Assert.assertFalse(toolRow.isClickable());
+        Assert.assertNull(toolRow.getBackground());
+        assertClickActionLabel(toolRow, /* expectedLabel= */ null);
     }
 
     private static void assertClickActionLabel(View view, @Nullable String expectedLabel) {
@@ -1954,6 +2008,7 @@ public class HistoryUiTest {
                         new ChromeAsyncTabLauncher(/* incognito= */ false, mActivity),
                         new ChromeAsyncTabLauncher(/* incognito= */ true, mActivity),
                         new HistoryUrlOpenerImpl(mActivity, /* launchedForApp= */ false),
+                        CriticalActionLinkoutLauncherImpl::new,
                         SigninAndHistorySyncActivityLauncherImpl.get(),
                         DeviceLockActivityLauncherImpl.get());
 
@@ -1984,6 +2039,15 @@ public class HistoryUiTest {
         ValueAnimator animator = getCriticalActionsAnimator(view);
         Assert.assertNotNull(animator);
         animator.end();
+    }
+
+    /** Expands the critical actions of the item at the given position and returns their list. */
+    private ViewGroup expandCriticalActions(int position) {
+        HistoryItemView view = (HistoryItemView) getItemView(position);
+        view.getCriticalActionsExpandIcon().performClick();
+        endCriticalActionsAnimation(view);
+        return view.getCriticalActionsContainer()
+                .findViewById(org.chromium.chrome.browser.history.R.id.critical_actions_list);
     }
 
     private int measureHeight(View view) {

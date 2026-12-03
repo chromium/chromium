@@ -112,6 +112,7 @@ public class HistoryPaneUnitTest {
     @Mock private AsyncTabLauncher mRegularAsyncTabLauncher;
     @Mock private AsyncTabLauncher mIncognitoAsyncTabLauncher;
     @Mock private HistoryUrlOpener mUrlOpener;
+    @Mock private CriticalActionLinkoutLauncher.Factory mCriticalActionLinkoutLauncherFactory;
     @Mock private SigninAndHistorySyncActivityLauncher mSigninAndHistorySyncActivityLauncher;
     @Mock private BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
     @Mock private DeviceLockActivityLauncher mDeviceLockActivityLauncher;
@@ -161,6 +162,7 @@ public class HistoryPaneUnitTest {
                         mRegularAsyncTabLauncher,
                         mIncognitoAsyncTabLauncher,
                         mUrlOpener,
+                        mCriticalActionLinkoutLauncherFactory,
                         mSigninAndHistorySyncActivityLauncher,
                         mDeviceLockActivityLauncher);
     }

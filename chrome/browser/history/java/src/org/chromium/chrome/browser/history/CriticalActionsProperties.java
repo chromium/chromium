@@ -78,5 +78,16 @@ class CriticalActionsProperties {
     /** Localized label of an individual critical action row. */
     static final ReadableObjectPropertyKey<String> LABEL = new ReadableObjectPropertyKey<>();
 
-    static final PropertyKey[] ACTION_ITEM_KEYS = {LABEL};
+    /** Opens the action's review surface. Null if there's none, or while selecting items. */
+    static final WritableObjectPropertyKey<@Nullable Runnable> CLICK_HANDLER =
+            new WritableObjectPropertyKey<>();
+
+    /**
+     * Tooltip of the action's row, also announced as its click action. Null when the row isn't
+     * clickable.
+     */
+    static final WritableObjectPropertyKey<@Nullable CharSequence> CLICK_LABEL =
+            new WritableObjectPropertyKey<>();
+
+    static final PropertyKey[] ACTION_ITEM_KEYS = {LABEL, CLICK_HANDLER, CLICK_LABEL};
 }

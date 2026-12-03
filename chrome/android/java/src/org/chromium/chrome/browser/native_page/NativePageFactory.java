@@ -42,6 +42,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
 import org.chromium.chrome.browser.download.DownloadController;
 import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
+import org.chromium.chrome.browser.history.CriticalActionLinkoutLauncherImpl;
 import org.chromium.chrome.browser.history.HistoryManagerUtils;
 import org.chromium.chrome.browser.history.HistoryPage;
 import org.chromium.chrome.browser.history.HistoryUrlOpenerImpl;
@@ -392,6 +393,7 @@ public class NativePageFactory {
                     new ChromeAsyncTabLauncher(/* incognito= */ false, mActivity),
                     new ChromeAsyncTabLauncher(/* incognito= */ true, mActivity),
                     new HistoryUrlOpenerImpl(mActivity, /* launchedForApp= */ false),
+                    CriticalActionLinkoutLauncherImpl::new,
                     SigninAndHistorySyncActivityLauncherImpl.get(),
                     DeviceLockActivityLauncherImpl.get());
         }
