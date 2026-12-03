@@ -5229,6 +5229,28 @@ suite('ContextualActionMenu', () => {
               '.share-tabs-flyout');
           assertTrue(!!flyout);
           assertEquals('left', flyout.getAttribute('data-position'));
+
+          // When neither right nor left fits on the secondary monitor, the
+          // flyout falls back to 'bottom' and clamps within secondary bounds.
+          Object.defineProperty(window, 'screen', {
+            configurable: true,
+            value: {
+              availLeft: 1920,
+              availTop: 100,
+              availWidth: 100,
+              availHeight: 720,
+            },
+          });
+          Object.defineProperty(window, 'screenX', {
+            configurable: true,
+            value: 1800,
+          });
+          asInternal(actionMenu).updateFlyoutPosition_();
+          await microtasksFinished();
+          assertEquals('bottom', flyout.getAttribute('data-position'));
+          assertEquals(
+              '0px',
+              flyout.style.getPropertyValue('--share-tabs-flyout-indent'));
         } finally {
           actionMenu.close();
           anchor.remove();

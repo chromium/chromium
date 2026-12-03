@@ -47,6 +47,7 @@ import {getCss} from './omnibox.css.js';
 import {getHtml} from './omnibox.html.js';
 import {browserProxyFactory} from './omnibox_everywhere.mojom-webui.js';
 import type {OmniboxEverywhereProfileIconElement} from './profile_icon.js';
+import {installContextMenuToggleCloseListeners, PostMenuHoverSuppressor} from './unbounded_menu_utils.js';
 
 // Generic search icon, used until the browser pushes the default search
 // engine's icon and when there is no default search engine.
@@ -90,6 +91,7 @@ export class OmniboxEverywhereOmniboxElement extends
       this.pageHandler().activateMetricsFunnel('PlusButton');
       this.isContextMenuOpen = true;
       this.finishAnimations_();
+      this.closeScreenshotMenu_();
       const context =
           this.shadowRoot?.querySelector<ContextualEntrypointAndMenuElement>(
               '#context');
@@ -265,12 +267,11 @@ export class OmniboxEverywhereOmniboxElement extends
   private screenshotMenuClosedListenerId_: number|null = null;
   private onVisibilityChange_ = () => {
     if (document.hidden && this.omniboxEverywhereUnboundedEnabled) {
-      this.getContextEntrypoint_()?.closeMenu();
-      this.isContextMenuOpen = false;
-      this.getScreenshotMenu_()?.close();
-      this.isScreenshotMenuOpen = false;
+      this.closeContextMenu_();
+      this.closeScreenshotMenu_();
     }
   };
+  private hoverSuppressor_ = new PostMenuHoverSuppressor(this);
   private placeholderCycler_: PlaceholderTextCycler|null = null;
   private currentCyclerTextsKey_: string = '';
   private currentCyclerInputEl_: HTMLInputElement|HTMLTextAreaElement|null =
@@ -358,11 +359,13 @@ export class OmniboxEverywhereOmniboxElement extends
     this.clearScreenshotPointerupListener_();
     document.removeEventListener('visibilitychange', this.onVisibilityChange_);
     if (this.omniboxEverywhereUnboundedEnabled) {
-      this.getContextEntrypoint_()?.closeMenu();
-      this.getScreenshotMenu_()?.close(/*unboundedAlreadyDismissed=*/ true);
+      this.closeContextMenu_();
+      this.closeScreenshotMenu_(/*unboundedAlreadyDismissed=*/ true);
+    } else {
+      this.isContextMenuOpen = false;
+      this.isScreenshotMenuOpen = false;
     }
-    this.isContextMenuOpen = false;
-    this.isScreenshotMenuOpen = false;
+    this.hoverSuppressor_.clear();
     this.eventTracker_.removeAll();
     if (this.autocompleteResultChangedListenerId_ !== null) {
       this.callbackRouter_.removeListener(
@@ -398,6 +401,13 @@ export class OmniboxEverywhereOmniboxElement extends
     if (!this.canCyclePlaceholders_()) {
       this.showLensPlaceholder_ = false;
     }
+    if (this.omniboxEverywhereUnboundedEnabled &&
+        ((changedProperties.get('isContextMenuOpen') &&
+          !this.isContextMenuOpen) ||
+         (changedProperties.get('isScreenshotMenuOpen') &&
+          !this.isScreenshotMenuOpen))) {
+      this.hoverSuppressor_.activate();
+    }
   }
 
   override firstUpdated(changedProperties: PropertyValues<this>) {
@@ -417,6 +427,10 @@ export class OmniboxEverywhereOmniboxElement extends
             },
           });
     }
+    installContextMenuToggleCloseListeners(
+        this.shadowRoot, () => this.omniboxEverywhereUnboundedEnabled,
+        () => this.getContextEntrypoint_(), () => this.isContextMenuOpen,
+        () => this.closeContextMenu_());
   }
 
   override updated(changedProperties: PropertyValues<this>) {
@@ -812,9 +826,10 @@ export class OmniboxEverywhereOmniboxElement extends
     this.wasScreenshotMenuOpenOnPointerDown_ = false;
     if (wasOpen) {
       if (this.omniboxEverywhereUnboundedEnabled) {
-        this.getScreenshotMenu_()?.close();
+        this.closeScreenshotMenu_();
+      } else {
+        this.isScreenshotMenuOpen = false;
       }
-      this.isScreenshotMenuOpen = false;
       return;
     }
     this.notifyHelpBubbleAnchorActivated(
@@ -822,6 +837,7 @@ export class OmniboxEverywhereOmniboxElement extends
     this.hideHelpBubble('kOmniboxEverywhereLensButtonElementId');
     const anchor = e.currentTarget as HTMLElement;
     if (this.omniboxEverywhereUnboundedEnabled) {
+      this.closeContextMenu_();
       const menu = this.getScreenshotMenu_();
       if (!menu) {
         return;
@@ -855,14 +871,27 @@ export class OmniboxEverywhereOmniboxElement extends
     });
   }
 
-  private prepareForContextUpload_() {
+  private closeContextMenu_() {
     this.getContextEntrypoint_()?.closeMenu();
     this.isContextMenuOpen = false;
-    this.getScreenshotMenu_()?.close();
+  }
+
+  private closeScreenshotMenu_(unboundedAlreadyDismissed: boolean = false) {
+    this.getScreenshotMenu_()?.close(unboundedAlreadyDismissed);
     this.isScreenshotMenuOpen = false;
   }
 
+  private prepareForContextUpload_() {
+    this.hoverSuppressor_.activate();
+    this.closeContextMenu_();
+    this.closeScreenshotMenu_();
+    this.clearAutocompleteMatches();
+  }
+
   protected onScreenshotMenuClose_() {
+    if (this.omniboxEverywhereUnboundedEnabled && this.isScreenshotMenuOpen) {
+      this.hoverSuppressor_.activate();
+    }
     this.isScreenshotMenuOpen = false;
   }
 
@@ -950,6 +979,9 @@ export class OmniboxEverywhereOmniboxElement extends
         sourceType);
   }
 
+  // Close menus and clear matches immediately; `OmniboxEverywhereFileSelector`
+  // defers presenting the native picker until Blink finishes tearing down the
+  // unbounded popup window (`DidPresentFrameAfterDismissal()`).
   protected onOpenImageUpload_(e: Event) {
     recordContextualElementClickedMetric(
         this.entrypointName, 'ClassicPopup', ContextType.IMAGE);
@@ -1028,10 +1060,8 @@ export class OmniboxEverywhereOmniboxElement extends
       // Close the context and screenshot menus before hiding the searchbox,
       // otherwise an open menu remains in the DOM and intercepts clicks to the
       // composebox.
-      this.getContextEntrypoint_()?.closeMenu();
-      this.isContextMenuOpen = false;
-      this.getScreenshotMenu_()?.close();
-      this.isScreenshotMenuOpen = false;
+      this.closeContextMenu_();
+      this.closeScreenshotMenu_();
     }
     this.fire<ComposeboxState>('open-composebox', {
       text: this.$.input.inputElement.value,
@@ -1143,6 +1173,7 @@ export class OmniboxEverywhereOmniboxElement extends
     this.isContextMenuOpen = true;
     this.finishAnimations_();
     if (this.omniboxEverywhereUnboundedEnabled) {
+      this.closeScreenshotMenu_();
       return;
     }
     // `anchorRect` is in WebUI viewport coordinates (CSS DIPs). Forward the
@@ -1165,6 +1196,9 @@ export class OmniboxEverywhereOmniboxElement extends
   }
 
   protected onContextMenuClosed_() {
+    if (this.omniboxEverywhereUnboundedEnabled && this.isContextMenuOpen) {
+      this.hoverSuppressor_.activate();
+    }
     this.isContextMenuOpen = false;
   }
 

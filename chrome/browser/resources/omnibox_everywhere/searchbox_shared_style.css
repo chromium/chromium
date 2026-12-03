@@ -190,7 +190,7 @@
 
 #screenshotMenu .menu-title {
   color: var(--cr-primary-text-color);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 16px;
   margin: 0;
@@ -204,10 +204,10 @@
   color: var(--cr-primary-text-color);
   cursor: pointer;
   display: flex;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   gap: 8px;
-  height: 36px;
+  height: 32px;
   line-height: 20px;
   outline: none;
   padding: 0 14px;
@@ -217,6 +217,19 @@
 #screenshotMenu .dropdown-item:hover,
 #screenshotMenu .dropdown-item:focus {
   background-color: var(--cr-hover-background-color);
+}
+
+#screenshotMenu .dropdown-item:focus-visible {
+  outline: 2px solid var(--cr-focus-outline-color);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  #screenshotMenu .dropdown-item:hover,
+  #screenshotMenu .dropdown-item:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 #screenshotMenu .dropdown-item[disabled] {
@@ -293,8 +306,20 @@ help-bubble {
 
 :host([is-context-menu-open]) #context::part(entrypoint-button),
 :host([is-context-menu-open]) #contextEntrypoint::part(entrypoint-button) {
-  background-color: var(--color-searchbox-results-button-hover);
+  background-color: color-mix(
+      in srgb,
+      var(--color-searchbox-results-button-hover, var(--cr-hover-background-color)) 100%,
+      var(--color-sys-on-surface, var(--cr-fallback-color-on-surface)) 8%);
   box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  :host([is-context-menu-open]) #context::part(entrypoint-button),
+  :host([is-context-menu-open]) #contextEntrypoint::part(entrypoint-button) {
+    background-color: Highlight;
+    color: HighlightText;
+    --cr-icon-button-fill-color: HighlightText;
+  }
 }
 
 /* Keep file drag-and-drop overlay in light mode even in dark theme for parity
@@ -302,4 +327,12 @@ help-bubble {
 search-animated-glow[animation-state='dragging'] {
   --color-search-animated-glow-background: rgba(255, 255, 255, 1);
   --cr-composebox-background-color: initial;
+}
+
+:host(:is([is-context-menu-open], [is-screenshot-menu-open])) #matches {
+  pointer-events: none;
+}
+
+:host([suppress-dropdown-hover]) #matches {
+  --color-searchbox-results-background-hovered: transparent;
 }

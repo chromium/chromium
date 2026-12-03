@@ -143,11 +143,13 @@ export function getHtml(this: OmniboxEverywhereOmniboxElement) {
                   this.virtualFocusEnabled && this.dropdownIsVisible ? -1 : 0}"
               @pointerdown="${this.onLensSearchPointerdown_}"
               @pointercancel="${this.onLensSearchPointercancel_}"
-              @click="${this.onLensSearchClick_}"
+              @click="${this.onLensSearchClick_}" aria-haspopup="menu"
+              aria-expanded="${this.isScreenshotMenuOpen}"
               title="${this.i18n('lensSearchButtonLabel')}">
           </button>
           ${this.omniboxEverywhereUnboundedEnabled ? html`
             <cr-action-menu id="screenshotMenu" role-description="menu"
+                accessibility-label="${this.i18n('shareScreenshotLabel')}"
                 @close="${this.onScreenshotMenuClose_}">
               <div class="menu-title">
                 ${this.i18n('shareScreenshotLabel')}

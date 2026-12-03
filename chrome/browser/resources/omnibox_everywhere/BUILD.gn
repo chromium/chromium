@@ -32,6 +32,7 @@ build_webui("build") {
     "omnibox_everywhere.ts",
     "profile_icon.html.ts",
     "profile_icon.ts",
+    "unbounded_menu_utils.ts",
     "debug/debug_app.html.ts",
     "debug/debug_app.ts",
   ]
