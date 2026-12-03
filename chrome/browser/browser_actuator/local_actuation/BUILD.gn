@@ -54,6 +54,7 @@ source_set("mach_server") {
   deps = [
     ":peer_verifier",
     "//base",
+    "//components/browser_actuator/local_actuation/proto",
   ]
 }
 

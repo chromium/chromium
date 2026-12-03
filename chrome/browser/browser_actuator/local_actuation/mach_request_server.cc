@@ -4,6 +4,7 @@
 
 #include "chrome/browser/browser_actuator/local_actuation/mach_request_server.h"
 
+#include <bsm/libbsm.h>
 #include <mach/mach.h>
 #include <mach/message.h>
 #include <servers/bootstrap.h>
@@ -11,22 +12,34 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 #include "base/apple/dispatch_source.h"
 #include "base/apple/mach_logging.h"
 #include "base/apple/scoped_mach_port.h"
 #include "base/check.h"
+#include "base/check_is_test.h"
+#include "base/containers/buffer_iterator.h"
+#include "base/containers/heap_array.h"
+#include "base/containers/span.h"
+#include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/logging.h"
+#include "base/mac/info_plist_data.h"
 #include "base/mac/scoped_mach_msg_destroy.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_wire_format.h"
 #include "chrome/browser/browser_actuator/local_actuation/peer_verifier.h"
+#include "components/browser_actuator/local_actuation/proto/local_actuation_ipc.pb.h"
 
 namespace browser_actuator {
 
@@ -52,6 +65,31 @@ std::unique_ptr<MachRequestServer> MachRequestServer::Create(
     std::unique_ptr<PeerVerifier> verifier,
     scoped_refptr<base::SequencedTaskRunner> request_task_runner,
     RequestCallback on_request) {
+  return CreateWithInfoPlist(
+      bootstrap_name, std::move(verifier), std::move(request_task_runner),
+      std::move(on_request), base::mac::OuterBundleCachedInfoPlistData());
+}
+
+// static
+std::unique_ptr<MachRequestServer> MachRequestServer::CreateForTesting(
+    const std::string& bootstrap_name,
+    std::unique_ptr<PeerVerifier> verifier,
+    scoped_refptr<base::SequencedTaskRunner> request_task_runner,
+    RequestCallback on_request,
+    std::vector<uint8_t> chrome_info_plist) {
+  CHECK_IS_TEST();
+  return CreateWithInfoPlist(
+      bootstrap_name, std::move(verifier), std::move(request_task_runner),
+      std::move(on_request), std::move(chrome_info_plist));
+}
+
+// static
+std::unique_ptr<MachRequestServer> MachRequestServer::CreateWithInfoPlist(
+    const std::string& bootstrap_name,
+    std::unique_ptr<PeerVerifier> verifier,
+    scoped_refptr<base::SequencedTaskRunner> request_task_runner,
+    RequestCallback on_request,
+    std::vector<uint8_t> chrome_info_plist) {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
   base::apple::ScopedMachReceiveRight receive_right;
@@ -74,7 +112,8 @@ std::unique_ptr<MachRequestServer> MachRequestServer::Create(
 
   return base::WrapUnique(new MachRequestServer(
       bootstrap_name, std::move(receive_right), std::move(verifier),
-      std::move(request_task_runner), std::move(on_request)));
+      std::move(request_task_runner), std::move(on_request),
+      std::move(chrome_info_plist)));
 }
 
 MachRequestServer::MachRequestServer(
@@ -82,10 +121,13 @@ MachRequestServer::MachRequestServer(
     base::apple::ScopedMachReceiveRight receive_right,
     std::unique_ptr<PeerVerifier> verifier,
     scoped_refptr<base::SequencedTaskRunner> request_task_runner,
-    RequestCallback on_request)
+    RequestCallback on_request,
+    std::vector<uint8_t> chrome_info_plist)
     : verifier_(std::move(verifier)),
       request_task_runner_(std::move(request_task_runner)),
       on_request_(std::move(on_request)),
+      chrome_info_plist_(base::MakeRefCounted<base::RefCountedBytes>(
+          std::move(chrome_info_plist))),
       receive_right_(std::move(receive_right)) {
   CHECK(verifier_);
   CHECK(request_task_runner_);
@@ -127,9 +169,112 @@ void MachRequestServer::HandleRequest() {
     return;
   }
 
-  // Destroys the message and the reply right it carries, so the sender's
-  // reply port closes.
+  // On early return, destroys the message and the reply right it carries, so
+  // the sender's reply port closes.
   base::ScopedMachMsgDestroy scoped_message(&header);
+
+  if (header.msgh_id != kLocalActuationRequestMsgId ||
+      header.msgh_size < kLocalActuationMinMessageSize ||
+      header.msgh_size > kLocalActuationMaxMessageSize ||
+      MACH_MSGH_BITS_IS_COMPLEX(header.msgh_bits) ||
+      header.msgh_remote_port == MACH_PORT_NULL ||
+      MACH_MSGH_BITS_REMOTE(header.msgh_bits) != MACH_MSG_TYPE_PORT_SEND_ONCE) {
+    LOG(ERROR) << "Dropping unexpected local actuation message (id "
+               << header.msgh_id << ")";
+    return;
+  }
+
+  const base::span<const uint8_t> body_and_trailer(buffer->body_and_trailer);
+  std::optional<ParsedLocalActuationMessage> parsed =
+      ParseLocalActuationWireBody(
+          body_and_trailer.first(header.msgh_size - sizeof(mach_msg_header_t)));
+  if (!parsed.has_value()) {
+    LOG(ERROR) << "Dropping malformed local actuation request";
+    return;
+  }
+
+  // Authenticate the sender against the kernel-supplied audit token before
+  // touching `parsed->payload` so unauthenticated callers never reach C++
+  // protobuf deserialization in the browser process.
+  mach_msg_audit_trailer_t trailer;
+  base::byte_span_from_ref(trailer).copy_from(
+      body_and_trailer
+          .subspan(round_msg(header.msgh_size) - sizeof(mach_msg_header_t))
+          .first<sizeof(trailer)>());
+  if (trailer.msgh_trailer_type != MACH_MSG_TRAILER_FORMAT_0 ||
+      trailer.msgh_trailer_size < sizeof(mach_msg_audit_trailer_t)) {
+    LOG(ERROR) << "Dropping local actuation request with invalid audit trailer";
+    return;
+  }
+  if (!verifier_->Verify(trailer.msgh_audit, parsed->info_plist)) {
+    LOG(ERROR) << "Rejecting local actuation request from unverified peer (pid "
+               << audit_token_to_pid(trailer.msgh_audit) << ")";
+    return;
+  }
+
+  // From here on the sender is a verified peer and gets a reply. Take the
+  // reply right out of the message so destroying the rest doesn't drop it.
+  base::apple::ScopedMachSendRight reply_port(header.msgh_remote_port);
+  header.msgh_remote_port = MACH_PORT_NULL;
+  header.msgh_bits &= ~MACH_MSGH_BITS_REMOTE_MASK;
+
+  LocalActuationRequest request;
+  if (!request.ParseFromArray(parsed->payload.data(), parsed->payload.size())) {
+    LocalActuationResponse response;
+    response.set_error(LocalActuationResponse::INVALID_REQUEST);
+    SendReply(std::move(reply_port), chrome_info_plist_, std::move(response));
+    return;
+  }
+  if (request.request_case() == LocalActuationRequest::REQUEST_NOT_SET) {
+    LocalActuationResponse response;
+    response.set_error(LocalActuationResponse::UNSUPPORTED_REQUEST);
+    SendReply(std::move(reply_port), chrome_info_plist_, std::move(response));
+    return;
+  }
+
+  ReplyCallback reply = base::BindOnce(
+      &MachRequestServer::SendReply, std::move(reply_port), chrome_info_plist_);
+  request_task_runner_->PostTask(
+      FROM_HERE,
+      base::BindOnce(on_request_, std::move(request), std::move(reply)));
+}
+
+// static
+void MachRequestServer::SendReply(
+    base::apple::ScopedMachSendRight reply_port,
+    scoped_refptr<const base::RefCountedBytes> chrome_info_plist,
+    LocalActuationResponse response) {
+  CHECK(response.result_case() != LocalActuationResponse::RESULT_NOT_SET);
+  std::string payload;
+  if (!response.SerializeToString(&payload)) {
+    LOG(ERROR) << "Failed to serialize LocalActuationResponse";
+    return;
+  }
+
+  base::HeapArray<uint8_t> buffer = BuildLocalActuationWireMessage(
+      kLocalActuationReplyMsgId, base::span(*chrome_info_plist),
+      base::as_byte_span(payload));
+  if (buffer.empty()) {
+    return;
+  }
+
+  auto* header = base::BufferIterator<uint8_t>(buffer.as_span())
+                     .MutableObject<mach_msg_header_t>();
+  header->msgh_bits = MACH_MSGH_BITS_REMOTE(MACH_MSG_TYPE_MOVE_SEND_ONCE);
+  header->msgh_remote_port = reply_port.get();
+
+  // A send to a send-once right does not block, so no timeout is needed.
+  mach_msg_return_t mr =
+      mach_msg(header, MACH_SEND_MSG, header->msgh_size, 0, MACH_PORT_NULL,
+               MACH_MSG_TIMEOUT_NONE, MACH_PORT_NULL);
+  if (mr == MACH_MSG_SUCCESS) {
+    // The kernel consumed the right.
+    std::ignore = reply_port.release();
+  } else if (mr == MACH_SEND_INVALID_DEST) {
+    MACH_VLOG(1, mr) << "mach_msg send reply";
+  } else {
+    MACH_LOG(ERROR, mr) << "mach_msg send reply";
+  }
 }
 
 }  // namespace browser_actuator

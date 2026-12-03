@@ -13,6 +13,7 @@
 #include "base/containers/buffer_iterator.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
+#include "base/logging.h"
 #include "base/numerics/checked_math.h"
 
 namespace browser_actuator {
@@ -52,8 +53,13 @@ base::HeapArray<uint8_t> BuildLocalActuationWireMessage(
     mach_msg_id_t msgh_id,
     base::span<const uint8_t> info_plist,
     base::span<const uint8_t> payload) {
-  if (info_plist.empty() ||
-      info_plist.size() > kLocalActuationMaxInfoPlistSize) {
+  if (info_plist.empty()) {
+    LOG(ERROR) << "Cannot build local actuation message with empty Info.plist";
+    return {};
+  }
+  if (info_plist.size() > kLocalActuationMaxInfoPlistSize) {
+    LOG(ERROR) << "Local actuation Info.plist size " << info_plist.size()
+               << " exceeds limit " << kLocalActuationMaxInfoPlistSize;
     return {};
   }
   size_t unpadded_size;
@@ -61,6 +67,10 @@ base::HeapArray<uint8_t> BuildLocalActuationWireMessage(
                       payload.size())
            .AssignIfValid(&unpadded_size) ||
       unpadded_size > kLocalActuationMaxMessageSize) {
+    LOG(ERROR) << "Local actuation message (" << info_plist.size()
+               << "-byte Info.plist, " << payload.size()
+               << "-byte payload) exceeds limit "
+               << kLocalActuationMaxMessageSize;
     return {};
   }
   // Rounding up cannot pass the limit.
