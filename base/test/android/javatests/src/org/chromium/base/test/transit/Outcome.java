@@ -16,6 +16,7 @@ import org.chromium.build.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -158,10 +159,24 @@ public class Outcome<R extends @Nullable Object> {
         return this;
     }
 
+    /**
+     * Also skip a default child of the State entered, e.g. {@code ntp -> ntp.getDefaultToolbar()}.
+     */
+    public Outcome<R> withoutDefaultChild(
+            Function<? super R, ? extends ConditionalState> childOnResult) {
+        return withoutDefaultChild(childOnResult.apply(getEnteredState()));
+    }
+
     /** Also wait for |conditions|. */
     public Outcome<R> andWaitFor(Condition... conditions) {
         mConditions.addAll(Arrays.asList(conditions));
         return this;
+    }
+
+    private R getEnteredState() {
+        R result = mResult.get();
+        assert result != null : "No State entered";
+        return result;
     }
 
     /**

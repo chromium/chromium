@@ -165,7 +165,7 @@ public final class VoiceSearchPTTest {
 
     private static WebPageStation clickOmniboxMicToSearchPage(
             OmniboxFacility omnibox, RegularNewTabPageStation ntp, String query) {
-        return omnibox.micButtonElement.clickTo().arriveAt(ntp.createSearchPageStation(query));
+        return omnibox.micButtonElement.clickTo().reach(ntp.searchResultsPage(query));
     }
 
     private static OmniboxEnteredTextFacility clickOmniboxMicToEnteredText(

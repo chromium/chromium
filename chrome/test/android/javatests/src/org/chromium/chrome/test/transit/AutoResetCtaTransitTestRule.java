@@ -16,7 +16,6 @@ import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.BaseJUnit4ClassRunner.ClassCleanupHook;
 import org.chromium.base.test.transit.BatchedPublicTransitRule;
-import org.chromium.base.test.transit.Outcome;
 import org.chromium.base.test.transit.Station;
 import org.chromium.base.test.transit.TrafficControl;
 import org.chromium.build.annotations.NullMarked;
@@ -227,8 +226,7 @@ public class AutoResetCtaTransitTestRule extends BaseCtaTransitTestRule {
 
         // No Trigger: wait for the Conditions to be met to return an active PageStation in the
         // existing window, which is a new task to Public Transit after hopping off.
-        WebPageStation entryPageStation = WebPageStation.newBuilder().withEntryPoint().build();
-        return Outcome.enter(entryPageStation).inNewTask().await();
+        return WebPageStation.newBuilder().inNewWindow().await();
     }
 
     /**

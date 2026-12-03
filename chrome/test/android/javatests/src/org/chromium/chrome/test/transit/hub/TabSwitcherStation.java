@@ -114,7 +114,7 @@ public abstract class TabSwitcherStation extends HubBaseStation {
         assert !mIsIncognito || !IncognitoUtils.shouldOpenIncognitoAsWindow()
                 : "Regular tabs can only be opened in regular (non-incognito) windows.";
         return ChromeTriggers.invokeCustomMenuActionTo(R.id.new_tab_menu_id, this)
-                .arriveAt(RegularNewTabPageStation.newBuilder().initOpeningNewTab().build());
+                .reach(RegularNewTabPageStation.newBuilder().inNewTab());
     }
 
     /**
@@ -125,7 +125,7 @@ public abstract class TabSwitcherStation extends HubBaseStation {
         assert mIsIncognito || !IncognitoUtils.shouldOpenIncognitoAsWindow()
                 : "Incognito tabs can only be opened in incognito windows.";
         return ChromeTriggers.invokeCustomMenuActionTo(R.id.new_incognito_tab_menu_id, this)
-                .arriveAt(IncognitoNewTabPageStation.newBuilder().initOpeningNewTab().build());
+                .reach(IncognitoNewTabPageStation.newBuilder().inNewTab());
     }
 
     /**
@@ -180,11 +180,7 @@ public abstract class TabSwitcherStation extends HubBaseStation {
     public <T extends CtaPageStation> T selectTabAtIndex(
             int index, BasePageStation.Builder<T> destinationBuilder) {
         return selectTabAtCardIndexTo(index)
-                .arriveAt(
-                        destinationBuilder
-                                .withIncognito(mIsIncognito)
-                                .initSelectingExistingTab()
-                                .build());
+                .reach(destinationBuilder.withIncognito(mIsIncognito).inSelectedTab());
     }
 
     /** Click the thumbnail of the card at the given |index| to start a Trip. */
@@ -258,9 +254,7 @@ public abstract class TabSwitcherStation extends HubBaseStation {
      */
     public <T extends CtaPageStation> T leaveHubToPreviousTabViaBack(
             BasePageStation.Builder<T> destinationBuilder) {
-        T destination =
-                destinationBuilder.initSelectingExistingTab().withIncognito(mIsIncognito).build();
-        return pressBackTo().arriveAt(destination);
+        return pressBackTo().reach(destinationBuilder.withIncognito(mIsIncognito).inSelectedTab());
     }
 
     /** Expect a tab group card to exist. */

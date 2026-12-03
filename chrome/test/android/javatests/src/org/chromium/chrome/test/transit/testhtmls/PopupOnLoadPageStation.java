@@ -33,14 +33,16 @@ public class PopupOnLoadPageStation extends WebPageStation {
                     CtaPageStation currentPageStation) {
         // TODO(crbug.com/329307093): Add condition that no new tabs were opened.
         String url = activityTestRule.getTestServer().getURL(PATH);
-        PopupOnLoadPageStation newPage =
-                new Builder<>(PopupOnLoadPageStation::new)
-                        .initForLoadingUrlOnSameTab(url, currentPageStation)
-                        .build();
         PopupBlockedMessageFacility<PopupOnLoadPageStation> popupBlockedMessage =
                 new PopupBlockedMessageFacility<>(2);
-
-        currentPageStation.loadUrlTo(url).arriveAt(newPage, popupBlockedMessage);
+        PopupOnLoadPageStation newPage =
+                currentPageStation
+                        .loadUrlTo(url)
+                        .reach(
+                                new Builder<>(PopupOnLoadPageStation::new)
+                                        .withExpectedUrlSubstring(url)
+                                        .inSameTab(currentPageStation)
+                                        .and(popupBlockedMessage));
         return Pair.create(newPage, popupBlockedMessage);
     }
 
@@ -53,12 +55,13 @@ public class PopupOnLoadPageStation extends WebPageStation {
             ChromeTabbedActivityTestRule activityTestRule, CtaPageStation currentPageStation) {
         // TODO(crbug.com/329307093): Add condition that two new tabs were opened.
         String url = activityTestRule.getTestServer().getURL(PATH);
-        return currentPageStation.loadPageProgrammatically(
-                url,
-                NavigatePageStations.newNavigateTwoPageBuilder()
-                        .withIsOpeningTabs(2)
-                        .withIsSelectingTabs(2)
-                        // Expect popup_test.html to open two.html in foreground.
-                        .withExpectedUrlSubstring("two.html"));
+        // Expect popup_test.html to open one.html and two.html in the foreground.
+        return currentPageStation
+                .loadUrlTo(url)
+                .reach(
+                        NavigatePageStations.newNavigateTwoPageBuilder()
+                                .withIncognito(currentPageStation.isIncognito())
+                                .withExpectedUrlSubstring("two.html")
+                                .inNewTabs(/* numOpened= */ 2, /* numSelected= */ 2));
     }
 }

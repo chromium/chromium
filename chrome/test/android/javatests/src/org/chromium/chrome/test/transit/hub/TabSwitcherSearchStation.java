@@ -28,6 +28,7 @@ import org.hamcrest.Matcher;
 import org.hamcrest.Matchers;
 
 import org.chromium.base.test.transit.Facility;
+import org.chromium.base.test.transit.Outcome;
 import org.chromium.base.test.transit.Station;
 import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.transit.ViewSpec;
@@ -193,7 +194,7 @@ public class TabSwitcherSearchStation extends Station<SearchActivity> {
         }
 
         public WebPageStation openPage() {
-            return suggestionElement.clickTo().arriveAt(buildDestinationPageStation());
+            return suggestionElement.clickTo().reach(destinationPage());
         }
 
         public Pair<RegularTabSwitcherStation, TabGroupDialogFacility> openTabGroup(
@@ -213,15 +214,11 @@ public class TabSwitcherSearchStation extends Station<SearchActivity> {
                             new InputMethodManagerIsActiveCondition(urlBar));
             return urlBarElement
                     .performViewActionTo(ViewActions.pressKey(KeyEvent.KEYCODE_ENTER))
-                    .arriveAt(buildDestinationPageStation());
+                    .reach(destinationPage());
         }
 
-        private WebPageStation buildDestinationPageStation() {
-            return WebPageStation.newBuilder()
-                    .withIncognito(mIsIncognito)
-                    .withEntryPoint()
-                    .withExpectedUrlSubstring(mText)
-                    .build();
+        private Outcome<WebPageStation> destinationPage() {
+            return WebPageStation.at(mText).withIncognito(mIsIncognito).asEntryPoint();
         }
     }
 }

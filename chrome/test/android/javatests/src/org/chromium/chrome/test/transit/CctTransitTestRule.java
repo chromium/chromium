@@ -53,7 +53,7 @@ public class CctTransitTestRule implements TestRule {
      */
     public CctPageStation startCustomTabActivityWithIntent(Intent intent, String expectedUrl) {
         return startCustomTabActivityWithIntent(
-                intent, CctPageStation.newBuilder().initForEntryPointUrl(expectedUrl));
+                intent, CctPageStation.newBuilder().withExpectedUrlSubstring(expectedUrl));
     }
 
     /**
@@ -69,7 +69,7 @@ public class CctTransitTestRule implements TestRule {
         sentinel.setAsEntryPoint();
 
         return sentinel.runTo(() -> mActivityTestRule.startCustomTabActivityWithIntent(intent))
-                .arriveAt(builder.withEntryPoint().build());
+                .reach(builder.asEntryPoint());
     }
 
     public CustomTabActivity getActivity() {

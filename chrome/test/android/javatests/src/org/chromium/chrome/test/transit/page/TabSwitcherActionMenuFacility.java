@@ -93,9 +93,7 @@ public class TabSwitcherActionMenuFacility extends Facility<CtaPageStation> {
      */
     public <T extends CtaPageStation> T selectCloseTabAndDisplayRegularTab(
             BasePageStation.Builder<T> pageStationBuilder) {
-        return selectCloseTabTo()
-                .arriveAt(
-                        pageStationBuilder.withIncognito(false).initSelectingExistingTab().build());
+        return selectCloseTabTo().reach(pageStationBuilder.withIncognito(false).inSelectedTab());
     }
 
     public TripBuilder selectCloseTabTo() {
@@ -107,12 +105,10 @@ public class TabSwitcherActionMenuFacility extends Facility<CtaPageStation> {
     /** Selects the "New tab" menu option to open a new regular tab. */
     public RegularNewTabPageStation selectNewTab() {
         assert newTabMenuItemElement != null;
-        RegularNewTabPageStation destination =
-                RegularNewTabPageStation.newBuilder().initOpeningNewTab().build();
         return newTabMenuItemElement
                 .clickTo()
                 .waitForAnd(createTabCountChangedCondition(/* incognito= */ false, +1))
-                .arriveAt(destination);
+                .reach(RegularNewTabPageStation.newBuilder().inNewTab());
     }
 
     /** Selects the "New window" menu option to open a new regular window. */
@@ -135,12 +131,10 @@ public class TabSwitcherActionMenuFacility extends Facility<CtaPageStation> {
     /** Selects the "New Incognito tab" menu option to open a new Incognito tab. */
     public IncognitoNewTabPageStation selectNewIncognitoTab() {
         assert newIncognitoTabMenuItemElement != null;
-        IncognitoNewTabPageStation destination =
-                IncognitoNewTabPageStation.newBuilder().initOpeningNewTab().build();
         return newIncognitoTabMenuItemElement
                 .clickTo()
                 .waitForAnd(createTabCountChangedCondition(/* incognito= */ true, +1))
-                .arriveAt(destination);
+                .reach(IncognitoNewTabPageStation.newBuilder().inNewTab());
     }
 
     /** Selects the "New Incognito window" menu option to open a new Incognito window. */

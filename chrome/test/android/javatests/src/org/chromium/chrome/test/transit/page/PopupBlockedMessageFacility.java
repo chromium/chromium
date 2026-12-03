@@ -33,10 +33,9 @@ public class PopupBlockedMessageFacility<HostStationT extends WebPageStation>
     public WebPageStation clickAlwaysAllow() {
         return alwaysShowButtonElement
                 .clickTo()
-                .arriveAt(
+                .reach(
                         WebPageStation.newBuilder()
-                                .initFrom(mHostStation)
-                                .initOpeningNewTab()
-                                .build());
+                                .withIncognito(mHostStation.isIncognito())
+                                .inNewTab());
     }
 }

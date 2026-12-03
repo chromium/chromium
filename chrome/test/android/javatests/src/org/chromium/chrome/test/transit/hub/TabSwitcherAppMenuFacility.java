@@ -109,7 +109,8 @@ public class TabSwitcherAppMenuFacility<HostStationT extends TabSwitcherStation>
 
     /** Select "New tab" from the app menu. */
     public RegularNewTabPageStation openNewTab() {
-        return mNewTab.scrollToAndSelectTo().arriveAt(createNewTabPageStation());
+        return mNewTab.scrollToAndSelectTo()
+                .reach(RegularNewTabPageStation.newBuilder().inNewTab());
     }
 
     /** Select "New Incognito tab" or "New Incognito Window" from the app menu. */
@@ -121,7 +122,7 @@ public class TabSwitcherAppMenuFacility<HostStationT extends TabSwitcherStation>
         } else {
             return mNewIncognitoTab
                     .scrollToAndSelectTo()
-                    .arriveAt(createNewIncognitoTabPageStation());
+                    .reach(IncognitoNewTabPageStation.newBuilder().inNewTab());
         }
     }
 

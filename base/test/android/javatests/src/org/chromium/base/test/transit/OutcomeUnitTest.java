@@ -150,6 +150,24 @@ public class OutcomeUnitTest {
     }
 
     @Test
+    public void testWithoutDefaultChild_onEnteredState() throws Throwable {
+        TestStation origin = hopOn();
+        TestFacility skipped = new TestFacility();
+        TestStation destination = new TestStation();
+        destination.declareDefaultChild(skipped);
+
+        mTransitRule.runTransition(
+                () ->
+                        origin.noopTo()
+                                .reach(
+                                        Outcome.enter(destination)
+                                                .withoutDefaultChild(s -> skipped)));
+
+        assertEquals(Phase.ACTIVE, destination.getPhase());
+        assertEquals(Phase.NEW, skipped.getPhase());
+    }
+
+    @Test
     public void testInNewTask_withoutStation_asserts() {
         Outcome<TestFacility> outcome = Outcome.enter(new TestFacility());
 

@@ -219,12 +219,12 @@ public class TabSearchOverlayFacility<HostStationT extends CtaPageStation>
 
         /** Clicks the suggestion to select the tab and arrive at a WebPageStation. */
         public WebPageStation clickToSelectTab() {
-            return suggestionElement.clickTo().arriveAt(buildSelectedTabStation());
+            return suggestionElement.clickTo().reach(destinationBuilder().inSelectedTab());
         }
 
         /** Clicks the suggestion to open in a new tab and arrive at a WebPageStation. */
         public WebPageStation clickToOpenNewTab() {
-            return suggestionElement.clickTo().arriveAt(buildNewTabStation());
+            return suggestionElement.clickTo().reach(destinationBuilder().inNewTab());
         }
 
         /**
@@ -232,7 +232,7 @@ public class TabSearchOverlayFacility<HostStationT extends CtaPageStation>
          * tab and arriving at a WebPageStation.
          */
         public WebPageStation pressEnterToSelectTab() {
-            return pressEnterTo().arriveAt(buildSelectedTabStation());
+            return pressEnterTo().reach(destinationBuilder().inSelectedTab());
         }
 
         /**
@@ -240,35 +240,19 @@ public class TabSearchOverlayFacility<HostStationT extends CtaPageStation>
          * arrive at a WebPageStation.
          */
         public WebPageStation pressEnterToOpenNewTab() {
-            return pressEnterTo().arriveAt(buildNewTabStation());
+            return pressEnterTo().reach(destinationBuilder().inNewTab());
         }
 
-        private WebPageStation buildSelectedTabStation() {
+        private BasePageStation.Builder<WebPageStation> destinationBuilder() {
             BasePageStation.Builder<WebPageStation> builder =
-                    WebPageStation.newBuilder()
-                            .withIncognito(mHostStation.isIncognito())
-                            .initSelectingExistingTab();
+                    WebPageStation.newBuilder().withIncognito(mHostStation.isIncognito());
             if (mTitle != null) {
                 builder.withExpectedTitle(mTitle);
             }
             if (mText != null) {
                 builder.withExpectedUrlSubstring(mText);
             }
-            return builder.build();
-        }
-
-        private WebPageStation buildNewTabStation() {
-            BasePageStation.Builder<WebPageStation> builder =
-                    WebPageStation.newBuilder()
-                            .withIncognito(mHostStation.isIncognito())
-                            .initOpeningNewTab();
-            if (mTitle != null) {
-                builder.withExpectedTitle(mTitle);
-            }
-            if (mText != null) {
-                builder.withExpectedUrlSubstring(mText);
-            }
-            return builder.build();
+            return builder;
         }
     }
 
@@ -288,7 +272,12 @@ public class TabSearchOverlayFacility<HostStationT extends CtaPageStation>
          * page title does not necessarily equal the group title.
          */
         public WebPageStation clickToSelectTabGroup() {
-            return suggestionElement.clickTo().arriveAt(buildTabGroupStation());
+            return suggestionElement
+                    .clickTo()
+                    .reach(
+                            WebPageStation.newBuilder()
+                                    .withIncognito(mHostStation.isIncognito())
+                                    .inSelectedTab());
         }
 
         /**
@@ -296,14 +285,11 @@ public class TabSearchOverlayFacility<HostStationT extends CtaPageStation>
          * group and arriving at a WebPageStation.
          */
         public WebPageStation pressEnterToSelectTabGroup() {
-            return pressEnterTo().arriveAt(buildTabGroupStation());
-        }
-
-        private WebPageStation buildTabGroupStation() {
-            return WebPageStation.newBuilder()
-                    .withIncognito(mHostStation.isIncognito())
-                    .initSelectingExistingTab()
-                    .build();
+            return pressEnterTo()
+                    .reach(
+                            WebPageStation.newBuilder()
+                                    .withIncognito(mHostStation.isIncognito())
+                                    .inSelectedTab());
         }
     }
 }

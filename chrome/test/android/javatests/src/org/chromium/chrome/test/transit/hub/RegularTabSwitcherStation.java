@@ -124,7 +124,7 @@ public class RegularTabSwitcherStation extends TabSwitcherStation {
     public RegularNewTabPageStation openNewTab() {
         return newTabButtonElement
                 .clickTo()
-                .arriveAt(RegularNewTabPageStation.newBuilder().initOpeningNewTab().build());
+                .reach(RegularNewTabPageStation.newBuilder().inNewTab());
     }
 
     public ArchiveMessageCardFacility expectArchiveMessageCard() {

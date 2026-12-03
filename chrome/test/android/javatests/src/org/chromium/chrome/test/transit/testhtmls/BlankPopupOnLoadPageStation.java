@@ -34,12 +34,13 @@ public class BlankPopupOnLoadPageStation extends WebPageStation {
         PopupBlockedMessageFacility<BlankPopupOnLoadPageStation> popupBlockedMessage =
                 new PopupBlockedMessageFacility<>(1);
         BlankPopupOnLoadPageStation newPage =
-                new Builder<>(BlankPopupOnLoadPageStation::new)
-                        .initForLoadingUrlOnSameTab(url, currentPageStation)
-                        .build();
-
-        currentPageStation.loadUrlTo(url).arriveAt(newPage, popupBlockedMessage);
-
+                currentPageStation
+                        .loadUrlTo(url)
+                        .reach(
+                                new Builder<>(BlankPopupOnLoadPageStation::new)
+                                        .withExpectedUrlSubstring(url)
+                                        .inSameTab(currentPageStation)
+                                        .and(popupBlockedMessage));
         return Pair.create(newPage, popupBlockedMessage);
     }
 }

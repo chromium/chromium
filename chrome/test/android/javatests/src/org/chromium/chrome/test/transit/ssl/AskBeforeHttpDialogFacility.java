@@ -47,39 +47,25 @@ public class AskBeforeHttpDialogFacility extends ModalDialogFacility {
     public WebPageStation clickLearnMore(BasePageStation<?> currentStation) {
         return descriptionElement
                 .performViewActionTo(ViewUtils.clickOnClickableSpan(0))
-                .arriveAt(
-                        WebPageStation.newBuilder()
-                                .initOpeningNewTab()
-                                .withExpectedUrlSubstring("p=first_mode")
-                                .build());
+                .reach(WebPageStation.at("p=first_mode").inNewTab());
     }
 
     /** Click the "Go back" button. */
     public WebPageStation clickGoBack(BasePageStation<?> currentStation, String destinationUrl) {
         return positiveButtonElement
                 .clickTo()
-                .arriveAt(
-                        WebPageStation.newBuilder()
-                                .initForLoadingUrlOnSameTab(destinationUrl, currentStation)
-                                .build());
+                .reach(WebPageStation.at(destinationUrl).inSameTab(currentStation));
     }
 
     /** Click the "Continue to site" button. */
     public WebPageStation clickContinue(BasePageStation<?> currentStation, String destinationUrl) {
         return negativeButtonElement
                 .clickTo()
-                .arriveAt(
-                        WebPageStation.newBuilder()
-                                .initForLoadingUrlOnSameTab(destinationUrl, currentStation)
-                                .build());
+                .reach(WebPageStation.at(destinationUrl).inSameTab(currentStation));
     }
 
     /** Press back to dismiss the dialog and go back. */
     public WebPageStation pressBack(BasePageStation<?> currentStation, String destinationUrl) {
-        return pressBackTo()
-                .arriveAt(
-                        WebPageStation.newBuilder()
-                                .initForLoadingUrlOnSameTab(destinationUrl, currentStation)
-                                .build());
+        return pressBackTo().reach(WebPageStation.at(destinationUrl).inSameTab(currentStation));
     }
 }

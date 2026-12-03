@@ -62,6 +62,6 @@ public class IncognitoTabSwitcherStation extends TabSwitcherStation {
     public IncognitoNewTabPageStation openNewTab() {
         return newTabButtonElement
                 .clickTo()
-                .arriveAt(IncognitoNewTabPageStation.newBuilder().initOpeningNewTab().build());
+                .reach(IncognitoNewTabPageStation.newBuilder().inNewTab());
     }
 }

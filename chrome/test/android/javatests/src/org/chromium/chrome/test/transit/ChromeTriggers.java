@@ -103,12 +103,11 @@ public class ChromeTriggers {
                 (int) ThreadUtils.runOnUiThreadBlocking(tabModel::index));
         CtaPageStation page =
                 Triggers.runOnUiThreadTo(() -> TabModelUtils.setIndex(tabModel, index))
-                        .hopOnTo(
-                                activity,
+                        .reach(
                                 CtaPageStation.newGenericBuilder()
                                         .withIncognito(tabModel.isIncognitoBranded())
-                                        .initSelectingExistingTab()
-                                        .build());
+                                        .inSelectedTab()
+                                        .hoppingOnAt(activity));
         // The page's TabSelectedCondition is fulfilled by any selected tab.
         assertEquals(tab, page.getTab());
         return page;

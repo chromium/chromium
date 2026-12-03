@@ -156,7 +156,7 @@ public class RegularNewTabPageStation extends CtaPageStation {
                 nativeNtp
                         && ChromeFeatureList.isEnabled(
                                 ChromeFeatureList.ANDROID_OMNIBOX_FOCUSED_NEW_TAB_PAGE);
-        RegularNewTabPageStation ntp =
+        Outcome<RegularNewTabPageStation> outcome =
                 new Builder<>(
                                 c ->
                                         new RegularNewTabPageStation(
@@ -164,11 +164,9 @@ public class RegularNewTabPageStation extends CtaPageStation {
                                                 nativeNtp,
                                                 omniboxFocused ? Logo.NOT_CHECKED : Logo.SHOWN,
                                                 omniboxFocused))
-                        .initOpeningNewTab()
-                        .build();
-        Outcome<RegularNewTabPageStation> outcome = Outcome.enter(ntp);
+                        .inNewTab();
         if (omniboxFocused && !origin.getActivity().isTablet()) {
-            outcome = outcome.withoutDefaultChild(ntp.getDefaultToolbar());
+            outcome = outcome.withoutDefaultChild(ntp -> ntp.getDefaultToolbar());
         }
         return outcome;
     }
@@ -207,7 +205,7 @@ public class RegularNewTabPageStation extends CtaPageStation {
      * @return the {@link WebPageStation} representing the search results page
      */
     public WebPageStation clickNtpMicToSearchPage(String query) {
-        return ntpMicButtonElement.clickTo().arriveAt(createSearchPageStation(query));
+        return ntpMicButtonElement.clickTo().reach(searchResultsPage(query));
     }
 
     @Override

@@ -64,11 +64,7 @@ public class NewTabPageTestUtils {
         ChromeTabbedActivity activity = getActivityOfCurrentTab(tab);
 
         if (tab.isIncognito()) {
-            return noopTo().hopOnTo(
-                            activity,
-                            IncognitoNewTabPageStation.newBuilder()
-                                    .withTabAlreadySelected(tab)
-                                    .build());
+            return noopTo().reach(IncognitoNewTabPageStation.newBuilder().shownIn(tab));
         }
 
         TripBuilder trip = noopTo();
@@ -84,9 +80,7 @@ public class NewTabPageTestUtils {
                                                     ChromeTabUtils.isRendererReady(tab),
                                                     "isRendererReady")));
         }
-        return trip.hopOnTo(
-                activity,
-                RegularNewTabPageStation.newBuilder().withTabAlreadySelected(tab).build());
+        return trip.reach(RegularNewTabPageStation.newBuilder().shownIn(tab));
     }
 
     /**
@@ -96,11 +90,7 @@ public class NewTabPageTestUtils {
     public static RegularNewTabPageStation waitForNativeNtpLoaded(final Tab tab) {
         assertFalse("Tab is incognito", tab.isIncognito());
         ChromeTabbedActivity activity = getActivityOfCurrentTab(tab);
-        return noopTo().hopOnTo(
-                        activity,
-                        RegularNewTabPageStation.newNativeNtpBuilder()
-                                .withTabAlreadySelected(tab)
-                                .build());
+        return noopTo().reach(RegularNewTabPageStation.newNativeNtpBuilder().shownIn(tab));
     }
 
     private static ChromeTabbedActivity getActivityOfCurrentTab(Tab tab) {

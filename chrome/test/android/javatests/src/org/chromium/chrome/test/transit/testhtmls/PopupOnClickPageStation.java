@@ -44,12 +44,12 @@ public class PopupOnClickPageStation extends WebPageStation {
 
     /** Opens the same page as a pop-up (in Android, this means in a new tab). */
     public PopupOnClickPageStation clickLinkToOpenPopup() {
-        PopupOnClickPageStation newPage =
-                new Builder<>(PopupOnClickPageStation::new)
-                        .initFrom(this)
-                        .initOpeningNewTab()
-                        .build();
-        return linkToPopup.clickTo().arriveAt(newPage);
+        return linkToPopup
+                .clickTo()
+                .reach(
+                        new Builder<>(PopupOnClickPageStation::new)
+                                .withIncognito(isIncognito())
+                                .inNewTab());
     }
 
     /** Opens a sample page as a pop-up with bounds and expects a new window to open. */

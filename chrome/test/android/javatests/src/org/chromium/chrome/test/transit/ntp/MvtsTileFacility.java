@@ -31,11 +31,7 @@ public class MvtsTileFacility extends Facility<RegularNewTabPageStation> {
         assert mSiteSuggestion != null : String.format("Tile %d is not a site suggestion", mIndex);
         return tileElement
                 .clickTo()
-                .arriveAt(
-                        WebPageStation.newBuilder()
-                                .initFrom(mHostStation)
-                                .withExpectedUrlSubstring(mSiteSuggestion.url.getPath())
-                                .build());
+                .reach(WebPageStation.at(mSiteSuggestion.url.getPath()).inSameTab(mHostStation));
     }
 
     /** Open the context menu for the tile. */

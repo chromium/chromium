@@ -143,11 +143,10 @@ public class TabUiTestHelper {
                                 MenuUtils.invokeCustomMenuActionSync(
                                         InstrumentationRegistry.getInstrumentation(), cta, menuId));
         if (isIncognito) {
-            return openNewTab.hopOnTo(
-                    cta, IncognitoNewTabPageStation.newBuilder().initOpeningNewTab().build());
+            return openNewTab.reach(
+                    IncognitoNewTabPageStation.newBuilder().inNewTab().hoppingOnAt(cta));
         }
-        return openNewTab.hopOnTo(
-                cta, RegularNewTabPageStation.newBuilder().initOpeningNewTab().build());
+        return openNewTab.reach(RegularNewTabPageStation.newBuilder().inNewTab().hoppingOnAt(cta));
     }
 
     /**
@@ -202,12 +201,10 @@ public class TabUiTestHelper {
         Tab currentTab = ThreadUtils.runOnUiThreadBlocking(cta::getActivityTab);
         boolean incognito = currentTab.isIncognitoBranded();
         CtaPageStation page =
-                TrafficControl.hopOnAt(
-                        cta,
-                        CtaPageStation.newGenericBuilder()
-                                .withTabAlreadySelected(currentTab)
-                                .withIncognito(incognito)
-                                .build());
+                CtaPageStation.newGenericBuilder()
+                        .withIncognito(incognito)
+                        .shownIn(currentTab)
+                        .await();
         return incognito ? page.openIncognitoTabSwitcher() : page.openRegularTabSwitcher();
     }
 

@@ -36,7 +36,7 @@ public class ChromeTabbedActivityEntryPoints {
         sentinel.setAsEntryPoint();
 
         return sentinel.runTo(ctaTestRule::startMainActivityOnBlankPage)
-                .arriveAt(WebPageStation.newBuilder().withEntryPoint().build());
+                .reach(WebPageStation.newBuilder().asEntryPoint());
     }
 
     /** Start the ChromeTabbedActivity in an incognito blank page. */
@@ -48,17 +48,12 @@ public class ChromeTabbedActivityEntryPoints {
         sentinel.setAsEntryPoint();
 
         return sentinel.runTo(ctaTestRule::startMainActivityOnIncognitoBlankPage)
-                .arriveAt(WebPageStation.newBuilder().withEntryPoint().withIncognito(true).build());
+                .reach(WebPageStation.newBuilder().withIncognito(true).asEntryPoint());
     }
 
     /** Start the ChromeTabbedActivity in a web page at the given |url|. */
     public static WebPageStation startOnUrl(ChromeTabbedActivityTestRule ctaTestRule, String url) {
-        return startOnUrlTo(ctaTestRule, url)
-                .arriveAt(
-                        WebPageStation.newBuilder()
-                                .withEntryPoint()
-                                .withExpectedUrlSubstring(url)
-                                .build());
+        return startOnUrlTo(ctaTestRule, url).reach(WebPageStation.at(url).asEntryPoint());
     }
 
     /** Start the ChromeTabbedActivity with the given |url|. */
@@ -76,7 +71,7 @@ public class ChromeTabbedActivityEntryPoints {
     public static RegularNewTabPageStation startFromLauncherAtNtp(
             ChromeTabbedActivityTestRule ctaTestRule) {
         return startFromLauncherTo(ctaTestRule)
-                .arriveAt(RegularNewTabPageStation.newBuilder().withEntryPoint().build());
+                .reach(RegularNewTabPageStation.newBuilder().asEntryPoint());
     }
 
     /** Start the ChromeTabbedActivity as if it was started from the launcher. */
@@ -104,7 +99,7 @@ public class ChromeTabbedActivityEntryPoints {
                         ? getOriginalNtpUrl()
                         : getOriginalNativeNtpUrl();
         return sentinel.runTo(() -> ctaTestRule.startMainActivityWithTrustedURL(ntpUrl))
-                .arriveAt(RegularNewTabPageStation.newBuilder().withEntryPoint().build());
+                .reach(RegularNewTabPageStation.newBuilder().asEntryPoint());
     }
 
     /** Start the ChromeTabbedActivity with an Intent. */

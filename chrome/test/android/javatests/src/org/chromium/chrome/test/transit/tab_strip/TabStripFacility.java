@@ -170,7 +170,7 @@ public class TabStripFacility<HostStationT extends CtaPageStation> extends Facil
         return newTabButtonElement
                 .clickTo()
                 .withTimeout(NEW_TAB_TIMEOUT_MS)
-                .arriveAt(RegularNewTabPageStation.newBuilder().initOpeningNewTab().build());
+                .reach(RegularNewTabPageStation.newBuilder().inNewTab());
     }
 
     /** Clicks the new tab button of the incognito strip and arrives at the new tab's NTP. */
@@ -179,7 +179,7 @@ public class TabStripFacility<HostStationT extends CtaPageStation> extends Facil
         return newTabButtonElement
                 .clickTo()
                 .withTimeout(NEW_TAB_TIMEOUT_MS)
-                .arriveAt(IncognitoNewTabPageStation.newBuilder().initOpeningNewTab().build());
+                .reach(IncognitoNewTabPageStation.newBuilder().inNewTab());
     }
 
     /**
@@ -218,11 +218,9 @@ public class TabStripFacility<HostStationT extends CtaPageStation> extends Facil
                                                 .getTabModelSelector()
                                                 .getModel(expectIncognito)));
         assert otherModelTab != null : "No selected tab in the other model";
-        return Outcome.enter(
-                        destinationBuilder
-                                .withIncognito(expectIncognito)
-                                .withTabAlreadySelected(otherModelTab)
-                                .build())
+        return destinationBuilder
+                .withIncognito(expectIncognito)
+                .inTab(otherModelTab)
                 .andWaitFor(
                         new TabModelSelectedCondition(
                                 mHostStation.tabModelSelectorElement, expectIncognito));

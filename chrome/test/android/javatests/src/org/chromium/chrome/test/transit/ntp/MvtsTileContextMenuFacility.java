@@ -116,12 +116,11 @@ public class MvtsTileContextMenuFacility extends ListMenuFacility<RegularNewTabP
         String url = mMvtsTileFacility.getSiteSuggestion().url.getSpec();
         return openInIncognitoTab
                 .scrollToAndSelectTo()
-                .arriveAt(
+                .reach(
                         WebPageStation.newBuilder()
-                                .initOpeningNewTab()
                                 .withIncognito(true)
                                 .withExpectedUrlSubstring(url)
-                                .build());
+                                .inNewTab());
     }
 
     /** Select "Open in incognito window" to open the tile in a new incognito window. */

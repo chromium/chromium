@@ -31,6 +31,7 @@ import org.chromium.chrome.browser.ChromeTabbedActivity2;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabList;
+import org.chromium.chrome.test.transit.page.BasePageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.content_public.browser.LoadUrlParams;
@@ -88,12 +89,13 @@ public class MultiWindowTestHelper {
 
         MultiWindowUtils.setOpenInOtherWindowIntentExtras(intent, activity, secondActivityClass);
         return (ChromeTabbedActivity2)
-                Triggers.runTo(
-                                () -> {
-                                    MultiInstanceManager.onMultiInstanceModeStarted();
-                                    activity.startActivity(intent);
-                                })
-                        .reach(newWindow(/* isIncognito= */ false, /* allowSubclasses= */ true))
+                newWindow(/* isIncognito= */ false, /* allowSubclasses= */ true)
+                        .after(
+                                Triggers.runTo(
+                                        () -> {
+                                            MultiInstanceManager.onMultiInstanceModeStarted();
+                                            activity.startActivity(intent);
+                                        }))
                         .getActivity();
     }
 
@@ -287,14 +289,11 @@ public class MultiWindowTestHelper {
 
     /** Outcome: a {@link CtaPageStation} is entered in a new window, in a new task. */
     private static Outcome<CtaPageStation> newWindow(boolean isIncognito, boolean allowSubclasses) {
-        CtaPageStation station =
-                CtaPageStation.newGenericBuilder()
-                        .withEntryPoint()
-                        .withIncognito(isIncognito)
-                        .build();
+        BasePageStation.Builder<CtaPageStation> builder =
+                CtaPageStation.newGenericBuilder().withIncognito(isIncognito);
         if (allowSubclasses) {
-            station.getActivityElement().allowSubclasses();
+            builder.withActivitySubclassesAllowed();
         }
-        return Outcome.enter(station).inNewTask();
+        return builder.inNewWindow();
     }
 }

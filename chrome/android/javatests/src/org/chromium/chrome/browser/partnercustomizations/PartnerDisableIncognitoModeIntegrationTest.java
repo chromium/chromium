@@ -174,7 +174,7 @@ public class PartnerDisableIncognitoModeIntegrationTest {
             incognitoPage
                     .openIncognitoTabSwitcher()
                     .selectRegularTabsPane()
-                    .selectTabAtIndex(0, WebPageStation.newBuilder().initSelectingExistingTab())
+                    .selectTabAtIndex(0, WebPageStation.newBuilder())
                     .loadWebPageProgrammatically(testUrls[0]);
         }
 

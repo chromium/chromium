@@ -82,11 +82,10 @@ public class StripTabFacility<HostStationT extends CtaPageStation> extends Facil
         assert !isSelected() : "Tab " + mTabId + " is already selected";
         return tabElement
                 .clickTo()
-                .arriveAt(
+                .reach(
                         destinationBuilder
                                 .withIncognito(mHostStation.isIncognito())
-                                .initSelectingExistingTab()
-                                .build());
+                                .inSelectedTab());
     }
 
     /**

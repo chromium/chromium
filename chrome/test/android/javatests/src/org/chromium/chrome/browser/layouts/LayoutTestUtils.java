@@ -52,12 +52,10 @@ public class LayoutTestUtils {
     public static CtaPageStation waitForBrowsingLayout(ChromeTabbedActivity cta) {
         waitForLayout(cta.getLayoutManager(), LayoutType.BROWSING);
         Tab tab = ThreadUtils.runOnUiThreadBlocking(cta::getActivityTab);
-        return TrafficControl.hopOnAt(
-                cta,
-                CtaPageStation.newGenericBuilder()
-                        .withTabAlreadySelected(tab)
-                        .withIncognito(tab.isIncognitoBranded())
-                        .build());
+        return CtaPageStation.newGenericBuilder()
+                .withIncognito(tab.isIncognitoBranded())
+                .shownIn(tab)
+                .await();
     }
 
     /**

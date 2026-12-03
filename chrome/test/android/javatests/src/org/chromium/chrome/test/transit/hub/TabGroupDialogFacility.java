@@ -148,7 +148,7 @@ public class TabGroupDialogFacility<
 
         return newTabButtonElement
                 .clickTo()
-                .arriveAt(RegularNewTabPageStation.newBuilder().initOpeningNewTab().build());
+                .reach(RegularNewTabPageStation.newBuilder().inNewTab());
     }
 
     /** Create a new incognito tab and transition to the associated IncognitoNewTabPageStation. */
@@ -157,7 +157,7 @@ public class TabGroupDialogFacility<
 
         return newTabButtonElement
                 .clickTo()
-                .arriveAt(IncognitoNewTabPageStation.newBuilder().initOpeningNewTab().build());
+                .reach(IncognitoNewTabPageStation.newBuilder().inNewTab());
     }
 
     /** Press back to exit the facility. */

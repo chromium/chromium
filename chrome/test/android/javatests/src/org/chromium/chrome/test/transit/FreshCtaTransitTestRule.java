@@ -99,7 +99,7 @@ public class FreshCtaTransitTestRule extends BaseCtaTransitTestRule {
     @Override
     public <T extends CtaPageStation> T startOnPage(
             String url, BasePageStation.Builder<T> builder) {
-        return startOnUrlTo(url).arriveAt(builder.initForEntryPointUrl(url).build());
+        return startOnUrlTo(url).reach(builder.withDefaultExpectedUrlSubstring(url).asEntryPoint());
     }
 
     /**
@@ -169,11 +169,7 @@ public class FreshCtaTransitTestRule extends BaseCtaTransitTestRule {
     public WebPageStation startWithIntentPlusUrlAtWebPage(Intent intent, String url) {
         return ChromeTabbedActivityEntryPoints.startWithIntentPlusUrlTo(
                         mActivityTestRule, intent, url)
-                .arriveAt(
-                        WebPageStation.newBuilder()
-                                .withEntryPoint()
-                                .withExpectedUrlSubstring(url)
-                                .build());
+                .reach(WebPageStation.at(url).asEntryPoint());
     }
 
     @Override

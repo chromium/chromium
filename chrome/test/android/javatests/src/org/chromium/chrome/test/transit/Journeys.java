@@ -253,41 +253,37 @@ public class Journeys {
         int numTabsToOpen = urls.size();
         String lastUrl = urls.get(numTabsToOpen - 1);
 
-        BasePageStation.Builder<T> builder =
-                pageStationFactory
-                        .get()
-                        .withIsOpeningTabs(numTabsToOpen)
-                        .withIsSelectingTabs(1)
-                        .withIncognito(isIncognito)
-                        .withExpectedUrlSubstring(lastUrl);
-
-        return startingPage
-                .runOnUiThreadTo(
-                        () -> {
-                            var tabCreator = startingPage.getActivity().getTabCreator(isIncognito);
-                            boolean isCrossModel = isIncognito != startingPage.isIncognito();
-                            Intent noRendererIntent = new Intent();
-                            noRendererIntent.putExtra(
-                                    IntentHandler.EXTRA_DISABLE_INITIALIZE_RENDERER, true);
-                            // Use FROM_CHROME_UI without EXTRA_DISABLE_INITIALIZE_RENDERER on a
-                            // cross-model first tab (where willOpenInForeground is true, so a
-                            // frozen lazy-load tab would have initiallyHidden=false and skip
-                            // loadIfNeeded() in TabImpl.show()) and on the final tab (so
-                            // !shouldOpenAdjacent appends at the end rather than currentIndex + 1).
-                            for (int i = 0; i < numTabsToOpen - 1; i++) {
-                                if (i == 0 && isCrossModel) {
-                                    tabCreator.launchUrl(urls.get(0), TabLaunchType.FROM_CHROME_UI);
-                                } else {
-                                    tabCreator.launchUrl(
-                                            urls.get(i),
-                                            TabLaunchType.FROM_BOOKMARK_BAR_BACKGROUND,
-                                            noRendererIntent,
-                                            /* intentTimestamp= */ 0);
-                                }
-                            }
-                            tabCreator.launchUrl(lastUrl, TabLaunchType.FROM_CHROME_UI);
-                        })
-                .arriveAt(builder.build());
+        Runnable openTabs =
+                () -> {
+                    var tabCreator = startingPage.getActivity().getTabCreator(isIncognito);
+                    boolean isCrossModel = isIncognito != startingPage.isIncognito();
+                    Intent noRendererIntent = new Intent();
+                    noRendererIntent.putExtra(
+                            IntentHandler.EXTRA_DISABLE_INITIALIZE_RENDERER, true);
+                    // Use FROM_CHROME_UI without EXTRA_DISABLE_INITIALIZE_RENDERER on a
+                    // cross-model first tab (where willOpenInForeground is true, so a
+                    // frozen lazy-load tab would have initiallyHidden=false and skip
+                    // loadIfNeeded() in TabImpl.show()) and on the final tab (so
+                    // !shouldOpenAdjacent appends at the end rather than currentIndex + 1).
+                    for (int i = 0; i < numTabsToOpen - 1; i++) {
+                        if (i == 0 && isCrossModel) {
+                            tabCreator.launchUrl(urls.get(0), TabLaunchType.FROM_CHROME_UI);
+                        } else {
+                            tabCreator.launchUrl(
+                                    urls.get(i),
+                                    TabLaunchType.FROM_BOOKMARK_BAR_BACKGROUND,
+                                    noRendererIntent,
+                                    /* intentTimestamp= */ 0);
+                        }
+                    }
+                    tabCreator.launchUrl(lastUrl, TabLaunchType.FROM_CHROME_UI);
+                };
+        return pageStationFactory
+                .get()
+                .withIncognito(isIncognito)
+                .withExpectedUrlSubstring(lastUrl)
+                .inNewTabs(numTabsToOpen, /* numSelected= */ 1)
+                .after(startingPage.runOnUiThreadTo(openTabs));
     }
 
     /**

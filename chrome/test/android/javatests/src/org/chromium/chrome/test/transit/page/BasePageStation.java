@@ -61,6 +61,7 @@ public class BasePageStation<HostActivity extends ChromeActivity>
         protected Tab mTabAlreadySelected;
         protected String mExpectedUrlSubstring;
         protected String mExpectedTitle;
+        protected boolean mAllowActivitySubclasses;
 
         public Config withIncognito(boolean incognito) {
             mIncognito = incognito;
@@ -268,6 +269,12 @@ public class BasePageStation<HostActivity extends ChromeActivity>
             return this;
         }
 
+        /** Also match subclasses of the Activity class, e.g. for a test Activity. */
+        public Builder<PageT> withActivitySubclassesAllowed() {
+            mConfig.mAllowActivitySubclasses = true;
+            return this;
+        }
+
         public Builder<PageT> withExpectedTitle(String title) {
             mConfig.withExpectedTitle(title);
             return this;
@@ -419,6 +426,9 @@ public class BasePageStation<HostActivity extends ChromeActivity>
     protected BasePageStation(Class<HostActivity> activityClass, Config config) {
         // incognito is optional and defaults to false
         super(activityClass, config.mIncognito == null ? false : config.mIncognito);
+        if (config.mAllowActivitySubclasses) {
+            mActivityElement.allowSubclasses();
+        }
 
         // mNumTabsBeingOpened is required
         assert config.mNumTabsBeingOpened != null

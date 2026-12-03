@@ -127,10 +127,7 @@ public class HistoryPaneStation extends HubBaseStation {
                     .clickTo()
                     .withTimeout(OPEN_WEB_PAGE_TIMEOUT_MS)
                     .waitForAnd(new PageLoadStoppedCondition(tab, /* expectedUrl= */ null))
-                    .arriveAt(
-                            WebPageStation.newBuilder()
-                                    .initForLoadingUrlOnSameTab(url, previousPage)
-                                    .build());
+                    .reach(WebPageStation.at(url).inSameTab(previousPage));
         }
     }
 

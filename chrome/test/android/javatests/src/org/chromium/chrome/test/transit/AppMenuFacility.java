@@ -31,8 +31,6 @@ import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuCoordinator;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuItemProperties;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuTestSupport;
-import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
-import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.quick_delete.QuickDeleteDialogFacility;
 import org.chromium.chrome.test.transit.settings.SettingsStation;
 import org.chromium.ui.modelutil.MVCListAdapter;
@@ -115,16 +113,6 @@ public abstract class AppMenuFacility<HostStationT extends Station<?>>
     public static final @IdRes int SAVE_AND_SHARE_PARENT_ID = R.id.save_and_share_parent_menu_id;
     public static final @IdRes int HELP_PARENT_ID = R.id.help_parent_menu_id;
     public static final @IdRes int GLIC_ID = R.id.glic_menu_id;
-
-    /** Default behavior for "Open new tab". */
-    protected RegularNewTabPageStation createNewTabPageStation() {
-        return RegularNewTabPageStation.newBuilder().initOpeningNewTab().build();
-    }
-
-    /** Default behavior for "Open new Incognito tab". */
-    protected IncognitoNewTabPageStation createNewIncognitoTabPageStation() {
-        return IncognitoNewTabPageStation.newBuilder().initOpeningNewTab().build();
-    }
 
     /** Default behavior for "Delete browsing data". */
     protected QuickDeleteDialogFacility createQuickDeleteDialogFacility() {

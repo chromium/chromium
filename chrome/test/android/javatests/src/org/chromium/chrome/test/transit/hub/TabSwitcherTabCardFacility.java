@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.transit.ViewElement;
+import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.transit.page.BasePageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 
@@ -32,17 +33,16 @@ public class TabSwitcherTabCardFacility extends TabSwitcherCardFacility {
     /** Clicks the tab card to show the page. */
     public <PageStationT extends CtaPageStation> PageStationT clickCard(
             BasePageStation.Builder<PageStationT> destinationBuilder) {
-        boolean isSelecting =
+        Tab currentTab =
                 ThreadUtils.runOnUiThreadBlocking(
-                        () -> mHostStation.getActivity().getActivityTab().getId() == mTabId);
-        PageStationT destination =
-                destinationBuilder
-                        .withIncognito(mHostStation.isIncognito())
-                        .withIsOpeningTabs(0)
-                        .withIsSelectingTabs(isSelecting ? 1 : 0)
-                        .withExpectedTitle(mTitle)
-                        .build();
-        return titleElement.clickTo().arriveAt(destination);
+                        () -> mHostStation.getActivity().getActivityTab());
+        destinationBuilder.withIncognito(mHostStation.isIncognito()).withExpectedTitle(mTitle);
+        return titleElement
+                .clickTo()
+                .reach(
+                        currentTab != null && currentTab.getId() == mTabId
+                                ? destinationBuilder.inTab(currentTab)
+                                : destinationBuilder.inSelectedTab());
     }
 
     /** Long press the tab card to show the context menu. */

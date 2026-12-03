@@ -87,7 +87,8 @@ public class PageAppMenuFacility<HostPageStationT extends CtaPageStation>
     /** Select "New tab" from the app menu. If this doesn't exist, select "New window". */
     public RegularNewTabPageStation openNewTab() {
         if (mNewTab != null) {
-            return mNewTab.scrollToAndSelectTo().arriveAt(createNewTabPageStation());
+            return mNewTab.scrollToAndSelectTo()
+                    .reach(RegularNewTabPageStation.newBuilder().inNewTab());
         } else {
             assert mNewWindow != null : "App menu does not have 'New tab' or 'New window'";
             return openNewWindow();
@@ -102,7 +103,7 @@ public class PageAppMenuFacility<HostPageStationT extends CtaPageStation>
         if (mNewIncognitoTab != null) {
             return mNewIncognitoTab
                     .scrollToAndSelectTo()
-                    .arriveAt(createNewIncognitoTabPageStation());
+                    .reach(IncognitoNewTabPageStation.newBuilder().inNewTab());
         } else {
             assert mNewIncognitoWindow != null
                     : "App menu does not have 'New Incognito tab' or 'New Incognito window'";
@@ -194,11 +195,11 @@ public class PageAppMenuFacility<HostPageStationT extends CtaPageStation>
             return submenu.getBookmarksItem()
                     .scrollToAndSelectTo()
                     .exitFacilityAnd(this)
-                    .arriveAt(BookmarksTabletStation.newBuilder().initOpeningNewTab().build());
+                    .reach(BookmarksTabletStation.newBuilder().inNewTab());
         }
         return mBookmarks
                 .scrollToAndSelectTo()
-                .arriveAt(BookmarksTabletStation.newBuilder().initOpeningNewTab().build());
+                .reach(BookmarksTabletStation.newBuilder().inNewTab());
     }
 
     /** Select "Bookmarks" from the app menu in phones. */
@@ -220,9 +221,6 @@ public class PageAppMenuFacility<HostPageStationT extends CtaPageStation>
     public WebPageStation enterReaderMode() {
         return mReaderMode
                 .scrollToAndSelectTo()
-                .arriveAt(
-                        WebPageStation.newBuilder()
-                                .initForLoadingUrlOnSameTab("chrome-distiller://", mHostStation)
-                                .build());
+                .reach(WebPageStation.at("chrome-distiller://").inSameTab(mHostStation));
     }
 }
