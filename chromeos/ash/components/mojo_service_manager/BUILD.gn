@@ -60,3 +60,19 @@ static_library("mojo_service_manager_connection") {
     deps += [ "//chromeos/ash/services/cros_healthd/public/cpp:fakes" ]
   }
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "utility_process_bridge_unittest.cc" ]
+  deps = [
+    ":mojo_service_manager_connection",
+    ":test_support",
+    "//base",
+    "//base/test:test_support",
+    "//mojo/public/cpp/bindings",
+    "//mojo/public/cpp/system",
+    "//mojo/public/cpp/test_support:test_utils",
+    "//testing/gmock",
+    "//testing/gtest",
+  ]
+}
