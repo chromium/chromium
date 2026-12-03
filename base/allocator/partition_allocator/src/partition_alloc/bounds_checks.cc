@@ -43,7 +43,7 @@ size_t UsableOrSmuggledSizeFrom(const std::ptrdiff_t offset,
 #if PA_BUILDFLAG(CHECKED_SPAN_HAS_METADATA_SUPPORT)
   if (root->brp_enabled()) [[likely]] {
     internal::InSlotMetadata* metadata =
-        internal::InSlotMetadata::From(slot_and_size);
+        internal::InSlotMetadataPointerLoadingTag(slot_and_size);
     if constexpr (check == SlotLiveness::kCheck) {
       metadata->EnsureAlive(slot_and_size.slot_start, slot_span);
     }

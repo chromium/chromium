@@ -31,7 +31,7 @@ void RawPtrBackupRefImpl<AllowDangling>::AcquireInternal(
   const auto slot_and_size =
       partition_alloc::SlotAddressAndSize::FromBRPPool(address);
   auto* in_slot_metadata =
-      partition_alloc::internal::InSlotMetadata::From(slot_and_size);
+      partition_alloc::internal::InSlotMetadataPointerLoadingTag(slot_and_size);
   if constexpr (AllowDangling) {
     in_slot_metadata->AcquireFromUnprotectedPtr();
   } else {
@@ -49,7 +49,7 @@ void RawPtrBackupRefImpl<AllowDangling>::ReleaseInternal(
   const auto slot_and_size =
       partition_alloc::SlotAddressAndSize::FromBRPPool(address);
   auto* in_slot_metadata =
-      partition_alloc::internal::InSlotMetadata::From(slot_and_size);
+      partition_alloc::internal::InSlotMetadataPointerLoadingTag(slot_and_size);
   if constexpr (AllowDangling) {
     if (in_slot_metadata->ReleaseFromUnprotectedPtr()) {
       partition_alloc::PartitionRoot::FreeAfterBRPQuarantine(slot_and_size);
@@ -68,7 +68,7 @@ void RawPtrBackupRefImpl<AllowDangling>::ReportIfDanglingInternal(
     if (IsSupportedAndNotNull(address)) {
       const auto slot_and_size =
           partition_alloc::SlotAddressAndSize::FromBRPPool(address);
-      partition_alloc::internal::InSlotMetadata::From(slot_and_size)
+      partition_alloc::internal::InSlotMetadataPointerLoadingTag(slot_and_size)
           ->ReportIfDangling();
     }
   }
@@ -105,7 +105,8 @@ bool RawPtrBackupRefImpl<AllowDangling>::IsPointeeAlive(
 #endif
   const auto slot_and_size =
       partition_alloc::SlotAddressAndSize::FromBRPPool(address);
-  return partition_alloc::internal::InSlotMetadata::From(slot_and_size)
+  return partition_alloc::internal::InSlotMetadataPointerLoadingTag(
+             slot_and_size)
       ->IsAlive();
 }
 

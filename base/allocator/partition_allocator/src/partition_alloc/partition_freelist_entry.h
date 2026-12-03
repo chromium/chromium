@@ -73,6 +73,10 @@ class FreelistEntry {
     return entry;
   }
   PA_ALWAYS_INLINE static FreelistEntry* EmplaceAndInitNull(
+      SlotStart slot_start) {
+    return EmplaceAndInitNull(slot_start.ToObject());
+  }
+  PA_ALWAYS_INLINE static FreelistEntry* EmplaceAndInitNull(
       UntaggedSlotStart slot_start) {
     return EmplaceAndInitNull(slot_start.LoadTagFromMemory().ToObject());
   }
@@ -85,10 +89,10 @@ class FreelistEntry {
   // super page, as thread-cache spans may chain slots across super pages.
   template <typename... Args>
   PA_ALWAYS_INLINE static FreelistEntry* EmplaceAndInitForThreadCache(
-      UntaggedSlotStart slot_start,
+      SlotStart slot_start,
       FreelistEntry* next,
       Args&&... args) {
-    auto* entry = new (slot_start.LoadTagFromMemory().ToObject())
+    auto* entry = new (slot_start.ToObject())
         FreelistEntry(next, std::forward<Args>(args)...);
     return entry;
   }
@@ -166,13 +170,13 @@ class FreelistEntry {
 
   // Zeroes out |this| before returning the slot. The pointer to this memory
   // will be returned to the user (caller of Alloc()), thus can't have internal
-  // data.
-  PA_ALWAYS_INLINE uintptr_t ClearForAllocation() {
+  // data. Preserves the MTE tag carried by |this|.
+  [[nodiscard]] PA_ALWAYS_INLINE SlotStart ClearForAllocation() {
     encoded_next_.Override(0);
 #if PA_CONFIG(HAS_FREELIST_SHADOW_ENTRY)
     shadow_ = 0;
 #endif
-    return SlotStart::Unchecked(this).StripTag().value();
+    return SlotStart::Unchecked(this);
   }
 
   PA_ALWAYS_INLINE constexpr bool IsEncodedNextPtrZero() const {

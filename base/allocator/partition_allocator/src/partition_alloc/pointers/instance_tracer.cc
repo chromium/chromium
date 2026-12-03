@@ -62,7 +62,8 @@ void InstanceTracer::TraceImpl(uint64_t owner_id,
   const auto slot_and_size =
       partition_alloc::SlotAddressAndSize::FromBRPPool(address);
   const uintptr_t slot_count = reinterpret_cast<uintptr_t>(
-      partition_alloc::internal::InSlotMetadata::From(slot_and_size));
+      partition_alloc::internal::InSlotMetadataPointerLoadingTag(
+          slot_and_size));
 
   const std::lock_guard guard(GetStorageMutex());
   GetStorage().try_emplace(owner_id, slot_count, may_dangle);
@@ -91,7 +92,8 @@ InstanceTracer::GetStackTracesForAddressForTest(const void* address) {
   const auto slot_and_size = partition_alloc::SlotAddressAndSize::FromBRPPool(
       partition_alloc::tagging::StripTag(address));
   const uintptr_t slot_count = reinterpret_cast<uintptr_t>(
-      partition_alloc::internal::InSlotMetadata::From(slot_and_size));
+      partition_alloc::internal::InSlotMetadataPointerLoadingTag(
+          slot_and_size));
   return GetStackTracesForDanglingRefs(slot_count);
 }
 

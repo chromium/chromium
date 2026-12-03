@@ -199,7 +199,8 @@ class alignas(internal::kPartitionCachelineSize)
   using DirectMapExtent = internal::PartitionDirectMapExtent;
 
   struct RawAllocResult {
-    SlotAddressAndSize slot_and_size = {};
+    SlotStart slot_start = {};
+    size_t slot_size = 0;
     size_t usable_size = 0;
     bool is_already_zeroed = false;
     bool can_store_raw_size = false;
@@ -649,7 +650,7 @@ class alignas(internal::kPartitionCachelineSize)
       size_t requested_size,
       const SlotSpanMetadata* slot_span) const;
 
-  PA_ALWAYS_INLINE void FreeInSlotSpan(UntaggedSlotStart slot_start,
+  PA_ALWAYS_INLINE void FreeInSlotSpan(SlotStart slot_start,
                                        SlotSpanMetadata* slot_span)
       PA_EXCLUSIVE_LOCKS_REQUIRED(internal::PartitionRootLock(this));
 
@@ -669,11 +670,12 @@ class alignas(internal::kPartitionCachelineSize)
       internal::ThreadCache* thread_cache);
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  // Sets a new MTE tag on the slot. This must not be called when an object
-  // enters BRP quarantine because it might cause a race with |raw_ptr|'s
-  // ref-count decrement. (crbug.com/357526108)
-  PA_ALWAYS_INLINE void RetagSlotIfNeeded(UntaggedSlotStart slot_start_ptr,
-                                          size_t slot_size);
+  // Sets a new MTE tag on the slot and returns the newly tagged `SlotStart`.
+  // This must not be called when an object enters BRP quarantine because it
+  // might cause a race with |raw_ptr|'s ref-count decrement.
+  // (crbug.com/357526108)
+  [[nodiscard]] PA_ALWAYS_INLINE SlotStart
+  RetagSlotIfNeeded(SlotStart slot_start, size_t slot_size);
 #endif
 
   // This is safe to do because we are switching to a bucket distribution with
@@ -938,7 +940,7 @@ class alignas(internal::kPartitionCachelineSize)
       PA_EXCLUSIVE_LOCKS_REQUIRED(internal::PartitionRootLock(this));
   void DecommitEmptySlotSpans()
       PA_EXCLUSIVE_LOCKS_REQUIRED(internal::PartitionRootLock(this));
-  PA_ALWAYS_INLINE void RawFreeLocked(UntaggedSlotStart slot_start,
+  PA_ALWAYS_INLINE void RawFreeLocked(SlotStart slot_start,
                                       SlotSpanMetadata* slot_span)
       PA_EXCLUSIVE_LOCKS_REQUIRED(internal::PartitionRootLock(this));
   internal::ThreadCache* MaybeInitThreadCache()

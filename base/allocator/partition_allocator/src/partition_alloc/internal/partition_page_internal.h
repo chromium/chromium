@@ -488,15 +488,13 @@ PA_ALWAYS_INLINE FreelistEntry* SlotSpanMetadata::PopForAlloc(
   return result;
 }
 
-PA_ALWAYS_INLINE void SlotSpanMetadata::Free(uintptr_t slot_start,
+PA_ALWAYS_INLINE void SlotSpanMetadata::Free(SlotStart slot_start,
                                              PartitionRoot* root)
     // PartitionRootLock() is not defined inside partition_page.h, but
     // static analysis doesn't require the implementation.
     PA_EXCLUSIVE_LOCKS_REQUIRED(PartitionRootLock(root)) {
   DCheckRootLockIsAcquired(root);
-  auto* entry = UntaggedSlotStart::Unchecked(slot_start)
-                    .LoadTagFromMemory()
-                    .ToObject<FreelistEntry>();
+  auto* entry = slot_start.ToObject<FreelistEntry>();
   // Catches an immediate double free.
   PA_CHECK(entry != freelist_head);
 

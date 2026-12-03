@@ -6094,7 +6094,7 @@ TEST_P(PartitionAllocTest, ExtraExtrasNullfyOffByOneDetection) {
       {});
 
   // `ptr1` can be located at page start hence lacks in-slot style
-  // `InSlotMetadata`. See `InSlotMetadata::From`.
+  // `InSlotMetadata`. See `InSlotMetadataPointer()`.
   int64_t* ptr1 = static_cast<int64_t*>(root_no_extra->Alloc(8));
   int64_t* ptr2 = static_cast<int64_t*>(root_no_extra->Alloc(8));
 
@@ -8297,6 +8297,79 @@ TEST_P(PartitionAllocTest, GetRootFromAddressDirectMap) {
   allocator.root()->Free(normal);
 }
 
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+// Verifies that `Free()` checks the caller's pointer tag against tag RAM before
+// `STG` overwrites the slot's tag — both on system-page-aligned slots (whose
+// `InSlotMetadata` lives in the untagged out-of-line `InSlotMetadataTable`) and
+// on non-page-aligned slots.
+TEST_P(PartitionAllocDeathTest, FreeChecksCallerTagOnReallocatedSlot) {
+  PartitionOptions opts = GetCommonPartitionOptions();
+#if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
+  opts.backup_ref_ptr = PartitionOptions::kEnabled;
+#endif
+  opts.memory_tagging = {
+      .enabled = PartitionOptions::kEnabled,
+  };
+  // Disable partition cookies so `PartitionCookieCheckValue()` does not
+  // dereference the slot before `RetagSlotIfNeeded()` in DCHECK builds.
+  opts.use_cookie_if_supported = PartitionOptions::kDisabled;
+  std::unique_ptr<PartitionRoot> root =
+      CreateCustomTestRoot(opts, {.set_bucket_distribution = true});
+  if (!root->IsMemoryTaggingEnabled()) {
+    GTEST_SKIP();
+  }
+
+  const auto original_mode = internal::GetMemoryTaggingModeForCurrentThread();
+  if (original_mode != TagViolationReportingMode::kSynchronous) {
+    ChangeMemoryTaggingModeForCurrentThread(
+        TagViolationReportingMode::kSynchronous);
+  }
+
+  void* page_aligned = nullptr;
+  void* non_page_aligned = nullptr;
+  std::vector<void*> held;
+  const size_t max_attempts = SystemPageSize() / 64 + 4;
+  for (size_t i = 0; i < max_attempts && (!page_aligned || !non_page_aligned);
+       ++i) {
+    void* ptr = root->Alloc(64, type_name);
+    const uintptr_t slot_addr = SlotStart::Unchecked(ptr).StripTag().value();
+    if ((slot_addr & SystemPageOffsetMask()) == 0 && !page_aligned) {
+      page_aligned = ptr;
+    } else if ((slot_addr & SystemPageOffsetMask()) != 0 && !non_page_aligned) {
+      non_page_aligned = ptr;
+    } else {
+      held.push_back(ptr);
+    }
+  }
+  ASSERT_NE(nullptr, page_aligned);
+  ASSERT_NE(nullptr, non_page_aligned);
+
+  // 1. Page-aligned slot (out-of-line `InSlotMetadataTable`): relies on the
+  //    probe-load in `RetagSlotIfNeeded()` to fault before `STG`. Keep
+  //    `non_page_aligned` allocated so the slot span stays non-empty and LIFO.
+  root->Free(page_aligned);
+  void* live_page_aligned = root->Alloc(64, type_name);
+  ASSERT_EQ(UntagPtr(page_aligned), UntagPtr(live_page_aligned));
+  ASSERT_NE(tagging::ExtractTag(page_aligned),
+            tagging::ExtractTag(live_page_aligned));
+  EXPECT_DEATH(root->Free(page_aligned), "");
+
+  // 2. Non-page-aligned slot (in-slot `InSlotMetadata`).
+  root->Free(non_page_aligned);
+  void* live_non_page_aligned = root->Alloc(64, type_name);
+  ASSERT_EQ(UntagPtr(non_page_aligned), UntagPtr(live_non_page_aligned));
+  ASSERT_NE(tagging::ExtractTag(non_page_aligned),
+            tagging::ExtractTag(live_non_page_aligned));
+  EXPECT_DEATH(root->Free(non_page_aligned), "");
+
+  root->Free(live_non_page_aligned);
+  root->Free(live_page_aligned);
+  for (void* ptr : held) {
+    root->Free(ptr);
+  }
+  ChangeMemoryTaggingModeForCurrentThread(original_mode);
+}
+#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 }  // namespace partition_alloc::internal
 
 #endif  // !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)

@@ -17,6 +17,7 @@
 #include "partition_alloc/partition_alloc_forward.h"
 #include "partition_alloc/partition_alloc_public_constants.h"
 #include "partition_alloc/partition_page_constants.h"
+#include "partition_alloc/slot_start.h"
 
 namespace partition_alloc::internal {
 
@@ -78,7 +79,7 @@ struct PartitionBucket {
   // |PartitionRoot::AllocFromBucket|.)
   //
   // Note the matching Free() functions are in SlotSpanMetadata.
-  PA_NOINLINE PA_COMPONENT_EXPORT(PARTITION_ALLOC) uintptr_t
+  [[nodiscard]] PA_NOINLINE PA_COMPONENT_EXPORT(PARTITION_ALLOC) SlotStart
       SlowPathAlloc(PartitionRoot* root,
                     AllocFlags flags,
                     size_t raw_size,
@@ -232,7 +233,7 @@ struct PartitionBucket {
   //
   // If |slot_span| was freshly allocated, it must have been passed through
   // InitializeSlotSpan() first.
-  PA_ALWAYS_INLINE uintptr_t
+  [[nodiscard]] PA_ALWAYS_INLINE SlotStart
   ProvisionMoreSlotsAndAllocOne(PartitionRoot* root,
                                 AllocFlags flags,
                                 SlotSpanMetadata* slot_span)

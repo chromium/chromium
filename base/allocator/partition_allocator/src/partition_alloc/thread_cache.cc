@@ -604,7 +604,7 @@ void ThreadCache::FillBucket(size_t bucket_index) {
   // Use a slightly larger buffer to be safe.
   constexpr size_t kMaxBatchSize = 64;
   count = std::min(count, static_cast<int>(kMaxBatchSize));
-  std::array<UntaggedSlotStart, kMaxBatchSize> slot_starts;
+  std::array<SlotStart, kMaxBatchSize> slot_starts;
 
   {
     // Same as calling RawAlloc() |count| times, but acquires the lock only
@@ -635,17 +635,16 @@ void ThreadCache::FillBucket(size_t bucket_index) {
       if (!raw_alloc_result.has_value()) {
         break;
       }
-      PA_DCHECK(raw_alloc_result->slot_and_size.size ==
+      PA_DCHECK(raw_alloc_result->slot_size ==
                 root_->buckets_[bucket_index].slot_size);
 
-      slot_starts[allocated_slots++] =
-          raw_alloc_result->slot_and_size.slot_start;
+      slot_starts[allocated_slots++] = raw_alloc_result->slot_start;
     }
   }
 
   for (size_t i = 0; i < allocated_slots; ++i) {
     root_->IncreaseTotalSizeOfAllocatedBytes(
-        slot_starts[i].value(), bucket.slot_size, bucket.slot_size);
+        slot_starts[i].StripTag().value(), bucket.slot_size, bucket.slot_size);
     PutInBucket(bucket, slot_starts[i]);
   }
 
@@ -711,14 +710,14 @@ void ThreadCache::FreeAfter(internal::FreelistEntry* head, size_t slot_size) {
   // acquisitions can be expensive.
   internal::ScopedGuard guard(internal::PartitionRootLock(root_));
   while (head) {
-    UntaggedSlotStart slot_start = SlotStart::Unchecked(head).StripTag();
+    SlotStart slot_start = SlotStart::Unchecked(head);
 #if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
     head = head->GetNextForThreadCache(slot_size, offset_lookup_);
 #else
     head = head->GetNextForThreadCache(slot_size);
 #endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS)
     internal::SlotSpanMetadata* slot_span =
-        internal::SlotSpanMetadata::FromSlotStart(slot_start, root_);
+        internal::SlotSpanMetadata::FromSlotStart(slot_start.StripTag(), root_);
     root_->RawFreeLocked(slot_start, slot_span);
   }
 }

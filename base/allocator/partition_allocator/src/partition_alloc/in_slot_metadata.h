@@ -182,9 +182,6 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) InSlotMetadata {
   // reporting umas of how many we've seen assigned to a single pointer
   static constexpr CountType kMinTrackedRefCount = 1u << 12;
 
-  PA_ALWAYS_INLINE static InSlotMetadata* From(
-      SlotAddressAndSize slot_and_size);
-
   PA_ALWAYS_INLINE InSlotMetadata();
 
   // Incrementing the counter doesn't imply any visibility about modified
@@ -614,48 +611,78 @@ GetInSlotMetadataIndexMultiplierShift() {
   return SystemPageShift() * 2 - kSuperPageShift - kInSlotMetadataSizeShift;
 }
 
-PA_ALWAYS_INLINE InSlotMetadata* InSlotMetadata::From(
-    SlotAddressAndSize slot_and_size) {
-  // In-slot metadata is typically put at the end of the slot. However, there
-  // are a handful of issues that need to be considered:
-  // 1. GWP-ASan uses 2-page slots and wants the 2nd page to be inaccissable, so
-  //    putting an in-slot metadata there is a no-go.
-  // 2. When direct map is reallocated in-place, it's `slot_size` may change and
-  //    pages can be (de)committed. This would force in-slot metadata
-  //    relocation, which could lead to a race with the metadata access.
-  // 3. For single-slot spans, the unused pages between `GetUtilizedSlotSize()`
-  //    and `slot_size` may be discarded thus interfering with the in-slot
-  //    metadata.
-  //
-  // All of the above happen to have `slot_start` at the page boundary. We place
-  // the InSlotMetadata object out-of-line in this case, specifically in a
-  // special table after the super page metadata (see InSlotMetadataTable in
-  // partition_alloc_constants.h).
-  uintptr_t slot_start = slot_and_size.slot_start.value();
-  size_t slot_size = slot_and_size.size;
-  if (slot_start & SystemPageOffsetMask()) [[likely]] {
-    uintptr_t refcount_address =
-        slot_start + slot_size - sizeof(InSlotMetadata);
+[[nodiscard]] PA_ALWAYS_INLINE InSlotMetadata* OutOfLineInSlotMetadataPointer(
+    uintptr_t untagged_slot_start) {
+  // No need to MTE-tag, as the metadata region isn't protected by MTE.
+  const uintptr_t table_base =
+      (untagged_slot_start & kSuperPageBaseMask) + SystemPageSize() * 2;
+  const size_t offset =
+      (((untagged_slot_start & kSuperPageOffsetMask) >> SystemPageShift())
+       << GetInSlotMetadataIndexMultiplierShift()) *
+      sizeof(InSlotMetadata);
+#if PA_BUILDFLAG(DCHECKS_ARE_ON) || \
+    PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
+  PA_CHECK(offset <= SystemPageSize());
+#endif
+  return reinterpret_cast<InSlotMetadata*>(table_base + offset);
+}
+
+// Computes the `InSlotMetadata*` for `slot_start` by adding the in-slot offset
+// directly to the already-tagged `SlotStart` (no `LDG`), or looking up the
+// out-of-line metadata table when `slot_start` is page-aligned.
+//
+// In-slot metadata is typically put at the end of the slot, except when
+// `slot_start` lies on a system-page boundary (see `InSlotMetadataTable` in
+// `partition_alloc_constants.h`):
+// 1. GWP-ASan uses 2-page slots with an inaccessible 2nd page.
+// 2. Direct-map in-place realloc may change `slot_size` and (de)commit pages,
+//    which would race with concurrent metadata accesses if relocated.
+// 3. Single-slot spans may discard unused pages between
+//    `GetUtilizedSlotSize()` and `slot_size`.
+[[nodiscard]] PA_ALWAYS_INLINE InSlotMetadata* InSlotMetadataPointer(
+    SlotStart slot_start,
+    size_t slot_size) {
+  // `SystemPageOffsetMask()` only masks low page-offset bits (never the top
+  // byte), so testing `ToObject()` avoids a redundant tag-strip on the hot
+  // in-slot path when `SystemPageSize()` is loaded at runtime (arm64).
+  if (reinterpret_cast<uintptr_t>(slot_start.ToObject()) &
+      SystemPageOffsetMask()) [[likely]] {
+    const size_t metadata_offset = slot_size - sizeof(InSlotMetadata);
+#if PA_BUILDFLAG(DCHECKS_ARE_ON) || \
+    PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
+    PA_CHECK((slot_start.StripTag().value() + metadata_offset) %
+                 alignof(InSlotMetadata) ==
+             0);
+#endif
+    return slot_start.Offset<InSlotMetadata>(metadata_offset, slot_size);
+  }
+  return OutOfLineInSlotMetadataPointer(slot_start.StripTag().value());
+}
+
+// Variant for BRP (`raw_ptr`), quarantine, bounds checks, and GWP-ASan callers
+// that hold an `UntaggedSlotStart` (or where the slot's tag may have changed in
+// quarantine) and must load the current allocation tag from memory (`LDG`).
+[[nodiscard]] PA_ALWAYS_INLINE InSlotMetadata* InSlotMetadataPointerLoadingTag(
+    UntaggedSlotStart slot_start,
+    size_t slot_size) {
+  const uintptr_t untagged_slot_start = slot_start.value();
+  if (untagged_slot_start & SystemPageOffsetMask()) [[likely]] {
+    const uintptr_t refcount_address =
+        untagged_slot_start + slot_size - sizeof(InSlotMetadata);
 #if PA_BUILDFLAG(DCHECKS_ARE_ON) || \
     PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
     PA_CHECK(refcount_address % alignof(InSlotMetadata) == 0);
 #endif
-    // TODO(bartekn): Plumb the tag from the callers, so that MTE tag can be
-    // included in the pointer arithmetic, and not re-read from memory.
     return tagging::LoadTagFromMemory(
         reinterpret_cast<InSlotMetadata*>(refcount_address));
-  } else {
-    // No need to MTE-tag, as the metadata region isn't protected by MTE.
-    InSlotMetadata* table_base = reinterpret_cast<InSlotMetadata*>(
-        (slot_start & kSuperPageBaseMask) + SystemPageSize() * 2);
-    size_t index = ((slot_start & kSuperPageOffsetMask) >> SystemPageShift())
-                   << GetInSlotMetadataIndexMultiplierShift();
-#if PA_BUILDFLAG(DCHECKS_ARE_ON) || \
-    PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
-    PA_CHECK(sizeof(InSlotMetadata) * index <= SystemPageSize());
-#endif
-    return PA_UNSAFE_TODO(table_base + index);
   }
+  return OutOfLineInSlotMetadataPointer(untagged_slot_start);
+}
+
+[[nodiscard]] PA_ALWAYS_INLINE InSlotMetadata* InSlotMetadataPointerLoadingTag(
+    SlotAddressAndSize slot_and_size) {
+  return InSlotMetadataPointerLoadingTag(slot_and_size.slot_start,
+                                         slot_and_size.size);
 }
 
 #endif  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)

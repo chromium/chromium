@@ -225,7 +225,7 @@ struct SlotSpanMetadata {
       PartitionRoot* root) PA_EXCLUSIVE_LOCKS_REQUIRED(PartitionRootLock(root));
   PA_ALWAYS_INLINE FreelistEntry* PopForAlloc(size_t size, PartitionRoot* root)
       PA_EXCLUSIVE_LOCKS_REQUIRED(PartitionRootLock(root));
-  PA_ALWAYS_INLINE void Free(uintptr_t ptr, PartitionRoot* root)
+  PA_ALWAYS_INLINE void Free(SlotStart slot_start, PartitionRoot* root)
       PA_EXCLUSIVE_LOCKS_REQUIRED(PartitionRootLock(root));
   // Appends the passed freelist to the slot-span's freelist. Please note that
   // the function doesn't increment the tags of the passed freelist entries,
