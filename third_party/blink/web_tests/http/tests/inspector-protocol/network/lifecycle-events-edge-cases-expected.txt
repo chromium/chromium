@@ -1,0 +1,55 @@
+Tests connection and security fields for an ORB-blocked HTTPS response, Fetch.continueRequest without URL change, Fetch.continueResponse, a URL with a fragment, duplicate response headers, and an HTTPS EventSource.
+--- same-origin reference of the ORB-blocked resource
+fetch result: resolved, type basic
+response body: "<p>html document</p>"
+--- ORB-blocked cross-origin HTTPS response
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+ORB events: requestWillBeSent > responseReceived > loadingFinished
+fetch result: resolved, type opaque
+response body: ""
+--- Fetch.continueRequest (same URL, added header)
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+echoed header: HTTP_X_ADDED: added-val
+--- Fetch.continueResponse (Response stage)
+status: 201
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+X-Edited header: yes
+--- HTTPS fetch with URL fragment
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+urlFragment: #section1
+--- HTTPS response with duplicate headers
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+merged Access-Control-Pragma: "value1, value2"
+--- HTTPS EventSource
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+EventSource data: hello
+
