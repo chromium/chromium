@@ -79,7 +79,7 @@ crbug.com/1209223 [ Linux ] external/wpt/html/browsers/browsing-the-web/navigati
 crbug.com/1209223 [ Linux ] external/wpt/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-security-check-same-origin-domain.sub.html [ Failure ]
 
 # ====== New tests from wpt-importer added here ======
-external/wpt/content-security-policy/url-hashes/tentative/url-strings.https.window.html?metatag [ Pass Timeout ]
+crbug.com/592724574 external/wpt/content-security-policy/url-hashes/tentative/url-strings.https.window.html?metatag [ Pass Timeout ]
 crbug.com/588508350 external/wpt/editing/other/trailing-linebreak-of-inline-editing-host.tentative.html?linebreak=br [ Pass Timeout ]
 crbug.com/588508350 external/wpt/editing/other/trailing-linebreak-of-inline-editing-host.tentative.html?linebreak=linefeed [ Pass Timeout ]
 crbug.com/582899760 external/wpt/workers/modules/dedicated-worker-blob-url-sandboxed-iframe.html [ Crash Failure Timeout ]
