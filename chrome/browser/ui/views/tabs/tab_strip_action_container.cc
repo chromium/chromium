@@ -184,8 +184,9 @@ bool TabStripActionContainer::GetIsShowingGlicNudge() {
 }
 
 void TabStripActionContainer::SetGlicShowState(bool show) {
+  should_show_glic_button_ = show;
   if (glic_button_) {
-    UpdateGlicButtonVisibility(show);
+    UpdateGlicButtonVisibility();
   }
   UpdateSeparatorVisibility();
 }
@@ -623,7 +624,11 @@ void TabStripActionContainer::AttachGlicSecondaryButton() {
   glic_button_ =
       glic_actor_button_container_->InsertGlicButton(glic_button_.get());
   UpdateGlicSecondaryButtonVisibility(true);
-  UpdateGlicButtonVisibility(true);
+  if (glic::GlicEnabling::ShouldShowGlicButton(
+          browser_window_interface_->GetProfile())) {
+    should_show_glic_button_ = true;
+  }
+  UpdateGlicButtonVisibility();
   glic_button_->SetSplitButtonCornerStyling();
   UpdateGlicActorButtonContainerBorders();
 }
@@ -713,21 +718,22 @@ void TabStripActionContainer::UpdateGlicSecondaryButtonVisibility(
   glic_secondary_button_->SetVisible(is_glic_secondary_visible);
 }
 
-void TabStripActionContainer::UpdateGlicButtonVisibility(bool should_show) {
+void TabStripActionContainer::UpdateGlicButtonVisibility() {
   if (!glic_button_) {
     return;
   }
 
   bool is_glic_visible =
-      should_show &&
+      should_show_glic_button_ &&
       !base::FeatureList::IsEnabled(features::kGlicHorizontalTabToolbarButton);
 
   glic_button_->SetVisible(is_glic_visible);
 
   if (glic_actor_button_container_) {
-    // glic_actor_button_container_ should only be visible at the same time as
-    // glic_button_.
-    glic_actor_button_container_->SetVisible(is_glic_visible);
+    // glic_actor_button_container_ should only be visible when glic_button_ is
+    // visible and grouped inside it.
+    glic_actor_button_container_->SetVisible(is_glic_visible &&
+                                             IsShowingGlicSecondaryButton());
   }
 }
 

@@ -954,7 +954,11 @@ void ToolbarView::ShowGlicSecondaryButton() {
     glic_button_ = glic_button_view_;
   }
   SetGlicSecondaryButtonShowState(true);
-  SetGlicShowState(true);
+  if (glic::GlicEnabling::ShouldShowGlicButton(browser_->GetProfile())) {
+    SetGlicShowState(true);
+  } else {
+    UpdateGlicButtonVisibility();
+  }
   if (glic_button_view_ &&
       !base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
     glic_button_view_->Collapse();
@@ -1197,9 +1201,10 @@ void ToolbarView::UpdateGlicButtonVisibility() {
   }
 
   if (glic_actor_button_container_) {
-    // glic_actor_button_container_ should only be visible at the same time as
-    // glic_button_.
-    glic_actor_button_container_->SetVisible(is_glic_visible);
+    // glic_actor_button_container_ should only be visible when glic_button_ is
+    // visible and the secondary button is shown.
+    glic_actor_button_container_->SetVisible(
+        is_glic_visible && should_show_glic_secondary_button_);
   } else if (glic_secondary_button_) {
     // The WebUI toolbar has no container, so the actor task icon is told
     // directly whether it can show.

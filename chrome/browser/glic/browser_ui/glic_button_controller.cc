@@ -55,6 +55,9 @@ GlicButtonController::GlicButtonController(
   subscriptions_.push_back(
       glic_keyed_service_->enabling().RegisterAllowedChanged(update_callback));
   subscriptions_.push_back(
+      glic_keyed_service_->enabling().RegisterOnConsentChanged(
+          update_callback));
+  subscriptions_.push_back(
       glic_keyed_service_->instance_coordinator().AddGlobalShowHideCallback(
           update_callback));
 }

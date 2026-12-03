@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <string_view>
+#include <utility>
 
 #include "base/memory_coordinator/memory_coordinator_features.h"
 #include "base/memory_coordinator/utils.h"
@@ -67,6 +68,7 @@
 #include "components/keep_alive_registry/keep_alive_registry.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
+#include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/tabs/public/mock_tab_interface.h"
@@ -227,6 +229,24 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorBrowserTest,
   auto* instance = result.value();
   EXPECT_OK(
       WaitForWebUiContentsVisibility(instance, content::Visibility::VISIBLE));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorBrowserTest,
+                       ToggleAndShowNoOpWhenButtonDisallowed) {
+  GetProfile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  ASSERT_FALSE(GlicEnabling::ShouldShowGlicButton(GetProfile()));
+
+  BrowserWindowInterface* browser =
+      GetTabListInterface()->GetActiveTab()->GetBrowserWindowInterface();
+  coordinator().Toggle(browser, /*prevent_close=*/false,
+                       mojom::InvocationSource::kTopChromeButton);
+  coordinator().Show(browser, mojom::InvocationSource::kTopChromeButton);
+
+  EXPECT_FALSE(coordinator().IsAnyPanelShowing());
+  EXPECT_TRUE(coordinator().GetInstances().empty());
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorBrowserTest,

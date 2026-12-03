@@ -145,10 +145,12 @@ class TabStripActionContainer : public views::View,
   void UpdateGlicSecondaryButtonVisibility(bool should_show);
 
   // Update visibility of glic button and action container
-  void UpdateGlicButtonVisibility(bool should_show);
+  void UpdateGlicButtonVisibility();
 
   // Update visibility of separator.
   void UpdateSeparatorVisibility();
+
+  bool should_show_glic_button_ = false;
 
   // The button currently holding the lock to be shown/hidden.
   raw_ptr<TabStripNudgeButton> locked_expansion_button_ = nullptr;

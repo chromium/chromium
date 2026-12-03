@@ -606,7 +606,9 @@ bool GlicInstanceCoordinatorImpl::MaybeInvoke(BrowserWindowInterface* bwi,
 
 void GlicInstanceCoordinatorImpl::Show(BrowserWindowInterface* browser,
                                        mojom::InvocationSource source) {
-  CHECK(GlicEnabling::ShouldShowGlicButton(profile_));
+  if (!GlicEnabling::ShouldShowGlicButton(profile_)) {
+    return;
+  }
 
   if (IsAnyBrowserLockedFullscreen()) {
     return;
@@ -717,7 +719,9 @@ bool GlicInstanceCoordinatorImpl::WouldToggleClose(
 void GlicInstanceCoordinatorImpl::Toggle(BrowserWindowInterface* browser,
                                          bool prevent_close,
                                          mojom::InvocationSource source) {
-  CHECK(GlicEnabling::ShouldShowGlicButton(profile_));
+  if (!GlicEnabling::ShouldShowGlicButton(profile_)) {
+    return;
+  }
 
   if (MaybeInvoke(browser, source)) {
     return;

@@ -620,6 +620,14 @@ IN_PROC_BROWSER_TEST_P(ToolbarViewGlicAvatarCrashTest,
   // already parented to `toolbar_view` must remain a no-op on child ordering.
   toolbar_view->FinalizeHideGlicSecondaryButton();
   expect_expected_slot();
+
+  // Showing the secondary button while the Glic button is hidden must not
+  // un-hide the Glic button or its container.
+  toolbar_view->SetGlicShowState(false);
+  ASSERT_FALSE(glic_button->GetVisible());
+  toolbar_view->ShowGlicSecondaryButton();
+  EXPECT_FALSE(glic_button->GetVisible());
+  EXPECT_FALSE(secondary_button->parent()->GetVisible());
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

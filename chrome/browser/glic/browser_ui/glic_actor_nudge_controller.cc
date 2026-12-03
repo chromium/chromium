@@ -11,6 +11,7 @@
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_delegate.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/service/legacy_glic_activity_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -68,7 +69,8 @@ void GlicActorNudgeController::OnStateUpdate(
     bool show_bubble,
     ActorTaskNudgeState actor_task_nudge_state) {
   auto* manager = LegacyGlicActivityManager::Get(profile_);
-  if (!manager || manager->actor_task_list_bubble_rows().empty()) {
+  if (!manager || manager->actor_task_list_bubble_rows().empty() ||
+      !GlicEnabling::ShouldShowGlicButton(profile_)) {
     HideGlicSecondaryButton();
     CloseBubble();
     return;

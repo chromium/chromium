@@ -23,6 +23,7 @@
 #include "chrome/browser/glic/suggestions/contextual_cueing_features.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/optimization_guide/browser_test_util.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -36,6 +37,8 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/optimization_guide/core/feature_registry/feature_registration.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -450,4 +453,37 @@ IN_PROC_BROWSER_TEST_F(TabStripActionContainerBrowserTest,
             0);
   EXPECT_EQ(0, user_action_tester.GetActionCount(
                    "Actor.Ui.TaskNudge.NeedsAttention.Click"));
+}
+
+// Regression test for crbug.com/592656530: showing the secondary actor button
+// while Glic is disallowed must not un-hide the primary Glic button, and
+// clicking it must not crash in GlicInstanceCoordinatorImpl::Toggle.
+IN_PROC_BROWSER_TEST_F(TabStripActionContainerBrowserTest,
+                       SecondaryButtonDoesNotUnhideOrCrashWhenGlicDisallowed) {
+  ASSERT_TRUE(
+      glic::GlicEnabling::ShouldShowGlicButton(browser()->GetProfile()));
+  EXPECT_TRUE(GlicNudgeButton()->GetVisible());
+
+  // Disable Glic via policy so ShouldShowGlicButton() becomes false.
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  ASSERT_FALSE(
+      glic::GlicEnabling::ShouldShowGlicButton(browser()->GetProfile()));
+  EXPECT_FALSE(GlicNudgeButton()->GetVisible());
+
+  // Showing the secondary button (e.g. from an actor task update) must not
+  // re-show the primary Glic button.
+  tab_strip_action_container()->ShowGlicSecondaryButton();
+  EXPECT_FALSE(GlicNudgeButton()->GetVisible());
+  EXPECT_FALSE(GlicActorButtonContainer()->GetVisible());
+
+  // Clicking the button while Glic is disallowed must safely no-op rather than
+  // hitting a CHECK in GlicInstanceCoordinatorImpl::Toggle().
+  OnButtonClicked(GlicNudgeButton());
+  auto* const glic_keyed_service =
+      glic::GlicKeyedServiceFactory::GetGlicKeyedService(
+          browser()->GetProfile());
+  EXPECT_FALSE(glic_keyed_service->instance_coordinator().IsAnyPanelShowing());
 }

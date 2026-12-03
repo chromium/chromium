@@ -35,6 +35,7 @@
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "content/public/test/browser_task_environment.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -232,6 +233,9 @@ class GlicButtonControllerTest : public testing::Test {
   base::HistogramTester& histograms() { return *histograms_; }
 
   Profile* profile() { return profile_; }
+  signin::IdentityTestEnvironment* identity_test_env() {
+    return identity_test_env_adaptor_->identity_test_env();
+  }
   MockGlicKeyedServiceForButtonController* glic_keyed_service() {
     return mock_glic_service_.get();
   }
@@ -338,6 +342,40 @@ TEST_F(GlicButtonControllerTest, FromBrowserWindowInterface) {
   EXPECT_EQ(GlicButtonController::From(browser_window_interface()),
             controller());
   EXPECT_EQ(GlicButtonController::From(nullptr), nullptr);
+}
+
+TEST_F(GlicButtonControllerTest, AnchoredProfileLosingConsentHidesButton) {
+  base::test::ScopedFeatureList anchored_feature;
+  anchored_feature.InitAndEnableFeature(
+      features::kGlicAnchorEntryPointForOnboardedUsers);
+
+  // Make the primary account incapable, but mark FRE completed so the button
+  // remains anchored (ShouldShowGlicButton() == true).
+  AccountInfo account_info =
+      identity_test_env()
+          ->identity_manager()
+          ->FindExtendedAccountInfoByAccountId(
+              identity_test_env()->identity_manager()->GetPrimaryAccountId(
+                  signin::ConsentLevel::kSignin));
+  AccountCapabilitiesTestMutator mutator(&account_info);
+  mutator.set_can_use_model_execution_features(false);
+  mutator.set_can_use_gemini_in_chrome(false);
+  identity_test_env()->UpdateAccountInfoForAccount(account_info);
+
+  PrefService* prefs = profile()->GetPrefs();
+  prefs->SetInteger(glic::prefs::kGlicCompletedFre,
+                    static_cast<int>(glic::prefs::FreStatus::kCompleted));
+  ASSERT_FALSE(GlicEnabling::IsEnabledForProfile(profile()));
+  ASSERT_TRUE(GlicEnabling::ShouldShowGlicButton(profile()));
+  EXPECT_TRUE(tab_strip_controller_delegate()->show_state());
+  EXPECT_TRUE(toolbar_controller_delegate()->show_state());
+
+  // Losing FRE consent removes the anchor override, so the button must hide.
+  prefs->SetInteger(glic::prefs::kGlicCompletedFre,
+                    static_cast<int>(glic::prefs::FreStatus::kNotStarted));
+  ASSERT_FALSE(GlicEnabling::ShouldShowGlicButton(profile()));
+  EXPECT_FALSE(tab_strip_controller_delegate()->show_state());
+  EXPECT_FALSE(toolbar_controller_delegate()->show_state());
 }
 
 }  // namespace glic

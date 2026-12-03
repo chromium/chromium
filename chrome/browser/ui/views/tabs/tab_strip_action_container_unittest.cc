@@ -19,6 +19,7 @@
 #include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_ui_state.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
@@ -37,6 +38,8 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/optimization_guide/core/feature_registry/feature_registration.h"
+#include "components/prefs/pref_service.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/web_contents.h"
@@ -1466,3 +1469,25 @@ TEST_F(TabStripActionContainerTest, SeparatorVisibilityFollowsGlicButton) {
       tab_strip_action_container_->GetSeparatorForTesting()->GetVisible());
 }
 #endif  // !BUILDFLAG(IS_MAC)
+
+TEST_F(TabStripActionContainerTest,
+       ShowGlicSecondaryButtonDoesNotUnhideDisallowedGlicButton) {
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  auto* glic_button = tab_strip_action_container_->GetGlicButtonForTesting();
+  ASSERT_TRUE(glic_button);
+
+  Profile* profile = GetProfile(/*use_otr_profile=*/false);
+  profile->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  ASSERT_FALSE(glic::GlicEnabling::ShouldShowGlicButton(profile));
+  EXPECT_FALSE(glic_button->GetVisible());
+  EXPECT_FALSE(
+      tab_strip_action_container_->glic_actor_button_container()->GetVisible());
+
+  tab_strip_action_container_->ShowGlicSecondaryButton();
+  EXPECT_FALSE(glic_button->GetVisible());
+  EXPECT_FALSE(
+      tab_strip_action_container_->glic_actor_button_container()->GetVisible());
+}
