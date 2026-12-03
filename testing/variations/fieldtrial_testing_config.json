@@ -21010,6 +21010,21 @@
             ]
         }
     ],
+    "V8CppGCDecommitFreeMemory": [
+        {
+            "platforms": [
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "V8Flag_cppgc_decommit_free_memory"
+                    ]
+                }
+            ]
+        }
+    ],
     "V8FastNullProtoLiterals": [
         {
             "platforms": [
