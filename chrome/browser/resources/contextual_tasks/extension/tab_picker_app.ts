@@ -380,17 +380,6 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
         });
   }
 
-  protected getRecentTabsSuffix_(): string {
-    const hasI18n = loadTimeData.isInitialized();
-    return (hasI18n && this.i18nExists('recentTabsSuffix') &&
-            this.i18n('recentTabsSuffix')) ||
-        'Recent';
-  }
-
-  protected isRecentTab_(tabId: number): boolean {
-    return tabId === this.recentTabId;
-  }
-
   protected isTabSelected_(tab: TabInfo): boolean {
     return this.selectedTabs.some(t => t.tabId === tab.tabId);
   }

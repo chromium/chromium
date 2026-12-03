@@ -278,40 +278,6 @@ composebox-favicon-group {
   outline-offset: -2px;
 }
 
-.tab-title-group {
-  align-items: center;
-  display: flex;
-  flex: 1 1 auto;
-  gap: 4px;
-  min-width: 0;
-}
-
-.tab-title-group .tab-title {
-  min-width: 0;
-}
-
-.recent-tabs-suffix {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  font-family: var(--tab-picker-font-family);
-  font-size: 12px;
-  font-weight: 400;
-  height: 20px;
-  justify-content: flex-end;
-  line-height: var(--cr-composebox-context-menu-line-height, 18px);
-  white-space: nowrap;
-  width: 72px;
-}
-
-.dropdown-item:not([disabled]) .recent-tabs-suffix {
-  color: var(--tab-picker-item-color);
-}
-
-.dropdown-item[disabled] .recent-tabs-suffix {
-  color: var(--tab-picker-disabled-text-color);
-}
-
 .share-tabs-check {
   --iron-icon-height: 16px;
   --iron-icon-width: 16px;
