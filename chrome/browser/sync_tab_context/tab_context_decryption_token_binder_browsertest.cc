@@ -31,6 +31,7 @@
 #include "components/sync_tab_context/fake_tab_context_sync_service.h"
 #include "components/sync_tab_context/http_rpc_constants.h"
 #include "components/sync_tab_context/tab_context_sync_service.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/security_principal.h"
@@ -42,6 +43,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_mock_cert_verifier.h"
+#include "content/public/test/prerender_test_util.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/default_handlers.h"
@@ -141,6 +143,18 @@ class TabContextDecryptionTokenBinderBrowserTest : public InProcessBrowserTest {
 
   content::WebContents* GetActiveWebContents() {
     return browser()->GetTabStripModel()->GetActiveWebContents();
+  }
+
+  void ExpectRemoteServesValidToken(
+      mojo::AssociatedRemote<chrome::mojom::TabContextDecryptionTokenExtension>&
+          remote,
+      const sync_tab_context::ContainerId& container_id) {
+    base::test::TestFuture<const std::optional<std::vector<uint8_t>>&> future;
+    remote->GetContainerDecryptionToken(primary_gaia_id_, container_id.value(),
+                                        future.GetCallback());
+    ASSERT_TRUE(future.Get().has_value());
+    const std::string token(future.Get()->begin(), future.Get()->end());
+    EXPECT_TRUE(GetService()->IsValidToken(container_id, token));
   }
 
   bool IsApiDefined(content::WebContents* web_contents) {
@@ -293,12 +307,39 @@ IN_PROC_BROWSER_TEST_F(TabContextDecryptionTokenBinderBrowserTest,
       remote.BindNewEndpointAndPassDedicatedReceiver(),
       GetActiveWebContents()->GetPrimaryMainFrame());
 
-  base::test::TestFuture<const std::optional<std::vector<uint8_t>>&> future;
-  remote->GetContainerDecryptionToken(primary_gaia_id_, container_id.value(),
-                                      future.GetCallback());
-  ASSERT_TRUE(future.Get().has_value());
-  const std::string token(future.Get()->begin(), future.Get()->end());
-  EXPECT_TRUE(GetService()->IsValidToken(container_id, token));
+  ExpectRemoteServesValidToken(remote, container_id);
+}
+
+IN_PROC_BROWSER_TEST_F(TabContextDecryptionTokenBinderBrowserTest,
+                       BinderReplacesExistingReceiverOnRebind) {
+  const GURL url = https_server_.GetURL("chromestorage.goog", "/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  content::RenderFrameHost* const rfh =
+      GetActiveWebContents()->GetPrimaryMainFrame();
+  const sync_tab_context::ContainerId container_id =
+      CHECK_DEREF(GetService()->CreateContainer());
+
+  mojo::AssociatedRemote<chrome::mojom::TabContextDecryptionTokenExtension>
+      first_remote;
+  auto first_receiver = first_remote.BindNewEndpointAndPassDedicatedReceiver();
+  base::test::TestFuture<void> first_disconnected;
+  first_remote.set_disconnect_handler(first_disconnected.GetCallback());
+  sync_tab_context::BindTabContextDecryptionTokenExtension(
+      std::move(first_receiver), rfh);
+
+  // Verify the initial receiver is actively bound before replacing it.
+  ExpectRemoteServesValidToken(first_remote, container_id);
+
+  mojo::AssociatedRemote<chrome::mojom::TabContextDecryptionTokenExtension>
+      second_remote;
+  sync_tab_context::BindTabContextDecryptionTokenExtension(
+      second_remote.BindNewEndpointAndPassDedicatedReceiver(), rfh);
+
+  EXPECT_TRUE(first_disconnected.Wait());
+  EXPECT_FALSE(first_remote.is_connected());
+
+  ExpectRemoteServesValidToken(second_remote, container_id);
 }
 
 IN_PROC_BROWSER_TEST_F(TabContextDecryptionTokenBinderBrowserTest,
@@ -367,6 +408,60 @@ IN_PROC_BROWSER_TEST_F(TabContextDecryptionTokenBinderUnisolatedBrowserTest,
   ASSERT_FALSE(rfh->GetSiteInstance()->RequiresDedicatedProcess());
 
   ExpectBinderDropsReceiver(rfh);
+}
+
+class TabContextDecryptionTokenBinderPrerenderBrowserTest
+    : public TabContextDecryptionTokenBinderBrowserTest {
+ public:
+  TabContextDecryptionTokenBinderPrerenderBrowserTest()
+      : prerender_helper_(base::BindRepeating(
+            &TabContextDecryptionTokenBinderPrerenderBrowserTest::
+                GetActiveWebContents,
+            base::Unretained(this))) {}
+
+  void SetUp() override {
+    prerender_helper_.RegisterServerRequestMonitor(&https_server_);
+    TabContextDecryptionTokenBinderBrowserTest::SetUp();
+  }
+
+ protected:
+  content::test::PrerenderTestHelper prerender_helper_;
+};
+
+IN_PROC_BROWSER_TEST_F(TabContextDecryptionTokenBinderPrerenderBrowserTest,
+                       BinderDropsReceiverOnNonPrimaryPrerenderPage) {
+  const GURL initial_url =
+      https_server_.GetURL("chromestorage.goog", "/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), initial_url));
+
+  const GURL prerender_url =
+      https_server_.GetURL("chromestorage.goog", "/empty.html?prerender");
+  const content::PrerenderHostId host_id =
+      prerender_helper_.AddPrerender(prerender_url);
+  content::RenderFrameHost* const prerender_rfh =
+      prerender_helper_.GetPrerenderedMainFrameHost(host_id);
+  ASSERT_TRUE(prerender_rfh);
+  ASSERT_TRUE(prerender_rfh->IsRenderFrameLive());
+  ASSERT_FALSE(prerender_rfh->IsErrorDocument());
+  ASSERT_EQ(prerender_rfh->GetLastCommittedOrigin(),
+            url::Origin::Create(prerender_url));
+  ASSERT_TRUE(prerender_rfh->GetSiteInstance()->RequiresDedicatedProcess());
+  ASSERT_FALSE(prerender_rfh->GetPage().IsPrimary());
+
+  ExpectBinderDropsReceiver(prerender_rfh);
+
+  // Activating the prerendered page promotes it to primary and allows binding.
+  prerender_helper_.NavigatePrimaryPage(prerender_url);
+  ASSERT_EQ(GetActiveWebContents()->GetPrimaryMainFrame(), prerender_rfh);
+  ASSERT_TRUE(prerender_rfh->GetPage().IsPrimary());
+
+  const sync_tab_context::ContainerId container_id =
+      CHECK_DEREF(GetService()->CreateContainer());
+  mojo::AssociatedRemote<chrome::mojom::TabContextDecryptionTokenExtension>
+      remote;
+  sync_tab_context::BindTabContextDecryptionTokenExtension(
+      remote.BindNewEndpointAndPassDedicatedReceiver(), prerender_rfh);
+  ExpectRemoteServesValidToken(remote, container_id);
 }
 
 }  // namespace

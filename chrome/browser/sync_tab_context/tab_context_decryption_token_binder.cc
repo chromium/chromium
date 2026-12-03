@@ -22,12 +22,12 @@
 #include "components/sync_tab_context/http_rpc_constants.h"
 #include "components/sync_tab_context/tab_context_sync_service.h"
 #include "content/public/browser/document_user_data.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
-#include "content/public/browser/render_frame_host_receiver_set.h"
 #include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_instance.h"
-#include "content/public/browser/web_contents.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "url/origin.h"
 
 namespace sync_tab_context {
@@ -40,7 +40,7 @@ bool ShouldExposeTabContextPrivateApi(content::RenderFrameHost* rfh) {
   }
 
   if (!rfh || !rfh->IsActive() || !rfh->IsRenderFrameLive() ||
-      rfh->IsErrorDocument() || rfh->IsNestedWithinFencedFrame()) {
+      rfh->IsErrorDocument() || !rfh->GetPage().IsPrimary()) {
     return false;
   }
 
@@ -69,9 +69,9 @@ class DecryptionTokenApi
 
   void BindReceiver(
       mojo::PendingAssociatedReceiver<
-          chrome::mojom::TabContextDecryptionTokenExtension> receiver,
-      content::RenderFrameHost* rfh) {
-    receivers_.Bind(rfh, std::move(receiver));
+          chrome::mojom::TabContextDecryptionTokenExtension> receiver) {
+    receiver_.reset();
+    receiver_.Bind(std::move(receiver));
   }
 
   // chrome::mojom::TabContextDecryptionTokenExtension:
@@ -84,15 +84,15 @@ class DecryptionTokenApi
     // Although binding is restricted to allowed origins, a compromised
     // renderer attempting to send an unauthorized IPC message must be
     // terminated via ReportBadMessage rather than a browser CHECK.
-    if (receivers_.CurrentTargetFrame().GetLastCommittedOrigin() !=
+    if (render_frame_host().GetLastCommittedOrigin() !=
         GetAllowedTabContextOrigin()) {
-      receivers_.ReportBadMessage(
+      receiver_.ReportBadMessage(
           "TabContextDecryptionToken: Unauthorized origin");
       return;
     }
 
-    Profile* const profile = Profile::FromBrowserContext(
-        receivers_.CurrentTargetFrame().GetBrowserContext());
+    Profile* const profile =
+        Profile::FromBrowserContext(render_frame_host().GetBrowserContext());
     if (profile->IsOffTheRecord()) {
       std::move(callback).Run(std::nullopt);
       return;
@@ -121,7 +121,7 @@ class DecryptionTokenApi
     }
 
     if (!container_id.is_valid()) {
-      receivers_.ReportBadMessage(
+      receiver_.ReportBadMessage(
           "TabContextDecryptionToken: Invalid container ID");
       return;
     }
@@ -143,15 +143,13 @@ class DecryptionTokenApi
 
  private:
   explicit DecryptionTokenApi(content::RenderFrameHost* rfh)
-      : DocumentUserData<DecryptionTokenApi>(rfh),
-        receivers_(content::WebContents::FromRenderFrameHost(rfh), this) {}
+      : DocumentUserData<DecryptionTokenApi>(rfh) {}
 
   friend DocumentUserData;
   DOCUMENT_USER_DATA_KEY_DECL();
 
-  content::RenderFrameHostReceiverSet<
-      chrome::mojom::TabContextDecryptionTokenExtension>
-      receivers_;
+  mojo::AssociatedReceiver<chrome::mojom::TabContextDecryptionTokenExtension>
+      receiver_{this};
 };
 
 DOCUMENT_USER_DATA_KEY_IMPL(DecryptionTokenApi);
@@ -167,7 +165,7 @@ void BindTabContextDecryptionTokenExtension(
   }
   DecryptionTokenApi* const api =
       DecryptionTokenApi::GetOrCreateForCurrentDocument(rfh);
-  api->BindReceiver(std::move(receiver), rfh);
+  api->BindReceiver(std::move(receiver));
 }
 
 }  // namespace sync_tab_context
