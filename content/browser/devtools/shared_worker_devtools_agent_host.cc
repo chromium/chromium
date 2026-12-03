@@ -106,7 +106,8 @@ GURL SharedWorkerDevToolsAgentHost::GetURL() {
 }
 
 blink::StorageKey SharedWorkerDevToolsAgentHost::GetStorageKey() const {
-  return instance_.worker_storage_key();
+  return worker_host_ ? worker_host_->GetWorkerStorageKey()
+                      : instance_.worker_storage_key();
 }
 
 bool SharedWorkerDevToolsAgentHost::Activate() {
@@ -242,10 +243,13 @@ SharedWorkerDevToolsAgentHost::CreateNetworkFactoryParamsForDevTools() {
   // TODO(crbug.com/573936235): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
   DCHECK(worker_host_);
+  if (!worker_host_->started()) {
+    return {};
+  }
   return {GetStorageKey().origin(),
-          instance_.DoesRequireCrossSiteRequestForCookies()
+          worker_host_->RequiresCrossSiteRequestForCookies()
               ? net::SiteForCookies()
-              : net::SiteForCookies::FromUrl(GetURL()),
+              : GetStorageKey().ToNetSiteForCookies(),
           worker_host_->CreateNetworkFactoryParamsForSubresources()};
 }
 

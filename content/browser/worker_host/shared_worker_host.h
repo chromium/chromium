@@ -287,7 +287,8 @@ class CONTENT_EXPORT SharedWorkerHost
 
   // Returns true if requests from this worker must use cross-site cookie
   // semantics (null SiteForCookies), including when `GetProcessHost()` is not
-  // permitted to host the creator's origin.
+  // permitted to host the creator's origin or when the worker is CSP-sandboxed
+  // to an opaque origin.
   bool RequiresCrossSiteRequestForCookies() const;
 
   // Returns true when `kSharedWorkerSiteInstanceFromCreatorOrigin` is enabled
@@ -295,6 +296,11 @@ class CONTENT_EXPORT SharedWorkerHost
   // its precursor when opaque).
   bool ShouldRestrictCreatorOriginForProcess() const;
 
+  const url::Origin& GetWorkerRendererOrigin() const;
+
+  void set_file_url_support(bool file_url_support) {
+    file_url_support_ = file_url_support;
+  }
   const base::UnguessableToken& GetReportingSource() const {
     return reporting_source_;
   }
@@ -371,7 +377,6 @@ class CONTENT_EXPORT SharedWorkerHost
   bool HasActiveClients() const;
 
   const url::Origin& GetEffectiveOriginLockForSubresources() const;
-  const url::Origin& GetWorkerRendererOrigin() const;
 
   // blink::mojom::SharedWorkerHost methods:
   void OnConnected(int connection_request_id) override;
@@ -428,6 +433,32 @@ class CONTENT_EXPORT SharedWorkerHost
   // This holds information used to match a shared worker connection request to
   // this shared worker.
   SharedWorkerInstance instance_;
+
+  // True when `kSharedWorkerSiteInstanceFromCreatorOrigin` is enabled and
+  // `GetProcessHost()` is not permitted to host the creator's origin.
+  const bool restrict_creator_origin_for_process_;
+
+  // The storage key of this shared worker. Initialized from
+  // `ComputeRestrictedWorkerStorageKey()` when
+  // `restrict_creator_origin_for_process_` is true or from
+  // `instance_.worker_storage_key()` otherwise, and updated to an opaque
+  // StorageKey in `Start()` if the worker script response includes a CSP
+  // `sandbox` directive without `allow-same-origin`.
+  blink::StorageKey worker_storage_key_;
+
+  // The origin used by this shared worker on the renderer side. Initialized
+  // from `worker_storage_key_.origin()` when
+  // `restrict_creator_origin_for_process_` is true or from
+  // `instance_.renderer_origin()` otherwise, and updated in `Start()` if the
+  // worker is sandboxed with an opaque origin.
+  url::Origin renderer_origin_;
+
+  // True when `Start()` observed a CSP `sandbox` directive without
+  // `allow-same-origin` and `kCSPSandboxedWorkerOpaqueOrigin` is enabled.
+  bool is_csp_sandboxed_to_opaque_origin_ = false;
+
+  bool file_url_support_ = false;
+
   ClientList clients_;
 
   std::vector<network::mojom::ContentSecurityPolicyPtr>
@@ -510,9 +541,11 @@ class CONTENT_EXPORT SharedWorkerHost
   const base::UnguessableToken network_restrictions_id_;
 
   // `kAccessViaAPI` if this worker was created via
-  // `StorageAccessHandle.SharedWorker()`. Sent to the renderer so that the
-  // worker's subresource requests are eligible to use the storage-access grant.
-  const net::StorageAccessApiStatus storage_access_api_status_;
+  // `StorageAccessHandle.SharedWorker()`. Cleared to `kNone` if the worker
+  // script is CSP-sandboxed to an opaque origin. Sent to the renderer so that
+  // the worker's subresource requests are eligible to use the storage-access
+  // grant.
+  net::StorageAccessApiStatus storage_access_api_status_;
 
   std::unique_ptr<network::PermissionsPolicy> permissions_policy_;
 
@@ -524,8 +557,6 @@ class CONTENT_EXPORT SharedWorkerHost
   bool ready_for_inspection_ = false;
   base::OneShotTimer startup_watchdog_timer_;
 #endif  // BUILDFLAG(IS_CHROMEOS)
-
-  const std::optional<blink::StorageKey> restricted_worker_storage_key_;
 
   base::WeakPtrFactory<SharedWorkerHost> weak_factory_{this};
 };

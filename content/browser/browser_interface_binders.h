@@ -55,7 +55,7 @@ void PopulateBinderMap(SharedWorkerHost* host, mojo::BinderMap* map);
 void PopulateBinderMapWithContext(
     SharedWorkerHost* host,
     mojo::BinderMapWithContext<const url::Origin&>* map);
-url::Origin GetContextForHost(SharedWorkerHost* host);
+const url::Origin& GetContextForHost(SharedWorkerHost* host);
 
 // Registers the handlers for interfaces requested by service workers.
 void PopulateBinderMap(ServiceWorkerHost* host, mojo::BinderMap* map);

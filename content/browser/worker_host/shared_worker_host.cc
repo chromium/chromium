@@ -240,6 +240,18 @@ SharedWorkerHost::SharedWorkerHost(
     : service_(service),
       token_(blink::SharedWorkerToken()),
       instance_(instance),
+      restrict_creator_origin_for_process_(
+          ComputeShouldRestrictCreatorOriginForProcess(
+              instance_,
+              site_instance->GetProcess())),
+      worker_storage_key_(
+          restrict_creator_origin_for_process_
+              ? ComputeRestrictedWorkerStorageKey(instance_,
+                                                  site_instance->GetProcess())
+              : instance_.worker_storage_key()),
+      renderer_origin_(restrict_creator_origin_for_process_
+                           ? worker_storage_key_.origin()
+                           : instance_.renderer_origin()),
       content_security_policies_(std::move(content_security_policies)),
       site_instance_(std::move(site_instance)),
       scoped_process_host_ref_(
@@ -256,18 +268,16 @@ SharedWorkerHost::SharedWorkerHost(
       creator_cos_scope_ceiling_(std::move(creator_cos_scope_ceiling)),
       creator_document_(std::move(creator_document)),
       network_restrictions_id_(base::UnguessableToken::Create()),
-      storage_access_api_status_(storage_access_api_status),
-      restricted_worker_storage_key_(
-          ComputeShouldRestrictCreatorOriginForProcess(
-              instance_,
-              site_instance_->GetProcess())
-              ? std::make_optional(ComputeRestrictedWorkerStorageKey(
-                    instance_,
-                    site_instance_->GetProcess()))
-              : std::nullopt) {
+      storage_access_api_status_(storage_access_api_status) {
   CHECK(GetProcessHost(), base::NotFatalUntil::M160);
   CHECK(GetProcessHost()->IsInitializedAndNotDead(), base::NotFatalUntil::M160);
   CHECK(creator_policy_container_host_);
+
+  if (base::FeatureList::IsEnabled(
+          blink::features::kCSPSandboxedWorkerOpaqueOrigin) &&
+      (worker_storage_key_.origin().opaque() || renderer_origin_.opaque())) {
+    storage_access_api_status_ = net::StorageAccessApiStatus::kNone;
+  }
 
   GetProcessHost()->AddObserver(this);
 
@@ -370,6 +380,30 @@ void SharedWorkerHost::Start(
   // https://html.spec.whatwg.org/C/#initialize-worker-policy-container
   worker_client_security_state_ = network::mojom::ClientSecurityState::New();
   scoped_refptr<PolicyContainerHost> policy_container_host;
+  const bool had_initial_opaque_storage_key =
+      worker_storage_key_.origin().opaque();
+  bool did_update_storage_key_for_csp_sandbox = false;
+  const auto maybe_update_for_csp_sandbox =
+      [this, &did_update_storage_key_for_csp_sandbox](
+          const PolicyContainerHost* policy_container) {
+        // A worker sandboxed without `allow-same-origin` has an opaque origin.
+        // Update the browser-side worker storage key and renderer origin to
+        // match.
+        if (!policy_container ||
+            !IsSandboxedToOpaqueOrigin(policy_container->policies())) {
+          return;
+        }
+        if (base::FeatureList::IsEnabled(
+                blink::features::kCSPSandboxedWorkerOpaqueOrigin)) {
+          is_csp_sandboxed_to_opaque_origin_ = true;
+          storage_access_api_status_ = net::StorageAccessApiStatus::kNone;
+          if (!worker_storage_key_.origin().opaque()) {
+            worker_storage_key_ = DeriveOpaqueStorageKey(worker_storage_key_);
+            renderer_origin_ = worker_storage_key_.origin();
+            did_update_storage_key_for_csp_sandbox = true;
+          }
+        }
+      };
 
   if (result.final_response_url.SchemeIsLocal()) {
     // TODO(crbug.com/40053797): Inherit from the file creator instead
@@ -378,6 +412,7 @@ void SharedWorkerHost::Start(
         DeriveClientSecurityState(creator_policy_container_host_->policies(),
                                   LocalNetworkAccessRequestContext::kWorker);
     policy_container_host = creator_policy_container_host_;
+    maybe_update_for_csp_sandbox(policy_container_host.get());
   } else {
     CHECK(result.main_script_load_params->response_head);
 
@@ -405,9 +440,12 @@ void SharedWorkerHost::Start(
     worker_client_security_state_ = DeriveClientSecurityState(
         policies, LocalNetworkAccessRequestContext::kWorker);
 
+    policy_container_host =
+        base::MakeRefCounted<PolicyContainerHost>(std::move(policies));
+    maybe_update_for_csp_sandbox(policy_container_host.get());
+
     // Check for policy overrides on LNA. For shared workers, we apply
-    // policy overrides based on the worker_storage_key().origin() when the
-    // shared worker was started.
+    // policy overrides based on the worker's effective origin.
     // TODO(crbug.com/452389539): Centralize these policy overrides.
     BrowserContext* context = GetProcessHost()->GetBrowserContext();
     url::Origin origin = GetWorkerStorageKey().origin();
@@ -418,9 +456,6 @@ void SharedWorkerHost::Start(
         OverrideLocalNetworkAccessPolicy(
             worker_client_security_state_->local_network_access_request_policy,
             policy_override);
-
-    policy_container_host =
-        base::MakeRefCounted<PolicyContainerHost>(std::move(policies));
 
     if (result.main_script_load_params->response_head->parsed_headers) {
       worker_client_security_state_->cross_origin_embedder_policy =
@@ -503,6 +538,18 @@ void SharedWorkerHost::Start(
     broker_receiver_.Bind(std::move(broker_receiver));
   }
 
+  if (did_update_storage_key_for_csp_sandbox) {
+    auto* storage_partition = GetStoragePartitionImpl();
+    result.subresource_loader_factories =
+        WorkerScriptFetcher::CreateFactoryBundle(
+            WorkerScriptFetcher::LoaderType::kSubResource,
+            GetProcessHost()->GetDeprecatedID(), storage_partition,
+            site_instance_->GetPartitionDomain(storage_partition),
+            file_url_support_, /*filesystem_url_support=*/false,
+            /*creator_render_frame_host=*/nullptr, worker_storage_key_,
+            network::mojom::RequestDestination::kSharedWorker);
+  }
+
   // Set the default factory to the bundle for subresource loading to pass to
   // the renderer.
   bool bypass_redirect_checks = false;
@@ -520,16 +567,18 @@ void SharedWorkerHost::Start(
       IsSandboxedToOpaqueOrigin(policy_container_host->policies());
   const bool restrict_creator_origin = ShouldRestrictCreatorOriginForProcess();
   const bool has_opaque_storage_key = GetWorkerStorageKey().origin().opaque();
-  if (is_csp_sandboxed || has_opaque_storage_key || restrict_creator_origin) {
+  if ((is_csp_sandboxed || has_opaque_storage_key || restrict_creator_origin) &&
+      result.main_script_load_params->response_head) {
     result.main_script_load_params->response_head
         ->cache_storage_side_data_writer.reset();
   }
   // An opaque-origin worker is not eligible to use service workers (mirroring
-  // `NavigationRequest::CommitNavigation()`). For an opaque StorageKey the
-  // interceptor never created a ServiceWorkerClient, so dropping the handle is
-  // unconditional; only the CSP-sandbox-derived drop is web-observable and
-  // guarded by the kill switch.
-  if (has_opaque_storage_key || restrict_creator_origin ||
+  // `NavigationRequest::CommitNavigation()`). For a worker that already had an
+  // opaque StorageKey before script load (or whose creator origin is
+  // restricted for this process), the interceptor never created a
+  // ServiceWorkerClient, so dropping the handle is unconditional; only the
+  // CSP-sandbox-derived drop is web-observable and guarded by the kill switch.
+  if (had_initial_opaque_storage_key || restrict_creator_origin ||
       (is_csp_sandboxed &&
        base::FeatureList::IsEnabled(
            features::kServiceWorkerDropHandleForCSPSandboxedWorker))) {
@@ -633,7 +682,10 @@ SharedWorkerHost::CreateNetworkFactoryForSubresources(
   network::mojom::URLLoaderFactoryParamsPtr factory_params =
       CreateNetworkFactoryParamsForSubresources();
   net::IsolationInfo isolation_info = factory_params->isolation_info;
-  url::Origin origin = url::Origin::Create(instance_.url());
+  url::Origin origin = base::FeatureList::IsEnabled(
+                           blink::features::kCSPSandboxedWorkerOpaqueOrigin)
+                           ? GetWorkerStorageKey().origin()
+                           : url::Origin::Create(instance_.url());
 
   return url_loader_factory::CreatePendingRemote(
       ContentBrowserClient::URLLoaderFactoryType::kWorkerSubResource,
@@ -671,6 +723,11 @@ SharedWorkerHost::CreateNetworkFactoryParamsForSubresources() {
     dip_reporter_->Clone(dip_reporter.InitWithNewPipeAndPassReceiver());
   }
 
+  const url::Origin worker_origin =
+      base::FeatureList::IsEnabled(
+          blink::features::kCSPSandboxedWorkerOpaqueOrigin)
+          ? GetWorkerRendererOrigin()
+          : origin_lock;
   network::mojom::URLLoaderFactoryParamsPtr factory_params =
       URLLoaderFactoryParamsHelper::CreateForWorker(
           GetProcessHost(), origin_lock,
@@ -679,7 +736,7 @@ SharedWorkerHost::CreateNetworkFactoryParamsForSubresources() {
           GetStoragePartitionImpl()
               ->CreateURLLoaderNetworkObserverForServiceOrSharedWorker(
                   ToOriginatingProcessId(GetProcessHost()->GetID()),
-                  origin_lock, GetWorkerStorageKey()),
+                  worker_origin, GetWorkerStorageKey()),
           /*devtools_observer=*/mojo::NullRemote(),
           mojo::Clone(worker_client_security_state_), network_restrictions_id_,
           /*debug_tag=*/
@@ -871,7 +928,7 @@ net::IsolationInfo SharedWorkerHost::ComputeIsolationInfoForNetworkRequest(
 
 bool SharedWorkerHost::ShouldRestrictCreatorOriginForProcess() const {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
-  return restricted_worker_storage_key_.has_value();
+  return restrict_creator_origin_for_process_;
 }
 
 const url::Origin& SharedWorkerHost::GetEffectiveOriginLockForSubresources()
@@ -882,14 +939,13 @@ const url::Origin& SharedWorkerHost::GetEffectiveOriginLockForSubresources()
 }
 
 const url::Origin& SharedWorkerHost::GetWorkerRendererOrigin() const {
-  return ShouldRestrictCreatorOriginForProcess()
-             ? GetWorkerStorageKey().origin()
-             : instance_.renderer_origin();
+  return renderer_origin_;
 }
 
 bool SharedWorkerHost::RequiresCrossSiteRequestForCookies() const {
   return instance_.DoesRequireCrossSiteRequestForCookies() ||
-         ShouldRestrictCreatorOriginForProcess();
+         ShouldRestrictCreatorOriginForProcess() ||
+         is_csp_sandboxed_to_opaque_origin_;
 }
 
 void SharedWorkerHost::BindCacheStorage(
@@ -1242,10 +1298,7 @@ net::NetworkAnonymizationKey SharedWorkerHost::GetNetworkAnonymizationKey()
 }
 
 const blink::StorageKey& SharedWorkerHost::GetWorkerStorageKey() const {
-  if (restricted_worker_storage_key_.has_value()) {
-    return *restricted_worker_storage_key_;
-  }
-  return instance().worker_storage_key();
+  return worker_storage_key_;
 }
 
 bool SharedWorkerHost::IsFeatureEnabled(

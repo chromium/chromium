@@ -48,6 +48,7 @@
 #include "services/network/public/mojom/tcp_socket.mojom.h"
 #include "services/network/public/mojom/udp_socket.mojom.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/direct_sockets/direct_sockets.mojom.h"
 
@@ -249,48 +250,48 @@ void RequestPrivateNetworkAccess(
               return;
             }
 
-              rfh->GetBrowserContext()
-                  ->GetPermissionController()
-                  ->RequestPermissionsFromCurrentDocument(
-                      rfh,
-                      content::PermissionRequestDescription(
-                          content::PermissionDescriptorUtil::
-                              CreatePermissionDescriptorForPermissionTypes(
-                                  required_permissions),
-                          /*user_gesture=*/true),
-                      base::BindOnce([](const std::vector<
-                                         content::PermissionResult>&
-                                            permission_results) {
-                        return std::all_of(
-                            permission_results.begin(),
-                            permission_results.end(),
-                            [](const content::PermissionResult&
-                                   permission_result) {
-                              return permission_result.status ==
-                                     blink::mojom::PermissionStatus::GRANTED;
-                            });
-                      }).Then(std::move(callback)));
+            rfh->GetBrowserContext()
+                ->GetPermissionController()
+                ->RequestPermissionsFromCurrentDocument(
+                    rfh,
+                    content::PermissionRequestDescription(
+                        content::PermissionDescriptorUtil::
+                            CreatePermissionDescriptorForPermissionTypes(
+                                required_permissions),
+                        /*user_gesture=*/true),
+                    base::BindOnce(
+                        [](const std::vector<content::PermissionResult>&
+                               permission_results) {
+                          return std::all_of(
+                              permission_results.begin(),
+                              permission_results.end(),
+                              [](const content::PermissionResult&
+                                     permission_result) {
+                                return permission_result.status ==
+                                       blink::mojom::PermissionStatus::GRANTED;
+                              });
+                        })
+                        .Then(std::move(callback)));
           },
           [&](base::WeakPtr<SharedWorkerHost> shared_worker) {
-
-              std::move(callback).Run(
-                  /*access_allowed=*/shared_worker &&
-                  ArePermissionTypesAllowedForWorker(
-                      shared_worker->GetProcessHost(),
-                      // Use the worker's own origin for permission checks. This
-                      // ensures that data: URL workers, which have opaque
-                      // origins, are denied sensitive permissions.
-                      shared_worker->instance().worker_storage_key().origin(),
-                      std::move(required_permissions)));
+            std::move(callback).Run(
+                /*access_allowed=*/shared_worker &&
+                ArePermissionTypesAllowedForWorker(
+                    shared_worker->GetProcessHost(),
+                    // Use the worker's own origin for permission checks. This
+                    // ensures that data: URL and CSP-sandboxed workers, which
+                    // have opaque origins, are denied sensitive permissions.
+                    shared_worker->GetWorkerRendererOrigin(),
+                    std::move(required_permissions)));
           },
           [&](base::WeakPtr<ServiceWorkerVersion> service_worker) {
-              std::move(callback).Run(
-                  /*access_allowed=*/service_worker &&
-                  ArePermissionTypesAllowedForWorker(
-                      content::RenderProcessHost::FromID(
-                          service_worker->embedded_worker()->process_id()),
-                      service_worker->key().origin(),
-                      std::move(required_permissions)));
+            std::move(callback).Run(
+                /*access_allowed=*/service_worker &&
+                ArePermissionTypesAllowedForWorker(
+                    content::RenderProcessHost::FromID(
+                        service_worker->embedded_worker()->process_id()),
+                    service_worker->key().origin(),
+                    std::move(required_permissions)));
           }},
       context);
 }
@@ -442,6 +443,13 @@ void DirectSocketsServiceImpl::CreateForSharedWorker(
   if (!IsIsolatedContext(shared_worker.GetProcessHost())) {
     mojo::ReportBadMessage(
         "SharedWorker is not sufficiently isolated to use Direct Sockets.");
+    return;
+  }
+  if (base::FeatureList::IsEnabled(
+          blink::features::kCSPSandboxedWorkerOpaqueOrigin) &&
+      shared_worker.GetWorkerRendererOrigin().opaque()) {
+    mojo::ReportBadMessage(
+        "Direct Sockets is not allowed for opaque-origin shared workers.");
     return;
   }
   // TODO(crbug.com/393539884): Figure out the appropriate checks wrt

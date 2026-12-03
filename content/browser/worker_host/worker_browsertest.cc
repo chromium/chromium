@@ -305,14 +305,24 @@ std::unique_ptr<net::test_server::HttpResponse> ServeCSPSandboxedWorkerScript(
         ws.onmessage = e => { ws.close(); r(JSON.parse(e.data)); };
         ws.onerror = () => r({error: 'ws-error'});
       }) : null;
+      const notificationPermission =
+          params.checkPerm && 'permissions' in navigator
+              ? (await navigator.permissions.query({name: 'notifications'}))
+                    .state
+              : null;
       reply({
         workerOrigin: self.origin,
         blobText,
         nestedResult,
         wsHeaders,
+        notificationPermission,
       });
     };
     self.onmessage = e => runChecks(e.data, d => self.postMessage(d));
+    self.onconnect = e => {
+      const port = e.ports[0];
+      port.onmessage = m => runChecks(m.data, d => port.postMessage(d));
+    };
   )");
   return response;
 }
@@ -540,13 +550,21 @@ class WorkerTest : public ContentBrowserTest {
           wsUrl: $3,
           fetchUrl: $4,
           channelName: channel,
-          checkBlobFetch: $5,
+          checkBlobFetch: $1 === 'shared' || $5,
+          checkPerm: $1 === 'shared',
         };
         const data = await new Promise(async (resolve, reject) => {
-          const w = new Worker($2);
-          w.onmessage = e => resolve(e.data);
-          w.onerror = () => reject('dedicated-worker-error');
-          w.postMessage(msg);
+          if ($1 === 'dedicated') {
+            const w = new Worker($2);
+            w.onmessage = e => resolve(e.data);
+            w.onerror = () => reject('dedicated-worker-error');
+            w.postMessage(msg);
+          } else {
+            const w = new SharedWorker($2);
+            w.port.onmessage = e => resolve(e.data);
+            w.onerror = () => reject('shared-worker-error');
+            w.port.postMessage(msg);
+          }
         });
         await bcDone;
         bc.close();
@@ -1961,12 +1979,15 @@ IN_PROC_BROWSER_TEST_F(
   GrantPermission(subframe_url, top_url,
                   blink::PermissionType::STORAGE_ACCESS_GRANT);
 
-  // Monitor the subresource requests made by the two workers.
+  // Monitor the subresource requests made by the workers.
   const GURL sandboxed_mod_url =
       ssl_server()->GetURL("a.test", "/workers/empty.js?saa-sandboxed");
   const GURL same_origin_mod_url =
       ssl_server()->GetURL("a.test", "/workers/empty.js?saa-allow-same-origin");
-  URLLoaderMonitor monitor({sandboxed_mod_url, same_origin_mod_url});
+  const GURL sw_sub_url =
+      ssl_server()->GetURL("a.test", "/workers/empty.js?sw-saa-sandboxed");
+  URLLoaderMonitor monitor(
+      {sandboxed_mod_url, same_origin_mod_url, sw_sub_url});
 
   // Activate Storage Access in the `a.test` iframe and start two
   // DedicatedWorkers: one with `CSP: sandbox allow-scripts` (opaque origin) and
@@ -2003,6 +2024,33 @@ IN_PROC_BROWSER_TEST_F(
             same_origin_req->storage_access_api_status);
   EXPECT_EQ(kSameSiteNoneCookie,
             GetReceivedCookie("/workers/empty.js?saa-allow-same-origin"));
+
+  // SharedWorker subresource requests also clear storage access status to
+  // `kNone`.
+  if (SupportsSharedWorker()) {
+    ASSERT_TRUE(EvalJs(subframe_rfh, JsReplace(R"(
+      (async () => {
+        const handle =
+            await document.requestStorageAccess({SharedWorker: true});
+        return await new Promise((resolve, reject) => {
+          const sw = handle.SharedWorker('/workers/csp_sandbox_worker.js');
+          sw.port.onmessage = e => resolve(e.data);
+          sw.onerror = () => reject('shared-worker-error');
+          sw.port.postMessage({fetchUrl: $1, checkBlobFetch: false});
+        });
+      })()
+    )",
+                                               sw_sub_url))
+                    .TakeValue()
+                    .is_dict());
+    std::optional<network::ResourceRequest> sw_req =
+        monitor.GetRequestInfo(sw_sub_url);
+    ASSERT_TRUE(sw_req.has_value());
+    EXPECT_EQ(sw_req->storage_access_api_status,
+              net::StorageAccessApiStatus::kNone);
+    EXPECT_EQ(GetReceivedCookie("/workers/empty.js?sw-saa-sandboxed"),
+              kNoCookie);
+  }
 }
 
 // Verify that CSP-sandboxed DedicatedWorkers use an opaque origin and
@@ -2077,6 +2125,63 @@ IN_PROC_BROWSER_TEST_F(WorkerTest,
   ASSERT_TRUE(nested);
   EXPECT_EQ(*nested->FindString("nestedOrigin"), "null");
   ExpectWebSocketHeaders(*nested, "null", std::nullopt);
+}
+
+IN_PROC_BROWSER_TEST_F(WorkerTest,
+                       CSPSandboxedSharedWorkerWebSocketAndSubresources) {
+  if (!SupportsSharedWorker()) {
+    GTEST_SKIP() << "SharedWorker not supported";
+  }
+  SetAllCookiesForHost("a.test");
+  const GURL page_url = ssl_server()->GetURL("a.test", "/workers/simple.html");
+  ASSERT_TRUE(NavigateToURL(shell(), page_url));
+  GrantPermission(page_url, page_url, blink::PermissionType::NOTIFICATIONS);
+  const GURL ws_url = net::test_server::ToWebSocketUrl(
+      ssl_server()->GetURL("a.test", "/echo-request-headers"));
+
+  // 1. HTTPS SharedWorker sandboxed without `allow-same-origin`.
+  base::DictValue sandboxed = RunCSPSandboxedWorkerProbe(
+      "shared", "/workers/csp_sandbox_worker.js", ws_url,
+      "/workers/empty.js?sw-sandboxed", /*expect_same_origin=*/false);
+  EXPECT_EQ(sandboxed.FindStr("workerOrigin"), "null");
+  EXPECT_EQ(sandboxed.FindStr("blobText"), "blob-ok");
+  EXPECT_EQ(sandboxed.FindStr("notificationPermission"), "denied");
+  ASSERT_TRUE(sandboxed.FindBool("receivedBroadcast").has_value());
+  EXPECT_FALSE(sandboxed.FindBool("receivedBroadcast").value());
+  ExpectWebSocketHeaders(sandboxed, "null", ExpectedCrossSiteCookies());
+  EXPECT_EQ(GetReceivedCookie("/workers/empty.js?sw-sandboxed"),
+            ExpectedCrossSiteCookies());
+
+  // 2. HTTPS SharedWorker sandboxed with `allow-same-origin`.
+  base::DictValue same_origin = RunCSPSandboxedWorkerProbe(
+      "shared", "/workers/csp_sandbox_worker.js?allow-same-origin", ws_url,
+      "/workers/empty.js?sw-allow-same-origin", /*expect_same_origin=*/true);
+  const std::string page_origin = url::Origin::Create(page_url).Serialize();
+  EXPECT_EQ(same_origin.FindStr("workerOrigin"), page_origin);
+  EXPECT_EQ(same_origin.FindStr("blobText"), "blob-ok");
+  EXPECT_EQ(same_origin.FindStr("notificationPermission"), "granted");
+  ASSERT_TRUE(same_origin.FindBool("receivedBroadcast").has_value());
+  EXPECT_TRUE(same_origin.FindBool("receivedBroadcast").value());
+  ExpectWebSocketHeaders(same_origin, page_origin, ExpectedFirstPartyCookies());
+  EXPECT_EQ(GetReceivedCookie("/workers/empty.js?sw-allow-same-origin"),
+            ExpectedFirstPartyCookies());
+
+  // Also verify HTTP SharedWorker WebSocket + Blob URL isolation.
+  const GURL http_ws_url = SetUpHTTPWorkerTestPage();
+  base::Value http_res = EvalJs(shell(), JsReplace(R"(
+    new Promise((resolve, reject) => {
+      const w = new SharedWorker('/workers/csp_sandbox_worker.js');
+      w.port.onmessage = e => resolve(e.data);
+      w.onerror = () => reject('http-shared-worker-error');
+      w.port.postMessage({wsUrl: $1});
+    })
+  )",
+                                                   http_ws_url))
+                             .TakeValue();
+  ASSERT_TRUE(http_res.is_dict());
+  EXPECT_EQ(http_res.GetDict().FindStr("workerOrigin"), "null");
+  EXPECT_EQ(http_res.GetDict().FindStr("blobText"), "blob-ok");
+  ExpectWebSocketHeaders(http_res.GetDict(), "null", std::nullopt);
 }
 
 // Test for the SharedWorker extendedLifetime option.

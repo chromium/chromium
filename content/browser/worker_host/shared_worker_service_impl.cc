@@ -214,7 +214,7 @@ void SharedWorkerServiceImpl::RemoveObserver(Observer* observer) {
 void SharedWorkerServiceImpl::EnumerateSharedWorkers(Observer* observer) {
   for (const auto& host : worker_hosts_) {
     observer->OnWorkerCreated(host->token(), host->GetProcessHost()->GetID(),
-                              host->instance().worker_storage_key().origin(),
+                              host->GetWorkerStorageKey().origin(),
                               host->GetDevToolsToken());
     if (host->started()) {
       observer->OnFinalResponseURLDetermined(host->token(),
@@ -822,6 +822,7 @@ SharedWorkerHost* SharedWorkerServiceImpl::CreateWorker(
   bool file_url_support = DoesCreatorAllowFileUrlSupport(
       host->instance().creator_storage_key().origin(), &prefs,
       /*creator_worker_has_file_url_support=*/false);
+  host->set_file_url_support(file_url_support);
 
   WorkerScriptFetcher::CreateAndStart(
       worker_process_host->GetDeprecatedID(), host->token(),

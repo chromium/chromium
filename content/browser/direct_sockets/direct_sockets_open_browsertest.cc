@@ -19,8 +19,12 @@
 #include "base/values.h"
 #include "content/browser/direct_sockets/direct_sockets_service_impl.h"
 #include "content/browser/direct_sockets/direct_sockets_test_utils.h"
+#include "content/browser/storage_partition_impl.h"
+#include "content/browser/worker_host/shared_worker_host.h"
+#include "content/browser/worker_host/shared_worker_service_impl.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/direct_sockets_delegate.h"
+#include "content/public/browser/shared_worker_service.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
@@ -28,6 +32,8 @@
 #include "content/shell/browser/shell.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/data_pipe.h"
+#include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
 #include "net/base/net_errors.h"
@@ -663,6 +669,25 @@ class DirectSocketsWorkerExposureBrowserTest
 
   std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       const net::test_server::HttpRequest& request) {
+    if (request.relative_url.ends_with("sandboxed_shared_worker.js")) {
+      auto response = WorkerScriptResponse();
+      response->AddCustomHeader("Content-Security-Policy",
+                                "sandbox allow-scripts");
+      response->set_content(R"(
+        onconnect = e => {
+          const port = e.ports[0];
+          globalThis._port = port;
+          port.start();
+          port.postMessage({
+            'isSecureContext': isSecureContext,
+            'TCPSocket': typeof TCPSocket,
+            'UDPSocket': typeof UDPSocket,
+            'TCPServerSocket': typeof TCPServerSocket,
+          });
+        };
+      )");
+      return response;
+    }
     if (request.relative_url.ends_with("shared_worker.js")) {
       auto response = WorkerScriptResponse();
       response->set_content(R"(
@@ -775,6 +800,76 @@ IN_PROC_BROWSER_TEST_P(DirectSocketsSharedWorkerExposureBrowserTest,
                 .Set("tcpResult", "NotAllowedError")
                 .Set("udpResult", "NotAllowedError")
                 .Set("serverResult", "NotAllowedError"));
+}
+
+IN_PROC_BROWSER_TEST_P(DirectSocketsSharedWorkerExposureBrowserTest,
+                       CSPSandboxedSharedWorkerBlocksDirectSockets) {
+  if (!ShouldBeExposed()) {
+    return;
+  }
+
+  // Verify a non-compromised CSP-sandboxed SharedWorker does not expose the
+  // Direct Sockets constructors (since its opaque origin is not a secure
+  // context) and does not trigger a renderer kill.
+  static constexpr char kSandboxedSharedWorkerScript[] = R"(
+    new Promise((resolve, reject) => {
+      const worker = new SharedWorker('/sandboxed_shared_worker.js');
+      window._sandboxedSharedWorker = worker;
+      worker.onerror = () => reject('worker-error');
+      worker.port.onmessage = e => resolve(e.data);
+    });
+  )";
+
+  EXPECT_EQ(EvalJs(shell(), kSandboxedSharedWorkerScript),
+            base::DictValue()
+                .Set("isSecureContext", false)
+                .Set("TCPSocket", "undefined")
+                .Set("UDPSocket", "undefined")
+                .Set("TCPServerSocket", "undefined"));
+
+  // Verify a compromised renderer directly binding DirectSocketsService from
+  // the CSP-sandboxed SharedWorker triggers mojo::ReportBadMessage().
+  auto* shared_worker_service =
+      static_cast<SharedWorkerServiceImpl*>(shell()
+                                                ->web_contents()
+                                                ->GetBrowserContext()
+                                                ->GetDefaultStoragePartition()
+                                                ->GetSharedWorkerService());
+  ASSERT_TRUE(shared_worker_service);
+
+  struct TokenCollector : public SharedWorkerService::Observer {
+    void OnWorkerCreated(
+        const blink::SharedWorkerToken& token,
+        ChildProcessId worker_process_id,
+        const url::Origin& security_origin,
+        const base::UnguessableToken& dev_tools_token) override {
+      tokens.push_back(token);
+    }
+    void OnBeforeWorkerDestroyed(
+        const blink::SharedWorkerToken& token) override {}
+    void OnClientAdded(
+        const blink::SharedWorkerToken& token,
+        GlobalRenderFrameHostId client_render_frame_host_id) override {}
+    void OnClientRemoved(
+        const blink::SharedWorkerToken& token,
+        GlobalRenderFrameHostId client_render_frame_host_id) override {}
+    std::vector<blink::SharedWorkerToken> tokens;
+  } collector;
+  shared_worker_service->EnumerateSharedWorkers(&collector);
+  ASSERT_EQ(1u, collector.tokens.size());
+
+  SharedWorkerHost* host =
+      shared_worker_service->GetSharedWorkerHostFromToken(collector.tokens[0]);
+  ASSERT_TRUE(host);
+  EXPECT_TRUE(host->GetWorkerRendererOrigin().opaque());
+
+  mojo::FakeMessageDispatchContext fake_dispatch_context;
+  mojo::test::BadMessageObserver bad_message_observer;
+  mojo::Remote<blink::mojom::DirectSocketsService> service;
+  DirectSocketsServiceImpl::CreateForSharedWorker(
+      *host, service.BindNewPipeAndPassReceiver());
+  EXPECT_EQ("Direct Sockets is not allowed for opaque-origin shared workers.",
+            bad_message_observer.WaitForBadMessage());
 }
 
 using DirectSocketsServiceWorkerExposureBrowserTest =

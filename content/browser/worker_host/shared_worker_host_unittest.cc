@@ -125,7 +125,9 @@ class SharedWorkerHostTest : public testing::Test {
       bool extended_lifetime,
       PolicyContainerPolicies creator_policies = PolicyContainerPolicies(),
       std::optional<GURL> script_url_override = std::nullopt,
-      std::optional<url::Origin> creator_origin_override = std::nullopt) {
+      std::optional<url::Origin> creator_origin_override = std::nullopt,
+      net::StorageAccessApiStatus storage_access_api_status =
+          net::StorageAccessApiStatus::kNone) {
     const GURL script_url = script_url_override.value_or(kWorkerUrl);
     blink::StorageKey creator_storage_key = blink::StorageKey::CreateFirstParty(
         creator_origin_override.value_or(url::Origin::Create(kWorkerUrl)));
@@ -146,7 +148,7 @@ class SharedWorkerHostTest : public testing::Test {
         &service_, instance, site_instance_,
         std::vector<network::mojom::ContentSecurityPolicyPtr>(),
         base::MakeRefCounted<PolicyContainerHost>(std::move(creator_policies)),
-        net::StorageAccessApiStatus::kNone);
+        storage_access_api_status);
     auto weak_host = host->AsWeakPtr();
     service_.worker_hosts_.insert(std::move(host));
     return weak_host;
@@ -891,7 +893,12 @@ TEST_F(SharedWorkerHostTest, NetworkIsolationPartitionForSameSiteCookies) {
 }
 
 TEST_F(SharedWorkerHostTest, ServiceWorkerHandleDroppedWhenCSPSandboxed) {
-  base::WeakPtr<SharedWorkerHost> host = CreateHost();
+  base::WeakPtr<SharedWorkerHost> host = CreateHostWithParams(
+      blink::mojom::SharedWorkerSameSiteCookies::kAll,
+      /*extended_lifetime=*/false, PolicyContainerPolicies(),
+      /*script_url_override=*/std::nullopt,
+      /*creator_origin_override=*/std::nullopt,
+      net::StorageAccessApiStatus::kAccessViaAPI);
   mojo::PendingRemote<blink::mojom::SharedWorkerFactory> factory;
   MockSharedWorkerFactory factory_impl(
       factory.InitWithNewPipeAndPassReceiver());
@@ -907,9 +914,26 @@ TEST_F(SharedWorkerHostTest, ServiceWorkerHandleDroppedWhenCSPSandboxed) {
   std::ignore = response_head->cache_storage_side_data_writer
                     .InitWithNewPipeAndPassReceiver();
 
+  EXPECT_FALSE(host->GetWorkerStorageKey().origin().opaque());
   StartWorker(host.get(), std::move(factory),
               GURL("https://www.example.com/w.js"), std::move(response_head));
   EXPECT_FALSE(HasServiceWorkerHandle(host.get()));
+  EXPECT_FALSE(host->instance().creator_storage_key().origin().opaque());
+  EXPECT_TRUE(host->GetWorkerStorageKey().origin().opaque());
+  EXPECT_EQ(host->GetWorkerRendererOrigin(),
+            host->GetWorkerStorageKey().origin());
+  EXPECT_EQ(
+      host->GetWorkerStorageKey().origin().GetTupleOrPrecursorTupleIfOpaque(),
+      url::Origin::Create(kWorkerUrl).GetTupleOrPrecursorTupleIfOpaque());
+  EXPECT_TRUE(host->GetWorkerStorageKey().IsThirdPartyContext());
+  EXPECT_TRUE(host->RequiresCrossSiteRequestForCookies());
+
+  net::IsolationInfo isolation_info =
+      host->ComputeIsolationInfoForNetworkRequest(
+          /*is_websocket_request=*/true);
+  EXPECT_EQ(host->GetWorkerStorageKey().origin(),
+            isolation_info.frame_origin());
+  EXPECT_TRUE(isolation_info.site_for_cookies().IsNull());
 
   MockSharedWorkerClient client;
   mojo::PendingRemote<blink::mojom::SharedWorkerClient> remote_client;
@@ -924,6 +948,8 @@ TEST_F(SharedWorkerHostTest, ServiceWorkerHandleDroppedWhenCSPSandboxed) {
       host->instance().url(), host->instance().name(),
       host->content_security_policies(), &worker_host, &worker_receiver,
       &main_script_load_params));
+  EXPECT_EQ(net::StorageAccessApiStatus::kNone,
+            factory_impl.last_storage_access_api_status());
   ASSERT_TRUE(main_script_load_params);
   ASSERT_TRUE(main_script_load_params->response_head);
   EXPECT_FALSE(main_script_load_params->response_head
@@ -971,6 +997,45 @@ TEST_F(SharedWorkerHostTest,
   ASSERT_TRUE(main_script_load_params->response_head);
   EXPECT_FALSE(main_script_load_params->response_head
                    ->cache_storage_side_data_writer.is_valid());
+}
+
+TEST_F(SharedWorkerHostTest, OriginPreservedWhenCSPSandboxedAllowSameOrigin) {
+  base::WeakPtr<SharedWorkerHost> host = CreateHostWithParams(
+      blink::mojom::SharedWorkerSameSiteCookies::kAll,
+      /*extended_lifetime=*/false, PolicyContainerPolicies(),
+      /*script_url_override=*/std::nullopt,
+      /*creator_origin_override=*/std::nullopt,
+      net::StorageAccessApiStatus::kAccessViaAPI);
+  mojo::PendingRemote<blink::mojom::SharedWorkerFactory> factory;
+  MockSharedWorkerFactory factory_impl(
+      factory.InitWithNewPipeAndPassReceiver());
+
+  auto response_head = network::mojom::URLResponseHead::New();
+  response_head->parsed_headers = network::mojom::ParsedHeaders::New();
+  auto csp = network::mojom::ContentSecurityPolicy::New();
+  csp->self_origin = network::mojom::CSPSource::New();
+  csp->header = network::mojom::ContentSecurityPolicyHeader::New();
+  csp->sandbox = network::mojom::WebSandboxFlags::kDownloads;
+  response_head->parsed_headers->content_security_policy.push_back(
+      std::move(csp));
+
+  base::RunLoop create_worker_loop;
+  factory_impl.SetCreateWorkerCallback(create_worker_loop.QuitClosure());
+  StartWorker(host.get(), std::move(factory),
+              GURL("https://www.example.com/w.js"), std::move(response_head));
+  create_worker_loop.Run();
+  EXPECT_TRUE(HasServiceWorkerHandle(host.get()));
+  EXPECT_FALSE(host->GetWorkerStorageKey().origin().opaque());
+  EXPECT_FALSE(host->RequiresCrossSiteRequestForCookies());
+  EXPECT_EQ(factory_impl.last_storage_access_api_status(),
+            net::StorageAccessApiStatus::kAccessViaAPI);
+
+  net::IsolationInfo isolation_info =
+      host->ComputeIsolationInfoForNetworkRequest(
+          /*is_websocket_request=*/true);
+  EXPECT_EQ(host->GetWorkerStorageKey().origin(),
+            isolation_info.frame_origin());
+  EXPECT_FALSE(isolation_info.site_for_cookies().IsNull());
 }
 
 TEST_F(SharedWorkerHostTest, NetworkResponseDoesNotInheritCreatorSandboxFlags) {
@@ -1661,6 +1726,140 @@ TEST_F(SharedWorkerHostTest, Start_UnlockedProcessRestrictsCapabilities) {
   ASSERT_TRUE(main_script_load_params->response_head);
   EXPECT_FALSE(main_script_load_params->response_head
                    ->cache_storage_side_data_writer.is_valid());
+}
+
+TEST_F(SharedWorkerHostTest, PermissionsPolicyCSPSandboxedOpaqueOrigin) {
+  base::test::ScopedFeatureList feature_list(
+      blink::features::kPermissionsPolicyForSharedWorkers);
+
+  const url::Origin kWorkerOrigin = url::Origin::Create(kWorkerUrl);
+  blink::StorageKey storage_key =
+      blink::StorageKey::CreateFirstParty(kWorkerOrigin);
+  network::PermissionsPolicyFeaturesBitset allow_parameter;
+  allow_parameter.Add(network::mojom::PermissionsPolicyFeature::kSerial);
+  allow_parameter.Add(network::mojom::PermissionsPolicyFeature::kUsb);
+
+  SharedWorkerInstance instance(
+      kWorkerUrl, blink::mojom::ScriptType::kClassic,
+      network::mojom::CredentialsMode::kSameOrigin, "name", storage_key,
+      storage_key, kWorkerOrigin,
+      blink::mojom::SharedWorkerCreationContextType::kSecure,
+      blink::mojom::SharedWorkerSameSiteCookies::kAll,
+      /*extended_lifetime=*/false, allow_parameter);
+  auto host = std::make_unique<SharedWorkerHost>(
+      &service_, instance, site_instance_,
+      std::vector<network::mojom::ContentSecurityPolicyPtr>(),
+      base::MakeRefCounted<PolicyContainerHost>(),
+      net::StorageAccessApiStatus::kNone);
+
+  auto response_head = network::mojom::URLResponseHead::New();
+  response_head->parsed_headers = network::mojom::ParsedHeaders::New();
+  auto csp = network::mojom::ContentSecurityPolicy::New();
+  csp->self_origin = network::mojom::CSPSource::New();
+  csp->header = network::mojom::ContentSecurityPolicyHeader::New();
+  csp->sandbox = network::mojom::WebSandboxFlags::kOrigin;
+  response_head->parsed_headers->content_security_policy.push_back(
+      std::move(csp));
+
+  mojo::PendingRemote<blink::mojom::SharedWorkerFactory> factory;
+  MockSharedWorkerFactory factory_impl(
+      factory.InitWithNewPipeAndPassReceiver());
+  base::RunLoop run_loop;
+  factory_impl.SetCreateWorkerCallback(run_loop.QuitClosure());
+  StartWorker(host.get(), std::move(factory),
+              GURL("https://www.example.com/w.js"), std::move(response_head));
+  run_loop.Run();
+  ASSERT_TRUE(host->GetWorkerStorageKey().origin().opaque());
+
+  mojo::Remote<blink::mojom::SharedWorkerHost> worker_host;
+  mojo::PendingReceiver<blink::mojom::SharedWorker> worker_receiver;
+  ASSERT_TRUE(factory_impl.CheckReceivedCreateSharedWorker(
+      host->instance().url(), host->instance().name(),
+      host->content_security_policies(), &worker_host, &worker_receiver));
+  MockSharedWorker worker(std::move(worker_receiver));
+
+  // Verify SetPermissionsPolicyHeader() evaluates declarations against the
+  // worker's derived opaque `renderer_origin_` rather than the pre-sandbox
+  // `instance_.renderer_origin()`:
+  network::ParsedPermissionsPolicy header_policy(2);
+  header_policy[0].feature = network::mojom::PermissionsPolicyFeature::kSerial;
+  header_policy[0].allowed_origins.push_back(
+      *network::OriginWithPossibleWildcards::FromOrigin(kWorkerOrigin));
+  header_policy[1].feature = network::mojom::PermissionsPolicyFeature::kUsb;
+  header_policy[1].self_if_matches = host->GetWorkerStorageKey().origin();
+  worker_host->SetPermissionsPolicyHeader(header_policy);
+  worker_host.FlushForTesting();
+
+  // Serial should not match the opaque origin.
+  EXPECT_FALSE(host->IsFeatureEnabled(
+      network::mojom::PermissionsPolicyFeature::kSerial));
+  // Usb should match the opaque origin (since it's parsed by Blink with
+  // `self_if_matches` set to the opaque worker origin).
+  EXPECT_TRUE(
+      host->IsFeatureEnabled(network::mojom::PermissionsPolicyFeature::kUsb));
+}
+
+TEST_F(SharedWorkerHostTest, CSPSandboxedOpaqueOriginFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      blink::features::kCSPSandboxedWorkerOpaqueOrigin);
+
+  base::WeakPtr<SharedWorkerHost> host = CreateHost();
+  mojo::PendingRemote<blink::mojom::SharedWorkerFactory> factory;
+  MockSharedWorkerFactory factory_impl(
+      factory.InitWithNewPipeAndPassReceiver());
+
+  auto response_head = network::mojom::URLResponseHead::New();
+  response_head->parsed_headers = network::mojom::ParsedHeaders::New();
+  auto csp = network::mojom::ContentSecurityPolicy::New();
+  csp->self_origin = network::mojom::CSPSource::New();
+  csp->header = network::mojom::ContentSecurityPolicyHeader::New();
+  csp->sandbox = network::mojom::WebSandboxFlags::kOrigin;
+  response_head->parsed_headers->content_security_policy.push_back(
+      std::move(csp));
+
+  StartWorker(host.get(), std::move(factory),
+              GURL("https://www.example.com/w.js"), std::move(response_head));
+
+  // The worker should not be sandboxed to an opaque origin when the feature is
+  // disabled.
+  EXPECT_FALSE(host->GetWorkerStorageKey().origin().opaque());
+  EXPECT_FALSE(host->RequiresCrossSiteRequestForCookies());
+}
+
+TEST_F(SharedWorkerHostTest, DataUrlSharedWorkerClearsStorageAccessApiStatus) {
+  const GURL kDataWorkerUrl("data:text/javascript,");
+  base::WeakPtr<SharedWorkerHost> host = CreateHostWithParams(
+      blink::mojom::SharedWorkerSameSiteCookies::kAll,
+      /*extended_lifetime=*/false, PolicyContainerPolicies(), kDataWorkerUrl,
+      /*creator_origin_override=*/std::nullopt,
+      net::StorageAccessApiStatus::kAccessViaAPI);
+  ASSERT_TRUE(host->GetWorkerStorageKey().origin().opaque());
+
+  mojo::PendingRemote<blink::mojom::SharedWorkerFactory> factory;
+  MockSharedWorkerFactory factory_impl(
+      factory.InitWithNewPipeAndPassReceiver());
+  base::RunLoop create_worker_loop;
+  factory_impl.SetCreateWorkerCallback(create_worker_loop.QuitClosure());
+  StartWorker(host.get(), std::move(factory), kDataWorkerUrl);
+  create_worker_loop.Run();
+
+  EXPECT_EQ(factory_impl.last_storage_access_api_status(),
+            net::StorageAccessApiStatus::kNone);
+}
+
+TEST_F(SharedWorkerHostTest,
+       DataUrlSharedWorkerRendererOriginWhenOpaqueStorageKeyDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      blink::features::kDataUrlWorkerOpaqueOrigin);
+
+  const GURL kDataWorkerUrl("data:text/javascript,");
+  base::WeakPtr<SharedWorkerHost> host = CreateHostWithParams(
+      blink::mojom::SharedWorkerSameSiteCookies::kAll,
+      /*extended_lifetime=*/false, PolicyContainerPolicies(), kDataWorkerUrl);
+  EXPECT_FALSE(host->GetWorkerStorageKey().origin().opaque());
+  EXPECT_TRUE(host->GetWorkerRendererOrigin().opaque());
 }
 
 }  // namespace content

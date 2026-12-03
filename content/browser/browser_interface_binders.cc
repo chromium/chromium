@@ -1782,8 +1782,12 @@ void PopulateBinderMap(DedicatedWorkerHost* host, mojo::BinderMap* map) {
 }
 
 // Shared workers
-url::Origin GetContextForHost(SharedWorkerHost* host) {
-  return url::Origin::Create(host->instance().url());
+const url::Origin& GetContextForHost(SharedWorkerHost* host) {
+  // Use `GetWorkerRendererOrigin()` rather than
+  // `GetWorkerStorageKey().origin()` because when `kDataUrlWorkerOpaqueOrigin`
+  // is disabled, a data: URL shared worker's `worker_storage_key_.origin()`
+  // remains non-opaque while its renderer-side origin is opaque.
+  return host->GetWorkerRendererOrigin();
 }
 
 void PopulateSharedWorkerBinders(SharedWorkerHost* host, mojo::BinderMap* map) {
