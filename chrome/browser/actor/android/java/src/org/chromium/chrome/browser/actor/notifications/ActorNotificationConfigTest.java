@@ -300,6 +300,7 @@ public class ActorNotificationConfigTest {
         // warning again.
         assertEquals(NotificationState.WARNING_LONG_RUNNING, refresh.getState());
         assertTrue(refresh.shouldRebuild(step));
+        assertTrue("The warning was already announced", refresh.isOnlyAlertOnce());
     }
 
     @Test
@@ -349,7 +350,8 @@ public class ActorNotificationConfigTest {
                     forStateUpdate(plain, ActorTaskState.ACTING, /* isWarning= */ false);
 
             assertFalse("Trigger " + trigger, left.isWarningMode());
-            assertTrue("Trigger " + trigger, left.shouldRebuild(plain));
+            // The plain state is already shown, so leaving warning mode does not rebuild.
+            assertFalse("Trigger " + trigger, left.shouldRebuild(plain));
         }
     }
 
@@ -485,6 +487,42 @@ public class ActorNotificationConfigTest {
     }
 
     @Test
+    public void testIsOnlyAlertOnce_SameStateRebuildDoesNotAlertAgain() {
+        ActorNotificationConfig acting =
+                forStateUpdate(/* previous= */ null, ActorTaskState.ACTING, /* isWarning= */ false);
+        assertFalse(acting.isOnlyAlertOnce());
+
+        ActorNotificationConfig reflecting =
+                forStateUpdate(acting, ActorTaskState.REFLECTING, /* isWarning= */ false);
+        assertTrue(reflecting.isOnlyAlertOnce());
+
+        ActorNotificationConfig resend =
+                forTask(acting, snapshot(ActorTaskState.ACTING), Trigger.RESEND_LOUD);
+        assertFalse("A loud resend alerts again in the same state", resend.isOnlyAlertOnce());
+
+        ActorNotificationConfig paused =
+                forStateUpdate(acting, ActorTaskState.PAUSED_BY_USER, /* isWarning= */ false);
+        assertFalse(paused.isOnlyAlertOnce());
+    }
+
+    @Test
+    public void testIsOnlyAlertOnce_StepProgressInWarningModeDoesNotAlert() {
+        ActorNotificationConfig warning =
+                forStateUpdate(/* previous= */ null, ActorTaskState.ACTING, /* isWarning= */ true);
+        assertFalse(warning.isOnlyAlertOnce());
+
+        ActorNotificationConfig step =
+                forTask(
+                        warning,
+                        snapshot(ActorTaskState.ACTING, STEP, /* isExperimental= */ false),
+                        Trigger.STEP_PROGRESS);
+
+        assertEquals(NotificationState.WORKING, step.getState());
+        assertTrue(step.isWarningMode());
+        assertTrue(step.isOnlyAlertOnce());
+    }
+
+    @Test
     public void testForTask_NonLiveStateChangeAlertsWhileTabHidden() {
         ActorNotificationConfig config =
                 ActorNotificationConfig.forTask(
@@ -528,8 +566,7 @@ public class ActorNotificationConfigTest {
     public void testShouldRebuild_AlwaysForUnconditionalPosts() {
         ActorNotificationConfig previous =
                 forStateUpdate(/* previous= */ null, ActorTaskState.ACTING, /* isWarning= */ false);
-        for (@Trigger
-        int trigger : new int[] {Trigger.STEP_PROGRESS, Trigger.RESEND_LOUD, Trigger.REPOST}) {
+        for (@Trigger int trigger : new int[] {Trigger.RESEND_LOUD, Trigger.REPOST}) {
             ActorNotificationConfig current =
                     forTask(previous, snapshot(ActorTaskState.ACTING), trigger);
             assertTrue("Trigger " + trigger, current.shouldRebuild(previous));
@@ -547,7 +584,8 @@ public class ActorNotificationConfigTest {
 
         ActorNotificationConfig reflecting =
                 forStateUpdate(acting, ActorTaskState.REFLECTING, /* isWarning= */ false);
-        assertFalse(reflecting.shouldRebuild(acting));
+        assertTrue(reflecting.shouldRebuild(acting));
+        assertTrue(reflecting.isOnlyAlertOnce());
 
         ActorNotificationConfig waiting =
                 forStateUpdate(acting, ActorTaskState.WAITING_ON_USER, /* isWarning= */ false);
@@ -559,7 +597,8 @@ public class ActorNotificationConfigTest {
 
         ActorNotificationConfig pausedByActor =
                 forStateUpdate(paused, ActorTaskState.PAUSED_BY_ACTOR, /* isWarning= */ false);
-        assertFalse(pausedByActor.shouldRebuild(paused));
+        assertTrue(pausedByActor.shouldRebuild(paused));
+        assertTrue(pausedByActor.isOnlyAlertOnce());
 
         ActorNotificationConfig completed =
                 forStateUpdate(paused, ActorTaskState.FINISHED, /* isWarning= */ false);
@@ -571,7 +610,7 @@ public class ActorNotificationConfigTest {
     }
 
     @Test
-    public void testShouldRebuild_MatchesServiceForEveryStateAndWarningPair() {
+    public void testShouldRebuild_StateUpdateRebuildsWhenNotificationOrTaskStateChanges() {
         for (@ActorTaskState int oldState : ALL_TASK_STATES) {
             for (@ActorTaskState int newState : ALL_TASK_STATES) {
                 for (boolean wasWarning : new boolean[] {false, true}) {
@@ -580,19 +619,20 @@ public class ActorNotificationConfigTest {
                                 forStateUpdate(/* previous= */ null, oldState, wasWarning);
                         ActorNotificationConfig current =
                                 forStateUpdate(previous, newState, isWarning);
-                        boolean expected =
-                                isWarning != wasWarning
-                                        || ActorNotificationFactory.shouldUpdateNotification(
-                                                oldState, newState);
-                        assertEquals(
+                        boolean expectedRebuild =
+                                previous.getState() != current.getState()
+                                        || previous.getTaskState() != current.getTaskState();
+                        String label =
                                 "From "
                                         + oldState
                                         + (wasWarning ? " (warning)" : "")
                                         + " to "
                                         + newState
-                                        + (isWarning ? " (warning)" : ""),
-                                expected,
-                                current.shouldRebuild(previous));
+                                        + (isWarning ? " (warning)" : "");
+                        assertEquals(label, expectedRebuild, current.shouldRebuild(previous));
+                        if (expectedRebuild && previous.getState() == current.getState()) {
+                            assertTrue(label, current.isOnlyAlertOnce());
+                        }
                     }
                 }
             }
@@ -600,7 +640,73 @@ public class ActorNotificationConfigTest {
     }
 
     @Test
-    public void testShouldRebuild_CreatedToActingAlertsAgain() {
+    public void testShouldRebuild_RebuildsWhenRoutingTargetChanges() {
+        ActorNotificationConfig acting =
+                forStateUpdate(/* previous= */ null, ActorTaskState.ACTING, /* isWarning= */ false);
+        TaskSnapshot newTab =
+                new TaskSnapshot(
+                        TASK_ID,
+                        TASK_TITLE,
+                        /* stepProgressText= */ null,
+                        TAB_ID + 1,
+                        CONVERSATION_ID,
+                        ActorTaskState.ACTING,
+                        /* isExperimentalTriggeringSilenceEnabled= */ false);
+
+        ActorNotificationConfig updatedTab =
+                forTask(acting, newTab, Trigger.TASK_STATE_CHANGED, /* isTabVisible= */ false);
+
+        assertTrue(updatedTab.shouldRebuild(acting));
+        assertTrue(updatedTab.isOnlyAlertOnce());
+    }
+
+    @Test
+    public void testShouldRebuild_StepProgressOnlyWhenStepChanges() {
+        ActorNotificationConfig acting =
+                forTask(
+                        /* previous= */ null,
+                        snapshot(ActorTaskState.ACTING, STEP, /* isExperimental= */ false),
+                        Trigger.TASK_STATE_CHANGED,
+                        /* isTabVisible= */ false);
+
+        assertFalse(
+                forTask(
+                                acting,
+                                snapshot(ActorTaskState.ACTING, STEP, /* isExperimental= */ false),
+                                Trigger.STEP_PROGRESS,
+                                /* isTabVisible= */ false)
+                        .shouldRebuild(acting));
+        assertTrue(
+                forTask(
+                                acting,
+                                snapshot(
+                                        ActorTaskState.ACTING,
+                                        "Typing",
+                                        /* isExperimental= */ false),
+                                Trigger.STEP_PROGRESS,
+                                /* isTabVisible= */ false)
+                        .shouldRebuild(acting));
+    }
+
+    @Test
+    public void testShouldRebuild_EnteringAndLeavingWarningMode() {
+        ActorNotificationConfig acting =
+                forStateUpdate(/* previous= */ null, ActorTaskState.ACTING, /* isWarning= */ false);
+        ActorNotificationConfig warning =
+                forStateUpdate(acting, ActorTaskState.ACTING, /* isWarning= */ true);
+        assertTrue(warning.shouldRebuild(acting));
+
+        ActorNotificationConfig sameWarning =
+                forTask(warning, snapshot(ActorTaskState.ACTING), Trigger.TIMEOUT_WARNING);
+        assertFalse(sameWarning.shouldRebuild(warning));
+
+        ActorNotificationConfig leavingWarning =
+                forStateUpdate(warning, ActorTaskState.ACTING, /* isWarning= */ false);
+        assertTrue(leavingWarning.shouldRebuild(warning));
+    }
+
+    @Test
+    public void testShouldRebuild_CreatedToActingAlertsOnce() {
         ActorNotificationConfig created =
                 forStateUpdate(
                         /* previous= */ null, ActorTaskState.CREATED, /* isWarning= */ false);
@@ -610,7 +716,179 @@ public class ActorNotificationConfigTest {
         assertFalse(created.isSilent());
         assertTrue(acting.shouldRebuild(created));
         assertFalse(acting.isSilent());
+        assertTrue(acting.isOnlyAlertOnce());
+    }
+
+    @Test
+    public void testShouldRebuild_CreatedToCreatedAlertsOnce() {
+        ActorNotificationConfig created =
+                forStateUpdate(
+                        /* previous= */ null, ActorTaskState.CREATED, /* isWarning= */ false);
+        TaskSnapshot updatedTab =
+                new TaskSnapshot(
+                        TASK_ID,
+                        TASK_TITLE,
+                        /* stepProgressText= */ null,
+                        TAB_ID + 1,
+                        CONVERSATION_ID,
+                        ActorTaskState.CREATED,
+                        /* isExperimentalTriggeringSilenceEnabled= */ false);
+        ActorNotificationConfig rebuiltCreated =
+                forTask(created, updatedTab, Trigger.TASK_STATE_CHANGED, /* isTabVisible= */ false);
+
+        assertFalse(created.isSilent());
+        assertTrue(rebuiltCreated.shouldRebuild(created));
+        assertFalse(rebuiltCreated.isSilent());
+        assertTrue(rebuiltCreated.isOnlyAlertOnce());
+    }
+
+    @Test
+    public void testIsOnlyAlertOnce_ActingAfterSilentCreatedAlerts() {
+        ActorNotificationConfig created =
+                forTask(
+                        /* previous= */ null,
+                        snapshot(ActorTaskState.CREATED),
+                        Trigger.TASK_STATE_CHANGED,
+                        /* isTabVisible= */ true);
+        ActorNotificationConfig acting =
+                forStateUpdate(created, ActorTaskState.ACTING, /* isWarning= */ false);
+
+        assertTrue(created.isSilent());
+        assertFalse(acting.isSilent());
         assertFalse(acting.isOnlyAlertOnce());
+    }
+
+    @Test
+    public void testIsOnlyAlertOnce_ActingAfterAlertingCreatedAndSilentRebuildsAlertsOnce() {
+        ActorNotificationConfig created =
+                forStateUpdate(
+                        /* previous= */ null, ActorTaskState.CREATED, /* isWarning= */ false);
+        assertFalse(created.isSilent());
+
+        ActorNotificationConfig step =
+                forTask(
+                        created,
+                        snapshot(ActorTaskState.CREATED, STEP, /* isExperimental= */ false),
+                        Trigger.STEP_PROGRESS);
+        assertTrue(step.isSilent());
+        assertTrue(
+                forStateUpdate(step, ActorTaskState.ACTING, /* isWarning= */ false)
+                        .isOnlyAlertOnce());
+
+        ActorNotificationConfig repost =
+                forTask(created, snapshot(ActorTaskState.CREATED), Trigger.REPOST);
+        assertTrue(repost.isSilent());
+        assertTrue(
+                forStateUpdate(repost, ActorTaskState.ACTING, /* isWarning= */ false)
+                        .isOnlyAlertOnce());
+    }
+
+    @Test
+    public void testIsOnlyAlertOnce_PromotedActingAfterNonLiveAlertOnceCreatedStillAlerts() {
+        ActorNotificationConfig silentCreated =
+                ActorNotificationConfig.forTask(
+                        mContext,
+                        /* previous= */ null,
+                        snapshot(ActorTaskState.CREATED),
+                        Trigger.TASK_STATE_CHANGED,
+                        /* isLive= */ false,
+                        /* isLiveUpdatesEnabled= */ true,
+                        /* isTabVisible= */ true);
+        assertTrue(silentCreated.isSilent());
+
+        TaskSnapshot updatedTab =
+                new TaskSnapshot(
+                        TASK_ID,
+                        TASK_TITLE,
+                        /* stepProgressText= */ null,
+                        TAB_ID + 1,
+                        CONVERSATION_ID,
+                        ActorTaskState.CREATED,
+                        /* isExperimentalTriggeringSilenceEnabled= */ false);
+        ActorNotificationConfig rebuiltCreated =
+                ActorNotificationConfig.forTask(
+                        mContext,
+                        silentCreated,
+                        updatedTab,
+                        Trigger.TASK_STATE_CHANGED,
+                        /* isLive= */ false,
+                        /* isLiveUpdatesEnabled= */ true,
+                        /* isTabVisible= */ false);
+        assertFalse(rebuiltCreated.isSilent());
+        assertTrue(rebuiltCreated.isOnlyAlertOnce());
+
+        ActorNotificationConfig promotedActing =
+                forStateUpdate(rebuiltCreated, ActorTaskState.ACTING, /* isWarning= */ false);
+        assertFalse(promotedActing.isSilent());
+        assertFalse(promotedActing.isOnlyAlertOnce());
+    }
+
+    @Test
+    public void testHasShownLoudWorking_SetWhenLiveUpdatesDisabled() {
+        ActorNotificationConfig visibleActing =
+                ActorNotificationConfig.forTask(
+                        mContext,
+                        /* previous= */ null,
+                        experimentalSnapshot(ActorTaskState.ACTING),
+                        Trigger.TASK_STATE_CHANGED,
+                        /* isLive= */ false,
+                        /* isLiveUpdatesEnabled= */ false,
+                        /* isTabVisible= */ true);
+        assertTrue(visibleActing.isSilent());
+
+        ActorNotificationConfig firstResend =
+                ActorNotificationConfig.forTask(
+                        mContext,
+                        visibleActing,
+                        experimentalSnapshot(ActorTaskState.ACTING),
+                        Trigger.RESEND_LOUD,
+                        /* isLive= */ false,
+                        /* isLiveUpdatesEnabled= */ false,
+                        /* isTabVisible= */ false);
+        assertFalse(firstResend.isSilent());
+
+        ActorNotificationConfig secondResend =
+                ActorNotificationConfig.forTask(
+                        mContext,
+                        firstResend,
+                        experimentalSnapshot(ActorTaskState.ACTING),
+                        Trigger.RESEND_LOUD,
+                        /* isLive= */ false,
+                        /* isLiveUpdatesEnabled= */ false,
+                        /* isTabVisible= */ false);
+        assertTrue(secondResend.isSilent());
+        assertFalse(secondResend.shouldRebuild(firstResend));
+
+        ActorNotificationConfig created =
+                ActorNotificationConfig.forTask(
+                        mContext,
+                        /* previous= */ null,
+                        experimentalSnapshot(ActorTaskState.CREATED),
+                        Trigger.TASK_STATE_CHANGED,
+                        /* isLive= */ false,
+                        /* isLiveUpdatesEnabled= */ false,
+                        /* isTabVisible= */ false);
+        assertTrue(created.isSilent());
+        ActorNotificationConfig acting =
+                ActorNotificationConfig.forTask(
+                        mContext,
+                        created,
+                        experimentalSnapshot(ActorTaskState.ACTING),
+                        Trigger.TASK_STATE_CHANGED,
+                        /* isLive= */ false,
+                        /* isLiveUpdatesEnabled= */ false,
+                        /* isTabVisible= */ false);
+        assertFalse(acting.isSilent());
+        ActorNotificationConfig resendAfterCreatedToActing =
+                ActorNotificationConfig.forTask(
+                        mContext,
+                        acting,
+                        experimentalSnapshot(ActorTaskState.ACTING),
+                        Trigger.RESEND_LOUD,
+                        /* isLive= */ false,
+                        /* isLiveUpdatesEnabled= */ false,
+                        /* isTabVisible= */ false);
+        assertTrue(resendAfterCreatedToActing.isSilent());
     }
 
     @Test
@@ -651,17 +929,17 @@ public class ActorNotificationConfigTest {
                         experimentalSnapshot(ActorTaskState.ACTING),
                         Trigger.TASK_STATE_CHANGED,
                         /* isTabVisible= */ true);
-        ActorNotificationConfig hiddenReflecting =
+        ActorNotificationConfig hiddenActing =
                 forTask(
                         visibleActing,
-                        experimentalSnapshot(ActorTaskState.REFLECTING),
+                        experimentalSnapshot(ActorTaskState.ACTING),
                         Trigger.TASK_STATE_CHANGED);
         assertTrue(visibleActing.isSilent());
-        assertFalse(hiddenReflecting.shouldRebuild(visibleActing));
+        assertFalse(hiddenActing.shouldRebuild(visibleActing));
 
         ActorNotificationConfig paused =
                 forTask(
-                        hiddenReflecting,
+                        hiddenActing,
                         experimentalSnapshot(ActorTaskState.PAUSED_BY_USER),
                         Trigger.TASK_STATE_CHANGED);
         ActorNotificationConfig actingAgain =
@@ -694,6 +972,41 @@ public class ActorNotificationConfigTest {
                         Trigger.TASK_STATE_CHANGED);
 
         assertFalse(actingAgain.isSilent());
+    }
+
+    @Test
+    public void testHasShownLoudWorking_NotSetWhenNonLiveResendIsOnlyAlertOnce() {
+        ActorNotificationConfig nonLiveSilentActing =
+                ActorNotificationConfig.forTask(
+                        mContext,
+                        /* previous= */ null,
+                        experimentalSnapshot(ActorTaskState.ACTING),
+                        Trigger.TASK_STATE_CHANGED,
+                        /* isLive= */ false,
+                        /* isLiveUpdatesEnabled= */ true,
+                        /* isTabVisible= */ true);
+        assertTrue(nonLiveSilentActing.isSilent());
+
+        ActorNotificationConfig nonLiveResend =
+                ActorNotificationConfig.forTask(
+                        mContext,
+                        nonLiveSilentActing,
+                        experimentalSnapshot(ActorTaskState.ACTING),
+                        Trigger.RESEND_LOUD,
+                        /* isLive= */ false,
+                        /* isLiveUpdatesEnabled= */ true,
+                        /* isTabVisible= */ false);
+        assertFalse(nonLiveResend.isSilent());
+        assertTrue(nonLiveResend.isOnlyAlertOnce());
+
+        // Because the non-live resend had FLAG_ONLY_ALERT_ONCE, a later live resend still alerts.
+        ActorNotificationConfig liveResend =
+                forTask(
+                        nonLiveResend,
+                        experimentalSnapshot(ActorTaskState.ACTING),
+                        Trigger.RESEND_LOUD);
+        assertFalse(liveResend.isSilent());
+        assertFalse(liveResend.isOnlyAlertOnce());
     }
 
     @Test

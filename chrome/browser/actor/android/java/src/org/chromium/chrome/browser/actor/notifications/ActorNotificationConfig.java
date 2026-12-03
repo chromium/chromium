@@ -19,6 +19,7 @@ import org.chromium.chrome.browser.tab.TabId;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.Objects;
 
 /**
  * Immutable snapshot of an Actor task notification: the task facts it was resolved from and every
@@ -36,7 +37,8 @@ final class ActorNotificationConfig {
         NotificationState.WARNING_LONG_RUNNING,
         NotificationState.WARNING_NO_RESPONSE,
         NotificationState.COMPLETED,
-        NotificationState.STOPPED
+        NotificationState.STOPPED,
+        NotificationState.NO_ANNOUNCED_STATE
     })
     @Retention(RetentionPolicy.SOURCE)
     @interface NotificationState {
@@ -49,6 +51,8 @@ final class ActorNotificationConfig {
         int WARNING_NO_RESPONSE = 5;
         int COMPLETED = 6;
         int STOPPED = 7;
+        // The announced state of a task that has no notification yet.
+        int NO_ANNOUNCED_STATE = 8;
     }
 
     /** The event that caused a notification to be resolved again. */
@@ -72,6 +76,7 @@ final class ActorNotificationConfig {
         int TASK_STATE_CHANGED = 4;
     }
 
+    // LINT.IfChange(NotificationFields)
     /** The task facts a notification is resolved from, kept so it outlives the native task. */
     static final class TaskSnapshot {
         public final int taskId;
@@ -139,6 +144,9 @@ final class ActorNotificationConfig {
     private final @Nullable String mNotificationTag;
     private final boolean mHasShownLoudWorking;
 
+    // LINT.ThenChange(:ShowsDifferentContent)
+    private final boolean mHasAlertedCreated;
+
     private ActorNotificationConfig(
             TaskSnapshot task,
             @Trigger int trigger,
@@ -149,7 +157,8 @@ final class ActorNotificationConfig {
             boolean isOnlyAlertOnce,
             boolean isWarningMode,
             @Nullable String notificationTag,
-            boolean hasShownLoudWorking) {
+            boolean hasShownLoudWorking,
+            boolean hasAlertedCreated) {
         mTask = task;
         mTrigger = trigger;
         mState = state;
@@ -160,6 +169,7 @@ final class ActorNotificationConfig {
         mIsWarningMode = isWarningMode;
         mNotificationTag = notificationTag;
         mHasShownLoudWorking = hasShownLoudWorking;
+        mHasAlertedCreated = hasAlertedCreated;
     }
 
     /**
@@ -207,6 +217,7 @@ final class ActorNotificationConfig {
                         task.isExperimentalTriggeringSilenceEnabled,
                         previousHasShownLoudWorking);
         boolean isOngoing = isLive && isLiveUpdatesEnabled;
+        @NotificationState int announcedState = getAnnouncedState(previous);
         ActorNotificationConfig config =
                 new ActorNotificationConfig(
                         task,
@@ -215,16 +226,48 @@ final class ActorNotificationConfig {
                         getBody(context, state, task),
                         isOngoing,
                         isSilent,
-                        /* isOnlyAlertOnce= */ !isOngoing,
+                        isOnlyAlertOnce(announcedState, state, trigger, isOngoing),
                         isWarningMode,
                         previous != null ? previous.mNotificationTag : null,
-                        previousHasShownLoudWorking);
+                        previousHasShownLoudWorking,
+                        /* hasAlertedCreated= */ false);
+        // Only a posted notification that alerts again counts as the one loud working notification.
         boolean showsLoudWorking =
                 task.isExperimentalTriggeringSilenceEnabled
                         && !isSilent
                         && state == NotificationState.WORKING
+                        && (previous == null
+                                || (isLiveUpdatesEnabled
+                                        ? !config.isOnlyAlertOnce()
+                                        : isReannouncement(announcedState, state, trigger)))
                         && config.shouldRebuild(previous);
-        return showsLoudWorking ? config.withHasShownLoudWorking() : config;
+        boolean hasAlertedCreated =
+                state == NotificationState.CREATED_PENDING_TAB
+                        && ((previous != null && previous.mHasAlertedCreated)
+                                || (!isSilent
+                                        && (previous == null || !config.isOnlyAlertOnce())
+                                        && config.shouldRebuild(previous)));
+        if (!showsLoudWorking && !hasAlertedCreated) {
+            return config;
+        }
+        return config.copy(
+                task,
+                isWarningMode,
+                config.mNotificationTag,
+                previousHasShownLoudWorking || showsLoudWorking,
+                hasAlertedCreated);
+    }
+
+    // Returns the state the user was already alerted to, or NO_ANNOUNCED_STATE. A timeout warning
+    // was announced even if step progress replaced it with the plain task state since. A CREATED
+    // notification that alerted already announced the task as working, since both states show
+    // the same content.
+    private static @NotificationState int getAnnouncedState(
+            @Nullable ActorNotificationConfig previous) {
+        if (previous == null) return NotificationState.NO_ANNOUNCED_STATE;
+        if (previous.mIsWarningMode) return warningStateForTask(previous.getTaskState());
+        if (previous.mHasAlertedCreated) return NotificationState.WORKING;
+        return previous.mState;
     }
 
     /**
@@ -258,7 +301,8 @@ final class ActorNotificationConfig {
                 /* isOnlyAlertOnce= */ !isOngoing,
                 isWarning,
                 /* notificationTag= */ null,
-                /* hasShownLoudWorking= */ false);
+                /* hasShownLoudWorking= */ false,
+                /* hasAlertedCreated= */ false);
     }
 
     // The warning follows the current task state, since the timeout that triggered it depends on
@@ -353,6 +397,31 @@ final class ActorNotificationConfig {
         };
     }
 
+    private static boolean isOnlyAlertOnce(
+            @NotificationState int announcedState,
+            @NotificationState int state,
+            @Trigger int trigger,
+            boolean isOngoing) {
+        return !isOngoing || !isReannouncement(announcedState, state, trigger);
+    }
+
+    // Whether a notification would alert the user to something new: the task's first
+    // notification, a state the user was not alerted to yet, or a loud resend.
+    private static boolean isReannouncement(
+            @NotificationState int announcedState,
+            @NotificationState int state,
+            @Trigger int trigger) {
+        if (trigger == Trigger.STEP_PROGRESS || trigger == Trigger.REPOST) {
+            return false;
+        }
+        // CREATED_PENDING_TAB and WORKING show the same content, so a loud CREATED already
+        // announced WORKING; keep announcedState unnormalized so a silent CREATED still alerts.
+        @NotificationState
+        int effectiveState =
+                state == NotificationState.CREATED_PENDING_TAB ? NotificationState.WORKING : state;
+        return announcedState != effectiveState || trigger == Trigger.RESEND_LOUD;
+    }
+
     /**
      * Returns whether this config must be built and posted to replace {@code previous}. Callers
      * skip rebuilding and posting when this returns false, updating only the cached task facts.
@@ -365,45 +434,56 @@ final class ActorNotificationConfig {
             return true;
         }
         return switch (mTrigger) {
-            case Trigger.STEP_PROGRESS, Trigger.RESEND_LOUD, Trigger.REPOST -> true;
-            // TODO(crbug.com/564644170): Compare resolved fields instead of task state categories
-            // once same-state rebuilds post with onlyAlertOnce.
-            default ->
-                    mIsWarningMode != previous.mIsWarningMode
-                            || (mIsWarningMode && mState != previous.mState)
-                            || ActorNotificationFactory.shouldUpdateNotification(
-                                    previous.getTaskState(), getTaskState());
+            // A loud resend must alert again, and reposts replace a notification that Android no
+            // longer shows the same way.
+            case Trigger.RESEND_LOUD, Trigger.REPOST -> true;
+            default -> showsDifferentContent(previous);
         };
     }
 
+    // Silence and alert-once only affect how a post alerts, so they do not require a rebuild.
+    // LINT.IfChange(ShowsDifferentContent)
+    private boolean showsDifferentContent(ActorNotificationConfig previous) {
+        return mState != previous.mState
+                || getTaskState() != previous.getTaskState()
+                || getTitleRes() != previous.getTitleRes()
+                || !Objects.equals(mBody, previous.mBody)
+                || getChipRes() != previous.getChipRes()
+                || mIsOngoing != previous.mIsOngoing
+                || !Objects.equals(mNotificationTag, previous.mNotificationTag)
+                || getTargetTabId() != previous.getTargetTabId()
+                || !Objects.equals(getGlicConversationId(), previous.getGlicConversationId());
+    }
+
+    // LINT.ThenChange(:NotificationFields)
+
     /**
      * Returns a copy that keeps showing this config's notification but takes the task facts,
-     * warning mode and loud working state from {@code resolved}. Callers use it when {@code
-     * resolved} does not need a rebuild, so the kept config never carries state that {@code
-     * resolved} dropped.
+     * warning mode, loud working, and alerted CREATED state from {@code resolved}. Callers use it
+     * when {@code resolved} does not need a rebuild, so the kept config never carries state that
+     * {@code resolved} dropped.
      */
     ActorNotificationConfig withTaskStateFrom(ActorNotificationConfig resolved) {
         return copy(
                 resolved.mTask,
                 resolved.mIsWarningMode,
                 mNotificationTag,
-                resolved.mHasShownLoudWorking);
+                resolved.mHasShownLoudWorking,
+                resolved.mHasAlertedCreated);
     }
 
     /** Returns a copy posted under {@code notificationTag}. */
     ActorNotificationConfig withNotificationTag(@Nullable String notificationTag) {
-        return copy(mTask, mIsWarningMode, notificationTag, mHasShownLoudWorking);
-    }
-
-    private ActorNotificationConfig withHasShownLoudWorking() {
-        return copy(mTask, mIsWarningMode, mNotificationTag, /* hasShownLoudWorking= */ true);
+        return copy(
+                mTask, mIsWarningMode, notificationTag, mHasShownLoudWorking, mHasAlertedCreated);
     }
 
     private ActorNotificationConfig copy(
             TaskSnapshot task,
             boolean isWarningMode,
             @Nullable String notificationTag,
-            boolean hasShownLoudWorking) {
+            boolean hasShownLoudWorking,
+            boolean hasAlertedCreated) {
         return new ActorNotificationConfig(
                 task,
                 mTrigger,
@@ -414,7 +494,8 @@ final class ActorNotificationConfig {
                 mIsOnlyAlertOnce,
                 isWarningMode,
                 notificationTag,
-                hasShownLoudWorking);
+                hasShownLoudWorking,
+                hasAlertedCreated);
     }
 
     /** Returns the ID to post the notification under, which is the task ID. */
@@ -478,8 +559,9 @@ final class ActorNotificationConfig {
 
     /**
      * Returns whether in-place updates of the notification must not alert again. Callers set {@link
-     * android.app.Notification#FLAG_ONLY_ALERT_ONCE} when true. Notifications that are not ongoing
-     * Live Updates are alert-once; live notifications are not.
+     * android.app.Notification#FLAG_ONLY_ALERT_ONCE} when true. Notifications are alert-once unless
+     * they are ongoing Live Updates that announce something new: the task's first notification, a
+     * state the user was not alerted to yet, or a loud resend.
      */
     boolean isOnlyAlertOnce() {
         return mIsOnlyAlertOnce;

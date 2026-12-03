@@ -390,25 +390,27 @@ public class ActorNotificationService {
             return;
         }
         ActorNotificationConfig previous = mConfigs.get(taskId);
+        TaskSnapshot snapshot = snapshotOf(task, state);
         // The config keeps the task's warning mode, so later refreshes, demotions and reposts still
         // show the warning, while step progress and loud resends show the plain task state, as
         // before.
         ActorNotificationConfig config =
                 resolveForTrigger(
                         previous,
-                        snapshotOf(task, state),
+                        snapshot,
                         Trigger.STEP_PROGRESS,
                         /* isLive= */ taskId == getLiveTaskId());
-        NotificationWrapper current;
         if (previous == null) {
             // Without an observed state, the task's state is still read from the task, so the
             // config is not stored.
-            current = ActorNotificationFactory.buildNotification(config);
+            NotificationWrapper current = ActorNotificationFactory.buildNotification(config);
             mNotificationCache.put(taskId, current);
+            mNotificationManager.notify(current);
+        } else if (mNotificationCache.indexOfKey(taskId) < 0 || config.shouldRebuild(previous)) {
+            mNotificationManager.notify(rebuild(config));
         } else {
-            current = rebuild(config);
+            mConfigs.put(taskId, previous.withTaskStateFrom(config));
         }
-        mNotificationManager.notify(current);
 
         if (ActorUtils.isRunningState(state) && !TextUtils.isEmpty(task.getCurrentActionName())) {
             long now = TimeUtils.elapsedRealtimeMillis();
