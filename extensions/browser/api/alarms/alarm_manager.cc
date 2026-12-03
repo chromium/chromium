@@ -375,6 +375,18 @@ bool AlarmManager::AddAlarmImpl(const ExtensionId& extension_id, Alarm alarm) {
 
   base::Time alarm_time = base::Time::FromMillisecondsSinceUnixEpoch(
       alarm.js_alarm->scheduled_time);
+  // The extension must not be polled more frequently than the minimum
+  // granularity. If extension's alarms had already been polled, then
+  // ensure alarm_time is no earlier than last poll time plus granularity
+  // time. Otherwise PollAlarms() would fire early, skip this alarm and
+  // call ScheduleNextPoll() which would compute poll time properly
+  // accounting for alarm granularity. This if block mirrors the logic in
+  // ScheduleNextPoll() and avoids the early poll.
+  if (const base::Time* last_poll_time =
+          base::FindOrNull(last_poll_times_, extension_id)) {
+    alarm_time =
+        std::max(alarm_time, *last_poll_time + alarm.minimum_granularity);
+  }
   alarms_[extension_id].emplace_back(std::move(alarm));
   if (next_poll_time_.is_null() || alarm_time < next_poll_time_) {
     SetNextPollTime(alarm_time);

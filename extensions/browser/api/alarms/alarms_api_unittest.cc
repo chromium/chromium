@@ -893,6 +893,57 @@ TEST_F(ExtensionAlarmsSchedulingTest, MinimumGranularity) {
       alarm_manager_->next_poll_time_.InMillisecondsFSinceUnixEpoch());
 }
 
+// Tests that adding an alarm does not schedule a poll earlier than the
+// extension's last poll time plus the minimum granularity. Otherwise the early
+// poll would be a no-op in PollAlarms() and cause an extra poll.
+TEST_F(ExtensionAlarmsSchedulingTest, AddAlarmMinimumGranularity) {
+  // If extension was never polled, it is not limited by granularity.
+  test_clock_.SetNow(base::Time::FromSecondsSinceUnixEpoch(10));
+  ASSERT_TRUE(alarm_manager_->next_poll_time_.is_null());
+  CreateAlarm("[null, {\"name\": \"a\", \"when\": 10200}]");
+  EXPECT_EQ(base::Time::FromMillisecondsSinceUnixEpoch(10200),
+            alarm_manager_->next_poll_time_);
+  EXPECT_LT(
+      base::Time::FromMillisecondsSinceUnixEpoch(10200),
+      base::Time::FromSecondsSinceUnixEpoch(10) +
+          alarm_manager_->alarms_[extension()->id()][0].minimum_granularity);
+  ClearAlarm("a");
+
+  const base::Time last_poll_time = base::Time::FromSecondsSinceUnixEpoch(10);
+  test_clock_.SetNow(last_poll_time);
+  alarm_manager_->last_poll_times_[extension()->id()] = last_poll_time;
+
+  // Unpacked extensions have a minimum granularity of 1 second.
+  const base::Time earliest_poll_time = last_poll_time + base::Seconds(1);
+
+  // No poll scheduled yet. The alarm is due 0.2s after the last poll, but the
+  // poll must be pushed back to the minimum granularity.
+  ASSERT_TRUE(alarm_manager_->next_poll_time_.is_null());
+  CreateAlarm("[null, {\"name\": \"a\", \"when\": 10200}]");
+  EXPECT_EQ(earliest_poll_time, alarm_manager_->next_poll_time_);
+
+  // A poll is already scheduled, and a new alarm is due even earlier. It must
+  // not schedule the next alarm poll before the minimum granularity.
+  CreateAlarm("[null, {\"name\": \"b\", \"when\": 10100}]");
+  EXPECT_EQ(earliest_poll_time, alarm_manager_->next_poll_time_);
+
+  // An alarm due after the minimum granularity is still scheduled at its own
+  // time.
+  RemoveAllAlarms();
+  CreateAlarm("[null, {\"name\": \"c\", \"when\": 15000}]");
+  EXPECT_EQ(last_poll_time + base::Seconds(5), alarm_manager_->next_poll_time_);
+
+  // Only one poll is needed: polling at the scheduled time fires the alarm
+  // and does not leave an extra poll scheduled.
+  RemoveAllAlarms();
+  CreateAlarm("[null, {\"name\": \"d\", \"when\": 10200}]");
+  test_clock_.SetNow(earliest_poll_time);
+  alarm_manager_->PollAlarms();
+  ASSERT_EQ(1u, alarm_delegate_->alarms_seen.size());
+  EXPECT_EQ("d", alarm_delegate_->alarms_seen[0]);
+  EXPECT_FALSE(alarm_manager_->timer_.IsRunning());
+}
+
 void FrequencyTestGetAlarmCallback(ExtensionAlarmsTest* test,
                                    std::optional<JsAlarm> alarm) {
   ASSERT_TRUE(alarm);
