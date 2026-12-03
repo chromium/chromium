@@ -13,6 +13,8 @@
 #include "components/optimization_guide/content/browser/page_context_eligibility.h"
 #include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
 #include "components/tabs/public/mock_tab_interface.h"
+#include "content/public/test/navigation_simulator.h"
+#include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -129,14 +131,6 @@ class PageContextEligibilityHelperTest
     run_loop.Run();
   }
 
-  void TriggerOnTabActivated(PageContextEligibilityHelper* helper,
-                             tabs::TabInterface* tab) {
-    helper->OnTabActivated(tab);
-  }
-  void TriggerOnTabDeactivated(PageContextEligibilityHelper* helper,
-                               tabs::TabInterface* tab) {
-    helper->OnTabDeactivated(tab);
-  }
   void TriggerOnDiscardContents(PageContextEligibilityHelper* helper,
                                 tabs::TabInterface* tab,
                                 content::WebContents* old_contents,
@@ -207,19 +201,31 @@ TEST_F(PageContextEligibilityHelperTest, LastKnownEligibilitySurvivesUnknown) {
   EXPECT_EQ(helper_->GetLastKnownPageContextEligibility(),
             optimization_guide::PageContextEligibilityStatus::kEligible);
 
-  // Deactivate the tab so the next navigation recreates the observer and stays
-  // `kUnknown` until it resolves. The last known result is kept meanwhile.
-  ON_CALL(*mock_tab_, IsActivated()).WillByDefault(Return(false));
-  TriggerOnTabDeactivated(helper_.get(), &*mock_tab_);
-  g_mock_is_eligible_with_account = false;
+  // Navigating to a page whose eligibility depends on `<meta>` tags stays
+  // `kUnknown` while waiting for renderer metadata, keeping the last known
+  // result in place.
+  static constexpr std::string_view kMetaTagNames[] = {"tagname"};
+  EXPECT_CALL(*mock_api_, CheckPageEligibility(testing::_))
+      .WillOnce(Return(optimization_guide::PageEligibilityResult{
+          .status = optimization_guide::PageEligibility::kConditionalOnMetaTags,
+          .meta_tag_names_affecting_eligibility =
+              {.data = kMetaTagNames, .size = std::size(kMetaTagNames)}}))
+      .WillOnce(Return(optimization_guide::PageEligibilityResult{
+          .status = optimization_guide::PageEligibility::kIneligible,
+          .meta_tag_names_affecting_eligibility = {.data = nullptr,
+                                                   .size = 0}}));
   content::WebContentsTester::For(web_contents())
-      ->NavigateAndCommit(GURL("https://www.example.com/next"));
+      ->NavigateAndCommit(GURL("https://www.example.com/conditional"));
   EXPECT_EQ(helper_->IsPageContextEligible(),
             optimization_guide::PageContextEligibilityStatus::kUnknown);
   EXPECT_EQ(helper_->GetLastKnownPageContextEligibility(),
             optimization_guide::PageContextEligibilityStatus::kEligible);
 
-  WaitForEligibility(helper_.get());
+  // Once a subsequent page resolves, last known eligibility updates.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://www.example.com/ineligible"));
+  EXPECT_EQ(helper_->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kNotEligible);
   EXPECT_EQ(helper_->GetLastKnownPageContextEligibility(),
             optimization_guide::PageContextEligibilityStatus::kNotEligible);
 }
@@ -257,55 +263,98 @@ TEST_F(PageContextEligibilityHelperTest, CallbacksNotified) {
   EXPECT_EQ(4, callback_count);
 }
 
-TEST_F(PageContextEligibilityHelperTest, TabActivationDeactivation) {
+TEST_F(PageContextEligibilityHelperTest,
+       InactiveTabKeepsObserverAndUpdatesOnNavigation) {
   EXPECT_CALL(*mock_api_, CheckPageEligibility(testing::_))
       .WillRepeatedly(Return(optimization_guide::PageEligibilityResult{
           .status = optimization_guide::PageEligibility::kEligible,
           .meta_tag_names_affecting_eligibility = {.data = nullptr,
                                                    .size = 0}}));
+  ON_CALL(*mock_tab_, IsActivated()).WillByDefault(Return(false));
 
   CreateHelper();
-
-  // Initially active, helper has valid eligibility and a live observer.
   EXPECT_EQ(helper_->IsPageContextEligible(),
             optimization_guide::PageContextEligibilityStatus::kEligible);
   EXPECT_TRUE(HasActiveObserver(helper_.get()));
 
-  // Deactivating a resolved tab drops the observer while preserving the cached
-  // eligibility status.
-  ON_CALL(*mock_tab_, IsActivated()).WillByDefault(Return(false));
-  TriggerOnTabDeactivated(helper_.get(), &*mock_tab_);
-  EXPECT_FALSE(HasActiveObserver(helper_.get()));
-  EXPECT_EQ(helper_->IsPageContextEligible(),
-            optimization_guide::PageContextEligibilityStatus::kEligible);
-
-  // Navigating while backgrounded resolves the new page to `kNotEligible` and
-  // drops the observer again once resolved.
+  // Navigating while inactive updates eligibility through the live observer.
   SetMockEligibility(false);
   EXPECT_EQ(helper_->IsPageContextEligible(),
             optimization_guide::PageContextEligibilityStatus::kNotEligible);
-  EXPECT_FALSE(HasActiveObserver(helper_.get()));
-
-  // Re-activating the tab recreates the observer while preserving the cached
-  // status, and navigating before the recreated observer resolves immediately
-  // resets status to `kUnknown` until the new page resolves.
-  ON_CALL(*mock_tab_, IsActivated()).WillByDefault(Return(true));
-  TriggerOnTabActivated(helper_.get(), &*mock_tab_);
   EXPECT_TRUE(HasActiveObserver(helper_.get()));
-  EXPECT_EQ(helper_->IsPageContextEligible(),
-            optimization_guide::PageContextEligibilityStatus::kNotEligible);
-  g_mock_is_eligible_with_account = true;
-  content::WebContentsTester::For(web_contents())
-      ->NavigateAndCommit(GURL("https://www.example.com/reactivated"));
-  EXPECT_EQ(helper_->IsPageContextEligible(),
-            optimization_guide::PageContextEligibilityStatus::kUnknown);
-  WaitForEligibility(helper_.get());
+
+  SetMockEligibility(true);
   EXPECT_EQ(helper_->IsPageContextEligible(),
             optimization_guide::PageContextEligibilityStatus::kEligible);
+  EXPECT_TRUE(HasActiveObserver(helper_.get()));
 }
 
 TEST_F(PageContextEligibilityHelperTest,
-       InactiveTabResolvesEligibilityAndDropsObserver) {
+       InactiveTabUpdatesEligibilityOnSubframeChanges) {
+  ON_CALL(*mock_tab_, IsActivated()).WillByDefault(Return(false));
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://www.example.com/main"));
+
+  EXPECT_CALL(*mock_api_, CheckPageEligibility(testing::_))
+      .WillRepeatedly(
+          [](const std::vector<optimization_guide::FrameUrl>& frames) {
+            for (const auto& frame : frames) {
+              if (frame.host == "restricted.example.com") {
+                return optimization_guide::PageEligibilityResult{
+                    .status = optimization_guide::PageEligibility::kIneligible,
+                    .meta_tag_names_affecting_eligibility = {.data = nullptr,
+                                                             .size = 0}};
+              }
+            }
+            return optimization_guide::PageEligibilityResult{
+                .status = optimization_guide::PageEligibility::kEligible,
+                .meta_tag_names_affecting_eligibility = {.data = nullptr,
+                                                         .size = 0}};
+          });
+
+  CreateHelper();
+  ASSERT_EQ(helper_->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kEligible);
+  EXPECT_TRUE(HasActiveObserver(helper_.get()));
+
+  std::vector<optimization_guide::PageContextEligibilityStatus> updates;
+  base::CallbackListSubscription sub =
+      helper_->RegisterEligibilityChangeCallback(base::BindRepeating(
+          [](std::vector<optimization_guide::PageContextEligibilityStatus>*
+                 out_updates,
+             optimization_guide::PageContextEligibilityStatus val) {
+            out_updates->push_back(val);
+          },
+          &updates));
+
+  // Adding and navigating a subframe to an ineligible host while inactive
+  // immediately updates eligibility.
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+          ->AppendChild("subframe");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://restricted.example.com/frame"), subframe);
+  EXPECT_EQ(helper_->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kNotEligible);
+  EXPECT_EQ(helper_->GetLastKnownPageContextEligibility(),
+            optimization_guide::PageContextEligibilityStatus::kNotEligible);
+
+  // Removing the ineligible subframe while inactive restores eligibility.
+  content::RenderFrameHostTester::For(subframe)->Detach();
+  EXPECT_EQ(helper_->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kEligible);
+  EXPECT_EQ(helper_->GetLastKnownPageContextEligibility(),
+            optimization_guide::PageContextEligibilityStatus::kEligible);
+
+  EXPECT_THAT(
+      updates,
+      testing::ElementsAre(
+          optimization_guide::PageContextEligibilityStatus::kNotEligible,
+          optimization_guide::PageContextEligibilityStatus::kEligible));
+}
+
+TEST_F(PageContextEligibilityHelperTest,
+       InPlaceDiscardResetsObserverUntilReload) {
   EXPECT_CALL(*mock_api_, CheckPageEligibility(testing::_))
       .WillRepeatedly(Return(optimization_guide::PageEligibilityResult{
           .status = optimization_guide::PageEligibility::kEligible,
@@ -313,37 +362,123 @@ TEST_F(PageContextEligibilityHelperTest,
                                                    .size = 0}}));
   ON_CALL(*mock_tab_, IsActivated()).WillByDefault(Return(false));
 
-  CreateHelper();
-  EXPECT_EQ(helper_->IsPageContextEligible(),
-            optimization_guide::PageContextEligibilityStatus::kEligible);
-  EXPECT_FALSE(HasActiveObserver(helper_.get()));
-
-  // Deactivating a tab mid-load (while still `kUnknown`) keeps the observer
-  // until initial eligibility resolves, then drops it.
-  helper_.reset();
   g_mock_is_eligible_with_account = false;
-  ON_CALL(*mock_tab_, IsActivated()).WillByDefault(Return(true));
-  helper_ = std::make_unique<PageContextEligibilityHelper>(*mock_tab_);
+  CreateHelper();
   ASSERT_EQ(helper_->IsPageContextEligible(),
-            optimization_guide::PageContextEligibilityStatus::kUnknown);
-  ON_CALL(*mock_tab_, IsActivated()).WillByDefault(Return(false));
-  TriggerOnTabDeactivated(helper_.get(), &*mock_tab_);
-  EXPECT_TRUE(HasActiveObserver(helper_.get()));
+            optimization_guide::PageContextEligibilityStatus::kNotEligible);
+  ASSERT_EQ(helper_->GetLastKnownPageContextEligibility(),
+            optimization_guide::PageContextEligibilityStatus::kNotEligible);
 
+  std::vector<optimization_guide::PageContextEligibilityStatus> updates;
+  base::CallbackListSubscription sub =
+      helper_->RegisterEligibilityChangeCallback(base::BindRepeating(
+          [](std::vector<optimization_guide::PageContextEligibilityStatus>*
+                 out_updates,
+             optimization_guide::PageContextEligibilityStatus val) {
+            out_updates->push_back(val);
+          },
+          &updates));
+
+  // Discarding in place (`kWebContentsDiscard`) tears down the observer and
+  // resets current eligibility to `kUnknown` while preserving the last known
+  // result.
+  g_mock_is_eligible_with_account = true;
+  web_contents()->SetWasDiscarded(true);
+  web_contents()->NotifyWasDiscarded();
+  EXPECT_FALSE(HasActiveObserver(helper_.get()));
+  EXPECT_EQ(helper_->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kUnknown);
+  EXPECT_EQ(helper_->GetLastKnownPageContextEligibility(),
+            optimization_guide::PageContextEligibilityStatus::kNotEligible);
+  EXPECT_THAT(updates,
+              testing::ElementsAre(
+                  optimization_guide::PageContextEligibilityStatus::kUnknown));
+
+  // A duplicate discard notification while already `kUnknown` does not emit a
+  // duplicate callback.
+  web_contents()->NotifyWasDiscarded();
+  EXPECT_THAT(updates,
+              testing::ElementsAre(
+                  optimization_guide::PageContextEligibilityStatus::kUnknown));
+
+  // Reloading commits a new primary page, clears `WasDiscarded()`, and
+  // recreates the observer.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://www.example.com/reloaded"));
+  EXPECT_TRUE(HasActiveObserver(helper_.get()));
   WaitForEligibility(helper_.get());
   EXPECT_EQ(helper_->IsPageContextEligible(),
-            optimization_guide::PageContextEligibilityStatus::kNotEligible);
-  EXPECT_FALSE(HasActiveObserver(helper_.get()));
+            optimization_guide::PageContextEligibilityStatus::kEligible);
+  EXPECT_EQ(helper_->GetLastKnownPageContextEligibility(),
+            optimization_guide::PageContextEligibilityStatus::kEligible);
+  EXPECT_THAT(updates,
+              testing::ElementsAre(
+                  optimization_guide::PageContextEligibilityStatus::kUnknown,
+                  optimization_guide::PageContextEligibilityStatus::kEligible));
+}
 
-  // Discarding an inactive tab keeps the observer torn down and retains the
-  // cached eligibility status.
-  std::unique_ptr<content::WebContents> new_contents =
+TEST_F(PageContextEligibilityHelperTest,
+       DiscardedWebContentsPreservesLastKnownUntilReload) {
+  EXPECT_CALL(*mock_api_, CheckPageEligibility(testing::_))
+      .WillRepeatedly(Return(optimization_guide::PageEligibilityResult{
+          .status = optimization_guide::PageEligibility::kEligible,
+          .meta_tag_names_affecting_eligibility = {.data = nullptr,
+                                                   .size = 0}}));
+  ON_CALL(*mock_tab_, IsActivated()).WillByDefault(Return(false));
+
+  g_mock_is_eligible_with_account = false;
+  CreateHelper();
+  ASSERT_EQ(helper_->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kNotEligible);
+  ASSERT_EQ(helper_->GetLastKnownPageContextEligibility(),
+            optimization_guide::PageContextEligibilityStatus::kNotEligible);
+
+  std::vector<optimization_guide::PageContextEligibilityStatus> updates;
+  base::CallbackListSubscription sub =
+      helper_->RegisterEligibilityChangeCallback(base::BindRepeating(
+          [](std::vector<optimization_guide::PageContextEligibilityStatus>*
+                 out_updates,
+             optimization_guide::PageContextEligibilityStatus val) {
+            out_updates->push_back(val);
+          },
+          &updates));
+
+  // Discarding into a `WasDiscarded()` placeholder tears down the observer
+  // without re-evaluating against empty frames or overwriting the last known
+  // result.
+  g_mock_is_eligible_with_account = true;
+  std::unique_ptr<content::WebContents> discarded_contents =
       content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  discarded_contents->SetWasDiscarded(true);
+
   TriggerOnDiscardContents(helper_.get(), &*mock_tab_, web_contents(),
-                           new_contents.get());
+                           discarded_contents.get());
+  // The follow-up `WasDiscarded()` notification on the replacement contents is
+  // idempotent and does not emit a duplicate `kUnknown` callback.
+  discarded_contents->NotifyWasDiscarded();
   EXPECT_FALSE(HasActiveObserver(helper_.get()));
   EXPECT_EQ(helper_->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kUnknown);
+  EXPECT_EQ(helper_->GetLastKnownPageContextEligibility(),
             optimization_guide::PageContextEligibilityStatus::kNotEligible);
+  EXPECT_THAT(updates,
+              testing::ElementsAre(
+                  optimization_guide::PageContextEligibilityStatus::kUnknown));
+
+  // Reloading the discarded `WebContents` commits a new primary page, clears
+  // `WasDiscarded()`, and recreates the observer.
+  content::WebContentsTester::For(discarded_contents.get())
+      ->NavigateAndCommit(GURL("https://www.example.com/reloaded"));
+  EXPECT_TRUE(HasActiveObserver(helper_.get()));
+  WaitForEligibility(helper_.get());
+  EXPECT_EQ(helper_->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kEligible);
+  EXPECT_EQ(helper_->GetLastKnownPageContextEligibility(),
+            optimization_guide::PageContextEligibilityStatus::kEligible);
+  EXPECT_THAT(updates,
+              testing::ElementsAre(
+                  optimization_guide::PageContextEligibilityStatus::kUnknown,
+                  optimization_guide::PageContextEligibilityStatus::kEligible));
 }
 
 TEST_F(PageContextEligibilityHelperTest, NavigationUpdatesEligibility) {
@@ -404,11 +539,17 @@ TEST_F(PageContextEligibilityHelperTest,
 
   std::unique_ptr<content::WebContents> new_contents =
       content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
-  content::WebContentsTester::For(new_contents.get())
-      ->NavigateAndCommit(GURL("https://www.example.com"));
+  new_contents->SetWasDiscarded(true);
 
   TriggerOnDiscardContents(helper_.get(), &*mock_tab_, web_contents(),
                            new_contents.get());
+  EXPECT_FALSE(HasActiveObserver(helper_.get()));
+  EXPECT_EQ(helper_->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kUnknown);
+
+  content::WebContentsTester::For(new_contents.get())
+      ->NavigateAndCommit(GURL("https://www.example.com"));
+  EXPECT_TRUE(HasActiveObserver(helper_.get()));
   WaitForEligibility(helper_.get());
 
   EXPECT_EQ(helper_->IsPageContextEligible(),
@@ -451,19 +592,47 @@ TEST_F(PageContextEligibilityHelperTest, WillDetachDeleteResetsToUnknown) {
       std::vector<optimization_guide::PageContextEligibilityStatus>{
           optimization_guide::PageContextEligibilityStatus::kUnknown});
 
-  // Closing an already `kNotEligible` tab tears down the observer while
-  // retaining `kNotEligible` so teardown does not transiently relax
-  // eligibility.
+  // Moving a tab to another window keeps the observer alive.
   helper_.reset();
   SetMockEligibility(false);
   CreateHelper();
   ASSERT_EQ(helper_->IsPageContextEligible(),
             optimization_guide::PageContextEligibilityStatus::kNotEligible);
   TriggerOnWillDetach(helper_.get(), &*mock_tab_,
+                      tabs::TabInterface::DetachReason::kInsertIntoOtherWindow);
+  EXPECT_TRUE(HasActiveObserver(helper_.get()));
+  EXPECT_EQ(helper_->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kNotEligible);
+
+  // Closing a `kNotEligible` tab tears down the observer and resets current
+  // eligibility to `kUnknown`, keeping `kNotEligible` as the last known result.
+  updates.clear();
+  base::CallbackListSubscription not_eligible_sub =
+      helper_->RegisterEligibilityChangeCallback(base::BindRepeating(
+          [](std::vector<optimization_guide::PageContextEligibilityStatus>*
+                 out_updates,
+             optimization_guide::PageContextEligibilityStatus val) {
+            out_updates->push_back(val);
+          },
+          &updates));
+  TriggerOnWillDetach(helper_.get(), &*mock_tab_,
                       tabs::TabInterface::DetachReason::kDelete);
   EXPECT_FALSE(HasActiveObserver(helper_.get()));
   EXPECT_EQ(helper_->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kUnknown);
+  EXPECT_EQ(helper_->GetLastKnownPageContextEligibility(),
             optimization_guide::PageContextEligibilityStatus::kNotEligible);
+  EXPECT_THAT(updates,
+              testing::ElementsAre(
+                  optimization_guide::PageContextEligibilityStatus::kUnknown));
+
+  // A subsequent delete notification while already `kUnknown` does not emit a
+  // duplicate callback.
+  TriggerOnWillDetach(helper_.get(), &*mock_tab_,
+                      tabs::TabInterface::DetachReason::kDelete);
+  EXPECT_THAT(updates,
+              testing::ElementsAre(
+                  optimization_guide::PageContextEligibilityStatus::kUnknown));
 }
 
 }  // namespace tabs

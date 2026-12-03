@@ -569,10 +569,10 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayEligibilityBrowserTest,
   }));
 }
 
-// The helper stops observing a backgrounded tab, so a page that becomes
-// ineligible in the background is caught when the tab is activated again.
+// A backgrounded tab keeps observing eligibility, so an overlay closes
+// immediately if the page becomes ineligible while in the background.
 IN_PROC_BROWSER_TEST_F(SelectionOverlayEligibilityBrowserTest,
-                       ClosesWhenIneligibleOnReturnFromBackground) {
+                       ClosesWhenEligibilityLostInBackground) {
   tabs::TabInterface* tab = CreateTabWithEligibility(
       GetSimpleTestUrl(),
       optimization_guide::PageContextEligibilityStatus::kEligible);
@@ -590,13 +590,8 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayEligibilityBrowserTest,
   CreateAndActivateTab(GetSimpleTestUrl());
   ASSERT_EQ(controller->state(),
             SelectionOverlayController::State::kBackground);
-  ASSERT_TRUE(content::ExecJs(
-      tab->GetContents(),
-      "window[0].history.replaceState(null, '', '/ineligible');"));
-  ASSERT_EQ(controller->state(),
-            SelectionOverlayController::State::kBackground);
 
-  GetTabListInterface()->ActivateTab(tab->GetHandle());
+  MakePageIneligible(tab);
 
   EXPECT_TRUE(base::test::RunUntil([controller]() {
     return controller->state() == SelectionOverlayController::State::kOff;

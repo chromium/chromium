@@ -8610,6 +8610,10 @@ class ContextualTasksExtensionHandlerPageEligibilityBrowserTest
  private:
   std::unique_ptr<net::test_server::HttpResponse> HandleTestRequest(
       const net::test_server::HttpRequest& request) {
+    if (request.relative_url == "/conditional-pending") {
+      return std::make_unique<net::test_server::HungAfterHeadersHttpResponse>(
+          base::StringPairs{{"Content-Type", "text/html"}});
+    }
     auto response = std::make_unique<net::test_server::BasicHttpResponse>();
     response->set_code(net::HTTP_OK);
     response->set_content_type("text/html");
@@ -8809,6 +8813,62 @@ IN_PROC_BROWSER_TEST_F(
 
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksExtensionHandlerPageEligibilityBrowserTest,
+    UpdatesTabPickerAndTabContextOnBackgroundDynamicMetaTagChange) {
+  const GURL public_url = embedded_test_server()->GetURL("/conditional-public");
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), public_url,
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  auto* tab_list = TabListInterface::From(browser());
+  ASSERT_EQ(tab_list->GetTabCount(), 2);
+  tabs::TabInterface* background_tab = tab_list->GetTab(1);
+  ASSERT_NE(background_tab, nullptr);
+  ASSERT_NE(tab_list->GetActiveTab(), background_tab);
+  WaitForTabEligibility(
+      background_tab,
+      optimization_guide::PageContextEligibilityStatus::kEligible);
+  ASSERT_EQ(FetchRecentTabs().size(), 1u);
+
+  // Dynamically flip `<meta name="sensitivity">` to `"restricted"` on the
+  // inactive background tab and verify eligibility, `OnTabContextUpdated()`,
+  // and `TAB_PICKER` (`false`) update while the tab stays in the background.
+  bool saw_tab_picker_hidden = false;
+  EXPECT_CALL(mock_page_, PostSearchMessage(_))
+      .WillRepeatedly([&](mojo_base::ProtoWrapper wrapper) {
+        auto msg = wrapper.As<lens::ClientToSearchMessage>();
+        if (msg.has_value() && msg->has_inject_chrome_input() &&
+            msg->inject_chrome_input().input_type() ==
+                lens::ClientToSearchMessage::InjectChromeInput::TAB_PICKER &&
+            !msg->inject_chrome_input().is_active()) {
+          saw_tab_picker_hidden = true;
+        }
+      });
+  base::RunLoop context_updated_loop;
+  EXPECT_CALL(mock_page_, OnTabContextUpdated(_, _, _))
+      .WillOnce([&context_updated_loop](
+                    std::vector<searchbox::mojom::TabInfoPtr> /*tabs*/,
+                    const std::vector<int32_t>& /*submitted_tab_ids*/,
+                    mojom::SmartTabSharingStatePtr /*sts*/) {
+        context_updated_loop.Quit();
+      });
+
+  ASSERT_TRUE(content::ExecJs(
+      background_tab->GetContents(),
+      "document.querySelector('meta[name=\"sensitivity\"]').content = "
+      "'restricted';"));
+  context_updated_loop.Run();
+  mock_page_.FlushForTesting();
+  EXPECT_EQ(tabs::PageContextEligibilityHelper::From(background_tab)
+                ->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kNotEligible);
+  EXPECT_TRUE(saw_tab_picker_hidden);
+  EXPECT_TRUE(FetchRecentTabs().empty());
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksExtensionHandlerPageEligibilityBrowserTest,
     GetRecentTabs_IncludesAttachedIneligibleTabUntilDeselected) {
   const GURL ineligible_url = embedded_test_server()->GetURL("/ineligible-doc");
   ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
@@ -8922,17 +8982,24 @@ IN_PROC_BROWSER_TEST_F(
 
   auto* unknown_helper = tabs::PageContextEligibilityHelper::From(unknown_tab);
   ASSERT_NE(unknown_helper, nullptr);
-  // Simulate a new primary page commit on the background tab so the helper
-  // resets its cached status to `kUnknown` while async eligibility loading is
-  // still pending on the task runner.
-  static_cast<content::WebContentsObserver*>(unknown_helper)
-      ->PrimaryPageChanged(unknown_tab->GetContents()->GetPrimaryPage());
+  // Navigate the background tab to a conditional `<meta>`-tag page whose body
+  // hangs after headers so the navigation commits and resets current
+  // eligibility to `kUnknown` while `DOMContentLoaded` metadata is pending.
+  const GURL pending_url =
+      embedded_test_server()->GetURL("/conditional-pending");
+  content::TestNavigationObserver nav_observer(unknown_tab->GetContents());
+  unknown_tab->GetContents()->GetController().LoadURL(
+      pending_url, content::Referrer(), ui::PAGE_TRANSITION_TYPED,
+      std::string());
+  nav_observer.WaitForNavigationFinished();
   EXPECT_EQ(unknown_helper->IsPageContextEligible(),
             optimization_guide::PageContextEligibilityStatus::kUnknown);
+  EXPECT_EQ(unknown_helper->GetLastKnownPageContextEligibility(),
+            optimization_guide::PageContextEligibilityStatus::kEligible);
 
   std::vector<searchbox::mojom::TabInfoPtr> tabs = FetchRecentTabs();
   ASSERT_EQ(tabs.size(), 1u);
-  EXPECT_EQ(tabs[0]->url, unknown_url);
+  EXPECT_EQ(tabs[0]->url, pending_url);
 }
 
 class ContextualTasksExtensionHandlerDogfoodFeedbackBrowserTest

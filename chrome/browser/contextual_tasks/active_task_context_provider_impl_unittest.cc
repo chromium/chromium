@@ -979,6 +979,7 @@ TEST_F(ActiveTaskContextProviderImplTest,
 namespace {
 
 bool g_provider_test_is_eligible = false;
+bool g_provider_test_conditional_on_meta_tags = false;
 
 bool ProviderTestIsPageContextEligible(
     const std::string& /*host*/,
@@ -1004,6 +1005,13 @@ bool ProviderTestShouldReextractPageContext(
 
 optimization_guide::PageEligibilityResult ProviderTestCheckPageEligibility(
     const std::vector<optimization_guide::FrameUrl>& /*frames*/) {
+  if (g_provider_test_conditional_on_meta_tags) {
+    static constexpr std::string_view kMetaTagNames[] = {"sensitivity"};
+    return optimization_guide::PageEligibilityResult{
+        .status = optimization_guide::PageEligibility::kConditionalOnMetaTags,
+        .meta_tag_names_affecting_eligibility = {
+            .data = kMetaTagNames, .size = std::size(kMetaTagNames)}};
+  }
   return optimization_guide::PageEligibilityResult{
       .status = g_provider_test_is_eligible
                     ? optimization_guide::PageEligibility::kEligible
@@ -1025,6 +1033,7 @@ constexpr optimization_guide::PageContextEligibilityAPI kProviderTestApi = {
 TEST_F(ActiveTaskContextProviderImplTest,
        UpdateTabPickerVisibilityAndExtensionFramesOnEligibilityChanges) {
   g_provider_test_is_eligible = false;
+  g_provider_test_conditional_on_meta_tags = false;
   optimization_guide::PageContextEligibility test_eligibility(
       &kProviderTestApi);
   optimization_guide::PageContextEligibility::SetForTesting(&test_eligibility);
@@ -1060,6 +1069,7 @@ TEST_F(ActiveTaskContextProviderImplTest,
     }
     testing::Mock::VerifyAndClearExpectations(tab_list_.get());
     eligibility_helper.reset();
+    g_provider_test_conditional_on_meta_tags = false;
     optimization_guide::PageContextEligibility::SetForTesting(nullptr);
   }));
 
@@ -1124,22 +1134,29 @@ TEST_F(ActiveTaskContextProviderImplTest,
   }));
   EXPECT_THAT(aim_tab_picker_states, testing::ElementsAre(true));
 
-  // Reloading keeps the last known `kEligible` result while the page is
-  // `kUnknown`, so `TAB_PICKER` doesn't flash.
+  // Reloading keeps the last known `kEligible` result through transient
+  // `kUnknown` states, so `TAB_PICKER` doesn't flash on either a synchronous
+  // URL-only reload or a conditional `<meta>`-tag page awaiting metadata.
   content::WebContentsTester::For(target_tab->GetContents())
       ->NavigateAndCommit(eligible_url);
   EXPECT_EQ(eligibility_helper->IsPageContextEligible(),
-            optimization_guide::PageContextEligibilityStatus::kUnknown);
+            optimization_guide::PageContextEligibilityStatus::kEligible);
   EXPECT_THAT(aim_tab_picker_states, testing::ElementsAre(true));
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return eligibility_helper->IsPageContextEligible() ==
-           optimization_guide::PageContextEligibilityStatus::kEligible;
-  }));
+  EXPECT_EQ(extension_frame_updates, 1);
+
+  g_provider_test_conditional_on_meta_tags = true;
+  content::WebContentsTester::For(target_tab->GetContents())
+      ->NavigateAndCommit(GURL("https://example.com/conditional"));
+  EXPECT_EQ(eligibility_helper->IsPageContextEligible(),
+            optimization_guide::PageContextEligibilityStatus::kUnknown);
+  EXPECT_EQ(eligibility_helper->GetLastKnownPageContextEligibility(),
+            optimization_guide::PageContextEligibilityStatus::kEligible);
   EXPECT_THAT(aim_tab_picker_states, testing::ElementsAre(true));
   EXPECT_EQ(extension_frame_updates, 1);
 
   // Navigating to an ineligible page hides `TAB_PICKER` (`false`) and notifies
   // bound extension frames once the new page resolves to `kNotEligible`.
+  g_provider_test_conditional_on_meta_tags = false;
   g_provider_test_is_eligible = false;
   content::WebContentsTester::For(target_tab->GetContents())
       ->NavigateAndCommit(GURL("https://restricted.example.com/2"));
