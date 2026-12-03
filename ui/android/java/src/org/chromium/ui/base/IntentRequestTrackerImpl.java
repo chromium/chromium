@@ -39,6 +39,7 @@ import java.util.HashMap;
 
     /**
      * Creates an instance of the class.
+     *
      * @param delegate The delegate that wraps the activity that owns the tracker.
      */
     /* package */ IntentRequestTrackerImpl(Delegate delegate) {
@@ -89,9 +90,10 @@ import java.util.HashMap;
     }
 
     /* package */ boolean removeIntentCallback(IntentCallback callback) {
-        int requestCode = mOutstandingIntents.indexOfValue(callback);
-        if (requestCode < 0) return false;
-        mOutstandingIntents.remove(requestCode);
+        int index = mOutstandingIntents.indexOfValue(callback);
+        if (index < 0) return false;
+        int requestCode = mOutstandingIntents.keyAt(index);
+        mOutstandingIntents.removeAt(index);
         mIntentErrors.remove(requestCode);
         return true;
     }

@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 import android.app.Activity;
 import android.content.ComponentCallbacks;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.os.Build;
@@ -654,6 +655,29 @@ public class WindowAndroidTest {
                     activityWindow.getKeyboardDelegate(), KeyboardVisibilityDelegate.getInstance());
         } finally {
             KeyboardVisibilityDelegate.setInstance(initialDelegate);
+        }
+    }
+
+    @Test
+    public void testRemoveIntentCallback() {
+        IntentRequestTracker.Delegate delegate = mock(IntentRequestTracker.Delegate.class);
+        when(delegate.startActivityForResult(any(), anyInt())).thenReturn(true);
+        IntentRequestTracker tracker = IntentRequestTracker.createFromDelegate(delegate);
+        WindowAndroid window = new WindowAndroid(mContext, false, tracker, mInsetObserver, true);
+        try {
+            WindowAndroid.IntentCallback callback = mock(WindowAndroid.IntentCallback.class);
+            int requestCode =
+                    window.showCancelableIntent(new Intent(), callback, android.R.string.cancel);
+            assertTrue(requestCode >= 0);
+
+            assertTrue(window.removeIntentCallback(callback));
+            assertFalse(window.removeIntentCallback(callback));
+
+            assertFalse(tracker.onActivityResult(requestCode, Activity.RESULT_OK, null));
+            verify(callback, never()).onIntentCompleted(anyInt(), any());
+            verify(delegate, never()).onCallbackNotFoundError(any());
+        } finally {
+            window.destroy();
         }
     }
 
