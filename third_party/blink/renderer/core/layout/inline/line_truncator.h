@@ -91,7 +91,7 @@ class CORE_EXPORT LineTruncator final {
   // keeps the left end and trims the right end.
   LogicalLineItem TruncateText(const LogicalLineItem& item,
                                const ShapeResult& shape_result,
-                               unsigned offset_to_fit,
+                               wtf_size_t offset_to_fit,
                                TextDirection direction);
   void HideChild(LogicalLineItem* child);
 

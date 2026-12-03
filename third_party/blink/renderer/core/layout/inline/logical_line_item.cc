@@ -100,8 +100,8 @@ const LayoutResult* LogicalLineItems::BlockInInlineLayoutResult() const {
   return nullptr;
 }
 
-void LogicalLineItems::WillInsertChild(unsigned insert_before) {
-  unsigned index = 0;
+void LogicalLineItems::WillInsertChild(wtf_size_t insert_before) {
+  wtf_size_t index = 0;
   for (LogicalLineItem& child : children_) {
     if (index >= insert_before)
       break;
@@ -117,10 +117,11 @@ void LogicalLineItems::MoveInInlineDirection(LayoutUnit delta) {
 }
 
 void LogicalLineItems::MoveInInlineDirection(LayoutUnit delta,
-                                             unsigned start,
-                                             unsigned end) {
-  for (unsigned index = start; index < end; index++)
+                                             wtf_size_t start,
+                                             wtf_size_t end) {
+  for (wtf_size_t index = start; index < end; ++index) {
     children_[index].rect.offset.inline_offset += delta;
+  }
 }
 
 void LogicalLineItems::MoveInBlockDirection(LayoutUnit delta) {
@@ -129,10 +130,11 @@ void LogicalLineItems::MoveInBlockDirection(LayoutUnit delta) {
 }
 
 void LogicalLineItems::MoveInBlockDirection(LayoutUnit delta,
-                                            unsigned start,
-                                            unsigned end) {
-  for (unsigned index = start; index < end; index++)
+                                            wtf_size_t start,
+                                            wtf_size_t end) {
+  for (wtf_size_t index = start; index < end; ++index) {
     children_[index].rect.offset.block_offset += delta;
+  }
 }
 
 void LogicalLineItem::Trace(Visitor* visitor) const {

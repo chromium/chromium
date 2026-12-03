@@ -34,8 +34,8 @@ class TransformedString {
     return length_map_;
   }
 
-  TransformedString Substring(unsigned start, unsigned length) const;
-  TransformedString Substring(unsigned start) const {
+  TransformedString Substring(wtf_size_t start, wtf_size_t length) const;
+  TransformedString Substring(wtf_size_t start) const {
     return Substring(start, view_.length() - start);
   }
 

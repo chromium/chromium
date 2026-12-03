@@ -41,7 +41,7 @@ struct LogicalLineItem {
   LogicalLineItem(const LayoutResult* layout_result,
                   const LogicalRect& rect,
                   const PhysicalBoxStrut& margins,
-                  unsigned children_count,
+                  wtf_size_t children_count,
                   UBiDiLevel bidi_level)
       : layout_result(layout_result),
         rect(rect),
@@ -52,7 +52,7 @@ struct LogicalLineItem {
                   LogicalOffset offset,
                   const PhysicalBoxStrut& margins,
                   LayoutUnit inline_size,
-                  unsigned children_count,
+                  wtf_size_t children_count,
                   UBiDiLevel bidi_level)
       : layout_result(layout_result),
         rect(offset, LogicalSize()),
@@ -221,8 +221,8 @@ struct LogicalLineItem {
   const ComputedStyle* Style() const;
   UsedFont GetUsedFont() const;
 
-  unsigned StartOffset() const { return text_offset.start; }
-  unsigned EndOffset() const { return text_offset.end; }
+  wtf_size_t StartOffset() const { return text_offset.start; }
+  wtf_size_t EndOffset() const { return text_offset.end; }
 
   TextDirection ResolvedDirection() const {
     // Inline boxes are not leaves that they don't have directions.
@@ -266,11 +266,11 @@ struct LogicalLineItem {
   LayoutUnit margin_line_left;
   // The index of |box_data_list_|, used in |PrepareForReorder()| and
   // |UpdateAfterReorder()| to track children of boxes across BiDi reorder.
-  unsigned box_data_index = 0;
+  wtf_size_t box_data_index = 0;
   // For an inline box, shows the number of descendant |Child|ren, including
   // empty ones. Includes itself, so 1 means no descendants. 0 if not an
   // inline box. Available only after |CreateBoxFragments()|.
-  unsigned children_count = 0;
+  wtf_size_t children_count = 0;
   UBiDiLevel bidi_level = 0xff;
   // The current writing direction for OOF positioned items.
   WritingDirectionMode container_writing_direction =
@@ -312,7 +312,7 @@ class CORE_EXPORT LogicalLineItems : public GarbageCollected<LogicalLineItems> {
   wtf_size_t size() const { return children_.size(); }
   void clear() { children_.clear(); }
   bool IsEmpty() const { return children_.empty(); }
-  void ReserveInitialCapacity(unsigned capacity) {
+  void ReserveInitialCapacity(wtf_size_t capacity) {
     children_.ReserveInitialCapacity(capacity);
   }
   void Shrink(wtf_size_t size) { children_.Shrink(size); }
@@ -345,15 +345,15 @@ class CORE_EXPORT LogicalLineItems : public GarbageCollected<LogicalLineItems> {
   void AddChild(Args&&... args) {
     children_.emplace_back(std::forward<Args>(args)...);
   }
-  void InsertChild(unsigned index, LogicalLineItem&& item) {
+  void InsertChild(wtf_size_t index, LogicalLineItem&& item) {
     WillInsertChild(index);
     children_.insert(index, item);
   }
-  void InsertChild(unsigned index,
+  void InsertChild(wtf_size_t index,
                    const LayoutResult* layout_result,
                    const LogicalRect& rect,
                    const PhysicalBoxStrut& margins,
-                   unsigned children_count) {
+                   wtf_size_t children_count) {
     WillInsertChild(index);
     children_.insert(index,
                      LogicalLineItem(std::move(layout_result), rect, margins,
@@ -361,9 +361,9 @@ class CORE_EXPORT LogicalLineItems : public GarbageCollected<LogicalLineItems> {
   }
 
   void MoveInInlineDirection(LayoutUnit);
-  void MoveInInlineDirection(LayoutUnit, unsigned start, unsigned end);
+  void MoveInInlineDirection(LayoutUnit, wtf_size_t start, wtf_size_t end);
   void MoveInBlockDirection(LayoutUnit);
-  void MoveInBlockDirection(LayoutUnit, unsigned start, unsigned end);
+  void MoveInBlockDirection(LayoutUnit, wtf_size_t start, wtf_size_t end);
 
   void SetPropagated() { was_propagated_ = true; }
   // Returns true if box fragments were created and were propagated to the
@@ -373,7 +373,7 @@ class CORE_EXPORT LogicalLineItems : public GarbageCollected<LogicalLineItems> {
   void Trace(Visitor*) const;
 
  private:
-  void WillInsertChild(unsigned index);
+  void WillInsertChild(wtf_size_t index);
 
   HeapVector<LogicalLineItem, 16> children_;
   bool was_propagated_ = false;

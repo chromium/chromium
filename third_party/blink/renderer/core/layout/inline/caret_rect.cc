@@ -75,9 +75,10 @@ LayoutUnit ClampAndRound(LayoutUnit value, LayoutUnit min, LayoutUnit max) {
 }
 
 LayoutUnit ComputeCharacterWidthAtOffset(const InlineCursor& cursor,
-                                         unsigned offset,
+                                         wtf_size_t offset,
                                          const ComputedStyle& style) {
-  unsigned cluster_size = LengthOfGraphemeCluster(cursor.CurrentText(), offset);
+  wtf_size_t cluster_size =
+      LengthOfGraphemeCluster(cursor.CurrentText(), offset);
   // The width calculation takes into account font information from style.
   // The zoom value is baked into the font size already.
   float width = ComputeTextWidth(
@@ -87,7 +88,7 @@ LayoutUnit ComputeCharacterWidthAtOffset(const InlineCursor& cursor,
 }
 
 LogicalRect ComputeNextCharacterLogicalRect(const InlineCursor& cursor,
-                                            unsigned offset,
+                                            wtf_size_t offset,
                                             CaretShape caret_shape) {
   const LocalFrameView* frame_view =
       cursor.Current().GetLayoutObject()->GetFrameView();
@@ -171,7 +172,7 @@ LogicalRect ComputeNextCharacterLogicalRect(const InlineCursor& cursor,
 }
 
 LogicalRect ComputeLogicalCaretRectAtTextOffset(const InlineCursor& cursor,
-                                                unsigned offset,
+                                                wtf_size_t offset,
                                                 CaretShape caret_shape) {
   DCHECK(cursor.Current().IsText());
   DCHECK_GE(offset, cursor.Current().TextStartOffset());
@@ -219,7 +220,7 @@ LogicalRect ComputeLogicalCaretRectAtTextOffset(const InlineCursor& cursor,
 }
 
 PhysicalRect ComputeLocalCaretRectAtTextOffset(const InlineCursor& cursor,
-                                               unsigned offset,
+                                               wtf_size_t offset,
                                                CaretShape caret_shape) {
   const LocalFrameView* frame_view =
       cursor.Current().GetLayoutObject()->GetFrameView();
@@ -477,7 +478,7 @@ LocalCaretRect ComputeLocalSelectionRect(
 }
 
 LogicalRect GetCaretRectAtTextOffset(const InlineCursor& cursor,
-                                     unsigned text_offset,
+                                     wtf_size_t text_offset,
                                      CaretShape caret_shape) {
   return ComputeLogicalCaretRectAtTextOffset(cursor, text_offset, caret_shape);
 }

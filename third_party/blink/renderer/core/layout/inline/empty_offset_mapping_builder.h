@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_INLINE_EMPTY_OFFSET_MAPPING_BUILDER_H_
 
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
 namespace blink {
 
@@ -29,14 +30,14 @@ class EmptyOffsetMappingBuilder {
   EmptyOffsetMappingBuilder(const EmptyOffsetMappingBuilder&) = delete;
   EmptyOffsetMappingBuilder& operator=(const EmptyOffsetMappingBuilder&) =
       delete;
-  void AppendIdentityMapping(unsigned) {}
+  void AppendIdentityMapping(wtf_size_t) {}
   void RevertIdentityMapping1() {}
-  void AppendCollapsedMapping(unsigned) {}
-  void AppendVariableMapping(unsigned, unsigned) {}
-  void CollapseTrailingSpace(unsigned) {}
+  void AppendCollapsedMapping(wtf_size_t) {}
+  void AppendVariableMapping(wtf_size_t, wtf_size_t) {}
+  void CollapseTrailingSpace(wtf_size_t) {}
   void Composite(const EmptyOffsetMappingBuilder&) {}
   void Concatenate(const EmptyOffsetMappingBuilder&) {}
-  void RestoreTrailingCollapsibleSpace(const LayoutText&, unsigned) {}
+  void RestoreTrailingCollapsibleSpace(const LayoutText&, wtf_size_t) {}
 };
 
 }  // namespace blink

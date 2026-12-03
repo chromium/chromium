@@ -22,7 +22,7 @@ constexpr UChar kBaseShorterRubyMarker = uchar::kObjectReplacementCharacter;
 
 void SetupJustificationOpportunity(
     const InlineItemResults& results,
-    unsigned end_offset,
+    wtf_size_t end_offset,
     TextDirection base_direction,
     ShapeResultSpacing::ExpansionSetup& spacing_setup);
 
@@ -37,7 +37,7 @@ TextJustify GetTextJustify(const InlineItemResult& item_result) {
 
 NOINLINE void SetupItemJustificationOpportunity(
     const InlineItemResult& item_result,
-    unsigned end_offset,
+    wtf_size_t end_offset,
     TextDirection base_direction,
     ShapeResultSpacing::ExpansionSetup& spacing_setup) {
   if (item_result.StartOffset() >= end_offset) {
@@ -80,7 +80,7 @@ NOINLINE void SetupItemJustificationOpportunity(
 // Setup a ShapeResultSpacing without serializing a line text.
 void SetupJustificationOpportunity(
     const InlineItemResults& results,
-    unsigned end_offset,
+    wtf_size_t end_offset,
     TextDirection base_direction,
     ShapeResultSpacing::ExpansionSetup& spacing_setup) {
   if (results.empty()) {
@@ -246,7 +246,7 @@ std::optional<LayoutUnit> ApplyJustificationInternal(
   }
 
   // Justify the end of visible text, ignoring preserved trailing spaces.
-  unsigned end_offset = line_info.EndOffsetForJustify();
+  wtf_size_t end_offset = line_info.EndOffsetForJustify();
 
   // If this line overflows, fallback to 'text-align: start'.
   if (space <= 0) {
@@ -289,8 +289,9 @@ std::optional<LayoutUnit> ApplyJustificationInternal(
 
   LayoutUnit inset;
   if (is_ruby) {
-    unsigned count = std::min(spacing.ExpansionOppotunityCount(),
-                              static_cast<unsigned>(LayoutUnit::Max().Floor()));
+    wtf_size_t count =
+        std::min(spacing.ExpansionOppotunityCount(),
+                 static_cast<wtf_size_t>(LayoutUnit::Max().Floor()));
     // Inset the ruby base/text by half the inter-ideograph expansion amount.
     inset = space / (count + 1);
     // For ruby text,  inset it by no more than a full-width ruby character on

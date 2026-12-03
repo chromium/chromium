@@ -64,7 +64,7 @@ void LineBoxFragmentBuilder::PropagateChildrenDataFromLineItems(
     LogicalLineItems& children) {
   const WritingDirectionMode writing_direction =
       GetConstraintSpace().GetWritingDirection();
-  for (unsigned index = 0; index < children.size(); ++index) {
+  for (wtf_size_t index = 0; index < children.size(); ++index) {
     auto& child = children[index];
     if (child.layout_result) {
       // An accumulated relative offset is applied to an OOF once it reaches its

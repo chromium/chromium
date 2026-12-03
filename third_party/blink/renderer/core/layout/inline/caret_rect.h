@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_INLINE_CARET_RECT_H_
 
 #include "third_party/blink/renderer/core/editing/forward.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
 namespace blink {
 
@@ -32,7 +33,7 @@ LocalCaretRect ComputeLocalSelectionRect(const InlineCaretPosition&);
 // Given the inlineCursor and caret shape, get the logical rect of the caret at
 // the given offset.
 LogicalRect GetCaretRectAtTextOffset(const InlineCursor&,
-                                     unsigned text_offset,
+                                     wtf_size_t text_offset,
                                      CaretShape);
 
 }  // namespace blink

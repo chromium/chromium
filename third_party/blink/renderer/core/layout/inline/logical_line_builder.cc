@@ -768,7 +768,7 @@ void LogicalLineBuilder::BidiReorder(
   // Reorder to the visual order.
   LogicalLineItems& visual_items = context_->AcquireTempLogicalLineItems();
   visual_items.ReserveInitialCapacity(line_box->size());
-  for (unsigned logical_index : indices_in_visual_order) {
+  for (auto logical_index : indices_in_visual_order) {
     visual_items.AddChild(std::move((*line_box)[logical_index]));
   }
   DCHECK_EQ(line_box->size(), visual_items.size());
@@ -777,8 +777,8 @@ void LogicalLineBuilder::BidiReorder(
 
   // Adjust LogicalRubyColumn::start_index.
   if (column_list.size() > 0) {
-    Vector<unsigned, 32> logical_to_visual(line_box->size());
-    for (unsigned i = 0; i < indices_in_visual_order.size(); ++i) {
+    Vector<wtf_size_t, 32> logical_to_visual(line_box->size());
+    for (wtf_size_t i = 0; i < indices_in_visual_order.size(); ++i) {
       logical_to_visual[indices_in_visual_order[i]] = i;
     }
     for (auto& column : column_list) {

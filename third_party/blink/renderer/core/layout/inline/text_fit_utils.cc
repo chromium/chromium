@@ -69,8 +69,8 @@ bool ScaleLine(bool is_grow,
 }
 
 ShapeResult* ShapeForFit(const InlineItem& item,
-                         unsigned start_offset,
-                         unsigned end_offset,
+                         wtf_size_t start_offset,
+                         wtf_size_t end_offset,
                          const HarfBuzzShaper& shaper,
                          const Font& font,
                          const InlineItemSegments* segments,
@@ -104,7 +104,7 @@ ShapeResult* ShapeForFit(const InlineItem& item,
     original->EnsurePositionData();
     Vector<OffsetWithSpacing, 16> offsets;
     float spacing = font.TextAutoSpaceInlineSize();
-    for (unsigned i = start_offset; i < end_offset; ++i) {
+    for (wtf_size_t i = start_offset; i < end_offset; ++i) {
       if (original->HasAutoSpacingAfter(i)) {
         offsets.push_back(OffsetWithSpacing{i + 1, spacing});
       }
@@ -329,8 +329,8 @@ ParagraphScale MeasurePerBlockScale(const InlineNode node,
       }
       const ComputedStyle& style = current->Style();
       if (HasFixedSpacing(style.GetFontDescription())) {
-        unsigned start = current.TextStartOffset();
-        unsigned end = current.TextEndOffset();
+        wtf_size_t start = current.TextStartOffset();
+        wtf_size_t end = current.TextEndOffset();
         auto iter = std::ranges::find_if(
             items_data.items, [&](const Member<InlineItem>& item) {
               return item->StartOffset() <= start && end <= item->EndOffset();

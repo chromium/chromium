@@ -46,7 +46,7 @@ String MaskRubyAnnotations(const String& text,
                            base::span<Member<InlineItem>> items) {
   StringBuffer<UChar> buffer(text.length());
   text.CopyTo(buffer.Span(), 0);
-  unsigned ruby_text_nesting_level = 0;
+  wtf_size_t ruby_text_nesting_level = 0;
   for (const Member<InlineItem>& item : items) {
     const bool is_ruby_annotation =
         ruby_text_nesting_level ||
@@ -54,7 +54,7 @@ String MaskRubyAnnotations(const String& text,
         item->Type() == InlineItem::kCloseRubyColumn ||
         item->Type() == InlineItem::kRubyLinePlaceholder;
     if (is_ruby_annotation) {
-      for (unsigned i = item->StartOffset(); i < item->EndOffset(); ++i) {
+      for (wtf_size_t i = item->StartOffset(); i < item->EndOffset(); ++i) {
         buffer[i] = kRubyAnnotationMaskCharacter;
       }
     }

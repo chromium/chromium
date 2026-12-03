@@ -20,13 +20,13 @@ namespace blink {
 
 namespace {
 
-bool IsLeftMostOffset(const ShapeResult& shape_result, unsigned offset) {
+bool IsLeftMostOffset(const ShapeResult& shape_result, wtf_size_t offset) {
   if (shape_result.IsRtl())
     return offset == shape_result.NumCharacters();
   return offset == 0;
 }
 
-bool IsRightMostOffset(const ShapeResult& shape_result, unsigned offset) {
+bool IsRightMostOffset(const ShapeResult& shape_result, wtf_size_t offset) {
   if (shape_result.IsRtl())
     return offset == 0;
   return offset == shape_result.NumCharacters();
@@ -197,7 +197,7 @@ wtf_size_t LineTruncator::AddTruncatedChild(
   DCHECK(source_item.shape_result);
   const ShapeResult* shape_result =
       source_item.shape_result->CreateShapeResult();
-  unsigned text_offset = shape_result->OffsetToFit(position, edge);
+  wtf_size_t text_offset = shape_result->OffsetToFit(position, edge);
   if (IsLtr(edge) ? IsLeftMostOffset(*shape_result, text_offset)
                   : IsRightMostOffset(*shape_result, text_offset)) {
     if (!leave_one_character)
@@ -255,8 +255,8 @@ LayoutUnit LineTruncator::TruncateLine(LayoutUnit line_width,
   if (truncated_child) {
     // In order to preserve layout information before truncated, hide the
     // original fragment and insert a truncated one.
-    unsigned child_index_to_truncate =
-        base::checked_cast<unsigned>(ellipsized_child - &*line_box->begin());
+    wtf_size_t child_index_to_truncate =
+        CheckedDistance(&*line_box->begin(), ellipsized_child);
     line_box->InsertChild(child_index_to_truncate + 1,
                           std::move(*truncated_child));
     box_states->ChildInserted(child_index_to_truncate + 1);
@@ -600,7 +600,7 @@ bool LineTruncator::TruncateChild(
   DCHECK(shape_result);
   const TextOffsetRange original_offset = child.text_offset;
   // Compute the offset to truncate.
-  unsigned offset_to_fit = shape_result->OffsetToFit(
+  wtf_size_t offset_to_fit = shape_result->OffsetToFit(
       IsLtr(line_direction_) ? space_for_child
                              : shape_result->Width() - space_for_child,
       line_direction_);
@@ -617,7 +617,7 @@ bool LineTruncator::TruncateChild(
 
 LogicalLineItem LineTruncator::TruncateText(const LogicalLineItem& item,
                                             const ShapeResult& shape_result,
-                                            unsigned offset_to_fit,
+                                            wtf_size_t offset_to_fit,
                                             TextDirection direction) {
   const TextOffsetRange new_text_offset =
       direction == shape_result.Direction()

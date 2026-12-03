@@ -6,8 +6,8 @@
 
 namespace blink {
 
-TransformedString TransformedString::Substring(unsigned start,
-                                               unsigned length) const {
+TransformedString TransformedString::Substring(wtf_size_t start,
+                                               wtf_size_t length) const {
   StringView sub_view = StringView(view_, start, length);
   if (length_map_.empty()) {
     return TransformedString(sub_view);

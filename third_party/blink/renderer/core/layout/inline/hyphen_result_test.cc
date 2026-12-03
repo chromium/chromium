@@ -23,7 +23,7 @@ class HyphenResultTest : public RenderingTest {
     Vector<CanvasRotationInVertical> rotations;
     hyphen.GetShapeResult().ForEachGlyph(
         0,
-        [](void* context, unsigned, Glyph, gfx::Vector2dF, float, bool,
+        [](void* context, wtf_size_t, Glyph, gfx::Vector2dF, float, bool,
            CanvasRotationInVertical rotation, const SimpleFontData*) {
           static_cast<Vector<CanvasRotationInVertical>*>(context)->push_back(
               rotation);
