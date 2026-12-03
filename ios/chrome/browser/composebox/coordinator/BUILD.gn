@@ -323,6 +323,8 @@ source_set("unit_tests") {
   sources = [
     "composebox_cobrowse_omnibox_client_unittest.mm",
     "composebox_drag_and_drop_helper_unittest.mm",
+    "composebox_drag_and_drop_test_utils.h",
+    "composebox_drag_and_drop_test_utils.mm",
     "composebox_input_plate_mediator_unittest.mm",
     "composebox_input_state_manager_unittest.mm",
   ]

@@ -17,29 +17,12 @@
 #import "base/test/task_environment.h"
 #import "base/test/test_future.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_constants.h"
+#import "ios/chrome/browser/composebox/coordinator/composebox_drag_and_drop_test_utils.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 
 namespace {
-
-// Creates an `NSItemProvider` that supplies `file_url` for `content_type`.
-NSItemProvider* MakeFileItemProvider(NSURL* file_url, UTType* content_type) {
-  NSItemProvider* provider = [[NSItemProvider alloc] init];
-  const NSItemProviderRepresentationVisibility visibility =
-      NSItemProviderRepresentationVisibilityAll;
-  [provider
-      registerFileRepresentationForTypeIdentifier:content_type.identifier
-                                      fileOptions:0
-                                       visibility:visibility
-                                      loadHandler:^NSProgress*(
-                                          void (^completion_handler)(
-                                              NSURL*, BOOL, NSError*)) {
-                                        completion_handler(file_url, NO, nil);
-                                        return nil;
-                                      }];
-  return provider;
-}
 
 class ComposeboxDragAndDropHelperTest : public PlatformTest {
  protected:
@@ -64,7 +47,8 @@ TEST_F(ComposeboxDragAndDropHelperTest, LoadsPDFInMemory) {
   base::ScopedTempDir source_dir;
   NSURL* file_url =
       WriteTempFile(source_dir, "dropped_report.pdf", "pdf drop payload");
-  NSItemProvider* provider = MakeFileItemProvider(file_url, UTTypePDF);
+  NSItemProvider* provider =
+      MakeComposeboxTestFileItemProvider(file_url, UTTypePDF);
 
   base::test::TestFuture<ComposeboxDroppedFileResult> future;
   LoadComposeboxDroppedFile(provider, /*is_pdf=*/true, future.GetCallback());
@@ -84,7 +68,8 @@ TEST_F(ComposeboxDragAndDropHelperTest, ResolvesDynamicMimeTypeForRawFile) {
   base::ScopedTempDir source_dir;
   NSURL* file_url =
       WriteTempFile(source_dir, "dropped_notes.txt", "plain text payload");
-  NSItemProvider* provider = MakeFileItemProvider(file_url, UTTypeData);
+  NSItemProvider* provider =
+      MakeComposeboxTestFileItemProvider(file_url, UTTypeData);
 
   base::test::TestFuture<ComposeboxDroppedFileResult> future;
   LoadComposeboxDroppedFile(provider, /*is_pdf=*/false, future.GetCallback());
@@ -112,7 +97,8 @@ TEST_F(ComposeboxDragAndDropHelperTest, RejectsOversizedFile) {
 
   NSURL* file_url =
       [NSURL fileURLWithPath:base::SysUTF8ToNSString(file_path.value())];
-  NSItemProvider* provider = MakeFileItemProvider(file_url, UTTypePDF);
+  NSItemProvider* provider =
+      MakeComposeboxTestFileItemProvider(file_url, UTTypePDF);
 
   base::test::TestFuture<ComposeboxDroppedFileResult> future;
   LoadComposeboxDroppedFile(provider, /*is_pdf=*/true, future.GetCallback());
@@ -134,7 +120,8 @@ TEST_F(ComposeboxDragAndDropHelperTest, RejectsDirectory) {
       base::WriteFile(bundle_path.AppendASCII("nested.txt"), "nested payload"));
   NSURL* bundle_url =
       [NSURL fileURLWithPath:base::SysUTF8ToNSString(bundle_path.value())];
-  NSItemProvider* provider = MakeFileItemProvider(bundle_url, UTTypeData);
+  NSItemProvider* provider =
+      MakeComposeboxTestFileItemProvider(bundle_url, UTTypeData);
 
   base::test::TestFuture<ComposeboxDroppedFileResult> future;
   LoadComposeboxDroppedFile(provider, /*is_pdf=*/false, future.GetCallback());

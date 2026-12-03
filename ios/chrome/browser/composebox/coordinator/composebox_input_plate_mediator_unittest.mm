@@ -59,6 +59,7 @@
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_recorder.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_constants.h"
+#import "ios/chrome/browser/composebox/coordinator/composebox_drag_and_drop_test_utils.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_input_plate_mediator+testing.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_url_loader.h"
 #import "ios/chrome/browser/composebox/debugger/composebox_debugger_event.h"
@@ -716,55 +717,6 @@ class ComposeboxInputPlateMediatorTest : public PlatformTest {
     return mediator;
   }
 
-  // Holds a mediator wired to a mock `ContextualSearchSessionHandle` along with
-  // its test consumer, delegate, and automatic `-disconnect` cleanup.
-  struct MockSessionSetup {
-    std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
-        real_session;
-    base::ScopedClosureRunner disconnect_runner;
-    raw_ptr<contextual_search::MockContextualSearchSessionHandle> mock_session =
-        nullptr;
-    ComposeboxInputPlateMediator* mediator = nil;
-    TestComposeboxInputPlateConsumer* consumer = nil;
-    TestComposeboxInputPlateMediatorDelegate* delegate = nil;
-  };
-
-  // Creates a mediator backed by a mock `ContextualSearchSessionHandle`
-  // forwarding controller calls to a real session.
-  MockSessionSetup CreateMockSessionMediator() {
-    std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
-        real_session = service_->CreateSession(
-            std::make_unique<
-                contextual_search::ContextualSearchContextController::
-                    ConfigParams>(),
-            contextual_search::ContextualSearchSource::kUnknown, std::nullopt);
-    auto mock_session = std::make_unique<testing::NiceMock<
-        contextual_search::MockContextualSearchSessionHandle>>();
-    contextual_search::MockContextualSearchSessionHandle* raw_mock =
-        mock_session.get();
-    ON_CALL(*raw_mock, GetController())
-        .WillByDefault(testing::Return(real_session->GetController()));
-
-    ComposeboxInputPlateMediator* mediator =
-        CreateMediator(std::move(mock_session), ComposeboxEntrypoint::kOther);
-    TestComposeboxInputPlateConsumer* consumer =
-        [[TestComposeboxInputPlateConsumer alloc] init];
-    TestComposeboxInputPlateMediatorDelegate* delegate =
-        [[TestComposeboxInputPlateMediatorDelegate alloc] init];
-    mediator.consumer = consumer;
-    mediator.delegate = delegate;
-    return {
-        .real_session = std::move(real_session),
-        .disconnect_runner = base::ScopedClosureRunner(base::BindOnce(^{
-          [mediator disconnect];
-        })),
-        .mock_session = raw_mock,
-        .mediator = mediator,
-        .consumer = consumer,
-        .delegate = delegate,
-    };
-  }
-
   // Creates a `ComposeboxInputPlateMediator` configured with `entrypoint` and
   // `mode`. Creates a backing contextual search session when `mode` requires
   // server input state initialization. The caller is responsible for calling
@@ -1404,31 +1356,6 @@ struct CapturedFileUpload {
   std::string bytes;
 };
 
-// Registers a file representation for `content_type` on `provider`.
-void RegisterFileRepresentation(
-    NSItemProvider* provider,
-    UTType* content_type,
-    NSProgress* (^load_handler)(void (^)(NSURL*, BOOL, NSError*))) {
-  const NSItemProviderRepresentationVisibility visibility =
-      NSItemProviderRepresentationVisibilityAll;
-  [provider registerFileRepresentationForTypeIdentifier:content_type.identifier
-                                            fileOptions:0
-                                             visibility:visibility
-                                            loadHandler:load_handler];
-}
-
-// Creates an `NSItemProvider` backed by `file_url` for `content_type`.
-NSItemProvider* MakeFileItemProvider(NSURL* file_url, UTType* content_type) {
-  NSItemProvider* provider = [[NSItemProvider alloc] init];
-  RegisterFileRepresentation(
-      provider, content_type,
-      ^NSProgress*(void (^completion_handler)(NSURL*, BOOL, NSError*)) {
-        completion_handler(file_url, NO, nil);
-        return nil;
-      });
-  return provider;
-}
-
 // Captures uploaded files from `mock_session->StartFileContextUploadFlow`.
 void CaptureFileUploads(
     contextual_search::MockContextualSearchSessionHandle* mock_session,
@@ -1453,41 +1380,85 @@ void FlushCurrentSequence() {
 
 }  // namespace
 
+// Fixture providing a mediator backed by a mock session handle for dropped-file
+// attachment tests.
+class ComposeboxInputPlateMediatorDroppedFileTest
+    : public ComposeboxInputPlateMediatorTest {
+ protected:
+  void SetUp() override {
+    ComposeboxInputPlateMediatorTest::SetUp();
+    real_session_ = service_->CreateSession(
+        std::make_unique<contextual_search::ContextualSearchContextController::
+                             ConfigParams>(),
+        contextual_search::ContextualSearchSource::kUnknown, std::nullopt);
+    auto mock_session = std::make_unique<testing::NiceMock<
+        contextual_search::MockContextualSearchSessionHandle>>();
+    mock_session_ = mock_session.get();
+    ON_CALL(*mock_session_, GetController())
+        .WillByDefault(testing::Return(real_session_->GetController()));
+
+    dropped_file_mediator_ =
+        CreateMediator(std::move(mock_session), ComposeboxEntrypoint::kOther);
+    dropped_file_consumer_ = [[TestComposeboxInputPlateConsumer alloc] init];
+    dropped_file_delegate_ =
+        [[TestComposeboxInputPlateMediatorDelegate alloc] init];
+    dropped_file_mediator_.consumer = dropped_file_consumer_;
+    dropped_file_mediator_.delegate = dropped_file_delegate_;
+  }
+
+  void TearDown() override {
+    DisconnectDroppedFileMediator();
+    real_session_.reset();
+    ComposeboxInputPlateMediatorTest::TearDown();
+  }
+
+  void DisconnectDroppedFileMediator() {
+    mock_session_ = nullptr;
+    [dropped_file_mediator_ disconnect];
+    dropped_file_mediator_ = nil;
+  }
+
+  std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
+      real_session_;
+  raw_ptr<contextual_search::MockContextualSearchSessionHandle> mock_session_ =
+      nullptr;
+  ComposeboxInputPlateMediator* dropped_file_mediator_ = nil;
+  TestComposeboxInputPlateConsumer* dropped_file_consumer_ = nil;
+  TestComposeboxInputPlateMediatorDelegate* dropped_file_delegate_ = nil;
+};
+
 // Tests that a dropped PDF `NSItemProvider` is read into memory and uploaded as
 // a PDF drag-and-drop item without setting a local `fileURL`.
-TEST_F(ComposeboxInputPlateMediatorTest,
+TEST_F(ComposeboxInputPlateMediatorDroppedFileTest,
        DropsPDFItemProviderInMemoryWithoutTempCopy) {
-  MockSessionSetup setup = CreateMockSessionMediator();
-
   base::ScopedTempDir source_dir;
   NSURL* file_url =
       WriteTempFile(source_dir, "dropped_report.pdf", "pdf drop payload");
 
   std::vector<CapturedFileUpload> uploads;
-  CaptureFileUploads(setup.mock_session, &uploads);
+  CaptureFileUploads(mock_session_, &uploads);
 
-  NSItemProvider* provider = MakeFileItemProvider(file_url, UTTypePDF);
-  [setup.mediator processFileItemProvider:provider isPDF:YES];
+  NSItemProvider* provider =
+      MakeComposeboxTestFileItemProvider(file_url, UTTypePDF);
+  [dropped_file_mediator_ processFileItemProvider:provider isPDF:YES];
   ASSERT_TRUE(base::test::RunUntil([&]() { return uploads.size() == 1U; }));
 
   EXPECT_EQ(uploads[0].file_name, "dropped_report.pdf");
   EXPECT_EQ(uploads[0].mime_type, "application/pdf");
   EXPECT_EQ(uploads[0].bytes, "pdf drop payload");
-  ASSERT_EQ(setup.consumer.items.count, 1U);
-  EXPECT_NSEQ(setup.consumer.items[0].title, @"dropped_report.pdf");
-  EXPECT_EQ(setup.consumer.items[0].type,
+  ASSERT_EQ(dropped_file_consumer_.items.count, 1U);
+  EXPECT_NSEQ(dropped_file_consumer_.items[0].title, @"dropped_report.pdf");
+  EXPECT_EQ(dropped_file_consumer_.items[0].type,
             ComposeboxInputItemType::kComposeboxInputItemTypePDF);
-  EXPECT_EQ(setup.consumer.items[0].source,
+  EXPECT_EQ(dropped_file_consumer_.items[0].source,
             ComposeboxInputItemSource::kDragAndDrop);
-  EXPECT_EQ(setup.consumer.items[0].fileURL, nil);
+  EXPECT_EQ(dropped_file_consumer_.items[0].fileURL, nil);
 }
 
 // Tests that dropping a file larger than `kMaxFileAttachmentSize` shows the
 // failure snackbar and skips uploading.
-TEST_F(ComposeboxInputPlateMediatorTest,
+TEST_F(ComposeboxInputPlateMediatorDroppedFileTest,
        RejectsOversizedDroppedFileAndShowsFailureSnackbar) {
-  MockSessionSetup setup = CreateMockSessionMediator();
-
   base::ScopedTempDir source_dir;
   ASSERT_TRUE(source_dir.CreateUniqueTempDir());
   base::FilePath file_path =
@@ -1501,21 +1472,22 @@ TEST_F(ComposeboxInputPlateMediatorTest,
 
   NSURL* file_url =
       [NSURL fileURLWithPath:base::SysUTF8ToNSString(file_path.value())];
-  EXPECT_CALL(*setup.mock_session, StartFileContextUploadFlow).Times(0);
+  EXPECT_CALL(*mock_session_, StartFileContextUploadFlow).Times(0);
 
-  NSItemProvider* provider = MakeFileItemProvider(file_url, UTTypePDF);
-  [setup.mediator processFileItemProvider:provider isPDF:YES];
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return setup.delegate.showedSnackbarForItemUploadDidFail; }));
+  NSItemProvider* provider =
+      MakeComposeboxTestFileItemProvider(file_url, UTTypePDF);
+  [dropped_file_mediator_ processFileItemProvider:provider isPDF:YES];
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return dropped_file_delegate_.showedSnackbarForItemUploadDidFail;
+  }));
 
-  EXPECT_EQ(setup.consumer.items.count, 0U);
+  EXPECT_EQ(dropped_file_consumer_.items.count, 0U);
 }
 
 // Tests that a dropped-file load completing after `-disconnect` is ignored
 // safely without crashing or uploading.
-TEST_F(ComposeboxInputPlateMediatorTest, IgnoresDroppedFileAfterDisconnect) {
-  MockSessionSetup setup = CreateMockSessionMediator();
-
+TEST_F(ComposeboxInputPlateMediatorDroppedFileTest,
+       IgnoresDroppedFileAfterDisconnect) {
   base::ScopedTempDir source_dir;
   NSURL* file_url =
       WriteTempFile(source_dir, "dropped_late.pdf", "late pdf payload");
@@ -1526,7 +1498,7 @@ TEST_F(ComposeboxInputPlateMediatorTest, IgnoresDroppedFileAfterDisconnect) {
       base::MakeRefCounted<base::RefCountedData<std::atomic<bool>>>();
   __block void (^pending_completion)(NSURL*, BOOL, NSError*) = nil;
   NSItemProvider* provider = [[NSItemProvider alloc] init];
-  RegisterFileRepresentation(
+  RegisterComposeboxTestFileRepresentation(
       provider, UTTypePDF,
       ^NSProgress*(void (^completion_handler)(NSURL*, BOOL, NSError*)) {
         pending_completion = [completion_handler copy];
@@ -1534,11 +1506,10 @@ TEST_F(ComposeboxInputPlateMediatorTest, IgnoresDroppedFileAfterDisconnect) {
         return nil;
       });
 
-  [setup.mediator processFileItemProvider:provider isPDF:YES];
+  [dropped_file_mediator_ processFileItemProvider:provider isPDF:YES];
   ASSERT_TRUE(
       base::test::RunUntil([&]() { return load_started->data.load(); }));
-  setup.mock_session = nullptr;
-  setup.disconnect_runner.RunAndReset();
+  DisconnectDroppedFileMediator();
 
   auto completion_finished =
       base::MakeRefCounted<base::RefCountedData<std::atomic<bool>>>();
@@ -1552,8 +1523,8 @@ TEST_F(ComposeboxInputPlateMediatorTest, IgnoresDroppedFileAfterDisconnect) {
       base::test::RunUntil([&]() { return completion_finished->data.load(); }));
   FlushCurrentSequence();
 
-  EXPECT_EQ(setup.consumer.items.count, 0U);
-  EXPECT_FALSE(setup.delegate.showedSnackbarForItemUploadDidFail);
+  EXPECT_EQ(dropped_file_consumer_.items.count, 0U);
+  EXPECT_FALSE(dropped_file_delegate_.showedSnackbarForItemUploadDidFail);
 }
 
 #pragma mark - Awaiting Attachments Signals
