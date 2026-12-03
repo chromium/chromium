@@ -49,7 +49,11 @@ class CC_EXPORT AnimatedPaintWorkletTracker {
 
   // Called when the value of a property is changed by the CC animation system.
   // Responsible for updating the property value in |input_properties_|, and
-  // marking any relevant PaintWorkletInputs as needs-invalidation.
+  // marking any relevant PaintWorkletInputs as needs-invalidation. Passing an
+  // empty PropertyValue explicitly resets the tracked value (e.g., when a
+  // compositor animation is cancelled after main-thread acknowledgement or
+  // rewound out of its active interval) so the PaintWorklet falls back to the
+  // main thread value.
   void OnCustomPropertyMutated(PropertyKey property_key,
                                PropertyValue property_value);
 
@@ -57,14 +61,12 @@ class CC_EXPORT AnimatedPaintWorkletTracker {
   // animation update.
   PropertyChangeMap TakeAndResetAnimatedProperties();
 
-  // Given a property, return its latest value if the property is animated or
-  // was previously animated and has not yet been removed. Otherwise return a
-  // PropertyValue with no value.
+  // Given a property, return its latest animated value if the property has been
+  // mutated and not reset. Otherwise return a PropertyValue with no value.
   PropertyValue GetPropertyAnimationValue(const PropertyKey& key) const;
 
-  // Called right after Blink commit, clears the entries in |input_properties_|
-  // that is never mutated by CC animations from the previous Blink commit. Also
-  // reset the property value in the map.
+  // Called right after Blink commit, clears entries in |input_properties_| that
+  // are no longer referenced by any PaintWorkletInput on the sync tree.
   void ClearUnusedInputProperties(base::flat_set<PropertyKey> used_properties);
 
   bool HasInputPropertiesAnimatedOnImpl() const;
@@ -76,22 +78,21 @@ class CC_EXPORT AnimatedPaintWorkletTracker {
   //   1. The latest animation value if this property has been animated and is
   //      not independently tracked by property trees (i.e. opacity).
   //
-  //   2. All the PictureLayerImpls which are associated (via a PaintWorklet)
-  //      with the given property. This helps us to find all the
-  //      PaintWorkletInputs that depend on the property, so that we can
-  //      invalidate them when the property's value is changed by an animation.
+  //   2. The previously applied animation value, used to compute change pairs
+  //      for PaintWorklet invalidation.
   struct PropertyState {
     PropertyState();
     explicit PropertyState(PropertyValue value);
     PropertyState(const PropertyState&);
     ~PropertyState();
 
-    // The values for all properties mutated by CC animations are set on every
-    // commit. So we reset this value on every commit to identify properties
-    // still being animated in CC. This allows us to continue using the final
-    // value of the animation, after it finishes on the impl thread, until the
-    // next commit.
+    // The latest value written by CC animations (or empty before the first tick
+    // or after an explicit reset). Preserved across commits until a compositor
+    // animation explicitly resets or overwrites it, or until no PaintWorklet
+    // references the property.
     PropertyValue animation_value;
+    // The value last observed by TakeAndResetAnimatedProperties(), matching any
+    // cached PaintRecords on the tree.
     PropertyValue last_animation_value;
   };
 

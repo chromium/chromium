@@ -3806,6 +3806,180 @@ TEST_P(PendingTreeLayerTreeHostImplTest,
 }
 
 TEST_P(PendingTreeLayerTreeHostImplTest,
+       CommitPreservesAnimatedPaintWorkletValueFromSameFrameTick) {
+  auto painter_owned = std::make_unique<TestPaintWorkletLayerPainter>();
+  TestPaintWorkletLayerPainter* painter = painter_owned.get();
+  host_impl_->SetPaintWorkletLayerPainter(std::move(painter_owned));
+
+  PaintWorkletInput::PropertyKey key(
+      PaintWorkletInput::NativePropertyType::kBackgroundColor, ElementId(1));
+  gfx::Size bounds(100, 100);
+
+  auto create_raster_source_with_input =
+      [&](scoped_refptr<TestPaintWorkletInput> input) {
+        FakeRecordingSource recording_source(bounds);
+        recording_source.add_draw_image(
+            CreatePaintWorkletPaintImage(std::move(input)), gfx::Point(0, 0));
+        recording_source.Rerecord();
+        return FakeRasterSource::CreateFromRecordingSource(recording_source);
+      };
+
+  auto complete_dispatched_worklet_job =
+      [&](scoped_refptr<const PaintWorkletInput> input) {
+        int worklet_id = input->WorkletId();
+        PaintWorkletJob painted_job(worklet_id, input, {});
+        painted_job.SetOutput(PaintRecord());
+        auto painted_job_vector = base::MakeRefCounted<PaintWorkletJobVector>();
+        painted_job_vector->data.push_back(std::move(painted_job));
+        PaintWorkletJobMap painted_job_map;
+        painted_job_map[worklet_id] = std::move(painted_job_vector);
+        std::move(painter->TakeDoneCallback()).Run(std::move(painted_job_map));
+      };
+
+  // 1. Initial commit and paint at 0.5f.
+  client_host_impl(host_impl_.get())->CreatePendingTree();
+  auto* root =
+      SetupRootLayer<PictureLayerImpl>(host_impl_->pending_tree(), bounds);
+  root->SetNeedsPushProperties();
+  auto input1 =
+      base::MakeRefCounted<TestPaintWorkletInput>(key, gfx::SizeF(bounds));
+  root->SetRasterSourceForTesting(create_raster_source_with_input(input1));
+  UpdateDrawProperties(host_impl_->pending_tree());
+  client_host_impl(host_impl_.get())->CommitComplete();
+  complete_dispatched_worklet_job(input1);
+  host_impl_->ActivateSyncTree();
+
+  auto args1 = viz::CreateBeginFrameArgsForTesting(
+      BEGINFRAME_FROM_HERE, viz::BeginFrameArgs::kManualSourceId, 1,
+      base::TimeTicks() + base::Milliseconds(1));
+  host_impl_->WillBeginImplFrame(args1);
+  host_impl_->OnCustomPropertyMutated(key,
+                                      PaintWorkletInput::PropertyValue(0.5f));
+  client_host_impl(host_impl_.get())->InvalidateContentOnImplSide();
+  host_impl_->DidFinishImplFrame(args1);
+  complete_dispatched_worklet_job(input1);
+  host_impl_->ActivateSyncTree();
+
+  // 2. On the next frame, WillBeginImplFrame mutates key to 1.0f, but a commit
+  // arrives BEFORE impl-side invalidation runs. CommitComplete must preserve
+  // 1.0f (not clobber last_animation_value to empty) and still invalidate the
+  // reused PaintRecord from 0.5f.
+  auto args2 = viz::CreateBeginFrameArgsForTesting(
+      BEGINFRAME_FROM_HERE, viz::BeginFrameArgs::kManualSourceId, 2,
+      base::TimeTicks() + base::Milliseconds(17));
+  host_impl_->WillBeginImplFrame(args2);
+  host_impl_->OnCustomPropertyMutated(key,
+                                      PaintWorkletInput::PropertyValue(1.0f));
+
+  client_host_impl(host_impl_.get())->CreatePendingTree();
+  auto* pending_root = static_cast<PictureLayerImpl*>(
+      host_impl_->pending_tree()->LayerById(root->id()));
+  pending_root->SetRasterSourceForTesting(
+      create_raster_source_with_input(input1));
+  UpdateDrawProperties(host_impl_->pending_tree());
+  client_host_impl(host_impl_.get())->CommitComplete();
+  host_impl_->DidFinishImplFrame(args2);
+
+  ASSERT_TRUE(painter->HasOngoingDispatch());
+  {
+    const auto& jobs =
+        painter->last_dispatched_jobs().at(input1->WorkletId())->data;
+    ASSERT_EQ(jobs.size(), 1u);
+    ASSERT_TRUE(jobs[0].GetAnimatedPropertyValues().contains(key));
+    ASSERT_TRUE(
+        jobs[0].GetAnimatedPropertyValues().at(key).float_value.has_value());
+    EXPECT_FLOAT_EQ(*jobs[0].GetAnimatedPropertyValues().at(key).float_value,
+                    1.0f);
+  }
+  complete_dispatched_worklet_job(input1);
+  host_impl_->ActivateSyncTree();
+}
+
+TEST_P(PendingTreeLayerTreeHostImplTest,
+       ExplicitResetClearsAnimatedPaintWorkletValueAndInvalidates) {
+  auto painter_owned = std::make_unique<TestPaintWorkletLayerPainter>();
+  TestPaintWorkletLayerPainter* painter = painter_owned.get();
+  host_impl_->SetPaintWorkletLayerPainter(std::move(painter_owned));
+
+  PaintWorkletInput::PropertyKey key(
+      PaintWorkletInput::NativePropertyType::kBackgroundColor, ElementId(1));
+  gfx::Size bounds(100, 100);
+
+  auto create_raster_source_with_input =
+      [&](scoped_refptr<TestPaintWorkletInput> input) {
+        FakeRecordingSource recording_source(bounds);
+        recording_source.add_draw_image(
+            CreatePaintWorkletPaintImage(std::move(input)), gfx::Point(0, 0));
+        recording_source.Rerecord();
+        return FakeRasterSource::CreateFromRecordingSource(recording_source);
+      };
+
+  auto complete_dispatched_worklet_job =
+      [&](scoped_refptr<const PaintWorkletInput> input) {
+        int worklet_id = input->WorkletId();
+        PaintWorkletJob painted_job(worklet_id, input, {});
+        painted_job.SetOutput(PaintRecord());
+        auto painted_job_vector = base::MakeRefCounted<PaintWorkletJobVector>();
+        painted_job_vector->data.push_back(std::move(painted_job));
+        PaintWorkletJobMap painted_job_map;
+        painted_job_map[worklet_id] = std::move(painted_job_vector);
+        std::move(painter->TakeDoneCallback()).Run(std::move(painted_job_map));
+      };
+
+  // 1. Initial commit and paint at 1.0f.
+  client_host_impl(host_impl_.get())->CreatePendingTree();
+  auto* root =
+      SetupRootLayer<PictureLayerImpl>(host_impl_->pending_tree(), bounds);
+  root->SetNeedsPushProperties();
+  auto input1 =
+      base::MakeRefCounted<TestPaintWorkletInput>(key, gfx::SizeF(bounds));
+  root->SetRasterSourceForTesting(create_raster_source_with_input(input1));
+  UpdateDrawProperties(host_impl_->pending_tree());
+  client_host_impl(host_impl_.get())->CommitComplete();
+  complete_dispatched_worklet_job(input1);
+  host_impl_->ActivateSyncTree();
+
+  auto args = viz::CreateBeginFrameArgsForTesting(
+      BEGINFRAME_FROM_HERE, viz::BeginFrameArgs::kManualSourceId, 1,
+      base::TimeTicks() + base::Milliseconds(1));
+  host_impl_->WillBeginImplFrame(args);
+  host_impl_->OnCustomPropertyMutated(key,
+                                      PaintWorkletInput::PropertyValue(1.0f));
+  client_host_impl(host_impl_.get())->InvalidateContentOnImplSide();
+  host_impl_->DidFinishImplFrame(args);
+  complete_dispatched_worklet_job(input1);
+  host_impl_->ActivateSyncTree();
+
+  // 2. Simulate main-acked cancel during FinishCommit (before CommitComplete)
+  // while the same PaintWorkletInput remains on the layer. The cached
+  // PaintRecord must be invalidated and repainted with empty animated values.
+  client_host_impl(host_impl_.get())->CreatePendingTree();
+  auto* pending_root = static_cast<PictureLayerImpl*>(
+      host_impl_->pending_tree()->LayerById(root->id()));
+  pending_root->SetRasterSourceForTesting(
+      create_raster_source_with_input(input1));
+  UpdateDrawProperties(host_impl_->pending_tree());
+
+  host_impl_->OnCustomPropertyMutated(key, PaintWorkletInput::PropertyValue());
+  client_host_impl(host_impl_.get())->CommitComplete();
+  ASSERT_TRUE(painter->HasOngoingDispatch());
+  {
+    const auto& jobs =
+        painter->last_dispatched_jobs().at(input1->WorkletId())->data;
+    ASSERT_EQ(jobs.size(), 1u);
+    EXPECT_TRUE(jobs[0].GetAnimatedPropertyValues().empty());
+  }
+  complete_dispatched_worklet_job(input1);
+  host_impl_->ActivateSyncTree();
+
+  // 3. A redundant reset when already empty is a no-op and must not mark
+  // properties animated on impl or trigger a repaint.
+  host_impl_->OnCustomPropertyMutated(key, PaintWorkletInput::PropertyValue());
+  EXPECT_FALSE(
+      host_impl_->paint_worklet_tracker().HasInputPropertiesAnimatedOnImpl());
+}
+
+TEST_P(PendingTreeLayerTreeHostImplTest,
        ActivatedPendingTreeRetainsRasterMetrics) {
   gfx::Size scrollable_content_bounds(100, 100);
   gfx::Size container_bounds(50, 50);

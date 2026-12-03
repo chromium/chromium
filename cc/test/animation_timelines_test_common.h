@@ -6,8 +6,10 @@
 #define CC_TEST_ANIMATION_TIMELINES_TEST_COMMON_H_
 
 #include <memory>
+#include <optional>
 #include <unordered_map>
 
+#include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "cc/animation/animation_delegate.h"
@@ -161,7 +163,13 @@ class TestHostDelegate : public MutatorHostDelegate {
 
   void OnCustomPropertyMutated(
       PaintWorkletInput::PropertyKey property_key,
-      PaintWorkletInput::PropertyValue property_value) override {}
+      PaintWorkletInput::PropertyValue property_value) override;
+
+  std::optional<PaintWorkletInput::PropertyValue> GetCustomPropertyValue(
+      const PaintWorkletInput::PropertyKey& key) const;
+  size_t GetCustomPropertyMutationCount(
+      const PaintWorkletInput::PropertyKey& key) const;
+  void ClearCustomPropertyMutations();
 
   bool RunsOnCurrentThread() const override;
   bool InWillCommit() const override;
@@ -246,6 +254,11 @@ class TestHostDelegate : public MutatorHostDelegate {
   mutable bool in_protected_sequence_ = false;
   bool in_will_commit_ = false;
   PropertyTrees property_trees_;
+  base::flat_map<PaintWorkletInput::PropertyKey,
+                 PaintWorkletInput::PropertyValue>
+      custom_property_values_;
+  base::flat_map<PaintWorkletInput::PropertyKey, size_t>
+      custom_property_mutation_counts_;
 };
 
 class TestAnimationDelegate : public AnimationDelegate {

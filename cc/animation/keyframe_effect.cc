@@ -39,6 +39,19 @@ bool NeedsFinishedEvent(KeyframeModel* keyframe_model) {
   return !keyframe_model->received_finished_event();
 }
 
+bool IsPaintWorkletProperty(int target_property_id) {
+  return target_property_id == TargetProperty::NATIVE_PROPERTY ||
+         target_property_id == TargetProperty::CSS_CUSTOM_PROPERTY;
+}
+
+// Matches the run states ticked by gfx::KeyframeEffect::TickKeyframeModel().
+bool IsTickableRunState(gfx::KeyframeModel::RunState run_state) {
+  return run_state == gfx::KeyframeModel::STARTING ||
+         run_state == gfx::KeyframeModel::RUNNING ||
+         gfx::KeyframeModel::IsPaused(run_state) ||
+         run_state == gfx::KeyframeModel::WAITING_FOR_DELETION;
+}
+
 // Returns indices for keyframe_models that have matching group id.
 std::vector<size_t> FindAnimationsWithSameGroupId(
     const std::vector<std::unique_ptr<gfx::KeyframeModel>>& keyframe_models,
@@ -137,15 +150,46 @@ bool KeyframeEffect::Tick(base::TimeTicks monotonic_time) {
       is_effect_active |= is_active;
       became_inactive |= (was_active && !is_active);
 
-      // If we're just starting a paint worklet based effect, we need to ensure
-      // the tracked value for our element gets fully reset, in case there are
-      // stale values from previous effects.
-      bool worklet_effect_started_as_inactive =
-          element_id_ == kReservedElementIdForPaintWorklet &&
-          !last_tick_time_.has_value() && !is_active;
-      if (worklet_effect_started_as_inactive) {
-        ResetCustomPropertyValue(keyframe_model.get(),
-                                 keyframe_model->TargetProperty());
+      // Check per-model TargetProperty() rather than
+      // `element_id_ == kReservedElementIdForPaintWorklet`, because animations
+      // combining a property-tree property (e.g., opacity) with a PaintWorklet
+      // property (e.g., background-color) attach to the element's real
+      // ElementId.
+      if (!IsPaintWorkletProperty(keyframe_model->TargetProperty())) {
+        continue;
+      }
+
+      // A single impl-side KeyframeEffect instance is shared across the active
+      // and pending trees, so Tick() may be called for either tree (and both
+      // mutate the single AnimatedPaintWorkletTracker while
+      // `affects_pending_elements()` is true). Track whether the immediately
+      // preceding Tick() actually ticked this model so active -> inactive
+      // transitions stay in lockstep with the tracker.
+      auto* cc_keyframe_model =
+          KeyframeModel::ToCcKeyframeModel(keyframe_model.get());
+      const bool model_is_active =
+          IsTickableRunState(keyframe_model->run_state()) && is_active;
+      const bool model_was_active =
+          cc_keyframe_model->was_active_on_last_tick();
+      cc_keyframe_model->set_was_active_on_last_tick(model_is_active);
+
+      // If an unfinished PaintWorklet model transitions from active to inactive
+      // in place (e.g., rewound to the before phase via pause/hold_time or
+      // trigger, or scrolled out of the active range on a non-boundary-aligned
+      // scroll-linked timeline), reset the tracked value so the PaintWorklet
+      // reverts to the main-thread (not-in-effect) value. Models with
+      // `auto_fills_on_finish()` (monotonic timelines and boundary-aligned
+      // scroll-driven animations) hold their final value until the main thread
+      // acknowledges completion and removes the animation.
+      // TODO(crbug.com/406223604): Revisit finish/after-phase holding when
+      // enabling native paint worklets on scroll-driven animations.
+      const bool holds_at_finish =
+          cc_keyframe_model->auto_fills_on_finish() &&
+          cc_keyframe_model->IsFinishedAt(monotonic_time);
+      if (cc_keyframe_model->affects_pending_elements() && model_was_active &&
+          !model_is_active && !cc_keyframe_model->is_finished() &&
+          !holds_at_finish) {
+        ResetCustomPropertyValueIfPaintWorklet(cc_keyframe_model);
       }
     }
   }
@@ -158,27 +202,48 @@ bool KeyframeEffect::Tick(base::TimeTicks monotonic_time) {
   return is_effect_active;
 }
 
-void KeyframeEffect::ResetCustomPropertyValue(
-    gfx::KeyframeModel* keyframe_model,
-    int target_property_id) {
-  KeyframeModel* cc_keyframe_model =
-      KeyframeModel::ToCcKeyframeModel(keyframe_model);
-  if (!cc_keyframe_model->element_id()) {
+void KeyframeEffect::ResetPendingPaintWorkletProperties() {
+  for (const auto& keyframe_model : keyframe_models()) {
+    const KeyframeModel* cc_keyframe_model =
+        KeyframeModel::ToCcKeyframeModel(keyframe_model.get());
+    if (cc_keyframe_model->affects_pending_elements()) {
+      ResetCustomPropertyValueIfPaintWorklet(cc_keyframe_model);
+    }
+  }
+}
+
+void KeyframeEffect::ResetCustomPropertyValueIfPaintWorklet(
+    const KeyframeModel* keyframe_model) {
+  if (!keyframe_model->is_controlling_instance() ||
+      !keyframe_model->element_id()) {
+    return;
+  }
+  const int target_property_id = keyframe_model->TargetProperty();
+  // TODO(crbug.com/545152722): Add an analogous reset path for
+  // TargetProperty::DEFERRED_PROPERTY (clearing progress via
+  // AnimationHost::SetDeferredValueGeneratorProgress(key, std::nullopt)) on
+  // main-acked cancel/detach and in-place active->inactive rewinds, kept
+  // separate from the PaintWorklet tracker path.
+  if (!IsPaintWorkletProperty(target_property_id)) {
+    return;
+  }
+  if (!animation_->animation_host() ||
+      !animation_->animation_host()->mutator_host_delegate()) {
     return;
   }
 
   PaintWorkletInput::PropertyKey property_key =
       target_property_id == TargetProperty::NATIVE_PROPERTY
           ? PaintWorkletInput::PropertyKey(
-                cc_keyframe_model->native_property_type(),
-                cc_keyframe_model->element_id())
+                keyframe_model->native_property_type(),
+                keyframe_model->element_id())
           : PaintWorkletInput::PropertyKey(
-                cc_keyframe_model->custom_property_name(),
-                cc_keyframe_model->element_id());
+                keyframe_model->custom_property_name(),
+                keyframe_model->element_id());
   animation_->animation_host()
       ->mutator_host_delegate()
       ->OnCustomPropertyMutated(std::move(property_key),
-                                PaintWorkletInput::PropertyValue(/* Empty */));
+                                PaintWorkletInput::PropertyValue());
 }
 
 void KeyframeEffect::RemoveFromTicking() {
@@ -780,8 +845,13 @@ void KeyframeEffect::RemoveKeyframeModelsCompletedOnMainThread(
   // removed immediately.
   for (auto& keyframe_model : keyframe_effect_impl->keyframe_models()) {
     if (IsCompleted(keyframe_model.get(), this)) {
-      KeyframeModel::ToCcKeyframeModel(keyframe_model.get())
-          ->set_affects_pending_elements(false);
+      KeyframeModel* cc_keyframe_model =
+          KeyframeModel::ToCcKeyframeModel(keyframe_model.get());
+      if (cc_keyframe_model->affects_pending_elements()) {
+        keyframe_effect_impl->ResetCustomPropertyValueIfPaintWorklet(
+            cc_keyframe_model);
+        cc_keyframe_model->set_affects_pending_elements(false);
+      }
       keyframe_model_completed = true;
     }
   }
@@ -804,8 +874,10 @@ void KeyframeEffect::PushPropertiesTo(
   if (element_id_ != keyframe_effect_impl->element_id_) {
     // We have to detach/attach via the Animation as it may need to inform
     // the host as well.
-    if (keyframe_effect_impl->has_attached_element())
+    if (keyframe_effect_impl->has_attached_element()) {
+      keyframe_effect_impl->ResetPendingPaintWorkletProperties();
       keyframe_effect_impl->animation_->DetachElement();
+    }
     if (element_id_) {
       if (element_id_ == kReservedElementIdForPaintWorklet) {
         keyframe_effect_impl->animation_->AttachPaintWorkletElement();

@@ -228,6 +228,34 @@ void TestHostDelegate::UnregisterElementId(ElementId element_id,
   layers_in_tree.erase(kv);
 }
 
+void TestHostDelegate::OnCustomPropertyMutated(
+    PaintWorkletInput::PropertyKey property_key,
+    PaintWorkletInput::PropertyValue property_value) {
+  ++custom_property_mutation_counts_[property_key];
+  custom_property_values_[std::move(property_key)] = std::move(property_value);
+}
+
+std::optional<PaintWorkletInput::PropertyValue>
+TestHostDelegate::GetCustomPropertyValue(
+    const PaintWorkletInput::PropertyKey& key) const {
+  auto it = custom_property_values_.find(key);
+  if (it == custom_property_values_.end()) {
+    return std::nullopt;
+  }
+  return it->second;
+}
+
+size_t TestHostDelegate::GetCustomPropertyMutationCount(
+    const PaintWorkletInput::PropertyKey& key) const {
+  auto it = custom_property_mutation_counts_.find(key);
+  return it == custom_property_mutation_counts_.end() ? 0u : it->second;
+}
+
+void TestHostDelegate::ClearCustomPropertyMutations() {
+  custom_property_values_.clear();
+  custom_property_mutation_counts_.clear();
+}
+
 bool TestHostDelegate::IsPropertyMutated(ElementId element_id,
                                          ElementListType list_type,
                                          TargetProperty::Type property) const {

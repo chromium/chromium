@@ -4081,6 +4081,179 @@ TEST_F(ElementAnimationsTest, ClientAnimationState) {
   EXPECT_EQ(1.f, layer->maximum_animation_scale());
 }
 
+TEST_F(ElementAnimationsTest,
+       PaintWorkletPreservesValueAtFinishUntilMainAcksAndResetsOnDetach) {
+  CreateTestLayer(false, false);
+  host_->AddAnimationTimeline(timeline_);
+  timeline_->AttachAnimation(animation_);
+  animation_->AttachPaintWorkletElement();
+
+  const PaintWorkletInput::PropertyKey key(
+      PaintWorkletInput::NativePropertyType::kBackgroundColor, element_id_);
+
+  auto model = KeyframeModel::Create(
+      std::make_unique<FakeFloatTransition>(1.0, 0.f, 1.f),
+      AnimationIdProvider::NextKeyframeModelId(),
+      AnimationIdProvider::NextGroupId(),
+      KeyframeModel::TargetPropertyId(
+          TargetProperty::NATIVE_PROPERTY,
+          PaintWorkletInput::NativePropertyType::kBackgroundColor));
+  model->set_element_id(element_id_);
+  model->set_fill_mode(gfx::KeyframeModel::FillMode::NONE);
+  model->set_auto_fills_on_finish(true);
+  animation_->AddKeyframeModel(std::move(model));
+
+  PushProperties();
+  GetImplTimelineAndAnimationByID();
+
+  // Start and activate the animation on impl.
+  auto events = CreateEventsForTesting();
+  animation_impl_->Tick(kInitialTickTime);
+  host_impl_->ActivateAnimations(events.get());
+  animation_impl_->UpdateState(true, events.get());
+
+  // Tick to completion on impl; UpdateState emits kFinished and marks the
+  // impl model WAITING_FOR_DELETION, but main has not acknowledged yet.
+  animation_impl_->Tick(kInitialTickTime + base::Seconds(1));
+  animation_impl_->UpdateState(true, events.get());
+
+  auto val = delegate_impl_.GetCustomPropertyValue(key);
+  ASSERT_TRUE(val.has_value());
+  ASSERT_TRUE(val->float_value.has_value());
+  EXPECT_FLOAT_EQ(1.f, *val->float_value);
+
+  // An intermediate commit before main cancels/detaches must NOT reset the
+  // tracked value.
+  delegate_impl_.ClearCustomPropertyMutations();
+  PushProperties();
+  EXPECT_EQ(0u, delegate_impl_.GetCustomPropertyMutationCount(key));
+
+  // Once main acknowledges completion and detaches the animation, impl resets
+  // the tracked PaintWorklet property value.
+  timeline_->DetachAnimation(animation_);
+  PushProperties();
+  EXPECT_EQ(1u, delegate_impl_.GetCustomPropertyMutationCount(key));
+  val = delegate_impl_.GetCustomPropertyValue(key);
+  ASSERT_TRUE(val.has_value());
+  EXPECT_FALSE(val->has_value());
+}
+
+TEST_F(ElementAnimationsTest,
+       PaintWorkletResetsOnceWhenKeyframeModelRemovedOnMainThread) {
+  CreateTestLayer(false, false);
+  host_->AddAnimationTimeline(timeline_);
+  timeline_->AttachAnimation(animation_);
+  animation_->AttachPaintWorkletElement();
+
+  const PaintWorkletInput::PropertyKey key(
+      PaintWorkletInput::NativePropertyType::kBackgroundColor, element_id_);
+  const int model_id = AnimationIdProvider::NextKeyframeModelId();
+
+  auto model = KeyframeModel::Create(
+      std::make_unique<FakeFloatTransition>(1.0, 0.f, 1.f), model_id,
+      AnimationIdProvider::NextGroupId(),
+      KeyframeModel::TargetPropertyId(
+          TargetProperty::NATIVE_PROPERTY,
+          PaintWorkletInput::NativePropertyType::kBackgroundColor));
+  model->set_element_id(element_id_);
+  animation_->AddKeyframeModel(std::move(model));
+
+  PushProperties();
+  GetImplTimelineAndAnimationByID();
+
+  auto events = CreateEventsForTesting();
+  animation_impl_->Tick(kInitialTickTime);
+  host_impl_->ActivateAnimations(events.get());
+  animation_impl_->UpdateState(true, events.get());
+  animation_impl_->Tick(kInitialTickTime + base::Milliseconds(500));
+
+  auto val = delegate_impl_.GetCustomPropertyValue(key);
+  ASSERT_TRUE(val.has_value());
+  ASSERT_TRUE(val->float_value.has_value());
+  EXPECT_FLOAT_EQ(0.5f, *val->float_value);
+
+  // Remove the KeyframeModel on main while keeping the Animation attached
+  // (e.g., replaced_cc_animation_id reuse). The impl model stops affecting
+  // pending elements and emits a single reset.
+  delegate_impl_.ClearCustomPropertyMutations();
+  animation_->RemoveKeyframeModel(model_id);
+  PushProperties();
+  EXPECT_EQ(1u, delegate_impl_.GetCustomPropertyMutationCount(key));
+  val = delegate_impl_.GetCustomPropertyValue(key);
+  ASSERT_TRUE(val.has_value());
+  EXPECT_FALSE(val->has_value());
+
+  // A subsequent PushProperties before activation must NOT emit a duplicate
+  // reset while the model is already active-only.
+  animation_->keyframe_effect()->SetNeedsPushProperties();
+  PushProperties();
+  EXPECT_EQ(1u, delegate_impl_.GetCustomPropertyMutationCount(key));
+}
+
+TEST_F(ElementAnimationsTest, PaintWorkletResetsOnInPlaceRewindToBeforePhase) {
+  // Attach to the real element_id_ (combined property-node + PaintWorklet
+  // animation, NOT kReservedElementIdForPaintWorklet).
+  CreateTestLayer(true, true);
+  AttachTimelineAnimationLayer();
+  CreateImplTimelineAndAnimation();
+
+  const PaintWorkletInput::PropertyKey key(
+      PaintWorkletInput::NativePropertyType::kBackgroundColor, element_id_);
+  const int group_id = AnimationIdProvider::NextGroupId();
+
+  auto opacity_model = KeyframeModel::Create(
+      std::make_unique<FakeFloatTransition>(1.0, 0.f, 1.f),
+      AnimationIdProvider::NextKeyframeModelId(), group_id,
+      KeyframeModel::TargetPropertyId(TargetProperty::OPACITY));
+  opacity_model->set_start_delay(base::Milliseconds(500));
+  opacity_model->set_fill_mode(gfx::KeyframeModel::FillMode::NONE);
+  opacity_model->set_auto_fills_on_finish(true);
+  animation_->AddKeyframeModel(std::move(opacity_model));
+
+  auto bg_model = KeyframeModel::Create(
+      std::make_unique<FakeFloatTransition>(1.0, 0.f, 1.f),
+      AnimationIdProvider::NextKeyframeModelId(), group_id,
+      KeyframeModel::TargetPropertyId(
+          TargetProperty::NATIVE_PROPERTY,
+          PaintWorkletInput::NativePropertyType::kBackgroundColor));
+  bg_model->set_element_id(element_id_);
+  bg_model->set_start_delay(base::Milliseconds(500));
+  bg_model->set_fill_mode(gfx::KeyframeModel::FillMode::NONE);
+  bg_model->set_auto_fills_on_finish(true);
+  animation_->AddKeyframeModel(std::move(bg_model));
+
+  PushProperties();
+  GetImplTimelineAndAnimationByID();
+
+  // Start, activate, and advance into the ACTIVE phase (t = 750ms -> 0.25).
+  auto events = CreateEventsForTesting();
+  animation_impl_->Tick(kInitialTickTime);
+  host_impl_->ActivateAnimations(events.get());
+  animation_impl_->UpdateState(true, events.get());
+  animation_impl_->Tick(kInitialTickTime + base::Milliseconds(750));
+
+  auto val = delegate_impl_.GetCustomPropertyValue(key);
+  ASSERT_TRUE(val.has_value());
+  ASSERT_TRUE(val->float_value.has_value());
+  EXPECT_FLOAT_EQ(0.25f, *val->float_value);
+
+  // Rewind in place into the BEFORE phase via Pause(hold_time < start_delay).
+  delegate_impl_.ClearCustomPropertyMutations();
+  animation_->Pause(base::Milliseconds(100));
+  PushProperties();
+
+  animation_impl_->Tick(kInitialTickTime + base::Milliseconds(800));
+  EXPECT_EQ(1u, delegate_impl_.GetCustomPropertyMutationCount(key));
+  val = delegate_impl_.GetCustomPropertyValue(key);
+  ASSERT_TRUE(val.has_value());
+  EXPECT_FALSE(val->has_value());
+
+  // Staying in the BEFORE phase on subsequent ticks must not emit repeated
+  // resets.
+  animation_impl_->Tick(kInitialTickTime + base::Milliseconds(850));
+  EXPECT_EQ(1u, delegate_impl_.GetCustomPropertyMutationCount(key));
+}
+
 TEST_F(ElementAnimationsTest, ReentrantMutationDuringImplOnlyEventDispatch) {
   CreateTestLayer(true, false);
   AttachTimelineAnimationLayer();

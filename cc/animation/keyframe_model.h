@@ -146,6 +146,11 @@ class CC_ANIMATION_EXPORT KeyframeModel : public gfx::KeyframeModel {
   }
   bool affects_pending_elements() const { return affects_pending_elements_; }
 
+  void set_was_active_on_last_tick(bool was_active) {
+    was_active_on_last_tick_ = was_active;
+  }
+  bool was_active_on_last_tick() const { return was_active_on_last_tick_; }
+
   const std::string& custom_property_name() const {
     return target_property_id_.custom_property_name();
   }
@@ -212,6 +217,7 @@ class CC_ANIMATION_EXPORT KeyframeModel : public gfx::KeyframeModel {
   // longer affect any elements, and are deleted.
   bool affects_active_elements_;
   bool affects_pending_elements_;
+  bool was_active_on_last_tick_ = false;
 };
 
 }  // namespace cc

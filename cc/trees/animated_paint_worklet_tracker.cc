@@ -40,7 +40,23 @@ void AnimatedPaintWorkletTracker::OnCustomPropertyMutated(
   if (iter == input_properties_.end()) {
     return;
   }
-  iter->second.animation_value = std::move(property_value);
+  PropertyState& state = iter->second;
+  if (!property_value.has_value()) {
+    // Explicit reset (e.g., animation cancelled after main-thread ack or
+    // rewound out of its active interval).
+    state.animation_value.reset();
+    if (state.last_animation_value.has_value()) {
+      // Ensure TakeAndResetAnimatedProperties() reports (last -> empty),
+      // invalidates any reused PaintRecord, and clears last_animation_value.
+      input_properties_animated_on_impl_.insert(property_key);
+    } else {
+      // Neither the last painted value nor the new value is set; drop any
+      // unconsumed pre-commit mutation and avoid a no-op invalidation.
+      input_properties_animated_on_impl_.erase(property_key);
+    }
+    return;
+  }
+  state.animation_value = std::move(property_value);
   // Keep track of which input properties have been changed so that the
   // associated PaintWorklets can be invalidated before activating the pending
   // tree.
@@ -70,9 +86,7 @@ AnimatedPaintWorkletTracker::TakeAndResetAnimatedProperties() {
 PaintWorkletInput::PropertyValue
 AnimatedPaintWorkletTracker::GetPropertyAnimationValue(
     const PropertyKey& key) const {
-  const PropertyState& state = input_properties_.find(key)->second;
-  return state.animation_value.has_value() ? state.animation_value
-                                           : state.last_animation_value;
+  return input_properties_.find(key)->second.animation_value;
 }
 
 void AnimatedPaintWorkletTracker::UpdatePaintWorkletInputProperties(
@@ -94,8 +108,10 @@ void AnimatedPaintWorkletTracker::ClearUnusedInputProperties(
       [&used_properties](const std::pair<PropertyKey, PropertyState>& entry) {
         return !used_properties.contains(entry.first);
       });
-  for (auto& entry : input_properties_)
-    entry.second.animation_value.reset();
+  base::EraseIf(input_properties_animated_on_impl_,
+                [this](const PropertyKey& key) {
+                  return !input_properties_.contains(key);
+                });
 }
 
 bool AnimatedPaintWorkletTracker::HasInputPropertiesAnimatedOnImpl() const {

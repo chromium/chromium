@@ -190,15 +190,9 @@ void ElementAnimations::OnFloatAnimated(const float& value,
   switch (keyframe_model->TargetProperty()) {
     case TargetProperty::CSS_CUSTOM_PROPERTY:
     case TargetProperty::NATIVE_PROPERTY:
-      // Custom properties are only tracked on the pending tree, where they may
-      // be used as inputs for PaintWorklets (which are only dispatched from the
-      // pending tree). As such, we don't need to notify in the case where a
-      // KeyframeModel only affects active elements.
-      if (KeyframeModelAffectsPendingElements(keyframe_model))
-        OnCustomPropertyAnimated(
-            PaintWorkletInput::PropertyValue(value),
-            KeyframeModel::ToCcKeyframeModel(keyframe_model),
-            target_property_id);
+      OnCustomPropertyAnimated(PaintWorkletInput::PropertyValue(value),
+                               KeyframeModel::ToCcKeyframeModel(keyframe_model),
+                               target_property_id);
       break;
     case TargetProperty::DEFERRED_PROPERTY:
       // Deferred values are sampled into the sync tree, so a model that only
@@ -512,6 +506,13 @@ void ElementAnimations::OnCustomPropertyAnimated(
     PaintWorkletInput::PropertyValue property_value,
     KeyframeModel* keyframe_model,
     int target_property_id) {
+  // Custom properties are only tracked on the pending tree, where they may be
+  // used as inputs for PaintWorklets (which are only dispatched from the
+  // pending tree). As such, we don't need to notify in the case where a
+  // KeyframeModel only affects active elements.
+  if (!KeyframeModelAffectsPendingElements(keyframe_model)) {
+    return;
+  }
   DCHECK(animation_host_);
   DCHECK(animation_host_->mutator_host_delegate());
   // No-op background-color animations can have no unique_id. See

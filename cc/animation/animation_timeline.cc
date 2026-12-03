@@ -168,6 +168,7 @@ void AnimationTimeline::RemoveDetachedAnimationsFromImplThread(
 }
 
 void AnimationTimeline::EraseAnimation(scoped_refptr<Animation> animation) {
+  animation->keyframe_effect()->ResetPendingPaintWorkletProperties();
   if (animation->element_animations())
     animation->DetachElement();
   animation->SetAnimationHost(nullptr);

@@ -144,6 +144,12 @@ bool DeferredValueGenerators::SyncFrom(const DeferredValueGenerators& source) {
 
     // `it` is now at `key` or past it. A generator whose source matches stays
     // as it is so its progress and sample carry over.
+    // TODO(crbug.com/545152722): Because progress carries over across commits
+    // when the source matches, DEFERRED_PROPERTY animations will need an
+    // explicit reset (SetProgress(key, std::nullopt)) when a compositor
+    // animation is cancelled/detached after main-thread acknowledgement or
+    // rewound out of its active interval (e.g., into the before phase), while
+    // keeping its final progress on normal impl finish until main acknowledges.
     const bool found = it != generators_.end() && it->first == key;
     if (!found) {
       // `key` is new, so insert a fresh unsampled generator before `it`.
