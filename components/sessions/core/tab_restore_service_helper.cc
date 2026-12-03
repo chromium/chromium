@@ -49,22 +49,56 @@
 namespace sessions {
 namespace {
 
-void MaybeAddSplitToGroup(tab_restore::Group& group,
-                          const tab_restore::Tab& tab) {
-  if (tab.split_id.has_value() &&
-      !group.split_tabs.contains(tab.split_id.value())) {
-    group.split_tabs.emplace(tab.split_id.value(),
-                             tab_restore::Split::FromTab(tab));
+void MaybeAddSplit(std::map<split_tabs::SplitTabId,
+                            std::unique_ptr<tab_restore::Split>>& split_tabs,
+                   const tab_restore::Tab& tab) {
+  if (tab.split_id.has_value() && !split_tabs.contains(*tab.split_id)) {
+    split_tabs.emplace(*tab.split_id, tab_restore::Split::FromTab(tab));
   }
 }
 
-void MaybeAddSplitToWindow(tab_restore::Window& window,
-                           const tab_restore::Tab& tab) {
-  if (tab.split_id.has_value() &&
-      !window.split_tabs.contains(tab.split_id.value())) {
-    window.split_tabs.emplace(tab.split_id.value(),
-                              tab_restore::Split::FromTab(tab));
+void MaybeAddGroup(std::map<tab_groups::TabGroupId,
+                            std::unique_ptr<tab_restore::Group>>& tab_groups,
+                   const tab_restore::Tab& tab) {
+  if (tab.group.has_value() && !tab_groups.contains(*tab.group)) {
+    tab_groups.emplace(*tab.group, tab_restore::Group::FromTab(tab));
   }
+}
+
+bool MatchesId(const tab_restore::Entry& entry, SessionID id) {
+  return entry.id == id || entry.original_id == id;
+}
+
+bool EntryContainsId(const tab_restore::Entry& entry, SessionID id) {
+  if (MatchesId(entry, id)) {
+    return true;
+  }
+
+  auto matches_ptr = [id](const auto& ptr) { return MatchesId(*ptr, id); };
+  auto matches_pair = [id](const auto& pair) {
+    return MatchesId(*pair.second, id);
+  };
+
+  switch (entry.type) {
+    case tab_restore::Type::TAB:
+      return false;
+    case tab_restore::Type::WINDOW: {
+      const auto& window = static_cast<const tab_restore::Window&>(entry);
+      return std::ranges::any_of(window.tabs, matches_ptr) ||
+             std::ranges::any_of(window.tab_groups, matches_pair) ||
+             std::ranges::any_of(window.split_tabs, matches_pair);
+    }
+    case tab_restore::Type::GROUP: {
+      const auto& group = static_cast<const tab_restore::Group&>(entry);
+      return std::ranges::any_of(group.tabs, matches_ptr) ||
+             std::ranges::any_of(group.split_tabs, matches_pair);
+    }
+    case tab_restore::Type::SPLIT: {
+      const auto& split = static_cast<const tab_restore::Split&>(entry);
+      return std::ranges::any_of(split.tabs, matches_ptr);
+    }
+  }
+  NOTREACHED();
 }
 
 // Specifies what entries are added.
@@ -375,17 +409,11 @@ std::optional<SessionID> TabRestoreServiceHelper::BrowserClosing(
     }
     tab->browser_id = context->GetSessionID().id();
 
-    if (tab->group.has_value() &&
-        !window->tab_groups.contains(tab->group.value())) {
-      // Add new groups to the mapping if we haven't already.
-      window->tab_groups.emplace(tab->group.value(),
-                                 Group::FromTab(*tab.get()));
-    }
-
-    MaybeAddSplitToWindow(*window, *tab);
+    MaybeAddGroup(window->tab_groups, *tab);
+    MaybeAddSplit(window->split_tabs, *tab);
 
     if (tab->group.has_value()) {
-      MaybeAddSplitToGroup(*window->tab_groups.at(tab->group.value()), *tab);
+      MaybeAddSplit(window->tab_groups.at(*tab->group)->split_tabs, *tab);
     }
 
     window->tabs.push_back(std::move(tab));
@@ -427,7 +455,7 @@ TabRestoreServiceHelper::CreateHistoricalGroupImpl(
                   context->GetLiveTabAt(tab_index));
       if (!tab->navigations.empty()) {
         tab->browser_id = context->GetSessionID().id();
-        MaybeAddSplitToGroup(*group, *tab);
+        MaybeAddSplit(group->split_tabs, *tab);
         group->tabs.push_back(std::move(tab));
       }
     }
@@ -805,7 +833,7 @@ LiveTabContext* TabRestoreServiceHelper::RestoreTabOrGroupFromWindow(
   for (size_t tab_i = 0; tab_i < window.tabs.size() && !found_tab_to_delete;
        tab_i++) {
     const Tab& tab = *window.tabs[tab_i];
-    if (tab.id != id && tab.original_id != id) {
+    if (!MatchesId(tab, id)) {
       continue;
     }
 
@@ -863,7 +891,7 @@ LiveTabContext* TabRestoreServiceHelper::RestoreTabOrGroupFromWindow(
   if (!found_tab_to_delete) {
     for (auto& group_pair : window.tab_groups) {
       auto& group = group_pair.second;
-      if (group->id != id && group->original_id != id) {
+      if (!MatchesId(*group, id)) {
         continue;
       }
 
@@ -917,7 +945,7 @@ LiveTabContext* TabRestoreServiceHelper::RestoreTabOrGroupFromWindow(
   if (!found_tab_to_delete) {
     for (auto& split_pair : window.split_tabs) {
       auto& split = split_pair.second;
-      if (split->id != id && split->original_id != id) {
+      if (!MatchesId(*split, id)) {
         continue;
       }
 
@@ -1026,7 +1054,7 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
   // does not, then the entry is a window, group, or group within a window. In
   // these cases either a single tab or an entire group could be restored.
   // Reachable through OS-level menus like Mac > History.
-  bool entry_id_matches_restore_id = entry.id == id || entry.original_id == id;
+  bool entry_id_matches_restore_id = MatchesId(entry, id);
 
   // |context| will be NULL in cases where one isn't already available (eg,
   // when invoked on Mac OS X with no windows open). In this case, create a
@@ -1370,34 +1398,22 @@ bool TabRestoreServiceHelper::AddEntry(std::unique_ptr<Entry> entry,
   if (entry->type == sessions::tab_restore::GROUP) {
     auto& group = static_cast<Group&>(*entry.get());
     if (group.split_tabs.empty()) {
-      for (auto& tab : group.tabs) {
-        if (tab->split_id.has_value() &&
-            !group.split_tabs.contains(tab->split_id.value())) {
-          auto split = Split::FromTab(*tab);
-          group.split_tabs.emplace(split->split_id.value(), std::move(split));
-        }
+      for (const auto& tab : group.tabs) {
+        MaybeAddSplit(group.split_tabs, *tab);
       }
     }
   } else if (entry->type == sessions::tab_restore::WINDOW) {
     auto& window = static_cast<Window&>(*entry.get());
     if (window.tab_groups.empty()) {
-      for (auto& tab : window.tabs) {
-        if (tab->group.has_value() &&
-            !window.tab_groups.contains(tab->group.value())) {
-          // Creating the mapping here covers the cases where we close a browser
-          // window and when restoring the last session on browser startup.
-          auto group = Group::FromTab(*tab);
-          window.tab_groups.emplace(group->group_id, std::move(group));
-        }
+      // Creating the mapping here covers the cases where we close a browser
+      // window and when restoring the last session on browser startup.
+      for (const auto& tab : window.tabs) {
+        MaybeAddGroup(window.tab_groups, *tab);
       }
     }
     if (window.split_tabs.empty()) {
-      for (auto& tab : window.tabs) {
-        if (tab->split_id.has_value() &&
-            !window.split_tabs.contains(tab->split_id.value())) {
-          auto split = Split::FromTab(*tab);
-          window.split_tabs.emplace(split->split_id.value(), std::move(split));
-        }
+      for (const auto& tab : window.tabs) {
+        MaybeAddSplit(window.split_tabs, *tab);
       }
     }
   }
@@ -1435,67 +1451,9 @@ void TabRestoreServiceHelper::PruneEntries() {
 
 TabRestoreService::Entries::iterator
 TabRestoreServiceHelper::GetEntryIteratorById(SessionID id) {
-  for (auto i = entries_.begin(); i != entries_.end(); ++i) {
-    // Check if the current entry matches |id|. This can be a Tab, Group, or
-    // Window.
-    if ((*i)->id == id || (*i)->original_id == id) {
-      return i;
-    }
-
-    if ((*i)->type == tab_restore::Type::WINDOW) {
-      // Check if `id` matches a tab...
-      const auto& window = static_cast<const Window&>(**i);
-      for (const auto& tab : window.tabs) {
-        if (tab->id == id || tab->original_id == id) {
-          return i;
-        }
-      }
-
-      // Or group in this window.
-      for (const auto& group_pair : window.tab_groups) {
-        const std::unique_ptr<sessions::tab_restore::Group>& group =
-            group_pair.second;
-        if (group->id == id || group->original_id == id) {
-          return i;
-        }
-      }
-
-      // Or split in this window.
-      for (const auto& split_pair : window.split_tabs) {
-        const std::unique_ptr<sessions::tab_restore::Split>& split =
-            split_pair.second;
-        if (split->id == id || split->original_id == id) {
-          return i;
-        }
-      }
-    } else if ((*i)->type == tab_restore::Type::GROUP) {
-      // Check if `id` matches a tab in this group.
-      const auto& group = static_cast<const Group&>(**i);
-      for (const auto& tab : group.tabs) {
-        if (tab->id == id || tab->original_id == id) {
-          return i;
-        }
-      }
-      // Or split in this group.
-      for (const auto& split_pair : group.split_tabs) {
-        const std::unique_ptr<sessions::tab_restore::Split>& split =
-            split_pair.second;
-        if (split->id == id || split->original_id == id) {
-          return i;
-        }
-      }
-    } else if ((*i)->type == tab_restore::Type::SPLIT) {
-      // Check if `id` matches a tab in this split.
-      const auto& split = static_cast<const Split&>(**i);
-      for (const auto& tab : split.tabs) {
-        if (tab->id == id || tab->original_id == id) {
-          return i;
-        }
-      }
-    }
-  }
-
-  return entries_.end();
+  return std::ranges::find_if(entries_, [id](const auto& entry) {
+    return EntryContainsId(*entry, id);
+  });
 }
 
 bool TabRestoreServiceHelper::OnMemoryDump(
@@ -1747,7 +1705,7 @@ bool TabRestoreServiceHelper::RestoreSplitFromGroup(
     std::vector<base::WeakPtr<LiveTab>>& live_tabs) {
   for (auto& split_pair : group.split_tabs) {
     auto& split = split_pair.second;
-    if (split->id != id && split->original_id != id) {
+    if (!MatchesId(*split, id)) {
       continue;
     }
 
