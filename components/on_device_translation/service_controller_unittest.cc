@@ -1051,6 +1051,24 @@ TEST_F(OnDeviceTranslationServiceControllerLifetimeTest,
   EXPECT_EQ(launch_count_, 2);
 }
 
+// Tests that `CreateTranslator()` rejects same-language pairs instead of
+// launching the service with an empty language pack list.
+TEST_F(OnDeviceTranslationServiceControllerTest,
+       CreateTranslatorRejectsSameLanguagePair) {
+  fake_installer_->InitNow(base::DoNothing());
+  EXPECT_CALL(*mock_launcher_, Launch).Times(0);
+
+  base::test::TestFuture<base::expected<
+      mojo::PendingRemote<mojom::OnDeviceTranslator>, CreateTranslatorError>>
+      future;
+  service_controller_->CreateTranslator("en", "en", future.GetCallback());
+
+  ASSERT_FALSE(future.Get().has_value());
+  EXPECT_EQ(future.Get().error(), CreateTranslatorError::kNotSupportedLanguage);
+  EXPECT_FALSE(service_controller_->IsServiceRunning());
+  EXPECT_TRUE(fake_installer_->RegisteredLanguagePacks().empty());
+}
+
 class ServiceControllerManagerTest : public testing::Test {
  protected:
   void SetUp() override {
