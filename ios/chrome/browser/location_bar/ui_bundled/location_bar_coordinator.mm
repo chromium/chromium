@@ -58,21 +58,17 @@
 #import "ios/chrome/browser/location_bar/badge/coordinator/location_bar_badge_coordinator_delegate.h"
 #import "ios/chrome/browser/location_bar/badge/coordinator/location_bar_badge_mediator.h"
 #import "ios/chrome/browser/location_bar/badge/ui/location_bar_badge_view_controller.h"
-#import "ios/chrome/browser/location_bar/model/web_location_bar_delegate.h"
-#import "ios/chrome/browser/location_bar/model/web_location_bar_impl.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_constants.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_consumer.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_mediator.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_model_delegate_ios.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_steady_view_consumer.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_steady_view_mediator.h"
-#import "ios/chrome/browser/location_bar/ui_bundled/location_bar_url_loader.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_view_controller.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
 #import "ios/chrome/browser/omnibox/coordinator/omnibox_coordinator.h"
 #import "ios/chrome/browser/omnibox/coordinator/popup/omnibox_popup_coordinator.h"
-#import "ios/chrome/browser/omnibox/model/chrome_omnibox_client_ios.h"
 #import "ios/chrome/browser/omnibox/model/placeholder_service/placeholder_service.h"
 #import "ios/chrome/browser/omnibox/model/placeholder_service/placeholder_service_factory.h"
 #import "ios/chrome/browser/omnibox/public/omnibox_presentation_context.h"
@@ -116,8 +112,6 @@
 #import "ios/chrome/browser/url_loading/model/image_search_param_generator.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
-#import "ios/chrome/browser/url_loading/model/url_loading_util.h"
-#import "ios/chrome/browser/web/model/web_navigation_util.h"
 #import "ios/public/provider/chrome/browser/lens/lens_api.h"
 #import "ios/public/provider/chrome/browser/voice_search/voice_search_api.h"
 #import "ios/web/public/navigation/navigation_manager.h"
@@ -147,10 +141,7 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
     LocationBarModelDelegateWebStateProvider,
     LocationBarSteadyViewConsumer,
     LocationBarViewControllerDelegate,
-    URLDragDataSource,
-    WebLocationBarDelegate> {
-  // API endpoint for omnibox.
-  std::unique_ptr<WebLocationBarImpl> _locationBar;
+    URLDragDataSource> {
   // Observer that updates `viewController` for fullscreen events.
   std::unique_ptr<FullscreenUIUpdater> _omniboxFullscreenUIUpdater;
   // Observer that updates BadgeViewController for fullscreen events.
@@ -206,6 +197,7 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
 @property(nonatomic, strong) LocationBarSteadyViewMediator* steadyViewMediator;
 @property(nonatomic, strong) LocationBarViewController* viewController;
 @property(nonatomic, readonly) WebStateList* webStateList;
+@property(nonatomic, readonly) web::WebState* webState;
 
 // Tracks calls in progress to -cancelOmniboxEdit to avoid calling it from
 // itself when -resignFirstResponder causes -textFieldWillResignFirstResponder
@@ -226,6 +218,13 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
 
 - (WebStateList*)webStateList {
   return self.browser ? self.browser->GetWebStateList() : nullptr;
+}
+
+- (web::WebState*)webState {
+  if (WebStateList* webStateList = self.webStateList) {
+    return webStateList->GetActiveWebState();
+  }
+  return nullptr;
 }
 
 - (id<ReaderModeChipCommands>)readerModeChipHandler {
@@ -309,37 +308,10 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
       HandlerForProtocol(self.browser->GetCommandDispatcher(), HelpCommands);
   [self.viewController setHelpCommandsHandler:helpHandler];
 
-  _locationBar = std::make_unique<WebLocationBarImpl>(self);
-  _locationBar->SetURLLoader(self);
   _locationBarModelDelegate.reset(
       new LocationBarModelDelegateIOS(self, self.profile));
   _locationBarModel = std::make_unique<LocationBarModelImpl>(
       _locationBarModelDelegate.get(), kMaxURLDisplayChars);
-
-  if (!IsComposeboxIOSEnabled()) {
-    self.omniboxCoordinator = [[OmniboxCoordinator alloc]
-        initWithBaseViewController:nil
-                           browser:self.browser
-                     omniboxClient:std::make_unique<ChromeOmniboxClientIOS>(
-                                       _locationBar.get(), self.browser,
-                                       feature_engagement::TrackerFactory::
-                                           GetForProfile(self.profile))
-               presentationContext:OmniboxPresentationContext::kLocationBar];
-    self.omniboxCoordinator.focusDelegate = self.delegate;
-
-    self.omniboxCoordinator.presenterDelegate = self.popupPresenterDelegate;
-    [self.omniboxCoordinator start];
-
-    [self.omniboxCoordinator.managedViewController
-        willMoveToParentViewController:self.viewController];
-    [self.viewController
-        addChildViewController:self.omniboxCoordinator.managedViewController];
-    [self.viewController setEditView:self.omniboxCoordinator.editView];
-    [self.omniboxCoordinator.managedViewController
-        didMoveToParentViewController:self.viewController];
-    self.viewController.offsetProvider =
-        [self.omniboxCoordinator offsetProvider];
-  }
 
   if (!_textOnly) {
     [self setUpBadges];
@@ -367,7 +339,7 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   self.viewController.mutator = self.mediator;
 
   self.steadyViewMediator = [[LocationBarSteadyViewMediator alloc]
-      initWithLocationBarModel:[self locationBarModel]];
+      initWithLocationBarModel:_locationBarModel.get()];
   if (IsLocationBarPerformanceImprovementsEnabled()) {
     self.steadyViewMediator.active = _active;
   }
@@ -452,7 +424,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   }
   [self.badgeMediator disconnect];
   self.badgeMediator = nil;
-  _locationBar.reset();
 
   [self.incognitoBadgeMediator disconnect];
   self.incognitoBadgeMediator = nil;
@@ -549,34 +520,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   self.mediator.topPosition = topPosition;
 }
 
-#pragma mark - LocationBarURLLoader
-
-- (void)loadGURLFromLocationBar:(const GURL&)url
-                               postContent:
-                                   (TemplateURLRef::PostContent*)postContent
-                                transition:(ui::PageTransition)transition
-                               disposition:
-                                   (ui::mojom::WindowOpenDisposition)disposition
-    destination_url_entered_without_scheme:
-        (bool)destination_url_entered_without_scheme {
-  if (url.SchemeIs(url::kJavaScriptScheme)) {
-    LoadJavaScriptURL(url, self.browser,
-                      self.webStateList->GetActiveWebState());
-  } else {
-    // TODO(crbug.com/40550038): Is it ok to call `cancelOmniboxEdit` after
-    // `loadURL|?  It doesn't seem to be causing major problems.  If we call
-    // cancel before load, then any prerendered pages get destroyed before the
-    // call to load.
-    UrlLoadParams params = CreateOmniboxUrlLoadParams(
-        url, postContent, disposition, transition,
-        destination_url_entered_without_scheme, self.isOffTheRecord);
-    UrlLoadingBrowserAgent::FromBrowser(self.browser)->Load(params);
-  }
-  id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
-  [browserCoordinatorHandler hideComposebox];
-}
-
 #pragma mark - OmniboxCommands
 
 - (void)focusOmniboxFromFakebox {
@@ -626,19 +569,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
 - (web::WebState*)webStateForLocationBarModelDelegate:
     (const LocationBarModelDelegateIOS*)locationBarModelDelegate {
   return self.webState;
-}
-
-#pragma mark - WebLocationBarDelegate
-
-- (web::WebState*)webState {
-  if (WebStateList* webStateList = self.webStateList) {
-    return webStateList->GetActiveWebState();
-  }
-  return nullptr;
-}
-
-- (LocationBarModel*)locationBarModel {
-  return _locationBarModel.get();
 }
 
 #pragma mark - OmniboxStateProvider
