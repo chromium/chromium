@@ -18,6 +18,7 @@
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -431,6 +432,9 @@ class MockRenderWidgetHostDelegate : public RenderWidgetHostDelegate {
   bool unresponsive_timer_fired() const { return unresponsive_timer_fired_; }
   void reset_unresponsive_timer_fired() { unresponsive_timer_fired_ = false; }
   int renderer_responsive_count() const { return renderer_responsive_count_; }
+  void set_renderer_responsive_closure(base::OnceClosure closure) {
+    renderer_responsive_closure_ = std::move(closure);
+  }
 
   MockRenderViewHostDelegateView* mock_delegate_view() {
     return render_view_host_delegate_view_.get();
@@ -530,6 +534,9 @@ class MockRenderWidgetHostDelegate : public RenderWidgetHostDelegate {
 
   void RendererResponsive(RenderWidgetHostImpl* render_widget_host) override {
     ++renderer_responsive_count_;
+    if (renderer_responsive_closure_) {
+      std::move(renderer_responsive_closure_).Run();
+    }
   }
 
   bool ShouldIgnoreInputEvents() override { return ignore_input_events_; }
@@ -567,6 +574,7 @@ class MockRenderWidgetHostDelegate : public RenderWidgetHostDelegate {
 
   bool unresponsive_timer_fired_;
   int renderer_responsive_count_ = 0;
+  base::OnceClosure renderer_responsive_closure_;
 
   bool ignore_input_events_;
 
@@ -2037,6 +2045,60 @@ TEST_F(RenderWidgetHostTest, HidingUnresponsiveWidgetDoesNotReportResponsive) {
       blink::mojom::InputEventResultState::kConsumed);
   EXPECT_EQ(1, delegate_->renderer_responsive_count());
   EXPECT_FALSE(host_->IsCurrentlyUnresponsive());
+}
+
+// Synchronous destruction of RenderWidgetHostImpl during RendererResponsive
+// triggered by a gesture event ack must unwind without accessing the destroyed
+// input router.
+TEST_F(RenderWidgetHostTest,
+       DestroyingHostDuringRendererResponsiveOnGestureAck) {
+  SimulateGestureEvent(WebInputEvent::Type::kGestureScrollBegin,
+                       blink::WebGestureDevice::kSyntheticAutoscroll);
+  WaitForHang();
+  ASSERT_TRUE(delegate_->unresponsive_timer_fired());
+  ASSERT_TRUE(host_->IsCurrentlyUnresponsive());
+
+  MockWidgetInputHandler::MessageVector dispatched_events =
+      host_->mock_render_input_router()->GetAndResetDispatchedMessages();
+  ASSERT_EQ(1u, dispatched_events.size());
+  ASSERT_TRUE(dispatched_events[0]->ToEvent());
+
+  delegate_->set_renderer_responsive_closure(
+      base::BindLambdaForTesting([this]() {
+        view_.reset();
+        host_.reset();
+      }));
+
+  dispatched_events[0]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultSource::kCompositorThread,
+      ui::LatencyInfo(), blink::mojom::InputEventResultState::kNotConsumed,
+      nullptr, nullptr);
+
+  EXPECT_EQ(1, delegate_->renderer_responsive_count());
+  EXPECT_EQ(nullptr, host_);
+  EXPECT_EQ(nullptr, view_);
+}
+
+// Synchronous destruction of RenderWidgetHostImpl during RendererResponsive
+// triggered by SetupInputRouter must unwind safely.
+TEST_F(RenderWidgetHostTest,
+       DestroyingHostDuringRendererResponsiveOnSetupInputRouter) {
+  SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown);
+  WaitForHang();
+  ASSERT_TRUE(delegate_->unresponsive_timer_fired());
+  ASSERT_TRUE(host_->IsCurrentlyUnresponsive());
+
+  delegate_->set_renderer_responsive_closure(
+      base::BindLambdaForTesting([this]() {
+        view_.reset();
+        host_.reset();
+      }));
+
+  host_->GetInitialVisualProperties();
+
+  EXPECT_EQ(1, delegate_->renderer_responsive_count());
+  EXPECT_EQ(nullptr, host_);
+  EXPECT_EQ(nullptr, view_);
 }
 
 // An unresponsive widget that is hidden and shown again with input still in
