@@ -5,7 +5,6 @@
 
 import generate_code_cache
 import glob
-import json
 import os
 import shutil
 import sys  # noqa: F401
@@ -23,13 +22,8 @@ class GenerateCodeCacheTest(unittest.TestCase):
   def tearDown(self):
     shutil.rmtree(self._out_dir)
 
-  def _read_file(self, path):
-    with open(path, 'r', encoding='utf-8') as file:
-      return file.read()
-
   def _run_test(self, in_files, extra_args=None, out_dir=None):
     out_dir = out_dir or self._out_dir
-    manifest_path = os.path.join(out_dir, "manifest.json")
     util_path = os.path.join(  # noqa: F841
       _HERE_DIR,
       "tests",
@@ -45,22 +39,16 @@ class GenerateCodeCacheTest(unittest.TestCase):
       *in_files,
       "--out_folder",
       out_dir,
-      "--out_manifest",
-      manifest_path,
       *(extra_args or []),
     ]
 
     generate_code_cache.main(args)
-
-    manifest_data = json.loads(self._read_file(manifest_path))
-    self.assertEqual(manifest_data['base_dir'], out_dir)
 
     for in_file in in_files:
       out_code_cache_file = f'{in_file}.code_cache'
       self.assertTrue(
         os.path.isfile(os.path.join(out_dir, out_code_cache_file))
       )
-      self.assertTrue(out_code_cache_file in manifest_data['files'])
 
   def _get_snapshot_args(self):
     """Returns the flag that passes the build's own snapshot, or None."""

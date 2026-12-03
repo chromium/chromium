@@ -4,7 +4,6 @@
 # found in the LICENSE file.
 
 import argparse
-import json
 import os
 import subprocess
 import sys
@@ -19,7 +18,6 @@ def main(argv):
   parser.add_argument('--in_folder', required=True)
   parser.add_argument('--in_files', nargs='*', required=True)
   parser.add_argument('--out_folder', required=True)
-  parser.add_argument('--out_manifest', required=True)
   # The target's V8 snapshot. The flag name tells the generator which kind of
   # snapshot it is, and Blink only deserializes contexts from a context
   # snapshot. The generator's own build flags cannot tell, since a cross build
@@ -38,9 +36,6 @@ def main(argv):
   )
   out_folder = os.path.normpath(
     os.path.join(_CWD, args.out_folder).replace('\\', '/')
-  )
-  out_manifest = os.path.normpath(
-    os.path.join(_CWD, args.out_manifest).replace('\\', '/')
   )
   out_file_suffix = '.code_cache'
 
@@ -63,16 +58,6 @@ def main(argv):
     ],
     check=True,
   )
-
-  manifest_data = {
-    'base_dir': args.out_folder,
-    'files': [],
-  }
-  for in_file in args.in_files:
-    manifest_data['files'].append(in_file + out_file_suffix)
-
-  with open(out_manifest, 'w', newline='', encoding='utf-8') as manifest_file:
-    json.dump(manifest_data, manifest_file)
 
 
 if __name__ == '__main__':

@@ -243,20 +243,29 @@ group("resources") {
 }
 
 if (enable_webui_generate_code_cache) {
-  group("code_cache_resources") {
-    public_deps = [
-      "side_panel/bookmarks:code_cache_resources",
-      "side_panel/customize_chrome:code_cache_resources",
-      "side_panel/reading_list:code_cache_resources",
-      "side_panel/shared:code_cache_resources",
-      "side_panel/tabs_from_other_devices:code_cache_resources",
-      "webui_toolbar:code_cache_resources",
+  _code_cache_targets = [
+    "side_panel/bookmarks:code_cache_resources",
+    "side_panel/customize_chrome:code_cache_resources",
+    "side_panel/reading_list:code_cache_resources",
+    "side_panel/shared:code_cache_resources",
+    "side_panel/tabs_from_other_devices:code_cache_resources",
+    "webui_toolbar:code_cache_resources",
+  ]
+  if (enable_webui_ntp) {
+    _code_cache_targets += [
+      "new_tab_page:code_cache_resources",
+      "new_tab_page:eager_code_cache_resources",
     ]
-    if (enable_webui_ntp) {
-      public_deps += [
-        "new_tab_page:code_cache_resources",
-        "new_tab_page:eager_code_cache_resources",
-      ]
+  }
+
+  group("code_cache_resources") {
+    public_deps = _code_cache_targets
+  }
+
+  group("code_cache_resources_pak") {
+    public_deps = []
+    foreach(_target, _code_cache_targets) {
+      public_deps += [ "${_target}_pak" ]
     }
   }
 }

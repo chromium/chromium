@@ -102,14 +102,16 @@ if (optimize_webui) {
     eager_code_cache_manifest =
         "$target_gen_dir/build_eager_code_cache_manifest.json"
 
+    eager_outputs =
+        filter_include(get_target_outputs(":build_eager"), [ "*.js" ])
+    eager_code_cache_in_files = []
+    foreach(eager_output, eager_outputs) {
+      eager_code_cache_in_files += [ rebase_path(eager_output, target_gen_dir) ]
+    }
+
     generate_code_cache("build_eager_code_cache") {
-      visibility = [ ":build_eager_code_cache_grd" ]
-      eager_outputs =
-          filter_include(get_target_outputs(":build_eager"), [ "*.js" ])
-      in_files = []
-      foreach(eager_output, eager_outputs) {
-        in_files += [ rebase_path(eager_output, target_gen_dir) ]
-      }
+      visibility = [ ":eager_code_cache_resources_pak" ]
+      in_files = eager_code_cache_in_files
       in_folder = target_gen_dir
       out_folder = "$target_gen_dir/eager_code_cache"
       out_manifest = eager_code_cache_manifest
@@ -117,11 +119,14 @@ if (optimize_webui) {
     }
 
     generate_grd("build_eager_code_cache_grd") {
-      visibility = [ ":eager_code_cache_resources_grit" ]
+      visibility = [
+        ":eager_code_cache_resources_grit",
+        ":eager_code_cache_resources_pak",
+      ]
       grd_prefix = eager_code_cache_grd_prefix
       out_grd = "$target_gen_dir/eager_code_cache_resources.grd"
       manifest_files = [ eager_code_cache_manifest ]
-      deps = [ ":build_eager_code_cache" ]
+      deps = [ ":build_eager_code_cache_manifest" ]
       resource_path_rewrites = [
         "new_tab_page_eager.rollup.js.code_cache|new_tab_page.js.code_cache",
         "lazy_load.rollup.js.code_cache|lazy_load.js.code_cache",
@@ -141,6 +146,7 @@ if (optimize_webui) {
 
       output_dir = "$root_gen_dir/chrome"
       deps = [ ":build_eager_code_cache_grd" ]
+      pak_deps = [ ":build_eager_code_cache" ]
       public_deps = [ "//ui/base:webui_resource_path" ]
     }
   }

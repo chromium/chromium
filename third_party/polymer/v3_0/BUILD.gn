@@ -89,7 +89,7 @@ generate_grd("build_grdp") {
 
 if (enable_webui_generate_code_cache) {
   generate_code_cache("build_code_cache") {
-    visibility = [ ":build_code_cache_grdp" ]
+    visibility = [ "//ui/webui/resources:code_cache_resources_pak" ]
     in_folder = "//third_party/polymer/v3_0/components-chromium/polymer"
     in_files = [ "polymer_bundled.min.js" ]
     out_folder = "$target_gen_dir/code_cache"
@@ -101,7 +101,7 @@ if (enable_webui_generate_code_cache) {
     out_grd = "$target_gen_dir/code_cache_resources.grdp"
     resource_path_prefix = "polymer/v3_0/polymer"
     manifest_files = [ "$target_gen_dir/build_code_cache_manifest.json" ]
-    deps = [ ":build_code_cache" ]
+    deps = [ ":build_code_cache_manifest" ]
   }
 }
 

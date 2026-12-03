@@ -342,7 +342,7 @@ if (enable_webui_generate_code_cache) {
     grd_prefix = "lit_v3_0_code_cache"
     out_grd = "$target_gen_dir/code_cache_resources.grdp"
     resource_path_prefix = "lit/v3_0"
-    manifest_files = [ "${target_gen_dir}/build_code_cache_manifest.json" ]
-    deps = [ ":build_code_cache" ]
+    manifest_files = [ "$target_gen_dir/build_code_cache_manifest.json" ]
+    deps = [ ":build_code_cache_manifest" ]
   }
 }

@@ -6,6 +6,40 @@ import("//tools/v8_context_snapshot/v8_context_snapshot.gni")
 import("//v8/gni/snapshot_toolchain.gni")
 
 template("generate_code_cache") {
+  forward_variables_from(invoker,
+                         [
+                           "in_files",
+                           "out_folder",
+                           "out_manifest",
+                         ])
+
+  # Filter .html.js files out of in_files to avoid attempting to generate
+  # code cache for templatized modules.
+  in_files_filtered = filter_exclude(in_files, [ "*.html.js" ])
+
+  _manifest_files = []
+  _code_cache_outputs = []
+  foreach(f, in_files_filtered) {
+    extension = get_path_info(f, "extension")
+    assert(extension == "js")
+    _manifest_files += [ "${f}.code_cache" ]
+    _code_cache_outputs += [ "${out_folder}/${f}.code_cache" ]
+  }
+
+  # Emit the manifest at GN-gen time so downstream generate_grd targets do not
+  # block on running v8_context_snapshot_generator.
+  generated_file("${target_name}_manifest") {
+    outputs = [ out_manifest ]
+    output_conversion = "json"
+    contents = {
+      base_dir = rebase_path(out_folder, root_build_dir)
+      files = _manifest_files
+    }
+    if (defined(invoker.visibility)) {
+      visibility = [ ":*" ] + invoker.visibility
+    }
+  }
+
   action(target_name) {
     script = "//ui/webui/resources/tools/generate_code_cache.py"
 
@@ -13,9 +47,6 @@ template("generate_code_cache") {
                            [
                              "visibility",
                              "in_folder",
-                             "in_files",
-                             "out_folder",
-                             "out_manifest",
                            ])
 
     # The generator runs on the build host. Reuse v8_context_snapshot_generator
@@ -62,17 +93,10 @@ template("generate_code_cache") {
       deps += invoker.deps
     }
 
-    # Filter .html.js files out of in_files to avoid attempting to generate
-    # code cache for templatized modules.
-    in_files_filtered = filter_exclude(in_files, [ "*.html.js" ])
-
-    outputs = [ out_manifest ]
     foreach(f, in_files_filtered) {
-      extension = get_path_info(f, "extension")
-      assert(extension == "js")
       inputs += [ "${in_folder}/${f}" ]
-      outputs += [ "${out_folder}/${f}.code_cache" ]
     }
+    outputs = _code_cache_outputs
 
     args = [
              "--util_path",
@@ -81,8 +105,6 @@ template("generate_code_cache") {
              rebase_path(in_folder, root_build_dir),
              "--out_folder",
              rebase_path(out_folder, root_build_dir),
-             "--out_manifest",
-             rebase_path(out_manifest, root_build_dir),
            ] + snapshot_args + [ "--in_files" ] + in_files_filtered
   }
 }

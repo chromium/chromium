@@ -752,17 +752,24 @@ template("build_webui") {
       generate_code_cache_grd_target_name = "build_code_cache_grdp"
     }
 
+    # Rebase the minified file paths under the minified directory.
+    minified_outputs =
+        filter_include(get_target_outputs(":build_min_js"), [ "*.js" ])
+    code_cache_in_files = []
+    foreach(minified_output, minified_outputs) {
+      code_cache_in_files +=
+          [ rebase_path(minified_output, "$target_gen_dir/minified") ]
+    }
+
+    # With generate_grdp = true, :build_code_cache_grdp only depends on
+    # :build_code_cache_manifest (not :build_code_cache), so external consumers
+    # of :build_code_cache_grdp must also depend on :build_code_cache directly
+    # (for example via grit()'s pak_deps) to pull in the .code_cache files.
     generate_code_cache("build_code_cache") {
-      visibility = [ ":$generate_code_cache_grd_target_name" ]
-
-      # Rebase the minified file paths under the minified directory.
-      minified_outputs =
-          filter_include(get_target_outputs(":build_min_js"), [ "*.js" ])
-      in_files = []
-      foreach(minified_output, minified_outputs) {
-        in_files += [ rebase_path(minified_output, "$target_gen_dir/minified") ]
+      if (!generate_grdp) {
+        visibility = [ ":code_cache_resources_pak" ]
       }
-
+      in_files = code_cache_in_files
       in_folder = "$target_gen_dir/minified"
       out_folder = "$target_gen_dir/code_cache"
       out_manifest = "$target_gen_dir/build_code_cache_manifest.json"
@@ -772,7 +779,10 @@ template("build_webui") {
 
     generate_grd(generate_code_cache_grd_target_name) {
       if (!generate_grdp) {
-        visibility = [ ":code_cache_resources_grit" ]
+        visibility = [
+          ":code_cache_resources_grit",
+          ":code_cache_resources_pak",
+        ]
       }
       if (defined(invoker.grd_resource_path_prefix)) {
         resource_path_prefix = invoker.grd_resource_path_prefix
@@ -783,7 +793,7 @@ template("build_webui") {
         out_grd = "$target_gen_dir/code_cache_resources.grdp"
       }
       manifest_files = [ "$target_gen_dir/build_code_cache_manifest.json" ]
-      deps = [ ":build_code_cache" ]
+      deps = [ ":build_code_cache_manifest" ]
       if (bundle) {
         resource_path_rewrites = []
         foreach(f, invoker.optimize_webui_in_files) {
@@ -796,6 +806,14 @@ template("build_webui") {
     }
 
     if (!generate_grdp) {
+      grit_output_dir = "$root_gen_dir/chrome"
+      if (defined(invoker.grit_output_dir)) {
+        grit_output_dir = invoker.grit_output_dir
+      }
+
+      # Emit C++ resource headers and maps without waiting on .code_cache
+      # generation so compiling and linking Chrome do not block on
+      # v8_context_snapshot_generator.
       grit("code_cache_resources") {
         enable_input_discovery_for_gn_analyze = false
         source = "$target_gen_dir/code_cache_resources.grd"
@@ -806,14 +824,10 @@ template("build_webui") {
           "grit/${generate_code_cache_grd_prefix}_resources_map.h",
           "${generate_code_cache_grd_prefix}_resources.pak",
         ]
-
-        grit_output_dir = "$root_gen_dir/chrome"
-        if (defined(invoker.grit_output_dir)) {
-          grit_output_dir = invoker.grit_output_dir
-        }
         output_dir = grit_output_dir
 
         deps = [ ":$generate_code_cache_grd_target_name" ]
+        pak_deps = [ ":build_code_cache" ]
 
         # TODO(crbug.com/584115494): Remove once grit() adds this dependency.
         public_deps = [ "//ui/base:webui_resource_path" ]

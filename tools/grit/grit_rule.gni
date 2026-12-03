@@ -78,6 +78,12 @@
 #
 #   deps  (optional)
 #       Dependencies for the action that runs grit.
+#   pak_deps (optional)
+#       When specified, splits .pak emission into a separate
+#       ${target_name}_pak action (--output-mode=data_package) that depends on
+#       pak_deps, while ${target_name}_grit emits only metadata outputs
+#       (--output-mode=metadata). Requires .pak in outputs and metadata-only
+#       non-.pak outputs.
 #   public_deps (optional)
 #       Dependencies for the linkable target that compiles generated code.
 #   testonly (optional)
@@ -204,203 +210,243 @@ template("grit") {
     _grit_custom_target = invoker.grit_action_name_override
   }
 
-  python_action(_grit_custom_target) {
-    python_binary = "//tools/grit"
-    inputs = [ invoker.source ]
+  _rebased_source_path = rebase_path(invoker.source, root_build_dir)
+  _base_grit_flags = grit_args
+  if (defined(invoker.defines)) {
+    foreach(i, invoker.defines) {
+      _base_grit_flags += [
+        "-D",
+        i,
+      ]
+    }
+  }
+  if (defined(invoker.grit_flags)) {
+    _base_grit_flags += invoker.grit_flags
+  }
 
-    testonly = defined(invoker.testonly) && invoker.testonly
+  _enable_grit_info = !defined(invoker.enable_input_discovery_for_gn_analyze) ||
+                      invoker.enable_input_discovery_for_gn_analyze
 
-    depfile = "$target_gen_dir/$target_name.d"
+  if (defined(invoker.pak_deps)) {
+    assert(!_create_android_resources,
+           "pak_deps is not compatible with create_android_resources")
+    _pak_outputs = filter_include(_grit_outputs, [ "*.pak" ])
+    assert(_pak_outputs != [], "pak_deps requires at least one .pak output")
+    _main_outputs = filter_exclude(_grit_outputs, [ "*.pak" ])
+    _main_pak_info_outputs = []
+    _main_extra_flags = [ "--output-mode=metadata" ]
+  } else {
+    _main_outputs = _grit_outputs
+    _main_pak_info_outputs = _pak_info_outputs
+    _main_extra_flags = []
+  }
 
-    deps = []
-    outputs = [ "${depfile}.stamp" ] + _grit_outputs + _pak_info_outputs
+  _main_pass = {
+    action_name = _grit_custom_target
+    grit_outputs = _main_outputs
+    pak_info_outputs = _main_pak_info_outputs
+    expected_outputs_file =
+        "$target_out_dir/${_grit_output_name}_expected_outputs.txt"
+    extra_flags = _main_extra_flags
+    extra_deps = []
+    if (defined(invoker.visibility)) {
+      visibility = [ ":${invoker.target_name}" ] + invoker.visibility
+    }
+  }
+  _passes = [ _main_pass ]
 
-    _grit_flags = grit_args
+  if (defined(invoker.pak_deps)) {
+    _pak_pass = {
+      action_name = "${target_name}_pak"
+      grit_outputs = _pak_outputs
+      pak_info_outputs = _pak_info_outputs
+      expected_outputs_file =
+          "$target_out_dir/${_grit_output_name}_pak_expected_outputs.txt"
+      extra_flags = [ "--output-mode=data_package" ]
+      extra_deps = invoker.pak_deps
+      if (defined(invoker.visibility)) {
+        visibility = invoker.visibility
+      }
+    }
+    _passes += [ _pak_pass ]
+  }
 
-    # Add extra defines with -D flags.
-    if (defined(invoker.defines)) {
-      foreach(i, invoker.defines) {
-        _grit_flags += [
-          "-D",
-          i,
+  foreach(_pass, _passes) {
+    python_action(_pass.action_name) {
+      python_binary = "//tools/grit"
+      inputs = [ invoker.source ]
+
+      testonly = defined(invoker.testonly) && invoker.testonly
+
+      depfile = "$target_gen_dir/${_pass.action_name}.d"
+
+      deps = _pass.extra_deps
+      outputs =
+          [ "${depfile}.stamp" ] + _pass.grit_outputs + _pass.pak_info_outputs
+
+      _grit_flags = _base_grit_flags + _pass.extra_flags
+
+      if (_enable_grit_info && compute_inputs_for_analyze) {
+        # Only call exec_script when the user has explicitly opted into greater
+        # precision at the expense of performance.
+        _rel_inputs = exec_script(grit_info_script,
+                                  [
+                                        "--inputs",
+                                        _rebased_source_path,
+                                      ] + _grit_flags,
+                                  "list lines")
+        inputs += rebase_path(_rel_inputs, ".", root_build_dir)
+      }
+
+      args = [
+               "-i",
+               _rebased_source_path,
+               "build",
+               "-o",
+               rebase_path(_output_dir, root_build_dir),
+               "--depdir",
+               ".",
+               "--depfile",
+               rebase_path(depfile, root_build_dir),
+               "--write-only-new=1",
+               "--depend-on-stamp",
+             ] + _grit_flags
+
+      if (_create_android_resources) {
+        args += [
+          "--android-output-zip",
+          rebase_path(_resources_zip, root_build_dir),
         ]
       }
-    }
 
-    if (defined(invoker.grit_flags)) {
-      _grit_flags += invoker.grit_flags
-    }
+      # Add brotli executable if using brotli.
+      if (defined(invoker.use_brotli) && invoker.use_brotli) {
+        _brotli_target = "//third_party/brotli:brotli($host_toolchain)"
+        _brotli_executable = get_label_info(_brotli_target, "root_out_dir") +
+                             "/" + get_label_info(_brotli_target, "name")
+        if (host_os == "win") {
+          _brotli_executable += ".exe"
+        }
 
-    _rebased_source_path = rebase_path(invoker.source, root_build_dir)
-    _enable_grit_info =
-        !defined(invoker.enable_input_discovery_for_gn_analyze) ||
-        invoker.enable_input_discovery_for_gn_analyze
-    if (_enable_grit_info && compute_inputs_for_analyze) {
-      # Only call exec_script when the user has explicitly opted into greater
-      # precision at the expense of performance.
-      _rel_inputs = exec_script(grit_info_script,
-                                [
-                                      "--inputs",
-                                      _rebased_source_path,
-                                    ] + _grit_flags,
-                                "list lines")
-      inputs += rebase_path(_rel_inputs, ".", root_build_dir)
-    }
-
-    args = [
-             "-i",
-             _rebased_source_path,
-             "build",
-             "-o",
-             rebase_path(_output_dir, root_build_dir),
-             "--depdir",
-             ".",
-             "--depfile",
-             rebase_path(depfile, root_build_dir),
-             "--write-only-new=1",
-             "--depend-on-stamp",
-           ] + _grit_flags
-
-    if (_create_android_resources) {
-      args += [
-        "--android-output-zip",
-        rebase_path(_resources_zip, root_build_dir),
-      ]
-    }
-
-    # Add brotli executable if using brotli.
-    if (defined(invoker.use_brotli) && invoker.use_brotli) {
-      _brotli_target = "//third_party/brotli:brotli($host_toolchain)"
-      _brotli_executable = get_label_info(_brotli_target, "root_out_dir") +
-                           "/" + get_label_info(_brotli_target, "name")
-      if (host_os == "win") {
-        _brotli_executable += ".exe"
+        inputs += [ _brotli_executable ]
+        args += [
+          "--brotli",
+          rebase_path(_brotli_executable, root_build_dir),
+        ]
       }
 
-      inputs += [ _brotli_executable ]
-      args += [
-        "--brotli",
-        rebase_path(_brotli_executable, root_build_dir),
-      ]
-    }
-
-    _use_zstd = _pak_info_outputs != []
-    if (defined(invoker.use_zstd)) {
-      _use_zstd = invoker.use_zstd
-    }
-    if (_use_zstd) {
-      # Add the zstd executable by default for .pak targets, since grit
-      # compresses some file types with zstd by default.
-      _zstd_target = "//third_party/zstd:zstd($host_toolchain)"
-      _zstd_executable = get_label_info(_zstd_target, "root_out_dir") + "/" +
-                         get_label_info(_zstd_target, "name")
-      if (host_os == "win") {
-        _zstd_executable += ".exe"
+      _use_zstd = _pass.pak_info_outputs != []
+      if (defined(invoker.use_zstd) &&
+          (!defined(invoker.pak_deps) || _pass.pak_info_outputs != [])) {
+        _use_zstd = invoker.use_zstd
       }
-      inputs += [ _zstd_executable ]
-      args += [
-        "--zstd",
-        rebase_path(_zstd_executable, root_build_dir),
-      ]
-      if (_use_mac_asan_bundle_workaround) {
-        deps += [ "//tools/grit:zstd_mac_asan_workaround" ]
-      } else {
-        deps += [ _zstd_target ]
-      }
-    }
-
-    _resource_ids = grit_resource_id_file
-    if (defined(invoker.resource_ids)) {
-      _resource_ids = invoker.resource_ids
-    }
-
-    if (_resource_ids != "") {
-      inputs += [ _resource_ids ]
-      args += [
-        "-f",
-        rebase_path(_resource_ids, root_build_dir),
-      ]
-      if (_resource_ids == grit_resource_id_file) {
-        deps += [ grit_resource_id_target ]
-      }
-    }
-    if (grit_predetermined_resource_ids_file != "") {
-      inputs += [ grit_predetermined_resource_ids_file ]
-      args += [
-        "-p",
-        rebase_path(grit_predetermined_resource_ids_file, root_build_dir),
-      ]
-    }
-
-    # We want to make sure the declared outputs actually match what Grit is
-    # writing. We write the list to a file (some of the output lists are long
-    # enough to not fit on a Windows command line) and ask Grit to verify those
-    # are the actual outputs at runtime.
-    _asserted_output_list_file =
-        "$target_out_dir/${_grit_output_name}_expected_outputs.txt"
-    write_file(_asserted_output_list_file,
-               rebase_path(_grit_outputs, root_build_dir, _output_dir))
-    inputs += [ _asserted_output_list_file ]
-    args += [
-      "--assert-output-file-list",
-      rebase_path(_asserted_output_list_file, root_build_dir),
-    ]
-
-    if (enable_resource_allowlist_generation) {
-      _rc_grit_outputs = []
-      foreach(output, _grit_outputs) {
-        if (get_path_info(output, "extension") == "rc") {
-          _rc_grit_outputs += [ output ]
+      if (_use_zstd) {
+        # Add the zstd executable by default for .pak targets, since grit
+        # compresses some file types with zstd by default.
+        _zstd_target = "//third_party/zstd:zstd($host_toolchain)"
+        _zstd_executable = get_label_info(_zstd_target, "root_out_dir") + "/" +
+                           get_label_info(_zstd_target, "name")
+        if (host_os == "win") {
+          _zstd_executable += ".exe"
+        }
+        inputs += [ _zstd_executable ]
+        args += [
+          "--zstd",
+          rebase_path(_zstd_executable, root_build_dir),
+        ]
+        if (_use_mac_asan_bundle_workaround) {
+          deps += [ "//tools/grit:zstd_mac_asan_workaround" ]
+        } else {
+          deps += [ _zstd_target ]
         }
       }
 
-      if (_rc_grit_outputs != []) {
-        # Resource allowlisting cannot be used with .rc files.
-        # Make sure that there aren't any .pak outputs which would require
-        # allowlist annotations.
-        assert(_pak_info_outputs == [], "can't combine .pak and .rc outputs")
-      } else {
-        args += [ "--allowlist-support" ]
+      _resource_ids = grit_resource_id_file
+      if (defined(invoker.resource_ids)) {
+        _resource_ids = invoker.resource_ids
       }
-    }
-    if (_strip_resource_files) {
-      _css_minifier_command = rebase_path(_css_minifier, root_build_dir)
+
+      if (_resource_ids != "") {
+        inputs += [ _resource_ids ]
+        args += [
+          "-f",
+          rebase_path(_resource_ids, root_build_dir),
+        ]
+        if (_resource_ids == grit_resource_id_file) {
+          deps += [ grit_resource_id_target ]
+        }
+      }
+      if (grit_predetermined_resource_ids_file != "") {
+        inputs += [ grit_predetermined_resource_ids_file ]
+        args += [
+          "-p",
+          rebase_path(grit_predetermined_resource_ids_file, root_build_dir),
+        ]
+      }
+
+      # We want to make sure the declared outputs actually match what Grit is
+      # writing. We write the list to a file (some of the output lists are long
+      # enough to not fit on a Windows command line) and ask Grit to verify
+      # those are the actual outputs at runtime.
+      _asserted_output_list_file = _pass.expected_outputs_file
+      write_file(_asserted_output_list_file,
+                 rebase_path(_pass.grit_outputs, root_build_dir, _output_dir))
+      inputs += [ _asserted_output_list_file ]
       args += [
-        "--css-minifier",
-        _css_minifier_command,
+        "--assert-output-file-list",
+        rebase_path(_asserted_output_list_file, root_build_dir),
       ]
-      inputs += [ _css_minifier ]
-    }
 
-    if (defined(invoker.visibility)) {
-      # This needs to include both what the invoker specified (since they
-      # probably include generated headers from this target), as well as the
-      # generated source set (since there's no guarantee that the visibility
-      # specified by the invoker includes our target).
-      #
-      # Only define visibility at all if the invoker specified it. Otherwise,
-      # we want to keep the public "no visibility specified" default.
-      visibility = [ ":${invoker.target_name}" ] + invoker.visibility
-    }
+      if (enable_resource_allowlist_generation) {
+        _rc_grit_outputs = []
+        foreach(output, _pass.grit_outputs) {
+          if (get_path_info(output, "extension") == "rc") {
+            _rc_grit_outputs += [ output ]
+          }
+        }
 
-    if (defined(invoker.use_brotli) && invoker.use_brotli) {
-      if (_use_mac_asan_bundle_workaround) {
-        deps += [ "//tools/grit:brotli_mac_asan_workaround" ]
-      } else {
-        deps += [ "//third_party/brotli:brotli($host_toolchain)" ]
+        if (_rc_grit_outputs != []) {
+          # Resource allowlisting cannot be used with .rc files.
+          # Make sure that there aren't any .pak outputs which would require
+          # allowlist annotations.
+          assert(_pass.pak_info_outputs == [],
+                 "can't combine .pak and .rc outputs")
+        } else {
+          args += [ "--allowlist-support" ]
+        }
       }
-    }
-    if (defined(invoker.deps)) {
-      deps += invoker.deps
-    }
-    if (defined(invoker.inputs)) {
-      inputs += invoker.inputs
-    }
-    if (defined(invoker.gritdeps)) {
-      _gritdeps_lines = read_file(invoker.gritdeps, "list lines")
-      _gritdeps_entries = filter_exclude(_gritdeps_lines, [ "#*" ])
-      inputs += rebase_path(_gritdeps_entries, ".", "//")
-      deps += [ ":$_check_gritdeps_target" ]
+      if (_strip_resource_files) {
+        _css_minifier_command = rebase_path(_css_minifier, root_build_dir)
+        args += [
+          "--css-minifier",
+          _css_minifier_command,
+        ]
+        inputs += [ _css_minifier ]
+      }
+
+      if (defined(_pass.visibility)) {
+        visibility = _pass.visibility
+      }
+
+      if (defined(invoker.use_brotli) && invoker.use_brotli) {
+        if (_use_mac_asan_bundle_workaround) {
+          deps += [ "//tools/grit:brotli_mac_asan_workaround" ]
+        } else {
+          deps += [ "//third_party/brotli:brotli($host_toolchain)" ]
+        }
+      }
+      if (defined(invoker.deps)) {
+        deps += invoker.deps
+      }
+      if (defined(invoker.inputs)) {
+        inputs += invoker.inputs
+      }
+      if (defined(invoker.gritdeps)) {
+        _gritdeps_lines = read_file(invoker.gritdeps, "list lines")
+        _gritdeps_entries = filter_exclude(_gritdeps_lines, [ "#*" ])
+        inputs += rebase_path(_gritdeps_entries, ".", "//")
+        deps += [ ":$_check_gritdeps_target" ]
+      }
     }
   }
 

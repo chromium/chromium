@@ -481,7 +481,9 @@ in_files: The list of JS files for which to generate bytecode with respect to
           the |in_folder|.
 out_folder: The location where bytecode files will be outputted.
 out_manifest: The location to write the manifest file of all files
-              outputted by generate_code_cache().
+              outputted by generate_code_cache(). Emitted at GN-gen time by
+              `${target_name}_manifest` so `generate_grd()` can depend on
+              `:${target_name}_manifest` without waiting on `:${target_name}`.
 deps: Targets generating any files being minified.
 ```
 
@@ -814,8 +816,14 @@ Under the cover, build_webui() defines the following targets
 Some targets are only conditionally defined based on `build_webui()` input
 parameters.
 
-Only `:build_ts`, `:resources`, `:build_grdp` and `:build_zip` targets are
-public and can be referred to from other parts of the build.
+Only `:build_ts`, `:resources`, `:build_grdp`, `:build_zip`, and (when
+`generate_code_cache = true`) `:code_cache_resources`,
+`:code_cache_resources_pak`, `:build_code_cache_grdp`, and `:build_code_cache`
+are public and can be referred to from other parts of the build. Note that with
+`generate_grdp = true`, `:build_code_cache_grdp` only depends on
+`:build_code_cache_manifest`, so consumers of `:build_code_cache_grdp` must also
+depend on `:build_code_cache` directly (e.g. via `pak_deps`) to pull in the
+generated `.code_cache` files.
 
 #### **Arguments**
 ```
