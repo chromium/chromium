@@ -266,11 +266,10 @@ CGFloat const kChromeLogoHeight = 22;
       CGFloat height = kGoogleWalletLogoHeight;
       if (base::FeatureList::IsEnabled(
               autofill::features::kAutofillEnableGradientGoogleLogos)) {
-        symbol = SymbolGoogleWalletIconV2;
-        height = kGoogleWalletLogoV2Height;
+        symbol = SymbolGoogleWalletV2;
       } else if (base::FeatureList::IsEnabled(
                      autofill::features::kAutofillEnableWalletBrandingV2)) {
-        symbol = SymbolGoogleWalletIcon;
+        symbol = SymbolGoogleWalletIconV2;
         height = kGoogleWalletLogoV2Height;
       }
       return MakeSymbolMulticolor(SymbolWithPointSize(symbol, height));
