@@ -11,6 +11,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -143,8 +144,10 @@ import java.util.List;
 @DisableFeatures(ChromeFeatureList.FULLSCREEN_INSETS_API_MIGRATION)
 public class CompositorViewHolderUnitTest {
     // Subclass needed to stub getWindowVisibleDisplayFrame(), set initial dimensions without
-    // triggering onSizeChanged(), and forward post() to the main looper when detached.
+    // triggering onSizeChanged(), forward post() to the main looper when detached, and record
+    // calls to onChildViewAdded().
     private static class TestCompositorViewHolder extends CompositorViewHolder {
+        final List<View> mChildViewAddedParents = new ArrayList<>();
         @Nullable Rect mWindowVisibleDisplayFrame;
         private boolean mInSetSizeForTesting;
 
@@ -183,6 +186,12 @@ public class CompositorViewHolderUnitTest {
         @Override
         public boolean post(Runnable action) {
             return new Handler(Looper.getMainLooper()).post(action);
+        }
+
+        @Override
+        public void onChildViewAdded(View parent, View child) {
+            mChildViewAddedParents.add(parent);
+            super.onChildViewAdded(parent, child);
         }
     }
 
@@ -2067,7 +2076,7 @@ public class CompositorViewHolderUnitTest {
         mTabModelSelector
                 .getModel(false)
                 .setIndex(TabModel.INVALID_TAB_INDEX, TabSelectionType.FROM_USER);
-        mCompositorViewHolder.mTabVisible = null;
+        mCompositorViewHolder.mForegroundTabHolder = null;
 
         clearInvocations(mSideUiStateProvider);
 
@@ -2094,7 +2103,7 @@ public class CompositorViewHolderUnitTest {
         mTabModelSelector
                 .getModel(false)
                 .setIndex(TabModel.INVALID_TAB_INDEX, TabSelectionType.FROM_USER);
-        mCompositorViewHolder.mTabVisible = null;
+        mCompositorViewHolder.mForegroundTabHolder = null;
 
         // Clear invocations from initial provider availability.
         clearInvocations(mSideUiStateProvider);
@@ -2572,6 +2581,54 @@ public class CompositorViewHolderUnitTest {
         assertEquals(View.INVISIBLE, mContentView.getVisibility());
         assertEquals(mCompositorViewHolder, newContentView.getParent());
         assertEquals(View.VISIBLE, newContentView.getVisibility());
+    }
+
+    @Test
+    public void testSwitchTab_movesContentViewListenersToIncomingTab() {
+        // Arrange: show a tab that has its own ContentView and start a touch on it, so that its
+        // ContentView defers keep-screen-on changes. Then add another tab with its own
+        // ContentView. mTab is not used, because setUp() shows it before stubbing its ContentView,
+        // so that ContentView never gets the listeners.
+        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
+        mCompositorViewHolder.onNativeLibraryReady(
+                mWindowAndroid, /* tabContentManager= */ null, mPrefService);
+        Tab outgoingTab = mTabModelSelector.addMockTab();
+        ContentView outgoingContentView =
+                ContentView.createContentView(mActivity, /* webContents= */ null);
+        when(outgoingTab.getWebContents()).thenReturn(mock(WebContents.class));
+        when(outgoingTab.getContentView()).thenReturn(outgoingContentView);
+        when(outgoingTab.getView()).thenReturn(outgoingContentView);
+        mTabModelSelector.getModel(false).setIndex(1, TabSelectionType.FROM_USER);
+        mCompositorViewHolder.onContentChanged();
+        verify(outgoingTab, atLeast(1)).addObserver(mTabObserverCaptor.capture());
+        mTabObserverCaptor.getValue().onTouchDown();
+        outgoingContentView.setKeepScreenOn(true);
+        assertFalse(outgoingContentView.getKeepScreenOn());
+        Tab incomingTab = mTabModelSelector.addMockTab();
+        ContentView incomingContentView =
+                ContentView.createContentView(mActivity, /* webContents= */ null);
+        WebContents incomingWebContents = mock(WebContents.class);
+        when(incomingWebContents.getEventForwarder()).thenReturn(mEventForwarder);
+        when(incomingTab.getWebContents()).thenReturn(incomingWebContents);
+        when(incomingTab.getContentView()).thenReturn(incomingContentView);
+        when(incomingTab.getView()).thenReturn(incomingContentView);
+
+        // Act: switch to the other tab.
+        mTabModelSelector.getModel(false).setIndex(2, TabSelectionType.FROM_USER);
+        mCompositorViewHolder.onContentChanged();
+
+        // Assert: the outgoing ContentView applies the keep-screen-on change that it deferred.
+        assertTrue(outgoingContentView.getKeepScreenOn());
+        // Only the incoming ContentView reports its hierarchy changes to CompositorViewHolder.
+        outgoingContentView.addView(new View(mActivity));
+        incomingContentView.addView(new View(mActivity));
+        assertEquals(List.of(incomingContentView), mCompositorViewHolder.mChildViewAddedParents);
+        // Only the incoming ContentView applies CompositorViewHolder's drag event offsets.
+        DragEvent dragEvent = createDragEvent(DragEvent.ACTION_DRAG_STARTED);
+        outgoingContentView.onDragEventWithOffset(dragEvent, 10, 20);
+        verify(mEventForwarder, never()).setDragDispatchingOffset(anyFloat(), anyFloat());
+        incomingContentView.onDragEventWithOffset(dragEvent, 10, 20);
+        verify(mEventForwarder).setDragDispatchingOffset(10f, 20f);
     }
 
     @Test

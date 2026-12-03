@@ -689,6 +689,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/compositor/CompositorViewHolderSupplierUnitTest.java",
       "src/org/chromium/chrome/browser/compositor/CompositorViewHolderUnitTest.java",
       "src/org/chromium/chrome/browser/compositor/CompositorViewUnitTest.java",
+      "src/org/chromium/chrome/browser/compositor/ForegroundTabHolderUnitTest.java",
       "src/org/chromium/chrome/browser/compositor/LayerTitleCacheUnitTest.java",
       "src/org/chromium/chrome/browser/compositor/layouts/SceneOverlayTest.java",
       "src/org/chromium/chrome/browser/compositor/layouts/StaticLayoutUnitTest.java",
