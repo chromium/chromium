@@ -741,6 +741,7 @@ export class OmniboxEverywhereAppElement extends
     if (activeEl instanceof HTMLElement && activeEl !== document.body) {
       activeEl.blur();
     }
+    this.searchbox?.onDemoted();
     this.clearActivationTimeout_();
   }
 
