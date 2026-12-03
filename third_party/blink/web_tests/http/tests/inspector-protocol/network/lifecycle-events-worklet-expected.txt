@@ -1,0 +1,8 @@
+Tests the connection and security fields of a script loaded on an audio worklet target.
+status: 200
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+
