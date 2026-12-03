@@ -2,8 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -11,9 +14,11 @@
 #include "base/functional/bind.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/synchronization/lock.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/omnibox/geolocation_header_service_factory.h"
@@ -50,16 +55,19 @@
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/unified_consent/pref_names.h"
+#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/permission_controller_delegate.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "services/device/public/cpp/test/scoped_geolocation_overrider.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "url/gurl.h"
 
 namespace {
@@ -68,6 +76,29 @@ constexpr char kExternalEngineHost[] = "127.0.0.1";
 const std::u16string kExpectedDseSearchText = u"Test DSE Search";
 constexpr double kMockLatitude = 37.3861;
 constexpr double kMockLongitude = -122.0839;
+
+device::mojom::GeopositionPtr CreateMockGeopositionWithParams(
+    bool has_fresh_location,
+    bool is_precise) {
+  device::mojom::GeopositionPtr position = device::mojom::Geoposition::New();
+  position->latitude = kMockLatitude;
+  position->longitude = kMockLongitude;
+  position->accuracy = 1.0;
+  // Set a fresh timestamp if the overrider has a fresh location; otherwise
+  // set a stale timestamp (25 hours old). This ensures that even if a focus
+  // flow triggers a geolocation query and updates the cached location via the
+  // overrider, it can be treated as stale (age > 24h) depending on the test.
+  position->timestamp = has_fresh_location
+                            ? base::Time::Now()
+                            : base::Time::Now() - base::Hours(25);
+  position->is_precise = is_precise;
+  return position;
+}
+
+bool IsInlineLocationSignalingMatch(const AutocompleteMatch& match) {
+  return match.subtypes.contains(omnibox::SUBTYPE_LOCATION_SUGGEST_TRIGGER) &&
+         match.extra_headers.contains(kXGeoHeader);
+}
 
 struct InlineLocationSignalingTestCase {
   std::string test_name;
@@ -94,27 +125,10 @@ struct InlineLocationSignalingTestCase {
 
 }  // namespace
 
-class InlineLocationSignalingE2EInteractiveUiTest
-    : public InteractiveBrowserTest,
-      public testing::WithParamInterface<InlineLocationSignalingTestCase> {
+class InlineLocationSignalingInteractiveUiTestBase
+    : public InteractiveBrowserTest {
  public:
-  InlineLocationSignalingE2EInteractiveUiTest() = default;
-
-  device::mojom::GeopositionPtr CreateMockGeoposition() {
-    device::mojom::GeopositionPtr position = device::mojom::Geoposition::New();
-    position->latitude = kMockLatitude;
-    position->longitude = kMockLongitude;
-    position->accuracy = 1.0;
-    // Set a fresh timestamp if the overrider has a fresh location; otherwise
-    // set a stale timestamp (25 hours old). This ensures that even if a focus
-    // flow triggers a geolocation query and updates the cached location via the
-    // overrider, it can be treated as stale (age > 24h) depending on the test.
-    position->timestamp = GetParam().overrider_has_fresh_location
-                              ? base::Time::Now()
-                              : base::Time::Now() - base::Hours(25);
-    position->is_precise = GetParam().is_precise;
-    return position;
-  }
+  InlineLocationSignalingInteractiveUiTestBase() = default;
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
     command_line->AppendSwitch("ignore-certificate-errors");
@@ -126,8 +140,7 @@ class InlineLocationSignalingE2EInteractiveUiTest
   void SetUpInProcessBrowserTestFixture() override {
     feature_list_.InitWithFeaturesAndParameters(
         {{omnibox::kInlineLocationSignaling,
-          {{"display_order", GetParam().display_order},
-           {"wording", GetParam().wording}}},
+          {{"display_order", GetDisplayOrder()}, {"wording", GetWording()}}},
          {omnibox::kPlatformAgnosticXGeo, {}}},
         {::features::kInitialWebUI});
 
@@ -135,14 +148,21 @@ class InlineLocationSignalingE2EInteractiveUiTest
     // toolbar autocomplete requests are intercepted immediately instead of
     // blocking on uninitialized paths.
     test_server_ = std::make_unique<net::EmbeddedTestServer>(
-        GetParam().use_https ? net::EmbeddedTestServer::TYPE_HTTPS
-                             : net::EmbeddedTestServer::TYPE_HTTP);
+        UseHttps() ? net::EmbeddedTestServer::TYPE_HTTPS
+                   : net::EmbeddedTestServer::TYPE_HTTP);
     test_server_->RegisterRequestHandler(base::BindRepeating(
-        &InlineLocationSignalingE2EInteractiveUiTest::HandleRequest,
+        &InlineLocationSignalingInteractiveUiTestBase::HandleRequest,
         base::Unretained(this)));
     ASSERT_TRUE(test_server_->Start());
 
     // Overrider moved to test body to ensure mojo environment is fully ready.
+  }
+
+  void TearDownInProcessBrowserTestFixture() override {
+    // Stop the server IO thread before derived fixtures tear down members
+    // accessed from HandleRequest().
+    test_server_.reset();
+    InteractiveBrowserTest::TearDownInProcessBrowserTestFixture();
   }
 
   void CreatedBrowserMainParts(
@@ -158,36 +178,140 @@ class InlineLocationSignalingE2EInteractiveUiTest
             std::move(result_ptr));
   }
 
-  void SetUpOnMainThread() override {
-    InteractiveBrowserTest::SetUpOnMainThread();
+  void SetUpOnMainThread() override;
 
-    // Mock system-level location permission (Mac, Win, ChromeOS).
-    system_permission_settings_ =
-        std::make_unique<system_permission_settings::ScopedSettingsForTesting>(
-            ContentSettingsType::GEOLOCATION, /*blocked=*/false);
+ protected:
+  virtual std::string GetDisplayOrder() const = 0;
+  virtual std::string GetWording() const = 0;
+  virtual bool UseHttps() const { return true; }
+  virtual device::mojom::GeopositionPtr CreateMockGeoposition() = 0;
+  virtual std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
+      const net::test_server::HttpRequest& request) = 0;
 
-    // Safeguard: Guarantee active window widget focus prior to executing
-    // subview focus checks
-    ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  void ConfigureDseAndGeolocation(bool use_https,
+                                  bool send_x_geo_header,
+                                  bool has_cached_location,
+                                  ContentSetting site_permission) {
+    Profile* profile = browser()->GetProfile();
+    TemplateURLService* template_url_service =
+        TemplateURLServiceFactory::GetForProfile(profile);
+    search_test_utils::WaitForTemplateURLServiceToLoad(template_url_service);
 
-    browser()->GetProfile()->GetPrefs()->SetBoolean(
-        prefs::kSearchSuggestEnabled, true);
-    // Privacy Documentation: Anonymized data collection must be granted for
-    // `SearchProvider` payload transmissions
-    browser()->GetProfile()->GetPrefs()->SetBoolean(
-        unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled, true);
+    TemplateURLData data;
+    data.SetShortName(u"Test DSE");
+    data.SetKeyword(u"testdse");
 
-    // Surgical Fix: Increase the global provider timeout specifically for this
-    // test to avoid flakes on slow bots without affecting production users.
-    BrowserWindow::FromBrowser(browser())
+    std::string base_url =
+        test_server_->GetURL(kExternalEngineHost, "/").spec();
+    if (base::EndsWith(base_url, "/")) {
+      base_url.pop_back();
+    }
+
+    if (use_https) {
+      data.SetURL(base_url + "/search?q={searchTerms}");
+      data.suggestions_url = base_url + "/suggest?q={searchTerms}";
+    } else {
+      GURL url(base_url);
+      GURL::Replacements replacements;
+      replacements.SetSchemeStr("http");
+      GURL http_url = url.ReplaceComponents(replacements);
+      std::string http_base_url = http_url.spec();
+      if (base::EndsWith(http_base_url, "/")) {
+        http_base_url.pop_back();
+      }
+      data.SetURL(http_base_url + "/search?q={searchTerms}");
+      data.suggestions_url = base_url + "/suggest?q={searchTerms}";
+    }
+
+    data.send_x_geo_header = send_x_geo_header;
+    TemplateURL* template_url =
+        template_url_service->Add(std::make_unique<TemplateURL>(data));
+    template_url_service->SetUserSelectedDefaultSearchProvider(template_url);
+
+    GeolocationHeaderService* geo_service =
+        GeolocationHeaderServiceFactory::GetForProfile(profile);
+    ASSERT_TRUE(geo_service);
+    if (has_cached_location) {
+      GeolocationHeaderServiceTestApi(geo_service)
+          .SetLocation(CreateMockGeoposition());
+    }
+
+    HostContentSettingsMap* settings_map =
+        HostContentSettingsMapFactory::GetForProfile(profile);
+    ContentSettingsPattern pattern = ContentSettingsPattern::FromURL(
+        test_server_->GetURL(kExternalEngineHost, "/"));
+    settings_map->SetContentSettingCustomScope(
+        pattern, ContentSettingsPattern::Wildcard(),
+        ContentSettingsType::GEOLOCATION, site_permission);
+
+    // Wait for any asynchronous Mojo geolocation query triggered by the default
+    // search engine (DSE) change to complete before proceeding.
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return !GeolocationHeaderServiceTestApi(geo_service)
+                  .is_geolocation_bound();
+    }));
+
+    if (!has_cached_location) {
+      GeolocationHeaderServiceTestApi(geo_service).SetLocation(nullptr);
+    }
+  }
+
+  void SelectAndAcceptMatch(size_t target_line) {
+    OmniboxController* omnibox_controller =
+        BrowserWindow::FromBrowser(browser())
+            ->GetLocationBar()
+            ->GetOmniboxController();
+    omnibox_controller->edit_model()->SetPopupSelection(
+        OmniboxPopupSelection(target_line));
+    ASSERT_EQ(omnibox_controller->edit_model()->GetPopupSelection().line,
+              target_line);
+
+    content::TestNavigationObserver navigation_observer(
+        browser()->GetTabStripModel()->GetActiveWebContents());
+    ASSERT_TRUE(ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_RETURN,
+                                                false, false, false, false));
+    navigation_observer.Wait();
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  std::unique_ptr<net::test_server::EmbeddedTestServer> test_server_;
+  std::unique_ptr<device::ScopedGeolocationOverrider> geolocation_overrider_;
+  std::unique_ptr<system_permission_settings::ScopedSettingsForTesting>
+      system_permission_settings_;
+};
+
+class InlineLocationSignalingE2EInteractiveUiTest
+    : public InlineLocationSignalingInteractiveUiTestBase,
+      public testing::WithParamInterface<InlineLocationSignalingTestCase> {
+ public:
+  InlineLocationSignalingE2EInteractiveUiTest() = default;
+
+  static void SetAutocompleteStopTimerDurationForTesting(
+      BrowserWindowInterface* browser,
+      base::TimeDelta duration) {
+    BrowserWindow::FromBrowser(browser)
         ->GetLocationBar()
         ->GetOmniboxController()
         ->autocomplete_controller()
-        ->config_.stop_timer_duration = base::Seconds(10);
+        ->config_.stop_timer_duration = duration;
+  }
+
+ protected:
+  std::string GetDisplayOrder() const override {
+    return GetParam().display_order;
+  }
+
+  std::string GetWording() const override { return GetParam().wording; }
+
+  bool UseHttps() const override { return GetParam().use_https; }
+
+  device::mojom::GeopositionPtr CreateMockGeoposition() override {
+    return CreateMockGeopositionWithParams(
+        GetParam().overrider_has_fresh_location, GetParam().is_precise);
   }
 
   std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
-      const net::test_server::HttpRequest& request) {
+      const net::test_server::HttpRequest& request) override {
     if (request.relative_url.starts_with("/suggest?q=")) {
       auto response = std::make_unique<net::test_server::BasicHttpResponse>();
       response->set_code(net::HTTP_OK);
@@ -197,68 +321,43 @@ class InlineLocationSignalingE2EInteractiveUiTest
     }
     return nullptr;
   }
-
- protected:
-  base::test::ScopedFeatureList feature_list_;
-  std::unique_ptr<net::test_server::EmbeddedTestServer> test_server_;
-  std::unique_ptr<device::ScopedGeolocationOverrider> geolocation_overrider_;
-  std::unique_ptr<system_permission_settings::ScopedSettingsForTesting>
-      system_permission_settings_;
 };
+
+void InlineLocationSignalingInteractiveUiTestBase::SetUpOnMainThread() {
+  InteractiveBrowserTest::SetUpOnMainThread();
+
+  // Mock system-level location permission (Mac, Win, ChromeOS).
+  system_permission_settings_ =
+      std::make_unique<system_permission_settings::ScopedSettingsForTesting>(
+          ContentSettingsType::GEOLOCATION, /*blocked=*/false);
+
+  // Safeguard: Guarantee active window widget focus prior to executing
+  // subview focus checks
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+
+  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kSearchSuggestEnabled,
+                                                  true);
+  // Privacy Documentation: Anonymized data collection must be granted for
+  // `SearchProvider` payload transmissions
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled, true);
+
+  // Surgical Fix: Increase the global provider timeout specifically for this
+  // test to avoid flakes on slow bots without affecting production users.
+  InlineLocationSignalingE2EInteractiveUiTest::
+      SetAutocompleteStopTimerDurationForTesting(browser(), base::Seconds(10));
+}
 
 IN_PROC_BROWSER_TEST_P(InlineLocationSignalingE2EInteractiveUiTest,
                        VerifyE2EOrdering) {
-  Profile* profile = browser()->GetProfile();
-  TemplateURLService* template_url_service =
-      TemplateURLServiceFactory::GetForProfile(profile);
-  search_test_utils::WaitForTemplateURLServiceToLoad(template_url_service);
-
-  TemplateURLData data;
-  data.SetShortName(u"Test DSE");
-  data.SetKeyword(u"testdse");
-
-  std::string base_url = test_server_->GetURL(kExternalEngineHost, "/").spec();
-  if (base::EndsWith(base_url, "/")) {
-    base_url.pop_back();
-  }
-
-  if (GetParam().use_https) {
-    data.SetURL(base_url + "/search?q={searchTerms}");
-    data.suggestions_url = base_url + "/suggest?q={searchTerms}";
-  } else {
-    GURL url(base_url);
-    GURL::Replacements replacements;
-    replacements.SetSchemeStr("http");
-    GURL http_url = url.ReplaceComponents(replacements);
-    std::string http_base_url = http_url.spec();
-    if (base::EndsWith(http_base_url, "/")) {
-      http_base_url.pop_back();
-    }
-    data.SetURL(http_base_url + "/search?q={searchTerms}");
-    data.suggestions_url = base_url + "/suggest?q={searchTerms}";
-  }
-
-  data.send_x_geo_header = GetParam().send_x_geo_header;
-  TemplateURL* template_url =
-      template_url_service->Add(std::make_unique<TemplateURL>(data));
-  template_url_service->SetUserSelectedDefaultSearchProvider(template_url);
+  ContentSetting site_perm = GetParam().site_permission;
+  ASSERT_NO_FATAL_FAILURE(ConfigureDseAndGeolocation(
+      GetParam().use_https, GetParam().send_x_geo_header,
+      GetParam().has_cached_location, site_perm));
 
   GeolocationHeaderService* geo_service =
-      GeolocationHeaderServiceFactory::GetForProfile(profile);
+      GeolocationHeaderServiceFactory::GetForProfile(browser()->GetProfile());
   ASSERT_TRUE(geo_service);
-  if (GetParam().has_cached_location) {
-    GeolocationHeaderServiceTestApi(geo_service)
-        .SetLocation(CreateMockGeoposition());
-  }
-
-  HostContentSettingsMap* settings_map =
-      HostContentSettingsMapFactory::GetForProfile(profile);
-  ContentSettingsPattern pattern = ContentSettingsPattern::FromURL(
-      test_server_->GetURL(kExternalEngineHost, "/"));
-  ContentSetting site_perm = GetParam().site_permission;
-  settings_map->SetContentSettingCustomScope(
-      pattern, ContentSettingsPattern::Wildcard(),
-      ContentSettingsType::GEOLOCATION, site_perm);
 
   OmniboxController* omnibox_controller = BrowserWindow::FromBrowser(browser())
                                               ->GetLocationBar()
@@ -268,17 +367,6 @@ IN_PROC_BROWSER_TEST_P(InlineLocationSignalingE2EInteractiveUiTest,
 
   OmniboxView* omnibox_view =
       BrowserWindow::FromBrowser(browser())->GetLocationBar()->GetOmniboxView();
-
-  // Wait for any asynchronous Mojo geolocation query triggered by the default
-  // search engine (DSE) change to complete before setting up the histogram
-  // tester and triggering focus.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return !GeolocationHeaderServiceTestApi(geo_service).is_geolocation_bound();
-  }));
-
-  if (!GetParam().has_cached_location) {
-    GeolocationHeaderServiceTestApi(geo_service).SetLocation(nullptr);
-  }
 
   base::HistogramTester prime_histogram_tester;
   chrome::FocusLocationBar(browser());
@@ -361,11 +449,6 @@ IN_PROC_BROWSER_TEST_P(InlineLocationSignalingE2EInteractiveUiTest,
                                       0);
   }
 
-  // Perform navigation to DSE results page to trigger and verify navigation
-  // telemetry.
-  content::TestNavigationObserver navigation_observer(
-      browser()->GetTabStripModel()->GetActiveWebContents());
-
   // Trigger omnibox click navigation to verify click telemetry.
   // 1. Find the parent or the ills suggestion (based on test_parent_click).
   size_t target_line = 0;
@@ -382,11 +465,8 @@ IN_PROC_BROWSER_TEST_P(InlineLocationSignalingE2EInteractiveUiTest,
       suggestion_found = true;
     }
   } else {
-    auto duplicate_it = std::ranges::find_if(result, [](const auto& match) {
-      return match.subtypes.contains(
-                 omnibox::SUBTYPE_LOCATION_SUGGEST_TRIGGER) &&
-             match.extra_headers.contains(kXGeoHeader);
-    });
+    auto duplicate_it =
+        std::ranges::find_if(result, IsInlineLocationSignalingMatch);
     if (duplicate_it != result.end()) {
       target_line = std::distance(result.begin(), duplicate_it);
       suggestion_found = true;
@@ -394,14 +474,7 @@ IN_PROC_BROWSER_TEST_P(InlineLocationSignalingE2EInteractiveUiTest,
   }
 
   // Select and simulate clicking (pressing Return) on the selected match.
-  omnibox_controller->edit_model()->SetPopupSelection(
-      OmniboxPopupSelection(target_line));
-  ASSERT_EQ(omnibox_controller->edit_model()->GetPopupSelection().line,
-            target_line);
-
-  ASSERT_TRUE(ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_RETURN, false,
-                                              false, false, false));
-  navigation_observer.Wait();
+  ASSERT_NO_FATAL_FAILURE(SelectAndAcceptMatch(target_line));
 
   // Verify site permission reset: if the initial permission was DENY and the
   // inline location signaling row was clicked, permission should be reset to
@@ -897,3 +970,220 @@ INSTANTIATE_TEST_SUITE_P(
         InlineLocationSignalingE2EInteractiveUiTest::ParamType>& info) {
       return info.param.test_name;
     });
+
+class InlineLocationSignalingReloadRedirectUiTest
+    : public InlineLocationSignalingInteractiveUiTestBase {
+ public:
+  InlineLocationSignalingReloadRedirectUiTest() = default;
+
+  void SetUpOnMainThread() override {
+    InlineLocationSignalingInteractiveUiTestBase::SetUpOnMainThread();
+    host_resolver()->AddRule("attacker.test", "127.0.0.1");
+    ASSERT_NO_FATAL_FAILURE(ConfigureDseAndGeolocation(
+        /*use_https=*/true, /*send_x_geo_header=*/true,
+        /*has_cached_location=*/true, CONTENT_SETTING_ASK));
+  }
+
+ protected:
+  std::string GetDisplayOrder() const override { return "DisplayBelow"; }
+
+  std::string GetWording() const override { return "UseApproximateLocation"; }
+
+  device::mojom::GeopositionPtr CreateMockGeoposition() override {
+    return CreateMockGeopositionWithParams(/*has_fresh_location=*/true,
+                                           /*is_precise=*/false);
+  }
+
+  std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
+      const net::test_server::HttpRequest& request) override {
+    if (request.relative_url == "/suggest?q=cross") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("application/json");
+      response->set_content(
+          "[\"cross\",[\"reload-cross-origin\"],[],[],"
+          "{\"google:suggestsubtypes\":[[457]],"
+          "\"google:suggestrelevance\":[1400]}]");
+      return response;
+    }
+
+    if (request.relative_url == "/suggest?q=same") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("application/json");
+      response->set_content(
+          "[\"same\",[\"reload-same-origin-non-dse\"],[],[],"
+          "{\"google:suggestsubtypes\":[[457]],"
+          "\"google:suggestrelevance\":[1400]}]");
+      return response;
+    }
+
+    int hit_count = 0;
+    {
+      base::AutoLock lock(lock_);
+      auto it = request.headers.find(kXGeoHeader);
+      std::optional<std::string> x_geo = it != request.headers.end()
+                                             ? std::make_optional(it->second)
+                                             : std::nullopt;
+      auto& history = captured_x_geo_headers_[request.relative_url];
+      history.push_back(std::move(x_geo));
+      hit_count = static_cast<int>(history.size());
+    }
+
+    if (request.relative_url == "/search?q=reload-cross-origin" &&
+        hit_count >= 2) {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_FOUND);
+      response->AddCustomHeader(
+          "Location", test_server_->GetURL("attacker.test", "/collect").spec());
+      return response;
+    }
+
+    if (request.relative_url == "/search?q=reload-same-origin-non-dse" &&
+        hit_count >= 2) {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_FOUND);
+      response->AddCustomHeader("Location", "/not-search");
+      return response;
+    }
+
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    response->set_code(net::HTTP_OK);
+    response->AddCustomHeader("Cache-Control", "no-store");
+    return response;
+  }
+
+  void SelectAndAcceptInlineLocationSuggestion(std::string_view user_input) {
+    OmniboxController* omnibox_controller =
+        BrowserWindow::FromBrowser(browser())
+            ->GetLocationBar()
+            ->GetOmniboxController();
+    AutocompleteController* controller =
+        omnibox_controller->autocomplete_controller();
+    OmniboxView* omnibox_view = BrowserWindow::FromBrowser(browser())
+                                    ->GetLocationBar()
+                                    ->GetOmniboxView();
+
+    chrome::FocusLocationBar(browser());
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return static_cast<OmniboxViewViews*>(omnibox_view)->HasFocus();
+    }));
+    ASSERT_TRUE(base::test::RunUntil([&]() { return controller->done(); }));
+
+    omnibox_controller->StopAutocomplete(true);
+    omnibox_view->OnBeforePossibleChange();
+    omnibox_view->SetUserText(base::UTF8ToUTF16(user_input));
+    omnibox_view->OnAfterPossibleChange(true);
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return controller->done() &&
+             std::ranges::any_of(controller->result(),
+                                 IsInlineLocationSignalingMatch);
+    }));
+
+    const AutocompleteResult& result = controller->result();
+    auto duplicate_it =
+        std::ranges::find_if(result, IsInlineLocationSignalingMatch);
+    ASSERT_NE(duplicate_it, result.end());
+    ASSERT_NO_FATAL_FAILURE(
+        SelectAndAcceptMatch(std::distance(result.begin(), duplicate_it)));
+  }
+
+  std::vector<std::optional<std::string>> GetCapturedXGeoHeaders(
+      const std::string& path) {
+    base::AutoLock lock(lock_);
+    auto it = captured_x_geo_headers_.find(path);
+    return it != captured_x_geo_headers_.end()
+               ? it->second
+               : std::vector<std::optional<std::string>>{};
+  }
+
+  base::Lock lock_;
+  std::map<std::string, std::vector<std::optional<std::string>>>
+      captured_x_geo_headers_ GUARDED_BY(lock_);
+};
+
+IN_PROC_BROWSER_TEST_F(InlineLocationSignalingReloadRedirectUiTest,
+                       XGeoNotLeakedAcrossCrossOriginRedirectOnReload) {
+  SelectAndAcceptInlineLocationSuggestion("cross");
+
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_EQ(web_contents->GetLastCommittedURL(),
+            test_server_->GetURL(kExternalEngineHost,
+                                 "/search?q=reload-cross-origin"));
+
+  auto search_headers = GetCapturedXGeoHeaders("/search?q=reload-cross-origin");
+  ASSERT_EQ(search_headers.size(), 1u);
+  ASSERT_TRUE(search_headers[0].has_value());
+  EXPECT_TRUE(search_headers[0]->starts_with("w "));
+
+  {
+    content::TestNavigationObserver reload_observer(web_contents);
+    chrome::Reload(browser(), ui::mojom::WindowOpenDisposition::kCurrentTab);
+    reload_observer.Wait();
+  }
+
+  EXPECT_EQ(web_contents->GetLastCommittedURL(),
+            test_server_->GetURL("attacker.test", "/collect"));
+  search_headers = GetCapturedXGeoHeaders("/search?q=reload-cross-origin");
+  ASSERT_EQ(search_headers.size(), 2u);
+  ASSERT_TRUE(search_headers[1].has_value());
+  EXPECT_TRUE(search_headers[1]->starts_with("w "));
+
+  auto collect_headers = GetCapturedXGeoHeaders("/collect");
+  ASSERT_EQ(collect_headers.size(), 1u);
+  EXPECT_EQ(collect_headers[0], std::nullopt);
+  EXPECT_TRUE(web_contents->GetController()
+                  .GetLastCommittedEntry()
+                  ->GetExtraHeaders()
+                  .empty());
+
+  // Reloading the cross-origin destination must also not send X-Geo because
+  // extra_headers were cleared on the cross-origin redirect.
+  {
+    content::TestNavigationObserver reload_observer(web_contents);
+    chrome::Reload(browser(), ui::mojom::WindowOpenDisposition::kCurrentTab);
+    reload_observer.Wait();
+  }
+
+  EXPECT_EQ(web_contents->GetLastCommittedURL(),
+            test_server_->GetURL("attacker.test", "/collect"));
+  collect_headers = GetCapturedXGeoHeaders("/collect");
+  ASSERT_EQ(collect_headers.size(), 2u);
+  EXPECT_EQ(collect_headers[1], std::nullopt);
+}
+
+IN_PROC_BROWSER_TEST_F(InlineLocationSignalingReloadRedirectUiTest,
+                       XGeoNotLeakedAcrossSameOriginNonDseRedirectOnReload) {
+  SelectAndAcceptInlineLocationSuggestion("same");
+
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_EQ(web_contents->GetLastCommittedURL(),
+            test_server_->GetURL(kExternalEngineHost,
+                                 "/search?q=reload-same-origin-non-dse"));
+
+  auto search_headers =
+      GetCapturedXGeoHeaders("/search?q=reload-same-origin-non-dse");
+  ASSERT_EQ(search_headers.size(), 1u);
+  ASSERT_TRUE(search_headers[0].has_value());
+  EXPECT_TRUE(search_headers[0]->starts_with("w "));
+
+  {
+    content::TestNavigationObserver reload_observer(web_contents);
+    chrome::Reload(browser(), ui::mojom::WindowOpenDisposition::kCurrentTab);
+    reload_observer.Wait();
+  }
+
+  EXPECT_EQ(web_contents->GetLastCommittedURL(),
+            test_server_->GetURL(kExternalEngineHost, "/not-search"));
+  search_headers =
+      GetCapturedXGeoHeaders("/search?q=reload-same-origin-non-dse");
+  ASSERT_EQ(search_headers.size(), 2u);
+  ASSERT_TRUE(search_headers[1].has_value());
+  EXPECT_TRUE(search_headers[1]->starts_with("w "));
+
+  auto not_search_headers = GetCapturedXGeoHeaders("/not-search");
+  ASSERT_EQ(not_search_headers.size(), 1u);
+  EXPECT_EQ(not_search_headers[0], std::nullopt);
+}

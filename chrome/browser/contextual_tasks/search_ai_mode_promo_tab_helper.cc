@@ -254,6 +254,8 @@ void SearchAiModePromoTabHelper::TriggerCoBrowsePostSignIn() {
     params.referrer = content::Referrer(original_entry->GetReferrer().url,
                                         original_entry->GetReferrer().policy);
     params.extra_headers = original_entry->GetExtraHeaders();
+    params.remove_extra_headers_on_cross_origin_redirect =
+        original_entry->GetRemoveExtraHeadersOnCrossOriginRedirect();
   }
   has_triggered_cobrowse_flow_ = true;
   web_contents()->GetController().LoadURLWithParams(params);

@@ -4,26 +4,35 @@
 
 #include "chrome/browser/ui/browser_commands.h"
 
+#include <map>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
+#include "base/functional/bind.h"
 #include "base/path_service.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/synchronization/lock.h"
 #include "base/task/current_thread.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/thread_annotations.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
+#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/commerce/commerce_ui_tab_helper.h"
+#include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
@@ -46,15 +55,21 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_paths.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_buffer.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_features.h"
 #include "url/gurl.h"
@@ -1343,6 +1358,151 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandsIsolatedModeTest,
   EXPECT_EQ(ChromeUINewTabURLAsGURL(), isolated_browser->GetTabStripModel()
                                            ->GetActiveWebContents()
                                            ->GetVisibleURL());
+}
+
+class OpenCurrentURLExtraHeadersTest : public InProcessBrowserTest {
+ public:
+  OpenCurrentURLExtraHeadersTest()
+      : https_server_(net::EmbeddedTestServer::TYPE_HTTPS) {}
+
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
+    https_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+    https_server_.RegisterRequestHandler(
+        base::BindRepeating(&OpenCurrentURLExtraHeadersTest::HandleRequest,
+                            base::Unretained(this)));
+    ASSERT_TRUE(https_server_.Start());
+  }
+
+  std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
+      const net::test_server::HttpRequest& request) {
+    int hit_count = 0;
+    {
+      base::AutoLock lock(lock_);
+      hit_count = ++request_counts_[request.relative_url];
+      auto it = request.headers.find("X-Test-Header");
+      last_test_header_[request.relative_url] =
+          it != request.headers.end() ? std::make_optional(it->second)
+                                      : std::nullopt;
+    }
+
+    if (request.relative_url == "/redirect-same-origin") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_FOUND);
+      response->AddCustomHeader("Location", "/dest");
+      return response;
+    }
+
+    if (request.relative_url == "/redirect-cross-origin") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_FOUND);
+      response->AddCustomHeader("Location",
+                                https_server_.GetURL("b.test", "/dest").spec());
+      return response;
+    }
+
+    if (request.relative_url == "/reload-redirect-cross-origin" &&
+        hit_count >= 2) {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_FOUND);
+      response->AddCustomHeader("Location",
+                                https_server_.GetURL("b.test", "/dest").spec());
+      return response;
+    }
+
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    response->set_code(net::HTTP_OK);
+    response->AddCustomHeader("Cache-Control", "no-store");
+    return response;
+  }
+
+  void OpenFromLocationBar(const GURL& url) {
+    static constexpr std::string_view kExtraHeaders =
+        "X-Test-Header: secret\r\n";
+    content::WebContents* web_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    content::TestNavigationObserver observer(web_contents);
+    BrowserWindow::FromBrowser(browser())
+        ->GetLocationBar()
+        ->set_navigation_params(LocationBar::NavigationParams{
+            .destination_url = url,
+            .disposition = ui::mojom::WindowOpenDisposition::kCurrentTab,
+            .transition =
+                ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                          ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
+            .match_selection_timestamp = base::TimeTicks::Now(),
+            .url_typed_without_scheme = false,
+            .url_typed_with_http_scheme = false,
+            .extra_headers = kExtraHeaders,
+        });
+    chrome::OpenCurrentURL(browser());
+    observer.Wait();
+  }
+
+  int GetHitCount(const std::string& path) {
+    base::AutoLock lock(lock_);
+    return request_counts_[path];
+  }
+
+  std::optional<std::string> GetLastTestHeader(const std::string& path) {
+    base::AutoLock lock(lock_);
+    auto it = last_test_header_.find(path);
+    return it != last_test_header_.end() ? it->second : std::nullopt;
+  }
+
+ protected:
+  base::Lock lock_;
+  std::map<std::string, int> request_counts_ GUARDED_BY(lock_);
+  std::map<std::string, std::optional<std::string>> last_test_header_
+      GUARDED_BY(lock_);
+  net::test_server::EmbeddedTestServer https_server_;
+};
+
+IN_PROC_BROWSER_TEST_F(OpenCurrentURLExtraHeadersTest,
+                       KeepsExtraHeadersOnSameOriginRedirect) {
+  OpenFromLocationBar(https_server_.GetURL("a.test", "/redirect-same-origin"));
+
+  EXPECT_EQ(browser()
+                ->GetTabStripModel()
+                ->GetActiveWebContents()
+                ->GetLastCommittedURL(),
+            https_server_.GetURL("a.test", "/dest"));
+  EXPECT_EQ(GetHitCount("/dest"), 1);
+  EXPECT_EQ(GetLastTestHeader("/dest"), "secret");
+}
+
+IN_PROC_BROWSER_TEST_F(OpenCurrentURLExtraHeadersTest,
+                       RemovesExtraHeadersOnCrossOriginRedirect) {
+  OpenFromLocationBar(https_server_.GetURL("a.test", "/redirect-cross-origin"));
+
+  EXPECT_EQ(browser()
+                ->GetTabStripModel()
+                ->GetActiveWebContents()
+                ->GetLastCommittedURL(),
+            https_server_.GetURL("b.test", "/dest"));
+  EXPECT_EQ(GetHitCount("/dest"), 1);
+  EXPECT_EQ(GetLastTestHeader("/dest"), std::nullopt);
+}
+
+IN_PROC_BROWSER_TEST_F(OpenCurrentURLExtraHeadersTest,
+                       RemovesExtraHeadersOnCrossOriginRedirectOfReload) {
+  OpenFromLocationBar(
+      https_server_.GetURL("a.test", "/reload-redirect-cross-origin"));
+
+  EXPECT_EQ(GetHitCount("/reload-redirect-cross-origin"), 1);
+  EXPECT_EQ(GetLastTestHeader("/reload-redirect-cross-origin"), "secret");
+
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  content::TestNavigationObserver reload_observer(web_contents);
+  chrome::Reload(browser(), ui::mojom::WindowOpenDisposition::kCurrentTab);
+  reload_observer.Wait();
+
+  EXPECT_EQ(web_contents->GetLastCommittedURL(),
+            https_server_.GetURL("b.test", "/dest"));
+  EXPECT_EQ(GetHitCount("/dest"), 1);
+  EXPECT_EQ(GetLastTestHeader("/dest"), std::nullopt);
 }
 
 }  // namespace chrome

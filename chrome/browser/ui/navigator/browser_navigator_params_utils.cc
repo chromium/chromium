@@ -52,6 +52,8 @@ content::NavigationController::LoadURLParams LoadURLParamsFromNavigateParams(
   load_url_params.redirect_chain = params->redirect_chain;
   load_url_params.transition_type = params->transition;
   load_url_params.extra_headers = params->extra_headers;
+  load_url_params.remove_extra_headers_on_cross_origin_redirect =
+      params->remove_extra_headers_on_cross_origin_redirect;
   load_url_params.should_replace_current_entry =
       params->should_replace_current_entry;
   load_url_params.is_renderer_initiated = params->is_renderer_initiated;

@@ -31,11 +31,16 @@
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
 class BrowserView;
@@ -364,5 +369,91 @@ IN_PROC_BROWSER_TEST_F(SearchAiModePromoTabHelperBrowserTest,
   // Verify helper is destroyed.
   EXPECT_FALSE(SearchAiModePromoTabHelper::FromWebContents(new_contents));
 }
+
+class SearchAiModePromoTabHelperLoadOriginalUrlBrowserTest
+    : public SearchAiModePromoTabHelperBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  SearchAiModePromoTabHelperLoadOriginalUrlBrowserTest() {
+    load_original_feature_list_.InitAndEnableFeature(
+        kEnableLoadOriginalAIMSearchAfterSigninPromo);
+  }
+
+ private:
+  base::test::ScopedFeatureList load_original_feature_list_;
+};
+
+// Tests that post-signin co-browse propagation preserves the original entry's
+// remove_extra_headers_on_cross_origin_redirect flag alongside extra_headers.
+IN_PROC_BROWSER_TEST_P(SearchAiModePromoTabHelperLoadOriginalUrlBrowserTest,
+                       PropagatesRemoveExtraHeadersOnCrossOriginRedirect) {
+  constexpr char kTestExtraHeader[] = "X-Test-Header: test-value";
+  const bool remove_extra_headers_on_cross_origin_redirect = GetParam();
+
+  // 1. Navigate the active tab to the AI page with extra headers and the
+  // cross-origin stripping flag under test.
+  content::WebContents* source_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::NavigationController::LoadURLParams load_params(ai_url_);
+  load_params.extra_headers = kTestExtraHeader;
+  load_params.remove_extra_headers_on_cross_origin_redirect =
+      remove_extra_headers_on_cross_origin_redirect;
+  content::TestNavigationObserver source_nav_observer(source_contents);
+  source_contents->GetController().LoadURLWithParams(load_params);
+  source_nav_observer.Wait();
+  ASSERT_TRUE(source_nav_observer.last_navigation_succeeded());
+
+  content::NavigationEntry* original_entry =
+      source_contents->GetController().GetLastCommittedEntry();
+  ASSERT_TRUE(original_entry);
+  ASSERT_EQ(original_entry->GetURL(), ai_url_);
+  ASSERT_EQ(original_entry->GetExtraHeaders(), kTestExtraHeader);
+  ASSERT_EQ(original_entry->GetRemoveExtraHeadersOnCrossOriginRedirect(),
+            remove_extra_headers_on_cross_origin_redirect);
+
+  // 2. Open a new tab from the AI page.
+  content::WebContentsAddedObserver observer;
+  ASSERT_TRUE(content::ExecJs(source_contents,
+                              "window.open('" + target_url_.spec() + "')",
+                              content::EXECUTE_SCRIPT_DEFAULT_OPTIONS));
+  content::WebContents* new_contents = observer.GetWebContents();
+  ASSERT_TRUE(new_contents);
+
+  // 3. Verify the helper was created and let the promo logic run.
+  auto* helper = SearchAiModePromoTabHelper::FromWebContents(new_contents);
+  ASSERT_TRUE(helper);
+  helper->SetSigninPromoControllerFactoryForTesting(base::BindRepeating(
+      &SearchAiModePromoTabHelperBrowserTest::CreateMockController,
+      base::Unretained(this), /*expected_calls_count=*/1));
+  ASSERT_TRUE(content::WaitForLoadStop(new_contents));
+
+  // 4. Sign in from the Search AI Mode bubble to trigger
+  // TriggerCoBrowsePostSignIn(), and wait for the reload of the original URL.
+  content::TestNavigationObserver post_signin_nav_observer(new_contents);
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(browser()->GetProfile());
+  signin::MakeAccountAvailable(
+      identity_manager,
+      signin::AccountAvailabilityOptionsBuilder()
+          .AsPrimary(signin::ConsentLevel::kSignin)
+          .WithAccessPoint(signin_metrics::AccessPoint::kSearchAIModeBubble)
+          .Build("test@gmail.com"));
+  post_signin_nav_observer.Wait();
+  ASSERT_TRUE(post_signin_nav_observer.last_navigation_succeeded());
+
+  // 5. Verify extra_headers and remove_extra_headers_on_cross_origin_redirect
+  // were both propagated onto the resulting navigation entry.
+  content::NavigationEntry* propagated_entry =
+      new_contents->GetController().GetLastCommittedEntry();
+  ASSERT_TRUE(propagated_entry);
+  EXPECT_EQ(propagated_entry->GetURL(), ai_url_);
+  EXPECT_EQ(propagated_entry->GetExtraHeaders(), kTestExtraHeader);
+  EXPECT_EQ(propagated_entry->GetRemoveExtraHeadersOnCrossOriginRedirect(),
+            remove_extra_headers_on_cross_origin_redirect);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         SearchAiModePromoTabHelperLoadOriginalUrlBrowserTest,
+                         testing::Bool());
 
 }  // namespace contextual_tasks

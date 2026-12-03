@@ -149,6 +149,10 @@ struct NavigateParams {
   // is terminated by \r\n.  May be empty if no extra headers are needed.
   std::string extra_headers;
 
+  // If true, any extra headers provided will be removed on a cross-origin
+  // redirect.
+  bool remove_extra_headers_on_cross_origin_redirect = false;
+
   // Input parameter.
   // WebContents to be inserted into the target Browser's tabstrip. If NULL,
   // |url| or the homepage will be used instead. When non-NULL, Navigate()

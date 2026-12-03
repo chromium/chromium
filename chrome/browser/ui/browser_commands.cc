@@ -1325,6 +1325,7 @@ base::WeakPtr<content::NavigationHandle> OpenCurrentURL(
   params.url_typed_with_http_scheme =
       location_bar->navigation_params().url_typed_with_http_scheme;
   params.extra_headers = location_bar->navigation_params().extra_headers;
+  params.remove_extra_headers_on_cross_origin_redirect = true;
   auto result = Navigate(&params);
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)

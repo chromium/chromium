@@ -18,6 +18,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
+#include "net/http/http_request_headers.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
@@ -66,12 +67,12 @@ GeolocationNavigationThrottle::~GeolocationNavigationThrottle() = default;
 
 content::NavigationThrottle::ThrottleCheckResult
 GeolocationNavigationThrottle::WillStartRequest() {
-  return ProcessNavigation();
+  return ProcessNavigation(/*is_redirect=*/false);
 }
 
 content::NavigationThrottle::ThrottleCheckResult
 GeolocationNavigationThrottle::WillRedirectRequest() {
-  return ProcessNavigation();
+  return ProcessNavigation(/*is_redirect=*/true);
 }
 
 const char* GeolocationNavigationThrottle::GetNameForLogging() {
@@ -79,17 +80,23 @@ const char* GeolocationNavigationThrottle::GetNameForLogging() {
 }
 
 content::NavigationThrottle::ThrottleCheckResult
-GeolocationNavigationThrottle::ProcessNavigation() {
-  if (!(navigation_handle()->GetPageTransition() &
-        ui::PAGE_TRANSITION_FROM_ADDRESS_BAR)) {
-    return PROCEED;
-  }
-
+GeolocationNavigationThrottle::ProcessNavigation(bool is_redirect) {
   if (!service_) {
     return PROCEED;
   }
 
   const GURL& url = navigation_handle()->GetURL();
+
+  if (!(navigation_handle()->GetPageTransition() &
+        ui::PAGE_TRANSITION_FROM_ADDRESS_BAR)) {
+    if (is_redirect &&
+        base::FeatureList::IsEnabled(omnibox::kPlatformAgnosticXGeo) &&
+        navigation_handle()->GetRequestHeaders().HasHeader(kXGeoHeaderName) &&
+        !service_->IsUrlEligibleForLocationHeader(url)) {
+      navigation_handle()->RemoveRequestHeader(kXGeoHeaderName);
+    }
+    return PROCEED;
+  }
 
   // Note: GetRequestHeaders() does not reflect headers added/modified via
   // SetRequestHeader() during the current navigation stage, as those are stored
@@ -104,7 +111,7 @@ GeolocationNavigationThrottle::ProcessNavigation() {
       has_header = true;
       content_settings::PageSpecificContentSettings::
           GeolocationHeaderAttachedToNavigation(navigation_handle());
-    } else if (navigation_handle()->WasServerRedirect()) {
+    } else if (is_redirect) {
       navigation_handle()->RemoveRequestHeader(kXGeoHeaderName);
       content_settings::PageSpecificContentSettings::
           GeolocationHeaderRemovedFromNavigation(navigation_handle());

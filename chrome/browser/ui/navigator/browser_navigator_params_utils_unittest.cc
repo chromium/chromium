@@ -379,6 +379,19 @@ TEST_F(BrowserNavigatorParamsUtilsTest,
   EXPECT_EQ(nullptr, subframe_load_url_params.navigation_ui_data);
 }
 
+TEST_F(BrowserNavigatorParamsUtilsTest,
+       RemoveExtraHeadersOnCrossOriginRedirectDefaultsToFalseAndCopies) {
+  auto params = NavigateParamsForTest(GURL(kUrl1));
+  params.extra_headers = "Content-Type: application/x-www-form-urlencoded\r\n";
+  EXPECT_FALSE(params.remove_extra_headers_on_cross_origin_redirect);
+  EXPECT_FALSE(LoadURLParamsFromNavigateParams(&params)
+                   .remove_extra_headers_on_cross_origin_redirect);
+
+  params.remove_extra_headers_on_cross_origin_redirect = true;
+  EXPECT_TRUE(LoadURLParamsFromNavigateParams(&params)
+                  .remove_extra_headers_on_cross_origin_redirect);
+}
+
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(BrowserNavigatorParamsUtilsTest, OverridesUserAgentOnAndroid) {
   ASSERT_NE(tab_android(), nullptr);

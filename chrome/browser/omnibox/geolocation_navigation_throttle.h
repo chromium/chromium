@@ -31,7 +31,7 @@ class GeolocationNavigationThrottle : public content::NavigationThrottle {
   const char* GetNameForLogging() override;
 
  private:
-  ThrottleCheckResult ProcessNavigation();
+  ThrottleCheckResult ProcessNavigation(bool is_redirect);
 
   const raw_ptr<GeolocationHeaderService> service_;
 };

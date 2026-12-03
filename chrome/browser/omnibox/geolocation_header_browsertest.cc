@@ -2,6 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <map>
+#include <string>
+#include <string_view>
+
 #include "base/base64url.h"
 #include "base/command_line.h"
 #include "base/run_loop.h"
@@ -135,6 +139,31 @@ class GeolocationHeaderBrowserTest : public InProcessBrowserTest {
       return response;
     }
 
+    if (request.relative_url == "/search?q=reload-redirect-cross-origin" ||
+        request.relative_url == "/search?q=reload-redirect-non-dse" ||
+        request.relative_url == "/search?q=reload-redirect-same-origin-dse") {
+      int hit_count = 0;
+      {
+        base::AutoLock lock(header_lock_);
+        hit_count = ++request_counts_[request.relative_url];
+      }
+      if (hit_count >= 2) {
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_FOUND);
+        if (request.relative_url == "/search?q=reload-redirect-cross-origin") {
+          response->AddCustomHeader(
+              "Location",
+              test_server_.GetURL("untrusted.com", "/not-search").spec());
+        } else if (request.relative_url ==
+                   "/search?q=reload-redirect-non-dse") {
+          response->AddCustomHeader("Location", "/not-search");
+        } else {
+          response->AddCustomHeader("Location", "/search?q=final");
+        }
+        return response;
+      }
+    }
+
     if (request.relative_url.starts_with("/search") ||
         request.relative_url.starts_with("/not-search")) {
       {
@@ -149,6 +178,7 @@ class GeolocationHeaderBrowserTest : public InProcessBrowserTest {
 
       auto response = std::make_unique<net::test_server::BasicHttpResponse>();
       response->set_code(net::HTTP_OK);
+      response->AddCustomHeader("Cache-Control", "no-store");
       return response;
     }
     return nullptr;
@@ -251,12 +281,42 @@ class GeolocationHeaderBrowserTest : public InProcessBrowserTest {
               expect_header);
   }
 
+  void RunReloadExtraHeadersRedirectTest(std::string_view initial_path,
+                                         const GURL& expected_final_url,
+                                         std::string_view expected_x_geo) {
+    content::WebContents* web_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+
+    content::OpenURLParams params =
+        content::OpenURLParams::CreateBrowserInitiated(
+            test_server_.GetURL(initial_path),
+            ui::mojom::WindowOpenDisposition::kCurrentTab,
+            ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
+    params.extra_headers = "X-Geo: w test\r\n";
+
+    {
+      content::TestNavigationObserver navigation_observer(web_contents);
+      browser()->OpenURL(params, /*navigation_handle_callback=*/{});
+      navigation_observer.Wait();
+    }
+    EXPECT_EQ(GetXGeoHeader(), "w test");
+
+    {
+      content::TestNavigationObserver reload_observer(web_contents);
+      web_contents->GetController().Reload(content::ReloadType::NORMAL, false);
+      reload_observer.Wait();
+    }
+    EXPECT_EQ(web_contents->GetLastCommittedURL(), expected_final_url);
+    EXPECT_EQ(GetXGeoHeader(), expected_x_geo);
+  }
+
  protected:
   base::test::ScopedFeatureList feature_list_;
-  net::EmbeddedTestServer test_server_;
   base::Lock header_lock_;
   std::string xgeo_header_ GUARDED_BY(header_lock_);
+  std::map<std::string, int> request_counts_ GUARDED_BY(header_lock_);
   base::OnceClosure quit_closure_;
+  net::EmbeddedTestServer test_server_;
 
  private:
   testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
@@ -663,6 +723,35 @@ IN_PROC_BROWSER_TEST_F(GeolocationHeaderBrowserTest,
 IN_PROC_BROWSER_TEST_F(GeolocationHeaderBrowserTest,
                        DefaultGeolocationPolicyAsk) {
   RunDefaultPolicyTest(3 /* Ask */, /*expect_header=*/false);
+}
+
+// Tests that when a navigation carrying X-Geo via extra_headers (such as
+// OpenURLParams callers without remove_extra_headers_on_cross_origin_redirect)
+// reloads and redirects cross-origin, GeolocationNavigationThrottle strips
+// X-Geo.
+IN_PROC_BROWSER_TEST_F(GeolocationHeaderBrowserTest,
+                       ReloadExtraHeadersRedirectToCrossOrigin) {
+  RunReloadExtraHeadersRedirectTest(
+      "/search?q=reload-redirect-cross-origin",
+      test_server_.GetURL("untrusted.com", "/not-search"), "");
+}
+
+// Tests that when a navigation carrying X-Geo via extra_headers reloads and
+// redirects to a same-origin non-DSE URL, GeolocationNavigationThrottle strips
+// X-Geo.
+IN_PROC_BROWSER_TEST_F(GeolocationHeaderBrowserTest,
+                       ReloadExtraHeadersRedirectToNonDse) {
+  RunReloadExtraHeadersRedirectTest("/search?q=reload-redirect-non-dse",
+                                    test_server_.GetURL("/not-search"), "");
+}
+
+// Tests that when a navigation carrying X-Geo via extra_headers reloads and
+// redirects to an eligible same-origin DSE URL, X-Geo is preserved.
+IN_PROC_BROWSER_TEST_F(GeolocationHeaderBrowserTest,
+                       ReloadExtraHeadersRedirectToSameOriginDse) {
+  RunReloadExtraHeadersRedirectTest("/search?q=reload-redirect-same-origin-dse",
+                                    test_server_.GetURL("/search?q=final"),
+                                    "w test");
 }
 
 class GeolocationHeaderDisabledBrowserTest : public InProcessBrowserTest {

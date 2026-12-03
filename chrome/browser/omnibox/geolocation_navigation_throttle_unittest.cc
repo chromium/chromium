@@ -24,6 +24,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/mock_navigation_throttle_registry.h"
+#include "net/http/http_request_headers.h"
 #include "services/device/public/cpp/test/scoped_geolocation_overrider.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/page_transition_types.h"
@@ -309,5 +310,77 @@ TEST_F(GeolocationNavigationThrottleTest,
 
   // Page transition not from address bar, so ProcessNavigation returns early
   // before checking eligibility.
+  histogram_tester_.ExpectTotalCount("Omnibox.Search.XGeoHeaderAttached", 0);
+}
+
+// Tests that non-address-bar navigations (such as reloads) remove any carried
+// X-Geo header when redirecting to a non-DSE URL, preserve it when redirecting
+// to an eligible DSE URL, do not call RemoveRequestHeader when X-Geo is absent,
+// and never record address-bar attachment metrics.
+TEST_F(GeolocationNavigationThrottleTest, ReloadRedirectToNonDseRemovesHeader) {
+  for (const char* header_name : {"X-Geo", "x-geo"}) {
+    SCOPED_TRACE(header_name);
+    content::MockNavigationHandle handle(
+        GURL("https://www.google.com/search?q=test"), main_rfh());
+    handle.set_page_transition(ui::PAGE_TRANSITION_RELOAD);
+
+    net::HttpRequestHeaders headers;
+    headers.SetHeader(header_name, "w test");
+    handle.set_request_headers(headers);
+
+    content::MockNavigationThrottleRegistry registry(&handle);
+    auto throttle =
+        GeolocationNavigationThrottle::MaybeCreateThrottleFor(registry);
+    ASSERT_TRUE(throttle);
+
+    // WillStartRequest must neither attach nor remove headers on reload.
+    EXPECT_CALL(handle, SetRequestHeader(testing::_, testing::_)).Times(0);
+    EXPECT_CALL(handle, RemoveRequestHeader(testing::_)).Times(0);
+    EXPECT_EQ(content::NavigationThrottle::PROCEED,
+              throttle->WillStartRequest());
+    testing::Mock::VerifyAndClearExpectations(&handle);
+
+    // Redirect to cross-origin URL removes X-Geo.
+    handle.set_url(GURL("https://www.example.com/"));
+    EXPECT_CALL(handle, SetRequestHeader(testing::_, testing::_)).Times(0);
+    EXPECT_CALL(handle, RemoveRequestHeader(testing::Eq("X-Geo"))).Times(1);
+    EXPECT_EQ(content::NavigationThrottle::PROCEED,
+              throttle->WillRedirectRequest());
+    testing::Mock::VerifyAndClearExpectations(&handle);
+
+    // Redirect to same-origin non-DSE URL removes X-Geo.
+    handle.set_url(GURL("https://www.google.com/maps"));
+    EXPECT_CALL(handle, SetRequestHeader(testing::_, testing::_)).Times(0);
+    EXPECT_CALL(handle, RemoveRequestHeader(testing::Eq("X-Geo"))).Times(1);
+    EXPECT_EQ(content::NavigationThrottle::PROCEED,
+              throttle->WillRedirectRequest());
+    testing::Mock::VerifyAndClearExpectations(&handle);
+
+    // Redirect to eligible DSE URL preserves X-Geo.
+    handle.set_url(GURL("https://www.google.com/search?q=final"));
+    EXPECT_CALL(handle, SetRequestHeader(testing::_, testing::_)).Times(0);
+    EXPECT_CALL(handle, RemoveRequestHeader(testing::_)).Times(0);
+    EXPECT_EQ(content::NavigationThrottle::PROCEED,
+              throttle->WillRedirectRequest());
+    testing::Mock::VerifyAndClearExpectations(&handle);
+  }
+
+  // When X-Geo is not in the request headers, redirecting to a non-DSE URL
+  // must not call RemoveRequestHeader.
+  content::MockNavigationHandle handle(
+      GURL("https://www.google.com/search?q=test"), main_rfh());
+  handle.set_page_transition(ui::PAGE_TRANSITION_RELOAD);
+
+  content::MockNavigationThrottleRegistry registry(&handle);
+  auto throttle =
+      GeolocationNavigationThrottle::MaybeCreateThrottleFor(registry);
+  ASSERT_TRUE(throttle);
+
+  handle.set_url(GURL("https://www.example.com/"));
+  EXPECT_CALL(handle, SetRequestHeader(testing::_, testing::_)).Times(0);
+  EXPECT_CALL(handle, RemoveRequestHeader(testing::_)).Times(0);
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            throttle->WillRedirectRequest());
+
   histogram_tester_.ExpectTotalCount("Omnibox.Search.XGeoHeaderAttached", 0);
 }
