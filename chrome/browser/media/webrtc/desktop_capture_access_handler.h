@@ -11,6 +11,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/types/expected.h"
+#include "build/build_config.h"
 #include "chrome/browser/media/capture_access_handler_base.h"
 #include "chrome/browser/media/media_access_handler.h"
 #include "chrome/browser/media/webrtc/desktop_media_list.h"
@@ -22,9 +23,16 @@
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "base/feature_list.h"
+
 namespace aura {
 class Window;
 }
+
+// Kill switch for requiring an active ChromeOS user session before admitting
+// desktop capture requests.
+// TODO(crbug.com/592980699): Remove after rollout.
+BASE_DECLARE_FEATURE(kDesktopCaptureRequireActiveUserSession);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace extensions {

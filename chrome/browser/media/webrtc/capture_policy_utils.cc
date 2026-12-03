@@ -41,6 +41,8 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
+#include "components/session_manager/core/session_manager.h"
+#include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -315,5 +317,33 @@ bool CapturerRestrictedToSameOrigin(const url::Origin& request_origin,
   return GetAllowedCaptureLevel(request_origin.GetURL(), capturer) ==
          AllowedScreenCaptureLevel::kSameOrigin;
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+bool IsActiveUserSession(content::BrowserContext* browser_context) {
+  if (!browser_context) {
+    return false;
+  }
+  const auto* session_manager = session_manager::SessionManager::Get();
+  if (!session_manager || session_manager->session_state() !=
+                              session_manager::SessionState::ACTIVE) {
+    return false;
+  }
+  if (!user_manager::UserManager::IsInitialized()) {
+    return false;
+  }
+  auto* browser_context_helper = ash::BrowserContextHelper::Get();
+  // Fail-closed in release builds if `BrowserContextHelper` is unavailable.
+  if (!browser_context_helper) {
+    return false;
+  }
+  const user_manager::User* active_user =
+      user_manager::UserManager::Get()->GetActiveUser();
+  if (!active_user) {
+    return false;
+  }
+  return browser_context_helper->GetUserByBrowserContext(browser_context) ==
+         active_user;
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace capture_policy

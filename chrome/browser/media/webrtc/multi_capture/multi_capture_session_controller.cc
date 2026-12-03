@@ -4,11 +4,9 @@
 
 #include "chrome/browser/media/webrtc/multi_capture/multi_capture_session_controller.h"
 
-#include "base/check_deref.h"
 #include "base/functional/callback.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
+#include "chrome/browser/media/webrtc/capture_policy_utils.h"
 #include "components/session_manager/core/session_manager.h"
-#include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
 #include "content/public/browser/browser_context.h"
 
@@ -36,11 +34,7 @@ void MultiCaptureSessionController::Shutdown() {
 }
 
 bool MultiCaptureSessionController::IsSessionEligibleForMultiCapture() const {
-  return CHECK_DEREF(session_manager::SessionManager::Get()).session_state() ==
-             session_manager::SessionState::ACTIVE &&
-         &CHECK_DEREF(ash::BrowserContextHelper::Get()->GetUserByBrowserContext(
-             context_)) ==
-             CHECK_DEREF(user_manager::UserManager::Get()).GetActiveUser();
+  return capture_policy::IsActiveUserSession(context_);
 }
 
 void MultiCaptureSessionController::MultiCaptureStarted(

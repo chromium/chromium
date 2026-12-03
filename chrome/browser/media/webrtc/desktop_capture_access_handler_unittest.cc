@@ -44,7 +44,22 @@
 #include "third_party/webrtc/modules/desktop_capture/desktop_capture_types.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include <array>
+
+#include "base/functional/callback_helpers.h"
+#include "base/test/bind.h"
 #include "chrome/browser/ash/policy/dlp/test/mock_dlp_content_manager.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/test/base/testing_profile.h"
+#include "chromeos/ash/components/browser_context_helper/annotated_account_id.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
+#include "components/account_id/account_id.h"
+#include "components/session_manager/core/session_manager.h"
+#include "components/user_manager/test_helper.h"
+#include "components/user_manager/user_manager.h"
+#include "components/user_manager/user_type.h"
+#include "google_apis/gaia/gaia_id.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/window.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -53,12 +68,76 @@
 #include "chrome/browser/permissions/system/system_media_capture_permissions_mac.h"
 #endif
 
+namespace {
+
 constexpr char kOrigin[] = "https://origin/";
 constexpr char kComponentExtension[] = "Component Extension";
 
+#if BUILDFLAG(IS_CHROMEOS)
+AccountId PrimaryTestAccountId() {
+  return AccountId::FromUserEmailGaiaId("primary@example.com",
+                                        GaiaId("primary-gaia-id"));
+}
+
+AccountId SecondaryTestAccountId() {
+  return AccountId::FromUserEmailGaiaId("secondary@example.com",
+                                        GaiaId("secondary-gaia-id"));
+}
+
+class AccountIdAnnotatingProfileDelegate : public Profile::Delegate {
+ public:
+  explicit AccountIdAnnotatingProfileDelegate(const AccountId& account_id)
+      : account_id_(account_id) {}
+
+  void OnProfileCreationStarted(Profile* profile,
+                                Profile::CreateMode create_mode) override {
+    ash::AnnotatedAccountId::Set(profile, account_id_);
+  }
+
+  void OnProfileCreationFinished(Profile* profile,
+                                 Profile::CreateMode create_mode,
+                                 bool success,
+                                 bool is_new_profile) override {}
+
+ private:
+  const AccountId account_id_;
+};
+
+// Installs a MockDlpContentManager that expects either zero DLP checks (when
+// `on_check` is null) or one check that runs `on_check` then proceeds.
+class ScopedDlpCheckExpectation {
+ public:
+  explicit ScopedDlpCheckExpectation(base::OnceClosure on_check = {}) {
+    if (on_check) {
+      EXPECT_CALL(mock_, CheckScreenShareRestriction)
+          .WillOnce([on_check = std::move(on_check)](
+                        const content::DesktopMediaID&, const std::u16string&,
+                        base::OnceCallback<void(bool)> callback) mutable {
+            std::move(on_check).Run();
+            std::move(callback).Run(/*should_proceed=*/true);
+          });
+    } else {
+      EXPECT_CALL(mock_, CheckScreenShareRestriction).Times(0);
+    }
+  }
+
+ private:
+  policy::MockDlpContentManager mock_;
+  policy::ScopedDlpContentObserverForTesting scoped_{&mock_};
+};
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+}  // namespace
+
 class DesktopCaptureAccessHandlerTest : public ChromeRenderViewHostTestHarness {
  public:
+#if BUILDFLAG(IS_CHROMEOS)
+  DesktopCaptureAccessHandlerTest()
+      : ChromeRenderViewHostTestHarness(
+            LogInParams{.account_id = PrimaryTestAccountId()}) {}
+#else
   DesktopCaptureAccessHandlerTest() = default;
+#endif
   ~DesktopCaptureAccessHandlerTest() override = default;
 
   void SetUp() override {
@@ -81,10 +160,14 @@ class DesktopCaptureAccessHandlerTest : public ChromeRenderViewHostTestHarness {
     ChromeRenderViewHostTestHarness::TearDown();
   }
 
-  std::string RegisterStream(const GURL& origin,
-                             const content::DesktopMediaID& media_id) {
+  std::string RegisterStream(
+      const GURL& origin,
+      const content::DesktopMediaID& media_id,
+      content::WebContents* target_web_contents = nullptr) {
+    content::WebContents* contents =
+        target_web_contents ? target_web_contents : web_contents();
     const content::GlobalRenderFrameHostId rfh_id =
-        web_contents()->GetPrimaryMainFrame()->GetGlobalId();
+        contents->GetPrimaryMainFrame()->GetGlobalId();
     // TODO(crbug.com/379869738): Remove GetUnsafeValue.
     return content::DesktopStreamsRegistry::GetInstance()->RegisterStream(
         rfh_id.child_id.GetUnsafeValue(), rfh_id.frame_routing_id,
@@ -158,10 +241,14 @@ class DesktopCaptureAccessHandlerTest : public ChromeRenderViewHostTestHarness {
       const extensions::Extension* extension,
       blink::mojom::MediaStreamRequestResult* request_result,
       blink::mojom::StreamDevices* devices_result,
-      bool expect_result = true) {
+      bool expect_result = true,
+      std::unique_ptr<content::MediaStreamUI>* ui_result = nullptr,
+      content::WebContents* target_web_contents = nullptr) {
+    content::WebContents* contents =
+        target_web_contents ? target_web_contents : web_contents();
     content::MediaStreamRequest request(
-        web_contents()->GetPrimaryMainFrame()->GetProcess()->GetDeprecatedID(),
-        web_contents()->GetPrimaryMainFrame()->GetRoutingID(),
+        contents->GetPrimaryMainFrame()->GetProcess()->GetID().GetUnsafeValue(),
+        contents->GetPrimaryMainFrame()->GetRoutingID(),
         /*page_request_id=*/0, url::Origin::Create(origin),
         /*user_gesture=*/false, blink::MEDIA_GENERATE_STREAM,
         /*requested_audio_device_ids=*/{}, requested_video_device_ids,
@@ -175,6 +262,7 @@ class DesktopCaptureAccessHandlerTest : public ChromeRenderViewHostTestHarness {
         [](base::RunLoop* wait_loop, bool expect_result,
            blink::mojom::MediaStreamRequestResult* request_result,
            blink::mojom::StreamDevices* devices_result,
+           std::unique_ptr<content::MediaStreamUI>* ui_result,
            const blink::mojom::StreamDevicesSet& stream_devices_set,
            blink::mojom::MediaStreamRequestResult result,
            std::unique_ptr<content::MediaStreamUI> ui) {
@@ -186,12 +274,15 @@ class DesktopCaptureAccessHandlerTest : public ChromeRenderViewHostTestHarness {
             ASSERT_TRUE(stream_devices_set.stream_devices.empty());
             *devices_result = blink::mojom::StreamDevices();
           }
+          if (ui_result) {
+            *ui_result = std::move(ui);
+          }
           EXPECT_TRUE(expect_result) << "MediaResponseCallback should not be "
                                         "called when expect_result is false.";
           wait_loop->Quit();
         },
-        &wait_loop, expect_result, request_result, devices_result);
-    access_handler_->HandleRequest(web_contents(), request, std::move(callback),
+        &wait_loop, expect_result, request_result, devices_result, ui_result);
+    access_handler_->HandleRequest(contents, request, std::move(callback),
                                    extension);
     if (expect_result) {
       wait_loop.Run();
@@ -338,9 +429,103 @@ class DesktopCaptureAccessHandlerTest : public ChromeRenderViewHostTestHarness {
   void SetPrimaryRootWindow(aura::Window* window) {
     access_handler_->primary_root_window_for_testing_ = window;
   }
+
+  void EnsureSecondaryUserSession() {
+    const AccountId secondary_account_id = SecondaryTestAccountId();
+    auto* session_manager = session_manager::SessionManager::Get();
+    if (!session_manager->HasSessionForAccountId(secondary_account_id)) {
+      user_manager::UserManager::Get()->EnsureUser(
+          secondary_account_id, user_manager::UserType::kRegular,
+          /*is_ephemeral=*/false);
+      session_manager->CreateSession(
+          secondary_account_id,
+          user_manager::TestHelper::GetFakeUsernameHash(secondary_account_id),
+          /*new_user=*/false, /*has_active_session=*/true);
+    }
+  }
+
+  void SwitchToSecondaryUser() {
+    EnsureSecondaryUserSession();
+    session_manager::SessionManager::Get()->SwitchActiveSession(
+        SecondaryTestAccountId());
+  }
+
+  std::unique_ptr<TestingProfile> CreateSecondaryUserProfile() {
+    EnsureSecondaryUserSession();
+    const AccountId secondary_account_id = SecondaryTestAccountId();
+    TestingProfile::Builder builder;
+    builder.SetDelegate(&secondary_profile_delegate_);
+    builder.SetPath(
+        ash::BrowserContextHelper::Get()->GetBrowserContextPathByUserIdHash(
+            user_manager::TestHelper::GetFakeUsernameHash(
+                secondary_account_id)));
+    return builder.Build();
+  }
+
+  std::unique_ptr<TestingProfile> CreateNonUserProfile() {
+    TestingProfile::Builder builder;
+    builder.SetPath(
+        ash::BrowserContextHelper::Get()->GetSigninBrowserContextPath());
+    return builder.Build();
+  }
+
+  std::unique_ptr<content::WebContents> CreateWebContentsForProfile(
+      Profile* target_profile) {
+    auto contents = content::WebContentsTester::CreateTestWebContents(
+        target_profile, nullptr);
+    content::NavigationSimulator::CreateBrowserInitiated(GURL(kOrigin),
+                                                         contents.get())
+        ->Commit();
+    return contents;
+  }
+
+  void ExpectGenerateStreamResult(
+      content::WebContents* contents,
+      blink::mojom::MediaStreamRequestResult expected_result,
+      const std::string& pre_registered_id = "") {
+    const std::string id =
+        pre_registered_id.empty()
+            ? RegisterStream(
+                  GURL(kOrigin),
+                  content::DesktopMediaID(content::DesktopMediaID::TYPE_SCREEN,
+                                          content::DesktopMediaID::kFakeId),
+                  contents)
+            : pre_registered_id;
+    blink::mojom::MediaStreamRequestResult result =
+        blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED;
+    blink::mojom::StreamDevices devices;
+    std::unique_ptr<content::MediaStreamUI> ui;
+    ProcessGenerateStreamRequest({id}, GURL(kOrigin), /*extension=*/nullptr,
+                                 &result, &devices, /*expect_result=*/true, &ui,
+                                 contents);
+    EXPECT_EQ(expected_result, result);
+    const bool expect_ok =
+        expected_result == blink::mojom::MediaStreamRequestResult::OK;
+    EXPECT_EQ(expect_ok, devices.video_device.has_value());
+    EXPECT_EQ(expect_ok, ui != nullptr);
+  }
+
+  content::MediaStreamRequest MakeChangeSourceRequest(int page_request_id) {
+    const content::GlobalRenderFrameHostId rfh_id =
+        web_contents()->GetPrimaryMainFrame()->GetGlobalId();
+    return content::MediaStreamRequest(
+        rfh_id.child_id.GetUnsafeValue(), rfh_id.frame_routing_id,
+        page_request_id, url::Origin::Create(GURL(kOrigin)),
+        /*user_gesture=*/false, blink::MEDIA_DEVICE_UPDATE,
+        /*requested_audio_device_ids=*/{}, /*requested_video_device_ids=*/{},
+        blink::mojom::MediaStreamType::NO_SERVICE,
+        blink::mojom::MediaStreamType::GUM_DESKTOP_VIDEO_CAPTURE,
+        /*disable_local_echo=*/false,
+        /*request_pan_tilt_zoom_permission=*/false,
+        /*captured_surface_control_active=*/false);
+  }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
  protected:
+#if BUILDFLAG(IS_CHROMEOS)
+  AccountIdAnnotatingProfileDelegate secondary_profile_delegate_{
+      SecondaryTestAccountId()};
+#endif  // BUILDFLAG(IS_CHROMEOS)
   raw_ptr<FakeDesktopMediaPickerFactory, DanglingUntriaged> picker_factory_;
   std::unique_ptr<DesktopCaptureAccessHandler> access_handler_;
 };
@@ -841,6 +1026,160 @@ TEST_F(DesktopCaptureAccessHandlerTest, ChangeSourceDlpNotRestricted) {
       /*request audio=*/false);
   EXPECT_EQ(blink::mojom::MediaStreamRequestResult::OK, result);
   EXPECT_EQ(1u, blink::CountDevices(stream_devices));
+}
+
+TEST_F(DesktopCaptureAccessHandlerTest, GenerateStreamRequiresActiveUser) {
+  std::unique_ptr<TestingProfile> secondary_profile =
+      CreateSecondaryUserProfile();
+  std::unique_ptr<content::WebContents> secondary_contents =
+      CreateWebContentsForProfile(secondary_profile.get());
+  std::unique_ptr<TestingProfile> non_user_profile = CreateNonUserProfile();
+  std::unique_ptr<content::WebContents> non_user_contents =
+      CreateWebContentsForProfile(non_user_profile.get());
+  std::unique_ptr<content::WebContents> incognito_contents =
+      CreateWebContentsForProfile(
+          profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true));
+
+  // Primary user (including Incognito) is allowed while active; secondary and
+  // non-user profiles are denied.
+  ExpectGenerateStreamResult(web_contents(),
+                             blink::mojom::MediaStreamRequestResult::OK);
+  ExpectGenerateStreamResult(incognito_contents.get(),
+                             blink::mojom::MediaStreamRequestResult::OK);
+  ExpectGenerateStreamResult(
+      secondary_contents.get(),
+      blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM);
+  ExpectGenerateStreamResult(
+      non_user_contents.get(),
+      blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM);
+
+  // Stream registered while the primary user was active.
+  const std::string primary_stream_id = RegisterStream(
+      GURL(kOrigin),
+      content::DesktopMediaID(content::DesktopMediaID::TYPE_SCREEN,
+                              content::DesktopMediaID::kFakeId));
+  SwitchToSecondaryUser();
+
+  // Scope the zero-DLP-check expectation so it tears down before the allowed
+  // secondary-user request below.
+  {
+    ScopedDlpCheckExpectation no_dlp_checks;
+    ExpectGenerateStreamResult(
+        web_contents(),
+        blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM,
+        primary_stream_id);
+    ExpectGenerateStreamResult(
+        incognito_contents.get(),
+        blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM);
+    ExpectGenerateStreamResult(
+        non_user_contents.get(),
+        blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM);
+  }
+  ExpectGenerateStreamResult(secondary_contents.get(),
+                             blink::mojom::MediaStreamRequestResult::OK);
+}
+
+TEST_F(DesktopCaptureAccessHandlerTest, GenerateStreamRequiresActiveSession) {
+  // Scope the zero-DLP-check expectation so it tears down before the allowed
+  // ACTIVE-session request below.
+  {
+    ScopedDlpCheckExpectation no_dlp_checks;
+    for (const auto blocked_state :
+         {session_manager::SessionState::LOCKED,
+          session_manager::SessionState::LOGIN_PRIMARY,
+          session_manager::SessionState::LOGIN_SECONDARY,
+          session_manager::SessionState::LOGGED_IN_NOT_ACTIVE,
+          session_manager::SessionState::OOBE,
+          session_manager::SessionState::UNKNOWN,
+          session_manager::SessionState::RMA}) {
+      SCOPED_TRACE(static_cast<int>(blocked_state));
+      session_manager::SessionManager::Get()->SetSessionState(blocked_state);
+      ExpectGenerateStreamResult(
+          web_contents(),
+          blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM);
+    }
+  }
+
+  session_manager::SessionManager::Get()->SetSessionState(
+      session_manager::SessionState::ACTIVE);
+  ExpectGenerateStreamResult(web_contents(),
+                             blink::mojom::MediaStreamRequestResult::OK);
+}
+
+TEST_F(DesktopCaptureAccessHandlerTest,
+       GenerateStreamRequiresActiveUserAfterDlpCheck) {
+  ScopedDlpCheckExpectation dlp_check(
+      base::BindLambdaForTesting([&]() { SwitchToSecondaryUser(); }));
+  ExpectGenerateStreamResult(
+      web_contents(),
+      blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM);
+}
+
+TEST_F(DesktopCaptureAccessHandlerTest,
+       GenerateStreamAllowedWhenKillSwitchDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kDesktopCaptureRequireActiveUserSession);
+
+  SwitchToSecondaryUser();
+  // Precondition: the primary user is no longer active, so this request would
+  // be denied if the kill switch were enabled.
+  const user_manager::User* active_user =
+      user_manager::UserManager::Get()->GetActiveUser();
+  ASSERT_NE(active_user, nullptr);
+  ASSERT_EQ(SecondaryTestAccountId(), active_user->GetAccountId());
+  ExpectGenerateStreamResult(web_contents(),
+                             blink::mojom::MediaStreamRequestResult::OK);
+}
+
+TEST_F(DesktopCaptureAccessHandlerTest,
+       ChangeSourceRequiresActiveUserAfterPicker) {
+  ScopedDlpCheckExpectation no_dlp_checks;
+  const FakeDesktopMediaPickerFactory::TestFlags kTabPickerFlags = {
+      .expect_tabs = true,
+      .picker_result =
+          content::DesktopMediaID(content::DesktopMediaID::TYPE_SCREEN,
+                                  content::DesktopMediaID::kFakeId)};
+  std::array<FakeDesktopMediaPickerFactory::TestFlags, 2> test_flags = {
+      kTabPickerFlags, kTabPickerFlags};
+  picker_factory_->SetTestFlags(test_flags);
+  base::ScopedClosureRunner clear_flags(base::BindLambdaForTesting([&]() {
+    picker_factory_->SetTestFlags({});
+    picker_factory_ = nullptr;
+    access_handler_.reset();
+  }));
+
+  std::array<blink::mojom::MediaStreamRequestResult, 2> results = {
+      blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED,
+      blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED};
+  std::array<base::RunLoop, 2> wait_loops;
+  for (size_t i = 0; i < results.size(); ++i) {
+    access_handler_->HandleRequest(
+        web_contents(), MakeChangeSourceRequest(static_cast<int>(i)),
+        base::BindLambdaForTesting(
+            [&, i](const blink::mojom::StreamDevicesSet& stream_devices_set,
+                   blink::mojom::MediaStreamRequestResult r,
+                   std::unique_ptr<content::MediaStreamUI> ui) {
+              results[i] = r;
+              EXPECT_TRUE(stream_devices_set.stream_devices.empty());
+              EXPECT_EQ(ui, nullptr);
+              wait_loops[i].Quit();
+            }),
+        /*extension=*/nullptr);
+  }
+
+  // Both requests are denied once the primary user is no longer active, and the
+  // second picker is not shown.
+  SwitchToSecondaryUser();
+  wait_loops[0].Run();
+  wait_loops[1].Run();
+
+  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM,
+            results[0]);
+  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM,
+            results[1]);
+  EXPECT_TRUE(test_flags[0].picker_shown);
+  EXPECT_FALSE(test_flags[1].picker_shown);
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

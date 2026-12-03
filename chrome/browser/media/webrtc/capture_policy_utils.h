@@ -16,6 +16,7 @@ class PrefRegistrySimple;
 class PrefService;
 
 namespace content {
+class BrowserContext;
 class WebContents;
 }  // namespace content
 
@@ -48,6 +49,10 @@ namespace capture_policy {
 // policy once the pivot to IWAs is complete.
 inline static constexpr char kManagedMultiScreenCaptureAllowedForUrls[] =
     "profile.managed_multi_screen_capture_allowed_for_urls";
+
+// Returns true iff the ChromeOS session is `ACTIVE` and `browser_context`
+// belongs to the currently active user.
+bool IsActiveUserSession(content::BrowserContext* browser_context);
 #endif
 
 // Gets the highest capture level that the requesting origin is allowed to
