@@ -641,7 +641,7 @@ bool IsLockedIncognitoBrowser(Browser* browser) {
 }
 
 - (BOOL)isEditingText {
-  UIResponder* firstResponder = GetFirstResponder();
+  UIResponder* firstResponder = GetFirstResponderView();
   return [firstResponder isKindOfClass:[UITextField class]] ||
          [firstResponder isKindOfClass:[UITextView class]] || _keyboardVisible;
 }

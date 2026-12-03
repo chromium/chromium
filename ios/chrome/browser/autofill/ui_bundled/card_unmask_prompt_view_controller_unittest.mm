@@ -4,7 +4,6 @@
 
 #import "ios/chrome/browser/autofill/ui_bundled/card_unmask_prompt_view_controller.h"
 
-#import "base/apple/foundation_util.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
@@ -322,8 +321,7 @@ class CardUnmaskPromptViewControllerTest
   // Validates that the first responder has the given accessibility identifier.
   void CheckFirstResponderHasAccessibilityIdentifier(
       NSString* accessibility_identifier) {
-    UIView* first_responder =
-        base::apple::ObjCCastStrict<UIView>(GetFirstResponder());
+    UIView* first_responder = GetFirstResponderView();
 
     EXPECT_NSEQ(first_responder.accessibilityIdentifier,
                 accessibility_identifier);

@@ -403,7 +403,7 @@ UIView* GetFirstResponderSubview(UIView* view) {
   return nil;
 }
 
-UIResponder* GetFirstResponder() {
+UIView* GetFirstResponderView() {
   DCHECK(NSThread.isMainThread);
   return GetFirstResponderSubview(GetAnyKeyWindow());
 }

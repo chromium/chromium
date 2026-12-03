@@ -6,7 +6,6 @@
 
 #import <optional>
 
-#import "base/apple/foundation_util.h"
 #import "base/containers/fixed_flat_set.h"
 #import "base/feature_list.h"
 #import "base/ios/block_types.h"
@@ -415,7 +414,7 @@ bool IsSuggestionRefreshAllowed() {
   }
 
   // Ensure the object is valid and still in a window.
-  UIView* responder = base::apple::ObjCCast<UIView>(GetFirstResponder());
+  UIView* responder = GetFirstResponderView();
   if (responder && responder.window) {
     [responder reloadInputViews];
   }

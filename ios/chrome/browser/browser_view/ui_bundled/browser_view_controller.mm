@@ -1117,7 +1117,8 @@ bool IsFullscreenNextIAEnabled() {
   // responder before (or very shortly after) a load starts in order for
   // gamepads to work. (Ref: crbug.com/325307469)
   web::WebState* activeWebState = self.currentWebState;
-  if (activeWebState && !_itemsRequireAuthentication && !GetFirstResponder()) {
+  if (activeWebState && !_itemsRequireAuthentication &&
+      !GetFirstResponderView()) {
     if (!IsVisibleURLNewTabPage(activeWebState)) {
       [activeWebState->GetWebViewProxy() becomeFirstResponder];
     }
@@ -2849,7 +2850,7 @@ bool IsFullscreenNextIAEnabled() {
   // as the Gamepad API which requires the WebView to be first responder when
   // the page load starts. Thus, WebView will also become first responder in
   // `-viewDidAppear:`.
-  if (_itemsRequireAuthentication || GetFirstResponder()) {
+  if (_itemsRequireAuthentication || GetFirstResponderView()) {
     return;
   }
   [self makeCurrentTabContentFirstResponder];

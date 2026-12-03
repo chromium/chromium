@@ -66,7 +66,7 @@ NSString* const kGeminiCameraHandlerErrorDomain = @"GeminiCameraHandler";
   // Resign active first responder (e.g. Gemini prompt text field) to prevent
   // the software keyboard from appearing over the camera preview/review
   // screen.
-  UIResponder* firstResponder = GetFirstResponder();
+  UIResponder* firstResponder = GetFirstResponderView();
   if (firstResponder) {
     [firstResponder resignFirstResponder];
     _activeResponder = firstResponder;

@@ -166,11 +166,14 @@ bool IsSplitToolbarMode(id<UITraitEnvironment> environment);
 bool IsSplitToolbarMode(UITraitCollection* traitCollection);
 #endif  // __cplusplus
 
-// Returns the current first responder for keyWindow.
-UIResponder* GetFirstResponder();
+// Returns the view that is first responder in the key window, if any. This
+// doesn't return a view controller that is first responder, and only looks at
+// one key window: see `GetFirstResponderInWindowScene()` for a scene-aware
+// version that also returns view controllers.
+UIView* GetFirstResponderView();
 // Returns the current first responder for `windowScene.keyWindow`. If none,
 // returns the current first responder for the first window which has one in
-// this scene, if any. Unlike `GetFirstResponder()`, the returned first
+// this scene, if any. Unlike `GetFirstResponderView()`, the returned first
 // responder can also be a view controller.
 UIResponder* GetFirstResponderInWindowScene(UIWindowScene* windowScene);
 

@@ -168,7 +168,7 @@ using StepCallback =
 void RunNativeSubmit(std::unique_ptr<SubmitFlowContext> flow_context) {
   if (flow_context->CanProceed()) {
     UIView* web_view = flow_context->web_state()->GetView();
-    UIResponder* first_responder = GetFirstResponder();
+    UIResponder* first_responder = GetFirstResponderView();
 
     // Ensure the first responder is a UIView and is part of the WebState's
     // view hierarchy. This prevents keystrokes from bleeding into the

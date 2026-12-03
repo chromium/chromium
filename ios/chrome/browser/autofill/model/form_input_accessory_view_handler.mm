@@ -152,7 +152,7 @@ NSArray* FindDescendantToolbarItemsForActionName(
   if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET) {
     // There is no input accessory view for iPads, instead Apple adds the assist
     // controls to the UITextInputAssistantItem.
-    UIResponder* firstResponder = GetFirstResponder();
+    UIResponder* firstResponder = GetFirstResponderView();
     UITextInputAssistantItem* inputAssistantItem =
         firstResponder.inputAssistantItem;
     if (!inputAssistantItem) {
@@ -161,7 +161,7 @@ NSArray* FindDescendantToolbarItemsForActionName(
     descendants =
         FindDescendantToolbarItemsForActionName(inputAssistantItem, actionName);
   } else {
-    UIResponder* firstResponder = GetFirstResponder();
+    UIResponder* firstResponder = GetFirstResponderView();
     UIView* inputAccessoryView = firstResponder.inputAccessoryView;
     if (!inputAccessoryView) {
       return NO;

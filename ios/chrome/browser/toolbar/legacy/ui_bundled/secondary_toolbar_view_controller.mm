@@ -128,7 +128,7 @@
     // omnibox on voice over. In this mode, logic to dismiss the keyboard is
     // handled here in `SecondaryToolbarViewController`.
     CHECK([self hasOmnibox]);
-    UIResponder* responder = GetFirstResponder();
+    UIResponder* responder = GetFirstResponderView();
     [responder resignFirstResponder];
   }
 }
@@ -230,7 +230,7 @@
     self.locationIndicatorActive = YES;
     [self.view layoutIfNeeded];
   } else if (hideLocationIndicator) {
-    [GetFirstResponder() resignFirstResponder];
+    [GetFirstResponderView() resignFirstResponder];
     self.locationIndicatorActive = NO;
   }
 

@@ -247,7 +247,7 @@ UIFont* GetNavigationBarTitleFont() {
   }
 
   // Ensure that keyboard is hidden.
-  UIResponder* firstResponder = GetFirstResponder();
+  UIResponder* firstResponder = GetFirstResponderView();
   [firstResponder resignFirstResponder];
 }
 

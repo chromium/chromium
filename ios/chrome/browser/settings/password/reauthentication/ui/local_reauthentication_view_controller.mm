@@ -136,7 +136,7 @@
 
   // Hide keyboard otherwise the first responder can get focused after getting
   // the authentication result.
-  [GetFirstResponder() resignFirstResponder];
+  [GetFirstResponderView() resignFirstResponder];
 
   __weak __typeof(self) weakSelf = self;
   [_reauthModule

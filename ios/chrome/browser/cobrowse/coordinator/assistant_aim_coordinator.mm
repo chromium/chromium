@@ -7,7 +7,6 @@
 #import <memory>
 #import <vector>
 
-#import "base/apple/foundation_util.h"
 #import "base/ios/block_types.h"
 #import "components/contextual_search/contextual_search_session_handle.h"
 #import "components/prefs/pref_service.h"
@@ -376,7 +375,7 @@ class AssistantAIMUIStateProvider
                              curve:(UIViewAnimationCurve)curve {
   // Only expand the assistant sheet if the focused field (main responder) is
   // inside the main view.
-  UIView* responder = base::apple::ObjCCast<UIView>(GetFirstResponder());
+  UIView* responder = GetFirstResponderView();
   if (!responder.window) {
     return;
   }

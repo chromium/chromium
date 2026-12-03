@@ -1745,7 +1745,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
 // Called when the collapsed toolbar button is tapped.
 - (void)collapsedToolbarButtonTapped {
   [self.mutator exitFullscreen];
-  [GetFirstResponder() resignFirstResponder];
+  [GetFirstResponderView() resignFirstResponder];
 }
 
 // Creates a loading progress bar.
