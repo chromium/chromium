@@ -121,11 +121,10 @@ void PageInfoBubbleViewBase::OnWidgetDestroying(views::Widget* widget) {
   }
 }
 
-void PageInfoBubbleViewBase::RenderFrameDeleted(
-    content::RenderFrameHost* render_frame_host) {
-  if (render_frame_host->IsInPrimaryMainFrame() &&
-      !web_contents()->IsBeingDestroyed()) {
-    GetWidget()->Close();
+void PageInfoBubbleViewBase::PrimaryMainFrameRenderProcessGone(
+    base::TerminationStatus status) {
+  if (views::Widget* widget = GetWidget()) {
+    widget->Close();
   }
 }
 
@@ -141,6 +140,7 @@ void PageInfoBubbleViewBase::PrimaryPageChanged(content::Page& page) {
 }
 
 void PageInfoBubbleViewBase::WebContentsDestroyed() {
+  OnWebContentsDestroyed();
   if (PageInfoBubbleTracker::GetBubble(web_contents()) == this) {
     PageInfoBubbleTracker::FromWebContents(web_contents())->SetBubble(nullptr);
   }

@@ -176,20 +176,9 @@ void SafetyTipPageInfoBubbleView::OpenHelpCenter() {
   OpenHelpCenterFromSafetyTip(web_contents());
 }
 
-void SafetyTipPageInfoBubbleView::RenderFrameDeleted(
-    content::RenderFrameHost* render_frame_host) {
-  if (!render_frame_host->IsInPrimaryMainFrame()) {
-    return;
-  }
-
+void SafetyTipPageInfoBubbleView::OnWebContentsDestroyed() {
   if (action_taken_ == SafetyTipInteraction::kNoAction) {
     action_taken_ = SafetyTipInteraction::kCloseTab;
-  }
-
-  if (!web_contents()->IsBeingDestroyed()) {
-    // There's no great ClosedReason for this, so we use kUnspecified to signal
-    // that a more specific action_taken_ may have already been set.
-    GetWidget()->CloseWithReason(views::Widget::ClosedReason::kUnspecified);
   }
 }
 
@@ -199,7 +188,8 @@ void SafetyTipPageInfoBubbleView::OnVisibilityChanged(
     return;
   }
 
-  if (action_taken_ == SafetyTipInteraction::kNoAction) {
+  if (action_taken_ == SafetyTipInteraction::kNoAction &&
+      !web_contents()->IsCrashed()) {
     action_taken_ = SafetyTipInteraction::kSwitchTab;
   }
 
