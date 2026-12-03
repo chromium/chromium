@@ -115,6 +115,8 @@ Host::Host(Profile* profile,
            InstanceDelegate* instance_delegate)
     : profile_(profile),
       pending_provider_change_(GlicEnabling::GetPendingProviderChange(profile)),
+      onboarded_to_latched_provider_(
+          GlicEnabling::HasConsentedForProfile(profile)),
       // The relaunch prompt takes priority over the notice.
       provider_switch_notice_(pending_provider_change_ ==
                                       GlicProviderChange::kNone

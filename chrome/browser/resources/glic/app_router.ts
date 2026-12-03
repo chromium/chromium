@@ -68,8 +68,8 @@ export class AppRouter {
     this.switchToView(AppView.GLIC);
   }
 
-  private showPendingProviderChange_() {
-    this.glicController?.showPendingProviderChange();
+  private showPendingProviderChange_(priorUser: boolean) {
+    this.glicController?.showPendingProviderChange(priorUser);
   }
 
   private showProviderSwitchNotice_() {

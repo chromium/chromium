@@ -117,12 +117,17 @@ ping();
   return base::UTF8ToUTF16(js);
 }
 
-// The relaunch panel variant for `pending_change`.
+// The relaunch panel variant for `pending_change`. `prior_user` is whether
+// the user had already used the latched provider.
 mojom::ErrorPanelType ErrorForPendingProviderChange(
-    GlicProviderChange pending_change) {
+    GlicProviderChange pending_change,
+    bool prior_user) {
   switch (pending_change) {
     case GlicProviderChange::kGeminiToGeic:
-      return mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeic;
+      return prior_user
+                 ? mojom::ErrorPanelType::
+                       kPendingProviderChangeGeminiToGeicPriorUser
+                 : mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeic;
     case GlicProviderChange::kGeicToGemini:
       return mojom::ErrorPanelType::kPendingProviderChangeGeicToGemini;
     case GlicProviderChange::kGeicToOtherGeic:
@@ -202,6 +207,7 @@ bool IsTransientError(mojom::ErrorPanelType error_type) {
     case mojom::ErrorPanelType::kSignIn:
     case mojom::ErrorPanelType::kLocationMismatch:
     case mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeic:
+    case mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser:
     case mojom::ErrorPanelType::kPendingProviderChangeGeicToGemini:
     case mojom::ErrorPanelType::kPendingProviderChangeGeicToOtherGeic:
     case mojom::ErrorPanelType::kProviderSwitchNoticeGeminiToGeic:
@@ -229,6 +235,7 @@ const char* ErrorPanelTypeToHistogramSuffix(mojom::ErrorPanelType error_type) {
     case mojom::ErrorPanelType::kLocationMismatch:
       return "LocationMismatch";
     case mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeic:
+    case mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser:
     case mojom::ErrorPanelType::kPendingProviderChangeGeicToGemini:
     case mojom::ErrorPanelType::kPendingProviderChangeGeicToOtherGeic:
       return "PendingProviderChange";
@@ -1344,8 +1351,8 @@ bool GlicNoWebviewContentsManager::MaybeSetPendingProviderChangeError() {
   if (pending_change == GlicProviderChange::kNone) {
     return false;
   }
-  const mojom::ErrorPanelType error =
-      ErrorForPendingProviderChange(pending_change);
+  const mojom::ErrorPanelType error = ErrorForPendingProviderChange(
+      pending_change, host_->onboarded_to_latched_provider());
   // Don't report the same relaunch panel again if it's already showing.
   if (*error_type_ != error) {
     SetErrorState(error, ClientLoadErrorReason::kPendingProviderChange);

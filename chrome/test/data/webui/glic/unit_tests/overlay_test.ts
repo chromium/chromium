@@ -76,6 +76,10 @@ suite('GlicOverlayTest', () => {
         id: 'providerChangePanel',
       },
       {
+        type: ErrorPanelType.kPendingProviderChangeGeminiToGeicPriorUser,
+        id: 'providerChangePanel',
+      },
+      {
         type: ErrorPanelType.kPendingProviderChangeGeicToGemini,
         id: 'providerChangePanel',
       },
@@ -124,8 +128,8 @@ suite('GlicOverlayTest', () => {
   });
 
   test('ShowRelaunchPanelCopyForProviderChange', async () => {
-    const cases:
-        Array<{type: ErrorPanelType, header: string, body: string[]}> = [
+    const cases: Array<{type: ErrorPanelType, header: string, body: string[]}> =
+        [
           {
             type: ErrorPanelType.kPendingProviderChangeGeminiToGeic,
             header: 'relaunchRequiredGeminiToGeicNoticeHeader',
@@ -141,6 +145,15 @@ suite('GlicOverlayTest', () => {
             ],
           },
           {
+            type: ErrorPanelType.kPendingProviderChangeGeminiToGeicPriorUser,
+            header: 'providerSwitchNoticeGeminiToGeicHeader',
+            body: [
+              'providerSwitchNoticeGeminiToGeic1',
+              'providerSwitchNoticeGeminiToGeic2',
+              'relaunchRequiredGeminiToGeicPriorUserNotice',
+            ],
+          },
+          {
             type: ErrorPanelType.kPendingProviderChangeGeicToOtherGeic,
             header: 'relaunchRequiredGeicToOtherGeicNoticeHeader',
             body: [
@@ -150,7 +163,7 @@ suite('GlicOverlayTest', () => {
           },
         ];
 
-    // Run the three-paragraph case between single-paragraph cases to check
+    // Run the three-paragraph cases between single-paragraph cases to check
     // that unused paragraphs are hidden again.
     for (const {type, header, body} of cases) {
       remote.setOverlayState({error: type});
@@ -170,6 +183,8 @@ suite('GlicOverlayTest', () => {
           assertTrue(paragraph.hidden);
         }
       }
+      assertFalse(getElement('relaunchButton').hidden);
+      assertTrue(getElement('continueButton').hidden);
     }
   });
 
@@ -299,6 +314,7 @@ suite('GlicOverlayTest', () => {
               ErrorPanelType.kProviderSwitchNoticeGeicToGemini,
               ErrorPanelType.kProviderSwitchNoticeGeicToOtherGeic,
               ErrorPanelType.kPendingProviderChangeGeminiToGeic,
+              ErrorPanelType.kPendingProviderChangeGeminiToGeicPriorUser,
               ErrorPanelType.kPendingProviderChangeGeicToGemini,
               ErrorPanelType.kPendingProviderChangeGeicToOtherGeic,
     ]) {

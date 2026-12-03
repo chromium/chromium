@@ -50,6 +50,9 @@ INSTANTIATE_TEST_SUITE_P(
             mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeic,
             "GeminiToGeic"},
         RelaunchPanelVariant{
+            mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
+            "GeminiToGeicPriorUser"},
+        RelaunchPanelVariant{
             mojom::ErrorPanelType::kPendingProviderChangeGeicToGemini,
             "GeicToGemini"},
         RelaunchPanelVariant{

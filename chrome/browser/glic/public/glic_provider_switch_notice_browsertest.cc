@@ -455,7 +455,8 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   EXPECT_OK(WaitForOverlayErrorPanel(
-      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeic, instance));
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
+      instance));
   EXPECT_EQ(instance->host().provider_switch_notice(),
             GlicProviderChange::kNone);
 }

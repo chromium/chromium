@@ -27,7 +27,8 @@ type ProviderChangePanelType =
     ErrorPanelType.kPendingProviderChangeGeicToOtherGeic|
     ErrorPanelType.kProviderSwitchNoticeGeminiToGeic|
     ErrorPanelType.kProviderSwitchNoticeGeicToGemini|
-    ErrorPanelType.kProviderSwitchNoticeGeicToOtherGeic;
+    ErrorPanelType.kProviderSwitchNoticeGeicToOtherGeic|
+    ErrorPanelType.kPendingProviderChangeGeminiToGeicPriorUser;
 
 interface ProviderChangePanel {
   header: string;
@@ -43,6 +44,16 @@ const PROVIDER_CHANGE_PANELS:
       [ErrorPanelType.kPendingProviderChangeGeminiToGeic]: {
         header: 'relaunchRequiredGeminiToGeicNoticeHeader',
         body: ['relaunchRequiredGeminiToGeicNotice'],
+        showContinueButton: false,
+      },
+      // The provider switch notice's copy, followed by a relaunch prompt.
+      [ErrorPanelType.kPendingProviderChangeGeminiToGeicPriorUser]: {
+        header: 'providerSwitchNoticeGeminiToGeicHeader',
+        body: [
+          'providerSwitchNoticeGeminiToGeic1',
+          'providerSwitchNoticeGeminiToGeic2',
+          'relaunchRequiredGeminiToGeicPriorUserNotice',
+        ],
         showContinueButton: false,
       },
       [ErrorPanelType.kPendingProviderChangeGeicToGemini]: {
@@ -231,6 +242,7 @@ export class GlicOverlayElement extends HTMLElement {
         this.showPanel($.locationMismatchPanel);
         break;
       case ErrorPanelType.kPendingProviderChangeGeminiToGeic:
+      case ErrorPanelType.kPendingProviderChangeGeminiToGeicPriorUser:
       case ErrorPanelType.kPendingProviderChangeGeicToGemini:
       case ErrorPanelType.kPendingProviderChangeGeicToOtherGeic:
       case ErrorPanelType.kProviderSwitchNoticeGeminiToGeic:

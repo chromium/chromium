@@ -56,6 +56,7 @@ interface PageElementTypes {
   providerChangeHeadline: HTMLElement;
   providerChangeBody1: HTMLElement;
   providerChangeBody2: HTMLElement;
+  providerChangeBody3: HTMLElement;
   relaunchButton: HTMLButtonElement;
   continueButton: HTMLButtonElement;
 }
@@ -70,27 +71,41 @@ type PanelId = 'loadingPanel'|'guestPanel'|'offlinePanel'|'errorPanel'|
     'unavailablePanel'|'ineligibleAccountPanel'|'disabledByAdminPanel'|
     'signInPanel'|'locationMismatchPanel'|'providerChangePanel';
 
-type ProviderChangeState =
-    WebUiState.kPendingProviderChangeGeminiToGeic|
-    WebUiState.kProviderSwitchNoticeGeicToGemini;
+// The panels this page can show in #providerChangePanel. Both Gemini to GEiC
+// variants use WebUiState.kPendingProviderChangeGeminiToGeic.
+const enum ProviderChangePanelId {
+  PENDING_GEMINI_TO_GEIC = 0,
+  PENDING_GEMINI_TO_GEIC_PRIOR_USER = 1,
+  NOTICE_GEIC_TO_GEMINI = 2,
+}
 
 interface ProviderChangePanel {
   header: string;
-  // Each entry is shown as a separate paragraph. glic.html has two paragraph
-  // elements (providerChangeBody1-2), so a body has at most two.
+  // Each entry is shown as a separate paragraph. glic.html has three paragraph
+  // elements (providerChangeBody1-3), so a body has at most three.
   body: string[];
   // Whether to show the continue button instead of the relaunch button.
   showContinueButton: boolean;
 }
 
 const PROVIDER_CHANGE_PANELS:
-    Record<ProviderChangeState, ProviderChangePanel> = {
-      [WebUiState.kPendingProviderChangeGeminiToGeic]: {
+    Record<ProviderChangePanelId, ProviderChangePanel> = {
+      [ProviderChangePanelId.PENDING_GEMINI_TO_GEIC]: {
         header: 'relaunchRequiredGeminiToGeicNoticeHeader',
         body: ['relaunchRequiredGeminiToGeicNotice'],
         showContinueButton: false,
       },
-      [WebUiState.kProviderSwitchNoticeGeicToGemini]: {
+      // The provider switch notice's copy, followed by a relaunch prompt.
+      [ProviderChangePanelId.PENDING_GEMINI_TO_GEIC_PRIOR_USER]: {
+        header: 'providerSwitchNoticeGeminiToGeicHeader',
+        body: [
+          'providerSwitchNoticeGeminiToGeic1',
+          'providerSwitchNoticeGeminiToGeic2',
+          'relaunchRequiredGeminiToGeicPriorUserNotice',
+        ],
+        showContinueButton: false,
+      },
+      [ProviderChangePanelId.NOTICE_GEIC_TO_GEMINI]: {
         header: 'providerSwitchNoticeGeicToGeminiHeader',
         body: [
           'providerSwitchNoticeGeicToGemini1',
@@ -165,10 +180,10 @@ export class GlicAppController implements WebviewDelegate {
 
   private profileReadyState: ProfileReadyState|undefined = undefined;
   private profileReadyInitialState = Promise.withResolvers<void>();
-  // Whether the instance that adopted this page was created while a provider
-  // change was pending. Fixed for the page's lifetime, and takes priority over
-  // the profile ready state.
-  private hasPendingProviderChange = false;
+  // The relaunch panel to show, set if the instance that adopted this page was
+  // created while a provider change was pending. Fixed for the page's
+  // lifetime, and takes priority over the profile ready state.
+  private pendingProviderChangePanel?: ProviderChangePanelId;
   // Whether the instance that adopted this page has a provider switch to tell
   // the user about. Cleared when the user continues, and takes priority over
   // the profile ready state until then.
@@ -681,8 +696,7 @@ export class GlicAppController implements WebviewDelegate {
         onEnter:
             () => {
               this.destroyWebview();
-              this.showProviderChangePanel(
-                  WebUiState.kPendingProviderChangeGeminiToGeic);
+              this.showProviderChangePanel(this.pendingProviderChangePanel!);
             },
       },
     ],
@@ -694,7 +708,7 @@ export class GlicAppController implements WebviewDelegate {
             () => {
               this.destroyWebview();
               this.showProviderChangePanel(
-                  WebUiState.kProviderSwitchNoticeGeicToGemini);
+                  ProviderChangePanelId.NOTICE_GEIC_TO_GEMINI);
             },
       },
     ],
@@ -826,7 +840,7 @@ export class GlicAppController implements WebviewDelegate {
     }
     this.trackLoadingStageEnd();
 
-    if (this.hasPendingProviderChange) {
+    if (this.pendingProviderChangePanel !== undefined) {
       this.setState(WebUiState.kPendingProviderChangeGeminiToGeic);
       return;
     }
@@ -1140,9 +1154,12 @@ export class GlicAppController implements WebviewDelegate {
   }
 
   // Called when this page is adopted by an instance that was created while a
-  // provider change was pending.
-  showPendingProviderChange(): void {
-    this.hasPendingProviderChange = true;
+  // provider change was pending. `priorUser` is whether the user had
+  // already used the latched provider.
+  showPendingProviderChange(priorUser: boolean): void {
+    this.pendingProviderChangePanel = priorUser ?
+        ProviderChangePanelId.PENDING_GEMINI_TO_GEIC_PRIOR_USER :
+        ProviderChangePanelId.PENDING_GEMINI_TO_GEIC;
     this.setState(WebUiState.kPendingProviderChangeGeminiToGeic);
   }
 
@@ -1177,12 +1194,13 @@ export class GlicAppController implements WebviewDelegate {
   // Shows the relaunch panel, which is shared by the relaunch prompt and the
   // provider switch notice. Sets the text and both buttons every time, since
   // the panel is reused.
-  private showProviderChangePanel(state: ProviderChangeState): void {
-    const {header, body, showContinueButton} = PROVIDER_CHANGE_PANELS[state];
+  private showProviderChangePanel(id: ProviderChangePanelId): void {
+    const {header, body, showContinueButton} = PROVIDER_CHANGE_PANELS[id];
     $.providerChangeHeadline.textContent = loadTimeData.getString(header);
     const paragraphs = [
       $.providerChangeBody1,
       $.providerChangeBody2,
+      $.providerChangeBody3,
     ];
     paragraphs.forEach((paragraph, i) => {
       const key = body[i];
@@ -1282,7 +1300,8 @@ export class GlicAppController implements WebviewDelegate {
     }
     // The relaunch panel and the provider switch notice take priority over the
     // profile ready state.
-    if (this.hasPendingProviderChange || this.hasProviderSwitchNotice) {
+    if (this.pendingProviderChangePanel !== undefined ||
+        this.hasProviderSwitchNotice) {
       return;
     }
     switch (this.profileReadyState) {

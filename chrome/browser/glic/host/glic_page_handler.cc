@@ -144,7 +144,7 @@ GlicPageHandler::GlicPageHandler(
   if (host_->pending_provider_change() != GlicProviderChange::kNone) {
     CHECK_EQ(host_->pending_provider_change(),
              GlicProviderChange::kGeminiToGeic);
-    page_->ShowPendingProviderChange();
+    page_->ShowPendingProviderChange(host_->onboarded_to_latched_provider());
   } else if (host_->provider_switch_notice() != GlicProviderChange::kNone) {
     // For the same reason, the only possible notice is GEiC to Gemini.
     CHECK_EQ(host_->provider_switch_notice(),

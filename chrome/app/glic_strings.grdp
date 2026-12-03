@@ -147,12 +147,6 @@
   <message name="IDS_GLIC_RELAUNCH_REQUIRED_GEIC_TO_GEMINI_BODY_1" desc="First paragraph of the body text on the notice shown in the Gemini Enterprise side panel when an administrator has turned off Gemini Enterprise but still allows Gemini in Chrome, and Chrome must be relaunched to switch to Gemini in Chrome. Explains why Gemini Enterprise is unavailable.">
     Gemini Enterprise in Chrome isn't available due to your organization's policies.
   </message>
-  <message name="IDS_GLIC_RELAUNCH_REQUIRED_GEIC_TO_GEMINI_BODY_2" desc="Second paragraph of the body text on the notice shown in the Gemini Enterprise side panel when an administrator has turned off Gemini Enterprise but still allows Gemini in Chrome. Explains what changes after switching to Gemini in Chrome.">
-    You can continue using Gemini in Chrome, but it will no longer find or reference info managed by your organization. Your chat history won't transfer over.
-  </message>
-  <message name="IDS_GLIC_RELAUNCH_REQUIRED_GEIC_TO_GEMINI_BODY_3" desc="Third paragraph of the body text on the notice shown in the Gemini Enterprise side panel when an administrator has turned off Gemini Enterprise but still allows Gemini in Chrome. Shown above a 'Relaunch Chrome' button.">
-    Switching requires relaunching Chrome.
-  </message>
   <message name="IDS_GLIC_RELAUNCH_REQUIRED_GEIC_TO_OTHER_GEIC_HEADER" desc="Headline on the notice shown in the Gemini Enterprise side panel when an administrator has changed the Gemini Enterprise configuration and Chrome must be relaunched to apply the change.">
     Relaunch to continue browsing with Gemini
   </message>
@@ -162,13 +156,13 @@
   <message name="IDS_GLIC_RELAUNCH_REQUIRED_GEIC_TO_OTHER_GEIC_BODY_2" desc="Second paragraph of the body text on the notice shown in the Gemini Enterprise side panel when an administrator has changed the Gemini Enterprise configuration and Chrome must be relaunched to apply the change. Shown above a 'Relaunch Chrome' button.">
     Your chat history or settings might be affected.
   </message>
-  <message name="IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEMINI_TO_GEIC_HEADER" desc="Headline on the notice shown in the Gemini side panel after an administrator configured Gemini Enterprise and Chrome switched to it.">
+  <message name="IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEMINI_TO_GEIC_HEADER" desc="Headline on the notice shown in the Gemini side panel after an administrator configured Gemini Enterprise and Chrome switched to it. Also shown, above a 'Relaunch Chrome' button, when an administrator configures Gemini Enterprise during a session for a prior user of Gemini in Chrome.">
     Welcome to Gemini Enterprise in Chrome
   </message>
-  <message name="IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEMINI_TO_GEIC_BODY_1" desc="First paragraph of the body text on the notice shown in the Gemini side panel after an administrator configured Gemini Enterprise and Chrome switched to it. Explains how Gemini Enterprise works.">
+  <message name="IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEMINI_TO_GEIC_BODY_1" desc="First paragraph of the body text on the notice shown in the Gemini side panel after an administrator configured Gemini Enterprise and Chrome switched to it. Also shown, above a 'Relaunch Chrome' button, when an administrator configures Gemini Enterprise during a session for a prior user of Gemini in Chrome. Explains how Gemini Enterprise works.">
     You can now browse with Gemini that's built for work. It can find info or provide answers grounded in your organization's files and services.
   </message>
-  <message name="IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEMINI_TO_GEIC_BODY_2" desc="Second paragraph of the body text on the notice shown in the Gemini side panel after an administrator configured Gemini Enterprise and Chrome switched to it. Explains that prior chat history does not transfer.">
+  <message name="IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEMINI_TO_GEIC_BODY_2" desc="Second paragraph of the body text on the notice shown in the Gemini side panel after an administrator configured Gemini Enterprise and Chrome switched to it. Also shown, above a 'Relaunch Chrome' button, when an administrator configures Gemini Enterprise during a session for a prior user of Gemini in Chrome. Explains that prior chat history does not transfer.">
     Your chat history won't transfer over.
   </message>
   <message name="IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEIC_TO_GEMINI_HEADER" desc="Headline on the notice shown in the Gemini side panel after an administrator turned off Gemini Enterprise and Chrome switched to Gemini in Chrome.">
@@ -189,7 +183,6 @@
   <message name="IDS_GLIC_PROVIDER_SWITCH_NOTICE_ACTION_BUTTON" desc="Button label on the notice shown in the Gemini side panel after Chrome switched provider for the user. Dismisses the notice and loads the new provider.">
     Continue
   </message>
-  <!-- TODO(crbug.com/589830109): Pre-landed for M160 translation freeze; to be wired in follow-up CLs. The preceding paragraphs for these notices reuse IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEMINI_TO_GEIC_BODY_{1,2} and IDS_GLIC_RELAUNCH_REQUIRED_GEIC_TO_GEMINI_BODY_1. -->
   <message name="IDS_GLIC_RELAUNCH_REQUIRED_PROVIDER_SWITCH_GEMINI_TO_GEIC_BODY_3" desc="Third paragraph of the body text on the notice shown in the Gemini side panel when a Gemini in Chrome user is switched to Gemini Enterprise in Chrome by their administrator during a session and Chrome must be relaunched to apply the transition. Shown above a 'Relaunch Chrome' button.">
     Relaunch Chrome to start browsing with Gemini Enterprise.
   </message>
@@ -199,6 +192,7 @@
   <message name="IDS_GLIC_RELAUNCH_REQUIRED_PROVIDER_SWITCH_GEIC_TO_GEMINI_BODY_3" desc="Third paragraph of the body text on the notice shown in the Gemini Enterprise side panel above a 'Relaunch Chrome' button when an administrator disables Gemini Enterprise while still allowing Gemini in Chrome during an active session. Prompts the user to relaunch Chrome.">
     Relaunch Chrome to continue browsing with Gemini.
   </message>
+  <!-- TODO(crbug.com/592254672): Pre-landed for M160 translation freeze; to be wired in follow-up CLs. -->
   <message name="IDS_GLIC_PROVIDER_SWITCH_CHOICE_GEIC_AVAILABLE_HEADER" desc="Headline on the prompt shown in the Gemini side panel when the administrator of a managed browser has enabled Gemini Enterprise in Chrome and the user can choose whether to switch to it.">
     Gemini Enterprise in Chrome now available
   </message>

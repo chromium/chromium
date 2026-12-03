@@ -26,6 +26,7 @@
 #include "chrome/browser/glic/public/glic_provider_latch.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
+#include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
@@ -129,6 +130,8 @@ class GlicProviderChangeBrowserTestBase : public GlicBrowserTest {
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
+// Test profiles have completed the Gemini FRE, so the user has already used
+// Gemini in Chrome.
 class GlicProviderChangeFromGeminiBrowserTest
     : public GlicProviderChangeBrowserTestBase {
  public:
@@ -281,7 +284,8 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   EXPECT_EQ(warmed, instance->host().contents_manager());
   EXPECT_OK(WaitForOverlayErrorPanel(
-      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeic, instance));
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
+      instance));
 }
 
 // An instance created before the provider change keeps the latched provider
@@ -303,9 +307,23 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
   EXPECT_EQ(std::nullopt, GetContentsManager(instance)->error_type());
 }
 
-// A new instance checks for a pending change and shows the relaunch panel.
+// A new instance checks for a pending change and shows the relaunch panel. The
+// user has already used Gemini in Chrome, so it's the prior user variant.
 IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
                        OpeningGlicShowsGeicAddedPanel) {
+  UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  EXPECT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
+      instance));
+}
+
+// A user who hasn't completed the Gemini FRE is new to Gemini in Chrome, and
+// gets the variant that introduces Gemini Enterprise.
+IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
+                       OpeningGlicShowsGeicAddedPanelForNewUser) {
+  SetFRECompletion(profile(), prefs::FreStatus::kNotStarted);
   UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
@@ -320,7 +338,8 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
   UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForOverlayErrorPanel(
-      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeic, instance));
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
+      instance));
   ClientLoadErrorCounter errors(instance->host());
 
   // Toggling GeminiSettings notifies ready state observers twice, ending in
@@ -335,7 +354,8 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
           optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
   ASSERT_EQ(mojom::ProfileReadyState::kReady, ready_state());
   EXPECT_OK(WaitForOverlayErrorPanel(
-      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeic, instance));
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
+      instance));
   // Not reported again.
   EXPECT_EQ(errors.count(), 0);
 }
@@ -347,7 +367,8 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
   UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForOverlayErrorPanel(
-      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeic, instance));
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
+      instance));
 
   // Consumer Gemini disabled by admin is a profile error for the latched
   // provider, but the relaunch panel stays.
@@ -357,7 +378,8 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
           optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
   ASSERT_EQ(mojom::ProfileReadyState::kDisabledByAdmin, ready_state());
   EXPECT_OK(WaitForOverlayErrorPanel(
-      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeic, instance));
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicPriorUser,
+      instance));
 }
 
 IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeicBrowserTest,

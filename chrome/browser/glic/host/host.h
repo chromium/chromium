@@ -267,6 +267,13 @@ class Host : public GlicSharingManagerProvider {
     return pending_provider_change_;
   }
 
+  // Whether the user had completed the FRE of the latched provider when this
+  // host was created, i.e. had already used it. Fixed like
+  // `pending_provider_change()`.
+  bool onboarded_to_latched_provider() const {
+    return onboarded_to_latched_provider_;
+  }
+
   // The provider switch to tell the user about in this host, or `kNone`. Set
   // when the host is created, unless a provider change is pending, and cleared
   // once the user acknowledges it, in this or another instance.
@@ -583,6 +590,7 @@ class Host : public GlicSharingManagerProvider {
   raw_ptr<Profile> profile_;
 
   const GlicProviderChange pending_provider_change_;
+  const bool onboarded_to_latched_provider_;
 
   GlicProviderChange provider_switch_notice_;
   // Watches the known provider while `provider_switch_notice_` is set.

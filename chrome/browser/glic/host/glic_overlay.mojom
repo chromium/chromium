@@ -19,6 +19,7 @@ enum ErrorPanelType {
   kProviderSwitchNoticeGeminiToGeic = 11,
   kProviderSwitchNoticeGeicToGemini = 12,
   kProviderSwitchNoticeGeicToOtherGeic = 13,
+  kPendingProviderChangeGeminiToGeicPriorUser = 14,
 };
 
 enum LoadingStyle {
