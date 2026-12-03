@@ -290,17 +290,15 @@ static const char* kInterstitialWaitingContent = "Waiting for permission";
   policy_test_utils::SetPolicy(static_cast<int>(BrowserSigninMode::kDisabled),
                                policy::key::kBrowserSignin);
 
-  // Make sure the UI has settled and the last changes are taken into account.
-  GREYWaitForAppToIdle(@"App failed to idle");
-
   NSString* continueLabel =
       l10n_util::GetNSString(IDS_IOS_ENTERPRISE_SIGNED_OUT_CONTINUE);
-  [[EarlGrey
-      selectElementWithMatcher:grey_allOf(
-                                   grey_accessibilityLabel(continueLabel),
-                                   grey_accessibilityTrait(
-                                       UIAccessibilityTraitButton),
-                                   nil)] performAction:grey_tap()];
+  id<GREYMatcher> continueButtonMatcher =
+      grey_allOf(grey_accessibilityLabel(continueLabel),
+                 grey_accessibilityTrait(UIAccessibilityTraitButton), nil);
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:continueButtonMatcher];
+  [[EarlGrey selectElementWithMatcher:continueButtonMatcher]
+      performAction:grey_tap()];
 
   [SigninEarlGrey verifySignedOut];
   [PolicyAppInterface clearPolicies];
