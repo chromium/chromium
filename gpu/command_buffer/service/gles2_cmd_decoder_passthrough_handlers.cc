@@ -2,9 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "gpu/command_buffer/service/gles2_cmd_decoder_passthrough.h"
-
+#include "base/debug/dump_without_crashing.h"
 #include "gpu/command_buffer/common/discardable_handle.h"
+#include "gpu/command_buffer/service/gles2_cmd_decoder_passthrough.h"
 #include "gpu/command_buffer/service/multi_draw_manager.h"
 
 namespace gpu {
@@ -1022,6 +1022,9 @@ error::Error GLES2DecoderPassthroughImpl::HandleReadPixels(
     error = DoReadPixelsAsync(
         x, y, width, height, format, type, bufsize, &length, &columns, &rows,
         pixels_shm_id, pixels_shm_offset, result_shm_id, result_shm_offset);
+    // Verify if async ReadPixels is ever reached in the wild before removing
+    // it.
+    base::debug::DumpWithoutCrashing();
   } else {
     error = DoReadPixels(x, y, width, height, format, type, bufsize, &length,
                          &columns, &rows, pixels, &success);
