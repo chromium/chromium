@@ -2549,12 +2549,12 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
-external/wpt/compat/webkit-text-stroke-colr-foreground-color-001.html [ Failure ]
-external/wpt/compat/webkit-text-stroke-colr-foreground-color-002.html [ Failure ]
-external/wpt/compat/webkit-text-stroke-colr-foreground-color-006.html [ Failure ]
-external/wpt/compat/webkit-text-stroke-colr-foreground-color-007.html [ Failure ]
-external/wpt/css/css-fonts/colr-foreground-color-alpha-001.html [ Failure ]
-external/wpt/css/css-fonts/colr-foreground-color-alpha-002.html [ Failure ]
+crbug.com/592980372 external/wpt/compat/webkit-text-stroke-colr-foreground-color-001.html [ Failure ]
+crbug.com/592980372 external/wpt/compat/webkit-text-stroke-colr-foreground-color-002.html [ Failure ]
+crbug.com/592980372 external/wpt/compat/webkit-text-stroke-colr-foreground-color-006.html [ Failure ]
+crbug.com/592980372 external/wpt/compat/webkit-text-stroke-colr-foreground-color-007.html [ Failure ]
+crbug.com/592981520 external/wpt/css/css-fonts/colr-foreground-color-alpha-001.html [ Failure ]
+crbug.com/592981520 external/wpt/css/css-fonts/colr-foreground-color-alpha-002.html [ Failure ]
 crbug.com/592711749 external/wpt/css/css-align/abspos/justify-self-static-position-parent-not-containing-block.html [ Failure ]
 crbug.com/592733898 external/wpt/css/css-anchor-position/position-visibility-anchor-valid.tentative.html [ Failure ]
 crbug.com/592699903 external/wpt/css/css-grid/firefox-bug-1881495.html [ Failure ]
