@@ -236,6 +236,7 @@ source_set("impl") {
       "//components/security_state/content",
       "//components/services/app_service",
       "//components/tabs:public",
+      "//services/network/public/mojom:mojom_web_sandbox_flags",
       "//ui/native_window_tracker",
     ]
     if (is_chromeos) {
@@ -363,6 +364,7 @@ source_set("browser_tests") {
     "//components/webapps/browser",
     "//components/webapps/common",
     "//components/webapps/isolated_web_apps/test_support",
+    "//services/network/public/mojom:mojom_web_sandbox_flags",
     "//ui/base/clipboard:clipboard_test_support",
     "//ui/native_theme:test_support",
   ]

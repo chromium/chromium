@@ -452,6 +452,14 @@ ThrottleCheckResult ChromeOsReimplNavigationCapturingThrottle::HandleRequest() {
     return content::NavigationThrottle::PROCEED;
   }
 
+  // Do not move a navigation out of a frame that inherits sandbox flags, for
+  // example a popup from a sandboxed iframe. An app launch would load the URL
+  // in an unsandboxed app container and close the sandboxed contents.
+  // `NavigationCapturingProcess` does not capture these navigations either.
+  if (web_app::HasInheritedSandboxFlags(*handle)) {
+    return content::NavigationThrottle::PROCEED;
+  }
+
   const GURL& url = handle->GetURL();
   if (!url.is_valid()) {
     DVLOG(1) << "Unexpected URL: " << url << ", opening in Chrome.";

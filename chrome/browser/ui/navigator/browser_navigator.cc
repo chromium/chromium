@@ -242,8 +242,10 @@ bool AdjustNavigateParamsForURL(NavigateParams* params) {
   }
 
   // Clicking a link to the home tab in a tabbed web app should always open the
-  // link in the home tab.
-  if (web_app::IsHomeTabUrl(params->browser, params->url)) {
+  // link in the home tab, unless the target browsing context inherits sandbox
+  // flags.
+  if (web_app::IsHomeTabUrl(params->browser, params->url) &&
+      !web_app::HasInheritedSandboxFlags(*params)) {
     params->browser->GetTabStripModel()->ActivateTabAt(0);
     // If the navigation URL is the same as the current home tab URL, skip the
     // navigation.

@@ -13,6 +13,9 @@ namespace apps::features {
 
 BASE_FEATURE(kUpdateAppStringsOnSettings, base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kPwaNavigationCapturingRespectSandboxFlags,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kPwaNavigationCapturingTestingOverride,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

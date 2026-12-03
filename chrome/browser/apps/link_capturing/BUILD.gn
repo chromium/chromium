@@ -169,6 +169,7 @@ source_set("app_service_browser_tests") {
       "//content/test:test_support",
       "//net",
       "//net:test_support",
+      "//services/network/public/mojom:mojom_web_sandbox_flags",
       "//testing/gmock",
       "//testing/gtest",
       "//third_party/blink/public/common:headers",

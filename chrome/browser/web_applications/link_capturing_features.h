@@ -17,6 +17,11 @@ namespace apps::features {
 // existing app tab.
 BASE_DECLARE_FEATURE(kUpdateAppStringsOnSettings);
 
+// Kill switch, enabled by default. When enabled, navigation capturing and
+// tabbed web app home-tab routing do not re-target navigations whose target
+// frame inherits sandbox flags into unsandboxed app containers.
+BASE_DECLARE_FEATURE(kPwaNavigationCapturingRespectSandboxFlags);
+
 // Flag that is used to override the "original" behavior from chrome://flags for
 // testing. Requires the `kPwaNavigationCapturing` flag to NOT be explicitly
 // disabled to work.

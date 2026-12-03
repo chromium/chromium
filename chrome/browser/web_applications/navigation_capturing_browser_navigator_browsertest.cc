@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/strings/strcat.h"
@@ -43,7 +45,9 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/hit_test_region_observer.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/manifest/manifest_launch_handler.mojom-shared.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -1491,6 +1495,84 @@ IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,
   EXPECT_EQ(false, EvalJs(app_contents, "window.activationPromise",
                           content::EXECUTE_SCRIPT_NO_USER_GESTURE)
                        .ExtractBool());
+}
+
+void ClickTargetBlankLinkInSandboxedIframe(
+    content::WebContents* host_contents,
+    std::string_view sandbox_attribute,
+    const GURL& target_url,
+    std::string_view rel_attribute = "") {
+  constexpr char kInsertIframeJs[] = R"js(
+    (() => {
+      const existing = document.getElementById('sandbox_iframe');
+      if (existing) {
+        existing.remove();
+      }
+      const iframe = document.createElement('iframe');
+      iframe.id = 'sandbox_iframe';
+      iframe.sandbox = $1;
+      iframe.style =
+          'position: fixed; top: 0; left: 0; width: 200px; height: 200px;';
+      const rel = $3 ? ' rel="' + $3 + '"' : '';
+      iframe.srcdoc = '<a href="' + $2 + '" target="_blank"' + rel +
+          ' style="position: fixed; inset: 0; display: block;">open</a>';
+      return new Promise(resolve => {
+        iframe.onload = () => resolve(true);
+        document.body.appendChild(iframe);
+      });
+    })();
+  )js";
+  ASSERT_EQ(true, content::EvalJs(
+                      host_contents,
+                      content::JsReplace(kInsertIframeJs, sandbox_attribute,
+                                         target_url.spec(), rel_attribute)));
+  content::RenderFrameHost* child_frame =
+      content::ChildFrameAt(host_contents->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(child_frame);
+  content::WaitForHitTestData(child_frame);
+  content::SimulateMouseClickOrTapElementWithId(host_contents,
+                                                "sandbox_iframe");
+}
+
+IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,
+                       SandboxedIframeDoesNotNavigateExistingAppWindow) {
+  const webapps::AppId app_id =
+      InstallWebAppInNewTabAndClose(browser(), GetNavigateExistingUrl());
+  BrowserWindowInterface* app_browser = LaunchWebAppBrowser(app_id);
+  ASSERT_TRUE(app_browser);
+  content::WebContents* app_contents =
+      app_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(app_contents);
+  ASSERT_EQ(GetNavigateExistingUrl(), app_contents->GetLastCommittedURL());
+
+  const GURL host_url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), host_url));
+  content::WebContents* host_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(host_contents);
+
+  // A link in an iframe with sandbox="allow-popups" (without
+  // allow-popups-to-escape-sandbox) must not navigate the open app window and
+  // must keep the popup sandboxed.
+  ui_test_utils::UrlLoadObserver url_observer(GetNavigateExistingSecondUrl());
+  ASSERT_NO_FATAL_FAILURE(ClickTargetBlankLinkInSandboxedIframe(
+      host_contents, "allow-popups", GetNavigateExistingSecondUrl()));
+  url_observer.Wait();
+  content::WebContents* loaded_contents = url_observer.web_contents();
+  ASSERT_TRUE(loaded_contents);
+
+  EXPECT_NE(loaded_contents, app_contents);
+  EXPECT_EQ(GetNavigateExistingUrl(), app_contents->GetLastCommittedURL());
+  EXPECT_NE(
+      browser()->GetTabStripModel()->GetIndexOfWebContents(loaded_contents),
+      TabStripModel::kNoTab);
+  EXPECT_TRUE(loaded_contents->GetPrimaryMainFrame()->IsSandboxed(
+      network::mojom::WebSandboxFlags::kOrigin));
+  EXPECT_TRUE(loaded_contents->GetPrimaryMainFrame()->IsSandboxed(
+      network::mojom::WebSandboxFlags::kScripts));
+  EXPECT_TRUE(loaded_contents->GetPrimaryMainFrame()
+                  ->GetLastCommittedOrigin()
+                  .opaque());
 }
 
 }  // namespace

@@ -14,6 +14,7 @@
 #include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
@@ -26,8 +27,10 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
@@ -375,6 +378,58 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_THAT(headers, HasSubstr("sec-fetch-site: cross-site"));
   EXPECT_THAT(headers, HasSubstr("samesite_lax=1"));
   EXPECT_THAT(headers, Not(HasSubstr("samesite_strict=1")));
+}
+
+// Tests that a target="_blank" link from a sandboxed iframe to the ChromeOS
+// experiment scope does not launch the app. The popup must keep its sandbox
+// in a browser tab, and must not be closed for an unsandboxed app window.
+IN_PROC_BROWSER_TEST_F(ChromeOsReimplNavigationCapturingThrottleBrowserTest,
+                       SandboxedIframePopupDoesNotLaunchExperimentApp) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), AttackerUrl()));
+  content::WebContents* host_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_EQ(true,
+            content::EvalJs(host_contents, content::JsReplace(R"js(
+    new Promise(resolve => {
+      const iframe = document.createElement('iframe');
+      iframe.id = 'sandbox_iframe';
+      iframe.sandbox = 'allow-popups';
+      iframe.style =
+          'position: fixed; top: 0; left: 0; width: 200px; height: 200px;';
+      iframe.srcdoc = '<a href="' + $1 + '" target="_blank" ' +
+          'style="position: fixed; inset: 0; display: block;">open</a>';
+      iframe.onload = () => resolve(true);
+      document.body.appendChild(iframe);
+    });
+  )js",
+                                                              TargetUrl())));
+  content::RenderFrameHost* sandbox_subframe =
+      content::ChildFrameAt(host_contents->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(sandbox_subframe);
+  content::WaitForHitTestData(sandbox_subframe);
+
+  const size_t initial_browser_count =
+      GlobalBrowserCollection::GetInstance()->GetSize();
+  const int initial_tab_count = browser()->GetTabStripModel()->count();
+
+  content::TestNavigationObserver nav_observer(TargetUrl());
+  nav_observer.StartWatchingNewWebContents();
+  content::SimulateMouseClickOrTapElementWithId(host_contents,
+                                                "sandbox_iframe");
+  nav_observer.Wait();
+  ASSERT_TRUE(nav_observer.last_navigation_succeeded());
+
+  EXPECT_EQ(initial_browser_count,
+            GlobalBrowserCollection::GetInstance()->GetSize());
+  EXPECT_EQ(initial_tab_count + 1, browser()->GetTabStripModel()->count());
+  content::WebContents* popup_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_NE(popup_contents, host_contents);
+  EXPECT_EQ(TargetUrl(), popup_contents->GetLastCommittedURL());
+  EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()->IsSandboxed(
+      network::mojom::WebSandboxFlags::kOrigin));
+  EXPECT_TRUE(
+      popup_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin().opaque());
 }
 
 }  // namespace

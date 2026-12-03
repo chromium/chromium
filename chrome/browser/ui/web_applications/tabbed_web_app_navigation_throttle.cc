@@ -11,6 +11,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
+#include "chrome/browser/ui/web_applications/navigation_capturing_process.h"
 #include "chrome/browser/ui/web_applications/web_app_launch_utils.h"
 #include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
@@ -160,6 +161,13 @@ void TabbedWebAppNavigationThrottle::MaybeCreateAndAdd(
 
 content::NavigationThrottle::ThrottleCheckResult
 TabbedWebAppNavigationThrottle::WillStartRequest() {
+  // `FocusHomeTab()` and `OpenInNewTab()` load the URL in another tab, which
+  // does not keep the sandbox flags of this frame. Keep sandboxed navigations
+  // in their frame.
+  if (HasInheritedSandboxFlags(*navigation_handle())) {
+    return content::NavigationThrottle::PROCEED;
+  }
+
   content::WebContents* web_contents = navigation_handle()->GetWebContents();
   tabs::TabInterface* tab = tabs::TabInterface::GetFromContents(web_contents);
   CHECK(tab);

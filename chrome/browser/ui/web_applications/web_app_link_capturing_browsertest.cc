@@ -44,6 +44,7 @@
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom-shared.h"
@@ -421,6 +422,66 @@ IN_PROC_BROWSER_TEST_P(WebAppLinkCapturingBrowserTest,
   BrowserWindowInterface* app_browser = browser_created_observer.Wait();
   EXPECT_NE(browser(), app_browser);
   EXPECT_TRUE(AppBrowserController::IsForWebApp(app_browser, app_id));
+}
+
+// Tests that links opened from a sandboxed iframe without
+// `allow-popups-to-escape-sandbox` are not captured into an app window and
+// retain their inherited sandbox flags. The app has no open window, so this
+// covers the "not captured" behavior only. The sandbox escape cases (existing
+// app window, home tab, redirect) are in
+// navigation_capturing_browser_navigator_browsertest.cc.
+IN_PROC_BROWSER_TEST_P(WebAppLinkCapturingBrowserTest,
+                       SandboxedIframeWithoutEscapeDoesNotCapture) {
+  const auto [app_id, in_scope_1, _, scope] =
+      InstallTestApp("/web_apps/basic.html");
+  if (!LinkCapturingEnabledByDefault()) {
+    ASSERT_EQ(apps::test::EnableLinkCapturingByUser(profile(), app_id),
+              base::ok());
+  }
+
+  constexpr char kIframeCaptureJs[] = R"js(
+    (() => {
+      let i = document.createElement("iframe");
+      i.id = 'iframe';
+      i.sandbox = "allow-popups";
+      i.srcdoc = `<a href="$1"
+          target="_blank"
+          style="position: absolute; top: 0; left: 0; bottom: 0; right: 0;">
+        </a>`;
+      document.body.appendChild(i);
+    })();
+  )js";
+
+  GURL url = embedded_test_server()->GetURL("/title1.html");
+  NavigateSelf(browser(), url);
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  content::TestNavigationObserver observer(web_contents);
+  ASSERT_TRUE(content::ExecJs(
+      web_contents,
+      base::ReplaceStringPlaceholders(kIframeCaptureJs, {in_scope_1.spec()},
+                                      /*offsets=*/nullptr)));
+  observer.Wait();
+  RenderFrameHost* child_frame =
+      ChildFrameAt(web_contents->GetPrimaryMainFrame(), 0);
+  ASSERT_NE(nullptr, child_frame);
+  content::WaitForHitTestData(child_frame);
+
+  apps::test::NavigationCommittedForUrlObserver commit_observer(in_scope_1);
+  content::SimulateMouseClickOrTapElementWithId(web_contents, "iframe");
+  commit_observer.Wait();
+
+  content::WebContents* popup_contents = commit_observer.web_contents();
+  ASSERT_NE(nullptr, popup_contents);
+  EXPECT_NE(
+      TabStripModel::kNoTab,
+      browser()->GetTabStripModel()->GetIndexOfWebContents(popup_contents));
+  EXPECT_TRUE(
+      popup_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin().opaque());
+  EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()->IsSandboxed(
+      network::mojom::WebSandboxFlags::kOrigin));
+  EXPECT_TRUE(popup_contents->GetPrimaryMainFrame()->IsSandboxed(
+      network::mojom::WebSandboxFlags::kScripts));
 }
 
 IN_PROC_BROWSER_TEST_P(WebAppLinkCapturingBrowserTest,

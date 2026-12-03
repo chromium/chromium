@@ -54,11 +54,13 @@
 #include "components/services/app_service/public/cpp/app_launch_params.h"
 #include "components/services/app_service/public/cpp/app_launch_util.h"
 #include "components/webapps/browser/navigation_capturing_log.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom-shared.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
@@ -326,7 +328,41 @@ bool IsCrossIwaNavigation(
   return false;
 }
 
+content::RenderFrameHost* GetMainFrameToInsert(const NavigateParams& params) {
+  return params.contents_to_insert
+             ? params.contents_to_insert->GetPrimaryMainFrame()
+             : nullptr;
+}
+
 }  // namespace
+
+bool HasInheritedSandboxFlags(const NavigateParams& params) {
+  if (!base::FeatureList::IsEnabled(
+          apps::features::kPwaNavigationCapturingRespectSandboxFlags)) {
+    return false;
+  }
+  content::RenderFrameHost* main_frame = GetMainFrameToInsert(params);
+  if (content::RenderFrameHost* opener = GetOpener(params)) {
+    // With an opener, the new contents clone the opener's CSP, which can have
+    // `allow-popups-to-escape-sandbox`. Thus check only the propagating flag.
+    // A deferred popup keeps that flag on `main_frame` if the opener changed.
+    constexpr network::mojom::WebSandboxFlags kPropagates =
+        network::mojom::WebSandboxFlags::kPropagatesToAuxiliaryBrowsingContexts;
+    return opener->IsSandboxed(kPropagates) ||
+           (main_frame && main_frame->IsSandboxed(kPropagates));
+  }
+  // A noopener popup gets empty policies, so its flags come only from the
+  // sandbox that the opener frame propagates.
+  return main_frame &&
+         main_frame->IsSandboxed(network::mojom::WebSandboxFlags::kAll);
+}
+
+bool HasInheritedSandboxFlags(content::NavigationHandle& handle) {
+  return handle.SandboxFlagsInherited() !=
+             network::mojom::WebSandboxFlags::kNone &&
+         base::FeatureList::IsEnabled(
+             apps::features::kPwaNavigationCapturingRespectSandboxFlags);
+}
 
 NavigationCapturingOverride::~NavigationCapturingOverride() = default;
 
@@ -676,6 +712,13 @@ NavigationCapturingProcess::GetInitialNavigationParamsOverride(
     return CapturingDisabled();
   }
 
+  // Do not capture navigations whose target frame inherits sandbox flags, as
+  // replacing the target WebContents or opening an app container would drop
+  // those restrictions.
+  if (HasInheritedSandboxFlags(params)) {
+    return CapturingDisabled();
+  }
+
   // Ensure that we proceed for a `first_navigation_app_display_mode_` to be
   // navigation captured only for the use-cases that are supported.
   if (first_navigation_app_display_mode_) {
@@ -971,6 +1014,23 @@ NavigationCapturingProcess::HandleIsolatedWebAppNavigation(
 
   if (capturing_disabled) {
     return CapturingDisabled();
+  }
+
+  // Cancel the navigation if the new contents inherit sandbox flags:
+  // - These contents can never load the app. Isolated Web Apps always send
+  //   `Cross-Origin-Opener-Policy: same-origin`, and content blocks a
+  //   navigation to a COOP document in a frame with inherited sandbox flags
+  //   (`kCoopSandboxedIFrameCannotNavigateToCoopPage`). A new app window or
+  //   tab would only show an error page.
+  // - Focus-existing and navigate-existing drop the new contents and send
+  //   launch params with the URL to the existing, unsandboxed app window.
+  //   Launch params must not reach the app for a sandboxed initiator.
+  // Popups do not get here: `kNewPopup` disables capturing above and keeps the
+  // contents in an app popup. Scope-extended https URLs do not get here either:
+  // `GetInitialNavigationParamsOverride()` handles them.
+  if (HasInheritedSandboxFlags(params)) {
+    return CancelInitialNavigation(
+        NavigationCapturingInitialResult::kNavigationCanceled);
   }
 
   if (ui::PageTransitionCoreTypeIs(params.transition,
