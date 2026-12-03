@@ -28,6 +28,8 @@ source_set("wayland") {
     "common/wayland.h",
     "common/wayland_object.cc",
     "common/wayland_object.h",
+    "common/wayland_switches.cc",
+    "common/wayland_switches.h",
     "common/wayland_util.cc",
     "common/wayland_util.h",
     "gpu/gl_surface_egl_readback_wayland.cc",
