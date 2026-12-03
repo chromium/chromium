@@ -790,6 +790,9 @@ public class CustomTabsConnection {
             final @Nullable Bundle extras,
             final @Nullable List<Bundle> otherLikelyBundles) {
         ThreadUtils.assertOnUiThread();
+        // mWarmupTasks may have been canceled by onHandledIntent() before browser initialization
+        // ran, so drop this speculative task if full browser initialization has not completed.
+        if (!ChromeBrowserInitializer.getInstance().isFullBrowserInitialized()) return;
         try (TraceEvent e = TraceEvent.scoped("CustomTabsConnection.mayLaunchUrlOnUiThread")) {
             enableExperimentIdsIfNecessary(extras);
 

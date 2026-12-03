@@ -172,6 +172,7 @@ public class CustomTabsConnectionUnitTest {
     public void tearDown() {
         CustomTabsConnection.sSkipTabPrewarmingForTesting = false;
         ChromeOriginVerifier.clearCachedVerificationsForTesting();
+        RequestThrottler.purgeAllEntriesForTesting();
         ShadowBinder.reset();
         SessionDataHolder.getInstance().removeActiveHandler(mSessionHandler);
     }
@@ -1369,6 +1370,30 @@ public class CustomTabsConnectionUnitTest {
         assertNull(
                 mConnection.mClientManager.getPostMessageOriginForSessionForTesting(
                         SessionHolder.of(ownerToken4)));
+    }
+
+    @Test
+    public void testMayLaunchUrlAfterOnHandledIntentCancelsWarmup() {
+        initSession();
+        ShadowBinder.setCallingUid(Process.myUid());
+
+        ChromeBrowserInitializer mockInitializer = mock(ChromeBrowserInitializer.class);
+        when(mockInitializer.isFullBrowserInitialized()).thenReturn(false);
+        ChromeBrowserInitializer.setForTesting(mockInitializer);
+        ProfileManager.resetForTesting();
+        assertFalse(ProfileManager.isInitialized());
+
+        Uri url = Uri.parse("https://www.example.com");
+        assertTrue(
+                mConnection.mayLaunchUrl(
+                        mSession, url, /* extras= */ null, /* otherLikelyBundles= */ null));
+
+        // Cancel mWarmupTasks before the UI looper drains them.
+        mConnection.onHandledIntent(mSessionHolder, new Intent(Intent.ACTION_VIEW, url));
+
+        shadowOf(getMainLooper()).idle();
+
+        verify(mockInitializer, never()).handleSynchronousStartupWithGpuWarmUp();
     }
 
     private void registerPendingSessionWithBindablePostMessage(
