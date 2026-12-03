@@ -18254,27 +18254,6 @@
             ]
         }
     ],
-    "SafeBrowsingLocalListsUseSBv5": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "chromeos",
-                "ios",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "SafeBrowsingLocalListsUseSBv5"
-                    ]
-                }
-            ]
-        }
-    ],
     "SafeBrowsingRustDmgParser": [
         {
             "platforms": [
