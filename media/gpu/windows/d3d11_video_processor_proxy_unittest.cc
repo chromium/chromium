@@ -4,7 +4,7 @@
 
 #include "media/gpu/windows/d3d11_video_processor_proxy.h"
 
-#include <random>
+#include <cstdint>
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
@@ -56,13 +56,16 @@ class D3D11VideoProcessorProxyUnittest : public ::testing::Test {
     return base::MakeRefCounted<VideoProcessorProxy>(dev_, ctx_);
   }
 
-  // Pull a random pointer off the stack, rather than relying on nullptrs.
+  // Generate distinct non-null placeholder pointers, rather than relying on
+  // nullptrs. These are only matched by value in mock expectations and are
+  // never dereferenced.
   template <typename T>
   T* CreateGarbagePtr() {
-    int foo;
-    void* local = &foo;
-    return static_cast<T*>(local);
+    next_garbage_addr_ += 0x100;
+    return reinterpret_cast<T*>(next_garbage_addr_);
   }
+
+  uintptr_t next_garbage_addr_ = 0x1000;
 };
 
 // The processor proxy wraps the VideoDevice/VideoContext and stores some of the
