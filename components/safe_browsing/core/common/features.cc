@@ -99,18 +99,18 @@ const base::FeatureParam<std::string> kCsdClipboardCopyApiLoaders{
     &kClientSideDetectionClipboardCopyApi, "Loaders",
     /*default_value=*/
     "curl,wget,invoke-webrequest,iwr,invoke-restmethod,irm,certutil,"
-    "bitsadmin,echo,cat,finger,gc"};
+    "bitsadmin,echo,cat,finger,gc,nslookup"};
 const base::FeatureParam<std::string> kCsdClipboardCopyApiRunners{
     &kClientSideDetectionClipboardCopyApi, "Runners",
     /*default_value=*/
     "powershell,cmd,invoke-expression,iex,bash,python,python3,perl,php,"
-    "conhost,ssh,sftp,wt,zsh,%comspec%,[scriptblock]"};
+    "conhost,ssh,sftp,wt,zsh,%comspec%,[scriptblock],pwsh,rundll32"};
 const base::FeatureParam<std::string> kCsdClipboardCopyApiRemoteRunners{
     &kClientSideDetectionClipboardCopyApi, "RemoteRunners",
     /*default_value=*/"mshta,[scriptblock]"};
 const base::FeatureParam<std::string> kCsdClipboardCopyApiDecoders{
     &kClientSideDetectionClipboardCopyApi, "Decoders",
-    /*default_value=*/"base64,base32,[convert]"};
+    /*default_value=*/"base64,base32,[convert],tr,-encodedcommand,-enc,-ec"};
 const base::FeatureParam<bool> kCSDClipboardCopyApiSuspiciousTokenFilter{
     &kClientSideDetectionClipboardCopyApi, "SuspiciousTokenFilter",
     /*default_value=*/true};

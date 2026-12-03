@@ -2324,6 +2324,26 @@ TEST_F(ClientSideDetectionHostBaseClipboardDataTest, BracedVariableTokens) {
   EXPECT_TRUE(data.is_overall_suspicious());
 }
 
+TEST_F(ClientSideDetectionHostBaseClipboardDataTest, NslookupAndRundll32) {
+  ClipboardExtractedData data =
+      ExtractFromPayload(u"nslookup example.com | tr a b | rundll32");
+  EXPECT_THAT(data.suspicious_tokens(),
+              ::testing::ElementsAre("nslookup", "tr", "rundll32"));
+  EXPECT_TRUE(data.is_first_token_suspicious());
+  EXPECT_TRUE(data.is_last_token_suspicious());
+  EXPECT_EQ(data.urls_size(), 1);
+  EXPECT_TRUE(data.is_overall_suspicious());
+}
+
+TEST_F(ClientSideDetectionHostBaseClipboardDataTest, PwshAndEncodedCommand) {
+  ClipboardExtractedData data = ExtractFromPayload(u"pwsh -enc aGVsbG8=");
+  EXPECT_THAT(data.suspicious_tokens(), ::testing::ElementsAre("pwsh", "-enc"));
+  EXPECT_TRUE(data.is_first_token_suspicious());
+  EXPECT_FALSE(data.is_last_token_suspicious());
+  EXPECT_EQ(data.urls_size(), 0);
+  EXPECT_TRUE(data.is_overall_suspicious());
+}
+
 // Tests for the browser-side visual classification pipeline shared by iOS and
 // (behind kClientSideDetectionCopyFromSurface) content platforms.
 class ClientSideDetectionHostBaseVisualClassificationTest
