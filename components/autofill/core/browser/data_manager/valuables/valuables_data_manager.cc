@@ -47,7 +47,7 @@ ValuablesDataManager::ValuablesDataManager(
 ValuablesDataManager::~ValuablesDataManager() = default;
 
 std::vector<LoyaltyCard> ValuablesDataManager::GetLoyaltyCards() const {
-  if (!IsAutofillPaymentMethodsEnabled()) {
+  if (!IsAutofillLoyaltyCardsAndOffersEnabled()) {
     return {};
   }
   return loyalty_cards_;
@@ -55,7 +55,7 @@ std::vector<LoyaltyCard> ValuablesDataManager::GetLoyaltyCards() const {
 
 std::vector<LoyaltyCard> ValuablesDataManager::GetLoyaltyCardsToSuggest()
     const {
-  if (!IsAutofillPaymentMethodsEnabled()) {
+  if (!IsAutofillLoyaltyCardsAndOffersEnabled()) {
     return {};
   }
   // Compare function used when sorting loyalty cards by merchant name.
@@ -73,7 +73,7 @@ std::vector<LoyaltyCard> ValuablesDataManager::GetLoyaltyCardsToSuggest()
 
 std::optional<LoyaltyCard> ValuablesDataManager::GetLoyaltyCardById(
     const ValuableId& id) const {
-  if (!IsAutofillPaymentMethodsEnabled()) {
+  if (!IsAutofillLoyaltyCardsAndOffersEnabled()) {
     return std::nullopt;
   }
   auto it = std::ranges::find(loyalty_cards_, id, &LoyaltyCard::id);
@@ -107,18 +107,18 @@ const gfx::Image* ValuablesDataManager::GetCachedValuableImageForUrl(
       image_url, AutofillImageFetcherBase::ImageType::kValuableImage);
 }
 
-bool ValuablesDataManager::IsAutofillPaymentMethodsEnabled() const {
+bool ValuablesDataManager::IsAutofillLoyaltyCardsAndOffersEnabled() const {
   if (!pref_service_) {
     return false;
   }
   return !AutofillPolicyService::IsAutofillTypeBlockedByPolicyFromPref(
       *pref_service_, GURL(),
-      AutofillClient::AutofillPolicyDataCategory::kPayments);
+      AutofillPolicyService::GetOffersAndLoyaltyCardsPolicyDataCategory());
 }
 
 base::optional_ref<LoyaltyCard> ValuablesDataManager::GetMutableLoyaltyCardById(
     const ValuableId& id) {
-  if (!IsAutofillPaymentMethodsEnabled()) {
+  if (!IsAutofillLoyaltyCardsAndOffersEnabled()) {
     return std::nullopt;
   }
   auto it = std::ranges::find(loyalty_cards_, id, &LoyaltyCard::id);

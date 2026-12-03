@@ -337,6 +337,15 @@ AutofillPolicyService::GetAutofillPolicyDataCategoriesForType(
   return categories;
 }
 
+// static
+AutofillClient::AutofillPolicyDataCategory
+AutofillPolicyService::GetOffersAndLoyaltyCardsPolicyDataCategory() {
+  return base::FeatureList::IsEnabled(
+             features::kAutofillEnableOffersAndLoyaltyCardsSettings)
+             ? AutofillClient::AutofillPolicyDataCategory::kDealsAndRewards
+             : AutofillClient::AutofillPolicyDataCategory::kPayments;
+}
+
 void AutofillPolicyService::OnAutofillPolicyChanged() {
   blocked_patterns_cache_.clear();
   const base::ListValue& blocked_list =

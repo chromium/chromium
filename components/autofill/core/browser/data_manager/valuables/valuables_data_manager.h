@@ -86,8 +86,11 @@ class ValuablesDataManager : public KeyedService,
   // this function will return a nullptr.
   const gfx::Image* GetCachedValuableImageForUrl(const GURL& image_url) const;
 
-  // Returns the value of the `kAutofillCreditCardEnabled` pref.
-  virtual bool IsAutofillPaymentMethodsEnabled() const;
+  // Returns whether loyalty cards are enabled, i.e. whether the offers and
+  // loyalty cards category (or the payments category, if
+  // `kAutofillEnableOffersAndLoyaltyCardsSettings` is disabled) is not blocked
+  // by user settings or enterprise policy.
+  virtual bool IsAutofillLoyaltyCardsAndOffersEnabled() const;
 
   // AutofillWebDataServiceObserverOnUISequence:
   void OnAutofillChangedBySync(syncer::DataType data_type) override;

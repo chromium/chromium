@@ -25,7 +25,7 @@ void TestValuablesDataManager::CacheImage(const GURL& url,
   owned_image_fetcher_->CacheImage(url, image);
 }
 
-bool TestValuablesDataManager::IsAutofillPaymentMethodsEnabled() const {
+bool TestValuablesDataManager::IsAutofillLoyaltyCardsAndOffersEnabled() const {
   return true;
 }
 

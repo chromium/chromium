@@ -58,6 +58,12 @@ class AutofillPolicyService : public KeyedService {
   [[nodiscard]] static DenseSet<AutofillClient::AutofillPolicyDataCategory>
   GetAutofillPolicyDataCategoriesForType(const AutofillType& type);
 
+  // Returns the category that controls Google Wallet offers and loyalty cards:
+  // `kDealsAndRewards` if `kAutofillEnableOffersAndLoyaltyCardsSettings`
+  // is enabled, `kPayments` otherwise.
+  [[nodiscard]] static AutofillClient::AutofillPolicyDataCategory
+  GetOffersAndLoyaltyCardsPolicyDataCategory();
+
  private:
   void OnAutofillPolicyChanged();
 
