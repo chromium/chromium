@@ -6,18 +6,23 @@
 
 #include <algorithm>
 #include <iterator>
+#include <ranges>
+#include <string_view>
 #include <utility>
 
 #include "base/auto_reset.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
+#include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -1075,15 +1080,6 @@ void ContextualTasksWebContentsUserData::UpdateContextLibraryInputState() {
   MaybeFinishPendingSubmit();
 }
 
-bool ContextualTasksWebContentsUserData::HasContextLibraryTabs() {
-  if (!subscribed_session_handle_) {
-    return false;
-  }
-  // Attached tabs include both unsubmitted and submitted (persisted) tabs.
-  const auto& tab_context = subscribed_session_handle_->GetTabContextState();
-  return !tab_context.attached.empty() || !tab_context.restored.empty();
-}
-
 bool ContextualTasksWebContentsUserData::CanShareTabsForCurrentPage() const {
   Profile* profile =
       Profile::FromBrowserContext(web_contents()->GetBrowserContext());
@@ -1098,7 +1094,7 @@ bool ContextualTasksWebContentsUserData::ShouldMountContextLibrary() {
   if (!CanShareTabsForCurrentPage()) {
     return false;
   }
-  return HasContextLibraryTabs() || IsSmartTabSharingActive();
+  return IsSmartTabSharingActive() || GetContextLibraryTabCount() > 0;
 }
 
 void ContextualTasksWebContentsUserData::OnTabContextUploadStarted(
@@ -2298,6 +2294,36 @@ ContextualTasksWebContentsUserData::GetSelectedTabsSnapshot() const {
                 !is_implicit_token(tab.context_token));
       });
   return selected_tabs;
+}
+
+std::vector<ContextualTasksWebContentsUserData::ContextLibraryTab>
+ContextualTasksWebContentsUserData::GetContextLibraryTabs(
+    const contextual_search::TabContextState& state,
+    base::span<const base::UnguessableToken> uploaded_tokens) {
+  std::vector<ContextLibraryTab> tabs;
+  ForEachContextLibraryTab(state, [&](const contextual_search::TabInfo& tab,
+                                      int32_t tab_handle_id, bool is_restored) {
+    const bool is_submitted =
+        is_restored ||
+        (!tab.pending_delayed_upload &&
+         !std::ranges::contains(uploaded_tokens, tab.context_token));
+    tabs.push_back({.tab_handle_id = tab_handle_id,
+                    .title = tab.title,
+                    .url = tab.url,
+                    .is_submitted = is_submitted});
+  });
+  return tabs;
+}
+
+int32_t ContextualTasksWebContentsUserData::GetContextLibraryTabCount() {
+  if (!subscribed_session_handle_) {
+    return 0;
+  }
+  size_t count = 0;
+  ForEachContextLibraryTab(
+      subscribed_session_handle_->GetTabContextState(),
+      [&](const contextual_search::TabInfo&, int32_t, bool) { ++count; });
+  return base::checked_cast<int32_t>(count);
 }
 
 void ContextualTasksWebContentsUserData::DeleteContext(
@@ -3501,6 +3527,60 @@ bool ContextualTasksWebContentsUserData::HasEligibleTabsForTabPicker() const {
     }
   }
   return false;
+}
+
+void ContextualTasksWebContentsUserData::ForEachContextLibraryTab(
+    const contextual_search::TabContextState& state,
+    base::FunctionRef<void(const contextual_search::TabInfo&,
+                           int32_t tab_handle_id,
+                           bool is_restored)> callback) {
+  if (!CanShareTabsForCurrentPage() || IsSmartTabSharingActive()) {
+    return;
+  }
+
+  base::flat_set<std::string_view> seen_urls;
+  base::flat_set<int32_t> seen_tab_ids;
+
+  // Attached tabs are reversed to show the newest tabs first and processed
+  // before restored tabs so they take precedence during deduplication.
+  for (const auto& tab : std::views::reverse(state.attached)) {
+    if (!tab.tab_id.has_value() ||
+        state.deselected.contains(
+            SessionID::FromSerializedValue(*tab.tab_id))) {
+      continue;
+    }
+    const int32_t tab_handle_id =
+        ResolveAndRecordTabHandleForSessionTabId(*tab.tab_id)
+            .value_or(*tab.tab_id);
+    if (!seen_tab_ids.insert(tab_handle_id).second) {
+      continue;
+    }
+    // Record the URL so restored duplicates are skipped below. Attached tabs
+    // are never skipped for duplicate URLs because the user selected them.
+    if (tab.url.is_valid()) {
+      seen_urls.insert(tab.url.spec());
+    }
+    callback(tab, tab_handle_id, /*is_restored=*/false);
+  }
+
+  for (const auto& tab : std::views::reverse(state.restored)) {
+    if (!tab.tab_id.has_value() ||
+        state.deselected.contains(
+            SessionID::FromSerializedValue(*tab.tab_id))) {
+      continue;
+    }
+    const int32_t tab_handle_id =
+        ResolveAndRecordTabHandleForSessionTabId(*tab.tab_id)
+            .value_or(*tab.tab_id);
+    if (!seen_tab_ids.insert(tab_handle_id).second) {
+      continue;
+    }
+    // Allow empty URLs, but skip duplicate restored URLs.
+    if (tab.url.is_valid() && !seen_urls.insert(tab.url.spec()).second) {
+      continue;
+    }
+    callback(tab, tab_handle_id, /*is_restored=*/true);
+  }
 }
 
 }  // namespace contextual_tasks

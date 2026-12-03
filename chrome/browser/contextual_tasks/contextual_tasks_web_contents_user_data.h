@@ -18,6 +18,7 @@
 #include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -39,6 +40,7 @@ class BrowserWindowInterface;
 class LensSearchController;
 
 namespace contextual_search {
+struct TabContextState;
 struct TabInfo;
 }  // namespace contextual_search
 
@@ -114,6 +116,13 @@ class ContextualTasksWebContentsUserData
     bool is_lens_crop_mounted = false;
     bool context_library_is_active = false;
     ContextState last_sent_context_state = ContextState::kNone;
+  };
+
+  struct ContextLibraryTab {
+    int32_t tab_handle_id = 0;
+    std::string title;
+    GURL url;
+    bool is_submitted = false;
   };
 
   struct ExtensionFrameInfo {
@@ -274,6 +283,14 @@ class ContextualTasksWebContentsUserData
   // pending submission (in `GetUploadedContextTokens()`).
   std::vector<contextual_search::TabInfo> GetSelectedTabs();
   std::vector<contextual_search::TabInfo> GetSelectedTabsSnapshot() const;
+  // Returns the deduplicated tabs currently displayed in the context library
+  // (attached tabs newest-first, followed by restored tabs newest-first), or an
+  // empty vector when tab sharing is unavailable or Smart Tab Sharing is
+  // active.
+  std::vector<ContextLibraryTab> GetContextLibraryTabs(
+      const contextual_search::TabContextState& state,
+      base::span<const base::UnguessableToken> uploaded_tokens);
+  int32_t GetContextLibraryTabCount();
   const base::flat_set<base::UnguessableToken>& pending_context_uploads()
       const {
     return pending_context_uploads_;
@@ -457,11 +474,6 @@ class ContextualTasksWebContentsUserData
   // Returns true if both the profile allows sharing tab context and the
   // current page's server handshake did not disable the `TABS` capability.
   bool CanShareTabsForCurrentPage() const;
-  // Returns true if the session has tabs for the context library to show:
-  // unsubmitted tabs, submitted (persisted) tabs, or tabs restored from the AIM
-  // thread. Keep in sync with
-  // `ContextualTasksExtensionHandler::SendTabContextToExtensionPage()`.
-  bool HasContextLibraryTabs();
   // Returns true if `CONTEXT_LIBRARY` should be mounted in the AIM input plate
   // (either because the session has tabs to show or Smart Tab Sharing is
   // active).
@@ -470,6 +482,14 @@ class ContextualTasksWebContentsUserData
   // in the tab picker, or if the session already has tabs that the tab picker
   // lists so that they can be deselected.
   bool HasEligibleTabsForTabPicker() const;
+  // Visits each deduplicated tab displayed in the context library (attached
+  // tabs newest-first, followed by restored tabs newest-first). No-ops when
+  // tab sharing is unavailable or Smart Tab Sharing is active.
+  void ForEachContextLibraryTab(
+      const contextual_search::TabContextState& state,
+      base::FunctionRef<void(const contextual_search::TabInfo&,
+                             int32_t tab_handle_id,
+                             bool is_restored)> callback);
 
   struct ImplicitTab {
     base::UnguessableToken token;

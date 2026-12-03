@@ -7,8 +7,6 @@
 #include <algorithm>
 #include <iterator>
 #include <optional>
-#include <ranges>
-#include <set>
 #include <utility>
 #include <vector>
 
@@ -89,10 +87,10 @@ bool IsTabSharable(content::RenderFrameHost& rfh,
 #endif
 
 searchbox::mojom::TabInfoPtr CreateMojomTab(
-    const contextual_search::TabInfo& tab,
-    int32_t tab_handle_id) {
+    const contextual_tasks::ContextualTasksWebContentsUserData::
+        ContextLibraryTab& tab) {
   auto mojom_tab = searchbox::mojom::TabInfo::New();
-  mojom_tab->tab_id = tab_handle_id;
+  mojom_tab->tab_id = tab.tab_handle_id;
   mojom_tab->title = tab.title;
   mojom_tab->url = tab.url;
   return mojom_tab;
@@ -921,82 +919,21 @@ void ContextualTasksExtensionHandler::SendTabContextToExtensionPage(
   smart_tab_sharing_state->visible =
       user_data && user_data->IsSmartTabSharingEnabled();
 
-  // Combine and deduplicate tabs between restored tabs and attached
-  // tabs into a single tab list to send to the frontend extension.
-  // Key tabs by TabHandle ID (used by the frontend) rather than SessionID.
+  // Convert the context library tabs into Mojo structs for the extension page.
   std::vector<searchbox::mojom::TabInfoPtr> tabs;
   std::vector<int32_t> submitted_tab_ids;
 
-  if (!smart_tab_sharing_state->active) {
+  if (user_data) {
     std::vector<base::UnguessableToken> uploaded_tokens;
     if (subscribed_session_handle_) {
       uploaded_tokens = subscribed_session_handle_->GetUploadedContextTokens();
     }
-    std::set<GURL> seen_urls;
-    std::set<int32_t> seen_tab_ids;
-
-    // Resolve each tab's SessionID to its TabHandle ID via `user_data` (falling
-    // back to SessionID if no matching open or mapped tab handle exists).
-    // Frontend uses tab handle ID to identify tabs, while restored tab session
-    // IDs are persistent between chat sessions.
-
-    // Attached tabs are reversed to show the newest tabs first and processed
-    // before restored tabs so they take precedence during deduplication.
-    for (const auto& tab : std::views::reverse(state.attached)) {
-      if (!tab.tab_id.has_value() ||
-          state.deselected.contains(
-              SessionID::FromSerializedValue(*tab.tab_id))) {
-        continue;
+    for (const auto& tab :
+         user_data->GetContextLibraryTabs(state, uploaded_tokens)) {
+      tabs.push_back(CreateMojomTab(tab));
+      if (tab.is_submitted) {
+        submitted_tab_ids.push_back(tab.tab_handle_id);
       }
-      const int32_t tab_handler_id =
-          (user_data ? user_data->ResolveAndRecordTabHandleForSessionTabId(
-                           *tab.tab_id)
-                     : std::nullopt)
-              .value_or(*tab.tab_id);
-      // Skip duplicate tabs.
-      if (!seen_tab_ids.insert(tab_handler_id).second) {
-        continue;
-      }
-      // Record the URL so restored duplicates are skipped below. Attached tabs
-      // are never skipped, even if two share a URL since the user manually
-      // selected them.
-      if (tab.url.is_valid()) {
-        seen_urls.insert(tab.url);
-      }
-      tabs.push_back(CreateMojomTab(tab, tab_handler_id));
-      const bool is_submitted =
-          !tab.pending_delayed_upload &&
-          !std::ranges::contains(uploaded_tokens, tab.context_token);
-      if (is_submitted) {
-        submitted_tab_ids.push_back(tab_handler_id);
-      }
-    }
-
-    for (const auto& tab : std::views::reverse(state.restored)) {
-      // Tab ID is not guaranteed to be present. Verify it exists and skip
-      // deselected tabs.
-      if (!tab.tab_id.has_value() ||
-          state.deselected.contains(
-              SessionID::FromSerializedValue(*tab.tab_id))) {
-        continue;
-      }
-
-      const int32_t tab_handler_id =
-          (user_data ? user_data->ResolveAndRecordTabHandleForSessionTabId(
-                           *tab.tab_id)
-                     : std::nullopt)
-              .value_or(*tab.tab_id);
-      // Disallow duplicate restored IDs.
-      if (!seen_tab_ids.insert(tab_handler_id).second) {
-        continue;
-      }
-
-      // Allow for empty URLs, but not duplicate restored URLs.
-      if (tab.url.is_valid() && !seen_urls.insert(tab.url).second) {
-        continue;
-      }
-      tabs.push_back(CreateMojomTab(tab, tab_handler_id));
-      submitted_tab_ids.push_back(tab_handler_id);
     }
   }
 
