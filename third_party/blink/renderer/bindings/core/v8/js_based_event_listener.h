@@ -33,6 +33,7 @@ class CORE_EXPORT JSBasedEventListener : public EventListener {
   // blink::EventListener overrides:
   bool BelongsToTheCurrentWorld(ExecutionContext*) const final;
   bool BelongsToTheMainWorld() const final;
+  const DOMWrapperWorld* GetWorldIfAny() const final { return &GetWorld(); }
   // Implements step 2. of "inner invoke".
   // See: https://dom.spec.whatwg.org/#concept-event-listener-inner-invoke
   void Invoke(ExecutionContext*, Event*) final;
@@ -51,8 +52,10 @@ class CORE_EXPORT JSBasedEventListener : public EventListener {
   // throwing any exception.
   virtual v8::Local<v8::Value> GetEffectiveFunction(EventTarget&) = 0;
 
-  // Only DevTools is allowed to use this method.
-  DOMWrapperWorld& GetWorldForInspector() const { return GetWorld(); }
+  // Always non-null for JS-based listeners, unlike
+  // EventListener::GetWorldIfAny() which returns nullptr for world-agnostic
+  // NativeEventListener subclasses.
+  virtual DOMWrapperWorld& GetWorld() const = 0;
 
   virtual SourceLocation* GetSourceLocation(EventTarget&);
 
@@ -74,7 +77,6 @@ class CORE_EXPORT JSBasedEventListener : public EventListener {
   // returns nullptr.
   virtual ScriptState* GetScriptStateOrReportError(
       const char* operation) const = 0;
-  virtual DOMWrapperWorld& GetWorld() const = 0;
 
  private:
   // Performs "call a user object's operation", required in "inner-invoke".

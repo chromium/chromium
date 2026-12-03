@@ -82,6 +82,11 @@ bool RegisteredEventListener::Matches(const EventListener* listener,
 }
 
 bool RegisteredEventListener::ShouldFire(const Event& event) const {
+  if (const DOMWrapperWorld* world =
+          callback_ ? callback_->GetWorldIfAny() : nullptr;
+      world && !event.CanBeDispatchedInWorld(*world)) {
+    return false;
+  }
   if (event.FireOnlyCaptureListenersAtTarget()) {
     DCHECK_EQ(event.eventPhase(), Event::PhaseType::kAtTarget);
     return Capture();

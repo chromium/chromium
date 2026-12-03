@@ -86,8 +86,13 @@ void JSBasedEventListener::Invoke(
   if (isolate->IsExecutionTerminating())
     return;
 
-  if (!event->CanBeDispatchedInWorld(GetWorld()))
+  // `RegisteredEventListener::ShouldFire()` already filters cross-world events
+  // during `EventTarget::FireEventListeners()`, so `{once: true}` listeners in
+  // other worlds are not removed. Keep this guard for direct `Invoke()` callers
+  // (such as unit tests).
+  if (!event->CanBeDispatchedInWorld(GetWorld())) {
     return;
+  }
 
   // Standard JSEventListeners (registered via addEventListener) always hold an
   // already-compiled callback object (a function or an object with

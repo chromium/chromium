@@ -117,8 +117,8 @@ void InspectorDOMDebuggerAgent::CollectEventListeners(
           DynamicTo<JSBasedEventListener>(event_listener);
       if (!v8_event_listener)
         continue;
-      v8::Local<v8::Context> context = ToV8Context(
-          execution_context, v8_event_listener->GetWorldForInspector());
+      v8::Local<v8::Context> context =
+          ToV8Context(execution_context, v8_event_listener->GetWorld());
       // Optionally hide listeners from other contexts.
       if (!report_for_all_contexts && context != isolate->GetCurrentContext())
         continue;

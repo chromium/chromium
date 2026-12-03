@@ -286,14 +286,16 @@ class CORE_EXPORT Event : public ScriptWrappable, public DOMOriginUtils {
 
   bool IsBeingDispatched() const { return eventPhase() != PhaseType::kNone; }
 
-  // Events that must not leak across isolated world, similar to how
+  // Events that must not leak across isolated worlds, similar to how
   // ErrorEvent behaves, can override this method.
   //
-  // Every path that surfaces an `Event` to script must consult this. Ordinary
-  // event listeners do so in `JSBasedEventListener::Invoke()`, but
-  // `EventTarget::FireEventListeners()` itself does not, so a
-  // `NativeEventListener` that forwards the raw `Event` on to script (e.g. the
-  // one backing `EventTarget#when()`) is responsible for checking it directly.
+  // Every path that surfaces an `Event` to script must consult this.
+  // `RegisteredEventListener::ShouldFire()` checks
+  // `EventListener::GetWorldIfAny()` before firing or removing `{once: true}`
+  // listeners (with defense-in-depth guards in `JSBasedEventListener::Invoke()`
+  // and `ObservableEventListener::Invoke()`). Any `NativeEventListener` without
+  // `GetWorldIfAny()` that forwards the raw `Event` to script must check this
+  // directly.
   virtual bool CanBeDispatchedInWorld(const DOMWrapperWorld&) const {
     return true;
   }
