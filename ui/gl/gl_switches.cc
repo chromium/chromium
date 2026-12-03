@@ -261,6 +261,7 @@ namespace {
 
 #if BUILDFLAG(ENABLE_VULKAN) && BUILDFLAG(IS_ANDROID)
 
+constexpr uint32_t kVendorBroadcom = 0x14E4;
 constexpr uint32_t kVendorARM = 0x13b5;
 constexpr uint32_t kVendorQualcomm = 0x5143;
 constexpr uint32_t kVendorImagination = 0x1010;
@@ -700,6 +701,12 @@ bool CheckVulkanCompatibilities(
   }
 
   if (IsBlockedByBuildInfo() && !HasMinDeqpLevelForMediaTek()) {
+    return false;
+  }
+
+  // Broadcom VideoCore Vulkan driver crashes during pipeline/shader
+  // compilation.
+  if (device_properties.vendor_id == kVendorBroadcom) {
     return false;
   }
 
