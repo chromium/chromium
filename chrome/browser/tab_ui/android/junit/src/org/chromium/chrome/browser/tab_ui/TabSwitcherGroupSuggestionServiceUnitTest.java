@@ -24,7 +24,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.JniOnceCallback;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -257,26 +256,25 @@ public class TabSwitcherGroupSuggestionServiceUnitTest {
         TabGroupObserver observer = mTabGroupObserverCaptor.getValue();
 
         Tab mockTab = mock();
+        TabGroupId tabGroupId = TabGroupId.generateNew();
 
         observer.didMergeTabToGroup(mockTab, /* isDestinationTab= */ false);
         verify(mSuggestionLifecycleObserverHandler).onSuggestionIgnored();
 
         reset(mSuggestionLifecycleObserverHandler);
-        observer.willMoveTabGroup(TabGroupId.fromRawToken(new Token(1L, 2L)));
+        observer.willMoveTabGroup(tabGroupId);
         verify(mSuggestionLifecycleObserverHandler).onSuggestionIgnored();
 
         reset(mSuggestionLifecycleObserverHandler);
         observer.willMoveTabOutOfGroup(mockTab);
         verify(mSuggestionLifecycleObserverHandler).onSuggestionIgnored();
 
-        Token tabGroupId = new Token(1L, 2L);
-
         reset(mSuggestionLifecycleObserverHandler);
         observer.onTabGroupCreated(tabGroupId);
         verify(mSuggestionLifecycleObserverHandler).onSuggestionIgnored();
 
         reset(mSuggestionLifecycleObserverHandler);
-        observer.didRemoveTabGroup(tabGroupId, DidRemoveTabGroupReason.CLOSE);
+        observer.didRemoveTabGroup(tabGroupId.getToken(), DidRemoveTabGroupReason.CLOSE);
         verify(mSuggestionLifecycleObserverHandler).onSuggestionIgnored();
 
         reset(mSuggestionLifecycleObserverHandler);

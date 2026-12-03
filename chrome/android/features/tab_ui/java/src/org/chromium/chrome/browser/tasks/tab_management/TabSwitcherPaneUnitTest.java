@@ -196,6 +196,7 @@ public class TabSwitcherPaneUnitTest {
     private final OneshotSupplierImpl<ProfileProvider> mProfileProviderSupplier =
             new OneshotSupplierImpl<>();
     private final Token mToken = new Token(1L, 2L);
+    private final TabGroupId mTabGroupId = TabGroupId.fromRawToken(mToken);
 
     private Context mContext;
     private HubContainerView mHubContainerView;
@@ -1182,7 +1183,7 @@ public class TabSwitcherPaneUnitTest {
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         reset(mUserEducationHelper);
 
-        mTabGroupObserverCaptor.getValue().onTabGroupCreated(mToken);
+        mTabGroupObserverCaptor.getValue().onTabGroupCreated(mTabGroupId);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
 
         verify(mUserEducationHelper).requestShowIph(argThat(remoteGroupIph()));
@@ -1243,7 +1244,7 @@ public class TabSwitcherPaneUnitTest {
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mTabSwitcherPaneCoordinator.getVisibleRange()).thenReturn(new Pair<>(0, 1));
         when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(0)).thenReturn(mToken);
-        when(mTabGroupSyncService.getGroup(new LocalTabGroupId(TabGroupId.fromRawToken(mToken))))
+        when(mTabGroupSyncService.getGroup(new LocalTabGroupId(mTabGroupId)))
                 .thenReturn(mSavedTabGroup);
         mSavedTabGroup.creatorCacheGuid = "creatorCacheGuid";
         when(mTabGroupSyncService.isRemoteDevice("creatorCacheGuid")).thenReturn(true);
@@ -1256,7 +1257,7 @@ public class TabSwitcherPaneUnitTest {
 
         // Case 1: no token (not a group card or out of bounds).
         when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(1)).thenReturn(null);
-        observer.onTabGroupCreated(mToken);
+        observer.onTabGroupCreated(mTabGroupId);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verify(mUserEducationHelper).requestShowIph(argThat(remoteGroupIph()));
 
@@ -1265,7 +1266,7 @@ public class TabSwitcherPaneUnitTest {
         LocalTabGroupId localTabGroupId = new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId));
         when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(1)).thenReturn(tabGroupId);
         when(mTabGroupSyncService.getGroup(localTabGroupId)).thenReturn(null);
-        observer.onTabGroupCreated(mToken);
+        observer.onTabGroupCreated(mTabGroupId);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verify(mUserEducationHelper, times(2)).requestShowIph(argThat(remoteGroupIph()));
 
@@ -1273,7 +1274,7 @@ public class TabSwitcherPaneUnitTest {
         SavedTabGroup savedTabGroup = new SavedTabGroup();
         savedTabGroup.collaborationId = "My collab";
         when(mTabGroupSyncService.getGroup(localTabGroupId)).thenReturn(savedTabGroup);
-        observer.onTabGroupCreated(mToken);
+        observer.onTabGroupCreated(mTabGroupId);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verify(mUserEducationHelper, times(3)).requestShowIph(argThat(remoteGroupIph()));
 
@@ -1281,13 +1282,13 @@ public class TabSwitcherPaneUnitTest {
         savedTabGroup.collaborationId = null;
         savedTabGroup.creatorCacheGuid = "test guid";
         when(mTabGroupSyncService.isRemoteDevice("test guid")).thenReturn(false);
-        observer.onTabGroupCreated(mToken);
+        observer.onTabGroupCreated(mTabGroupId);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verify(mUserEducationHelper, times(4)).requestShowIph(argThat(remoteGroupIph()));
 
         // Case 5: no anchor view.
         savedTabGroup.creatorCacheGuid = null;
-        observer.onTabGroupCreated(mToken);
+        observer.onTabGroupCreated(mTabGroupId);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verify(mUserEducationHelper, times(5)).requestShowIph(argThat(remoteGroupIph()));
     }

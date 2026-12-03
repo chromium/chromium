@@ -1489,7 +1489,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                     tabs.get(0),
                     /* notify= */ DONT_NOTIFY,
                     /* indexInGroup= */ null,
-                    tabGroupId.getToken());
+                    tabGroupId);
         }
     }
 
@@ -1521,11 +1521,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
 
         try (ScopedStorageBatch ignored = mBatchFactory.get()) {
             mergeListOfTabsToGroupInternal(
-                    tabs,
-                    /* destinationTab= */ null,
-                    notify,
-                    indexInGroup,
-                    destinationGroupId.getToken());
+                    tabs, /* destinationTab= */ null, notify, indexInGroup, destinationGroupId);
         }
     }
 
@@ -2542,8 +2538,8 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
      * @param notify Whether to notify observers to show UI like snackbars.
      * @param indexInGroup The index within the destination group to insert the tabs. Null appends
      *     to the end.
-     * @param targetTabGroupId A specific {@link Token} to use if a new group is created or when
-     *     {@code destinationTab} is null. Null will generate a random one for a new group.
+     * @param targetTabGroupId A specific {@link TabGroupId} to use if a new group is created or
+     *     when {@code destinationTab} is null. Null will generate a random one for a new group.
      */
     @VisibleForTesting
     void mergeListOfTabsToGroupInternal(
@@ -2551,16 +2547,14 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
             @Nullable Tab destinationTab,
             @TabGroupMergeNotificationType int notify,
             @Nullable Integer indexInGroup,
-            @Nullable Token targetTabGroupId) {
+            @Nullable TabGroupId targetTabGroupId) {
         assertOnUiThread();
 
         if (mNativeTabCollectionTabModelImplPtr == null) return;
 
         assert destinationTab != null || targetTabGroupId != null;
         TabGroupId destinationTabGroupId =
-                destinationTab != null
-                        ? destinationTab.getTabGroupId()
-                        : TabGroupId.fromOptionalToken(targetTabGroupId);
+                destinationTab != null ? destinationTab.getTabGroupId() : targetTabGroupId;
         if (areAnyTabsPartOfSharedGroup(this, tabs, destinationTabGroupId)) return;
 
         List<Token> candidateTabGroupIds = getCandidateTabGroupIdsForMerge(tabs);
@@ -2568,10 +2562,9 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 candidateTabGroupIds.isEmpty() && destinationTabGroupId == null;
         assert targetTabGroupId == null
                         || willCreateNewGroup
-                        || (destinationTabGroupId != null
-                                && targetTabGroupId.equals(destinationTabGroupId.getToken()))
+                        || targetTabGroupId.equals(destinationTabGroupId)
                         || (!candidateTabGroupIds.isEmpty()
-                                && targetTabGroupId.equals(candidateTabGroupIds.get(0)))
+                                && targetTabGroupId.getToken().equals(candidateTabGroupIds.get(0)))
                 : "A target tab group ID should not be provided if the merge contains a tab group"
                         + " unless it matches the destination tab's group ID or the candidate"
                         + " group ID.";
@@ -2582,9 +2575,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
             if (willCreateNewGroup) {
                 // None of the tabs are part of a group and we will create a new group.
                 destinationTabGroupId =
-                        targetTabGroupId == null
-                                ? TabGroupId.generateNew()
-                                : TabGroupId.fromRawToken(targetTabGroupId);
+                        targetTabGroupId == null ? TabGroupId.generateNew() : targetTabGroupId;
                 createDetachedTabGroup(destinationTabGroupId);
             } else {
                 // At least one of the tabs being merged is part of a group. Reuse the first
@@ -2747,7 +2738,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         while (groupObservers.hasNext()) {
             TabGroupObserver observer = groupObservers.next();
             if (willCreateNewGroup) {
-                observer.onTabGroupCreated(destinationTabGroupToken);
+                observer.onTabGroupCreated(destinationTabGroupId);
             }
 
             for (Token tabGroupId : candidateTabGroupIds) {

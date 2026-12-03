@@ -209,11 +209,11 @@ void TabModelObserverJniBridge::TabRemoved(TabAndroid* tab) {
   }
 }
 
-void TabModelObserverJniBridge::OnTabGroupCreated(base::Token group_id) {
-  auto tab_group_id = tab_groups::TabGroupId::FromRawToken(group_id);
-  CHECK(!tab_group_id.is_empty());
+void TabModelObserverJniBridge::OnTabGroupCreated(
+    tab_groups::TabGroupId group_id) {
+  CHECK(!group_id.is_empty());
   for (auto& observer : model_observers_) {
-    observer.OnTabGroupCreated(tab_group_id);
+    observer.OnTabGroupCreated(group_id);
   }
 }
 

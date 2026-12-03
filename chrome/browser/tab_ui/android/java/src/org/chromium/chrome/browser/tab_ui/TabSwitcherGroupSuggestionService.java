@@ -206,7 +206,7 @@ public class TabSwitcherGroupSuggestionService {
                 }
 
                 @Override
-                public void onTabGroupCreated(Token tabGroupId) {
+                public void onTabGroupCreated(TabGroupId tabGroupId) {
                     clearSuggestions();
                 }
 

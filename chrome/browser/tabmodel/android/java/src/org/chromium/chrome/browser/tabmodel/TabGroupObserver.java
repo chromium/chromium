@@ -108,7 +108,7 @@ public interface TabGroupObserver {
      *
      * @param tabGroupId The tab group ID of the newly created group.
      */
-    default void onTabGroupCreated(Token tabGroupId) {}
+    default void onTabGroupCreated(TabGroupId tabGroupId) {}
 
     /**
      * This method is called after a new title is set on a tab group.

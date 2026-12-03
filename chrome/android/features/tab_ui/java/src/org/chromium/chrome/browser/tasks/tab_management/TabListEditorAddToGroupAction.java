@@ -55,7 +55,7 @@ public class TabListEditorAddToGroupAction extends TabListEditorAction {
                 }
 
                 @Override
-                public void onTabGroupCreated(Token tabGroupId) {
+                public void onTabGroupCreated(TabGroupId tabGroupId) {
                     updateText();
                 }
             };

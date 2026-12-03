@@ -968,7 +968,7 @@ public class TabCollectionsTabModelObserversUnitTest {
 
         reset(mTabGroupObserver);
         TabGroupId groupId = mTabModel.createTabGroup(List.of(tab1, tab2));
-        verify(mTabGroupObserver).onTabGroupCreated(eq(groupId.getToken()));
+        verify(mTabGroupObserver).onTabGroupCreated(eq(groupId));
     }
 
     // onTabGroupRemoving

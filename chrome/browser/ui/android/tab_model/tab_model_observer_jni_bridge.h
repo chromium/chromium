@@ -87,7 +87,7 @@ class TabModelObserverJniBridge {
 
   void TabRemoved(TabAndroid* tab);
 
-  void OnTabGroupCreated(base::Token group_id);
+  void OnTabGroupCreated(tab_groups::TabGroupId group_id);
 
   void OnTabGroupRemoving(base::Token group_id);
 

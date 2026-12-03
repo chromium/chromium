@@ -925,8 +925,8 @@ public class TabCollectionTabModelImplTest {
                     }
 
                     @Override
-                    public void onTabGroupCreated(Token tabGroupId) {
-                        assertEquals(TabGroupId.toOptionalToken(tab0.getTabGroupId()), tabGroupId);
+                    public void onTabGroupCreated(TabGroupId tabGroupId) {
+                        assertEquals(tab0.getTabGroupId(), tabGroupId);
                         onTabGroupCreatedHelper.notifyCalled();
                     }
                 };
@@ -2284,10 +2284,8 @@ public class TabCollectionTabModelImplTest {
                     TabGroupObserver observer =
                             new TabGroupObserver() {
                                 @Override
-                                public void onTabGroupCreated(Token tabGroupId) {
-                                    assertEquals(
-                                            TabGroupId.toOptionalToken(tab0.getTabGroupId()),
-                                            tabGroupId);
+                                public void onTabGroupCreated(TabGroupId tabGroupId) {
+                                    assertEquals(tab0.getTabGroupId(), tabGroupId);
                                     onTabGroupCreatedHelper.notifyCalled();
                                 }
                             };

@@ -269,11 +269,10 @@ public final class TabGroupSyncLocalObserver {
             }
 
             @Override
-            public void onTabGroupCreated(Token tabGroupId) {
+            public void onTabGroupCreated(TabGroupId tabGroupId) {
                 if (!mIsObserving) return;
                 LogUtils.log(TAG, "onTabGroupCreated");
-                LocalTabGroupId localTabGroupId =
-                        new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId));
+                LocalTabGroupId localTabGroupId = new LocalTabGroupId(tabGroupId);
                 if (groupExistsInSync(localTabGroupId)) return;
 
                 mRemoteTabGroupMutationHelper.createRemoteTabGroup(localTabGroupId);
