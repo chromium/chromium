@@ -80,6 +80,7 @@ class LensOverlaySnapshotController final
   // FullscreenBrowserAgentObserver:
   void FullscreenDidTransition(FullscreenBrowserAgent* agent,
                                FullscreenTransition transition) override;
+  void WillShutDown(FullscreenBrowserAgent* agent) override;
 
   // Cover the viewport with static image of the base window.
   void ShowStaticSnapshotOfBaseWindowIfNeeded();

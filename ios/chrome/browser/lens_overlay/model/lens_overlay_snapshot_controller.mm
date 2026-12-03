@@ -298,8 +298,14 @@ void LensOverlaySnapshotController::CaptureFullscreenSnapshot(
   }
 
   if (IsFullscreenRefactoringEnabled()) {
+    if (!fullscreen_agent_ || !fullscreen_handler_) {
+      ShowStaticSnapshotOfBaseWindowIfNeeded();
+      return;
+    }
+
     bool is_already_fullscreen =
-        fullscreen_agent_->State() == FullscreenState::kUICollapsed;
+        fullscreen_agent_->State() == FullscreenState::kUICollapsed &&
+        !fullscreen_agent_->is_animating();
     bool is_disabled = !fullscreen_agent_->IsEnabled();
 
     if (is_already_fullscreen || is_disabled) {
@@ -349,9 +355,11 @@ void LensOverlaySnapshotController::FullscreenDidTransition(
     FullscreenTransition transition) {
   DCHECK(agent == this->fullscreen_agent_);
 
-  if (transition != FullscreenTransition::kEnterFullscreen) {
-    return;
-  }
+  // Any completed transition (the requested enter, or an interrupting exit such
+  // as a disabler arriving mid-animation) settles fullscreen to a steady state,
+  // so stop observing and proceed with capture rather than waiting indefinitely
+  // for a superseded enter transition.
+  fullscreen_agent_->RemoveObserver(this);
 
   task_tracker_.PostTask(
       task_runner_.get(), FROM_HERE,
@@ -360,16 +368,28 @@ void LensOverlaySnapshotController::FullscreenDidTransition(
                      weak_ptr_factory_.GetWeakPtr()));
 }
 
+void LensOverlaySnapshotController::WillShutDown(
+    FullscreenBrowserAgent* agent) {
+  DCHECK(agent == fullscreen_agent_);
+  fullscreen_agent_->RemoveObserver(this);
+  fullscreen_agent_ = nullptr;
+  CancelOngoingCaptures();
+}
+
 // The inset amount of the content relative to the device screen when the
 // snapshot is taken.
 UIEdgeInsets
 LensOverlaySnapshotController::GetContentInsetsOnSnapshotCapture() {
   if (IsFullscreenRefactoringEnabled()) {
+    if (!fullscreen_agent_) {
+      return UIEdgeInsetsZero;
+    }
     if (!is_bottom_omnibox_ || is_NTP_) {
       return fullscreen_agent_->max_insets();
     }
-    return fullscreen_agent_->IsEnabled() ? fullscreen_agent_->min_insets()
-                                          : fullscreen_agent_->max_insets();
+    return fullscreen_agent_->State() == FullscreenState::kUICollapsed
+               ? fullscreen_agent_->min_insets()
+               : fullscreen_agent_->max_insets();
   }
 
   if (!is_bottom_omnibox_ || is_NTP_) {
@@ -560,7 +580,9 @@ void LensOverlaySnapshotController::BeginCapturing() {
 
 void LensOverlaySnapshotController::FinalizeCapturing() {
   if (IsFullscreenRefactoringEnabled()) {
-    fullscreen_agent_->RemoveObserver(this);
+    if (fullscreen_agent_) {
+      fullscreen_agent_->RemoveObserver(this);
+    }
   } else {
     fullscreen_controller_->RemoveObserver(this);
   }
