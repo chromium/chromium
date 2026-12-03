@@ -208,6 +208,11 @@ assert(!enable_platform_hevc || proprietary_codecs,
 assert(!enable_hevc_parser_and_hw_decoder || enable_platform_hevc,
        "enable_platform_hevc required for enable_hevc_parser_and_hw_decoder")
 
+# FFmpeg is built without FLAC, MP3, PCM, and Vorbis decoders, so those codecs
+# need SymphoniaAudioDecoder.
+assert(!media_use_ffmpeg || media_use_symphonia_decoder,
+       "media_use_symphonia_decoder required for media_use_ffmpeg")
+
 # Most DolbyVision profiles (4, 5, 7, 8, not 9) require HEVC support. It's very
 # unlikely that we support DolbyVision on a new platform without requiring HEVC
 # support. See for details:

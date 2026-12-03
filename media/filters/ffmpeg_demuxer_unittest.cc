@@ -1792,7 +1792,20 @@ TEST_F(FFmpegDemuxerTest, Read_Flac) {
   EXPECT_EQ(nullptr, GetStream(DemuxerStream::VIDEO));
 
   VerifyFlacStream(GetStream(DemuxerStream::AUDIO), 4, CHANNEL_LAYOUT_MONO,
-                   44100, kSampleFormatS32);
+                   44100, kSampleFormatPlanarF32);
+}
+
+// Ogg FLAC streams carry their channel count only in STREAMINFO, which FFmpeg
+// no longer decodes while probing.
+TEST_F(FFmpegDemuxerTest, Read_Flac_Ogg) {
+  CreateDemuxer("bear-flac.ogg");
+  InitializeDemuxer();
+
+  // Video stream should not be present.
+  EXPECT_EQ(nullptr, GetStream(DemuxerStream::VIDEO));
+
+  VerifyFlacStream(GetStream(DemuxerStream::AUDIO), 4, CHANNEL_LAYOUT_MONO,
+                   8000, kSampleFormatPlanarF32);
 }
 
 TEST_F(FFmpegDemuxerTest, Read_Flac_Mp4) {
@@ -1803,7 +1816,7 @@ TEST_F(FFmpegDemuxerTest, Read_Flac_Mp4) {
   EXPECT_EQ(nullptr, GetStream(DemuxerStream::VIDEO));
 
   VerifyFlacStream(GetStream(DemuxerStream::AUDIO), 4, CHANNEL_LAYOUT_STEREO,
-                   44100, kSampleFormatS32);
+                   44100, kSampleFormatPlanarF32);
 }
 
 TEST_F(FFmpegDemuxerTest, Read_Flac_192kHz_Mp4) {
@@ -1814,7 +1827,7 @@ TEST_F(FFmpegDemuxerTest, Read_Flac_192kHz_Mp4) {
   EXPECT_EQ(nullptr, GetStream(DemuxerStream::VIDEO));
 
   VerifyFlacStream(GetStream(DemuxerStream::AUDIO), 4, CHANNEL_LAYOUT_STEREO,
-                   192000, kSampleFormatS32);
+                   192000, kSampleFormatPlanarF32);
 }
 
 #if BUILDFLAG(USE_PROPRIETARY_CODECS)

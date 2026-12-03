@@ -5,6 +5,7 @@
 #include "media/ffmpeg/ffmpeg_common.h"
 
 #include <array>
+#include <optional>
 #include <string_view>
 
 #include "base/containers/span.h"
@@ -28,6 +29,7 @@
 #include "media/base/video_decoder_config.h"
 #include "media/base/video_frame.h"
 #include "media/base/video_util.h"
+#include "media/formats/common/opus_constants.h"
 #include "media/formats/mp4/box_definitions.h"
 #include "media/media_buildflags.h"
 
@@ -116,6 +118,40 @@ void CopyBufferFromConfig(const T& config, AVCodecContext* codec_context) {
       allocated_extradata.split_at(config.extra_data().size());
   extradata.copy_from_nonoverlapping(config.extra_data());
   std::ranges::fill(padding, '\0');
+}
+
+struct FlacStreamInfo {
+  int sample_rate = 0;
+  int channels = 0;
+};
+
+// Parses the sample rate and channel count from a FLAC STREAMINFO block in
+// `extra_data`, which is either the bare 34-byte block or "fLaC" followed by
+// the 4-byte metadata block header and the block. FFmpeg's Ogg FLAC demuxer
+// leaves both unset without the FLAC decoder, so FFmpegDemuxer needs this to
+// build a valid AudioDecoderConfig before SymphoniaAudioDecoder is created.
+std::optional<FlacStreamInfo> ParseFlacStreamInfo(
+    base::span<const uint8_t> extra_data) {
+  constexpr size_t kStreamInfoSize = 34;
+  constexpr size_t kMarkerAndHeaderSize = 8;
+  base::span<const uint8_t> stream_info;
+  if (extra_data.size() == kStreamInfoSize) {
+    stream_info = extra_data;
+  } else if (extra_data.size() >= kMarkerAndHeaderSize + kStreamInfoSize &&
+             extra_data.first<4>() == base::byte_span_from_cstring("fLaC")) {
+    stream_info =
+        extra_data.subspan(kMarkerAndHeaderSize).first(kStreamInfoSize);
+  } else {
+    return std::nullopt;
+  }
+
+  // Starting at bit 80: a 20-bit sample rate, then the channel count minus
+  // one in 3 bits.
+  FlacStreamInfo info;
+  info.sample_rate =
+      (stream_info[10] << 12) | (stream_info[11] << 4) | (stream_info[12] >> 4);
+  info.channels = ((stream_info[12] >> 1) & 0x07) + 1;
+  return info;
 }
 
 }  // namespace
@@ -402,6 +438,30 @@ bool AVCodecContextToAudioDecoderConfig(const AVCodecContext* codec_context,
   SampleFormat sample_format = AVSampleFormatToSampleFormat(
       codec_context->sample_fmt, codec_context->codec_id);
 
+  int channels = codec_context->ch_layout.nb_channels;
+  int sample_rate = codec_context->sample_rate;
+
+  // Opus always decodes at 48 kHz, whatever rate the container reports.
+  // FFmpeg's Opus decoder used to set this while probing the stream.
+  if (codec == AudioCodec::kOpus) {
+    sample_rate = kOpusDefaultSampleRate;
+  }
+
+  // Some containers, such as Ogg, only carry FLAC's channel count and sample
+  // rate in STREAMINFO, which FFmpeg's FLAC decoder used to read while probing
+  // the stream.
+  if (codec == AudioCodec::kFLAC && (channels <= 0 || sample_rate <= 0)) {
+    if (std::optional<FlacStreamInfo> info =
+            ParseFlacStreamInfo(AVCodecContextExtraDataToSpan(codec_context))) {
+      if (channels <= 0) {
+        channels = info->channels;
+      }
+      if (sample_rate <= 0) {
+        sample_rate = info->sample_rate;
+      }
+    }
+  }
+
   ChannelLayout channel_layout =
       ChannelLayoutToChromeChannelLayout(codec_context->ch_layout);
 
@@ -409,9 +469,8 @@ bool AVCodecContextToAudioDecoderConfig(const AVCodecContext* codec_context,
   // count. We skip this check for DISCRETE layouts since it does not have a
   // specific channel count.
   if (channel_layout != CHANNEL_LAYOUT_DISCRETE &&
-      ChannelLayoutToChannelCount(channel_layout) !=
-          codec_context->ch_layout.nb_channels) {
-    channel_layout = GuessChannelLayout(codec_context->ch_layout.nb_channels);
+      ChannelLayoutToChannelCount(channel_layout) != channels) {
+    channel_layout = GuessChannelLayout(channels);
   }
 
   switch (codec) {
@@ -439,9 +498,9 @@ bool AVCodecContextToAudioDecoderConfig(const AVCodecContext* codec_context,
   }
 
   base::TimeDelta seek_preroll;
-  if (codec_context->seek_preroll > 0) {
+  if (codec_context->seek_preroll > 0 && sample_rate > 0) {
     seek_preroll = base::Microseconds(codec_context->seek_preroll * 1000000.0 /
-                                      codec_context->sample_rate);
+                                      sample_rate);
   }
 
   // AVStream occasionally has invalid extra data. See http://crbug.com/517163
@@ -472,10 +531,9 @@ bool AVCodecContextToAudioDecoderConfig(const AVCodecContext* codec_context,
     codec_delay = 0;
   }
 
-  config->Initialize(codec, sample_format,
-                     {channel_layout, codec_context->ch_layout.nb_channels},
-                     codec_context->sample_rate, extra_data, encryption_scheme,
-                     seek_preroll, codec_delay);
+  config->Initialize(codec, sample_format, {channel_layout, channels},
+                     sample_rate, extra_data, encryption_scheme, seek_preroll,
+                     codec_delay);
 
 #if BUILDFLAG(ENABLE_PLATFORM_AC3_EAC3_AUDIO)
   // These are bitstream formats unknown to ffmpeg, so they don't have
@@ -1174,12 +1232,6 @@ int32_t HashCodecName(const char* codec_name) {
 }
 
 const char* GetAllowedAudioDecoders() {
-#if BUILDFLAG(USE_PROPRIETARY_CODECS)
-#define EXTRA_CODECS ",aac"
-#else
-#define EXTRA_CODECS
-#endif
-
   // Audio decoders that FFmpeg may open. FFmpeg checks this list (set as the
   // `codec_whitelist`) both when FFmpegAudioDecoder opens a decoder and when
   // FFmpegDemuxer probes streams in avformat_find_stream_info(), which opens a
@@ -1188,15 +1240,13 @@ const char* GetAllowedAudioDecoders() {
   // the configured lists in //third_party/ffmpeg, it is the main guard for
   // builds that use a system FFmpeg (see //build/linux/unbundle/ffmpeg.gn).
   //
-  // TODO(crbug.com/40074653): Reduce this to AAC when the FFmpeg configs are
-  // regenerated without the FLAC, MP3, Opus, PCM, and Vorbis decoders, which
-  // SymphoniaAudioDecoder and OpusAudioDecoder now handle.
-  static constexpr std::string_view kAllowedAudioCodecs =
-      "vorbis,libopus,flac,pcm_u8,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,"
-      "mp3,pcm_s16be,pcm_s24be,pcm_mulaw,pcm_alaw" EXTRA_CODECS;
-#undef EXTRA_CODECS
-
-  return kAllowedAudioCodecs.data();
+  // FLAC, MP3, PCM, and Vorbis are decoded by SymphoniaAudioDecoder and Opus
+  // by OpusAudioDecoder, which leaves only AAC for FFmpeg.
+#if BUILDFLAG(USE_PROPRIETARY_CODECS)
+  return "aac";
+#else
+  return "";
+#endif
 }
 
 base::TimeDelta ConvertStreamTimestamp(const AVRational& time_base,
