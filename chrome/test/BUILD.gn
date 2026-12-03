@@ -2280,12 +2280,20 @@ template("performance_test_suite_template_base") {
     if (!is_android) {
       data_deps += [
         "//chrome/test:load_library_perf_tests",
-        "//chrome/test:performance_browser_tests",
         "//components/tracing:tracing_perftests",
         "//components/variations/test_data/cipd:single_group_per_study_prefer_existing_behavior_seed",
         "//testing:run_perf_test",
         "//ui/views:views_perftests",
       ]
+    }
+
+    if (is_linux) {
+      # performance_browser_tests pulls in the full browser_tests binary and is
+      # only scheduled on linux-perf.
+      # TODO(crbug.com/592976623): Move this out of performance_test_suite (or
+      # split TabCapturePerformanceTest out of browser_tests) so Linux Pinpoint
+      # builds do not link browser_tests either.
+      data_deps += [ "//chrome/test:performance_browser_tests" ]
     }
 
     if (build_dawn_tests) {
