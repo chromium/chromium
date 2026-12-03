@@ -35,6 +35,26 @@ inline constexpr char kRdpDesktopSessionComPermissionsSddl[] =
 inline constexpr wchar_t kAdminOnlyProtectedSddl[] =
     L"O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)";
 
+// Protected SDDL for the host configuration directory in `%ProgramData%`: sets
+// Owner and Group to Built-in Administrators (BA), marks the DACL protected
+// (P) to block inherited write ACEs from `%ProgramData%`, grants inheritable
+// Generic All (GA) to LocalSystem (SY) and BA, and grants non-inheritable
+// `FILE_TRAVERSE` (0x20) to Built-in Users (BU). The BU ACE does not allow
+// listing the directory; it only lets standard users reach
+// `host_unprivileged.json` (which carries its own explicit read ACE) when
+// "Bypass traverse checking" has been removed from them by policy.
+inline constexpr wchar_t kHostConfigDirSddl[] =
+    L"O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;;0x20;;;BU)";
+
+// Protected SDDL for intermediate directories between `%ProgramData%` and the
+// host configuration directory (e.g. `%ProgramData%\Google`), which may be
+// shared with other products. Owned by BA and protected, granting inheritable
+// Generic All (GA) to LocalSystem (SY) and BA and inheritable read/execute
+// (GRGX) to Built-in Users (BU), with no non-admin delete, delete-child, or
+// ACL-write rights.
+inline constexpr wchar_t kHostConfigIntermediateDirSddl[] =
+    L"O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;OICI;GRGX;;;BU)";
+
 typedef TypedBuffer<ACL> ScopedAcl;
 typedef TypedBuffer<SECURITY_DESCRIPTOR> ScopedSd;
 typedef TypedBuffer<SID> ScopedSid;

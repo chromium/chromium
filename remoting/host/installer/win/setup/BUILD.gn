@@ -97,6 +97,8 @@ source_set("setup_lib") {
   sources = [
     "config_dir_entry_security.cc",
     "config_dir_entry_security.h",
+    "config_dir_security.cc",
+    "config_dir_security.h",
     "file_util.cc",
     "file_util.h",
     "file_work_items.cc",
@@ -158,6 +160,7 @@ source_set("unit_tests") {
 
   sources = [
     "config_dir_entry_security_unittest.cc",
+    "config_dir_security_unittest.cc",
     "file_util_unittest.cc",
     "file_work_items_unittest.cc",
     "installer_constants_unittest.cc",
