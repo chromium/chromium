@@ -657,6 +657,7 @@ void BookmarkBubbleView::HandleImageUrlResponse(const Profile* profile,
           data:
             "A gstatic URL for an image on the active web page"
           destination: GOOGLE_OWNED_SERVICE
+          static_content: true
           internal {
             contacts {
               email: "top-chrome-desktop-ui@google.com"
