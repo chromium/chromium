@@ -12,12 +12,14 @@ import static org.hamcrest.CoreMatchers.hasItem;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import static org.chromium.ui.base.DeviceFormFactor.PHONE;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.drawable.BitmapDrawable;
+import android.text.Layout;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -25,6 +27,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.core.text.BidiFormatter;
+import androidx.core.text.TextDirectionHeuristicsCompat;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SmallTest;
 
@@ -55,7 +58,7 @@ public class ContextMenuHeaderViewTest {
     private static final String SHORT_TITLE_STRING = "Some Very Cool Title";
     private static final String LONG_TITLE_STRING =
             "Some Very Cool Title Which Will Definitely Need To Be Ellipsized"
-                + " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz123456789";
+                    + " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz123456789";
     private static final String SHORT_URL_STRING = "www.website.com";
     private static final String LONG_URL_STRING =
             "www.website.com/ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz123456789";
@@ -313,6 +316,42 @@ public class ContextMenuHeaderViewTest {
                 "Tertiary URL should be GONE when text is empty.",
                 mTertiaryUrl.getVisibility(),
                 equalTo(View.GONE));
+    }
+
+    @Test
+    @SmallTest
+    public void testNumericHostWithRtlPathUsesLtrDirection() {
+        String url = "127.0.0.1/\u0627/website.com";
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mModel.set(ContextMenuHeaderProperties.URL, url);
+                    mModel.set(ContextMenuHeaderProperties.URL_MAX_LINES, 1);
+                    mModel.set(ContextMenuHeaderProperties.SECONDARY_URL, url);
+                    mModel.set(ContextMenuHeaderProperties.SECONDARY_URL_MAX_LINES, 1);
+                    mModel.set(ContextMenuHeaderProperties.TERTIARY_URL, url);
+                    mModel.set(ContextMenuHeaderProperties.TERTIARY_URL_MAX_LINES, 1);
+                });
+        CriteriaHelper.pollUiThread(
+                () ->
+                        mUrl.getLayout() != null
+                                && mSecondaryUrl.getLayout() != null
+                                && mTertiaryUrl.getLayout() != null);
+
+        String expected =
+                BidiFormatter.getInstance().unicodeWrap(url, TextDirectionHeuristicsCompat.LTR);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    for (TextView urlView : new TextView[] {mUrl, mSecondaryUrl, mTertiaryUrl}) {
+                        String text = urlView.getText().toString();
+                        assertThat(text, equalTo(expected));
+                        Layout layout = urlView.getLayout();
+                        assertThat(
+                                layout.getParagraphDirection(0), equalTo(Layout.DIR_LEFT_TO_RIGHT));
+                        assertTrue(
+                                layout.getPrimaryHorizontal(text.indexOf("127.0.0.1"))
+                                        < layout.getPrimaryHorizontal(text.indexOf("website.com")));
+                    }
+                });
     }
 
     @Test

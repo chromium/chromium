@@ -13,8 +13,10 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.core.text.BidiFormatter;
+import androidx.core.text.TextDirectionHeuristicsCompat;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.PropertyKey;
@@ -57,28 +59,17 @@ class ContextMenuHeaderViewBinder {
                 pageTitle.setEllipsize(TextUtils.TruncateAt.END);
             }
         } else if (propertyKey == ContextMenuHeaderProperties.URL) {
-            TextView urlText = view.findViewById(R.id.menu_header_url);
-            CharSequence url = model.get(ContextMenuHeaderProperties.URL);
-            urlText.setText(url == null ? null : BidiFormatter.getInstance().unicodeWrap(url));
-            urlText.setVisibility(TextUtils.isEmpty(url) ? View.GONE : View.VISIBLE);
+            bindUrl(
+                    view.findViewById(R.id.menu_header_url),
+                    model.get(ContextMenuHeaderProperties.URL));
         } else if (propertyKey == ContextMenuHeaderProperties.SECONDARY_URL) {
-            TextView secondaryUrlText = view.findViewById(R.id.menu_header_secondary_url);
-            CharSequence secondaryUrl = model.get(ContextMenuHeaderProperties.SECONDARY_URL);
-            secondaryUrlText.setText(
-                    secondaryUrl == null
-                            ? null
-                            : BidiFormatter.getInstance().unicodeWrap(secondaryUrl));
-            secondaryUrlText.setVisibility(
-                    TextUtils.isEmpty(secondaryUrl) ? View.GONE : View.VISIBLE);
+            bindUrl(
+                    view.findViewById(R.id.menu_header_secondary_url),
+                    model.get(ContextMenuHeaderProperties.SECONDARY_URL));
         } else if (propertyKey == ContextMenuHeaderProperties.TERTIARY_URL) {
-            TextView tertiaryUrlText = view.findViewById(R.id.menu_header_tertiary_url);
-            CharSequence tertiaryUrl = model.get(ContextMenuHeaderProperties.TERTIARY_URL);
-            tertiaryUrlText.setText(
-                    tertiaryUrl == null
-                            ? null
-                            : BidiFormatter.getInstance().unicodeWrap(tertiaryUrl));
-            tertiaryUrlText.setVisibility(
-                    TextUtils.isEmpty(tertiaryUrl) ? View.GONE : View.VISIBLE);
+            bindUrl(
+                    view.findViewById(R.id.menu_header_tertiary_url),
+                    model.get(ContextMenuHeaderProperties.TERTIARY_URL));
         } else if (propertyKey == ContextMenuHeaderProperties.TITLE_AND_URL_CLICK_LISTENER) {
             final View.OnClickListener listener =
                     model.get(ContextMenuHeaderProperties.TITLE_AND_URL_CLICK_LISTENER);
@@ -158,5 +149,18 @@ class ContextMenuHeaderViewBinder {
                 circleBg.setLayoutParams(mlp);
             }
         }
+    }
+
+    private static void bindUrl(TextView urlText, @Nullable CharSequence url) {
+        if (url == null || url.length() == 0) {
+            urlText.setText(url);
+            urlText.setVisibility(View.GONE);
+            return;
+        }
+        // URLs must always use an LTR base direction so numeric hosts followed by RTL path
+        // characters are not visually reordered.
+        urlText.setText(
+                BidiFormatter.getInstance().unicodeWrap(url, TextDirectionHeuristicsCompat.LTR));
+        urlText.setVisibility(View.VISIBLE);
     }
 }
