@@ -6372,4 +6372,31 @@ TEST_F(ContextualTasksUiTest,
   EXPECT_TRUE(state->is_contextual_tasks_enabled);
 }
 
+TEST_F(ContextualTasksUiTest, IsWebUIEnabled_OffTheRecord) {
+  ContextualTasksUIConfig config;
+  Profile* otr_profile =
+      profile_->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ASSERT_TRUE(otr_profile);
+
+#if BUILDFLAG(IS_ANDROID)
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatures({kContextualTasksSidePanel},
+                                         {kAllowSignedOutUserInDesktopAndroid});
+    EXPECT_TRUE(config.IsWebUIEnabled(profile_));
+    EXPECT_FALSE(config.IsWebUIEnabled(otr_profile));
+  }
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatures(
+        {kContextualTasksSidePanel, kAllowSignedOutUserInDesktopAndroid}, {});
+    EXPECT_TRUE(config.IsWebUIEnabled(profile_));
+    EXPECT_TRUE(config.IsWebUIEnabled(otr_profile));
+  }
+#else
+  EXPECT_TRUE(config.IsWebUIEnabled(profile_));
+  EXPECT_TRUE(config.IsWebUIEnabled(otr_profile));
+#endif
+}
+
 }  // namespace contextual_tasks

@@ -259,11 +259,28 @@ TEST_F(ContextualTasksEligibilityManagerTest, Transition_RefreshTokensLoaded) {
 
 TEST_F(ContextualTasksEligibilityManagerTest,
        IsSidePanelAvailable_True_SignedOut) {
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList signed_out_feature_list(
+      kAllowSignedOutUserInDesktopAndroid);
+#endif
   CreateManager();
   EXPECT_FALSE(manager_->IsEligible());
   EXPECT_TRUE(manager_->IsEligibleWithoutIdentity());
   EXPECT_TRUE(manager_->IsSidePanelAvailable());
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(ContextualTasksEligibilityManagerTest,
+       IsSidePanelAvailable_False_SignedOut_DisabledOnDesktopAndroid) {
+  base::test::ScopedFeatureList signed_out_feature_list;
+  signed_out_feature_list.InitAndDisableFeature(
+      kAllowSignedOutUserInDesktopAndroid);
+  CreateManager();
+  EXPECT_FALSE(manager_->IsEligible());
+  EXPECT_TRUE(manager_->IsEligibleWithoutIdentity());
+  EXPECT_FALSE(manager_->IsSidePanelAvailable());
+}
+#endif
 
 TEST_F(ContextualTasksEligibilityManagerTest,
        IsSidePanelAvailable_True_SignedIn_AimIneligible) {
@@ -284,6 +301,10 @@ TEST_F(ContextualTasksEligibilityManagerTest,
 
 TEST_F(ContextualTasksEligibilityManagerTest,
        IsSidePanelAvailable_True_SignedOut_AimIneligible) {
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList signed_out_feature_list(
+      kAllowSignedOutUserInDesktopAndroid);
+#endif
   EXPECT_CALL(*aim_eligibility_service_, IsAimEligible())
       .WillRepeatedly(Return(false));
 

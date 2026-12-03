@@ -103,8 +103,6 @@ BASE_FEATURE(kLensVideoCitations, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kLensUpdatedFeedbackEntrypoint, base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kLensSidePanelUnification, base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kLensOverlayNonBlockingPrivacyNotice,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
@@ -524,9 +522,6 @@ const base::FeatureParam<LensAimSuggestionsType> kLensAimSuggestionsType(
 const base::FeatureParam<int> kLensOverlayNonBlockingPrivacyNoticeImpressionCap{
     &kLensOverlayNonBlockingPrivacyNotice, "impression-cap", 0};
 
-const base::FeatureParam<bool> kLensSidePanelUnificationAllowSignedOut{
-    &kLensSidePanelUnification, "allow-signed-out", true};
-
 std::string_view LensAimSuggestionModeToString(
     LensAimSuggestionsType type) {
   switch (type) {
@@ -864,15 +859,6 @@ bool IsLensOverlayTranslateButtonEnabled() {
 
 bool IsLensOverlaySidePanelOpenInNewTabEnabled() {
   return base::FeatureList::IsEnabled(kLensOverlaySidePanelOpenInNewTab);
-}
-
-bool IsLensSidePanelUnificationEnabled() {
-  return base::FeatureList::IsEnabled(kLensSidePanelUnification);
-}
-
-bool IsLensSidePanelUnificationAllowSignedOut() {
-  return IsLensSidePanelUnificationEnabled() &&
-         kLensSidePanelUnificationAllowSignedOut.Get();
 }
 
 bool IsLensOverlayClusterInfoOptimizationEnabled() {

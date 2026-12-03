@@ -412,8 +412,16 @@ TEST_F(EntryPointEligibilityManagerTest, IsPinningEligible_True) {
 }
 
 TEST_F(EntryPointEligibilityManagerTest, IsPinningEligible_True_SignedOut) {
-  base::test::ScopedFeatureList feature_list(
-      contextual_tasks::kEnableContextualTasksPinButtonInToolbar);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {
+          contextual_tasks::kEnableContextualTasksPinButtonInToolbar,
+#if BUILDFLAG(IS_ANDROID)
+          contextual_tasks::kAllowSignedOutUserInDesktopAndroid,
+#endif
+      },
+      /*disabled_features=*/{});
 
   EXPECT_CALL(*mock_ui_service_, IsSignedInToBrowserWithValidCredentials())
       .WillRepeatedly(Return(false));
@@ -517,8 +525,15 @@ TEST_F(EntryPointEligibilityManagerTest,
 TEST_F(EntryPointEligibilityManagerTest,
        IsPinningEligible_False_Incognito) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      contextual_tasks::kEnableContextualTasksPinButtonInToolbar);
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {
+          contextual_tasks::kEnableContextualTasksPinButtonInToolbar,
+#if BUILDFLAG(IS_ANDROID)
+          contextual_tasks::kAllowSignedOutUserInDesktopAndroid,
+#endif
+      },
+      /*disabled_features=*/{});
 
   TestingProfile::Builder otr_builder;
   otr_builder.AddTestingFactory(
@@ -551,8 +566,15 @@ TEST_F(EntryPointEligibilityManagerTest,
 
 TEST_F(EntryPointEligibilityManagerTest, CanPinOrUnpin_True) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      contextual_tasks::kEnableContextualTasksPinButtonInToolbar);
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {
+          contextual_tasks::kEnableContextualTasksPinButtonInToolbar,
+#if BUILDFLAG(IS_ANDROID)
+          contextual_tasks::kAllowSignedOutUserInDesktopAndroid,
+#endif
+      },
+      /*disabled_features=*/{});
 
   EXPECT_CALL(*mock_aim_service_, IsFuseboxEligible())
       .WillRepeatedly(testing::Return(true));
@@ -687,8 +709,15 @@ TEST_F(EntryPointEligibilityManagerTest,
 TEST_F(EntryPointEligibilityManagerTest,
        NotifyEntryPointEligibilityChanged_ContextSharingSettingsChange) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      contextual_tasks::kEnableContextualTasksPinButtonInToolbar);
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {
+          contextual_tasks::kEnableContextualTasksPinButtonInToolbar,
+#if BUILDFLAG(IS_ANDROID)
+          contextual_tasks::kAllowSignedOutUserInDesktopAndroid,
+#endif
+      },
+      /*disabled_features=*/{});
 
   EXPECT_CALL(*mock_ui_service_, IsSignedInToBrowserWithValidCredentials())
       .WillRepeatedly(Return(false));

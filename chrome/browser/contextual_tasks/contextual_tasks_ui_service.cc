@@ -24,6 +24,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/companion/text_finder/text_finder_manager.h"
 #include "chrome/browser/companion/text_finder/text_highlighter_manager.h"
@@ -68,7 +69,6 @@
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/utils.h"
-#include "components/lens/lens_features.h"
 #include "components/lens/lens_url_utils.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/common/logger.h"
@@ -698,14 +698,16 @@ bool ContextualTasksUiService::ShouldShowOauthErrorDialog(
     return true;
   }
   // Bypass the OAuth error dialog for users who are consistently signed out on
-  // a surface that admits them: the unified Lens side panel when it is
-  // configured to allow signed-out users, or side panel cobrowse on Desktop
-  // Android. Browsing signed out is expected there, so an error dialog would
-  // be noise.
+  // a surface that admits them: the side panel on Desktop, or side panel
+  // cobrowse on Desktop Android when enabled. Browsing signed out is expected
+  // there, so an error dialog would be noise.
   const bool is_tab = tabs::TabInterface::MaybeGetFromContents(web_contents);
+#if BUILDFLAG(IS_ANDROID)
   const bool allows_signed_out_browsing =
-      lens::features::IsLensSidePanelUnificationAllowSignedOut() ||
       IsAllowSignedOutUserInDesktopAndroidEnabled();
+#else
+  const bool allows_signed_out_browsing = true;
+#endif
   if (!is_signed_in && !is_tab && allows_signed_out_browsing) {
     return false;
   }
@@ -1427,10 +1429,9 @@ bool ContextualTasksUiService::ShouldRedirectIneligibleRequest(
     return false;
   }
 
-  // Bypasses the redirect check if the session was started from Lens and the
-  // Lens side panel unification feature is enabled (either as an active
-  // session or a pending session for the given task ID), or if the active tab
-  // is present in context on the WebContents.
+  // Bypasses the redirect check if the session is allowed in the side panel
+  // while ineligible (either in a side panel WebContents or for a side panel
+  // task ID), or if the active tab is present in context on the WebContents.
   if (IsSessionAllowedWhileIneligible(source_contents, task_id) ||
       IsActiveTabInContext(source_contents)) {
     return false;
@@ -1456,10 +1457,13 @@ bool ContextualTasksUiService::ShouldRedirectIneligibleRequest(
 bool ContextualTasksUiService::IsSessionAllowedWhileIneligible(
     content::WebContents* web_contents,
     const base::Uuid& task_id) const {
-  if (!lens::features::IsLensSidePanelUnificationEnabled()) {
-    return false;
-  }
-
+#if BUILDFLAG(IS_ANDROID)
+  // Desktop Android does not have Lens side panel unification; signed-out
+  // access there is gated solely by
+  // `IsAllowSignedOutUserInDesktopAndroidEnabled()` and still requires
+  // `IsEligibleWithoutIdentity()`.
+  return false;
+#else
   // Allow if the side panel is available and the request is destined for the
   // side panel.
   if (eligibility_manager_ && eligibility_manager_->IsSidePanelAvailable()) {
@@ -1475,6 +1479,7 @@ bool ContextualTasksUiService::IsSessionAllowedWhileIneligible(
   }
 
   return false;
+#endif
 }
 
 void ContextualTasksUiService::AddPendingSessionHandleForTesting(  // IN-TEST
@@ -2435,11 +2440,17 @@ bool ContextualTasksUiService::HandleNavigationImpl(
        ui::PageTransitionCoreTypeIs(page_transition,
                                     ui::PAGE_TRANSITION_RELOAD));
 
-  bool is_nav_within_existing_session =
-      lens::features::IsLensSidePanelUnificationEnabled() &&
+#if BUILDFLAG(IS_ANDROID)
+  // Desktop Android does not have Lens side panel unification; signed-out
+  // navigation interception is gated solely via
+  // `allow_signed_out_for_desktop_android`.
+  const bool is_nav_within_existing_session = false;
+#else
+  const bool is_nav_within_existing_session =
       (is_from_embedded_page || is_forward_link_navigation) &&
       source_contents &&
       IsContextualTasksUrl(source_contents->GetLastCommittedURL());
+#endif
 
   // Make sure the user is eligible to use the feature before attempting to
   // intercept.

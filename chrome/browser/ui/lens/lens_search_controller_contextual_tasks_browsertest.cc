@@ -1954,8 +1954,6 @@ class LensSearchControllerBackgroundRegionQueryTest
          {contextual_tasks::kContextualTasksUpdatedEntryPoints, {}},
          {contextual_tasks::kContextualTasksEphemeralBrandedEntryPoint,
           {{"ContextualTasksEntryPoint", "toolbar-ephemeral-branded"}}},
-         {lens::features::kLensSidePanelUnification,
-          {{"allow-signed-out", "true"}}},
          {lens::features::kLensOverlay,
           {{"endpoint-url",
             embedded_test_server()->GetURL("/v1/crupload").spec()}}},

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
 
+#include "build/build_config.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -11,7 +12,6 @@
 #include "components/contextual_search/pref_names.h"
 #include "components/contextual_tasks/public/account_utils.h"
 #include "components/contextual_tasks/public/features.h"
-#include "components/lens/lens_features.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -149,13 +149,16 @@ bool ContextualTasksEligibilityManager::IsSidePanelAvailable() const {
     return false;
   }
 
+#if BUILDFLAG(IS_ANDROID)
   if (IsSignedInToBrowserWithValidCredentials(identity_manager_) &&
       contextual_tasks::CookieJarContainsPrimaryAccount(identity_manager_)) {
     return true;
   }
 
-  return lens::features::IsLensSidePanelUnificationAllowSignedOut() ||
-         IsAllowSignedOutUserInDesktopAndroidEnabled();
+  return contextual_tasks::IsAllowSignedOutUserInDesktopAndroidEnabled();
+#else
+  return true;
+#endif
 }
 
 base::CallbackListSubscription
