@@ -37,7 +37,7 @@ class PulseLoopbackManager {
 
   // Creates a new loopback stream, with properties the same as
   // AudioDeviceDescription::kLoopbackInputDeviceId.
-  PulseLoopbackAudioStream* MakeLoopbackStream(
+  std::unique_ptr<PulseLoopbackAudioStream> MakeLoopbackStream(
       const AudioParameters& params,
       AudioManager::LogCallback log_callback,
       bool should_mute_system_audio);

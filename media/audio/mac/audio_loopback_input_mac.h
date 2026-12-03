@@ -5,6 +5,8 @@
 #ifndef MEDIA_AUDIO_MAC_AUDIO_LOOPBACK_INPUT_MAC_H_
 #define MEDIA_AUDIO_MAC_AUDIO_LOOPBACK_INPUT_MAC_H_
 
+#include <memory>
+
 #include "media/audio/mac/audio_manager_mac.h"
 #include "media/base/audio_parameters.h"
 
@@ -27,13 +29,13 @@ static constexpr int kCatapLoopbackDefaultFramesPerBuffer =
 // Returns a nullptr if the API is unavailable.
 // Supported sample rates: 8000Hz, 16000Hz, 24000Hz, 48000Hz.
 // Supported channel layouts: mono, stereo.
-AudioInputStream* CreateSCKAudioInputStream(
+std::unique_ptr<AudioInputStream> CreateSCKAudioInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     AudioManager::LogCallback log_callback,
     const base::RepeatingCallback<void(AudioInputStream*)> close_callback);
 
-AudioInputStream* MEDIA_EXPORT CreateCatapAudioInputStream(
+std::unique_ptr<AudioInputStream> MEDIA_EXPORT CreateCatapAudioInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     AudioManager::LogCallback log_callback,

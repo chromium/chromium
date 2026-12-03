@@ -5,11 +5,12 @@
 #ifndef MEDIA_AUDIO_FUCHSIA_AUDIO_MANAGER_FUCHSIA_H_
 #define MEDIA_AUDIO_FUCHSIA_AUDIO_MANAGER_FUCHSIA_H_
 
-#include "media/audio/audio_manager_base.h"
-
 #include <fuchsia/media/cpp/fidl.h>
 
 #include <map>
+#include <memory>
+
+#include "media/audio/audio_manager_base.h"
 
 namespace media {
 
@@ -41,11 +42,11 @@ class AudioManagerFuchsia : public AudioManagerBase {
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;
-  AudioInputStream* MakeLinearInputStream(
+  std::unique_ptr<AudioInputStream> MakeLinearInputStream(
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;
-  AudioInputStream* MakeLowLatencyInputStream(
+  std::unique_ptr<AudioInputStream> MakeLowLatencyInputStream(
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;
@@ -56,8 +57,9 @@ class AudioManagerFuchsia : public AudioManagerBase {
       const AudioParameters& input_params) override;
 
  private:
-  AudioInputStream* MakeInputStream(const AudioParameters& input_params,
-                                    const std::string& device_id);
+  std::unique_ptr<AudioInputStream> MakeInputStream(
+      const AudioParameters& input_params,
+      const std::string& device_id);
 
   // Initialize the `enumerator_` and the `audio_devices_` on the audio thread.
   void InitOnAudioThread();

@@ -52,11 +52,11 @@ class MEDIA_EXPORT AudioManagerIOS : public AudioManagerApple {
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;
-  AudioInputStream* MakeLinearInputStream(
+  std::unique_ptr<AudioInputStream> MakeLinearInputStream(
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;
-  AudioInputStream* MakeLowLatencyInputStream(
+  std::unique_ptr<AudioInputStream> MakeLowLatencyInputStream(
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;

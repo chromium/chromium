@@ -47,14 +47,14 @@ AudioOutputStream* FakeAudioManager::MakeLowLatencyOutputStream(
   return FakeAudioOutputStream::MakeFakeStream(this, params);
 }
 
-AudioInputStream* FakeAudioManager::MakeLinearInputStream(
+std::unique_ptr<AudioInputStream> FakeAudioManager::MakeLinearInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
   return FakeAudioInputStream::MakeFakeStream(this, params);
 }
 
-AudioInputStream* FakeAudioManager::MakeLowLatencyInputStream(
+std::unique_ptr<AudioInputStream> FakeAudioManager::MakeLowLatencyInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {

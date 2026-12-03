@@ -49,16 +49,16 @@ class CastAudioManagerAlsa : public CastAudioManager {
 
  private:
   // CastAudioManager implementation.
-  ::media::AudioInputStream* MakeLinearInputStream(
+  std::unique_ptr<::media::AudioInputStream> MakeLinearInputStream(
       const ::media::AudioParameters& params,
       const std::string& device_id,
       const ::media::AudioManager::LogCallback& log_callback) override;
-  ::media::AudioInputStream* MakeLowLatencyInputStream(
+  std::unique_ptr<::media::AudioInputStream> MakeLowLatencyInputStream(
       const ::media::AudioParameters& params,
       const std::string& device_id,
       const ::media::AudioManager::LogCallback& log_callback) override;
 
-  ::media::AudioInputStream* MakeInputStream(
+  std::unique_ptr<::media::AudioInputStream> MakeInputStream(
       const ::media::AudioParameters& params,
       const std::string& device_id);
 

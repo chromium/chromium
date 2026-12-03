@@ -58,11 +58,11 @@ class MEDIA_EXPORT AudioManagerPulse : public AudioManagerBase {
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;
-  AudioInputStream* MakeLinearInputStream(
+  std::unique_ptr<AudioInputStream> MakeLinearInputStream(
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;
-  AudioInputStream* MakeLowLatencyInputStream(
+  std::unique_ptr<AudioInputStream> MakeLowLatencyInputStream(
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;
@@ -115,9 +115,10 @@ class MEDIA_EXPORT AudioManagerPulse : public AudioManagerBase {
                                       LogCallback log_callback);
 
   // Called by MakeLinearInputStream and MakeLowLatencyInputStream.
-  AudioInputStream* MakeInputStream(const AudioParameters& params,
-                                    const std::string& device_id,
-                                    LogCallback log_callback);
+  std::unique_ptr<AudioInputStream> MakeInputStream(
+      const AudioParameters& params,
+      const std::string& device_id,
+      LogCallback log_callback);
 
   // Updates |native_input_sample_rate_| and |native_channel_count_|.
   void UpdateNativeAudioHardwareInfo();

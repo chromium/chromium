@@ -900,7 +900,7 @@ AudioOutputStream* AudioManagerAndroid::MakeBitstreamOutputStream(
 }
 #endif
 
-AudioInputStream* AudioManagerAndroid::MakeLinearInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerAndroid::MakeLinearInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
@@ -912,17 +912,19 @@ AudioInputStream* AudioManagerAndroid::MakeLinearInputStream(
     if (!device.has_value()) {
       return nullptr;
     }
-    return new AAudioInputStream(this, params, std::move(device).value());
+    return std::make_unique<AAudioInputStream>(this, params,
+                                               std::move(device).value());
   }
 
 #if BUILDFLAG(USE_OPENSLES)
-  return new OpenSLESInputStream(this, params);
+  return std::make_unique<OpenSLESInputStream>(this, params);
 #else
   return nullptr;
 #endif
 }
 
-AudioInputStream* AudioManagerAndroid::MakeLowLatencyInputStream(
+std::unique_ptr<AudioInputStream>
+AudioManagerAndroid::MakeLowLatencyInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
@@ -950,13 +952,14 @@ AudioInputStream* AudioManagerAndroid::MakeLowLatencyInputStream(
     if (!device.has_value()) {
       return nullptr;
     }
-    return new AAudioInputStream(this, params, std::move(device).value());
+    return std::make_unique<AAudioInputStream>(this, params,
+                                               std::move(device).value());
   }
 
   // Create a new audio input stream and enable or disable all audio effects
   // given |params.effects()|.
 #if BUILDFLAG(USE_OPENSLES)
-  return new OpenSLESInputStream(this, params);
+  return std::make_unique<OpenSLESInputStream>(this, params);
 #else
   return nullptr;
 #endif

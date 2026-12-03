@@ -43,11 +43,11 @@ class MEDIA_EXPORT AudioManagerAlsa : public AudioManagerBase {
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;
-  AudioInputStream* MakeLinearInputStream(
+  std::unique_ptr<AudioInputStream> MakeLinearInputStream(
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;
-  AudioInputStream* MakeLowLatencyInputStream(
+  std::unique_ptr<AudioInputStream> MakeLowLatencyInputStream(
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;
@@ -90,8 +90,9 @@ class MEDIA_EXPORT AudioManagerAlsa : public AudioManagerBase {
   AudioOutputStream* MakeOutputStream(const AudioParameters& params);
 
   // Called by MakeLinearInputStream and MakeLowLatencyInputStream.
-  AudioInputStream* MakeInputStream(const AudioParameters& params,
-                                    const std::string& device_id);
+  std::unique_ptr<AudioInputStream> MakeInputStream(
+      const AudioParameters& params,
+      const std::string& device_id);
 
   std::unique_ptr<AlsaWrapper> wrapper_;
 };

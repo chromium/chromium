@@ -35,10 +35,10 @@ namespace {
 std::atomic<bool> g_fake_input_streams_are_muted;
 }
 
-AudioInputStream* FakeAudioInputStream::MakeFakeStream(
+std::unique_ptr<AudioInputStream> FakeAudioInputStream::MakeFakeStream(
     AudioManagerBase* manager,
     const AudioParameters& params) {
-  return new FakeAudioInputStream(manager, params);
+  return base::WrapUnique(new FakeAudioInputStream(manager, params));
 }
 
 FakeAudioInputStream::FakeAudioInputStream(AudioManagerBase* manager,

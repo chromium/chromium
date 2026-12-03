@@ -85,10 +85,11 @@ class MockAudioManagerAlsa : public AudioManagerAlsa {
                AudioOutputStream*(const AudioParameters& params,
                                   const std::string& device_id,
                                   const LogCallback& log_callback));
-  MOCK_METHOD3(MakeLowLatencyInputStream,
-               AudioInputStream*(const AudioParameters& params,
-                                 const std::string& device_id,
-                                 const LogCallback& log_callback));
+  MOCK_METHOD3(
+      MakeLowLatencyInputStream,
+      std::unique_ptr<AudioInputStream>(const AudioParameters& params,
+                                        const std::string& device_id,
+                                        const LogCallback& log_callback));
 
   // We need to override this function in order to skip the checking the number
   // of active output streams. It is because the number of active streams

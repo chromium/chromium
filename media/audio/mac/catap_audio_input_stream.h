@@ -419,7 +419,8 @@ class API_AVAILABLE(macos(14.2)) CatapAudioInputStream
 };
 
 API_AVAILABLE(macos(14.2))
-AudioInputStream* MEDIA_EXPORT CreateCatapAudioInputStreamForTesting(
+std::unique_ptr<AudioInputStream> MEDIA_EXPORT
+CreateCatapAudioInputStreamForTesting(
     const AudioParameters& params,
     const std::string& device_id,
     AudioManager::LogCallback log_callback,

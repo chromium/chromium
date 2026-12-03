@@ -5,6 +5,7 @@
 #include "media/audio/pulse/audio_manager_pulse.h"
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 #include "base/command_line.h"
@@ -178,7 +179,7 @@ AudioOutputStream* AudioManagerPulse::MakeLowLatencyOutputStream(
       log_callback);
 }
 
-AudioInputStream* AudioManagerPulse::MakeLinearInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerPulse::MakeLinearInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
@@ -186,7 +187,7 @@ AudioInputStream* AudioManagerPulse::MakeLinearInputStream(
   return MakeInputStream(params, device_id, log_callback);
 }
 
-AudioInputStream* AudioManagerPulse::MakeLowLatencyInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerPulse::MakeLowLatencyInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
@@ -279,12 +280,12 @@ AudioOutputStream* AudioManagerPulse::MakeOutputStream(
                                     std::move(log_callback));
 }
 
-AudioInputStream* AudioManagerPulse::MakeInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerPulse::MakeInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     LogCallback log_callback) {
   ReconnectIfDisconnected();
-  AudioInputStream* stream = nullptr;
+  std::unique_ptr<AudioInputStream> stream;
   if (AudioDeviceDescription::IsLoopbackDevice(device_id)) {
     // We need a loopback manager if we are opening a loopback device.
     if (!loopback_manager_) {
@@ -302,12 +303,13 @@ AudioInputStream* AudioManagerPulse::MakeInputStream(
           params, std::move(log_callback), should_mute_system_audio);
     }
   } else {
-    stream = new PulseAudioInputStream(this, device_id, params, input_mainloop_,
-                                       input_context_, std::move(log_callback));
+    stream = std::make_unique<PulseAudioInputStream>(
+        this, device_id, params, input_mainloop_, input_context_,
+        std::move(log_callback));
   }
 
   if (stream) {
-    pulse_input_streams_.insert(stream);
+    pulse_input_streams_.insert(stream.get());
   }
   return stream;
 }

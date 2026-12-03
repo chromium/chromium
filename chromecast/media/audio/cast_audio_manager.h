@@ -80,11 +80,11 @@ class CastAudioManager : public ::media::AudioManagerBase {
       const ::media::AudioParameters& params,
       const std::string& device_id_or_group_id,
       const ::media::AudioManager::LogCallback& log_callback) override;
-  ::media::AudioInputStream* MakeLinearInputStream(
+  std::unique_ptr<::media::AudioInputStream> MakeLinearInputStream(
       const ::media::AudioParameters& params,
       const std::string& device_id,
       const ::media::AudioManager::LogCallback& log_callback) override;
-  ::media::AudioInputStream* MakeLowLatencyInputStream(
+  std::unique_ptr<::media::AudioInputStream> MakeLowLatencyInputStream(
       const ::media::AudioParameters& params,
       const std::string& device_id,
       const ::media::AudioManager::LogCallback& log_callback) override;

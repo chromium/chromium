@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <utility>
 
 #include "base/check_op.h"
@@ -71,7 +72,7 @@ AudioOutputStream* AudioManagerCrasBase::MakeLowLatencyOutputStream(
   return MakeOutputStream(params, device_id, std::move(log_callback));
 }
 
-AudioInputStream* AudioManagerCrasBase::MakeLinearInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerCrasBase::MakeLinearInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
@@ -79,7 +80,8 @@ AudioInputStream* AudioManagerCrasBase::MakeLinearInputStream(
   return MakeInputStream(params, device_id, std::move(log_callback));
 }
 
-AudioInputStream* AudioManagerCrasBase::MakeLowLatencyInputStream(
+std::unique_ptr<AudioInputStream>
+AudioManagerCrasBase::MakeLowLatencyInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
@@ -95,11 +97,12 @@ AudioOutputStream* AudioManagerCrasBase::MakeOutputStream(
                                std::move(log_callback));
 }
 
-AudioInputStream* AudioManagerCrasBase::MakeInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerCrasBase::MakeInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
-  return new CrasInputStream(params, this, device_id, std::move(log_callback));
+  return std::make_unique<CrasInputStream>(params, this, device_id,
+                                           std::move(log_callback));
 }
 
 void AudioManagerCrasBase::RegisterSystemAecDumpSource(

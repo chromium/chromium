@@ -31,11 +31,14 @@ class AudioManagerBase;
 // stream.
 class MEDIA_EXPORT FakeAudioInputStream : public AudioInputStream {
  public:
-  static AudioInputStream* MakeFakeStream(AudioManagerBase* manager,
-                                          const AudioParameters& params);
+  static std::unique_ptr<AudioInputStream> MakeFakeStream(
+      AudioManagerBase* manager,
+      const AudioParameters& params);
 
   FakeAudioInputStream(const FakeAudioInputStream&) = delete;
   FakeAudioInputStream& operator=(const FakeAudioInputStream&) = delete;
+
+  ~FakeAudioInputStream() override;
 
   OpenOutcome Open() override;
   void Start(AudioInputCallback* callback) override;
@@ -68,7 +71,6 @@ class MEDIA_EXPORT FakeAudioInputStream : public AudioInputStream {
  private:
   FakeAudioInputStream(AudioManagerBase* manager,
                        const AudioParameters& params);
-  ~FakeAudioInputStream() override;
 
   std::unique_ptr<AudioOutputStream::AudioSourceCallback> ChooseSource();
   void ReadAudioFromSource(base::TimeTicks ideal_time, base::TimeTicks now);

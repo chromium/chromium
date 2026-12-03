@@ -100,7 +100,7 @@ AudioOutputStream* AudioManagerIOS::MakeLowLatencyOutputStream(
   return stream;
 }
 
-AudioInputStream* AudioManagerIOS::MakeLinearInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerIOS::MakeLinearInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
@@ -108,14 +108,13 @@ AudioInputStream* AudioManagerIOS::MakeLinearInputStream(
   return nullptr;
 }
 
-AudioInputStream* AudioManagerIOS::MakeLowLatencyInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerIOS::MakeLowLatencyInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
   DCHECK(GetTaskRunner()->BelongsToCurrentThread());
-  auto* stream = new AUAudioInputStream(this, params, kAudioObjectUnknown,
-                                        device_id, log_callback);
-  return stream;
+  return std::make_unique<AUAudioInputStream>(this, params, kAudioObjectUnknown,
+                                              device_id, log_callback);
 }
 
 std::string AudioManagerIOS::GetDefaultInputDeviceID() {

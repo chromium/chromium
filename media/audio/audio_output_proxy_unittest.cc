@@ -154,14 +154,16 @@ class MockAudioManager : public AudioManagerBase {
                AudioOutputStream*(const AudioParameters& params,
                                   const std::string& device_id,
                                   const LogCallback& log_callback));
-  MOCK_METHOD3(MakeLinearInputStream,
-               AudioInputStream*(const AudioParameters& params,
-                                 const std::string& device_id,
-                                 const LogCallback& log_callback));
-  MOCK_METHOD3(MakeLowLatencyInputStream,
-               AudioInputStream*(const AudioParameters& params,
-                                 const std::string& device_id,
-                                 const LogCallback& log_callback));
+  MOCK_METHOD3(
+      MakeLinearInputStream,
+      std::unique_ptr<AudioInputStream>(const AudioParameters& params,
+                                        const std::string& device_id,
+                                        const LogCallback& log_callback));
+  MOCK_METHOD3(
+      MakeLowLatencyInputStream,
+      std::unique_ptr<AudioInputStream>(const AudioParameters& params,
+                                        const std::string& device_id,
+                                        const LogCallback& log_callback));
 
  protected:
   MOCK_METHOD0(HasAudioOutputDevices, bool());

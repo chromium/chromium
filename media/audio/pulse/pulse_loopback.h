@@ -7,6 +7,8 @@
 
 #include <pulse/pulseaudio.h>
 
+#include <memory>
+
 #include "base/sequence_checker.h"
 #include "media/audio/agc_audio_stream.h"
 #include "media/audio/audio_io.h"
@@ -72,7 +74,7 @@ class PulseLoopbackAudioStream : public AgcAudioStream<AudioInputStream> {
   raw_ptr<AudioInputCallback> sink_;
 
   // Currently open stream.
-  raw_ptr<PulseAudioInputStream> stream_;
+  std::unique_ptr<PulseAudioInputStream> stream_;
 
   // Indicates if the underlying stream is open.
   bool stream_opened_{};

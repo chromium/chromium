@@ -72,20 +72,20 @@ bool CastAudioManagerAndroid::GetAudioInputDeviceNames(
       kDefaultInputBufferSize);
 }
 
-::media::AudioInputStream* CastAudioManagerAndroid::MakeLinearInputStream(
+std::unique_ptr<::media::AudioInputStream>
+CastAudioManagerAndroid::MakeLinearInputStream(
     const ::media::AudioParameters& params,
     const std::string& device_id,
     const ::media::AudioManager::LogCallback& log_callback) {
-
   LOG(WARNING) << "No support for input audio devices";
   return nullptr;
 }
 
-::media::AudioInputStream* CastAudioManagerAndroid::MakeLowLatencyInputStream(
+std::unique_ptr<::media::AudioInputStream>
+CastAudioManagerAndroid::MakeLowLatencyInputStream(
     const ::media::AudioParameters& params,
     const std::string& device_id,
     const ::media::AudioManager::LogCallback& log_callback) {
-
   LOG(WARNING) << "No support for input audio devices";
   return nullptr;
 }

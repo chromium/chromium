@@ -14,6 +14,7 @@
 #include <libproc.h>
 #include <unistd.h>
 
+#include <memory>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -1751,13 +1752,13 @@ void CatapAudioInputStream::SendLogMessage(const char* format, ...) {
   va_end(args);
 }
 
-AudioInputStream* CreateCatapAudioInputStream(
+std::unique_ptr<AudioInputStream> CreateCatapAudioInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     AudioManager::LogCallback log_callback,
     base::OnceCallback<void(AudioInputStream*)> close_callback) {
   if (@available(macOS 14.2, *)) {
-    return new CatapAudioInputStream(
+    return std::make_unique<CatapAudioInputStream>(
         std::make_unique<CatapApiImpl>(),
         base::BindRepeating(GetDefaultOutputDeviceIds), params, device_id,
         log_callback, std::move(close_callback));
@@ -1768,7 +1769,7 @@ AudioInputStream* CreateCatapAudioInputStream(
 }
 
 API_AVAILABLE(macos(14.2))
-AudioInputStream* CreateCatapAudioInputStreamForTesting(
+std::unique_ptr<AudioInputStream> CreateCatapAudioInputStreamForTesting(
     const AudioParameters& params,
     const std::string& device_id,
     AudioManager::LogCallback log_callback,
@@ -1776,7 +1777,7 @@ AudioInputStream* CreateCatapAudioInputStreamForTesting(
     std::unique_ptr<CatapApi> catap_api,
     base::RepeatingCallback<std::optional<AudioDeviceIdentity>()>
         get_default_device_ids_callback) {
-  return new CatapAudioInputStream(
+  return std::make_unique<CatapAudioInputStream>(
       std::move(catap_api), std::move(get_default_device_ids_callback), params,
       device_id, log_callback, std::move(close_callback));
 }

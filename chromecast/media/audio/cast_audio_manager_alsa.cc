@@ -4,6 +4,7 @@
 
 #include "chromecast/media/audio/cast_audio_manager_alsa.h"
 
+#include <memory>
 #include <string_view>
 #include <utility>
 
@@ -14,7 +15,6 @@
 #include "base/task/single_thread_task_runner.h"
 #include "chromecast/media/api/cma_backend_factory.h"
 #include "chromecast/media/audio/audio_buildflags.h"
-
 #include "media/audio/alsa/alsa_input.h"
 #include "media/audio/alsa/alsa_wrapper.h"
 
@@ -129,7 +129,8 @@ bool CastAudioManagerAlsa::GetAudioInputDeviceNames(
       kDefaultInputBufferSize);
 }
 
-::media::AudioInputStream* CastAudioManagerAlsa::MakeLinearInputStream(
+std::unique_ptr<::media::AudioInputStream>
+CastAudioManagerAlsa::MakeLinearInputStream(
     const ::media::AudioParameters& params,
     const std::string& device_id,
     const ::media::AudioManager::LogCallback& log_callback) {
@@ -138,7 +139,8 @@ bool CastAudioManagerAlsa::GetAudioInputDeviceNames(
   return MakeInputStream(params, device_id);
 }
 
-::media::AudioInputStream* CastAudioManagerAlsa::MakeLowLatencyInputStream(
+std::unique_ptr<::media::AudioInputStream>
+CastAudioManagerAlsa::MakeLowLatencyInputStream(
     const ::media::AudioParameters& params,
     const std::string& device_id,
     const ::media::AudioManager::LogCallback& log_callback) {
@@ -147,9 +149,9 @@ bool CastAudioManagerAlsa::GetAudioInputDeviceNames(
   return MakeInputStream(params, device_id);
 }
 
-::media::AudioInputStream* CastAudioManagerAlsa::MakeInputStream(
-    const ::media::AudioParameters& params,
-    const std::string& device_id) {
+std::unique_ptr<::media::AudioInputStream>
+CastAudioManagerAlsa::MakeInputStream(const ::media::AudioParameters& params,
+                                      const std::string& device_id) {
   std::string device_name =
       (device_id == ::media::AudioDeviceDescription::kDefaultDeviceId)
           ? ::media::AlsaPcmInputStream::kAutoSelectDevice
@@ -158,8 +160,8 @@ bool CastAudioManagerAlsa::GetAudioInputDeviceNames(
     NOTIMPLEMENTED() << "Capture Service is not enabled, return nullptr.";
     return nullptr;
   }
-  return new ::media::AlsaPcmInputStream(this, device_name, params,
-                                         wrapper_.get());
+  return std::make_unique<::media::AlsaPcmInputStream>(this, device_name,
+                                                       params, wrapper_.get());
 }
 
 bool CastAudioManagerAlsa::GetAlsaAudioDevices(

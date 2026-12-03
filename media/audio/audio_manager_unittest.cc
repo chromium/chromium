@@ -747,6 +747,111 @@ TEST_F(AudioManagerTest, CheckMakeOutputStreamWithPreferredParameters) {
   stream->Close();
 }
 
+namespace {
+
+class TestOwnedAudioInputStream : public AudioInputStream {
+ public:
+  TestOwnedAudioInputStream(AudioManagerBase* manager,
+                            std::vector<int>* stream_counts_on_destroy)
+      : manager_(manager),
+        stream_counts_on_destroy_(stream_counts_on_destroy) {}
+
+  ~TestOwnedAudioInputStream() override {
+    stream_counts_on_destroy_->push_back(manager_->input_stream_count());
+  }
+
+  OpenOutcome Open() override { return OpenOutcome::kSuccess; }
+  void Start(AudioInputCallback* callback) override {}
+  void Stop() override {}
+  void Close() override { manager_->ReleaseInputStream(this); }
+  double GetMaxVolume() override { return 0.0; }
+  void SetVolume(double volume) override {}
+  double GetVolume() override { return 0.0; }
+  bool SetAutomaticGainControl(bool enabled) override { return false; }
+  bool GetAutomaticGainControl() override { return false; }
+  bool IsMuted() override { return false; }
+  void SetOutputDeviceForAec(const std::string& output_device_id) override {}
+
+ private:
+  const raw_ptr<AudioManagerBase> manager_;
+  const raw_ptr<std::vector<int>> stream_counts_on_destroy_;
+};
+
+class TestOwnedInputAudioManager : public FakeAudioManager {
+ public:
+  TestOwnedInputAudioManager(std::unique_ptr<AudioThread> audio_thread,
+                             AudioLogFactory* audio_log_factory)
+      : FakeAudioManager(std::move(audio_thread), audio_log_factory) {}
+
+  std::unique_ptr<AudioInputStream> MakeLinearInputStream(
+      const AudioParameters& params,
+      const std::string& device_id,
+      const LogCallback& log_callback) override {
+    return std::make_unique<TestOwnedAudioInputStream>(
+        this, &stream_counts_on_destroy_);
+  }
+
+  std::unique_ptr<AudioInputStream> MakeLowLatencyInputStream(
+      const AudioParameters& params,
+      const std::string& device_id,
+      const LogCallback& log_callback) override {
+    return std::make_unique<TestOwnedAudioInputStream>(
+        this, &stream_counts_on_destroy_);
+  }
+
+  void CloseAllInputStreamsForTesting() { CloseAllInputStreams(); }
+
+  const std::vector<int>& stream_counts_on_destroy() const {
+    return stream_counts_on_destroy_;
+  }
+
+ private:
+  std::vector<int> stream_counts_on_destroy_;
+};
+
+}  // namespace
+
+TEST_F(AudioManagerTest, InputStreamOwnershipAndDestruction) {
+  CreateAudioManagerForTesting<TestOwnedInputAudioManager>();
+  auto* manager =
+      static_cast<TestOwnedInputAudioManager*>(audio_manager_.get());
+
+  const AudioParameters linear_params(AudioParameters::AUDIO_PCM_LINEAR,
+                                      ChannelLayoutConfig::Stereo(), 48000,
+                                      480);
+  const AudioParameters low_latency_params(
+      AudioParameters::AUDIO_PCM_LOW_LATENCY, ChannelLayoutConfig::Stereo(),
+      48000, 480);
+
+  AudioInputStream* linear_stream = manager->MakeAudioInputStream(
+      linear_params, AudioDeviceDescription::kDefaultDeviceId,
+      base::DoNothing());
+  AudioInputStream* low_latency_stream_1 = manager->MakeAudioInputStream(
+      low_latency_params, AudioDeviceDescription::kDefaultDeviceId,
+      base::DoNothing());
+  AudioInputStream* low_latency_stream_2 = manager->MakeAudioInputStream(
+      low_latency_params, AudioDeviceDescription::kDefaultDeviceId,
+      base::DoNothing());
+
+  ASSERT_TRUE(linear_stream);
+  ASSERT_TRUE(low_latency_stream_1);
+  ASSERT_TRUE(low_latency_stream_2);
+  EXPECT_EQ(manager->input_stream_count(), 3);
+  EXPECT_TRUE(manager->stream_counts_on_destroy().empty());
+
+  // Closing a stream removes it from `input_streams_` before running its
+  // destructor.
+  linear_stream->Close();
+  EXPECT_EQ(manager->input_stream_count(), 2);
+  EXPECT_THAT(manager->stream_counts_on_destroy(), testing::ElementsAre(2));
+
+  // Closing all remaining input streams destroys each one after removal.
+  manager->CloseAllInputStreamsForTesting();
+  EXPECT_EQ(manager->input_stream_count(), 0);
+  EXPECT_THAT(manager->stream_counts_on_destroy(),
+              testing::ElementsAre(2, 1, 0));
+}
+
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(USE_CRAS)
 class TestAudioSourceCallback : public AudioOutputStream::AudioSourceCallback {
  public:

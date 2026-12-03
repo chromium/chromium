@@ -573,7 +573,7 @@ class CatapAudioInputStreamTest : public base::MultiProcessTest {
                 kAggregateDeviceId);
       EXPECT_EQ(fake_catap_api_->destroyed_process_tap, kTap);
       fake_catap_api_ = nullptr;
-      stream_.ClearAndDelete();
+      stream_.reset();
     }
     if (child_process_.IsValid()) {
       child_process_.Terminate(0, false);
@@ -587,7 +587,7 @@ class CatapAudioInputStreamTest : public base::MultiProcessTest {
   }
 
  protected:
-  raw_ptr<AudioInputStream> stream_;
+  std::unique_ptr<AudioInputStream> stream_;
   raw_ptr<FakeCatapApi> fake_catap_api_;
   FakeAudioInputCallback fake_callback_;
   base::test::TaskEnvironment task_environment_{
@@ -1070,7 +1070,7 @@ TEST_F(CatapAudioInputStreamTest, PropertyListenerRemovedOnClose) {
     EXPECT_EQ(fake_catap_api()->property_listener_block_count, 0);
     // Prevent TearDown from calling Close() again on a closed stream.
     fake_catap_api_ = nullptr;
-    stream_.ClearAndDelete();
+    stream_.reset();
   }
 }
 
@@ -1336,7 +1336,7 @@ TEST_F(CatapAudioInputStreamTest, RestartFailingForStartedStream) {
     stream_->Stop();
     stream_->Close();
     fake_catap_api_ = nullptr;
-    stream_.ClearAndDelete();
+    stream_.reset();
   }
 }
 
@@ -1352,7 +1352,7 @@ TEST_F(CatapAudioInputStreamTest, NoDefaultDevice) {
     EXPECT_EQ(fake_catap_api()->create_aggregate_device_count, 0);
     stream_->Close();
     fake_catap_api_ = nullptr;
-    stream_.ClearAndDelete();
+    stream_.reset();
 
     // If device id == kLoopbackAllDevicesId it doesn't need an UID for default
     // device, and kSuccess from Open() is expected.
@@ -1465,7 +1465,7 @@ TEST_F(CatapAudioInputStreamTest, CreateIOProcIDTimeout) {
     EXPECT_DEATH(stream_->Open(), "");
     stream_->Close();
     fake_catap_api_ = nullptr;
-    stream_.ClearAndDelete();
+    stream_.reset();
   }
 }
 
@@ -1485,7 +1485,7 @@ TEST_F(CatapAudioInputStreamTest, CreateIOProcIDTimeoutFeatureDisabled) {
     EXPECT_EQ(stream_->Open(), AudioInputStream::OpenOutcome::kSuccess);
     stream_->Close();
     fake_catap_api_ = nullptr;
-    stream_.ClearAndDelete();
+    stream_.reset();
   }
 }
 
@@ -1510,7 +1510,7 @@ TEST_F(CatapAudioInputStreamTest, SurvivesLateCallbackIfStopFails) {
     stream_->Stop();
     stream_->Close();
     fake_catap_api_ = nullptr;
-    stream_.ClearAndDelete();
+    stream_.reset();
 
     // Simulate the rogue callback.
     const AudioTimeStamp* in_now = nullptr;
@@ -1554,7 +1554,7 @@ TEST_F(CatapAudioInputStreamTest, SurvivesLateCallbackIfDestroyFails) {
     stream_->Stop();
     stream_->Close();
     fake_catap_api_ = nullptr;
-    stream_.ClearAndDelete();
+    stream_.reset();
 
     // Simulate the rogue callback.
     const AudioTimeStamp* in_now = nullptr;

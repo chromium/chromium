@@ -122,7 +122,8 @@ const std::string_view CastAudioManager::GetName() {
           : device_id_or_group_id);
 }
 
-::media::AudioInputStream* CastAudioManager::MakeLinearInputStream(
+std::unique_ptr<::media::AudioInputStream>
+CastAudioManager::MakeLinearInputStream(
     const ::media::AudioParameters& params,
     const std::string& device_id,
     const ::media::AudioManager::LogCallback& log_callback) {
@@ -130,7 +131,8 @@ const std::string_view CastAudioManager::GetName() {
   return nullptr;
 }
 
-::media::AudioInputStream* CastAudioManager::MakeLowLatencyInputStream(
+std::unique_ptr<::media::AudioInputStream>
+CastAudioManager::MakeLowLatencyInputStream(
     const ::media::AudioParameters& params,
     const std::string& device_id,
     const ::media::AudioManager::LogCallback& log_callback) {

@@ -853,7 +853,7 @@ std::string AudioManagerMac::GetDefaultDeviceID(bool is_input) {
   return core_audio_mac_->GetDeviceUniqueID(*device_id).value_or(std::string());
 }
 
-AudioInputStream* AudioManagerMac::MakeLinearInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerMac::MakeLinearInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
@@ -861,7 +861,7 @@ AudioInputStream* AudioManagerMac::MakeLinearInputStream(
   return nullptr;
 }
 
-AudioInputStream* AudioManagerMac::MakeLowLatencyInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerMac::MakeLowLatencyInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
@@ -890,9 +890,9 @@ AudioInputStream* AudioManagerMac::MakeLowLatencyInputStream(
     return nullptr;
   }
 
-  auto* stream = new AUAudioInputStream(this, params, audio_device_id,
-                                        device_id, log_callback);
-  low_latency_input_streams_.insert(stream);
+  auto stream = std::make_unique<AUAudioInputStream>(
+      this, params, audio_device_id, device_id, log_callback);
+  low_latency_input_streams_.insert(stream.get());
   return stream;
 }
 

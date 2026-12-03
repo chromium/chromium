@@ -153,12 +153,12 @@ class LocalMockAudioManager : public media::FakeAudioManager {
     std::string device_id;
   };
 
-  media::AudioInputStream* MakeLowLatencyInputStream(
+  std::unique_ptr<media::AudioInputStream> MakeLowLatencyInputStream(
       const media::AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override {
     created_streams.push_back({params, device_id});
-    return new NiceMock<MockAudioInputStream>(this);
+    return std::make_unique<NiceMock<MockAudioInputStream>>(this);
   }
 
   void ReleaseInputStream(media::AudioInputStream* stream) override {

@@ -169,7 +169,7 @@ AudioOutputStream* AudioManagerFuchsia::MakeLowLatencyOutputStream(
   return new AudioOutputStreamFuchsia(this, params);
 }
 
-AudioInputStream* AudioManagerFuchsia::MakeLinearInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerFuchsia::MakeLinearInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
@@ -177,7 +177,8 @@ AudioInputStream* AudioManagerFuchsia::MakeLinearInputStream(
   return MakeInputStream(params, device_id);
 }
 
-AudioInputStream* AudioManagerFuchsia::MakeLowLatencyInputStream(
+std::unique_ptr<AudioInputStream>
+AudioManagerFuchsia::MakeLowLatencyInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
@@ -192,7 +193,7 @@ std::unique_ptr<AudioManager> CreateAudioManager(
                                                audio_log_factory);
 }
 
-AudioInputStream* AudioManagerFuchsia::MakeInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerFuchsia::MakeInputStream(
     const AudioParameters& params,
     const std::string& device_id) {
   if (!device_id.empty() &&
@@ -205,7 +206,7 @@ AudioInputStream* AudioManagerFuchsia::MakeInputStream(
     return nullptr;
   }
 
-  return new AudioInputStreamFuchsia(this, params, device_id);
+  return std::make_unique<AudioInputStreamFuchsia>(this, params, device_id);
 }
 
 void AudioManagerFuchsia::InitOnAudioThread() {

@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -523,7 +524,7 @@ AudioInputStream* AudioManagerBase::MakeAudioInputStream(
   DVLOG(2) << "Creating a new AudioInputStream with buffer size = "
            << params.frames_per_buffer();
 
-  AudioInputStream* stream;
+  std::unique_ptr<AudioInputStream> stream;
   switch (params.format()) {
     case AudioParameters::AUDIO_PCM_LINEAR:
       stream = MakeLinearInputStream(params, device_id, log_callback);
@@ -535,12 +536,12 @@ AudioInputStream* AudioManagerBase::MakeAudioInputStream(
       stream = FakeAudioInputStream::MakeFakeStream(this, params);
       break;
     default:
-      stream = nullptr;
       break;
   }
 
+  AudioInputStream* raw_stream = stream.get();
   if (stream) {
-    input_streams_.insert(stream);
+    CHECK(input_streams_.insert(std::move(stream)).second);
     if (!log_callback.is_null()) {
       SendLogMessage(
           log_callback,
@@ -559,20 +560,20 @@ AudioInputStream* AudioManagerBase::MakeAudioInputStream(
           AudioDeviceDescription::IsLoopbackDevice(device_id)
               ? AudioDebugRecordingStreamType::kLoopback
               : AudioDebugRecordingStreamType::kInput;
-      stream = new AudioInputStreamDataInterceptor(
+      raw_stream = new AudioInputStreamDataInterceptor(
           base::BindRepeating(
               &AudioDebugRecordingManager::RegisterDebugRecordingSource,
               base::Unretained(debug_recording_manager_.get()), stream_type,
               params),
-          stream);
+          raw_stream);
     }
   }
 
   LogMakeAudioInputStreamResult(
-      stream ? MakeAudioStreamResult::kNoError
-             : MakeAudioStreamResult::kErrorCreateStream);
+      raw_stream ? MakeAudioStreamResult::kNoError
+                 : MakeAudioStreamResult::kErrorCreateStream);
 
-  return stream;
+  return raw_stream;
 }
 
 AudioOutputStream* AudioManagerBase::MakeAudioOutputStreamProxy(
@@ -741,10 +742,11 @@ void AudioManagerBase::ReleaseOutputStream(AudioOutputStream* stream) {
 
 void AudioManagerBase::ReleaseInputStream(AudioInputStream* stream) {
   CHECK(GetTaskRunner()->BelongsToCurrentThread());
-  DCHECK(stream);
-  // TODO(xians) : Have a clearer destruction path for the AudioInputStream.
-  CHECK_EQ(1u, input_streams_.erase(stream));
-  delete stream;
+  CHECK(stream);
+  // Extract before destroying so `input_streams_` no longer references `stream`
+  // while its destructor runs.
+  auto node = input_streams_.extract(stream);
+  CHECK(!node.empty());
 }
 
 void AudioManagerBase::ShutdownOnAudioThread() {
@@ -835,7 +837,7 @@ void AudioManagerBase::CloseAllInputStreams() {
   for (auto iter = input_streams_.begin(); iter != input_streams_.end();) {
     // Note: Closing the stream will invalidate the iterator.
     // Increment the iterator before closing the stream.
-    AudioInputStream* stream = *iter++;
+    AudioInputStream* stream = (*iter++).get();
     stream->Close();
   }
   CHECK(input_streams_.empty());

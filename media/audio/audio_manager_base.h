@@ -20,6 +20,7 @@
 #include "media/audio/aecdump_recording_manager.h"
 #include "media/audio/audio_debug_recording_manager.h"
 #include "media/audio/audio_device_name.h"
+#include "media/audio/audio_io.h"
 #include "media/audio/audio_manager.h"
 #include "media/audio/audio_output_dispatcher.h"
 #include "media/media_buildflags.h"
@@ -92,13 +93,13 @@ class MEDIA_EXPORT AudioManagerBase : public AudioManager {
 
   // Creates the input stream for the |AUDIO_PCM_LINEAR| format. The legacy
   // name is also from |AUDIO_PCM_LINEAR|.
-  virtual AudioInputStream* MakeLinearInputStream(
+  virtual std::unique_ptr<AudioInputStream> MakeLinearInputStream(
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) = 0;
 
   // Creates the input stream for the |AUDIO_PCM_LOW_LATENCY| format.
-  virtual AudioInputStream* MakeLowLatencyInputStream(
+  virtual std::unique_ptr<AudioInputStream> MakeLowLatencyInputStream(
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) = 0;
@@ -221,7 +222,7 @@ class MEDIA_EXPORT AudioManagerBase : public AudioManager {
   base::ObserverList<AudioDeviceListener> output_listeners_;
 
   // Contains currently open input streams.
-  absl::flat_hash_set<raw_ptr<AudioInputStream>> input_streams_;
+  absl::flat_hash_set<std::unique_ptr<AudioInputStream>> input_streams_;
 
   // Map of cached AudioOutputDispatcher instances.  Must only be touched
   // from the audio thread (no locking).

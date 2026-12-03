@@ -18,6 +18,7 @@
 #undef LogSeverity
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 #include "base/command_line.h"
@@ -299,7 +300,7 @@ AudioOutputStream* AudioManagerWin::MakeLowLatencyOutputStream(
 
 // Factory for the implementations of AudioInputStream for AUDIO_PCM_LINEAR
 // mode.
-AudioInputStream* AudioManagerWin::MakeLinearInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerWin::MakeLinearInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
@@ -309,12 +310,13 @@ AudioInputStream* AudioManagerWin::MakeLinearInputStream(
 
 // Factory for the implementations of AudioInputStream for
 // AUDIO_PCM_LOW_LATENCY mode.
-AudioInputStream* AudioManagerWin::MakeLowLatencyInputStream(
+std::unique_ptr<AudioInputStream> AudioManagerWin::MakeLowLatencyInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     const LogCallback& log_callback) {
   // Used for both AUDIO_PCM_LOW_LATENCY and AUDIO_PCM_LINEAR.
-  return new WASAPIAudioInputStream(this, params, device_id, log_callback);
+  return std::make_unique<WASAPIAudioInputStream>(this, params, device_id,
+                                                  log_callback);
 }
 
 std::string AudioManagerWin::GetDefaultInputDeviceID() {

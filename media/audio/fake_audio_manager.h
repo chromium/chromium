@@ -5,7 +5,9 @@
 #ifndef MEDIA_AUDIO_FAKE_AUDIO_MANAGER_H_
 #define MEDIA_AUDIO_FAKE_AUDIO_MANAGER_H_
 
+#include <memory>
 #include <string>
+
 #include "base/compiler_specific.h"
 #include "media/audio/audio_manager_base.h"
 #include "media/audio/fake_audio_input_stream.h"
@@ -36,11 +38,11 @@ class MEDIA_EXPORT FakeAudioManager : public AudioManagerBase {
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;
-  AudioInputStream* MakeLinearInputStream(
+  std::unique_ptr<AudioInputStream> MakeLinearInputStream(
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;
-  AudioInputStream* MakeLowLatencyInputStream(
+  std::unique_ptr<AudioInputStream> MakeLowLatencyInputStream(
       const AudioParameters& params,
       const std::string& device_id,
       const LogCallback& log_callback) override;

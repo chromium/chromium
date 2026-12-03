@@ -4,6 +4,9 @@
 
 #include "pulse_loopback.h"
 
+#include <memory>
+#include <utility>
+
 #include "audio_manager_pulse.h"
 #include "pulse_input.h"
 #include "pulse_util.h"
@@ -27,14 +30,12 @@ PulseLoopbackAudioStream::PulseLoopbackAudioStream(
       log_callback_(std::move(log_callback)),
       mute_system_audio_(mute_system_audio),
       sink_(nullptr),
-      stream_(new PulseAudioInputStream(nullptr,
-                                        source_name,
-                                        params,
-                                        mainloop,
-                                        context,
-                                        log_callback_)) {
-  CHECK(stream_);
-}
+      stream_(std::make_unique<PulseAudioInputStream>(nullptr,
+                                                      source_name,
+                                                      params,
+                                                      mainloop,
+                                                      context,
+                                                      log_callback_)) {}
 
 PulseLoopbackAudioStream::~PulseLoopbackAudioStream() {
   CHECK(!stream_);
@@ -113,9 +114,8 @@ void PulseLoopbackAudioStream::ChangeStreamSource(
   stream_->Stop();
   CloseWrappedStream();
 
-  stream_ = new PulseAudioInputStream(nullptr, source_name, params_, mainloop_,
-                                      context_, log_callback_);
-  CHECK(stream_);
+  stream_ = std::make_unique<PulseAudioInputStream>(
+      nullptr, source_name, params_, mainloop_, context_, log_callback_);
 
   // Open the new stream iff the old one was open.
   if (!stream_opened_) {
@@ -137,11 +137,10 @@ void PulseLoopbackAudioStream::ChangeStreamSource(
 }
 
 void PulseLoopbackAudioStream::CloseWrappedStream() {
-  // Avoid dangling pointers.
-  auto* stream = stream_.get();
-  stream_ = nullptr;
+  // Move out before closing so `stream_` is cleared while `Close()` runs and
+  // destroyed when `stream` goes out of scope.
+  auto stream = std::move(stream_);
   stream->Close();
-  delete stream;
 }
 
 }  // namespace media

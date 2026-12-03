@@ -68,10 +68,10 @@ PulseLoopbackManager::~PulseLoopbackManager() {
   pa_context_set_subscribe_callback(context_, nullptr, nullptr);
 }
 
-PulseLoopbackAudioStream* PulseLoopbackManager::MakeLoopbackStream(
-    const AudioParameters& params,
-    AudioManager::LogCallback log_callback,
-    bool should_mute_system_audio) {
+std::unique_ptr<PulseLoopbackAudioStream>
+PulseLoopbackManager::MakeLoopbackStream(const AudioParameters& params,
+                                         AudioManager::LogCallback log_callback,
+                                         bool should_mute_system_audio) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 
   // Check if we're trying to create a loopback-with-muting when other loopbacks
@@ -105,11 +105,11 @@ PulseLoopbackAudioStream* PulseLoopbackManager::MakeLoopbackStream(
       },
       weak_this_, release_stream_callback_);
 
-  auto* stream = new PulseLoopbackAudioStream(
+  auto stream = std::make_unique<PulseLoopbackAudioStream>(
       std::move(on_stream_closed), GetLoopbackSourceName(), params, mainloop_,
       context_, std::move(log_callback), should_mute_system_audio);
 
-  streams_.emplace_back(stream);
+  streams_.emplace_back(stream.get());
 
   if (should_mute_system_audio) {
     has_muting_loopback_ = true;

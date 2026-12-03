@@ -6,6 +6,8 @@
 
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
+#include <memory>
+
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -563,13 +565,13 @@ void SCKAudioInputStream::SendLogMessage(const char* format, ...) {
   va_end(args);
 }
 
-AudioInputStream* CreateSCKAudioInputStream(
+std::unique_ptr<AudioInputStream> CreateSCKAudioInputStream(
     const AudioParameters& params,
     const std::string& device_id,
     AudioManager::LogCallback log_callback,
     const base::RepeatingCallback<void(AudioInputStream*)> close_callback) {
-  return new SCKAudioInputStream(params, device_id, std::move(log_callback),
-                                 std::move(close_callback));
+  return std::make_unique<SCKAudioInputStream>(
+      params, device_id, std::move(log_callback), std::move(close_callback));
 }
 
 }  // namespace media
