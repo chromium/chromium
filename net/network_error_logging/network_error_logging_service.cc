@@ -484,10 +484,13 @@ class NetworkErrorLoggingServiceImpl : public NetworkErrorLoggingService {
       return;
 
     // include_subdomains policies are only allowed to report on DNS resolution
-    // errors.
-    if (phase_string != kDnsPhase &&
-        IsMismatchingSubdomainReport(*policy, report_origin)) {
-      return;
+    // errors, and cannot include information about the path or query of the
+    // requested URL.
+    if (IsMismatchingSubdomainReport(*policy, report_origin)) {
+      if (phase_string != kDnsPhase) {
+        return;
+      }
+      details.uri = report_origin.GetURL();
     }
 
     // If the server that handled the request is different than the server that

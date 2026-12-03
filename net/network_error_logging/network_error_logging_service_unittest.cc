@@ -338,7 +338,7 @@ TEST_P(NetworkErrorLoggingServiceTest,
   service()->OnRequest(
       MakeRequestDetails(kNak_, kUrlSubdomain_, ERR_NAME_NOT_RESOLVED));
   EXPECT_EQ(2u, reports().size());
-  EXPECT_EQ(kUrlSubdomain_, reports()[1].url);
+  EXPECT_EQ(kUrlSubdomain_.GetWithEmptyPath(), reports()[1].url);
   EXPECT_EQ(kNak_, reports()[1].network_anonymization_key);
   EXPECT_EQ(kUserAgent_, reports()[1].user_agent);
   EXPECT_EQ(kGroup_, reports()[1].group);
@@ -396,7 +396,7 @@ TEST_P(NetworkErrorLoggingServiceTest,
   service()->OnRequest(
       MakeRequestDetails(kNak_, kUrlSubdomain_, ERR_NAME_NOT_RESOLVED));
   EXPECT_EQ(3u, reports().size());
-  EXPECT_EQ(kUrlSubdomain_, reports()[2].url);
+  EXPECT_EQ(kUrlSubdomain_.GetWithEmptyPath(), reports()[2].url);
   EXPECT_EQ(kNak_, reports()[2].network_anonymization_key);
   EXPECT_EQ(kUserAgent_, reports()[2].user_agent);
   EXPECT_EQ(kGroup_, reports()[2].group);
@@ -1044,7 +1044,7 @@ TEST_P(NetworkErrorLoggingServiceTest, IncludeSubdomainsMatchesDifferentPort) {
       MakeRequestDetails(kNak_, kUrlDifferentPort_, ERR_NAME_NOT_RESOLVED));
 
   ASSERT_EQ(1u, reports().size());
-  EXPECT_EQ(kUrlDifferentPort_, reports()[0].url);
+  EXPECT_EQ(kUrlDifferentPort_.GetWithEmptyPath(), reports()[0].url);
 }
 
 TEST_P(NetworkErrorLoggingServiceTest, IncludeSubdomainsMatchesSubdomain) {
@@ -1053,10 +1053,31 @@ TEST_P(NetworkErrorLoggingServiceTest, IncludeSubdomainsMatchesSubdomain) {
   // Make the rest of the test run synchronously.
   FinishLoading(true /* load_success */);
 
+  const GURL kUrlSubdomainWithQuery("https://subdomain.example.com/path?query");
   service()->OnRequest(
-      MakeRequestDetails(kNak_, kUrlSubdomain_, ERR_NAME_NOT_RESOLVED));
+      MakeRequestDetails(kNak_, kUrlSubdomainWithQuery, ERR_NAME_NOT_RESOLVED));
 
   ASSERT_EQ(1u, reports().size());
+  EXPECT_EQ(kUrlSubdomainWithQuery.GetWithEmptyPath(), reports()[0].url);
+
+  // Credentials and fragments are also stripped for mismatching subdomain
+  // reports.
+  const GURL kUrlSubdomainWithCredentials(
+      "https://user:pass@subdomain.example.com/path?query#ref");
+  service()->OnRequest(MakeRequestDetails(kNak_, kUrlSubdomainWithCredentials,
+                                          ERR_NAME_NOT_RESOLVED));
+
+  ASSERT_EQ(2u, reports().size());
+  EXPECT_EQ(GURL("https://subdomain.example.com/"), reports()[1].url);
+
+  // Same-origin DNS failure under an include_subdomains policy retains the
+  // path and query.
+  const GURL kUrlSameOriginWithQuery("https://example.com/path?query");
+  service()->OnRequest(MakeRequestDetails(kNak_, kUrlSameOriginWithQuery,
+                                          ERR_NAME_NOT_RESOLVED));
+
+  ASSERT_EQ(3u, reports().size());
+  EXPECT_EQ(kUrlSameOriginWithQuery, reports()[2].url);
 }
 
 TEST_P(NetworkErrorLoggingServiceTest,
