@@ -227,10 +227,15 @@ void AdjustTasksForMediaApp(const std::vector<extensions::EntryInfo>& entries,
   // with a full complement of image file extensions.
   media_app_task->is_file_extension_match = true;
 
-  // The logic in ChooseAndSetDefaultTask() also requires the following to hold.
-  // This should only fail if the media app is configured for "*".
-  // "image/*" does not count as "generic".
-  CHECK(!media_app_task->is_generic_file_handler, base::NotFatalUntil::M160);
+  // The media app is never configured for "*" ("image/*" does not count as
+  // "generic"). However, App Service still reports it as a generic handler when
+  // the selection includes a directory whose name matches one of its handlers
+  // (e.g. a folder named "photo.jpg"), because the media app doesn't handle
+  // "inode/directory". Don't promote it in that case: ChooseAndSetDefaultTask()
+  // won't pick a generic handler as the default anyway.
+  if (media_app_task->is_generic_file_handler) {
+    return;
+  }
 
   // Otherwise, build a new list with Media App at the front.
   if (media_app_task == tasks->begin()) {
