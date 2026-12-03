@@ -2573,12 +2573,12 @@
   {
     "name": "controls-in-browser",
     "owners": [ "peilinwang@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "controls-in-browser-toolbar-swipe-mock",
     "owners": [ "peilinwang@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "core-animation-backdrop-filter",
