@@ -276,8 +276,6 @@ source_set("unit_tests") {
     "//components/search_engines",
     "//components/send_tab_to_self",
     "//components/strings",
-    "//components/variations",
-    "//components/variations:test_support",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/autocomplete/model",
     "//ios/chrome/browser/drag_and_drop/model",

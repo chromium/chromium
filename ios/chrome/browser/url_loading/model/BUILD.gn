@@ -98,12 +98,15 @@ source_set("unit_tests") {
     "image_search_param_generator_unittest.mm",
     "url_loading_browser_agent_unittest.mm",
     "url_loading_observer_bridge_unittest.mm",
+    "url_loading_util_unittest.mm",
   ]
   deps = [
     ":model",
     ":test_support",
     "//base",
     "//base/test:test_support",
+    "//components/variations",
+    "//components/variations:test_support",
     "//ios/chrome/browser/ntp/model",
     "//ios/chrome/browser/search_engines/model",
     "//ios/chrome/browser/shared/model/browser/test:test_support",

@@ -16,8 +16,6 @@
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "components/omnibox/browser/test_location_bar_model.h"
 #import "components/send_tab_to_self/metrics_util.h"
-#import "components/variations/scoped_variations_ids_provider.h"
-#import "components/variations/variations_ids_provider.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_browser_agent.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_classifier_factory.h"
 #import "ios/chrome/browser/drag_and_drop/model/drag_item_util.h"
@@ -63,7 +61,6 @@
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
-#import "ios/chrome/browser/url_loading/model/url_loading_params.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -72,9 +69,6 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
-#import "ui/base/mojom/window_open_disposition.mojom-shared.h"
-
-using variations::VariationsIdsProvider;
 
 @interface TestOmniboxFocusDelegate : NSObject <OmniboxFocusDelegate>
 
@@ -249,8 +243,6 @@ class LocationBarCoordinatorTest : public PlatformTest {
 
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
-  variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
-      variations::VariationsIdsProvider::Mode::kUseSignedInState};
   LocationBarCoordinator* coordinator_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<Browser> browser_;
@@ -273,78 +265,6 @@ TEST_F(LocationBarCoordinatorTest, Stops) {
 TEST_F(LocationBarCoordinatorTest, RemoveLastWebState) {
   browser_->GetWebStateList()->CloseWebStateAt(
       0, WebStateList::ClosingReason::kDefault);
-}
-
-// Calls -loadGURLFromLocationBar:transition: with https://www.google.com/ URL.
-// Verifies that URLLoader receives correct load request, which also includes
-// variations header.
-TEST_F(LocationBarCoordinatorTest, LoadGoogleUrl) {
-  ASSERT_EQ(VariationsIdsProvider::ForceIdsResult::SUCCESS,
-            VariationsIdsProvider::GetInstance()->ForceVariationIdsForTesting(
-                /*variation_ids=*/{"100"}, /*command_line_variation_ids=*/""));
-
-  GURL url("https://www.google.com/");
-  ui::PageTransition transition = ui::PAGE_TRANSITION_TYPED;
-  ui::mojom::WindowOpenDisposition disposition =
-      ui::mojom::WindowOpenDisposition::kSwitchToTab;
-  [coordinator_ start];
-  [coordinator_ loadGURLFromLocationBar:url
-                                 postContent:nil
-                                  transition:transition
-                                 disposition:disposition
-      destination_url_entered_without_scheme:false];
-
-  FakeUrlLoadingBrowserAgent* url_loader =
-      FakeUrlLoadingBrowserAgent::FromUrlLoadingBrowserAgent(
-          UrlLoadingBrowserAgent::FromBrowser(browser_.get()));
-  EXPECT_EQ(url, url_loader->last_params.web_params.url);
-  EXPECT_TRUE(url_loader->last_params.web_params.referrer.url.is_empty());
-  EXPECT_EQ(web::ReferrerPolicyDefault,
-            url_loader->last_params.web_params.referrer.policy);
-  EXPECT_TRUE(ui::PageTransitionCoreTypeIs(
-      transition, PageTransitionStripQualifier(
-                      url_loader->last_params.web_params.transition_type)));
-  EXPECT_FALSE(url_loader->last_params.web_params.is_renderer_initiated);
-  ASSERT_EQ(1U, url_loader->last_params.web_params.extra_headers.count);
-  EXPECT_GT([url_loader->last_params.web_params.extra_headers[@"X-Client-Data"]
-                length],
-            0U);
-  EXPECT_EQ(disposition, url_loader->last_params.disposition);
-}
-
-// Calls -loadGURLFromLocationBar:transition: with https://www.nongoogle.com/
-// URL. Verifies that URLLoader receives correct load request without variations
-// header.
-TEST_F(LocationBarCoordinatorTest, LoadNonGoogleUrl) {
-  ASSERT_EQ(VariationsIdsProvider::ForceIdsResult::SUCCESS,
-            VariationsIdsProvider::GetInstance()->ForceVariationIdsForTesting(
-                /*variation_ids=*/{"100"}, /*command_line_variation_ids=*/""));
-
-  GURL url("https://www.nongoogle.com/");
-  ui::PageTransition transition = ui::PAGE_TRANSITION_TYPED;
-  ui::mojom::WindowOpenDisposition disposition =
-      ui::mojom::WindowOpenDisposition::kCurrentTab;
-  [coordinator_ start];
-  [coordinator_ loadGURLFromLocationBar:url
-                                 postContent:nil
-                                  transition:transition
-                                 disposition:disposition
-      destination_url_entered_without_scheme:false];
-
-  FakeUrlLoadingBrowserAgent* url_loader =
-      FakeUrlLoadingBrowserAgent::FromUrlLoadingBrowserAgent(
-          UrlLoadingBrowserAgent::FromBrowser(browser_.get()));
-
-  EXPECT_EQ(url, url_loader->last_params.web_params.url);
-  EXPECT_TRUE(url_loader->last_params.web_params.referrer.url.is_empty());
-  EXPECT_EQ(web::ReferrerPolicyDefault,
-            url_loader->last_params.web_params.referrer.policy);
-  EXPECT_TRUE(ui::PageTransitionCoreTypeIs(
-      transition, PageTransitionStripQualifier(
-                      url_loader->last_params.web_params.transition_type)));
-  EXPECT_FALSE(url_loader->last_params.web_params.is_renderer_initiated);
-  ASSERT_EQ(0U, url_loader->last_params.web_params.extra_headers.count);
-  EXPECT_EQ(disposition, url_loader->last_params.disposition);
 }
 
 // Tests that invoking delegate calls triggers the proper interaction with the
