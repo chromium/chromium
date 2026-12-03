@@ -782,9 +782,9 @@ public class TabRemoverImplUnitTest {
 
     @Test
     public void testUpdateTabClosureParams_Placeholder_CloseTabs() {
-        Tab tab0 = mTabModel.addTab(/* id= */ 0);
-        Tab tab1 = mTabModel.addTab(/* id= */ 1);
-        Tab tab2 = mTabModel.addTab(/* id= */ 2);
+        Tab tab0 = mTabModel.addTab(/* id= */ 10);
+        Tab tab1 = mTabModel.addTab(/* id= */ 20);
+        Tab tab2 = mTabModel.addTab(/* id= */ 30);
         TabClosureParams params =
                 TabClosureParams.closeTabs(List.of(tab0, tab1))
                         .allowUndo(true)
@@ -800,8 +800,16 @@ public class TabRemoverImplUnitTest {
         assertNotEquals(params.undoCallback, newParams.undoCallback);
 
         SparseIntArray oldToNewTabIds = new SparseIntArray();
+        oldToNewTabIds.put(10, 101);
+        oldToNewTabIds.put(20, 202);
         newParams.undoCallback.onUndo(oldToNewTabIds);
-        verify(mUndoCallback).onUndo(oldToNewTabIds);
+        ArgumentCaptor<SparseIntArray> forwardedCaptor =
+                ArgumentCaptor.forClass(SparseIntArray.class);
+        verify(mUndoCallback).onUndo(forwardedCaptor.capture());
+        SparseIntArray forwardedTabIds = forwardedCaptor.getValue();
+        assertEquals(2, forwardedTabIds.size());
+        assertEquals(101, forwardedTabIds.get(10, Tab.INVALID_TAB_ID));
+        assertEquals(202, forwardedTabIds.get(20, Tab.INVALID_TAB_ID));
         verify(mMockTabRemover)
                 .forceCloseTabs(
                         argThat(

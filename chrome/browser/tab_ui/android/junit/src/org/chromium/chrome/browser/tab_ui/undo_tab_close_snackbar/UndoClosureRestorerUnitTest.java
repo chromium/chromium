@@ -149,6 +149,37 @@ public class UndoClosureRestorerUnitTest {
     }
 
     @Test
+    public void testRestorePartialSuccess_SkipsInvalidTabIdsInUndoCallback() {
+        UndoClosureSnapshot snapshot =
+                createSnapshot(
+                        List.of(
+                                createClosedTab(10, "Tab 1"),
+                                createClosedTab(20, "Tab 2"),
+                                createClosedTab(30, "Tab 3")),
+                        TabClosingSource.UNKNOWN,
+                        mUndoCallback);
+        when(mTabModel.restoreClosedTabsForUndo(
+                        snapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null))
+                .thenReturn(new int[] {101, Tab.INVALID_TAB_ID, 303});
+
+        assertTrue(
+                UndoClosureRestorer.restoreClosure(
+                        mTabModel,
+                        snapshot,
+                        /* reselect= */ false,
+                        mContext,
+                        mSnackbarManager,
+                        /* tabGroupUiActionHandler= */ null));
+
+        verify(mUndoCallback).onUndo(mOldToNewTabIdsCaptor.capture());
+        SparseIntArray oldToNewTabIds = mOldToNewTabIdsCaptor.getValue();
+        assertEquals(2, oldToNewTabIds.size());
+        assertEquals(101, oldToNewTabIds.get(10, Tab.INVALID_TAB_ID));
+        assertEquals(303, oldToNewTabIds.get(30, Tab.INVALID_TAB_ID));
+        verify(mSnackbarManager, never()).showSnackbar(any());
+    }
+
+    @Test
     public void testRestoreFailure_ShowsFailureNotificationSnackbar() {
         UndoClosureSnapshot snapshot =
                 createSnapshot(

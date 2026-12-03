@@ -1079,6 +1079,87 @@ public class ArchivedTabModelOrchestratorUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
+    public void testUnarchiveTabsAndGetUndoCallback_RemappedTabIdsSync() {
+        UnarchiveUndoTestFixture fixture = setUpUnarchiveUndoTestFixture();
+
+        UndoClosureCallback undoCallback = unarchiveThroughDelegate(fixture.selector);
+        assertNotNull(undoCallback);
+
+        // Keep old tab 20 in regularTabModel alongside remapped tabs 200 and 100 to verify only
+        // the remapped archived tab 200 is re-archived.
+        MockTab remappedArchivedTab = fixture.regularTabModel.addTab(200);
+        fixture.regularTabModel.addTab(100);
+
+        undoCallback.onUndo(tabIdMap(20, 200, 1, 100));
+
+        verify(fixture.mockArchiver)
+                .archiveAndRemoveTabs(fixture.regularTabModel, List.of(remappedArchivedTab));
+        assertEquals(0, fixture.orchestrator.getLeaseCountForTesting());
+        assertTrue(fixture.selectorObservers.isEmpty());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
+    public void
+            testUnarchiveTabsAndGetUndoCallback_TeardownAndAsyncInitCompletesUndo_RemappedIds() {
+        UnarchiveUndoTestFixture fixture = setUpUnarchiveUndoTestFixture();
+        TabArchiver nextArchiver = mock(TabArchiver.class);
+        ArchivedTabModelOrchestrator nextOrchestrator =
+                startAsyncUndoAfterTeardown(fixture, nextArchiver, tabIdMap(20, 200));
+
+        MockTab remappedArchivedTab = fixture.regularTabModel.addTab(200);
+        nextOrchestrator.setTabStateInitializedForTesting(true);
+
+        verify(nextArchiver)
+                .archiveAndRemoveTabs(fixture.regularTabModel, List.of(remappedArchivedTab));
+        assertTrue(fixture.selectorObservers.isEmpty());
+        assertEquals(0, nextOrchestrator.getLeaseCountForTesting());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
+    public void testUnarchiveTabsAndGetUndoCallback_PartialRestoreWithoutOldIdFallback() {
+        UnarchiveUndoTestFixture fixture = setUpUnarchiveUndoTestFixture();
+        fixture.archivedTabModel.addTab(21);
+        fixture.archivedTabModel.addTab(22);
+
+        UndoClosureCallback undoCallback = unarchiveThroughDelegate(fixture.selector);
+        assertNotNull(undoCallback);
+
+        // Old tabs 20, 21, and 22 remain in regularTabModel; only 20 has a valid remapped ID.
+        MockTab remappedTab = fixture.regularTabModel.addTab(200);
+        undoCallback.onUndo(tabIdMap(20, 200, 21, Tab.INVALID_TAB_ID));
+
+        verify(fixture.mockArchiver)
+                .archiveAndRemoveTabs(fixture.regularTabModel, List.of(remappedTab));
+        assertEquals(0, fixture.orchestrator.getLeaseCountForTesting());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
+    public void testUnarchiveTabsAndGetUndoCallback_EmptyRemappedTabIds_ReturnsEarlyWithoutLease() {
+        UnarchiveUndoTestFixture fixture = setUpUnarchiveUndoTestFixture();
+        UndoClosureCallback undoCallback = unarchiveThroughDelegate(fixture.selector);
+        assertNotNull(undoCallback);
+        fixture.orchestrator.performTeardownForTesting();
+
+        TabArchiver nextArchiver = mock(TabArchiver.class);
+        ArchivedTabModelOrchestrator nextOrchestrator =
+                createProfileOrchestrator(/* tabStateInitialized= */ false, nextArchiver);
+        fixture.regularTabModel.addTab(100);
+
+        undoCallback.onUndo(tabIdMap(1, 100));
+
+        assertEquals(0, nextOrchestrator.getLeaseCountForTesting());
+        assertNull(nextOrchestrator.getGracePeriodTeardownRunnableForTesting());
+        assertTrue(fixture.selectorObservers.isEmpty());
+        nextOrchestrator.setTabStateInitializedForTesting(true);
+        verify(nextArchiver, never()).archiveAndRemoveTabs(any(), any());
+        verify(fixture.mockArchiver, never()).archiveAndRemoveTabs(any(), any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
     public void testCreateCloseAllTabsDelegate_ZeroArchivedTabsSkipsLeaseAndInit() {
         ArchivedTabModelOrchestrator.destroyProfileKeyedMap();
         TabArchiveSettings.getInstance().setArchivedTabCount(0);
@@ -1423,6 +1504,14 @@ public class ArchivedTabModelOrchestratorUnitTest {
 
     private ArchivedTabModelOrchestrator startAsyncUndoAfterTeardown(
             UnarchiveUndoTestFixture fixture, TabArchiver nextArchiver) {
+        return startAsyncUndoAfterTeardown(
+                fixture, nextArchiver, identityTabIdMap(fixture.archivedTab.getId()));
+    }
+
+    private ArchivedTabModelOrchestrator startAsyncUndoAfterTeardown(
+            UnarchiveUndoTestFixture fixture,
+            TabArchiver nextArchiver,
+            SparseIntArray oldToNewTabIds) {
         UndoClosureCallback undoCallback = unarchiveThroughDelegate(fixture.selector);
         assertNotNull(undoCallback);
         assertTrue(fixture.selectorObservers.isEmpty());
@@ -1430,7 +1519,6 @@ public class ArchivedTabModelOrchestratorUnitTest {
 
         ArchivedTabModelOrchestrator nextOrchestrator =
                 createProfileOrchestrator(/* tabStateInitialized= */ false, nextArchiver);
-        SparseIntArray oldToNewTabIds = identityTabIdMap(fixture.archivedTab.getId());
         undoCallback.onUndo(oldToNewTabIds);
         undoCallback.onUndo(oldToNewTabIds);
         assertEquals(1, nextOrchestrator.getLeaseCountForTesting());
@@ -1442,6 +1530,15 @@ public class ArchivedTabModelOrchestratorUnitTest {
         SparseIntArray map = new SparseIntArray(tabIds.length);
         for (int id : tabIds) {
             map.put(id, id);
+        }
+        return map;
+    }
+
+    private static SparseIntArray tabIdMap(int... oldNewPairs) {
+        assertEquals(0, oldNewPairs.length % 2);
+        SparseIntArray map = new SparseIntArray(oldNewPairs.length / 2);
+        for (int i = 0; i < oldNewPairs.length; i += 2) {
+            map.put(oldNewPairs[i], oldNewPairs[i + 1]);
         }
         return map;
     }

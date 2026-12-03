@@ -299,6 +299,37 @@ public class PendingTabClosureManagerTest {
     }
 
     @Test
+    public void testCancelMultipleTabEvent_WithUndoCallback() {
+        InOrder delegateInOrder = inOrder(mDelegate);
+        Tab tab0 = new MockTab(0, mProfile);
+        Tab tab1 = new MockTab(1, mProfile);
+        Tab[] tabList = new Tab[] {tab1, tab0};
+        setupRewoundState(mPendingTabClosureManager, tabList);
+
+        UndoClosureCallback undoCallback = oldToNewTabIds -> {};
+        mPendingTabClosureManager.addTabClosureEvent(
+                Arrays.asList(tabList), undoCallback, TabClosingSource.GRID_TAB_SWITCHER);
+        checkRewoundState(mPendingTabClosureManager, tabList, false);
+
+        mPendingTabClosureManager.cancelTabClosure(tab0.getId());
+        delegateInOrder.verify(mDelegate).insertUndoneTabClosureAt(eq(tab0), eq(0));
+        checkRewoundState(mPendingTabClosureManager, tabList, true);
+
+        mPendingTabClosureManager.cancelTabClosure(tab1.getId());
+        delegateInOrder.verify(mDelegate).insertUndoneTabClosureAt(eq(tab1), eq(0));
+        ArgumentCaptor<SparseIntArray> oldToNewTabIdsCaptor =
+                ArgumentCaptor.forClass(SparseIntArray.class);
+        delegateInOrder
+                .verify(mDelegate)
+                .notifyOnCancelingTabClosure(eq(undoCallback), oldToNewTabIdsCaptor.capture());
+        SparseIntArray oldToNewTabIds = oldToNewTabIdsCaptor.getValue();
+        Assert.assertEquals(2, oldToNewTabIds.size());
+        Assert.assertEquals(tab0.getId(), oldToNewTabIds.get(tab0.getId(), Tab.INVALID_TAB_ID));
+        Assert.assertEquals(tab1.getId(), oldToNewTabIds.get(tab1.getId(), Tab.INVALID_TAB_ID));
+        checkRewoundState(mPendingTabClosureManager, tabList, true);
+    }
+
+    @Test
     public void testPartialCommitThenCancel() {
         InOrder delegateInOrder = inOrder(mDelegate);
         Tab tab0 = new MockTab(0, mProfile);
@@ -321,6 +352,40 @@ public class PendingTabClosureManagerTest {
         delegateInOrder
                 .verify(mDelegate)
                 .finalizeClosure(eq(tab0), eq(TabClosingSource.GRID_TAB_SWITCHER));
+        checkRewoundState(mPendingTabClosureManager, new Tab[] {tab1}, true);
+        Assert.assertFalse(mPendingTabClosureManager.isClosurePending(tab1.getId()));
+    }
+
+    @Test
+    public void testPartialCommitThenCancel_WithUndoCallback() {
+        InOrder delegateInOrder = inOrder(mDelegate);
+        Tab tab0 = new MockTab(0, mProfile);
+        Tab tab1 = new MockTab(1, mProfile);
+        Tab[] tabList = new Tab[] {tab1, tab0};
+        setupRewoundState(mPendingTabClosureManager, tabList);
+
+        UndoClosureCallback undoCallback = oldToNewTabIds -> {};
+        mPendingTabClosureManager.addTabClosureEvent(
+                Arrays.asList(tabList), undoCallback, TabClosingSource.GRID_TAB_SWITCHER);
+        checkRewoundState(mPendingTabClosureManager, tabList, false);
+
+        mPendingTabClosureManager.commitTabClosure(tab0.getId());
+        checkRewoundState(mPendingTabClosureManager, tabList, false);
+
+        mPendingTabClosureManager.cancelTabClosure(tab1.getId());
+        delegateInOrder.verify(mDelegate).insertUndoneTabClosureAt(eq(tab1), eq(0));
+        delegateInOrder.verify(mDelegate).notifyOnFinishingMultipleTabClosure(eq(List.of(tab0)));
+        delegateInOrder
+                .verify(mDelegate)
+                .finalizeClosure(eq(tab0), eq(TabClosingSource.GRID_TAB_SWITCHER));
+        ArgumentCaptor<SparseIntArray> oldToNewTabIdsCaptor =
+                ArgumentCaptor.forClass(SparseIntArray.class);
+        delegateInOrder
+                .verify(mDelegate)
+                .notifyOnCancelingTabClosure(eq(undoCallback), oldToNewTabIdsCaptor.capture());
+        SparseIntArray oldToNewTabIds = oldToNewTabIdsCaptor.getValue();
+        Assert.assertEquals(1, oldToNewTabIds.size());
+        Assert.assertEquals(tab1.getId(), oldToNewTabIds.get(tab1.getId(), Tab.INVALID_TAB_ID));
         checkRewoundState(mPendingTabClosureManager, new Tab[] {tab1}, true);
         Assert.assertFalse(mPendingTabClosureManager.isClosurePending(tab1.getId()));
     }
