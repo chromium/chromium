@@ -146,6 +146,11 @@ class AILanguageModel : public AIContextBoundObject,
   // Returns a set of BCP 47 base language codes that are supported by default.
   static base::flat_set<std::string> GetDefaultSupportedLanguageBaseCodes();
 
+  // Returns a bad-message reason if any prompt contains a tool call outside the
+  // assistant role or a tool response outside the user role.
+  static std::optional<std::string_view> GetInvalidToolRoleError(
+      const std::vector<blink::mojom::AILanguageModelPromptPtr>& prompts);
+
   // Format the initial prompts, gets the token count, updates the session,
   // and reports to `create_client`. `thinking_effort` is the default for
   // prompts, and `include_thoughts` controls whether thoughts are streamed.

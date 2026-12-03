@@ -2787,25 +2787,186 @@ TEST_F(AILanguageModelOpenLoopToolTest, RejectCreateWithFlagDisabled) {
   scoped_feature_list.InitAndDisableFeature(
       blink::features::kAIPromptAPIToolUse);
 
-  std::vector<blink::mojom::AILanguageModelToolDeclarationPtr> tools;
-  tools.push_back(CreateWeatherTool());
-  auto options = blink::mojom::AILanguageModelCreateOptions::New();
-  options->tools = std::move(tools);
+  auto tools_options = blink::mojom::AILanguageModelCreateOptions::New();
+  tools_options->tools.emplace();
+  tools_options->tools->push_back(CreateWeatherTool());
 
-  base::test::TestFuture<blink::mojom::ModelAvailabilityCheckResult> future;
-  GetAIManagerInterface()->CanCreateLanguageModel(options.Clone(),
-                                                  future.GetCallback());
-  EXPECT_EQ(future.Get(), blink::mojom::ModelAvailabilityCheckResult::
-                              kUnavailableModelAdaptationNotAvailable);
+  auto expected_output_options =
+      blink::mojom::AILanguageModelCreateOptions::New();
+  auto expected_tool_call = blink::mojom::AILanguageModelExpected::New();
+  expected_tool_call->type = blink::mojom::AILanguageModelPromptType::kToolCall;
+  expected_output_options->expected_outputs.emplace();
+  expected_output_options->expected_outputs->push_back(
+      std::move(expected_tool_call));
 
-  TestCreateLanguageModelClient client;
-  GetAIManagerRemote()->CreateLanguageModel(client.BindNewPipeAndPassRemote(),
-                                            std::move(options),
-                                            /*monitor=*/mojo::NullRemote());
-  auto result = client.result().Take();
-  ASSERT_FALSE(result.has_value());
-  EXPECT_EQ(result.error().error,
-            blink::mojom::AIManagerCreateClientError::kUnableToCreateSession);
+  std::pair<const char*, blink::mojom::AILanguageModelCreateOptionsPtr>
+      test_cases[] = {
+          {"tools", std::move(tools_options)},
+          {"expected_tool_call_output", std::move(expected_output_options)},
+      };
+  for (auto& [name, options] : test_cases) {
+    SCOPED_TRACE(name);
+    base::test::TestFuture<blink::mojom::ModelAvailabilityCheckResult> future;
+    GetAIManagerInterface()->CanCreateLanguageModel(options.Clone(),
+                                                    future.GetCallback());
+    EXPECT_EQ(future.Get(), blink::mojom::ModelAvailabilityCheckResult::
+                                kUnavailableModelAdaptationNotAvailable);
+
+    TestCreateLanguageModelClient client;
+    GetAIManagerRemote()->CreateLanguageModel(client.BindNewPipeAndPassRemote(),
+                                              std::move(options),
+                                              /*monitor=*/mojo::NullRemote());
+    auto result = client.result().Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().error,
+              blink::mojom::AIManagerCreateClientError::kUnableToCreateSession);
+  }
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest, RejectInvalidToolCallRole) {
+  auto make_invalid_tool_call = [](Role role) {
+    base::DictValue arguments;
+    arguments.Set("location", "TestCity");
+    auto prompts =
+        MakeToolCallInput("call_bad_role", "get_weather", std::move(arguments));
+    prompts.front()->role = role;
+    return prompts;
+  };
+
+  for (Role role : {Role::kUser, Role::kSystem}) {
+    SCOPED_TRACE(testing::Message() << role);
+    {
+      auto options = blink::mojom::AILanguageModelCreateOptions::New();
+      options->tools.emplace();
+      options->tools->push_back(CreateWeatherTool());
+      options->initial_prompts = make_invalid_tool_call(role);
+      TestCreateLanguageModelClient client;
+      mojo::test::BadMessageObserver observer;
+      GetAIManagerRemote()->CreateLanguageModel(
+          client.BindNewPipeAndPassRemote(), std::move(options),
+          /*monitor=*/mojo::NullRemote());
+      EXPECT_EQ(observer.WaitForBadMessage(),
+                "Tool calls must use the assistant role.");
+    }
+    {
+      auto session = CreateWeatherSession();
+      AITestUtils::TestStreamingResponder responder;
+      mojo::test::BadMessageObserver observer;
+      session->Prompt(make_invalid_tool_call(role), /*constraint=*/nullptr,
+                      /*thinking_effort=*/std::nullopt, responder.BindRemote());
+      EXPECT_EQ(observer.WaitForBadMessage(),
+                "Tool calls must use the assistant role.");
+    }
+    {
+      auto session = CreateWeatherSession();
+      AITestUtils::TestStreamingResponder responder;
+      mojo::test::BadMessageObserver observer;
+      session->Append(make_invalid_tool_call(role), responder.BindRemote());
+      EXPECT_EQ(observer.WaitForBadMessage(),
+                "Tool calls must use the assistant role.");
+    }
+    {
+      auto session = CreateWeatherSession();
+      mojo::test::BadMessageObserver observer;
+      session->MeasureInputUsage(make_invalid_tool_call(role),
+                                 base::DoNothing());
+      EXPECT_EQ(observer.WaitForBadMessage(),
+                "Tool calls must use the assistant role.");
+    }
+  }
+
+  // Verify a queued Prompt reports a bad message synchronously during dispatch.
+  fake_broker_->settings().set_execute_delay(base::Minutes(1));
+  auto session = CreateWeatherSession();
+  AITestUtils::TestStreamingResponder first_responder;
+  session->Prompt(MakeInput("first"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt,
+                  first_responder.BindRemote());
+  session.FlushForTesting();
+  AITestUtils::TestStreamingResponder second_responder;
+  mojo::test::BadMessageObserver observer;
+  session->Prompt(make_invalid_tool_call(Role::kUser), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt,
+                  second_responder.BindRemote());
+  EXPECT_EQ(observer.WaitForBadMessage(),
+            "Tool calls must use the assistant role.");
+  fake_broker_->settings().set_execute_delay(base::TimeDelta());
+}
+
+TEST_F(AILanguageModelOpenLoopToolTest, RejectInvalidToolResponseRole) {
+  auto make_invalid_tool_response = [](Role role) {
+    base::DictValue tool_response;
+    tool_response.Set("callId", "call_bad_role");
+    tool_response.Set("name", "get_weather");
+    base::DictValue result;
+    result.Set("temperature", 72);
+    tool_response.Set("result", std::move(result));
+    std::vector<blink::mojom::AILanguageModelPromptPtr> prompts;
+    prompts.push_back(blink::mojom::AILanguageModelPrompt::New(
+        role,
+        ToVector(blink::mojom::AILanguageModelPromptContent::NewToolResponse(
+            std::move(tool_response))),
+        /*is_prefix=*/false));
+    return prompts;
+  };
+
+  for (Role role : {Role::kAssistant, Role::kSystem}) {
+    SCOPED_TRACE(testing::Message() << role);
+    {
+      auto options = blink::mojom::AILanguageModelCreateOptions::New();
+      options->tools.emplace();
+      options->tools->push_back(CreateWeatherTool());
+      options->initial_prompts = make_invalid_tool_response(role);
+      TestCreateLanguageModelClient client;
+      mojo::test::BadMessageObserver observer;
+      GetAIManagerRemote()->CreateLanguageModel(
+          client.BindNewPipeAndPassRemote(), std::move(options),
+          /*monitor=*/mojo::NullRemote());
+      EXPECT_EQ(observer.WaitForBadMessage(),
+                "Tool responses must use the user role.");
+    }
+    {
+      auto session = CreateWeatherSession();
+      AITestUtils::TestStreamingResponder responder;
+      mojo::test::BadMessageObserver observer;
+      session->Prompt(make_invalid_tool_response(role), /*constraint=*/nullptr,
+                      /*thinking_effort=*/std::nullopt, responder.BindRemote());
+      EXPECT_EQ(observer.WaitForBadMessage(),
+                "Tool responses must use the user role.");
+    }
+    {
+      auto session = CreateWeatherSession();
+      AITestUtils::TestStreamingResponder responder;
+      mojo::test::BadMessageObserver observer;
+      session->Append(make_invalid_tool_response(role), responder.BindRemote());
+      EXPECT_EQ(observer.WaitForBadMessage(),
+                "Tool responses must use the user role.");
+    }
+    {
+      auto session = CreateWeatherSession();
+      mojo::test::BadMessageObserver observer;
+      session->MeasureInputUsage(make_invalid_tool_response(role),
+                                 base::DoNothing());
+      EXPECT_EQ(observer.WaitForBadMessage(),
+                "Tool responses must use the user role.");
+    }
+  }
+
+  // Verify a queued Append reports a bad message synchronously during dispatch.
+  fake_broker_->settings().set_execute_delay(base::Minutes(1));
+  auto session = CreateWeatherSession();
+  AITestUtils::TestStreamingResponder first_responder;
+  session->Prompt(MakeInput("first"), /*constraint=*/nullptr,
+                  /*thinking_effort=*/std::nullopt,
+                  first_responder.BindRemote());
+  session.FlushForTesting();
+  AITestUtils::TestStreamingResponder second_responder;
+  mojo::test::BadMessageObserver observer;
+  session->Append(make_invalid_tool_response(Role::kAssistant),
+                  second_responder.BindRemote());
+  EXPECT_EQ(observer.WaitForBadMessage(),
+            "Tool responses must use the user role.");
+  fake_broker_->settings().set_execute_delay(base::TimeDelta());
 }
 
 // Ensure Prompt rejects tool responses on sessions without the tool capability.

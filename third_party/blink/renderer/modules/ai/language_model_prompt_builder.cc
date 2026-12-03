@@ -444,7 +444,6 @@ void LanguageModelPromptBuilder::Build(const V8LanguageModelPrompt* input) {
       if (content_type == V8LanguageModelMessageType::Enum::kImage ||
           content_type == V8LanguageModelMessageType::Enum::kAudio) {
         is_multimodal = true;
-        break;
       }
     }
     if (is_multimodal) {

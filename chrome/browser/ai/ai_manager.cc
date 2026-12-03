@@ -257,15 +257,31 @@ bool HasInvalidOutputTypes(
   return false;
 }
 
+// Returns whether `expected` includes `type`.
+bool HasExpectedType(
+    base::optional_ref<
+        const std::vector<blink::mojom::AILanguageModelExpectedPtr>> expected,
+    blink::mojom::AILanguageModelPromptType type) {
+  return expected.has_value() &&
+         std::ranges::any_of(expected.value(), [type](const auto& entry) {
+           return entry->type == type;
+         });
+}
+
 // Returns whether `expected` includes thoughts.
 bool HasThoughtType(
     base::optional_ref<
         const std::vector<blink::mojom::AILanguageModelExpectedPtr>> expected) {
-  return expected.has_value() &&
-         std::ranges::any_of(expected.value(), [](const auto& entry) {
-           return entry->type ==
-                  blink::mojom::AILanguageModelPromptType::kThought;
-         });
+  return HasExpectedType(expected,
+                         blink::mojom::AILanguageModelPromptType::kThought);
+}
+
+// Returns whether `expected` includes tool calls.
+bool HasToolCallType(
+    base::optional_ref<
+        const std::vector<blink::mojom::AILanguageModelExpectedPtr>> expected) {
+  return HasExpectedType(expected,
+                         blink::mojom::AILanguageModelPromptType::kToolCall);
 }
 
 // Returns whether `options` use Thinking Mode, by setting a thinking effort
@@ -924,6 +940,13 @@ void AIManager::CanCreateLanguageModel(
       }
       input_capabilities.Put(on_device_model::CapabilityFlags::kToolUse);
     }
+    // Check if tool call outputs are used without the feature flag.
+    if (HasToolCallType(options->expected_outputs) &&
+        !base::FeatureList::IsEnabled(blink::features::kAIPromptAPIToolUse)) {
+      std::move(callback).Run(blink::mojom::ModelAvailabilityCheckResult::
+                                  kUnavailableModelAdaptationNotAvailable);
+      return;
+    }
     // Check if Thinking Mode or thought outputs are used without their flags.
     if ((UsesThinkingMode(*options) &&
          !base::FeatureList::IsEnabled(
@@ -976,6 +999,11 @@ void AIManager::CreateLanguageModel(
           AILanguageModel::GetEnabledLanguageBaseCodes(),
           AILanguageModel::GetDefaultSupportedLanguageBaseCodes())) {
     receivers_.ReportBadMessage("Unsupported language options");
+    return;
+  }
+  if (auto error =
+          AILanguageModel::GetInvalidToolRoleError(options->initial_prompts)) {
+    receivers_.ReportBadMessage(*error);
     return;
   }
 
@@ -1129,12 +1157,15 @@ void AIManager::CreateLanguageModelInternal(
     receivers_.ReportBadMessage("Invalid output types");
     return;
   }
-  // Check if Thinking Mode or thought outputs are used without their flags.
+  // Check if Thinking Mode, thought outputs, or tool call outputs are used
+  // without their flags.
   if ((UsesThinkingMode(*options) &&
        !base::FeatureList::IsEnabled(
            blink::features::kAIPromptAPIThinkingMode)) ||
       (HasThoughtType(options->expected_outputs) &&
-       !IsThoughtOutputsEnabled())) {
+       !IsThoughtOutputsEnabled()) ||
+      (HasToolCallType(options->expected_outputs) &&
+       !base::FeatureList::IsEnabled(blink::features::kAIPromptAPIToolUse))) {
     mojo::Remote<blink::mojom::AIManagerCreateLanguageModelClient>
         client_remote(std::move(client));
     on_device_ai::SendClientRemoteError(

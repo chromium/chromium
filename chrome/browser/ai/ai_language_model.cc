@@ -167,7 +167,9 @@ on_device_model::mojom::InputPtr ConvertToInput(
           break;
         }
         case blink::mojom::AILanguageModelPromptContent::Tag::kToolCall: {
-          if (!capabilities.Has(on_device_model::CapabilityFlags::kToolUse)) {
+          if (prompt->role !=
+                  blink::mojom::AILanguageModelPromptRole::kAssistant ||
+              !capabilities.Has(on_device_model::CapabilityFlags::kToolUse)) {
             return nullptr;
           }
           auto call = GetToolCallFromDict(content->get_tool_call());
@@ -179,7 +181,8 @@ on_device_model::mojom::InputPtr ConvertToInput(
           break;
         }
         case blink::mojom::AILanguageModelPromptContent::Tag::kToolResponse: {
-          if (!capabilities.Has(on_device_model::CapabilityFlags::kToolUse)) {
+          if (prompt->role != blink::mojom::AILanguageModelPromptRole::kUser ||
+              !capabilities.Has(on_device_model::CapabilityFlags::kToolUse)) {
             return nullptr;
           }
           // TODO(crbug.com/422803232): Support image/audio result types.
@@ -839,6 +842,34 @@ AILanguageModel::GetDefaultSupportedLanguageBaseCodes() {
                                      kSupportedBaseLanguages.end());
 }
 
+// static
+std::optional<std::string_view> AILanguageModel::GetInvalidToolRoleError(
+    const std::vector<blink::mojom::AILanguageModelPromptPtr>& prompts) {
+  for (const auto& prompt : prompts) {
+    for (const auto& content : prompt->content) {
+      switch (content->which()) {
+        case blink::mojom::AILanguageModelPromptContent::Tag::kToolCall:
+          if (prompt->role !=
+              blink::mojom::AILanguageModelPromptRole::kAssistant) {
+            return "Tool calls must use the assistant role.";
+          }
+          break;
+        case blink::mojom::AILanguageModelPromptContent::Tag::kToolResponse:
+          if (prompt->role != blink::mojom::AILanguageModelPromptRole::kUser) {
+            return "Tool responses must use the user role.";
+          }
+          break;
+        case blink::mojom::AILanguageModelPromptContent::Tag::kText:
+        case blink::mojom::AILanguageModelPromptContent::Tag::kThought:
+        case blink::mojom::AILanguageModelPromptContent::Tag::kBitmap:
+        case blink::mojom::AILanguageModelPromptContent::Tag::kAudio:
+          break;
+      }
+    }
+  }
+  return std::nullopt;
+}
+
 AILanguageModel::AILanguageModel(
     AIContextBoundObjectSet& context_bound_object_set,
     on_device_model::mojom::SessionParamsPtr session_params,
@@ -949,6 +980,10 @@ void AILanguageModel::Prompt(
     std::optional<blink::mojom::AILanguageModelThinkingEffort> thinking_effort,
     mojo::PendingRemote<blink::mojom::ModelStreamingResponder>
         pending_responder) {
+  if (auto error = GetInvalidToolRoleError(prompts)) {
+    receiver_.ReportBadMessage(*error);
+    return;
+  }
   AddToQueue(base::BindOnce(&AILanguageModel::PromptInternal,
                             weak_ptr_factory_.GetWeakPtr(), std::move(prompts),
                             std::move(constraint), thinking_effort,
@@ -959,6 +994,10 @@ void AILanguageModel::Append(
     std::vector<blink::mojom::AILanguageModelPromptPtr> prompts,
     mojo::PendingRemote<blink::mojom::ModelStreamingResponder>
         pending_responder) {
+  if (auto error = GetInvalidToolRoleError(prompts)) {
+    receiver_.ReportBadMessage(*error);
+    return;
+  }
   AddToQueue(base::BindOnce(&AILanguageModel::AppendInternal,
                             weak_ptr_factory_.GetWeakPtr(), std::move(prompts),
                             std::move(pending_responder)));
@@ -978,6 +1017,10 @@ void AILanguageModel::Destroy() {
 void AILanguageModel::MeasureInputUsage(
     std::vector<blink::mojom::AILanguageModelPromptPtr> prompts,
     MeasureInputUsageCallback callback) {
+  if (auto error = GetInvalidToolRoleError(prompts)) {
+    receiver_.ReportBadMessage(*error);
+    return;
+  }
   EnsureSessionConnected();
   auto input = ConvertToInput(std::move(prompts), session_params_->capabilities,
                               /*tools=*/{});
