@@ -10,7 +10,10 @@
 
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/gtest_util.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
 #include "services/network/public/cpp/loading_params.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -1306,6 +1309,254 @@ TEST_F(ResponseBodyLoaderTestAllowDrainAsBytesConsumerInBFCache,
   EXPECT_FALSE(client->LoadingIsCancelled());
   EXPECT_TRUE(client->LoadingIsFinished());
   EXPECT_FALSE(client->LoadingIsFailed());
+}
+
+TEST_F(ResponseBodyLoaderTest, AbortDuringDrainedBytesConsumerTwoPhaseRead) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  auto task_runner = task_environment.GetMainThreadTaskRunner();
+  MojoCreateDataPipeOptions options{sizeof(MojoCreateDataPipeOptions),
+                                    MOJO_CREATE_DATA_PIPE_FLAG_NONE, 1, 65536};
+  mojo::ScopedDataPipeProducerHandle producer;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(&options, producer, consumer_handle));
+
+  DataPipeBytesConsumer::CompletionNotifier* notifier = nullptr;
+  auto* data_pipe_consumer = MakeGarbageCollected<DataPipeBytesConsumer>(
+      task_runner, std::move(consumer_handle), &notifier);
+  ASSERT_TRUE(notifier);
+
+  auto* client = MakeGarbageCollected<TestClient>();
+  auto* body_loader =
+      MakeResponseBodyLoader(*data_pipe_consumer, *client, task_runner);
+  BytesConsumer& drained = body_loader->DrainAsBytesConsumer();
+
+  class AbortInReadClient final : public GarbageCollected<AbortInReadClient>,
+                                  public BytesConsumer::Client {
+   public:
+    AbortInReadClient(BytesConsumer& consumer,
+                      ResponseBodyLoader& loader,
+                      DataPipeBytesConsumer::CompletionNotifier& notifier)
+        : consumer_(consumer), loader_(loader), notifier_(notifier) {}
+
+    void OnStateChange() override {
+      ++on_state_change_count_;
+      if (in_read_) {
+        reentered_during_read_ = true;
+        return;
+      }
+      base::span<const char> buffer;
+      Result result = consumer_->BeginRead(buffer);
+      if (result != Result::kOk) {
+        return;
+      }
+      in_read_ = true;
+      loader_->Abort();
+      notifier_->SignalError(BytesConsumer::Error("aborted"));
+      read_data_.Append(base::as_bytes(buffer));
+      end_read_result_ = consumer_->EndRead(buffer.size());
+      in_read_ = false;
+    }
+
+    String DebugName() const override { return "AbortInReadClient"; }
+    void Trace(Visitor* visitor) const override {
+      visitor->Trace(consumer_);
+      visitor->Trace(loader_);
+      visitor->Trace(notifier_);
+      BytesConsumer::Client::Trace(visitor);
+    }
+
+    int OnStateChangeCount() const { return on_state_change_count_; }
+    bool ReenteredDuringRead() const { return reentered_during_read_; }
+    String ReadData() { return read_data_.ToString(); }
+    Result EndReadResult() const { return end_read_result_; }
+
+   private:
+    Member<BytesConsumer> consumer_;
+    Member<ResponseBodyLoader> loader_;
+    Member<DataPipeBytesConsumer::CompletionNotifier> notifier_;
+    int on_state_change_count_ = 0;
+    bool in_read_ = false;
+    bool reentered_during_read_ = false;
+    StringBuilder read_data_;
+    Result end_read_result_ = Result::kOk;
+  };
+
+  auto* abort_client =
+      MakeGarbageCollected<AbortInReadClient>(drained, *body_loader, *notifier);
+  drained.SetClient(abort_client);
+
+  base::span<const char> initial_buffer;
+  EXPECT_EQ(Result::kShouldWait, drained.BeginRead(initial_buffer));
+
+  size_t written = 0;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            producer->WriteData(base::byte_span_from_cstring("chunk"),
+                                MOJO_WRITE_DATA_FLAG_ALL_OR_NONE, written));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return abort_client->OnStateChangeCount() == 1; }));
+
+  EXPECT_EQ(1, abort_client->OnStateChangeCount());
+  EXPECT_FALSE(abort_client->ReenteredDuringRead());
+  EXPECT_EQ("chunk", abort_client->ReadData());
+  EXPECT_EQ(Result::kError, abort_client->EndReadResult());
+  EXPECT_EQ(PublicState::kErrored, drained.GetPublicState());
+}
+
+TEST_F(ResponseBodyLoaderTest,
+       SignalErrorWithoutAbortDuringDrainedBytesConsumerTwoPhaseRead) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  auto task_runner = task_environment.GetMainThreadTaskRunner();
+  MojoCreateDataPipeOptions options{sizeof(MojoCreateDataPipeOptions),
+                                    MOJO_CREATE_DATA_PIPE_FLAG_NONE, 1, 65536};
+  mojo::ScopedDataPipeProducerHandle producer;
+  mojo::ScopedDataPipeConsumerHandle consumer_handle;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            mojo::CreateDataPipe(&options, producer, consumer_handle));
+
+  DataPipeBytesConsumer::CompletionNotifier* notifier = nullptr;
+  auto* data_pipe_consumer = MakeGarbageCollected<DataPipeBytesConsumer>(
+      task_runner, std::move(consumer_handle), &notifier);
+  ASSERT_TRUE(notifier);
+
+  auto* client = MakeGarbageCollected<TestClient>();
+  auto* body_loader =
+      MakeResponseBodyLoader(*data_pipe_consumer, *client, task_runner);
+  BytesConsumer& drained = body_loader->DrainAsBytesConsumer();
+
+  class ErrorInReadClient final : public GarbageCollected<ErrorInReadClient>,
+                                  public BytesConsumer::Client {
+   public:
+    ErrorInReadClient(BytesConsumer& consumer,
+                      DataPipeBytesConsumer::CompletionNotifier& notifier)
+        : consumer_(consumer), notifier_(notifier) {}
+
+    void OnStateChange() override {
+      ++on_state_change_count_;
+      if (in_read_) {
+        reentered_during_read_ = true;
+        return;
+      }
+      base::span<const char> buffer;
+      Result result = consumer_->BeginRead(buffer);
+      if (result != Result::kOk) {
+        return;
+      }
+      in_read_ = true;
+      notifier_->SignalError(BytesConsumer::Error("network error"));
+      read_data_.Append(base::as_bytes(buffer));
+      end_read_result_ = consumer_->EndRead(buffer.size());
+      in_read_ = false;
+    }
+
+    String DebugName() const override { return "ErrorInReadClient"; }
+    void Trace(Visitor* visitor) const override {
+      visitor->Trace(consumer_);
+      visitor->Trace(notifier_);
+      BytesConsumer::Client::Trace(visitor);
+    }
+
+    int OnStateChangeCount() const { return on_state_change_count_; }
+    bool ReenteredDuringRead() const { return reentered_during_read_; }
+    String ReadData() { return read_data_.ToString(); }
+    Result EndReadResult() const { return end_read_result_; }
+
+   private:
+    Member<BytesConsumer> consumer_;
+    Member<DataPipeBytesConsumer::CompletionNotifier> notifier_;
+    int on_state_change_count_ = 0;
+    bool in_read_ = false;
+    bool reentered_during_read_ = false;
+    StringBuilder read_data_;
+    Result end_read_result_ = Result::kOk;
+  };
+
+  auto* error_client =
+      MakeGarbageCollected<ErrorInReadClient>(drained, *notifier);
+  drained.SetClient(error_client);
+
+  base::span<const char> initial_buffer;
+  EXPECT_EQ(Result::kShouldWait, drained.BeginRead(initial_buffer));
+
+  size_t written = 0;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            producer->WriteData(base::byte_span_from_cstring("chunk"),
+                                MOJO_WRITE_DATA_FLAG_ALL_OR_NONE, written));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return error_client->OnStateChangeCount() == 1; }));
+
+  EXPECT_EQ(1, error_client->OnStateChangeCount());
+  EXPECT_FALSE(error_client->ReenteredDuringRead());
+  EXPECT_EQ("chunk", error_client->ReadData());
+  EXPECT_EQ(Result::kError, error_client->EndReadResult());
+  EXPECT_EQ(PublicState::kErrored, drained.GetPublicState());
+  EXPECT_TRUE(client->LoadingIsFailed());
+}
+
+TEST_F(ResponseBodyLoaderTest,
+       DrainedBytesConsumerBeginReadDuringActiveTwoPhaseReadCrashes) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  auto task_runner = task_environment.GetMainThreadTaskRunner();
+  auto* original_consumer =
+      MakeGarbageCollected<ReplayingBytesConsumer>(task_runner);
+  original_consumer->Add(Command(Command::kData, "chunk"));
+  original_consumer->Add(Command(Command::kDone));
+
+  auto* client = MakeGarbageCollected<TestClient>();
+  auto* body_loader =
+      MakeResponseBodyLoader(*original_consumer, *client, task_runner);
+  BytesConsumer& drained = body_loader->DrainAsBytesConsumer();
+
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kShouldWait, drained.BeginRead(buffer));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return drained.BeginRead(buffer) == Result::kOk; }));
+
+  base::span<const char> nested_buffer;
+  EXPECT_CHECK_DEATH(std::ignore = drained.BeginRead(nested_buffer));
+
+  EXPECT_EQ(Result::kOk, drained.EndRead(buffer.size()));
+}
+
+TEST_F(ResponseBodyLoaderTest,
+       DeferOnStateChangeDuringDrainedBytesConsumerTwoPhaseRead) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  auto task_runner = task_environment.GetMainThreadTaskRunner();
+  auto* original_consumer =
+      MakeGarbageCollected<ReplayingBytesConsumer>(task_runner);
+  original_consumer->Add(Command(Command::kData, "hello"));
+  original_consumer->Add(Command(Command::kData, "world"));
+  auto* client = MakeGarbageCollected<TestClient>();
+  auto* body_loader =
+      MakeResponseBodyLoader(*original_consumer, *client, task_runner);
+  BytesConsumer& consumer = body_loader->DrainAsBytesConsumer();
+  original_consumer->TriggerOnStateChange();
+  EXPECT_EQ("hello", client->GetData());
+  auto* reader = MakeGarbageCollected<ReadingClient>(consumer, *client);
+  consumer.SetClient(reader);
+
+  base::span<const char> buffer;
+  ASSERT_EQ(Result::kOk, consumer.BeginRead(buffer));
+  ASSERT_EQ(5u, buffer.size());
+
+  // Triggering OnStateChange while the two-phase read is active must not begin
+  // another underlying two-phase read or notify the client synchronously.
+  original_consumer->TriggerOnStateChange();
+  EXPECT_FALSE(reader->IsOnStateChangeCalled());
+  EXPECT_EQ("hello", String(base::as_bytes(buffer)));
+
+  // EndRead() must not synchronously notify the client; the deferred
+  // OnStateChange() should run asynchronously afterwards and deliver "world".
+  EXPECT_EQ(Result::kOk, consumer.EndRead(buffer.size()));
+  EXPECT_FALSE(reader->IsOnStateChangeCalled());
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return client->GetData() == "helloworld"; }));
+  EXPECT_TRUE(reader->IsOnStateChangeCalled());
+  EXPECT_TRUE(original_consumer->IsCommandsEmpty());
+  EXPECT_FALSE(client->LoadingIsFinished());
+  EXPECT_FALSE(client->LoadingIsFailed());
+  EXPECT_FALSE(client->LoadingIsCancelled());
 }
 
 }  // namespace

@@ -32,12 +32,16 @@
 
 #include <memory>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/test/run_until.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/public/platform/web_url.h"
 #include "third_party/blink/public/platform/web_url_response.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/loader/fetch/data_pipe_bytes_consumer.h"
 #include "third_party/blink/renderer/platform/loader/fetch/memory_cache.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
 #include "third_party/blink/renderer/platform/loader/fetch/response_body_loader.h"
@@ -253,6 +257,225 @@ TEST_F(RawResourceTest, PreloadWithAsynchronousAddClient) {
 
   EXPECT_TRUE(dummy_client->Called());
   EXPECT_EQ("hello", String(dummy_client->Data()));
+}
+
+namespace {
+
+class AbortingPreloadClient final
+    : public GarbageCollected<AbortingPreloadClient>,
+      public RawResourceClient {
+ public:
+  explicit AbortingPreloadClient(base::OnceClosure on_first_data)
+      : on_first_data_(std::move(on_first_data)) {}
+  ~AbortingPreloadClient() override = default;
+
+  void NotifyFinished(Resource*) override { finished_ = true; }
+  String DebugName() const override { return "AbortingPreloadClient"; }
+
+  void DataReceived(Resource* resource, base::span<const char> data) override {
+    ++data_received_count_;
+    if (on_first_data_) {
+      std::move(on_first_data_).Run();
+      resource->RemoveClient(this);
+    }
+    received_data_.append_range(data);
+  }
+
+  int DataReceivedCount() const { return data_received_count_; }
+  const Vector<char>& ReceivedData() const { return received_data_; }
+  bool Finished() const { return finished_; }
+
+ private:
+  base::OnceClosure on_first_data_;
+  int data_received_count_ = 0;
+  Vector<char> received_data_;
+  bool finished_ = false;
+};
+
+}  // namespace
+
+TEST_F(RawResourceTest, PreloadBufferedAbortDuringDataReceived) {
+  ResourceRequest request(KURL("http://example.test/resource"));
+  request.SetRequestorOrigin(SecurityOrigin::CreateUniqueOpaque());
+  request.SetUseStreamOnResponse(true);
+
+  Resource* raw = RawResource::CreateForTest(request, ResourceType::kRaw);
+  raw->MarkAsPreload();
+
+  const Vector<char> expected_chunk(4096, 'M');
+  MojoCreateDataPipeOptions options{
+      sizeof(MojoCreateDataPipeOptions), MOJO_CREATE_DATA_PIPE_FLAG_NONE, 1,
+      base::checked_cast<uint32_t>(expected_chunk.size())};
+  mojo::ScopedDataPipeProducerHandle producer;
+  mojo::ScopedDataPipeConsumerHandle consumer;
+  ASSERT_EQ(MOJO_RESULT_OK, mojo::CreateDataPipe(&options, producer, consumer));
+
+  DataPipeBytesConsumer::CompletionNotifier* completion_notifier = nullptr;
+  auto* data_pipe_consumer = MakeGarbageCollected<DataPipeBytesConsumer>(
+      task_environment_.GetMainThreadTaskRunner(), std::move(consumer),
+      &completion_notifier);
+  ASSERT_TRUE(completion_notifier);
+
+  ResponseBodyLoader* body_loader = MakeGarbageCollected<ResponseBodyLoader>(
+      *data_pipe_consumer,
+      *MakeGarbageCollected<NoopResponseBodyLoaderClient>(),
+      task_environment_.GetMainThreadTaskRunner(), nullptr);
+
+  raw->SetResponse(ResourceResponse(KURL("http://example.test/resource")));
+  raw->ResponseBodyReceived(*body_loader,
+                            task_environment_.GetMainThreadTaskRunner());
+
+  size_t actually_written = 0;
+  ASSERT_EQ(
+      MOJO_RESULT_OK,
+      producer->WriteData(base::as_byte_span(expected_chunk),
+                          MOJO_WRITE_DATA_FLAG_ALL_OR_NONE, actually_written));
+  ASSERT_EQ(expected_chunk.size(), actually_written);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return producer->QuerySignalsState().writable(); }));
+
+  FetchParameters params = FetchParameters::CreateForTest(std::move(request));
+  params.MutableResourceRequest().SetUseStreamOnResponse(false);
+  raw->MatchPreload(params);
+
+  Persistent<AbortingPreloadClient> client =
+      MakeGarbageCollected<AbortingPreloadClient>(base::BindOnce(
+          [](ResponseBodyLoader* loader,
+             DataPipeBytesConsumer::CompletionNotifier* notifier) {
+            loader->Abort();
+            notifier->SignalError(BytesConsumer::Error("cancelled"));
+          },
+          WrapPersistent(body_loader), WrapPersistent(completion_notifier)));
+
+  raw->AddClient(client, task_environment_.GetMainThreadTaskRunner().get());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client->DataReceivedCount() == 1; }));
+
+  EXPECT_EQ(1, client->DataReceivedCount());
+  EXPECT_EQ(expected_chunk, client->ReceivedData());
+  EXPECT_FALSE(client->Finished());
+}
+
+TEST_F(RawResourceTest,
+       PreloadMatchedBeforeResponseBodyAbortedDuringDataReceived) {
+  ResourceRequest request(KURL("http://example.test/stream"));
+  request.SetRequestorOrigin(SecurityOrigin::CreateUniqueOpaque());
+  request.SetUseStreamOnResponse(true);
+
+  Resource* raw = RawResource::CreateForTest(request, ResourceType::kRaw);
+  raw->MarkAsPreload();
+
+  MojoCreateDataPipeOptions options{sizeof(MojoCreateDataPipeOptions),
+                                    MOJO_CREATE_DATA_PIPE_FLAG_NONE, 1, 65536};
+  mojo::ScopedDataPipeProducerHandle producer;
+  mojo::ScopedDataPipeConsumerHandle consumer;
+  ASSERT_EQ(MOJO_RESULT_OK, mojo::CreateDataPipe(&options, producer, consumer));
+
+  DataPipeBytesConsumer::CompletionNotifier* completion_notifier = nullptr;
+  auto* data_pipe_consumer = MakeGarbageCollected<DataPipeBytesConsumer>(
+      task_environment_.GetMainThreadTaskRunner(), std::move(consumer),
+      &completion_notifier);
+  ASSERT_TRUE(completion_notifier);
+
+  ResponseBodyLoader* body_loader = MakeGarbageCollected<ResponseBodyLoader>(
+      *data_pipe_consumer,
+      *MakeGarbageCollected<NoopResponseBodyLoaderClient>(),
+      task_environment_.GetMainThreadTaskRunner(), nullptr);
+
+  FetchParameters params = FetchParameters::CreateForTest(std::move(request));
+  params.MutableResourceRequest().SetUseStreamOnResponse(false);
+  raw->MatchPreload(params);
+
+  Persistent<AbortingPreloadClient> client =
+      MakeGarbageCollected<AbortingPreloadClient>(base::BindOnce(
+          [](ResponseBodyLoader* loader,
+             DataPipeBytesConsumer::CompletionNotifier* notifier) {
+            loader->Abort();
+            notifier->SignalError(BytesConsumer::Error("cancelled"));
+          },
+          WrapPersistent(body_loader), WrapPersistent(completion_notifier)));
+
+  raw->AddClient(client, task_environment_.GetMainThreadTaskRunner().get());
+  raw->SetResponse(ResourceResponse(KURL("http://example.test/stream")));
+  raw->ResponseBodyReceived(*body_loader,
+                            task_environment_.GetMainThreadTaskRunner());
+
+  const Vector<char> expected_chunk(4096, 'K');
+  size_t actually_written = 0;
+  ASSERT_EQ(
+      MOJO_RESULT_OK,
+      producer->WriteData(base::as_byte_span(expected_chunk),
+                          MOJO_WRITE_DATA_FLAG_ALL_OR_NONE, actually_written));
+  ASSERT_EQ(expected_chunk.size(), actually_written);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client->DataReceivedCount() == 1; }));
+
+  EXPECT_EQ(1, client->DataReceivedCount());
+  EXPECT_EQ(expected_chunk, client->ReceivedData());
+  EXPECT_FALSE(client->Finished());
+}
+
+TEST_F(RawResourceTest, PreloadReplayStreamsSubsequentLiveChunks) {
+  ResourceRequest request(KURL("http://example.test/live"));
+  request.SetRequestorOrigin(SecurityOrigin::CreateUniqueOpaque());
+  request.SetUseStreamOnResponse(true);
+
+  Resource* raw = RawResource::CreateForTest(request, ResourceType::kRaw);
+  raw->MarkAsPreload();
+
+  const auto kFirstChunk = base::byte_span_from_cstring("sample_");
+  MojoCreateDataPipeOptions options{
+      sizeof(MojoCreateDataPipeOptions), MOJO_CREATE_DATA_PIPE_FLAG_NONE, 1,
+      base::checked_cast<uint32_t>(kFirstChunk.size())};
+  mojo::ScopedDataPipeProducerHandle producer;
+  mojo::ScopedDataPipeConsumerHandle consumer;
+  ASSERT_EQ(MOJO_RESULT_OK, mojo::CreateDataPipe(&options, producer, consumer));
+
+  DataPipeBytesConsumer::CompletionNotifier* completion_notifier = nullptr;
+  auto* data_pipe_consumer = MakeGarbageCollected<DataPipeBytesConsumer>(
+      task_environment_.GetMainThreadTaskRunner(), std::move(consumer),
+      &completion_notifier);
+  ASSERT_TRUE(completion_notifier);
+
+  ResponseBodyLoader* body_loader = MakeGarbageCollected<ResponseBodyLoader>(
+      *data_pipe_consumer,
+      *MakeGarbageCollected<NoopResponseBodyLoaderClient>(),
+      task_environment_.GetMainThreadTaskRunner(), nullptr);
+
+  raw->SetResponse(ResourceResponse(KURL("http://example.test/live")));
+  raw->ResponseBodyReceived(*body_loader,
+                            task_environment_.GetMainThreadTaskRunner());
+
+  size_t actually_written = 0;
+  ASSERT_EQ(MOJO_RESULT_OK,
+            producer->WriteData(kFirstChunk, MOJO_WRITE_DATA_FLAG_ALL_OR_NONE,
+                                actually_written));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return producer->QuerySignalsState().writable(); }));
+
+  FetchParameters params = FetchParameters::CreateForTest(std::move(request));
+  params.MutableResourceRequest().SetUseStreamOnResponse(false);
+  raw->MatchPreload(params);
+
+  Persistent<DummyClient> dummy_client = MakeGarbageCollected<DummyClient>();
+  raw->AddClient(dummy_client,
+                 task_environment_.GetMainThreadTaskRunner().get());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return String(dummy_client->Data()) == "sample_"; }));
+  EXPECT_EQ("sample_", String(dummy_client->Data()));
+  EXPECT_FALSE(dummy_client->Called());
+
+  ASSERT_EQ(
+      MOJO_RESULT_OK,
+      producer->WriteData(base::byte_span_from_cstring("data"),
+                          MOJO_WRITE_DATA_FLAG_ALL_OR_NONE, actually_written));
+  producer.reset();
+  completion_notifier->SignalComplete();
+  raw->FinishForTest();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return dummy_client->Called(); }));
+
+  EXPECT_TRUE(dummy_client->Called());
+  EXPECT_EQ("sample_data", String(dummy_client->Data()));
 }
 
 }  // namespace blink

@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/platform/loader/fetch/buffering_bytes_consumer.h"
 
+#include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -69,13 +71,26 @@ void BufferingBytesConsumer::StopBuffering() {
 
 BytesConsumer::Result BufferingBytesConsumer::BeginRead(
     base::span<const char>& buffer) {
+  CHECK(read_state_ == ReadState::kNone ||
+        !base::FeatureList::IsEnabled(
+            kDeferBytesConsumerStateChangeInTwoPhaseRead));
   // Stop delaying buffering on the first read as it will no longer be safe to
   // drain the underlying |bytes_consumer_| anyway.
   MaybeStartBuffering();
 
   if (buffer_.empty()) {
-    if (buffering_state_ != BufferingState::kStarted)
-      return bytes_consumer_->BeginRead(buffer);
+    if (buffering_state_ != BufferingState::kStarted) {
+      Result result = bytes_consumer_->BeginRead(buffer);
+      if (result == Result::kOk) {
+        read_state_ = ReadState::kReadingFromUnderlying;
+      } else if ((result == Result::kDone || result == Result::kError) &&
+                 client_ &&
+                 base::FeatureList::IsEnabled(
+                     kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+        ClearClient();
+      }
+      return result;
+    }
 
     if (has_seen_error_)
       return Result::kError;
@@ -97,11 +112,31 @@ BytesConsumer::Result BufferingBytesConsumer::BeginRead(
   GCedHeapVector<char>* first_chunk = buffer_[0];
   DCHECK_LT(offset_for_first_chunk_, first_chunk->size());
   buffer = base::span(*first_chunk).subspan(offset_for_first_chunk_);
+  read_state_ = ReadState::kReadingFromBuffer;
   return Result::kOk;
 }
 
 BytesConsumer::Result BufferingBytesConsumer::EndRead(size_t read_size) {
+  CHECK(read_state_ != ReadState::kNone ||
+        !base::FeatureList::IsEnabled(
+            kDeferBytesConsumerStateChangeInTwoPhaseRead));
+
+  if (read_state_ == ReadState::kReadingFromUnderlying) {
+    // Keep `read_state_` active across `bytes_consumer_->EndRead()` so any
+    // synchronous `OnStateChange()` flushed during `EndRead()` is deferred.
+    Result result = bytes_consumer_->EndRead(read_size);
+    read_state_ = ReadState::kNone;
+    has_pending_state_change_ = false;
+    if ((result == Result::kDone || result == Result::kError) && client_ &&
+        base::FeatureList::IsEnabled(
+            kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+      ClearClient();
+    }
+    return result;
+  }
+
   if (buffer_.empty()) {
+    read_state_ = ReadState::kNone;
     if (buffering_state_ != BufferingState::kStarted)
       return bytes_consumer_->EndRead(read_size);
 
@@ -111,9 +146,10 @@ BytesConsumer::Result BufferingBytesConsumer::EndRead(size_t read_size) {
 
   GCedHeapVector<char>* first_chunk = buffer_[0];
 
-  DCHECK_LE(offset_for_first_chunk_ + read_size, first_chunk->size());
+  DCHECK_LE(read_size, first_chunk->size() - offset_for_first_chunk_);
   offset_for_first_chunk_ += read_size;
 
+  bool should_buffer_data = has_pending_state_change_;
   if (offset_for_first_chunk_ == first_chunk->size()) {
     const bool was_waiting_for_capacity = is_limiting_total_buffer_size_ &&
                                           !has_seen_end_of_data_ &&
@@ -127,33 +163,60 @@ BytesConsumer::Result BufferingBytesConsumer::EndRead(size_t read_size) {
     first_chunk = nullptr;
     buffer_.pop_front();
     if (was_waiting_for_capacity && total_buffer_size_ < kMaxBufferSize) {
-      // We might have stopped buffering due to not having enough space, so try
-      // reading more.
-      BufferData();
-      if (has_seen_error_) {
-        DCHECK(buffer_.empty());
-        return Result::kError;
-      }
+      should_buffer_data = true;
     }
   }
 
-  if (buffer_.empty() && has_seen_end_of_data_) {
-    ClearClient();
-    return Result::kDone;
+  if (should_buffer_data) {
+    // We might have stopped buffering due to not having enough space or an
+    // active two-phase read, so try reading more before clearing `read_state_`.
+    BufferData();
+  }
+  read_state_ = ReadState::kNone;
+  has_pending_state_change_ = false;
+
+  if (has_seen_error_) {
+    DCHECK(buffer_.empty());
+    return Result::kError;
+  }
+
+  if (buffer_.empty()) {
+    if (has_seen_end_of_data_) {
+      ClearClient();
+      return Result::kDone;
+    }
+    if (buffering_state_ != BufferingState::kStarted) {
+      const PublicState state = bytes_consumer_->GetPublicState();
+      if (state != PublicState::kReadableOrWaiting &&
+          base::FeatureList::IsEnabled(
+              kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+        ClearClient();
+        return state == PublicState::kClosed ? Result::kDone : Result::kError;
+      }
+    }
   }
   return Result::kOk;
 }
 
 scoped_refptr<BlobDataHandle> BufferingBytesConsumer::DrainAsBlobDataHandle(
     BlobSizePolicy policy) {
+  CHECK(read_state_ == ReadState::kNone ||
+        !base::FeatureList::IsEnabled(
+            kDeferBytesConsumerStateChangeInTwoPhaseRead));
   return bytes_consumer_->DrainAsBlobDataHandle(policy);
 }
 
 scoped_refptr<EncodedFormData> BufferingBytesConsumer::DrainAsFormData() {
+  CHECK(read_state_ == ReadState::kNone ||
+        !base::FeatureList::IsEnabled(
+            kDeferBytesConsumerStateChangeInTwoPhaseRead));
   return bytes_consumer_->DrainAsFormData();
 }
 
 mojo::ScopedDataPipeConsumerHandle BufferingBytesConsumer::DrainAsDataPipe() {
+  CHECK(read_state_ == ReadState::kNone ||
+        !base::FeatureList::IsEnabled(
+            kDeferBytesConsumerStateChangeInTwoPhaseRead));
   if (buffering_state_ != BufferingState::kStarted)
     return bytes_consumer_->DrainAsDataPipe();
 
@@ -173,6 +236,9 @@ void BufferingBytesConsumer::ClearClient() {
 }
 
 void BufferingBytesConsumer::Cancel() {
+  CHECK(read_state_ == ReadState::kNone ||
+        !base::FeatureList::IsEnabled(
+            kDeferBytesConsumerStateChangeInTwoPhaseRead));
   ClearClient();
   bytes_consumer_->Cancel();
 }
@@ -210,6 +276,13 @@ void BufferingBytesConsumer::OnTimerFired(TimerBase*) {
 
 void BufferingBytesConsumer::OnStateChange() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (read_state_ != ReadState::kNone &&
+      base::FeatureList::IsEnabled(
+          kDeferBytesConsumerStateChangeInTwoPhaseRead)) {
+    // Defer buffering and client notifications until EndRead() completes.
+    has_pending_state_change_ = true;
+    return;
+  }
   BytesConsumer::Client* client = client_;
   BufferData();
   if (client)
@@ -241,6 +314,7 @@ void BufferingBytesConsumer::BufferData() {
     }
     if (result != Result::kOk) {
       buffer_.clear();
+      offset_for_first_chunk_ = 0;
       total_buffer_size_ = 0;
       has_seen_error_ = true;
       ClearClient();
