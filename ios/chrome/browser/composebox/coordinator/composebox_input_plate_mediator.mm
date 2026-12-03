@@ -865,6 +865,7 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
       (!_items || _items.empty);
   if (!_contextualSearchSession || isRegularSearchWithoutContext) {
     if (_templateURLService) {
+      [self recordFulfillmentDestinationIsAIM:NO];
       GURL URL = GetDefaultSearchURLForSearchTerms(_templateURLService,
                                                    [text cr_UTF16String]);
       [self didCreateSearchURL:URL fromVoiceSearch:fromVoiceSearch];
@@ -912,8 +913,10 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
   search_url_request_info->additional_params = additionalParams;
 
   __weak __typeof(self) weakSelf = self;
+  BOOL isAIM = searchURLType == SearchUrlType::kAim;
   auto callback =
       base::BindPostTaskToCurrentDefault(base::BindOnce(^(GURL URL) {
+        [weakSelf recordFulfillmentDestinationIsAIM:isAIM];
         [weakSelf didCreateSearchURL:URL fromVoiceSearch:fromVoiceSearch];
       }));
 
@@ -2669,6 +2672,9 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
                                  : std::map<std::string, std::string>()];
         break;
       }
+      if (isSearchType) {
+        [self recordFulfillmentDestinationIsAIM:NO];
+      }
       [self recordNavigationInitiated];
       [self.URLLoader loadURLParams:URLLoadParams];
       break;
@@ -2716,6 +2722,21 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
 - (BOOL)isDynamicAIMFulfillmentEnabled {
   return [_stateManager isEligibleToAIM] &&
          IsDynamicAimFulfillmentEnabled(_entrypoint);
+}
+
+// Records whether a submitted query goes to AI Mode or the Search results
+// page, with dynamic AIM fulfillment.
+- (void)recordFulfillmentDestinationIsAIM:(BOOL)isAIM {
+  if (![self isDynamicAIMFulfillmentEnabled] || !_contextualSearchSession) {
+    return;
+  }
+  if (contextual_search::ContextualSearchMetricsRecorder* metricsRecorder =
+          _contextualSearchSession->GetMetricsRecorder()) {
+    using Destination =
+        contextual_search::ContextualSearchDynamicAimFulfillmentDestination;
+    metricsRecorder->RecordDynamicAimFulfillmentDestination(
+        isAIM ? Destination::kAim : Destination::kSrp);
+  }
 }
 
 // Whether the user can ask about the current Tab.
