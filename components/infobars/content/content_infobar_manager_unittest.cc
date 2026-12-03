@@ -4,18 +4,17 @@
 
 #include "components/infobars/content/content_infobar_manager.h"
 
-#include <memory>
 #include <optional>
 #include <string>
 
-#include "components/infobars/core/infobar.h"
-#include "components/infobars/core/infobar_delegate.h"
+#include "base/functional/callback.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/test_renderer_host.h"
-#include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "url/gurl.h"
 
 namespace infobars {

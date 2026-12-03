@@ -4,9 +4,10 @@
 
 #include "components/infobars/core/simple_alert_infobar_delegate.h"
 
-#include <memory>
+#include <string>
 
-#include "third_party/skia/include/core/SkBitmap.h"
+#include "components/infobars/core/confirm_infobar_delegate.h"
+#include "components/infobars/core/infobar_delegate.h"
 
 SimpleAlertInfoBarDelegate::SimpleAlertInfoBarDelegate(
     infobars::InfoBarDelegate::InfoBarIdentifier infobar_identifier,

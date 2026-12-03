@@ -4,7 +4,10 @@
 
 #include "components/infobars/core/infobar_manager.h"
 
+#include <stddef.h>
+
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 #include "base/check_op.h"
@@ -13,8 +16,12 @@
 #include "build/branding_buildflags.h"
 #include "components/infobars/core/confirm_infobar_delegate.h"
 #include "components/infobars/core/infobar.h"
+#include "components/infobars/core/infobar_delegate.h"
 #include "components/infobars/core/infobars_switches.h"
+
+#if !BUILDFLAG(CHROME_FOR_TESTING)
 #include "ui/gfx/switches.h"
+#endif
 
 namespace infobars {
 

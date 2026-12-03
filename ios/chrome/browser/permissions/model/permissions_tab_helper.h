@@ -17,6 +17,7 @@
 #import "components/content_settings/core/common/content_settings_types.h"
 #import "components/infobars/core/confirm_infobar_delegate.h"
 #import "components/infobars/core/infobar.h"
+#import "components/infobars/core/infobar_manager.h"
 #import "ios/web/public/permissions/permissions.h"
 #import "ios/web/public/web_state_observer.h"
 #import "ios/web/public/web_state_user_data.h"

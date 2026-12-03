@@ -16,6 +16,9 @@
 
 namespace infobars {
 
+class InfoBar;
+class InfoBarManager;
+
 // This is a specialized `InfoBarContainer` that manages the visibility of
 // infobars based on a priority system. Unlike the base class that displays all
 // infobars as they are added, this implementation uses an admission control and

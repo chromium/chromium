@@ -4,15 +4,21 @@
 
 #include "components/infobars/core/confirm_infobar_delegate.h"
 
+#include <stddef.h>
+
 #include <optional>
+#include <string>
+#include <utility>
 
 #include "base/containers/span.h"
 #include "base/notreached.h"
 #include "build/build_config.h"
+#include "components/infobars/core/infobar_delegate.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/ui_base_types.h"
+#include "ui/gfx/text_constants.h"
 #include "ui/strings/grit/ui_strings.h"
 
 ConfirmInfoBarDelegate::~ConfirmInfoBarDelegate() = default;

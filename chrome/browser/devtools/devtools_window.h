@@ -18,6 +18,7 @@
 #include "chrome/browser/devtools/devtools_contents_resizing_strategy.h"
 #include "chrome/browser/devtools/devtools_toggle_action.h"
 #include "chrome/browser/devtools/devtools_ui_bindings.h"
+#include "components/infobars/core/infobar_manager.h"
 #include "components/policy/core/common/policy_service.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/child_process_host.h"

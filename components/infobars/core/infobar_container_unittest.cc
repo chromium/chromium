@@ -4,16 +4,17 @@
 
 #include "components/infobars/core/infobar_container.h"
 
-#include <memory>
-#include <vector>
+#include <stddef.h>
 
-#include "base/memory/raw_ptr.h"
+#include <memory>
+#include <string>
+#include <utility>
+
 #include "components/infobars/core/infobar.h"
 #include "components/infobars/core/infobar_delegate.h"
 #include "components/infobars/core/infobar_manager.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/skia/include/core/SkColor.h"
-#include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "url/gurl.h"
 
 namespace infobars {

@@ -14,6 +14,7 @@ static_library("content") {
     "//content/public/browser",
     "//content/public/common",
     "//ui/base",
+    "//ui/base/mojom",
   ]
 }
 
@@ -26,10 +27,9 @@ source_set("unit_tests") {
     ":content",
     "//base",
     "//content/public/browser",
-    "//content/public/common",
     "//content/test:test_support",
     "//testing/gtest",
-    "//ui/base",
+    "//ui/base/mojom",
     "//url",
   ]
 }

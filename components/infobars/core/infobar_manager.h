@@ -5,9 +5,10 @@
 #ifndef COMPONENTS_INFOBARS_CORE_INFOBAR_MANAGER_H_
 #define COMPONENTS_INFOBARS_CORE_INFOBAR_MANAGER_H_
 
-#include <stddef.h>
-
+#include <concepts>
 #include <memory>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"

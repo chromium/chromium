@@ -4,15 +4,21 @@
 
 #include "components/infobars/content/content_infobar_manager.h"
 
+#include <string>
+
+#include "base/check.h"
 #include "base/command_line.h"
+#include "base/process/kill.h"
 #include "components/infobars/core/infobar.h"
+#include "components/infobars/core/infobar_delegate.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_details.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_switches.h"
-#include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 
 namespace infobars {

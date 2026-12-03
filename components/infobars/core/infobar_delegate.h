@@ -16,13 +16,13 @@
 class ConfirmInfoBarDelegate;
 class ThemeInstalledInfoBarDelegate;
 
-
+#if BUILDFLAG(IS_IOS)
 namespace translate {
 class TranslateInfoBarDelegate;
 }
+#endif
 
 namespace gfx {
-class Image;
 struct VectorIcon;
 }  // namespace gfx
 

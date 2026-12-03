@@ -4,6 +4,9 @@
 
 #include "components/infobars/core/infobar_delegate.h"
 
+#include <optional>
+#include <string>
+
 #include "build/build_config.h"
 #include "components/infobars/core/infobar.h"
 #include "components/infobars/core/infobar_manager.h"
@@ -11,9 +14,10 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/gfx/vector_icon_types.h"
+#include "url/gurl.h"
 
 #if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
-#include "ui/gfx/color_palette.h"
+#include "ui/color/color_id.h"
 #endif
 
 namespace infobars {

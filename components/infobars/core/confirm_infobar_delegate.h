@@ -5,21 +5,19 @@
 #ifndef COMPONENTS_INFOBARS_CORE_CONFIRM_INFOBAR_DELEGATE_H_
 #define COMPONENTS_INFOBARS_CORE_CONFIRM_INFOBAR_DELEGATE_H_
 
+#include <stddef.h>
+
 #include <optional>
 #include <string>
 
 #include "base/containers/span.h"
 #include "base/observer_list.h"
+#include "base/observer_list_types.h"
 #include "build/build_config.h"
 #include "components/infobars/core/infobar_delegate.h"
-#include "components/infobars/core/infobar_manager.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/gfx/text_constants.h"
-
-namespace infobars {
-class InfoBar;
-}
 
 namespace ui {
 class ImageModel;

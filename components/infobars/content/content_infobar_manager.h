@@ -5,15 +5,20 @@
 #ifndef COMPONENTS_INFOBARS_CONTENT_CONTENT_INFOBAR_MANAGER_H_
 #define COMPONENTS_INFOBARS_CONTENT_CONTENT_INFOBAR_MANAGER_H_
 
-#include "build/build_config.h"
+#include <string>
+
+#include "base/process/kill.h"
+#include "components/infobars/core/infobar_delegate.h"
 #include "components/infobars/core/infobar_manager.h"
-#include "content/public/browser/reload_type.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 
+class GURL;
+
 namespace content {
 struct LoadCommittedDetails;
+class NavigationHandle;
 class WebContents;
 }  // namespace content
 

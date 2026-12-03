@@ -9,6 +9,10 @@
 
 #include "components/infobars/core/confirm_infobar_delegate.h"
 
+namespace infobars {
+class InfoBarManager;
+}  // namespace infobars
+
 // An infobar that displays `infobar_message` and one button.
 class TestInfoBarDelegate : public ConfirmInfoBarDelegate {
  public:

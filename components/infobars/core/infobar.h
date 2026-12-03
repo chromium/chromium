@@ -6,14 +6,16 @@
 #define COMPONENTS_INFOBARS_CORE_INFOBAR_H_
 
 #include <memory>
-#include <utility>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/infobars/core/infobar_delegate.h"
-#include "ui/gfx/animation/animation_delegate_notifier.h"
+#include "ui/gfx/animation/animation_delegate.h"
 #include "ui/gfx/animation/slide_animation.h"
-#include "ui/gfx/geometry/size.h"
+
+namespace gfx {
+class Animation;
+}  // namespace gfx
 
 namespace infobars {
 

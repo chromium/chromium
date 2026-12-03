@@ -6,6 +6,7 @@
 
 #import "base/strings/sys_string_conversions.h"
 #import "components/infobars/core/infobar.h"
+#import "components/infobars/core/infobar_manager.h"
 #import "ios/chrome/browser/infobars/model/infobar_utils.h"
 
 TestInfoBarDelegate::TestInfoBarDelegate(NSString* infobar_message)

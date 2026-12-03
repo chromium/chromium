@@ -4,15 +4,20 @@
 
 #include "components/infobars/core/infobar.h"
 
-#include <cmath>
 #include <memory>
 #include <utility>
 
 #include "base/check.h"
-#include "build/build_config.h"
+#include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "components/infobars/core/infobar_container.h"
+#include "components/infobars/core/infobar_delegate.h"
 #include "components/infobars/core/infobar_manager.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/animation_delegate.h"
+#include "ui/gfx/animation/animation_delegate_notifier.h"
 #include "ui/gfx/animation/slide_animation.h"
+#include "ui/gfx/animation/tween.h"
 
 namespace infobars {
 

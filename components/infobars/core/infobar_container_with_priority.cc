@@ -4,13 +4,22 @@
 
 #include "components/infobars/core/infobar_container_with_priority.h"
 
+#include <stddef.h>
+
 #include <algorithm>
+#include <string>
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
+#include "base/time/time.h"
 #include "components/infobars/core/infobar.h"
+#include "components/infobars/core/infobar_container.h"
+#include "components/infobars/core/infobar_delegate.h"
+#include "components/infobars/core/infobar_manager.h"
 
 namespace infobars {
 
