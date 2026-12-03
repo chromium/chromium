@@ -49,6 +49,7 @@
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/common/composebox_features.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
@@ -486,14 +487,14 @@ bool ComposeboxQueryControllerBridge::IsFuseboxEligible() {
 }
 
 void ComposeboxQueryControllerBridge::SetActiveTool(
-    omnibox::ToolMode tool_mode) {
+    omnibox::ToolKey tool_mode) {
   if (input_state_model_) {
     input_state_model_->SetActiveTool(tool_mode);
   }
 }
 
 void ComposeboxQueryControllerBridge::SetActiveModel(
-    omnibox::ModelMode model_mode) {
+    omnibox::ModelKey model_mode) {
   if (input_state_model_) {
     input_state_model_->SetActiveModel(model_mode);
   }

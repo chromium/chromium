@@ -477,7 +477,7 @@ public class AutocompleteController {
                 @JniType("GURL") GURL currentUrl,
                 @PageClassification @JniType("metrics::OmniboxEventProto::PageClassification")
                         int pageClassification,
-                @ToolMode @JniType("omnibox::ToolMode") int toolMode,
+                @ToolMode @JniType("omnibox::ToolKey") int toolMode,
                 boolean preventInlineAutocomplete,
                 boolean inKeywordMode,
                 boolean allowExactKeywordMatch,
@@ -520,7 +520,7 @@ public class AutocompleteController {
                 @JniType("GURL") GURL currentUrl,
                 @PageClassification @JniType("metrics::OmniboxEventProto::PageClassification")
                         int pageClassification,
-                @ToolMode @JniType("omnibox::ToolMode") int toolMode,
+                @ToolMode @JniType("omnibox::ToolKey") int toolMode,
                 @JniType("std::u16string") String currentTitle);
 
         void deleteMatchElement(

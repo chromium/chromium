@@ -19,6 +19,7 @@
 #include "components/contextual_search/internal/composebox_query_controller.h"
 #include "components/contextual_tasks/public/query_contextualizer.h"
 #include "components/lens/proto/server/lens_overlay_response.pb.h"
+#include "components/omnibox/common/input_state.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
@@ -73,8 +74,8 @@ class ComposeboxQueryControllerBridge
       ComposeboxQueryController::CreateSearchUrlRequestInfo& request_info);
   void RemoveAttachment(const std::string& token);
   bool IsFuseboxEligible();
-  void SetActiveTool(omnibox::ToolMode tool_mode);
-  void SetActiveModel(omnibox::ModelMode model_mode);
+  void SetActiveTool(omnibox::ToolKey tool_mode);
+  void SetActiveModel(omnibox::ModelKey model_mode);
   // Enters AI Mode explicitly (e.g. from the AI Mode button). Leaving it needs
   // no separate call: clearing the model with `SetActiveModel()` does that.
   void EnterExplicitAimMode();

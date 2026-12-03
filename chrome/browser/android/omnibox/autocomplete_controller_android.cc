@@ -65,6 +65,7 @@
 #include "components/omnibox/browser/omnibox_popup_selection.h"
 #include "components/omnibox/browser/page_classification_functions.h"
 #include "components/omnibox/browser/voice_suggest_provider.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/open_from_clipboard/clipboard_recent_content.h"
 #include "components/page_load_metrics/browser/navigation_initiator.h"
@@ -82,6 +83,7 @@
 #include "net/cookies/cookie_util.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
+#include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "url/android/gurl_android.h"
@@ -165,7 +167,7 @@ void AutocompleteControllerAndroid::Start(
     const std::string& desired_tld,
     const GURL& current_url,
     ::metrics::OmniboxEventProto::PageClassification page_classification,
-    ::omnibox::ToolMode tool_mode,
+    ::omnibox::ToolKey tool_mode,
     bool prevent_inline_autocomplete,
     bool in_keyword_mode,
     bool allow_exact_keyword_match,
@@ -247,7 +249,7 @@ void AutocompleteControllerAndroid::OnOmniboxFocused(
     const std::u16string& omnibox_text_in,
     const GURL& current_url,
     ::metrics::OmniboxEventProto::PageClassification page_classification,
-    ::omnibox::ToolMode tool_mode,
+    ::omnibox::ToolKey tool_mode,
     const std::u16string& current_title) {
   using OFT = metrics::OmniboxFocusType;
 

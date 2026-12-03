@@ -327,11 +327,11 @@ public class ComposeboxQueryControllerBridge {
 
         void setActiveTool(
                 JniPtr<NativeComposeboxQueryControllerBridge> self,
-                @ToolMode @JniType("omnibox::ToolMode") int toolMode);
+                @ToolMode @JniType("omnibox::ToolKey") int toolMode);
 
         void setActiveModel(
                 JniPtr<NativeComposeboxQueryControllerBridge> self,
-                @ModelMode @JniType("omnibox::ModelMode") int modelMode);
+                @ModelMode @JniType("omnibox::ModelKey") int modelMode);
 
         void enterExplicitAimMode(JniPtr<NativeComposeboxQueryControllerBridge> self);
     }

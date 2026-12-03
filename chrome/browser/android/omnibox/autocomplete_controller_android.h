@@ -19,8 +19,8 @@
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/omnibox.mojom-shared.h"
+#include "components/omnibox/common/input_state.h"
 #include "content/public/browser/browser_context.h"
-#include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "url/gurl.h"
 
 class AutocompleteResult;
@@ -49,7 +49,7 @@ class AutocompleteControllerAndroid : public AutocompleteController::Observer,
       const std::string& desired_tld,
       const GURL& current_url,
       ::metrics::OmniboxEventProto::PageClassification page_classification,
-      omnibox::ToolMode tool_mode,
+      omnibox::ToolKey tool_mode,
       bool prevent_inline_autocomplete,
       bool in_keyword_mode,
       bool allow_exact_keyword_match,
@@ -66,7 +66,7 @@ class AutocompleteControllerAndroid : public AutocompleteController::Observer,
       const std::u16string& omnibox_text,
       const GURL& current_url,
       ::metrics::OmniboxEventProto::PageClassification page_classification,
-      omnibox::ToolMode tool_mode,
+      omnibox::ToolKey tool_mode,
       const std::u16string& current_title);
   void Stop(AutocompleteStopReason reason);
   void ResetSession();
