@@ -4,12 +4,14 @@
 
 #import "ios/chrome/browser/lens_overlay/coordinator/lens_overlay_coordinator.h"
 
+#import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/metrics/user_action_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/test_future.h"
 #import "components/lens/lens_overlay_permission_utils.h"
 #import "components/sync/test/test_sync_service.h"
 #import "components/variations/scoped_variations_ids_provider.h"
@@ -767,6 +769,36 @@ TEST_F(LensOverlayCoordinatorTest, OpenURLInNewTabHasFromChromeNo) {
   [coordinator_ openURLInNewTab:test_url];
 
   EXPECT_OCMOCK_VERIFY((id)application_handler_);
+}
+
+// Tests that detaching the active `WebState` while Lens Overlay is shown
+// cleans up the tab helper's snapshot controller so destroying the `WebState`
+// after the originating `Browser` shuts down does not dereference dangling
+// `Browser` pointers.
+TEST_F(LensOverlayCoordinatorTest,
+       DetachingActiveWebStateClearsTabHelperSnapshotController) {
+  [coordinator_ start];
+  id<LensOverlayCommands> lens_overlay_handler =
+      HandlerForProtocol(dispatcher_, LensOverlayCommands);
+  base::test::TestFuture<BOOL> future;
+  [lens_overlay_handler
+      createAndShowLensUI:NO
+               entrypoint:LensOverlayEntrypoint::kLocationBar
+               completion:base::CallbackToBlock(future.GetCallback())];
+  ASSERT_TRUE(future.Wait());
+  ASSERT_TRUE(future.Get());
+  ASSERT_TRUE(tab_helper_->IsLensOverlayUIAttachedAndAlive());
+
+  Browser* browser = scene_state_.browserProviderInterface.mainBrowser;
+  std::unique_ptr<web::WebState> detached_web_state =
+      browser->GetWebStateList()->DetachWebStateAt(0);
+  [coordinator_ stop];
+  [scene_state_ shutdown];
+
+  EXPECT_FALSE(tab_helper_->IsLensOverlayUIAttachedAndAlive());
+  EXPECT_FALSE([coordinator_ isUICreated]);
+  tab_helper_ = nullptr;
+  detached_web_state.reset();
 }
 
 }  // namespace

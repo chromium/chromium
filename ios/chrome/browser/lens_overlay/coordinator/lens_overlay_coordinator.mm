@@ -773,6 +773,8 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
   }
 
   _associatedTabHelper->SetLensOverlayUIAttachedAndAlive(false);
+  _associatedTabHelper->SetSnapshotController(nullptr);
+  _associatedTabHelper->SetLensOverlayCommandsHandler(nil);
   _associatedTabHelper->RecordSheetDimensionState(SheetDimensionState::kHidden);
   _associatedTabHelper->ClearViewportSnapshot();
   _associatedTabHelper->UpdateSnapshot();

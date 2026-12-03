@@ -8,6 +8,7 @@
 #import "base/test/scoped_feature_list.h"
 #import "components/lens/lens_overlay_permission_utils.h"
 #import "components/prefs/pref_service.h"
+#import "ios/chrome/browser/lens_overlay/model/lens_overlay_snapshot_controller.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
@@ -24,7 +25,6 @@
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/device_form_factor.h"
-
 namespace {
 
 class LensOverlayTabHelperTest : public PlatformTest {
@@ -141,6 +141,15 @@ TEST_F(LensOverlayTabHelperTest, ShouldNotChangeUIStateWhenOverlayIsNotShown) {
   tab_helper()->WasHidden(web_state_.get());
 
   EXPECT_OCMOCK_VERIFY(mock_commands_handler_);
+}
+
+// Tests that passing `nullptr` to `SetSnapshotController` clears the controller
+// without crashing and prevents snapshot capture state from starting.
+TEST_F(LensOverlayTabHelperTest, SetNullSnapshotControllerDoesNotStartCapture) {
+  tab_helper()->SetSnapshotController(nullptr);
+  tab_helper()->OnSnapshotCaptureBegin();
+
+  EXPECT_FALSE(tab_helper()->IsCapturingLensOverlaySnapshot());
 }
 
 }  // namespace

@@ -538,4 +538,22 @@ TEST_F(LensResultPageMediatorTest, ForwardsProxyAuthToBrowserWebStateDelegate) {
   }
 }
 
+// Tests that `-disconnect` clears `_browserWebStateDelegate` so destroying the
+// delegate before the mediator does not leave a dangling pointer.
+TEST_F(LensResultPageMediatorTest, DisconnectClearsBrowserWebStateDelegate) {
+  auto browser_delegate = std::make_unique<web::FakeWebStateDelegate>();
+  web::WebState::CreateParams params(profile_.get());
+  LensResultPageMediator* local_mediator = [[LensResultPageMediator alloc]
+       initWithWebStateParams:params
+      browserWebStateDelegate:browser_delegate.get()
+                 webStateList:nil
+                  isIncognito:NO];
+
+  [local_mediator disconnect];
+  browser_delegate.reset();
+
+  EXPECT_EQ(local_mediator.webState, nullptr);
+  local_mediator = nil;
+}
+
 }  // namespace

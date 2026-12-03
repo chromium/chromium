@@ -235,9 +235,12 @@ void LensOverlayTabHelper::UpdateSnapshotStorage() {
 void LensOverlayTabHelper::SetSnapshotController(
     std::unique_ptr<LensOverlaySnapshotController> snapshot_controller) {
   snapshot_controller_ = std::move(snapshot_controller);
+  if (!snapshot_controller_) {
+    return;
+  }
   snapshot_controller_->SetDelegate(weak_ptr_factory_.GetWeakPtr());
 
-  if (web_state_ && snapshot_controller_) {
+  if (web_state_) {
     bool is_NTP = IsVisibleURLNewTabPage(web_state_);
     bool is_pdf = web_state_->GetContentsMimeType() == kMimeTypePDF;
     snapshot_controller_->SetIsPDFDocument(is_pdf);

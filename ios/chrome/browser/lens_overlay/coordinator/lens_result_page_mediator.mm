@@ -265,6 +265,7 @@ inline constexpr char kDarkModeParameterDarkValue[] = "1";
   }
   _webStateObserverBridge.reset();
   _webStateDelegateBridge.reset();
+  _browserWebStateDelegate = nullptr;
 }
 
 #pragma mark - LensResultPageMutator
