@@ -451,7 +451,7 @@ std::unique_ptr<variations::SeedResponse> ExtractVariationsSeedFromInitialPrefs(
   }
 
   std::optional<std::vector<uint8_t>> seed_data =
-      base::Base64Decode(compressed_variations_seed);
+      base::Base64DecodeEarlyStartup(compressed_variations_seed);
   if (!seed_data.has_value()) {
     return nullptr;
   }

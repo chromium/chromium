@@ -35,8 +35,11 @@ DEFINE_LLVM_FUZZER_TEST_ONE_INPUT_SPAN(const base::span<const uint8_t> data) {
   EncodeDecode(data);
 
   {
-    base::test::ScopedFeatureList enable_base64_simd(
-        base::features::kBase64SimdBase64Encode);
+    base::test::ScopedFeatureList enable_base64_simd;
+    enable_base64_simd.InitWithFeatures(
+        {base::features::kBase64SimdBase64Encode,
+         base::features::kBase64SimdBase64Decode},
+        {});
     EncodeDecode(data);
   }
   return 0;

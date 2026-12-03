@@ -62,8 +62,26 @@ BASE_EXPORT bool Base64Decode(
     std::string* output,
     Base64DecodePolicy policy = Base64DecodePolicy::kStrict);
 
+// Exposes Base64Decode() implementations so they can be tested directly.
+BASE_EXPORT bool Base64DecodeModpB64ForTesting(
+    std::string_view input,
+    std::string* output,
+    Base64DecodePolicy policy = Base64DecodePolicy::kStrict);
+BASE_EXPORT bool Base64DecodeBase64SimdForTesting(
+    std::string_view input,
+    std::string* output,
+    Base64DecodePolicy policy = Base64DecodePolicy::kStrict);
+
 // Decodes the base64 input string. Returns `std::nullopt` if unsuccessful.
 BASE_EXPORT std::optional<std::vector<uint8_t>> Base64Decode(
+    std::string_view input);
+
+// Same as Base64Decode(), but does not access any base::Feature. This is only
+// necessary for code that runs at early startup before base::FeatureList
+// registration. As such, there is only a strict `std::optional` version.
+// TODO(crbug.com/587959547): Remove this once Base64Decode() stops accessing
+// base::Feature.
+BASE_EXPORT std::optional<std::vector<uint8_t>> Base64DecodeEarlyStartup(
     std::string_view input);
 
 }  // namespace base

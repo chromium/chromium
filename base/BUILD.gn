@@ -4330,6 +4330,7 @@ test("base_unittests") {
   ]
 
   fuzztests = [
+    "Base64FuzzTest.FuzzBase64DecodeMatches",
     "Base64UrlTest.FuzzBase64UrlDecode",
     "Base64UrlTest.FuzzBase64UrlEncode",
     "JSONReaderTest.CanParseAnythingWithoutCrashing",
@@ -6719,6 +6720,7 @@ fuzzer_test("base64_decode_fuzzer") {
   sources = [ "base64_decode_fuzzer.cc" ]
   deps = [
     "//base",
+    "//base/test:test_support",
     "//testing/libfuzzer:libfuzzer_base_wrappers",
   ]
 }

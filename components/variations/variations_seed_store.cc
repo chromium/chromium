@@ -666,7 +666,7 @@ VerifySignatureResult VerifySeedSignature(
   }
 
   std::optional<std::vector<uint8_t>> signature =
-      base::Base64Decode(base64_seed_signature);
+      base::Base64DecodeEarlyStartup(base64_seed_signature);
   if (!signature.has_value()) {
     return VerifySignatureResult::kDecodeFailed;
   }
