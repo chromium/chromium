@@ -388,8 +388,8 @@ OpenTransaction* TabStateStorageDatabase::CreateTransaction() {
   if (!open_transaction_) {
     CHECK_EQ(0, open_transaction_count_, base::NotFatalUntil::M163);
     open_transaction_.emplace(&db_, base::PassKey<TabStateStorageDatabase>());
-    sql::Transaction* transaction_ptr =
-        open_transaction_->GetTransaction(base::PassKey<TabStateStorageDatabase>());
+    sql::Transaction* transaction_ptr = open_transaction_->GetTransaction(
+        base::PassKey<TabStateStorageDatabase>());
 
     if (!transaction_ptr->Begin()) {
       DLOG(ERROR) << "Failed to begin transaction.";
@@ -537,17 +537,22 @@ void TabStateStorageDatabase::ClearWindow(std::string_view window_tag) {
   delete_statement.Run();
 }
 
-void TabStateStorageDatabase::ClearDivergentNodesForWindow(
+bool TabStateStorageDatabase::ClearDivergentNodesForWindow(
+    OpenTransaction* transaction,
     std::string_view window_tag,
     bool is_off_the_record) {
+  CHECK(OpenTransaction::IsValid(transaction), base::NotFatalUntil::M163);
+
   static constexpr char kDeleteDivergentNodesForWindowSql[] =
       "DELETE FROM divergent_nodes WHERE window_tag = ? AND "
       "is_off_the_record = ?";
+  DCHECK(db_.IsSQLValid(kDeleteDivergentNodesForWindowSql));
+
   sql::Statement delete_statement(
       db_.GetCachedStatement(SQL_FROM_HERE, kDeleteDivergentNodesForWindowSql));
   delete_statement.BindString(0, window_tag);
   delete_statement.BindInt(1, static_cast<int>(is_off_the_record));
-  delete_statement.Run();
+  return delete_statement.Run();
 }
 
 void TabStateStorageDatabase::ClearDivergenceWindow(
@@ -588,9 +593,24 @@ bool TabStateStorageDatabase::ClearAllWindowsExcept(
 }
 
 bool TabStateStorageDatabase::ClearNodesForWindowExcept(
+    OpenTransaction* transaction,
     std::string_view window_tag,
     bool is_off_the_record,
     const std::vector<StorageId>& ids) {
+  CHECK(OpenTransaction::IsValid(transaction), base::NotFatalUntil::M163);
+
+  if (ids.empty()) {
+    static constexpr char kDeleteNodesForWindowSql[] =
+        "DELETE FROM nodes WHERE window_tag = ? AND is_off_the_record = ?";
+    DCHECK(db_.IsSQLValid(kDeleteNodesForWindowSql));
+
+    sql::Statement delete_statement(
+        db_.GetCachedStatement(SQL_FROM_HERE, kDeleteNodesForWindowSql));
+    delete_statement.BindString(0, window_tag);
+    delete_statement.BindBool(1, is_off_the_record);
+    return delete_statement.Run();
+  }
+
   const std::string id_placeholders =
       base::JoinString(std::vector<std::string_view>(ids.size(), "?"), ",");
 
@@ -598,6 +618,7 @@ bool TabStateStorageDatabase::ClearNodesForWindowExcept(
       base::StrCat({"DELETE FROM nodes WHERE window_tag = ? AND "
                     "is_off_the_record = ? AND id NOT IN (",
                     id_placeholders, ")"});
+  DCHECK(db_.IsSQLValid(kDeleteNodesExceptSql));
 
   sql::Statement delete_statement(
       db_.GetUniqueStatement(kDeleteNodesExceptSql));

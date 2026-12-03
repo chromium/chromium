@@ -214,8 +214,11 @@ void StorageLoadedData::Builder::ReconcileDivergentNodes(
     }
 
     // The reconciled children vector is now canonical. Save it to the database.
-    database->SaveNodeChildren(transaction, id,
-                               SerializeChildren(reconciled_children));
+    if (!transaction->HasFailed() &&
+        !database->SaveNodeChildren(transaction, id,
+                                    SerializeChildren(reconciled_children))) {
+      transaction->MarkFailed();
+    }
 
     children_map_[id] = std::move(reconciled_children);
   }
@@ -241,14 +244,21 @@ void StorageLoadedData::Builder::ReconcileDivergentNodes(
       continue;
     }
 
-    database->SaveNodeChildren(transaction, id,
-                               SerializeChildren(filtered_children));
+    if (!transaction->HasFailed() &&
+        !database->SaveNodeChildren(transaction, id,
+                                    SerializeChildren(filtered_children))) {
+      transaction->MarkFailed();
+    }
     canonical_children = std::move(filtered_children);
   }
 
   // Clear the divergent window from the database now that we have reconciled
   // the divergent data.
-  database->ClearDivergentNodesForWindow(window_tag_, is_off_the_record_);
+  if (!transaction->HasFailed() &&
+      !database->ClearDivergentNodesForWindow(transaction, window_tag_,
+                                              is_off_the_record_)) {
+    transaction->MarkFailed();
+  }
 
   database->CloseTransaction(transaction);
 }

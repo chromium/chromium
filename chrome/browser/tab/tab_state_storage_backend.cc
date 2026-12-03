@@ -39,6 +39,15 @@ constexpr base::TaskTraits kDBTaskTraits = {
     base::TaskShutdownBehavior::BLOCK_SHUTDOWN,
     base::ThreadPolicy::MUST_USE_FOREGROUND};
 
+void RunInTransaction(TabStateStorageDatabase* db,
+                      TransactionCallback callback) {
+  OpenTransaction* transaction = db->CreateTransaction();
+  if (!transaction->HasFailed() && !std::move(callback).Run(transaction)) {
+    transaction->MarkFailed();
+  }
+  db->CloseTransaction(transaction);
+}
+
 }  // namespace
 
 TabStateStorageBackend::TabStateStorageBackend(
@@ -142,9 +151,16 @@ void TabStateStorageBackend::ClearDivergentNodesForWindow(
     bool is_off_the_record) {
   db_task_runner_->PostTask(
       FROM_HERE,
-      base::BindOnce(&TabStateStorageDatabase::ClearDivergentNodesForWindow,
-                     base::Unretained(database_.get()), std::string(window_tag),
-                     is_off_the_record));
+      base::BindOnce(
+          &RunInTransaction, base::Unretained(database_.get()),
+          base::BindOnce(
+              [](TabStateStorageDatabase* db, std::string window_tag,
+                 bool is_off_the_record, OpenTransaction* transaction) {
+                return db->ClearDivergentNodesForWindow(transaction, window_tag,
+                                                        is_off_the_record);
+              },
+              base::Unretained(database_.get()), std::string(window_tag),
+              is_off_the_record)));
 }
 
 void TabStateStorageBackend::ClearDivergenceWindow(
@@ -170,10 +186,17 @@ void TabStateStorageBackend::ClearNodesForWindowExcept(
     std::vector<StorageId> ids) {
   db_task_runner_->PostTask(
       FROM_HERE,
-      base::BindOnce(base::IgnoreResult(
-                         &TabStateStorageDatabase::ClearNodesForWindowExcept),
-                     base::Unretained(database_.get()), std::string(window_tag),
-                     is_off_the_record, std::move(ids)));
+      base::BindOnce(
+          &RunInTransaction, base::Unretained(database_.get()),
+          base::BindOnce(
+              [](TabStateStorageDatabase* db, std::string window_tag,
+                 bool is_off_the_record, std::vector<StorageId> ids,
+                 OpenTransaction* transaction) {
+                return db->ClearNodesForWindowExcept(transaction, window_tag,
+                                                     is_off_the_record, ids);
+              },
+              base::Unretained(database_.get()), std::string(window_tag),
+              is_off_the_record, std::move(ids))));
 }
 
 void TabStateStorageBackend::SetKey(std::string_view window_tag,

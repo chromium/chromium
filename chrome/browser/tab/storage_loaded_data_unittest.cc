@@ -64,6 +64,10 @@ class TestRestoreEntityTracker : public RestoreEntityTracker {
     return it != registered_collections_.end() ? it->second : kEmpty;
   }
 
+  size_t registered_collection_count() const {
+    return registered_collections_.size();
+  }
+
  private:
   absl::flat_hash_map<StorageId, std::vector<StorageId>>
       registered_collections_;
@@ -583,6 +587,211 @@ TEST_F(StorageLoadedDataTest,
   EXPECT_EQ(loaded_tabs2[2].tab_id(), 3);
   EXPECT_EQ(tracker2_ptr->GetRegisteredChildren(group1_id),
             std::vector<StorageId>{tab2_id});
+}
+
+// Tests that a failed transaction rolls back SaveNode,
+// ClearDivergentNodesForWindow, and ClearNodesForWindowExcept together.
+TEST_F(StorageLoadedDataTest,
+       AtomicSwap_FailedTransactionRollsBackSavesAndClears) {
+  StorageId old_root = StorageId::Create();
+  StorageId old_unpinned = StorageId::Create();
+  StorageId old_tab_1 = StorageId::Create();
+  StorageId old_tab_2 = StorageId::Create();
+  StorageId new_root = StorageId::Create();
+  StorageId new_unpinned = StorageId::Create();
+  StorageId new_tab = StorageId::Create();
+  StorageId other_tab = StorageId::Create();
+
+  // Seed win0 with canonical [old_tab_1, old_tab_2], a divergent entry
+  // reordering them to [old_tab_2, old_tab_1], and an unrelated win1 tab.
+  auto* tx1 = db()->CreateTransaction();
+  db()->SaveNode(tx1, old_root, "win0", false, TabStorageType::kTabStrip,
+                 SerializeTabStripState(old_tab_1),
+                 SerializeChildren({old_unpinned}));
+  db()->SaveNode(tx1, old_unpinned, "win0", false, TabStorageType::kUnpinned,
+                 {}, SerializeChildren({old_tab_1, old_tab_2}));
+  db()->SaveNode(tx1, old_tab_1, "win0", false, TabStorageType::kTab,
+                 SerializeTabState(1), /*children=*/{});
+  db()->SaveNode(tx1, old_tab_2, "win0", false, TabStorageType::kTab,
+                 SerializeTabState(2), /*children=*/{});
+  db()->SaveDivergentNode(tx1, old_unpinned, "win0", false,
+                          SerializeChildren({old_tab_2, old_tab_1}));
+  db()->SaveNode(tx1, other_tab, "win1", false, TabStorageType::kTab,
+                 SerializeTabState(99), /*children=*/{});
+  ASSERT_TRUE(db()->CloseTransaction(tx1));
+
+  // Rolled-back transaction must leave old nodes, divergent entry, and win1
+  // untouched.
+  auto* tx_fail = db()->CreateTransaction();
+  EXPECT_TRUE(db()->SaveNode(
+      tx_fail, new_root, "win0", false, TabStorageType::kTabStrip,
+      SerializeTabStripState(new_tab), SerializeChildren({new_unpinned})));
+  EXPECT_TRUE(db()->SaveNode(tx_fail, new_unpinned, "win0", false,
+                             TabStorageType::kUnpinned, {},
+                             SerializeChildren({new_tab})));
+  EXPECT_TRUE(db()->SaveNode(tx_fail, new_tab, "win0", false,
+                             TabStorageType::kTab, SerializeTabState(3),
+                             /*children=*/{}));
+  EXPECT_TRUE(db()->ClearDivergentNodesForWindow(tx_fail, "win0", false));
+  EXPECT_TRUE(db()->ClearNodesForWindowExcept(
+      tx_fail, "win0", false, {new_root, new_unpinned, new_tab}));
+  tx_fail->MarkFailed();
+  EXPECT_FALSE(db()->CloseTransaction(tx_fail));
+
+  // Empty warnings prove new_root rolled back (no kMultipleUniqueNodesError);
+  // reordered [old_tab_2, old_tab_1] proves both ClearDivergentNodesForWindow
+  // and ClearNodesForWindowExcept rolled back.
+  std::unique_ptr<StorageLoadedData> data = db()->LoadAllNodes(
+      "win0", false,
+      std::make_unique<StorageLoadedData::Builder>(
+          "win0", false, std::make_unique<TestRestoreEntityTracker>()));
+  ASSERT_NE(data, nullptr);
+  EXPECT_TRUE(data->GetLoadingContext().warnings().empty());
+  ASSERT_EQ(data->GetLoadedTabs().size(), 2u);
+  EXPECT_EQ(data->GetLoadedTabs()[0].tab_id(), 2);
+  EXPECT_EQ(data->GetLoadedTabs()[1].tab_id(), 1);
+  EXPECT_EQ(1, db()->CountTabsForWindow("win1", false));
+}
+
+// Tests that SaveNode, ClearDivergentNodesForWindow, and
+// ClearNodesForWindowExcept commit atomically in a single transaction.
+TEST_F(StorageLoadedDataTest,
+       AtomicSwap_SingleTransactionClearsOldAndDivergentNodes) {
+  StorageId old_root = StorageId::Create();
+  StorageId old_unpinned = StorageId::Create();
+  StorageId old_tab = StorageId::Create();
+  StorageId new_root = StorageId::Create();
+  StorageId new_unpinned = StorageId::Create();
+  StorageId new_tab = StorageId::Create();
+
+  // Seed old tree, divergent node, and unrelated window rows.
+  auto* tx1 = db()->CreateTransaction();
+  db()->SaveNode(tx1, old_root, "win0", false, TabStorageType::kTabStrip,
+                 SerializeTabStripState(old_tab), /*children=*/{});
+  db()->SaveNodeChildren(tx1, old_root, SerializeChildren({old_unpinned}));
+  db()->SaveNode(tx1, old_unpinned, "win0", false, TabStorageType::kUnpinned,
+                 {}, /*children=*/{});
+  db()->SaveNodeChildren(tx1, old_unpinned, SerializeChildren({old_tab}));
+  db()->SaveNode(tx1, old_tab, "win0", false, TabStorageType::kTab,
+                 SerializeTabState(1), /*children=*/{});
+  // Divergent entry targeting new_unpinned: if not cleared, LoadAllNodes
+  // would reconcile new_unpinned to include old_tab.
+  db()->SaveDivergentNode(tx1, new_unpinned, "win0", false,
+                          SerializeChildren({old_tab}));
+  // Unrelated window row should remain untouched.
+  StorageId other_tab = StorageId::Create();
+  db()->SaveNode(tx1, other_tab, "win1", false, TabStorageType::kTab,
+                 SerializeTabState(99), /*children=*/{});
+  ASSERT_TRUE(db()->CloseTransaction(tx1));
+
+  // Successful atomic swap writes new tree and deletes old + divergent rows.
+  auto* tx2 = db()->CreateTransaction();
+  EXPECT_TRUE(db()->SaveNode(
+      tx2, new_root, "win0", false, TabStorageType::kTabStrip,
+      SerializeTabStripState(new_tab), SerializeChildren({new_unpinned})));
+  EXPECT_TRUE(db()->SaveNode(tx2, new_unpinned, "win0", false,
+                             TabStorageType::kUnpinned, {},
+                             SerializeChildren({new_tab})));
+  EXPECT_TRUE(db()->SaveNode(tx2, new_tab, "win0", false, TabStorageType::kTab,
+                             SerializeTabState(2), /*children=*/{}));
+  EXPECT_TRUE(db()->ClearDivergentNodesForWindow(tx2, "win0", false));
+  EXPECT_TRUE(db()->ClearNodesForWindowExcept(
+      tx2, "win0", false, {new_root, new_unpinned, new_tab}));
+  ASSERT_TRUE(db()->CloseTransaction(tx2));
+
+  EXPECT_EQ(1, db()->CountTabsForWindow("win0", false));
+  EXPECT_EQ(1, db()->CountTabsForWindow("win1", false));
+
+  auto builder = std::make_unique<StorageLoadedData::Builder>(
+      "win0", false, std::make_unique<TestRestoreEntityTracker>());
+  std::unique_ptr<StorageLoadedData> data =
+      db()->LoadAllNodes("win0", false, std::move(builder));
+  ASSERT_NE(data, nullptr);
+  EXPECT_TRUE(data->GetLoadingContext().warnings().empty());
+  ASSERT_EQ(data->GetLoadedTabs().size(), 1u);
+  EXPECT_EQ(data->GetLoadedTabs()[0].tab_id(), 2);
+
+  // Verify on a second load that divergent_nodes were cleared before
+  // LoadAllNodes ran; otherwise the first load would have persisted old_tab
+  // into new_unpinned's canonical children.
+  auto tracker2 = std::make_unique<TestRestoreEntityTracker>();
+  auto* tracker2_ptr = tracker2.get();
+  auto builder2 = std::make_unique<StorageLoadedData::Builder>(
+      "win0", false, std::move(tracker2));
+  std::unique_ptr<StorageLoadedData> data2 =
+      db()->LoadAllNodes("win0", false, std::move(builder2));
+  ASSERT_NE(data2, nullptr);
+  EXPECT_TRUE(data2->GetLoadingContext().warnings().empty());
+  ASSERT_EQ(data2->GetLoadedTabs().size(), 1u);
+  EXPECT_EQ(data2->GetLoadedTabs()[0].tab_id(), 2);
+  EXPECT_EQ(tracker2_ptr->GetRegisteredChildren(new_unpinned),
+            std::vector<StorageId>{new_tab});
+}
+
+TEST_F(StorageLoadedDataTest,
+       ClearNodesForWindowExcept_EmptyIds_RollbackAndWindowIsolation) {
+  StorageId win0_root = StorageId::Create();
+  StorageId win0_unpinned = StorageId::Create();
+  StorageId win0_tab = StorageId::Create();
+  StorageId win1_root = StorageId::Create();
+  StorageId win1_unpinned = StorageId::Create();
+  StorageId win1_tab = StorageId::Create();
+
+  auto* tx1 = db()->CreateTransaction();
+  db()->SaveNode(tx1, win0_root, "win0", false, TabStorageType::kTabStrip,
+                 SerializeTabStripState(win0_tab),
+                 SerializeChildren({win0_unpinned}));
+  db()->SaveNode(tx1, win0_unpinned, "win0", false, TabStorageType::kUnpinned,
+                 {}, SerializeChildren({win0_tab}));
+  db()->SaveNode(tx1, win0_tab, "win0", false, TabStorageType::kTab,
+                 SerializeTabState(1), /*children=*/{});
+  db()->SaveNode(tx1, win1_root, "win1", false, TabStorageType::kTabStrip,
+                 SerializeTabStripState(win1_tab),
+                 SerializeChildren({win1_unpinned}));
+  db()->SaveNode(tx1, win1_unpinned, "win1", false, TabStorageType::kUnpinned,
+                 {}, SerializeChildren({win1_tab}));
+  db()->SaveNode(tx1, win1_tab, "win1", false, TabStorageType::kTab,
+                 SerializeTabState(2), /*children=*/{});
+  ASSERT_TRUE(db()->CloseTransaction(tx1));
+
+  // Rolled-back empty-ids clear must leave win0 and win1 intact.
+  auto* tx_fail = db()->CreateTransaction();
+  EXPECT_TRUE(db()->ClearNodesForWindowExcept(tx_fail, "win0", false, {}));
+  tx_fail->MarkFailed();
+  EXPECT_FALSE(db()->CloseTransaction(tx_fail));
+
+  EXPECT_EQ(1, db()->CountTabsForWindow("win0", false));
+  EXPECT_EQ(1, db()->CountTabsForWindow("win1", false));
+
+  // Committed empty-ids clear must remove all win0 rows (collections and tabs)
+  // while leaving win1 untouched.
+  auto* tx2 = db()->CreateTransaction();
+  EXPECT_TRUE(db()->ClearNodesForWindowExcept(tx2, "win0", false, {}));
+  ASSERT_TRUE(db()->CloseTransaction(tx2));
+
+  EXPECT_EQ(0, db()->CountTabsForWindow("win0", false));
+  EXPECT_EQ(1, db()->CountTabsForWindow("win1", false));
+
+  auto win0_tracker = std::make_unique<TestRestoreEntityTracker>();
+  auto* win0_tracker_ptr = win0_tracker.get();
+  std::unique_ptr<StorageLoadedData> win0_data =
+      db()->LoadAllNodes("win0", false,
+                         std::make_unique<StorageLoadedData::Builder>(
+                             "win0", false, std::move(win0_tracker)));
+  ASSERT_NE(win0_data, nullptr);
+  EXPECT_TRUE(win0_data->GetLoadedTabs().empty());
+  EXPECT_EQ(0u, win0_tracker_ptr->registered_collection_count());
+
+  auto win1_tracker = std::make_unique<TestRestoreEntityTracker>();
+  auto* win1_tracker_ptr = win1_tracker.get();
+  std::unique_ptr<StorageLoadedData> win1_data =
+      db()->LoadAllNodes("win1", false,
+                         std::make_unique<StorageLoadedData::Builder>(
+                             "win1", false, std::move(win1_tracker)));
+  ASSERT_NE(win1_data, nullptr);
+  ASSERT_EQ(1u, win1_data->GetLoadedTabs().size());
+  EXPECT_EQ(2, win1_data->GetLoadedTabs()[0].tab_id());
+  EXPECT_EQ(2u, win1_tracker_ptr->registered_collection_count());
 }
 
 }  // namespace

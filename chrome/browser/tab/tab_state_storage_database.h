@@ -129,7 +129,8 @@ class TabStateStorageDatabase {
   void ClearWindow(std::string_view window_tag);
 
   // Clears all divergent nodes for a given window from the database.
-  void ClearDivergentNodesForWindow(std::string_view window_tag,
+  bool ClearDivergentNodesForWindow(OpenTransaction* transaction,
+                                    std::string_view window_tag,
                                     bool is_off_the_record);
 
   // Clears a divergence window from the database.
@@ -140,7 +141,8 @@ class TabStateStorageDatabase {
 
   // Clears all nodes for a given window from the database except for the
   // provided storage IDs.
-  bool ClearNodesForWindowExcept(std::string_view window_tag,
+  bool ClearNodesForWindowExcept(OpenTransaction* transaction,
+                                 std::string_view window_tag,
                                  bool is_off_the_record,
                                  const std::vector<StorageId>& ids);
 
