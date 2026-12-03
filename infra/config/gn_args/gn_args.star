@@ -1383,6 +1383,13 @@ gn_args.config(
 )
 
 gn_args.config(
+    name = "translate_kit_mock_library",
+    args = {
+        "translate_kit_android_use_mock_library": True,
+    },
+)
+
+gn_args.config(
     name = "try_builder",
     configs = [
         "dcheck_always_on",
