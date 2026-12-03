@@ -5,6 +5,7 @@
 #include "chrome/browser/android/preferences/browser_prefs_android.h"
 
 #include "chrome/browser/android/preferences/clipboard_android.h"
+#include "chrome/browser/android/preferences/pref_names.h"
 #include "chrome/browser/android/preferences/shared_preferences_migrator_android.h"
 #include "chrome/browser/android/search_permissions/search_permissions_service.h"
 #include "chrome/browser/notifications/notification_platform_bridge_android.h"
@@ -25,6 +26,8 @@ void RegisterPrefs(PrefRegistrySimple* registry) {
 void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   NotificationPlatformBridgeAndroid::RegisterProfilePrefs(registry);
   registry->RegisterBooleanPref(prefs::kDesktopSiteWindowSettingEnabled, false);
+  registry->RegisterBooleanPref(prefs::kHistoryHomeShowInfo, true);
+  registry->RegisterBooleanPref(prefs::kHistoryAppSpecificInfoSeen, false);
 }
 
 void MigrateSharedPreferencesToProfilePrefs(
@@ -32,10 +35,12 @@ void MigrateSharedPreferencesToProfilePrefs(
     const base::FilePath& profile_path) {
   shared_preferences::SharedPreferencesMigrator migrator(profile_prefs,
                                                          profile_path);
-  // Add migrations here, e.g.:
-  //   // Added MM/YYYY.
-  //   migrator.Migrate("Chrome.Feature.Key", prefs::kFeatureKey,
-  //                    shared_preferences::SharedPreferenceType::kBoolean);
+  // Added 12/2026.
+  migrator.Migrate("history_home_show_info", prefs::kHistoryHomeShowInfo,
+                   shared_preferences::SharedPreferenceType::kBoolean);
+  migrator.Migrate("Chrome.History.AppSpecificInfoSeen",
+                   prefs::kHistoryAppSpecificInfoSeen,
+                   shared_preferences::SharedPreferenceType::kBoolean);
 }
 
 }  // namespace android

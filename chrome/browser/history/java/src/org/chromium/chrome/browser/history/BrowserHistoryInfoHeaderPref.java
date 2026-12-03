@@ -5,20 +5,27 @@
 package org.chromium.chrome.browser.history;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.components.prefs.PrefService;
 
 @NullMarked
 class BrowserHistoryInfoHeaderPref implements InfoHeaderPref {
+    private final PrefService mPrefService;
+
+    /**
+     * @param prefService The prefs of the profile that stores the header state.
+     */
+    BrowserHistoryInfoHeaderPref(PrefService prefService) {
+        mPrefService = prefService;
+    }
+
     @Override
     public boolean isVisible() {
-        return ChromeSharedPreferences.getInstance()
-                .readBoolean(ChromePreferenceKeys.HISTORY_SHOW_HISTORY_INFO, true);
+        return mPrefService.getBoolean(Pref.HISTORY_HOME_SHOW_INFO);
     }
 
     @Override
     public void setVisible(boolean show) {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.HISTORY_SHOW_HISTORY_INFO, show);
+        mPrefService.setBoolean(Pref.HISTORY_HOME_SHOW_INFO, show);
     }
 }

@@ -202,7 +202,7 @@ public class HistoryUiTest {
     @Mock private Profile mIncognitoProfile;
     @Mock LargeIconBridge.Natives mMockLargeIconBridgeJni;
     @Mock private UserPrefs.Natives mUserPrefsJni;
-    @Mock private PrefService mPrefService;
+    private final PrefService mPrefService = PrefService.createForTesting();
     @Mock private IdentityServicesProvider mIdentityService;
     @Mock private SigninManager mSigninManager;
     @Mock private IdentityManager mIdentityManager;
@@ -245,8 +245,9 @@ public class HistoryUiTest {
         doReturn(1L).when(mMockLargeIconBridgeJni).init();
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
         doReturn(mPrefService).when(mUserPrefsJni).get(mProfile);
-        doReturn(true).when(mPrefService).getBoolean(Pref.ALLOW_DELETING_BROWSER_HISTORY);
-        doReturn(true).when(mPrefService).getBoolean(HistoryManager.HISTORY_CLUSTERS_VISIBLE_PREF);
+        mPrefService.setBoolean(Pref.ALLOW_DELETING_BROWSER_HISTORY, true);
+        mPrefService.setBoolean(HistoryManager.HISTORY_CLUSTERS_VISIBLE_PREF, true);
+        mPrefService.setBoolean(Pref.HISTORY_HOME_SHOW_INFO, true);
         IdentityServicesProvider.setInstanceForTests(mIdentityService);
         doReturn(mSigninManager).when(mIdentityService).getSigninManager(mProfile);
         doReturn(mIdentityManager).when(mIdentityService).getIdentityManager(mProfile);
@@ -600,7 +601,7 @@ public class HistoryUiTest {
     @EnableFeatures(ChromeFeatureList.CRITICAL_ACTION_HISTORY)
     public void testCriticalActions_DeletionDisabled_EndPadding() {
         // Deleting history is disabled by policy, so rows have no remove button.
-        doReturn(false).when(mPrefService).getBoolean(Pref.ALLOW_DELETING_BROWSER_HISTORY);
+        mPrefService.setBoolean(Pref.ALLOW_DELETING_BROWSER_HISTORY, false);
         mAdapter.setSelectionActive(false);
         HistoryItem itemWithActions = createItemWithCriticalActions();
         HistoryItem itemWithoutActions =
@@ -1572,12 +1573,14 @@ public class HistoryUiTest {
         headerGroup = mAdapter.getFirstGroupForTests();
         Assert.assertTrue(mAdapter.hasListHeader());
         Assert.assertEquals(1, headerGroup.size());
+        assertFalse(mPrefService.getBoolean(Pref.HISTORY_HOME_SHOW_INFO));
 
         // Toggle Info Menu Item to on
         mHistoryManager.onMenuItemClick(infoMenuItem);
         headerGroup = mAdapter.getFirstGroupForTests();
         Assert.assertTrue(mAdapter.hasListHeader());
         Assert.assertEquals(2, headerGroup.size());
+        assertTrue(mPrefService.getBoolean(Pref.HISTORY_HOME_SHOW_INFO));
     }
 
     @Test
@@ -1712,6 +1715,12 @@ public class HistoryUiTest {
                         /* clientPackageName= */ appId,
                         /* launchedForApp= */ true,
                         /* showAppFilter= */ false);
+        // The info header is shown the first time, and marked as seen.
+        assertTrue(
+                mHistoryManager
+                        .getContentManagerForTests()
+                        .getShouldShowPrivacyDisclaimersIfAvailable());
+        assertTrue(mPrefService.getBoolean(Pref.HISTORY_APP_SPECIFIC_INFO_SEEN));
         InfoHeaderPref headerPref = mHistoryManager.getInfoHeaderPrefForTests();
         assertFalse(headerPref.isVisible());
         HistoryManagerToolbar toolbar = mHistoryManager.getToolbarForTests();
@@ -2016,7 +2025,7 @@ public class HistoryUiTest {
         // user setting will be reset.
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
         doReturn(true).when(mProfile).isChild();
-        doReturn("ChildAccountSUID").when(mPrefService).getString(Pref.SUPERVISED_USER_ID);
+        mPrefService.setString(Pref.SUPERVISED_USER_ID, "ChildAccountSUID");
         IncognitoUtils.setEnabledForTesting(false);
         mHistoryManager.getContentManagerForTests().onPreferenceChange();
         layoutRecyclerView();
@@ -2024,7 +2033,7 @@ public class HistoryUiTest {
 
     private void signOut() {
         // Clear supervised user id.
-        doReturn("").when(mPrefService).getString(Pref.SUPERVISED_USER_ID);
+        mPrefService.setString(Pref.SUPERVISED_USER_ID, "");
         mAccountManagerTestRule.removeAccount(TestAccounts.ACCOUNT1.getId());
     }
 

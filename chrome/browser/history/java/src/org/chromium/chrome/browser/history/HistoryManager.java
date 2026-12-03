@@ -79,7 +79,8 @@ public class HistoryManager
     private final boolean mIsSeparateActivity;
     private final boolean mLaunchedForApp;
     private final HistoryUmaRecorder mUmaRecorder;
-    private final InfoHeaderPref mHeaderPref;
+    // Null for Incognito profiles, which show a placeholder instead of the History UI.
+    private final @Nullable InfoHeaderPref mHeaderPref;
     private final @Nullable String mAppId;
 
     private final ViewGroup mRootView;
@@ -175,15 +176,10 @@ public class HistoryManager
 
         mBackPressStateSupplier.set(false);
 
-        // When launched for apps, info header always starts in hidden state.
-        mHeaderPref =
-                launchedForApp
-                        ? new AppHistoryInfoHeaderPref()
-                        : new BrowserHistoryInfoHeaderPref();
-
         mUmaRecorder.recordOpenHistory();
         // If incognito placeholder is shown, we don't need to create History UI elements.
         if (mIsIncognito) {
+            mHeaderPref = null;
             mIsLargeFormFactorDevice = false;
             mSelectableListLayout = null;
             mRootView = getIncognitoHistoryPlaceholderView();
@@ -191,6 +187,11 @@ public class HistoryManager
         }
 
         PrefService prefService = UserPrefs.get(mProfile);
+        // When launched for apps, info header always starts in hidden state.
+        mHeaderPref =
+                launchedForApp
+                        ? new AppHistoryInfoHeaderPref(prefService)
+                        : new BrowserHistoryInfoHeaderPref(prefService);
         mRootView = new FrameLayout(mActivity);
 
         final boolean isDesktopLayoutEnabled =
@@ -495,7 +496,7 @@ public class HistoryManager
         assumeNonNull(mContentManager);
         boolean shouldShowInfoHeader =
                 !mContentManager.getShouldShowPrivacyDisclaimersIfAvailable();
-        mHeaderPref.setVisible(shouldShowInfoHeader);
+        assumeNonNull(mHeaderPref).setVisible(shouldShowInfoHeader);
         mToolbar.updateInfoMenuItem(shouldShowInfoButton(), shouldShowInfoHeader);
         mContentManager.updatePrivacyDisclaimers(shouldShowInfoHeader);
         mShouldShowPrivacyDisclaimerSupplier.set(
@@ -798,6 +799,6 @@ public class HistoryManager
     }
 
     InfoHeaderPref getInfoHeaderPrefForTests() {
-        return mHeaderPref;
+        return assumeNonNull(mHeaderPref);
     }
 }

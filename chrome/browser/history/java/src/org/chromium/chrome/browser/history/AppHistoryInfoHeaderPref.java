@@ -5,8 +5,8 @@
 package org.chromium.chrome.browser.history;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.components.prefs.PrefService;
 
 /**
  * {@link InfoHeaderPref} for app-specific history. History UI starts with the text visible only for
@@ -15,14 +15,20 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
  */
 @NullMarked
 class AppHistoryInfoHeaderPref implements InfoHeaderPref {
+    private final PrefService mPrefService;
+
+    /**
+     * @param prefService The prefs of the profile that stores the header state.
+     */
+    AppHistoryInfoHeaderPref(PrefService prefService) {
+        mPrefService = prefService;
+    }
+
     @Override
     public boolean isVisible() {
-        boolean infoSeen =
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.HISTORY_APP_SPECIFIC_INFO_SEEN, false);
+        boolean infoSeen = mPrefService.getBoolean(Pref.HISTORY_APP_SPECIFIC_INFO_SEEN);
         if (!infoSeen) {
-            ChromeSharedPreferences.getInstance()
-                    .writeBoolean(ChromePreferenceKeys.HISTORY_APP_SPECIFIC_INFO_SEEN, true);
+            mPrefService.setBoolean(Pref.HISTORY_APP_SPECIFIC_INFO_SEEN, true);
         }
         return !infoSeen; // Should show the text if not already seen by users.
     }

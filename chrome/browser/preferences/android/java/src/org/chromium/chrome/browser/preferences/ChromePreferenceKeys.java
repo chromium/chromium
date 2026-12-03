@@ -410,12 +410,6 @@ public final class ChromePreferenceKeys {
     /** Whether the Glic button should be shown. */
     public static final String GLIC_PROMO_ACCEPTED = "Chrome.Glic.PromoAccepted";
 
-    public static final String HISTORY_SHOW_HISTORY_INFO = "history_home_show_info";
-
-    /** Whether the app-specific history info text was already seen by users. */
-    public static final String HISTORY_APP_SPECIFIC_INFO_SEEN =
-            "Chrome.History.AppSpecificInfoSeen";
-
     /** Keys used to save settings related to homepage. */
     public static final String DEPRECATED_HOMEPAGE_CUSTOM_URI = "homepage_custom_uri";
 
@@ -1127,7 +1121,8 @@ public final class ChromePreferenceKeys {
                 FIRST_CTA_START_TIMESTAMP,
                 FLAGS_LAST_CACHED_MINIMAL_BROWSER_FLAGS_TIME_MILLIS,
                 GLIC_PROMO_ACCEPTED,
-                HISTORY_APP_SPECIFIC_INFO_SEEN,
+                // Migrated 12/2026 to prefs::kHistoryAppSpecificInfoSeen.
+                "Chrome.History.AppSpecificInfoSeen",
                 HOME_MODULE_CARDS_ENABLED,
                 HOME_MODULES_MODULE_TYPE.pattern(),
                 NTP_CUSTOMIZATION_SYNC_HISTORY_DATA.pattern(),
@@ -1280,7 +1275,8 @@ public final class ChromePreferenceKeys {
                 FIRST_RUN_FLOW_COMPLETE,
                 FIRST_RUN_LIGHTWEIGHT_FLOW_COMPLETE,
                 FIRST_RUN_SKIP_WELCOME_PAGE,
-                HISTORY_SHOW_HISTORY_INFO,
+                // Migrated 12/2026 to prefs::kHistoryHomeShowInfo.
+                "history_home_show_info",
                 HOMEPAGE_ENABLED,
                 HOMEPAGE_USE_DEFAULT_URI,
                 DYNAMIC_SHORTCUTS_ADDED,
