@@ -7,3 +7,11 @@
 #   https://source.chromium.org/chromium/infra/infra/+/main:go/src/infra/tools/dirmd/proto/dir_metadata.proto
 
 mixins: "//build/fuchsia/COMMON_METADATA"
+
+agentic_review {
+  capability_groups {
+    path_expression: "fuchsia_web/(?:.*/)?[^/]*\\.(?:cc|h)"
+    rules: "fuchsia_web/knowledge_base/bind-fidl-async-completer-cleanup-to-callback-lifetime.md"
+    rules: "fuchsia_web/knowledge_base/close-and-log-fidl-handle-unknown-method.md"
+  }
+}
