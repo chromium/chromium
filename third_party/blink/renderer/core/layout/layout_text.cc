@@ -900,14 +900,19 @@ std::pair<String, TextOffsetMap> LayoutText::SecureText(const String& plain,
     return std::make_pair(plain, TextOffsetMap());
   }
 
-  if (Node* node = GetNode()) {
-    auto ancestors = FlatTreeTraversal::InclusiveAncestorsOf(*node);
-    auto it = std::ranges::find_if(ancestors, [](Node& n) {
-      return n.IsElementNode() && !n.IsInUserAgentShadowRoot();
-    });
-
-    if (it != ancestors.end()) {
-      To<Element>(*it).SetHasBeenHeuristicCustomPasswordCSS();
+  // Skip marking during layout-tree detach to avoid allocating rare data or
+  // invalidating paint/box-fragment state on ancestors mid-teardown.
+  if (Node* node = GetNode(); node && !GetDocument().Lifecycle().InDetach()) {
+    // Walk DOM / shadow-host ancestors rather than the flat tree so we never
+    // trigger synchronous slot assignment recalculation (which is forbidden
+    // during layout tree detach and DOM mutations).
+    for (Node* ancestor = node; ancestor;
+         ancestor = ancestor->ParentOrShadowHostNode()) {
+      if (auto* element = DynamicTo<Element>(ancestor);
+          element && !element->IsInUserAgentShadowRoot()) {
+        element->SetHasBeenHeuristicCustomPasswordCSS();
+        break;
+      }
     }
   }
 

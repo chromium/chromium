@@ -62,6 +62,7 @@
 #include "third_party/blink/renderer/core/css/vision_deficiency.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/layout/geometry/axis.h"
 #include "third_party/blink/renderer/core/style/position_try_fallbacks.h"
 #include "third_party/blink/renderer/platform/bindings/name_client.h"
@@ -141,9 +142,14 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
 
    public:
     explicit DOMRemovalScope(StyleEngine& engine)
-        : in_removal_(&engine.in_dom_removal_, true) {}
+        : forbid_slot_recalc_(engine.GetDocument()),
+          in_removal_(&engine.in_dom_removal_, true) {}
 
    private:
+    // Recalculating slot assignment during DOM/flat-tree removal can reassign
+    // nodes mid-detach and leave them with stale/undetached layout objects
+    // (rule R5 in slot_assignment.h).
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc_;
     base::AutoReset<bool> in_removal_;
   };
 
