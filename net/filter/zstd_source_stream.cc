@@ -4,6 +4,8 @@
 
 #include "net/filter/zstd_source_stream.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <bit>
 #include <unordered_map>
@@ -115,7 +117,7 @@ class ZstdSourceStream : public FilterSourceStream {
   void* customMalloc(size_t size) {
     void* address = calloc(1, size);
     CHECK(address);
-    malloc_sizes_.emplace(address, size);
+    malloc_sizes_.emplace(reinterpret_cast<uintptr_t>(address), size);
     total_allocated_ += size;
     if (total_allocated_ > max_allocated_) {
       max_allocated_ = total_allocated_;
@@ -134,12 +136,12 @@ class ZstdSourceStream : public FilterSourceStream {
   }
 
   void customFree(void* address) {
-    free(address);
-    auto it = malloc_sizes_.find(address);
+    auto it = malloc_sizes_.find(reinterpret_cast<uintptr_t>(address));
     CHECK(it != malloc_sizes_.end());
     const size_t size = it->second;
     total_allocated_ -= size;
     malloc_sizes_.erase(it);
+    free(address);
   }
 
   // SourceStream implementation
@@ -226,7 +228,7 @@ class ZstdSourceStream : public FilterSourceStream {
 
   size_t total_allocated_ = 0;
   size_t max_allocated_ = 0;
-  std::unordered_map<void*, size_t> malloc_sizes_;
+  std::unordered_map<uintptr_t, size_t> malloc_sizes_;
   size_t max_expected_allocation_;
   bool exceeded_max_allocation_ = false;
 
