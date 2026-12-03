@@ -44,6 +44,7 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/threading/thread_restrictions.h"
 #include "chromeos/ui/base/display_util.h"
 #include "components/account_id/account_id.h"
 #include "components/app_constants/constants.h"

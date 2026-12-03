@@ -4,12 +4,16 @@
 
 #include "ash/wm/overview/overview_ui_task_pool.h"
 
+#include <utility>
+
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
-#include "components/viz/common/frame_sinks/begin_frame_args.h"
+#include "ui/compositor/compositor.h"
 
 // IMPLEMENTATION details:
 // One animation frame typically looks like this:
@@ -64,11 +68,14 @@ OverviewUiTaskPool::OverviewUiTaskPool(ui::Compositor* compositor,
       initial_blackout_period_(initial_blackout_period),
       construction_time_(base::TimeTicks::Now()) {
   CHECK(compositor_);
-  compositor_observation_.Observe(compositor_);
+  compositor_->AddObserver(this);
 }
 
 OverviewUiTaskPool::~OverviewUiTaskPool() {
   StopObservingBeginFrames();
+  if (compositor_) {
+    std::exchange(compositor_, nullptr)->RemoveObserver(this);
+  }
 }
 
 void OverviewUiTaskPool::AddTask(base::OnceClosure task) {
@@ -110,7 +117,9 @@ void OverviewUiTaskPool::OnCompositingStarted(ui::Compositor* compositor,
 }
 
 void OverviewUiTaskPool::OnCompositingShuttingDown(ui::Compositor* compositor) {
-  compositor_observation_.Reset();
+  CHECK(compositor_);
+  CHECK_EQ(compositor_, compositor);
+  compositor_->RemoveObserver(this);
   StopObservingBeginFrames();
   compositor_ = nullptr;
   CancelScheduledTask();

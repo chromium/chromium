@@ -135,5 +135,16 @@ TEST_F(OverviewUiTaskPoolTest, TaskPoolDestroyedWithPendingTasks) {
   EXPECT_EQ(GetTasksRemaining(), 1u);
 }
 
+TEST_F(OverviewUiTaskPoolTest, CompositorShutDownWithPendingTasks) {
+  InitTaskPool();
+  AddTask();
+  AddTask();
+
+  frame_request_timer_.Stop();
+  host_.reset();
+  task_pool_.reset();
+  EXPECT_EQ(GetTasksRemaining(), 2u);
+}
+
 }  // namespace
 }  // namespace ash

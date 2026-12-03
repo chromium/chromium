@@ -6,14 +6,13 @@
 #define ASH_WM_OVERVIEW_OVERVIEW_UI_TASK_POOL_H_
 
 #include <deque>
+#include <optional>
 
 #include "ash/ash_export.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/scoped_observation.h"
 #include "base/time/time.h"
-#include "ui/compositor/compositor.h"
 #include "ui/compositor/compositor_observer.h"
 #include "ui/compositor/host_begin_frame_observer.h"
 
@@ -93,8 +92,6 @@ class ASH_EXPORT OverviewUiTaskPool
   bool is_observing_begin_frames_ = false;
   // Time at which this class was constructed. Used to implement the blackout.
   const base::TimeTicks construction_time_;
-  base::ScopedObservation<ui::Compositor, ui::CompositorObserver>
-      compositor_observation_{this};
   base::WeakPtrFactory<OverviewUiTaskPool> weak_ptr_factory_{this};
 };
 
