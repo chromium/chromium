@@ -4,9 +4,11 @@
 
 #include "ui/accessibility/platform/automation/automation_tree_manager_owner.h"
 
+#include <algorithm>
 #include <map>
 #include <set>
 
+#include "base/check.h"
 #include "base/containers/flat_tree.h"
 #include "base/i18n/string_search.h"
 #include "base/strings/utf_string_conversions.h"
@@ -56,7 +58,9 @@ bool AutomationTreeManagerOwner::SendTreeChangeEvent(
 
   AXTreeID tree_id = tree->GetAXTreeID();
   bool did_send_event = false;
-  for (const auto& observer : tree_change_observers_) {
+  // Copy `tree_change_observers_` because V8 callbacks can mutate it.
+  const std::vector<TreeChangeObserver> observers = tree_change_observers_;
+  for (const auto& observer : observers) {
     switch (observer.filter) {
       case TreeChangeObserverFilter::kNoTreeChanges:
       default:
@@ -76,6 +80,13 @@ bool AutomationTreeManagerOwner::SendTreeChangeEvent(
         break;
       case TreeChangeObserverFilter::kAllTreeChanges:
         break;
+    }
+
+    // Skip observers removed earlier in this dispatch. Matching on
+    // `observer.id` assumes IDs are monotonically allocated and not reused.
+    if (!std::ranges::contains(tree_change_observers_, observer.id,
+                               &TreeChangeObserver::id)) {
+      continue;
     }
 
     did_send_event = true;
@@ -864,6 +875,8 @@ bool AutomationTreeManagerOwner::GetAccessibilityFocus(AXTreeID* tree_id,
 void AutomationTreeManagerOwner::AddTreeChangeObserver(
     int observer_id,
     TreeChangeObserverFilter filter) {
+  CHECK(!std::ranges::contains(tree_change_observers_, observer_id,
+                               &TreeChangeObserver::id));
   TreeChangeObserver observer;
   observer.id = observer_id;
   observer.filter = filter;

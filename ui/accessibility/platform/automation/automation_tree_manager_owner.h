@@ -144,6 +144,10 @@ class COMPONENT_EXPORT(AX_PLATFORM) AutomationTreeManagerOwner
   // accessibility focus, or returns false if it cannot find the focus.
   bool GetAccessibilityFocus(AXTreeID* tree_id, int* node_id) const;
 
+  // Registers a tree-change observer with `filter`. `observer_id` must be
+  // unique among active observers (enforced by `CHECK`) and must not be reused
+  // after removal so `SendTreeChangeEvent()` can skip observers removed
+  // mid-dispatch by ID.
   void AddTreeChangeObserver(int observer_id, TreeChangeObserverFilter filter);
   void RemoveTreeChangeObserver(int observer_id);
   void TreeEventListenersChanged(AutomationAXTreeWrapper* tree_wrapper);

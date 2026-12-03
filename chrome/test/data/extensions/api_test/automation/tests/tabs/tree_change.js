@@ -14,20 +14,10 @@ const allTests = [
         // The first observer should only ever be called once and then it is
         // removed.
         chrome.test.assertEq(1, observerOneCallCount);
-        // TODO(tjudkins): We need to remove the observer on a delay because the
-        // underlying way we store the observers isn't actually safe to modify
-        // while they are still potentially being iterated over. We should fix
-        // this and support observers being able to remove themselves when
-        // triggered.
-        setTimeout(() => {
-          chrome.automation.removeTreeChangeObserver(observerOne);
-          // Trigger the button again, but this time only observerTwo should
-          // receive the changes as we have removed observerOne. We trigger it
-          // on a delay to ensure that the observer has finished being removed.
-          setTimeout(() => {
-            addButton.doDefault();
-          }, 0);
-        }, 0);
+        chrome.automation.removeTreeChangeObserver(observerOne);
+        // Trigger the button again, but this time only observerTwo should
+        // receive the changes as we have removed observerOne.
+        addButton.doDefault();
       }
     }
     function observerTwo(change) {
@@ -37,16 +27,10 @@ const allTests = [
         // remove it and pass the test.
         chrome.test.assertTrue(observerTwoCallCount <= 2);
         if (observerTwoCallCount === 2) {
-          // TODO(tjudkins): As mentioned above we remove the observer on a
-          // timeout to ensure we are not modifying the list of observers while
-          // it is still being iterated over. We should fix this and support
-          // observers being able to remove themselves when triggered.
-          setTimeout(() => {
-            chrome.automation.removeTreeChangeObserver(observerTwo);
-            // We call succeed on a short timeout to ensure all observers have
-            // been called.
-            setTimeout(chrome.test.succeed, 0);
-          }, 0);
+          chrome.automation.removeTreeChangeObserver(observerTwo);
+          // We call succeed on a short timeout to ensure all observers have
+          // been called.
+          setTimeout(chrome.test.succeed, 0);
         }
       }
     }
@@ -55,6 +39,80 @@ const allTests = [
 
     // Trigger the button, which will add an element to the page and cause our
     // observers to receive tree change events.
+    addButton.doDefault();
+  },
+
+  function testTreeChangedObserverReEntrantAddAndRemove() {
+    const addButton = rootNode.find({attributes: {name: 'Add'}});
+    let firstObserverCallCount = 0;
+    let survivingObserverCallCount = 0;
+    let addedObserverCallCount = 0;
+    const addedObservers = [];
+
+    const isNewSubtreeCreated = (change) =>
+        change.type === 'subtreeCreated' && change.target.name === 'New';
+
+    function removedPendingObserver(change) {
+      if (isNewSubtreeCreated(change)) {
+        chrome.test.fail(
+            'Pending observer removed mid-dispatch should not run');
+      }
+    }
+
+    function firstObserver(change) {
+      if (!isNewSubtreeCreated(change)) {
+        return;
+      }
+      firstObserverCallCount++;
+      chrome.test.assertEq(1, firstObserverCallCount);
+      chrome.automation.removeTreeChangeObserver(firstObserver);
+      chrome.automation.removeTreeChangeObserver(removedPendingObserver);
+
+      // Register enough observers synchronously to force backing-vector
+      // reallocation in C++. None should observe the in-flight change.
+      for (let i = 0; i < 32; i++) {
+        const addedObserver = function(addedChange) {
+          if (!isNewSubtreeCreated(addedChange)) {
+            return;
+          }
+          addedObserverCallCount++;
+          chrome.test.assertTrue(
+              addedObserverCallCount <= addedObservers.length);
+          if (addedObserverCallCount === addedObservers.length) {
+            chrome.test.assertEq(1, firstObserverCallCount);
+            chrome.test.assertEq(2, survivingObserverCallCount);
+            chrome.automation.removeTreeChangeObserver(survivingObserver);
+            for (const observer of addedObservers) {
+              chrome.automation.removeTreeChangeObserver(observer);
+            }
+            setTimeout(chrome.test.succeed, 0);
+          }
+        };
+        addedObservers.push(addedObserver);
+        chrome.automation.addTreeChangeObserver(
+            'allTreeChanges', addedObserver);
+      }
+    }
+
+    function survivingObserver(change) {
+      if (!isNewSubtreeCreated(change)) {
+        return;
+      }
+      survivingObserverCallCount++;
+      chrome.test.assertTrue(survivingObserverCallCount <= 2);
+      chrome.test.assertEq(1, firstObserverCallCount);
+      chrome.test.assertEq(0, addedObserverCallCount);
+      if (survivingObserverCallCount === 1) {
+        addButton.doDefault();
+      }
+    }
+
+    chrome.automation.addTreeChangeObserver('allTreeChanges', firstObserver);
+    chrome.automation.addTreeChangeObserver(
+        'allTreeChanges', removedPendingObserver);
+    chrome.automation.addTreeChangeObserver(
+        'allTreeChanges', survivingObserver);
+
     addButton.doDefault();
   },
 
