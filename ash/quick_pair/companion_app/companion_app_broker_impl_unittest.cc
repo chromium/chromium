@@ -48,20 +48,20 @@ constexpr char kFeatureParamDeviceIds[] = "111111,AAAAAA,BBBBBB,CCCCCC,DDDDDD";
 
 namespace ash::quick_pair {
 
-class CompanionAppBrokerImplUnitTest : public AshTestBase,
+class CompanionAppBrokerImplUnitTest : public NoSessionAshTestBase,
                                        public CompanionAppBroker::Observer {
  public:
   CompanionAppBrokerImplUnitTest() = default;
 
   void SetUp() override {
-    // Construct the fake provider before AshTestBase::SetUp() (which brings
+    // Construct the fake provider before NoSessionAshTestBase::SetUp() (which
     // up Shell and other ash production singletons), matching the order
     // production initializes IdentityManagerProviderImpl -- before ash starts
     // up.
     identity_manager_provider_ =
         std::make_unique<FakeIdentityManagerProvider>();
 
-    AshTestBase::SetUp();
+    NoSessionAshTestBase::SetUp();
 
     companion_app_broker_ = std::make_unique<CompanionAppBrokerImpl>();
     companion_app_broker_->AddObserver(this);
@@ -76,12 +76,12 @@ class CompanionAppBrokerImplUnitTest : public AshTestBase,
 
   void TearDown() override {
     ClearLogin();
-    // Cleared before AshTestBase::TearDown(), mirroring being set after
-    // AshTestBase::SetUp(). It points into the IdentityManager that
+    // Cleared before NoSessionAshTestBase::TearDown(), mirroring being set
+    // after SetUp(). It points into the IdentityManager that
     // `identity_test_environment_` owns, so it must not outlive it.
     identity_manager_ = nullptr;
-    AshTestBase::TearDown();
-    // Destroyed after AshTestBase::TearDown() (which tears down Shell), for
+    NoSessionAshTestBase::TearDown();
+    // Destroyed after NoSessionAshTestBase::TearDown() (which tears down
     // the same reason it's constructed before SetUp() above. Its map also
     // holds raw_ptrs into the IdentityManager, so it goes before
     // `identity_test_environment_`, which member destruction handles.

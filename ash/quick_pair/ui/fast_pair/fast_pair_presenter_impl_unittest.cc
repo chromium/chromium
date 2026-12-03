@@ -162,10 +162,11 @@ class TestMessageCenter : public message_center::FakeMessageCenter {
 namespace ash {
 namespace quick_pair {
 
-class FastPairPresenterImplTest : public AshTestBase {
+class FastPairPresenterImplTest : public NoSessionAshTestBase {
  public:
   FastPairPresenterImplTest()
-      : AshTestBase(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+      : NoSessionAshTestBase(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
 
   FastPairPresenterImplTest(const FastPairPresenterImplTest&) = delete;
   FastPairPresenterImplTest& operator=(const FastPairPresenterImplTest&) =
@@ -174,14 +175,14 @@ class FastPairPresenterImplTest : public AshTestBase {
   ~FastPairPresenterImplTest() override = default;
 
   void SetUp() override {
-    // Construct the fake provider before AshTestBase::SetUp() (which brings
+    // Construct the fake provider before NoSessionAshTestBase::SetUp() (which
     // up Shell and other ash production singletons), matching the order
     // production initializes IdentityManagerProviderImpl -- before ash
     // starts up.
     identity_manager_provider_ =
         std::make_unique<FakeIdentityManagerProvider>();
 
-    AshTestBase::SetUp();
+    NoSessionAshTestBase::SetUp();
 
     identity_test_environment_ =
         std::make_unique<signin::IdentityTestEnvironment>();
@@ -212,8 +213,8 @@ class FastPairPresenterImplTest : public AshTestBase {
     identity_manager_ = nullptr;
     fast_pair_presenter_.reset();
     ClearLogin();
-    AshTestBase::TearDown();
-    // Destroy the fake provider after AshTestBase::TearDown() (which tears
+    NoSessionAshTestBase::TearDown();
+    // Destroy the fake provider after NoSessionAshTestBase::TearDown() (which
     // down Shell), for the same reason it's constructed before SetUp() above,
     // but *before* `identity_test_environment_`: the provider holds
     // raw_ptrs to the IdentityManager that `identity_test_environment_` owns,
@@ -319,7 +320,6 @@ class FastPairPresenterImplTest : public AshTestBase {
   std::unique_ptr<FastPairPresenter> fast_pair_presenter_;
   base::WeakPtrFactory<FastPairPresenterImplTest> weak_pointer_factory_{this};
 };
-
 
 TEST_F(FastPairPresenterImplTest,
        ShowInitialDiscovery_User_OptedIn_FlagDisabled) {
