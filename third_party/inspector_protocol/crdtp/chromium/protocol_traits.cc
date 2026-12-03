@@ -4,6 +4,7 @@
 
 #include "third_party/inspector_protocol/crdtp/chromium/protocol_traits.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -124,14 +125,23 @@ void SerializeDict(const Iterable& iterable, std::vector<uint8_t>* bytes) {
 
 bool DeserializeDict(DeserializerState* state, base::DictValue* dict) {
   cbor::CBORTokenizer* tokenizer = state->tokenizer();
-  if (tokenizer->TokenTag() == cbor::CBORTokenTag::ENVELOPE)
-    tokenizer->EnterEnvelope();
+  const std::optional<size_t> pos_past_envelope =
+      state->EnterEnvelopeIfPresent();
   if (tokenizer->TokenTag() != cbor::CBORTokenTag::MAP_START) {
     state->RegisterError(Error::CBOR_MAP_START_EXPECTED);
     return false;
   }
   tokenizer->Next();
   for (; tokenizer->TokenTag() != cbor::CBORTokenTag::STOP; tokenizer->Next()) {
+    // Next() does not advance at DONE or ERROR_VALUE. Stop here, so that the
+    // loop does not depend on the result of the key test below.
+    if (tokenizer->TokenTag() == cbor::CBORTokenTag::DONE) {
+      state->RegisterError(Error::CBOR_UNEXPECTED_EOF_IN_MAP);
+      return false;
+    }
+    if (tokenizer->TokenTag() == cbor::CBORTokenTag::ERROR_VALUE) {
+      return false;
+    }
     if (tokenizer->TokenTag() != cbor::CBORTokenTag::STRING8) {
       state->RegisterError(Error::CBOR_INVALID_MAP_KEY);
       return false;
@@ -144,7 +154,7 @@ bool DeserializeDict(DeserializerState* state, base::DictValue* dict) {
       return false;
     dict->Set(name, std::move(value));
   }
-  return true;
+  return state->CheckEnvelopeEnd(pos_past_envelope);
 }
 
 }  // namespace
@@ -188,14 +198,21 @@ bool ProtocolTypeTraits<base::Value>::Deserialize(DeserializerState* state,
       break;
     }
 
-    case cbor::CBORTokenTag::ENVELOPE:
-      tokenizer->EnterEnvelope();
+    case cbor::CBORTokenTag::ENVELOPE: {
+      const std::optional<size_t> pos_past_envelope =
+          state->EnterEnvelopeIfPresent();
       if (tokenizer->TokenTag() != cbor::CBORTokenTag::ARRAY_START &&
           tokenizer->TokenTag() != cbor::CBORTokenTag::MAP_START) {
         state->RegisterError(Error::CBOR_MAP_OR_ARRAY_EXPECTED_IN_ENVELOPE);
         return false;
       }
-      return ProtocolTypeTraits<base::Value>::Deserialize(state, value);
+      // After the map or array is deserialized, the tokenizer is at its STOP
+      // token.
+      if (!ProtocolTypeTraits<base::Value>::Deserialize(state, value)) {
+        return false;
+      }
+      return state->CheckEnvelopeEnd(pos_past_envelope);
+    }
 
     case cbor::CBORTokenTag::MAP_START: {
       base::DictValue dict;
@@ -292,8 +309,8 @@ bool ProtocolTypeTraits<traits::ListValue>::Deserialize(
     DeserializerState* state,
     traits::ListValue* value) {
   auto* tokenizer = state->tokenizer();
-  if (tokenizer->TokenTag() == cbor::CBORTokenTag::ENVELOPE)
-    tokenizer->EnterEnvelope();
+  const std::optional<size_t> pos_past_envelope =
+      state->EnterEnvelopeIfPresent();
   if (tokenizer->TokenTag() != cbor::CBORTokenTag::ARRAY_START) {
     state->RegisterError(Error::CBOR_ARRAY_START_EXPECTED);
     return false;
@@ -301,12 +318,21 @@ bool ProtocolTypeTraits<traits::ListValue>::Deserialize(
   assert(value->empty());
   tokenizer->Next();
   for (; tokenizer->TokenTag() != cbor::CBORTokenTag::STOP; tokenizer->Next()) {
+    // Next() does not advance at DONE or ERROR_VALUE. Stop here, so that the
+    // loop does not depend on the result of the element deserializer.
+    if (tokenizer->TokenTag() == cbor::CBORTokenTag::DONE) {
+      state->RegisterError(Error::CBOR_UNEXPECTED_EOF_IN_ARRAY);
+      return false;
+    }
+    if (tokenizer->TokenTag() == cbor::CBORTokenTag::ERROR_VALUE) {
+      return false;
+    }
     base::Value next_value;
     if (!ProtocolTypeTraits<base::Value>::Deserialize(state, &next_value))
       return false;
     value->Append(std::move(next_value));
   }
-  return true;
+  return state->CheckEnvelopeEnd(pos_past_envelope);
 }
 
 void ProtocolTypeTraits<traits::ListValue>::Serialize(

@@ -5,10 +5,13 @@
 #include "third_party/inspector_protocol/crdtp/chromium/protocol_traits.h"
 
 #include <cstdint>
+#include <vector>
 
 #include "base/json/json_reader.h"
 #include "base/test/values_test_util.h"
+#include "third_party/inspector_protocol/crdtp/cbor.h"
 #include "third_party/inspector_protocol/crdtp/json.h"
+#include "third_party/inspector_protocol/crdtp/status_test_support.h"
 #include "third_party/inspector_protocol/crdtp/test_platform.h"
 
 namespace crdtp {
@@ -242,6 +245,211 @@ TEST(ProtocolTraits, DictValueJSONConversion) {
 
   EXPECT_THAT(base::JSONReader::ReadDict(json, base::JSON_PARSE_CHROMIUM_EXTENSIONS),
               testing::Optional(base::test::DictionaryHasValues(dict)));
+}
+
+// Appends an envelope with |contents| to |out|. The envelope header has
+// |declared_size|, which can be different from the size of |contents|.
+void AppendEnvelopeWithSize(uint32_t declared_size,
+                            const std::vector<uint8_t>& contents,
+                            std::vector<uint8_t>* out) {
+  cbor::EnvelopeEncoder encoder;
+  encoder.EncodeStart(out);
+  // The header ends with the size: 4 bytes, most significant byte first.
+  for (size_t i = 0; i < sizeof(uint32_t); ++i) {
+    (*out)[out->size() - 1 - i] =
+        static_cast<uint8_t>((declared_size >> (8 * i)) & 0xff);
+  }
+  out->insert(out->end(), contents.begin(), contents.end());
+}
+
+// Deserializes |bytes| as a T and returns the status of the deserializer.
+template <typename T>
+Status DeserializeStatus(std::vector<uint8_t> bytes) {
+  DeserializerState deserializer(std::move(bytes));
+  T value;
+  const bool ok = ProtocolTypeTraits<T>::Deserialize(&deserializer, &value);
+  EXPECT_EQ(ok, deserializer.status().ok());
+  return deserializer.status();
+}
+
+TEST(ProtocolTraits, EnvelopeSizeEqualToContents) {
+  // envelope({}) and envelope([]) with the correct size of 2.
+  std::vector<uint8_t> map;
+  AppendEnvelopeWithSize(
+      2, {cbor::EncodeIndefiniteLengthMapStart(), cbor::EncodeStop()}, &map);
+  EXPECT_THAT(DeserializeStatus<base::DictValue>(map), StatusIsOk());
+  EXPECT_THAT(DeserializeStatus<base::Value>(map), StatusIsOk());
+
+  std::vector<uint8_t> list;
+  AppendEnvelopeWithSize(
+      2, {cbor::EncodeIndefiniteLengthArrayStart(), cbor::EncodeStop()}, &list);
+  EXPECT_THAT(DeserializeStatus<base::ListValue>(list), StatusIsOk());
+  EXPECT_THAT(DeserializeStatus<base::Value>(list), StatusIsOk());
+}
+
+TEST(ProtocolTraits, DictEnvelopeSizeSmallerThanContents) {
+  // envelope({}), and the envelope size is 1 instead of 2.
+  std::vector<uint8_t> bytes;
+  AppendEnvelopeWithSize(
+      1, {cbor::EncodeIndefiniteLengthMapStart(), cbor::EncodeStop()}, &bytes);
+  // The error position is the STOP token of the map.
+  const size_t error_pos = bytes.size() - 1;
+  EXPECT_THAT(
+      DeserializeStatus<base::DictValue>(bytes),
+      StatusIs(Error::CBOR_ENVELOPE_CONTENTS_LENGTH_MISMATCH, error_pos));
+  EXPECT_THAT(
+      DeserializeStatus<base::Value>(bytes),
+      StatusIs(Error::CBOR_ENVELOPE_CONTENTS_LENGTH_MISMATCH, error_pos));
+}
+
+TEST(ProtocolTraits, DictEnvelopeSizeLargerThanContents) {
+  // envelope({} <1 more byte>), and the envelope size is 3. The map has a
+  // size of 2 bytes.
+  std::vector<uint8_t> bytes;
+  AppendEnvelopeWithSize(3,
+                         {cbor::EncodeIndefiniteLengthMapStart(),
+                          cbor::EncodeStop(), cbor::EncodeStop()},
+                         &bytes);
+  // The error position is the STOP token of the map.
+  const size_t error_pos = bytes.size() - 2;
+  EXPECT_THAT(
+      DeserializeStatus<base::DictValue>(bytes),
+      StatusIs(Error::CBOR_ENVELOPE_CONTENTS_LENGTH_MISMATCH, error_pos));
+  EXPECT_THAT(
+      DeserializeStatus<base::Value>(bytes),
+      StatusIs(Error::CBOR_ENVELOPE_CONTENTS_LENGTH_MISMATCH, error_pos));
+}
+
+TEST(ProtocolTraits, ListEnvelopeSizeSmallerThanContents) {
+  // envelope([]), and the envelope size is 1 instead of 2.
+  std::vector<uint8_t> bytes;
+  AppendEnvelopeWithSize(
+      1, {cbor::EncodeIndefiniteLengthArrayStart(), cbor::EncodeStop()},
+      &bytes);
+  // The error position is the STOP token of the array.
+  const size_t error_pos = bytes.size() - 1;
+  EXPECT_THAT(
+      DeserializeStatus<base::ListValue>(bytes),
+      StatusIs(Error::CBOR_ENVELOPE_CONTENTS_LENGTH_MISMATCH, error_pos));
+  EXPECT_THAT(
+      DeserializeStatus<base::Value>(bytes),
+      StatusIs(Error::CBOR_ENVELOPE_CONTENTS_LENGTH_MISMATCH, error_pos));
+}
+
+TEST(ProtocolTraits, ListEnvelopeSizeLargerThanContents) {
+  // envelope([] <1 more byte>), and the envelope size is 3. The array has a
+  // size of 2 bytes.
+  std::vector<uint8_t> bytes;
+  AppendEnvelopeWithSize(3,
+                         {cbor::EncodeIndefiniteLengthArrayStart(),
+                          cbor::EncodeStop(), cbor::EncodeStop()},
+                         &bytes);
+  // The error position is the STOP token of the array.
+  const size_t error_pos = bytes.size() - 2;
+  EXPECT_THAT(
+      DeserializeStatus<base::ListValue>(bytes),
+      StatusIs(Error::CBOR_ENVELOPE_CONTENTS_LENGTH_MISMATCH, error_pos));
+  EXPECT_THAT(
+      DeserializeStatus<base::Value>(bytes),
+      StatusIs(Error::CBOR_ENVELOPE_CONTENTS_LENGTH_MISMATCH, error_pos));
+}
+
+TEST(ProtocolTraits, NestedListEnvelopeSizeSmallerThanContents) {
+  // envelope({ "list": envelope([]) }). The size of the map envelope is
+  // correct. The size of the array envelope is 1 instead of 2.
+  std::vector<uint8_t> contents;
+  contents.push_back(cbor::EncodeIndefiniteLengthMapStart());
+  cbor::EncodeString8(SpanFrom("list"), &contents);
+  AppendEnvelopeWithSize(
+      1, {cbor::EncodeIndefiniteLengthArrayStart(), cbor::EncodeStop()},
+      &contents);
+  // The error position is the STOP token of the array.
+  const size_t error_pos_in_contents = contents.size() - 1;
+  contents.push_back(cbor::EncodeStop());
+
+  std::vector<uint8_t> bytes;
+  AppendEnvelopeWithSize(static_cast<uint32_t>(contents.size()), contents,
+                         &bytes);
+  const size_t header_size = bytes.size() - contents.size();
+  const size_t error_pos = header_size + error_pos_in_contents;
+  EXPECT_THAT(
+      DeserializeStatus<base::DictValue>(bytes),
+      StatusIs(Error::CBOR_ENVELOPE_CONTENTS_LENGTH_MISMATCH, error_pos));
+  EXPECT_THAT(
+      DeserializeStatus<base::Value>(bytes),
+      StatusIs(Error::CBOR_ENVELOPE_CONTENTS_LENGTH_MISMATCH, error_pos));
+}
+
+TEST(ProtocolTraits, TruncatedListValue) {
+  // [ <EOF>
+  std::vector<uint8_t> bytes = {cbor::EncodeIndefiniteLengthArrayStart()};
+  EXPECT_THAT(DeserializeStatus<base::ListValue>(bytes),
+              StatusIs(Error::CBOR_UNEXPECTED_EOF_IN_ARRAY, bytes.size()));
+
+  // [ 1 <EOF>
+  cbor::EncodeInt32(1, &bytes);
+  EXPECT_THAT(DeserializeStatus<base::ListValue>(bytes),
+              StatusIs(Error::CBOR_UNEXPECTED_EOF_IN_ARRAY, bytes.size()));
+
+  // [ 1 <byte that the tokenizer rejects>
+  const size_t error_pos = bytes.size();
+  // Major type 7 (simple value), additional info 23 ("undefined").
+  bytes.push_back(0xf7);
+  EXPECT_THAT(DeserializeStatus<base::ListValue>(bytes),
+              StatusIs(Error::CBOR_UNSUPPORTED_VALUE, error_pos));
+}
+
+TEST(ProtocolTraits, TruncatedDictValue) {
+  // { <EOF>
+  std::vector<uint8_t> bytes = {cbor::EncodeIndefiniteLengthMapStart()};
+  EXPECT_THAT(DeserializeStatus<base::DictValue>(bytes),
+              StatusIs(Error::CBOR_UNEXPECTED_EOF_IN_MAP, bytes.size()));
+
+  // { "key": 1 <EOF>
+  cbor::EncodeString8(SpanFrom("key"), &bytes);
+  cbor::EncodeInt32(1, &bytes);
+  EXPECT_THAT(DeserializeStatus<base::DictValue>(bytes),
+              StatusIs(Error::CBOR_UNEXPECTED_EOF_IN_MAP, bytes.size()));
+
+  // { "key": 1 <byte that the tokenizer rejects>
+  const size_t error_pos = bytes.size();
+  // Major type 7 (simple value), additional info 23 ("undefined").
+  bytes.push_back(0xf7);
+  EXPECT_THAT(DeserializeStatus<base::DictValue>(bytes),
+              StatusIs(Error::CBOR_UNSUPPORTED_VALUE, error_pos));
+}
+
+TEST(ProtocolTraits, TruncatedValue) {
+  // [ <EOF>
+  const std::vector<uint8_t> list = {cbor::EncodeIndefiniteLengthArrayStart()};
+  EXPECT_THAT(DeserializeStatus<base::Value>(list),
+              StatusIs(Error::CBOR_UNEXPECTED_EOF_IN_ARRAY, list.size()));
+
+  // { <EOF>
+  const std::vector<uint8_t> dict = {cbor::EncodeIndefiniteLengthMapStart()};
+  EXPECT_THAT(DeserializeStatus<base::Value>(dict),
+              StatusIs(Error::CBOR_UNEXPECTED_EOF_IN_MAP, dict.size()));
+
+  // envelope([ <EOF>, and the envelope size is correct for the contents.
+  std::vector<uint8_t> list_in_envelope;
+  AppendEnvelopeWithSize(1, list, &list_in_envelope);
+  EXPECT_THAT(DeserializeStatus<base::Value>(list_in_envelope),
+              StatusIs(Error::CBOR_UNEXPECTED_EOF_IN_ARRAY,
+                       list_in_envelope.size()));
+
+  // envelope({ <EOF>, and the envelope size is correct for the contents.
+  std::vector<uint8_t> dict_in_envelope;
+  AppendEnvelopeWithSize(1, dict, &dict_in_envelope);
+  EXPECT_THAT(
+      DeserializeStatus<base::Value>(dict_in_envelope),
+      StatusIs(Error::CBOR_UNEXPECTED_EOF_IN_MAP, dict_in_envelope.size()));
+
+  // { "list": [ <EOF>
+  std::vector<uint8_t> nested = {cbor::EncodeIndefiniteLengthMapStart()};
+  cbor::EncodeString8(SpanFrom("list"), &nested);
+  nested.push_back(cbor::EncodeIndefiniteLengthArrayStart());
+  EXPECT_THAT(DeserializeStatus<base::Value>(nested),
+              StatusIs(Error::CBOR_UNEXPECTED_EOF_IN_ARRAY, nested.size()));
 }
 
 }  // namespace
