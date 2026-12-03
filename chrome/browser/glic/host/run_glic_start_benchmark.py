@@ -5,8 +5,8 @@
 
 """Benchmark runner for Glic client initialization and presentation latency.
 
-Runs GlicInitializationBenchmark across Webview/NoWebview and Warmed/Cold
-configurations and prints a comparative summary table.
+Runs GlicInitializationBenchmark across Warmed and Cold configurations and
+prints a summary table.
 """
 
 import argparse
@@ -19,10 +19,8 @@ from typing import Dict, List
 TEST_FILE = "chrome/browser/glic/host/glic_start_benchmark_browsertest.cc"
 
 ALL_MODES = [
-  "Webview_Warmed",
-  "NoWebview_Warmed",
-  "Webview_Cold",
-  "NoWebview_Cold",
+  "Warmed",
+  "Cold",
 ]
 
 
@@ -205,28 +203,20 @@ def parse_results(output: str, mode: str) -> Dict:
 
 def print_summary_tables(results: List[Dict]) -> None:
   """Prints summary and sequential phase breakdown tables."""
-  baseline_warmed_pres = None
-  baseline_cold_pres = None
-  for r in results:
-    if r["mode"] == "Webview_Warmed":
-      baseline_warmed_pres = r["pres_mean_ms"]
-    elif r["mode"] == "Webview_Cold":
-      baseline_cold_pres = r["pres_mean_ms"]
-
-  # Table 1: Presentation Time vs Init Time Comparison Table
-  print("\n" + "=" * 134)
+  # Table 1: Presentation Time vs Init Time Table
+  print("\n" + "=" * 104)
   print(
-    f"{'BENCHMARK RESULTS (Presentation Time vs Init Time & TimeToWarmed)':^134}"
+    f"{'BENCHMARK RESULTS (Presentation Time vs Init Time & TimeToWarmed)':^104}"
   )
-  print("=" * 134)
+  print("=" * 104)
   header = (
     f"| {'Configuration':<20} | {'Pres Mean':<10} | {'Pres StdDev':<11} |"
     f" {'Pres Min/Max (ms)':<18} | {'Init Mean':<10} |"
-    f" {'TimeToWarmed':<16} | {'Delta vs Webview':<20} |"
+    f" {'TimeToWarmed':<16} |"
   )
   separator = (
     f"|:{'-' * 20}-|-{'-' * 10}:|-{'-' * 11}:|-{'-' * 18}:"
-    f"|-{'-' * 10}:|-{'-' * 16}:|-{'-' * 20}:|"
+    f"|-{'-' * 10}:|-{'-' * 16}:|"
   )
   print(header)
   print(separator)
@@ -255,31 +245,13 @@ def print_summary_tables(results: List[Dict]) -> None:
       else "N/A"
     )
 
-    delta_str = "-"
-    if "Warmed" in mode:
-      if mode == "Webview_Warmed":
-        delta_str = "Baseline (Warmed)"
-      elif baseline_warmed_pres is not None and r["pres_mean_ms"] is not None:
-        delta = r["pres_mean_ms"] - baseline_warmed_pres
-        pct = (delta / baseline_warmed_pres) * 100
-        sign = "+" if delta > 0 else ""
-        delta_str = f"{sign}{delta:.1f} ms ({sign}{pct:.1f}%)"
-    elif "Cold" in mode:
-      if mode == "Webview_Cold":
-        delta_str = "Baseline (Cold)"
-      elif baseline_cold_pres is not None and r["pres_mean_ms"] is not None:
-        delta = r["pres_mean_ms"] - baseline_cold_pres
-        pct = (delta / baseline_cold_pres) * 100
-        sign = "+" if delta > 0 else ""
-        delta_str = f"{sign}{delta:.1f} ms ({sign}{pct:.1f}%)"
-
     print(
       f"| {mode:<20} | {pres_mean_str:>10} | {pres_stddev_str:>11} |"
       f" {pres_minmax_str:>18} | {init_mean_str:>10} |"
-      f" {warmed_str:>16} | {delta_str:>20} |"
+      f" {warmed_str:>16} |"
     )
 
-  print("=" * 134)
+  print("=" * 104)
 
   # Table 2: Sequential Phase Breakdown (additive intervals summing
   #   to Init Mean)
