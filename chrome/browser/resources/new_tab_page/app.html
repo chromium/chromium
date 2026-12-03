@@ -39,6 +39,11 @@ import {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/
             ?show-background-image="${this.showBackgroundImage_}"
             @preset-selected="${this.onPresetSelected_}">
         </ntp-preset-chip>
+        <ntp-focus-mode-toggle id="focusModeToggle"
+            ?focus-mode="${this.focusModeEnabled_}"
+            ?show-background-image="${this.showBackgroundImage_}"
+            @focus-mode-changed="${this.onFocusModeChanged_}">
+        </ntp-focus-mode-toggle>
       ` : ''}
       <!-- TODO(crbug.com/40743294): Instead of ?hidden="\${!this.logoEnabled_}" it would
           be nicer to use Lit's conditional rendering. However, that breaks
@@ -145,7 +150,7 @@ import {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/
               @customize-module="${this.onCustomizeModule_}"
               @modules-loaded="${this.onModulesLoaded_}"
               @modules-auto-removed="${this.onModulesAutoRemoved_}"
-              ?hidden="${!this.modulesLoaded_}">
+              ?hidden="${!this.modulesLoaded_ || this.focusModeEnabled_}">
           </ntp-modules>
         ` : ''}
         ${this.shortcutsEnabled_ || this.modulesEnabled_ ||
@@ -179,7 +184,8 @@ import {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/
           </a>
           ${this.showCustomizeButton_ ? html`
             <ntp-customize-buttons id="customizeButtons"
-                ?modules-shown-to-user="${this.modulesShownToUser}"
+                ?modules-shown-to-user="${
+                    this.modulesShownToUser && !this.focusModeEnabled_}"
                 ?show-background-image="${this.showBackgroundImage_}"
                 ?show-customize="${this.showCustomize_}"
                 ?show-customize-chrome-text="${this.showCustomizeChromeText_}"

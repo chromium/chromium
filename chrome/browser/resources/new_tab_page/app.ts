@@ -321,6 +321,7 @@ export class AppElement extends AppElementBase {
 
       rhsWidth_: {type: Number},
       activePresetId_: {type: String},
+      focusModeEnabled_: {type: Boolean, reflect: true},
 
       // =======================================================================
       // Private properties
@@ -467,6 +468,7 @@ export class AppElement extends AppElementBase {
   protected accessor searchboxCallbackRouter_: SearchboxPageCallbackRouter;
   protected accessor rhsWidth_: number|null = null;
   protected accessor activePresetId_: string = '';
+  protected accessor focusModeEnabled_: boolean = false;
 
   private voiceSearchActivatedByKeyboard_: boolean = false;
   private accessor selectedCustomizeDialogPage_: string|null = null;
@@ -723,7 +725,8 @@ export class AppElement extends AppElementBase {
     // showWallpaperSearchButton_, showBackgroundImage_
     this.showCustomizeChromeText_ = this.computeShowCustomizeChromeText_();
 
-    // modulesEnabled_, modulesShownToUser, modulesLoadedStatus_
+    // focusModeEnabled_, modulesEnabled_, modulesShownToUser,
+    // modulesLoadedStatus_
     this.showBrowserPromo_ = this.computeShowBrowserPromo_();
 
     if ((changedPrivateProperties.has('modulesLoadedStatus_') &&
@@ -1612,6 +1615,9 @@ export class AppElement extends AppElementBase {
   }
 
   private computeShowBrowserPromo_(): boolean {
+    if (this.focusModeEnabled_) {
+      return false;
+    }
     return !this.modulesEnabled_ ||
         (this.modulesLoadedStatus_ !==
              ModuleLoadStatus.MODULE_LOAD_IN_PROGRESS &&
@@ -1979,6 +1985,10 @@ export class AppElement extends AppElementBase {
 
   protected onPresetSelected_(e: CustomEvent<{presetId: string}>) {
     this.activePresetId_ = e.detail.presetId;
+  }
+
+  protected onFocusModeChanged_(e: CustomEvent<{focusMode: boolean}>) {
+    this.focusModeEnabled_ = e.detail.focusMode;
   }
 
   private hasRealboxOverride(action?: FuseboxAction): boolean {
