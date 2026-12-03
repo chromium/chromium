@@ -595,6 +595,7 @@ static_library("safe_browsing") {
         "//components/security_interstitials/core:unsafe_resource",
         "//components/sync",
         "//content/public/browser",
+        "//crypto",
         "//extensions/browser",
         "//net",
         "//services/network/public/cpp",

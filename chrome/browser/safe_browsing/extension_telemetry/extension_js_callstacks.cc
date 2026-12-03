@@ -4,16 +4,23 @@
 
 #include "chrome/browser/safe_browsing/extension_telemetry/extension_js_callstacks.h"
 
+#include <string_view>
+
 #include "base/containers/span.h"
 #include "base/debug/crash_logging.h"
-#include "base/hash/sha1.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "crypto/obsolete/sha1.h"
 
 namespace {
 constexpr unsigned int kMaxCallStacks = 3;
 }
 
 namespace safe_browsing {
+
+std::string Sha1ForExtensionJSCallStacks(std::string_view data) {
+  return std::string(base::as_string_view(crypto::obsolete::Sha1::Hash(data)));
+}
 
 ExtensionJSCallStacks::ExtensionJSCallStacks() = default;
 ExtensionJSCallStacks::~ExtensionJSCallStacks() = default;
@@ -84,7 +91,7 @@ std::string ExtensionJSCallStacks::GetUniqueId(
     ss << siginfo_frame.function_name() << siginfo_frame.script_name()
        << siginfo_frame.line() << siginfo_frame.column();
   }
-  return base::SHA1HashString(ss.str());
+  return Sha1ForExtensionJSCallStacks(ss.str());
 }
 
 // Used for debug logging only.
