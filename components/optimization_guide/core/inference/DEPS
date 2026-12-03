@@ -1,0 +1,5 @@
+specific_include_rules = {
+  "signature_model_executor_unittest\\.cc": [
+    "+third_party/flatbuffers",
+  ],
+}

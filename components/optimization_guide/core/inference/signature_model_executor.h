@@ -57,7 +57,10 @@ class SignatureModelExecutor : public BaseModelExecutor<OutputType, InputType> {
       *out_status = ExecutionStatus::kErrorModelFileNotValid;
       return std::nullopt;
     }
-    Preprocess(GetTensorsMappedByInputNames(signature_runner), input);
+    if (!Preprocess(GetTensorsMappedByInputNames(signature_runner), input)) {
+      *out_status = ExecutionStatus::kErrorUnknown;
+      return std::nullopt;
+    }
     TfLiteStatus status = signature_runner->Invoke();
     if (status == kTfLiteCancelled) {
       *out_status = ExecutionStatus::kErrorCancelled;
@@ -67,8 +70,11 @@ class SignatureModelExecutor : public BaseModelExecutor<OutputType, InputType> {
       *out_status = ExecutionStatus::kErrorUnknown;
       return std::nullopt;
     }
-    *out_status = ExecutionStatus::kSuccess;
-    return Postprocess(GetTensorsMappedByOutputNames(signature_runner));
+    std::optional<OutputType> output =
+        Postprocess(GetTensorsMappedByOutputNames(signature_runner));
+    *out_status =
+        output ? ExecutionStatus::kSuccess : ExecutionStatus::kErrorUnknown;
+    return output;
   }
 
  private:
