@@ -48,7 +48,9 @@
     ],
     "enable_cloud_monitoring": true,
     "enable_cloud_trace": true,
-    "experiments": [],
+    "experiments": [
+      "auto-restat-content"
+    ],
     "keep_going": 0,
     "output_local_strategy": "minimum",
     "profile_mode": "cloud",

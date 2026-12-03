@@ -96,7 +96,9 @@
     ],
     "enable_cloud_monitoring": true,
     "enable_cloud_trace": true,
-    "experiments": [],
+    "experiments": [
+      "auto-restat-content"
+    ],
     "output_local_strategy": "greedy",
     "profile_mode": "cloud",
     "project": "rbe-chromium-trusted",
