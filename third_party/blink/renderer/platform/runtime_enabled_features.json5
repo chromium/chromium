@@ -5998,6 +5998,11 @@
       status: "stable",
     },
     {
+      // Kill switch for https://crbug.com/591900016.
+      name: "ResponsiveIframesUnscaledNaturalSize",
+      status: "stable",
+    },
+    {
       name: "RestrictGamepadAccess",
       public: true,
       status: "experimental",

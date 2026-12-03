@@ -1330,12 +1330,25 @@ LayoutSVGRoot* LocalFrameView::EmbeddedReplacedContent() const {
 LocalFrameView::NaturalSizeLayoutScope::NaturalSizeLayoutScope(
     LocalFrameView* view) {
   const gfx::Size layout_size = view->GetLayoutSize();
-  if (!view->layout_size_for_natural_size_) {
-    // If this is the first time, save the height and return. This will be the
+  const Document* document = view->GetFrame().GetDocument();
+  // Use `LayoutZoomFactor()` rather than `LayoutView::Style().EffectiveZoom()`:
+  // this scope is constructed before child style recalc, after parent layout
+  // has already updated `layout_size` and `LayoutZoomFactor()`, so
+  // `LayoutView::Style()` may still hold the previous zoom.
+  const float zoom =
+      RuntimeEnabledFeatures::ResponsiveIframesUnscaledNaturalSizeEnabled() &&
+              document && !document->Printing()
+          ? view->GetFrame().LayoutZoomFactor()
+          : 1.0f;
+  if (!view->unscaled_layout_size_for_natural_size_) {
+    // If this is the first time, save the size and return. This will be the
     // "consistent ICB" size.
-    view->layout_size_for_natural_size_ = layout_size;
+    view->unscaled_layout_size_for_natural_size_ =
+        gfx::SizeF(layout_size.width() / zoom, layout_size.height() / zoom);
     return;
   }
+  const gfx::Size locked_size = gfx::ToRoundedSize(
+      gfx::ScaleSize(*view->unscaled_layout_size_for_natural_size_, zoom));
   gfx::Size target_size;
   if (RuntimeEnabledFeatures::ResponsiveIframesSingleAxisIcbEnabled()) {
     target_size = layout_size;
@@ -1344,15 +1357,15 @@ LocalFrameView::NaturalSizeLayoutScope::NaturalSizeLayoutScope(
         case mojom::blink::FrameResponsiveSizing::kNone:
           break;
         case mojom::blink::FrameResponsiveSizing::kWidth:
-          target_size.set_width(view->layout_size_for_natural_size_->width());
+          target_size.set_width(locked_size.width());
           break;
         case mojom::blink::FrameResponsiveSizing::kHeight:
-          target_size.set_height(view->layout_size_for_natural_size_->height());
+          target_size.set_height(locked_size.height());
           break;
       }
     }
   } else {
-    target_size = *view->layout_size_for_natural_size_;
+    target_size = locked_size;
   }
   if (target_size == layout_size) {
     return;
@@ -1382,10 +1395,19 @@ bool LocalFrameView::RecordNaturalDimensions() {
       RuntimeEnabledFeatures::ResponsiveIframesShrinkEnabled()
           ? layout_overflow_size_without_padding_box_
           : layout_overflow_size_;
-  if (natural_size_ == size) {
+  gfx::SizeF recorded_size(size);
+  if (RuntimeEnabledFeatures::ResponsiveIframesUnscaledNaturalSizeEnabled()) {
+    const LayoutView* layout_view = GetLayoutView();
+    if (!layout_view) {
+      return false;
+    }
+    recorded_size =
+        AdjustForAbsoluteZoom::AdjustSize(recorded_size, layout_view->Style());
+  }
+  if (unscaled_natural_size_ == recorded_size) {
     return false;
   }
-  natural_size_ = size;
+  unscaled_natural_size_ = recorded_size;
   return true;
 }
 
@@ -1512,18 +1534,21 @@ std::optional<NaturalSizingInfo> LocalFrameView::GetNaturalDimensions() const {
   if (LayoutSVGRoot* content_layout_object = EmbeddedReplacedContent()) {
     return content_layout_object->UnscaledNaturalSizingInfo();
   }
-  if (!natural_size_) {
+  if (!unscaled_natural_size_) {
     return std::nullopt;
+  }
+  if (RuntimeEnabledFeatures::ResponsiveIframesUnscaledNaturalSizeEnabled()) {
+    return NaturalSizingInfo::MakeSize(*unscaled_natural_size_);
   }
   const LayoutView* layout_view = GetLayoutView();
   DCHECK(layout_view);
   const gfx::SizeF unscaled_natural_size = AdjustForAbsoluteZoom::AdjustSize(
-      gfx::SizeF{*natural_size_}, layout_view->Style());
+      *unscaled_natural_size_, layout_view->Style());
   return NaturalSizingInfo::MakeSize(unscaled_natural_size);
 }
 
 void LocalFrameView::ClearNaturalDimensions() {
-  natural_size_.reset();
+  unscaled_natural_size_.reset();
   needs_responsive_iframe_resize_ = false;
 }
 

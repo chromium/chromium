@@ -67,6 +67,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size_f.h"
 
 namespace cc {
 class AnimatedImageFrameIndexMap;
@@ -76,10 +77,6 @@ class Layer;
 class PaintRecord;
 enum class PropertyChangeForcesCommitCriteria;
 struct PaintBenchmarkResult;
-}
-
-namespace gfx {
-class SizeF;
 }
 
 namespace ui {
@@ -1269,7 +1266,7 @@ class CORE_EXPORT LocalFrameView final
 
   Member<PaginationState> pagination_state_;
   gfx::Size layout_size_;
-  std::optional<gfx::Size> layout_size_for_natural_size_;
+  std::optional<gfx::SizeF> unscaled_layout_size_for_natural_size_;
   bool layout_size_fixed_to_frame_size_;
 
   bool is_being_auto_sized_ = false;
@@ -1291,7 +1288,7 @@ class CORE_EXPORT LocalFrameView final
   // crbug.com/417782.
   gfx::Size layout_overflow_size_;
   gfx::Size layout_overflow_size_without_padding_box_;
-  std::optional<gfx::Size> natural_size_;
+  std::optional<gfx::SizeF> unscaled_natural_size_;
   bool needs_responsive_iframe_resize_ = false;
 
   bool root_layer_did_scroll_;

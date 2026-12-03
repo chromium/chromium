@@ -549,4 +549,156 @@ TEST_F(HTMLIFrameElementSimTest,
   EXPECT_EQ(iframe->OffsetHeight(), 400);
 }
 
+// Tests browser page zoom (`SetLayoutZoomFactor`), which cannot be triggered
+// from WPT (CSS `zoom` is covered by `responsive-iframe-zoom.html`).
+TEST_F(HTMLIFrameElementSimTest,
+       ResponsiveIframePreservesHeightAcrossPageZoomChanges) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  SimRequest child_resource("https://example.com/subframe.html", "text/html");
+
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      iframe { border: 0; frame-sizing: content-height; }
+    </style>
+    <iframe id="target" src="https://example.com/subframe.html"></iframe>
+  )HTML");
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+
+  child_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <head>
+      <style>* { margin: 0; }</style>
+      <meta name="responsive-embedded-sizing" content="allow-origins=*">
+    </head>
+    <body><div id="box" style="height: 200px"></div></body>
+  )HTML");
+  test::RunPendingTasks();
+  Compositor().BeginFrame();
+
+  auto* iframe = To<HTMLIFrameElement>(GetElementById("target"));
+  ASSERT_TRUE(iframe);
+  EXPECT_EQ(iframe->OffsetHeight(), 200);
+
+  // 100% -> 200% -> 100%.
+  GetDocument().GetFrame()->SetLayoutZoomFactor(2.0f);
+  Compositor().BeginFrame();
+  EXPECT_EQ(iframe->OffsetHeight(), 200);
+
+  GetDocument().GetFrame()->SetLayoutZoomFactor(1.0f);
+  Compositor().BeginFrame();
+  EXPECT_EQ(iframe->OffsetHeight(), 200);
+
+  // 100% -> 150% -> 200% -> 100%.
+  GetDocument().GetFrame()->SetLayoutZoomFactor(1.5f);
+  Compositor().BeginFrame();
+  EXPECT_EQ(iframe->OffsetHeight(), 200);
+
+  GetDocument().GetFrame()->SetLayoutZoomFactor(2.0f);
+  Compositor().BeginFrame();
+  EXPECT_EQ(iframe->OffsetHeight(), 200);
+
+  GetDocument().GetFrame()->SetLayoutZoomFactor(1.0f);
+  Compositor().BeginFrame();
+  EXPECT_EQ(iframe->OffsetHeight(), 200);
+
+  // 100% -> 50% -> 100%.
+  GetDocument().GetFrame()->SetLayoutZoomFactor(0.5f);
+  Compositor().BeginFrame();
+  EXPECT_EQ(iframe->OffsetHeight(), 200);
+
+  GetDocument().GetFrame()->SetLayoutZoomFactor(1.0f);
+  Compositor().BeginFrame();
+  EXPECT_EQ(iframe->OffsetHeight(), 200);
+
+  // Resize while zoomed at 200%, then reset to 100% and relayout.
+  GetDocument().GetFrame()->SetLayoutZoomFactor(2.0f);
+  Compositor().BeginFrame();
+  Document* child_doc = iframe->contentDocument();
+  ASSERT_TRUE(child_doc);
+  Element* box = child_doc->getElementById(AtomicString("box"));
+  ASSERT_TRUE(box);
+  box->setAttribute(html_names::kStyleAttr, AtomicString("height: 240px"));
+  DummyExceptionStateForTesting exception_state;
+  child_doc->RequestResizeResponsiveIframe(&exception_state);
+  EXPECT_FALSE(exception_state.HadException());
+  Compositor().BeginFrame();
+  EXPECT_EQ(iframe->OffsetHeight(), 240);
+
+  GetDocument().GetFrame()->SetLayoutZoomFactor(1.0f);
+  Compositor().BeginFrame();
+  EXPECT_EQ(iframe->OffsetHeight(), 240);
+
+  // Trigger another layout at 100% after child style updated to 1.0.
+  iframe->setAttribute(html_names::kStyleAttr, AtomicString("width: 320px"));
+  Compositor().BeginFrame();
+  EXPECT_EQ(iframe->OffsetHeight(), 240);
+}
+
+// Tests locked ICB scaling under browser page zoom (`SetLayoutZoomFactor`),
+// which cannot be triggered from WPT.
+TEST_F(HTMLIFrameElementSimTest, ResponsiveIframeLockedIcbScalesWithPageZoom) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  SimRequest child_resource("https://example.com/subframe.html", "text/html");
+
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      iframe { border: 0; frame-sizing: content-height; }
+    </style>
+    <iframe id="target" src="https://example.com/subframe.html"></iframe>
+  )HTML");
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+
+  child_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <head>
+      <style>* { margin: 0; }</style>
+      <meta name="responsive-embedded-sizing" content="allow-origins=*">
+    </head>
+    <body><div id="box" style="height: 300px"></div></body>
+  )HTML");
+  test::RunPendingTasks();
+  Compositor().BeginFrame();
+
+  auto* iframe = To<HTMLIFrameElement>(GetElementById("target"));
+  ASSERT_TRUE(iframe);
+  EXPECT_EQ(iframe->OffsetHeight(), 300);
+
+  Document* child_doc = iframe->contentDocument();
+  ASSERT_TRUE(child_doc);
+  Element* box = child_doc->getElementById(AtomicString("box"));
+  ASSERT_TRUE(box);
+
+  // Zoom to 200% and requestResize() with `100vh`; should use locked 150px ICB.
+  GetDocument().GetFrame()->SetLayoutZoomFactor(2.0f);
+  Compositor().BeginFrame();
+  box->setAttribute(html_names::kStyleAttr, AtomicString("height: 100vh"));
+  DummyExceptionStateForTesting exception_state;
+  child_doc->RequestResizeResponsiveIframe(&exception_state);
+  EXPECT_FALSE(exception_state.HadException());
+  Compositor().BeginFrame();
+  EXPECT_EQ(iframe->OffsetHeight(), 150);
+
+  // Zoom to 50% and requestResize() with `100vh`; should still use 150px ICB.
+  GetDocument().GetFrame()->SetLayoutZoomFactor(0.5f);
+  Compositor().BeginFrame();
+  child_doc->RequestResizeResponsiveIframe(&exception_state);
+  EXPECT_FALSE(exception_state.HadException());
+  Compositor().BeginFrame();
+  EXPECT_EQ(iframe->OffsetHeight(), 150);
+
+  // Reset to 100% and requestResize() with `100vh`; should still use 150px ICB.
+  GetDocument().GetFrame()->SetLayoutZoomFactor(1.0f);
+  Compositor().BeginFrame();
+  child_doc->RequestResizeResponsiveIframe(&exception_state);
+  EXPECT_FALSE(exception_state.HadException());
+  Compositor().BeginFrame();
+  EXPECT_EQ(iframe->OffsetHeight(), 150);
+}
+
 }  // namespace blink
