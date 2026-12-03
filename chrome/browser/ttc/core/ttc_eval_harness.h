@@ -25,6 +25,7 @@
 
 namespace ttc {
 
+class ToolResponse;
 class TtcKeyedService;
 
 // Test and evaluation harness for driving TTC sessions end-to-end.
@@ -68,7 +69,7 @@ class TtcEvalHarness : public SessionController::Observer {
   void OnError(ErrorCode error) override;
   void OnToolExecutionCompleted(const std::string& tool_name,
                                 const base::DictValue& arguments,
-                                bool success) override;
+                                const ToolResponse& response) override;
   void OnInputTranscription(const std::string& text) override;
   void OnOutputTranscription(const std::string& text) override;
 

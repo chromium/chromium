@@ -113,17 +113,13 @@ SessionControllerImpl::SessionControllerImpl(
     TtcKeyedService& service,
     std::unique_ptr<AudioController> audio_controller)
     : service_(service),
-      session_view_(
-          service.MakeSessionView(base::PassKey<SessionControllerImpl>(),
-                                  *this)),
       voice_focused_contents_tracker_(
           VoiceFocusedContentsTracker::Create(CHECK_DEREF(service.profile()))),
       actor_task_holder_(*this),
       journal_(CHECK_DEREF(actor::ActorKeyedService::Get(service.profile()))
                    .GetJournal(),
                actor_task_holder_.task_id()),
-      tool_controller_(*this),
-      hotl_manager_(*this) {
+      tool_controller_(*this) {
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
   if (TtcDebugToolsService* debug_tools =
           TtcDebugToolsService::Get(service.profile())) {
@@ -139,9 +135,6 @@ SessionControllerImpl::SessionControllerImpl(
   }
 #endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 
-  // Not using AddObserver() because its immediate callback would reach Java on
-  // Android before the session is stored. The view starts initializing anyway.
-  observers_.AddObserver(session_view_.get());
   GetJournal().Log("TtcSessionStart", {});
 
   if (base::FeatureList::IsEnabled(actor::kActorGetPointerTool)) {
@@ -156,6 +149,13 @@ SessionControllerImpl::SessionControllerImpl(
   conversation_ =
       service.MakeConversation(base::PassKey<SessionControllerImpl>(), *this,
                                std::move(audio_controller));
+  hotl_manager_ = std::make_unique<HotlManager>(*this, *conversation_);
+  session_view_ =
+      service.MakeSessionView(base::PassKey<SessionControllerImpl>(), *this);
+  // Not using AddObserver() because its immediate callback would reach Java on
+  // Android before the session is stored. The view starts initializing anyway.
+  observers_.AddObserver(session_view_.get());
+  session_view_->ObserveHotl(*hotl_manager_);
   conversation_->Start();
 
   inactivity_detector_ = std::make_unique<SessionInactivityDetector>(
@@ -168,7 +168,11 @@ SessionControllerImpl::SessionControllerImpl(
 }
 
 SessionControllerImpl::~SessionControllerImpl() {
+  GetJournal().Log(
+      "TtcSessionEnd",
+      actor::JournalDetailsBuilder().Add("state", session_lifecycle_).Build());
   if (session_lifecycle_ != SessionLifecycle::kFinished) {
+    session_lifecycle_ = SessionLifecycle::kFinished;
     for (SessionController::Observer& observer : observers_) {
       observer.OnSessionLifecycleChanged(SessionLifecycle::kFinished);
     }
@@ -176,10 +180,6 @@ SessionControllerImpl::~SessionControllerImpl() {
   observers_.Clear();
 
   conversation_->Stop();
-
-  GetJournal().Log(
-      "TtcSessionEnd",
-      actor::JournalDetailsBuilder().Add("state", session_lifecycle_).Build());
 
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
   // Ended while `journal_`, which the record logs its open turn to, still
@@ -247,8 +247,6 @@ void SessionControllerImpl::SetSessionLifecycle(SessionLifecycle lifecycle) {
                 &SessionControllerImpl::NotifySpeakerVolumeWarning,
                 weak_ptr_factory_.GetWeakPtr()),
             GetDebugSink());
-  } else if (session_lifecycle_ == SessionLifecycle::kFinished) {
-    hotl_manager_.OnSessionFinished(base::PassKey<SessionControllerImpl>());
   }
 }
 
@@ -386,14 +384,8 @@ ToolResponse SessionControllerImpl::NotifyToolExecutionCompleted(
     ToolResponse response) {
   for (SessionController::Observer& observer : observers_) {
     observer.OnToolExecutionCompleted(tool_request.name, tool_request.arguments,
-                                      response.Ok());
+                                      response);
   }
-  // TODO(b/591792774): Split SessionController::Observer into category-specific
-  // observer lists (e.g. a dedicated HotlManager observer list) so HotlManager
-  // can observe SessionController directly without reentrancy instead of manual
-  // hooks here and in SetSessionLifecycle().
-  hotl_manager_.OnToolExecutionCompleted(base::PassKey<SessionControllerImpl>(),
-                                         response);
   return response;
 }
 
@@ -401,23 +393,6 @@ void SessionControllerImpl::NotifyPointerLocationsReported(
     base::span<const gfx::Point> points) {
   for (SessionController::Observer& observer : observers_) {
     observer.OnPointerLocationsReported(points);
-  }
-}
-
-void SessionControllerImpl::NotifyHotlConfirmationRequested(
-    base::PassKey<HotlManager>,
-    const HotlConfirmationArgs& args) {
-  for (SessionController::Observer& observer : observers_) {
-    observer.OnHotlConfirmationRequested(args);
-    // Observers must not synchronously resolve or cancel the confirmation.
-    CHECK(hotl_manager_.HasPendingConfirmation());
-  }
-}
-
-void SessionControllerImpl::NotifyHotlConfirmationEnded(
-    base::PassKey<HotlManager>) {
-  for (SessionController::Observer& observer : observers_) {
-    observer.OnHotlConfirmationEnded();
   }
 }
 
@@ -490,7 +465,7 @@ bool SessionControllerImpl::IsMicMuted() const {
 }
 
 void SessionControllerImpl::AnswerHotlConfirmationAsync(bool approved) {
-  hotl_manager_.AnswerConfirmationAsync(approved);
+  hotl_manager_->AnswerConfirmationAsync(approved);
 }
 
 void SessionControllerImpl::EndSessionAsync() {

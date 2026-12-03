@@ -84,6 +84,7 @@ source_set("core") {
   public = [
     "eval_audio_controller.h",
     "hotl/hotl_confirmation_args.h",
+    "hotl/hotl_observer.h",
     "hotl/hotl_speech_recognizer.h",
     "page_context.h",
     "session_controller.h",

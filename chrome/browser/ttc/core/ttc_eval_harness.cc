@@ -16,6 +16,7 @@
 #include "chrome/browser/ttc/core/pointer_tracker.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
+#include "components/ttc/app/public/tool_types.h"
 
 namespace ttc {
 
@@ -212,12 +213,12 @@ void TtcEvalHarness::OnOutputTranscription(const std::string& text) {
 
 void TtcEvalHarness::OnToolExecutionCompleted(const std::string& tool_name,
                                               const base::DictValue& arguments,
-                                              bool success) {
+                                              const ToolResponse& response) {
   if (current_turn_result_) {
     auto tool_call = mojom::TurnToolCall::New();
     tool_call->name = tool_name;
     base::DictValue dict = arguments.Clone();
-    if (!success) {
+    if (!response.Ok()) {
       dict.Set("error", true);
     }
     tool_call->arguments = base::Value(std::move(dict));

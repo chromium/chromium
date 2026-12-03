@@ -24,7 +24,6 @@ namespace ttc {
 
 class Conversation;
 class DebugSink;
-struct HotlConfirmationArgs;
 class SessionJournal;
 
 // Why the user might not hear the model's replies.
@@ -49,7 +48,7 @@ class SessionController {
     virtual void OnError(ErrorCode error) {}
     virtual void OnToolExecutionCompleted(const std::string& tool_name,
                                           const base::DictValue& arguments,
-                                          bool success) {}
+                                          const ToolResponse& response) {}
     virtual void OnInputTranscription(const std::string& text) {}
     virtual void OnOutputTranscription(const std::string& text) {}
     virtual void OnTranscriptionsUpdated(const std::string& user_transcript,
@@ -78,12 +77,6 @@ class SessionController {
     // contents.
     virtual void OnPointerLocationsReported(
         base::span<const gfx::Point> points) {}
-    // The session asked the user to confirm `args`, or ended that
-    // confirmation. Observers must not synchronously cancel or answer the
-    // confirmation (post changes via `AnswerHotlConfirmationAsync()` instead).
-    virtual void OnHotlConfirmationRequested(const HotlConfirmationArgs& args) {
-    }
-    virtual void OnHotlConfirmationEnded() {}
   };
 
   virtual ~SessionController() = default;

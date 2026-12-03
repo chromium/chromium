@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ttc/core/session_view.h"
 
+#include "chrome/browser/ttc/core/hotl/hotl_manager.h"
 #include "chrome/browser/ttc/core/session_view_delegate.h"
 
 namespace ttc {
@@ -14,6 +15,10 @@ SessionView::~SessionView() = default;
 
 UiState SessionView::GetUiState() const {
   return ui_state_;
+}
+
+void SessionView::ObserveHotl(HotlManager& hotl_manager) {
+  hotl_observation_.Observe(&hotl_manager);
 }
 
 void SessionView::OnSessionLifecycleChanged(SessionLifecycle lifecycle) {

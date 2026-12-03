@@ -15,6 +15,8 @@
 
 namespace ttc {
 
+class ToolResponse;
+
 // Observes a SessionController and invokes a callback if no user activity
 // occurs within a specified timeout duration. User activity includes input
 // transcriptions, audio energy exceeding the threshold (debounced), and tool
@@ -41,7 +43,7 @@ class SessionInactivityDetector : public SessionController::Observer {
   void OnUserAudioLevelUpdate(float audio_level) override;
   void OnToolExecutionCompleted(const std::string& tool_name,
                                 const base::DictValue& arguments,
-                                bool success) override;
+                                const ToolResponse& response) override;
 
   void ResetTimer();
 
