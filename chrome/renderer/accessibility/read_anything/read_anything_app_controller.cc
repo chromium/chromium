@@ -1367,15 +1367,6 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
       .SetProperty<&ReadAnythingAppController::LastNonDisabledLineFocus>(
           "lastNonDisabledLineFocus")
       .SetProperty<&ReadAnythingAppController::IsLineFocusOn>("isLineFocusOn")
-      .SetProperty<&ReadAnythingAppController::AutoHighlighting>(
-          "autoHighlighting")
-      .SetProperty<&ReadAnythingAppController::WordHighlighting>(
-          "wordHighlighting")
-      .SetProperty<&ReadAnythingAppController::PhraseHighlighting>(
-          "phraseHighlighting")
-      .SetProperty<&ReadAnythingAppController::SentenceHighlighting>(
-          "sentenceHighlighting")
-      .SetProperty<&ReadAnythingAppController::NoHighlighting>("noHighlighting")
       .SetProperty<&ReadAnythingAppController::PauseButtonStopSource>(
           "pauseButtonStopSource")
       .SetProperty<&ReadAnythingAppController::KeyboardShortcutStopSource>(
@@ -1676,27 +1667,6 @@ bool ReadAnythingAppController::IsLineFocusOn() const {
 
 bool ReadAnythingAppController::IsHighlightOn() {
   return read_aloud_model_.IsHighlightOn();
-}
-
-int ReadAnythingAppController::AutoHighlighting() const {
-  return static_cast<int>(read_anything::mojom::HighlightGranularity::kOn);
-}
-
-int ReadAnythingAppController::WordHighlighting() const {
-  return static_cast<int>(read_anything::mojom::HighlightGranularity::kWord);
-}
-
-int ReadAnythingAppController::PhraseHighlighting() const {
-  return static_cast<int>(read_anything::mojom::HighlightGranularity::kPhrase);
-}
-
-int ReadAnythingAppController::SentenceHighlighting() const {
-  return static_cast<int>(
-      read_anything::mojom::HighlightGranularity::kSentence);
-}
-
-int ReadAnythingAppController::NoHighlighting() const {
-  return static_cast<int>(read_anything::mojom::HighlightGranularity::kOff);
 }
 
 int ReadAnythingAppController::PauseButtonStopSource() const {
@@ -2424,9 +2394,12 @@ void ReadAnythingAppController::OnLanguagePrefChange(const std::string& lang,
 
 void ReadAnythingAppController::OnHighlightGranularityChanged(
     const int granularity) {
-  page_handler_->OnHighlightGranularityChanged(
-      static_cast<read_anything::mojom::HighlightGranularity>(granularity));
-  read_aloud_model_.set_highlight_granularity(granularity);
+  if (const auto maybe_enum =
+          ToMojomEnum<read_anything::mojom::HighlightGranularity>(
+              granularity)) {
+    page_handler_->OnHighlightGranularityChanged(maybe_enum.value());
+    read_aloud_model_.set_highlight_granularity(granularity);
+  }
 }
 
 void ReadAnythingAppController::OnLineFocusChanged(

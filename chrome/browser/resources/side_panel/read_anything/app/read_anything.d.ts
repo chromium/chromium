@@ -78,13 +78,6 @@ declare namespace chrome {
     // Whether line focus is currently on. i.e. it is in a mode other than off.
     let isLineFocusOn: boolean;
 
-    // Enum values for various visual theme changes.
-    let autoHighlighting: number;
-    let wordHighlighting: number;
-    let phraseHighlighting: number;
-    let sentenceHighlighting: number;
-    let noHighlighting: number;
-
     // Enum values for speech stop sources.
     let pauseButtonStopSource: number;
     let keyboardShortcutStopSource: number;

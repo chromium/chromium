@@ -1,7 +1,7 @@
 // Copyright 2024 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-import {AppStyleUpdater, Colors, LineFocusType} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {AppStyleUpdater, Colors, HighlightGranularity, LineFocusType} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {AppElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertGT, assertNotEquals, assertStringContains} from 'chrome-untrusted://webui-test/chai_assert.js';
 
@@ -283,8 +283,7 @@ suite('AppStyleUpdater', () => {
       '--color-read-anything-current-read-aloud-highlight-dark':
           expectedDarkColor,
     });
-    audioBrowserProxy.onHighlightGranularityChanged(
-        audioBrowserProxy.autoHighlighting);
+    audioBrowserProxy.onHighlightGranularityChanged(HighlightGranularity.kOn);
     visualBrowserProxy.colorTheme = Colors.kYellow;
     updater.setHighlight();
     assertEquals(
@@ -295,8 +294,7 @@ suite('AppStyleUpdater', () => {
     assertEquals(
         expectedDarkColor, computeStyle('--current-highlight-bg-color'));
 
-    audioBrowserProxy.onHighlightGranularityChanged(
-        audioBrowserProxy.noHighlighting);
+    audioBrowserProxy.onHighlightGranularityChanged(HighlightGranularity.kOff);
     visualBrowserProxy.colorTheme = Colors.kLight;
     updater.setHighlight();
     assertEquals('transparent', computeStyle('--current-highlight-bg-color'));
@@ -426,8 +424,7 @@ suite('AppStyleUpdater', () => {
           expectedLowContrastDarkLinkVisited,
       '--line-focus-bg': expectedLightLineFocus,
     });
-    audioBrowserProxy.onHighlightGranularityChanged(
-        audioBrowserProxy.autoHighlighting);
+    audioBrowserProxy.onHighlightGranularityChanged(HighlightGranularity.kOn);
 
     // Verify default theme colors.
     visualBrowserProxy.colorTheme = Colors.kDefault;
@@ -1094,8 +1091,7 @@ suite('AppStyleUpdater', () => {
     visualBrowserProxy.letterSpacing = 3;
     visualBrowserProxy.fontName = 'Andika';
     visualBrowserProxy.colorTheme = Colors.kBlue;
-    audioBrowserProxy.onHighlightGranularityChanged(
-        audioBrowserProxy.autoHighlighting);
+    audioBrowserProxy.onHighlightGranularityChanged(HighlightGranularity.kOn);
     const expectedBlueBackground = 'rgb(1, 2, 3)';
     const expectedBlueForeground = 'rgb(4, 5, 6)';
     const expectedBlueCurrentHighlight = 'rgb(7, 8, 9)';

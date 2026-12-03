@@ -9,6 +9,7 @@ import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
 import {NodeStore} from '../content/node_store.js';
 import type {ContentPosition} from '../content/read_anything_types.js';
 import {ContentPositionSource, PendingLineFocusPosition} from '../content/read_anything_types.js';
+import {HighlightGranularity} from '../read_anything_webui_enums.mojom-webui.js';
 import {getWordCount, playFromSelectionTimeout} from '../shared/common.js';
 import type {MetricsBrowserProxy} from '../shared/metrics_browser_proxy.js';
 import {MetricsBrowserProxyImpl, ReadAloudSettingsChange} from '../shared/metrics_browser_proxy.js';
@@ -417,7 +418,7 @@ export class SpeechController {
 
     // Rehighlight the new granularity.
     if (this.hasSpeechBeenTriggered() &&
-        newGranularity !== this.audioBrowserProxy_.getNoHighlighting()) {
+        newGranularity !== HighlightGranularity.kOff) {
       this.highlightCurrentGranularity_(
           this.readAloudModel_.getCurrentTextSegments());
     }

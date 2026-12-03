@@ -5,7 +5,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {AppElement, ContentController, LanguageToastElement, LineFocusController, SpeechController, VoiceLanguageController, VoiceNotificationManager} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {Colors, ContentType, LineFocus, LineFocusMovement, LineFocusStyle, ReadAloudSettingsChange, ReadAnythingSettingsChange, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {Colors, ContentType, HighlightGranularity, LineFocus, LineFocusMovement, LineFocusStyle, ReadAloudSettingsChange, ReadAnythingSettingsChange, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertArrayEquals, assertEquals, assertFalse, assertLT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome-untrusted://webui-test/keyboard_mock_interactions.js';
 import {hasStyle, microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
@@ -804,13 +804,13 @@ suite('AppReceivesToolbarChanges', () => {
     });
 
     test('new theme uses colored highlight with highlights on', () => {
-      emitHighlight(audioBrowserProxy.wordHighlighting);
+      emitHighlight(HighlightGranularity.kWord);
       emitColorTheme(Colors.kBlue);
       assertNotEquals('transparent', highlightColor());
     });
 
     test('new theme uses transparent highlight with highlights off', () => {
-      emitHighlight(audioBrowserProxy.noHighlighting);
+      emitHighlight(HighlightGranularity.kOff);
       emitColorTheme(Colors.kYellow);
       assertEquals('transparent', highlightColor());
     });
@@ -885,7 +885,7 @@ suite('AppReceivesToolbarChanges', () => {
     visualBrowserProxy.linksEnabled = false;
     visualBrowserProxy.imagesEnabled = false;
     audioBrowserProxy.speechRate = 1.5;
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.wordHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
 
     visualBrowserProxy.restoreSettingsFromPrefs.callListeners();
     await microtasksFinished();
@@ -898,8 +898,7 @@ suite('AppReceivesToolbarChanges', () => {
     assertFalse(toolbar.linksEnabled);
     assertFalse(toolbar.imagesEnabled);
     assertEquals(1.5, toolbar.speechRate);
-    assertEquals(
-        audioBrowserProxy.wordHighlighting, toolbar.highlightGranularity);
+    assertEquals(HighlightGranularity.kWord, toolbar.highlightGranularity);
   });
 
   test(
@@ -1140,26 +1139,25 @@ suite('AppReceivesToolbarChanges', () => {
     });
 
     test('highlight granularity', async () => {
-      emitHighlight(audioBrowserProxy.wordHighlighting);
+      emitHighlight(HighlightGranularity.kWord);
       await microtasksFinished();
 
       assertEquals(
-          audioBrowserProxy.wordHighlighting,
+          HighlightGranularity.kWord,
           await audioBrowserProxy.whenCalled('onHighlightGranularityChanged'));
       assertEquals(
           ReadAloudSettingsChange.HIGHLIGHT_CHANGE,
           await metrics.whenCalled('recordSpeechSettingsChange'));
       assertEquals(
-          audioBrowserProxy.wordHighlighting,
+          HighlightGranularity.kWord,
           await metrics.whenCalled('recordHighlightGranularity'));
       assertEquals(
-          audioBrowserProxy.wordHighlighting,
-          app.$.toolbar.highlightGranularity);
+          HighlightGranularity.kWord, app.$.toolbar.highlightGranularity);
 
-      emitHighlight(audioBrowserProxy.noHighlighting);
+      emitHighlight(HighlightGranularity.kOff);
       await microtasksFinished();
       assertEquals(
-          audioBrowserProxy.noHighlighting, app.$.toolbar.highlightGranularity);
+          HighlightGranularity.kOff, app.$.toolbar.highlightGranularity);
     });
 
     test('font size', async () => {

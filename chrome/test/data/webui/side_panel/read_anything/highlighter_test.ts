@@ -4,7 +4,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {NodeStore, ReadAloudHighlighter, Segment, VoiceLanguageController, WordBoundaries} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {previousReadHighlightClass, ReadAloudNode} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {HighlightGranularity, previousReadHighlightClass, ReadAloudNode} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 import {assertHtml, assertHtmlContains, assertHtmlExcludes, createSpeechSynthesisVoice, setupTestEnvironment} from './common.js';
@@ -72,8 +72,7 @@ suite('Highlighter', () => {
   });
 
   test('sentence highlight', () => {
-    audioBrowserProxy.highlightGranularity =
-        audioBrowserProxy.sentenceHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kSentence;
 
     const nodeId = 10;
     const sentence = document.createElement('p');
@@ -102,8 +101,7 @@ suite('Highlighter', () => {
   });
 
   test('sentence highlight across multiple nodes', () => {
-    audioBrowserProxy.highlightGranularity =
-        audioBrowserProxy.sentenceHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kSentence;
     const sentence = document.createElement('p');
     const text1 = 'Will your mouth still remember ';
     sentence.appendChild(document.createTextNode(text1));
@@ -133,8 +131,7 @@ suite('Highlighter', () => {
   test(
       'sentence highlight with wrapped superscript and subscript text nodes',
       () => {
-        audioBrowserProxy.highlightGranularity =
-            audioBrowserProxy.sentenceHighlighting;
+        audioBrowserProxy.highlightGranularity = HighlightGranularity.kSentence;
         const paragraph = document.createElement('p');
         const text1 = 'H';
         const textNode1 = document.createTextNode(text1);
@@ -206,7 +203,7 @@ suite('Highlighter', () => {
       });
 
   test('with auto highlighting and rate of 2, sentence highlight used', () => {
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.autoHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kOn;
     audioBrowserProxy.speechRate = 2;
 
     const id = 10;
@@ -229,7 +226,7 @@ suite('Highlighter', () => {
   });
 
   test('word highlight', () => {
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.wordHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
     wordBoundaries.updateBoundary(0);
     const id = 10;
     const sentence = document.createElement('p');
@@ -255,7 +252,7 @@ suite('Highlighter', () => {
   });
 
   test('word highlight with no boundaries uses sentence highlight', () => {
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.wordHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
     const id = 10;
     const text = 'Welcome to the house. ';
     const sentence = document.createElement('p');
@@ -280,7 +277,7 @@ suite('Highlighter', () => {
   });
 
   test('word highlight with eSpeak voice uses sentence highlight', () => {
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.wordHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
     const selectedVoice =
         createSpeechSynthesisVoice({lang: 'en', name: 'Kristi eSpeak'});
     voiceLanguageController.setUserPreferredVoice(selectedVoice);
@@ -308,7 +305,7 @@ suite('Highlighter', () => {
   });
 
   test('word highlight with engine length', () => {
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.wordHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
     const engineLength = 4;
     const segmenterLength = 5;
     wordBoundaries.updateBoundary(0, engineLength);
@@ -344,8 +341,7 @@ suite('Highlighter', () => {
       'onWillMoveToNextGranularity with word highlighting highlights the rest' +
           ' of the sentence',
       () => {
-        audioBrowserProxy.highlightGranularity =
-            audioBrowserProxy.wordHighlighting;
+        audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
         wordBoundaries.updateBoundary(0);
         const id = 10;
         const sentence = document.createElement('p');
@@ -377,7 +373,7 @@ suite('Highlighter', () => {
       });
 
   test('word highlight across multiple nodes with engine length', () => {
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.wordHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
     // speechUtteranceLength should extend across multiple nodes.
     wordBoundaries.updateBoundary(0, 4);
 
@@ -412,7 +408,7 @@ suite('Highlighter', () => {
   });
 
   test('word highlight across multiple nodes without engine length', () => {
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.wordHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
     wordBoundaries.updateBoundary(0);
 
     const bold = document.createElement('b');
@@ -444,7 +440,7 @@ suite('Highlighter', () => {
   });
 
   test('word highlight on punctuation only applies previous highlight', () => {
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.wordHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
     wordBoundaries.updateBoundary(0);
     const id = 10;
     const sentenceText = 'And I can\'t sweep you off of your feet';
@@ -477,7 +473,7 @@ suite('Highlighter', () => {
   });
 
   test('word highlight with single alphabet character has highlight', () => {
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.wordHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
     wordBoundaries.updateBoundary(0);
     const id = 10;
     const sentenceText = 'I know you will';
@@ -504,7 +500,7 @@ suite('Highlighter', () => {
   test('phrase highlight', () => {
     audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
     audioBrowserProxy.baseLanguageForSpeech = 'en';
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.autoHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kOn;
     wordBoundaries.updateBoundary(0);
     const id = 10;
     const sentence = document.createElement('p');
@@ -532,7 +528,7 @@ suite('Highlighter', () => {
   test('phrase highlight with engine length, ignores engine length', () => {
     audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
     audioBrowserProxy.baseLanguageForSpeech = 'en';
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.autoHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kOn;
     wordBoundaries.updateBoundary(0, 1);
     const id = 10;
     const sentence = document.createElement('p');
@@ -559,8 +555,7 @@ suite('Highlighter', () => {
   test('phrase highlight falls back to word highlight for non-English', () => {
     audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
     audioBrowserProxy.baseLanguageForSpeech = 'es';
-    audioBrowserProxy.highlightGranularity =
-        audioBrowserProxy.phraseHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kPhrase;
 
     const wordSegments = highlightFirstWord();
 
@@ -575,7 +570,7 @@ suite('Highlighter', () => {
   test('auto highlight at rate 1 uses word highlight for non-English', () => {
     audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
     audioBrowserProxy.baseLanguageForSpeech = 'es';
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.autoHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kOn;
     audioBrowserProxy.speechRate = 1;
 
     assertWordHighlightUsed(highlightFirstWord());
@@ -586,8 +581,7 @@ suite('Highlighter', () => {
       () => {
         audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
         audioBrowserProxy.baseLanguageForSpeech = 'es';
-        audioBrowserProxy.highlightGranularity =
-            audioBrowserProxy.autoHighlighting;
+        audioBrowserProxy.highlightGranularity = HighlightGranularity.kOn;
         audioBrowserProxy.speechRate = 1.5;
 
         const wordSegments = highlightFirstWord();
@@ -602,7 +596,7 @@ suite('Highlighter', () => {
   test('auto highlight at rate 1.5 uses phrase highlight for English', () => {
     audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
     audioBrowserProxy.baseLanguageForSpeech = 'en';
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.autoHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kOn;
     audioBrowserProxy.speechRate = 1.5;
 
     assertPhraseHighlightUsed(highlightFirstWord());
@@ -619,8 +613,7 @@ suite('Highlighter', () => {
     test(`phrase highlight with base language "${lang}"`, () => {
       audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
       audioBrowserProxy.baseLanguageForSpeech = lang;
-      audioBrowserProxy.highlightGranularity =
-          audioBrowserProxy.phraseHighlighting;
+      audioBrowserProxy.highlightGranularity = HighlightGranularity.kPhrase;
 
       const wordSegments = highlightFirstWord();
 
@@ -638,8 +631,7 @@ suite('Highlighter', () => {
       () => {
         audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
         audioBrowserProxy.baseLanguageForSpeech = 'en';
-        audioBrowserProxy.highlightGranularity =
-            audioBrowserProxy.autoHighlighting;
+        audioBrowserProxy.highlightGranularity = HighlightGranularity.kOn;
         wordBoundaries.updateBoundary(0);
         const id = 10;
         const sentence = document.createElement('p');
@@ -674,7 +666,7 @@ suite('Highlighter', () => {
   test('phrase highlight across multiple nodes', () => {
     audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
     audioBrowserProxy.baseLanguageForSpeech = 'en';
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.autoHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kOn;
     // speechUtteranceLength should extend across multiple nodes.
     wordBoundaries.updateBoundary(0, 4);
     const id1 = 10;
@@ -713,8 +705,7 @@ suite('Highlighter', () => {
   test(
       'with auto highlighting and rate of 1, word/phrase highlight used',
       () => {
-        audioBrowserProxy.highlightGranularity =
-            audioBrowserProxy.autoHighlighting;
+        audioBrowserProxy.highlightGranularity = HighlightGranularity.kOn;
         audioBrowserProxy.speechRate = 1;
         wordBoundaries.updateBoundary(0);
         const id = 10;
@@ -739,7 +730,7 @@ suite('Highlighter', () => {
       });
 
   test('with highlight off, sentence highlight used', () => {
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.noHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kOff;
 
     const nodeId = 10;
     const sentence = document.createElement('p');
@@ -768,8 +759,7 @@ suite('Highlighter', () => {
   });
 
   test('clear highlights', () => {
-    audioBrowserProxy.highlightGranularity =
-        audioBrowserProxy.sentenceHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kSentence;
     const id = 10;
     const sentence = document.createElement('p');
     const text1 =
@@ -795,8 +785,7 @@ suite('Highlighter', () => {
   });
 
   test('reset clears all highlights and state', () => {
-    audioBrowserProxy.highlightGranularity =
-        audioBrowserProxy.sentenceHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kSentence;
     const id = 10;
     const sentence = document.createElement('p');
     const text = 'This is a sentence.';
@@ -818,8 +807,7 @@ suite('Highlighter', () => {
   });
 
   test('restorePreviousHighlighting reapplies formatting after clear', () => {
-    audioBrowserProxy.highlightGranularity =
-        audioBrowserProxy.sentenceHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kSentence;
     const id = 10;
     const sentence = document.createElement('p');
     const text = 'This is a sentence.';
@@ -842,8 +830,7 @@ suite('Highlighter', () => {
   test(
       'restorePreviousHighlighting does not reapply formatting after reset',
       () => {
-        audioBrowserProxy.highlightGranularity =
-            audioBrowserProxy.sentenceHighlighting;
+        audioBrowserProxy.highlightGranularity = HighlightGranularity.kSentence;
         const id = 10;
         const sentence = document.createElement('p');
         const text = 'This is a sentence.';
@@ -869,8 +856,7 @@ suite('Highlighter', () => {
   test(
       'onWillMoveToPreviousGranularity clears current and previous highlight',
       () => {
-        audioBrowserProxy.highlightGranularity =
-            audioBrowserProxy.sentenceHighlighting;
+        audioBrowserProxy.highlightGranularity = HighlightGranularity.kSentence;
         const id = 10;
         const sentence = document.createElement('p');
         const text1 = 'Me I fall in love with you every single day.';

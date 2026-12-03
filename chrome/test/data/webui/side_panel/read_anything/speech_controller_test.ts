@@ -1,7 +1,7 @@
 // Copyright 2025 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-import {ContentPositionSource, MAX_SPEECH_LENGTH, ReadAloudHighlighter, ReadAloudNode, ReadAloudSettingsChange} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {ContentPositionSource, HighlightGranularity, MAX_SPEECH_LENGTH, ReadAloudHighlighter, ReadAloudNode, ReadAloudSettingsChange} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {NodeStore, Segment, SpeechController, VoiceLanguageController, WordBoundaries} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertGE, assertGT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome-untrusted://webui-test/mock_timer.js';
@@ -815,7 +815,7 @@ suite('SpeechController', () => {
   test(
       'onHighlightGranularityChange draws highlight after speech has been triggered',
       () => {
-        const granularity = audioBrowserProxy.wordHighlighting;
+        const granularity = HighlightGranularity.kWord;
         setContent('no more melon cake', readAloudModel);
         assertFalse(highlighter.hasCurrentGranularity());
 
@@ -830,12 +830,10 @@ suite('SpeechController', () => {
   test('onHighlightGranularityChange prefetches phrases when used', () => {
     audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
     audioBrowserProxy.baseLanguageForSpeech = 'en';
-    audioBrowserProxy.highlightGranularity =
-        audioBrowserProxy.phraseHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kPhrase;
     wordBoundaries.updateBoundary(0);
 
-    speechController.onHighlightGranularityChange(
-        audioBrowserProxy.phraseHighlighting);
+    speechController.onHighlightGranularityChange(HighlightGranularity.kPhrase);
 
     assertEquals(1, readAloudModel.getCallCount('prefetchPhraseBoundaries'));
   });
@@ -843,11 +841,10 @@ suite('SpeechController', () => {
   test('onHighlightGranularityChange does not prefetch for words', () => {
     audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
     audioBrowserProxy.baseLanguageForSpeech = 'en';
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.wordHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
     wordBoundaries.updateBoundary(0);
 
-    speechController.onHighlightGranularityChange(
-        audioBrowserProxy.wordHighlighting);
+    speechController.onHighlightGranularityChange(HighlightGranularity.kWord);
 
     assertEquals(0, readAloudModel.getCallCount('prefetchPhraseBoundaries'));
   });
@@ -855,8 +852,7 @@ suite('SpeechController', () => {
   test('playing speech prefetches phrases when used', () => {
     audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
     audioBrowserProxy.baseLanguageForSpeech = 'en';
-    audioBrowserProxy.highlightGranularity =
-        audioBrowserProxy.phraseHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kPhrase;
     wordBoundaries.updateBoundary(0);
 
     togglePlayPause('Prefetch the phrases');
@@ -867,8 +863,7 @@ suite('SpeechController', () => {
   test('playing speech does not prefetch for non-English speech', () => {
     audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
     audioBrowserProxy.baseLanguageForSpeech = 'fr';
-    audioBrowserProxy.highlightGranularity =
-        audioBrowserProxy.phraseHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kPhrase;
     wordBoundaries.updateBoundary(0);
 
     togglePlayPause('Bonjour tout le monde');
@@ -1216,8 +1211,7 @@ suite('SpeechController', () => {
         });
 
     test('espeak candidate voice falls back to sentence highlighting', () => {
-      audioBrowserProxy.highlightGranularity =
-          audioBrowserProxy.wordHighlighting;
+      audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
       const text = 'Testing espeak candidate voice.';
       const sentence = document.createElement('p');
       sentence.appendChild(document.createTextNode(text));
@@ -1644,7 +1638,7 @@ suite('SpeechController', () => {
       });
 
   test('word boundary highlights before notifying listeners', () => {
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.wordHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
     const {spoken} = playWithWordHighlight('Highlight then notify');
     const events: string[] = [];
     const highlighter = ReadAloudHighlighter.getInstance();
@@ -1662,7 +1656,7 @@ suite('SpeechController', () => {
   });
 
   test('word boundary reuses word highlight segments for listeners', () => {
-    audioBrowserProxy.highlightGranularity = audioBrowserProxy.wordHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kWord;
     const {spoken, highlights} =
         playWithWordHighlight('One lookup per word boundary');
     let notified: Segment[] = [];
@@ -1682,8 +1676,7 @@ suite('SpeechController', () => {
       () => {
         audioBrowserProxy.isPhraseHighlightingEnabledFlag = true;
         audioBrowserProxy.baseLanguageForSpeech = 'en';
-        audioBrowserProxy.highlightGranularity =
-            audioBrowserProxy.phraseHighlighting;
+        audioBrowserProxy.highlightGranularity = HighlightGranularity.kPhrase;
         const {spoken} = playWithWordHighlight('Phrases are not words');
 
         spoken.onboundary(createWordBoundaryEvent(spoken, 0, 7));
@@ -1697,8 +1690,7 @@ suite('SpeechController', () => {
 
   test(
       'word boundary with sentence highlighting looks up word segments', () => {
-        audioBrowserProxy.highlightGranularity =
-            audioBrowserProxy.sentenceHighlighting;
+        audioBrowserProxy.highlightGranularity = HighlightGranularity.kSentence;
         const {spoken, highlights} =
             playWithWordHighlight('Sentences still notify');
         let notified: Segment[] = [];

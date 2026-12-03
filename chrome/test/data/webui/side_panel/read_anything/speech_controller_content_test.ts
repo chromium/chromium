@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import type {AppElement, NodeStore, ReadAloudHighlighter, Segment, SelectionController, SpeechController, WordBoundaries} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {playFromSelectionTimeout, ReadAloudNode} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {HighlightGranularity, playFromSelectionTimeout, ReadAloudNode} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome-untrusted://webui-test/mock_timer.js';
 
@@ -174,10 +174,9 @@ suite('SpeechController', () => {
     const container = setContentInContainer(text);
     wordBoundaries.updateBoundary(4);
     speechController.setHasSpeechBeenTriggered(true);
-    audioBrowserProxy.highlightGranularity =
-        audioBrowserProxy.sentenceHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kSentence;
     speechController.onHighlightGranularityChange(
-        audioBrowserProxy.sentenceHighlighting);
+        HighlightGranularity.kSentence);
     speechController.onPlayPauseToggle(container);
     assertTrue(speechController.isSpeechActive());
     assertTrue(wordBoundaries.hasBoundaries());
@@ -448,10 +447,9 @@ suite('SpeechController', () => {
     setContent(text, readAloudModel);
     wordBoundaries.updateBoundary(4);
     speechController.setHasSpeechBeenTriggered(true);
-    audioBrowserProxy.highlightGranularity =
-        audioBrowserProxy.sentenceHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kSentence;
     speechController.onHighlightGranularityChange(
-        audioBrowserProxy.sentenceHighlighting);
+        HighlightGranularity.kSentence);
     onPlayPauseToggle(text);
     onPlayPauseToggle(text);
     assertTrue(speechController.hasSpeechBeenTriggered());
@@ -471,10 +469,9 @@ suite('SpeechController', () => {
     setContent(text, readAloudModel);
     wordBoundaries.updateBoundary(4);
     speechController.setHasSpeechBeenTriggered(true);
-    audioBrowserProxy.highlightGranularity =
-        audioBrowserProxy.sentenceHighlighting;
+    audioBrowserProxy.highlightGranularity = HighlightGranularity.kSentence;
     speechController.onHighlightGranularityChange(
-        audioBrowserProxy.sentenceHighlighting);
+        HighlightGranularity.kSentence);
     onPlayPauseToggle(text);
     onPlayPauseToggle(text);
     assertTrue(speechController.hasSpeechBeenTriggered());

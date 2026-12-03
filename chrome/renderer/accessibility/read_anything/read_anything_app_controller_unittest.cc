@@ -3528,6 +3528,20 @@ TEST_F(ReadAnythingAppControllerTest, TurnedHighlightOff_SavesHighlightState) {
   EXPECT_FALSE(controller().IsHighlightOn());
 }
 
+TEST_F(ReadAnythingAppControllerTest,
+       OnHighlightGranularityChanged_InvalidValue_Ignored) {
+  EXPECT_CALL(page_handler_, OnHighlightGranularityChanged).Times(0);
+
+  controller().OnHighlightGranularityChanged(-1);
+  const int out_of_range =
+      std::to_underlying(
+          read_anything::mojom::HighlightGranularity::kMaxValue) +
+      1;
+  controller().OnHighlightGranularityChanged(out_of_range);
+
+  EXPECT_TRUE(controller().IsHighlightOn());
+}
+
 TEST_F(ReadAnythingAppControllerTest, OnLineFocusChanged_SetsLineFocus) {
   auto line_focus = read_anything::mojom::LineFocus::kLineCursor;
   EXPECT_CALL(page_handler_, OnLineFocusChanged(line_focus, line_focus))

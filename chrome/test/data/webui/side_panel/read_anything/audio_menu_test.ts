@@ -6,7 +6,7 @@ import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js'
 
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {AccentMenuElement, AudioMenuElement, VoiceSelectionDialogElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {getVoiceNatureNaming, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {getVoiceNatureNaming, HighlightGranularity, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
@@ -35,7 +35,7 @@ suite('AudioMenuElement', () => {
 
     audioMenu.$.menu.dispatchEvent(new CustomEvent(
         ToolbarEvent.HIGHLIGHT_CHANGE,
-        {detail: {data: audioBrowserProxy.getWordHighlighting()}}));
+        {detail: {data: HighlightGranularity.kWord}}));
     await microtasksFinished();
 
     // Close onClick is false in Improved UI submenus.
@@ -62,7 +62,7 @@ suite('AudioMenuElement', () => {
 
   test('restores saved highlight option', async () => {
     createAudioMenu();
-    const granularity = audioBrowserProxy.getSentenceHighlighting();
+    const granularity = HighlightGranularity.kSentence;
     assertNotEquals(granularity, audioMenu.$.menu.menuGroups[1]!.selectedValue);
 
     audioMenu.highlightGranularity = granularity;

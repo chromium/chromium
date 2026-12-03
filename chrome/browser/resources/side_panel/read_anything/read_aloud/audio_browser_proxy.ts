@@ -31,11 +31,6 @@ export interface AudioBrowserProxy {
 
   getSpeechRate(): number;
   getHighlightGranularity(): number;
-  getAutoHighlighting(): number;
-  getWordHighlighting(): number;
-  getPhraseHighlighting(): number;
-  getSentenceHighlighting(): number;
-  getNoHighlighting(): number;
   isPhraseHighlightingEnabled(): boolean;
   requestPhraseBoundaries(requestId: number, sentences: string[]): void;
   getDisplayNameForLocale(locale: string, displayLocale: string): string;
@@ -120,26 +115,6 @@ export class AudioBrowserProxyImpl implements AudioBrowserProxy {
 
   getHighlightGranularity(): number {
     return chrome.readingMode.highlightGranularity;
-  }
-
-  getAutoHighlighting(): number {
-    return chrome.readingMode.autoHighlighting;
-  }
-
-  getWordHighlighting(): number {
-    return chrome.readingMode.wordHighlighting;
-  }
-
-  getPhraseHighlighting(): number {
-    return chrome.readingMode.phraseHighlighting;
-  }
-
-  getSentenceHighlighting(): number {
-    return chrome.readingMode.sentenceHighlighting;
-  }
-
-  getNoHighlighting(): number {
-    return chrome.readingMode.noHighlighting;
   }
 
   isPhraseHighlightingEnabled(): boolean {

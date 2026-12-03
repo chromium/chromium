@@ -5,7 +5,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {HighlightMenuElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {HighlightGranularity, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
@@ -31,7 +31,7 @@ suite('HighlightMenuElement', () => {
     const closePromise = eventToPromise(ToolbarEvent.CLOSE_ALL_MENUS, document);
     highlightMenu.$.menu.dispatchEvent(new CustomEvent(
         ToolbarEvent.HIGHLIGHT_CHANGE,
-        {detail: {data: audioBrowserProxy.getNoHighlighting()}}));
+        {detail: {data: HighlightGranularity.kOff}}));
     await closePromise;
   });
 
@@ -59,7 +59,7 @@ suite('HighlightMenuElement', () => {
 
   test('restores saved highlight option', async () => {
     createHighlightMenu();
-    const granularity = audioBrowserProxy.getWordHighlighting();
+    const granularity = HighlightGranularity.kWord;
     assertNotEquals(granularity, highlightMenu.$.menu.selectedValue);
 
     highlightMenu.highlightGranularity = granularity;

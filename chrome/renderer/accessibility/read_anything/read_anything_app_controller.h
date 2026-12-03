@@ -239,11 +239,6 @@ class ReadAnythingAppController
   int LastNonDisabledLineFocus() const;
   bool IsLineFocusOn() const;
   bool IsHighlightOn();
-  int AutoHighlighting() const;
-  int WordHighlighting() const;
-  int PhraseHighlighting() const;
-  int SentenceHighlighting() const;
-  int NoHighlighting() const;
   int PauseButtonStopSource() const;
   int KeyboardShortcutStopSource() const;
   int EngineInterruptStopSource() const;
