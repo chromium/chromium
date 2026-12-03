@@ -80,6 +80,11 @@ namespace gcm {
 std::string Sha1AsHexForGServicesSettings(std::string_view data);
 }  // namespace gcm
 
+namespace gpu::gles2 {
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForProgramCache(
+    base::span<const uint8_t> data);
+}  // namespace gpu::gles2
+
 namespace image_fetcher {
 std::string HashUrlToKeyForImageCache(std::string_view input);
 }  // namespace image_fetcher
@@ -193,6 +198,8 @@ class CRYPTO_EXPORT Sha1 {
   friend std::string extensions::Sha1AsBase64ForExtensionProtocolEtag(
       std::string_view data);
   friend std::string gcm::Sha1AsHexForGServicesSettings(std::string_view data);
+  friend std::array<uint8_t, crypto::obsolete::kSha1Size>
+  gpu::gles2::Sha1ForProgramCache(base::span<const uint8_t> data);
   friend std::string image_fetcher::HashUrlToKeyForImageCache(
       std::string_view input);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>

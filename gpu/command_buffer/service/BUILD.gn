@@ -369,6 +369,7 @@ target(link_target_type, "gles2_sources") {
   public_deps = [
     "//base",
     "//cc/paint",
+    "//crypto",
     "//gpu/command_buffer/common",
     "//gpu/command_buffer/common:gles2_sources",
     "//gpu/command_buffer/common:raster_sources",

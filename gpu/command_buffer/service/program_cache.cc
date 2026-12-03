@@ -13,11 +13,17 @@
 #include "base/containers/heap_array.h"
 #include "base/containers/span_writer.h"
 #include "base/hash/hash.h"
+#include "crypto/obsolete/sha1.h"
 #include "gpu/command_buffer/service/shader_manager.h"
 #include "third_party/angle/src/common/angle_version_info.h"
 
 namespace gpu {
 namespace gles2 {
+
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForProgramCache(
+    base::span<const uint8_t> data) {
+  return crypto::obsolete::Sha1::Hash(data);
+}
 
 ProgramCache::ScopedCacheUse::ScopedCacheUse(ProgramCache* cache,
                                              CacheProgramCallback callback)
@@ -110,7 +116,7 @@ void ProgramCache::CompiledShaderCacheSuccess(const Hash& shader_hash) {
 }
 
 void ProgramCache::ComputeShaderHash(std::string_view str, Hash& result) const {
-  result = base::SHA1Hash(base::as_byte_span(str));
+  result = Sha1ForProgramCache(base::as_byte_span(str));
 }
 
 void ProgramCache::Evict(const Hash& program_hash,
@@ -187,7 +193,7 @@ void ProgramCache::ComputeProgramHash(
   }
   CHECK(buffer.Write(base::byte_span_from_ref(transform_feedback_buffer_mode)));
   CHECK_EQ(buffer.remaining(), 0u);  // Verify the size was computed correctly.
-  result = base::SHA1Hash(buffer_storage);
+  result = Sha1ForProgramCache(buffer_storage);
 }
 
 size_t ProgramCache::HashHasher::operator()(const Hash& hash) const {

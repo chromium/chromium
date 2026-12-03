@@ -16,9 +16,9 @@
 
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
-#include "base/hash/sha1.h"
 #include "base/memory/stack_allocated.h"
 #include "base/synchronization/lock.h"
+#include "crypto/obsolete/sha1.h"
 #include "gpu/command_buffer/common/gl2_types.h"
 #include "gpu/gpu_gles2_export.h"
 
@@ -33,7 +33,7 @@ class Shader;
 // Program cache base class for caching linked gpu programs
 class GPU_GLES2_EXPORT ProgramCache {
  public:
-  static const size_t kHashLength = base::kSHA1Length;
+  static constexpr size_t kHashLength = crypto::obsolete::kSha1Size;
   using Hash = std::array<uint8_t, kHashLength>;
   using HashView = base::span<const uint8_t, kHashLength>;
 
