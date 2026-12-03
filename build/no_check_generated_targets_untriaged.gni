@@ -380,6 +380,7 @@ no_check_generated_targets_untriaged = [
   "//media/remoting:media_remoting_unittests__library__jni_registration_source_set",
   "//media:media_perftests__library__jni_registration_source_set",
   "//media:media_unittests__library__jni_registration_source_set",
+  "//mojo/public/cpp/base/fuchsia:example_interfaces",
   "//mojo/public/cpp/bindings/tests:test_mojom",
   "//mojo/public/interfaces/bindings/tests:test_exported_import",
   "//mojo/public/java/system:mojo_java_unittests__jni_registration_source_set",
