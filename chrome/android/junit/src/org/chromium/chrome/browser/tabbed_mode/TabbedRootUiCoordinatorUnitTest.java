@@ -410,17 +410,48 @@ public class TabbedRootUiCoordinatorUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
-    public void testInAppUpdate_deferredStartupAfterDestroy_doesNotThrowOrResurrectController() {
+    public void testInAppUpdate_deferredStartupAfterDestroy_doesNotRunOrResurrectController() {
+        InAppUpdateRestartScheduler mockScheduler = mock(InAppUpdateRestartScheduler.class);
+        InAppUpdateRestartScheduler.setInstanceForTesting(mockScheduler);
+
         mCoordinator.scheduleInAppUpdateDeferredStartup();
         verify(mDeferredStartupHandler).addDeferredTask(mRunnableCaptor.capture());
 
         // Simulate coordinator destruction before deferred startup task executes.
         mCoordinator.onDestroy();
 
-        // Executing the deferred task must not throw NullPointerException or resurrect the
-        // controller.
+        // The task is canceled when the coordinator is destroyed, so running it afterwards does
+        // nothing: no scheduler start, no exception and no new controller. This covers the
+        // post-destroy behavior only. Whether the queued task still keeps the coordinator
+        // reachable is covered by LeakCanary in instrumentation tests.
         mRunnableCaptor.getValue().run();
+        verify(mockScheduler, never()).start();
         assertNull(mCoordinator.getInAppUpdateControllerForTesting());
+
+        // A destroyed coordinator does not queue the task again.
+        clearInvocations(mDeferredStartupHandler);
+        mCoordinator.scheduleInAppUpdateDeferredStartup();
+        verify(mDeferredStartupHandler, never()).addDeferredTask(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testInAppUpdate_scheduleAfterDestroy_doesNotQueueTask() {
+        // Covers a coordinator that is destroyed before the startup check was ever scheduled. Its
+        // CallbackController is destroyed by then and asserts if asked to wrap a new task.
+        mCoordinator.onDestroy();
+
+        mCoordinator.scheduleInAppUpdateDeferredStartup();
+        verify(mDeferredStartupHandler, never()).addDeferredTask(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testInAppUpdate_scheduleWhenFinishing_doesNotQueueTask() {
+        mActivity.finish();
+
+        mCoordinator.scheduleInAppUpdateDeferredStartup();
+        verify(mDeferredStartupHandler, never()).addDeferredTask(any());
     }
 
     @Test

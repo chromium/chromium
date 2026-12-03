@@ -2216,21 +2216,31 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
 
     @VisibleForTesting
     void scheduleInAppUpdateDeferredStartup() {
+        // A finishing or destroyed activity has no use for a startup update check. Once this
+        // coordinator is destroyed, mCallbackController can also no longer wrap a new task.
+        if (mActivity == null || mActivity.isFinishing() || mActivity.isDestroyed()) return;
         if (!ChromeFeatureList.isEnabled(ChromeFeatureList.IN_APP_UPDATE_FLOW)) return;
         if (mInAppUpdateStartupCheckScheduled) return;
         mInAppUpdateStartupCheckScheduled = true;
+        // DeferredStartupHandler keeps its tasks in a static queue that is only drained once an
+        // activity reaches deferred startup. The task is cancelable so that the queue does not
+        // keep this coordinator, and through it the activity, alive if the activity is destroyed
+        // before then.
         DeferredStartupHandler.getInstance()
                 .addDeferredTask(
-                        () -> {
-                            InAppUpdateRestartScheduler.getInstance().start();
-                            InAppUpdateController controller = getOrCreateInAppUpdateController();
-                            if (controller != null) {
-                                Log.i(
-                                        InAppUpdateController.TAG,
-                                        "TabbedRootUiCoordinator: initiating in-app update check");
-                                controller.checkAndStartUpdateFlow();
-                            }
-                        });
+                        mCallbackController.makeCancelable(
+                                () -> {
+                                    InAppUpdateRestartScheduler.getInstance().start();
+                                    InAppUpdateController controller =
+                                            getOrCreateInAppUpdateController();
+                                    if (controller != null) {
+                                        Log.i(
+                                                InAppUpdateController.TAG,
+                                                "TabbedRootUiCoordinator: initiating in-app update"
+                                                        + " check");
+                                        controller.checkAndStartUpdateFlow();
+                                    }
+                                }));
     }
 
     private void initUndoGroupSnackbarController() {
