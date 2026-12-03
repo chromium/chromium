@@ -47,6 +47,11 @@
 #include "ui/ozone/public/ozone_switches.h"
 #endif
 
+#if BUILDFLAG(IS_WIN)
+#include "third_party/blink/public/common/chrome_debug_urls.h"
+#include "third_party/blink/public/common/switches.h"
+#endif
+
 namespace content {
 
 // Disabled on official builds because symbolization in sandboxes processes
@@ -92,6 +97,19 @@ IN_PROC_BROWSER_TEST_F(ContentBrowserTest, MANUAL_RendererCrash) {
   EXPECT_FALSE(renderer_shutdown_observer.did_exit_normally());
 }
 
+#if BUILDFLAG(IS_WIN)
+IN_PROC_BROWSER_TEST_F(ContentBrowserTest, MANUAL_RendererBlinkWorkerOom) {
+  content::RenderProcessHostWatcher renderer_shutdown_observer(
+      shell()->web_contents()->GetPrimaryMainFrame()->GetProcess(),
+      content::RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+
+  shell()->LoadURL(GURL(blink::kChromeUIBlinkWorkerOOMURL));
+  renderer_shutdown_observer.Wait();
+
+  EXPECT_FALSE(renderer_shutdown_observer.did_exit_normally());
+}
+#endif  // BUILDFLAG(IS_WIN)
+
 // Non-Windows sanitizer builds do not symbolize stack traces internally, so use
 // this macro to avoid looking for symbols from the stack trace.
 #if !BUILDFLAG(IS_WIN) &&                                     \
@@ -127,6 +145,13 @@ IN_PROC_BROWSER_TEST_F(ContentBrowserTest, MAYBE_RendererCrashCallStack) {
   new_test.AppendSwitch(sandbox::policy::switches::kNoSandbox);
 #endif
 
+#if BUILDFLAG(IS_WIN)
+  // This test specifically verifies that renderer crash stack traces are
+  // printed to stderr, so opt out of debug URL stack trace suppression.
+  new_test.AppendSwitchASCII(blink::switches::kSuppressDebugUrlStackTraces,
+                             "0");
+#endif
+
   std::string output;
   base::GetAppOutputAndError(new_test, &output);
 
@@ -145,6 +170,64 @@ IN_PROC_BROWSER_TEST_F(ContentBrowserTest, MAYBE_RendererCrashCallStack) {
                  << output;
   }
 }
+
+#if BUILDFLAG(IS_WIN)
+// Verifies that intentional renderer crashes triggered via chrome://crash
+// suppress expensive in-process stack trace symbolization by default in
+// browser tests on Windows.
+IN_PROC_BROWSER_TEST_F(ContentBrowserTest,
+                       RendererCrashCallStackSuppressedByDefault) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+
+  base::CommandLine new_test = CreateCommandLine();
+  new_test.AppendSwitchASCII(base::kGTestFilterFlag,
+                             "ContentBrowserTest.MANUAL_RendererCrash");
+  new_test.AppendSwitch(switches::kRunManualTestsFlag);
+  new_test.AppendSwitch(switches::kSingleProcessTests);
+  new_test.AppendSwitchASCII(switches::kEnableLogging, "stderr");
+
+  std::string output;
+  base::GetAppOutputAndError(new_test, &output);
+
+  EXPECT_TRUE(output.contains(
+      "Stack trace suppressed for intentional debug URL crash; retry with "
+      "--suppress-debug-url-stack-traces=0 to enable."))
+      << "Output was:\n"
+      << output;
+  EXPECT_FALSE(
+      output.contains("blink::LocalFrameMojoHandler::HandleRendererDebugURL"))
+      << "Unexpected symbolized stack trace in output:\n"
+      << output;
+}
+
+// Verifies that async worker-thread debug URL crashes handled directly in
+// LocalFrameMojoHandler::HandleRendererDebugURL() (chrome://blink-oom/worker/)
+// also suppress in-process stack trace symbolization by default on Windows.
+IN_PROC_BROWSER_TEST_F(ContentBrowserTest,
+                       RendererBlinkWorkerOomCallStackSuppressedByDefault) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+
+  base::CommandLine new_test = CreateCommandLine();
+  new_test.AppendSwitchASCII(
+      base::kGTestFilterFlag,
+      "ContentBrowserTest.MANUAL_RendererBlinkWorkerOom");
+  new_test.AppendSwitch(switches::kRunManualTestsFlag);
+  new_test.AppendSwitch(switches::kSingleProcessTests);
+  new_test.AppendSwitchASCII(switches::kEnableLogging, "stderr");
+
+  std::string output;
+  base::GetAppOutputAndError(new_test, &output);
+
+  EXPECT_TRUE(output.contains(
+      "Stack trace suppressed for intentional debug URL crash; retry with "
+      "--suppress-debug-url-stack-traces=0 to enable."))
+      << "Output was:\n"
+      << output;
+  EXPECT_FALSE(output.contains("SimulateBlinkWorkerOOM"))
+      << "Unexpected symbolized stack trace in output:\n"
+      << output;
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 #ifdef __clang__
 // Don't optimize this out of stack traces in ThinLTO builds.
