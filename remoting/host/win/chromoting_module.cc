@@ -205,11 +205,15 @@ bool ChromotingModule::Run() {
   return true;
 }
 
-// RdpClient entry point.
-int RdpDesktopSessionMain() {
+bool LowerRdpProcessIntegrityLevel() {
   // Lower the integrity level to medium, which is the lowest level at which
   // the RDP ActiveX control can run.
-  if (!LowerProcessIntegrityLevel(SECURITY_MANDATORY_MEDIUM_RID)) {
+  return LowerProcessIntegrityLevel(SECURITY_MANDATORY_MEDIUM_RID);
+}
+
+// RdpClient entry point.
+int RdpDesktopSessionMain() {
+  if (!LowerRdpProcessIntegrityLevel()) {
     return kInitializationFailed;
   }
 

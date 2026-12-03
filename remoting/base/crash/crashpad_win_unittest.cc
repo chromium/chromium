@@ -816,4 +816,78 @@ TEST(CrashpadWinTest, EndToEndClientCrashAndUploadViaRegistryOverride) {
 #endif  // defined(ADDRESS_SANITIZER)
 }
 
+TEST(CrashpadWinTest, LocalServiceCrashpadDirectorySddl) {
+  auto sd = base::win::SecurityDescriptor::FromSddl(
+      kLocalServiceCrashpadDirectorySddl);
+  ASSERT_TRUE(sd.has_value());
+  EXPECT_TRUE(sd->dacl_protected());
+  ASSERT_TRUE(sd->dacl().has_value());
+
+  const std::vector<AllowedAceInfo> aces = GetAllowedAces(*sd->dacl());
+  EXPECT_EQ(aces.size(), 3u);
+  constexpr BYTE kOiciFlags = OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE;
+  for (base::win::WellKnownSid well_known_sid :
+       {base::win::WellKnownSid::kLocalService,
+        base::win::WellKnownSid::kLocalSystem,
+        base::win::WellKnownSid::kBuiltinAdministrators}) {
+    auto mask =
+        FindAllowedMaskForSid(aces, base::win::Sid(well_known_sid), kOiciFlags);
+    ASSERT_TRUE(mask.has_value());
+    EXPECT_EQ(*mask, static_cast<ACCESS_MASK>(FILE_ALL_ACCESS));
+  }
+
+  auto label_sddl = sd->ToSddl(LABEL_SECURITY_INFORMATION);
+  ASSERT_TRUE(label_sddl.has_value());
+  EXPECT_NE(label_sddl->find(L"(ML;OICI;NWNR;;;ME)"), std::wstring::npos)
+      << *label_sddl;
+
+  // Verify the inheritable Medium-IL NO_READ_UP | NO_WRITE_UP mandatory label
+  // can be applied to an existing directory at Medium IL and propagates to
+  // child files.
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath crashpad_dir = temp_dir.GetPath().Append(L"crashpad");
+  ASSERT_TRUE(base::CreateDirectory(crashpad_dir));
+  ASSERT_TRUE(sd->WriteToFile(crashpad_dir, LABEL_SECURITY_INFORMATION));
+
+  const base::FilePath dump_file = crashpad_dir.Append(L"test.dmp");
+  ASSERT_TRUE(base::WriteFile(dump_file, "minidump"));
+
+  auto child_sd = base::win::SecurityDescriptor::FromFile(
+      dump_file, LABEL_SECURITY_INFORMATION);
+  ASSERT_TRUE(child_sd.has_value());
+  auto child_label = child_sd->ToSddl(LABEL_SECURITY_INFORMATION);
+  ASSERT_TRUE(child_label.has_value());
+  EXPECT_NE(child_label->find(L"NWNR;;;ME)"), std::wstring::npos)
+      << *child_label;
+
+  // Also exercise the fresh-directory CreateDirectoryW(&sa) + ToSelfRelative()
+  // path using a label-only SD (omitting the LocalService-only DACL so the
+  // test runner can create and clean up child files).
+  auto label_only_sd =
+      base::win::SecurityDescriptor::FromSddl(L"S:(ML;OICI;NWNR;;;ME)");
+  ASSERT_TRUE(label_only_sd.has_value());
+  auto self_relative_sd = label_only_sd->ToSelfRelative();
+  ASSERT_TRUE(self_relative_sd.has_value());
+
+  const base::FilePath fresh_dir = temp_dir.GetPath().Append(L"fresh_crashpad");
+  SECURITY_ATTRIBUTES sa = {
+      .nLength = sizeof(sa),
+      .lpSecurityDescriptor = self_relative_sd->get(),
+      .bInheritHandle = FALSE,
+  };
+  ASSERT_TRUE(::CreateDirectoryW(fresh_dir.value().c_str(), &sa));
+
+  const base::FilePath fresh_dump = fresh_dir.Append(L"test.dmp");
+  ASSERT_TRUE(base::WriteFile(fresh_dump, "minidump"));
+
+  auto fresh_child_sd = base::win::SecurityDescriptor::FromFile(
+      fresh_dump, LABEL_SECURITY_INFORMATION);
+  ASSERT_TRUE(fresh_child_sd.has_value());
+  auto fresh_child_label = fresh_child_sd->ToSddl(LABEL_SECURITY_INFORMATION);
+  ASSERT_TRUE(fresh_child_label.has_value());
+  EXPECT_NE(fresh_child_label->find(L"NWNR;;;ME)"), std::wstring::npos)
+      << *fresh_child_label;
+}
+
 }  // namespace remoting

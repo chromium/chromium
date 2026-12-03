@@ -41,6 +41,15 @@ inline constexpr const wchar_t* kCrashpadRegistryKeyPath =
 inline constexpr wchar_t kCrashpadUploadUrlValue[] = L"UploadUrl";
 inline constexpr wchar_t kCrashpadDisableRateLimitValue[] = L"DisableRateLimit";
 
+// SDDL applied to LocalService's Crashpad database directory: protected DACL
+// granting Full Control only to LocalService, LocalSystem, and Administrators,
+// plus an inheritable Medium-IL NO_READ_UP | NO_WRITE_UP mandatory label so
+// Low-IL LocalService workers (e.g. remoting_network.exe) cannot read or modify
+// minidumps written by Medium-IL LocalService processes (remoting_curtain.exe).
+inline constexpr wchar_t kLocalServiceCrashpadDirectorySddl[] =
+    L"D:P(A;OICI;FA;;;LS)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+    L"S:(ML;OICI;NWNR;;;ME)";
+
 class CrashpadWin : CrashpadDatabaseManager::Logger {
  public:
   struct RegistryConfig {

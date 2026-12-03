@@ -31,6 +31,9 @@ inline constexpr size_t kMaxCrashpadUploadUrlChars = 1023;
 #if BUILDFLAG(IS_WIN)
 // Returns true if the current process token's user SID is LocalSystem.
 bool IsCurrentProcessLocalSystem();
+
+// Returns true if the current process token's user SID is LocalService.
+bool IsCurrentProcessLocalService();
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_LINUX)

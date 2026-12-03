@@ -89,6 +89,13 @@ bool IsCurrentProcessLocalSystem() {
   return token.has_value() &&
          token->User() == base::win::Sid(base::win::WellKnownSid::kLocalSystem);
 }
+
+bool IsCurrentProcessLocalService() {
+  auto token = base::win::AccessToken::FromCurrentProcess();
+  return token.has_value() &&
+         token->User() ==
+             base::win::Sid(base::win::WellKnownSid::kLocalService);
+}
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_LINUX)

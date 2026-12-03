@@ -25,6 +25,7 @@
 #include "base/no_destructor.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/path_service.h"
+#include "base/strings/cstring_view.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "base/win/access_control_list.h"
@@ -88,30 +89,30 @@ class ScopedClearStdIoHandles {
   const HANDLE std_output_;
 };
 
-bool SetupSystemCrashpadDirectory(const base::FilePath& database_path) {
+constexpr wchar_t kSystemCrashpadDirectorySddl[] =
+    L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+
+bool SetupHardenedCrashpadDirectory(const base::FilePath& database_path,
+                                    base::wcstring_view sddl,
+                                    SECURITY_INFORMATION security_info,
+                                    const char* description) {
   CHECK(!database_path.empty());
   if (!base::CreateDirectory(database_path.DirName())) {
-    LOG(ERROR) << "Failed to create parent directory for system Crashpad "
-                  "database: "
-               << database_path.DirName();
+    LOG(ERROR) << "Failed to create parent directory for " << description
+               << " Crashpad database: " << database_path.DirName();
     return false;
   }
 
-  // Restrict the system Crashpad database directory (under DIR_ASSETS) to
-  // LocalSystem and Administrators with a protected DACL so crash dumps do not
-  // inherit Read & Execute permissions granted to Users or ALL APPLICATION
-  // PACKAGES on the parent installation directory.
-  auto sd = base::win::SecurityDescriptor::FromSddl(
-      L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)");
+  auto sd = base::win::SecurityDescriptor::FromSddl(sddl);
   if (!sd.has_value()) {
-    PLOG(ERROR) << "Failed to parse SDDL for system Crashpad database "
-                   "directory";
+    PLOG(ERROR) << "Failed to parse SDDL for " << description
+                << " Crashpad database directory";
     return false;
   }
   auto self_relative_sd = sd->ToSelfRelative();
   if (!self_relative_sd.has_value()) {
     PLOG(ERROR) << "Failed to create self-relative security descriptor for "
-                   "system Crashpad database directory";
+                << description << " Crashpad database directory";
     return false;
   }
 
@@ -124,32 +125,47 @@ bool SetupSystemCrashpadDirectory(const base::FilePath& database_path) {
     return true;
   }
   if (::GetLastError() != ERROR_ALREADY_EXISTS) {
-    PLOG(ERROR) << "Failed to create system Crashpad database directory: "
-                << database_path;
+    PLOG(ERROR) << "Failed to create " << description
+                << " Crashpad database directory: " << database_path;
     return false;
   }
 
   // Harden pre-existing directories on upgrade.
   const DWORD attributes = ::GetFileAttributesW(database_path.value().c_str());
   if (attributes == INVALID_FILE_ATTRIBUTES) {
-    PLOG(ERROR) << "Failed to query attributes of existing system Crashpad "
-                   "database path: "
-                << database_path;
+    PLOG(ERROR) << "Failed to query attributes of existing " << description
+                << " Crashpad database path: " << database_path;
     return false;
   }
   if (!(attributes & FILE_ATTRIBUTE_DIRECTORY) ||
       (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
-    LOG(ERROR) << "Existing system Crashpad database path is not a regular "
-                  "directory: "
+    LOG(ERROR) << "Existing " << description
+               << " Crashpad database path is not a regular directory: "
                << database_path;
     return false;
   }
-  if (!sd->WriteToFile(database_path, DACL_SECURITY_INFORMATION)) {
-    PLOG(ERROR) << "Failed to set DACL on system Crashpad database directory: "
-                << database_path;
+  if (!sd->WriteToFile(database_path, security_info)) {
+    PLOG(ERROR) << "Failed to set security descriptor on " << description
+                << " Crashpad database directory: " << database_path;
     return false;
   }
   return true;
+}
+
+bool SetupSystemCrashpadDirectory(const base::FilePath& database_path) {
+  // Restrict the system Crashpad database directory (under DIR_ASSETS) to
+  // LocalSystem and Administrators with a protected DACL so crash dumps do not
+  // inherit Read & Execute permissions granted to Users or ALL APPLICATION
+  // PACKAGES on the parent installation directory.
+  return SetupHardenedCrashpadDirectory(database_path,
+                                        kSystemCrashpadDirectorySddl,
+                                        DACL_SECURITY_INFORMATION, "system");
+}
+
+bool SetupLocalServiceCrashpadDirectory(const base::FilePath& database_path) {
+  return SetupHardenedCrashpadDirectory(
+      database_path, kLocalServiceCrashpadDirectorySddl,
+      DACL_SECURITY_INFORMATION | LABEL_SECURITY_INFORMATION, "LocalService");
 }
 
 bool GrantLocalServiceAccessToHandlerPipe(
@@ -259,6 +275,10 @@ bool CrashpadWin::Initialize() {
 
   const bool is_system = IsCurrentProcessLocalSystem();
   if (is_system && !SetupSystemCrashpadDirectory(database_path)) {
+    return false;
+  }
+  if (!is_system && IsCurrentProcessLocalService() &&
+      !SetupLocalServiceCrashpadDirectory(database_path)) {
     return false;
   }
 
