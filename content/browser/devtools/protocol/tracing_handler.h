@@ -91,7 +91,7 @@ class TracingHandler : public DevToolsDomainHandler,
 
   void OnTraceDataCollected(std::unique_ptr<std::string> trace_fragment);
   void OnTraceComplete();
-  void OnTraceToStreamComplete(const std::string& stream_handle);
+  CONTENT_EXPORT void OnTraceToStreamComplete(std::string stream_handle);
 
   // Protocol methods.
   void Start(std::optional<std::string> categories,

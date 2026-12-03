@@ -849,7 +849,7 @@ std::string TracingHandler::UpdateTraceDataBuffer(
   return complete_str;
 }
 
-void TracingHandler::OnTraceToStreamComplete(const std::string& stream_handle) {
+void TracingHandler::OnTraceToStreamComplete(std::string stream_handle) {
   bool data_loss = session_->HasDataLossOccurred();
   process_set_monitor_.reset();
   session_.reset();
