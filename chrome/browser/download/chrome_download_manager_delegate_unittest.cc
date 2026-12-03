@@ -540,7 +540,7 @@ void ChromeDownloadManagerDelegateTest::VerifyMixedContentExtensionOverride(
   base::test::ScopedFeatureList feature_list;
 
   feature_list.InitAndEnableFeatureWithParameters(
-      features::kTreatUnsafeDownloadsAsActive, parameters);
+      download::features::kTreatUnsafeDownloadsAsActive, parameters);
 
   download::DownloadTargetInfo target_info =
       DetermineDownloadTarget(download_item);
@@ -969,7 +969,8 @@ TEST_F(ChromeDownloadManagerDelegateTest,
                                              kSecureOrigin, kRedirectUrl);
   base::test::ScopedFeatureList feature_list;
 
-  feature_list.InitAndEnableFeature(features::kTreatUnsafeDownloadsAsActive);
+  feature_list.InitAndEnableFeature(
+      download::features::kTreatUnsafeDownloadsAsActive);
   download::DownloadTargetInfo target_info =
       DetermineDownloadTarget(download_item.get());
   EXPECT_EQ(download::DOWNLOAD_INTERRUPT_REASON_NONE,
@@ -983,7 +984,8 @@ TEST_F(ChromeDownloadManagerDelegateTest, BlockedAsActiveContent_HttpPageOk) {
   const auto kInsecureOrigin = Origin::Create(GURL("http://example.org"));
 
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kTreatUnsafeDownloadsAsActive);
+  feature_list.InitAndEnableFeature(
+      download::features::kTreatUnsafeDownloadsAsActive);
 
   // Blocking shouldn't occur if the target is secure.
   {
@@ -1030,7 +1032,8 @@ TEST_F(ChromeDownloadManagerDelegateTest,
   ON_CALL(*download_item, GetDownloadSource())
       .WillByDefault(Return(download::DownloadSource::CONTEXT_MENU));
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kTreatUnsafeDownloadsAsActive);
+  feature_list.InitAndEnableFeature(
+      download::features::kTreatUnsafeDownloadsAsActive);
 
   download::DownloadTargetInfo target_info =
       DetermineDownloadTarget(download_item.get());
@@ -1057,7 +1060,8 @@ TEST_F(ChromeDownloadManagerDelegateTest, BlockedAsActiveContent_HttpChain) {
                                              kSecureOrigin, kRedirectUrl);
   base::test::ScopedFeatureList feature_list;
 
-  feature_list.InitAndEnableFeature(features::kTreatUnsafeDownloadsAsActive);
+  feature_list.InitAndEnableFeature(
+      download::features::kTreatUnsafeDownloadsAsActive);
   download::DownloadTargetInfo target_info =
       DetermineDownloadTarget(download_item.get());
 
@@ -1130,7 +1134,8 @@ TEST_F(ChromeDownloadManagerDelegateTest,
       PrepareDownloadItemForInsecureBlocking(kFinalUrl, kInitiator,
                                              kRedirectUrl);
 
-  feature_list.InitAndEnableFeature(features::kTreatUnsafeDownloadsAsActive);
+  feature_list.InitAndEnableFeature(
+      download::features::kTreatUnsafeDownloadsAsActive);
 
 #if BUILDFLAG(ENABLE_PLUGINS)
   // DownloadTargetDeterminer looks for plugin handlers if there's an
@@ -1158,7 +1163,8 @@ TEST_F(ChromeDownloadManagerDelegateTest, BlockedAsActiveContent_Localhost) {
       PrepareDownloadItemForInsecureBlocking(kFinalUrl, kInitiator,
                                              kRedirectUrl);
 
-  feature_list.InitAndEnableFeature(features::kTreatUnsafeDownloadsAsActive);
+  feature_list.InitAndEnableFeature(
+      download::features::kTreatUnsafeDownloadsAsActive);
 
 #if BUILDFLAG(ENABLE_PLUGINS)
   // DownloadTargetDeterminer looks for plugin handlers if there's an
@@ -1187,7 +1193,8 @@ TEST_F(ChromeDownloadManagerDelegateTest,
       PrepareDownloadItemForInsecureBlocking(kFinalUrl, kInitiator,
                                              kRedirectUrl);
 
-  feature_list.InitAndEnableFeature(features::kTreatUnsafeDownloadsAsActive);
+  feature_list.InitAndEnableFeature(
+      download::features::kTreatUnsafeDownloadsAsActive);
 
 #if BUILDFLAG(ENABLE_PLUGINS)
   // DownloadTargetDeterminer looks for plugin handlers if there's an
@@ -1217,7 +1224,8 @@ TEST_F(ChromeDownloadManagerDelegateTest,
       PrepareDownloadItemForInsecureBlocking(kFinalUrl, kSecureOrigin,
                                              kRedirectUrl);
 
-  feature_list.InitAndEnableFeature(features::kTreatUnsafeDownloadsAsActive);
+  feature_list.InitAndEnableFeature(
+      download::features::kTreatUnsafeDownloadsAsActive);
 
 #if BUILDFLAG(ENABLE_PLUGINS)
   // DownloadTargetDeterminer looks for plugin handlers if there's an

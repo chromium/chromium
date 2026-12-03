@@ -7,4 +7,6 @@ include_rules = [
   "+base",
   "+net",
   "+services/network/public/cpp/shared_url_loader_factory.h",
+  "+third_party/blink/public/mojom/devtools/console_message.mojom.h",
+  "+ui/base/page_transition_types.h",
 ]

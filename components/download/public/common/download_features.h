@@ -125,6 +125,10 @@ COMPONENTS_DOWNLOAD_EXPORT BASE_DECLARE_FEATURE(
 
 // Whether to preserve the HTTP Last-Modified timestamp on downloaded files.
 COMPONENTS_DOWNLOAD_EXPORT BASE_DECLARE_FEATURE(kPreserveDownloadLastModified);
+
+// Disable downloads of unsafe file types over insecure transports if initiated
+// from a secure page. As of M89, mixed downloads are blocked on all platforms.
+COMPONENTS_DOWNLOAD_EXPORT BASE_DECLARE_FEATURE(kTreatUnsafeDownloadsAsActive);
 }  // namespace features
 
 }  // namespace download

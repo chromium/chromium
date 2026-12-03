@@ -13,17 +13,26 @@ source_set("public") {
     "all_download_item_notifier.h",
     "download_navigation_observer.cc",
     "download_navigation_observer.h",
+    "insecure_download_blocking.cc",
+    "insecure_download_blocking.h",
   ]
 
   if (is_android) {
     sources += [ "context_menu_download.h" ]
   }
 
-  public_deps = [ "//base" ]
+  public_deps = [
+    "//base",
+    "//components/download/public/common:public",
+    "//url",
+  ]
 
   deps = [
     "//components/download/public/background_service:public",
     "//content/public/browser",
+    "//content/public/common",
+    "//net",
+    "//ui/base",
   ]
 }
 

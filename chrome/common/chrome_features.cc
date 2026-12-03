@@ -1801,10 +1801,6 @@ BASE_FEATURE(kProcessPerSiteForDSE,
 BASE_FEATURE(kSystemProxyResolver, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-// Disable downloads of unsafe file types over insecure transports if initiated
-// from a secure page. As of M89, mixed downloads are blocked on all platforms.
-BASE_FEATURE(kTreatUnsafeDownloadsAsActive, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // TrustSafetySentimentSurvey
 #if !BUILDFLAG(IS_ANDROID)
 // Enables surveying of users of Trust & Safety features with HaTS.
