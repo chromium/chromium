@@ -25,6 +25,7 @@
 #include "components/enterprise/buildflags/buildflags.h"
 #include "components/enterprise/connectors/core/common.h"
 #include "components/enterprise/connectors/core/connectors_prefs.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -48,8 +49,8 @@ namespace {
 constexpr AnalysisConnector kAllAnalysisConnectors[] = {
     AnalysisConnector::FILE_DOWNLOADED,
     AnalysisConnector::FILE_ATTACHED,
-#if !BUILDFLAG(IS_ANDROID)
     AnalysisConnector::BULK_DATA_ENTRY,
+#if !BUILDFLAG(IS_ANDROID)
     AnalysisConnector::PRINT,
 #endif  // !BUILDFLAG(IS_ANDROID)
 };
@@ -102,6 +103,9 @@ class ConnectorsManagerTest : public testing::Test {
  public:
   ConnectorsManagerTest()
       : profile_manager_(TestingBrowserProcess::GetGlobal()) {
+#if BUILDFLAG(IS_ANDROID)
+    scoped_feature_list_.InitAndEnableFeature(kEnableBulkDataEntryAndroid);
+#endif
     EXPECT_TRUE(profile_manager_.SetUp());
     profile_ = profile_manager_.CreateTestingProfile("test-user");
   }

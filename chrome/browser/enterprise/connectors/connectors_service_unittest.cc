@@ -38,6 +38,18 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "base/files/file_path.h"
+#include "base/task/sequenced_task_runner.h"
+#include "components/enterprise/connectors/core/features.h"
+#include "components/policy/core/common/cloud/cloud_external_data_manager.h"
+#include "components/policy/core/common/cloud/cloud_policy_constants.h"
+#include "components/policy/core/common/cloud/machine_level_user_cloud_policy_manager.h"
+#include "components/policy/core/common/cloud/machine_level_user_cloud_policy_store.h"
+#include "components/policy/proto/device_management_backend.pb.h"
+#include "services/network/test/test_network_connection_tracker.h"
+#endif
+
 #if BUILDFLAG(IS_CHROMEOS)
 #include "base/strings/strcat.h"
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
@@ -378,6 +390,72 @@ TEST_F(ConnectorsServiceTest, RealtimeURLCheck) {
                    ->GetRealTimeUrlCheckIdentifier();
   EXPECT_TRUE(identifier.empty());
 }
+
+#if BUILDFLAG(IS_ANDROID)
+class ConnectorsServiceDomainAndroidTest
+    : public ConnectorsServiceTestBase,
+      public testing::WithParamInterface<bool> {
+ public:
+  ConnectorsServiceDomainAndroidTest()
+      : ConnectorsServiceTestBase("test-user") {
+    scoped_feature_list_.InitWithFeatureState(kEnableBulkDataEntryAndroid,
+                                              GetParam());
+  }
+
+  void SetUp() override {
+    ConnectorsServiceTestBase::SetUp();
+
+    auto policy_data = std::make_unique<enterprise_management::PolicyData>();
+    policy_data->set_username("admin@example.com");
+
+    auto machine_store =
+        std::make_unique<policy::MachineLevelUserCloudPolicyStore>(
+            policy::DMToken::CreateValidToken(kFakeDmToken), std::string(),
+            base::FilePath(), base::FilePath(), base::FilePath(),
+            base::FilePath(),
+            policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+            scoped_refptr<base::SequencedTaskRunner>());
+    machine_store->set_policy_data_for_testing(std::move(policy_data));
+
+    machine_policy_manager_ =
+        std::make_unique<policy::MachineLevelUserCloudPolicyManager>(
+            std::move(machine_store), /*extension_install_store=*/nullptr,
+            /*external_data_manager=*/nullptr, /*policy_dir=*/base::FilePath(),
+            scoped_refptr<base::SequencedTaskRunner>(),
+            network::TestNetworkConnectionTracker::CreateGetter());
+    TestingBrowserProcess::GetGlobal()
+        ->browser_policy_connector()
+        ->SetMachineLevelUserCloudPolicyManagerForTesting(
+            machine_policy_manager_.get());
+  }
+
+  void TearDown() override {
+    TestingBrowserProcess::GetGlobal()
+        ->browser_policy_connector()
+        ->SetMachineLevelUserCloudPolicyManagerForTesting(nullptr);
+    machine_policy_manager_.reset();
+    ConnectorsServiceTestBase::TearDown();
+  }
+
+ private:
+  std::unique_ptr<policy::MachineLevelUserCloudPolicyManager>
+      machine_policy_manager_;
+};
+
+TEST_P(ConnectorsServiceDomainAndroidTest, BulkDataEntryManagementDomain) {
+  test::SetAnalysisConnector(profile_->GetPrefs(), BULK_DATA_ENTRY,
+                             R"({
+                               "service_provider": "google",
+                               "enable": [{"url_list": ["*"], "tags": ["dlp"]}]
+                             })",
+                             /*machine_scope=*/true);
+
+  auto* service = ConnectorsServiceFactory::GetForBrowserContext(profile_);
+  EXPECT_EQ(GetParam() ? "example.com" : "", service->GetManagementDomain());
+}
+
+INSTANTIATE_TEST_SUITE_P(, ConnectorsServiceDomainAndroidTest, testing::Bool());
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 class ConnectorsServiceExemptURLsTest

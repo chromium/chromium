@@ -6,6 +6,7 @@
 
 #include "base/containers/map_util.h"
 #include "base/feature_list.h"
+#include "build/build_config.h"
 #include "components/enterprise/connectors/core/connectors_prefs.h"
 #include "components/enterprise/connectors/core/features.h"
 #include "components/enterprise/connectors/core/network_request_service_settings.h"
@@ -243,6 +244,15 @@ void ConnectorsManagerBase::CacheAnalysisConnectorPolicy(
   DCHECK(pref);
 
   const base::ListValue& policy_value = prefs()->GetList(pref);
+
+#if BUILDFLAG(IS_ANDROID)
+  if (connector == AnalysisConnector::BULK_DATA_ENTRY &&
+      !policy_value.empty() &&
+      !base::FeatureList::IsEnabled(kEnableBulkDataEntryAndroid)) {
+    return;
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
+
   for (const base::Value& service_settings : policy_value) {
     if (connector == AnalysisConnector::NETWORK_REQUEST) {
 #if BUILDFLAG(IS_IOS)
@@ -271,9 +281,9 @@ void ConnectorsManagerBase::StartObservingPrefs(PrefService* pref_service) {
   StartObservingAnalysisPref(AnalysisConnector::FILE_DOWNLOADED);
 #if !BUILDFLAG(IS_IOS)
   StartObservingAnalysisPref(AnalysisConnector::FILE_ATTACHED);
+  StartObservingAnalysisPref(AnalysisConnector::BULK_DATA_ENTRY);
 #endif  // !BUILDFLAG(IS_IOS)
 #if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
-  StartObservingAnalysisPref(AnalysisConnector::BULK_DATA_ENTRY);
   StartObservingAnalysisPref(AnalysisConnector::PRINT);
   StartObservingAnalysisPref(AnalysisConnector::DATA_COPIED);
 #endif

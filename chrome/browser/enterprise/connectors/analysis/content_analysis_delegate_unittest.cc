@@ -178,17 +178,20 @@ class ScopedSetDMToken {
 class BaseTest : public testing::Test {
  public:
   BaseTest() : profile_manager_(TestingBrowserProcess::GetGlobal()) {
-    EXPECT_TRUE(profile_manager_.SetUp());
-    profile_ = profile_manager_.CreateTestingProfile("test-user");
-    ContentAnalysisDelegate::DisableUIForTesting();
     scoped_feature_list_.InitWithFeatures(
         /*enabled_features=*/
         {
             safe_browsing::kEnhancedFieldsForSecOps,
             kEnterpriseIframeDlpRulesSupport,
             kDlpScanPastedImages,
+#if BUILDFLAG(IS_ANDROID)
+            kEnableBulkDataEntryAndroid,
+#endif
         },
         /*disabled_features=*/{});
+    EXPECT_TRUE(profile_manager_.SetUp());
+    profile_ = profile_manager_.CreateTestingProfile("test-user");
+    ContentAnalysisDelegate::DisableUIForTesting();
   }
 
   void ScanUpload(
