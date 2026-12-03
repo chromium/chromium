@@ -12,6 +12,7 @@
 
 #import "base/memory/weak_ptr.h"
 #import "components/autofill/core/browser/field_types.h"
+#import "components/autofill/core/browser/foundations/autofill_client.h"
 #import "components/autofill/core/browser/suggestions/suggestion.h"
 #import "components/autofill/core/browser/suggestions/suggestion_type.h"
 #import "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
@@ -59,6 +60,10 @@ struct FormSuggestionMetadata {
   // `AutofillSuggestionDelegate::DidAcceptSuggestion` even when suggestions
   // are reordered or filtered in the iOS keyboard accessory or bottom sheet UI.
   std::optional<size_t> popup_suggestion_index;
+
+  // Session ID from `AutofillSuggestionControllerIOS`, used to reject stale
+  // tapped chips from an earlier session.
+  std::optional<autofill::AutofillClient::SuggestionUiSessionId> ui_session_id;
 };
 
 // Enum class used to determine the feature for in-product help for the

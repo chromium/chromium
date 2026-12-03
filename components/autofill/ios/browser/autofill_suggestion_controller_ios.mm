@@ -7,6 +7,8 @@
 #import <algorithm>
 #import <utility>
 
+#import "base/check.h"
+#import "base/metrics/histogram_functions.h"
 #import "components/autofill/core/browser/metrics/autofill_metrics.h"
 #import "components/autofill/core/browser/suggestions/suggestion_type.h"
 #import "components/autofill/core/browser/ui/autofill_suggestion_delegate.h"
@@ -26,6 +28,14 @@ AutofillSuggestionControllerIOS::~AutofillSuggestionControllerIOS() {
   if (is_showing_) {
     Hide(SuggestionHidingReason::kViewDestroyed);
   }
+}
+
+void AutofillSuggestionControllerIOS::AddObserver(Observer* observer) {
+  observers_.AddObserver(observer);
+}
+
+void AutofillSuggestionControllerIOS::RemoveObserver(Observer* observer) {
+  observers_.RemoveObserver(observer);
 }
 
 AutofillSuggestionControllerIOS::UiSessionId
@@ -55,18 +65,49 @@ AutofillSuggestionControllerIOS::Show(
     }
   }
 
+  const std::vector<Suggestion> previous_suggestions = std::move(suggestions_);
   ui_session_id_ = session_id;
   delegate_ = delegate;
   form_id_ = form_id;
   field_id_ = field_id;
   is_showing_ = true;
 
-  SetSuggestionsAndNotifyDelegate(std::move(suggestions), trigger_source);
+  SetSuggestions(std::move(suggestions), trigger_source);
+
+  // Reset `shown_timer_` until `NotifyShown()` when target or suggestions
+  // change.
+  if (!is_same_session_target || suggestions_ != previous_suggestions) {
+    shown_timer_.reset();
+  }
+
+  if (delegate_) {
+    delegate_->OnSuggestionsShown(
+        suggestions_, AutofillSuggestionDelegate::SuggestionUiMetadata{});
+  }
+  if (!is_showing_) {
+    return session_id;
+  }
 
   AutofillMetrics::LogPopupInteraction(suggestions_filling_product_,
                                        /*popup_level=*/0,
                                        PopupInteraction::kPopupShown);
+
+  for (Observer& observer : observers_) {
+    observer.OnSuggestionsShown(this);
+  }
   return session_id;
+}
+
+void AutofillSuggestionControllerIOS::NotifyShown(UiSessionId session_id) {
+  if (!is_showing_ || session_id != ui_session_id_ ||
+      shown_timer_.has_value()) {
+    return;
+  }
+  shown_timer_.emplace();
+}
+
+void AutofillSuggestionControllerIOS::OnSurfaceHidden() {
+  shown_timer_.reset();
 }
 
 void AutofillSuggestionControllerIOS::UpdateSuggestions(
@@ -87,7 +128,19 @@ void AutofillSuggestionControllerIOS::UpdateSuggestions(
     Hide(SuggestionHidingReason::kNoSuggestions);
     return;
   }
-  SetSuggestionsAndNotifyDelegate(std::move(suggestions), trigger_source);
+  shown_timer_.reset();
+  // Re-notify `delegate_` so `AutofillManager` observers see async updates.
+  SetSuggestions(std::move(suggestions), trigger_source);
+  if (delegate_) {
+    delegate_->OnSuggestionsShown(
+        suggestions_, AutofillSuggestionDelegate::SuggestionUiMetadata{});
+  }
+  if (!is_showing_) {
+    return;
+  }
+  for (Observer& observer : observers_) {
+    observer.OnSuggestionsUpdated(this);
+  }
 }
 
 void AutofillSuggestionControllerIOS::Hide(SuggestionHidingReason reason) {
@@ -103,6 +156,7 @@ void AutofillSuggestionControllerIOS::Hide(SuggestionHidingReason reason) {
       suggestions_filling_product_, reason);
 
   is_showing_ = false;
+  shown_timer_.reset();
   ui_session_id_.reset();
   suggestions_.clear();
   suggestions_filling_product_ = FillingProduct::kNone;
@@ -110,6 +164,57 @@ void AutofillSuggestionControllerIOS::Hide(SuggestionHidingReason reason) {
   form_id_ = FormGlobalId();
   field_id_ = FieldGlobalId();
   delegate_.reset();
+
+  // Notified last so that observers read the already cleared state.
+  for (Observer& observer : observers_) {
+    observer.OnSuggestionsHidden(this, reason);
+  }
+}
+
+bool AutofillSuggestionControllerIOS::AcceptSuggestion(
+    int index,
+    AutofillMetrics::SuggestionAcceptedMethod accept_method) {
+  if (index < 0 || static_cast<size_t>(index) >= suggestions_.size()) {
+    return false;
+  }
+
+  if (!shown_timer_.has_value()) {
+    return false;
+  }
+
+  if (!disable_threshold_for_testing_ &&
+      shown_timer_->Elapsed() < kIgnoreEarlyClicksOnSuggestionsDuration) {
+    return false;
+  }
+
+  if (!suggestions_[index].IsAcceptable()) {
+    return false;
+  }
+
+  if (!delegate_) {
+    return false;
+  }
+
+  AutofillMetrics::LogPopupInteraction(suggestions_filling_product_,
+                                       /*popup_level=*/0,
+                                       PopupInteraction::kSuggestionAccepted);
+
+  base::UmaHistogramEnumeration("Autofill.SuggestionAccepted.Method",
+                                accept_method);
+
+  const FormGlobalId form_id = form_id_;
+  const FieldGlobalId target_field_id =
+      field_id_ != FieldGlobalId() ? field_id_ : delegate_->GetQueriedFieldId();
+  // Copy: `DidAcceptSuggestion()` can synchronously `UpdateSuggestions()` or
+  // `Hide()`, invalidating `suggestions_`.
+  const Suggestion suggestion = suggestions_[index];
+  delegate_->DidAcceptSuggestion(
+      suggestion,
+      AutofillSuggestionDelegate::SuggestionMetadata{
+          .multi_index = {static_cast<size_t>(index)},
+          .from_search_result = false},
+      form_id, target_field_id);
+  return true;
 }
 
 bool AutofillSuggestionControllerIOS::IsShowingForFrame(
@@ -138,17 +243,23 @@ AutofillSuggestionControllerIOS::GetDelegate() const {
   return delegate_;
 }
 
-void AutofillSuggestionControllerIOS::SetSuggestionsAndNotifyDelegate(
+void AutofillSuggestionControllerIOS::SetDisableThresholdForTesting(
+    bool disable) {
+  disable_threshold_for_testing_ = disable;
+}
+
+base::WeakPtr<AutofillSuggestionControllerIOS>
+AutofillSuggestionControllerIOS::GetWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
+}
+
+void AutofillSuggestionControllerIOS::SetSuggestions(
     std::vector<Suggestion> suggestions,
     AutofillSuggestionTriggerSource trigger_source) {
   suggestions_ = std::move(suggestions);
   OrderSuggestions();
   trigger_source_ = trigger_source;
   UpdateFillingProduct();
-  if (delegate_) {
-    delegate_->OnSuggestionsShown(
-        suggestions_, AutofillSuggestionDelegate::SuggestionUiMetadata{});
-  }
 }
 
 void AutofillSuggestionControllerIOS::UpdateFillingProduct() {
