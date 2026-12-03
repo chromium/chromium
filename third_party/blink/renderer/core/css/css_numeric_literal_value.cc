@@ -404,7 +404,7 @@ bool CSSNumericLiteralValue::Equals(const CSSNumericLiteralValue& other) const {
     case UnitType::kRlhs:
     case UnitType::kCaps:
     case UnitType::kRcaps:
-      return num_ == other.num_;
+      return EqualsPreservingZeroSign(num_, other.num_);
     case UnitType::kQuirkyEms:
     case UnitType::kIdent:
       return false;

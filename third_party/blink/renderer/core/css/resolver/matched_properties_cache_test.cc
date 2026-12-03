@@ -13,6 +13,9 @@
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/geometry/calculation_expression_node.h"
+#include "third_party/blink/renderer/platform/geometry/calculation_value.h"
+#include "third_party/blink/renderer/platform/geometry/length.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 
 namespace blink {
@@ -358,6 +361,79 @@ TEST_F(MatchedPropertiesCacheTest,
 
   histograms.ExpectUniqueSample("Blink.Style.MatchedPropertiesCache.BucketSize",
                                 1, 4);
+}
+
+TEST_F(MatchedPropertiesCacheTest, CalcSignedZeroNotEquated) {
+  TestCache cache(GetDocument());
+
+  const auto& style = InitialStyle();
+  const auto& parent = InitialStyle();
+
+  TestKey pos_key(
+      "line-height: calc(2px + clamp(-1px, 1em / (calc(0px * 1) / 1px), 1px))",
+      1, GetDocument());
+  TestKey neg_key(
+      "line-height: calc(2px + clamp(-1px, 1em / (calc(0px * -1) / 1px), 1px))",
+      1, GetDocument());
+
+  cache.Add(pos_key, style, parent);
+  EXPECT_TRUE(cache.Find(pos_key, style, parent));
+  EXPECT_FALSE(cache.Find(neg_key, style, parent));
+}
+
+TEST_F(MatchedPropertiesCacheTest, CalcValueSignedZeroNotEquated) {
+  auto* pos_num = MakeGarbageCollected<CalculationExpressionNumberNode>(0.0f);
+  auto* neg_num = MakeGarbageCollected<CalculationExpressionNumberNode>(-0.0f);
+  EXPECT_FALSE(pos_num->Equals(*neg_num));
+
+  auto* pos_px_node =
+      MakeGarbageCollected<CalculationExpressionPixelsAndPercentNode>(
+          PixelsAndPercent(0.0f, 10.0f, /*has_explicit_pixels=*/true,
+                           /*has_explicit_percent=*/true));
+  auto* neg_px_node =
+      MakeGarbageCollected<CalculationExpressionPixelsAndPercentNode>(
+          PixelsAndPercent(-0.0f, 10.0f, /*has_explicit_pixels=*/true,
+                           /*has_explicit_percent=*/true));
+  EXPECT_FALSE(pos_px_node->Equals(*neg_px_node));
+
+  auto* pos_pct_node =
+      MakeGarbageCollected<CalculationExpressionPixelsAndPercentNode>(
+          PixelsAndPercent(10.0f, 0.0f, /*has_explicit_pixels=*/true,
+                           /*has_explicit_percent=*/true));
+  auto* neg_pct_node =
+      MakeGarbageCollected<CalculationExpressionPixelsAndPercentNode>(
+          PixelsAndPercent(10.0f, -0.0f, /*has_explicit_pixels=*/true,
+                           /*has_explicit_percent=*/true));
+  EXPECT_FALSE(pos_pct_node->Equals(*neg_pct_node));
+
+  const auto* pos_val = CalculationValue::CreateSimplified(
+      pos_px_node, Length::ValueRange::kAll);
+  const auto* neg_val = CalculationValue::CreateSimplified(
+      neg_px_node, Length::ValueRange::kAll);
+  EXPECT_NE(*pos_val, *neg_val);
+
+  const auto* pos_pct_val = CalculationValue::CreateSimplified(
+      pos_pct_node, Length::ValueRange::kAll);
+  const auto* neg_pct_val = CalculationValue::CreateSimplified(
+      neg_pct_node, Length::ValueRange::kAll);
+  EXPECT_NE(*pos_pct_val, *neg_pct_val);
+
+  auto parent_builder_pos = CreateStyleBuilder();
+  parent_builder_pos.SetTextIndent(Length(pos_val));
+  const auto* parent_pos = parent_builder_pos.TakeStyle();
+
+  auto parent_builder_neg = CreateStyleBuilder();
+  parent_builder_neg.SetTextIndent(Length(neg_val));
+  const auto* parent_neg = parent_builder_neg.TakeStyle();
+
+  EXPECT_NE(parent_pos->TextIndent(), parent_neg->TextIndent());
+
+  TestCache cache(GetDocument());
+  const auto& style = InitialStyle();
+  TestKey key("display:block", 1, GetDocument());
+  cache.Add(key, style, *parent_pos);
+  EXPECT_TRUE(cache.Find(key, style, *parent_pos));
+  EXPECT_FALSE(cache.Find(key, style, *parent_neg));
 }
 
 }  // namespace blink
