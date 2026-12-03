@@ -9,6 +9,7 @@
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/chrome_content_browser_client.h"
@@ -19,6 +20,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/views/bubble_anchor_util_views.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
@@ -51,6 +53,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -179,6 +182,44 @@ class ChipAnimationWaiter : public PermissionChipInterface::Observer {
 class PaymentHandlerWebFlowViewTest : public PaymentRequestBrowserTestBase {
  public:
   PaymentHandlerWebFlowViewTest() = default;
+
+ protected:
+  // Launches a payment handler and waits for it to load. Returns the payment
+  // handler's WebContents.
+  content::WebContents* LaunchPaymentHandler() {
+    NavigateTo("/payment_handler.html");
+    std::string method_name;
+    InstallPaymentApp("a.com", "/payment_handler_sw.js", &method_name);
+
+    ResetEventWaiterForSequence({DialogEvent::PROCESSING_SPINNER_SHOWN,
+                                 DialogEvent::PROCESSING_SPINNER_HIDDEN,
+                                 DialogEvent::DIALOG_OPENED,
+                                 DialogEvent::LOADING_VIEW_SHOWN,
+                                 DialogEvent::PAYMENT_HANDLER_WINDOW_OPENED,
+                                 DialogEvent::LOADING_VIEW_HIDDEN,
+                                 DialogEvent::PAYMENT_HANDLER_TITLE_SET});
+    EXPECT_EQ("success", content::EvalJs(GetActiveWebContents(),
+                                         content::JsReplace(
+                                             "launchWithoutWaitForResponse($1)",
+                                             method_name)));
+    EXPECT_TRUE(WaitForObservedEvent());
+
+    views::View* top_view = test_api(dialog_view()).view_stack()->top();
+    auto* web_flow_controller =
+        static_cast<PaymentHandlerWebFlowViewController*>(
+            test_api(dialog_view()).controller_map()->at(top_view).get());
+    return web_flow_controller->web_contents();
+  }
+
+  // Shows a web-modal dialog on `web_contents`.
+  views::Widget* ShowWebModalDialog(content::WebContents* web_contents) {
+    auto dialog_model = ui::DialogModel::Builder()
+                            .SetTitle(u"Test Modal")
+                            .AddOkButton(base::DoNothing())
+                            .Build();
+    return constrained_window::ShowWebModal(std::move(dialog_model),
+                                            web_contents);
+  }
 
  private:
   base::test::ScopedFeatureList feature_list_{
@@ -335,6 +376,65 @@ IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewTest,
   views::test::WidgetDestroyedWaiter waiter(modal_widget);
   dialog_view()->CloseDialog();
   waiter.Wait();
+}
+
+// Closing a web-modal dialog shown by the payment handler restores focus to the
+// payment handler's WebContents while the payment handler dialog is visible.
+IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewTest,
+                       WebModalDialogCloseFocusesVisiblePaymentHandler) {
+  content::WebContents* payment_handler_contents = LaunchPaymentHandler();
+  ASSERT_NE(nullptr, payment_handler_contents);
+  views::Widget* payment_dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, payment_dialog_widget);
+
+  views::Widget* modal_widget = ShowWebModalDialog(payment_handler_contents);
+  ASSERT_NE(nullptr, modal_widget);
+  EXPECT_TRUE(payment_dialog_widget->IsVisible());
+
+  // Closing the web-modal dialog unblocks the payment handler's WebContents
+  // and gives it focus, since its dialog is visible. Focus changes can be
+  // asynchronous on some platforms, so wait for it.
+  views::test::WidgetDestroyedWaiter modal_waiter(modal_widget);
+  modal_widget->Close();
+  modal_waiter.Wait();
+  content::RenderWidgetHostView* rwhv =
+      payment_handler_contents->GetRenderWidgetHostView();
+  ASSERT_NE(nullptr, rwhv);
+  EXPECT_TRUE(base::test::RunUntil([&]() { return rwhv->HasFocus(); }));
+
+  views::test::WidgetDestroyedWaiter dialog_waiter(payment_dialog_widget);
+  dialog_view()->CloseDialog();
+  dialog_waiter.Wait();
+}
+
+// Closing a web-modal dialog shown by the payment handler must not move focus
+// into the payment handler's WebContents while the payment handler dialog is
+// hidden (e.g. because its tab is no longer the active tab).
+IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewTest,
+                       WebModalDialogCloseDoesNotFocusHiddenPaymentHandler) {
+  content::WebContents* payment_handler_contents = LaunchPaymentHandler();
+  ASSERT_NE(nullptr, payment_handler_contents);
+  views::Widget* payment_dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, payment_dialog_widget);
+
+  views::Widget* modal_widget = ShowWebModalDialog(payment_handler_contents);
+  ASSERT_NE(nullptr, modal_widget);
+
+  // Switch to a new foreground tab, which hides the payment handler dialog.
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  EXPECT_FALSE(payment_dialog_widget->IsVisible());
+
+  // Closing the web-modal dialog unblocks the payment handler's WebContents,
+  // but must not give it focus while its dialog is hidden.
+  views::test::WidgetDestroyedWaiter modal_waiter(modal_widget);
+  modal_widget->Close();
+  modal_waiter.Wait();
+  ASSERT_NE(nullptr, payment_handler_contents->GetRenderWidgetHostView());
+  EXPECT_FALSE(payment_handler_contents->GetRenderWidgetHostView()->HasFocus());
+
+  views::test::WidgetDestroyedWaiter dialog_waiter(payment_dialog_widget);
+  dialog_view()->CloseDialog();
+  dialog_waiter.Wait();
 }
 
 IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewTest,
