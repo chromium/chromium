@@ -23,13 +23,14 @@
 #include "third_party/blink/renderer/core/events/mouse_event.h"
 
 #include "third_party/blink/public/common/input/web_pointer_properties.h"
+#include "third_party/blink/renderer/bindings/core/v8/binding_security.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_mouse_event_init.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/events/event_dispatcher.h"
 #include "third_party/blink/renderer/core/dom/events/event_path.h"
 #include "third_party/blink/renderer/core/event_interface_names.h"
-#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
@@ -47,6 +48,7 @@
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/math_extras.h"
 
 namespace blink {
@@ -95,30 +97,51 @@ unsigned ButtonsToWebInputEventModifiers(uint16_t buttons) {
   return modifiers;
 }
 
+// Checks whether script in `script_state` may read layout properties (scroll
+// offset / zoom factor) from `target_window`. Uses BindingSecurity rather than
+// SecurityOrigin::CanAccess directly; its kCrossOriginPropertyAccess UseCounter
+// side effect is acceptable because we are blocking cross-origin access to
+// `target_window`'s properties.
+bool CanScriptAccessView(const ScriptState* script_state,
+                         const LocalDOMWindow* target_window) {
+  if (!script_state) {
+    return true;
+  }
+  const LocalDOMWindow* current_window = ToLocalDOMWindow(script_state);
+  if (!current_window) {
+    return false;
+  }
+  if (current_window != target_window &&
+      !BindingSecurity::ShouldAllowAccessTo(current_window, target_window)) {
+    return false;
+  }
+  // Defense in depth for cross-realm calls (e.g., a constructor retained across
+  // a document.domain change): also verify the entry realm's window if one is
+  // on the V8 stack. Web JS calls into `[Exposed=Window]` bindings always have
+  // an entered LocalDOMWindow; allowing a null `entered_window` only handles
+  // direct C++/test calls without an entered V8 context, where `current_window`
+  // above has already been authorized.
+  if (const LocalDOMWindow* entered_window = ToLocalDOMWindow(
+          script_state->GetIsolate()->GetEnteredOrMicrotaskContext());
+      entered_window && entered_window != current_window &&
+      entered_window != target_window &&
+      !BindingSecurity::ShouldAllowAccessTo(entered_window, target_window)) {
+    return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 MouseEvent* MouseEvent::Create(ScriptState* script_state,
                                const AtomicString& type,
                                const MouseEventInit* initializer) {
-  LocalDOMWindow* fallback_dom_window = nullptr;
-  if (script_state) {
-    if (script_state->World().IsIsolatedWorld()) {
-      UIEventWithKeyState::DidCreateEventInIsolatedWorld(
-          initializer->ctrlKey(), initializer->altKey(),
-          initializer->shiftKey(), initializer->metaKey());
-    }
-    // If we don't have a view, we'll have to get a fallback dom window in
-    // order to properly account for device scale factor.
-    if (!initializer || !initializer->view()) {
-      if (auto* execution_context = ExecutionContext::From(script_state);
-          execution_context && execution_context->IsWindow()) {
-        fallback_dom_window = static_cast<LocalDOMWindow*>(execution_context);
-      }
-    }
+  if (script_state && script_state->World().IsIsolatedWorld()) {
+    UIEventWithKeyState::DidCreateEventInIsolatedWorld(
+        initializer->ctrlKey(), initializer->altKey(), initializer->shiftKey(),
+        initializer->metaKey());
   }
-  return MakeGarbageCollected<MouseEvent>(
-      type, initializer, base::TimeTicks::Now(), kRealOrIndistinguishable,
-      ui::mojom::blink::MenuSourceType::kNone, fallback_dom_window);
+  return MakeGarbageCollected<MouseEvent>(script_state, type, initializer);
 }
 
 MouseEvent* MouseEvent::Create(
@@ -128,8 +151,8 @@ MouseEvent* MouseEvent::Create(
     SyntheticEventType synthetic_event_type,
     ui::mojom::blink::MenuSourceType menu_source_type) {
   return MakeGarbageCollected<MouseEvent>(
-      event_type, initializer, platform_time_stamp, synthetic_event_type,
-      menu_source_type);
+      /*script_state=*/nullptr, event_type, initializer, platform_time_stamp,
+      synthetic_event_type, menu_source_type);
 }
 
 MouseEvent::MouseEvent()
@@ -138,12 +161,12 @@ MouseEvent::MouseEvent()
       buttons_(0),
       synthetic_event_type_(kRealOrIndistinguishable) {}
 
-MouseEvent::MouseEvent(const AtomicString& event_type,
+MouseEvent::MouseEvent(const ScriptState* script_state,
+                       const AtomicString& event_type,
                        const MouseEventInit* initializer,
                        base::TimeTicks platform_time_stamp,
                        SyntheticEventType synthetic_event_type,
-                       ui::mojom::blink::MenuSourceType menu_source_type,
-                       LocalDOMWindow* fallback_dom_window)
+                       ui::mojom::blink::MenuSourceType menu_source_type)
     : UIEventWithKeyState(event_type, initializer, platform_time_stamp),
       screen_x_(initializer->screenX()),
       screen_y_(initializer->screenY()),
@@ -156,19 +179,32 @@ MouseEvent::MouseEvent(const AtomicString& event_type,
       buttons_(initializer->buttons()),
       synthetic_event_type_(synthetic_event_type),
       menu_source_type_(menu_source_type) {
-  InitCoordinates(initializer->clientX(), initializer->clientY(),
-                  fallback_dom_window);
+  InitCoordinates(initializer->clientX(), initializer->clientY(), script_state);
   modifiers_ |= ButtonsToWebInputEventModifiers(buttons_);
 }
 
 void MouseEvent::InitCoordinates(const double client_x,
                                  const double client_y,
-                                 const LocalDOMWindow* fallback_dom_window) {
+                                 const ScriptState* script_state) {
   client_x_ = page_x_ = client_x;
   client_y_ = page_y_ = client_y;
   absolute_location_ = gfx::PointF(client_x, client_y);
 
   auto* local_dom_window = DynamicTo<LocalDOMWindow>(view());
+  if (local_dom_window &&
+      RuntimeEnabledFeatures::IgnoreCrossOriginViewInMouseEventEnabled() &&
+      !CanScriptAccessView(script_state, local_dom_window)) {
+    local_dom_window = nullptr;
+  }
+
+  // If we don't have an accessible local view, fall back to the caller's
+  // window to properly account for device scale factor / layout zoom.
+  const LocalDOMWindow* fallback_dom_window = nullptr;
+  if (!local_dom_window && script_state &&
+      (!view() ||
+       RuntimeEnabledFeatures::IgnoreCrossOriginViewInMouseEventEnabled())) {
+    fallback_dom_window = ToLocalDOMWindow(script_state);
+  }
   float zoom_factor = LayoutZoomFactor(local_dom_window ? local_dom_window
                                                         : fallback_dom_window);
 
@@ -282,7 +318,7 @@ void MouseEvent::initMouseEvent(ScriptState* script_state,
   InitModifiers(ctrl_key, alt_key, shift_key, meta_key);
   InitMouseEventInternal(type, bubbles, cancelable, view, detail, screen_x,
                          screen_y, client_x, client_y, GetModifiers(), button,
-                         related_target, nullptr, buttons);
+                         related_target, nullptr, buttons, script_state);
 }
 
 void MouseEvent::InitMouseEventInternal(
@@ -299,7 +335,8 @@ void MouseEvent::InitMouseEventInternal(
     int16_t button,
     EventTarget* related_target,
     InputDeviceCapabilities* source_capabilities,
-    uint16_t buttons) {
+    uint16_t buttons,
+    const ScriptState* script_state) {
   InitUIEventInternal(type, bubbles, cancelable, related_target, view, detail,
                       source_capabilities);
 
@@ -310,7 +347,7 @@ void MouseEvent::InitMouseEventInternal(
   related_target_ = related_target;
   modifiers_ = modifiers;
 
-  InitCoordinates(client_x, client_y);
+  InitCoordinates(client_x, client_y, script_state);
 
   // FIXME: SyntheticEventType is not set to RealOrIndistinguishable here.
 }
@@ -321,7 +358,7 @@ void MouseEvent::InitCoordinatesForTesting(double screen_x,
                                            double client_y) {
   screen_x_ = screen_x;
   screen_y_ = screen_y;
-  InitCoordinates(client_x, client_y);
+  InitCoordinates(client_x, client_y, /*script_state=*/nullptr);
 }
 
 const AtomicString& MouseEvent::InterfaceName() const {
@@ -439,7 +476,8 @@ DispatchEventResult MouseEvent::DispatchEvent(EventDispatcher& dispatcher) {
   double_click_event.InitMouseEventInternal(
       event_type_names::kDblclick, bubbles(), cancelable(), view(), detail(),
       screenX(), screenY(), clientX(), clientY(), GetModifiers(), button(),
-      related_target, sourceCapabilities(), buttons());
+      related_target, sourceCapabilities(), buttons(),
+      /*script_state=*/nullptr);
   double_click_event.SetComposed(composed());
 
   // Inherit the trusted status from the original event.
@@ -467,10 +505,16 @@ void MouseEvent::ComputeRelativePosition() {
   offset_y_ = page_y_;
   layer_location_ = gfx::PointF(page_x_, page_y_);
 
+  LocalDOMWindow* target_window = target_node->GetDocument().domWindow();
   LocalDOMWindow* dom_window_for_zoom_factor =
       DynamicTo<LocalDOMWindow>(view());
-  if (!dom_window_for_zoom_factor)
-    dom_window_for_zoom_factor = target_node->GetDocument().domWindow();
+  if (!dom_window_for_zoom_factor ||
+      (RuntimeEnabledFeatures::IgnoreCrossOriginViewInMouseEventEnabled() &&
+       (!target_window || (target_window != dom_window_for_zoom_factor &&
+                           !BindingSecurity::ShouldAllowAccessTo(
+                               target_window, dom_window_for_zoom_factor))))) {
+    dom_window_for_zoom_factor = target_window;
+  }
 
   float zoom_factor = LayoutZoomFactor(dom_window_for_zoom_factor);
   float inverse_zoom_factor = 1 / zoom_factor;

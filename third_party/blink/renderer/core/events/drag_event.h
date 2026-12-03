@@ -24,21 +24,29 @@ class CORE_EXPORT DragEvent final : public MouseEvent {
                            const DragEventInit* initializer,
                            base::TimeTicks platform_time_stamp,
                            SyntheticEventType synthetic_event_type) {
-    return MakeGarbageCollected<DragEvent>(
-        type, initializer, platform_time_stamp, synthetic_event_type);
+    return MakeGarbageCollected<DragEvent>(/*script_state=*/nullptr, type,
+                                           initializer, platform_time_stamp,
+                                           synthetic_event_type);
+  }
+
+  static DragEvent* Create(ScriptState* script_state,
+                           const AtomicString& type,
+                           const DragEventInit* initializer) {
+    return MakeGarbageCollected<DragEvent>(script_state, type, initializer);
   }
 
   static DragEvent* Create(const AtomicString& type,
                            const DragEventInit* initializer) {
-    return MakeGarbageCollected<DragEvent>(
-        type, initializer, base::TimeTicks::Now(), kRealOrIndistinguishable);
+    return MakeGarbageCollected<DragEvent>(/*script_state=*/nullptr, type,
+                                           initializer);
   }
 
   DragEvent();
-  DragEvent(const AtomicString& type,
+  DragEvent(const ScriptState* script_state,
+            const AtomicString& type,
             const DragEventInit*,
-            base::TimeTicks platform_time_stamp,
-            SyntheticEventType);
+            base::TimeTicks platform_time_stamp = base::TimeTicks::Now(),
+            SyntheticEventType = kRealOrIndistinguishable);
 
   DataTransfer* dataTransfer() const override {
     return IsDragEvent() ? data_transfer_.Get() : nullptr;

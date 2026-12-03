@@ -68,7 +68,8 @@ TEST_P(MouseEventLayerPositionTest, LayerPositionAsExpected) {
   mouse_event_init.setClientX(input_layer_location.x());
   mouse_event_init.setClientY(input_layer_location.y());
   MouseEvent* mouse_event = MakeGarbageCollected<MouseEvent>(
-      event_type_names::kMousedown, &mouse_event_init);
+      /*script_state=*/nullptr, event_type_names::kMousedown,
+      &mouse_event_init);
 
   ASSERT_EQ(mouse_event->layerX(), expected_layer_location.x());
   ASSERT_EQ(mouse_event->layerY(), expected_layer_location.y());
@@ -109,7 +110,8 @@ TEST_F(MouseEventTest, LayerXY) {
 
   MouseEventInit& mouse_event_init = *MouseEventInit::Create();
   MouseEvent* mouse_event = MakeGarbageCollected<MouseEvent>(
-      event_type_names::kMousedown, &mouse_event_init);
+      /*script_state=*/nullptr, event_type_names::kMousedown,
+      &mouse_event_init);
   mouse_event->SetTarget(target);
   EXPECT_EQ(mouse_event->layerX(), 0);
   EXPECT_EQ(mouse_event->layerY(), 0);
@@ -132,7 +134,8 @@ TEST_F(MouseEventTest, LayerXYWithTransform) {
 
   MouseEventInit& mouse_event_init = *MouseEventInit::Create();
   MouseEvent* mouse_event = MakeGarbageCollected<MouseEvent>(
-      event_type_names::kMousedown, &mouse_event_init);
+      /*script_state=*/nullptr, event_type_names::kMousedown,
+      &mouse_event_init);
   mouse_event->SetTarget(target);
   EXPECT_EQ(mouse_event->layerX(), -28);
   EXPECT_EQ(mouse_event->layerY(), -28);

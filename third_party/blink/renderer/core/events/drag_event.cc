@@ -14,11 +14,16 @@ namespace blink {
 
 DragEvent::DragEvent() : data_transfer_(nullptr) {}
 
-DragEvent::DragEvent(const AtomicString& type,
+DragEvent::DragEvent(const ScriptState* script_state,
+                     const AtomicString& type,
                      const DragEventInit* initializer,
                      base::TimeTicks platform_time_stamp,
                      SyntheticEventType synthetic_event_type)
-    : MouseEvent(type, initializer, platform_time_stamp, synthetic_event_type),
+    : MouseEvent(script_state,
+                 type,
+                 initializer,
+                 platform_time_stamp,
+                 synthetic_event_type),
       data_transfer_(initializer->dataTransfer()) {}
 
 bool DragEvent::IsDragEvent() const {

@@ -68,13 +68,13 @@ class CORE_EXPORT MouseEvent : public UIEventWithKeyState {
                             const AtomicString& event_type,
                             const MouseEventInit*);
 
-  MouseEvent(const AtomicString& type,
+  MouseEvent(const ScriptState* script_state,
+             const AtomicString& type,
              const MouseEventInit*,
              base::TimeTicks platform_time_stamp = base::TimeTicks::Now(),
              SyntheticEventType = kRealOrIndistinguishable,
              ui::mojom::blink::MenuSourceType =
-                 ui::mojom::blink::MenuSourceType::kNone,
-             LocalDOMWindow* fallback_dom_window = nullptr);
+                 ui::mojom::blink::MenuSourceType::kNone);
   MouseEvent();
 
   static uint16_t WebInputEventModifiersToButtons(unsigned modifiers);
@@ -184,7 +184,7 @@ class CORE_EXPORT MouseEvent : public UIEventWithKeyState {
 
   void InitCoordinates(const double client_x,
                        const double client_y,
-                       const LocalDOMWindow* fallback_dom_window = nullptr);
+                       const ScriptState* script_state);
 
   void Trace(Visitor*) const override;
 
@@ -222,7 +222,8 @@ class CORE_EXPORT MouseEvent : public UIEventWithKeyState {
                               int16_t button,
                               EventTarget* related_target,
                               InputDeviceCapabilities* source_capabilities,
-                              uint16_t buttons = 0);
+                              uint16_t buttons,
+                              const ScriptState* script_state);
 
   // Record metrics for layerX and layerY.
   void RecordLayerXYMetrics();

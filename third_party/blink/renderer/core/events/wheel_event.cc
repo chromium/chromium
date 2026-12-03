@@ -81,9 +81,10 @@ WheelEvent::WheelEvent()
     : delta_x_(0), delta_y_(0), delta_z_(0), delta_mode_(kDomDeltaPixel) {}
 
 // crbug.com/1173525: tweak the initialization behavior.
-WheelEvent::WheelEvent(const AtomicString& type,
+WheelEvent::WheelEvent(const ScriptState* script_state,
+                       const AtomicString& type,
                        const WheelEventInit* initializer)
-    : MouseEvent(type, initializer),
+    : MouseEvent(script_state, type, initializer),
       wheel_delta_(
           initializer->wheelDeltaX() ? initializer->wheelDeltaX()
                                      : ClampTo<int32_t>(initializer->deltaX()),
@@ -100,7 +101,8 @@ WheelEvent::WheelEvent(const AtomicString& type,
       is_momentum_(initializer->momentum()) {}
 
 WheelEvent::WheelEvent(const WebMouseWheelEvent& event, LocalDOMWindow& window)
-    : MouseEvent(event_type_names::kWheel,
+    : MouseEvent(/*script_state=*/nullptr,
+                 event_type_names::kWheel,
                  GetMouseEventInitForWheel(event, window),
                  event.TimeStamp()),
       wheel_delta_(
@@ -130,7 +132,8 @@ WheelEvent::WheelEvent(const WebMouseWheelEvent& event, LocalDOMWindow& window)
 WheelEvent::WheelEvent(const WebMouseWheelEvent& event,
                        const gfx::Vector2dF& delta_in_pixels,
                        LocalDOMWindow& window)
-    : MouseEvent(event_type_names::kWheel,
+    : MouseEvent(/*script_state=*/nullptr,
+                 event_type_names::kWheel,
                  GetMouseEventInitForWheel(event, window),
                  event.TimeStamp()),
       wheel_delta_(event.wheel_ticks_x * kTickMultiplier,

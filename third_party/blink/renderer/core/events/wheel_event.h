@@ -49,13 +49,22 @@ class CORE_EXPORT WheelEvent final : public MouseEvent {
   static WheelEvent* Create(const WebMouseWheelEvent& native_event,
                             LocalDOMWindow& window);
 
+  static WheelEvent* Create(ScriptState* script_state,
+                            const AtomicString& type,
+                            const WheelEventInit* initializer) {
+    return MakeGarbageCollected<WheelEvent>(script_state, type, initializer);
+  }
+
   static WheelEvent* Create(const AtomicString& type,
                             const WheelEventInit* initializer) {
-    return MakeGarbageCollected<WheelEvent>(type, initializer);
+    return MakeGarbageCollected<WheelEvent>(/*script_state=*/nullptr, type,
+                                            initializer);
   }
 
   WheelEvent();
-  WheelEvent(const AtomicString&, const WheelEventInit*);
+  WheelEvent(const ScriptState* script_state,
+             const AtomicString&,
+             const WheelEventInit*);
   WheelEvent(const WebMouseWheelEvent&, LocalDOMWindow& window);
   WheelEvent(const WebMouseWheelEvent&,
              const gfx::Vector2dF& delta_in_pixels,

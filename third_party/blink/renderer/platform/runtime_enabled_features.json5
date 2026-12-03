@@ -4081,6 +4081,13 @@
       status: "stable",
     },
     {
+      // Killswitch for ignoring cross-origin `view` when computing MouseEvent
+      // coordinates (pageX/pageY and layout zoom factor).
+      // crbug.com/502106465
+      name: "IgnoreCrossOriginViewInMouseEvent",
+      status: "stable",
+    },
+    {
       // Makes importScripts() reject data:, blob: and filesystem: URLs unless
       // their MIME type is a JavaScript MIME type.
       // https://html.spec.whatwg.org/C/#fetch-a-classic-worker-imported-script

@@ -19,6 +19,12 @@ class CORE_EXPORT PointerEvent : public MouseEvent {
   DEFINE_WRAPPERTYPEINFO();
 
  public:
+  static PointerEvent* Create(ScriptState* script_state,
+                              const AtomicString& type,
+                              const PointerEventInit* initializer) {
+    return MakeGarbageCollected<PointerEvent>(script_state, type, initializer);
+  }
+
   static PointerEvent* Create(
       const AtomicString& type,
       const PointerEventInit* initializer,
@@ -29,14 +35,17 @@ class CORE_EXPORT PointerEvent : public MouseEvent {
           ui::mojom::blink::MenuSourceType::kNone,
       bool prevent_counting_as_interaction = false) {
     return MakeGarbageCollected<PointerEvent>(
-        type, initializer, platform_time_stamp, synthetic_event_type,
-        menu_source_type, prevent_counting_as_interaction);
+        /*script_state=*/nullptr, type, initializer, platform_time_stamp,
+        synthetic_event_type, menu_source_type,
+        prevent_counting_as_interaction);
   }
 
-  PointerEvent(const AtomicString&,
+  PointerEvent(const ScriptState* script_state,
+               const AtomicString&,
                const PointerEventInit*,
-               base::TimeTicks platform_time_stamp,
-               MouseEvent::SyntheticEventType synthetic_event_type,
+               base::TimeTicks platform_time_stamp = base::TimeTicks::Now(),
+               MouseEvent::SyntheticEventType synthetic_event_type =
+                   kRealOrIndistinguishable,
                ui::mojom::blink::MenuSourceType menu_source_type =
                    ui::mojom::blink::MenuSourceType::kNone,
                bool prevent_counting_as_interaction = false);

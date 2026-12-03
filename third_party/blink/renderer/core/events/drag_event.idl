@@ -7,6 +7,6 @@
 [
     Exposed=Window
 ] interface DragEvent : MouseEvent {
-    constructor(DOMString type, optional DragEventInit eventInitDict = {});
+    [CallWith=ScriptState] constructor(DOMString type, optional DragEventInit eventInitDict = {});
     readonly attribute DataTransfer? dataTransfer;
 };

@@ -72,8 +72,8 @@ TEST_F(ScrollButtonPseudoElementTest, ScrollButtonsRetainFocus) {
   auto* scroll_button = To<ScrollButtonPseudoElement>(
       scroller->GetPseudoElement(kPseudoIdScrollButtonInlineEnd));
   MouseEventInit& mouse_event_init = *MouseEventInit::Create();
-  auto* mouse_event = MakeGarbageCollected<MouseEvent>(event_type_names::kClick,
-                                                       &mouse_event_init);
+  auto* mouse_event = MakeGarbageCollected<MouseEvent>(
+      /*script_state=*/nullptr, event_type_names::kClick, &mouse_event_init);
   mouse_event->SetTarget(scroll_button);
   scroll_button->DefaultEventHandler(*mouse_event);
   EXPECT_TRUE(scroll_button->IsFocused());

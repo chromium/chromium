@@ -7,7 +7,7 @@
 [
     Exposed=Window
 ] interface PointerEvent : MouseEvent {
-    constructor(DOMString type, optional PointerEventInit eventInitDict = {});
+    [CallWith=ScriptState] constructor(DOMString type, optional PointerEventInit eventInitDict = {});
     [MeasureAs=PointerEventAttributeCount, ImplementedAs=pointerIdForBindings] readonly attribute long pointerId;
     [MeasureAs=PointerEventAttributeCount]   readonly    attribute double    width;
     [MeasureAs=PointerEventAttributeCount]   readonly    attribute double    height;
