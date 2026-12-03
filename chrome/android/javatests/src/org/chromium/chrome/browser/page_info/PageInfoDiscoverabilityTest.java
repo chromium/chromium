@@ -47,7 +47,6 @@ import org.chromium.chrome.browser.omnibox.status.StatusProperties;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.permissions.PermissionTestRule;
 import org.chromium.chrome.browser.permissions.RuntimePermissionTestUtils;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
@@ -250,7 +249,7 @@ public class PageInfoDiscoverabilityTest {
                                     mPermissionDialogController,
                                     mTemplateUrlServiceSupplier,
                                     ObservableSuppliers.createNonNull(
-                                            ProfileManager.getLastUsedRegularProfile()),
+                                            mActivityTestRule.getProfile(/* incognito= */ false)),
                                     mPageInfoIphController,
                                     mActivityTestRule.getActivity().getWindowAndroid(),
                                     /* pageInfoAction= */ null,
@@ -280,7 +279,8 @@ public class PageInfoDiscoverabilityTest {
         CallbackHelper helper = new CallbackHelper();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    BrowsingDataBridge.getForProfile(ProfileManager.getLastUsedRegularProfile())
+                    BrowsingDataBridge.getForProfile(
+                                    mActivityTestRule.getProfile(/* incognito= */ false))
                             .clearBrowsingData(
                                     helper::notifyCalled,
                                     new int[] {BrowsingDataType.SITE_SETTINGS},
