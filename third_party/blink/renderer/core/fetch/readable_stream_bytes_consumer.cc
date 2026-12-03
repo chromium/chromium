@@ -55,7 +55,8 @@ class ReadableStreamBytesConsumer::BytesConsumerReadRequest final
         consumer_->OnRejected();
         return;
       }
-      RelaxedAtomicReadMemcpy(copy->ByteSpan(), buffer->ByteSpanMaybeShared());
+      MemcpyFromUntrustedSharedMemory(copy->ByteSpan(),
+                                      buffer->ByteSpanMaybeShared());
       buffer = copy;
     }
     consumer_->OnRead(buffer);

@@ -540,7 +540,7 @@ TEST(DOMArrayBufferTest, TransferViewOfDetachedBufferThrows) {
   EXPECT_TRUE(span.empty());
 }
 
-TEST(DOMArrayBufferTest, RelaxedAtomicReadMemcpy) {
+TEST(DOMArrayBufferTest, MemcpyFromUntrustedSharedMemory) {
   test::TaskEnvironment task_environment;
   std::array<uint8_t, 64> source_pattern;
   for (size_t i = 0; i < source_pattern.size(); ++i) {
@@ -559,7 +559,7 @@ TEST(DOMArrayBufferTest, RelaxedAtomicReadMemcpy) {
             base::span(dst_storage).subspan(dst_offset, len);
         base::span<const uint8_t> src = shared_span.subspan(src_offset, len);
 
-        RelaxedAtomicReadMemcpy(dst, src);
+        MemcpyFromUntrustedSharedMemory(dst, src);
 
         EXPECT_EQ(dst, base::span(source_pattern).subspan(src_offset, len));
         EXPECT_TRUE(
@@ -601,7 +601,7 @@ TEST(DOMArrayBufferTest, RelaxedAtomicReadMemcpy) {
 
   std::array<uint8_t, 29> snapshot;
   for (int i = 0; i < 64; ++i) {
-    RelaxedAtomicReadMemcpy(snapshot, mutable_shared.subspan(3u, 29u));
+    MemcpyFromUntrustedSharedMemory(snapshot, mutable_shared.subspan(3u, 29u));
     for (size_t j = 0; j < snapshot.size(); ++j) {
       const uint8_t b = snapshot[j];
       EXPECT_TRUE(b == 0x11u || b == 0x22u || b == source_pattern[3u + j]);

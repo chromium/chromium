@@ -4,19 +4,23 @@
 
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer_util.h"
 
-#include <atomic>
-#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
 
 #include "base/check.h"
-#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "third_party/blink/renderer/core/typed_arrays/array_buffer/array_buffer_contents.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer_view.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+
+#if defined(THREAD_SANITIZER)
+#include <atomic>
+#include <bit>
+
+#include "base/check_op.h"
+#endif
 
 namespace blink {
 
@@ -37,8 +41,9 @@ std::pair<ArrayBufferContents, base::span<uint8_t>> TransferArrayBufferView(
   return {std::move(contents), span};
 }
 
-void RelaxedAtomicReadMemcpy(base::span<uint8_t> dst,
-                             base::span<const uint8_t> src) {
+#if defined(THREAD_SANITIZER)
+void MemcpyFromUntrustedSharedMemory(base::span<uint8_t> dst,
+                                     base::span<const uint8_t> src) {
   CHECK_EQ(dst.size(), src.size());
   CHECK(dst.empty() ||
         reinterpret_cast<uintptr_t>(dst.data()) + dst.size() <=
@@ -77,5 +82,6 @@ void RelaxedAtomicReadMemcpy(base::span<uint8_t> dst,
         std::atomic_ref<uint8_t>(*src_byte).load(std::memory_order_relaxed);
   }
 }
+#endif
 
 }  // namespace blink
