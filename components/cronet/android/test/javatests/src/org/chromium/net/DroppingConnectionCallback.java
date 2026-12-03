@@ -4,6 +4,8 @@
 
 package org.chromium.net;
 
+import android.os.ConditionVariable;
+
 /** Makes {@link NativeTestServer} connections stop answering. */
 public final class DroppingConnectionCallback implements NativeTestServer.ConnectionCallback {
     /** Which connections stop answering, and from when. */
@@ -21,6 +23,7 @@ public final class DroppingConnectionCallback implements NativeTestServer.Connec
     }
 
     private final Drop mDrop;
+    private final ConditionVariable mRefusedRead = new ConditionVariable();
     // Only used on the server's IO thread.
     private boolean mWroteToFirstConnection;
 
@@ -28,8 +31,21 @@ public final class DroppingConnectionCallback implements NativeTestServer.Connec
         mDrop = drop;
     }
 
+    /** Waits up to {@code timeoutMs} for the server to refuse a read. Returns false on timeout. */
+    public boolean waitForRefusedRead(long timeoutMs) {
+        return mRefusedRead.block(timeoutMs);
+    }
+
     @Override
     public boolean shouldRead(int connectionIndex) {
+        if (readsFrom(connectionIndex)) {
+            return true;
+        }
+        mRefusedRead.open();
+        return false;
+    }
+
+    private boolean readsFrom(int connectionIndex) {
         switch (mDrop) {
             case ALL_BEFORE_TLS:
                 return false;

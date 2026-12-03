@@ -261,9 +261,12 @@ public final class NativeTestServer implements AutoCloseable {
         }
 
         public static RawHttpResponse createFromHeaders(List<String> headers) {
+            return create(headers, /* contents= */ "");
+        }
+
+        public static RawHttpResponse create(List<String> headers, String contents) {
             return new RawHttpResponse(
-                    /* headers= */ String.join("\r\n", Objects.requireNonNull(headers)),
-                    /* contents= */ "");
+                    String.join("\r\n", Objects.requireNonNull(headers)), contents);
         }
 
         public String getHeaders() {
