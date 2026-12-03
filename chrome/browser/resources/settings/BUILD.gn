@@ -709,6 +709,7 @@ build_webui("build") {
     "glic_page/glic_login_permissions_page.css",
     "glic_page/glic_page.css",
     "glic_page/glic_subpage.css",
+    "home_page/home_page.css",
     "home_page/home_page_index.css",
     "languages_page/add_languages_dialog.css",
     "languages_page/edit_dictionary_page.css",

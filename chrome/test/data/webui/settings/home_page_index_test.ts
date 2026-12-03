@@ -25,7 +25,7 @@ suite('HomePageIndex', function() {
     return microtasksFinished();
   });
 
-  test('Routing', function() {
+  test('Routing', async function() {
     function assertActiveView(id: string) {
       assertTrue(
           !!index.$.viewManager.querySelector(`#${id}.active[slot=view]`));
@@ -34,6 +34,13 @@ suite('HomePageIndex', function() {
     }
 
     assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
+    assertActiveView('parent');
+
+    // <if expr="not is_chromeos">
+    Router.getInstance().navigateTo(routes.IMPORT_DATA);
+    // </if>
+
+    await microtasksFinished();
     assertActiveView('parent');
   });
 

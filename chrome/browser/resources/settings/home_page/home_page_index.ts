@@ -59,6 +59,14 @@ export class SettingsHomePageIndexElement extends
           this.$.viewManager.switchView(
               'parent', 'no-animation', 'no-animation');
           break;
+        // <if expr="not is_chromeos">
+        case routes.IMPORT_DATA:
+          // Switch to settings-home-page since this dialog resides
+          // there, otherwise it will not be visible even if open.
+          this.$.viewManager.switchView(
+              'parent', 'no-animation', 'no-animation');
+          break;
+        // </if>
         default:
           // Nothing to do. Other parent elements are responsible for updating
           // the displayed contents.
