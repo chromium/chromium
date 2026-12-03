@@ -27,10 +27,15 @@
 // follow the pattern `ContextualTasks*PixelTest*`. If not, the test needs to
 // manually be added to `testing/buildbot/filters/pixel_tests.filter`.
 
+#include <string>
+#include <string_view>
+
+#include "base/command_line.h"
 #include "base/no_destructor.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
@@ -43,6 +48,8 @@
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
+#include "chrome/browser/themes/theme_service.h"
+#include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/common/webui_url_constants.h"
@@ -59,7 +66,9 @@
 #include "extensions/common/extension_features.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
+#include "ui/base/ui_base_switches.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/gfx/switches.h"
 #include "ui/views/widget/widget.h"
 #include "url/url_constants.h"
 
@@ -823,6 +832,231 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksToolbarPixelTest, Screenshots) {
               ScreenshotWebUi(kActiveTab, toolbar, toolbar_screenshot_name,
                               /*baseline_cl=*/"8617866"))));
 }
+
+namespace {
+
+enum class PermissionIndicatorCase {
+  kInUseIndicator,
+  kBlockedIndicator,
+  kIndicatorAndRequestWithDivider,
+  kOverflowingRequestEllipsis,
+};
+
+struct PermissionIndicatorPixelTestParams {
+  PermissionIndicatorCase test_case = PermissionIndicatorCase::kInUseIndicator;
+  bool dark_mode = false;
+  bool rtl = false;
+
+  std::string ToString() const {
+    std::string name = dark_mode ? "Dark" : "Light";
+    if (rtl) {
+      name += "_RTL";
+    }
+    switch (test_case) {
+      case PermissionIndicatorCase::kInUseIndicator:
+        name += "_InUseIndicator";
+        break;
+      case PermissionIndicatorCase::kBlockedIndicator:
+        name += "_BlockedIndicator";
+        break;
+      case PermissionIndicatorCase::kIndicatorAndRequestWithDivider:
+        name += "_IndicatorAndRequestWithDivider";
+        break;
+      case PermissionIndicatorCase::kOverflowingRequestEllipsis:
+        name += "_OverflowingRequestEllipsis";
+        break;
+    }
+    return name;
+  }
+};
+
+base::DictValue MakePermissionChipSpec(bool is_visible,
+                                       bool is_fully_collapsed,
+                                       std::string_view theme_name,
+                                       std::string_view icon_name = "",
+                                       std::string_view message = "") {
+  return base::DictValue()
+      .Set("isVisible", is_visible)
+      .Set("isFullyCollapsed", is_fully_collapsed)
+      .Set("themeName", theme_name)
+      .Set("iconName", icon_name)
+      .Set("message", message);
+}
+
+base::DictValue BuildPermissionDashboardSpec(
+    PermissionIndicatorCase test_case) {
+  base::DictValue hidden = MakePermissionChipSpec(
+      /*is_visible=*/false, /*is_fully_collapsed=*/true, "kUnspecified");
+  switch (test_case) {
+    case PermissionIndicatorCase::kInUseIndicator:
+      return base::DictValue()
+          .Set("indicatorChip",
+               MakePermissionChipSpec(
+                   /*is_visible=*/true,
+                   /*is_fully_collapsed=*/false, "kInUseActivityIndicator",
+                   "webui-toolbar-shared:videocam", "Using camera"))
+          .Set("requestChip", std::move(hidden))
+          .Set("isDividerVisible", false);
+    case PermissionIndicatorCase::kBlockedIndicator:
+      return base::DictValue()
+          .Set("indicatorChip",
+               MakePermissionChipSpec(
+                   /*is_visible=*/true,
+                   /*is_fully_collapsed=*/false, "kBlockedActivityIndicator",
+                   "webui-toolbar-shared:mic_off", "Microphone not allowed"))
+          .Set("requestChip", std::move(hidden))
+          .Set("isDividerVisible", false);
+    case PermissionIndicatorCase::kIndicatorAndRequestWithDivider:
+    case PermissionIndicatorCase::kOverflowingRequestEllipsis: {
+      const std::string_view request_message =
+          test_case == PermissionIndicatorCase::kOverflowingRequestEllipsis
+              ? "Very long permission request label that exceeds side panel "
+                "toolbar width"
+              : "Use your microphone?";
+      return base::DictValue()
+          .Set("indicatorChip",
+               MakePermissionChipSpec(/*is_visible=*/true,
+                                      /*is_fully_collapsed=*/true,
+                                      "kBlockedActivityIndicator",
+                                      "webui-toolbar-shared:videocam_off"))
+          .Set("requestChip",
+               MakePermissionChipSpec(
+                   /*is_visible=*/true,
+                   /*is_fully_collapsed=*/false, "kNormalVisibility",
+                   "webui-toolbar-shared:mic", request_message))
+          .Set("isDividerVisible", true);
+    }
+  }
+}
+
+class ContextualTasksPermissionIndicatorPixelTest
+    : public ContextualTasksPixelTestBase,
+      public testing::WithParamInterface<PermissionIndicatorPixelTestParams> {
+ public:
+  void SetUp() override {
+    feature_list_.InitWithFeaturesAndParameters(
+        /*enabled_features=*/
+        {{contextual_tasks::kContextualTasks,
+          {{"ContextualTasksExpandButtonOptions", "toolbar-close-button"}}},
+         {contextual_tasks::kContextualTasksForceEntryPointEligibility, {}},
+         {contextual_tasks::kContextualTasksContextMenu, {}},
+         {contextual_tasks::kContextualTasksSidePanelRearchitecture, {}}},
+        /*disabled_features=*/
+        {contextual_tasks::kContextualTasksRearchitecture,
+         contextual_tasks::kContextualTasksAnimatedCaret});
+    WebUIComposeBoxPixelTest::SetUp();
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ContextualTasksPixelTestBase::SetUpCommandLine(command_line);
+    command_line->AppendSwitch(switches::kForcePrefersReducedMotion);
+    if (GetParam().dark_mode) {
+      command_line->AppendSwitch(switches::kForceDarkMode);
+    }
+  }
+
+  void SetUpOnMainThread() override {
+    SetRTL(GetParam().rtl);
+    SetDarkMode(GetParam().dark_mode);
+    ContextualTasksPixelTestBase::SetUpOnMainThread();
+    ThemeServiceFactory::GetForProfile(browser()->GetProfile())
+        ->SetBrowserColorScheme(GetParam().dark_mode
+                                    ? ThemeService::BrowserColorScheme::kDark
+                                    : ThemeService::BrowserColorScheme::kLight);
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ContextualTasksPermissionIndicatorPixelTest,
+    testing::ValuesIn<PermissionIndicatorPixelTestParams>({
+        {.test_case = PermissionIndicatorCase::kInUseIndicator},
+        {.test_case = PermissionIndicatorCase::kInUseIndicator,
+         .dark_mode = true},
+        {.test_case = PermissionIndicatorCase::kInUseIndicator, .rtl = true},
+        {.test_case = PermissionIndicatorCase::kBlockedIndicator},
+        {.test_case = PermissionIndicatorCase::kBlockedIndicator,
+         .dark_mode = true},
+        {.test_case = PermissionIndicatorCase::kBlockedIndicator, .rtl = true},
+        {.test_case = PermissionIndicatorCase::kIndicatorAndRequestWithDivider},
+        {.test_case = PermissionIndicatorCase::kIndicatorAndRequestWithDivider,
+         .dark_mode = true},
+        {.test_case = PermissionIndicatorCase::kIndicatorAndRequestWithDivider,
+         .rtl = true},
+        {.test_case = PermissionIndicatorCase::kOverflowingRequestEllipsis},
+        {.test_case = PermissionIndicatorCase::kOverflowingRequestEllipsis,
+         .dark_mode = true},
+        {.test_case = PermissionIndicatorCase::kOverflowingRequestEllipsis,
+         .rtl = true},
+    }),
+    [](const testing::TestParamInfo<PermissionIndicatorPixelTestParams>& info) {
+      return info.param.ToString();
+    });
+
+IN_PROC_BROWSER_TEST_P(ContextualTasksPermissionIndicatorPixelTest,
+                       Screenshots) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kActiveTab);
+  const DeepQuery app = {"contextual-tasks-toolbar-app"};
+  const DeepQuery toolbar = app + "top-toolbar";
+  const GURL url(chrome::kChromeUIContextualTasksToolbarURL);
+
+  RunTestSequence(
+      SetupWebUIEnvironment(kActiveTab, url, app),
+      EnsurePresent(kActiveTab, toolbar),
+      // Use CheckJsResultAt rather than ExecuteJsAt so the async function's
+      // returned Promise (dynamic import, Lit updates, fonts, and layout) is
+      // awaited before ScreenshotWebUi measures the toolbar bounds.
+      CheckJsResultAt(kActiveTab, toolbar,
+                      content::JsReplace(
+                          R"(async (el) => {
+                const {PermissionAction, PermissionChipTheme,
+                       PermissionPromptStyle} =
+                    await import(
+                        '/shared/toolbar_ui_api_data_model.mojom-webui.js');
+                const spec = $1;
+                const toChip = (c) => ({
+                  isVisible: c.isVisible,
+                  isFullyCollapsed: c.isFullyCollapsed,
+                  theme: PermissionChipTheme[c.themeName],
+                  promptStyle: PermissionPromptStyle.kUnspecified,
+                  userDecision: PermissionAction.kUnspecified,
+                  shouldShowBlockedIcon: false,
+                  iconName: c.iconName,
+                  message: c.message,
+                  tooltip: '',
+                  accessibilityName: '',
+                  stateToken: 1,
+                });
+                el.style.width = '360px';
+                el.title = 'Sample thread title';
+                el.permissionDashboardState = {
+                  indicatorChip: toChip(spec.indicatorChip),
+                  requestChip: toChip(spec.requestChip),
+                  isDividerVisible: spec.isDividerVisible,
+                };
+                await el.updateComplete;
+                const dashboard =
+                    el.shadowRoot.querySelector('permission-dashboard');
+                await dashboard.updateComplete;
+                const chips = [
+                  ...dashboard.shadowRoot.querySelectorAll('permission-chip'),
+                ];
+                await Promise.all(chips.map(c => c.updateComplete));
+                await Promise.all(chips.map(c => c.updateComplete));
+                await document.fonts.ready;
+                await new Promise(
+                    r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                return Math.round(el.getBoundingClientRect().width) === 360;
+              })",
+                          BuildPermissionDashboardSpec(GetParam().test_case))),
+      WaitForWebContentsPainted(kActiveTab),
+      SetOnIncompatibleAction(OnIncompatibleAction::kIgnoreAndContinue,
+                              "Screenshots not captured on this platform."),
+      ScreenshotWebUi(kActiveTab, toolbar, "ContextualTasksPermissionIndicator",
+                      /*baseline_cl=*/"8856493"));
+}
+
+}  // namespace
 
 struct LensChipPixelTestParams {
   bool dark_mode = false;
