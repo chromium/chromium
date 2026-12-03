@@ -40,6 +40,7 @@ class CORE_EXPORT NavigationDestination final : public ScriptWrappable {
   void SetSerializedState(scoped_refptr<SerializedScriptValue> state) {
     state_ = state;
   }
+  NavigationHistoryEntry* GetEntry() const { return entry_.Get(); }
 
   void Trace(Visitor* visitor) const override {
     ScriptWrappable::Trace(visitor);

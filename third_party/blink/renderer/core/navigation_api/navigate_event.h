@@ -104,6 +104,9 @@ class NavigateEvent final : public Event,
   bool HasNavigationActions() const {
     return intercept_state_ != InterceptState::kNone;
   }
+  bool IsPendingPrecommit() const {
+    return intercept_state_ == InterceptState::kIntercepted;
+  }
   void FinalizeNavigationActionPromisesList();
 
   void Abort(ScriptState*, ScriptValue error);

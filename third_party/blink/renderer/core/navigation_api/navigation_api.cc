@@ -438,8 +438,20 @@ void NavigationApi::DisposeEntriesForSessionHistoryRemoval(
   PopulateKeySet();
   current_entry_index_ = keys_to_indices_.at(current_entry_key);
 
-  for (const auto& disposed_entry : disposed_entries)
+  for (const auto& disposed_entry : disposed_entries) {
     disposed_entry->DispatchEvent(*Event::Create(event_type_names::kDispose));
+  }
+
+  if (ongoing_navigate_event_ &&
+      ongoing_navigate_event_->IsPendingPrecommit() &&
+      ongoing_navigate_event_->destination() &&
+      ongoing_navigate_event_->destination()->GetEntry() &&
+      disposed_entries.Contains(
+          ongoing_navigate_event_->destination()->GetEntry())) {
+    auto* script_state = ToScriptStateForMainWorld(window_->GetFrame());
+    ScriptState::Scope scope(script_state);
+    AbortOngoingNavigation(script_state);
+  }
 }
 
 NavigationHistoryEntry* NavigationApi::currentEntry() const {
