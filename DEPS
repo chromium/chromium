@@ -2032,7 +2032,7 @@ deps = {
       'packages': [
           {
                'package': 'chromium/third_party/android_build_tools/lint',
-               'version': 't2wmOyqPxUrNtDsDffitvQbTM_YuH8wn4MWL4IT4pDUC',
+               'version': 'iL9vVY9gwMyElB5EazZiV4MqqyUnTMy4m3ppgbzT5hEC',
           },
       ],
       'condition': 'checkout_android and non_git_source',
