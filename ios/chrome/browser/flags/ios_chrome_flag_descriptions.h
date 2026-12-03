@@ -307,6 +307,12 @@ inline constexpr char kAutofillEnableOAuth2TokenFixDescription[] =
     "identity service on each request, instead of keeping local cache in "
     "Autofill components.";
 
+inline constexpr char kAutofillEnableWalletBrandingName[] =
+    "Update Google Pay branding to Wallet where applicable";
+inline constexpr char kAutofillEnableWalletBrandingDescription[] =
+    "When enabled, certain strings and logos referencing Google Account, "
+    "Google Payments, and Google Pay will instead reference Google Wallet.";
+
 inline constexpr char kAutofillEnableWalletBrandingV2Name[] =
     "Further update Google Pay and Google Wallet branding where applicable";
 inline constexpr char kAutofillEnableWalletBrandingV2Description[] =

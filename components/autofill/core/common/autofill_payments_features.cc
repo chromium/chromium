@@ -254,6 +254,10 @@ BASE_FEATURE(kAutofillEnableVcn3dsAuthentication,
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS)
 
+// When enabled, certain strings and logos referencing Google Account, Google
+// Payments, and Google Pay will instead reference Google Wallet.
+BASE_FEATURE(kAutofillEnableWalletBranding, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // When enabled, further brings certain strings and images referencing Google
 // Pay and Google Wallet into consistency with branding requirements.
 BASE_FEATURE(kAutofillEnableWalletBrandingV2,

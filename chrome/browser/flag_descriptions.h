@@ -1284,6 +1284,12 @@ inline constexpr char kAutofillUpstreamEnforceStrikeDelayDescription[] =
     "twice in a week, as the strike database enforces a 7-day delay between "
     "strikes.";
 
+inline constexpr char kAutofillEnableWalletBrandingName[] =
+    "Update Google Pay branding to Wallet where applicable";
+inline constexpr char kAutofillEnableWalletBrandingDescription[] =
+    "When enabled, certain strings and logos referencing Google Account, "
+    "Google Payments, and Google Pay will instead reference Google Wallet.";
+
 inline constexpr char kAutofillEnableWalletBrandingV2Name[] =
     "Further update Google Pay and Google Wallet branding where applicable";
 inline constexpr char kAutofillEnableWalletBrandingV2Description[] =
