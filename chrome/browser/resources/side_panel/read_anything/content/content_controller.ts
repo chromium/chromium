@@ -90,6 +90,35 @@ const READABILITY_TAG_TO_RM_TAG: Map<string, string> = new Map([
 const READABILITY_REPLACED_ELEMENTS_SELECTOR =
     [...READABILITY_TAG_TO_RM_TAG.keys(), ':not(:defined)'].join(',');
 
+// Standard namespace URIs used to filter Sanitizer.get().elements to safe HTML
+// and MathML tags (excluding SVG).
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+const MATHML_NAMESPACE = 'http://www.w3.org/1998/Math/MathML';
+
+// Allowed HTML and MathML tags derived from the browser's default Sanitizer
+// allowlist. Anything outside this set (such as registered WebUI custom
+// elements or active tags like <style>/<script>) falls back to an inert <span>.
+function getScreen2xAllowedTags(): Set<string> {
+  const sanitizer = new Sanitizer();
+  // Exclude document-level tags that shouldn't be created inside #container.
+  // ('body' is also mapped to 'div' in SCREEN2X_TAG_TO_RM_TAG.)
+  for (const tag of ['body', 'head', 'html', 'title']) {
+    sanitizer.removeElement(tag);
+  }
+
+  const allowed = new Set<string>();
+  for (const el of sanitizer.get().elements ?? []) {
+    if (typeof el !== 'string' &&
+        (el.namespace === HTML_NAMESPACE ||
+         el.namespace === MATHML_NAMESPACE)) {
+      allowed.add(el.name);
+    }
+  }
+  return allowed;
+}
+
+const SCREEN2X_ALLOWED_TAGS: Set<string> = getScreen2xAllowedTags();
+
 // The tags of the elements that are registered as blocks in the NodeStore when
 // block tracking is enabled (see ContentController.buildSubtree_). A block
 // is an element whose text is translated as a unit, and which translation
@@ -669,7 +698,7 @@ export class ContentController {
   private buildSubtree_(
       nodeId: number, shouldTrackBlocks: boolean, blockId?: number,
       parentId?: number): Node {
-    let htmlTag = this.contentBrowserProxy_.getHtmlTag(nodeId);
+    let htmlTag = this.contentBrowserProxy_.getHtmlTag(nodeId).toLowerCase();
     const dataAttributes = new Map<string, string>();
 
     // Text nodes do not have an html tag.
@@ -688,6 +717,8 @@ export class ContentController {
 
     if (SCREEN2X_TAG_TO_RM_TAG.has(htmlTag)) {
       htmlTag = SCREEN2X_TAG_TO_RM_TAG.get(htmlTag)!;
+    } else if (!SCREEN2X_ALLOWED_TAGS.has(htmlTag)) {
+      htmlTag = 'span';
     }
 
     const url = this.contentBrowserProxy_.getUrl(nodeId);

@@ -1299,6 +1299,99 @@ suite('ContentController', () => {
       assertTrue(root instanceof HTMLDivElement);
     });
 
+    test('replaces disallowed and custom tags with span', () => {
+      const rootId = contentBrowserProxy.rootId;
+      const disallowedTags = [
+        'read-anything-app',
+        'read-anything-toolbar',
+        'cr-button',
+        'style',
+        'STYLE',
+        'script',
+        'iframe',
+        'dialog',
+        'canvas',
+        'head',
+        'html',
+        'title',
+        'not valid',
+      ];
+      const htmlTagMap: {[key: number]: string} = {[rootId]: 'div'};
+      const childrenMap: {[key: number]: number[]} = {[rootId]: []};
+      const textContentMap: {[key: number]: string} = {};
+
+      disallowedTags.forEach((tag, i) => {
+        const elId = 100 + i * 2;
+        const textId = elId + 1;
+        htmlTagMap[elId] = tag;
+        htmlTagMap[textId] = '';
+        childrenMap[rootId]!.push(elId);
+        childrenMap[elId] = [textId];
+        textContentMap[textId] = `text-${i}`;
+      });
+
+      contentBrowserProxy.htmlTagMap = htmlTagMap;
+      contentBrowserProxy.childrenMap = childrenMap;
+      contentBrowserProxy.textContentMap = textContentMap;
+
+      const root = contentController.updateContent();
+
+      assertTrue(root instanceof HTMLDivElement);
+      assertEquals(disallowedTags.length, root.children.length);
+      for (let i = 0; i < disallowedTags.length; i++) {
+        const child = root.children[i]!;
+        assertTrue(child instanceof HTMLSpanElement, disallowedTags[i]);
+        assertEquals(`text-${i}`, child.textContent);
+      }
+      assertEquals(
+          null,
+          root.querySelector(
+              'read-anything-app, read-anything-toolbar, cr-button, ' +
+              'style, script, iframe, dialog, canvas, head, html, title'));
+    });
+
+    test('preserves allowed tags', () => {
+      const rootId = contentBrowserProxy.rootId;
+      const allowedCases: Array<[string, string]> = [
+        ['p', 'P'],
+        ['P', 'P'],
+        ['h1', 'H1'],
+        ['blockquote', 'BLOCKQUOTE'],
+        ['table', 'TABLE'],
+        ['ul', 'UL'],
+        ['a', 'A'],
+        ['math', 'MATH'],
+        ['img', 'CANVAS'],
+      ];
+      visualBrowserProxy.linksEnabled = true;
+      const htmlTagMap: {[key: number]: string} = {[rootId]: 'article'};
+      const childrenMap: {[key: number]: number[]} = {[rootId]: []};
+      const textContentMap: {[key: number]: string} = {};
+
+      allowedCases.forEach(([inputTag], i) => {
+        const elId = 200 + i * 2;
+        const textId = elId + 1;
+        htmlTagMap[elId] = inputTag;
+        htmlTagMap[textId] = '';
+        childrenMap[rootId]!.push(elId);
+        childrenMap[elId] = [textId];
+        textContentMap[textId] = `allowed-${i}`;
+      });
+
+      contentBrowserProxy.htmlTagMap = htmlTagMap;
+      contentBrowserProxy.childrenMap = childrenMap;
+      contentBrowserProxy.textContentMap = textContentMap;
+
+      const root = contentController.updateContent();
+
+      assertTrue(root instanceof HTMLElement);
+      assertEquals('ARTICLE', root.nodeName);
+      assertEquals(allowedCases.length, root.children.length);
+      allowedCases.forEach(([inputTag, expectedNodeName], i) => {
+        assertEquals(expectedNodeName, root.children[i]!.nodeName, inputTag);
+      });
+    });
+
     test('builds a bolded and overlined text node', () => {
       const text = 'Overlined and bold';
       contentBrowserProxy.textContentMap = {[contentBrowserProxy.rootId]: text};
