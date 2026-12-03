@@ -19,7 +19,6 @@ import org.chromium.chrome.browser.ui.signin.SigninUtils;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerBottomSheetView.PresentationMode;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
-import org.chromium.components.signin.base.CoreAccountInfo;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.metrics.AccountConsistencyPromoAction;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
@@ -159,13 +158,13 @@ public class SeamlessSigninCoordinator
 
     /** Implements {@link AccountPickerBottomSheetMediator.Delegate}. */
     @Override
-    public void setUpManagementNoticeForAccount(CoreAccountInfo account) {
+    public void setUpManagementNoticeForAccount(CoreAccountId accountId) {
         destroyManagementNoticeCoordinator();
         mManagementNoticeCoordinator =
                 new EnterpriseSignalsDisclaimerCoordinator(
                         mActivity,
                         mIdentityManager,
-                        account,
+                        accountId,
                         mUseDialog
                                 ? EnterpriseSignalsDisclaimerCoordinator.PresentationMode
                                         .MODAL_DIALOG

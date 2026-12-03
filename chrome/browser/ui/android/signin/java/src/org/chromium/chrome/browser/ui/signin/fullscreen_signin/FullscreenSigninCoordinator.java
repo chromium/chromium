@@ -22,7 +22,6 @@ import org.chromium.chrome.browser.signin.services.BadgeConfig;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.ui.signin.ConfirmManagedSyncDataDialogCoordinator;
 import org.chromium.components.signin.SigninFeatureMap;
-import org.chromium.components.signin.base.CoreAccountInfo;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.identitymanager.PrimaryAccountChangeEvent;
 import org.chromium.components.signin.metrics.AccountConsistencyPromoAction;
@@ -135,12 +134,13 @@ public class FullscreenSigninCoordinator implements IdentityManager.Observer {
         }
 
         /**
-         * Called to display the management notice for {@code account}, when {@code
-         * ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE} is enabled. The host is responsible for
-         * dismissing the notice and must report the user's decision via {@code listener}.
+         * Called to display the management notice for the account identified by {@code accountId},
+         * when {@code ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE} is enabled. The host is
+         * responsible for dismissing the notice and must report the user's decision via {@code
+         * listener}.
          */
         default void displayManagementNotice(
-                CoreAccountInfo account,
+                CoreAccountId accountId,
                 ConfirmManagedSyncDataDialogCoordinator.Listener listener) {}
     }
 

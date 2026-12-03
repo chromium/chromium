@@ -116,7 +116,7 @@ public class StartupSigninStateCheckControllerTest {
         verify(mDisclaimerController)
                 .show(
                         eq(mIdentityManager),
-                        eq(TestAccounts.MANAGED_ACCOUNT),
+                        eq(TestAccounts.MANAGED_ACCOUNT.getId()),
                         eq(ShownOn.SIGNIN_STATE_RECOVERY),
                         mListenerCaptor.capture());
         return mListenerCaptor.getValue();

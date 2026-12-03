@@ -77,7 +77,7 @@ public class EnterpriseSignalsDisclaimerControllerUnitTest {
 
     private boolean show() {
         return mController.show(
-                mIdentityManager, TestAccounts.MANAGED_ACCOUNT, ShownOn.STARTUP, mListener);
+                mIdentityManager, TestAccounts.MANAGED_ACCOUNT.getId(), ShownOn.STARTUP, mListener);
     }
 
     private void simulateHostDismissed(@DismissalCause int dismissalCause) {
@@ -100,7 +100,7 @@ public class EnterpriseSignalsDisclaimerControllerUnitTest {
                 .create(
                         eq(mContext),
                         eq(mIdentityManager),
-                        eq(TestAccounts.MANAGED_ACCOUNT),
+                        eq(TestAccounts.MANAGED_ACCOUNT.getId()),
                         anyInt(),
                         any());
         verify(mHostFactory).create(anyInt(), eq(mCoordinator), any());
@@ -243,7 +243,7 @@ public class EnterpriseSignalsDisclaimerControllerUnitTest {
                         MetricsHelper.HISTOGRAM_SHOWN_REQUESTED, ShownOn.SIGN_IN);
 
         mController.show(
-                mIdentityManager, TestAccounts.MANAGED_ACCOUNT, ShownOn.SIGN_IN, mListener);
+                mIdentityManager, TestAccounts.MANAGED_ACCOUNT.getId(), ShownOn.SIGN_IN, mListener);
 
         histogramWatcher.assertExpected();
     }
@@ -266,7 +266,7 @@ public class EnterpriseSignalsDisclaimerControllerUnitTest {
     @Test
     public void delegate_onShown_recordsShown() {
         mController.show(
-                mIdentityManager, TestAccounts.MANAGED_ACCOUNT, ShownOn.SIGN_IN, mListener);
+                mIdentityManager, TestAccounts.MANAGED_ACCOUNT.getId(), ShownOn.SIGN_IN, mListener);
 
         HistogramWatcher histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(

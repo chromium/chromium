@@ -223,7 +223,7 @@ final class FreManagementNoticeDialogHelper {
 
         recordFREEvent(FRESigninEvents.ACCEPTING_MANAGEMENT);
         if (useNewNotice) {
-            host.displayManagementNotice(coreAccountInfo, listener);
+            host.displayManagementNotice(coreAccountInfo.getId(), listener);
         } else {
             new ConfirmManagedSyncDataDialogCoordinator(
                     context,

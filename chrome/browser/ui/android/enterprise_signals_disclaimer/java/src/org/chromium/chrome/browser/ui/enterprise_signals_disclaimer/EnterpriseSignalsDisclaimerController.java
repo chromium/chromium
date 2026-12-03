@@ -16,8 +16,8 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ui.enterprise_signals_disclaimer.EnterpriseSignalsDisclaimerCoordinator.PresentationMode;
 import org.chromium.chrome.browser.ui.enterprise_signals_disclaimer.EnterpriseSignalsDisclaimerHost.DismissalCause;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.signin.base.CoreAccountInfo;
 import org.chromium.components.signin.identitymanager.IdentityManager;
+import org.chromium.google_apis.gaia.CoreAccountId;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
@@ -74,7 +74,7 @@ public class EnterpriseSignalsDisclaimerController {
         EnterpriseSignalsDisclaimerCoordinator create(
                 Context context,
                 IdentityManager identityManager,
-                CoreAccountInfo account,
+                CoreAccountId accountId,
                 @PresentationMode int presentationMode,
                 EnterpriseSignalsDisclaimerCoordinator.Delegate delegate);
     }
@@ -183,7 +183,7 @@ public class EnterpriseSignalsDisclaimerController {
      * shown whenever possible. No checks on whether the disclaimer should be shown are made.
      *
      * @param identityManager The {@link IdentityManager} used to fetch the account information.
-     * @param account The account the disclaimer is shown for.
+     * @param accountId The id of the account the disclaimer is shown for.
      * @param shownOn The event that triggered showing the disclaimer, used for metrics.
      * @param listener Notified about the user's decision.
      * @return true if the disclaimer was shown (or queued), false if this controller was destroyed
@@ -191,7 +191,7 @@ public class EnterpriseSignalsDisclaimerController {
      */
     public boolean show(
             IdentityManager identityManager,
-            CoreAccountInfo account,
+            CoreAccountId accountId,
             @ShownOn int shownOn,
             Listener listener) {
         if (mIsDestroyed || isDisclaimerActive()) {
@@ -208,7 +208,11 @@ public class EnterpriseSignalsDisclaimerController {
         @PresentationMode int presentationMode = getPresentationMode();
         mCoordinator =
                 mCoordinatorFactory.create(
-                        mContext, identityManager, account, presentationMode, mCoordinatorDelegate);
+                        mContext,
+                        identityManager,
+                        accountId,
+                        presentationMode,
+                        mCoordinatorDelegate);
         mDisclaimerHost =
                 mHostFactory.create(
                         presentationMode,

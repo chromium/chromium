@@ -162,12 +162,12 @@ public class StartupEnterpriseSignalsDisclaimerController
 
         return show(
                 identityManager,
-                primaryAccountInfo,
+                primaryAccountInfo.getId(),
                 shownOn,
                 new Listener() {
                     @Override
                     public void onAccepted() {
-                        onDisclaimerAccepted(primaryAccountInfo);
+                        onDisclaimerAccepted(gaiaId);
                     }
 
                     @Override
@@ -196,9 +196,8 @@ public class StartupEnterpriseSignalsDisclaimerController
         destroyDisclaimer();
     }
 
-    private void onDisclaimerAccepted(AccountInfo account) {
-        EnterpriseSignalsDisclaimerBridge.setAccountAcknowledgedSignalsDisclaimer(
-                mProfile, account.getGaiaId());
+    private void onDisclaimerAccepted(GaiaId gaiaId) {
+        EnterpriseSignalsDisclaimerBridge.setAccountAcknowledgedSignalsDisclaimer(mProfile, gaiaId);
     }
 
     private void onDisclaimerDeclined() {

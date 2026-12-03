@@ -70,7 +70,7 @@ public class EnterpriseSignalsDisclaimerMediatorUnitTest {
         return new EnterpriseSignalsDisclaimerMediator(
                 ContextUtils.getApplicationContext(),
                 mAccountManagerTestRule.getIdentityManager(),
-                accountInfo,
+                accountInfo.getId(),
                 presentationMode,
                 mDelegate);
     }

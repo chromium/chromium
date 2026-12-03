@@ -13,8 +13,8 @@ import org.chromium.chrome.browser.signin.services.BadgeConfig;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.ProfileDataCache;
 import org.chromium.chrome.browser.ui.enterprise_signals_disclaimer.EnterpriseSignalsDisclaimerCoordinator.PresentationMode;
-import org.chromium.components.signin.base.CoreAccountInfo;
 import org.chromium.components.signin.identitymanager.IdentityManager;
+import org.chromium.google_apis.gaia.CoreAccountId;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.text.ChromeClickableSpan;
 import org.chromium.ui.text.SpanApplier;
@@ -52,26 +52,26 @@ class EnterpriseSignalsDisclaimerMediator implements ProfileDataCache.Observer {
 
     private final PropertyModel mModel;
     private final ProfileDataCache mProfileDataCache;
-    private final CoreAccountInfo mAccount;
+    private final CoreAccountId mAccountId;
     private final Delegate mDelegate;
     private boolean mIsDecisionHandled;
 
     /**
      * @param context The Android {@link Context}.
      * @param identityManager The {@link IdentityManager} used to back the {@link ProfileDataCache}.
-     * @param account The account the disclaimer is shown for. This account is not required to be
-     *     signed in yet.
+     * @param accountId The id of the account the disclaimer is shown for. This account is not
+     *     required to be signed in yet.
      * @param presentationMode How the embedder is going to present the disclaimer.
      * @param delegate The {@link Delegate} handling the user's decision.
      */
     EnterpriseSignalsDisclaimerMediator(
             Context context,
             IdentityManager identityManager,
-            CoreAccountInfo account,
+            CoreAccountId accountId,
             @PresentationMode int presentationMode,
             EnterpriseSignalsDisclaimerMediator.Delegate delegate) {
         mDelegate = delegate;
-        mAccount = account;
+        mAccountId = accountId;
         boolean isFre = presentationMode == PresentationMode.FIRST_RUN_EXPERIENCE;
 
         // Puts the badge in the bottom right corner of the profile picture.
@@ -87,7 +87,7 @@ class EnterpriseSignalsDisclaimerMediator implements ProfileDataCache.Observer {
                         context,
                         identityManager,
                         R.dimen.enterprise_signals_disclaimer_profile_picture_size);
-        mProfileDataCache.setBadge(account.getId(), badgeConfig);
+        mProfileDataCache.setBadge(accountId, badgeConfig);
 
         // The FRE uses dedicated strings, and moves the "Learn more" link from the description
         // into a footer below the buttons.
@@ -116,7 +116,7 @@ class EnterpriseSignalsDisclaimerMediator implements ProfileDataCache.Observer {
                 new PropertyModel.Builder(EnterpriseSignalsDisclaimerProperties.ALL_KEYS)
                         .with(
                                 EnterpriseSignalsDisclaimerProperties.PROFILE_PICTURE,
-                                mProfileDataCache.getById(mAccount.getId()).getImage())
+                                mProfileDataCache.getById(mAccountId).getImage())
                         .with(
                                 EnterpriseSignalsDisclaimerProperties.TITLE,
                                 context.getString(titleId))
@@ -203,7 +203,7 @@ class EnterpriseSignalsDisclaimerMediator implements ProfileDataCache.Observer {
     /** Implements {@link ProfileDataCache.Observer}. */
     @Override
     public void onProfileDataUpdated(DisplayableProfileData profileData) {
-        if (profileData.getAccountId().equals(mAccount.getId())) {
+        if (profileData.getAccountId().equals(mAccountId)) {
             mModel.set(
                     EnterpriseSignalsDisclaimerProperties.PROFILE_PICTURE, profileData.getImage());
         }

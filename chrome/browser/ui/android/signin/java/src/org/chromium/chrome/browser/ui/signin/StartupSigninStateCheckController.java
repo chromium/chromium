@@ -190,7 +190,7 @@ public class StartupSigninStateCheckController implements NativeInitObserver, De
 
         mDisclaimerController.show(
                 signinManager.getIdentityManager(),
-                primaryAccount,
+                primaryAccount.getId(),
                 ShownOn.SIGNIN_STATE_RECOVERY,
                 new EnterpriseSignalsDisclaimerController.Listener() {
                     @Override

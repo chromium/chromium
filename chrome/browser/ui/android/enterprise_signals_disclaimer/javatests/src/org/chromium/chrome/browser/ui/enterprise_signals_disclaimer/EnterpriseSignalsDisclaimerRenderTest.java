@@ -208,7 +208,7 @@ public class EnterpriseSignalsDisclaimerRenderTest {
                 new EnterpriseSignalsDisclaimerCoordinator(
                         activity,
                         mAccountManagerTestRule.getIdentityManager(),
-                        mAccountInfo,
+                        mAccountInfo.getId(),
                         presentationMode,
                         new EnterpriseSignalsDisclaimerCoordinator.Delegate() {
                             @Override

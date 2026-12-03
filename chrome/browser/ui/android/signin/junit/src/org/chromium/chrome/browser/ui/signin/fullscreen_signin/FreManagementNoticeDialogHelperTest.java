@@ -131,7 +131,7 @@ public class FreManagementNoticeDialogHelperTest {
                             return null;
                         })
                 .when(mHost)
-                .displayManagementNotice(eq(mCoreAccountInfo), any());
+                .displayManagementNotice(eq(mCoreAccountInfo.getId()), any());
     }
 
     /** Makes {@link SigninManager#signin} complete or abort immediately. */

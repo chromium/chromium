@@ -238,7 +238,7 @@ public class StartupEnterpriseSignalsDisclaimerControllerUnitTest {
                 .create(
                         eq(mActivity),
                         eq(mIdentityManager),
-                        eq(TestAccounts.ACCOUNT1),
+                        eq(TestAccounts.ACCOUNT1.getId()),
                         anyInt(),
                         any());
         verify(mHostFactory).create(anyInt(), eq(mCoordinator), any());
