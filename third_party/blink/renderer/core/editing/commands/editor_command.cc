@@ -1341,11 +1341,21 @@ static bool IsRemoveFormatAllowed(LocalFrame& frame,
   return EnabledRangeInRichlyEditableText(frame, event, source);
 }
 
-static bool EnabledRedo(LocalFrame& frame, Event*, EditorCommandSource) {
+static bool EnabledRedo(LocalFrame& frame, Event*, EditorCommandSource source) {
+  if (RuntimeEnabledFeatures::EditContextBeforeInputForUndoRedoEnabled() &&
+      source == EditorCommandSource::kDom &&
+      frame.GetInputMethodController().GetActiveEditContext()) {
+    return false;
+  }
   return frame.GetEditor().CanRedo();
 }
 
-static bool EnabledUndo(LocalFrame& frame, Event*, EditorCommandSource) {
+static bool EnabledUndo(LocalFrame& frame, Event*, EditorCommandSource source) {
+  if (RuntimeEnabledFeatures::EditContextBeforeInputForUndoRedoEnabled() &&
+      source == EditorCommandSource::kDom &&
+      frame.GetInputMethodController().GetActiveEditContext()) {
+    return false;
+  }
   return frame.GetEditor().CanUndo();
 }
 
@@ -2170,14 +2180,20 @@ bool EditorCommand::Execute(const String& parameter,
       UndoStep* undo_step = nullptr;
       // The node associated with the Undo/Redo command may not necessarily be
       // the currently focused node. See
-      // https://issues.chromium.org/issues/326117120 for more details.
+      // https://issues.chromium.org/issues/326117120 for more details. This
+      // doesn't apply to an active EditContext, which owns its undo/redo
+      // history.
+      const bool edit_context_owns_history =
+          RuntimeEnabledFeatures::EditContextBeforeInputForUndoRedoEnabled() &&
+          frame_->GetInputMethodController().GetActiveEditContext();
       if (RuntimeEnabledFeatures::
-              UseUndoStepElementDispatchBeforeInputEnabled()) {
+              UseUndoStepElementDispatchBeforeInputEnabled() &&
+          !edit_context_owns_history) {
         if (command_->command_type == EditingCommandType::kUndo &&
-            frame_->GetEditor().CanUndo()) {
+            frame_->GetEditor().GetUndoStack().CanUndo()) {
           undo_step = *frame_->GetEditor().GetUndoStack().UndoSteps().begin();
         } else if (command_->command_type == EditingCommandType::kRedo &&
-                   frame_->GetEditor().CanRedo()) {
+                   frame_->GetEditor().GetUndoStack().CanRedo()) {
           undo_step = *frame_->GetEditor().GetUndoStack().RedoSteps().begin();
         }
       }
@@ -2200,6 +2216,13 @@ bool EditorCommand::Execute(const String& parameter,
             frame_->GetInputMethodController().GetActiveEditContext()) {
       // From EditContext's point of view, there are 3 kinds of commands:
       switch (command_->command_type) {
+        case EditingCommandType::kUndo:
+        case EditingCommandType::kRedo:
+          if (RuntimeEnabledFeatures::
+                  EditContextBeforeInputForUndoRedoEnabled()) {
+            return true;
+          }
+          break;
         case EditingCommandType::kToggleBold:
         case EditingCommandType::kToggleItalic:
         case EditingCommandType::kToggleUnderline:

@@ -2946,6 +2946,11 @@
       status: "stable",
     },
     {
+      // Dispatch beforeinput for undo/redo with an active EditContext.
+      name: "EditContextBeforeInputForUndoRedo",
+      status: "stable",
+    },
+    {
       // Schedule a main frame when EditContext.updateControlBounds() or
       // updateSelectionBounds() changes the bounds of the active EditContext,
       // so the new bounds are sent to the browser in TextInputStateChanged even

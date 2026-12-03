@@ -90,6 +90,7 @@
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/text/character_names.h"
 
@@ -641,6 +642,11 @@ void Editor::CopyImage(const HitTestResult& result,
 }
 
 bool Editor::CanUndo() {
+  if (RuntimeEnabledFeatures::EditContextBeforeInputForUndoRedoEnabled() &&
+      frame_->GetInputMethodController().GetActiveEditContext()) {
+    return true;
+  }
+
   return undo_stack_->CanUndo();
 }
 
@@ -649,6 +655,11 @@ void Editor::Undo() {
 }
 
 bool Editor::CanRedo() {
+  if (RuntimeEnabledFeatures::EditContextBeforeInputForUndoRedoEnabled() &&
+      frame_->GetInputMethodController().GetActiveEditContext()) {
+    return true;
+  }
+
   return undo_stack_->CanRedo();
 }
 
