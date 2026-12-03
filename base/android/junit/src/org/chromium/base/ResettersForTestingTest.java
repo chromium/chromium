@@ -64,6 +64,18 @@ public class ResettersForTestingTest {
         assertEquals("setUpClass", ResetsToOldValue.str);
         ResettersForTesting.afterClassHooksDidExecute();
         assertNull(ResetsToOldValue.str);
+
+        // Disable only after the class-scoped resetters have run.
+        ResettersForTesting.disable();
+        assertEquals(ResettersForTesting.State.NOT_ENABLED, ResettersForTesting.getState());
+
+        // A subsequent fixture can collect and run its own resetters.
+        ResettersForTesting.enable();
+        ResettersForTesting.beforeClassHooksWillExecute();
+        ResetsToOldValue.setStrForTesting("re-enabled");
+        ResettersForTesting.afterClassHooksDidExecute();
+        assertNull(ResetsToOldValue.str);
+
         // Do not fail when test runner calls onAfterClass().
         ResettersForTesting.beforeClassHooksWillExecute();
     }

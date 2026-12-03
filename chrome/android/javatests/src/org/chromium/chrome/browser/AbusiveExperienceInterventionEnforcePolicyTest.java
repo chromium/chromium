@@ -10,9 +10,7 @@ import static org.chromium.base.test.transit.TransitAsserts.assertFinalDestinati
 
 import androidx.test.filters.MediumTest;
 
-import org.junit.After;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -52,19 +50,15 @@ public class AbusiveExperienceInterventionEnforcePolicyTest {
     public FreshCtaTransitTestRule mActivityTestRule =
             ChromeTransitTestRules.freshChromeTabbedActivityRule();
 
-    @BeforeClass
-    public static void setUpClass() {
-        SafeBrowsingApiBridge.setSafeBrowsingApiHandler(new MockSafeBrowsingApiHandler());
-    }
+    private final MockSafeBrowsingApiHandler mSafeBrowsingApiHandler =
+            new MockSafeBrowsingApiHandler();
 
-    @AfterClass
-    public static void tearDownClass() {
-        SafeBrowsingApiBridge.clearHandlerForTesting();
-    }
-
-    @After
-    public void tearDown() {
-        MockSafeBrowsingApiHandler.clearMockResponses();
+    @Before
+    public void setUp() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        SafeBrowsingApiBridge.setSafeBrowsingApiHandlerForTesting(
+                                mSafeBrowsingApiHandler));
     }
 
     @Test
@@ -154,9 +148,11 @@ public class AbusiveExperienceInterventionEnforcePolicyTest {
         }
 
         // MockSafeBrowsingApiHandler responses must be added before the activity starts.
-        MockSafeBrowsingApiHandler.addMockResponse(
-                mActivityTestRule.getTestServer().getURL(PopupOnClickPageStation.PATH),
-                MockSafeBrowsingApiHandler.ABUSIVE_EXPERIENCE_VIOLATION_CODE);
+        String url = mActivityTestRule.getTestServer().getURL(PopupOnClickPageStation.PATH);
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mSafeBrowsingApiHandler.addMockResponse(
+                                url, MockSafeBrowsingApiHandler.ABUSIVE_EXPERIENCE_VIOLATION_CODE));
 
         WebPageStation blankPage = mActivityTestRule.startOnBlankPage();
         blankPage

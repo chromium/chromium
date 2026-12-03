@@ -264,11 +264,13 @@ bool IsSafeBrowsingNonRecoverable(SafeBrowsingApiLookupResult lookup_result) {
   switch (lookup_result) {
     case SafeBrowsingApiLookupResult::FAILURE_API_UNSUPPORTED:
     case SafeBrowsingApiLookupResult::FAILURE_API_NOT_AVAILABLE:
-    case SafeBrowsingApiLookupResult::FAILURE_HANDLER_NULL:
       return true;
     case SafeBrowsingApiLookupResult::SUCCESS:
     case SafeBrowsingApiLookupResult::FAILURE:
     case SafeBrowsingApiLookupResult::FAILURE_API_CALL_TIMEOUT:
+    // Tests may temporarily have no handler between test scopes. Keep future
+    // lookups enabled so the next test's handler can be used.
+    case SafeBrowsingApiLookupResult::FAILURE_HANDLER_NULL:
       return false;
   }
 }
