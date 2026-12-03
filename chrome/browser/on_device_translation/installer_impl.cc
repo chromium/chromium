@@ -266,11 +266,13 @@ class OnDeviceTranslationInstallerImpl::Notifier {
     }
   }
 
-  void StartProgressTracking(LanguagePackKey language_pack,
-                             const base::flat_set<std::string>& component_ids) {
+  void StartProgressTracking(
+      component_updater::ComponentUpdateService* component_updater,
+      LanguagePackKey language_pack,
+      const base::flat_set<std::string>& component_ids) {
     auto manager = std::make_unique<
         optimization_guide::OnDeviceModelDownloadProgressManager>(
-        g_browser_process->component_updater(), component_ids,
+        component_updater, component_ids,
         /*enable_unloadable_progress=*/false);
 
     auto tracker = std::make_unique<ProgressTracker>(
@@ -344,7 +346,14 @@ OnDeviceTranslationInstallerImpl::OnDeviceTranslationInstallerImpl()
 
 OnDeviceTranslationInstallerImpl::OnDeviceTranslationInstallerImpl(
     std::unique_ptr<TranslateKitLibrarySource> library_source)
+    : OnDeviceTranslationInstallerImpl(std::move(library_source),
+                                       /*component_updater=*/nullptr) {}
+
+OnDeviceTranslationInstallerImpl::OnDeviceTranslationInstallerImpl(
+    std::unique_ptr<TranslateKitLibrarySource> library_source,
+    component_updater::ComponentUpdateService* component_updater)
     : library_source_(std::move(library_source)),
+      component_updater_(component_updater),
       language_packs_from_command_line_(GetLanguagePackInfoFromCommandLine()) {
   CHECK(library_source_);
   notifier_ = std::make_unique<OnDeviceTranslationInstallerImpl::Notifier>(
@@ -353,6 +362,12 @@ OnDeviceTranslationInstallerImpl::OnDeviceTranslationInstallerImpl(
 }
 
 OnDeviceTranslationInstallerImpl::~OnDeviceTranslationInstallerImpl() = default;
+
+component_updater::ComponentUpdateService*
+OnDeviceTranslationInstallerImpl::GetComponentUpdater() {
+  return component_updater_ ? component_updater_.get()
+                            : g_browser_process->component_updater();
+}
 
 base::FilePath OnDeviceTranslationInstallerImpl::GetLibraryPath() const {
   CHECK(IsInit()) << "Trying to use the OnDeviceTranslationInstaller before "
@@ -622,15 +637,14 @@ void OnDeviceTranslationInstallerImpl::DownloadLanguagePack(
   // Calculate component IDs to track progress
   const std::string component_id = GetLanguagePackComponentId(language_pack);
 
-  component_updater::ComponentUpdateService* cus =
-      g_browser_process->component_updater();
+  component_updater::ComponentUpdateService* cus = GetComponentUpdater();
   if (std::ranges::contains(cus->GetComponentIDs(), component_id)) {
     // The component was registered before, for example at startup. If it
     // isn't installed, ask for it now instead of waiting for the next periodic
     // update check. If it is installed, nothing would stop the progress
     // tracking, so don't start it.
     if (!InstalledLanguagePacks().contains(language_pack)) {
-      notifier_->StartProgressTracking(language_pack, {component_id});
+      notifier_->StartProgressTracking(cus, language_pack, {component_id});
       UpdateLanguagePackOnDemand(language_pack);
     }
     return;
@@ -644,7 +658,7 @@ void OnDeviceTranslationInstallerImpl::DownloadLanguagePack(
   RecordLanguagePairUma("Translate.OnDeviceTranslation.Download.LanguagePair",
                         GetSourceLanguageCode(language_pack),
                         GetTargetLanguageCode(language_pack));
-  notifier_->StartProgressTracking(language_pack, {component_id});
+  notifier_->StartProgressTracking(cus, language_pack, {component_id});
   language_pack_updates_in_progress_.insert(language_pack);
   component_updater::RegisterTranslateKitLanguagePackComponent(
       cus, g_browser_process->local_state(), language_pack,
@@ -670,7 +684,7 @@ void OnDeviceTranslationInstallerImpl::UpdateLanguagePackOnDemand(
   }
   component_updater::TranslateKitLanguagePackComponentInstallerPolicy::
       UpdateComponentOnDemand(
-          g_browser_process->component_updater(), language_pack,
+          GetComponentUpdater(), language_pack,
           base::BindOnce(
               &OnDeviceTranslationInstallerImpl::OnLanguagePackUpdateFinished,
               weak_ptr_factory_.GetWeakPtr(), language_pack));
@@ -680,10 +694,9 @@ void OnDeviceTranslationInstallerImpl::OnLanguagePackUpdateFinished(
     LanguagePackKey language_pack,
     update_client::Error error) {
   language_pack_updates_in_progress_.erase(language_pack);
-  std::optional<InstallError> install_error =
-      GetOnDemandUpdateError(g_browser_process->component_updater(),
-                             GetLanguagePackComponentId(language_pack), error,
-                             InstalledLanguagePacks().contains(language_pack));
+  std::optional<InstallError> install_error = GetOnDemandUpdateError(
+      GetComponentUpdater(), GetLanguagePackComponentId(language_pack), error,
+      InstalledLanguagePacks().contains(language_pack));
   if (install_error) {
     notifier_->NotifyLanguagePackInstallFailed(language_pack, *install_error);
   }
@@ -693,8 +706,7 @@ void OnDeviceTranslationInstallerImpl::UnInstallLanguagePack(
     LanguagePackKey language_pack) {
   // Uninstalls the TranslateKit language pack component.
   component_updater::UninstallTranslateKitLanguagePackComponent(
-      g_browser_process->component_updater(), g_browser_process->local_state(),
-      language_pack);
+      GetComponentUpdater(), g_browser_process->local_state(), language_pack);
 }
 
 void OnDeviceTranslationInstallerImpl::CheckDownloadEligibility(

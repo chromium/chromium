@@ -13,6 +13,7 @@
 
 #include "base/byte_size.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "chrome/browser/on_device_translation/library_source.h"
 #include "components/component_updater/component_updater_service.h"
@@ -60,7 +61,17 @@ class OnDeviceTranslationInstallerImpl
   void OnLibraryChanged() override;
   void OnLibraryInstallFailed(InstallError error) override;
 
+ protected:
+  // Allows test subclasses running against a real `BrowserProcessImpl` to
+  // supply a fake `ComponentUpdateService`. When null, resolves
+  // `g_browser_process->component_updater()` lazily.
+  OnDeviceTranslationInstallerImpl(
+      std::unique_ptr<TranslateKitLibrarySource> library_source,
+      component_updater::ComponentUpdateService* component_updater);
+
  private:
+  component_updater::ComponentUpdateService* GetComponentUpdater();
+
   // Requests an on-demand update of a registered language pack, unless one is
   // already in progress.
   void UpdateLanguagePackOnDemand(LanguagePackKey language_pack);
@@ -85,6 +96,8 @@ class OnDeviceTranslationInstallerImpl
   std::set<LanguagePackKey> GetLanguagePackKeysFromCommandLine() const;
 
   const std::unique_ptr<TranslateKitLibrarySource> library_source_;
+  const raw_ptr<component_updater::ComponentUpdateService> component_updater_ =
+      nullptr;
   // Callbacks passed to `Init()` that wait for the library.
   std::vector<base::RepeatingClosure> on_ready_callbacks_;
   // Whether `Init()` is waiting for `library_source_->Load()`.
