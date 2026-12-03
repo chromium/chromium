@@ -148,14 +148,14 @@ message RecordReplayRequest {
     // M1: Compile a recorded browser session into a reusable Chrome Skill.
     TASK_TYPE_COMPILE_SKILL = 1;
 
-    // M2: Incorporate user answers to compiler clarification questions or
+    // M2: Incorporate user answers to compiler follow-up questions or
     // conversational edits to a compiled skill.
     TASK_TYPE_REFINE_COMPILED_SKILL = 2;
   }
 }
 
 // Response from MES to Chrome for Record & Replay.
-// Next ID: 5
+// Next ID: 6
 message RecordReplayResponse {
   CompiledSkill compiled_skill = 1 [features = { field_presence: EXPLICIT }];
 
@@ -163,10 +163,9 @@ message RecordReplayResponse {
 
   string error_message = 3 [features = { field_presence: EXPLICIT }];
 
-  // Follow-up questions for the client to prompt the user when more context or
-  // disambiguation is needed (e.g., when `error_code` is
-  // `ERROR_CODE_INSUFFICIENT_CONTEXT` or `ERROR_CODE_UNCLEAR_INTENT`).
-  repeated string clarification_questions = 4;
+  // Follow-up questions with selectable options to ask the user about details
+  // not specified during the recording.
+  repeated FollowupQuestion followup_questions = 5;
 
   // Extracted workflow parameter surfaced for UI chips / M2 confirmation.
   // Next ID: 4
@@ -199,6 +198,18 @@ message RecordReplayResponse {
     repeated SkillParameter parameters = 4;
   }
 
+  // Follow-up question with selectable response options to clarify details
+  // not specified during the recording.
+  // Next ID: 3
+  message FollowupQuestion {
+    // Question to ask the user.
+    string question = 1 [features = { field_presence: EXPLICIT }];
+
+    // Options that the user can respond with (e.g., "Yes", "No, ask before
+    // booking").
+    repeated string options = 2;
+  }
+
   // Next ID: 4
   enum ErrorCode {
     ERROR_CODE_UNSPECIFIED = 0;
@@ -209,4 +220,8 @@ message RecordReplayResponse {
 
     ERROR_CODE_INSUFFICIENT_CONTEXT = 3;
   }
+
+  reserved 4;
+
+  reserved clarification_questions;
 }
