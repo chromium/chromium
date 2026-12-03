@@ -1525,8 +1525,6 @@ void ContextualSearchboxHandler::OnSelection(
     success_file->token = token;
     success_file->file_name = file.file_name;
     success_file->mime_type = file.mime_type;
-    success_file->thumbnail_url =
-        file.thumbnail_url ? file.thumbnail_url->spec() : "";
     success_file->icon_url = file.icon_url;
 
     response->files.push_back(std::move(success_file));

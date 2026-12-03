@@ -732,7 +732,6 @@ export class NtpSearchboxElement extends NtpSearchboxElementBase implements
                              token: file.token,
                              mimeType: file.mimeType,
                              fileName: file.fileName,
-                             thumbnailUrl: file.thumbnailUrl ?? null,
                              iconUrl: file.iconUrl ?? null,
                            }));
 

@@ -597,7 +597,6 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
         pendingStatus, {
           dataUrl: fileAttachment.imageDataUrl ?? null,
           iconUrl: fileAttachment.iconUrl,
-          thumbnailUrl: fileAttachment.thumbnailUrl ?? null,
           supportsUnimodal: true,
         });
     this.onFileContextAdded(composeboxFile);

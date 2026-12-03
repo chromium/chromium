@@ -132,7 +132,6 @@ export class ComposeboxFile {
   isDeletable: boolean;
   iconName: string|null;
   supportsUnimodal: boolean;
-  thumbnailUrl?: string|null;
   iconUrl?: Url|null;
   origin?: TabAttachmentSource;
   delayUpload?: boolean;
@@ -153,7 +152,6 @@ export class ComposeboxFile {
     this.isDeletable = options?.isDeletable ?? true;
     this.iconName = options?.iconName ?? null;
     this.supportsUnimodal = options?.supportsUnimodal ?? false;
-    this.thumbnailUrl = options?.thumbnailUrl ?? null;
     this.iconUrl = options?.iconUrl ?? null;
     this.origin = options?.origin;
     this.delayUpload = options?.delayUpload ?? false;
@@ -219,7 +217,6 @@ export interface DriveUpload {
   token: UnguessableToken;
   mimeType: string;
   fileName: string;
-  thumbnailUrl: string|null;
   iconUrl: Url|null;
 }
 

@@ -251,7 +251,6 @@ suite('NewTabPageRealboxNextTest', () => {
           token: sampleToken,
           mimeType: 'application/pdf',
           fileName: 'sample.pdf',
-          thumbnailUrl: null,
           iconUrl: null,
         }],
         error: null,
@@ -272,7 +271,6 @@ suite('NewTabPageRealboxNextTest', () => {
     assertDeepEquals(sampleToken, driveUpload.token);
     assertEquals('application/pdf', driveUpload.mimeType);
     assertEquals('sample.pdf', driveUpload.fileName);
-    assertEquals(null, driveUpload.thumbnailUrl);
   });
 
   test('selecting drive upload opens composebox with error', async () => {

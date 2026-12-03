@@ -170,22 +170,16 @@ export function getHtml(this: ComposeboxFileThumbnailElement) {
                   </circle>
                 </svg>
               ` : html`
-                ${this.file.thumbnailUrl ? html`
-                  <img is="cr-auto-img" class="img-thumbnail"
-                      auto-src="${this.file.thumbnailUrl}"
-                      aria-label="${this.file.name}">
+                ${this.isSupportedVideo_() && this.file.objectUrl ? html`
+                  <video class="img-thumbnail"
+                      src="${this.file.objectUrl}#t=0.001" preload="metadata"
+                      muted playsinline disablepictureinpicture
+                      disableremoteplayback aria-label="${this.file.name}">
+                  </video>
                 ` : html`
-                  ${this.isSupportedVideo_() && this.file.objectUrl ? html`
-                    <video class="img-thumbnail"
-                        src="${this.file.objectUrl}#t=0.001" preload="metadata"
-                        muted playsinline disablepictureinpicture
-                        disableremoteplayback aria-label="${this.file.name}">
-                    </video>
-                  ` : html`
-                    <img class="img-thumbnail"
-                        src="${this.file.objectUrl || this.file.dataUrl}"
-                        aria-label="${this.file.name}">
-                  `}
+                  <img class="img-thumbnail"
+                      src="${this.file.objectUrl || this.file.dataUrl}"
+                      aria-label="${this.file.name}">
                 `}
               `}
               <div id="imgChipStateLayer">
@@ -207,22 +201,16 @@ export function getHtml(this: ComposeboxFileThumbnailElement) {
                 <circle class="spinner-circle" cx="50" cy="50" r="40"></circle>
               </svg>
             ` : html`
-              ${this.file.thumbnailUrl ? html`
-                <img is="cr-auto-img" class="img-thumbnail"
-                    auto-src="${this.file.thumbnailUrl}"
-                    aria-label="${this.file.name}">
+              ${this.isSupportedVideo_() && this.file.objectUrl ? html`
+                <video class="img-thumbnail"
+                    src="${this.file.objectUrl}#t=0.001" preload="metadata"
+                    muted playsinline disablepictureinpicture
+                    disableremoteplayback aria-label="${this.file.name}">
+                </video>
               ` : html`
-                ${this.isSupportedVideo_() && this.file.objectUrl ? html`
-                  <video class="img-thumbnail"
-                      src="${this.file.objectUrl}#t=0.001" preload="metadata"
-                      muted playsinline disablepictureinpicture
-                      disableremoteplayback aria-label="${this.file.name}">
-                  </video>
-                ` : html`
-                  <img class="img-thumbnail"
-                      src="${this.file.objectUrl || this.file.dataUrl}"
-                      aria-label="${this.file.name}">
-                `}
+                <img class="img-thumbnail"
+                    src="${this.file.objectUrl || this.file.dataUrl}"
+                    aria-label="${this.file.name}">
               `}
             `}
             ${this.file.isDeletable ? html`

@@ -63,7 +63,6 @@ export class ComposeboxFileThumbnailElement extends CrLitElement {
     isDeletable: true,
     iconName: null,
     supportsUnimodal: true,
-    thumbnailUrl: null,
   };
 
   getIsUploadingForTesting(): boolean {
@@ -114,13 +113,12 @@ export class ComposeboxFileThumbnailElement extends CrLitElement {
 
   protected hasVisualThumbnail_(): boolean {
     // Chrome cannot render HEIC/HEIF images, and their object/data URLs contain
-    // the raw HEIC/HEIF bytes. Show them as a file chip unless a separate
-    // thumbnail is available.
+    // the raw HEIC/HEIF bytes. Show them as a file chip.
     if (this.file && isHeifImage(this.file)) {
-      return Boolean(this.file.thumbnailUrl);
+      return false;
     }
     return Boolean(this.isImage_() && this.file?.objectUrl) ||
-        Boolean(this.file?.dataUrl || this.file?.thumbnailUrl) ||
+        Boolean(this.file?.dataUrl) ||
         Boolean(this.isSupportedVideo_() && this.file?.objectUrl);
   }
 

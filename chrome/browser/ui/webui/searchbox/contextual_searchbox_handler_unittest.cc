@@ -2517,39 +2517,70 @@ TEST_F(ContextualSearchboxHandlerTest, OnDriveUploadClicked) {
   handler().OnDriveUploadClicked(future.GetCallback());
   EXPECT_TRUE(handler().IsDrivePickerReceiverBound());
 
-  // Set max_total_inputs to 1.
-  omnibox::InputState state_1;
-  state_1.max_total_inputs = 1;
-  handler().input_state_model()->set_state_for_testing(state_1);
+  // Set max_total_inputs to 2.
+  omnibox::InputState state_2;
+  state_2.max_total_inputs = 2;
+  handler().input_state_model()->set_state_for_testing(state_2);
 
-  // Simulate user selecting a file.
-  EXPECT_CALL(query_controller(),
-              StartFileUploadFlow(testing::_, testing::_, testing::_))
-      .WillOnce([&](const base::UnguessableToken& token,
-                    std::unique_ptr<lens::ContextualInputData> input_data,
-                    std::optional<lens::ImageEncodingOptions> image_options) {
-        EXPECT_EQ(input_data->drive_id, "mock_id");
-        EXPECT_EQ(input_data->resource_key, "mock_resource_key");
-        EXPECT_EQ(input_data->mime_type_string, "text/plain");
-      });
+  const GURL photo_icon_url(
+      "https://drive-thirdparty.googleusercontent.com/16/type/image/jpeg");
+  const GURL video_icon_url(
+      "https://drive-thirdparty.googleusercontent.com/16/type/video/mp4");
+
+  // Simulate user selecting a photo and a video.
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(query_controller(),
+                StartFileUploadFlow(testing::_, testing::_, testing::_))
+        .WillOnce([&](const base::UnguessableToken& token,
+                      std::unique_ptr<lens::ContextualInputData> input_data,
+                      std::optional<lens::ImageEncodingOptions> image_options) {
+          EXPECT_EQ(input_data->drive_id, "mock_photo_id");
+          EXPECT_EQ(input_data->resource_key, "mock_resource_key");
+          EXPECT_EQ(input_data->mime_type_string, "image/jpeg");
+        });
+    EXPECT_CALL(query_controller(),
+                StartFileUploadFlow(testing::_, testing::_, testing::_))
+        .WillOnce([&](const base::UnguessableToken& token,
+                      std::unique_ptr<lens::ContextualInputData> input_data,
+                      std::optional<lens::ImageEncodingOptions> image_options) {
+          EXPECT_EQ(input_data->drive_id, "mock_video_id");
+          EXPECT_EQ(input_data->mime_type_string, "video/mp4");
+        });
+  }
 
   std::vector<drive_picker_host::mojom::DriveFilePtr> files;
-  auto file = drive_picker_host::mojom::DriveFile::New();
-  file->id = "mock_id";
-  file->name = "mock_name";
-  file->mime_type = "text/plain";
-  file->type = "document";
-  file->size_bytes = 100;
-  file->resource_key = "mock_resource_key";
-  files.push_back(std::move(file));
+  auto photo = drive_picker_host::mojom::DriveFile::New();
+  photo->id = "mock_photo_id";
+  photo->name = "photo.jpg";
+  photo->mime_type = "image/jpeg";
+  photo->type = "photo";
+  photo->size_bytes = 100;
+  photo->resource_key = "mock_resource_key";
+  photo->icon_url = photo_icon_url;
+  files.push_back(std::move(photo));
+
+  auto video = drive_picker_host::mojom::DriveFile::New();
+  video->id = "mock_video_id";
+  video->name = "clip.mp4";
+  video->mime_type = "video/mp4";
+  video->type = "video";
+  video->size_bytes = 200;
+  video->icon_url = video_icon_url;
+  files.push_back(std::move(video));
 
   handler().OnSelection(std::move(files));
 
-  // The callback should be run with the selected file.
+  // The callback should be run with both selected files and their icon URLs.
   auto response = future.Take();
   ASSERT_TRUE(response);
-  ASSERT_EQ(response->files.size(), 1u);
-  EXPECT_EQ(response->files[0]->file_name, "mock_name");
+  ASSERT_EQ(response->files.size(), 2u);
+  EXPECT_EQ(response->files[0]->file_name, "photo.jpg");
+  EXPECT_EQ(response->files[0]->mime_type, "image/jpeg");
+  EXPECT_EQ(response->files[0]->icon_url, photo_icon_url);
+  EXPECT_EQ(response->files[1]->file_name, "clip.mp4");
+  EXPECT_EQ(response->files[1]->mime_type, "video/mp4");
+  EXPECT_EQ(response->files[1]->icon_url, video_icon_url);
   EXPECT_FALSE(response->error.has_value());
 
   EXPECT_FALSE(handler().IsDrivePickerReceiverBound());

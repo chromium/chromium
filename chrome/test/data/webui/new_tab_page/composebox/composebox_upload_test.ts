@@ -967,7 +967,6 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
                   token: {low: BigInt(1), high: BigInt(2)},
                   fileName: 'foo.pdf',
                   mimeType: 'application/pdf',
-                  thumbnailUrl: null,
                   iconUrl: null,
                 }],
                 error: null,
