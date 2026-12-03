@@ -2993,9 +2993,10 @@ chromium-metrics-reviews@google.com.
   <owner>wylieb@google.com</owner>
   <owner>clank-hub-dev@google.com</owner>
   <summary>
-    Reports under which context (incognito or non-incognito) and visual
-    component (search box or loupe) Hub Search is entered through. This includes
-    tablet specific data which only has the loupe icon enabled.
+    Reports under which context (regular, incognito, or tab groups) and
+    entrypoint (search box, loupe, or keyboard shortcut) Hub Search is entered
+    through. This includes tablet specific data which only has the loupe icon
+    enabled.
   </summary>
 </histogram>
 

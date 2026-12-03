@@ -197,12 +197,20 @@ public class BrowserCommandDelegate {
                         && ChromeFeatureList.sAndroidZoomImmersive.isEnabled();
 
             case ChromeCommandIds.PRINT:
-            case ChromeCommandIds.FIND:
             case ChromeCommandIds.FIND_NEXT:
             case ChromeCommandIds.FIND_PREVIOUS:
                 // Tab-modal dialogs obscure the active tab (blocking print and find-in-page,
                 // matching Desktop BrowserCommandController).
                 return isCurrentTabVisible && !isShowingTabModalDialog;
+
+            case ChromeCommandIds.FIND:
+                // Tab-modal dialogs obscure the active tab (blocking find-in-page, matching
+                // Desktop BrowserCommandController). When no tab is visible (e.g. in the Hub),
+                // allow FIND in tabbed windows so the Hub can route Ctrl+F to Hub Search when
+                // eligible.
+                return getCurrentProfile() != null
+                        && ((isCurrentTabVisible && !isShowingTabModalDialog)
+                                || (!isCurrentTabVisible && mTabbedBrowserCommandsSupported));
 
             case ChromeCommandIds.FOCUS_MENU_BAR:
                 return !isFullscreen && isCurrentTabVisible && !isShowingTabModalDialog;

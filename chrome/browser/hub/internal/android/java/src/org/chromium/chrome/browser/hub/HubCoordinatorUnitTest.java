@@ -10,15 +10,19 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.content.Intent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -759,6 +763,24 @@ public class HubCoordinatorUnitTest {
         assertEquals(
                 mActivityController.get().getString(R.string.hub_search_empty_hint_incognito),
                 searchBoxText.getHint());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ENABLE_SWIPE_TO_SWITCH_PANE + ":animate_search_box/true")
+    public void testOpenSearchFromKeyboardShortcut_blockedDuringPaneTransition() {
+        HubUtils.setIsTabletForTesting(true);
+        mRegularHubSearchEnabledStateSupplier.set(true);
+        var intentBuilder = mock(SearchActivityClient.IntentBuilder.class, RETURNS_SELF);
+        when(mSearchActivityClient.newIntentBuilder()).thenReturn(intentBuilder);
+        when(intentBuilder.build()).thenReturn(new Intent());
+
+        mHubCoordinator.onSlideTransitionProgress(
+                PaneId.TAB_SWITCHER, PaneId.INCOGNITO_TAB_SWITCHER, 0.5f, true);
+        assertFalse(mHubCoordinator.openSearchFromKeyboardShortcut());
+        mHubCoordinator.onSlideTransitionEnd();
+
+        assertTrue(mHubCoordinator.openSearchFromKeyboardShortcut());
+        verify(mSearchActivityClient).requestOmniboxForResult(any());
     }
 
     private void layOutHub() {

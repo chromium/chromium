@@ -166,6 +166,15 @@ public class HubToolbarCoordinator {
         return mSearchBoxView.getVisibility() == View.VISIBLE;
     }
 
+    /**
+     * Launches Hub search via keyboard shortcut if currently allowed.
+     *
+     * @return Whether Hub search was launched.
+     */
+    boolean openSearchFromKeyboardShortcut() {
+        return mMediator.openSearch(/* fromKeyboardShortcut= */ true);
+    }
+
     /** Cleans up observers and resources. */
     public void destroy() {
         mHubToolbarView.destroy();

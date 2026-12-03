@@ -13,14 +13,18 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.RETURNS_SELF;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.SystemClock;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.FrameLayout.LayoutParams;
@@ -103,6 +107,7 @@ public class HubManagerImplUnitTest {
 
     @Captor private ArgumentCaptor<NonNullObservableSupplier<Integer>> mMarginSupplierCaptor;
     @Captor private ArgumentCaptor<EdgeToEdgePadAdjuster> mEdgeToEdgePadAdjusterCaptor;
+    @Captor private ArgumentCaptor<MenuOrKeyboardActionHandler> mMenuActionHandlerCaptor;
 
     private final ViewGroup mTabSwitcherPaneView =
             new FrameLayout(ContextUtils.getApplicationContext());
@@ -675,5 +680,85 @@ public class HubManagerImplUnitTest {
 
         hubManager.destroy();
         verify(mEdgeToEdgeController).unregisterAdjuster(mEdgeToEdgePadAdjusterCaptor.getValue());
+    }
+
+    @Test
+    public void testFindInPageShortcut() {
+        var isAnimatingSupplier = ObservableSuppliers.createNonNull(false);
+        var isHidingSupplier = ObservableSuppliers.createNonNull(false);
+        var paneBackPressSupplier = ObservableSuppliers.createNonNull(false);
+        when(mHubLayoutController.getIsAnimatingSupplier()).thenReturn(isAnimatingSupplier);
+        when(mHubLayoutController.getIsHidingSupplier()).thenReturn(isHidingSupplier);
+        when(mTabSwitcherPane.getHandleBackPressChangedSupplier())
+                .thenReturn(paneBackPressSupplier);
+        when(mTabSwitcherPane.getMenuOrKeyboardActionHandler()).thenReturn(null);
+        var intentBuilder = mock(SearchActivityClient.IntentBuilder.class, RETURNS_SELF);
+        when(mSearchActivityClient.newIntentBuilder()).thenReturn(intentBuilder);
+        when(intentBuilder.build()).thenReturn(new Intent());
+
+        PaneListBuilder builder =
+                new PaneListBuilder(new DefaultPaneOrderController())
+                        .registerPane(
+                                PaneId.TAB_SWITCHER,
+                                LazyOneshotSupplier.fromValue(mTabSwitcherPane));
+        HubManagerImpl hubManager =
+                new HubManagerImpl(
+                        mActivity,
+                        mProfileProviderSupplier,
+                        builder,
+                        mBackPressManager,
+                        mMenuOrKeyboardActionController,
+                        mSnackbarManager,
+                        mBottomSheetController,
+                        mBottomBarHostManager,
+                        mTabSupplier,
+                        mMenuButtonCoordinator,
+                        mHubShowPaneHelper,
+                        mEdgeToEdgeSupplier,
+                        mSearchActivityClient,
+                        /* xrSpaceModeObservableSupplier= */ null,
+                        /* defaultPaneId= */ PaneId.TAB_SWITCHER);
+        hubManager.getPaneManager().focusPane(PaneId.TAB_SWITCHER);
+
+        HubController hubController = hubManager.getHubController();
+        hubController.setHubLayoutController(mHubLayoutController);
+        hubController.onHubLayoutShow();
+
+        verify(mMenuOrKeyboardActionController)
+                .registerMenuOrKeyboardActionHandler(mMenuActionHandlerCaptor.capture());
+        MenuOrKeyboardActionHandler hubHandler = mMenuActionHandlerCaptor.getValue();
+
+        assertFalse(hubHandler.handleMenuOrKeyboardAction(R.id.find_in_page_id, true));
+
+        when(mBottomSheetController.isSheetOpen()).thenReturn(true);
+        assertFalse(hubHandler.handleMenuOrKeyboardAction(R.id.find_in_page_id, false));
+        when(mBottomSheetController.isSheetOpen()).thenReturn(false);
+
+        when(mBackPressManager.has(BackPressHandler.Type.ARCHIVED_TABS_DIALOG)).thenReturn(true);
+        assertFalse(hubHandler.handleMenuOrKeyboardAction(R.id.find_in_page_id, false));
+        when(mBackPressManager.has(BackPressHandler.Type.ARCHIVED_TABS_DIALOG)).thenReturn(false);
+
+        hubController.getContainerView().setVisibility(View.INVISIBLE);
+        assertFalse(hubHandler.handleMenuOrKeyboardAction(R.id.find_in_page_id, false));
+        hubController.getContainerView().setVisibility(View.VISIBLE);
+
+        isAnimatingSupplier.set(true);
+        assertFalse(hubHandler.handleMenuOrKeyboardAction(R.id.find_in_page_id, false));
+        isAnimatingSupplier.set(false);
+
+        isHidingSupplier.set(true);
+        assertFalse(hubHandler.handleMenuOrKeyboardAction(R.id.find_in_page_id, false));
+        isHidingSupplier.set(false);
+
+        paneBackPressSupplier.set(true);
+        assertFalse(hubHandler.handleMenuOrKeyboardAction(R.id.find_in_page_id, false));
+        paneBackPressSupplier.set(false);
+
+        assertTrue(hubHandler.handleMenuOrKeyboardAction(R.id.find_in_page_id, false));
+        verify(mSearchActivityClient).requestOmniboxForResult(any());
+
+        hubController.onHubLayoutDoneHiding();
+        verify(mMenuOrKeyboardActionController).unregisterMenuOrKeyboardActionHandler(hubHandler);
+        assertFalse(hubHandler.handleMenuOrKeyboardAction(R.id.find_in_page_id, false));
     }
 }

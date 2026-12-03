@@ -129,8 +129,15 @@ public class BrowserCommandDelegateUnitTest {
         // 3. Tabbed-window command that requires a visible tab.
         assertFalse(mTabbedDelegate.isCommandEnabled(ChromeCommandIds.FOCUS_LOCATION));
         // 4. Single-tab command that requires a visible tab.
+        assertFalse(mTabbedDelegate.isCommandEnabled(ChromeCommandIds.FIND_NEXT));
+        assertFalse(mTabbedDelegate.executeCommand(ChromeCommandIds.FIND_NEXT));
+        // 5. FIND remains enabled in Hub for tabbed windows (to trigger Hub Search), but is
+        // disabled whenever no profile is available, or in Custom Tabs when no tab is visible.
+        assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.FIND));
+        verify(mController).onMenuOrKeyboardAction(eq(R.id.find_in_page_id), eq(false));
+        assertFalse(mCustomTabDelegate.isCommandEnabled(ChromeCommandIds.FIND));
+        when(mTabModel.getProfile()).thenReturn(null);
         assertFalse(mTabbedDelegate.isCommandEnabled(ChromeCommandIds.FIND));
-        assertFalse(mTabbedDelegate.executeCommand(ChromeCommandIds.FIND));
     }
 
     @Test

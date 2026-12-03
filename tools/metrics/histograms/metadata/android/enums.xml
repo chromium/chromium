@@ -1853,6 +1853,9 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Incognito loupe"/>
   <int value="4" label="Tab groups searchbox"/>
   <int value="5" label="Tab groups loupe"/>
+  <int value="6" label="Regular keyboard shortcut"/>
+  <int value="7" label="Incognito keyboard shortcut"/>
+  <int value="8" label="Tab groups keyboard shortcut"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/hub/internal/android/java/src/org/chromium/chrome/browser/hub/HubToolbarMediator.java:HubSearchEntrypoint) -->

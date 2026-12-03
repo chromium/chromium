@@ -7,6 +7,7 @@ found in the LICENSE file.
 -->
 
 <resources>
+    <item type="id" name="find_in_page_id" />
     <item type="id" name="new_tab_group_menu_id" />
     <item type="id" name="hub_color_mixer_helper" />
 </resources>

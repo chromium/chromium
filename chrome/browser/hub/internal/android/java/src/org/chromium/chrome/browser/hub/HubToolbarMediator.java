@@ -71,6 +71,9 @@ public class HubToolbarMediator {
         HubSearchEntrypoint.INCOGNITO_LOUPE,
         HubSearchEntrypoint.TAB_GROUPS_SEARCHBOX,
         HubSearchEntrypoint.TAB_GROUPS_LOUPE,
+        HubSearchEntrypoint.REGULAR_KEYBOARD_SHORTCUT,
+        HubSearchEntrypoint.INCOGNITO_KEYBOARD_SHORTCUT,
+        HubSearchEntrypoint.TAB_GROUPS_KEYBOARD_SHORTCUT,
         HubSearchEntrypoint.NUM_ENTRIES
     })
     public @interface HubSearchEntrypoint {
@@ -80,9 +83,12 @@ public class HubToolbarMediator {
         int INCOGNITO_LOUPE = 3;
         int TAB_GROUPS_SEARCHBOX = 4;
         int TAB_GROUPS_LOUPE = 5;
+        int REGULAR_KEYBOARD_SHORTCUT = 6;
+        int INCOGNITO_KEYBOARD_SHORTCUT = 7;
+        int TAB_GROUPS_KEYBOARD_SHORTCUT = 8;
 
         // Be sure to also update enums.xml when updating these values.
-        int NUM_ENTRIES = 6;
+        int NUM_ENTRIES = 9;
     }
 
     // LINT.ThenChange(/tools/metrics/histograms/metadata/android/enums.xml:HubSearchEntrypoint)
@@ -243,7 +249,7 @@ public class HubToolbarMediator {
 
         mPropertyModel.set(PANE_BUTTON_LOOKUP_CALLBACK, this::consumeButtonLookup);
 
-        mPropertyModel.set(SEARCH_LISTENER, this::onSearchClicked);
+        mPropertyModel.set(SEARCH_LISTENER, () -> openSearch(/* fromKeyboardShortcut= */ false));
 
         // Fire an event for the original setup.
         mComponentCallbacks.onConfigurationChanged(mContext.getResources().getConfiguration());
@@ -432,15 +438,18 @@ public class HubToolbarMediator {
         mPaneButtonLookup = paneButtonLookup;
     }
 
-    private void onSearchClicked() {
-        if (mIgnoreSearchBoxClicks) return;
+    boolean openSearch(boolean fromKeyboardShortcut) {
+        if (mIgnoreSearchBoxClicks) return false;
 
-        @PaneId
-        int focusedPaneId = assumeNonNull(mPaneManager.getFocusedPaneSupplier().get()).getPaneId();
+        Pane focusedPane = mPaneManager.getFocusedPaneSupplier().get();
+        if (focusedPane == null) return false;
+        if (!focusedPane.getHubSearchEnabledStateSupplier().get()) return false;
+
+        @PaneId int focusedPaneId = focusedPane.getPaneId();
         // Due to animations when switching between focused panes, there is exists a possibility for
         // race conditions which can cause clicks to register or allows them to be registered when
         // toggling panes. This logic filters out clicks unless the pane is hub search eligible.
-        if (shouldOmitFocusedPaneForHubSearch(focusedPaneId)) return;
+        if (shouldOmitFocusedPaneForHubSearch(focusedPaneId)) return false;
 
         mSearchActivityClient.requestOmniboxForResult(
                 mSearchActivityClient
@@ -449,38 +458,58 @@ public class HubToolbarMediator {
                         .setIncognito(mPropertyModel.get(IS_INCOGNITO))
                         .setResolutionType(ResolutionType.OPEN_IN_CHROME)
                         .build());
-        recordHubSearchEntrypointHistogram(mPropertyModel.get(SEARCH_BOX_VISIBLE));
+        recordHubSearchEntrypointHistogram(
+                mPropertyModel.get(SEARCH_BOX_VISIBLE), fromKeyboardShortcut);
+        return true;
     }
 
-    private void recordHubSearchEntrypointHistogram(boolean isSearchBox) {
+    private void recordHubSearchEntrypointHistogram(
+            boolean isSearchBox, boolean fromKeyboardShortcut) {
         // Based on the ComponentCallback#onConfigurationChanged logic for hub search, it is implied
         // that the search box and search loupe visibilities have opposite behaviors at any time.
         @HubSearchEntrypoint int action;
         @PaneId
         int focusedPaneId = assumeNonNull(mPaneManager.getFocusedPaneSupplier().get()).getPaneId();
 
-        switch (focusedPaneId) {
-            case PaneId.INCOGNITO_TAB_SWITCHER:
-                action =
-                        isSearchBox
-                                ? HubSearchEntrypoint.INCOGNITO_SEARCHBOX
-                                : HubSearchEntrypoint.INCOGNITO_LOUPE;
-                break;
-            case PaneId.TAB_SWITCHER:
-                action =
-                        isSearchBox
-                                ? HubSearchEntrypoint.REGULAR_SEARCHBOX
-                                : HubSearchEntrypoint.REGULAR_LOUPE;
-                break;
-            case PaneId.TAB_GROUPS:
-                action =
-                        isSearchBox
-                                ? HubSearchEntrypoint.TAB_GROUPS_SEARCHBOX
-                                : HubSearchEntrypoint.TAB_GROUPS_LOUPE;
-                break;
-            default:
-                assert false : "Invalid focused pane id " + focusedPaneId;
-                action = HubSearchEntrypoint.REGULAR_SEARCHBOX;
+        if (fromKeyboardShortcut) {
+            switch (focusedPaneId) {
+                case PaneId.INCOGNITO_TAB_SWITCHER:
+                    action = HubSearchEntrypoint.INCOGNITO_KEYBOARD_SHORTCUT;
+                    break;
+                case PaneId.TAB_SWITCHER:
+                    action = HubSearchEntrypoint.REGULAR_KEYBOARD_SHORTCUT;
+                    break;
+                case PaneId.TAB_GROUPS:
+                    action = HubSearchEntrypoint.TAB_GROUPS_KEYBOARD_SHORTCUT;
+                    break;
+                default:
+                    assert false : "Invalid focused pane id " + focusedPaneId;
+                    action = HubSearchEntrypoint.REGULAR_KEYBOARD_SHORTCUT;
+            }
+        } else {
+            switch (focusedPaneId) {
+                case PaneId.INCOGNITO_TAB_SWITCHER:
+                    action =
+                            isSearchBox
+                                    ? HubSearchEntrypoint.INCOGNITO_SEARCHBOX
+                                    : HubSearchEntrypoint.INCOGNITO_LOUPE;
+                    break;
+                case PaneId.TAB_SWITCHER:
+                    action =
+                            isSearchBox
+                                    ? HubSearchEntrypoint.REGULAR_SEARCHBOX
+                                    : HubSearchEntrypoint.REGULAR_LOUPE;
+                    break;
+                case PaneId.TAB_GROUPS:
+                    action =
+                            isSearchBox
+                                    ? HubSearchEntrypoint.TAB_GROUPS_SEARCHBOX
+                                    : HubSearchEntrypoint.TAB_GROUPS_LOUPE;
+                    break;
+                default:
+                    assert false : "Invalid focused pane id " + focusedPaneId;
+                    action = HubSearchEntrypoint.REGULAR_SEARCHBOX;
+            }
         }
 
         RecordHistogram.recordEnumeratedHistogram(

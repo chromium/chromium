@@ -468,6 +468,16 @@ public class HubCoordinator implements PaneHubController, BackPressHandler, Pane
         return mHubBottomToolbarCoordinator != null;
     }
 
+    /** Launches Hub search via keyboard shortcut if the Hub is settled and unobstructed. */
+    boolean openSearchFromKeyboardShortcut() {
+        return mContainerView.getVisibility() == View.VISIBLE
+                && !mHubLayoutController.getIsAnimatingSupplier().get()
+                && !mHubLayoutController.getIsHidingSupplier().get()
+                && mPaneTransitionProgressSupplier.get() == null
+                && !mFocusedPaneHandleBackPressSupplier.get()
+                && mHubToolbarCoordinator.openSearchFromKeyboardShortcut();
+    }
+
     private @Nullable Pane getAdjacentPane(boolean isSwipeLeft) {
         Pane currentPane = getFocusedPane();
         if (currentPane == null) return null;

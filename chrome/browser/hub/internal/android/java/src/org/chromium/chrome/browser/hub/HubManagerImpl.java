@@ -58,6 +58,8 @@ import org.chromium.ui.edge_to_edge.EdgeToEdgePadAdjuster;
 public class HubManagerImpl implements HubManager, HubController {
     private final ValueChangedCallback<Pane> mOnFocusedPaneChanged =
             new ValueChangedCallback<>(this::onFocusedPaneChanged);
+    private final MenuOrKeyboardActionHandler mMenuOrKeyboardActionHandler =
+            this::handleMenuOrKeyboardAction;
     private final SettableNonNullObservableSupplier<Boolean> mHubVisibilitySupplier =
             ObservableSuppliers.createNonNull(false);
     private final Activity mActivity;
@@ -359,6 +361,8 @@ public class HubManagerImpl implements HubManager, HubController {
                         mXrSpaceModeObservableSupplier,
                         mDefaultPaneId);
         mBackPressManager.addHandler(mHubCoordinator, BackPressHandler.Type.HUB);
+        mMenuOrKeyboardActionController.registerMenuOrKeyboardActionHandler(
+                mMenuOrKeyboardActionHandler);
         Pane pane = mPaneManager.getFocusedPaneSupplier().get();
         attachPaneDependencies(pane);
     }
@@ -368,10 +372,25 @@ public class HubManagerImpl implements HubManager, HubController {
             Pane pane = mPaneManager.getFocusedPaneSupplier().get();
             detachPaneDependencies(pane);
 
+            mMenuOrKeyboardActionController.unregisterMenuOrKeyboardActionHandler(
+                    mMenuOrKeyboardActionHandler);
             mBackPressManager.removeHandler(mHubCoordinator);
             mHubCoordinator.destroy();
             mHubCoordinator = null;
         }
+    }
+
+    private boolean handleMenuOrKeyboardAction(int id, boolean fromMenu) {
+        if (id == R.id.find_in_page_id && !fromMenu) {
+            // Block Ctrl+F while Hub-level overlays (BottomSheet or Archived Tabs dialog) cover
+            // the Hub; visibility, animation, and focused-pane checks are delegated to
+            // HubCoordinator.
+            return mHubCoordinator != null
+                    && !mBottomSheetController.isSheetOpen()
+                    && !mBackPressManager.has(BackPressHandler.Type.ARCHIVED_TABS_DIALOG)
+                    && mHubCoordinator.openSearchFromKeyboardShortcut();
+        }
+        return false;
     }
 
     private void onFocusedPaneChanged(Pane newPane, @Nullable Pane oldPane) {

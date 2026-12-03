@@ -179,9 +179,9 @@ public class HubToolbarMediatorUnitTest {
         when(mIncognitoTabSwitcherPane.getHubSearchEnabledStateSupplier())
                 .thenReturn(mIncognitoHubSearchEnabledStateSupplier);
         when(mTabGroupsPane.getHubSearchEnabledStateSupplier())
-                .thenReturn(ObservableSuppliers.alwaysFalse());
+                .thenReturn(ObservableSuppliers.alwaysTrue());
         when(mHistoryPane.getHubSearchEnabledStateSupplier())
-                .thenReturn(ObservableSuppliers.alwaysFalse());
+                .thenReturn(ObservableSuppliers.alwaysTrue());
 
         when(mTabSwitcherPane.getReferenceButtonDataSupplier())
                 .thenReturn(mTabSwitcherReferenceButtonDataSupplier1);
@@ -617,6 +617,51 @@ public class HubToolbarMediatorUnitTest {
         // Toggle to history pane, which is not enabled for hub search
         mFocusedPaneSupplier.set(mHistoryPane);
         mModel.get(SEARCH_LISTENER).run();
+        verify(mSearchActivityClient, times(3)).requestOmniboxForResult(any());
+        histograms.assertExpected();
+    }
+
+    @Test
+    public void testOpenSearch_KeyboardShortcut() {
+        HubToolbarMediator mediator = createMediator();
+        mockSearchActivityClient();
+        assertFalse(mediator.openSearch(/* fromKeyboardShortcut= */ true));
+
+        var histograms =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Android.HubSearch.SearchBoxEntrypointV2",
+                                HubSearchEntrypoint.REGULAR_KEYBOARD_SHORTCUT)
+                        .expectIntRecord(
+                                "Android.HubSearch.SearchBoxEntrypointV2",
+                                HubSearchEntrypoint.INCOGNITO_KEYBOARD_SHORTCUT)
+                        .expectIntRecord(
+                                "Android.HubSearch.SearchBoxEntrypointV2",
+                                HubSearchEntrypoint.TAB_GROUPS_KEYBOARD_SHORTCUT)
+                        .build();
+
+        // Eligible panes launch search (including when the phone search box is collapsed).
+        mFocusedPaneSupplier.set(mTabSwitcherPane);
+        mTabSwitcherSearchBoxVisibilitySupplier.set(false);
+        assertFalse(mModel.get(SEARCH_BOX_VISIBLE));
+        assertTrue(mediator.openSearch(/* fromKeyboardShortcut= */ true));
+        verify(mIntentBuilder).setIncognito(false);
+
+        mFocusedPaneSupplier.set(mIncognitoTabSwitcherPane);
+        assertTrue(mediator.openSearch(/* fromKeyboardShortcut= */ true));
+        verify(mIntentBuilder).setIncognito(true);
+
+        // Pending Incognito Reauth blocks shortcut.
+        mIncognitoHubSearchEnabledStateSupplier.set(false);
+        assertFalse(mediator.openSearch(/* fromKeyboardShortcut= */ true));
+
+        mFocusedPaneSupplier.set(mTabGroupsPane);
+        assertTrue(mediator.openSearch(/* fromKeyboardShortcut= */ true));
+
+        // Omitted pane declines shortcut.
+        mFocusedPaneSupplier.set(mHistoryPane);
+        assertFalse(mediator.openSearch(/* fromKeyboardShortcut= */ true));
+
         verify(mSearchActivityClient, times(3)).requestOmniboxForResult(any());
         histograms.assertExpected();
     }
