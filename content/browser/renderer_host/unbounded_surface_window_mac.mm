@@ -262,6 +262,22 @@
   }
   return kEventNotHandled;
 }
+
+// The unbounded surface is a visual compositor and input-routing overlay for
+// DOM content hosted in the owning RenderWidgetHostViewCocoa accessibility
+// tree. Exclude this view from macOS accessibility so assistive technologies
+// interact solely with the owning web contents tree.
+- (BOOL)isAccessibilityElement {
+  return NO;
+}
+
+- (BOOL)accessibilityIsIgnored {
+  return YES;
+}
+
+- (NSArray*)accessibilityChildren {
+  return @[];
+}
 @end
 
 @interface UnboundedNSWindow : NSWindow
@@ -274,6 +290,26 @@
 
 - (BOOL)canBecomeMainWindow {
   return NO;
+}
+
+// Exclude the unbounded surface window from macOS accessibility so ordering it
+// front does not expose a separate AXWindow or trigger VoiceOver's "has new
+// window" announcement. Accessible DOM nodes remain in the parent window's
+// RenderWidgetHostViewCocoa tree.
+- (BOOL)isAccessibilityElement {
+  return NO;
+}
+
+- (BOOL)accessibilityIsIgnored {
+  return YES;
+}
+
+- (NSAccessibilityRole)accessibilityRole {
+  return NSAccessibilityUnknownRole;
+}
+
+- (NSArray*)accessibilityChildren {
+  return @[];
 }
 
 - (NSRect)constrainFrameRect:(NSRect)frameRect toScreen:(NSScreen*)screen {
