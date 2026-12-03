@@ -4,11 +4,15 @@
 
 #include "media/filters/audio_video_metadata_extractor.h"
 
+#include <stdint.h>
+
+#include <array>
 #include <memory>
 
-#include "base/hash/sha1.h"
+#include "base/containers/span.h"
 #include "base/logging.h"
 #include "build/build_config.h"
+#include "crypto/obsolete/sha1.h"
 #include "media/base/test_data_util.h"
 #include "media/filters/file_data_source.h"
 #include "media/media_buildflags.h"
@@ -249,8 +253,11 @@ TEST(AudioVideoMetadataExtractorTest, AudioMP3) {
       extractor->attached_images_bytes()[0].starts_with("\x89PNG\r\n\x1a\n"));
   EXPECT_TRUE(
       extractor->attached_images_bytes()[0].ends_with("IEND\xae\x42\x60\x82"));
-  EXPECT_EQ("\xF3\xED\x8F\xC7\xC7\x98\xB9V|p\xC0u!\xB5\x82\xCF\x95\xF0\xCD\xCE",
-            base::SHA1HashString(extractor->attached_images_bytes()[0]));
+  EXPECT_EQ(std::to_array<uint8_t>({0xf3, 0xed, 0x8f, 0xc7, 0xc7, 0x98, 0xb9,
+                                    0x56, 0x7c, 0x70, 0xc0, 0x75, 0x21, 0xb5,
+                                    0x82, 0xcf, 0x95, 0xf0, 0xcd, 0xce}),
+            crypto::obsolete::Sha1::HashForTesting(
+                base::as_byte_span(extractor->attached_images_bytes()[0])));
 }
 
 TEST(AudioVideoMetadataExtractorTest, AudioFLACInMp4) {

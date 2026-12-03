@@ -88,6 +88,11 @@ namespace kcer::internal {
 std::vector<uint8_t> Sha1ForPkcs11Id(base::span<const uint8_t> data);
 }  // namespace kcer::internal
 
+namespace media {
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForCodecName(
+    std::string_view codec_name);
+}  // namespace media
+
 namespace metrics {
 std::string Sha1AsHexForSystemProfile(std::string_view data);
 std::string Sha1ForUnsentLogStore(std::string_view data);
@@ -176,6 +181,8 @@ class CRYPTO_EXPORT Sha1 {
   friend std::string gcm::Sha1AsHexForGServicesSettings(std::string_view data);
   friend std::string image_fetcher::HashUrlToKeyForImageCache(
       std::string_view input);
+  friend std::array<uint8_t, crypto::obsolete::kSha1Size>
+  media::Sha1ForCodecName(std::string_view codec_name);
   friend std::string net::ComputeSecWebSocketAccept(std::string_view key);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size> net::Sha1ForNSSTrust(
       base::span<const uint8_t> data);

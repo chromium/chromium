@@ -4,8 +4,10 @@
 
 #include "media/ffmpeg/ffmpeg_common.h"
 
+#include <array>
+#include <string_view>
+
 #include "base/containers/span.h"
-#include "base/hash/sha1.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/numerics/byte_conversions.h"
@@ -13,6 +15,7 @@
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "build/build_config.h"
+#include "crypto/obsolete/sha1.h"
 #include "media/base/audio_decoder_config.h"
 #include "media/base/audio_timestamp_helper.h"
 #include "media/base/decoder_buffer.h"
@@ -1155,11 +1158,18 @@ std::string AVErrorToString(int errnum) {
   return std::string(errbuf);
 }
 
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForCodecName(
+    std::string_view codec_name) {
+  return crypto::obsolete::Sha1::Hash(codec_name);
+}
+
 int32_t HashCodecName(const char* codec_name) {
   // Use the first 32-bits from the SHA1 hash as the identifier.
+  const std::array<uint8_t, crypto::obsolete::kSha1Size> digest =
+      Sha1ForCodecName(codec_name);
   int32_t hash;
   base::byte_span_from_ref(hash).copy_from_nonoverlapping(
-      base::as_byte_span(base::SHA1HashString(codec_name)).first<4>());
+      base::span(digest).first<4>());
   return hash;
 }
 

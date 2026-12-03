@@ -26,6 +26,7 @@ source_set("ffmpeg") {
   ]
   deps = [
     "//base",
+    "//crypto",
     "//media/base",
     "//media/formats",
     "//third_party/ffmpeg",
