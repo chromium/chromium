@@ -334,5 +334,20 @@ IN_PROC_BROWSER_TEST_F(ExpandablePaymentHandlerResizeToDisabledBrowserTest,
               1);
 }
 
+// Regression test for crbug.com/40054528: invoking PresentationRequest.start()
+// inside an Android Payment Handler window (whose WebContents has no
+// WebContentsDelegate by default) must not crash the browser process.
+IN_PROC_BROWSER_TEST_F(ExpandableReadyPaymentHandlerBrowserTest,
+                       PresentationRequestWithNullDelegateDoesNotCrash) {
+  content::WebContents* payment_handler_web_contents =
+      test_controller()->GetPaymentHandlerWebContents();
+  ASSERT_TRUE(payment_handler_web_contents);
+  EXPECT_EQ(nullptr, payment_handler_web_contents->GetDelegate());
+  EXPECT_EQ("NotFoundError",
+            content::EvalJs(payment_handler_web_contents,
+                            "new PresentationRequest([location.href]).start()"
+                            "  .then(() => 'started', e => e.name)"));
+}
+
 }  // namespace
 }  // namespace payments

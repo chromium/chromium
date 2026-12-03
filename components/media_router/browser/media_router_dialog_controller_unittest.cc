@@ -178,4 +178,18 @@ TEST_F(MediaRouterDialogControllerTest, StartPresentationContext) {
   context->HandleRouteResponse(nullptr, *result);
 }
 
+// Regression test for crbug.com/40054528: ShowMediaRouterDialogForPresentation
+// must not crash when initiator_->GetDelegate() is null (e.g. Android Payment
+// Handler WebContents).
+TEST_F(MediaRouterDialogControllerTest,
+       ShowDialogForPresentationWithNullDelegate) {
+  web_contents()->SetDelegate(nullptr);
+  EXPECT_TRUE(ShowMediaRouterDialogForPresentation());
+  EXPECT_TRUE(dialog_controller_->IsShowingMediaRouterDialog());
+
+  // The error callback is invoked automatically if StartPresentationContext is
+  // destroyed without a response.
+  EXPECT_CALL(*this, RequestError(_)).Times(1);
+}
+
 }  // namespace media_router

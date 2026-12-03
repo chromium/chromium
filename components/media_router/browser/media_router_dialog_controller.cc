@@ -118,7 +118,9 @@ void MediaRouterDialogController::FocusOnMediaRouterDialog(
   // TODO(takumif): In the case of Views dialog, if the dialog is already shown,
   // activating the WebContents makes the dialog lose focus and disappear. The
   // dialog needs to be created again in that case.
-  initiator_->GetDelegate()->ActivateContents(initiator_);
+  if (auto* delegate = initiator_->GetDelegate()) {
+    delegate->ActivateContents(initiator_);
+  }
   if (dialog_needs_creation) {
     initiator_observer_ =
         std::make_unique<InitiatorWebContentsObserver>(initiator_, this);

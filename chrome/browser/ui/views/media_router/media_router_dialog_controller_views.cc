@@ -263,7 +263,9 @@ void MediaRouterDialogControllerViews::ShowGlobalMediaControlsDialog(
 void MediaRouterDialogControllerViews::ShowGlobalMediaControlsDialogAsync(
     std::unique_ptr<StartPresentationContext> context) {
   // Show the WebContents requesting a dialog.
-  initiator()->GetDelegate()->ActivateContents(initiator());
+  if (auto* delegate = initiator()->GetDelegate()) {
+    delegate->ActivateContents(initiator());
+  }
 
   Profile* const profile =
       Profile::FromBrowserContext(initiator()->GetBrowserContext());
