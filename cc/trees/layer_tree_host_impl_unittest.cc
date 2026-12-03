@@ -6249,6 +6249,47 @@ TEST_P(LayerTreeHostImplTest, CompositorFrameMetadata) {
   }
 }
 
+TEST_P(LayerTreeHostImplTest, CompositorFrameMetadataMainThreadScroll) {
+  SetupViewportLayersOuterScrolls(gfx::Size(100, 100), gfx::Size(1000, 1000));
+  DrawFrame();
+
+  // Not scrolling.
+  EXPECT_FALSE(host_impl_->MakeCompositorFrameMetadata(FrameData())
+                   .is_main_thread_scroll);
+
+  // Compositor scroll (no main_thread_repaint_reasons).
+  EXPECT_EQ(ScrollThread::kScrollOnImplThread,
+            GetInputHandler()
+                .ScrollBegin(BeginState(gfx::Point(), gfx::Vector2dF(0, 10),
+                                        ui::ScrollInputType::kWheel)
+                                 .get(),
+                             ui::ScrollInputType::kWheel)
+                .thread);
+  EXPECT_EQ(host_impl_->OuterViewportScrollNode(),
+            host_impl_->CurrentlyScrollingNode());
+  EXPECT_FALSE(host_impl_->MakeCompositorFrameMetadata(FrameData())
+                   .is_main_thread_scroll);
+  GetInputHandler().ScrollEnd(/*should_snap=*/false, std::nullopt);
+
+  // Main-thread-repainted scroll.
+  host_impl_->OuterViewportScrollNode()->main_thread_repaint_reasons = {
+      MainThreadRepaintReason::kPreferNonCompositedScrolling};
+  EXPECT_EQ(ScrollThread::kScrollOnImplThread,
+            GetInputHandler()
+                .ScrollBegin(BeginState(gfx::Point(), gfx::Vector2dF(0, 10),
+                                        ui::ScrollInputType::kWheel)
+                                 .get(),
+                             ui::ScrollInputType::kWheel)
+                .thread);
+  EXPECT_TRUE(host_impl_->MakeCompositorFrameMetadata(FrameData())
+                  .is_main_thread_scroll);
+
+  // After ScrollEnd, is_main_thread_scroll resets to false.
+  GetInputHandler().ScrollEnd(/*should_snap=*/false, std::nullopt);
+  EXPECT_FALSE(host_impl_->MakeCompositorFrameMetadata(FrameData())
+                   .is_main_thread_scroll);
+}
+
 // These tests rely on LayerTreeHostImpl to produce CompositorFrame quad data,
 // which is not enabled for TreesInViz Client mode.
 TEST_P(CompositorFrameProducingLayerTreeHostImplTest,

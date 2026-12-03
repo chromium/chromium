@@ -287,11 +287,16 @@ BASE_FEATURE(kEnableADPFWorkloadReset, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // If enabled, Chrome excludes Renderer Main threads from the
 // ADPF(Android Dynamic Performance Framework) hint session during scrolls.
-// TODO(https://crbug.com/466116123): If this causes scroll regressions,
-// experiment with keeping CrRendererMain in the session for main thread
-// scrolls.
 BASE_FEATURE(kEnableADPFScrollNoRendererMain,
              base::FEATURE_DISABLED_BY_DEFAULT);
+
+// If true, a Renderer's main thread is kept in the ADPF session during a
+// scroll that requires main thread repaints, because the main thread is on
+// the critical path of each frame in that case.
+BASE_FEATURE_PARAM(bool,
+                   kADPFScrollNoRendererMainUnlessScrollsOnMain,
+                   &kEnableADPFScrollNoRendererMain,
+                   false);
 
 // If enabled, Chrome calls the SetThreads
 // ADPF(Android Dynamic Performance Framework) method on a worker thread

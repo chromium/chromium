@@ -988,6 +988,13 @@ bool Display::DrawAndSwap(const DrawAndSwapParams& params) {
       }
     }
 
+    const bool exclude_renderer_main_for_scrolls =
+        IsScroll(frame.latency_info) &&
+        base::FeatureList::IsEnabled(features::kEnableADPFScrollNoRendererMain);
+    const bool keep_renderer_main_for_main_thread_scrolls =
+        exclude_renderer_main_for_scrolls &&
+        features::kADPFScrollNoRendererMainUnlessScrollsOnMain.Get();
+
     base::flat_set<base::PlatformThreadId> animation_thread_ids;
     base::flat_set<base::PlatformThreadId> renderer_main_thread_ids;
     for (const auto& surface_id : aggregator_->previous_contained_surfaces()) {
@@ -1015,22 +1022,24 @@ bool Display::DrawAndSwap(const DrawAndSwapParams& params) {
           }
         }
         std::vector<Thread> surface_threads = surface->GetThreads();
+        // Exclude renderer main thread(s) from the session during a scroll,
+        // unless the main thread is on the critical path of the scroll.
+        const bool include_renderer_main =
+            !exclude_renderer_main_for_scrolls ||
+            (keep_renderer_main_for_main_thread_scrolls &&
+             surface->HasActiveFrame() &&
+             surface->GetActiveFrameMetadata().is_main_thread_scroll);
         for (const auto& thread : surface_threads) {
           if (thread.type == Thread::Type::kMain &&
               surface_id != current_surface_id_) {
-            renderer_main_thread_ids.insert(thread.id);
+            if (include_renderer_main) {
+              renderer_main_thread_ids.insert(thread.id);
+            }
           } else {
             animation_thread_ids.insert(thread.id);
           }
         }
       }
-    }
-
-    if (IsScroll(frame.latency_info) &&
-        base::FeatureList::IsEnabled(
-            features::kEnableADPFScrollNoRendererMain)) {
-      // Exclude renderer main thread(s) from the session during a scroll.
-      renderer_main_thread_ids.clear();
     }
 
     // Added after the scroll exclusion on purpose: a navigation may commit

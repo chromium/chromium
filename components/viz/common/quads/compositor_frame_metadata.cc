@@ -42,6 +42,7 @@ void CompositorFrameMetadata::AsValueInto(
                     may_throttle_if_undrawn_frames);
   value->SetBoolean("is_handling_interaction", is_handling_interaction);
   value->SetBoolean("is_handling_animation", is_handling_animation);
+  value->SetBoolean("is_main_thread_scroll", is_main_thread_scroll);
   value->SetString(
       "root_background_color",
       base::StringPrintf("rgba_f(%.2f, %.2f, %.2f, %.2f)",
@@ -147,6 +148,7 @@ CompositorFrameMetadata::CompositorFrameMetadata(
       may_contain_video(other.may_contain_video),
       is_handling_interaction(other.is_handling_interaction),
       is_handling_animation(other.is_handling_animation),
+      is_main_thread_scroll(other.is_main_thread_scroll),
       root_background_color(other.root_background_color),
       latency_info(other.latency_info),
       referenced_surfaces(other.referenced_surfaces),

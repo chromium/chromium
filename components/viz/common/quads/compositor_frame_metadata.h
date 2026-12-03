@@ -129,6 +129,10 @@ class VIZ_COMMON_EXPORT CompositorFrameMetadata {
   // True if this compositor frame contains animations.
   bool is_handling_animation = false;
 
+  // True if the currently active scroll requires a main thread repaint to
+  // produce new pixels (e.g. because the scroller isn't composited).
+  bool is_main_thread_scroll = false;
+
   // This color is usually obtained from the background color of the <body>
   // element. It can be used for filling in gutter areas around the frame when
   // it's too small to fill the box the parent reserved for it.

@@ -58,6 +58,7 @@ StructTraits<viz::mojom::CompositorFrameMetadataDataView,
   out->has_shared_element_resources = data.has_shared_element_resources();
   out->is_handling_interaction = data.is_handling_interaction();
   out->is_handling_animation = data.is_handling_animation();
+  out->is_main_thread_scroll = data.is_main_thread_scroll();
   out->send_frame_token_to_embedder = data.send_frame_token_to_embedder();
   out->min_page_scale_factor = data.min_page_scale_factor();
   out->is_mobile_optimized = data.is_mobile_optimized();

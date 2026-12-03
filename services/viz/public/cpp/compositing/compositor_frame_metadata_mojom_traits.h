@@ -107,6 +107,11 @@ struct StructTraits<viz::mojom::CompositorFrameMetadataDataView,
     return metadata.is_handling_animation;
   }
 
+  static bool is_main_thread_scroll(
+      const viz::CompositorFrameMetadata& metadata) {
+    return metadata.is_main_thread_scroll;
+  }
+
   static SkColor4f root_background_color(
       const viz::CompositorFrameMetadata& metadata) {
     return metadata.root_background_color;

@@ -2702,6 +2702,8 @@ viz::CompositorFrameMetadata LayerTreeHostImpl::MakeCompositorFrameMetadata(
   auto active_types = FrameSequenceTrackerActiveTypes();
   metadata.is_handling_animation = HasMainThreadAnimation(active_types) ||
                                    HasCompositorThreadAnimation(active_types);
+  // TODO(crbug.com/592608024): Propagate is_main_thread_scroll for TreesInViz.
+  metadata.is_main_thread_scroll = IsCurrentScrollMainRepainted();
 
   const base::flat_set<viz::SurfaceRange>& referenced_surfaces =
       active_tree_->SurfaceRanges();

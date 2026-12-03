@@ -114,15 +114,46 @@ class TestDisplayScheduler : public DisplayScheduler {
 
   void DidSwapBuffers() override { swapped_ = true; }
 
+  void ReportFrameTime(
+      base::TimeDelta frame_time,
+      base::flat_set<base::PlatformThreadId> animation_thread_ids,
+      base::flat_set<base::PlatformThreadId> renderer_main_thread_ids,
+      base::TimeTicks draw_start,
+      HintSession::BoostType boost_type) override {
+    ++report_frame_time_count_;
+    last_animation_thread_ids_ = std::move(animation_thread_ids);
+    last_renderer_main_thread_ids_ = std::move(renderer_main_thread_ids);
+    if (report_frame_time_closure_) {
+      std::move(report_frame_time_closure_).Run();
+    }
+  }
+
+  void SetReportFrameTimeClosure(base::OnceClosure closure) {
+    report_frame_time_closure_ = std::move(closure);
+  }
+
   void ResetDamageForTest() { damaged_ = false; }
 
   bool damaged() const { return damaged_; }
   bool swapped() const { return swapped_; }
   void reset_swapped_for_test() { swapped_ = false; }
+  int report_frame_time_count() const { return report_frame_time_count_; }
+  const base::flat_set<base::PlatformThreadId>& last_animation_thread_ids()
+      const {
+    return last_animation_thread_ids_;
+  }
+  const base::flat_set<base::PlatformThreadId>& last_renderer_main_thread_ids()
+      const {
+    return last_renderer_main_thread_ids_;
+  }
 
  private:
   bool damaged_ = false;
   bool swapped_ = false;
+  int report_frame_time_count_ = 0;
+  base::flat_set<base::PlatformThreadId> last_animation_thread_ids_;
+  base::flat_set<base::PlatformThreadId> last_renderer_main_thread_ids_;
+  base::OnceClosure report_frame_time_closure_;
 };
 
 class StubDisplayClient : public DisplayClient {
@@ -257,6 +288,7 @@ class DisplayTest : public testing::Test {
   void RunUntilIdle() { VizTestSuite::RunUntilIdle(); }
 
   void LatencyInfoCapTest(bool over_capacity);
+  void AdpfScrollNoRendererMainTest(bool unless_scrolls_on_main);
 
   gfx::Rect MoveFromDrawToWindowSpace(const gfx::Rect& draw_rect) const {
     return display_->renderer_for_testing()->MoveFromDrawToWindowSpace(
@@ -2578,6 +2610,131 @@ TEST_F(DisplayTest, MoveFromDrawToWindowSpaceMinOrigin) {
                 gfx::Rect(std::numeric_limits<int>::min() + 10,
                           std::numeric_limits<int>::min() + 20, 30, 40)),
             gfx::Rect(10, 20, 30, 40));
+}
+
+void DisplayTest::AdpfScrollNoRendererMainTest(bool unless_scrolls_on_main) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kEnableADPFScrollNoRendererMain,
+      {{features::kADPFScrollNoRendererMainUnlessScrollsOnMain.name,
+        unless_scrolls_on_main ? "true" : "false"}});
+
+  SetUpSoftwareDisplay(RendererSettings());
+  display_->Initialize(client_.get(), manager_.surface_manager());
+
+  const gfx::Size display_size(100, 100);
+  display_->Resize(display_size);
+
+  id_allocator_.GenerateId();
+  LocalSurfaceId root_local_surface_id =
+      id_allocator_.GetCurrentLocalSurfaceId();
+  display_->SetLocalSurfaceId(root_local_surface_id, 1.f);
+
+  ParentLocalSurfaceIdAllocator sub_id_allocator;
+  sub_id_allocator.GenerateId();
+  LocalSurfaceId sub_local_surface_id =
+      sub_id_allocator.GetCurrentLocalSurfaceId();
+  SurfaceId sub_surface_id(kAnotherFrameSinkId, sub_local_surface_id);
+
+  testing::NiceMock<MockCompositorFrameSinkClient> sub_client;
+  auto sub_support = std::make_unique<CompositorFrameSinkSupport>(
+      &sub_client, &manager_, kAnotherFrameSinkId, /*is_root=*/false);
+
+  const base::PlatformThreadId kBrowserMainId =
+      base::PlatformThreadId::ForTest(10);
+  const base::PlatformThreadId kRendererMainId =
+      base::PlatformThreadId::ForTest(20);
+  const base::PlatformThreadId kRendererCompositorId =
+      base::PlatformThreadId::ForTest(21);
+  support_->SetThreads(/*from_untrusted_client=*/false,
+                       {Thread{kBrowserMainId, Thread::Type::kMain}});
+  sub_support->SetThreads(
+      /*from_untrusted_client=*/false,
+      {Thread{kRendererMainId, Thread::Type::kMain},
+       Thread{kRendererCompositorId, Thread::Type::kCompositor}});
+
+  // Submit a root frame embedding the child surface.
+  {
+    CompositorRenderPassList pass_list;
+    auto pass = CompositorRenderPass::Create();
+    pass->SetNew(CompositorRenderPassId{1}, gfx::Rect(display_size),
+                 gfx::Rect(display_size), gfx::Transform());
+    auto* sqs = pass->CreateAndAppendSharedQuadState();
+    sqs->SetAll(gfx::Transform(), gfx::Rect(display_size),
+                gfx::Rect(display_size), gfx::MaskFilterInfo(), std::nullopt,
+                /*contents_opaque=*/true, /*opacity_f=*/1.f,
+                SkBlendMode::kSrcOver, /*sorting_context=*/0, /*layer_id=*/0u,
+                /*fast_rounded_corner=*/false);
+    auto* quad = pass->quad_list.AllocateAndConstruct<SurfaceDrawQuad>();
+    quad->SetNew(sqs, gfx::Rect(display_size), gfx::Rect(display_size),
+                 SurfaceRange(std::nullopt, sub_surface_id), SkColors::kBlack,
+                 /*stretch_content=*/false);
+    pass_list.push_back(std::move(pass));
+    SubmitCompositorFrame(&pass_list, root_local_surface_id);
+  }
+
+  auto submit_and_draw = [&](bool is_scroll, bool is_main_thread_scroll) {
+    CompositorFrameBuilder builder;
+    builder.AddRenderPass(gfx::Rect(display_size), gfx::Rect(display_size));
+    if (is_scroll) {
+      ui::LatencyInfo scroll_latency;
+      scroll_latency.AddLatencyNumberWithTimestamp(
+          ui::INPUT_EVENT_LATENCY_SCROLL_UPDATE_ORIGINAL_COMPONENT,
+          base::TimeTicks::Now());
+      builder.AddLatencyInfo(std::move(scroll_latency));
+    }
+    CompositorFrame frame = builder.Build();
+    frame.metadata.is_main_thread_scroll = is_main_thread_scroll;
+    sub_support->SubmitCompositorFrame(sub_local_surface_id, std::move(frame));
+
+    base::RunLoop run_loop;
+    scheduler_->SetReportFrameTimeClosure(run_loop.QuitClosure());
+    DrawAndSwapParams params;
+    params.begin_frame_args.frame_time = base::TimeTicks::Now();
+    params.expected_display_time = params.begin_frame_args.frame_time;
+    ASSERT_TRUE(display_->DrawAndSwap(params));
+    run_loop.Run();
+  };
+
+  // Non-scroll frame includes the renderer main thread.
+  submit_and_draw(/*is_scroll=*/false, /*is_main_thread_scroll=*/false);
+  EXPECT_EQ(scheduler_->report_frame_time_count(), 1);
+  EXPECT_THAT(scheduler_->last_renderer_main_thread_ids(),
+              testing::UnorderedElementsAre(kRendererMainId));
+  EXPECT_THAT(
+      scheduler_->last_animation_thread_ids(),
+      testing::UnorderedElementsAre(kBrowserMainId, kRendererCompositorId));
+
+  // Compositor scroll excludes the renderer main thread.
+  submit_and_draw(/*is_scroll=*/true, /*is_main_thread_scroll=*/false);
+  EXPECT_EQ(scheduler_->report_frame_time_count(), 2);
+  EXPECT_THAT(scheduler_->last_renderer_main_thread_ids(), testing::IsEmpty());
+  EXPECT_THAT(
+      scheduler_->last_animation_thread_ids(),
+      testing::UnorderedElementsAre(kBrowserMainId, kRendererCompositorId));
+
+  // Main-thread scroll keeps the renderer main thread only when
+  // kADPFScrollNoRendererMainUnlessScrollsOnMain is true.
+  submit_and_draw(/*is_scroll=*/true, /*is_main_thread_scroll=*/true);
+  EXPECT_EQ(scheduler_->report_frame_time_count(), 3);
+  if (unless_scrolls_on_main) {
+    EXPECT_THAT(scheduler_->last_renderer_main_thread_ids(),
+                testing::UnorderedElementsAre(kRendererMainId));
+  } else {
+    EXPECT_THAT(scheduler_->last_renderer_main_thread_ids(),
+                testing::IsEmpty());
+  }
+  EXPECT_THAT(
+      scheduler_->last_animation_thread_ids(),
+      testing::UnorderedElementsAre(kBrowserMainId, kRendererCompositorId));
+}
+
+TEST_F(DisplayTest, AdpfScrollNoRendererMainExcludesRendererMain) {
+  AdpfScrollNoRendererMainTest(/*unless_scrolls_on_main=*/false);
+}
+
+TEST_F(DisplayTest, AdpfScrollNoRendererMainUnlessScrollsOnMain) {
+  AdpfScrollNoRendererMainTest(/*unless_scrolls_on_main=*/true);
 }
 
 }  // namespace viz
