@@ -14,6 +14,7 @@
 #include "android_webview/browser/gfx/task_queue_webview.h"
 #include "android_webview/browser/gfx/test/fake_hwui_gl_context.h"
 #include "android_webview/browser/gfx/viz_compositor_thread_runner_webview.h"
+#include "base/dcheck_is_on.h"
 #include "base/notreached.h"
 #include "base/system/sys_info.h"
 #include "base/task/single_thread_task_runner.h"
@@ -749,7 +750,26 @@ INSTANTIATE_TEST_SUITE_P(
                                          BeginFrameAckType::kManual)),
     TestParamToString);
 
-TEST_P(InvalidateTest, LowFpsWithMaxFrame1) {
+// TODO(https://crbug.com/586733291): Flaky (~93%) on DCHECK-enabled ARM64
+// builders when batched after RenderingTest, due to thread/sequence checkers in
+// process-wide singletons (OutputSurfaceProviderWebView, TaskQueueWebView)
+// staying bound to TestRenderThread. Disable the whole bounded InvalidateTest
+// fixture on DCHECK builds so the crash does not shift across sibling tests.
+#if DCHECK_IS_ON()
+#define MAYBE_LowFpsWithMaxFrame1 DISABLED_LowFpsWithMaxFrame1
+#define MAYBE_HighFpsWithMaxFrame1 DISABLED_HighFpsWithMaxFrame1
+#define MAYBE_HighFpsWithMaxFrame2 DISABLED_HighFpsWithMaxFrame2
+#define MAYBE_LastFrameNotLost DISABLED_LastFrameNotLost
+#define MAYBE_VeryLateFrame DISABLED_VeryLateFrame
+#else
+#define MAYBE_LowFpsWithMaxFrame1 LowFpsWithMaxFrame1
+#define MAYBE_HighFpsWithMaxFrame1 HighFpsWithMaxFrame1
+#define MAYBE_HighFpsWithMaxFrame2 HighFpsWithMaxFrame2
+#define MAYBE_LastFrameNotLost LastFrameNotLost
+#define MAYBE_VeryLateFrame VeryLateFrame
+#endif
+
+TEST_P(InvalidateTest, MAYBE_LowFpsWithMaxFrame1) {
   auto client_slow = testing::get<0>(GetParam());
   auto hwui_slow = testing::get<1>(GetParam());
 
@@ -764,7 +784,7 @@ TEST_P(InvalidateTest, LowFpsWithMaxFrame1) {
 }
 
 // Currently we can't reach 60fps with max pending frames 1.
-TEST_P(InvalidateTest, HighFpsWithMaxFrame1) {
+TEST_P(InvalidateTest, MAYBE_HighFpsWithMaxFrame1) {
   auto client_slow = testing::get<0>(GetParam());
   auto hwui_slow = testing::get<1>(GetParam());
 
@@ -776,7 +796,7 @@ TEST_P(InvalidateTest, HighFpsWithMaxFrame1) {
   EXPECT_EQ(CountDroppedFrames(), 0);
 }
 
-TEST_P(InvalidateTest, HighFpsWithMaxFrame2) {
+TEST_P(InvalidateTest, MAYBE_HighFpsWithMaxFrame2) {
   auto client_slow = testing::get<0>(GetParam());
   auto hwui_slow = testing::get<1>(GetParam());
 
@@ -788,7 +808,7 @@ TEST_P(InvalidateTest, HighFpsWithMaxFrame2) {
   EXPECT_EQ(CountDroppedFrames(), 0);
 }
 
-TEST_P(InvalidateTest, LastFrameNotLost) {
+TEST_P(InvalidateTest, MAYBE_LastFrameNotLost) {
   auto client_slow = testing::get<0>(GetParam());
   auto hwui_slow = testing::get<1>(GetParam());
 
@@ -805,7 +825,7 @@ TEST_P(InvalidateTest, LastFrameNotLost) {
   EXPECT_LE(root_begin_frames_count_, 35);
 }
 
-TEST_P(InvalidateTest, VeryLateFrame) {
+TEST_P(InvalidateTest, MAYBE_VeryLateFrame) {
   SetUpAndDrawFirstFrame(/*max_pending_frames=*/1, /*frame_rate=*/60);
   client_->MakeNextFrameLast();
 
