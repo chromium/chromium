@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Verificer din identitet for at sikre, at du altid kan bruge adgangskoderne på din Google-konto</translation>
 <translation id="1187810343066461819">Slet også bogmærker, historik m.m. fra denne bil</translation>
 <translation id="1191987227666124897">Anmodning om fravalg</translation>
+<translation id="119220636935771414">Inaktive faner, grupper fra andre enheder</translation>
 <translation id="1193729455103054076">Vil du bruge en stærk adgangskode?</translation>
 <translation id="11947597112837849">mailadresse</translation>
 <translation id="1197267115302279827">Flyt bogmærker</translation>
@@ -115,6 +116,7 @@
 Du kan finde flere indstillinger, der bruger data til at forbedre din Chrome-oplevelse, ved at gå til <ph name="BEGIN_LINK2" />Google-tjenester<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Mørkt tema</translation>
 <translation id="1407135791313364759">Åbn alle</translation>
+<translation id="1408135466133328510">Standardzoom, undertekster</translation>
 <translation id="1409879593029778104">Download af <ph name="FILE_NAME" /> blev forhindret, fordi filen allerede findes.</translation>
 <translation id="1413446866325418126">Gem data på din Google-konto</translation>
 <translation id="1414919006379339073">Luk det aktuelle vindue</translation>
@@ -177,6 +179,7 @@ Kun personer med din adgangssætning kan læse dine krypterede data. Adgangssæt
 <translation id="1672586136351118594">Vis ikke igen</translation>
 <translation id="1683774088349393383">\u0020og lukkes, når der er gået <ph name="MONTHS_ARCHIVED" /> måneder</translation>
 <translation id="1689333818294560261">Kaldenavn</translation>
+<translation id="1692712537475336402">Browserdata, sikkerhedstjek</translation>
 <translation id="1696555181932908973">Du kan prøve at fortsætte på <ph name="SITE_ETLD_PLUS_ONE" /> på andre måder.</translation>
 <translation id="1702543251015153180">Vil du ændre dine indstillinger for mørkt tema?</translation>
 <translation id="1702907158640575240">Administreret browser</translation>
@@ -2085,6 +2088,7 @@ Du kan ændre denne indstilling ved at <ph name="BEGIN_LINK" />slette Chrome-dat
 <translation id="8863714995118816041">Der er igen givet tilladelser for <ph name="SITE_NAME" /></translation>
 <translation id="8864055848767439877">Deler <ph name="TAB_NAME" /> med <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Chrome-data på din konto</translation>
+<translation id="8866771569205959287">Foretrukne sprog, oversættelser</translation>
 <translation id="886968456388055613">Filtrér efter, hvem der har browset</translation>
 <translation id="8872506776304248286">Åbn i app</translation>
 <translation id="8876112961028111440">Log ind for at få adgang til dine bogmærker, adgangskoder, oplysninger til Autofyld og meget mere på alle dine enheder.</translation>
@@ -2159,6 +2163,7 @@ Du kan ændre denne indstilling ved at <ph name="BEGIN_LINK" />slette Chrome-dat
 <translation id="9106148373857059373">Flow til lagring af bogmærker er lukket</translation>
 <translation id="9108808586816295166">Sikre DNS-servere er muligvis ikke altid tilgængelige</translation>
 <translation id="9112483451228487295">Slet hurtigt browserdata</translation>
+<translation id="9114157328827328761">Tema, startside, genvej til værktøjslinje</translation>
 <translation id="9124978074365039456">Køb, oversæt og identificer det, du ser, med dit kamera og billedgalleri</translation>
 <translation id="9130135798965366513">For at fortsætte deler <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> <ph name="FIELDS_STRING" /> med dette website. Se dette websites <ph name="BEGIN_LINK1" />privatlivspolitik<ph name="END_LINK1" /> og <ph name="BEGIN_LINK2" />servicevilkår<ph name="END_LINK2" />.</translation>
 <translation id="9133397713400217035">Udforsk offline</translation>

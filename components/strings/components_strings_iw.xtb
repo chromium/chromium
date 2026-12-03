@@ -2854,7 +2854,7 @@ Del</translation>
 <translation id="5720705177508910913">משתמש נוכחי:</translation>
 <translation id="5721367770070844253">{count,plural, =1{{website_1}}=2{{website_1}, {website_2}}=3{‫{website_1},‏ {website_2} ועוד אתר אחד}one{‫{website_1},‏ {website_2} ועוד {more_count} אתרים}other{‫{website_1},‏ {website_2} ועוד {more_count} אתרים}}</translation>
 <translation id="5722778418591961221">תתכנן לי שגרת כושר ביתית שתעזור לי להשיג את היעדים שלי</translation>
-<translation id="572328651809341494">כרטיסיות אחרונות</translation>
+<translation id="572328651809341494">כרטיסיות מהזמן האחרון</translation>
 <translation id="5723873695528696965">‏לשלוט במכשירי ה-MIDI ולתכנת אותם מחדש</translation>
 <translation id="5725297205162868298">קיצור הדרך לא יכול להתחיל בתו @: '<ph name="SHORTCUT_NAME" />'</translation>
 <translation id="5725797473946373607">לא להציג את תיבת הדו-שיח הזו בפעם הבאה</translation>

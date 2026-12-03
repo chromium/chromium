@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">നിങ്ങളുടെ Google Account-ൽ പാസ്‌വേഡുകൾ എല്ലായ്‌പ്പോഴും ഉപയോഗിക്കാനാകുമെന്ന് ഉറപ്പാക്കാൻ, ഇത് നിങ്ങൾ തന്നെയാണെന്ന് പരിശോധിച്ചുറപ്പിക്കുക</translation>
 <translation id="1187810343066461819">കൂടാതെ, ഈ കാറിൽ നിന്ന് ബുക്ക്‌മാർക്കുകൾ, ചരിത്രം എന്നിവയും മറ്റും ഇല്ലാതാക്കുക</translation>
 <translation id="1191987227666124897">ഓപ്റ്റ് ഔട്ട് അഭ്യർത്ഥന</translation>
+<translation id="119220636935771414">നിഷ്ക്രിയ ടാബ്, മറ്റ് ഉപകരണത്തിലെ ഗ്രൂപ്പുകൾ</translation>
 <translation id="1193729455103054076">ശക്തമായ പാസ്‌വേഡ് ഉപയോഗിക്കണോ?</translation>
 <translation id="11947597112837849">ഇമെയിൽ വിലാസം</translation>
 <translation id="1197267115302279827">ബു‌ക്ക്‌മാർക്കുകൾ നീക്കുക</translation>
@@ -115,6 +116,7 @@
 നിങ്ങളുടെ Chrome അനുഭവം മെച്ചപ്പെടുത്താനായി ഡാറ്റ ഉപയോഗിക്കുന്ന കൂടുതൽ ക്രമീകരണത്തിന് <ph name="BEGIN_LINK2" />Google സേവനങ്ങളിലേക്ക്<ph name="END_LINK2" /> പോകുക.</translation>
 <translation id="1407069428457324124">ഡാർക്ക് തീം</translation>
 <translation id="1407135791313364759">എല്ലാം തുറക്കുക</translation>
+<translation id="1408135466133328510">ഡിഫോൾട്ട് സൂം, സബ്ടൈറ്റിലുകൾ</translation>
 <translation id="1409879593029778104">ഫയൽ ഇതിനകം തന്നെ ഉള്ളതിനാൽ <ph name="FILE_NAME" /> ഡൗൺലോഡ് തടഞ്ഞു.</translation>
 <translation id="1413446866325418126">നിങ്ങളുടെ Google Account-ൽ ഡാറ്റ സംരക്ഷിക്കുക</translation>
 <translation id="1414919006379339073">നിലവിലെ വിൻഡോ അടയ്‌ക്കുക</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">വീണ്ടും കാണിക്കരുത്</translation>
 <translation id="1683774088349393383"><ph name="MONTHS_ARCHIVED" /> മാസത്തിന് ശേഷം\u0020അടച്ചു</translation>
 <translation id="1689333818294560261">വിളിപ്പേര്</translation>
+<translation id="1692712537475336402">ബ്രൗസിംഗ് ഡാറ്റ, സുരക്ഷാ പരിശോധന</translation>
 <translation id="1696555181932908973"><ph name="SITE_ETLD_PLUS_ONE" /> എന്നതിൽ തുടരാൻ നിങ്ങൾക്ക് മറ്റ് മാർഗ്ഗങ്ങൾ പരീക്ഷിക്കാവുന്നതാണ്.</translation>
 <translation id="1702543251015153180">നിങ്ങളുടെ ഡാർക്ക് തീം ക്രമീകരണം മാറ്റണോ?</translation>
 <translation id="1702907158640575240">മാനേജ് ചെയ്യുന്ന ബ്രൗസർ</translation>
@@ -2085,6 +2088,7 @@
 <translation id="8863714995118816041"><ph name="SITE_NAME" /> -ന് വീണ്ടും അനുമതികൾ നൽകി</translation>
 <translation id="8864055848767439877"><ph name="APP_NAME" /> എന്നതിലേക്ക് <ph name="TAB_NAME" /> പങ്കിടുന്നു</translation>
 <translation id="8865415417596392024">നിങ്ങളുടെ അക്കൗണ്ടിലെ Chrome ഡാറ്റ</translation>
+<translation id="8866771569205959287">മുൻഗണന നൽകുന്ന ഭാഷകൾ, വിവർത്തനങ്ങൾ</translation>
 <translation id="886968456388055613">ആരാണ് ബ്രൗസ് ചെയ്തത് എന്നതനുസരിച്ച് ഫിൽട്ടർ ചെയ്യുക</translation>
 <translation id="8872506776304248286">ആപ്പിൽ തുറക്കുക</translation>
 <translation id="8876112961028111440">നിങ്ങളുടെ എല്ലാ ഉപകരണങ്ങളിലും ബുക്ക്‌മാർക്കുകളും പാസ്‌വേഡുകളും സ്വയമേവ പൂരിപ്പിക്കൽ വിവരങ്ങളും മറ്റും ലഭിക്കാൻ സൈൻ ഇൻ ചെയ്യുക.</translation>
@@ -2159,6 +2163,7 @@
 <translation id="9106148373857059373">ബുക്ക്‌മാർക്ക് സംരക്ഷിക്കൽ ഫ്ലോ അടച്ചു</translation>
 <translation id="9108808586816295166">എപ്പോഴും സുരക്ഷിത DNS ലഭ്യമായേക്കില്ല</translation>
 <translation id="9112483451228487295">ബ്രൗസിംഗ് ഡാറ്റ വേഗം ഇല്ലാതാക്കൂ</translation>
+<translation id="9114157328827328761">തീം, ഹോംപേജ്, ടൂൾബാർ കുറുക്കുവഴി</translation>
 <translation id="9124978074365039456">ക്യാമറയും ഫോട്ടോ ഗാലറിയും ഉപയോഗിച്ച് ഷോപ്പ് ചെയ്യുക, വിവർത്തനം ചെയ്യുക, നിങ്ങൾ കാണുന്നത് തിരിച്ചറിയുക</translation>
 <translation id="9130135798965366513">തുടരാൻ, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> നിങ്ങളുടെ <ph name="FIELDS_STRING" /> ഈ സൈറ്റുമായി പങ്കിടും. ഈ സൈറ്റിന്റെ <ph name="BEGIN_LINK1" />സ്വകാര്യതാ നയവും<ph name="END_LINK1" /> <ph name="BEGIN_LINK2" />സേവന നിബന്ധനകളും<ph name="END_LINK2" /> കാണുക.</translation>
 <translation id="9133397713400217035">ഓഫ്‍ലൈൻ ഉള്ളടക്കങ്ങൾ അടുത്തറിയൂ</translation>

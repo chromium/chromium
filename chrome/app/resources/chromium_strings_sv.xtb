@@ -422,6 +422,7 @@ Om sidan inte fungerar som förväntat kan du testa att tillåta optimering.</tr
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Dela fliken med Sök}other{Dela # flikar med Sök}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{Administratören meddelar att du måste starta om Chromium så att en uppdatering tillämpas. Det isolerade fönstret öppnas inte igen.}other{Administratören meddelar att du måste starta om Chromium så att en uppdatering tillämpas. # isolerade fönster öppnas inte igen.}}</translation>
 <translation id="5596627076506792578">Fler alternativ</translation>
+<translation id="5602727230429365683">Du går miste om nya funktioner och säkerhetskorrigeringar. Uppdatera Chromium med den pakethanterare du brukar använda.</translation>
 <translation id="5608863008645990586">Byt till Gemini Enterprise som hanteras av <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823">En <ph name="IMPORTANT_UPDATE" /> är klar. Du kan starta om nu eller ställa in Chromium på att uppdateras nästa gång skärmen är på och oanvänd i <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Det finns en uppdatering för Chromium}=1{Det finns en uppdatering för Chromium}other{Det finns en uppdatering för Chromium sedan # dagar}}</translation>

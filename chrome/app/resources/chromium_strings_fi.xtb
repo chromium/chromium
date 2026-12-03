@@ -117,6 +117,7 @@
 <translation id="2174917724755363426">Asennus ei ole valmis. Haluatko varmasti perua sen?</translation>
 <translation id="2185166961232948079">Chromium – Kirjautuminen verkkoon – <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Virhe päivityksiä tarkistettaessa: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Kun käytät samaa tiliä Chromiumissa kaikilla laitteilla, voit saada enemmän dataa ja jatkaa siitä, mihin jäit.</translation>
 <translation id="2199210295479376551">Poista tili Chromiumista</translation>
 <translation id="2199625713624030299">Sulje Haku Chromessa</translation>
 <translation id="2209877494277346829">Eristä Chromium muista sovelluksista</translation>
@@ -355,6 +356,7 @@
 <translation id="4746050847053251315">Suljetaanko Chromium silti?</translation>
 <translation id="4748217263233248895">Chromiumin tärkeä tietoturvapäivitys on asennettu. Käynnistä selain uudelleen – palautamme avoimet välilehdet.</translation>
 <translation id="4771701986670315895">Sivustot, joilla et ole käynyt viime aikoina. Chromium poisti nämä luvat: <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> ja <ph name="COUNT" /> muuta.</translation>
+<translation id="4780594963498128279">Ota kaikki irti tallennetuista Chromium-tiedoista</translation>
 <translation id="4786083865378785874">Jos Gemini in Chromium on auki, sivupaneeli pysyy auki, kun luot uusia välilehtiä</translation>
 <translation id="479167709087336770">Tämä käyttää samaa oikeinkirjoituksen tarkistusta kuin Google Haku. Selaimeen kirjoittamasi teksti lähetetään Googlelle. Voit vaihtaa valintasi milloin tahansa asetuksista.</translation>
 <translation id="4814736265800133385">Käytä Chromiumia ilman tiliä</translation>
@@ -453,6 +455,7 @@ Jos tämä sivu ei toimi odotetulla tavalla, kokeile sallia optimointi.</transla
 <translation id="5924017743176219022">Muodostetaan internetyhteyttä…</translation>
 <translation id="5941711191222866238">Pienennä</translation>
 <translation id="5953657885167112863">Tee Chromiumista näköisesi</translation>
+<translation id="5959107183803051449">Voit milloin tahansa hallinnoida tiliäsi Chromiumissa tästä valikosta.</translation>
 <translation id="5960071705175224773">Tuntematon sovellus on muuttanut asetuksiasi</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{Organisaatiosi sulkee Chromiumin automaattisesti, kun sitä ei ole käytetty 1 minuuttiin.}other{Organisaatiosi sulkee Chromiumin automaattisesti, kun sitä ei ole käytetty # minuuttiin.}}</translation>
 <translation id="5990360079535151574">Yläpalkin "Kontekstuaaliset tehtävät" ‑painikkeella voit avata kontekstuaaliset tehtävät uudelleen ja esittää kysymyksiä selailun aikana</translation>

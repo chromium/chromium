@@ -764,7 +764,7 @@
 <translation id="334004756946755423">תסביר לי את זה:</translation>
 <translation id="3344233834747405775">השם של בעל הכרטיס לא תקין</translation>
 <translation id="3344485292736684439">{count,plural, =1{הסימנייה נשמרה בתיקייה ’{title}‘ בחשבון שלך, {email}}one{הסימניות נשמרו בתיקייה ’{title}‘ בחשבון שלך, {email}}two{הסימניות נשמרו בתיקייה ’{title}‘ בחשבון שלך, {email}}other{הסימניות נשמרו בתיקייה ’{title}‘ בחשבון שלך, {email}}}</translation>
-<translation id="334690320928261823">כרטיסיות אחרונות</translation>
+<translation id="334690320928261823">כרטיסיות מהזמן האחרון</translation>
 <translation id="3349031117032695619">חסימת חלונות קופצים</translation>
 <translation id="3350976670663926380">העריכות נשמרו</translation>
 <translation id="3353037916374303415"><ph name="EMAIL" />. החשבון הזה מנוהל.</translation>
@@ -1520,7 +1520,7 @@
 <translation id="57094364128775171">הצעת סיסמה חזקה…</translation>
 <translation id="5718049162805123412">עליך לשנות את הסיסמאות האלה עכשיו</translation>
 <translation id="5721040778297053709">צריך למקם את כרטיס האשראי במסגרת הזו</translation>
-<translation id="572328651809341494">כרטיסיות אחרונות</translation>
+<translation id="572328651809341494">כרטיסיות מהזמן האחרון</translation>
 <translation id="5724941645893276623">כדי לגלוש באינטרנט בפרטיות צריך להוסיף כרטיסייה חדשה</translation>
 <translation id="5728072125198221967">‏שירותי Google מקושרים</translation>
 <translation id="5728700505257787410">מצטערים, אירעה בעיה בכניסה לחשבון שלך.</translation>

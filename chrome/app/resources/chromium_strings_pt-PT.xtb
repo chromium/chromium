@@ -435,6 +435,7 @@ Se esta página não estiver a funcionar conforme esperado, experimente permitir
 <translation id="5762954990778294910">A partir do botão "Painel da Pesquisa" na barra de ferramentas, pode reabrir o painel da Pesquisa para fazer perguntas enquanto navega</translation>
 <translation id="5768371961535086509">O Chromium liberta memória dos separadores inativos. Isto permite que os separadores ativos e outras apps tenham mais recursos do computador e mantém o Chromium rápido. Os seus separadores inativos ficam novamente ativos de forma automática quando regressa a eles. <ph name="BEGIN_LINK" />Saiba mais sobre a Poupança de memória<ph name="END_LINK" /></translation>
 <translation id="5775198138441669627">Se se esqueceu da frase de acesso ou quiser alterar esta definição, <ph name="SETTINGS_LINK" /> os dados do Chromium na sua conta</translation>
+<translation id="577871377961692501">Mostrar atalhos de sites do Chromium</translation>
 <translation id="5802618941556161431">Mantenha as suas palavras-passe, marcadores e histórico perfeitamente sincronizados entre dispositivos definindo o Chromium como o navegador predefinido.</translation>
 <translation id="5809516625706423866">Não é possível ligar à Internet. HTTP 401 não autorizado. Verifique a sua configuração de proxy.</translation>
 <translation id="5817952762723416573">Acelera os sites com o motor V8 do Chromium, mas torna o Chromium ligeiramente menos resistente a ataques. Esta definição está desativada.</translation>
@@ -700,6 +701,7 @@ O Chromium não consegue recuperar as suas definições.</translation>
 <translation id="8164014945047474187">Termos de Utilização Adicionais do Chromium</translation>
 <translation id="8172503648109091906">{COUNT,plural, =1{O seu administrador precisa que reinicie o Chromium para aplicar uma atualização. Existe uma janela de navegação anónima ou isolada aberta. Não é possível reabri-la após o reinício.}other{O seu administrador precisa que reinicie o Chromium para aplicar uma atualização. Existem # janelas de navegação anónima e isoladas abertas em vários perfis. Não é possível reabri-las após o reinício.}}</translation>
 <translation id="81770708095080097">Este ficheiro é perigoso. Como tal, o Chromium bloqueou-o.</translation>
+<translation id="8177354974561647890">Para usar este perfil com a Pesquisa com o Chromium, abra o Chromium e inicie sessão</translation>
 <translation id="8177472873527554730">Não é possível encontrar conteúdo na página</translation>
 <translation id="8200109504272824693">Introduza a sua frase de acesso para usar e guardar dados do Chromium na sua conta, <ph name="USER_EMAIL" /></translation>
 <translation id="820759916613250543">Pesquisar esta imagem com a pesquisa de imagens</translation>

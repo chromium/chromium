@@ -1503,6 +1503,7 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="3525435918300186947">Stjórna og endurforrita MIDI-tæki?</translation>
 <translation id="3527624163937328588">Fjarlægja viðhengi</translation>
 <translation id="3528171143076753409">Vottorði þjónsins er ekki treyst.</translation>
+<translation id="3530523231174451299">Inniheldur upplýsingar á borð við kynningarkóða og tryggðarkort</translation>
 <translation id="3530944546672790857">{COUNT,plural, =0{Að minnsta kosti eitt atriði í samstilltum tækjum}=1{Eitt atriði (og fleiri í samstilltum tækjum)}one{# atriði (og fleiri í samstilltum tækjum)}other{# atriði (og fleiri í samstilltum tækjum)}}</translation>
 <translation id="3531366304259615706">Nota skjálás</translation>
 <translation id="3531780078352352885">Vinnslublöð</translation>
@@ -2103,6 +2104,7 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="447665707681730621"><ph name="BUBBLE_MESSAGE" />. <ph name="LEARN_MORE_TEXT" /></translation>
 <translation id="4477350412780666475">Næsta lag</translation>
 <translation id="4480760608050410381">MP4-vídeó</translation>
+<translation id="4487815908577379452">Fylla út tilboð og tryggðarkort</translation>
 <translation id="4489023393592172404">Umslag: kaku 4</translation>
 <translation id="4489977488133295402">Staðfestu að þetta sért þú til að fylla sjálfkrafa út greiðslumáta</translation>
 <translation id="4490717597759821841">A7</translation>

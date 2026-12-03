@@ -117,6 +117,7 @@
 <translation id="2174917724755363426">Penginstalan tidak selesai. Yakin ingin membatalkan?</translation>
 <translation id="2185166961232948079">Chromium - Login Jaringan - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Error pemeriksaan update: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Jika menggunakan akun yang sama di Chromium di semua perangkat, Anda dapat mengakses lebih banyak data dan melanjutkan aktivitas yang terakhir dikerjakan.</translation>
 <translation id="2199210295479376551">Hapus akun dari Chromium</translation>
 <translation id="2199625713624030299">Tutup Penelusuran di Chrome</translation>
 <translation id="2209877494277346829">Isolasi Chromium dari aplikasi lain</translation>
@@ -355,6 +356,7 @@
 <translation id="4746050847053251315">Tetap tutup Chromium?</translation>
 <translation id="4748217263233248895">Update keamanan khusus untuk Chromium baru saja diterapkan. Mulai ulang Chromium sekarang dan kami akan memulihkan tab Anda.</translation>
 <translation id="4771701986670315895">Anda tidak membuka situs ini baru-baru ini. Chromium menghapus izin <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" />, dan <ph name="COUNT" /> lainnya.</translation>
+<translation id="4780594963498128279">Akses lebih banyak info Chromium yang Anda simpan</translation>
 <translation id="4786083865378785874">Jika Gemini di Chromium terbuka, panel samping akan tetap terbuka saat membuat tab baru</translation>
 <translation id="479167709087336770">Tindakan ini akan menggunakan pemeriksa ejaan yang sama dengan yang digunakan di penelusuran Google. Teks yang Anda ketikkan di browser dikirim ke Google. Anda dapat mengubah perilaku ini di setelan.</translation>
 <translation id="4814736265800133385">Gunakan Chromium tanpa akun</translation>
@@ -453,6 +455,7 @@ Jika halaman ini tidak berfungsi sebagaimana mestinya, coba izinkan pengoptimala
 <translation id="5924017743176219022">Menghubungkan ke internet...</translation>
 <translation id="5941711191222866238">Perkecil</translation>
 <translation id="5953657885167112863">Personalisasi Chromium Anda</translation>
+<translation id="5959107183803051449">Anda dapat mengelola akun di Chromium dari menu ini kapan saja.</translation>
 <translation id="5960071705175224773">Setelan Anda diubah oleh aplikasi yang tidak dikenal</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{Organisasi akan otomatis menutup Chromium jika tidak digunakan selama 1 menit.}other{Organisasi akan otomatis menutup Chromium jika tidak digunakan selama # menit.}}</translation>
 <translation id="5990360079535151574">Dari tombol "Tugas Kontekstual" di toolbar, Anda dapat membuka kembali Tugas Kontekstual untuk mengajukan pertanyaan saat menjelajah</translation>
