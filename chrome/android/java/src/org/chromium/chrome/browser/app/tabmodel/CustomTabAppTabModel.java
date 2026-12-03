@@ -77,8 +77,8 @@ import java.util.Set;
  *
  * <p>Aggregates live regular (non-off-the-record) {@link Tab}s from registered {@link
  * TabModelSelector}s alongside closed regular {@link Tab}s persisted in {@link
- * CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}, sorted in descending order of last
- * accessed time ({@link Tab#getTimestampMillis()}, most recent first).
+ * CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}, sorted in reverse creation order ({@link
+ * Tab#getId()} descending, most recently created first).
  *
  * <p>Because this snapshot does not observe live {@link Tab} lifecycles after construction, a live
  * {@link Tab} returned by {@link #getTabAt(int)}, {@link #getTabById(int)}, or {@link #iterator()}
@@ -230,7 +230,7 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
     /**
      * Builds an immutable {@link CustomTabAppTabModel} from live regular {@link Tab}s in {@code
      * activityTabModelSelectors} and pre-loaded closed {@link Tab}s from {@code
-     * persistedTabStates}, sorted by {@link Tab#getTimestampMillis()} descending (latest first).
+     * persistedTabStates}, sorted by {@link Tab#getId()} descending (most recently created first).
      *
      * <p>Incognito / off-the-record tabs are skipped.
      *
@@ -285,8 +285,7 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
             ownedTabs.add(frozenTab);
         }
 
-        collectedTabs.sort(
-                (t1, t2) -> Long.compare(t2.getTimestampMillis(), t1.getTimestampMillis()));
+        collectedTabs.sort((t1, t2) -> Integer.compare(t2.getId(), t1.getId()));
         return new CustomTabAppTabModel(profile, collectedTabs, ownedTabs);
     }
 
@@ -311,7 +310,7 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
                             .setTabState(tabState)
                             .build();
             // TabImpl#initialize() overwrites Tab.INVALID_TIMESTAMP (TabState.TIMESTAMP_NOT_SET)
-            // with System.currentTimeMillis(), so restore the unset sentinel for sorting.
+            // with System.currentTimeMillis(), so restore the unset sentinel.
             if (tabState.timestampMillis == TabState.TIMESTAMP_NOT_SET) {
                 tab.setTimestampMillis(TabState.TIMESTAMP_NOT_SET);
             }
@@ -601,7 +600,7 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
         return Collections.emptyList();
     }
 
-    // Custom Tabs do not support pinning; tabs are ordered strictly by timestamp descending.
+    // Custom Tabs do not support pinning; tabs are ordered strictly by tab ID descending.
     @Override
     public int findFirstNonPinnedTabIndex() {
         return 0;

@@ -691,13 +691,13 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         assertTrue(model2.isDestroyed());
         assertFalse(model1.isDestroyed());
 
-        // Sorted descending: retired tab 705 (4000L), tab 700 (3000L), liveTab1 (1000L).
+        // Sorted descending by tab ID: retired tab 705, liveTab1 (701), tab 700.
         assertEquals(3, model1.getCount());
         Tab ownedTab705 = model1.getTabAt(0);
-        Tab ownedTab700 = model1.getTabAt(1);
+        Tab ownedTab700 = model1.getTabAt(2);
         assertEquals(705, ownedTab705.getId());
+        assertSame(liveTab1, model1.getTabAt(1));
         assertEquals(700, ownedTab700.getId());
-        assertSame(liveTab1, model1.getTabAt(2));
         assertNull(model1.getTabById(702));
         assertNull(model1.getTabById(799));
 
@@ -775,8 +775,8 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         // Only initialized selector1 is included initially.
         CustomTabAppTabModel model1 = awaitTabModel(appOrch.createTabModel());
         assertEquals(2, model1.getCount());
-        assertEquals(700, model1.getTabAt(0).getId());
-        assertSame(liveTab1, model1.getTabAt(1));
+        assertSame(liveTab1, model1.getTabAt(0));
+        assertEquals(700, model1.getTabAt(1).getId());
         model1.destroy();
 
         // Mark selector2 initialized (regular tab 703 at t=5000L).
@@ -805,8 +805,8 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         CustomTabAppTabModel model2 = awaitTabModel(appOrch.createTabModel());
         assertEquals(3, model2.getCount());
         assertSame(liveTab2, model2.getTabAt(0));
-        assertEquals(700, model2.getTabAt(1).getId());
-        assertSame(liveTab1, model2.getTabAt(2));
+        assertSame(liveTab1, model2.getTabAt(1));
+        assertEquals(700, model2.getTabAt(2).getId());
         model2.destroy();
 
         // Releasing mActivity1 schedules a merge; createTabModel() serializes behind it and

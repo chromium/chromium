@@ -226,7 +226,7 @@ public class CustomTabAppTabModelUnitTest {
 
     @Test
     public void testAggregatesAndSortsLiveAndPersistedTabsDescending() {
-        MockTab liveTab1 = createLiveTab(10, mRegularProfile, "https://live1.example.com", 2000L);
+        MockTab liveTab1 = createLiveTab(55, mRegularProfile, "https://live1.example.com", 2000L);
         MockTab liveTab2 = createLiveTab(20, mRegularProfile, "https://live2.example.com", 5000L);
         MockTab closingTab =
                 createLiveTab(30, mRegularProfile, "https://closing.example.com", 9000L);
@@ -289,43 +289,44 @@ public class CustomTabAppTabModelUnitTest {
         assertEquals(Integer.valueOf(6), model.getTabCountSupplier().get());
         assertEquals(6, model.getCount());
 
-        // Expected descending order by getTimestampMillis():
-        // 0: liveTab2 (5000L)
-        // 1: savedTab50 (4000L)
-        // 2: liveTab1 (2000L)
-        // 3: savedTab60 (1000L)
-        // 4: savedTab65 (-1L / TIMESTAMP_NOT_SET)
-        // 5: fallbackTab70 (-1L / TIMESTAMP_NOT_SET)
-        assertSame(liveTab2, model.getTabAt(0));
-        assertEquals(50, model.getTabAt(1).getId());
-        assertEquals("Saved 50", model.getTabAt(1).getTitle());
-        assertEquals("https://saved50.example.com/", model.getTabAt(1).getUrl().getSpec());
+        // Expected descending order by getId() (creation order, independent of timestampMillis):
+        // 0: fallbackTab70 (id=70, ts=-1L)
+        // 1: savedTab65 (id=65, ts=-1L)
+        // 2: savedTab60 (id=60, ts=1000L)
+        // 3: liveTab1 (id=55, ts=2000L)
+        // 4: savedTab50 (id=50, ts=4000L)
+        // 5: liveTab2 (id=20, ts=5000L)
+        assertEquals(70, model.getTabAt(0).getId());
+        assertEquals("https://fallback70.example.com/", model.getTabAt(0).getUrl().getSpec());
+        assertEquals("https://fallback70.example.com/", model.getTabAt(0).getTitle());
+        assertEquals(TabState.TIMESTAMP_NOT_SET, model.getTabAt(0).getTimestampMillis());
+        assertTrue(model.getTabAt(0).isFrozen());
+        assertNull(model.getTabAt(0).getWebContents());
+        assertTrue(model.getTabAt(0).isCustomTab());
+        assertFalse(model.getTabAt(0).isTabInBrowser());
+
+        assertEquals(65, model.getTabAt(1).getId());
+        assertEquals(TabState.TIMESTAMP_NOT_SET, model.getTabAt(1).getTimestampMillis());
         assertTrue(model.getTabAt(1).isFrozen());
-        assertNull(model.getTabAt(1).getWebContents());
-        assertTrue(model.getTabAt(1).isCustomTab());
-        assertFalse(model.getTabAt(1).isTabInBrowser());
 
-        assertSame(liveTab1, model.getTabAt(2));
+        assertEquals(60, model.getTabAt(2).getId());
+        assertEquals("Saved 60", model.getTabAt(2).getTitle());
+        assertTrue(model.getTabAt(2).isFrozen());
+        assertNull(model.getTabAt(2).getWebContents());
+        assertTrue(model.getTabAt(2).isCustomTab());
+        assertFalse(model.getTabAt(2).isTabInBrowser());
 
-        assertEquals(60, model.getTabAt(3).getId());
-        assertEquals("Saved 60", model.getTabAt(3).getTitle());
-        assertTrue(model.getTabAt(3).isFrozen());
-        assertNull(model.getTabAt(3).getWebContents());
-        assertTrue(model.getTabAt(3).isCustomTab());
-        assertFalse(model.getTabAt(3).isTabInBrowser());
+        assertSame(liveTab1, model.getTabAt(3));
 
-        assertEquals(65, model.getTabAt(4).getId());
-        assertEquals(TabState.TIMESTAMP_NOT_SET, model.getTabAt(4).getTimestampMillis());
+        assertEquals(50, model.getTabAt(4).getId());
+        assertEquals("Saved 50", model.getTabAt(4).getTitle());
+        assertEquals("https://saved50.example.com/", model.getTabAt(4).getUrl().getSpec());
         assertTrue(model.getTabAt(4).isFrozen());
+        assertNull(model.getTabAt(4).getWebContents());
+        assertTrue(model.getTabAt(4).isCustomTab());
+        assertFalse(model.getTabAt(4).isTabInBrowser());
 
-        assertEquals(70, model.getTabAt(5).getId());
-        assertEquals("https://fallback70.example.com/", model.getTabAt(5).getUrl().getSpec());
-        assertEquals("https://fallback70.example.com/", model.getTabAt(5).getTitle());
-        assertEquals(TabState.TIMESTAMP_NOT_SET, model.getTabAt(5).getTimestampMillis());
-        assertTrue(model.getTabAt(5).isFrozen());
-        assertNull(model.getTabAt(5).getWebContents());
-        assertTrue(model.getTabAt(5).isCustomTab());
-        assertFalse(model.getTabAt(5).isTabInBrowser());
+        assertSame(liveTab2, model.getTabAt(5));
 
         // Skipped tabs are not present.
         assertNull(model.getTabById(30));
@@ -335,9 +336,9 @@ public class CustomTabAppTabModelUnitTest {
 
         // Lookup & index helpers match sorted order.
         assertSame(liveTab2, model.getTabById(20));
-        assertEquals(0, model.indexOf(liveTab2));
-        assertEquals(2, model.indexOf(liveTab1));
-        assertEquals(List.of(liveTab1), model.getRelatedTabList(10));
+        assertEquals(5, model.indexOf(liveTab2));
+        assertEquals(3, model.indexOf(liveTab1));
+        assertEquals(List.of(liveTab1), model.getRelatedTabList(55));
         assertTrue(model.getRelatedTabList(999).isEmpty());
 
         model.destroy();

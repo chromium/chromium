@@ -182,8 +182,8 @@ public class CustomTabAppTabModelOrchestrator {
     /**
      * Asynchronously constructs a new immutable {@link CustomTabAppTabModel} aggregating regular
      * live {@link Tab}s across {@link #getActivityTabModelSelectors()} and closed {@link Tab}s
-     * listed in {@link CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}, sorted in descending
-     * order of last accessed time (most recent first).
+     * listed in {@link CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}, sorted in reverse
+     * creation order ({@link Tab#getId()} descending, most recently created first).
      *
      * <p>Equivalent to {@link #createTabModel(BooleanSupplier)} with a never-canceled supplier.
      *
@@ -198,8 +198,8 @@ public class CustomTabAppTabModelOrchestrator {
     /**
      * Asynchronously constructs a new immutable {@link CustomTabAppTabModel} aggregating regular
      * live {@link Tab}s across {@link #getActivityTabModelSelectors()} and closed {@link Tab}s
-     * listed in {@link CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}, sorted in descending
-     * order of last accessed time (most recent first).
+     * listed in {@link CustomTabTabPersistencePolicy#APP_METADATA_FILE_NAME}, sorted in reverse
+     * creation order ({@link Tab#getId()} descending, most recently created first).
      *
      * <p>Persisted metadata and {@code TabState} files are read on the shared sequenced task runner
      * so reads serialize behind any pending retire or merge tasks without blocking the UI thread.
