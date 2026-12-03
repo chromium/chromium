@@ -6,13 +6,30 @@
 // debug record of the current (or last) TTC session.
 module ttc_debug.mojom;
 
+struct Snapshot {
+  // Whether there is a recorded TTC session, the current one or the last one.
+  // False only if none has run since startup.
+  bool has_session;
+};
+
+// Full state of a session.
+struct State {
+  Snapshot snapshot;
+};
+
 // Implemented by the page.
 interface Page {
+  // Full state, in reply to RequestState(). Sent on this pipe so that it is
+  // ordered with OnUpdate().
+  OnState(State state);
 };
 
 // Implemented by the browser, one per chrome://ttc-internals page. Serves the
 // debug record of the current (or last) TTC session.
 interface PageHandler {
+  // Asks for the full state of the current (or last) session, so a page opened
+  // mid-session can catch up. Answered with Page.OnState().
+  RequestState();
 };
 
 // Implemented by the browser's chrome://ttc-internals WebUI controller.

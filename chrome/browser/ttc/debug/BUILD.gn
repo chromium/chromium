@@ -117,6 +117,7 @@ if (!is_android) {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "ttc_debug_page_handler_unittest.cc",
     "ttc_debug_session_unittest.cc",
     "ttc_debug_tools_service_unittest.cc",
     "ttc_session_audio_recorder_unittest.cc",
@@ -125,6 +126,8 @@ source_set("unit_tests") {
   ]
   deps = [
     ":debug",
+    ":mojo_bindings",
+    ":webui",
     "//base/test:test_support",
     "//chrome/browser/ttc/core:features",
     "//chrome/test:test_support",
@@ -137,6 +140,7 @@ source_set("unit_tests") {
     "//components/ttc/app/public",
     "//content/public/browser",
     "//content/test:test_support",
+    "//mojo/public/cpp/bindings",
     "//net",
     "//testing/gmock",
     "//testing/gtest",

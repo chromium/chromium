@@ -9,12 +9,33 @@
  */
 
 import {BrowserProxy} from './browser_proxy.js';
+import {state} from './state.js';
+import type {Snapshot, State} from './ttc_debug.mojom-webui.js';
+
+// ---------------------------------------------------------------------------
+// State updates
+
+// Asks the browser for the full state. The reply arrives as onState().
+function requestState() {
+  BrowserProxy.getInstance().handler.requestState();
+}
+
+function onState({snapshot}: State) {
+  setSnapshot(snapshot);
+}
+
+function setSnapshot(snapshot: Snapshot) {
+  state.snapshot = snapshot;
+}
 
 // ---------------------------------------------------------------------------
 // Main
 
 function main() {
-  BrowserProxy.getInstance();
+  const proxy = BrowserProxy.getInstance();
+  proxy.callbackRouter.onState.addListener(onState);
+
+  requestState();
 }
 
 main();

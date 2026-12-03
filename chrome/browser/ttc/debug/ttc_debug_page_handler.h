@@ -7,6 +7,7 @@
 
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ttc/debug/ttc_debug.mojom.h"
+#include "chrome/browser/ttc/debug/ttc_debug_session.h"
 #include "chrome/browser/ttc/debug/ttc_debug_tools_service.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -27,7 +28,18 @@ class TtcDebugPageHandler : public ttc_debug::mojom::PageHandler {
   TtcDebugPageHandler& operator=(const TtcDebugPageHandler&) = delete;
   ~TtcDebugPageHandler() override;
 
+  // Conversions to the mojom types. Public so that helpers in the .cc file can
+  // use them.
+  static ttc_debug::mojom::SnapshotPtr ToMojo(
+      const TtcDebugSession::Snapshot& snapshot);
+
+  // ttc_debug::mojom::PageHandler:
+  void RequestState() override;
+
  private:
+  // Returns the session to serve, or null if there is none.
+  TtcDebugSession* GetSession();
+
   base::WeakPtr<TtcDebugToolsService> service_;
   mojo::Remote<ttc_debug::mojom::Page> page_;
   mojo::Receiver<ttc_debug::mojom::PageHandler> receiver_;

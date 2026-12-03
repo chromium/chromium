@@ -1,0 +1,15 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// Page state of chrome://ttc-internals: what the browser has sent so far.
+
+import type {Snapshot} from './ttc_debug.mojom-webui.js';
+
+interface PageState {
+  snapshot: Snapshot|null;
+}
+
+export const state: PageState = {
+  snapshot: null,
+};
