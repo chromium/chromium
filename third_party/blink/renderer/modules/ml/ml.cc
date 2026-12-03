@@ -342,16 +342,11 @@ ScriptPromise<MLContext> ML::createContext(ScriptState* script_state,
       webnn::mojom::blink::CreateContextOptions::New(
           ConvertBlinkDeviceTypeToMojo(options->deviceType()),
           ConvertBlinkPowerPreferenceToMojo(options->powerPreference())),
-      BindOnce(
-          [](ML* ml, ScriptPromiseResolver<MLContext>* resolver,
-             MLContextOptions* options, webnn::ScopedTrace scoped_trace,
+      resolver->WrapCallbackInScriptScope(BindOnce(
+          [](ML* ml, MLContextOptions* options, webnn::ScopedTrace scoped_trace,
+             ScriptPromiseResolver<MLContext>* resolver,
              webnn::mojom::blink::CreateContextResultPtr result) {
             ml->pending_resolvers_.erase(resolver);
-
-            ExecutionContext* context = resolver->GetExecutionContext();
-            if (!context) {
-              return;
-            }
 
             if (result->is_error()) {
               const webnn::mojom::blink::Error& create_context_error =
@@ -371,11 +366,11 @@ ScriptPromise<MLContext> ML::createContext(ScriptState* script_state,
             }
 
             resolver->Resolve(MakeGarbageCollected<MLContext>(
-                context, options->deviceType(), options->powerPreference(),
-                std::move(result->get_success())));
+                resolver->GetExecutionContext(), options->deviceType(),
+                options->powerPreference(), std::move(result->get_success())));
           },
-          WrapPersistent(this), WrapPersistent(resolver),
-          WrapPersistent(options), std::move(scoped_trace)));
+          WrapPersistent(this), WrapPersistent(options),
+          std::move(scoped_trace))));
 
   return promise;
 }
@@ -383,11 +378,16 @@ ScriptPromise<MLContext> ML::createContext(ScriptState* script_state,
 void ML::OnWebNNServiceConnectionError() {
   webnn_context_provider_.reset();
 
-  for (const auto& resolver : pending_resolvers_) {
+  HeapHashSet<Member<ScriptPromiseResolver<MLContext>>> resolvers;
+  resolvers.swap(pending_resolvers_);
+  for (const auto& resolver : resolvers) {
+    if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
+                                       resolver->GetScriptState())) {
+      continue;
+    }
     resolver->RejectWithDOMException(DOMExceptionCode::kUnknownError,
                                      "WebNN service connection error.");
   }
-  pending_resolvers_.clear();
 }
 
 void ML::EnsureWebNNServiceConnection() {
@@ -420,16 +420,11 @@ void ML::CreateInProcessContext(ScriptPromiseResolver<MLContext>* resolver,
       webnn::mojom::blink::CreateContextOptions::New(
           ConvertBlinkDeviceTypeToMojo(options->deviceType()),
           ConvertBlinkPowerPreferenceToMojo(options->powerPreference())),
-      BindOnce(
-          [](ML* ml, ScriptPromiseResolver<MLContext>* resolver,
-             MLContextOptions* options, webnn::ScopedTrace scoped_trace,
+      resolver->WrapCallbackInScriptScope(BindOnce(
+          [](ML* ml, MLContextOptions* options, webnn::ScopedTrace scoped_trace,
+             ScriptPromiseResolver<MLContext>* resolver,
              webnn::mojom::blink::CreateContextResultPtr result) {
             ml->in_process_pending_resolvers_.erase(resolver);
-
-            ExecutionContext* context = resolver->GetExecutionContext();
-            if (!context) {
-              return;
-            }
 
             if (result->is_error()) {
               const webnn::mojom::blink::Error& create_context_error =
@@ -441,11 +436,11 @@ void ML::CreateInProcessContext(ScriptPromiseResolver<MLContext>* resolver,
             }
 
             resolver->Resolve(MakeGarbageCollected<MLContext>(
-                context, options->deviceType(), options->powerPreference(),
-                std::move(result->get_success())));
+                resolver->GetExecutionContext(), options->deviceType(),
+                options->powerPreference(), std::move(result->get_success())));
           },
-          WrapPersistent(this), WrapPersistent(resolver),
-          WrapPersistent(options), std::move(scoped_trace)));
+          WrapPersistent(this), WrapPersistent(options),
+          std::move(scoped_trace))));
 }
 
 void ML::EnsureInProcessServiceConnection() {
@@ -484,12 +479,17 @@ void ML::EnsureInProcessServiceConnection() {
 
 void ML::OnInProcessServiceConnectionError() {
   in_process_context_provider_.reset();
-  for (const auto& resolver : in_process_pending_resolvers_) {
+  HeapHashSet<Member<ScriptPromiseResolver<MLContext>>> resolvers;
+  resolvers.swap(in_process_pending_resolvers_);
+  for (const auto& resolver : resolvers) {
+    if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
+                                       resolver->GetScriptState())) {
+      continue;
+    }
     resolver->RejectWithDOMException(
         DOMExceptionCode::kUnknownError,
         "In-renderer WebNN service connection error.");
   }
-  in_process_pending_resolvers_.clear();
 }
 
 void ML::GetWebGpuContextHelper(
