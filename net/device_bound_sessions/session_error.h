@@ -106,7 +106,7 @@ struct NET_EXPORT SessionError {
     kTransientSigningError = 82,
     kCrossOriginRegistrationSiteNotIncluded = 83,
     kAttestationKeyGenerationError = 84,
-    kInvalidPreProvisionedKeyInitiatorMissing = 85,
+    // Deprecated: kInvalidPreProvisionedKeyInitiatorMissing = 85,
     kPreProvisionedKeyAccessNotGranted = 86,
     kPreProvisionedKeyNotFound = 87,
     kAttestationCertificationError = 88,

@@ -404,9 +404,6 @@ struct EnumTraits<network::mojom::DeviceBoundSessionError,
       case kAttestationKeyGenerationError:
         return network::mojom::DeviceBoundSessionError::
             kAttestationKeyGenerationError;
-      case kInvalidPreProvisionedKeyInitiatorMissing:
-        return network::mojom::DeviceBoundSessionError::
-            kInvalidPreProvisionedKeyInitiatorMissing;
       case kPreProvisionedKeyAccessNotGranted:
         return network::mojom::DeviceBoundSessionError::
             kPreProvisionedKeyAccessNotGranted;
@@ -609,9 +606,6 @@ struct EnumTraits<network::mojom::DeviceBoundSessionError,
       case network::mojom::DeviceBoundSessionError::
           kAttestationKeyGenerationError:
         return kAttestationKeyGenerationError;
-      case network::mojom::DeviceBoundSessionError::
-          kInvalidPreProvisionedKeyInitiatorMissing:
-        return kInvalidPreProvisionedKeyInitiatorMissing;
       case network::mojom::DeviceBoundSessionError::
           kPreProvisionedKeyAccessNotGranted:
         return kPreProvisionedKeyAccessNotGranted;

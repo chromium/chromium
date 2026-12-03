@@ -2075,10 +2075,6 @@ String BuildProtocolDeviceBoundSessionFetchResult(
       return protocol::Network::DeviceBoundSessionFetchResultEnum::
           CrossOriginRegistrationSiteNotIncluded;
     case net::device_bound_sessions::SessionError::ErrorType::
-        kInvalidPreProvisionedKeyInitiatorMissing:
-      return protocol::Network::DeviceBoundSessionFetchResultEnum::
-          InvalidPreProvisionedKeyInitiatorMissing;
-    case net::device_bound_sessions::SessionError::ErrorType::
         kPreProvisionedKeyAccessNotGranted:
       return protocol::Network::DeviceBoundSessionFetchResultEnum::
           PreProvisionedKeyAccessNotGranted;
