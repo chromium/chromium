@@ -10,6 +10,7 @@
 #include <numeric>
 #include <optional>
 #include <set>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -21,7 +22,6 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/hash/sha1.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -39,6 +39,7 @@
 #include "content/browser/cache_storage/cache_storage.h"
 #include "content/browser/cache_storage/cache_storage.pb.h"
 #include "content/browser/cache_storage/cache_storage_quota_client.h"
+#include "crypto/obsolete/sha1.h"
 #include "storage/browser/quota/quota_manager_proxy.h"
 #include "storage/browser/quota/storage_directory_util.h"
 #include "storage/common/database/database_identifier.h"
@@ -48,6 +49,10 @@
 #include "url/origin.h"
 
 namespace content {
+
+std::string Sha1AsHexForCacheStorage(std::string_view data) {
+  return base::HexEncodeLower(crypto::obsolete::Sha1::Hash(data));
+}
 
 namespace {
 
@@ -122,8 +127,7 @@ base::FilePath ConstructOriginPath(const base::FilePath& profile_path,
   if (owner != storage::mojom::CacheStorageOwner::kCacheAPI) {
     identifier += "-" + base::NumberToString(static_cast<int>(owner));
   }
-  const std::string origin_hash_hex =
-      base::HexEncodeLower(base::SHA1Hash(base::as_byte_span(identifier)));
+  const std::string origin_hash_hex = Sha1AsHexForCacheStorage(identifier);
   return first_party_default_root_path.AppendASCII(origin_hash_hex);
 }
 

@@ -61,6 +61,7 @@ std::string HashUsername(std::string_view username);
 namespace content {
 COMPONENT_EXPORT(CONTENT)
 std::string GetHashedUrlPath(std::string_view url_path_value);
+std::string Sha1AsHexForCacheStorage(std::string_view data);
 }  // namespace content
 
 namespace crx_file::id_util {
@@ -196,6 +197,7 @@ class CRYPTO_EXPORT Sha1 {
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>
   bookmarks_api::Sha1ForBookmarkApiUuid(std::string_view name);
   friend std::string component_updater::HashUsername(std::string_view username);
+  friend std::string content::Sha1AsHexForCacheStorage(std::string_view data);
   friend std::string crx_file::id_util::HashedIdInHex(std::string_view id);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>
   disk_cache::simple_util::Sha1ForEntryHashKey(std::string_view key);
