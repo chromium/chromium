@@ -210,7 +210,7 @@ public class HomeModulesMediator {
         for (@ModuleType int moduleType : mModuleRegistry.getAllRegisteredModuleTypes()) {
             ModuleProviderBuilder builder = mModuleRegistry.getModuleProviderBuilder(moduleType);
             if (builder.getManualRank() == null) {
-                inputContext.mergeFrom(builder.createInputContext());
+                inputContext.mergeFrom(builder.createInputContext(mProfile));
             }
         }
         return inputContext;
@@ -817,7 +817,8 @@ public class HomeModulesMediator {
             return;
         }
 
-        mEnabledModuleSet = mModuleRegistry.getEnabledModuleSet(mHomeModulesConfigManager);
+        mEnabledModuleSet =
+                mModuleRegistry.getEnabledModuleSet(mProfile, mHomeModulesConfigManager);
     }
 
     void setModuleListToShowForTesting(List<Integer> moduleList) {

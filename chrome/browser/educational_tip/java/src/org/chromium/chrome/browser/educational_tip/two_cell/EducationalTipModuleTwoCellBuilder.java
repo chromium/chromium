@@ -16,6 +16,7 @@ import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.magic_stack.ModuleProvider;
 import org.chromium.chrome.browser.magic_stack.ModuleProviderBuilder;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.setup_list.SetupListModuleUtils;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -68,7 +69,7 @@ public class EducationalTipModuleTwoCellBuilder implements ModuleProviderBuilder
     }
 
     @Override
-    public boolean isEligible() {
+    public boolean isEligible(Profile profile) {
         return SetupListModuleUtils.isModuleEligible(mModuleType);
     }
 }

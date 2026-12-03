@@ -3784,8 +3784,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
         if (ChromeFeatureList.sPriceChangeModule.isEnabled()) {
             PriceChangeModuleBuilder priceChangeModuleBuilder =
-                    new PriceChangeModuleBuilder(
-                            this, getProfileProviderSupplier(), mTabModelSelector);
+                    new PriceChangeModuleBuilder(this, mTabModelSelector);
             moduleRegistry.registerModule(ModuleType.PRICE_CHANGE, priceChangeModuleBuilder);
         }
 

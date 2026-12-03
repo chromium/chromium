@@ -35,6 +35,7 @@ import org.chromium.chrome.browser.educational_tip.R;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.magic_stack.ModuleProvider;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.setup_list.SetupListManager;
 import org.chromium.chrome.browser.setup_list.SetupListModuleUtils;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
@@ -57,6 +58,7 @@ public class EducationalTipModuleTwoCellBuilderUnitTest {
     @Mock private EducationTipModuleActionDelegate mActionDelegate;
     @Mock private SetupListManager mSetupListManager;
     @Mock private BottomSheetController mBottomSheetController;
+    @Mock private Profile mProfile;
 
     private Context mContext;
     private EducationalTipModuleTwoCellBuilder mModuleBuilder;
@@ -113,7 +115,7 @@ public class EducationalTipModuleTwoCellBuilderUnitTest {
     @Test
     public void testCreateInputContext() {
         mModuleBuilder = new EducationalTipModuleTwoCellBuilder(MODULE_TYPE, mActionDelegate);
-        InputContext inputContext = mModuleBuilder.createInputContext();
+        InputContext inputContext = mModuleBuilder.createInputContext(mProfile);
         assertNull(inputContext);
     }
 }

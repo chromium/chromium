@@ -38,6 +38,7 @@ import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.magic_stack.ModuleProvider;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.segmentation_platform.InputContext;
 
 /** Unit tests for {@link AuxiliarySearchModuleBuilder}. */
@@ -50,6 +51,7 @@ public class AuxiliarySearchModuleBuilderUnitTest {
     @Mock private ModuleDelegate mModuleDelegate;
     @Mock private Callback<ModuleProvider> mOnModuleBuiltCallback;
     @Mock private Runnable mOpenSettingsRunnable;
+    @Mock private Profile mProfile;
 
     private Context mContext;
     private AuxiliarySearchControllerFactory mFactory;
@@ -77,11 +79,11 @@ public class AuxiliarySearchModuleBuilderUnitTest {
     @Test
     public void testIsEnabled() {
         assertTrue(mFactory.isEnabled());
-        assertTrue(mBuilder.isEligible());
+        assertTrue(mBuilder.isEligible(mProfile));
 
         when(mHooks.isEnabled()).thenReturn(false);
         assertFalse(mFactory.isEnabled());
-        assertFalse(mBuilder.isEligible());
+        assertFalse(mBuilder.isEligible(mProfile));
 
         // Verifies that if the device doesn't provide a consumer schema, we no longer build the
         // opt in card module.
@@ -89,7 +91,7 @@ public class AuxiliarySearchModuleBuilderUnitTest {
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(ChromePreferenceKeys.AUXILIARY_SEARCH_CONSUMER_SCHEMA_FOUND, false);
         assertTrue(mFactory.isEnabled());
-        assertFalse(mBuilder.isEligible());
+        assertFalse(mBuilder.isEligible(mProfile));
     }
 
     @Test
@@ -98,7 +100,7 @@ public class AuxiliarySearchModuleBuilderUnitTest {
         assertFalse(ChromeFeatureList.isEnabled(ChromeFeatureList.ANDROID_APP_INTEGRATION_MODULE));
 
         assertTrue(mFactory.isEnabled());
-        assertFalse(mBuilder.isEligible());
+        assertFalse(mBuilder.isEligible(mProfile));
     }
 
     @Test
@@ -110,13 +112,13 @@ public class AuxiliarySearchModuleBuilderUnitTest {
     @Test
     @DisableFeatures({ChromeFeatureList.ANDROID_APP_INTEGRATION_MODULE})
     public void testCreateInputContext() {
-        InputContext inputContext = mBuilder.createInputContext();
+        InputContext inputContext = mBuilder.createInputContext(mProfile);
         assertEquals(0f, inputContext.getEntryValue("auxiliary_search_available").floatValue, 0.01);
     }
 
     @Test
     public void testCreateInputContext_Enabled() {
-        InputContext inputContext = mBuilder.createInputContext();
+        InputContext inputContext = mBuilder.createInputContext(mProfile);
         assertEquals(1f, inputContext.getEntryValue("auxiliary_search_available").floatValue, 0.01);
     }
 
@@ -126,24 +128,24 @@ public class AuxiliarySearchModuleBuilderUnitTest {
         when(mHooks.isEnabled()).thenReturn(false);
         when(mHooks.isBrowsingDataDonationSupported()).thenReturn(true);
         assertFalse(mFactory.isEnabled());
-        assertTrue(mBuilder.isEligible());
+        assertTrue(mBuilder.isEligible(mProfile));
 
         when(mHooks.isEnabled()).thenReturn(true);
         when(mHooks.isBrowsingDataDonationSupported()).thenReturn(false);
         assertTrue(mFactory.isEnabled());
-        assertTrue(mBuilder.isEligible());
+        assertTrue(mBuilder.isEligible(mProfile));
 
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(ChromePreferenceKeys.AUXILIARY_SEARCH_CONSUMER_SCHEMA_FOUND, false);
         assertTrue(mFactory.isEnabled());
-        assertFalse(mBuilder.isEligible());
+        assertFalse(mBuilder.isEligible(mProfile));
     }
 
     @Test
     @EnableFeatures({ChromeFeatureList.AUXILIARY_SEARCH_HISTORY_DONATION})
     public void testCreateInputContext_BrowsingDataDonation() {
         when(mHooks.isBrowsingDataDonationSupported()).thenReturn(true);
-        InputContext inputContext = mBuilder.createInputContext();
+        InputContext inputContext = mBuilder.createInputContext(mProfile);
         assertEquals(1f, inputContext.getEntryValue("auxiliary_search_available").floatValue, 0.01);
     }
 }

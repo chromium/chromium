@@ -9,14 +9,12 @@ import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import org.chromium.base.Callback;
-import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.magic_stack.ModuleProvider;
 import org.chromium.chrome.browser.magic_stack.ModuleProviderBuilder;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingUtilities;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -25,16 +23,11 @@ import org.chromium.ui.modelutil.PropertyModel;
 @NullMarked
 public class PriceChangeModuleBuilder implements ModuleProviderBuilder {
     private final Context mContext;
-    private final OneshotSupplier<ProfileProvider> mProfileProviderSupplier;
     private final TabModelSelector mTabModelSelector;
 
     /** Pass in the dependencies needed to build {@link PriceChangeModuleCoordinator}. */
-    public PriceChangeModuleBuilder(
-            Context context,
-            OneshotSupplier<ProfileProvider> profileProviderSupplier,
-            TabModelSelector tabModelSelector) {
+    public PriceChangeModuleBuilder(Context context, TabModelSelector tabModelSelector) {
         mContext = context;
-        mProfileProviderSupplier = profileProviderSupplier;
         mTabModelSelector = tabModelSelector;
     }
 
@@ -68,13 +61,7 @@ public class PriceChangeModuleBuilder implements ModuleProviderBuilder {
     }
 
     @Override
-    public boolean isEligible() {
-        // This function may be called by MainSettings when a profile hasn't been initialized yet.
-        // See b/324138242.
-        var profileProvider = mProfileProviderSupplier.get();
-        if (profileProvider == null) return false;
-
-        return PriceTrackingUtilities.isTrackPricesOnTabsEnabled(
-                profileProvider.getOriginalProfile());
+    public boolean isEligible(Profile profile) {
+        return PriceTrackingUtilities.isTrackPricesOnTabsEnabled(profile);
     }
 }

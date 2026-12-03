@@ -201,6 +201,7 @@ android_library("module_java") {
     "//base:base_java",
     "//chrome/browser/flags:java",
     "//chrome/browser/magic_stack/android:java",
+    "//chrome/browser/profiles/android:java",
     "//components/browser_ui/widget/android:java",
     "//components/segmentation_platform/public:public_java",
     "//third_party/androidx:androidx_annotation_annotation_java",

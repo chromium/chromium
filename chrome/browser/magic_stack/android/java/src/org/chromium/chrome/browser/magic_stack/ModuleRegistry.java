@@ -13,6 +13,7 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.LifecycleObserver;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
 
 import java.util.ArrayList;
@@ -68,12 +69,14 @@ public class ModuleRegistry {
 
     /**
      * Returns the set which contains all the module types that are registered and enabled according
-     * to user preference. Note: this function should be called after profile is ready.
+     * to user preference.
      *
+     * @param profile The profile of the magic stack, which is a regular profile.
      * @param homeModulesConfigManager The {@link HomeModulesConfigManager} of the profile.
      */
     @ModuleType
-    public Set<Integer> getEnabledModuleSet(HomeModulesConfigManager homeModulesConfigManager) {
+    public Set<Integer> getEnabledModuleSet(
+            Profile profile, HomeModulesConfigManager homeModulesConfigManager) {
         @ModuleType Set<Integer> enabledModuleList = new HashSet<>();
         if (!homeModulesConfigManager.getPrefAllCardsEnabled()) {
             return enabledModuleList;
@@ -81,7 +84,7 @@ public class ModuleRegistry {
 
         for (Entry<Integer, ModuleProviderBuilder> entry : mModuleBuildersMap.entrySet()) {
             ModuleProviderBuilder builder = entry.getValue();
-            if (builder.isEligible()
+            if (builder.isEligible(profile)
                     && homeModulesConfigManager.getPrefModuleTypeEnabled(entry.getKey())) {
                 enabledModuleList.add(entry.getKey());
             }
@@ -89,15 +92,19 @@ public class ModuleRegistry {
         return enabledModuleList;
     }
 
-    /** Returns a list of modules that allow users to configure in settings. */
+    /**
+     * Returns a list of modules that allow users to configure in settings.
+     *
+     * @param profile The regular profile whose NTP cards settings are shown.
+     */
     @ModuleType
-    public List<Integer> getModuleListShownInSettings() {
+    public List<Integer> getModuleListShownInSettings(Profile profile) {
         @ModuleType List<Integer> moduleListShownInSettings = new ArrayList<>();
         boolean isEducationalTipModuleAdded = false;
 
         for (Entry<Integer, ModuleProviderBuilder> entry : mModuleBuildersMap.entrySet()) {
             ModuleProviderBuilder builder = entry.getValue();
-            if (builder.isEligible()) {
+            if (builder.isEligible(profile)) {
                 int moduleType = entry.getKey();
                 if (HomeModulesUtils.belongsToEducationalTipModule(moduleType)) {
                     // All the educational tip modules are controlled by the same preference.

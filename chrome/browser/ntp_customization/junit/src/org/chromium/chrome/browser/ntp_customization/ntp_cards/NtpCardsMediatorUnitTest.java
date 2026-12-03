@@ -84,6 +84,7 @@ public class NtpCardsMediatorUnitTest {
     @Mock private PropertyModel mNtpCardsPropertyModel;
     @Mock private BottomSheetDelegate mDelegate;
     @Mock private Profile mProfile;
+    @Mock private Profile mOriginalProfile;
     @Mock private PrefService mPrefService;
     @Mock private HomeModulesConfigManager mHomeModulesConfigManager;
     @Mock private ModuleRegistry mModuleRegistry;
@@ -122,7 +123,9 @@ public class NtpCardsMediatorUnitTest {
     @Test
     public void testListContainerViewDelegate() {
         List<Integer> expectedModules = List.of(SINGLE_TAB, PRICE_CHANGE);
-        when(mModuleRegistry.getModuleListShownInSettings()).thenReturn(expectedModules);
+        when(mProfile.getOriginalProfile()).thenReturn(mOriginalProfile);
+        when(mModuleRegistry.getModuleListShownInSettings(mOriginalProfile))
+                .thenReturn(expectedModules);
 
         // Verifies that the content of the delegate.getListItems() comes from
         // homeModulesConfigManager.

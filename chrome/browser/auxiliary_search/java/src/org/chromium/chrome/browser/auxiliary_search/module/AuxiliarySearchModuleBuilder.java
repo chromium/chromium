@@ -18,6 +18,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.magic_stack.ModuleProvider;
 import org.chromium.chrome.browser.magic_stack.ModuleProviderBuilder;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.segmentation_platform.InputContext;
 import org.chromium.components.segmentation_platform.ProcessedValue;
 import org.chromium.ui.modelutil.PropertyKey;
@@ -60,7 +61,7 @@ public class AuxiliarySearchModuleBuilder implements ModuleProviderBuilder {
     }
 
     @Override
-    public boolean isEligible() {
+    public boolean isEligible(Profile profile) {
         if (!ChromeFeatureList.sAndroidAppIntegrationModule.isEnabled()) {
             return false;
         }
@@ -69,9 +70,9 @@ public class AuxiliarySearchModuleBuilder implements ModuleProviderBuilder {
     }
 
     @Override
-    public @Nullable InputContext createInputContext() {
+    public @Nullable InputContext createInputContext(Profile profile) {
         InputContext inputContext = new InputContext();
-        float available = isEligible() ? 1 : 0;
+        float available = isEligible(profile) ? 1 : 0;
         inputContext.addEntry(CARD_AVAILABILITY_INPUT_NAME, ProcessedValue.fromFloat(available));
         return inputContext;
     }

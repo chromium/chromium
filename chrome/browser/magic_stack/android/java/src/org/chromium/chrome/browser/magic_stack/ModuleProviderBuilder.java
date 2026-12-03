@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.segmentation_platform.InputContext;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -60,15 +61,19 @@ public interface ModuleProviderBuilder {
      */
     default void onPauseWithNative() {}
 
-    /** Creates an instance of InputContext. */
-    @Nullable
-    default InputContext createInputContext() {
+    /**
+     * Creates an instance of InputContext.
+     *
+     * @param profile The profile of the magic stack, which is a regular profile.
+     */
+    default @Nullable InputContext createInputContext(Profile profile) {
         return null;
     }
 
     /**
-     * Returns whether the module can be built due to special restrictions, like location. This
-     * method should be called after profile is initialized.
+     * Returns whether the module can be built due to special restrictions, like location.
+     *
+     * @param profile The regular profile to check the eligibility for.
      */
-    boolean isEligible();
+    boolean isEligible(Profile profile);
 }

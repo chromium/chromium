@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.educational_tip;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
-
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
@@ -85,7 +83,7 @@ public class EducationalTipModuleBuilder implements ModuleProviderBuilder {
     }
 
     @Override
-    public boolean isEligible() {
+    public boolean isEligible(Profile profile) {
         if (SetupListModuleUtils.isSetupListModule(mModuleType)) {
             return SetupListModuleUtils.isModuleEligible(mModuleType);
         }
@@ -100,9 +98,7 @@ public class EducationalTipModuleBuilder implements ModuleProviderBuilder {
     }
 
     @Override
-    public InputContext createInputContext() {
-        Profile profile =
-                assumeNonNull(mActionDelegate.getProfileSupplier().get()).getOriginalProfile();
+    public InputContext createInputContext(Profile profile) {
         Tracker tracker = TrackerFactory.getTrackerForProfile(profile);
         return EducationalTipCardProviderSignalHandler.createInputContext(
                 mModuleType, mActionDelegate, profile, tracker);

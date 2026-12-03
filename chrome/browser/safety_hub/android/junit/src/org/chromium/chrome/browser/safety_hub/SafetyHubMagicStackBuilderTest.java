@@ -4,7 +4,7 @@
 
 package org.chromium.chrome.browser.safety_hub;
 
-import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -24,6 +24,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -80,13 +81,13 @@ public class SafetyHubMagicStackBuilderTest {
     }
 
     @Test
-    public void testIsEligibleOnceProfileProviderIsSet() {
-        SafetyHubMagicStackBuilder builder = createBuilder();
-        assertFalse(builder.isEligible());
+    public void testIsEligible() {
+        testIsEligibleImpl(/* isAutomotive= */ false);
+    }
 
-        mProfileProviderSupplier.set(mProfileProvider);
-
-        assertTrue(builder.isEligible());
+    @Test
+    public void testIsNotEligibleOnAutomotive() {
+        testIsEligibleImpl(/* isAutomotive= */ true);
     }
 
     @Test
@@ -136,6 +137,13 @@ public class SafetyHubMagicStackBuilderTest {
         ShadowLooper.idleMainLooper();
 
         histogramWatcher.assertExpected();
+    }
+
+    private void testIsEligibleImpl(boolean isAutomotive) {
+        DeviceInfo.setIsAutomotiveForTesting(isAutomotive);
+        SafetyHubMagicStackBuilder builder = createBuilder();
+
+        assertEquals(!isAutomotive, builder.isEligible(mProfile));
     }
 
     private SafetyHubMagicStackBuilder createBuilder() {

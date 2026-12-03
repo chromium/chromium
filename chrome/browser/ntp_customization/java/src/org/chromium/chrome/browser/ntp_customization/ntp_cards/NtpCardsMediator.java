@@ -105,7 +105,8 @@ public class NtpCardsMediator {
             @Override
             public List<Integer> getListItems() {
                 return mModuleRegistry != null
-                        ? mModuleRegistry.getModuleListShownInSettings()
+                        ? mModuleRegistry.getModuleListShownInSettings(
+                                assumeNonNull(mProfileSupplier.get()).getOriginalProfile())
                         : new ArrayList<>();
             }
 
