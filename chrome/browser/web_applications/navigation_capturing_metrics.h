@@ -48,6 +48,7 @@ enum class NavigationCapturingInitialResult {
   kForcedContextAppBrowserTab = 6,
   // Same as above but for an app that opens in a new app window.
   kForcedContextAppWindow = 7,
+  // Obsolete: no longer recorded. Do not reuse.
   // The navigation opens an auxiliary context, and opens in a new browser
   // 'window container`
   kAuxiliaryContextAppBrowserTab = 8,

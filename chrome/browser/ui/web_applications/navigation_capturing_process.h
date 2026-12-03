@@ -227,7 +227,6 @@ class NavigationCapturingProcess
       NavigationCapturingInitialResult result);
   MaybeNavigationCapturingOverride NoCapturingOverrideBrowser(
       BrowserWindowInterface* browser);
-  MaybeNavigationCapturingOverride AuxiliaryContext();
   MaybeNavigationCapturingOverride AuxiliaryContextInAppWindow(
       BrowserWindowInterface* app_browser);
   MaybeNavigationCapturingOverride NoInitialActionRedirectionHandlingEligible();

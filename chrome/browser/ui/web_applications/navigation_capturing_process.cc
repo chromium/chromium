@@ -709,38 +709,27 @@ NavigationCapturingProcess::GetInitialNavigationParamsOverride(
     debug_data_.Set("is_auxiliary_browsing_context", true);
     const GURL opener_url = opener->GetLastCommittedURL();
     debug_data_.Set("opener_url", opener_url.possibly_invalid_spec());
-    if (!navigation_capturing_settings_
+    if (!source_browser_app_id_.has_value() ||
+        !navigation_capturing_settings_
              ->ShouldAuxiliaryContextsKeepSameContainer(
                  source_browser_app_id_, opener_url, params.url)) {
       return CapturingDisabled();
     }
-    if (source_browser_app_id_.has_value()) {
-      // Isolated Web Apps have Cross-Origin Opener Policy = Same Site and they
-      // should never have opener relationship with any window.
-      // This case won't trigger for same-origin, because navigations to
-      // isolated-app:// are handled above in HandleIsolatedWebAppNavigation.
-      if (registrar.AppMatches(*source_browser_app_id_,
-                               WebAppFilter::IsIsolatedApp() |
-                                   WebAppFilter::IsIsolatedSubApp())) {
-        return CapturingDisabled();
-      }
 
-      BrowserWindowInterface* app_window =
-          CreateWebAppWindowFromNavigationParams(*source_browser_app_id_,
-                                                 params);
-
-      return AuxiliaryContextInAppWindow(app_window);
+    // Isolated Web Apps have Cross-Origin Opener Policy = Same Site and they
+    // should never have opener relationship with any window.
+    // This case won't trigger for same-origin, because navigations to
+    // isolated-app:// are handled above in HandleIsolatedWebAppNavigation.
+    if (registrar.AppMatches(
+            *source_browser_app_id_,
+            WebAppFilter::IsIsolatedApp() | WebAppFilter::IsIsolatedSubApp())) {
+      return CapturingDisabled();
     }
 
-#if BUILDFLAG(IS_CHROMEOS)
-    // This case is only reachable on CrOS for apps that were specifically
-    // opted in to the original version of auxiliary context capturing. The
-    // generally available version only captures auxiliary contexts created by a
-    // web app, and in the score of that same web app.
-    return AuxiliaryContext();
-#else
-    NOTREACHED();
-#endif
+    BrowserWindowInterface* app_window =
+        CreateWebAppWindowFromNavigationParams(*source_browser_app_id_, params);
+
+    return AuxiliaryContextInAppWindow(app_window);
   }
   debug_data_.Set("is_auxiliary_browsing_context", false);
 
@@ -1197,8 +1186,6 @@ NavigationCapturingProcess::HandleRedirectImpl() {
   if (initial_nav_handling_result_ ==
           NavigationCapturingInitialResult::kNotHandled ||
       initial_nav_handling_result_ ==
-          NavigationCapturingInitialResult::kAuxiliaryContextAppBrowserTab ||
-      initial_nav_handling_result_ ==
           NavigationCapturingInitialResult::kAuxiliaryContextAppWindow) {
     debug_data_.Set("!redirection_result", "auxiliary_context_or_not_handled");
     redirection_result_ = NavigationCapturingRedirectionResult::kNotHandled;
@@ -1534,9 +1521,7 @@ void NavigationCapturingProcess::OnAttachedToNavigationHandle() {
       WebAppLaunchNavigationHandleUserData::GetOrCreateForNavigationHandle(
           *navigation_handle());
   if (initial_nav_handling_result_ !=
-          NavigationCapturingInitialResult::kAuxiliaryContextAppBrowserTab &&
-      initial_nav_handling_result_ !=
-          NavigationCapturingInitialResult::kAuxiliaryContextAppWindow) {
+      NavigationCapturingInitialResult::kAuxiliaryContextAppWindow) {
     // Omit launch params for auxiliary context - this isn't really a launch,
     // but an extension of an existing app.
     navigation_handle_user_data->SetLaunchParamsMetadata(
@@ -1809,22 +1794,6 @@ NavigationCapturingProcess::NoCapturingOverrideBrowser(
 }
 
 NavigationCapturingProcess::MaybeNavigationCapturingOverride
-NavigationCapturingProcess::AuxiliaryContext() {
-  initial_nav_handling_result_ =
-      NavigationCapturingInitialResult::kAuxiliaryContextAppBrowserTab;
-  // Don't record debug information for ALL navigations unless expensive DCHECKs
-  // are enabled.
-#if EXPENSIVE_DCHECKS_ARE_ON()
-  debug_data_.Set("!result", "auxiliary context");
-#else
-  debug_data_.clear();
-#endif
-  CHECK_EQ(state_, PipelineState::kCreated);
-  state_ = PipelineState::kInitialOverrideCalculated;
-  return std::nullopt;
-}
-
-NavigationCapturingProcess::MaybeNavigationCapturingOverride
 NavigationCapturingProcess::AuxiliaryContextInAppWindow(
     BrowserWindowInterface* app_browser) {
   CHECK(CanReparentWebContentsIntoBrowser(app_browser));
@@ -2062,9 +2031,7 @@ void NavigationCapturingProcess::SetLaunchedAppIdAndUpdateLaunchParams(
       return std::nullopt;
     }
     if (initial_nav_handling_result_ ==
-            NavigationCapturingInitialResult::kAuxiliaryContextAppBrowserTab ||
-        initial_nav_handling_result_ ==
-            NavigationCapturingInitialResult::kAuxiliaryContextAppWindow) {
+        NavigationCapturingInitialResult::kAuxiliaryContextAppWindow) {
       // Auxiliary contexts don't set `user_data->GetLaunchParams()`.
       return std::nullopt;
     }
@@ -2111,7 +2078,6 @@ bool NavigationCapturingProcess::InitialResultWasCaptured() const {
     case NavigationCapturingInitialResult::kForcedContextAppBrowserTab:
     case NavigationCapturingInitialResult::kNotHandled:
     case NavigationCapturingInitialResult::kAuxiliaryContextAppWindow:
-    case NavigationCapturingInitialResult::kAuxiliaryContextAppBrowserTab:
     case NavigationCapturingInitialResult::kOverrideBrowser:
     case NavigationCapturingInitialResult::kNavigationCanceled:
       return false;
@@ -2122,6 +2088,9 @@ bool NavigationCapturingProcess::InitialResultWasCaptured() const {
     case NavigationCapturingInitialResult::kFocusExistingAppBrowserTab:
     case NavigationCapturingInitialResult::kFocusExistingAppWindow:
       return true;
+    case NavigationCapturingInitialResult::kAuxiliaryContextAppBrowserTab:
+      // Obsolete: nothing sets this value anymore.
+      NOTREACHED();
   }
 }
 
@@ -2131,7 +2100,6 @@ bool NavigationCapturingProcess::IsHandledByNavigationCapturing() const {
     case NavigationCapturingInitialResult::kForcedContextAppWindow:
     case NavigationCapturingInitialResult::kForcedContextAppBrowserTab:
     case NavigationCapturingInitialResult::kAuxiliaryContextAppWindow:
-    case NavigationCapturingInitialResult::kAuxiliaryContextAppBrowserTab:
     case NavigationCapturingInitialResult::kNewAppWindow:
     case NavigationCapturingInitialResult::kNewAppBrowserTab:
     case NavigationCapturingInitialResult::kNavigateExistingAppBrowserTab:
@@ -2143,6 +2111,9 @@ bool NavigationCapturingProcess::IsHandledByNavigationCapturing() const {
     case NavigationCapturingInitialResult::kNotHandled:
     case NavigationCapturingInitialResult::kOverrideBrowser:
       return false;
+    case NavigationCapturingInitialResult::kAuxiliaryContextAppBrowserTab:
+      // Obsolete: nothing sets this value anymore.
+      NOTREACHED();
   }
 }
 

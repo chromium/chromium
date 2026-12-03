@@ -500,7 +500,7 @@ chromium-metrics-reviews@google.com.
   <int value="5" label="Navigated existing app window"/>
   <int value="6" label="Opened new app tab from user modified click"/>
   <int value="7" label="Opened new app window from user modified click"/>
-  <int value="8" label="Opened new app tab from auxiliary context"/>
+  <int value="8" label="(Obsolete) Opened new app tab from auxiliary context"/>
   <int value="9" label="Opened new app window from auxiliary context"/>
   <int value="10" label="Navigation canceled"/>
   <int value="11" label="Override browser for navigation"/>
