@@ -7,7 +7,7 @@
 
 #include "content/public/browser/navigation_throttle.h"
 
-class TabStripModel;
+class BrowserWindowInterface;
 
 namespace web_app {
 
@@ -15,6 +15,13 @@ class AppBrowserController;
 
 // A navigation throttle that helps tabbed web apps with a pinned home tab
 // to open links in the correct tab.
+//
+// The throttle cancels the navigation and posts the work in the other tab (open
+// a new tab, or navigate and activate the home tab) as a task.
+// `WillStartRequest()` can run deep inside other code that started the
+// navigation, for example `NavigationController::LoadIfNecessary()`. If the
+// throttle navigated or activated another tab synchronously, that code could
+// use objects that the other tab deleted.
 class TabbedWebAppNavigationThrottle : public content::NavigationThrottle {
  public:
   // Returns a navigation throttle when the navigation is happening inside
@@ -31,11 +38,15 @@ class TabbedWebAppNavigationThrottle : public content::NavigationThrottle {
   const char* GetNameForLogging() override;
 
  private:
-  // Links clicked from the home tab should open in a new app tab.
-  ThrottleCheckResult OpenInNewTab();
-  // Navigations to the home tab URL should open in the home tab.
-  ThrottleCheckResult FocusHomeTab(const AppBrowserController& app_controller,
-                                   TabStripModel& tab_strip);
+  // Links clicked from the home tab should open in a new app tab. Posts a task
+  // that opens the navigation URL in a new tab.
+  void OpenInNewTab();
+  // Navigations to the home tab URL should open in the home tab. Posts a task
+  // that navigates and activates the home tab, and closes the navigating tab
+  // when `close_blank_tab` is true.
+  void FocusHomeTab(BrowserWindowInterface& browser_window,
+                    const AppBrowserController& app_controller,
+                    bool close_blank_tab);
 };
 
 }  // namespace web_app
