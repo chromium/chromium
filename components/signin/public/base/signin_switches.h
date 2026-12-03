@@ -420,6 +420,11 @@ enum class AccountPreviewSwitchingAccountDesktopArm {
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE_PARAM(AccountPreviewSwitchingAccountDesktopArm,
                            kAccountPreviewSwitchingAccountDesktopArm);
+// Delay after profile startup before `AccountSwitchingManager` starts
+// evaluating and potentially triggers the cold-startup account switching promo.
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
+                           kAccountPreviewSwitchingAccountStartupDelay);
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 #if BUILDFLAG(IS_ANDROID)

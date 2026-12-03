@@ -15,6 +15,9 @@
 #include "chrome/browser/signin/account_switching_manager.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/ui/browser_manager_service_factory.h"
+#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+#include "chrome/browser/ui/signin/dice_migration_service_factory.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 
 // static
@@ -41,6 +44,8 @@ AccountSwitchingManagerFactory::AccountSwitchingManagerFactory()
   DependsOn(AccountPreviewDataServiceFactory::GetInstance());
   DependsOn(AccountReconcilorFactory::GetInstance());
   DependsOn(ProfileMetricsServiceFactory::GetInstance());
+  DependsOn(BrowserManagerServiceFactory::GetInstance());
+  DependsOn(DiceMigrationServiceFactory::GetInstance());
 }
 
 AccountSwitchingManagerFactory::~AccountSwitchingManagerFactory() = default;
@@ -60,7 +65,13 @@ AccountSwitchingManagerFactory::BuildServiceInstanceForBrowserContext(
       IdentityManagerFactory::GetForProfile(profile),
       AccountPreviewDataServiceFactory::GetForProfile(profile),
       AccountReconcilorFactory::GetForProfile(profile),
-      ProfileMetricsServiceFactory::GetForProfile(profile));
+      ProfileMetricsServiceFactory::GetForProfile(profile),
+      ProfileBrowserCollection::GetForProfile(profile));
+}
+
+bool AccountSwitchingManagerFactory::ServiceIsCreatedWithBrowserContext()
+    const {
+  return true;
 }
 
 void AccountSwitchingManagerFactory::RegisterProfilePrefs(

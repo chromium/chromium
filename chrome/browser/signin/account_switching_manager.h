@@ -14,6 +14,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
@@ -26,6 +27,7 @@ class AccountReconcilor;
 class BrowserWindowInterface;
 class PrefRegistrySimple;
 class PrefService;
+class ProfileBrowserCollection;
 class SigninClient;
 
 namespace metrics {
@@ -57,10 +59,11 @@ enum class AccountSwitchingPromoResult {
   kNotDisplayedNoAvatarButton,
 };
 
-// Manages Desktop Smart Account Switching promo eligibility, presentation,
-// throttling, and account-switching execution for a single regular profile
-// (controlled by `switches::kEnableAccountPreviewSwitchingAccount`, which
-// covers both in-profile switching and creating a new profile).
+// Manages Desktop Smart Account Switching promo eligibility, cold-startup
+// triggering, presentation, throttling, and account-switching execution for a
+// single regular profile (controlled by
+// `switches::kEnableAccountPreviewSwitchingAccount`, which covers both
+// in-profile switching and creating a new profile).
 class AccountSwitchingManager : public KeyedService {
  public:
   using ShowBubbleCallback = base::RepeatingCallback<base::ScopedClosureRunner(
@@ -82,12 +85,17 @@ class AccountSwitchingManager : public KeyedService {
   static void RegisterProfilePrefs(PrefRegistrySimple* registry);
   static base::AutoReset<ShowBubbleCallback*> SetShowBubbleCallbackForTesting(
       ShowBubbleCallback* callback);
+  static base::AutoReset<std::optional<base::TimeDelta>>
+  SetStartupEvaluationDelayForTesting(base::TimeDelta delay);
 
   // `prefs`, `signin_client`, `identity_manager`, `account_reconcilor`, and
   // `profile_metrics_service` must be non-null and outlive `this`.
-  // `local_state` and `account_preview_data_service` may be null (e.g. in
-  // tests where those services are not instantiated) and must outlive `this`
-  // if non-null.
+  // `local_state`, `account_preview_data_service`, and `browser_collection` may
+  // be null (e.g. in tests) and must outlive `this` until `Shutdown()` if
+  // non-null. When `browser_collection` is non-null and the feature is enabled,
+  // cold-startup promo presentation is attempted once after
+  // `switches::kAccountPreviewSwitchingAccountStartupDelay` (skipping for the
+  // session if refresh tokens or an eligible browser window are not ready).
   AccountSwitchingManager(
       PrefService* prefs,
       const PrefService* local_state,
@@ -95,7 +103,8 @@ class AccountSwitchingManager : public KeyedService {
       IdentityManager* identity_manager,
       AccountPreviewDataService* account_preview_data_service,
       AccountReconcilor* account_reconcilor,
-      metrics::ProfileMetricsService* profile_metrics_service);
+      metrics::ProfileMetricsService* profile_metrics_service,
+      ProfileBrowserCollection* browser_collection);
 
   AccountSwitchingManager(const AccountSwitchingManager&) = delete;
   AccountSwitchingManager& operator=(const AccountSwitchingManager&) = delete;
@@ -105,18 +114,12 @@ class AccountSwitchingManager : public KeyedService {
   // KeyedService:
   void Shutdown() override;
 
-  // Returns whether offering a Smart Account Switching promo is currently
-  // allowed for this profile, accounting for feature enablement, account
-  // eligibility, active promo/switch guards, and throttling/suppression rules.
-  // `ShowPromo()` re-validates eligibility, presents the promo anchored to
-  // `browser_window`, and handles the resulting user action internally. Returns
-  // true if the promo was shown and false otherwise.
-  bool CanShowPromo() const;
-  bool ShowPromo(BrowserWindowInterface* browser_window);
-
+  bool CanShowPromoForTesting() const;
+  void TriggerStartupEvaluationForTesting();
   void CompleteSwitchForTesting(bool success);
   bool IsPromoActiveForTesting() const;
   bool IsSwitchInProgressForTesting() const;
+  bool HasCompletedStartupEvaluationForTesting() const;
 
  private:
   struct AccountPair {
@@ -146,6 +149,10 @@ class AccountSwitchingManager : public KeyedService {
   bool StartSwitching(AccountPair pair);
   void OnSwitchFinished(bool success);
 
+  // Cold-startup promo trigger and presentation.
+  void TryShowStartupPromo();
+  void ShowPromo(BrowserWindowInterface* browser_window);
+
   const raw_ref<PrefService> prefs_;
   const raw_ptr<const PrefService> local_state_;
   const raw_ref<SigninClient> signin_client_;
@@ -153,6 +160,9 @@ class AccountSwitchingManager : public KeyedService {
   const raw_ptr<AccountPreviewDataService> account_preview_data_service_;
   const raw_ref<AccountReconcilor> account_reconcilor_;
   const raw_ref<metrics::ProfileMetricsService> profile_metrics_service_;
+  raw_ptr<ProfileBrowserCollection> browser_collection_;
+
+  base::OneShotTimer startup_delay_timer_;
 
   std::optional<AccountPair> active_promo_;
   std::optional<AccountPair> active_switch_;

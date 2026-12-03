@@ -5,8 +5,10 @@
 #include "chrome/browser/ui/signin/account_switching_bubble.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
+#include "base/auto_reset.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
@@ -164,7 +166,8 @@ class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
   views::Widget* ShowPromoViaManagerAndWaitForBubble() {
     views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
                                          kBubbleWidgetName);
-    EXPECT_TRUE(GetAccountSwitchingManager()->ShowPromo(browser()));
+    GetAccountSwitchingManager()->TriggerStartupEvaluationForTesting();
+    EXPECT_TRUE(GetAccountSwitchingManager()->IsPromoActiveForTesting());
     return waiter.WaitIfNeededAndGet();
   }
 
@@ -177,6 +180,9 @@ class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
   gfx::ScopedAnimationDurationScaleMode zero_duration_mode_{
       gfx::ScopedAnimationDurationScaleMode::ZERO_DURATION};
   base::test::ScopedFeatureList feature_list_;
+  base::AutoReset<std::optional<base::TimeDelta>> startup_delay_override_{
+      signin::AccountSwitchingManager::SetStartupEvaluationDelayForTesting(
+          base::Days(1))};
 };
 
 class AccountSwitchingBubbleNewProfileArmBrowserTest
@@ -374,7 +380,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
                 .GetAccountSwitchingPromoExplicitDismissalCount(
                     primary_account_.GetGaiaId(), target_account_.GetGaiaId()),
             1);
-  EXPECT_FALSE(GetAccountSwitchingManager()->CanShowPromo());
+  EXPECT_FALSE(GetAccountSwitchingManager()->CanShowPromoForTesting());
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
@@ -419,7 +425,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
                 .GetAccountSwitchingPromoExplicitDismissalCount(
                     primary_account_.GetGaiaId(), target_account_.GetGaiaId()),
             0);
-  EXPECT_FALSE(GetAccountSwitchingManager()->CanShowPromo());
+  EXPECT_FALSE(GetAccountSwitchingManager()->CanShowPromoForTesting());
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
@@ -551,20 +557,20 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
                        ClosingBrowserWindowReportsIgnoredToManager) {
   SetUpEligibleAccounts();
 
+  views::Widget* bubble_widget = ShowPromoViaManagerAndWaitForBubble();
+  ASSERT_TRUE(bubble_widget);
+  ASSERT_TRUE(GetAccountSwitchingManager()->IsPromoActiveForTesting());
+
+  // Keep a second browser window open so closing `browser()` does not start
+  // browser process shutdown.
   BrowserWindowInterface* other_browser = CreateBrowser(GetProfile());
   ASSERT_TRUE(other_browser);
 
-  views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
-                                       kBubbleWidgetName);
-  ASSERT_TRUE(GetAccountSwitchingManager()->ShowPromo(other_browser));
-  ASSERT_TRUE(waiter.WaitIfNeededAndGet());
-  ASSERT_TRUE(GetAccountSwitchingManager()->IsPromoActiveForTesting());
-
-  CloseBrowserSynchronously(other_browser);
+  CloseBrowserSynchronously(browser());
 
   EXPECT_FALSE(GetAccountSwitchingManager()->IsPromoActiveForTesting());
   EXPECT_FALSE(GetAccountSwitchingManager()->IsSwitchInProgressForTesting());
-  EXPECT_FALSE(GetAccountSwitchingManager()->CanShowPromo());
+  EXPECT_FALSE(GetAccountSwitchingManager()->CanShowPromoForTesting());
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
@@ -582,7 +588,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
 
   ExpectAvatarPillExpanded(false);
   EXPECT_FALSE(GetAccountSwitchingManager()->IsPromoActiveForTesting());
-  EXPECT_TRUE(GetAccountSwitchingManager()->CanShowPromo());
+  EXPECT_TRUE(GetAccountSwitchingManager()->CanShowPromoForTesting());
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
@@ -668,7 +674,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
                 .GetAccountSwitchingPromoExplicitDismissalCount(
                     primary_account_.GetGaiaId(), target_account_.GetGaiaId()),
             0);
-  EXPECT_FALSE(GetAccountSwitchingManager()->CanShowPromo());
+  EXPECT_FALSE(GetAccountSwitchingManager()->CanShowPromoForTesting());
 
   // Once the pill has collapsed, clicking the avatar button restores its
   // default action of opening the Profile Menu (which resolves promo info

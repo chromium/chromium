@@ -432,6 +432,10 @@ BASE_FEATURE_ENUM_PARAM(
     &kEnableAccountPreviewSwitchingAccount,
     AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch,
     &kAccountPreviewSwitchingAccountDesktopArmOptions);
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kAccountPreviewSwitchingAccountStartupDelay,
+                   &kEnableAccountPreviewSwitchingAccount,
+                   base::Seconds(5));
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 #if BUILDFLAG(IS_ANDROID)
