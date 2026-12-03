@@ -88,7 +88,7 @@ bool WordMatchesURLContent(
     const std::vector<std::u16string>& terms_prefixed_by_http_or_https,
     const GURL& url) {
   size_t prefix_length =
-      url.GetScheme().length() + strlen(url::kStandardSchemeSeparator);
+      url.scheme().length() + strlen(url::kStandardSchemeSeparator);
   DCHECK_GE(url.spec().length(), prefix_length);
   const std::u16string formatted_url = url_formatter::FormatUrl(
       url, url_formatter::kFormatUrlOmitNothing, base::UnescapeRule::NORMAL,
@@ -939,7 +939,7 @@ void AutocompleteMatch::AddLastClassificationIfNecessary(
 }
 
 // static
-std::u16string AutocompleteMatch::SanitizeString(const std::u16string& text) {
+std::u16string AutocompleteMatch::SanitizeString(std::u16string_view text) {
   return AutocompleteInput::SanitizeString(text);
 }
 
@@ -1068,7 +1068,7 @@ omnibox::GroupId AutocompleteMatch::GetDefaultGroupId(Type type) {
 TemplateURL* AutocompleteMatch::GetTemplateURLWithKeyword(
     TemplateURLService* template_url_service,
     const std::u16string& keyword,
-    const std::string& host) {
+    std::string_view host) {
   return const_cast<TemplateURL*>(GetTemplateURLWithKeyword(
       static_cast<const TemplateURLService*>(template_url_service), keyword,
       host));
@@ -1078,7 +1078,7 @@ TemplateURL* AutocompleteMatch::GetTemplateURLWithKeyword(
 const TemplateURL* AutocompleteMatch::GetTemplateURLWithKeyword(
     const TemplateURLService* template_url_service,
     const std::u16string& keyword,
-    const std::string& host) {
+    std::string_view host) {
   if (template_url_service == nullptr)
     return nullptr;
   const TemplateURL* template_url =
@@ -1114,13 +1114,13 @@ GURL AutocompleteMatch::GURLToStrippedGURL(
   // from history that differ only by some obscure query param from each other
   // or from the search/keyword provider matches.
   const TemplateURL* template_url = GetTemplateURLWithKeyword(
-      template_url_service, keyword, stripped_destination_url.GetHost());
+      template_url_service, keyword, stripped_destination_url.host());
   if (template_url && template_url->SupportsReplacement(
                           template_url_service->search_terms_data())) {
     using CacheKey = std::tuple<const TemplateURL*, GURL, bool>;
     static base::NoDestructor<base::LRUCache<CacheKey, GURL>> template_cache(
         30);
-    const CacheKey cache_key = {template_url, url, keep_search_intent_params};
+    CacheKey cache_key = {template_url, url, keep_search_intent_params};
     const auto& cached = template_cache->Get(cache_key);
     if (cached != template_cache->end()) {
       stripped_destination_url = cached->second;
@@ -1131,7 +1131,7 @@ GURL AutocompleteMatch::GURLToStrippedGURL(
                    keep_search_intent_params,
                    /*normalize_search_terms=*/false,
                    &stripped_destination_url)) {
-      template_cache->Put(cache_key, stripped_destination_url);
+      template_cache->Put(std::move(cache_key), stripped_destination_url);
       search_terms_location = template_url->url_ref().GetSearchTermKeyLocation(
           template_url_service->search_terms_data());
     }
@@ -1147,9 +1147,9 @@ GURL AutocompleteMatch::GURLToStrippedGURL(
   // Remove the www. prefix from the host.
   static const char prefix[] = "www.";
   static const size_t prefix_len = std::size(prefix) - 1;
-  std::string host = stripped_destination_url.GetHost();
+  std::string_view host = stripped_destination_url.host();
   if (host.compare(0, prefix_len, prefix) == 0 && host.length() > prefix_len) {
-    replacements.SetHostStr(std::string_view(host).substr(prefix_len));
+    replacements.SetHostStr(host.substr(prefix_len));
     needs_replacement = true;
   }
 
@@ -1482,9 +1482,9 @@ GURL AutocompleteMatch::ImageUrl() const {
 }
 
 void AutocompleteMatch::RecordAdditionalInfo(const std::string& property,
-                                             const std::string& value) {
+                                             std::string value) {
   DCHECK(!property.empty());
-  additional_info[property] = value;
+  additional_info[property] = std::move(value);
 }
 
 void AutocompleteMatch::RecordAdditionalInfo(const std::string& property,
@@ -2189,13 +2189,16 @@ void AutocompleteMatch::MergeScoringSignals(const AutocompleteMatch& other) {
   // Records the ACMatch type of the duplicate match when two or more matches
   // with different ml scoring signals are merged.
   const char kACMatchPropertyScoringSignalsMerged[] = "Scoring signals merged";
-  RecordAdditionalInfo(
-      kACMatchPropertyScoringSignalsMerged,
-      base::StrCat(
-          {GetAdditionalInfoForDebugging(kACMatchPropertyScoringSignalsMerged),
-           omnibox::AutocompleteMatchTypeToString(other.type), ", ",
-           other.GetAdditionalInfoForDebugging(
-               kACMatchPropertyScoringSignalsMerged)}));
+  // Append in place rather than copying the existing values. `other` must not
+  // be `this`, since the appended piece would alias the destination string.
+  DCHECK_NE(this, &other);
+  const auto other_merged =
+      other.additional_info.find(kACMatchPropertyScoringSignalsMerged);
+  base::StrAppend(&additional_info[kACMatchPropertyScoringSignalsMerged],
+                  {omnibox::AutocompleteMatchTypeToString(other.type), ", ",
+                   other_merged != other.additional_info.end()
+                       ? std::string_view(other_merged->second)
+                       : std::string_view()});
 
   if (!scoring_signals.has_value()) {
     scoring_signals = std::make_optional<ScoringSignals>();
@@ -2473,12 +2476,9 @@ bool AutocompleteMatch::TryRichAutocompletion(
     return false;
   }
 
-  const std::u16string secondary_text_lower{
-      base::i18n::ToLower(secondary_text)};
-
   // Try matching the prefix of `secondary_text`.
   if (input.text().size() >= params.autocomplete_titles_min_char &&
-      base::StartsWith(secondary_text_lower, input_text_lower,
+      base::StartsWith(base::i18n::ToLower(secondary_text), input_text_lower,
                        base::CompareCase::SENSITIVE)) {
     rich_autocompletion_triggered = RichAutocompletionType::kTitlePrefix;
     additional_text = primary_text;
@@ -2549,7 +2549,8 @@ AutocompleteMatch AutocompleteMatch::CreateActionMatch(
 
 #if DCHECK_IS_ON()
 void AutocompleteMatch::Validate() const {
-  std::string provider_name = provider ? provider->GetName() : "None";
+  const std::string_view provider_name =
+      provider ? provider->GetName() : "None";
   ValidateClassifications(contents, contents_class, provider_name);
   ValidateClassifications(description, description_class, provider_name);
   ValidateClassifications(description_for_shortcuts,
@@ -2561,26 +2562,31 @@ void AutocompleteMatch::Validate() const {
 void AutocompleteMatch::ValidateClassifications(
     const std::u16string& text,
     const ACMatchClassifications& classifications,
-    const std::string& provider_name) {
+    std::string_view provider_name) {
 #if DCHECK_IS_ON()
-  std::string debug_string = base::StrCat(
-      {" text: ", base::UTF16ToUTF8(text), ", provider: ", provider_name,
-       ", classifications (offset, style): "});
-  for (const auto& classification : classifications) {
-    base::StrAppend(&debug_string,
-                    {" (", base::NumberToString(classification.offset), ", ",
-                     base::NumberToString(classification.style), ")"});
-  }
+  // Only built when a check below fails; the streamed operands of a passing
+  // DCHECK are never evaluated.
+  const auto debug_string = [&] {
+    std::string result = base::StrCat({" text: ", base::UTF16ToUTF8(text),
+                                       ", provider: ", provider_name,
+                                       ", classifications (offset, style): "});
+    for (const auto& classification : classifications) {
+      base::StrAppend(&result,
+                      {" (", base::NumberToString(classification.offset), ", ",
+                       base::NumberToString(classification.style), ")"});
+    }
+    return result;
+  };
 
   if (text.empty()) {
-    DCHECK(classifications.empty()) << debug_string;
+    DCHECK(classifications.empty()) << debug_string();
     return;
   }
 
   // The classifications should always cover the whole string.
-  DCHECK(!classifications.empty()) << " No classification;" << debug_string;
+  DCHECK(!classifications.empty()) << " No classification;" << debug_string();
   DCHECK_EQ(0U, classifications[0].offset)
-      << " Classification misses beginning;" << debug_string;
+      << " Classification misses beginning;" << debug_string();
   if (classifications.size() == 1)
     return;
 
@@ -2588,9 +2594,9 @@ void AutocompleteMatch::ValidateClassifications(
   size_t last_offset = classifications[0].offset;
   for (auto i(classifications.begin() + 1); i != classifications.end(); ++i) {
     DCHECK_GT(i->offset, last_offset)
-        << " Unsorted classification;" << debug_string;
+        << " Unsorted classification;" << debug_string();
     DCHECK_LT(i->offset, text.length())
-        << " Out of bounds classification;" << debug_string;
+        << " Out of bounds classification;" << debug_string();
     last_offset = i->offset;
   }
 #endif  // DCHECK_IS_ON()

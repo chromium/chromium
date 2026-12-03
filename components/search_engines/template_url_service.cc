@@ -532,10 +532,10 @@ class TemplateURLService::PreLoadingProviders {
   // Returns the best `TemplateURL` found with a URL using the specified `host`,
   // or nullptr if no such URL can be found.
   const TemplateURL* GetTemplateURLForHost(
-      const std::string& host,
+      std::string_view host,
       const SearchTermsData& search_terms_data) const {
     return GetTemplateURLForSelector(base::BindRepeating(
-        [](const std::string& host, const SearchTermsData* search_terms_data,
+        [](std::string_view host, const SearchTermsData* search_terms_data,
            const TemplateURL& turl) {
           return turl.GenerateSearchURL(*search_terms_data).host() == host;
         },
@@ -805,15 +805,14 @@ const TemplateURL* TemplateURLService::GetTemplateURLForGUID(
                  : pre_loading_providers_->GetTemplateURLForGUID(sync_guid);
 }
 
-TemplateURL* TemplateURLService::GetTemplateURLForHost(
-    const std::string& host) {
+TemplateURL* TemplateURLService::GetTemplateURLForHost(std::string_view host) {
   return const_cast<TemplateURL*>(
       static_cast<const TemplateURLService*>(this)->GetTemplateURLForHost(
           host));
 }
 
 const TemplateURL* TemplateURLService::GetTemplateURLForHost(
-    const std::string& host) const {
+    std::string_view host) const {
   if (loaded_) {
     // `provider_map_` takes care of finding the best TemplateURL for `host`.
     return provider_map_->GetTemplateURLForHost(host);

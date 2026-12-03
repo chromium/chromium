@@ -424,7 +424,7 @@ struct AutocompleteMatch {
   // from external sources (such as extensions) before assigning to |contents|
   // or |description|.
   // TODO(b/383296714): Deprecated; use AutocompleteInput::SanitizeString.
-  static std::u16string SanitizeString(const std::u16string& text);
+  static std::u16string SanitizeString(std::u16string_view text);
 
   // Convenience function to check if `type` is featured Enterprise search.
   static bool IsFeaturedEnterpriseSearchType(Type type);
@@ -478,11 +478,11 @@ struct AutocompleteMatch {
   static TemplateURL* GetTemplateURLWithKeyword(
       TemplateURLService* template_url_service,
       const std::u16string& keyword,
-      const std::string& host);
+      std::string_view host);
   static const TemplateURL* GetTemplateURLWithKeyword(
       const TemplateURLService* template_url_service,
       const std::u16string& keyword,
-      const std::string& host);
+      std::string_view host);
 
   // Returns `url` altered by stripping off "www.", converting https protocol
   // to http, and stripping query params other than the search terms. If
@@ -669,8 +669,7 @@ struct AutocompleteMatch {
   GURL ImageUrl() const;
 
   // Adds optional information to the |additional_info| dictionary.
-  void RecordAdditionalInfo(const std::string& property,
-                            const std::string& value);
+  void RecordAdditionalInfo(const std::string& property, std::string value);
   void RecordAdditionalInfo(const std::string& property,
                             const std::u16string& value);
   void RecordAdditionalInfo(const std::string& property, int value);
@@ -1147,7 +1146,7 @@ struct AutocompleteMatch {
   static void ValidateClassifications(
       const std::u16string& text,
       const ACMatchClassifications& classifications,
-      const std::string& provider_name = "");
+      std::string_view provider_name = "");
 
   // Acquires weak instance.
   base::WeakPtr<AutocompleteMatch> GetWeakPtr() {
