@@ -94,6 +94,12 @@ class OnDeviceTranslationPlatformBrowserTest : public PlatformBrowserTest {
                                  std::string_view target_language,
                                  std::string_view input);
 
+  // Calls `Translator.create()` without transient user activation.
+  std::string CreateAndTranslateWithoutUserGesture(
+      std::string_view source_language,
+      std::string_view target_language,
+      std::string_view input);
+
   // Calls `Translator.create()` in `target` without waiting for it.
   void StartCreate(std::string_view source_language,
                    std::string_view target_language,

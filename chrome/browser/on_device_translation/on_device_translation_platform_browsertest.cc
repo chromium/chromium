@@ -15,6 +15,7 @@
 
 #include "chrome/browser/on_device_translation/on_device_translation_platform_browsertest.h"
 
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -24,14 +25,19 @@
 
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/no_destructor.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
 #include "build/android_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/data_saver/data_saver.h"
 #include "chrome/browser/on_device_translation/library_source.h"
 #include "chrome/browser/on_device_translation/service_controller_manager_factory.h"
 #include "chrome/browser/on_device_translation/test/browser_test_installer.h"
@@ -52,10 +58,12 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/url_loader_interceptor.h"
+#include "net/base/mock_network_change_notifier.h"
 #include "net/base/network_change_notifier.h"
 #include "services/network/test/test_network_connection_tracker.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features_generated.h"
+#include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom-shared.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
@@ -77,6 +85,11 @@ using LanguagePackBehavior = BrowserTestInstaller::LanguagePackBehavior;
 
 constexpr char kTestPageUrl[] = "https://translator.test/index.html";
 constexpr char kTestPage[] = "<html><body></body></html>";
+
+// The error of a rejected `Translator.create()`.
+constexpr char kCreateError[] =
+    "NotSupportedError: Unable to create translator for the given source and "
+    "target language.";
 
 bool ServeTestPage(content::URLLoaderInterceptor::RequestParams* params) {
   if (!params->url_request.url.SchemeIs(url::kHttpsScheme)) {
@@ -160,6 +173,7 @@ void OnDeviceTranslationPlatformBrowserTest::SetUpOnMainThread() {
 }
 
 void OnDeviceTranslationPlatformBrowserTest::TearDownOnMainThread() {
+  data_saver::ResetIsDataSaverEnabledForTesting();
   url_loader_interceptor_.reset();
   PlatformBrowserTest::TearDownOnMainThread();
 }
@@ -279,6 +293,20 @@ std::string OnDeviceTranslationPlatformBrowserTest::CreateAndTranslate(
     std::string_view input) {
   return CreateAndTranslate(source_language, target_language, input,
                             GetWebContents());
+}
+
+std::string
+OnDeviceTranslationPlatformBrowserTest::CreateAndTranslateWithoutUserGesture(
+    std::string_view source_language,
+    std::string_view target_language,
+    std::string_view input) {
+  return EvalJsCatchingError(
+      GetWebContents(),
+      JsReplace("window._translator = await Translator.create({"
+                "  sourceLanguage: $1, targetLanguage: $2});"
+                "return await window._translator.translate($3);",
+                source_language, target_language, input),
+      content::EXECUTE_SCRIPT_NO_USER_GESTURE);
 }
 
 void OnDeviceTranslationPlatformBrowserTest::StartCreate(
@@ -511,9 +539,6 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
 // Tests a failed language pack download, and a retry that succeeds.
 IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
                        LanguagePackInstallFails) {
-  static constexpr char kCreateError[] =
-      "NotSupportedError: Unable to create translator for the given source and "
-      "target language.";
   installer().set_language_pack_behavior(LanguagePackBehavior::kFail);
   std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
       ObserveConsole("Failed to download the language pack.");
@@ -526,6 +551,91 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
   EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
   EXPECT_THAT(installer().requested_language_packs(),
               ElementsAre(LanguagePackKey::kEn_Es, LanguagePackKey::kEn_Es));
+}
+
+// Tests that `create()` fails without a download when the device is offline.
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
+                       LanguagePackOffline) {
+  SetOnline(false);
+  std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
+      ObserveConsole(
+          "The translation model must be downloaded, but the device is "
+          "offline.");
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), kCreateError);
+  EXPECT_TRUE(console_observer->Wait());
+  EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
+}
+
+// Tests that a translator works with an installed language pack while the
+// device is offline.
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
+                       InstalledLanguagePackWorksOffline) {
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Es);
+  SetOnline(false);
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
+  EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
+}
+
+// Tests Data Saver parity across `availability()` and `create()`.
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
+                       DataSaverBlocksMissingLanguagePackDownload) {
+  base::HistogramTester histogram_tester;
+  // Install `en-fr` before turning on Data Saver. French is outside
+  // Accept-Language ("en,es,ja"), so this origin has not initialized `en-fr`.
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Fr);
+  data_saver::OverrideIsDataSaverEnabledForTesting(true);
+  base::ScopedClosureRunner reset_data_saver(
+      base::BindOnce(&data_saver::ResetIsDataSaverEnabledForTesting));
+
+  // Uninstalled pairs and uninitialized pairs both report "unavailable".
+  EXPECT_EQ(GetAvailability("en", "es"), "unavailable");
+  EXPECT_EQ(GetAvailability("en", "fr"), "unavailable");
+
+  // Without a user gesture, `create()` rejects both pairs in Blink without
+  // probing browser install state.
+  EXPECT_EQ(CreateAndTranslateWithoutUserGesture("en", "es", "hello"),
+            kCreateError);
+  EXPECT_EQ(CreateAndTranslateWithoutUserGesture("en", "fr", "hello"),
+            kCreateError);
+  histogram_tester.ExpectTotalCount(
+      "Translate.TranslatorApi.CreateTranslatorError", 0);
+
+  // With a user gesture, missing packs fail in the browser and installed packs
+  // open from disk.
+  std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
+      ObserveConsole(
+          "The translation model must be downloaded, but Data Saver is "
+          "enabled.");
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), kCreateError);
+  EXPECT_TRUE(console_observer->Wait());
+  EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Translate.TranslatorApi.CreateTranslatorError",
+      blink::mojom::CreateTranslatorError::kDataSaverEnabled, 1);
+
+  EXPECT_EQ(CreateAndTranslate("en", "fr", "hello"), "en to fr: hello");
+  EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
+  EXPECT_EQ(GetAvailability("en", "fr"), "available");
+
+  // Installed Accept-Language pairs need no download and report "available".
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Es);
+  EXPECT_EQ(GetAvailability("en", "es"), "available");
+}
+
+// Tests that metered connections allow language pack downloads by default when
+// Data Saver and `kTranslationAPIBlockDownloadsOnMeteredNetwork` is disabled.
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
+                       MeteredNetworkAllowsDownloadByDefault) {
+  net::test::ScopedMockNetworkChangeNotifier mock_network_change_notifier;
+  mock_network_change_notifier.mock_network_change_notifier()
+      ->SetConnectionType(net::NetworkChangeNotifier::CONNECTION_4G);
+  mock_network_change_notifier.mock_network_change_notifier()
+      ->SetConnectionCost(net::NetworkChangeNotifier::CONNECTION_COST_METERED);
+
+  EXPECT_EQ(GetAvailability("en", "es"), "downloadable");
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
+  EXPECT_THAT(installer().requested_language_packs(),
+              ElementsAre(LanguagePackKey::kEn_Es));
 }
 
 // Tests that if an iframe is removed while `create()` is waiting for a
@@ -572,6 +682,187 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
                                 "return await (await window._createPromise)"
                                 ".translate('world');"),
             "en to es: world");
+  EXPECT_THAT(installer().requested_language_packs(),
+              ElementsAre(LanguagePackKey::kEn_Es));
+}
+
+// Tests the free disk space check across `availability()` and `create()`.
+class OnDeviceTranslationLowDiskSpaceBrowserTest
+    : public OnDeviceTranslationPlatformBrowserTest {
+ public:
+  OnDeviceTranslationLowDiskSpaceBrowserTest()
+      : OnDeviceTranslationPlatformBrowserTest(
+            // INT_MAX MiB (~2 PB) guarantees the free-disk check fails.
+            {{kTranslationAPILanguagePackMinFreeDiskSpaceMB.name,
+              base::NumberToString(std::numeric_limits<int>::max())}}) {}
+};
+
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationLowDiskSpaceBrowserTest,
+                       CreateFails) {
+  base::HistogramTester histogram_tester;
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Fr);
+
+  // Both uninstalled and uninitialized pairs report "unavailable" without
+  // recording the install-time free-disk histogram.
+  EXPECT_EQ(GetAvailability("en", "es"), "unavailable");
+  EXPECT_EQ(GetAvailability("en", "fr"), "unavailable");
+  histogram_tester.ExpectTotalCount(
+      "Translate.OnDeviceTranslation.FreeDiskSpaceAtInstall", 0);
+
+  // Without a user gesture, `create()` rejects both pairs in Blink.
+  EXPECT_EQ(CreateAndTranslateWithoutUserGesture("en", "es", "hello"),
+            kCreateError);
+  EXPECT_EQ(CreateAndTranslateWithoutUserGesture("en", "fr", "hello"),
+            kCreateError);
+  histogram_tester.ExpectTotalCount(
+      "Translate.TranslatorApi.CreateTranslatorError", 0);
+  histogram_tester.ExpectTotalCount(
+      "Translate.OnDeviceTranslation.FreeDiskSpaceAtInstall", 0);
+
+  // With a user gesture, a missing pack records the install-time free-disk
+  // histogram and fails with `kNotEnoughDiskSpace`, while an installed pack
+  // opens from disk.
+  std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
+      ObserveConsole(
+          "There is not enough free disk space to download the translation "
+          "model.");
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), kCreateError);
+  EXPECT_TRUE(console_observer->Wait());
+  EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Translate.TranslatorApi.CreateTranslatorError",
+      blink::mojom::CreateTranslatorError::kNotEnoughDiskSpace, 1);
+  histogram_tester.ExpectTotalCount(
+      "Translate.OnDeviceTranslation.FreeDiskSpaceAtInstall", 1);
+
+  EXPECT_EQ(CreateAndTranslate("en", "fr", "hello"), "en to fr: hello");
+  EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
+  EXPECT_EQ(GetAvailability("en", "fr"), "available");
+  histogram_tester.ExpectTotalCount(
+      "Translate.OnDeviceTranslation.FreeDiskSpaceAtInstall", 1);
+}
+
+// Tests the installed language pack count cap in `create()`.
+class OnDeviceTranslationLanguagePackLimitBrowserTest
+    : public OnDeviceTranslationPlatformBrowserTest {
+ public:
+  OnDeviceTranslationLanguagePackLimitBrowserTest()
+      : OnDeviceTranslationPlatformBrowserTest(
+            {{"TranslationAPIMaxInstalledLanguagePacks", "3"}}) {}
+};
+
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationLanguagePackLimitBrowserTest,
+                       EnforcesLimitInCreateOnly) {
+  base::HistogramTester histogram_tester;
+  installer().InstallLanguagePackNow(LanguagePackKey::kDe_En);
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Fr);
+
+  // `es -> ja` needs 2 missing packs (`en-es` and `en-ja`), which would raise
+  // the total from 2 to 4. Reject up front without downloading 1 pack.
+  std::unique_ptr<content::WebContentsConsoleObserver> pivot_console =
+      ObserveConsole(
+          "The number of installed translation language packs exceeded the "
+          "limitation.");
+  EXPECT_EQ(CreateAndTranslate("es", "ja", "hello"), kCreateError);
+  EXPECT_TRUE(pivot_console->Wait());
+  EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Translate.TranslatorApi.CreateTranslatorError",
+      blink::mojom::CreateTranslatorError::kExceedsLanguagePackCountLimitation,
+      1);
+  histogram_tester.ExpectTotalCount(
+      "Translate.OnDeviceTranslation.DownloadExceedLimit.LanguagePair", 1);
+
+  // Downloading a 3rd pack (`en-es`) fits within the 3-pack cap.
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
+  EXPECT_THAT(installer().requested_language_packs(),
+              ElementsAre(LanguagePackKey::kEn_Es));
+
+  // At the 3-pack cap, `availability()` stays "downloadable" for both
+  // uninstalled pairs and uninitialized installed pairs.
+  EXPECT_EQ(GetAvailability("en", "ja"), "downloadable");
+  EXPECT_EQ(GetAvailability("en", "fr"), "downloadable");
+
+  // Downloading a 4th pack (`en-ja`) fails in `create()`.
+  std::unique_ptr<content::WebContentsConsoleObserver> fourth_console =
+      ObserveConsole(
+          "The number of installed translation language packs exceeded the "
+          "limitation.");
+  EXPECT_EQ(CreateAndTranslate("en", "ja", "hello"), kCreateError);
+  EXPECT_TRUE(fourth_console->Wait());
+  EXPECT_THAT(installer().requested_language_packs(),
+              ElementsAre(LanguagePackKey::kEn_Es));
+  histogram_tester.ExpectBucketCount(
+      "Translate.TranslatorApi.CreateTranslatorError",
+      blink::mojom::CreateTranslatorError::kExceedsLanguagePackCountLimitation,
+      2);
+
+  // Installed packs stay usable on this origin and on a new cross-origin frame.
+  EXPECT_EQ(CreateAndTranslate("en", "fr", "hello"), "en to fr: hello");
+  EXPECT_EQ(CreateAndTranslate("de", "en", "world", AddIframe(0)),
+            "de to en: world");
+  EXPECT_THAT(installer().requested_language_packs(),
+              ElementsAre(LanguagePackKey::kEn_Es));
+}
+
+// Tests `kTranslationAPIBlockDownloadsOnMeteredNetwork` across `availability()`
+// and `create()`.
+class OnDeviceTranslationMeteredKillswitchBrowserTest
+    : public OnDeviceTranslationPlatformBrowserTest {
+ public:
+  OnDeviceTranslationMeteredKillswitchBrowserTest() {
+    metered_feature_list_.InitAndEnableFeature(
+        kTranslationAPIBlockDownloadsOnMeteredNetwork);
+  }
+
+ private:
+  base::test::ScopedFeatureList metered_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationMeteredKillswitchBrowserTest,
+                       BlocksDownloadsOnMeteredConnection) {
+  base::HistogramTester histogram_tester;
+  installer().InstallLanguagePackNow(LanguagePackKey::kEn_Fr);
+
+  net::test::ScopedMockNetworkChangeNotifier mock_network_change_notifier;
+  mock_network_change_notifier.mock_network_change_notifier()
+      ->SetConnectionType(net::NetworkChangeNotifier::CONNECTION_4G);
+  mock_network_change_notifier.mock_network_change_notifier()
+      ->SetConnectionCost(net::NetworkChangeNotifier::CONNECTION_COST_METERED);
+
+  EXPECT_EQ(GetAvailability("en", "es"), "unavailable");
+  EXPECT_EQ(GetAvailability("en", "fr"), "unavailable");
+
+  EXPECT_EQ(CreateAndTranslateWithoutUserGesture("en", "es", "hello"),
+            kCreateError);
+  EXPECT_EQ(CreateAndTranslateWithoutUserGesture("en", "fr", "hello"),
+            kCreateError);
+  histogram_tester.ExpectTotalCount(
+      "Translate.TranslatorApi.CreateTranslatorError", 0);
+
+  std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
+      ObserveConsole(
+          "The translation model must be downloaded, but downloads on metered "
+          "connections are disabled.");
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), kCreateError);
+  EXPECT_TRUE(console_observer->Wait());
+  EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
+  histogram_tester.ExpectUniqueSample(
+      "Translate.TranslatorApi.CreateTranslatorError",
+      blink::mojom::CreateTranslatorError::kMeteredConnectionBlocked, 1);
+
+  EXPECT_EQ(CreateAndTranslate("en", "fr", "hello"), "en to fr: hello");
+  EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
+  EXPECT_EQ(GetAvailability("en", "fr"), "available");
+
+  // Switching to an unmetered connection unblocks downloads.
+  mock_network_change_notifier.mock_network_change_notifier()
+      ->SetConnectionType(net::NetworkChangeNotifier::CONNECTION_WIFI);
+  mock_network_change_notifier.mock_network_change_notifier()
+      ->SetConnectionCost(
+          net::NetworkChangeNotifier::CONNECTION_COST_UNMETERED);
+  EXPECT_EQ(GetAvailability("en", "es"), "downloadable");
+  EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
   EXPECT_THAT(installer().requested_language_packs(),
               ElementsAre(LanguagePackKey::kEn_Es));
 }
