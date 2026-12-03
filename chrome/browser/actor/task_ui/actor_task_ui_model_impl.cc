@@ -5,6 +5,7 @@
 #include "chrome/browser/actor/task_ui/actor_task_ui_model_impl.h"
 
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -14,6 +15,7 @@
 #include "base/notreached.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "components/actor/core/task_source_info.h"
 
@@ -23,6 +25,7 @@ namespace {
 
 using Lifecycle = ActorTaskUiModel::Lifecycle;
 using State = ActorTask::State;
+using UserRequest = ActorTaskUiModel::UserRequest;
 
 // Whether the model tracks `task`. Only browser actuation tasks are tracked;
 // other clients have their own task UI.
@@ -52,6 +55,45 @@ Lifecycle GetLifecycle(const ActorTask& task) {
   NOTREACHED();
 }
 
+// Returns what a task that needs the user asks of them. The interrupt reason
+// names what the actor waits for, and maps to the `UserRequest::Kind` that asks
+// the user for it:
+// - Approving an action: `kConfirmation`.
+// - User input or a clarification, answered in the surface: `kReply`.
+// - Acting on the page, as in a takeover request: `kActOnPage`.
+// - Any other reason, including `kUnknownReason`, which `Interrupt()` defaults
+//   to: `kOther`. No reason stands for a sign-in yet, so `kSignIn` isn't
+//   produced.
+UserRequest::Kind GetUserRequestKind(const ActorTask& task) {
+  // A task the actor paused has handed its page to the user. Check this first:
+  // the interrupt reason of an earlier interruption can still be set.
+  if (task.GetState() == State::kPausedByActor) {
+    return UserRequest::Kind::kActOnPage;
+  }
+  const std::optional<ActorTask::InterruptReason> reason =
+      task.GetInterruptReason();
+  if (!reason) {
+    return UserRequest::Kind::kOther;
+  }
+  using enum ActorTask::InterruptReason;
+  switch (*reason) {
+    case kWaitingUserConfirmation:
+      return UserRequest::Kind::kConfirmation;
+    case kWaitingUserInput:
+    case kWaitingUserClarification:
+      return UserRequest::Kind::kReply;
+    case kWaitingUserTakeOver:
+      return UserRequest::Kind::kActOnPage;
+    case kUnknownReason:
+    case kTaskComplete:
+    case kWaitingIrrelevantUserInput:
+    case kWaitingUnsafeCounterAbuseVerdict:
+    case kWaitingForExperimentalTriggeringConsent:
+      return UserRequest::Kind::kOther;
+  }
+  NOTREACHED();
+}
+
 }  // namespace
 
 ActorTaskUiModelImpl::ActorTaskUiModelImpl(ActorKeyedService& service)
@@ -59,6 +101,14 @@ ActorTaskUiModelImpl::ActorTaskUiModelImpl(ActorKeyedService& service)
   task_state_changed_subscription_ = service_->AddTaskStateChangedCallback(
       base::BindRepeating(&ActorTaskUiModelImpl::OnTaskStateChanged,
                           weak_ptr_factory_.GetWeakPtr()));
+  task_step_progress_changed_subscription_ =
+      service_->AddTaskStepProgressChangedCallback(
+          base::BindRepeating(&ActorTaskUiModelImpl::OnTaskStepProgressChanged,
+                              weak_ptr_factory_.GetWeakPtr()));
+  task_actor_surfaces_changed_subscription_ =
+      service_->AddTaskSurfacesChangedCallback(
+          base::BindRepeating(&ActorTaskUiModelImpl::OnTaskActorSurfacesChanged,
+                              weak_ptr_factory_.GetWeakPtr()));
 }
 
 ActorTaskUiModelImpl::~ActorTaskUiModelImpl() {
@@ -118,6 +168,31 @@ void ActorTaskUiModelImpl::OnTaskStateChanged(ActorTask& task) {
   }
 }
 
+void ActorTaskUiModelImpl::OnTaskStepProgressChanged(
+    ActorTask& task,
+    const std::string& step_progress) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  TaskView* task_view = FindTaskView(task.id());
+  if (!task_view || task.IsCompleted() || step_progress.empty()) {
+    return;
+  }
+  task_view->worklog.emplace_back(base::Time::Now(), step_progress);
+  observers_.Notify(&Observer::OnTaskUpdated, *task_view);
+}
+
+void ActorTaskUiModelImpl::OnTaskActorSurfacesChanged(ActorTask& task) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // The service reports the actor surfaces of a new task before its first
+  // state. The task is listed once that state arrives, with its surface.
+  if (!FindTaskView(task.id()) || task.IsCompleted()) {
+    return;
+  }
+  TaskView* task_view = CreateOrUpdateTaskView(task).first;
+  // Notify even if the view looks unchanged: a headless actor surface that
+  // moves into a tab keeps its handle, but `GetTabHandle()` changes.
+  observers_.Notify(&Observer::OnTaskUpdated, *task_view);
+}
+
 ActorTaskUiModel::TaskView* ActorTaskUiModelImpl::FindTaskView(TaskId task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto it = task_id_to_task_ui_id_.find(task_id);
@@ -145,6 +220,11 @@ ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
     task_view->start_time = base::Time::Now();
   }
   task_view->lifecycle = GetLifecycle(task);
+  task_view->user_request.reset();
+  if (task_view->lifecycle == Lifecycle::kNeedsUser) {
+    task_view->user_request = UserRequest{.kind = GetUserRequestKind(task)};
+  }
+  task_view->actor_surface_handle = task.GetLastActuatedActorSurface();
   return {task_view, !old_task_view || *old_task_view != *task_view};
 }
 

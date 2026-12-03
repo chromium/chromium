@@ -144,7 +144,7 @@ class ActorTaskUiModel {
     // A caller-defined outcome code, set once the task ends, for surfaces
     // that show more than success or failure.
     std::optional<std::string> outcome_code;
-    // Oldest first.
+    // Oldest first. Surfaces decide how many entries to show.
     std::vector<WorklogEntry> worklog;
 
     // The surface the task most recently acted in on this device: a tab, or a

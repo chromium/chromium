@@ -7,6 +7,7 @@
 
 #include <map>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -29,13 +30,18 @@ class ActorTask;
 // from the service's task callbacks:
 // - A task is listed the first time the service reports its state, which is
 //   when creating the task reports `kCreated`.
-// - `ActorTask::State` maps to `Lifecycle`.
+// - `ActorTask::State` maps to `Lifecycle`, and the interrupt reason maps to
+//   `UserRequest::Kind`.
+// - Each new step progress text becomes a worklog entry. The model keeps the
+//   whole worklog; surfaces decide how many entries to show.
+// - The actor surface the task last acted in is kept after the task ends.
 // - A finished task stays listed with its final `TaskView` until the model is
 //   destroyed. Surfaces decide how many finished tasks to show.
 //
-// Observers get `OnTaskUpdated()` only when a task's `TaskView` changes. They
-// must not change task state from it synchronously: the notification comes
-// from inside the `ActorTask` change.
+// Observers get `OnTaskUpdated()` when a task's `TaskView` changes, and on
+// every actor surface change, since a surface that moves into a tab keeps its
+// handle. They must not change task state from it synchronously: the
+// notification comes from inside the `ActorTask` change.
 //
 // Controls aren't supported yet: `allowed_controls` is always empty, so the
 // control methods do nothing.
@@ -61,6 +67,11 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel {
   // Called by `ActorKeyedService` on every state change of every task,
   // starting with `kCreated` when the task is created.
   void OnTaskStateChanged(ActorTask& task);
+  // Called by `ActorKeyedService` when a task reports new step progress text.
+  void OnTaskStepProgressChanged(ActorTask& task,
+                                 const std::string& step_progress);
+  // Called by `ActorKeyedService` when a task's actor surfaces change.
+  void OnTaskActorSurfacesChanged(ActorTask& task);
 
   // Returns the view of the actor task `task_id`, or null if the model doesn't
   // list it.
@@ -87,6 +98,11 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel {
       GUARDED_BY_CONTEXT(sequence_checker_);
 
   base::CallbackListSubscription task_state_changed_subscription_;
+  base::CallbackListSubscription task_step_progress_changed_subscription_;
+  // TODO(b/592647201): Move to a general per-task observer once
+  // `ActorKeyedService` has one; `AddTaskSurfacesChangedCallback()` is
+  // temporary.
+  base::CallbackListSubscription task_actor_surfaces_changed_subscription_;
 
   base::WeakPtrFactory<ActorTaskUiModelImpl> weak_ptr_factory_{this};
 };
