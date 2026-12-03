@@ -163,8 +163,9 @@ SuggestionFiltrationResult FilterSuggestions(
 
   std::optional<base::i18n::FixedPatternStringSearch> search;
   if (std::holds_alternative<AutofillPopupController::StringFilter>(filter)) {
-    search.emplace(*std::get<AutofillPopupController::StringFilter>(filter),
-                   /*case_sensitive=*/false);
+    search.emplace(
+        *std::get<AutofillPopupController::StringFilter>(filter),
+        base::i18n::StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents);
   }
 
   for (const Suggestion& suggestion : suggestions) {

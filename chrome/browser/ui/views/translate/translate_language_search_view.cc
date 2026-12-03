@@ -199,8 +199,10 @@ void TranslateLanguageSearchView::UpdateLanguageList(
   // Render filtered target languages by the query.
   for (int i = 0; i < model_->GetNumberOfTargetLanguages(); ++i) {
     std::u16string name = model_->GetTargetLanguageNameAt(i);
-    if (!query.empty() && !base::i18n::StringSearchIgnoringCaseAndAccents(
-                              query, name, nullptr, nullptr)) {
+    if (!query.empty() &&
+        !base::i18n::StringSearch(query, name,
+                                  base::i18n::StringSearchSensitivity::
+                                      kCaseInsensitiveAsymmetricAccents)) {
       continue;
     }
     CreateLanguageHoverButton(i);

@@ -1252,9 +1252,10 @@ bool TaskManagerTableModel::HasMatchInTasksSharingSameProcess(
 
   for (TaskId id :
        observed_task_manager()->GetIdsOfTasksSharingSameProcess(task_id)) {
-    if (base::i18n::StringSearchIgnoringCaseAndAccents(
-            search_terms_, observed_task_manager()->GetTitle(id),
-            /*match_index=*/nullptr, /*match_length=*/nullptr) &&
+    if (base::i18n::StringSearch(search_terms_,
+                                 observed_task_manager()->GetTitle(id),
+                                 base::i18n::StringSearchSensitivity::
+                                     kCaseInsensitiveAsymmetricAccents) &&
         std::ranges::find(tasks_, id) != tasks_.end()) {
       // There is at least one matched task in task group, we need to
       // keep it.
@@ -1281,9 +1282,10 @@ void TaskManagerTableModel::UpdateMatchedProcessSetById(TaskId task_id) {
   // supported category.
   if ((display_category_ == DisplayCategory::kAll ||
        ShouldKeepTaskForSupportedType(task_id)) &&
-      base::i18n::StringSearchIgnoringCaseAndAccents(
-          search_terms_, observed_task_manager()->GetTitle(task_id),
-          /*match_index=*/nullptr, /*match_length=*/nullptr)) {
+      base::i18n::StringSearch(search_terms_,
+                               observed_task_manager()->GetTitle(task_id),
+                               base::i18n::StringSearchSensitivity::
+                                   kCaseInsensitiveAsymmetricAccents)) {
     matched_process_set_.insert(observed_task_manager()->GetProcessId(task_id));
   }
 }

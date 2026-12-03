@@ -72,7 +72,7 @@ bool IsWordBoundary(std::u16string_view text, size_t i) {
   return i == 0 || base::IsUnicodeWhitespace(text[i - 1]);
 }
 
-using ExactSearch = base::i18n::FixedPatternStringSearchIgnoringCaseAndAccents;
+using ExactSearch = base::i18n::FixedPatternStringSearch;
 
 gfx::Range FindExactMatchRange(ExactSearch& search, std::u16string_view text) {
   size_t match_start = 0;
@@ -186,7 +186,9 @@ std::vector<FuzzySearchResult> FuzzyFinder::Find(std::u16string_view query,
     return {};
   }
 
-  ExactSearch search{std::u16string(trimmed_query)};
+  ExactSearch search{
+      std::u16string(trimmed_query),
+      base::i18n::StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents};
 
   std::vector<FuzzySearchResult> results;
   results.reserve(max_results);
@@ -298,7 +300,9 @@ std::vector<FuzzySearchResult> FuzzyFinder::FuzzyFind(std::u16string_view query,
   }
 
   if (!results.empty()) {
-    ExactSearch full_search{std::u16string(trimmed_query)};
+    ExactSearch full_search{
+        std::u16string(trimmed_query),
+        base::i18n::StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents};
     std::vector<TokenSearch> token_searches;
     if (is_multi_word) {
       // Split the query before lowercasing so a word's character count is
@@ -309,7 +313,9 @@ std::vector<FuzzySearchResult> FuzzyFinder::FuzzyFind(std::u16string_view query,
         base::i18n::UTF16CharIterator iter(token);
         const bool is_single_char = iter.Advance() && iter.end();
         token_searches.push_back(
-            {std::make_unique<ExactSearch>(std::u16string(token)),
+            {std::make_unique<ExactSearch>(
+                 std::u16string(token), base::i18n::StringSearchSensitivity::
+                                            kCaseInsensitiveAsymmetricAccents),
              /*word_start_only=*/is_single_char});
       }
     }

@@ -37,8 +37,9 @@ void SearchHandler::GetRangesIgnoringCaseAndAccents(
   for (const auto& target : targets) {
     std::vector<tab_search::mojom::TokenRangePtr> ranges;
     std::u16string in_this = base::UTF8ToUTF16(target);
-    base::i18n::RepeatingStringSearch searcher(find_this, in_this,
-                                               /*case_sensitive=*/false);
+    base::i18n::RepeatingStringSearch searcher(
+        find_this, in_this,
+        base::i18n::StringSearchSensitivity::kCaseInsensitiveAsymmetricAccents);
 
     int match_index = 0;
     int match_length = 0;

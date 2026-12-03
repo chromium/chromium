@@ -8,7 +8,9 @@
 #include <string>
 #include <vector>
 
+#include "base/i18n/string_search.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -63,6 +65,33 @@ TEST_F(TabSearchSearchHandlerTest, GetRangesIgnoringCaseAndAccentsMatch) {
   EXPECT_EQ(4u, ranges[2][0]->length);
   EXPECT_EQ(9u, ranges[2][1]->start);
   EXPECT_EQ(4u, ranges[2][1]->length);
+}
+
+TEST_F(TabSearchSearchHandlerTest, GetRangesAsymmetricDiacritics) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      base::i18n::kAsymmetricDiacriticStringSearch);
+  std::vector<std::vector<tab_search::mojom::TokenRangePtr>> ranges;
+  remote_->GetRangesIgnoringCaseAndAccents(
+      "café", {"cafe de Paris", "Café de Paris", "cafè", "Café and café"},
+      base::BindLambdaForTesting(
+          [&](std::vector<std::vector<tab_search::mojom::TokenRangePtr>>
+                  result) { ranges = std::move(result); }));
+  remote_.FlushForTesting();
+
+  ASSERT_EQ(4u, ranges.size());
+  EXPECT_TRUE(ranges[0].empty());
+
+  ASSERT_EQ(1u, ranges[1].size());
+  EXPECT_EQ(0u, ranges[1][0]->start);
+  EXPECT_EQ(4u, ranges[1][0]->length);
+
+  EXPECT_TRUE(ranges[2].empty());
+
+  ASSERT_EQ(2u, ranges[3].size());
+  EXPECT_EQ(0u, ranges[3][0]->start);
+  EXPECT_EQ(4u, ranges[3][0]->length);
+  EXPECT_EQ(9u, ranges[3][1]->start);
+  EXPECT_EQ(4u, ranges[3][1]->length);
 }
 
 }  // namespace

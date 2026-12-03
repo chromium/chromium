@@ -63,9 +63,10 @@ function cloneTabDataObj<T>(tabData: T): WithHighlightRanges<T> {
 
 /**
  * The exact match algorithm returns records ranked according to priorities
- * and scores. The search is case-insensitive and diacritic-insensitive (accents
- * are folded), offloading the character matching to the browser process via
- * Mojo.
+ * and scores. The search is case-insensitive and asymmetrically
+ * diacritic-sensitive when `base::i18n::kAsymmetricDiacriticStringSearch` is
+ * enabled (otherwise diacritic-insensitive), offloading the character matching
+ * to the browser process via Mojo.
  *
  * Records are ordered by priority (higher priority comes first) and sorted by
  * score within the same priority. See `scoringFunction` for how to calculate

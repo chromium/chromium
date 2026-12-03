@@ -11,7 +11,9 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/i18n/string_search.h"
 #include "base/test/gtest_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/fuzzy_search/fuzzy_search_item.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -1199,6 +1201,18 @@ TEST_F(FuzzyFinderTest, MatchSourceTieBreakingPrecedence) {
   results = default_sec_syn_finder.FuzzyFind(u"passkey", /*max_results=*/1);
   ASSERT_EQ(results.size(), 1u);
   EXPECT_EQ(results[0].match_source, FuzzySearchResult::MatchSource::kSynonym);
+}
+
+TEST_F(FuzzyFinderTest, FindUsesAsymmetricDiacriticSearch) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      base::i18n::kAsymmetricDiacriticStringSearch);
+  auto items = CreateItems({{u"Cafe Mode"}, {u"Café Mode"}});
+  FuzzyFinder finder(items);
+
+  EXPECT_THAT(ExtractResultTitles(finder.Find(u"cafe", /*max_results=*/5)),
+              ElementsAre(u"Cafe Mode", u"Café Mode"));
+  EXPECT_THAT(ExtractResultTitles(finder.Find(u"café", /*max_results=*/5)),
+              ElementsAre(u"Café Mode"));
 }
 
 }  // namespace
