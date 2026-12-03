@@ -48,7 +48,10 @@ import {browserProxyFactory as newTabPageProxyFactory, NtpBackgroundImageSource}
 import type {NtpComposeboxElement} from './ntp_composebox.js';
 import {BrowserPromoType, browserProxyFactory as ntpPromoProxyFactory, ShowNtpPromosResult} from './ntp_promo.mojom-webui.js';
 import type {NtpSearchboxElement} from './ntp_searchbox.js';
+import type {PresetItem} from './preset_chip/preset_chip.js';
 import {$$, ActionChipsRetrievalState} from './utils.js';
+import type {PageCallbackRouter as WidgetPlatformPageCallbackRouter, PageHandlerInterface as WidgetPlatformPageHandlerInterface, WidgetPlatformState} from './widget_platform.mojom-webui.js';
+import {browserProxyFactory as widgetPlatformProxyFactory} from './widget_platform.mojom-webui.js';
 import {WindowProxy} from './window_proxy.js';
 
 enum ModuleLoadStatus {
@@ -156,6 +159,15 @@ function recordShowBrowserPromosResult(result: ShowNtpPromosResult) {
 }
 
 const PERMISSION_PROMPT_CSS_CLASS = 'permission-prompt-showing';
+
+// TODO(b/592712212): Replace with localized preset display names once preset
+// metadata is provided by the browser.
+function formatPresetLabel(presetId: string): string {
+  return presetId.split(/[_-]+/)
+      .filter(word => word.length > 0)
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+}
 
 const AppElementBase = HelpBubbleMixinLit(I18nMixinLit(CrLitElement));
 
@@ -321,6 +333,7 @@ export class AppElement extends AppElementBase {
 
       rhsWidth_: {type: Number},
       activePresetId_: {type: String},
+      presets_: {type: Array},
       focusModeEnabled_: {type: Boolean, reflect: true},
 
       // =======================================================================
@@ -468,6 +481,7 @@ export class AppElement extends AppElementBase {
   protected accessor searchboxCallbackRouter_: SearchboxPageCallbackRouter;
   protected accessor rhsWidth_: number|null = null;
   protected accessor activePresetId_: string = '';
+  protected accessor presets_: PresetItem[] = [];
   protected accessor focusModeEnabled_: boolean = false;
 
   private voiceSearchActivatedByKeyboard_: boolean = false;
@@ -479,6 +493,11 @@ export class AppElement extends AppElementBase {
   private customizeButtonsCallbackRouter_:
       CustomizeButtonsDocumentCallbackRouter;
   private customizeButtonsHandler_: CustomizeButtonsHandlerInterface;
+  private widgetPlatformCallbackRouter_:
+      WidgetPlatformPageCallbackRouter|null = null;
+  private widgetPlatformHandler_: WidgetPlatformPageHandlerInterface|null =
+      null;
+  private setWidgetPlatformStateListenerId_: number|null = null;
   private backgroundManager_: BackgroundManager;
   private connectMicrosoftAuthToParentDocumentListenerId_: number|null = null;
   private setThemeListenerId_: number|null = null;
@@ -619,6 +638,22 @@ export class AppElement extends AppElementBase {
         });
     this.pageHandler_.updateFooterVisibility();
 
+    if (this.widgetPlatformEnabled_) {
+      const widgetPlatformProxy = widgetPlatformProxyFactory.getInstance();
+      this.widgetPlatformCallbackRouter_ = widgetPlatformProxy.callbackRouter;
+      this.widgetPlatformHandler_ = widgetPlatformProxy.handler;
+      this.setWidgetPlatformStateListenerId_ =
+          this.widgetPlatformCallbackRouter_.setWidgetPlatformState.addListener(
+              (state: WidgetPlatformState) => {
+                this.activePresetId_ = state.activePresetId ?? '';
+                this.presets_ = state.presets.map(id => ({
+                                                    id,
+                                                    label: formatPresetLabel(id),
+                                                  }));
+              });
+      this.widgetPlatformHandler_.updateWidgetPlatformState();
+    }
+
     // Open Customize Chrome if there are Customize Chrome URL params.
     if (this.showCustomize_) {
       this.setCustomizeChromeSidePanelVisible_(this.showCustomize_);
@@ -691,6 +726,12 @@ export class AppElement extends AppElementBase {
     this.callbackRouter_.removeListener(
         this.setActionChipsVisibilityListenerId_!);
     this.callbackRouter_.removeListener(this.footerVisibilityUpdatedListener_!);
+    if (this.setWidgetPlatformStateListenerId_) {
+      assert(this.widgetPlatformCallbackRouter_);
+      this.widgetPlatformCallbackRouter_.removeListener(
+          this.setWidgetPlatformStateListenerId_);
+      this.setWidgetPlatformStateListenerId_ = null;
+    }
     this.eventTracker_.removeAll();
   }
 
@@ -1984,7 +2025,7 @@ export class AppElement extends AppElementBase {
   }
 
   protected onPresetSelected_(e: CustomEvent<{presetId: string}>) {
-    this.activePresetId_ = e.detail.presetId;
+    this.widgetPlatformHandler_?.setActiveWidgetPreset(e.detail.presetId);
   }
 
   protected onFocusModeChanged_(e: CustomEvent<{focusMode: boolean}>) {

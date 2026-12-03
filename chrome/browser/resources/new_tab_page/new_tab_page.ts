@@ -68,6 +68,8 @@ export {PageHandlerRemote as TabGroupsPageHandlerRemote} from './tab_groups.mojo
 export {Color} from './tab_group_types.mojom-webui.js';
 export type {URLVisit} from './url_visit_types.mojom-webui.js';
 export {DecorationType, FormFactor, VisitSource} from './url_visit_types.mojom-webui.js';
+export type {PageRemote as WidgetPlatformPageRemote, WidgetLayoutItem, WidgetPlatformState, WidgetSize} from './widget_platform.mojom-webui.js';
+export {browserProxyFactory as widgetPlatformProxyFactory, PageHandlerRemote as WidgetPlatformPageHandlerRemote} from './widget_platform.mojom-webui.js';
 // <if expr="not is_official_build">
 export {FooHandlerRemote} from './foo.mojom-webui.js';
 // </if>

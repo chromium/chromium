@@ -304,6 +304,12 @@ void NewTabPageUI::BindInterface(
   handlers_->Bind(std::move(pending_receiver));
 }
 
+void NewTabPageUI::BindInterface(
+    mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandlerFactory>
+        pending_receiver) {
+  handlers_->Bind(std::move(pending_receiver));
+}
+
 void NewTabPageUI::ConnectToParentDocument(
     mojo::PendingRemote<new_tab_page::mojom::MicrosoftAuthUntrustedDocument>
         child_page) {

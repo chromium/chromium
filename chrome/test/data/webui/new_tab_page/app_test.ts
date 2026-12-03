@@ -8,8 +8,8 @@ import {ActionChipsRetrievalState, ComposeboxProxyImpl, ModuleRegistry, NtpCompo
 import {ActionChipsHandlerRemote, actionChipsProxyFactory, IconType, InputSource, QueryActionOverride, SearchboxOverride} from 'chrome://new-tab-page/new_tab_page.js';
 import type {ActionChipsPageRemote, CustomizeButtonsDocumentRemote, FuseboxAction, TabInfo} from 'chrome://new-tab-page/new_tab_page.js';
 import {$$, BackgroundManager, browserCommandProxyFactory, CONTEXTUAL_ENTRYPOINT_ELEMENT_ID, CUSTOMIZE_CHROME_BUTTON_ELEMENT_ID, CustomizeButtonsHandlerRemote, customizeButtonsProxyFactory, CustomizeChromeSection, CustomizeDialogPage, GlifAnimationState, newTabPageProxyFactory, NtpCustomizeChromeEntryPoint, NtpElement, SearchboxBrowserProxy, SidePanelOpenTrigger, VoiceAction, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
-import type {AppElement, NtpSearchboxElement, PageRemote} from 'chrome://new-tab-page/new_tab_page.js';
-import {BrowserPromoType, NtpBackgroundImageSource, ntpPromoProxyFactory, PageHandlerRemote, ShowNtpPromosResult} from 'chrome://new-tab-page/new_tab_page.js';
+import type {AppElement, NtpSearchboxElement, PageRemote, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
+import {BrowserPromoType, NtpBackgroundImageSource, ntpPromoProxyFactory, PageHandlerRemote, ShowNtpPromosResult, WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
 import {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
 import {ContextUploadStatus, InputType, ModelMode, ToolMode} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
@@ -6719,6 +6719,8 @@ suite('NewTabPageAppTest', () => {
     let origNtpNextFeaturesEnabled: boolean;
     let origActionChipsEnabled: boolean;
     let origSearchboxShowComposebox: boolean;
+    let widgetPlatformHandler: TestMock<WidgetPlatformPageHandlerRemote>;
+    let widgetPlatformCallbackRouterRemote: WidgetPlatformPageRemote;
 
     suiteSetup(() => {
       origModulesEnabled = loadTimeData.getBoolean('modulesEnabled');
@@ -6734,6 +6736,15 @@ suite('NewTabPageAppTest', () => {
           loadTimeData.getBoolean('searchboxShowComposebox');
     });
 
+    setup(() => {
+      widgetPlatformHandler =
+          installMock(WidgetPlatformPageHandlerRemote, mock => {
+            const {instance, remote} =
+                widgetPlatformProxyFactory.createForTest(mock);
+            widgetPlatformProxyFactory.setInstance(instance);
+            widgetPlatformCallbackRouterRemote = remote;
+          });
+    });
     teardown(() => {
       loadTimeData.overrideValues({
         widgetPlatformEnabled: false,
@@ -6756,6 +6767,9 @@ suite('NewTabPageAppTest', () => {
           await recreateApp();
 
           assertFalse(!!app.shadowRoot.querySelector('ntp-preset-chip'));
+          assertEquals(
+              0,
+              widgetPlatformHandler.getCallCount('updateWidgetPlatformState'));
         });
 
     test(
@@ -6770,6 +6784,9 @@ suite('NewTabPageAppTest', () => {
           assertTrue(!!presetChip);
           assertFalse(presetChip.hasAttribute('show-background-image'));
           assertFalse(!!presetChip.shadowRoot.querySelector('#presetButton'));
+          assertEquals(
+              1,
+              widgetPlatformHandler.getCallCount('updateWidgetPlatformState'));
         });
 
     test(
@@ -6792,39 +6809,112 @@ suite('NewTabPageAppTest', () => {
           assertTrue(presetChip.hasAttribute('show-background-image'));
         });
 
-    test('preset chip updates activePresetId on preset-selected', async () => {
+    test(
+        'fetches widget platform state and seeds preset chip',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+          });
+          await recreateApp();
+
+          assertEquals(
+              1,
+              widgetPlatformHandler.getCallCount('updateWidgetPlatformState'));
+
+          widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
+            activePresetId: 'classic',
+            presets: ['classic', 'deep_work'],
+            layout: [],
+          });
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
+          const presetChip =
+              app.shadowRoot.querySelector<PresetChipElement>(
+                  'ntp-preset-chip');
+          assertTrue(!!presetChip);
+          assertEquals('classic', presetChip.activePresetId);
+          assertDeepEquals(
+              [
+                {id: 'classic', label: 'Classic'},
+                {id: 'deep_work', label: 'Deep Work'},
+              ],
+              presetChip.presets);
+        });
+
+    test('handles null activePresetId from browser', async () => {
       loadTimeData.overrideValues({
         widgetPlatformEnabled: true,
       });
       await recreateApp();
 
+      widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
+        activePresetId: null,
+        presets: ['classic'],
+        layout: [],
+      });
+      await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+      await microtasksFinished();
+
       const presetChip =
           app.shadowRoot.querySelector<PresetChipElement>('ntp-preset-chip');
       assertTrue(!!presetChip);
       assertEquals('', presetChip.activePresetId);
-
-      presetChip.presets = [
-        {id: 'classic', label: 'Classic'},
-        {id: 'zen', label: 'Zen'},
-      ];
-      await microtasksFinished();
-
-      presetChip.shadowRoot.querySelector<HTMLButtonElement>(
-                               '#presetButton')!.click();
-      await microtasksFinished();
-
-      const rows = presetChip.shadowRoot.querySelectorAll<HTMLButtonElement>(
-          '.preset-row');
-      assertEquals(2, rows.length);
-      rows[1]!.click();
-      await microtasksFinished();
-
-      assertEquals('zen', presetChip.activePresetId);
-      assertEquals(
-          'Zen',
-          presetChip.shadowRoot.querySelector(
-                                   '.preset-label')!.textContent.trim());
+      assertDeepEquals(
+          [{id: 'classic', label: 'Classic'}], presetChip.presets);
     });
+
+    test(
+        'preset chip calls setActiveWidgetPreset on preset-selected',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+          });
+          await recreateApp();
+
+          widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
+            activePresetId: 'classic',
+            presets: ['classic', 'zen'],
+            layout: [],
+          });
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
+          const presetChip =
+              app.shadowRoot.querySelector<PresetChipElement>(
+                  'ntp-preset-chip');
+          assertTrue(!!presetChip);
+          assertEquals('classic', presetChip.activePresetId);
+
+          presetChip.shadowRoot.querySelector<HTMLButtonElement>(
+                                   '#presetButton')!.click();
+          await microtasksFinished();
+
+          const rows =
+              presetChip.shadowRoot.querySelectorAll<HTMLButtonElement>(
+                  '.preset-row');
+          assertEquals(2, rows.length);
+          rows[1]!.click();
+          await microtasksFinished();
+
+          assertEquals(
+              'zen',
+              await widgetPlatformHandler.whenCalled('setActiveWidgetPreset'));
+
+          widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
+            activePresetId: 'zen',
+            presets: ['classic', 'zen'],
+            layout: [],
+          });
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
+          assertEquals('zen', presetChip.activePresetId);
+          assertEquals(
+              'Zen',
+              presetChip.shadowRoot.querySelector(
+                                       '.preset-label')!.textContent.trim());
+        });
 
     test(
         'focus mode toggle is not rendered when widgetPlatformEnabled is false',

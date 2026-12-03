@@ -19,6 +19,7 @@
 #include "chrome/browser/new_tab_page/modules/v2/calendar/outlook_calendar.mojom.h"
 #include "chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption/most_relevant_tab_resumption.mojom.h"
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups.mojom.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform.mojom.h"
 #include "chrome/browser/ui/webui/customize_buttons/customize_buttons.mojom.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips.mojom.h"
 #include "chrome/browser/ui/webui/new_tab_page/new_tab_page.mojom.h"
@@ -54,6 +55,7 @@ class MostVisitedPrefObserver;
 class NewTabPageHandler;
 class Profile;
 class RealboxHandler;
+class WidgetPlatformPageHandler;
 #if !BUILDFLAG(IS_ANDROID)
 class LaunchpadPageHandler;
 class MicrosoftFilesPageHandler;
@@ -96,6 +98,7 @@ class NewTabPageMojoHandlers
       public most_visited::mojom::MostVisitedPageHandlerFactory,
       public customize_buttons::mojom::CustomizeButtonsHandlerFactory,
       public help_bubble::mojom::HelpBubbleHandlerFactory,
+      public ntp::widget_platform::mojom::PageHandlerFactory,
 #if !BUILDFLAG(IS_ANDROID)
       public launchpad::mojom::PageHandlerFactory,
       public ntp_promo::mojom::NtpPromoHandlerFactory,
@@ -142,6 +145,9 @@ class NewTabPageMojoHandlers
                 pending_receiver);
   void Bind(mojo::PendingReceiver<browser_command::mojom::CommandHandlerFactory>
                 pending_receiver);
+  void Bind(
+      mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandlerFactory>
+          pending_receiver);
 
   // Handlers bound directly.
   void Bind(
@@ -251,6 +257,12 @@ class NewTabPageMojoHandlers
       mojo::PendingReceiver<browser_command::mojom::CommandHandler>
           pending_handler) override;
 
+  // ntp::widget_platform::mojom::PageHandlerFactory:
+  void CreatePageHandler(
+      mojo::PendingRemote<ntp::widget_platform::mojom::Page> pending_page,
+      mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandler>
+          pending_page_handler) override;
+
   void ClearContextualSessionHandle();
 
   // The number of live New Tab Pages, for the NewTabPage.Count histogram.
@@ -317,6 +329,9 @@ class NewTabPageMojoHandlers
   // Mojo implementations for modules:
   std::unique_ptr<DriveSuggestionHandler> drive_handler_;
   std::unique_ptr<GoogleCalendarPageHandler> google_calendar_handler_;
+  std::unique_ptr<WidgetPlatformPageHandler> widget_platform_page_handler_;
+  mojo::Receiver<ntp::widget_platform::mojom::PageHandlerFactory>
+      widget_platform_page_factory_receiver_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_CORE_NEW_TAB_PAGE_MOJO_HANDLERS_H_
