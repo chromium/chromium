@@ -69,7 +69,6 @@ int GetSyncTransportOptInBitFieldForAccount(const PrefService* prefs,
 // launched. Last updated M143.
 constexpr auto kAutofillUpstreamLaunchedCountries =
     base::MakeFixedFlatSet<FixedCountryCode>(
-        base::sorted_unique,
         {"AD", "AE", "AF", "AG", "AI", "AL", "AM", "AO", "AQ", "AR", "AS", "AT",
          "AU", "AW", "AZ", "BA", "BB", "BD", "BE", "BF", "BG", "BH", "BI", "BJ",
          "BL", "BM", "BN", "BQ", "BR", "BS", "BT", "BW", "BY", "BZ", "CA", "CC",

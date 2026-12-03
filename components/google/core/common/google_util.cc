@@ -70,7 +70,7 @@ struct FixedTld {
 };
 
 constexpr auto kGoogleTlds =
-    base::MakeFixedFlatSet<FixedTld>(base::sorted_unique, {GOOGLE_TLD_LIST});
+    base::MakeFixedFlatSet<FixedTld>({GOOGLE_TLD_LIST});
 
 bool IsPathHomePageBase(std::string_view path) {
   return (path == "/") || (path == "/webhp");
@@ -161,7 +161,7 @@ bool IsCanonicalHostGoogleHostname(std::string_view canonical_host,
 bool IsCanonicalHostYoutubeHostname(std::string_view canonical_host,
                                     SubdomainPermission subdomain_permission) {
   static constexpr auto youtube_tlds =
-      base::MakeFixedFlatSet<FixedTld>(base::sorted_unique, {YOUTUBE_TLD_LIST});
+      base::MakeFixedFlatSet<FixedTld>({YOUTUBE_TLD_LIST});
 
   return IsValidHostName(canonical_host, "youtube", subdomain_permission,
                          youtube_tlds);

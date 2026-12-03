@@ -14,33 +14,31 @@
 namespace chromecast {
 namespace {
 
-constexpr auto kExemptHeaders = base::MakeFixedFlatSet<std::string_view>(
-    base::sorted_unique,
-    {
-        // keep-sorted start
-        "Authorization",
-        "CAST-APP-DEVICE-ID",
-        "CAST-APP-ID",
-        "CAST-CERT",
-        "CAST-CERT-CHAIN",
-        "CAST-CKP-MODULUS",
-        "CAST-CKP-PUBLIC-EXPONENT",
-        "CAST-DEVICE-CAPABILITIES",
-        "CAST-DEVICE-IN-MANAGED-MODE",
-        "CAST-JWT",
-        "CAST-PRIVATE-DATA",
-        "CAST-PROD",
-        "CAST-SERIAL-NUM",
-        "CAST-SESSION-ID",
-        "CAST-SIGNATURE",
-        "CAST-SIGNATURE-TIME",
-        "X-Home-DeviceLinkedUserCreds",
-        "google_cast_bg",
-        // keep-sorted end
+constexpr auto kExemptHeaders = base::MakeFixedFlatSet<std::string_view>({
+    // keep-sorted start
+    "Authorization",
+    "CAST-APP-DEVICE-ID",
+    "CAST-APP-ID",
+    "CAST-CERT",
+    "CAST-CERT-CHAIN",
+    "CAST-CKP-MODULUS",
+    "CAST-CKP-PUBLIC-EXPONENT",
+    "CAST-DEVICE-CAPABILITIES",
+    "CAST-DEVICE-IN-MANAGED-MODE",
+    "CAST-JWT",
+    "CAST-PRIVATE-DATA",
+    "CAST-PROD",
+    "CAST-SERIAL-NUM",
+    "CAST-SESSION-ID",
+    "CAST-SIGNATURE",
+    "CAST-SIGNATURE-TIME",
+    "X-Home-DeviceLinkedUserCreds",
+    "google_cast_bg",
+    // keep-sorted end
 
-        // This header list is for legacy compatibility only. Do not add any
-        // more entries.
-    });
+    // This header list is for legacy compatibility only. Do not add any
+    // more entries.
+});
 
 }  // namespace
 

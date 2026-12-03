@@ -78,7 +78,6 @@ using fixed_flat_set = base::flat_set<Key, Compare, std::array<const Key, N>>;
 namespace fixed_flat_set_internal {
 
 // Not constexpr to trigger a compile error.
-void FixedFlatSetInputNotSortedOrNotUnique();
 void FixedFlatSetInputNotUnique();
 
 template <class Key, class Compare, size_t N, class Array>
@@ -95,28 +94,6 @@ consteval fixed_flat_set<Key, N, Compare> MakeFixedFlatSetImpl(
 }
 
 }  // namespace fixed_flat_set_internal
-
-// Utility function to simplify constructing a fixed_flat_set from a fixed list
-// of keys and values. Requires that the passed in `data` contains unique keys
-// and be sorted by key. See `MakeFixedFlatSet` for a variant that sorts the
-// input automatically.
-//
-// Example usage:
-//   constexpr auto kSet = base::MakeFixedFlatSet<std::string_view>(
-//       base::sorted_unique, {"bar", "baz", "foo", "qux"});
-template <class Key, size_t N, class Compare = std::less<>>
-consteval fixed_flat_set<Key, N, Compare> MakeFixedFlatSet(
-    sorted_unique_t,
-    std::common_type_t<Key> (&&data)[N],
-    const Compare& comp = Compare()) {
-  if (!flat_tree_internal::is_sorted_and_unique(data, comp)) {
-    fixed_flat_set_internal::FixedFlatSetInputNotSortedOrNotUnique();
-  }
-  // Specify the value_type explicitly to ensure that the returned array has
-  // immutable keys.
-  return fixed_flat_set<Key, N, Compare>(
-      sorted_unique, flat_tree_internal::ToArray<const Key>(data), comp);
-}
 
 // Utility function to simplify constructing a fixed_flat_set from a fixed list
 // of keys. Requires that the passed in `data` contains unique keys.

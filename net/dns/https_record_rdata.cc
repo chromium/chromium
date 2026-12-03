@@ -32,17 +32,15 @@ namespace net {
 
 namespace {
 
-constexpr auto kSupportedKeys = base::MakeFixedFlatSet<uint16_t>(
-    base::sorted_unique,
-    {
-        dns_protocol::kHttpsServiceParamKeyMandatory,
-        dns_protocol::kHttpsServiceParamKeyAlpn,
-        dns_protocol::kHttpsServiceParamKeyNoDefaultAlpn,
-        dns_protocol::kHttpsServiceParamKeyPort,
-        dns_protocol::kHttpsServiceParamKeyIpv4Hint,
-        dns_protocol::kHttpsServiceParamKeyEchConfig,
-        dns_protocol::kHttpsServiceParamKeyIpv6Hint,
-    });
+constexpr auto kSupportedKeys = base::MakeFixedFlatSet<uint16_t>({
+    dns_protocol::kHttpsServiceParamKeyMandatory,
+    dns_protocol::kHttpsServiceParamKeyAlpn,
+    dns_protocol::kHttpsServiceParamKeyNoDefaultAlpn,
+    dns_protocol::kHttpsServiceParamKeyPort,
+    dns_protocol::kHttpsServiceParamKeyIpv4Hint,
+    dns_protocol::kHttpsServiceParamKeyEchConfig,
+    dns_protocol::kHttpsServiceParamKeyIpv6Hint,
+});
 
 bool ReadNextServiceParam(std::optional<uint16_t> last_key,
                           base::SpanReader<const uint8_t>& reader,
