@@ -133,6 +133,8 @@ IN_PROC_BROWSER_TEST_F(SystemNetworkContextManagerBrowsertest, AuthParams) {
   EXPECT_EQ("", dynamic_params->delegate_allowlist);
   EXPECT_FALSE(dynamic_params->delegate_by_kdc_policy);
   EXPECT_TRUE(dynamic_params->patterns_allowed_to_use_all_schemes.empty());
+  EXPECT_TRUE(
+      dynamic_params->patterns_allowed_to_use_all_schemes_for_proxies.empty());
 
   PrefService* local_state = g_browser_process->local_state();
 
@@ -148,6 +150,8 @@ IN_PROC_BROWSER_TEST_F(SystemNetworkContextManagerBrowsertest, AuthParams) {
   EXPECT_EQ("", dynamic_params->delegate_allowlist);
   EXPECT_FALSE(dynamic_params->delegate_by_kdc_policy);
   EXPECT_TRUE(dynamic_params->patterns_allowed_to_use_all_schemes.empty());
+  EXPECT_TRUE(
+      dynamic_params->patterns_allowed_to_use_all_schemes_for_proxies.empty());
 
   local_state->SetBoolean(prefs::kEnableAuthNegotiatePort, true);
   dynamic_params =
@@ -161,6 +165,8 @@ IN_PROC_BROWSER_TEST_F(SystemNetworkContextManagerBrowsertest, AuthParams) {
   EXPECT_EQ("", dynamic_params->delegate_allowlist);
   EXPECT_FALSE(dynamic_params->delegate_by_kdc_policy);
   EXPECT_TRUE(dynamic_params->patterns_allowed_to_use_all_schemes.empty());
+  EXPECT_TRUE(
+      dynamic_params->patterns_allowed_to_use_all_schemes_for_proxies.empty());
 
   local_state->SetBoolean(prefs::kBasicAuthOverHttpEnabled, false);
   dynamic_params =
@@ -174,6 +180,8 @@ IN_PROC_BROWSER_TEST_F(SystemNetworkContextManagerBrowsertest, AuthParams) {
   EXPECT_EQ("", dynamic_params->delegate_allowlist);
   EXPECT_FALSE(dynamic_params->delegate_by_kdc_policy);
   EXPECT_TRUE(dynamic_params->patterns_allowed_to_use_all_schemes.empty());
+  EXPECT_TRUE(
+      dynamic_params->patterns_allowed_to_use_all_schemes_for_proxies.empty());
 
   const char kServerAllowList[] = "foo";
   local_state->SetString(prefs::kAuthServerAllowlist, kServerAllowList);
@@ -202,6 +210,8 @@ IN_PROC_BROWSER_TEST_F(SystemNetworkContextManagerBrowsertest, AuthParams) {
   EXPECT_EQ(kDelegateAllowList, dynamic_params->delegate_allowlist);
   EXPECT_FALSE(dynamic_params->delegate_by_kdc_policy);
   EXPECT_TRUE(dynamic_params->patterns_allowed_to_use_all_schemes.empty());
+  EXPECT_TRUE(
+      dynamic_params->patterns_allowed_to_use_all_schemes_for_proxies.empty());
 
   local_state->SetString(prefs::kAuthSchemes, "basic");
   dynamic_params =
@@ -255,6 +265,15 @@ IN_PROC_BROWSER_TEST_F(SystemNetworkContextManagerBrowsertest, AuthParams) {
   EXPECT_EQ(kDelegateAllowList, dynamic_params->delegate_allowlist);
   EXPECT_EQ((std::vector<std::string>{"*.allowed.google.com", "*.youtube.com"}),
             dynamic_params->patterns_allowed_to_use_all_schemes);
+  EXPECT_TRUE(
+      dynamic_params->patterns_allowed_to_use_all_schemes_for_proxies.empty());
+
+  local_state->SetList(prefs::kAllHttpAuthSchemesAllowedForProxies,
+                       base::ListValue().Append("*.proxy.google.com"));
+  dynamic_params =
+      SystemNetworkContextManager::GetHttpAuthDynamicParamsForTesting();
+  EXPECT_EQ((std::vector<std::string>{"*.proxy.google.com"}),
+            dynamic_params->patterns_allowed_to_use_all_schemes_for_proxies);
 }
 
 #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
