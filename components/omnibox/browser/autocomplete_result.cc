@@ -385,14 +385,18 @@ void AutocompleteResult::Sort(
   if (default_match_to_preserve &&
       (top_match == matches_.end() ||
        top_match->type != omnibox::AutocompleteMatchType::kUrlWhatYouTyped)) {
-    const auto default_match_fields =
-        GetMatchComparisonFields(default_match_to_preserve.value());
+    const bool is_composebox_aim =
+        omnibox::IsComposebox(input.current_page_classification()) &&
+        input.input_state().will_fulfill_in_aim;
+    const auto default_match_fields = GetMatchComparisonFields(
+        default_match_to_preserve.value(), is_composebox_aim);
     const auto preserved_default_match =
         std::ranges::find_if(matches_, [&](const AutocompleteMatch& match) {
           // Find a duplicate match. Don't preserve suggestions that are not
           // default-able; e.g., typing 'xy' shouldn't preserve default
           // 'xz.com/xy'.
-          return default_match_fields == GetMatchComparisonFields(match) &&
+          return default_match_fields ==
+                     GetMatchComparisonFields(match, is_composebox_aim) &&
                  match.allowed_to_be_default_match;
         });
     if (preserved_default_match != matches_.end())
@@ -1481,6 +1485,10 @@ void AutocompleteResult::DeduplicateMatches(
     match.ComputeStrippedDestinationURL(input, template_url_service);
   }
 
+  const bool is_composebox_aim =
+      omnibox::IsComposebox(input.current_page_classification()) &&
+      input.input_state().will_fulfill_in_aim;
+
   // Group matches by their dedupe key (see `GetMatchComparisonFields()`).
   std::unordered_map<
       AutocompleteResult::MatchDedupComparator,
@@ -1488,7 +1496,8 @@ void AutocompleteResult::DeduplicateMatches(
       ACMatchKeyHash<std::string, AutocompleteMatchDedupeType, std::string>>
       url_to_matches;
   for (auto i = matches->begin(); i != matches->end(); ++i) {
-    url_to_matches[GetMatchComparisonFields(*i)].push_back(i);
+    url_to_matches[GetMatchComparisonFields(*i, is_composebox_aim)].push_back(
+        i);
   }
 
   // For each group of duplicate matches, choose the one that's considered best.
@@ -1532,8 +1541,10 @@ void AutocompleteResult::DeduplicateMatches(
   }
 
   // Erase duplicate matches.
-  std::erase_if(*matches, [&url_to_matches](const AutocompleteMatch& match) {
-    auto match_comparison_fields = GetMatchComparisonFields(match);
+  std::erase_if(*matches, [&url_to_matches,
+                           is_composebox_aim](const AutocompleteMatch& match) {
+    auto match_comparison_fields =
+        GetMatchComparisonFields(match, is_composebox_aim);
     return !match.stripped_destination_url.is_empty() &&
            &(*url_to_matches[match_comparison_fields].front()) != &match;
   });
@@ -1873,7 +1884,8 @@ void AutocompleteResult::MergeMatchesByProvider(ACMatches* old_matches,
 }
 
 AutocompleteResult::MatchDedupComparator
-AutocompleteResult::GetMatchComparisonFields(const AutocompleteMatch& match) {
+AutocompleteResult::GetMatchComparisonFields(const AutocompleteMatch& match,
+                                             bool ignore_aim_udm) {
   AutocompleteMatchDedupeType type;
   if (match.provider != nullptr &&
       match.provider->type() == AutocompleteProvider::Type::kVerbatimMatch) {
@@ -1893,7 +1905,7 @@ AutocompleteResult::GetMatchComparisonFields(const AutocompleteMatch& match) {
   // dedupe.
   std::string suggest_template_behavior_key =
       omnibox_feature_configs::DedupeBySuggestTemplateBehavior::Get().enabled
-          ? match.GetSuggestTemplateBehaviorKey()
+          ? match.GetSuggestTemplateBehaviorKey(ignore_aim_udm)
           : std::string();
   return std::make_tuple(match.stripped_destination_url.spec(), type,
                          std::move(suggest_template_behavior_key));

@@ -1891,7 +1891,8 @@ bool AutocompleteMatch::IsSearchAimSuggestion() const {
   return GetSuggestTemplateUdm(suggest_template) == "50";
 }
 
-std::string AutocompleteMatch::GetSuggestTemplateBehaviorKey() const {
+std::string AutocompleteMatch::GetSuggestTemplateBehaviorKey(
+    bool ignore_aim_udm) const {
   if (!suggest_template) {
     return std::string();
   }
@@ -1899,8 +1900,8 @@ std::string AutocompleteMatch::GetSuggestTemplateBehaviorKey() const {
   // The search mode, e.g. AI Mode for udm=50. Other search parameters, e.g.
   // an entity's, don't change what the click does, so they're left out and an
   // entity still dedupes with a plain search for the same query.
-  if (std::string_view udm = GetSuggestTemplateUdm(suggest_template);
-      !udm.empty()) {
+  std::string_view udm = GetSuggestTemplateUdm(suggest_template);
+  if (!udm.empty() && (!ignore_aim_udm || udm != "50")) {
     base::StrAppend(&key, {"udm=", udm, ";"});
   }
   if (!suggest_template->has_fusebox_action()) {

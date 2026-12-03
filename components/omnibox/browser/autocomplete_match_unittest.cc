@@ -816,6 +816,24 @@ TEST_F(AutocompleteMatchTest, GetSuggestTemplateBehaviorKey) {
     keys.insert(key);
   }
   EXPECT_EQ(keys.size(), templates.size());
+
+  // `ignore_aim_udm` omits `udm=50` while preserving other `udm` values and
+  // fusebox actions.
+  match.suggest_template = templates[0];
+  EXPECT_EQ(match.GetSuggestTemplateBehaviorKey(/*ignore_aim_udm=*/true), "");
+  match.suggest_template = templates[1];
+  EXPECT_EQ(match.GetSuggestTemplateBehaviorKey(/*ignore_aim_udm=*/true),
+            match.GetSuggestTemplateBehaviorKey());
+  match.suggest_template = templates[0];
+  match.suggest_template->mutable_fusebox_action()->set_preselected_tool(
+      omnibox::TOOL_MODE_IMAGE_GEN);
+  EXPECT_NE(match.GetSuggestTemplateBehaviorKey(/*ignore_aim_udm=*/true), "");
+  EXPECT_EQ(match.GetSuggestTemplateBehaviorKey(/*ignore_aim_udm=*/true),
+            [&]() {
+              AutocompleteMatch tool_only;
+              tool_only.suggest_template = templates[2];
+              return tool_only.GetSuggestTemplateBehaviorKey();
+            }());
 }
 
 TEST_F(AutocompleteMatchTest, MergeScoringSignals) {

@@ -595,7 +595,9 @@ struct AutocompleteMatch {
   // `fusebox_action` preselects. Empty for most matches. Matches only dedupe if
   // these are equal (see `AutocompleteResult::GetMatchComparisonFields()`), so
   // presentation taken from a duplicate fits what the match does.
-  std::string GetSuggestTemplateBehaviorKey() const;
+  // If `ignore_aim_udm` is true, `udm=50` is omitted because the surface
+  // already fulfills all search matches in AI Mode.
+  std::string GetSuggestTemplateBehaviorKey(bool ignore_aim_udm = false) const;
 
   // Returns the kind for accessibility announcements.
   OmniboxSuggestionKind GetOmniboxSuggestionKind() const;

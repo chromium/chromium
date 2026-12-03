@@ -542,9 +542,12 @@ class AutocompleteResult {
                               const ACMatches& new_matches);
 
   // Returns a tuple encompassing all attributes relevant to determining whether
-  // a match should be deduplicated with another match.
+  // a match should be deduplicated with another match. If `ignore_aim_udm` is
+  // true, `udm=50` is omitted from the suggest template behavior key because
+  // the surface already fulfills all search matches in AI Mode.
   static MatchDedupComparator GetMatchComparisonFields(
-      const AutocompleteMatch& match);
+      const AutocompleteMatch& match,
+      bool ignore_aim_udm = false);
 
   // This method reduces the number of navigation suggestions to that of
   // `max_url_matches_` but will allow more if there are no other types to
