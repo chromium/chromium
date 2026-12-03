@@ -38,14 +38,9 @@
 
 class NotificationDisplayServiceTester;
 class SelectFileDialogExtensionTestFactory;
-class Profile;
 
 namespace base {
 class CommandLine;
-
-namespace test {
-class ScopedFeatureList;
-}  // namespace test
 }  // namespace base
 
 namespace arc {
@@ -154,18 +149,6 @@ class FileManagerBrowserTestBase
     // Whether test should observe file tasks.
     bool observe_file_tasks = true;
 
-    // Whether test should enable sharesheet.
-    bool enable_sharesheet = true;
-
-    // Whether test should enable trash.
-    bool enable_trash = false;
-
-    // Whether test should run Files app UI as JS modules.
-    bool enable_js_modules = true;
-
-    // Whether test should run with the new Banners framework feature.
-    bool enable_banners_framework = false;
-
     // Whether test should enable DLP (Data Leak Prevention) files restrictions
     // feature.
     bool enable_dlp_files_restriction = false;
@@ -227,9 +210,7 @@ class FileManagerBrowserTestBase
   // content::DevToolsAgentHostObserver:
   bool ShouldForceDevToolsAgentHostCreation() override;
   void DevToolsAgentHostCreated(content::DevToolsAgentHost* host) override;
-  void DevToolsAgentHostAttached(content::DevToolsAgentHost* host) override;
   void DevToolsAgentHostNavigated(content::DevToolsAgentHost* host) override;
-  void DevToolsAgentHostDetached(content::DevToolsAgentHost* host) override;
   void DevToolsAgentHostCrashed(content::DevToolsAgentHost* host,
                                 base::TerminationStatus status) override;
 
