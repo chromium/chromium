@@ -33,7 +33,9 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.FileUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Feature;
+import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.net.test.util.TestWebServer;
 import org.chromium.net.test.util.WebServer;
 
@@ -221,6 +223,18 @@ public class AwDownloadHandlerTest extends AwParameterizedTest {
         mActivityTestRule.loadUrlAsync(mAwContents, url);
         disconnected.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         ThreadUtils.runOnUiThreadBlocking(() -> Assert.assertFalse(handlerCalled.get()));
+    }
+
+    /**
+     * Navigates to {@code url} from script in about:blank. Downloads started by loadUrl() skip the
+     * insecure download check (ui::PAGE_TRANSITION_FROM_API).
+     */
+    private void navigateFromScript(String url) throws Exception {
+        AwActivityTestRule.enableJavaScriptOnUiThread(mAwContents);
+        mActivityTestRule.loadUrlSync(
+                mAwContents, mContentsClient.getOnPageFinishedHelper(), "about:blank");
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents, mContentsClient, "window.location = '" + url + "';");
     }
 
     @Test
@@ -537,6 +551,28 @@ public class AwDownloadHandlerTest extends AwParameterizedTest {
             CompletableFuture<Void> disconnected =
                     serveEndlessDownload(server, "application/octet-stream", "app.APK.");
             assertDownloadBlocked(server.getResponseUrl("/download"), disconnected);
+        }
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    @MediumTest
+    @CommandLineFlags.Add(ContentSwitches.HOST_RESOLVER_RULES + "=MAP * 127.0.0.1")
+    public void testBlocksInsecureDownload() throws Exception {
+        try (WebServer server = new WebServer(0, false)) {
+            // Downloads from localhost are not insecure, so use another host name.
+            server.setServerHost("example.test");
+            CompletableFuture<Void> disconnected =
+                    serveEndlessDownload(server, "application/pdf", "insecure.pdf");
+            AtomicBoolean handlerCalled = new AtomicBoolean();
+            setHandler(
+                    download -> {
+                        handlerCalled.set(true);
+                        download.cancel();
+                    });
+            navigateFromScript(server.getResponseUrl("/insecure.pdf"));
+            disconnected.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            ThreadUtils.runOnUiThreadBlocking(() -> Assert.assertFalse(handlerCalled.get()));
         }
     }
 }

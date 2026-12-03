@@ -308,6 +308,7 @@ source_set("browser") {
     "//components/content_settings/core/browser",
     "//components/crash/content/browser",
     "//components/crash/core/app",
+    "//components/download/content/public",
     "//components/download/public/common:public",
     "//components/embedder_support",
     "//components/embedder_support:user_agent",

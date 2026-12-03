@@ -12,6 +12,7 @@
 #include "android_webview/browser/aw_contents_client_bridge.h"
 #include "android_webview/browser/aw_web_download.h"
 #include "base/files/file_path.h"
+#include "components/download/content/public/insecure_download_blocking.h"
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_source.h"
 #include "components/download/public/common/download_target_info.h"
@@ -62,6 +63,16 @@ bool IsDangerousFileName(const base::FilePath& file_name, const GURL& url) {
   // Builds without Safe Browsing (e.g. Cast) have no file type policies.
   return false;
 #endif
+}
+
+bool IsInsecureDownload(const base::FilePath& path,
+                        const download::DownloadItem* item) {
+  download::DownloadItem::InsecureDownloadStatus status =
+      download::GetInsecureDownloadStatusForDownload(
+          path, item, /*is_https_first_mode_enabled=*/false,
+          /*is_permitted_by_content_settings=*/
+          [](const std::optional<url::Origin>&) { return false; });
+  return status != download::DownloadItem::InsecureDownloadStatus::SAFE;
 }
 
 }  // namespace
@@ -138,7 +149,8 @@ bool AwDownloadManagerDelegate::DetermineDownloadTarget(
       /*referrer_charset=*/std::string(), item->GetSuggestedFilename(),
       item->GetMimeType(), "download");
   base::FilePath::StringType mime_extension;
-  if (IsDangerousFileName(file_name, item->GetURL()) ||
+  if (IsInsecureDownload(file_name, item) ||
+      IsDangerousFileName(file_name, item->GetURL()) ||
       (net::GetPreferredExtensionForMimeType(item->GetMimeType(),
                                              &mime_extension) &&
        IsDangerousFileName(file_name.AddExtension(mime_extension),
