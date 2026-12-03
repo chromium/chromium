@@ -406,7 +406,10 @@ BASE_FEATURE(kGlicRecordPeriodicInstanceCountMetrics,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicWhatsNewLuminous, base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE(kGlicBrowserCommandFallback, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Default-enabled platforms: desktop only (browser command handler is not built
+// on Android).
+BASE_FEATURE(kGlicBrowserCommandFallback, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE_PARAM(std::string,
                    kGlicBrowserCommandFallbackUrl,
                    &kGlicBrowserCommandFallback,
@@ -414,7 +417,9 @@ BASE_FEATURE_PARAM(std::string,
 
 BASE_FEATURE(kGlicWhatsNewQuizzes, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kGlicBrowserCommandInvoke, base::FEATURE_DISABLED_BY_DEFAULT);
+// Default-enabled platforms: desktop only (What's New Glic invoke is not built
+// on Android).
+BASE_FEATURE(kGlicBrowserCommandInvoke, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicForceFcmExperimentalTriggerFailure,
              base::FEATURE_DISABLED_BY_DEFAULT);
