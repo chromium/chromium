@@ -86,12 +86,6 @@ bool IsComposeboxDriveOptionEnabled() {
       omnibox::kComposeboxDriveContextMenuOption);
 }
 
-BASE_FEATURE(kComposeboxAimRichAPCExtraction, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsComposeboxAimRichAPCExtractionEnabled() {
-  return base::FeatureList::IsEnabled(kComposeboxAimRichAPCExtraction);
-}
-
 BASE_FEATURE(kComposeboxConnectedAppsSetting,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

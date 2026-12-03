@@ -477,11 +477,6 @@ inline constexpr char kComposeboxAIMNudgeDescription[] =
     "Enables the AIM nudge button in the composebox, tapping on the button "
     "enables AIM. This is conditionned by AIM availability.";
 
-inline constexpr char kComposeboxAimRichAPCExtractionName[] =
-    "Composebox AIM Rich APC Extraction";
-inline constexpr char kComposeboxAimRichAPCExtractionDescription[] =
-    "Enables rich APC (v2) extraction when attaching tabs in Composebox (AIM).";
-
 inline constexpr char kComposeboxAttachmentsTypedStateName[] =
     "Enable contextual suggestions for typed state";
 inline constexpr char kComposeboxAttachmentsTypedStateDescription[] =

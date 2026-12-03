@@ -1452,10 +1452,8 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
     return;
   }
 
-  bool use_apc_v2 = IsComposeboxAimRichAPCExtractionEnabled();
-  PageContextWrapperConfig config = PageContextWrapperConfigBuilder()
-                                        .SetDefaultRichExtraction(use_apc_v2)
-                                        .Build();
+  PageContextWrapperConfig config =
+      PageContextWrapperConfigBuilder().SetDefaultRichExtraction(true).Build();
 
   PageContextWrapper* pageContextWrapper = [self
       newPageContextWrapperForWebState:webState
