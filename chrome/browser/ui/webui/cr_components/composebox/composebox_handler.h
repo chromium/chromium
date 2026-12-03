@@ -128,6 +128,8 @@ class ComposeboxHandler : public composebox::mojom::PageHandler,
   FRIEND_TEST_ALL_PREFIXES(
       ComposeboxHandlerTest,
       ProcessContextAndOpenUrl_ResetsContextControllerObserver);
+  FRIEND_TEST_ALL_PREFIXES(ComposeboxHandlerTest,
+                           ProcessContextAndOpenUrl_DestructionSafe);
   FRIEND_TEST_ALL_PREFIXES(ComposeboxHandlerTest, SetSmartTabSharingEnabled);
   FRIEND_TEST_ALL_PREFIXES(ComposeboxHandlerTest,
                            SetSmartTabSharingEnabled_FeatureDisabled);
