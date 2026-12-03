@@ -37,7 +37,6 @@
 #include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/devtools_manager_delegate.h"
 #include "content/public/browser/navigation_throttle.h"
-#include "content/public/common/content_client.h"
 #include "content/public/common/url_constants.h"
 #include "url/url_constants.h"
 
@@ -1569,10 +1568,13 @@ Response TargetHandler::GetTargets(
   *target_infos = std::make_unique<protocol::Array<Target::TargetInfo>>();
   for (const auto& host : DevToolsAgentHost::GetOrCreateAll()) {
     if (effective_filter->Match(*host)) {
-      // Do not return initial WebUI as the DevTools targets.
+      // Do not return the initial WebUI's own WebContents as a DevTools target,
+      // while keeping regular tabs navigated to the same URL visible.
       // TODO(crbug.com/444358999): consider adding this into the `filter` when
       // we really need to get the initial WebUI target.
-      if (GetContentClient()->browser()->IsInitialWebUIURL(host->GetURL())) {
+      if (auto* web_contents =
+              static_cast<WebContentsImpl*>(host->GetWebContents());
+          web_contents && web_contents->IsForInitialWebUI()) {
         continue;
       }
       (*target_infos)->emplace_back(BuildTargetInfo(host.get()));
