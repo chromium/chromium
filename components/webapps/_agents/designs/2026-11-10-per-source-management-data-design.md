@@ -3,8 +3,9 @@ id: 2026-11-10-per-source-management-data
 title: 'Design: Per-Source Web App Management Data'
 project: components/webapps
 author: japhet@chromium.org
-status: proposed
+status: implemented
 date: '2026-11-10'
+completion_date: '2026-12-02'
 bug: b/383186222
 ---
 
@@ -146,8 +147,8 @@ holding a runtime `WebAppManagement::Type`. How do callers read or mutate
 per-source fields without repeating 14-way type switches across the codebase?
 
 `ManagementData` resolves this with uniform `WebAppManagement::Type`-keyed
-accessors backed by C++20 `std::visit` (`if constexpr` concept checks), plus
-`entries()` iteration for cross-source scans:
+accessors backed by C++20 `std::visit` (`if constexpr` concept checks), paired
+with `GetSources()` iteration for cross-source scans:
 
 - **Active source membership (`sources_` / `proto.Sources` vs. map keys):**
   - *Current usage:* Registrar, policy, and UI checks call
@@ -162,7 +163,8 @@ accessors backed by C++20 `std::visit` (`if constexpr` concept checks), plus
     `ManagementData` caches `active_sources_` so `GetSources()` stays `O(1)`.
     `AddSource(type)` inserts idempotently via `try_emplace`,
     `RemoveSource(type)` erases the bit and struct atomically, and
-    `HasExternalAppWithInstallSource()` queries `GetSources().Has(source)`.
+    `HasExternalAppWithInstallSource()` queries
+    `management_data().HasSource(source)`.
 - **`install_urls` (retained on the 9 URL-bearing external sources):**
   - *Current usage:* Single-source callers query or mutate URLs for a known
     source in `WebAppRegistrar` (`GetExternallyInstalledApps`,
@@ -180,13 +182,13 @@ accessors backed by C++20 `std::visit` (`if constexpr` concept checks), plus
   - *Resolution:* `ManagementData::GetInstallUrls(type)` visits the variant and
     returns a `const base::flat_set<GURL>&`, returning a static empty set for
     inactive or URL-less sources. `HasInstallUrl(url)` handles cross-source URL
-    lookups in one call. `AddInstallUrl(type, url)` `CHECK`s URL validity and
-    source support, auto-activating `type` when absent.
+    lookups in one call. `AddInstallUrl(type, url)` `CHECK`s URL validity,
+    `kSourcesWithInstallUrls.Has(type)`, and `HasSource(type)`.
     `RemoveInstallUrl(type, url)` erases only the URL and keeps source
     membership intact until `RemoveInstallSourceJob` runs. Cross-source loops in
-    `DedupeInstallUrlsCommand` and `LooksLikePlaceholder()` visit `entries()`
-    with `if constexpr (requires { data.install_urls; })`, and we delete both
-    dead helpers.
+    `DedupeInstallUrlsCommand` and `LooksLikePlaceholder()` iterate
+    `management_data().GetSources()` and query `GetInstallUrls(source)`, and we
+    delete both dead helpers.
 - **`is_placeholder` (restricted to `PolicySourceData` and `KioskSourceData`):**
   - *Current usage:* Force-installed policy (`kPolicy`) and ChromeOS Kiosk
     (`kKiosk`) installs create placeholder apps when an install URL redirects
@@ -199,10 +201,14 @@ accessors backed by C++20 `std::visit` (`if constexpr` concept checks), plus
     `is_placeholder`. `ManagementData::IsPlaceholder(type)` accepts any
     `WebAppManagement::Type`, returning the stored flag for active `kPolicy` or
     `kKiosk` entries and `false` otherwise. `SetIsPlaceholder(type, value)`
-    `CHECK`s `kPolicy` or `kKiosk`.
-    `FinalizeInstallOrUpdateJob::WriteManagementData()` and
-    `WebApp::AddExternalSourceInformation()` `CHECK(!is_placeholder)` for other
-    sources and call `SetIsPlaceholder()` only for `kPolicy` or `kKiosk`.
+    `CHECK`s `kSourcesWithPlaceholder.Has(type)` and `HasSource(type)`.
+    Upstream, `ExternallyManagedAppManager` (and `ExternalAppResolutionCommand`
+    in follow-up CL `crrev.com/c/8862394`) also
+    `CHECK(!install_placeholder || kSourcesWithPlaceholder.Has(...))`, and
+    `FinalizeInstallOrUpdateJob::WriteManagementData()` `CHECK`s
+    `HasSource(source)` and `!is_placeholder` for other sources and calls
+    `SetIsPlaceholder()` only for `kPolicy` or `kKiosk` (and unused
+    `WebApp::AddExternalSourceInformation()` is removed).
 - **`additional_policy_ids` (restricted to `WebAppStoreSourceData`):**
   - *Current usage:* Only `ApkWebAppInstaller` in
     [/chrome/browser/ash/apps/apk_web_app_installer.cc](/chrome/browser/ash/apps/apk_web_app_installer.cc)
@@ -212,12 +218,13 @@ accessors backed by C++20 `std::visit` (`if constexpr` concept checks), plus
     `WebAppPolicyManager::GetPolicyIds()` and `DedupeInstallUrlsCommand` looped
     over all map entries to read or copy these IDs.
   - *Resolution:* Now only `WebAppStoreSourceData` stores
-    `additional_policy_ids`. `ManagementData::GetAllAdditionalPolicyIds()` reads
-    the `kWebAppStore` entry directly (returning `{}` when absent) for
-    `WebAppPolicyManager`. `AddAdditionalPolicyId(type, id)` `CHECK`s
-    `kWebAppStore` and `!id.empty()`. `WriteManagementData()` `CHECK`s that
-    other sources pass no policy IDs, and `DedupeInstallUrlsCommand` copies them
-    via `std::get_if<WebAppStoreSourceData>(&source_data)`.
+    `additional_policy_ids`. `ManagementData::GetAdditionalPolicyIds()` returns
+    `const base::flat_set<std::string>&` from the `kWebAppStore` entry directly
+    (or a static empty set when absent) for `WebAppPolicyManager`.
+    `AddAdditionalPolicyId(id)` `CHECK`s `HasSource(kWebAppStore)` and
+    `!id.empty()`. `WriteManagementData()` `CHECK`s that other sources pass no
+    policy IDs, and `DedupeInstallUrlsCommand` copies them when
+    `kSourcesWithAdditionalPolicyIds.Has(install_source)`.
 - **Empty-struct sources (`Sync`, `UserInstalled`, `IwaPolicy`,
   `IwaUserInstalled`, `IwaShimlessRma`):**
   - *Current usage & resolution:* Legacy `WebApp` mutators `CHECK`-forbade
@@ -476,6 +483,14 @@ accessibility-tree changes.
   [/tools/metrics/histograms/metadata/webapps/histograms.xml](/tools/metrics/histograms/metadata/webapps/histograms.xml)
   owned by `dmurph@chromium.org` and `pwa-team@google.com` to count apps
   upgraded from v7 to v8.
+- `WebApp.Migrations.SourcesAndExternalConfigToManagementData.Anomaly`: Add an
+  enumerated histogram (`WebAppManagementDataMigrationAnomaly`,
+  `expires_after="2027-11-10"`) in
+  [/tools/metrics/histograms/metadata/webapps/histograms.xml](/tools/metrics/histograms/metadata/webapps/histograms.xml)
+  and
+  [/tools/metrics/histograms/metadata/webapps/enums.xml](/tools/metrics/histograms/metadata/webapps/enums.xml)
+  to record both stripped legacy anomalies and unparsable records kept
+  unloadable as in v7.
 
 ### Rollout & Finch
 
@@ -509,10 +524,11 @@ database migrations:
    (`kDeprecatedSourcesOrExternalConfigPresent = 76`) before checking
    `!proto.has_management_data()` (`kNoManagementData = 74`).
 4. **Rollout safety:** Safety relies on the prerequisite v6 cleanup, exhaustive
-   unit and chained v0-to-v8 tests, and lenient v7-to-v8 migration that logs
-   stripped anomalies to `log_`. We then monitor Canary, Dev, Beta, and Stable
-   via the metrics above while relying on standard `kDowngradeDetected` recovery
-   if a user manually downgrades Chrome.
+   unit and chained v0-to-v8 tests, and a v7-to-v8 migration that strips ignored
+   legacy anomalies while preserving v7 rejection of unparsable records and
+   recording every anomaly to UMA and `log_`. We then monitor Canary, Dev, Beta,
+   and Stable via the metrics above while relying on standard
+   `kDowngradeDetected` recovery if a user manually downgrades Chrome.
 
 ## 7. Testing Plan
 
@@ -599,68 +615,9 @@ headers:
 ```cpp
 namespace web_app {
 
-struct SystemSourceData {
-  base::flat_set<GURL> install_urls;
-  bool operator==(const SystemSourceData&) const = default;
-};
-struct PolicySourceData {
-  base::flat_set<GURL> install_urls;
-  bool is_placeholder = false;
-  bool operator==(const PolicySourceData&) const = default;
-};
-struct WebAppStoreSourceData {
-  base::flat_set<GURL> install_urls;
-  base::flat_set<std::string> additional_policy_ids;
-  bool operator==(const WebAppStoreSourceData&) const = default;
-};
-struct SyncSourceData {
-  bool operator==(const SyncSourceData&) const = default;
-};
-struct DefaultSourceData {
-  base::flat_set<GURL> install_urls;
-  bool operator==(const DefaultSourceData&) const = default;
-};
-struct SubAppSourceData {
-  base::flat_set<GURL> install_urls;
-  bool operator==(const SubAppSourceData&) const = default;
-};
-struct KioskSourceData {
-  base::flat_set<GURL> install_urls;
-  bool is_placeholder = false;
-  bool operator==(const KioskSourceData&) const = default;
-};
-struct OemSourceData {
-  base::flat_set<GURL> install_urls;
-  bool operator==(const OemSourceData&) const = default;
-};
-struct OneDriveIntegrationSourceData {
-  base::flat_set<GURL> install_urls;
-  bool operator==(const OneDriveIntegrationSourceData&) const = default;
-};
-struct ApsDefaultSourceData {
-  base::flat_set<GURL> install_urls;
-  bool operator==(const ApsDefaultSourceData&) const = default;
-};
-struct IwaShimlessRmaSourceData {
-  bool operator==(const IwaShimlessRmaSourceData&) const = default;
-};
-struct IwaPolicySourceData {
-  bool operator==(const IwaPolicySourceData&) const = default;
-};
-struct IwaUserInstalledSourceData {
-  bool operator==(const IwaUserInstalledSourceData&) const = default;
-};
-struct UserInstalledSourceData {
-  bool operator==(const UserInstalledSourceData&) const = default;
-};
 
-using ManagementSourceData = std::variant<
-    SystemSourceData, PolicySourceData, WebAppStoreSourceData, SyncSourceData,
-    DefaultSourceData, SubAppSourceData, KioskSourceData, OemSourceData,
-    OneDriveIntegrationSourceData, ApsDefaultSourceData,
-    IwaShimlessRmaSourceData, IwaPolicySourceData,
-    IwaUserInstalledSourceData, UserInstalledSourceData>;
-
+// Per-source `*SourceData` structs and `ManagementSourceData` variant are kept
+// private inside `ManagementData` (instead of top-level `web_app::*` structs).
 class ManagementData {
  public:
   enum class ParseError {
@@ -671,20 +628,16 @@ class ManagementData {
   ManagementData();
   ~ManagementData();
   ManagementData(const ManagementData&);
-  ManagementData(ManagementData&&);
+  ManagementData(ManagementData&&) noexcept;
   ManagementData& operator=(const ManagementData&);
-  ManagementData& operator=(ManagementData&&);
+  ManagementData& operator=(ManagementData&&) noexcept;
   friend bool operator==(const ManagementData&,
                          const ManagementData&) = default;
 
   // Key/source membership queries:
   bool HasSource(WebAppManagement::Type type) const;
   bool HasAnySources() const;
-  WebAppManagementTypes GetSources() const { return active_sources_; }
-  const base::flat_map<WebAppManagement::Type, ManagementSourceData>& entries()
-      const {
-    return entries_;
-  }
+  WebAppManagementTypes GetSources() const;
 
   // Idempotent insertion via try_emplace (preserves existing per-source fields):
   void AddSource(WebAppManagement::Type type);
@@ -697,8 +650,8 @@ class ManagementData {
   bool HasInstallUrl(const GURL& install_url) const;
   void AddInstallUrl(WebAppManagement::Type type, GURL install_url);
   bool RemoveInstallUrl(WebAppManagement::Type type, const GURL& install_url);
-  void AddAdditionalPolicyId(WebAppManagement::Type type, std::string policy_id);
-  base::flat_set<std::string> GetAllAdditionalPolicyIds() const;
+  void AddAdditionalPolicyId(std::string policy_id);
+  const base::flat_set<std::string>& GetAdditionalPolicyIds() const;
 
   static base::expected<ManagementData, ParseError> Parse(
       const proto::ManagementData& proto);
@@ -706,6 +659,7 @@ class ManagementData {
   base::DictValue AsDebugValue() const;
 
  private:
+  // Private `*SourceData` structs and `ManagementSourceData` std::variant...
   base::flat_map<WebAppManagement::Type, ManagementSourceData> entries_;
   WebAppManagementTypes active_sources_;
 };
@@ -718,13 +672,13 @@ std::ostream& operator<<(std::ostream& out, const ManagementData& data);
 Key `ManagementData` semantics and invariants:
 
 - **Variant invariant:** `entries_` maps each key `WebAppManagement::Type`
-  strictly to its matching `ManagementSourceData` variant alternative.
-  Constructors and mutators maintain `active_sources_` as the exact bitmask of
-  keys in `entries_`.
+  strictly to its matching private `ManagementSourceData` variant alternative.
+  Constructors and `AddSource()` / `RemoveSource()` maintain `active_sources_`
+  as the exact bitmask of keys in `entries_`.
 - **`SetIsPlaceholder()` & `IsPlaceholder()`:** `SetIsPlaceholder()` `CHECK`s
-  `type` is `kPolicy` or `kKiosk` and auto-creates the entry via `try_emplace`
-  if missing. `IsPlaceholder()` returns `false` when `type` is absent or
-  supports no placeholder flag.
+  `kSourcesWithPlaceholder.Has(type)` and `HasSource(type)` (requiring
+  `AddSource(type)` first rather than auto-activating). `IsPlaceholder()`
+  returns `false` when `type` is absent or supports no placeholder flag.
 - **`GetInstallUrls()`, `HasInstallUrl()`, & `RemoveInstallUrl()`:**
   `GetInstallUrls()` returns a static `base::NoDestructor<base::flat_set<GURL>>`
   empty set both when `type` is absent and on empty-struct sources (`kSync`,
@@ -732,10 +686,12 @@ Key `ManagementData` semantics and invariants:
   `absl::Overload` so lookups skip inactive sources.
   `RemoveInstallUrl(type, url)` returns `false` when `type` is absent or maps to
   an empty-struct source.
-- **`AddInstallUrl()` & `AddAdditionalPolicyId()`:** Both methods auto-create
-  missing entries for `type`. `AddInstallUrl()` `CHECK`s
-  `install_url.is_valid()` and that `type` supports `install_urls`.
-  `AddAdditionalPolicyId()` `CHECK`s `kWebAppStore` and `!policy_id.empty()`.
+- **`AddInstallUrl()` & `AddAdditionalPolicyId()`:** Both methods require the
+  corresponding source to already be active (`CHECK(HasSource(type))` /
+  `CHECK(HasSource(kWebAppStore))`). `AddInstallUrl()` `CHECK`s
+  `install_url.is_valid()` and `kSourcesWithInstallUrls.Has(type)`.
+  `AddAdditionalPolicyId(policy_id)` `CHECK`s `!policy_id.empty()` and stores
+  IDs on `WebAppStoreSourceData`.
 - **`ToProto()` empty-submessage presence:** `ToProto()` unconditionally calls
   `proto.mutable_<source>()` for every active entry in `entries_`, including
   empty structs like `UserInstalledSourceData` or `SyncSourceData`. This
@@ -757,15 +713,13 @@ Key `ManagementData` semantics and invariants:
   Replace `sources_` and `management_to_external_config_map_` (plus
   `ExternalManagementConfig`, `ExternalConfigMap`, and `operator<<` for configs)
   with `ManagementData management_data_`. Expose
-  `const ManagementData& management_data() const` and
-  `SetManagementData(ManagementData)`, replacing
-  `SetWebAppManagementExternalConfigMap()`. Replace the old config mutators with
-  `SetIsPlaceholder()`, `AddInstallUrl()`, `RemoveInstallUrl()`,
-  `AddAdditionalPolicyId()`, and `AddExternalSourceInformation()`, plus
-  `AddSource()`, `RemoveSource()`, `GetSources()`, `HasAnySources()`, and
-  `IsSynced()`. `AddExternalSourceInformation()` calls `AddInstallUrl()`, calls
-  `SetIsPlaceholder()` for `kPolicy` or `kKiosk`, and enforces
-  `CHECK(!is_placeholder)` otherwise. Retain
+  `const ManagementData& management_data() const` for direct per-source reads
+  and `SetManagementData(ManagementData)` (enforcing the `kSync` vs.
+  `SUGGESTED_FROM_MIGRATION` `CHECK`), replacing
+  `SetWebAppManagementExternalConfigMap()`. Proxy per-source mutations through
+  `WebApp` via `SetIsPlaceholder()`, `AddInstallUrl()`, `RemoveInstallUrl()`,
+  and `AddAdditionalPolicyId()` alongside `AddSource()` and `RemoveSource()`,
+  while removing unused `AddExternalSourceInformation()`. Retain
   `CHECK_NE(proto::SUGGESTED_FROM_MIGRATION, install_state_)` in
   `WebApp::AddSource()` for `kSync` before calling
   `management_data_.AddSource()`. Update `operator==`,
@@ -785,13 +739,14 @@ Key `ManagementData` semantics and invariants:
   `ProtoToWebAppManagement()` to an anonymous helper in
   [/chrome/browser/web_applications/web_app_database.cc](/chrome/browser/web_applications/web_app_database.cc)
   for v7-to-v8 migration only. That helper returns
-  `std::optional<WebAppManagement::Type>` using a `default` arm that returns
-  `std::nullopt` (zero `NOTREACHED()`).
+  `std::optional<WebAppManagement::Type>` with `return std::nullopt;` for
+  `UNSPECIFIED` and after an exhaustive `switch` (preserving `-Wswitch` without
+  `NOTREACHED()`).
 - **Registrar & callers:** Update `IsPlaceholderApp`, `LookupPlaceholderAppId`,
-  `GetExternallyInstalledApps`, `LookUpAppIdByInstallUrl`, and
-  `LookUpAppByInstallSourceInstallUrl` in
+  `GetExternallyInstalledApps`, `HasExternalAppWithInstallSource`,
+  `LookUpAppIdByInstallUrl`, and `LookUpAppByInstallSourceInstallUrl` in
   [/chrome/browser/web_applications/web_app_registrar.cc](/chrome/browser/web_applications/web_app_registrar.cc)
-  to query `management_data()` (`entries()`, `GetInstallUrls()`,
+  to query `management_data()` (`HasSource()`, `GetInstallUrls()`,
   `IsPlaceholder()`, `HasInstallUrl()`). Delete dead
   `AppsExistWithExternalConfigData()` from
   [/chrome/browser/web_applications/web_app_registrar.h](/chrome/browser/web_applications/web_app_registrar.h)
@@ -804,8 +759,8 @@ Key `ManagementData` semantics and invariants:
   [/chrome/browser/web_applications/policy/web_app_policy_manager.cc](/chrome/browser/web_applications/policy/web_app_policy_manager.cc),
   and
   [/chrome/browser/web_applications/web_app_helpers.cc](/chrome/browser/web_applications/web_app_helpers.cc)
-  to use `ManagementData` accessors and `absl::Overload` visitors. Inside its
-  `webapps::IsUserUninstall()` guard, `RemoveWebAppJob` calls
+  to use `ManagementData` accessors. Inside its `webapps::IsUserUninstall()`
+  guard, `RemoveWebAppJob` calls
   `UserUninstalledPreinstalledWebAppPrefs::Add(app_id_, app->management_data().GetInstallUrls(WebAppManagement::kDefault))`
   whenever `app->IsPreinstalledApp()` is true. This preserves
   `CHECK(app->CanUserUninstallWebApp())` and pref writes for empty
@@ -838,16 +793,15 @@ Key `ManagementData` semantics and invariants:
    accepts an empty `proto::ManagementData` while `ParseWebAppProto()` enforces
    `!management_data->HasAnySources() && !proto.is_uninstalling()`
    (`kNoSourcesInManagementDataAndNotUninstalling = 75`).
-2. **`AddSource()` idempotency & mutator activation:**
-   `FinalizeInstallOrUpdateJob` calls `AddSource()` before writing config
-   fields, while `ExternallyManagedAppManager` delegates installs via
-   `FinalizeInstallOrUpdateJob` and calls `AddInstallUrl()` on existing apps.
+2. **`AddSource()` idempotency & explicit source activation:**
    `ManagementData::AddSource(type)` uses `try_emplace` so calling it on an
    active source preserves existing `install_urls`, `is_placeholder`, and
-   `additional_policy_ids`. Conversely, `AddInstallUrl()`, `SetIsPlaceholder()`,
-   and `AddAdditionalPolicyId()` intentionally activate `type` in `GetSources()`
-   when auto-creating missing entries, including via `test::AddInstallUrlData()`
-   and `test::AddInstallUrlAndPlaceholderData()`.
+   `additional_policy_ids`. `AddInstallUrl()`, `SetIsPlaceholder()`, and
+   `AddAdditionalPolicyId()` `CHECK(HasSource(type))` rather than auto-creating
+   missing entries, so callers (`FinalizeInstallOrUpdateJob`,
+   `ExternallyManagedAppManager`, `DedupeInstallUrlsCommand`,
+   `test::AddInstallUrlData()`, and `test::AddInstallUrlAndPlaceholderData()`)
+   explicitly call `AddSource()` first.
 3. **`RemoveInstallUrl()` keeps source membership:** Legacy
    `WebApp::RemoveInstallUrlForSource()` erased the `ExternalConfigMap` key when
    `install_urls` reached zero, diverging from `sources_`.
@@ -861,8 +815,9 @@ Key `ManagementData` semantics and invariants:
    Calling `app->RemoveSource(source)` updates both source membership and
    per-source data atomically.
 5. **`DedupeInstallUrlsCommand` and `FinalizeInstallOrUpdateJob` guards:** In
-   `DedupeInstallUrlsCommand`, visit `entries()` with `absl::Overload` and copy
-   `additional_policy_ids` ONLY for `WebAppStoreSourceData` (`kWebAppStore`). In
+   `DedupeInstallUrlsCommand`, iterate `management_data().GetSources()` and copy
+   `GetAdditionalPolicyIds()` only when
+   `kSourcesWithAdditionalPolicyIds.Has(install_source)`. In
    `FinalizeInstallOrUpdateJob::WriteManagementData()` (renamed from
    `WriteExternalConfigMapInfo()`), call
    `SetIsPlaceholder(source, is_placeholder)` only for `kPolicy` or `kKiosk`
@@ -870,8 +825,8 @@ Key `ManagementData` semantics and invariants:
    for `kWebAppStore` (`CHECK(additional_policy_ids.empty())` otherwise).
 6. **`WebAppRegistrar::HasExternalAppWithInstallSource()` and
    `test::CreateRandomWebApp()`:** `HasExternalAppWithInstallSource()` queries
-   `web_app->GetSources().Has(source)` to match prior `ExternalConfigMap`
-   presence on `kSystem`. Update `CreateRandomWebApp()` in
+   `web_app->management_data().HasSource(source)` to match prior
+   `ExternalConfigMap` presence on `kSystem`. Update `CreateRandomWebApp()` in
    [/chrome/browser/web_applications/test/web_app_test_utils.cc](/chrome/browser/web_applications/test/web_app_test_utils.cc)
    so random apps emit `is_placeholder` only on `kPolicy` and `kKiosk`, emit
    `additional_policy_ids` only on `kWebAppStore`, and omit `install_urls` on
@@ -890,11 +845,13 @@ Key `ManagementData` semantics and invariants:
      `kUserInstalled`, IWA), and unset or unknown `management` enums without
      crashing.
    - *Sanitization and diagnostics:* Use last-entry-wins for repeated
-     `management` values to match `insert_or_assign`. Strip disallowed
-     `is_placeholder` and `additional_policy_ids`, plus invalid `install_urls`
-     and empty `additional_policy_ids`, rather than dropping installed apps.
-     Append a structured entry to `WebAppDatabase::log_` for every dropped,
-     overwritten, or stripped item.
+     `management` values to match `insert_or_assign`. Strip ignored legacy
+     config anomalies (`is_placeholder` on non-`kPolicy`/`kKiosk`,
+     `additional_policy_ids` on non-`kWebAppStore`), while preserving v7
+     rejection for unparsable records with invalid `install_urls` or empty
+     `additional_policy_ids`. Record every anomaly to
+     `WebApp.Migrations.SourcesAndExternalConfigToManagementData.Anomaly` and
+     append a structured entry to `WebAppDatabase::log_`.
 
 ## 9. Future Work & Technical Debt
 
@@ -916,3 +873,32 @@ Key `ManagementData` semantics and invariants:
   ([crbug.com/40755721](https://crbug.com/40755721)) and
   `AndroidSmsAppSetupControllerImpl`
   ([crbug.com/40832630](https://crbug.com/40832630)).
+
+## 10. Implementation Retrospective
+
+Implemented across six CLs (`[1/N]` through `[6/N]`, `b/383186222`), with three
+intentional refinements adopted during code review:
+
+- **Encapsulated `ManagementData` internals & explicit source activation (M2):**
+  Kept the 14 `*SourceData` structs, `ManagementSourceData` variant, and
+  `entries_` map private inside `ManagementData` (removing public `entries()`),
+  made `AddAdditionalPolicyId(policy_id)` single-argument for `kWebAppStore`
+  paired with `const base::flat_set<std::string>& GetAdditionalPolicyIds()`, and
+  required `AddSource(type)` before calling `SetIsPlaceholder()`,
+  `AddInstallUrl()`, or `AddAdditionalPolicyId()` (`CHECK(HasSource(type))`)
+  instead of implicitly activating missing sources.
+- **Direct reads via `management_data()`, `WebApp`-proxied writes (M4):**
+  Standardized callers to read per-source configuration directly through
+  `WebApp::management_data()` while keeping mutations proxied through `WebApp`
+  methods (and dropping unused `WebApp::AddExternalSourceInformation()`) so
+  cross-field `WebApp` invariants (`kSync` vs. `SUGGESTED_FROM_MIGRATION`) stay
+  enforced at a single choke point.
+- **Strict v7 parse parity, per-anomaly telemetry, & placeholder `CHECK` split
+  (M5):** Preserved v7 `ParseWebAppProto()` rejection of invalid `install_urls`
+  and empty `additional_policy_ids` in
+  `MigrateSourcesAndExternalConfigToManagementData()` (rather than stripping
+  them and resurrecting previously-unparsable records or creating 0-URL external
+  sources), added
+  `WebApp.Migrations.SourcesAndExternalConfigToManagementData.Anomaly`, and
+  split `ExternalAppResolutionCommand`'s `kSourcesWithPlaceholder` `CHECK` into
+  a standalone CL (`crrev.com/c/8862394`).

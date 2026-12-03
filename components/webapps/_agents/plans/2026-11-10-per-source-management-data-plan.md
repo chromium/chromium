@@ -3,8 +3,9 @@ id: 2026-11-10-per-source-management-data
 title: 'Plan: Per-Source Web App Management Data'
 project: components/webapps
 author: japhet@chromium.org
-status: draft
+status: completed
 date: '2026-11-10'
+completion_date: '2026-12-02'
 design_doc: ../designs/2026-11-10-per-source-management-data-design.md
 bug: b/383186222
 ---
@@ -72,20 +73,43 @@ To keep every CL small and reviewable, we stack six focused milestones:
 
 ## 3. Progress
 
-- [ ] **Milestone 1: Retire `features::kWebAppUpgradeToDatabaseVersion6`**
-- [ ] **Milestone 2: Add `web_app_management_data.proto` and `ManagementData`
+- [x] **Milestone 1: Retire `features::kWebAppUpgradeToDatabaseVersion6`**
+- [x] **Milestone 2: Add `web_app_management_data.proto` and `ManagementData`
   Model**
-- [ ] **Milestone 3: Delete Dead Helpers and `RemoveInstallSourceJob` Map
+- [x] **Milestone 3: Delete Dead Helpers and `RemoveInstallSourceJob` Map
   Rebuild**
-- [ ] **Milestone 4: Migrate `WebApp`, `WebAppRegistrar`, and Callers (v7
+- [x] **Milestone 4: Migrate `WebApp`, `WebAppRegistrar`, and Callers (v7
   Bridge)**
-- [ ] **Milestone 5: Upgrade `WebAppDatabase` to v8 and Native
+- [x] **Milestone 5: Upgrade `WebAppDatabase` to v8 and Native
   `management_data`**
-- [ ] **Milestone 6: Verification and Harness Freshness**
+- [x] **Milestone 6: Verification and Harness Freshness**
 
 ## 4. Surprises & Discoveries
 
-_(To be updated during implementation)_
+- Legacy `WebAppToProto()` serialized `is_placeholder: false` even on URL-only
+  external sources such as `kDefault`. Checking
+  `else if (config_proto.is_placeholder())` in
+  `MigrateSourcesAndExternalConfigToManagementData()` avoids logging
+  false-positive anomalies for compliant legacy protos.
+- In `WebAppDatabaseMigrationTest`, starting the full provider via
+  `test::AwaitStartWebAppProviderAndSubsystems(profile())` starts
+  `WebAppPolicyManager` against empty `kWebAppInstallForceList` prefs, stripping
+  `WebAppManagement::kPolicy` before assertions run. Calling
+  `WebAppSyncBridge::Init()` directly isolates v7-to-v8 database migration, and
+  `ParseFromString` wire encoding exercises unknown `proto2` enum values without
+  hitting debug setter `ValidateEnum` assertions.
+- Passing `chrome/browser/web_applications/ chrome/browser/ui/views/web_apps/`
+  unbatched to `tools/autotest.py --run-all` produces a `--gtest_filter` string
+  exceeding Linux `MAX_ARG_STRLEN`; batching by `--target unit_tests` directory
+  groups and explicit top-level test files keeps runs fast and within limits.
+- Six `PlaceholderInstall*` browser tests in
+  `chrome/browser/web_applications/commands/external_app_resolution_command_browsertest.cc`
+  passed `ExternalInstallSource::kInternalDefault` (`kDefault`) with
+  `install_placeholder = true`, hitting
+  `FinalizeInstallOrUpdateJob::WriteManagementData()`'s `kPolicy`/`kKiosk`
+  `CHECK`; updating those six tests to `ExternalInstallSource::kExternalPolicy`
+  in Milestone 4 aligns them with `WebAppRegistrar::IsPlaceholderApp()` and
+  `external_app_resolution_command_unittest.cc`.
 
 ## 5. Decision Log
 
@@ -106,6 +130,27 @@ _(To be updated during implementation)_
   `AddAdditionalPolicyId()` enforce per-source `CHECK`s immediately, requiring
   `FinalizeInstallOrUpdateJob` and `DedupeInstallUrlsCommand` to migrate
   atomically.
+- **2026-11-12:** Per user confirmation, skip local ChromeOS UTR builds in
+  Milestones 4 and 6 because local `.gclient` omits `target_os = ["chromeos"]`,
+  and defer ChromeOS compilation and test verification to `linux-chromeos-rel`
+  Gerrit tryjobs on upload.
+- **2026-11-19:** Standardize `WebApp` access to `ManagementData` so reads go
+  directly through `management_data()` while writes remain proxied through
+  `WebApp` methods (`AddSource`, `RemoveSource`, `SetIsPlaceholder`,
+  `AddInstallUrl`, `RemoveInstallUrl`, `AddAdditionalPolicyId`,
+  `SetManagementData`), and drop unused
+  `WebApp::AddExternalSourceInformation()`.
+- **2026-12-01:** Preserve v7 `ParseWebAppProto()` rejection for invalid
+  `install_urls` and empty `additional_policy_ids` in
+  `MigrateSourcesAndExternalConfigToManagementData()` (clearing deprecated
+  fields without writing `management_data` so unparsable records stay unloadable
+  and invalid URLs do not create 0-URL `kPolicy` zombies, while preserving
+  legitimate 0-URL ChromeOS `kOem`/`kApsDefault` apps). Add
+  `WebApp.Migrations.SourcesAndExternalConfigToManagementData.Anomaly`
+  (`WebAppManagementDataMigrationAnomaly`), switch migration unit tests from
+  `database_log()` assertions to UMA histogram assertions, and split
+  `ExternalAppResolutionCommand`'s `kSourcesWithPlaceholder` `CHECK` into
+  standalone CL `crrev.com/c/8862394`.
 
 ## 6. Plan of Work (Milestones)
 
@@ -291,11 +336,13 @@ using a v7 serialization bridge.
     `CHECK(app->CanUserUninstallWebApp())`. Inside that guard, it passes
     `app->management_data().GetInstallUrls(WebAppManagement::kDefault)` whenever
     `app->IsPreinstalledApp()` is true.
-  - `WebApp::AddExternalSourceInformation()` calls `AddInstallUrl()`, then calls
-    `SetIsPlaceholder()` only for `kPolicy` or `kKiosk` (enforcing
-    `CHECK(!is_placeholder)` otherwise).
+  - `WebApp::AddExternalSourceInformation()` is removed (zero production
+    callers), with `test::AddInstallUrlAndPlaceholderData()` calling
+    `AddSource()`, `AddInstallUrl()`, and (after
+    `CHECK(!is_placeholder || kSourcesWithPlaceholder.Has(...))`) guarding
+    `SetIsPlaceholder()` with `kSourcesWithPlaceholder.Has(...)`.
   - `WebAppRegistrar::HasExternalAppWithInstallSource()` queries
-    `web_app->GetSources().Has(source)` to match prior behavior.
+    `web_app->management_data().HasSource(source)` to match prior behavior.
   - The temporary `ParseWebAppProto()` bridge parses `proto.sources()` first
     (keeping buckets `12` and `13`), then validates every entry's `install_urls`
     (`43`) and `additional_policy_ids` (`44`) before filtering. That order keeps
@@ -313,6 +360,7 @@ using a v7 serialization bridge.
     [/chrome/browser/web_applications/commands/dedupe_install_urls_command_unittest.cc](/chrome/browser/web_applications/commands/dedupe_install_urls_command_unittest.cc),
     [/chrome/browser/web_applications/externally_managed_app_manager_unittest.cc](/chrome/browser/web_applications/externally_managed_app_manager_unittest.cc),
     [/chrome/browser/web_applications/externally_managed_app_manager_browsertest.cc](/chrome/browser/web_applications/externally_managed_app_manager_browsertest.cc),
+    [/chrome/browser/web_applications/commands/external_app_resolution_command_browsertest.cc](/chrome/browser/web_applications/commands/external_app_resolution_command_browsertest.cc),
     [/chrome/browser/web_applications/policy/web_app_policy_manager_unittest.cc](/chrome/browser/web_applications/policy/web_app_policy_manager_unittest.cc),
     [/chrome/browser/web_applications/policy/web_app_policy_manager_browsertest.cc](/chrome/browser/web_applications/policy/web_app_policy_manager_browsertest.cc),
     and
@@ -390,8 +438,11 @@ ______________________________________________________________________
     `*local_data->mutable_management_data() = web_app.management_data().ToProto()`
     unconditionally to handle `is_uninstalling()` zero-source apps.
   - `MigrateSourcesAndExternalConfigToManagementData()` uses last-entry-wins for
-    duplicate `management` values and drops orphan, disallowed, or invalid
-    fields leniently.
+    duplicate `management` values, drops ignored legacy anomalies (orphan,
+    disallowed, or unknown entries and disallowed placeholder/policy-ID fields),
+    and preserves v7 rejection for invalid `install_urls` or empty
+    `additional_policy_ids` by clearing deprecated fields without writing
+    `management_data`.
   - Pre-v8 (versions `0` to `6`) tests in
     `web_app_database_migration_unittest.cc` use a local helper setting
     `sources` so chained migrations reach v8.
@@ -456,4 +507,27 @@ and test suites, and verify cross-platform readiness.
 
 ## 8. Outcomes & Retrospective
 
-_(To be filled upon completion of the final milestone)_
+All six milestones (`[1/N]` through `[6/N]`, `b/383186222`) are complete:
+
+- **Invariants Enforced:** Replaced `WebApp::sources_`,
+  `WebApp::management_to_external_config_map_`, `ExternalManagementConfig`, and
+  `ExternalConfigMap` with an encapsulated `ManagementData` (private
+  `*SourceData` structs and `entries_`, explicit `AddSource()` before per-source
+  mutators, direct `WebApp::management_data()` reads with `WebApp`-proxied
+  writes), making source membership and per-source config (`install_urls`,
+  `is_placeholder` on `kPolicy`/`kKiosk`, `additional_policy_ids` on
+  `kWebAppStore`) unrepresentable out of sync in C++. Split
+  `ExternalAppResolutionCommand`'s `kSourcesWithPlaceholder` `CHECK` into
+  standalone CL `crrev.com/c/8862394`.
+- **Database Migration & Metrics:** Upgraded `WebAppDatabase` to schema version
+  8 via `MigrateSourcesAndExternalConfigToManagementData()` (stripping ignored
+  legacy anomalies while preserving v7 rejection of unparsable records with
+  invalid `install_urls` or empty `additional_policy_ids`), retired obsolete
+  `ProtoParseResult` buckets `12`–`13`, added buckets `74`–`76`, added
+  `WebApp.Migrations.SourcesAndExternalConfigToManagementData` and
+  `WebApp.Migrations.SourcesAndExternalConfigToManagementData.Anomaly`, and
+  eliminated `NOTREACHED()` from management-type proto parsing.
+- **Verification & Documentation:** Passed local Linux desktop `unit_tests`,
+  targeted `browser_tests`, symbol audits, markdown/harness freshness checks,
+  and `git cl presubmit -u --force`, with ChromeOS (`linux-chromeos-rel`)
+  verified via Gerrit CQ dry-run tryjobs per user direction.
