@@ -8,7 +8,11 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -17,9 +21,17 @@
 #include "content/browser/speech/fake_speech_recognition_manager_delegate.h"
 #include "content/browser/speech/soda_speech_recognition_engine_impl.h"
 #include "content/browser/speech/speech_recognizer_impl.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/browser_task_traits.h"
+#include "content/public/browser/browser_thread.h"
+#include "content/public/browser/permission_controller.h"
+#include "content/public/browser/permission_result.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/speech_recognition_audio_forwarder_config.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
+#include "content/public/test/mock_permission_controller.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/test/mock_speech_recognition_event_listener.h"
 #include "media/audio/audio_system_impl.h"
@@ -29,9 +41,12 @@
 #include "media/base/audio_parameters.h"
 #include "media/base/limits.h"
 #include "media/base/media_switches.h"
+#include "media/mojo/mojom/speech_recognition_error.mojom.h"
 #include "media/mojo/mojom/speech_recognizer.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/permissions/permission.mojom.h"
+#include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -637,6 +652,265 @@ TEST_F(SpeechRecognitionManagerImplTest,
   EXPECT_EQ(
       mock_service_->last_web_speech_recognizer_options()->recognition_mode,
       media::mojom::SpeechRecognitionMode::kIme);
+}
+
+TEST_F(SpeechRecognitionManagerImplTest,
+       OuterEmbedderPermissionRevocationAbortsNestedInnerSession) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://outer.example.com/"));
+  RenderFrameHost* outer_rfh = main_rfh();
+
+  RenderFrameHost* outer_child =
+      RenderFrameHostTester::For(outer_rfh)->AppendChild("middle");
+  std::unique_ptr<WebContents> middle_contents = CreateTestWebContents();
+  WebContents* middle_contents_ptr = middle_contents.get();
+  web_contents()->AttachInnerWebContents(std::move(middle_contents),
+                                         outer_child, /*is_full_page=*/false);
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      middle_contents_ptr, GURL("https://middle.example.com/"));
+  RenderFrameHost* middle_rfh = middle_contents_ptr->GetPrimaryMainFrame();
+
+  RenderFrameHost* middle_child =
+      RenderFrameHostTester::For(middle_rfh)->AppendChild("inner");
+  std::unique_ptr<WebContents> inner_contents = CreateTestWebContents();
+  WebContents* inner_contents_ptr = inner_contents.get();
+  middle_contents_ptr->AttachInnerWebContents(
+      std::move(inner_contents), middle_child, /*is_full_page=*/false);
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      inner_contents_ptr, GURL("https://inner.example.com/"));
+  RenderFrameHost* inner_rfh = inner_contents_ptr->GetPrimaryMainFrame();
+
+  auto mock_controller = std::make_unique<NiceMock<MockPermissionController>>();
+  auto* mock_controller_ptr = mock_controller.get();
+  browser_context()->SetPermissionControllerForTesting(
+      std::move(mock_controller));
+
+  const auto is_audio_capture = testing::Truly(
+      [](const blink::mojom::PermissionDescriptorPtr& descriptor) {
+        return descriptor &&
+               descriptor->name == blink::mojom::PermissionName::AUDIO_CAPTURE;
+      });
+  ON_CALL(*mock_controller_ptr,
+          GetPermissionResultForCurrentDocument(is_audio_capture, middle_rfh))
+      .WillByDefault(testing::Return(
+          PermissionResult(blink::mojom::PermissionStatus::ASK)));
+  ON_CALL(*mock_controller_ptr,
+          GetPermissionResultForCurrentDocument(is_audio_capture, outer_rfh))
+      .WillByDefault(testing::Return(
+          PermissionResult(blink::mojom::PermissionStatus::GRANTED)));
+
+  base::RepeatingCallback<void(PermissionResult)> inner_cb;
+  base::RepeatingCallback<void(PermissionResult)> middle_cb;
+  base::RepeatingCallback<void(PermissionResult)> outer_cb;
+  EXPECT_CALL(*mock_controller_ptr,
+              SubscribeToPermissionResultChange(
+                  is_audio_capture, nullptr, inner_rfh,
+                  GURL("https://inner.example.com/"), false, _))
+      .WillOnce([&](blink::mojom::PermissionDescriptorPtr, RenderProcessHost*,
+                    RenderFrameHost*, const GURL&, bool,
+                    const base::RepeatingCallback<void(PermissionResult)>& cb) {
+        inner_cb = cb;
+        return mock_controller_ptr->CreateSubscription(
+            PermissionController::SubscriptionId(1));
+      });
+  EXPECT_CALL(*mock_controller_ptr,
+              SubscribeToPermissionResultChange(
+                  is_audio_capture, nullptr, middle_rfh,
+                  GURL("https://middle.example.com/"), false, _))
+      .WillOnce([&](blink::mojom::PermissionDescriptorPtr, RenderProcessHost*,
+                    RenderFrameHost*, const GURL&, bool,
+                    const base::RepeatingCallback<void(PermissionResult)>& cb) {
+        middle_cb = cb;
+        return mock_controller_ptr->CreateSubscription(
+            PermissionController::SubscriptionId(2));
+      });
+  EXPECT_CALL(*mock_controller_ptr,
+              SubscribeToPermissionResultChange(
+                  is_audio_capture, nullptr, outer_rfh,
+                  GURL("https://outer.example.com/"), false, _))
+      .WillOnce([&](blink::mojom::PermissionDescriptorPtr, RenderProcessHost*,
+                    RenderFrameHost*, const GURL&, bool,
+                    const base::RepeatingCallback<void(PermissionResult)>& cb) {
+        outer_cb = cb;
+        return mock_controller_ptr->CreateSubscription(
+            PermissionController::SubscriptionId(3));
+      });
+
+  SpeechRecognitionSessionConfig config;
+  config.on_device = false;
+  config.language = "en-US";
+  config.initial_context.global_id = inner_rfh->GetGlobalId();
+  config.event_listener = listener_.GetWeakPtr();
+
+  const int session_id = manager_->CreateSession(config);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return inner_cb && middle_cb && outer_cb &&
+           SpeechRecognitionManagerImpl::GetSessionTrackerCountForTesting(
+               inner_rfh->GetGlobalId()) == 1;
+  }));
+
+  // `middle_rfh` started at ASK (never held GRANTED), so ASK -> DENIED must
+  // not abort the nested inner session.
+  EXPECT_CALL(listener_, OnRecognitionError(_, _)).Times(0);
+  EXPECT_CALL(listener_, OnRecognitionEnd(_)).Times(0);
+  middle_cb.Run(PermissionResult(blink::mojom::PermissionStatus::DENIED));
+  for (int i = 0; i < 3; ++i) {
+    base::RunLoop run_loop;
+    GetIOThreadTaskRunner({})->PostTaskAndReply(FROM_HERE, base::DoNothing(),
+                                                run_loop.QuitClosure());
+    run_loop.Run();
+  }
+  EXPECT_EQ(1, SpeechRecognitionManagerImpl::GetSessionTrackerCountForTesting(
+                   inner_rfh->GetGlobalId()));
+  testing::Mock::VerifyAndClearExpectations(&listener_);
+
+  // Revoking the outermost embedder that held GRANTED must abort the session
+  // and immediately release all subscriptions (verified before teardown).
+  EXPECT_CALL(*mock_controller_ptr,
+              UnsubscribeFromPermissionResultChange(
+                  PermissionController::SubscriptionId(1)))
+      .Times(1);
+  EXPECT_CALL(*mock_controller_ptr,
+              UnsubscribeFromPermissionResultChange(
+                  PermissionController::SubscriptionId(2)))
+      .Times(1);
+  EXPECT_CALL(*mock_controller_ptr,
+              UnsubscribeFromPermissionResultChange(
+                  PermissionController::SubscriptionId(3)))
+      .Times(1);
+
+  bool revoked_error = false;
+  bool ended = false;
+  EXPECT_CALL(
+      listener_,
+      OnRecognitionError(
+          session_id, media::mojom::SpeechRecognitionError(
+                          media::mojom::SpeechRecognitionErrorCode::kNotAllowed,
+                          media::mojom::SpeechAudioErrorDetails::kNone)))
+      .WillOnce([&]() { revoked_error = true; });
+  EXPECT_CALL(listener_, OnRecognitionEnd(session_id)).WillOnce([&]() {
+    ended = true;
+  });
+
+  outer_cb.Run(PermissionResult(blink::mojom::PermissionStatus::DENIED));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return revoked_error && ended &&
+           SpeechRecognitionManagerImpl::GetSessionTrackerCountForTesting(
+               inner_rfh->GetGlobalId()) == 0;
+  }));
+  testing::Mock::VerifyAndClearExpectations(mock_controller_ptr);
+}
+
+TEST_F(SpeechRecognitionManagerImplTest,
+       SubframeEmbeddedGuestObservesOuterMainFramePermission) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://outer.example.com/"));
+  RenderFrameHost* outer_rfh = main_rfh();
+
+  RenderFrameHost* outer_subframe =
+      RenderFrameHostTester::For(outer_rfh)->AppendChild("subframe");
+  outer_subframe = NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://subframe.example.com/"), outer_subframe);
+
+  RenderFrameHost* placeholder =
+      RenderFrameHostTester::For(outer_subframe)->AppendChild("guest");
+  std::unique_ptr<WebContents> inner_contents = CreateTestWebContents();
+  WebContents* inner_contents_ptr = inner_contents.get();
+  web_contents()->AttachInnerWebContents(std::move(inner_contents), placeholder,
+                                         /*is_full_page=*/false);
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      inner_contents_ptr, GURL("https://inner.example.com/"));
+  RenderFrameHost* inner_rfh = inner_contents_ptr->GetPrimaryMainFrame();
+  ASSERT_EQ(outer_subframe, inner_rfh->GetParentOrOuterDocumentOrEmbedder());
+
+  auto mock_controller = std::make_unique<NiceMock<MockPermissionController>>();
+  auto* mock_controller_ptr = mock_controller.get();
+  browser_context()->SetPermissionControllerForTesting(
+      std::move(mock_controller));
+
+  const auto is_audio_capture = testing::Truly(
+      [](const blink::mojom::PermissionDescriptorPtr& descriptor) {
+        return descriptor &&
+               descriptor->name == blink::mojom::PermissionName::AUDIO_CAPTURE;
+      });
+  EXPECT_CALL(*mock_controller_ptr, GetPermissionResultForCurrentDocument(
+                                        is_audio_capture, outer_subframe))
+      .Times(0);
+  EXPECT_CALL(*mock_controller_ptr,
+              SubscribeToPermissionResultChange(_, _, outer_subframe, _, _, _))
+      .Times(0);
+  EXPECT_CALL(*mock_controller_ptr, GetPermissionResultForCurrentDocument(
+                                        is_audio_capture, outer_rfh))
+      .WillOnce(testing::Return(
+          PermissionResult(blink::mojom::PermissionStatus::GRANTED)));
+
+  base::RepeatingCallback<void(PermissionResult)> inner_cb;
+  base::RepeatingCallback<void(PermissionResult)> outer_cb;
+  EXPECT_CALL(*mock_controller_ptr,
+              SubscribeToPermissionResultChange(
+                  is_audio_capture, nullptr, inner_rfh,
+                  GURL("https://inner.example.com/"), false, _))
+      .WillOnce([&](blink::mojom::PermissionDescriptorPtr, RenderProcessHost*,
+                    RenderFrameHost*, const GURL&, bool,
+                    const base::RepeatingCallback<void(PermissionResult)>& cb) {
+        inner_cb = cb;
+        return mock_controller_ptr->CreateSubscription(
+            PermissionController::SubscriptionId(1));
+      });
+  EXPECT_CALL(*mock_controller_ptr,
+              SubscribeToPermissionResultChange(
+                  is_audio_capture, nullptr, outer_rfh,
+                  GURL("https://outer.example.com/"), false, _))
+      .WillOnce([&](blink::mojom::PermissionDescriptorPtr, RenderProcessHost*,
+                    RenderFrameHost*, const GURL&, bool,
+                    const base::RepeatingCallback<void(PermissionResult)>& cb) {
+        outer_cb = cb;
+        return mock_controller_ptr->CreateSubscription(
+            PermissionController::SubscriptionId(2));
+      });
+
+  SpeechRecognitionSessionConfig config;
+  config.on_device = false;
+  config.language = "en-US";
+  config.initial_context.global_id = inner_rfh->GetGlobalId();
+  config.event_listener = listener_.GetWeakPtr();
+
+  const int session_id = manager_->CreateSession(config);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return inner_cb && outer_cb &&
+           SpeechRecognitionManagerImpl::GetSessionTrackerCountForTesting(
+               inner_rfh->GetGlobalId()) == 1;
+  }));
+
+  EXPECT_CALL(*mock_controller_ptr,
+              UnsubscribeFromPermissionResultChange(
+                  PermissionController::SubscriptionId(1)))
+      .Times(1);
+  EXPECT_CALL(*mock_controller_ptr,
+              UnsubscribeFromPermissionResultChange(
+                  PermissionController::SubscriptionId(2)))
+      .Times(1);
+
+  bool revoked_error = false;
+  bool ended = false;
+  EXPECT_CALL(
+      listener_,
+      OnRecognitionError(
+          session_id, media::mojom::SpeechRecognitionError(
+                          media::mojom::SpeechRecognitionErrorCode::kNotAllowed,
+                          media::mojom::SpeechAudioErrorDetails::kNone)))
+      .WillOnce([&]() { revoked_error = true; });
+  EXPECT_CALL(listener_, OnRecognitionEnd(session_id)).WillOnce([&]() {
+    ended = true;
+  });
+
+  outer_cb.Run(PermissionResult(blink::mojom::PermissionStatus::DENIED));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return revoked_error && ended &&
+           SpeechRecognitionManagerImpl::GetSessionTrackerCountForTesting(
+               inner_rfh->GetGlobalId()) == 0;
+  }));
+  testing::Mock::VerifyAndClearExpectations(mock_controller_ptr);
 }
 
 }  // namespace content

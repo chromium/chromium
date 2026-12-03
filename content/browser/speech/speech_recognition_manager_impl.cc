@@ -264,22 +264,63 @@ class FrameSessionTracker
 
   void SubscribeToPermissionControllerIfNeeded() {
     CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
-    if (mic_sessions_.empty() || permission_subscription_) {
+    if (mic_sessions_.empty() || permission_subscription_ ||
+        !embedder_permission_subscriptions_.empty()) {
       return;
     }
-    PermissionController* controller =
-        render_frame_host().GetBrowserContext()->GetPermissionController();
-    if (!controller) {
-      return;
+
+    if (PermissionController* controller = render_frame_host()
+                                               .GetBrowserContext()
+                                               ->GetPermissionController()) {
+      permission_subscription_ = controller->SubscribeToPermissionResultChange(
+          PermissionDescriptorUtil::CreatePermissionDescriptorForPermissionType(
+              blink::PermissionType::AUDIO_CAPTURE),
+          /*render_process_host=*/nullptr, &render_frame_host(),
+          PermissionUtil::GetLastCommittedOriginAsURL(&render_frame_host()),
+          /*should_include_device_status=*/false,
+          base::BindRepeating(&FrameSessionTracker::OnPermissionChanged,
+                              weak_ptr_factory_.GetWeakPtr()));
     }
-    permission_subscription_ = controller->SubscribeToPermissionResultChange(
-        PermissionDescriptorUtil::CreatePermissionDescriptorForPermissionType(
-            blink::PermissionType::AUDIO_CAPTURE),
-        /*render_process_host=*/nullptr, &render_frame_host(),
-        PermissionUtil::GetLastCommittedOriginAsURL(&render_frame_host()),
-        /*should_include_device_status=*/false,
-        base::BindRepeating(&FrameSessionTracker::OnPermissionChanged,
-                            weak_ptr_factory_.GetWeakPtr()));
+
+    auto get_outer_embedder_main_frame = [](RenderFrameHost* rfh) {
+      RenderFrameHost* embedder_rfh =
+          rfh->GetOutermostMainFrame()->GetParentOrOuterDocumentOrEmbedder();
+      return embedder_rfh ? embedder_rfh->GetOutermostMainFrame() : nullptr;
+    };
+
+    // For embedded guests (such as <controlledframe>), microphone grants may be
+    // stored against the outer embedder's main frame while the guest's own
+    // PermissionController status remains isolated at ASK.
+    for (RenderFrameHost* embedder_rfh =
+             get_outer_embedder_main_frame(&render_frame_host());
+         embedder_rfh;
+         embedder_rfh = get_outer_embedder_main_frame(embedder_rfh)) {
+      PermissionController* embedder_controller =
+          embedder_rfh->GetBrowserContext()->GetPermissionController();
+      if (!embedder_controller) {
+        continue;
+      }
+
+      auto descriptor =
+          PermissionDescriptorUtil::CreatePermissionDescriptorForPermissionType(
+              blink::PermissionType::AUDIO_CAPTURE);
+      bool was_granted =
+          embedder_controller
+              ->GetPermissionResultForCurrentDocument(descriptor, embedder_rfh)
+              .status == blink::mojom::PermissionStatus::GRANTED;
+      if (auto subscription =
+              embedder_controller->SubscribeToPermissionResultChange(
+                  std::move(descriptor),
+                  /*render_process_host=*/nullptr, embedder_rfh,
+                  PermissionUtil::GetLastCommittedOriginAsURL(embedder_rfh),
+                  /*should_include_device_status=*/false,
+                  base::BindRepeating(
+                      &FrameSessionTracker::OnEmbedderPermissionChanged,
+                      weak_ptr_factory_.GetWeakPtr(),
+                      base::OwnedRef(was_granted)))) {
+        embedder_permission_subscriptions_.push_back(std::move(subscription));
+      }
+    }
   }
 
   void UnsubscribeFromPermissionControllerIfNeeded() {
@@ -292,6 +333,7 @@ class FrameSessionTracker
   void UnsubscribeFromPermissionController() {
     CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
     permission_subscription_.reset();
+    embedder_permission_subscriptions_.clear();
   }
 
   void OnPermissionChanged(PermissionResult permission_result) {
@@ -300,6 +342,28 @@ class FrameSessionTracker
       return;
     }
 
+    AbortMicrophoneSessionsForPermissionRevocation();
+  }
+
+  void OnEmbedderPermissionChanged(bool& was_granted,
+                                   PermissionResult permission_result) {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
+    if (permission_result.status == blink::mojom::PermissionStatus::GRANTED) {
+      was_granted = true;
+      return;
+    }
+    // Only abort if the embedder previously held a GRANTED status in
+    // PermissionController, avoiding false aborts for guests authorized via
+    // non-PermissionController mechanisms (such as platform app manifests).
+    if (!was_granted) {
+      return;
+    }
+
+    AbortMicrophoneSessionsForPermissionRevocation();
+  }
+
+  void AbortMicrophoneSessionsForPermissionRevocation() {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
     std::set<int> mic_sessions_to_abort = std::exchange(mic_sessions_, {});
     UnsubscribeFromPermissionController();
 
@@ -318,6 +382,8 @@ class FrameSessionTracker
   std::set<int> mic_sessions_;
   std::unique_ptr<PermissionController::PermissionSubscription>
       permission_subscription_;
+  std::vector<std::unique_ptr<PermissionController::PermissionSubscription>>
+      embedder_permission_subscriptions_;
   base::WeakPtrFactory<FrameSessionTracker> weak_ptr_factory_{this};
 };
 

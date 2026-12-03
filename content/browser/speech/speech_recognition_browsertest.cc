@@ -71,6 +71,7 @@
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if !BUILDFLAG(IS_FUCHSIA)
 #include "base/test/scoped_feature_list.h"
@@ -476,8 +477,8 @@ class SpeechRecognitionBrowserTest : public ContentBrowserTest {
     return shell()->web_contents()->GetLastCommittedURL().GetRef();
   }
 
-  const StreamingServerState &streaming_server_state() {
-    return streaming_server_state_;
+  StreamingServerState streaming_server_state() const {
+    return streaming_server_state_.load();
   }
 
   MockAudioSystem* audio_system() { return audio_system_.get(); }
@@ -485,7 +486,7 @@ class SpeechRecognitionBrowserTest : public ContentBrowserTest {
  protected:
   // ContentBrowserTest methods.
   void SetUpOnMainThread() override {
-    streaming_server_state_ = kIdle;
+    streaming_server_state_.store(kIdle);
 
     ASSERT_TRUE(SpeechRecognitionManagerImpl::GetInstance());
     audio_system_ = std::make_unique<MockAudioSystem>();
@@ -514,8 +515,8 @@ class SpeechRecognitionBrowserTest : public ContentBrowserTest {
   void OnCapturerSourceStart(const media::AudioParameters& audio_parameters,
                              CaptureCallback* capture_callback) {
     DCHECK_CURRENTLY_ON(BrowserThread::IO);
-    ASSERT_EQ(kIdle, streaming_server_state_);
-    streaming_server_state_ = kTestAudioCapturerSourceOpened;
+    ASSERT_EQ(kIdle, streaming_server_state_.load());
+    streaming_server_state_.store(kTestAudioCapturerSourceOpened);
 
     const int capture_packet_interval_ms =
         (1000 * audio_parameters.frames_per_buffer()) /
@@ -532,8 +533,8 @@ class SpeechRecognitionBrowserTest : public ContentBrowserTest {
 
   void OnCapturerSourceStop() {
     DCHECK_CURRENTLY_ON(BrowserThread::IO);
-    ASSERT_EQ(kTestAudioCapturerSourceOpened, streaming_server_state_);
-    streaming_server_state_ = kTestAudioCapturerSourceClosed;
+    ASSERT_EQ(kTestAudioCapturerSourceOpened, streaming_server_state_.load());
+    streaming_server_state_.store(kTestAudioCapturerSourceClosed);
 
     // Reset capturer source so SpeechRecognizerImpl destructor doesn't call
     // AudioCaptureSourcer::Stop() again.
@@ -591,7 +592,7 @@ class SpeechRecognitionBrowserTest : public ContentBrowserTest {
 
   std::unique_ptr<MockAudioSystem> audio_system_;
   scoped_refptr<MockCapturerSource> audio_capturer_source_;
-  StreamingServerState streaming_server_state_;
+  std::atomic<StreamingServerState> streaming_server_state_{kIdle};
 };
 
 // Simply loads the test page and checks if it was able to create a Speech
@@ -1102,6 +1103,145 @@ IN_PROC_BROWSER_TEST_F(SpeechRecognitionBrowserTest,
 
   NetworkSpeechRecognitionEngineImpl::set_web_service_base_url_for_tests(
       nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(SpeechRecognitionBrowserTest,
+                       EmbedderPermissionRevocationEndsInnerContentsSession) {
+  net::test_server::ControllableHttpResponse upstream_response(
+      embedded_test_server(), "/foo/up?", /*relative_url_is_prefix=*/true);
+  net::test_server::ControllableHttpResponse downstream_response(
+      embedded_test_server(), "/foo/down?", /*relative_url_is_prefix=*/true);
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  std::string web_service_base_url =
+      embedded_test_server()->base_url().spec() + "foo";
+  NetworkSpeechRecognitionEngineImpl::set_web_service_base_url_for_tests(
+      web_service_base_url.c_str());
+  base::ScopedClosureRunner reset_web_service_url(base::BindOnce(
+      &NetworkSpeechRecognitionEngineImpl::set_web_service_base_url_for_tests,
+      nullptr));
+
+  GURL outer_url = embedded_test_server()->GetURL("127.0.0.1", "/empty.html");
+  ASSERT_TRUE(NavigateToURL(shell(), outer_url));
+
+  RenderFrameHost* embedder_rfh =
+      shell()->web_contents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(ExecJs(embedder_rfh, R"(
+    const iframe = document.createElement('iframe');
+    iframe.id = 'placeholder';
+    document.body.appendChild(iframe);
+  )"));
+  RenderFrameHost* placeholder_rfh = ChildFrameAt(embedder_rfh, 0);
+  ASSERT_TRUE(placeholder_rfh);
+
+  WebContents* inner_contents = CreateAndAttachInnerContents(placeholder_rfh);
+  ASSERT_TRUE(inner_contents);
+  GURL inner_url = embedded_test_server()->GetURL("localhost", "/empty.html");
+  ASSERT_TRUE(NavigateToURLFromRenderer(inner_contents, inner_url));
+
+  RenderFrameHost* inner_rfh = inner_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(inner_rfh);
+  GlobalRenderFrameHostId inner_global_id = inner_rfh->GetGlobalId();
+  url::Origin embedder_origin = embedder_rfh->GetLastCommittedOrigin();
+  url::Origin inner_origin = inner_rfh->GetLastCommittedOrigin();
+  ASSERT_NE(embedder_origin, inner_origin);
+
+  PermissionControllerImpl* permission_controller =
+      PermissionControllerImpl::FromBrowserContext(
+          inner_rfh->GetBrowserContext());
+  ASSERT_TRUE(permission_controller);
+
+  // Start with both origins in ASK state so the inner frame behaves like an
+  // isolated guest whose PermissionController status remains ASK.
+  for (const url::Origin& origin : {embedder_origin, inner_origin}) {
+    base::test::TestFuture<PermissionControllerImpl::OverrideStatus> future;
+    permission_controller->SetPermissionOverride(
+        origin, origin, blink::PermissionType::AUDIO_CAPTURE,
+        blink::mojom::PermissionStatus::ASK, future.GetCallback());
+    ASSERT_EQ(PermissionControllerImpl::OverrideStatus::kOverrideSet,
+              future.Get());
+  }
+
+  const char kStartScript[] = R"(
+    window.sessionEnded = false;
+    window.sessionError = '';
+    window.audioStartedPromise = new Promise(resolve => {
+      const SpeechRecognition = window.SpeechRecognition ||
+                                window.webkitSpeechRecognition;
+      window.recognition = new SpeechRecognition();
+      window.recognition.continuous = true;
+      window.recognition.onaudiostart = () => {
+        resolve('audiostarted');
+      };
+      window.recognition.onerror = (e) => {
+        window.sessionError = e.error;
+        resolve('error:' + e.error);
+      };
+      window.endPromise = new Promise(endResolve => {
+        window.recognition.onend = () => {
+          window.sessionEnded = true;
+          endResolve(window.sessionError);
+        };
+      });
+      window.recognition.start();
+    });
+    'started';
+  )";
+
+  ASSERT_EQ("started", EvalJs(inner_rfh, kStartScript));
+  ASSERT_EQ("audiostarted", EvalJs(inner_rfh, "window.audioStartedPromise"));
+  EXPECT_EQ(1, SpeechRecognitionManagerImpl::GetSessionTrackerCountForTesting(
+                   inner_global_id));
+  EXPECT_EQ(kTestAudioCapturerSourceOpened, streaming_server_state());
+
+  // When the embedder never held a GRANTED PermissionController status (for
+  // example, a platform app <webview> authorized via manifest permissions),
+  // an ASK -> DENIED transition on the embedder must not abort the guest.
+  {
+    base::test::TestFuture<PermissionControllerImpl::OverrideStatus> future;
+    permission_controller->SetPermissionOverride(
+        embedder_origin, embedder_origin, blink::PermissionType::AUDIO_CAPTURE,
+        blink::mojom::PermissionStatus::DENIED, future.GetCallback());
+    ASSERT_EQ(PermissionControllerImpl::OverrideStatus::kOverrideSet,
+              future.Get());
+  }
+  for (int i = 0; i < 3; ++i) {
+    base::RunLoop run_loop;
+    content::GetIOThreadTaskRunner({})->PostTaskAndReply(
+        FROM_HERE, base::DoNothing(), run_loop.QuitClosure());
+    run_loop.Run();
+  }
+  EXPECT_EQ(false, EvalJs(inner_rfh, "window.sessionEnded"));
+  EXPECT_EQ(1, SpeechRecognitionManagerImpl::GetSessionTrackerCountForTesting(
+                   inner_global_id));
+
+  // Grant permission on the embedder, then revoke it while inner_origin remains
+  // at ASK. The active inner session must abort with "not-allowed".
+  {
+    base::test::TestFuture<PermissionControllerImpl::OverrideStatus> future;
+    permission_controller->SetPermissionOverride(
+        embedder_origin, embedder_origin, blink::PermissionType::AUDIO_CAPTURE,
+        blink::mojom::PermissionStatus::GRANTED, future.GetCallback());
+    ASSERT_EQ(PermissionControllerImpl::OverrideStatus::kOverrideSet,
+              future.Get());
+  }
+  {
+    base::test::TestFuture<PermissionControllerImpl::OverrideStatus> future;
+    permission_controller->SetPermissionOverride(
+        embedder_origin, embedder_origin, blink::PermissionType::AUDIO_CAPTURE,
+        blink::mojom::PermissionStatus::DENIED, future.GetCallback());
+    ASSERT_EQ(PermissionControllerImpl::OverrideStatus::kOverrideSet,
+              future.Get());
+  }
+
+  EXPECT_EQ("not-allowed", EvalJs(inner_rfh, "window.endPromise"));
+  EXPECT_EQ(true, EvalJs(inner_rfh, "window.sessionEnded"));
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return SpeechRecognitionManagerImpl::GetSessionTrackerCountForTesting(
+               inner_global_id) == 0 &&
+           streaming_server_state() == kTestAudioCapturerSourceClosed;
+  }));
 }
 
 IN_PROC_BROWSER_TEST_F(SpeechRecognitionBrowserTest,

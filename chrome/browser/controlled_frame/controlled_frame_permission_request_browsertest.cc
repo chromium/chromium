@@ -9,17 +9,21 @@
 #include <utility>
 #include <vector>
 
+#include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
+#include "base/synchronization/lock.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_run_loop_timeout.h"
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
+#include "base/thread_annotations.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_content_browser_client.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
@@ -36,6 +40,8 @@
 #include "components/download/public/common/download_item.h"
 #include "components/guest_view/browser/guest_view_manager.h"
 #include "components/permissions/mock_chooser_controller_view.h"
+#include "components/permissions/permission_request_manager.h"
+#include "components/permissions/test/mock_permission_prompt_factory.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -51,13 +57,18 @@
 #include "content/public/test/download_test_observer.h"
 #include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/test_utils.h"
+#include "content/public/test/url_loader_interceptor.h"
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
 #include "extensions/browser/guest_view/web_view/web_view_permission_helper.h"
 #include "extensions/browser/guest_view/web_view/web_view_permission_types.h"
 #include "extensions/common/extension_features.h"
+#include "media/base/media_switches.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "services/device/public/cpp/test/fake_hid_manager.h"
 #include "services/device/public/cpp/test/scoped_geolocation_overrider.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-forward.h"
+#include "services/network/public/mojom/url_loader.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "ui/views/test/widget_test.h"
@@ -1265,6 +1276,223 @@ IN_PROC_BROWSER_TEST_F(ControlledFrameEphemeralMediaPermissionBrowserTest,
   FlushPermissionChangeEffects(controlled_frame);
   EXPECT_EQ("live",
             content::EvalJs(controlled_frame, "window.videoTrack.readyState"));
+}
+
+class ControlledFrameSpeechRecognitionPermissionBrowserTest
+    : public ControlledFrameEphemeralMediaPermissionBrowserTest {
+ protected:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ControlledFrameEphemeralMediaPermissionBrowserTest::SetUpCommandLine(
+        command_line);
+    command_line->AppendSwitch(switches::kUseFakeDeviceForMediaStream);
+    command_line->AppendSwitch(switches::kDisableAudioInput);
+  }
+
+  void SetUpOnMainThread() override {
+    ControlledFrameEphemeralMediaPermissionBrowserTest::SetUpOnMainThread();
+    // Holds cloud Web Speech streaming requests open without external network
+    // access, unbinding `params->client` on the intercepting sequence so
+    // teardown is sequence-agnostic.
+    speech_interceptor_ = std::make_unique<content::URLLoaderInterceptor>(
+        base::BindLambdaForTesting(
+            [this](content::URLLoaderInterceptor::RequestParams* params) {
+              if (!params->url_request.url.spec().starts_with(
+                      kSpeechServiceUrlPrefix)) {
+                return false;
+              }
+              base::AutoLock auto_lock(lock_);
+              held_requests_.push_back(
+                  {std::move(params->receiver), params->client.Unbind()});
+              return true;
+            }));
+  }
+
+  void TearDownOnMainThread() override {
+    speech_interceptor_.reset();
+    {
+      base::AutoLock auto_lock(lock_);
+      held_requests_.clear();
+    }
+    ControlledFrameEphemeralMediaPermissionBrowserTest::TearDownOnMainThread();
+  }
+
+  static constexpr std::string_view kSpeechServiceUrlPrefix =
+      "https://www.google.com/speech-api/full-duplex/v1/";
+
+  struct HeldSpeechRequest {
+    mojo::PendingReceiver<network::mojom::URLLoader> receiver;
+    mojo::PendingRemote<network::mojom::URLLoaderClient> client;
+  };
+
+  std::string StartSpeechRecognition(content::RenderFrameHost* frame) {
+    return content::EvalJs(frame, R"(
+      (() => {
+        window.speechEnded = false;
+        window.speechError = '';
+        const SpeechRecognition =
+            window.SpeechRecognition || window.webkitSpeechRecognition;
+        window.recognition = new SpeechRecognition();
+        window.recognition.continuous = true;
+        window.recognition.addEventListener('error', (e) => {
+          window.speechError = e.error;
+        });
+        window.speechEndPromise = new Promise((resolve) => {
+          window.recognition.addEventListener('end', () => {
+            window.speechEnded = true;
+            resolve(window.speechError);
+          }, {once: true});
+        });
+        return new Promise((resolve) => {
+          window.recognition.addEventListener(
+              'audiostart', () => resolve('AUDIO_STARTED'), {once: true});
+          window.recognition.addEventListener(
+              'error', (e) => resolve('ERROR:' + e.error), {once: true});
+          window.recognition.start();
+        });
+      })();
+    )")
+        .ExtractString();
+  }
+
+  std::string WaitForSpeechEnded(content::RenderFrameHost* frame) {
+    return content::EvalJs(frame, "window.speechEndPromise").ExtractString();
+  }
+
+  // Flushes all sequential IO-thread hops in Web Speech's revocation abort FSM
+  // (`AbortSessionForPermissionRevocation` -> `SpeechRecognitionManagerImpl`
+  // `EVENT_ABORT` -> `SpeechRecognizerImpl` `EVENT_ABORT` -> Mojo `Ended()`)
+  // before checking renderer state.
+  void FlushSpeechPermissionChangeEffects(content::RenderFrameHost* frame) {
+    for (int i = 0; i < 3; ++i) {
+      base::RunLoop run_loop;
+      content::GetIOThreadTaskRunner({})->PostTaskAndReply(
+          FROM_HERE, base::DoNothing(), run_loop.QuitClosure());
+      run_loop.Run();
+    }
+    ASSERT_TRUE(content::ExecJs(frame, "new Promise(r => setTimeout(r, 0));"));
+  }
+
+ private:
+  base::Lock lock_;
+  std::vector<HeldSpeechRequest> held_requests_ GUARDED_BY(lock_);
+  // Declared last so it is torn down before `lock_` and `held_requests_`.
+  std::unique_ptr<content::URLLoaderInterceptor> speech_interceptor_;
+};
+
+IN_PROC_BROWSER_TEST_F(ControlledFrameSpeechRecognitionPermissionBrowserTest,
+                       EmbedderMicrophoneRevocationStopsActiveSession) {
+  auto [app_frame, controlled_frame] =
+      InstallAndOpenIwaThenCreateControlledFrame(
+          /*controlled_frame_host_name=*/"guest.com", "/empty.html",
+          GetMediaManifestBuilder());
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+  AllowEmbedderMedia(app_frame);
+
+  content::RenderFrameHost* cross_origin_subframe = AppendIframe(
+      controlled_frame,
+      embedded_https_test_server().GetURL("subframe.com", "/empty.html"),
+      "microphone");
+  ASSERT_TRUE(cross_origin_subframe);
+
+  const GURL embedder_url = app_frame->GetLastCommittedOrigin().GetURL();
+
+  // Blocking the embedder IWA's microphone permission stops an active guest
+  // main-frame speech recognition session with "not-allowed".
+  ASSERT_EQ("AUDIO_STARTED", StartSpeechRecognition(controlled_frame));
+  SetPermission(embedder_url, ContentSettingsType::MEDIASTREAM_MIC,
+                CONTENT_SETTING_BLOCK);
+  EXPECT_EQ("not-allowed", WaitForSpeechEnded(controlled_frame));
+  EXPECT_EQ(true, content::EvalJs(controlled_frame, "window.speechEnded"));
+
+  // Resetting the embedder IWA's microphone permission back to default (ASK)
+  // also stops an active session started by a subframe inside the guest.
+  SetPermission(embedder_url, ContentSettingsType::MEDIASTREAM_MIC,
+                CONTENT_SETTING_ALLOW);
+  ASSERT_EQ("AUDIO_STARTED", StartSpeechRecognition(cross_origin_subframe));
+  SetPermission(embedder_url, ContentSettingsType::MEDIASTREAM_MIC,
+                CONTENT_SETTING_DEFAULT);
+  EXPECT_EQ("not-allowed", WaitForSpeechEnded(cross_origin_subframe));
+  EXPECT_EQ(true, content::EvalJs(cross_origin_subframe, "window.speechEnded"));
+}
+
+IN_PROC_BROWSER_TEST_F(ControlledFrameSpeechRecognitionPermissionBrowserTest,
+                       PromptGrantedMicrophoneRevocationStopsActiveSession) {
+  auto [app_frame, controlled_frame] =
+      InstallAndOpenIwaThenCreateControlledFrame(
+          /*controlled_frame_host_name=*/"guest.com", "/empty.html",
+          GetMediaManifestBuilder());
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+
+  ASSERT_TRUE(content::ExecJs(app_frame, R"(
+    document.querySelector('controlledframe').addEventListener(
+        'permissionrequest', (e) => e.request.allow());
+  )"));
+
+  content::WebContents* embedder_web_contents =
+      content::WebContents::FromRenderFrameHost(app_frame);
+  ASSERT_TRUE(embedder_web_contents);
+  auto* permission_request_manager =
+      permissions::PermissionRequestManager::FromWebContents(
+          embedder_web_contents);
+  ASSERT_TRUE(permission_request_manager);
+  permissions::MockPermissionPromptFactory prompt_factory(
+      permission_request_manager);
+  prompt_factory.set_response_type(
+      permissions::PermissionRequestManager::ACCEPT_ONCE);
+
+  // Embedder microphone permission begins at ASK when the session is created,
+  // transitions to GRANTED via the user prompt, and is subsequently revoked.
+  ASSERT_EQ("AUDIO_STARTED", StartSpeechRecognition(controlled_frame));
+  EXPECT_EQ(1, prompt_factory.TotalRequestCount());
+
+  const GURL embedder_url = app_frame->GetLastCommittedOrigin().GetURL();
+  SetPermission(embedder_url, ContentSettingsType::MEDIASTREAM_MIC,
+                CONTENT_SETTING_BLOCK);
+  EXPECT_EQ("not-allowed", WaitForSpeechEnded(controlled_frame));
+  EXPECT_EQ(true, content::EvalJs(controlled_frame, "window.speechEnded"));
+}
+
+IN_PROC_BROWSER_TEST_F(ControlledFrameSpeechRecognitionPermissionBrowserTest,
+                       UnrelatedPermissionChangesDoNotStopActiveSession) {
+  auto [app_frame, controlled_frame] =
+      InstallAndOpenIwaThenCreateControlledFrame(
+          /*controlled_frame_host_name=*/"guest.com", "/empty.html",
+          GetMediaManifestBuilder());
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+  AllowEmbedderMedia(app_frame);
+
+  ASSERT_EQ("AUDIO_STARTED", StartSpeechRecognition(controlled_frame));
+
+  const GURL embedder_url = app_frame->GetLastCommittedOrigin().GetURL();
+  // A different media type on the embedder.
+  SetPermission(embedder_url, ContentSettingsType::MEDIASTREAM_CAMERA,
+                CONTENT_SETTING_BLOCK);
+  // A non-media permission on the embedder.
+  SetPermission(embedder_url, ContentSettingsType::GEOLOCATION,
+                CONTENT_SETTING_BLOCK);
+  // The guest origin in profile-wide settings (Controlled Frame is isolated).
+  SetPermission(embedded_https_test_server().GetURL("guest.com", "/"),
+                ContentSettingsType::MEDIASTREAM_MIC, CONTENT_SETTING_BLOCK);
+  // An unrelated origin.
+  SetPermission(embedded_https_test_server().GetURL("unrelated.com", "/"),
+                ContentSettingsType::MEDIASTREAM_MIC, CONTENT_SETTING_BLOCK);
+  // Blocking the global default must not override the embedder's explicit
+  // ALLOW.
+  HostContentSettingsMapFactory::GetForProfile(profile())
+      ->SetDefaultContentSetting(ContentSettingsType::MEDIASTREAM_MIC,
+                                 CONTENT_SETTING_BLOCK);
+
+  FlushSpeechPermissionChangeEffects(controlled_frame);
+  EXPECT_EQ(false, content::EvalJs(controlled_frame, "window.speechEnded"));
+  EXPECT_EQ("", content::EvalJs(controlled_frame, "window.speechError"));
+
+  // Revoking the embedder's microphone grant stops the still-active session.
+  SetPermission(embedder_url, ContentSettingsType::MEDIASTREAM_MIC,
+                CONTENT_SETTING_BLOCK);
+  EXPECT_EQ("not-allowed", WaitForSpeechEnded(controlled_frame));
 }
 
 class ControlledFramePermissionIsolationBrowserTest
