@@ -286,7 +286,7 @@ bool PaintController::UseCachedItemIfPossible(const DisplayItemClient& client,
 
   DisplayItem& new_item =
       new_paint_artifact_->GetDisplayItemList().AppendByMoving(
-          CurrentDisplayItemList()[cached_item]);
+          CurrentDisplayItemList(), cached_item);
   new_item.SetPaintInvalidationReason(PaintInvalidationReason::kNone);
   ProcessNewItem(client, new_item);
 

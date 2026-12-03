@@ -5,7 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_GRAPHICS_PAINT_DISPLAY_ITEM_LIST_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_GRAPHICS_PAINT_DISPLAY_ITEM_LIST_H_
 
-#include <cstring>  // memcpy, memset
+#include <cstring>
 #include <type_traits>
 
 #include "base/check_op.h"
@@ -179,41 +179,41 @@ class PLATFORM_EXPORT DisplayItemList {
     return *reinterpret_cast<DerivedItemType*>(result);
   }
 
-  DisplayItem& AppendByMoving(DisplayItem& item) {
-    DCHECK(!item.IsTombstone());
-    return MoveItem(item, AllocateItemSlot());
+  DisplayItem& AppendByMoving(DisplayItemList& from, wtf_size_t index) {
+    ItemSlot& item_slot = from.items_[index];
+    DCHECK(!item_slot.Item().IsTombstone());
+    return MoveItem(item_slot, *AllocateItemSlot());
   }
 
-  DisplayItem& ReplaceLastByMoving(DisplayItem& item) {
-    DCHECK(!item.IsTombstone());
-    DisplayItem& last = back();
-    last.Destruct();
-    return MoveItem(item, reinterpret_cast<ItemSlot*>(&last));
+  DisplayItem& ReplaceLastByMoving(DisplayItemList& from, wtf_size_t index) {
+    ItemSlot& item_slot = from.items_[index];
+    DCHECK(!item_slot.Item().IsTombstone());
+    ItemSlot& last_slot = items_.back();
+    last_slot.Item().Destruct();
+    return MoveItem(item_slot, last_slot);
   }
 
   void AppendSubsequenceByMoving(DisplayItemList& from,
                                  wtf_size_t begin_index,
                                  wtf_size_t end_index) {
+    CHECK_NE(&from, this);
     DCHECK_GE(end_index, begin_index);
     if (end_index == begin_index)
       return;
     DCHECK_LT(begin_index, from.size());
     DCHECK_LE(end_index, from.size());
 
-    wtf_size_t count = end_index - begin_index;
-    ItemSlot* new_start_slot = AllocateItemSlots(count);
-    size_t bytes_to_move =
-        UNSAFE_TODO(reinterpret_cast<uint8_t*>(new_start_slot + count) -
-                    reinterpret_cast<uint8_t*>(new_start_slot));
-    UNSAFE_TODO(memcpy(static_cast<void*>(new_start_slot),
-                       static_cast<void*>(&from[begin_index]), bytes_to_move));
+    base::span<ItemSlot> moved_slots =
+        from.ItemSpan().subspan(begin_index, end_index - begin_index);
+    items_.append_range(moved_slots);
     // This creates tombstones in the original items. Unlike AppendByMoving()
     // for individual items, we won't use the moved items in a subsequence
     // for raster invalidation, so we don't need to keep the other fields of
     // the display items. DisplayItemTest.AllZeroIsTombstone ensures that the
     // cleared items are tombstones.
-    UNSAFE_TODO(
-        memset(static_cast<void*>(&from[begin_index]), 0, bytes_to_move));
+    // SAFETY: `CHECK_NE(&from, this)` keeps `moved_slots` valid after
+    // `append_range()`; `memset()` works around crbug.com/579662224.
+    UNSAFE_BUFFERS(memset(moved_slots.data(), 0, moved_slots.size_bytes()));
   }
 
 #if DCHECK_IS_ON()
@@ -236,19 +236,15 @@ class PLATFORM_EXPORT DisplayItemList {
 
  private:
   static_assert(std::is_trivially_copyable<value_type>::value,
-                "DisplayItemList uses `memcpy` in several member functions; "
-                "the `value_type` used by it must be trivially copyable");
+                "DisplayItemList copies items bytewise in several member "
+                "functions; the `value_type` used by it must be trivially "
+                "copyable");
 
   ItemSlot* AllocateItemSlot() { return &items_.emplace_back(); }
 
-  ItemSlot* AllocateItemSlots(wtf_size_t count) {
-    items_.Grow(size() + count);
-    return UNSAFE_TODO(&items_.back() - (count - 1));
-  }
-
-  DisplayItem& MoveItem(DisplayItem& item, ItemSlot* new_item_slot) {
-    UNSAFE_TODO(memcpy(static_cast<void*>(new_item_slot),
-                       static_cast<void*>(&item), kMaxItemSize));
+  DisplayItem& MoveItem(ItemSlot& item_slot, ItemSlot& new_item_slot) {
+    DisplayItem& item = item_slot.Item();
+    new_item_slot = item_slot;
 
     // Created a tombstone/"dead display item" that can be safely destructed but
     // should never be used except for debugging and raster invalidation.
@@ -256,7 +252,7 @@ class PLATFORM_EXPORT DisplayItemList {
     DCHECK(item.IsTombstone());
     // Original values for other fields are kept for debugging and raster
     // invalidation.
-    DisplayItem& new_item = *reinterpret_cast<DisplayItem*>(new_item_slot);
+    DisplayItem& new_item = new_item_slot.Item();
     DCHECK_EQ(item.VisualRect(), new_item.VisualRect());
     DCHECK_EQ(item.GetRasterEffectOutset(), new_item.GetRasterEffectOutset());
     return new_item;

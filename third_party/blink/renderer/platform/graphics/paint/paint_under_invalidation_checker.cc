@@ -87,7 +87,8 @@ void PaintUnderInvalidationChecker::CheckNewItem() {
   // non-under-invalidation-checking path to empty the original cached slot,
   // leaving only disappeared or invalidated display items in the old list after
   // painting.
-  NewDisplayItemList().ReplaceLastByMoving(old_item);
+  NewDisplayItemList().ReplaceLastByMoving(OldDisplayItemList(),
+                                           old_item_index_);
   NewDisplayItemList().back().SetPaintInvalidationReason(
       old_item.IsCacheable() ? PaintInvalidationReason::kNone
                              : PaintInvalidationReason::kUncacheable);
