@@ -10,7 +10,9 @@ Many tools have their own `README.md` files with more detailed information.
 
 ### Build & Compilation
 
-*   **`gn/`**: Contains helper scripts for the GN meta-build system.
+*   **`gn/`**: Contains helper scripts for the GN meta-build system, including
+    [`gn/check_nogncheck/`](gn/check_nogncheck/README.md) for auditing and
+    fixing `// nogncheck` annotations.
 *   **`grit/`**: The Google Resource and Internationalization Tool. Used for
     processing `.grd` files, which contain strings, images, and other resources
     that are compiled into the binary. See `grit/README.md` for details.
