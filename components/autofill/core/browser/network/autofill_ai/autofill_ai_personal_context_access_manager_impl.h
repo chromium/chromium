@@ -118,6 +118,11 @@ class AutofillAiPersonalContextAccessManagerImpl
     personal_context::proto::Entity proto;
   };
 
+  struct CachedProtoEntity {
+    EntityType type;
+    personal_context::proto::Entity proto;
+  };
+
   struct RequestState {
     RequestStatus status = RequestStatus::kNotStarted;
     base::TimeTicks last_update_time;
@@ -223,8 +228,11 @@ class AutofillAiPersonalContextAccessManagerImpl
   const raw_ptr<syncer::DeviceInfoSyncService> device_info_sync_service_;
   const std::unique_ptr<LogManager> log_manager_;
 
-  // Map from EntityId to the original proto Entity received during prefetch.
-  absl::flat_hash_map<EntityInstance::EntityId, personal_context::proto::Entity>
+  // Map from EntityId to the entity's resolved type and original proto Entity
+  // received during prefetch. Storing `EntityType` alongside the proto ensures
+  // encrypted entities (`Entity::kEncryptedEntity`) can be evicted by type
+  // without re-decrypting.
+  absl::flat_hash_map<EntityInstance::EntityId, CachedProtoEntity>
       prefetched_proto_cache_;
 
   // Cache of unmasked sensitive PII (SPII) entity instances.
