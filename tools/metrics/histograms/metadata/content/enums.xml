@@ -205,11 +205,6 @@ chromium-metrics-reviews@google.com.
   </int>
 </enum>
 
-<enum name="FeedSendFeedbackType">
-  <int value="0" label="Feedback tapped on card"/>
-  <int value="1" label="Feedback tapped on page from card"/>
-</enum>
-
 <!-- LINT.IfChange(FeedSignInUI) -->
 
 <enum name="FeedSignInUI">

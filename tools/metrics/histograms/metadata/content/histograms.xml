@@ -578,14 +578,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="ContentSuggestions.Feed.SendFeedback"
-    enum="FeedSendFeedbackType" expires_after="2024-01-23">
-  <owner>carlosk@chromium.org</owner>
-  <owner>petewil@chromium.org</owner>
-  <owner>feed@chromium.org</owner>
-  <summary>Number of each type of feedback sent about the feed.</summary>
-</histogram>
-
 <histogram name="ContentSuggestions.Feed.TimeSpentInFeed" units="ms"
     expires_after="never">
 <!-- expires-never: key feature metric.  We will need the Engagement
