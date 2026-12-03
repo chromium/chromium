@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.toolbar.top;
 
+import static androidx.test.espresso.matcher.ViewMatchers.hasFocus;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 
 import static org.hamcrest.Matchers.greaterThan;
@@ -46,7 +47,6 @@ import org.chromium.content_public.browser.HostZoomMap;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.RenderTestRule;
-import org.chromium.ui.test.util.ViewUtils;
 
 import java.io.IOException;
 
@@ -116,16 +116,8 @@ public class ToolbarTabletTest {
                     bookmarkButton.requestFocus();
                 });
 
-        // Wait for focus to be acquired and for the layout to stabilize (ensures the focus ripple
-        // has finished its initial draw).
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Criteria.checkThat(
-                            "Bookmark button should be focused",
-                            bookmarkButton.isFocused(),
-                            is(true));
-                });
-        ViewUtils.waitForStableView(mToolbar);
+        // Wait for focus and layout; render() waits for the focus ripple's initial draw.
+        waitForView(withId(R.id.bookmark_button), hasFocus());
 
         mRenderTestRule.render(mToolbar, goldenId);
     }
