@@ -45,6 +45,7 @@
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "url/scheme_host_port.h"
+#import "url/url_constants.h"
 #import "url/url_util.h"
 
 using base::test::ios::kWaitForActionTimeout;
@@ -337,6 +338,50 @@ TEST_P(NavigationManagerTest, GetPendingItemWithIndexedPendingEntry) {
   ASSERT_TRUE(navigation_manager()->GetPendingItem());
   EXPECT_NE(item.get(), navigation_manager()->GetPendingItem());
   EXPECT_EQ(url, navigation_manager()->GetPendingItem()->GetURL());
+}
+
+// Tests that AddPendingItem rewrites `javascript:` URLs to `about:blank` and
+// only unwraps `view-source:` URLs whose inner URL is `http:` or `https:`.
+TEST_P(NavigationManagerTest,
+       AddPendingItemRewritesJavaScriptAndOnlyUnwrapsHttpOrHttpsViewSource) {
+  navigation_manager()->AddPendingItem(
+      GURL("javascript:alert(1)"), Referrer(), ui::PAGE_TRANSITION_TYPED,
+      web::NavigationInitiationType::BROWSER_INITIATED,
+      /*is_post_navigation=*/false, /*is_error_navigation=*/false,
+      web::HttpsUpgradeType::kNone);
+  ASSERT_TRUE(navigation_manager()->GetPendingItem());
+  EXPECT_EQ(GURL(url::kAboutBlankURL),
+            navigation_manager()->GetPendingItem()->GetURL());
+
+  const GURL view_source_js_url("view-source:javascript:alert(1)");
+  navigation_manager()->AddPendingItem(
+      view_source_js_url, Referrer(), ui::PAGE_TRANSITION_TYPED,
+      web::NavigationInitiationType::BROWSER_INITIATED,
+      /*is_post_navigation=*/false, /*is_error_navigation=*/false,
+      web::HttpsUpgradeType::kNone);
+  ASSERT_TRUE(navigation_manager()->GetPendingItem());
+  EXPECT_EQ(view_source_js_url,
+            navigation_manager()->GetPendingItem()->GetURL());
+
+  const GURL view_source_data_url("view-source:data:text/html,hi");
+  navigation_manager()->AddPendingItem(
+      view_source_data_url, Referrer(), ui::PAGE_TRANSITION_TYPED,
+      web::NavigationInitiationType::BROWSER_INITIATED,
+      /*is_post_navigation=*/false, /*is_error_navigation=*/false,
+      web::HttpsUpgradeType::kNone);
+  ASSERT_TRUE(navigation_manager()->GetPendingItem());
+  EXPECT_EQ(view_source_data_url,
+            navigation_manager()->GetPendingItem()->GetURL());
+
+  const GURL view_source_https_url("view-source:https://example.com/path");
+  navigation_manager()->AddPendingItem(
+      view_source_https_url, Referrer(), ui::PAGE_TRANSITION_TYPED,
+      web::NavigationInitiationType::BROWSER_INITIATED,
+      /*is_post_navigation=*/false, /*is_error_navigation=*/false,
+      web::HttpsUpgradeType::kNone);
+  ASSERT_TRUE(navigation_manager()->GetPendingItem());
+  EXPECT_EQ(GURL("https://example.com/path"),
+            navigation_manager()->GetPendingItem()->GetURL());
 }
 
 // Tests that going back or negative offset is not possible without a committed

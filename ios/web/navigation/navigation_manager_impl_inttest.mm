@@ -14,6 +14,8 @@
 #import "ios/web/web_state/web_state_impl.h"
 #import "net/test/embedded_test_server/default_handlers.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
+#import "testing/gtest_mac.h"
+#import "url/url_constants.h"
 
 @interface WKWebView (CRWTesting)
 - (void)_close;
@@ -594,6 +596,35 @@ TEST_F(NavigationManagerImplTest,
   child_web_state->GetNavigationManager()->LoadURLWithParams(manual_params);
   EXPECT_EQ(opener_url, child_web_state->GetLastCommittedURL());
   EXPECT_EQ(opener_url, child_web_state->GetVisibleURL());
+}
+
+// Tests that loading a `view-source:javascript:` URL does not unwrap and
+// execute the inner `javascript:` URL in the web view.
+TEST_F(NavigationManagerImplTest, LoadViewSourceJavaScriptDoesNotExecute) {
+  GURL page_url = test_server_->GetURL("/echo");
+  ASSERT_TRUE(LoadUrl(page_url));
+  ASSERT_NSEQ(@"safe",
+              web::test::ExecuteJavaScript(
+                  @"document.body.innerText = 'safe'; 'safe'", web_state()));
+
+  const GURL malicious_url(
+      "view-source:javascript:document.body.innerText='executed';void(0)");
+  NavigationManager::WebLoadParams params(malicious_url);
+  params.transition_type = ui::PAGE_TRANSITION_TYPED;
+  navigation_manager()->LoadURLWithParams(params);
+
+  // Allow any pending navigation request or script evaluation to complete.
+  EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, /*run_message_loop=*/true, ^{
+        return !web_state()->IsLoading() &&
+               !navigation_manager()->GetPendingItem();
+      }));
+
+  NavigationItem* visible_item = navigation_manager()->GetVisibleItem();
+  ASSERT_TRUE(visible_item);
+  EXPECT_FALSE(visible_item->GetURL().SchemeIs(url::kJavaScriptScheme));
+  EXPECT_NSEQ(@"safe", web::test::ExecuteJavaScript(@"document.body.innerText",
+                                                    web_state()));
 }
 
 }  // namespace web

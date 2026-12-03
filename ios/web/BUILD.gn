@@ -229,6 +229,7 @@ source_set("ios_web_general_unittests") {
     "//ios/web/public/session",
     "//ios/web/public/session/proto",
     "//ios/web/public/test",
+    "//ios/web/public/test:test_fixture",
     "//ios/web/public/test/fakes",
     "//ios/web/test:mojo_bindings",
     "//ios/web/test:test_constants",
@@ -240,10 +241,12 @@ source_set("ios_web_general_unittests") {
     "//testing/gtest",
     "//third_party/ocmock",
     "//ui/base:test_support",
+    "//url",
   ]
 
   sources = [
     "browser_state_unittest.mm",
+    "browser_url_rewriter_unittest.mm",
     "content_type_util_unittest.cc",
     "history_state_util_unittest.mm",
     "network_context_owner_unittest.cc",

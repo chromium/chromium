@@ -6,36 +6,46 @@
 
 #import "base/check.h"
 #import "base/no_destructor.h"
+#import "base/notreached.h"
 #import "base/strings/string_util.h"
 #import "ios/web/public/browser_state.h"
 #import "ios/web/public/web_client.h"
 #import "url/gurl.h"
+#import "url/url_constants.h"
 
 namespace web {
 
 namespace {
 
-// The scheme used to view the source of a page using WebUI in content/.
-const char kViewSourceScheme[] = "view-source";
-
-// Handles rewriting view-source URLs for what we'll actually load.  Since
-// WebUI-based view-source isn't supported on iOS, simply strip out the scheme
-// and load the URL.  This is to gracefully handle tabs synced from other
-// platforms with the "view-source:" scheme.
-static bool HandleViewSource(GURL* url, BrowserState* browser_state) {
-  DCHECK(url);
-  if (url->SchemeIs(kViewSourceScheme)) {
-    GURL inner_url(url->GetContent());
-    // Do not unwrap `view-source:` for app-specific URLs, as that would turn a
-    // non-app-specific `view-source:` URL into a privileged app-specific URL.
-    if (GetWebClient()->IsAppSpecificURL(inner_url)) {
-      return false;
-    }
-    // Load the inner URL instead.
-    *url = inner_url;
+// Rewrites `javascript:` URLs to `about:blank` so browser-initiated URL
+// rewriting never produces an executable `javascript:` navigation target.
+// Like the other rewriters in this file, it is only invoked by
+// `RewriteURLWithWriters()`, which guarantees `url` is non-null.
+bool HandleJavaScriptURL(GURL* url, BrowserState* browser_state) {
+  if (url->SchemeIs(url::kJavaScriptScheme)) {
+    *url = GURL(url::kAboutBlankURL);
     return true;
   }
   return false;
+}
+
+// Handles rewriting `view-source:` URLs for what we'll actually load. Since
+// WebUI-based view-source isn't supported on iOS, strip out the scheme only
+// when the inner URL is a valid `http:` or `https:` URL. This gracefully
+// handles tabs synced from other platforms while preventing arbitrary scheme
+// smuggling (e.g., `view-source:javascript:`) and unwrapping into app-specific
+// URLs.
+bool HandleViewSource(GURL* url, BrowserState* browser_state) {
+  if (!url->SchemeIs(url::kViewSourceScheme)) {
+    return false;
+  }
+  GURL inner_url(url->GetContentPiece());
+  if (!inner_url.is_valid() || !inner_url.SchemeIsHTTPOrHTTPS()) {
+    return false;
+  }
+  // Load the inner URL instead.
+  *url = std::move(inner_url);
+  return true;
 }
 }  // namespace
 
@@ -49,11 +59,20 @@ bool BrowserURLRewriter::RewriteURLWithWriters(
     GURL* url,
     web::BrowserState* browser_state,
     const std::vector<BrowserURLRewriter::URLRewriter>& rewriters) {
+  if (!url) {
+    NOTREACHED(base::NotFatalUntil::M164);
+    return false;
+  }
   bool rewritten = false;
   for (URLRewriter rewriter : rewriters) {
     if ((rewritten = rewriter(url, browser_state))) {
       break;
     }
+  }
+  // Defense-in-depth: never allow URL rewriting to produce a `javascript:` URL
+  // (e.g., via unwrapping a nested scheme or a custom rewriter).
+  if (HandleJavaScriptURL(url, browser_state)) {
+    rewritten = true;
   }
   return rewritten;
 }
@@ -65,6 +84,8 @@ BrowserURLRewriterImpl* BrowserURLRewriterImpl::GetInstance() {
 }
 
 BrowserURLRewriterImpl::BrowserURLRewriterImpl() {
+  AddURLRewriter(&HandleJavaScriptURL);
+
   web::WebClient* web_client = web::GetWebClient();
   if (web_client) {
     web_client->PostBrowserURLRewriterCreation(this);
