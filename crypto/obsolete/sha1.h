@@ -100,8 +100,6 @@ std::string Sha1ForUnsentLogStore(std::string_view data);
 
 namespace net {
 std::string ComputeSecWebSocketAccept(std::string_view key);
-std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForNSSTrust(
-    base::span<const uint8_t> data);
 std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForWinTrust(
     base::span<const uint8_t> data);
 }  // namespace net
@@ -184,8 +182,6 @@ class CRYPTO_EXPORT Sha1 {
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>
   media::Sha1ForCodecName(std::string_view codec_name);
   friend std::string net::ComputeSecWebSocketAccept(std::string_view key);
-  friend std::array<uint8_t, crypto::obsolete::kSha1Size> net::Sha1ForNSSTrust(
-      base::span<const uint8_t> data);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size> net::Sha1ForWinTrust(
       base::span<const uint8_t> data);
   friend std::string signin::Sha1AsBase64ForAccountInvestigator(
