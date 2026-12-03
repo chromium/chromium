@@ -5,12 +5,12 @@
 #ifndef CONTENT_PUBLIC_BROWSER_PREFETCH_HANDLE_H_
 #define CONTENT_PUBLIC_BROWSER_PREFETCH_HANDLE_H_
 
-#include <atomic>
 #include <memory>
 #include <optional>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/ref_counted.h"
+#include "base/synchronization/atomic_flag.h"
 #include "content/common/content_export.h"
 #include "services/network/public/mojom/url_response_head.mojom-forward.h"
 
@@ -20,19 +20,34 @@ struct URLLoaderCompletionStatus;
 
 namespace content {
 
-// Thread-safe state holding atomic staleness, decoupling non-UI-thread
-// reads from `PrefetchHandleImpl`'s UI-thread lifetime. A helper class is
-// used because `std::atomic<bool>` is not `base::RefCountedThreadSafe`.
+// Thread-safe state holding monotonic (`false` -> `true`) staleness,
+// decoupling non-UI-thread reads from the UI-thread lifetimes of underlying
+// objects. A helper class is used because `base::AtomicFlag` is not
+// `base::RefCountedThreadSafe`.
+//
+// Threading and memory-ordering model (via `base::AtomicFlag`):
+// - `SetStale()` must always be called from a single sequence (enforced by
+//   `base::AtomicFlag`'s `SEQUENCE_CHECKER`) and writes with
+//   `std::memory_order_release`.
+// - `IsStale()` can be called on any thread and reads with
+//   `std::memory_order_acquire`.
 class CONTENT_EXPORT PrefetchStalenessAtomicState
     : public base::RefCountedThreadSafe<PrefetchStalenessAtomicState> {
  public:
   explicit PrefetchStalenessAtomicState(bool initial_is_stale = false);
 
-  std::atomic<bool> is_stale{false};
+  PrefetchStalenessAtomicState(const PrefetchStalenessAtomicState&) = delete;
+  PrefetchStalenessAtomicState& operator=(const PrefetchStalenessAtomicState&) =
+      delete;
+
+  void SetStale() { is_stale_.Set(); }
+  bool IsStale() const { return is_stale_.IsSet(); }
 
  private:
   friend class base::RefCountedThreadSafe<PrefetchStalenessAtomicState>;
   ~PrefetchStalenessAtomicState();
+
+  base::AtomicFlag is_stale_;
 };
 
 // The interface to control prefetch resources associated with this.

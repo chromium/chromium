@@ -84,7 +84,7 @@ void PrefetchHandleImpl::PrefetchContainerObserverForCallback::
 
 void PrefetchHandleImpl::PrefetchContainerObserverForCallback::OnPrefetchStale(
     const PrefetchContainer& prefetch_container) {
-  is_stale_->is_stale.store(true, std::memory_order_relaxed);
+  is_stale_->SetStale();
 }
 
 void PrefetchHandleImpl::PrefetchContainerObserverForCallback::
@@ -223,7 +223,7 @@ bool PrefetchHandleImpl::IsAlive() const {
 
 bool PrefetchHandleImpl::IsPrefetchStale() const {
   CHECK_CURRENTLY_ON(BrowserThread::UI);
-  return is_stale_->is_stale.load(std::memory_order_relaxed);
+  return is_stale_->IsStale();
 }
 
 scoped_refptr<PrefetchStalenessAtomicState>

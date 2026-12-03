@@ -12,8 +12,11 @@
 namespace content {
 
 PrefetchStalenessAtomicState::PrefetchStalenessAtomicState(
-    bool initial_is_stale)
-    : is_stale(initial_is_stale) {}
+    bool initial_is_stale) {
+  if (initial_is_stale) {
+    is_stale_.Set();
+  }
+}
 
 PrefetchStalenessAtomicState::~PrefetchStalenessAtomicState() = default;
 
@@ -57,7 +60,7 @@ CrossThreadPrefetchHandle::~CrossThreadPrefetchHandle() {
 
 bool CrossThreadPrefetchHandle::IsPrefetchStale() const {
   if (is_stale_) {
-    return is_stale_->is_stale.load(std::memory_order_relaxed);
+    return is_stale_->IsStale();
   }
   return true;
 }
