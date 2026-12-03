@@ -13,12 +13,12 @@ dictionary ModelContextRegisterToolOptions {
   // for more details.
   //
   // In short:
-  //   1. When this array is empty or omitted, the tool is only exposed to
-  //      documents that are same-origin with the one that registered the tool.
-  //   2. When it is provided and non-empty, the tool is exposed to all
-  //      documents whose origin matches the one in the list. Additionally, it
-  //      is exposed to all same-origin documents, like (1) above.
-  sequence<USVString> exposedTo;
+  //   1. When this array is empty, the tool is only exposed to documents that
+  //      are same-origin with the one that registered the tool.
+  //   2. When it is non-empty, the tool is exposed to all documents whose
+  //      origin matches the one in the list. Additionally, it is exposed to all
+  //      same-origin documents, like (1) above.
+  sequence<USVString> exposedTo = [];
 };
 
 dictionary ExecuteToolOptions {

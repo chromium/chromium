@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/script_tools/dom_model_context.h"
 
+#include "third_party/blink/renderer/bindings/core/v8/v8_model_context_register_tool_options.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_model_context_tool.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/event_target_names.h"
 
@@ -17,7 +19,13 @@ ScriptPromise<IDLUndefined> DOMModelContext::registerTool(
     ScriptState* state,
     ModelContextTool* tool,
     ModelContextRegisterToolOptions* options) {
-  return model_context_->registerTool(state, tool, options);
+  return model_context_->RegisterTool(
+      state, tool->name(), tool->hasTitle() ? tool->title() : String(),
+      tool->description(),
+      tool->hasInputSchema() ? tool->inputSchema() : ScriptObject(),
+      tool->hasOutputSchema() ? tool->outputSchema() : ScriptObject(),
+      tool->hasAnnotations() ? tool->annotations() : nullptr, tool->execute(),
+      options->exposedTo(), options->hasSignal() ? options->signal() : nullptr);
 }
 
 ScriptPromise<IDLSequence<Tool>> DOMModelContext::getTools(

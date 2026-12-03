@@ -55,6 +55,7 @@
     "XMLHttpRequestUpload",
     "CloseWatcher",
     "PreferenceObject",
-    "ModelContext"
+    "ModelContext",
+    "ToolManager"
   ],
 }

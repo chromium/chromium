@@ -10868,6 +10868,16 @@ interface ToolCancelEvent : Event
     attribute @@toStringTag
     getter toolName
     method constructor
+interface ToolManager : EventTarget
+    attribute @@toStringTag
+    getter ontoolactivated
+    getter ontoolcancel
+    method constructor
+    method registerTool
+    method resumeTool
+    method waitForToolsUntil
+    setter ontoolactivated
+    setter ontoolcancel
 interface Touch
     attribute @@toStringTag
     getter clientX
@@ -14100,6 +14110,7 @@ namespace console
     getter status
     getter statusbar
     getter styleMedia
+    getter toolManager
     getter toolbar
     getter top
     getter trustedTypes

@@ -14,6 +14,7 @@
 #include "third_party/blink/public/mojom/content_extraction/script_tools.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_value.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/dom/abort_signal.h"
 #include "third_party/blink/renderer/core/dom/scoped_abort_state.h"
@@ -35,10 +36,9 @@ class ExecuteToolOptions;
 class SourceLocation;
 class ModelContext;
 class ModelContextGetToolOptions;
-class ModelContextRegisterToolOptions;
-class ModelContextTool;
 class ModelContextToolInvocation;
 class Tool;
+class ToolAnnotations;
 class V8ToolExecuteCallback;
 
 class DeclarativeWebMCPTool : public GarbageCollectedMixin {
@@ -148,10 +148,22 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   void ForEachScriptTool(
       base::FunctionRef<void(const mojom::blink::ScriptTool&)>) const;
 
-  ScriptPromise<IDLUndefined> registerTool(
-      ScriptState* state,
-      ModelContextTool* tool,
-      ModelContextRegisterToolOptions* options);
+  // If an optional string argument is not provided by script, it's null.
+  // Note: `ModelContext` requires all tools to provide a description, but
+  // `ToolManager` allows registering tools with no `NaturalLanguageProperties`.
+  // `description` is null for such tools.
+  // See DomModelContext/DomToolManager for the web APIs managing tool
+  // registration.
+  ScriptPromise<IDLUndefined> RegisterTool(ScriptState* script_state,
+                                           const String& name,
+                                           const String& title,
+                                           const String& description,
+                                           ScriptObject input_schema,
+                                           ScriptObject output_schema,
+                                           const ToolAnnotations* annotations,
+                                           V8ToolExecuteCallback* execute,
+                                           const Vector<String>& exposed_to,
+                                           AbortSignal* signal);
   ScriptPromise<IDLSequence<Tool>> getTools(
       ScriptState* script_state,
       const ModelContextGetToolOptions* options = nullptr);
@@ -312,6 +324,9 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   // Called when `pending` settles and when it expires. Returns false if it
   // already stopped keeping tools not ready.
   bool StopWaitingOnPromise(PendingWaitForToolsPromise* pending);
+
+  void DispatchToolActivatedEvent(const String& tool_name);
+  void DispatchToolCancelEvent(const String& tool_name);
 
   HeapHashMap<ScriptToolToken, Member<ToolData>> tool_map_;
 

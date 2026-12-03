@@ -1,0 +1,26 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// https://github.com/webmachinelearning/webmcp/pull/375
+
+dictionary ToolManagerRegisterToolOptions {
+  sequence<USVString> exposedTo = [];
+  AbortSignal signal;
+};
+
+[
+    Exposed=Window,
+    SecureContext,
+    RuntimeEnabled=WebMCPv2,
+    ImplementedAs=DOMToolManager
+] interface ToolManager : EventTarget {
+  [CallWith=ScriptState, MeasureAs=ToolManagerRegisterTool] Promise<undefined> registerTool(ToolManagerTool tool, optional ToolManagerRegisterToolOptions options = {});
+  [CallWith=ScriptState, RuntimeEnabled=WebMCPContinuations] Promise<undefined> resumeTool(
+      DOMString token,
+      ToolExecuteCallback callback
+  );
+  [CallWith=ScriptState, RaisesException] undefined waitForToolsUntil(Promise<any> promise);
+  attribute EventHandler ontoolactivated;
+  attribute EventHandler ontoolcancel;
+};

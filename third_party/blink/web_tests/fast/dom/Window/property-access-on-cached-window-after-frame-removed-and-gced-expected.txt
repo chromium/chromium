@@ -230,6 +230,8 @@ PASS childWindow.speechSynthesis.speaking is false
 PASS childWindow.status is ''
 PASS childWindow.statusbar.visible is false
 PASS childWindow.styleMedia.type is ''
+PASS childWindow.toolManager.ontoolactivated is null
+PASS childWindow.toolManager.ontoolcancel is null
 PASS childWindow.toolbar.visible is false
 PASS childWindow.trustedTypes.defaultPolicy is null
 PASS childWindow.viewport.segments is null

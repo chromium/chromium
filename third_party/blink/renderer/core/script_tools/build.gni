@@ -5,6 +5,8 @@
 blink_core_sources_script_tools = [
   "dom_model_context.cc",
   "dom_model_context.h",
+  "dom_tool_manager.cc",
+  "dom_tool_manager.h",
   "model_context.cc",
   "model_context.h",
   "model_context_supplement.cc",

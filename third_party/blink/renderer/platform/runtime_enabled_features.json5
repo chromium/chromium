@@ -8266,7 +8266,8 @@
       implied_by: [
         "WebMCPContinuations",
         "WebMCPDeclarativeFileInput",
-        "WebMCPFormAssociatedCustomElements"
+        "WebMCPFormAssociatedCustomElements",
+        "WebMCPv2"
       ],
       status: "experimental",
     },
@@ -8285,6 +8286,12 @@
       // Support for form-associated custom elements in declarative
       // WebMCP tools.
       name: "WebMCPFormAssociatedCustomElements",
+      status: "experimental",
+    },
+    {
+      // The WebMCP APIs on `window` that will replace `document.modelContext`.
+      // Implies `WebMCP` (see `implied_by` there).
+      name: "WebMCPv2",
       status: "experimental",
     },
     {

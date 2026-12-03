@@ -317,6 +317,8 @@ PASS oldChildWindow.speechSynthesis.speaking is newChildWindow.speechSynthesis.s
 PASS oldChildWindow.status is newChildWindow.status
 PASS oldChildWindow.statusbar.visible is newChildWindow.statusbar.visible
 PASS oldChildWindow.styleMedia.type is newChildWindow.styleMedia.type
+PASS oldChildWindow.toolManager.ontoolactivated is newChildWindow.toolManager.ontoolactivated
+PASS oldChildWindow.toolManager.ontoolcancel is newChildWindow.toolManager.ontoolcancel
 PASS oldChildWindow.toolbar.visible is newChildWindow.toolbar.visible
 PASS oldChildWindow.trustedTypes.defaultPolicy is newChildWindow.trustedTypes.defaultPolicy
 PASS oldChildWindow.viewport.segments is newChildWindow.viewport.segments

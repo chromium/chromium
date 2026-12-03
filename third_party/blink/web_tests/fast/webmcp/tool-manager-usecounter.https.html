@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script>
+// Use counter IDs from web_feature.mojom
+const kModelContextRegisterTool = 5791;
+const kToolManagerRegisterTool = 6172;
+
+function clearCounters() {
+  internals.clearUseCounter(document, kModelContextRegisterTool);
+  internals.clearUseCounter(document, kToolManagerRegisterTool);
+}
+
+promise_test(async () => {
+  clearCounters();
+  await window.toolManager.registerTool({
+    name: "tool-manager-tool",
+    execute: () => {},
+  });
+  assert_true(internals.isUseCounted(document, kToolManagerRegisterTool));
+  assert_false(internals.isUseCounted(document, kModelContextRegisterTool));
+}, "window.toolManager.registerTool() is counted separately from " +
+   "document.modelContext.registerTool()");
+
+promise_test(async () => {
+  clearCounters();
+  await document.modelContext.registerTool({
+    name: "model-context-tool",
+    description: "dummy",
+    inputSchema: {type: "object", properties: {}},
+    execute: () => {},
+  });
+  assert_true(internals.isUseCounted(document, kModelContextRegisterTool));
+  assert_false(internals.isUseCounted(document, kToolManagerRegisterTool));
+}, "document.modelContext.registerTool() does not count as " +
+   "window.toolManager.registerTool()");
+</script>

@@ -153,6 +153,8 @@ PASS window.cached_speechSynthesis.pending is false
 PASS window.cached_speechSynthesis.speaking is false
 PASS window.cached_statusbar.visible is false
 PASS window.cached_styleMedia.type is ''
+PASS window.cached_toolManager.ontoolactivated is null
+PASS window.cached_toolManager.ontoolcancel is null
 PASS window.cached_toolbar.visible is false
 PASS window.cached_trustedTypes.defaultPolicy is null
 PASS window.cached_viewport.segments is null
