@@ -7,7 +7,6 @@
 #import "base/functional/bind.h"
 #import "base/memory/ptr_util.h"
 #import "base/test/scoped_feature_list.h"
-#import "base/test/task_environment.h"
 #import "base/time/time.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/app/background_refresh/background_refresh_metrics.h"
@@ -22,6 +21,7 @@
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/providers/discover_feed/test_discover_feed_service.h"
 #import "ios/chrome/test/testing_application_context.h"
+#import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
@@ -49,9 +49,6 @@ TestProfileIOS::Builder CreateProfileBuilder(bool return_null_service) {
 class DiscoverFeedProviderTest : public PlatformTest {
  public:
   DiscoverFeedProviderTest() {
-    scoped_feature_list_.InitAndEnableFeature(
-        kEnableDiscoverBackgroundRefresh);
-
     personal_profile_ = profile_manager_.AddProfileWithBuilder(
         CreateProfileBuilder(/*return_null_service=*/false));
 
@@ -67,8 +64,9 @@ class DiscoverFeedProviderTest : public PlatformTest {
   }
 
  protected:
-  base::test::TaskEnvironment task_environment_;
-  base::test::ScopedFeatureList scoped_feature_list_;
+  base::test::ScopedFeatureList scoped_feature_list_{
+      kEnableDiscoverBackgroundRefresh};
+  web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> personal_profile_;
