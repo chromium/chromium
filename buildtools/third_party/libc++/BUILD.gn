@@ -486,6 +486,7 @@ target(libcxx_target_type, "libc++") {
     "//third_party/libc++/src/src/memory.cpp",
     "//third_party/libc++/src/src/mutex.cpp",
     "//third_party/libc++/src/src/mutex_destructor.cpp",
+    "//third_party/libc++/src/src/new.cpp",
     "//third_party/libc++/src/src/new_handler.cpp",
     "//third_party/libc++/src/src/new_helpers.cpp",
     "//third_party/libc++/src/src/optional.cpp",
@@ -507,15 +508,6 @@ target(libcxx_target_type, "libc++") {
     "//third_party/libc++/src/src/vector.cpp",
     "//third_party/libc++/src/src/verbose_abort.cpp",
   ]
-
-  if (is_apple || (!is_asan && !is_tsan && !is_msan)) {
-    # In {a,t,m}san configurations, operator new and operator delete will be
-    # provided by the sanitizer runtime library.  Since libc++ defines these
-    # symbols with weak linkage, and the *san runtime uses strong linkage, it
-    # should technically be OK to include this file, but it's removed to be
-    # explicit.
-    sources += [ "//third_party/libc++/src/src/new.cpp" ]
-  }
 
   if (is_linux) {
     # These sources are necessary for the Centipede fuzzer,
@@ -556,6 +548,12 @@ target(libcxx_target_type, "libc++") {
     "//build/config/compiler:no_chromium_code",
     "//build/config/compiler:exceptions",
     "//build/config/compiler:rtti",
+
+    # Disable cfi-icall for libc++ so ThinLTO does not emit a .cfi_jt jump
+    # table reference to the asm-equated __impl_ref::__impl_ symbol in
+    # src/include/overridable_function.h (used by __new_at_least), see
+    # https://github.com/llvm/llvm-project/pull/215813#issuecomment-7382878535
+    "//build/config/sanitizers:cfi_icall_disable",
   ]
 
   deps = [ "//third_party/llvm-libc:llvm-libc-shared" ]
