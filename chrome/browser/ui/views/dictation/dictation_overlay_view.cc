@@ -10,6 +10,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
@@ -35,6 +36,7 @@
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_observer.h"
 
 namespace dictation {
 
@@ -117,6 +119,30 @@ END_METADATA
 
 }  // namespace
 
+class DictationOverlayView::TopLevelWidgetObserver
+    : public views::WidgetObserver {
+ public:
+  TopLevelWidgetObserver(DictationOverlayView* owner, views::Widget* widget)
+      : owner_(owner) {
+    observation_.Observe(widget);
+  }
+  ~TopLevelWidgetObserver() override = default;
+
+  // views::WidgetObserver:
+  void OnWidgetBoundsChanged(views::Widget* widget,
+                             const gfx::Rect& new_bounds) override {
+    owner_->UpdatePositionForLastTarget();
+  }
+  void OnWidgetDestroying(views::Widget* widget) override {
+    observation_.Reset();
+  }
+
+ private:
+  const raw_ptr<DictationOverlayView> owner_;
+  base::ScopedObservation<views::Widget, views::WidgetObserver> observation_{
+      this};
+};
+
 DictationOverlayView::DictationOverlayView(
     gfx::NativeView parent_window,
     base::RepeatingClosure end_active_stream_callback)
@@ -166,6 +192,7 @@ void DictationOverlayView::UpdatePosition(
 void DictationOverlayView::OnStartedStream(content::GlobalDOMNodeId target_id) {
   focus_selection_bounds_changed_subscription_ = {};
   fullscreen_subscription_ = {};
+  top_level_widget_observer_.reset();
 
   content::RenderFrameHost* target_rfh =
       target_id.document.AsRenderFrameHostIfValid();
@@ -189,8 +216,16 @@ void DictationOverlayView::OnStartedStream(content::GlobalDOMNodeId target_id) {
           GetFullscreenController(web_contents)) {
     fullscreen_subscription_ =
         fullscreen_controller->RegisterOnFullscreenStateChanged(
-            base::BindRepeating(&DictationOverlayView::OnFullscreenStateChanged,
-                                base::Unretained(this)));
+            base::BindRepeating(
+                &DictationOverlayView::UpdatePositionForLastTarget,
+                weak_ptr_factory_.GetWeakPtr()));
+  }
+
+  if (views::Widget* top_level_widget =
+          views::Widget::GetTopLevelWidgetForNativeView(
+              web_contents->GetNativeView())) {
+    top_level_widget_observer_ =
+        std::make_unique<TopLevelWidgetObserver>(this, top_level_widget);
   }
 
   UpdatePosition(target_rfh);
@@ -207,7 +242,7 @@ void DictationOverlayView::OnFocusSelectionBoundsChanged(
   UpdatePosition(target_rfh);
 }
 
-void DictationOverlayView::OnFullscreenStateChanged() {
+void DictationOverlayView::UpdatePositionForLastTarget() {
   content::RenderFrameHost* target_rfh =
       last_target_node_id_.document.AsRenderFrameHostIfValid();
   if (!target_rfh) {

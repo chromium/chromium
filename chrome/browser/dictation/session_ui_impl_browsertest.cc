@@ -191,6 +191,44 @@ class DictationSessionUiImplBrowserTest
         }));
   }
 
+  // Like LookupTargetElementBounds(), but relative to the web contents.
+  auto LookupTargetElementBoundsInContents(
+      ui::ElementIdentifier web_contents_id,
+      std::string_view selector,
+      gfx::Rect& bounds_in_contents) {
+    return WithElement(web_contents_id, [this, &bounds_in_contents,
+                                         selector = std::string(selector)](
+                                            ui::TrackedElement* el) {
+      bounds_in_contents =
+          AsInstrumentedWebContents(el)->GetElementBoundsInScreen(selector);
+      bounds_in_contents.Offset(
+          -web_contents()->GetContainerBounds().OffsetFromOrigin());
+    });
+  }
+
+  // Waits until the origin of `element_id` is within `bounds_in_contents`,
+  // offset by the current screen position of the web contents. Window bounds
+  // can settle asynchronously, e.g. after a fullscreen change on Wayland.
+  auto WaitForElementWithinBoundsInContents(
+      ui::ElementIdentifier element_id,
+      const gfx::Rect& bounds_in_contents) {
+    return PollUntil(
+        [this, element_id, &bounds_in_contents]() {
+          ui::TrackedElement* const el =
+              ui::ElementTracker::GetElementTracker()->GetElementInAnyContext(
+                  element_id);
+          if (!el) {
+            return false;
+          }
+          gfx::Rect target_bounds = bounds_in_contents;
+          target_bounds.Offset(
+              web_contents()->GetContainerBounds().OffsetFromOrigin());
+          return target_bounds.Contains(
+              AsView(el)->GetBoundsInScreen().origin());
+        },
+        "Element within target bounds");
+  }
+
   auto ToggleFullscreen() {
     return Do(
         [this]() { ui_test_utils::ToggleFullscreenModeAndWait(browser()); });
@@ -729,17 +767,16 @@ IN_PROC_BROWSER_TEST_F(DictationSessionUiImplBrowserTest,
     NavigateWebContents(kWebContentsElementId, url),
     StartSessionWithTarget(kWebContentsElementId, "#text_id"),
     InAnyContext(WaitForShow(DictationOverlayView::kViewElementIdForTesting)),
-    LookupTargetElementBounds(kWebContentsElementId, "#text_id", target_bounds),
-    CheckElementWithinBounds(DictationOverlayView::kViewElementIdForTesting,
-                             target_bounds),
+    LookupTargetElementBoundsInContents(kWebContentsElementId, "#text_id",
+                                        target_bounds),
+    WaitForElementWithinBoundsInContents(
+        DictationOverlayView::kViewElementIdForTesting, target_bounds),
     ToggleFullscreen(),
-    LookupTargetElementBounds(kWebContentsElementId, "#text_id", target_bounds),
-    CheckElementWithinBounds(DictationOverlayView::kViewElementIdForTesting,
-                             target_bounds),
+    WaitForElementWithinBoundsInContents(
+        DictationOverlayView::kViewElementIdForTesting, target_bounds),
     ToggleFullscreen(),
-    LookupTargetElementBounds(kWebContentsElementId, "#text_id", target_bounds),
-    CheckElementWithinBounds(DictationOverlayView::kViewElementIdForTesting,
-                             target_bounds)
+    WaitForElementWithinBoundsInContents(
+        DictationOverlayView::kViewElementIdForTesting, target_bounds)
   );
   // clang-format on
 }
