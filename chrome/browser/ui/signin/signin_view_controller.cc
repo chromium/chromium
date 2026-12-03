@@ -262,7 +262,6 @@ struct DiceSigninTabParams {
   signin_metrics::Reason reason = signin_metrics::Reason::kUnknownReason;
   std::string email_hint;
   GURL redirect_url;
-  signin::Flow flow = signin::Flow::NONE;
 };
 
 // URL of the Gaia page loaded in the Dice signin tab, with the information
@@ -332,8 +331,7 @@ DiceSigninUrlInfo GetSigninUrlForDiceSigninTab(
   }
 
   signin::ChromeSyncUrlArgs sync_url_args{.email = params.email_hint,
-                                          .continue_url = continue_url,
-                                          .flow = params.flow};
+                                          .continue_url = continue_url};
   return {.url = signin::GetChromeSyncURLForDice(sync_url_args)};
 }
 
@@ -359,17 +357,13 @@ DiceSigninTabParams GetEnableHistorySyncTabParams(
 
 DiceSigninTabParams GetDiceAddAccountTabParams(
     const signin::IdentityManager& identity_manager,
-    signin_metrics::AccessPoint access_point,
     const std::string& email_hint) {
   DiceSigninTabParams params{
       .reason =
           identity_manager.HasPrimaryAccount(signin::ConsentLevel::kSignin)
               ? signin_metrics::Reason::kAddSecondaryAccount
               : signin_metrics::Reason::kSigninPrimaryAccount,
-      .email_hint = email_hint,
-      .flow = (access_point == signin_metrics::AccessPoint::kExtensions)
-                  ? signin::Flow::PROMO
-                  : signin::Flow::NONE};
+      .email_hint = email_hint};
   if (!email_hint.empty() &&
       !identity_manager.FindExtendedAccountInfoByEmailAddress(email_hint)
            .IsEmpty()) {
@@ -589,9 +583,7 @@ bool SigninViewController::HasDiceSigninTabForExtensions(
                 enable_history_sync
                     ? GetEnableHistorySyncTabParams(identity_manager,
                                                     email_hint)
-                    : GetDiceAddAccountTabParams(
-                          identity_manager,
-                          signin_metrics::AccessPoint::kExtensions, email_hint);
+                    : GetDiceAddAccountTabParams(identity_manager, email_hint);
             signin_url =
                 GetSigninUrlForDiceSigninTab(identity_manager, params).url;
           }
@@ -1234,8 +1226,7 @@ void SigninViewController::ShowDiceSigninTab(
     signin_metrics::AccessPoint access_point,
     signin_metrics::PromoAction promo_action,
     const std::string& email_hint,
-    const GURL& redirect_url,
-    signin::Flow signin_flow) {
+    const GURL& redirect_url) {
 #if DCHECK_IS_ON()
   if (!AccountConsistencyModeManager::IsDiceEnabledForProfile(GetProfile())) {
     // Developers often fall into the trap of not configuring the OAuth client
@@ -1261,8 +1252,7 @@ void SigninViewController::ShowDiceSigninTab(
       *IdentityManagerFactory::GetForProfile(GetProfile()),
       {.reason = signin_reason,
        .email_hint = email_hint,
-       .redirect_url = redirect_url,
-       .flow = signin_flow});
+       .redirect_url = redirect_url});
   const GURL& signin_url = signin_url_info.url;
 
   // Check if there is already a signin-tab open.
@@ -1323,18 +1313,17 @@ void SigninViewController::ShowEnableHistorySyncTab(
   const DiceSigninTabParams params = GetEnableHistorySyncTabParams(
       *IdentityManagerFactory::GetForProfile(GetProfile()), email_hint);
   ShowDiceSigninTab(params.reason, access_point, promo_action,
-                    params.email_hint, params.redirect_url, params.flow);
+                    params.email_hint, params.redirect_url);
 }
 
 void SigninViewController::ShowDiceAddAccountTab(
     signin_metrics::AccessPoint access_point,
     const std::string& email_hint) {
   const DiceSigninTabParams params = GetDiceAddAccountTabParams(
-      *IdentityManagerFactory::GetForProfile(GetProfile()), access_point,
-      email_hint);
+      *IdentityManagerFactory::GetForProfile(GetProfile()), email_hint);
   ShowDiceSigninTab(params.reason, access_point,
                     signin_metrics::PromoAction::PROMO_ACTION_NO_SIGNIN_PROMO,
-                    params.email_hint, params.redirect_url, params.flow);
+                    params.email_hint, params.redirect_url);
 }
 
 void SigninViewController::ShowGaiaLogoutTab(

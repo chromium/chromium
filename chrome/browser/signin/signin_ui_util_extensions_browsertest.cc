@@ -32,6 +32,7 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_mutator.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -44,6 +45,9 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/base_window.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 #if !BUILDFLAG(ENABLE_DICE_SUPPORT)
 #error This file only contains DICE browser tests for now.
@@ -168,48 +172,93 @@ IN_PROC_BROWSER_TEST_F(SigninUiUtilExtensionsTest, ShowExtensionSigninPrompt) {
   Profile* profile = browser()->GetProfile();
   TabStripModel* tab_strip = browser()->GetTabStripModel();
   ui::BaseWindow* window = browser()->GetWindow();
-  window->Hide();
-  ASSERT_FALSE(window->IsVisible());
-  ShowExtensionSigninPrompt(profile, /*enable_history_sync=*/true,
-                            /*email_hint=*/std::string(), kExtensionName);
-  EXPECT_EQ(1, tab_strip->count());
-  EXPECT_TRUE(window->IsVisible());
-  // Calling the function again reuses the tab, and does not show the window.
-  WaitForActiveTabLoaded(browser());
-  window->Hide();
-  ASSERT_FALSE(window->IsVisible());
-  ShowExtensionSigninPrompt(profile, /*enable_history_sync=*/true,
-                            /*email_hint=*/std::string(), kExtensionName);
-  EXPECT_EQ(1, tab_strip->count());
-  EXPECT_FALSE(window->IsVisible());
 
-  content::WebContents* tab = tab_strip->GetWebContentsAt(0);
-  ASSERT_TRUE(tab);
-  EXPECT_TRUE(base::StartsWith(tab->GetVisibleURL().spec(), sync_url.spec(),
-                               base::CompareCase::INSENSITIVE_ASCII));
+  for (bool enable_history_sync : {true, false}) {
+    SCOPED_TRACE(testing::Message()
+                 << "enable_history_sync=" << enable_history_sync);
+    // Navigate away so that the signin tab from the previous iteration is no
+    // longer reusable, and each iteration starts a new signin flow.
+    ASSERT_TRUE(
+        ui_test_utils::NavigateToURL(browser(), GURL(url::kAboutBlankURL)));
+    window->Hide();
+    ASSERT_FALSE(window->IsVisible());
+    ShowExtensionSigninPrompt(profile, enable_history_sync,
+                              /*email_hint=*/std::string(), kExtensionName);
+    EXPECT_EQ(1, tab_strip->count());
+    EXPECT_TRUE(window->IsVisible());
 
-  // Changing the parameter opens a new tab, and shows the window.
-  ShowExtensionSigninPrompt(profile, /*enable_history_sync=*/false,
-                            /*email_hint=*/std::string(), kExtensionName);
-  EXPECT_EQ(2, tab_strip->count());
-  EXPECT_TRUE(window->IsVisible());
-  // Calling the function again reuses the tab, and does not show the window.
+    // Calling the function again reuses the tab and does not show the window,
+    // including when `enable_history_sync` flips since both produce the same
+    // sign-in URL.
+    WaitForActiveTabLoaded(browser());
+    for (bool reuse_enable_history_sync :
+         {enable_history_sync, !enable_history_sync}) {
+      SCOPED_TRACE(testing::Message() << "reuse_enable_history_sync="
+                                      << reuse_enable_history_sync);
+      window->Hide();
+      ASSERT_FALSE(window->IsVisible());
+      ShowExtensionSigninPrompt(profile, reuse_enable_history_sync,
+                                /*email_hint=*/std::string(), kExtensionName);
+      EXPECT_EQ(1, tab_strip->count());
+      EXPECT_FALSE(window->IsVisible());
+    }
+
+    content::WebContents* tab = tab_strip->GetWebContentsAt(0);
+    ASSERT_TRUE(tab);
+    DiceTabHelper* tab_helper = DiceTabHelper::FromWebContents(tab);
+    ASSERT_TRUE(tab_helper);
+    EXPECT_EQ(tab_helper->redirect_url(),
+              enable_history_sync ? chrome::ChromeUINewTabURLAsGURL() : GURL());
+    // `sync_url` with `flow=history_opt_in` is used even when history sync is
+    // not enabled, so the web sign-in screen shows Chrome sign-in benefits.
+    EXPECT_TRUE(base::StartsWith(tab->GetVisibleURL().spec(), sync_url.spec(),
+                                 base::CompareCase::INSENSITIVE_ASCII));
+    EXPECT_THAT(tab->GetVisibleURL().GetQuery(),
+                testing::HasSubstr("flow=history_opt_in"));
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(SigninUiUtilExtensionsTest,
+                       ChromeAndExtensionSigninTabsAreShared) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  ShowExtensionSigninPromptForNewAccount();
+  ASSERT_EQ(1, CountSigninTabs(browser()));
   WaitForActiveTabLoaded(browser());
+  content::WebContents* signin_tab = tab_strip->GetWebContentsAt(0);
+  ASSERT_TRUE(signin_tab);
+  DiceTabHelper* tab_helper = DiceTabHelper::FromWebContents(signin_tab);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_EQ(signin_metrics::AccessPoint::kExtensions,
+            tab_helper->signin_access_point());
+
+  // Open another foreground tab so the extension sign-in tab is inactive.
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), GURL(url::kAboutBlankURL),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  ASSERT_EQ(2, tab_strip->count());
+  ASSERT_EQ(1, tab_strip->active_index());
+
+  // A Chrome sign-in flow reuses and activates the extension sign-in tab and
+  // updates its access point.
+  signin_ui_util::SignInFromSingleAccountPromo(
+      browser()->GetProfile(), CoreAccountInfo(),
+      signin_metrics::AccessPoint::kSettings);
+  EXPECT_EQ(2, tab_strip->count());
+  EXPECT_EQ(0, tab_strip->active_index());
+  EXPECT_EQ(signin_metrics::AccessPoint::kSettings,
+            tab_helper->signin_access_point());
+
+  // An extension request reuses the Chrome sign-in tab without showing a hidden
+  // window or overwriting its access point.
+  ui::BaseWindow* window = browser()->GetWindow();
   window->Hide();
   ASSERT_FALSE(window->IsVisible());
-  ShowExtensionSigninPrompt(profile, /*enable_history_sync=*/false,
-                            /*email_hint=*/std::string(), kExtensionName);
+  ShowExtensionSigninPromptForNewAccount();
   EXPECT_EQ(2, tab_strip->count());
   EXPECT_FALSE(window->IsVisible());
-  tab = tab_strip->GetWebContentsAt(1);
-  ASSERT_TRUE(tab);
-  // With explicit signin, `sync_url` is used even though Sync is not going to
-  // be enabled. This is because that web page displays additional text
-  // explaining to the user that they are signing in to Chrome.
-  EXPECT_TRUE(base::StartsWith(tab->GetVisibleURL().spec(), sync_url.spec(),
-                               base::CompareCase::INSENSITIVE_ASCII));
-  EXPECT_NE(tab->GetVisibleURL().GetQuery().find("flow=promo"),
-            std::string::npos);
+  EXPECT_EQ(signin_metrics::AccessPoint::kSettings,
+            tab_helper->signin_access_point());
 }
 
 IN_PROC_BROWSER_TEST_F(SigninUiUtilExtensionsTest,
