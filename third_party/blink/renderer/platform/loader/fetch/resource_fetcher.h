@@ -151,9 +151,9 @@ class PLATFORM_EXPORT ResourceFetcher
   // Returns whether this fetcher is detached from the associated context.
   bool IsDetached() const;
 
-  // Returns whether RequestResource or EmulateLoadStartedForInspector are being
-  // called.
-  bool IsInRequestResource() const { return is_in_request_resource_; }
+  // Returns whether RequestResource, StartLoad, or
+  // EmulateLoadStartedForInspector is being called.
+  bool IsInitiatingRequest() const { return is_initiating_request_; }
 
   // Returns the observer object associated with this fetcher.
   ResourceLoadObserver* GetResourceLoadObserver() {
@@ -751,7 +751,7 @@ class PLATFORM_EXPORT ResourceFetcher
   Member<ContextLifecycleNotifier> context_lifecycle_notifier_;
 
   // This is not in the bit field below because we want to use AutoReset.
-  bool is_in_request_resource_ = false;
+  bool is_initiating_request_ = false;
 
   bool auto_load_images_ : 1;
   bool allow_stale_resources_ : 1;

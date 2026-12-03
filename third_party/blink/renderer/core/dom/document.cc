@@ -4495,7 +4495,7 @@ bool Document::ShouldComplete() {
          !fetcher_->BlockingRequestCount() && !IsDelayingLoadEvent() &&
          !javascript_url_task_handle_.IsActive() &&
          load_event_progress_ != kLoadEventInProgress &&
-         AllDescendantsAreComplete(this) && !Fetcher()->IsInRequestResource();
+         AllDescendantsAreComplete(this) && !Fetcher()->IsInitiatingRequest();
 }
 
 void Document::Abort() {
