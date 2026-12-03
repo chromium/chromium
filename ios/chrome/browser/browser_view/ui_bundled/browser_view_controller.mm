@@ -940,9 +940,9 @@ bool IsFullscreenNextIAEnabled() {
 #pragma mark - UIResponder
 
 // To always be able to register key commands, the VC must be able to become
-// first responder.
+// first responder unless Incognito authentication is required.
 - (BOOL)canBecomeFirstResponder {
-  return YES;
+  return !_itemsRequireAuthentication;
 }
 
 - (UIResponder*)nextResponder {
@@ -963,7 +963,7 @@ bool IsFullscreenNextIAEnabled() {
 // about the state of `self` can be made; accordingly, if there's anything
 // not initialized (or being torn down), this method should return NO.
 - (BOOL)shouldSupportKeyCommands {
-  if (_isShutdown) {
+  if (_isShutdown || _itemsRequireAuthentication) {
     return NO;
   }
 
@@ -1117,7 +1117,7 @@ bool IsFullscreenNextIAEnabled() {
   // responder before (or very shortly after) a load starts in order for
   // gamepads to work. (Ref: crbug.com/325307469)
   web::WebState* activeWebState = self.currentWebState;
-  if (activeWebState && !GetFirstResponder()) {
+  if (activeWebState && !_itemsRequireAuthentication && !GetFirstResponder()) {
     if (!IsVisibleURLNewTabPage(activeWebState)) {
       [activeWebState->GetWebViewProxy() becomeFirstResponder];
     }
@@ -2241,6 +2241,22 @@ bool IsFullscreenNextIAEnabled() {
   }
 }
 
+// Makes the content of the current tab (the NTP or the WebView) first
+// responder. Returns whether it became first responder.
+- (BOOL)makeCurrentTabContentFirstResponder {
+  web::WebState* activeWebState = self.currentWebState;
+  if (!activeWebState) {
+    return NO;
+  }
+  if (IsVisibleURLNewTabPage(activeWebState)) {
+    // TODO(crbug.com/40233361): Stop lazy loading in NTPCoordinator and remove
+    // this dependency.
+    return self.ntpCoordinator.started &&
+           [self.ntpCoordinator.viewController becomeFirstResponder];
+  }
+  return [activeWebState->GetWebViewProxy() becomeFirstResponder];
+}
+
 #pragma mark - WebStateContainerViewProvider
 
 - (UIView*)containerView {
@@ -2827,22 +2843,16 @@ bool IsFullscreenNextIAEnabled() {
 }
 
 - (void)makeCurrentTabFirstResponderIfNeeded {
-  web::WebState* activeWebState = self.currentWebState;
   // If there is no first responder, try to make the NTP or WebView first
   // responder to have it answer keyboard commands (e.g. space bar to scroll).
   // This is too late to make the WebView first responder for some features such
   // as the Gamepad API which requires the WebView to be first responder when
   // the page load starts. Thus, WebView will also become first responder in
   // `-viewDidAppear:`.
-  if (!GetFirstResponder() && activeWebState) {
-    if (IsVisibleURLNewTabPage(activeWebState)) {
-      // TODO(crbug.com/40233361): Stop lazy loading in NTPCoordinator and
-      // remove this dependency.
-      [self.ntpCoordinator.viewController becomeFirstResponder];
-    } else {
-      [activeWebState->GetWebViewProxy() becomeFirstResponder];
-    }
+  if (_itemsRequireAuthentication || GetFirstResponder()) {
+    return;
   }
+  [self makeCurrentTabContentFirstResponder];
 }
 
 #pragma mark - TabConsumer helpers
@@ -3070,6 +3080,7 @@ bool IsFullscreenNextIAEnabled() {
 #pragma mark - IncognitoReauthConsumer
 
 - (void)setItemsRequireAuthentication:(BOOL)require {
+  BOOL wasRequiringAuthentication = _itemsRequireAuthentication;
   _itemsRequireAuthentication = require;
   if (require) {
     if (!self.blockingView) {
@@ -3128,11 +3139,12 @@ bool IsFullscreenNextIAEnabled() {
     AddSameConstraints(self.view, self.blockingView);
     self.blockingView.alpha = 1;
     [_browserCoordinatorHandler hideComposebox];
-    // Resign the first responder. This achieves multiple goals:
+    // Resign the first responder (a view or a view controller, such as `self`).
+    // This achieves multiple goals:
     // 1. The keyboard is dismissed.
     // 2. Hardware keyboard events (such as space to scroll) will be ignored.
-    UIResponder* firstResponder = GetFirstResponder();
-    [firstResponder resignFirstResponder];
+    [GetFirstResponderInWindowScene(self.view.window.windowScene)
+        resignFirstResponder];
     // Close presented view controllers, e.g. share sheets.
     if (self.presentedViewController) {
       [self.sceneHandler
@@ -3157,6 +3169,19 @@ bool IsFullscreenNextIAEnabled() {
             [self.blockingView removeFromSuperview];
           }
         }];
+    if (wasRequiringAuthentication && !_isShutdown &&
+        self.visibilityState == BrowserViewVisibilityState::kVisible &&
+        !self.presentedViewController) {
+      // Restore a first responder, as `-viewDidAppear:` and the Tab Grid could
+      // not make the tab content or `self` first responder while locked. Unlike
+      // page loads, fall back to `self` so that key commands keep working when
+      // the tab content can't become first responder (e.g. on the NTP).
+      UIWindowScene* windowScene = self.viewIfLoaded.window.windowScene;
+      if (windowScene && !GetFirstResponderInWindowScene(windowScene) &&
+          ![self makeCurrentTabContentFirstResponder]) {
+        [self becomeFirstResponder];
+      }
+    }
   }
 }
 

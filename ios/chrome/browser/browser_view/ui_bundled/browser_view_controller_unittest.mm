@@ -88,6 +88,7 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
+#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/side_swipe/ui_bundled/side_swipe_coordinator.h"
@@ -113,7 +114,9 @@
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "ios/web/public/ui/crw_web_view_proxy.h"
 #import "ios/web/public/web_state.h"
+#import "ios/web/public/web_state_observer_bridge.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -146,6 +149,18 @@
   }
   return [super directionalEdgeInsetsForLayoutRegion:layoutRegion];
 }
+@end
+
+// Helper view controller that can become first responder.
+@interface TestFirstResponderViewController : UIViewController
+@end
+
+@implementation TestFirstResponderViewController
+
+- (BOOL)canBecomeFirstResponder {
+  return YES;
+}
+
 @end
 
 // Scoped clipboard recent content so its destroyed after the profile. This
@@ -1175,4 +1190,115 @@ TEST_F(BrowserViewControllerChromeNextIaTest,
   EXPECT_EQ(height_constraint.constant, kCollapsedToolbarHeight);
 
   [toolbar_coordinator_mock stopMocking];
+}
+
+// Tests that requiring Incognito authentication resigns first responder, blocks
+// `BrowserViewController` and the active WebView from becoming first responder
+// or exposing key commands while locked, and restores first responder upon
+// unlock.
+TEST_F(BrowserViewControllerTest,
+       IncognitoReauthBlocksAndRestoresFirstResponder) {
+  ASSERT_TRUE([bvc_ becomeFirstResponder]);
+  ASSERT_TRUE(bvc_.isFirstResponder);
+
+  id mock_web_view_proxy = OCMPartialMock(ActiveWebState()->GetWebViewProxy());
+
+  // Locking resigns `BVC` first responder and blocks WebView/`BVC` first
+  // responder and key commands.
+  [bvc_ setItemsRequireAuthentication:YES];
+  EXPECT_FALSE(bvc_.isFirstResponder);
+  EXPECT_FALSE(bvc_.canBecomeFirstResponder);
+  EXPECT_EQ(GetFirstResponderInWindowScene(window_.windowScene), nil);
+
+  // Locking also resigns a child view first responder in the same window.
+  UITextField* text_field = [[UITextField alloc] init];
+  [bvc_.view addSubview:text_field];
+  ASSERT_TRUE([text_field becomeFirstResponder]);
+  ASSERT_EQ(GetFirstResponderInWindowScene(window_.windowScene), text_field);
+  [bvc_ setItemsRequireAuthentication:YES];
+  EXPECT_FALSE(text_field.isFirstResponder);
+  EXPECT_EQ(GetFirstResponderInWindowScene(window_.windowScene), nil);
+  [text_field removeFromSuperview];
+
+  // Locking also resigns a child view controller first responder under `BVC`.
+  TestFirstResponderViewController* child_vc =
+      [[TestFirstResponderViewController alloc] init];
+  [bvc_ addChildViewController:child_vc];
+  [bvc_.view addSubview:child_vc.view];
+  [child_vc didMoveToParentViewController:bvc_];
+  ASSERT_TRUE([child_vc becomeFirstResponder]);
+  ASSERT_TRUE(child_vc.isFirstResponder);
+  [bvc_ setItemsRequireAuthentication:YES];
+  EXPECT_FALSE(child_vc.isFirstResponder);
+  [child_vc willMoveToParentViewController:nil];
+  [child_vc.view removeFromSuperview];
+  [child_vc removeFromParentViewController];
+
+  // Check that the WebView isn't asked to become first responder when the view
+  // appears or when a page finishes loading while locked.
+  OCMReject([mock_web_view_proxy becomeFirstResponder]);
+  [bvc_ viewDidAppear:NO];
+  EXPECT_NE(bvc_.nextResponder, key_commands_provider_);
+  [static_cast<id<CRWWebStateObserver>>(tab_events_mediator_)
+                    webState:ActiveWebState()
+      didLoadPageWithSuccess:YES];
+  EXPECT_OCMOCK_VERIFY(mock_web_view_proxy);
+  [mock_web_view_proxy stopMocking];
+
+  // Unlocking while visible with a non-NTP active tab restores WebView first
+  // responder.
+  ASSERT_EQ(GetFirstResponderInWindowScene(window_.windowScene), nil);
+  id mock_web_view_proxy_for_unlock =
+      OCMPartialMock(ActiveWebState()->GetWebViewProxy());
+  OCMExpect([mock_web_view_proxy_for_unlock becomeFirstResponder])
+      .andReturn(YES);
+  [bvc_ setItemsRequireAuthentication:NO];
+  EXPECT_TRUE(bvc_.canBecomeFirstResponder);
+  EXPECT_EQ(bvc_.nextResponder, key_commands_provider_);
+  EXPECT_OCMOCK_VERIFY(mock_web_view_proxy_for_unlock);
+  [mock_web_view_proxy_for_unlock stopMocking];
+
+  // Once unlocked, the WebView is asked to become first responder again when a
+  // page finishes loading.
+  ASSERT_EQ(GetFirstResponderInWindowScene(window_.windowScene), nil);
+  id mock_web_view_proxy_for_page_load =
+      OCMPartialMock(ActiveWebState()->GetWebViewProxy());
+  OCMExpect([mock_web_view_proxy_for_page_load becomeFirstResponder])
+      .andReturn(YES);
+  [static_cast<id<CRWWebStateObserver>>(tab_events_mediator_)
+                    webState:ActiveWebState()
+      didLoadPageWithSuccess:YES];
+  EXPECT_OCMOCK_VERIFY(mock_web_view_proxy_for_page_load);
+  [mock_web_view_proxy_for_page_load stopMocking];
+
+  // If the non-NTP WebView declines first responder on unlock, `BVC` becomes
+  // first responder as a fallback.
+  [bvc_ setItemsRequireAuthentication:YES];
+  ASSERT_FALSE(bvc_.isFirstResponder);
+  ASSERT_EQ(GetFirstResponderInWindowScene(window_.windowScene), nil);
+  id mock_declining_web_view_proxy =
+      OCMPartialMock(ActiveWebState()->GetWebViewProxy());
+  OCMExpect([mock_declining_web_view_proxy becomeFirstResponder]).andReturn(NO);
+  [bvc_ setItemsRequireAuthentication:NO];
+  EXPECT_TRUE(bvc_.isFirstResponder);
+  EXPECT_OCMOCK_VERIFY(mock_declining_web_view_proxy);
+  [mock_declining_web_view_proxy stopMocking];
+
+  // Repeated `NO -> NO` calls do not steal first responder.
+  [bvc_ resignFirstResponder];
+  ASSERT_FALSE(bvc_.isFirstResponder);
+  [bvc_ setItemsRequireAuthentication:NO];
+  EXPECT_FALSE(bvc_.isFirstResponder);
+
+  // Unlocking while visible on an NTP falls back to making `BVC` first
+  // responder.
+  LoadNTP(ActiveWebState());
+  [bvc_ setItemsRequireAuthentication:YES];
+  EXPECT_FALSE(bvc_.canBecomeFirstResponder);
+  ASSERT_FALSE(bvc_.isFirstResponder);
+  ASSERT_EQ(GetFirstResponderInWindowScene(window_.windowScene), nil);
+  [bvc_ setItemsRequireAuthentication:NO];
+  EXPECT_TRUE(bvc_.canBecomeFirstResponder);
+  EXPECT_TRUE(bvc_.isFirstResponder);
+  EXPECT_EQ(bvc_.nextResponder, key_commands_provider_);
 }

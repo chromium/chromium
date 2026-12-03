@@ -39,6 +39,9 @@
 #import "ios/chrome/browser/permissions/model/permissions_metrics.h"
 #import "ios/chrome/browser/permissions/model/permissions_tab_helper.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_content_tab_helper.h"
+#import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/incognito_lock_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
@@ -63,11 +66,14 @@
 #import "ios/web/public/test/fakes/fake_web_state_delegate.h"
 #import "ios/web/public/test/web_state_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "ios/web/public/ui/crw_web_view_proxy.h"
 #import "ios/web/public/ui/java_script_dialog_presenter.h"
 #import "ios/web/public/web_state.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/models/image_model.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -1252,4 +1258,57 @@ TEST_F(WebStateDelegateBrowserAgentTest,
   EXPECT_EQ(&custom_delegate, reader_mode_web_state->GetDelegate());
 
   reader_mode_web_state->SetDelegate(nullptr);
+}
+
+// Tests that `OnNewWebViewCreated()` does not make a locked Incognito WebView
+// first responder, while allowing unlocked Incognito and regular WebViews.
+TEST_F(WebStateDelegateBrowserAgentTest,
+       OnNewWebViewCreated_BlockedWhenIncognitoLocked) {
+  SceneState* scene_state = [[SceneState alloc] init];
+  TestBrowser otr_browser(profile_->GetOffTheRecordProfile(), scene_state);
+  TabInsertionBrowserAgent::CreateForBrowser(&otr_browser);
+  WebStateDelegateBrowserAgent::CreateForBrowser(&otr_browser);
+  web::WebStateDelegate* otr_delegate =
+      WebStateDelegateBrowserAgent::FromBrowser(&otr_browser);
+
+  web::FakeWebState otr_web_state;
+  otr_web_state.SetBrowserState(profile_->GetOffTheRecordProfile());
+  id mock_locked_otr_proxy = OCMProtocolMock(@protocol(CRWWebViewProxy));
+  otr_web_state.SetWebViewProxy(mock_locked_otr_proxy);
+
+  OCMReject([mock_locked_otr_proxy becomeFirstResponder]);
+  for (IncognitoLockState lock_state :
+       {IncognitoLockState::kReauth, IncognitoLockState::kSoftLock}) {
+    scene_state.incognitoState.lockState = lock_state;
+    otr_delegate->OnNewWebViewCreated(&otr_web_state);
+  }
+  EXPECT_OCMOCK_VERIFY(mock_locked_otr_proxy);
+  [mock_locked_otr_proxy stopMocking];
+
+  // Use a separate mock when unlocking because `OCMReject` persists across
+  // `EXPECT_OCMOCK_VERIFY`.
+  id mock_unlocked_otr_proxy = OCMProtocolMock(@protocol(CRWWebViewProxy));
+  otr_web_state.SetWebViewProxy(mock_unlocked_otr_proxy);
+  scene_state.incognitoState.lockState = IncognitoLockState::kNone;
+  OCMExpect([mock_unlocked_otr_proxy becomeFirstResponder]);
+  otr_delegate->OnNewWebViewCreated(&otr_web_state);
+  EXPECT_OCMOCK_VERIFY(mock_unlocked_otr_proxy);
+
+  // Regular browser remains unaffected even when Incognito is locked in the
+  // same scene.
+  TestBrowser regular_browser(profile_.get(), scene_state);
+  TabInsertionBrowserAgent::CreateForBrowser(&regular_browser);
+  WebStateDelegateBrowserAgent::CreateForBrowser(&regular_browser);
+  web::WebStateDelegate* regular_delegate =
+      WebStateDelegateBrowserAgent::FromBrowser(&regular_browser);
+
+  web::FakeWebState regular_web_state;
+  regular_web_state.SetBrowserState(profile_.get());
+  id mock_regular_proxy = OCMProtocolMock(@protocol(CRWWebViewProxy));
+  regular_web_state.SetWebViewProxy(mock_regular_proxy);
+
+  scene_state.incognitoState.lockState = IncognitoLockState::kReauth;
+  OCMExpect([mock_regular_proxy becomeFirstResponder]);
+  regular_delegate->OnNewWebViewCreated(&regular_web_state);
+  EXPECT_OCMOCK_VERIFY(mock_regular_proxy);
 }

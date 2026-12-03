@@ -20,6 +20,18 @@
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "ui/base/device_form_factor.h"
 
+// View controller that can become first responder.
+@interface FirstResponderTestViewController : UIViewController
+@end
+
+@implementation FirstResponderTestViewController
+
+- (BOOL)canBecomeFirstResponder {
+  return YES;
+}
+
+@end
+
 namespace {
 
 // Height in points used for docked keyboard frames in tests.
@@ -162,6 +174,40 @@ TEST_F(UIKitUIUtilTest, ViewHierarchyRootForView) {
   [view1 removeFromSuperview];
   EXPECT_EQ(ViewHierarchyRootForView(view1), view1);
   EXPECT_EQ(ViewHierarchyRootForView(view2), view1);
+}
+
+// Tests that `GetFirstResponderInWindowScene` returns the first responder of
+// the scene, whether it is a view or a view controller.
+TEST_F(UIKitUIUtilTest, GetFirstResponderInWindowScene) {
+  EXPECT_EQ(GetFirstResponderInWindowScene(nil), nil);
+
+  UIWindowScene* window_scene = chrome_test_util::GetAnyWindowScene();
+  UIWindow* window = [[UIWindow alloc] initWithWindowScene:window_scene];
+  FirstResponderTestViewController* root_view_controller =
+      [[FirstResponderTestViewController alloc] init];
+  window.rootViewController = root_view_controller;
+  [window makeKeyAndVisible];
+
+  UITextField* text_field = [[UITextField alloc] init];
+  [root_view_controller.view addSubview:text_field];
+  ASSERT_TRUE([text_field becomeFirstResponder]);
+  EXPECT_EQ(GetFirstResponderInWindowScene(window_scene), text_field);
+
+  FirstResponderTestViewController* child_view_controller =
+      [[FirstResponderTestViewController alloc] init];
+  [root_view_controller addChildViewController:child_view_controller];
+  [root_view_controller.view addSubview:child_view_controller.view];
+  [child_view_controller didMoveToParentViewController:root_view_controller];
+  ASSERT_TRUE([child_view_controller becomeFirstResponder]);
+  EXPECT_EQ(GetFirstResponderInWindowScene(window_scene),
+            child_view_controller);
+
+  ASSERT_TRUE([root_view_controller becomeFirstResponder]);
+  EXPECT_EQ(GetFirstResponderInWindowScene(window_scene), root_view_controller);
+
+  [root_view_controller resignFirstResponder];
+  window.hidden = YES;
+  window.rootViewController = nil;
 }
 
 // Tests that the NSArray of UITraits passed into `TraitCollectionSetForTraits`

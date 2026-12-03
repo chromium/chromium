@@ -41,6 +41,8 @@
 #import "ios/chrome/browser/permissions/model/permissions_metrics.h"
 #import "ios/chrome/browser/permissions/model/permissions_tab_helper.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_content_tab_helper.h"
+#import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -681,6 +683,10 @@ id<CRWResponderInputView> WebStateDelegateBrowserAgent::GetResponderInputView(
 }
 
 void WebStateDelegateBrowserAgent::OnNewWebViewCreated(web::WebState* source) {
+  if (browser_->type() == Browser::Type::kIncognito &&
+      browser_->GetSceneState().incognitoState.authenticationRequired) {
+    return;
+  }
   // Focusing a newly-created web view allows it to request auth-based API. See
   // crbug.com/369996712.
   [source->GetWebViewProxy() becomeFirstResponder];

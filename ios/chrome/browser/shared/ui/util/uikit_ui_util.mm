@@ -49,6 +49,31 @@ constexpr CGFloat kKeyboardFrameTolerance = 1.0;
 // keyboard on these layouts is >250pt tall.
 constexpr CGFloat kMinDockedLargeKeyboardHeight = 200.0;
 
+// Returns the first responder in the hierarchy of `view`, if any. Unlike
+// `GetFirstResponderSubview()`, this also returns a view controller that is
+// first responder, as a view controller's root view has it as next responder.
+UIResponder* GetFirstResponderViewOrViewController(UIView* view) {
+  if (view.isFirstResponder) {
+    return view;
+  }
+
+  UIResponder* next_responder = view.nextResponder;
+  if ([next_responder isKindOfClass:[UIViewController class]] &&
+      next_responder.isFirstResponder) {
+    return next_responder;
+  }
+
+  for (UIView* subview in view.subviews) {
+    UIResponder* first_responder =
+        GetFirstResponderViewOrViewController(subview);
+    if (first_responder) {
+      return first_responder;
+    }
+  }
+
+  return nil;
+}
+
 }  // namespace
 
 void SetA11yLabelAndUiAutomationName(
@@ -390,7 +415,8 @@ UIResponder* GetFirstResponderInWindowScene(UIWindowScene* windowScene) {
   }
 
   // First checking the key window for this window scene.
-  UIResponder* responder = GetFirstResponderSubview(windowScene.keyWindow);
+  UIResponder* responder =
+      GetFirstResponderViewOrViewController(windowScene.keyWindow);
   if (responder) {
     return responder;
   }
@@ -399,7 +425,7 @@ UIResponder* GetFirstResponderInWindowScene(UIWindowScene* windowScene) {
     if (window.keyWindow) {
       continue;
     }
-    responder = GetFirstResponderSubview(window);
+    responder = GetFirstResponderViewOrViewController(window);
     if (responder) {
       return responder;
     }

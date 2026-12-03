@@ -170,7 +170,8 @@ bool IsSplitToolbarMode(UITraitCollection* traitCollection);
 UIResponder* GetFirstResponder();
 // Returns the current first responder for `windowScene.keyWindow`. If none,
 // returns the current first responder for the first window which has one in
-// this scene, if any.
+// this scene, if any. Unlike `GetFirstResponder()`, the returned first
+// responder can also be a view controller.
 UIResponder* GetFirstResponderInWindowScene(UIWindowScene* windowScene);
 
 // Trigger a haptic vibration for various types of actions. This is a no-op for
