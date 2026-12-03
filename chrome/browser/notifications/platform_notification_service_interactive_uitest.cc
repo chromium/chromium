@@ -2,8 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/feature_list.h"
@@ -13,11 +17,14 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/synchronization/lock.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_run_loop_timeout.h"
 #include "base/test/test_timeouts.h"
+#include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_features.h"
@@ -50,18 +57,29 @@
 #include "components/permissions/permission_request_manager.h"
 #include "components/site_engagement/content/site_engagement_score.h"
 #include "components/site_engagement/content/site_engagement_service.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/persistent_notification_status.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
+#include "content/public/test/test_utils.h"
 #include "net/base/filename_util.h"
+#include "net/base/url_util.h"
+#include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/message_center/public/cpp/notification.h"
 #include "ui/strings/grit/ui_strings.h"
+#include "url/gurl.h"
+#include "url/origin.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_BACKGROUND_MODE)
 #include "components/keep_alive_registry/keep_alive_registry.h"
@@ -962,6 +980,267 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_NE(active_web_contents, original_web_contents);
   EXPECT_EQ(active_web_contents->GetVisibleURL(),
             GURL(kTestNotificationOrigin));
+}
+
+class PlatformNotificationServiceOrphanedClickTest
+    : public PlatformNotificationServiceBrowserTest {
+ public:
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    PlatformNotificationServiceBrowserTest::SetUpOnMainThread();
+  }
+
+ protected:
+  struct RecordedHeaders {
+    std::string cookie;
+    std::optional<std::string> referer;
+    std::string sec_fetch_site;
+    std::string sec_fetch_user;
+  };
+
+  struct RequestRecorder {
+    void Record(const std::string& key,
+                const net::test_server::HttpRequest& request) {
+      RecordedHeaders entry;
+      if (auto it = request.headers.find("Cookie");
+          it != request.headers.end()) {
+        entry.cookie = it->second;
+      }
+      if (auto it = request.headers.find("Referer");
+          it != request.headers.end()) {
+        entry.referer = it->second;
+      }
+      if (auto it = request.headers.find("Sec-Fetch-Site");
+          it != request.headers.end()) {
+        entry.sec_fetch_site = it->second;
+      }
+      if (auto it = request.headers.find("Sec-Fetch-User");
+          it != request.headers.end()) {
+        entry.sec_fetch_user = it->second;
+      }
+      base::AutoLock auto_lock(lock);
+      headers[key] = std::move(entry);
+    }
+
+    std::optional<RecordedHeaders> Get(const std::string& key) {
+      base::AutoLock auto_lock(lock);
+      auto it = headers.find(key);
+      if (it == headers.end()) {
+        return std::nullopt;
+      }
+      return it->second;
+    }
+
+    base::Lock lock;
+    std::map<std::string, RecordedHeaders> headers GUARDED_BY(lock);
+  };
+
+  static bool MatchesHost(const net::test_server::HttpRequest& request,
+                          std::string_view expected_host_and_port) {
+    auto it = request.headers.find("Host");
+    return it != request.headers.end() &&
+           base::EqualsCaseInsensitiveASCII(it->second, expected_host_and_port);
+  }
+
+  // Registers handlers serving `/page.html` and `/` on `origin_a`. When
+  // `redirect_target` is provided, `/` responds with a 302 redirect to it and
+  // `redirect_target`'s host and path serve a 200 OK target page.
+  // The caller must keep `recorder` alive until the server stops accepting
+  // connections (i.e., declare `EmbeddedTestServerHandle` after `server` and
+  // `recorder`).
+  static void RegisterRequestHandlers(net::EmbeddedTestServer& server,
+                                      RequestRecorder& recorder,
+                                      const GURL& origin_a,
+                                      std::optional<GURL> redirect_target) {
+    const std::string host_a = net::GetHostAndPort(origin_a);
+    const std::string redirect_host =
+        redirect_target ? net::GetHostAndPort(*redirect_target) : std::string();
+    server.RegisterRequestHandler(base::BindLambdaForTesting(
+        [&recorder, host_a, redirect_target = std::move(redirect_target),
+         redirect_host](const net::test_server::HttpRequest& request)
+            -> std::unique_ptr<net::test_server::HttpResponse> {
+          auto make_html_response = [](net::HttpStatusCode code,
+                                       std::string_view content = {}) {
+            auto response =
+                std::make_unique<net::test_server::BasicHttpResponse>();
+            response->set_code(code);
+            response->set_content_type("text/html; charset=utf-8");
+            if (!content.empty()) {
+              response->set_content(content);
+            }
+            return response;
+          };
+
+          if (request.relative_url == "/page.html" &&
+              MatchesHost(request, host_a)) {
+            return make_html_response(
+                net::HTTP_OK, "<!DOCTYPE html><body>notification page</body>");
+          }
+          if (request.relative_url == "/" && MatchesHost(request, host_a)) {
+            recorder.Record("a_root", request);
+            if (redirect_target) {
+              auto response = make_html_response(net::HTTP_FOUND);
+              response->AddCustomHeader("Location", redirect_target->spec());
+              return response;
+            }
+            return make_html_response(
+                net::HTTP_OK, "<!DOCTYPE html><body>direct page</body>");
+          }
+          if (redirect_target &&
+              request.relative_url == redirect_target->path() &&
+              MatchesHost(request, redirect_host)) {
+            recorder.Record("b_target", request);
+            return make_html_response(
+                net::HTTP_OK, "<!DOCTYPE html><body>target page</body>");
+          }
+          return nullptr;
+        }));
+  }
+
+  // Displays a non-persistent notification on `page_url`, navigates away so
+  // the originating document is no longer active, clicks the orphaned
+  // notification, and verifies the resulting fallback navigation.
+  void TriggerOrphanedNonPersistentNotificationClick(
+      const GURL& origin,
+      const GURL& page_url,
+      const GURL& expected_target_url) {
+    ASSERT_TRUE(GetDisplayedNotifications(/*is_persistent=*/false).empty());
+    NotificationPermissionContext::UpdatePermission(
+        browser()->GetProfile(), origin, CONTENT_SETTING_ALLOW);
+
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url));
+    ASSERT_EQ("ok", RunScript(R"(
+      new Promise(resolve => {
+        const n = new Notification('Sample notification');
+        n.addEventListener('show', () => resolve('ok'));
+        n.addEventListener('error', () => resolve('error'));
+      })
+    )"));
+
+    std::vector<message_center::Notification> notifications =
+        WaitForDisplayedNotifications(/*is_persistent=*/false, 1u);
+    ASSERT_EQ(1u, notifications.size());
+    const std::string notification_id = notifications[0].id();
+
+    // Navigate away so the originating document cannot handle the click event.
+    // Wait for deletion if the previous frame is pending deletion (for example
+    // when BackForwardCache is disabled) so click dispatch deterministically
+    // takes the fallback navigation path.
+    content::RenderFrameHostWrapper old_rfh(browser()
+                                                ->GetTabStripModel()
+                                                ->GetActiveWebContents()
+                                                ->GetPrimaryMainFrame());
+    ASSERT_TRUE(
+        ui_test_utils::NavigateToURL(browser(), GURL(url::kAboutBlankURL)));
+    if (!old_rfh.IsDestroyed() &&
+        old_rfh->IsInLifecycleState(
+            content::RenderFrameHost::LifecycleState::kPendingDeletion)) {
+      ASSERT_TRUE(old_rfh.WaitUntilRenderFrameDeleted());
+    }
+
+    content::TestNavigationObserver nav_observer(expected_target_url);
+    nav_observer.StartWatchingNewWebContents();
+
+    display_service_tester_->SimulateClick(
+        NotificationHandler::Type::WEB_NON_PERSISTENT, notification_id,
+        std::nullopt, std::nullopt);
+
+    nav_observer.Wait();
+    ASSERT_TRUE(nav_observer.last_navigation_succeeded());
+    EXPECT_EQ(nav_observer.last_navigation_url(), expected_target_url);
+    EXPECT_EQ(nav_observer.last_initiator_origin(),
+              url::Origin::Create(origin));
+  }
+};
+
+// Verifies that clicking an orphaned non-persistent notification whose origin
+// redirects cross-site attributes the fallback navigation to the notification's
+// origin, excluding the redirect target's SameSite=Strict cookies and sending
+// `Sec-Fetch-Site: cross-site`.
+IN_PROC_BROWSER_TEST_F(PlatformNotificationServiceOrphanedClickTest,
+                       CrossSiteRedirectExcludesSameSiteStrictCookies) {
+  RequestRecorder recorder;
+
+  net::EmbeddedTestServer server(net::EmbeddedTestServer::TYPE_HTTPS);
+  server.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+  ASSERT_TRUE(server.InitializeAndListen());
+
+  const GURL origin_a = server.GetURL("a.test", "/");
+  const GURL page_a = server.GetURL("a.test", "/page.html");
+  const GURL target_b = server.GetURL("b.test", "/target");
+
+  RegisterRequestHandlers(server, recorder, origin_a, target_b);
+  // Destroy `server_handle` before `server` and `recorder` so no request
+  // callback races with local destruction.
+  net::test_server::EmbeddedTestServerHandle server_handle =
+      server.StartAcceptingConnectionsAndReturnHandle();
+
+  Profile* profile = browser()->GetProfile();
+  ASSERT_TRUE(content::SetCookie(
+      profile, origin_a, "strict_a=1; SameSite=Strict; Path=/; Secure"));
+  ASSERT_TRUE(content::SetCookie(profile, origin_a,
+                                 "lax_a=1; SameSite=Lax; Path=/; Secure"));
+  ASSERT_TRUE(content::SetCookie(
+      profile, target_b, "strict_b=1; SameSite=Strict; Path=/; Secure"));
+  ASSERT_TRUE(content::SetCookie(profile, target_b,
+                                 "lax_b=1; SameSite=Lax; Path=/; Secure"));
+
+  ASSERT_NO_FATAL_FAILURE(TriggerOrphanedNonPersistentNotificationClick(
+      origin_a, page_a, target_b));
+
+  std::optional<RecordedHeaders> a_root = recorder.Get("a_root");
+  ASSERT_TRUE(a_root.has_value());
+  EXPECT_EQ(a_root->referer, std::nullopt);
+  EXPECT_EQ(a_root->sec_fetch_site, "same-origin");
+  EXPECT_EQ(a_root->sec_fetch_user, "?1");
+  EXPECT_THAT(a_root->cookie, testing::HasSubstr("strict_a=1"));
+  EXPECT_THAT(a_root->cookie, testing::HasSubstr("lax_a=1"));
+
+  std::optional<RecordedHeaders> b_target = recorder.Get("b_target");
+  ASSERT_TRUE(b_target.has_value());
+  EXPECT_EQ(b_target->referer, std::nullopt);
+  EXPECT_EQ(b_target->sec_fetch_site, "cross-site");
+  EXPECT_EQ(b_target->sec_fetch_user, "?1");
+  EXPECT_THAT(b_target->cookie, testing::Not(testing::HasSubstr("strict_b=1")));
+  EXPECT_THAT(b_target->cookie, testing::HasSubstr("lax_b=1"));
+}
+
+// Verifies that clicking an orphaned non-persistent notification without a
+// cross-site redirect preserves the notifying origin's SameSite=Strict cookies
+// and sends `Sec-Fetch-Site: same-origin`.
+IN_PROC_BROWSER_TEST_F(PlatformNotificationServiceOrphanedClickTest,
+                       SameOriginNavigationPreservesSameSiteStrictCookies) {
+  RequestRecorder recorder;
+
+  net::EmbeddedTestServer server(net::EmbeddedTestServer::TYPE_HTTPS);
+  server.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+  ASSERT_TRUE(server.InitializeAndListen());
+
+  const GURL origin_a = server.GetURL("a.test", "/");
+  const GURL page_a = server.GetURL("a.test", "/page.html");
+
+  RegisterRequestHandlers(server, recorder, origin_a, std::nullopt);
+  // Destroy `server_handle` before `server` and `recorder` so no request
+  // callback races with local destruction.
+  net::test_server::EmbeddedTestServerHandle server_handle =
+      server.StartAcceptingConnectionsAndReturnHandle();
+
+  Profile* profile = browser()->GetProfile();
+  ASSERT_TRUE(content::SetCookie(
+      profile, origin_a, "strict_a=1; SameSite=Strict; Path=/; Secure"));
+  ASSERT_TRUE(content::SetCookie(profile, origin_a,
+                                 "lax_a=1; SameSite=Lax; Path=/; Secure"));
+
+  ASSERT_NO_FATAL_FAILURE(TriggerOrphanedNonPersistentNotificationClick(
+      origin_a, page_a, origin_a));
+
+  std::optional<RecordedHeaders> a_root = recorder.Get("a_root");
+  ASSERT_TRUE(a_root.has_value());
+  EXPECT_EQ(a_root->referer, std::nullopt);
+  EXPECT_EQ(a_root->sec_fetch_site, "same-origin");
+  EXPECT_EQ(a_root->sec_fetch_user, "?1");
+  EXPECT_THAT(a_root->cookie, testing::HasSubstr("strict_a=1"));
+  EXPECT_THAT(a_root->cookie, testing::HasSubstr("lax_a=1"));
 }
 
 // Mac OS X exclusively uses native notifications, so the decision on whether to

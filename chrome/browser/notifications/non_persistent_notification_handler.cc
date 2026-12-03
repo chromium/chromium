@@ -30,6 +30,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "ui/base/page_transition_types.h"
+#include "url/origin.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 NonPersistentNotificationHandler::NonPersistentNotificationHandler() = default;
@@ -116,6 +117,10 @@ void NonPersistentNotificationHandler::DidDispatchClickEvent(
   // applicable to Android as non-persistent notifications are not available.
   if (!success) {
     NavigateParams params(profile, origin, ui::PAGE_TRANSITION_LINK);
+    // Attribute the fallback navigation to the notification's origin so the
+    // request and any redirects evaluate SameSite cookies and Fetch Metadata
+    // against that origin instead of treating it as browser-UI-initiated.
+    params.initiator_origin = url::Origin::Create(origin);
 
     params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
     params.window_action = NavigateParams::WindowAction::kShowWindow;
