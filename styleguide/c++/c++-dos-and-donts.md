@@ -244,16 +244,22 @@ return base::MakeRefCounted<T>(1, 2, 3);
    ```
 2. `base::WrapUnique(new Foo)` and `base::WrapUnique(new Foo())` mean something
    different if `Foo` does not have a user-defined constructor. Don't make
-   future maintainers guess whether you left off the '()' on purpose. Use
-   `std::make_unique<Foo>()` instead. If you're intentionally leaving off the
-   "()" as an optimization, please leave a comment.
+   future maintainers guess whether you left off the `()` on purpose. Use
+   `std::make_unique<Foo>()` instead, or `std::make_unique_for_overwrite` when
+   intentionally skipping zero-initialization. For arrays, prefer
+   `base::HeapArray<Foo>::Uninit(size)`.
 
    ```cpp
-   auto a = base::WrapUnique(new A); // BAD: "()" omitted intentionally?
-   auto a = std::make_unique<A>();   // GOOD
-   // "()" intentionally omitted to avoid unnecessary zero-initialization.
-   // base::WrapUnique() does the wrong thing for array pointers.
-   auto array = std::unique_ptr<A[]>(new A[size]);
+   // BAD: "()" omitted intentionally?
+   auto a = base::WrapUnique(new A);
+   // GOOD
+   auto a = std::make_unique<A>();
+   // GOOD: intentionally skips zero-initialization.
+   auto a = std::make_unique_for_overwrite<A>();
+   // GOOD: uninitialized array (tracks size).
+   auto array = base::HeapArray<A>::Uninit(size);
+   // GOOD: uninitialized array when std::unique_ptr is needed.
+   auto array = std::make_unique_for_overwrite<A[]>(size);
    ```
 
 See also [TOTW 126](https://abseil.io/tips/126).
