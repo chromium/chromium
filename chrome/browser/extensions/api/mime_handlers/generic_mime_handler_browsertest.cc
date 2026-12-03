@@ -53,6 +53,7 @@
 #include "extensions/common/manifest_handlers/mime_types_handler.h"
 #include "extensions/test/result_catcher.h"
 #include "extensions/test/test_extension_dir.h"
+#include "net/base/net_errors.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/http_request.h"
@@ -78,19 +79,22 @@ constexpr char kTestPdfPath[] = "/test.pdf";
 constexpr char kIframeHostPath[] = "/iframe_host.html";
 constexpr char kHeaderProbePdfPath[] = "/header-probe.pdf";
 constexpr char kAuthTokenHeaderName[] = "X-Auth-Token";
+constexpr char kCspHeaderName[] = "Content-Security-Policy";
 
-// A strict policy whose `default-src 'none'` fallback would block the
-// embedder document's inline styles absent the plugin-intercepted exemption.
+// A strict policy whose `default-src 'none'` would block the embedder
+// document's inline styles and `fetch()` calls if it applied to that document.
 constexpr char kStrictCspHeader[] =
     "default-src 'none'; img-src 'self'; media-src 'self'";
 
 // Serves `pdf_body` at kHeaderProbePdfPath with a mix of response headers:
 // CORS-safelisted ones (Content-Type via set_content_type, plus Cache-Control
 // and Last-Modified) that a generic handler must still see, and a
-// non-safelisted X-Auth-Token that must be filtered out. `pdf_body` is the
-// real test.pdf, so the response body is a valid document rather than an
-// ad-hoc literal (the test inspects only headers, so its exact bytes do not
-// matter, but a valid PDF keeps the fixture honest).
+// non-safelisted X-Auth-Token that must be filtered out. The response's
+// `Content-Security-Policy: sandbox` must not block the handler, and the
+// `StreamContainer` must still carry it. `pdf_body` is the real test.pdf, so
+// the response body is a valid document rather than an ad-hoc literal (the
+// test inspects only headers, so its exact bytes do not matter, but a valid
+// PDF keeps the fixture honest).
 std::unique_ptr<net::test_server::HttpResponse>
 HandlePdfWithExtraResponseHeaders(
     const std::string& pdf_body,
@@ -106,6 +110,7 @@ HandlePdfWithExtraResponseHeaders(
   response->AddCustomHeader("Cache-Control", "max-age=0");
   response->AddCustomHeader("Last-Modified", "Wed, 21 Oct 2026 07:28:00 GMT");
   response->AddCustomHeader(kAuthTokenHeaderName, "s3cr3t");
+  response->AddCustomHeader(kCspHeaderName, "sandbox");
   response->set_content(pdf_body);
   return response;
 }
@@ -202,6 +207,24 @@ class GenericMimeHandlerBrowserTest : public ExtensionApiTest {
         embedded_test_server()->GetURL(kTestPdfPath));
   }
 
+  // Loads the test extension, navigates the active tab to `url` (a resource
+  // the handler intercepts), and waits until handler.js reports success.
+  void LoadHandlerAndNavigate(const GURL& url) {
+    ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir)));
+    ResultCatcher catcher;
+    ASSERT_TRUE(NavigateToURL(GetActiveWebContents(), url));
+    ASSERT_TRUE(catcher.GetNextResult()) << catcher.message();
+  }
+
+  // Returns whether a `fetch()` of `url` from the embedder document in the
+  // active tab succeeds.
+  content::EvalJsResult CanFetchFromEmbedder(const GURL& url) {
+    return content::EvalJs(
+        GetActiveWebContents()->GetPrimaryMainFrame(),
+        content::JsReplace(
+            "fetch($1, {mode: 'no-cors'}).then(() => true, () => false)", url));
+  }
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
@@ -240,16 +263,11 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest, GetStreamInfo) {
 // and Accept-Ranges: the safelisted Content-Type / Cache-Control /
 // Last-Modified stay visible, while the custom X-Auth-Token is filtered out.
 // handler.js already asserts mimeType and the %PDF- body on this same
-// navigation, so this test covers only responseHeaders.
+// navigation, so this test covers only the response headers.
 IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
                        GetStreamInfoFiltersNonSafelistedResponseHeaders) {
-  ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir)));
-
-  ResultCatcher catcher;
-  ASSERT_TRUE(
-      NavigateToURL(GetActiveWebContents(),
-                    embedded_test_server()->GetURL(kHeaderProbePdfPath)));
-  ASSERT_TRUE(catcher.GetNextResult()) << catcher.message();
+  ASSERT_NO_FATAL_FAILURE(LoadHandlerAndNavigate(
+      embedded_test_server()->GetURL(kHeaderProbePdfPath)));
 
   content::RenderFrameHost* extension_frame = FindMimeHandlerExtensionFrame();
   ASSERT_TRUE(extension_frame);
@@ -263,6 +281,10 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
   ASSERT_TRUE(stream);
   EXPECT_TRUE(
       stream->response_head()->headers->HasHeader(kAuthTokenHeaderName));
+  // The stream head keeps the CSP `sandbox` that the embedder document does
+  // not get, because the native fallback replays this head.
+  EXPECT_EQ("sandbox", stream->response_head()->headers->GetNormalizedHeader(
+                           kCspHeaderName));
   EXPECT_EQ(kPdfMimeType, stream->response_head()->mime_type);
 
   // Whether getStreamInfo()'s responseHeaders contains `name`
@@ -310,9 +332,9 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
 }
 
 // A PDF served with a strict Content-Security-Policy must still render at
-// full size. The response's CSP applies to the synthetic embedder document;
-// if its inline styles are dropped, the handler iframe collapses to the
-// replaced-element default 300x150 instead of filling the page.
+// full size. If the synthetic embedder document's inline styles were dropped,
+// the handler iframe would collapse to the replaced-element default 300x150
+// instead of filling the page.
 IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
                        CSPDoesNotBlockEmbedderStyles) {
   // The set-header-with-file default handler serves the shared test PDF with
@@ -335,14 +357,88 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
   ASSERT_FALSE(embedder_rect.IsEmpty());
   EXPECT_EQ(embedder_rect, extension_frame->GetView()->GetViewBounds());
 
-  // Vacuity guard: the site CSP must actually be enforced on the embedder
-  // document. `default-src 'none'` makes `connect-src` fall back to 'none',
-  // so a fetch() from the embedder must be blocked.
-  EXPECT_EQ(false,
-            content::EvalJs(
-                web_contents->GetPrimaryMainFrame(),
-                content::JsReplace("fetch($1).then(() => true, () => false)",
-                                   csp_pdf_url)));
+  // The response's CSP does not apply to the embedder document. Its
+  // `default-src 'none'` would block this fetch.
+  EXPECT_EQ(true, CanFetchFromEmbedder(csp_pdf_url));
+}
+
+// The embedder document holds only UA-generated markup, and a response
+// `sandbox` on it would block the handler.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       CSPDoesNotApplyToEmbedderDocument) {
+  const GURL csp_pdf_url(embedded_test_server()->GetURL(
+      "/set-header-with-file/chrome/test/data/pdf/test.pdf"
+      "?Content-Security-Policy: sandbox; connect-src 'none'"
+      "&Content-Security-Policy-Report-Only: connect-src 'none'"));
+  ASSERT_NO_FATAL_FAILURE(LoadHandlerAndNavigate(csp_pdf_url));
+
+  // Neither policy blocks or reports the fetch. A violation event for the
+  // fetch fires before `fetch()` settles, so the list is complete here.
+  EXPECT_EQ("allowed",
+            content::EvalJs(GetActiveWebContents()->GetPrimaryMainFrame(),
+                            content::JsReplace(R"(
+      (async () => {
+        const dispositions = [];
+        document.addEventListener('securitypolicyviolation',
+                                  e => dispositions.push(e.disposition));
+        const allowed = await fetch($1).then(() => true, () => false);
+        return [allowed ? 'allowed' : 'blocked', ...new Set(dispositions)]
+            .join(' ');
+      })())",
+                                               csp_pdf_url)));
+}
+
+// The response's `frame-ancestors` still applies, so a page cannot embed a PDF
+// that forbids it.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       CSPFrameAncestorsBlocksEmbeddedHandler) {
+  const GURL csp_pdf_url(embedded_test_server()->GetURL(
+      "/set-header-with-file/chrome/test/data/pdf/test.pdf"
+      "?Content-Security-Policy: sandbox; frame-ancestors 'none'"));
+  ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII(kTestExtensionDir)));
+  ASSERT_TRUE(NavigateToURL(GetActiveWebContents(),
+                            embedded_test_server()->GetURL("/echo")));
+
+  content::TestNavigationObserver observer(csp_pdf_url);
+  observer.WatchExistingWebContents();
+  ASSERT_TRUE(
+      content::ExecJs(GetActiveWebContents(), content::JsReplace(R"(
+      const frame = document.createElement('iframe');
+      frame.src = $1;
+      document.body.appendChild(frame);)",
+                                                                 csp_pdf_url)));
+  observer.Wait();
+  EXPECT_EQ(net::ERR_BLOCKED_BY_RESPONSE, observer.last_net_error_code());
+}
+
+// `allow-bogus` is an invalid token, so the `sandbox` policy has a parse
+// error but still applies in full. It is cleared from the embedder document
+// like any other policy.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       CSPSandboxWithParseErrorDoesNotBlockHandler) {
+  ASSERT_NO_FATAL_FAILURE(LoadHandlerAndNavigate(embedded_test_server()->GetURL(
+      "/set-header-with-file/chrome/test/data/pdf/test.pdf"
+      "?Content-Security-Policy: sandbox allow-bogus")));
+}
+
+// `Clear-Site-Data: "clientHints"` stops the response's `Accept-CH` from
+// storing hints. Clearing the CSP from the embedder document must not undo
+// that.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       CSPSandboxDoesNotStoreClearedClientHints) {
+  const GURL csp_pdf_url(embedded_test_server()->GetURL(
+      "/set-header-with-file/chrome/test/data/pdf/test.pdf"
+      "?Content-Security-Policy: sandbox"
+      "&Clear-Site-Data: \"clientHints\""
+      "&Accept-CH: Sec-CH-UA-Model"));
+  ASSERT_NO_FATAL_FAILURE(LoadHandlerAndNavigate(csp_pdf_url));
+
+  // A later request to the same origin carries no stored hint.
+  ASSERT_TRUE(NavigateToURL(
+      GetActiveWebContents(),
+      embedded_test_server()->GetURL("/echoheader?Sec-CH-UA-Model")));
+  EXPECT_EQ("None", content::EvalJs(GetActiveWebContents(),
+                                    "document.body.textContent"));
 }
 
 // A blob: PDF's synthetic embedder document inherits its CSP from the

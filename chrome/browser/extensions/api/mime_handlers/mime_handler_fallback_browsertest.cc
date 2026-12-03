@@ -49,9 +49,12 @@ namespace extensions {
 namespace {
 
 constexpr char kFallbackSubDir[] = "fallback";
-// Served from `chrome/test/data/pdf/test.pdf` via the second source
-// directory mounted in `SetUpOnMainThread()`.
+// Served from `chrome/test/data/extensions/api_test/generic_mime_handler/`,
+// the first source directory mounted in `SetUpOnMainThread()`.
 constexpr char kFallbackPdfPath[] = "/test.pdf";
+// Served from `chrome/test/data/pdf/test-csp-sandbox.pdf`, the same bytes as
+// `kFallbackPdfPath`, with `Content-Security-Policy: sandbox`.
+constexpr char kCspSandboxPdfPath[] = "/test-csp-sandbox.pdf";
 constexpr char kEmbedHostPath[] = "/embed_host.html";
 constexpr char kIframeHostPath[] = "/iframe_host.html";
 constexpr char kObjectHostPath[] = "/object_host.html";
@@ -132,6 +135,28 @@ class MimeHandlerFallbackBrowserTest : public ExtensionApiTest {
     return Extension::GetBaseURLFromExtensionId(handler_extension_id_).spec();
   }
 
+  // Loads `path` at top level with the auto-aborting 3p handler and checks
+  // that the built-in PDF viewer takes over without fetching the document
+  // again.
+  void ExpectAbortAndFallbackToPdfViewer(const char* path) {
+    ASSERT_NO_FATAL_FAILURE(LoadThirdPartyHandler());
+    content::WebContents* web_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    const GURL pdf_url = embedded_test_server()->GetURL(path);
+
+    auto pdf_extension_observer = MakePdfExtensionObserver();
+
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), pdf_url));
+    ASSERT_FALSE(web_contents->GetPrimaryMainFrame()->IsErrorDocument());
+    pdf_extension_observer->WaitForNavigationFinished();
+
+    EXPECT_TRUE(pdf_extension_test_util::GetOnlyPdfExtensionHost(web_contents))
+        << "Generic handler aborted but built-in PDF viewer never loaded.";
+
+    EXPECT_EQ(1, pdf_request_count());
+    EXPECT_EQ(pdf_url, web_contents->GetLastCommittedURL());
+  }
+
   // Builds a `TestNavigationObserver` waiting for the built-in PDF
   // extension's index document to commit.
   std::unique_ptr<content::TestNavigationObserver> MakePdfExtensionObserver() {
@@ -197,7 +222,8 @@ class MimeHandlerFallbackBrowserTest : public ExtensionApiTest {
  private:
   // Runs on the test server's IO thread.
   void CountPdfRequest(const net::test_server::HttpRequest& request) {
-    if (request.GetURL().path() == kFallbackPdfPath) {
+    const std::string path(request.GetURL().path());
+    if (path == kFallbackPdfPath || path == kCspSandboxPdfPath) {
       base::AutoLock lock(pdf_request_count_lock_);
       ++pdf_request_count_;
       pdf_requests_.emplace_back(request.method_string, request.content);
@@ -224,21 +250,14 @@ class MimeHandlerFallbackBrowserTest : public ExtensionApiTest {
 // initial load and none for the fallback.
 IN_PROC_BROWSER_TEST_F(MimeHandlerFallbackBrowserTest,
                        AbortAndFallbackSwapsToPdfViewerForTopLevelEmbedder) {
-  ASSERT_NO_FATAL_FAILURE(LoadThirdPartyHandler());
-  content::WebContents* web_contents =
-      browser()->GetTabStripModel()->GetActiveWebContents();
-  const GURL pdf_url = embedded_test_server()->GetURL(kFallbackPdfPath);
+  ExpectAbortAndFallbackToPdfViewer(kFallbackPdfPath);
+}
 
-  auto pdf_extension_observer = MakePdfExtensionObserver();
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), pdf_url));
-  pdf_extension_observer->WaitForNavigationFinished();
-
-  EXPECT_TRUE(pdf_extension_test_util::GetOnlyPdfExtensionHost(web_contents))
-      << "Generic handler aborted but built-in PDF viewer never loaded.";
-
-  EXPECT_EQ(1, pdf_request_count());
-  EXPECT_EQ(pdf_url, web_contents->GetLastCommittedURL());
+// A response CSP `sandbox` blocks neither the handler nor the built-in viewer
+// that loads from the cached response.
+IN_PROC_BROWSER_TEST_F(MimeHandlerFallbackBrowserTest,
+                       AbortAndFallbackSwapsToPdfViewerUnderCspSandbox) {
+  ExpectAbortAndFallbackToPdfViewer(kCspSandboxPdfPath);
 }
 
 // `MimeHandlerStreamManager` calls `LoadURLWithParams()` with
