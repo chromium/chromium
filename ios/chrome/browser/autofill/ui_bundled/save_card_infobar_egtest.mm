@@ -863,7 +863,7 @@ void FillAndSubmitXframeCreditCardForm() {
   [[EarlGrey
       selectElementWithMatcher:
           grey_accessibilityValue(l10n_util::GetNSString(
-              IDS_AUTOFILL_SAVE_CARD_PROMPT_UPLOAD_EXPLANATION_SECURITY))]
+              IDS_AUTOFILL_SAVE_CARD_PROMPT_UPLOAD_TO_WALLET_EXPLANATION_SECURITY))]
       assertWithMatcher:grey_sufficientlyVisible()];
 #endif
 
