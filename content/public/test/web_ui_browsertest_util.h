@@ -10,7 +10,9 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "base/types/optional_ref.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/web_ui_controller_factory.h"
 #include "content/public/browser/webui_config.h"
@@ -22,6 +24,12 @@ namespace content {
 struct TestUntrustedDataSourceHeaders {
   TestUntrustedDataSourceHeaders();
   TestUntrustedDataSourceHeaders(const TestUntrustedDataSourceHeaders& other);
+  TestUntrustedDataSourceHeaders(
+      TestUntrustedDataSourceHeaders&& other) noexcept;
+  TestUntrustedDataSourceHeaders& operator=(
+      const TestUntrustedDataSourceHeaders& other);
+  TestUntrustedDataSourceHeaders& operator=(
+      TestUntrustedDataSourceHeaders&& other) noexcept;
   ~TestUntrustedDataSourceHeaders();
 
   std::optional<std::string> child_src = std::nullopt;
@@ -39,11 +47,12 @@ struct TestUntrustedDataSourceHeaders {
 // Adds a DataSource for chrome-untrusted://|host| URLs.
 void AddUntrustedDataSource(
     BrowserContext* browser_context,
-    const std::string& host,
-    std::optional<TestUntrustedDataSourceHeaders> headers = std::nullopt);
+    std::string_view host,
+    base::optional_ref<const TestUntrustedDataSourceHeaders> headers =
+        std::nullopt);
 
 // Returns chrome-untrusted://|host_and_path| as a GURL.
-GURL GetChromeUntrustedUIURL(const std::string& host_and_path);
+GURL GetChromeUntrustedUIURL(std::string_view host_and_path);
 
 class TestWebUIConfig : public content::WebUIConfig {
  public:
@@ -87,7 +96,7 @@ class TestWebUIControllerFactory : public WebUIControllerFactory {
   bool UseWebUIForURL(BrowserContext* browser_context,
                       const GURL& url) override;
 
-  void SetSupportedScheme(const std::string& scheme);
+  void SetSupportedScheme(std::string scheme);
 
  private:
   bool disable_xfo_ = false;
