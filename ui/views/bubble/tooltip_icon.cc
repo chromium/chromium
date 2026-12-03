@@ -42,6 +42,7 @@ TooltipIcon::TooltipIcon(const std::u16string& tooltip, int tooltip_icon_size)
   // acts as a static text label.
   GetViewAccessibility().SetRole(ax::mojom::Role::kTooltip);
   GetViewAccessibility().SetName(tooltip_);
+  SetDrawAsHovered(false);
 }
 
 TooltipIcon::~TooltipIcon() {
@@ -99,11 +100,6 @@ void TooltipIcon::OnGestureEvent(ui::GestureEvent* event) {
     ShowBubble();
     event->SetHandled();
   }
-}
-
-void TooltipIcon::OnThemeChanged() {
-  ImageView::OnThemeChanged();
-  SetDrawAsHovered(false);
 }
 
 void TooltipIcon::MouseMovedOutOfHost() {
