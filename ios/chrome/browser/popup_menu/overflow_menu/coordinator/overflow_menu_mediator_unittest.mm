@@ -96,6 +96,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_opener.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
+#import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
@@ -152,6 +153,44 @@ using user_prefs::PrefRegistrySyncable;
 
 @interface OverflowMenuMediator (Testing)
 - (void)startAskGemini;
+@end
+
+// Test view controller that records trait change registrations and
+// unregistrations while forwarding to UIKit.
+@interface TraitTrackingViewController : UIViewController
+@property(nonatomic, readonly)
+    NSMutableArray<id<UITraitChangeRegistration>>* activeRegistrations;
+@property(nonatomic, assign) NSInteger registerCount;
+@property(nonatomic, assign) NSInteger unregisterCount;
+@end
+
+@implementation TraitTrackingViewController
+
+- (instancetype)init {
+  self = [super init];
+  if (self) {
+    _activeRegistrations = [[NSMutableArray alloc] init];
+  }
+  return self;
+}
+
+- (id<UITraitChangeRegistration>)registerForTraitChanges:
+                                     (NSArray<UITrait>*)traits
+                                              withTarget:(id)target
+                                                  action:(SEL)action {
+  id<UITraitChangeRegistration> registration =
+      [super registerForTraitChanges:traits withTarget:target action:action];
+  [_activeRegistrations addObject:registration];
+  _registerCount++;
+  return registration;
+}
+
+- (void)unregisterForTraitChanges:(id<UITraitChangeRegistration>)registration {
+  [super unregisterForTraitChanges:registration];
+  [_activeRegistrations removeObject:registration];
+  _unregisterCount++;
+}
+
 @end
 
 namespace {
@@ -482,6 +521,16 @@ class OverflowMenuMediatorTest : public PlatformTest {
       }
     }
     return NO;
+  }
+
+  OverflowMenuFooter* GetFooter(NSString* accessibility_identifier) {
+    for (OverflowMenuActionGroup* group in mediator_.model.actionGroups) {
+      if ([group.footer.accessibilityIdentifier
+              isEqualToString:accessibility_identifier]) {
+        return group.footer;
+      }
+    }
+    return nil;
   }
 
   OverflowMenuDestination* GetDestination(NSString* accessibility_identifier) {
@@ -2005,4 +2054,165 @@ TEST_F(OverflowMenuMediatorTest, TestReloadAndStopDisabledWhenActorControlled) {
 
   actor_tab_helper->SetControlState(actor::ActorControlState::kInactive);
   EXPECT_TRUE(reload_action.enabled);
+}
+
+// Tests that the Enterprise managed footer does not retain the mediator and
+// its handler is a no-op both after `-disconnect` and after deallocation.
+TEST_F(OverflowMenuMediatorTest, TestEnterpriseFooterDisconnectAndDealloc) {
+  FakeSystemIdentity* fake_system_identity =
+      [FakeSystemIdentity fakeManagedIdentity];
+  TestProfileIOS* managed_profile =
+      AddManagedProfileWithBuilder(profile_manager_, fake_system_identity);
+  AuthenticationService* authentication_service =
+      AuthenticationServiceFactory::GetForProfile(managed_profile);
+  ASSERT_TRUE(authentication_service->HasPrimaryIdentityManaged());
+
+  id mock_scene_handler = OCMStrictProtocolMock(@protocol(SceneCommands));
+  id mock_popup_menu_handler =
+      OCMStrictProtocolMock(@protocol(PopupMenuCommands));
+
+  __weak OverflowMenuMediator* weak_mediator = nil;
+  OverflowMenuFooter* footer = nil;
+  @autoreleasepool {
+    CreateMediator(/*incognito=*/NO);
+    weak_mediator = mediator_;
+    mediator_.authenticationService = authentication_service;
+    mediator_.sceneHandler = mock_scene_handler;
+    mediator_.popupMenuHandler = mock_popup_menu_handler;
+    mediator_.model = model_;
+
+    footer = GetFooter(kTextMenuEnterpriseInfo);
+    ASSERT_NE(nil, footer);
+
+    [mediator_ disconnect];
+    footer.handler();
+    mediator_ = nil;
+  }
+  EXPECT_EQ(nil, weak_mediator);
+
+  footer.handler();
+  [mock_scene_handler verify];
+  [mock_popup_menu_handler verify];
+}
+
+// Tests that the Family Link managed footer does not retain the mediator and
+// its handler is a no-op both after `-disconnect` and after deallocation.
+TEST_F(OverflowMenuMediatorTest, TestFamilyLinkFooterDisconnectAndDealloc) {
+  SignInPrimaryAccountWithSupervisionStatus(/*is_supervised=*/true);
+  SetUpActiveWebState();
+
+  id mock_scene_handler = OCMStrictProtocolMock(@protocol(SceneCommands));
+  id mock_popup_menu_handler =
+      OCMStrictProtocolMock(@protocol(PopupMenuCommands));
+
+  __weak OverflowMenuMediator* weak_mediator = nil;
+  OverflowMenuFooter* footer = nil;
+  @autoreleasepool {
+    CreateMediator(/*incognito=*/NO);
+    weak_mediator = mediator_;
+    mediator_.webStateList = browser_->GetWebStateList();
+    mediator_.sceneHandler = mock_scene_handler;
+    mediator_.popupMenuHandler = mock_popup_menu_handler;
+    mediator_.model = model_;
+
+    footer = GetFooter(kTextMenuFamilyLinkInfo);
+    ASSERT_NE(nil, footer);
+
+    [mediator_ disconnect];
+    footer.handler();
+    mediator_ = nil;
+  }
+  EXPECT_EQ(nil, weak_mediator);
+
+  footer.handler();
+  [mock_scene_handler verify];
+  [mock_popup_menu_handler verify];
+}
+
+// Tests that invoking the Reload action handler after `-disconnect` is a no-op
+// and does not crash.
+TEST_F(OverflowMenuMediatorTest, TestReloadHandlerAfterDisconnectDoesNotCrash) {
+  SetUpActiveWebState();
+  WebNavigationBrowserAgent::CreateForBrowser(browser_.get());
+
+  // Force compact width so the reload action appears in the overflow menu.
+  baseViewController_.traitOverrides.horizontalSizeClass =
+      UIUserInterfaceSizeClassCompact;
+  baseViewController_.traitOverrides.verticalSizeClass =
+      UIUserInterfaceSizeClassRegular;
+
+  web_state_->SetLoading(false);
+  CreateMediator(/*incognito=*/NO);
+  id mock_popup_menu_handler =
+      OCMStrictProtocolMock(@protocol(PopupMenuCommands));
+  mediator_.popupMenuHandler = mock_popup_menu_handler;
+  mediator_.webStateList = browser_->GetWebStateList();
+  mediator_.navigationAgent =
+      WebNavigationBrowserAgent::FromBrowser(browser_.get());
+  mediator_.model = model_;
+
+  OverflowMenuAction* reload_action = GetAction(kToolsMenuReload);
+  ASSERT_NE(nil, reload_action);
+
+  [mediator_ disconnect];
+
+  reload_action.handler();
+  [mock_popup_menu_handler verify];
+}
+
+// Tests that trait change registrations are unregistered on
+// `baseViewController` reassignment and `-disconnect`, and that `-disconnect`
+// clears C++ service pointers while preserving `baseViewController` and command
+// handlers read after `-dismissMenu`.
+TEST_F(OverflowMenuMediatorTest, TestDisconnectCleanup) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{kChromeNextIa, kOverflowMenuNTPRefactor,
+                            kOverflowMenuHomeCustomizationEntrypoint},
+      /*disabled_features=*/{});
+
+  TraitTrackingViewController* first_vc =
+      [[TraitTrackingViewController alloc] init];
+  TraitTrackingViewController* second_vc =
+      [[TraitTrackingViewController alloc] init];
+  image_fetcher::MockImageFetcher mock_image_fetcher;
+  id mock_scene_handler = OCMProtocolMock(@protocol(SceneCommands));
+
+  CreateMediator(/*incognito=*/NO);
+  mediator_.backgroundCustomizationService =
+      HomeBackgroundCustomizationServiceFactory::GetForProfile(
+          personal_profile_);
+  mediator_.userUploadedImageManager =
+      UserUploadedImageManagerFactory::GetForProfile(personal_profile_);
+  mediator_.imageFetcher = &mock_image_fetcher;
+  mediator_.sceneHandler = mock_scene_handler;
+
+  ASSERT_NE(nullptr, mediator_.backgroundCustomizationService);
+  ASSERT_NE(nullptr, mediator_.userUploadedImageManager);
+  ASSERT_NE(nullptr, mediator_.imageFetcher);
+  ASSERT_NE(nullptr, mediator_.identityAvatarProvider);
+
+  mediator_.baseViewController = first_vc;
+  EXPECT_EQ(1, first_vc.registerCount);
+  EXPECT_EQ(1u, first_vc.activeRegistrations.count);
+
+  mediator_.baseViewController = second_vc;
+  EXPECT_EQ(1, first_vc.unregisterCount);
+  EXPECT_EQ(0u, first_vc.activeRegistrations.count);
+  EXPECT_EQ(1, second_vc.registerCount);
+  EXPECT_EQ(1u, second_vc.activeRegistrations.count);
+
+  [mediator_ disconnect];
+  EXPECT_EQ(1, second_vc.unregisterCount);
+  EXPECT_EQ(0u, second_vc.activeRegistrations.count);
+  EXPECT_EQ(nullptr, mediator_.backgroundCustomizationService);
+  EXPECT_EQ(nullptr, mediator_.userUploadedImageManager);
+  EXPECT_EQ(nullptr, mediator_.imageFetcher);
+  EXPECT_EQ(nullptr, mediator_.identityAvatarProvider);
+  EXPECT_EQ(second_vc, mediator_.baseViewController);
+  EXPECT_EQ(mock_scene_handler, mediator_.sceneHandler);
+
+  // Calling `-disconnect` again does not unregister twice.
+  [mediator_ disconnect];
+  EXPECT_EQ(1, second_vc.unregisterCount);
 }
