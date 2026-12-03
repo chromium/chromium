@@ -104,6 +104,7 @@ class DomainReliabilityUploaderImpl : public DomainReliabilityUploader,
               "addresses the browser tried to connect to, error(s) "
               "encountered loading the resource, and other connection details."
             destination: GOOGLE_OWNED_SERVICE
+            legacy_api_url: "https://beacons.gcp.gvt2.com/domainreliability/upload"
           }
           policy {
             cookies_allowed: NO
