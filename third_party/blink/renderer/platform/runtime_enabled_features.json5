@@ -5808,6 +5808,12 @@
       status: "stable",
     },
     {
+      // Stops score line breaking and clears cached lines when leading floats
+      // remain unconsumed or cannot be preserved across lines.
+      name: "ScoreLineBreakerUnconsumedLeadingFloats",
+      status: "stable",
+    },
+    {
       // https://github.com/w3c/window-management/issues/149
       name: "ScreenDetailedHdrHeadroom",
       status: "experimental",

@@ -64,7 +64,8 @@ class LineBreakStrategy {
                     const InlineNode& node,
                     const ComputedStyle& block_style,
                     const InlineBreakToken* break_token,
-                    const ColumnSpannerPath* column_spanner_path) {
+                    const ColumnSpannerPath* column_spanner_path)
+      : context_(context) {
     if (!column_spanner_path) {
       const TextWrapStyle text_wrap = block_style.GetTextWrapStyle();
       if (text_wrap == TextWrapStyle::kBalance) [[unlikely]] {
@@ -94,8 +95,31 @@ class LineBreakStrategy {
 #endif  // EXPENSIVE_DCHECKS_ARE_ON()
   }
 
+  ~LineBreakStrategy() {
+    if (did_prepare_ && RuntimeEnabledFeatures::
+                            ScoreLineBreakerUnconsumedLeadingFloatsEnabled())
+        [[unlikely]] {
+      ResetPrepared();
+    }
+  }
+
   bool NeedsToPrepare() const {
     return initiate_balancing_ || use_score_line_break_;
+  }
+
+  bool DidPrepare() const { return did_prepare_; }
+
+  void ResetPrepared() {
+    if (!did_prepare_) {
+      return;
+    }
+    did_prepare_ = false;
+    if (score_line_break_context_) {
+      score_line_break_context_->Reset();
+    }
+    if (initiate_balancing_) {
+      context_->SetBalancedAvailableWidth(std::nullopt);
+    }
   }
 
   void Prepare(InlineChildLayoutContext* context,
@@ -106,6 +130,7 @@ class LineBreakStrategy {
                const LeadingFloats& leading_floats,
                const InlineBreakToken* break_token,
                ExclusionSpace* exclusion_space) {
+    did_prepare_ = true;
     if (initiate_balancing_) {
       Balance(context, node, space, opportunities, line_opportunity,
               leading_floats, break_token, exclusion_space);
@@ -131,6 +156,7 @@ class LineBreakStrategy {
   }
 
   void DidCreateLine(bool is_end_paragraph) {
+    did_prepare_ = false;
     if (score_line_break_context_) [[unlikely]] {
       score_line_break_context_->DidCreateLine(is_end_paragraph);
     }
@@ -217,8 +243,10 @@ class LineBreakStrategy {
     }
   }
 
+  InlineChildLayoutContext* context_ = nullptr;
   bool initiate_balancing_ = false;
   bool use_score_line_break_ = false;
+  bool did_prepare_ = false;
   ScoreLineBreakContext* score_line_break_context_ = nullptr;
 };
 
@@ -1219,6 +1247,30 @@ const LayoutResult* InlineLayoutAlgorithm::Layout() {
     container_builder_.Reset();
     container_builder_.SetExclusionSpace(initial_exclusion_space);
     is_line_created = false;
+    if (line_break_strategy.DidPrepare() &&
+        RuntimeEnabledFeatures::
+            ScoreLineBreakerUnconsumedLeadingFloatsEnabled()) [[unlikely]] {
+      // A previous opportunity failed; rollback prepared line-break state so
+      // the next opportunity can prepare cleanly.
+      line_break_strategy.ResetPrepared();
+    }
+    if (ScoreLineBreakContext* score_context =
+            context_->GetScoreLineBreakContext();
+        score_context && !score_context->GetLineInfoList().IsEmpty()) {
+      const bool has_mismatched_start =
+          break_token
+              ? score_context->GetLineInfoList().Front().Start() !=
+                    break_token->Start()
+              : !score_context->GetLineInfoList().Front().Start().IsZero();
+      if ((!leading_floats.Empty() || opportunities_index > 0 ||
+           has_mismatched_start) &&
+          RuntimeEnabledFeatures::
+              ScoreLineBreakerUnconsumedLeadingFloatsEnabled()) [[unlikely]] {
+        // Cached lines were computed before these leading floats were
+        // positioned (or for a previous opportunity/pass) and cannot be reused.
+        score_context->GetLineInfoList().Clear();
+      }
+    }
 
     LineLayoutOpportunity line_opportunity =
         opportunity.ComputeLineLayoutOpportunity(constraint_space,
