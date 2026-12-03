@@ -49,3 +49,21 @@ bundle_data("bookmark_parser") {
   public_deps = [ ":strip_comments" ]
   outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "ios_bookmark_parser_unittest.mm" ]
+  deps = [
+    ":ios",
+    "//base",
+    "//base/test:test_support",
+    "//components/user_data_importer/common",
+    "//components/user_data_importer/utility:bookmarks",
+    "//ios/web/public/test",
+    "//net",
+    "//net:test_support",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//url",
+  ]
+}

@@ -642,6 +642,7 @@ test("components_unittests") {
       "//components/signin/public/identity_manager/objc:unit_tests",
       "//components/translate/ios/browser:unit_tests",
       "//components/ukm/ios:unit_tests",
+      "//components/user_data_importer/ios:unit_tests",
       "//components/web_distiller/ios:unit_tests",
       "//components/webauthn/ios:unit_tests",
     ]
@@ -1037,6 +1038,7 @@ test("components_unittests") {
       "//components/signin/public/identity_manager/objc:unit_tests",
       "//components/translate/ios/browser:unit_tests",
       "//components/ukm/ios:unit_tests",
+      "//components/user_data_importer/ios:unit_tests",
       "//components/user_data_importer/utility:unit_tests",
       "//components/web_distiller/ios:unit_tests",
       "//components/webauthn/ios:unit_tests",

@@ -22,26 +22,59 @@
 #import "ios/web/public/thread/web_thread.h"
 #import "url/gurl.h"
 
+// Rule list blocking all network requests while allowing local `file://` loads.
+NSString* const kBlockNetworkRuleListIdentifier =
+    @"IOSBookmarkParserBlockNetwork";
+constexpr char kBlockNetworkRuleListJson[] = R"json([
+  {
+    "trigger": {"url-filter": ".*"},
+    "action": {"type": "block"}
+  },
+  {
+    "trigger": {"url-filter": "^file://"},
+    "action": {"type": "ignore-previous-rules"}
+  }
+])json";
+
 // Object that conforms to WKNavigationDelegate and runs a provided OnceClosure
 // the first time a webView:didFinishNavigation: message is received.
 @interface LocalNavigationForwarder : NSObject <WKNavigationDelegate> {
+  NSURL* _allowedURL;
   base::OnceClosure _triggerOnLoad;
 }
 
-// Initializes the forwarder and configures it to run the given `closure`.
-- (instancetype)initWithClosure:(base::OnceClosure)closure;
+// Initializes the forwarder to allow a single main-frame load of `allowedURL`
+// and run `closure` when it finishes.
+- (instancetype)initWithAllowedURL:(NSURL*)allowedURL
+                           closure:(base::OnceClosure)closure;
 
 @end
 
 @implementation LocalNavigationForwarder
 #pragma mark - WKNavigationDelegate
 
-- (instancetype)initWithClosure:(base::OnceClosure)closure {
+- (instancetype)initWithAllowedURL:(NSURL*)allowedURL
+                           closure:(base::OnceClosure)closure {
   self = [super init];
   if (self) {
+    _allowedURL = allowedURL.URLByResolvingSymlinksInPath;
     _triggerOnLoad = std::move(closure);
   }
   return self;
+}
+
+- (void)webView:(WKWebView*)webView
+    decidePolicyForNavigationAction:(WKNavigationAction*)navigationAction
+                    decisionHandler:
+                        (void (^)(WKNavigationActionPolicy))decisionHandler {
+  NSURL* url = navigationAction.request.URL.URLByResolvingSymlinksInPath;
+  if (navigationAction.targetFrame.isMainFrame && url.isFileURL &&
+      [url isEqual:_allowedURL]) {
+    _allowedURL = nil;
+    decisionHandler(WKNavigationActionPolicyAllow);
+    return;
+  }
+  decisionHandler(WKNavigationActionPolicyCancel);
 }
 
 - (void)webView:(WKWebView*)webView
@@ -198,9 +231,11 @@ BookmarkParser::BookmarkParsingResult TranslateJSResult(base::Value value) {
 class WebViewRunner {
  public:
   WebViewRunner() {
-    web_view_ =
-        [[WKWebView alloc] initWithFrame:CGRectZero
-                           configuration:[[WKWebViewConfiguration alloc] init]];
+    WKWebViewConfiguration* config = [[WKWebViewConfiguration alloc] init];
+    config.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
+    config.defaultWebpagePreferences.allowsContentJavaScript = NO;
+    web_view_ = [[WKWebView alloc] initWithFrame:CGRectZero
+                                   configuration:config];
   }
 
   ~WebViewRunner() { web_view_.navigationDelegate = nil; }
@@ -210,6 +245,18 @@ class WebViewRunner {
   void LoadAndParse(base::FilePath file,
                     std::string script,
                     JSONOrErrorCallback callback) {
+    if (!rule_list_) {
+      auto completion_handler = base::CallbackToBlock(base::BindOnce(
+          &WebViewRunner::OnRuleListCompiled, weak_factory_.GetWeakPtr(),
+          std::move(file), std::move(script), std::move(callback)));
+      [WKContentRuleListStore.defaultStore
+          compileContentRuleListForIdentifier:kBlockNetworkRuleListIdentifier
+                       encodedContentRuleList:base::SysUTF8ToNSString(
+                                                  kBlockNetworkRuleListJson)
+                            completionHandler:completion_handler];
+      return;
+    }
+
     NSURL* url = base::apple::FilePathToNSURL(file);
     NSMutableURLRequest* request = [NSMutableURLRequest requestWithURL:url];
     [request addValue:@"text/html; charset=utf-8"
@@ -220,8 +267,9 @@ class WebViewRunner {
     base::OnceClosure on_load = base::BindOnce(
         &WebViewRunner::TriggerParseInJS, weak_factory_.GetWeakPtr(),
         std::move(script), std::move(callback));
-    forwarder_ =
-        [[LocalNavigationForwarder alloc] initWithClosure:std::move(on_load)];
+    forwarder_ = [[LocalNavigationForwarder alloc]
+        initWithAllowedURL:url
+                   closure:std::move(on_load)];
     web_view_.navigationDelegate = forwarder_;
 
     // Passing `url` as the second parameter prevents any resources other than
@@ -231,6 +279,21 @@ class WebViewRunner {
   }
 
  private:
+  void OnRuleListCompiled(base::FilePath file,
+                          std::string script,
+                          JSONOrErrorCallback callback,
+                          WKContentRuleList* rule_list,
+                          NSError* error) {
+    if (error || !rule_list) {
+      std::move(callback).Run(std::string(), error);
+      return;
+    }
+    rule_list_ = rule_list;
+    [web_view_.configuration.userContentController
+        addContentRuleList:rule_list_];
+    LoadAndParse(std::move(file), std::move(script), std::move(callback));
+  }
+
   // Executes the given `script` in `web_view_`. Should be run only once the
   // target file has finished loading in `web_view_`.
   void TriggerParseInJS(std::string script, JSONOrErrorCallback callback) {
@@ -256,6 +319,7 @@ class WebViewRunner {
   }
 
   WKWebView* web_view_;
+  WKContentRuleList* rule_list_ = nil;
   LocalNavigationForwarder* forwarder_;
   base::WeakPtrFactory<WebViewRunner> weak_factory_{this};
 };
