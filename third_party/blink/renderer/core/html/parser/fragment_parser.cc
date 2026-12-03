@@ -52,6 +52,7 @@ DocumentFragment* ParseHTMLFragmentInternal(
     ParserContentPolicy parser_content_policy,
     FragmentParserConfig::ParseDeclarativeShadowRoots parse_declarative_shadows,
     FragmentParserConfig::ForceHtml force_html,
+    FragmentParserConfig::AllowFastPath allow_fast_path,
     CustomElementRegistry* registry,
     ExceptionState& exception_state,
     StreamingSanitizer* sanitizer) {
@@ -92,6 +93,7 @@ DocumentFragment* ParseHTMLFragmentInternal(
     }
     const bool parsed_fast_path =
         !sanitizer &&
+        allow_fast_path == FragmentParserConfig::AllowFastPath::kAllow &&
         TryParsingHTMLFragment(markup, document, *fragment, *context_element,
                                parser_content_policy, parser_behavior,
                                &log_tag_stats);
@@ -273,8 +275,9 @@ DocumentFragment* ParseHTMLFragment(const String& markup,
 
   DocumentFragment* fragment = ParseHTMLFragmentInternal(
       markup, config.context_element, content_policy,
-      config.parse_declarative_shadows, config.force_html, config.registry,
-      exception_state, streaming_sanitizer);
+      config.parse_declarative_shadows, config.force_html,
+      config.allow_fast_path, config.registry, exception_state,
+      streaming_sanitizer);
 
   if (exception_state.HadException()) {
     return nullptr;
@@ -300,6 +303,7 @@ DocumentFragment* CreateContextualFragment(const String& html,
   DocumentFragment* fragment = blink::ParseHTMLFragment(
       html,
       {
+          .allow_fast_path = FragmentParserConfig::AllowFastPath::kDisallow,
           .interface_name = trusted_types_names::kRange,
           .property_name = trusted_types_names::kCreateContextualFragment,
           .context_element = element,

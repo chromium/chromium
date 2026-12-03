@@ -39,6 +39,10 @@ class CORE_EXPORT FragmentParserConfig {
     kDontForce = 0,
     kForce = 1,
   };
+  enum class AllowFastPath {
+    kAllow = 0,
+    kDisallow = 1,
+  };
 
   static FragmentParserConfig ForContainer(ContainerNode* context,
                                            Sanitizer::Mode mode);
@@ -47,6 +51,7 @@ class CORE_EXPORT FragmentParserConfig {
   ParseDeclarativeShadowRoots parse_declarative_shadows =
       ParseDeclarativeShadowRoots::kDontParse;
   ForceHtml force_html = ForceHtml::kDontForce;
+  AllowFastPath allow_fast_path = AllowFastPath::kAllow;
   AtomicString interface_name = g_empty_atom;
   AtomicString property_name = g_empty_atom;
   Element* context_element = nullptr;
