@@ -103,6 +103,10 @@ class WebAppLaunchDialogDelegate : public WebAppModalDialogDelegate {
     dialog_model()->host()->Close();
   }
 
+  base::WeakPtr<WebAppModalDialogDelegate> GetWeakPtr() override {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
   base::WeakPtr<WebAppLaunchDialogDelegate> AsWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
   }
@@ -173,12 +177,18 @@ void ShowWebInstallAppLaunchDialog(
   views::Widget* launch_dialog_widget =
       constrained_window::ShowWebModalDialogViews(dialog.release(),
                                                   web_contents);
+  if (!delegate_weak_ptr) {
+    return;
+  }
   if (IsWidgetCurrentSizeSmallerThanPreferredSize(launch_dialog_widget,
                                                   kLaunchMaxShrinkage)) {
     delegate_weak_ptr->CloseDialogAsIgnored();
     return;
   }
   delegate_weak_ptr->OnWidgetShownStartTracking(launch_dialog_widget);
+  if (!delegate_weak_ptr) {
+    return;
+  }
 
   InstallDialogTestResponse auto_response =
       GetPwaInstallationDialogAutoResponseForTesting();  // IN-TEST

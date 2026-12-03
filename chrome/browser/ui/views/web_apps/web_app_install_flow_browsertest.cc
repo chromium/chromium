@@ -7,10 +7,12 @@
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/to_string.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
@@ -35,8 +37,16 @@
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/constrained_window/constrained_window_views.h"
+#include "components/web_modal/web_contents_modal_dialog_manager.h"
+#include "components/webapps/browser/install_result_code.h"
+#include "components/webapps/browser/installable/ml_install_result_reporter.h"
+#include "content/public/browser/visibility.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/dialog_model.h"
+#include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
@@ -354,6 +364,130 @@ IN_PROC_BROWSER_TEST_F(WebAppInstallFlowBrowserTest,
       histogram_tester.GetAllSamples("WebApp.InstallFlow.DropOffStep"),
       base::BucketsAre(base::Bucket(InstallDialogStep::kSuccessful, 1)));
   EXPECT_EQ(1, action_tester.GetActionCount("WebAppSimpleDialogClosed"));
+}
+
+// Verifies that synchronous `OnVisibilityChanged(OCCLUDED)` notifications
+// triggered while `Widget::Show()` is on the call stack defer dialog closure
+// safely instead of re-entrantly destroying the modal dialog manager or
+// delegate during `Show()`.
+IN_PROC_BROWSER_TEST_F(WebAppInstallFlowBrowserTest,
+                       OccludedDuringShowClosesDialogSafely) {
+  const GURL app_url =
+      embedded_https_test_server().GetURL("/banners/manifest_test_page.html");
+  ASSERT_TRUE(NavigateAndAwaitInstallabilityCheck(browser(), app_url));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return page_actions::PageActionTestAccessor(browser(), kActionInstallPwa)
+        .GetVisible();
+  }));
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_NE(web_contents, nullptr);
+  ASSERT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
+
+  base::WeakPtr<views::Widget> dialog_widget;
+  bool occluded_during_show = false;
+  views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+  observer.set_shown_callback(
+      base::BindLambdaForTesting([&](views::Widget* widget) {
+        if (widget->GetName() == "WebAppInstallFlowDialog") {
+          dialog_widget = widget->GetWeakPtr();
+          occluded_during_show = true;
+          web_contents->WasOccluded();
+          EXPECT_EQ(web_contents->GetVisibility(),
+                    content::Visibility::OCCLUDED);
+          EXPECT_FALSE(widget->IsClosed());
+        }
+      }));
+
+  base::HistogramTester histograms;
+  base::test::TestFuture<const webapps::AppId&, webapps::InstallResultCode>
+      install_future;
+  web_app::SetInstalledCallbackForTesting(install_future.GetCallback());
+
+  chrome::ExecuteCommand(browser(), IDC_INSTALL_PWA);
+
+  ASSERT_TRUE(install_future.Wait());
+  EXPECT_TRUE(occluded_during_show);
+  EXPECT_EQ(install_future.Get<webapps::InstallResultCode>(),
+            webapps::InstallResultCode::kUserInstallDeclined);
+
+  if (dialog_widget) {
+    views::test::WidgetDestroyedWaiter(dialog_widget.get()).Wait();
+  }
+  histograms.ExpectTotalCount("WebApp.InstallConfirmation.CloseReason", 1);
+  provider().command_manager().AwaitAllCommandsCompleteForTesting();
+  web_contents->WasShown();
+}
+
+// Verifies that `WebAppInstallFlowDialogDelegate::Show()` declines immediately
+// instead of queuing behind an already-active web-modal dialog on the same
+// `WebContents`.
+IN_PROC_BROWSER_TEST_F(WebAppInstallFlowBrowserTest,
+                       DoesNotQueueBehindActiveModalDialog) {
+  const GURL app_url =
+      embedded_https_test_server().GetURL("/banners/manifest_test_page.html");
+  ASSERT_TRUE(NavigateAndAwaitInstallabilityCheck(browser(), app_url));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return page_actions::PageActionTestAccessor(browser(), kActionInstallPwa)
+        .GetVisible();
+  }));
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_NE(web_contents, nullptr);
+
+  auto* modal_manager =
+      web_modal::WebContentsModalDialogManager::FromWebContents(web_contents);
+  ASSERT_NE(modal_manager, nullptr);
+  ASSERT_FALSE(modal_manager->IsDialogActive());
+
+  auto blocking_dialog = views::BubbleDialogModelHost::CreateModal(
+      ui::DialogModel::Builder()
+          .SetTitle(u"Blocking Dialog")
+          .AddCancelButton(base::DoNothing())
+          .Build(),
+      ui::mojom::ModalType::kChild);
+  views::Widget* blocking_widget = constrained_window::ShowWebModalDialogViews(
+      blocking_dialog.release(), web_contents);
+  ASSERT_NE(blocking_widget, nullptr);
+  ASSERT_TRUE(modal_manager->IsDialogActive());
+
+  bool install_dialog_shown = false;
+  views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+  observer.set_shown_callback(
+      base::BindLambdaForTesting([&](views::Widget* widget) {
+        if (widget->GetName() == "WebAppInstallFlowDialog") {
+          install_dialog_shown = true;
+        }
+      }));
+
+  base::HistogramTester histograms;
+  base::test::TestFuture<const webapps::AppId&, webapps::InstallResultCode>
+      install_future;
+  web_app::SetInstalledCallbackForTesting(install_future.GetCallback());
+
+  chrome::ExecuteCommand(browser(), IDC_INSTALL_PWA);
+
+  ASSERT_TRUE(install_future.Wait());
+  EXPECT_EQ(install_future.Get<webapps::InstallResultCode>(),
+            webapps::InstallResultCode::kUserInstallDeclined);
+  EXPECT_FALSE(install_dialog_shown);
+  EXPECT_TRUE(modal_manager->IsDialogActive());
+  histograms.ExpectTotalCount("WebApp.InstallConfirmation.CloseReason", 0);
+  histograms.ExpectBucketCount(
+      "WebApp.MlInstall.DialogResponse",
+      webapps::MlInstallResultReporter::MlInstallResponse::kIgnored, 0);
+
+  views::test::WidgetDestroyedWaiter destroyed_waiter(blocking_widget);
+  blocking_widget->Close();
+  destroyed_waiter.Wait();
+
+  EXPECT_FALSE(modal_manager->IsDialogActive());
+  EXPECT_FALSE(install_dialog_shown);
+  provider().command_manager().AwaitAllCommandsCompleteForTesting();
 }
 
 #if BUILDFLAG(IS_WIN)

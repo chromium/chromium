@@ -649,12 +649,15 @@ IN_PROC_BROWSER_TEST_P(WebInstallNotSupportedDialogBrowserTest,
   views::Widget* widget = widget_waiter.WaitIfNeededAndGet();
   ASSERT_NE(widget, nullptr);
 
-  // Change focus to a new tab.
+  // Change focus to a new tab and wait for the deferred dialog closure.
+  views::test::WidgetDestroyedWaiter destroyed_waiter(widget);
   chrome::NewTab(incognito_browser, NewTabTypes::kNoUserAction);
+  destroyed_waiter.Wait();
 
-  // Validate JS results.
+  // Validate JS results once the WebInstallService Mojo reply arrives.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return ErrorExists(incognito_web_contents); }));
   EXPECT_FALSE(ResultExists(incognito_web_contents));
-  EXPECT_TRUE(ErrorExists(incognito_web_contents));
   EXPECT_EQ(GetErrorName(incognito_web_contents), kAbortError);
 
   histograms.ExpectBucketCount(

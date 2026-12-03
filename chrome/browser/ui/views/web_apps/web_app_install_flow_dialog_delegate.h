@@ -124,6 +124,7 @@ class WebAppInstallFlowDialogDelegate : public WebAppModalDialogDelegate {
                              const gfx::Rect& new_bounds) override;
   // WebAppModalDialogDelegate overrides:
   void CloseDialogAsIgnored() override;
+  base::WeakPtr<WebAppModalDialogDelegate> GetWeakPtr() override;
 
   InstallDialogType dialog_type() const { return dialog_type_; }
 
