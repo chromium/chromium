@@ -996,6 +996,8 @@ suite('IconButtons', function() {
   const RIPPLE_COLOR = 'rgb(4, 5, 6)';
 
   const TAG_NAMES = [
+    'reload-button',
+    'home-button',
     'split-tabs-button',
   ];
 

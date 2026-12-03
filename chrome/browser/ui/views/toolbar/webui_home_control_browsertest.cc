@@ -201,7 +201,7 @@ IN_PROC_BROWSER_TEST_F(WebUIHomeControlOldIconsBrowserTest,
   content::WebContents* web_contents = web_view->GetWebContents();
 
   std::string get_icon_js = base::StrCat(
-      {GetButtonIconJS(kHomeSelector), ".getAttribute('iron-icon')"});
+      {GetButtonIconJS(kHomeSelector), ".querySelector('cr-icon').icon"});
   std::string get_button_height_js =
       base::StrCat({GetButtonIconJS(kHomeSelector), ".offsetHeight"});
 

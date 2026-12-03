@@ -2,7 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import './toolbar_chip_button.js';
+import '//resources/cr_elements/cr_icon/cr_icon.js';
 import '/strings.m.js';
 
 import {loadTimeData} from '//resources/js/load_time_data.js';

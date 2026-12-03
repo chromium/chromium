@@ -8,16 +8,18 @@ import type {HomeButtonElement} from './home_button.js';
 
 export function getHtml(this: HomeButtonElement) {
   return html`<!--_html_template_start_-->
-<cr-icon-button id="button" class="iph-visual-target"
-    iron-icon="${this.getIronIcon_()}"
-    @pointerdown="${this.pressHandler_.onPointerdown}"
+<toolbar-chip-button id="button"
+    class="icon-button ${this.hasHelpBubble ? 'help-anchor-highlight' : ''}"
+    .buttonTabIndex="${0}" @pointerdown="${this.pressHandler_.onPointerdown}"
     @pointerup="${this.pressHandler_.onPointerup}"
     @pointercancel="${this.pressHandler_.onPointercancel}"
     @click="${this.onClick_}" @contextmenu="${this.pressHandler_.onContextmenu}"
     @dragenter="${this.onDragEnter_}" @dragover="${this.onDragOver_}"
-    @drop="${this.onDrop_}" title="${this.getTooltip_()}"
-    aria-label="${this.getLabel_()}"
+    @drop="${this.onDrop_}" .tooltip="${this.getTooltip_()}"
+    .ariaLabel="${this.getLabel_()}"
     ?is-menu-open="${this.state.isContextMenuVisible}">
-</cr-icon-button>
+  <cr-icon slot="prefix-icon" icon="${this.getIronIcon_()}" flip-in-rtl>
+  </cr-icon>
+</toolbar-chip-button>
 <!--_html_template_end_-->`;
 }

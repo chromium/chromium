@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import '//resources/cr_elements/cr_button/cr_button.js';
-import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import './toolbar_chip_button.js';
+import '//resources/cr_elements/cr_icon/cr_icon.js';
 import '//resources/cr_elements/icons.html.js';
 import '/strings.m.js';
 
-import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import type {CrIconElement} from '//resources/cr_elements/cr_icon/cr_icon.js';
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
@@ -27,6 +27,7 @@ import type {BrowserProxy} from './browser_proxy.js';
 import {ReloadButtonInputType} from './metrics_recorder.js';
 import {getCss} from './reload_button.css.js';
 import {getHtml} from './reload_button.html.js';
+import type {ToolbarChipButtonElement} from './toolbar_chip_button.js';
 
 // go/keep-sorted start
 const RELOAD_BUTTON_ACC_NAME_RELOAD = 'reloadButtonAccNameReload';
@@ -41,7 +42,8 @@ const ReloadButtonElementBase = HelpBubbleAnchorMixin(CrLitElement);
 
 export interface ReloadButtonElement {
   $: {
-    button: CrIconButtonElement,
+    button: ToolbarChipButtonElement,
+    icon: CrIconElement,
   };
 }
 
@@ -447,7 +449,7 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
         this.pendingAnimation_ = 'none';
         return;
       }
-      playIconAnimation(this.$.button);
+      playIconAnimation(this);
       this.listenToAnimationEnd_(isStart);
     });
   }
@@ -460,8 +462,7 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
    */
   private listenToAnimationEnd_(isStart: boolean) {
     const animate =
-        this.$.button.shadowRoot.querySelector('cr-icon')
-            ?.shadowRoot?.querySelector('animate[begin="indefinite"]');
+        this.$.icon.shadowRoot.querySelector('animate[begin="indefinite"]');
     if (!animate) {
       this.activeAnimation_ = 'none';
       this.pendingAnimation_ = 'none';

@@ -3087,13 +3087,13 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFocusMinimalInteractiveUiTest,
 
       // Focus Reload button via JS.
       ExecuteJsAt(WebUIToolbarId(),
-                  {"toolbar-app", "#reload", "cr-icon-button"},
+                  {"toolbar-app", "#reload", "toolbar-chip-button"},
                   "el => el.focus()"),
       ExpectFocusedWebUIElement("reload"),
 
       // Dispatch Home keydown event via JS to focus Back button.
       ExecuteJsAt(WebUIToolbarId(),
-                  {"toolbar-app", "#reload", "cr-icon-button"},
+                  {"toolbar-app", "#reload", "toolbar-chip-button"},
                   "el => {"
                   "  const event = new KeyboardEvent('keydown', {key: 'Home', "
                   "bubbles: true, composed: true});"
@@ -3238,13 +3238,13 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFocusFullInteractiveUiTest,
       // 12. Test Home and End keys.
       // Focus Reload button via JS.
       ExecuteJsAt(WebUIToolbarId(),
-                  {"toolbar-app", "#reload", "cr-icon-button"},
+                  {"toolbar-app", "#reload", "toolbar-chip-button"},
                   "el => el.focus()"),
       ExpectFocusedWebUIElement("reload"),
 
       // Dispatch Home keydown event via JS to focus Back button.
       ExecuteJsAt(WebUIToolbarId(),
-                  {"toolbar-app", "#reload", "cr-icon-button"},
+                  {"toolbar-app", "#reload", "toolbar-chip-button"},
                   "el => {"
                   "  const event = new KeyboardEvent('keydown', {key: 'Home', "
                   "bubbles: true, composed: true});"
@@ -3983,6 +3983,7 @@ IN_PROC_BROWSER_TEST_P(WebUIToolbarButtonPressAndDragTest, PressAndDragDown) {
           ? base::StrCat({GetButtonIconJS(param.selector),
                           "?.disabled === false && ",
                           GetButtonIconJS(param.selector),
+                          "?.shadowRoot?.querySelector('#button')"
                           "?.getAttribute('aria-haspopup') === 'true'"})
           : base::StrCat(
                 {GetButtonIconJS(param.selector), "?.disabled === false"});

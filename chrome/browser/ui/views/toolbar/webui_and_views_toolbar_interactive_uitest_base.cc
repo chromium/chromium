@@ -188,6 +188,6 @@ WebUIAndViewsToolbarInteractiveUiTestBase::WaitForReloadHover(bool hover) {
   CHECK(features::IsWebUIReloadButtonEnabled());
   return WaitForJsResultAt(WebUIToolbarId(), WebUIReloadButtonDeepQuery(),
                            R"(el => el.renderRoot.querySelector(
-                                'cr-icon-button')?.matches(':hover'))",
+                                'toolbar-chip-button')?.matches(':hover'))",
                            hover);
 }

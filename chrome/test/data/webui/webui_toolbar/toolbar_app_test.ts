@@ -1268,16 +1268,13 @@ suite('ToolbarAppTest', () => {
     browserProxy.fireToolbarStateListener([], state);
     await microtasksFinished();
 
-    const reloadIconButton =
-        app.shadowRoot.querySelector('reload-button')!.$.button;
+    const reloadChip = app.shadowRoot.querySelector('reload-button')!.$.button;
     const appMenuChip = app.shadowRoot.querySelector('app-menu-button')!
                             .shadowRoot.querySelector('toolbar-chip-button')!;
     const actorIcon = app.shadowRoot.querySelector('glic-actor-task-icon')!
                           .shadowRoot.querySelector<HTMLElement>('#icon')!;
     function getFillColor(): string {
-      return getComputedStyle(reloadIconButton)
-          .getPropertyValue('--cr-icon-button-fill-color')
-          .trim();
+      return getComputedStyle(reloadChip).color;
     }
     assertFalse(app.hasAttribute('controls-appear-inactive'));
     assertEquals('rgb(1, 2, 3)', getFillColor());
