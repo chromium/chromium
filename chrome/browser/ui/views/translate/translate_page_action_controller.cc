@@ -4,8 +4,10 @@
 
 #include "chrome/browser/ui/views/translate/translate_page_action_controller.h"
 
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
+#include "base/not_fatal_until.h"
 #include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
@@ -13,8 +15,8 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/page_action/page_action_icon_type.h"
+#include "chrome/browser/ui/translate/translate_controller.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/views/translate/translate_bubble_controller.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/translate/core/browser/language_state.h"
 #include "components/translate/core/browser/translate_manager.h"
@@ -29,6 +31,11 @@ ChromeTranslateClient& GetTranslateClient(
   CHECK(client);
   return *client;
 }
+
+page_actions::PageActionController& GetPageActionController(
+    tabs::TabInterface& tab_interface) {
+  return CHECK_DEREF(page_actions::PageActionController::From(&tab_interface));
+}
 }  // namespace
 
 TranslatePageActionController::TranslatePageActionController(
@@ -41,8 +48,7 @@ TranslatePageActionController::TranslatePageActionController(
           &TranslatePageActionController::WillDiscardContents,
           base::Unretained(this)));
 
-  RegisterAsPageActionObserver(CHECK_DEREF(
-      page_actions::PageActionController::From(&tab_interface_.get())));
+  RegisterAsPageActionObserver(GetPageActionController(tab_interface_.get()));
 
   // Translation may be enabled already at the time of creating the tab (e.g.,
   // while moving contents from a browser windows to a web app).
@@ -87,35 +93,59 @@ void TranslatePageActionController::UpdatePageAction() {
     return;
   }
 
-  ChromeTranslateClient& translate_client =
-      GetTranslateClient(tab_interface_.get());
-  const translate::LanguageState& language_state =
-      translate_client.GetLanguageState();
-  const bool translate_enabled = language_state.translate_enabled();
+  const bool translate_enabled = GetTranslateClient(tab_interface_.get())
+                                     .GetLanguageState()
+                                     .translate_enabled();
 
-  page_actions::PageActionController* page_action_controller =
-      page_actions::PageActionController::From(&tab_interface_.get());
-  CHECK(page_action_controller);
+  // `ActionItem::SetEnabled()` and `PageActionController::Hide()` synchronously
+  // notify observers, which could re-entrantly tear down the tab (destroying
+  // `this` and the tab's `PageActionController`) or mutate translate state.
+  // Guard with a `WeakPtr` and resolve `PageActionController` after
+  // `SetEnabled()`.
+  base::WeakPtr<TranslatePageActionController> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  auto is_state_unchanged = [weak_this, translate_enabled]() {
+    return weak_this && GetTranslateClient(weak_this->tab_interface_.get())
+                                .GetLanguageState()
+                                .translate_enabled() == translate_enabled;
+  };
 
   if (translate_enabled) {
     // TODO(crbug.com/404190582): Currently, the translate manager doesn't
     // update the action synchronously, and waits on tab state changes for
     // updates instead, making it possible the action to be out of sync. If
-    // translation is enabled, then we should be ok to show the translate  UI,
+    // translation is enabled, then we should be ok to show the translate UI,
     // so we manually enable the action here. This should be removed once the
     // bug is fixed.
-    actions::ActionManager::Get()
-        .FindAction(
-            kActionShowTranslate,
-            BrowserActions::From(tab_interface_->GetBrowserWindowInterface())
-                ->root_action_item())
-        ->SetEnabled(true);
-    page_action_controller->Show(kActionShowTranslate);
+
+    BrowserWindowInterface* browser_window =
+        tab_interface_->GetBrowserWindowInterface();
+    CHECK(browser_window, base::NotFatalUntil::M165);
+    if (browser_window) {
+      actions::ActionItem* root_action_item =
+          CHECK_DEREF(BrowserActions::From(browser_window)).root_action_item();
+      CHECK(root_action_item);
+      CHECK_DEREF(actions::ActionManager::Get().FindAction(kActionShowTranslate,
+                                                           root_action_item))
+          .SetEnabled(true);
+      if (!is_state_unchanged()) {
+        return;
+      }
+    }
+    GetPageActionController(tab_interface_.get()).Show(kActionShowTranslate);
   } else {
-    page_action_controller->Hide(kActionShowTranslate);
-    if (TranslateController* bubble_controller = TranslateController::From(
-            tab_interface_->GetBrowserWindowInterface())) {
-      bubble_controller->CloseBubble();
+    GetPageActionController(tab_interface_.get()).Hide(kActionShowTranslate);
+    if (!is_state_unchanged()) {
+      return;
+    }
+    BrowserWindowInterface* browser_window =
+        tab_interface_->GetBrowserWindowInterface();
+    CHECK(browser_window, base::NotFatalUntil::M165);
+    if (browser_window) {
+      if (TranslateController* bubble_controller =
+              TranslateController::From(browser_window)) {
+        bubble_controller->CloseBubble();
+      }
     }
   }
 }

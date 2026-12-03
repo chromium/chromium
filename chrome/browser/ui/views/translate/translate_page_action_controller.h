@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_VIEWS_TRANSLATE_TRANSLATE_PAGE_ACTION_CONTROLLER_H_
 
 #include "base/callback_list.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/page_action/page_action_observer.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
@@ -48,6 +49,8 @@ class TranslatePageActionController
       translate::ContentTranslateDriver,
       translate::ContentTranslateDriver::TranslationObserver>
       translate_observation_{this};
+
+  base::WeakPtrFactory<TranslatePageActionController> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_TRANSLATE_TRANSLATE_PAGE_ACTION_CONTROLLER_H_
