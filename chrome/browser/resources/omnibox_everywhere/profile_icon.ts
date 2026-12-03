@@ -102,6 +102,11 @@ export class OmniboxEverywhereProfileIconElement extends
     this.updateProfileInfoListenerId_ =
         this.callbackRouter_.updateProfileInfo.addListener(
             (avatarUrl: Url, name: string, email: string) => {
+              loadTimeData.overrideValues({
+                profileAvatarUrl: avatarUrl,
+                profileName: name,
+                profileEmail: email,
+              });
               this.profileAvatarUrl_ = avatarUrl;
               this.profileName_ = name;
               this.profileEmail_ = email;

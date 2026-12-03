@@ -5965,6 +5965,40 @@ suite('OmniboxEverywhereProfileIconTest', () => {
         embeddedIcon.$.profileMenu.close();
         omnibox.remove();
       });
+
+  test(
+      'updateProfileInfo updates icon and persists across re-mounts',
+      async () => {
+        await createProfileIcon(false);
+
+        testProxy.page.updateProfileInfo(
+            'chrome://theme/IDR_PROFILE_AVATAR_1', 'Updated Name',
+            'updated@example.com');
+        await microtasksFinished();
+
+        const img = profileIcon.shadowRoot.querySelector<HTMLImageElement>(
+            '#profileIcon');
+        assertTrue(!!img);
+        assertEquals('chrome://theme/IDR_PROFILE_AVATAR_1', img.src);
+
+        // Re-mount a fresh <omnibox-everywhere-profile-icon> (simulating
+        // switching from Composebox back to Omnibox) and verify it retains
+        // the updated profile info from loadTimeData.
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        const remountedIcon =
+            document.createElement('omnibox-everywhere-profile-icon');
+        document.body.appendChild(remountedIcon);
+        await microtasksFinished();
+
+        const remountedImg =
+            remountedIcon.shadowRoot.querySelector<HTMLImageElement>(
+                '#profileIcon');
+        assertTrue(!!remountedImg);
+        assertEquals('chrome://theme/IDR_PROFILE_AVATAR_1', remountedImg.src);
+        assertEquals(
+            'Chrome profile\nUpdated Name\nupdated@example.com',
+            remountedIcon.$.profileContainer.getAttribute('title'));
+      });
 });
 
 suite('OmniboxEverywhereContextMenuTest', () => {

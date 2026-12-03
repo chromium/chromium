@@ -192,6 +192,7 @@ OmniboxEverywhereHandler::OmniboxEverywhereHandler(
   }
   PushFreState();
   PushSearchEngineInfo();
+  PushProfileInfo();
 
   // Explicitly initialize the `InputStateModel` for the standalone Omnibox
   // Everywhere searchbox. This ensures that dynamic context menu items and
