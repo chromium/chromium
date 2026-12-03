@@ -14,6 +14,7 @@
 #include "gpu/command_buffer/common/mailbox.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/command_buffer/service/scheduler.h"
+#include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "gpu/ipc/common/command_buffer_id.h"
 #include "gpu/ipc/common/gpu_channel.mojom.h"
@@ -22,6 +23,10 @@
 #include "gpu/ipc/service/shared_image_stub.h"
 #include "ipc/constants.mojom.h"
 #include "ui/gfx/gpu_memory_buffer_handle.h"
+#include "ui/gl/gl_context.h"
+#include "ui/gl/gl_share_group.h"
+#include "ui/gl/gl_surface.h"
+#include "ui/gl/init/gl_factory.h"
 
 namespace gpu {
 
@@ -109,6 +114,102 @@ TEST_F(GpuChannelTest, CreateSharedImageWithNullBufferRejected) {
   // and removes the channel instead of hitting NOTREACHED() in
   // SharedImageBackingFactory.
   EXPECT_FALSE(channel_manager()->LookupChannel(kClientId));
+}
+
+namespace {
+
+mojom::CreateSharedImageParamsPtr MakeCreateSharedImageParams(
+    const Mailbox& mailbox) {
+  auto params = mojom::CreateSharedImageParams::New();
+  params->mailbox = mailbox;
+  params->si_info = mojom::SharedImageInfo::New();
+  params->si_info->meta.format = viz::SinglePlaneFormat::kRGBA_8888;
+  params->si_info->meta.size = gfx::Size(64, 64);
+  params->si_info->meta.color_space = gfx::ColorSpace::CreateSRGB();
+  params->si_info->meta.surface_origin = kTopLeft_GrSurfaceOrigin;
+  params->si_info->meta.alpha_type = kPremul_SkAlphaType;
+  params->si_info->meta.usage =
+      SHARED_IMAGE_USAGE_GLES2_READ | SHARED_IMAGE_USAGE_GLES2_WRITE;
+  return params;
+}
+
+}  // namespace
+
+TEST_F(GpuChannelTest, AddReferenceMakesSharedContextCurrent) {
+  constexpr int32_t kClientId1 = 1;
+  constexpr int32_t kClientId2 = 2;
+  GpuChannel* channel1 = CreateChannel(kClientId1, false);
+  GpuChannel* channel2 = CreateChannel(kClientId2, false);
+  ASSERT_TRUE(channel1);
+  ASSERT_TRUE(channel2);
+  SharedImageStub* stub1 = channel1->shared_image_stub();
+  SharedImageStub* stub2 = channel2->shared_image_stub();
+  ASSERT_TRUE(stub1);
+  ASSERT_TRUE(stub2);
+  ASSERT_TRUE(stub2->shared_context_state());
+
+  const Mailbox mailbox = Mailbox::Generate();
+  stub1->ExecuteDeferredRequest(
+      mojom::DeferredSharedImageRequest::NewCreateSharedImage(
+          MakeCreateSharedImageParams(mailbox)));
+  ASSERT_TRUE(channel_manager()->LookupChannel(kClientId1));
+
+  // Make a foreign GL context in a separate share group current (simulating
+  // e.g. a WebGL passthrough context left current by a prior scheduler task).
+  auto foreign_share_group = base::MakeRefCounted<gl::GLShareGroup>();
+  auto foreign_surface = gl::init::CreateOffscreenGLSurface(
+      stub2->shared_context_state()->display(), gfx::Size());
+  ASSERT_TRUE(foreign_surface);
+  auto foreign_context = gl::init::CreateGLContext(
+      foreign_share_group.get(), foreign_surface.get(), gl::GLContextAttribs());
+  ASSERT_TRUE(foreign_context);
+  ASSERT_TRUE(foreign_context->MakeCurrent(foreign_surface.get()));
+  ASSERT_EQ(gl::GLContext::GetCurrent(), foreign_context.get());
+  ASSERT_FALSE(
+      stub2->shared_context_state()->real_context()->IsCurrent(nullptr));
+
+  auto add_ref = mojom::AddReferenceToSharedImageParams::New();
+  add_ref->mailbox = mailbox;
+  stub2->ExecuteDeferredRequest(
+      mojom::DeferredSharedImageRequest::NewAddReferenceToSharedImage(
+          std::move(add_ref)));
+
+  ASSERT_TRUE(channel_manager()->LookupChannel(kClientId2));
+  EXPECT_TRUE(
+      stub2->shared_context_state()->real_context()->IsCurrent(nullptr));
+  EXPECT_EQ(gl::GLContext::GetCurrent(),
+            stub2->shared_context_state()->context());
+  EXPECT_NE(gl::GLContext::GetCurrent(), foreign_context.get());
+}
+
+TEST_F(GpuChannelTest, AddReferenceFailsWhenSharedContextLost) {
+  constexpr int32_t kClientId1 = 1;
+  constexpr int32_t kClientId2 = 2;
+  GpuChannel* channel1 = CreateChannel(kClientId1, false);
+  GpuChannel* channel2 = CreateChannel(kClientId2, false);
+  ASSERT_TRUE(channel1);
+  ASSERT_TRUE(channel2);
+  SharedImageStub* stub1 = channel1->shared_image_stub();
+  SharedImageStub* stub2 = channel2->shared_image_stub();
+  ASSERT_TRUE(stub1);
+  ASSERT_TRUE(stub2);
+  ASSERT_TRUE(stub2->shared_context_state());
+
+  const Mailbox mailbox = Mailbox::Generate();
+  stub1->ExecuteDeferredRequest(
+      mojom::DeferredSharedImageRequest::NewCreateSharedImage(
+          MakeCreateSharedImageParams(mailbox)));
+  ASSERT_TRUE(channel_manager()->LookupChannel(kClientId1));
+
+  stub2->shared_context_state()->MarkContextLost();
+
+  auto add_ref = mojom::AddReferenceToSharedImageParams::New();
+  add_ref->mailbox = mailbox;
+  stub2->ExecuteDeferredRequest(
+      mojom::DeferredSharedImageRequest::NewAddReferenceToSharedImage(
+          std::move(add_ref)));
+
+  EXPECT_FALSE(channel_manager()->LookupChannel(kClientId2));
 }
 
 TEST_F(GpuChannelTest, CreateLowPriorityCommandBuffer) {

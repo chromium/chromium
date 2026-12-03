@@ -461,7 +461,14 @@ bool SharedImageStub::UpdateSharedImage(const Mailbox& mailbox,
 }
 
 void SharedImageStub::OnAddReference(const Mailbox& mailbox) {
-  TRACE_EVENT0("gpu", "SharedImageStub::OnUpdateSharedImage");
+  TRACE_EVENT0("gpu", "SharedImageStub::OnAddReference");
+  // Adding a secondary reference may materialize lazy GPU backings (e.g., via
+  // CompoundImageBacking::OnAddSecondaryReference) which can require a current
+  // GL context even when Skia is not using GL (e.g., Vulkan or Graphite).
+  if (!MakeContextCurrent(/*needs_gl=*/true)) {
+    OnError();
+    return;
+  }
   if (!factory_->AddSecondaryReference(mailbox)) {
     LOG(ERROR) << "SharedImageStub: Unable to add secondary reference";
     OnError();
