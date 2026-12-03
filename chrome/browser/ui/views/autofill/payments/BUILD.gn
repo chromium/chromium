@@ -690,6 +690,7 @@ source_set("test_support_ui") {
   testonly = true
   public = [
     "card_unmask_prompt_view_tester_views.h",
+    "offer_notification_bubble_views_test_api.h",
     "offer_notification_bubble_views_test_base.h",
   ]
   sources = [

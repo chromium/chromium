@@ -17,6 +17,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/autofill/payments/offer_notification_bubble_views_test_api.h"
 #include "chrome/browser/ui/views/autofill/payments/offer_notification_bubble_views_test_base.h"
 #include "chrome/browser/ui/views/controls/subpage_view.h"
 #include "chrome/browser/ui/views/location_bar/icon_label_bubble_view.h"
@@ -297,11 +298,12 @@ IN_PROC_BROWSER_TEST_F(
                 ->GetWindowTitle(),
             base::ASCIIToUTF16(GetDefaultTestOfferShortTitle()));
   std::vector<size_t> offsets;
-  EXPECT_EQ(
-      GetOfferNotificationBubbleViews()->wallet_direct_offer_label_->GetText(),
-      l10n_util::GetStringFUTF16(
-          IDS_AUTOFILL_WALLET_DIRECT_OFFER_REMINDER_BODY_TEXT, std::u16string(),
-          std::u16string(), &offsets));
+  EXPECT_EQ(test_api(*GetOfferNotificationBubbleViews())
+                .wallet_direct_offer_label()
+                ->GetText(),
+            l10n_util::GetStringFUTF16(
+                IDS_AUTOFILL_WALLET_DIRECT_OFFER_REMINDER_BODY_TEXT,
+                std::u16string(), std::u16string(), &offsets));
 
   // The accessible title includes the Google Wallet logo.
   EXPECT_EQ(GetOfferNotificationBubbleViews()
@@ -315,7 +317,7 @@ IN_PROC_BROWSER_TEST_F(
                     IDS_AUTOFILL_GOOGLE_WALLET_LOGO_ACCESSIBLE_NAME)));
 
   // Simulate clicking on the terms and conditions link.
-  GetOfferNotificationBubbleViews()->OnOfferDetailsLinkClicked();
+  test_api(*GetOfferNotificationBubbleViews()).OnOfferDetailsLinkClicked();
   EXPECT_EQ(
       browser()->GetTabStripModel()->GetActiveWebContents()->GetVisibleURL(),
       GURL(GetDefaultTestDetailsUrlString()));
@@ -357,14 +359,15 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(IsIconVisible());
 
   std::vector<size_t> offsets;
-  EXPECT_EQ(
-      GetOfferNotificationBubbleViews()->wallet_direct_offer_label_->GetText(),
-      l10n_util::GetStringFUTF16(
-          IDS_AUTOFILL_WALLET_DIRECT_OFFER_REMINDER_BODY_TEXT, std::u16string(),
-          std::u16string(), &offsets));
+  EXPECT_EQ(test_api(*GetOfferNotificationBubbleViews())
+                .wallet_direct_offer_label()
+                ->GetText(),
+            l10n_util::GetStringFUTF16(
+                IDS_AUTOFILL_WALLET_DIRECT_OFFER_REMINDER_BODY_TEXT,
+                std::u16string(), std::u16string(), &offsets));
 
   // Simulate clicking on the terms and conditions link.
-  GetOfferNotificationBubbleViews()->OnOfferDetailsLinkClicked();
+  test_api(*GetOfferNotificationBubbleViews()).OnOfferDetailsLinkClicked();
   EXPECT_EQ(
       browser()->GetTabStripModel()->GetActiveWebContents()->GetVisibleURL(),
       GURL(GetDefaultTestDetailsUrlString()));
@@ -417,13 +420,15 @@ IN_PROC_BROWSER_TEST_F(
 
   std::vector<size_t> offsets;
   EXPECT_EQ(
-      GetOfferNotificationBubbleViews()->wallet_direct_offer_label_->GetText(),
+      test_api(*GetOfferNotificationBubbleViews())
+          .wallet_direct_offer_label()
+          ->GetText(),
       l10n_util::GetStringFUTF16(
           IDS_AUTOFILL_WALLET_DIRECT_OFFER_REMINDER_BODY_TEXT_WITH_MANAGE_OFFERS_LINK,
           std::u16string(), std::u16string(), &offsets));
 
   // Simulate clicking on the "Manage offers" link.
-  GetOfferNotificationBubbleViews()->OnManageOffersLinkClicked();
+  test_api(*GetOfferNotificationBubbleViews()).OnManageOffersLinkClicked();
   EXPECT_EQ(
       browser()->GetTabStripModel()->GetActiveWebContents()->GetVisibleURL(),
       chrome::GetSettingsUrl(chrome::kOffersAndLoyaltyCardsSubPage));
