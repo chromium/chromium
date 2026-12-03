@@ -535,6 +535,9 @@ TEST_F(AuthenticationServiceTest, MDMErrorsDontSeedEmptyAccountIds) {
 // Tests that potential MDM notifications are correctly handled and dispatched
 // to MDM service when necessary.
 TEST_F(AuthenticationServiceTest, HandleMDMNotification) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kHandleMdmErrorsForDasherAccounts);
   base::HistogramTester histogram_tester;
   authentication_service()->SignIn(identity(0),
                                    signin_metrics::AccessPoint::kStartPage);
@@ -581,6 +584,9 @@ TEST_F(AuthenticationServiceTest, HandleMDMNotification) {
 
 // Tests that MDM notification is suppressed for scope limited errors.
 TEST_F(AuthenticationServiceTest, HandleMDMNotificationSuppressed) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kHandleMdmErrorsForDasherAccounts);
   base::HistogramTester histogram_tester;
   authentication_service()->SignIn(identity(0),
                                    signin_metrics::AccessPoint::kStartPage);
@@ -612,6 +618,9 @@ TEST_F(AuthenticationServiceTest, HandleMDMNotificationSuppressed) {
 // Tests that MDM blocked notifications are correctly signing out the user if
 // the primary account is blocked.
 TEST_F(AuthenticationServiceTest, HandleMDMBlockedNotification) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kHandleMdmErrorsForDasherAccounts);
   authentication_service()->SignIn(identity(0),
                                    signin_metrics::AccessPoint::kStartPage);
   GoogleServiceAuthError error =
@@ -647,6 +656,9 @@ TEST_F(AuthenticationServiceTest, ShowMDMErrorDialogNoCachedError) {
 // Tests that MDM dialog isn't shown when there is a cached MDM error but no
 // corresponding error for the account.
 TEST_F(AuthenticationServiceTest, ShowMDMErrorDialogInvalidCachedError) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kHandleMdmErrorsForDasherAccounts);
   uint32_t invocation_counter = 0;
   SetCachedMDMInfo(identity(0), CreateRefreshAccessTokenError(
                                     identity(0), &invocation_counter));
@@ -660,6 +672,9 @@ TEST_F(AuthenticationServiceTest, ShowMDMErrorDialogInvalidCachedError) {
 // Tests that MDM dialog is shown when there is a cached error and a
 // corresponding error for the account.
 TEST_F(AuthenticationServiceTest, ShowMDMErrorDialog) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kHandleMdmErrorsForDasherAccounts);
   authentication_service()->SignIn(identity(0),
                                    signin_metrics::AccessPoint::kStartPage);
   GoogleServiceAuthError error =
