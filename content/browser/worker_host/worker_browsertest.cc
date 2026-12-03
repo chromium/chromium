@@ -28,8 +28,10 @@
 #include "content/browser/permissions/permission_controller_impl.h"
 #include "content/browser/process_lock.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/browser/worker_host/shared_worker_host.h"
 #include "content/browser/worker_host/shared_worker_service_impl.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -38,7 +40,10 @@
 #include "content/public/browser/dedicated_worker_service.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/prerender_host_id.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/shared_worker_service.h"
+#include "content/public/browser/site_instance.h"
+#include "content/public/browser/site_isolation_mode.h"
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
@@ -434,6 +439,12 @@ class WorkerTest : public ContentBrowserTest {
   }
 
   SharedWorkerHost* GetSharedWorkerHost(const GURL& url) {
+    return GetSharedWorkerHostForOrigin(url, "", url::Origin::Create(url));
+  }
+
+  SharedWorkerHost* GetSharedWorkerHostForOrigin(const GURL& url,
+                                                 const std::string& name,
+                                                 const url::Origin& origin) {
     StoragePartition* partition = shell()
                                       ->web_contents()
                                       ->GetBrowserContext()
@@ -442,7 +453,7 @@ class WorkerTest : public ContentBrowserTest {
     auto* service = static_cast<SharedWorkerServiceImpl*>(
         partition->GetSharedWorkerService());
     return service->FindMatchingSharedWorkerHost(
-        url, "", blink::StorageKey::CreateFirstParty(url::Origin::Create(url)),
+        url, name, blink::StorageKey::CreateFirstParty(origin),
         blink::mojom::SharedWorkerSameSiteCookies::kAll);
   }
 
@@ -3213,6 +3224,397 @@ IN_PROC_BROWSER_TEST_F(WorkerTest,
     })
   )"));
   EXPECT_TRUE(observer.final_response_urls().back().SchemeIs(url::kDataScheme));
+}
+
+class PartialSiteIsolationSharedWorkerBrowserTest : public WorkerTest {
+ public:
+  PartialSiteIsolationSharedWorkerBrowserTest() {
+    partial_site_isolation_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{features::kDefaultSiteInstanceGroups,
+                              features::
+                                  kSiteIsolationForCrossOriginOpenerPolicy},
+        /*disabled_features=*/{features::kOriginKeyedProcessesByDefault,
+                               features::kStrictOriginIsolation});
+  }
+
+ protected:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    WorkerTest::SetUpCommandLine(command_line);
+    command_line->RemoveSwitch(switches::kSitePerProcess);
+  }
+
+  void SetUpOnMainThread() override {
+    SiteIsolationPolicy::DisableFlagCachingForTesting();
+    test_browser_client_ =
+        std::make_unique<PartialSiteIsolationContentBrowserClient>();
+    ssl_server()->RegisterRequestHandler(base::BindRepeating(
+        &PartialSiteIsolationSharedWorkerBrowserTest::HandleSameOriginModule,
+        base::Unretained(this)));
+    WorkerTest::SetUpOnMainThread();
+  }
+
+  void TearDownOnMainThread() override {
+    RenderProcessHost::SetMaxRendererProcessCount(0);
+    WorkerTest::TearDownOnMainThread();
+    test_browser_client_.reset();
+  }
+
+ private:
+  class PartialSiteIsolationContentBrowserClient
+      : public ContentBrowserTestContentBrowserClient {
+   public:
+    bool ShouldDisableSiteIsolation(
+        SiteIsolationMode site_isolation_mode) override {
+      return site_isolation_mode == SiteIsolationMode::kStrictSiteIsolation;
+    }
+
+    bool ShouldEnableStrictSiteIsolation() override { return false; }
+  };
+
+  std::unique_ptr<net::test_server::HttpResponse> HandleSameOriginModule(
+      const net::test_server::HttpRequest& request) {
+    if (request.relative_url != "/corp_same_origin_module.js") {
+      return nullptr;
+    }
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    response->set_code(net::HTTP_OK);
+    response->set_content_type("text/javascript");
+    response->AddCustomHeader("Cross-Origin-Resource-Policy", "same-origin");
+    auto cookie_it = request.headers.find("Cookie");
+    const std::string cookie_value =
+        cookie_it != request.headers.end() ? cookie_it->second : kNoCookie;
+    response->set_content(
+        base::StrCat({"export const receivedCookie = '", cookie_value, "';"}));
+    return response;
+  }
+
+  std::unique_ptr<PartialSiteIsolationContentBrowserClient>
+      test_browser_client_;
+  base::test::ScopedFeatureList partial_site_isolation_feature_list_;
+};
+
+// Verifies that under partial Site Isolation at the renderer process limit,
+// SharedWorkers (data:, blob:, and HTTPS) created by a cross-origin-isolated
+// page of a process-isolated site/origin remain locked to the creator's
+// site/origin rather than being pooled into an unlocked renderer process, while
+// non-isolated sites continue to share unlocked processes normally.
+IN_PROC_BROWSER_TEST_F(
+    PartialSiteIsolationSharedWorkerBrowserTest,
+    CrossOriginIsolatedCreatorSharedWorkerPreservesSiteIsolation) {
+  if (!SupportsSharedWorker()) {
+    return;
+  }
+
+  ASSERT_FALSE(SiteIsolationPolicy::UseDedicatedProcessesForAllSites());
+  ASSERT_TRUE(SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled());
+  ASSERT_TRUE(SiteIsolationPolicy::IsSiteIsolationForCOOPEnabled());
+
+  RenderProcessHost::SetMaxRendererProcessCount(1);
+
+  // 1. Load a non-isolated site (`b.test`) so that an unlocked renderer process
+  // exists and the renderer process limit is reached.
+  Shell* non_isolated_shell = CreateBrowser();
+  ASSERT_TRUE(NavigateToURL(non_isolated_shell,
+                            ssl_server()->GetURL("b.test", "/title1.html")));
+  RenderFrameHostImpl* non_isolated_rfh = static_cast<RenderFrameHostImpl*>(
+      non_isolated_shell->web_contents()->GetPrimaryMainFrame());
+  RenderProcessHost* unlocked_rph = non_isolated_rfh->GetProcess();
+  ASSERT_TRUE(unlocked_rph->GetProcessLock().AllowsAnySite());
+  ASSERT_TRUE(RenderProcessHost::IsProcessLimitReached());
+
+  // 2. Configure SameSite=None and SameSite=Strict cookies on `a.test` and load
+  // a cross-origin-isolated (`COOP: same-origin` + `COEP: require-corp`) page
+  // on `a.test` without user activation.
+  ASSERT_TRUE(SetCookie(
+      shell()->web_contents()->GetBrowserContext(),
+      ssl_server()->GetURL("a.test", "/"),
+      base::StrCat({kSameSiteNoneCookie, "; SameSite=None; Secure"})));
+  ASSERT_TRUE(SetCookie(
+      shell()->web_contents()->GetBrowserContext(),
+      ssl_server()->GetURL("a.test", "/"),
+      base::StrCat({kSameSiteStrictCookie, "; SameSite=Strict; Secure"})));
+
+  const GURL a_module_url =
+      ssl_server()->GetURL("a.test", "/corp_same_origin_module.js");
+  const GURL a_data_worker_url(base::StrCat(
+      {"data:text/javascript,",
+       base::EscapeQueryParamValue(
+           JsReplace("import {receivedCookie} from $1;"
+                     "onconnect = e => e.ports[0].postMessage(receivedCookie);",
+                     a_module_url),
+           /*use_plus=*/false)}));
+
+  // Cross-site control: `b.test`'s data: module SharedWorker cannot import
+  // `a.test`'s `Cross-Origin-Resource-Policy: same-origin` module. Run before
+  // creating `coi_shell` so `non_isolated_shell` stays frontmost/unoccluded.
+  EXPECT_EQ("worker-error",
+            EvalJs(non_isolated_rfh, JsReplace(R"(
+    new Promise(resolve => {
+      window.crossWorker =
+          new SharedWorker($1, {type: 'module', name: 'b-cross-worker'});
+      window.crossWorker.onerror = () => resolve('worker-error');
+      window.crossWorker.port.onmessage = e => resolve(e.data);
+    })
+  )",
+                                               a_data_worker_url)));
+
+  Shell* coi_shell = CreateBrowser();
+  const GURL coi_url =
+      ssl_server()->GetURL("a.test", "/cross-origin-isolated.html");
+  const url::Origin a_origin = url::Origin::Create(coi_url);
+  ASSERT_TRUE(NavigateToURL(coi_shell, coi_url));
+  RenderFrameHostImpl* coi_rfh = static_cast<RenderFrameHostImpl*>(
+      coi_shell->web_contents()->GetPrimaryMainFrame());
+  RenderProcessHost* coi_rph = coi_rfh->GetProcess();
+  ASSERT_NE(coi_rph, unlocked_rph);
+  ASSERT_TRUE(coi_rph->GetProcessLock().IsLockedToSite());
+  ASSERT_TRUE(
+      coi_rph->GetProcessLock().GetWebExposedIsolationInfo().is_isolated());
+
+  // 3. Create a data: module SharedWorker from `a.test` that statically imports
+  // a CORP: same-origin module from `a.test`. Because data: workers derive a
+  // cross-site opaque StorageKey, the static import must succeed using outside
+  // settings with the SameSite=None cookie (and without SameSite=Strict), and
+  // the worker must run in a non-COI process locked to `a.test` rather than
+  // `unlocked_rph`.
+  EXPECT_EQ(kSameSiteNoneCookie, EvalJs(coi_rfh, JsReplace(R"(
+    new Promise((resolve, reject) => {
+      window.dataWorker = new SharedWorker($1, {
+        type: 'module',
+        name: 'coi-data-worker'
+      });
+      window.dataWorker.onerror = () => reject(new Error('worker error'));
+      window.dataWorker.port.onmessage = e => resolve(e.data);
+    })
+  )",
+                                                           a_data_worker_url)));
+
+  SharedWorkerHost* a_data_host = GetSharedWorkerHostForOrigin(
+      a_data_worker_url, "coi-data-worker", a_origin);
+  ASSERT_TRUE(a_data_host);
+  RenderProcessHost* a_data_worker_rph = a_data_host->GetProcessHost();
+  EXPECT_NE(a_data_worker_rph, unlocked_rph);
+  EXPECT_NE(a_data_worker_rph, coi_rph);
+  EXPECT_TRUE(a_data_worker_rph->GetProcessLock().IsLockedToSite());
+  EXPECT_FALSE(a_data_worker_rph->GetProcessLock()
+                   .GetWebExposedIsolationInfo()
+                   .is_isolated());
+  EXPECT_EQ(GURL("https://a.test/"),
+            a_data_worker_rph->GetProcessLock().GetProcessLockURL());
+
+  // 4. A same-origin HTTPS SharedWorker created from `a.test` before user
+  // activation must likewise preserve COOP-requested site isolation in its new
+  // BrowsingInstance rather than pooling into `unlocked_rph`.
+  const GURL a_https_worker_url = ssl_server()->GetURL(
+      "a.test", "/workers/messageport_worker_coep_require_corp.js");
+  EXPECT_EQ("Worker connected.", EvalJs(coi_rfh, R"(
+    new Promise(resolve => {
+      window.httpsWorker =
+          new SharedWorker('/workers/messageport_worker_coep_require_corp.js');
+      window.httpsWorker.onerror = () => resolve('Worker blocked.');
+      window.httpsWorker.port.onmessage = e => resolve(e.data);
+    })
+  )"));
+  SharedWorkerHost* a_https_host = GetSharedWorkerHost(a_https_worker_url);
+  ASSERT_TRUE(a_https_host);
+  RenderProcessHost* a_https_worker_rph = a_https_host->GetProcessHost();
+  EXPECT_NE(a_https_worker_rph, unlocked_rph);
+  EXPECT_TRUE(a_https_worker_rph->GetProcessLock().IsLockedToSite());
+  EXPECT_EQ(GURL("https://a.test/"),
+            a_https_worker_rph->GetProcessLock().GetProcessLockURL());
+
+  // 5. Explicitly isolated origins (e.g. post-activation dynamic isolated
+  // origins or `--isolate-origins`) with cross-origin isolation also isolate
+  // data: SharedWorkers to their isolated origin/site.
+  const GURL isolated_b_coi_url =
+      ssl_server()->GetURL("isolated.b.test", "/cross-origin-isolated.html");
+  const url::Origin isolated_b_origin = url::Origin::Create(isolated_b_coi_url);
+  ChildProcessSecurityPolicy::GetInstance()->AddFutureIsolatedOrigins(
+      {isolated_b_origin},
+      ChildProcessSecurityPolicy::IsolatedOriginSource::USER_TRIGGERED,
+      shell()->web_contents()->GetBrowserContext());
+
+  Shell* isolated_origin_shell = CreateBrowser();
+  ASSERT_TRUE(NavigateToURL(isolated_origin_shell, isolated_b_coi_url));
+  const GURL d_data_worker_url(
+      "data:text/javascript,onconnect=e=>e.ports[0].postMessage('ready');");
+  EXPECT_EQ("ready",
+            EvalJs(isolated_origin_shell, JsReplace(R"(
+    new Promise((resolve, reject) => {
+      window.dWorker = new SharedWorker($1, 'isolated-origin-data-worker');
+      window.dWorker.onerror = () => reject(new Error('worker error'));
+      window.dWorker.port.onmessage = e => resolve(e.data);
+    })
+  )",
+                                                    d_data_worker_url)));
+  SharedWorkerHost* d_data_host = GetSharedWorkerHostForOrigin(
+      d_data_worker_url, "isolated-origin-data-worker", isolated_b_origin);
+  ASSERT_TRUE(d_data_host);
+  RenderProcessHost* d_worker_rph = d_data_host->GetProcessHost();
+  EXPECT_NE(d_worker_rph, unlocked_rph);
+  EXPECT_TRUE(d_worker_rph->GetProcessLock().IsLockedToSite());
+  EXPECT_EQ(GURL("https://isolated.b.test/"),
+            d_worker_rph->GetProcessLock().GetProcessLockURL());
+
+  // 6. Origin-Agent-Cluster (`?1`) + COI creator preserves origin-keyed process
+  // isolation for blob: URL SharedWorkers rather than pooling into
+  // `unlocked_rph`.
+  Shell* oac_shell = CreateBrowser();
+  const GURL sub_d_url = ssl_server()->GetURL(
+      "sub.d.test",
+      "/set-header?Cross-Origin-Opener-Policy: same-origin&"
+      "Cross-Origin-Embedder-Policy: require-corp&"
+      "Origin-Agent-Cluster: ?1");
+  const url::Origin sub_d_origin = url::Origin::Create(sub_d_url);
+  ASSERT_TRUE(NavigateToURL(oac_shell, sub_d_url));
+  RenderFrameHostImpl* sub_d_rfh = static_cast<RenderFrameHostImpl*>(
+      oac_shell->web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(sub_d_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+
+  const std::string blob_worker_url_str = EvalJs(sub_d_rfh, R"(
+    new Promise((resolve, reject) => {
+      const blob = new Blob(
+          ["onconnect = e => e.ports[0].postMessage('blob-ready');"],
+          {type: 'text/javascript'});
+      const blobUrl = URL.createObjectURL(blob);
+      window.oacBlobWorker = new SharedWorker(blobUrl, 'oac-blob-worker');
+      window.oacBlobWorker.onerror = () => reject(new Error('blob error'));
+      window.oacBlobWorker.port.onmessage = () => resolve(blobUrl);
+    })
+  )")
+                                              .ExtractString();
+  SharedWorkerHost* oac_blob_host = GetSharedWorkerHostForOrigin(
+      GURL(blob_worker_url_str), "oac-blob-worker", sub_d_origin);
+  ASSERT_TRUE(oac_blob_host);
+  RenderProcessHost* oac_blob_worker_rph = oac_blob_host->GetProcessHost();
+  EXPECT_NE(oac_blob_worker_rph, unlocked_rph);
+  EXPECT_TRUE(oac_blob_worker_rph->GetProcessLock().IsLockedToSite());
+  ASSERT_TRUE(oac_blob_worker_rph->GetProcessLock()
+                  .agent_cluster_key()
+                  .IsOriginKeyed());
+  EXPECT_EQ(
+      sub_d_origin,
+      oac_blob_worker_rph->GetProcessLock().agent_cluster_key().GetOrigin());
+
+  // 7. A same-site subframe (`other.d.test`, without OAC) inside the
+  // pre-activation COOP+COEP+OAC main frame (`sub.d.test`) gets a distinct
+  // SiteInstance whose own `does_site_request_dedicated_process_for_coop()` is
+  // false; its SharedWorker still preserves BrowsingInstance-scoped COOP site
+  // isolation rather than pooling into `unlocked_rph`.
+  const GURL other_d_url = ssl_server()->GetURL(
+      "other.d.test",
+      "/set-header?Cross-Origin-Embedder-Policy: require-corp&"
+      "Cross-Origin-Resource-Policy: same-site");
+  const url::Origin other_d_origin = url::Origin::Create(other_d_url);
+  ASSERT_TRUE(ExecJs(sub_d_rfh, JsReplace(R"(
+    new Promise(resolve => {
+      const f = document.createElement('iframe');
+      f.src = $1;
+      f.onload = resolve;
+      document.body.appendChild(f);
+    })
+  )",
+                                          other_d_url)));
+  RenderFrameHostImpl* other_d_rfh =
+      static_cast<RenderFrameHostImpl*>(ChildFrameAt(sub_d_rfh, 0));
+  ASSERT_TRUE(other_d_rfh);
+  ASSERT_NE(other_d_rfh->GetSiteInstance(), sub_d_rfh->GetSiteInstance());
+  ASSERT_FALSE(other_d_rfh->GetSiteInstance()
+                   ->GetSiteInfo()
+                   .does_site_request_dedicated_process_for_coop());
+
+  const GURL subframe_data_worker_url(
+      "data:text/javascript,onconnect=e=>e.ports[0].postMessage('sub-ok');");
+  EXPECT_EQ("sub-ok", EvalJs(other_d_rfh, JsReplace(R"(
+    new Promise((resolve, reject) => {
+      window.subWorker = new SharedWorker($1, 'subframe-data-worker');
+      window.subWorker.onerror = () => reject(new Error('subframe error'));
+      window.subWorker.port.onmessage = e => resolve(e.data);
+    })
+  )",
+                                                    subframe_data_worker_url)));
+  SharedWorkerHost* subframe_host = GetSharedWorkerHostForOrigin(
+      subframe_data_worker_url, "subframe-data-worker", other_d_origin);
+  ASSERT_TRUE(subframe_host);
+  RenderProcessHost* subframe_worker_rph = subframe_host->GetProcessHost();
+  EXPECT_NE(subframe_worker_rph, unlocked_rph);
+  EXPECT_TRUE(subframe_worker_rph->GetProcessLock().IsLockedToSite());
+  EXPECT_EQ(GURL("https://d.test/"),
+            subframe_worker_rph->GetProcessLock().GetProcessLockURL());
+
+  // 8. A page cross-origin isolated via Document-Isolation-Policy (without COOP
+  // or OAC) likewise isolates its data: SharedWorker to its origin rather than
+  // pooling into `unlocked_rph`, without over-isolating sibling origins on
+  // `c.test` below.
+  Shell* dip_shell = CreateBrowser();
+  const GURL dip_url = ssl_server()->GetURL(
+      "dip.c.test",
+      "/set-header?Document-Isolation-Policy: isolate-and-require-corp");
+  const url::Origin dip_origin = url::Origin::Create(dip_url);
+  ASSERT_TRUE(NavigateToURL(dip_shell, dip_url));
+  RenderFrameHostImpl* dip_rfh = static_cast<RenderFrameHostImpl*>(
+      dip_shell->web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(dip_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+  ASSERT_FALSE(dip_rfh->GetSiteInstance()
+                   ->GetSiteInfo()
+                   .does_site_request_dedicated_process_for_coop());
+
+  const GURL dip_data_worker_url(
+      "data:text/javascript,onconnect=e=>e.ports[0].postMessage('dip-ok');");
+  EXPECT_EQ("dip-ok", EvalJs(dip_rfh, JsReplace(R"(
+    new Promise((resolve, reject) => {
+      window.dipWorker = new SharedWorker($1, 'dip-data-worker');
+      window.dipWorker.onerror = () => reject(new Error('dip error'));
+      window.dipWorker.port.onmessage = e => resolve(e.data);
+    })
+  )",
+                                                dip_data_worker_url)));
+  SharedWorkerHost* dip_host = GetSharedWorkerHostForOrigin(
+      dip_data_worker_url, "dip-data-worker", dip_origin);
+  ASSERT_TRUE(dip_host);
+  RenderProcessHost* dip_worker_rph = dip_host->GetProcessHost();
+  EXPECT_NE(dip_worker_rph, unlocked_rph);
+  EXPECT_TRUE(dip_worker_rph->GetProcessLock().IsLockedToSite());
+  ASSERT_TRUE(
+      dip_worker_rph->GetProcessLock().agent_cluster_key().IsOriginKeyed());
+  EXPECT_EQ(dip_origin,
+            dip_worker_rph->GetProcessLock().agent_cluster_key().GetOrigin());
+
+  // 9. Positive / non-regression check: another non-isolated site (`c.test`)
+  // continues to pool into the existing unlocked renderer process and run data:
+  // module SharedWorkers with static imports normally.
+  Shell* other_non_isolated_shell = CreateBrowser();
+  const GURL c_url = ssl_server()->GetURL("c.test", "/title1.html");
+  const url::Origin c_origin = url::Origin::Create(c_url);
+  ASSERT_TRUE(NavigateToURL(other_non_isolated_shell, c_url));
+  RenderFrameHostImpl* c_rfh = static_cast<RenderFrameHostImpl*>(
+      other_non_isolated_shell->web_contents()->GetPrimaryMainFrame());
+  EXPECT_EQ(c_rfh->GetProcess(), unlocked_rph);
+
+  const GURL c_module_url =
+      ssl_server()->GetURL("c.test", "/corp_same_origin_module.js");
+  const GURL c_data_worker_url(base::StrCat(
+      {"data:text/javascript,",
+       base::EscapeQueryParamValue(
+           JsReplace("import {receivedCookie} from $1;"
+                     "onconnect = e => e.ports[0].postMessage(receivedCookie);",
+                     c_module_url),
+           /*use_plus=*/false)}));
+  EXPECT_EQ(kNoCookie, EvalJs(c_rfh, JsReplace(R"(
+    new Promise((resolve, reject) => {
+      window.cWorker = new SharedWorker($1, {
+        type: 'module',
+        name: 'non-isolated-data-worker'
+      });
+      window.cWorker.onerror = () => reject(new Error('worker error'));
+      window.cWorker.port.onmessage = e => resolve(e.data);
+    })
+  )",
+                                               c_data_worker_url)));
+  SharedWorkerHost* c_data_host = GetSharedWorkerHostForOrigin(
+      c_data_worker_url, "non-isolated-data-worker", c_origin);
+  ASSERT_TRUE(c_data_host);
+  EXPECT_EQ(c_data_host->GetProcessHost(), unlocked_rph);
 }
 
 }  // namespace content

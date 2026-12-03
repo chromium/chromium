@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <optional>
 #include <string>
 
 #include "base/check_op.h"
@@ -20,15 +21,23 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/observer_list.h"
 #include "base/timer/elapsed_timer.h"
+#include "content/browser/agent_cluster_key.h"
 #include "content/browser/cross_origin_storage/cross_origin_storage_types.h"
 #include "content/browser/devtools/shared_worker_devtools_agent_host.h"
+#include "content/browser/isolated_origin_util.h"
+#include "content/browser/isolation_context.h"
 #include "content/browser/loader/file_url_loader_factory.h"
+#include "content/browser/origin_agent_cluster_isolation_state.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/service_worker/service_worker_client.h"
 #include "content/browser/service_worker/service_worker_main_resource_handle.h"
 #include "content/browser/service_worker/service_worker_security_utils.h"
+#include "content/browser/site_info.h"
+#include "content/browser/site_instance_impl.h"
 #include "content/browser/storage_partition_impl.h"
+#include "content/browser/url_info.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/browser/web_exposed_isolation_info.h"
 #include "content/browser/worker_host/shared_worker_host.h"
 #include "content/browser/worker_host/worker_script_fetcher.h"
 #include "content/browser/worker_host/worker_util.h"
@@ -68,6 +77,115 @@
 #include "url/url_constants.h"
 
 namespace content {
+
+namespace {
+
+bool IsCreatorCrossOriginIsolatedThroughDip(const SiteInfo& creator_site_info) {
+  return creator_site_info.agent_cluster_key().IsCrossOriginIsolated() &&
+         creator_site_info.agent_cluster_key()
+             .GetCrossOriginIsolationKey()
+             ->cross_origin_isolated_through_dip &&
+         SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled();
+}
+
+// Returns an OriginAgentClusterIsolationState request if `target_origin` had
+// origin-keyed process isolation in `creator_isolation_context` (via DIP, an
+// OAC header, or BrowsingInstance-scoped default OAC) that would otherwise be
+// lost in a new non-COI BrowsingInstance.
+std::optional<OriginAgentClusterIsolationState> ComputeInheritedOacRequest(
+    BrowserContext* browser_context,
+    const SiteInfo& creator_site_info,
+    const IsolationContext& creator_isolation_context,
+    const url::Origin& target_origin,
+    bool creator_dip_isolated) {
+  if (target_origin.opaque() ||
+      !SiteIsolationPolicy::IsProcessIsolationForOriginAgentClusterEnabled() ||
+      !IsolatedOriginUtil::IsValidOriginForOriginAgentClusterOptIn(
+          target_origin)) {
+    return std::nullopt;
+  }
+
+  auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
+  const bool creator_origin_keyed_by_header =
+      creator_site_info.oac_status() ==
+          AgentClusterKey::OACStatus::kOriginKeyedByHeader &&
+      creator_site_info.agent_cluster_key().IsOriginKeyed() &&
+      target_origin == creator_site_info.agent_cluster_key().GetOrigin();
+  const bool browsing_instance_opted_in_oac =
+      policy
+          ->DetermineOriginAgentClusterIsolation(
+              creator_isolation_context, target_origin,
+              OriginAgentClusterIsolationState::CreateNonIsolatedByDefault())
+          .process_isolation_oac_status() ==
+      AgentClusterKey::OACStatus::kOriginKeyedByHeader;
+  const bool browsing_instance_default_oac =
+      creator_isolation_context.default_isolation_state()
+          .requires_origin_keyed_process() &&
+      !OriginAgentClusterIsolationState::CreateForDefaultIsolation(
+           browser_context)
+           .requires_origin_keyed_process() &&
+      policy
+          ->DetermineOriginAgentClusterIsolation(
+              creator_isolation_context, target_origin,
+              creator_isolation_context.default_isolation_state())
+          .requires_origin_keyed_process();
+
+  if (creator_dip_isolated || creator_origin_keyed_by_header ||
+      browsing_instance_opted_in_oac || browsing_instance_default_oac) {
+    return OriginAgentClusterIsolationState::CreateForOriginAgentCluster(
+        /*had_oac_request=*/true,
+        /*requires_origin_keyed_process=*/true);
+  }
+  return std::nullopt;
+}
+
+// Returns true if `target_origin`'s site had BrowsingInstance-scoped COOP
+// site isolation (or DIP isolation without OAC) in `creator_isolation_context`
+// that must be carried over into the worker's new BrowsingInstance.
+bool ShouldPreserveCoopSiteIsolation(
+    BrowserContext* browser_context,
+    const SiteInfo& creator_site_info,
+    const IsolationContext& creator_isolation_context,
+    const std::optional<url::Origin>& effective_creator_origin,
+    const url::Origin& target_origin,
+    bool creator_dip_isolated_without_oac) {
+  if (target_origin.opaque()) {
+    return false;
+  }
+  const GURL site_url = SiteInfo::GetSiteForOrigin(target_origin);
+  const url::Origin site_origin = url::Origin::Create(site_url);
+  if (!IsolatedOriginUtil::IsValidIsolatedOrigin(site_origin)) {
+    return false;
+  }
+
+  const bool creator_requests_coop =
+      creator_site_info.does_site_request_dedicated_process_for_coop() ||
+      creator_dip_isolated_without_oac;
+  if (creator_requests_coop && effective_creator_origin.has_value() &&
+      SiteInfo::GetSiteForOrigin(*effective_creator_origin) == site_url) {
+    return true;
+  }
+
+  if (SiteIsolationPolicy::UseDedicatedProcessesForAllSites() ||
+      !SiteIsolationPolicy::IsSiteIsolationForCOOPEnabled()) {
+    return false;
+  }
+
+  auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
+  const bool isolated_in_creator_bi =
+      policy
+          ->GetMatchingProcessIsolatedOriginFromLegacyOriginList(
+              creator_isolation_context, site_origin, site_url)
+          .has_value();
+  const bool isolated_in_fresh_bi =
+      policy
+          ->GetMatchingProcessIsolatedOriginFromLegacyOriginList(
+              IsolationContext(browser_context), site_origin, site_url)
+          .has_value();
+  return isolated_in_creator_bi && !isolated_in_fresh_bi;
+}
+
+}  // namespace
 
 SharedWorkerServiceImpl::SharedWorkerServiceImpl(
     StoragePartitionImpl* storage_partition,
@@ -530,11 +648,53 @@ SharedWorkerHost* SharedWorkerServiceImpl::CreateWorker(
   // script is loaded so that the process allocation can take COEP header into
   // account.
   scoped_refptr<SiteInstanceImpl> site_instance = creator.GetSiteInstance();
+  const std::optional<url::Origin> effective_creator_origin =
+      GetNonOpaqueOrPrecursorOrigin(instance.creator_storage_key().origin());
+  const url::Origin script_origin = url::Origin::Create(instance.url());
+  const bool preserve_creator_isolation =
+      base::FeatureList::IsEnabled(kSharedWorkerSiteInstanceFromCreatorOrigin);
   if (site_instance->IsCrossOriginIsolated()) {
+    const SiteInfo& creator_site_info = site_instance->GetSiteInfo();
+    const IsolationContext& creator_isolation_context =
+        site_instance->GetIsolationContext();
+
+    // data: and cross-origin worker URLs lack the creator's origin in the URL
+    // itself; key the new non-isolated SiteInstance on the creator's origin so
+    // it retains the creator's site/origin lock under partial Site Isolation.
+    const bool use_creator_origin_for_site_instance =
+        preserve_creator_isolation && !creator_site_info.IsSandboxed() &&
+        effective_creator_origin.has_value() &&
+        (instance.url().SchemeIs(url::kDataScheme) ||
+         script_origin != *effective_creator_origin);
+    const GURL url_for_site_instance = use_creator_origin_for_site_instance
+                                           ? effective_creator_origin->GetURL()
+                                           : instance.url();
+    const url::Origin target_origin = use_creator_origin_for_site_instance
+                                          ? *effective_creator_origin
+                                          : script_origin;
+
+    std::optional<OriginAgentClusterIsolationState> oac_header_request;
+    bool requests_coop_isolation = false;
+    if (preserve_creator_isolation) {
+      const bool creator_dip_isolated =
+          IsCreatorCrossOriginIsolatedThroughDip(creator_site_info) &&
+          effective_creator_origin.has_value() &&
+          target_origin == *effective_creator_origin;
+      oac_header_request = ComputeInheritedOacRequest(
+          partition->browser_context(), creator_site_info,
+          creator_isolation_context, target_origin, creator_dip_isolated);
+      requests_coop_isolation = ShouldPreserveCoopSiteIsolation(
+          partition->browser_context(), creator_site_info,
+          creator_isolation_context, effective_creator_origin, target_origin,
+          creator_dip_isolated && !oac_header_request.has_value());
+    }
+
     site_instance = SiteInstanceImpl::CreateForUrlInfo(
         partition->browser_context(),
         UrlInfo(
-            UrlInfoInit(instance.url())
+            UrlInfoInit(url_for_site_instance)
+                .WithOACHeaderRequest(oac_header_request)
+                .WithCOOPSiteIsolation(requests_coop_isolation)
                 .WithStoragePartitionConfig(partition->GetConfig())
                 .WithWebExposedIsolationInfo(
                     SiteIsolationPolicy::ShouldUrlUseApplicationIsolationLevel(
@@ -542,7 +702,7 @@ SharedWorkerHost* SharedWorkerServiceImpl::CreateWorker(
                         ? WebExposedIsolationInfo::CreateIsolatedApplication(
                               url::Origin::Create(instance.url()))
                         : WebExposedIsolationInfo::CreateNonIsolated())),
-        partition->IsGuest(), site_instance->GetIsolationContext().is_fenced(),
+        partition->IsGuest(), creator_isolation_context.is_fenced(),
         site_instance->IsFixedStoragePartition());
   }
 
@@ -554,6 +714,12 @@ SharedWorkerHost* SharedWorkerServiceImpl::CreateWorker(
 
   if (!worker_process_host->Init()) {
     DVLOG(1) << "Couldn't start a new process for shared worker.";
+    return nullptr;
+  }
+
+  if (effective_creator_origin.has_value() && preserve_creator_isolation &&
+      !CanWorkerProcessHostOrigin(worker_process_host,
+                                  *effective_creator_origin)) {
     return nullptr;
   }
 
@@ -626,10 +792,12 @@ SharedWorkerHost* SharedWorkerServiceImpl::CreateWorker(
           ? network::mojom::CredentialsMode::kSameOrigin
           : instance.credentials_mode();
 
-  url::Origin worker_origin = url::Origin::Create(host->instance().url());
-
-  ChildProcessSecurityPolicyImpl::GetInstance()->AddCommittedOrigin(
-      worker_process_host->GetID().value(), worker_origin);
+  const url::Origin& worker_origin = script_origin;
+  if (worker_origin.opaque() || !preserve_creator_isolation ||
+      CanWorkerProcessHostOrigin(worker_process_host, worker_origin)) {
+    ChildProcessSecurityPolicyImpl::GetInstance()->AddCommittedOrigin(
+        worker_process_host->GetID().value(), worker_origin);
+  }
 
   base::WeakPtr<SharedWorkerHost> weak_host = host->AsWeakPtr();
   // Cloning before std::move() so that the object can be used in two functions.
@@ -658,11 +826,11 @@ SharedWorkerHost* SharedWorkerServiceImpl::CreateWorker(
   WorkerScriptFetcher::CreateAndStart(
       worker_process_host->GetDeprecatedID(), host->token(),
       host->instance().url(), creator, &creator, /*creator_worker=*/nullptr,
-      host->instance().DoesRequireCrossSiteRequestForCookies()
+      host->RequiresCrossSiteRequestForCookies()
           ? net::SiteForCookies()
           : host->instance().creator_storage_key().ToNetSiteForCookies(),
       host->instance().creator_storage_key().origin(),
-      host->instance().worker_storage_key(),
+      host->GetWorkerStorageKey(),
       host->ComputeIsolationInfoForNetworkRequest(
           /*is_websocket_request=*/false),
       creator.BuildClientSecurityStateForWorkers(), credentials_mode,
@@ -672,9 +840,9 @@ SharedWorkerHost* SharedWorkerServiceImpl::CreateWorker(
       std::move(blob_url_loader_factory), url_loader_factory_override_,
       storage_partition_, storage_domain,
       SharedWorkerDevToolsAgentHost::GetFor(host), host->GetDevToolsToken(),
-      host->instance().DoesRequireCrossSiteRequestForCookies(),
-      storage_access_api_status, host->network_restrictions_id(),
-      creator.GetNetworkRestrictionsID(), host->creator_policies().Clone(),
+      host->RequiresCrossSiteRequestForCookies(), storage_access_api_status,
+      host->network_restrictions_id(), creator.GetNetworkRestrictionsID(),
+      host->creator_policies().Clone(),
       base::BindOnce(&SharedWorkerServiceImpl::StartWorker,
                      weak_factory_.GetWeakPtr(), weak_host, message_port,
                      std::move(cloned_outside_fetch_client_settings_object),
@@ -721,6 +889,11 @@ void SharedWorkerServiceImpl::StartWorker(
     return;
   }
 
+  if (host->ShouldRestrictCreatorOriginForProcess()) {
+    DestroyHost(host.get());
+    return;
+  }
+
   // The final response URL is derived from data that may have been supplied by
   // a renderer (e.g., via the URL list of a service worker provided response),
   // so make sure the worker process is allowed to commit it before adopting it
@@ -729,7 +902,7 @@ void SharedWorkerServiceImpl::StartWorker(
   // Only grant commit permissions if the URL is same-origin with the worker's
   // expected origin (e.g. for Isolated Web Apps or extensions).
   if (url::Origin::Create(result->final_response_url)
-          .IsSameOriginWith(host->instance().worker_storage_key().origin())) {
+          .IsSameOriginWith(host->GetWorkerStorageKey().origin())) {
     ChildProcessSecurityPolicyImpl::GetInstance()->GrantCommitURL(
         host->GetProcessHost()->GetDeprecatedID(), result->final_response_url);
   }

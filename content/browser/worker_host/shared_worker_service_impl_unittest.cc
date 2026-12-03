@@ -24,21 +24,30 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "content/browser/embedder_isolation_info.h"
+#include "content/browser/origin_agent_cluster_isolation_state.h"
 #include "content/browser/process_lock.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/site_instance_impl.h"
 #include "content/browser/url_info.h"
+#include "content/browser/web_exposed_isolation_info.h"
 #include "content/browser/worker_host/mock_shared_worker.h"
 #include "content/browser/worker_host/shared_worker_connector_impl.h"
+#include "content/browser/worker_host/shared_worker_host.h"
 #include "content/common/content_navigation_policy.h"
 #include "content/common/features.h"
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/content_browser_client.h"
+#include "content/public/browser/site_isolation_policy.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/common/content_client.h"
+#include "content/public/common/content_features.h"
+#include "content/public/common/content_switches.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_browser_context.h"
@@ -53,11 +62,13 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/cookies/site_for_cookies.h"
+#include "net/http/http_response_headers.h"
 #include "net/storage_access_api/status.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_features_bitset.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -266,6 +277,19 @@ class SharedWorkerServiceImplTest : public RenderViewHostImplTestHarness {
   base::WeakPtr<SharedWorkerServiceImpl> GetServiceWeakPtr(
       SharedWorkerServiceImpl* service) {
     return service->weak_factory_.GetWeakPtr();
+  }
+
+  SharedWorkerHost* FindSharedWorkerHost(
+      const GURL& url,
+      const std::string& name,
+      const blink::StorageKey& storage_key,
+      blink::mojom::SharedWorkerSameSiteCookies same_site_cookies =
+          blink::mojom::SharedWorkerSameSiteCookies::kAll) {
+    auto* service = static_cast<SharedWorkerServiceImpl*>(
+        browser_context_->GetDefaultStoragePartition()
+            ->GetSharedWorkerService());
+    return service->FindMatchingSharedWorkerHost(url, name, storage_key,
+                                                 same_site_cookies);
   }
 
  protected:
@@ -2889,6 +2913,616 @@ TEST_F(SharedWorkerServiceImplTest,
       [&]() { return factory.last_storage_access_api_status().has_value(); }));
   EXPECT_EQ(factory.last_storage_access_api_status(),
             net::StorageAccessApiStatus::kAccessViaAPI);
+}
+
+namespace {
+
+class PartialSiteIsolationBrowserClient : public TestContentBrowserClient {
+ public:
+  bool ShouldEnableStrictSiteIsolation() override { return false; }
+};
+
+class ScopedBrowserClient {
+ public:
+  explicit ScopedBrowserClient(ContentBrowserClient* client)
+      : previous_client_(SetBrowserClientForTesting(client)) {}
+  ~ScopedBrowserClient() { SetBrowserClientForTesting(previous_client_); }
+
+ private:
+  raw_ptr<ContentBrowserClient> previous_client_;
+};
+
+class ScopedMaxRendererProcessCount {
+ public:
+  explicit ScopedMaxRendererProcessCount(size_t count) {
+    RenderProcessHost::SetMaxRendererProcessCount(count);
+  }
+  ~ScopedMaxRendererProcessCount() {
+    RenderProcessHost::SetMaxRendererProcessCount(0);
+  }
+};
+
+scoped_refptr<net::HttpResponseHeaders> MakeCoopCoepResponseHeaders() {
+  return net::HttpResponseHeaders::Builder({1, 1}, "200 OK")
+      .AddHeader("Cross-Origin-Opener-Policy", "same-origin")
+      .AddHeader("Cross-Origin-Embedder-Policy", "require-corp")
+      .Build();
+}
+
+}  // namespace
+
+TEST_F(SharedWorkerServiceImplTest,
+       DataUrlWorkerFromCrossOriginIsolatedCreatorPreservesSiteIsolation) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->RemoveSwitch(
+      switches::kSitePerProcess);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kDefaultSiteInstanceGroups,
+                            features::kOriginIsolationHeader,
+                            features::kSiteIsolationForCrossOriginOpenerPolicy},
+      /*disabled_features=*/{features::kOriginKeyedProcessesByDefault,
+                             features::kStrictOriginIsolation});
+  SiteIsolationPolicy::DisableFlagCachingForTesting();
+  PartialSiteIsolationBrowserClient browser_client;
+  ScopedBrowserClient scoped_browser_client(&browser_client);
+  ScopedMaxRendererProcessCount max_process_count(1);
+
+  ASSERT_FALSE(SiteIsolationPolicy::UseDedicatedProcessesForAllSites());
+
+  auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
+
+  const GURL kIsolatedUrl("https://isolated.example.com/");
+  const url::Origin kIsolatedOrigin = url::Origin::Create(kIsolatedUrl);
+  policy->AddFutureIsolatedOrigins(
+      {kIsolatedOrigin}, ChildProcessSecurityPolicy::IsolatedOriginSource::TEST,
+      browser_context_.get());
+
+  // 1. Create an unisolated page so an unlocked renderer process is available
+  // for pooling when the process limit is reached.
+  const GURL kUnisolatedUrl("https://other.example.com/");
+  std::unique_ptr<TestWebContents> unisolated_contents =
+      CreateWebContents(kUnisolatedUrl);
+  RenderProcessHost* unlocked_rph =
+      unisolated_contents->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_FALSE(unlocked_rph->GetProcessLock().IsLockedToSite());
+  ASSERT_TRUE(RenderProcessHostImpl::IsProcessLimitReached());
+  ASSERT_FALSE(
+      policy->CanCommitNewOrigin(unlocked_rph->GetID(), kIsolatedOrigin));
+
+  // 2. Commit a cross-origin-isolated document on `kIsolatedUrl`.
+  std::unique_ptr<TestWebContents> isolated_contents(TestWebContents::Create(
+      browser_context_.get(),
+      SiteInstanceImpl::Create(browser_context_.get())));
+  {
+    auto simulator = NavigationSimulator::CreateBrowserInitiated(
+        kIsolatedUrl, isolated_contents.get());
+    simulator->Start();
+    simulator->SetResponseHeaders(MakeCoopCoepResponseHeaders());
+    simulator->Commit();
+  }
+  TestRenderFrameHost* isolated_rfh = isolated_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(isolated_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+  ASSERT_TRUE(isolated_rfh->GetProcess()->GetProcessLock().IsLockedToSite());
+  ASSERT_NE(isolated_rfh->GetProcess(), unlocked_rph);
+
+  const GURL kDataWorkerUrl("data:text/javascript,onconnect=function(){};");
+  MockSharedWorkerClient data_client;
+  MessagePortChannel data_local_port;
+  ConnectToSharedWorker(MakeSharedWorkerConnector(*isolated_rfh),
+                        kDataWorkerUrl, "isolated-data-worker", &data_client,
+                        &data_local_port);
+
+  mojo::PendingReceiver<blink::mojom::SharedWorkerFactory> factory_receiver;
+  int worker_process_id = ChildProcessHost::kInvalidUniqueID;
+  std::tie(factory_receiver, worker_process_id) = WaitForFactoryReceiver();
+  MockSharedWorkerFactory factory(std::move(factory_receiver));
+  base::RunLoop().RunUntilIdle();
+
+  SharedWorkerHost* data_host = FindSharedWorkerHost(
+      kDataWorkerUrl, "isolated-data-worker", isolated_rfh->GetStorageKey());
+  ASSERT_TRUE(data_host);
+  RenderProcessHost* data_worker_rph = data_host->GetProcessHost();
+  EXPECT_EQ(data_worker_rph->GetDeprecatedID(), worker_process_id);
+  EXPECT_NE(data_worker_rph, unlocked_rph);
+  EXPECT_NE(data_worker_rph, isolated_rfh->GetProcess());
+  EXPECT_FALSE(data_host->site_instance()->IsCrossOriginIsolated());
+  EXPECT_TRUE(data_worker_rph->GetProcessLock().IsLockedToSite());
+  EXPECT_TRUE(
+      policy->CanCommitNewOrigin(data_worker_rph->GetID(), kIsolatedOrigin));
+  network::mojom::URLLoaderFactoryParamsPtr data_params =
+      data_host->CreateNetworkFactoryParamsForSubresources();
+  EXPECT_EQ(data_params->request_initiator_origin_lock, kIsolatedOrigin);
+
+  // 3. Verify COOP-requested site isolation (before user activation, so scoped
+  // to the creator's BrowsingInstance) also propagates to the worker's
+  // BrowsingInstance for data: SharedWorkers.
+  const GURL kCoopUrl("https://coop.example.org/");
+  const url::Origin kCoopOrigin = url::Origin::Create(kCoopUrl);
+  std::unique_ptr<TestWebContents> coop_contents(TestWebContents::Create(
+      browser_context_.get(),
+      SiteInstanceImpl::Create(browser_context_.get())));
+  {
+    auto simulator = NavigationSimulator::CreateBrowserInitiated(
+        kCoopUrl, coop_contents.get());
+    simulator->Start();
+    simulator->SetResponseHeaders(MakeCoopCoepResponseHeaders());
+    simulator->Commit();
+  }
+  TestRenderFrameHost* coop_rfh = coop_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(coop_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+  ASSERT_TRUE(coop_rfh->GetSiteInstance()
+                  ->GetSiteInfo()
+                  .does_site_request_dedicated_process_for_coop());
+  ASSERT_NE(coop_rfh->GetProcess(), unlocked_rph);
+
+  MockSharedWorkerClient coop_client;
+  MessagePortChannel coop_local_port;
+  ConnectToSharedWorker(MakeSharedWorkerConnector(*coop_rfh), kDataWorkerUrl,
+                        "coop-data-worker", &coop_client, &coop_local_port);
+
+  mojo::PendingReceiver<blink::mojom::SharedWorkerFactory>
+      coop_factory_receiver;
+  std::tie(coop_factory_receiver, std::ignore) = WaitForFactoryReceiver();
+  MockSharedWorkerFactory coop_factory(std::move(coop_factory_receiver));
+  base::RunLoop().RunUntilIdle();
+
+  SharedWorkerHost* coop_host = FindSharedWorkerHost(
+      kDataWorkerUrl, "coop-data-worker", coop_rfh->GetStorageKey());
+  ASSERT_TRUE(coop_host);
+  RenderProcessHost* coop_worker_rph = coop_host->GetProcessHost();
+  EXPECT_NE(coop_worker_rph, unlocked_rph);
+  EXPECT_NE(coop_worker_rph, coop_rfh->GetProcess());
+  EXPECT_FALSE(coop_host->site_instance()->IsCrossOriginIsolated());
+  EXPECT_TRUE(coop_worker_rph->GetProcessLock().IsLockedToSite());
+  EXPECT_TRUE(
+      policy->CanCommitNewOrigin(coop_worker_rph->GetID(), kCoopOrigin));
+  network::mojom::URLLoaderFactoryParamsPtr coop_params =
+      coop_host->CreateNetworkFactoryParamsForSubresources();
+  EXPECT_EQ(coop_params->request_initiator_origin_lock, kCoopOrigin);
+
+  // 4. Verify Document-Isolation-Policy (even without Origin-Agent-Cluster or
+  // COOP) preserves origin-keyed process isolation on the worker's
+  // BrowsingInstance rather than pooling into `unlocked_rph`.
+  ASSERT_TRUE(
+      SiteIsolationPolicy::IsProcessIsolationForOriginAgentClusterEnabled());
+  const GURL kDipUrl("https://payroll.example.net/");
+  const url::Origin kDipOrigin = url::Origin::Create(kDipUrl);
+  std::unique_ptr<TestWebContents> dip_contents(TestWebContents::Create(
+      browser_context_.get(),
+      SiteInstanceImpl::Create(browser_context_.get())));
+  {
+    auto simulator = NavigationSimulator::CreateBrowserInitiated(
+        kDipUrl, dip_contents.get());
+    simulator->Start();
+    simulator->SetResponseHeaders(
+        net::HttpResponseHeaders::Builder({1, 1}, "200 OK")
+            .AddHeader("Document-Isolation-Policy", "isolate-and-require-corp")
+            .Build());
+    simulator->Commit();
+  }
+  TestRenderFrameHost* dip_rfh = dip_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(dip_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+  ASSERT_TRUE(dip_rfh->GetProcess()->GetProcessLock().IsLockedToSite());
+  ASSERT_NE(dip_rfh->GetProcess(), unlocked_rph);
+
+  MockSharedWorkerClient dip_client;
+  MessagePortChannel dip_local_port;
+  ConnectToSharedWorker(MakeSharedWorkerConnector(*dip_rfh), kDataWorkerUrl,
+                        "dip-data-worker", &dip_client, &dip_local_port);
+
+  mojo::PendingReceiver<blink::mojom::SharedWorkerFactory> dip_factory_receiver;
+  std::tie(dip_factory_receiver, std::ignore) = WaitForFactoryReceiver();
+  MockSharedWorkerFactory dip_factory(std::move(dip_factory_receiver));
+  base::RunLoop().RunUntilIdle();
+
+  SharedWorkerHost* dip_host = FindSharedWorkerHost(
+      kDataWorkerUrl, "dip-data-worker", dip_rfh->GetStorageKey());
+  ASSERT_TRUE(dip_host);
+  RenderProcessHost* dip_worker_rph = dip_host->GetProcessHost();
+  EXPECT_NE(dip_worker_rph, unlocked_rph);
+  EXPECT_NE(dip_worker_rph, dip_rfh->GetProcess());
+  EXPECT_FALSE(dip_host->site_instance()->IsCrossOriginIsolated());
+  EXPECT_TRUE(dip_worker_rph->GetProcessLock().IsLockedToSite());
+  EXPECT_TRUE(
+      dip_worker_rph->GetProcessLock().agent_cluster_key().IsOriginKeyed());
+  EXPECT_TRUE(policy->CanCommitNewOrigin(dip_worker_rph->GetID(), kDipOrigin));
+  network::mojom::URLLoaderFactoryParamsPtr dip_params =
+      dip_host->CreateNetworkFactoryParamsForSubresources();
+  EXPECT_EQ(dip_params->request_initiator_origin_lock, kDipOrigin);
+
+  // 5. Verify an unsandboxed opaque-origin data: subframe inside a COI+OAC
+  // page preserves its precursor origin's isolation rather than pooling into
+  // `unlocked_rph`.
+  TestRenderFrameHost* child_rfh = isolated_rfh->AppendChild("data_child");
+  {
+    auto sub_nav = NavigationSimulator::CreateRendererInitiated(
+        GURL("data:text/html,subframe"), child_rfh);
+    sub_nav->Commit();
+    child_rfh =
+        static_cast<TestRenderFrameHost*>(sub_nav->GetFinalRenderFrameHost());
+  }
+  ASSERT_TRUE(child_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+  ASSERT_TRUE(child_rfh->GetStorageKey().origin().opaque());
+
+  blink::mojom::SharedWorkerInfoPtr sub_info =
+      MakeSharedWorkerInfo(kDataWorkerUrl, "opaque-precursor-worker");
+  sub_info->same_site_cookies =
+      blink::mojom::SharedWorkerSameSiteCookies::kNone;
+  blink::MessagePortDescriptorPair sub_pipe;
+  MockSharedWorkerClient sub_client;
+  mojo::PendingRemote<blink::mojom::SharedWorkerClient> sub_client_proxy;
+  sub_client.Bind(sub_client_proxy.InitWithNewPipeAndPassReceiver());
+  mojo::Remote<blink::mojom::SharedWorkerConnector> sub_connector =
+      MakeSharedWorkerConnector(*child_rfh);
+  sub_connector->Connect(std::move(sub_info), std::move(sub_client_proxy),
+                         blink::mojom::SharedWorkerCreationContextType::kSecure,
+                         sub_pipe.TakePort1(), mojo::NullRemote());
+  sub_connector.FlushForTesting();
+
+  SharedWorkerHost* sub_host = FindSharedWorkerHost(
+      kDataWorkerUrl, "opaque-precursor-worker", child_rfh->GetStorageKey(),
+      blink::mojom::SharedWorkerSameSiteCookies::kNone);
+  ASSERT_TRUE(sub_host);
+  EXPECT_NE(sub_host->GetProcessHost(), unlocked_rph);
+  EXPECT_TRUE(sub_host->GetProcessHost()->GetProcessLock().IsLockedToSite());
+  EXPECT_TRUE(policy->CanCommitNewOrigin(sub_host->GetProcessHost()->GetID(),
+                                         kIsolatedOrigin));
+}
+
+TEST_F(SharedWorkerServiceImplTest,
+       IsolatedWebAppCreatorIsolatesDataUrlWorkerWithoutApplicationIsolation) {
+  url::ScopedSchemeRegistryForTests scoped_registry;
+  url::AddStandardScheme("isolated-app", url::SCHEME_WITH_HOST);
+  url::AddSecureScheme("isolated-app");
+
+  class IwaBrowserClient : public TestContentBrowserClient {
+   public:
+    bool ShouldUrlUseApplicationIsolationLevel(BrowserContext* context,
+                                               const GURL& url) override {
+      return url::Origin::Create(url).scheme() == "isolated-app";
+    }
+    bool DoesSiteRequireDedicatedProcess(BrowserContext* context,
+                                         const GURL& site_url) override {
+      return site_url.SchemeIs("isolated-app");
+    }
+  };
+  IwaBrowserClient iwa_client;
+  ScopedBrowserClient scoped_client(&iwa_client);
+
+  const GURL kIwaUrl("isolated-app://appbundleid/index.html");
+  const GURL kDataWorkerUrl("data:text/javascript,");
+  std::unique_ptr<TestWebContents> web_contents(TestWebContents::Create(
+      browser_context_.get(),
+      SiteInstanceImpl::Create(browser_context_.get())));
+  {
+    auto navigation = NavigationSimulator::CreateBrowserInitiated(
+        kIwaUrl, web_contents.get());
+    navigation->SetResponseHeaders(MakeCoopCoepResponseHeaders());
+    navigation->Commit();
+  }
+
+  TestRenderFrameHost* iwa_rfh = web_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(iwa_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+  ASSERT_EQ(
+      WebExposedIsolationLevel::kIsolatedApplication,
+      iwa_rfh->GetSiteInstance()->GetSiteInfo().web_exposed_isolation_level());
+
+  MockSharedWorkerClient client;
+  MessagePortChannel local_port;
+  ConnectToSharedWorker(MakeSharedWorkerConnector(*iwa_rfh), kDataWorkerUrl,
+                        "iwa-data-worker", &client, &local_port);
+
+  auto* service = static_cast<SharedWorkerServiceImpl*>(
+      browser_context_->GetDefaultStoragePartition()->GetSharedWorkerService());
+  SharedWorkerHost* host = FindSharedWorkerHost(
+      kDataWorkerUrl, "iwa-data-worker", iwa_rfh->GetStorageKey());
+  ASSERT_TRUE(host);
+  const SiteInfo& worker_site_info = host->site_instance()->GetSiteInfo();
+  EXPECT_TRUE(worker_site_info.site_url().SchemeIs("isolated-app"));
+  EXPECT_FALSE(host->site_instance()->IsCrossOriginIsolated());
+  EXPECT_EQ(WebExposedIsolationLevel::kNotIsolated,
+            worker_site_info.web_exposed_isolation_level());
+  EXPECT_TRUE(worker_site_info.RequiresDedicatedProcess(
+      host->site_instance()->GetIsolationContext()));
+
+  service->DestroyHost(host);
+  web_contents.reset();
+  base::RunLoop().RunUntilIdle();
+}
+
+TEST_F(
+    SharedWorkerServiceImplTest,
+    CrossOriginIsolatedExtensionCrossOriginWorkerPreservesExtensionIsolation) {
+  url::ScopedSchemeRegistryForTests scoped_registry;
+  url::AddStandardScheme("chrome-extension", url::SCHEME_WITH_HOST);
+  url::AddSecureScheme("chrome-extension");
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kEnforceSharedWorkerSameOriginCheck);
+
+  class CrossOriginExtensionBrowserClient : public TestContentBrowserClient {
+   public:
+    bool DoesSchemeAllowCrossOriginSharedWorker(
+        const std::string& scheme) override {
+      return scheme == "chrome-extension";
+    }
+    bool DoesSiteRequireDedicatedProcess(
+        BrowserContext* browser_context,
+        const GURL& effective_site_url) override {
+      return effective_site_url.SchemeIs("chrome-extension") ||
+             effective_site_url.SchemeIsHTTPOrHTTPS();
+    }
+  };
+  CrossOriginExtensionBrowserClient custom_client;
+  ScopedBrowserClient scoped_client(&custom_client);
+
+  const GURL kExtensionUrl("chrome-extension://abc/");
+  const GURL kWorkerUrl("https://example.com/worker.js");
+  const url::Origin kExtensionOrigin = url::Origin::Create(kExtensionUrl);
+
+  UrlInfo coi_ext_url_info(
+      UrlInfoInit(kExtensionUrl)
+          .WithWebExposedIsolationInfo(
+              WebExposedIsolationInfo::CreateIsolated(kExtensionOrigin)));
+  scoped_refptr<SiteInstanceImpl> coi_ext_site_instance =
+      SiteInstanceImpl::CreateForUrlInfo(browser_context_.get(),
+                                         coi_ext_url_info,
+                                         /*is_guest=*/false,
+                                         /*is_fenced=*/false,
+                                         /*is_fixed_storage_partition=*/false);
+  std::unique_ptr<TestWebContents> web_contents(
+      TestWebContents::Create(browser_context_.get(), coi_ext_site_instance));
+  {
+    auto navigation = NavigationSimulator::CreateBrowserInitiated(
+        kExtensionUrl, web_contents.get());
+    navigation->SetResponseHeaders(MakeCoopCoepResponseHeaders());
+    navigation->Commit();
+  }
+
+  TestRenderFrameHost* rfh = web_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(rfh->GetSiteInstance()->IsCrossOriginIsolated());
+  const int initial_bad_msg_count = rfh->GetProcess()->bad_msg_count();
+
+  MockSharedWorkerClient client;
+  MessagePortChannel local_port;
+  ConnectToSharedWorker(MakeSharedWorkerConnector(*rfh), kWorkerUrl,
+                        "ext-cross-origin-worker", &client, &local_port);
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return client.CheckReceivedOnScriptLoadFailed(); }));
+  EXPECT_EQ(initial_bad_msg_count, rfh->GetProcess()->bad_msg_count());
+  EXPECT_FALSE(FindSharedWorkerHost(kWorkerUrl, "ext-cross-origin-worker",
+                                    rfh->GetStorageKey()));
+  const url::Origin kCrossOriginWorkerOrigin = url::Origin::Create(kWorkerUrl);
+  for (const auto& process : *render_process_host_factory_->GetProcesses()) {
+    EXPECT_FALSE(
+        ChildProcessSecurityPolicyImpl::GetInstance()->CanAccessDataForOrigin(
+            process->GetID().value(), kCrossOriginWorkerOrigin));
+    EXPECT_FALSE(ChildProcessSecurityPolicyImpl::GetInstance()->HostsOrigin(
+        process->GetID().value(), kCrossOriginWorkerOrigin));
+  }
+}
+
+TEST_F(SharedWorkerServiceImplTest,
+       DataUrlWorkerPreservesBrowsingInstanceScopedOac) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->RemoveSwitch(
+      switches::kSitePerProcess);
+
+  ScopedMaxRendererProcessCount max_process_count(1);
+  auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
+  const GURL kDataWorkerUrl("data:text/javascript,onconnect=function(){};");
+
+  std::unique_ptr<TestWebContents> unlocked_contents;
+  RenderProcessHost* unlocked_rph = nullptr;
+  std::unique_ptr<TestWebContents> default_oac_contents;
+  TestRenderFrameHost* default_oac_rfh = nullptr;
+  const GURL kDefaultOacUrl("https://default-oac.example.net/");
+  const url::Origin kDefaultOacOrigin = url::Origin::Create(kDefaultOacUrl);
+
+  {
+    base::test::ScopedFeatureList default_oac_features;
+    default_oac_features.InitWithFeatures(
+        /*enabled_features=*/{features::kDefaultSiteInstanceGroups,
+                              features::kOriginIsolationHeader,
+                              features::kOriginKeyedProcessesByDefault},
+        /*disabled_features=*/{features::kStrictOriginIsolation});
+    base::test::ScopedCommandLine strict_cmd;
+    strict_cmd.GetProcessCommandLine()->AppendSwitch(switches::kSitePerProcess);
+    TestContentBrowserClient strict_client;
+    ScopedBrowserClient scoped_strict_client(&strict_client);
+    SiteIsolationPolicy::DisableFlagCachingForTesting();
+
+    default_oac_contents =
+        std::unique_ptr<TestWebContents>(TestWebContents::Create(
+            browser_context_.get(),
+            SiteInstanceImpl::Create(browser_context_.get())));
+    auto simulator = NavigationSimulator::CreateBrowserInitiated(
+        kDefaultOacUrl, default_oac_contents.get());
+    simulator->Start();
+    simulator->SetResponseHeaders(MakeCoopCoepResponseHeaders());
+    simulator->Commit();
+    default_oac_rfh = default_oac_contents->GetPrimaryMainFrame();
+    ASSERT_TRUE(default_oac_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+    ASSERT_TRUE(default_oac_rfh->GetSiteInstance()
+                    ->GetIsolationContext()
+                    .default_isolation_state()
+                    .requires_origin_keyed_process());
+  }
+
+  PartialSiteIsolationBrowserClient browser_client;
+  ScopedBrowserClient scoped_browser_client(&browser_client);
+  base::test::ScopedFeatureList site_keyed_features;
+  site_keyed_features.InitWithFeatures(
+      /*enabled_features=*/{features::kDefaultSiteInstanceGroups,
+                            features::kOriginIsolationHeader},
+      /*disabled_features=*/{features::kOriginKeyedProcessesByDefault,
+                             features::kStrictOriginIsolation});
+  SiteIsolationPolicy::DisableFlagCachingForTesting();
+  ASSERT_FALSE(SiteIsolationPolicy::UseDedicatedProcessesForAllSites());
+
+  unlocked_contents = CreateWebContents(GURL("https://other.example.com/"));
+  unlocked_rph = unlocked_contents->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_FALSE(unlocked_rph->GetProcessLock().IsLockedToSite());
+  ASSERT_TRUE(RenderProcessHostImpl::IsProcessLimitReached());
+
+  MockSharedWorkerClient default_oac_client;
+  MessagePortChannel default_oac_port;
+  ConnectToSharedWorker(MakeSharedWorkerConnector(*default_oac_rfh),
+                        kDataWorkerUrl, "default-oac-worker",
+                        &default_oac_client, &default_oac_port);
+  mojo::PendingReceiver<blink::mojom::SharedWorkerFactory> default_factory_rx;
+  std::tie(default_factory_rx, std::ignore) = WaitForFactoryReceiver();
+  MockSharedWorkerFactory default_factory(std::move(default_factory_rx));
+  base::RunLoop().RunUntilIdle();
+
+  SharedWorkerHost* default_oac_host = FindSharedWorkerHost(
+      kDataWorkerUrl, "default-oac-worker", default_oac_rfh->GetStorageKey());
+  ASSERT_TRUE(default_oac_host);
+  RenderProcessHost* default_worker_rph = default_oac_host->GetProcessHost();
+  EXPECT_NE(default_worker_rph, unlocked_rph);
+  EXPECT_TRUE(default_worker_rph->GetProcessLock().IsLockedToSite());
+  EXPECT_TRUE(
+      default_worker_rph->GetProcessLock().agent_cluster_key().IsOriginKeyed());
+  EXPECT_TRUE(policy->CanCommitNewOrigin(default_worker_rph->GetID(),
+                                         kDefaultOacOrigin));
+
+  // 2. BrowsingInstance-scoped OAC opt-in: navigate a parent frame on
+  // `parent.example.net` (COOP+COEP), then a child frame on `kOptInOrigin`
+  // with `Origin-Agent-Cluster: ?1` (its first navigation in the
+  // BrowsingInstance), and verify a data: SharedWorker created by it inherits
+  // origin-keyed process isolation.
+  const GURL kParentUrl("https://parent.example.net/");
+  const GURL kOptInUrl("https://optin.example.net/");
+  const url::Origin kOptInOrigin = url::Origin::Create(kOptInUrl);
+  std::unique_ptr<TestWebContents> opt_in_contents(TestWebContents::Create(
+      browser_context_.get(),
+      SiteInstanceImpl::Create(browser_context_.get())));
+  {
+    auto simulator = NavigationSimulator::CreateBrowserInitiated(
+        kParentUrl, opt_in_contents.get());
+    simulator->Start();
+    simulator->SetResponseHeaders(MakeCoopCoepResponseHeaders());
+    simulator->Commit();
+  }
+  TestRenderFrameHost* parent_rfh = opt_in_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(parent_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+
+  TestRenderFrameHost* opt_in_rfh = parent_rfh->AppendChild("oac_child");
+  {
+    auto sub_nav =
+        NavigationSimulator::CreateRendererInitiated(kOptInUrl, opt_in_rfh);
+    sub_nav->Start();
+    sub_nav->SetResponseHeaders(
+        net::HttpResponseHeaders::Builder({1, 1}, "200 OK")
+            .AddHeader("Cross-Origin-Embedder-Policy", "require-corp")
+            .AddHeader("Cross-Origin-Resource-Policy", "cross-origin")
+            .AddHeader("Origin-Agent-Cluster", "?1")
+            .Build());
+    sub_nav->Commit();
+    opt_in_rfh =
+        static_cast<TestRenderFrameHost*>(sub_nav->GetFinalRenderFrameHost());
+  }
+  ASSERT_TRUE(opt_in_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+
+  MockSharedWorkerClient opt_in_client;
+  MessagePortChannel opt_in_port;
+  ConnectToSharedWorker(MakeSharedWorkerConnector(*opt_in_rfh), kDataWorkerUrl,
+                        "optin-oac-worker", &opt_in_client, &opt_in_port);
+  mojo::PendingReceiver<blink::mojom::SharedWorkerFactory> opt_in_factory_rx;
+  std::tie(opt_in_factory_rx, std::ignore) = WaitForFactoryReceiver();
+  MockSharedWorkerFactory opt_in_factory(std::move(opt_in_factory_rx));
+  base::RunLoop().RunUntilIdle();
+
+  SharedWorkerHost* opt_in_host = FindSharedWorkerHost(
+      kDataWorkerUrl, "optin-oac-worker", opt_in_rfh->GetStorageKey());
+  ASSERT_TRUE(opt_in_host);
+  RenderProcessHost* opt_in_worker_rph = opt_in_host->GetProcessHost();
+  EXPECT_NE(opt_in_worker_rph, unlocked_rph);
+  EXPECT_TRUE(opt_in_worker_rph->GetProcessLock().IsLockedToSite());
+  EXPECT_TRUE(
+      opt_in_worker_rph->GetProcessLock().agent_cluster_key().IsOriginKeyed());
+  EXPECT_TRUE(
+      policy->CanCommitNewOrigin(opt_in_worker_rph->GetID(), kOptInOrigin));
+}
+
+TEST_F(SharedWorkerServiceImplTest,
+       SandboxedCrossOriginIsolatedCreatorCannotPoolDataWorker) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->RemoveSwitch(
+      switches::kSitePerProcess);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kDefaultSiteInstanceGroups,
+                            features::kSiteIsolationForCrossOriginOpenerPolicy},
+      /*disabled_features=*/{features::kOriginKeyedProcessesByDefault,
+                             features::kStrictOriginIsolation});
+  SiteIsolationPolicy::DisableFlagCachingForTesting();
+  PartialSiteIsolationBrowserClient browser_client;
+  ScopedBrowserClient scoped_browser_client(&browser_client);
+  ScopedMaxRendererProcessCount max_process_count(1);
+
+  std::unique_ptr<TestWebContents> unlocked_contents =
+      CreateWebContents(GURL("https://other.example.com/"));
+  ASSERT_FALSE(unlocked_contents->GetPrimaryMainFrame()
+                   ->GetProcess()
+                   ->GetProcessLock()
+                   .IsLockedToSite());
+  ASSERT_TRUE(RenderProcessHostImpl::IsProcessLimitReached());
+
+  const GURL kParentUrl("https://sandboxed.example.com/");
+  const GURL kSandboxedUrl("https://sandboxed.example.com/frame.html");
+  std::unique_ptr<TestWebContents> parent_contents(TestWebContents::Create(
+      browser_context_.get(),
+      SiteInstanceImpl::Create(browser_context_.get())));
+  {
+    auto simulator = NavigationSimulator::CreateBrowserInitiated(
+        kParentUrl, parent_contents.get());
+    simulator->Start();
+    simulator->SetResponseHeaders(MakeCoopCoepResponseHeaders());
+    simulator->Commit();
+  }
+  TestRenderFrameHost* parent_rfh = parent_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(parent_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+
+  TestRenderFrameHost* sandboxed_rfh = parent_rfh->AppendChild("sandbox_child");
+  {
+    auto sub_nav = NavigationSimulator::CreateRendererInitiated(kSandboxedUrl,
+                                                                sandboxed_rfh);
+    sub_nav->Start();
+    sub_nav->SetResponseHeaders(
+        net::HttpResponseHeaders::Builder({1, 1}, "200 OK")
+            .AddHeader("Content-Security-Policy", "sandbox allow-scripts")
+            .AddHeader("Cross-Origin-Embedder-Policy", "require-corp")
+            .Build());
+    sub_nav->Commit();
+    sandboxed_rfh =
+        static_cast<TestRenderFrameHost*>(sub_nav->GetFinalRenderFrameHost());
+  }
+  ASSERT_TRUE(sandboxed_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+  ASSERT_TRUE(sandboxed_rfh->GetSiteInstance()->GetSiteInfo().IsSandboxed());
+
+  const GURL kDataWorkerUrl("data:text/javascript,onconnect=function(){};");
+  blink::mojom::SharedWorkerInfoPtr info =
+      MakeSharedWorkerInfo(kDataWorkerUrl, "sandboxed-data-worker");
+  info->same_site_cookies = blink::mojom::SharedWorkerSameSiteCookies::kNone;
+  blink::MessagePortDescriptorPair pipe;
+  MockSharedWorkerClient client;
+  mojo::PendingRemote<blink::mojom::SharedWorkerClient> client_proxy;
+  client.Bind(client_proxy.InitWithNewPipeAndPassReceiver());
+  mojo::Remote<blink::mojom::SharedWorkerConnector> connector =
+      MakeSharedWorkerConnector(*sandboxed_rfh);
+  connector->Connect(std::move(info), std::move(client_proxy),
+                     blink::mojom::SharedWorkerCreationContextType::kSecure,
+                     pipe.TakePort1(), mojo::NullRemote());
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return client.CheckReceivedOnScriptLoadFailed(); }));
+  EXPECT_FALSE(FindSharedWorkerHost(
+      kDataWorkerUrl, "sandboxed-data-worker", sandboxed_rfh->GetStorageKey(),
+      blink::mojom::SharedWorkerSameSiteCookies::kNone));
 }
 
 }  // namespace content
