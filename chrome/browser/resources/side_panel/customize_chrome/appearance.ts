@@ -30,7 +30,6 @@ export interface AppearanceElement {
     chromeColors: HTMLElement,
     editThemeButton: HTMLButtonElement,
     themeSnapshot: HTMLElement,
-    setClassicChromeButton: HTMLButtonElement,
     thirdPartyThemeLinkButton: HTMLButtonElement,
     followThemeToggle: HTMLElement,
     followThemeToggleControl: CrToggleElement,
@@ -109,6 +108,8 @@ export class AppearanceElement extends AppearanceElementBase {
       loadTimeData.getBoolean('wallpaperSearchEnabled');
   private readonly footerEnabled_: boolean =
       loadTimeData.getBoolean('footerEnabled');
+  protected readonly customizeChromeRefreshEnabled_: boolean =
+      loadTimeData.getString('customizeChromeRefresh') !== '';
   private accessor newTabPageType_: NewTabPageType =
       NewTabPageType.kFirstPartyWebUI;
   protected accessor showEditTheme_: boolean = true;
@@ -192,7 +193,7 @@ export class AppearanceElement extends AppearanceElementBase {
       announcer.announce(this.i18n('updatedToClassicChrome'));
       // If the classicChrome button has focus, change focus to editTheme
       // button, since the button is disappearing.
-      if (this.shadowRoot.activeElement === this.$.setClassicChromeButton) {
+      if (this.shadowRoot.activeElement?.id === 'setClassicChromeButton') {
         this.focusOnThemeButton();
       }
     }

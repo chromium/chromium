@@ -11,6 +11,7 @@ generate_grd("build_grdp") {
   grd_prefix = "side_panel_customize_chrome"
   out_grd = "$target_gen_dir/resources.grdp"
   input_files = [
+    "autorenew.svg",
     "chrome_web_store.svg",
     "collapse_carets.svg",
     "collapse_carets_old.svg",
