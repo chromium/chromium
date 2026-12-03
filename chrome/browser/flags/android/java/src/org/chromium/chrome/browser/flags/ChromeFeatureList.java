@@ -619,6 +619,8 @@ public abstract class ChromeFeatureList {
     public static final String EDGE_TO_EDGE_AUTOMOTIVE = "EdgeToEdgeAutomotive";
     public static final String EDGE_TO_EDGE_BOTTOM_CHIN = "EdgeToEdgeBottomChin";
     public static final String EDGE_TO_EDGE_EVERYWHERE = "EdgeToEdgeEverywhere";
+    public static final String EDGE_TO_EDGE_EVERYWHERE_FULL_ROLLOUT =
+            "EdgeToEdgeEverywhereFullRollout";
     public static final String EDGE_TO_EDGE_EXTRA_LOGS = "EdgeToEdgeExtraLogs";
     public static final String EDGE_TO_EDGE_MONITOR_CONFIGURATIONS =
             "EdgeToEdgeMonitorConfigurations";
@@ -1266,6 +1268,8 @@ public abstract class ChromeFeatureList {
             newCachedFlag(EDGE_TO_EDGE_BOTTOM_CHIN, /* defaultValue= */ true);
     public static final CachedFlag sEdgeToEdgeEverywhere =
             newCachedFlag(EDGE_TO_EDGE_EVERYWHERE, /* defaultValue= */ true);
+    public static final CachedFlag sEdgeToEdgeEverywhereFullRollout =
+            newCachedFlag(EDGE_TO_EDGE_EVERYWHERE_FULL_ROLLOUT, /* defaultValue= */ true);
     public static final CachedFlag sEdgeToEdgeExtraLogs =
             newCachedFlag(EDGE_TO_EDGE_EXTRA_LOGS, /* defaultValue= */ false);
     public static final CachedFlag sEdgeToEdgeMonitorConfigurations =
@@ -1669,6 +1673,7 @@ public abstract class ChromeFeatureList {
                     sEdgeToEdgeAutomotive,
                     sEdgeToEdgeBottomChin,
                     sEdgeToEdgeEverywhere,
+                    sEdgeToEdgeEverywhereFullRollout,
                     sEdgeToEdgeExtraLogs,
                     sEdgeToEdgeMonitorConfigurations,
                     sEdgeToEdgeTablet,

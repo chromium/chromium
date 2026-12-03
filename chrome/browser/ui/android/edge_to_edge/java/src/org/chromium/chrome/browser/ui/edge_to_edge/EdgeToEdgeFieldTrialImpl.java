@@ -47,7 +47,8 @@ public final class EdgeToEdgeFieldTrialImpl implements EdgeToEdgeFieldTrial {
     private static final String BOTTOM_CHIN_OEM_LIST = "oppo,xiaomi";
     private static final String BOTTOM_CHIN_OEM_MIN_VERSIONS = "34,34";
 
-    // TODO(crbug.com/581523719): Clean up EVERYWHERE_OEM_LIST
+    // TODO(crbug.com/581523719): Clean up EVERYWHERE_OEM_LIST. These overrides are disabled
+    // by ChromeFeatureList.sEdgeToEdgeEverywhereFullRollout.
     private static final String EVERYWHERE_OEM_LIST = "realme";
     private static final String EVERYWHERE_OEM_MIN_VERSIONS = "35";
 
@@ -73,8 +74,14 @@ public final class EdgeToEdgeFieldTrialImpl implements EdgeToEdgeFieldTrial {
     @UiThread
     static EdgeToEdgeFieldTrialImpl getEverywhereOverrides() {
         if (sEverywhereOverrides == null) {
-            sEverywhereOverrides =
-                    new EdgeToEdgeFieldTrialImpl(EVERYWHERE_OEM_LIST, EVERYWHERE_OEM_MIN_VERSIONS);
+            if (ChromeFeatureList.sEdgeToEdgeEverywhereFullRollout.isEnabled()) {
+                // Full rollout: no OEM-specific overrides, only the default min version applies.
+                sEverywhereOverrides = new EdgeToEdgeFieldTrialImpl("", "");
+            } else {
+                sEverywhereOverrides =
+                        new EdgeToEdgeFieldTrialImpl(
+                                EVERYWHERE_OEM_LIST, EVERYWHERE_OEM_MIN_VERSIONS);
+            }
         }
         return sEverywhereOverrides;
     }

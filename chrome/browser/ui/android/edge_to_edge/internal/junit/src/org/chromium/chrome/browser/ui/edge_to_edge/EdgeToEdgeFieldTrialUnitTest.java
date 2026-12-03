@@ -14,7 +14,10 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowBuild;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.ui.test.util.DeviceRestriction;
 
 @RunWith(BaseRobolectricTestRunner.class)
@@ -124,6 +127,35 @@ public class EdgeToEdgeFieldTrialUnitTest {
         assertTrue(
                 "baz is not on the override list and should use default as 30.",
                 instance.isEnabledForManufacturerVersion());
+    }
+
+    @Test
+    @Config(sdk = 34)
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_EVERYWHERE_FULL_ROLLOUT)
+    public void defaultEverywhereOverrides_fullRollout_ignoresOemList() {
+        ShadowBuild.setManufacturer("realme");
+        assertTrue(
+                "With full rollout, realme should use the default min version (30).",
+                EdgeToEdgeFieldTrialImpl.getEverywhereOverrides()
+                        .isEnabledForManufacturerVersion());
+    }
+
+    @Test
+    @Config(sdk = 34)
+    @DisableFeatures(ChromeFeatureList.EDGE_TO_EDGE_EVERYWHERE_FULL_ROLLOUT)
+    public void defaultEverywhereOverrides_fullRolloutDisabled_appliesOemList() {
+        ShadowBuild.setManufacturer("realme");
+        assertFalse(
+                "Without full rollout, realme has min version override as 35.",
+                EdgeToEdgeFieldTrialImpl.getEverywhereOverrides()
+                        .isEnabledForManufacturerVersion());
+
+        EdgeToEdgeFieldTrialImpl.clearInstanceForTesting();
+        ShadowBuild.setManufacturer("foo");
+        assertTrue(
+                "foo is not on the override list and should use default as 30.",
+                EdgeToEdgeFieldTrialImpl.getEverywhereOverrides()
+                        .isEnabledForManufacturerVersion());
     }
 
     @Test
