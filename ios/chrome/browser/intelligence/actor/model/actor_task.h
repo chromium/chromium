@@ -7,13 +7,16 @@
 
 #import <Foundation/Foundation.h>
 
+#import <cstdint>
 #import <memory>
 #import <optional>
 #import <string>
+#import <variant>
 #import <vector>
 
 #import "base/containers/flat_map.h"
 #import "base/functional/callback.h"
+#import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/scoped_multi_source_observation.h"
@@ -126,7 +129,8 @@ class ActorTask : public web::WebStateObserver,
   //   (`Act()` or `Interrupt()`) is pending;
   // - with a single `kTaskPaused` result, without executing the actions, if
   //   the user paused the task since the last reply. While the task is paused,
-  //   the reply waits until the user resumes it.
+  //   the reply waits until the user resumes it. Actions that completed before
+  //   the pause keep their results instead.
   void Act(std::vector<std::unique_ptr<ActorToolRequest>> actions,
            const std::string& task_update,
            ActCallback callback);
@@ -147,8 +151,9 @@ class ActorTask : public web::WebStateObserver,
   void Pause();
 
   // Resumes the task paused by `Pause()`: answers the held operation, if any,
-  // with `kTaskPaused` or `kPausedAndResumed` and transitions to `kReflecting`.
-  // No-op unless the task is in `kPausedByUser`.
+  // with `kPausedAndResumed`, the results of actions that completed before the
+  // pause, or `kTaskPaused`, and transitions to `kReflecting`. No-op unless the
+  // task is in `kPausedByUser`.
   void Resume();
 
   // Sets the intervention delegate for UI interaction.
@@ -233,19 +238,41 @@ class ActorTask : public web::WebStateObserver,
  private:
   friend class ActorTaskTest;
 
-  // A pending `Act()` request.
-  struct PendingAct {
-    explicit PendingAct(ActCallback callback);
-    PendingAct(PendingAct&&);
-    PendingAct& operator=(PendingAct&&);
-    ~PendingAct();
+  // Owns state for the single active `Act()` or `Interrupt()` request.
+  // Survives `Pause()` so `Resume()` or `Stop()` answers the caller's callback.
+  struct ActiveOperation {
+    explicit ActiveOperation(ActCallback callback);
+    explicit ActiveOperation(
+        InterventionResultCallback<InterruptReply> callback);
+    ActiveOperation(ActiveOperation&&) noexcept;
+    ActiveOperation& operator=(ActiveOperation&&) noexcept;
+    ~ActiveOperation();
 
-    // Callback of the `Act()` request.
-    ActCallback callback;
+    // Final caller callback for this operation.
+    std::variant<ActCallback, InterventionResultCallback<InterruptReply>>
+        callback;
 
-    // Engine results held while the reply waits for controlled WebStates to
-    // finish loading. Unset while the engine is still executing actions.
+    // Engine results of a completed `Act()`, held until its reply: while the
+    // task waits on the user, controlled WebStates to finish loading, or
+    // `Resume()`.
     std::optional<std::vector<ActionResult>> deferred_results;
+  };
+
+  // State of the task while it waits on the user (`kWaitingOnUser`).
+  struct WaitingOnUser {
+    WaitingOnUser(uint64_t id,
+                  ActorTaskState resumed_state,
+                  base::OnceClosure on_cancel);
+    WaitingOnUser(WaitingOnUser&&) noexcept;
+    WaitingOnUser& operator=(WaitingOnUser&&) noexcept;
+    ~WaitingOnUser();
+
+    // Token matching the wait to its resolver.
+    uint64_t id;
+    // State restored when the wait resolves.
+    ActorTaskState resumed_state;
+    // Called if cancelled by `Pause()` or `Stop()` (not on destruction).
+    base::OnceClosure on_cancel;
   };
 
   // Sets the `ActorControlState` on all controlled `WebState`s based on
@@ -256,37 +283,36 @@ class ActorTask : public web::WebStateObserver,
   // task is completed.
   void SetState(ActorTaskState new_state);
 
+  // Cancels operation-scoped async work without running external callbacks.
+  void InvalidateOperationAsyncWork();
+
   // Cancels the pending operation, like `CancelOngoingOperation()`, and answers
   // it with `kTaskWentAway`.
   void CancelOngoingOperationAndReply();
 
-  // Cancels the engine work, page load wait and intervention prompt of the
-  // pending operation. Its reply stays pending until `Resume()` or
-  // `CancelOngoingOperationAndReply()` answers it.
+  // Cancels the engine work, page load wait and wait on the user of the pending
+  // operation. Its reply, and the engine results of completed actions, stay
+  // pending until `Resume()` or `CancelOngoingOperationAndReply()` answers it.
   void CancelOngoingOperation();
 
   // Called when the engine finishes executing the pending `Act()` actions.
   void OnActCompleted(std::vector<ActionResult> results);
 
-  // Starts observing controlled WebStates that are loading. Returns true if any
-  // observations are active, and false otherwise.
-  bool ObserveLoadingWebStates();
+  // Replies to the pending `Act()` with its deferred results, once the
+  // controlled WebStates that are loading finish loading.
+  void FinishActOrWaitForLoads();
 
-  // Holds `results` in `pending_act_` until controlled WebStates finish loading
-  // and registers the safety timeout timer.
-  void DeferActCompletion(std::vector<ActionResult> results);
+  // Starts observing controlled WebStates that are loading and not observed
+  // yet. Returns true if any observations are active, and false otherwise.
+  bool ObserveLoadingWebStates();
 
   // Starts the safety timeout timer for a deferred `Act()` waiting on page
   // loads.
   void StartPageLoadTimeout();
 
-  // Transitions to `kReflecting` and replies to the pending `Act()` with
-  // `results`.
-  void FinishAct(std::vector<ActionResult> results);
-
-  // Calls `FinishAct()` with the deferred results. `pending_act_` must hold
+  // Transitions to `kReflecting` and replies to the pending `Act()` with its
   // deferred results.
-  void FinishDeferredAct();
+  void FinishAct();
 
   // Handles observation removal when a WebState finishes loading or is
   // destroyed. Also finishes the deferred `Act()` if no more WebStates are
@@ -319,14 +345,36 @@ class ActorTask : public web::WebStateObserver,
   // Returns whether the task is in a state that can be interrupted.
   bool CanBeInterrupted() const;
 
-  // Suspends ongoing actions and any deferred page-load timer, and transitions
-  // to `kWaitingOnUser`.
-  void EnterWaitingOnUser();
+  // Enters `kWaitingOnUser` and returns a posted callback that runs
+  // `on_resolved` and restores `resumed_state`. Use when `ActorTask` owns the
+  // prompt callback; runs `on_cancel` on `Pause()` or `Stop()`.
+  template <typename ResultT>
+  base::OnceCallback<void(ResultT)> EnterWaitingOnUserWithCallback(
+      ActorTaskState resumed_state,
+      void (ActorTask::*on_resolved)(ResultT),
+      base::OnceClosure on_cancel = base::NullCallback());
 
-  // Transitions from `kWaitingOnUser` to `resumed_state` and resumes the
-  // engine (and any deferred page-load wait when returning to `kActing`).
-  // No-op if the task is not waiting on the user.
-  void ExitWaitingOnUser(ActorTaskState resumed_state);
+  // Internal callback target for `EnterWaitingOnUserWithCallback()`. Runs
+  // `on_resolved` and exits the wait for `wait_id`.
+  template <typename ResultT>
+  void OnWaitingOnUserResolved(uint64_t wait_id,
+                               void (ActorTask::*on_resolved)(ResultT),
+                               ResultT result);
+
+  // Enters `kWaitingOnUser` and returns the wait's token, for waits whose end
+  // is signaled by another owner (e.g. a tool) rather than a prompt callback.
+  // The owner must pass the token to `ExitWaitingOnUser()`, which restores
+  // `resumed_state`; `Pause()` or `Stop()` instead run `on_cancel`.
+  uint64_t EnterWaitingOnUser(
+      ActorTaskState resumed_state,
+      base::OnceClosure on_cancel = base::NullCallback());
+
+  // Exits the wait for `wait_id`, restoring its `resumed_state` and resuming
+  // the engine (and any deferred page-load wait).
+  void ExitWaitingOnUser(uint64_t wait_id);
+
+  // Clears `waiting_on_user_` and runs its `on_cancel` hook, if any.
+  void CancelWaitingOnUser();
 
   // Handles `Interrupt()` for a `ConfirmationInterrupt`.
   void InterruptFor(const ConfirmationInterrupt& confirmation,
@@ -349,7 +397,7 @@ class ActorTask : public web::WebStateObserver,
   void OnInterruptClarificationResolved(
       InterventionDelegateResult<NSString*> result);
 
-  // Replies to the pending interrupt with `result` and resumes the task.
+  // Replies to the pending interrupt with `result`.
   void ResolveInterrupt(InterventionResult<InterruptReply> result);
 
   // Returns whether the task is in a state that can be paused.
@@ -359,6 +407,10 @@ class ActorTask : public web::WebStateObserver,
   // delegate failing with an error.
   void OnNavigationUserConfirmationResolved(
       InterventionDelegateResult<bool> result);
+
+  // Fails closed any pending navigation confirmation when cancelled by
+  // `Pause()` or `Stop()`.
+  void CancelPendingNavigationConfirmation();
 
   // The task state.
   ActorTaskState state_ = ActorTaskState::kInit;
@@ -411,13 +463,17 @@ class ActorTask : public web::WebStateObserver,
   base::ScopedMultiSourceObservation<web::WebState, web::WebStateObserver>
       scoped_web_state_observations_{this};
 
-  // The pending `Act()` request, if any. At most one of `pending_act_` and
-  // `pending_interrupt_` is set, as the caller awaits a single reply however
-  // many actions it runs.
-  std::optional<PendingAct> pending_act_;
+  // The pending `Act()` or `Interrupt()` operation, if any.
+  std::optional<ActiveOperation> active_operation_;
 
-  // Reply of the pending `Interrupt()`, if any.
-  InterventionResultCallback<InterruptReply> pending_interrupt_;
+  // Set while the task waits on the user.
+  std::optional<WaitingOnUser> waiting_on_user_;
+
+  // Monotonic counter for `WaitingOnUser::id`.
+  uint64_t next_waiting_on_user_id_ = 0;
+
+  // Token of the active `InterruptForTool()` wait, if any.
+  std::optional<uint64_t> tool_wait_id_;
 
   // Whether the user paused the task since the last reply. The next reply then
   // tells the caller the task was paused, as the pages may have changed.
@@ -453,17 +509,16 @@ class ActorTask : public web::WebStateObserver,
   UserConfirmationDialogDecisionCallback
       pending_navigation_confirmation_callback_;
 
-  // Weak pointer factory for callbacks scoped to the current operation (action
-  // completion, page load, interrupt confirmation). Invalidated when the
-  // operation is cancelled by a pause or a stop, so late callbacks of a
-  // cancelled operation are dropped.
+  // Weak pointers scoped to the current operation. Invalidated only via
+  // `InvalidateOperationAsyncWork()` when the operation is paused, stopped or
+  // destroyed, so late callbacks of a cancelled operation are dropped.
   base::WeakPtrFactory<ActorTask> operation_weak_ptr_factory_{this};
 
   // Weak pointer factory for callbacks registered once for the task's lifetime
   // (e.g. navigation gating per controlled WebState). Separate from
   // `operation_weak_ptr_factory_` because they are not re-registered on resume,
   // so they must survive a pause. Invalidated only when the task stops.
-  base::WeakPtrFactory<ActorTask> weak_ptr_factory_{this};
+  base::WeakPtrFactory<ActorTask> task_lifetime_weak_ptr_factory_{this};
 };
 
 }  // namespace actor
