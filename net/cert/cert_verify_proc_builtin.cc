@@ -51,8 +51,6 @@
 #include "net/log/net_log_values.h"
 #include "net/log/net_log_with_source.h"
 #include "net/net_buildflags.h"
-#include "third_party/boringssl/src/include/openssl/evp.h"
-#include "third_party/boringssl/src/include/openssl/nid.h"
 #include "third_party/boringssl/src/pki/cert_errors.h"
 #include "third_party/boringssl/src/pki/cert_issuer_source_static.h"
 #include "third_party/boringssl/src/pki/common_cert_errors.h"
@@ -63,7 +61,6 @@
 #include "third_party/boringssl/src/pki/trust_store.h"
 #include "third_party/boringssl/src/pki/trust_store_collection.h"
 #include "third_party/boringssl/src/pki/trust_store_in_memory.h"
-#include "third_party/boringssl/src/pki/verify_signed_data.h"
 #include "url/url_canon.h"
 
 #if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED)
@@ -104,9 +101,6 @@ DEFINE_CERT_ERROR_ID(kPathLacksQwacPolicy, "Path does not have QWAC policies");
 DEFINE_CERT_ERROR_ID(kChromeRootConstraintsFailed,
                      "Path does not satisfy CRS constraints");
 DEFINE_CERT_ERROR_ID(kCertValidityTooLong, "Cert validity too long");
-DEFINE_CERT_ERROR_ID(
-    kNonLeafEcdsaP256PublicKey,
-    "ECDSA P-256 public key is not allowed in non-leaf certificate");
 
 base::DictValue NetLogCertParams(const CRYPTO_BUFFER* cert_handle,
                                  const bssl::CertErrors& errors) {
@@ -634,21 +628,6 @@ class PathBuilderDelegateImpl : public bssl::SimplePathBuilderDelegate {
 #if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED)
     CheckChromeRootConstraints(path);
 #endif
-    if (base::FeatureList::IsEnabled(
-            features::kRejectNonLeafEcdsaP256ForKnownRoots) &&
-        delegate_data->is_issued_by_known_root) {
-      for (size_t i = 1; i < path->certs.size(); ++i) {
-        bssl::UniquePtr<EVP_PKEY> public_key;
-        if (bssl::ParsePublicKey(path->certs[i]->tbs().spki_tlv, &public_key) &&
-            EVP_PKEY_id(public_key.get()) == EVP_PKEY_EC &&
-            EVP_PKEY_get_ec_curve_nid(public_key.get()) ==
-                NID_X9_62_prime256v1) {
-          bssl::CertErrors* cert_errors = path->errors.GetErrorsForCert(i);
-          cert_errors->AddWarning(kNonLeafEcdsaP256PublicKey);
-          cert_errors->AddError(bssl::cert_errors::kUnacceptablePublicKey);
-        }
-      }
-    }
 
     // If the path is already invalid, don't check revocation status. The
     // chain is expected to be valid when doing revocation checks (since for

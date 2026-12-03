@@ -1269,11 +1269,6 @@ NET_EXPORT BASE_DECLARE_FEATURE(kQuicDefaultPragueCubic);
 // verified safe.
 NET_EXPORT BASE_DECLARE_FEATURE(kBlockCredentialsInPacFileFetcher);
 
-// If enabled, CertVerifyProcBuiltin rejects certificate chains issued by a
-// known root if any non-leaf certificate in the chain has an ECDSA P-256 public
-// key.
-NET_EXPORT BASE_DECLARE_FEATURE(kRejectNonLeafEcdsaP256ForKnownRoots);
-
 }  // namespace net::features
 
 #endif  // NET_BASE_FEATURES_H_
