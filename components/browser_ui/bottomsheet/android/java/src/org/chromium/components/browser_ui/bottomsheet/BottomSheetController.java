@@ -105,6 +105,57 @@ public interface BottomSheetController {
     // LINT.ThenChange(//tools/metrics/histograms/enums.xml:BottomSheet.StateChangeReason,
     // //components/browser_ui/adaptive_ui/android/java/src/org/chromium/components/browser_ui/adaptive_ui/DismissReason.java:DismissReason)
 
+    /** The outcome of a {@link #requestShowContentWithResult} call. */
+    @IntDef({
+        ShowContentResult.UNKNOWN,
+        ShowContentResult.SHOWN,
+        ShowContentResult.QUEUED,
+        ShowContentResult.FAILED,
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @interface ShowContentResult {
+        /** Default/uninitialized value. Never returned by {@link #requestShowContentWithResult}. */
+        int UNKNOWN = 0;
+
+        /**
+         * The content is being shown (immediately, via content swap, already showing, or queued as
+         * next in line during a pending content swap while unsuppressed).
+         */
+        int SHOWN = 1;
+
+        /**
+         * The content was not shown immediately, but is in the sheet's queue and will be shown once
+         * higher-precedence content or suppression clears (unless retracted via {@link
+         * #hideContent}).
+         */
+        int QUEUED = 2;
+
+        /**
+         * The content could not be shown and was not queued (for example, the bottom sheet failed
+         * to initialize because its root view was null, or the content is currently being dismissed
+         * during a pending content swap).
+         */
+        int FAILED = 3;
+    }
+
+    /**
+     * Requests that some content be shown in the bottom sheet.
+     *
+     * <p>While the sheet is between hiding one content and showing the next one, e.g. when called
+     * from {@link BottomSheetObserver#onSheetStateChanged} for {@link SheetState#HIDDEN}, the
+     * content is only queued (unless it is the content currently being dismissed, in which case it
+     * is not queued and {@link ShowContentResult#FAILED} is returned).
+     *
+     * @param content The content to be shown in the bottom sheet.
+     * @param animate Whether the appearance of the bottom sheet should be animated.
+     * @return A {@link ShowContentResult} indicating whether the content is being shown (including
+     *     when queued as next in line during an unsuppressed pending content swap), queued for
+     *     later display, or failed without being queued.
+     */
+    @ShowContentResult
+    int requestShowContentWithResult(BottomSheetContent content, boolean animate);
+
+    // TODO(crbug.com/574436138): Remove once all callers migrate to requestShowContentWithResult.
     /**
      * Request that some content be shown in the bottom sheet.
      *

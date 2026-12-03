@@ -653,13 +653,14 @@ class BottomSheetControllerImpl implements ManagedBottomSheetController {
     }
 
     @Override
-    public boolean requestShowContent(BottomSheetContent content, boolean animate) {
+    public @ShowContentResult int requestShowContentWithResult(
+            BottomSheetContent content, boolean animate) {
         if (content == null) {
             throw new RuntimeException("Attempting to show null content in the sheet!");
         }
         if (mBottomSheet == null) assumeNonNull(mSheetInitializer).run();
         if (mBottomSheet == null) {
-            return false;
+            return ShowContentResult.FAILED;
         }
         assumeNonNull(mContentQueue);
 
@@ -667,16 +668,23 @@ class BottomSheetControllerImpl implements ManagedBottomSheetController {
             // The sheet is between hiding one content and showing the next one. Only queue the
             // content; the pending swap shows the content with the highest precedence. The hidden
             // content isn't queued here: it is either destroyed after the swap or already queued.
-            if (content != mBottomSheet.getCurrentSheetContent()
-                    && !mContentQueue.contains(content)) {
+            boolean isQueued = mContentQueue.contains(content);
+            if (!isQueued && content != mBottomSheet.getCurrentSheetContent()) {
                 mContentQueue.add(content);
+                isQueued = true;
             }
-            return mContentQueue.peek() == content && !mSuppressionManager.isSuppressed();
+            if (!isQueued) return ShowContentResult.FAILED;
+            return mContentQueue.peek() == content && !mSuppressionManager.isSuppressed()
+                    ? ShowContentResult.SHOWN
+                    : ShowContentResult.QUEUED;
         }
 
         // If already showing (or queued to show) the requested content, do nothing.
-        if (content == mBottomSheet.getCurrentSheetContent() || mContentQueue.contains(content)) {
-            return content == mBottomSheet.getCurrentSheetContent();
+        if (content == mBottomSheet.getCurrentSheetContent()) {
+            return ShowContentResult.SHOWN;
+        }
+        if (mContentQueue.contains(content)) {
+            return ShowContentResult.QUEUED;
         }
 
         boolean shouldSwapContent =
@@ -690,7 +698,7 @@ class BottomSheetControllerImpl implements ManagedBottomSheetController {
         // TODO(crbug.com/505050661): Remove COBROWSE condition once modes is implemented.
         if (mBottomSheet.getCurrentSheetContent() == null && !mSuppressionManager.isSuppressed()) {
             showNextContent(animate);
-            return true;
+            return ShowContentResult.SHOWN;
         } else if (shouldSwapContent) {
             // If bottomSheet is CoBrowse we should close the previous sheet (instead of adding it
             // back to the queue). There should never be 2 bottomSheets with coBrowse as
@@ -706,7 +714,7 @@ class BottomSheetControllerImpl implements ManagedBottomSheetController {
             }
             if (!mSuppressionManager.isSuppressed()) {
                 mBottomSheet.setSheetState(SheetState.HIDDEN, animate);
-                return true;
+                return ShowContentResult.SHOWN;
             } else {
                 // Since the sheet is already suppressed and hidden, clear the sheet's content if
                 // the requested content is higher priority. The undo suppression logic will figure
@@ -714,7 +722,12 @@ class BottomSheetControllerImpl implements ManagedBottomSheetController {
                 mBottomSheet.showContent(null);
             }
         }
-        return false;
+        return ShowContentResult.QUEUED;
+    }
+
+    @Override
+    public boolean requestShowContent(BottomSheetContent content, boolean animate) {
+        return requestShowContentWithResult(content, animate) == ShowContentResult.SHOWN;
     }
 
     @Override

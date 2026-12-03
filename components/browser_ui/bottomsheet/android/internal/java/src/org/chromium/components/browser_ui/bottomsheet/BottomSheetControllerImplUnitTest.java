@@ -6,6 +6,7 @@ package org.chromium.components.browser_ui.bottomsheet;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -50,6 +51,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.desktop_windowing.AppHeaderState;
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
@@ -1842,5 +1844,155 @@ public class BottomSheetControllerImplUnitTest {
     @DisableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_TYPES)
     public void testShowContent_HighPriorityPreemptsAndRestores_LegacyPriority() {
         doTestHighPrioritySheetPreemptsAndRestoresLowerPrioritySheet();
+    }
+
+    @Test
+    public void testRequestShowContentWithResult_nullContent_throws() {
+        assertThrows(
+                RuntimeException.class,
+                () -> mController.requestShowContentWithResult(null, /* animate= */ true));
+    }
+
+    @Test
+    public void testRequestShowContentWithResult_emptyUnsuppressed_returnsShown() {
+        mController.runSheetInitializerForTesting();
+        when(mSheetContent.getBackPressStateChangedSupplier())
+                .thenReturn(ObservableSuppliers.alwaysFalse());
+
+        assertEquals(
+                ShowContentResult.SHOWN,
+                mController.requestShowContentWithResult(mSheetContent, /* animate= */ true));
+        verify(mBottomSheet).showContent(mSheetContent);
+    }
+
+    @Test
+    public void testRequestShowContentWithResult_alreadyShowing_returnsShown() {
+        mController.runSheetInitializerForTesting();
+        when(mBottomSheet.getCurrentSheetContent()).thenReturn(mSheetContent);
+
+        assertEquals(
+                ShowContentResult.SHOWN,
+                mController.requestShowContentWithResult(mSheetContent, /* animate= */ true));
+        assertTrue(mController.requestShowContent(mSheetContent, /* animate= */ true));
+        verify(mBottomSheet, never()).showContent(any());
+        verify(mBottomSheet, never()).setSheetState(anyInt(), anyBoolean());
+    }
+
+    @Test
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_TYPES)
+    public void testRequestShowContentWithResult_supersedesCurrent_returnsShown() {
+        setUpCurrentAndIncomingSheetTypes(
+                /* currentUserInitiated= */ false, /* incomingUserInitiated= */ true);
+        when(mBottomSheet.isSheetOpen()).thenReturn(true);
+
+        assertEquals(
+                ShowContentResult.SHOWN,
+                mController.requestShowContentWithResult(mOtherSheetContent, /* animate= */ true));
+        verify(mBottomSheet).setSheetState(SheetState.HIDDEN, true);
+    }
+
+    @Test
+    public void testRequestShowContentWithResult_emptySuppressed_returnsQueued() {
+        mController.runSheetInitializerForTesting();
+        when(mSheetContent.getBackPressStateChangedSupplier())
+                .thenReturn(ObservableSuppliers.alwaysFalse());
+        int token = mController.suppressSheet(StateChangeReason.NONE);
+
+        assertEquals(
+                ShowContentResult.QUEUED,
+                mController.requestShowContentWithResult(mSheetContent, /* animate= */ true));
+        verify(mBottomSheet, never()).showContent(mSheetContent);
+
+        mController.unsuppressSheet(token);
+        verify(mBottomSheet).showContent(mSheetContent);
+    }
+
+    @Test
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_TYPES)
+    public void testRequestShowContentWithResult_supersedesWhileSuppressed_returnsQueued() {
+        setUpCurrentAndIncomingSheetTypes(
+                /* currentUserInitiated= */ false, /* incomingUserInitiated= */ true);
+        when(mOtherSheetContent.getBackPressStateChangedSupplier())
+                .thenReturn(ObservableSuppliers.alwaysFalse());
+        int token = mController.suppressSheet(StateChangeReason.NONE);
+
+        assertEquals(
+                ShowContentResult.QUEUED,
+                mController.requestShowContentWithResult(mOtherSheetContent, /* animate= */ true));
+        verify(mBottomSheet).showContent(null);
+
+        when(mBottomSheet.getCurrentSheetContent()).thenReturn(null);
+        mController.unsuppressSheet(token);
+        verify(mBottomSheet).showContent(mOtherSheetContent);
+    }
+
+    @Test
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_TYPES)
+    public void testRequestShowContentWithResult_cannotSupersede_returnsQueued() {
+        setUpCurrentAndIncomingSheetTypes(
+                /* currentUserInitiated= */ true, /* incomingUserInitiated= */ false);
+        when(mSheetContent.getBackPressStateChangedSupplier())
+                .thenReturn(ObservableSuppliers.alwaysFalse());
+        when(mOtherSheetContent.getBackPressStateChangedSupplier())
+                .thenReturn(ObservableSuppliers.alwaysFalse());
+        when(mBottomSheet.isSheetOpen()).thenReturn(true);
+
+        assertEquals(
+                ShowContentResult.QUEUED,
+                mController.requestShowContentWithResult(mOtherSheetContent, /* animate= */ true));
+        verify(mBottomSheet, never()).setSheetState(SheetState.HIDDEN, true);
+
+        when(mBottomSheet.getSheetState()).thenReturn(SheetState.HIDDEN);
+        mController.hideContent(mSheetContent, /* animate= */ false);
+        verify(mBottomSheet).showContent(mOtherSheetContent);
+    }
+
+    @Test
+    public void testRequestShowContentWithResult_alreadyQueued_returnsQueued() {
+        BottomSheetContent queuedContent = showContentAndQueueNextContent();
+
+        assertEquals(
+                ShowContentResult.QUEUED,
+                mController.requestShowContentWithResult(queuedContent, /* animate= */ true));
+        assertFalse(mController.requestShowContent(queuedContent, /* animate= */ true));
+        verify(mBottomSheet, never()).showContent(any());
+        verify(mBottomSheet, never()).setSheetState(anyInt(), anyBoolean());
+    }
+
+    @Test
+    public void testRequestShowContentWithResult_nullRootView_returnsFailed() {
+        BottomSheetControllerImpl controllerWithNullRoot =
+                new BottomSheetControllerImpl(
+                        mScrimManagerSupplier,
+                        mWindow,
+                        mKeyboardVisibilityDelegate,
+                        SupplierUtils.ofNull(),
+                        false,
+                        mEdgeToEdgeBottomInsetSupplier,
+                        mDesktopWindowStateManager,
+                        mInsetObserver,
+                        /* enableLargeFormFactorUi= */ false);
+
+        assertEquals(
+                ShowContentResult.FAILED,
+                controllerWithNullRoot.requestShowContentWithResult(
+                        mSheetContent, /* animate= */ true));
+        assertFalse(controllerWithNullRoot.requestShowContent(mSheetContent, /* animate= */ true));
+    }
+
+    private void setUpCurrentAndIncomingSheetTypes(
+            boolean currentUserInitiated, boolean incomingUserInitiated) {
+        mController.runSheetInitializerForTesting();
+        when(mSheetContent.getSheetType())
+                .thenReturn(
+                        new BottomSheetType.Builder()
+                                .setUserInitiated(currentUserInitiated)
+                                .build());
+        when(mOtherSheetContent.getSheetType())
+                .thenReturn(
+                        new BottomSheetType.Builder()
+                                .setUserInitiated(incomingUserInitiated)
+                                .build());
+        when(mBottomSheet.getCurrentSheetContent()).thenReturn(mSheetContent);
     }
 }

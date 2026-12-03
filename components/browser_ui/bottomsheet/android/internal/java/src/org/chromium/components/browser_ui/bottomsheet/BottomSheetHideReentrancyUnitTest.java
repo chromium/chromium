@@ -36,6 +36,7 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent.ContentPriority;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.ui.KeyboardVisibilityDelegate;
@@ -692,6 +693,126 @@ public class BottomSheetHideReentrancyUnitTest {
         assertSettledOpen(mContentB);
         assertEquals(1, mContentA.mDestroyCount);
         histograms.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_DEFER_CONTENT_SWAP_ON_HIDDEN)
+    public void testRequestShowContentWithResultFromHiddenObserver_emptyQueue_returnsShown() {
+        mContentA.mPriority = ContentPriority.LOW;
+        showAndSettle(mContentA);
+        int[] result = new int[] {ShowContentResult.UNKNOWN};
+        mController.addObserver(
+                new OnFirstHidden(
+                        () ->
+                                result[0] =
+                                        mController.requestShowContentWithResult(
+                                                mContentB, /* animate= */ true)));
+
+        swipeHide();
+
+        assertEquals(ShowContentResult.SHOWN, result[0]);
+        assertSettledOpen(mContentB);
+        assertEquals(1, mContentA.mDestroyCount);
+    }
+
+    @Test
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_DEFER_CONTENT_SWAP_ON_HIDDEN)
+    public void testRequestShowContentWithResultFromHiddenObserver_lowerPriority_returnsQueued() {
+        showContentAAndQueueContentB();
+        FakeContent contentC = new FakeContent(mActivity, "C");
+        contentC.mPriority = ContentPriority.LOW;
+        int[] result = new int[] {ShowContentResult.UNKNOWN};
+        mController.addObserver(
+                new OnFirstHidden(
+                        () ->
+                                result[0] =
+                                        mController.requestShowContentWithResult(
+                                                contentC, /* animate= */ true)));
+
+        mController.hideContent(mContentA, /* animate= */ true);
+        mController.endAnimationsForTesting();
+
+        assertEquals(ShowContentResult.QUEUED, result[0]);
+        assertSettledOpen(mContentB);
+        mController.hideContent(mContentB, /* animate= */ true);
+        mController.endAnimationsForTesting();
+        assertSettledOpen(contentC);
+    }
+
+    @Test
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_DEFER_CONTENT_SWAP_ON_HIDDEN)
+    public void testRequestShowContentWithResultFromHiddenObserver_suppressed_returnsQueued() {
+        showAndSettle(mContentA);
+        int[] token = new int[1];
+        int[] result = new int[] {ShowContentResult.UNKNOWN};
+        mController.addObserver(
+                new OnFirstHidden(
+                        () -> {
+                            token[0] = mController.suppressSheet(StateChangeReason.NONE);
+                            result[0] =
+                                    mController.requestShowContentWithResult(
+                                            mContentB, /* animate= */ true);
+                        }));
+
+        mController.hideContent(mContentA, /* animate= */ true);
+        mController.endAnimationsForTesting();
+
+        assertEquals(ShowContentResult.QUEUED, result[0]);
+        assertNull(mController.getCurrentSheetContent());
+        mController.unsuppressSheet(token[0]);
+        mController.endAnimationsForTesting();
+        assertSettledOpen(mContentB);
+    }
+
+    @Test
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_DEFER_CONTENT_SWAP_ON_HIDDEN)
+    public void
+            testRequestShowContentWithResultFromHiddenObserver_dismissingContent_returnsFailed() {
+        showAndSettle(mContentA);
+        int[] result = new int[] {ShowContentResult.UNKNOWN};
+        boolean[] legacyResult = new boolean[] {true};
+        mController.addObserver(
+                new OnFirstHidden(
+                        () -> {
+                            result[0] =
+                                    mController.requestShowContentWithResult(
+                                            mContentA, /* animate= */ true);
+                            legacyResult[0] =
+                                    mController.requestShowContent(mContentA, /* animate= */ true);
+                        }));
+
+        mController.hideContent(mContentA, /* animate= */ true);
+        mController.endAnimationsForTesting();
+
+        assertEquals(ShowContentResult.FAILED, result[0]);
+        assertFalse(legacyResult[0]);
+        assertNull(mController.getCurrentSheetContent());
+        assertEquals(1, mContentA.mDestroyCount);
+    }
+
+    @Test
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_DEFER_CONTENT_SWAP_ON_HIDDEN)
+    public void
+            testRequestShowContentWithResultFromHiddenObserver_preemptedContent_returnsQueued() {
+        mContentA.mPriority = ContentPriority.LOW;
+        mContentA.mPeekHeight = 50;
+        showAndSettle(mContentA);
+        int[] result = new int[] {ShowContentResult.UNKNOWN};
+        mController.addObserver(
+                new OnFirstHidden(
+                        () ->
+                                result[0] =
+                                        mController.requestShowContentWithResult(
+                                                mContentA, /* animate= */ true)));
+
+        assertEquals(
+                ShowContentResult.SHOWN,
+                mController.requestShowContentWithResult(mContentB, /* animate= */ true));
+        mController.endAnimationsForTesting();
+
+        assertEquals(ShowContentResult.QUEUED, result[0]);
+        assertSettledOpen(mContentB);
+        assertEquals(0, mContentA.mDestroyCount);
     }
 
     /** Hides the sheet like a swipe does, without {@link BottomSheetController#hideContent}. */
