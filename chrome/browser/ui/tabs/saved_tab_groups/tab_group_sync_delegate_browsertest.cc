@@ -20,6 +20,7 @@
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+#include "chrome/browser/ui/tabs/saved_tab_groups/most_recent_shared_tab_update_store.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_web_contents_listener.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_action_context_desktop.h"
@@ -179,6 +180,34 @@ class TabGroupSyncDelegateBrowserTest : public InProcessBrowserTest,
 
     service_ = service.get();
     return std::move(service);
+  }
+
+  LocalTabGroupID CreateSinglePendingNtpGroupAtIndex1() {
+    chrome::AddTabAt(browser(), GURL("about:blank"), 1, false);
+    CHECK_EQ(browser()->tab_strip_model()->count(), 2);
+    CHECK(content::WaitForLoadStop(
+        browser()->tab_strip_model()->GetWebContentsAt(1)));
+
+    LocalTabGroupID group_id = browser()->tab_strip_model()->AddToNewGroup({1});
+    WaitUntilCallbackReceived();
+
+    const SavedTabGroup* saved_group = model_->Get(group_id);
+    CHECK(saved_group);
+    CHECK_EQ(1u, saved_group->saved_tabs().size());
+    const base::Uuid group_guid = saved_group->saved_guid();
+    const base::Uuid tab_guid = saved_group->saved_tabs()[0].saved_tab_guid();
+
+    model_->RemoveTabFromGroupFromSync(group_guid, tab_guid);
+    CHECK(base::test::RunUntil([&]() {
+      const SavedTabGroup* group = model_->Get(group_guid);
+      return group && group->saved_tabs().size() == 1u &&
+             group->saved_tabs()[0].is_pending_ntp() &&
+             group->saved_tabs()[0].local_tab_id().has_value();
+    }));
+    CHECK(content::WaitForLoadStop(
+        browser()->tab_strip_model()->GetWebContentsAt(1)));
+    CHECK(model_->Get(group_guid)->saved_tabs()[0].is_pending_ntp());
+    return group_id;
   }
 
   base::CallbackListSubscription subscription_;
@@ -662,17 +691,25 @@ IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTest,
   EXPECT_EQ(saved_group->saved_tabs()[0].local_tab_id().value(), first_tab_id);
   EXPECT_EQ(saved_group->saved_tabs()[1].local_tab_id().value(), second_tab_id);
 
+  MostRecentSharedTabUpdateStore* shared_tab_update_store =
+      MostRecentSharedTabUpdateStore::From(browser());
+  ASSERT_TRUE(shared_tab_update_store);
+
   // Move the first tab to the right of the second tab.
   browser()->tab_strip_model()->MoveWebContentsAt(0, 1, true, group_id);
 
   EXPECT_EQ(saved_group->saved_tabs()[0].local_tab_id().value(), second_tab_id);
   EXPECT_EQ(saved_group->saved_tabs()[1].local_tab_id().value(), first_tab_id);
+  EXPECT_EQ(shared_tab_update_store->GetLastUpdatedTab(),
+            std::make_pair(group_id, std::optional<LocalTabID>(first_tab_id)));
 
   chrome::AddTabAt(browser(), GURL("https://google.com"), 2, false);
   browser()->tab_strip_model()->MoveGroupTo(group_id, 1);
 
   EXPECT_EQ(saved_group->saved_tabs()[0].local_tab_id().value(), second_tab_id);
   EXPECT_EQ(saved_group->saved_tabs()[1].local_tab_id().value(), first_tab_id);
+  EXPECT_EQ(shared_tab_update_store->GetLastUpdatedTab(),
+            std::make_pair(group_id, std::optional<LocalTabID>(first_tab_id)));
 }
 
 IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTest, ReorderDiscardedTab) {
@@ -1145,6 +1182,32 @@ IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTest,
   // Verify that local_id_2 still exists.
   EXPECT_TRUE(browser()->tab_strip_model()->group_model()->ContainsTabGroup(
       local_id_2));
+}
+
+IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTest,
+                       MoveGroupWithPendingNtpInTabStrip) {
+  const LocalTabGroupID group_id = CreateSinglePendingNtpGroupAtIndex1();
+
+  browser()->tab_strip_model()->MoveGroupTo(group_id, 0);
+  EXPECT_EQ(group_id, browser()->tab_strip_model()->GetTabGroupForTab(0));
+
+  const SavedTabGroup* saved_group = model_->Get(group_id);
+  ASSERT_TRUE(saved_group);
+  ASSERT_EQ(1u, saved_group->saved_tabs().size());
+  EXPECT_TRUE(saved_group->saved_tabs()[0].is_pending_ntp());
+}
+
+IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTest,
+                       MovePendingNtpTabInTabStrip) {
+  const LocalTabGroupID group_id = CreateSinglePendingNtpGroupAtIndex1();
+
+  browser()->tab_strip_model()->MoveWebContentsAt(1, 0, false);
+  EXPECT_EQ(group_id, browser()->tab_strip_model()->GetTabGroupForTab(0));
+
+  const SavedTabGroup* saved_group = model_->Get(group_id);
+  ASSERT_TRUE(saved_group);
+  ASSERT_EQ(1u, saved_group->saved_tabs().size());
+  EXPECT_TRUE(saved_group->saved_tabs()[0].is_pending_ntp());
 }
 
 class TabGroupSyncDelegateBrowserTestWithFocusing

@@ -609,8 +609,8 @@ void SavedTabGroupSyncBridge::SavedTabGroupTabsReorderedLocally(
   DCHECK(group);
 
   for (const SavedTabGroupTab& tab : group->saved_tabs()) {
-    // None of the tabs in the group can be pending NTP since pending NTP can be
-    // the only tab in the group and those groups are never reordered.
+    // A pending NTP is always the sole tab, so it never reaches this path:
+    // MoveTabInGroupTo ignores same-index moves; removing it deletes the group.
     CHECK(!tab.is_pending_ntp());
     UpsertEntitySpecific(SavedTabGroupTabToData(tab),
                          ongoing_write_batch_.get());

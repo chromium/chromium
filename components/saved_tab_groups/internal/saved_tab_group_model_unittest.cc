@@ -1287,6 +1287,19 @@ TEST_F(SavedTabGroupModelObserverTest, ReordedTabsUpdatePositions) {
   EXPECT_EQ(1, saved_tab_group_model_->Get(group_id)->GetIndexOfTab(tab1_id));
 }
 
+TEST_F(SavedTabGroupModelObserverTest, MoveTabInGroupToSameIndexIsNoOp) {
+  SavedTabGroup group = test::CreateTestSavedTabGroup();
+  base::Uuid group_id = group.saved_guid();
+  base::Uuid tab1_id = group.saved_tabs()[0].saved_tab_guid();
+  saved_tab_group_model_->AddedLocally(group);
+  ClearSignals();
+
+  saved_tab_group_model_->MoveTabInGroupTo(group_id, tab1_id, 0);
+
+  EXPECT_FALSE(tabs_reodered_called_);
+  EXPECT_EQ(0, saved_tab_group_model_->Get(group_id)->GetIndexOfTab(tab1_id));
+}
+
 TEST_F(SavedTabGroupModelObserverTest, GetGroupContainingTab) {
   // Add a non matching SavedTabGroup.
   saved_tab_group_model_->AddedLocally(test::CreateTestSavedTabGroup());

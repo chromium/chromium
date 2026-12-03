@@ -1389,7 +1389,17 @@ TEST_F(TabGroupSyncServiceImplTest, MoveTab) {
   group = tab_group_sync_service_->GetGroup(group_1_.saved_guid());
   tab = group->GetTab(local_tab_id_2);
   EXPECT_EQ(0u, tab->position());
+  EXPECT_EQ(kTestCacheGuid, group->last_updater_cache_guid());
 
+  histogram_tester.ExpectTotalCount(
+      "TabGroups.Sync.TabGroup.TabsReordered.GroupCreateOrigin", 1u);
+
+  // Moving to the same index is a no-op for attribution and metrics.
+  model_->UpdateLastUpdaterCacheGuidForGroup("other_cache_guid",
+                                             local_group_id_1_, std::nullopt);
+  tab_group_sync_service_->MoveTab(local_group_id_1_, local_tab_id_2, 0);
+  group = tab_group_sync_service_->GetGroup(group_1_.saved_guid());
+  EXPECT_EQ("other_cache_guid", group->last_updater_cache_guid());
   histogram_tester.ExpectTotalCount(
       "TabGroups.Sync.TabGroup.TabsReordered.GroupCreateOrigin", 1u);
 

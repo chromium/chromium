@@ -525,10 +525,15 @@ void SavedTabGroupModel::MoveTabInGroupTo(const base::Uuid& group_id,
     return;
   }
 
+  std::optional<int> index = GetIndexOf(group_id);
+  SavedTabGroup& group = saved_tab_groups_[index.value()];
+  if (group.GetIndexOfTab(tab_id) == new_index) {
+    return;
+  }
+
   // Copy `tab_id` to prevent uaf when ungrouping a saved tab: crbug/1401965.
   const base::Uuid copy_tab_id = tab_id;
-  std::optional<int> index = GetIndexOf(group_id);
-  saved_tab_groups_[index.value()].MoveTabLocally(tab_id, new_index);
+  group.MoveTabLocally(tab_id, new_index);
 
   for (SavedTabGroupModelObserver& observer : observers_) {
     // TODO(crbug.com/40919583): Consider further optimizations.

@@ -159,8 +159,9 @@ void LocalTabGroupListener::MoveWebContentsFromLocal(
           .raw_value();
   auto saved_group = service_->GetGroup(local_id_);
   CHECK(saved_group);
-  const auto* saved_tab = saved_group->GetTab(local_tab_id);
-  if (!saved_tab) {
+  const std::optional<int> current_index_in_group =
+      saved_group->GetIndexOfTab(local_tab_id);
+  if (!current_index_in_group.has_value()) {
     // This is probably the case where the tab is moved into the group from
     // outside. Hence, it doesn't exist in the destination saved tab group yet.
     // Ignore this, since it will be handled separately as two events (removal
@@ -194,6 +195,9 @@ void LocalTabGroupListener::MoveWebContentsFromLocal(
     }
   }
   CHECK_GE(index_in_group, 0);
+  if (*current_index_in_group == index_in_group) {
+    return;
+  }
 
   service_->MoveTab(local_id_, local_tab_id, index_in_group);
 
