@@ -9,10 +9,10 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "build/build_config.h"
-#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/sessions/core/session_id.h"
 

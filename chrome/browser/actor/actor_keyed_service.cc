@@ -24,10 +24,10 @@
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
-#include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
 #include "chrome/browser/actor/actor_tab_data.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "components/actor/core/actor_surface.h"
 #include "components/sessions/core/session_id.h"
 #include "ui/base/page_transition_types.h"
 #if BUILDFLAG(IS_ANDROID)

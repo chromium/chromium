@@ -9,13 +9,13 @@
 #include <string_view>
 #include <utility>
 
-#include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/tools/file_upload_tool.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
 #include "chrome/browser/actor/tools/registry/tool_schema_builder.h"
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
 #include "chrome/common/actor/action_result.h"
+#include "components/actor/core/actor_surface.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "net/base/url_util.h"
 

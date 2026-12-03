@@ -11,8 +11,8 @@
 
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
-#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/tools/tool_request.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "ui/gfx/geometry/point_f.h"
 
 namespace content {

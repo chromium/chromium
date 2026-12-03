@@ -10,10 +10,10 @@
 #include <string>
 #include <string_view>
 
-#include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
 #include "chrome/browser/actor/tools/page_tool_request.h"
 #include "chrome/common/actor.mojom-forward.h"
+#include "components/actor/core/actor_surface_handle.h"
 
 namespace actor {
 class ToolRequestVisitorFunctor;

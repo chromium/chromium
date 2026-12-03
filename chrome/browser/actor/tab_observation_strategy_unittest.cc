@@ -4,7 +4,7 @@
 
 #include "chrome/browser/actor/tab_observation_strategy.h"
 
-#include "chrome/browser/actor/actor_surface_handle.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace actor {

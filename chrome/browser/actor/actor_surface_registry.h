@@ -13,8 +13,8 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/types/pass_key.h"
-#include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/headless_web_contents_manager.h"
+#include "components/actor/core/actor_surface.h"
 #include "components/tabs/public/tab_interface.h"
 
 namespace content {
