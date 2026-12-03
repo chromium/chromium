@@ -10,7 +10,6 @@
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
-#include "base/containers/auto_spanification_helper.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
@@ -25,6 +24,7 @@
 #include "base/win/scoped_handle.h"
 #include "base/win/scoped_hdc.h"
 #include "skia/ext/image_operations.h"
+#include "skia/ext/skia_utils_base.h"
 #include "skia/ext/skia_utils_win.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/geometry/size.h"
@@ -192,6 +192,8 @@ base::win::ScopedGDIObject<HICON> IconUtil::CreateHICONFromSkBitmap(
   if (!dib.is_valid() || !bits)
     return base::win::ScopedGDIObject<HICON>();
 
+  // Both the memcpy and as_byte_span() below expect tightly packed rows.
+  CHECK_EQ(bitmap.rowBytes(), bitmap.info().minRowBytes());
   size_t num_pixels = bitmap.width() * bitmap.height();
   UNSAFE_TODO(memcpy(bits, bitmap.getPixels(), num_pixels * sizeof(uint32_t)));
 
@@ -203,9 +205,12 @@ base::win::ScopedGDIObject<HICON> IconUtil::CreateHICONFromSkBitmap(
   // bitmap has an alpha channel, Windows might not agree when all alpha values
   // are zero. So the monochrome bitmap is created with all pixels transparent
   // for this case. Otherwise, it is created with all pixels opaque.
-  bool bitmap_has_alpha_channel =
-      PixelsHaveAlpha(base::subtle::reinterpret_span<const uint32_t>(
-          UNSAFE_SKBITMAP_TO_BYTES_SPAN(bitmap)));
+  base::span<const uint8_t> bitmap_bytes = skia::as_byte_span(bitmap.pixmap());
+  // The bitmap has pixels and a non-zero size (checked above), so an empty
+  // span means that computeByteSize() overflowed.
+  CHECK(!bitmap_bytes.empty());
+  bool bitmap_has_alpha_channel = PixelsHaveAlpha(
+      base::subtle::reinterpret_span<const uint32_t>(bitmap_bytes));
 
   base::HeapArray<uint8_t> mask_bits;
   if (!bitmap_has_alpha_channel) {
@@ -467,7 +472,7 @@ SkBitmap IconUtil::CreateSkBitmapFromHICONHelper(HICON icon,
   ::DrawIconEx(dib_dc.Get(), 0, 0, icon, s.width(), s.height(), 0, nullptr,
                DI_NORMAL);
   auto bitmap_pixels = base::subtle::reinterpret_span<uint32_t>(
-      UNSAFE_SKBITMAP_TO_BYTES_SPAN(bitmap));
+      skia::as_writable_byte_span(bitmap.pixmap()));
   bitmap_pixels.copy_from(pixels);
 
   // Finding out whether the bitmap has an alpha channel.

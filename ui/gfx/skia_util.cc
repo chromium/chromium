@@ -5,10 +5,9 @@
 #include "ui/gfx/skia_util.h"
 
 #include "base/check.h"
-#include "base/check_op.h"
-#include "base/compiler_specific.h"
-#include "base/containers/auto_spanification_helper.h"
+#include "base/containers/span.h"
 #include "base/numerics/safe_conversions.h"
+#include "skia/ext/skia_utils_base.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 
 namespace gfx {
@@ -27,13 +26,15 @@ bool BitmapsAreEqual(const SkBitmap& bitmap1, const SkBitmap& bitmap2) {
   DCHECK(!bitmap1.isNull() && !bitmap2.isNull());
   DCHECK(!bitmap1.empty() && !bitmap2.empty());
 
-  auto bitmap_span1 = UNSAFE_SKBITMAP_TO_BYTES_SPAN(bitmap1);
-  auto bitmap_span2 = UNSAFE_SKBITMAP_TO_BYTES_SPAN(bitmap2);
+  base::span<const uint8_t> bitmap_span1 = skia::as_byte_span(bitmap1.pixmap());
+  base::span<const uint8_t> bitmap_span2 = skia::as_byte_span(bitmap2.pixmap());
+  // Both bitmaps are non-null and non-empty here, so an empty span means that
+  // the pixel address is null or that computeByteSize() overflowed (or is
+  // 2 GiB or more).
+  CHECK(!bitmap_span1.empty());
+  CHECK(!bitmap_span2.empty());
 
-  size_t size1 = bitmap1.computeByteSize();
-  size_t size2 = bitmap2.computeByteSize();
-
-  return (size1 == size2) && (bitmap_span1 == bitmap_span2);
+  return bitmap_span1 == bitmap_span2;
 }
 
 // We treat HarfBuzz ints as 16.16 fixed-point.

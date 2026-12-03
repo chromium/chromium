@@ -12,10 +12,9 @@
 #include <array>
 
 #include "base/check_op.h"
-#include "base/compiler_specific.h"
-#include "base/containers/auto_spanification_helper.h"
 #include "base/containers/span.h"
 #include "skia/ext/pmcolor_utils.h"
+#include "skia/ext/skia_utils_base.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkColorFilter.h"
@@ -41,8 +40,10 @@ SkBitmap SkBitmapOperations::CreateInvertedBitmap(const SkBitmap& image) {
   inverted.allocN32Pixels(image.width(), image.height());
 
   for (int y = 0; y < image.height(); ++y) {
-    base::span<uint32_t> image_row = UNSAFE_SKBITMAP_GETADDR32(image, 0, y);
-    base::span<uint32_t> dst_row = UNSAFE_SKBITMAP_GETADDR32(inverted, 0, y);
+    base::span<const uint32_t> image_row =
+        skia::SkPixmapRow32(image.pixmap(), y);
+    base::span<uint32_t> dst_row =
+        skia::SkPixmapWritableRow32(inverted.pixmap(), y);
 
     for (int x = 0; x < image.width(); ++x) {
       uint32_t image_pixel = image_row[x];
@@ -78,9 +79,12 @@ SkBitmap SkBitmapOperations::CreateBlendedBitmap(const SkBitmap& first,
   double first_alpha = 1 - alpha;
 
   for (int y = 0; y < first.height(); ++y) {
-    base::span<uint32_t> first_row = UNSAFE_SKBITMAP_GETADDR32(first, 0, y);
-    base::span<uint32_t> second_row = UNSAFE_SKBITMAP_GETADDR32(second, 0, y);
-    base::span<uint32_t> dst_row = UNSAFE_SKBITMAP_GETADDR32(blended, 0, y);
+    base::span<const uint32_t> first_row =
+        skia::SkPixmapRow32(first.pixmap(), y);
+    base::span<const uint32_t> second_row =
+        skia::SkPixmapRow32(second.pixmap(), y);
+    base::span<uint32_t> dst_row =
+        skia::SkPixmapWritableRow32(blended.pixmap(), y);
 
     for (int x = 0; x < first.width(); ++x) {
       uint32_t first_pixel = first_row[x];
@@ -114,9 +118,11 @@ SkBitmap SkBitmapOperations::CreateMaskedBitmap(const SkBitmap& rgb,
   masked.allocN32Pixels(rgb.width(), rgb.height());
 
   for (int y = 0; y < masked.height(); ++y) {
-    base::span<uint32_t> rgb_row = UNSAFE_SKBITMAP_GETADDR32(rgb, 0, y);
-    base::span<uint32_t> alpha_row = UNSAFE_SKBITMAP_GETADDR32(alpha, 0, y);
-    base::span<uint32_t> dst_row = UNSAFE_SKBITMAP_GETADDR32(masked, 0, y);
+    base::span<const uint32_t> rgb_row = skia::SkPixmapRow32(rgb.pixmap(), y);
+    base::span<const uint32_t> alpha_row =
+        skia::SkPixmapRow32(alpha.pixmap(), y);
+    base::span<uint32_t> dst_row =
+        skia::SkPixmapWritableRow32(masked.pixmap(), y);
 
     for (int x = 0; x < masked.width(); ++x) {
       unsigned alpha32 = SkPMColorGetA(alpha_row[x]);
@@ -143,10 +149,11 @@ SkBitmap SkBitmapOperations::CreateButtonBackground(SkColor color,
   double bg_b = SkColorGetB(color) * (bg_a / 255.0);
 
   for (int y = 0; y < mask.height(); ++y) {
-    base::span<uint32_t> dst_row = UNSAFE_SKBITMAP_GETADDR32(background, 0, y);
-    base::span<uint32_t> image_row =
-        UNSAFE_SKBITMAP_GETADDR32(image, 0, y % image.height());
-    base::span<uint32_t> mask_row = UNSAFE_SKBITMAP_GETADDR32(mask, 0, y);
+    base::span<uint32_t> dst_row =
+        skia::SkPixmapWritableRow32(background.pixmap(), y);
+    base::span<const uint32_t> image_row =
+        skia::SkPixmapRow32(image.pixmap(), y % image.height());
+    base::span<const uint32_t> mask_row = skia::SkPixmapRow32(mask.pixmap(), y);
 
     for (int x = 0; x < mask.width(); ++x) {
       uint32_t image_pixel = image_row[x % image.width()];
@@ -518,9 +525,9 @@ SkBitmap SkBitmapOperations::CreateHSLShiftedBitmap(
   // Loop through the pixels of the original bitmap.
   for (int y = 0; y < bitmap.height(); ++y) {
     base::span<const SkPMColor> pixels =
-        UNSAFE_SKBITMAP_GETADDR32(bitmap, 0, y);
+        skia::SkPixmapRow32(bitmap.pixmap(), y);
     base::span<SkPMColor> tinted_pixels =
-        UNSAFE_SKBITMAP_GETADDR32(shifted, 0, y);
+        skia::SkPixmapWritableRow32(shifted.pixmap(), y);
 
     (*line_proc)(hsl_shift, pixels, tinted_pixels);
   }
@@ -543,9 +550,10 @@ SkBitmap SkBitmapOperations::CreateTiledBitmap(const SkBitmap& source,
     while (y_pix < 0)
       y_pix += source.height();
 
-    base::span<uint32_t> source_row =
-        UNSAFE_SKBITMAP_GETADDR32(source, 0, y_pix);
-    base::span<uint32_t> dst_row = UNSAFE_SKBITMAP_GETADDR32(cropped, 0, y);
+    base::span<const uint32_t> source_row =
+        skia::SkPixmapRow32(source.pixmap(), y_pix);
+    base::span<uint32_t> dst_row =
+        skia::SkPixmapWritableRow32(cropped.pixmap(), y);
 
     for (int x = 0; x < dst_w; ++x) {
       int x_pix = (src_x + x) % source.width();
@@ -593,13 +601,13 @@ SkBitmap SkBitmapOperations::DownsampleByTwo(const SkBitmap& bitmap) {
   for (int dest_y = 0; dest_y < result.height(); ++dest_y) {
     const int src_y = dest_y << 1;
     base::span<const SkPMColor> cur_src0 =
-        UNSAFE_SKBITMAP_GETADDR32(bitmap, 0, src_y);
+        skia::SkPixmapRow32(bitmap.pixmap(), src_y);
     base::span<const SkPMColor> cur_src1 = cur_src0;
     if (src_y + 1 < bitmap.height())
-      cur_src1 = UNSAFE_SKBITMAP_GETADDR32(bitmap, 0, src_y + 1);
+      cur_src1 = skia::SkPixmapRow32(bitmap.pixmap(), src_y + 1);
 
-    base::span<SkPMColor> cur_dst =
-        UNSAFE_SKBITMAP_GETADDR32(result, 0, dest_y);
+    base::span<SkPMColor> dst_row =
+        skia::SkPixmapWritableRow32(result.pixmap(), dest_y);
 
     for (int dest_x = 0; dest_x <= resultLastX; ++dest_x) {
       // This code is based on downsampleby2_proc32 in SkBitmap.cpp. It is very
@@ -633,8 +641,7 @@ SkBitmap SkBitmapOperations::DownsampleByTwo(const SkBitmap& bitmap) {
       // |ag| has the alpha and green channels shifted right by 8 bits from
       // there they should end up, so shifting left by 6 gives them in the
       // correct position divided by 4.
-      (base::PostIncrementSpan(cur_dst))[0] =
-          ((rb >> 2) & 0xFF00FF) | ((ag << 6) & 0xFF00FF00);
+      dst_row[dest_x] = ((rb >> 2) & 0xFF00FF) | ((ag << 6) & 0xFF00FF00);
 
       // Avoid incrementing past the end of the bitmap.
       if (cur_src0.size() >= 2u) {
@@ -686,7 +693,8 @@ SkBitmap SkBitmapOperations::CreateTransposedBitmap(const SkBitmap& image) {
   transposed.allocN32Pixels(image.height(), image.width());
 
   for (int y = 0; y < image.height(); ++y) {
-    base::span<uint32_t> image_row = UNSAFE_SKBITMAP_GETADDR32(image, 0, y);
+    base::span<const uint32_t> image_row =
+        skia::SkPixmapRow32(image.pixmap(), y);
     for (int x = 0; x < image.width(); ++x) {
       uint32_t* dst = transposed.getAddr32(y, x);
       *dst = image_row[x];

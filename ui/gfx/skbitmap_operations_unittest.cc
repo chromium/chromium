@@ -6,8 +6,8 @@
 
 #include <stdint.h>
 
-#include "base/containers/auto_spanification_helper.h"
 #include "base/containers/span.h"
+#include "skia/ext/skia_utils_base.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
@@ -48,8 +48,8 @@ void FillDataToBitmap(int w, int h, SkBitmap* bmp) {
   bmp->allocN32Pixels(w, h);
 
   for (int y = 0; y < h; y++) {
-    base::span<unsigned char> src_data =
-        base::as_writable_byte_span(UNSAFE_SKBITMAP_GETADDR32(bmp, 0, y));
+    base::span<unsigned char> src_data = base::as_writable_byte_span(
+        skia::SkPixmapWritableRow32(bmp->pixmap(), y));
     for (int x = 0; x < w; x++) {
       int i = y * w + x;
       const int alpha = i % 256;
@@ -71,9 +71,10 @@ SkBitmap ReferenceCreateHSLShiftedBitmap(
 
   // Loop through the pixels of the original bitmap.
   for (int y = 0; y < bitmap.height(); ++y) {
-    base::span<SkPMColor> pixels = UNSAFE_SKBITMAP_GETADDR32(bitmap, 0, y);
+    base::span<const SkPMColor> pixels =
+        skia::SkPixmapRow32(bitmap.pixmap(), y);
     base::span<SkPMColor> tinted_pixels =
-        UNSAFE_SKBITMAP_GETADDR32(shifted, 0, y);
+        skia::SkPixmapWritableRow32(shifted.pixmap(), y);
 
     for (int x = 0; x < bitmap.width(); ++x) {
       tinted_pixels[x] = SkPreMultiplyColor(color_utils::HSLShift(

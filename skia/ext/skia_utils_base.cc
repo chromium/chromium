@@ -9,6 +9,9 @@
 
 #include <string_view>
 
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/pickle.h"
 #include "base/strings/stringprintf.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -205,6 +208,33 @@ base::span<uint8_t> as_writable_byte_span(const SkPixmap& pixmap) {
   // `computeByteSize()` bytes.
   return UNSAFE_BUFFERS(
       base::span(static_cast<uint8_t*>(pixmap.writable_addr()), size));
+}
+
+base::span<const uint32_t> SkPixmapRow32(const SkPixmap& pixmap, int y) {
+  return SkPixmapWritableRow32(pixmap, y);
+}
+
+base::span<uint32_t> SkPixmapWritableRow32(const SkPixmap& pixmap, int y) {
+  CHECK_EQ(pixmap.info().bytesPerPixel(), 4);
+  // These checks are needed even with subspan() below: `y * rowBytes()` is
+  // not checked for overflow and could wrap to a valid offset.
+  CHECK_GE(y, 0);
+  CHECK_LT(y, pixmap.height());
+  const size_t width = base::checked_cast<size_t>(pixmap.width());
+  if (width == 0) {
+    return {};
+  }
+  CHECK(pixmap.info().validRowBytes(pixmap.rowBytes()));
+  // Empty if there are no pixels, or if computeByteSize() overflowed size_t or
+  // is 2 GiB or more.
+  base::span<uint8_t> bytes = as_writable_byte_span(pixmap);
+  CHECK(!bytes.empty());
+  // computeByteSize() = (height() - 1) * rowBytes() + width() * 4 did not
+  // overflow and 0 <= y < height(), so neither `offset` nor `width * 4`
+  // overflows. subspan() bounds-checks the row against the pixel memory.
+  const size_t offset = static_cast<size_t>(y) * pixmap.rowBytes();
+  return base::subtle::reinterpret_span<uint32_t>(
+      bytes.subspan(offset, width * sizeof(uint32_t)));
 }
 
 std::optional<SkColorType> SkColorTypeWithAlpha(SkColorType color_type) {

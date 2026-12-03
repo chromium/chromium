@@ -94,6 +94,19 @@ SK_API base::span<uint8_t> as_writable_byte_span(SkData& data LIFETIME_BOUND);
 SK_API base::span<const uint8_t> as_byte_span(const SkPixmap& pixmap);
 SK_API base::span<uint8_t> as_writable_byte_span(const SkPixmap& pixmap);
 
+// Returns row `y` of a 4-bytes-per-pixel `pixmap` (e.g. kN32_SkColorType) as a
+// span of exactly `width()` pixels. Use `.subspan(x)` to start at column `x`.
+// Returns an empty span if `width()` is 0. As with as_byte_span(), the
+// returned span is not bound to the lifetime of `pixmap`. For an `SkBitmap`,
+// pass `bitmap.pixmap()`.
+//
+// CHECKs that `pixmap` has 4 bytes per pixel, that 0 <= y < height(), and,
+// unless `width()` is 0, that it has 4-byte-aligned pixels, valid row bytes
+// and a valid computeByteSize() (no overflow, under 2 GiB).
+SK_API base::span<const uint32_t> SkPixmapRow32(const SkPixmap& pixmap, int y);
+SK_API base::span<uint32_t> SkPixmapWritableRow32(const SkPixmap& pixmap,
+                                                  int y);
+
 // Returns an SkPixmap that references `pixels` using `info` and `row_bytes`
 // (which defaults to `info.minRowBytes()`). Returns std::nullopt if `row_bytes`
 // is not valid for `info`, or if `pixels` is too small. Note that, as with

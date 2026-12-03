@@ -4,10 +4,15 @@
 
 #include "skia/ext/skia_utils_base.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
 #include <array>
+#include <limits>
 
 #include "base/containers/span.h"
 #include "base/strings/string_view_util.h"
+#include "base/test/gtest_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -179,6 +184,157 @@ TEST(SkiaUtilsBase, MakeSkPixmap) {
 
   // Row bytes so large that the size overflows.
   EXPECT_FALSE(MakeSkPixmap(info, pixels, SIZE_MAX / 4 * 4));
+}
+
+constexpr int kRow32Width = 5;
+constexpr int kRow32Height = 3;
+
+uint32_t Row32PixelValue(int x, int y) {
+  return static_cast<uint32_t>(y * 1000 + x);
+}
+
+// Allocates an N32 bitmap whose pixel (x, y) holds Row32PixelValue(x, y). Rows
+// are padded by `extra_row_bytes` bytes.
+SkBitmap MakeRow32Bitmap(size_t extra_row_bytes = 0) {
+  const SkImageInfo info =
+      SkImageInfo::MakeN32Premul(kRow32Width, kRow32Height);
+  SkBitmap bitmap;
+  bitmap.allocPixels(info, info.minRowBytes() + extra_row_bytes);
+  for (int y = 0; y < kRow32Height; ++y) {
+    for (int x = 0; x < kRow32Width; ++x) {
+      *bitmap.getAddr32(x, y) = Row32PixelValue(x, y);
+    }
+  }
+  return bitmap;
+}
+
+void ExpectRow32(base::span<const uint32_t> row, int y) {
+  std::array<uint32_t, kRow32Width> expected;
+  for (size_t x = 0; x < expected.size(); ++x) {
+    expected[x] = Row32PixelValue(static_cast<int>(x), y);
+  }
+  EXPECT_EQ(row, base::span(expected));
+}
+
+TEST(SkiaUtilsBase, SkPixmapRow32) {
+  // Padded rows check that each row holds `width()` pixels, not `rowBytes()`.
+  for (size_t extra_row_bytes : {0u, 12u}) {
+    SkBitmap bitmap = MakeRow32Bitmap(extra_row_bytes);
+    const SkPixmap& pixmap = bitmap.pixmap();
+    for (int y = 0; y < kRow32Height; ++y) {
+      base::span<const uint32_t> row = SkPixmapRow32(pixmap, y);
+      EXPECT_EQ(row.data(), pixmap.addr32(0, y));
+      ExpectRow32(row, y);
+
+      base::span<uint32_t> writable_row = SkPixmapWritableRow32(pixmap, y);
+      EXPECT_EQ(writable_row.data(), row.data());
+      EXPECT_EQ(writable_row.size(), row.size());
+    }
+  }
+}
+
+TEST(SkiaUtilsBase, SkPixmapRow32LastRowAndColumnOffset) {
+  SkBitmap bitmap = MakeRow32Bitmap();
+  base::span<const uint32_t> row =
+      SkPixmapRow32(bitmap.pixmap(), kRow32Height - 1);
+  base::span<const uint32_t> tail = row.subspan(2u);
+  EXPECT_EQ(tail.data(), bitmap.getAddr32(2, kRow32Height - 1));
+  EXPECT_EQ(tail.size(), static_cast<size_t>(kRow32Width - 2));
+  EXPECT_EQ(tail[0], Row32PixelValue(2, kRow32Height - 1));
+  EXPECT_EQ(tail.back(), Row32PixelValue(kRow32Width - 1, kRow32Height - 1));
+  EXPECT_TRUE(row.subspan(static_cast<size_t>(kRow32Width)).empty());
+}
+
+TEST(SkiaUtilsBase, SkPixmapWritableRow32) {
+  SkBitmap bitmap = MakeRow32Bitmap(/*extra_row_bytes=*/8);
+  SkPixmapWritableRow32(bitmap.pixmap(), 1)[3] = 0x12345678u;
+  EXPECT_EQ(*bitmap.getAddr32(3, 1), 0x12345678u);
+  SkPixmapWritableRow32(bitmap.pixmap(), kRow32Height - 1)[kRow32Width - 1] =
+      0xCAFEu;
+  EXPECT_EQ(*bitmap.getAddr32(kRow32Width - 1, kRow32Height - 1), 0xCAFEu);
+}
+
+TEST(SkiaUtilsBase, SkPixmapRow32ZeroWidthIsEmpty) {
+  SkBitmap bitmap;
+  bitmap.setInfo(SkImageInfo::MakeN32Premul(0, kRow32Height));
+  EXPECT_TRUE(SkPixmapRow32(bitmap.pixmap(), 0).empty());
+  EXPECT_TRUE(SkPixmapWritableRow32(bitmap.pixmap(), kRow32Height - 1).empty());
+}
+
+TEST(SkiaUtilsBaseDeathTest, SkPixmapRow32OutOfRange) {
+  SkBitmap bitmap = MakeRow32Bitmap();
+  EXPECT_CHECK_DEATH(SkPixmapRow32(bitmap.pixmap(), -1));
+  EXPECT_CHECK_DEATH(SkPixmapRow32(bitmap.pixmap(), kRow32Height));
+  EXPECT_CHECK_DEATH(SkPixmapWritableRow32(bitmap.pixmap(), -1));
+  EXPECT_CHECK_DEATH(SkPixmapWritableRow32(bitmap.pixmap(), kRow32Height));
+}
+
+TEST(SkiaUtilsBaseDeathTest, SkPixmapRow32OutOfRangeWrapsToValidOffset) {
+  // computeByteSize() ignores rowBytes() for the last row, so a 1-row pixmap
+  // accepts any aligned rowBytes() >= width() * 4. With 4 * kRowBytes =
+  // 2^(bits in size_t), `y * rowBytes()` is 0 for y = 4 and y = -4, which
+  // would alias row 0.
+  SkBitmap bitmap;
+  bitmap.allocPixels(SkImageInfo::MakeN32Premul(kRow32Width, 1));
+  constexpr size_t kRowBytes = std::numeric_limits<size_t>::max() / 4 + 1;
+  const SkPixmap one_row(bitmap.info(), bitmap.getPixels(), kRowBytes);
+  EXPECT_EQ(SkPixmapRow32(one_row, 0).data(), one_row.addr32());
+  EXPECT_CHECK_DEATH(SkPixmapRow32(one_row, 4));
+  EXPECT_CHECK_DEATH(SkPixmapWritableRow32(one_row, -4));
+}
+
+TEST(SkiaUtilsBaseDeathTest, SkPixmapRow32WrongBytesPerPixel) {
+  SkBitmap alpha8;
+  alpha8.allocPixels(SkImageInfo::MakeA8(kRow32Width, kRow32Height));
+  EXPECT_CHECK_DEATH(SkPixmapRow32(alpha8.pixmap(), 0));
+
+  SkBitmap f16;
+  f16.allocPixels(SkImageInfo::Make(
+      kRow32Width, kRow32Height, kRGBA_F16_SkColorType, kPremul_SkAlphaType));
+  EXPECT_CHECK_DEATH(SkPixmapWritableRow32(f16.pixmap(), 0));
+
+  // kUnknown_SkColorType: 0 bytes per pixel.
+  EXPECT_CHECK_DEATH(SkPixmapRow32(SkPixmap(), 0));
+}
+
+TEST(SkiaUtilsBaseDeathTest, SkPixmapRow32NoPixels) {
+  const SkPixmap no_pixels(
+      SkImageInfo::MakeN32Premul(kRow32Width, kRow32Height), nullptr,
+      kRow32Width * 4);
+  EXPECT_CHECK_DEATH(SkPixmapRow32(no_pixels, 0));
+  EXPECT_CHECK_DEATH(SkPixmapWritableRow32(no_pixels, kRow32Height - 1));
+}
+
+TEST(SkiaUtilsBaseDeathTest, SkPixmapRow32InvalidRowBytes) {
+  SkBitmap bitmap = MakeRow32Bitmap();
+  // Row bytes smaller than `width() * 4` would make rows overlap.
+  const SkPixmap too_small(bitmap.info(), bitmap.getPixels(),
+                           bitmap.rowBytes() - 4);
+  EXPECT_CHECK_DEATH(SkPixmapRow32(too_small, 0));
+
+  // Row bytes must be a multiple of the pixel size.
+  SkBitmap padded = MakeRow32Bitmap(/*extra_row_bytes=*/4);
+  const SkPixmap misaligned(padded.info(), padded.getPixels(),
+                            padded.info().minRowBytes() + 2);
+  EXPECT_CHECK_DEATH(SkPixmapRow32(misaligned, 0));
+}
+
+TEST(SkiaUtilsBaseDeathTest, SkPixmapRow32InvalidByteSize) {
+  SkBitmap bitmap = MakeRow32Bitmap();
+
+  // Row bytes are aligned and large enough, but 2 * kWrappingRowBytes is
+  // 2^(bits in size_t), so the last row's offset wraps around to 0 and would
+  // alias row 0.
+  static_assert(kRow32Height == 3);
+  constexpr size_t kWrappingRowBytes =
+      std::numeric_limits<size_t>::max() / 2 + 1;
+  const SkPixmap wrapping(bitmap.info(), bitmap.getPixels(), kWrappingRowBytes);
+  EXPECT_CHECK_DEATH(SkPixmapRow32(wrapping, 0));
+  EXPECT_CHECK_DEATH(SkPixmapRow32(wrapping, kRow32Height - 1));
+
+  // Skia's computeByteSize() rejects images of 2 GiB or more.
+  const SkPixmap too_large(bitmap.info(), bitmap.getPixels(), size_t{1} << 30);
+  EXPECT_CHECK_DEATH(SkPixmapWritableRow32(too_large, 0));
 }
 
 }  // namespace
