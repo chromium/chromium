@@ -817,5 +817,9 @@ test("ios_chrome_unittests") {
     deps += [ "//ios/chrome/browser/credential_provider/model:unit_tests" ]
   }
 
+  if (ios_enable_share_extension) {
+    deps += [ "//ios/chrome/share_extension:unit_tests" ]
+  }
+
   assert_no_deps = ios_assert_no_deps
 }

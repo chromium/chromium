@@ -10,6 +10,7 @@
 #import "base/apple/foundation_util.h"
 #import "base/ios/block_types.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/time/time.h"
 #import "ios/chrome/common/app_group/app_group_command.h"
 #import "ios/chrome/common/app_group/app_group_constants.h"
 #import "ios/chrome/common/app_group/app_group_utils.h"
@@ -18,6 +19,7 @@
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/share_extension/share_extension_account_info.h"
 #import "ios/chrome/share_extension/share_extension_delegate.h"
+#import "ios/chrome/share_extension/share_extension_image_loader.h"
 #import "ios/chrome/share_extension/share_extension_sheet.h"
 #import "ios/chrome/share_extension/ui_util.h"
 
@@ -27,16 +29,18 @@ using ItemBlock = void (^)(id idResponse, NSError* error);
 
 namespace {
 
-const CGFloat kShareImageTargetHeight = 1024;
-const CGFloat kShareImageTargetWidth = 1024;
-
 // Character limit for the text search.
 const NSUInteger kSearchCharacterLimit = 1000;
+
+// Timeout of the request checking whether a shared URL points to an image.
+// Headers usually arrive in under a second, so this leaves room for slow
+// networks while bounding the wait, and a timeout shares the URL as a link.
+constexpr base::TimeDelta kHeaderCheckTimeout = base::Seconds(10);
 
 }  // namespace
 
 @interface ExtendedShareViewController () <
-    NSURLSessionDelegate,
+    NSURLSessionDataDelegate,
     ShareExtensionDelegate,
     UIAdaptivePresentationControllerDelegate>
 
@@ -100,6 +104,10 @@ const NSUInteger kSearchCharacterLimit = 1000;
 
 @implementation ExtendedShareViewController {
   UINavigationController* _navigationController;
+  // Loads shared images within bounded memory and time.
+  ShareExtensionImageLoader* _imageLoader;
+  // The item whose URL is checked by the pending HEAD request.
+  NSExtensionItem* _headerCheckItem;
 }
 
 + (void)initialize {
@@ -122,6 +130,7 @@ const NSUInteger kSearchCharacterLimit = 1000;
   if (@available(iOS 26, *)) {
     [self addChildViewController:_navigationController];
   }
+  _imageLoader = [[ShareExtensionImageLoader alloc] init];
   [self loadAvailableAccounts];
   [self loadElementsFromContext];
 }
@@ -287,51 +296,43 @@ const NSUInteger kSearchCharacterLimit = 1000;
                                                   userInfo:nil]];
 }
 
-#pragma mark - NSURLSessionDelegate
+#pragma mark - NSURLSessionDataDelegate
 
 - (void)URLSession:(NSURLSession*)session
               dataTask:(NSURLSessionDataTask*)dataTask
     didReceiveResponse:(NSURLResponse*)response
      completionHandler:(void (^)(NSURLSessionResponseDisposition disposition))
                            completionHandler {
-  NSHTTPURLResponse* httpResponse =
-      base::apple::ObjCCast<NSHTTPURLResponse>(response);
-  NSString* mimeType = [httpResponse MIMEType];
-  int64_t contentLength = [httpResponse expectedContentLength];
-
-  // The task must be cancelled because it was a HEAD request
-  // and its purpose (header check) is now complete.
+  // The headers are enough to tell whether the URL points to an image.
   completionHandler(NSURLSessionResponseCancel);
-
+  int64_t contentLength = response.expectedContentLength;
+  BOOL isShareableImage =
+      [response.MIMEType.lowercaseString hasPrefix:@"image/"] &&
+      (contentLength == NSURLResponseUnknownLength ||
+       contentLength <= kShareExtensionMaxImageBytes);
+  NSURL* URL = dataTask.originalRequest.URL;
   __weak ExtendedShareViewController* weakSelf = self;
-
-  if ([mimeType hasPrefix:@"image/"]) {
-    // max image size to share (20 MB).
-    int64_t maxImageSize = 20 * 1024 * 1024;
-    if (contentLength == NSURLResponseUnknownLength ||
-        contentLength < maxImageSize) {
-      dispatch_async(dispatch_get_main_queue(), ^{
-        [weakSelf handleSharedImage:dataTask.originalRequest.URL
-                            forItem:nil
-                          withError:nil];
-      });
-    }
-  } else {
-    dispatch_async(dispatch_get_main_queue(), ^{
-      [weakSelf handleURL:dataTask.originalRequest.URL forItem:nil];
-    });
-  }
+  // Session delegate methods are called on a background queue.
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [weakSelf handleHeaderCheckForURL:URL isShareableImage:isShareableImage];
+  });
 }
 
 - (void)URLSession:(NSURLSession*)session
                     task:(NSURLSessionTask*)task
     didCompleteWithError:(NSError*)error {
-  if (error && error.code != NSURLErrorCancelled) {
-    // if an error has occurred consider the task's URL to not be an image.
-    dispatch_async(dispatch_get_main_queue(), ^{
-      [self handleURL:task.originalRequest.URL forItem:nil];
-    });
+  // `-URLSession:dataTask:didReceiveResponse:completionHandler:` cancels the
+  // request once it has the headers, and has already handled them. Only other
+  // errors, such as timeouts, are left to handle.
+  if (!error || error.code == NSURLErrorCancelled) {
+    return;
   }
+  NSURL* URL = task.originalRequest.URL;
+  __weak ExtendedShareViewController* weakSelf = self;
+  // Session delegate methods are called on a background queue.
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [weakSelf handleHeaderCheckForURL:URL isShareableImage:NO];
+  });
 }
 
 #pragma mark - UIAdaptivePresentationControllerDelegate
@@ -525,14 +526,35 @@ const NSUInteger kSearchCharacterLimit = 1000;
     return;
   }
   NSURLSessionConfiguration* config =
-      [NSURLSessionConfiguration defaultSessionConfiguration];
+      [NSURLSessionConfiguration ephemeralSessionConfiguration];
+  // Ephemeral, so that nothing from the shared site, such as cookies, is
+  // stored.
+  config.timeoutIntervalForRequest = kHeaderCheckTimeout.InSecondsF();
+  config.timeoutIntervalForResource = kHeaderCheckTimeout.InSecondsF();
+  // The session retains its delegate, `self`, until the request completes and
+  // `finishTasksAndInvalidate` takes effect.
   NSURLSession* session = [NSURLSession sessionWithConfiguration:config
                                                         delegate:self
                                                    delegateQueue:nil];
   NSMutableURLRequest* request = [NSMutableURLRequest requestWithURL:URL];
   [request setHTTPMethod:@"HEAD"];
-  NSURLSessionDataTask* task = [session dataTaskWithRequest:request];
-  [task resume];
+  _headerCheckItem = item;
+  [[session dataTaskWithRequest:request] resume];
+  [session finishTasksAndInvalidate];
+}
+
+// Called on the main thread with the result of the HEAD request for `URL`.
+// Shares `URL` as an image if it points to an image that isn't too large, and
+// as a link otherwise.
+- (void)handleHeaderCheckForURL:(NSURL*)URL
+               isShareableImage:(BOOL)isShareableImage {
+  NSExtensionItem* item = _headerCheckItem;
+  _headerCheckItem = nil;
+  if (isShareableImage) {
+    [self handleSharedImage:URL forItem:item withError:nil];
+    return;
+  }
+  [self handleURL:URL forItem:item];
 }
 
 - (void)handleURL:(NSURL*)URL forItem:(NSExtensionItem*)item {
@@ -572,85 +594,64 @@ const NSUInteger kSearchCharacterLimit = 1000;
 - (void)handleSharedImage:(id)idImage
                   forItem:(NSExtensionItem*)item
                 withError:(NSError*)error {
-  if ([idImage isKindOfClass:[UIImage class]]) {
-    self.shareImage = base::apple::ObjCCast<UIImage>(idImage);
-    [self continueHandlingSharedImageForItem:item];
-  } else if ([idImage isKindOfClass:[NSURL class]]) {
-    // Load image data on a background queue to avoid blocking the main
-    // thread, as shared images can be large.
-    NSURL* imageURL = base::apple::ObjCCast<NSURL>(idImage);
-    __weak ExtendedShareViewController* weakSelf = self;
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-      [weakSelf loadImageDataFromURL:imageURL forItem:item];
-    });
-  } else {
-    [self continueHandlingSharedImageForItem:item];
-  }
-}
-
-// Loads image data from `imageURL` on a background thread and dispatches
-// the result back to the main thread for processing.
-- (void)loadImageDataFromURL:(NSURL*)imageURL forItem:(NSExtensionItem*)item {
-  NSData* data = [NSData dataWithContentsOfURL:imageURL];
-  UIImage* image = data ? [UIImage imageWithData:data] : nil;
   __weak ExtendedShareViewController* weakSelf = self;
-  dispatch_async(dispatch_get_main_queue(), ^{
-    [weakSelf didLoadImage:image fromURL:imageURL forItem:item];
-  });
-}
-
-// Called on the main thread after the image data has been loaded.
-- (void)didLoadImage:(UIImage*)image
-             fromURL:(NSURL*)imageURL
-             forItem:(NSExtensionItem*)item {
-  self.shareImage = image;
-  if (!self.shareImage) {
-    // If the data for a given URL is nil, consider the URL to no
-    // longer be an image.
-    [self handleURL:imageURL forItem:item];
+  if (UIImage* image = base::apple::ObjCCast<UIImage>(idImage)) {
+    [_imageLoader prepareImage:image
+                    completion:^(UIImage* preparedImage, NSData* JPEGData) {
+                      [weakSelf didPrepareImage:preparedImage
+                                       JPEGData:JPEGData
+                                        forItem:item];
+                    }];
     return;
   }
-  [self continueHandlingSharedImageForItem:item];
-}
 
-// Continues processing the shared item by displaying the share sheet or
-// an error view.
-- (void)continueHandlingSharedImageForItem:(NSExtensionItem*)item {
-  self.shareItem = item;
-  if (self.shareImage) {
-    [self resizeAndScaleShareImage];
-    [self displayShareSheet];
-  } else {
+  NSURL* imageURL = base::apple::ObjCCast<NSURL>(idImage);
+  if (!imageURL) {
     [self displayErrorView];
+    return;
   }
+  [_imageLoader loadImageAtURL:imageURL
+                    completion:^(UIImage* image, NSData* JPEGData) {
+                      [weakSelf didLoadImage:image
+                                    JPEGData:JPEGData
+                                     fromURL:imageURL
+                                     forItem:item];
+                    }];
 }
 
-- (void)resizeAndScaleShareImage {
-  CHECK(self.shareImage);
-  CGSize originalSize = self.shareImage.size;
-  if ((originalSize.width > 0 && originalSize.height > 0) &&
-      (originalSize.width > kShareImageTargetWidth ||
-       originalSize.height > kShareImageTargetHeight)) {
-    CGSize targetSize =
-        CGSizeMake(kShareImageTargetWidth, kShareImageTargetHeight);
-    CGSize scaledSize;
-
-    CGFloat widthRatio = targetSize.width / originalSize.width;
-    CGFloat heightRatio = targetSize.height / originalSize.height;
-
-    if (heightRatio < widthRatio) {
-      scaledSize =
-          CGSizeMake(originalSize.width * heightRatio, targetSize.height);
-    } else {
-      scaledSize =
-          CGSizeMake(targetSize.width, originalSize.height * widthRatio);
-    }
-
-    self.shareImage =
-        [self.shareImage imageByPreparingThumbnailOfSize:scaledSize];
+// Called on the main thread when the image at `imageURL` is loaded, with nil
+// `image` and `JPEGData` if it couldn't be loaded.
+- (void)didLoadImage:(UIImage*)image
+            JPEGData:(NSData*)JPEGData
+             fromURL:(NSURL*)imageURL
+             forItem:(NSExtensionItem*)item {
+  if (image) {
+    [self didPrepareImage:image JPEGData:JPEGData forItem:item];
+    return;
   }
+  if ([imageURL isFileURL]) {
+    // A local file can't be shared as a link, and its path must not be shown
+    // in the error, so `shareURL` isn't set.
+    [self displayErrorView];
+    return;
+  }
+  // A remote image that can't be shared as an image is shared as a link.
+  [self handleURL:imageURL forItem:item];
+}
 
-  self.shareImageData = UIImageJPEGRepresentation(self.shareImage, 1.0);
+// Called on the main thread with the shared image ready to be displayed, or
+// with nil `image` and `JPEGData` if it couldn't be prepared.
+- (void)didPrepareImage:(UIImage*)image
+               JPEGData:(NSData*)JPEGData
+                forItem:(NSExtensionItem*)item {
+  if (!image) {
+    [self displayErrorView];
+    return;
+  }
+  self.shareItem = item;
+  self.shareImage = image;
+  self.shareImageData = JPEGData;
+  [self displayShareSheet];
 }
 
 - (void)handleText:(id)idText
@@ -880,6 +881,9 @@ const NSUInteger kSearchCharacterLimit = 1000;
 
 - (void)handleImageItem:(NSExtensionItem*)item
            itemProvider:(NSItemProvider*)itemProvider {
+  // Image items don't load a URL preview, so sharing the image's URL as a
+  // link, if the image can't be loaded, must not wait for one.
+  self.imageLoaded = YES;
   NSString* typeImage = UTTypeImage.identifier;
   __weak ExtendedShareViewController* weakSelf = self;
   ItemBlock imageCompletion = ^(id idImage, NSError* error) {

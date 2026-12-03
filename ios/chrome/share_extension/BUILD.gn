@@ -65,6 +65,7 @@ source_set("share") {
       "share_extension_sheet.mm",
     ]
     deps += [
+      ":image_loader",
       "//build:branding_buildflags",
       "//ios/chrome/common/ui/button_stack",
       "//ios/chrome/common/ui/confirmation_alert",
@@ -79,6 +80,36 @@ source_set("share") {
       "share_view_controller.mm",
     ]
   }
+}
+
+source_set("image_loader") {
+  sources = [
+    "share_extension_image_download.h",
+    "share_extension_image_download.mm",
+    "share_extension_image_loader.h",
+    "share_extension_image_loader.mm",
+  ]
+  deps = [ "//base" ]
+  frameworks = [
+    "Foundation.framework",
+    "ImageIO.framework",
+    "UIKit.framework",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "share_extension_image_loader_unittest.mm" ]
+  deps = [
+    ":image_loader",
+    "//base",
+    "//base/test:test_support",
+    "//testing/gtest",
+  ]
+  frameworks = [
+    "Foundation.framework",
+    "UIKit.framework",
+  ]
 }
 
 generate_localizable_strings("system_strings") {
