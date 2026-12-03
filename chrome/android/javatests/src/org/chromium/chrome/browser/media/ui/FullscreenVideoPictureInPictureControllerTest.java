@@ -217,7 +217,6 @@ public class FullscreenVideoPictureInPictureControllerTest {
     /** Tests that PiP is left when the active Tab is closed. */
     @Test
     @MediumTest
-    @DisabledTest(message = "b/354013006")
     public void testExitOnCloseTab() throws Throwable {
         // We want 2 Tabs so we can close the first without any special behaviour.
         openTestPageInNewTab();
