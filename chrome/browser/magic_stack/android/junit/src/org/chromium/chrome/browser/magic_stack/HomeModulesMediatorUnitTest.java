@@ -35,7 +35,6 @@ import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -98,7 +97,7 @@ public class HomeModulesMediatorUnitTest {
         mHomeModulesConfigManager = new HomeModulesConfigManager();
         mMediator =
                 new HomeModulesMediator(
-                        ObservableSuppliers.createNonNull(mProfile),
+                        mProfile,
                         mModel,
                         mModuleRegistry,
                         mModuleDelegateHost,
@@ -858,6 +857,19 @@ public class HomeModulesMediatorUnitTest {
         assertEquals(
                 INVALID_IMPRESSION_COUNT_BEFORE_INTERACTION,
                 HomeModulesUtils.getImpressionCountBeforeInteraction(moduleType2));
+        verify(mHomeModulesRankingHelperJniMock, times(2)).notifyCardShown(eq(mProfile), any());
+    }
+
+    @Test
+    public void testOnModuleClicked() {
+        @ModuleType int moduleType = ModuleType.SINGLE_TAB;
+        ModuleProviderBuilder builder = mock(ModuleProviderBuilder.class);
+        when(builder.getManualRank()).thenReturn(null);
+        when(mModuleRegistry.getModuleProviderBuilder(moduleType)).thenReturn(builder);
+
+        mMediator.onModuleClicked(moduleType);
+
+        verify(mHomeModulesRankingHelperJniMock).notifyCardInteracted(eq(mProfile), any());
     }
 
     @Test

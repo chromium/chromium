@@ -48,8 +48,6 @@ import org.robolectric.annotation.Config;
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.FeatureOverrides;
-import org.chromium.base.supplier.ObservableSuppliers;
-import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -124,8 +122,6 @@ public class HomeModulesCoordinatorUnitTest {
     private ArgumentCaptor<HomeModulesConfigManager.HomeModulesStateListener>
             mHomeModulesStateListener;
 
-    private final SettableMonotonicObservableSupplier<Profile> mProfileSupplier =
-            ObservableSuppliers.createMonotonic();
     private Activity mActivity;
     private FrameLayout mView;
     private HomeModulesRecyclerView mRecyclerView;
@@ -169,7 +165,7 @@ public class HomeModulesCoordinatorUnitTest {
     @Test
     public void testCreate_phones() {
         assertFalse(DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity));
-        mCoordinator = createCoordinator(/* skipInitProfile= */ false);
+        mCoordinator = createCoordinator();
 
         // Verifies that there isn't an observer of UiConfig registered.
         assertTrue(mCoordinator.getIsSnapHelperAttachedForTesting());
@@ -185,7 +181,7 @@ public class HomeModulesCoordinatorUnitTest {
                 new DisplayStyle(HorizontalDisplayStyle.WIDE, VerticalDisplayStyle.REGULAR);
         when(mUiConfig.getCurrentDisplayStyle()).thenReturn(displayStyle);
 
-        mCoordinator = createCoordinator(/* skipInitProfile= */ false);
+        mCoordinator = createCoordinator();
         // Verifies that an observer is registered to the mUiConfig on tablets.
         verify(mUiConfig).addObserver(mDisplayStyleObserver.capture());
 
@@ -206,7 +202,7 @@ public class HomeModulesCoordinatorUnitTest {
 
     @Test
     public void testHide() {
-        mCoordinator = createCoordinator(/* skipInitProfile= */ false);
+        mCoordinator = createCoordinator();
         assertNotNull(mRecyclerView.getAdapter());
 
         mCoordinator.hide();
@@ -225,7 +221,7 @@ public class HomeModulesCoordinatorUnitTest {
                 new DisplayStyle(HorizontalDisplayStyle.REGULAR, VerticalDisplayStyle.REGULAR);
         when(mUiConfig.getCurrentDisplayStyle()).thenReturn(displayStyle);
 
-        mCoordinator = createCoordinator(/* skipInitProfile= */ false);
+        mCoordinator = createCoordinator();
         // Verifies that an observer is registered to the mUiConfig on tablets.
         verify(mUiConfig).addObserver(mDisplayStyleObserver.capture());
         assertTrue(mCoordinator.getIsSnapHelperAttachedForTesting());
@@ -240,7 +236,7 @@ public class HomeModulesCoordinatorUnitTest {
     public void testOnModuleConfigChanged() {
         assertFalse(DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity));
         when(mModuleDelegateHost.isHomeSurface()).thenReturn(true);
-        mCoordinator = createCoordinator(/* skipInitProfile= */ false);
+        mCoordinator = createCoordinator();
 
         verify(mHomeModulesConfigManager).addListener(mHomeModulesStateListener.capture());
         Set<Integer> expectedModuleListBeforeHidingModule =
@@ -296,7 +292,7 @@ public class HomeModulesCoordinatorUnitTest {
             when(mModuleRegistry.getModuleProviderBuilder(type)).thenReturn(builder);
         }
 
-        mCoordinator = createCoordinator(/* skipInitProfile= */ false);
+        mCoordinator = createCoordinator();
 
         verify(mHomeModulesConfigManager).addListener(mHomeModulesStateListener.capture());
         assertEquals(
@@ -368,7 +364,7 @@ public class HomeModulesCoordinatorUnitTest {
     @Test
     public void testRemoveModuleAndDisable() {
         assertFalse(DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity));
-        mCoordinator = createCoordinator(/* skipInitProfile= */ false);
+        mCoordinator = createCoordinator();
 
         mCoordinator.removeModuleAndDisable(ModuleType.PRICE_CHANGE);
         verify(mHomeModulesConfigManager)
@@ -376,19 +372,8 @@ public class HomeModulesCoordinatorUnitTest {
     }
 
     @Test
-    public void testProfileNotReady() {
-        mCoordinator = createCoordinator(/* skipInitProfile= */ true);
-        Callback<Boolean> callback = MockitoHelper.mockCallback();
-        mCoordinator.show(callback);
-
-        assertTrue(mProfileSupplier.hasObservers());
-        mProfileSupplier.set(mProfile);
-        assertFalse(mProfileSupplier.hasObservers());
-    }
-
-    @Test
     public void testRecordMagicStackScroll_Scrolled() {
-        mCoordinator = createCoordinator(/* skipInitProfile= */ true);
+        mCoordinator = createCoordinator();
         mCoordinator.setMediatorForTesting(mMediator);
 
         mCoordinator.prepareBuildAndShow();
@@ -405,7 +390,7 @@ public class HomeModulesCoordinatorUnitTest {
     @Test
     public void testRecordMagicStackScroll_NotScrolled() {
         when(mModuleDelegateHost.isHomeSurface()).thenReturn(true);
-        mCoordinator = createCoordinator(/* skipInitProfile= */ false);
+        mCoordinator = createCoordinator();
         mCoordinator.setMediatorForTesting(mMediator);
         mCoordinator.show(CallbackUtils.emptyCallback());
 
@@ -417,7 +402,7 @@ public class HomeModulesCoordinatorUnitTest {
     @Test
     public void testOnModuleChangedCallback() {
         when(mModuleDelegateHost.isHomeSurface()).thenReturn(true);
-        mCoordinator = createCoordinator(/* skipInitProfile= */ true);
+        mCoordinator = createCoordinator();
         Callback<Boolean> onHomeModulesShownCallback = MockitoHelper.mockCallback();
         mCoordinator.setMediatorForTesting(mMediator);
         mCoordinator.setModelForTesting(mModel);
@@ -443,7 +428,7 @@ public class HomeModulesCoordinatorUnitTest {
 
     @Test
     public void testOnViewCreated() {
-        mCoordinator = createCoordinator(/* skipInitProfile= */ true);
+        mCoordinator = createCoordinator();
         mCoordinator.setMediatorForTesting(mMediator);
         when(mMediator.getModuleProvider(ModuleType.SINGLE_TAB)).thenReturn(mModuleProvider);
         FrameLayout moduleView = new FrameLayout(mActivity);
@@ -457,7 +442,7 @@ public class HomeModulesCoordinatorUnitTest {
 
     @Test
     public void testOnModuleClicked() {
-        mCoordinator = createCoordinator(/* skipInitProfile= */ true);
+        mCoordinator = createCoordinator();
         mCoordinator.setMediatorForTesting(mMediator);
 
         when(mMediator.getModuleRank(eq(ModuleType.SINGLE_TAB))).thenReturn(0);
@@ -468,7 +453,7 @@ public class HomeModulesCoordinatorUnitTest {
     @Test
     public void testOnLongClick() {
         HomeModulesContextMenuManager homeModulesContextMenuManager = mock();
-        mCoordinator = createCoordinator(/* skipInitProfile= */ true);
+        mCoordinator = createCoordinator();
         mCoordinator.setMediatorForTesting(mMediator);
         mCoordinator.setHomeModulesContextMenuManagerForTesting(homeModulesContextMenuManager);
         when(mMediator.getModuleProvider(ModuleType.SINGLE_TAB)).thenReturn(mModuleProvider);
@@ -490,7 +475,7 @@ public class HomeModulesCoordinatorUnitTest {
     public void testAllCardsConfigChanged() {
         assertFalse(DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity));
         when(mModuleDelegateHost.isHomeSurface()).thenReturn(true);
-        mCoordinator = createCoordinator(/* skipInitProfile= */ false);
+        mCoordinator = createCoordinator();
 
         verify(mHomeModulesConfigManager).addListener(mHomeModulesStateListener.capture());
 
@@ -523,7 +508,7 @@ public class HomeModulesCoordinatorUnitTest {
 
         FeatureOverrides.overrideParam(ChromeFeatureList.NTP_AURORA, "padding_style", paddingStyle);
 
-        mCoordinator = createCoordinator(/* skipInitProfile= */ false);
+        mCoordinator = createCoordinator();
 
         assertEquals(
                 expectedTopMargin,
@@ -537,17 +522,14 @@ public class HomeModulesCoordinatorUnitTest {
         mRecyclerView.layout(0, 0, width, 100);
     }
 
-    private HomeModulesCoordinator createCoordinator(boolean skipInitProfile) {
-        if (!skipInitProfile) {
-            mProfileSupplier.set(mProfile);
-        }
+    private HomeModulesCoordinator createCoordinator() {
         HomeModulesCoordinator homeModulesCoordinator =
                 new HomeModulesCoordinator(
                         mActivity,
                         mModuleDelegateHost,
                         mView,
                         mHomeModulesConfigManager,
-                        mProfileSupplier,
+                        mProfile,
                         mModuleRegistry);
         return homeModulesCoordinator;
     }
@@ -557,7 +539,7 @@ public class HomeModulesCoordinatorUnitTest {
         // TODO(ssid): Move this to a utility of Helper instead of tests mocking the jni.
         verify(mHomeModulesRankingHelperJniMock)
                 .getClassificationResult(
-                        any(), any(), any(), mClassificationResultCaptor.capture());
+                        eq(mProfile), any(), any(), mClassificationResultCaptor.capture());
         String[] orderedLabels = {"SingleTab", "PriceChange"};
         ClassificationResult result =
                 new ClassificationResult(

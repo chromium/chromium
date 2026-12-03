@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.magic_stack;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.app.Activity;
-import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -20,7 +19,6 @@ import androidx.recyclerview.widget.SnapHelper;
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackController;
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.magic_stack.ModuleRegistry.OnViewCreatedCallback;
@@ -46,7 +44,6 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
     private final ModuleDelegateHost mModuleDelegateHost;
     private HomeModulesMediator mMediator;
     private final HomeModulesRecyclerView mRecyclerView;
-    private final MonotonicObservableSupplier<Profile> mProfileSupplier;
     private final ModuleRegistry mModuleRegistry;
 
     private ModelList mModel;
@@ -65,7 +62,6 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
     /** It is non-null for tablets. */
     private @Nullable DisplayStyleObserver mDisplayStyleObserver;
 
-    private @Nullable Callback<Profile> mOnProfileAvailableObserver;
     private boolean mHasHomeModulesBeenScrolled;
     private RecyclerView.@Nullable OnScrollListener mOnScrollListener;
     private CallbackController mCallbackController;
@@ -76,7 +72,7 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
      * @param parentView The parent view which holds the magic stack's RecyclerView.
      * @param homeModulesConfigManager The manager class which handles the enabling states of
      *     modules.
-     * @param profileSupplier The supplier of the profile in use.
+     * @param profile The profile of the magic stack.
      * @param moduleRegistry The instance of {@link ModuleRegistry}.
      */
     public HomeModulesCoordinator(
@@ -84,7 +80,7 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
             ModuleDelegateHost moduleDelegateHost,
             ViewGroup parentView,
             HomeModulesConfigManager homeModulesConfigManager,
-            MonotonicObservableSupplier<Profile> profileSupplier,
+            Profile profile,
             ModuleRegistry moduleRegistry) {
         mModuleDelegateHost = moduleDelegateHost;
         mHomeModulesConfigManager = homeModulesConfigManager;
@@ -107,7 +103,6 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
 
         mCallbackController = new CallbackController();
         mHomeModulesContextMenuManager = new HomeModulesContextMenuManager(this);
-        mProfileSupplier = profileSupplier;
 
         mModel = new ModelList();
         mRecyclerView = parentView.findViewById(R.id.home_modules_recycler_view);
@@ -133,7 +128,7 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
 
         mMediator =
                 new HomeModulesMediator(
-                        mProfileSupplier,
+                        profile,
                         mModel,
                         moduleRegistry,
                         mModuleDelegateHost,
@@ -250,25 +245,7 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
      */
     public void show(Callback<Boolean> onHomeModulesShownCallback) {
         Runnable callback = createOnModuleChangedCallback(onHomeModulesShownCallback);
-
-        if (mOnProfileAvailableObserver != null) {
-            // If the magic stack is waiting for the profile and show() is called again, early
-            // return here since showing is working in progress.
-            return;
-        }
-
-        var profile = mProfileSupplier.get();
-        if (profile != null) {
-            mMediator.showModules(callback, this, /* useCachedSegmentationRanking= */ false);
-        } else {
-            long waitForProfileStartTimeMs = SystemClock.elapsedRealtime();
-            mOnProfileAvailableObserver =
-                    (p) -> {
-                        onProfileAvailable(callback, waitForProfileStartTimeMs);
-                    };
-
-            mProfileSupplier.addSyncObserverAndPostIfNonNull(mOnProfileAvailableObserver);
-        }
+        mMediator.showModules(callback, this, /* useCachedSegmentationRanking= */ false);
     }
 
     @VisibleForTesting
@@ -289,18 +266,6 @@ public class HomeModulesCoordinator implements ModuleDelegate, OnViewCreatedCall
                             }
                         });
         return callback;
-    }
-
-    private void onProfileAvailable(
-            Runnable onHomeModulesChangedCallback, long waitForProfileStartTimeMs) {
-        long delay = SystemClock.elapsedRealtime() - waitForProfileStartTimeMs;
-        mMediator.showModules(
-                onHomeModulesChangedCallback, this, /* useCachedSegmentationRanking= */ false);
-
-        assumeNonNull(mOnProfileAvailableObserver);
-        mProfileSupplier.removeObserver(mOnProfileAvailableObserver);
-        mOnProfileAvailableObserver = null;
-        HomeModulesMetricsUtils.recordProfileReadyDelay(delay);
     }
 
     /** Reacts when the home modules' specific module type is disabled or enabled. */

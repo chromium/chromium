@@ -1664,15 +1664,13 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
                                         mNewTabPageLayout.findViewById(
                                                 R.id.home_modules_recycler_view_stub))
                                 .inflate();
-        MonotonicObservableSupplier<Profile> profileSupplier =
-                ObservableSuppliers.createMonotonic(mProfile);
         mHomeModulesCoordinator =
                 new HomeModulesCoordinator(
                         mActivity,
                         this,
                         mNewTabPageLayout,
                         HomeModulesConfigManager.getForProfile(mProfile),
-                        profileSupplier,
+                        mProfile,
                         assumeNonNull(mModuleRegistrySupplier.get()));
 
         if (SetupListManager.getInstance().isSetupListActive()) {

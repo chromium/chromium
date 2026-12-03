@@ -137,17 +137,6 @@ public class HomeModulesMetricsUtilsUnitTest {
     }
 
     @Test
-    public void testRecordProfileReadyDelay() {
-        int duration = 100;
-        String histogramName = "MagicStack.Clank.NewTabPage.Module.ProfileReadyDelayMs";
-
-        var histogramWatcher =
-                HistogramWatcher.newBuilder().expectIntRecord(histogramName, duration).build();
-        HomeModulesMetricsUtils.recordProfileReadyDelay(duration);
-        histogramWatcher.assertExpected();
-    }
-
-    @Test
     public void testRecordSegmentationFetchRankingDuration() {
         int duration = 100;
         String histogramName =

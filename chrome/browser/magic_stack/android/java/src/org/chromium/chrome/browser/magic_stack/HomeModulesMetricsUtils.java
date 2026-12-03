@@ -94,9 +94,6 @@ public class HomeModulesMetricsUtils {
             ".Segmentation.FetchRankingResultsDurationMs";
 
     @VisibleForTesting
-    static final String HISTOGRAM_MODULE_PROFILE_READY_DELAY_MS = ".Module.ProfileReadyDelayMs";
-
-    @VisibleForTesting
     static final String HISTOGRAM_MAGIC_STACK_SCROLLABLE_SCROLLED = ".Scrollable.Scrolled";
 
     @VisibleForTesting
@@ -321,16 +318,6 @@ public class HomeModulesMetricsUtils {
      */
     public static void recordSegmentationFetchRankingDuration(long durationMs) {
         recordUma(HISTOGRAM_MODULE_SEGMENTATION_FETCH_RANKING_DURATION_MS, durationMs);
-    }
-
-    /**
-     * Records the time spent between triggering to show modules and beginning to fetch the module
-     * list when the profile is ready.
-     *
-     * @param durationMs The time duration.
-     */
-    public static void recordProfileReadyDelay(long durationMs) {
-        recordUma(HISTOGRAM_MODULE_PROFILE_READY_DELAY_MS, durationMs);
     }
 
     /**
