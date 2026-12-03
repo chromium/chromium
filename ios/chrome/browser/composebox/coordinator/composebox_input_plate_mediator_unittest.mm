@@ -1557,6 +1557,63 @@ TEST_F(ComposeboxInputPlateMediatorTest, AwaitingSignalsSetOnFocus) {
   EXPECT_TRUE([delegate awaitingAttachmentSignals]);
 }
 
+// Tests that an image URL in `attachments.files` is routed through the image
+// attachment flow with `kFilePicker` source.
+TEST_F(ComposeboxInputPlateMediatorTest,
+       UpdateAttachmentsRoutesImageFileToImagePath) {
+  UIGraphicsImageRenderer* renderer =
+      [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(4, 4)];
+  UIImage* image =
+      [renderer imageWithActions:^(UIGraphicsImageRendererContext* context){
+      }];
+  NSData* png_data = UIImagePNGRepresentation(image);
+  ASSERT_TRUE(png_data);
+
+  base::ScopedTempDir temp_dir;
+  NSURL* image_url =
+      WriteTempFile(temp_dir, "picked_photo.png",
+                    std::string_view(static_cast<const char*>(png_data.bytes),
+                                     png_data.length));
+  ComposeboxAttachmentSelection* selection =
+      [[ComposeboxAttachmentSelection alloc] initWithTabSelection:{}
+                                                           images:@[]
+                                                            files:@[ image_url ]
+                                                       driveItems:@[]];
+
+  [mediator_ updateAttachments:selection];
+
+  ASSERT_EQ(consumer_.items.count, 1U);
+  EXPECT_EQ(consumer_.items[0].type,
+            ComposeboxInputItemType::kComposeboxInputItemTypeImage);
+  EXPECT_EQ(consumer_.items[0].source, ComposeboxInputItemSource::kFilePicker);
+}
+
+// Tests that an unreadable file URL in `attachments.files` shows the failure
+// snackbar and skips attaching an item.
+TEST_F(ComposeboxInputPlateMediatorTest,
+       UpdateAttachmentsShowsFailureSnackbarWhenFileUnreadable) {
+  TestComposeboxInputPlateMediatorDelegate* mediator_delegate =
+      [[TestComposeboxInputPlateMediatorDelegate alloc] init];
+  mediator_.delegate = mediator_delegate;
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath missing_path = temp_dir.GetPath().AppendASCII("missing.png");
+  NSURL* missing_url =
+      [NSURL fileURLWithPath:base::SysUTF8ToNSString(missing_path.value())];
+  ComposeboxAttachmentSelection* selection =
+      [[ComposeboxAttachmentSelection alloc]
+          initWithTabSelection:{}
+                        images:@[]
+                         files:@[ missing_url ]
+                    driveItems:@[]];
+
+  [mediator_ updateAttachments:selection];
+
+  EXPECT_EQ(consumer_.items.count, 0U);
+  EXPECT_TRUE(mediator_delegate.showedSnackbarForItemUploadDidFail);
+}
+
 // Tests that `awaitingAttachmentSignals` stays `YES` and autocomplete is not
 // prematurely reloaded when `applyFocusParams:` sets an AIM tool mode alongside
 // initial image attachments.

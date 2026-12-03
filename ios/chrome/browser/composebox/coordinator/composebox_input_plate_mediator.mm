@@ -672,20 +672,34 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
   }
 
   for (NSURL* url in attachments.files) {
-    GURL gurl(url.absoluteString.UTF8String);
-
-    UTType* contentType = nil;
     BOOL accessing = [url startAccessingSecurityScopedResource];
-    [url getResourceValue:&contentType forKey:NSURLContentTypeKey error:nil];
-    BOOL isPDF = [contentType conformsToType:UTTypePDF];
-
     auto stopAccessScopedResourcesIfNeeded = ^{
       if (accessing) {
         [url stopAccessingSecurityScopedResource];
       }
     };
 
-    [self processFileURL:gurl
+    UTType* contentType = nil;
+    if (![url getResourceValue:&contentType
+                        forKey:NSURLContentTypeKey
+                         error:nil]) {
+      [self.delegate showSnackbarForItemUploadDidFail];
+      stopAccessScopedResourcesIfNeeded();
+      continue;
+    }
+
+    if ([contentType conformsToType:UTTypeImage]) {
+      NSItemProvider* provider =
+          [[NSItemProvider alloc] initWithContentsOfURL:url];
+      [self processImageItemProvider:provider
+                             assetID:url.absoluteString
+                              source:ComposeboxInputItemSource::kFilePicker
+                          completion:stopAccessScopedResourcesIfNeeded];
+      continue;
+    }
+
+    BOOL isPDF = [contentType conformsToType:UTTypePDF];
+    [self processFileURL:net::GURLWithNSURL(url)
                    isPDF:isPDF
               completion:stopAccessScopedResourcesIfNeeded];
   }
