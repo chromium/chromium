@@ -11,7 +11,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/observer_list.h"
 #include "base/scoped_observation.h"
 #include "base/threading/thread_checker.h"
 #include "build/build_config.h"
@@ -69,64 +68,9 @@ enum class ProxyPlatformAffiliationImpact {
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
         // BUILDFLAG(IS_ANDROID)
 
-// A net::ProxyConfigService implementation that applies preference proxy
-// settings (pushed from PrefProxyConfigTrackerImpl) as overrides to the proxy
-// configuration determined by a baseline delegate ProxyConfigService on
-// non-ChromeOS platforms. ChromeOS has its own implementation of overrides in
-// ash::ProxyConfigServiceImpl.
-class ProxyConfigServiceImpl : public net::ProxyConfigService,
-                               public net::ProxyConfigService::Observer {
- public:
-  ProxyConfigServiceImpl(std::unique_ptr<net::ProxyConfigService> base_service,
-                         ProxyPrefs::ConfigState initial_config_state,
-                         const net::ProxyConfigWithAnnotation& initial_config);
-
-  ProxyConfigServiceImpl(const ProxyConfigServiceImpl&) = delete;
-  ProxyConfigServiceImpl& operator=(const ProxyConfigServiceImpl&) = delete;
-
-  ~ProxyConfigServiceImpl() override;
-
-  // ProxyConfigService implementation:
-  void AddObserver(net::ProxyConfigService::Observer* observer) override;
-  void RemoveObserver(net::ProxyConfigService::Observer* observer) override;
-  ConfigAvailability GetLatestProxyConfig(
-      net::ProxyConfigWithAnnotation* config) override;
-  void OnLazyPoll() override;
-  bool UsesPolling() override;
-
-  // Method on IO thread that receives the preference proxy settings pushed from
-  // PrefProxyConfigTrackerImpl.
-  void UpdateProxyConfig(ProxyPrefs::ConfigState config_state,
-                         const net::ProxyConfigWithAnnotation& config);
-
-  base::WeakPtr<ProxyConfigServiceImpl> AsWeakPtr();
-
- private:
-  // ProxyConfigService::Observer implementation:
-  void OnProxyConfigChanged(const net::ProxyConfigWithAnnotation& config,
-                            ConfigAvailability availability) override;
-
-  // Makes sure that the observer registration with the base service is set up.
-  void RegisterObserver();
-
-  std::unique_ptr<net::ProxyConfigService> base_service_;
-  base::ObserverList<net::ProxyConfigService::Observer, true>::Unchecked
-      observers_;
-
-  // Tracks configuration state of |pref_config_|. |pref_config_| is valid only
-  // if |pref_config_state_| is not CONFIG_UNSET.
-  ProxyPrefs::ConfigState pref_config_state_;
-
-  // Configuration as defined by prefs.
-  net::ProxyConfigWithAnnotation pref_config_;
-
-  // Indicates whether the base service registration is done.
-  bool registered_observer_;
-
-  base::ThreadChecker thread_checker_;
-
-  base::WeakPtrFactory<ProxyConfigServiceImpl> weak_ptr_factory_{this};
-};
+namespace proxy_config {
+class ProxyConfigServiceImpl;
+}  // namespace proxy_config
 
 // A class that tracks proxy preferences. It translates the configuration
 // to net::ProxyConfig and pushes the result over to
@@ -266,7 +210,8 @@ class PROXY_CONFIG_EXPORT PrefProxyConfigTrackerImpl
 
   raw_ptr<PrefService> pref_service_;
   raw_ptr<policy::PolicyService> policy_service_ = nullptr;
-  base::WeakPtr<ProxyConfigServiceImpl> proxy_config_service_impl_;
+  base::WeakPtr<proxy_config::ProxyConfigServiceImpl>
+      proxy_config_service_impl_;
   PrefChangeRegistrar proxy_prefs_;
 
   // State of |active_config_|.  |active_config_| is only valid if
