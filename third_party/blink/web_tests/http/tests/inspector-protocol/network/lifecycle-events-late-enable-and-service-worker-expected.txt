@@ -1,0 +1,24 @@
+Tests the connection and security fields of a memory cache hit of a response that loaded before Network.enable, of a service worker respondWith() response, and of a service worker network fallback.
+--- memory cache hit of a response that loaded before Network.enable
+status: 200, fromServiceWorker: false, serviceWorkerResponseSource: undefined
+securityState: unknown
+has securityDetails: false
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+requestServedFromCache has the id of the response: true
+--- service worker respondWith()
+status: 200, fromServiceWorker: true, serviceWorkerResponseSource: fallback-code
+securityState: unknown
+has securityDetails: false
+remoteIPAddress: undefined
+remotePort: undefined
+protocol: http/1.1
+--- service worker network fallback
+status: 200, fromServiceWorker: false, serviceWorkerResponseSource: undefined
+securityState: secure
+has securityDetails: true
+remoteIPAddress: 127.0.0.1
+remotePort: 8443
+protocol: http/1.1
+
