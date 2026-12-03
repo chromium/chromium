@@ -272,6 +272,10 @@ int GeolocationElementCssFuzzer::Fuzz(const FuzzCase& fuzz_case) {
                  << bg_color_str;
   }
 
+  // The element can report valid before the frame that shows it has reached
+  // the screen, so wait for the compositor to catch up before the screenshot.
+  content::WaitForCopyableViewInWebContents(web_contents);
+
   // Take screenshot of the element to run heuristic on.
   base::RunLoop run_loop;
   web_contents->GetPrimaryMainFrame()->GetView()->CopyFromSurface(
