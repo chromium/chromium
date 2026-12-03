@@ -1017,7 +1017,6 @@ public class SidePanelContainerCoordinatorIntegrationTest {
 
     @Test
     @MediumTest
-    @EnableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL_MANUAL_RESIZING)
     public void resizePanel_restoresPersistedWidthWhenReopened() {
         // Arrange: Show the side panel, and resize it.
         var coordinator = getSidePanelContainerCoordinator();
@@ -1039,7 +1038,6 @@ public class SidePanelContainerCoordinatorIntegrationTest {
 
     @Test
     @MediumTest
-    @EnableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL_MANUAL_RESIZING)
     public void replacePanelContent_restoresEachEntrysPersistedWidth() {
         // Arrange: Show the side panel for the dev entry, and resize it.
         var coordinator = getSidePanelContainerCoordinator();

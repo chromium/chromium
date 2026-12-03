@@ -1312,7 +1312,7 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sEnableAndroidSidePanelLogs =
             newCachedFlag(ENABLE_ANDROID_SIDE_PANEL_LOGS, false);
     public static final CachedFlag sEnableAndroidSidePanelManualResizing =
-            newCachedFlag(ENABLE_ANDROID_SIDE_PANEL_MANUAL_RESIZING, false);
+            newCachedFlag(ENABLE_ANDROID_SIDE_PANEL_MANUAL_RESIZING, true);
     public static final CachedFlag sEnableAndroidSplitView =
             newCachedFlag(
                     ENABLE_ANDROID_SPLIT_VIEW,
