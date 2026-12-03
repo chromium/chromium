@@ -2,9 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
+#include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/logging.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -956,5 +961,55 @@ TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryRejectsOverlongWord) {
   histograms.ExpectUniqueSample("Spellcheck.DocumentCustomDictionary.WordCount",
                                 1, 1);
 }
+
+#if BUILDFLAG(USE_RENDERER_SPELLCHECKER)
+// Completion helper that invokes a callback inside `DidFinishCheckingText()`
+// to simulate synchronous frame detachment during spellcheck marker updates.
+class CallbackTextCheckingCompletion : public FakeTextCheckingCompletion {
+ public:
+  CallbackTextCheckingCompletion(FakeTextCheckingResult* result,
+                                 base::OnceClosure on_finish)
+      : FakeTextCheckingCompletion(result), on_finish_(std::move(on_finish)) {}
+
+  void DidFinishCheckingText(
+      const std::vector<blink::WebTextCheckingResult>& results) override {
+    FakeTextCheckingCompletion::DidFinishCheckingText(results);
+    if (on_finish_) {
+      std::move(on_finish_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure on_finish_;
+};
+
+// Verifies that `OnRespondSpellingService()` exits safely without mutating
+// cached members on `this` when `DidFinishCheckingText()` synchronously
+// destroys the provider.
+TEST_F(SpellCheckProviderTest,
+       OnRespondSpellingServiceProviderDestroyedDuringCompletion) {
+  auto owned_provider =
+      std::make_unique<TestingSpellCheckProvider>(&embedder_provider_);
+  FakeTextCheckingResult destroy_result;
+  base::WeakPtr<SpellCheckProvider> weak_provider =
+      owned_provider->GetWeakPtr();
+  int completion_id = owned_provider->AddCompletionForTest(
+      std::make_unique<CallbackTextCheckingCompletion>(
+          &destroy_result,
+          base::BindOnce(
+              [](std::unique_ptr<TestingSpellCheckProvider>* ptr) {
+                ptr->reset();
+              },
+              &owned_provider)));
+
+  TestingSpellCheckProvider* raw_provider = owned_provider.get();
+  raw_provider->OnRespondSpellingService(
+      completion_id, u"updated_checked_text_exceeding_short_string_buffer",
+      /*success=*/true, {});
+  EXPECT_EQ(1U, destroy_result.completion_count_);
+  EXPECT_FALSE(weak_provider);
+  EXPECT_EQ(nullptr, owned_provider);
+}
+#endif  // BUILDFLAG(USE_RENDERER_SPELLCHECKER)
 
 }  // namespace

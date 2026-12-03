@@ -12,6 +12,7 @@
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
@@ -273,10 +274,21 @@ void SpellCheckProvider::DidCreateNewDocument() {
 
 void SpellCheckProvider::FocusedElementChanged(
     const blink::WebElement& element) {
-  if (base::FeatureList::IsEnabled(
-          spellcheck::kOnDemandSpellcheckInitialization) &&
-      !element.IsNull() && element.IsEditable() && spellcheck_) {
-    spellcheck_->InitializeIfNeeded();
+  if (!element.IsNull() && spellcheck_ &&
+      base::FeatureList::IsEnabled(
+          spellcheck::kOnDemandSpellcheckInitialization)) {
+    base::WeakPtr<SpellCheckProvider> weak_this = weak_factory_.GetWeakPtr();
+    // `IsEditable()` updates style and layout, which can synchronously detach
+    // the frame and destroy `this` via `OnDestruct()`.
+    // TODO(crbug.com/592852212): Avoid hidden synchronous style/layout updates
+    // behind `WebElement::IsEditable()`.
+    const bool is_editable = element.IsEditable();
+    if (!weak_this) {
+      return;
+    }
+    if (is_editable) {
+      spellcheck_->InitializeIfNeeded();
+    }
   }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -287,7 +299,18 @@ void SpellCheckProvider::FocusedElementChanged(
   WebElement focused_element = frame->GetDocument().IsNull()
                                    ? WebElement()
                                    : frame->GetDocument().FocusedElement();
-  bool enabled = !focused_element.IsNull() && focused_element.IsEditable();
+  bool enabled = false;
+  if (!focused_element.IsNull()) {
+    base::WeakPtr<SpellCheckProvider> weak_this = weak_factory_.GetWeakPtr();
+    // `IsEditable()` updates style and layout, which can synchronously detach
+    // the frame and destroy `this` via `OnDestruct()`.
+    // TODO(crbug.com/592852212): Avoid hidden synchronous style/layout updates
+    // behind `WebElement::IsEditable()`.
+    enabled = focused_element.IsEditable();
+    if (!weak_this) {
+      return;
+    }
+  }
   if (!enabled)
     GetSpellCheckHost().DisconnectSessionBridge();
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -447,7 +470,13 @@ void SpellCheckProvider::OnRespondSpellingService(
       SpellCheck::USE_HUNSPELL_FOR_GRAMMAR, GetSpellCheckHost(),
       /*line_offset=*/0, line, results, &textcheck_results,
       document_custom_words_.empty() ? nullptr : &document_custom_words_);
+  base::WeakPtr<SpellCheckProvider> weak_this = weak_factory_.GetWeakPtr();
   completion->DidFinishCheckingText(textcheck_results);
+  // Applying spellcheck markers updates style and layout, which can
+  // synchronously detach the frame and destroy `this` via `OnDestruct()`.
+  if (!weak_this) {
+    return;
+  }
 
   // Cache the request and the converted results.
   last_request_ = line;
@@ -509,7 +538,13 @@ void SpellCheckProvider::OnRespondTextCheck(
   }
 #endif  // BUILDFLAG(IS_WIN) && BUILDFLAG(USE_BROWSER_SPELLCHECKER)
 
+  base::WeakPtr<SpellCheckProvider> weak_this = weak_factory_.GetWeakPtr();
   completion->DidFinishCheckingText(textcheck_results);
+  // Applying spellcheck markers updates style and layout, which can
+  // synchronously detach the frame and destroy `this` via `OnDestruct()`.
+  if (!weak_this) {
+    return;
+  }
 
   // Cache the request and the converted results.
   last_request_ = line;
