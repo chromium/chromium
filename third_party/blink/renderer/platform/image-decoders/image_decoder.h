@@ -33,8 +33,10 @@
 
 #include "base/check_op.h"
 #include "base/containers/heap_array.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/stack_allocated.h"
 #include "base/no_destructor.h"
 #include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
@@ -87,8 +89,16 @@ class PLATFORM_EXPORT ImagePlanes final {
   // TODO(crbug/910276): To support YUVA, ImagePlanes needs to support a
   // variable number of planes.
   enum class HighBitDepthOutputType { kScaledTo16Bits, kUnscaled };
-  ImagePlanes(base::span<void*, cc::kNumYUVPlanes> planes,
-              base::span<const wtf_size_t, cc::kNumYUVPlanes> row_bytes,
+  struct PlaneBuffer {
+    STACK_ALLOCATED();
+
+   public:
+    void* data = nullptr;
+    wtf_size_t row_bytes = 0;
+  };
+  using PlaneBuffers = std::array<PlaneBuffer, cc::kNumYUVPlanes>;
+
+  ImagePlanes(base::span<const PlaneBuffer, cc::kNumYUVPlanes> planes,
               SkColorType color_type,
               HighBitDepthOutputType hbd_output_type =
                   HighBitDepthOutputType::kScaledTo16Bits);

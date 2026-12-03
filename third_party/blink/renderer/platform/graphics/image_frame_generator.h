@@ -95,13 +95,13 @@ class PLATFORM_EXPORT ImageFrameGenerator final
   // TODO(crbug.com/943519): In order to support incremental YUV decoding,
   // ImageDecoder needs something analogous to its ImageFrame cache to hold
   // partial planes, and the GPU code needs to handle them.
-  bool DecodeToYUV(SegmentReader*,
-                   wtf_size_t index,
-                   SkColorType color_type,
-                   base::span<const SkISize, cc::kNumYUVPlanes> component_sizes,
-                   base::span<void*, cc::kNumYUVPlanes> planes,
-                   base::span<const wtf_size_t, cc::kNumYUVPlanes> row_bytes,
-                   cc::PaintImage::GeneratorClientId);
+  bool DecodeToYUV(
+      SegmentReader*,
+      wtf_size_t index,
+      SkColorType color_type,
+      base::span<const SkISize, cc::kNumYUVPlanes> component_sizes,
+      base::span<const ImagePlanes::PlaneBuffer, cc::kNumYUVPlanes> planes,
+      cc::PaintImage::GeneratorClientId);
 
   const SkISize& GetFullSize() const { return full_size_; }
 

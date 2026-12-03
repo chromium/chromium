@@ -522,20 +522,17 @@ void ImageDecoderCore::MaybeDecodeToYuv() {
       return;
   }
 
-  void* planes[cc::kNumYUVPlanes] = {yuv_frame_->writable_data(0),
-                                     yuv_frame_->writable_data(1),
-                                     yuv_frame_->writable_data(2)};
-  wtf_size_t row_bytes[cc::kNumYUVPlanes] = {
-      static_cast<wtf_size_t>(yuv_frame_->stride(0)),
-      static_cast<wtf_size_t>(yuv_frame_->stride(1)),
-      static_cast<wtf_size_t>(yuv_frame_->stride(2))};
+  ImagePlanes::PlaneBuffers planes;
+  for (size_t i = 0; i < planes.size(); ++i) {
+    planes[i] = {yuv_frame_->writable_data(i),
+                 static_cast<wtf_size_t>(yuv_frame_->stride(i))};
+  }
 
   const auto color_type =
       bit_depth > 8 ? kR16_unorm_SkColorType : kR8_unorm_SkColorType;
 
   auto image_planes = std::make_unique<ImagePlanes>(
-      planes, row_bytes, color_type,
-      ImagePlanes::HighBitDepthOutputType::kUnscaled);
+      planes, color_type, ImagePlanes::HighBitDepthOutputType::kUnscaled);
   decoder_->SetImagePlanes(std::move(image_planes));
   decoder_->DecodeToYUV();
   if (decoder_->Failed() || !decoder_->HasDisplayableYUVData()) {

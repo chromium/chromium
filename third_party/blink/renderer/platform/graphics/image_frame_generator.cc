@@ -159,8 +159,7 @@ bool ImageFrameGenerator::DecodeToYUV(
     wtf_size_t index,
     SkColorType color_type,
     base::span<const SkISize, cc::kNumYUVPlanes> component_sizes,
-    base::span<void*, cc::kNumYUVPlanes> planes,
-    base::span<const wtf_size_t, cc::kNumYUVPlanes> row_bytes,
+    base::span<const ImagePlanes::PlaneBuffer, cc::kNumYUVPlanes> planes,
     cc::PaintImage::GeneratorClientId client_id) {
   base::AutoLock lock(generator_lock_);
   DCHECK_EQ(index, 0u);
@@ -172,9 +171,10 @@ bool ImageFrameGenerator::DecodeToYUV(
     return false;
   }
 
-  if (!planes.data() || !planes[0] || !planes[1] || !planes[2] ||
-      !row_bytes.data() || !row_bytes[0] || !row_bytes[1] || !row_bytes[2]) {
-    return false;
+  for (const auto& plane : planes) {
+    if (!plane.data || !plane.row_bytes) {
+      return false;
+    }
   }
   const bool all_data_received = true;
   std::unique_ptr<ImageDecoder> decoder = ImageDecoder::Create(
@@ -185,8 +185,7 @@ bool ImageFrameGenerator::DecodeToYUV(
   // ImageDecoder::create must succeed.
   DCHECK(decoder);
 
-  auto image_planes =
-      std::make_unique<ImagePlanes>(planes, row_bytes, color_type);
+  auto image_planes = std::make_unique<ImagePlanes>(planes, color_type);
   // TODO(crbug.com/943519): Don't forget to initialize planes to black or
   // transparent for incremental decoding.
   decoder->SetImagePlanes(std::move(image_planes));

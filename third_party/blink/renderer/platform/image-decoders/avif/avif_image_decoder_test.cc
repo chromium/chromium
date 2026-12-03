@@ -689,13 +689,13 @@ void ReadYUV(const char* file_name,
                             row_bytes[2] * v_size.height();
   auto planes_data = base::HeapArray<char>::WithSize(planes_data_size);
 
-  void* planes[3];
-  planes[0] = planes_data.data();
-  planes[1] = planes_data.subspan(row_bytes[0] * y_size.height()).data();
-  planes[2] = planes_data.last(row_bytes[2] * v_size.height()).data();
-
-  decoder->SetImagePlanes(
-      std::make_unique<ImagePlanes>(planes, row_bytes, color_type));
+  const ImagePlanes::PlaneBuffers buffers = {{
+      {planes_data.data(), row_bytes[0]},
+      {planes_data.subspan(row_bytes[0] * y_size.height()).data(),
+       row_bytes[1]},
+      {planes_data.last(row_bytes[2] * v_size.height()).data(), row_bytes[2]},
+  }};
+  decoder->SetImagePlanes(std::make_unique<ImagePlanes>(buffers, color_type));
 
   decoder->DecodeToYUV();
   EXPECT_FALSE(decoder->Failed());
@@ -717,13 +717,13 @@ void ReadYUV(const char* file_name,
   }
 
   if (bit_depth > 8) {
-    rgb_pixel->fR = reinterpret_cast<uint16_t*>(planes[0])[0];
-    rgb_pixel->fG = reinterpret_cast<uint16_t*>(planes[1])[0];
-    rgb_pixel->fB = reinterpret_cast<uint16_t*>(planes[2])[0];
+    rgb_pixel->fR = reinterpret_cast<uint16_t*>(buffers[0].data)[0];
+    rgb_pixel->fG = reinterpret_cast<uint16_t*>(buffers[1].data)[0];
+    rgb_pixel->fB = reinterpret_cast<uint16_t*>(buffers[2].data)[0];
   } else {
-    rgb_pixel->fR = reinterpret_cast<uint8_t*>(planes[0])[0];
-    rgb_pixel->fG = reinterpret_cast<uint8_t*>(planes[1])[0];
-    rgb_pixel->fB = reinterpret_cast<uint8_t*>(planes[2])[0];
+    rgb_pixel->fR = reinterpret_cast<uint8_t*>(buffers[0].data)[0];
+    rgb_pixel->fG = reinterpret_cast<uint8_t*>(buffers[1].data)[0];
+    rgb_pixel->fB = reinterpret_cast<uint8_t*>(buffers[2].data)[0];
   }
 
   if (color_type == kR8_unorm_SkColorType) {

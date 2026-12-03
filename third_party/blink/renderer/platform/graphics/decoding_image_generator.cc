@@ -279,8 +279,7 @@ bool DecodingImageGenerator::GetYUVAPlanes(
                "Decode LazyPixelRef", "LazyPixelRef", lazy_pixel_ref);
 
   std::array<SkISize, 3> plane_sizes;
-  std::array<wtf_size_t, 3> plane_row_bytes;
-  std::array<void*, 3> plane_addrs;
+  ImagePlanes::PlaneBuffers planes;
 
   // Verify sizes and extract DecodeToYUV parameters
   for (int i = 0; i < 3; ++i) {
@@ -290,8 +289,8 @@ bool DecodingImageGenerator::GetYUVAPlanes(
     if (plane.colorType() != pixmaps.plane(0).colorType())
       return false;
     plane_sizes[i] = plane.dimensions();
-    plane_row_bytes[i] = base::checked_cast<wtf_size_t>(plane.rowBytes());
-    plane_addrs[i] = plane.writable_addr();
+    planes[i] = {plane.writable_addr(),
+                 base::checked_cast<wtf_size_t>(plane.rowBytes())};
   }
   if (!pixmaps.plane(3).dimensions().isEmpty()) {
     return false;
@@ -300,8 +299,7 @@ bool DecodingImageGenerator::GetYUVAPlanes(
   ScopedSegmentReaderDataLocker lock_data(data_.get());
   return frame_generator_->DecodeToYUV(
       data_.get(), static_cast<wtf_size_t>(frame_index),
-      pixmaps.plane(0).colorType(), plane_sizes, plane_addrs, plane_row_bytes,
-      client_id);
+      pixmaps.plane(0).colorType(), plane_sizes, planes, client_id);
 }
 
 SkISize DecodingImageGenerator::GetSupportedDecodeSize(

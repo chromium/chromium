@@ -988,13 +988,14 @@ ImagePlanes::ImagePlanes() {
 }
 
 ImagePlanes::ImagePlanes(
-    base::span<void*, cc::kNumYUVPlanes> planes,
-    base::span<const wtf_size_t, cc::kNumYUVPlanes> row_bytes,
+    base::span<const PlaneBuffer, cc::kNumYUVPlanes> planes,
     SkColorType color_type,
     HighBitDepthOutputType hbd_output_type)
     : color_type_(color_type), hbd_output_type_(hbd_output_type) {
-  base::span(planes_).copy_from(planes);
-  base::span(row_bytes_).copy_from(row_bytes);
+  for (size_t i = 0; i < planes.size(); ++i) {
+    planes_[i] = planes[i].data;
+    row_bytes_[i] = planes[i].row_bytes;
+  }
 }
 
 void* ImagePlanes::Plane(cc::YUVIndex index) {
