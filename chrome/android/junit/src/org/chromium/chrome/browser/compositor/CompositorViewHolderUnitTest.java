@@ -2663,6 +2663,32 @@ public class CompositorViewHolderUnitTest {
                         any(), eq(mWebContents), eq(800), eq(600), anyBoolean());
     }
 
+    @Test
+    public void testShutDown_stopsShowingNewCurrentTab() {
+        // Arrange: show the current tab, then shut down. Add a second tab with its own
+        // ContentView.
+        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
+        mCompositorViewHolder.onNativeLibraryReady(
+                mWindowAndroid, /* tabContentManager= */ null, mPrefService);
+        mCompositorViewHolder.onContentChanged();
+        assertEquals(mCompositorViewHolder, mContentView.getParent());
+        mCompositorViewHolder.shutDown();
+        assertNull(mContentView.getParent());
+        Tab newTab = mTabModelSelector.addMockTab();
+        ContentView newContentView =
+                ContentView.createContentView(mActivity, /* webContents= */ null);
+        when(newTab.getWebContents()).thenReturn(mock(WebContents.class));
+        when(newTab.getContentView()).thenReturn(newContentView);
+        when(newTab.getView()).thenReturn(newContentView);
+
+        // Act: make the second tab the current tab.
+        mTabModelSelector.getModel(false).setIndex(1, TabSelectionType.FROM_USER);
+
+        // Assert: the second tab is the current tab, and it is not shown.
+        assertEquals(newTab, mTabModelSelector.getCurrentTab());
+        assertNull(newContentView.getParent());
+    }
+
     private void dispatchDrop(ClipData clipData) {
         mCompositorViewHolder.dispatchDragEvent(
                 DragEventBuilder.newBuilder()

@@ -204,6 +204,10 @@ public class CompositorViewHolder extends FrameLayout
     private @Nullable Runnable mPostHideKeyboardTask;
 
     private TabModelSelector mTabModelSelector;
+
+    // Shows the current tab of mTabModelSelector each time it changes, until shutDown().
+    private final Callback<@Nullable Tab> mOnCurrentTabChanged = (tab) -> onContentChanged();
+
     private @Nullable TabModelSelectorTabModelObserver mTabModelSelectorTabModelObserver;
     private @Nullable BrowserControlsManager mBrowserControlsManager;
     @VisibleForTesting @Nullable View mAccessibilityView;
@@ -908,6 +912,10 @@ public class CompositorViewHolder extends FrameLayout
 
         if (mBrowserControlsManager != null) {
             mBrowserControlsManager.removeObserver(this);
+        }
+        // The selector is null if native initialization did not finish.
+        if (mTabModelSelector != null) {
+            mTabModelSelector.getCurrentTabSupplier().removeObserver(mOnCurrentTabChanged);
         }
 
         setTab(null);
@@ -2245,7 +2253,7 @@ public class CompositorViewHolder extends FrameLayout
                 bottomControlsOffsetSupplier);
 
         mTabModelSelector = tabModelSelector;
-        mTabModelSelector.getCurrentTabSupplier().addSyncObserver((tab) -> onContentChanged());
+        mTabModelSelector.getCurrentTabSupplier().addSyncObserver(mOnCurrentTabChanged);
         mTabModelSelectorTabModelObserver =
                 new TabModelSelectorTabModelObserver(tabModelSelector) {
                     @Override
