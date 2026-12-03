@@ -41,10 +41,13 @@ class AutoTranslateSnackbarController {
   // Dismiss Snackbar on destruction if it is showing.
   ~AutoTranslateSnackbarController();
 
-  // Show the auto-translate snackbar for the given target language.
-  void ShowSnackbar(const std::string& target_langage);
+  // Schedule showing the auto-translate snackbar for the given target language
+  // in a posted task so showing the snackbar cannot synchronously re-enter
+  // WebContents teardown on the caller's stack.
+  void ShowSnackbar(const std::string& target_language);
 
-  // Whether or not the auto-translate snackbar is currently showing.
+  // Whether the auto-translate snackbar is currently showing or scheduled to be
+  // shown.
   bool IsShowing();
 
   // Called by Java when the snackbar is dismissed with no action.
@@ -83,9 +86,13 @@ class AutoTranslateSnackbarController {
       std::unique_ptr<Bridge> bridge);
 
  private:
+  void ShowSnackbarInternal(std::string target_language);
+
   raw_ptr<content::WebContents> web_contents_;
   base::WeakPtr<TranslateManager> translate_manager_;
   std::unique_ptr<Bridge> bridge_;
+  bool has_pending_show_ = false;
+  base::WeakPtrFactory<AutoTranslateSnackbarController> weak_ptr_factory_{this};
 };
 
 }  // namespace translate

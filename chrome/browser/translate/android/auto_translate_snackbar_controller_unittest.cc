@@ -7,7 +7,13 @@
 #include <string>
 
 #include "base/android/jni_android.h"
+#include "base/functional/callback.h"
+#include "base/location.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/task_environment.h"
 #include "components/language/core/browser/language_model.h"
 #include "components/language/core/browser/language_prefs.h"
 #include "components/language/core/browser/pref_names.h"
@@ -44,6 +50,10 @@ class TestBridge : public AutoTranslateSnackbarController::Bridge {
   }
 
   std::string GetTargetLanguage() { return target_language_; }
+  int show_count() const { return show_count_; }
+  void SetOnShowCallback(base::OnceClosure callback) {
+    on_show_callback_ = std::move(callback);
+  }
 
   MOCK_METHOD(bool,
               CreateAutoTranslateSnackbarController,
@@ -60,15 +70,21 @@ class TestBridge : public AutoTranslateSnackbarController::Bridge {
 
  private:
   bool is_showing_ = false;
+  int show_count_ = 0;
   std::string target_language_;
+  base::OnceClosure on_show_callback_;
   base::WeakPtrFactory<TestBridge> weak_ptr_factory_{this};
 };
 
 TestBridge::~TestBridge() = default;
 
 void TestBridge::ShowSnackbar(JNIEnv* env, std::string target_language) {
+  ++show_count_;
   is_showing_ = true;
   target_language_ = std::move(target_language);
+  if (auto callback = std::move(on_show_callback_)) {
+    std::move(callback).Run();
+  }
 }
 
 void TestBridge::WasDismissed() {
@@ -141,6 +157,14 @@ class AutoTranslateSnackbarControllerTest : public ::testing::Test {
     ::testing::Test::TearDown();
   }
 
+  void FlushUiTasks() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  base::test::SingleThreadTaskEnvironment task_environment_;
   TestTranslateDriver driver_;
   std::unique_ptr<sync_preferences::TestingPrefServiceSyncable> pref_service_;
   std::unique_ptr<testing::MockTranslateClient> client_;
@@ -160,12 +184,16 @@ TEST_F(AutoTranslateSnackbarControllerTest, CreateAndDismissSnackbarNoAction) {
   // Show snackbar
   EXPECT_FALSE(bridge_->IsSnackbarShowing());
   auto_snackbar_controller_->ShowSnackbar("tl");
+  EXPECT_FALSE(bridge_->IsSnackbarShowing());
+  EXPECT_TRUE(auto_snackbar_controller_->IsShowing());
+  FlushUiTasks();
   EXPECT_TRUE(bridge_->IsSnackbarShowing());
   EXPECT_EQ("tl", bridge_->GetTargetLanguage());
 
   // Dismiss snackbar from Java
   auto_snackbar_controller_->OnDismissNoAction();
   EXPECT_FALSE(bridge_->IsSnackbarShowing());
+  EXPECT_FALSE(auto_snackbar_controller_->IsShowing());
 }
 
 TEST_F(AutoTranslateSnackbarControllerTest,
@@ -181,6 +209,7 @@ TEST_F(AutoTranslateSnackbarControllerTest,
   EXPECT_FALSE(bridge_->IsSnackbarShowing());
   manager_->PageTranslated("en", "tl", TranslateErrors::NONE);
   auto_snackbar_controller_->ShowSnackbar("tl");
+  FlushUiTasks();
   EXPECT_TRUE(bridge_->IsSnackbarShowing());
   EXPECT_EQ("tl", bridge_->GetTargetLanguage());
 
@@ -201,6 +230,7 @@ TEST_F(AutoTranslateSnackbarControllerTest, DismissFromNative) {
   // Show snackbar
   EXPECT_FALSE(bridge_->IsSnackbarShowing());
   auto_snackbar_controller_->ShowSnackbar("tl");
+  FlushUiTasks();
   EXPECT_TRUE(bridge_->IsSnackbarShowing());
   EXPECT_EQ("tl", bridge_->GetTargetLanguage());
 
@@ -218,6 +248,7 @@ TEST_F(AutoTranslateSnackbarControllerTest,
   EXPECT_CALL(*bridge_, DismissSnackbar(env));
 
   auto_snackbar_controller_->ShowSnackbar("tl");
+  FlushUiTasks();
 
   // The Snackbar should not be showing if the controller was not created.
   EXPECT_FALSE(auto_snackbar_controller_->IsShowing());
@@ -227,6 +258,7 @@ TEST_F(AutoTranslateSnackbarControllerTest,
       .WillOnce(Return(true));
 
   auto_snackbar_controller_->ShowSnackbar("tl");
+  FlushUiTasks();
 
   // The Snackbar should now be showing since the controller was succefully
   // created.
@@ -246,12 +278,121 @@ TEST_F(AutoTranslateSnackbarControllerTest,
       .WillOnce(Return(true));
 
   auto_snackbar_controller_->ShowSnackbar("tl");
+  FlushUiTasks();
   EXPECT_TRUE(bridge_->IsSnackbarShowing());
   EXPECT_EQ("tl", bridge_->GetTargetLanguage());
 
   auto_snackbar_controller_->ShowSnackbar("es");
+  FlushUiTasks();
   EXPECT_TRUE(bridge_->IsSnackbarShowing());
   EXPECT_EQ("es", bridge_->GetTargetLanguage());
+}
+
+TEST_F(AutoTranslateSnackbarControllerTest, NativeDismissCancelsPendingShow) {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  // Once from NativeDismissSnackbar() and once from the destructor in TearDown.
+  EXPECT_CALL(*bridge_, DismissSnackbar(env)).Times(2);
+
+  auto_snackbar_controller_->ShowSnackbar("tl");
+  EXPECT_TRUE(auto_snackbar_controller_->IsShowing());
+  EXPECT_FALSE(bridge_->IsSnackbarShowing());
+
+  auto_snackbar_controller_->NativeDismissSnackbar();
+  EXPECT_FALSE(auto_snackbar_controller_->IsShowing());
+
+  FlushUiTasks();
+  EXPECT_FALSE(bridge_->IsSnackbarShowing());
+  EXPECT_EQ(0, bridge_->show_count());
+}
+
+TEST_F(AutoTranslateSnackbarControllerTest, DestroyCancelsPendingShow) {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  bool show_called = false;
+  bridge_->SetOnShowCallback(
+      base::BindLambdaForTesting([&]() { show_called = true; }));
+  EXPECT_CALL(*bridge_, DismissSnackbar(env));
+
+  auto_snackbar_controller_->ShowSnackbar("tl");
+  auto_snackbar_controller_.reset();
+
+  FlushUiTasks();
+  EXPECT_FALSE(show_called);
+}
+
+TEST_F(AutoTranslateSnackbarControllerTest, SecondShowReplacesPendingShow) {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  EXPECT_CALL(*bridge_, DismissSnackbar(env));
+  EXPECT_CALL(*bridge_, CanShowSnackbar()).WillRepeatedly(Return(true));
+
+  auto_snackbar_controller_->ShowSnackbar("tl");
+  auto_snackbar_controller_->ShowSnackbar("es");
+
+  FlushUiTasks();
+  EXPECT_TRUE(bridge_->IsSnackbarShowing());
+  EXPECT_EQ(1, bridge_->show_count());
+  EXPECT_EQ("es", bridge_->GetTargetLanguage());
+}
+
+TEST_F(AutoTranslateSnackbarControllerTest,
+       OnUndoActionPressedCancelsPendingShow) {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  EXPECT_CALL(*bridge_, DismissSnackbar(env));
+  EXPECT_CALL(driver_, RevertTranslation(_));
+  EXPECT_CALL(*bridge_, CanShowSnackbar()).WillRepeatedly(Return(true));
+
+  manager_->PageTranslated("en", "tl", TranslateErrors::NONE);
+  auto_snackbar_controller_->ShowSnackbar("tl");
+  FlushUiTasks();
+  EXPECT_TRUE(bridge_->IsSnackbarShowing());
+  EXPECT_EQ(1, bridge_->show_count());
+
+  // Queue a second snackbar, then press Undo before the posted task runs.
+  auto_snackbar_controller_->ShowSnackbar("es");
+  auto_snackbar_controller_->OnUndoActionPressed("tl");
+  EXPECT_FALSE(auto_snackbar_controller_->IsShowing());
+
+  FlushUiTasks();
+  EXPECT_FALSE(bridge_->IsSnackbarShowing());
+  EXPECT_EQ(1, bridge_->show_count());
+}
+
+TEST_F(AutoTranslateSnackbarControllerTest,
+       OnUndoActionPressedWithDestroyedManager) {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  EXPECT_CALL(*bridge_, DismissSnackbar(env));
+  EXPECT_CALL(*bridge_, CanShowSnackbar()).WillRepeatedly(Return(true));
+
+  auto_snackbar_controller_->ShowSnackbar("tl");
+  FlushUiTasks();
+  EXPECT_TRUE(bridge_->IsSnackbarShowing());
+
+  manager_.reset();
+  auto_snackbar_controller_->OnUndoActionPressed("tl");
+  EXPECT_FALSE(bridge_->IsSnackbarShowing());
+  EXPECT_FALSE(auto_snackbar_controller_->IsShowing());
+}
+
+TEST_F(AutoTranslateSnackbarControllerTest,
+       SynchronousDestructionDuringShowSnackbar) {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  EXPECT_CALL(*bridge_, DismissSnackbar(env));
+  EXPECT_CALL(*bridge_, CanShowSnackbar()).WillRepeatedly(Return(true));
+  bridge_->SetOnShowCallback(base::BindLambdaForTesting([&]() {
+    auto_snackbar_controller_.reset();
+    manager_.reset();
+  }));
+
+  // ShowSnackbar() posts asynchronously, so the controller and manager remain
+  // alive when ShowSnackbar() returns.
+  auto_snackbar_controller_->ShowSnackbar("tl");
+  EXPECT_NE(auto_snackbar_controller_, nullptr);
+  EXPECT_NE(manager_, nullptr);
+
+  // When the posted task runs, destroying the controller and manager during
+  // Bridge::ShowSnackbar() completes safely.
+  FlushUiTasks();
+  EXPECT_EQ(auto_snackbar_controller_, nullptr);
+  EXPECT_EQ(manager_, nullptr);
 }
 
 }  // namespace
