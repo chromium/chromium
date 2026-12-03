@@ -622,6 +622,8 @@ JavaScriptCompletionBlock WrapCompletionBlock(
   [self.jsNavigationHandler close];
   [self.requestController close];
   [self.webViewNavigationObserver close];
+  [self.contextMenuController close];
+  self.contextMenuController = nil;
 
   // Mark the destruction sequence has started, in case someone else holds a
   // strong reference and tries to continue using the tab.
@@ -1604,6 +1606,7 @@ CrFullscreenState CrFullscreenStateFromWKFullscreenState(
                                      fullscreenState:fullScreenState];
 
   if (web::GetWebClient()->EnableLongPressUIContextMenu()) {
+    [self.contextMenuController close];
     self.contextMenuController =
         [[CRWContextMenuController alloc] initWithWebView:self.webView
                                                  webState:self.webStateImpl
@@ -1618,6 +1621,8 @@ CrFullscreenState CrFullscreenStateFromWKFullscreenState(
     return;
   }
 
+  [self.contextMenuController close];
+  self.contextMenuController = nil;
   self.webStateImpl->CancelDialogs();
   self.navigationManagerImpl->DetachFromWebView();
 

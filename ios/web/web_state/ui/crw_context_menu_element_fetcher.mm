@@ -4,6 +4,8 @@
 
 #import "ios/web/web_state/ui/crw_context_menu_element_fetcher.h"
 
+#import "base/check.h"
+#import "base/scoped_observation.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/unguessable_token.h"
 #import "ios/web/js_features/context_menu/context_menu_java_script_feature.h"
@@ -15,6 +17,8 @@
 
 @interface CRWContextMenuElementFetcher () <CRWWebStateObserver> {
   std::unique_ptr<web::WebStateObserverBridge> _observer;
+  std::unique_ptr<base::ScopedObservation<web::WebState, web::WebStateObserver>>
+      _observation;
 }
 
 @property(nonatomic, readonly, weak) WKWebView* webView;
@@ -39,23 +43,27 @@
     _webView = webView;
 
     _webState = webState;
-    _observer = std::make_unique<web::WebStateObserverBridge>(self);
-    webState->AddObserver(_observer.get());
+    if (webState) {
+      _observer = std::make_unique<web::WebStateObserverBridge>(self);
+      _observation = std::make_unique<
+          base::ScopedObservation<web::WebState, web::WebStateObserver>>(
+          _observer.get());
+      _observation->Observe(webState);
+    }
   }
   return self;
 }
 
 - (void)dealloc {
-  if (self.webState) {
-    self.webState->RemoveObserver(_observer.get());
-  }
+  DCHECK(!_observation);
+  DCHECK(!_observer);
 }
 
-- (void)fetchDOMElementAtPoint:(CGPoint)point
+- (BOOL)fetchDOMElementAtPoint:(CGPoint)point
              completionHandler:
                  (void (^)(const web::ContextMenuParams&))handler {
   if (!self.webState) {
-    return;
+    return NO;
   }
 
   web::ContextMenuJavaScriptFeature* context_menu_feature =
@@ -64,7 +72,7 @@
   if (!context_menu_feature->GetWebFramesManager(self.webState)
            ->GetMainWebFrame()) {
     // A WebFrame may not exist for certain types of content, like PDFs.
-    return;
+    return NO;
   }
   DCHECK(handler);
 
@@ -84,6 +92,7 @@
             elementDetailsReceived:context_menu_params
                       forRequestID:base::SysUTF8ToNSString(innerRequestID)];
       }));
+  return YES;
 }
 
 - (void)cancelFetches {
@@ -91,6 +100,14 @@
            .allValues) {
     [fetchRequest invalidate];
   }
+  [_pendingElementFetchRequests removeAllObjects];
+}
+
+- (void)close {
+  [self cancelFetches];
+  _observation.reset();
+  _observer.reset();
+  self.webState = nullptr;
 }
 
 #pragma mark - Private
@@ -115,10 +132,7 @@
 #pragma mark - CRWWebStateObserver
 
 - (void)webStateDestroyed:(web::WebState*)webState {
-  if (self.webState) {
-    self.webState->RemoveObserver(_observer.get());
-  }
-  self.webState = nullptr;
+  [self close];
 }
 
 @end

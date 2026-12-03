@@ -40,6 +40,11 @@ class CRWContextMenuElementFetcherTest : public WebTestWithWebController {
                                                      webState:web_state()];
   }
 
+  void TearDown() override {
+    [fetcher_ close];
+    WebTestWithWebController::TearDown();
+  }
+
   // Loads a page containing a link and waits until the link is present on the
   // page, making sure that the HTML is correctly injected.
   [[nodiscard]] bool LoadHtmlPage() {

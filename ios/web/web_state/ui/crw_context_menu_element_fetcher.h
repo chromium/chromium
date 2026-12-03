@@ -21,12 +21,18 @@ class WebState;
                        webState:(web::WebState*)webState;
 
 // Asynchronously fetches information about DOM element for the given `point`
-// (in the scroll view coordinates). `handler` can not be nil.
-- (void)fetchDOMElementAtPoint:(CGPoint)point
+// (in the scroll view coordinates). `handler` can not be nil. Returns YES if
+// the fetch was started, or NO if the `WebState` or main `WebFrame` is
+// unavailable.
+- (BOOL)fetchDOMElementAtPoint:(CGPoint)point
              completionHandler:(void (^)(const web::ContextMenuParams&))handler;
 
 // Cancels all the fetches current in progress.
 - (void)cancelFetches;
+
+// Cancels in-progress fetches and stops observing the `WebState`. Must be
+// called before deallocation while the `WebState` is still alive.
+- (void)close;
 
 @end
 

@@ -21,6 +21,11 @@ class WebState;
                        webState:(web::WebState*)webState
                   containerView:(UIView*)containerView;
 
+// Dismisses any active or pending context menu, cancels in-flight element
+// fetches, and stops observing the `WebState`. Must be called before
+// deallocation while the `WebState` is still alive.
+- (void)close;
+
 @end
 
 #endif  // IOS_WEB_WEB_STATE_UI_CRW_CONTEXT_MENU_CONTROLLER_H_
