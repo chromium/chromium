@@ -26,7 +26,7 @@ class WaitTool : public Tool {
 
   // actor::Tool
   void Validate(DeprecatedToolCallback callback) override;
-  void Invoke(DeprecatedToolCallback callback) override;
+  void Invoke(ToolResultCallback callback) override;
   std::string DebugString() const override;
   std::string JournalEvent() const override;
   std::unique_ptr<ObservationDelayController> GetObservationDelayer(
@@ -39,7 +39,7 @@ class WaitTool : public Tool {
   static void SetNoDelayForTesting();
 
  private:
-  void OnDelayFinished(DeprecatedToolCallback callback);
+  void OnDelayFinished(ToolResultCallback callback);
 
   // TODO(bokan): This could be removed in place of tests setting the wait
   // duration explicitly.

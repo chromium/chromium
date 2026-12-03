@@ -14,9 +14,11 @@
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "chrome/browser/actor/tools/tool_delegate.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -108,7 +110,7 @@ mojom::ActionResultPtr GeminiPanelTool::TimeOfUseValidation(
   return MakeOkResult();
 }
 
-void GeminiPanelTool::Invoke(DeprecatedToolCallback callback) {
+void GeminiPanelTool::Invoke(ToolResultCallback callback) {
   tabs::TabInterface* tab = actor_surface_handle_.GetTabHandle().Get();
   CHECK(tab);
   CHECK(actor_surface_handle_.Get());
@@ -150,22 +152,22 @@ void GeminiPanelTool::Invoke(DeprecatedToolCallback callback) {
             browser, /*prevent_close=*/false,
             glic::mojom::InvocationSource::kActorTool);
       }
-      PostResponseTask(std::move(callback), MakeOkResult());
+      PostResponseTask(std::move(callback), ToolResult::Success());
       return;
     }
   }
 }
 
-void GeminiPanelTool::OnPromptSuccess(DeprecatedToolCallback callback) {
-  PostResponseTask(std::move(callback), MakeOkResult());
+void GeminiPanelTool::OnPromptSuccess(ToolResultCallback callback) {
+  PostResponseTask(std::move(callback), ToolResult::Success());
 }
 
-void GeminiPanelTool::OnPromptError(DeprecatedToolCallback callback,
+void GeminiPanelTool::OnPromptError(ToolResultCallback callback,
                                     glic::GlicInvokeError error) {
-  PostResponseTask(std::move(callback),
-                   MakeResult(mojom::ActionResultCode::kGeminiPanelInvokeFailed,
-                              /*requires_page_stabilization=*/false,
-                              "Failed to open Gemini side panel."));
+  PostResponseTask(
+      std::move(callback),
+      ToolResult(ToolError(mojom::ActionResultCode::kGeminiPanelInvokeFailed,
+                           "Failed to open Gemini side panel.")));
 }
 
 std::string GeminiPanelTool::DebugString() const {

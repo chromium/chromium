@@ -29,7 +29,7 @@ class FindAndHighlightTool : public Tool {
 
   // Tool:
   void Validate(DeprecatedToolCallback callback) override;
-  void Invoke(DeprecatedToolCallback callback) override;
+  void Invoke(ToolResultCallback callback) override;
   std::string DebugString() const override;
   std::string JournalEvent() const override;
   GURL JournalURL() const override;
@@ -41,7 +41,7 @@ class FindAndHighlightTool : public Tool {
   const std::string& query() const { return query_; }
 
  private:
-  void OnHighlightFinished(DeprecatedToolCallback callback, bool success);
+  void OnHighlightFinished(ToolResultCallback callback, bool success);
 
   ActorSurfaceHandle actor_surface_handle_;
   std::string query_;

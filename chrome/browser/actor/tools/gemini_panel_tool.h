@@ -44,7 +44,7 @@ class GeminiPanelTool : public Tool {
   mojom::ActionResultPtr TimeOfUseValidation(
       const optimization_guide::proto::AnnotatedPageContent* last_observation)
       override;
-  void Invoke(DeprecatedToolCallback callback) override;
+  void Invoke(ToolResultCallback callback) override;
   std::string DebugString() const override;
   std::string JournalEvent() const override;
   GURL JournalURL() const override;
@@ -59,9 +59,8 @@ class GeminiPanelTool : public Tool {
     kClose,
   };
 
-  void OnPromptSuccess(DeprecatedToolCallback callback);
-  void OnPromptError(DeprecatedToolCallback callback,
-                     glic::GlicInvokeError error);
+  void OnPromptSuccess(ToolResultCallback callback);
+  void OnPromptError(ToolResultCallback callback, glic::GlicInvokeError error);
 
   const Action action_;
   const ActorSurfaceHandle actor_surface_handle_;

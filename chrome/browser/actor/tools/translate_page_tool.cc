@@ -9,8 +9,10 @@
 
 #include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/common/actor/action_result.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
@@ -63,7 +65,7 @@ mojom::ActionResultPtr TranslatePageTool::TimeOfUseValidation(
   return MakeOkResult();
 }
 
-void TranslatePageTool::Invoke(DeprecatedToolCallback callback) {
+void TranslatePageTool::Invoke(ToolResultCallback callback) {
   ActorSurface* actor_surface = actor_surface_handle_.Get();
   CHECK(actor_surface);
 
@@ -85,7 +87,7 @@ void TranslatePageTool::Invoke(DeprecatedToolCallback callback) {
   if (language_state.IsPageTranslated()) {
     if (target_language_.empty() ||
         language_state.current_language() == target_language_) {
-      PostResponseTask(std::move(callback), MakeOkResult());
+      PostResponseTask(std::move(callback), ToolResult::Success());
       return;
     }
   }
@@ -117,11 +119,12 @@ void TranslatePageTool::OnPageTranslated(
   }
 
   if (error_type == translate::TranslateErrors::NONE) {
-    PostResponseTask(std::move(invoke_callback_), MakeOkResult());
+    PostResponseTask(std::move(invoke_callback_), ToolResult::Success());
   } else {
     PostResponseTask(
         std::move(invoke_callback_),
-        MakeResult(mojom::ActionResultCode::kTranslateServiceUnavailable));
+        ToolResult(
+            ToolError(mojom::ActionResultCode::kTranslateServiceUnavailable)));
   }
 }
 

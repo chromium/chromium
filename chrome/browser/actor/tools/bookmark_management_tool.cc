@@ -10,9 +10,10 @@
 #include <vector>
 
 #include "base/strings/utf_string_conversions.h"
-
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
+#include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "chrome/browser/actor/tools/tool_delegate.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/actor/action_result.h"
@@ -67,7 +68,7 @@ void BookmarkManagementTool::Validate(DeprecatedToolCallback callback) {
   PostResponseTask(std::move(callback), MakeOkResult());
 }
 
-void BookmarkManagementTool::Invoke(DeprecatedToolCallback callback) {
+void BookmarkManagementTool::Invoke(ToolResultCallback callback) {
   bookmarks::BookmarkModel* bookmark_model = GetBookmarkModel(tool_delegate());
   CHECK(bookmark_model);
   CHECK(bookmark_model->loaded());
@@ -91,7 +92,7 @@ void BookmarkManagementTool::Invoke(DeprecatedToolCallback callback) {
     }
   }
 
-  PostResponseTask(std::move(callback), MakeOkResult());
+  PostResponseTask(std::move(callback), ToolResult::Success());
 }
 
 std::string BookmarkManagementTool::DebugString() const {

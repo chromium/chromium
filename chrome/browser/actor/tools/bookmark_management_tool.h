@@ -9,6 +9,7 @@
 #include <string>
 
 #include "chrome/browser/actor/tools/tool.h"
+#include "chrome/browser/actor/tools/tool_callbacks.h"
 #include "url/gurl.h"
 
 namespace actor {
@@ -34,7 +35,7 @@ class BookmarkManagementTool : public Tool {
 
   // Tool:
   void Validate(DeprecatedToolCallback callback) override;
-  void Invoke(DeprecatedToolCallback callback) override;
+  void Invoke(ToolResultCallback callback) override;
   std::string DebugString() const override;
   std::string JournalEvent() const override;
   ActorSurfaceHandle GetTargetActorSurface() const override;

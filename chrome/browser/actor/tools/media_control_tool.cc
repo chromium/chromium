@@ -13,8 +13,10 @@
 #include "base/check.h"
 #include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/observation_delay_controller.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/common/actor/action_result.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "content/public/browser/media_session.h"
@@ -59,11 +61,12 @@ void MediaControlTool::Validate(DeprecatedToolCallback callback) {
   PostResponseTask(std::move(callback), MakeOkResult());
 }
 
-void MediaControlTool::Invoke(DeprecatedToolCallback callback) {
+void MediaControlTool::Invoke(ToolResultCallback callback) {
   ActorSurface* actor_surface = actor_surface_handle_.Get();
   if (!actor_surface) {
-    PostResponseTask(std::move(callback),
-                     MakeResult(mojom::ActionResultCode::kTabWentAway));
+    PostResponseTask(
+        std::move(callback),
+        ToolResult(ToolError(mojom::ActionResultCode::kTabWentAway)));
     return;
   }
 
@@ -72,8 +75,9 @@ void MediaControlTool::Invoke(DeprecatedToolCallback callback) {
   content::MediaSession* media_session =
       content::MediaSession::GetIfExists(actor_surface->GetWebContents());
   if (!media_session) {
-    PostResponseTask(std::move(callback),
-                     MakeResult(mojom::ActionResultCode::kMediaControlNoMedia));
+    PostResponseTask(
+        std::move(callback),
+        ToolResult(ToolError(mojom::ActionResultCode::kMediaControlNoMedia)));
     return;
   }
 
@@ -99,7 +103,7 @@ void MediaControlTool::Invoke(DeprecatedToolCallback callback) {
       media_control_);
 
   // Post a task to run the callback with a success result.
-  PostResponseTask(std::move(callback), MakeOkResult());
+  PostResponseTask(std::move(callback), ToolResult::Success());
 }
 
 std::string MediaControlTool::DebugString() const {

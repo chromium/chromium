@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/translate_page_tool.h"
 
+#include <atomic>
 #include <memory>
 #include <string>
 
@@ -64,7 +65,8 @@ class ActorTranslatePageToolBrowserTest : public ActorToolsTest {
         std::make_unique<net::test_server::BasicHttpResponse>();
     http_response->set_code(net::HTTP_OK);
 
-    std::string script = R"JS(
+    std::string script = content::JsReplace(
+        R"JS(
       var google = {};
       google.translate = (function() {
         return {
@@ -75,19 +77,26 @@ class ActorTranslatePageToolBrowserTest : public ActorToolsTest {
               getDetectedLanguage : function() { return "es"; },
               translatePage : function(sourceLang, targetLang,
                                        onTranslateProgress) {
-                onTranslateProgress(100, true, false);
+                onTranslateProgress(100, true, $1);
               }
             };
           }
         };
       })();
       cr.googleTranslate.onTranslateElementLoad();
-    )JS";
+    )JS",
+        fail_translation_.load());
 
     http_response->set_content(script);
     http_response->set_content_type("text/javascript");
     return std::move(http_response);
   }
+
+ protected:
+  void set_fail_translation(bool fail) { fail_translation_.store(fail); }
+
+ private:
+  std::atomic<bool> fail_translation_{false};
 };
 
 IN_PROC_BROWSER_TEST_F(ActorTranslatePageToolBrowserTest,
@@ -145,6 +154,47 @@ IN_PROC_BROWSER_TEST_F(ActorTranslatePageToolBrowserTest,
   actor_task().Act(ToRequestList(request), result.GetCallback());
   ExpectErrorResult(result,
                     mojom::ActionResultCode::kTranslateUnsupportedLanguage);
+}
+
+IN_PROC_BROWSER_TEST_F(ActorTranslatePageToolBrowserTest,
+                       TranslateAlreadyTranslatedToTargetLanguage) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(),
+      embedded_https_test_server().GetURL("example.com", "/empty.html")));
+
+  ActResultFuture first_result;
+  std::unique_ptr<ToolRequest> first_request =
+      MakeTranslatePageRequest(*active_tab(), "fr");
+  actor_task().Act(ToRequestList(first_request), first_result.GetCallback());
+  ExpectOkResult(first_result);
+
+  ChromeTranslateClient* translate_client =
+      ChromeTranslateClient::FromWebContents(web_contents());
+  ASSERT_TRUE(translate_client);
+  ASSERT_TRUE(translate_client->GetLanguageState().IsPageTranslated());
+  ASSERT_EQ("fr", translate_client->GetLanguageState().current_language());
+
+  ActResultFuture second_result;
+  std::unique_ptr<ToolRequest> second_request =
+      MakeTranslatePageRequest(*active_tab(), "fr");
+  actor_task().Act(ToRequestList(second_request), second_result.GetCallback());
+  ExpectOkResult(second_result);
+  EXPECT_EQ("fr", translate_client->GetLanguageState().current_language());
+}
+
+IN_PROC_BROWSER_TEST_F(ActorTranslatePageToolBrowserTest,
+                       TranslateErrorReturnsServiceUnavailable) {
+  set_fail_translation(true);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(),
+      embedded_https_test_server().GetURL("example.com", "/empty.html")));
+
+  ActResultFuture result;
+  std::unique_ptr<ToolRequest> request =
+      MakeTranslatePageRequest(*active_tab(), "fr");
+  actor_task().Act(ToRequestList(request), result.GetCallback());
+  ExpectErrorResult(result,
+                    mojom::ActionResultCode::kTranslateServiceUnavailable);
 }
 
 }  // namespace

@@ -41,7 +41,7 @@ class LoadAndExtractContentTool : public Tool {
 
   // actor::Tool:
   void Validate(DeprecatedToolCallback callback) override;
-  void Invoke(DeprecatedToolCallback callback) override;
+  void Invoke(ToolResultCallback callback) override;
   void Cancel() override;
   void UpdateTaskAfterInvoke(ActorTask& task,
                              ToolResult result,
@@ -80,7 +80,7 @@ class LoadAndExtractContentTool : public Tool {
   mojom::ActionResultCode ToActionResultCode(
       LoadAndExtractContentTool::PerTabResultCode result_code);
 
-  DeprecatedToolCallback invoke_callback_;
+  ToolResultCallback invoke_callback_;
 
   SessionID window_id_;
 

@@ -35,7 +35,7 @@ class TranslatePageTool
   mojom::ActionResultPtr TimeOfUseValidation(
       const optimization_guide::proto::AnnotatedPageContent* last_observation)
       override;
-  void Invoke(DeprecatedToolCallback callback) override;
+  void Invoke(ToolResultCallback callback) override;
   void Cancel() override;
   std::string DebugString() const override;
   std::string JournalEvent() const override;
@@ -52,7 +52,7 @@ class TranslatePageTool
  private:
   ActorSurfaceHandle actor_surface_handle_;
   std::string target_language_;
-  DeprecatedToolCallback invoke_callback_;
+  ToolResultCallback invoke_callback_;
   base::ScopedObservation<
       translate::ContentTranslateDriver,
       translate::ContentTranslateDriver::TranslationObserver>
