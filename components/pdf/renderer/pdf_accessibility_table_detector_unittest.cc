@@ -13,6 +13,7 @@
 #include "base/check.h"
 #include "base/containers/extend.h"
 #include "base/containers/span.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "components/pdf/renderer/pdf_accessibility_metrics.h"
 #include "pdf/accessibility_structs.h"
@@ -514,10 +515,10 @@ TEST(PdfAccessibilityTableDetectorTest, DetectsGridBoundaries) {
   std::vector<RulingLine> ruling_lines =
       CreateGridLines(kThreeCellBoundaries, kThreeCellBoundaries);
 
-  EXPECT_THAT(
-      DetectRulingGrids(ruling_lines),
-      testing::ElementsAre(RulingGrid{.row_boundaries = {0, 30, 60, 90},
-                                      .column_boundaries = {0, 30, 60, 90}}));
+  EXPECT_THAT(DetectRulingGrids(ruling_lines),
+              base::test::ValueIs(testing::ElementsAre(
+                  RulingGrid{.row_boundaries = {0, 30, 60, 90},
+                             .column_boundaries = {0, 30, 60, 90}})));
 }
 
 TEST(PdfAccessibilityTableDetectorTest, DetectsGridWithMoreColumnsThanRows) {
@@ -525,10 +526,10 @@ TEST(PdfAccessibilityTableDetectorTest, DetectsGridWithMoreColumnsThanRows) {
   std::vector<RulingLine> ruling_lines =
       CreateGridLines(kThreeCellBoundaries, kRowBoundaries);
 
-  EXPECT_THAT(
-      DetectRulingGrids(ruling_lines),
-      testing::ElementsAre(RulingGrid{.row_boundaries = {0, 30, 60},
-                                      .column_boundaries = {0, 30, 60, 90}}));
+  EXPECT_THAT(DetectRulingGrids(ruling_lines),
+              base::test::ValueIs(testing::ElementsAre(
+                  RulingGrid{.row_boundaries = {0, 30, 60},
+                             .column_boundaries = {0, 30, 60, 90}})));
 }
 
 TEST(PdfAccessibilityTableDetectorTest, DetectsGridWithMoreRowsThanColumns) {
@@ -536,10 +537,10 @@ TEST(PdfAccessibilityTableDetectorTest, DetectsGridWithMoreRowsThanColumns) {
   std::vector<RulingLine> ruling_lines =
       CreateGridLines(kColumnBoundaries, kThreeCellBoundaries);
 
-  EXPECT_THAT(
-      DetectRulingGrids(ruling_lines),
-      testing::ElementsAre(RulingGrid{.row_boundaries = {0, 30, 60, 90},
-                                      .column_boundaries = {0, 30, 60}}));
+  EXPECT_THAT(DetectRulingGrids(ruling_lines),
+              base::test::ValueIs(testing::ElementsAre(
+                  RulingGrid{.row_boundaries = {0, 30, 60, 90},
+                             .column_boundaries = {0, 30, 60}})));
 }
 
 TEST(PdfAccessibilityTableDetectorTest, MergedCellKeepsAllBoundaries) {
@@ -552,10 +553,10 @@ TEST(PdfAccessibilityTableDetectorTest, MergedCellKeepsAllBoundaries) {
       CreateVLine(30, 60, 90), CreateVLine(60, 0, 90), CreateVLine(90, 0, 90),
   };
 
-  EXPECT_THAT(
-      DetectRulingGrids(ruling_lines),
-      testing::ElementsAre(RulingGrid{.row_boundaries = {0, 30, 60, 90},
-                                      .column_boundaries = {0, 30, 60, 90}}));
+  EXPECT_THAT(DetectRulingGrids(ruling_lines),
+              base::test::ValueIs(testing::ElementsAre(
+                  RulingGrid{.row_boundaries = {0, 30, 60, 90},
+                             .column_boundaries = {0, 30, 60, 90}})));
 }
 
 TEST(PdfAccessibilityTableDetectorTest, RejectsSingleBox) {
@@ -568,12 +569,13 @@ TEST(PdfAccessibilityTableDetectorTest, RejectsSingleBox) {
       CreateVLine(100, 0, 50),
   };
 
-  EXPECT_TRUE(DetectRulingGrids(ruling_lines).empty());
+  EXPECT_THAT(DetectRulingGrids(ruling_lines),
+              base::test::ValueIs(testing::IsEmpty()));
   // A single box isn't a candidate grid, so no outcome is recorded.
   histogram_tester.ExpectTotalCount(kGridTableCandidateOutcomeHistogram, 0);
 }
 
-TEST(PdfAccessibilityTableDetectorTest, RejectsExcessiveLinesGuardrail) {
+TEST(PdfAccessibilityTableDetectorTest, ExceedsHorizontalRulingLineLimit) {
   std::vector<RulingLine> ruling_lines;
   // 1,001 horizontal lines.
   for (int i = 0; i <= 1000; ++i) {
@@ -584,7 +586,32 @@ TEST(PdfAccessibilityTableDetectorTest, RejectsExcessiveLinesGuardrail) {
   ruling_lines.push_back(CreateVLine(50, 0, 1000));
   ruling_lines.push_back(CreateVLine(100, 0, 1000));
 
-  EXPECT_TRUE(DetectRulingGrids(ruling_lines).empty());
+  EXPECT_THAT(DetectRulingGrids(ruling_lines),
+              base::test::ErrorIs(
+                  TableDetectionLimitExceeded::kMaxRulingLinesPerDirection));
+  EXPECT_THAT(DetectGridTables({}, ruling_lines),
+              base::test::ErrorIs(
+                  TableDetectionLimitExceeded::kMaxRulingLinesPerDirection));
+}
+
+TEST(PdfAccessibilityTableDetectorTest, ExceedsVerticalRulingLineLimit) {
+  // 3 horizontal lines.
+  std::vector<RulingLine> ruling_lines = {
+      CreateHLine(0, 0, 1000),
+      CreateHLine(50, 0, 1000),
+      CreateHLine(100, 0, 1000),
+  };
+  // 1,001 vertical lines.
+  for (int i = 0; i <= 1000; ++i) {
+    ruling_lines.push_back(CreateVLine(i, 0, 100));
+  }
+
+  EXPECT_THAT(DetectRulingGrids(ruling_lines),
+              base::test::ErrorIs(
+                  TableDetectionLimitExceeded::kMaxRulingLinesPerDirection));
+  EXPECT_THAT(DetectGridTables({}, ruling_lines),
+              base::test::ErrorIs(
+                  TableDetectionLimitExceeded::kMaxRulingLinesPerDirection));
 }
 
 TEST(PdfAccessibilityTableDetectorTest, ConnectsLinesWithinTolerance) {
@@ -597,8 +624,8 @@ TEST(PdfAccessibilityTableDetectorTest, ConnectsLinesWithinTolerance) {
 
   EXPECT_THAT(
       DetectRulingGrids(ruling_lines),
-      testing::ElementsAre(RulingGrid{.row_boundaries = {0, 30, 60},
-                                      .column_boundaries = {0, 30, 60}}));
+      base::test::ValueIs(testing::ElementsAre(RulingGrid{
+          .row_boundaries = {0, 30, 60}, .column_boundaries = {0, 30, 60}})));
 }
 
 TEST(PdfAccessibilityTableDetectorTest, DoesNotConnectLinesBeyondTolerance) {
@@ -608,7 +635,8 @@ TEST(PdfAccessibilityTableDetectorTest, DoesNotConnectLinesBeyondTolerance) {
       CreateVLine(0, 4, 56), CreateVLine(30, 4, 56), CreateVLine(60, 4, 56),
   };
 
-  EXPECT_TRUE(DetectRulingGrids(ruling_lines).empty());
+  EXPECT_THAT(DetectRulingGrids(ruling_lines),
+              base::test::ValueIs(testing::IsEmpty()));
 }
 
 TEST(PdfAccessibilityTableDetectorTest, MergesNearbyBoundaries) {
@@ -622,8 +650,8 @@ TEST(PdfAccessibilityTableDetectorTest, MergesNearbyBoundaries) {
 
   EXPECT_THAT(
       DetectRulingGrids(ruling_lines),
-      testing::ElementsAre(RulingGrid{.row_boundaries = {0, 30, 60},
-                                      .column_boundaries = {0, 32, 60}}));
+      base::test::ValueIs(testing::ElementsAre(RulingGrid{
+          .row_boundaries = {0, 30, 60}, .column_boundaries = {0, 32, 60}})));
 }
 
 TEST(PdfAccessibilityTableDetectorTest, SeparatesDisconnectedGrids) {
@@ -638,11 +666,11 @@ TEST(PdfAccessibilityTableDetectorTest, SeparatesDisconnectedGrids) {
   };
 
   EXPECT_THAT(DetectRulingGrids(ruling_lines),
-              testing::UnorderedElementsAre(
+              base::test::ValueIs(testing::UnorderedElementsAre(
                   RulingGrid{.row_boundaries = {0, 30, 60},
                              .column_boundaries = {0, 30, 60}},
                   RulingGrid{.row_boundaries = {100, 130, 160},
-                             .column_boundaries = {0, 30, 60}}));
+                             .column_boundaries = {0, 30, 60}})));
 }
 
 TEST(PdfAccessibilityTableDetectorTest, RejectsGridWithOvershootingLines) {
@@ -661,7 +689,8 @@ TEST(PdfAccessibilityTableDetectorTest, RejectsGridWithOvershootingLines) {
   // Horizontal lines come first, so index 4 is the vertical line at x = 30.
   ruling_lines[4] = CreateVLine(30, 0, 95);
 
-  EXPECT_TRUE(DetectRulingGrids(ruling_lines).empty());
+  EXPECT_THAT(DetectRulingGrids(ruling_lines),
+              base::test::ValueIs(testing::IsEmpty()));
   histogram_tester.ExpectUniqueSample(kGridTableCandidateOutcomeHistogram,
                                       TableCandidateOutcome::kOvershootingLines,
                                       1);
@@ -674,8 +703,8 @@ TEST(PdfAccessibilityTableDetectorTest, Grid3x3WithOneRunPerCell) {
   const auto [ruling_lines, text_runs] =
       CreateGridWithRunInEveryCell(kThreeCellBoundaries, kThreeCellBoundaries);
 
-  std::vector<HeuristicTable> tables =
-      DetectGridTables(text_runs, ruling_lines);
+  ASSERT_OK_AND_ASSIGN(std::vector<HeuristicTable> tables,
+                       DetectGridTables(text_runs, ruling_lines));
   ASSERT_EQ(tables.size(), 1u);
   histogram_tester.ExpectUniqueSample(kGridTableCandidateOutcomeHistogram,
                                       TableCandidateOutcome::kAccepted, 1);
@@ -706,8 +735,8 @@ TEST(PdfAccessibilityTableDetectorTest, Grid2x3WithOneRunPerCell) {
   const auto [ruling_lines, text_runs] =
       CreateGridWithRunInEveryCell(kThreeCellBoundaries, kTwoCellBoundaries);
 
-  std::vector<HeuristicTable> tables =
-      DetectGridTables(text_runs, ruling_lines);
+  ASSERT_OK_AND_ASSIGN(std::vector<HeuristicTable> tables,
+                       DetectGridTables(text_runs, ruling_lines));
   ASSERT_EQ(tables.size(), 1u);
 
   const HeuristicTable& table = tables[0];
@@ -736,8 +765,8 @@ TEST(PdfAccessibilityTableDetectorTest, Grid3x2WithOneRunPerCell) {
   const auto [ruling_lines, text_runs] =
       CreateGridWithRunInEveryCell(kTwoCellBoundaries, kThreeCellBoundaries);
 
-  std::vector<HeuristicTable> tables =
-      DetectGridTables(text_runs, ruling_lines);
+  ASSERT_OK_AND_ASSIGN(std::vector<HeuristicTable> tables,
+                       DetectGridTables(text_runs, ruling_lines));
   ASSERT_EQ(tables.size(), 1u);
 
   const HeuristicTable& table = tables[0];
@@ -777,8 +806,8 @@ TEST(PdfAccessibilityTableDetectorTest, CellWithTwoRunsAscendingOrder) {
       CreateTextRun(gfx::RectF(35, 35, 20, 20)),
   };
 
-  std::vector<HeuristicTable> tables =
-      DetectGridTables(text_runs, ruling_lines);
+  ASSERT_OK_AND_ASSIGN(std::vector<HeuristicTable> tables,
+                       DetectGridTables(text_runs, ruling_lines));
   ASSERT_EQ(tables.size(), 1u);
 
   const HeuristicTable& table = tables[0];
@@ -797,7 +826,8 @@ TEST(PdfAccessibilityTableDetectorTest, RejectsGridWithNoText) {
       CreateGridLines(kThreeCellBoundaries, kThreeCellBoundaries);
 
   std::vector<chrome_pdf::AccessibilityTextRunInfo> text_runs;
-  EXPECT_TRUE(DetectGridTables(text_runs, ruling_lines).empty());
+  EXPECT_THAT(DetectGridTables(text_runs, ruling_lines),
+              base::test::ValueIs(testing::IsEmpty()));
   histogram_tester.ExpectUniqueSample(kGridTableCandidateOutcomeHistogram,
                                       TableCandidateOutcome::kEmpty, 1);
 }
@@ -829,7 +859,8 @@ TEST(PdfAccessibilityTableDetectorTest, RejectsGridWithRunsCrossingColumns) {
   text_runs.push_back(CreateTextRun(gfx::RectF(20, 5, 20, 10)));
   text_runs.push_back(CreateTextRun(gfx::RectF(20, 65, 20, 10)));
 
-  EXPECT_TRUE(DetectGridTables(text_runs, ruling_lines).empty());
+  EXPECT_THAT(DetectGridTables(text_runs, ruling_lines),
+              base::test::ValueIs(testing::IsEmpty()));
   histogram_tester.ExpectUniqueSample(
       kGridTableCandidateOutcomeHistogram,
       TableCandidateOutcome::kRunsCrossingColumns, 1);
@@ -847,7 +878,8 @@ TEST(PdfAccessibilityTableDetectorTest,
                    kTwoCellBoundaries, kTwoCellBoundaries, {{1, 0}, {1, 1}},
                    chrome_pdf::AccessibilityTextDirection::kBottomToTop));
 
-  EXPECT_TRUE(DetectGridTables(text_runs, ruling_lines).empty());
+  EXPECT_THAT(DetectGridTables(text_runs, ruling_lines),
+              base::test::ValueIs(testing::IsEmpty()));
   histogram_tester.ExpectUniqueSample(kGridTableCandidateOutcomeHistogram,
                                       TableCandidateOutcome::kVerticalText, 1);
 }
@@ -865,8 +897,8 @@ TEST(PdfAccessibilityTableDetectorTest, AcceptsGridWithRotatedHeaders) {
                         {{1, 0}, {1, 1}, {2, 0}, {2, 1}},
                         chrome_pdf::AccessibilityTextDirection::kLeftToRight));
 
-  std::vector<HeuristicTable> tables =
-      DetectGridTables(text_runs, ruling_lines);
+  ASSERT_OK_AND_ASSIGN(std::vector<HeuristicTable> tables,
+                       DetectGridTables(text_runs, ruling_lines));
   ASSERT_EQ(tables.size(), 1u);
   ASSERT_EQ(tables[0].rows.size(), 3u);
   EXPECT_EQ(tables[0].rows[0].cells.size(), 2u);
@@ -885,8 +917,8 @@ TEST(PdfAccessibilityTableDetectorTest, PrunesEmptyOuterRowsAndColumns) {
       CreateGridWithRunsInCells(kFourCellBoundaries, kFourCellBoundaries,
                                 {{1, 1}, {1, 2}, {2, 1}, {2, 2}});
 
-  std::vector<HeuristicTable> tables =
-      DetectGridTables(text_runs, ruling_lines);
+  ASSERT_OK_AND_ASSIGN(std::vector<HeuristicTable> tables,
+                       DetectGridTables(text_runs, ruling_lines));
   ASSERT_EQ(tables.size(), 1u);
 
   const HeuristicTable& table = tables[0];
@@ -910,8 +942,8 @@ TEST(PdfAccessibilityTableDetectorTest, PrunesToPartlyEmptyNonSquareBlock) {
       CreateGridWithRunsInCells(kFourCellBoundaries, kFourCellBoundaries,
                                 {{1, 0}, {1, 1}, {2, 0}, {3, 1}});
 
-  std::vector<HeuristicTable> tables =
-      DetectGridTables(text_runs, ruling_lines);
+  ASSERT_OK_AND_ASSIGN(std::vector<HeuristicTable> tables,
+                       DetectGridTables(text_runs, ruling_lines));
   ASSERT_EQ(tables.size(), 1u);
 
   const HeuristicTable& table = tables[0];
@@ -940,8 +972,8 @@ TEST(PdfAccessibilityTableDetectorTest, AcceptsGridAtMinPopulatedFraction) {
   const auto [ruling_lines, text_runs] = CreateGridWithRunsInCells(
       kTwoCellBoundaries, kTwoCellBoundaries, {{0, 0}, {1, 1}});
 
-  std::vector<HeuristicTable> tables =
-      DetectGridTables(text_runs, ruling_lines);
+  ASSERT_OK_AND_ASSIGN(std::vector<HeuristicTable> tables,
+                       DetectGridTables(text_runs, ruling_lines));
   ASSERT_EQ(tables.size(), 1u);
   EXPECT_EQ(tables[0].bounds, gfx::RectF(0, 0, 60, 60));
 }
@@ -956,7 +988,8 @@ TEST(PdfAccessibilityTableDetectorTest, RejectsSingleRowAfterPruning) {
   const auto [ruling_lines, text_runs] = CreateGridWithRunsInCells(
       kFiveCellBoundaries, kThreeCellBoundaries, {{1, 2}, {1, 3}});
 
-  EXPECT_TRUE(DetectGridTables(text_runs, ruling_lines).empty());
+  EXPECT_THAT(DetectGridTables(text_runs, ruling_lines),
+              base::test::ValueIs(testing::IsEmpty()));
   histogram_tester.ExpectUniqueSample(
       kGridTableCandidateOutcomeHistogram,
       TableCandidateOutcome::kTooSmallAfterTrimming, 1);
@@ -972,7 +1005,8 @@ TEST(PdfAccessibilityTableDetectorTest, RejectsSingleColumnAfterPruning) {
       CreateGridWithRunsInCells(kThreeCellBoundaries, kFourCellBoundaries,
                                 {{0, 2}, {1, 2}, {2, 2}, {3, 2}});
 
-  EXPECT_TRUE(DetectGridTables(text_runs, ruling_lines).empty());
+  EXPECT_THAT(DetectGridTables(text_runs, ruling_lines),
+              base::test::ValueIs(testing::IsEmpty()));
 }
 
 TEST(PdfAccessibilityTableDetectorTest, RejectsSparselyPopulatedGrid) {
@@ -985,7 +1019,8 @@ TEST(PdfAccessibilityTableDetectorTest, RejectsSparselyPopulatedGrid) {
   const auto [ruling_lines, text_runs] = CreateGridWithRunsInCells(
       kThreeCellBoundaries, kThreeCellBoundaries, {{0, 0}, {2, 2}});
 
-  EXPECT_TRUE(DetectGridTables(text_runs, ruling_lines).empty());
+  EXPECT_THAT(DetectGridTables(text_runs, ruling_lines),
+              base::test::ValueIs(testing::IsEmpty()));
   histogram_tester.ExpectUniqueSample(kGridTableCandidateOutcomeHistogram,
                                       TableCandidateOutcome::kTooSparse, 1);
 }
@@ -1004,7 +1039,8 @@ TEST(PdfAccessibilityTableDetectorTest,
       CreateGridWithRunsInCells(kSixCellBoundaries, kFiveCellBoundaries,
                                 {{1, 2}, {2, 1}, {2, 3}, {3, 3}, {3, 4}});
 
-  EXPECT_TRUE(DetectGridTables(text_runs, ruling_lines).empty());
+  EXPECT_THAT(DetectGridTables(text_runs, ruling_lines),
+              base::test::ValueIs(testing::IsEmpty()));
 }
 
 TEST(PdfAccessibilityTableDetectorTest, TwoSeparateGridsSortedByAnchor) {
@@ -1026,8 +1062,8 @@ TEST(PdfAccessibilityTableDetectorTest, TwoSeparateGridsSortedByAnchor) {
   base::Extend(text_runs,
                CreateRunsInAllCells(kTwoCellBoundaries, kTwoCellBoundaries));
 
-  std::vector<HeuristicTable> tables =
-      DetectGridTables(text_runs, ruling_lines);
+  ASSERT_OK_AND_ASSIGN(std::vector<HeuristicTable> tables,
+                       DetectGridTables(text_runs, ruling_lines));
   ASSERT_EQ(tables.size(), 2u);
 
   EXPECT_EQ(tables[0].anchor_text_run_index, 0u);
@@ -1046,8 +1082,8 @@ TEST(PdfAccessibilityTableDetectorTest, NestedGridWithSameAnchorKeepsOuter) {
                CreateRunsInCells(kOuterGridXs, kOuterGridYs,
                                  {{0, 1}, {0, 2}, {1, 0}, {1, 1}, {1, 2}}));
 
-  std::vector<HeuristicTable> tables =
-      DetectGridTables(text_runs, CreateNestedGridLines());
+  ASSERT_OK_AND_ASSIGN(std::vector<HeuristicTable> tables,
+                       DetectGridTables(text_runs, CreateNestedGridLines()));
   ASSERT_EQ(tables.size(), 1u);
   histogram_tester.ExpectBucketCount(kGridTableCandidateOutcomeHistogram,
                                      TableCandidateOutcome::kAccepted, 1);
@@ -1077,8 +1113,8 @@ TEST(PdfAccessibilityTableDetectorTest, NestedGridWithLaterAnchorKeepsOuter) {
   base::Extend(text_runs, CreateRunsInCells(kOuterGridXs, kOuterGridYs,
                                             {{0, 2}, {1, 0}, {1, 1}, {1, 2}}));
 
-  std::vector<HeuristicTable> tables =
-      DetectGridTables(text_runs, CreateNestedGridLines());
+  ASSERT_OK_AND_ASSIGN(std::vector<HeuristicTable> tables,
+                       DetectGridTables(text_runs, CreateNestedGridLines()));
   ASSERT_EQ(tables.size(), 1u);
   EXPECT_EQ(tables[0].bounds, gfx::RectF(0, 0, 360, 240));
   EXPECT_EQ(tables[0].anchor_text_run_index, 0u);
@@ -1097,9 +1133,10 @@ TEST(PdfAccessibilityTableDetectorTest,
      NestedGridInOtherwiseEmptyGridKeepsNested) {
   // Only the outer grid's top-left cell has text, so the outer grid is pruned
   // to one cell and skipped before overlaps are checked.
-  std::vector<HeuristicTable> tables =
+  ASSERT_OK_AND_ASSIGN(
+      std::vector<HeuristicTable> tables,
       DetectGridTables(CreateRunsInAllCells(kNestedGridXs, kNestedGridYs),
-                       CreateNestedGridLines());
+                       CreateNestedGridLines()));
   ASSERT_EQ(tables.size(), 1u);
   EXPECT_EQ(tables[0].bounds, gfx::RectF(10, 10, 100, 100));
   ASSERT_EQ(tables[0].rows.size(), 4u);
@@ -1117,9 +1154,9 @@ TEST(PdfAccessibilityTableDetectorTest, ExcludedRunInOuterGridKeepsNestedGrid) {
   base::Extend(text_runs, CreateRunsInCells(kOuterGridXs, kOuterGridYs,
                                             {{0, 2}, {1, 0}, {1, 1}, {1, 2}}));
 
-  std::vector<HeuristicTable> tables =
-      DetectGridTables(text_runs, CreateNestedGridLines(),
-                       /*excluded_run_indices=*/{0});
+  ASSERT_OK_AND_ASSIGN(std::vector<HeuristicTable> tables,
+                       DetectGridTables(text_runs, CreateNestedGridLines(),
+                                        /*excluded_run_indices=*/{0}));
   ASSERT_EQ(tables.size(), 1u);
   EXPECT_EQ(tables[0].bounds, gfx::RectF(10, 10, 100, 100));
   EXPECT_EQ(tables[0].anchor_text_run_index, 1u);
@@ -1142,7 +1179,8 @@ TEST(PdfAccessibilityTableDetectorTest, RejectsGridWithRightToLeftRun) {
       CreateRunsInCells(kTwoCellBoundaries, kTwoCellBoundaries, {{1, 1}},
                         chrome_pdf::AccessibilityTextDirection::kRightToLeft));
 
-  EXPECT_TRUE(DetectGridTables(text_runs, ruling_lines).empty());
+  EXPECT_THAT(DetectGridTables(text_runs, ruling_lines),
+              base::test::ValueIs(testing::IsEmpty()));
   histogram_tester.ExpectUniqueSample(kGridTableCandidateOutcomeHistogram,
                                       TableCandidateOutcome::kRightToLeftText,
                                       1);
@@ -1160,7 +1198,8 @@ TEST(PdfAccessibilityTableDetectorTest,
       CreateTextRun(gfx::RectF(5, 100, 20, 20),
                     chrome_pdf::AccessibilityTextDirection::kRightToLeft));
 
-  EXPECT_EQ(DetectGridTables(text_runs, ruling_lines).size(), 1u);
+  EXPECT_THAT(DetectGridTables(text_runs, ruling_lines),
+              base::test::ValueIs(testing::SizeIs(1u)));
 }
 
 TEST(PdfAccessibilityTableDetectorTest, GetTableTextRunIndicesEmpty) {

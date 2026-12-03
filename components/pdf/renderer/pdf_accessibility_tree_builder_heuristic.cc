@@ -35,6 +35,8 @@
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversion_utils.h"
+#include "base/timer/elapsed_timer.h"
+#include "base/types/expected.h"
 #include "base/types/optional_ref.h"
 #include "components/pdf/renderer/pdf_accessibility_metrics.h"
 #include "components/pdf/renderer/pdf_accessibility_table_detector.h"
@@ -2832,6 +2834,11 @@ void RecordTableShapeMetrics(
                                max_cell_length);
 }
 
+void RecordTableDetectionLimitExceeded(TableDetectionLimitExceeded limit) {
+  base::UmaHistogramEnumeration(
+      "Accessibility.PdfHeuristics.TableDetectionLimitExceeded", limit);
+}
+
 // Detects grid tables on the page and collects the text runs in them. Skips
 // tables with a run covered by a link, highlight, or graphic. Returns no
 // tables when heuristic enhancements are disabled or the page has no text.
@@ -2846,16 +2853,38 @@ PageTables ComputePageTables(
       builder.text_runs().empty()) {
     return result;
   }
-  // Leave runs covered by annotations in normal flow so their nodes stay
-  // intact.
-  //
-  // TODO(crbug.com/574033561): Support tables with links, highlights, and form
-  // graphics by building those nodes inside table cells.
-  const base::flat_set<size_t> annotated_run_indices =
-      GetAnnotatedRunIndices(builder.text_runs().size(), builder.links(),
-                             builder.highlights(), graphics);
-  result.tables = DetectGridTables(builder.text_runs(), builder.ruling_lines(),
-                                   annotated_run_indices);
+  base::expected<std::vector<HeuristicTable>, TableDetectionLimitExceeded>
+      tables;
+  {
+    // Only time table detection work in this block, not metric recording.
+    const base::ElapsedTimer timer;
+    // Leave runs covered by annotations in normal flow so their nodes stay
+    // intact.
+    //
+    // TODO(crbug.com/574033561): Support tables with links, highlights, and
+    // form graphics by building those nodes inside table cells.
+    const base::flat_set<size_t> annotated_run_indices =
+        GetAnnotatedRunIndices(builder.text_runs().size(), builder.links(),
+                               builder.highlights(), graphics);
+    tables = DetectGridTables(builder.text_runs(), builder.ruling_lines(),
+                              annotated_run_indices);
+    base::UmaHistogramMicrosecondsTimes(
+        "Accessibility.PdfHeuristics.TableDetectionTime",
+        builder.table_preprocessing_time() + timer.Elapsed());
+  }
+  if (builder.segment_limits_exceeded().per_path) {
+    RecordTableDetectionLimitExceeded(
+        TableDetectionLimitExceeded::kMaxSegmentsPerPath);
+  }
+  if (builder.segment_limits_exceeded().per_page) {
+    RecordTableDetectionLimitExceeded(
+        TableDetectionLimitExceeded::kMaxSegmentsPerPage);
+  }
+  if (tables.has_value()) {
+    result.tables = std::move(*tables);
+  } else {
+    RecordTableDetectionLimitExceeded(tables.error());
+  }
   base::UmaHistogramCounts100("Accessibility.PdfHeuristics.TableCountPerPage",
                               result.tables.size());
   if (result.tables.empty()) {

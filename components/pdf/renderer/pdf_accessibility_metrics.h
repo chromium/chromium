@@ -125,6 +125,27 @@ enum class TableCandidateOutcome {
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:PdfAccessibilityTableCandidateOutcome)
 
+// LINT.IfChange(PdfAccessibilityTableDetectionLimitExceeded)
+// A size limit exceeded on a page of an untagged PDF, which drops possible
+// table borders or grids.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+enum class TableDetectionLimitExceeded {
+  // A path had more than `kMaxSegmentsPerPath` segments (in
+  // pdf/pdfium/pdfium_page.cc), so it was skipped.
+  kMaxSegmentsPerPath = 0,
+  // The page's stroked or filled paths had more than `kMaxSegmentsPerPage`
+  // segments in total, so the rest were skipped.
+  kMaxSegmentsPerPage = 1,
+  // The page had more than `kMaxRulingLinesPerDirection` horizontal or vertical
+  // ruling lines (in pdf_accessibility_table_detector.cc), so no grids were
+  // detected.
+  kMaxRulingLinesPerDirection = 2,
+
+  kMaxValue = kMaxRulingLinesPerDirection,
+};
+// LINT.ThenChange(//tools/metrics/histograms/enums.xml:PdfAccessibilityTableDetectionLimitExceeded)
+
 }  // namespace pdf
 
 #endif  // COMPONENTS_PDF_RENDERER_PDF_ACCESSIBILITY_METRICS_H_

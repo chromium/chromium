@@ -24350,6 +24350,16 @@ Called by update_net_error_codes.py.-->
 
 <!-- LINT.ThenChange(//components/pdf/renderer/pdf_accessibility_metrics.h:PdfAccessibilityTableCandidateOutcome) -->
 
+<!-- LINT.IfChange(PdfAccessibilityTableDetectionLimitExceeded) -->
+
+<enum name="PdfAccessibilityTableDetectionLimitExceeded">
+  <int value="0" label="Max segments per path"/>
+  <int value="1" label="Max segments per page"/>
+  <int value="2" label="Max ruling lines per direction"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/pdf/renderer/pdf_accessibility_metrics.h:PdfAccessibilityTableDetectionLimitExceeded) -->
+
 <enum name="PerformanceMonitor.UsageScenario.LongInterval">
   <int value="1" label="All Tabs Hidden Audio"/>
   <int value="2" label="All Tabs Hidden No Video Capture or Audio"/>

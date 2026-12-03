@@ -40,6 +40,7 @@ void GetAccessibilityInfo(PDFiumEngine* engine,
   page_objects.graphics = page->GetFormGraphicInfo();
   page_objects.line_segments = page->GetLineSegmentInfo();
   page_objects.filled_rects = page->GetFilledRectInfo();
+  page_objects.segment_limits_exceeded = page->GetSegmentLimitsExceeded();
 }
 
 }  // namespace chrome_pdf

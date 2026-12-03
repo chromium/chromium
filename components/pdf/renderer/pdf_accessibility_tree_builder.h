@@ -11,6 +11,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "components/pdf/renderer/pdf_accessibility_table_detector.h"
 #include "components/pdf/renderer/pdf_accessibility_tree.h"
@@ -94,6 +95,16 @@ class PdfAccessibilityTreeBuilder {
     return *graphics_;
   }
   const std::vector<RulingLine>& ruling_lines() const { return ruling_lines_; }
+  // Size limits exceeded while finding the page's line segments and filled
+  // rectangles.
+  const chrome_pdf::AccessibilitySegmentLimitsExceeded&
+  segment_limits_exceeded() const {
+    return segment_limits_exceeded_;
+  }
+  // Time spent finding ruling lines and splitting text runs at them.
+  base::TimeDelta table_preprocessing_time() const {
+    return table_preprocessing_time_;
+  }
   uint32_t page_index() const { return page_index_; }
 
   // Node creation methods used by tree builders.
@@ -135,6 +146,7 @@ class PdfAccessibilityTreeBuilder {
   void NameHeadingsFromContents();
 
   const bool mark_headings_using_heuristic_;
+  const chrome_pdf::AccessibilitySegmentLimitsExceeded segment_limits_exceeded_;
 
   // Each member through `graphics_` may be initialized from the ones before it,
   // so keep them in this order.
@@ -144,6 +156,9 @@ class PdfAccessibilityTreeBuilder {
   // Times heuristic page setup and tree building, from `ruling_lines_` through
   // `NameHeadingsFromContents()`. Unset in structure tree mode.
   const std::optional<base::ElapsedTimer> heuristic_build_timer_;
+  // Starts before `ruling_lines_` to time the work through
+  // `split_page_objects_`.
+  const base::ElapsedTimer table_preprocessing_timer_;
   // Only extracted in heuristic mode, since the structure tree refers to text
   // runs that must not change.
   const std::vector<RulingLine> ruling_lines_;
@@ -157,6 +172,7 @@ class PdfAccessibilityTreeBuilder {
   // other fields are left empty. `links_` through `graphics_` refer to these if
   // set.
   const std::optional<chrome_pdf::AccessibilityPageObjects> split_page_objects_;
+  const base::TimeDelta table_preprocessing_time_;
   const raw_ref<const std::vector<chrome_pdf::AccessibilityTextRunInfo>>
       text_runs_;
   const raw_ref<const std::vector<chrome_pdf::AccessibilityCharInfo>> chars_;

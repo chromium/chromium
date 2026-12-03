@@ -232,6 +232,7 @@ PdfAccessibilityTreeBuilder::PdfAccessibilityTreeBuilder(
         node_id_to_annotation_info,
     std::map<int32_t, PdfAccessibilityTree::ImageInfo>* node_id_to_image_info)
     : mark_headings_using_heuristic_(mark_headings_using_heuristic),
+      segment_limits_exceeded_(page_objects.segment_limits_exceeded),
       // Use structure tree mode if a structure tree exists. Structure tree mode
       // preserves semantic structure from the PDF's tags and inserts any
       // unassociated text runs as additional content. Fall back to heuristic
@@ -248,6 +249,7 @@ PdfAccessibilityTreeBuilder::PdfAccessibilityTreeBuilder(
           split_result_.text_runs.empty() ? text_runs
                                           : split_result_.text_runs)),
       split_page_objects_(GetSplitPageObjects(split_result_, page_objects)),
+      table_preprocessing_time_(table_preprocessing_timer_.Elapsed()),
       text_runs_(text_runs),
       chars_(chars),
       links_(split_page_objects_ ? split_page_objects_->links

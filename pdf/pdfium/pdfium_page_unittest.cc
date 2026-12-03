@@ -149,6 +149,18 @@ void ExpectLineSegmentsNear(base::span<const AccessibilityLineSegment> expected,
   }
 }
 
+// Adds a stroked zigzag path to `page`, made of a starting point and
+// `line_count` lines, so it has `line_count + 1` segments.
+void AddStrokedPath(FPDF_PAGE page, int line_count) {
+  FPDF_PAGEOBJECT path = FPDFPageObj_CreateNewPath(0, 0);
+  for (int i = 1; i <= line_count; ++i) {
+    FPDFPath_LineTo(path, i % 2 == 0 ? 0 : 10, i);
+  }
+  FPDFPageObj_SetStrokeColor(path, 0, 0, 0, 255);
+  FPDFPath_SetDrawMode(path, FPDF_FILLMODE_NONE, /*stroke=*/true);
+  FPDFPage_InsertObject(page, path);
+}
+
 }  // namespace
 
 TEST(PDFiumPageHelperTest, ScopedPageUnloadPreventer) {
@@ -838,6 +850,58 @@ TEST_P(PDFiumPageHeuristicEnhancementsTest, GetFilledRectInfoNoPaths) {
 
   PDFiumPage& page = GetPDFiumPage(*engine, 0);
   EXPECT_TRUE(page.GetFilledRectInfo().empty());
+}
+
+TEST_P(PDFiumPageHeuristicEnhancementsTest, SegmentLimitsNotExceeded) {
+  TestClient client(/*use_skia_renderer=*/false);
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("table_lines.pdf"));
+  ASSERT_TRUE(engine);
+
+  PDFiumPage& page = GetPDFiumPage(*engine, 0);
+  page.GetLineSegmentInfo();
+  page.GetFilledRectInfo();
+  const AccessibilitySegmentLimitsExceeded limits_exceeded =
+      page.GetSegmentLimitsExceeded();
+  EXPECT_FALSE(limits_exceeded.per_path);
+  EXPECT_FALSE(limits_exceeded.per_page);
+}
+
+TEST_P(PDFiumPageHeuristicEnhancementsTest, ExceedsPerPathSegmentLimit) {
+  TestClient client(/*use_skia_renderer=*/false);
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+
+  PDFiumPage& page = GetPDFiumPage(*engine, 0);
+  // 2,001 segments, 1 more than the per-path limit.
+  AddStrokedPath(page.GetPage(), /*line_count=*/2000);
+  EXPECT_TRUE(page.GetLineSegmentInfo().empty());
+  EXPECT_TRUE(page.GetFilledRectInfo().empty());
+  const AccessibilitySegmentLimitsExceeded limits_exceeded =
+      page.GetSegmentLimitsExceeded();
+  EXPECT_EQ(HeuristicEnhancementsEnabled(), limits_exceeded.per_path);
+  EXPECT_FALSE(limits_exceeded.per_page);
+}
+
+TEST_P(PDFiumPageHeuristicEnhancementsTest, ExceedsPerPageSegmentLimit) {
+  TestClient client(/*use_skia_renderer=*/false);
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+
+  PDFiumPage& page = GetPDFiumPage(*engine, 0);
+  // 6 paths of 2,000 segments each, which is within the per-path limit but
+  // 12,000 in total, over the per-page limit.
+  for (int i = 0; i < 6; ++i) {
+    AddStrokedPath(page.GetPage(), /*line_count=*/1999);
+  }
+  page.GetLineSegmentInfo();
+  page.GetFilledRectInfo();
+  const AccessibilitySegmentLimitsExceeded limits_exceeded =
+      page.GetSegmentLimitsExceeded();
+  EXPECT_FALSE(limits_exceeded.per_path);
+  EXPECT_EQ(HeuristicEnhancementsEnabled(), limits_exceeded.per_page);
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

@@ -11484,6 +11484,8 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableFeatureDisabled) {
 
   page_objects_.line_segments = CreateGridLineSegments(
       kGridTableColumnBoundaries, kGridTableRowBoundaries);
+  page_objects_.segment_limits_exceeded.per_path = true;
+  page_objects_.segment_limits_exceeded.per_page = true;
 
   const ui::AXNode* page =
       SetUpUniformHeuristicPage({"Intro", "A1", "B1", "A2", "B2", "Outro"},
@@ -11502,6 +11504,50 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableFeatureDisabled) {
   }
   histogram_tester.ExpectTotalCount(
       "Accessibility.PdfHeuristics.TableCountPerPage", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableDetectionLimitExceeded", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableDetectionTime", 0);
+}
+
+TEST_F(PdfAccessibilityTreeTest, HeuristicTableDetectionLimitExceededAndTime) {
+  base::HistogramTester histogram_tester;
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  page_objects_.segment_limits_exceeded.per_path = true;
+  page_objects_.segment_limits_exceeded.per_page = true;
+  // 1,001 horizontal ruling lines, 1 more than the per-direction limit.
+  for (int i = 0; i <= 1000; ++i) {
+    const float y = static_cast<float>(i) * 10.0f;
+    page_objects_.line_segments.push_back(
+        {gfx::PointF(0.0f, y), gfx::PointF(100.0f, y)});
+  }
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"First", "Second"}, {
+                               gfx::RectF(50.0f, 10.0f, 100.0f, 12.0f),
+                               gfx::RectF(50.0f, 30.0f, 100.0f, 12.0f),
+                           });
+  ASSERT_NE(nullptr, page);
+
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableDetectionLimitExceeded",
+      TableDetectionLimitExceeded::kMaxSegmentsPerPath, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableDetectionLimitExceeded",
+      TableDetectionLimitExceeded::kMaxSegmentsPerPage, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableDetectionLimitExceeded",
+      TableDetectionLimitExceeded::kMaxRulingLinesPerDirection, 1);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableDetectionLimitExceeded", 3);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableDetectionTime", 1);
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.TableCountPerPage", 0, 1);
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableBackToBackTables) {
@@ -12678,6 +12724,28 @@ TEST_F(PdfAccessibilityTreeTest, StructureTree) {
   const ui::AXNode* link_node = page->GetChildAtIndex(6u);
   ASSERT_NE(nullptr, link_node);
   EXPECT_EQ(ax::mojom::Role::kImage, link_node->GetRole());
+}
+
+TEST_F(PdfAccessibilityTreeTest,
+       StructureTreeNoTableDetectionLimitExceededOrTimeMetrics) {
+  base::HistogramTester histogram_tester;
+  SetUpStyleSplittingTestRunsAndChars();
+  page_objects_.segment_limits_exceeded.per_path = true;
+  page_objects_.segment_limits_exceeded.per_page = true;
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {chrome_pdf::features::kPdfTags,
+       ::features::kPdfAccessibilityHeuristicEnhancements},
+      {});
+
+  CreatePdfAccessibilityTree();
+  ASSERT_TRUE(SetUpAccessibilityTreeForStyleSplitting());
+
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableDetectionLimitExceeded", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableDetectionTime", 0);
 }
 
 TEST_F(PdfAccessibilityTreeTest, StructureTreeStyleSplittingEnabled) {

@@ -19,6 +19,7 @@
 #include "base/functional/function_ref.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/types/expected.h"
 #include "components/pdf/renderer/pdf_accessibility_metrics.h"
 #include "components/pdf/renderer/pdf_accessibility_text_utils.h"
 #include "pdf/accessibility_structs.h"
@@ -956,16 +957,21 @@ void RemapTextRunIndices(base::span<const uint32_t> first_split_run_indices,
   }
 }
 
-std::vector<RulingGrid> DetectRulingGrids(
-    base::span<const RulingLine> ruling_lines) {
+base::expected<std::vector<RulingGrid>, TableDetectionLimitExceeded>
+DetectRulingGrids(base::span<const RulingLine> ruling_lines) {
   const base::span<const RulingLine> v_lines = GetVerticalLines(ruling_lines);
   // `GetVerticalLines()` checks that horizontal lines come first.
   const base::span<const RulingLine> h_lines =
       ruling_lines.first(ruling_lines.size() - v_lines.size());
   if (h_lines.size() > kMaxRulingLinesPerDirection ||
-      v_lines.size() > kMaxRulingLinesPerDirection || h_lines.empty() ||
-      v_lines.empty()) {
-    return {};
+      v_lines.size() > kMaxRulingLinesPerDirection) {
+    return base::unexpected(
+        TableDetectionLimitExceeded::kMaxRulingLinesPerDirection);
+  }
+  // A grid needs lines in both directions. Missing lines aren't a size limit,
+  // so they aren't reported as an error.
+  if (h_lines.empty() || v_lines.empty()) {
+    return std::vector<RulingGrid>();
   }
 
   // For each group of connected lines, compute the row and column boundaries.
@@ -998,12 +1004,19 @@ std::vector<RulingGrid> DetectRulingGrids(
   return grids;
 }
 
-std::vector<HeuristicTable> DetectGridTables(
+base::expected<std::vector<HeuristicTable>, TableDetectionLimitExceeded>
+DetectGridTables(
     base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs,
     base::span<const RulingLine> ruling_lines,
     const base::flat_set<size_t>& excluded_run_indices) {
+  const base::expected<std::vector<RulingGrid>, TableDetectionLimitExceeded>
+      grids = DetectRulingGrids(ruling_lines);
+  if (!grids.has_value()) {
+    return base::unexpected(grids.error());
+  }
+
   std::vector<HeuristicTable> tables;
-  for (const RulingGrid& grid : DetectRulingGrids(ruling_lines)) {
+  for (const RulingGrid& grid : *grids) {
     RunIndicesByCell cells = AssignRunsToCells(text_runs, grid);
     const size_t total_assigned_runs = CountAssignedRuns(cells);
     // Skip grids with no text runs (e.g., a drawing).

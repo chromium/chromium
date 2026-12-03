@@ -254,6 +254,15 @@ struct AccessibilityLineSegment {
   gfx::PointF end;
 };
 
+// Which size limits were exceeded while finding a page's line segments and
+// filled rectangles.
+struct AccessibilitySegmentLimitsExceeded {
+  // A path had too many segments, so it was skipped.
+  bool per_path = false;
+  // The page's paths had too many segments in total, so the rest were skipped.
+  bool per_page = false;
+};
+
 struct AccessibilityPageObjects {
   AccessibilityPageObjects();
   AccessibilityPageObjects(const AccessibilityPageObjects& other);
@@ -267,6 +276,8 @@ struct AccessibilityPageObjects {
   // Filled axis-aligned rectangles, in the same pixel coordinates as
   // `AccessibilityTextRunInfo::bounds`.
   std::vector<gfx::RectF> filled_rects;
+  // Limits exceeded while finding `line_segments` and `filled_rects`.
+  AccessibilitySegmentLimitsExceeded segment_limits_exceeded;
 };
 
 struct AccessibilityViewportInfo {

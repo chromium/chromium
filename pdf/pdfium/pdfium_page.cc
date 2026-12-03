@@ -538,11 +538,14 @@ void CheckFormObjectContentsForGraphics(
 // Calls `append` for each visible top-level path object on `page` that is
 // painted with `paint` and has at least `min_segment_count` segments. To avoid
 // freezing on dense artwork, skips paths with too many segments and stops once
-// the page has too many segments in total.
-void ForEachPathObject(FPDF_PAGE page,
-                       PathPaint paint,
-                       int min_segment_count,
-                       base::FunctionRef<void(FPDF_PAGEOBJECT)> append) {
+// the page has too many segments in total. Records each limit exceeded in
+// `segment_limits_exceeded`, leaving the other fields unchanged.
+void ForEachPathObject(
+    FPDF_PAGE page,
+    PathPaint paint,
+    int min_segment_count,
+    base::FunctionRef<void(FPDF_PAGEOBJECT)> append,
+    AccessibilitySegmentLimitsExceeded& segment_limits_exceeded) {
   CHECK(::features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
   const int page_object_count = FPDFPage_CountObjects(page);
   int total_segments = 0;
@@ -578,13 +581,17 @@ void ForEachPathObject(FPDF_PAGE page,
     }
 
     const int segment_count = FPDFPath_CountSegments(page_object);
-    if (segment_count < min_segment_count ||
-        segment_count > kMaxSegmentsPerPath) {
+    if (segment_count < min_segment_count) {
+      continue;
+    }
+    if (segment_count > kMaxSegmentsPerPath) {
+      segment_limits_exceeded.per_path = true;
       continue;
     }
 
     total_segments += segment_count;
     if (total_segments > kMaxSegmentsPerPage) {
+      segment_limits_exceeded.per_page = true;
       break;
     }
 
@@ -1402,7 +1409,7 @@ std::vector<AccessibilityLineSegment> PDFiumPage::GetLineSegmentInfo() {
       !available_) {
     return {};
   }
-  if (!line_segments_) {
+  if (!line_segments_.has_value()) {
     line_segments_ = CalculateLineSegments();
   }
   return *line_segments_;
@@ -1413,10 +1420,21 @@ std::vector<gfx::RectF> PDFiumPage::GetFilledRectInfo() {
       !available_) {
     return {};
   }
-  if (!filled_rects_) {
+  if (!filled_rects_.has_value()) {
     filled_rects_ = CalculateFilledRects();
   }
   return *filled_rects_;
+}
+
+AccessibilitySegmentLimitsExceeded PDFiumPage::GetSegmentLimitsExceeded()
+    const {
+  if (!::features::IsPdfAccessibilityHeuristicEnhancementsEnabled() ||
+      !available_) {
+    return {};
+  }
+  CHECK(line_segments_.has_value());
+  CHECK(filled_rects_.has_value());
+  return segment_limits_exceeded_;
 }
 
 PDFiumPage::Area PDFiumPage::GetLinkTargetAtIndex(int link_index,
@@ -2207,11 +2225,13 @@ std::vector<AccessibilityLineSegment> PDFiumPage::CalculateLineSegments() {
     return line_segments;
   }
   // A line segment needs a start and an end point.
-  ForEachPathObject(GetPage(), PathPaint::kStroke, /*min_segment_count=*/2,
-                    [&](FPDF_PAGEOBJECT path) {
-                      AppendLineSegmentsFromPath(*page_to_pixel_transform_,
-                                                 path, line_segments);
-                    });
+  ForEachPathObject(
+      GetPage(), PathPaint::kStroke, /*min_segment_count=*/2,
+      [&](FPDF_PAGEOBJECT path) {
+        AppendLineSegmentsFromPath(*page_to_pixel_transform_, path,
+                                   line_segments);
+      },
+      segment_limits_exceeded_);
   return line_segments;
 }
 
@@ -2225,11 +2245,13 @@ std::vector<gfx::RectF> PDFiumPage::CalculateFilledRects() {
     return filled_rects;
   }
   // A rectangle needs at least 4 corners.
-  ForEachPathObject(GetPage(), PathPaint::kFillOnly, /*min_segment_count=*/4,
-                    [&](FPDF_PAGEOBJECT path) {
-                      AppendFilledRectsFromPath(*page_to_pixel_transform_, path,
-                                                filled_rects);
-                    });
+  ForEachPathObject(
+      GetPage(), PathPaint::kFillOnly, /*min_segment_count=*/4,
+      [&](FPDF_PAGEOBJECT path) {
+        AppendFilledRectsFromPath(*page_to_pixel_transform_, path,
+                                  filled_rects);
+      },
+      segment_limits_exceeded_);
   return filled_rects;
 }
 

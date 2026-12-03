@@ -18,6 +18,7 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "pdf/accessibility_structs.h"
 #include "pdf/page_orientation.h"
 #include "pdf/ui/thumbnail.h"
 #include "services/screen_ai/buildflags/buildflags.h"
@@ -43,14 +44,6 @@ namespace chrome_pdf {
 
 class PDFiumEngine;
 class PdfRect;
-struct AccessibilityCharInfo;
-struct AccessibilityFormGraphicInfo;
-struct AccessibilityHighlightInfo;
-struct AccessibilityImageInfo;
-struct AccessibilityLineSegment;
-struct AccessibilityLinkInfo;
-struct AccessibilityStructureElement;
-struct AccessibilityTextRunInfo;
 
 // Wrapper around a page from the document.
 class PDFiumPage {
@@ -192,6 +185,11 @@ class PDFiumPage {
   // top-level fill-only path objects, such as table borders drawn as thin
   // filled rectangles, in the same pixel coordinates as text runs.
   std::vector<gfx::RectF> GetFilledRectInfo();
+
+  // Returns the size limits exceeded while finding the page's line segments and
+  // filled rectangles. Callers must call `GetLineSegmentInfo()` and
+  // `GetFilledRectInfo()` first.
+  AccessibilitySegmentLimitsExceeded GetSegmentLimitsExceeded() const;
 
   enum Area {
     NONSELECTABLE_AREA,
@@ -504,6 +502,7 @@ class PDFiumPage {
   std::optional<std::vector<AccessibilityLineSegment>> line_segments_;
   // Null until calculated, since a page may have no filled rectangles.
   std::optional<std::vector<gfx::RectF>> filled_rects_;
+  AccessibilitySegmentLimitsExceeded segment_limits_exceeded_;
   // Maps page coordinates to pixels without rounding to whole points. Null
   // until calculated, or if the page can't provide it.
   std::optional<gfx::Transform> page_to_pixel_transform_;
