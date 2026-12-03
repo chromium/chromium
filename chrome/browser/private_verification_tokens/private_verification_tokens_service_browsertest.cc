@@ -27,6 +27,7 @@
 #include "chrome/test/base/platform_browser_test.h"
 #include "chrome/test/base/search_test_utils.h"
 #include "components/private_verification_tokens/common/athm_ffi/athm_ffi.h"
+#include "components/private_verification_tokens/common/private_verification_tokens_features.h"
 #include "components/private_verification_tokens/common/private_verification_tokens_issuer_config.h"
 #include "components/private_verification_tokens/common/private_verification_tokens_test_util.h"
 #include "components/search_engines/template_url.h"
@@ -155,10 +156,8 @@ class PrivateVerificationTokensEndToEndBrowserTest
     : public PlatformBrowserTest {
  public:
   PrivateVerificationTokensEndToEndBrowserTest()
-      : https_server_(net::EmbeddedTestServer::TYPE_HTTPS) {
-    scoped_feature_list_.InitAndEnableFeature(
-        net::features::kEnablePrivateVerificationTokens);
-  }
+      : PrivateVerificationTokensEndToEndBrowserTest(
+            /*init_default_features=*/true) {}
 
   void SetUpOnMainThread() override {
     PlatformBrowserTest::SetUpOnMainThread();
@@ -169,6 +168,10 @@ class PrivateVerificationTokensEndToEndBrowserTest
         base::Unretained(this)));
     ASSERT_TRUE(https_server_.Start());
 
+    ConfigureDefaultSearchEngine();
+  }
+
+  void ConfigureDefaultSearchEngine() {
     // Configure default search engine to match the test issuer origin.
     TemplateURLService* template_url_service =
         TemplateURLServiceFactory::GetForProfile(GetProfile());
@@ -241,6 +244,40 @@ class PrivateVerificationTokensEndToEndBrowserTest
       return response;
     }
 
+    if (request.relative_url == "/v1:proxyRequest") {
+      proxy_issuance_count_++;
+      last_proxy_cookie_header_sent_ =
+          request.headers.contains(net::HttpRequestHeaders::kCookie);
+      auto host_it = request.headers.find("X-Goog-PVT-Issuer-Host");
+      if (host_it != request.headers.end()) {
+        last_proxy_issuer_host_ = host_it->second;
+      }
+      auto path_it = request.headers.find("X-Goog-PVT-Issuer-Path");
+      if (path_it != request.headers.end()) {
+        last_proxy_issuer_path_ = path_it->second;
+      }
+      auto content_type_it =
+          request.headers.find(net::HttpRequestHeaders::kContentType);
+      if (content_type_it != request.headers.end()) {
+        last_issuance_request_content_type_ = content_type_it->second;
+      }
+      auto accept_it = request.headers.find(net::HttpRequestHeaders::kAccept);
+      if (accept_it != request.headers.end()) {
+        last_issuance_request_accept_ = accept_it->second;
+      }
+      auto batch_response = test_issuer_->issue_batch_from_bytes(
+          rs::SliceRef<const uint8_t>(base::as_byte_span(request.content)),
+          /*hidden_metadata=*/0);
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      if (batch_response.has_value()) {
+        response->set_content(
+            std::string(batch_response->begin(), batch_response->end()));
+      }
+      response->set_content_type("application/private-token-response");
+      return response;
+    }
+
     auto response = std::make_unique<net::test_server::BasicHttpResponse>();
     response->set_code(net::HTTP_OK);
     response->set_content("<html><body>Home</body></html>");
@@ -271,17 +308,30 @@ class PrivateVerificationTokensEndToEndBrowserTest
   }
 
  protected:
+  explicit PrivateVerificationTokensEndToEndBrowserTest(
+      bool init_default_features)
+      : https_server_(net::EmbeddedTestServer::TYPE_HTTPS) {
+    if (init_default_features) {
+      scoped_feature_list_.InitAndEnableFeature(
+          net::features::kEnablePrivateVerificationTokens);
+    }
+  }
+
   int issuance_count_ = 0;
+  int proxy_issuance_count_ = 0;
   int redemption_count_ = 0;
+  bool last_proxy_cookie_header_sent_ = false;
+  std::optional<std::string> last_proxy_issuer_host_;
+  std::optional<std::string> last_proxy_issuer_path_;
   std::optional<std::string> last_redeemed_token_header_;
   std::optional<uint8_t> last_recovered_metadata_;
   std::optional<std::string> last_issuance_request_content_type_;
   std::optional<std::string> last_issuance_request_accept_;
   std::optional<private_verification_tokens::PrivacyPassAthmIssuer>
       test_issuer_ = CreateTestIssuer(/*num_buckets=*/2, "test-deployment");
+  base::test::ScopedFeatureList scoped_feature_list_;
 
  private:
-  base::test::ScopedFeatureList scoped_feature_list_;
   net::EmbeddedTestServer https_server_;
 };
 
@@ -509,6 +559,192 @@ IN_PROC_BROWSER_TEST_F(PrivateVerificationTokensEndToEndBrowserTest,
   // ...but the token fundamentally still exists in the database and is
   // available when queried globally (e.g. for a non-incognito profile context).
   EXPECT_TRUE(service->GetTokenForRedemption(redeemer_origin).has_value());
+}
+
+class PrivateVerificationTokensProxyEndToEndBrowserTest
+    : public PrivateVerificationTokensEndToEndBrowserTest {
+ public:
+  PrivateVerificationTokensProxyEndToEndBrowserTest()
+      : PrivateVerificationTokensEndToEndBrowserTest(
+            /*init_default_features=*/false) {}
+
+  void SetUp() override {
+    https_server().SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+    https_server().RegisterRequestHandler(base::BindRepeating(
+        &PrivateVerificationTokensEndToEndBrowserTest::HandleRequest,
+        base::Unretained(this)));
+    ASSERT_TRUE(https_server().InitializeAndListen());
+
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        net::features::kEnablePrivateVerificationTokens,
+        {{private_verification_tokens::kPrivateVerificationTokensUseProxy.name,
+          "true"},
+         {private_verification_tokens::kPrivateVerificationTokensProxyUrl.name,
+          https_server().GetURL("proxy.b.test", "/v1:proxyRequest").spec()}});
+
+    PlatformBrowserTest::SetUp();
+  }
+
+  void SetUpOnMainThread() override {
+    PlatformBrowserTest::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
+    https_server().StartAcceptingConnections();
+    ConfigureDefaultSearchEngine();
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(PrivateVerificationTokensProxyEndToEndBrowserTest,
+                       IssuanceViaProxyAndIncognitoRedemption) {
+  auto* service =
+      PrivateVerificationTokensServiceFactory::GetForProfile(GetProfile());
+  ASSERT_TRUE(service);
+
+  WaitForInitialization(service);
+
+  // Set a cookie on the proxy host to verify that proxied token issuance
+  // requests omit credentials (CredentialsMode::kOmit).
+  ASSERT_TRUE(content::SetCookie(GetProfile(),
+                                 https_server().GetURL("proxy.b.test", "/"),
+                                 "session=secret; SameSite=None; Secure"));
+
+  const GURL issuer_url = https_server().GetURL("issuer.a.test", "/issue");
+  const GURL redemption_url =
+      https_server().GetURL("redeemer.a.test", "/some/dummy/path");
+  const GURL issuer_home_url = https_server().GetURL("issuer.a.test", "/home");
+
+  const url::Origin issuer_origin = url::Origin::Create(issuer_url);
+  const url::Origin redeemer_origin = url::Origin::Create(redemption_url);
+
+  const std::string encoded_public_key =
+      base::Base64Encode(test_issuer_->public_key_bytes());
+  const std::string encoded_public_key_proof =
+      base::Base64Encode(test_issuer_->public_key_proof_bytes());
+  const std::string json_str = base::StringPrintf(
+      R"({
+    "issuers": [
+      {
+        "issuerRequestUrl": "%s",
+        "version": 1,
+        "publicKey": "%s",
+        "publicKeyProof": "%s",
+        "batchSize": 2,
+        "expiration": "2147483647",
+        "redeemers": ["%s"],
+        "deploymentId": "test-deployment"
+      }
+    ]
+  })",
+      issuer_url.spec().c_str(), encoded_public_key.c_str(),
+      encoded_public_key_proof.c_str(), redeemer_origin.Serialize().c_str());
+
+  auto config =
+      private_verification_tokens::PrivateVerificationTokensIssuerConfig::
+          Create(base::test::ParseJsonDict(json_str));
+  ASSERT_TRUE(config);
+
+  class StoredWaiter : public PrivateVerificationTokensService::Observer {
+   public:
+    explicit StoredWaiter(base::OnceClosure callback)
+        : callback_(std::move(callback)) {}
+    void OnTokensStored() override {
+      if (callback_) {
+        std::move(callback_).Run();
+      }
+    }
+
+   private:
+    base::OnceClosure callback_;
+  };
+
+  // 1. Startup Proxy Prefetch Phase: Setting the issuer config on the
+  // initialized service automatically prefetches proxied tokens without
+  // navigating.
+  {
+    base::test::TestFuture<void> tokens_stored_future;
+    StoredWaiter stored_waiter(tokens_stored_future.GetCallback());
+    base::ScopedObservation<PrivateVerificationTokensService,
+                            PrivateVerificationTokensService::Observer>
+        observation(&stored_waiter);
+    observation.Observe(service);
+
+    service->SetIssuerConfig(config);
+    EXPECT_TRUE(tokens_stored_future.Wait());
+  }
+
+  EXPECT_EQ(issuance_count_, 0);
+  EXPECT_EQ(proxy_issuance_count_, 1);
+  EXPECT_FALSE(last_proxy_cookie_header_sent_);
+  EXPECT_EQ(last_proxy_issuer_host_, "issuer.a.test");
+  EXPECT_EQ(last_proxy_issuer_path_, "/issue");
+  EXPECT_EQ(last_issuance_request_content_type_,
+            "application/private-token-request");
+  EXPECT_EQ(last_issuance_request_accept_,
+            "application/private-token-response");
+
+  // Verify stored tokens are marked as proxied.
+  {
+    base::test::TestFuture<
+        std::vector<private_verification_tokens::TokenWithId>>
+        all_tokens_future;
+    service->GetAllTokens(all_tokens_future.GetCallback());
+    auto all_tokens = all_tokens_future.Take();
+    ASSERT_EQ(all_tokens.size(), 2u);
+    for (const auto& token_with_id : all_tokens) {
+      EXPECT_EQ(token_with_id.token.issuer(), issuer_origin);
+      EXPECT_TRUE(token_with_id.token.is_proxied());
+    }
+  }
+
+  // 2. Redemption Phase: Open Incognito WebContents and navigate to
+  // redemption_url to redeem a prefetched proxied token.
+  Profile* incognito_profile =
+      GetProfile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ASSERT_TRUE(incognito_profile);
+
+  std::unique_ptr<content::WebContents> incognito_web_contents =
+      content::WebContents::Create(
+          content::WebContents::CreateParams(incognito_profile));
+  ASSERT_TRUE(incognito_web_contents);
+
+  ASSERT_TRUE(
+      content::NavigateToURL(incognito_web_contents.get(), redemption_url));
+
+  EXPECT_EQ(redemption_count_, 1);
+  ASSERT_TRUE(last_redeemed_token_header_.has_value());
+  EXPECT_TRUE(last_recovered_metadata_.has_value());
+  EXPECT_EQ(last_recovered_metadata_.value(), 0);
+
+  // 3. Direct Issuance Phase: Navigate the regular browser to issuer_home_url.
+  // Because unproxied token count is 0, Chrome sends a direct unproxied
+  // issuance request and replaces the remaining proxied token.
+  {
+    base::test::TestFuture<void> tokens_stored_future;
+    StoredWaiter stored_waiter(tokens_stored_future.GetCallback());
+    base::ScopedObservation<PrivateVerificationTokensService,
+                            PrivateVerificationTokensService::Observer>
+        observation(&stored_waiter);
+    observation.Observe(service);
+
+    ASSERT_TRUE(content::NavigateToURL(
+        chrome_test_utils::GetActiveWebContents(this), issuer_home_url));
+    EXPECT_TRUE(tokens_stored_future.Wait());
+  }
+
+  EXPECT_EQ(issuance_count_, 1);
+  EXPECT_EQ(proxy_issuance_count_, 1);
+
+  {
+    base::test::TestFuture<
+        std::vector<private_verification_tokens::TokenWithId>>
+        all_tokens_future;
+    service->GetAllTokens(all_tokens_future.GetCallback());
+    auto all_tokens = all_tokens_future.Take();
+    ASSERT_EQ(all_tokens.size(), 2u);
+    for (const auto& token_with_id : all_tokens) {
+      EXPECT_EQ(token_with_id.token.issuer(), issuer_origin);
+      EXPECT_FALSE(token_with_id.token.is_proxied());
+    }
+  }
 }
 
 }  // namespace

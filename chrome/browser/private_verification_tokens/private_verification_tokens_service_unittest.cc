@@ -32,6 +32,7 @@
 #include "components/private_verification_tokens/common/athm_ffi/athm_ffi.h"
 #include "components/private_verification_tokens/common/privacy_pass_athm_batch_request.h"
 #include "components/private_verification_tokens/common/private_verification_tokens_database.h"
+#include "components/private_verification_tokens/common/private_verification_tokens_features.h"
 #include "components/private_verification_tokens/common/private_verification_tokens_issuer_config.h"
 #include "components/private_verification_tokens/common/private_verification_tokens_metrics.h"
 #include "components/private_verification_tokens/common/private_verification_tokens_parameters.h"
@@ -43,6 +44,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "net/base/features.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -82,7 +84,8 @@ class PrivateVerificationTokensServiceTest : public testing::Test {
     service_ = PrivateVerificationTokensService::Create(
         temp_dir_.GetPath(),
         HostContentSettingsMapFactory::GetForProfile(&profile_),
-        template_url_service_test_util_->model());
+        template_url_service_test_util_->model(),
+        test_url_loader_factory_.GetSafeWeakWrapper());
     ASSERT_TRUE(service_);
   }
 
@@ -121,8 +124,14 @@ class PrivateVerificationTokensServiceTest : public testing::Test {
 
   PrivateVerificationTokensService* service() { return service_.get(); }
   TestingProfile* profile() { return &profile_; }
+  TemplateURLService* template_url_service() {
+    return template_url_service_test_util_->model();
+  }
   content::BrowserTaskEnvironment& task_environment() {
     return task_environment_;
+  }
+  network::TestURLLoaderFactory& test_url_loader_factory() {
+    return test_url_loader_factory_;
   }
   const base::FilePath& temp_dir_path() const { return temp_dir_.GetPath(); }
   const base::FilePath& db_path() const { return db_path_; }
@@ -170,22 +179,24 @@ class PrivateVerificationTokensServiceTest : public testing::Test {
     EXPECT_TRUE(init_future.Wait());
   }
 
-  void WaitForTokensStored(PrivateVerificationTokensService* target_service) {
+  void WaitForTokensStored(PrivateVerificationTokensService* target_service,
+                           int expected_count = 1) {
     base::test::TestFuture<void> future;
     class Waiter : public PrivateVerificationTokensService::Observer {
      public:
-      explicit Waiter(base::OnceClosure callback)
-          : callback_(std::move(callback)) {}
+      Waiter(int expected_count, base::OnceClosure callback)
+          : remaining_(expected_count), callback_(std::move(callback)) {}
       void OnTokensStored() override {
-        if (callback_) {
+        if (--remaining_ <= 0 && callback_) {
           std::move(callback_).Run();
         }
       }
 
      private:
+      int remaining_;
       base::OnceClosure callback_;
     };
-    Waiter waiter(future.GetCallback());
+    Waiter waiter(expected_count, future.GetCallback());
     base::ScopedObservation<PrivateVerificationTokensService,
                             PrivateVerificationTokensService::Observer>
         observation(&waiter);
@@ -331,6 +342,7 @@ class PrivateVerificationTokensServiceTest : public testing::Test {
   TestingProfile profile_;
   std::unique_ptr<TemplateURLServiceFactoryTestUtil>
       template_url_service_test_util_;
+  network::TestURLLoaderFactory test_url_loader_factory_;
   std::unique_ptr<PrivateVerificationTokensService> service_;
 };
 
@@ -937,6 +949,479 @@ TEST_F(PrivateVerificationTokensServiceEmptyDatabaseTest,
   auto issuers = future.Take();
   EXPECT_THAT(issuers,
               testing::ElementsAre(url::Origin::Create(GURL("https://c.net"))));
+}
+
+TEST_F(PrivateVerificationTokensServiceTest,
+       StartupProxyFetch_PrefetchesProxiedTokensForEmptyIssuersOnly) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      net::features::kEnablePrivateVerificationTokens,
+      {{private_verification_tokens::kPrivateVerificationTokensUseProxy.name,
+        "true"}});
+
+  WaitForInitialization(service());
+
+  std::vector<std::pair<std::string, std::string>> proxied_requests;
+  test_url_loader_factory().SetInterceptor(
+      base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
+        EXPECT_EQ(request.url,
+                  GURL("https://pvtproxy.googleapis.com/v1:proxyRequest"));
+        EXPECT_EQ(request.credentials_mode,
+                  network::mojom::CredentialsMode::kOmit);
+        std::optional<std::string> host =
+            request.headers.GetHeader("X-Goog-PVT-Issuer-Host");
+        std::optional<std::string> path =
+            request.headers.GetHeader("X-Goog-PVT-Issuer-Path");
+        ASSERT_TRUE(host.has_value());
+        ASSERT_TRUE(path.has_value());
+        proxied_requests.emplace_back(*host, *path);
+
+        std::string request_body;
+        if (request.request_body) {
+          for (const auto& element : *request.request_body->elements()) {
+            if (element.type() == network::DataElement::Tag::kBytes) {
+              const auto& bytes =
+                  element.As<network::DataElementBytes>().bytes();
+              request_body.append(bytes.begin(), bytes.end());
+            }
+          }
+        }
+
+        auto response = test_issuer().issue_batch_from_bytes(
+            rs::SliceRef<const uint8_t>(base::as_byte_span(request_body)),
+            /*hidden_metadata=*/0);
+        ASSERT_TRUE(response.has_value());
+        test_url_loader_factory().AddResponse(
+            request.url.spec(),
+            std::string(response->begin(), response->end()));
+      }));
+
+  // In PrivateVerificationTokensServiceTest, a.com is the default DSE and
+  // already has 1 token in the database, so no proxy prefetch is triggered.
+  SetTestIssuerConfig(service());
+  EXPECT_TRUE(proxied_requests.empty());
+
+  // Switch DSE to c.net, which has 0 tokens in the database.
+  SetDSEOrigin("https://c.net");
+  SetTestIssuerConfig(service());
+  WaitForTokensStored(service(), /*expected_count=*/1);
+
+  EXPECT_THAT(proxied_requests,
+              testing::ElementsAre(std::make_pair(
+                  std::string("c.net"), std::string("/some/issue/path"))));
+
+  base::test::TestFuture<std::vector<private_verification_tokens::TokenWithId>>
+      all_tokens_future;
+  service()->GetAllTokens(all_tokens_future.GetCallback());
+  auto all_tokens = all_tokens_future.Take();
+
+  const url::Origin a_origin = url::Origin::Create(GURL("https://a.com"));
+  const url::Origin b_origin = url::Origin::Create(GURL("https://b.org"));
+  const url::Origin c_origin = url::Origin::Create(GURL("https://c.net"));
+  const url::Origin d_origin = url::Origin::Create(GURL("https://d.com"));
+
+  size_t c_count = 0;
+  size_t d_count = 0;
+  for (const auto& token_with_id : all_tokens) {
+    if (token_with_id.token.issuer() == a_origin ||
+        token_with_id.token.issuer() == b_origin) {
+      EXPECT_FALSE(token_with_id.token.is_proxied());
+    } else if (token_with_id.token.issuer() == c_origin) {
+      EXPECT_TRUE(token_with_id.token.is_proxied());
+      c_count++;
+    } else if (token_with_id.token.issuer() == d_origin) {
+      d_count++;
+    }
+  }
+  EXPECT_EQ(c_count, 2u);
+  EXPECT_EQ(d_count, 0u);
+}
+
+TEST_F(PrivateVerificationTokensServiceTest,
+       StartupProxyFetch_CustomProxyUrl_AndInvalidProxyUrl) {
+  WaitForInitialization(service());
+  SetDSEOrigin("https://c.net");
+
+  // 1. Invalid proxy URL should fail fetcher initialization for the empty DSE
+  // issuer (c.net).
+  {
+    base::HistogramTester histogram_tester;
+    base::test::ScopedFeatureList invalid_url_feature_list;
+    invalid_url_feature_list.InitAndEnableFeatureWithParameters(
+        net::features::kEnablePrivateVerificationTokens,
+        {{private_verification_tokens::kPrivateVerificationTokensUseProxy.name,
+          "true"},
+         {private_verification_tokens::kPrivateVerificationTokensProxyUrl.name,
+          "invalid-proxy-url"}});
+
+    SetTestIssuerConfig(service());
+
+    EXPECT_EQ(test_url_loader_factory().NumPending(), 0);
+    histogram_tester.ExpectUniqueSample(
+        private_verification_tokens::kFetchSetupResultHistogram,
+        private_verification_tokens::PrivateVerificationTokensFetchSetupResult::
+            kFetcherInitFailed,
+        1);
+  }
+
+  // 2. Valid custom proxy URL should send proxied requests to the custom URL.
+  const std::string kCustomProxyUrl =
+      "https://staging-pvtproxy.sandbox.googleapis.com/v1:proxyRequest";
+  base::test::ScopedFeatureList custom_url_feature_list;
+  custom_url_feature_list.InitAndEnableFeatureWithParameters(
+      net::features::kEnablePrivateVerificationTokens,
+      {{private_verification_tokens::kPrivateVerificationTokensUseProxy.name,
+        "true"},
+       {private_verification_tokens::kPrivateVerificationTokensProxyUrl.name,
+        kCustomProxyUrl}});
+
+  test_url_loader_factory().SetInterceptor(
+      base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
+        EXPECT_EQ(request.url, GURL(kCustomProxyUrl));
+        EXPECT_EQ(request.credentials_mode,
+                  network::mojom::CredentialsMode::kOmit);
+
+        std::string request_body;
+        if (request.request_body) {
+          for (const auto& element : *request.request_body->elements()) {
+            if (element.type() == network::DataElement::Tag::kBytes) {
+              const auto& bytes =
+                  element.As<network::DataElementBytes>().bytes();
+              request_body.append(bytes.begin(), bytes.end());
+            }
+          }
+        }
+
+        auto response = test_issuer().issue_batch_from_bytes(
+            rs::SliceRef<const uint8_t>(base::as_byte_span(request_body)),
+            /*hidden_metadata=*/0);
+        ASSERT_TRUE(response.has_value());
+        test_url_loader_factory().AddResponse(
+            request.url.spec(),
+            std::string(response->begin(), response->end()));
+      }));
+
+  SetTestIssuerConfig(service());
+  WaitForTokensStored(service(), /*expected_count=*/1);
+
+  base::test::TestFuture<std::vector<url::Origin>> future;
+  service()->GetTokenIssuers(future.GetCallback());
+  auto issuers = future.Take();
+  EXPECT_THAT(issuers, testing::UnorderedElementsAre(
+                           url::Origin::Create(GURL("https://a.com")),
+                           url::Origin::Create(GURL("https://b.org")),
+                           url::Origin::Create(GURL("https://c.net"))));
+}
+
+TEST_F(
+    PrivateVerificationTokensServiceTest,
+    MaybeFetchTokens_WithOnlyProxiedTokens_FetchesUnproxiedTokensDirectlyAndReplacesProxied) {
+  WaitForInitialization(service());
+  SetDSEOrigin("https://c.net");
+  SetTestIssuerConfig(service());
+
+  // Store 2 proxied tokens for c.net (matching batch_size = 2, so total token
+  // count is 2 > batch_size / 2, but unproxied token count is 0).
+  const url::Origin c_origin = url::Origin::Create(GURL("https://c.net"));
+  const auto expiration = base::Time::Now() + base::Hours(2);
+  std::vector<private_verification_tokens::PrivateVerificationTokensToken>
+      proxied_tokens = {
+          private_verification_tokens::PrivateVerificationTokensToken(
+              c_origin, std::vector<uint8_t>{10, 11}, 1, expiration, 1,
+              base::Time::Now(), /*is_proxied=*/true),
+          private_verification_tokens::PrivateVerificationTokensToken(
+              c_origin, std::vector<uint8_t>{12, 13}, 1, expiration, 1,
+              base::Time::Now(), /*is_proxied=*/true),
+      };
+  base::test::TestFuture<void> store_future;
+  service()->StoreTokens(std::move(proxied_tokens), store_future.GetCallback());
+  EXPECT_TRUE(store_future.Wait());
+
+  network::TestURLLoaderFactory direct_loader_factory;
+  direct_loader_factory.SetInterceptor(
+      base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
+        EXPECT_EQ(request.url, GURL("https://c.net/some/issue/path"));
+        EXPECT_EQ(request.credentials_mode,
+                  network::mojom::CredentialsMode::kInclude);
+        EXPECT_FALSE(request.headers.HasHeader("X-Goog-PVT-Issuer-Host"));
+        EXPECT_FALSE(request.headers.HasHeader("X-Goog-PVT-Issuer-Path"));
+
+        std::string request_body;
+        if (request.request_body) {
+          for (const auto& element : *request.request_body->elements()) {
+            if (element.type() == network::DataElement::Tag::kBytes) {
+              const auto& bytes =
+                  element.As<network::DataElementBytes>().bytes();
+              request_body.append(bytes.begin(), bytes.end());
+            }
+          }
+        }
+
+        auto response = test_issuer().issue_batch_from_bytes(
+            rs::SliceRef<const uint8_t>(base::as_byte_span(request_body)),
+            /*hidden_metadata=*/0);
+        ASSERT_TRUE(response.has_value());
+        direct_loader_factory.AddResponse(
+            request.url.spec(),
+            std::string(response->begin(), response->end()));
+      }));
+
+  service()->MaybeFetchTokens(GURL("https://c.net/pvt/issue"),
+                              direct_loader_factory.GetSafeWeakWrapper());
+  WaitForTokensStored(service());
+
+  base::test::TestFuture<std::vector<private_verification_tokens::TokenWithId>>
+      all_tokens_future;
+  service()->GetAllTokens(all_tokens_future.GetCallback());
+  auto all_tokens = all_tokens_future.Take();
+
+  std::vector<private_verification_tokens::PrivateVerificationTokensToken>
+      c_tokens;
+  for (const auto& token_with_id : all_tokens) {
+    if (token_with_id.token.issuer() == c_origin) {
+      c_tokens.push_back(token_with_id.token);
+    }
+  }
+  ASSERT_EQ(c_tokens.size(), 2u);
+  for (const auto& token : c_tokens) {
+    EXPECT_FALSE(token.is_proxied());
+    EXPECT_NE(token.token(), (std::vector<uint8_t>{10, 11}));
+    EXPECT_NE(token.token(), (std::vector<uint8_t>{12, 13}));
+  }
+}
+
+TEST_F(PrivateVerificationTokensServiceTest,
+       PeriodicProxyRefresh_FetchesWhenTokensDepleted) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      net::features::kEnablePrivateVerificationTokens,
+      {{private_verification_tokens::kPrivateVerificationTokensUseProxy.name,
+        "true"},
+       {private_verification_tokens::
+            kPrivateVerificationTokensProxyRefreshInterval.name,
+        "5h"}});
+
+  WaitForInitialization(service());
+  SetDSEOrigin("https://c.net");
+
+  int c_proxy_fetch_count = 0;
+  test_url_loader_factory().SetInterceptor(
+      base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
+        EXPECT_EQ(request.url,
+                  GURL("https://pvtproxy.googleapis.com/v1:proxyRequest"));
+        std::optional<std::string> host =
+            request.headers.GetHeader("X-Goog-PVT-Issuer-Host");
+        ASSERT_TRUE(host.has_value());
+        if (*host == "c.net") {
+          c_proxy_fetch_count++;
+        }
+
+        std::string request_body;
+        if (request.request_body) {
+          for (const auto& element : *request.request_body->elements()) {
+            if (element.type() == network::DataElement::Tag::kBytes) {
+              const auto& bytes =
+                  element.As<network::DataElementBytes>().bytes();
+              request_body.append(bytes.begin(), bytes.end());
+            }
+          }
+        }
+
+        auto response = test_issuer().issue_batch_from_bytes(
+            rs::SliceRef<const uint8_t>(base::as_byte_span(request_body)),
+            /*hidden_metadata=*/0);
+        ASSERT_TRUE(response.has_value());
+        test_url_loader_factory().AddResponse(
+            request.url.spec(),
+            std::string(response->begin(), response->end()));
+      }));
+
+  SetTestIssuerConfig(service());
+  WaitForTokensStored(service(), /*expected_count=*/1);
+  EXPECT_EQ(c_proxy_fetch_count, 1);
+
+  // Advance mock time by 5 hours while c.net still has tokens; no new fetch
+  // should occur.
+  AdvanceTime(base::Hours(5));
+  WaitForAllTasksPosted();
+  EXPECT_EQ(c_proxy_fetch_count, 1);
+
+  // Deplete tokens for c.net.
+  const url::Origin c_origin = url::Origin::Create(GURL("https://c.net"));
+  base::test::TestFuture<void> delete_future;
+  service()->DeleteTokens(base::Time::Min(), base::Time::Max(),
+                          delete_future.GetCallback(),
+                          std::vector<url::Origin>{c_origin});
+  EXPECT_TRUE(delete_future.Wait());
+
+  // Advance mock time by 5 hours to trigger the periodic refresh timer.
+  AdvanceTime(base::Hours(5));
+  WaitForAllTasksPosted();
+
+  EXPECT_EQ(c_proxy_fetch_count, 2);
+
+  base::test::TestFuture<std::vector<url::Origin>> issuers_future;
+  service()->GetTokenIssuers(issuers_future.GetCallback());
+  EXPECT_THAT(issuers_future.Take(), testing::Contains(c_origin));
+}
+
+TEST_F(
+    PrivateVerificationTokensServiceTest,
+    PeriodicProxyRefresh_ConfigUpdateResetsTimerPhaseAndNullConfigStopsTimer) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      net::features::kEnablePrivateVerificationTokens,
+      {{private_verification_tokens::kPrivateVerificationTokensUseProxy.name,
+        "true"},
+       {private_verification_tokens::
+            kPrivateVerificationTokensProxyRefreshInterval.name,
+        "5h"}});
+
+  WaitForInitialization(service());
+  SetDSEOrigin("https://c.net");
+
+  int c_proxy_fetch_count = 0;
+  test_url_loader_factory().SetInterceptor(
+      base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
+        EXPECT_EQ(request.url,
+                  GURL("https://pvtproxy.googleapis.com/v1:proxyRequest"));
+        std::optional<std::string> host =
+            request.headers.GetHeader("X-Goog-PVT-Issuer-Host");
+        ASSERT_TRUE(host.has_value());
+        if (*host == "c.net") {
+          c_proxy_fetch_count++;
+        }
+
+        std::string request_body;
+        if (request.request_body) {
+          for (const auto& element : *request.request_body->elements()) {
+            if (element.type() == network::DataElement::Tag::kBytes) {
+              const auto& bytes =
+                  element.As<network::DataElementBytes>().bytes();
+              request_body.append(bytes.begin(), bytes.end());
+            }
+          }
+        }
+
+        auto response = test_issuer().issue_batch_from_bytes(
+            rs::SliceRef<const uint8_t>(base::as_byte_span(request_body)),
+            /*hidden_metadata=*/0);
+        ASSERT_TRUE(response.has_value());
+        test_url_loader_factory().AddResponse(
+            request.url.spec(),
+            std::string(response->begin(), response->end()));
+      }));
+
+  SetTestIssuerConfig(service());
+  WaitForTokensStored(service(), /*expected_count=*/1);
+  EXPECT_EQ(c_proxy_fetch_count, 1);
+
+  // Simulate a Component Updater config push 3 hours later while tokens are
+  // still cached. This should reset the periodic timer phase to 5h from now.
+  AdvanceTime(base::Hours(3));
+  SetTestIssuerConfig(service());
+
+  // Deplete tokens for c.net.
+  const url::Origin c_origin = url::Origin::Create(GURL("https://c.net"));
+  {
+    base::test::TestFuture<void> delete_future;
+    service()->DeleteTokens(base::Time::Min(), base::Time::Max(),
+                            delete_future.GetCallback(),
+                            std::vector<url::Origin>{c_origin});
+    EXPECT_TRUE(delete_future.Wait());
+  }
+
+  // Advance 3 hours (6 hours since the initial config, past the old 5h phase,
+  // but only 3 hours since the config update). The timer should not have fired.
+  AdvanceTime(base::Hours(3));
+  WaitForAllTasksPosted();
+  EXPECT_EQ(c_proxy_fetch_count, 1);
+
+  // Advance 2 more hours (5 hours since the config update). The reset timer
+  // should now fire and refetch tokens.
+  AdvanceTime(base::Hours(2));
+  WaitForAllTasksPosted();
+  EXPECT_EQ(c_proxy_fetch_count, 2);
+
+  // Clearing the config should stop the periodic refresh timer.
+  service()->SetIssuerConfig(nullptr);
+  {
+    base::test::TestFuture<void> delete_future;
+    service()->DeleteTokens(base::Time::Min(), base::Time::Max(),
+                            delete_future.GetCallback(),
+                            std::vector<url::Origin>{c_origin});
+    EXPECT_TRUE(delete_future.Wait());
+  }
+  AdvanceTime(base::Hours(5));
+  WaitForAllTasksPosted();
+  EXPECT_EQ(c_proxy_fetch_count, 2);
+}
+
+TEST_F(PrivateVerificationTokensServiceTest,
+       StartupProxyFetch_ConfigSetBeforeStoreInitialized_FetchesOnceOnInit) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      net::features::kEnablePrivateVerificationTokens,
+      {{private_verification_tokens::kPrivateVerificationTokensUseProxy.name,
+        "true"}});
+
+  base::ScopedTempDir fresh_dir;
+  ASSERT_TRUE(fresh_dir.CreateUniqueTempDir());
+  SetDSEOrigin("https://c.net");
+
+  int c_proxy_fetch_count = 0;
+  test_url_loader_factory().SetInterceptor(
+      base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
+        EXPECT_EQ(request.url,
+                  GURL("https://pvtproxy.googleapis.com/v1:proxyRequest"));
+        std::optional<std::string> host =
+            request.headers.GetHeader("X-Goog-PVT-Issuer-Host");
+        ASSERT_TRUE(host.has_value());
+        if (*host == "c.net") {
+          c_proxy_fetch_count++;
+        }
+
+        std::string request_body;
+        if (request.request_body) {
+          for (const auto& element : *request.request_body->elements()) {
+            if (element.type() == network::DataElement::Tag::kBytes) {
+              const auto& bytes =
+                  element.As<network::DataElementBytes>().bytes();
+              request_body.append(bytes.begin(), bytes.end());
+            }
+          }
+        }
+
+        auto response = test_issuer().issue_batch_from_bytes(
+            rs::SliceRef<const uint8_t>(base::as_byte_span(request_body)),
+            /*hidden_metadata=*/0);
+        ASSERT_TRUE(response.has_value());
+        test_url_loader_factory().AddResponse(
+            request.url.spec(),
+            std::string(response->begin(), response->end()));
+      }));
+
+  std::unique_ptr<PrivateVerificationTokensService> fresh_service =
+      PrivateVerificationTokensService::Create(
+          fresh_dir.GetPath(),
+          HostContentSettingsMapFactory::GetForProfile(profile()),
+          template_url_service(),
+          test_url_loader_factory().GetSafeWeakWrapper());
+  ASSERT_TRUE(fresh_service);
+  ASSERT_FALSE(fresh_service->is_initialized());
+
+  // Setting the config before async store initialization completes should
+  // return early without triggering a fetch yet.
+  SetTestIssuerConfig(fresh_service.get());
+  EXPECT_EQ(c_proxy_fetch_count, 0);
+
+  // Once initialization completes, OnStoreInitialized() should trigger the
+  // proxied fetch exactly once.
+  WaitForInitialization(fresh_service.get());
+  WaitForTokensStored(fresh_service.get(), /*expected_count=*/1);
+  EXPECT_EQ(c_proxy_fetch_count, 1);
+
+  fresh_service->Shutdown();
 }
 
 TEST_F(PrivateVerificationTokensServiceTest,

@@ -19,6 +19,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/private_verification_tokens/common/private_verification_tokens_fetcher.h"
 #include "components/private_verification_tokens/common/private_verification_tokens_issuer_config.h"
@@ -59,7 +60,9 @@ class PrivateVerificationTokensService : public KeyedService {
   static std::unique_ptr<PrivateVerificationTokensService> Create(
       const base::FilePath& data_directory,
       HostContentSettingsMap* host_content_settings_map = nullptr,
-      TemplateURLService* template_url_service = nullptr);
+      TemplateURLService* template_url_service = nullptr,
+      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory =
+          nullptr);
   ~PrivateVerificationTokensService() override;
   void Shutdown() override;
   class Observer : public base::CheckedObserver {
@@ -146,11 +149,27 @@ class PrivateVerificationTokensService : public KeyedService {
   void TrackerInsert(Profile* profile, const url::Origin& redeemer_origin);
 
  private:
+  struct ActiveFetch {
+    std::unique_ptr<
+        private_verification_tokens::PrivateVerificationTokensFetcher>
+        fetcher;
+    bool is_proxied = false;
+  };
+
   PrivateVerificationTokensService(
       HostContentSettingsMap* host_content_settings_map,
-      TemplateURLService* template_url_service);
+      TemplateURLService* template_url_service,
+      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory);
 
   void OnStoreInitialized();
+
+  void MaybeScheduleOrRunProxiedTokenFetch();
+  void MaybeFetchProxiedTokensForAllIssuers();
+  void StartTokenFetchForIssuer(
+      const url::Origin& issuer,
+      const private_verification_tokens::IssuerConfig& config,
+      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+      bool is_proxied);
 
   bool IsAntiAbuseEnabled(const url::Origin& issuer) const;
 
@@ -160,6 +179,7 @@ class PrivateVerificationTokensService : public KeyedService {
       uint32_t key_id,
       base::Time expiration,
       uint32_t version,
+      bool is_proxied,
       base::TimeTicks fetch_start_time,
       base::expected<std::string,
                      private_verification_tokens::TryGetTokensResult> result);
@@ -177,16 +197,15 @@ class PrivateVerificationTokensService : public KeyedService {
 
   raw_ptr<HostContentSettingsMap> host_content_settings_map_ = nullptr;
   raw_ptr<TemplateURLService> template_url_service_ = nullptr;
+  scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
+  base::RepeatingTimer proxy_refresh_timer_;
   bool is_shutting_down_ = false;
 
   base::ObserverList<Observer, /*check_empty=*/true> observers_;
 
   std::vector<base::OnceClosure> pending_operations_;
 
-  std::map<url::Origin,
-           std::unique_ptr<
-               private_verification_tokens::PrivateVerificationTokensFetcher>>
-      active_fetchers_;
+  std::map<url::Origin, ActiveFetch> active_fetchers_;
 
   base::WeakPtrFactory<PrivateVerificationTokensService> weak_ptr_factory_{
       this};

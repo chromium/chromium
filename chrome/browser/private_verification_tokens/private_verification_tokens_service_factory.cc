@@ -4,6 +4,8 @@
 
 #include "chrome/browser/private_verification_tokens/private_verification_tokens_service_factory.h"
 
+#include <utility>
+
 #include "base/feature_list.h"
 #include "base/json/json_reader.h"
 #include "base/logging.h"
@@ -15,7 +17,9 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "content/public/browser/storage_partition.h"
 #include "net/base/features.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
 
 namespace {
 
@@ -111,9 +115,15 @@ PrivateVerificationTokensServiceFactory::BuildServiceInstanceForBrowserContext(
   }
   Profile* profile = Profile::FromBrowserContext(context);
   CHECK(profile);
+  scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory;
+  if (content::StoragePartition* partition =
+          profile->GetDefaultStoragePartition()) {
+    url_loader_factory = partition->GetURLLoaderFactoryForBrowserProcess();
+  }
   auto service = PrivateVerificationTokensService::Create(
       profile->GetPath(), HostContentSettingsMapFactory::GetForProfile(profile),
-      TemplateURLServiceFactory::GetForProfile(profile));
+      TemplateURLServiceFactory::GetForProfile(profile),
+      std::move(url_loader_factory));
   if (service) {
     if (auto config = GetGlobalIssuerConfig()) {
       service->SetIssuerConfig(std::move(config));

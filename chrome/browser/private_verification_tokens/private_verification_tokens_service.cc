@@ -5,6 +5,7 @@
 #include "chrome/browser/private_verification_tokens/private_verification_tokens_service.h"
 
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -27,6 +28,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/private_verification_tokens/common/privacy_pass_athm_batch_request.h"
+#include "components/private_verification_tokens/common/private_verification_tokens_features.h"
 #include "components/private_verification_tokens/common/private_verification_tokens_issuer_config.h"
 #include "components/private_verification_tokens/common/private_verification_tokens_metrics.h"
 #include "components/private_verification_tokens/common/private_verification_tokens_parameters.h"
@@ -135,14 +137,16 @@ std::unique_ptr<PrivateVerificationTokensService>
 PrivateVerificationTokensService::Create(
     const base::FilePath& data_directory,
     HostContentSettingsMap* host_content_settings_map,
-    TemplateURLService* template_url_service) {
+    TemplateURLService* template_url_service,
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
 
   if (data_directory.empty()) {
     return nullptr;
   }
   auto service = base::WrapUnique(new PrivateVerificationTokensService(
-      host_content_settings_map, template_url_service));
+      host_content_settings_map, template_url_service,
+      std::move(url_loader_factory)));
   base::FilePath db_path = data_directory.Append(kDatabaseName);
 
   auto store = PrivateVerificationTokensStore::Create(
@@ -160,9 +164,11 @@ PrivateVerificationTokensService::Create(
 
 PrivateVerificationTokensService::PrivateVerificationTokensService(
     HostContentSettingsMap* host_content_settings_map,
-    TemplateURLService* template_url_service)
+    TemplateURLService* template_url_service,
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory)
     : host_content_settings_map_(host_content_settings_map),
-      template_url_service_(template_url_service) {
+      template_url_service_(template_url_service),
+      url_loader_factory_(std::move(url_loader_factory)) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
 }
 
@@ -174,6 +180,7 @@ void PrivateVerificationTokensService::Shutdown() {
     return;
   }
   is_shutting_down_ = true;
+  proxy_refresh_timer_.Stop();
   for (auto& observer : observers_) {
     observer.OnShutdown();
   }
@@ -182,6 +189,7 @@ void PrivateVerificationTokensService::Shutdown() {
     std::move(operation).Run();
   }
   active_fetchers_.clear();
+  url_loader_factory_.reset();
   store_ = nullptr;
 }
 
@@ -411,8 +419,12 @@ void PrivateVerificationTokensService::MaybeFetchTokens(
     return;
   }
 
-  if (active_fetchers_.contains(issuer)) {
-    return;
+  if (auto it_active = active_fetchers_.find(issuer);
+      it_active != active_fetchers_.end()) {
+    if (!it_active->second.is_proxied) {
+      return;
+    }
+    active_fetchers_.erase(it_active);
   }
 
   CHECK(store_);
@@ -427,11 +439,72 @@ void PrivateVerificationTokensService::MaybeFetchTokens(
     return;
   }
 
-  if (store_->TokenCountForIssuer(issuer) >
+  if (store_->UnproxiedTokenCountForIssuer(issuer) >
       static_cast<size_t>(config.batch_size / 2)) {
     return;
   }
 
+  StartTokenFetchForIssuer(issuer, config, std::move(url_loader_factory),
+                           /*is_proxied=*/false);
+}
+
+void PrivateVerificationTokensService::MaybeScheduleOrRunProxiedTokenFetch() {
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
+  if (is_shutting_down_ || !is_initialized() || !issuer_config_ ||
+      !url_loader_factory_ ||
+      !private_verification_tokens::kPrivateVerificationTokensUseProxy.Get()) {
+    proxy_refresh_timer_.Stop();
+    return;
+  }
+
+  MaybeFetchProxiedTokensForAllIssuers();
+
+  base::TimeDelta interval =
+      private_verification_tokens::
+          kPrivateVerificationTokensProxyRefreshInterval.Get();
+  if (interval.is_positive()) {
+    proxy_refresh_timer_.Start(FROM_HERE, interval, this,
+                               &PrivateVerificationTokensService::
+                                   MaybeFetchProxiedTokensForAllIssuers);
+  } else {
+    proxy_refresh_timer_.Stop();
+  }
+}
+
+void PrivateVerificationTokensService::MaybeFetchProxiedTokensForAllIssuers() {
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
+  if (is_shutting_down_ || !is_initialized() || !issuer_config_ ||
+      !url_loader_factory_ ||
+      !private_verification_tokens::kPrivateVerificationTokensUseProxy.Get()) {
+    return;
+  }
+
+  CHECK(store_);
+  const base::Time now = base::Time::Now();
+  for (const auto& [issuer, config] : issuer_config_->config()) {
+    if (!IsIssuerAllowed(issuer)) {
+      continue;
+    }
+    if (config.public_key.expiration() <= now) {
+      continue;
+    }
+    if (store_->TokenCountForIssuer(issuer) > 0) {
+      continue;
+    }
+    if (active_fetchers_.contains(issuer)) {
+      continue;
+    }
+    StartTokenFetchForIssuer(issuer, config, url_loader_factory_,
+                             /*is_proxied=*/true);
+  }
+}
+
+void PrivateVerificationTokensService::StartTokenFetchForIssuer(
+    const url::Origin& issuer,
+    const private_verification_tokens::IssuerConfig& config,
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+    bool is_proxied) {
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
   auto params = private_verification_tokens::GetParametersForVersion(
       config.public_key.version());
   if (!params.has_value()) {
@@ -458,10 +531,21 @@ void PrivateVerificationTokensService::MaybeFetchTokens(
     return;
   }
 
-  auto fetcher =
-      private_verification_tokens::PrivateVerificationTokensFetcher::Create(
-          config.issuer_request_url, url_loader_factory->Clone(),
-          params->max_response_body_size);
+  std::unique_ptr<private_verification_tokens::PrivateVerificationTokensFetcher>
+      fetcher;
+  if (is_proxied) {
+    fetcher = private_verification_tokens::PrivateVerificationTokensFetcher::
+        CreateForProxy(
+            config.issuer_request_url,
+            GURL(private_verification_tokens::kPrivateVerificationTokensProxyUrl
+                     .Get()),
+            url_loader_factory->Clone(), params->max_response_body_size);
+  } else {
+    fetcher =
+        private_verification_tokens::PrivateVerificationTokensFetcher::Create(
+            config.issuer_request_url, url_loader_factory->Clone(),
+            params->max_response_body_size);
+  }
   if (!fetcher) {
     VLOG(1) << "Failed to initialize PVT fetcher for URL: "
             << config.issuer_request_url;
@@ -478,7 +562,7 @@ void PrivateVerificationTokensService::MaybeFetchTokens(
           kSuccess);
 
   auto* fetcher_ptr = fetcher.get();
-  active_fetchers_[issuer] = std::move(fetcher);
+  active_fetchers_[issuer] = ActiveFetch{std::move(fetcher), is_proxied};
 
   std::string request_body(batch_request->request_body().begin(),
                            batch_request->request_body().end());
@@ -494,7 +578,7 @@ void PrivateVerificationTokensService::MaybeFetchTokens(
       base::BindOnce(&PrivateVerificationTokensService::OnFetchTokensCompleted,
                      weak_ptr_factory_.GetWeakPtr(), issuer,
                      std::move(*batch_request), key_id, expiration, version,
-                     fetch_start_time));
+                     is_proxied, fetch_start_time));
 }
 
 void PrivateVerificationTokensService::OnFetchTokensCompleted(
@@ -503,6 +587,7 @@ void PrivateVerificationTokensService::OnFetchTokensCompleted(
     uint32_t key_id,
     base::Time expiration,
     uint32_t version,
+    bool is_proxied,
     base::TimeTicks fetch_start_time,
     base::expected<std::string, private_verification_tokens::TryGetTokensResult>
         result) {
@@ -547,7 +632,7 @@ void PrivateVerificationTokensService::OnFetchTokensCompleted(
   tokens.reserve(finalized_tokens->size());
   for (auto& token_bytes : *finalized_tokens) {
     tokens.emplace_back(issuer, std::move(token_bytes), key_id, expiration,
-                        version);
+                        version, base::Time::Now(), is_proxied);
   }
 
   StoreTokens(std::move(tokens), base::DoNothing());
@@ -700,6 +785,7 @@ void PrivateVerificationTokensService::SetIssuerConfig(
   }
   redeemer_to_issuer_ =
       base::flat_map<url::Origin, url::Origin>(std::move(redeemer_to_issuer));
+  MaybeScheduleOrRunProxiedTokenFetch();
 }
 
 void PrivateVerificationTokensService::OnStoreInitialized() {
@@ -713,4 +799,9 @@ void PrivateVerificationTokensService::OnStoreInitialized() {
   for (auto& operation : operations) {
     std::move(operation).Run();
   }
+  // `SetIssuerConfig()` may have been called before async store
+  // initialization completed (e.g. in
+  // `BuildServiceInstanceForBrowserContext`), in which case its call
+  // returned early while `!is_initialized()`.
+  MaybeScheduleOrRunProxiedTokenFetch();
 }
